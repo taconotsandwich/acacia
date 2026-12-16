@@ -12,7 +12,7 @@ pub(crate) enum StartSource<'a> {
         Option<&'a acacia_audio_midi::file::MidiFileTimeline>,
         acacia_audio_midi::sampler::MidiSamplerOptions,
     ),
-    Graph(&'a acacia_audio_source_graph::SourceGraph),
+    Graph(&'a acacia_audio_source_graph::AudioSourceGraph),
     Oscillator(OscillatorOptions),
     Granular(&'a AudioClip, acacia_audio_voice::voice::granular::GranularOptions),
 }

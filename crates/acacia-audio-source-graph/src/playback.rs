@@ -1,4 +1,4 @@
-use super::definition::{SourceGraphDefinition, SourceGraphNodeKind};
+use super::definition::{AudioSourceGraphDefinition, SourceGraphNodeKind};
 use crate::{AudioEffectLookup, EffectPresetDefinitionInternal};
 use acacia_audio_clock::ports::ControlHost;
 
@@ -33,12 +33,12 @@ impl Default for SourceGraphOptions {
 /// mutable processors on the control thread. Cloning this handle shares only
 /// the program and assets, never an oscillator phase, delay, or DSP instance.
 #[derive(Debug, Clone)]
-pub struct SourceGraph(
+pub struct AudioSourceGraph(
     #[cfg(feature = "test-support")] pub Arc<super::runtime::prepare::Program>,
     #[cfg(not(feature = "test-support"))] pub(crate) Arc<super::runtime::prepare::Program>,
 );
 
-impl<H: ControlHost> SourceGraphDefinition<H> {
+impl<H: ControlHost> AudioSourceGraphDefinition<H> {
     /// Prepare a graph for a mixer sample rate. Playback requires an `audio`
     /// output and optionally a `finished` trigger output. Without completion
     /// the graph plays until key-off or stop. Streamed clip voices cache a
@@ -50,7 +50,7 @@ impl<H: ControlHost> SourceGraphDefinition<H> {
         sample_rate: u32,
         options: SourceGraphOptions,
         mut resolve: impl FnMut(&str) -> Option<Arc<AudioClip>>,
-    ) -> Result<SourceGraph, AudioError> {
+    ) -> Result<AudioSourceGraph, AudioError> {
         let storage = super::runtime::prepare::storage::Storage::admit(self, memory)?;
         let effects = acacia_audio_core::memory::buffer::DspBuffer::try_from_fn(self.nodes.len(), memory, |index| {
             match &self.nodes[index].kind {
@@ -79,11 +79,11 @@ impl<H: ControlHost> SourceGraphDefinition<H> {
             .map_err(AudioError::InvalidGraph)?;
         super::runtime::prepare::Program::new(self, layout, sample_rate, options, clips, effects, storage.retained)
             .map_err(AudioError::InvalidGraph)
-            .map(|program| SourceGraph(Arc::new(program)))
+            .map(|program| AudioSourceGraph(Arc::new(program)))
     }
 }
 
-impl SourceGraph {
+impl AudioSourceGraph {
     pub fn sample_rate(&self) -> u32 {
         self.0.rate
     }
@@ -113,7 +113,7 @@ pub trait SourceGraphInternal {
     fn has_streams(&self) -> bool;
 }
 
-impl SourceGraphInternal for SourceGraph {
+impl SourceGraphInternal for AudioSourceGraph {
     fn clips(&self) -> impl Iterator<Item = &AudioClip> {
         self.0.clips()
     }

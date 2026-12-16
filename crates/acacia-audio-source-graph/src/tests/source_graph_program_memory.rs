@@ -9,8 +9,8 @@ fn oscillator() -> SourceGraphNodeKind {
     }
 }
 
-fn definition(nodes: u32) -> SourceGraphDefinition {
-    let mut graph = SourceGraphDefinition::default();
+fn definition(nodes: u32) -> AudioSourceGraphDefinition {
+    let mut graph = AudioSourceGraphDefinition::default();
     for id in 0..nodes {
         graph.node(id, oscillator());
     }
@@ -47,7 +47,7 @@ fn program_budget_refuses_before_validation_allocation_or_asset_resolution() {
     }
 }
 
-fn measure_program(graph: &SourceGraphDefinition, clip: &Arc<AudioClip>) {
+fn measure_program(graph: &AudioSourceGraphDefinition, clip: &Arc<AudioClip>) {
     let memory = AudioMemory::default();
     // Initialize the owner's platform mutexes before measuring graph storage.
     memory.usage(None);
@@ -107,7 +107,7 @@ fn program_budget_covers_sparse_dense_and_maximum_name_storage() {
     }
     dense.outputs[0].source = GraphPin::new(127, "audio");
     measure_program(&dense, &clip);
-    let mut named = SourceGraphDefinition::default();
+    let mut named = AudioSourceGraphDefinition::default();
     for id in 0..448 {
         named.node(
             id,

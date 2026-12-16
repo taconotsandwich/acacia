@@ -5,20 +5,20 @@ use acacia_audio_core::clip::AudioClip;
 use acacia_audio_device::AudioBankAsset;
 use acacia_audio_device::AudioMixer;
 use acacia_audio_device::AudioState;
-use acacia_audio_device::source_graph::SourceGraphDefinition;
+use acacia_audio_device::source_graph::AudioSourceGraphDefinition;
 use acacia_audio_device::source_graph::SourceGraphNodeKind;
 use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
+use acacia_audio_source_graph::AudioSourceGraph;
 use acacia_audio_source_graph::GraphPin;
 use acacia_audio_source_graph::GraphSignal;
 use acacia_audio_source_graph::GraphValue;
-use acacia_audio_source_graph::SourceGraph;
 use acacia_audio_source_graph::SourceGraphOptions;
 
 use super::*;
 
-fn graph(memory: &AudioMemory, sample: f32) -> SourceGraph {
-    let mut definition = SourceGraphDefinition::default();
+fn graph(memory: &AudioMemory, sample: f32) -> AudioSourceGraph {
+    let mut definition = AudioSourceGraphDefinition::default();
     definition
         .node(
             1,
@@ -190,7 +190,7 @@ fn graph_definition_edit_prepares_bank_assets_and_preserves_audio_on_refusal() {
             ),
         )
         .unwrap();
-    let mut definition = SourceGraphDefinition::default();
+    let mut definition = AudioSourceGraphDefinition::default();
     definition
         .node(
             1,

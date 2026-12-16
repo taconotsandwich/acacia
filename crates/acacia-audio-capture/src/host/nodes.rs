@@ -55,10 +55,10 @@ impl<H: ControlHost> Rehost for SourceGraphNode<H> {
     }
 }
 
-impl<H: ControlHost> Rehost for SourceGraphDefinition<H> {
-    type Projected<T: ControlHost> = SourceGraphDefinition<T>;
+impl<H: ControlHost> Rehost for AudioSourceGraphDefinition<H> {
+    type Projected<T: ControlHost> = AudioSourceGraphDefinition<T>;
     fn rehost<T: ControlHost>(self) -> Self::Projected<T> {
-        SourceGraphDefinition {
+        AudioSourceGraphDefinition {
             nodes: self.nodes.rehost::<T>(),
             connections: self.connections,
             outputs: self.outputs,

@@ -14,7 +14,7 @@ use crate::SourceGraphOptions;
 use crate::authoring::AudioGraphCompiler;
 use crate::authoring::keys::{AUDIO_GRAPH_DOMAIN_VERSION, audio_graph_domain};
 use crate::authoring::lower::{edge_kind_for, lower_node, signal_type};
-use crate::{GraphPin, ModalOptions, SourceGraphDefinition, SourceGraphNodeKind};
+use crate::{AudioSourceGraphDefinition, GraphPin, ModalOptions, SourceGraphNodeKind};
 use acacia_audio_core::AudioMemory;
 
 struct Accept;
@@ -200,7 +200,7 @@ fn runtime_node_ids_count_document_nodes_from_one() {
     let mut graph = graph_of(vec![input, output]);
     graph.edges.push(edge);
     let compiled = AudioGraphCompiler::new().compile_any_asset(&graph).unwrap();
-    let definition = SourceGraphDefinition::from_runtime_bytes(&compiled.bytes).unwrap();
+    let definition = AudioSourceGraphDefinition::from_runtime_bytes(&compiled.bytes).unwrap();
     let ids: Vec<u32> = definition.nodes.iter().map(|node| node.id).collect();
     assert_eq!(ids, [1]);
     assert_eq!(definition.outputs.len(), 1);
@@ -226,7 +226,7 @@ fn an_empty_graph_warns_and_prepares_as_silence() {
 
     let output = AudioGraphCompiler::new().compile_any_asset(&graph).unwrap();
     assert!(output.dependencies.is_empty());
-    SourceGraphDefinition::from_runtime_bytes(&output.bytes)
+    AudioSourceGraphDefinition::from_runtime_bytes(&output.bytes)
         .unwrap()
         .prepare(
             &AudioMemory::default(),

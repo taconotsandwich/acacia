@@ -1,14 +1,14 @@
 //! Wind measured: what its seed and value pins change and by how much, and that
 //! the graph's machinery still works with the node in it.
 
-use crate::{AudioState, source_graph::SourceGraphDefinition, source_graph::SourceGraphNodeKind};
+use crate::{AudioState, source_graph::AudioSourceGraphDefinition, source_graph::SourceGraphNodeKind};
 use acacia_audio_clock::Fade;
 use acacia_audio_core::{AudioMemory, channels::SpeakerLayout};
 use acacia_audio_effects::effects::AudioProcessorSnapshotError;
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings, state::options::AudioPlayOptions};
 use acacia_audio_source_graph::{
-    GraphPin, GraphReplacementState, GraphSignal, GraphValue, SourceGraph, SourceGraphOptions,
+    AudioSourceGraph, GraphPin, GraphReplacementState, GraphSignal, GraphValue, SourceGraphOptions,
 };
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
@@ -49,8 +49,8 @@ fn pin(node: u32, name: &str) -> GraphPin {
 }
 
 /// Wind with both value pins driven by named inputs starting at these values.
-fn driven(options: WindOptions, speed: f32, intensity: f32) -> SourceGraphDefinition {
-    let mut graph = SourceGraphDefinition::default();
+fn driven(options: WindOptions, speed: f32, intensity: f32) -> AudioSourceGraphDefinition {
+    let mut graph = AudioSourceGraphDefinition::default();
     graph
         .node(1, SourceGraphNodeKind::Wind { options })
         .node(2, input("speed", speed))
@@ -61,7 +61,7 @@ fn driven(options: WindOptions, speed: f32, intensity: f32) -> SourceGraphDefini
     graph
 }
 
-fn prepared(graph: &SourceGraphDefinition, tail_seconds: f32) -> SourceGraph {
+fn prepared(graph: &AudioSourceGraphDefinition, tail_seconds: f32) -> AudioSourceGraph {
     graph
         .prepare(
             &AudioMemory::default(),
@@ -76,7 +76,7 @@ fn prepared(graph: &SourceGraphDefinition, tail_seconds: f32) -> SourceGraph {
         .unwrap()
 }
 
-fn render_at(graph: &SourceGraphDefinition, frames: usize, playback_rate: f32) -> Vec<f32> {
+fn render_at(graph: &AudioSourceGraphDefinition, frames: usize, playback_rate: f32) -> Vec<f32> {
     let graph = prepared(graph, 0.0);
     let mut renderer =
         acacia_audio_mixer::graph_runtime::instantiate_source_graph(&graph, None, &AudioMemory::default()).unwrap();
@@ -86,7 +86,7 @@ fn render_at(graph: &SourceGraphDefinition, frames: usize, playback_rate: f32) -
 }
 
 /// `frames` past the time the smoothers need to reach the pins.
-fn settled(graph: &SourceGraphDefinition, frames: usize) -> Vec<f32> {
+fn settled(graph: &AudioSourceGraphDefinition, frames: usize) -> Vec<f32> {
     render_at(graph, SETTLE + frames, 1.0).split_off(SETTLE)
 }
 
@@ -174,7 +174,7 @@ fn unconnected_pins_hold_the_options() {
         intensity: 0.5,
         ..Default::default()
     };
-    let mut alone = SourceGraphDefinition::default();
+    let mut alone = AudioSourceGraphDefinition::default();
     alone
         .node(1, SourceGraphNodeKind::Wind { options })
         .output("audio", pin(1, "audio"));
@@ -432,7 +432,7 @@ fn a_graph_holding_wind_is_replaced_on_its_exact_sample() {
     };
     let old = prepared(&driven(seeded(3), 0.5, 1.0), 0.0);
     let new = prepared(&driven(seeded(4), 0.5, 1.0), 0.0);
-    let alone = |graph: &SourceGraph| {
+    let alone = |graph: &AudioSourceGraph| {
         let (mut audio, mut mixer, rx) = engine();
         audio.play(graph, &AudioPlayOptions::default()).unwrap();
         apply(&mut mixer, &rx);

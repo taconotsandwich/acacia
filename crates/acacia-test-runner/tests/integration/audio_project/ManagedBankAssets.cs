@@ -46,7 +46,7 @@ internal static class ManagedBankAssets
             Expect.Equal(AudioBankAssetKind.Snapshot, bank.AssetKind("snapshot"));
             using var bankClip = bank.Asset<AudioClipAsset>("tone");
             using var bankEvent = bank.Asset<AudioEventAsset>("event");
-            using var bankGraph = bank.Asset<AudioSourceGraphAsset>("graph");
+            using var bankGraph = bank.Asset<AudioSourceGraphDefinitionAsset>("graph");
             using var bankSnapshot = bank.Asset<AudioSnapshotAsset>("snapshot");
             Expect.Equal(source.Id, bankClip.AssetRef.Id);
             Expect.Equal(audioEvent.Id, bankEvent.AssetRef.Id);

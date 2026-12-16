@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use acacia_audio::{GraphPin, GraphSignal, GraphValue, SourceGraphDefinition, SourceGraphNodeKind as Kind};
+use acacia_audio::{AudioSourceGraphDefinition, GraphPin, GraphSignal, GraphValue, SourceGraphNodeKind as Kind};
 
 use acacia_audio_ffi::*;
 
@@ -12,19 +12,19 @@ fn encode(value: &impl serde::Serialize) -> Vec<u8> {
 fn composition_ffi_returns_the_native_graph_without_partial_writes() {
     #[derive(serde::Serialize)]
     struct Request {
-        definition: SourceGraphDefinition,
-        subgraph: SourceGraphDefinition,
+        definition: AudioSourceGraphDefinition,
+        subgraph: AudioSourceGraphDefinition,
         namespace: String,
         bindings: BTreeMap<String, GraphPin>,
     }
-    let mut definition = SourceGraphDefinition::default();
+    let mut definition = AudioSourceGraphDefinition::default();
     definition.node(
         10,
         Kind::Oscillator {
             options: Default::default(),
         },
     );
-    let mut subgraph = SourceGraphDefinition::default();
+    let mut subgraph = AudioSourceGraphDefinition::default();
     subgraph
         .node(
             1,
@@ -78,7 +78,8 @@ fn composition_ffi_returns_the_native_graph_without_partial_writes() {
         let acacia_binary::Value::Table(mut table) = value else {
             panic!("result table")
         };
-        let actual: SourceGraphDefinition = acacia_binary::from_value(table.remove("definition").unwrap()).unwrap();
+        let actual: AudioSourceGraphDefinition =
+            acacia_binary::from_value(table.remove("definition").unwrap()).unwrap();
         assert_eq!(actual, expected);
         assert_eq!(
             acacia_audio_source_graph_compose(std::ptr::null(), 1, output.as_mut_ptr(), count as u32),
@@ -95,10 +96,10 @@ fn composition_ffi_returns_the_native_graph_without_partial_writes() {
 fn preset_ffi_copies_typed_defaults_and_rejects_wrong_types() {
     #[derive(serde::Serialize)]
     struct Request {
-        definition: SourceGraphDefinition,
+        definition: AudioSourceGraphDefinition,
         preset: BTreeMap<String, GraphValue>,
     }
-    let mut definition = SourceGraphDefinition::default();
+    let mut definition = AudioSourceGraphDefinition::default();
     definition
         .node(
             1,
@@ -129,7 +130,7 @@ fn preset_ffi_copies_typed_defaults_and_rejects_wrong_types() {
         if matches!(value, GraphValue::Integer(_)) {
             assert!(count > 0);
             assert_eq!(
-                SourceGraphDefinition::from_runtime_bytes(&output[..count as usize]).unwrap(),
+                AudioSourceGraphDefinition::from_runtime_bytes(&output[..count as usize]).unwrap(),
                 definition.with_preset(&preset).unwrap()
             );
         } else {

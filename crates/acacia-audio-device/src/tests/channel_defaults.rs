@@ -1,5 +1,5 @@
 use crate::AudioState;
-use crate::source_graph::SourceGraphDefinition;
+use crate::source_graph::AudioSourceGraphDefinition;
 use crate::source_graph::SourceGraphNodeKind;
 use acacia_audio_core::VoiceId;
 use acacia_audio_core::channels::ChannelMixMatrix;
@@ -28,7 +28,7 @@ fn graph_clip_nodes_normalize_speaker_order_before_graph_processing() {
     let run = |inside_graph: bool| {
         let (mut audio, mut mixer, rx) = engine(8);
         if inside_graph {
-            let mut definition = SourceGraphDefinition::default();
+            let mut definition = AudioSourceGraphDefinition::default();
             definition
                 .node(
                     1,
@@ -177,7 +177,7 @@ fn mono_clip_pcm_and_generators_route_to_the_configured_center_speaker() {
                     .unwrap();
             }
             _ => {
-                let mut definition = SourceGraphDefinition::default();
+                let mut definition = AudioSourceGraphDefinition::default();
                 definition
                     .node(
                         1,

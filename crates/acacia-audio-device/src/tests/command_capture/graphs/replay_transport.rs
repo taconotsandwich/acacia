@@ -49,7 +49,7 @@ fn command_capture_replay_keeps_grouped_graph_inputs_waiting_for_the_group() {
 #[test]
 fn command_capture_replay_uses_actual_graph_pcm_length_including_empty_clips() {
     for samples in [Vec::new(), vec![0.25; 32]] {
-        let mut definition = SourceGraphDefinition::default();
+        let mut definition = AudioSourceGraphDefinition::default();
         definition
             .node(
                 1,

@@ -12,11 +12,11 @@ use super::playback_common::Playback;
 use super::status_from_audio_error;
 use crate::value;
 use acacia_audio_core::VoiceId;
-use acacia_audio_source_graph::{GraphValue, SourceGraph, SourceGraphOptions};
+use acacia_audio_source_graph::{AudioSourceGraph, GraphValue, SourceGraphOptions};
 
 const MAX_INPUT_NAME: u32 = 128;
 
-static PROGRAMS: SyncHandleTable<SourceGraph> = SyncHandleTable::new();
+static PROGRAMS: SyncHandleTable<AudioSourceGraph> = SyncHandleTable::new();
 
 /// Prepares an immutable program. Each play owns independent render state.
 ///

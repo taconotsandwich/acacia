@@ -1,21 +1,21 @@
 use crate::AudioState;
-use crate::source_graph::SourceGraphDefinition;
+use crate::source_graph::AudioSourceGraphDefinition;
 use crate::source_graph::SourceGraphNodeKind;
 use acacia_audio_core::AudioRenderState;
 use acacia_audio_mixer::config::AudioMixerSettings;
 #[cfg(test)]
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
+use acacia_audio_source_graph::AudioSourceGraph;
 use acacia_audio_source_graph::GraphReplacementState;
 use acacia_audio_source_graph::GraphSignal;
 use acacia_audio_source_graph::GraphValue;
-use acacia_audio_source_graph::SourceGraph;
 
 use super::*;
 use acacia_audio_core::memory::AudioMemoryInternal;
 
-fn constant(value: f32, tail: u32, name: &str) -> SourceGraph {
-    let mut graph = SourceGraphDefinition::default();
+fn constant(value: f32, tail: u32, name: &str) -> AudioSourceGraph {
+    let mut graph = AudioSourceGraphDefinition::default();
     graph
         .node(
             1,
@@ -191,7 +191,7 @@ fn replacement_rejects_different_channel_and_clock_formats_before_changing_contr
         .play(&constant(0.25, 0, "old"), &AudioPlayOptions::default())
         .unwrap();
     for (rate, channels) in [(44_100, 1), (48_000, 2)] {
-        let mut definition = SourceGraphDefinition::default();
+        let mut definition = AudioSourceGraphDefinition::default();
         definition
             .node(
                 1,

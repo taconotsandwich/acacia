@@ -100,7 +100,7 @@ impl AudioState {
     }
     pub(crate) fn prepare_graph(
         &mut self,
-        graph: &acacia_audio_source_graph::SourceGraph,
+        graph: &acacia_audio_source_graph::AudioSourceGraph,
     ) -> Result<Box<acacia_audio_source_graph::runtime::GraphRenderer>, AudioError> {
         self.banks.admit(graph.clips())?;
         let driver = graph.has_streams().then(|| self.stream_driver()).transpose()?;

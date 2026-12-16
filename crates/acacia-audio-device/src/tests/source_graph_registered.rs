@@ -1,5 +1,5 @@
 use crate::AudioState;
-use crate::source_graph::SourceGraphDefinition;
+use crate::source_graph::AudioSourceGraphDefinition;
 use crate::source_graph::SourceGraphNodeKind;
 use acacia_audio_core::AudioMemory;
 use acacia_audio_effects::effects::AudioEffectParameterValue;
@@ -36,8 +36,8 @@ fn registered() -> (
     (audio, processors, id, counts)
 }
 
-fn definition() -> SourceGraphDefinition {
-    let mut graph = SourceGraphDefinition::default();
+fn definition() -> AudioSourceGraphDefinition {
+    let mut graph = AudioSourceGraphDefinition::default();
     graph
         .node(
             1,
@@ -92,7 +92,10 @@ fn prepared_graph_retains_registered_schema_and_factory_after_unregister() {
     let (mut audio, processors, id, counts) = registered();
     let definition = definition();
     let binary = definition.to_runtime_bytes().unwrap();
-    assert_eq!(SourceGraphDefinition::from_runtime_bytes(&binary).unwrap(), definition);
+    assert_eq!(
+        AudioSourceGraphDefinition::from_runtime_bytes(&binary).unwrap(),
+        definition
+    );
     let layout = definition.validate(Some(&processors)).unwrap();
     let pins = &layout.nodes[1].inputs;
     assert_eq!(

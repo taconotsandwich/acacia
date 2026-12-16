@@ -1,4 +1,4 @@
-use crate::source_graph::SourceGraphDefinition;
+use crate::source_graph::AudioSourceGraphDefinition;
 use crate::source_graph::SourceGraphNodeKind;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_audio_source_graph::GraphMath;
@@ -9,7 +9,7 @@ use super::*;
 
 #[test]
 fn graph_start_interval_merge_gate_and_sample_hold_retrigger_on_exact_frames() {
-    let mut definition = SourceGraphDefinition::default();
+    let mut definition = AudioSourceGraphDefinition::default();
     definition
         .node(
             1,
@@ -95,7 +95,7 @@ fn graph_math_comparison_and_select_keep_types_and_sanitize_overflow() {
         (GraphMath::Maximum, 2.0, 3.0, 3.0),
         (GraphMath::Multiply, f32::MAX, f32::MAX, 0.0),
     ] {
-        let mut definition = SourceGraphDefinition::default();
+        let mut definition = AudioSourceGraphDefinition::default();
         definition
             .node(
                 1,

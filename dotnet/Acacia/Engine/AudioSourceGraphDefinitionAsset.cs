@@ -1,11 +1,11 @@
 namespace Acacia.Engine;
 
 [AssetCatalogType("acacia.audio.sourcegraph")]
-public sealed class AudioSourceGraphAsset : Asset
+public sealed class AudioSourceGraphDefinitionAsset : Asset
 {
     private readonly AssetServerAssetState _state;
 
-    internal AudioSourceGraphAsset(AssetId id, ulong handle)
+    internal AudioSourceGraphDefinitionAsset(AssetId id, ulong handle)
     {
         Id = id;
         _state = new AssetServerAssetState(handle);

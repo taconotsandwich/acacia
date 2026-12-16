@@ -9,12 +9,12 @@ use std::f64::consts::TAU;
 
 use super::*;
 use acacia_audio_core::AudioMemory;
-use acacia_audio_device::{source_graph::SourceGraphDefinition, source_graph::SourceGraphNodeKind};
+use acacia_audio_device::{source_graph::AudioSourceGraphDefinition, source_graph::SourceGraphNodeKind};
 use acacia_audio_effects::effects::AudioEffectKind;
 use acacia_audio_effects::{effects::AudioEffectConfig, effects::DynamicsBandConfig};
 use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_audio_source_graph::{
-    GraphPin, GraphSignal, GraphValue, ModalMode, ModalOptions, SourceGraph, SourceGraphOptions, WindOptions,
+    AudioSourceGraph, GraphPin, GraphSignal, GraphValue, ModalMode, ModalOptions, SourceGraphOptions, WindOptions,
 };
 
 const RATE: f64 = 48_000.0;
@@ -205,12 +205,12 @@ const STORM: u64 = 120_000;
 const STEADY: usize = 96_000;
 
 /// Steady wind whose speed the game drives through a named input.
-fn wind() -> SourceGraph {
+fn wind() -> AudioSourceGraph {
     let options = WindOptions {
         turbulence: 0.0,
         ..Default::default()
     };
-    let mut graph = SourceGraphDefinition::default();
+    let mut graph = AudioSourceGraphDefinition::default();
     graph
         .node(1, SourceGraphNodeKind::Wind { options })
         .node(
@@ -226,7 +226,7 @@ fn wind() -> SourceGraph {
     prepare(&graph)
 }
 
-fn prepare(graph: &SourceGraphDefinition) -> SourceGraph {
+fn prepare(graph: &AudioSourceGraphDefinition) -> AudioSourceGraph {
     let options = SourceGraphOptions {
         tail_seconds: 0.0,
         control_capacity: 16,
@@ -258,7 +258,7 @@ fn wind_the_game_speeds_up_gets_louder_by_the_authored_amount() {
 const STRIKE: u64 = 12_000;
 
 /// One mode at 440 Hz that falls 60 dB in a second, struck by a named input.
-fn impact() -> SourceGraph {
+fn impact() -> AudioSourceGraph {
     let options = ModalOptions {
         modes: vec![ModalMode {
             frequency: 440.0,
@@ -267,7 +267,7 @@ fn impact() -> SourceGraph {
         }],
         ..Default::default()
     };
-    let mut graph = SourceGraphDefinition::default();
+    let mut graph = AudioSourceGraphDefinition::default();
     graph
         .node(1, SourceGraphNodeKind::Modal { options })
         .node(

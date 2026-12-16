@@ -1,4 +1,4 @@
-use crate::source_graph::SourceGraphDefinition;
+use crate::source_graph::AudioSourceGraphDefinition;
 use crate::source_graph::SourceGraphNodeKind;
 use acacia_audio_core::AudioError;
 use acacia_audio_source_graph::GraphSignal;
@@ -30,7 +30,7 @@ fn options_out_of_range_are_refused_and_the_pins_are_the_documented_ones() {
         },
     ];
     for options in cases {
-        let mut graph = SourceGraphDefinition::default();
+        let mut graph = AudioSourceGraphDefinition::default();
         graph
             .node(1, SourceGraphNodeKind::Wind { options })
             .output("audio", pin(1, "audio"));

@@ -1,4 +1,4 @@
-use super::definition::{SourceGraphDefinition, SourceGraphNodeKind};
+use super::definition::{AudioSourceGraphDefinition, SourceGraphNodeKind};
 use crate::AudioEffectLookup;
 use acacia_audio_clock::ports::ControlHost;
 use acacia_audio_core::GraphError;
@@ -46,7 +46,7 @@ fn value_valid(value: GraphValue) -> bool {
     !matches!(value, GraphValue::Float(value) if !value.is_finite())
 }
 
-impl<H: ControlHost> SourceGraphDefinition<H> {
+impl<H: ControlHost> AudioSourceGraphDefinition<H> {
     /// Validate the complete pin schema against registered processors, without
     /// loading clip assets or constructing DSP instances.
     pub fn validate(&self, processors: Option<&dyn AudioEffectLookup>) -> Result<GraphLayout, GraphError> {

@@ -988,7 +988,7 @@ files = [
   "AudioAmbisonicSpace.cs",
   "AudioAmbisonics.cs",
   "AudioVoice.Ambisonics.cs",
-  "AudioSourceGraphAsset.cs",
+  "AudioSourceGraphDefinitionAsset.cs",
   "AudioSourceGraphDefinition.cs",
   "Audio.SourceGraphPlayback.cs",
   "AudioGraphClipScope.cs",

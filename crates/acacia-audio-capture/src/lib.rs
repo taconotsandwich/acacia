@@ -155,8 +155,8 @@ type Envelope = acacia_audio_capture_api::CapturedCommand<AudioCommand, acacia_a
 
 impl<H: acacia_audio_clock::ports::ControlHost> CaptureDocument for MixerCaptureDocument<H> {
     type AnalyzerObservation = RecordedAnalyzerObservation;
-    type Checkpoint = MixerCheckpoint<acacia_audio_source_graph::definition::SourceGraphDefinition<H>>;
-    type Command = RecordedAudioCommand<acacia_audio_source_graph::definition::SourceGraphDefinition<H>>;
+    type Checkpoint = MixerCheckpoint<acacia_audio_source_graph::definition::AudioSourceGraphDefinition<H>>;
+    type Command = RecordedAudioCommand<acacia_audio_source_graph::definition::AudioSourceGraphDefinition<H>>;
     type Config = acacia_audio_mixer::AudioMixerSettings;
     type GraphInput = RecordedGraphInput;
     type StreamObservation = RecordedStreamObservation;

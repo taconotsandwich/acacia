@@ -2,7 +2,7 @@
 //! is edited: each played from the file its window saved.
 
 use acacia_audio::source_graph::authoring::AudioGraphCompiler;
-use acacia_audio::{SourceGraphDefinition, SourceGraphOptions};
+use acacia_audio::{AudioSourceGraphDefinition, SourceGraphOptions};
 use acacia_graph::GraphSourceDocument;
 
 use super::*;
@@ -52,7 +52,7 @@ fn graph_on(flow: &Flow, on: &str) -> Vec<f32> {
     let compiled = AudioGraphCompiler::new()
         .compile_any_asset(&source.into_graph())
         .unwrap();
-    let definition = SourceGraphDefinition::from_runtime_bytes(&compiled.bytes).unwrap();
+    let definition = AudioSourceGraphDefinition::from_runtime_bytes(&compiled.bytes).unwrap();
     let (mut stage, _) = flow.stage();
     let bus = bus(&stage, on);
     let graph = {

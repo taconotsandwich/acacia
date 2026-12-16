@@ -12,7 +12,7 @@ use acacia_graph::{
     GraphValue as Authored, NodeKindDescriptor, PortId, descriptor,
 };
 
-use crate::{source_graph::SourceGraphDefinition, source_graph::SourceGraphNodeKind as Kind};
+use crate::{source_graph::AudioSourceGraphDefinition, source_graph::SourceGraphNodeKind as Kind};
 use acacia_audio_source_graph::authoring::keys::{AudioGraphDescriptorKeys as Keys, audio_graph_domain};
 use acacia_audio_source_graph::authoring::lower::edge_kind_for;
 use acacia_audio_source_graph::authoring::{AUDIO_GRAPH_DOMAIN_VERSION, AudioGraphCompiler, AudioGraphSchema};
@@ -209,7 +209,7 @@ fn compile(graph: &GraphDocument) -> Result<GraphCompileOutput, GraphCompileErro
 }
 
 /// What the compiled asset holds, read back the way the loader reads it.
-fn compiled(graph: &GraphDocument) -> SourceGraphDefinition {
+fn compiled(graph: &GraphDocument) -> AudioSourceGraphDefinition {
     let output = compile(graph).unwrap_or_else(|failure| {
         panic!(
             "{}: {:?}",
@@ -222,7 +222,7 @@ fn compiled(graph: &GraphDocument) -> SourceGraphDefinition {
         )
     });
     assert_eq!(output.type_name, "acacia.audio.sourcegraph");
-    SourceGraphDefinition::from_runtime_bytes(&output.bytes).unwrap()
+    AudioSourceGraphDefinition::from_runtime_bytes(&output.bytes).unwrap()
 }
 
 fn pin(node: u32, name: &str) -> GraphPin {
@@ -327,13 +327,13 @@ fn authored_tour(clip: AssetId) -> GraphDocument {
 }
 
 /// The same graph through the programmatic API.
-fn programmatic_tour(clip: &str) -> SourceGraphDefinition {
+fn programmatic_tour(clip: &str) -> AudioSourceGraphDefinition {
     let scalar = |name: &str, default: f32| Kind::Input {
         name: name.to_string(),
         signal: GraphSignal::Float,
         default: Some(GraphValue::Float(default)),
     };
-    let mut graph = SourceGraphDefinition::default();
+    let mut graph = AudioSourceGraphDefinition::default();
     graph
         .node(1, Kind::OnStart)
         .node(2, scalar("rate", 1.0))
@@ -514,7 +514,7 @@ fn asset_references_become_ids_and_dependencies() {
     let output = compile(&authored_tour(clip)).unwrap();
 
     assert_eq!(output.dependencies, vec![clip]);
-    let mut definition = SourceGraphDefinition::from_runtime_bytes(&output.bytes).unwrap();
+    let mut definition = AudioSourceGraphDefinition::from_runtime_bytes(&output.bytes).unwrap();
     let id = clip.to_string();
     assert_eq!(
         definition

@@ -94,7 +94,7 @@ impl GraphAssets {
 }
 
 impl GraphRenderer {
-    pub fn capture_definition(&self) -> &crate::SourceGraphDefinition {
+    pub fn capture_definition(&self) -> &crate::AudioSourceGraphDefinition {
         &self.program.definition
     }
 

@@ -1,4 +1,4 @@
-use crate::definition::SourceGraphDefinition as ControlDefinition;
+use crate::definition::AudioSourceGraphDefinition as ControlDefinition;
 use crate::definition::SourceGraphNodeKind;
 use acacia_audio_clock::ports::ControlHost;
 use acacia_audio_voice::voice::preset::EffectDefinitionInternal;

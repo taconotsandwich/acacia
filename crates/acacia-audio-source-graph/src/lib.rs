@@ -30,7 +30,7 @@ mod replacement;
 pub use replacement::GraphReplacementState;
 #[doc(hidden)]
 pub mod runtime;
-pub use playback::{SourceGraph, SourceGraphOptions};
+pub use playback::{AudioSourceGraph, SourceGraphOptions};
 #[cfg(feature = "test-support")]
 pub mod structure;
 #[cfg(not(feature = "test-support"))]
@@ -149,7 +149,7 @@ pub use capture::{
 pub use preset::{AudioEffectLookup, EffectPresetDefinitionInternal, PresetParameters};
 pub type SourceGraphNodeKind = definition::SourceGraphNodeKind<MixerHost>;
 pub type SourceGraphNode = definition::SourceGraphNode<MixerHost>;
-pub type SourceGraphDefinition = definition::SourceGraphDefinition<MixerHost>;
+pub type AudioSourceGraphDefinition = definition::AudioSourceGraphDefinition<MixerHost>;
 
 #[cfg(test)]
 #[global_allocator]

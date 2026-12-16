@@ -1,6 +1,6 @@
 use acacia_audio_core::{AudioError, BusId, channels::ChannelMixMatrix, clip::AudioClip, clip::AudioClipData};
 
-use crate::{AudioState, source_graph::SourceGraphDefinition, source_graph::SourceGraphNodeKind};
+use crate::{AudioState, source_graph::AudioSourceGraphDefinition, source_graph::SourceGraphNodeKind};
 use acacia_audio_clock::Fade;
 #[cfg(test)]
 use acacia_audio_mixer::mixer::state::MixerEngine;
@@ -309,7 +309,7 @@ fn oscillator_graph_and_granular_voices_route_their_generated_channels() {
                     audio.play_oscillator(OscillatorOptions::default(), &options).unwrap();
                 }
                 1 => {
-                    let mut graph = SourceGraphDefinition::default();
+                    let mut graph = AudioSourceGraphDefinition::default();
                     graph
                         .node(
                             1,

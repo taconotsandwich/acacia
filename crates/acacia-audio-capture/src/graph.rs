@@ -44,7 +44,7 @@ pub(super) fn prepare_voice_capture(voice: &mut acacia_audio_mixer::mixer::state
 }
 
 type MixerSourceGraphDefinition =
-    acacia_audio_source_graph::definition::SourceGraphDefinition<acacia_audio_source_graph::MixerHost>;
+    acacia_audio_source_graph::definition::AudioSourceGraphDefinition<acacia_audio_source_graph::MixerHost>;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RecordedGraph<

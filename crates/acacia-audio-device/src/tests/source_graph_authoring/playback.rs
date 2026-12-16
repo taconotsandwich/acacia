@@ -1,7 +1,7 @@
 //! The rendered proof: an authored graph and its programmatic twin play the
 //! same samples through the real mixer.
 
-use crate::source_graph::SourceGraphDefinition;
+use crate::source_graph::AudioSourceGraphDefinition;
 use crate::source_graph::SourceGraphNodeKind as Kind;
 use acacia_audio_source_graph::GraphSignal;
 use acacia_audio_source_graph::GraphValue;
@@ -33,7 +33,7 @@ fn tone_clip() -> Arc<AudioClip> {
 /// `graph` played from the first frame, with `control` applied before it
 /// starts, rendered for `frames`.
 fn render(
-    graph: &SourceGraphDefinition,
+    graph: &AudioSourceGraphDefinition,
     frames: usize,
     control: impl Fn(&mut AudioState, acacia_audio_core::VoiceId),
 ) -> Vec<f32> {
@@ -143,7 +143,7 @@ fn feedback_through_an_explicit_delay_recirculates_like_the_programmatic_graph()
     doc.connect((echo, "out"), (decay, "audio"));
     doc.connect((mix, "audio"), (audio, Keys::OUTPUT_PIN));
 
-    let mut programmatic = SourceGraphDefinition::default();
+    let mut programmatic = AudioSourceGraphDefinition::default();
     programmatic
         .node(
             1,
@@ -174,7 +174,7 @@ fn feedback_through_an_explicit_delay_recirculates_like_the_programmatic_graph()
     assert_identical(&rendered, &render(&programmatic, 2_048, |_, _| {}));
     // The loop adds nothing until the delay has filled, and changes the signal
     // from then on.
-    let mut dry = SourceGraphDefinition::default();
+    let mut dry = AudioSourceGraphDefinition::default();
     dry.node(
         1,
         Kind::Oscillator {

@@ -110,19 +110,19 @@ impl<'de, H: ControlHost> Deserialize<'de> for SourceGraphNode<H> {
 /// binary assets. Named inputs are Input nodes; named outputs reference pins.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields, bound = "")]
-pub struct SourceGraphDefinition<H: ControlHost> {
+pub struct AudioSourceGraphDefinition<H: ControlHost> {
     pub nodes: Vec<SourceGraphNode<H>>,
     #[serde(default)]
     pub connections: Vec<GraphConnection>,
     pub outputs: Vec<GraphOutput>,
 }
 
-impl<H: ControlHost> Resource for SourceGraphDefinition<H> {}
-impl<H: ControlHost> Asset for SourceGraphDefinition<H> {
+impl<H: ControlHost> Resource for AudioSourceGraphDefinition<H> {}
+impl<H: ControlHost> Asset for AudioSourceGraphDefinition<H> {
     const TYPE_NAME: &'static str = "acacia.audio.sourcegraph";
 }
 
-impl<H: ControlHost> SourceGraphDefinition<H> {
+impl<H: ControlHost> AudioSourceGraphDefinition<H> {
     pub fn node(&mut self, id: u32, kind: SourceGraphNodeKind<H>) -> &mut Self {
         self.nodes.push(SourceGraphNode { id, kind });
         self
@@ -142,8 +142,8 @@ impl<H: ControlHost> SourceGraphDefinition<H> {
     }
 }
 
-impl<H: ControlHost> SourceGraphDefinition<H> {
-    pub(crate) fn runtime_definition(&self) -> super::SourceGraphDefinition {
+impl<H: ControlHost> AudioSourceGraphDefinition<H> {
+    pub(crate) fn runtime_definition(&self) -> super::AudioSourceGraphDefinition {
         self.clone().rehost::<super::MixerHost>()
     }
 }
@@ -201,9 +201,9 @@ impl<H: ControlHost> SourceGraphNode<H> {
     }
 }
 
-impl<H: ControlHost> SourceGraphDefinition<H> {
-    pub fn rehost<T: ControlHost>(self) -> SourceGraphDefinition<T> {
-        SourceGraphDefinition {
+impl<H: ControlHost> AudioSourceGraphDefinition<H> {
+    pub fn rehost<T: ControlHost>(self) -> AudioSourceGraphDefinition<T> {
+        AudioSourceGraphDefinition {
             nodes: self.nodes.into_iter().map(SourceGraphNode::rehost).collect(),
             connections: self.connections,
             outputs: self.outputs,

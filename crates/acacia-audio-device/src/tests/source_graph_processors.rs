@@ -3,7 +3,7 @@ use acacia_audio_core::clip::AudioClip;
 use acacia_audio_core::{AudioCodec, ChannelMixMatrix, Speaker, SpeakerLayout};
 
 use crate::AudioPlayable;
-use crate::source_graph::SourceGraphDefinition;
+use crate::source_graph::AudioSourceGraphDefinition;
 use crate::source_graph::SourceGraphNodeKind;
 use acacia_audio_effects::effects::AudioEffectConfig;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
@@ -19,7 +19,7 @@ use acacia_audio_voice::voice::granular::engine::GranulatorInternal;
 #[test]
 fn graph_rejects_bus_detector_routes_without_a_mixer_history_input() {
     let effect: AudioEffectConfig = toml::from_str("type = \"MultibandDynamics\"\nsidechain = 0").unwrap();
-    let mut definition = SourceGraphDefinition::default();
+    let mut definition = AudioSourceGraphDefinition::default();
     definition
         .node(
             1,
@@ -58,7 +58,7 @@ fn graph_rejects_bus_detector_routes_without_a_mixer_history_input() {
 #[cfg(feature = "convolution")]
 #[test]
 fn graph_impulse_validation_rejects_empty_streaming_and_mismatched_pcm() {
-    let mut definition = SourceGraphDefinition::default();
+    let mut definition = AudioSourceGraphDefinition::default();
     definition
         .node(
             1,
@@ -139,7 +139,7 @@ fn graph_convolution_reorders_named_impulses_and_preserves_tails() {
                 .with_speaker_layout(layout)
                 .unwrap(),
         );
-        let mut definition = SourceGraphDefinition::default();
+        let mut definition = AudioSourceGraphDefinition::default();
         definition
             .node(
                 1,
@@ -217,7 +217,7 @@ fn graph_clip_uses_the_same_resampler_as_clip_voices() {
             .collect();
         let clip = AudioClip::buffered(data.into(), 44_100, channels as u16, 128, 128.0 / 44_100.0);
         for playback_rate in [0.5, 1.0, 1.5, 4.0] {
-            let mut definition = SourceGraphDefinition::default();
+            let mut definition = AudioSourceGraphDefinition::default();
             definition
                 .node(
                     1,
@@ -313,7 +313,7 @@ fn graph_dsp_nodes_and_live_parameters_never_allocate_on_the_render_thread() {
     };
     for config in configurations {
         let kind = config.kind();
-        let mut definition = SourceGraphDefinition::default();
+        let mut definition = AudioSourceGraphDefinition::default();
         definition
             .node(
                 1,
@@ -393,7 +393,7 @@ fn graph_granular_node_reuses_the_generator_and_releases_on_key_off() {
         playback_rate: 0.0,
         ..Default::default()
     };
-    let mut definition = SourceGraphDefinition::default();
+    let mut definition = AudioSourceGraphDefinition::default();
     definition
         .node(
             1,

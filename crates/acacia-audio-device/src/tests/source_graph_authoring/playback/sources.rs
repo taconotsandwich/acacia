@@ -2,7 +2,7 @@
 //! to the node the programmatic API builds, and plays the same samples.
 
 use crate::AudioState;
-use crate::source_graph::SourceGraphDefinition;
+use crate::source_graph::AudioSourceGraphDefinition;
 use crate::source_graph::SourceGraphNodeKind as Kind;
 use acacia_audio_source_graph::GraphSignal;
 use acacia_audio_source_graph::GraphValue;
@@ -21,7 +21,7 @@ fn descriptor_of(kind: &str) -> NodeKindDescriptor {
         .unwrap_or_else(|| panic!("the schema has no {kind} node"))
 }
 
-fn runtime_kinds(graph: &SourceGraphDefinition) -> Vec<&Kind> {
+fn runtime_kinds(graph: &AudioSourceGraphDefinition) -> Vec<&Kind> {
     graph.nodes.iter().map(|node| &node.kind).collect()
 }
 
@@ -125,7 +125,7 @@ fn authored_wind_plays_what_the_programmatic_node_plays() {
         signal: GraphSignal::Float,
         default: Some(GraphValue::Float(value)),
     };
-    let mut programmatic = SourceGraphDefinition::default();
+    let mut programmatic = AudioSourceGraphDefinition::default();
     programmatic
         .node(1, value("speed", 0.25))
         .node(2, value("intensity", 0.5))
@@ -215,7 +215,7 @@ fn struck(properties: &[(&str, Authored)]) -> Document {
     doc
 }
 
-fn modal_options(definition: &SourceGraphDefinition) -> &ModalOptions {
+fn modal_options(definition: &AudioSourceGraphDefinition) -> &ModalOptions {
     definition
         .nodes
         .iter()
@@ -294,7 +294,7 @@ fn authored_modes_play_what_the_programmatic_bank_plays() {
     doc.connect((modal, "audio"), (audio, Keys::OUTPUT_PIN));
     let authored = compiled(&doc.graph);
 
-    let mut programmatic = SourceGraphDefinition::default();
+    let mut programmatic = AudioSourceGraphDefinition::default();
     programmatic
         .node(
             1,

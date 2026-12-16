@@ -3,7 +3,7 @@ use crate::command_capture::AudioCommandReplay;
 use crate::command_capture::RecordedAudioCommand;
 use crate::command_capture::RecordedGraph;
 use crate::command_capture::RecordedSource;
-use crate::source_graph::SourceGraphDefinition;
+use crate::source_graph::AudioSourceGraphDefinition;
 use crate::source_graph::SourceGraphNodeKind;
 use acacia_audio_capture::RecordedGraphClipSource;
 use acacia_audio_capture_api::AudioCommandCaptureOptions;
@@ -15,10 +15,10 @@ use acacia_audio_core::clip::AudioClip;
 use acacia_audio_core::clip::AudioCodec;
 use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
+use acacia_audio_source_graph::AudioSourceGraph;
 use acacia_audio_source_graph::GraphPin;
 use acacia_audio_source_graph::GraphSignal;
 use acacia_audio_source_graph::GraphValue;
-use acacia_audio_source_graph::SourceGraph;
 use acacia_audio_source_graph::SourceGraphOptions;
 
 use super::*;
@@ -52,8 +52,8 @@ fn clip(frames: usize, rate: u32, channels: u16) -> AudioClip {
     )
 }
 
-fn definition(channels: u16, looping: bool) -> SourceGraphDefinition {
-    let mut definition = SourceGraphDefinition::default();
+fn definition(channels: u16, looping: bool) -> AudioSourceGraphDefinition {
+    let mut definition = AudioSourceGraphDefinition::default();
     definition
         .node(
             1,
@@ -86,7 +86,7 @@ fn definition(channels: u16, looping: bool) -> SourceGraphDefinition {
     definition
 }
 
-fn graph(definition: &SourceGraphDefinition, clip: AudioClip) -> SourceGraph {
+fn graph(definition: &AudioSourceGraphDefinition, clip: AudioClip) -> AudioSourceGraph {
     let clip = Arc::new(clip);
     definition
         .prepare(

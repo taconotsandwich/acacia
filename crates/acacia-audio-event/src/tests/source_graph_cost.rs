@@ -2,15 +2,15 @@ use acacia_audio_core::channels::ChannelMixMatrix;
 use acacia_audio_core::channels::SpeakerLayout;
 use acacia_audio_core::clip::AudioClip;
 use acacia_audio_device::AudioState;
-use acacia_audio_device::source_graph::SourceGraphDefinition;
+use acacia_audio_device::source_graph::AudioSourceGraphDefinition;
 use acacia_audio_device::source_graph::SourceGraphNodeKind;
 use acacia_audio_effects::effects::AudioEffectConfig;
 use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
+use acacia_audio_source_graph::AudioSourceGraph;
 use acacia_audio_source_graph::GraphPin;
 use acacia_audio_source_graph::GraphSignal;
-use acacia_audio_source_graph::SourceGraph;
 use acacia_audio_source_graph::SourceGraphOptions;
 
 use acacia_audio_mixer::command::AudioCommand;
@@ -56,7 +56,7 @@ fn apply(mixer: &mut MixerEngine, commands: &crossbeam_channel::Receiver<AudioCo
 
 pub(super) fn prepare((channels, voices, processors): (u16, u32, bool)) -> Workload {
     let width = usize::from(channels);
-    let mut definition = SourceGraphDefinition::default();
+    let mut definition = AudioSourceGraphDefinition::default();
     definition
         .node(
             1,
@@ -139,7 +139,7 @@ pub(super) fn prepare((channels, voices, processors): (u16, u32, bool)) -> Workl
 pub(super) struct Workload {
     _audio: AudioState,
     _commands: crossbeam_channel::Receiver<AudioCommand>,
-    _graph: SourceGraph,
+    _graph: AudioSourceGraph,
     mixer: MixerEngine,
     output: Vec<f32>,
     width: usize,
