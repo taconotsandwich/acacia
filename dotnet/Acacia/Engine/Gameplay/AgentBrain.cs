@@ -48,16 +48,16 @@ namespace Acacia.Engine.Gameplay;
 public abstract partial class AgentBrain : AcaciaScript, IUpdate, IFixedUpdate, IOnEnable, IOnDisable, IOnDestroy
 {
     [SerializeField]
-    protected AssetRef<BehaviorGraphAsset> _graph;
+    private AssetRef<BehaviorGraphAsset> _graph;
 
     [SerializeField]
-    protected BehaviorClock _clock = BehaviorClock.Frame;
+    private BehaviorClock _clock = BehaviorClock.Frame;
 
     [SerializeField]
-    protected uint _tickInterval = 1;
+    private uint _tickInterval = 1;
 
     [SerializeField]
-    protected PausePolicy _pausePolicy = PausePolicy.Freeze;
+    private PausePolicy _pausePolicy = PausePolicy.Freeze;
 
     private BehaviorRunner? _runner;
     private BehaviorGraphAsset? _activeAsset;

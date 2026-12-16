@@ -50,7 +50,7 @@ public sealed partial class Tier1FieldWeavePass
                             $"script '{script.FullName}' does not keep field '{fieldName}' of its base "
                                 + $"'{ancestor.FullName}' where the base's accessors look for it (expected "
                                 + $"'{record}'). A script's layout must start with its base's, so a base field "
-                                + "cannot be hidden with `new` or kept private from the script deriving from it."
+                                + "cannot be hidden with `new` or left out of the script's layout."
                         );
                     }
                 }

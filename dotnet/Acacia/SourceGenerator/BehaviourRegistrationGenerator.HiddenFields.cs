@@ -66,13 +66,8 @@ namespace Acacia.SourceGenerator
             var sites = new List<HiddenSerializedFieldSite>();
             foreach (IFieldSymbol field in GeneratorFields.Collect(symbol, consumer, IsOwnerHierarchyRoot))
             {
-                if (
-                    !IsReachableFromOwner(symbol, field)
-                    || GeneratorFields.FindHidingField(symbol, field) is not IFieldSymbol hiding
-                )
-                {
+                if (GeneratorFields.FindHidingField(symbol, field) is not IFieldSymbol hiding)
                     continue;
-                }
                 sites.Add(
                     new HiddenSerializedFieldSite(
                         field.Name,

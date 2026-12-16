@@ -39,6 +39,50 @@ public sealed partial class WeaverTests
     }
 
     [Fact]
+    public void A_private_base_field_is_woven_to_a_private_property_and_a_script_in_another_assembly_uses_its_slot()
+    {
+        string dir = NewInheritedFixtureDirectory();
+        string baseDll = BuildSharedBaseAssembly(dir, describeBase: true, FieldAttributes.Private);
+        Weaver.Run(new WeaveOptions(baseDll, ReferencePaths));
+
+        using (AssemblyDefinition wovenBase = AssemblyDefinition.ReadAssembly(baseDll))
+        {
+            TypeDefinition shared = wovenBase.MainModule.GetType(FixtureNamespace, SharedBaseName);
+            Assert.DoesNotContain(shared.Fields, field => field.Name == "Speed");
+            Assert.All(shared.Properties, property =>
+            {
+                Assert.True(property.GetMethod.IsPrivate);
+                Assert.True(property.SetMethod.IsPrivate);
+            });
+            Assert.Equal("1:Speed:0:4:0;2:Range:4:4:0", WovenTable(shared));
+        }
+
+        string derivedDll = BuildDerivedScriptAssembly(dir, baseDll, "Speed", "Range", "Own");
+        Weaver.Run(new WeaveOptions(derivedDll, ReferencesWith(baseDll)));
+
+        using AssemblyDefinition wovenDerived = AssemblyDefinition.ReadAssembly(derivedDll);
+        TypeDefinition derived = wovenDerived.MainModule.GetType(FixtureNamespace, DerivedScriptName);
+        Assert.Equal("Own", Assert.Single(derived.Properties).Name);
+        Assert.Equal("1:Speed:0:4:0;2:Range:4:4:0;3:Own:8:4:0", WovenTable(derived));
+    }
+
+    [Fact]
+    public void A_script_that_leaves_out_a_private_base_field_is_refused()
+    {
+        string dir = NewInheritedFixtureDirectory();
+        string baseDll = BuildSharedBaseAssembly(dir, describeBase: true, FieldAttributes.Private);
+        Weaver.Run(new WeaveOptions(baseDll, ReferencePaths));
+
+        string derivedDll = BuildDerivedScriptAssembly(dir, baseDll, "Own");
+        WeaverException error = Assert.Throws<WeaverException>(() =>
+            Weaver.Run(new WeaveOptions(derivedDll, ReferencesWith(baseDll)))
+        );
+
+        Assert.Contains("'Speed'", error.Message);
+        Assert.Contains("must start with its base's", error.Message);
+    }
+
+    [Fact]
     public void A_script_whose_layout_does_not_start_with_its_base_is_refused()
     {
         string dir = NewInheritedFixtureDirectory();
@@ -91,7 +135,11 @@ public sealed partial class WeaverTests
         return dir;
     }
 
-    private static string BuildSharedBaseAssembly(string dir, bool describeBase)
+    private static string BuildSharedBaseAssembly(
+        string dir,
+        bool describeBase,
+        FieldAttributes fieldAccess = FieldAttributes.Public
+    )
     {
         string dll = Path.Combine(dir, "SharedBaseGame.dll");
         using AssemblyDefinition assembly = NewFixtureAssembly("SharedBaseGame", dir);
@@ -104,6 +152,7 @@ public sealed partial class WeaverTests
             SharedBaseName,
             TypeAttributes.Abstract,
             engine.MainModule.GetType("Acacia.Engine.AcaciaScript"),
+            fieldAccess,
             "Speed",
             "Range"
         );
@@ -139,6 +188,7 @@ public sealed partial class WeaverTests
             DerivedScriptName,
             TypeAttributes.Sealed,
             shared.MainModule.GetType(FixtureNamespace, SharedBaseName),
+            FieldAttributes.Public,
             "Own"
         );
         AddManifest(module, FloatFieldsManifest(DerivedScriptName, 1, manifestFields));
@@ -163,6 +213,7 @@ public sealed partial class WeaverTests
         string name,
         TypeAttributes attributes,
         TypeDefinition baseType,
+        FieldAttributes fieldAccess,
         params string[] fields
     )
     {
@@ -175,7 +226,7 @@ public sealed partial class WeaverTests
         module.Types.Add(script);
         foreach (string field in fields)
         {
-            script.Fields.Add(new FieldDefinition(field, FieldAttributes.Public, module.TypeSystem.Single));
+            script.Fields.Add(new FieldDefinition(field, fieldAccess, module.TypeSystem.Single));
         }
 
         var ctor = new MethodDefinition(

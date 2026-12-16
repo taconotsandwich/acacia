@@ -175,7 +175,9 @@ namespace Acacia.SourceGenerator
         };
 
         /// <summary>
-        /// Collects ALL serializable fields for NativeAOT hot-reload serialization.
+        /// Collects ALL serializable fields for NativeAOT hot-reload serialization. A field the
+        /// type cannot name is kept only when the weaver backs it with the blob, because the
+        /// generated code reaches every other field by name.
         /// </summary>
         private static List<SerializableFieldInfo> CollectSerializableFields(
             INamedTypeSymbol symbol,
@@ -185,7 +187,7 @@ namespace Acacia.SourceGenerator
         {
             List<SerializableFieldInfo> fields = new List<SerializableFieldInfo>();
             IAssemblySymbol consumer = compilation.Assembly;
-            foreach (IFieldSymbol field in OwnerSerializedFields(symbol, consumer))
+            foreach (IFieldSymbol field in OwnerSerializedFields(symbol, consumer, woven: true))
             {
                 string codeTypeName = field.Type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
                 string fullTypeName = field.Type.ClrName();
@@ -226,6 +228,8 @@ namespace Acacia.SourceGenerator
                             || isAggregateNativeBacked
                             || hasAggregateContract
                     );
+                    if (!info.IsNativeBacked && !IsReachableFromOwner(symbol, field))
+                        continue;
                     FieldDefaultInfo fieldDefault = GetFieldDefaultInfo(field, compilation);
                     info.SetDefaultValue(
                         fieldDefault.HasInitializer,
@@ -243,7 +247,7 @@ namespace Acacia.SourceGenerator
             }
             // A base in another assembly comes after every type of this one, and its woven
             // fields are properties.
-            foreach (WovenInheritedField inherited in OwnerWovenInheritedFields(symbol))
+            foreach (WovenInheritedField inherited in OwnerWovenInheritedFields(symbol, compilation))
             {
                 IPropertySymbol property = inherited.Property;
                 SerializableFieldInfo? wovenInfo = ClassifySerializableField(

@@ -190,8 +190,6 @@ public class Tier1FieldWeaveTests
     {
         const BindingFlags instance = BindingFlags.Instance | BindingFlags.NonPublic;
         Type brain = typeof(AgentBrain);
-        Assert.Null(brain.GetField("_graph", instance));
-        Assert.NotNull(brain.GetProperty("_graph", instance));
 
         AcaciaInheritableFieldAttribute[] fields = EngineAssembly
             .GetCustomAttributes<AcaciaInheritableFieldAttribute>()
@@ -201,6 +199,14 @@ public class Tier1FieldWeaveTests
         Assert.Equal(new[] { "_graph", "_clock", "_tickInterval", "_pausePolicy" }, fields.Select(field => field.Name));
         Assert.True(fields[2].HasInitializer);
         Assert.Equal("1", fields[2].DefaultValueJson);
+        Assert.DoesNotContain(
+            brain.GetFields(instance),
+            field => field.Name is "_graph" or "_clock" or "_tickInterval" or "_pausePolicy"
+        );
+        Assert.All(
+            new[] { "_graph", "_clock", "_tickInterval", "_pausePolicy" },
+            name => Assert.True(brain.GetProperty(name, instance)!.GetMethod!.IsPrivate)
+        );
     }
 
     [Fact]

@@ -11,14 +11,14 @@ namespace Acacia.SourceGenerator
             INamedTypeSymbol symbol,
             Compilation compilation,
             ReferenceModelBuilder? referenceBuilder = null,
-            bool inheritedView = false
+            bool woven = false
         )
         {
             // A base's fields come first, so every type deriving from it keeps them at the
             // offsets and field IDs the base's woven accessors bake. A base in another assembly
             // precedes every type of this one, and its woven fields are properties.
             List<FixedNativeFieldInfo> fixedNativeFields = new List<FixedNativeFieldInfo>();
-            foreach (WovenInheritedField inherited in OwnerWovenInheritedFields(symbol, baseFirst: true))
+            foreach (WovenInheritedField inherited in OwnerWovenInheritedFields(symbol, compilation, baseFirst: true))
             {
                 FixedNativeFieldInfo? wovenField = CreateFixedNativeFieldInfo(
                     inherited.Property.Type,
@@ -30,7 +30,7 @@ namespace Acacia.SourceGenerator
                     fixedNativeFields.Add(wovenField);
             }
             IAssemblySymbol consumer = compilation.Assembly;
-            foreach (IFieldSymbol field in OwnerSerializedFields(symbol, consumer, baseFirst: true, inheritedView))
+            foreach (IFieldSymbol field in OwnerSerializedFields(symbol, consumer, baseFirst: true, woven))
             {
                 ReferenceContractInfo? referenceContract = referenceBuilder?.AnalyzeField(field);
                 if (HasReferenceAttribute(field) && referenceContract == null)
@@ -209,12 +209,13 @@ namespace Acacia.SourceGenerator
             INamedTypeSymbol symbol,
             Compilation compilation,
             ReferenceModelBuilder? referenceBuilder = null,
-            bool baseFirst = false
+            bool baseFirst = false,
+            bool woven = false
         )
         {
             List<SerializableFieldInfo> dynamicFields = new List<SerializableFieldInfo>();
             IAssemblySymbol consumer = compilation.Assembly;
-            foreach (IFieldSymbol field in OwnerSerializedFields(symbol, consumer, baseFirst))
+            foreach (IFieldSymbol field in OwnerSerializedFields(symbol, consumer, baseFirst, woven))
             {
                 ReferenceContractInfo? referenceContract = referenceBuilder?.AnalyzeField(field);
                 if (HasReferenceAttribute(field) && referenceContract == null)
@@ -313,13 +314,14 @@ namespace Acacia.SourceGenerator
             INamedTypeSymbol symbol,
             Compilation compilation,
             ReferenceModelBuilder? referenceBuilder = null,
-            bool baseFirst = false
+            bool baseFirst = false,
+            bool woven = false
         )
         {
             var aggregateFields = new List<AggregateFieldInfo>();
             var seenPaths = new HashSet<string>(StringComparer.Ordinal);
             IAssemblySymbol consumer = compilation.Assembly;
-            foreach (IFieldSymbol field in OwnerSerializedFields(symbol, consumer, baseFirst))
+            foreach (IFieldSymbol field in OwnerSerializedFields(symbol, consumer, baseFirst, woven))
             {
                 if (
                     HasReferenceAttribute(field)
@@ -353,37 +355,34 @@ namespace Acacia.SourceGenerator
 
         /// <summary>
         /// The serialized fields of a script or reference type under <see cref="GeneratorFields"/>,
-        /// less two kinds the generated code cannot address. An inherited non-public field must be
-        /// protected so code on <paramref name="symbol"/> can reach it. A field whose name a
-        /// more-derived non-serialized field takes is dropped: the weaver binds fields by name, so it
-        /// would reach the hiding field; ACACIA017 reports it. With <paramref name="inheritedView"/>
-        /// the fields are those a type deriving from <paramref name="symbol"/> reaches, so a
-        /// non-public field of <paramref name="symbol"/> itself must be protected too.
+        /// less a field whose name a more-derived non-serialized field takes: the weaver binds
+        /// fields by name, so it would reach the hiding field; ACACIA017 reports it. Unless
+        /// <paramref name="woven"/> is set, an inherited non-public field must also be protected,
+        /// so the code generated into <paramref name="symbol"/> can name it. With
+        /// <paramref name="woven"/> the weaver turns each field into a blob-backed property of its
+        /// declaring type, and nothing generated names the field, so an inherited private field
+        /// keeps its slot in the layout of every type deriving from it.
         /// </summary>
         private static List<IFieldSymbol> OwnerSerializedFields(
             INamedTypeSymbol symbol,
             IAssemblySymbol consumer,
             bool baseFirst = false,
-            bool inheritedView = false
+            bool woven = false
         )
         {
             List<IFieldSymbol> fields = GeneratorFields.Collect(symbol, consumer, IsOwnerHierarchyRoot, baseFirst);
             fields.RemoveAll(field =>
-                !(inheritedView ? IsReachableFromDerived(field) : IsReachableFromOwner(symbol, field))
+                (!woven && !IsReachableFromOwner(symbol, field))
                 || GeneratorFields.FindHidingField(symbol, field) != null
             );
             return fields;
         }
 
-        /// <summary>True when code on <paramref name="symbol"/> can reach <paramref name="field"/>.</summary>
+        /// <summary>True when code on <paramref name="symbol"/> can name <paramref name="field"/>.</summary>
         private static bool IsReachableFromOwner(INamedTypeSymbol symbol, IFieldSymbol field) =>
-            SymbolEqualityComparer.Default.Equals(field.ContainingType, symbol) || IsReachableFromDerived(field);
-
-        /// <summary>
-        /// True when code on a type deriving from the declaring type of <paramref name="field"/> can reach it.
-        /// </summary>
-        private static bool IsReachableFromDerived(IFieldSymbol field) =>
-            field.DeclaredAccessibility == Accessibility.Public || IsInheritedFieldAccessible(field);
+            SymbolEqualityComparer.Default.Equals(field.ContainingType, symbol)
+            || field.DeclaredAccessibility == Accessibility.Public
+            || IsInheritedFieldAccessible(field);
 
         /// <summary>The first base type whose fields a script or reference type does not serialize.</summary>
         private static bool IsOwnerHierarchyRoot(INamedTypeSymbol type) =>
