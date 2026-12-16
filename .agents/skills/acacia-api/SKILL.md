@@ -51,8 +51,8 @@ keep the two languages, and the C ABI under them, saying the same thing.
    - a C# `XAttribute` and a Rust helper attribute listed in a derive
      macro's `attributes(...)`, such as `net_serializable` and
      `INetSerializable`;
-   - a data enum whose variants carry data is an abstract C# record with
-     public sealed record variants nested inside it.
+   - a Rust enum whose variants carry data is a C# closed union: an
+     abstract type with its public sealed variants nested inside it.
 8. These pairs count as twins too: a C# property `X` and Rust `x`,
    `get_x` or `is_x`, with `set_x` when the setter is public; Rust `x` and
    `x_mut` and the one C# member `X`; a Rust builder method `with_<field>`
@@ -103,13 +103,17 @@ Which crate a package's API and exports live in is a placement rule: see
 ## C# files and namespaces
 
 1. An authored C# file under `dotnet/` declares the namespace of its folder
-   path, with `/` read as `.`.
+   path, with `/` read as `.`. A file that another assembly links in, such as
+   `Engine/EditorIcons.cs`, is held to this only in the project that owns its
+   folder.
 2. A file holds one top-level type, named after the file: `Foo<T>` lives in
-   `Foo.cs`. A partial type's other parts live beside it as
-   `Foo.<Part>.cs`, each holding only that type.
-3. A nested type is never public. The one exception is a data enum's public
-   sealed record variants, nested in their abstract record. Any other public
-   type gets its own file.
+   `Foo.cs`, and `Foo` and `Foo<T>` share it. A partial type's other parts
+   live beside it as `Foo.<Part>.cs`, each holding only that type.
+3. A nested type is never public, with two exceptions. A closed union's
+   variants are public sealed types nested in their abstract base. A
+   collection's `Enumerator`, `KeyCollection` and `ValueCollection` and an
+   awaitable's `Awaiter` nest the way the .NET collections nest them. Any
+   other public type gets its own file.
 
 ## Error variants
 
