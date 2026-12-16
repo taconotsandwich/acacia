@@ -62,7 +62,7 @@ public static partial class ShippedMetadataCompiler
     }
 
     /// <summary>
-    /// Checks a script descriptor's [HelpURL] page and [Icon] path: each, when
+    /// Checks a script descriptor's [HelpUrl] page and [Icon] path: each, when
     /// present, a nonblank string. The generator has already checked their
     /// shape, and the editor checks it again when it loads the descriptor.
     /// </summary>

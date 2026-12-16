@@ -251,7 +251,7 @@ pub extern "C" fn acacia_compute_buffer_destroy(handle: u64) -> StatusCode {
 }
 
 // ---------------------------------------------------------------------------
-// AsyncGPUReadback FFI
+// AsyncGpuReadback FFI
 // ---------------------------------------------------------------------------
 
 /// Request a readback from a compute buffer.

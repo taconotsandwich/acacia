@@ -7,11 +7,11 @@ namespace Acacia.Engine;
 /// whitespace; anything else is a compile error.
 /// </remarks>
 [AttributeUsage(AttributeTargets.Class, Inherited = false)]
-public sealed class HelpURLAttribute : Attribute
+public sealed class HelpUrlAttribute : Attribute
 {
     /// <summary>The documentation page, an absolute http(s) URL.</summary>
     public string Url { get; }
 
     /// <summary>Links the script to the page at <paramref name="url"/>.</summary>
-    public HelpURLAttribute(string url) => Url = url;
+    public HelpUrlAttribute(string url) => Url = url;
 }

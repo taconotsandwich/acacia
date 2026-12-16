@@ -153,7 +153,7 @@ returns = "StatusCode"
 params = [{ name = "handle", type = "u64" }]
 doc = "Destroy a compute buffer."
 
-# --- AsyncGPUReadback API ---
+# --- AsyncGpuReadback API ---
 
 [[functions]]
 name = "acacia_readback_request_buffer"

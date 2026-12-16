@@ -480,14 +480,14 @@ public partial class SourceGeneratorTests
     }
 
     [Fact]
-    public void HelpURLAndIcon_ReachTheDescriptor()
+    public void HelpUrlAndIcon_ReachTheDescriptor()
     {
         const string userCode = """
             using Acacia.Engine;
 
             namespace MyGame
             {
-                [HelpURL("https://docs.example.com/health#top")]
+                [HelpUrl("https://docs.example.com/health#top")]
                 [Icon("assets/icons/health.png")]
                 public class Health : AcaciaScript { }
                 public class Plain : AcaciaScript { }
@@ -593,20 +593,20 @@ public partial class SourceGeneratorTests
     }
 
     [Fact]
-    public void HelpURL_WithNonHttpUrl_IsCompileError()
+    public void HelpUrl_WithNonHttpUrl_IsCompileError()
     {
         const string userCode = """
             using Acacia.Engine;
 
             namespace MyGame
             {
-                [HelpURL("docs/health.html")]
+                [HelpUrl("docs/health.html")]
                 public class Relative : AcaciaScript { }
-                [HelpURL("ftp://docs.example.com/health")]
+                [HelpUrl("ftp://docs.example.com/health")]
                 public class Ftp : AcaciaScript { }
-                [HelpURL("https:///health")]
+                [HelpUrl("https:///health")]
                 public class NoHost : AcaciaScript { }
-                [HelpURL("https://docs.example.com/my health")]
+                [HelpUrl("https://docs.example.com/my health")]
                 public class Spaced : AcaciaScript { }
             }
             """;
