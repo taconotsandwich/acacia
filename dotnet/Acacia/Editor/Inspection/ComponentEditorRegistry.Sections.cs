@@ -10,8 +10,8 @@ internal sealed partial class ComponentEditorRegistry
     /// Show the Inspector's sections for component types with an editor and
     /// for fields a drawer draws: a section no longer listed, or listed with
     /// another field, goes, in id order, which runs its editor's OnDisable;
-    /// then each new one runs its editor's OnEnable and CreateInspectorGUI,
-    /// or a new drawer's CreateFieldGUI. One that throws is reported, runs
+    /// then each new one runs its editor's OnEnable and CreateInspectorGui,
+    /// or a new drawer's CreateFieldGui. One that throws is reported, runs
     /// OnDisable as cleanup and shows its default rows. Returns what each
     /// section shows, in the order listed.
     /// </summary>
@@ -151,7 +151,7 @@ internal sealed partial class ComponentEditorRegistry
                 field.Label,
                 field.Arguments
             );
-            Drawer(field.Attribute).CreateFieldGUI(gui, handle);
+            Drawer(field.Attribute).CreateFieldGui(gui, handle);
             return new ShownSection(section, gui, null);
         }
         catch (Exception error)

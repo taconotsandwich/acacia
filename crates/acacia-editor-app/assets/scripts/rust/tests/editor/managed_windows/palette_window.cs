@@ -21,7 +21,7 @@ public sealed class PaletteWindow : EditorWindow
             presentation.TrySetText(status, $"{assetId} {path}");
     }
 
-    protected override void CreateGUI(EditorGui gui)
+    protected override void CreateGui(EditorGui gui)
     {
         this.gui = gui;
         gui.Load("assets/editor/Palette.html");

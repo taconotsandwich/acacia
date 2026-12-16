@@ -100,7 +100,7 @@ fn extension_panels_show_lifecycle_errors_inside_their_selected_dock_bounds() {
     use acacia_editor_host::managed_editor::presentation::RegisteredWindowView;
     use acacia_editor_ui::authoring::EditorAuthoring;
     let (mut app, thread, entity) = fixture();
-    let error = "Fixture window failed during CreateGUI";
+    let error = "Fixture window failed during CreateGui";
     app.world
         .resource_mut::<EditorAuthoring>()
         .declarations

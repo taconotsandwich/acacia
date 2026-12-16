@@ -6,7 +6,7 @@ public sealed class InspectorGuiTurretEditor : ComponentEditor<InspectorGuiTurre
 {
     private int _built;
 
-    protected override void CreateInspectorGUI(InspectorGui gui)
+    protected override void CreateInspectorGui(InspectorGui gui)
     {
         _built++;
         gui.Load("Editor/Turret.html");

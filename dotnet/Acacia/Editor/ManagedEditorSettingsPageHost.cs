@@ -28,7 +28,7 @@ internal sealed class ManagedEditorSettingsPageHost
     /// <summary>
     /// Show the page declared under <paramref name="path"/>, or no page for
     /// null, deactivating the page shown before. A page whose factory or
-    /// <c>CreateGUI</c> throws is not shown, deactivated if it was created,
+    /// <c>CreateGui</c> throws is not shown, deactivated if it was created,
     /// and named in the exception thrown.
     /// </summary>
     internal void Show(string? path)
@@ -100,7 +100,7 @@ internal sealed class ManagedEditorSettingsPageHost
             }
 
             var entry = new ShownPage(path, page);
-            page.BuildGUI(entry.Gui);
+            page.BuildGui(entry.Gui);
             _shown = entry;
         }
         catch (Exception error)

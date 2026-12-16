@@ -28,7 +28,7 @@ public class FixtureWindow(string id) : EditorWindow
         if (id == "main") Main = this;
         if (id == "self-close") Close();
     }
-    protected override void CreateGUI(EditorGui gui)
+    protected override void CreateGui(EditorGui gui)
     {
         WindowFixture.Log(id + ":gui");
         if (id == "main") gui.Load("Editor/GENERATION.html");

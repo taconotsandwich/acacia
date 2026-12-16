@@ -218,7 +218,7 @@ public sealed class OrderWindow : EditorWindow
 
     public override void OnEnable() => ReloadOrder.Log("enable " + Kept);
 
-    protected override void CreateGUI(EditorGui gui)
+    protected override void CreateGui(EditorGui gui)
     {{
         ReloadOrder.Log("gui");
         Kept = "{generation}";

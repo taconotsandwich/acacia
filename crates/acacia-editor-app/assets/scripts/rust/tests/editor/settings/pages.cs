@@ -16,7 +16,7 @@ public static class PageLog
 [SettingsPage("Project/Acme", Keywords = new[] { "anvil" })]
 public sealed class AcmePage : SettingsPage
 {
-    protected override void CreateGUI(EditorGui gui)
+    protected override void CreateGui(EditorGui gui)
     {
         PageLog.Write("acme:create " + GetValue("grid/size"));
         gui.Load("assets/editor/Acme.html");
@@ -36,7 +36,7 @@ public sealed class AcmePage : SettingsPage
 [SettingsPage("Preferences/Other", Scope = SettingsScope.User)]
 public sealed class OtherPage : SettingsPage
 {
-    protected override void CreateGUI(EditorGui gui) => PageLog.Write("other:create");
+    protected override void CreateGui(EditorGui gui) => PageLog.Write("other:create");
 
     protected override void OnDeactivate() => PageLog.Write("other:deactivate");
 }

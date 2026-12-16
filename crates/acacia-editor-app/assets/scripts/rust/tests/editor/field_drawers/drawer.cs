@@ -15,7 +15,7 @@ public sealed class NativeDrawers : EditorDeclarationSource
 }
 public sealed class RangeDrawer : FieldDrawer
 {
-    public override void CreateFieldGUI(EditorGui gui, FieldHandle field)
+    public override void CreateFieldGui(EditorGui gui, FieldHandle field)
     {
         if (field.Component.StableId != "script://Rust/drawer_game::Turret" || field.Path.ToString() != "arc" || field.DisplayName != "Arc" || field.Argument<string>("label") != "Arc" || field.HasArgument("snap"))
             throw new InvalidOperationException("Incorrect Rust field or arguments");
@@ -33,5 +33,5 @@ public sealed class RangeDrawer : FieldDrawer
 }
 public sealed class LaterDrawer : FieldDrawer
 {
-    public override void CreateFieldGUI(EditorGui gui, FieldHandle field) => throw new InvalidOperationException("A later attribute must not win");
+    public override void CreateFieldGui(EditorGui gui, FieldHandle field) => throw new InvalidOperationException("A later attribute must not win");
 }

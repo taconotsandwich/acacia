@@ -33,7 +33,7 @@ public sealed class AudioDocumentsWindow : EditorWindow
     private bool conflict;
     private string diagnostics = "";
 
-    protected override void CreateGUI(EditorGui gui)
+    protected override void CreateGui(EditorGui gui)
     {
         this.gui = gui;
         gui.Load("assets/editor/AudioDocuments.html");

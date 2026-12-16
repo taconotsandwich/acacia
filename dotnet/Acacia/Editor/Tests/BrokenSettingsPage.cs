@@ -7,7 +7,7 @@ public sealed class BrokenSettingsPage : SettingsPage
 {
     public const string Path = "Preferences/Acacia Tests Broken";
 
-    protected override void CreateGUI(EditorGui gui)
+    protected override void CreateGui(EditorGui gui)
     {
         DeclaredSettingsPage.Events.Add("broken:create");
         throw new InvalidOperationException("the page cannot build");

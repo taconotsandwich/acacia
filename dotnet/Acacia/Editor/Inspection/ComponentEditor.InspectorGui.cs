@@ -15,7 +15,7 @@ public abstract partial class ComponentEditor
 
     /// <summary>
     /// Runs when the component's section of the Inspector shows, before
-    /// <c>CreateInspectorGUI</c>: the Inspector came to show nodes that carry
+    /// <c>CreateInspectorGui</c>: the Inspector came to show nodes that carry
     /// the component, by a selection change, an unlock or a reload. Another
     /// set of nodes shows the section again. The Inspector shows one section
     /// per component type, so OnEnable and <see cref="OnDisable"/> alternate
@@ -25,7 +25,7 @@ public abstract partial class ComponentEditor
 
     /// <summary>
     /// Runs when the component's section goes away, and before the editor
-    /// code unloads. An OnEnable or <c>CreateInspectorGUI</c> that throws has
+    /// code unloads. An OnEnable or <c>CreateInspectorGui</c> that throws has
     /// it run at once, as cleanup.
     /// </summary>
     protected virtual void OnDisable() { }
@@ -45,7 +45,7 @@ public abstract partial class ComponentEditor<T>
     /// one node, or several for an editor that supports multi-edit. Without an
     /// override the section shows its default rows.
     /// </summary>
-    protected virtual void CreateInspectorGUI(InspectorGui gui) => gui.AddDefaultFields();
+    protected virtual void CreateInspectorGui(InspectorGui gui) => gui.AddDefaultFields();
 
-    internal sealed override void BuildInspectorGui(InspectorGui gui) => CreateInspectorGUI(gui);
+    internal sealed override void BuildInspectorGui(InspectorGui gui) => CreateInspectorGui(gui);
 }

@@ -371,7 +371,7 @@ internal sealed partial class ManagedEditorWindowHost
         {
             window.OnEnable();
             if (_openWindows.TryGetValue(id, out var current) && ReferenceEquals(current, open))
-                window.BuildGUI(open.Gui);
+                window.BuildGui(open.Gui);
         }
         catch (Exception error)
         {
