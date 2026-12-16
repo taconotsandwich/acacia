@@ -68,6 +68,10 @@ internal static class SerializationFixtures
         Assert.Equal(File.ReadAllText(path).ReplaceLineEndings("\n"), actual);
     }
 
+    /// <summary>The checked-in file at <paramref name="relativePath"/> from the repository root.</summary>
+    internal static string RepositoryPath(string relativePath) =>
+        Path.GetFullPath(Path.Combine(TestsDirectory(), "..", "..", "..", "..", relativePath));
+
     private static string BytesPath(string relativePath) =>
         Path.GetFullPath(
             Path.Combine(TestsDirectory(), "..", "..", "..", "..", "testdata", "serialization", relativePath)

@@ -3,8 +3,8 @@ namespace Acacia.Engine;
 [Serializable]
 public sealed class AudioSendConfig
 {
-    public string source = "";
-    public string target = "";
-    public float level;
-    public AudioSendTap tap = AudioSendTap.PostFader;
+    public string Source = "";
+    public string Target = "";
+    public float Level;
+    public AudioSendTap Tap = AudioSendTap.PostFader;
 }

@@ -55,11 +55,11 @@ public class ProbeVolumeTests
     public void BakeProfileDefaultsMatchTheBaker()
     {
         var profile = new LightingBakeProfileAsset();
-        Assert.Equal(256u, profile.samples);
-        Assert.Equal(3u, profile.bounces);
-        Assert.Equal(0ul, profile.seed);
-        Assert.Equal(16u, profile.lightmap_texels_per_unit);
-        Assert.Equal(1024u, profile.lightmap_max_size);
-        Assert.True(profile.denoise_lightmaps);
+        Assert.Equal(256u, profile.Samples);
+        Assert.Equal(3u, profile.Bounces);
+        Assert.Equal(0ul, profile.Seed);
+        Assert.Equal(16u, profile.LightmapTexelsPerUnit);
+        Assert.Equal(1024u, profile.LightmapMaxSize);
+        Assert.True(profile.DenoiseLightmaps);
     }
 }

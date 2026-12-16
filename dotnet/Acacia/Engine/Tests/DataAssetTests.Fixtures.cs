@@ -73,6 +73,6 @@ public partial class DataAssetTests
         var id = AssetId.New();
         Assert.Equal(0, DataBridge.CacheDataAsset(id, fixture));
 
-        Assert.Equal(44, Assert.IsType<InputSettingsAsset>(DataBridge.GetCached(id)).log_capacity);
+        Assert.Equal(44, Assert.IsType<InputSettingsAsset>(DataBridge.GetCached(id)).LogCapacity);
     }
 }

@@ -9,9 +9,9 @@ internal static class StreamProfile
         AudioStreamBufferOptions originalBuffers = Audio.StreamBuffers;
         try {
             AudioMixerSettingsAsset settings = ProjectSettings.Get<AudioMixerSettingsAsset>();
-            Expect.Equal(settings.stream_refill_percent, (int)originalBuffers.RefillPercent);
-            Expect.Equal(settings.stream_read_chunk_bytes, (int)originalBuffers.ReadChunkBytes);
-            Expect.Equal(settings.stream_prebuffer_percent, (int)originalBuffers.PrebufferPercent);
+            Expect.Equal(settings.StreamRefillPercent, (int)originalBuffers.RefillPercent);
+            Expect.Equal(settings.StreamReadChunkBytes, (int)originalBuffers.ReadChunkBytes);
+            Expect.Equal(settings.StreamPrebufferPercent, (int)originalBuffers.PrebufferPercent);
             var buffers = new AudioStreamBufferOptions {
                 RingMs = 1, DecodeFrames = 128, ReadChunkBytes = 512, RefillPercent = 73, PrebufferPercent = 51,
             };

@@ -17,28 +17,28 @@ public sealed class ManagedOfflineAudio
         AudioMixerSettingsAsset requested = ProjectSettings.Get<AudioMixerSettingsAsset>();
         AudioPcmFormat format = Audio.MixFormat ?? throw new InvalidOperationException("Missing mixer");
         AudioOutputFormat? output = Audio.OutputFormat;
-        Expect.Equal(256, requested.buffer_size);
-        Expect.Equal(2, requested.physical_voices);
-        Expect.Equal(8, requested.virtual_voices);
-        Expect.Equal(AudioOutputMode.Manual, requested.output_mode);
+        Expect.Equal(256, requested.BufferSize);
+        Expect.Equal(2, requested.PhysicalVoices);
+        Expect.Equal(8, requested.VirtualVoices);
+        Expect.Equal(AudioOutputMode.Manual, requested.OutputMode);
         Expect.SequenceEqual(new[] { "Music", "SFX", "Voice", "UI" },
-            requested.buses.Select(bus => bus.name).ToArray());
+            requested.Buses.Select(bus => bus.Name).ToArray());
         test.Observe("environment", new Dictionary<string, object?> {
             ["os"] = RuntimeInformation.OSDescription,
             ["arch"] = RuntimeInformation.ProcessArchitecture.ToString(),
             ["language"] = "csharp",
             ["requested"] = new Dictionary<string, object?> {
-                ["sample_rate"] = requested.sample_rate, ["buffer_size"] = requested.buffer_size,
-                ["physical_voices"] = requested.physical_voices,
-                ["virtual_voices"] = requested.virtual_voices,
-                ["command_queue_capacity"] = requested.command_queue_capacity,
-                ["stream_ring_ms"] = requested.stream_ring_ms,
-                ["stream_decode_frames"] = requested.stream_decode_frames,
-                ["output_mode"] = requested.output_mode.ToString(),
-                ["bus_names"] = requested.buses.Select(bus => bus.name).ToArray(),
-                ["max_stream_voices"] = requested.max_stream_voices,
-                ["spatializer"] = requested.spatializer.ToString(),
-                ["speed_of_sound"] = requested.speed_of_sound,
+                ["sample_rate"] = requested.SampleRate, ["buffer_size"] = requested.BufferSize,
+                ["physical_voices"] = requested.PhysicalVoices,
+                ["virtual_voices"] = requested.VirtualVoices,
+                ["command_queue_capacity"] = requested.CommandQueueCapacity,
+                ["stream_ring_ms"] = requested.StreamRingMs,
+                ["stream_decode_frames"] = requested.StreamDecodeFrames,
+                ["output_mode"] = requested.OutputMode.ToString(),
+                ["bus_names"] = requested.Buses.Select(bus => bus.Name).ToArray(),
+                ["max_stream_voices"] = requested.MaxStreamVoices,
+                ["spatializer"] = requested.Spatializer.ToString(),
+                ["speed_of_sound"] = requested.SpeedOfSound,
             },
             ["effective"] = new Dictionary<string, object?> {
                 ["mode"] = Audio.OutputMode == AudioOutputMode.Manual ? "manual" : "realtime",

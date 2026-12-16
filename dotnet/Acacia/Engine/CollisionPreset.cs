@@ -3,6 +3,6 @@ namespace Acacia.Engine;
 [Serializable]
 public class CollisionPreset
 {
-    public uint membership = 1;
-    public uint mask = uint.MaxValue;
+    public uint Membership = 1;
+    public uint Mask = uint.MaxValue;
 }

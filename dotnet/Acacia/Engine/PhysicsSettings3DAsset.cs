@@ -9,41 +9,41 @@ namespace Acacia.Engine;
 public class PhysicsSettings3DAsset : AcaciaDataAsset
 {
     /// <summary>Global gravity vector applied to all dynamic rigid bodies.</summary>
-    public Vector3 gravity = new(0f, -9.81f, 0f);
+    public Vector3 Gravity = new(0f, -9.81f, 0f);
 
     /// <summary>Fixed timestep in seconds for each physics simulation step.</summary>
-    public float fixed_timestep = 0.016666f;
+    public float FixedTimestep = 0.016666f;
 
     /// <summary>Number of velocity solver iterations per step.</summary>
-    public int velocity_iterations = 4;
+    public int VelocityIterations = 4;
 
     /// <summary>Number of position stabilization iterations per step.</summary>
-    public int stabilization_iterations = 1;
+    public int StabilizationIterations = 1;
 
     /// <summary>Whether continuous collision detection is enabled to prevent tunneling.</summary>
-    public bool ccd_enabled = true;
+    public bool CcdEnabled = true;
 
     /// <summary>Whether physics queries include trigger colliders when using the global trigger policy.</summary>
-    public bool queries_hit_triggers = true;
+    public bool QueriesHitTriggers = true;
 
     /// <summary>Linear velocity threshold below which a body may be put to sleep.</summary>
-    public float sleep_linear_threshold = 0.1f;
+    public float SleepLinearThreshold = 0.1f;
 
     /// <summary>Angular velocity threshold below which a body may be put to sleep.</summary>
-    public float sleep_angular_threshold = 0.1f;
+    public float SleepAngularThreshold = 0.1f;
 
     /// <summary>Time in seconds a body must remain below thresholds before sleeping.</summary>
-    public float sleep_time_threshold = 2.0f;
+    public float SleepTimeThreshold = 2.0f;
 
     /// <summary>Default friction coefficient for new physics materials.</summary>
-    public float default_friction = 0.5f;
+    public float DefaultFriction = 0.5f;
 
     /// <summary>Default restitution (bounciness) for new physics materials.</summary>
-    public float default_restitution = 0.0f;
+    public float DefaultRestitution = 0.0f;
 
     /// <summary>Combine rule for friction when two materials collide.</summary>
-    public CombineMode friction_combine = CombineMode.Average;
+    public CombineMode FrictionCombine = CombineMode.Average;
 
     /// <summary>Combine rule for restitution when two materials collide.</summary>
-    public CombineMode restitution_combine = CombineMode.Average;
+    public CombineMode RestitutionCombine = CombineMode.Average;
 }
