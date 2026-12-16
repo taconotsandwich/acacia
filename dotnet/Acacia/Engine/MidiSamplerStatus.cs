@@ -1,6 +1,6 @@
 namespace Acacia.Engine;
 
-public readonly record struct MidiSamplerStatus(
+internal readonly record struct MidiSamplerStatus(
     ulong PositionFrames,
     ulong LoopCount,
     uint ActiveNotes,

@@ -21,7 +21,7 @@ fn resolving_a_bank_entry_makes_its_bank_the_last_trimmed() {
         .resolve::<AudioClip>(&format!("bank:{}/tone", older.0))
         .unwrap()
         .unwrap();
-    assert_eq!(trim_after_an_unload(&banks, 64).resident_bytes(), 64);
+    assert_eq!(trim_after_an_unload(&banks, 64), 64);
     assert!(banks.info(newer).is_err());
     assert!(banks.info(older).is_ok());
 }
@@ -35,7 +35,7 @@ fn resolving_an_original_identity_marks_every_bank_that_holds_it() {
     let second = unpinned(&banks, "second", shared);
     let other = unpinned(&banks, "other", own_clip());
     banks.resolve::<AudioClip>(&identity).unwrap().unwrap();
-    assert_eq!(trim_after_an_unload(&banks, 64).resident_bytes(), 64);
+    assert_eq!(trim_after_an_unload(&banks, 64), 64);
     assert!(banks.info(other).is_err());
     assert!(banks.info(first).is_ok());
     assert!(banks.info(second).is_ok());

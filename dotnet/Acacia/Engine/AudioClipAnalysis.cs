@@ -12,7 +12,14 @@ public sealed unsafe class AudioClipAnalysis : IDisposable
 
     private AudioClipAnalysis(ulong handle) => _handle = handle;
 
-    public static AudioClipAnalysis Create(
+    public static AudioClipAnalysis Create(AudioClipAsset clip, AudioClipAnalysisOptions? options = null)
+    {
+        ArgumentNullException.ThrowIfNull(clip);
+        using AudioMemory memory = AudioMemory.FromRuntime();
+        return Create(clip, memory, options);
+    }
+
+    internal static AudioClipAnalysis Create(
         AudioClipAsset clip,
         AudioMemory memory,
         AudioClipAnalysisOptions? options = null

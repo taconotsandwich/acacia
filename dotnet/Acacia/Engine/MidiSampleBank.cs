@@ -9,7 +9,17 @@ public sealed unsafe class MidiSampleBank : IDisposable
 
     private MidiSampleBank(ulong id) => _handle = new(id);
 
-    public static MidiSampleBank FromDls(AudioMemory memory, ReadOnlySpan<byte> bytes, MidiBankOptions? options = null)
+    public static MidiSampleBank FromDls(ReadOnlySpan<byte> bytes, MidiBankOptions? options = null)
+    {
+        using AudioMemory memory = AudioMemory.FromRuntime();
+        return FromDls(memory, bytes, options);
+    }
+
+    internal static MidiSampleBank FromDls(
+        AudioMemory memory,
+        ReadOnlySpan<byte> bytes,
+        MidiBankOptions? options = null
+    )
     {
         ArgumentNullException.ThrowIfNull(memory);
         var limits = (options ?? new MidiBankOptions()).ToNative();
@@ -29,6 +39,18 @@ public sealed unsafe class MidiSampleBank : IDisposable
     }
 
     public static MidiSampleBank Create(
+        IReadOnlyList<AudioClipAsset> samples,
+        IReadOnlyList<MidiInstrument> instruments,
+        MidiBankOptions? options = null
+    )
+    {
+        ArgumentNullException.ThrowIfNull(samples);
+        ArgumentNullException.ThrowIfNull(instruments);
+        using AudioMemory memory = AudioMemory.FromRuntime();
+        return Create(memory, samples, instruments, options);
+    }
+
+    internal static MidiSampleBank Create(
         AudioMemory memory,
         IReadOnlyList<AudioClipAsset> samples,
         IReadOnlyList<MidiInstrument> instruments,

@@ -6,7 +6,17 @@ public sealed partial class AudioSourceGraphDefinition
     /// Resolve assets and compile off the audio thread. Requires an audio output; an optional finished trigger begins
     /// the configured tail.
     /// </summary>
-    public unsafe AudioSourceGraph Prepare(
+    public AudioSourceGraph Prepare(
+        uint sampleRate,
+        AudioSourceGraphOptions? options = null,
+        IReadOnlyDictionary<string, AudioClipAsset>? clips = null
+    )
+    {
+        using AudioMemory memory = AudioMemory.FromRuntime();
+        return Prepare(memory, sampleRate, options, clips);
+    }
+
+    internal unsafe AudioSourceGraph Prepare(
         AudioMemory memory,
         uint sampleRate,
         AudioSourceGraphOptions? options = null,

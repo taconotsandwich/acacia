@@ -164,7 +164,7 @@ public readonly partial record struct AudioEffect
         }
     }
 
-    public void ResetCost() =>
+    internal void ResetCost() =>
         AudioInterop.Check(
             NativeMethods.acacia_audio_effect_reset_cost(RequireHandle()),
             "Audio effect cost reset failed"

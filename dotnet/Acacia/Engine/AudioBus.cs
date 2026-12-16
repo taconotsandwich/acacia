@@ -36,7 +36,7 @@ public sealed class AudioBus : IEquatable<AudioBus>
         return AudioModulation.FromNative(value);
     }
 
-    public void ResetCost() =>
+    internal void ResetCost() =>
         AudioInterop.Check(NativeMethods.acacia_audio_mixer_reset_bus_cost(Id.Value), "Audio bus cost reset failed");
 
     internal unsafe AudioBusCpuCost Cost
