@@ -8,7 +8,7 @@
 //! fails to allocate, and passes that wait on each other fail to order.
 
 use acacia_ecs::World;
-use acacia_render::feature::RenderFeature;
+use acacia_render::feature::AcaciaRenderFeature;
 use acacia_render::graph::RenderGraph;
 use acacia_render::{RenderTargetSettings, ScreenSize};
 use acacia_ui_api::{UIBlendMode, UIImageSampler};

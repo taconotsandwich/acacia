@@ -16,8 +16,8 @@ use acacia_binary::Table;
 use acacia_core::AssetId;
 use acacia_project::manifest::{ManifestError, ProjectManifest};
 use acacia_render::camera_source::CameraSourceKind;
-use acacia_render::config::{PipelineConfig, RenderConfigError, compile_authored_renderer};
-use acacia_render::settings::RenderPipelineSettings;
+use acacia_render::config::{AcaciaRendererConfig, RenderConfigError, compile_authored_renderer};
+use acacia_render::settings::AcaciaRenderPipelineAsset;
 
 /// Failure compiling a project's authored camera renderer into a pipeline config.
 #[derive(Debug)]
@@ -89,13 +89,13 @@ impl std::error::Error for AuthoredRendererCompileError {
 /// Returns `Ok(None)` when the project authors no renderer for the selected
 /// dimension (settings file absent or the named renderer is empty), so an
 /// unauthored project is a no-op.
-pub fn compile_project_renderer(project_root: &Path) -> Result<Option<PipelineConfig>, AuthoredRendererCompileError> {
+pub fn compile_project_renderer(project_root: &Path) -> Result<Option<AcaciaRendererConfig>, AuthoredRendererCompileError> {
     let settings_path = project_root.join("settings/project/render_pipeline.acaciadata");
     if !settings_path.is_file() {
         return Ok(None);
     }
     let settings_table = read_data_table(&settings_path)?;
-    let settings = RenderPipelineSettings::from_settings_table(&settings_table)
+    let settings = AcaciaRenderPipelineAsset::from_settings_table(&settings_table)
         .map_err(|error| AuthoredRendererCompileError::InvalidSettings(Box::new(error)))?;
 
     let source = if project_is_2d_only(project_root)? {

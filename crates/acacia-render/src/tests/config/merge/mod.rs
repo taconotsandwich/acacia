@@ -10,7 +10,7 @@ struct TaggedFeature {
     tag: &'static str,
 }
 
-impl RenderFeature for TaggedFeature {
+impl AcaciaRenderFeature for TaggedFeature {
     fn id(&self) -> &'static str {
         self.id
     }
@@ -20,14 +20,14 @@ impl RenderFeature for TaggedFeature {
     fn build(&self, _graph: &mut crate::RenderGraph, _world: &World) {}
 }
 
-fn config(asset_type: &str, features: Vec<(&str, bool, Table)>) -> PipelineConfig {
-    PipelineConfig {
+fn config(asset_type: &str, features: Vec<(&str, bool, Table)>) -> AcaciaRendererConfig {
+    AcaciaRendererConfig {
         asset_type: Some(asset_type.to_string()),
         rendering_path: None,
         isometric_angle: None,
         features: features
             .into_iter()
-            .map(|(id, enabled, settings)| crate::FeatureConfig {
+            .map(|(id, enabled, settings)| crate::AcaciaRenderFeatureConfig {
                 id: id.to_string(),
                 enabled,
                 settings,
@@ -41,7 +41,7 @@ fn keep_repositions_present_feature_after_composite_without_constructing() {
     // 2D context: an authored ui_overlay with empty settings is kept, not
     // rebuilt, and repositioned to its canonical home after composite --
     // exactly where a Replace would land it. build_feature must never run.
-    let mut pipeline = RenderPipeline::new();
+    let mut pipeline = AcaciaRenderPipeline::new();
     for id in ["acacia::sprites", "acacia::ui_overlay", "acacia::composite"] {
         pipeline.add_feature(Box::new(TaggedFeature { id, tag: "baseline" }));
     }
@@ -71,7 +71,7 @@ fn non_empty_settings_reconstruct_present_feature() {
     // A present feature authored with a non-empty settings table keeps
     // today's behavior: reconstructed via build_feature, replacing the
     // baseline instance in place.
-    let mut pipeline = RenderPipeline::new();
+    let mut pipeline = AcaciaRenderPipeline::new();
     pipeline.add_feature(Box::new(TaggedFeature {
         id: "acacia::tonemap",
         tag: "baseline",
@@ -105,7 +105,7 @@ fn empty_settings_keep_merges_without_a_registered_constructor() {
     // A plugin-only present feature with empty authored settings must merge
     // even when build_feature would reject it: the Keep path never
     // constructs, which is intentionally more permissive than reconstruct.
-    let mut pipeline = RenderPipeline::new();
+    let mut pipeline = AcaciaRenderPipeline::new();
     for id in ["acacia::sprites", "acacia::ui_overlay"] {
         pipeline.add_feature(Box::new(TaggedFeature { id, tag: "baseline" }));
     }
@@ -141,9 +141,9 @@ fn canonical_2d_context_prefers_2d_ranks() {
     // In the 2D context composite (150) sorts before ui_overlay (160),
     // the inverse of the 3D ordering.
     let existing = ["acacia::sprites", "acacia::ui_overlay"];
-    let composite_rank = canonical_feature_rank_in_context("acacia::composite", RendererContext::Renderer2D).unwrap();
+    let composite_rank = canonical_feature_rank_in_context("acacia::composite", AcaciaRendererContext::Renderer2D).unwrap();
     assert_eq!(
-        canonical_insert_index_in_context(&existing, composite_rank, RendererContext::Renderer2D,),
+        canonical_insert_index_in_context(&existing, composite_rank, AcaciaRendererContext::Renderer2D,),
         1
     );
 }
@@ -229,7 +229,7 @@ fn renderer_3d_insert_places_anti_aliasing_after_the_ui_passes() {
     // authored anti_aliasing was inserted between tonemap and the HUD. It then
     // snapshotted the pre-UI "ldr" into "anti_aliased_ldr", composite bound to
     // that snapshot, and every UI pass's "ldr" write was silently dropped.
-    let mut pipeline = RenderPipeline::new();
+    let mut pipeline = AcaciaRenderPipeline::new();
     for id in [
         "acacia::opaque",
         "acacia::tonemap",
@@ -284,7 +284,7 @@ const CANONICAL_2D_IDS: [&str; 10] = [
 ];
 
 fn rank_2d(id: &str) -> u32 {
-    canonical_feature_rank_in_context(id, RendererContext::Renderer2D)
+    canonical_feature_rank_in_context(id, AcaciaRendererContext::Renderer2D)
         .unwrap_or_else(|| panic!("{id} must have a 2D rank"))
 }
 
@@ -311,7 +311,7 @@ fn two_d_insert_places_anti_aliasing_before_composite() {
     // The regression: anti_aliasing writes "anti_aliased_ldr" for composite to
     // read, so an insert after composite orphans that write and the frame graph
     // refuses to execute.
-    let mut pipeline = RenderPipeline::new();
+    let mut pipeline = AcaciaRenderPipeline::new();
     for id in ["acacia::sprites", "acacia::tonemap", "acacia::composite"] {
         pipeline.add_feature(Box::new(TaggedFeature { id, tag: "baseline" }));
     }
@@ -345,7 +345,7 @@ fn two_d_insert_places_anti_aliasing_before_composite() {
 fn two_d_baseline_merges_the_full_authored_post_chain() {
     // The shape a 2D-only player boots with: the shared post chain installed
     // before the 2D package plugins, then the swapchain overlay after composite.
-    let mut pipeline = RenderPipeline::new();
+    let mut pipeline = AcaciaRenderPipeline::new();
     for id in [
         "acacia::sprites",
         "acacia::tonemap",
@@ -392,7 +392,7 @@ fn two_d_baseline_merges_the_full_authored_post_chain() {
 
 #[test]
 fn carried_features_land_at_their_ranks_with_their_enabled_state() {
-    let mut previous = RenderPipeline::new();
+    let mut previous = AcaciaRenderPipeline::new();
     for (id, enabled) in [
         ("plugin::first", true),
         ("acacia::shadow", true),
@@ -405,7 +405,7 @@ fn carried_features_land_at_their_ranks_with_their_enabled_state() {
         let feature = Box::new(TaggedFeature { id, tag: "previous" });
         previous.add_feature_enabled(feature, enabled);
     }
-    let mut pipeline = RenderPipeline::new();
+    let mut pipeline = AcaciaRenderPipeline::new();
     for id in [
         "acacia::shadow",
         "acacia::opaque",

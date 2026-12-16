@@ -17,7 +17,7 @@ use crate::camera_source::CameraSourceKind;
 use crate::frame_passes::run_frame_passes;
 use crate::frame_target::FrameTarget;
 use crate::graph::{ColorStart, RenderGraph};
-use crate::pipeline::{CameraRenderers, OncePerFrameCover, RenderPipeline};
+use crate::pipeline::{CameraRenderers, OncePerFrameCover, AcaciaRenderPipeline};
 use crate::target_settings::RenderTargetSettings;
 use crate::view_history::{ViewKey, ViewShape, ViewTarget, begin_view_history, keep_view_history};
 
@@ -189,7 +189,7 @@ impl RenderPipelineFrame<'_> {
                     world,
                     output.renderer,
                     output.kind,
-                    RenderPipeline::once_per_frame_cover,
+                    AcaciaRenderPipeline::once_per_frame_cover,
                 )?;
                 let viewport = output.viewport.pixel_rect(width.max(1), height.max(1));
                 let covers = cover == OncePerFrameCover::FrameTarget || viewport_covers_target(viewport, width, height);
@@ -394,7 +394,7 @@ impl RenderPipelineFrame<'_> {
 
 /// Run `f` with the pipeline an output of `renderer` and `kind` draws with:
 /// the renderer's in [`CameraRenderers`], else the kind's there, else the live
-/// [`RenderPipeline`].
+/// [`AcaciaRenderPipeline`].
 fn selected_renderer(world: &World, renderer: Option<AssetId>, kind: Option<CameraSourceKind>) -> Option<AssetId> {
     let renderers = world.get_resource::<CameraRenderers>()?;
     let selected = match renderers.resolve(renderer, kind) {
@@ -409,7 +409,7 @@ fn with_output_pipeline<R>(
     world: &World,
     renderer: Option<AssetId>,
     kind: Option<CameraSourceKind>,
-    f: impl FnOnce(&RenderPipeline) -> R,
+    f: impl FnOnce(&AcaciaRenderPipeline) -> R,
 ) -> R {
     let renderers = world.get_resource::<CameraRenderers>();
     let pipeline = renderers.as_deref().and_then(|renderers| {
@@ -420,7 +420,7 @@ fn with_output_pipeline<R>(
     });
     match pipeline {
         Some(pipeline) => f(pipeline),
-        None => f(&world.resource::<RenderPipeline>()),
+        None => f(&world.resource::<AcaciaRenderPipeline>()),
     }
 }
 
@@ -469,7 +469,7 @@ pub fn drive_render_pipeline<P>(
     for (name, missing) in [
         ("GpuDevice", world.get_resource::<GpuDevice>().is_none()),
         ("RenderGraph", world.get_resource::<RenderGraph>().is_none()),
-        ("RenderPipeline", world.get_resource::<RenderPipeline>().is_none()),
+        ("AcaciaRenderPipeline", world.get_resource::<AcaciaRenderPipeline>().is_none()),
     ] {
         if missing {
             frame_target.record_render_failure(Box::new(RenderDriverError::MissingResource(name)));

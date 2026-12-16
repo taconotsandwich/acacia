@@ -56,7 +56,7 @@ pub const WORLD_VIEW_FACTORY: WorldViewFactory = WorldViewFactory {
     },
 };
 
-struct CompiledRenderer(acacia_render::config::PipelineConfig);
+struct CompiledRenderer(acacia_render::config::AcaciaRendererConfig);
 
 impl acacia_editor_host::world_view::WorldViewConfiguration for CompiledRenderer {
     fn apply(&self, world: &mut acacia_ecs::World) -> Result<Vec<String>, WorldViewError> {

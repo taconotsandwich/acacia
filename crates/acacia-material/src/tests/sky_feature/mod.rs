@@ -27,7 +27,7 @@ fn sky_feature_id_and_name() {
 
 #[test]
 fn pipeline_validates_with_skybox() {
-    let mut pipeline = acacia_render::RenderPipeline::new();
+    let mut pipeline = acacia_render::AcaciaRenderPipeline::new();
     pipeline.add_feature(Box::new(crate::pbr_features::GBufferFeature));
     pipeline.add_feature(Box::new(crate::pbr_features::DeferredLightingFeature));
     pipeline.add_feature(Box::new(crate::features::OpaqueUnlitFeature));

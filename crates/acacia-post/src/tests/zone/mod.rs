@@ -1,7 +1,7 @@
 use acacia_core::AssetId;
 use acacia_ecs::WorldTransform3D;
 use acacia_loader::Handle;
-use acacia_render::{RenderFeature, RenderGraph};
+use acacia_render::{AcaciaRenderFeature, RenderGraph};
 use acacia_zone::{
     Zone2D, Zone3D, ZoneBlend, ZoneLayerMask, ZoneOverrideRegistry, ZoneProfile, ZoneQuery, ZoneShape3D, Zones,
 };
@@ -168,7 +168,7 @@ const HDR: acacia_rhi::TextureFormat = acacia_rhi::TextureFormat::Rgba16Float;
 
 /// The passes that run when `features` build a view of `world` between a
 /// lighting pass and the presentation of `ldr`, in order.
-fn passes_that_run(world: &World, features: &[&dyn RenderFeature]) -> Vec<String> {
+fn passes_that_run(world: &World, features: &[&dyn AcaciaRenderFeature]) -> Vec<String> {
     let mut graph = RenderGraph::new(64, 64);
     graph.add_pass("lighting", |b| {
         b.write_color("hdr", HDR);
@@ -216,7 +216,7 @@ fn a_zone_switches_bloom_and_grading_off_once_it_reaches_half_weight() {
     let bloom = BloomFeature::new();
     let grading = ColorGradingFeature::new();
     let tonemap = TonemapFeature::new();
-    let features: [&dyn RenderFeature; 3] = [&bloom, &grading, &tonemap];
+    let features: [&dyn AcaciaRenderFeature; 3] = [&bloom, &grading, &tonemap];
     let mut world = zoned_world();
     let look = plain_look(&world);
     spawn_zone(&mut world, look, 0.5);

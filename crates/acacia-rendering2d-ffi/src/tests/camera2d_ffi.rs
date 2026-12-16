@@ -3,7 +3,7 @@ use crate::overlays::overlay_get_camera_2d;
 use acacia_core::AssetId;
 use acacia_ecs::world::World;
 use acacia_ffi_abi::Out;
-use acacia_render::Renderer2DId;
+use acacia_render::AcaciaRenderer2DId;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::script_commands::{begin_script_overlay, end_script_overlay, enter_deferred, exit_deferred};
 use acacia_scripting_core::types::FfiVec2;
@@ -39,7 +39,7 @@ fn setup() -> (World, FfiEntity) {
             zone_layers: u32::MAX,
             priority: 2,
             clear_mode: 1,
-            renderer: Renderer2DId(asset(LIVE_RENDERER)),
+            renderer: AcaciaRenderer2DId(asset(LIVE_RENDERER)),
             zone_anchor: None,
         },
     );
@@ -269,7 +269,7 @@ fn camera_2d_renderer_crosses_the_boundary() {
     flush_domain_commands(&mut world);
     assert_eq!(
         live_camera(&world, entity).renderer,
-        Renderer2DId(asset(SCRIPT_RENDERER))
+        AcaciaRenderer2DId(asset(SCRIPT_RENDERER))
     );
 }
 
@@ -337,7 +337,7 @@ fn camera_2d_round_trips_every_field_through_the_live_component() {
             zone_layers: 0b0011,
             priority: -3,
             clear_mode: 2,
-            renderer: Renderer2DId(asset(SCRIPT_RENDERER)),
+            renderer: AcaciaRenderer2DId(asset(SCRIPT_RENDERER)),
             zone_anchor: Some(acacia_core::Entity::new(42, 7)),
         }
     );

@@ -4,7 +4,7 @@ using Acacia.Engine.Rendering;
 namespace Acacia.Engine.Rendering3D;
 
 /// <summary>Renderer quality for the scene's VolumetricFog component.</summary>
-public sealed class AcaciaVolumetricFeatureAsset : AcaciaRendererFeature3DAsset
+public sealed class AcaciaVolumetricFeatureAsset : AcaciaRenderFeature3DAsset
 {
     [SerializeField, InspectorName("Grid Width"), InspectorOrder(10), Range(1f, 256f)]
     internal int grid_width = 160;

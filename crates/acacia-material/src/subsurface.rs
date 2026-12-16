@@ -10,7 +10,7 @@ use acacia_ecs::World;
 use acacia_gpu::api::BindGroupLayout;
 use acacia_gpu::{BindGroupStore, BufferStore, GpuDevice, GpuError, api::ShaderArtifactPackage};
 use acacia_post::pipeline_cache::{PostPipelineCell, PostPipelineKey};
-use acacia_render::feature::{PipelineSlot, RenderFeature, RenderingPath, RenderingPaths};
+use acacia_render::feature::{PipelineSlot, AcaciaRenderFeature, RenderingPath, RenderingPaths};
 use acacia_render::{CurrentPipelineWarmTarget, RenderGraph, RenderTargetSettings};
 use acacia_shader::ShaderVariantCache;
 
@@ -115,7 +115,7 @@ pub(crate) fn enabled(graph: &RenderGraph, world: &World) -> bool {
     graph.schedules_feature("acacia::subsurface") && profile_usage(world).diffuse
 }
 
-impl RenderFeature for SubsurfaceFeature {
+impl AcaciaRenderFeature for SubsurfaceFeature {
     fn id(&self) -> &'static str {
         "acacia::subsurface"
     }

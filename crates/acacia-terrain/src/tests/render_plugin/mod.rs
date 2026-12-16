@@ -4,7 +4,7 @@ use super::*;
 fn plugin_no_op_without_render_pipeline_does_not_panic() {
     let mut app = App::new();
     app.add_plugin(TerrainRenderPlugin3D);
-    // No `RenderPipeline` was inserted — the plugin must not
+    // No `AcaciaRenderPipeline` was inserted — the plugin must not
     // panic, and `TerrainDebugSettings` must still be installed
     // so authoring tools can probe it.
     assert!(app.world.get_resource::<TerrainDebugSettings>().is_some());
@@ -25,9 +25,9 @@ fn plugin_registers_terrain_gpu_storage_component() {
 #[test]
 fn plugin_registers_all_render_features_when_pipeline_present() {
     let mut app = App::new();
-    app.add_resource(RenderPipeline::new());
+    app.add_resource(AcaciaRenderPipeline::new());
     app.add_plugin(TerrainRenderPlugin3D);
-    let pipeline = app.world.get_resource::<RenderPipeline>().unwrap();
+    let pipeline = app.world.get_resource::<AcaciaRenderPipeline>().unwrap();
     let ids: Vec<&'static str> = pipeline.feature_info().iter().map(|i| i.id).collect();
     for expected in [
         "acacia::terrain_forward",
@@ -46,7 +46,7 @@ fn plugin_registers_all_render_features_when_pipeline_present() {
 fn plugin_preserves_existing_debug_settings() {
     let mut app = App::new();
     app.add_resource(TerrainDebugSettings { lod_overlay: true });
-    app.add_resource(RenderPipeline::new());
+    app.add_resource(AcaciaRenderPipeline::new());
     app.add_plugin(TerrainRenderPlugin3D);
     // The existing resource should not be overwritten by the
     // plugin's default-insert path.
@@ -104,11 +104,11 @@ fn plugin_preserves_existing_render_settings() {
 #[test]
 fn terrain_shadow_feature_is_ordered_between_mesh_shadows_and_gbuffer() {
     let mut app = App::new();
-    let mut pipeline = RenderPipeline::new();
+    let mut pipeline = AcaciaRenderPipeline::new();
     pipeline.add_feature(Box::new(acacia_material::shadow_feature::ShadowFeature));
     app.add_resource(pipeline);
     app.add_plugin(TerrainRenderPlugin3D);
-    let pipeline = app.world.resource::<RenderPipeline>();
+    let pipeline = app.world.resource::<AcaciaRenderPipeline>();
     let mesh = pipeline.feature_index("acacia::shadow").unwrap();
     let terrain = pipeline.feature_index("acacia::terrain_shadow").unwrap();
     let gbuffer = pipeline.feature_index("acacia::terrain_gbuffer").unwrap();

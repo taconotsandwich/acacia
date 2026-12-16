@@ -24,7 +24,7 @@ const EXPOSURE_MODE_KEY: &str = "default_camera3d_exposure_mode";
 /// Project-level graphics settings for default renderers and the global render target.
 #[derive(Debug, Clone, Default, PartialEq, Deserialize)]
 #[cfg_attr(any(feature = "authoring", test), derive(Serialize))]
-pub struct RenderPipelineSettings {
+pub struct AcaciaRenderPipelineAsset {
     pub default_camera3d_renderer: String,
     pub default_camera2d_renderer: String,
     /// The exposure mode of each `Camera3D` that names none. A settings file
@@ -119,7 +119,7 @@ fn enum_ordinal<T: Copy + Eq>(value: Option<T>, variants: &[T]) -> i64 {
         .map_or(0, |index| index as i64)
 }
 
-impl RenderPipelineSettings {
+impl AcaciaRenderPipelineAsset {
     pub const ASSET_TYPE: &'static str = "AcaciaRenderPipelineAsset";
 
     fn string_field(table: &Table, key: &str) -> Result<String, SettingsError> {
@@ -143,9 +143,9 @@ impl RenderPipelineSettings {
     }
 }
 
-impl Resource for RenderPipelineSettings {}
+impl Resource for AcaciaRenderPipelineAsset {}
 
-impl SettingsProvider for RenderPipelineSettings {
+impl SettingsProvider for AcaciaRenderPipelineAsset {
     const KEY: &'static str = "render_pipeline";
 
     fn from_value_table(table: &Table) -> Result<Self, SettingsError> {
@@ -179,7 +179,7 @@ impl SettingsProvider for RenderPipelineSettings {
 }
 
 #[cfg(any(feature = "authoring", test))]
-impl AuthoringSettingsProvider for RenderPipelineSettings {
+impl AuthoringSettingsProvider for AcaciaRenderPipelineAsset {
     const DISPLAY_NAME: &'static str = "Graphics";
 
     fn to_value_table(&self) -> Result<Table, SettingsError> {

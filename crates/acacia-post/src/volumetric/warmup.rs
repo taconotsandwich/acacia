@@ -1,7 +1,7 @@
 use acacia_ecs::World;
 use acacia_gpu::GpuDevice;
 use acacia_render::camera::CurrentRenderCameraOutput;
-use acacia_render::feature::RenderFeature;
+use acacia_render::feature::AcaciaRenderFeature;
 
 use crate::pipeline_cache::PostPipelineKey;
 

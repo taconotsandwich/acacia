@@ -1,5 +1,5 @@
 use acacia_ecs::{World, WorldTransform2D};
-use acacia_render::feature::RenderFeature;
+use acacia_render::feature::AcaciaRenderFeature;
 use acacia_render::{CameraSourceKind, CurrentRenderCamera, CurrentRenderView, RenderViewSpace};
 use acacia_ui_paint::batch::{UICanvasDrawEntry, UIOverlayDrawList, UIScreenCameraDrawList, UIWorldSpaceDrawList};
 use acacia_ui_paint::feature::{UIOverlayFeature, UIScreenCameraFeature, UIWorldSpaceFeature};
@@ -17,7 +17,7 @@ pub enum CanvasMode {
     },
 }
 
-pub fn prepare(world: &mut World, mut entry: UICanvasDrawEntry, mode: CanvasMode) -> Box<dyn RenderFeature> {
+pub fn prepare(world: &mut World, mut entry: UICanvasDrawEntry, mode: CanvasMode) -> Box<dyn AcaciaRenderFeature> {
     let camera = acacia_core::Entity::new(100, 1);
     match mode {
         CanvasMode::Overlay => {

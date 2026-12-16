@@ -7,8 +7,8 @@ use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_gpu::{GpuDevice, TextureStore};
 use acacia_loader::{AssetServer, Handle};
 use acacia_render::{
-    CameraClearMode, FRAME_TARGET_GRAPH_OUTPUT, FrameTarget, FrameTargetKind, RenderGraph, RenderPipeline,
-    RenderTargetSettings, ScreenSize, SortLayers, feature::RenderFeature,
+    CameraClearMode, FRAME_TARGET_GRAPH_OUTPUT, FrameTarget, FrameTargetKind, RenderGraph, AcaciaRenderPipeline,
+    RenderTargetSettings, ScreenSize, SortLayers, feature::AcaciaRenderFeature,
 };
 use acacia_render2d::{Camera2D, PixelsPerUnit, Sprite, SpriteRenderer, SpritesFeature};
 use acacia_rhi::TextureFormat;
@@ -125,7 +125,7 @@ fn tilemap_sprite_world_canvas_and_text_renderer_interleave_by_project_sort_laye
         ldr_format: format,
         ..Default::default()
     });
-    app.add_resource(RenderPipeline::new());
+    app.add_resource(AcaciaRenderPipeline::new());
     app.add_resource(ScreenSize {
         width: SIZE,
         height: SIZE,

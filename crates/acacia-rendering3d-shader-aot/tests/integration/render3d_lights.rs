@@ -13,7 +13,7 @@ use acacia_gpu::api::{
 use acacia_gpu::{BindGroupStore, BufferStore, GpuDevice, TextureStore};
 use acacia_light3d::{AtmosphereLight, DirectionalLight3D, PointLight3D, ShadowConfig, SpotLight, luminous_intensity};
 use acacia_material::{CameraUniformBuffer, GpuLight3D, LightBuffer3D, LightClustersFeature};
-use acacia_render::{FrameTargetDescriptor, RenderPipeline, ScreenSize};
+use acacia_render::{FrameTargetDescriptor, AcaciaRenderPipeline, ScreenSize};
 use acacia_render3d::Camera3D;
 use acacia_rhi::{
     AttachmentOps, Color, ColorTargetState, Extent3d, LoadOp, StoreOp, TextureDescriptor, TextureDimension,
@@ -377,7 +377,7 @@ fn light_clusters_build_their_pipeline_once() {
     };
     let mut app = lit_app(&gpu, true);
     let clusters = LightClustersFeature::new();
-    let pipeline = app.world.resource_mut::<RenderPipeline>();
+    let pipeline = app.world.resource_mut::<AcaciaRenderPipeline>();
     let index = pipeline
         .feature_index("acacia::light_clusters")
         .expect("the plugins add the light clusters");

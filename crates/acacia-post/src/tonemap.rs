@@ -2,7 +2,7 @@
 
 use acacia_ecs::World;
 use acacia_gpu::StreamedBuffer;
-use acacia_render::feature::{PipelineSlot, RenderFeature};
+use acacia_render::feature::{PipelineSlot, AcaciaRenderFeature};
 use acacia_render::{RenderGraph, RenderTargetSettings, ResourceSizing};
 use acacia_rhi::BufferUsages;
 
@@ -64,7 +64,7 @@ impl Default for TonemapFeature {
     }
 }
 
-impl RenderFeature for TonemapFeature {
+impl AcaciaRenderFeature for TonemapFeature {
     fn in_capture(&self) -> bool {
         false
     }

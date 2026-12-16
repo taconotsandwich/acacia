@@ -5,13 +5,13 @@ use acacia_app::{App, FrameExecution};
 use acacia_ecs::{Phase, Resource, World};
 use acacia_gpu::api::{
     BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindingResource, FragmentState, PipelineCompilationOptions,
-    PipelineLayoutDescriptor, RenderPipeline as GpuPipeline, RenderPipelineDescriptor, ShaderModuleDescriptor,
+    PipelineLayoutDescriptor, AcaciaRenderPipeline as GpuPipeline, RenderPipelineDescriptor, ShaderModuleDescriptor,
     TexelCopyTextureInfo, VertexState,
 };
 use acacia_gpu::{GpuDevice, GpuTextureId, TexturePool, TextureStore};
 use acacia_render::{
-    CameraViewport, FrameTarget, FrameTargetDescriptor, FrameTargetKind, PipelineSlot, RenderCorePlugin, RenderFeature,
-    RenderGraph, RenderOutputDescriptor, RenderPipeline, RenderResources, RenderTargetSettings, ResourceSizing,
+    CameraViewport, FrameTarget, FrameTargetDescriptor, FrameTargetKind, PipelineSlot, RenderCorePlugin, AcaciaRenderFeature,
+    RenderGraph, RenderOutputDescriptor, AcaciaRenderPipeline, RenderResources, RenderTargetSettings, ResourceSizing,
     drive_render_pipeline,
 };
 use acacia_rhi::{BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, ColorTargetState};
@@ -59,7 +59,7 @@ struct NativePipeline {
 impl Resource for NativePipeline {}
 
 struct NativeFeature;
-impl RenderFeature for NativeFeature {
+impl AcaciaRenderFeature for NativeFeature {
     fn id(&self) -> &'static str {
         "test::native_scene"
     }
@@ -126,7 +126,7 @@ impl RenderFeature for NativeFeature {
 }
 
 struct CheckPost;
-impl RenderFeature for CheckPost {
+impl AcaciaRenderFeature for CheckPost {
     fn id(&self) -> &'static str {
         "test::check_native_post"
     }
@@ -211,7 +211,7 @@ fn app(gpu: &GpuDevice, shaders: &Arc<ShaderLibrary>, samples: u32, scale: f32, 
         .with_label("output_sizing_reference"),
     );
     app.add_resource(pipeline(gpu, shaders, reference, viewport));
-    let mut pipeline = RenderPipeline::new();
+    let mut pipeline = AcaciaRenderPipeline::new();
     pipeline.add_feature(Box::new(NativeFeature));
     pipeline.add_feature(Box::new(acacia_post::BloomFeature::new()));
     pipeline.add_feature(Box::new(acacia_post::ColorGradingFeature::new()));

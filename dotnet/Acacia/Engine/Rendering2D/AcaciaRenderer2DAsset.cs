@@ -30,7 +30,7 @@ public sealed class AcaciaRenderer2DAsset : AcaciaRendererAsset
         {
             diagnostics.Add(
                 new AcaciaRenderPipelineDiagnostic(
-                    RenderPipelineDiagnosticSeverity.Error,
+                    AcaciaRenderPipelineDiagnosticSeverity.Error,
                     "ACRP110",
                     $"Renderer isometric_angle must be finite and within [0, 90] degrees; got {isometric_angle}."
                 )

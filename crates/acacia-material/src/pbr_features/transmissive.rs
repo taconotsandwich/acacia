@@ -15,7 +15,7 @@ use crate::pbr::{PbrPass, PbrVariantKey};
 /// pass.
 pub struct ForwardTransmissiveFeature;
 
-impl RenderFeature for ForwardTransmissiveFeature {
+impl AcaciaRenderFeature for ForwardTransmissiveFeature {
     fn id(&self) -> &'static str {
         "acacia::forward_transmissive"
     }

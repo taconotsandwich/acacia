@@ -9,14 +9,14 @@ use acacia_core::{AssetId, CompareFunction};
 use acacia_ecs::{Entity, Phase, Resource, World};
 use acacia_gpu::api::{
     BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindingResource, FragmentState, PipelineCompilationOptions,
-    PipelineLayoutDescriptor, RenderPipeline as GpuPipeline, RenderPipelineDescriptor, ShaderModuleDescriptor,
+    PipelineLayoutDescriptor, AcaciaRenderPipeline as GpuPipeline, RenderPipelineDescriptor, ShaderModuleDescriptor,
     TexelCopyTextureInfo, VertexState,
 };
 use acacia_gpu::{GpuDevice, GpuTextureId, RenderTexture, RenderTextureFormat, RenderTextureRegistry, TextureStore};
 use acacia_render::{
     CameraRenderers, CameraSourceKind, CameraViewport, FRAME_TARGET_GRAPH_OUTPUT, FrameTarget, FrameTargetDescriptor,
-    FrameTargetKind, PipelineSlot, RenderCorePlugin, RenderFeature, RenderGraph, RenderOutputDescriptor,
-    RenderPipeline, RenderTargetSettings, drive_render_pipeline,
+    FrameTargetKind, PipelineSlot, RenderCorePlugin, AcaciaRenderFeature, RenderGraph, RenderOutputDescriptor,
+    AcaciaRenderPipeline, RenderTargetSettings, drive_render_pipeline,
 };
 use acacia_rhi::{
     BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BlendComponent, BlendFactor, BlendOperation,
@@ -105,7 +105,7 @@ impl Resource for Tally {}
 /// its pipeline at one sample, so it runs only in a graph at one sample.
 struct TallyFeature;
 
-impl RenderFeature for TallyFeature {
+impl AcaciaRenderFeature for TallyFeature {
     fn id(&self) -> &'static str {
         "test::frame_tally"
     }
@@ -238,11 +238,11 @@ impl FrameApp {
         });
         let tally = tally(gpu, shaders, app.world.resource_mut::<TextureStore>());
         app.add_resource(tally);
-        let mut live = RenderPipeline::new();
+        let mut live = AcaciaRenderPipeline::new();
         live.add_feature(Box::new(TallyFeature));
         app.add_resource(live);
         let mut renderers = CameraRenderers::default();
-        let mut other = RenderPipeline::new();
+        let mut other = AcaciaRenderPipeline::new();
         other.add_feature(Box::new(TallyFeature));
         renderers.insert(renderer(), other);
         app.add_resource(renderers);

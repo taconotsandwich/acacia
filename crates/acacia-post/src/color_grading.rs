@@ -6,7 +6,7 @@
 
 use acacia_ecs::World;
 use acacia_gpu::GpuDevice;
-use acacia_render::feature::{PipelineSlot, RenderFeature, RenderingPath};
+use acacia_render::feature::{PipelineSlot, AcaciaRenderFeature, RenderingPath};
 use acacia_render::filters::{
     ColorMatrixSpec, FilterGpu, FilterGpuCell, FilterKind, FilterUniformSlot, record_color_matrix,
 };
@@ -105,7 +105,7 @@ impl Default for ColorGradingFeature {
     }
 }
 
-impl RenderFeature for ColorGradingFeature {
+impl AcaciaRenderFeature for ColorGradingFeature {
     fn in_capture(&self) -> bool {
         false
     }

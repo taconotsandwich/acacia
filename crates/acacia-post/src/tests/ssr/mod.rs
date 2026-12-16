@@ -3,7 +3,7 @@ use acacia_render::debug::{compiled_pass_names, compiled_to_dot, pass_names};
 use acacia_render::feature::PipelineSlot;
 use acacia_render::pass::PassKind;
 use acacia_render::{
-    CameraSourceKind, CompiledGraph, CurrentRenderView, CurrentViewHistory, FrameTargetKind, RenderPipeline,
+    CameraSourceKind, CompiledGraph, CurrentRenderView, CurrentViewHistory, FrameTargetKind, AcaciaRenderPipeline,
     RenderViewSpace, ViewHistoryStore, ViewKey, ViewShape, ViewTarget,
 };
 use encase::ShaderSize;
@@ -150,7 +150,7 @@ fn ssr_appears_in_compiled_graph() {
 /// A stand-in for a feature around SSR, which only declares its passes.
 struct FrameStep(&'static str, fn(&mut RenderGraph));
 
-impl RenderFeature for FrameStep {
+impl AcaciaRenderFeature for FrameStep {
     fn id(&self) -> &'static str {
         self.0
     }
@@ -165,8 +165,8 @@ impl RenderFeature for FrameStep {
 /// Both SSR features in their canonical order: the g-buffer feeds the trace,
 /// the trace feeds lighting, diffusion publishes the colour lighting shaded,
 /// and tonemapping takes that colour to the output.
-fn diffused_frame_pipeline() -> RenderPipeline {
-    let mut pipeline = RenderPipeline::new();
+fn diffused_frame_pipeline() -> AcaciaRenderPipeline {
+    let mut pipeline = AcaciaRenderPipeline::new();
     pipeline.add_feature(Box::new(FrameStep("scene", |graph| {
         graph.add_pass("scene", |b| {
             b.write_color("depth_linear", TextureFormat::R32Float);

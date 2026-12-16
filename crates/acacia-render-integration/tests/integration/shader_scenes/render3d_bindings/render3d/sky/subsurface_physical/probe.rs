@@ -10,8 +10,8 @@ use acacia_gpu::api::{
 };
 use acacia_gpu::{GpuDevice, GpuTextureId, TextureStore};
 use acacia_material::CameraUniformBuffer;
-use acacia_render::feature::RenderFeature;
-use acacia_render::{RenderGraph, RenderPipeline as FeaturePipeline};
+use acacia_render::feature::AcaciaRenderFeature;
+use acacia_render::{RenderGraph, AcaciaRenderPipeline as FeaturePipeline};
 use acacia_rhi::{
     AttachmentOps, BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BufferBindingType, Color,
     ColorTargetState, ColorWrites, Extent3d, LoadOp, MultisampleState, PrimitiveState, ShaderStages, StoreOp,
@@ -236,7 +236,7 @@ struct Diagnostic {
     size: u32,
     source: Arc<Mutex<String>>,
 }
-impl RenderFeature for Diagnostic {
+impl AcaciaRenderFeature for Diagnostic {
     fn id(&self) -> &'static str {
         "test::subsurface_physical_probe"
     }

@@ -9,8 +9,8 @@ use acacia_gpu::{GpuDevice, TextureStore};
 use acacia_material::{MaterialStore, PbrMaterial, PbrPlugin, UnlitPlugin};
 use acacia_post::HiZBuildFeature;
 use acacia_render::camera::CameraClearMode;
-use acacia_render::feature::RenderFeature;
-use acacia_render::{FrameTarget, FrameTargetDescriptor, RenderGraph, RenderPipeline, ScreenSize, hiz_mip_dims};
+use acacia_render::feature::AcaciaRenderFeature;
+use acacia_render::{FrameTarget, FrameTargetDescriptor, RenderGraph, AcaciaRenderPipeline, ScreenSize, hiz_mip_dims};
 use acacia_render3d::{
     Camera3D, DrawIndexedIndirectArgs, MaterialId, MeshFilter, MeshRenderer, Projection, RenderPlugin3D,
 };
@@ -221,7 +221,7 @@ struct TwoPhaseProbeFeature {
     slot: Arc<Mutex<ReadbackSlot>>,
 }
 
-impl RenderFeature for TwoPhaseProbeFeature {
+impl AcaciaRenderFeature for TwoPhaseProbeFeature {
     fn id(&self) -> &'static str {
         "test::two_phase_hiz_probe"
     }
@@ -328,14 +328,14 @@ pub fn two_phase_hiz_compaction_culls_occluded_and_recovers_disoccluded(gpu: &Gp
     });
     assert!(
         app.world
-            .resource_mut::<RenderPipeline>()
+            .resource_mut::<AcaciaRenderPipeline>()
             .remove_feature("acacia::temporal_anti_aliasing")
     );
     app.world.register_component::<WorldTransform3D>("WorldTransform3D");
 
     let probe_slot = Arc::new(Mutex::new(ReadbackSlot::default()));
     {
-        let pipeline = app.world.resource_mut::<RenderPipeline>();
+        let pipeline = app.world.resource_mut::<AcaciaRenderPipeline>();
         let anchor = pipeline
             .feature_index("acacia::deferred_lighting")
             .expect("deferred_lighting registered");

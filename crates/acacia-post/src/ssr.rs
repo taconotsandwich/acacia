@@ -11,7 +11,7 @@ use std::sync::Arc;
 use acacia_ecs::World;
 use acacia_gpu::api::{ComputePass, TextureView};
 use acacia_gpu::{GpuDevice, GpuError, StreamedBuffer, StreamedBuffers};
-use acacia_render::feature::{PipelineSlot, RenderFeature, RenderingPath};
+use acacia_render::feature::{PipelineSlot, AcaciaRenderFeature, RenderingPath};
 use acacia_render::graph::RenderGraph;
 use acacia_rhi::{BufferUsages, TextureFormat, TextureViewDescriptor};
 use glam::Mat4;
@@ -58,7 +58,7 @@ impl Default for SsrFeature {
     }
 }
 
-impl RenderFeature for SsrFeature {
+impl AcaciaRenderFeature for SsrFeature {
     fn in_capture(&self) -> bool {
         false
     }

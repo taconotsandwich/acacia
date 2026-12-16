@@ -1,7 +1,7 @@
 use super::*;
 use acacia_environment::VolumetricClouds;
 use acacia_light3d::{AtmosphereLight, DirectionalLight3D};
-use acacia_render::{FrameTarget, RenderPipeline};
+use acacia_render::{FrameTarget, AcaciaRenderPipeline};
 
 fn qualify(gpu: &GpuDevice) {
     let shaders = shader_library(gpu);
@@ -81,7 +81,7 @@ fn qualify(gpu: &GpuDevice) {
                 .casts_shadows = true;
             scene
                 .world_mut()
-                .resource_mut::<RenderPipeline>()
+                .resource_mut::<AcaciaRenderPipeline>()
                 .add_feature(Box::new(super::controls::CaptureError));
             assert!(ReflectionProbe::request_capture(scene.world_mut(), entity));
             let _ = center(&mut scene);
@@ -90,7 +90,7 @@ fn qualify(gpu: &GpuDevice) {
             assert!(
                 scene
                     .world_mut()
-                    .resource_mut::<RenderPipeline>()
+                    .resource_mut::<AcaciaRenderPipeline>()
                     .remove_feature("test::li26_capture_error")
             );
 

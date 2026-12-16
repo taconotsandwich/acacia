@@ -24,7 +24,7 @@ use acacia_shader::{ShaderVariantCache, VariantKey};
 
 use crate::camera::{CurrentRenderView, RenderViewSpace};
 use crate::context::RenderResources;
-use crate::feature::{PipelineSlot, RenderFeature};
+use crate::feature::{PipelineSlot, AcaciaRenderFeature};
 use crate::frame_target::FRAME_TARGET_GRAPH_OUTPUT;
 use crate::graph::RenderGraph;
 use crate::resource::VirtualResourceId;
@@ -440,7 +440,7 @@ pub fn prepare_selection_outline_gpu(world: &mut World) {
 /// [`FRAME_TARGET_GRAPH_OUTPUT`].
 pub struct SelectionOutlineFeature;
 
-impl RenderFeature for SelectionOutlineFeature {
+impl AcaciaRenderFeature for SelectionOutlineFeature {
     fn in_capture(&self) -> bool {
         false
     }

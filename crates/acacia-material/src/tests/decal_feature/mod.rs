@@ -247,7 +247,7 @@ fn graph_compiles_with_decals_pass() {
 
 #[test]
 fn pipeline_validates_with_decals() {
-    let mut pipeline = acacia_render::RenderPipeline::new();
+    let mut pipeline = acacia_render::AcaciaRenderPipeline::new();
     pipeline.add_feature(Box::new(crate::pbr_features::GBufferFeature));
     pipeline.add_feature(Box::new(acacia_post::DepthCopyFeature));
     pipeline.add_feature(Box::new(DecalFeature::new()));

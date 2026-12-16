@@ -16,7 +16,7 @@
 //!   build never executes the debug pipeline by accident.
 //!
 //! Each feature's `build()` is invoked once per frame by the render
-//! pipeline orchestrator (`acacia_render::pipeline::RenderPipeline`).
+//! pipeline orchestrator (`acacia_render::pipeline::AcaciaRenderPipeline`).
 //! `set_execute_with_world` stores the per-frame draw closure that
 //! the graph runs after every pass's resource layout is finalised.
 //!
@@ -39,7 +39,7 @@ use acacia_core::{Entity, Frustum};
 use acacia_ecs::{Active, With, World};
 use acacia_gpu::{GpuDevice, StreamedBuffers};
 use acacia_render::FRAME_TARGET_GRAPH_OUTPUT;
-use acacia_render::feature::{PipelineSlot, RenderFeature, RenderingPath, RenderingPaths};
+use acacia_render::feature::{PipelineSlot, AcaciaRenderFeature, RenderingPath, RenderingPaths};
 use acacia_render::graph::RenderGraph;
 use acacia_render::target_settings::RenderTargetSettings;
 use acacia_rhi::TextureFormat;
@@ -88,7 +88,7 @@ pub const TERRAIN_DEBUG_LOD_PASS: &str = "terrain_debug_lod";
 #[derive(Debug, Default)]
 pub struct TerrainGBufferFeature;
 
-impl RenderFeature for TerrainGBufferFeature {
+impl AcaciaRenderFeature for TerrainGBufferFeature {
     fn id(&self) -> &'static str {
         "acacia::terrain_gbuffer"
     }

@@ -1,7 +1,7 @@
 //! Plugin-populated registry of render-feature constructors and the shared apply
-//! path that merges a compiled [`PipelineConfig`] through it.
+//! path that merges a compiled [`AcaciaRendererConfig`] through it.
 //!
-//! The concrete `RenderFeature` implementations live in packages downstream of
+//! The concrete `AcaciaRenderFeature` implementations live in packages downstream of
 //! `acacia-render`, so this crate cannot name their constructors. Instead each
 //! render package registers, during its plugin build, a constructor for every
 //! feature it owns into the world's [`RenderFeatureConstructorRegistry`]. What an
@@ -15,21 +15,21 @@ use acacia_binary::Table;
 use acacia_core::AssetId;
 use acacia_ecs::{Resource, World};
 
-use crate::{CameraRenderers, RenderFeature, RenderPipeline};
+use crate::{CameraRenderers, AcaciaRenderFeature, AcaciaRenderPipeline};
 
-use super::{PipelineConfig, RenderConfigError, RendererContext, merge_pipeline_config_into};
+use super::{AcaciaRendererConfig, RenderConfigError, AcaciaRendererContext, merge_pipeline_config_into};
 
-/// Constructs a concrete [`RenderFeature`] from a feature's authored settings and
+/// Constructs a concrete [`AcaciaRenderFeature`] from a feature's authored settings and
 /// the renderer context it is being applied in. The feature id is the registry
 /// key, so it is not an argument here.
 type FeatureConstructor = Box<
-    dyn Fn(&Table, RendererContext) -> Result<Box<dyn RenderFeature>, Box<dyn std::error::Error + Send + Sync>>
+    dyn Fn(&Table, AcaciaRendererContext) -> Result<Box<dyn AcaciaRenderFeature>, Box<dyn std::error::Error + Send + Sync>>
         + Send
         + Sync,
 >;
 
 /// World resource mapping authored feature ids to the constructors that build
-/// their concrete [`RenderFeature`]. Render packages fill it during their plugin
+/// their concrete [`AcaciaRenderFeature`]. Render packages fill it during their plugin
 /// build; [`apply_authored_pipeline`] reads it to compose a baked pipeline.
 #[derive(Default)]
 pub struct RenderFeatureConstructorRegistry {
@@ -66,8 +66,8 @@ impl RenderFeatureConstructorRegistry {
         id: &'static str,
         constructor: impl Fn(
             &Table,
-            RendererContext,
-        ) -> Result<Box<dyn RenderFeature>, Box<dyn std::error::Error + Send + Sync>>
+            AcaciaRendererContext,
+        ) -> Result<Box<dyn AcaciaRenderFeature>, Box<dyn std::error::Error + Send + Sync>>
         + Send
         + Sync
         + 'static,
@@ -86,8 +86,8 @@ impl RenderFeatureConstructorRegistry {
         &self,
         id: &str,
         settings: &Table,
-        context: RendererContext,
-    ) -> Result<Box<dyn RenderFeature>, RenderConfigError> {
+        context: AcaciaRendererContext,
+    ) -> Result<Box<dyn AcaciaRenderFeature>, RenderConfigError> {
         match self.constructors.get(id) {
             Some(constructor) => {
                 constructor(settings, context).map_err(|source| RenderConfigError::FeatureConstructorFailed {
@@ -100,18 +100,18 @@ impl RenderFeatureConstructorRegistry {
     }
 }
 
-/// Merge a compiled [`PipelineConfig`] into the world's live [`RenderPipeline`],
+/// Merge a compiled [`AcaciaRendererConfig`] into the world's live [`AcaciaRenderPipeline`],
 /// constructing authored features through the world's
 /// [`RenderFeatureConstructorRegistry`].
 ///
 /// The pipeline is removed and unconditionally reinserted so the borrow checker
 /// lets the registry and pipeline be read at once. The merge plans every step
 /// before mutating, so a failed merge leaves the reinserted pipeline exactly as
-/// it was. Errors if the world has no [`RenderPipeline`] or no registry resource.
+/// it was. Errors if the world has no [`AcaciaRenderPipeline`] or no registry resource.
 /// Returns what [`merge_pipeline_config_into`] reports of the features the
 /// renderer's rendering path draws without, for the caller to show once.
-pub fn apply_authored_pipeline(world: &mut World, config: &PipelineConfig) -> Result<Vec<String>, RenderConfigError> {
-    let Some(mut pipeline) = world.remove_resource::<RenderPipeline>() else {
+pub fn apply_authored_pipeline(world: &mut World, config: &AcaciaRendererConfig) -> Result<Vec<String>, RenderConfigError> {
+    let Some(mut pipeline) = world.remove_resource::<AcaciaRenderPipeline>() else {
         return Err(RenderConfigError::MissingPipeline);
     };
     let outcome = merge_through_registry(world, config, &mut pipeline);
@@ -119,7 +119,7 @@ pub fn apply_authored_pipeline(world: &mut World, config: &PipelineConfig) -> Re
     outcome
 }
 
-/// Compose `config` onto a copy of the world's live [`RenderPipeline`] and keep
+/// Compose `config` onto a copy of the world's live [`AcaciaRenderPipeline`] and keep
 /// it in [`CameraRenderers`] as the pipeline of `renderer`, for the cameras that
 /// name it. Called before the default renderer merges into the live pipeline,
 /// so every camera renderer composes onto the plugin baseline.
@@ -132,15 +132,15 @@ pub fn compose_camera_renderer(
     world: &mut World,
     renderer: AssetId,
     kind: crate::CameraSourceKind,
-    config: &PipelineConfig,
+    config: &AcaciaRendererConfig,
 ) -> Result<Vec<String>, RenderConfigError> {
     let Some(mut pipeline) = world
         .get_resource::<CameraRenderers>()
         .and_then(|renderers| renderers.kind_pipeline(kind).cloned())
         .or_else(|| {
             world
-                .get_resource::<RenderPipeline>()
-                .map(|live| RenderPipeline::clone(&live))
+                .get_resource::<AcaciaRenderPipeline>()
+                .map(|live| AcaciaRenderPipeline::clone(&live))
         })
     else {
         return Err(RenderConfigError::MissingPipeline);
@@ -155,8 +155,8 @@ pub fn compose_camera_renderer(
 
 fn merge_through_registry(
     world: &World,
-    config: &PipelineConfig,
-    pipeline: &mut RenderPipeline,
+    config: &AcaciaRendererConfig,
+    pipeline: &mut AcaciaRenderPipeline,
 ) -> Result<Vec<String>, RenderConfigError> {
     match world.get_resource::<RenderFeatureConstructorRegistry>() {
         Some(registry) => merge_pipeline_config_into(config, pipeline, |id, settings, context| {

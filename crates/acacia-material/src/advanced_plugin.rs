@@ -19,17 +19,17 @@
 
 use acacia_app::{App, Plugin};
 use acacia_post::{DepthCopyFeature, SsaoConfig, SsaoFeature, SsrConfig, SsrFeature};
-use acacia_render::{RenderFeature, RenderPipeline};
+use acacia_render::{AcaciaRenderFeature, AcaciaRenderPipeline};
 
 use crate::decal_feature::DecalFeature;
 use crate::{ContactShadowConfig, ContactShadowFeature};
 
 /// Opt-in toggles for the advanced rendering passes. All features are off by
-/// default; turning a feature on registers its [`RenderFeature`] (and any
+/// default; turning a feature on registers its [`AcaciaRenderFeature`] (and any
 /// implicit prerequisites such as [`DepthCopyFeature`]) and stores its config
 /// as a resource.
 ///
-/// [`RenderFeature`]: acacia_render::feature::RenderFeature
+/// [`AcaciaRenderFeature`]: acacia_render::feature::AcaciaRenderFeature
 #[derive(Debug, Clone, Default)]
 pub struct AdvancedRenderingConfig {
     /// Enable Screen-Space Ambient Occlusion.
@@ -51,7 +51,7 @@ impl AdvancedRenderingConfig {
     }
 }
 
-fn insert_before_or_append(pipeline: &mut RenderPipeline, anchor: &str, feature: Box<dyn RenderFeature>) {
+fn insert_before_or_append(pipeline: &mut AcaciaRenderPipeline, anchor: &str, feature: Box<dyn AcaciaRenderFeature>) {
     if let Some(index) = pipeline.feature_index(anchor) {
         pipeline.insert_feature(index, feature);
     } else {
@@ -63,7 +63,7 @@ fn insert_before_or_append(pipeline: &mut RenderPipeline, anchor: &str, feature:
 /// [`AdvancedRenderingConfig`].
 ///
 /// The plugin assumes that [`UnlitPlugin`] (or another plugin) has already
-/// created a [`RenderPipeline`] and the GBuffer/lighting passes. Pre-lighting
+/// created a [`AcaciaRenderPipeline`] and the GBuffer/lighting passes. Pre-lighting
 /// features are inserted before deferred lighting, while SSR is inserted
 /// before tonemapping so its HDR composite is visible in the final output.
 ///
@@ -94,12 +94,12 @@ impl Default for AdvancedRenderingPlugin {
 
 impl Plugin for AdvancedRenderingPlugin {
     fn build(&self, app: &mut App) {
-        if app.world.get_resource::<RenderPipeline>().is_none() {
-            app.add_resource(RenderPipeline::new());
+        if app.world.get_resource::<AcaciaRenderPipeline>().is_none() {
+            app.add_resource(AcaciaRenderPipeline::new());
         }
 
         let cfg = &self.config;
-        let pipeline = app.world.resource_mut::<RenderPipeline>();
+        let pipeline = app.world.resource_mut::<AcaciaRenderPipeline>();
 
         // depth_copy is a prerequisite for anything that samples depth_linear.
         if cfg.needs_depth_copy() {

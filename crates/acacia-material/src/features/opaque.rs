@@ -6,7 +6,7 @@ mod unlit_forward;
 /// Forward unlit pass for opaque geometry.
 pub struct OpaqueUnlitFeature;
 
-impl RenderFeature for OpaqueUnlitFeature {
+impl AcaciaRenderFeature for OpaqueUnlitFeature {
     fn id(&self) -> &'static str {
         "acacia::opaque"
     }

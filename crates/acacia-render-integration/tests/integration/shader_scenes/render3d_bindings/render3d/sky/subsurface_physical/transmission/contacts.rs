@@ -7,7 +7,7 @@ use acacia_light3d::{AtmosphereLight, DirectionalLight3D};
 use acacia_material::{
     AdvancedRenderingConfig, AdvancedRenderingPlugin, ContactShadowConfig, MaterialStore, PbrMaterial, ShadingModel,
 };
-use acacia_render::{RenderFeature, RenderGraph, RenderPipeline};
+use acacia_render::{AcaciaRenderFeature, RenderGraph, AcaciaRenderPipeline};
 use acacia_render3d::{Camera3D, MeshRenderer, Projection};
 use acacia_rhi::TextureFormat;
 use glam::{Mat4, Quat, Vec3};
@@ -19,7 +19,7 @@ use acacia_shader_test_support::loaded;
 // Retain the actual producer image through a side-effect read; no replacement
 // mask, diagnostic shader, or mask decoder is introduced.
 struct Witness(Arc<Mutex<Option<[GpuTextureId; 3]>>>);
-impl RenderFeature for Witness {
+impl AcaciaRenderFeature for Witness {
     fn id(&self) -> &'static str {
         "test::thin_contact_witness"
     }
@@ -235,7 +235,7 @@ fn render(gpu: &GpuDevice, shaders: &Arc<acacia_shader::ShaderLibrary>, row: Row
                     },
                 ));
                 app.world
-                    .resource_mut::<RenderPipeline>()
+                    .resource_mut::<AcaciaRenderPipeline>()
                     .add_feature(Box::new(Witness(Arc::clone(&witness))));
             }
             (witness, region, view_proj.inverse(), blocker, receiver_inverse)

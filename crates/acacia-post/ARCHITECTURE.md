@@ -8,7 +8,7 @@ Package: `acacia-post`. Zone: runtime.
 
 ## Responsibilities
 
-- Owns the post `RenderFeature`s, their configs and GPU passes, and the
+- Owns the post `AcaciaRenderFeature`s, their configs and GPU passes, and the
   constructors that build the dimension-neutral ones from authored
   pipelines (`register_authored_feature_constructors`).
 - Behind `post3d`: depth copy, the Hi-Z pyramid, GTAO (`SsaoFeature`),

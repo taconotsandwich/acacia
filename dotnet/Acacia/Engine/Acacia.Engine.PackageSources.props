@@ -1781,9 +1781,9 @@
     <Compile Include="Rendering/AcaciaUIOverlayFeatureAsset.cs" />
     <Compile Include="Rendering/AcaciaUIScreenCameraFeatureAsset.cs" />
     <Compile Include="Rendering/AcaciaUIWorldSpaceFeatureAsset.cs" />
-    <Compile Include="Rendering/AcaciaRendererFeature2DAsset.cs" />
-    <Compile Include="Rendering/AcaciaRendererFeature3DAsset.cs" />
-    <Compile Include="Rendering/AcaciaRendererFeatureAsset.cs" />
+    <Compile Include="Rendering/AcaciaRenderFeature2DAsset.cs" />
+    <Compile Include="Rendering/AcaciaRenderFeature3DAsset.cs" />
+    <Compile Include="Rendering/AcaciaRenderFeatureAsset.cs" />
     <Compile Include="Rendering/AcaciaRendererAsset.Validation.cs" />
     <Compile Include="Rendering/AcaciaRenderFeatureDescriptor.cs" />
     <Compile Include="Rendering/AcaciaRenderFeatureId.cs" />
@@ -1800,7 +1800,7 @@
     <Compile Include="Rendering/HdrRenderTargetFormat.cs" />
     <Compile Include="Rendering/LdrRenderTargetFormat.cs" />
     <Compile Include="Rendering/MsaaSampleCount.cs" />
-    <Compile Include="Rendering/RenderPipelineDiagnosticSeverity.cs" />
+    <Compile Include="Rendering/AcaciaRenderPipelineDiagnosticSeverity.cs" />
     <Compile Include="Rendering/ShadowQuality.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D;'))))">

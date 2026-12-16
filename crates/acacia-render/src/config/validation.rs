@@ -1,7 +1,7 @@
 use crate::RenderTargetSettings;
 
 use super::{
-    DepthRenderTargetFormat, HdrRenderTargetFormat, LdrRenderTargetFormat, PipelineConfig, RenderConfigError,
+    DepthRenderTargetFormat, HdrRenderTargetFormat, LdrRenderTargetFormat, AcaciaRendererConfig, RenderConfigError,
     RenderTargetConfig,
 };
 
@@ -13,7 +13,7 @@ fn short_asset_type(asset_type: &str) -> &str {
     asset_type.strip_prefix("Acacia.Engine.").unwrap_or(asset_type)
 }
 
-pub fn validate_renderer_asset_type(config: &PipelineConfig) -> Result<(), RenderConfigError> {
+pub fn validate_renderer_asset_type(config: &AcaciaRendererConfig) -> Result<(), RenderConfigError> {
     let Some(asset_type) = config.asset_type.as_deref() else {
         return Ok(());
     };
@@ -27,11 +27,11 @@ pub fn validate_renderer_asset_type(config: &PipelineConfig) -> Result<(), Rende
 }
 
 #[must_use]
-pub fn is_2d_renderer_config(config: &PipelineConfig) -> bool {
+pub fn is_2d_renderer_config(config: &AcaciaRendererConfig) -> bool {
     config.asset_type.as_deref().map(short_asset_type) == Some(RENDERER_2D_ASSET_TYPE)
 }
 
-pub fn validate_authored_pipeline_order(config: &PipelineConfig) -> Result<(), RenderConfigError> {
+pub fn validate_authored_pipeline_order(config: &AcaciaRendererConfig) -> Result<(), RenderConfigError> {
     let is_2d_renderer = is_2d_renderer_config(config);
 
     for (before, after) in [
@@ -121,7 +121,7 @@ pub fn validate_authored_pipeline_order(config: &PipelineConfig) -> Result<(), R
 }
 
 fn require_feature_before(
-    config: &PipelineConfig,
+    config: &AcaciaRendererConfig,
     before: &'static str,
     after: &'static str,
 ) -> Result<(), RenderConfigError> {

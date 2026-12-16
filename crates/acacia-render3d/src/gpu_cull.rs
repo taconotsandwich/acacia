@@ -8,7 +8,7 @@ use acacia_gpu::api::{
     BindGroupDescriptor, BindGroupEntry, ComputePipelineDescriptor, PipelineCompilationOptions,
     PipelineLayoutDescriptor, ShaderModuleDescriptor,
 };
-use acacia_render::feature::{PipelineSlot, RenderFeature};
+use acacia_render::feature::{PipelineSlot, AcaciaRenderFeature};
 use acacia_render::graph::RenderGraph;
 use acacia_rhi::{BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BufferBindingType};
 use acacia_rhi::{BufferUsages, ShaderStages};
@@ -251,7 +251,7 @@ impl GpuCullFeature {
     }
 }
 
-impl RenderFeature for GpuCullFeature {
+impl AcaciaRenderFeature for GpuCullFeature {
     fn id(&self) -> &'static str {
         "acacia::gpu_cull"
     }

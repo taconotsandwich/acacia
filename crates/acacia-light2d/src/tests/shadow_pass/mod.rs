@@ -1,5 +1,5 @@
 use super::*;
-use acacia_render::feature::RenderFeature;
+use acacia_render::feature::AcaciaRenderFeature;
 
 #[test]
 fn feature_id_is_stable() {

@@ -8,7 +8,7 @@ use acacia_post::{
     AntiAliasingFeature, BloomFeature, ColorGradingFeature, HiZBuildFeature, SsaoFeature, SsrFeature, TonemapFeature,
     VolumetricFeature,
 };
-use acacia_render::feature::RenderFeature;
+use acacia_render::feature::AcaciaRenderFeature;
 use acacia_render::graph::RenderGraph;
 use acacia_render::{
     CurrentViewHistory, FrameTargetKind, RenderTargetSettings, ViewHistoryStore, ViewKey, ViewShape, ViewTarget,
@@ -78,7 +78,7 @@ fn draw(
     gpu: &GpuDevice,
     frames: &mut Frames,
     world: &World,
-    features: &[Box<dyn RenderFeature>],
+    features: &[Box<dyn AcaciaRenderFeature>],
     target: GpuTextureId,
 ) {
     let mut graph = RenderGraph::new(SIZE, SIZE);
@@ -124,7 +124,7 @@ fn still_frames_write_no_post_parameters() {
     }
     let gpu = counting_device();
     let world = post_world(&gpu);
-    let features: Vec<Box<dyn RenderFeature>> = vec![
+    let features: Vec<Box<dyn AcaciaRenderFeature>> = vec![
         Box::new(HiZBuildFeature::new()),
         Box::new(SsaoFeature::new()),
         Box::new(VolumetricFeature::new()),

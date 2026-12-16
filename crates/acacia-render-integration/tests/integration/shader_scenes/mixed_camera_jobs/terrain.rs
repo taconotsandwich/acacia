@@ -13,7 +13,7 @@ use acacia_gpu::{GpuDevice, RenderTextureFormat, RenderTextureRegistry, TextureS
 use acacia_light3d::DirectionalLight3D;
 use acacia_material::{MaterialStore, PbrMaterial};
 use acacia_mesh::primitives::cube_mesh;
-use acacia_render::{FrameTargetDescriptor, FrameTargetKind, RenderPipeline};
+use acacia_render::{FrameTargetDescriptor, FrameTargetKind, AcaciaRenderPipeline};
 use acacia_render3d::{Camera3D, MaterialId, MeshFilter, MeshRenderer};
 use acacia_rhi::TextureFormat;
 use acacia_shader::ShaderVariantSet;
@@ -131,7 +131,7 @@ fn overlay_image(gpu: &GpuDevice, terrain: Extra) -> Vec<u8> {
 fn show_lod_overlay_only(app: &mut App) {
     app.world.resource_mut::<TerrainDebugSettings>().lod_overlay = true;
     app.world
-        .resource_mut::<RenderPipeline>()
+        .resource_mut::<AcaciaRenderPipeline>()
         .set_feature_enabled("acacia::terrain_gbuffer", false);
 }
 
@@ -317,12 +317,12 @@ fn lit_below_middle_with(
     lighting: impl FnOnce(&mut App, acacia_core::Entity),
 ) -> [u8; 4] {
     let (mut app, target, camera, _) = world_space_app(gpu, sample_count, glowing_blue(), extra);
-    let config = acacia_render::config::PipelineConfig {
+    let config = acacia_render::config::AcaciaRendererConfig {
         asset_type: Some("AcaciaRenderer3DAsset".into()),
         rendering_path: Some(path),
         isometric_angle: None,
         features: if path == 1 {
-            vec![acacia_render::config::FeatureConfig {
+            vec![acacia_render::config::AcaciaRenderFeatureConfig {
                 id: "acacia::light_clusters".into(),
                 enabled: true,
                 settings: acacia_binary::Table::new(),

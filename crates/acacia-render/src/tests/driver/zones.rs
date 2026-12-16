@@ -40,7 +40,7 @@ fn prepare(world: &mut World) {
 
 struct ZoneFeature;
 
-impl crate::RenderFeature for ZoneFeature {
+impl crate::AcaciaRenderFeature for ZoneFeature {
     fn id(&self) -> &'static str {
         "zone_test"
     }
@@ -124,7 +124,7 @@ fn each_camera_evaluates_its_own_zones_before_preparation_and_building() {
     );
 
     acacia_zone::Zones::prepare(&mut world);
-    let mut pipeline = RenderPipeline::new();
+    let mut pipeline = AcaciaRenderPipeline::new();
     pipeline.add_feature(Box::new(ZoneFeature));
     world.insert_resource(pipeline);
     world.insert_resource(Observed::default());

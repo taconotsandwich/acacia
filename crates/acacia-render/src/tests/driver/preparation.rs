@@ -12,7 +12,7 @@ fn record(world: &World, value: &'static str) {
 }
 
 struct BeginWitness;
-impl crate::RenderFeature for BeginWitness {
+impl crate::AcaciaRenderFeature for BeginWitness {
     fn id(&self) -> &'static str {
         "test::prepared_frame"
     }
@@ -27,7 +27,7 @@ impl crate::RenderFeature for BeginWitness {
 
 fn prepared_world() -> World {
     let mut world = World::new();
-    let mut pipeline = RenderPipeline::new();
+    let mut pipeline = AcaciaRenderPipeline::new();
     pipeline.add_feature(Box::new(BeginWitness));
     world.insert_resource(pipeline);
     world.insert_resource(RenderGraph::new(1, 1));

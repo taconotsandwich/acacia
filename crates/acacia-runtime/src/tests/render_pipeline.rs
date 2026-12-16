@@ -19,7 +19,7 @@ fn config_with_default_3d_renderer(pipeline: Vec<u8>) -> RuntimeConfig {
 fn absent_renderer_payload_is_a_noop() {
     // A project that never authored a camera renderer bakes no payload. The
     // boot merge must leave the plugin-assembled default pipeline untouched
-    // and succeed without a RenderPipeline resource present.
+    // and succeed without a AcaciaRenderPipeline resource present.
     let config = RuntimeConfig::default();
     let mut world = acacia_ecs::World::new();
 
@@ -52,16 +52,16 @@ fn malformed_renderer_payload_is_an_error() {
 #[test]
 fn present_payload_without_constructor_registry_is_an_error() {
     // A build whose render packages registered no feature constructors has a
-    // live RenderPipeline but no RenderFeatureConstructorRegistry. Applying a
+    // live AcaciaRenderPipeline but no RenderFeatureConstructorRegistry. Applying a
     // baked payload through the empty registry path must fail loudly rather
     // than silently dropping the authored renderer. An empty binary table is a
-    // valid, minimal PipelineConfig (every field defaults), so decoding
+    // valid, minimal AcaciaRendererConfig (every field defaults), so decoding
     // succeeds and the merge reaches the registry lookup.
     let payload =
         acacia_binary::binary_value::encode(&acacia_binary::Value::Table(acacia_binary::Table::new())).unwrap();
     let config = config_with_default_3d_renderer(payload);
     let mut world = acacia_ecs::World::new();
-    world.insert_resource(acacia_render::RenderPipeline::new());
+    world.insert_resource(acacia_render::AcaciaRenderPipeline::new());
 
     let error = apply_project_renderer_merge(&mut world, &config)
         .expect_err("a build without the constructor registry must fail the merge");
@@ -80,7 +80,7 @@ fn present_payload_without_constructor_registry_is_an_error() {
 struct PresenceFeature(&'static str);
 
 #[cfg(all(feature = "acacia-rendering", feature = "test-support"))]
-impl acacia_render::RenderFeature for PresenceFeature {
+impl acacia_render::AcaciaRenderFeature for PresenceFeature {
     fn id(&self) -> &'static str {
         self.0
     }
@@ -92,11 +92,11 @@ impl acacia_render::RenderFeature for PresenceFeature {
 
 #[cfg(all(feature = "acacia-rendering", feature = "test-support"))]
 fn baked_renderer(name: &str, asset_type: &str, feature: &str) -> acacia_loader::BakedRenderer {
-    let config = acacia_render::PipelineConfig {
+    let config = acacia_render::AcaciaRendererConfig {
         asset_type: Some(asset_type.to_string()),
         rendering_path: None,
         isometric_angle: None,
-        features: vec![acacia_render::FeatureConfig {
+        features: vec![acacia_render::AcaciaRenderFeatureConfig {
             id: feature.to_string(),
             enabled: true,
             settings: acacia_binary::Table::new(),
@@ -126,18 +126,18 @@ fn other_baked_renderers_of_the_drawn_camera_kind_compose_onto_the_plugin_baseli
         ..RuntimeConfig::default()
     };
     let mut world = acacia_ecs::World::new();
-    world.insert_resource(acacia_render::RenderPipeline::new());
+    world.insert_resource(acacia_render::AcaciaRenderPipeline::new());
     let mut registry = acacia_render::config::RenderFeatureConstructorRegistry::new();
     for id in ["acacia::bloom", "acacia::tonemap", "acacia::sprites"] {
         registry.register(id, move |_settings, _context| {
-            Ok(Box::new(PresenceFeature(id)) as Box<dyn acacia_render::RenderFeature>)
+            Ok(Box::new(PresenceFeature(id)) as Box<dyn acacia_render::AcaciaRenderFeature>)
         });
     }
     world.insert_resource(registry);
 
     apply_project_renderer_merge(&mut world, &config).expect("every baked renderer of the drawn camera kind composes");
 
-    let live = world.resource::<acacia_render::RenderPipeline>();
+    let live = world.resource::<acacia_render::AcaciaRenderPipeline>();
     assert!(live.has_feature("acacia::bloom"));
     assert!(!live.has_feature("acacia::tonemap"));
     let renderers = world.resource::<acacia_render::CameraRenderers>();
@@ -164,7 +164,7 @@ fn other_baked_renderers_of_the_drawn_camera_kind_compose_onto_the_plugin_baseli
 #[test]
 fn camera_renderer_defaults_use_each_kinds_actual_pipeline() {
     use acacia_core::AssetReferenceResolution;
-    use acacia_render::{CameraRenderers, CameraSourceKind, RenderPipeline};
+    use acacia_render::{CameraRenderers, CameraSourceKind, AcaciaRenderPipeline};
 
     let main = baked_renderer("main-3d", "AcaciaRenderer3DAsset", "acacia::bloom");
     let sprites = baked_renderer("default-2d", "AcaciaRenderer2DAsset", "acacia::sprites");
@@ -177,9 +177,9 @@ fn camera_renderer_defaults_use_each_kinds_actual_pipeline() {
         ..RuntimeConfig::default()
     };
     let mut world = acacia_ecs::World::new();
-    world.insert_resource(RenderPipeline::new());
+    world.insert_resource(AcaciaRenderPipeline::new());
     let mut renderers = CameraRenderers::default();
-    let mut builtin_2d = RenderPipeline::new();
+    let mut builtin_2d = AcaciaRenderPipeline::new();
     builtin_2d.add_feature(Box::new(PresenceFeature("builtin-2d")));
     builtin_2d.add_feature(Box::new(PresenceFeature("acacia::sprites")));
     renderers.insert_kind(CameraSourceKind::Camera2D, builtin_2d);
@@ -326,7 +326,7 @@ fn the_renderer_device_puts_vulkan_video_ahead_of_the_software_decoder() {
 ))]
 #[test]
 fn a_mixed_composition_draws_ui_in_the_jobs_of_both_camera_kinds() {
-    use acacia_render::{CameraRenderers, CameraSourceKind, RenderPipeline};
+    use acacia_render::{CameraRenderers, CameraSourceKind, AcaciaRenderPipeline};
 
     let config = runtime_config_with_packages(&[
         "acacia-core",
@@ -341,10 +341,10 @@ fn a_mixed_composition_draws_ui_in_the_jobs_of_both_camera_kinds() {
     plugins::base::add_platform_plugins_before_gpu(&mut app, &config);
     plugins::render::add_platform_plugins_after_gpu(&mut app, &config);
 
-    let ids = |pipeline: &RenderPipeline| -> Vec<&'static str> {
+    let ids = |pipeline: &AcaciaRenderPipeline| -> Vec<&'static str> {
         pipeline.feature_info().iter().map(|info| info.id).collect()
     };
-    let live = ids(&app.world.resource::<RenderPipeline>());
+    let live = ids(&app.world.resource::<AcaciaRenderPipeline>());
     let camera2d = app
         .world
         .get_resource::<CameraRenderers>()

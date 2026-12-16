@@ -1,7 +1,7 @@
 #nullable enable
 namespace Acacia.Engine.Rendering;
 
-public sealed class AcaciaColorGradingFeatureAsset : AcaciaRendererFeatureAsset
+public sealed class AcaciaColorGradingFeatureAsset : AcaciaRenderFeatureAsset
 {
     [SerializeField]
     [Group("Color Grading")]

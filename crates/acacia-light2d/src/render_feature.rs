@@ -8,7 +8,7 @@
 use acacia_ecs::World;
 use acacia_gpu::StreamedBuffer;
 use acacia_render::RenderTargetSettings;
-use acacia_render::feature::{PipelineSlot, RenderFeature};
+use acacia_render::feature::{PipelineSlot, AcaciaRenderFeature};
 use acacia_render::graph::RenderGraph;
 use acacia_rhi::BufferUsages;
 
@@ -55,7 +55,7 @@ impl LightRenderFeature2D {
     }
 }
 
-impl RenderFeature for LightRenderFeature2D {
+impl AcaciaRenderFeature for LightRenderFeature2D {
     fn id(&self) -> &'static str {
         "acacia::light2d"
     }

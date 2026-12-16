@@ -123,7 +123,7 @@ fn configured_world(
     format: TextureFormat,
     mode: CanvasMode,
     configure: impl FnOnce(&mut World),
-) -> (World, Box<dyn acacia_render::feature::RenderFeature>) {
+) -> (World, Box<dyn acacia_render::feature::AcaciaRenderFeature>) {
     let mut world = World::new();
     world.insert_resource(gpu.clone());
     world.insert_resource(ShaderVariantCache::new(shaders(gpu)));
@@ -172,7 +172,7 @@ fn configured_world(
 fn render_prepared(
     gpu: &GpuDevice,
     world: &World,
-    feature: &dyn acacia_render::feature::RenderFeature,
+    feature: &dyn acacia_render::feature::AcaciaRenderFeature,
     format: TextureFormat,
     mode: CanvasMode,
     [width, height]: [u32; 2],

@@ -9,7 +9,7 @@ use acacia_core::AssetId;
 use acacia_ecs::{Entity, Resource, World, WorldTransform3D};
 use acacia_gpu::api::{
     BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindingResource, FragmentState, PipelineCompilationOptions,
-    PipelineLayoutDescriptor, RenderPipeline as GpuPipeline, RenderPipelineDescriptor, ShaderModuleDescriptor,
+    PipelineLayoutDescriptor, AcaciaRenderPipeline as GpuPipeline, RenderPipelineDescriptor, ShaderModuleDescriptor,
     TexelCopyTextureInfo, VertexState,
 };
 use acacia_gpu::{GpuDevice, GpuTextureId, TextureStore};
@@ -17,7 +17,7 @@ use acacia_light3d::DirectionalLight3D;
 use acacia_material::{LitMaterial, Material, MaterialStore, PbrMaterial, UnlitMaterial};
 use acacia_mesh::primitives::cube_mesh;
 use acacia_render::motion::MOTION;
-use acacia_render::{FrameTarget, RenderFeature, RenderGraph, RenderPipeline};
+use acacia_render::{FrameTarget, AcaciaRenderFeature, RenderGraph, AcaciaRenderPipeline};
 use acacia_render3d::{Camera3D, MaterialId, MeshFilter, MeshRenderer};
 use acacia_rhi::{
     BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BufferDataLayout, ColorTargetState, Origin3d,
@@ -91,7 +91,7 @@ impl Resource for MotionProbe {}
 /// Samples `motion` whenever it draws, copying it into the probe's image.
 struct MotionProbeFeature;
 
-impl RenderFeature for MotionProbeFeature {
+impl AcaciaRenderFeature for MotionProbeFeature {
     fn id(&self) -> &'static str {
         "test::motion_probe"
     }
@@ -301,7 +301,7 @@ fn install_probe(app: &mut App, gpu: &GpuDevice) {
         layout: Arc::new(layout),
     });
     app.world
-        .resource_mut::<RenderPipeline>()
+        .resource_mut::<AcaciaRenderPipeline>()
         .add_feature(Box::new(MotionProbeFeature));
 }
 

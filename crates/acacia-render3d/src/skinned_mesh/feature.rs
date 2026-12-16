@@ -1,5 +1,5 @@
 use acacia_ecs::World;
-use acacia_render::feature::{PipelineSlot, RenderFeature};
+use acacia_render::feature::{PipelineSlot, AcaciaRenderFeature};
 use acacia_render::graph::RenderGraph;
 
 use super::SkinnedMeshGpuStore;
@@ -17,7 +17,7 @@ pub fn depend_on_skinned_deformation(builder: &mut acacia_render::PassBuilder<'_
 
 pub struct SkinnedMeshDeformFeature;
 
-impl RenderFeature for SkinnedMeshDeformFeature {
+impl AcaciaRenderFeature for SkinnedMeshDeformFeature {
     fn id(&self) -> &'static str {
         "acacia::skinned_mesh_deform"
     }

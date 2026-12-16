@@ -19,7 +19,7 @@ use crate::pbr::{PbrPass, PbrVariantKey};
 /// batches by construction.
 pub struct ForwardOpaquePbrFeature;
 
-impl RenderFeature for ForwardOpaquePbrFeature {
+impl AcaciaRenderFeature for ForwardOpaquePbrFeature {
     fn id(&self) -> &'static str {
         "acacia::forward_opaque_pbr"
     }

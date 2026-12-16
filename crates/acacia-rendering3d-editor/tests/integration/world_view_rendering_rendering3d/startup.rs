@@ -92,7 +92,7 @@ fn feature_on(renderer: &dyn WorldView, id: &str) -> bool {
     renderer
         .world()
         .expect("the rendering World View keeps a world")
-        .resource::<acacia_render::RenderPipeline>()
+        .resource::<acacia_render::AcaciaRenderPipeline>()
         .feature_info()
         .iter()
         .any(|feature| feature.id == id && feature.enabled)

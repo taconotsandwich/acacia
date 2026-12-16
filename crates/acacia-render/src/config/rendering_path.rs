@@ -1,17 +1,17 @@
 //! The rendering path an authored 3D renderer draws with, and the pipeline
 //! shaped for it.
 
-use crate::{RenderPipeline, RenderingPath};
+use crate::{AcaciaRenderPipeline, RenderingPath};
 
 use super::validation::is_2d_renderer_config;
-use super::{PipelineConfig, RenderConfigError};
+use super::{AcaciaRendererConfig, RenderConfigError};
 
 /// The feature that lists the lights reaching each cluster of the view.
 const LIGHT_CLUSTERS: &str = "acacia::light_clusters";
 
 /// The rendering path `config` names, if it is a 3D renderer that names one.
 /// Errors on a value that names no path.
-pub fn authored_rendering_path(config: &PipelineConfig) -> Result<Option<RenderingPath>, RenderConfigError> {
+pub fn authored_rendering_path(config: &AcaciaRendererConfig) -> Result<Option<RenderingPath>, RenderConfigError> {
     if is_2d_renderer_config(config) {
         return Ok(None);
     }
@@ -26,9 +26,9 @@ pub fn authored_rendering_path(config: &PipelineConfig) -> Result<Option<Renderi
 /// pipeline still draws then, without that feature. A pipeline without the
 /// light clusters shades every light at every pixel, which is reported too.
 pub fn shape_for_rendering_path(
-    config: &PipelineConfig,
+    config: &AcaciaRendererConfig,
     path: Option<RenderingPath>,
-    pipeline: &mut RenderPipeline,
+    pipeline: &mut AcaciaRenderPipeline,
 ) -> Vec<String> {
     let turned_off = pipeline.shape_for(path);
     let Some(path) = path else {

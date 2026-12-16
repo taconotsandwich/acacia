@@ -8,7 +8,7 @@ use acacia_loader::Handle;
 use acacia_mesh::Mesh;
 use acacia_node::{NodeComponentRegistry, NodeDimension, NodePlugin, load_node, save_node, to_toml_string};
 use acacia_render::graph::RenderGraph;
-use acacia_render::settings::RenderPipelineSettings;
+use acacia_render::settings::AcaciaRenderPipelineAsset;
 use glam::{Vec2, Vec3};
 use uuid::Uuid;
 
@@ -29,7 +29,7 @@ fn render_core_plugin_registers_render_pipeline_settings() {
     let mut app = App::new();
     app.add_plugin(RenderCorePlugin);
 
-    let _ = app.world.resource::<RenderPipelineSettings>();
+    let _ = app.world.resource::<AcaciaRenderPipelineAsset>();
     assert!(app.world.get_resource::<VisibilityBitset3D>().is_none());
     assert!(app.world.get_resource::<SkinnedMeshGpuStore>().is_none());
     assert!(
@@ -39,7 +39,7 @@ fn render_core_plugin_registers_render_pipeline_settings() {
             .is_none()
     );
     let registry = app.world.resource::<acacia_app::SettingsRegistry>();
-    assert!(registry.get(RenderPipelineSettings::KEY).is_some());
+    assert!(registry.get(AcaciaRenderPipelineAsset::KEY).is_some());
 }
 
 #[test]

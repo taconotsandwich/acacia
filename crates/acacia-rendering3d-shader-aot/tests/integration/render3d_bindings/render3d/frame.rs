@@ -19,7 +19,7 @@ pub fn camera_clear_reaches_the_frame_target(fixture: &Fixture) {
     app.add_plugin(acacia_material::PbrPlugin);
     app.add_plugin(acacia_line::LinePlugin);
     app.world
-        .resource::<acacia_render::RenderPipeline>()
+        .resource::<acacia_render::AcaciaRenderPipeline>()
         .validate()
         .unwrap();
     app.world.register_component::<WorldTransform3D>("WorldTransform3D");

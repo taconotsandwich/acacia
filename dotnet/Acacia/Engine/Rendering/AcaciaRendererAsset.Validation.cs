@@ -17,7 +17,7 @@ public abstract partial class AcaciaRendererAsset : AcaciaDataAsset
 
     private readonly record struct PipelineSlot(PipelineSlotKind Kind, string Name);
 
-    /// <summary>Ordered asset ID list of <see cref="AcaciaRendererFeatureAsset"/> entries.</summary>
+    /// <summary>Ordered asset ID list of <see cref="AcaciaRenderFeatureAsset"/> entries.</summary>
     [SerializeField]
     [Group("Features")]
     [InspectorName("Feature Assets")]
@@ -29,24 +29,24 @@ public abstract partial class AcaciaRendererAsset : AcaciaDataAsset
     protected abstract IReadOnlyList<AcaciaRenderFeatureId> RequiredFeatureIds { get; }
     protected virtual bool IsRenderer2D => false;
 
-    public IReadOnlyList<AssetRef<AcaciaRendererFeatureAsset>> FeatureAssets
+    public IReadOnlyList<AssetRef<AcaciaRenderFeatureAsset>> FeatureAssets
     {
         get
         {
             var featureAssetIds = feature_assets ?? Array.Empty<string>();
-            var result = new List<AssetRef<AcaciaRendererFeatureAsset>>(featureAssetIds.Length);
+            var result = new List<AssetRef<AcaciaRenderFeatureAsset>>(featureAssetIds.Length);
             foreach (var assetId in featureAssetIds)
             {
-                if (AssetRef<AcaciaRendererFeatureAsset>.TryParse(assetId, out var asset))
+                if (AssetRef<AcaciaRenderFeatureAsset>.TryParse(assetId, out var asset))
                     result.Add(asset);
                 else
-                    result.Add(AssetRef<AcaciaRendererFeatureAsset>.Empty);
+                    result.Add(AssetRef<AcaciaRenderFeatureAsset>.Empty);
             }
             return result;
         }
     }
 
-    public void SetFeatureAssets(params AssetRef<AcaciaRendererFeatureAsset>[] features)
+    public void SetFeatureAssets(params AssetRef<AcaciaRenderFeatureAsset>[] features)
     {
         ArgumentNullException.ThrowIfNull(features);
         feature_assets = features.Select(feature => feature.IsEmpty ? "" : feature.Id.ToString()).ToArray();
@@ -100,14 +100,14 @@ public abstract partial class AcaciaRendererAsset : AcaciaDataAsset
     private IReadOnlyList<AcaciaRenderFeatureDescriptor> LoadFeatureAssetDescriptors()
     {
         var featureAssetIds = feature_assets ?? Array.Empty<string>();
-        var featuresByOrder = new List<(int Index, AcaciaRendererFeatureAsset Feature)>();
+        var featuresByOrder = new List<(int Index, AcaciaRenderFeatureAsset Feature)>();
         for (int i = 0; i < featureAssetIds.Length; i++)
         {
             var assetId = featureAssetIds[i];
             if (string.IsNullOrWhiteSpace(assetId))
                 continue;
 
-            if (!AssetRef<AcaciaRendererFeatureAsset>.TryParse(assetId, out var featureRef))
+            if (!AssetRef<AcaciaRenderFeatureAsset>.TryParse(assetId, out var featureRef))
                 throw new InvalidOperationException(
                     $"Renderer feature asset '{assetId}' is not a valid asset reference."
                 );
@@ -131,12 +131,12 @@ public abstract partial class AcaciaRendererAsset : AcaciaDataAsset
         return result;
     }
 
-    private List<(int Index, string AssetId, AcaciaRendererFeatureAsset Feature)> LoadFeatureAssetsForValidation(
+    private List<(int Index, string AssetId, AcaciaRenderFeatureAsset Feature)> LoadFeatureAssetsForValidation(
         List<AcaciaRenderPipelineDiagnostic> diagnostics
     )
     {
         var featureAssetIds = feature_assets ?? Array.Empty<string>();
-        var loaded = new List<(int Index, string AssetId, AcaciaRendererFeatureAsset Feature)>();
+        var loaded = new List<(int Index, string AssetId, AcaciaRenderFeatureAsset Feature)>();
         var seenAssetIds = new HashSet<string>(StringComparer.Ordinal);
         for (int i = 0; i < featureAssetIds.Length; i++)
         {
@@ -145,7 +145,7 @@ public abstract partial class AcaciaRendererAsset : AcaciaDataAsset
             {
                 diagnostics.Add(
                     new AcaciaRenderPipelineDiagnostic(
-                        RenderPipelineDiagnosticSeverity.Error,
+                        AcaciaRenderPipelineDiagnosticSeverity.Error,
                         "ACRP101",
                         $"Renderer feature_assets[{i}] is empty."
                     )
@@ -157,18 +157,18 @@ public abstract partial class AcaciaRendererAsset : AcaciaDataAsset
             {
                 diagnostics.Add(
                     new AcaciaRenderPipelineDiagnostic(
-                        RenderPipelineDiagnosticSeverity.Error,
+                        AcaciaRenderPipelineDiagnosticSeverity.Error,
                         "ACRP102",
                         $"Renderer feature asset '{assetId}' is listed more than once."
                     )
                 );
             }
 
-            if (!AssetRef<AcaciaRendererFeatureAsset>.TryParse(assetId, out var featureRef))
+            if (!AssetRef<AcaciaRenderFeatureAsset>.TryParse(assetId, out var featureRef))
             {
                 diagnostics.Add(
                     new AcaciaRenderPipelineDiagnostic(
-                        RenderPipelineDiagnosticSeverity.Error,
+                        AcaciaRenderPipelineDiagnosticSeverity.Error,
                         "ACRP103",
                         $"Renderer feature asset '{assetId}' is not a valid asset reference."
                     )
@@ -182,7 +182,7 @@ public abstract partial class AcaciaRendererAsset : AcaciaDataAsset
                 var error = handle.Error ?? "Unknown asset load failure.";
                 diagnostics.Add(
                     new AcaciaRenderPipelineDiagnostic(
-                        RenderPipelineDiagnosticSeverity.Error,
+                        AcaciaRenderPipelineDiagnosticSeverity.Error,
                         "ACRP103",
                         $"Renderer feature asset '{assetId}' failed to load: {error}"
                     )
@@ -194,7 +194,7 @@ public abstract partial class AcaciaRendererAsset : AcaciaDataAsset
             {
                 diagnostics.Add(
                     new AcaciaRenderPipelineDiagnostic(
-                        RenderPipelineDiagnosticSeverity.Error,
+                        AcaciaRenderPipelineDiagnosticSeverity.Error,
                         "ACRP104",
                         $"Renderer feature asset '{assetId}' has a negative order value."
                     )
@@ -210,7 +210,7 @@ public abstract partial class AcaciaRendererAsset : AcaciaDataAsset
     protected virtual void ValidateRendererSettings(List<AcaciaRenderPipelineDiagnostic> diagnostics) { }
 
     private void ValidateFeatureDomain(
-        IReadOnlyList<(int Index, string AssetId, AcaciaRendererFeatureAsset Feature)> features,
+        IReadOnlyList<(int Index, string AssetId, AcaciaRenderFeatureAsset Feature)> features,
         List<AcaciaRenderPipelineDiagnostic> diagnostics
     )
     {
@@ -219,14 +219,14 @@ public abstract partial class AcaciaRendererAsset : AcaciaDataAsset
         foreach (var item in features)
         {
             var hasIncompatibleDomain = rejects3DFeatures
-                ? item.Feature is AcaciaRendererFeature3DAsset
-                : item.Feature is AcaciaRendererFeature2DAsset;
+                ? item.Feature is AcaciaRenderFeature3DAsset
+                : item.Feature is AcaciaRenderFeature2DAsset;
             if (!hasIncompatibleDomain)
                 continue;
 
             diagnostics.Add(
                 new AcaciaRenderPipelineDiagnostic(
-                    RenderPipelineDiagnosticSeverity.Error,
+                    AcaciaRenderPipelineDiagnosticSeverity.Error,
                     "ACRP113",
                     $"Renderer feature asset '{item.AssetId}' is {incompatibleDomainLabel} and cannot be used by "
                         + $"{RendererAssetTypeName}."
@@ -236,7 +236,7 @@ public abstract partial class AcaciaRendererAsset : AcaciaDataAsset
     }
 
     private static void ValidateFeatureSettings(
-        IReadOnlyList<(int Index, string AssetId, AcaciaRendererFeatureAsset Feature)> features,
+        IReadOnlyList<(int Index, string AssetId, AcaciaRenderFeatureAsset Feature)> features,
         List<AcaciaRenderPipelineDiagnostic> diagnostics
     )
     {
@@ -245,7 +245,7 @@ public abstract partial class AcaciaRendererAsset : AcaciaDataAsset
     }
 
     private static void ValidateFeatureIds(
-        IReadOnlyList<(int Index, string AssetId, AcaciaRendererFeatureAsset Feature)> features,
+        IReadOnlyList<(int Index, string AssetId, AcaciaRenderFeatureAsset Feature)> features,
         List<AcaciaRenderPipelineDiagnostic> diagnostics
     )
     {
@@ -257,7 +257,7 @@ public abstract partial class AcaciaRendererAsset : AcaciaDataAsset
             {
                 diagnostics.Add(
                     new AcaciaRenderPipelineDiagnostic(
-                        RenderPipelineDiagnosticSeverity.Error,
+                        AcaciaRenderPipelineDiagnosticSeverity.Error,
                         "ACRP105",
                         $"Renderer feature asset '{item.AssetId}' has an empty feature ID."
                     )
@@ -269,7 +269,7 @@ public abstract partial class AcaciaRendererAsset : AcaciaDataAsset
             {
                 diagnostics.Add(
                     new AcaciaRenderPipelineDiagnostic(
-                        RenderPipelineDiagnosticSeverity.Error,
+                        AcaciaRenderPipelineDiagnosticSeverity.Error,
                         "ACRP106",
                         $"Renderer feature asset '{item.AssetId}' uses unknown feature ID '{featureId}'."
                     )
@@ -279,7 +279,7 @@ public abstract partial class AcaciaRendererAsset : AcaciaDataAsset
             {
                 diagnostics.Add(
                     new AcaciaRenderPipelineDiagnostic(
-                        RenderPipelineDiagnosticSeverity.Error,
+                        AcaciaRenderPipelineDiagnosticSeverity.Error,
                         "ACRP112",
                         $"Renderer feature asset '{item.AssetId}' uses unsupported feature '{featureId}'."
                     )
@@ -290,7 +290,7 @@ public abstract partial class AcaciaRendererAsset : AcaciaDataAsset
             {
                 diagnostics.Add(
                     new AcaciaRenderPipelineDiagnostic(
-                        RenderPipelineDiagnosticSeverity.Error,
+                        AcaciaRenderPipelineDiagnosticSeverity.Error,
                         "ACRP107",
                         $"Renderer feature ID '{featureId}' is listed more than once."
                     )
@@ -300,7 +300,7 @@ public abstract partial class AcaciaRendererAsset : AcaciaDataAsset
     }
 
     private void ValidateRequiredFeatures(
-        IReadOnlyList<(int Index, string AssetId, AcaciaRendererFeatureAsset Feature)> features,
+        IReadOnlyList<(int Index, string AssetId, AcaciaRenderFeatureAsset Feature)> features,
         List<AcaciaRenderPipelineDiagnostic> diagnostics
     )
     {
@@ -315,7 +315,7 @@ public abstract partial class AcaciaRendererAsset : AcaciaDataAsset
 
             diagnostics.Add(
                 new AcaciaRenderPipelineDiagnostic(
-                    RenderPipelineDiagnosticSeverity.Error,
+                    AcaciaRenderPipelineDiagnosticSeverity.Error,
                     "ACRP108",
                     $"Renderer '{RendererAssetTypeName}' requires enabled feature '{requiredFeatureId}'."
                 )
@@ -324,7 +324,7 @@ public abstract partial class AcaciaRendererAsset : AcaciaDataAsset
     }
 
     private void ValidatePathFeatureOrder(
-        IReadOnlyList<(int Index, string AssetId, AcaciaRendererFeatureAsset Feature)> features,
+        IReadOnlyList<(int Index, string AssetId, AcaciaRenderFeatureAsset Feature)> features,
         List<AcaciaRenderPipelineDiagnostic> diagnostics
     )
     {
@@ -576,7 +576,7 @@ public abstract partial class AcaciaRendererAsset : AcaciaDataAsset
     }
 
     private static void RequireFeatureBefore(
-        IReadOnlyList<(int Index, string AssetId, AcaciaRendererFeatureAsset Feature)> enabled,
+        IReadOnlyList<(int Index, string AssetId, AcaciaRenderFeatureAsset Feature)> enabled,
         AcaciaRenderFeatureId before,
         AcaciaRenderFeatureId after,
         List<AcaciaRenderPipelineDiagnostic> diagnostics
@@ -589,7 +589,7 @@ public abstract partial class AcaciaRendererAsset : AcaciaDataAsset
 
         diagnostics.Add(
             new AcaciaRenderPipelineDiagnostic(
-                RenderPipelineDiagnosticSeverity.Error,
+                AcaciaRenderPipelineDiagnosticSeverity.Error,
                 "ACRP109",
                 $"Feature '{before}' must be ordered before '{after}' in the Acacia render pipeline."
             )

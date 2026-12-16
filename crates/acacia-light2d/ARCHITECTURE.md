@@ -38,7 +38,7 @@ Package: `acacia-lighting2d`. Zone: runtime.
 - `LightPlugin2D`: registers the components and descriptors, inserts the
   resources, schedules `prepare_shadow_frame` in `PreRender`, creates the
   GPU resources when a `GpuDevice` exists, and adds the light pass to a
-  `RenderPipeline` it finds.
+  `AcaciaRenderPipeline` it finds.
 - `LightViewport2D`: the camera's world rectangle and viewport, used to
   cull point lights and to rebuild world positions in the shader.
 - `GpuLight2D`: the 64-byte light record; the point light's falloff and

@@ -6,7 +6,7 @@ mod gbuffer;
 /// gbuffer textures and produces an HDR color output.
 pub struct DeferredLightingFeature;
 
-impl RenderFeature for DeferredLightingFeature {
+impl AcaciaRenderFeature for DeferredLightingFeature {
     fn id(&self) -> &'static str {
         "acacia::deferred_lighting"
     }

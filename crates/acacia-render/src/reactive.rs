@@ -1,7 +1,7 @@
 //! The pixels a jittered 3D output resolves from its current frame alone.
 //!
 //! A feature that resolves over frames (see
-//! [`RenderFeature::jitter`](crate::RenderFeature::jitter)) leans on the
+//! [`AcaciaRenderFeature::jitter`](crate::AcaciaRenderFeature::jitter)) leans on the
 //! motion of each surface to find it in its history. What draws without
 //! motion and without the jitter, such as the immediate debug primitives,
 //! has neither: its history sits where it was, and blending toward it

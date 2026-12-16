@@ -7,7 +7,7 @@ use acacia_loader::Handle;
 use acacia_material::{DiffusionProfile, PbrMaterial, SubsurfaceFeature};
 use acacia_mesh::primitives::cube_mesh;
 use acacia_node::NodeInstanceSource;
-use acacia_render::{RenderPipeline, RenderingPath};
+use acacia_render::{AcaciaRenderPipeline, RenderingPath};
 use acacia_render3d::{GlobalIllumination, MeshFilter, MeshRenderer};
 use acacia_shader::ShaderLibrary;
 use glam::Vec3;
@@ -83,7 +83,7 @@ fn setup(gpu: &GpuDevice, shaders: &Arc<ShaderLibrary>, samples: u32) -> (LitSce
         },
     );
     acacia_render::config::insert_feature_in_canonical_order(
-        scene.world_mut().resource_mut::<RenderPipeline>(),
+        scene.world_mut().resource_mut::<AcaciaRenderPipeline>(),
         Box::new(SubsurfaceFeature::new()),
     );
     (scene, handles)

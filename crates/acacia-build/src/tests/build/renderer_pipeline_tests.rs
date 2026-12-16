@@ -413,7 +413,7 @@ fn renderers_bake_every_registered_renderer_of_each_drawn_camera_kind() {
         manifest.renderers.default_camera2d,
         Some(RENDERER_ASSET_ID.parse().unwrap())
     );
-    let second = acacia_render::PipelineConfig::from_binary(
+    let second = acacia_render::AcaciaRendererConfig::from_binary(
         manifest
             .renderers
             .pipeline(SECOND_RENDERER_2D_ID.parse().unwrap())
@@ -421,7 +421,7 @@ fn renderers_bake_every_registered_renderer_of_each_drawn_camera_kind() {
     )
     .unwrap();
     assert_eq!(second.isometric_angle, Some(30.0));
-    let config_3d = acacia_render::PipelineConfig::from_binary(
+    let config_3d = acacia_render::AcaciaRendererConfig::from_binary(
         manifest.renderers.pipeline(renderer_3d).unwrap(),
     )
     .unwrap();

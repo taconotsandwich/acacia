@@ -9,7 +9,7 @@ use acacia_post::{
 };
 use acacia_render::config::RenderFeatureConstructorRegistry;
 use acacia_render::{
-    ImmediateDepthFeature, ImmediateOverlayFeature, RenderOutputPreparers, RenderPipeline, RenderTargetSettings,
+    ImmediateDepthFeature, ImmediateOverlayFeature, RenderOutputPreparers, AcaciaRenderPipeline, RenderTargetSettings,
 };
 use acacia_render3d::{
     IndirectDrawBuffer, InstanceBuffer, MeshGpuStore, SkinnedMeshDeformFeature, SkinnedMeshDeformerGpu,
@@ -77,9 +77,9 @@ impl Plugin for UnlitPlugin {
         preparers.register(&[OBJECT_MOTION], prepare_object_motion);
         app.world.insert_resource(preparers);
 
-        // Ensure RenderPipeline exists
-        if app.world.get_resource::<RenderPipeline>().is_none() {
-            app.add_resource(RenderPipeline::new());
+        // Ensure AcaciaRenderPipeline exists
+        if app.world.get_resource::<AcaciaRenderPipeline>().is_none() {
+            app.add_resource(AcaciaRenderPipeline::new());
         }
 
         // Register constructors for every authored feature this render3d package
@@ -108,7 +108,7 @@ impl Plugin for UnlitPlugin {
         install_exposure_meter(&mut app.world);
 
         // Add features to the render pipeline
-        let pipeline = app.world.resource_mut::<RenderPipeline>();
+        let pipeline = app.world.resource_mut::<AcaciaRenderPipeline>();
         pipeline.add_feature(Box::new(SkinnedMeshDeformFeature));
         pipeline.add_feature(Box::new(ShadowFeature));
         // Every lit pass after it shades the lights its pixel's cluster lists.

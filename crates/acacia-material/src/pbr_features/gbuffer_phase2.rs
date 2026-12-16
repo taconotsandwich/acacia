@@ -149,7 +149,7 @@ pub(super) fn add_depth_copy_compute_pass(graph: &mut RenderGraph, world: &World
 #[derive(Default)]
 pub(crate) struct Phase1DepthCopyFeature;
 
-impl RenderFeature for Phase1DepthCopyFeature {
+impl AcaciaRenderFeature for Phase1DepthCopyFeature {
     fn in_capture(&self) -> bool {
         false
     }
@@ -223,7 +223,7 @@ impl Default for GBufferPhase2Feature {
     }
 }
 
-impl RenderFeature for GBufferPhase2Feature {
+impl AcaciaRenderFeature for GBufferPhase2Feature {
     fn in_capture(&self) -> bool {
         false
     }

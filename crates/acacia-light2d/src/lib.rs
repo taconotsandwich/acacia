@@ -42,7 +42,7 @@ pub use shadow_pass::{SHADOW_MAP_2D_NAME, ShadowMap2D, ShadowRenderFeature2D};
 
 use acacia_app::{App, Plugin};
 use acacia_node::NodeComponentRegistry;
-use acacia_render::{FRAME_TARGET_GRAPH_OUTPUT, RenderPipeline};
+use acacia_render::{FRAME_TARGET_GRAPH_OUTPUT, AcaciaRenderPipeline};
 
 /// Registers 2D light components, node serialization descriptors, the GPU
 /// light buffer, the per-frame prepare system, and the render feature.
@@ -102,7 +102,7 @@ impl Plugin for LightPlugin2D {
 
         // The sprite feature builds the shadow map when this output draws
         // lit sprites, before the light pass consumes it.
-        if let Some(pipeline) = app.world.get_resource_mut::<RenderPipeline>() {
+        if let Some(pipeline) = app.world.get_resource_mut::<AcaciaRenderPipeline>() {
             add_light_2d_render_features(pipeline);
         }
     }
@@ -110,7 +110,7 @@ impl Plugin for LightPlugin2D {
 
 /// Append the light pass to `pipeline`, lighting into `ldr` when
 /// it has a post chain and into the frame otherwise.
-pub fn add_light_2d_render_features(pipeline: &mut RenderPipeline) {
+pub fn add_light_2d_render_features(pipeline: &mut AcaciaRenderPipeline) {
     let output_target = light2d_output_target(pipeline);
     acacia_render::config::insert_feature_in_canonical_order(
         pipeline,
@@ -118,7 +118,7 @@ pub fn add_light_2d_render_features(pipeline: &mut RenderPipeline) {
     );
 }
 
-fn light2d_output_target(pipeline: &RenderPipeline) -> &'static str {
+fn light2d_output_target(pipeline: &AcaciaRenderPipeline) -> &'static str {
     if pipeline.has_feature("acacia::composite") || pipeline.has_feature("acacia::tonemap") {
         "ldr"
     } else {

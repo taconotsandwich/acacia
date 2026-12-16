@@ -44,7 +44,7 @@ pub fn qualify_zones(gpu: &GpuDevice) {
     use acacia_core::{Asset, AssetId};
     use acacia_environment::Atmosphere;
     use acacia_loader::Handle;
-    use acacia_render::{CameraClearMode, RenderPipeline, RenderingPath};
+    use acacia_render::{CameraClearMode, AcaciaRenderPipeline, RenderingPath};
     use acacia_render3d::Camera3D;
     use acacia_zone::{Zone3D, ZoneOverrideRegistry, ZoneProfile, ZoneShape3D};
     use glam::Vec3;
@@ -123,7 +123,7 @@ pub fn qualify_zones(gpu: &GpuDevice) {
                                     |(atmosphere,)| atmosphere.haze = if layers == 1 { 4.0 } else { 1.0 },
                                 );
                             }
-                            app.world.resource_mut::<RenderPipeline>().shape_for(Some(path));
+                            app.world.resource_mut::<AcaciaRenderPipeline>().shape_for(Some(path));
                         })
                     };
                     let actual = render(true);

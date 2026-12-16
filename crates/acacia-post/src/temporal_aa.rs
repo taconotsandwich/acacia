@@ -1,7 +1,7 @@
 //! Temporal anti-aliasing of the 3D scene colour.
 //!
 //! [`TemporalAaFeature`] jitters the projection of each view its pipeline
-//! draws (see [`RenderFeature::jitter`]) and adds one pass,
+//! draws (see [`AcaciaRenderFeature::jitter`]) and adds one pass,
 //! `temporal_resolve`, which resolves the latest scene colour against the
 //! view's history into [`TEMPORAL_HDR`] and publishes it as the scene
 //! colour. The graph keeps `temporal_hdr` in the view's
@@ -27,7 +27,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use acacia_ecs::World;
 use acacia_gpu::{GpuDevice, GpuError, GpuTextureId, api::ShaderArtifactPackage};
 use acacia_render::camera::{CurrentRenderCameraOutput, CurrentRenderView};
-use acacia_render::feature::{PipelineSlot, RenderFeature, RenderingPath};
+use acacia_render::feature::{PipelineSlot, AcaciaRenderFeature, RenderingPath};
 use acacia_render::motion::MOTION;
 use acacia_render::reactive::REACTIVE;
 use acacia_render::{CurrentViewHistory, RenderGraph, RenderTargetSettings, ResourceSizing};
@@ -216,7 +216,7 @@ pub(crate) fn resolve_params(
 /// a shader library lacks.
 type Package = Option<Arc<ShaderArtifactPackage>>;
 
-impl RenderFeature for TemporalAaFeature {
+impl AcaciaRenderFeature for TemporalAaFeature {
     fn in_capture(&self) -> bool {
         false
     }

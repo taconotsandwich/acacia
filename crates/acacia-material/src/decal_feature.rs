@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use acacia_ecs::{Active, Entity, RenderLayers, World, WorldTransform3D};
 use acacia_gpu::StreamedBuffers;
-use acacia_render::feature::{PipelineSlot, RenderFeature, RenderingPath, RenderingPaths};
+use acacia_render::feature::{PipelineSlot, AcaciaRenderFeature, RenderingPath, RenderingPaths};
 use acacia_render::graph::RenderGraph;
 use acacia_render::{CurrentRenderCamera, RenderTargetSettings};
 use acacia_render3d::{Camera3D, Decal, DecalChannels, MaterialId};
@@ -87,7 +87,7 @@ struct PreparedDecal {
     bind_group: acacia_gpu::api::BindGroup,
 }
 
-impl RenderFeature for DecalFeature {
+impl AcaciaRenderFeature for DecalFeature {
     fn id(&self) -> &'static str {
         "acacia::decal"
     }

@@ -26,7 +26,7 @@
 use acacia_ecs::{Resource, World};
 use acacia_gpu::GpuDevice;
 use acacia_render::FrameTarget;
-use acacia_render::feature::{PipelineSlot, RenderFeature, RenderingPath};
+use acacia_render::feature::{PipelineSlot, AcaciaRenderFeature, RenderingPath};
 use acacia_render::graph::RenderGraph;
 use acacia_shader::{ShaderError, ShaderLibrary, ShaderVariantCache};
 
@@ -357,7 +357,7 @@ pub struct SceneColorCopyFeature;
 /// [`SceneColorCopyFeature`] and consumed by the forward transmissive pass.
 pub const SCENE_COLOR_READY: &str = "scene_color_ready";
 
-impl RenderFeature for SceneColorCopyFeature {
+impl AcaciaRenderFeature for SceneColorCopyFeature {
     fn id(&self) -> &'static str {
         "acacia::scene_color_copy"
     }

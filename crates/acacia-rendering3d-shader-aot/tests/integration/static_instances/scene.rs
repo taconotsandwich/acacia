@@ -160,7 +160,7 @@ impl Scene {
 
     pub(super) fn path(&mut self, path: i64) {
         let features = if path == 1 {
-            vec![acacia_render::config::FeatureConfig {
+            vec![acacia_render::config::AcaciaRenderFeatureConfig {
                 id: "acacia::light_clusters".to_string(),
                 enabled: true,
                 settings: acacia_binary::Table::new(),
@@ -170,7 +170,7 @@ impl Scene {
         };
         acacia_render::config::apply_authored_pipeline(
             &mut self.app.world,
-            &acacia_render::config::PipelineConfig {
+            &acacia_render::config::AcaciaRendererConfig {
                 asset_type: Some("AcaciaRenderer3DAsset".into()),
                 rendering_path: Some(path),
                 isometric_angle: None,

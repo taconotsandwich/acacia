@@ -176,7 +176,7 @@ public class AcaciaRenderPipelineAsset : AcaciaDataAsset
         {
             diagnostics.Add(
                 new AcaciaRenderPipelineDiagnostic(
-                    RenderPipelineDiagnosticSeverity.Error,
+                    AcaciaRenderPipelineDiagnosticSeverity.Error,
                     "ACRP100",
                     "Render pipeline render_scale must be finite and greater than zero."
                 )
@@ -186,7 +186,7 @@ public class AcaciaRenderPipelineAsset : AcaciaDataAsset
         {
             diagnostics.Add(
                 new AcaciaRenderPipelineDiagnostic(
-                    RenderPipelineDiagnosticSeverity.Error,
+                    AcaciaRenderPipelineDiagnosticSeverity.Error,
                     "ACRP100",
                     "Render pipeline sample_count must be 1, 2, 4, or 8."
                 )
@@ -199,7 +199,7 @@ public class AcaciaRenderPipelineAsset : AcaciaDataAsset
         {
             diagnostics.Add(
                 new AcaciaRenderPipelineDiagnostic(
-                    RenderPipelineDiagnosticSeverity.Error,
+                    AcaciaRenderPipelineDiagnosticSeverity.Error,
                     "ACRP001",
                     "Render pipeline asset must assign at least one default camera renderer asset."
                 )
@@ -234,7 +234,7 @@ public class AcaciaRenderPipelineAsset : AcaciaDataAsset
             var error = handle.Error ?? "Unknown asset load failure.";
             diagnostics.Add(
                 new AcaciaRenderPipelineDiagnostic(
-                    RenderPipelineDiagnosticSeverity.Error,
+                    AcaciaRenderPipelineDiagnosticSeverity.Error,
                     "ACRP002",
                     $"Default {label} renderer asset '{serializedValue}' failed to load: {error}"
                 )

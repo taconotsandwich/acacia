@@ -12,7 +12,7 @@ pub(crate) fn add_platform_tail_plugins(app: &mut App, config: &RuntimeConfig) {
     #[cfg(all(feature = "acacia-rendering", not(feature = "server")))]
     if config.has_package("acacia-rendering")
         && !config.has_package("acacia-rendering3d")
-        && let Some(pipeline) = app.world.get_resource_mut::<acacia_render::RenderPipeline>()
+        && let Some(pipeline) = app.world.get_resource_mut::<acacia_render::AcaciaRenderPipeline>()
         && !pipeline.has_feature("acacia::immediate_overlay")
     {
         pipeline.add_feature(Box::new(acacia_render::ImmediateOverlayFeature));
@@ -52,7 +52,7 @@ pub(crate) fn add_2d_tail_plugins(app: &mut App, config: &RuntimeConfig) {
 
     #[cfg(feature = "acacia-rendering")]
     if config.has_package("acacia-rendering")
-        && let Some(pipeline) = app.world.get_resource_mut::<acacia_render::RenderPipeline>()
+        && let Some(pipeline) = app.world.get_resource_mut::<acacia_render::AcaciaRenderPipeline>()
         && !pipeline.has_feature("acacia::immediate_overlay")
     {
         pipeline.add_feature(Box::new(acacia_render::ImmediateOverlayFeature));

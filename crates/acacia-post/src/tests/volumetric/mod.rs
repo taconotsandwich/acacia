@@ -1,7 +1,7 @@
 use acacia_gpu::GpuTextureId;
-use acacia_render::RenderPipeline;
+use acacia_render::AcaciaRenderPipeline;
 use acacia_render::debug::{compiled_pass_names, pass_names};
-use acacia_render::feature::{PipelineSlot, RenderFeature, RenderingPaths};
+use acacia_render::feature::{PipelineSlot, AcaciaRenderFeature, RenderingPaths};
 use acacia_rhi::{BufferUsages, TextureFormat};
 use encase::ShaderSize;
 use glam::UVec3;
@@ -254,7 +254,7 @@ fn absent_scene_medium_adds_no_fog_passes() {
 
 struct ScheduledStub(&'static str, fn(&mut RenderGraph));
 
-impl RenderFeature for ScheduledStub {
+impl AcaciaRenderFeature for ScheduledStub {
     fn id(&self) -> &'static str {
         self.0
     }
@@ -275,7 +275,7 @@ fn volumetric_skips_atmosphere_apply_when_sky_or_scene_color_copy_is_scheduled()
         ("acacia::scene_color_copy", false),
         ("acacia::other", true),
     ] {
-        let mut pipeline = RenderPipeline::new();
+        let mut pipeline = AcaciaRenderPipeline::new();
         pipeline.add_feature(Box::new(ScheduledStub("scene", |graph| {
             graph.add_compute_pass("light_cull", |b| {
                 b.write_buffer("light_buffer", BufferUsages::STORAGE, 65536);

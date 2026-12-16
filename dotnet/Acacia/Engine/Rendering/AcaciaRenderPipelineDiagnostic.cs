@@ -3,7 +3,7 @@
 namespace Acacia.Engine.Rendering;
 
 public sealed record AcaciaRenderPipelineDiagnostic(
-    RenderPipelineDiagnosticSeverity Severity,
+    AcaciaRenderPipelineDiagnosticSeverity Severity,
     string Code,
     string Message
 );

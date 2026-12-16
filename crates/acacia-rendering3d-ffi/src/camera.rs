@@ -431,7 +431,7 @@ pub(crate) fn camera_from_ffi(ffi: FfiCamera3D) -> Result<acacia_render3d::Camer
         culling_mask: ffi.culling_mask,
         zone_layers: ffi.zone_layers,
         target_texture: ffi.target_texture,
-        renderer: acacia_render::Renderer3DId(acacia_core::AssetId::from_uuid(uuid::Uuid::from_bytes(ffi.renderer_id))),
+        renderer: acacia_render::AcaciaRenderer3DId(acacia_core::AssetId::from_uuid(uuid::Uuid::from_bytes(ffi.renderer_id))),
         zone_anchor: (ffi.zone_anchor.0 != 0).then(|| acacia_core::Entity::from(ffi.zone_anchor)),
     })
 }

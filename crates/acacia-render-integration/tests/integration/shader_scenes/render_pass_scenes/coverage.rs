@@ -8,8 +8,8 @@ use acacia_gpu::api::{
     RenderPipeline, RenderPipelineDescriptor, ShaderModuleDescriptor, VertexState,
 };
 use acacia_gpu::{GpuDevice, GpuTextureId, TextureStore};
-use acacia_render::feature::RenderFeature;
-use acacia_render::{RenderGraph, RenderPipeline as FeaturePipeline};
+use acacia_render::feature::AcaciaRenderFeature;
+use acacia_render::{RenderGraph, AcaciaRenderPipeline as FeaturePipeline};
 use acacia_rhi::{
     BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, ColorTargetState, ColorWrites, Extent3d,
     MultisampleState, PrimitiveState, ShaderStages, TextureDimension, TextureFormat, TextureSampleType, TextureUsages,
@@ -153,7 +153,7 @@ pub(super) fn assert_thirty_percent(app: &mut App, gpu: &GpuDevice) {
 
 struct Diagnostic(Arc<Coverage>);
 
-impl RenderFeature for Diagnostic {
+impl AcaciaRenderFeature for Diagnostic {
     fn id(&self) -> &'static str {
         ID
     }

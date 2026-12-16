@@ -4,7 +4,7 @@ use acacia_core::AssetId;
 use acacia_ecs::World;
 use acacia_node::NodeComponent;
 use acacia_node::node_component::equivalence::{descriptor_id_report, value_report};
-use acacia_render::Renderer2DId;
+use acacia_render::AcaciaRenderer2DId;
 
 fn renderer_asset() -> AssetId {
     AssetId::from_stable_name("camera2d-serde-renderer")
@@ -129,7 +129,7 @@ fn descriptor_round_trips() {
             zone_layers: 0b1010,
             priority: 7,
             clear_mode: 3,
-            renderer: Renderer2DId(renderer_asset()),
+            renderer: AcaciaRenderer2DId(renderer_asset()),
             zone_anchor: None,
         },
     );

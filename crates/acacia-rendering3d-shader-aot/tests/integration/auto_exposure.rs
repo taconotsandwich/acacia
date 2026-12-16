@@ -11,7 +11,7 @@ use acacia_core::CompareFunction;
 use acacia_ecs::{Entity, Phase, Resource, World};
 use acacia_gpu::api::{
     BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BufferInitDescriptor, FragmentState,
-    PipelineCompilationOptions, PipelineLayoutDescriptor, RenderPipeline as GpuPipeline, RenderPipelineDescriptor,
+    PipelineCompilationOptions, PipelineLayoutDescriptor, AcaciaRenderPipeline as GpuPipeline, RenderPipelineDescriptor,
     ShaderModuleDescriptor, VertexState,
 };
 use acacia_gpu::{GpuDevice, TextureStore};
@@ -23,7 +23,7 @@ use acacia_post::{
 use acacia_render::camera::{CurrentRenderCameraOutput, ExposureMode};
 use acacia_render::{
     CameraSourceKind, CameraViewport, FRAME_TARGET_GRAPH_OUTPUT, FrameTarget, FrameTargetDescriptor, FrameTargetKind,
-    PipelineSlot, RenderCorePlugin, RenderFeature, RenderGraph, RenderOutputDescriptor, RenderPipeline,
+    PipelineSlot, RenderCorePlugin, AcaciaRenderFeature, RenderGraph, RenderOutputDescriptor, AcaciaRenderPipeline,
     RenderTargetSettings, ViewKey, ViewTarget, drive_render_pipeline,
 };
 use acacia_render3d::{AutomaticExposure, Camera3D, ExposureMetering, ExposureSettings};
@@ -92,7 +92,7 @@ impl Resource for ScenePipeline {}
 /// resolved multisampled target.
 struct SceneFeature;
 
-impl RenderFeature for SceneFeature {
+impl AcaciaRenderFeature for SceneFeature {
     fn id(&self) -> &'static str {
         "test::exposure_scene"
     }
@@ -221,7 +221,7 @@ impl MeterApp {
         });
         app.add_resource(scene_pipeline(gpu, shaders, sample_count));
         install_exposure_meter(&mut app.world);
-        let mut pipeline = RenderPipeline::new();
+        let mut pipeline = AcaciaRenderPipeline::new();
         pipeline.add_feature(Box::new(SceneFeature));
         pipeline.add_feature(Box::new(ExposureMeterFeature));
         app.add_resource(pipeline);

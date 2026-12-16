@@ -24,7 +24,7 @@ use std::sync::Arc;
 use acacia_ecs::World;
 use acacia_gpu::{GpuDevice, GpuError, api::ShaderArtifactPackage};
 use acacia_render::camera::CurrentRenderCamera;
-use acacia_render::feature::{PipelineSlot, RenderFeature, RenderingPath};
+use acacia_render::feature::{PipelineSlot, AcaciaRenderFeature, RenderingPath};
 use acacia_render::{RenderGraph, RenderResources, RenderTargetSettings, ResourceSizing, VirtualResourceId};
 use acacia_render3d::{Camera3D, CameraEffects};
 use acacia_rhi::TextureFormat;
@@ -168,7 +168,7 @@ pub(crate) fn current_lens_params(world: &World, max_blur_radius: f32) -> Option
     lens_params(&camera, settings.max_blur_radius)
 }
 
-impl RenderFeature for DepthOfFieldFeature {
+impl AcaciaRenderFeature for DepthOfFieldFeature {
     fn draws_in_output(&self, world: &World) -> bool {
         crate::camera_effect_availability::available_in_view(world)
     }

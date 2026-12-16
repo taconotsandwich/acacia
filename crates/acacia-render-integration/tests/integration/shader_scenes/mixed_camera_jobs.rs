@@ -9,7 +9,7 @@ use acacia_gpu::{GpuDevice, TextureStore};
 use acacia_material::{Material, MaterialStore, UnlitMaterial};
 use acacia_mesh::primitives::cube_mesh;
 use acacia_render::{
-    CameraClearMode, FrameTarget, FrameTargetDescriptor, RenderPipeline, RenderTargetSettings, RenderingPath,
+    CameraClearMode, FrameTarget, FrameTargetDescriptor, AcaciaRenderPipeline, RenderTargetSettings, RenderingPath,
     ScreenSize,
 };
 use acacia_render2d::{
@@ -145,7 +145,7 @@ pub(super) fn composed_mixed_app(
     // one resolve explicitly; the real default is covered by host captures.
     assert!(
         app.world
-            .resource_mut::<RenderPipeline>()
+            .resource_mut::<AcaciaRenderPipeline>()
             .remove_feature("acacia::temporal_anti_aliasing")
     );
     if camera2d_jobs {
@@ -496,7 +496,7 @@ fn world_space_pixels<M: Material + Clone>(
     extra: Extra,
 ) -> [[u8; 4]; 3] {
     let (mut app, target, _, _) = world_space_app(gpu, samples, box_material.clone(), extra);
-    let pipeline = app.world.resource_mut::<RenderPipeline>();
+    let pipeline = app.world.resource_mut::<AcaciaRenderPipeline>();
     if let Some(path) = path {
         pipeline.shape_for(Some(path));
     }

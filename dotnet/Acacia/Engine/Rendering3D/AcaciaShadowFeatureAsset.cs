@@ -3,7 +3,7 @@ using Acacia.Engine.Rendering;
 
 namespace Acacia.Engine.Rendering3D;
 
-public sealed class AcaciaShadowFeatureAsset : AcaciaRendererFeature3DAsset
+public sealed class AcaciaShadowFeatureAsset : AcaciaRenderFeature3DAsset
 {
     [SerializeField]
     [Group("Shadow Cascades")]

@@ -13,7 +13,7 @@ use acacia_image::Texture;
 use acacia_light2d::{LightActive2D, LightPlugin2D};
 use acacia_loader::Handle;
 use acacia_node::NodePlugin;
-use acacia_render::feature::RenderFeature;
+use acacia_render::feature::AcaciaRenderFeature;
 use acacia_render::graph::RenderGraph;
 use acacia_render2d::{SPRITE_NORMAL_TARGET, SpriteAlphaEncoding, SpritePlugin, SpritesFeature};
 

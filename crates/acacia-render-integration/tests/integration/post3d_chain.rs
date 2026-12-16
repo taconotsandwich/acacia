@@ -13,9 +13,9 @@ use acacia_gpu::GpuTextureId;
 use acacia_post::{CompositeFeature, TonemapFeature};
 use acacia_render::config::{RenderFeatureConstructorRegistry, apply_authored_pipeline};
 use acacia_render::debug::compiled_pass_names;
-use acacia_render::feature::{PipelineSlot, RenderFeature};
+use acacia_render::feature::{PipelineSlot, AcaciaRenderFeature};
 use acacia_render::graph::RenderGraph;
-use acacia_render::{FRAME_TARGET_GRAPH_OUTPUT, FeatureConfig, PipelineConfig, RenderPipeline, RenderTargetSettings};
+use acacia_render::{FRAME_TARGET_GRAPH_OUTPUT, AcaciaRenderFeatureConfig, AcaciaRendererConfig, AcaciaRenderPipeline, RenderTargetSettings};
 use acacia_ui_paint::{
     BatchKind, ClipId, UIBatch, UICanvasDrawEntry, UIDrawList, UIOverlayDrawList, UIOverlayTargetFeature,
     UIRectInstance, UIScreenCameraDrawList, UIWorldSpaceDrawList,
@@ -27,7 +27,7 @@ use acacia_window::WindowId;
 /// passes test against.
 struct SceneGeometryStub;
 
-impl RenderFeature for SceneGeometryStub {
+impl AcaciaRenderFeature for SceneGeometryStub {
     fn id(&self) -> &'static str {
         "acacia::opaque"
     }
@@ -59,7 +59,7 @@ impl RenderFeature for SceneGeometryStub {
 fn baseline_3d_world() -> World {
     let mut world = World::new();
 
-    let mut pipeline = RenderPipeline::new();
+    let mut pipeline = AcaciaRenderPipeline::new();
     pipeline.add_feature(Box::new(SceneGeometryStub));
     pipeline.add_feature(Box::new(TonemapFeature::new()));
     pipeline.add_feature(Box::new(UIOverlayTargetFeature::new("ldr")));
@@ -126,8 +126,8 @@ fn seed_ui_draw_lists(world: &mut World) {
 
 /// A 3D renderer asset enabling the two camera-bound UI passes and
 /// anti-aliasing, none of which the baseline pre-registers.
-fn authored_3d_ui_chain() -> PipelineConfig {
-    PipelineConfig {
+fn authored_3d_ui_chain() -> AcaciaRendererConfig {
+    AcaciaRendererConfig {
         asset_type: Some("AcaciaRenderer3DAsset".to_string()),
         rendering_path: None,
         isometric_angle: None,
@@ -137,7 +137,7 @@ fn authored_3d_ui_chain() -> PipelineConfig {
             "acacia::anti_aliasing",
         ]
         .into_iter()
-        .map(|id| FeatureConfig {
+        .map(|id| AcaciaRenderFeatureConfig {
             id: id.to_string(),
             enabled: true,
             settings: Table::new(),
@@ -148,7 +148,7 @@ fn authored_3d_ui_chain() -> PipelineConfig {
 
 fn merged_pipeline_ids(world: &World) -> Vec<&'static str> {
     world
-        .get_resource::<RenderPipeline>()
+        .get_resource::<AcaciaRenderPipeline>()
         .expect("3D baseline keeps its render pipeline")
         .feature_info()
         .iter()
@@ -187,7 +187,7 @@ fn renderer_3d_chain_schedules_the_ui_passes_before_anti_aliasing() {
         .expect("the authored 3D UI chain merges into the plugin-assembled baseline");
 
     let pipeline = world
-        .get_resource::<RenderPipeline>()
+        .get_resource::<AcaciaRenderPipeline>()
         .expect("3D baseline keeps its render pipeline");
     let mut graph = RenderGraph::new(64, 64);
     graph.import_texture(FRAME_TARGET_GRAPH_OUTPUT, GpuTextureId::PLACEHOLDER);

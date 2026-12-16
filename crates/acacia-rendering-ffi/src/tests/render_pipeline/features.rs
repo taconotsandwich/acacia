@@ -1,12 +1,12 @@
 use acacia_ecs::World;
-use acacia_render::{RenderFeature, RenderGraph, RenderPipeline};
+use acacia_render::{AcaciaRenderFeature, RenderGraph, AcaciaRenderPipeline};
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 
 use super::*;
 
 struct NamedFeature;
 
-impl RenderFeature for NamedFeature {
+impl AcaciaRenderFeature for NamedFeature {
     fn id(&self) -> &'static str {
         "test::feature"
     }
@@ -21,7 +21,7 @@ impl RenderFeature for NamedFeature {
 #[test]
 fn get_feature_id_checks_bounds_and_copies_valid_feature() {
     let mut world = World::new();
-    let mut pipeline = RenderPipeline::new();
+    let mut pipeline = AcaciaRenderPipeline::new();
     pipeline.add_feature(Box::new(NamedFeature));
     world.insert_resource(pipeline);
 

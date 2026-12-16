@@ -20,7 +20,7 @@ public static class AcaciaRenderPipeline
         ArgumentNullException.ThrowIfNull(renderer);
         var errors = renderer
             .Validate()
-            .Where(diagnostic => diagnostic.Severity == RenderPipelineDiagnosticSeverity.Error)
+            .Where(diagnostic => diagnostic.Severity == AcaciaRenderPipelineDiagnosticSeverity.Error)
             .ToArray();
         if (errors.Length > 0)
         {

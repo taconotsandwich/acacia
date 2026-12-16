@@ -21,7 +21,7 @@ pub(super) fn cascade_cull_views(state: Option<&ShadowState>) -> Vec<Mat4> {
 /// Directional cascades per output and persistent local shadow maps per frame.
 pub struct ShadowFeature;
 
-impl RenderFeature for ShadowFeature {
+impl AcaciaRenderFeature for ShadowFeature {
     fn id(&self) -> &'static str {
         "acacia::shadow"
     }

@@ -47,7 +47,7 @@ struct TestFeature {
     id: &'static str,
 }
 
-impl RenderFeature for TestFeature {
+impl AcaciaRenderFeature for TestFeature {
     fn id(&self) -> &'static str {
         self.id
     }
@@ -70,7 +70,7 @@ impl RenderFeature for TestFeature {
 
 struct DepthNormalPrepass;
 
-impl RenderFeature for DepthNormalPrepass {
+impl AcaciaRenderFeature for DepthNormalPrepass {
     fn id(&self) -> &'static str {
         "acacia::depth_normal_prepass"
     }
@@ -98,14 +98,14 @@ impl RenderFeature for DepthNormalPrepass {
     }
 }
 
-fn plugin_pipeline() -> RenderPipeline {
-    let mut pipeline = RenderPipeline::new();
+fn plugin_pipeline() -> AcaciaRenderPipeline {
+    let mut pipeline = AcaciaRenderPipeline::new();
     pipeline.add_feature(Box::new(TestFeature { id: "acacia::gbuffer" }));
     pipeline.add_feature(Box::new(DepthNormalPrepass));
     pipeline
 }
 
-fn feature(id: &str) -> Result<Box<dyn RenderFeature>, String> {
+fn feature(id: &str) -> Result<Box<dyn AcaciaRenderFeature>, String> {
     let id = match id {
         "acacia::light_clusters" => "acacia::light_clusters",
         "acacia::gbuffer" => "acacia::gbuffer",
@@ -125,7 +125,7 @@ fn feature(id: &str) -> Result<Box<dyn RenderFeature>, String> {
 fn forward_renderers_report_enabled_deferred_features() {
     let source = std::str::from_utf8(FORWARD_DECAL_RENDERER).unwrap();
     let value: acacia_binary::Value = toml::from_str(source).unwrap();
-    let config = PipelineConfig::from_binary(&acacia_binary::binary_value::encode(&value).unwrap()).unwrap();
+    let config = AcaciaRendererConfig::from_binary(&acacia_binary::binary_value::encode(&value).unwrap()).unwrap();
     let built = build_pipeline_from_config(&config, Some(plugin_pipeline()), |id, _, _| feature(id))
         .unwrap_or_else(|error| panic!("{error}"));
 
@@ -152,7 +152,7 @@ id = "acacia::skinned_mesh_deform"
 enabled = true
 "#;
     let value: acacia_binary::Value = toml::from_str(source).unwrap();
-    let config = PipelineConfig::from_binary(&acacia_binary::binary_value::encode(&value).unwrap()).unwrap();
+    let config = AcaciaRendererConfig::from_binary(&acacia_binary::binary_value::encode(&value).unwrap()).unwrap();
     let error = build_pipeline_from_config(&config, None, |id, _, _| feature(id))
         .err()
         .expect("enabled unsupported feature must fail");

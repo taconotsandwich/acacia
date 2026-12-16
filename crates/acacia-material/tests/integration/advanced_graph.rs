@@ -5,7 +5,7 @@ use acacia_gpu::GpuTextureId;
 use acacia_material::{DecalFeature, DeferredLightingFeature, GBufferFeature};
 use acacia_post::{CompositeFeature, DepthCopyFeature, SsaoFeature, SsrFeature, TonemapFeature, VolumetricFeature};
 use acacia_render::debug::compiled_pass_names;
-use acacia_render::feature::RenderFeature;
+use acacia_render::feature::AcaciaRenderFeature;
 use acacia_render::graph::RenderGraph;
 
 fn fog_world() -> World {
@@ -148,7 +148,7 @@ fn render_graph_pass_order_snapshot() {
 fn media_composition_follows_the_scene_color_snapshot() {
     use acacia_material::{ForwardTransmissiveFeature, SceneColorCopyFeature, SkyFeature};
     use acacia_render::camera::CurrentRenderCameraOutput;
-    use acacia_render::{CameraClearMode, EnvironmentEffects, RenderPipeline};
+    use acacia_render::{CameraClearMode, EnvironmentEffects, AcaciaRenderPipeline};
 
     for sky in [true, false] {
         for snapshot in [true, false] {
@@ -164,7 +164,7 @@ fn media_composition_follows_the_scene_color_snapshot() {
                 motion_vectors: false,
                 jitters: false,
             });
-            let mut pipeline = RenderPipeline::new();
+            let mut pipeline = AcaciaRenderPipeline::new();
             pipeline.add_feature(Box::new(GBufferFeature));
             pipeline.add_feature(Box::new(DepthCopyFeature));
             pipeline.add_feature(Box::new(DeferredLightingFeature));

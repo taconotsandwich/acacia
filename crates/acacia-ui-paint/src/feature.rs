@@ -3,7 +3,7 @@ use std::sync::Arc;
 
 use acacia_ecs::Resource;
 use acacia_ecs::World;
-use acacia_render::feature::{PipelineSlot, RenderFeature};
+use acacia_render::feature::{PipelineSlot, AcaciaRenderFeature};
 use acacia_render::graph::RenderGraph;
 use acacia_render::{CurrentRenderCamera, CurrentRenderView, RenderTargetSettings, RenderViewSpace};
 use acacia_window::{CurrentRenderWindow, PRIMARY_WINDOW_ID};
@@ -116,7 +116,7 @@ impl UIOverlayTargetFeature {
     }
 }
 
-impl RenderFeature for UIOverlayFeature {
+impl AcaciaRenderFeature for UIOverlayFeature {
     fn in_capture(&self) -> bool {
         false
     }
@@ -150,7 +150,7 @@ impl RenderFeature for UIOverlayFeature {
     }
 }
 
-impl RenderFeature for UIOverlayTargetFeature {
+impl AcaciaRenderFeature for UIOverlayTargetFeature {
     fn in_capture(&self) -> bool {
         false
     }

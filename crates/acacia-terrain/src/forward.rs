@@ -9,7 +9,7 @@ use acacia_gpu::api::{
 };
 use acacia_gpu::{GpuBindGroupLayoutId, GpuDevice, api::ShaderArtifactPackage};
 use acacia_material::{CameraUniformBuffer, LightingGroup, LightingInputs, LightingVariant};
-use acacia_render::{PipelineSlot, RenderFeature, RenderGraph, RenderingPath, RenderingPaths};
+use acacia_render::{PipelineSlot, AcaciaRenderFeature, RenderGraph, RenderingPath, RenderingPaths};
 use acacia_rhi::{
     BlendState, ColorTargetState, ColorWrites, DepthBiasState, DepthStencilState, MultisampleState, PrimitiveState,
     PrimitiveTopology, StencilState, TextureFormat,
@@ -21,7 +21,7 @@ use crate::render_resources::TerrainRenderResources;
 
 pub(crate) struct TerrainForwardFeature;
 
-impl RenderFeature for TerrainForwardFeature {
+impl AcaciaRenderFeature for TerrainForwardFeature {
     fn id(&self) -> &'static str {
         "acacia::terrain_forward"
     }

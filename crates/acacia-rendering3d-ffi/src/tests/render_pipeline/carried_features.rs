@@ -80,7 +80,7 @@ enabled = true
 
 #[test]
 fn apply_config_carries_plugin_features_to_where_the_merge_places_them() {
-    let mut baseline = RenderPipeline::new();
+    let mut baseline = AcaciaRenderPipeline::new();
     for id in PLUGIN_BASELINE
         .into_iter()
         .filter(|&id| id != WORLD_SPRITES)
@@ -111,7 +111,7 @@ fn apply_config_carries_plugin_features_to_where_the_merge_places_them() {
     let source = std::str::from_utf8(BUILTIN_RENDERER).unwrap();
     let value: acacia_binary::Value = toml::from_str(source).unwrap();
     let config =
-        acacia_render::PipelineConfig::from_binary(&acacia_binary::binary_value::encode(&value).unwrap())
+        acacia_render::AcaciaRendererConfig::from_binary(&acacia_binary::binary_value::encode(&value).unwrap())
             .unwrap();
     let mut merged = baseline.clone();
     acacia_render::config::merge_pipeline_config_into(

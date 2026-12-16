@@ -10,7 +10,7 @@ use acacia_editor_host::render_coordinator::{
 use acacia_editor_host::viewport_input::ViewportInput;
 use acacia_editor_host::world_view::WorldView;
 use acacia_post::{TemporalAaConfig, TemporalAaFeature};
-use acacia_render::{RenderPipeline, ViewHistoryStore};
+use acacia_render::{AcaciaRenderPipeline, ViewHistoryStore};
 use acacia_rendering_editor::play_tick_workload::render_showing_game_view;
 use acacia_rendering_editor::viewport::gpu_ready_or_skip;
 use std::time::Instant;
@@ -39,13 +39,13 @@ fn the_visible_scene_view_renders_to_convergence_then_idles() {
         assert!(
             view.world_mut()
                 .expect("the rendering World View keeps a world")
-                .resource_mut::<RenderPipeline>()
+                .resource_mut::<AcaciaRenderPipeline>()
                 .remove_feature("acacia::temporal_anti_aliasing")
         );
         acacia_render::config::insert_feature_in_canonical_order(
             view.world_mut()
                 .expect("the rendering World View keeps a world")
-                .resource_mut::<RenderPipeline>(),
+                .resource_mut::<AcaciaRenderPipeline>(),
             Box::new(TemporalAaFeature::with_config(TemporalAaConfig {
                 current_frame_weight: 0.25,
                 ..Default::default()

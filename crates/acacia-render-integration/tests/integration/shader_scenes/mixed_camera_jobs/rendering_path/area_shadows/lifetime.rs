@@ -6,7 +6,7 @@ use acacia_gpu::{BufferStore, GpuTextureId, TextureStore};
 use acacia_light3d::{PointLight3D, ShadowState, SpotLight};
 use acacia_material::light_buffer::{GpuLight3D, LightBuffer3D};
 use acacia_material::shadow_feature::ShadowFeature;
-use acacia_render::{RenderFeature, RenderGraph};
+use acacia_render::{AcaciaRenderFeature, RenderGraph};
 use acacia_render3d::Camera3D;
 
 fn map_handle(app: &App) -> GpuTextureId {

@@ -128,7 +128,7 @@ fn unchanged_lighting_bindings_and_cluster_parameters_write_nothing() {
     use acacia_material::{
         LightBuffer3D, LightClustersFeature, LightingGroup, LightingSources, LightingVariant, ShadowMaps,
     };
-    use acacia_render::{RenderFeature, RenderGraph};
+    use acacia_render::{AcaciaRenderFeature, RenderGraph};
 
     if try_init_gpu().is_none() {
         return;
@@ -196,7 +196,7 @@ fn unchanged_lighting_bindings_and_cluster_parameters_write_nothing() {
 fn rebuilt_clusters_retain_each_graphs_parameter_snapshot() {
     use acacia_gpu::{BindGroupStore, BufferStore};
     use acacia_material::{LightClusterParamsGpu, LightClustersFeature};
-    use acacia_render::{RenderFeature, RenderGraph};
+    use acacia_render::{AcaciaRenderFeature, RenderGraph};
     use std::sync::{Arc, Mutex};
 
     if try_init_gpu().is_none() {

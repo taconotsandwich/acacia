@@ -10,7 +10,7 @@ use acacia_core::{Asset, AssetId};
 use acacia_ecs::World;
 use acacia_gpu::{GpuDevice, GpuTextureId, TextureStore};
 use acacia_loader::Handle;
-use acacia_render::{RenderFeature, RenderGraph};
+use acacia_render::{AcaciaRenderFeature, RenderGraph};
 use acacia_rhi::{TextureDescriptor, TextureFormat};
 use acacia_shader::ShaderLibrary;
 use acacia_shader_aot::build_shader_library;
@@ -87,7 +87,7 @@ pub fn portable_gpu() -> Option<GpuDevice> {
 
 pub struct ResolveFeature;
 
-impl RenderFeature for ResolveFeature {
+impl AcaciaRenderFeature for ResolveFeature {
     fn id(&self) -> &'static str {
         "test::resolve"
     }

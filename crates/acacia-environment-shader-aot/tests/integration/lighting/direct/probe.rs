@@ -11,7 +11,7 @@ use acacia_gpu::api::{
     ComputePipelineDescriptor, PipelineCompilationOptions, PipelineLayoutDescriptor, ShaderModuleDescriptor,
 };
 use acacia_render::camera::CurrentRenderCameraOutput;
-use acacia_render::{PipelineSlot, RenderFeature, RenderGraph};
+use acacia_render::{PipelineSlot, AcaciaRenderFeature, RenderGraph};
 use acacia_rhi::{BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BufferBindingType, BufferDescriptor};
 use acacia_rhi::{BufferUsages, ShaderStages, TextureSampleType, TextureViewDimension};
 use acacia_shader::{ShaderLibrary, ShaderVariantSet, VariantKey};
@@ -304,7 +304,7 @@ impl Frame {
 /// Reads back the resolved `hdr` before it is tone mapped.
 pub(in crate::lighting) struct PixelProbe;
 
-impl RenderFeature for PixelProbe {
+impl AcaciaRenderFeature for PixelProbe {
     fn id(&self) -> &'static str {
         "test::lighting_direct_probe"
     }
@@ -363,7 +363,7 @@ impl RenderFeature for PixelProbe {
 /// Reads back the light clusters the frame built.
 pub(in crate::lighting) struct ClusterProbe;
 
-impl RenderFeature for ClusterProbe {
+impl AcaciaRenderFeature for ClusterProbe {
     fn id(&self) -> &'static str {
         "test::lighting_direct_cluster_probe"
     }

@@ -1,8 +1,8 @@
 use acacia_render::config::{
-    RendererContext, authored_rendering_path, carry_over_features, is_2d_renderer_config, shape_for_rendering_path,
+    AcaciaRendererContext, authored_rendering_path, carry_over_features, is_2d_renderer_config, shape_for_rendering_path,
     validate_authored_pipeline_order, validate_renderer_asset_type,
 };
-use acacia_render::{PipelineConfig, RenderFeature, RenderPipeline};
+use acacia_render::{AcaciaRendererConfig, AcaciaRenderFeature, AcaciaRenderPipeline};
 
 fn is_native_feature(id: &str) -> bool {
     matches!(
@@ -45,15 +45,15 @@ fn is_unsupported_feature(id: &str) -> bool {
 }
 
 pub(super) struct BuiltPipeline {
-    pub(super) pipeline: RenderPipeline,
+    pub(super) pipeline: AcaciaRenderPipeline,
     /// One message for each feature the config turns on that its rendering
     /// path draws without.
     pub(super) dropped: Vec<String>,
 }
 
-/// Build the wholesale-replacement pipeline from a compiled `PipelineConfig`.
+/// Build the wholesale-replacement pipeline from a compiled `AcaciaRendererConfig`.
 ///
-/// `build_feature` constructs the concrete `RenderFeature` for an authored id;
+/// `build_feature` constructs the concrete `AcaciaRenderFeature` for an authored id;
 /// the caller injects a registry-backed closure so a script can only construct
 /// features whose package plugin is actually in the composition -- the concrete
 /// feature types live downstream of this crate.
@@ -67,18 +67,18 @@ pub(super) struct BuiltPipeline {
 /// in the pipeline turned off, and each one the config turns on is reported
 /// once, and validated as it draws, carried features included.
 pub(super) fn build_pipeline_from_config(
-    config: &PipelineConfig,
-    previous: Option<RenderPipeline>,
-    mut build_feature: impl FnMut(&str, &acacia_binary::Table, RendererContext) -> Result<Box<dyn RenderFeature>, String>,
+    config: &AcaciaRendererConfig,
+    previous: Option<AcaciaRenderPipeline>,
+    mut build_feature: impl FnMut(&str, &acacia_binary::Table, AcaciaRendererContext) -> Result<Box<dyn AcaciaRenderFeature>, String>,
 ) -> Result<BuiltPipeline, String> {
-    let mut pipeline = RenderPipeline::new();
+    let mut pipeline = AcaciaRenderPipeline::new();
     validate_renderer_asset_type(config).map_err(|error| error.to_string())?;
     validate_authored_pipeline_order(config).map_err(|error| error.to_string())?;
     let path = authored_rendering_path(config).map_err(|error| error.to_string())?;
     let builtin_context = if is_2d_renderer_config(config) {
-        RendererContext::Renderer2D
+        AcaciaRendererContext::Renderer2D
     } else {
-        RendererContext::Renderer3D
+        AcaciaRendererContext::Renderer3D
     };
     for feature_config in &config.features {
         if !is_native_feature(&feature_config.id) {

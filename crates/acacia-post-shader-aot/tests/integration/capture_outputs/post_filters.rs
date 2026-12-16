@@ -6,7 +6,7 @@ use std::sync::Arc;
 use acacia_app::App;
 use acacia_gpu::api::{
     BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindingResource, CommandEncoderDescriptor, FragmentState,
-    PipelineCompilationOptions, PipelineLayoutDescriptor, RenderPipeline as GpuPipeline, RenderPipelineDescriptor,
+    PipelineCompilationOptions, PipelineLayoutDescriptor, AcaciaRenderPipeline as GpuPipeline, RenderPipelineDescriptor,
     ShaderModuleDescriptor, TexelCopyBufferInfo, TexelCopyTextureInfo, VertexState,
 };
 use acacia_gpu::{
@@ -14,7 +14,7 @@ use acacia_gpu::{
     TextureStore,
 };
 use acacia_post::{BloomConfig, BloomFeature, ColorGradingConfig, ColorGradingFeature, ColorGradingMode};
-use acacia_render::feature::RenderFeature;
+use acacia_render::feature::AcaciaRenderFeature;
 use acacia_render::shader_registry::VARIANT_SETS as RENDER_SHADERS;
 use acacia_render::{RenderCorePlugin, RenderGraph, RenderTargetSettings, SCENE_COLOR_GRAPH_TEXTURE};
 use acacia_rhi::{

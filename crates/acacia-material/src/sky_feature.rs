@@ -4,7 +4,7 @@ use acacia_ecs::{Resource, World};
 use acacia_gpu::GpuDevice;
 use acacia_render::RenderTargetSettings;
 use acacia_render::camera::CurrentRenderCameraOutput;
-use acacia_render::feature::{PipelineSlot, RenderFeature};
+use acacia_render::feature::{PipelineSlot, AcaciaRenderFeature};
 use acacia_render::graph::RenderGraph;
 use acacia_render3d::skybox::Skybox;
 use acacia_render3d::{EnvironmentPasses, SkyEnvironmentUpdate};
@@ -85,7 +85,7 @@ impl SkyFeature {
     }
 }
 
-impl RenderFeature for SkyFeature {
+impl AcaciaRenderFeature for SkyFeature {
     fn id(&self) -> &'static str {
         "acacia::sky"
     }

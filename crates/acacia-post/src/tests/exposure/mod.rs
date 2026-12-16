@@ -2,7 +2,7 @@ use super::*;
 use acacia_gpu::GpuTextureId;
 use acacia_render::CameraSourceKind;
 use acacia_render::debug::compiled_pass_names;
-use acacia_render::settings::RenderPipelineSettings;
+use acacia_render::settings::AcaciaRenderPipelineAsset;
 use acacia_render3d::ExposureSettings;
 use acacia_rhi::TextureFormat;
 
@@ -174,9 +174,9 @@ fn only_the_views_of_automatic_cameras_measure() {
     // A camera that sets no mode measures when the project's is Automatic.
     render_camera(&mut world, ExposureSettings::default());
     assert_eq!(automatic_metering(&world), None);
-    world.insert_resource(RenderPipelineSettings {
+    world.insert_resource(AcaciaRenderPipelineAsset {
         default_camera3d_exposure_mode: ExposureMode::Automatic,
-        ..RenderPipelineSettings::default()
+        ..AcaciaRenderPipelineAsset::default()
     });
     assert_eq!(automatic_metering(&world), Some(ExposureMetering::Average));
     let physical = ExposureSettings {

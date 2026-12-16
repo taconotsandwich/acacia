@@ -1,8 +1,8 @@
 use std::mem::MaybeUninit;
 
 use acacia_ffi_abi::{copy_exact, query_out_slice, utf8};
-use acacia_render::RenderPipeline;
-use acacia_render::feature::FeatureInfo;
+use acacia_render::AcaciaRenderPipeline;
+use acacia_render::feature::AcaciaRenderPipelineFeatureInfo;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
 use acacia_scripting_core::{StatusCode, report};
@@ -11,15 +11,15 @@ use acacia_scripting_core::{StatusCode, report};
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_render_pipeline_get_feature_count() -> i32 {
-    acacia_ffi_abi::guard(|| with_world(|world| world.resource::<RenderPipeline>().feature_count() as i32).unwrap_or(0))
+    acacia_ffi_abi::guard(|| with_world(|world| world.resource::<AcaciaRenderPipeline>().feature_count() as i32).unwrap_or(0))
 }
 
 /// Copy the text `text` picks from the feature at `index` whole into `out`:
 /// the bytes written, the negated size when `out` is a size query or too
 /// small, or 0 when `index` is out of range.
-fn copy_feature_text(index: i32, out: &mut [MaybeUninit<u8>], text: fn(&FeatureInfo) -> &str) -> i32 {
+fn copy_feature_text(index: i32, out: &mut [MaybeUninit<u8>], text: fn(&AcaciaRenderPipelineFeatureInfo) -> &str) -> i32 {
     with_world(|world| {
-        let info = world.resource::<RenderPipeline>().feature_info();
+        let info = world.resource::<AcaciaRenderPipeline>().feature_info();
         let idx = index as usize;
         if idx >= info.len() {
             return 0;
@@ -87,7 +87,7 @@ pub unsafe extern "C" fn acacia_render_pipeline_get_feature_name(index: i32, out
 pub extern "C" fn acacia_render_pipeline_get_feature_enabled(index: i32) -> u8 {
     acacia_ffi_abi::guard(|| {
         with_world(|world| {
-            let pipeline = world.resource::<RenderPipeline>();
+            let pipeline = world.resource::<AcaciaRenderPipeline>();
             let info = pipeline.feature_info();
             let idx = index as usize;
             if idx >= info.len() {
@@ -127,7 +127,7 @@ pub unsafe extern "C" fn acacia_render_pipeline_set_feature_enabled(
         };
         match with_world_mut(|world| {
             let changed = world
-                .resource_mut::<RenderPipeline>()
+                .resource_mut::<AcaciaRenderPipeline>()
                 .set_feature_enabled(id_str, enabled);
             if changed {
                 StatusCode::Ok

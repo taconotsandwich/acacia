@@ -21,7 +21,7 @@ use std::sync::Arc;
 
 use acacia_ecs::World;
 use acacia_gpu::StreamedBuffer;
-use acacia_render::feature::{PipelineSlot, RenderFeature};
+use acacia_render::feature::{PipelineSlot, AcaciaRenderFeature};
 use acacia_render::graph::RenderGraph;
 use acacia_rhi::BufferUsages;
 
@@ -72,7 +72,7 @@ impl Default for VolumetricFeature {
     }
 }
 
-impl RenderFeature for VolumetricFeature {
+impl AcaciaRenderFeature for VolumetricFeature {
     fn in_capture(&self) -> bool {
         false
     }

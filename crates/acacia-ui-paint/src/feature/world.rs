@@ -210,7 +210,7 @@ impl Default for UIWorldSpaceFeature {
     }
 }
 
-impl RenderFeature for UIWorldSpaceFeature {
+impl AcaciaRenderFeature for UIWorldSpaceFeature {
     fn id(&self) -> &'static str {
         "acacia::ui_world_space"
     }

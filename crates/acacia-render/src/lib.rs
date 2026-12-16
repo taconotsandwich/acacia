@@ -53,7 +53,7 @@ pub use builder::PassBuilder;
 pub use camera::{
     CameraClearMode, CameraRenderType, CameraTargetTextureProvider, CameraTargetValidator, CameraViewport,
     CameraViewportPixels, CameraViewportProvider, CameraViewportProviders, CurrentRenderCamera, CurrentRenderView,
-    RenderViewSpace, Renderer2DId, Renderer3DId, collect_camera_target_textures, collect_camera_viewports,
+    RenderViewSpace, AcaciaRenderer2DId, AcaciaRenderer3DId, collect_camera_target_textures, collect_camera_viewports,
     is_camera_target,
 };
 pub use camera_rect::camera_pass_rect;
@@ -63,8 +63,8 @@ pub use compile::{CompiledGraph, ResourceLifetime};
 #[cfg(feature = "authoring")]
 pub use config::ProjectRendererCompileError;
 pub use config::{
-    DepthRenderTargetFormat, FeatureConfig, FeatureSettingsError, HdrRenderTargetFormat, LdrRenderTargetFormat,
-    PipelineConfig, RenderConfigError, RenderSettingError, RenderTargetConfig,
+    DepthRenderTargetFormat, AcaciaRenderFeatureConfig, FeatureSettingsError, HdrRenderTargetFormat, LdrRenderTargetFormat,
+    AcaciaRendererConfig, RenderConfigError, RenderSettingError, RenderTargetConfig,
 };
 pub use context::{ComputePassContext, RenderPassContext, RenderResources};
 pub use convergence::{RenderConvergence, camera_is_converged};
@@ -74,7 +74,7 @@ pub use driver::{
     RenderOutputPreparers, RenderPipelineFrame, drive_render_pipeline, output_render_extent, render_pipeline_system,
 };
 pub use error::RenderGraphError;
-pub use feature::{PipelineSlot, PipelineWarmupError, RenderFeature, RenderingPath, RenderingPaths};
+pub use feature::{PipelineSlot, PipelineWarmupError, AcaciaRenderFeature, RenderingPath, RenderingPaths};
 pub use filters::{
     BlurAxis, BlurBorderMode, ColorMatrixAlphaMode, ColorMatrixSpec, FilterGpu, FilterGpuCell, FilterGpuError,
     FilterKind, FilterMask, FilterMaskMode, FilterMaskResource, FilterRegion, FilterTarget, FilterUniformSlot,
@@ -99,12 +99,12 @@ pub use immediate::{
 };
 pub use pass::{MultiviewConfig, PassId, PassKind, StencilPassConfig};
 pub use pipeline::{
-    CameraRenderers, CurrentPipelineWarmTarget, PipelineWarmPass, RenderPipeline, unit_quad_vertex_buffer_layout,
+    CameraRenderers, CurrentPipelineWarmTarget, PipelineWarmPass, AcaciaRenderPipeline, unit_quad_vertex_buffer_layout,
 };
 pub use plugin::RenderCorePlugin;
 pub use resource::{ResourceSizing, VirtualResourceDesc, VirtualResourceId};
 pub use screen::ScreenSize;
-pub use settings::RenderPipelineSettings;
+pub use settings::AcaciaRenderPipelineAsset;
 pub use sort_layers::{SortLayerSettings, SortLayers, UnknownSortLayer};
 pub use target_settings::RenderTargetSettings;
 pub use timestamp_frame::TimestampFrame;

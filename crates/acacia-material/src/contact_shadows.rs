@@ -2,7 +2,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use acacia_ecs::World;
 use acacia_gpu::{api, api::BindingResource};
-use acacia_render::{PipelineSlot, RenderFeature, RenderGraph, RenderResources, VirtualResourceId};
+use acacia_render::{PipelineSlot, AcaciaRenderFeature, RenderGraph, RenderResources, VirtualResourceId};
 
 use crate::camera_uniforms::CameraUniformBuffer;
 use crate::light_buffer::LightBuffer3D;
@@ -59,7 +59,7 @@ struct ContactParams {
     light_indices: [[u32; 4]; 8],
 }
 
-impl RenderFeature for ContactShadowFeature {
+impl AcaciaRenderFeature for ContactShadowFeature {
     fn in_capture(&self) -> bool {
         false
     }

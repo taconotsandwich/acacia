@@ -8,8 +8,8 @@ use acacia_gpu::api::{
     RenderPipeline, RenderPipelineDescriptor, ShaderModuleDescriptor, VertexState,
 };
 use acacia_gpu::{GpuDevice, GpuTextureId, TextureStore};
-use acacia_render::feature::RenderFeature;
-use acacia_render::{RenderGraph, RenderPipeline as FeaturePipeline};
+use acacia_render::feature::AcaciaRenderFeature;
+use acacia_render::{RenderGraph, AcaciaRenderPipeline as FeaturePipeline};
 use acacia_rhi::{
     BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, ColorTargetState, ColorWrites, Extent3d,
     MultisampleState, PrimitiveState, ShaderStages, TextureAspect, TextureDimension, TextureFormat, TextureSampleType,
@@ -196,7 +196,7 @@ struct Diagnostic {
     source: Arc<Mutex<String>>,
 }
 
-impl RenderFeature for Diagnostic {
+impl AcaciaRenderFeature for Diagnostic {
     fn id(&self) -> &'static str {
         "test::subsurface_mixed_probe"
     }

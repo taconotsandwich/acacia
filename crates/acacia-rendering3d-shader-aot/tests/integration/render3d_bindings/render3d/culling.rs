@@ -3,7 +3,7 @@ use super::*;
 pub mod hiz;
 use acacia_ecs::World;
 use acacia_material::bindless::{BindlessTextures, MaterialParams};
-use acacia_render::{RenderGraph, feature::RenderFeature};
+use acacia_render::{RenderGraph, feature::AcaciaRenderFeature};
 use acacia_render3d::{
     CULL_SEGMENT_INSTANCES, CulledDraws, DrawIndexedIndirectArgs, InstanceBuffer, InstanceData, MultiBatchArgs,
     MultiBatchCull, gpu_cull::GpuCullFeature,

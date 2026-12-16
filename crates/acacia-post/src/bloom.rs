@@ -12,7 +12,7 @@ use std::sync::Arc;
 
 use acacia_ecs::World;
 use acacia_gpu::{GpuDevice, StreamedBuffer};
-use acacia_render::feature::{PipelineSlot, RenderFeature, RenderingPath};
+use acacia_render::feature::{PipelineSlot, AcaciaRenderFeature, RenderingPath};
 use acacia_render::filters::{
     BlurAxis, FilterGpu, FilterGpuCell, FilterKind, FilterUniformSlot, SeparableBlurSpec, record_separable_blur,
 };
@@ -121,7 +121,7 @@ impl Default for BloomFeature {
     }
 }
 
-impl RenderFeature for BloomFeature {
+impl AcaciaRenderFeature for BloomFeature {
     fn in_capture(&self) -> bool {
         false
     }

@@ -1,6 +1,6 @@
 use acacia_ffi_abi::slice;
 use acacia_render::config::RenderFeatureConstructorRegistry;
-use acacia_render::{PipelineConfig, RenderPipeline};
+use acacia_render::{AcaciaRendererConfig, AcaciaRenderPipeline};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::{StatusCode, report};
@@ -8,7 +8,7 @@ use acacia_scripting_core::{StatusCode, report};
 use super::builder::build_pipeline_from_config;
 use super::hooks::prepare_pipeline_applies;
 
-/// Replace the native render pipeline from a baked binary `PipelineConfig`.
+/// Replace the native render pipeline from a baked binary `AcaciaRendererConfig`.
 ///
 /// # Safety
 ///
@@ -22,7 +22,7 @@ pub unsafe extern "C" fn acacia_render_pipeline_apply_config(config_ptr: *const 
             Ok(bytes) => bytes,
             Err(err) => return report("config_ptr", err),
         };
-        let config = match PipelineConfig::from_binary(config_bytes) {
+        let config = match AcaciaRendererConfig::from_binary(config_bytes) {
             Ok(config) => config,
             Err(err) => {
                 set_last_error(&format!("invalid binary render pipeline config: {err}"));
@@ -41,7 +41,7 @@ pub unsafe extern "C" fn acacia_render_pipeline_apply_config(config_ptr: *const 
                     );
                     return StatusCode::InvalidArgument;
                 };
-                let previous = world.get_resource::<RenderPipeline>().map(|pipeline| pipeline.clone());
+                let previous = world.get_resource::<AcaciaRenderPipeline>().map(|pipeline| pipeline.clone());
                 match build_pipeline_from_config(&config, previous, |id, settings, context| {
                     registry
                         .construct(id, settings, context)

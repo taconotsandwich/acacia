@@ -11,7 +11,7 @@ use acacia_gpu::{BindGroupStore, GpuDevice, GpuError};
 use acacia_mesh::SurfaceVertex;
 use acacia_render::RenderTargetSettings;
 use acacia_render::camera::CurrentRenderCameraOutput;
-use acacia_render::feature::{PipelineSlot, RenderFeature};
+use acacia_render::feature::{PipelineSlot, AcaciaRenderFeature};
 use acacia_render::graph::RenderGraph;
 use acacia_render::motion::{MOTION, MOTION_FORMAT};
 use acacia_render3d::InstanceTable;
@@ -53,7 +53,7 @@ pub(super) enum MotionDrawMode {
 /// transparent draws write nothing.
 pub struct ObjectMotionFeature;
 
-impl RenderFeature for ObjectMotionFeature {
+impl AcaciaRenderFeature for ObjectMotionFeature {
     fn id(&self) -> &'static str {
         OBJECT_MOTION
     }

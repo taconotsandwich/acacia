@@ -11,7 +11,7 @@ use acacia_ecs::{Active, Resource, World};
 use acacia_node::node_component::{field_error, group_key};
 use acacia_node::{DescriptorField, DescriptorFieldGroup, NodeError};
 use acacia_render::camera::ExposureMode;
-use acacia_render::settings::RenderPipelineSettings;
+use acacia_render::settings::AcaciaRenderPipelineAsset;
 
 use crate::camera3d::{Camera3D, shutter_frame_interval};
 
@@ -349,7 +349,7 @@ pub struct CameraExposure {
 /// world without render pipeline settings.
 pub fn project_exposure_mode(world: &World) -> ExposureMode {
     world
-        .get_resource::<RenderPipelineSettings>()
+        .get_resource::<AcaciaRenderPipelineAsset>()
         .map_or(ExposureMode::Fixed, |settings| settings.default_camera3d_exposure_mode)
 }
 

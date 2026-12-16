@@ -16,7 +16,7 @@ use acacia_gpu::GpuTextureId;
 use acacia_post::{DepthCopyFeature, SsaoConfig, SsaoFeature};
 use acacia_render::debug::compiled_pass_names;
 use acacia_render::graph::RenderGraph;
-use acacia_render::{RenderFeature, RenderGraphError};
+use acacia_render::{AcaciaRenderFeature, RenderGraphError};
 
 /// Build a graph that registers the SSAO feature (writing `ao_blurred`) and
 /// the GBuffer prerequisites SSAO needs, but does NOT register any pass that

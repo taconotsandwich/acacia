@@ -28,8 +28,8 @@ pub(crate) fn add_post_plugins(app: &mut App, config: &RuntimeConfig) {
 #[cfg(all(feature = "acacia-rendering", not(feature = "server")))]
 pub(crate) fn add_core_render_pipeline(app: &mut App, config: &RuntimeConfig) {
     let _ = config;
-    if app.world.get_resource::<acacia_render::RenderPipeline>().is_none() {
-        app.add_resource(acacia_render::RenderPipeline::new());
+    if app.world.get_resource::<acacia_render::AcaciaRenderPipeline>().is_none() {
+        app.add_resource(acacia_render::AcaciaRenderPipeline::new());
     }
     #[cfg(feature = "acacia-rendering2d")]
     if config.has_package("acacia-rendering2d") {

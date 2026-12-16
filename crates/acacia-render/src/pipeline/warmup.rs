@@ -55,12 +55,12 @@ fn attachment(graph: &RenderGraph, id: VirtualResourceId, world: &World) -> Opti
 }
 
 pub(crate) type WarmPlans = Vec<(
-    std::sync::Arc<dyn crate::feature::RenderFeature>,
+    std::sync::Arc<dyn crate::feature::AcaciaRenderFeature>,
     Option<VirtualResourceId>,
     std::ops::Range<usize>,
 )>;
 
-impl RenderPipeline {
+impl AcaciaRenderPipeline {
     pub fn warm(&self, world: &mut World) -> Result<(), crate::PipelineWarmupError> {
         crate::depth_resolve::prepare_depth_resolve_gpu(world);
         crate::filters::prepare_filter_gpu(world);

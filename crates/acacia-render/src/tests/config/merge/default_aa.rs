@@ -2,7 +2,7 @@ use super::*;
 
 struct DefaultTemporal;
 
-impl RenderFeature for DefaultTemporal {
+impl AcaciaRenderFeature for DefaultTemporal {
     fn id(&self) -> &'static str {
         "acacia::temporal_anti_aliasing"
     }
@@ -15,7 +15,7 @@ impl RenderFeature for DefaultTemporal {
     fn build(&self, _graph: &mut crate::RenderGraph, _world: &World) {}
 }
 
-fn screen_aa_enabled(pipeline: &RenderPipeline) -> bool {
+fn screen_aa_enabled(pipeline: &AcaciaRenderPipeline) -> bool {
     pipeline
         .feature_info()
         .iter()
@@ -25,7 +25,7 @@ fn screen_aa_enabled(pipeline: &RenderPipeline) -> bool {
 }
 
 fn returns_to_default(screen_enabled: bool) {
-    let mut pipeline = RenderPipeline::new();
+    let mut pipeline = AcaciaRenderPipeline::new();
     pipeline.add_feature(Box::new(DefaultTemporal));
     pipeline.add_feature_enabled(
         Box::new(TaggedFeature {
@@ -82,7 +82,7 @@ fn an_authored_fxaa_choice_can_return_to_default_temporal_aa() {
 #[test]
 fn a_pipeline_without_temporal_resolve_keeps_its_screen_aa() {
     // Only the temporal resolve is a default for screen AA to give way to.
-    let mut pipeline = RenderPipeline::new();
+    let mut pipeline = AcaciaRenderPipeline::new();
     pipeline.add_feature(Box::new(TaggedFeature {
         id: "acacia::anti_aliasing",
         tag: "screen AA",

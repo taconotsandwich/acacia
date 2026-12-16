@@ -265,7 +265,7 @@ fn physical_camera_job_exposes_for_the_measured_frame() {
 #[test]
 fn camera_jobs_expose_at_the_adapted_ev100() {
     let mut world = setup();
-    world.insert_resource(acacia_render::RenderPipelineSettings {
+    world.insert_resource(acacia_render::AcaciaRenderPipelineAsset {
         default_camera3d_exposure_mode: acacia_render::camera::ExposureMode::Automatic,
         ..Default::default()
     });

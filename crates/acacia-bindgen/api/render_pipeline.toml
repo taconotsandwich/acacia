@@ -49,4 +49,4 @@ params = [
     { name = "config_ptr", type = "*const u8" },
     { name = "config_len", type = "i32" },
 ]
-doc = "Replace the native render pipeline from a baked binary PipelineConfig."
+doc = "Replace the native render pipeline from a baked binary AcaciaRendererConfig."

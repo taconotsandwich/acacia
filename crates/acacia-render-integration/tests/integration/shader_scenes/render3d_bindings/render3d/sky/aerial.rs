@@ -3,7 +3,7 @@ use acacia_core::{Entity, MaterialPipelineKind};
 use acacia_ecs::WorldTransform3D;
 use acacia_gpu::GpuDevice;
 use acacia_light3d::AtmosphereLight;
-use acacia_render::{CameraClearMode, EnvironmentEffects, RenderPipeline, RenderingPath};
+use acacia_render::{CameraClearMode, EnvironmentEffects, AcaciaRenderPipeline, RenderingPath};
 use acacia_render3d::{Camera3D, MeshRenderer, Projection};
 use glam::Vec3;
 
@@ -88,7 +88,7 @@ fn qualify_material(renderer: &mut SurfaceRenderer, transparent: bool, kind: Mat
                                 transform.position.z = distance;
                                 transform.scale = Vec3::splat(distance * 0.5);
                             }
-                            app.world.resource_mut::<RenderPipeline>().shape_for(Some(path));
+                            app.world.resource_mut::<AcaciaRenderPipeline>().shape_for(Some(path));
                         })
                     };
                     let clear = render(false, 10_000.0, 1.0);

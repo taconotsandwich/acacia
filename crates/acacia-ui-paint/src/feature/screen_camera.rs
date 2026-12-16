@@ -3,7 +3,7 @@ use super::*;
 /// depth tested against the scene.
 pub struct UIScreenCameraFeature;
 
-impl RenderFeature for UIScreenCameraFeature {
+impl AcaciaRenderFeature for UIScreenCameraFeature {
     fn in_capture(&self) -> bool {
         false
     }
@@ -55,7 +55,7 @@ impl Default for UIScreenCameraTargetFeature {
     }
 }
 
-impl RenderFeature for UIScreenCameraTargetFeature {
+impl AcaciaRenderFeature for UIScreenCameraTargetFeature {
     fn in_capture(&self) -> bool {
         false
     }

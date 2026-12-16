@@ -1,6 +1,6 @@
-use acacia_render::feature::RenderFeature;
+use acacia_render::feature::AcaciaRenderFeature;
 use acacia_render::graph::RenderGraph;
-use acacia_render::{FRAME_TARGET_GRAPH_OUTPUT, FrameTarget, FrameTargetKind, RenderPipeline};
+use acacia_render::{FRAME_TARGET_GRAPH_OUTPUT, FrameTarget, FrameTargetKind, AcaciaRenderPipeline};
 use acacia_rhi::TextureFormat;
 use acacia_ui_paint::UIRectInstance;
 use acacia_ui_paint::batch::{BatchKind, UIBatch, UIOverlayDrawList, UIWorldSpaceDrawList};
@@ -77,7 +77,7 @@ fn ui_draws_into_every_format_its_renderer_targets() {
             SIZE,
             frame,
         ));
-        let mut pipeline = RenderPipeline::new();
+        let mut pipeline = AcaciaRenderPipeline::new();
         pipeline.add_feature(Box::new(UIWorldSpaceFeature::new("ldr", false)));
         pipeline.add_feature(Box::new(UIOverlayTargetFeature::new(FRAME_TARGET_GRAPH_OUTPUT)));
         world.insert_resource(pipeline);

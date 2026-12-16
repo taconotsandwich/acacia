@@ -15,7 +15,7 @@
 
 use acacia_ecs::{Resource, World};
 use acacia_gpu::{GpuDevice, StreamedBuffer};
-use acacia_render::feature::{PipelineSlot, RenderFeature};
+use acacia_render::feature::{PipelineSlot, AcaciaRenderFeature};
 use acacia_render::graph::RenderGraph;
 use acacia_rhi::BufferUsages;
 
@@ -80,7 +80,7 @@ impl ShadowMap2D {
 #[derive(Default)]
 pub struct ShadowRenderFeature2D;
 
-impl RenderFeature for ShadowRenderFeature2D {
+impl AcaciaRenderFeature for ShadowRenderFeature2D {
     fn id(&self) -> &'static str {
         "acacia::light2d::shadow"
     }

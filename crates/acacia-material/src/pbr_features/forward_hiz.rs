@@ -15,7 +15,7 @@ pub(crate) struct ForwardHiZFeature {
     hiz_build: HiZBuildFeature,
 }
 
-impl RenderFeature for ForwardHiZFeature {
+impl AcaciaRenderFeature for ForwardHiZFeature {
     fn in_capture(&self) -> bool {
         false
     }

@@ -1,5 +1,5 @@
 use acacia_ecs::World;
-use acacia_render::feature::{PipelineSlot, RenderFeature};
+use acacia_render::feature::{PipelineSlot, AcaciaRenderFeature};
 use acacia_render::graph::RenderGraph;
 use acacia_rhi::TextureFormat;
 
@@ -15,7 +15,7 @@ use super::resources::{SsrShaderPackages, TextureCopyDispatch, run_texture_copy}
 /// the snapshot must follow the world sprites, and depth of field must precede
 /// them because they have no depth to blur by.
 pub struct SsrSceneHistoryFeature;
-impl RenderFeature for SsrSceneHistoryFeature {
+impl AcaciaRenderFeature for SsrSceneHistoryFeature {
     fn id(&self) -> &'static str {
         "acacia::ssr_scene_history"
     }

@@ -5,15 +5,15 @@ use acacia_app::{App, FrameExecution};
 use acacia_core::CompareFunction;
 use acacia_ecs::{Phase, Resource, World};
 use acacia_gpu::api::{
-    FragmentState, PipelineCompilationOptions, PipelineLayoutDescriptor, RenderPipeline as GpuPipeline,
+    FragmentState, PipelineCompilationOptions, PipelineLayoutDescriptor, AcaciaRenderPipeline as GpuPipeline,
     RenderPipelineDescriptor, ShaderModuleDescriptor, VertexState,
 };
 use acacia_gpu::{
     GpuDevice, GpuTextureId, RenderTexture, RenderTextureFormat, RenderTextureRegistry, TexturePool, TextureStore,
 };
 use acacia_render::{
-    CameraViewport, FrameTarget, FrameTargetDescriptor, FrameTargetKind, PipelineSlot, RenderCorePlugin, RenderFeature,
-    RenderGraph, RenderOutputDescriptor, RenderPipeline, RenderTargetSettings, SCENE_COLOR_GRAPH_TEXTURE,
+    CameraViewport, FrameTarget, FrameTargetDescriptor, FrameTargetKind, PipelineSlot, RenderCorePlugin, AcaciaRenderFeature,
+    RenderGraph, RenderOutputDescriptor, AcaciaRenderPipeline, RenderTargetSettings, SCENE_COLOR_GRAPH_TEXTURE,
     drive_render_pipeline,
 };
 use acacia_rhi::{Color, ColorWrites, Handle, MultisampleState, PrimitiveState, StencilState, TextureFormat};
@@ -70,7 +70,7 @@ struct CaptureTarget {
 impl Resource for CaptureTarget {}
 
 struct SceneFeature;
-impl RenderFeature for SceneFeature {
+impl AcaciaRenderFeature for SceneFeature {
     fn id(&self) -> &'static str {
         "test::capture_scene"
     }
@@ -142,7 +142,7 @@ fn app(
     });
     acacia_post::install_fullscreen_pipelines(&mut app.world);
     app.add_resource(ScenePipeline(Arc::new(scene_pipeline(gpu, shaders, sample_count))));
-    let mut pipeline = RenderPipeline::new();
+    let mut pipeline = AcaciaRenderPipeline::new();
     pipeline.add_feature(Box::new(SceneFeature));
     pipeline.add_feature(Box::new(acacia_post::TonemapFeature::new()));
     pipeline.add_feature(Box::new(acacia_post::CompositeFeature));

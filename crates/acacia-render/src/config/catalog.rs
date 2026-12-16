@@ -4,7 +4,7 @@ use acacia_binary::{Table, Value};
 /// ranks the additive merge positions absent features by, and gates the concrete
 /// feature built for context-sensitive ids (e.g. `acacia::ui_overlay`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum RendererContext {
+pub enum AcaciaRendererContext {
     Renderer3D,
     Renderer2D,
 }
@@ -22,7 +22,7 @@ pub struct AuthoredFeatureDescriptor {
     pub feature_id: &'static str,
     pub domain: AuthoredFeatureDomain,
     /// The engine package whose crate implements this feature's concrete
-    /// `RenderFeature`. A build that bakes an authored renderer referencing this
+    /// `AcaciaRenderFeature`. A build that bakes an authored renderer referencing this
     /// feature must enable this package, or the runtime has no way to construct
     /// it. This is distinct from `domain`: `domain` records which renderer kind
     /// may *author* the feature, while this records which package *implements*
@@ -54,7 +54,7 @@ const RENDERER_2D: AuthoredFeatureDomain = AuthoredFeatureDomain::Renderer2D;
 const RENDERER_3D: AuthoredFeatureDomain = AuthoredFeatureDomain::Renderer3D;
 
 /// Engine package ids that implement authored render features. Each catalog
-/// entry names the one whose crate constructs its `RenderFeature`.
+/// entry names the one whose crate constructs its `AcaciaRenderFeature`.
 const PKG_POST: &str = "acacia-post";
 const PKG_RENDER2D: &str = "acacia-rendering2d";
 const PKG_RENDER3D: &str = "acacia-rendering3d";
@@ -255,7 +255,7 @@ pub fn authored_feature_descriptor(authored_type: &str) -> Option<&'static Autho
         .find(|descriptor| descriptor.authored_type == authored_type)
 }
 
-/// The engine package that implements the concrete `RenderFeature` for a
+/// The engine package that implements the concrete `AcaciaRenderFeature` for a
 /// canonical feature id (e.g. `acacia::composite`), or `None` if the id is not a
 /// catalog feature. Build-time validation uses this to reject a baked renderer
 /// that references a feature whose implementing package the build has not

@@ -4,7 +4,7 @@ use super::*;
 /// as `(managed authored type, engine feature id)` pairs. The managed side
 /// asserts the identical set from the other direction (its concrete feature
 /// classes and their `IsNativeBacked` flags) in the C# test
-/// `AcaciaRendererFeatureAssets_ExposeBuiltInFeatureIds`
+/// `AcaciaRenderFeatureAssets_ExposeBuiltInFeatureIds`
 /// (dotnet/Acacia/Engine/Tests/ProjectSettingsTests.RendererFeatures.cs).
 /// Adding a native feature means updating both sides; whichever drifts fails.
 const CANONICAL: &[(&str, &str)] = &[

@@ -3,7 +3,7 @@ use acacia_ecs::{Entity, WorldTransform3D};
 use acacia_gpu::{GpuDevice, TextureStore};
 use acacia_material::{LitPlugin, PbrPlugin, UnlitPlugin};
 use acacia_render::{
-    CameraClearMode, FrameTarget, FrameTargetDescriptor, RenderPipeline, RenderTargetSettings, ScreenSize,
+    CameraClearMode, FrameTarget, FrameTargetDescriptor, AcaciaRenderPipeline, RenderTargetSettings, ScreenSize,
 };
 use acacia_render3d::{Camera3D, RenderPlugin3D};
 use acacia_rhi::TextureUsages;
@@ -56,7 +56,7 @@ pub(super) fn bare_vfx_app(gpu: &GpuDevice) -> (App, FrameTarget, Entity) {
     });
     assert!(
         app.world
-            .resource_mut::<RenderPipeline>()
+            .resource_mut::<AcaciaRenderPipeline>()
             .remove_feature("acacia::temporal_anti_aliasing")
     );
     app.world.register_component::<WorldTransform3D>("WorldTransform3D");

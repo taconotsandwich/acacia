@@ -226,8 +226,8 @@ public partial class ProjectSettingsTests
         var s = new AcaciaRenderer3DAsset { RenderingPath = RenderingPath.Deferred };
 
         s.SetFeatureAssets(
-            AssetRef<AcaciaRendererFeatureAsset>.From(gbufferId),
-            AssetRef<AcaciaRendererFeatureAsset>.From(tonemapId)
+            AssetRef<AcaciaRenderFeatureAsset>.From(gbufferId),
+            AssetRef<AcaciaRenderFeatureAsset>.From(tonemapId)
         );
 
         Assert.Equal(RenderingPath.Deferred, s.rendering_path);

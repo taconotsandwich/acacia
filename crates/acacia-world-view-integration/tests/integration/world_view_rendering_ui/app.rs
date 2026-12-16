@@ -1,7 +1,7 @@
 use acacia_core::AssetId;
 use acacia_loader::Handle;
 use acacia_node::NodeComponentRegistry;
-use acacia_render::RenderPipeline;
+use acacia_render::AcaciaRenderPipeline;
 use acacia_rendering_editor::viewport_world::app::build_editor_viewport_app;
 
 #[test]
@@ -17,7 +17,7 @@ fn editor_viewport_app_registers_ui_preview_path() {
         app.world.get_resource::<acacia_ui_mount::UIDocumentAssets>().is_some(),
         "Viewport must provide the UI document cache used by UICanvas"
     );
-    let pipeline = app.world.get_resource::<RenderPipeline>().unwrap();
+    let pipeline = app.world.get_resource::<AcaciaRenderPipeline>().unwrap();
     assert!(
         pipeline
             .feature_info()

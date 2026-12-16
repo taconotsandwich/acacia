@@ -3,7 +3,7 @@ mod fixtures;
 use acacia_ecs::World;
 use acacia_render::camera::{CameraViewport, CameraViewportPixels};
 use acacia_render::graph::RenderGraph;
-use acacia_render::pipeline::RenderPipeline;
+use acacia_render::pipeline::AcaciaRenderPipeline;
 use acacia_render3d::Projection;
 use acacia_render3d::visibility::VisibilityBitset3D;
 use fixtures::loaded_mesh_handle;
@@ -88,7 +88,7 @@ fn collect_draw_lists_clears_each_frame() {
 fn render3d_pipeline_system_noop_without_gpu() {
     let mut world = World::new();
     world.insert_resource(RenderGraph::new(64, 64));
-    world.insert_resource(RenderPipeline::new());
+    world.insert_resource(AcaciaRenderPipeline::new());
 
     render_3d_pipeline_system(&mut world);
 

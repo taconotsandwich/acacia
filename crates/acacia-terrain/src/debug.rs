@@ -6,7 +6,7 @@
 //! `snap_to_grid`) and the ring vertex layout, neither of which is
 //! verifiable in software rasterisation.
 //!
-//! The actual `RenderFeature` impl is in `render.rs` alongside the
+//! The actual `AcaciaRenderFeature` impl is in `render.rs` alongside the
 //! GBuffer and shadow features so they share the
 //! `set_execute_with_world` pattern; this module only owns the
 //! toggle Resource and the public re-exports.

@@ -15,7 +15,7 @@ use acacia_render::camera::CurrentRenderCameraOutput;
 use acacia_render::config::insert_feature_in_canonical_order;
 use acacia_render::motion::{MOTION, MOTION_FORMAT};
 use acacia_render::{
-    PipelineSlot, RenderFeature, RenderGraph, RenderPipeline as FramePipeline, RenderResources, RenderTargetSettings,
+    PipelineSlot, AcaciaRenderFeature, RenderGraph, AcaciaRenderPipeline as FramePipeline, RenderResources, RenderTargetSettings,
     ResourceSizing,
 };
 use acacia_rhi::{
@@ -190,7 +190,7 @@ impl SurfacePipeline {
 /// Draws the world's water surfaces into the scene colour and depth.
 pub(crate) struct WaterFeature;
 
-impl RenderFeature for WaterFeature {
+impl AcaciaRenderFeature for WaterFeature {
     fn id(&self) -> &'static str {
         WATER_FEATURE_ID
     }

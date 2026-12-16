@@ -1912,9 +1912,9 @@ files = [
   "Rendering/AcaciaUIOverlayFeatureAsset.cs",
   "Rendering/AcaciaUIScreenCameraFeatureAsset.cs",
   "Rendering/AcaciaUIWorldSpaceFeatureAsset.cs",
-  "Rendering/AcaciaRendererFeature2DAsset.cs",
-  "Rendering/AcaciaRendererFeature3DAsset.cs",
-  "Rendering/AcaciaRendererFeatureAsset.cs",
+  "Rendering/AcaciaRenderFeature2DAsset.cs",
+  "Rendering/AcaciaRenderFeature3DAsset.cs",
+  "Rendering/AcaciaRenderFeatureAsset.cs",
   "Rendering/AcaciaRendererAsset.Validation.cs",
   "Rendering/AcaciaRenderFeatureDescriptor.cs",
   "Rendering/AcaciaRenderFeatureId.cs",
@@ -1931,7 +1931,7 @@ files = [
   "Rendering/HdrRenderTargetFormat.cs",
   "Rendering/LdrRenderTargetFormat.cs",
   "Rendering/MsaaSampleCount.cs",
-  "Rendering/RenderPipelineDiagnosticSeverity.cs",
+  "Rendering/AcaciaRenderPipelineDiagnosticSeverity.cs",
   "Rendering/ShadowQuality.cs",
 ]
 

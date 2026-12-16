@@ -11,7 +11,7 @@ use crate::pbr::{PbrPass, PbrVariantKey};
 /// against the depth it wrote, which `@invariant` positions keep exact.
 pub(crate) struct DepthNormalPrepassFeature;
 
-impl RenderFeature for DepthNormalPrepassFeature {
+impl AcaciaRenderFeature for DepthNormalPrepassFeature {
     fn id(&self) -> &'static str {
         "acacia::depth_normal_prepass"
     }

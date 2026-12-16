@@ -3,7 +3,7 @@ using Acacia.Engine.Rendering;
 
 namespace Acacia.Engine.Rendering3D;
 
-internal sealed class AcaciaHizFeatureAsset : AcaciaRendererFeature3DAsset
+internal sealed class AcaciaHizFeatureAsset : AcaciaRenderFeature3DAsset
 {
     [SerializeField]
     [Group("Hi-Z")]

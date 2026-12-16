@@ -7,7 +7,7 @@
 use acacia_ecs::World;
 use acacia_gpu::api::{BindGroupLayout, RenderPipeline, ShaderModuleDescriptor};
 use acacia_gpu::{GpuDevice, GpuError, StreamedBuffer, api::ShaderArtifactPackage};
-use acacia_render::feature::{PipelineSlot, RenderFeature};
+use acacia_render::feature::{PipelineSlot, AcaciaRenderFeature};
 use acacia_render::{RenderGraph, RenderTargetSettings};
 use acacia_rhi::{BufferUsages, TextureFormat};
 
@@ -86,7 +86,7 @@ impl Default for AntiAliasingFeature {
     }
 }
 
-impl RenderFeature for AntiAliasingFeature {
+impl AcaciaRenderFeature for AntiAliasingFeature {
     fn in_capture(&self) -> bool {
         false
     }

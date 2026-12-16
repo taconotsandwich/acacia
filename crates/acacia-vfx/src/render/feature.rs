@@ -4,7 +4,7 @@ use acacia_app::App;
 use acacia_ecs::Phase;
 use acacia_ecs::world::World;
 use acacia_gpu::TextureStore;
-use acacia_render::feature::{PipelineSlot, RenderFeature};
+use acacia_render::feature::{PipelineSlot, AcaciaRenderFeature};
 use acacia_render::graph::RenderGraph;
 use acacia_render::target_settings::RenderTargetSettings;
 
@@ -26,7 +26,7 @@ use super::view::VfxViewBuffer;
 // Render feature
 // ---------------------------------------------------------------------------
 
-/// The particle render feature. Registered into the active `RenderPipeline`
+/// The particle render feature. Registered into the active `AcaciaRenderPipeline`
 /// by `VfxRenderPlugin`. Adds the `vfx_billboard` pass which composites every
 /// emitter's billboards, ribbons and meshes, CPU and GPU, into the configured
 /// color target, each with its effect's blend mode, depth-tested against the
@@ -83,7 +83,7 @@ impl VfxBillboardFeature {
     }
 }
 
-impl RenderFeature for VfxBillboardFeature {
+impl AcaciaRenderFeature for VfxBillboardFeature {
     fn id(&self) -> &'static str {
         "acacia::vfx_billboard"
     }

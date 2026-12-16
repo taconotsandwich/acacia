@@ -27,7 +27,7 @@ pub(crate) const TRANSPARENT_COMPACTED_INSTANCES_BUFFER: &str = "transparent_com
 /// back to front on the GPU via `KeyedSort`.
 pub struct TransparentFeature;
 
-impl RenderFeature for TransparentFeature {
+impl AcaciaRenderFeature for TransparentFeature {
     fn id(&self) -> &'static str {
         "acacia::transparent"
     }

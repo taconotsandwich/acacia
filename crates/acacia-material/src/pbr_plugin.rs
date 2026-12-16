@@ -31,7 +31,7 @@ impl Plugin for PbrPlugin {
             "PrepareBakedIndirect",
             crate::baked_indirect::prepare,
         );
-        if let Some(pipeline) = app.world.get_resource_mut::<acacia_render::RenderPipeline>() {
+        if let Some(pipeline) = app.world.get_resource_mut::<acacia_render::AcaciaRenderPipeline>() {
             let index = pipeline.feature_index("acacia::light_clusters").unwrap_or(0);
             pipeline.insert_feature(index, Box::new(crate::ReflectionProbesFeature));
         }

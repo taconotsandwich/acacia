@@ -26,14 +26,14 @@ fn a_2d_only_project_without_post_keeps_its_background_as_its_sprite_colour() {
 #[test]
 fn a_no_post_scene_view_keeps_authored_renderer_flags_in_either_setup_order() {
     crate::initialize_editor_registry();
-    use acacia_render::config::{FeatureConfig, PipelineConfig};
+    use acacia_render::config::{AcaciaRenderFeatureConfig, AcaciaRendererConfig};
     let project = tempfile::tempdir().unwrap();
     write_manifest(project.path(), &["acacia-rendering2d"]);
-    let config = PipelineConfig {
+    let config = AcaciaRendererConfig {
         asset_type: Some("AcaciaRenderer2DAsset".into()),
         rendering_path: None,
         isometric_angle: Some(30.0),
-        features: vec![FeatureConfig {
+        features: vec![AcaciaRenderFeatureConfig {
             id: "acacia::sprites".into(),
             enabled: false,
             settings: acacia_binary::Table::new(),

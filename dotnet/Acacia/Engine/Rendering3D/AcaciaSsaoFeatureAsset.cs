@@ -3,7 +3,7 @@ using Acacia.Engine.Rendering;
 
 namespace Acacia.Engine.Rendering3D;
 
-public sealed class AcaciaSsaoFeatureAsset : AcaciaRendererFeature3DAsset
+public sealed class AcaciaSsaoFeatureAsset : AcaciaRenderFeature3DAsset
 {
     [SerializeField]
     [Group("SSAO")]

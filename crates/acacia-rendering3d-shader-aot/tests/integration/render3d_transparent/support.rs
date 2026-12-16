@@ -13,7 +13,7 @@ use acacia_material::{
 use acacia_mesh::Mesh;
 use acacia_mesh::primitives::cube_mesh;
 use acacia_render::camera::{CameraClearMode, CurrentRenderCamera, CurrentRenderView};
-use acacia_render::feature::RenderFeature;
+use acacia_render::feature::AcaciaRenderFeature;
 use acacia_render::graph::RenderGraph;
 use acacia_render::{FrameTarget, FrameTargetDescriptor, ScreenSize};
 use acacia_render3d::{

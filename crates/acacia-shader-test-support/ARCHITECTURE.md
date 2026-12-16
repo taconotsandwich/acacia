@@ -27,7 +27,7 @@ Package: `acacia-rendering`. Zone: dev.
 
 ## Key types
 
-- `ResolveFeature`: an empty `RenderFeature` that requests jitter, for
+- `ResolveFeature`: an empty `AcaciaRenderFeature` that requests jitter, for
   jittered-camera tests.
 
 ## Invariants and decisions

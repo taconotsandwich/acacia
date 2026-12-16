@@ -23,7 +23,7 @@ fn sprite_color_target_uses_hdr_format() {
         ldr_format: acacia_rhi::TextureFormat::Bgra8UnormSrgb,
         ..RenderTargetSettings::default()
     };
-    let mut pipeline = RenderPipeline::new();
+    let mut pipeline = AcaciaRenderPipeline::new();
     pipeline.add_feature(Box::new(SpritesFeature::with_target(SPRITE_COLOR_TARGET)));
     world.insert_resource(pipeline);
 
@@ -38,11 +38,11 @@ fn lazy_initialization_queries_the_sprite_target_only_during_rendering() {
     use std::sync::atomic::{AtomicBool, Ordering};
 
     use acacia_ecs::FrameExecution;
-    use acacia_render::{RenderFeature, RenderGraph};
+    use acacia_render::{AcaciaRenderFeature, RenderGraph};
 
     struct ObservedSpriteTarget(Arc<AtomicBool>);
 
-    impl RenderFeature for ObservedSpriteTarget {
+    impl AcaciaRenderFeature for ObservedSpriteTarget {
         fn id(&self) -> &'static str {
             "acacia::sprites"
         }
@@ -60,7 +60,7 @@ fn lazy_initialization_queries_the_sprite_target_only_during_rendering() {
     }
 
     let queried = Arc::new(AtomicBool::new(false));
-    let mut pipeline = RenderPipeline::new();
+    let mut pipeline = AcaciaRenderPipeline::new();
     pipeline.add_feature(Box::new(ObservedSpriteTarget(Arc::clone(&queried))));
     let mut app = App::new();
     app.world.insert_resource(pipeline);

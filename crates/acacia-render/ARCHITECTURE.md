@@ -1,7 +1,7 @@
 # acacia-render
 
 The dimension-neutral renderer: the per-frame render graph, the
-`RenderFeature` pipelines that fill it, the frame and output driver every
+`AcaciaRenderFeature` pipelines that fill it, the frame and output driver every
 2D and 3D render system runs through, and the camera, view, material and
 settings vocabulary the renderer crates share.
 
@@ -11,15 +11,15 @@ Package: `acacia-rendering`. Zone: runtime.
 
 - Owns `RenderGraph`: passes declared by the resources they read and
   write, compiled, allocated from the `acacia-gpu` pools and submitted.
-- Owns `RenderFeature`, `RenderPipeline`, `CameraRenderers`, authored
-  `PipelineConfig` and the constructor registry packages build through.
+- Owns `AcaciaRenderFeature`, `AcaciaRenderPipeline`, `CameraRenderers`, authored
+  `AcaciaRendererConfig` and the constructor registry packages build through.
 - Owns the frame driver (`drive_render_pipeline`): frame passes, one graph
   per camera output, view history, screen captures and render failures.
 - Owns shared GPU work: multisampled depth resolve, blur, colour-matrix
   and shadow filters, the device-ordered `KeyedSort`, and (`immediate`)
   gizmo draw features and the editor's selection outline.
 - No scene features: sprites, meshes, lighting, post and UI plug in
-  via `RenderFeature`, `RenderOutputPreparers`, `InterleavedCameraJobs`.
+  via `AcaciaRenderFeature`, `RenderOutputPreparers`, `InterleavedCameraJobs`.
 
 ## Layout
 
@@ -29,15 +29,15 @@ Package: `acacia-rendering`. Zone: runtime.
 | `compile`, `debug` | `CompiledGraph`: topological order, dead-pass elimination, read and orphan-writer checks, lifetimes, recording schedule, depth resolves; DOT export |
 | `execute`, `allocator`, `persistent_buffer` | Allocation (`ResourceAllocations`), pass recording (`src/execute/record.rs`) via `acacia_ecs::schedule::ReadyExecutor`, ordered submission, kept textures |
 | `timestamp_frame`, `gpu_profiler` | Per-pass GPU timestamps; `GpuProfiler` with `profiler-gpu` |
-| `feature`, `pipeline` | `RenderFeature`, `PipelineSlot`, `RenderingPath`, `PipelineWarmupError`; `RenderPipeline`, `CameraRenderers`, pipeline warm-up |
-| `config` | `PipelineConfig`, `RenderConfigError`, `FeatureSettingsError`, `RenderSettingError`, the authored feature catalog, `compile_authored_renderer`, merging, `RenderFeatureConstructorRegistry`, `apply_authored_pipeline`; `compile_project_renderers` and `ProjectRendererCompileError` with `authoring` |
+| `feature`, `pipeline` | `AcaciaRenderFeature`, `PipelineSlot`, `RenderingPath`, `PipelineWarmupError`; `AcaciaRenderPipeline`, `CameraRenderers`, pipeline warm-up |
+| `config` | `AcaciaRendererConfig`, `RenderConfigError`, `FeatureSettingsError`, `RenderSettingError`, the authored feature catalog, `compile_authored_renderer`, merging, `RenderFeatureConstructorRegistry`, `apply_authored_pipeline`; `compile_project_renderers` and `ProjectRendererCompileError` with `authoring` |
 | `driver`, `frame_passes`, `frame_target`, `frame_views` | `drive_render_pipeline`, `RenderPipelineFrame`, `RenderGraphExecuteError`, `RenderOutputDescriptor`, `PlannedOutput`; `FrameTarget`, `FrameTargetError`; `FrameRenderViews` |
 | `camera`, `camera_rect`, `camera_source`, `zones`, `screen`, `capabilities` | Camera viewports, targets and the current camera and view; `CameraSourceKind`; the output's zone query (`CurrentRenderZones`); `ScreenSize`; `MultiviewSupport` |
 | `view_history`, `jitter`, `motion`, `reactive`, `convergence` | What a view carries between frames; projection jitter; the motion and reactive textures; `RenderConvergence` |
 | `capture`, `scene_color`, `screen_capture` | `SCENE_COLOR_GRAPH_TEXTURE`, capture outputs, `ScreenCaptureRequests` |
 | `depth_resolve`, `filters`, `keyed_sort`, `immediate` | `DepthResolveGpu`; `FilterGpu`, `FilterGpuError` and pass helpers; `KeyedSort`, deterministic 1–4-word bitonic sort (`KeyedSortLayout`, `KeyedSortPass`); `ImmediateDepthFeature`, `ImmediateOverlayFeature`; `SelectionOutlineFeature`, which draws the `SelectionOutline` resource's shapes into a mask depth-tested against the scene, then rings the mask over the frame target (`src/immediate/outline.rs`, `shaders/render/selection_outline.wgsl`) |
 | `material`, `render_texture_asset`, `texture_upload` | Material shader and instance records, `MaterialPropertyValueError`, and loaders; `RenderTextureAsset`; mip-chain uploads |
-| `settings`, `target_settings`, `sort_layers`, `sort_key`, `environment_effects` | `RenderPipelineSettings`, `RenderTargetSettings`, `SortLayers`; the `u128` sprite sort key; `EnvironmentEffects` |
+| `settings`, `target_settings`, `sort_layers`, `sort_key`, `environment_effects` | `AcaciaRenderPipelineAsset`, `RenderTargetSettings`, `SortLayers`; the `u128` sprite sort key; `EnvironmentEffects` |
 | `shader_registry` | `VARIANT_SETS` and `SHARED_VARIANT_SETS`, with `shader-authoring` |
 | `src/script.rs` | Explicit opt-in script API re-exports |
 
@@ -45,9 +45,9 @@ Package: `acacia-rendering`. Zone: runtime.
 
 - `RenderGraph`: rebuilt for every output. A frame graph
   (`RenderGraph::frame_scoped`) has no output and keeps every pass.
-- `RenderFeature`: adds passes (`build`, `build_frame`), `requires` and
+- `AcaciaRenderFeature`: adds passes (`build`, `build_frame`), `requires` and
   `produces` slots, jitter, `reads_motion`, per-frame and on-demand flags.
-- `RenderPipeline`: live ordered features; `CameraRenderers` holds baked
+- `AcaciaRenderPipeline`: live ordered features; `CameraRenderers` holds baked
   and camera-kind pipelines; outputs pick renderer, else kind, else live.
 - `RenderPipelineFrame`: one frame of a render system; `render_output`
   draws one camera output.

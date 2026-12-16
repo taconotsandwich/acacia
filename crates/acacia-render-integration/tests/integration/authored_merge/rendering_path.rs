@@ -1,6 +1,6 @@
 //! An authored 3D renderer drawing with the rendering path it names.
 
-use acacia_render::RenderPipeline;
+use acacia_render::AcaciaRenderPipeline;
 use acacia_render::config::apply_authored_pipeline;
 
 use super::support::{config_from_toml, pipeline_ids, world_with_baseline};
@@ -8,7 +8,7 @@ use super::support::{config_from_toml, pipeline_ids, world_with_baseline};
 /// The ids of the features the world's pipeline draws with.
 fn enabled_ids(world: &acacia_ecs::World) -> Vec<&'static str> {
     world
-        .resource::<RenderPipeline>()
+        .resource::<AcaciaRenderPipeline>()
         .feature_info()
         .iter()
         .filter(|feature| feature.enabled)
@@ -102,7 +102,7 @@ fn a_renderer_without_the_light_clusters_reports_it_shades_every_light() {
     for path in 0..=2 {
         let mut world = world_with_baseline();
         world
-            .resource_mut::<RenderPipeline>()
+            .resource_mut::<AcaciaRenderPipeline>()
             .remove_feature("acacia::light_clusters");
         let config = config_from_toml(&format!(
             r#"type = "AcaciaRenderer3DAsset"

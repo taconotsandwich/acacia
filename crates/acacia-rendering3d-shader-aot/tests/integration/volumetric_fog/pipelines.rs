@@ -8,7 +8,7 @@ use acacia_ecs::Resource;
 use acacia_gpu::GpuDevice;
 use acacia_gpu::api::{
     BindGroupLayout, Buffer, ComputePipeline, ComputePipelineDescriptor, FragmentState, PipelineCompilationOptions,
-    PipelineLayoutDescriptor, RenderPipeline as GpuPipeline, RenderPipelineDescriptor, ShaderModuleDescriptor,
+    PipelineLayoutDescriptor, AcaciaRenderPipeline as GpuPipeline, RenderPipelineDescriptor, ShaderModuleDescriptor,
     VertexState,
 };
 use acacia_render::RenderTargetSettings;

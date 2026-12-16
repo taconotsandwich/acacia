@@ -10,7 +10,7 @@ use acacia_render::camera::{CurrentRenderCamera, CurrentRenderView};
 use acacia_render::feature::{PipelineSlot, RenderingPath};
 use acacia_render::motion::MOTION;
 use acacia_render::reactive::REACTIVE;
-use acacia_render::{CurrentViewHistory, RenderFeature, RenderGraph, RenderTargetSettings, ResourceSizing};
+use acacia_render::{CurrentViewHistory, AcaciaRenderFeature, RenderGraph, RenderTargetSettings, ResourceSizing};
 use acacia_render3d::{Camera3D, CameraEffects};
 use acacia_rhi::TextureFormat;
 use glam::Vec2;
@@ -186,7 +186,7 @@ fn motion_pipeline(
     cell.get_or_try_build(key, || gpu::Pipeline::build(gpu, package, kind, key))
 }
 
-impl RenderFeature for MotionBlurFeature {
+impl AcaciaRenderFeature for MotionBlurFeature {
     fn draws_in_output(&self, world: &World) -> bool {
         crate::camera_effect_availability::available_in_view(world)
     }

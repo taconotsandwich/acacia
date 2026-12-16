@@ -1,7 +1,7 @@
 use super::*;
 use acacia_app::App;
 use acacia_ecs::WorldTransform3D;
-use acacia_render::RenderPipeline;
+use acacia_render::AcaciaRenderPipeline;
 use glam::Vec3;
 
 #[test]
@@ -63,12 +63,12 @@ fn plugin_clears_stale_line_draws_when_ribbon_becomes_empty() {
 #[test]
 fn plugin_registers_render_feature_during_pre_render() {
     let mut app = App::new();
-    app.add_resource(RenderPipeline::new());
+    app.add_resource(AcaciaRenderPipeline::new());
     app.add_plugin(LinePlugin);
 
     app.update();
 
-    let pipeline = app.world.resource::<RenderPipeline>();
+    let pipeline = app.world.resource::<AcaciaRenderPipeline>();
     assert!(pipeline.has_feature(crate::LINE_RENDER_FEATURE_ID));
     assert!(app.world.get_resource::<LineRenderTarget>().is_some());
 }

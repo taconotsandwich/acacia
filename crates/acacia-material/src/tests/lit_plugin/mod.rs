@@ -2,7 +2,7 @@ use super::*;
 use acacia_ecs::{IntoSystem, System, World};
 use acacia_gpu::{FrameUploadBatch, GpuDevice};
 use acacia_light3d::{AtmosphereLight, DiscLight, RectLight};
-use acacia_render::RenderPipeline;
+use acacia_render::AcaciaRenderPipeline;
 use acacia_rhi::{BufferDescriptor, BufferUsages};
 use glam::{Quat, Vec2, Vec3};
 
@@ -93,7 +93,7 @@ fn prepare_lights_does_not_queue_unchanged_data_twice() {
 #[test]
 fn plugin_registers_prepare_lights_system() {
     let mut app = App::new();
-    app.add_resource(RenderPipeline::new());
+    app.add_resource(AcaciaRenderPipeline::new());
     app.add_plugin(LitPlugin);
     // Plugin build should not panic
 }

@@ -6,7 +6,7 @@ namespace Acacia.Engine.Rendering;
 public abstract partial class AcaciaRendererAsset
 {
     private static int FindFeatureIndex(
-        IReadOnlyList<(int Index, string AssetId, AcaciaRendererFeatureAsset Feature)> features,
+        IReadOnlyList<(int Index, string AssetId, AcaciaRenderFeatureAsset Feature)> features,
         AcaciaRenderFeatureId featureId
     )
     {
@@ -19,7 +19,7 @@ public abstract partial class AcaciaRendererAsset
     }
 
     private void ValidateFeatureDependencies(
-        IReadOnlyList<(int Index, string AssetId, AcaciaRendererFeatureAsset Feature)> features,
+        IReadOnlyList<(int Index, string AssetId, AcaciaRenderFeatureAsset Feature)> features,
         List<AcaciaRenderPipelineDiagnostic> diagnostics
     )
     {
@@ -38,7 +38,7 @@ public abstract partial class AcaciaRendererAsset
 
                 diagnostics.Add(
                     new AcaciaRenderPipelineDiagnostic(
-                        RenderPipelineDiagnosticSeverity.Error,
+                        AcaciaRenderPipelineDiagnosticSeverity.Error,
                         "ACRP109",
                         $"Feature '{feature.FeatureId}' requires missing slot '{FormatSlot(requiredSlot)}'."
                     )

@@ -3,7 +3,7 @@ using Acacia.Engine.Rendering;
 
 namespace Acacia.Engine.Rendering3D;
 
-public sealed class AcaciaContactShadowFeatureAsset : AcaciaRendererFeature3DAsset
+public sealed class AcaciaContactShadowFeatureAsset : AcaciaRenderFeature3DAsset
 {
     [SerializeField, Group("Contact Shadows"), InspectorName("Length"), InspectorOrder(10)]
     internal float length = 0.5f;

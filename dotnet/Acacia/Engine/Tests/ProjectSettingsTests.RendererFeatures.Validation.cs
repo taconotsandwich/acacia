@@ -196,9 +196,9 @@ public partial class ProjectSettingsTests
     }
 
     [Fact]
-    public void AcaciaRendererFeatureAssets_ExposeBuiltInFeatureIds()
+    public void AcaciaRenderFeatureAssets_ExposeBuiltInFeatureIds()
     {
-        AcaciaRendererFeatureAsset[] features =
+        AcaciaRenderFeatureAsset[] features =
         {
             new AcaciaShadowFeatureAsset(),
             new AcaciaOpaqueFeatureAsset(),
@@ -316,11 +316,11 @@ public partial class ProjectSettingsTests
         // resolves. Reflecting the classes (rather than listing them by hand)
         // also catches a newly added native-backed feature that forgets to
         // register on either side: whichever list drifts fails its test.
-        var featureBase = typeof(AcaciaRendererFeatureAsset);
+        var featureBase = typeof(AcaciaRenderFeatureAsset);
         var nativeBackedIds = featureBase
             .Assembly.GetTypes()
             .Where(type => type.IsClass && !type.IsAbstract && featureBase.IsAssignableFrom(type))
-            .Select(type => (AcaciaRendererFeatureAsset)Activator.CreateInstance(type, nonPublic: true)!)
+            .Select(type => (AcaciaRenderFeatureAsset)Activator.CreateInstance(type, nonPublic: true)!)
             .Where(feature => feature.IsNativeBacked)
             .Select(feature => feature.FeatureId.Value)
             .OrderBy(value => value, StringComparer.Ordinal)
@@ -528,7 +528,7 @@ public partial class ProjectSettingsTests
     }
 
     [Fact]
-    public void AcaciaRendererFeatureAsset_LoadsInheritedFields()
+    public void AcaciaRenderFeatureAsset_LoadsInheritedFields()
     {
         DataBridge.ClearCache();
         var id = AssetId.New();

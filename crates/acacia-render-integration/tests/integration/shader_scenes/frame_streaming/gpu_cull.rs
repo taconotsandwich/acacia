@@ -5,7 +5,7 @@ use acacia_gpu::test_helpers::try_init_gpu;
 use acacia_gpu::{GpuBindGroupId, GpuBufferId, GpuDevice, GpuTextureId};
 use acacia_material::opaque_batches::builder::{OpaqueSourceEntry, build_opaque_batch_plan};
 use acacia_material::opaque_batches::{AlphaVariant, BatchPipelineSpec, OpaqueBucket, OpaqueCompactionFeature};
-use acacia_render::feature::RenderFeature;
+use acacia_render::feature::AcaciaRenderFeature;
 use acacia_render::graph::RenderGraph;
 use acacia_render3d::gpu_cull::GpuCullFeature;
 use acacia_render3d::{InstanceBuffer, InstanceData, InstanceTable};
@@ -88,7 +88,7 @@ fn draw(
     gpu: &GpuDevice,
     frames: &mut Frames,
     world: &World,
-    feature: &dyn RenderFeature,
+    feature: &dyn AcaciaRenderFeature,
     outputs: (&str, &str),
     target: GpuTextureId,
 ) {
@@ -114,7 +114,7 @@ fn still_frames_write_no_cull_parameters() {
     let world = cull_world(&gpu, &mut frames);
     struct FeatureCase {
         name: &'static str,
-        feature: Box<dyn RenderFeature>,
+        feature: Box<dyn AcaciaRenderFeature>,
         outputs: (&'static str, &'static str),
         want: (u64, u64),
     }

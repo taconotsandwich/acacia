@@ -7,7 +7,7 @@ mod preparation;
 fn driver_noops_without_gpu() {
     let mut world = World::new();
     world.insert_resource(RenderGraph::new(64, 64));
-    world.insert_resource(RenderPipeline::new());
+    world.insert_resource(AcaciaRenderPipeline::new());
 
     render_pipeline_system(&mut world);
 
@@ -63,7 +63,7 @@ fn unit_render_scale_leaves_both_graph_extents_native() {
 
 struct PassFeature(&'static str);
 
-impl crate::feature::RenderFeature for PassFeature {
+impl crate::feature::AcaciaRenderFeature for PassFeature {
     fn id(&self) -> &'static str {
         self.0
     }
@@ -77,8 +77,8 @@ impl crate::feature::RenderFeature for PassFeature {
     }
 }
 
-fn pipeline_of(pass: &'static str) -> RenderPipeline {
-    let mut pipeline = RenderPipeline::new();
+fn pipeline_of(pass: &'static str) -> AcaciaRenderPipeline {
+    let mut pipeline = AcaciaRenderPipeline::new();
     pipeline.add_feature(Box::new(PassFeature(pass)));
     pipeline
 }
@@ -207,7 +207,7 @@ fn record_prepared_camera(world: &mut World) {
 /// Adds its pass only to the graph of an output prepared for its camera.
 struct PreparedFeature;
 
-impl crate::feature::RenderFeature for PreparedFeature {
+impl crate::feature::AcaciaRenderFeature for PreparedFeature {
     fn id(&self) -> &'static str {
         "prepared"
     }
@@ -229,7 +229,7 @@ fn each_output_is_prepared_for_its_camera_before_its_graph_is_built() {
     use crate::camera_source::CameraSourceKind;
 
     let mut world = World::new();
-    let mut pipeline = RenderPipeline::new();
+    let mut pipeline = AcaciaRenderPipeline::new();
     pipeline.add_feature(Box::new(PreparedFeature));
     world.insert_resource(pipeline);
     world.insert_resource(PreparedCameras::default());
@@ -286,7 +286,7 @@ struct OncePerFrameFeature {
     into_frame_target: bool,
 }
 
-impl crate::feature::RenderFeature for OncePerFrameFeature {
+impl crate::feature::AcaciaRenderFeature for OncePerFrameFeature {
     fn id(&self) -> &'static str {
         "once"
     }
@@ -417,7 +417,7 @@ fn a_split_frame_draws_its_once_per_frame_features_in_each_part() {
 /// into the frame target.
 struct SceneThenComposite;
 
-impl crate::feature::RenderFeature for SceneThenComposite {
+impl crate::feature::AcaciaRenderFeature for SceneThenComposite {
     fn id(&self) -> &'static str {
         "scene_then_composite"
     }
@@ -451,7 +451,7 @@ fn a_partial_viewport_keeps_the_target_but_clears_the_textures_its_graph_allocat
         a: 1.0,
     };
     let mut world = World::new();
-    let mut pipeline = RenderPipeline::new();
+    let mut pipeline = AcaciaRenderPipeline::new();
     pipeline.add_feature(Box::new(SceneThenComposite));
     world.insert_resource(pipeline);
     let mut graph = RenderGraph::new(64, 64);
@@ -506,7 +506,7 @@ fn dont_clear_loads_imported_output_but_initializes_its_scratch_attachments() {
     use acacia_rhi::{Color, LoadOp};
 
     let mut world = World::new();
-    let mut pipeline = RenderPipeline::new();
+    let mut pipeline = AcaciaRenderPipeline::new();
     pipeline.add_feature(Box::new(SceneThenComposite));
     world.insert_resource(pipeline);
     let mut graph = RenderGraph::new(64, 64);
@@ -624,7 +624,7 @@ struct ConditionalFeature {
     draws: bool,
 }
 
-impl crate::feature::RenderFeature for ConditionalFeature {
+impl crate::feature::AcaciaRenderFeature for ConditionalFeature {
     fn id(&self) -> &'static str {
         self.id
     }
@@ -654,7 +654,7 @@ fn feature_gated_output_preparers_run_only_when_their_feature_draws() {
     let target = frame_target();
     let settings = RenderTargetSettings::default();
 
-    let mut run_with_pipeline = |pipeline: RenderPipeline| {
+    let mut run_with_pipeline = |pipeline: AcaciaRenderPipeline| {
         world.insert_resource(pipeline);
         let mut graph = RenderGraph::new(64, 64);
         let mut frame = RenderPipelineFrame::begin(&mut world, &mut graph, &target, &settings);
@@ -664,7 +664,7 @@ fn feature_gated_output_preparers_run_only_when_their_feature_draws() {
 
     assert_eq!(run_with_pipeline(pipeline_of("other")), 0);
 
-    let mut disabled = RenderPipeline::new();
+    let mut disabled = AcaciaRenderPipeline::new();
     disabled.add_feature(Box::new(ConditionalFeature {
         id: "guarded",
         active: true,
@@ -673,7 +673,7 @@ fn feature_gated_output_preparers_run_only_when_their_feature_draws() {
     disabled.set_feature_enabled("guarded", false);
     assert_eq!(run_with_pipeline(disabled), 0);
 
-    let mut inactive = RenderPipeline::new();
+    let mut inactive = AcaciaRenderPipeline::new();
     inactive.add_feature(Box::new(ConditionalFeature {
         id: "guarded",
         active: false,
@@ -681,7 +681,7 @@ fn feature_gated_output_preparers_run_only_when_their_feature_draws() {
     }));
     assert_eq!(run_with_pipeline(inactive), 0);
 
-    let mut not_drawn = RenderPipeline::new();
+    let mut not_drawn = AcaciaRenderPipeline::new();
     not_drawn.add_feature(Box::new(ConditionalFeature {
         id: "guarded",
         active: true,
@@ -689,7 +689,7 @@ fn feature_gated_output_preparers_run_only_when_their_feature_draws() {
     }));
     assert_eq!(run_with_pipeline(not_drawn), 0);
 
-    let mut active_drawing = RenderPipeline::new();
+    let mut active_drawing = AcaciaRenderPipeline::new();
     active_drawing.add_feature(Box::new(ConditionalFeature {
         id: "guarded",
         active: true,

@@ -7,7 +7,7 @@ use acacia_gpu::api::{
     PipelineCompilationOptions, PipelineLayoutDescriptor, ShaderArtifactPackage, ShaderModuleDescriptor,
 };
 use acacia_gpu::{GpuDevice, GpuError};
-use acacia_render::feature::{PipelineSlot, RenderFeature};
+use acacia_render::feature::{PipelineSlot, AcaciaRenderFeature};
 use acacia_render::graph::RenderGraph;
 use acacia_rhi::{
     BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, TextureAspect, TextureSampleType,
@@ -71,7 +71,7 @@ fn build_depth_copy_pipeline(
 /// downstream effects (HiZ, SSAO, SSR) sample a float texture.
 pub struct DepthCopyFeature;
 
-impl RenderFeature for DepthCopyFeature {
+impl AcaciaRenderFeature for DepthCopyFeature {
     fn id(&self) -> &'static str {
         "acacia::depth_copy"
     }

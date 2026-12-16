@@ -302,7 +302,7 @@ fn build_draw_runs_splits_when_any_run_key_differs_and_clear_resets() {
 
 #[test]
 fn compaction_helpers_and_graph_feature_follow_batch_plan() {
-    use acacia_render::feature::RenderFeature;
+    use acacia_render::feature::AcaciaRenderFeature;
     use acacia_render::graph::RenderGraph;
 
     let empty = OpaqueBatches::empty();

@@ -64,7 +64,7 @@ public sealed class AcaciaRenderer3DAsset : AcaciaRendererAsset
         {
             diagnostics.Add(
                 new AcaciaRenderPipelineDiagnostic(
-                    RenderPipelineDiagnosticSeverity.Error,
+                    AcaciaRenderPipelineDiagnosticSeverity.Error,
                     "ACRP100",
                     $"Renderer rendering_path must be Forward, ForwardPlus, or Deferred; got {(int)rendering_path}."
                 )

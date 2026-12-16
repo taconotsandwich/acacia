@@ -16,7 +16,7 @@ Package: `acacia-rendering`. Zone: runtime.
   data, release) over `acacia-render`'s `ScreenCaptureRequests`.
 - Exports the live pipeline's feature list and switches, and
   `acacia_render_pipeline_apply_config`, which replaces the pipeline from
-  a baked binary `PipelineConfig`.
+  a baked binary `AcaciaRendererConfig`.
 - Exports `acacia_render_zones_get` for the output being drawn, and
   `acacia_graphics_snapshot`, the active backend and adapter as JSON.
 - Answers loaded-asset queries for `Texture` handles.

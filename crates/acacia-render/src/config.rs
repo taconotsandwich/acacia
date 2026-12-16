@@ -15,7 +15,7 @@ pub mod settings;
 mod validation;
 
 pub use catalog::{
-    AuthoredFeatureDescriptor, AuthoredFeatureDomain, RendererContext, authored_feature_catalog,
+    AuthoredFeatureDescriptor, AuthoredFeatureDomain, AcaciaRendererContext, authored_feature_catalog,
     authored_feature_descriptor, authored_feature_required_package,
 };
 pub use compiler::compile_authored_renderer;
@@ -37,12 +37,12 @@ pub use validation::{
 /// This is the engine-facing intermediate representation: the compiler
 /// ([`compile_authored_renderer`]) translates authored renderer/feature assets
 /// into it, and the managed full-replace path emits the same shape. Features are
-/// keyed by their engine `id` (the `RenderFeature::id`, e.g. `acacia::gbuffer`),
+/// keyed by their engine `id` (the `AcaciaRenderFeature::id`, e.g. `acacia::gbuffer`),
 /// not by the authored asset type; the catalog performs that translation so the
 /// applied config speaks a single vocabulary.
 #[derive(Debug, Clone, Deserialize)]
 #[cfg_attr(any(feature = "authoring", test), derive(Serialize))]
-pub struct PipelineConfig {
+pub struct AcaciaRendererConfig {
     #[serde(rename = "type", default)]
     pub asset_type: Option<String>,
     /// Authored 3D rendering path, a [`RenderingPath`](crate::RenderingPath)
@@ -55,7 +55,7 @@ pub struct PipelineConfig {
     #[serde(default)]
     pub isometric_angle: Option<f32>,
     #[serde(default)]
-    pub features: Vec<FeatureConfig>,
+    pub features: Vec<AcaciaRenderFeatureConfig>,
 }
 
 /// Supported HDR scene color target formats for project render target settings.
@@ -196,12 +196,12 @@ pub struct RenderTargetConfig {
 
 /// Configuration for a single feature in the compiled pipeline.
 ///
-/// `id` is the engine feature id (`RenderFeature::id`). The on-disk key is `id`;
+/// `id` is the engine feature id (`AcaciaRenderFeature::id`). The on-disk key is `id`;
 /// the managed `ToPipelineConfigPayload` emits `["id"] = feature.Id.Value` to
 /// match.
 #[derive(Debug, Clone, Deserialize)]
 #[cfg_attr(any(feature = "authoring", test), derive(Serialize))]
-pub struct FeatureConfig {
+pub struct AcaciaRenderFeatureConfig {
     pub id: String,
     #[serde(default = "default_enabled")]
     pub enabled: bool,
@@ -213,7 +213,7 @@ fn default_enabled() -> bool {
     true
 }
 
-impl PipelineConfig {
+impl AcaciaRendererConfig {
     /// Decode a baked binary-value pipeline configuration.
     pub fn from_binary(bytes: &[u8]) -> Result<Self, RenderConfigError> {
         let value = acacia_binary::binary_value::decode(bytes)?;
@@ -227,7 +227,7 @@ impl PipelineConfig {
         Ok(acacia_binary::binary_value::encode(&value)?)
     }
 
-    /// Parse a `PipelineConfig` from a TOML string.
+    /// Parse a `AcaciaRendererConfig` from a TOML string.
     #[cfg(any(feature = "authoring", test))]
     pub fn from_toml(toml_str: &str) -> Result<Self, toml::de::Error> {
         toml::from_str(toml_str)

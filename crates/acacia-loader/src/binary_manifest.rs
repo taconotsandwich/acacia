@@ -117,7 +117,7 @@ pub struct RendererManifest {
     pub default_camera2d: Option<AssetId>,
 }
 
-/// One renderer asset, compiled to a binary `acacia_render::PipelineConfig`
+/// One renderer asset, compiled to a binary `acacia_render::AcaciaRendererConfig`
 /// payload at build time.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BakedRenderer {

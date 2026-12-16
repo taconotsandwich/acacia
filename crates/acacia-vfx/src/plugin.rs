@@ -28,7 +28,7 @@
 use acacia_app::{App, Plugin};
 use acacia_ecs::Phase;
 use acacia_loader::AssetServer;
-use acacia_render::RenderPipeline;
+use acacia_render::AcaciaRenderPipeline;
 
 use crate::budget::VfxBudget;
 use crate::render::feature::{VfxBillboardFeature, register_vfx_render_systems};
@@ -122,10 +122,10 @@ impl Plugin for VfxPlugin {
 ///
 /// Mirrors `acacia_render2d::RenderPlugin2D`: it adds
 /// the particle render feature to the active
-/// [`RenderPipeline`] resource (if present) and registers the lazy-init + per-
+/// [`AcaciaRenderPipeline`] resource (if present) and registers the lazy-init + per-
 /// frame prep systems that build the cached GPU resources, view uniform, and
 /// per-emitter instance buffers. All of these are no-ops when their
-/// prerequisites are missing (no `RenderPipeline`, no `GpuDevice`), so the
+/// prerequisites are missing (no `AcaciaRenderPipeline`, no `GpuDevice`), so the
 /// plugin is safe to bundle into headless / server builds unconditionally.
 ///
 /// Kept separate from [`VfxPlugin`] (the data + simulation foundation) so a
@@ -156,10 +156,10 @@ impl Plugin for VfxRenderPlugin {
         let billboard = VfxBillboardFeature::new();
         let billboard_target = billboard.target().to_string();
         app.add_resource(VfxBillboardTarget::new(billboard_target));
-        if let Some(pipeline) = app.world.get_resource_mut::<RenderPipeline>() {
+        if let Some(pipeline) = app.world.get_resource_mut::<AcaciaRenderPipeline>() {
             pipeline.add_feature(Box::new(billboard));
         } else {
-            tracing::warn!("VfxRenderPlugin: RenderPipeline resource missing; vfx render feature not registered");
+            tracing::warn!("VfxRenderPlugin: AcaciaRenderPipeline resource missing; vfx render feature not registered");
         }
         if app.world.get_resource::<acacia_render::CameraRenderers>().is_none() {
             app.add_resource(acacia_render::CameraRenderers::default());
@@ -172,8 +172,8 @@ impl Plugin for VfxRenderPlugin {
     }
 }
 
-fn insert_camera2d_vfx(pipeline: &mut RenderPipeline) {
-    use acacia_render::RenderFeature;
+fn insert_camera2d_vfx(pipeline: &mut AcaciaRenderPipeline) {
+    use acacia_render::AcaciaRenderFeature;
     let feature = VfxBillboardFeature::new();
     if !pipeline.has_feature(feature.id()) {
         pipeline.add_feature(Box::new(feature));

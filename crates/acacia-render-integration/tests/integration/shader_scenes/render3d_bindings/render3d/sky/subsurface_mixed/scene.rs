@@ -11,7 +11,7 @@ use acacia_material::{
     SubsurfaceFeature,
 };
 use acacia_mesh::primitives::cube_mesh;
-use acacia_render::{RenderPipeline, RenderingPath};
+use acacia_render::{AcaciaRenderPipeline, RenderingPath};
 use acacia_render3d::{MaterialId, MeshFilter, MeshRenderer};
 use acacia_shader::ShaderLibrary;
 use glam::{Quat, Vec3};
@@ -141,7 +141,7 @@ fn setup(app: &mut App, row: Row, state: u32) {
     } else {
         spawn(app, back, Vec3::new(0.0, 0.0, 4.5), Vec3::new(3.5, 3.5, 0.2), 0.0);
     }
-    let pipeline = app.world.resource_mut::<RenderPipeline>();
+    let pipeline = app.world.resource_mut::<AcaciaRenderPipeline>();
     pipeline.shape_for(Some(RenderingPath::Deferred));
     if state == 2 {
         acacia_render::config::insert_feature_in_canonical_order(pipeline, Box::new(SubsurfaceFeature::new()));

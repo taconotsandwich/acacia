@@ -67,7 +67,7 @@ pub(crate) struct RuntimeConfig {
     #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
     pub(crate) native_plugins: std::collections::HashMap<String, String>,
     /// The project's camera renderers, compiled at build time to binary
-    /// `acacia_render::PipelineConfig` payloads, with a default per camera
+    /// `acacia_render::AcaciaRendererConfig` payloads, with a default per camera
     /// kind. Applied once at boot by `apply_project_renderer_merge`; only
     /// render-capable builds read it.
     #[cfg_attr(any(not(feature = "acacia-rendering"), feature = "server"), allow(dead_code))]

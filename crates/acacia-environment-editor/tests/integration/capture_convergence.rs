@@ -1,7 +1,7 @@
 use std::time::Duration;
 
 use acacia_editor::viewport::ViewportSurfaceKind;
-use acacia_render::RenderPipeline;
+use acacia_render::AcaciaRenderPipeline;
 use acacia_rendering_editor::viewport::ViewportRenderer;
 
 #[test]
@@ -11,7 +11,7 @@ fn moving_cloud_capture_finishes_history_while_interactive_animation_stays_live(
         return;
     };
     let mut renderer = ViewportRenderer::new_with_gpu(64, 32, gpu);
-    let pipeline = renderer.app.world.resource_mut::<RenderPipeline>();
+    let pipeline = renderer.app.world.resource_mut::<AcaciaRenderPipeline>();
     let sky = pipeline.feature_index("acacia::sky").unwrap();
     assert!(pipeline.remove_feature("acacia::sky"));
     pipeline.insert_feature(

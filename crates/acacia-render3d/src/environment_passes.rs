@@ -94,14 +94,14 @@ pub trait EnvironmentPassBuilder: Send + Sync + 'static {
     fn prepare_frame(&self, world: &mut World) -> Result<(), EnvironmentPrepareError>;
 
     /// Add the passes the frame's outputs share to the frame graph. See
-    /// [`RenderFeature::build_frame`](acacia_render::RenderFeature::build_frame).
+    /// [`AcaciaRenderFeature::build_frame`](acacia_render::AcaciaRenderFeature::build_frame).
     /// `update` is when the pipeline drawing the sky wants the environment
     /// its scene is lit by captured again.
     fn build_frame(&self, graph: &mut RenderGraph, world: &World, update: SkyEnvironmentUpdate);
 
     /// Add the passes of the view being rendered, which draws a sky, to its
     /// graph, before the sky feature's own. See
-    /// [`RenderFeature::build`](acacia_render::RenderFeature::build).
+    /// [`AcaciaRenderFeature::build`](acacia_render::AcaciaRenderFeature::build).
     fn build_view(&self, graph: &mut RenderGraph, world: &World);
 
     /// Build this view's finite-distance atmosphere radiance and RGB

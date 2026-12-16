@@ -167,7 +167,7 @@ fn set_no_world_returns_internal_error() {
 #[test]
 fn apply_config_preserves_plugin_features_with_enabled_state() {
     let mut world = World::new();
-    let mut pipeline = RenderPipeline::new();
+    let mut pipeline = AcaciaRenderPipeline::new();
     // Plugin-registered features the config vocabulary cannot express
     // (registered the way TerrainRenderPlugin3D does), interleaved with a
     // config-expressible feature that the apply must replace, not double.

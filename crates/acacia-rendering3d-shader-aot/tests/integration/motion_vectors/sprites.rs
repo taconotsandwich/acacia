@@ -77,7 +77,7 @@ fn world_sprites_write_motion_with_their_coverage_and_view_history() {
             app.world.add_component(light, acacia_light2d::AmbientLight::default());
         }
         acacia_render::config::insert_feature_in_canonical_order(
-            app.world.resource_mut::<RenderPipeline>(),
+            app.world.resource_mut::<AcaciaRenderPipeline>(),
             Box::new(acacia_post::TemporalAaFeature::new()),
         );
         app.world

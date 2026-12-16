@@ -10,7 +10,7 @@ use crate::camera::{
     CameraClearMode, CurrentRenderCamera, CurrentRenderCameraOutput, CurrentRenderView, RenderViewSpace,
 };
 use crate::debug::compiled_pass_names;
-use crate::feature::RenderFeature;
+use crate::feature::AcaciaRenderFeature;
 use crate::graph::RenderGraph;
 use crate::plugin::RenderCorePlugin;
 use crate::reactive::REACTIVE;

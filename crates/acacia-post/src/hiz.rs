@@ -8,7 +8,7 @@ use acacia_gpu::api::{
     PipelineLayoutDescriptor, ShaderModuleDescriptor,
 };
 use acacia_gpu::{GpuDevice, GpuError, StreamedBuffers, api::ShaderArtifactPackage};
-use acacia_render::feature::{PipelineSlot, RenderFeature, RenderingPath, RenderingPaths};
+use acacia_render::feature::{PipelineSlot, AcaciaRenderFeature, RenderingPath, RenderingPaths};
 use acacia_render::graph::RenderGraph;
 use acacia_rhi::{
     BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BufferBindingType, TextureSampleType,
@@ -111,7 +111,7 @@ impl Default for HiZBuildFeature {
     }
 }
 
-impl RenderFeature for HiZBuildFeature {
+impl AcaciaRenderFeature for HiZBuildFeature {
     fn in_capture(&self) -> bool {
         false
     }

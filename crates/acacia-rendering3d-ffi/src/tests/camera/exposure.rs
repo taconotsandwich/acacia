@@ -156,9 +156,9 @@
 
             // The project default makes it Automatic, at what it adapted to.
             scope.with_mut(|world| {
-                world.insert_resource(acacia_render::RenderPipelineSettings {
+                world.insert_resource(acacia_render::AcaciaRenderPipelineAsset {
                     default_camera3d_exposure_mode: acacia_render::camera::ExposureMode::Automatic,
-                    ..acacia_render::RenderPipelineSettings::default()
+                    ..acacia_render::AcaciaRenderPipelineAsset::default()
                 });
             });
             let mut adapted = acacia_render3d::AutomaticExposure::default();

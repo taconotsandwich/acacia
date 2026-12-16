@@ -4,7 +4,7 @@ use crate::LitPlugin;
 #[test]
 fn plugin_registers_resources_and_features() {
     let mut app = App::new();
-    app.add_resource(RenderPipeline::new());
+    app.add_resource(AcaciaRenderPipeline::new());
     app.add_plugin(UnlitPlugin);
 
     // Resources exist
@@ -15,7 +15,7 @@ fn plugin_registers_resources_and_features() {
     let _ = app.world.resource::<IndirectDrawBuffer>();
     let _ = app.world.resource::<DrawLists>();
 
-    let pipeline = app.world.resource::<RenderPipeline>();
+    let pipeline = app.world.resource::<AcaciaRenderPipeline>();
     assert!(pipeline.validate().is_ok());
 
     // The transparent forward pass must be registered (alpha-blend draws are
@@ -93,7 +93,7 @@ fn plugin_shapes_deferred_split_and_forward_hiz_by_path() {
     use acacia_render::feature::RenderingPath;
 
     let mut app = App::new();
-    app.add_resource(RenderPipeline::new());
+    app.add_resource(AcaciaRenderPipeline::new());
     app.add_plugin(UnlitPlugin);
     app.add_plugin(crate::AdvancedRenderingPlugin::with_config(
         crate::AdvancedRenderingConfig {
@@ -103,7 +103,7 @@ fn plugin_shapes_deferred_split_and_forward_hiz_by_path() {
     ));
 
     let drawn_ids = |app: &mut App, path: RenderingPath| -> Vec<&'static str> {
-        let pipeline = app.world.resource_mut::<RenderPipeline>();
+        let pipeline = app.world.resource_mut::<AcaciaRenderPipeline>();
         pipeline.shape_for(Some(path));
         assert!(pipeline.validate().is_ok());
         pipeline
@@ -142,7 +142,7 @@ fn render_plugins_update_without_gpu_resources() {
 #[test]
 fn unlit_plugin_tolerates_partial_gpu_resources() {
     let mut app = App::new();
-    app.add_resource(RenderPipeline::new());
+    app.add_resource(AcaciaRenderPipeline::new());
     app.add_resource(BufferStore::new());
 
     app.add_plugin(UnlitPlugin);

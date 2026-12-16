@@ -5,7 +5,7 @@ use crate::pbr::{PbrPass, PbrVariantKey};
 /// the gbuffer for later lighting.
 pub struct GBufferFeature;
 
-impl RenderFeature for GBufferFeature {
+impl AcaciaRenderFeature for GBufferFeature {
     fn id(&self) -> &'static str {
         "acacia::gbuffer"
     }

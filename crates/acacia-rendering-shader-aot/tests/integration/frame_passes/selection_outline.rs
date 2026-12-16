@@ -11,7 +11,7 @@ use acacia_gpu::{BindGroupStore, BufferPool, BufferStore, PipelineCache, Sampler
 use acacia_render::shader_registry::VARIANT_SETS;
 use acacia_render::{
     CurrentRenderView, FRAME_TARGET_GRAPH_OUTPUT, OutlineKind, OutlineShape, OutlineStyle, RenderCorePlugin,
-    RenderFeature, RenderGraph, RenderTargetSettings, RenderViewSpace, SelectionOutline, SelectionOutlineFeature,
+    AcaciaRenderFeature, RenderGraph, RenderTargetSettings, RenderViewSpace, SelectionOutline, SelectionOutlineFeature,
 };
 use acacia_rhi::{
     BufferDataLayout, Extent3d, Origin3d, TextureAspect, TextureDescriptor, TextureDimension, TextureFormat,

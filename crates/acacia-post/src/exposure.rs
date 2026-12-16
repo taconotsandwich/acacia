@@ -25,7 +25,7 @@ use acacia_gpu::api::{
 };
 use acacia_gpu::{GpuDevice, GpuError};
 use acacia_render::camera::{CurrentRenderCamera, CurrentRenderCameraOutput, ExposureMode};
-use acacia_render::feature::{PipelineSlot, RenderFeature};
+use acacia_render::feature::{PipelineSlot, AcaciaRenderFeature};
 use acacia_render::{CurrentViewHistory, RenderGraph, ViewHistoryStore, ViewKey};
 use acacia_render3d::{Camera3D, ExposureMetering, adapt_automatic_exposure, camera_3d_exposure_mode};
 use acacia_rhi::{BufferUsages, SubmissionId};
@@ -237,7 +237,7 @@ fn exposure_is_adapting(exposure: acacia_render3d::CameraExposure, luminance: f3
     speed.is_finite() && speed > 0.0 && (target - exposure.ev100).abs() > BIN_STOPS * 0.5
 }
 
-impl RenderFeature for ExposureMeterFeature {
+impl AcaciaRenderFeature for ExposureMeterFeature {
     fn in_capture(&self) -> bool {
         false
     }

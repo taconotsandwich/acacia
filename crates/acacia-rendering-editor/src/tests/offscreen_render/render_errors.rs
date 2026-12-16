@@ -11,7 +11,7 @@ struct FrameOutcomeFeature {
     orphan: bool,
 }
 
-impl acacia_render::RenderFeature for FrameOutcomeFeature {
+impl acacia_render::AcaciaRenderFeature for FrameOutcomeFeature {
     fn id(&self) -> &'static str {
         "fixture::frame_outcome"
     }
@@ -77,7 +77,7 @@ fn rendering_errors_fail_the_frame_request_and_a_later_frame_can_recover() {
         (true, false),
         (false, false),
     ] {
-        let mut pipeline = acacia_render::RenderPipeline::new();
+        let mut pipeline = acacia_render::AcaciaRenderPipeline::new();
         pipeline.add_feature(Box::new(FrameOutcomeFeature { invalid, orphan }));
         app.add_resource(pipeline);
         let result = settle(&mut app);
@@ -111,14 +111,14 @@ fn a_successful_output_does_not_hide_another_outputs_render_error() {
     let mut app = frame_outcome_app(&gpu);
     let invalid = acacia_core::AssetId::new();
     let mut renderers = acacia_render::CameraRenderers::default();
-    let mut bad = acacia_render::RenderPipeline::new();
+    let mut bad = acacia_render::AcaciaRenderPipeline::new();
     bad.add_feature(Box::new(FrameOutcomeFeature {
         invalid: true,
         orphan: false,
     }));
     renderers.insert(invalid, bad);
     app.add_resource(renderers);
-    let mut valid = acacia_render::RenderPipeline::new();
+    let mut valid = acacia_render::AcaciaRenderPipeline::new();
     valid.add_feature(Box::new(FrameOutcomeFeature {
         invalid: false,
         orphan: false,
@@ -182,7 +182,7 @@ fn a_failed_frame_is_not_published_or_saved_and_the_next_frame_can_recover() {
     };
     present::open(&mut app.world, &target, &mut None).unwrap();
     for (index, invalid, orphan) in [(0, false, false), (1, true, false), (2, false, true), (3, false, false)] {
-        let mut pipeline = acacia_render::RenderPipeline::new();
+        let mut pipeline = acacia_render::AcaciaRenderPipeline::new();
         pipeline.add_feature(Box::new(FrameOutcomeFeature { invalid, orphan }));
         app.add_resource(pipeline);
         app.update();
@@ -209,7 +209,7 @@ fn an_empty_pipeline_renders_a_cleared_frame_before_capture() {
         return;
     };
     let mut app = frame_outcome_app(&gpu);
-    app.add_resource(acacia_render::RenderPipeline::new());
+    app.add_resource(acacia_render::AcaciaRenderPipeline::new());
     app.add_exclusive_system(acacia_ecs::Phase::Render, acacia_render::render_pipeline_system);
     let target = app.world.resource::<FrameTarget>().clone();
     {

@@ -1,5 +1,5 @@
 //! The frame graph: the passes of a frame that come before all of its
-//! outputs, built from [`RenderFeature::build_frame`](crate::RenderFeature::build_frame).
+//! outputs, built from [`AcaciaRenderFeature::build_frame`](crate::AcaciaRenderFeature::build_frame).
 
 use acacia_ecs::{Resource, World};
 
@@ -7,7 +7,7 @@ use crate::camera::CameraViewport;
 use crate::driver::{configure_graph_extents, execute_graph};
 use crate::frame_target::FrameTarget;
 use crate::graph::RenderGraph;
-use crate::pipeline::{CameraRenderers, RenderPipeline};
+use crate::pipeline::{CameraRenderers, AcaciaRenderPipeline};
 use crate::target_settings::RenderTargetSettings;
 
 /// The frame graph, kept from one frame to the next so its compiled form
@@ -29,7 +29,7 @@ impl FrameRenderGraph {
     }
 }
 
-fn for_each_frame_pipeline(world: &World, live: &RenderPipeline, mut visit: impl FnMut(&RenderPipeline)) {
+fn for_each_frame_pipeline(world: &World, live: &AcaciaRenderPipeline, mut visit: impl FnMut(&AcaciaRenderPipeline)) {
     visit(live);
     if let Some(renderers) = world.get_resource::<CameraRenderers>() {
         for pipeline in renderers.pipelines() {
@@ -41,7 +41,7 @@ fn for_each_frame_pipeline(world: &World, live: &RenderPipeline, mut visit: impl
 /// Whether the same live, authored or camera-kind traversal will build this
 /// frame feature. Capture/output filters do not suppress shared frame work.
 pub fn frame_schedules_feature(world: &World, id: &str) -> bool {
-    let Some(live) = world.get_resource::<RenderPipeline>() else {
+    let Some(live) = world.get_resource::<AcaciaRenderPipeline>() else {
         return false;
     };
     let mut scheduled = false;
@@ -67,7 +67,7 @@ pub(crate) fn run_frame_passes(world: &mut World, frame_target: &FrameTarget, ta
     {
         let world: &World = world;
         let mut built = Vec::new();
-        let live = world.resource::<RenderPipeline>();
+        let live = world.resource::<AcaciaRenderPipeline>();
         for_each_frame_pipeline(world, &live, |pipeline| {
             pipeline.build_frame_graph(graph, world, &mut built);
         });

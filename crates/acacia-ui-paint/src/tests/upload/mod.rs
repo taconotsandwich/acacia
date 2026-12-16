@@ -343,8 +343,8 @@ fn a_ui_drawn_only_into_a_missing_frame_target_has_nothing_to_upload() {
     assert_eq!(ui_pipeline_target_formats(&world, ldr), None);
 }
 
-fn pipeline_of(feature: Box<dyn acacia_render::RenderFeature>) -> acacia_render::RenderPipeline {
-    let mut pipeline = acacia_render::RenderPipeline::new();
+fn pipeline_of(feature: Box<dyn acacia_render::AcaciaRenderFeature>) -> acacia_render::AcaciaRenderPipeline {
+    let mut pipeline = acacia_render::AcaciaRenderPipeline::new();
     pipeline.add_feature(feature);
     pipeline
 }

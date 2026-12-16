@@ -1,7 +1,7 @@
 #nullable enable
 namespace Acacia.Engine.Rendering;
 
-public sealed class AcaciaAntiAliasingFeatureAsset : AcaciaRendererFeatureAsset
+public sealed class AcaciaAntiAliasingFeatureAsset : AcaciaRenderFeatureAsset
 {
     [SerializeField]
     [Group("Anti-Aliasing")]

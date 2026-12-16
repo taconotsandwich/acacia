@@ -6,7 +6,7 @@ use acacia_core::Aabb2D;
 use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_ecs::{Phase, World};
 use acacia_gpu::GpuDevice;
-use acacia_render::{CameraClearMode, RenderOutputDescriptor, RenderPipeline, drive_render_pipeline};
+use acacia_render::{CameraClearMode, RenderOutputDescriptor, AcaciaRenderPipeline, drive_render_pipeline};
 use acacia_render2d::{Sprite, SpriteRenderer};
 use acacia_rhi::TextureFormat;
 use acacia_shader_groups::CrateRegistry;
@@ -35,7 +35,7 @@ fn post_chain_app(gpu: &GpuDevice) -> App {
         .collect();
     // The 2D-only runtime installs the chain before the 2D plugins, which
     // place the layer ahead of the tone map.
-    let mut pipeline = RenderPipeline::new();
+    let mut pipeline = AcaciaRenderPipeline::new();
     pipeline.add_feature(Box::new(acacia_post::TonemapFeature::new()));
     pipeline.add_feature(Box::new(acacia_post::CompositeFeature));
     let mut app = render2d_app(gpu, &registries, pipeline);
@@ -162,7 +162,7 @@ fn a_2d_layer_drawn_into_hdr_keeps_its_colours_at_the_outputs_exposure() {
 
 pub(super) struct CompositeLdrInput(pub(super) acacia_gpu::GpuTextureId);
 
-impl acacia_render::RenderFeature for CompositeLdrInput {
+impl acacia_render::AcaciaRenderFeature for CompositeLdrInput {
     fn id(&self) -> &'static str {
         "fixture::composite_ldr_input"
     }
@@ -196,10 +196,10 @@ fn composite_keeps_the_ldr_colour_in_every_frame_output_format() {
         TextureFormat::Rgba8Unorm,
         TextureFormat::Bgra8Unorm,
     ] {
-        let mut app = super::super::render2d_frame::render2d_resources(&gpu, &registries, RenderPipeline::new());
+        let mut app = super::super::render2d_frame::render2d_resources(&gpu, &registries, AcaciaRenderPipeline::new());
         let image = atlas(&mut app, &gpu, [GREY, GREY, GREY, 255]);
         let ldr = image.get().unwrap().gpu_texture.unwrap();
-        let mut pipeline = RenderPipeline::new();
+        let mut pipeline = AcaciaRenderPipeline::new();
         pipeline.add_feature(Box::new(CompositeLdrInput(ldr)));
         pipeline.add_feature(Box::new(acacia_post::CompositeFeature));
         app.add_resource(pipeline);

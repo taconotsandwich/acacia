@@ -12,7 +12,7 @@ use acacia_gpu::{
 };
 #[cfg(feature = "acacia-animation3d")]
 use acacia_mesh::{Mesh, SURFACE_VERTEX_STRIDE, SurfaceVertex};
-use acacia_render::{RenderFeature, RenderGraph};
+use acacia_render::{AcaciaRenderFeature, RenderGraph};
 #[cfg(feature = "acacia-animation3d")]
 use acacia_render3d::{MorphTargetSet, MorphWeight, SkinnedMeshRenderer};
 use acacia_render3d::{

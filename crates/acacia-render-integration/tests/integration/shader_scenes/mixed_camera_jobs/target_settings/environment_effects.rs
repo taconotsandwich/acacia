@@ -11,7 +11,7 @@ fn camera_effects_stay_in_their_own_jobs(gpu: &GpuDevice) {
 fn check_camera_effects(gpu: &GpuDevice, path: Option<RenderingPath>) {
     let (mut app, target, left, _) = world_space_app(gpu, 1, unlit_blue(), RED_SKY);
     if let Some(path) = path {
-        app.world.resource_mut::<RenderPipeline>().shape_for(Some(path));
+        app.world.resource_mut::<AcaciaRenderPipeline>().shape_for(Some(path));
     }
     let mut right_camera = {
         let camera = app.world.get_component_mut::<Camera3D>(left).unwrap();
@@ -38,13 +38,13 @@ fn check_camera_effects(gpu: &GpuDevice, path: Option<RenderingPath>) {
 
     for samples in [1, 4] {
         for scale in [1.0, 0.75] {
-            let settings = RenderPipelineSettings {
+            let settings = AcaciaRenderPipelineAsset {
                 render_target: RenderTargetConfig {
                     sample_count: Some(samples),
                     render_scale: Some(scale),
                     ..RenderTargetConfig::default()
                 },
-                ..RenderPipelineSettings::default()
+                ..AcaciaRenderPipelineAsset::default()
             };
             let apply = settings.prepare_apply(&app.world).unwrap();
             apply(&mut app.world);

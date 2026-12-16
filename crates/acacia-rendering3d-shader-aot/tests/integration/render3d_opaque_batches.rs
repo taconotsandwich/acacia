@@ -15,9 +15,9 @@ use acacia_material::{
 };
 use acacia_mesh::{Mesh, SURFACE_VERTEX_STRIDE};
 use acacia_render::camera::CameraClearMode;
-use acacia_render::feature::RenderFeature;
+use acacia_render::feature::AcaciaRenderFeature;
 use acacia_render::material::{MaterialBlendMode, MaterialCullMode, MaterialPass, MaterialPassPhase, MaterialShader};
-use acacia_render::{FrameTarget, FrameTargetDescriptor, RenderPipeline, ScreenSize};
+use acacia_render::{FrameTarget, FrameTargetDescriptor, AcaciaRenderPipeline, ScreenSize};
 use acacia_render3d::{
     Camera3D, DrawIndexedIndirectArgs, InstanceData, InstanceRange, InstanceTable, LodCrossfade, LodIndex, MaterialId,
     MeshFilter, MeshRenderer, MeshVertexOverrideStore, Projection, RenderPlugin3D, StaticInstanceBatch,
@@ -355,7 +355,7 @@ fn setup_opaque_scene(gpu: &GpuDevice) -> OpaqueScene {
     });
     assert!(
         app.world
-            .resource_mut::<RenderPipeline>()
+            .resource_mut::<AcaciaRenderPipeline>()
             .remove_feature("acacia::temporal_anti_aliasing")
     );
     app.world.register_component::<WorldTransform3D>("WorldTransform3D");
@@ -794,7 +794,7 @@ fn opaque_paths_pixel_parity_between_batched_and_direct_reference() {
         direct_scene
             .app
             .world
-            .resource_mut::<RenderPipeline>()
+            .resource_mut::<AcaciaRenderPipeline>()
             .remove_feature("acacia::opaque_compaction")
     );
     let direct_pixels = render_target_pixels(&mut direct_scene);

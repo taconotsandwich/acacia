@@ -1,6 +1,6 @@
 use acacia_ecs::world::World;
 use acacia_render::camera_pass_rect;
-use acacia_render::feature::{PipelineSlot, RenderFeature};
+use acacia_render::feature::{PipelineSlot, AcaciaRenderFeature};
 use acacia_render::graph::RenderGraph;
 #[cfg(feature = "ui-integration")]
 use acacia_render::sort_key::MAX_ATLAS_INDEX;
@@ -214,7 +214,7 @@ fn collect_non_sprite_draws(world: &World, contributes: bool, world_ui_keys: &[u
     ordered
 }
 
-impl RenderFeature for SpritesFeature {
+impl AcaciaRenderFeature for SpritesFeature {
     fn id(&self) -> &'static str {
         match self.layer {
             Render2DLayer::World3D => WORLD_SPRITES_FEATURE_ID,

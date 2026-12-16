@@ -1,7 +1,7 @@
 use std::borrow::Cow;
 
 use acacia_ecs::World;
-use acacia_render::{PipelineSlot, RenderFeature, RenderGraph, RenderPipeline, RenderTargetSettings};
+use acacia_render::{PipelineSlot, AcaciaRenderFeature, RenderGraph, AcaciaRenderPipeline, RenderTargetSettings};
 
 use crate::gpu::{LineGpuResources, LineRenderTarget, line_color_format};
 
@@ -36,7 +36,7 @@ impl LineRenderFeature {
     }
 }
 
-impl RenderFeature for LineRenderFeature {
+impl AcaciaRenderFeature for LineRenderFeature {
     fn id(&self) -> &'static str {
         LINE_RENDER_FEATURE_ID
     }
@@ -90,7 +90,7 @@ pub(crate) fn ensure_line_render_feature(world: &mut World) {
         .get_resource::<LineRenderTarget>()
         .map(|target| target.clone())
         .unwrap_or_default();
-    let Some(pipeline) = world.get_resource_mut::<RenderPipeline>() else {
+    let Some(pipeline) = world.get_resource_mut::<AcaciaRenderPipeline>() else {
         return;
     };
     if pipeline.has_feature(LINE_RENDER_FEATURE_ID) {

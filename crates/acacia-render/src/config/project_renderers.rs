@@ -6,10 +6,10 @@ use acacia_binary::Table;
 use acacia_core::AssetId;
 use acacia_loader::{BakedRenderer, RendererManifest};
 
-use super::{PipelineConfig, RenderConfigError, authored_feature_required_package, compile_authored_renderer};
+use super::{AcaciaRendererConfig, RenderConfigError, authored_feature_required_package, compile_authored_renderer};
 use crate::camera_source::CameraSourceKind;
-use crate::settings::RenderPipelineSettings;
-use crate::{Renderer2DId, Renderer3DId};
+use crate::settings::AcaciaRenderPipelineAsset;
+use crate::{AcaciaRenderer2DId, AcaciaRenderer3DId};
 
 /// Errors produced while compiling a project's authored camera renderers into a
 /// baked [`RendererManifest`].
@@ -77,10 +77,10 @@ pub fn compile_project_renderers(
     let settings_path = project_dir.join("settings/project/render_pipeline.acaciadata");
     let settings = if settings_path.is_file() {
         let settings_table = read_data_table(&settings_path)?;
-        RenderPipelineSettings::from_settings_table(&settings_table)
+        AcaciaRenderPipelineAsset::from_settings_table(&settings_table)
             .map_err(ProjectRendererCompileError::InvalidSettings)?
     } else {
-        RenderPipelineSettings::default()
+        AcaciaRenderPipelineAsset::default()
     };
     let store = ProjectImportStore::open(project_dir).map_err(ProjectRendererCompileError::ImportStore)?;
 
@@ -91,8 +91,8 @@ pub fn compile_project_renderers(
             continue;
         }
         let asset_type = match source {
-            CameraSourceKind::Camera3D => Renderer3DId::ASSET_TYPE,
-            CameraSourceKind::Camera2D => Renderer2DId::ASSET_TYPE,
+            CameraSourceKind::Camera3D => AcaciaRenderer3DId::ASSET_TYPE,
+            CameraSourceKind::Camera2D => AcaciaRenderer2DId::ASSET_TYPE,
         };
         ids.extend(
             store
@@ -154,14 +154,14 @@ fn compile_project_renderer(
 /// Reject a compiled renderer the game cannot honor at runtime, before its
 /// payload is baked into the manifest.
 ///
-/// Every authored feature's concrete `RenderFeature` is implemented by exactly
+/// Every authored feature's concrete `AcaciaRenderFeature` is implemented by exactly
 /// one engine package (the render catalog records which). If the game has not
 /// enabled that package, the runtime's boot-time feature builder has no way to
 /// construct the feature -- the authored renderer would fail at player startup
 /// rather than at build. So catch it here with an actionable message.
 fn validate_renderer_packages(
     engine_packages: &[String],
-    config: &PipelineConfig,
+    config: &AcaciaRendererConfig,
     renderer: AssetId,
 ) -> Result<(), ProjectRendererCompileError> {
     for feature in &config.features {

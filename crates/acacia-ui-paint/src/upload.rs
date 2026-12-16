@@ -95,7 +95,7 @@ fn ui_pipeline_target_formats(
     world: &World,
     ldr_format: acacia_rhi::TextureFormat,
 ) -> Option<Vec<acacia_rhi::TextureFormat>> {
-    let live = world.get_resource::<acacia_render::RenderPipeline>();
+    let live = world.get_resource::<acacia_render::AcaciaRenderPipeline>();
     let renderers = world.get_resource::<acacia_render::CameraRenderers>();
     let pipelines = live.as_deref().into_iter().chain(
         renderers

@@ -1,12 +1,12 @@
 use acacia_app::App;
-use acacia_render::{RenderFeature, RenderPipeline};
+use acacia_render::{AcaciaRenderFeature, AcaciaRenderPipeline};
 
 pub struct EditorViewportPipeline<'a> {
-    pipeline: &'a mut RenderPipeline,
+    pipeline: &'a mut AcaciaRenderPipeline,
 }
 
 impl<'a> EditorViewportPipeline<'a> {
-    pub fn new(pipeline: &'a mut RenderPipeline) -> Self {
+    pub fn new(pipeline: &'a mut AcaciaRenderPipeline) -> Self {
         Self { pipeline }
     }
 
@@ -17,7 +17,7 @@ impl<'a> EditorViewportPipeline<'a> {
         );
     }
 
-    pub fn add_feature(&mut self, feature: Box<dyn RenderFeature>) {
+    pub fn add_feature(&mut self, feature: Box<dyn AcaciaRenderFeature>) {
         self.pipeline.add_feature(feature);
     }
 }

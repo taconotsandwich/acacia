@@ -8,7 +8,7 @@ use acacia_editor_host::world_view::stages::{WorldViewAppStage, WorldViewStage};
 use acacia_material::{SkyboxLoadState, UnlitPlugin, load_skybox_cubemap};
 use acacia_post::{CompositeFeature, TonemapFeature};
 use acacia_render::config::RenderFeatureConstructorRegistry;
-use acacia_render::{ImmediateOverlayFeature, RenderPipeline, SelectionOutlineFeature};
+use acacia_render::{ImmediateOverlayFeature, AcaciaRenderPipeline, SelectionOutlineFeature};
 use acacia_render3d::RenderPlugin3D;
 use acacia_rendering_editor::viewport_world::pipeline::EditorViewportPipeline;
 
@@ -48,7 +48,7 @@ fn add_composite_feature(pipeline: &mut EditorViewportPipeline<'_>) {
 }
 
 fn with_pipeline(app: &mut App, apply: impl FnOnce(&mut EditorViewportPipeline<'_>)) {
-    if let Some(pipeline) = app.world.get_resource_mut::<RenderPipeline>() {
+    if let Some(pipeline) = app.world.get_resource_mut::<AcaciaRenderPipeline>() {
         apply(&mut EditorViewportPipeline::new(pipeline));
     }
 }

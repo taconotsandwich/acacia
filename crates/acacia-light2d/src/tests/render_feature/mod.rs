@@ -1,5 +1,5 @@
 use super::*;
-use acacia_render::feature::RenderFeature;
+use acacia_render::feature::AcaciaRenderFeature;
 use acacia_render::graph::RenderGraph;
 
 mod resources;

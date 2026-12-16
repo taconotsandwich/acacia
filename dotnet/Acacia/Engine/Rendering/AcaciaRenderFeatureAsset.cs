@@ -5,7 +5,7 @@ namespace Acacia.Engine.Rendering;
 
 /// <summary>Base class for authorable renderer feature data assets.</summary>
 [IgnoreUnknownKeys]
-public abstract class AcaciaRendererFeatureAsset : AcaciaDataAsset
+public abstract class AcaciaRenderFeatureAsset : AcaciaDataAsset
 {
     [SerializeField]
     [Group("Feature")]
@@ -59,7 +59,7 @@ public abstract class AcaciaRendererFeatureAsset : AcaciaDataAsset
     {
         diagnostics.Add(
             new AcaciaRenderPipelineDiagnostic(
-                RenderPipelineDiagnosticSeverity.Error,
+                AcaciaRenderPipelineDiagnosticSeverity.Error,
                 "ACRP120",
                 $"Renderer feature asset '{assetId}' has invalid setting '{setting}': {message}"
             )
@@ -75,7 +75,7 @@ public abstract class AcaciaRendererFeatureAsset : AcaciaDataAsset
     {
         diagnostics.Add(
             new AcaciaRenderPipelineDiagnostic(
-                RenderPipelineDiagnosticSeverity.Error,
+                AcaciaRenderPipelineDiagnosticSeverity.Error,
                 "ACRP112",
                 $"Renderer feature asset '{assetId}' uses unsupported setting '{setting}': {message}"
             )

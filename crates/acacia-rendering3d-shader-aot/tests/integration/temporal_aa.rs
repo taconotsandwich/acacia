@@ -16,7 +16,7 @@ use acacia_post::TemporalAaFeature;
 use acacia_render::camera::ExposureMode;
 use acacia_render::config::insert_feature_in_canonical_order;
 use acacia_render::jitter::jitter_phase_count;
-use acacia_render::{FrameTarget, RenderPipeline, RenderTargetSettings};
+use acacia_render::{FrameTarget, AcaciaRenderPipeline, RenderTargetSettings};
 use acacia_render3d::{Camera3D, MaterialId, MeshFilter, MeshRenderer};
 use glam::{Quat, Vec3};
 
@@ -104,7 +104,7 @@ impl TemporalView {
         {
             // Filters that blend a pixel with its neighbours would blur the
             // edge the checks read.
-            let pipeline = app.world.resource_mut::<RenderPipeline>();
+            let pipeline = app.world.resource_mut::<AcaciaRenderPipeline>();
             pipeline.set_feature_enabled("acacia::anti_aliasing", false);
             pipeline.set_feature_enabled("acacia::bloom", false);
         }
@@ -123,7 +123,7 @@ impl TemporalView {
 
     fn resolve_temporally(&mut self) {
         insert_feature_in_canonical_order(
-            self.app.world.resource_mut::<RenderPipeline>(),
+            self.app.world.resource_mut::<AcaciaRenderPipeline>(),
             Box::new(TemporalAaFeature::new()),
         );
     }
@@ -511,10 +511,10 @@ fn srgb_to_linear(byte: u8) -> f32 {
 
 #[test]
 fn temporal_aa_keeps_render_resolution_when_the_output_is_larger() {
-    use acacia_render::{RenderFeature, RenderGraph};
+    use acacia_render::{AcaciaRenderFeature, RenderGraph};
     use std::sync::{Arc, Mutex};
     struct ResolveSize(Arc<Mutex<Vec<(u32, u32)>>>);
-    impl RenderFeature for ResolveSize {
+    impl AcaciaRenderFeature for ResolveSize {
         fn id(&self) -> &'static str {
             "test::temporal_resolve_size"
         }
@@ -542,7 +542,7 @@ fn temporal_aa_keeps_render_resolution_when_the_output_is_larger() {
         view.resolve_temporally();
         let sizes = Arc::new(Mutex::new(Vec::new()));
         {
-            let pipeline = view.app.world.resource_mut::<RenderPipeline>();
+            let pipeline = view.app.world.resource_mut::<AcaciaRenderPipeline>();
             let index = pipeline.feature_index("acacia::temporal_anti_aliasing").unwrap() + 1;
             pipeline.insert_feature(index, Box::new(ResolveSize(Arc::clone(&sizes))));
         }

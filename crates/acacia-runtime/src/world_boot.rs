@@ -236,10 +236,10 @@ fn server_node_load_policy() -> acacia_node::NodeLoadPolicy {
 
 /// Apply the project's build-time-compiled renderer onto the plugin-assembled
 /// pipeline. The producer (`acacia-build`) compiles the project's camera
-/// renderer assets plus their feature assets and bakes each `PipelineConfig`
+/// renderer assets plus their feature assets and bakes each `AcaciaRendererConfig`
 /// into the runtime manifest; this decodes the default renderer of the camera
 /// kind the build draws through (Camera2D in a 2D-only build, Camera3D
-/// otherwise) and merges its features onto the live `RenderPipeline` through the
+/// otherwise) and merges its features onto the live `AcaciaRenderPipeline` through the
 /// render crate's constructor registry, which each render package populated
 /// during its plugin build. Every other baked renderer of that camera kind is
 /// first composed onto the plugin baseline into `CameraRenderers`, for the
@@ -337,8 +337,8 @@ fn log_dropped_features(dropped: &[String]) {
 #[cfg(feature = "acacia-rendering")]
 fn decode_baked_renderer(
     payload: &[u8],
-) -> Result<acacia_render::PipelineConfig, crate::player_composition::PlayerCompositionError> {
-    acacia_render::PipelineConfig::from_binary(payload)
+) -> Result<acacia_render::AcaciaRendererConfig, crate::player_composition::PlayerCompositionError> {
+    acacia_render::AcaciaRendererConfig::from_binary(payload)
         .map_err(crate::player_composition::PlayerCompositionError::MalformedBakedRenderer)
 }
 

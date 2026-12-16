@@ -2,7 +2,7 @@ use super::*;
 use acacia_core::{AssetId, MaterialPipelineKind};
 use acacia_gpu::{GpuBindGroupId, GpuBufferId};
 use acacia_loader::Handle;
-use acacia_render::RenderPipeline;
+use acacia_render::AcaciaRenderPipeline;
 use acacia_render3d::{MaterialId, gpu_mesh::GpuMesh};
 use glam::{Mat4, Vec3};
 
@@ -10,7 +10,7 @@ use crate::material::MaterialPassMask;
 use crate::{AlphaMode, DiffusionProfile, DrawCommand, GBufferFeature, MaterialPassBindGroups};
 
 fn graph(world: &World, scatter: bool, samples: u32) -> RenderGraph {
-    let mut pipeline = RenderPipeline::new();
+    let mut pipeline = AcaciaRenderPipeline::new();
     pipeline.add_feature(Box::new(GBufferFeature));
     pipeline.add_feature(Box::new(crate::DeferredLightingFeature));
     if scatter {

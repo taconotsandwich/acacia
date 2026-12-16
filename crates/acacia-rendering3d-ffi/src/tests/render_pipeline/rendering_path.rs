@@ -45,7 +45,7 @@ enabled = true
 /// screen-space features read on the forward paths, drawn on demand.
 struct DepthNormalPrepass;
 
-impl RenderFeature for DepthNormalPrepass {
+impl AcaciaRenderFeature for DepthNormalPrepass {
     fn id(&self) -> &'static str {
         "acacia::depth_normal_prepass"
     }
@@ -70,8 +70,8 @@ impl RenderFeature for DepthNormalPrepass {
 
 /// The pipeline the material plugin registers, as far as a forward renderer
 /// replacing it reads it: the G-buffer, and the prepass after it.
-fn plugin_pipeline() -> RenderPipeline {
-    let mut pipeline = RenderPipeline::new();
+fn plugin_pipeline() -> AcaciaRenderPipeline {
+    let mut pipeline = AcaciaRenderPipeline::new();
     pipeline.add_feature(Box::new(TestFeature {
         id: "acacia::gbuffer",
         display_name: "G-Buffer",

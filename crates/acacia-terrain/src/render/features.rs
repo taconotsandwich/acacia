@@ -10,7 +10,7 @@ use acacia_material::shadow_feature::{cascade_array_resolution, point_cube_resol
 #[derive(Debug, Default)]
 pub struct TerrainShadowFeature;
 
-impl RenderFeature for TerrainShadowFeature {
+impl AcaciaRenderFeature for TerrainShadowFeature {
     fn id(&self) -> &'static str {
         "acacia::terrain_shadow"
     }
@@ -215,7 +215,7 @@ pub(super) fn build_cascade_view_bind_group(
 #[derive(Debug, Default)]
 pub struct TerrainDebugLodFeature;
 
-impl RenderFeature for TerrainDebugLodFeature {
+impl AcaciaRenderFeature for TerrainDebugLodFeature {
     fn in_capture(&self) -> bool {
         false
     }

@@ -14,7 +14,7 @@ use std::sync::Arc;
 use acacia_ecs::World;
 use acacia_gpu::api::{BindGroupDescriptor, BindGroupEntry, BindingResource};
 use acacia_gpu::{GpuDevice, StreamedBuffer};
-use acacia_render::feature::{PipelineSlot, RenderFeature, RenderingPath};
+use acacia_render::feature::{PipelineSlot, AcaciaRenderFeature, RenderingPath};
 use acacia_render::graph::RenderGraph;
 use acacia_rhi::{BufferUsages, TextureViewDescriptor};
 
@@ -67,7 +67,7 @@ impl Default for SsaoFeature {
     }
 }
 
-impl RenderFeature for SsaoFeature {
+impl AcaciaRenderFeature for SsaoFeature {
     fn in_capture(&self) -> bool {
         false
     }

@@ -6,7 +6,7 @@ use crate::{RenderingPath, RenderingPaths};
 /// A prepass of `depth` and `normal`, drawn on demand on the forward paths.
 struct Prepass;
 
-impl RenderFeature for Prepass {
+impl AcaciaRenderFeature for Prepass {
     fn id(&self) -> &'static str {
         "prepass"
     }
@@ -35,8 +35,8 @@ fn normal() -> PipelineSlot {
 
 /// The prepass, a copy of the depth before the opaque pass that also makes
 /// it, and an effect reading the normals after it.
-fn pipeline() -> RenderPipeline {
-    let mut pipeline = RenderPipeline::new();
+fn pipeline() -> AcaciaRenderPipeline {
+    let mut pipeline = AcaciaRenderPipeline::new();
     pipeline.add_feature(Box::new(Prepass));
     pipeline.add_feature(test_feature(
         "depth_copy",
@@ -48,7 +48,7 @@ fn pipeline() -> RenderPipeline {
     pipeline
 }
 
-fn drawn(pipeline: &RenderPipeline) -> Vec<&'static str> {
+fn drawn(pipeline: &AcaciaRenderPipeline) -> Vec<&'static str> {
     pipeline
         .feature_info()
         .iter()

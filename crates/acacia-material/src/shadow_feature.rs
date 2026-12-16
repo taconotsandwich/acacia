@@ -15,7 +15,7 @@ use acacia_light3d::{DirectionalLight3D, DiscLight, PointLight3D, RectLight, Spo
 use acacia_mesh::SurfaceVertex;
 use acacia_render::MultiviewSupport;
 use acacia_render::context::RenderResources;
-use acacia_render::feature::{PipelineSlot, RenderFeature};
+use acacia_render::feature::{PipelineSlot, AcaciaRenderFeature};
 use acacia_render::graph::RenderGraph;
 use acacia_render3d::{Camera3D, ExclusiveCamera3D};
 use glam::{Mat4, Vec3, Vec4};

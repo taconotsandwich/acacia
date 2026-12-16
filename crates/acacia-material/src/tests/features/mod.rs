@@ -52,7 +52,7 @@ fn transparent_feature_adds_its_pass() {
 #[test]
 fn pipeline_validates_with_pbr_and_unlit() {
     use crate::pbr_features::{DeferredLightingFeature, GBufferFeature};
-    let mut pipeline = acacia_render::RenderPipeline::new();
+    let mut pipeline = acacia_render::AcaciaRenderPipeline::new();
     pipeline.add_feature(Box::new(GBufferFeature));
     pipeline.add_feature(Box::new(DeferredLightingFeature));
     pipeline.add_feature(Box::new(OpaqueUnlitFeature));
