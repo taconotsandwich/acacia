@@ -2044,7 +2044,6 @@ files = [
   "Enablement/Terrain3D.g.cs",
   "Terrain3D/TerrainDataAsset.cs",
   "Terrain3D/TerrainTileDataAsset.cs",
-  "Terrain3D/TerrainEditor.cs",
   "Terrain3D/TerrainSettingsAsset.cs",
   "Terrain3D/TerrainStreamingSource.cs",
   "Enablement/TerrainStreamingSource.g.cs",
@@ -2768,6 +2767,12 @@ files = [
   "Terrain2D/Terrain2DShapeTool.Drawing.cs",
   "Terrain2D/Terrain2DCreation.cs",
   "Terrain2D/Terrain2DPointOverlay.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-terrain3d"]]
+files = [
+  "Terrain3D/TerrainEditor.cs",
 ]
 
 [[projects.groups]]
@@ -3664,7 +3669,6 @@ files = [
 requirements = [["acacia-terrain3d"]]
 files = [
   "TerrainApiValidationTests.cs",
-  "TerrainEditorTests.cs",
 ]
 
 [[projects.groups]]
@@ -3900,6 +3904,12 @@ files = [
 requirements = [["acacia-terrain2d"], ["acacia-tilemap3d"], ["acacia-ui"]]
 files = [
   "EditorApiSurfaceTests.Terrain2DAndTilemap3DSurfaces.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-terrain3d"]]
+files = [
+  "TerrainEditorTests.cs",
 ]
 
 [[projects.groups]]

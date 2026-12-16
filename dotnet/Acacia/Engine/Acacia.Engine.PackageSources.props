@@ -1904,7 +1904,6 @@
     <Compile Include="Enablement/Terrain3D.g.cs" />
     <Compile Include="Terrain3D/TerrainDataAsset.cs" />
     <Compile Include="Terrain3D/TerrainTileDataAsset.cs" />
-    <Compile Include="Terrain3D/TerrainEditor.cs" />
     <Compile Include="Terrain3D/TerrainSettingsAsset.cs" />
     <Compile Include="Terrain3D/TerrainStreamingSource.cs" />
     <Compile Include="Enablement/TerrainStreamingSource.g.cs" />
