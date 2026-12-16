@@ -2,4 +2,4 @@
 
 namespace Acacia.Engine.Rendering;
 
-public sealed record GraphicsBackendInfo(ulong Id, string Name);
+internal sealed record GraphicsBackendInfo(ulong Id, string Name);

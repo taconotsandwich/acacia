@@ -2,7 +2,7 @@
 
 namespace Acacia.Engine.Rendering;
 
-public enum GraphicsAddressSpace
+internal enum GraphicsAddressSpace
 {
     Unified,
     Separate,

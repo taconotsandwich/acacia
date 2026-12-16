@@ -2,7 +2,7 @@
 
 namespace Acacia.Engine.Rendering;
 
-public enum GraphicsPowerClass
+internal enum GraphicsPowerClass
 {
     Efficiency,
     Balanced,

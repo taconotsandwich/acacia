@@ -3,7 +3,7 @@
 namespace Acacia.Engine.Rendering;
 
 [Flags]
-public enum GraphicsMemoryProperties : ushort
+internal enum GraphicsMemoryProperties : ushort
 {
     None = 0,
     DeviceLocal = 1 << 0,

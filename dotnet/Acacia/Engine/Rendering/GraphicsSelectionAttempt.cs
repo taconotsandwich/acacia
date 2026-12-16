@@ -2,7 +2,7 @@
 
 namespace Acacia.Engine.Rendering;
 
-public sealed record GraphicsSelectionAttempt(
+internal sealed record GraphicsSelectionAttempt(
     GraphicsBackendInfo Backend,
     GraphicsSelectionAdapter? Adapter,
     GraphicsSelectionOutcome Outcome,

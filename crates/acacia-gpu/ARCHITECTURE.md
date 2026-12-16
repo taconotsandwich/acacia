@@ -32,7 +32,7 @@ Package: `acacia-rendering`. Zone: runtime.
 | `surface` | `Surface` and `SurfaceFrame`; the swapchain format for a `ColorSpace`; presentation inside a submission |
 | `texture_exchange`, `shared_texture` | `TextureProducer`, `TextureConsumer`, `ExchangeView` (`Whole` / `TwoPlane` for `Nv12`) on one device; exported texture memory |
 | `readback`, `timestamp_query` | `ReadbackRegistry`, `read_texture_rgba8` and `read_exchange_nv12`; `TimestampQueryPool` |
-| `runtime_texture`, `render_texture`, `runtime_info` | Script-facing `RuntimeTextureRegistry`, `RenderTextureRegistry` and `GraphicsRuntimeInfo` |
+| `runtime_texture`, `render_texture`, `runtime_info` | Script-facing `RuntimeTextureRegistry` and `RenderTextureRegistry`; internal `GraphicsRuntimeInfo` |
 | `compute_shader`, `compute_buffer` | With `compute`: `ComputeShaderRegistry`, `ComputeBufferRegistry`; `compute_shader::dispatch` holds `ComputeDispatchQueue` and `execute_compute_dispatches` |
 | `plugin` | `GpuPlugin` and `GpuComputePlugin` |
 | `src/script.rs` | Explicit opt-in script API re-exports |
@@ -97,7 +97,7 @@ Package: `acacia-rendering`. Zone: runtime.
 8. `ReadbackRegistry::attach_texture` submits its copy before returning,
    so the texture can be presented right after; only the wait runs on an
    `acacia-gpu-readback` thread. Without threads the request fails.
-9. `GraphicsRuntimeInfo` holds no device or command handle: scripts
+9. `GraphicsRuntimeInfo` holds no device or command handle: callers
    reading it cannot submit work.
 10. A surface in linear color space keeps an sRGB swapchain format; gamma
     takes the same layout without sRGB.
@@ -147,4 +147,4 @@ Package: `acacia-rendering`. Zone: runtime.
 ## Entry points
 
 - `GpuPlugin` (`try_build`, `insert_device`), `GpuComputePlugin`, `GpuDevice::new_with_config`.
-- `script`: opt-in script surface re-exporting texture, render-texture, runtime info and compute buffer types.
+- `script`: opt-in script surface re-exporting texture, render-texture and compute buffer types.

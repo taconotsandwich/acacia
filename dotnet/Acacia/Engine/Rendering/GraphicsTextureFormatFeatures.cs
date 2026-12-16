@@ -3,7 +3,7 @@
 namespace Acacia.Engine.Rendering;
 
 [Flags]
-public enum GraphicsTextureFormatFeatures : ushort
+internal enum GraphicsTextureFormatFeatures : ushort
 {
     None = 0,
     Filterable = 1 << 0,

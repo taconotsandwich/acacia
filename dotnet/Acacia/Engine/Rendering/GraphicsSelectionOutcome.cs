@@ -2,7 +2,7 @@
 
 namespace Acacia.Engine.Rendering;
 
-public enum GraphicsSelectionOutcome
+internal enum GraphicsSelectionOutcome
 {
     EnumerationFailed,
     BackendIdentityMismatch,

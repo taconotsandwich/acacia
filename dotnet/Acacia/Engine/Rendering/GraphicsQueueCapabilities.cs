@@ -3,7 +3,7 @@
 namespace Acacia.Engine.Rendering;
 
 [Flags]
-public enum GraphicsQueueCapabilities : byte
+internal enum GraphicsQueueCapabilities : byte
 {
     None = 0,
     Graphics = 1 << 0,

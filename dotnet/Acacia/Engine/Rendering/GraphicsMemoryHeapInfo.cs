@@ -2,7 +2,7 @@
 
 namespace Acacia.Engine.Rendering;
 
-public sealed record GraphicsMemoryHeapInfo(
+internal sealed record GraphicsMemoryHeapInfo(
     uint Index,
     GraphicsMemoryProperties Properties,
     GraphicsFact<ulong> BudgetBytes,

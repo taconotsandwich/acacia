@@ -3,7 +3,7 @@
 namespace Acacia.Engine.Rendering;
 
 [Flags]
-public enum GraphicsFeatures : ulong
+internal enum GraphicsFeatures : ulong
 {
     None = 0,
     TimestampQuery = 1UL << 0,

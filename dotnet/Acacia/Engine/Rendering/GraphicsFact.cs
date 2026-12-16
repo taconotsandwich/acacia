@@ -2,7 +2,7 @@
 
 namespace Acacia.Engine.Rendering;
 
-public readonly record struct GraphicsFact<T>
+internal readonly record struct GraphicsFact<T>
 {
     private readonly T _value;
 
