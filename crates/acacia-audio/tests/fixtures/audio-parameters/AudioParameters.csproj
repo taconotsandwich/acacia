@@ -4,6 +4,7 @@
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
+    <AcaciaNamingAnalyzers>false</AcaciaNamingAnalyzers>
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../../../../dotnet/Acacia/Engine/AudioEffectKind.cs" Link="AudioEffectKind.cs" />

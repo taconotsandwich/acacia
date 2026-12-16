@@ -19,7 +19,10 @@
     <WarningsNotAsErrors>$(WarningsNotAsErrors);ACAAPI007;ACAAPI008</WarningsNotAsErrors>
     <AcaciaRustPublicApiTsv Condition="'$(AcaciaRustPublicApiTsv)' == ''">$(MSBuildThisFileDirectory).config/rust-public-api.tsv</AcaciaRustPublicApiTsv>
   </PropertyGroup>
-  <ItemGroup Condition="'$(MSBuildProjectName)' != 'Acacia.Analyzers' And '$(MSBuildProjectName)' != 'Acacia.Analyzers.Tests' And '$(MSBuildProjectName)' != 'Acacia.Sdk' And '$(AcaciaNativeAot)' != 'true' And ('$(MSBuildProjectName)' != 'Acacia.PackageContract' Or '$(AcaciaNamingLint)' == 'true')">
+  <!-- A project sets AcaciaNamingAnalyzers to false when it only links engine
+       sources to read them, such as a test fixture built with its own
+       intermediate folder: the analyzer reference would restore into it. -->
+  <ItemGroup Condition="'$(AcaciaNamingAnalyzers)' != 'false' And '$(MSBuildProjectName)' != 'Acacia.Analyzers' And '$(MSBuildProjectName)' != 'Acacia.Analyzers.Tests' And '$(MSBuildProjectName)' != 'Acacia.Sdk' And '$(AcaciaNativeAot)' != 'true' And ('$(MSBuildProjectName)' != 'Acacia.PackageContract' Or '$(AcaciaNamingLint)' == 'true')">
     <ProjectReference Include="$(MSBuildThisFileDirectory)dotnet/Acacia/Analyzers/Acacia.Analyzers.csproj"
                       OutputItemType="Analyzer"
                       ReferenceOutputAssembly="false"
