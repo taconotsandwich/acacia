@@ -62,7 +62,7 @@ mod script;
 pub mod tracker;
 pub mod visibility;
 
-pub use script::NetworkInterestExt;
+pub use script::NetworkInterest;
 
 pub use plugin::InterestPlugin;
 pub use tracker::{

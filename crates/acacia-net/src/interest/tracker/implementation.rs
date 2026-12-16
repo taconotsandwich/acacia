@@ -31,7 +31,7 @@ impl InterestTracker {
 
     /// Remove `entity` from tracking. Also removes it from all client sets
     /// (which causes despawn messages to be enqueued for clients that had it).
-    pub fn untrack_entity(&mut self, entity: Entity) {
+    pub fn untrack(&mut self, entity: Entity) {
         self.grid.remove(entity);
         self.rules.entity_rules.remove(&entity);
         self.rules.entity_owner.remove(&entity);

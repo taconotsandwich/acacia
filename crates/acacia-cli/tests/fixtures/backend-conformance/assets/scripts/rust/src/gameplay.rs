@@ -2,7 +2,7 @@ use std::collections::HashMap;
 
 use acacia_ecs::Entity;
 use acacia_net::{
-    interest::{NetworkInterestExt, NetworkVisibility},
+    interest::{NetworkInterest, NetworkVisibility},
     network_methods,
     replication::NetworkScriptExt,
     rpc::{RpcContext, RpcPhase},
@@ -64,9 +64,9 @@ impl ConformanceActor {
         } else {
             NetworkVisibility::Always
         };
-        cx.network_interest()
+        cx.interest()
             .expect("authoritative interest controls")
-            .set_entity_interest(entity, Default::default(), rule)
+            .track(entity, Default::default(), rule)
             .expect("actor visibility");
     }
 
@@ -130,9 +130,9 @@ impl Gameplay {
                 .expect("spawn actor");
             cx.set_network_owner(actor, Some(peer))
                 .expect("assign actor");
-            cx.network_interest()
+            cx.interest()
                 .expect("authoritative interest controls")
-                .set_entity_interest(actor, Default::default(), NetworkVisibility::Always)
+                .track(actor, Default::default(), NetworkVisibility::Always)
                 .expect("publish actor");
             self.actors.insert(peer, actor);
         }

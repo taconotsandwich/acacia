@@ -37,13 +37,13 @@ impl InterestTracker {
         for &peer in peers {
             if !self.has_client(peer) {
                 self.add_client(peer);
-                self.set_client_view(peer, None).expect("newly registered client");
+                self.set_view(peer, None).expect("newly registered client");
             }
         }
     }
 
     /// Select a spatial view, or `None` for explicit subscriptions only.
-    pub fn set_client_view(&mut self, client: ConnectionId, view: Option<(Vec3, f32)>) -> Result<(), InterestError> {
+    pub fn set_view(&mut self, client: ConnectionId, view: Option<(Vec3, f32)>) -> Result<(), InterestError> {
         if !self.has_client(client) {
             return Err(InterestError::UnknownClient);
         }
@@ -59,13 +59,13 @@ impl InterestTracker {
         Ok(())
     }
 
+    /// Remove the spatial view, so the client receives explicit subscriptions only.
+    pub fn set_explicit(&mut self, client: ConnectionId) -> Result<(), InterestError> {
+        self.set_view(client, None)
+    }
+
     /// Add or remove an explicit subscription. Ownership and custom rules still apply.
-    pub fn set_subscription(
-        &mut self,
-        client: ConnectionId,
-        entity: Entity,
-        subscribed: bool,
-    ) -> Result<(), InterestError> {
+    pub fn subscribe(&mut self, client: ConnectionId, entity: Entity, subscribed: bool) -> Result<(), InterestError> {
         if !self.has_client(client) {
             return Err(InterestError::UnknownClient);
         }
@@ -86,12 +86,7 @@ impl InterestTracker {
         Ok(())
     }
 
-    pub fn set_entity_interest(
-        &mut self,
-        entity: Entity,
-        position: Vec3,
-        rule: NetworkVisibility,
-    ) -> Result<(), InterestError> {
+    pub fn track(&mut self, entity: Entity, position: Vec3, rule: NetworkVisibility) -> Result<(), InterestError> {
         if !position.is_finite() {
             return Err(InterestError::InvalidView);
         }
@@ -120,7 +115,7 @@ impl InterestTracker {
     ) {
         for (entity, alive, owner) in entities {
             if !alive {
-                self.untrack_entity(entity);
+                self.untrack(entity);
             } else if let Some(owner) = owner {
                 self.rules.entity_owner.insert(entity, owner);
             } else {
