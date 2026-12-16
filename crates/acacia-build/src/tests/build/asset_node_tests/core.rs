@@ -136,7 +136,8 @@ id = 1
     assert!(
         matches!(
             error,
-            BuildError::AudioBusConfig(acacia_bindgen::audio_bus_gen::AudioBusGenError::ReservedMasterBusName)
+            BuildError::AudioBusConfig(ref inner)
+                if matches!(**inner, acacia_bindgen::audio_bus_gen::AudioBusGenError::ReservedMasterBusName)
         ),
         "unexpected validation error: {error:?}"
     );

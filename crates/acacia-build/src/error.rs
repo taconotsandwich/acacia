@@ -30,7 +30,7 @@ pub enum BuildError {
     DotnetSdk(acacia_scripting_build::DotnetSdkError),
 
     #[error(transparent)]
-    Manifest(#[from] acacia_project::manifest::ManifestError),
+    Manifest(Box<acacia_project::manifest::ManifestError>),
 
     #[error(transparent)]
     Platform(#[from] PlatformError),
@@ -39,10 +39,10 @@ pub enum BuildError {
     Node(#[from] acacia_node::NodeError),
 
     #[error(transparent)]
-    Import(acacia_import::ImportFailure),
+    Import(Box<acacia_import::ImportFailure>),
 
     #[error(transparent)]
-    AssetRegistry(#[from] acacia_asset::AssetRegistryError),
+    AssetRegistry(Box<acacia_asset::AssetRegistryError>),
 
     #[error(transparent)]
     Asset(#[from] acacia_loader::AssetError),
@@ -132,10 +132,10 @@ pub enum BuildError {
     Capture(#[source] Box<acacia_engine_identity::capture::CaptureError>),
 
     #[error(transparent)]
-    EngineToolchain(#[from] acacia_engine_identity::toolchain::ToolchainError),
+    EngineToolchain(Box<acacia_engine_identity::toolchain::ToolchainError>),
 
     #[error(transparent)]
-    CargoWorkspace(#[from] acacia_project::cargo_workspace::ProjectWorkspaceError),
+    CargoWorkspace(Box<acacia_project::cargo_workspace::ProjectWorkspaceError>),
 
     #[error(transparent)]
     HostProfileSelect(#[from] acacia_project::manifest::HostProfileSelectError),
@@ -150,7 +150,7 @@ pub enum BuildError {
     Pkg(#[source] Box<acacia_pkg::error::PkgError>),
 
     #[error(transparent)]
-    AudioBusConfig(#[from] acacia_bindgen::audio_bus_gen::AudioBusGenError),
+    AudioBusConfig(Box<acacia_bindgen::audio_bus_gen::AudioBusGenError>),
 
     #[error("failed to load Acacia API model: {0}")]
     ApiModel(#[source] Box<acacia_bindgen::LoadError>),
@@ -288,7 +288,7 @@ impl From<acacia_import::ImportFailure> for BuildError {
     fn from(error: acacia_import::ImportFailure) -> Self {
         match error.into_process() {
             Ok(error) => Self::Process(error),
-            Err(error) => Self::Import(error),
+            Err(error) => Self::Import(Box::new(error)),
         }
     }
 }
@@ -382,5 +382,35 @@ impl From<WebBuildError> for BuildError {
 impl From<MobileBundleError> for BuildError {
     fn from(error: MobileBundleError) -> Self {
         Self::Mobile(Box::new(error))
+    }
+}
+
+impl From<acacia_project::manifest::ManifestError> for BuildError {
+    fn from(error: acacia_project::manifest::ManifestError) -> Self {
+        Self::Manifest(Box::new(error))
+    }
+}
+
+impl From<acacia_asset::AssetRegistryError> for BuildError {
+    fn from(error: acacia_asset::AssetRegistryError) -> Self {
+        Self::AssetRegistry(Box::new(error))
+    }
+}
+
+impl From<acacia_engine_identity::toolchain::ToolchainError> for BuildError {
+    fn from(error: acacia_engine_identity::toolchain::ToolchainError) -> Self {
+        Self::EngineToolchain(Box::new(error))
+    }
+}
+
+impl From<acacia_project::cargo_workspace::ProjectWorkspaceError> for BuildError {
+    fn from(error: acacia_project::cargo_workspace::ProjectWorkspaceError) -> Self {
+        Self::CargoWorkspace(Box::new(error))
+    }
+}
+
+impl From<acacia_bindgen::audio_bus_gen::AudioBusGenError> for BuildError {
+    fn from(error: acacia_bindgen::audio_bus_gen::AudioBusGenError) -> Self {
+        Self::AudioBusConfig(Box::new(error))
     }
 }
