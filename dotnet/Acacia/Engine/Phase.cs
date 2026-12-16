@@ -1,6 +1,6 @@
 namespace Acacia.Engine;
 
-public enum Phase : byte
+internal enum Phase : byte
 {
     Update = 0,
     FixedUpdate = 1,

@@ -6,7 +6,7 @@ internal sealed class PhaseSignalContinuation : IContinuation
     private bool _armed;
     private PendingContinuation? _pending;
 
-    public PhaseSignalContinuation(Phase targetPhase)
+    internal PhaseSignalContinuation(Phase targetPhase)
     {
         EnumGuards.ThrowIfUndefined(targetPhase, nameof(targetPhase));
         _targetPhase = targetPhase;

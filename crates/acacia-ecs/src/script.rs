@@ -3,7 +3,6 @@
 pub use crate::ActivityPolicy;
 pub use crate::CollisionFilter;
 pub use crate::EnableableComponent;
-pub use crate::Phase;
 pub use crate::TagMatch;
 pub use crate::TagQuery;
 pub use crate::TagQueryMode;

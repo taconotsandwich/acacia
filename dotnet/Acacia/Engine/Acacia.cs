@@ -10,10 +10,10 @@ public static class Acacia
     private static Phase _currentPhase;
 
     /// <summary>The ECS phase currently being executed by the script dispatcher.</summary>
-    public static Phase CurrentPhase
+    internal static Phase CurrentPhase
     {
         get => _currentPhase;
-        internal set
+        set
         {
             EnumGuards.ThrowIfUndefined(value, nameof(value));
             _currentPhase = value;
