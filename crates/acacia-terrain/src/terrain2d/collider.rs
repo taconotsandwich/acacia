@@ -31,7 +31,7 @@ pub fn sync_terrain_2d_collider_system(world: &mut World) {
         }
         let mut points = Vec::new();
         outline::compute(
-            terrain.points(),
+            terrain.get_points(),
             terrain.is_open_ended,
             terrain.collider_detail,
             &mut points,

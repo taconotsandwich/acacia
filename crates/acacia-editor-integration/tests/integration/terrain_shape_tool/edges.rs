@@ -155,7 +155,7 @@ fn open_creation_and_minimum_point_count() {
     let created = frame.snapshot.nodes.iter().find(|node| node.id != tools.node).unwrap();
     let terrain = Terrain2D::decode_component(&created.components["Terrain2D"]).unwrap();
     assert!(terrain.is_open_ended);
-    assert_eq!(terrain.points().len(), 2);
+    assert_eq!(terrain.get_points().len(), 2);
     assert!(tools.undo());
     assert_eq!(tools.thread.handle().read().snapshot.nodes.len(), 1);
 }

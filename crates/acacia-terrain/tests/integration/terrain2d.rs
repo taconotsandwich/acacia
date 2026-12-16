@@ -86,7 +86,7 @@ fn assert_terrain(actual: &Terrain2D, expected: &Terrain2D) {
             "WorldSpaceUV",
         ]
     );
-    assert_eq!(actual.points(), expected.points());
+    assert_eq!(actual.get_points(), expected.get_points());
     assert_eq!(actual.profile.id(), expected.profile.id());
     assert_eq!(actual.is_open_ended, expected.is_open_ended);
     assert_eq!(actual.spline_detail, expected.spline_detail);

@@ -56,18 +56,18 @@ fn the_transport_commands_reach_the_session() {
     let mut surface = state.surface(id.token()).expect("the surface is live");
 
     surface.play();
-    assert_eq!(surface.snapshot().state, VideoPlaybackState::Playing);
+    assert_eq!(surface.get_snapshot().state, VideoPlaybackState::Playing);
 
     surface.pause();
-    assert_eq!(surface.snapshot().state, VideoPlaybackState::Paused);
+    assert_eq!(surface.get_snapshot().state, VideoPlaybackState::Paused);
 
     surface.play();
     surface.stop();
-    assert_eq!(surface.snapshot().state, VideoPlaybackState::Stopped);
+    assert_eq!(surface.get_snapshot().state, VideoPlaybackState::Stopped);
 
     surface.set_looping(true);
     surface.set_speed(0.5);
-    let snapshot = surface.snapshot();
+    let snapshot = surface.get_snapshot();
     assert!(snapshot.looping);
     assert_eq!(snapshot.speed, 0.5);
 }
@@ -101,7 +101,7 @@ fn commands_on_a_surface_with_no_session_are_quiet() {
     surface.seek(1.0);
     surface.set_speed(2.0);
 
-    let snapshot = surface.snapshot();
+    let snapshot = surface.get_snapshot();
     assert_eq!(snapshot.state, VideoPlaybackState::Stopped);
     assert_eq!(snapshot.last_error, Some(VideoPlaybackError::source("no such file")));
 }
@@ -120,7 +120,7 @@ fn a_surface_with_no_source_yet_is_still_addressable() {
     let mut bound = state.surface(id.token()).expect("the document holds it");
     bound.set_source("clip.webm");
 
-    let snapshot = bound.snapshot();
+    let snapshot = bound.get_snapshot();
     assert_eq!(snapshot.generation, 0);
     assert_eq!(snapshot.readiness, VideoReadiness::Loading);
     assert!(snapshot.last_error.is_none());
@@ -161,7 +161,7 @@ fn the_audio_settings_apply_to_a_surface_with_no_session() {
     assert_eq!(settings.bus(), 2);
     assert_eq!(settings.priority(), 10);
     assert_eq!(
-        surface.snapshot().audio,
+        surface.get_snapshot().audio,
         settings,
         "the snapshot is where a game reading the rest of the surface takes them from"
     );
@@ -219,7 +219,7 @@ fn the_presentation_applies_to_a_surface_with_no_session() {
     assert_eq!(surface.presentation().fit(), VideoFit::Cover);
     assert_eq!(surface.presentation().alignment(), [0.0, 1.0]);
     assert_eq!(
-        surface.snapshot().presentation,
+        surface.get_snapshot().presentation,
         surface.presentation(),
         "the snapshot is where a game reading the rest of the surface takes it from"
     );

@@ -963,6 +963,7 @@ acacia-audio-mixer-control	Acacia.Engine	method	AudioMixer	envelope	self|fallibl
 acacia-audio-mixer-control	Acacia.Engine	method	AudioMixer	envelope_running	self	script
 acacia-audio-mixer-control	Acacia.Engine	method	AudioMixer	find_bus	self|fallible	script
 acacia-audio-mixer-control	Acacia.Engine	method	AudioMixer	find_vca	self|fallible	script
+acacia-audio-mixer-control	Acacia.Engine	method	AudioMixer	get_vca	self|fallible	script
 acacia-audio-mixer-control	Acacia.Engine	method	AudioMixer	latency_compensation	self	script
 acacia-audio-mixer-control	Acacia.Engine	method	AudioMixer	loudness	self|fallible	script
 acacia-audio-mixer-control	Acacia.Engine	method	AudioMixer	loudness_histogram	self|fallible	script
@@ -1015,7 +1016,6 @@ acacia-audio-mixer-control	Acacia.Engine	method	AudioMixer	stop_envelope	self|fa
 acacia-audio-mixer-control	Acacia.Engine	method	AudioMixer	stop_loudness	self|fallible	script
 acacia-audio-mixer-control	Acacia.Engine	method	AudioMixer	subscribe_pcm	self|fallible	script
 acacia-audio-mixer-control	Acacia.Engine	method	AudioMixer	update_snapshots	self|fallible	script
-acacia-audio-mixer-control	Acacia.Engine	method	AudioMixer	vca	self|fallible	script
 acacia-audio-mixer-control	Acacia.Engine	method	AudioMixer	vca_volume	self|fallible	script
 acacia-audio-mixer-control	Acacia.Engine	method	AudioMixer	vcas	self	script
 acacia-audio-mixer-control	Acacia.Engine	struct	AudioMixer			script
@@ -4031,11 +4031,11 @@ acacia-terrain	Acacia.Engine	method	ShapeProfile	corner_sprite	self|fallible	scr
 acacia-terrain	Acacia.Engine	method	ShapeProfile	dependencies	self	script
 acacia-terrain	Acacia.Engine	method	ShapeProfile	from_stored	assoc|fallible	script
 acacia-terrain	Acacia.Engine	method	ShapeProfile	range_for_angle	self|fallible	script
+acacia-terrain	Acacia.Engine	method	Terrain2D	get_outline	self	script
+acacia-terrain	Acacia.Engine	method	Terrain2D	get_points	self	script
 acacia-terrain	Acacia.Engine	method	Terrain2D	insert_point	self|fallible	script
 acacia-terrain	Acacia.Engine	method	Terrain2D	local_bounds	self	script
-acacia-terrain	Acacia.Engine	method	Terrain2D	outline	self	script
 acacia-terrain	Acacia.Engine	method	Terrain2D	point	self|fallible	script
-acacia-terrain	Acacia.Engine	method	Terrain2D	points	self	script
 acacia-terrain	Acacia.Engine	method	Terrain2D	remove_point	self|fallible	script
 acacia-terrain	Acacia.Engine	method	Terrain2D	set_point	self|fallible	script
 acacia-terrain	Acacia.Engine	method	Terrain2D	set_points	self|fallible	script
@@ -4229,6 +4229,8 @@ acacia-tilemap	Acacia.Engine	method	TileData3D	clear_all_cells	self	script
 acacia-tilemap	Acacia.Engine	method	TileData3D	compress_bounds	self	script
 acacia-tilemap	Acacia.Engine	method	TileData3D	from_bytes	assoc|fallible	script
 acacia-tilemap	Acacia.Engine	method	TileData3D	get_tile	self	script
+acacia-tilemap	Acacia.Engine	method	TileData3D	get_used_cells	self	script
+acacia-tilemap	Acacia.Engine	method	TileData3D	get_used_cells_by_tile	self	script
 acacia-tilemap	Acacia.Engine	method	TileData3D	new	assoc	script
 acacia-tilemap	Acacia.Engine	method	TileData3D	raycast	self|fallible	script
 acacia-tilemap	Acacia.Engine	method	TileData3D	resize_bounds	self	script
@@ -4236,8 +4238,6 @@ acacia-tilemap	Acacia.Engine	method	TileData3D	revision	self	script
 acacia-tilemap	Acacia.Engine	method	TileData3D	set_tile	self|fallible	script
 acacia-tilemap	Acacia.Engine	method	TileData3D	to_bytes	self|fallible	script
 acacia-tilemap	Acacia.Engine	method	TileData3D	used_cell_count	self	script
-acacia-tilemap	Acacia.Engine	method	TileData3D	used_cells	self	script
-acacia-tilemap	Acacia.Engine	method	TileData3D	used_cells_by_tile	self	script
 acacia-tilemap	Acacia.Engine	method	Tilemap2D	apply_tile_data	self	script
 acacia-tilemap	Acacia.Engine	method	Tilemap2D	cell_bounds	self	script
 acacia-tilemap	Acacia.Engine	method	Tilemap2D	cell_count	self	script
@@ -4270,6 +4270,8 @@ acacia-tilemap	Acacia.Engine	method	Tilemap3D	cells	self	script
 acacia-tilemap	Acacia.Engine	method	Tilemap3D	clear_all_cells	self	script
 acacia-tilemap	Acacia.Engine	method	Tilemap3D	compress_bounds	self	script
 acacia-tilemap	Acacia.Engine	method	Tilemap3D	get_tile	self	script
+acacia-tilemap	Acacia.Engine	method	Tilemap3D	get_used_cells	self	script
+acacia-tilemap	Acacia.Engine	method	Tilemap3D	get_used_cells_by_tile	self	script
 acacia-tilemap	Acacia.Engine	method	Tilemap3D	local_to_tile	self	script
 acacia-tilemap	Acacia.Engine	method	Tilemap3D	new	assoc	script
 acacia-tilemap	Acacia.Engine	method	Tilemap3D	raycast	self|fallible	script
@@ -4288,8 +4290,6 @@ acacia-tilemap	Acacia.Engine	method	Tilemap3D	tile_to_local	self	script
 acacia-tilemap	Acacia.Engine	method	Tilemap3D	tile_to_world	self	script
 acacia-tilemap	Acacia.Engine	method	Tilemap3D	tileset	self	script
 acacia-tilemap	Acacia.Engine	method	Tilemap3D	used_cell_count	self	script
-acacia-tilemap	Acacia.Engine	method	Tilemap3D	used_cells	self	script
-acacia-tilemap	Acacia.Engine	method	Tilemap3D	used_cells_by_tile	self	script
 acacia-tilemap	Acacia.Engine	method	Tilemap3D	world_to_tile	self|fallible	script
 acacia-tilemap	Acacia.Engine	method	TilemapAnimationClip	cycle_duration	self	script
 acacia-tilemap	Acacia.Engine	method	TilemapAnimationClip	direction	self	script
@@ -5140,6 +5140,7 @@ acacia-video	Acacia.Engine	method	VideoFit	from_name	assoc|fallible	script
 acacia-video	Acacia.Engine	method	VideoSurface	audio	self	script
 acacia-video	Acacia.Engine	method	VideoSurface	clear_source	self	script
 acacia-video	Acacia.Engine	method	VideoSurface	error_poster	self|fallible	script
+acacia-video	Acacia.Engine	method	VideoSurface	get_snapshot	self	script
 acacia-video	Acacia.Engine	method	VideoSurface	id	self	script
 acacia-video	Acacia.Engine	method	VideoSurface	pause	self	script
 acacia-video	Acacia.Engine	method	VideoSurface	play	self	script
@@ -5159,7 +5160,6 @@ acacia-video	Acacia.Engine	method	VideoSurface	set_poster_when_stopped	self	scri
 acacia-video	Acacia.Engine	method	VideoSurface	set_source	self	script
 acacia-video	Acacia.Engine	method	VideoSurface	set_speed	self	script
 acacia-video	Acacia.Engine	method	VideoSurface	set_volume	self	script
-acacia-video	Acacia.Engine	method	VideoSurface	snapshot	self	script
 acacia-video	Acacia.Engine	method	VideoSurface	stop	self	script
 acacia-video	Acacia.Engine	method	VideoSurface	token	self	script
 acacia-video	Acacia.Engine	struct	VideoClip			script

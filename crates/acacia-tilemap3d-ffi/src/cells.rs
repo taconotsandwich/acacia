@@ -272,7 +272,7 @@ pub unsafe extern "C" fn acacia_tilemap3d_get_used_cells(
             Err(err) => return report("out_cells", err),
         };
         with_tilemap(entity, |_, _, tilemap| {
-            write_cells(tilemap.used_cells().map(|(cell, _)| cell), out_cells, out_count)
+            write_cells(tilemap.get_used_cells().map(|(cell, _)| cell), out_cells, out_count)
         })
     })
 }
@@ -307,7 +307,7 @@ pub unsafe extern "C" fn acacia_tilemap3d_get_used_cells_by_tile(
             return StatusCode::InvalidArgument;
         };
         with_tilemap(entity, |_, _, tilemap| {
-            write_cells(tilemap.used_cells_by_tile(id), out_cells, out_count)
+            write_cells(tilemap.get_used_cells_by_tile(id), out_cells, out_count)
         })
     })
 }

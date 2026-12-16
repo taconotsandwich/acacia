@@ -202,7 +202,7 @@ impl TileData3D {
 
     /// Every occupied cell and its tile, chunk by chunk in [`Self::chunk_keys`]
     /// order and by local index inside a chunk.
-    pub fn used_cells(&self) -> impl Iterator<Item = (IVec3, TileCell3D)> + '_ {
+    pub fn get_used_cells(&self) -> impl Iterator<Item = (IVec3, TileCell3D)> + '_ {
         self.chunk_keys().into_iter().flat_map(move |key| {
             self.chunks[&key]
                 .cells
@@ -211,9 +211,9 @@ impl TileData3D {
         })
     }
 
-    /// The occupied cells that hold `tile_id`, in [`Self::used_cells`] order.
-    pub fn used_cells_by_tile(&self, tile_id: u32) -> impl Iterator<Item = IVec3> + '_ {
-        self.used_cells()
+    /// The occupied cells that hold `tile_id`, in [`Self::get_used_cells`] order.
+    pub fn get_used_cells_by_tile(&self, tile_id: u32) -> impl Iterator<Item = IVec3> + '_ {
+        self.get_used_cells()
             .filter(move |(_, cell)| cell.tile_id() == Some(tile_id))
             .map(|(cell, _)| cell)
     }
@@ -324,7 +324,7 @@ impl TileData3D {
         let before = self.chunks.len();
         self.chunks.retain(|_, chunk| !chunk.is_empty());
         let freed = self.chunks.len() != before;
-        let used = self.used_cells().fold(BoundsInt::default(), |used, (cell, _)| {
+        let used = self.get_used_cells().fold(BoundsInt::default(), |used, (cell, _)| {
             used.encapsulate(cell)
                 .expect("a box inside the bounds is representable")
         });

@@ -88,7 +88,7 @@ pub enum TerrainError {
 }
 
 impl Terrain2D {
-    pub fn points(&self) -> &[ShapePoint] {
+    pub fn get_points(&self) -> &[ShapePoint] {
         &self.points
     }
 
@@ -144,7 +144,7 @@ impl Terrain2D {
         Ok(())
     }
 
-    pub fn outline(&self, results: &mut Vec<Vec2>) {
+    pub fn get_outline(&self, results: &mut Vec<Vec2>) {
         outline::compute(&self.points, self.is_open_ended, self.spline_detail, results);
     }
 

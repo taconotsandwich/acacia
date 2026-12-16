@@ -57,7 +57,7 @@ fn mixer_control_tables_and_owned_names_account_for_retained_allocations() {
     assert_eq!(mixer.buses().len(), 3);
     assert_eq!(mixer.vcas().len(), 1);
     assert_eq!(mixer.bus(singing).unwrap().vca, Some(performers));
-    assert_eq!(mixer.vca(performers).unwrap().name, "Performers");
+    assert_eq!(mixer.get_vca(performers).unwrap().name, "Performers");
     assert!(
         mixer
             .layout

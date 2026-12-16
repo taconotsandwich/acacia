@@ -116,7 +116,7 @@ fn resize_bounds_removes_cells_outside() {
 
     assert!(data.resize_bounds(BoundsInt::default()));
     assert_eq!(data.used_cell_count(), 0);
-    assert_eq!(data.used_cells().count(), 0);
+    assert_eq!(data.get_used_cells().count(), 0);
 }
 
 #[test]
@@ -187,7 +187,7 @@ fn used_cells_run_chunk_by_chunk_in_key_order() {
         data.set_tile(cell, tile(id)).unwrap();
     }
     let used: Vec<_> = data
-        .used_cells()
+        .get_used_cells()
         .map(|(cell, cell_tile)| (cell, cell_tile.tile_id()))
         .collect();
     assert_eq!(
@@ -199,7 +199,7 @@ fn used_cells_run_chunk_by_chunk_in_key_order() {
             (IVec3::new(17, 0, 0), Some(1)),
         ]
     );
-    let ones: Vec<_> = data.used_cells_by_tile(1).collect();
+    let ones: Vec<_> = data.get_used_cells_by_tile(1).collect();
     assert_eq!(ones, vec![IVec3::new(5, 1, 0), IVec3::new(17, 0, 0)]);
 }
 

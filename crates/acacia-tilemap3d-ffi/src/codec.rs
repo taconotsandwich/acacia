@@ -159,7 +159,7 @@ pub unsafe extern "C" fn acacia_tilemap3d_tile_data_get_used_cells(
             Err(err) => return report("out_cells", err),
         };
         let written = TILE_DATA.with_checked(data, "tile data", |data| {
-            write_cells(data.used_cells().map(|(cell, _)| cell), out_cells, out_count)
+            write_cells(data.get_used_cells().map(|(cell, _)| cell), out_cells, out_count)
         });
         written.unwrap_or_else(StatusCode::from)
     })

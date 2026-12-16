@@ -259,11 +259,11 @@ impl<H: ControlHost> AudioMixer<H> {
         self.vcas.iter().find(|v| v.name == name).map(|v| v.id)
     }
 
-    pub fn vca(&self, id: VcaId) -> Option<&VcaInfo> {
+    pub fn get_vca(&self, id: VcaId) -> Option<&VcaInfo> {
         self.vcas.get(id.0 as usize)
     }
     pub fn vca_volume(&self, id: VcaId) -> Option<f32> {
-        self.vca(id).map(|vca| vca.volume)
+        self.get_vca(id).map(|vca| vca.volume)
     }
 
     pub fn bus_meter(&self, id: BusId) -> Option<BusMeterSnapshot> {
