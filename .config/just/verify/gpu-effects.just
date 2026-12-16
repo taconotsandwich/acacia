@@ -105,3 +105,12 @@ gpu-tilemap3d:
 [env("LP_NUM_THREADS", "0")]
 gpu-water-cascades:
     cargo test --locked -p acacia-water --features runtime-render --lib gpu_cascades:: --
+
+# 3D terrain GPU storage, uploads and shadow view on a real device
+[private, group("gpu")]
+[metadata("id=gpu.terrain-render3d", "timeout=300", "host=per-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
+[env("ACACIA_REQUIRE_GPU", "1")]
+[env("ACACIA_GPU_TEST_ADAPTER", "any")]
+[env("LP_NUM_THREADS", "0")]
+gpu-terrain-render3d:
+    cargo test -p acacia-terrain --no-default-features --features render-3d,shader-authoring --lib gpu_tests:: --locked --
