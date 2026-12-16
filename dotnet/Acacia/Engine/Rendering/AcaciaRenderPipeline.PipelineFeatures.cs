@@ -9,7 +9,7 @@ using Acacia.Engine.Rendering3D;
 namespace Acacia.Engine.Rendering;
 
 /// <summary>Runtime access to the native Acacia render pipeline feature list.</summary>
-public static class AcaciaRenderPipeline
+internal static class AcaciaRenderPipeline
 {
     private delegate int FeatureStringReader(int index, IntPtr outBuffer, int bufferLength);
 

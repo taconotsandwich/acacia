@@ -26,7 +26,7 @@ public abstract partial class AcaciaRendererAsset : AcaciaDataAsset
     internal string[] feature_assets = Array.Empty<string>();
 
     protected abstract string RendererAssetTypeName { get; }
-    protected abstract IReadOnlyList<AcaciaRenderFeatureId> RequiredFeatureIds { get; }
+    internal abstract IReadOnlyList<AcaciaRenderFeatureId> RequiredFeatureIds { get; }
     protected virtual bool IsRenderer2D => false;
 
     public IReadOnlyList<AssetRef<AcaciaRenderFeatureAsset>> FeatureAssets
@@ -56,7 +56,7 @@ public abstract partial class AcaciaRendererAsset : AcaciaDataAsset
 
     internal IReadOnlyList<AcaciaRenderFeatureDescriptor> GetFeatureDescriptors() => LoadFeatureAssetDescriptors();
 
-    public IReadOnlyList<AcaciaRenderPipelineDiagnostic> Validate()
+    internal IReadOnlyList<AcaciaRenderPipelineDiagnostic> Validate()
     {
         var diagnostics = new List<AcaciaRenderPipelineDiagnostic>();
         var loadedFeatures = LoadFeatureAssetsForValidation(diagnostics);
@@ -86,7 +86,7 @@ public abstract partial class AcaciaRendererAsset : AcaciaDataAsset
     /// resulting pipeline (slots, ordering) and the rendering_path against the real
     /// baseline, so those invariants are still enforced -- on the merged whole.
     /// </remarks>
-    public IReadOnlyList<AcaciaRenderPipelineDiagnostic> ValidateForAdditiveMerge()
+    internal IReadOnlyList<AcaciaRenderPipelineDiagnostic> ValidateForAdditiveMerge()
     {
         var diagnostics = new List<AcaciaRenderPipelineDiagnostic>();
         var loadedFeatures = LoadFeatureAssetsForValidation(diagnostics);
@@ -207,7 +207,7 @@ public abstract partial class AcaciaRendererAsset : AcaciaDataAsset
         return loaded.OrderBy(item => item.Feature.order).ThenBy(item => item.Index).ToList();
     }
 
-    protected virtual void ValidateRendererSettings(List<AcaciaRenderPipelineDiagnostic> diagnostics) { }
+    internal virtual void ValidateRendererSettings(List<AcaciaRenderPipelineDiagnostic> diagnostics) { }
 
     private void ValidateFeatureDomain(
         IReadOnlyList<(int Index, string AssetId, AcaciaRenderFeatureAsset Feature)> features,

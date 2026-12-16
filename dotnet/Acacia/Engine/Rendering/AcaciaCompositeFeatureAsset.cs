@@ -3,6 +3,6 @@ namespace Acacia.Engine.Rendering;
 
 public sealed class AcaciaCompositeFeatureAsset : AcaciaRenderFeatureAsset
 {
-    public override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.Composite;
+    internal override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.Composite;
     public override string DisplayName => "Composite";
 }

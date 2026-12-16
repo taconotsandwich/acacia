@@ -3,7 +3,7 @@
 namespace Acacia.Engine.Rendering;
 
 /// <summary>Typed render feature ID used by renderer features and runtime feature toggles.</summary>
-public readonly struct AcaciaRenderFeatureId : IEquatable<AcaciaRenderFeatureId>
+internal readonly struct AcaciaRenderFeatureId : IEquatable<AcaciaRenderFeatureId>
 {
     public AcaciaRenderFeatureId(string value)
     {

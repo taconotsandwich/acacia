@@ -5,6 +5,6 @@ namespace Acacia.Engine.Rendering3D;
 
 public sealed class AcaciaGBufferFeatureAsset : AcaciaRenderFeature3DAsset
 {
-    public override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.GBuffer;
+    internal override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.GBuffer;
     public override string DisplayName => "GBuffer";
 }

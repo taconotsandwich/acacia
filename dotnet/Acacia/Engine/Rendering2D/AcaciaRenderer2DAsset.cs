@@ -21,10 +21,10 @@ public sealed class AcaciaRenderer2DAsset : AcaciaRendererAsset
 
     protected override string RendererAssetTypeName => nameof(AcaciaRenderer2DAsset);
     protected override bool IsRenderer2D => true;
-    protected override IReadOnlyList<AcaciaRenderFeatureId> RequiredFeatureIds =>
+    internal override IReadOnlyList<AcaciaRenderFeatureId> RequiredFeatureIds =>
         new[] { AcaciaRenderFeatureIds.Sprites, AcaciaRenderFeatureIds.Composite };
 
-    protected override void ValidateRendererSettings(List<AcaciaRenderPipelineDiagnostic> diagnostics)
+    internal override void ValidateRendererSettings(List<AcaciaRenderPipelineDiagnostic> diagnostics)
     {
         if (!float.IsFinite(isometric_angle) || isometric_angle < 0.0f || isometric_angle > 90.0f)
         {

@@ -16,13 +16,13 @@ public sealed class AcaciaTonemapFeatureAsset : AcaciaRenderFeatureAsset
         set => contrast = value;
     }
 
-    public override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.Tonemap;
+    internal override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.Tonemap;
     public override string DisplayName => "Tonemap";
 
     internal override IReadOnlyList<AcaciaRenderFeatureSetting> GetSettings() =>
         new[] { Setting(nameof(contrast), Contrast) };
 
-    public override void ValidateSettings(string assetId, IList<AcaciaRenderPipelineDiagnostic> diagnostics)
+    internal override void ValidateSettings(string assetId, IList<AcaciaRenderPipelineDiagnostic> diagnostics)
     {
         if (!IsFinite(Contrast) || Contrast < 0.0f)
             AddInvalidSetting(assetId, diagnostics, nameof(contrast), "must be finite and non-negative.");

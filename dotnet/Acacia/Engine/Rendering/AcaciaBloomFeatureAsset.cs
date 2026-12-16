@@ -47,7 +47,7 @@ public sealed class AcaciaBloomFeatureAsset : AcaciaRenderFeatureAsset
         set => max_iterations = value;
     }
 
-    public override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.Bloom;
+    internal override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.Bloom;
     public override string DisplayName => "Bloom";
 
     internal override IReadOnlyList<AcaciaRenderFeatureSetting> GetSettings() =>
@@ -59,7 +59,7 @@ public sealed class AcaciaBloomFeatureAsset : AcaciaRenderFeatureAsset
             Setting(nameof(max_iterations), MaxIterations),
         };
 
-    public override void ValidateSettings(string assetId, IList<AcaciaRenderPipelineDiagnostic> diagnostics)
+    internal override void ValidateSettings(string assetId, IList<AcaciaRenderPipelineDiagnostic> diagnostics)
     {
         if (!IsFinite(Threshold) || Threshold < 0.0f)
             AddInvalidSetting(assetId, diagnostics, nameof(threshold), "must be finite and non-negative.");

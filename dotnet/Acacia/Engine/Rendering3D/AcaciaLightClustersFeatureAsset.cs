@@ -38,7 +38,7 @@ public sealed class AcaciaLightClustersFeatureAsset : AcaciaRenderFeature3DAsset
         set => max_lights_per_cluster = value;
     }
 
-    public override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.LightClusters;
+    internal override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.LightClusters;
     public override string DisplayName => "Light Clusters";
 
     internal override IReadOnlyList<AcaciaRenderFeatureSetting> GetSettings() =>
@@ -49,7 +49,7 @@ public sealed class AcaciaLightClustersFeatureAsset : AcaciaRenderFeature3DAsset
             Setting(nameof(max_lights_per_cluster), MaxLightsPerCluster),
         };
 
-    public override void ValidateSettings(string assetId, IList<AcaciaRenderPipelineDiagnostic> diagnostics)
+    internal override void ValidateSettings(string assetId, IList<AcaciaRenderPipelineDiagnostic> diagnostics)
     {
         if (TileSize < 1)
             AddInvalidSetting(assetId, diagnostics, nameof(tile_size), "must be at least 1.");

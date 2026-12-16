@@ -75,7 +75,7 @@ public sealed class AcaciaColorGradingFeatureAsset : AcaciaRenderFeatureAsset
         set => tint = value;
     }
 
-    public override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.ColorGrading;
+    internal override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.ColorGrading;
     public override string DisplayName => "Color Grading";
 
     internal override IReadOnlyList<AcaciaRenderFeatureSetting> GetSettings() =>
@@ -89,7 +89,7 @@ public sealed class AcaciaColorGradingFeatureAsset : AcaciaRenderFeatureAsset
             Setting(nameof(tint), Tint),
         };
 
-    public override void ValidateSettings(string assetId, IList<AcaciaRenderPipelineDiagnostic> diagnostics)
+    internal override void ValidateSettings(string assetId, IList<AcaciaRenderPipelineDiagnostic> diagnostics)
     {
         switch (Mode)
         {

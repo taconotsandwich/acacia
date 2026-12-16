@@ -169,7 +169,7 @@ public class AcaciaRenderPipelineAsset : AcaciaDataAsset
         };
     }
 
-    public IReadOnlyList<AcaciaRenderPipelineDiagnostic> Validate()
+    internal IReadOnlyList<AcaciaRenderPipelineDiagnostic> Validate()
     {
         var diagnostics = new List<AcaciaRenderPipelineDiagnostic>();
         if (!float.IsFinite(render_scale) || render_scale <= 0.0f)

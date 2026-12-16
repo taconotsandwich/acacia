@@ -46,7 +46,7 @@ public sealed class AcaciaContactShadowFeatureAsset : AcaciaRenderFeature3DAsset
         set => half_resolution = value;
     }
 
-    public override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.ContactShadow;
+    internal override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.ContactShadow;
     public override string DisplayName => "Contact Shadows";
 
     internal override IReadOnlyList<AcaciaRenderFeatureSetting> GetSettings() =>
@@ -59,7 +59,7 @@ public sealed class AcaciaContactShadowFeatureAsset : AcaciaRenderFeature3DAsset
             Setting(nameof(half_resolution), HalfResolution),
         };
 
-    public override void ValidateSettings(string assetId, IList<AcaciaRenderPipelineDiagnostic> diagnostics)
+    internal override void ValidateSettings(string assetId, IList<AcaciaRenderPipelineDiagnostic> diagnostics)
     {
         if (!IsFinite(Length) || Length < 0.0f)
             AddInvalidSetting(assetId, diagnostics, nameof(length), "must be finite and non-negative.");

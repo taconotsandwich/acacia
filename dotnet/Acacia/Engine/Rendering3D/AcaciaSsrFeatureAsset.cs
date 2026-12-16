@@ -38,7 +38,7 @@ internal sealed class AcaciaSsrFeatureAsset : AcaciaRenderFeature3DAsset
         set => max_distance = value;
     }
 
-    public override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.Ssr;
+    internal override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.Ssr;
     public override string DisplayName => "Screen-Space Reflections";
 
     internal override IReadOnlyList<AcaciaRenderFeatureSetting> GetSettings() =>
@@ -49,7 +49,7 @@ internal sealed class AcaciaSsrFeatureAsset : AcaciaRenderFeature3DAsset
             Setting(nameof(max_distance), MaxDistance),
         };
 
-    public override void ValidateSettings(string assetId, IList<AcaciaRenderPipelineDiagnostic> diagnostics)
+    internal override void ValidateSettings(string assetId, IList<AcaciaRenderPipelineDiagnostic> diagnostics)
     {
         if (MaxSteps < 0)
             AddInvalidSetting(assetId, diagnostics, nameof(max_steps), "must be non-negative.");

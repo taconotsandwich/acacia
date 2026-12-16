@@ -38,7 +38,7 @@ public sealed class AcaciaSsaoFeatureAsset : AcaciaRenderFeature3DAsset
         set => sample_count = value;
     }
 
-    public override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.Ssao;
+    internal override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.Ssao;
     public override string DisplayName => "SSAO";
 
     internal override IReadOnlyList<AcaciaRenderFeatureSetting> GetSettings() =>
@@ -49,7 +49,7 @@ public sealed class AcaciaSsaoFeatureAsset : AcaciaRenderFeature3DAsset
             Setting(nameof(sample_count), SampleCount),
         };
 
-    public override void ValidateSettings(string assetId, IList<AcaciaRenderPipelineDiagnostic> diagnostics)
+    internal override void ValidateSettings(string assetId, IList<AcaciaRenderPipelineDiagnostic> diagnostics)
     {
         if (!IsFinite(Radius) || Radius < 0.0f)
             AddInvalidSetting(assetId, diagnostics, nameof(radius), "must be finite and non-negative.");

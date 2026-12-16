@@ -27,13 +27,13 @@ public sealed class AcaciaDepthOfFieldFeatureAsset : AcaciaRenderFeature3DAsset
         set => max_blur_radius = value;
     }
 
-    public override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.DepthOfField;
+    internal override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.DepthOfField;
     public override string DisplayName => "Depth of Field";
 
     internal override IReadOnlyList<AcaciaRenderFeatureSetting> GetSettings() =>
         new[] { Setting(nameof(max_blur_radius), MaxBlurRadius) };
 
-    public override void ValidateSettings(string assetId, IList<AcaciaRenderPipelineDiagnostic> diagnostics)
+    internal override void ValidateSettings(string assetId, IList<AcaciaRenderPipelineDiagnostic> diagnostics)
     {
         if (!IsFinite(MaxBlurRadius) || MaxBlurRadius < 0.0f || MaxBlurRadius > 0.1f)
             AddInvalidSetting(assetId, diagnostics, nameof(max_blur_radius), "must be finite and between 0 and 0.1.");

@@ -28,13 +28,13 @@ internal sealed class AcaciaGpuCullFeatureAsset : AcaciaRenderFeature3DAsset
         set => occlusion_culling = value;
     }
 
-    public override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.GpuCull;
+    internal override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.GpuCull;
     public override string DisplayName => "GPU Culling";
 
     internal override IReadOnlyList<AcaciaRenderFeatureSetting> GetSettings() =>
         new[] { Setting(nameof(max_instances), MaxInstances), Setting(nameof(occlusion_culling), OcclusionCulling) };
 
-    public override void ValidateSettings(string assetId, IList<AcaciaRenderPipelineDiagnostic> diagnostics)
+    internal override void ValidateSettings(string assetId, IList<AcaciaRenderPipelineDiagnostic> diagnostics)
     {
         if (MaxInstances < 0)
             AddInvalidSetting(assetId, diagnostics, nameof(max_instances), "must be non-negative.");
