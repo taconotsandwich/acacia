@@ -112,8 +112,7 @@ pub fn pack_workspace_acacia_sdk(
         .map_err(|source| DotnetSdkError::io("create workspace Acacia.Sdk feed", &feed_dir, source))?;
 
     let output_root = WHOLE_ENGINE.output_root(workspace);
-    let _lock = lock_engine_output_root(&output_root, control.deadline, &|| control.canceled())
-        .map_err(|error| DotnetSdkError::InvalidInstall(error.to_string()))?;
+    let _lock = lock_engine_output_root(&output_root, control.deadline, &|| control.canceled())?;
 
     let mut command = dotnet.command_in(workspace);
     command

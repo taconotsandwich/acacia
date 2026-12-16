@@ -98,6 +98,42 @@ fn acceptance_manifest_requires_literal_loopback_and_canonical_sha512() {
 }
 
 #[test]
+fn manifest_parse_errors_preserve_typed_sources() {
+    use std::error::Error;
+
+    let host = Host::from_os_arch("linux", "x86_64").unwrap();
+    let utf8_err = manifest::load_fixture(&[0xff], host.clone()).unwrap_err();
+    assert!(matches!(&utf8_err, DotnetSdkError::ManifestUtf8(_)), "{utf8_err:?}");
+    assert!(
+        utf8_err
+            .source()
+            .and_then(|source| source.downcast_ref::<std::str::Utf8Error>())
+            .is_some(),
+        "Utf8Error source"
+    );
+
+    let toml_err = manifest::load_fixture(b"schema = [broken", host).unwrap_err();
+    assert!(matches!(&toml_err, DotnetSdkError::ManifestToml(_)), "{toml_err:?}");
+    assert!(
+        toml_err
+            .source()
+            .and_then(|source| source.downcast_ref::<toml::de::Error>())
+            .is_some(),
+        "toml::de::Error source"
+    );
+
+    let json_err = manifest::validate_global_json_str("{broken").unwrap_err();
+    assert!(matches!(&json_err, DotnetSdkError::GlobalJson(_)), "{json_err:?}");
+    assert!(
+        json_err
+            .source()
+            .and_then(|source| source.downcast_ref::<serde_json::Error>())
+            .is_some(),
+        "serde_json::Error source"
+    );
+}
+
+#[test]
 fn host_archives_from_the_same_manifest_have_distinct_cache_identities() {
     let linux = manifest::load_embedded(Host::from_os_arch("linux", "x86_64").unwrap()).unwrap();
     let windows = manifest::load_embedded(Host::from_os_arch("windows", "x86_64").unwrap()).unwrap();
@@ -470,7 +506,21 @@ fn untrusted_sdk_archives_are_rejected_without_publication_escape_or_temp_files(
 
         match label {
             "checksum-mismatch" => assert!(matches!(err, DotnetSdkError::ChecksumMismatch { .. }), "{err}"),
-            "parent-traversal" => assert!(matches!(err, DotnetSdkError::Archive(_)), "{err}"),
+            "parent-traversal" => {
+                assert!(
+                    matches!(
+                        &err,
+                        DotnetSdkError::Archive(acacia_download::ArchiveError::UnconfinedEntryPath { .. })
+                    ),
+                    "{err:?}"
+                );
+                assert!(
+                    std::error::Error::source(&err)
+                        .and_then(|source| source.downcast_ref::<acacia_download::ArchiveError>())
+                        .is_some(),
+                    "ArchiveError source"
+                );
+            }
             "version-mismatch" => assert!(matches!(err, DotnetSdkError::InvalidInstall(_)), "{err}"),
             _ => unreachable!(),
         }
@@ -485,4 +535,61 @@ fn untrusted_sdk_archives_are_rejected_without_publication_escape_or_temp_files(
             assert!(!name.ends_with(".tmp"), "{label}: stale temp artifact {name}");
         }
     }
+}
+
+#[cfg(unix)]
+#[test]
+fn download_network_and_content_encoding_errors_preserve_typed_sources() {
+    use std::io::{Read, Write};
+    use std::net::TcpListener;
+    use std::time::Duration;
+
+    let cache_root = tempfile::tempdir().unwrap();
+    let closed_listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let closed_url = format!("http://{}/dotnet-sdk.tar.gz", closed_listener.local_addr().unwrap());
+    drop(closed_listener);
+    let closed_spec = fixture_manifest(&closed_url, ZERO_SHA512);
+    let closed_resolved =
+        manifest::load_fixture(closed_spec.as_bytes(), Host::from_os_arch("linux", "x86_64").unwrap()).unwrap();
+    let net_err = install::ensure(cache_root.path(), closed_resolved, &Default::default()).unwrap_err();
+    assert!(
+        matches!(&net_err, DotnetSdkError::Network { url, .. } if url == &closed_url),
+        "{net_err:?}"
+    );
+    assert!(
+        std::error::Error::source(&net_err)
+            .and_then(|source| source.downcast_ref::<ureq::Error>())
+            .is_some(),
+        "ureq::Error source"
+    );
+
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let encoded_url = format!("http://{}/dotnet-sdk.tar.gz", listener.local_addr().unwrap());
+    let encoded_spec = fixture_manifest(&encoded_url, ZERO_SHA512);
+    let encoded_resolved =
+        manifest::load_fixture(encoded_spec.as_bytes(), Host::from_os_arch("linux", "x86_64").unwrap()).unwrap();
+    let encoding_err = std::thread::scope(|scope| {
+        let server = scope.spawn(|| {
+            let (mut stream, _) = listener.accept().unwrap();
+            let _ = stream.set_read_timeout(Some(Duration::from_secs(2)));
+            let mut req = [0_u8; 1024];
+            let _ = stream.read(&mut req);
+            let _ = stream.write_all(
+                b"HTTP/1.1 200 OK\r\nContent-Encoding: zstd\r\n\
+                  Content-Length: 6\r\nConnection: close\r\n\r\nabcdef",
+            );
+        });
+        let err = install::ensure(cache_root.path(), encoded_resolved, &Default::default()).unwrap_err();
+        server.join().unwrap();
+        err
+    });
+    assert!(
+        matches!(
+            &encoding_err,
+            DotnetSdkError::UnexpectedContentEncoding { url, encoding }
+                if url == &encoded_url && encoding == "zstd"
+        ),
+        "{encoding_err:?}"
+    );
+    assert!(std::error::Error::source(&encoding_err).is_none());
 }

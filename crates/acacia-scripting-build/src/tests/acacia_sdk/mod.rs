@@ -104,3 +104,27 @@ fn private_sdk_home_writes_escaped_nuget_config_and_rekeys_on_nupkg_change() {
         .unwrap();
     assert_ne!(second.cli_home(), first.cli_home());
 }
+
+#[test]
+fn pack_workspace_acacia_sdk_preserves_output_lock_error_source() {
+    use std::error::Error;
+
+    let dir = tempfile::tempdir().unwrap();
+    let project = dir.path().join("dotnet/Acacia/Sdk/Acacia.Sdk.csproj");
+    std::fs::create_dir_all(project.parent().unwrap()).unwrap();
+    std::fs::write(&project, b"<Project />").unwrap();
+    let lock_blocker = WHOLE_ENGINE.output_root(dir.path()).join(".lock");
+    std::fs::create_dir_all(&lock_blocker).unwrap();
+
+    let sdk = test_sdk(dir.path());
+    let error = pack_workspace_acacia_sdk(&sdk, dir.path(), "0.1.0", &Default::default()).unwrap_err();
+    assert!(
+        matches!(&error, DotnetSdkError::OutputLock(crate::DotnetOutputError::Io { .. })),
+        "{error:?}"
+    );
+    let output_err = error
+        .source()
+        .and_then(|source| source.downcast_ref::<crate::DotnetOutputError>())
+        .expect("DotnetOutputError source");
+    assert!(output_err.source().is_some(), "io::Error source");
+}
