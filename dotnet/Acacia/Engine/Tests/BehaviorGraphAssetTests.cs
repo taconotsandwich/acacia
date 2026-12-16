@@ -302,7 +302,7 @@ public class BehaviorGraphAssetTests
                 Bt.Guard(
                     $"BtGuard_{seed}_{stateIndex}",
                     Bt.Timeout(0.1f + stateIndex * 0.01f, Bt.Task($"GuardedTask_{seed}_{stateIndex}")),
-                    AbortPolicy.Self
+                    AbortPolicy.SelfOnly
                 ),
                 Bt.Wait(0.05f + seed * 0.001f)
             ),
