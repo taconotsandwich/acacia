@@ -11,7 +11,7 @@ use acacia_graph::{
     GraphCommand, GraphDocument, GraphNode, GraphValue, GraphVariable, NodeId, OpaqueTable, VariableId, descriptor,
 };
 
-use crate::ik_authoring::{IKEdit, IKRow, IKRowKind, IkPanelInput, IkSkeleton, panel_view, selected_ik_node};
+use crate::ik_authoring::{IKEdit, IKPanelInput, IKRow, IKRowKind, IKSkeleton, panel_view, selected_ik_node};
 use crate::project;
 use acacia_editor::session::{
     EditorCommandErrorKind, EditorCommandResult, EditorRefreshHint, EditorSession, PreviewDisposition, PreviewEvent,
@@ -29,16 +29,16 @@ mod tests;
 /// the only thing held here that a save would miss is a target moved in the
 /// preview, and that is disposable until it is kept.
 #[derive(Debug)]
-struct IkEditor {
+struct IKEditor {
     graph: AssetId,
     named: Option<AssetId>,
-    skeleton: Option<IkSkeleton>,
+    skeleton: Option<IKSkeleton>,
     skeleton_error: Option<String>,
     moved: BTreeMap<VariableId, [f64; 3]>,
     revision: u64,
 }
 
-impl IkEditor {
+impl IKEditor {
     /// Follow `document`: which skeleton it names, and which variables remain.
     /// Reading the skeleton again each time also picks up its reimport.
     fn follow(&mut self, document: &GraphDocument, session: &EditorSession) {
@@ -54,11 +54,11 @@ impl IkEditor {
     }
 }
 
-fn read_skeleton(session: &EditorSession, id: AssetId) -> Result<IkSkeleton, String> {
+fn read_skeleton(session: &EditorSession, id: AssetId) -> Result<IKSkeleton, String> {
     let service = session.project_import_service().map_err(|error| error.to_string())?;
     let skeleton = project::read_imported_skeleton(session.editor_state(), service.target(), id)?;
     let pose = project::inspect_skeleton(&skeleton)?;
-    Ok(IkSkeleton {
+    Ok(IKSkeleton {
         id,
         skeleton,
         pose: Arc::new(pose),
@@ -66,7 +66,7 @@ fn read_skeleton(session: &EditorSession, id: AssetId) -> Result<IkSkeleton, Str
 }
 
 /// The panel solves outside any world, so Play can start and stop around it.
-impl PreviewHooks for IkEditor {
+impl PreviewHooks for IKEditor {
     fn on_event(&mut self, event: PreviewEvent, session: &mut EditorSession) -> PreviewDisposition {
         match event {
             PreviewEvent::PlayEntered | PreviewEvent::PlayExited => PreviewDisposition::Keep,
@@ -95,7 +95,7 @@ impl PreviewHooks for IkEditor {
         let Some(graph) = graph else {
             return;
         };
-        let view = panel_view(IkPanelInput {
+        let view = panel_view(IKPanelInput {
             graph,
             skeleton: self.skeleton.as_ref(),
             skeleton_error: self.skeleton_error.as_deref(),
@@ -143,13 +143,13 @@ impl IKEditing for EditorSession {
         if selected_ik_node(&graph).is_none() {
             return report_ik_error(self, "Select an inverse kinematics node first.");
         }
-        if let Some((owner, editor)) = self.preview::<IkEditor>() {
+        if let Some((owner, editor)) = self.preview::<IKEditor>() {
             if editor.graph == graph.asset_id {
                 return EditorCommandResult::no_op("Inverse kinematics is already open.", "ik", REFRESH.to_vec());
             }
             self.close_preview(owner);
         }
-        let mut editor = IkEditor {
+        let mut editor = IKEditor {
             graph: graph.asset_id,
             named: None,
             skeleton: None,
@@ -164,7 +164,7 @@ impl IKEditing for EditorSession {
     }
 
     fn close_ik_editor(&mut self) -> EditorCommandResult {
-        let Some((owner, _)) = self.preview::<IkEditor>() else {
+        let Some((owner, _)) = self.preview::<IKEditor>() else {
             return EditorCommandResult::no_op("Inverse kinematics is closed.", "ik", REFRESH.to_vec());
         };
         self.close_preview(owner);
@@ -242,7 +242,7 @@ impl IKEditing for EditorSession {
     }
 
     fn move_ik_target(&mut self, variable: VariableId, position: Option<[f64; 3]>) -> EditorCommandResult {
-        let Some((_, editor)) = self.preview_mut::<IkEditor>() else {
+        let Some((_, editor)) = self.preview_mut::<IKEditor>() else {
             return report_ik_error(self, "Inverse kinematics is closed.");
         };
         match position {
@@ -254,7 +254,7 @@ impl IKEditing for EditorSession {
     }
 
     fn keep_ik_targets(&mut self) -> EditorCommandResult {
-        let Some((_, editor)) = self.preview::<IkEditor>() else {
+        let Some((_, editor)) = self.preview::<IKEditor>() else {
             return report_ik_error(self, "Inverse kinematics is closed.");
         };
         let commands: Vec<_> = editor
@@ -273,7 +273,7 @@ impl IKEditing for EditorSession {
     }
 
     fn reset_ik_targets(&mut self) -> EditorCommandResult {
-        let Some((_, editor)) = self.preview_mut::<IkEditor>() else {
+        let Some((_, editor)) = self.preview_mut::<IKEditor>() else {
             return report_ik_error(self, "Inverse kinematics is closed.");
         };
         editor.moved.clear();
@@ -293,7 +293,7 @@ fn ik_node(session: &mut EditorSession, node: NodeId) -> Result<GraphNode, Edito
 /// Where the last bone these rows name rests, or the origin before there is one.
 fn new_target(session: &EditorSession, rows: &[IKRow]) -> [f64; 3] {
     let pose = session
-        .preview::<IkEditor>()
+        .preview::<IKEditor>()
         .and_then(|(_, editor)| editor.skeleton.as_ref())
         .map(|skeleton| &skeleton.pose);
     let bone = rows

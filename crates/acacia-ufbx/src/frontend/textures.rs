@@ -6,7 +6,7 @@ use ufbx::{MaterialMap, Texture};
 
 use super::Builder;
 use super::texture_helpers::{
-    MaterialUvTransform, decompose_texture_uv_transform, file_name, texture_reference, texture_sampler,
+    MaterialUVTransform, decompose_texture_uv_transform, file_name, texture_reference, texture_sampler,
 };
 
 impl<'a> Builder<'a> {
@@ -15,7 +15,7 @@ impl<'a> Builder<'a> {
         material_name: &str,
         slot: &str,
         map: &MaterialMap,
-    ) -> Option<MaterialUvTransform> {
+    ) -> Option<MaterialUVTransform> {
         let texture = map.texture.as_ref()?;
         match decompose_texture_uv_transform(texture.as_ref()) {
             Ok(transform) => Some(transform),
@@ -33,8 +33,8 @@ impl<'a> Builder<'a> {
         &mut self,
         material_name: &str,
         shared_slot: &str,
-        base: MaterialUvTransform,
-        slots: &[(&str, Option<MaterialUvTransform>)],
+        base: MaterialUVTransform,
+        slots: &[(&str, Option<MaterialUVTransform>)],
     ) {
         for (slot, transform) in slots {
             let Some(transform) = transform else {

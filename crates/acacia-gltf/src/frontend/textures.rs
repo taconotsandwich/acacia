@@ -2,7 +2,7 @@ use acacia_core::{AssetId, TextureColorSpace};
 use acacia_model_import::{ModelTexture, TextureBinding, TextureSampler, TextureSource, effective_color_space};
 
 use super::helpers::{color_space_name, gltf_sampler_to_model, raw_texture_info_transform};
-use super::{Builder, IDENTITY_MATERIAL_UV_TRANSFORM, MaterialUvTransform};
+use super::{Builder, IDENTITY_MATERIAL_UV_TRANSFORM, MaterialUVTransform};
 
 impl<'a> Builder<'a> {
     pub(super) fn diagnose_material_uv_sets(&mut self, name: &str, material: &gltf::Material<'a>) {
@@ -84,8 +84,8 @@ impl<'a> Builder<'a> {
         &mut self,
         material_name: &str,
         selected_slot: &str,
-        selected: Option<MaterialUvTransform>,
-        slots: &[(&str, bool, Option<MaterialUvTransform>)],
+        selected: Option<MaterialUVTransform>,
+        slots: &[(&str, bool, Option<MaterialUVTransform>)],
     ) {
         let selected = selected.unwrap_or(IDENTITY_MATERIAL_UV_TRANSFORM);
         for (slot, present, transform) in slots {
@@ -112,7 +112,7 @@ impl<'a> Builder<'a> {
         &mut self,
         material_name: &str,
         material: &gltf::Material<'a>,
-        shared_uv_transform: MaterialUvTransform,
+        shared_uv_transform: MaterialUVTransform,
     ) {
         let typed_slots = [
             (

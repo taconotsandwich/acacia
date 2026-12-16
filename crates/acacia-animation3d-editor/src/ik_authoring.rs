@@ -62,7 +62,7 @@ pub struct IKPanelView {
 
 /// The skeleton a graph's panel solves against.
 #[derive(Debug)]
-pub(crate) struct IkSkeleton {
+pub(crate) struct IKSkeleton {
     pub id: AssetId,
     pub skeleton: Skeleton,
     pub pose: Arc<SkeletonPoseView>,
@@ -76,15 +76,15 @@ pub fn selected_ik_node(graph: &GraphEditorSnapshot) -> Option<&GraphNode> {
     }
 }
 
-pub(crate) struct IkPanelInput<'a> {
+pub(crate) struct IKPanelInput<'a> {
     pub graph: &'a GraphEditorSnapshot,
-    pub skeleton: Option<&'a IkSkeleton>,
+    pub skeleton: Option<&'a IKSkeleton>,
     pub skeleton_error: Option<&'a str>,
     pub moved: &'a BTreeMap<VariableId, [f64; 3]>,
     pub preview_revision: u64,
 }
 
-pub(crate) fn panel_view(input: IkPanelInput<'_>) -> IKPanelView {
+pub(crate) fn panel_view(input: IKPanelInput<'_>) -> IKPanelView {
     let graph = input.graph;
     let document = &graph.document;
     let named = ik_skeleton(document);
@@ -144,7 +144,7 @@ pub(crate) fn panel_view(input: IkPanelInput<'_>) -> IKPanelView {
 fn preview(
     graph: &GraphEditorSnapshot,
     node: &GraphNode,
-    loaded: &IkSkeleton,
+    loaded: &IKSkeleton,
     moved: &BTreeMap<VariableId, [f64; 3]>,
     view: &mut IKPanelView,
 ) -> Option<IKPosePreview> {

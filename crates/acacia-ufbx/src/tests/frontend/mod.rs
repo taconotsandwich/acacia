@@ -12,7 +12,7 @@ use ufbx::WrapMode;
 use super::materials::shader_type_has_transmission_semantics;
 use super::mesh_helpers::resolve_camera_frame;
 use super::texture_helpers::{
-    MaterialUvTransform, bone_name, decompose_uv_to_texture_matrix, file_name, should_import_anisotropy,
+    MaterialUVTransform, bone_name, decompose_uv_to_texture_matrix, file_name, should_import_anisotropy,
     texture_reference, texture_sampler_from_wrap,
 };
 use super::*;
@@ -165,7 +165,7 @@ fn uv_to_texture_matrix_decomposes_to_shared_material_transform() {
     };
 
     let transform = decompose_uv_to_texture_matrix(matrix).expect("decompose UV transform");
-    assert!(transform.approx_eq(MaterialUvTransform {
+    assert!(transform.approx_eq(MaterialUVTransform {
         tiling: [2.0, -3.0],
         offset: [0.25, -0.5],
         rotation: 0.3,

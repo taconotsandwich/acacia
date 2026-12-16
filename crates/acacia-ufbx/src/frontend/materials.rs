@@ -4,7 +4,7 @@ use ufbx::Material;
 
 use super::Builder;
 use super::texture_helpers::{
-    MaterialUvTransform, clean_str, material_map_texture_id, should_import_anisotropy, texture_sampler,
+    MaterialUVTransform, clean_str, material_map_texture_id, should_import_anisotropy, texture_sampler,
 };
 
 pub(super) fn shader_type_has_transmission_semantics(shader_type: ufbx::ShaderType) -> bool {
@@ -91,7 +91,7 @@ impl<'a> Builder<'a> {
         let (shared_uv_slot, base_uv) = uv_transforms
             .iter()
             .find_map(|(slot, transform)| (*transform).map(|transform| (*slot, transform)))
-            .unwrap_or(("base_color", MaterialUvTransform::default()));
+            .unwrap_or(("base_color", MaterialUVTransform::default()));
         let tiling = over.as_ref().map(|o| o.tiling).unwrap_or(base_uv.tiling);
         let offset = over.as_ref().map(|o| o.offset).unwrap_or(base_uv.offset);
         self.diagnose_uv_transform_divergence(&name, shared_uv_slot, base_uv, &uv_transforms);

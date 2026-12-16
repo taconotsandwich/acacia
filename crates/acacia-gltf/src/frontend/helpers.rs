@@ -6,7 +6,7 @@ use gltf::mesh::Mode;
 use gltf::texture::{MagFilter, MinFilter, WrappingMode};
 use serde_json::Value;
 
-use super::MaterialUvTransform;
+use super::MaterialUVTransform;
 use super::animation_sampling::quat_norm;
 
 pub(super) struct Clearcoat {
@@ -94,7 +94,7 @@ fn json_vec2(value: &Value, key: &str, default: [f32; 2]) -> [f32; 2] {
         .unwrap_or(default)
 }
 
-pub(super) fn parse_raw_texture_transform(value: &Value) -> MaterialUvTransform {
+pub(super) fn parse_raw_texture_transform(value: &Value) -> MaterialUVTransform {
     (
         json_vec2(value, "offset", [0.0, 0.0]),
         json_f32(value, "rotation", 0.0),
@@ -102,7 +102,7 @@ pub(super) fn parse_raw_texture_transform(value: &Value) -> MaterialUvTransform 
     )
 }
 
-pub(super) fn raw_texture_info_transform(texture_info: &Value) -> Option<MaterialUvTransform> {
+pub(super) fn raw_texture_info_transform(texture_info: &Value) -> Option<MaterialUVTransform> {
     texture_info
         .get("extensions")?
         .get("KHR_texture_transform")

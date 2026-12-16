@@ -460,10 +460,10 @@ Connections:  {"#,
         doc.diagnostics
     );
 
-    let base = MaterialUvTransform {
+    let base = MaterialUVTransform {
         tiling: [2.0, 2.0],
         offset: [0.1, 0.2],
         rotation: 0.5,
     };
-    assert!(!base.approx_eq(MaterialUvTransform { rotation: 0.8, ..base }));
+    assert!(!base.approx_eq(MaterialUVTransform { rotation: 0.8, ..base }));
 }

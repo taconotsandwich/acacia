@@ -298,7 +298,7 @@ fn closing_the_graph_ends_the_panel_and_play_does_not() {
     let mut fixture = fixture().opened();
     let target = fixture.target;
     fixture.session.move_ik_target(target, Some([1.0, 0.0, 0.0]));
-    let mut editor = IkEditor {
+    let mut editor = IKEditor {
         graph: AssetId::new(),
         named: None,
         skeleton: None,
