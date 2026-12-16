@@ -18,6 +18,7 @@ pub mod type_alias;
 pub mod vague_error_variant;
 
 #[cfg(test)]
+#[path = "../tests/naming_policy/mod.rs"]
 mod tests;
 
 use std::collections::BTreeMap;
