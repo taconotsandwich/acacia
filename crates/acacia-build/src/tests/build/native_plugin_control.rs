@@ -65,18 +65,21 @@ fn native_plugin_build_cancels_a_blocked_build_script() {
     acacia_project::cargo_workspace::write_default(dir.path(), &["plugin"]).unwrap();
     let mut ctx = BuildContext::new(dir.path(), BuildProfile::Dev, TargetPlatform::detect_host()).unwrap();
     let canceled = Arc::new(AtomicBool::new(false));
+    let finished = Arc::new(AtomicBool::new(false));
     ctx.process_cancellation = Some(canceled.clone());
-    ctx.process_deadline = Some(Instant::now() + Duration::from_secs(20));
     let marker = plugin.join("started");
     let started = marker.clone();
+    let build_finished = finished.clone();
     let thread = std::thread::spawn(move || {
-        let deadline = Instant::now() + Duration::from_secs(15);
-        while !started.exists() && Instant::now() < deadline {
+        while !started.exists() && !build_finished.load(Ordering::Acquire) {
             std::thread::sleep(Duration::from_millis(10));
         }
-        canceled.store(true, Ordering::Release);
+        if started.exists() {
+            canceled.store(true, Ordering::Release);
+        }
     });
     let result = native_plugins::step_build_native_plugins(&mut ctx);
+    finished.store(true, Ordering::Release);
     thread.join().unwrap();
     assert!(marker.exists(), "build script did not start: {result:?}");
     let BuildError::Process(error) = result.unwrap_err() else {
@@ -87,7 +90,6 @@ fn native_plugin_build_cancels_a_blocked_build_script() {
     assert!(ctx.native_plugin_outputs.is_empty());
     std::fs::remove_file(plugin.join("build.rs")).unwrap();
     ctx.process_cancellation = None;
-    ctx.process_deadline = Some(Instant::now() + Duration::from_secs(20));
     native_plugins::step_build_native_plugins(&mut ctx).unwrap();
     assert_eq!(ctx.native_plugin_outputs.len(), 1);
 }
