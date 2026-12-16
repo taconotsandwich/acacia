@@ -1,4 +1,4 @@
-use super::{ConnectionId, Entity, InterestTracker, NetworkRelevancy, Vec3};
+use super::{ConnectionId, Entity, InterestTracker, NetworkVisibility, Vec3};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, thiserror::Error)]
 pub enum InterestError {
@@ -90,7 +90,7 @@ impl InterestTracker {
         &mut self,
         entity: Entity,
         position: Vec3,
-        rule: NetworkRelevancy,
+        rule: NetworkVisibility,
     ) -> Result<(), InterestError> {
         if !position.is_finite() {
             return Err(InterestError::InvalidView);

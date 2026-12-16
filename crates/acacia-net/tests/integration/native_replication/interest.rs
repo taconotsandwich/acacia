@@ -1,7 +1,7 @@
 use super::*;
 use acacia_net::authority::NetworkOwner;
 use acacia_net::interest::plugin::net_interest_update;
-use acacia_net::interest::{InterestConfig, InterestError, InterestTracker, NetworkInterestExt, NetworkRelevancy};
+use acacia_net::interest::{InterestConfig, InterestError, InterestTracker, NetworkInterestExt, NetworkVisibility};
 use glam::Vec3;
 
 #[test]
@@ -14,7 +14,7 @@ fn interest_cleans_departed_peers_dead_entities_and_previous_sessions() {
     {
         let tracker = world.network_interest().unwrap();
         tracker
-            .set_entity_interest(entity, Vec3::ZERO, NetworkRelevancy::Default)
+            .set_entity_interest(entity, Vec3::ZERO, NetworkVisibility::Spatial)
             .unwrap();
         tracker.set_subscription(PEER, entity, true).unwrap();
     }
@@ -69,13 +69,13 @@ fn script_interest_gates_spawns_refreshes_reentry_and_follows_ownership() {
         {
             let interest = source.world.network_interest().unwrap();
             interest
-                .set_entity_interest(near, Vec3::ZERO, NetworkRelevancy::Default)
+                .set_entity_interest(near, Vec3::ZERO, NetworkVisibility::Spatial)
                 .unwrap();
             interest
-                .set_entity_interest(far, Vec3::splat(500.0), NetworkRelevancy::Default)
+                .set_entity_interest(far, Vec3::splat(500.0), NetworkVisibility::Spatial)
                 .unwrap();
             interest
-                .set_entity_interest(private, Vec3::splat(500.0), NetworkRelevancy::OwnerOnly)
+                .set_entity_interest(private, Vec3::splat(500.0), NetworkVisibility::OwnerOnly)
                 .unwrap();
             interest.set_client_view(PEER, Some((Vec3::ZERO, 50.0))).unwrap();
             assert_eq!(
@@ -215,7 +215,7 @@ fn rust_script_and_managed_abi_control_the_same_interest_tracker() {
         let mut ctx = ScriptCtx::new(entity, 0.0, 0.0, 0.0, WorldAccess::from_shared(&world), &seams);
         let mut interest = ctx.network_interest().unwrap();
         interest
-            .set_entity_interest(entity, Vec3::ZERO, NetworkRelevancy::Default)
+            .set_entity_interest(entity, Vec3::ZERO, NetworkVisibility::Spatial)
             .unwrap();
         interest.set_client_view(PEER, None).unwrap();
     }

@@ -1,6 +1,6 @@
 use super::{net_status, support::status_invalid};
 use crate::core::net::ConnectionId;
-use crate::interest::{InterestError, InterestTracker, NetworkInterestExt, NetworkRelevancy};
+use crate::interest::{InterestError, InterestTracker, NetworkInterestExt, NetworkVisibility};
 use acacia_scripting_core::{FfiEntity, StatusCode, error_buffer::set_last_error, ffi::access::write_world};
 
 fn modify(entity: Option<FfiEntity>, operation: impl FnOnce(&mut InterestTracker) -> Result<(), InterestError>) -> u32 {
@@ -57,9 +57,9 @@ pub extern "C" fn acacia_net_interest_track(entity: FfiEntity, x: f32, y: f32, z
         || acacia_scripting_core::StatusCode::InternalError as u32,
         || {
             let rule = match visibility {
-                0 => NetworkRelevancy::Default,
-                1 => NetworkRelevancy::AlwaysRelevant,
-                2 => NetworkRelevancy::OwnerOnly,
+                0 => NetworkVisibility::Spatial,
+                1 => NetworkVisibility::Always,
+                2 => NetworkVisibility::OwnerOnly,
                 _ => return status_invalid("unknown network visibility"),
             };
             modify(Some(entity), |tracker| {

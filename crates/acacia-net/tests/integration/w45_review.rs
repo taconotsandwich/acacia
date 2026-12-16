@@ -23,8 +23,8 @@ use acacia_net::authority::{net_authority_handle_disconnect, register_default_va
 use acacia_net::core::net::NetEvent;
 use acacia_net::core::plugin::TransportChoice;
 use acacia_net::core::transport::loopback::LoopbackFabric;
-use acacia_net::interest::relevancy::RelevancyPredicate;
-use acacia_net::interest::{InterestConfig, InterestTracker, NetworkRelevancy, TeamId};
+use acacia_net::interest::visibility::VisibilityPredicate;
+use acacia_net::interest::{InterestConfig, InterestTracker, NetworkVisibility, TeamId};
 use acacia_net::replication::{NetworkEntityMappings, NetworkEntityRegistry, ReplicationAcks, ReplicationPlugin};
 use acacia_net::{
     ConnectionId, NetPlugin, NetSession, NetworkOwner, Replicated, ValidationBaseline, ValidatorRegistry,
@@ -53,7 +53,7 @@ fn owner_only_entity_outside_radius_still_visible_to_owner() {
     tracker.set_view_origin(other, Vec3::ZERO);
     // Entity is FAR outside the interest radius (1000m > 50m).
     tracker.track_entity(e, Vec3::new(1000.0, 0.0, 0.0));
-    tracker.rules_mut().set_entity_override(e, NetworkRelevancy::OwnerOnly);
+    tracker.rules_mut().set_entity_override(e, NetworkVisibility::OwnerOnly);
     tracker.rules_mut().set_owner(e, owner);
 
     tracker.tick(&w);
@@ -86,10 +86,10 @@ fn custom_predicate_outside_radius_is_evaluated() {
     tracker.track_entity(e, Vec3::new(1000.0, 0.0, 0.0));
 
     // A Custom predicate that returns true regardless of distance.
-    let always_visible: RelevancyPredicate = Arc::new(|_world, _entity, _conn| true);
+    let always_visible: VisibilityPredicate = Arc::new(|_world, _entity, _conn| true);
     tracker
         .rules_mut()
-        .set_entity_override(e, NetworkRelevancy::Custom(always_visible));
+        .set_entity_override(e, NetworkVisibility::Custom(always_visible));
 
     tracker.tick(&w);
     let spawns = tracker.drain_spawns();
@@ -114,10 +114,10 @@ fn custom_predicate_outside_radius_false_means_invisible() {
     tracker.add_client(c);
     tracker.set_view_origin(c, Vec3::ZERO);
     tracker.track_entity(e, Vec3::new(1000.0, 0.0, 0.0));
-    let never_visible: RelevancyPredicate = Arc::new(|_world, _entity, _conn| false);
+    let never_visible: VisibilityPredicate = Arc::new(|_world, _entity, _conn| false);
     tracker
         .rules_mut()
-        .set_entity_override(e, NetworkRelevancy::Custom(never_visible));
+        .set_entity_override(e, NetworkVisibility::Custom(never_visible));
 
     tracker.tick(&w);
     assert!(tracker.drain_spawns().is_empty());
@@ -144,7 +144,7 @@ fn team_only_entity_outside_radius_visible_to_team() {
     tracker.track_entity(e, Vec3::new(9999.0, 0.0, 0.0));
     tracker
         .rules_mut()
-        .set_entity_override(e, NetworkRelevancy::TeamOnly(team));
+        .set_entity_override(e, NetworkVisibility::TeamOnly(team));
     tracker.rules_mut().set_entity_team(e, team);
     tracker.rules_mut().set_conn_team(c_a, team);
     // c_b: no team.

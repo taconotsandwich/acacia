@@ -8,7 +8,7 @@
 //! │                                                         │
 //! │  ┌──────────────┐    ┌───────────────────────────────┐ │
 //! │  │ SpatialGrid  │    │ RelevancyRules                │ │
-//! │  │  entity→pos  │    │  entity → NetworkRelevancy    │ │
+//! │  │  entity→pos  │    │  entity → NetworkVisibility    │ │
 //! │  └──────────────┘    │  entity → owner ConnectionId  │ │
 //! │                      │  entity → team TeamId         │ │
 //! │                      └───────────────────────────────┘ │
@@ -58,7 +58,7 @@ use glam::Vec3;
 
 use crate::core::net::ConnectionId;
 use crate::interest::grid::SpatialGrid;
-use crate::interest::relevancy::{NetworkRelevancy, RelevancyPredicate, TeamId};
+use crate::interest::visibility::{NetworkVisibility, TeamId, VisibilityPredicate};
 
 static NEXT_INTEREST_TRACKER_INSTANCE: AtomicU64 = AtomicU64::new(1);
 
@@ -108,10 +108,10 @@ pub struct DespawnMessage {
 /// for any entity regardless of whether it has been inserted into the grid.
 pub struct RelevancyRules {
     /// Per-entity relevancy overrides.
-    entity_rules: HashMap<Entity, NetworkRelevancy>,
-    /// Per-entity owner mapping (used for `NetworkRelevancy::OwnerOnly`).
+    entity_rules: HashMap<Entity, NetworkVisibility>,
+    /// Per-entity owner mapping (used for `NetworkVisibility::OwnerOnly`).
     entity_owner: HashMap<Entity, ConnectionId>,
-    /// Per-entity team mapping (used for `NetworkRelevancy::TeamOnly`).
+    /// Per-entity team mapping (used for `NetworkVisibility::TeamOnly`).
     entity_team: HashMap<Entity, TeamId>,
     /// Per-connection team membership.
     conn_team: HashMap<ConnectionId, TeamId>,
@@ -128,12 +128,12 @@ impl RelevancyRules {
     }
 
     /// Set a per-entity relevancy override. Replaces any existing rule.
-    pub fn set_entity_override(&mut self, entity: Entity, rule: NetworkRelevancy) {
+    pub fn set_entity_override(&mut self, entity: Entity, rule: NetworkVisibility) {
         self.entity_rules.insert(entity, rule);
     }
 
     /// Remove a per-entity relevancy override. The entity falls back to
-    /// `NetworkRelevancy::Default`.
+    /// `NetworkVisibility::Spatial`.
     pub fn clear_entity_override(&mut self, entity: Entity) {
         self.entity_rules.remove(&entity);
     }
@@ -154,9 +154,9 @@ impl RelevancyRules {
     }
 
     /// Resolve the relevancy rule for `entity` (defaults to
-    /// `NetworkRelevancy::Default` when no override exists).
-    pub fn rule_for(&self, entity: Entity) -> &NetworkRelevancy {
-        self.entity_rules.get(&entity).unwrap_or(&NetworkRelevancy::Default)
+    /// `NetworkVisibility::Spatial` when no override exists).
+    pub fn rule_for(&self, entity: Entity) -> &NetworkVisibility {
+        self.entity_rules.get(&entity).unwrap_or(&NetworkVisibility::Spatial)
     }
 
     /// World-free relevancy evaluation. Returns:
@@ -170,19 +170,19 @@ impl RelevancyRules {
     /// `in_radius` is the spatial-pass result already computed by the tracker.
     pub(crate) fn evaluate_static(&self, entity: Entity, conn: ConnectionId, in_radius: bool) -> StaticRuleOutcome {
         match self.rule_for(entity) {
-            NetworkRelevancy::Default => StaticRuleOutcome::Decided(in_radius),
-            NetworkRelevancy::AlwaysRelevant => StaticRuleOutcome::Decided(true),
-            NetworkRelevancy::OwnerOnly => {
+            NetworkVisibility::Spatial => StaticRuleOutcome::Decided(in_radius),
+            NetworkVisibility::Always => StaticRuleOutcome::Decided(true),
+            NetworkVisibility::OwnerOnly => {
                 StaticRuleOutcome::Decided(self.entity_owner.get(&entity).copied() == Some(conn))
             }
-            NetworkRelevancy::TeamOnly(team) => {
+            NetworkVisibility::TeamOnly(team) => {
                 let entity_team = self.entity_team.get(&entity).copied();
                 let conn_team = self.conn_team.get(&conn).copied();
                 StaticRuleOutcome::Decided(
                     entity_team.is_some() && entity_team == conn_team && entity_team == Some(*team),
                 )
             }
-            NetworkRelevancy::Custom(f) => StaticRuleOutcome::Pending(f.clone()),
+            NetworkVisibility::Custom(f) => StaticRuleOutcome::Pending(f.clone()),
         }
     }
 
@@ -209,7 +209,7 @@ impl RelevancyRules {
 /// caller to invoke once a non-aliasing `&World` is available.
 pub(crate) enum StaticRuleOutcome {
     Decided(bool),
-    Pending(RelevancyPredicate),
+    Pending(VisibilityPredicate),
 }
 
 // ---------------------------------------------------------------------------
@@ -219,7 +219,7 @@ pub(crate) enum StaticRuleOutcome {
 /// Configuration for the interest management system.
 #[derive(Clone, Debug)]
 pub struct InterestConfig {
-    /// Default distance for `NetworkRelevancy::Default` entities. Entities
+    /// Default distance for `NetworkVisibility::Spatial` entities. Entities
     /// within this radius of a client's view origin are considered relevant.
     pub interest_radius: f32,
     /// Spatial grid cell size. Should be ≥ `interest_radius / 2` for best
@@ -293,7 +293,7 @@ pub use scripting::InterestError;
 struct PendingCustom {
     conn: ConnectionId,
     entity: Entity,
-    predicate: RelevancyPredicate,
+    predicate: VisibilityPredicate,
 }
 
 /// Phase 1 output: per-connection new relevancy sets, plus the `Custom`

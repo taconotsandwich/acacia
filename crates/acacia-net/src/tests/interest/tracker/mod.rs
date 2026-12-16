@@ -6,7 +6,7 @@ use glam::Vec3;
 
 use super::*;
 use crate::core::net::ConnectionId;
-use crate::interest::relevancy::NetworkRelevancy;
+use crate::interest::visibility::NetworkVisibility;
 
 fn entity(n: u32) -> Entity {
     Entity::new(n, 1)
@@ -139,10 +139,10 @@ fn custom_predicate_excludes_entity() {
     tracker.track_entity(e, Vec3::new(5.0, 0.0, 0.0));
 
     // Predicate: always false ("behind wall").
-    let behind_wall: RelevancyPredicate = Arc::new(|_world, _entity, _conn| false);
+    let behind_wall: VisibilityPredicate = Arc::new(|_world, _entity, _conn| false);
     tracker
         .rules_mut()
-        .set_entity_override(e, NetworkRelevancy::Custom(behind_wall));
+        .set_entity_override(e, NetworkVisibility::Custom(behind_wall));
 
     tracker.tick(&w);
     let spawns = tracker.drain_spawns();
@@ -161,17 +161,11 @@ fn always_relevant_entity_outside_radius() {
     tracker.set_view_origin(c, Vec3::ZERO);
     // Entity is far outside the interest radius.
     tracker.track_entity(e, Vec3::new(9999.0, 0.0, 0.0));
-    tracker
-        .rules_mut()
-        .set_entity_override(e, NetworkRelevancy::AlwaysRelevant);
+    tracker.rules_mut().set_entity_override(e, NetworkVisibility::Always);
 
     tracker.tick(&w);
     let spawns = tracker.drain_spawns();
-    assert_eq!(
-        spawns.len(),
-        1,
-        "AlwaysRelevant entity must spawn regardless of distance"
-    );
+    assert_eq!(spawns.len(), 1, "Always entity must spawn regardless of distance");
     assert_eq!(spawns[0].entity, e);
     assert_eq!(spawns[0].conn, c);
 }
@@ -191,7 +185,7 @@ fn owner_only_relevancy() {
     tracker.set_view_origin(other, Vec3::ZERO);
     tracker.track_entity(e, Vec3::new(5.0, 0.0, 0.0));
 
-    tracker.rules_mut().set_entity_override(e, NetworkRelevancy::OwnerOnly);
+    tracker.rules_mut().set_entity_override(e, NetworkVisibility::OwnerOnly);
     tracker.rules_mut().set_owner(e, owner);
 
     tracker.tick(&w);
@@ -222,7 +216,7 @@ fn team_only_relevancy() {
 
     tracker
         .rules_mut()
-        .set_entity_override(e, NetworkRelevancy::TeamOnly(team_a));
+        .set_entity_override(e, NetworkVisibility::TeamOnly(team_a));
     tracker.rules_mut().set_entity_team(e, team_a);
     tracker.rules_mut().set_conn_team(c_a, team_a);
     // c_b has no team assigned.
@@ -277,13 +271,13 @@ fn interest_custom_predicate_evaluates_after_update_returns() {
     let observed = Arc::new(AtomicUsize::new(0));
     let pm = phase_marker.clone();
     let obs = observed.clone();
-    let predicate: RelevancyPredicate = Arc::new(move |_world, _e, _c| {
+    let predicate: VisibilityPredicate = Arc::new(move |_world, _e, _c| {
         obs.store(pm.load(Ordering::SeqCst), Ordering::SeqCst);
         true
     });
     tracker
         .rules_mut()
-        .set_entity_override(e, NetworkRelevancy::Custom(predicate));
+        .set_entity_override(e, NetworkVisibility::Custom(predicate));
 
     // Phase 1: read-only.
     let plan = tracker.plan_update();
@@ -338,7 +332,7 @@ fn interest_custom_predicate_sees_real_world_in_phase_two() {
     tracker.set_view_origin(c, Vec3::ZERO);
     tracker.track_entity(e, Vec3::new(2.0, 0.0, 0.0));
 
-    let predicate: RelevancyPredicate = Arc::new(move |world, _entity, _conn| {
+    let predicate: VisibilityPredicate = Arc::new(move |world, _entity, _conn| {
         // The predicate is `true` only if the world contains the
         // spawned entity. If the restructure passed an empty world
         // by mistake, this would return `false` and the entity
@@ -347,7 +341,7 @@ fn interest_custom_predicate_sees_real_world_in_phase_two() {
     });
     tracker
         .rules_mut()
-        .set_entity_override(e, NetworkRelevancy::Custom(predicate));
+        .set_entity_override(e, NetworkVisibility::Custom(predicate));
 
     let plan = tracker.plan_update();
     let resolved = plan.resolve_custom(&w);
