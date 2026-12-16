@@ -17,9 +17,9 @@ public partial class ProjectSettingsTests
             "type = \"CollisionSettingsAsset\"\n[presets.Player]\nmembership = 2\nmask = 5\n"
         );
 
-        CollisionPreset player = ProjectSettings.Get<CollisionSettingsAsset>().presets["Player"];
+        CollisionPreset player = ProjectSettings.Get<CollisionSettingsAsset>().Presets["Player"];
 
-        Assert.Equal((2u, 5u), (player.membership, player.mask));
+        Assert.Equal((2u, 5u), (player.Membership, player.Mask));
     }
 
     [Theory]

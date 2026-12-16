@@ -49,11 +49,11 @@ public class DataValueReaderScalarTests
     }
 
     [Theory]
-    [InlineData("Level = 3.7", "Level: Expected an integer, found the number 3.7.")]
-    [InlineData("Level = \"1\"", "Level: Expected an integer, found the string '1'.")]
-    [InlineData("Damage = \"1.5\"", "Damage: Expected a number, found the string '1.5'.")]
-    [InlineData("Damage = 1e39", "Damage: Expected a number in Single range")]
-    [InlineData("Name = 5", "Name: Expected a string, found the integer 5.")]
+    [InlineData("level = 3.7", "level: Expected an integer, found the number 3.7.")]
+    [InlineData("level = \"1\"", "level: Expected an integer, found the string '1'.")]
+    [InlineData("damage = \"1.5\"", "damage: Expected a number, found the string '1.5'.")]
+    [InlineData("damage = 1e39", "damage: Expected a number in Single range")]
+    [InlineData("name = 5", "name: Expected a string, found the integer 5.")]
     public void Load_ScalarOfTheWrongKind_ThrowsLoudly(string line, string message)
     {
         DataBridge.ClearCache();

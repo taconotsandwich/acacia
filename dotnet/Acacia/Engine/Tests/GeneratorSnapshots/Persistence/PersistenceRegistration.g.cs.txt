@@ -23,7 +23,7 @@ namespace Acacia.Engine.Generated
                     0x0A88379C8D294FCAUL,
                     new global::Acacia.Engine.CompilerServices.PersistenceFieldSchema[]
                     {
-                        new global::Acacia.Engine.CompilerServices.PersistenceFieldSchema("MasterVolume", "float"),
+                        new global::Acacia.Engine.CompilerServices.PersistenceFieldSchema("master_volume", "float"),
                     }));
             global::Acacia.Engine.CompilerServices.PersistenceRegistry.RegisterSave<global::SnapshotSaves.Progress>(
                 new global::Acacia.Engine.CompilerServices.PersistenceTypeSchema(
@@ -32,16 +32,16 @@ namespace Acacia.Engine.Generated
                     null,
                     new global::Acacia.Engine.CompilerServices.PersistenceFieldSchema[]
                     {
-                        new global::Acacia.Engine.CompilerServices.PersistenceFieldSchema("Difficulty", "SnapshotSaves.Difficulty"),
-                        new global::Acacia.Engine.CompilerServices.PersistenceFieldSchema("HardMode", "bool"),
-                        new global::Acacia.Engine.CompilerServices.PersistenceFieldSchema("Level", "string"),
-                        new global::Acacia.Engine.CompilerServices.PersistenceFieldSchema("Lives", "int"),
-                        new global::Acacia.Engine.CompilerServices.PersistenceFieldSchema("Notes", "System.Collections.Generic.List<string>"),
-                        new global::Acacia.Engine.CompilerServices.PersistenceFieldSchema("Ratio", "double"),
-                        new global::Acacia.Engine.CompilerServices.PersistenceFieldSchema("Score", "long"),
-                        new global::Acacia.Engine.CompilerServices.PersistenceFieldSchema("Speed", "float"),
-                        new global::Acacia.Engine.CompilerServices.PersistenceFieldSchema("Stats", "SnapshotSaves.Stats"),
-                        new global::Acacia.Engine.CompilerServices.PersistenceFieldSchema("Unlocked", "int[]"),
+                        new global::Acacia.Engine.CompilerServices.PersistenceFieldSchema("difficulty", "SnapshotSaves.Difficulty"),
+                        new global::Acacia.Engine.CompilerServices.PersistenceFieldSchema("hard_mode", "bool"),
+                        new global::Acacia.Engine.CompilerServices.PersistenceFieldSchema("level", "string"),
+                        new global::Acacia.Engine.CompilerServices.PersistenceFieldSchema("lives", "int"),
+                        new global::Acacia.Engine.CompilerServices.PersistenceFieldSchema("notes", "System.Collections.Generic.List<string>"),
+                        new global::Acacia.Engine.CompilerServices.PersistenceFieldSchema("ratio", "double"),
+                        new global::Acacia.Engine.CompilerServices.PersistenceFieldSchema("score", "long"),
+                        new global::Acacia.Engine.CompilerServices.PersistenceFieldSchema("speed", "float"),
+                        new global::Acacia.Engine.CompilerServices.PersistenceFieldSchema("stats", "SnapshotSaves.Stats"),
+                        new global::Acacia.Engine.CompilerServices.PersistenceFieldSchema("unlocked", "int[]"),
                     }));
         }
     }

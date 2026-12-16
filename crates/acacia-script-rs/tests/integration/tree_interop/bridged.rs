@@ -18,7 +18,7 @@ enum SerdeDamage {
 }
 
 #[derive(Debug, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase", default)]
+#[serde(default)]
 struct SerdeAction {
     damage_type: SerdeDamage,
     name: String,

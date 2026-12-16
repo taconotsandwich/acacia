@@ -35,7 +35,7 @@ public sealed class EditorWindowTreeStateTests
             var store = new EditorWindowStateStore(location);
             var states = store.Read().ToArray();
             int index = Array.FindIndex(states, state => state.Id == StateWindow.Id);
-            states[index] = states[index] with { Payload = Retag(states[index].Payload, "Columns", from: 1, to: 2) };
+            states[index] = states[index] with { Payload = Retag(states[index].Payload, "columns", from: 1, to: 2) };
             store.Write(states);
 
             var errors = new StringWriter();
@@ -54,7 +54,7 @@ public sealed class EditorWindowTreeStateTests
             string warning = Assert.Single(errors.ToString().Split(Environment.NewLine), line =>
                 line.Contains(typeof(StateWindow).FullName!, StringComparison.Ordinal)
             );
-            Assert.Contains("'Layout.Columns'", warning, StringComparison.Ordinal);
+            Assert.Contains("'layout.columns'", warning, StringComparison.Ordinal);
         }
         finally
         {
@@ -71,12 +71,12 @@ public sealed class EditorWindowTreeStateTests
             candidate => candidate.WindowType == typeof(SplitWindow)
         );
         // `Kept` reads before `Spoiled`, whose integer becomes a float.
-        byte[] payload = Retag(entry.Capture(new SplitWindow { Kept = 5, Spoiled = 6 }), "Spoiled", from: 1, to: 2);
+        byte[] payload = Retag(entry.Capture(new SplitWindow { Kept = 5, Spoiled = 6 }), "spoiled", from: 1, to: 2);
         var window = new SplitWindow { Kept = 1, Spoiled = 2 };
 
         var error = Assert.Throws<TreeValueException>(() => entry.Restore(window, payload));
 
-        Assert.Equal("Spoiled", error.Path);
+        Assert.Equal("spoiled", error.Path);
         Assert.Equal((1, 2), (window.Kept, window.Spoiled));
     }
 

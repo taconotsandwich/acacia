@@ -3732,6 +3732,7 @@ files = [
   "ScriptMethodTableCollection.cs",
   "ProjectSettingsTests.DataAssets.cs",
   "ProjectSettingsTests.NativeKeys.cs",
+  "ProjectSettingsTests.SavedKeys.cs",
   "RuntimeReferenceApiValidationTests.cs",
   "SourceGeneratorTests.EngineScripts.cs",
   "TestDataPayload.Toml.cs",

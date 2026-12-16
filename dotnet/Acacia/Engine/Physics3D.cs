@@ -20,12 +20,12 @@ public static class Physics3D
                     return new Vector3(gravity.X, gravity.Y, gravity.Z);
             }
 
-            return ProjectSettings.Get<PhysicsSettings3DAsset>().gravity;
+            return ProjectSettings.Get<PhysicsSettings3DAsset>().Gravity;
         }
         set
         {
             value = PhysicsGuards.RequireFinite(value, nameof(value));
-            ProjectSettings.Get<PhysicsSettings3DAsset>().gravity = value;
+            ProjectSettings.Get<PhysicsSettings3DAsset>().Gravity = value;
             unsafe
             {
                 Vec3 gravity = ToVec3(value);

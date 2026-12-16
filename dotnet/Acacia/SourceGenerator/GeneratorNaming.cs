@@ -14,6 +14,12 @@ namespace Acacia.SourceGenerator
         internal const string FallbackNamespace = "Acacia.Generated";
 
         /// <summary>
+        /// The key a serialized field called <paramref name="name"/> is stored under in a value
+        /// tree, a data asset file or an inspector manifest: the name in snake_case.
+        /// </summary>
+        internal static string StoredKey(string name) => Acacia.Shared.AcaciaNaming.ToSnakeCase(name);
+
+        /// <summary>
         /// The namespace generated project types live in: the MSBuild RootNamespace
         /// (surfaced as build_property.RootNamespace through CompilerVisibleProperty),
         /// sanitized segment by segment, or <see cref="FallbackNamespace"/>.

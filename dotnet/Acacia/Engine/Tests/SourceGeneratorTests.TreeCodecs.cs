@@ -117,6 +117,50 @@ public partial class SourceGeneratorTests
     }
 
     [Fact]
+    public void TreeCodecs_StoreEachFieldUnderItsNameInSnakeCase()
+    {
+        const string source = """
+            using System;
+            using Acacia.Engine;
+
+            namespace KeyTree;
+
+            [Serializable]
+            public sealed class Keys
+            {
+                public int level;
+                public int MaxHealth;
+                public float MaxHP;
+                public string HTTPServer = "";
+                [SerializeField] private bool _hidden;
+                [FormerlyNamed("OldPower")] public int Damage;
+            }
+            """;
+
+        GeneratorRunResult result = RunTreeCodecGenerator(
+            source,
+            out Compilation output,
+            out ImmutableArray<Diagnostic> diagnostics
+        );
+
+        AssertNoErrors(diagnostics, output);
+        string generated = Assert.Single(result.GeneratedSources).SourceText.ToString();
+        string[] keys = ["level", "max_health", "max_hp", "http_server", "_hidden", "damage"];
+        foreach (string key in keys)
+        {
+            Assert.Contains($"t.Add(\"{key}\", ", generated, StringComparison.Ordinal);
+            Assert.Contains($"table.TryGetValue(\"{key}\", out v)", generated, StringComparison.Ordinal);
+        }
+        Assert.Contains(
+            "table.TryGetValue(\"damage\", out v) || table.TryGetValue(\"old_power\", out v))",
+            generated,
+            StringComparison.Ordinal
+        );
+        foreach (string name in new[] { "MaxHealth", "MaxHP", "HTTPServer", "OldPower" })
+            Assert.DoesNotContain($"\"{name}\"", generated, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void TreeCodecs_LeaveOutATypeWithAFieldTheyCannotStore()
     {
         GeneratorRunResult result = RunTreeCodecGenerator(TreeCodecSource, out _, out _);
@@ -321,7 +365,7 @@ public partial class SourceGeneratorTests
             source,
             StringComparison.Ordinal
         );
-        Assert.Contains("private static readonly string[] K_1 = { \"Shown\" };", source, StringComparison.Ordinal);
+        Assert.Contains("private static readonly string[] K_1 = { \"shown\" };", source, StringComparison.Ordinal);
     }
 
     /// <summary>

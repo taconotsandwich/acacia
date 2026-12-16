@@ -1,5 +1,3 @@
-#![allow(non_snake_case)]
-
 //! Mirrors of the managed test types more than one fixture uses.
 
 use crate::tree_object;
@@ -36,7 +34,7 @@ acacia_tree::enum_codec!(TreeDamage);
 /// The managed `TreeAction`.
 #[derive(Debug, PartialEq)]
 pub struct TreeAction {
-    pub damageType: TreeDamage,
+    pub damage_type: TreeDamage,
     pub name: String,
     pub power: i32,
 }
@@ -44,14 +42,14 @@ pub struct TreeAction {
 impl Default for TreeAction {
     fn default() -> Self {
         Self {
-            damageType: TreeDamage::Blunt,
+            damage_type: TreeDamage::Blunt,
             name: String::new(),
             power: 5,
         }
     }
 }
 
-tree_object!(TreeAction, "Acacia.Engine.Tests.TreeAction", [damageType, name, power]);
+tree_object!(TreeAction, "Acacia.Engine.Tests.TreeAction", [damage_type, name, power]);
 
 /// The managed `TreeStats` struct.
 #[derive(Clone, Copy, Debug, PartialEq)]

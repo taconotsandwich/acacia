@@ -198,14 +198,14 @@ public partial class TreeSerializerTests
         {
             ["level"] = 2L,
             ["rank"] = 4L,
-            ["legacyTitles"] = new List<object> { "brave", "quick" },
+            ["legacy_titles"] = new List<object> { "brave", "quick" },
         };
 
         TreeHero hero = Read<TreeHero>(table, TreeLoadMode.Strict);
 
         Assert.Equal(40, hero.level);
         Assert.Equal(new[] { "brave", "quick" }, hero.titles);
-        Assert.Equal(new[] { "legacyTitles", "level", "rank" }, hero.names);
+        Assert.Equal(new[] { "legacy_titles", "level", "rank" }, hero.names);
     }
 
     [Fact]

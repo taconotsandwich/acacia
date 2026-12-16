@@ -6,5 +6,5 @@ namespace Acacia.Engine;
 [ProjectSettings("render_layers")]
 public class RenderLayerSettingsAsset : AcaciaDataAsset
 {
-    public string layer_names = "Default,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,";
+    public string LayerNames = "Default,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,";
 }

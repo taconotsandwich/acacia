@@ -72,7 +72,7 @@ public partial class SourceGeneratorTests
         using JsonDocument document = JsonDocument.Parse(ExtractGeneratedConstString(manifest, "Json"));
         JsonElement weapon = Assert.Single(document.RootElement.GetProperty("types").EnumerateArray());
         Assert.Equal(
-            new[] { "Value:f32", "Kept:i32" },
+            new[] { "value:f32", "kept:i32" },
             weapon
                 .GetProperty("fields")
                 .EnumerateArray()
@@ -117,7 +117,7 @@ public partial class SourceGeneratorTests
 
         AssertNoErrors(diagnostics, output);
         string codec = Assert.Single(result.GeneratedSources).SourceText.ToString();
-        Assert.Matches(@"K_\d+ = \{ ""Shown"" \};", codec);
+        Assert.Matches(@"K_\d+ = \{ ""shown"" \};", codec);
         Assert.DoesNotContain("Hidden", codec, StringComparison.Ordinal);
     }
 
@@ -244,8 +244,8 @@ public partial class SourceGeneratorTests
             Dictionary<string, object> table = Serialization.BinaryValueReader.DecodeTable(
                 (byte[])pins.GetMethod("Save")!.Invoke(null, null)!
             );
-            Assert.Equal(new[] { "Kept", "Value" }, table.Keys.ToArray());
-            Assert.Equal(2L, table["Value"]);
+            Assert.Equal(new[] { "kept", "value" }, table.Keys.ToArray());
+            Assert.Equal(2L, table["value"]);
         });
     }
 

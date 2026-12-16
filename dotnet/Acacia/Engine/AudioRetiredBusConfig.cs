@@ -6,7 +6,7 @@ namespace Acacia.Engine;
 [Serializable]
 public sealed class AudioRetiredBusConfig
 {
-    public uint id;
-    public string? name;
-    public string? replacement;
+    public uint Id;
+    public string? Name;
+    public string? Replacement;
 }

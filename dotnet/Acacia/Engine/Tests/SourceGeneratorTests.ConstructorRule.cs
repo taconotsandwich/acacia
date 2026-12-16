@@ -60,7 +60,7 @@ public partial class SourceGeneratorTests
         using JsonDocument document = JsonDocument.Parse(ExtractGeneratedConstString(manifest, "Json"));
         JsonElement weapon = Assert.Single(document.RootElement.GetProperty("types").EnumerateArray());
         Assert.Equal(
-            new[] { "Next" },
+            new[] { "next" },
             weapon.GetProperty("fields").EnumerateArray().Select(field => field.GetProperty("name").GetString())
         );
 

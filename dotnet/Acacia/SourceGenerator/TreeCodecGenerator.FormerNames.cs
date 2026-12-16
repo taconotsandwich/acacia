@@ -31,6 +31,7 @@ namespace Acacia.SourceGenerator
                 CheckClaims(
                     model.Fields.Select(field => field.Symbol).ToList(),
                     field => field.Name,
+                    FieldModel.KeyOf,
                     (field, name) =>
                     {
                         if (reported.Add(field.ToDisplayString() + "\u001f" + name))
@@ -44,7 +45,7 @@ namespace Acacia.SourceGenerator
                 .OrderBy(type => type.CanonicalName(), StringComparer.Ordinal)
                 .ToList();
             var claimed = new HashSet<string>(StringComparer.Ordinal);
-            CheckClaims(types, Head, (type, name) =>
+            CheckClaims(types, Head, name => name, (type, name) =>
             {
                 claimed.Add(type.ToDisplayString() + "\u001f" + name);
                 diagnostics.Add(FormerNameInUse(type, Location.None, name));
@@ -67,6 +68,7 @@ namespace Acacia.SourceGenerator
                 CheckClaims(
                     type.GetMembers().OfType<IFieldSymbol>().Where(member => member.IsConst).ToList(),
                     member => member.Name,
+                    name => name,
                     (member, name) => diagnostics.Add(FormerNameInUse(member, Location.None, name))
                 );
             }
@@ -76,22 +78,32 @@ namespace Acacia.SourceGenerator
         /// <summary>
         /// Calls <paramref name="conflict"/> for each old name of a declaration in
         /// <paramref name="declarations"/> that another one has or that an earlier one claims,
-        /// in the order the generated reads try them.
+        /// in the order the generated reads try them. Names compare by <paramref name="keyOf"/>,
+        /// the stored form of a name.
         /// </summary>
-        private static void CheckClaims<T>(List<T> declarations, Func<T, string> nameOf, Action<T, string> conflict)
+        private static void CheckClaims<T>(
+            List<T> declarations,
+            Func<T, string> nameOf,
+            Func<string, string> keyOf,
+            Action<T, string> conflict
+        )
             where T : ISymbol
         {
-            var taken = new HashSet<string>(declarations.Select(nameOf), StringComparer.Ordinal);
+            var taken = new HashSet<string>(
+                declarations.Select(declaration => keyOf(nameOf(declaration))),
+                StringComparer.Ordinal
+            );
             foreach (T declaration in declarations)
             {
-                string own = nameOf(declaration);
+                string own = keyOf(nameOf(declaration));
                 foreach (
                     string name in GeneratorTypes
                         .FormerNames(declaration.OriginalDefinition)
                         .Distinct(StringComparer.Ordinal)
                 )
                 {
-                    if (name != own && !taken.Add(name))
+                    string key = keyOf(name);
+                    if (key != own && !taken.Add(key))
                         conflict(declaration, name);
                 }
             }

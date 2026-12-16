@@ -1,0 +1,117 @@
+using System.Reflection;
+using Acacia.Engine.CompilerServices;
+using Acacia.Engine.Lighting3D;
+using Acacia.Shared;
+using Xunit;
+
+namespace Acacia.Engine.Tests;
+
+/// <summary>
+/// The keys the settings and data classes save under: the snake_case form of each PascalCase
+/// field name, which is how the native readers, the project templates and the saved files spell them.
+/// </summary>
+public partial class ProjectSettingsTests
+{
+    public static TheoryData<Type, string[]> SettingsSavedKeys =>
+        new()
+        {
+            { typeof(AudioBusConfig), new[] { "effects", "id", "name", "parent", "sidechain", "vca", "volume_db" } },
+            { typeof(AudioMasterConfig), new[] { "effects", "volume_db" } },
+            {
+                typeof(AudioMixerSettingsAsset),
+                new[]
+                {
+                    "buffer_size", "buses", "command_queue_capacity", "master", "max_stream_voices", "mix_layout",
+                    "output_backend", "output_device", "output_fallback_backend", "output_mode", "physical_voices",
+                    "retired_buses", "sample_rate", "sends", "spatializer", "speed_of_sound", "stream_decode_frames",
+                    "stream_prebuffer_percent", "stream_read_chunk_bytes", "stream_refill_percent", "stream_ring_ms",
+                    "vcas", "virtual_voices",
+                }
+            },
+            { typeof(AudioSidechainConfig), new[] { "attack_ms", "key_bus", "ratio", "release_ms", "threshold_db" } },
+            { typeof(AudioVcaConfig), new[] { "name", "volume_db" } },
+            { typeof(CollisionSettingsAsset), new[] { "layer_names", "presets" } },
+            { typeof(InputSettingsAsset), new[] { "log_capacity" } },
+            {
+                typeof(LightingBakeProfileAsset),
+                new[]
+                {
+                    "bounces", "denoise_lightmaps", "lightmap_max_size", "lightmap_texels_per_unit", "samples",
+                    "seed",
+                }
+            },
+            {
+                typeof(PhysicsSettings2DAsset),
+                new[]
+                {
+                    "ccd_enabled", "default_friction", "default_restitution", "fixed_timestep", "friction_combine",
+                    "gravity", "restitution_combine", "sleep_angular_threshold", "sleep_linear_threshold",
+                    "sleep_time_threshold", "stabilization_iterations", "velocity_iterations",
+                }
+            },
+            {
+                typeof(PhysicsSettings3DAsset),
+                new[]
+                {
+                    "ccd_enabled", "default_friction", "default_restitution", "fixed_timestep", "friction_combine",
+                    "gravity", "queries_hit_triggers", "restitution_combine", "sleep_angular_threshold",
+                    "sleep_linear_threshold", "sleep_time_threshold", "stabilization_iterations",
+                    "velocity_iterations",
+                }
+            },
+            {
+                typeof(PlayerSettingsAsset),
+                new[]
+                {
+                    "color_space", "default_cursor_lock_mode", "default_cursor_visible", "default_height",
+                    "default_width", "frame_render_mode", "frame_update_mode", "fullscreen_mode", "resizable",
+                    "run_in_background", "target_frame_rate", "vsync",
+                }
+            },
+            { typeof(RenderLayerSettingsAsset), new[] { "layer_names" } },
+            { typeof(AudioSendConfig), new[] { "level", "source", "tap", "target" } },
+            { typeof(AudioRetiredBusConfig), new[] { "id", "name", "replacement" } },
+            { typeof(CollisionPreset), new[] { "mask", "membership" } },
+        };
+
+    [Theory]
+    [MemberData(nameof(SettingsSavedKeys))]
+    public void SettingsClasses_SaveEveryFieldUnderItsSnakeCaseKey(Type type, string[] keys)
+    {
+        object instance = Activator.CreateInstance(type, nonPublic: true)!;
+        FieldInfo[] fields = type.GetFields(BindingFlags.Instance | BindingFlags.Public);
+        MethodInfo write = typeof(TreeSerializer)
+            .GetMethod(nameof(TreeSerializer.WriteTable))!
+            .MakeGenericMethod(type);
+
+        var table = (Dictionary<string, object>)write.Invoke(null, [instance])!;
+
+        Assert.Equal(keys, fields.Select(field => AcaciaNaming.ToSnakeCase(field.Name)).Order(StringComparer.Ordinal));
+        Assert.All(table.Keys, key => Assert.Contains(key, keys));
+    }
+
+    [Fact]
+    public void PlayerSettingsAsset_LoadsTheCheckedInProjectSettingsKeys()
+    {
+        DataBridge.ClearCache();
+        string path = SerializationFixtures.RepositoryPath(
+            "crates/acacia-editor-app/settings/player/player.acaciadata"
+        );
+
+        LoadDataAsset("settings://player", File.ReadAllText(path));
+
+        PlayerSettingsAsset player = ProjectSettings.Get<PlayerSettingsAsset>();
+        Assert.Equal(
+            (1100, 720, WindowMode.Windowed, true),
+            (player.DefaultWidth, player.DefaultHeight, player.FullscreenMode, player.Resizable)
+        );
+        Assert.Equal(
+            (FrameUpdateMode.OnDemand, FrameRenderMode.OnDemand, ColorSpace.Gamma),
+            (player.FrameUpdateMode, player.FrameRenderMode, player.ColorSpace)
+        );
+        Assert.Equal(
+            (true, CursorLockMode.None),
+            (player.DefaultCursorVisible, player.DefaultCursorLockMode)
+        );
+    }
+}

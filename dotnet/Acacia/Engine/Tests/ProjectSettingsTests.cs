@@ -13,8 +13,8 @@ public partial class ProjectSettingsTests
         DataBridge.ClearCache();
         var physics = ProjectSettings.Get<PhysicsSettings3DAsset>();
         Assert.Equal(AssetId.FromStableName("settings://physics3d"), physics.Id);
-        Assert.Equal(0.016666f, physics.fixed_timestep, 5);
-        Assert.Equal(4, physics.velocity_iterations);
+        Assert.Equal(0.016666f, physics.FixedTimestep, 5);
+        Assert.Equal(4, physics.VelocityIterations);
     }
 
     [Fact]
@@ -30,40 +30,40 @@ public partial class ProjectSettingsTests
 
         // First call returns a new default
         var first = ProjectSettings.Get<InputSettingsAsset>();
-        Assert.Equal(120, first.log_capacity);
+        Assert.Equal(120, first.LogCapacity);
 
         LoadDataAsset("settings://input", "type = \"InputSettingsAsset\"\nlog_capacity = 44");
         var result = ProjectSettings.Get<InputSettingsAsset>();
         Assert.Equal(AssetId.FromStableName("settings://input"), result.Id);
-        Assert.Equal(44, result.log_capacity);
+        Assert.Equal(44, result.LogCapacity);
     }
 
     [Fact]
     public void PhysicsSettings3DAsset_DefaultValues()
     {
         var s = new PhysicsSettings3DAsset();
-        Assert.Equal(new System.Numerics.Vector3(0f, -9.81f, 0f), s.gravity);
-        Assert.Equal(0.016666f, s.fixed_timestep, 5);
-        Assert.Equal(4, s.velocity_iterations);
-        Assert.Equal(1, s.stabilization_iterations);
-        Assert.True(s.ccd_enabled);
-        Assert.Equal(0.1f, s.sleep_linear_threshold);
-        Assert.Equal(0.1f, s.sleep_angular_threshold);
-        Assert.Equal(2.0f, s.sleep_time_threshold);
-        Assert.Equal(0.5f, s.default_friction);
-        Assert.Equal(0.0f, s.default_restitution);
-        Assert.Equal(CombineMode.Average, s.friction_combine);
-        Assert.Equal(CombineMode.Average, s.restitution_combine);
+        Assert.Equal(new System.Numerics.Vector3(0f, -9.81f, 0f), s.Gravity);
+        Assert.Equal(0.016666f, s.FixedTimestep, 5);
+        Assert.Equal(4, s.VelocityIterations);
+        Assert.Equal(1, s.StabilizationIterations);
+        Assert.True(s.CcdEnabled);
+        Assert.Equal(0.1f, s.SleepLinearThreshold);
+        Assert.Equal(0.1f, s.SleepAngularThreshold);
+        Assert.Equal(2.0f, s.SleepTimeThreshold);
+        Assert.Equal(0.5f, s.DefaultFriction);
+        Assert.Equal(0.0f, s.DefaultRestitution);
+        Assert.Equal(CombineMode.Average, s.FrictionCombine);
+        Assert.Equal(CombineMode.Average, s.RestitutionCombine);
     }
 
     [Fact]
     public void PhysicsSettings2DAsset_DefaultValues()
     {
         var s = new PhysicsSettings2DAsset();
-        Assert.Equal(new System.Numerics.Vector2(0f, -9.81f), s.gravity);
-        Assert.Equal(0.1f, s.sleep_linear_threshold);
-        Assert.Equal(CombineMode.Average, s.friction_combine);
-        Assert.Equal(CombineMode.Average, s.restitution_combine);
+        Assert.Equal(new System.Numerics.Vector2(0f, -9.81f), s.Gravity);
+        Assert.Equal(0.1f, s.SleepLinearThreshold);
+        Assert.Equal(CombineMode.Average, s.FrictionCombine);
+        Assert.Equal(CombineMode.Average, s.RestitutionCombine);
     }
 
     [Fact]
@@ -83,10 +83,10 @@ public partial class ProjectSettingsTests
         var physics3d = ProjectSettings.Get<PhysicsSettings3DAsset>();
         var physics2d = ProjectSettings.Get<PhysicsSettings2DAsset>();
 
-        Assert.Equal(CombineMode.Maximum, physics3d.friction_combine);
-        Assert.Equal(CombineMode.Multiply, physics3d.restitution_combine);
-        Assert.Equal(CombineMode.Minimum, physics2d.friction_combine);
-        Assert.Equal(CombineMode.Maximum, physics2d.restitution_combine);
+        Assert.Equal(CombineMode.Maximum, physics3d.FrictionCombine);
+        Assert.Equal(CombineMode.Multiply, physics3d.RestitutionCombine);
+        Assert.Equal(CombineMode.Minimum, physics2d.FrictionCombine);
+        Assert.Equal(CombineMode.Maximum, physics2d.RestitutionCombine);
     }
 
     [Fact]
@@ -94,9 +94,9 @@ public partial class ProjectSettingsTests
     {
         var render = new RenderLayerSettingsAsset();
         var collision = new CollisionSettingsAsset();
-        render.layer_names = "Default,UI";
-        Assert.StartsWith("Default,", collision.layer_names);
-        Assert.Empty(collision.presets);
+        render.LayerNames = "Default,UI";
+        Assert.StartsWith("Default,", collision.LayerNames);
+        Assert.Empty(collision.Presets);
         Assert.Equal(1u, CollisionFilter.Default.Membership.Value);
         Assert.Equal(uint.MaxValue, CollisionFilter.Default.Mask.Value);
     }
@@ -105,18 +105,18 @@ public partial class ProjectSettingsTests
     public void AudioMixerSettingsAsset_DefaultValues()
     {
         var s = new AudioMixerSettingsAsset();
-        Assert.Equal(48000, s.sample_rate);
-        Assert.Equal(512, s.buffer_size);
-        Assert.Equal(64, s.physical_voices);
-        Assert.Equal(512, s.virtual_voices);
-        Assert.Equal(343.0f, s.speed_of_sound);
+        Assert.Equal(48000, s.SampleRate);
+        Assert.Equal(512, s.BufferSize);
+        Assert.Equal(64, s.PhysicalVoices);
+        Assert.Equal(512, s.VirtualVoices);
+        Assert.Equal(343.0f, s.SpeedOfSound);
     }
 
     [Fact]
     public void InputSettingsAsset_DefaultValues()
     {
         var s = new InputSettingsAsset();
-        Assert.Equal(120, s.log_capacity);
+        Assert.Equal(120, s.LogCapacity);
     }
 
     [Fact]

@@ -1,5 +1,3 @@
-#![allow(non_snake_case)]
-
 use crate::support::fixture;
 use crate::tree_object;
 use crate::types::{TreeAction, TreeDamage};
@@ -30,16 +28,16 @@ struct TreeLeafSet {
     present: Option<i32>,
     range: RangeInt,
     rect: Rect,
-    rectInt: RectInt,
+    rect_int: RectInt,
     rotation: Quat,
-    shortValue: i16,
+    short_value: i16,
     small: u8,
     speed: f32,
     texture: AssetRef<TextureAsset>,
     tiny: i8,
     title: Option<String>,
-    unsignedCount: u32,
-    ushortValue: u16,
+    unsigned_count: u32,
+    ushort_value: u16,
     v2: Vec2,
     v2i: IVec2,
     v3: Vec3,
@@ -66,16 +64,16 @@ impl Default for TreeLeafSet {
             present: Some(4),
             range: RangeInt::new(5, 6),
             rect: Rect::new(1.0, 2.0, 3.0, 4.0),
-            rectInt: RectInt::new(IVec2::new(1, 2), IVec2::new(3, 4)),
+            rect_int: RectInt::new(IVec2::new(1, 2), IVec2::new(3, 4)),
             rotation: Quat::IDENTITY,
-            shortValue: -300,
+            short_value: -300,
             small: 200,
             speed: 1.5,
             texture: AssetRef::nil(),
             tiny: -3,
             title: Some(String::from("hero")),
-            unsignedCount: 4_000_000_000,
-            ushortValue: 60000,
+            unsigned_count: 4_000_000_000,
+            ushort_value: 60000,
             v2: Vec2::new(1.0, 2.0),
             v2i: IVec2::new(-1, 2),
             v3: Vec3::new(1.0, 2.0, 3.0),
@@ -105,16 +103,16 @@ tree_object!(
         present,
         range,
         rect,
-        rectInt,
+        rect_int,
         rotation,
-        shortValue,
+        short_value,
         small,
         speed,
         texture,
         tiny,
         title,
-        unsignedCount,
-        ushortValue,
+        unsigned_count,
+        ushort_value,
         v2,
         v2i,
         v3,
@@ -133,10 +131,10 @@ fn sample() -> TreeLeafSet {
     TreeLeafSet {
         tiny: i8::MIN,
         small: u8::MAX,
-        shortValue: i16::MIN,
-        ushortValue: u16::MAX,
+        short_value: i16::MIN,
+        ushort_value: u16::MAX,
         count: i32::MIN,
-        unsignedCount: u32::MAX,
+        unsigned_count: u32::MAX,
         big: i64::MAX,
         huge: u64::MAX - 1,
         letter: 'é',
@@ -178,10 +176,10 @@ fn an_undeclared_enum_value_fails_strict_and_keeps_the_field_lenient() {
     let error = acacia_tree::read::<TreeAction>(&bytes, LoadMode::Strict).expect_err("strict");
     assert_eq!(
         (error.path(), error.detail()),
-        ("damageType", "99 is not a declared TreeDamage value.")
+        ("damage_type", "99 is not a declared TreeDamage value.")
     );
     let lenient: TreeAction = acacia_tree::read(&bytes, LoadMode::Lenient).expect("lenient");
-    assert_eq!((lenient.damageType, lenient.power), (TreeDamage::Blunt, 5));
+    assert_eq!((lenient.damage_type, lenient.power), (TreeDamage::Blunt, 5));
 }
 
 #[test]

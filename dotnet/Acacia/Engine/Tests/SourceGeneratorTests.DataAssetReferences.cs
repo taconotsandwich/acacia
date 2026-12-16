@@ -267,7 +267,7 @@ public partial class SourceGeneratorTests
             .GetProperty("fields")
             .EnumerateArray()
             .ToArray();
-        Assert.Equal(new[] { "action", "onHit" }, fields.Select(field => field.GetProperty("name").GetString()));
+        Assert.Equal(new[] { "action", "on_hit" }, fields.Select(field => field.GetProperty("name").GetString()));
 
         JsonElement action = fields[0].GetProperty("type");
         Assert.Equal("reference", action.GetProperty("kind").GetString());

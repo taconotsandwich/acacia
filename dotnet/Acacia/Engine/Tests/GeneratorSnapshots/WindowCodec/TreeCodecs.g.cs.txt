@@ -17,7 +17,7 @@ namespace Acacia.Generated
             global::Acacia.Engine.CompilerServices.TreeSerializer.Register<global::SnapshotEditor.Node>(W_2, static (ref global::SnapshotEditor.Node value, Dictionary<string, object> table, global::Acacia.Engine.CompilerServices.TreeReader r) => R_2(ref value, table, r, 0), static () => new global::SnapshotEditor.Node(), owned: true);
         }
 
-        private static readonly string[] K_0 = { "Column", "Line" };
+        private static readonly string[] K_0 = { "column", "line" };
 
         private static Dictionary<string, object> W_0(global::SnapshotEditor.Cursor value, global::Acacia.Engine.CompilerServices.TreeWriter w)
         {
@@ -26,10 +26,10 @@ namespace Acacia.Generated
             w.Enter();
             try
             {
-                at = "Column";
-                t.Add("Column", global::Acacia.Engine.CompilerServices.TreeWriter.Of(value.Column));
-                at = "Line";
-                t.Add("Line", global::Acacia.Engine.CompilerServices.TreeWriter.Of((long)value.Line));
+                at = "column";
+                t.Add("column", global::Acacia.Engine.CompilerServices.TreeWriter.Of(value.Column));
+                at = "line";
+                t.Add("line", global::Acacia.Engine.CompilerServices.TreeWriter.Of((long)value.Line));
             }
             catch (Exception e) when (global::Acacia.Engine.CompilerServices.TreeWriter.IsValueError(e))
             {
@@ -45,7 +45,7 @@ namespace Acacia.Generated
                 return;
             int found = reserved;
             object v;
-            if (table.TryGetValue("Column", out v))
+            if (table.TryGetValue("column", out v))
             {
                 found++;
                 try
@@ -54,10 +54,10 @@ namespace Acacia.Generated
                 }
                 catch (Exception e) when (global::Acacia.Engine.CompilerServices.TreeReader.IsValueError(e))
                 {
-                    r.Field(e, "Column");
+                    r.Field(e, "column");
                 }
             }
-            if (table.TryGetValue("Line", out v))
+            if (table.TryGetValue("line", out v))
             {
                 found++;
                 try
@@ -66,13 +66,13 @@ namespace Acacia.Generated
                 }
                 catch (Exception e) when (global::Acacia.Engine.CompilerServices.TreeReader.IsValueError(e))
                 {
-                    r.Field(e, "Line");
+                    r.Field(e, "line");
                 }
             }
             r.EndTable(table, found, K_0, reserved != 0);
         }
 
-        private static readonly string[] K_1 = { "Count", "Cursor", "Head", "History", "Open", "Pinned", "Recent", "Selection", "Tab", "Title", "Widths" };
+        private static readonly string[] K_1 = { "count", "cursor", "head", "history", "open", "pinned", "recent", "selection", "tab", "title", "widths" };
 
         private static Dictionary<string, object> W_1(global::SnapshotEditor.Inspector value, global::Acacia.Engine.CompilerServices.TreeWriter w)
         {
@@ -81,28 +81,28 @@ namespace Acacia.Generated
             w.Enter();
             try
             {
-                at = "Count";
-                t.Add("Count", global::Acacia.Engine.CompilerServices.TreeWriter.Of((long)value.Count));
-                at = "Cursor";
-                t.Add("Cursor", WV_0(value.Cursor, w));
-                at = "Head";
-                t.Add("Head", WV_1(value.Head, w));
-                at = "History";
-                t.Add("History", WV_2(value.History, w));
-                at = "Open";
-                t.Add("Open", WV_3(value.Open, w));
-                at = "Pinned";
-                t.Add("Pinned", WV_4(value.Pinned, w));
-                at = "Recent";
-                t.Add("Recent", WV_5(value.Recent, w));
-                at = "Selection";
-                t.Add("Selection", global::Acacia.Engine.CompilerServices.TreeWriter.Of(value.Selection));
-                at = "Tab";
-                t.Add("Tab", global::Acacia.Engine.CompilerServices.TreeWriter.OfEnum(value.Tab));
-                at = "Title";
-                t.Add("Title", global::Acacia.Engine.CompilerServices.TreeWriter.Of(value.Title));
-                at = "Widths";
-                t.Add("Widths", WV_6(value.Widths, w));
+                at = "count";
+                t.Add("count", global::Acacia.Engine.CompilerServices.TreeWriter.Of((long)value.Count));
+                at = "cursor";
+                t.Add("cursor", WV_0(value.Cursor, w));
+                at = "head";
+                t.Add("head", WV_1(value.Head, w));
+                at = "history";
+                t.Add("history", WV_2(value.History, w));
+                at = "open";
+                t.Add("open", WV_3(value.Open, w));
+                at = "pinned";
+                t.Add("pinned", WV_4(value.Pinned, w));
+                at = "recent";
+                t.Add("recent", WV_5(value.Recent, w));
+                at = "selection";
+                t.Add("selection", global::Acacia.Engine.CompilerServices.TreeWriter.Of(value.Selection));
+                at = "tab";
+                t.Add("tab", global::Acacia.Engine.CompilerServices.TreeWriter.OfEnum(value.Tab));
+                at = "title";
+                t.Add("title", global::Acacia.Engine.CompilerServices.TreeWriter.Of(value.Title));
+                at = "widths";
+                t.Add("widths", WV_6(value.Widths, w));
             }
             catch (Exception e) when (global::Acacia.Engine.CompilerServices.TreeWriter.IsValueError(e))
             {
@@ -118,7 +118,7 @@ namespace Acacia.Generated
                 return;
             int found = reserved;
             object v;
-            if (table.TryGetValue("Count", out v))
+            if (table.TryGetValue("count", out v))
             {
                 found++;
                 try
@@ -127,10 +127,10 @@ namespace Acacia.Generated
                 }
                 catch (Exception e) when (global::Acacia.Engine.CompilerServices.TreeReader.IsValueError(e))
                 {
-                    r.Field(e, "Count");
+                    r.Field(e, "count");
                 }
             }
-            if (table.TryGetValue("Cursor", out v))
+            if (table.TryGetValue("cursor", out v))
             {
                 found++;
                 try
@@ -139,10 +139,10 @@ namespace Acacia.Generated
                 }
                 catch (Exception e) when (global::Acacia.Engine.CompilerServices.TreeReader.IsValueError(e))
                 {
-                    r.Field(e, "Cursor");
+                    r.Field(e, "cursor");
                 }
             }
-            if (table.TryGetValue("Head", out v))
+            if (table.TryGetValue("head", out v))
             {
                 found++;
                 try
@@ -151,10 +151,10 @@ namespace Acacia.Generated
                 }
                 catch (Exception e) when (global::Acacia.Engine.CompilerServices.TreeReader.IsValueError(e))
                 {
-                    r.Field(e, "Head");
+                    r.Field(e, "head");
                 }
             }
-            if (table.TryGetValue("History", out v))
+            if (table.TryGetValue("history", out v))
             {
                 found++;
                 try
@@ -163,10 +163,10 @@ namespace Acacia.Generated
                 }
                 catch (Exception e) when (global::Acacia.Engine.CompilerServices.TreeReader.IsValueError(e))
                 {
-                    r.Field(e, "History");
+                    r.Field(e, "history");
                 }
             }
-            if (table.TryGetValue("Open", out v))
+            if (table.TryGetValue("open", out v))
             {
                 found++;
                 try
@@ -175,10 +175,10 @@ namespace Acacia.Generated
                 }
                 catch (Exception e) when (global::Acacia.Engine.CompilerServices.TreeReader.IsValueError(e))
                 {
-                    r.Field(e, "Open");
+                    r.Field(e, "open");
                 }
             }
-            if (table.TryGetValue("Pinned", out v))
+            if (table.TryGetValue("pinned", out v))
             {
                 found++;
                 try
@@ -187,10 +187,10 @@ namespace Acacia.Generated
                 }
                 catch (Exception e) when (global::Acacia.Engine.CompilerServices.TreeReader.IsValueError(e))
                 {
-                    r.Field(e, "Pinned");
+                    r.Field(e, "pinned");
                 }
             }
-            if (table.TryGetValue("Recent", out v))
+            if (table.TryGetValue("recent", out v))
             {
                 found++;
                 try
@@ -199,10 +199,10 @@ namespace Acacia.Generated
                 }
                 catch (Exception e) when (global::Acacia.Engine.CompilerServices.TreeReader.IsValueError(e))
                 {
-                    r.Field(e, "Recent");
+                    r.Field(e, "recent");
                 }
             }
-            if (table.TryGetValue("Selection", out v))
+            if (table.TryGetValue("selection", out v))
             {
                 found++;
                 try
@@ -211,10 +211,10 @@ namespace Acacia.Generated
                 }
                 catch (Exception e) when (global::Acacia.Engine.CompilerServices.TreeReader.IsValueError(e))
                 {
-                    r.Field(e, "Selection");
+                    r.Field(e, "selection");
                 }
             }
-            if (table.TryGetValue("Tab", out v))
+            if (table.TryGetValue("tab", out v))
             {
                 found++;
                 try
@@ -223,10 +223,10 @@ namespace Acacia.Generated
                 }
                 catch (Exception e) when (global::Acacia.Engine.CompilerServices.TreeReader.IsValueError(e))
                 {
-                    r.Field(e, "Tab");
+                    r.Field(e, "tab");
                 }
             }
-            if (table.TryGetValue("Title", out v))
+            if (table.TryGetValue("title", out v))
             {
                 found++;
                 try
@@ -235,10 +235,10 @@ namespace Acacia.Generated
                 }
                 catch (Exception e) when (global::Acacia.Engine.CompilerServices.TreeReader.IsValueError(e))
                 {
-                    r.Field(e, "Title");
+                    r.Field(e, "title");
                 }
             }
-            if (table.TryGetValue("Widths", out v))
+            if (table.TryGetValue("widths", out v))
             {
                 found++;
                 try
@@ -247,13 +247,13 @@ namespace Acacia.Generated
                 }
                 catch (Exception e) when (global::Acacia.Engine.CompilerServices.TreeReader.IsValueError(e))
                 {
-                    r.Field(e, "Widths");
+                    r.Field(e, "widths");
                 }
             }
             r.EndTable(table, found, K_1, reserved != 0);
         }
 
-        private static readonly string[] K_2 = { "Label", "Weights" };
+        private static readonly string[] K_2 = { "label", "weights" };
 
         private static Dictionary<string, object> W_2(global::SnapshotEditor.Node value, global::Acacia.Engine.CompilerServices.TreeWriter w)
         {
@@ -262,10 +262,10 @@ namespace Acacia.Generated
             w.Enter();
             try
             {
-                at = "Label";
-                t.Add("Label", global::Acacia.Engine.CompilerServices.TreeWriter.Of(value.Label));
-                at = "Weights";
-                t.Add("Weights", WV_7(value.Weights, w));
+                at = "label";
+                t.Add("label", global::Acacia.Engine.CompilerServices.TreeWriter.Of(value.Label));
+                at = "weights";
+                t.Add("weights", WV_7(value.Weights, w));
             }
             catch (Exception e) when (global::Acacia.Engine.CompilerServices.TreeWriter.IsValueError(e))
             {
@@ -281,7 +281,7 @@ namespace Acacia.Generated
                 return;
             int found = reserved;
             object v;
-            if (table.TryGetValue("Label", out v))
+            if (table.TryGetValue("label", out v))
             {
                 found++;
                 try
@@ -290,10 +290,10 @@ namespace Acacia.Generated
                 }
                 catch (Exception e) when (global::Acacia.Engine.CompilerServices.TreeReader.IsValueError(e))
                 {
-                    r.Field(e, "Label");
+                    r.Field(e, "label");
                 }
             }
-            if (table.TryGetValue("Weights", out v))
+            if (table.TryGetValue("weights", out v))
             {
                 found++;
                 try
@@ -302,7 +302,7 @@ namespace Acacia.Generated
                 }
                 catch (Exception e) when (global::Acacia.Engine.CompilerServices.TreeReader.IsValueError(e))
                 {
-                    r.Field(e, "Weights");
+                    r.Field(e, "weights");
                 }
             }
             r.EndTable(table, found, K_2, reserved != 0);

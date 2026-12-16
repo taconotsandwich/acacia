@@ -50,7 +50,7 @@ fn golden_document() -> OptionsDocument {
 // The C# `GoldenOptions` tree.
 fn golden_payload() -> Table {
     Table::from([
-        ("masterVolume".to_owned(), Value::Float(0.5)),
+        ("master_volume".to_owned(), Value::Float(0.5)),
         ("quality".to_owned(), Value::String("ultra".to_owned())),
     ])
 }

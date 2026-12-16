@@ -43,7 +43,7 @@ public partial class SerializationGoldenTests
         TreeHero hero = TreeSerializer.Read<TreeHero>(fixture, TreeLoadMode.Strict);
 
         Assert.Equal([$"upgrade {TreeReader.DefaultVersion} level 3", "load"], hero.calls);
-        Assert.Equal(["legacyTitles", "level", "rank", "stat"], hero.names);
+        Assert.Equal(["legacy_titles", "level", "rank", "stat"], hero.names);
         Assert.Equal(40, hero.level);
         Assert.Equal(["Squire", "Knight"], hero.titles);
         Assert.Equal((9, 1), (hero.stat.value, hero.stat.bonus));

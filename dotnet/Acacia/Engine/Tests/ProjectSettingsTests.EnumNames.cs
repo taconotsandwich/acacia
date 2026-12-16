@@ -22,11 +22,11 @@ public partial class ProjectSettingsTests
 
         var player = ProjectSettings.Get<PlayerSettingsAsset>();
 
-        Assert.Equal(WindowMode.Borderless, player.fullscreen_mode);
-        Assert.Equal(FrameUpdateMode.OnDemand, player.frame_update_mode);
-        Assert.Equal(FrameRenderMode.OnDemand, player.frame_render_mode);
-        Assert.Equal(ColorSpace.Gamma, player.color_space);
-        Assert.Equal(CursorLockMode.Confined, player.default_cursor_lock_mode);
+        Assert.Equal(WindowMode.Borderless, player.FullscreenMode);
+        Assert.Equal(FrameUpdateMode.OnDemand, player.FrameUpdateMode);
+        Assert.Equal(FrameRenderMode.OnDemand, player.FrameRenderMode);
+        Assert.Equal(ColorSpace.Gamma, player.ColorSpace);
+        Assert.Equal(CursorLockMode.Confined, player.DefaultCursorLockMode);
     }
 
     [Fact]
@@ -42,10 +42,10 @@ public partial class ProjectSettingsTests
             "type = \"PhysicsSettings2DAsset\"\nfriction_combine = \"minimum\"\nrestitution_combine = 2"
         );
 
-        Assert.Equal(CombineMode.Maximum, ProjectSettings.Get<PhysicsSettings3DAsset>().friction_combine);
-        Assert.Equal(CombineMode.Multiply, ProjectSettings.Get<PhysicsSettings3DAsset>().restitution_combine);
-        Assert.Equal(CombineMode.Minimum, ProjectSettings.Get<PhysicsSettings2DAsset>().friction_combine);
-        Assert.Equal(CombineMode.Maximum, ProjectSettings.Get<PhysicsSettings2DAsset>().restitution_combine);
+        Assert.Equal(CombineMode.Maximum, ProjectSettings.Get<PhysicsSettings3DAsset>().FrictionCombine);
+        Assert.Equal(CombineMode.Multiply, ProjectSettings.Get<PhysicsSettings3DAsset>().RestitutionCombine);
+        Assert.Equal(CombineMode.Minimum, ProjectSettings.Get<PhysicsSettings2DAsset>().FrictionCombine);
+        Assert.Equal(CombineMode.Maximum, ProjectSettings.Get<PhysicsSettings2DAsset>().RestitutionCombine);
     }
 
     [Theory]

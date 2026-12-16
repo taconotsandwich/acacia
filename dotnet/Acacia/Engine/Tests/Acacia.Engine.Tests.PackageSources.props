@@ -740,6 +740,7 @@
     <Compile Include="ScriptMethodTableCollection.cs" />
     <Compile Include="ProjectSettingsTests.DataAssets.cs" />
     <Compile Include="ProjectSettingsTests.NativeKeys.cs" />
+    <Compile Include="ProjectSettingsTests.SavedKeys.cs" />
     <Compile Include="RuntimeReferenceApiValidationTests.cs" />
     <Compile Include="SourceGeneratorTests.EngineScripts.cs" />
     <Compile Include="TestDataPayload.Toml.cs" />

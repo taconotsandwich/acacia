@@ -1,5 +1,3 @@
-#![allow(non_snake_case)]
-
 use crate::support::fixture;
 use crate::tree_object;
 use crate::types::{TreeAction, TreeDamage, TreeStats};
@@ -70,7 +68,7 @@ fn sample() -> TreeCollections {
         flags: BTreeMap::from([(u64::MAX, true)]),
         actions: vec![TreeAction {
             name: text("slash"),
-            damageType: TreeDamage::Fire,
+            damage_type: TreeDamage::Fire,
             power: 3,
         }],
         optional: vec![

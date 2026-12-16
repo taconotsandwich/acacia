@@ -44,7 +44,7 @@ public partial class DataAssetTests
 
         Assert.True(handle.IsLoaded);
         Assert.True(handle.IsDone);
-        Assert.Equal(44, handle.Asset.log_capacity);
+        Assert.Equal(44, handle.Asset.LogCapacity);
         Assert.True(Assets.TryGetLoaded(AssetRef<InputSettingsAsset>.From(id), out var cached));
         Assert.Same(handle.Asset, cached);
         Assert.Same(handle.Asset, awaiterResult(handle));

@@ -6,6 +6,6 @@ namespace Acacia.Engine;
 [ProjectSettings("collision")]
 public class CollisionSettingsAsset : AcaciaDataAsset
 {
-    public string layer_names = "Default,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,";
-    public Dictionary<string, CollisionPreset> presets = new();
+    public string LayerNames = "Default,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,";
+    public Dictionary<string, CollisionPreset> Presets = new();
 }

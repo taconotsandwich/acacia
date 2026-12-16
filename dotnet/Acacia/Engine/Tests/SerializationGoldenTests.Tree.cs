@@ -270,7 +270,7 @@ public partial class SerializationGoldenTests
                 "Dictionary key '+2' is not an integer in canonical decimal form."
             },
             { "key_duplicate_decoded", "resist[\"fire\"]", "the key appears twice." },
-            { "enum_undeclared", "damageType", "99 is not a declared TreeDamage value." },
+            { "enum_undeclared", "damage_type", "99 is not a declared TreeDamage value." },
             { "unknown_key", "bogus", "unknown key." },
         };
 
@@ -338,7 +338,7 @@ public partial class SerializationGoldenTests
             "key_lone_dollar" => Table(("costs", Table(("$gold", 5L)))),
             "key_not_canonical" => Table(("slots", Table(("+2", "a")))),
             "key_duplicate_decoded" => Table(("resist", Table(("Fire", 0.5), ("fire", 0.25)))),
-            "enum_undeclared" => Table(("damageType", 99L), ("power", 5L)),
+            "enum_undeclared" => Table(("damage_type", 99L), ("power", 5L)),
             "unknown_key" => Table(("bogus", 1L), ("name", "jab"), ("power", 2L)),
             _ => throw new ArgumentOutOfRangeException(nameof(name), name, null),
         };

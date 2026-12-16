@@ -8,6 +8,9 @@ namespace Acacia.SourceGenerator
     {
         public string Name { get; }
 
+        /// <summary>The key the tree codec stores the field under.</summary>
+        public string Key => GeneratorNaming.StoredKey(Name);
+
         public string TypeTagJson { get; }
 
         public DataFieldInfo(string name, string typeTagJson)

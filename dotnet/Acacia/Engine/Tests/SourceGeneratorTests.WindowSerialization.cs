@@ -134,7 +134,7 @@ public partial class SourceGeneratorTests
             Type pins = declared.Fixture.GetType("Studio.Pins", throwOnError: true)!;
             byte[] bytes = (byte[])pins.GetMethod("Save")!.Invoke(null, null)!;
             Assert.Equal(
-                new[] { "Count", "Zoom", "dock", "note" },
+                new[] { "count", "dock", "note", "zoom" },
                 BinaryValueReader.DecodeTable(bytes).Keys.ToArray()
             );
             Assert.Equal(

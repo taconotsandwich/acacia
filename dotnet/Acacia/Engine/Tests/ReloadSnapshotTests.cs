@@ -42,7 +42,7 @@ public class ReloadSnapshotTests
             Assert.Equal(new[] { EntityKey }, entities.Keys);
             var fields = Assert.IsType<Dictionary<string, object>>(entities[EntityKey]);
             Assert.Equal(2, fields.Count);
-            Assert.Equal(IconId, fields["Icon"]);
+            Assert.Equal(IconId, fields["icon"]);
             Assert.Equal(string.Empty, fields["_backup"]);
         }
         finally
@@ -68,7 +68,7 @@ public class ReloadSnapshotTests
                 {
                     [EntityKey] = new Dictionary<string, object>
                     {
-                        ["Icon"] = string.Empty,
+                        ["icon"] = string.Empty,
                         ["Removed"] = true,
                         ["_backup"] = 7L,
                     },

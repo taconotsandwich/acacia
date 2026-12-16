@@ -542,13 +542,13 @@ public partial class SourceGeneratorTests
         Assert.Contains("PersistenceRegistry.RegisterSave<global::MyGame.PlayerSave>", source);
         const string create = "new global::Acacia.Engine.CompilerServices.";
         Assert.Contains(create + "PersistenceTypeSchema(", source);
-        Assert.Contains(create + "PersistenceFieldSchema(\"MasterVolume\", \"float\")", source);
-        Assert.Contains(create + "PersistenceFieldSchema(\"UnlockedAchievements\", \"int[]\")", source);
+        Assert.Contains(create + "PersistenceFieldSchema(\"master_volume\", \"float\")", source);
+        Assert.Contains(create + "PersistenceFieldSchema(\"unlocked_achievements\", \"int[]\")", source);
         Assert.Contains(
-            create + "PersistenceFieldSchema(\"Scores\", \"System.Collections.Generic.List<int>\")",
+            create + "PersistenceFieldSchema(\"scores\", \"System.Collections.Generic.List<int>\")",
             source
         );
-        Assert.Contains(create + "PersistenceFieldSchema(\"Stats\", \"MyGame.PlayerStats\")", source);
+        Assert.Contains(create + "PersistenceFieldSchema(\"stats\", \"MyGame.PlayerStats\")", source);
         Assert.DoesNotContain("System.Reflection", source);
         Assert.DoesNotContain("GetProperties", source);
         Assert.DoesNotContain("GetFields", source);

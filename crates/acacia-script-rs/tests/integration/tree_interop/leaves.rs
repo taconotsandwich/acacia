@@ -10,7 +10,7 @@ pub struct TextureAsset;
 impl Resource for TextureAsset {}
 
 /// The managed `TreeLeafSet`, field for field, with Rust field names.
-#[serializable(name = "Acacia.Engine.Tests.TreeLeafSet", rename_all = "camelCase")]
+#[serializable(name = "Acacia.Engine.Tests.TreeLeafSet")]
 #[derive(Debug, PartialEq)]
 struct TreeLeafSet {
     tiny: i8,
@@ -139,7 +139,7 @@ fn an_undeclared_enum_value_fails_strict_and_keeps_the_field_lenient() {
     let error = acacia_tree::read::<TreeAction>(&bytes, LoadMode::Strict).expect_err("strict");
     assert_eq!(
         (error.path(), error.detail()),
-        ("damageType", "99 is not a declared TreeDamage value.")
+        ("damage_type", "99 is not a declared TreeDamage value.")
     );
     let lenient: TreeAction = acacia_tree::read(&bytes, LoadMode::Lenient).expect("lenient");
     assert_eq!((lenient.damage_type, lenient.power), (TreeDamage::Blunt, 5));
