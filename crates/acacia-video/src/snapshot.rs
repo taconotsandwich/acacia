@@ -5,7 +5,7 @@ use crate::decode::registry::Selection;
 use crate::error::PlaybackError;
 use crate::instance::{VideoSurfaceId, VideoSurfaceToken};
 use crate::presentation::VideoPresentation;
-use crate::session::{PlaybackSession, PlaybackState, Readiness};
+use crate::session::{PlaybackSession, Readiness, VideoPlaybackState};
 
 /// One surface's transport, source, and failure, as of one moment.
 ///
@@ -28,12 +28,12 @@ pub struct VideoSnapshot {
     /// one.
     pub generation: u32,
     pub readiness: Readiness,
-    pub state: PlaybackState,
+    pub state: VideoPlaybackState,
     /// Seconds from the start of the clip.
     pub position: f64,
     /// The clip's length, or zero while it is still loading.
     pub duration: f64,
-    /// Playback rate. Zero holds the picture without leaving [`PlaybackState::Playing`].
+    /// Playback rate. Zero holds the picture without leaving [`VideoPlaybackState::Playing`].
     pub speed: f32,
     pub looping: bool,
     /// Whether the clip carries an audio track at all. A silent clip is not a
@@ -120,7 +120,7 @@ impl VideoSnapshot {
             } else {
                 Readiness::Loading
             },
-            state: PlaybackState::Stopped,
+            state: VideoPlaybackState::Stopped,
             position: 0.0,
             duration: 0.0,
             speed: 1.0,

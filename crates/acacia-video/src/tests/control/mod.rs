@@ -4,7 +4,7 @@ use acacia_core::AssetId;
 use acacia_loader::Handle;
 
 use crate::error::PlaybackError;
-use crate::session::{PlaybackState, Readiness};
+use crate::session::{Readiness, VideoPlaybackState};
 
 fn state_with_surface() -> (VideoState, VideoSurfaceId) {
     let mut state = VideoState::new();
@@ -56,14 +56,14 @@ fn the_transport_commands_reach_the_session() {
     let mut surface = state.surface(id.token()).expect("the surface is live");
 
     surface.play();
-    assert_eq!(surface.snapshot().state, PlaybackState::Playing);
+    assert_eq!(surface.snapshot().state, VideoPlaybackState::Playing);
 
     surface.pause();
-    assert_eq!(surface.snapshot().state, PlaybackState::Paused);
+    assert_eq!(surface.snapshot().state, VideoPlaybackState::Paused);
 
     surface.play();
     surface.stop();
-    assert_eq!(surface.snapshot().state, PlaybackState::Stopped);
+    assert_eq!(surface.snapshot().state, VideoPlaybackState::Stopped);
 
     surface.set_looping(true);
     surface.set_speed(0.5);
@@ -102,7 +102,7 @@ fn commands_on_a_surface_with_no_session_are_quiet() {
     surface.set_speed(2.0);
 
     let snapshot = surface.snapshot();
-    assert_eq!(snapshot.state, PlaybackState::Stopped);
+    assert_eq!(snapshot.state, VideoPlaybackState::Stopped);
     assert_eq!(snapshot.last_error, Some(PlaybackError::source("no such file")));
 }
 

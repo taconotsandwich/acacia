@@ -16,7 +16,7 @@ mod tests {
     };
     use acacia_test::native::{Expect, ScriptTest, TestContext, TestStep};
     use acacia_test::{acacia_test, TestFailure, TestHost, TestPresentation};
-    use acacia_video::{PlaybackState, Readiness, VideoState, VideoSurfaceId};
+    use acacia_video::{Readiness, VideoPlaybackState, VideoState, VideoSurfaceId};
     use std::time::{Duration, Instant};
 
     fn failure(error: impl std::fmt::Display) -> TestFailure {
@@ -123,7 +123,7 @@ mod tests {
                     return Ok(TestStep::WaitFrames(10));
                 }
                 3 => {
-                    Expect::equal(snapshot.state, PlaybackState::Paused)?;
+                    Expect::equal(snapshot.state, VideoPlaybackState::Paused)?;
                     Expect::near(snapshot.position, self.position, 1e-9)?;
                     test.observe("pause", snapshot.position)?;
                     self.position = 0.75;
@@ -164,7 +164,7 @@ mod tests {
                     surface.play();
                     self.stage = 5;
                 }
-                5 if snapshot.state == PlaybackState::Stopped => {
+                5 if snapshot.state == VideoPlaybackState::Stopped => {
                     test.observe("ended", snapshot.position)?;
                     self.generation = snapshot.generation;
                     let mut video = cx.resource_mut::<VideoState>().unwrap();
@@ -189,7 +189,7 @@ mod tests {
                     return Ok(TestStep::WaitFrames(3));
                 }
                 7 => {
-                    Expect::equal(snapshot.state, PlaybackState::Stopped)?;
+                    Expect::equal(snapshot.state, VideoPlaybackState::Stopped)?;
                     cx.resource_mut::<VideoState>()
                         .unwrap()
                         .surface(token)

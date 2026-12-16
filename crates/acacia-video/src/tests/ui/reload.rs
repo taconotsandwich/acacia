@@ -101,7 +101,7 @@ fn a_hot_reload_keeps_the_transport_and_the_position() {
             .get(&id)
             .expect("session")
             .state(),
-        PlaybackState::Playing
+        VideoPlaybackState::Playing
     );
 
     reload_clip(&mut world, &id, &handle);
@@ -110,7 +110,7 @@ fn a_hot_reload_keeps_the_transport_and_the_position() {
     let session = state.sessions.get(&id).expect("session");
     assert_eq!(
         session.state(),
-        PlaybackState::Playing,
+        VideoPlaybackState::Playing,
         "a reload must not pause a clip nobody paused"
     );
     assert_eq!(

@@ -302,7 +302,7 @@ fn an_element_hidden_before_it_plays_never_opens_a_decoder() {
     assert_eq!(streaming_count(&world), 0);
     with_session(&world, |session| {
         assert!(!session.picture_wanted());
-        assert_eq!(session.state(), PlaybackState::Playing);
+        assert_eq!(session.state(), VideoPlaybackState::Playing);
         assert!(
             session.position() > 0.0,
             "the clock runs while the picture does not"

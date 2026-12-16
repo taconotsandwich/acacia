@@ -585,6 +585,7 @@ requirements = [["acacia-animation3d"]]
 files = [
   "Animation3D/AnimationClipAsset.cs",
   "Animation3D/AnimationClipSource.cs",
+  "Animation3D/LoopMode.cs",
   "Animation3D/RetargetMapAsset.cs",
   "Animation3D/AnimationGraphBinary.cs",
   "Animation3D/AnimationBlendSpace1DBuilder.cs",
@@ -2207,7 +2208,6 @@ files = [
 [[projects.groups]]
 requirements = [["acacia-tweening"]]
 files = [
-  "Tweening/LoopMode.cs",
   "Tweening/Tween.cs",
   "Tweening/TweenBinding.cs",
   "Tweening/TweenBindingCache.cs",

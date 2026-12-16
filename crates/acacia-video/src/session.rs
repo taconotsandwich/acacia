@@ -67,14 +67,14 @@ pub(crate) const MIN_PLAYBACK_SPEED: f32 = 0.01;
 
 /// What the transport is doing.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
-pub enum PlaybackState {
+pub enum VideoPlaybackState {
     #[default]
     Stopped,
     Playing,
     Paused,
 }
 
-impl PlaybackState {
+impl VideoPlaybackState {
     /// The value this state travels as across the ABI.
     ///
     /// Written out rather than derived from the discriminant so that reordering
@@ -102,7 +102,7 @@ pub enum Readiness {
 
 impl Readiness {
     /// The value this readiness travels as across the ABI. Written out for the
-    /// reason [`PlaybackState::code`] is.
+    /// reason [`VideoPlaybackState::code`] is.
     pub fn code(self) -> u8 {
         match self {
             Self::Loading => 0,
@@ -234,7 +234,7 @@ pub struct PlaybackSession {
     /// The world's decode budget, carried so the decoder this session opens is
     /// counted against the document that asked for it.
     budget: Arc<DecodeBudget>,
-    state: PlaybackState,
+    state: VideoPlaybackState,
     looping: bool,
     speed: f32,
     clock: PlaybackClock,
@@ -256,7 +256,7 @@ pub struct PlaybackSession {
     /// difference between this and [`Self::state`], so every path that moves
     /// the transport -- a command, the markup, the clock reaching the end --
     /// reports itself without having to remember to.
-    reported_state: PlaybackState,
+    reported_state: VideoPlaybackState,
     /// Whether the last tick had a frame to present. The edge into `true` is
     /// what `Ready` reports, and the edge out of it is what makes a stall
     /// visible.
@@ -286,7 +286,7 @@ impl PlaybackSession {
             clip,
             src,
             budget,
-            state: PlaybackState::Stopped,
+            state: VideoPlaybackState::Stopped,
             looping: false,
             speed: 1.0,
             clock: PlaybackClock::default(),
@@ -295,7 +295,7 @@ impl PlaybackSession {
             seek_request: None,
             stream_seek: false,
             picture_wanted: true,
-            reported_state: PlaybackState::Stopped,
+            reported_state: VideoPlaybackState::Stopped,
             frame_presented: false,
             ever_presented: false,
             announce_seek: false,
@@ -315,7 +315,7 @@ impl PlaybackSession {
         &self.clip
     }
 
-    pub fn state(&self) -> PlaybackState {
+    pub fn state(&self) -> VideoPlaybackState {
         self.state
     }
 
@@ -432,19 +432,19 @@ impl PlaybackSession {
     }
 
     pub fn play(&mut self) {
-        self.state = PlaybackState::Playing;
+        self.state = VideoPlaybackState::Playing;
     }
 
     /// Hold the current frame. A stopped session is left alone: pausing what is
     /// not running would lose the reset-to-zero a stop stands for.
     pub fn pause(&mut self) {
-        if self.state == PlaybackState::Playing {
-            self.state = PlaybackState::Paused;
+        if self.state == VideoPlaybackState::Playing {
+            self.state = VideoPlaybackState::Paused;
         }
     }
 
     pub fn stop(&mut self) {
-        self.state = PlaybackState::Stopped;
+        self.state = VideoPlaybackState::Stopped;
         self.clock.rewind();
         #[cfg(feature = "audio")]
         {
@@ -547,8 +547,8 @@ impl PlaybackSession {
     #[cfg(all(test, feature = "ui"))]
     pub(crate) fn park_ended(&mut self) {
         self.clock.set_position(self.duration());
-        self.state = PlaybackState::Stopped;
-        self.reported_state = PlaybackState::Stopped;
+        self.state = VideoPlaybackState::Stopped;
+        self.reported_state = VideoPlaybackState::Stopped;
     }
 
     /// Place the clock without asking the transport or the decoder. Tests only.

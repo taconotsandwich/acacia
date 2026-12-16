@@ -550,6 +550,7 @@
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D;'))))">
     <Compile Include="Animation3D/AnimationClipAsset.cs" />
     <Compile Include="Animation3D/AnimationClipSource.cs" />
+    <Compile Include="Animation3D/LoopMode.cs" />
     <Compile Include="Animation3D/RetargetMapAsset.cs" />
     <Compile Include="Animation3D/AnimationGraphBinary.cs" />
     <Compile Include="Animation3D/AnimationBlendSpace1DBuilder.cs" />
@@ -2055,7 +2056,6 @@
     <Compile Include="Timeline/WrapMode.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_TWEENING;'))))">
-    <Compile Include="Tweening/LoopMode.cs" />
     <Compile Include="Tweening/Tween.cs" />
     <Compile Include="Tweening/TweenBinding.cs" />
     <Compile Include="Tweening/TweenBindingCache.cs" />

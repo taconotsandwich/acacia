@@ -327,7 +327,7 @@ fn a_snapshot_reads_a_surface_in_one_go() {
     assert_eq!(snapshot.surface, id.token());
     assert!(snapshot.surface_is_stable);
     assert_eq!(snapshot.generation, 1);
-    assert_eq!(snapshot.state, crate::session::PlaybackState::Playing);
+    assert_eq!(snapshot.state, crate::session::VideoPlaybackState::Playing);
     assert!(snapshot.looping);
     assert_eq!(snapshot.speed, 1.0);
     assert_eq!(snapshot.position, 0.0);

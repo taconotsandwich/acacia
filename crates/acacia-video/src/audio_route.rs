@@ -12,7 +12,7 @@ use crate::audio_settings::VideoAudioSettings;
 use crate::audio_stream::AudioDecodeStream;
 use crate::clip::VideoClip;
 use crate::decode::VideoError;
-use crate::session::{MIN_PLAYBACK_SPEED, PlaybackSession, PlaybackState};
+use crate::session::{MIN_PLAYBACK_SPEED, PlaybackSession, VideoPlaybackState};
 
 pub(crate) fn route_audio_and_master(
     session: &mut PlaybackSession,
@@ -49,7 +49,7 @@ pub(crate) fn route_audio_and_master(
     if ended_now {
         session.audio.natural_end = true;
     }
-    if ended_now && session.state() == PlaybackState::Playing && clip.duration.is_finite() && clip.duration > 0.0 {
+    if ended_now && session.state() == VideoPlaybackState::Playing && clip.duration.is_finite() && clip.duration > 0.0 {
         return Ok(Some(clip.duration));
     }
     if session.audio.natural_end {
@@ -66,7 +66,7 @@ pub(crate) fn route_audio_and_master(
     }
 
     match session.state() {
-        PlaybackState::Playing if speed > 0.0 => {
+        VideoPlaybackState::Playing if speed > 0.0 => {
             ensure_stream(session, clip, settings, speed)?;
             poll_stream(session)?;
 
@@ -81,10 +81,10 @@ pub(crate) fn route_audio_and_master(
                 resume_stream_voice(session, audio_state);
             }
         }
-        PlaybackState::Playing | PlaybackState::Paused => {
+        VideoPlaybackState::Playing | VideoPlaybackState::Paused => {
             pause_for_transport(session, audio_state);
         }
-        PlaybackState::Stopped => {
+        VideoPlaybackState::Stopped => {
             let _ = stop_audio(session, Some(audio_state));
         }
     }
@@ -105,7 +105,7 @@ pub(crate) fn route_audio_and_master(
         }
     }
 
-    if session.state() != PlaybackState::Playing || session.audio.paused {
+    if session.state() != VideoPlaybackState::Playing || session.audio.paused {
         return Ok(session.audio.stream.as_ref().map(|_| session.position()));
     }
 

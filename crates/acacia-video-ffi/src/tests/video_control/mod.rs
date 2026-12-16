@@ -5,7 +5,7 @@ use acacia_ffi_abi::Out;
 use acacia_loader::Handle;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_video::{
-    BackendId, PlaybackSession, PlaybackState, Readiness, SourceRequest, VideoError, VideoErrorCategory, VideoFit,
+    BackendId, PlaybackSession, Readiness, SourceRequest, VideoError, VideoErrorCategory, VideoFit, VideoPlaybackState,
     VideoSurfaceId,
 };
 
@@ -89,7 +89,7 @@ fn a_snapshot_reports_the_surface_it_names() {
     assert_eq!(snapshot.surface, id.token().value());
     assert_eq!(snapshot.surface_stable, 1);
     assert_eq!(snapshot.generation, 1);
-    assert_eq!(snapshot.state.0, PlaybackState::Stopped.code());
+    assert_eq!(snapshot.state.0, VideoPlaybackState::Stopped.code());
     assert_eq!(snapshot.readiness.0, Readiness::Loading.code());
     assert_eq!(snapshot.error_category, FfiVideoErrorCategory(0));
     assert_eq!(snapshot.audio_underrun_frames, 0);
@@ -211,10 +211,10 @@ fn the_transport_commands_reach_the_session() {
     })
     .expect("no world is bound");
 
-    assert_eq!(playing.state.0, PlaybackState::Playing.code());
+    assert_eq!(playing.state.0, VideoPlaybackState::Playing.code());
     assert_eq!(playing.looping, 1);
     assert_eq!(playing.speed, 2.0);
-    assert_eq!(paused.state.0, PlaybackState::Paused.code());
+    assert_eq!(paused.state.0, VideoPlaybackState::Paused.code());
 }
 
 /// The defaults a surface reports are what the routing hardcoded before these
@@ -394,9 +394,9 @@ fn the_generated_constants_match_the_engine_codes() {
     assert_eq!(FfiVideoReadiness::LOADING.0, Readiness::Loading.code());
     assert_eq!(FfiVideoReadiness::READY.0, Readiness::Ready.code());
     assert_eq!(FfiVideoReadiness::FAILED.0, Readiness::Failed.code());
-    assert_eq!(FfiVideoPlaybackState::STOPPED.0, PlaybackState::Stopped.code());
-    assert_eq!(FfiVideoPlaybackState::PLAYING.0, PlaybackState::Playing.code());
-    assert_eq!(FfiVideoPlaybackState::PAUSED.0, PlaybackState::Paused.code());
+    assert_eq!(FfiVideoPlaybackState::STOPPED.0, VideoPlaybackState::Stopped.code());
+    assert_eq!(FfiVideoPlaybackState::PLAYING.0, VideoPlaybackState::Playing.code());
+    assert_eq!(FfiVideoPlaybackState::PAUSED.0, VideoPlaybackState::Paused.code());
     assert_eq!(FfiVideoFit::CONTAIN.0, VideoFit::Contain.code());
     assert_eq!(FfiVideoFit::COVER.0, VideoFit::Cover.code());
     assert_eq!(FfiVideoFit::STRETCH.0, VideoFit::Stretch.code());

@@ -228,7 +228,7 @@ fn playing_file_hot_reload_16_times_replaces_the_live_clip() {
             if replacement_visible && session.presented().is_some() && !presented_matches {
                 stale_frame_observations += 1;
             }
-            let ready = session.state() == PlaybackState::Playing
+            let ready = session.state() == VideoPlaybackState::Playing
                 && session.stream().is_some_and(|stream| stream.matches_clip(&replacement))
                 && presented_matches;
             if replacement_visible && ready && decode_budget.live_decoders() == 1 {
