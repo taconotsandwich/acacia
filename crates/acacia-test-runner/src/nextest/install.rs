@@ -35,8 +35,10 @@ pub(super) fn ensure(
     const DESCRIPTION: &str = "install pinned cargo-nextest";
     acacia_process_supervisor::check_cancellation(DESCRIPTION, control.deadline, &|| control.canceled())
         .map_err(NextestToolError::Interrupted)?;
-    let fail = |detail| NextestToolError::InstallFailed(format!("{}: {detail}", binary.display()));
-    let io_error = |error: io::Error| fail(error.to_string());
+    let io_error = |source: io::Error| NextestToolError::InstallIo {
+        binary: binary.to_path_buf(),
+        source,
+    };
     let directory = binary.parent().expect("managed nextest binary has a cache directory");
     fs::create_dir_all(directory).map_err(io_error)?;
     let lock = OpenOptions::new()
@@ -47,11 +49,14 @@ pub(super) fn ensure(
         .open(directory.join("install.lock"))
         .map_err(io_error)?;
     let _locked = acacia_process_supervisor::lock_file(lock, DESCRIPTION, control.deadline, &|| control.canceled())
-        .map_err(|error| {
+        .map_err(|source| {
             use acacia_process_supervisor::ProcessRunErrorKind;
-            match error.kind {
-                ProcessRunErrorKind::Canceled | ProcessRunErrorKind::Deadline => NextestToolError::Interrupted(error),
-                _ => fail(error.to_string()),
+            match source.kind {
+                ProcessRunErrorKind::Canceled | ProcessRunErrorKind::Deadline => NextestToolError::Interrupted(source),
+                _ => NextestToolError::InstallLock {
+                    binary: binary.to_path_buf(),
+                    source,
+                },
             }
         })?;
 
@@ -61,7 +66,9 @@ pub(super) fn ensure(
         return Ok(resolved);
     }
     if offline {
-        return Err(fail("downloads are disabled by CARGO_NET_OFFLINE".into()));
+        return Err(NextestToolError::OfflineDownloadsDisabled {
+            binary: binary.to_path_buf(),
+        });
     }
 
     for entry in fs::read_dir(directory).map_err(io_error)? {
@@ -80,9 +87,12 @@ pub(super) fn ensure(
     fs::create_dir(&contents).map_err(io_error)?;
     eprintln!("Downloading pinned cargo-nextest {}", pinned_version());
     let download_control = DownloadControl::new(DESCRIPTION, control.deadline, control.canceled.cloned());
-    let download_error = |error: DownloadError| match error {
+    let download_error = |source: DownloadError| match source {
         DownloadError::Interrupted(source) => NextestToolError::Interrupted(source),
-        _ => fail(error.to_string()),
+        source => NextestToolError::InstallDownload {
+            binary: binary.to_path_buf(),
+            source,
+        },
     };
     let archive = download::fetch(
         &DownloadRequest {
@@ -109,10 +119,10 @@ pub(super) fn ensure(
     let first = entries.next().transpose().map_err(io_error)?;
     let extra = entries.next().transpose().map_err(io_error)?;
     if first.is_none_or(|entry| entry.file_name() != name) || extra.is_some() || !staged.is_file() {
-        return Err(fail(format!(
-            "archive must contain only {} at its root",
-            name.to_string_lossy()
-        )));
+        return Err(NextestToolError::UnexpectedArchiveLayout {
+            binary: binary.to_path_buf(),
+            expected_name: name.to_os_string(),
+        });
     }
     make_executable(&staged).map_err(io_error)?;
     verify_binary(&staged, "downloaded cargo-nextest", control)?;

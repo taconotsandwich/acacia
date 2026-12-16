@@ -142,8 +142,24 @@ pub enum NextestToolError {
     Misconfigured(String),
     /// There is no managed archive for this host.
     UnsupportedHost { os: String, arch: String },
-    /// The managed archive could not be installed.
-    InstallFailed(String),
+    /// The Acacia cache directory could not be located.
+    CacheDirectoryUnavailable,
+    /// A filesystem operation failed while preparing or publishing the managed binary.
+    InstallIo { binary: PathBuf, source: std::io::Error },
+    /// Acquiring the per-cache install lock failed.
+    InstallLock {
+        binary: PathBuf,
+        source: acacia_process_supervisor::ProcessRunError,
+    },
+    /// Downloading the managed binary is disabled by `CARGO_NET_OFFLINE`.
+    OfflineDownloadsDisabled { binary: PathBuf },
+    /// Downloading or extracting the managed archive failed.
+    InstallDownload {
+        binary: PathBuf,
+        source: acacia_download::DownloadError,
+    },
+    /// The extracted archive did not contain only the expected executable at its root.
+    UnexpectedArchiveLayout { binary: PathBuf, expected_name: OsString },
     /// The caller canceled or its deadline elapsed.
     Interrupted(acacia_process_supervisor::ProcessRunError),
 }
@@ -161,10 +177,47 @@ impl std::fmt::Display for NextestToolError {
                 "no pinned cargo-nextest archive for {os}/{arch}; set {NEXTEST_PATH_ENV} to cargo-nextest {}",
                 pinned_version()
             ),
-            Self::InstallFailed(reason) => write!(
+            Self::CacheDirectoryUnavailable => write!(
                 formatter,
-                "could not install cargo-nextest {}: {reason}; set {NEXTEST_PATH_ENV} to use an existing copy",
+                "could not install cargo-nextest {}: could not locate the Acacia cache directory \
+                 (see ACACIA_HOME); set {NEXTEST_PATH_ENV} to use an existing copy",
                 pinned_version()
+            ),
+            Self::InstallIo { binary, source } => write!(
+                formatter,
+                "could not install cargo-nextest {}: {}: {source}; \
+                 set {NEXTEST_PATH_ENV} to use an existing copy",
+                pinned_version(),
+                binary.display()
+            ),
+            Self::InstallLock { binary, source } => write!(
+                formatter,
+                "could not install cargo-nextest {}: {}: {source}; \
+                 set {NEXTEST_PATH_ENV} to use an existing copy",
+                pinned_version(),
+                binary.display()
+            ),
+            Self::OfflineDownloadsDisabled { binary } => write!(
+                formatter,
+                "could not install cargo-nextest {}: {}: downloads are disabled by CARGO_NET_OFFLINE; \
+                 set {NEXTEST_PATH_ENV} to use an existing copy",
+                pinned_version(),
+                binary.display()
+            ),
+            Self::InstallDownload { binary, source } => write!(
+                formatter,
+                "could not install cargo-nextest {}: {}: {source}; \
+                 set {NEXTEST_PATH_ENV} to use an existing copy",
+                pinned_version(),
+                binary.display()
+            ),
+            Self::UnexpectedArchiveLayout { binary, expected_name } => write!(
+                formatter,
+                "could not install cargo-nextest {}: {}: archive must contain only {} at its root; \
+                 set {NEXTEST_PATH_ENV} to use an existing copy",
+                pinned_version(),
+                binary.display(),
+                expected_name.to_string_lossy()
             ),
             Self::Interrupted(error) => error.fmt(formatter),
         }
@@ -174,8 +227,15 @@ impl std::fmt::Display for NextestToolError {
 impl std::error::Error for NextestToolError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
+            Self::InstallIo { source, .. } => Some(source),
+            Self::InstallLock { source, .. } => Some(source),
+            Self::InstallDownload { source, .. } => Some(source),
             Self::Interrupted(error) => Some(error),
-            _ => None,
+            Self::Misconfigured(_)
+            | Self::UnsupportedHost { .. }
+            | Self::CacheDirectoryUnavailable
+            | Self::OfflineDownloadsDisabled { .. }
+            | Self::UnexpectedArchiveLayout { .. } => None,
         }
     }
 }
@@ -268,9 +328,7 @@ fn resolve_with(
     }
 
     let host = host?;
-    let managed_path = managed_path.ok_or_else(|| {
-        NextestToolError::InstallFailed("could not locate the Acacia cache directory (see ACACIA_HOME)".into())
-    })?;
+    let managed_path = managed_path.ok_or(NextestToolError::CacheDirectoryUnavailable)?;
     install::ensure(&managed_path, &host, inputs.offline, control)
 }
 
