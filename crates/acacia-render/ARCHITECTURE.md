@@ -144,4 +144,4 @@ Package: `acacia-rendering`. Zone: runtime.
 ## Entry points
 
 - `RenderCorePlugin`, `render_pipeline_system`, `drive_render_pipeline`; `RenderFeatureConstructorRegistry::ensure_in`, `RenderOutputPreparers::register`.
-- `script`: opt-in script surface re-exporting camera, target format, sampler and render-zone types.
+- `script`: opt-in script surface re-exporting camera, sampler and render-zone types.

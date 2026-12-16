@@ -2,7 +2,7 @@
 
 namespace Acacia.Engine.Rendering;
 
-public enum LdrRenderTargetFormat
+internal enum LdrRenderTargetFormat
 {
     Rgba8UnormSrgb,
     Bgra8UnormSrgb,

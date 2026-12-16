@@ -2,7 +2,7 @@
 
 namespace Acacia.Engine.Rendering;
 
-public enum HdrRenderTargetFormat
+internal enum HdrRenderTargetFormat
 {
     Rgba16Float,
     Rgba32Float,

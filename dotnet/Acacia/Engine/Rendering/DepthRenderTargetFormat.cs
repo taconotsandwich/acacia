@@ -2,7 +2,7 @@
 
 namespace Acacia.Engine.Rendering;
 
-public enum DepthRenderTargetFormat
+internal enum DepthRenderTargetFormat
 {
     Depth32Float,
     Depth24Plus,

@@ -68,7 +68,7 @@ public class AcaciaRenderPipelineAsset : AcaciaDataAsset
         set => render_scale = value;
     }
 
-    public HdrRenderTargetFormat HdrFormat
+    internal HdrRenderTargetFormat HdrFormat
     {
         get => hdr_format;
         set
@@ -78,7 +78,7 @@ public class AcaciaRenderPipelineAsset : AcaciaDataAsset
         }
     }
 
-    public LdrRenderTargetFormat LdrFormat
+    internal LdrRenderTargetFormat LdrFormat
     {
         get => ldr_format;
         set
@@ -88,7 +88,7 @@ public class AcaciaRenderPipelineAsset : AcaciaDataAsset
         }
     }
 
-    public DepthRenderTargetFormat DepthFormat
+    internal DepthRenderTargetFormat DepthFormat
     {
         get => depth_format;
         set
