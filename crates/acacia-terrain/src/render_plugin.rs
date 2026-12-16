@@ -28,7 +28,7 @@
 use acacia_app::{App, Plugin};
 use acacia_ecs::Phase;
 use acacia_render::config::insert_feature_in_canonical_order;
-use acacia_render::{RenderOutputPreparers, AcaciaRenderPipeline};
+use acacia_render::{AcaciaRenderPipeline, RenderOutputPreparers};
 
 use crate::debug::{TerrainDebugSettings, TerrainRenderSettings};
 use crate::gpu_storage::{

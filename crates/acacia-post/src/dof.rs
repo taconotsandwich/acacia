@@ -24,7 +24,7 @@ use std::sync::Arc;
 use acacia_ecs::World;
 use acacia_gpu::{GpuDevice, GpuError, api::ShaderArtifactPackage};
 use acacia_render::camera::CurrentRenderCamera;
-use acacia_render::feature::{PipelineSlot, AcaciaRenderFeature, RenderingPath};
+use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot, RenderingPath};
 use acacia_render::{RenderGraph, RenderResources, RenderTargetSettings, ResourceSizing, VirtualResourceId};
 use acacia_render3d::{Camera3D, CameraEffects};
 use acacia_rhi::TextureFormat;

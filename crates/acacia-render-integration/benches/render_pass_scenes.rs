@@ -24,7 +24,7 @@ use acacia_particles3d::{CpuParticleSystem3D, ParticlePlugin3D, ParticleRenderPl
 use acacia_render::camera::ExposureMode;
 use acacia_render::config::{AcaciaRenderFeatureConfig, AcaciaRendererConfig, apply_authored_pipeline};
 use acacia_render::{
-    CameraClearMode, FrameTargetDescriptor, GpuProfiler, AcaciaRenderPipeline, RenderTargetSettings, ScreenSize,
+    AcaciaRenderPipeline, CameraClearMode, FrameTargetDescriptor, GpuProfiler, RenderTargetSettings, ScreenSize,
 };
 use acacia_render2d::{
     Camera2D, InterleavedCamera2DPlugin, PixelsPerUnit, RenderPlugin2D, Sprite, SpritePlugin, SpriteRenderer,

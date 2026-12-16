@@ -9,7 +9,7 @@ use acacia_gpu::GpuDevice;
 use acacia_light3d::{PointLight3D, ReflectionProbe};
 use acacia_material::PbrMaterial;
 use acacia_post::{SsrConfig, SsrTemporalState};
-use acacia_render::{FrameTarget, AcaciaRenderPipeline, ViewHistoryStore};
+use acacia_render::{AcaciaRenderPipeline, FrameTarget, ViewHistoryStore};
 use glam::Vec3;
 
 fn measured(scene: &mut LitScene) -> Vec3 {

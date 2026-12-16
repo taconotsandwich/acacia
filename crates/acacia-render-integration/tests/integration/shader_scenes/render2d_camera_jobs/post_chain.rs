@@ -6,7 +6,7 @@ use acacia_core::Aabb2D;
 use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_ecs::{Phase, World};
 use acacia_gpu::GpuDevice;
-use acacia_render::{CameraClearMode, RenderOutputDescriptor, AcaciaRenderPipeline, drive_render_pipeline};
+use acacia_render::{AcaciaRenderPipeline, CameraClearMode, RenderOutputDescriptor, drive_render_pipeline};
 use acacia_render2d::{Sprite, SpriteRenderer};
 use acacia_rhi::TextureFormat;
 use acacia_shader_groups::CrateRegistry;

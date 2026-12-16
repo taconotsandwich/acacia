@@ -7,8 +7,8 @@ use acacia_gpu::GpuDevice;
 use acacia_image::{ImageFormat, Texture};
 use acacia_light3d::AtmosphereLight;
 use acacia_material::{
-    DiffusionProfile, MATERIAL_FLAG_CLEARCOAT, MATERIAL_FLAG_SHEEN, MaterialStore, PbrMaterial, ShadingModel,
-    AcaciaSubsurfaceFeature,
+    AcaciaSubsurfaceFeature, DiffusionProfile, MATERIAL_FLAG_CLEARCOAT, MATERIAL_FLAG_SHEEN, MaterialStore,
+    PbrMaterial, ShadingModel,
 };
 use acacia_mesh::primitives::cube_mesh;
 use acacia_render::{AcaciaRenderPipeline, RenderingPath};

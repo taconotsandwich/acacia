@@ -22,7 +22,7 @@ pub use draw::{LineDrawCommand, LineDrawLists, LineMaterialBinding, LineSource, 
 pub use gpu::{LineGpuResources, LineRenderTarget, prepare_line_gpu_resources};
 pub use line_renderer::{LineRenderer, line_renderer_rebuild_meshes};
 pub use plugin::LinePlugin;
-pub use render_feature::{LINE_RENDER_FEATURE_ID, AcaciaLineRenderFeature};
+pub use render_feature::{AcaciaLineRenderFeature, LINE_RENDER_FEATURE_ID};
 pub use ribbon::LineRibbon;
 pub use trail_renderer::{
     TrailPoint, TrailRenderer, TrailRingBuffer, TrailSamplingState, trail_renderer_clear_deactivated,

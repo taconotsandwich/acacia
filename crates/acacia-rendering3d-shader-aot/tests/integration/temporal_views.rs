@@ -10,15 +10,15 @@ use acacia_app::{App, FrameExecution};
 use acacia_core::CompareFunction;
 use acacia_ecs::{Entity, Phase, Resource, World};
 use acacia_gpu::api::{
-    BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindingResource, FragmentState, PipelineCompilationOptions,
-    PipelineLayoutDescriptor, AcaciaRenderPipeline as GpuPipeline, RenderPipelineDescriptor, ShaderModuleDescriptor,
-    VertexState,
+    AcaciaRenderPipeline as GpuPipeline, BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindingResource,
+    FragmentState, PipelineCompilationOptions, PipelineLayoutDescriptor, RenderPipelineDescriptor,
+    ShaderModuleDescriptor, VertexState,
 };
 use acacia_gpu::{GpuDevice, RenderTexture, RenderTextureFormat, RenderTextureRegistry, TexturePool, TextureStore};
 use acacia_render::{
-    CameraSourceKind, CameraViewport, CurrentViewHistory, FRAME_TARGET_GRAPH_OUTPUT, FrameTarget,
-    FrameTargetDescriptor, FrameTargetKind, PipelineSlot, RenderCorePlugin, AcaciaRenderFeature, RenderGraph,
-    RenderOutputDescriptor, AcaciaRenderPipeline, RenderTargetSettings, drive_render_pipeline,
+    AcaciaRenderFeature, AcaciaRenderPipeline, CameraSourceKind, CameraViewport, CurrentViewHistory,
+    FRAME_TARGET_GRAPH_OUTPUT, FrameTarget, FrameTargetDescriptor, FrameTargetKind, PipelineSlot, RenderCorePlugin,
+    RenderGraph, RenderOutputDescriptor, RenderTargetSettings, drive_render_pipeline,
 };
 use acacia_rhi::{BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, ColorTargetState, DepthStencilState};
 use acacia_rhi::{

@@ -9,15 +9,15 @@ use std::sync::Arc;
 use acacia_app::{App, FrameExecution};
 use acacia_ecs::{Entity, Phase, Resource, World};
 use acacia_gpu::api::{
-    BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindingResource, Buffer, BufferBinding, ComputePipeline,
-    ComputePipelineDescriptor, FragmentState, PipelineCompilationOptions, PipelineLayoutDescriptor,
-    AcaciaRenderPipeline as GpuPipeline, RenderPipelineDescriptor, ShaderModuleDescriptor, VertexState,
+    AcaciaRenderPipeline as GpuPipeline, BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindingResource, Buffer,
+    BufferBinding, ComputePipeline, ComputePipelineDescriptor, FragmentState, PipelineCompilationOptions,
+    PipelineLayoutDescriptor, RenderPipelineDescriptor, ShaderModuleDescriptor, VertexState,
 };
 use acacia_gpu::{GpuDevice, TextureStore};
 use acacia_render::{
-    CameraSourceKind, CameraViewport, CurrentViewHistory, FRAME_TARGET_GRAPH_OUTPUT, FrameTarget,
-    FrameTargetDescriptor, FrameTargetKind, PipelineSlot, RenderCorePlugin, AcaciaRenderFeature, RenderGraph,
-    RenderOutputDescriptor, AcaciaRenderPipeline, RenderTargetSettings, drive_render_pipeline,
+    AcaciaRenderFeature, AcaciaRenderPipeline, CameraSourceKind, CameraViewport, CurrentViewHistory,
+    FRAME_TARGET_GRAPH_OUTPUT, FrameTarget, FrameTargetDescriptor, FrameTargetKind, PipelineSlot, RenderCorePlugin,
+    RenderGraph, RenderOutputDescriptor, RenderTargetSettings, drive_render_pipeline,
 };
 use acacia_rhi::{
     BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BufferBindingType, BufferDescriptor, ColorTargetState,

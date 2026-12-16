@@ -1,9 +1,9 @@
 use acacia_app::App;
 use acacia_ecs::{Entity, WorldTransform3D};
 use acacia_gpu::GpuDevice;
-use acacia_post::{MotionBlurConfig, AcaciaMotionBlurFeature};
+use acacia_post::{AcaciaMotionBlurFeature, MotionBlurConfig};
 use acacia_render::config::insert_feature_in_canonical_order;
-use acacia_render::{FrameTarget, AcaciaRenderPipeline};
+use acacia_render::{AcaciaRenderPipeline, FrameTarget};
 use acacia_render3d::{Camera3D, CameraEffects, MeshFilter, MeshRenderer};
 use glam::Vec2;
 

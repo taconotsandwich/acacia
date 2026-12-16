@@ -135,11 +135,7 @@ fn rebuild_material_pipeline_resources(world: &mut World, target_settings: &Rend
 }
 
 pub(crate) fn prepare(config: &AcaciaRendererConfig) -> Result<PipelineApply, PipelinePrepareError> {
-    let shadow_config = match config
-        .features
-        .iter()
-        .find(|feature| feature.id == "acacia::shadow")
-    {
+    let shadow_config = match config.features.iter().find(|feature| feature.id == "acacia::shadow") {
         Some(feature) => {
             let shadow_config =
                 shadow_config_from_settings(&feature.settings).map_err(PipelinePrepareError::InvalidSetting)?;

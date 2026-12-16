@@ -30,7 +30,11 @@ impl AcaciaRenderFeature for TestFeature {
     }
 }
 
-fn test_feature(id: &'static str, requires: Vec<PipelineSlot>, produces: Vec<PipelineSlot>) -> Box<dyn AcaciaRenderFeature> {
+fn test_feature(
+    id: &'static str,
+    requires: Vec<PipelineSlot>,
+    produces: Vec<PipelineSlot>,
+) -> Box<dyn AcaciaRenderFeature> {
     Box::new(TestFeature {
         id,
         requires,

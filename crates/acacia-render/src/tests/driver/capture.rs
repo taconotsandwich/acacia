@@ -1,7 +1,7 @@
 use std::sync::Mutex;
 
 use super::*;
-use crate::{PipelineSlot, AcaciaRenderFeature, SCENE_COLOR_GRAPH_TEXTURE};
+use crate::{AcaciaRenderFeature, PipelineSlot, SCENE_COLOR_GRAPH_TEXTURE};
 
 type BuiltFeature = (&'static str, (u32, u32), bool);
 

@@ -1,6 +1,6 @@
 use acacia_light3d::shadow::{ShadowConfig, ShadowQuality};
 use acacia_render::config::RenderFeatureConstructorRegistry;
-use acacia_render::{AcaciaRenderFeature, RenderGraph, AcaciaRenderPipeline};
+use acacia_render::{AcaciaRenderFeature, AcaciaRenderPipeline, RenderGraph};
 
 use super::*;
 use acacia_scripting_core::StatusCode;

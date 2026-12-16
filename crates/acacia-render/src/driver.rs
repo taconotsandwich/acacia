@@ -17,7 +17,7 @@ use crate::camera_source::CameraSourceKind;
 use crate::frame_passes::run_frame_passes;
 use crate::frame_target::FrameTarget;
 use crate::graph::{ColorStart, RenderGraph};
-use crate::pipeline::{CameraRenderers, OncePerFrameCover, AcaciaRenderPipeline};
+use crate::pipeline::{AcaciaRenderPipeline, CameraRenderers, OncePerFrameCover};
 use crate::target_settings::RenderTargetSettings;
 use crate::view_history::{ViewKey, ViewShape, ViewTarget, begin_view_history, keep_view_history};
 
@@ -469,7 +469,10 @@ pub fn drive_render_pipeline<P>(
     for (name, missing) in [
         ("GpuDevice", world.get_resource::<GpuDevice>().is_none()),
         ("RenderGraph", world.get_resource::<RenderGraph>().is_none()),
-        ("AcaciaRenderPipeline", world.get_resource::<AcaciaRenderPipeline>().is_none()),
+        (
+            "AcaciaRenderPipeline",
+            world.get_resource::<AcaciaRenderPipeline>().is_none(),
+        ),
     ] {
         if missing {
             frame_target.record_render_failure(Box::new(RenderDriverError::MissingResource(name)));

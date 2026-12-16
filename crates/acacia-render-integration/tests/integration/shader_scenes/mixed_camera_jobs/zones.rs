@@ -6,7 +6,7 @@ use acacia_ecs::WorldTransform3D;
 use acacia_gpu::GpuDevice;
 use acacia_post::{AcaciaColorGradingFeature, ColorGradingOverride};
 use acacia_render::config::insert_feature_in_canonical_order;
-use acacia_render::{FrameTarget, AcaciaRenderPipeline};
+use acacia_render::{AcaciaRenderPipeline, FrameTarget};
 use acacia_render3d::Camera3D;
 use acacia_zone::{Zone3D, ZoneProfile, ZoneShape3D, ZoneValue};
 use glam::{Quat, Vec3};

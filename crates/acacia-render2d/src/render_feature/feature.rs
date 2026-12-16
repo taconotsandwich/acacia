@@ -1,6 +1,6 @@
 use acacia_ecs::world::World;
 use acacia_render::camera_pass_rect;
-use acacia_render::feature::{PipelineSlot, AcaciaRenderFeature};
+use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot};
 use acacia_render::graph::RenderGraph;
 #[cfg(feature = "ui-integration")]
 use acacia_render::sort_key::MAX_ATLAS_INDEX;

@@ -17,9 +17,10 @@ use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_gpu::{GpuDevice, GpuTextureId, TextureStore};
 use acacia_loader::Handle;
 use acacia_render::{
-    FRAME_TARGET_GRAPH_OUTPUT, FrameTarget, FrameTargetKind, RenderGraph, AcaciaRenderPipeline, feature::AcaciaRenderFeature,
+    AcaciaRenderPipeline, FRAME_TARGET_GRAPH_OUTPUT, FrameTarget, FrameTargetKind, RenderGraph,
+    feature::AcaciaRenderFeature,
 };
-use acacia_render2d::{Camera2D, AcaciaSpritesFeature, TextureAtlas};
+use acacia_render2d::{AcaciaSpritesFeature, Camera2D, TextureAtlas};
 use acacia_rhi::{BufferDataLayout, Extent3d, Origin3d, TextureAspect, TextureFormat};
 use acacia_shader_test_support::{SIZE, loaded, texture};
 use acacia_tilemap::{

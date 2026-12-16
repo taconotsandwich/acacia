@@ -1,7 +1,7 @@
 use super::*;
 use acacia_environment::VolumetricClouds;
 use acacia_light3d::{AtmosphereLight, DirectionalLight3D};
-use acacia_render::{FrameTarget, AcaciaRenderPipeline};
+use acacia_render::{AcaciaRenderPipeline, FrameTarget};
 
 fn qualify(gpu: &GpuDevice) {
     let shaders = shader_library(gpu);

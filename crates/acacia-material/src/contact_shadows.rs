@@ -2,7 +2,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use acacia_ecs::World;
 use acacia_gpu::{api, api::BindingResource};
-use acacia_render::{PipelineSlot, AcaciaRenderFeature, RenderGraph, RenderResources, VirtualResourceId};
+use acacia_render::{AcaciaRenderFeature, PipelineSlot, RenderGraph, RenderResources, VirtualResourceId};
 
 use crate::camera_uniforms::CameraUniformBuffer;
 use crate::light_buffer::LightBuffer3D;

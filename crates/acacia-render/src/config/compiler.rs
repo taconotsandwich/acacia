@@ -4,7 +4,9 @@ use acacia_binary::{Table, Value};
 
 use super::catalog::{authored_feature_descriptor, normalize_feature_settings};
 use super::validation::{validate_authored_pipeline_order, validate_renderer_asset_type};
-use super::{AuthoredFeatureDomain, AcaciaRenderFeatureConfig, AcaciaRendererConfig, RenderConfigError, AcaciaRendererContext};
+use super::{
+    AcaciaRenderFeatureConfig, AcaciaRendererConfig, AcaciaRendererContext, AuthoredFeatureDomain, RenderConfigError,
+};
 use crate::RenderingPath;
 
 pub fn compile_authored_renderer<F>(

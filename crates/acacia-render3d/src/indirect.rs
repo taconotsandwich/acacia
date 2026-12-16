@@ -9,7 +9,7 @@ use bytemuck::{Pod, Zeroable};
 use crate::gpu_cull::MultiBatchCull;
 
 use acacia_render::config::settings::{setting_bool, setting_u32_at_least};
-use acacia_render::feature::{PipelineSlot, AcaciaRenderFeature};
+use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot};
 use acacia_render::graph::RenderGraph;
 
 /// Mirrors wgpu's `DrawIndexedIndirectArgs` layout for indirect draw calls.

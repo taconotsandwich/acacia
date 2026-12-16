@@ -13,7 +13,7 @@ use acacia_node::{
 };
 use acacia_physics3d::{Collider3D, ColliderProps3D, PhysicsWorld3D, Rigidbody3D};
 use acacia_physics3d_rapier::PhysicsPlugin3D;
-use acacia_render::{RenderGraph, AcaciaRenderPipeline};
+use acacia_render::{AcaciaRenderPipeline, RenderGraph};
 use acacia_render3d::{Camera3D, MaterialId, MeshFilter, MeshRenderer, RenderPlugin3D};
 use uuid::Uuid;
 

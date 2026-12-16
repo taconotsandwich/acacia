@@ -2,7 +2,7 @@
 use acacia_environment::VolumetricFog;
 use acacia_gpu::GpuDevice;
 use acacia_light3d::AtmosphereLight;
-use acacia_post::{VolumetricConfig, AcaciaVolumetricFeature};
+use acacia_post::{AcaciaVolumetricFeature, VolumetricConfig};
 use acacia_render::{AcaciaRenderPipeline, RenderingPath};
 use glam::UVec3;
 

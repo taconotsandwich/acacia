@@ -2,7 +2,7 @@
 
 use acacia_ecs::World;
 use acacia_gpu::StreamedBuffer;
-use acacia_render::feature::{PipelineSlot, AcaciaRenderFeature};
+use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot};
 use acacia_render::{RenderGraph, RenderTargetSettings, ResourceSizing};
 use acacia_rhi::BufferUsages;
 

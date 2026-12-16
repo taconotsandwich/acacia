@@ -44,7 +44,7 @@ pub fn qualify_zones(gpu: &GpuDevice) {
     use acacia_core::{Asset, AssetId};
     use acacia_environment::Atmosphere;
     use acacia_loader::Handle;
-    use acacia_render::{CameraClearMode, AcaciaRenderPipeline, RenderingPath};
+    use acacia_render::{AcaciaRenderPipeline, CameraClearMode, RenderingPath};
     use acacia_render3d::Camera3D;
     use acacia_zone::{Zone3D, ZoneOverrideRegistry, ZoneProfile, ZoneShape3D};
     use glam::Vec3;

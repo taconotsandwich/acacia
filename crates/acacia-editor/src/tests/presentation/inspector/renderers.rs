@@ -15,14 +15,16 @@ fn camera_renderer_snapshot(
     let mut snapshot = state.snapshot();
     snapshot.inspector_target_type = "node".to_string();
     snapshot.inspector_target_id = "node-1".to_string();
-    snapshot.component_descriptors.push(acacia_api_desc::component_descriptor!(
-        DescriptorKey::new(descriptor_key).unwrap(),
-        component_name,
-        component_name,
-        ComponentCategory::Rendering,
-        ComponentClassification::authoring(),
-        ComponentDimension::Any,
-    ));
+    snapshot
+        .component_descriptors
+        .push(acacia_api_desc::component_descriptor!(
+            DescriptorKey::new(descriptor_key).unwrap(),
+            component_name,
+            component_name,
+            ComponentCategory::Rendering,
+            ComponentClassification::authoring(),
+            ComponentDimension::Any,
+        ));
     let mut asset = AssetEntry::new(asset_id, asset_name, "data", "assets/renderer.acaciadata");
     asset.data_type_name = Some(data_type_name.to_string());
     snapshot.assets.push(asset);

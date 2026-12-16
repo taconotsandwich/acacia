@@ -10,11 +10,11 @@ use acacia_ecs::{Phase, Resource, World, WorldTransform3D};
 use acacia_gpu::api::{BindGroupDescriptor, BindGroupEntry, BindingResource, Buffer, BufferInitDescriptor};
 use acacia_gpu::{GpuDevice, TextureStore};
 use acacia_material::{GpuLight3D, MAX_LIGHTS_3D};
-use acacia_post::{VolumetricConfig, AcaciaVolumetricFeature};
+use acacia_post::{AcaciaVolumetricFeature, VolumetricConfig};
 use acacia_render::camera::CurrentRenderCameraOutput;
 use acacia_render::{
-    CameraSourceKind, FRAME_TARGET_GRAPH_OUTPUT, FrameTargetDescriptor, FrameTargetKind, PipelineSlot,
-    RenderCorePlugin, AcaciaRenderFeature, RenderGraph, RenderOutputDescriptor, AcaciaRenderPipeline, RenderTargetSettings,
+    AcaciaRenderFeature, AcaciaRenderPipeline, CameraSourceKind, FRAME_TARGET_GRAPH_OUTPUT, FrameTargetDescriptor,
+    FrameTargetKind, PipelineSlot, RenderCorePlugin, RenderGraph, RenderOutputDescriptor, RenderTargetSettings,
     drive_render_pipeline,
 };
 use acacia_render3d::{Camera3D, Projection};

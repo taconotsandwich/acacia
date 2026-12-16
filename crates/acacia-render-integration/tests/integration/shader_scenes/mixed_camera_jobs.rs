@@ -9,7 +9,7 @@ use acacia_gpu::{GpuDevice, TextureStore};
 use acacia_material::{Material, MaterialStore, UnlitMaterial};
 use acacia_mesh::primitives::cube_mesh;
 use acacia_render::{
-    CameraClearMode, FrameTarget, FrameTargetDescriptor, AcaciaRenderPipeline, RenderTargetSettings, RenderingPath,
+    AcaciaRenderPipeline, CameraClearMode, FrameTarget, FrameTargetDescriptor, RenderTargetSettings, RenderingPath,
     ScreenSize,
 };
 use acacia_render2d::{

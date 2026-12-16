@@ -8,15 +8,15 @@ use acacia_app::{App, FrameExecution};
 use acacia_core::{AssetId, CompareFunction};
 use acacia_ecs::{Entity, Phase, Resource, World};
 use acacia_gpu::api::{
-    BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindingResource, FragmentState, PipelineCompilationOptions,
-    PipelineLayoutDescriptor, AcaciaRenderPipeline as GpuPipeline, RenderPipelineDescriptor, ShaderModuleDescriptor,
-    TexelCopyTextureInfo, VertexState,
+    AcaciaRenderPipeline as GpuPipeline, BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindingResource,
+    FragmentState, PipelineCompilationOptions, PipelineLayoutDescriptor, RenderPipelineDescriptor,
+    ShaderModuleDescriptor, TexelCopyTextureInfo, VertexState,
 };
 use acacia_gpu::{GpuDevice, GpuTextureId, RenderTexture, RenderTextureFormat, RenderTextureRegistry, TextureStore};
 use acacia_render::{
-    CameraRenderers, CameraSourceKind, CameraViewport, FRAME_TARGET_GRAPH_OUTPUT, FrameTarget, FrameTargetDescriptor,
-    FrameTargetKind, PipelineSlot, RenderCorePlugin, AcaciaRenderFeature, RenderGraph, RenderOutputDescriptor,
-    AcaciaRenderPipeline, RenderTargetSettings, drive_render_pipeline,
+    AcaciaRenderFeature, AcaciaRenderPipeline, CameraRenderers, CameraSourceKind, CameraViewport,
+    FRAME_TARGET_GRAPH_OUTPUT, FrameTarget, FrameTargetDescriptor, FrameTargetKind, PipelineSlot, RenderCorePlugin,
+    RenderGraph, RenderOutputDescriptor, RenderTargetSettings, drive_render_pipeline,
 };
 use acacia_rhi::{
     BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BlendComponent, BlendFactor, BlendOperation,

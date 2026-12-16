@@ -39,7 +39,7 @@ use acacia_core::{Entity, Frustum};
 use acacia_ecs::{Active, With, World};
 use acacia_gpu::{GpuDevice, StreamedBuffers};
 use acacia_render::FRAME_TARGET_GRAPH_OUTPUT;
-use acacia_render::feature::{PipelineSlot, AcaciaRenderFeature, RenderingPath, RenderingPaths};
+use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot, RenderingPath, RenderingPaths};
 use acacia_render::graph::RenderGraph;
 use acacia_render::target_settings::RenderTargetSettings;
 use acacia_rhi::TextureFormat;

@@ -6,7 +6,7 @@
 
 use acacia_ecs::World;
 use acacia_gpu::GpuDevice;
-use acacia_render::feature::{PipelineSlot, AcaciaRenderFeature, RenderingPath};
+use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot, RenderingPath};
 use acacia_render::filters::{
     ColorMatrixSpec, FilterGpu, FilterGpuCell, FilterKind, FilterUniformSlot, record_color_matrix,
 };

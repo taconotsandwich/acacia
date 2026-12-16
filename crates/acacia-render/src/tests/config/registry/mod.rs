@@ -6,7 +6,7 @@ use acacia_core::AssetId;
 
 use super::*;
 use crate::graph::RenderGraph;
-use crate::{CameraRenderers, AcaciaRenderFeatureConfig};
+use crate::{AcaciaRenderFeatureConfig, CameraRenderers};
 
 struct StubFeature {
     id: &'static str,
@@ -22,12 +22,9 @@ impl AcaciaRenderFeature for StubFeature {
     fn build(&self, _graph: &mut RenderGraph, _world: &World) {}
 }
 
-fn stub_constructor(
-    id: &'static str,
-) -> impl Fn(&Table, AcaciaRendererContext) -> Result<Box<dyn AcaciaRenderFeature>, Box<dyn std::error::Error + Send + Sync>>
-+ Send
-+ Sync
-+ 'static {
+type StubResult = Result<Box<dyn AcaciaRenderFeature>, Box<dyn std::error::Error + Send + Sync>>;
+
+fn stub_constructor(id: &'static str) -> impl Fn(&Table, AcaciaRendererContext) -> StubResult + Send + Sync + 'static {
     move |_settings, _context| Ok(Box::new(StubFeature { id }) as Box<dyn AcaciaRenderFeature>)
 }
 
@@ -81,7 +78,9 @@ fn apply_merges_config_into_pipeline() {
     let config = pipeline_config(vec![feature_config("acacia::tonemap")]);
     apply_authored_pipeline(&mut world, &config).expect("apply succeeds");
 
-    let pipeline = world.get_resource::<AcaciaRenderPipeline>().expect("pipeline reinserted");
+    let pipeline = world
+        .get_resource::<AcaciaRenderPipeline>()
+        .expect("pipeline reinserted");
     assert_eq!(pipeline.feature_count(), 1);
     assert!(pipeline.has_feature("acacia::tonemap"));
 }

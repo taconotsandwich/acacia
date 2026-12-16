@@ -23,8 +23,8 @@ use crate::opaque_batches::compact::{
 };
 use crate::opaque_batches::draw::{OpaqueDrawTarget, drive_opaque_buckets, slice_binding_range};
 use crate::opaque_batches::{
-    ALWAYS_VISIBLE_SENTINEL, AlphaVariant, BatchPipelineSpec, DrawRun, KEEP_GI_SENTINEL, OpaqueBatch, OpaqueBatches,
-    OpaqueBucket, AcaciaOpaqueCompactionFeature,
+    ALWAYS_VISIBLE_SENTINEL, AcaciaOpaqueCompactionFeature, AlphaVariant, BatchPipelineSpec, DrawRun, KEEP_GI_SENTINEL,
+    OpaqueBatch, OpaqueBatches, OpaqueBucket,
 };
 use crate::sort_key::SortKey;
 

@@ -23,7 +23,10 @@ const CANONICAL: &[(&str, &str)] = &[
     ("AcaciaTransparentFeatureAsset", "acacia::transparent"),
     ("AcaciaDepthOfFieldFeatureAsset", "acacia::depth_of_field"),
     ("AcaciaMotionBlurFeatureAsset", "acacia::motion_blur"),
-    ("AcaciaTemporalAntiAliasingFeatureAsset", "acacia::temporal_anti_aliasing"),
+    (
+        "AcaciaTemporalAntiAliasingFeatureAsset",
+        "acacia::temporal_anti_aliasing",
+    ),
     ("AcaciaBloomFeatureAsset", "acacia::bloom"),
     ("AcaciaColorGradingFeatureAsset", "acacia::color_grading"),
     ("AcaciaTonemapFeatureAsset", "acacia::tonemap"),

@@ -4,8 +4,8 @@
 
 use acacia_binary::{Table, Value};
 use acacia_ecs::World;
-use acacia_render::config::{RenderFeatureConstructorRegistry, AcaciaRendererContext};
-use acacia_render::{AcaciaRendererConfig, AcaciaRenderFeature, RenderGraph, AcaciaRenderPipeline};
+use acacia_render::config::{AcaciaRendererContext, RenderFeatureConstructorRegistry};
+use acacia_render::{AcaciaRenderFeature, AcaciaRenderPipeline, AcaciaRendererConfig, RenderGraph};
 
 /// A plugin-registered feature the authored catalog does not know. It must
 /// survive an additive merge untouched, standing in for the terrain/tilemap

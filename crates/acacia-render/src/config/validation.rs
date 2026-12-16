@@ -1,7 +1,7 @@
 use crate::RenderTargetSettings;
 
 use super::{
-    DepthRenderTargetFormat, HdrRenderTargetFormat, LdrRenderTargetFormat, AcaciaRendererConfig, RenderConfigError,
+    AcaciaRendererConfig, DepthRenderTargetFormat, HdrRenderTargetFormat, LdrRenderTargetFormat, RenderConfigError,
     RenderTargetConfig,
 };
 

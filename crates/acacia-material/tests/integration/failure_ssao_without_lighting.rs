@@ -13,7 +13,7 @@
 
 use acacia_ecs::World;
 use acacia_gpu::GpuTextureId;
-use acacia_post::{AcaciaDepthCopyFeature, SsaoConfig, AcaciaSsaoFeature};
+use acacia_post::{AcaciaDepthCopyFeature, AcaciaSsaoFeature, SsaoConfig};
 use acacia_render::debug::compiled_pass_names;
 use acacia_render::graph::RenderGraph;
 use acacia_render::{AcaciaRenderFeature, RenderGraphError};

@@ -13,7 +13,7 @@ use acacia_gpu::{GpuDevice, RenderTextureFormat, RenderTextureRegistry, TextureS
 use acacia_light3d::DirectionalLight3D;
 use acacia_material::{MaterialStore, PbrMaterial};
 use acacia_mesh::primitives::cube_mesh;
-use acacia_render::{FrameTargetDescriptor, FrameTargetKind, AcaciaRenderPipeline};
+use acacia_render::{AcaciaRenderPipeline, FrameTargetDescriptor, FrameTargetKind};
 use acacia_render3d::{Camera3D, MaterialId, MeshFilter, MeshRenderer};
 use acacia_rhi::TextureFormat;
 use acacia_shader::ShaderVariantSet;

@@ -52,7 +52,9 @@ pub fn register_pipeline_prepare_hook<Owner: 'static>(hook: PipelinePrepareHook)
     }
 }
 
-pub(crate) fn prepare_pipeline_applies(config: &AcaciaRendererConfig) -> Result<Vec<PipelineApply>, PipelinePrepareError> {
+pub(crate) fn prepare_pipeline_applies(
+    config: &AcaciaRendererConfig,
+) -> Result<Vec<PipelineApply>, PipelinePrepareError> {
     let hooks = PREPARE_HOOKS
         .read()
         .expect("render pipeline hook registry poisoned")

@@ -27,7 +27,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use acacia_ecs::World;
 use acacia_gpu::{GpuDevice, GpuError, GpuTextureId, api::ShaderArtifactPackage};
 use acacia_render::camera::{CurrentRenderCameraOutput, CurrentRenderView};
-use acacia_render::feature::{PipelineSlot, AcaciaRenderFeature, RenderingPath};
+use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot, RenderingPath};
 use acacia_render::motion::MOTION;
 use acacia_render::reactive::REACTIVE;
 use acacia_render::{CurrentViewHistory, RenderGraph, RenderTargetSettings, ResourceSizing};

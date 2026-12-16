@@ -10,7 +10,7 @@ use acacia_render::camera::{CurrentRenderCamera, CurrentRenderView};
 use acacia_render::feature::{PipelineSlot, RenderingPath};
 use acacia_render::motion::MOTION;
 use acacia_render::reactive::REACTIVE;
-use acacia_render::{CurrentViewHistory, AcaciaRenderFeature, RenderGraph, RenderTargetSettings, ResourceSizing};
+use acacia_render::{AcaciaRenderFeature, CurrentViewHistory, RenderGraph, RenderTargetSettings, ResourceSizing};
 use acacia_render3d::{Camera3D, CameraEffects};
 use acacia_rhi::TextureFormat;
 use glam::Vec2;

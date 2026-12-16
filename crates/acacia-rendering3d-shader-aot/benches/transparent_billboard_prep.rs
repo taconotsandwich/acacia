@@ -13,7 +13,7 @@ use acacia_gpu::{GpuDevice, TextureStore};
 use acacia_loader::Handle;
 use acacia_material::{AlphaMode, DrawLists, LitPlugin, MaterialStore, PbrPlugin, UnlitMaterial, UnlitPlugin};
 use acacia_mesh::primitives::cube_mesh;
-use acacia_render::{CameraClearMode, FrameTargetDescriptor, AcaciaRenderPipeline, RenderTargetSettings};
+use acacia_render::{AcaciaRenderPipeline, CameraClearMode, FrameTargetDescriptor, RenderTargetSettings};
 use acacia_render3d::{BillboardRenderer, Camera3D, MaterialId, MeshFilter, MeshRenderer, Projection, RenderPlugin3D};
 use acacia_shader::{ShaderLibrary, ShaderVariantCache};
 use criterion::{Criterion, measurement::Measurement};

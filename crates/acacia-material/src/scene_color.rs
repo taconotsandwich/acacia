@@ -26,7 +26,7 @@
 use acacia_ecs::{Resource, World};
 use acacia_gpu::GpuDevice;
 use acacia_render::FrameTarget;
-use acacia_render::feature::{PipelineSlot, AcaciaRenderFeature, RenderingPath};
+use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot, RenderingPath};
 use acacia_render::graph::RenderGraph;
 use acacia_shader::{ShaderError, ShaderLibrary, ShaderVariantCache};
 

@@ -30,11 +30,7 @@ fn a_plugin_feature_inserts_between_its_ranked_neighbours() {
         ("acacia::gbuffer", "acacia::terrain_gbuffer", "acacia::depth_copy"),
         ("acacia::ssao", "acacia::contact_shadow", "acacia::deferred_lighting"),
         ("acacia::ssao", "acacia::contact_shadow", "acacia::ssr"),
-        (
-            "acacia::opaque",
-            "acacia::terrain_forward",
-            "acacia::object_motion",
-        ),
+        ("acacia::opaque", "acacia::terrain_forward", "acacia::object_motion"),
         ("acacia::object_motion", "acacia::volumetric", "acacia::sky"),
         ("acacia::world_sprites", "acacia::ssr_scene_history", "acacia::exposure"),
         ("acacia::temporal_anti_aliasing", "acacia::motion_blur", "acacia::bloom"),

@@ -15,7 +15,7 @@ pub mod settings;
 mod validation;
 
 pub use catalog::{
-    AuthoredFeatureDescriptor, AuthoredFeatureDomain, AcaciaRendererContext, authored_feature_catalog,
+    AcaciaRendererContext, AuthoredFeatureDescriptor, AuthoredFeatureDomain, authored_feature_catalog,
     authored_feature_descriptor, authored_feature_required_package,
 };
 pub use compiler::compile_authored_renderer;

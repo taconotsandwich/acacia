@@ -164,7 +164,7 @@ fn other_baked_renderers_of_the_drawn_camera_kind_compose_onto_the_plugin_baseli
 #[test]
 fn camera_renderer_defaults_use_each_kinds_actual_pipeline() {
     use acacia_core::AssetReferenceResolution;
-    use acacia_render::{CameraRenderers, CameraSourceKind, AcaciaRenderPipeline};
+    use acacia_render::{AcaciaRenderPipeline, CameraRenderers, CameraSourceKind};
 
     let main = baked_renderer("main-3d", "AcaciaRenderer3DAsset", "acacia::bloom");
     let sprites = baked_renderer("default-2d", "AcaciaRenderer2DAsset", "acacia::sprites");
@@ -326,7 +326,7 @@ fn the_renderer_device_puts_vulkan_video_ahead_of_the_software_decoder() {
 ))]
 #[test]
 fn a_mixed_composition_draws_ui_in_the_jobs_of_both_camera_kinds() {
-    use acacia_render::{CameraRenderers, CameraSourceKind, AcaciaRenderPipeline};
+    use acacia_render::{AcaciaRenderPipeline, CameraRenderers, CameraSourceKind};
 
     let config = runtime_config_with_packages(&[
         "acacia-core",

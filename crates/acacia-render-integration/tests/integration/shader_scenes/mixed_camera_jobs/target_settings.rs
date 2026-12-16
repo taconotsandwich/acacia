@@ -12,7 +12,8 @@ use acacia_material::{CameraUniformBuffer, Material, SkyboxPipelineRes};
 use acacia_mesh::primitives::cube_mesh;
 use acacia_render::material::{MaterialInstance, MaterialInstanceDescriptor, MaterialShader, MaterialShaderDescriptor};
 use acacia_render::{
-    CameraClearMode, AcaciaRenderPipeline, AcaciaRenderPipelineAsset, RenderTargetConfig, RenderTargetSettings, RenderingPath,
+    AcaciaRenderPipeline, AcaciaRenderPipelineAsset, CameraClearMode, RenderTargetConfig, RenderTargetSettings,
+    RenderingPath,
 };
 use acacia_render3d::skybox::Skybox;
 use acacia_render3d::{Camera3D, MaterialId, MeshFilter, MeshRenderer};

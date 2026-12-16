@@ -141,7 +141,8 @@ fn canonical_2d_context_prefers_2d_ranks() {
     // In the 2D context composite (150) sorts before ui_overlay (160),
     // the inverse of the 3D ordering.
     let existing = ["acacia::sprites", "acacia::ui_overlay"];
-    let composite_rank = canonical_feature_rank_in_context("acacia::composite", AcaciaRendererContext::Renderer2D).unwrap();
+    let composite_rank =
+        canonical_feature_rank_in_context("acacia::composite", AcaciaRendererContext::Renderer2D).unwrap();
     assert_eq!(
         canonical_insert_index_in_context(&existing, composite_rank, AcaciaRendererContext::Renderer2D,),
         1

@@ -38,11 +38,11 @@ pub use node_descriptors::{
 };
 pub use render_feature::AcaciaLightRenderFeature2D;
 pub use shadow::ShadowPreparedFrame;
-pub use shadow_pass::{SHADOW_MAP_2D_NAME, ShadowMap2D, AcaciaShadowRenderFeature2D};
+pub use shadow_pass::{AcaciaShadowRenderFeature2D, SHADOW_MAP_2D_NAME, ShadowMap2D};
 
 use acacia_app::{App, Plugin};
 use acacia_node::NodeComponentRegistry;
-use acacia_render::{FRAME_TARGET_GRAPH_OUTPUT, AcaciaRenderPipeline};
+use acacia_render::{AcaciaRenderPipeline, FRAME_TARGET_GRAPH_OUTPUT};
 
 /// Registers 2D light components, node serialization descriptors, the GPU
 /// light buffer, the per-frame prepare system, and the render feature.

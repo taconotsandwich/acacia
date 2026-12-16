@@ -8,7 +8,7 @@ use acacia_gpu::api::{
     PipelineLayoutDescriptor, ShaderModuleDescriptor,
 };
 use acacia_gpu::{GpuDevice, GpuError, StreamedBuffers, api::ShaderArtifactPackage};
-use acacia_render::feature::{PipelineSlot, AcaciaRenderFeature, RenderingPath, RenderingPaths};
+use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot, RenderingPath, RenderingPaths};
 use acacia_render::graph::RenderGraph;
 use acacia_rhi::{
     BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BufferBindingType, TextureSampleType,

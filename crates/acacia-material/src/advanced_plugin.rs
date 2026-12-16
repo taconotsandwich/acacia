@@ -18,11 +18,11 @@
 //! at least one such consumer is enabled.
 
 use acacia_app::{App, Plugin};
-use acacia_post::{AcaciaDepthCopyFeature, SsaoConfig, AcaciaSsaoFeature, SsrConfig, AcaciaSsrFeature};
+use acacia_post::{AcaciaDepthCopyFeature, AcaciaSsaoFeature, AcaciaSsrFeature, SsaoConfig, SsrConfig};
 use acacia_render::{AcaciaRenderFeature, AcaciaRenderPipeline};
 
 use crate::decal_feature::AcaciaDecalFeature;
-use crate::{ContactShadowConfig, AcaciaContactShadowFeature};
+use crate::{AcaciaContactShadowFeature, ContactShadowConfig};
 
 /// Opt-in toggles for the advanced rendering passes. All features are off by
 /// default; turning a feature on registers its [`AcaciaRenderFeature`] (and any
@@ -107,7 +107,11 @@ impl Plugin for AdvancedRenderingPlugin {
         }
 
         if cfg.decals {
-            insert_before_or_append(pipeline, "acacia::deferred_lighting", Box::new(AcaciaDecalFeature::new()));
+            insert_before_or_append(
+                pipeline,
+                "acacia::deferred_lighting",
+                Box::new(AcaciaDecalFeature::new()),
+            );
         }
 
         if let Some(ssao_cfg) = cfg.ssao.clone() {

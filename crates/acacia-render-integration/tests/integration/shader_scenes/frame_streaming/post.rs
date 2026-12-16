@@ -5,8 +5,8 @@ use acacia_gpu::test_helpers::try_init_gpu;
 use acacia_gpu::{GpuDevice, GpuTextureId, TexturePool};
 use acacia_material::{GpuLight3D, MAX_LIGHTS_3D};
 use acacia_post::{
-    AcaciaAntiAliasingFeature, AcaciaBloomFeature, AcaciaColorGradingFeature, AcaciaHiZBuildFeature, AcaciaSsaoFeature, AcaciaSsrFeature, AcaciaTonemapFeature,
-    AcaciaVolumetricFeature,
+    AcaciaAntiAliasingFeature, AcaciaBloomFeature, AcaciaColorGradingFeature, AcaciaHiZBuildFeature, AcaciaSsaoFeature,
+    AcaciaSsrFeature, AcaciaTonemapFeature, AcaciaVolumetricFeature,
 };
 use acacia_render::feature::AcaciaRenderFeature;
 use acacia_render::graph::RenderGraph;

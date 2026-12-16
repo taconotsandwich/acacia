@@ -4,7 +4,7 @@ use acacia_gpu::{GpuDevice, TextureStore};
 use acacia_light3d::PointLight3D;
 use acacia_material::{DiffusionProfile, DiffusionProfileTable, PbrMaterial};
 use acacia_render::camera::ExposureMode;
-use acacia_render::{FrameTargetDescriptor, AcaciaRenderPipeline, RenderTargetSettings, ScreenSize};
+use acacia_render::{AcaciaRenderPipeline, FrameTargetDescriptor, RenderTargetSettings, ScreenSize};
 use acacia_render3d::{Camera3D, MeshRenderer, Projection};
 use glam::Vec3;
 

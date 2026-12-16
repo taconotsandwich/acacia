@@ -18,8 +18,10 @@
 
 use acacia_app::App;
 use acacia_gpu::GpuTextureId;
-use acacia_material::{AdvancedRenderingConfig, AdvancedRenderingPlugin, AcaciaDeferredLightingFeature, AcaciaGBufferFeature};
-use acacia_post::{AcaciaCompositeFeature, SsaoConfig, SsrConfig, AcaciaTonemapFeature};
+use acacia_material::{
+    AcaciaDeferredLightingFeature, AcaciaGBufferFeature, AdvancedRenderingConfig, AdvancedRenderingPlugin,
+};
+use acacia_post::{AcaciaCompositeFeature, AcaciaTonemapFeature, SsaoConfig, SsrConfig};
 use acacia_render::AcaciaRenderPipeline;
 use acacia_render::debug::compiled_pass_names;
 use acacia_render::graph::RenderGraph;

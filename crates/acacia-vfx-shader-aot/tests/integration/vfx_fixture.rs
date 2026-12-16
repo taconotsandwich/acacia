@@ -3,7 +3,7 @@ use acacia_ecs::{Entity, WorldTransform3D};
 use acacia_gpu::{GpuDevice, TextureStore};
 use acacia_material::{LitPlugin, PbrPlugin, UnlitPlugin};
 use acacia_render::{
-    CameraClearMode, FrameTarget, FrameTargetDescriptor, AcaciaRenderPipeline, RenderTargetSettings, ScreenSize,
+    AcaciaRenderPipeline, CameraClearMode, FrameTarget, FrameTargetDescriptor, RenderTargetSettings, ScreenSize,
 };
 use acacia_render3d::{Camera3D, RenderPlugin3D};
 use acacia_rhi::TextureUsages;

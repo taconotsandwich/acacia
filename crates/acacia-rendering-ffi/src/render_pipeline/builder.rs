@@ -1,8 +1,8 @@
 use acacia_render::config::{
-    AcaciaRendererContext, authored_rendering_path, carry_over_features, is_2d_renderer_config, shape_for_rendering_path,
-    validate_authored_pipeline_order, validate_renderer_asset_type,
+    AcaciaRendererContext, authored_rendering_path, carry_over_features, is_2d_renderer_config,
+    shape_for_rendering_path, validate_authored_pipeline_order, validate_renderer_asset_type,
 };
-use acacia_render::{AcaciaRendererConfig, AcaciaRenderFeature, AcaciaRenderPipeline};
+use acacia_render::{AcaciaRenderFeature, AcaciaRenderPipeline, AcaciaRendererConfig};
 
 fn is_native_feature(id: &str) -> bool {
     matches!(
@@ -69,7 +69,11 @@ pub(super) struct BuiltPipeline {
 pub(super) fn build_pipeline_from_config(
     config: &AcaciaRendererConfig,
     previous: Option<AcaciaRenderPipeline>,
-    mut build_feature: impl FnMut(&str, &acacia_binary::Table, AcaciaRendererContext) -> Result<Box<dyn AcaciaRenderFeature>, String>,
+    mut build_feature: impl FnMut(
+        &str,
+        &acacia_binary::Table,
+        AcaciaRendererContext,
+    ) -> Result<Box<dyn AcaciaRenderFeature>, String>,
 ) -> Result<BuiltPipeline, String> {
     let mut pipeline = AcaciaRenderPipeline::new();
     validate_renderer_asset_type(config).map_err(|error| error.to_string())?;

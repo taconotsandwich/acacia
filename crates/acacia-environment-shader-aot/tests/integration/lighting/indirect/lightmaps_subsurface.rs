@@ -4,7 +4,7 @@ use acacia_gpu::GpuDevice;
 use acacia_image::{ImageFormat, Texture};
 use acacia_light3d::{LightmapData, ProbeVolumeSample};
 use acacia_loader::Handle;
-use acacia_material::{DiffusionProfile, PbrMaterial, AcaciaSubsurfaceFeature};
+use acacia_material::{AcaciaSubsurfaceFeature, DiffusionProfile, PbrMaterial};
 use acacia_mesh::primitives::cube_mesh;
 use acacia_node::NodeInstanceSource;
 use acacia_render::{AcaciaRenderPipeline, RenderingPath};

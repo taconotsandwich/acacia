@@ -70,11 +70,19 @@ fn temporal_aa_takes_its_authored_settings_in_range() {
     register_authored_feature_constructors(&mut registry);
     let construct = |key: &str, value: acacia_binary::Value| {
         let settings = Table::from([(key.into(), value)]);
-        registry.construct("acacia::temporal_anti_aliasing", &settings, AcaciaRendererContext::Renderer3D)
+        registry.construct(
+            "acacia::temporal_anti_aliasing",
+            &settings,
+            AcaciaRendererContext::Renderer3D,
+        )
     };
 
     let feature = registry
-        .construct("acacia::temporal_anti_aliasing", &Table::new(), AcaciaRendererContext::Renderer3D)
+        .construct(
+            "acacia::temporal_anti_aliasing",
+            &Table::new(),
+            AcaciaRendererContext::Renderer3D,
+        )
         .expect("temporal_aa constructs from empty settings");
     assert_eq!(feature.id(), "acacia::temporal_anti_aliasing");
     assert!(construct("quality", acacia_binary::Value::Integer(2)).is_ok());

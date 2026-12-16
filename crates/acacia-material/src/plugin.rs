@@ -4,15 +4,16 @@ use acacia_gpu::{BindGroupStore, BufferStore, GpuDevice, SamplerCache, TextureSt
 use acacia_light3d::shadow::{ShadowConfig, ShadowState};
 use acacia_loader::AssetServer;
 use acacia_post::{
-    AcaciaCompositeFeature, AcaciaExposureMeterFeature, AcaciaTemporalAntiAliasingFeature, AcaciaTonemapFeature, adapt_camera_exposure,
-    install_exposure_meter, read_back_view_luminance,
+    AcaciaCompositeFeature, AcaciaExposureMeterFeature, AcaciaTemporalAntiAliasingFeature, AcaciaTonemapFeature,
+    adapt_camera_exposure, install_exposure_meter, read_back_view_luminance,
 };
 use acacia_render::config::RenderFeatureConstructorRegistry;
 use acacia_render::{
-    AcaciaImmediateDepthFeature, AcaciaImmediateOverlayFeature, RenderOutputPreparers, AcaciaRenderPipeline, RenderTargetSettings,
+    AcaciaImmediateDepthFeature, AcaciaImmediateOverlayFeature, AcaciaRenderPipeline, RenderOutputPreparers,
+    RenderTargetSettings,
 };
 use acacia_render3d::{
-    IndirectDrawBuffer, InstanceBuffer, MeshGpuStore, AcaciaSkinnedMeshDeformFeature, SkinnedMeshDeformerGpu,
+    AcaciaSkinnedMeshDeformFeature, IndirectDrawBuffer, InstanceBuffer, MeshGpuStore, SkinnedMeshDeformerGpu,
     SkinnedMeshGpuStore, VisibilityBitset3D, invalidate_mesh_gpu_cache_system,
 };
 use acacia_shader::ShaderVariantCache;
@@ -25,11 +26,12 @@ use acacia_render::material::{MaterialInstanceLoader, MaterialShaderLoader};
 
 use crate::loader::{MaterialLoader, PbrMaterialLoader, StylizedMaterialLoader};
 use crate::material::MaterialStore;
-use crate::object_motion::{OBJECT_MOTION, AcaciaObjectMotionFeature, prepare_object_motion};
-use crate::opaque_batches::{OpaqueBatches, AcaciaOpaqueCompactionFeature, build_opaque_batches};
+use crate::object_motion::{AcaciaObjectMotionFeature, OBJECT_MOTION, prepare_object_motion};
+use crate::opaque_batches::{AcaciaOpaqueCompactionFeature, OpaqueBatches, build_opaque_batches};
 use crate::pbr_features::{
-    AcaciaDeferredLightingFeature, AcaciaDepthNormalPrepassFeature, AcaciaForwardHiZFeature, AcaciaForwardOpaquePbrFeature,
-    AcaciaForwardTransmissiveFeature, AcaciaGBufferFeature, AcaciaGBufferPhase2Feature, AcaciaPhase1DepthCopyFeature,
+    AcaciaDeferredLightingFeature, AcaciaDepthNormalPrepassFeature, AcaciaForwardHiZFeature,
+    AcaciaForwardOpaquePbrFeature, AcaciaForwardTransmissiveFeature, AcaciaGBufferFeature, AcaciaGBufferPhase2Feature,
+    AcaciaPhase1DepthCopyFeature,
 };
 use crate::project_material::{
     AuthoredMaterialGpuStore, AuthoredMaterialOverrideStore, AuthoredMaterialStore, prepare_authored_material_gpu,

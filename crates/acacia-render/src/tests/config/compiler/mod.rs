@@ -224,7 +224,10 @@ feature_assets = ["bloom"]
     );
 }
 
-fn try_compile_naming_each(asset_type: &str, feature_types: &[&str]) -> Result<AcaciaRendererConfig, RenderConfigError> {
+fn try_compile_naming_each(
+    asset_type: &str,
+    feature_types: &[&str],
+) -> Result<AcaciaRendererConfig, RenderConfigError> {
     let references = (0..feature_types.len())
         .map(|index| format!("\"feature{index}\""))
         .collect::<Vec<_>>()

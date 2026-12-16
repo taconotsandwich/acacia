@@ -24,7 +24,7 @@ use acacia_shader::{ShaderVariantCache, VariantKey};
 
 use crate::camera::{CurrentRenderView, RenderViewSpace};
 use crate::context::RenderResources;
-use crate::feature::{PipelineSlot, AcaciaRenderFeature};
+use crate::feature::{AcaciaRenderFeature, PipelineSlot};
 use crate::frame_target::FRAME_TARGET_GRAPH_OUTPUT;
 use crate::graph::RenderGraph;
 use crate::resource::VirtualResourceId;

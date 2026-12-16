@@ -4,7 +4,7 @@ use acacia_app::App;
 use acacia_ecs::Phase;
 use acacia_ecs::world::World;
 use acacia_gpu::TextureStore;
-use acacia_render::feature::{PipelineSlot, AcaciaRenderFeature};
+use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot};
 use acacia_render::graph::RenderGraph;
 use acacia_render::target_settings::RenderTargetSettings;
 

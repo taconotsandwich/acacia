@@ -11,7 +11,7 @@ use acacia_gpu::{GpuDevice, TextureStore};
 use acacia_loader::AssetServer;
 use acacia_material::{LitPlugin, PbrPlugin, UnlitPlugin};
 use acacia_particles3d::{CpuParticleSystem3D, ParticlePlugin3D, ParticleRenderPlugin3D};
-use acacia_render::{CameraClearMode, FrameTargetDescriptor, AcaciaRenderPipeline, RenderTargetSettings, ScreenSize};
+use acacia_render::{AcaciaRenderPipeline, CameraClearMode, FrameTargetDescriptor, RenderTargetSettings, ScreenSize};
 use acacia_render3d::{Camera3D, Projection, RenderPlugin3D};
 use acacia_shader::{ShaderLibrary, ShaderVariantCache};
 use acacia_shader_aot::build_shader_library;

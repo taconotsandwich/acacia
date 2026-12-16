@@ -4,7 +4,7 @@ use acacia_ecs::World;
 use acacia_gpu::test_helpers::try_init_gpu;
 use acacia_gpu::{GpuBindGroupId, GpuBufferId, GpuDevice, GpuTextureId};
 use acacia_material::opaque_batches::builder::{OpaqueSourceEntry, build_opaque_batch_plan};
-use acacia_material::opaque_batches::{AlphaVariant, BatchPipelineSpec, OpaqueBucket, AcaciaOpaqueCompactionFeature};
+use acacia_material::opaque_batches::{AcaciaOpaqueCompactionFeature, AlphaVariant, BatchPipelineSpec, OpaqueBucket};
 use acacia_render::feature::AcaciaRenderFeature;
 use acacia_render::graph::RenderGraph;
 use acacia_render3d::gpu_cull::AcaciaGpuCullFeature;

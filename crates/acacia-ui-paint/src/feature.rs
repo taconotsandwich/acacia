@@ -3,7 +3,7 @@ use std::sync::Arc;
 
 use acacia_ecs::Resource;
 use acacia_ecs::World;
-use acacia_render::feature::{PipelineSlot, AcaciaRenderFeature};
+use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot};
 use acacia_render::graph::RenderGraph;
 use acacia_render::{CurrentRenderCamera, CurrentRenderView, RenderTargetSettings, RenderViewSpace};
 use acacia_window::{CurrentRenderWindow, PRIMARY_WINDOW_ID};
@@ -322,7 +322,7 @@ mod screen_camera;
 pub use layer::UILayerHandles;
 pub use screen_camera::{AcaciaUIScreenCameraFeature, AcaciaUIScreenCameraTargetFeature};
 mod world;
-pub use world::{PreparedWorldUI, AcaciaUIWorldSpaceFeature, draw_world_ui_entry, prepare_world_ui_passes};
+pub use world::{AcaciaUIWorldSpaceFeature, PreparedWorldUI, draw_world_ui_entry, prepare_world_ui_passes};
 
 #[cfg(test)]
 #[path = "tests/feature/mod.rs"]

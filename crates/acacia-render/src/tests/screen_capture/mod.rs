@@ -5,7 +5,7 @@ use acacia_rhi::Color;
 
 use super::*;
 use crate::frame_target::{FrameTargetDescriptor, FrameTargetKind};
-use crate::{RenderGraph, RenderOutputDescriptor, AcaciaRenderPipeline, drive_render_pipeline};
+use crate::{AcaciaRenderPipeline, RenderGraph, RenderOutputDescriptor, drive_render_pipeline};
 
 const WIDTH: u32 = 5;
 const HEIGHT: u32 = 3;

@@ -5,7 +5,7 @@ use acacia_app::App;
 use acacia_ecs::World;
 use acacia_editor_host::world_view::stages::{WorldViewAppStage, WorldViewRendererStage, WorldViewStage};
 use acacia_render::config::{AcaciaRendererConfig, RenderFeatureConstructorRegistry};
-use acacia_render::{CameraRenderers, CameraSourceKind, AcaciaRenderPipeline};
+use acacia_render::{AcaciaRenderPipeline, CameraRenderers, CameraSourceKind};
 use acacia_render2d::{AcaciaSpritesFeature, AcaciaWorldSpritesFeature};
 
 /// The sprites the scene camera sees draw into `hdr` among its meshes, and a

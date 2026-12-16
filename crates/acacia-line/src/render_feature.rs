@@ -1,7 +1,7 @@
 use std::borrow::Cow;
 
 use acacia_ecs::World;
-use acacia_render::{PipelineSlot, AcaciaRenderFeature, RenderGraph, AcaciaRenderPipeline, RenderTargetSettings};
+use acacia_render::{AcaciaRenderFeature, AcaciaRenderPipeline, PipelineSlot, RenderGraph, RenderTargetSettings};
 
 use crate::gpu::{LineGpuResources, LineRenderTarget, line_color_format};
 
@@ -105,7 +105,10 @@ pub(crate) fn ensure_line_render_feature(world: &mut World) {
         .min()
         .or_else(|| pipeline.feature_index(COMPOSITE_FEATURE_ID))
         .unwrap_or_else(|| pipeline.feature_count());
-    pipeline.insert_feature(insertion_index, Box::new(AcaciaLineRenderFeature::with_target(target.target)));
+    pipeline.insert_feature(
+        insertion_index,
+        Box::new(AcaciaLineRenderFeature::with_target(target.target)),
+    );
 }
 
 #[cfg(test)]

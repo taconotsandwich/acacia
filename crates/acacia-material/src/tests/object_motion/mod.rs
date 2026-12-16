@@ -196,7 +196,7 @@ fn object_motion_warmup_selects_needed_pipeline_variants() {
 #[test]
 fn object_motion_pass_reads_opaque_compaction_when_present() {
     use crate::opaque_batches::builder::{OpaqueSourceEntry, build_opaque_batch_plan};
-    use crate::opaque_batches::{AlphaVariant, BatchPipelineSpec, OpaqueBucket, AcaciaOpaqueCompactionFeature};
+    use crate::opaque_batches::{AcaciaOpaqueCompactionFeature, AlphaVariant, BatchPipelineSpec, OpaqueBucket};
     use acacia_gpu::{GpuBindGroupId, GpuBufferId};
 
     let mut world = world_with_motion(true);

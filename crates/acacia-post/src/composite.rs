@@ -2,7 +2,7 @@
 
 use acacia_ecs::World;
 use acacia_render::RenderGraph;
-use acacia_render::feature::{PipelineSlot, AcaciaRenderFeature};
+use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot};
 
 use crate::fullscreen::FullscreenPipelineRes;
 

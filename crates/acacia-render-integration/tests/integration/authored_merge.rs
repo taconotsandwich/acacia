@@ -9,7 +9,7 @@
 
 use acacia_ecs::World;
 use acacia_render::config::apply_authored_pipeline;
-use acacia_render::{FRAME_TARGET_GRAPH_OUTPUT, PipelineSlot, AcaciaRenderPipeline};
+use acacia_render::{AcaciaRenderPipeline, FRAME_TARGET_GRAPH_OUTPUT, PipelineSlot};
 
 mod rendering_path;
 mod support;

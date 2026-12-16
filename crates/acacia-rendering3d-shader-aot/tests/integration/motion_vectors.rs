@@ -8,16 +8,16 @@ use acacia_app::App;
 use acacia_core::AssetId;
 use acacia_ecs::{Entity, Resource, World, WorldTransform3D};
 use acacia_gpu::api::{
-    BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindingResource, FragmentState, PipelineCompilationOptions,
-    PipelineLayoutDescriptor, AcaciaRenderPipeline as GpuPipeline, RenderPipelineDescriptor, ShaderModuleDescriptor,
-    TexelCopyTextureInfo, VertexState,
+    AcaciaRenderPipeline as GpuPipeline, BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindingResource,
+    FragmentState, PipelineCompilationOptions, PipelineLayoutDescriptor, RenderPipelineDescriptor,
+    ShaderModuleDescriptor, TexelCopyTextureInfo, VertexState,
 };
 use acacia_gpu::{GpuDevice, GpuTextureId, TextureStore};
 use acacia_light3d::DirectionalLight3D;
 use acacia_material::{LitMaterial, Material, MaterialStore, PbrMaterial, UnlitMaterial};
 use acacia_mesh::primitives::cube_mesh;
 use acacia_render::motion::MOTION;
-use acacia_render::{FrameTarget, AcaciaRenderFeature, RenderGraph, AcaciaRenderPipeline};
+use acacia_render::{AcaciaRenderFeature, AcaciaRenderPipeline, FrameTarget, RenderGraph};
 use acacia_render3d::{Camera3D, MaterialId, MeshFilter, MeshRenderer};
 use acacia_rhi::{
     BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BufferDataLayout, ColorTargetState, Origin3d,

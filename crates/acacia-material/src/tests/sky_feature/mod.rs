@@ -91,7 +91,10 @@ fn skybox_pipeline_uses_supported_sample_count() {
 #[test]
 fn authored_sky_quality_has_matching_defaults_and_rejects_invalid_settings() {
     use acacia_binary::{Table, Value};
-    assert_eq!(AcaciaSkyFeature::from_settings(&Table::new()).unwrap(), AcaciaSkyFeature::default());
+    assert_eq!(
+        AcaciaSkyFeature::from_settings(&Table::new()).unwrap(),
+        AcaciaSkyFeature::default()
+    );
     let settings = Table::from([
         ("aerial_slices".into(), Value::Integer(64)),
         ("environment_update".into(), Value::Integer(1)),

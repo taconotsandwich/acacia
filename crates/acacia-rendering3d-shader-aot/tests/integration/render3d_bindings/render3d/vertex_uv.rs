@@ -7,7 +7,7 @@ use acacia_gpu::{
 };
 use acacia_render::{AcaciaRenderFeature, RenderGraph};
 use acacia_render3d::{
-    SKINNED_DEFORMATION_READY, AcaciaSkinnedMeshDeformFeature, SkinnedMeshDeformerGpu, SkinnedMeshGpuStore,
+    AcaciaSkinnedMeshDeformFeature, SKINNED_DEFORMATION_READY, SkinnedMeshDeformerGpu, SkinnedMeshGpuStore,
     SkinnedMeshRenderer,
 };
 use acacia_rhi::BufferUsages;

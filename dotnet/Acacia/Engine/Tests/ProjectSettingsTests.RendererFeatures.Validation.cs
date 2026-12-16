@@ -459,7 +459,10 @@ public partial class ProjectSettingsTests
         };
         Assert.Empty(valid.Validate());
         var config = TestDataPayload.DecodeTable(valid.ToPipelineConfigPayload());
-        var settings = TestDataPayload.Table(TestDataPayload.Feature(config, "acacia::temporal_anti_aliasing"), "settings");
+        var settings = TestDataPayload.Table(
+            TestDataPayload.Feature(config, "acacia::temporal_anti_aliasing"),
+            "settings"
+        );
         Assert.Equal(2L, Convert.ToInt64(settings["quality"]));
         Assert.Equal(0.25, Assert.IsType<double>(settings["sharpness"]), 5);
         Assert.Equal(0.05, Assert.IsType<double>(settings["current_frame_weight"]), 5);

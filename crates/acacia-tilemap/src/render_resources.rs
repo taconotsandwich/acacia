@@ -15,7 +15,7 @@ use acacia_app::App;
 use acacia_ecs::{Phase, Resource};
 use acacia_gpu::{GpuDevice, GpuError};
 use acacia_render::target_settings::RenderTargetSettings;
-use acacia_render::{FRAME_TARGET_GRAPH_OUTPUT, FrameTarget, PipelineSlot, AcaciaRenderPipeline};
+use acacia_render::{AcaciaRenderPipeline, FRAME_TARGET_GRAPH_OUTPUT, FrameTarget, PipelineSlot};
 use acacia_render2d::{
     RenderPassTarget2D, SPRITES_FEATURE_ID, SpriteRenderResources, SpriteTargetSpace, atlas_bind_group_layout,
 };

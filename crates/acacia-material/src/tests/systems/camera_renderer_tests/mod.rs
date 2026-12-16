@@ -5,7 +5,9 @@ use std::sync::{Arc, Mutex};
 
 use acacia_core::AssetId;
 use acacia_ecs::World;
-use acacia_render::{CameraRenderers, FrameTargetDescriptor, AcaciaRenderFeature, RenderGraph, AcaciaRenderPipeline, AcaciaRenderer3DId};
+use acacia_render::{
+    AcaciaRenderFeature, AcaciaRenderPipeline, AcaciaRenderer3DId, CameraRenderers, FrameTargetDescriptor, RenderGraph,
+};
 use acacia_render3d::Projection;
 
 use super::*;

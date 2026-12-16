@@ -126,7 +126,7 @@ fn still_deferred_frames_write_no_decal_shadow_or_ibl_data() {
 fn unchanged_lighting_bindings_and_cluster_parameters_write_nothing() {
     use acacia_gpu::{BindGroupStore, BufferStore};
     use acacia_material::{
-        LightBuffer3D, AcaciaLightClustersFeature, LightingGroup, LightingSources, LightingVariant, ShadowMaps,
+        AcaciaLightClustersFeature, LightBuffer3D, LightingGroup, LightingSources, LightingVariant, ShadowMaps,
     };
     use acacia_render::{AcaciaRenderFeature, RenderGraph};
 
@@ -195,7 +195,7 @@ fn unchanged_lighting_bindings_and_cluster_parameters_write_nothing() {
 #[test]
 fn rebuilt_clusters_retain_each_graphs_parameter_snapshot() {
     use acacia_gpu::{BindGroupStore, BufferStore};
-    use acacia_material::{LightClusterParamsGpu, AcaciaLightClustersFeature};
+    use acacia_material::{AcaciaLightClustersFeature, LightClusterParamsGpu};
     use acacia_render::{AcaciaRenderFeature, RenderGraph};
     use std::sync::{Arc, Mutex};
 

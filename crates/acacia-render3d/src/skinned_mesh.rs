@@ -15,7 +15,7 @@ mod shared;
 mod static_morph;
 mod topology;
 
-pub use feature::{SKINNED_DEFORMATION_READY, AcaciaSkinnedMeshDeformFeature, depend_on_skinned_deformation};
+pub use feature::{AcaciaSkinnedMeshDeformFeature, SKINNED_DEFORMATION_READY, depend_on_skinned_deformation};
 pub use gpu::SkinnedMeshGpuStore;
 pub use morph::{MorphTargetDeltas, MorphTargetSet, MorphTargetSource, MorphWeight};
 pub use pipeline::{SkinnedMeshDeformerGpu, SkinnedMeshPipelineError};

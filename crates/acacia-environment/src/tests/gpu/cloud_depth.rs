@@ -9,7 +9,7 @@ use acacia_gpu::api::{
     RenderPipeline, RenderPipelineDescriptor, ShaderModule, ShaderModuleDescriptor, VertexState,
 };
 use acacia_gpu::{GpuDevice, TexturePool, TextureStore};
-use acacia_material::{CloudQuality, AcaciaSkyFeature};
+use acacia_material::{AcaciaSkyFeature, CloudQuality};
 use acacia_render::{AcaciaRenderFeature, RenderGraph, RenderTargetSettings};
 use acacia_rhi::{
     BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BufferBindingType, BufferDescriptor, BufferUsages,

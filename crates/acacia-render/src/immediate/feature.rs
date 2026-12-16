@@ -3,7 +3,7 @@ use acacia_gizmos::{GizmoPrimitiveBatch, GizmoRenderFrame, unpack_depth_mode_tag
 use acacia_rhi::Color;
 
 use crate::camera::{CurrentRenderCamera, CurrentRenderCameraOutput, CurrentRenderView, RenderViewSpace};
-use crate::feature::{PipelineSlot, AcaciaRenderFeature};
+use crate::feature::{AcaciaRenderFeature, PipelineSlot};
 use crate::frame_target::FRAME_TARGET_GRAPH_OUTPUT;
 use crate::graph::RenderGraph;
 use crate::reactive::{REACTIVE, REACTIVE_FORMAT};

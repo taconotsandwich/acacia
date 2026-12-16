@@ -10,21 +10,24 @@
 //! themselves from `acacia-post`.
 
 use acacia_post::{
-    AcaciaDepthCopyFeature, DepthOfFieldConfig, AcaciaDepthOfFieldFeature, MotionBlurConfig, AcaciaMotionBlurFeature, SsaoConfig,
-    AcaciaSsaoFeature, TemporalAntiAliasingConfig, AcaciaTemporalAntiAliasingFeature, TemporalAntiAliasingQuality,
+    AcaciaDepthCopyFeature, AcaciaDepthOfFieldFeature, AcaciaMotionBlurFeature, AcaciaSsaoFeature,
+    AcaciaTemporalAntiAliasingFeature, DepthOfFieldConfig, MotionBlurConfig, SsaoConfig, TemporalAntiAliasingConfig,
+    TemporalAntiAliasingQuality,
 };
 use acacia_render::config::RenderFeatureConstructorRegistry;
 use acacia_render::config::settings::{setting_f32, setting_f32_in_range, setting_u32, setting_u32_at_least};
 use acacia_render3d::{AcaciaIndirectDrawFeature, indirect_draw_config_from_settings};
 
 use crate::{
-    AcaciaDecalFeature, AcaciaDeferredLightingFeature, AcaciaGBufferFeature, LightClustersConfig, AcaciaLightClustersFeature,
-    AcaciaOpaqueFeature, AcaciaShadowFeature, AcaciaSkyFeature, AcaciaTransparentFeature,
+    AcaciaDecalFeature, AcaciaDeferredLightingFeature, AcaciaGBufferFeature, AcaciaLightClustersFeature,
+    AcaciaOpaqueFeature, AcaciaShadowFeature, AcaciaSkyFeature, AcaciaTransparentFeature, LightClustersConfig,
 };
 
 /// Register every `acacia-rendering3d` catalog feature's constructor into `registry`.
 pub fn register_authored_feature_constructors(registry: &mut RenderFeatureConstructorRegistry) {
-    registry.register("acacia::shadow", |_settings, _context| Ok(Box::new(AcaciaShadowFeature)));
+    registry.register("acacia::shadow", |_settings, _context| {
+        Ok(Box::new(AcaciaShadowFeature))
+    });
     registry.register("acacia::light_clusters", |settings, _context| {
         let config = LightClustersConfig {
             tile_size: setting_u32_at_least(settings, "tile_size", 16, 1)?,
@@ -39,7 +42,9 @@ pub fn register_authored_feature_constructors(registry: &mut RenderFeatureConstr
     registry.register("acacia::transparent", |_settings, _context| {
         Ok(Box::new(AcaciaTransparentFeature))
     });
-    registry.register("acacia::gbuffer", |_settings, _context| Ok(Box::new(AcaciaGBufferFeature)));
+    registry.register("acacia::gbuffer", |_settings, _context| {
+        Ok(Box::new(AcaciaGBufferFeature))
+    });
     registry.register("acacia::depth_copy", |_settings, _context| {
         Ok(Box::new(AcaciaDepthCopyFeature))
     });

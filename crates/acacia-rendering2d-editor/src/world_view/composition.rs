@@ -12,9 +12,9 @@ use acacia_render::config::{
     AcaciaRendererConfig, RenderFeatureConstructorRegistry, is_2d_renderer_config, merge_pipeline_config_into,
 };
 use acacia_render::{
-    CameraRenderers, CameraSourceKind, AcaciaImmediateOverlayFeature, InterleavedCameraJobs, AcaciaRenderPipeline,
+    AcaciaImmediateOverlayFeature, AcaciaRenderPipeline, CameraRenderers, CameraSourceKind, InterleavedCameraJobs,
 };
-use acacia_render2d::{SPRITES_FEATURE_ID, AcaciaSpritesFeature};
+use acacia_render2d::{AcaciaSpritesFeature, SPRITES_FEATURE_ID};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum ProjectComposition {

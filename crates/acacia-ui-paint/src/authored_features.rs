@@ -9,10 +9,11 @@
 //! variants register the same set.
 
 use acacia_render::FRAME_TARGET_GRAPH_OUTPUT;
-use acacia_render::config::{RenderFeatureConstructorRegistry, AcaciaRendererContext};
+use acacia_render::config::{AcaciaRendererContext, RenderFeatureConstructorRegistry};
 
 use crate::{
-    AcaciaUIOverlayFeature, AcaciaUIOverlayTargetFeature, AcaciaUIScreenCameraFeature, AcaciaUIScreenCameraTargetFeature, AcaciaUIWorldSpaceFeature,
+    AcaciaUIOverlayFeature, AcaciaUIOverlayTargetFeature, AcaciaUIScreenCameraFeature,
+    AcaciaUIScreenCameraTargetFeature, AcaciaUIWorldSpaceFeature,
 };
 
 /// Register every `acacia-ui` catalog feature's constructor into `registry`.

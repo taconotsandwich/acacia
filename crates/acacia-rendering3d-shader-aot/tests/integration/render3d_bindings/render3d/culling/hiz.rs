@@ -10,7 +10,7 @@ use acacia_material::{MaterialStore, PbrMaterial, PbrPlugin, UnlitPlugin};
 use acacia_post::AcaciaHiZBuildFeature;
 use acacia_render::camera::CameraClearMode;
 use acacia_render::feature::AcaciaRenderFeature;
-use acacia_render::{FrameTarget, FrameTargetDescriptor, RenderGraph, AcaciaRenderPipeline, ScreenSize, hiz_mip_dims};
+use acacia_render::{AcaciaRenderPipeline, FrameTarget, FrameTargetDescriptor, RenderGraph, ScreenSize, hiz_mip_dims};
 use acacia_render3d::{
     Camera3D, DrawIndexedIndirectArgs, MaterialId, MeshFilter, MeshRenderer, Projection, RenderPlugin3D,
 };

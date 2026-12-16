@@ -17,7 +17,7 @@ use acacia_gpu::{BindGroupStore, GpuDevice, TextureStore};
 use acacia_light3d::DirectionalLight3D;
 use acacia_material::{CameraUniformBuffer, MaterialStore, UnlitMaterial};
 use acacia_mesh::primitives::cube_mesh;
-use acacia_render::feature::{PipelineSlot, AcaciaRenderFeature};
+use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot};
 use acacia_render::graph::RenderGraph;
 use acacia_render::{CameraClearMode, CameraViewport, FrameTarget, FrameTargetDescriptor, RenderTargetSettings};
 use acacia_render3d::{Camera3D, MaterialId, MeshFilter, MeshRenderer};

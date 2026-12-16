@@ -16,7 +16,7 @@ use acacia_post::AcaciaTemporalAntiAliasingFeature;
 use acacia_render::camera::ExposureMode;
 use acacia_render::config::insert_feature_in_canonical_order;
 use acacia_render::jitter::jitter_phase_count;
-use acacia_render::{FrameTarget, AcaciaRenderPipeline, RenderTargetSettings};
+use acacia_render::{AcaciaRenderPipeline, FrameTarget, RenderTargetSettings};
 use acacia_render3d::{Camera3D, MaterialId, MeshFilter, MeshRenderer};
 use glam::{Quat, Vec3};
 

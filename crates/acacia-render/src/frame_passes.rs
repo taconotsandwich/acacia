@@ -7,7 +7,7 @@ use crate::camera::CameraViewport;
 use crate::driver::{configure_graph_extents, execute_graph};
 use crate::frame_target::FrameTarget;
 use crate::graph::RenderGraph;
-use crate::pipeline::{CameraRenderers, AcaciaRenderPipeline};
+use crate::pipeline::{AcaciaRenderPipeline, CameraRenderers};
 use crate::target_settings::RenderTargetSettings;
 
 /// The frame graph, kept from one frame to the next so its compiled form

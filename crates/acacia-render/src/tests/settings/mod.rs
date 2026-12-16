@@ -156,7 +156,10 @@ fn camera3d_exposure_mode_defaults_to_fixed_unless_the_project_sets_one() {
             .and_then(Value::as_integer),
         Some(1)
     );
-    assert_eq!(AcaciaRenderPipelineAsset::from_value_table(&serialized).unwrap(), settings);
+    assert_eq!(
+        AcaciaRenderPipelineAsset::from_value_table(&serialized).unwrap(),
+        settings
+    );
 
     let physical: Table = toml::from_str("default_camera3d_exposure_mode = 2").unwrap();
     assert_eq!(

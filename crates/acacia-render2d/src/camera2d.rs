@@ -8,7 +8,7 @@ use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_ecs::{Component, World};
 use acacia_gpu::{RenderTexture, RenderTextureRegistry};
 pub use acacia_render::ScreenSize;
-use acacia_render::camera::{CameraClearMode, AcaciaRenderer2DId};
+use acacia_render::camera::{AcaciaRenderer2DId, CameraClearMode};
 use acacia_rhi::Handle;
 use glam::Vec2;
 

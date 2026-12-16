@@ -8,7 +8,8 @@ use acacia_gpu::{
     BindGroupStore, BufferPool, BufferStore, GpuDevice, PipelineCache, SamplerCache, TexturePool, TextureStore,
 };
 use acacia_material::{
-    AlphaMode, LitPlugin, MaterialStore, AcaciaOpaqueFeature, PbrPlugin, AcaciaTransparentFeature, UnlitMaterial, UnlitPlugin,
+    AcaciaOpaqueFeature, AcaciaTransparentFeature, AlphaMode, LitPlugin, MaterialStore, PbrPlugin, UnlitMaterial,
+    UnlitPlugin,
 };
 use acacia_mesh::Mesh;
 use acacia_mesh::primitives::cube_mesh;

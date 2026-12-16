@@ -8,7 +8,8 @@ use acacia_gpu::runtime_texture::{RuntimeTextureFormat, RuntimeTextureRegistry};
 use acacia_gpu::{BufferPool, BufferStore, GpuDevice, ReadbackStatus, TexturePool, TextureStore};
 use acacia_image::{ATEX_MAGIC, ATEX_VERSION, ImageFormat};
 use acacia_render::{
-    FrameTargetDescriptor, FrameTargetKind, RenderGraph, AcaciaRenderPipeline, ScreenCaptureRequests, render_pipeline_system,
+    AcaciaRenderPipeline, FrameTargetDescriptor, FrameTargetKind, RenderGraph, ScreenCaptureRequests,
+    render_pipeline_system,
 };
 use acacia_rendering_ffi::screen_capture::{
     acacia_screen_capture_get_data, acacia_screen_capture_poll, acacia_screen_capture_release,

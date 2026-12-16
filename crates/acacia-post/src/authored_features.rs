@@ -14,8 +14,9 @@ use acacia_render::config::settings::{
 };
 
 use crate::{
-    AntiAliasingConfig, AcaciaAntiAliasingFeature, AntiAliasingMode, BloomConfig, AcaciaBloomFeature, ColorGradingConfig,
-    AcaciaColorGradingFeature, ColorGradingMode, AcaciaCompositeFeature, TonemapConfig, AcaciaTonemapFeature,
+    AcaciaAntiAliasingFeature, AcaciaBloomFeature, AcaciaColorGradingFeature, AcaciaCompositeFeature,
+    AcaciaTonemapFeature, AntiAliasingConfig, AntiAliasingMode, BloomConfig, ColorGradingConfig, ColorGradingMode,
+    TonemapConfig,
 };
 
 /// Register every `acacia-post` catalog feature's constructor into `registry`.

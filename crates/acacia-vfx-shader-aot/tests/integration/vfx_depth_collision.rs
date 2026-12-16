@@ -7,7 +7,7 @@ use acacia_loader::AssetServer;
 use acacia_material::{MaterialStore, PbrMaterial};
 use acacia_mesh::primitives::cube_mesh;
 use acacia_particles3d::{GpuParticleSystem3D, ParticleEmitParams3D};
-use acacia_render::{RenderGraph, AcaciaRenderPipeline};
+use acacia_render::{AcaciaRenderPipeline, RenderGraph};
 use acacia_render3d::{Camera3D, MaterialId, MeshFilter, MeshRenderer};
 use acacia_shader_test_support::loaded;
 use acacia_vfx::{CollisionMode, ParticleEffect, ParticleValue, SimulationSpace};

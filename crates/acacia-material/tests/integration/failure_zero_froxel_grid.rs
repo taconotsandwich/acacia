@@ -10,7 +10,7 @@
 
 use acacia_ecs::World;
 use acacia_gpu::GpuTextureId;
-use acacia_post::{VolumetricConfig, AcaciaVolumetricFeature};
+use acacia_post::{AcaciaVolumetricFeature, VolumetricConfig};
 use acacia_render::AcaciaRenderFeature;
 use acacia_render::debug::compiled_pass_names;
 use acacia_render::graph::RenderGraph;

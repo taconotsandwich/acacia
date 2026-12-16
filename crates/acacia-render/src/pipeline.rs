@@ -7,7 +7,7 @@ use acacia_core::AssetId;
 use acacia_ecs::{Resource, World};
 
 use crate::camera_source::CameraSourceKind;
-use crate::feature::{AcaciaRenderPipelineFeatureInfo, PipelineSlot, AcaciaRenderFeature, RenderingPath};
+use crate::feature::{AcaciaRenderFeature, AcaciaRenderPipelineFeatureInfo, PipelineSlot, RenderingPath};
 use crate::graph::RenderGraph;
 
 /// Vertex buffer layout for a unit quad carrying `Float32x2` position at

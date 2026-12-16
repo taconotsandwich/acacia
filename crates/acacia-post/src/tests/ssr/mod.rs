@@ -3,7 +3,7 @@ use acacia_render::debug::{compiled_pass_names, compiled_to_dot, pass_names};
 use acacia_render::feature::PipelineSlot;
 use acacia_render::pass::PassKind;
 use acacia_render::{
-    CameraSourceKind, CompiledGraph, CurrentRenderView, CurrentViewHistory, FrameTargetKind, AcaciaRenderPipeline,
+    AcaciaRenderPipeline, CameraSourceKind, CompiledGraph, CurrentRenderView, CurrentViewHistory, FrameTargetKind,
     RenderViewSpace, ViewHistoryStore, ViewKey, ViewShape, ViewTarget,
 };
 use encase::ShaderSize;

@@ -15,15 +15,18 @@ use acacia_binary::Table;
 use acacia_core::AssetId;
 use acacia_ecs::{Resource, World};
 
-use crate::{CameraRenderers, AcaciaRenderFeature, AcaciaRenderPipeline};
+use crate::{AcaciaRenderFeature, AcaciaRenderPipeline, CameraRenderers};
 
-use super::{AcaciaRendererConfig, RenderConfigError, AcaciaRendererContext, merge_pipeline_config_into};
+use super::{AcaciaRendererConfig, AcaciaRendererContext, RenderConfigError, merge_pipeline_config_into};
 
 /// Constructs a concrete [`AcaciaRenderFeature`] from a feature's authored settings and
 /// the renderer context it is being applied in. The feature id is the registry
 /// key, so it is not an argument here.
 type FeatureConstructor = Box<
-    dyn Fn(&Table, AcaciaRendererContext) -> Result<Box<dyn AcaciaRenderFeature>, Box<dyn std::error::Error + Send + Sync>>
+    dyn Fn(
+            &Table,
+            AcaciaRendererContext,
+        ) -> Result<Box<dyn AcaciaRenderFeature>, Box<dyn std::error::Error + Send + Sync>>
         + Send
         + Sync,
 >;
@@ -110,7 +113,10 @@ impl RenderFeatureConstructorRegistry {
 /// it was. Errors if the world has no [`AcaciaRenderPipeline`] or no registry resource.
 /// Returns what [`merge_pipeline_config_into`] reports of the features the
 /// renderer's rendering path draws without, for the caller to show once.
-pub fn apply_authored_pipeline(world: &mut World, config: &AcaciaRendererConfig) -> Result<Vec<String>, RenderConfigError> {
+pub fn apply_authored_pipeline(
+    world: &mut World,
+    config: &AcaciaRendererConfig,
+) -> Result<Vec<String>, RenderConfigError> {
     let Some(mut pipeline) = world.remove_resource::<AcaciaRenderPipeline>() else {
         return Err(RenderConfigError::MissingPipeline);
     };

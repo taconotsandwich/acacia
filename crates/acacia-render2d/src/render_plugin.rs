@@ -7,8 +7,8 @@
 use acacia_app::{App, Plugin};
 use acacia_render::config::{RenderFeatureConstructorRegistry, insert_feature_in_canonical_order};
 use acacia_render::{
-    CameraRenderers, CameraSourceKind, FRAME_TARGET_GRAPH_OUTPUT, InterleavedCameraJobs, RenderOutputPreparers,
-    AcaciaRenderPipeline,
+    AcaciaRenderPipeline, CameraRenderers, CameraSourceKind, FRAME_TARGET_GRAPH_OUTPUT, InterleavedCameraJobs,
+    RenderOutputPreparers,
 };
 
 use crate::atlas_upload::register_atlas_upload_system;

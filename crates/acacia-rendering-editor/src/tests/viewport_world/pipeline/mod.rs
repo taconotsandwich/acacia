@@ -1,4 +1,4 @@
-use acacia_render::{PipelineSlot, AcaciaRenderFeature, RenderGraph};
+use acacia_render::{AcaciaRenderFeature, PipelineSlot, RenderGraph};
 
 use super::*;
 

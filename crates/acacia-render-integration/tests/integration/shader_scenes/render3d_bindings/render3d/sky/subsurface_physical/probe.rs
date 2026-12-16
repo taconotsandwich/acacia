@@ -11,7 +11,7 @@ use acacia_gpu::api::{
 use acacia_gpu::{GpuDevice, GpuTextureId, TextureStore};
 use acacia_material::CameraUniformBuffer;
 use acacia_render::feature::AcaciaRenderFeature;
-use acacia_render::{RenderGraph, AcaciaRenderPipeline as FeaturePipeline};
+use acacia_render::{AcaciaRenderPipeline as FeaturePipeline, RenderGraph};
 use acacia_rhi::{
     AttachmentOps, BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BufferBindingType, Color,
     ColorTargetState, ColorWrites, Extent3d, LoadOp, MultisampleState, PrimitiveState, ShaderStages, StoreOp,

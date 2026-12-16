@@ -54,17 +54,17 @@ pub mod volumetric;
 pub mod volumetric_config;
 pub mod zone;
 
-pub use anti_aliasing::{AntiAliasingConfig, AcaciaAntiAliasingFeature, AntiAliasingMode};
+pub use anti_aliasing::{AcaciaAntiAliasingFeature, AntiAliasingConfig, AntiAliasingMode};
 pub use authored_features::register_authored_feature_constructors;
-pub use bloom::{BloomConfig, AcaciaBloomFeature};
+pub use bloom::{AcaciaBloomFeature, BloomConfig};
 #[cfg(feature = "post3d")]
 pub use camera_effect_availability::CameraEffectAvailability;
-pub use color_grading::{ColorGradingConfig, AcaciaColorGradingFeature, ColorGradingMode};
+pub use color_grading::{AcaciaColorGradingFeature, ColorGradingConfig, ColorGradingMode};
 pub use composite::AcaciaCompositeFeature;
 #[cfg(feature = "post3d")]
 pub use depth_copy::AcaciaDepthCopyFeature;
 #[cfg(feature = "post3d")]
-pub use dof::{DepthOfFieldConfig, AcaciaDepthOfFieldFeature};
+pub use dof::{AcaciaDepthOfFieldFeature, DepthOfFieldConfig};
 #[cfg(feature = "post3d")]
 pub use exposure::{
     AcaciaExposureMeterFeature, ExposureMeterPipeline, LuminanceHistogram, LuminanceMeter, adapt_camera_exposure,
@@ -74,7 +74,7 @@ pub use fullscreen::{FullscreenPipelineRes, install_fullscreen_pipelines};
 #[cfg(feature = "post3d")]
 pub use hiz::{AcaciaHiZBuildFeature, HiZConfig};
 #[cfg(feature = "post3d")]
-pub use motion_blur::{MotionBlurConfig, AcaciaMotionBlurFeature};
+pub use motion_blur::{AcaciaMotionBlurFeature, MotionBlurConfig};
 #[cfg(feature = "post3d")]
 pub use ssao::AcaciaSsaoFeature;
 #[cfg(feature = "post3d")]
@@ -89,9 +89,10 @@ pub use ssr_config::SsrConfig;
 pub use ssr_temporal::SsrTemporalState;
 #[cfg(feature = "post3d")]
 pub use temporal_aa::{
-    TEMPORAL_ANTI_ALIASING, TEMPORAL_HDR, TemporalAntiAliasingConfig, AcaciaTemporalAntiAliasingFeature, TemporalAntiAliasingQuality,
+    AcaciaTemporalAntiAliasingFeature, TEMPORAL_ANTI_ALIASING, TEMPORAL_HDR, TemporalAntiAliasingConfig,
+    TemporalAntiAliasingQuality,
 };
-pub use tonemap::{TonemapConfig, AcaciaTonemapFeature};
+pub use tonemap::{AcaciaTonemapFeature, TonemapConfig};
 #[cfg(feature = "post3d")]
 pub use volumetric::AcaciaVolumetricFeature;
 #[cfg(feature = "post3d")]

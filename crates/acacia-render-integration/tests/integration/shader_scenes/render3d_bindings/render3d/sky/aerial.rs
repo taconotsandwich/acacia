@@ -3,7 +3,7 @@ use acacia_core::{Entity, MaterialPipelineKind};
 use acacia_ecs::WorldTransform3D;
 use acacia_gpu::GpuDevice;
 use acacia_light3d::AtmosphereLight;
-use acacia_render::{CameraClearMode, EnvironmentEffects, AcaciaRenderPipeline, RenderingPath};
+use acacia_render::{AcaciaRenderPipeline, CameraClearMode, EnvironmentEffects, RenderingPath};
 use acacia_render3d::{Camera3D, MeshRenderer, Projection};
 use glam::Vec3;
 

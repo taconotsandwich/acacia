@@ -3,7 +3,10 @@
 use acacia_ecs::World;
 use acacia_gpu::GpuTextureId;
 use acacia_material::{AcaciaDecalFeature, AcaciaDeferredLightingFeature, AcaciaGBufferFeature};
-use acacia_post::{AcaciaCompositeFeature, AcaciaDepthCopyFeature, AcaciaSsaoFeature, AcaciaSsrFeature, AcaciaTonemapFeature, AcaciaVolumetricFeature};
+use acacia_post::{
+    AcaciaCompositeFeature, AcaciaDepthCopyFeature, AcaciaSsaoFeature, AcaciaSsrFeature, AcaciaTonemapFeature,
+    AcaciaVolumetricFeature,
+};
 use acacia_render::debug::compiled_pass_names;
 use acacia_render::feature::AcaciaRenderFeature;
 use acacia_render::graph::RenderGraph;
@@ -148,7 +151,7 @@ fn render_graph_pass_order_snapshot() {
 fn media_composition_follows_the_scene_color_snapshot() {
     use acacia_material::{AcaciaForwardTransmissiveFeature, AcaciaSceneColorCopyFeature, AcaciaSkyFeature};
     use acacia_render::camera::CurrentRenderCameraOutput;
-    use acacia_render::{CameraClearMode, EnvironmentEffects, AcaciaRenderPipeline};
+    use acacia_render::{AcaciaRenderPipeline, CameraClearMode, EnvironmentEffects};
 
     for sky in [true, false] {
         for snapshot in [true, false] {

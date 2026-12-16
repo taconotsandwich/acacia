@@ -10,7 +10,7 @@ use acacia_ecs::World;
 use acacia_gpu::api::BindGroupLayout;
 use acacia_gpu::{BindGroupStore, BufferStore, GpuDevice, GpuError, api::ShaderArtifactPackage};
 use acacia_post::pipeline_cache::{PostPipelineCell, PostPipelineKey};
-use acacia_render::feature::{PipelineSlot, AcaciaRenderFeature, RenderingPath, RenderingPaths};
+use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot, RenderingPath, RenderingPaths};
 use acacia_render::{CurrentPipelineWarmTarget, RenderGraph, RenderTargetSettings};
 use acacia_shader::ShaderVariantCache;
 

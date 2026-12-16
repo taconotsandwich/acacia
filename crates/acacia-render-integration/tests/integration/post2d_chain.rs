@@ -10,7 +10,7 @@ use acacia_post::{AcaciaCompositeFeature, FullscreenPipelineRes, install_fullscr
 use acacia_render::config::{RenderFeatureConstructorRegistry, apply_authored_pipeline};
 use acacia_render::debug::compiled_pass_names;
 use acacia_render::graph::RenderGraph;
-use acacia_render::{FRAME_TARGET_GRAPH_OUTPUT, AcaciaRenderFeatureConfig, AcaciaRendererConfig, AcaciaRenderPipeline};
+use acacia_render::{AcaciaRenderFeatureConfig, AcaciaRenderPipeline, AcaciaRendererConfig, FRAME_TARGET_GRAPH_OUTPUT};
 use acacia_render2d::RenderPlugin2D;
 
 /// The 2D-only runtime path installs the shared chain before the 2D package

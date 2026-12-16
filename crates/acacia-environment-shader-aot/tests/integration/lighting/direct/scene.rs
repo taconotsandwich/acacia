@@ -13,7 +13,7 @@ use acacia_gpu::{BufferStore, FrameUploadBatch, GpuDevice, TextureStore};
 use acacia_material::{CameraUniformBuffer, CameraUniforms, DrawLists, MaterialStore, PbrMaterial};
 use acacia_mesh::primitives::cube_mesh;
 use acacia_render::camera::ExposureMode;
-use acacia_render::{FrameTargetDescriptor, AcaciaRenderPipeline, RenderTargetSettings, RenderingPath, ScreenSize};
+use acacia_render::{AcaciaRenderPipeline, FrameTargetDescriptor, RenderTargetSettings, RenderingPath, ScreenSize};
 use acacia_render3d::{Camera3D, ExposureSettings, MaterialId, MeshFilter, MeshRenderer, Projection};
 use acacia_shader::{ShaderLibrary, ShaderVariantCache};
 use acacia_shader_aot::build_shader_library;

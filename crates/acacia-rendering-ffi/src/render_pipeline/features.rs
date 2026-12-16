@@ -11,13 +11,19 @@ use acacia_scripting_core::{StatusCode, report};
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_render_pipeline_get_feature_count() -> i32 {
-    acacia_ffi_abi::guard(|| with_world(|world| world.resource::<AcaciaRenderPipeline>().feature_count() as i32).unwrap_or(0))
+    acacia_ffi_abi::guard(|| {
+        with_world(|world| world.resource::<AcaciaRenderPipeline>().feature_count() as i32).unwrap_or(0)
+    })
 }
 
 /// Copy the text `text` picks from the feature at `index` whole into `out`:
 /// the bytes written, the negated size when `out` is a size query or too
 /// small, or 0 when `index` is out of range.
-fn copy_feature_text(index: i32, out: &mut [MaybeUninit<u8>], text: fn(&AcaciaRenderPipelineFeatureInfo) -> &str) -> i32 {
+fn copy_feature_text(
+    index: i32,
+    out: &mut [MaybeUninit<u8>],
+    text: fn(&AcaciaRenderPipelineFeatureInfo) -> &str,
+) -> i32 {
     with_world(|world| {
         let info = world.resource::<AcaciaRenderPipeline>().feature_info();
         let idx = index as usize;
