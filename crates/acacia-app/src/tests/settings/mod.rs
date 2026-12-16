@@ -217,7 +217,7 @@ fn value_table_round_trip() {
 
 #[test]
 fn settings_asset_id_format() {
-    assert_eq!(settings_asset_id("physics"), "settings://physics");
+    assert_eq!(settings_asset_id("physics3d"), "settings://physics3d");
     assert_eq!(settings_asset_id("audio_mixer"), "settings://audio_mixer");
 }
 
@@ -236,7 +236,7 @@ fn scan_settings_dir_finds_files() {
     std::fs::create_dir_all(&settings_dir).unwrap();
 
     std::fs::write(
-        settings_dir.join("physics.acaciadata"),
+        settings_dir.join("physics3d.acaciadata"),
         bake_settings_fixture("gravity = [0.0, -9.81, 0.0]\n"),
     )
     .unwrap();
@@ -250,7 +250,7 @@ fn scan_settings_dir_finds_files() {
     let result = scan_settings_dir(dir.path()).unwrap();
     assert_eq!(result.len(), 2);
     assert_eq!(result[0].key, "input");
-    assert_eq!(result[1].key, "physics");
+    assert_eq!(result[1].key, "physics3d");
 }
 
 #[test]

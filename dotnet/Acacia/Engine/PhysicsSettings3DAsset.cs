@@ -5,7 +5,7 @@ namespace Acacia.Engine;
 
 /// <summary>Project-wide 3D physics configuration such as gravity, solver iterations, and material defaults.</summary>
 [IgnoreUnknownKeys]
-[ProjectSettings("physics")]
+[ProjectSettings("physics3d")]
 public class PhysicsSettings3DAsset : AcaciaDataAsset
 {
     /// <summary>Global gravity vector applied to all dynamic rigid bodies.</summary>

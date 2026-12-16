@@ -11,7 +11,7 @@ Package: `acacia-physics3d`. Zone: runtime.
 
 - Owns the 3D physics components (`Rigidbody3D`, `Collider3D`,
   `ColliderProps3D`, `Joint3D`, `CharacterController3D`), their events,
-  query types, node-file descriptors and the `physics` settings.
+  query types, node-file descriptors and the `physics3d` settings.
 - Owns the systems and the debug-draw resources; `PhysicsPlugin3D` in
   `acacia-physics3d-rapier` schedules them and supplies the backend.
 - Holds no physics engine and no plugin. Nothing here names a Rapier
@@ -38,7 +38,7 @@ Package: `acacia-physics3d`. Zone: runtime.
 - `PhysicsWorld3D`: the one 3D world, a facade over
   `Box<dyn PhysicsBackend3D>` built with `from_backend`. It holds the
   pending joint-broken events; `step` takes the whole `PhysicsSettings3D`.
-- `PhysicsSettings3D`: the `physics` settings table (gravity, fixed
+- `PhysicsSettings3D`: the `physics3d` settings table (gravity, fixed
   timestep, solver iterations, velocity cap, sleep thresholds, CCD,
   whether queries hit triggers), validated through `acacia-physics-core`.
 

@@ -62,7 +62,7 @@ fn controlled_clock_preserves_authored_physics_rate_without_override() {
     write_test_manifest(project.path(), LINKED, "");
     write_test_setting(
         project.path(),
-        "settings/project/physics.acaciadata",
+        "settings/project/physics3d.acaciadata",
         "fixed_timestep = 0.03125\n",
     );
     let mut backend = RuntimePlayBackend::new(LINKED);
@@ -97,7 +97,7 @@ fn controlled_clock_override_replaces_authored_fixed_rate_only() {
     write_test_manifest(project.path(), LINKED, "");
     write_test_setting(
         project.path(),
-        "settings/project/physics.acaciadata",
+        "settings/project/physics3d.acaciadata",
         "fixed_timestep = 0.03125\n",
     );
     let mut backend = RuntimePlayBackend::new(LINKED);
@@ -172,7 +172,7 @@ fn conflicting_authored_fixed_rates_fail_entry_and_release_the_session() {
     write_test_manifest(project.path(), &["acacia-physics3d", "acacia-physics2d"], "");
     write_test_setting(
         project.path(),
-        "settings/project/physics.acaciadata",
+        "settings/project/physics3d.acaciadata",
         "fixed_timestep = 0.03125\n",
     );
     write_test_setting(

@@ -200,7 +200,7 @@ fn project_settings_rows_reach_the_bridge_editable_with_qualified_keys() {
     };
 
     let mut state = crate::state::EditorState::default();
-    state.set_settings_categories(vec![SettingsCategory::new("physics", "Physics", schema)]);
+    state.set_settings_categories(vec![SettingsCategory::new("physics3d", "Physics", schema)]);
     state.select_project_settings();
     let snapshot = state.snapshot();
     assert_eq!(snapshot.inspector_target_type, "project-settings");
@@ -238,7 +238,7 @@ fn project_settings_rows_reach_the_bridge_editable_with_qualified_keys() {
         );
         assert!(!row.script, "settings row {} must not be a script row", row.field_key);
         assert!(
-            row.field_key.as_str().starts_with("physics/"),
+            row.field_key.as_str().starts_with("physics3d/"),
             "settings row field_key must be category-qualified, got {}",
             row.field_key
         );
@@ -250,13 +250,13 @@ fn project_settings_rows_reach_the_bridge_editable_with_qualified_keys() {
             .find(|row| row.field_key.as_str() == field_key)
             .unwrap_or_else(|| panic!("missing settings row for {field_key}"))
     };
-    assert_eq!(key_of("physics/gravity").editor_kind.as_str(), "vec3");
-    assert_eq!(key_of("physics/fixed_timestep").editor_kind.as_str(), "text");
-    assert_eq!(key_of("physics/ccd_enabled").editor_kind.as_str(), "bool");
-    assert_eq!(key_of("physics/alpha_mode").editor_kind.as_str(), "enum");
-    assert_eq!(key_of("physics/default_renderer").editor_kind.as_str(), "asset");
+    assert_eq!(key_of("physics3d/gravity").editor_kind.as_str(), "vec3");
+    assert_eq!(key_of("physics3d/fixed_timestep").editor_kind.as_str(), "text");
+    assert_eq!(key_of("physics3d/ccd_enabled").editor_kind.as_str(), "bool");
+    assert_eq!(key_of("physics3d/alpha_mode").editor_kind.as_str(), "enum");
+    assert_eq!(key_of("physics3d/default_renderer").editor_kind.as_str(), "asset");
     assert_eq!(
-        key_of("physics/default_renderer").asset_type.as_str(),
+        key_of("physics3d/default_renderer").asset_type.as_str(),
         "AcaciaRenderer3DAsset"
     );
 }

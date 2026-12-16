@@ -13,7 +13,7 @@ public partial class ProjectSettingsTests
     {
         DataBridge.ClearCache();
         var physics = ProjectSettings.Get<PhysicsSettings3DAsset>();
-        Assert.Equal(AssetId.FromStableName("settings://physics"), physics.Id);
+        Assert.Equal(AssetId.FromStableName("settings://physics3d"), physics.Id);
         Assert.Equal(0.016666f, physics.fixed_timestep, 5);
         Assert.Equal(4, physics.velocity_iterations);
     }
@@ -73,7 +73,7 @@ public partial class ProjectSettingsTests
         DataBridge.ClearCache();
 
         LoadDataAsset(
-            "settings://physics",
+            "settings://physics3d",
             "type = \"PhysicsSettings3DAsset\"\nfriction_combine = 2\nrestitution_combine = 3"
         );
         LoadDataAsset(

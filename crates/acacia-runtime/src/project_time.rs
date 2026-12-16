@@ -36,7 +36,7 @@ pub fn configure_fixed_timestep(app: &mut App, engine_packages: &[String]) -> Re
     if engine_packages.iter().any(|name| name == "acacia-physics3d")
         && let Some(physics) = app.world.get_resource::<acacia_physics3d::PhysicsSettings3D>()
     {
-        configured.push(("physics", physics.fixed_timestep));
+        configured.push(("physics3d", physics.fixed_timestep));
     }
 
     let Some(&(first_name, fixed_delta_secs)) = configured.first() else {

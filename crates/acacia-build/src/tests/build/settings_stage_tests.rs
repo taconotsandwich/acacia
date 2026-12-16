@@ -155,7 +155,7 @@ fn runtime_settings_skip_provider_settings_for_disabled_packages() {
     );
     write_settings_file(
         project_dir,
-        "settings/project/physics.acaciadata",
+        "settings/project/physics3d.acaciadata",
         "fixed_timestep = 0.016\n",
     );
     write_settings_file(
@@ -191,7 +191,7 @@ fn runtime_settings_skip_provider_settings_for_disabled_packages() {
     }
     for skipped in [
         "input.acaciadata",
-        "physics.acaciadata",
+        "physics3d.acaciadata",
         "video_filesystem.acaciadata",
     ] {
         assert!(
@@ -213,7 +213,7 @@ fn runtime_settings_skip_provider_settings_for_disabled_packages() {
     }
     for excluded in [
         "settings/project/input.acaciadata",
-        "settings/project/physics.acaciadata",
+        "settings/project/physics3d.acaciadata",
         "settings/project/sort_layers.acaciadata",
         "settings/project/video_filesystem.acaciadata",
     ] {
@@ -282,7 +282,7 @@ fn runtime_settings_skip_client_only_provider_settings_for_server_builds() {
     );
     write_settings_file(
         project_dir,
-        "settings/project/physics.acaciadata",
+        "settings/project/physics3d.acaciadata",
         "fixed_timestep = 0.016\n",
     );
 
@@ -293,8 +293,8 @@ fn runtime_settings_skip_client_only_provider_settings_for_server_builds() {
 
     let staged_project = ctx.build_dir.join("data/settings/project");
     assert!(
-        staged_project.join("physics.acaciadata").is_file(),
-        "physics stays: acacia-physics3d registers its provider on servers"
+        staged_project.join("physics3d.acaciadata").is_file(),
+        "physics3d stays: acacia-physics3d registers its provider on servers"
     );
     assert!(
         !staged_project.join("input.acaciadata").exists(),
@@ -306,7 +306,7 @@ fn runtime_settings_skip_client_only_provider_settings_for_server_builds() {
         manifest
             .project_settings
             .iter()
-            .any(|i| i == "settings/project/physics.acaciadata")
+            .any(|i| i == "settings/project/physics3d.acaciadata")
     );
     assert!(
         !manifest

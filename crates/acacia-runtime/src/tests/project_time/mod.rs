@@ -41,7 +41,7 @@ fn authored_3d_physics_rate_configures_the_canonical_clock() {
     let settings_dir = acacia_app::SettingsScope::Project.directory(dir.path(), None).unwrap();
     std::fs::create_dir_all(&settings_dir).unwrap();
     std::fs::write(
-        settings_dir.join("physics.acaciadata"),
+        settings_dir.join("physics3d.acaciadata"),
         "fixed_timestep = 0.008333333\n",
     )
     .unwrap();
@@ -81,10 +81,10 @@ fn invalid_3d_physics_rate_names_the_real_settings_file() {
 
     let error = configure_fixed_timestep(&mut app, &config.engine_packages).unwrap_err();
 
-    assert_eq!(error, FixedTimestepConfigError::OutOfRange { settings: "physics" });
+    assert_eq!(error, FixedTimestepConfigError::OutOfRange { settings: "physics3d" });
     assert_eq!(
         error.to_string(),
-        "settings/project/physics.acaciadata fixed_timestep must be finite and within 0.00001..=0.1 seconds"
+        "settings/project/physics3d.acaciadata fixed_timestep must be finite and within 0.00001..=0.1 seconds"
     );
 }
 
@@ -115,7 +115,7 @@ fn conflicting_physics_rates_are_rejected() {
         FixedTimestepConfigError::Mismatched {
             first_name: "physics2d",
             first_value: 1.0 / 120.0,
-            second_name: "physics",
+            second_name: "physics3d",
             second_value: 1.0 / 60.0,
         }
     );

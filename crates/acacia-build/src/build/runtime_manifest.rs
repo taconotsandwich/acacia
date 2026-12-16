@@ -227,7 +227,7 @@ pub(super) const PROVIDER_OWNED_SETTINGS: &[ProviderOwnedSettings] = &[
     // (crates/acacia-runtime/src/plugins/base/domain.rs). The key is a literal
     // pinned to `acacia_physics3d::PhysicsSettings3D::KEY`.
     ProviderOwnedSettings {
-        key: "physics",
+        key: "physics3d",
         client_packages: &["acacia-physics3d"],
         server_packages: &["acacia-physics3d"],
     },

@@ -84,7 +84,7 @@ impl PhysicsSettings3D {
 impl Resource for PhysicsSettings3D {}
 
 impl SettingsProvider for PhysicsSettings3D {
-    const KEY: &'static str = "physics";
+    const KEY: &'static str = "physics3d";
 
     fn from_value_table(table: &Table) -> Result<Self, SettingsError> {
         load_config_from_table(table, Self::validate)
