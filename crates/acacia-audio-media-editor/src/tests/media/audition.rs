@@ -134,6 +134,11 @@ fn bindings_show_writes_bindings_and_rejects_retired_gui() {
         })
     });
     assert_eq!(editor.bound("audition-clip").as_deref(), Some("clip.wav"));
+    assert_eq!(
+        editor.call("windowSnapshot", json!(null))["open"]["tests.audio-editor.panel"]["repaints"],
+        json!(0),
+        "presentation binding writes wake through presentation batches, not declaration repaints"
+    );
 
     editor.call("windowRetire", json!("tests.audio-editor.panel"));
     let result = Bindings::default().show(&retired, [("audition-clip", "next.wav".to_owned())]);
@@ -539,5 +544,25 @@ fn shown_for_converts_seconds_to_frames_by_multiplying_sample_rate() {
     assert_eq!(
         harness.bound("audition-selection").as_deref(),
         Some("M 80.0 0 L 320.0 0 L 320.0 160 L 80.0 160 Z")
+    );
+}
+
+#[test]
+fn presenting_audition_updates_does_not_request_declaration_repaint() {
+    let mut harness = AuditionHarness::new();
+    harness.write_wav("tone.wav", 48_000 * 2, 16_000);
+    harness.open("tone.wav");
+    harness.wait_bound("audition-wave", "waveform loaded", |wave| !wave.is_empty());
+
+    harness.click("audition-play");
+    harness.wait_bound("audition-position", "clip playing", |position| {
+        position.starts_with("Playing")
+    });
+    harness.update();
+
+    assert_eq!(
+        harness.editor.call("windowSnapshot", json!(null))["open"][WINDOW]["repaints"],
+        json!(0),
+        "presentation binding updates must not bump window repaints"
     );
 }
