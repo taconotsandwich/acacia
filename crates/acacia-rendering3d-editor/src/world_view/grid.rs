@@ -181,7 +181,7 @@ pub fn build_grid_mesh(half: f32, lines: i32, thickness: f32) -> Mesh {
             Vec3::new(-half, -axis_thickness, -half),
             Vec3::new(half, axis_thickness, half),
         ),
-        vertex_format: MeshVertexAttributes::PositionNormalUv,
+        vertex_format: MeshVertexAttributes::PositionNormalUV,
         lods: Vec::new(),
     }
 }

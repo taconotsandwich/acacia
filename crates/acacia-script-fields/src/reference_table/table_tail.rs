@@ -152,7 +152,7 @@ impl ReferenceTableTransaction<'_> {
         gc_handle: GCHandle,
     ) -> Result<GCHandle, ReferenceTableError> {
         if gc_handle == GCHandle(0) {
-            return Err(ReferenceTableError::NullGcHandle);
+            return Err(ReferenceTableError::NullGCHandle);
         }
         let current = self
             .working
@@ -264,7 +264,7 @@ pub enum ReferenceTableError {
     #[error("reference table is bound to {current:?}, not requested entity {requested:?}")]
     EntityAlreadyBound { current: Entity, requested: Entity },
     #[error("GC handle zero is reserved for an unattached managed shell")]
-    NullGcHandle,
+    NullGCHandle,
     #[error("reference table mutation revision is exhausted")]
     RevisionExhausted,
     #[error("invalid reference schema: {0}")]

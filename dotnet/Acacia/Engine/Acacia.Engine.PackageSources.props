@@ -1849,7 +1849,7 @@
     <Compile Include="Rendering/DiffusionProfileAsset.cs" />
     <Compile Include="Rendering/MaterialAsset.cs" />
     <Compile Include="Rendering/MeshAsset.cs" />
-    <Compile Include="Rendering/LightmapUvImportSettings.cs" />
+    <Compile Include="Rendering/LightmapUVImportSettings.cs" />
     <Compile Include="Rendering/LitMaterial.cs" />
     <Compile Include="Rendering/AlphaMode.cs" />
     <Compile Include="Rendering/Material.cs" />

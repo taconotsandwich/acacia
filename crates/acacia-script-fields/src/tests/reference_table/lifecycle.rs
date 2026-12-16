@@ -535,7 +535,7 @@ fn clone_keeps_rids_and_payloads_but_clears_runtime_ownership() {
     );
     assert!(matches!(
         table.try_install_gc_handle(id, GCHandle(0)),
-        Err(ReferenceTableError::NullGcHandle)
+        Err(ReferenceTableError::NullGCHandle)
     ));
     let mut clone = table.clone();
     assert_eq!(clone.entity(), None);

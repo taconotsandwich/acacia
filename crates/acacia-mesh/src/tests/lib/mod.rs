@@ -14,7 +14,7 @@ fn sample_mesh() -> Mesh {
         tangents: vec![[1.0, 0.0, 0.0, 1.0]; 3],
         indices: vec![0, 1, 2],
         bounds: Aabb3D::new(Vec3::ZERO, Vec3::new(1.0, 1.0, 0.0)),
-        vertex_format: MeshVertexAttributes::PositionNormalUv,
+        vertex_format: MeshVertexAttributes::PositionNormalUV,
         lods: Vec::new(),
     }
 }
@@ -52,7 +52,7 @@ fn mesh_loader_lods_round_trip() {
             tangents: Vec::new(),
             indices: vec![0, 1, 2],
             bounds: Aabb3D::new(Vec3::ZERO, Vec3::new(1.0, 1.0, 0.0)),
-            vertex_format: MeshVertexAttributes::PositionNormalUv,
+            vertex_format: MeshVertexAttributes::PositionNormalUV,
             lods: Vec::new(),
         },
         screen_threshold: 0.4,
@@ -88,7 +88,7 @@ fn mesh_loader_lods_round_trip() {
     assert_eq!(loaded.lods[1].screen_threshold, 0.15);
     assert_eq!(
         loaded.lods[0].mesh.vertex_format,
-        MeshVertexAttributes::PositionNormalUv
+        MeshVertexAttributes::PositionNormalUV
     );
     assert_eq!(loaded.lods[1].mesh.vertex_format, MeshVertexAttributes::Position);
     // The base mesh must also survive unchanged.
@@ -307,7 +307,7 @@ fn vertex_buffer_layout_is_canonical_for_every_authored_format() {
     for format in [
         MeshVertexAttributes::Position,
         MeshVertexAttributes::PositionNormal,
-        MeshVertexAttributes::PositionNormalUv,
+        MeshVertexAttributes::PositionNormalUV,
     ] {
         mesh.vertex_format = format;
         let layout = mesh.vertex_buffer_layout();

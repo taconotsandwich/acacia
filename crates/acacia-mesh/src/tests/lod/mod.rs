@@ -53,7 +53,7 @@ fn grid_mesh(n: usize) -> Mesh {
         tangents: Vec::new(),
         indices,
         bounds: Aabb3D::new(Vec3::ZERO, Vec3::new(1.0, 0.0, 1.0)),
-        vertex_format: MeshVertexAttributes::PositionNormalUv,
+        vertex_format: MeshVertexAttributes::PositionNormalUV,
         lods: Vec::new(),
     }
 }

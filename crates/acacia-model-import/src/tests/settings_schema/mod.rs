@@ -13,7 +13,7 @@ fn lightmap_uv_generation_is_opt_in_and_padding_is_in_texels() {
         let schema = model_import_settings_schema(capabilities);
         let defaults = schema.defaults();
         let decoded = decode_model_import_settings(&defaults, capabilities).unwrap();
-        assert_eq!(decoded.lightmap_uvs, crate::LightmapUvImportSettings::default());
+        assert_eq!(decoded.lightmap_uvs, crate::LightmapUVImportSettings::default());
         let mut absent = defaults.values().clone();
         for key in ["generate_lightmap_uvs", "lightmap_uv_padding", "lightmap_uv_resolution"] {
             absent.remove(key);
@@ -22,7 +22,7 @@ fn lightmap_uv_generation_is_opt_in_and_padding_is_in_texels() {
             decode_model_import_settings(&ImporterSettings::new(absent).unwrap(), capabilities)
                 .unwrap()
                 .lightmap_uvs,
-            crate::LightmapUvImportSettings::default()
+            crate::LightmapUVImportSettings::default()
         );
         let mut values = defaults.values().clone();
         values.insert("generate_lightmap_uvs".into(), acacia_binary::Value::Boolean(true));

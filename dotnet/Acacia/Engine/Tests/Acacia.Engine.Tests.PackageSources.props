@@ -690,7 +690,7 @@
     <Compile Include="DiffusionProfileApiTests.cs" />
     <Compile Include="EnvironmentEffectsTests.cs" />
     <Compile Include="LightmapDataTests.cs" />
-    <Compile Include="LightmapUvImportSettingsTests.cs" />
+    <Compile Include="LightmapUVImportSettingsTests.cs" />
     <Compile Include="MeshApiTests.cs" />
     <Compile Include="PbrLobeApiTests.cs" />
     <Compile Include="ProbeVolumeTests.cs" />

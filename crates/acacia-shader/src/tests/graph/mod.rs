@@ -4,7 +4,7 @@ use super::*;
 fn compiles_a_multiply_of_color_and_uv() {
     let mut graph = ShaderGraph::new();
     let color = graph.add(ShaderNode::Color([1.0, 0.0, 0.0, 1.0]));
-    let uv = graph.add(ShaderNode::Uv);
+    let uv = graph.add(ShaderNode::UV);
     let product = graph.add(ShaderNode::Multiply(color, uv));
     graph.set_output(product);
 

@@ -50,7 +50,8 @@ const SURFACE_POSITION_ATTRIBUTE: [VertexAttribute; 1] = [VertexAttribute {
 pub enum MeshVertexAttributes {
     Position,
     PositionNormal,
-    PositionNormalUv,
+    #[serde(rename = "PositionNormalUv")]
+    PositionNormalUV,
 }
 
 #[repr(C)]
@@ -99,7 +100,7 @@ impl Mesh {
         let vertex_count = positions.len();
         let normals = match self.vertex_format {
             MeshVertexAttributes::Position => generate_normals(positions, &self.indices),
-            MeshVertexAttributes::PositionNormal | MeshVertexAttributes::PositionNormalUv => (0..vertex_count)
+            MeshVertexAttributes::PositionNormal | MeshVertexAttributes::PositionNormalUV => (0..vertex_count)
                 .map(|index| {
                     authored_normals
                         .get(index)
@@ -113,7 +114,7 @@ impl Mesh {
             MeshVertexAttributes::Position | MeshVertexAttributes::PositionNormal => {
                 vec![[0.0, 0.0]; vertex_count]
             }
-            MeshVertexAttributes::PositionNormalUv => (0..vertex_count)
+            MeshVertexAttributes::PositionNormalUV => (0..vertex_count)
                 .map(|index| self.uvs.get(index).copied().unwrap_or([0.0, 0.0]))
                 .collect(),
         };

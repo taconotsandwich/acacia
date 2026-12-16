@@ -174,7 +174,7 @@ fn create_from_data_round_trips_geometry_and_bounds() {
             let mesh = handle.get().expect("mesh loaded");
             assert_eq!(mesh.vertex_count(), 3);
             assert_eq!(mesh.index_count(), 3);
-            assert_eq!(mesh.vertex_format, MeshVertexAttributes::PositionNormalUv);
+            assert_eq!(mesh.vertex_format, MeshVertexAttributes::PositionNormalUV);
             // Bounds are computed engine-side from the supplied positions.
             assert_eq!(mesh.bounds.min, glam::Vec3::new(0.0, 0.0, 0.0));
             assert_eq!(mesh.bounds.max, glam::Vec3::new(1.0, 2.0, 0.0));

@@ -66,7 +66,7 @@ impl ScriptReferenceTable {
         gc_handle: GCHandle,
     ) -> Result<GCHandle, ReferenceTableError> {
         if gc_handle == GCHandle(0) {
-            return Err(ReferenceTableError::NullGcHandle);
+            return Err(ReferenceTableError::NullGCHandle);
         }
         let current = self
             .entries

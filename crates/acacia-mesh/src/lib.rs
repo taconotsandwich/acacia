@@ -161,7 +161,7 @@ impl From<&Mesh> for MeshBodyPayload {
             MeshVertexAttributes::PositionNormal => MeshVertexPayload::PositionNormal {
                 normals: mesh.normals.clone(),
             },
-            MeshVertexAttributes::PositionNormalUv => MeshVertexPayload::PositionNormalUv {
+            MeshVertexAttributes::PositionNormalUV => MeshVertexPayload::PositionNormalUv {
                 normals: mesh.normals.clone(),
                 uvs: mesh.uvs.clone(),
             },
@@ -186,7 +186,7 @@ impl From<MeshBodyPayload> for Mesh {
                 (MeshVertexAttributes::PositionNormal, normals, Vec::new())
             }
             MeshVertexPayload::PositionNormalUv { normals, uvs } => {
-                (MeshVertexAttributes::PositionNormalUv, normals, uvs)
+                (MeshVertexAttributes::PositionNormalUV, normals, uvs)
             }
         };
         Self {

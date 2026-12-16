@@ -156,7 +156,7 @@ fn cloth_vertex_bytes_rebuild_deformed_normal_and_tangent_frames() {
         tangents: vec![[0.0, 1.0, 0.0, -1.0]; 3],
         indices: vec![0, 1, 2],
         bounds: Aabb3D::new(Vec3::ZERO, Vec3::ONE),
-        vertex_format: MeshVertexAttributes::PositionNormalUv,
+        vertex_format: MeshVertexAttributes::PositionNormalUV,
         lods: Vec::new(),
     };
     let positions = [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 0.0, 1.0]];
@@ -260,7 +260,7 @@ fn test_mesh() -> Mesh {
         tangents: vec![[1.0, 0.0, 0.0, 1.0]],
         indices: vec![0],
         bounds: Aabb3D::ZERO,
-        vertex_format: MeshVertexAttributes::PositionNormalUv,
+        vertex_format: MeshVertexAttributes::PositionNormalUV,
         lods: Vec::new(),
     }
 }

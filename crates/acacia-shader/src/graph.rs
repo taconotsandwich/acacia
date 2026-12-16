@@ -19,7 +19,7 @@ pub enum ShaderNode {
     /// A constant scalar, broadcast to all four channels on use.
     Scalar(f32),
     /// The interpolated surface UV as `vec4(u, v, 0, 1)`.
-    Uv,
+    UV,
     /// Component-wise `a + b`.
     Add(NodeId, NodeId),
     /// Component-wise `a * b`.
@@ -113,7 +113,7 @@ impl ShaderGraph {
                 let v = wgsl_f32(s);
                 format!("vec4<f32>({v}, {v}, {v}, {v})")
             }
-            ShaderNode::Uv => "vec4<f32>(uv, 0.0, 1.0)".to_string(),
+            ShaderNode::UV => "vec4<f32>(uv, 0.0, 1.0)".to_string(),
             ShaderNode::Add(a, b) => {
                 let a = self.emit(a, body, emitted, stack)?;
                 let b = self.emit(b, body, emitted, stack)?;

@@ -4,7 +4,7 @@ use acacia_asset::{AssetRegistryError, ImporterSettings};
 use acacia_core::{MaterialPipelineKind, TextureColorSpace};
 
 use crate::{
-    CubicSplineMode, LightmapUvImportSettings, LodSettings, MaterialSettingsFile, ModelImportCapabilities,
+    CubicSplineMode, LightmapUVImportSettings, LodSettings, MaterialSettingsFile, ModelImportCapabilities,
     ModelImportSettings,
 };
 
@@ -20,7 +20,7 @@ pub fn decode_model_import_settings(
     let settings = crate::model_import_settings_schema(capabilities).materialize_optional_defaults(settings)?;
     let values = settings.values();
     let decoded = ModelImportSettings {
-        lightmap_uvs: LightmapUvImportSettings {
+        lightmap_uvs: LightmapUVImportSettings {
             generate_lightmap_uvs: read_boolean(values, "generate_lightmap_uvs")?,
             padding_texels: read_u32(values, "lightmap_uv_padding")?,
             resolution: read_u32(values, "lightmap_uv_resolution")?,

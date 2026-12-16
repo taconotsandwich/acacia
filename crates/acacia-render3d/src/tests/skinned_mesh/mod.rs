@@ -56,7 +56,7 @@ fn component_name_matches_public_api() {
 
 pub(super) fn triangle_mesh(vertex_format: MeshVertexAttributes) -> Mesh {
     let has_normals = !matches!(vertex_format, MeshVertexAttributes::Position);
-    let has_uvs = matches!(vertex_format, MeshVertexAttributes::PositionNormalUv);
+    let has_uvs = matches!(vertex_format, MeshVertexAttributes::PositionNormalUV);
     let uvs = if has_uvs {
         vec![[0.0, 0.0], [1.0, 0.0], [0.0, 1.0]]
     } else {
@@ -97,7 +97,7 @@ fn every_vertex_format_builds_canonical_surface_vertex_bytes() {
     for vertex_format in [
         MeshVertexAttributes::Position,
         MeshVertexAttributes::PositionNormal,
-        MeshVertexAttributes::PositionNormalUv,
+        MeshVertexAttributes::PositionNormalUV,
     ] {
         let mesh = triangle_mesh(vertex_format);
         let renderer = triangle_renderer();

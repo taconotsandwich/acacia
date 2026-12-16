@@ -54,7 +54,7 @@ fn validate_mesh(mesh: &Mesh) {
     }
     assert_eq!(
         mesh.vertex_format,
-        MeshVertexAttributes::PositionNormalUv,
+        MeshVertexAttributes::PositionNormalUV,
         "vertex format must be PositionNormalUv"
     );
 }
