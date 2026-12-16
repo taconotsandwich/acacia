@@ -5,10 +5,10 @@ use acacia_ecs::{World, WorldTransform3D};
 use acacia_gpu::api::TexelCopyTextureInfo;
 use acacia_gpu::{GpuDevice, GpuTextureId};
 use acacia_render::camera::{CameraClearMode, CurrentRenderCameraOutput};
-use acacia_render::feature::{PipelineSlot, RenderFeature};
+use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot};
 use acacia_render::{
-    CameraSourceKind, EnvironmentEffects, FrameTargetKind, RenderGraph, RenderPipeline, ViewHistoryStore, ViewKey,
-    ViewShape, ViewTarget,
+    AcaciaRenderPipeline, CameraSourceKind, EnvironmentEffects, FrameTargetKind, RenderGraph, ViewHistoryStore,
+    ViewKey, ViewShape, ViewTarget,
 };
 use acacia_render3d::{Camera3D, Projection, current_render_view_from_camera_3d};
 use acacia_rhi::{
@@ -18,9 +18,9 @@ use acacia_rhi::{
 use acacia_shader::{ShaderLibrary, ShaderVariantCache};
 use glam::{Quat, Vec2, Vec3};
 
-use crate::ssr::history::SsrSceneHistoryFeature;
+use crate::ssr::history::AcaciaSsrSceneHistoryFeature;
 use crate::ssr_temporal::{RESOLVE_ENCODED, SsrAttempt, SsrProducer, SsrTemporalState, prepare_ssr_output};
-use crate::{SsrConfig, SsrFeature};
+use crate::{AcaciaSsrFeature, SsrConfig};
 
 use super::{
     GpuGraphContext, add_f32_buffer_readback_pass, add_texture_readback_pass, create_readback_buffer,
@@ -116,7 +116,7 @@ fn upload_texture_2d(
 
 struct SeedSsrInputsFeature;
 
-impl RenderFeature for SeedSsrInputsFeature {
+impl AcaciaRenderFeature for SeedSsrInputsFeature {
     fn id(&self) -> &'static str {
         "test::seed_ssr_inputs"
     }
@@ -341,10 +341,10 @@ fn run_ssr_frame(
     world.insert_resource(ssr_camera_output(pre_exposure));
     prepare_ssr_output(world);
 
-    let mut pipeline = RenderPipeline::new();
+    let mut pipeline = AcaciaRenderPipeline::new();
     pipeline.add_feature(Box::new(SeedSsrInputsFeature));
-    pipeline.add_feature(Box::new(SsrFeature::with_config(ssr_test_config())));
-    pipeline.add_feature(Box::new(SsrSceneHistoryFeature));
+    pipeline.add_feature(Box::new(AcaciaSsrFeature::with_config(ssr_test_config())));
+    pipeline.add_feature(Box::new(AcaciaSsrSceneHistoryFeature));
 
     let mut graph = RenderGraph::new(WIDTH, HEIGHT);
     graph.import_texture("depth_linear", inputs.depth_linear);
@@ -429,9 +429,9 @@ fn ssr_hiz_pyramid_propagates_minimum_depth_across_every_mip() {
     world.insert_resource(ssr_camera_output(1.0));
     prepare_ssr_output(&mut world);
 
-    let mut pipeline = RenderPipeline::new();
+    let mut pipeline = AcaciaRenderPipeline::new();
     pipeline.add_feature(Box::new(SeedSsrInputsFeature));
-    pipeline.add_feature(Box::new(SsrFeature::with_config(ssr_test_config())));
+    pipeline.add_feature(Box::new(AcaciaSsrFeature::with_config(ssr_test_config())));
 
     let mut graph = RenderGraph::new(WIDTH, HEIGHT);
     graph.import_texture("depth_linear", inputs.depth_linear);
