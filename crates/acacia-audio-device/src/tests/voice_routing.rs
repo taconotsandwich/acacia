@@ -5,22 +5,22 @@ use acacia_audio_clock::SendTap;
 use acacia_audio_core::{AudioError, BusId, clip::AudioClip};
 use acacia_audio_effects::effects::AudioEffectConfig;
 use acacia_audio_mixer::{
-    command::AudioCommand, config::AudioConfig, config::BusConfig, state::options::AudioPlayOptions,
+    command::AudioCommand, config::AudioBusConfig, config::AudioMixerSettings, state::options::AudioPlayOptions,
 };
 use acacia_benchmark_support::counting_alloc::{MemoryOperations, measure_memory_operations};
 
-fn config() -> AudioConfig {
-    AudioConfig {
+fn config() -> AudioMixerSettings {
+    AudioMixerSettings {
         mix_layout: Some(acacia_audio_core::SpeakerLayout::mono()),
         sample_rate: 1_000,
         buses: vec![
-            BusConfig {
+            AudioBusConfig {
                 name: "Dry".into(),
                 id: Some(41),
                 volume_db: -80.0,
                 ..Default::default()
             },
-            BusConfig {
+            AudioBusConfig {
                 name: "Return".into(),
                 id: Some(9),
                 effects: vec![AudioEffectConfig::Gain { gain_db: 6.0206 }],
@@ -88,7 +88,7 @@ fn voice_sends_keep_effects_and_spatial_gain_on_both_sides_of_the_volume_fader()
 #[test]
 fn send_edits_validate_targets_capacity_and_queue_admission() {
     let mut config = config();
-    config.buses.extend((100..110).map(|id| BusConfig {
+    config.buses.extend((100..110).map(|id| AudioBusConfig {
         name: id.to_string(),
         id: Some(id),
         ..Default::default()

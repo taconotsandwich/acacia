@@ -14,8 +14,9 @@ use acacia_audio_mixer::mixer::state::MixerEngineInternal;
 #[cfg(feature = "dimension-3d")]
 use acacia_audio_mixer::state::options::AudioPlacement;
 use acacia_audio_mixer::{
-    command::AudioCommand, config::AudioConfig, config::BusConfig, mixer::compensation::LatencyCompensationState,
-    mixer::compensation::LatencyCompensationStatus, state::options::AudioPlayOptions,
+    command::AudioCommand, config::AudioBusConfig, config::AudioMixerSettings,
+    mixer::compensation::LatencyCompensationState, mixer::compensation::LatencyCompensationStatus,
+    state::options::AudioPlayOptions,
 };
 use acacia_audio_mixer_control::control::internal::AudioMixerInternal;
 #[cfg(feature = "dimension-3d")]
@@ -32,7 +33,7 @@ use acacia_zone::{PlacedZone3D, ZoneLayerMask};
 
 #[test]
 fn compensation_uses_installed_voice_capacity_when_app_configuration_differs() {
-    let installed = AudioConfig {
+    let installed = AudioMixerSettings {
         sample_rate: 1_000,
         buffer_size: 16,
         physical_voices: 4,
@@ -40,7 +41,7 @@ fn compensation_uses_installed_voice_capacity_when_app_configuration_differs() {
         mix_layout: Some(SpeakerLayout::mono()),
         ..Default::default()
     };
-    let requested = AudioConfig {
+    let requested = AudioMixerSettings {
         physical_voices: 2,
         ..installed.clone()
     };
@@ -98,18 +99,18 @@ impl Harness {
     }
 
     fn with_layout(layout: SpeakerLayout) -> Self {
-        let config = AudioConfig {
+        let config = AudioMixerSettings {
             mix_layout: Some(layout.clone()),
             sample_rate: 1_000,
             buffer_size: 4,
             physical_voices: 4,
             buses: vec![
-                BusConfig {
+                AudioBusConfig {
                     name: "Dry".into(),
                     id: Some(11),
                     ..Default::default()
                 },
-                BusConfig {
+                AudioBusConfig {
                     name: "Wet".into(),
                     id: Some(29),
                     effects: vec![limiter(3.0)],
@@ -353,7 +354,7 @@ fn compensation_install_render_and_retirement_do_not_allocate() {
 
 #[test]
 fn compensation_rejects_unbounded_memory_and_preserves_status_on_queue_failure() {
-    let config = AudioConfig::default();
+    let config = AudioMixerSettings::default();
     let (sender, receiver) = crossbeam_channel::bounded(1);
     let audio = AudioState::new(sender, &config);
     let mut mixer = AudioMixer::new(audio.mixer_parts(), &config).unwrap();

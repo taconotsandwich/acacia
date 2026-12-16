@@ -4,7 +4,7 @@ use acacia_audio_core::AudioEventId;
 use acacia_audio_core::AudioRenderState;
 use acacia_audio_event_model::AudioEvent;
 use acacia_audio_event_model::Region;
-use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::event::transition_status::TransitionPhase;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_audio_voice::voice::source::VoiceState;
@@ -23,7 +23,7 @@ fn cut() -> AudioEvent {
 fn cancelling_before_preparation_or_before_install_keeps_original_voices_and_slots() {
     for prepared in [false, true] {
         let mut h = Harness::with_config(
-            AudioConfig {
+            AudioMixerSettings {
                 physical_voices: 2,
                 virtual_voices: 2,
                 ..Default::default()
@@ -133,7 +133,7 @@ fn cancelling_an_unready_seek_resumes_the_actual_loop_cursor_and_live_controls()
 fn superseded_queued_requests_cancel_after_install_without_touching_unrelated_admissions() {
     for prepare_second in [false, true] {
         let mut h = Harness::with_config(
-            AudioConfig {
+            AudioMixerSettings {
                 virtual_voices: 3,
                 ..Default::default()
             },
@@ -209,7 +209,7 @@ fn a_committed_fade_wins_even_when_cancellation_was_requested_before_the_game_up
 #[test]
 fn stealing_a_destination_cancels_it_when_cancellation_cannot_restore_capacity() {
     let mut h = Harness::with_config(
-        AudioConfig {
+        AudioMixerSettings {
             virtual_voices: 2,
             ..Default::default()
         },
@@ -254,7 +254,7 @@ fn stealing_a_destination_cancels_it_when_cancellation_cannot_restore_capacity()
 #[test]
 fn a_cancellation_retries_when_voice_capacity_becomes_available() {
     let mut h = Harness::with_config(
-        AudioConfig {
+        AudioMixerSettings {
             virtual_voices: 2,
             ..Default::default()
         },

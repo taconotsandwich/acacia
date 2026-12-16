@@ -1,6 +1,6 @@
 use acacia_audio::{
-    AudioCommand, AudioConfig, AudioEffectKind, AudioEffectParameterInfo, AudioEffectProcessor, AudioMixer, AudioState,
-    BusId,
+    AudioCommand, AudioEffectKind, AudioEffectParameterInfo, AudioEffectProcessor, AudioMixer, AudioMixerSettings,
+    AudioState, BusId,
 };
 use acacia_audio_ffi::conversions::IntoFfi;
 use acacia_audio_ffi::ffi_types::{FfiAudioBusCpuCost, FfiAudioCpuCost, FfiAudioEffectHandle};
@@ -29,7 +29,7 @@ const UNSET: FfiAudioEffectHandle = FfiAudioEffectHandle {
 #[test]
 fn voice_effect_handles_dispatch_controls_and_reject_other_targets() {
     use acacia_audio::{AudioClip, AudioPlayOptions};
-    let config = AudioConfig::default();
+    let config = AudioMixerSettings::default();
     let (tx, rx) = crossbeam_channel::bounded(32);
     let mut audio = AudioState::new(tx, &config);
     let clip = AudioClip::buffered(std::sync::Arc::from([1.0; 4]), 48_000, 1, 4, 4.0 / 48_000.0);
@@ -147,7 +147,7 @@ fn voice_effect_handles_dispatch_controls_and_reject_other_targets() {
 
 #[test]
 fn effect_controls_preserve_mirror_under_backpressure_and_reuse_vacant_slots() {
-    let config = AudioConfig::default();
+    let config = AudioMixerSettings::default();
     let (tx, rx) = crossbeam_channel::bounded(1);
     let audio = AudioState::new(tx, &config);
     let mut world = World::new();
@@ -235,7 +235,7 @@ fn effect_controls_preserve_mirror_under_backpressure_and_reuse_vacant_slots() {
 
 #[test]
 fn effect_creation_rejects_unknown_types_and_full_chains_without_overwriting_output() {
-    let config = AudioConfig::default();
+    let config = AudioMixerSettings::default();
     let (tx, _rx) = crossbeam_channel::bounded(16);
     let audio = AudioState::new(tx, &config);
     let mut world = World::new();
@@ -281,7 +281,7 @@ fn effect_creation_rejects_unknown_types_and_full_chains_without_overwriting_out
 
 #[test]
 fn effect_cost_reads_an_occupied_slot_and_refuses_the_rest_without_writing() {
-    let config = AudioConfig::default();
+    let config = AudioMixerSettings::default();
     let (tx, _rx) = crossbeam_channel::bounded(8);
     let audio = AudioState::new(tx, &config);
     let mut world = World::new();
@@ -350,7 +350,7 @@ fn effect_cost_reads_an_occupied_slot_and_refuses_the_rest_without_writing() {
 
 #[test]
 fn bus_latency_reports_intrinsic_frames_and_preserves_output_on_error() {
-    let config = AudioConfig::default();
+    let config = AudioMixerSettings::default();
     let (tx, _rx) = crossbeam_channel::bounded(8);
     let audio = AudioState::new(tx, &config);
     let mut mixer = AudioMixer::new(audio.mixer_parts(), &config).unwrap();
@@ -439,7 +439,7 @@ impl AudioEffectProcessor for Scale {
 
 #[test]
 fn managed_code_tunes_a_custom_effect_but_cannot_add_one() {
-    let config = AudioConfig::default();
+    let config = AudioMixerSettings::default();
     let (tx, rx) = crossbeam_channel::bounded(8);
     let audio = AudioState::new(tx, &config);
     let mut world = World::new();
@@ -483,7 +483,7 @@ fn managed_code_tunes_a_custom_effect_but_cannot_add_one() {
 #[cfg(feature = "convolution")]
 #[test]
 fn convolution_exposes_waiting_loading_and_failed_states() {
-    let config = AudioConfig::default();
+    let config = AudioMixerSettings::default();
     let (tx, _rx) = crossbeam_channel::bounded(8);
     let audio = AudioState::new(tx, &config);
     let mut mixer = AudioMixer::new(audio.mixer_parts(), &config).unwrap();

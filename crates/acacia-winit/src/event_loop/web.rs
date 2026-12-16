@@ -5,7 +5,7 @@ use std::{
     sync::Arc,
 };
 
-use acacia_app::{PlayerConfig, WebCanvasResizePolicy};
+use acacia_app::{PlayerSettings, WebCanvasResizePolicy};
 use acacia_input_core::raw::touch::MAX_FINGERS;
 use acacia_input_core::types::ActionValue;
 use wasm_bindgen::{JsCast, closure::Closure};
@@ -512,7 +512,7 @@ fn canvas_pointer_position(canvas: &web_sys::HtmlCanvasElement, event: &web_sys:
 #[cfg(target_arch = "wasm32")]
 pub(super) fn sync_canvas_backing_metrics(
     canvas: &web_sys::HtmlCanvasElement,
-    config: &PlayerConfig,
+    config: &PlayerSettings,
 ) -> WebCanvasMetrics {
     let fallback_width = canvas.width().max(1);
     let fallback_height = canvas.height().max(1);

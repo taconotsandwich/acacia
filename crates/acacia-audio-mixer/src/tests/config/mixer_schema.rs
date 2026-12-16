@@ -11,7 +11,10 @@ use crate::HdrReleaseMode;
 use crate::ParameterDefinition;
 use crate::ParameterFlags;
 use crate::ParameterKind;
-use crate::config::{AudioConfig, BusConfig, RetiredBusConfig, SendConfig, SendTap, SidechainConfig, VcaConfig};
+use crate::config::{
+    AudioBusConfig, AudioMixerSettings, AudioRetiredBusConfig, AudioSendConfig, AudioSidechainConfig, AudioVcaConfig,
+    SendTap,
+};
 use acacia_audio_effects::AudioEffectConfig;
 
 fn global(name: &str, kind: ParameterKind) -> ParameterDefinition {
@@ -118,17 +121,17 @@ fn the_schema_declares_every_field_a_mixer_stores() {
         .collect::<Vec<AudioEffectConfig>>();
     assert!(every_effect.len() >= 25, "{}", every_effect.len());
     let mut buses = vec![
-        BusConfig {
+        AudioBusConfig {
             name: "Music".to_string(),
             id: Some(1),
             vca: Some("Group".to_string()),
-            sidechain: Some(SidechainConfig {
+            sidechain: Some(AudioSidechainConfig {
                 key_bus: "Stems".to_string(),
                 ..Default::default()
             }),
             ..Default::default()
         },
-        BusConfig {
+        AudioBusConfig {
             name: "Stems".to_string(),
             id: Some(2),
             parent: Some("Music".to_string()),
@@ -136,7 +139,7 @@ fn the_schema_declares_every_field_a_mixer_stores() {
         },
     ];
     // A bus runs at most eight effects.
-    buses.extend(every_effect.chunks(8).enumerate().map(|(index, chain)| BusConfig {
+    buses.extend(every_effect.chunks(8).enumerate().map(|(index, chain)| AudioBusConfig {
         name: format!("Rack {index}"),
         id: Some(4 + index as u32),
         effects: chain.to_vec(),
@@ -147,25 +150,25 @@ fn the_schema_declares_every_field_a_mixer_stores() {
         ..Default::default()
     };
     buses[0].hdr = Some(window);
-    let config = AudioConfig {
-        master: crate::config::MasterConfig {
+    let config = AudioMixerSettings {
+        master: crate::config::AudioMasterConfig {
             hdr: Some(window),
             ..Default::default()
         },
         bus_bindings: every_binding(),
         buses,
-        retired_buses: vec![RetiredBusConfig {
+        retired_buses: vec![AudioRetiredBusConfig {
             id: 3,
             name: Some("Old".to_string()),
             replacement: Some("Music".to_string()),
         }],
-        sends: vec![SendConfig {
+        sends: vec![AudioSendConfig {
             source: "Stems".to_string(),
             target: "Music".to_string(),
             level: 0.5,
             tap: SendTap::PreFader,
         }],
-        vcas: vec![VcaConfig {
+        vcas: vec![AudioVcaConfig {
             name: "Group".to_string(),
             volume_db: 0.0,
         }],

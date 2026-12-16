@@ -2,7 +2,7 @@
 //! edit reaches the file, because the settings journal does not check it. Taking
 //! a row out is not checked, so a refused one can always go.
 
-use acacia_audio::{AmbisonicOrder, AudioConfig, AudioObjectConfig};
+use acacia_audio::{AmbisonicOrder, AudioMixerSettings, AudioObjectConfig};
 use acacia_audio_mixer::{config::HapticBusRow, config::SecondaryOutputRow};
 
 use acacia_audio_session_editor::document::FieldEdit;
@@ -42,7 +42,7 @@ fn remove<T>(list: &str, rows: &[T], same: impl Fn(&T) -> bool, missing: String)
 }
 
 /// Set a secondary output by its name, adding it when the file has no such row.
-pub(super) fn plan_secondary(config: &AudioConfig, row: SecondaryOutputRow) -> Result<Plan, String> {
+pub(super) fn plan_secondary(config: &AudioMixerSettings, row: SecondaryOutputRow) -> Result<Plan, String> {
     let mut candidate = config.clone();
     let (index, mut edits) = place(SECONDARY, &mut candidate.secondary_outputs, row.clone(), |other| {
         other.name == row.name
@@ -62,7 +62,7 @@ pub(super) fn plan_secondary(config: &AudioConfig, row: SecondaryOutputRow) -> R
     })
 }
 
-pub(super) fn plan_remove_secondary(config: &AudioConfig, name: &str) -> Result<Plan, String> {
+pub(super) fn plan_remove_secondary(config: &AudioMixerSettings, name: &str) -> Result<Plan, String> {
     Ok(Plan {
         label: format!("Remove secondary output {name}"),
         edits: remove(
@@ -84,7 +84,7 @@ pub(super) fn plan_order(order: AmbisonicOrder) -> Result<Plan, String> {
 
 /// Set the audio objects row. The engine takes one, so a file that has more
 /// must be cleared first.
-pub(super) fn plan_objects(config: &AudioConfig, row: AudioObjectConfig) -> Result<Plan, String> {
+pub(super) fn plan_objects(config: &AudioMixerSettings, row: AudioObjectConfig) -> Result<Plan, String> {
     let mut candidate = config.clone();
     let (index, mut edits) = place(OBJECTS, &mut candidate.audio_objects, row.clone(), |_| true);
     check_rows(&candidate)?;
@@ -100,7 +100,7 @@ pub(super) fn plan_objects(config: &AudioConfig, row: AudioObjectConfig) -> Resu
     })
 }
 
-pub(super) fn plan_clear_objects(config: &AudioConfig) -> Result<Plan, String> {
+pub(super) fn plan_clear_objects(config: &AudioMixerSettings) -> Result<Plan, String> {
     if config.audio_objects.is_empty() {
         return Err("The file has no audio objects row.".to_owned());
     }
@@ -118,7 +118,7 @@ pub(super) fn plan_clear_objects(config: &AudioConfig) -> Result<Plan, String> {
 }
 
 /// Set a haptic bus by its bus, adding it when the file has no such row.
-pub(super) fn plan_haptic(config: &AudioConfig, row: HapticBusRow) -> Result<Plan, String> {
+pub(super) fn plan_haptic(config: &AudioMixerSettings, row: HapticBusRow) -> Result<Plan, String> {
     let mut candidate = config.clone();
     let (index, mut edits) = place(HAPTIC, &mut candidate.haptic_buses, row.clone(), |other| {
         other.bus == row.bus
@@ -141,7 +141,7 @@ pub(super) fn plan_haptic(config: &AudioConfig, row: HapticBusRow) -> Result<Pla
     })
 }
 
-pub(super) fn plan_remove_haptic(config: &AudioConfig, bus: &str) -> Result<Plan, String> {
+pub(super) fn plan_remove_haptic(config: &AudioMixerSettings, bus: &str) -> Result<Plan, String> {
     Ok(Plan {
         label: format!("Remove haptic bus {bus}"),
         edits: remove(

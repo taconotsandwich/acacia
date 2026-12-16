@@ -155,7 +155,7 @@ fn runtime_reset_cancels_pending_replacements_without_callback_destruction() {
 #[test]
 fn encoded_stream_layers_reopen_together_at_the_stream_limit() {
     let mut h = Harness::with_config(
-        AudioConfig {
+        AudioMixerSettings {
             physical_voices: 2,
             virtual_voices: 2,
             max_stream_voices: 2,

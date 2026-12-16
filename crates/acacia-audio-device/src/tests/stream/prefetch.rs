@@ -13,7 +13,7 @@ use acacia_audio_core::RenderLimits;
 use acacia_audio_core::{AudioClip, AudioClipData, AudioMemory, AudioMemoryCategory};
 use acacia_audio_mixer::mixer::reclaim::reclaim_channel;
 use acacia_audio_mixer::mixer::state::MixerEngine;
-use acacia_audio_mixer::{config::AudioConfig, state::options::AudioPlayOptions};
+use acacia_audio_mixer::{config::AudioMixerSettings, state::options::AudioPlayOptions};
 use acacia_audio_voice::stream::diagnostics::AudioDiagnostics;
 use acacia_audio_voice::stream::prefetch::AudioStreamPrefetchInternal;
 use acacia_audio_voice::stream::prefetch::{AudioStreamPrefetch, fill};
@@ -285,7 +285,7 @@ struct Render {
 
 impl Render {
     fn new() -> Self {
-        let config = AudioConfig {
+        let config = AudioMixerSettings {
             sample_rate: 48_000,
             buffer_size: 256,
             stream_ring_ms: 100,

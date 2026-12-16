@@ -284,7 +284,7 @@ fn snapshot_event_definition_is_admitted_and_shared_until_its_last_owner_retires
 
 #[test]
 fn mixer_snapshot_registration_reports_budget_failure_without_replacing_the_definition() {
-    let config = acacia_audio_mixer::config::AudioConfig::default();
+    let config = acacia_audio_mixer::config::AudioMixerSettings::default();
     let (sender, receiver) = crossbeam_channel::bounded(16);
     let audio = crate::AudioState::new(sender, &config);
     let mut mixer = crate::AudioMixer::new(audio.mixer_parts(), &config).unwrap();

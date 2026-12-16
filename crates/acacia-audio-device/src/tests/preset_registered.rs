@@ -22,7 +22,7 @@ fn registered() -> (
     Arc<test_fixture::Counters>,
 ) {
     let (sender, _receiver) = crossbeam_channel::bounded(8);
-    let audio = crate::AudioState::new(sender, &acacia_audio_mixer::config::AudioConfig::default());
+    let audio = crate::AudioState::new(sender, &acacia_audio_mixer::config::AudioMixerSettings::default());
     let processors = audio.processors().unwrap().clone();
     let counts = Arc::new(test_fixture::Counters::default());
     let parameters = test_fixture::parameters();

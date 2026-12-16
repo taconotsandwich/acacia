@@ -1,4 +1,4 @@
-//! `PhysicsConfig2D` settings resource.
+//! `PhysicsSettings2D` settings resource.
 
 #[cfg(any(feature = "authoring", test))]
 use acacia_app::AuthoringSettingsProvider;
@@ -30,7 +30,7 @@ pub enum SimulationMode2D {
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[cfg_attr(any(feature = "authoring", test), derive(Serialize))]
 #[serde(default, deny_unknown_fields)]
-pub struct PhysicsConfig2D {
+pub struct PhysicsSettings2D {
     pub gravity: Vec2,
     pub fixed_timestep: f32,
     pub simulation_mode: SimulationMode2D,
@@ -38,7 +38,7 @@ pub struct PhysicsConfig2D {
     pub position_iterations: u32,
 }
 
-impl Default for PhysicsConfig2D {
+impl Default for PhysicsSettings2D {
     fn default() -> Self {
         Self {
             gravity: Vec2::new(0.0, -9.81),
@@ -50,7 +50,7 @@ impl Default for PhysicsConfig2D {
     }
 }
 
-impl PhysicsConfig2D {
+impl PhysicsSettings2D {
     pub fn validate(&self) -> Result<(), SettingsError> {
         validate_base_config(
             self.gravity.is_finite(),
@@ -62,13 +62,13 @@ impl PhysicsConfig2D {
 
     /// Resolve the delta for scheduler-driven 2D physics.
     pub(crate) fn fixed_update_delta(&self, clock: Option<&FixedTimestep>) -> f32 {
-        fixed_update_delta("PhysicsConfig2D", self.validate(), self.fixed_timestep, clock)
+        fixed_update_delta("PhysicsSettings2D", self.validate(), self.fixed_timestep, clock)
     }
 }
 
-impl Resource for PhysicsConfig2D {}
+impl Resource for PhysicsSettings2D {}
 
-impl SettingsProvider for PhysicsConfig2D {
+impl SettingsProvider for PhysicsSettings2D {
     const KEY: &'static str = "physics2d";
 
     fn from_value_table(table: &Table) -> Result<Self, SettingsError> {
@@ -81,7 +81,7 @@ impl SettingsProvider for PhysicsConfig2D {
 }
 
 #[cfg(any(feature = "authoring", test))]
-impl AuthoringSettingsProvider for PhysicsConfig2D {
+impl AuthoringSettingsProvider for PhysicsSettings2D {
     const DISPLAY_NAME: &'static str = "Physics 2D";
 
     fn to_value_table(&self) -> Result<Table, SettingsError> {
@@ -110,5 +110,5 @@ impl AuthoringSettingsProvider for PhysicsConfig2D {
 }
 
 #[cfg(test)]
-#[path = "../tests/resources/config/mod.rs"]
+#[path = "../tests/resources/settings/mod.rs"]
 mod tests;

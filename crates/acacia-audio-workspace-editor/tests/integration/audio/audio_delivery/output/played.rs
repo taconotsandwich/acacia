@@ -8,8 +8,8 @@ use std::path::Path;
 
 use acacia_app::App;
 use acacia_audio::{
-    AmbisonicOrder, AudioClip, AudioConfig, AudioMixer, AudioOutputMode, AudioPlacement, AudioPlayOptions, AudioPlugin,
-    AudioState, HapticMotors, HrtfSpatializer, SpeakerLayout, VoiceId,
+    AmbisonicOrder, AudioClip, AudioMixer, AudioMixerSettings, AudioOutputMode, AudioPlacement, AudioPlayOptions,
+    AudioPlugin, AudioState, HapticMotors, HrtfSpatializer, SpeakerLayout, VoiceId,
 };
 use acacia_loader::AssetLoaderPlugin;
 use glam::Vec3;
@@ -25,7 +25,7 @@ fn booted(project: &Path) -> App {
     app.add_plugin(AudioPlugin::without_output());
     let report = acacia_app::load_all_authored_settings(&mut app.world, project);
     assert!(report.is_success(), "{}", report.summary());
-    app.world.resource_mut::<AudioConfig>().output_mode = AudioOutputMode::Manual;
+    app.world.resource_mut::<AudioMixerSettings>().output_mode = AudioOutputMode::Manual;
     app.add_plugin(AudioPlugin);
     app
 }

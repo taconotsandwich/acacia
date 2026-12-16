@@ -7,7 +7,7 @@ use acacia_audio_core::channels::Speaker;
 use acacia_audio_core::channels::SpeakerLayout;
 use acacia_audio_core::clip::AudioClip;
 use acacia_audio_mixer::command::VoiceStart;
-use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_audio_pcm::push::AudioPcmStreamOptions;
 use acacia_audio_source_graph::GraphPin;
@@ -145,7 +145,7 @@ fn reordered_clip_layouts_survive_resampling_and_time_stretch() {
 #[test]
 fn mono_clip_pcm_and_generators_route_to_the_configured_center_speaker() {
     for kind in 0..4 {
-        let config = AudioConfig {
+        let config = AudioMixerSettings {
             buffer_size: 32,
             mix_layout: Some(SpeakerLayout::surround_5_1()),
             ..Default::default()

@@ -10,7 +10,7 @@ const RATE: u32 = 48_000;
 const HOP: usize = 64;
 
 fn controls() -> (AudioMixer<MixerHost>, crossbeam_channel::Receiver<AudioCommand>) {
-    let config = AudioConfig {
+    let config = AudioMixerSettings {
         sample_rate: RATE,
         ..Default::default()
     };

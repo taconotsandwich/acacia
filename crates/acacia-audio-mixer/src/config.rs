@@ -75,12 +75,13 @@ pub mod table;
 #[cfg(not(feature = "test-support"))]
 mod table;
 pub use mixer::{
-    BusConfig, ConcurrencyGroupConfig, MasterConfig, RetiredBusConfig, SendConfig, SidechainConfig, VcaConfig,
+    AudioBusConfig, AudioMasterConfig, AudioRetiredBusConfig, AudioSendConfig, AudioSidechainConfig, AudioVcaConfig,
+    ConcurrencyGroupConfig,
 };
 use table::AudioConfigTable;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct AudioConfig {
+pub struct AudioMixerSettings {
     pub sample_rate: u32,
     #[serde(default)]
     pub mix_layout: Option<acacia_audio_core::SpeakerLayout>,
@@ -101,16 +102,16 @@ pub struct AudioConfig {
     pub speed_of_sound: f32,
     #[serde(default)]
     pub spatializer: acacia_audio_spatial::spatial::hrtf::Spatializer,
-    pub buses: Vec<BusConfig>,
+    pub buses: Vec<AudioBusConfig>,
     /// Ids of removed buses, which a bus without an explicit id skips.
     #[serde(default)]
-    pub retired_buses: Vec<RetiredBusConfig>,
+    pub retired_buses: Vec<AudioRetiredBusConfig>,
     #[serde(default)]
-    pub master: MasterConfig,
+    pub master: AudioMasterConfig,
     #[serde(default)]
-    pub sends: Vec<SendConfig>,
+    pub sends: Vec<AudioSendConfig>,
     #[serde(default)]
-    pub vcas: Vec<VcaConfig>,
+    pub vcas: Vec<AudioVcaConfig>,
     /// The game parameters that drive bus state, and the bus levels that feed
     /// parameters. Loaded into the event system, not the graph.
     #[serde(default)]
@@ -146,7 +147,7 @@ pub struct AudioConfig {
     pub haptic_buses: Vec<HapticBusRow>,
 }
 
-impl Default for AudioConfig {
+impl Default for AudioMixerSettings {
     fn default() -> Self {
         Self {
             sample_rate: 48000,
@@ -164,7 +165,7 @@ impl Default for AudioConfig {
             speed_of_sound: 343.0,
             spatializer: Default::default(),
             retired_buses: Vec::new(),
-            master: MasterConfig::default(),
+            master: AudioMasterConfig::default(),
             sends: Vec::new(),
             vcas: Vec::new(),
             bus_bindings: Default::default(),
@@ -178,25 +179,25 @@ impl Default for AudioConfig {
             audio_objects: Vec::new(),
             haptic_buses: Vec::new(),
             buses: vec![
-                BusConfig {
+                AudioBusConfig {
                     name: "Music".into(),
                     volume_db: 0.0,
-                    ..BusConfig::default()
+                    ..AudioBusConfig::default()
                 },
-                BusConfig {
+                AudioBusConfig {
                     name: "SFX".into(),
                     volume_db: 0.0,
-                    ..BusConfig::default()
+                    ..AudioBusConfig::default()
                 },
-                BusConfig {
+                AudioBusConfig {
                     name: "Voice".into(),
                     volume_db: 0.0,
-                    ..BusConfig::default()
+                    ..AudioBusConfig::default()
                 },
-                BusConfig {
+                AudioBusConfig {
                     name: "UI".into(),
                     volume_db: 0.0,
-                    ..BusConfig::default()
+                    ..AudioBusConfig::default()
                 },
             ],
         }
@@ -250,7 +251,7 @@ fn insert_output_row<T: Serialize + Default + PartialEq>(
     Ok(())
 }
 
-impl AudioConfig {}
+impl AudioMixerSettings {}
 
 fn validate_concurrency(groups: &[ConcurrencyGroupConfig]) -> Result<(), SettingsError> {
     if groups.len() > crate::event::MAX_CONCURRENCY_GROUPS {
@@ -286,9 +287,9 @@ fn validate_hdr(window: &Option<crate::HdrConfig>, field: impl FnOnce() -> Strin
         })
 }
 
-impl Resource for AudioConfig {}
+impl Resource for AudioMixerSettings {}
 
-impl SettingsProvider for AudioConfig {
+impl SettingsProvider for AudioMixerSettings {
     const KEY: &'static str = "audio_mixer";
 
     fn from_value_table(table: &Table) -> Result<Self, SettingsError> {
@@ -316,7 +317,7 @@ impl SettingsProvider for AudioConfig {
 }
 
 #[cfg(any(feature = "authoring", test, feature = "test-support"))]
-impl AuthoringSettingsProvider for AudioConfig {
+impl AuthoringSettingsProvider for AudioMixerSettings {
     const DISPLAY_NAME: &'static str = "Audio Mixer";
 
     fn to_value_table(&self) -> Result<Table, SettingsError> {

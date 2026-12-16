@@ -8,7 +8,7 @@ use acacia_audio_core::channels::SpeakerLayout;
 use acacia_audio_core::clip::AudioClip;
 use acacia_audio_core::clip::AudioClipData;
 use acacia_audio_effects::effects::AudioEffectConfig;
-use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_audio_mixer::{channels::soundfield::PreparedAmbisonic, command::VoiceStart};
 use acacia_audio_pcm::push::AudioPcmStreamOptions;
@@ -279,7 +279,7 @@ fn ambisonic_pcm_buffered_and_stretched_sources_match_explicit_decoding() {
 #[test]
 fn ambisonic_effect_tails_obey_current_listener_volume_and_removal() {
     for volume in [None, Some(0.5)] {
-        let config = AudioConfig {
+        let config = AudioMixerSettings {
             sample_rate: 1_000,
             mix_layout: Some(SpeakerLayout::stereo()),
             ..Default::default()
@@ -357,7 +357,7 @@ fn raw_ambisonic_commands_validate_source_and_output_width_without_realtime_drop
 
 #[test]
 fn ambisonic_graph_output_rotates_across_surround_speakers_without_feeding_lfe() {
-    let config = AudioConfig {
+    let config = AudioMixerSettings {
         mix_layout: Some(SpeakerLayout::surround_5_1()),
         ..Default::default()
     };

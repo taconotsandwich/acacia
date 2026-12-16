@@ -10,7 +10,7 @@ use acacia_audio_event_model::EventLayer;
 use acacia_audio_event_model::Instrument;
 use acacia_audio_event_model::Marker;
 use acacia_audio_event_model::Region;
-use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_audio_voice::voice::modulation::Modulator;
 use acacia_audio_voice::voice::modulation::ModulatorSource;
@@ -251,7 +251,7 @@ fn delayed_stream_priming_rebases_the_shared_timeline_and_marker_samples() {
 #[test]
 fn failed_preparation_restores_an_evicted_voice_and_queues_nothing() {
     let mut h = Harness::with_config(
-        AudioConfig {
+        AudioMixerSettings {
             physical_voices: 1,
             virtual_voices: 1,
             ..Default::default()

@@ -7,7 +7,7 @@ use crate::fixture::MixerFixture;
 use acacia_audio_source_graph::MixerHost;
 
 fn controls(capacity: usize) -> (AudioMixer<MixerHost>, crossbeam_channel::Receiver<AudioCommand>) {
-    let config = AudioConfig {
+    let config = AudioMixerSettings {
         sample_rate: 1000,
         buffer_size: 4,
         ..Default::default()

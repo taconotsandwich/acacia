@@ -278,7 +278,7 @@ fn validate_native_plugin_product(config: &RuntimeConfig) -> Result<(), String> 
 fn validate_color_space(app: &App, config: &RuntimeConfig) -> Result<(), String> {
     let gamma = app
         .world
-        .get_resource::<acacia_app::PlayerConfig>()
+        .get_resource::<acacia_app::PlayerSettings>()
         .is_some_and(|player| player.color_space == acacia_app::ColorSpace::Gamma);
     if !gamma {
         return Ok(());

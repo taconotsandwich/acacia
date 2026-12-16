@@ -75,9 +75,9 @@ fn effect_recipe_refuses_before_construction_and_releases_partial_chain() {
 fn refused_effect_admission_preserves_bus_voice_and_preset_controls() {
     use crate::{AudioMixer, AudioState};
     use acacia_audio_core::BusId;
-    use acacia_audio_mixer::{config::AudioConfig, state::options::AudioPlayOptions};
+    use acacia_audio_mixer::{config::AudioMixerSettings, state::options::AudioPlayOptions};
     use acacia_audio_voice::voice::preset::AudioPreset;
-    let config = AudioConfig {
+    let config = AudioMixerSettings {
         buffer_size: 8,
         physical_voices: 1,
         virtual_voices: 2,

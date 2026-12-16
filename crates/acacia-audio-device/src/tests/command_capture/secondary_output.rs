@@ -1,6 +1,6 @@
 use super::*;
 use crate::AudioMixer;
-use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::schema::output::SecondaryOutputConfig;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
 
@@ -8,7 +8,7 @@ use acacia_audio_mixer::state::options::AudioPlayOptions;
 #[test]
 fn a_secondary_output_leaves_command_capture_complete() {
     let mut run = Run::new();
-    let config = AudioConfig {
+    let config = AudioMixerSettings {
         buffer_size: 64,
         physical_voices: 4,
         virtual_voices: 4,

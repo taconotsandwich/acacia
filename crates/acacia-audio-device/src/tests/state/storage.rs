@@ -4,7 +4,7 @@ use acacia_audio_core::AudioRenderState;
 use acacia_audio_core::{AudioClip, AudioError, AudioMemoryCategory};
 
 fn setup() -> (AudioState, crossbeam_channel::Receiver<AudioCommand>, AudioClip) {
-    let config = AudioConfig {
+    let config = AudioMixerSettings {
         physical_voices: 2,
         virtual_voices: 8,
         ..Default::default()

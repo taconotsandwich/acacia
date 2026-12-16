@@ -1,4 +1,4 @@
-use crate::config::{AudioConfig, BusConfig};
+use crate::config::{AudioBusConfig, AudioMixerSettings};
 use crate::mixer::MixerEngine;
 use crate::{AudioCommand, VoiceStart};
 use acacia_audio_core::{BusId, SpeakerLayout, VoiceId};
@@ -12,20 +12,20 @@ use std::sync::Arc;
 /// it that sends everything to the Room bus and fades that send in over 8 ms.
 #[test]
 fn a_room_send_fades_in_on_the_dsp_clock() {
-    let mut engine = MixerEngine::new_from_config(&AudioConfig {
+    let mut engine = MixerEngine::new_from_config(&AudioMixerSettings {
         mix_layout: Some(SpeakerLayout::mono()),
         sample_rate: 1_000,
         buffer_size: 8,
         physical_voices: 2,
         virtual_voices: 4,
         buses: vec![
-            BusConfig {
+            AudioBusConfig {
                 name: "Dry".into(),
                 id: Some(41),
                 volume_db: -80.0,
                 ..Default::default()
             },
-            BusConfig {
+            AudioBusConfig {
                 name: "Room".into(),
                 id: Some(9),
                 ..Default::default()

@@ -13,8 +13,8 @@ use std::time::Instant;
 
 use acacia_app::App;
 use acacia_audio::{
-    AudioCaptureFormat, AudioCaptureOptions, AudioCaptureStatus, AudioClip, AudioClipLoadType, AudioConfig, AudioMixer,
-    AudioPcmFormat, AudioPlayOptions, AudioState, BusId,
+    AudioCaptureFormat, AudioCaptureOptions, AudioCaptureStatus, AudioClip, AudioClipLoadType, AudioMixer,
+    AudioMixerSettings, AudioPcmFormat, AudioPlayOptions, AudioState, BusId,
 };
 
 use super::take::{FinishedTake, discard};
@@ -101,9 +101,9 @@ fn described(error: impl ToString) -> String {
     error.to_string()
 }
 
-fn config_of(mixer: &str) -> Result<AudioConfig, String> {
+fn config_of(mixer: &str) -> Result<AudioMixerSettings, String> {
     if mixer.trim().is_empty() {
-        Ok(AudioConfig::default())
+        Ok(AudioMixerSettings::default())
     } else {
         load_mixer(mixer).map_err(|error| error.to_string())
     }

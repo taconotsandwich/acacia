@@ -41,7 +41,7 @@ fn ffi_creation_releases_the_registry_lock_before_foreign_callbacks() {
         unsafe { context.original.release_context.unwrap()(context.original.context) };
     }
     for on_voice in [false, true] {
-        let config = acacia_audio_mixer::config::AudioConfig::default();
+        let config = acacia_audio_mixer::config::AudioMixerSettings::default();
         let (sender, _receiver) = crossbeam_channel::bounded(16);
         let mut audio = acacia_audio_device::AudioState::new(sender, &config);
         let mixer = acacia_audio_device::AudioMixer::new(audio.mixer_parts(), &config).unwrap();

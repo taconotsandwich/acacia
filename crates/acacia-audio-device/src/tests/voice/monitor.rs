@@ -14,7 +14,7 @@ use acacia_audio_core::AudioRenderState;
 use acacia_audio_core::{AudioClip, VoiceId};
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::{
-    command::AudioCommand, command::VoiceStart, config::AudioConfig, state::options::AudioPlayOptions,
+    command::AudioCommand, command::VoiceStart, config::AudioMixerSettings, state::options::AudioPlayOptions,
 };
 use acacia_audio_voice::{voice::monitor::VoiceMonitor, voice::source::VoiceState};
 
@@ -38,7 +38,7 @@ fn play(engine: &mut MixerEngine, id: u32, frames: usize, start: VoiceStart) -> 
 
 #[test]
 fn scheduled_completion_reports_actual_samples_within_a_callback() {
-    let mut engine = MixerEngine::new_from_config(&AudioConfig::default());
+    let mut engine = MixerEngine::new_from_config(&AudioMixerSettings::default());
     let monitor = play(
         &mut engine,
         1,
@@ -61,7 +61,7 @@ fn scheduled_completion_reports_actual_samples_within_a_callback() {
 
 #[test]
 fn completion_frees_game_side_capacity_and_retained_monitor_survives() {
-    let config = AudioConfig {
+    let config = AudioMixerSettings {
         virtual_voices: 1,
         ..Default::default()
     };
@@ -84,7 +84,7 @@ fn completion_frees_game_side_capacity_and_retained_monitor_survives() {
 
 #[test]
 fn stop_pause_eviction_and_rejection_have_distinct_states() {
-    let config = AudioConfig {
+    let config = AudioMixerSettings {
         physical_voices: 1,
         virtual_voices: 1,
         ..Default::default()
@@ -146,7 +146,7 @@ fn stop_pause_eviction_and_rejection_have_distinct_states() {
 
 #[test]
 fn generation_reset_retires_active_and_scheduled_voices() {
-    let mut engine = MixerEngine::new_from_config(&AudioConfig::default());
+    let mut engine = MixerEngine::new_from_config(&AudioMixerSettings::default());
     let active = play(&mut engine, 1, 20, VoiceStart::default());
     let scheduled = play(
         &mut engine,
@@ -173,7 +173,7 @@ fn generation_reset_retires_active_and_scheduled_voices() {
 #[test]
 fn failed_enqueue_does_not_retain_a_monitor_or_consume_capacity() {
     let (sender, receiver) = crossbeam_channel::bounded(1);
-    let mut state = AudioState::new(sender, &AudioConfig::default());
+    let mut state = AudioState::new(sender, &AudioMixerSettings::default());
     let clip = AudioClip::buffered(Arc::from([0.0]), 48_000, 1, 1, 0.0);
     let first = state.play(&clip, &AudioPlayOptions::default()).unwrap();
     assert!(state.play(&clip, &AudioPlayOptions::default()).is_err());
@@ -200,7 +200,7 @@ fn terminal_state_cannot_be_overwritten_by_late_callback_work() {
 
 #[test]
 fn stopping_an_empty_stream_finishes_without_callback_memory_operations() {
-    let mut engine = MixerEngine::new_from_config(&AudioConfig::default());
+    let mut engine = MixerEngine::new_from_config(&AudioMixerSettings::default());
     let (_producer, stream) = acacia_audio_voice::voice::stream::streaming_voice(48_000, 1).unwrap();
     let monitor = VoiceMonitor::default();
     let command = AudioCommand::PlayStream {

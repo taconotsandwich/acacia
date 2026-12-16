@@ -11,8 +11,8 @@ use acacia_audio_event_model::{AudioEvent, Instrument, StealingMode};
 #[cfg(test)]
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::{
-    command::AudioCommand, config::AudioConfig, event::automation::Automation, event::automation::AutomationTarget,
-    event::snapshot::SnapshotData,
+    command::AudioCommand, config::AudioMixerSettings, event::automation::Automation,
+    event::automation::AutomationTarget, event::snapshot::SnapshotData,
 };
 use acacia_audio_mixer::{
     event::parameter::ParameterDefinition, event::parameter::ParameterFlags, event::parameter::ParameterKind,
@@ -43,7 +43,7 @@ struct Harness {
 
 impl Harness {
     fn new() -> Self {
-        let config = AudioConfig::default();
+        let config = AudioMixerSettings::default();
         let (sender, receiver) = crossbeam_channel::bounded(256);
         let audio = AudioState::new(sender, &config);
         let mixer = AudioMixer::new(audio.mixer_parts(), &config).unwrap();

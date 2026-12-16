@@ -2,7 +2,7 @@
 //! settings, what is wrong with them, and the commands that change them.
 
 use acacia_audio::{AudioEvent, SnapshotData};
-use acacia_audio_mixer::config::SidechainConfig;
+use acacia_audio_mixer::config::AudioSidechainConfig;
 use acacia_editor_rs::ui::presentation::UIActionEvent;
 
 use acacia_audio_session_editor::audio_panel;
@@ -153,9 +153,9 @@ impl RoutingPanel {
         })
     }
 
-    fn sidechain(&self) -> Result<SidechainConfig, String> {
-        let defaults = SidechainConfig::default();
-        Ok(SidechainConfig {
+    fn sidechain(&self) -> Result<AudioSidechainConfig, String> {
+        let defaults = AudioSidechainConfig::default();
+        Ok(AudioSidechainConfig {
             key_bus: self.typed(KEY_BUS).to_string(),
             threshold_db: self.number(THRESHOLD, "threshold in dB", defaults.threshold_db)?,
             ratio: self.number(RATIO, "ratio", defaults.ratio)?,

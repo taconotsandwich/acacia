@@ -1,7 +1,7 @@
 use crate::AudioState;
 use acacia_audio_core::AudioClip;
 use acacia_audio_mixer::mixer::state::MixerEngine;
-use acacia_audio_mixer::{config::AudioConfig, state::options::AudioPlayOptions};
+use acacia_audio_mixer::{config::AudioMixerSettings, state::options::AudioPlayOptions};
 use acacia_audio_voice::{voice::time_stretch::TimeStretchOptions, voice::time_stretch::TimeStretchQuality};
 
 #[derive(Clone, Copy)]
@@ -83,7 +83,7 @@ fn validate(clip: &AudioClip, case: Case) {
         seconds,
     } = case;
     let blocks = seconds * RATE as usize / frames;
-    let config = AudioConfig {
+    let config = AudioMixerSettings {
         buffer_size: frames as u32,
         ..Default::default()
     };

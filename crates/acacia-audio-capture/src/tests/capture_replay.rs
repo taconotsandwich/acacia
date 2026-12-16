@@ -12,7 +12,7 @@ use acacia_audio_clock::{Fade, FadeShape, ScheduledTime};
 use acacia_audio_core::{AudioError, AudioMemory, BusId, ChannelMixMatrix, PreparedMixMatrix, SpeakerLayout, VoiceId};
 use acacia_audio_mixer::command::VoiceStart;
 use acacia_audio_mixer::mixer::MixerEngine;
-use acacia_audio_mixer::{AudioCommand, AudioConfig};
+use acacia_audio_mixer::{AudioCommand, AudioMixerSettings};
 use acacia_audio_source_graph::MixerHost;
 use acacia_audio_voice::voice::source::VoiceSource;
 
@@ -21,8 +21,8 @@ use crate::{AudioCommandCapture, AudioCommandReplay, CaptureSlot, MixerCaptureDo
 
 type Log = AudioCommandCaptureLog<MixerCaptureDocument>;
 
-fn config() -> AudioConfig {
-    AudioConfig {
+fn config() -> AudioMixerSettings {
+    AudioMixerSettings {
         buffer_size: 64,
         physical_voices: 4,
         virtual_voices: 4,

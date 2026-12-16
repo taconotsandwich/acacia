@@ -6,8 +6,8 @@ use acacia_audio_core::channels::ChannelMixMatrix;
 use acacia_audio_core::clip::AudioClip;
 use acacia_audio_effects::effects::AudioEffectConfig;
 use acacia_audio_effects::effects::AudioEffectKind;
-use acacia_audio_mixer::config::AudioConfig;
-use acacia_audio_mixer::config::BusConfig;
+use acacia_audio_mixer::config::AudioBusConfig;
+use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::mixer::compensation::LatencyCompensationState;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
 
@@ -51,17 +51,17 @@ fn setup_latencies(
     key_frames: usize,
     prefix_frames: usize,
 ) -> (Run, AudioMixer, AudioEffect) {
-    let mut config = AudioConfig {
+    let mut config = AudioMixerSettings {
         buffer_size: 64,
         physical_voices: 4,
         virtual_voices: 4,
         buses: vec![
-            BusConfig {
+            AudioBusConfig {
                 name: "Program".into(),
                 id: Some(41),
                 ..Default::default()
             },
-            BusConfig {
+            AudioBusConfig {
                 name: "Key".into(),
                 id: Some(9),
                 effects: if key_frames == 0 {

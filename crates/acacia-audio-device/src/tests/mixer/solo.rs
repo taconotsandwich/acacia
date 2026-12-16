@@ -3,9 +3,9 @@ use acacia_audio_clock::SendTap;
 use acacia_audio_core::RenderLimits;
 use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_mixer::command::VoiceStart;
-use acacia_audio_mixer::config::BusConfig;
-use acacia_audio_mixer::config::SendConfig;
-use acacia_audio_mixer::config::SidechainConfig;
+use acacia_audio_mixer::config::AudioBusConfig;
+use acacia_audio_mixer::config::AudioSendConfig;
+use acacia_audio_mixer::config::AudioSidechainConfig;
 use acacia_audio_mixer::mixer::compensation::LatencyCompensationInternal;
 #[cfg(test)]
 use acacia_audio_mixer::mixer::state::MixerEngine;
@@ -50,13 +50,13 @@ fn render(engine: &mut MixerEngine, expected: f32) {
 fn additive_solo_keeps_subtrees_sends_and_return_inputs_without_leaking_shared_parent_inputs() {
     let mut config = config(vec![bus("A"), bus("A/Child"), bus("B"), bus("Return")]);
     config.sends = vec![
-        SendConfig {
+        AudioSendConfig {
             source: "A/Child".into(),
             target: "Return".into(),
             level: 0.5,
             tap: SendTap::PreFader,
         },
-        SendConfig {
+        AudioSendConfig {
             source: "B".into(),
             target: "Return".into(),
             level: 0.25,
@@ -149,8 +149,8 @@ fn voice_sends_keep_selected_returns_and_live_changes_rebuild_the_solo_paths() {
 #[test]
 fn unsoloed_sidechain_keys_keep_processing_and_solo_does_not_pause_sources() {
     let config = config(vec![
-        BusConfig {
-            sidechain: Some(SidechainConfig {
+        AudioBusConfig {
+            sidechain: Some(AudioSidechainConfig {
                 key_bus: "Key".into(),
                 threshold_db: -20.0,
                 ratio: 2.0,
@@ -173,7 +173,7 @@ fn unsoloed_sidechain_keys_keep_processing_and_solo_does_not_pause_sources() {
 fn solo_uses_layout_indices_for_sparse_ids_and_the_last_supported_bus() {
     let config = config(
         (0..63)
-            .map(|index| BusConfig {
+            .map(|index| AudioBusConfig {
                 id: Some(1000 + index),
                 ..bus(&format!("Bus{index}"))
             })

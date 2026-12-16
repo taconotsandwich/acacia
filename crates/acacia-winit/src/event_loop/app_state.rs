@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 #[cfg(target_arch = "wasm32")]
 use std::{cell::Cell, rc::Rc};
 
-use acacia_app::{ApplicationFocus, FrameDemand, FrameExecution, PlayerConfig};
+use acacia_app::{ApplicationFocus, FrameDemand, FrameExecution, PlayerSettings};
 use acacia_ecs::World;
 #[cfg(target_arch = "wasm32")]
 use acacia_gpu::surface::Surface;
@@ -126,10 +126,10 @@ impl AcaciaApp {
         }
     }
 
-    pub(super) fn player_config(&self) -> PlayerConfig {
+    pub(super) fn player_config(&self) -> PlayerSettings {
         self.app
             .world
-            .get_resource::<PlayerConfig>()
+            .get_resource::<PlayerSettings>()
             .map(|config| config.clone())
             .unwrap_or_default()
     }

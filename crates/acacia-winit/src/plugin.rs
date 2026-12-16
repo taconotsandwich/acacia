@@ -1,5 +1,5 @@
 use acacia_app::plugin::Plugin;
-use acacia_app::{App, PlayerConfig, Time};
+use acacia_app::{App, PlayerSettings, Time};
 use acacia_window::{
     CurrentRenderWindow, WindowAccessibility, WindowCommands, WindowDescriptor, WindowEvents, WindowInputFrames,
     WindowState, WindowTheme, Windows,
@@ -14,13 +14,13 @@ pub struct WinitPlugin;
 
 impl Plugin for WinitPlugin {
     fn build(&self, app: &mut App) {
-        if app.world.get_resource::<PlayerConfig>().is_none() {
-            app.add_resource(PlayerConfig::default());
+        if app.world.get_resource::<PlayerSettings>().is_none() {
+            app.add_resource(PlayerSettings::default());
         }
         if app.world.get_resource::<Time>().is_none() {
             app.add_resource(Time::new());
         }
-        let config = app.world.resource::<PlayerConfig>().clone();
+        let config = app.world.resource::<PlayerSettings>().clone();
         app.add_resource(crate::pointer::capabilities());
         let primary_state = WindowState::from_descriptor(&WindowDescriptor {
             title: "Acacia".to_string(),

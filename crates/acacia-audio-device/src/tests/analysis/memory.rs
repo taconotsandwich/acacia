@@ -3,7 +3,7 @@ use acacia_audio_analysis::{
     AudioAnalyzer, EnvelopeAnalyzer, EnvelopeOptions, EnvelopeShared, LoudnessAnalyzer, LoudnessShared,
 };
 use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory, BusId, SpeakerLayout};
-use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig};
+use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings};
 use std::sync::Arc;
 
 enum Reading {
@@ -70,7 +70,7 @@ fn running(mixer: &AudioMixer, loudness: bool) -> bool {
 fn fixed_tap_admission_and_replacement_roll_back_without_disturbing_the_live_tap() {
     for loudness in [false, true] {
         for category in [None, Some(AudioMemoryCategory::Analysis)] {
-            let config = AudioConfig::default();
+            let config = AudioMixerSettings::default();
             let (sender, receiver) = crossbeam_channel::bounded(1);
             let state = AudioState::new(sender.clone(), &config);
             let mut mixer = AudioMixer::new(state.mixer_parts(), &config).unwrap();

@@ -15,10 +15,10 @@ use acacia_audio_midi::file::MidiFileOptions;
 use acacia_audio_midi::file::MidiFileTimeline;
 use acacia_audio_midi::message::MidiMessage;
 use acacia_audio_mixer::mixer::state::MixerEngine;
-use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::AudioPlayOptions};
+use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings, state::options::AudioPlayOptions};
 
 fn controls() -> (AudioState, MixerEngine, crossbeam_channel::Receiver<AudioCommand>) {
-    let config = AudioConfig {
+    let config = AudioMixerSettings {
         mix_layout: Some(acacia_audio_core::SpeakerLayout::mono()),
         buffer_size: 32,
         ..Default::default()

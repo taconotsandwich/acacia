@@ -5,16 +5,16 @@
 use super::*;
 use crate::fixture::MixerFixture;
 use acacia_audio_effects::effects::AudioEffectConfig;
-use acacia_audio_mixer::config::BusConfig;
+use acacia_audio_mixer::config::AudioBusConfig;
 use acacia_audio_source_graph::MixerHost;
 use acacia_core::AssetId;
 
 const RATE: u32 = 48_000;
 
 fn controls(effects: Vec<AudioEffectConfig>) -> (AudioMixer<MixerHost>, crossbeam_channel::Receiver<AudioCommand>) {
-    let config = AudioConfig {
+    let config = AudioMixerSettings {
         sample_rate: RATE,
-        buses: vec![BusConfig {
+        buses: vec![AudioBusConfig {
             name: "dry".into(),
             effects,
             ..Default::default()

@@ -3,7 +3,7 @@ use acacia_audio_clock::SendTap;
 
 use acacia_audio_core::{AudioError, BusId, channels::SpeakerLayout, clip::AudioClip};
 use acacia_audio_effects::effects::AudioEffectConfig;
-use acacia_audio_mixer::{config::AudioConfig, state::options::AudioPlayOptions};
+use acacia_audio_mixer::{config::AudioMixerSettings, state::options::AudioPlayOptions};
 use acacia_audio_voice::{
     voice::modulation::LfoWaveform, voice::modulation::Modulator, voice::preset::AudioPreset,
     voice::preset::EffectPreset, voice::routing::VoiceSend,
@@ -32,7 +32,7 @@ fn clip() -> AudioClip {
 
 #[test]
 fn presets_start_modulation_in_the_play_command_and_restart_or_clear_it_atomically() {
-    let config = AudioConfig {
+    let config = AudioMixerSettings {
         mix_layout: Some(acacia_audio_core::SpeakerLayout::mono()),
         sample_rate: 1000,
         ..Default::default()
@@ -141,7 +141,7 @@ fn presets_start_modulation_in_the_play_command_and_restart_or_clear_it_atomical
 
 #[test]
 fn playback_presets_are_installed_before_the_first_sample_and_replace_atomically() {
-    let config = AudioConfig {
+    let config = AudioMixerSettings {
         mix_layout: Some(acacia_audio_core::SpeakerLayout::mono()),
         sample_rate: 1_000,
         ..Default::default()
@@ -208,7 +208,7 @@ fn playback_presets_are_installed_before_the_first_sample_and_replace_atomically
 #[test]
 fn rejected_presets_leave_playback_and_effect_handles_untouched() {
     let (tx, rx) = crossbeam_channel::bounded(8);
-    let mut audio = AudioState::new(tx, &AudioConfig::default());
+    let mut audio = AudioState::new(tx, &AudioMixerSettings::default());
     let voice = audio
         .play(
             &clip(),
@@ -271,7 +271,7 @@ mod loading;
 fn serialized_presets_create_independently_controlled_effect_chains() {
     let serialized = serde_json::to_string(&preset(-6.0206)).unwrap();
     let restored: AudioPreset = serde_json::from_str(&serialized).unwrap();
-    let config = AudioConfig {
+    let config = AudioMixerSettings {
         sample_rate: 1_000,
         mix_layout: Some(SpeakerLayout::mono()),
         ..Default::default()

@@ -1,12 +1,12 @@
 use acacia_audio_clock::AudioClock;
 use acacia_audio_device::{AudioMixer, AudioState};
-use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig};
+use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings};
 use acacia_ecs::World;
 use acacia_ffi_abi::Out;
 use acacia_scripting_core::StatusCode;
 use crossbeam_channel::Receiver;
 
-fn world_with_audio_state(config: &AudioConfig) -> (World, Receiver<AudioCommand>) {
+fn world_with_audio_state(config: &AudioMixerSettings) -> (World, Receiver<AudioCommand>) {
     let mut world = World::new();
     let (tx, rx) = crossbeam_channel::bounded(config.command_queue_capacity);
     world.insert_resource(AudioState::new(tx, config));
@@ -14,11 +14,11 @@ fn world_with_audio_state(config: &AudioConfig) -> (World, Receiver<AudioCommand
 }
 
 pub fn voice_world() -> (World, Receiver<AudioCommand>) {
-    world_with_audio_state(&AudioConfig::default())
+    world_with_audio_state(&AudioMixerSettings::default())
 }
 
 pub fn mixer_world() -> (World, Receiver<AudioCommand>) {
-    let config = AudioConfig::default();
+    let config = AudioMixerSettings::default();
     let (mut world, rx) = world_with_audio_state(&config);
     let mixer = AudioMixer::new(world.resource::<AudioState>().mixer_parts(), &config).unwrap();
     world.insert_resource(mixer);
@@ -26,13 +26,13 @@ pub fn mixer_world() -> (World, Receiver<AudioCommand>) {
 }
 
 pub fn audio_world_with_queue_capacity(capacity: usize) -> (World, Receiver<AudioCommand>) {
-    audio_world_with_config(AudioConfig {
+    audio_world_with_config(AudioMixerSettings {
         command_queue_capacity: capacity,
-        ..AudioConfig::default()
+        ..AudioMixerSettings::default()
     })
 }
 
-pub fn audio_world_with_config(config: AudioConfig) -> (World, Receiver<AudioCommand>) {
+pub fn audio_world_with_config(config: AudioMixerSettings) -> (World, Receiver<AudioCommand>) {
     let (mut world, rx) = world_with_audio_state(&config);
     let mixer = AudioMixer::new(world.resource::<AudioState>().mixer_parts(), &config).unwrap();
     world.insert_resource(mixer);

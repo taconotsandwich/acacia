@@ -6,7 +6,7 @@ use acacia_audio_clock::clock::automation::AutomationPoint;
 use acacia_audio_clock::clock::automation::ClockAutomationTarget;
 use acacia_audio_core::BusId;
 use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory};
-use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_benchmark_support::counting_alloc::{MemoryOperations, measure_memory_operations};
 
 fn point(sample: u64, value: f32) -> AutomationPoint {
@@ -90,7 +90,7 @@ fn automation_edits_admit_exact_storage_without_temporary_vectors() {
 
 #[test]
 fn refused_automation_edits_keep_the_live_handle_and_cancel_reclaims_off_thread() {
-    let config = AudioConfig::default();
+    let config = AudioMixerSettings::default();
     let (sender, receiver) = crossbeam_channel::bounded(16);
     let audio = AudioState::new(sender, &config);
     let mut mixer = AudioMixer::new(audio.mixer_parts(), &config).unwrap();

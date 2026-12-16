@@ -32,7 +32,7 @@ impl SecondaryOutputRow {
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
-pub struct MasterConfig {
+pub struct AudioMasterConfig {
     pub volume_db: f32,
     pub effects: Vec<AudioEffectConfig>,
     /// The bus's HDR window, in force from the first sample.
@@ -42,14 +42,14 @@ pub struct MasterConfig {
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
-pub struct BusConfig {
+pub struct AudioBusConfig {
     pub name: String,
     pub id: Option<u32>,
     pub parent: Option<String>,
     pub volume_db: f32,
     pub vca: Option<String>,
     pub effects: Vec<AudioEffectConfig>,
-    pub sidechain: Option<SidechainConfig>,
+    pub sidechain: Option<AudioSidechainConfig>,
     /// The bus's HDR window, in force from the first sample.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub hdr: Option<HdrConfig>,
@@ -59,7 +59,7 @@ pub struct BusConfig {
 /// bus cannot come to name another one.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
-pub struct RetiredBusConfig {
+pub struct AudioRetiredBusConfig {
     pub id: u32,
     pub name: Option<String>,
     /// The bus that took over the role of the removed one.
@@ -68,13 +68,13 @@ pub struct RetiredBusConfig {
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
-pub struct VcaConfig {
+pub struct AudioVcaConfig {
     pub name: String,
     pub volume_db: f32,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct SendConfig {
+pub struct AudioSendConfig {
     pub source: String,
     pub target: String,
     pub level: f32,
@@ -84,7 +84,7 @@ pub struct SendConfig {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
-pub struct SidechainConfig {
+pub struct AudioSidechainConfig {
     pub key_bus: String,
     pub threshold_db: f32,
     pub ratio: f32,
@@ -92,7 +92,7 @@ pub struct SidechainConfig {
     pub release_ms: f32,
 }
 
-impl Default for SidechainConfig {
+impl Default for AudioSidechainConfig {
     fn default() -> Self {
         Self {
             key_bus: String::new(),

@@ -586,7 +586,10 @@ fn create_project_package_driven(
     }
 
     if has_physics3d_settings {
-        std::fs::write(project_dir.join("settings/project/physics.acaciadata"), DEFAULT_PHYSICS)?;
+        std::fs::write(
+            project_dir.join("settings/project/physics3d.acaciadata"),
+            DEFAULT_PHYSICS3D,
+        )?;
     }
     if has_physics2d_settings {
         std::fs::write(

@@ -8,7 +8,7 @@ fn shared_layout_admits_before_cloning_and_remains_charged_until_final_release()
         SpeakerLayout::discrete(64).unwrap(),
         SpeakerLayout::new(vec![Speaker::TopFrontRight, Speaker::FrontLeft, Speaker::LowFrequency]).unwrap(),
     ] {
-        let config = AudioConfig {
+        let config = AudioMixerSettings {
             mix_layout: Some(layout),
             ..Default::default()
         };
@@ -62,7 +62,7 @@ fn generated_layout_admission_and_invalid_shapes_allocate_nothing_on_refusal() {
         assert_eq!((operations.allocations, operations.deallocations), (0, 0));
     }
     memory.set_limit(None, u64::MAX).unwrap();
-    let prepared = PreparedLayout::from_config(&AudioConfig::default(), &memory).unwrap();
+    let prepared = PreparedLayout::from_config(&AudioMixerSettings::default(), &memory).unwrap();
     assert_eq!(prepared.layout(), &SpeakerLayout::stereo());
     drop(prepared);
     assert_eq!(memory.usage(None).reserved_bytes, 0);

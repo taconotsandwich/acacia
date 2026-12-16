@@ -1,7 +1,8 @@
 //! Concurrency groups: what a plan writes, how a group reads, and what conflicts.
 
 use acacia_audio::{
-    AudioConfig, AudioEvent, ConcurrencyDucking, ConcurrencyRule, ConcurrencySettings, DuckingMode, Fade, FadeShape,
+    AudioEvent, AudioMixerSettings, ConcurrencyDucking, ConcurrencyRule, ConcurrencySettings, DuckingMode, Fade,
+    FadeShape,
 };
 use acacia_audio_mixer::config::ConcurrencyGroupConfig;
 
@@ -185,7 +186,7 @@ fn joining(groups: &[&str], max_instances: u8) -> AudioEvent {
 }
 
 fn problems(settings: ConcurrencySettings, events: &[AudioEvent]) -> Vec<String> {
-    let config = AudioConfig {
+    let config = AudioMixerSettings {
         concurrency: vec![group(settings)],
         virtual_voices: 8,
         ..Default::default()

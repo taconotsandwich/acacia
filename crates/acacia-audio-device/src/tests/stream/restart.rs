@@ -2,7 +2,7 @@ use crate::{AudioState, source_graph::SourceGraphDefinition, source_graph::Sourc
 use acacia_audio_clock::Fade;
 use acacia_audio_codec::stream::buffers::StreamBufferOptions;
 use acacia_audio_core::{AudioError, clip::AudioClip, clip::AudioClipData};
-use acacia_audio_mixer::{config::AudioConfig, state::options::AudioPlayOptions};
+use acacia_audio_mixer::{config::AudioMixerSettings, state::options::AudioPlayOptions};
 use acacia_audio_source_graph::{GraphPin, GraphReplacementState, SourceGraphOptions};
 use acacia_audio_voice::stream::restart::GraphStream;
 use acacia_audio_voice::stream::restart::GraphStreamContext;
@@ -252,7 +252,7 @@ fn graph_stream_nodes_share_the_global_stream_limit_and_drop_without_callback_de
             |_| Some(Arc::new(clip.clone())),
         )
         .unwrap();
-    let config = AudioConfig {
+    let config = AudioMixerSettings {
         mix_layout: Some(acacia_audio_core::SpeakerLayout::mono()),
         max_stream_voices: 1,
         stream_ring_ms: 100,
@@ -403,7 +403,7 @@ fn full_stream_pool_rejects_graph_replacement_without_stopping_the_original() {
             |_| Some(Arc::new(clip.clone())),
         )
         .unwrap();
-    let config = AudioConfig {
+    let config = AudioMixerSettings {
         mix_layout: Some(acacia_audio_core::SpeakerLayout::mono()),
         max_stream_voices: 1,
         stream_ring_ms: 100,

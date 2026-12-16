@@ -65,7 +65,7 @@ fn source_lists_admit_growth_atomically_and_release_empty_storage() {
 #[test]
 fn placement_refusal_preserves_attachment_and_submits_no_command() {
     let (tx, rx) = crossbeam_channel::bounded(16);
-    let mut state = AudioState::new(tx, &acacia_audio_mixer::config::AudioConfig::default());
+    let mut state = AudioState::new(tx, &acacia_audio_mixer::config::AudioMixerSettings::default());
     let clip = acacia_audio_core::AudioClip::buffered(std::sync::Arc::from([0.25; 480]), 48_000, 1, 480, 0.01);
     let voice = state
         .play(&clip, &acacia_audio_mixer::state::options::AudioPlayOptions::default())
@@ -104,7 +104,7 @@ fn placement_refusal_preserves_attachment_and_submits_no_command() {
 #[test]
 fn stopping_a_source_reports_whether_every_attached_voice_stopped() {
     let (tx, rx) = crossbeam_channel::bounded(2);
-    let mut state = AudioState::new(tx, &acacia_audio_mixer::config::AudioConfig::default());
+    let mut state = AudioState::new(tx, &acacia_audio_mixer::config::AudioMixerSettings::default());
     let clip = acacia_audio_core::AudioClip::buffered(std::sync::Arc::from([0.25; 480]), 48_000, 1, 480, 0.01);
     let options = acacia_audio_mixer::state::options::AudioPlayOptions {
         placement: Some(acacia_audio_mixer::state::options::AudioPlacement::Attached3D(
@@ -138,7 +138,7 @@ fn source_admission_covers_single_grouped_and_transition_starts() {
             _ => 17,
         };
         let (tx, rx) = crossbeam_channel::bounded(1);
-        let mut state = AudioState::new(tx, &acacia_audio_mixer::config::AudioConfig::default());
+        let mut state = AudioState::new(tx, &acacia_audio_mixer::config::AudioMixerSettings::default());
         let clip = acacia_audio_core::AudioClip::buffered(std::sync::Arc::from([0.25; 480]), 48_000, 1, 480, 0.01);
         state.banks().admit([&clip]).unwrap();
         let layers: Vec<_> = (0..count)

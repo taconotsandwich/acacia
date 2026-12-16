@@ -7,7 +7,7 @@ use acacia_audio_analysis::EnvelopeOptions;
 use acacia_audio_core::clip::AudioClipData;
 use acacia_audio_core::{AudioMemory, AudioMemoryCategory};
 use acacia_audio_effects::effects::AudioEffectParameterValue;
-use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_audio_pcm::recording::AudioRecordingOptions;
 
@@ -63,7 +63,7 @@ fn replay_effect_data_updates_admit_to_the_replay_owner_before_dispatch() {
 
 fn captured_envelope(initial: bool) -> (AudioCommandCaptureLog, Vec<f32>) {
     let mut run = Run::new();
-    let mut control = AudioMixer::new(run.audio.mixer_parts(), &AudioConfig::default()).unwrap();
+    let mut control = AudioMixer::new(run.audio.mixer_parts(), &AudioMixerSettings::default()).unwrap();
     if initial {
         control.start_envelope(BusId(0), &EnvelopeOptions::default()).unwrap();
         run.render(64);
@@ -160,7 +160,7 @@ fn replay_late_analyzer_admission_failure_stops_rendering_without_leaking_its_bu
 #[test]
 fn replay_recording_exports_keep_the_original_budget_until_the_clip_is_released() {
     let mut run = Run::new();
-    let mut control = AudioMixer::new(run.audio.mixer_parts(), &AudioConfig::default()).unwrap();
+    let mut control = AudioMixer::new(run.audio.mixer_parts(), &AudioMixerSettings::default()).unwrap();
     let capture = run.audio.capture_commands(Default::default()).unwrap();
     let recording = control
         .start_recording(BusId(0), AudioRecordingOptions { max_frames: 16 })

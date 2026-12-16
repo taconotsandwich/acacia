@@ -8,7 +8,7 @@ use acacia_audio_event_model::AudioEvent;
 use acacia_audio_event_model::EventLayer;
 use acacia_audio_event_model::Instrument;
 use acacia_audio_event_model::Marker;
-use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
 
 pub(super) fn layered() -> AudioEvent {
@@ -56,7 +56,7 @@ pub(super) fn level(value: f32, voices: f32) {
 #[test]
 fn layered_seek_restarts_finished_layers_at_full_voice_capacity_and_rearms_markers() {
     let mut h = Harness::with_config(
-        AudioConfig {
+        AudioMixerSettings {
             physical_voices: 2,
             virtual_voices: 2,
             ..Default::default()
@@ -95,7 +95,7 @@ fn layered_seek_restarts_finished_layers_at_full_voice_capacity_and_rearms_marke
 #[test]
 fn failed_seek_submission_preserves_old_voices_then_retries_as_one_transition() {
     let mut h = Harness::with_config(
-        AudioConfig {
+        AudioMixerSettings {
             physical_voices: 2,
             virtual_voices: 2,
             ..Default::default()
@@ -190,7 +190,7 @@ fn queued_seek_can_be_superseded_paused_edited_and_stopped() {
 #[test]
 fn pending_transitions_retire_with_scheduled_voices_even_when_reclaims_are_full() {
     let mut h = Harness::with_config(
-        AudioConfig {
+        AudioMixerSettings {
             physical_voices: 4,
             virtual_voices: 8,
             ..Default::default()

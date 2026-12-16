@@ -1,11 +1,11 @@
 use acacia_audio_device::{AudioMixer, AudioState};
-use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_benchmark_support::AudioPluginFixture;
 
 #[test]
 fn inspection_of_loaded_plugin_does_not_retain_library_leases() {
     let fixture = AudioPluginFixture::new(0);
-    let config = AudioConfig::default();
+    let config = AudioMixerSettings::default();
     let (sender, _receiver) = crossbeam_channel::bounded(32);
     let mut audio = AudioState::new(sender, &config);
     let mixer = AudioMixer::new(audio.mixer_parts(), &config).unwrap();

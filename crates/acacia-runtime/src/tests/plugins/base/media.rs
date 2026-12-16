@@ -2,7 +2,7 @@ use std::sync::{Arc, Mutex};
 
 use acacia_app::{App, MinimalPlugins};
 use acacia_audio::{
-    AudioClip, AudioConfig, AudioMixer, AudioOutputMode, AudioPlayOptions, AudioState, EnvelopeOptions,
+    AudioClip, AudioMixer, AudioMixerSettings, AudioOutputMode, AudioPlayOptions, AudioState, EnvelopeOptions,
 };
 use acacia_input::control_path::DeviceId;
 use acacia_input::provider::{DeviceInfo, RawInputEvent};
@@ -87,7 +87,7 @@ fn boot() -> (App, FakePad) {
     let mut app = App::new();
     app.add_plugins(MinimalPlugins);
     add_platform_plugins_before_gpu(&mut app, &config);
-    app.world.resource_mut::<AudioConfig>().output_mode = AudioOutputMode::Manual;
+    app.world.resource_mut::<AudioMixerSettings>().output_mode = AudioOutputMode::Manual;
     start_audio_output(&mut app, &config);
     let pad = FakePad::new();
     app.world

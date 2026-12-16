@@ -1,4 +1,4 @@
-use crate::config::AudioConfig;
+use crate::config::AudioMixerSettings;
 use crate::mixer::MixerEngine;
 use crate::mixer::state::MixerEngineInternal;
 use crate::{AudioCommand, VoiceStart};
@@ -17,7 +17,7 @@ const FRAMES: usize = 256;
 #[test]
 fn a_steady_stretched_block_publishes_its_progress_as_one_span() {
     let memory = AudioMemory::default();
-    let mut engine = MixerEngine::new_from_config(&AudioConfig {
+    let mut engine = MixerEngine::new_from_config(&AudioMixerSettings {
         buffer_size: FRAMES as u32,
         ..Default::default()
     });

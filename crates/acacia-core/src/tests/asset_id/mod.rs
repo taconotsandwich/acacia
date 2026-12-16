@@ -22,7 +22,7 @@ fn from_stable_name_matches_managed_derivation() {
 fn from_stable_name_is_deterministic_and_distinct() {
     let a = AssetId::from_stable_name("settings://render_pipeline");
     let b = AssetId::from_stable_name("settings://render_pipeline");
-    let c = AssetId::from_stable_name("settings://physics");
+    let c = AssetId::from_stable_name("settings://physics3d");
     assert_eq!(a, b);
     assert_ne!(a, c);
 }

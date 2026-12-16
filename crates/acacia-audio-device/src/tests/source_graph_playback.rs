@@ -3,7 +3,7 @@ use acacia_audio_core::{AudioError, clip::AudioClip};
 
 use crate::{AudioState, source_graph::SourceGraphDefinition, source_graph::SourceGraphNodeKind};
 use acacia_audio_mixer::mixer::state::MixerEngine;
-use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::AudioPlayOptions};
+use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings, state::options::AudioPlayOptions};
 use acacia_audio_source_graph::{GraphPin, GraphSignal, GraphValue, SourceGraphOptions};
 use acacia_audio_voice::voice::oscillator::OscillatorOptions;
 use std::sync::Arc;
@@ -90,7 +90,7 @@ fn engine() -> (AudioState, MixerEngine, crossbeam_channel::Receiver<AudioComman
 }
 
 fn engine_channels(channels: u16) -> (AudioState, MixerEngine, crossbeam_channel::Receiver<AudioCommand>) {
-    let config = AudioConfig {
+    let config = AudioMixerSettings {
         mix_layout: Some(acacia_audio_core::SpeakerLayout::for_channels(channels).unwrap()),
         buffer_size: 64,
         ..Default::default()

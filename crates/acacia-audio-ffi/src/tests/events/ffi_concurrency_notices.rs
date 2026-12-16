@@ -7,7 +7,7 @@ use acacia_audio_device::{
     AudioNotice, AudioState, ConcurrencyDecision, ConcurrencyDecisionKind, ConcurrencyPlayback, ConcurrencyReason,
     ConcurrencyScope,
 };
-use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_events::{ArenaReader, EngineEventQueue, EventId};
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use std::sync::Arc;
@@ -30,7 +30,7 @@ fn notice(index: usize) -> AudioNotice {
 #[test]
 fn concurrency_decisions_encode_inline_and_drain_through_engine_events() {
     let (sender, _receiver) = crossbeam_channel::bounded(1);
-    let mut audio = AudioState::new(sender, &AudioConfig::default());
+    let mut audio = AudioState::new(sender, &AudioMixerSettings::default());
     let shared = audio.concurrency().clone();
     let memory = audio.memory();
     let baseline = memory.usage(None).reserved_bytes;

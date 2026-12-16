@@ -1,7 +1,7 @@
 use super::*;
 use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory};
 #[cfg(test)]
-use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::mixer::MixerEngine;
 use acacia_audio_mixer::mixer::state::MixerEngineInternal;
 use acacia_audio_mixer::mixer::state::render::graph_clip::MixerGraphClip;
@@ -58,7 +58,7 @@ fn scratch_reuses_admitted_capacity_and_retains_its_original_memory_owner() {
 
 #[test]
 fn refused_mixer_growth_preserves_playback_and_success_reserves_old_new_overlap() {
-    let config = AudioConfig {
+    let config = AudioMixerSettings {
         buffer_size: 8,
         physical_voices: 1,
         virtual_voices: 4,
@@ -122,7 +122,7 @@ fn refused_mixer_growth_preserves_playback_and_success_reserves_old_new_overlap(
 
 #[test]
 fn prepared_graph_is_released_if_later_render_scratch_admission_fails() {
-    let config = AudioConfig {
+    let config = AudioMixerSettings {
         buffer_size: 8,
         physical_voices: 1,
         virtual_voices: 4,
@@ -241,7 +241,7 @@ fn buffered_graph_instantiation_preserves_budget_errors_and_owns_its_scratch() {
 fn mixer_layout_candidates_release_storage_when_later_scratch_admission_fails() {
     use acacia_audio_spatial::spatial::speaker_output::SpeakerOutput;
     let memory = AudioMemory::default();
-    let config = AudioConfig {
+    let config = AudioMixerSettings {
         buffer_size: 8,
         physical_voices: 1,
         virtual_voices: 4,
@@ -282,7 +282,7 @@ fn mixer_layout_candidates_release_storage_when_later_scratch_admission_fails() 
 
 #[test]
 fn render_resources_keep_the_old_layout_budget_after_mixer_replacement_and_drop() {
-    let config = AudioConfig {
+    let config = AudioMixerSettings {
         buffer_size: 8,
         physical_voices: 1,
         virtual_voices: 4,
@@ -307,7 +307,7 @@ fn render_resources_keep_the_old_layout_budget_after_mixer_replacement_and_drop(
 
 #[test]
 fn resource_snapshot_refusal_keeps_mixer_usable_and_clones_need_no_new_budget() {
-    let config = AudioConfig {
+    let config = AudioMixerSettings {
         buffer_size: 8,
         physical_voices: 1,
         virtual_voices: 4,

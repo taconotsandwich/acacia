@@ -3,7 +3,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use acacia_audio::{
-    AudioCommand, AudioConfig, BusId, Fade, RenderLimits, STREAMING_VOICE_LATENCY_MS, VoiceId, VoiceStart,
+    AudioCommand, AudioMixerSettings, BusId, Fade, RenderLimits, STREAMING_VOICE_LATENCY_MS, VoiceId, VoiceStart,
 };
 
 use super::{AudioDecodeStream, WorkerEvent, supported_stream_channels};
@@ -36,7 +36,7 @@ fn open_stream(clip: &Arc<VideoClip>, start: f64) -> AudioDecodeStream {
 
 fn play(stream: &mut AudioDecodeStream, voice_id: VoiceId) -> MixerEngine {
     let consumer = stream.take_consumer().expect("a primed stream has one consumer");
-    let mut mixer = MixerEngine::new_from_config(&AudioConfig::default());
+    let mut mixer = MixerEngine::new_from_config(&AudioMixerSettings::default());
     mixer
         .prepare_render(RenderLimits::new(MAX_FRAME_SAMPLES, 1), OUTPUT_SAMPLE_RATE)
         .unwrap();

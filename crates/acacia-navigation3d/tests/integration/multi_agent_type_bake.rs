@@ -4,7 +4,7 @@
 //! produce a different (smaller) polygon set.
 
 use acacia_navigation::agent_type::AgentType;
-use acacia_navigation::config::NavigationConfig;
+use acacia_navigation::settings::NavigationSettings;
 use acacia_navigation3d::NavigationWorld3D;
 use acacia_navigation3d::bake::{BakeSurface, NavMeshBakeSettings3D, NavMeshBuilder3D};
 use glam::Vec3;
@@ -88,7 +88,7 @@ fn bake_all_from_config_loads_nav_meshes_into_world() {
     let mut builder = NavMeshBuilder3D::new();
     builder.add_surface(quad_surface(20.0));
 
-    let cfg = NavigationConfig {
+    let cfg = NavigationSettings {
         agent_types: vec![
             AgentType {
                 id: 10,
@@ -107,7 +107,7 @@ fn bake_all_from_config_loads_nav_meshes_into_world() {
                 max_slope: 0.785,
             },
         ],
-        ..NavigationConfig::default()
+        ..NavigationSettings::default()
     };
 
     let mut nav = NavigationWorld3D::new();

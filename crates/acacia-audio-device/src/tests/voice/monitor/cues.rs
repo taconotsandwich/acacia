@@ -1,6 +1,6 @@
 use super::*;
 use crate::AudioState;
-use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_audio_voice::voice::monitor::VoiceMonitor;
 use acacia_audio_voice::voice::monitor::VoiceMonitorInternal;
@@ -40,7 +40,7 @@ fn clip_cues_follow_playback_and_seek_and_explicit_positions_replace_them() {
             vec![(0, 32)],
         ),
     ] {
-        let config = AudioConfig {
+        let config = AudioMixerSettings {
             mix_layout: Some(acacia_audio_core::SpeakerLayout::mono()),
             ..Default::default()
         };
@@ -123,7 +123,7 @@ fn long_clip_cues_keep_single_frame_precision_with_stream_offsets() {
 #[test]
 fn invalid_clip_cues_fail_before_consuming_voice_capacity() {
     let (sender, receiver) = crossbeam_channel::bounded(8);
-    let mut audio = AudioState::new(sender, &AudioConfig::default());
+    let mut audio = AudioState::new(sender, &AudioMixerSettings::default());
     let mut clip = clip();
     Arc::make_mut(&mut clip.metadata).cues[0].frame = 1025;
     assert!(audio.play(&clip, &AudioPlayOptions::default()).is_err());

@@ -3,7 +3,7 @@
 use std::fmt;
 
 use acacia_app::{SettingsDecodeError, SettingsError, SettingsProvider};
-use acacia_audio::{AudioConfig, AudioEvent, AudioStateGroup};
+use acacia_audio::{AudioEvent, AudioMixerSettings, AudioStateGroup};
 use acacia_editor_rs::{EditorContext, EditorContextError};
 
 use crate::document::{DocumentError, DocumentSession, MIXER_SETTINGS_PATH, host};
@@ -78,9 +78,9 @@ pub const MIXER_CATEGORY: &str = "audio_mixer";
 
 /// The mixer `text` declares. A missing file reads as an empty text, and means
 /// the engine's default mixer.
-pub fn load_mixer(text: &str) -> Result<AudioConfig, CatalogError> {
+pub fn load_mixer(text: &str) -> Result<AudioMixerSettings, CatalogError> {
     let table = acacia_app::decode_authored_settings_table(text.as_bytes())?;
-    Ok(AudioConfig::from_settings_table(&table)?)
+    Ok(AudioMixerSettings::from_settings_table(&table)?)
 }
 
 /// Events, each with the path of its document.
@@ -93,7 +93,7 @@ pub struct ProjectDocuments {
     /// Each state group with its path.
     pub state_groups: Vec<(String, AudioStateGroup)>,
     /// The mixer settings, or their defaults while there is no file.
-    pub mixer: AudioConfig,
+    pub mixer: AudioMixerSettings,
     /// What could not be read, as a line naming the document and why.
     pub unreadable: Vec<String>,
 }
@@ -137,15 +137,15 @@ pub fn project_events() -> Result<(PathedEvents, Vec<String>), CatalogError> {
 }
 
 /// The project's mixer settings, or their defaults while there is no file.
-pub fn project_mixer() -> Result<AudioConfig, CatalogError> {
+pub fn project_mixer() -> Result<AudioMixerSettings, CatalogError> {
     let context = EditorContext::current()?;
     let root = context.project_root().ok_or(CatalogError::NoProjectOpen)?;
     match std::fs::read(root.join(MIXER_SETTINGS_PATH)) {
         Ok(bytes) => {
             let table = acacia_app::decode_authored_settings_table(&bytes)?;
-            Ok(AudioConfig::from_settings_table(&table)?)
+            Ok(AudioMixerSettings::from_settings_table(&table)?)
         }
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(AudioConfig::default()),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(AudioMixerSettings::default()),
         Err(source) => Err(CatalogError::Io {
             path: MIXER_SETTINGS_PATH.into(),
             source,

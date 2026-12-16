@@ -13,13 +13,7 @@ pub fn input_suspended() -> bool {
 pub fn output_mode() -> i32 {
     SESSION.with_borrow(|slot| {
         slot.as_ref()
-            .and_then(|session| {
-                session
-                    .app
-                    .world
-                    .resource::<acacia_audio::AudioState>()
-                    .output_mode()
-            })
+            .and_then(|session| session.app.world.resource::<acacia_audio::AudioState>().output_mode())
             .map_or(-1, |mode| mode as i32)
     })
 }
@@ -39,8 +33,7 @@ pub fn output_mode_pending() -> bool {
 
 #[wasm_bindgen]
 pub fn set_output_mode(mode: u8) -> Result<(), JsValue> {
-    let mode = acacia_audio::AudioOutputMode::try_from(mode)
-        .map_err(|error| JsValue::from_str(&error.to_string()))?;
+    let mode = acacia_audio::AudioOutputMode::try_from(mode).map_err(|error| JsValue::from_str(&error.to_string()))?;
     SESSION.with_borrow_mut(|slot| {
         slot.as_mut()
             .ok_or_else(|| JsValue::from_str("no session"))?

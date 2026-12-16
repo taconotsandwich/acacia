@@ -3,7 +3,7 @@ use acacia_audio_core::AudioMemory;
 use acacia_audio_device::AudioState;
 use acacia_audio_device::command_capture::AudioCommandReplay;
 use acacia_audio_event_model::Instrument;
-use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::event::automation::Automation;
 use acacia_audio_mixer::event::automation::AutomationTarget;
 use acacia_audio_mixer::event::parameter::ParameterFlags;
@@ -279,10 +279,10 @@ fn nested_inheritance_leaves_a_child_owner_parameter_alone() {
 fn a_frame_applies_the_owner_value_its_own_sync_tick_advanced() {
     let mut app = App::new();
     app.add_plugin(AssetLoaderPlugin);
-    app.add_resource(AudioConfig {
+    app.add_resource(AudioMixerSettings {
         sample_rate: 48_000,
         buffer_size: 256,
-        ..AudioConfig::default()
+        ..AudioMixerSettings::default()
     });
     app.add_plugin(AudioPlugin::without_output());
     let events = AudioEvents::new(&app.world.resource::<AudioState>(), 8, 7).unwrap();

@@ -8,7 +8,7 @@ use acacia_audio_analysis::{
 };
 use acacia_audio_capture_api::AudioCheckpointStatus;
 use acacia_audio_capture_api::AudioCommandCaptureOptions;
-use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::event::TransitionLatePolicy;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
 
@@ -50,7 +50,7 @@ impl Measurements {
 }
 
 fn install(run: &Run) -> AudioMixer {
-    let config = AudioConfig {
+    let config = AudioMixerSettings {
         buffer_size: 64,
         physical_voices: 4,
         virtual_voices: 4,

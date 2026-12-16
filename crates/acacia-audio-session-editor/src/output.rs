@@ -6,8 +6,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use acacia_app::App;
 use acacia_audio::{
-    AudioBackend, AudioBankId, AudioBankLoadOptions, AudioClip, AudioClipLoadType, AudioCodec, AudioConfig, AudioError,
-    AudioOutputMode, AudioPlugin, AudioState, switch_audio_output_mode,
+    AudioBackend, AudioBankId, AudioBankLoadOptions, AudioClip, AudioClipLoadType, AudioCodec, AudioError,
+    AudioMixerSettings, AudioOutputMode, AudioPlugin, AudioState, switch_audio_output_mode,
 };
 use acacia_audio_codec::stream::source::StreamSource;
 use acacia_editor_protocol::routes::api;
@@ -72,7 +72,7 @@ pub enum PreviewOutput {
 
 impl PreviewOutput {
     /// An engine with the mixer of `config`, holding no device yet.
-    pub fn engine(self, config: AudioConfig) -> App {
+    pub fn engine(self, config: AudioMixerSettings) -> App {
         let output_backend = (self == Self::Unavailable).then_some(if cfg!(target_os = "windows") {
             AudioBackend::CoreAudio
         } else {
@@ -80,7 +80,7 @@ impl PreviewOutput {
         });
         let mut app = App::new();
         app.add_plugin(AssetLoaderPlugin);
-        app.add_resource(AudioConfig {
+        app.add_resource(AudioMixerSettings {
             output_backend,
             ..config
         });

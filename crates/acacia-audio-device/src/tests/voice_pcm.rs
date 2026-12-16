@@ -5,7 +5,7 @@ use acacia_audio_core::{
 };
 
 use acacia_audio_effects::effects::AudioEffectConfig;
-use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::AudioPlayOptions};
+use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings, state::options::AudioPlayOptions};
 use acacia_audio_pcm::AudioPcmOptions;
 use acacia_audio_pcm::recording::AudioRecordingOptions;
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
@@ -25,7 +25,7 @@ fn voice_and_bus_takes_preserve_the_mix_layout_and_channel_order() {
         SpeakerLayout::discrete(64).unwrap(),
     ] {
         let channels = layout.channels();
-        let config = AudioConfig {
+        let config = AudioMixerSettings {
             buffer_size: 8,
             mix_layout: Some(layout.clone()),
             ..Default::default()
@@ -65,7 +65,7 @@ fn voice_and_bus_takes_preserve_the_mix_layout_and_channel_order() {
 }
 impl Harness {
     fn new() -> Self {
-        let config = AudioConfig {
+        let config = AudioMixerSettings {
             sample_rate: 1000,
             buffer_size: 4,
             ..Default::default()
@@ -117,7 +117,7 @@ fn voice_and_bus_recordings_share_tap_slots_and_keep_their_distinct_mix_points()
             ..Default::default()
         },
     );
-    let config = AudioConfig {
+    let config = AudioMixerSettings {
         sample_rate: 1000,
         buffer_size: 4,
         ..Default::default()

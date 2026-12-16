@@ -3,7 +3,7 @@ use acacia_audio_core::{AmbisonicFormat, AudioClip};
 use acacia_audio_device::AudioSourceDomain;
 use acacia_audio_device::AudioState;
 use acacia_audio_device::state::AudioSourceVelocityCache;
-use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::{state::options::AudioPlacement, state::options::AudioPlayOptions};
 use acacia_audio_spatial::{AmbisonicOptions, AmbisonicSpace};
 use glam::{Quat, Vec3};
@@ -11,7 +11,7 @@ use glam::{Quat, Vec3};
 fn scene() -> (App, Entity, AudioClip) {
     let mut app = App::new();
     app.add_plugin(AssetLoaderPlugin);
-    app.add_resource(AudioConfig {
+    app.add_resource(AudioMixerSettings {
         buffer_size: 32,
         ..Default::default()
     });
@@ -184,7 +184,7 @@ fn listener_relative_ambisonic_playback_ignores_the_attached_entity_orientation(
 #[test]
 fn source_rotation_queue_retries_publish_the_latest_observation() {
     let (tx, rx) = crossbeam_channel::bounded(1);
-    let mut state = AudioState::new(tx, &AudioConfig::default());
+    let mut state = AudioState::new(tx, &AudioMixerSettings::default());
     let clip = AudioClip::buffered(vec![0.25; 128].into(), 48_000, 4, 32, 0.0);
     let entity = Entity::new(1, 0);
     let voice = state

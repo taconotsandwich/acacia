@@ -9,7 +9,7 @@ use acacia_physics_core::inspection::{PhysicsDimension, PhysicsInspectionState, 
 
 use crate::components::Collider3D as EcsCollider;
 use crate::components::{ColliderProps3D, Rigidbody3D};
-use crate::resources::{PhysicsConfig3D, PhysicsWorld3D};
+use crate::resources::{PhysicsSettings3D, PhysicsWorld3D};
 
 type SyncQuery<'w> = Query<
     'w,
@@ -69,7 +69,7 @@ type SyncQueries3D<'w> = (
 pub fn physics_sync_3d(
     queries: SyncQueries3D<'_>,
     mut physics_world: ResMut<PhysicsWorld3D>,
-    config: Res<PhysicsConfig3D>,
+    config: Res<PhysicsSettings3D>,
     inspection: Option<Res<PhysicsInspectionState>>,
 ) {
     let _phase = PhysicsPhaseGuard::begin(inspection.as_deref(), PhysicsDimension::Dim3, PhysicsPhase::Sync);

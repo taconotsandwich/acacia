@@ -1,8 +1,8 @@
 use super::*;
 use acacia_audio_clock::DspClock;
 
-fn config() -> AudioConfig {
-    AudioConfig {
+fn config() -> AudioMixerSettings {
+    AudioMixerSettings {
         buffer_size: 8,
         physical_voices: 2,
         virtual_voices: 4,

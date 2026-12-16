@@ -36,7 +36,7 @@ fn shutdown_clears_live_playback_sessions() {
 #[test]
 fn shutdown_retires_runtime_audio_when_the_queue_is_full() {
     let mut app = App::new();
-    let config = acacia_audio::AudioConfig {
+    let config = acacia_audio::AudioMixerSettings {
         command_queue_capacity: 1,
         ..Default::default()
     };
@@ -70,7 +70,7 @@ fn shutdown_retires_runtime_audio_when_the_queue_is_full() {
 #[test]
 fn shutdown_retains_direct_audio_sessions_when_the_queue_is_full() {
     let mut app = App::new();
-    let config = acacia_audio::AudioConfig {
+    let config = acacia_audio::AudioMixerSettings {
         command_queue_capacity: 1,
         ..Default::default()
     };

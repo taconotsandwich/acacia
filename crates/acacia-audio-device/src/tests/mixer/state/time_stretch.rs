@@ -1,6 +1,6 @@
 use super::*;
 #[cfg(test)]
-use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::mixer::MixerEngine;
 use acacia_audio_mixer::mixer::state::MixerEngineInternal;
 use acacia_audio_mixer::mixer::state::delivery::MixerDeliveryInternal;
@@ -46,7 +46,7 @@ fn start(options: TimeStretchOptions, monitor: &VoiceMonitor) -> VoiceStart {
 #[test]
 fn tempo_changes_duration_and_transposition_changes_pitch_in_the_mixer() {
     for (tempo, transpose, playback) in [(0.5, 12.0, 1.0), (1.5, -12.0, 1.0), (1.0, 7.0, 1.5)] {
-        let mut engine = MixerEngine::new_from_config(&AudioConfig::default());
+        let mut engine = MixerEngine::new_from_config(&AudioMixerSettings::default());
         let monitor = VoiceMonitor::new(
             &[0.0, 0.1],
             48_000,
@@ -83,7 +83,7 @@ fn tempo_changes_duration_and_transposition_changes_pitch_in_the_mixer() {
 
 #[test]
 fn loop_markers_follow_emitted_source_time_instead_of_fft_lookahead() {
-    let mut engine = MixerEngine::new_from_config(&AudioConfig::default());
+    let mut engine = MixerEngine::new_from_config(&AudioMixerSettings::default());
     let monitor = VoiceMonitor::new(
         &[0.0, 1000.0 / 48_000.0, 1500.0 / 48_000.0],
         48_000,
@@ -118,7 +118,7 @@ fn loop_markers_follow_emitted_source_time_instead_of_fft_lookahead() {
 
 #[test]
 fn seek_discards_processed_lookahead_and_rearms_source_markers() {
-    let mut engine = MixerEngine::new_from_config(&AudioConfig::default());
+    let mut engine = MixerEngine::new_from_config(&AudioMixerSettings::default());
     let monitor = VoiceMonitor::new(
         &[0.0, 10_000.0 / 48_000.0],
         48_000,
@@ -146,7 +146,7 @@ fn seek_discards_processed_lookahead_and_rearms_source_markers() {
 #[test]
 fn pcm_stream_cursor_tracks_playback_while_the_processor_reads_ahead() {
     let clip = tone(4000, 440.0);
-    let mut engine = MixerEngine::new_from_config(&AudioConfig::default());
+    let mut engine = MixerEngine::new_from_config(&AudioMixerSettings::default());
     let monitor = VoiceMonitor::new(&[], 48_000, 0.0, 0.0, &acacia_audio_core::AudioMemory::default()).unwrap();
     let (mut producer, consumer) = streaming_voice(48_000, 1).unwrap();
     let feed = consumer.monitor();
@@ -163,7 +163,7 @@ fn pcm_stream_cursor_tracks_playback_while_the_processor_reads_ahead() {
     let first = render_mono(&mut engine, 64);
     assert_eq!(feed.cursor().unwrap().consumed_frames, 32);
     assert!(feed.buffered_frames() < 4000 - 32);
-    let mut reference = MixerEngine::new_from_config(&AudioConfig::default());
+    let mut reference = MixerEngine::new_from_config(&AudioMixerSettings::default());
     play_ramp(
         &mut reference,
         &clip,
@@ -177,7 +177,7 @@ fn pcm_stream_cursor_tracks_playback_while_the_processor_reads_ahead() {
 
 #[test]
 fn a_stream_flush_discards_old_processed_pcm_and_publishes_the_new_generation() {
-    let mut engine = MixerEngine::new_from_config(&AudioConfig::default());
+    let mut engine = MixerEngine::new_from_config(&AudioMixerSettings::default());
     let (mut producer, consumer) = streaming_voice(48_000, 1).unwrap();
     let feed = consumer.monitor();
     producer.write_interleaved(&tone(4000, 220.0));
@@ -194,7 +194,7 @@ fn a_stream_flush_discards_old_processed_pcm_and_publishes_the_new_generation() 
     let clip = tone(4000, 880.0);
     producer.write_interleaved(&clip);
     producer.finish();
-    let mut reference = MixerEngine::new_from_config(&AudioConfig::default());
+    let mut reference = MixerEngine::new_from_config(&AudioMixerSettings::default());
     play_ramp(
         &mut reference,
         &clip,
@@ -207,7 +207,7 @@ fn a_stream_flush_discards_old_processed_pcm_and_publishes_the_new_generation() 
 
 #[test]
 fn live_rates_reuse_analysis_without_allocating_or_rewinding() {
-    let mut engine = MixerEngine::new_from_config(&AudioConfig::default());
+    let mut engine = MixerEngine::new_from_config(&AudioMixerSettings::default());
     let monitor = VoiceMonitor::new(&[], 48_000, 0.0, 0.0, &acacia_audio_core::AudioMemory::default()).unwrap();
     play_ramp(&mut engine, &tone(48_000, 440.0), start(options(0.7, 0.0), &monitor));
     render_mono(&mut engine, 256);
@@ -238,7 +238,7 @@ fn live_rates_reuse_analysis_without_allocating_or_rewinding() {
 fn device_delivery_publishes_only_consumed_processed_audio() {
     use acacia_audio_voice::voice::monitor::delivery::DeliveryQueue;
     use acacia_audio_voice::voice::monitor::delivery::batch::PlaybackBatch;
-    let mut engine = MixerEngine::new_from_config(&AudioConfig::default());
+    let mut engine = MixerEngine::new_from_config(&AudioMixerSettings::default());
     let delivery = DeliveryQueue::default();
     engine.defer_publications(delivery.clone());
     let monitor = VoiceMonitor::new(
@@ -282,7 +282,7 @@ fn device_delivery_publishes_only_consumed_processed_audio() {
 
 #[test]
 fn replacing_a_processed_stream_retires_its_routes_and_rebases_its_timeline() {
-    let mut engine = MixerEngine::new_from_config(&AudioConfig::default());
+    let mut engine = MixerEngine::new_from_config(&AudioMixerSettings::default());
     let monitor = VoiceMonitor::new(
         &[2_000.0 / 48_000.0],
         48_000,
@@ -319,7 +319,7 @@ fn key_off_drains_processed_loop_audio_before_its_stream_release() {
     let (mut tail, release) = ring(&clip[2000..]);
     tail.finish();
     let public_tail = release.monitor();
-    let mut engine = MixerEngine::new_from_config(&AudioConfig::default());
+    let mut engine = MixerEngine::new_from_config(&AudioMixerSettings::default());
     let monitor = VoiceMonitor::new(
         &[2000.0 / 48_000.0],
         48_000,
@@ -354,7 +354,7 @@ fn key_off_drains_processed_loop_audio_before_its_stream_release() {
 
 #[test]
 fn enabling_a_buffered_loop_after_prefetch_reached_eof_keeps_the_voice_alive() {
-    let mut engine = MixerEngine::new_from_config(&AudioConfig::default());
+    let mut engine = MixerEngine::new_from_config(&AudioMixerSettings::default());
     let monitor = VoiceMonitor::new(
         &[0.0, 250.0 / 48_000.0],
         48_000,

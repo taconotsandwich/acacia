@@ -1,5 +1,5 @@
 use acacia_app::App;
-use acacia_audio::{AudioClock, AudioConfig, AudioPlugin, AudioState};
+use acacia_audio::{AudioClock, AudioMixerSettings, AudioPlugin, AudioState};
 use acacia_audio_ffi::ffi_types::{
     FfiAudioMemoryUsage, FfiMidiFileDispatchInfo, FfiMidiFileEventInfo, FfiMidiFileInfo, FfiMidiFilePlaybackStatus,
     FfiMidiFileTimedInfo, FfiMidiFileTimelineInfo, FfiMidiFileTrackInfo,
@@ -181,7 +181,7 @@ fn peek(player: &Handle, info: &mut FfiMidiFileDispatchInfo) -> i32 {
 fn app() -> App {
     let mut app = App::new();
     app.add_plugin(AssetLoaderPlugin);
-    app.add_resource(AudioConfig::default());
+    app.add_resource(AudioMixerSettings::default());
     app.add_plugin(AudioPlugin::without_output());
     app
 }

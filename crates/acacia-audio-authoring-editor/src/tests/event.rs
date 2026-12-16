@@ -19,8 +19,8 @@ use std::sync::Arc;
 
 use acacia_app::App;
 use acacia_audio::{
-    AudioBankId, AudioBankLoadOptions, AudioClip, AudioClipLoadType, AudioCodec, AudioCommand, AudioConfig, AudioError,
-    AudioEvent, AudioEventId, AudioEvents, AudioInspection, AudioMixer, AudioPlugin, AudioState, BeatClock,
+    AudioBankId, AudioBankLoadOptions, AudioClip, AudioClipLoadType, AudioCodec, AudioCommand, AudioError, AudioEvent,
+    AudioEventId, AudioEvents, AudioInspection, AudioMixer, AudioMixerSettings, AudioPlugin, AudioState, BeatClock,
     Quantization, SnapshotData,
 };
 use acacia_audio_codec::stream::source::StreamSource;
@@ -67,7 +67,7 @@ pub(super) struct Runtime {
 
 impl Runtime {
     pub(super) fn new(seed: u64) -> Self {
-        let config = AudioConfig::default();
+        let config = AudioMixerSettings::default();
         let (sender, commands) = crossbeam_channel::bounded(1024);
         let audio = AudioState::new(sender, &config);
         let mixer = AudioMixer::new(audio.mixer_parts(), &config).unwrap();
@@ -182,7 +182,7 @@ impl Stage {
     pub(super) fn new() -> Self {
         let mut app = App::new();
         app.add_plugin(AssetLoaderPlugin);
-        app.add_resource(AudioConfig::default());
+        app.add_resource(AudioMixerSettings::default());
         app.add_plugin(AudioPlugin::without_output());
         let bank = app.world.resource::<AudioState>().banks().create("authoring").unwrap();
         Self {

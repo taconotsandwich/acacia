@@ -4,7 +4,7 @@
 use super::*;
 use crate::fixture::MixerFixture;
 use acacia_audio_clock::SendTap;
-use acacia_audio_mixer::config::BusConfig;
+use acacia_audio_mixer::config::AudioBusConfig;
 use acacia_audio_source_graph::MixerHost;
 use acacia_audio_voice::voice::modulation::{LfoWaveform, ModulationTarget, ModulatorSource};
 
@@ -16,10 +16,10 @@ struct Controls {
 }
 
 fn controls() -> Controls {
-    let config = AudioConfig {
+    let config = AudioMixerSettings {
         buses: ["Music", "Reverb"]
             .into_iter()
-            .map(|name| BusConfig {
+            .map(|name| AudioBusConfig {
                 name: name.into(),
                 ..Default::default()
             })

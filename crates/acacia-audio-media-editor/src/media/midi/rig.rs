@@ -15,7 +15,7 @@ use std::time::{Duration, Instant};
 
 use acacia_app::App;
 use acacia_audio::{
-    AudioBankLoadOptions, AudioClip, AudioClipLoadType, AudioConfig, AudioMixer, AudioPlayOptions, AudioState,
+    AudioBankLoadOptions, AudioClip, AudioClipLoadType, AudioMixer, AudioMixerSettings, AudioPlayOptions, AudioState,
     MidiBankOptions, MidiDevices, MidiFile, MidiFileOptions, MidiFileTimeline, MidiInput, MidiInputOptions,
     MidiMessage, MidiPortInfo, MidiSampleBank, MidiSamplerMonitor, MidiSamplerStatus, VoiceId, VoiceState,
 };
@@ -130,7 +130,7 @@ impl Audition {
             return Err("Add a sample first.".to_owned());
         }
         let config = if load.mixer.trim().is_empty() {
-            AudioConfig::default()
+            AudioMixerSettings::default()
         } else {
             load_mixer(&load.mixer).map_err(|error| error.to_string())?
         };

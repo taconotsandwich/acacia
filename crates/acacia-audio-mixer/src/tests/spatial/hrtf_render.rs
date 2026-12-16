@@ -1,7 +1,7 @@
 #![cfg(feature = "hrtf")]
 
 use crate::AudioCommand;
-use crate::AudioConfig;
+use crate::AudioMixerSettings;
 use crate::MixerEngine;
 use crate::VoiceStart;
 use acacia_audio_core::VoiceId;
@@ -14,7 +14,7 @@ use std::sync::Arc;
 
 #[test]
 fn hrtf_tail_survives_callback_boundaries_without_allocating() {
-    let config = AudioConfig {
+    let config = AudioMixerSettings {
         buffer_size: 8,
         spatializer: Spatializer::Hrtf,
         ..Default::default()

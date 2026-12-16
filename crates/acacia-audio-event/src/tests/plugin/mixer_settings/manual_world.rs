@@ -2,7 +2,7 @@ use super::*;
 use acacia_app::SettingsProvider;
 use acacia_audio_device::AudioMixer;
 use acacia_audio_device::AudioState;
-use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::config::AudioMixerSettings;
 
 #[test]
 fn settings_reach_controls_in_a_world_without_the_audio_plugin() {
@@ -18,7 +18,7 @@ fn settings_reach_controls_in_a_world_without_the_audio_plugin() {
     let mut changed = initial;
     changed.buses[0].hdr = Some(WINDOW);
     changed.prepare_apply(&world).unwrap()(&mut world);
-    assert_eq!(world.resource::<AudioConfig>().buses[0].hdr, Some(WINDOW));
+    assert_eq!(world.resource::<AudioMixerSettings>().buses[0].hdr, Some(WINDOW));
     assert!(receiver.try_iter().any(|command| matches!(command,
         acacia_audio_mixer::command::AudioCommand::Mix(acacia_audio_mixer::command::MixCommand::SetBusHdr { bus, config }) if bus == music && config == Some(WINDOW))));
 }

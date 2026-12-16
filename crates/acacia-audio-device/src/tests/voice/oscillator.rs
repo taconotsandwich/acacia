@@ -3,7 +3,7 @@ use acacia_audio_clock::Fade;
 use acacia_audio_core::VoiceId;
 use acacia_audio_core::{AudioError, Waveform};
 use acacia_audio_mixer::mixer::state::MixerEngine;
-use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::AudioPlayOptions};
+use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings, state::options::AudioPlayOptions};
 use acacia_audio_voice::{voice::oscillator::Oscillator, voice::oscillator::OscillatorOptions};
 
 #[test]
@@ -115,7 +115,7 @@ fn starting_and_changing_bandlimited_shapes_do_not_allocate_on_the_callback() {
 }
 
 fn controls() -> (AudioState, MixerEngine, crossbeam_channel::Receiver<AudioCommand>) {
-    let config = AudioConfig {
+    let config = AudioMixerSettings {
         mix_layout: Some(acacia_audio_core::SpeakerLayout::mono()),
         buffer_size: 16,
         ..Default::default()

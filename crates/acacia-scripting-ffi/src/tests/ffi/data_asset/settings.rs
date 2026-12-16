@@ -15,7 +15,7 @@ fn managed_settings_receive_the_tables_applied_to_the_native_world() {
     }];
     let mut world = acacia_ecs::World::new();
     let mut registry = acacia_app::SettingsRegistry::new();
-    registry.register::<acacia_app::PlayerConfig>();
+    registry.register::<acacia_app::PlayerSettings>();
     world.insert_resource(registry);
     let report = acacia_app::load_scoped_settings_tables(
         &mut world,
@@ -24,7 +24,7 @@ fn managed_settings_receive_the_tables_applied_to_the_native_world() {
             .map(|file| (file.scope, file.key.clone(), file.data.clone())),
     );
     assert!(report.is_success(), "{}", report.summary());
-    assert_eq!(world.resource::<acacia_app::PlayerConfig>().default_width, 1280);
+    assert_eq!(world.resource::<acacia_app::PlayerSettings>().default_width, 1280);
     install_test_data_bridge(&mut world, &["PlayerSettingsAsset"]);
 
     // A changed source file must not give C# settings from a different load.
@@ -45,7 +45,7 @@ fn managed_settings_decoder_failure_releases_world_scope() {
     reset_for_test();
     let mut world = acacia_ecs::World::new();
     let mut registry = acacia_app::SettingsRegistry::new();
-    registry.register::<acacia_app::PlayerConfig>();
+    registry.register::<acacia_app::PlayerSettings>();
     world.insert_resource(registry);
     install_test_data_bridge(&mut world, &["PlayerSettingsAsset"]);
     world.insert_resource(DataDispatcher {
@@ -99,7 +99,7 @@ fn pre_cache_project_settings_caches_under_stable_settings_id() {
 
     let mut world = acacia_ecs::World::new();
     let mut registry = acacia_app::SettingsRegistry::new();
-    registry.register::<acacia_app::PlayerConfig>();
+    registry.register::<acacia_app::PlayerSettings>();
     world.insert_resource(registry);
     install_test_data_bridge(&mut world, &["PlayerSettingsAsset"]);
 
@@ -134,7 +134,7 @@ fn pre_cache_project_settings_rejects_scope_mismatch() {
     .unwrap();
 
     let mut registry = acacia_app::SettingsRegistry::new();
-    registry.register::<acacia_app::PlayerConfig>();
+    registry.register::<acacia_app::PlayerSettings>();
     let mut world = acacia_ecs::World::new();
     world.insert_resource(registry);
     install_test_data_bridge(&mut world, &["PlayerSettingsAsset"]);
@@ -169,7 +169,7 @@ fn pre_cache_project_settings_excludes_native_only_provider() {
     .unwrap();
 
     let mut registry = acacia_app::SettingsRegistry::new();
-    registry.register::<acacia_app::PlayerConfig>();
+    registry.register::<acacia_app::PlayerSettings>();
     let mut world = acacia_ecs::World::new();
     world.insert_resource(registry);
     install_test_data_bridge(&mut world, &[]);

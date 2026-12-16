@@ -1,7 +1,7 @@
 use crate::*;
 use acacia_audio_clock::Fade;
 use acacia_audio_core::{VoiceId, clip::AudioClip};
-use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::AudioPlayOptions};
+use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings, state::options::AudioPlayOptions};
 use acacia_audio_spatial::{
     geometry::GeometryDimension, geometry::GeometryOcclusionOptions, geometry::GeometryOcclusionState,
     geometry::GeometryOcclusionStatus, spatial::ListenerState, spatial::listeners::AudioListener,
@@ -30,7 +30,7 @@ fn options() -> GeometryOcclusionOptions {
 
 impl Harness {
     fn new(capacity: usize) -> Self {
-        let config = AudioConfig {
+        let config = AudioMixerSettings {
             buffer_size: 32,
             ..Default::default()
         };

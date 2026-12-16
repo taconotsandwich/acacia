@@ -3,7 +3,7 @@ use acacia_audio_codec::stream::source::StreamSource;
 use acacia_audio_core::{BusId, ChannelMixMatrix, SpeakerLayout, VoiceId};
 use acacia_audio_effects::effects::AudioEffectConfig;
 use acacia_audio_mixer::command::{AudioCommand, VoiceStart};
-use acacia_audio_mixer::config::{AudioConfig, BusConfig, MasterConfig};
+use acacia_audio_mixer::config::{AudioBusConfig, AudioMasterConfig, AudioMixerSettings};
 use acacia_audio_mixer::mixer::{
     reclaim::reclaim_channel,
     state::{MixerEngine, MixerEngineInternal},
@@ -22,13 +22,13 @@ const PLAYS: usize = 200;
 const CALLBACKS: usize = 128;
 pub const CALLBACK_DEADLINE_NS: f64 = FRAMES as f64 * 1_000_000_000.0 / RATE as f64;
 
-fn config() -> AudioConfig {
-    AudioConfig {
+fn config() -> AudioMixerSettings {
+    AudioMixerSettings {
         physical_voices: PHYSICAL as u32,
         virtual_voices: PLAYS as u32,
         buffer_size: FRAMES as u32,
         sample_rate: RATE,
-        master: MasterConfig {
+        master: AudioMasterConfig {
             volume_db: 0.0,
             effects: vec![
                 AudioEffectConfig::LowPass {
@@ -54,7 +54,7 @@ fn config() -> AudioConfig {
             ],
             ..Default::default()
         },
-        buses: vec![BusConfig {
+        buses: vec![AudioBusConfig {
             name: "Acceptance".into(),
             id: Some(1),
             effects: vec![
@@ -73,9 +73,9 @@ fn config() -> AudioConfig {
                 },
                 AudioEffectConfig::Gain { gain_db: -1.0 },
             ],
-            ..BusConfig::default()
+            ..AudioBusConfig::default()
         }],
-        ..AudioConfig::default()
+        ..AudioMixerSettings::default()
     }
 }
 

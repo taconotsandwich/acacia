@@ -6,7 +6,7 @@ pub trait AudioConfigInternal: Sized {
     fn validate(&self) -> Result<(), SettingsError>;
 }
 
-impl AudioConfigInternal for AudioConfig {
+impl AudioConfigInternal for AudioMixerSettings {
     fn resolved_mix_layout(&self, default_channels: usize) -> acacia_audio_core::SpeakerLayout {
         self.mix_layout.clone().unwrap_or_else(|| {
             acacia_audio_core::SpeakerLayout::for_channels(

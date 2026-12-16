@@ -9,7 +9,7 @@ use acacia_ecs::World;
 use acacia_ffi_abi::Out;
 use acacia_physics2d::components::{CharacterController2D, Joint2D, JointType2D};
 use acacia_physics2d::resources::{ForceBuffer2D, PhysicsWorlds2D};
-use acacia_physics2d::{Collider2D, ColliderProps2D, PhysicsBackend2D, PhysicsConfig2D, Rigidbody2D};
+use acacia_physics2d::{Collider2D, ColliderProps2D, PhysicsBackend2D, PhysicsSettings2D, Rigidbody2D};
 use acacia_physics2d_ffi::colliders::{
     acacia_box_collider2d_get, acacia_box_collider2d_set, acacia_circle_collider_set, acacia_collider_props2d_get,
     acacia_collider_props2d_set, acacia_collider2d_get_type,
@@ -48,7 +48,7 @@ fn setup_world() -> World {
         std::sync::Arc::new(|_gravity: Vec2| -> Box<dyn PhysicsBackend2D> { unreachable!() }),
         Vec2::new(0.0, -9.81),
     ));
-    world.insert_resource(PhysicsConfig2D::default());
+    world.insert_resource(PhysicsSettings2D::default());
     world
 }
 

@@ -13,7 +13,7 @@ use crate::AudioState;
 use acacia_audio_core::{AudioClip, AudioClipData, AudioMemory, VoiceId};
 use acacia_audio_mixer::input::AudioInputOptionsInternal as _;
 use acacia_audio_mixer::mixer::state::MixerEngine;
-use acacia_audio_mixer::{config::AudioConfig, state::options::AudioPlayOptions};
+use acacia_audio_mixer::{config::AudioMixerSettings, state::options::AudioPlayOptions};
 use acacia_audio_voice::voice::time_stretch::TimeStretchOptions;
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
@@ -33,7 +33,7 @@ struct Session {
 
 impl Session {
     fn new() -> Self {
-        let config = AudioConfig {
+        let config = AudioMixerSettings {
             buffer_size: BLOCK as u32,
             physical_voices: 2,
             virtual_voices: 4,

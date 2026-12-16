@@ -1,8 +1,8 @@
 use acacia_ecs::{Resource, World};
 use acacia_navigation::agent_type::AgentType;
-use acacia_navigation::config::NavigationConfig;
+use acacia_navigation::settings::NavigationSettings;
 
-use crate::{BakeError2D, NavMeshBakeSettings2D, NavMeshBuilder2D, NavigationConfig2D, NavigationWorld2D};
+use crate::{BakeError2D, NavMeshBakeSettings2D, NavMeshBuilder2D, NavigationSettings2D, NavigationWorld2D};
 
 #[derive(PartialEq)]
 struct SceneSnapshot {
@@ -18,14 +18,14 @@ impl Resource for AutoBakeState {}
 
 pub fn auto_bake_system(world: &mut World) {
     let config = world
-        .get_resource::<NavigationConfig2D>()
+        .get_resource::<NavigationSettings2D>()
         .map(|config| config.clone())
         .unwrap_or_default();
     if !config.auto_bake {
         return;
     }
     let mut agents = world
-        .get_resource::<NavigationConfig>()
+        .get_resource::<NavigationSettings>()
         .map(|config| config.agent_types.clone())
         .unwrap_or_default();
     if agents.is_empty() {

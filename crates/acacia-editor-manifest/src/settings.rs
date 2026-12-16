@@ -28,7 +28,7 @@ impl ProjectSettingsMetadata {
 pub fn project_settings_metadata() -> Vec<ProjectSettingsMetadata> {
     #[allow(unused_mut)]
     let mut categories = vec![
-        ProjectSettingsMetadata::provider::<acacia_app::PlayerConfig>(),
+        ProjectSettingsMetadata::provider::<acacia_app::PlayerSettings>(),
         #[cfg(feature = "editor-package-acacia-rendering")]
         ProjectSettingsMetadata {
             type_name: Some(acacia_render::RenderPipelineSettings::ASSET_TYPE),
@@ -45,11 +45,11 @@ pub fn project_settings_metadata() -> Vec<ProjectSettingsMetadata> {
         ProjectSettingsMetadata::provider::<acacia_app::ZoneLayerSettings>(),
     ];
     #[cfg(feature = "editor-package-acacia-physics3d")]
-    categories.push(ProjectSettingsMetadata::provider::<acacia_physics3d::PhysicsConfig3D>());
+    categories.push(ProjectSettingsMetadata::provider::<acacia_physics3d::PhysicsSettings3D>());
     #[cfg(feature = "editor-package-acacia-physics2d")]
-    categories.push(ProjectSettingsMetadata::provider::<acacia_physics2d::PhysicsConfig2D>());
+    categories.push(ProjectSettingsMetadata::provider::<acacia_physics2d::PhysicsSettings2D>());
     #[cfg(feature = "editor-package-acacia-audio")]
-    categories.push(ProjectSettingsMetadata::provider::<acacia_audio::AudioConfig>());
+    categories.push(ProjectSettingsMetadata::provider::<acacia_audio::AudioMixerSettings>());
     #[cfg(all(feature = "editor-package-acacia-input", feature = "input-authoring"))]
     categories.push(ProjectSettingsMetadata::provider::<acacia_input::InputSettings>());
     #[cfg(any(
@@ -57,7 +57,7 @@ pub fn project_settings_metadata() -> Vec<ProjectSettingsMetadata> {
         feature = "editor-package-acacia-navigation3d"
     ))]
     categories.push(ProjectSettingsMetadata::provider::<
-        acacia_navigation::config::NavigationConfig,
+        acacia_navigation::settings::NavigationSettings,
     >());
     categories
 }

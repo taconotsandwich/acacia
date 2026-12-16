@@ -11,7 +11,7 @@ Package: `acacia-physics3d`. Zone: runtime.
 
 - Owns the 3D physics components (`Rigidbody3D`, `Collider3D`,
   `ColliderProps3D`, `Joint3D`, `CharacterController3D`), their events,
-  query types, node-file descriptors and the `physics` settings.
+  query types, node-file descriptors and the `physics3d` settings.
 - Owns the systems and the debug-draw resources; `PhysicsPlugin3D` in
   `acacia-physics3d-rapier` schedules them and supplies the backend.
 - Holds no physics engine and no plugin. Nothing here names a Rapier
@@ -25,7 +25,7 @@ Package: `acacia-physics3d`. Zone: runtime.
 | `components` | `Rigidbody3D`, `Collider3D` (sphere, box, capsule, cylinder, cone, convex hull, mesh, heightfield), `ColliderProps3D`, `Joint3D` with `JointType3D` and `JointAxesMask`, `CharacterController3D` |
 | `events` | `CollisionEvent3D`, `TriggerEvent3D`, `JointBrokenEvent3D`, `ContactPoint3D` |
 | `queries` | `PhysicsQueryFilter3D`, `QueryTriggerMode3D`, `QueryShape3D`, `PhysicsHit3D`, `PhysicsOverlap3D` |
-| `resources` | `PhysicsWorld3D`, `PhysicsConfig3D`, `ForceBuffer3D`, `PhysicsParentTransformCache3D`, `PhysicsDebugConfig` and `DebugDrawBuffer`, `register_physics_3d_inspection` |
+| `resources` | `PhysicsWorld3D`, `PhysicsSettings3D`, `ForceBuffer3D`, `PhysicsParentTransformCache3D`, `PhysicsDebugConfig` and `DebugDrawBuffer`, `register_physics_3d_inspection` |
 | `systems` | cleanup, sync, step, joints, writeback, publish, character, debug draw |
 | `node_descriptors` | `register_rigidbody_descriptor_3d`, `register_collider_descriptor_3d`, `register_collider_props_descriptor_3d`, `register_character_controller_descriptor_3d` |
 | `src/script.rs` | Explicit opt-in script API re-exports |
@@ -37,8 +37,8 @@ Package: `acacia-physics3d`. Zone: runtime.
   queries and events). A backend's own handles never cross it.
 - `PhysicsWorld3D`: the one 3D world, a facade over
   `Box<dyn PhysicsBackend3D>` built with `from_backend`. It holds the
-  pending joint-broken events; `step` takes the whole `PhysicsConfig3D`.
-- `PhysicsConfig3D`: the `physics` settings table (gravity, fixed
+  pending joint-broken events; `step` takes the whole `PhysicsSettings3D`.
+- `PhysicsSettings3D`: the `physics3d` settings table (gravity, fixed
   timestep, solver iterations, velocity cap, sleep thresholds, CCD,
   whether queries hit triggers), validated through `acacia-physics-core`.
 
@@ -95,14 +95,14 @@ Package: `acacia-physics3d`. Zone: runtime.
 
 - `authoring`: forwards `authoring` to `acacia-api-desc`, `acacia-app`,
   `acacia-binary`, `acacia-node` and `acacia-physics-core`, and
-  implements `AuthoringSettingsProvider` for `PhysicsConfig3D`. Turned
+  implements `AuthoringSettingsProvider` for `PhysicsSettings3D`. Turned
   on by the `editor-host` feature of `acacia-runtime` and by
   `acacia-editor-manifest`.
 
 ## Testing
 
 - Unit tests under `src/tests/` (components, events, node descriptors,
-  queries, config, debug, world, character, step, writeback) run without
+  queries, settings, debug, world, character, step, writeback) run without
   a real backend. Backend-driven tests live in `acacia-physics3d-rapier`.
 - Steps: `physics.3d-api`, `isolation.editor-runtime-3d-check`,
   `tilemap.tilemap3d-physics`, `tilemap.tilemap3d-collision`,

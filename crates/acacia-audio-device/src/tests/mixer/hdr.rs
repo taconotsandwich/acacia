@@ -2,12 +2,12 @@ use crate::AudioState;
 use acacia_audio_clock::Fade;
 use acacia_audio_clock::SendTap;
 use acacia_audio_core::{AudioError, BusId, VoiceId};
-use acacia_audio_mixer::config::SendConfig;
+use acacia_audio_mixer::config::AudioSendConfig;
 #[cfg(test)]
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::mixer::state::delivery::MixerDeliveryInternal;
 use acacia_audio_mixer::{
-    command::AudioCommand, config::AudioConfig, schema::hdr::HdrConfig, schema::hdr::HdrReleaseMode,
+    command::AudioCommand, config::AudioMixerSettings, schema::hdr::HdrConfig, schema::hdr::HdrReleaseMode,
     state::options::AudioPlayOptions,
 };
 use acacia_audio_voice::voice::oscillator::OscillatorOptions;
@@ -36,8 +36,8 @@ impl Mix {
         Self::configured(Default::default())
     }
 
-    fn configured(config: AudioConfig) -> Self {
-        let config = AudioConfig {
+    fn configured(config: AudioMixerSettings) -> Self {
+        let config = AudioMixerSettings {
             buffer_size: 1024,
             ..config
         };
@@ -353,8 +353,8 @@ fn hdr_paused_bus_holds_its_window() {
 fn hdr_window_reaches_every_route_of_the_voice() {
     for tap in [SendTap::PreFader, SendTap::PostFader] {
         let render = |window: Option<HdrConfig>| {
-            let mut mix = Mix::configured(AudioConfig {
-                sends: vec![SendConfig {
+            let mut mix = Mix::configured(AudioMixerSettings {
+                sends: vec![AudioSendConfig {
                     source: "Music".into(),
                     target: "SFX".into(),
                     level: 1.0,

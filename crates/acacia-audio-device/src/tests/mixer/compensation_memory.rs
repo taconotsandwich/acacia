@@ -2,7 +2,7 @@ use crate::{AudioMixer, AudioState};
 use acacia_audio_core::AudioError;
 use acacia_audio_core::memory::arc_storage_bytes;
 use acacia_audio_core::{AudioMemory, AudioMemoryCategory};
-use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::mixer::compensation::CompensationMeter;
 use acacia_audio_mixer::{mixer::compensation::CompensationPreparation, mixer::compensation::LatencyCompensation};
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
@@ -87,7 +87,7 @@ fn compensation_checkpoint_validates_without_temporary_allocations_and_admits_re
 
 #[test]
 fn compensation_rejected_control_replacement_keeps_the_previous_meter_and_budget() {
-    let config = AudioConfig::default();
+    let config = AudioMixerSettings::default();
     let (sender, receiver) = crossbeam_channel::bounded(1);
     let audio = AudioState::new(sender, &config);
     let mut mixer = AudioMixer::new(audio.mixer_parts(), &config).unwrap();

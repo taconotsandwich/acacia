@@ -58,7 +58,7 @@ fn a_disabled_collider_leaves_the_simulation_and_returns_on_enable() {
 #[test]
 fn a_disabled_collider_leaves_a_script_driven_simulation() {
     let mut app = make_app();
-    app.world.resource_mut::<PhysicsConfig2D>().simulation_mode = SimulationMode2D::Script;
+    app.world.resource_mut::<PhysicsSettings2D>().simulation_mode = SimulationMode2D::Script;
     let e = spawn_floating(&mut app, Vec2::ZERO);
     app.physics_2d_simulate(0.016);
     assert!(default_world(&app, |world| world.has_collider(e)));
@@ -162,7 +162,7 @@ fn a_joint_on_its_own_entity_keeps_its_backend_joint_across_ticks() {
 #[test]
 fn a_joint_on_its_own_entity_keeps_its_backend_joint_in_a_script_driven_simulation() {
     let mut app = ticking_app();
-    app.world.resource_mut::<PhysicsConfig2D>().simulation_mode = SimulationMode2D::Script;
+    app.world.resource_mut::<PhysicsSettings2D>().simulation_mode = SimulationMode2D::Script;
     let joint = spawn_joint_on_its_own_entity(&mut app);
     // The scheduled sync still runs in script mode and inserts the joint.
     app.update();

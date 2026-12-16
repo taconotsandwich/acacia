@@ -8,7 +8,7 @@ use acacia_audio_effects::{
     effects::AudioEffectKind, effects::AudioEffectParameterInfo, effects::AudioEffectProcessor,
 };
 use acacia_audio_mixer::command::{AudioCommand, VoiceStart};
-use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::event::snapshot::SnapshotData;
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_source_graph::MixerHost;
@@ -123,8 +123,8 @@ impl AudioEffectProcessor for Sleep {
 
 pub const MASTER: BusId = BusId(0);
 
-pub fn config() -> AudioConfig {
-    AudioConfig {
+pub fn config() -> AudioMixerSettings {
+    AudioMixerSettings {
         mix_layout: Some(SpeakerLayout::mono()),
         sample_rate: 1_000,
         ..Default::default()
@@ -186,7 +186,7 @@ impl<H: ControlHost> Harness<H> {
     pub fn from_parts(
         parts: MixerParts<'_, H>,
         receiver: crossbeam_channel::Receiver<AudioCommand>,
-        config: &AudioConfig,
+        config: &AudioMixerSettings,
     ) -> Self {
         let clock = Arc::clone(&parts.clock);
         let mixer = AudioMixer::new(parts, config).unwrap();

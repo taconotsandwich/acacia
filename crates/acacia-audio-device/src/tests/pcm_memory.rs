@@ -1,6 +1,6 @@
 use crate::{AudioMixer, AudioState};
 use acacia_audio_core::{AudioError, AudioMemoryCategory, BusId};
-use acacia_audio_mixer::{AudioCommand, AudioConfig};
+use acacia_audio_mixer::{AudioCommand, AudioMixerSettings};
 use acacia_audio_pcm::{AudioPcmOptions, AudioPcmSubscription};
 use std::sync::Arc;
 
@@ -19,7 +19,7 @@ fn start(
 fn live_pcm_admission_and_full_command_queue_leave_existing_subscription_intact() {
     for voice_tap in [false, true] {
         for category in [None, Some(AudioMemoryCategory::Analysis)] {
-            let config = AudioConfig {
+            let config = AudioMixerSettings {
                 buffer_size: 8,
                 ..Default::default()
             };

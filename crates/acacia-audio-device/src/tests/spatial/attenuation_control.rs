@@ -9,7 +9,7 @@ fn model() -> acacia_audio_spatial::AttenuationModel {
 #[test]
 fn refused_spatial_command_keeps_its_curve_until_the_caller_releases_it() {
     let (sender, _receiver) = crossbeam_channel::bounded(0);
-    let audio = crate::AudioState::new(sender, &acacia_audio_mixer::config::AudioConfig::default());
+    let audio = crate::AudioState::new(sender, &acacia_audio_mixer::config::AudioMixerSettings::default());
     let memory = audio.memory();
     let before = memory.usage(None).reserved_bytes;
     let spatial = acacia_audio_spatial::SpatialParams {
@@ -35,7 +35,7 @@ fn refused_spatial_command_keeps_its_curve_until_the_caller_releases_it() {
 #[test]
 fn playback_controller_and_queued_voice_share_one_prepared_attenuation() {
     let (sender, receiver) = crossbeam_channel::bounded(8);
-    let mut audio = crate::AudioState::new(sender, &acacia_audio_mixer::config::AudioConfig::default());
+    let mut audio = crate::AudioState::new(sender, &acacia_audio_mixer::config::AudioMixerSettings::default());
     let clip = acacia_audio_core::AudioClip::buffered(Arc::from([0.25; 64]), 48_000, 1, 64, 0.0);
     let id = audio
         .play(

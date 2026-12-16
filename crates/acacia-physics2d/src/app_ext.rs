@@ -1,18 +1,18 @@
 //! `AppPhysicsExt2D` — extension trait on `acacia_app::App` providing
 //! `physics_2d_simulate(dt)`. Used in netcode lockstep / rollback when
-//! `PhysicsConfig2D.simulation_mode == Script`.
+//! `PhysicsSettings2D.simulation_mode == Script`.
 
 use acacia_core::Entity;
 use hashbrown::HashMap;
 
 use crate::components::WorldId2D;
-use crate::resources::{ForceBuffer2D, ForceEntry2D, PhysicsConfig2D, PhysicsWorlds2D, SimulationMode2D};
+use crate::resources::{ForceBuffer2D, ForceEntry2D, PhysicsSettings2D, PhysicsWorlds2D, SimulationMode2D};
 use crate::systems;
 
 pub trait AppPhysicsExt2D {
     /// Step every 2D physics world by `dt`. Runs cleanup → sync → step (at
     /// dt) → writeback. Use in netcode lockstep / rollback where
-    /// `PhysicsConfig2D.simulation_mode == Script`.
+    /// `PhysicsSettings2D.simulation_mode == Script`.
     ///
     /// If called while `simulation_mode == FixedUpdate`, logs a warning and
     /// does nothing — calling alongside the scheduler-driven step would
@@ -22,7 +22,7 @@ pub trait AppPhysicsExt2D {
 
 impl AppPhysicsExt2D for acacia_app::App {
     fn physics_2d_simulate(&mut self, dt: f32) {
-        let mode = self.world.resource::<PhysicsConfig2D>().simulation_mode;
+        let mode = self.world.resource::<PhysicsSettings2D>().simulation_mode;
         if mode != SimulationMode2D::Script {
             tracing::warn!(
                 "App::physics_2d_simulate called with simulation_mode != Script; \

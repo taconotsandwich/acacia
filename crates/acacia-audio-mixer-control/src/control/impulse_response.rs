@@ -51,7 +51,7 @@ impl<H: ControlHost> AudioMixer<H> {
         }
     }
 
-    pub(super) fn queue_config_impulses(&mut self, config: &AudioConfig) {
+    pub(super) fn queue_config_impulses(&mut self, config: &AudioMixerSettings) {
         for (slot, effect) in config.master.effects.iter().enumerate() {
             self.queue_impulse_response(BusId(0), slot, Some(effect));
         }

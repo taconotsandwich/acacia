@@ -24,13 +24,13 @@ use acacia_audio_analysis::AudioAnalyzer;
 use acacia_audio_analysis::LoudnessSnapshot;
 use acacia_audio_device::{AudioMixer, AudioState};
 use acacia_audio_mixer::command::AudioCommand;
-use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::config::AudioMixerSettings;
 
 const RATE: u32 = 48_000;
 
 /// A world holding the default mixer; its commands land on the receiver.
 fn mixer_world() -> (World, Receiver<AudioCommand>) {
-    let config = AudioConfig::default();
+    let config = AudioMixerSettings::default();
     let (sender, receiver) = crossbeam_channel::bounded(8);
     let audio = AudioState::new(sender, &config);
     let mut world = World::new();

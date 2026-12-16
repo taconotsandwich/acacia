@@ -4,7 +4,7 @@ use acacia_audio_clock::Fade;
 use acacia_audio_core::AudioClip;
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::processor::registry::AudioProcessorKind;
-use acacia_audio_mixer::{config::AudioConfig, state::options::AudioPlayOptions};
+use acacia_audio_mixer::{config::AudioMixerSettings, state::options::AudioPlayOptions};
 use acacia_benchmark_support::audio_processor_fixture::{Counters, descriptor, parameters, spatial_descriptor};
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 use std::sync::{Arc, atomic::Ordering};
@@ -41,7 +41,7 @@ fn registration_rejection_retains_context_and_ids_survive_world_restarts() {
 
 #[test]
 fn unregister_blocks_future_spatial_uses_but_preserves_queued_and_live_renderers() {
-    let config = AudioConfig::default();
+    let config = AudioMixerSettings::default();
     let (sender, receiver) = crossbeam_channel::bounded(16);
     let mut audio = AudioState::new(sender, &config);
     let mut engine = MixerEngine::new_from_config(&config);
@@ -108,7 +108,7 @@ fn unregister_blocks_future_spatial_uses_but_preserves_queued_and_live_renderers
 
 #[test]
 fn spatial_name_conflicts_and_invalid_descriptors_never_take_context_ownership() {
-    let config = AudioConfig::default();
+    let config = AudioMixerSettings::default();
     let (sender, _receiver) = crossbeam_channel::bounded(16);
     let mut audio = AudioState::new(sender, &config);
     audio.register_spatializer("rust", |_| unreachable!()).unwrap();

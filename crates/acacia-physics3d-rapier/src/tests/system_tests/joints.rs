@@ -5,7 +5,7 @@ use acacia_ecs::WorldTransform3D;
 use acacia_physics_core::JointMotor;
 use acacia_physics3d::{
     Collider3D, ForceEntry3D, Joint3D, JointAxesMask as EcsJointAxesMask, JointType3D, PhysicsBackend3D,
-    PhysicsConfig3D, Rigidbody3D,
+    PhysicsSettings3D, Rigidbody3D,
 };
 use glam::{Quat, Vec3};
 use rapier3d::prelude::*;
@@ -478,9 +478,9 @@ fn generic_joint_sync_locks_requested_axes_and_constrains_motion() {
     let mut world = RapierBackend3D::new();
     let ea = Entity::new(1, 1);
     let eb = Entity::new(2, 1);
-    let config = PhysicsConfig3D {
+    let config = PhysicsSettings3D {
         gravity: Vec3::ZERO,
-        ..PhysicsConfig3D::default()
+        ..PhysicsSettings3D::default()
     };
     let rb = Rigidbody3D {
         gravity_scale: 0.0,
@@ -556,7 +556,7 @@ fn get_mass_reflects_non_unit_mass_and_missing_entity() {
         &tf,
         Some(&Collider3D::sphere(1.0)),
         None,
-        &PhysicsConfig3D::default(),
+        &PhysicsSettings3D::default(),
     );
     let mass = world.mass(entity).expect("synced body should report mass");
     assert!((mass - 5.0).abs() < 1e-4, "expected mass 5.0, got {mass}");
@@ -569,10 +569,10 @@ fn joint_break_magnitudes_scales_impulses_by_inv_dt_and_returns_none_for_missing
 
     let ea = Entity::new(1, 1);
     let eb = Entity::new(2, 1);
-    let config = PhysicsConfig3D {
+    let config = PhysicsSettings3D {
         gravity: Vec3::ZERO,
         fixed_timestep: 1.0 / 60.0,
-        ..PhysicsConfig3D::default()
+        ..PhysicsSettings3D::default()
     };
     let rb_static = Rigidbody3D {
         body_type: acacia_core::BodyType::Static,
@@ -649,10 +649,10 @@ fn a_spherical_joint_carries_force_and_no_torque() {
     let mut world = RapierBackend3D::new();
     let ea = Entity::new(1, 1);
     let eb = Entity::new(2, 1);
-    let config = PhysicsConfig3D {
+    let config = PhysicsSettings3D {
         gravity: Vec3::ZERO,
         fixed_timestep: 1.0 / 60.0,
-        ..PhysicsConfig3D::default()
+        ..PhysicsSettings3D::default()
     };
     let rb_static = Rigidbody3D {
         body_type: acacia_core::BodyType::Static,

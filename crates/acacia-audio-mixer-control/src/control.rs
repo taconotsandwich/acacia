@@ -17,7 +17,7 @@ use acacia_audio_mixer::mixer::topology::GraphRoutingInternal;
 use acacia_audio_mixer::mixer::topology::config::GraphLayoutInternal;
 use acacia_audio_mixer::processor::shared::AudioProcessors;
 use acacia_audio_mixer::state::command_sink::CommandSink;
-use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig};
+use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings};
 use acacia_ecs::Resource;
 use std::sync::{Arc, OnceLock};
 
@@ -128,7 +128,7 @@ pub struct AudioMixer<H: ControlHost> {
 impl<H: ControlHost> Resource for AudioMixer<H> {}
 
 impl<H: ControlHost> AudioMixer<H> {
-    pub fn new(parts: MixerParts<'_, H>, config: &AudioConfig) -> Result<Self, AudioError> {
+    pub fn new(parts: MixerParts<'_, H>, config: &AudioMixerSettings) -> Result<Self, AudioError> {
         let memory = parts.memory;
         let layout = GraphLayout::from_config(config, &memory)?;
         let resources = match parts.resources {
@@ -445,7 +445,7 @@ mod spectrum;
 
 impl<H: ControlHost> AudioMixer<H> {
     pub(crate) fn reset_graph(
-        config: &AudioConfig,
+        config: &AudioMixerSettings,
         resources: &RenderResources,
         memory: &acacia_audio_core::AudioMemory,
     ) -> Result<Box<acacia_audio_mixer::mixer::graph::BusGraph>, AudioError> {

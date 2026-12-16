@@ -1,15 +1,13 @@
 use acacia_app::App;
 use acacia_audio::{AudioClock, AudioPlugin, AudioState};
 use acacia_audio_ffi::ffi_types::{
-    FfiMidiAccessStatus, FfiMidiDecoderStatus, FfiMidiInputInfo, FfiMidiInputStatus,
-    FfiMidiOutputStatus, FfiMidiQueueStatus,
+    FfiMidiAccessStatus, FfiMidiDecoderStatus, FfiMidiInputInfo, FfiMidiInputStatus, FfiMidiOutputStatus,
+    FfiMidiQueueStatus,
 };
 use acacia_audio_ffi::*;
 use acacia_ffi_abi::Out;
 use acacia_loader::plugin::AssetLoaderPlugin;
-use acacia_scripting_core::{
-    error_buffer::peek_last_error, ffi::world_ptr::enter_world, StatusCode,
-};
+use acacia_scripting_core::{StatusCode, error_buffer::peek_last_error, ffi::world_ptr::enter_world};
 use wasm_bindgen::prelude::*;
 
 const DECODER_IDLE: FfiMidiDecoderStatus = FfiMidiDecoderStatus {
@@ -72,16 +70,9 @@ pub fn midi_access() -> Result<String, JsValue> {
         Out::from(&mut snapshot),
     ))?;
     let result = (|| {
-        let state = [
-            "Unsupported",
-            "Undetermined",
-            "Pending",
-            "Granted",
-            "Denied",
-            "Failed",
-        ]
-        .get(info.state as usize)
-        .ok_or_else(|| error("unknown access state"))?;
+        let state = ["Unsupported", "Undetermined", "Pending", "Granted", "Denied", "Failed"]
+            .get(info.state as usize)
+            .ok_or_else(|| error("unknown access state"))?;
         let detail = text(|out, capacity| {
             // SAFETY: `text` passes a null destination with zero capacity or
             // one holding `capacity` writable bytes.
@@ -171,15 +162,7 @@ impl MidiProbe {
         let mut handle = 0;
         self.with(|| {
             // SAFETY: `id` is a live string of the length passed with it.
-            check(unsafe {
-                acacia_audio_midi_input_open(
-                    id.as_ptr(),
-                    id.len() as i32,
-                    2,
-                    16,
-                    Out::from(&mut handle),
-                )
-            })
+            check(unsafe { acacia_audio_midi_input_open(id.as_ptr(), id.len() as i32, 2, 16, Out::from(&mut handle)) })
         })?;
         self.inputs.push(handle);
         Ok(self.inputs.len() - 1)
@@ -189,13 +172,7 @@ impl MidiProbe {
         self.with(|| {
             // SAFETY: `id` is a live string of the length passed with it.
             check(unsafe {
-                acacia_audio_midi_output_open(
-                    id.as_ptr(),
-                    id.len() as i32,
-                    8,
-                    128,
-                    Out::from(&mut handle),
-                )
+                acacia_audio_midi_output_open(id.as_ptr(), id.len() as i32, 8, 128, Out::from(&mut handle))
             })
         })?;
         self.outputs.push(handle);
@@ -257,14 +234,8 @@ impl MidiProbe {
                 clock_paused: 0,
             };
             // SAFETY: `bytes` holds `size` initialized, writable bytes.
-            let count = unsafe {
-                acacia_audio_midi_input_read(
-                    id,
-                    bytes.as_mut_ptr(),
-                    size as i32,
-                    Out::from(&mut info),
-                )
-            };
+            let count =
+                unsafe { acacia_audio_midi_input_read(id, bytes.as_mut_ptr(), size as i32, Out::from(&mut info)) };
             if count < 0 {
                 return Err(error(peek_last_error()));
             }

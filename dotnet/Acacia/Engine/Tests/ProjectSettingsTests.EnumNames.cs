@@ -34,7 +34,7 @@ public partial class ProjectSettingsTests
     {
         DataBridge.ClearCache();
         LoadDataAsset(
-            "settings://physics",
+            "settings://physics3d",
             "type = \"PhysicsSettings3DAsset\"\nfriction_combine = \"maximum\"\nrestitution_combine = \"Multiply\""
         );
         LoadDataAsset(
@@ -58,7 +58,7 @@ public partial class ProjectSettingsTests
         var payload = TestDataPayload.Encode($"type = \"PhysicsSettings3DAsset\"\nfriction_combine = {value}");
 
         TreeValueException error = Assert.Throws<TreeValueException>(() =>
-            DataBridge.CacheDataAsset(AssetId.FromStableName("settings://physics"), payload)
+            DataBridge.CacheDataAsset(AssetId.FromStableName("settings://physics3d"), payload)
         );
         Assert.Equal("friction_combine", error.Path);
     }
@@ -73,7 +73,7 @@ public partial class ProjectSettingsTests
             "friction_combine: 300 is not a declared CombineMode value.",
             Assert
                 .Throws<TreeValueException>(() =>
-                    DataBridge.CacheDataAsset(AssetId.FromStableName("settings://physics"), payload)
+                    DataBridge.CacheDataAsset(AssetId.FromStableName("settings://physics3d"), payload)
                 )
                 .Message
         );

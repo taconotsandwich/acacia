@@ -6,7 +6,7 @@ use acacia_audio_clock::Fade;
 use acacia_audio_core::{AudioMemory, channels::SpeakerLayout};
 use acacia_audio_effects::effects::AudioProcessorSnapshotError;
 use acacia_audio_mixer::mixer::state::MixerEngine;
-use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::AudioPlayOptions};
+use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings, state::options::AudioPlayOptions};
 use acacia_audio_source_graph::{
     GraphPin, GraphReplacementState, GraphSignal, GraphValue, SourceGraph, SourceGraphOptions,
 };
@@ -326,7 +326,7 @@ fn draining_fades_without_a_click_and_the_tail_finishes() {
 }
 
 fn engine() -> (AudioState, MixerEngine, crossbeam_channel::Receiver<AudioCommand>) {
-    let config = AudioConfig {
+    let config = AudioMixerSettings {
         mix_layout: Some(SpeakerLayout::for_channels(1).unwrap()),
         buffer_size: 1024,
         ..Default::default()

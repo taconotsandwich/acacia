@@ -4,7 +4,7 @@ use acacia_audio_core::AudioRenderState;
 use acacia_audio_core::ConcurrencyOptions;
 use acacia_audio_core::VoiceId;
 use acacia_audio_event_model::Instrument;
-use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::event::concurrency::ConcurrencyRule;
 use acacia_audio_mixer::event::concurrency::ConcurrencySettings;
 use acacia_audio_mixer::event::ducking::ConcurrencyDucking;
@@ -121,7 +121,7 @@ fn failed_submission_preserves_the_victim_and_does_not_consume_cooldown() {
 #[test]
 fn voice_capacity_failure_does_not_steal_the_existing_group_member() {
     let mut h = Harness::with_config(
-        AudioConfig {
+        AudioMixerSettings {
             virtual_voices: 1,
             ..Default::default()
         },

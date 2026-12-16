@@ -15,8 +15,8 @@ use glam::{Quat, Vec3};
 use crate::components::{Collider3D, ColliderProps3D, Joint3D, Rigidbody3D};
 use crate::events::{CollisionEvent3D, TriggerEvent3D};
 use crate::queries::{PhysicsHit3D, PhysicsOverlap3D, PhysicsQueryFilter3D, QueryShape3D};
-use crate::resources::config::PhysicsConfig3D;
 use crate::resources::force_buffer::ForceEntry3D;
+use crate::resources::settings::PhysicsSettings3D;
 
 /// The neutral, object-safe contract a physics backend must satisfy to drive
 /// [`crate::PhysicsWorld3D`].
@@ -37,7 +37,7 @@ pub trait PhysicsBackend3D: Send + Sync {
         collider: Option<&Collider3D>,
         props: Option<&ColliderProps3D>,
 
-        config: &PhysicsConfig3D,
+        config: &PhysicsSettings3D,
     );
 
     /// Rebuild the collider owned by `entity` after a shape or property change.
@@ -141,7 +141,7 @@ pub trait PhysicsBackend3D: Send + Sync {
     fn apply_force_entry(&mut self, entry: &ForceEntry3D);
 
     /// Advance the simulation by one fixed step and collect events.
-    fn step(&mut self, config: &PhysicsConfig3D);
+    fn step(&mut self, config: &PhysicsSettings3D);
 
     /// Build and insert the backend joint for a joint entity. No-op when either
     /// body is absent.

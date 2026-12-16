@@ -1,6 +1,6 @@
 use acacia_app::App;
 use acacia_audio::{
-    AudioClock, AudioConfig, AudioDevices, AudioInput, AudioInputOptions, AudioPlugin, AudioState,
+    AudioClock, AudioDevices, AudioInput, AudioInputOptions, AudioMixerSettings, AudioPlugin, AudioState,
 };
 
 pub(super) fn check(env: &mut jni::Env<'_>) -> Result<String, String> {
@@ -12,24 +12,14 @@ pub(super) fn check(env: &mut jni::Env<'_>) -> Result<String, String> {
     let output = devices
         .default_output()
         .ok_or("default output missing from enumeration")?;
-    if devices
-        .inputs()
-        .iter()
-        .filter(|device| device.is_default)
-        .count()
-        != 1
-        || devices
-            .outputs()
-            .iter()
-            .filter(|device| device.is_default)
-            .count()
-            != 1
+    if devices.inputs().iter().filter(|device| device.is_default).count() != 1
+        || devices.outputs().iter().filter(|device| device.is_default).count() != 1
     {
         return Err("default direction is duplicated".into());
     }
     let mut app = App::new();
     app.add_plugin(acacia_loader::AssetLoaderPlugin);
-    app.add_resource(AudioConfig {
+    app.add_resource(AudioMixerSettings {
         output_device: Some(output.id.clone()),
         ..Default::default()
     });
@@ -43,12 +33,9 @@ pub(super) fn check(env: &mut jni::Env<'_>) -> Result<String, String> {
             .then_some(())
     })?;
     let state = app.world.resource::<AudioState>();
-    let format = state.output_format().ok_or_else(|| {
-        state
-            .output_error()
-            .unwrap_or("default output did not open")
-            .to_owned()
-    })?;
+    let format = state
+        .output_format()
+        .ok_or_else(|| state.output_error().unwrap_or("default output did not open").to_owned())?;
     if format.device_id != output.id {
         return Err(format!("output identity changed: {format:?}"));
     }
@@ -69,12 +56,7 @@ pub(super) fn check(env: &mut jni::Env<'_>) -> Result<String, String> {
         .map_err(|error| error.to_string())?;
     let frames = super::read_audio(&mut capture)?;
     require_clock_advance(&clock)?;
-    super::focus::check(
-        env,
-        &clock,
-        app.world.resource_mut::<AudioInput>(),
-        &mut capture,
-    )?;
+    super::focus::check(env, &clock, app.world.resource_mut::<AudioInput>(), &mut capture)?;
     require_clock_advance(&clock)?;
     drop(capture);
     Ok(format!(

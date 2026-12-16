@@ -10,7 +10,7 @@ use acacia_audio_mixer::event::automation::MASTER_BUS;
 use std::ops::RangeInclusive;
 
 use acacia_audio::{
-    AudioBusBindings, AudioBusMeter, AudioConfig, Automation, AutomationTarget, EnvelopeMode, EnvelopeOptions,
+    AudioBusBindings, AudioBusMeter, AudioMixerSettings, Automation, AutomationTarget, EnvelopeMode, EnvelopeOptions,
     ParameterDefinition, ParameterFlags, ParameterKind,
 };
 use acacia_audio_effects::CurveShape;
@@ -208,12 +208,16 @@ pub(super) fn shape_text(shape: CurveShape) -> Result<String, MixerPlanError> {
     }
 }
 
-pub(super) fn knows_bus(config: &AudioConfig, bus: &str) -> bool {
+pub(super) fn knows_bus(config: &AudioMixerSettings, bus: &str) -> bool {
     bus == MASTER_BUS || config.buses.iter().any(|declared| declared.name == bus)
 }
 
 /// Why the mixer in `text` cannot run `target`, if it cannot.
-pub(super) fn target_problem(text: &str, config: &AudioConfig, target: &AutomationTarget) -> Option<MixerPlanError> {
+pub(super) fn target_problem(
+    text: &str,
+    config: &AudioMixerSettings,
+    target: &AutomationTarget,
+) -> Option<MixerPlanError> {
     let unknown = |bus: &str| MixerPlanError::MissingBus { bus: bus.to_owned() };
     match target {
         AutomationTarget::BusVolume { bus } if !knows_bus(config, bus) => Some(unknown(bus)),
@@ -397,7 +401,7 @@ pub fn plan_remove_meter(text: &str, index: usize) -> Result<Vec<FieldEdit>, Mix
 }
 
 /// What renaming `bus` to `name` changes in the table.
-pub(super) fn rename_in_bindings(config: &mut AudioConfig, bus: &str, name: &str) -> Vec<FieldEdit> {
+pub(super) fn rename_in_bindings(config: &mut AudioMixerSettings, bus: &str, name: &str) -> Vec<FieldEdit> {
     let mut edits = Vec::new();
     let table = &mut config.bus_bindings;
     for (index, binding) in table.bindings.iter_mut().enumerate() {
@@ -437,7 +441,7 @@ pub(super) fn rename_in_bindings(config: &mut AudioConfig, bus: &str, name: &str
 }
 
 /// What in the table still names `bus`, each as a phrase.
-pub(super) fn names_in_bindings(config: &AudioConfig, bus: &str) -> Vec<String> {
+pub(super) fn names_in_bindings(config: &AudioMixerSettings, bus: &str) -> Vec<String> {
     let table = &config.bus_bindings;
     let binding = table.bindings.iter().filter_map(|binding| {
         let names = match &binding.target {

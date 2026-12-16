@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use acacia_audio::{AudioClock, AudioConfig, AudioState};
+use acacia_audio::{AudioClock, AudioMixerSettings, AudioState};
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_core::AssetId;
 use acacia_loader::Handle;
@@ -31,7 +31,7 @@ fn playing_at_zero_speed_does_not_open_an_audio_stream() {
     session.set_speed(0.0);
     session.play();
 
-    let config = AudioConfig::default();
+    let config = AudioMixerSettings::default();
     let mixer = MixerEngine::new_from_config(&config);
     let clock = AudioClock(mixer.clock_handle());
     let (command_tx, _command_rx) = crossbeam_channel::bounded(config.command_queue_capacity);

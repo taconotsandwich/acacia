@@ -5,7 +5,7 @@ use acacia_audio_core::AudioRenderState;
 use acacia_audio_clock::{AutomationHandle, AutomationPoint, ClockAutomationTarget};
 use acacia_audio_core::{AudioError, VoiceId, clip::AudioClip};
 use acacia_audio_mixer::mixer::state::MixerEngineInternal;
-use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::AudioPlayOptions};
+use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings, state::options::AudioPlayOptions};
 use acacia_audio_pcm::push::AudioPcmStreamOptions;
 use acacia_audio_voice::{
     voice::oscillator::OscillatorOptions, voice::preset::AudioPreset, voice::time_stretch::TimeStretchOptions,
@@ -37,7 +37,7 @@ impl Fixture {
     }
 
     fn with_preset(capacity: usize, start: u64, length: usize, preset: Option<AudioPreset>) -> Self {
-        let config = AudioConfig {
+        let config = AudioMixerSettings {
             sample_rate: RATE,
             buffer_size: 64,
             ..Default::default()

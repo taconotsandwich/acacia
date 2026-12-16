@@ -33,7 +33,7 @@ crates/acacia-animation3d/src/systems/simulation.rs	-	1
 crates/acacia-animation3d/src/tests/clip_source_residency.rs	-	1
 crates/acacia-animation3d/src/tests/systems/graph_rebinding.rs	-	1
 crates/acacia-api-desc/src/tests/lib/mod.rs	-	1
-crates/acacia-app/src/player_config.rs	-	1
+crates/acacia-app/src/player_settings.rs	-	1
 crates/acacia-app/src/tests/plugin_group_tests/mod.rs	-	1
 crates/acacia-asset/src/tests/importer_settings/mod.rs	-	1
 crates/acacia-audio-analysis/src/envelope.rs	-	1
@@ -69,9 +69,6 @@ crates/acacia-audio-core/src/tests/resample/filter/mod.rs	-	1
 crates/acacia-audio-core/src/tests/resample_quality.rs	-	2
 crates/acacia-audio-device/src/tests/command_capture.rs	-	1
 crates/acacia-audio-device/src/tests/midi/sampler_seek.rs	-	1
-crates/acacia-audio-device/src/tests/mixer/state/fixed_capacity.rs	-	1
-crates/acacia-audio-device/src/tests/mixer/state/playhead.rs	-	3
-crates/acacia-audio-device/src/tests/mixer/state/stop_at.rs	-	2
 crates/acacia-audio-device/src/tests/mixer/state/streaming.rs	-	1
 crates/acacia-audio-device/src/tests/source_graph_wind.rs	-	1
 crates/acacia-audio-device/src/tests/voice/monitor/marker_boundaries.rs	-	1

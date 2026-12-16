@@ -1,17 +1,12 @@
 use super::*;
-use acacia_audio::{AudioClip, AudioCodec, AudioConfig, AudioState, AudioPlayOptions};
+use acacia_audio::{AudioClip, AudioCodec, AudioMixerSettings, AudioPlayOptions, AudioState};
 
 #[wasm_bindgen]
 pub fn check_manual_encoded_stream() -> Result<(), JsValue> {
     let frames = 8192;
     let rate = 44_100_u32;
-    let samples: Vec<i16> = (0..frames)
-        .map(|frame| ((frame % 31) * 257) as i16)
-        .collect();
-    let pcm: Arc<[f32]> = samples
-        .iter()
-        .map(|sample| f32::from(*sample) / 32768.0)
-        .collect();
+    let samples: Vec<i16> = (0..frames).map(|frame| ((frame % 31) * 257) as i16).collect();
+    let pcm: Arc<[f32]> = samples.iter().map(|sample| f32::from(*sample) / 32768.0).collect();
     let mut wav = Vec::new();
     wav.extend_from_slice(b"RIFF");
     wav.extend_from_slice(&(36 + frames * 2_u32).to_le_bytes());
@@ -39,7 +34,7 @@ pub fn check_manual_encoded_stream() -> Result<(), JsValue> {
     let mut expected: Option<Vec<f32>> = None;
     for clip in clips {
         let mut app = App::new();
-        app.add_resource(AudioConfig {
+        app.add_resource(AudioMixerSettings {
             sample_rate: 48_000,
             buffer_size: 256,
             stream_ring_ms: 1,
@@ -66,11 +61,7 @@ pub fn check_manual_encoded_stream() -> Result<(), JsValue> {
             return Err(JsValue::from_str("manual encoded decoder starved"));
         }
         if let Some(expected) = &expected {
-            if let Some(index) = expected
-                .iter()
-                .zip(&output)
-                .position(|(a, b)| (*a - *b).abs() > 1e-6)
-            {
+            if let Some(index) = expected.iter().zip(&output).position(|(a, b)| (*a - *b).abs() > 1e-6) {
                 return Err(JsValue::from_str(&format!(
                     "manual encoded mismatch at {index}: {} vs {}",
                     output[index], expected[index]

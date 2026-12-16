@@ -9,15 +9,15 @@ use acacia_audio_core::{AudioClip, AudioMemory, ConcurrencyOptions, SpeakerLayou
 use acacia_audio_device::{AudioMixer, AudioState};
 use acacia_audio_mixer::mixer::graph::BusGraph;
 use acacia_audio_mixer::{
-    config::AudioConfig, event::automation::Automation, event::automation::AutomationTarget,
+    config::AudioBusConfig, config::AudioMasterConfig, config::ConcurrencyGroupConfig, config::HapticBusRow,
+    config::SecondaryOutputRow,
+};
+use acacia_audio_mixer::{
+    config::AudioMixerSettings, event::automation::Automation, event::automation::AutomationTarget,
     event::bus_bindings::AudioBusBindings, event::concurrency::ConcurrencySettings, event::ducking::ConcurrencyDucking,
     event::parameter::ParameterDefinition, event::parameter::ParameterFlags, event::parameter::ParameterKind,
     schema::hdr::HdrConfig, schema::hdr::HdrReleaseMode, schema::output::AudioObjectConfig,
     state::options::AudioPlayOptions,
-};
-use acacia_audio_mixer::{
-    config::BusConfig, config::ConcurrencyGroupConfig, config::HapticBusRow, config::MasterConfig,
-    config::SecondaryOutputRow,
 };
 
 #[path = "mixer_settings/boot_rows.rs"]
@@ -36,16 +36,16 @@ const WINDOW: HdrConfig = HdrConfig {
 };
 const REDUCTION_DB: f32 = 9.0;
 
-fn mixer(music: Option<HdrConfig>, master: Option<HdrConfig>) -> AudioConfig {
-    AudioConfig {
+fn mixer(music: Option<HdrConfig>, master: Option<HdrConfig>) -> AudioMixerSettings {
+    AudioMixerSettings {
         mix_layout: Some(SpeakerLayout::mono()),
         sample_rate: 48_000,
         buffer_size: BLOCK as u32,
-        master: MasterConfig {
+        master: AudioMasterConfig {
             hdr: master,
             ..Default::default()
         },
-        buses: vec![BusConfig {
+        buses: vec![AudioBusConfig {
             name: "Music".to_string(),
             hdr: music,
             ..Default::default()
@@ -88,7 +88,7 @@ struct Mix {
 }
 
 impl Mix {
-    fn of(config: AudioConfig) -> Self {
+    fn of(config: AudioMixerSettings) -> Self {
         let mut app = App::new();
         app.add_plugin(AssetLoaderPlugin);
         app.add_resource(config);
@@ -97,7 +97,7 @@ impl Mix {
     }
 
     /// Hold a steady half-scale clip on Music, at full voice volume.
-    fn playing(config: AudioConfig) -> Self {
+    fn playing(config: AudioMixerSettings) -> Self {
         let mix = Self::of(config);
         let bus = mix.app.world.resource::<AudioMixer>().find_bus("Music").unwrap();
         let frames = 64 * BLOCK;
@@ -132,7 +132,7 @@ impl Mix {
         10.0 * (energy / block.len() as f32).log10()
     }
 
-    fn apply(&mut self, next: AudioConfig) {
+    fn apply(&mut self, next: AudioMixerSettings) {
         let apply = next.prepare_apply(&self.app.world).unwrap();
         apply(&mut self.app.world);
     }
@@ -157,7 +157,7 @@ fn a_declared_window_holds_the_mix_with_nothing_sent() {
 
 #[test]
 fn a_built_or_reset_graph_holds_its_declared_windows() {
-    let config = AudioConfig {
+    let config = AudioMixerSettings {
         bus_bindings: table(1.0),
         ..mixer(Some(WINDOW), None)
     };
@@ -180,7 +180,7 @@ fn a_built_or_reset_graph_holds_its_declared_windows() {
 
 #[test]
 fn a_declared_table_drives_its_bus_once_the_plugin_builds() {
-    let mut mix = Mix::of(AudioConfig {
+    let mut mix = Mix::of(AudioMixerSettings {
         bus_bindings: table(1.0),
         ..mixer(None, None)
     });
@@ -218,7 +218,7 @@ fn a_changed_file_moves_the_running_mix() {
     mix.apply(mixer(None, None));
     assert_near(mix.level_db(), open, "window removed");
 
-    mix.apply(AudioConfig {
+    mix.apply(AudioMixerSettings {
         bus_bindings: table(1.0),
         ..mixer(None, None)
     });
@@ -234,7 +234,7 @@ fn a_window_on_a_bus_the_mix_lacks_leaves_the_rest_applied() {
     let mut next = mixer(Some(WINDOW), None);
     next.buses.insert(
         0,
-        BusConfig {
+        AudioBusConfig {
             name: "Added".to_string(),
             hdr: Some(WINDOW),
             ..Default::default()
@@ -246,7 +246,7 @@ fn a_window_on_a_bus_the_mix_lacks_leaves_the_rest_applied() {
 
 #[test]
 fn a_table_the_events_refuse_leaves_the_one_they_hold() {
-    let mut mix = Mix::of(AudioConfig {
+    let mut mix = Mix::of(AudioMixerSettings {
         bus_bindings: table(1.0),
         ..mixer(None, None)
     });
@@ -261,7 +261,7 @@ fn a_table_the_events_refuse_leaves_the_one_they_hold() {
         conflict.contains("conflicting global parameter definitions"),
         "{conflict}"
     );
-    mix.apply(AudioConfig {
+    mix.apply(AudioMixerSettings {
         bus_bindings: table(2.0),
         ..mixer(None, None)
     });
@@ -270,12 +270,12 @@ fn a_table_the_events_refuse_leaves_the_one_they_hold() {
 
 #[test]
 fn a_mixer_file_round_trips_and_refuses_what_it_cannot_run() {
-    let config = AudioConfig {
+    let config = AudioMixerSettings {
         bus_bindings: table(1.0),
         ..mixer(Some(WINDOW), Some(WINDOW))
     };
     let stored = config.to_value_table().unwrap();
-    assert_eq!(AudioConfig::from_value_table(&stored).unwrap(), config);
+    assert_eq!(AudioMixerSettings::from_value_table(&stored).unwrap(), config);
 
     let plain = mixer(None, None).to_value_table().unwrap();
     assert!(!plain.contains_key("bus_bindings"), "{plain:?}");
@@ -283,7 +283,7 @@ fn a_mixer_file_round_trips_and_refuses_what_it_cannot_run() {
     let world = acacia_ecs::World::new();
     let mut scoped = table(1.0);
     scoped.parameters[0].flags = ParameterFlags::empty();
-    let refused = AudioConfig {
+    let refused = AudioMixerSettings {
         bus_bindings: scoped,
         ..mixer(None, None)
     }
@@ -321,8 +321,8 @@ fn group(name: &str, max_count: u32) -> ConcurrencyGroupConfig {
     }
 }
 
-fn grouped(groups: Vec<ConcurrencyGroupConfig>) -> AudioConfig {
-    AudioConfig {
+fn grouped(groups: Vec<ConcurrencyGroupConfig>) -> AudioMixerSettings {
+    AudioMixerSettings {
         concurrency: groups,
         ..mixer(None, None)
     }
@@ -420,8 +420,8 @@ fn with_rows(
     secondary_outputs: Vec<SecondaryOutputRow>,
     audio_objects: Vec<AudioObjectConfig>,
     haptic_buses: Vec<HapticBusRow>,
-) -> AudioConfig {
-    AudioConfig {
+) -> AudioMixerSettings {
+    AudioMixerSettings {
         secondary_outputs,
         audio_objects,
         haptic_buses,

@@ -6,7 +6,7 @@ use crate::fixture::MixerFixture;
 use acacia_audio_source_graph::MixerHost;
 
 fn controls() -> (AudioMixer<MixerHost>, crossbeam_channel::Receiver<AudioCommand>) {
-    let config = AudioConfig::default();
+    let config = AudioMixerSettings::default();
     let (sender, receiver) = crossbeam_channel::bounded(8);
     let fixture = MixerFixture::new(sender, &config);
     (AudioMixer::new(fixture.parts(), &config).unwrap(), receiver)

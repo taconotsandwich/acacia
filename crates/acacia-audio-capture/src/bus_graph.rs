@@ -1,6 +1,6 @@
 use super::{RecordedAnalyzer, RecordedEffectChain, RecordedFade, RecordedSnapshotMix};
 use acacia_audio_clock::AutomationPoint;
-use acacia_audio_mixer::AudioConfig;
+use acacia_audio_mixer::AudioMixerSettings;
 use acacia_audio_mixer::config::{BusSend, SidechainDuck};
 
 use acacia_audio_capture_api::RecordedSidechainHistory;
@@ -47,7 +47,7 @@ pub struct RecordedVca {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RecordedBusGraph<
-    C = AudioConfig,
+    C = AudioMixerSettings,
     B = Vec<RecordedBus>,
     V = Vec<RecordedVca>,
     S = Vec<Option<BusSend>>,

@@ -1,6 +1,6 @@
 use acacia_audio_core::clip::AudioClip;
 use acacia_audio_device::AudioState;
-use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_audio_pcm::managed::ManagedSubscriptions;
@@ -12,7 +12,7 @@ fn managed_voice_subscriptions_share_the_reader_abi() {
     use acacia_ffi_abi::Out;
     use acacia_scripting_core::StatusCode;
     use acacia_scripting_core::ffi::world_ptr::enter_world;
-    let config = AudioConfig {
+    let config = AudioMixerSettings {
         sample_rate: 1000,
         buffer_size: 4,
         ..Default::default()

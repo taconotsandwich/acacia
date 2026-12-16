@@ -230,11 +230,11 @@ fn the_plugin_forwards_stream_only_notices_to_unified_engine_queue_once() {
     use acacia_app::App;
     use acacia_audio_core::AudioInputPermission;
     use acacia_audio_event::AudioPlugin;
-    use acacia_audio_mixer::config::AudioConfig;
+    use acacia_audio_mixer::config::AudioMixerSettings;
     use acacia_loader::AssetLoaderPlugin;
     let mut app = App::new();
     app.add_plugin(AssetLoaderPlugin);
-    app.add_resource(AudioConfig::default());
+    app.add_resource(AudioMixerSettings::default());
     app.add_plugin(AudioPlugin::without_output());
     app.world
         .send_event(AudioNotice::InputPermission(AudioInputPermission::Granted));

@@ -1,6 +1,6 @@
 use crate::*;
 use acacia_audio_core::{VoiceId, clip::AudioClip};
-use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::AudioPlayOptions};
+use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings, state::options::AudioPlayOptions};
 #[cfg(feature = "dimension-2d")]
 use acacia_audio_spatial::spatial::rooms::RoomGraph2D;
 #[cfg(feature = "dimension-3d")]
@@ -49,7 +49,7 @@ fn options() -> GeometryOcclusionOptions {
 impl Harness {
     /// A voice between two listeners, off their axis so neither pan is exact.
     fn new(samples: Vec<f32>) -> Self {
-        let config = AudioConfig {
+        let config = AudioMixerSettings {
             buffer_size: 32,
             ..Default::default()
         };

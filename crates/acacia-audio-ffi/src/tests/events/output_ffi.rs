@@ -3,7 +3,7 @@ use crate::conversions::IntoFfi;
 use acacia_app::App;
 use acacia_audio_device::AudioState;
 use acacia_audio_event::AudioPlugin;
-use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::schema::output::AmbisonicOrder;
 use acacia_loader::AssetLoaderPlugin;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
@@ -11,7 +11,7 @@ use acacia_scripting_core::ffi::world_ptr::enter_world;
 fn app() -> App {
     let mut app = App::new();
     app.add_plugin(AssetLoaderPlugin);
-    app.add_resource(AudioConfig::default());
+    app.add_resource(AudioMixerSettings::default());
     app.add_plugin(AudioPlugin::without_output());
     app
 }

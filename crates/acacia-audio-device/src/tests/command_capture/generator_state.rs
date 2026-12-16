@@ -2,7 +2,7 @@ use super::*;
 use crate::command_capture::AudioCommandReplay;
 use crate::command_capture::RecordedSource;
 use acacia_audio_core::clip::Waveform;
-use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_audio_voice::voice::granular::GrainEnvelope;
 use acacia_audio_voice::voice::granular::GranularOptions;
@@ -74,7 +74,7 @@ fn command_capture_checkpoint_preserves_generator_phase_random_state_and_live_co
 
 #[test]
 fn command_capture_checkpoint_preserves_paused_and_virtual_generator_voices() {
-    let mut run = Run::configured(AudioConfig {
+    let mut run = Run::configured(AudioMixerSettings {
         buffer_size: 64,
         physical_voices: 1,
         virtual_voices: 4,

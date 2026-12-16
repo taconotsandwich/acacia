@@ -6,9 +6,9 @@ use acacia_audio_clock::SendTap;
 use acacia_audio_clock::{AutomationPoint, ClockAutomationTarget};
 use acacia_audio_core::{AudioError, BusId, clip::AudioClip};
 use acacia_audio_effects::{effects::AudioEffectConfig, effects::AudioEffectKind};
-use acacia_audio_mixer::config::VcaConfig;
+use acacia_audio_mixer::config::AudioVcaConfig;
 use acacia_audio_mixer::{
-    command::AudioCommand, config::AudioConfig, config::BusConfig, event::snapshot::SnapshotData,
+    command::AudioCommand, config::AudioBusConfig, config::AudioMixerSettings, event::snapshot::SnapshotData,
     state::options::AudioPlayOptions,
 };
 use acacia_audio_voice::{
@@ -29,29 +29,29 @@ struct Harness {
     rx: crossbeam_channel::Receiver<AudioCommand>,
 }
 
-fn config() -> AudioConfig {
-    AudioConfig {
+fn config() -> AudioMixerSettings {
+    AudioMixerSettings {
         mix_layout: Some(acacia_audio_core::SpeakerLayout::mono()),
         sample_rate: 1000,
         buffer_size: 4,
         buses: vec![
-            BusConfig {
+            AudioBusConfig {
                 name: "A".into(),
                 id: Some(1),
                 ..Default::default()
             },
-            BusConfig {
+            AudioBusConfig {
                 name: "Aux".into(),
                 id: Some(2),
                 ..Default::default()
             },
-            BusConfig {
+            AudioBusConfig {
                 name: "Silent".into(),
                 id: Some(3),
                 volume_db: -80.0,
                 ..Default::default()
             },
-            BusConfig {
+            AudioBusConfig {
                 name: "Silent/Key".into(),
                 id: Some(9),
                 ..Default::default()
@@ -62,7 +62,7 @@ fn config() -> AudioConfig {
 }
 
 impl Harness {
-    fn new(config: AudioConfig, capacity: usize) -> Self {
+    fn new(config: AudioMixerSettings, capacity: usize) -> Self {
         let (tx, rx) = crossbeam_channel::bounded(capacity);
         let audio = AudioState::new(tx, &config);
         let mut engine = MixerEngine::new_from_config(&config);
@@ -202,7 +202,7 @@ fn bus_modulation_sources_preserve_phase_and_seed_across_callback_sizes() {
 fn bus_modulation_combines_after_clock_gain_before_snapshot_and_vca() {
     let mut config = config();
     config.buses[0].vca = Some("Group".into());
-    config.vcas.push(VcaConfig {
+    config.vcas.push(AudioVcaConfig {
         name: "Group".into(),
         volume_db: -6.0206,
     });

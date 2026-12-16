@@ -8,7 +8,7 @@ use std::sync::Arc;
 #[test]
 fn moving_active_and_scheduled_voices_preserves_spatial_settings_without_callback_allocations() {
     for start_at in [None, Some(1)] {
-        let config = acacia_audio_mixer::config::AudioConfig::default();
+        let config = acacia_audio_mixer::config::AudioMixerSettings::default();
         let (sender, receiver) = crossbeam_channel::bounded(8);
         let mut audio = AudioState::new(sender, &config);
         let mut mixer = crate::MixerEngine::new_from_config(&config);
@@ -101,7 +101,7 @@ fn moving_active_and_scheduled_voices_preserves_spatial_settings_without_callbac
 
 #[test]
 fn spatial_controls_reject_invalid_values_and_report_backpressure() {
-    let config = acacia_audio_mixer::config::AudioConfig::default();
+    let config = acacia_audio_mixer::config::AudioMixerSettings::default();
     let (sender, receiver) = crossbeam_channel::bounded(1);
     let mut audio = AudioState::new(sender, &config);
     let clip = AudioClip::buffered(Arc::from([0.25; 480]), 48_000, 1, 480, 0.01);
@@ -146,7 +146,7 @@ fn fade_factories_keep_the_requested_shape() {
 
 #[test]
 fn play_rejects_sources_above_the_channel_limit_before_enqueueing() {
-    let config = acacia_audio_mixer::config::AudioConfig::default();
+    let config = acacia_audio_mixer::config::AudioMixerSettings::default();
     let (sender, receiver) = crossbeam_channel::bounded(1);
     let mut state = AudioState::new(sender, &config);
     let clip = AudioClip::buffered(vec![0.0; 65].into(), 48_000, 65, 1, 0.0);
@@ -166,7 +166,7 @@ fn play_rejects_sources_above_the_channel_limit_before_enqueueing() {
 
 #[test]
 fn play_rejects_five_times_source_rate_before_enqueueing() {
-    let config = acacia_audio_mixer::config::AudioConfig::default();
+    let config = acacia_audio_mixer::config::AudioMixerSettings::default();
     let (sender, receiver) = crossbeam_channel::bounded(1);
     let mut state = AudioState::new(sender, &config);
     let clip = AudioClip::buffered(vec![0.0].into(), 240_000, 1, 1, 0.0);
@@ -186,7 +186,7 @@ fn play_rejects_five_times_source_rate_before_enqueueing() {
 
 #[test]
 fn stop_at_sends_the_clock_sample_and_leaves_the_mirror_playing() {
-    let config = acacia_audio_mixer::config::AudioConfig::default();
+    let config = acacia_audio_mixer::config::AudioMixerSettings::default();
     let (sender, receiver) = crossbeam_channel::bounded(8);
     let mut state = AudioState::new(sender, &config);
     let clip = AudioClip::buffered(Arc::from([0.25; 480]), 48_000, 1, 480, 0.01);

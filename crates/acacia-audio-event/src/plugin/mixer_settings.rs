@@ -6,12 +6,12 @@
 use acacia_ecs::World;
 
 use crate::AudioEvents;
-use acacia_audio_mixer::{config::AudioConfig, event::bus_bindings::AudioBusBindings};
+use acacia_audio_mixer::{config::AudioMixerSettings, event::bus_bindings::AudioBusBindings};
 
 /// Install the table a mixer declares. A mixer that declares none leaves the
 /// table a game installed itself.
 pub(super) fn install_bus_bindings(world: &mut World) {
-    let table = world.resource::<AudioConfig>().bus_bindings.clone();
+    let table = world.resource::<AudioMixerSettings>().bus_bindings.clone();
     if table != AudioBusBindings::default() {
         install(world, table);
     }
@@ -26,9 +26,9 @@ fn install(world: &mut World, table: AudioBusBindings) {
     }
 }
 
-pub(crate) fn apply_event_settings(world: &mut World, next: &AudioConfig) {
+pub(crate) fn apply_event_settings(world: &mut World, next: &AudioMixerSettings) {
     let changed = world
-        .get_resource::<AudioConfig>()
+        .get_resource::<AudioMixerSettings>()
         .is_some_and(|previous| previous.bus_bindings != next.bus_bindings);
     if changed {
         install(world, next.bus_bindings.clone());

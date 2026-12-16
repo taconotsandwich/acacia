@@ -25,11 +25,11 @@ const NO_EVENT: FfiAudioOnsetEvent = FfiAudioOnsetEvent {
 #[test]
 fn onset_lifecycle_snapshot_and_event_queue_cross_the_abi() {
     use acacia_audio_device::{AudioMixer, AudioState};
-    use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig};
+    use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings};
     use acacia_ecs::world::World;
     use acacia_scripting_core::ffi::world_ptr::enter_world;
 
-    let config = AudioConfig::default();
+    let config = AudioMixerSettings::default();
     let (sender, receiver) = crossbeam_channel::bounded(1);
     let audio = AudioState::new(sender, &config);
     let mut world = World::new();

@@ -173,7 +173,7 @@ pub(super) const DEFAULT_SAMPLE_BEHAVIOUR: &str = include_str!("data/sample_beha
 
 pub(super) const DEFAULT_SLN: &str = include_str!("data/solution.sln");
 
-pub(super) const DEFAULT_PHYSICS: &str = include_str!("data/physics.toml");
+pub(super) const DEFAULT_PHYSICS3D: &str = include_str!("data/physics3d.toml");
 
 pub(super) const DEFAULT_PHYSICS2D: &str = include_str!("data/physics2d.toml");
 

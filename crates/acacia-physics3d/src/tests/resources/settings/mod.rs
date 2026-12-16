@@ -2,7 +2,9 @@ use super::*;
 
 #[test]
 fn config_defaults() {
-    let config = PhysicsConfig3D::default();
+    assert_eq!(PhysicsSettings3D::KEY, "physics3d");
+    assert_eq!(PhysicsSettings3D::DISPLAY_NAME, "Physics 3D");
+    let config = PhysicsSettings3D::default();
     assert_eq!(config.gravity, Vec3::new(0.0, -9.81, 0.0));
     assert_eq!(config.fixed_timestep, DEFAULT_FIXED_DELTA_SECS);
     assert_eq!(config.velocity_iterations, 4);
@@ -18,29 +20,29 @@ fn config_defaults() {
 #[test]
 fn invalid_ranges_are_rejected() {
     for config in [
-        PhysicsConfig3D {
+        PhysicsSettings3D {
             fixed_timestep: 0.0,
-            ..PhysicsConfig3D::default()
+            ..PhysicsSettings3D::default()
         },
-        PhysicsConfig3D {
+        PhysicsSettings3D {
             velocity_iterations: 0,
-            ..PhysicsConfig3D::default()
+            ..PhysicsSettings3D::default()
         },
-        PhysicsConfig3D {
+        PhysicsSettings3D {
             position_iterations: 100,
-            ..PhysicsConfig3D::default()
+            ..PhysicsSettings3D::default()
         },
-        PhysicsConfig3D {
+        PhysicsSettings3D {
             linear_sleep_threshold: -1.0,
-            ..PhysicsConfig3D::default()
+            ..PhysicsSettings3D::default()
         },
-        PhysicsConfig3D {
+        PhysicsSettings3D {
             angular_sleep_threshold: -0.5,
-            ..PhysicsConfig3D::default()
+            ..PhysicsSettings3D::default()
         },
-        PhysicsConfig3D {
+        PhysicsSettings3D {
             max_velocity: f32::INFINITY,
-            ..PhysicsConfig3D::default()
+            ..PhysicsSettings3D::default()
         },
     ] {
         assert!(config.validate().is_err());
@@ -54,36 +56,36 @@ fn malformed_present_fields_are_rejected() {
         "gravity".to_string(),
         Value::Array(vec![Value::Float(0.0), Value::Float(-9.81)]),
     );
-    assert!(PhysicsConfig3D::from_value_table(&wrong_gravity).is_err());
+    assert!(PhysicsSettings3D::from_value_table(&wrong_gravity).is_err());
 
     let mut wrong_timestep = Table::new();
     wrong_timestep.insert("fixed_timestep".to_string(), Value::String("fast".to_string()));
-    assert!(PhysicsConfig3D::from_value_table(&wrong_timestep).is_err());
+    assert!(PhysicsSettings3D::from_value_table(&wrong_timestep).is_err());
 
     let mut negative_iterations = Table::new();
     negative_iterations.insert("velocity_iterations".to_string(), Value::Integer(-1));
-    assert!(PhysicsConfig3D::from_value_table(&negative_iterations).is_err());
+    assert!(PhysicsSettings3D::from_value_table(&negative_iterations).is_err());
 
     let mut wrong_ccd = Table::new();
     wrong_ccd.insert("ccd_enabled".to_string(), Value::String("yes".to_string()));
-    assert!(PhysicsConfig3D::from_value_table(&wrong_ccd).is_err());
+    assert!(PhysicsSettings3D::from_value_table(&wrong_ccd).is_err());
 
     let mut unknown_field = Table::new();
     unknown_field.insert("removed_timestep".to_string(), Value::Float(0.01));
-    assert!(PhysicsConfig3D::from_value_table(&unknown_field).is_err());
+    assert!(PhysicsSettings3D::from_value_table(&unknown_field).is_err());
 }
 
 #[test]
 fn missing_fields_use_exact_defaults() {
     assert_eq!(
-        PhysicsConfig3D::from_value_table(&Table::new()).unwrap(),
-        PhysicsConfig3D::default()
+        PhysicsSettings3D::from_value_table(&Table::new()).unwrap(),
+        PhysicsSettings3D::default()
     );
 }
 
 #[test]
 fn config_serde_round_trip() {
-    let config = PhysicsConfig3D {
+    let config = PhysicsSettings3D {
         gravity: Vec3::new(0.0, -20.0, 0.0),
         fixed_timestep: 1.0 / 120.0,
         velocity_iterations: 8,
@@ -96,6 +98,6 @@ fn config_serde_round_trip() {
         queries_hit_triggers: false,
     };
     let json = serde_json::to_string(&config).unwrap();
-    let deserialized: PhysicsConfig3D = serde_json::from_str(&json).unwrap();
+    let deserialized: PhysicsSettings3D = serde_json::from_str(&json).unwrap();
     assert_eq!(config, deserialized);
 }

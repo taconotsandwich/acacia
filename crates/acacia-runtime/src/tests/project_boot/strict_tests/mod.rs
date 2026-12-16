@@ -176,7 +176,7 @@ fn gamma_color_space_is_only_for_compositions_that_draw_nothing_but_ui() {
         ..RuntimeConfig::default()
     };
     let mut app = App::new();
-    app.world.insert_resource(acacia_app::PlayerConfig {
+    app.world.insert_resource(acacia_app::PlayerSettings {
         color_space: acacia_app::ColorSpace::Gamma,
         ..Default::default()
     });
@@ -190,7 +190,7 @@ fn gamma_color_space_is_only_for_compositions_that_draw_nothing_but_ui() {
         assert!(error.contains(package), "{error}");
     }
 
-    app.world.insert_resource(acacia_app::PlayerConfig::default());
+    app.world.insert_resource(acacia_app::PlayerSettings::default());
     assert_eq!(
         validate_color_space(&app, &composition(&["acacia-rendering3d"])),
         Ok(())

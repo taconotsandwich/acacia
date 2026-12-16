@@ -1,7 +1,7 @@
 use super::*;
 use crate::AudioMixer;
 use crate::command_capture::RecordedAudioCommand;
-use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::schema::output::AudioObjectConfig;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
 
@@ -21,7 +21,7 @@ fn positioned(priority: u8) -> AudioPlayOptions {
 #[test]
 fn folding_and_promotion_replay_at_any_block_size() {
     let mut run = Run::new();
-    let config = AudioConfig {
+    let config = AudioMixerSettings {
         buffer_size: 64,
         physical_voices: 4,
         virtual_voices: 4,
@@ -74,7 +74,7 @@ fn folding_and_promotion_replay_at_any_block_size() {
 #[test]
 fn a_named_spatializer_returns_after_a_fold_in_replay() {
     let mut run = Run::new();
-    let config = AudioConfig {
+    let config = AudioMixerSettings {
         buffer_size: 64,
         physical_voices: 4,
         virtual_voices: 4,

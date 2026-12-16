@@ -2,7 +2,7 @@ use crate::AudioState;
 use crate::source_graph::SourceGraphDefinition;
 use crate::source_graph::SourceGraphNodeKind;
 use acacia_audio_core::AudioRenderState;
-use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::config::AudioMixerSettings;
 #[cfg(test)]
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
@@ -95,7 +95,7 @@ fn graph_replacement_crossfades_at_exact_samples_and_defers_old_tail_reclamation
 fn rejected_preparation_and_full_command_queue_preserve_the_current_graph() {
     let old = constant(0.25, 0, "old");
     let new = constant(0.75, 0, "new");
-    let config = AudioConfig {
+    let config = AudioMixerSettings {
         mix_layout: Some(acacia_audio_core::SpeakerLayout::mono()),
         ..Default::default()
     };

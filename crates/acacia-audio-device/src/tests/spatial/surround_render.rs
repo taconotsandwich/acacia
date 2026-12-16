@@ -6,7 +6,7 @@ use acacia_audio_spatial::SpatialParams;
 
 #[cfg(test)]
 use acacia_audio_mixer::mixer::state::MixerEngine;
-use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::AudioPlayOptions};
+use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings, state::options::AudioPlayOptions};
 use acacia_audio_spatial::{
     spatial::ListenerState, spatial::hrtf::Spatializer, spatial::listeners::AudioListener,
     spatial::listeners::ListenerBlend, spatial::listeners::ListenerSelection,
@@ -24,7 +24,7 @@ struct Harness {
 
 impl Harness {
     fn new(layout: &SpeakerLayout, kind: Spatializer, named: bool, samples: Vec<f32>) -> Self {
-        let config = AudioConfig {
+        let config = AudioMixerSettings {
             mix_layout: Some(layout.clone()),
             buffer_size: 16,
             physical_voices: 1,

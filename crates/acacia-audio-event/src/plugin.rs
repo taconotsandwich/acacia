@@ -35,7 +35,7 @@ use acacia_audio_io::runtime_control::AudioRuntimeControl;
 use acacia_audio_mixer::components::AudioSource2D;
 #[cfg(feature = "dimension-3d")]
 use acacia_audio_mixer::components::AudioSource3D;
-use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::event::snapshot::AudioSnapshotLoader;
 use acacia_audio_mixer::mixer::reclaim::{ReclaimReceiver, drain_reclaims};
 #[cfg(feature = "dimension-2d")]
@@ -140,7 +140,7 @@ struct AudioRuntimeHandles {
     reclaim_rx: ReclaimReceiver,
     runtime_control: AudioRuntimeControl,
     generation: u64,
-    effective_config: AudioConfig,
+    effective_config: AudioMixerSettings,
     output: Option<acacia_audio_io::AudioOutputFormat>,
     output_error: Option<String>,
 }
@@ -184,8 +184,8 @@ fn build_audio_plugin(app: &mut App, output_mode: RuntimeOwnership) {
     register_audio_node_components(app);
     acacia_audio_spatial::ZoneOverrides::register(&mut app.world);
 
-    if app.world.get_resource::<AudioConfig>().is_none() {
-        app.register_settings::<AudioConfig>();
+    if app.world.get_resource::<AudioMixerSettings>().is_none() {
+        app.register_settings::<AudioMixerSettings>();
     }
 
     if app.world.get_resource::<AudioAssetLoadersRegistered>().is_none() {
@@ -220,7 +220,7 @@ fn build_audio_plugin(app: &mut App, output_mode: RuntimeOwnership) {
         app.add_resource(AudioAssetLoadersRegistered);
     }
 
-    let config = app.world.resource::<AudioConfig>().clone();
+    let config = app.world.resource::<AudioMixerSettings>().clone();
     // What a loaded file opened stands on the mix this build replaces.
     acacia_audio_device::plugin::mixer_settings::release_output_rows(&mut app.world);
     let mut effective_config = match app.world.get_resource::<AudioState>() {
@@ -422,14 +422,14 @@ pub fn refresh_audio_mixer_state(world: &mut acacia_ecs::World) {
     let config = match world.get_resource::<AudioState>() {
         Some(state) if state.runtime_config_is_frozen() => state.runtime_config().clone(),
         _ => world
-            .get_resource::<AudioConfig>()
+            .get_resource::<AudioMixerSettings>()
             .map(|config| config.clone())
             .unwrap_or_default(),
     };
     refresh_audio_mixer_state_with_config(world, &config);
 }
 
-fn refresh_audio_mixer_state_with_config(world: &mut acacia_ecs::World, config: &AudioConfig) {
+fn refresh_audio_mixer_state_with_config(world: &mut acacia_ecs::World, config: &AudioMixerSettings) {
     let mixer = {
         let Some(state) = world.get_resource::<AudioState>() else {
             return;
@@ -463,7 +463,7 @@ fn register_audio_node_components(app: &mut App) {
     }
 }
 
-fn audio_runtime(app: &mut App, config: &AudioConfig, output_mode: RuntimeOwnership) -> AudioRuntimeHandles {
+fn audio_runtime(app: &mut App, config: &AudioMixerSettings, output_mode: RuntimeOwnership) -> AudioRuntimeHandles {
     match output_mode {
         RuntimeOwnership::ProcessLifetime => process_lifetime_audio_runtime(
             config,

@@ -3,9 +3,9 @@
 //! the settings journal does not validate the mixer's rules itself.
 
 use acacia_app::AuthoringSettingsProvider;
-use acacia_audio::AudioConfig;
+use acacia_audio::AudioMixerSettings;
 use acacia_audio_mixer::event::automation::MASTER_BUS;
-use acacia_audio_mixer::{config::BusConfig, config::RetiredBusConfig};
+use acacia_audio_mixer::{config::AudioBusConfig, config::AudioRetiredBusConfig};
 use acacia_bindgen::audio_bus_gen::{AudioBusEntry, next_available_project_bus_id};
 
 use super::bus_bindings::{names_in_bindings, rename_in_bindings};
@@ -16,7 +16,7 @@ use acacia_audio_session_editor::catalog::load_mixer;
 
 /// A file with no `buses` key means the default buses, and an array can only
 /// be appended to as `[[buses]]` tables once the file holds some.
-pub(super) fn declared_mixer(text: &str) -> Result<AudioConfig, MixerPlanError> {
+pub(super) fn declared_mixer(text: &str) -> Result<AudioMixerSettings, MixerPlanError> {
     let table = acacia_app::decode_authored_settings_table(text.as_bytes())?;
     if !table.contains_key("buses") {
         return Err(MixerPlanError::NoBusesDeclared);
@@ -24,11 +24,11 @@ pub(super) fn declared_mixer(text: &str) -> Result<AudioConfig, MixerPlanError> 
     Ok(load_mixer(text)?)
 }
 
-pub(super) fn checked(config: &AudioConfig) -> Result<(), MixerPlanError> {
+pub(super) fn checked(config: &AudioMixerSettings) -> Result<(), MixerPlanError> {
     config.to_value_table().map(|_| ()).map_err(MixerPlanError::Settings)
 }
 
-pub(super) fn bus_index(config: &AudioConfig, bus: &str) -> Result<usize, MixerPlanError> {
+pub(super) fn bus_index(config: &AudioMixerSettings, bus: &str) -> Result<usize, MixerPlanError> {
     config
         .buses
         .iter()
@@ -41,7 +41,7 @@ pub fn plan_add_bus(text: &str, name: &str) -> Result<Vec<FieldEdit>, MixerPlanE
     let mut config = declared_mixer(text)?;
     let id = next_available_project_bus_id(text, MIXER_SETTINGS_PATH.to_string())?;
     let index = config.buses.len();
-    config.buses.push(acacia_audio_mixer::config::BusConfig {
+    config.buses.push(acacia_audio_mixer::config::AudioBusConfig {
         name: name.to_string(),
         id: Some(id),
         ..Default::default()
@@ -135,7 +135,7 @@ pub fn plan_rename_bus(text: &str, bus: &str, name: &str) -> Result<Vec<FieldEdi
 }
 
 /// What in the mixer still names `bus`, each as a phrase.
-pub(super) fn named_by(config: &AudioConfig, bus: &str) -> Vec<String> {
+pub(super) fn named_by(config: &AudioMixerSettings, bus: &str) -> Vec<String> {
     let mut names = Vec::new();
     for declared in &config.buses {
         if declared.parent.as_deref() == Some(bus) {
@@ -164,7 +164,7 @@ pub(super) fn named_by(config: &AudioConfig, bus: &str) -> Vec<String> {
 }
 
 /// The bus `bus` feeds, by its `parent` or by the path in its name.
-pub(super) fn parent_of(bus: &BusConfig) -> &str {
+pub(super) fn parent_of(bus: &AudioBusConfig) -> &str {
     bus.parent
         .as_deref()
         .or_else(|| bus.name.rsplit_once('/').map(|(parent, _)| parent))
@@ -173,7 +173,10 @@ pub(super) fn parent_of(bus: &BusConfig) -> &str {
 
 /// The id removing `declared` retires, and the bus its sound then goes to.
 /// `resolved` holds the ids the file gives its buses.
-pub(super) fn removal_of(declared: &BusConfig, resolved: &[AudioBusEntry]) -> Result<(u32, String), MixerPlanError> {
+pub(super) fn removal_of(
+    declared: &AudioBusConfig,
+    resolved: &[AudioBusEntry],
+) -> Result<(u32, String), MixerPlanError> {
     let id = resolved
         .iter()
         .find(|entry| entry.name == declared.name)
@@ -200,7 +203,7 @@ pub fn plan_remove_bus(text: &str, resolved: &[AudioBusEntry], bus: &str) -> Res
     let (id, replacement) = removal_of(&config.buses[index], resolved)?;
     config.buses.remove(index);
     let retired = config.retired_buses.len();
-    config.retired_buses.push(RetiredBusConfig {
+    config.retired_buses.push(AudioRetiredBusConfig {
         id,
         name: Some(bus.to_string()),
         replacement: Some(replacement.clone()),

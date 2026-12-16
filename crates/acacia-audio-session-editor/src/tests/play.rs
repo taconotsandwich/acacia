@@ -1,6 +1,6 @@
 use std::sync::mpsc;
 
-use acacia_audio::AudioConfig;
+use acacia_audio::AudioMixerSettings;
 
 use super::*;
 
@@ -9,7 +9,7 @@ const PATIENCE: Duration = Duration::from_secs(20);
 /// Audio with no render behind it: what it is sent stays queued.
 fn unrendered() -> (AudioState, crossbeam_channel::Receiver<acacia_audio::AudioCommand>) {
     let (commands, queue) = crossbeam_channel::bounded(16);
-    (AudioState::new(commands, &AudioConfig::default()), queue)
+    (AudioState::new(commands, &AudioMixerSettings::default()), queue)
 }
 
 fn logs(directory: &Path) -> usize {

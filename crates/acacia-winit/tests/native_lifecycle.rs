@@ -6,7 +6,7 @@ mod native {
     use std::thread;
     use std::time::{Duration, Instant};
 
-    use acacia_app::{App, AppExit, FrameDemand, FrameRenderMode, FrameUpdateMode, PlayerConfig, SettingsProvider};
+    use acacia_app::{App, AppExit, FrameDemand, FrameRenderMode, FrameUpdateMode, PlayerSettings, SettingsProvider};
     use acacia_ecs::{Phase, Resource, World};
     use acacia_gpu::GpuPlugin;
     use acacia_render::FrameTarget;
@@ -233,7 +233,7 @@ mod native {
             return Ok(());
         }
         let mut app = App::new();
-        let config = PlayerConfig {
+        let config = PlayerSettings {
             default_width: 640,
             default_height: 360,
             target_frame_rate: 60,
@@ -242,7 +242,7 @@ mod native {
             click_through: true,
             frame_update_mode: FrameUpdateMode::OnDemand,
             frame_render_mode: FrameRenderMode::OnDemand,
-            ..PlayerConfig::default()
+            ..PlayerSettings::default()
         };
         config.prepare_apply(&app.world).map_err(|error| error.to_string())?(&mut app.world);
         app.add_resource(acacia_gpu::adapter::graphics_config_from_adapter_env().map_err(|error| error.to_string())?);

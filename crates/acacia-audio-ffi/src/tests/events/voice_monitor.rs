@@ -1,6 +1,6 @@
 use acacia_audio_core::AudioClip;
 use acacia_audio_device::AudioState;
-use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
 use std::sync::Arc;
@@ -10,7 +10,7 @@ fn managed_position_survives_completion_until_game_side_reconciliation() {
     use crate::device::voice::{acacia_audio_voice_get_position, acacia_audio_voice_get_state};
     use acacia_scripting_core::ffi::world_ptr::enter_world;
 
-    let config = AudioConfig::default();
+    let config = AudioMixerSettings::default();
     let mut engine = MixerEngine::new_from_config(&config);
     let (sender, receiver) = crossbeam_channel::bounded(8);
     let mut state = AudioState::new(sender, &config);

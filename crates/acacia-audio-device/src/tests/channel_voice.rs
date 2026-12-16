@@ -4,7 +4,7 @@ use crate::{AudioState, source_graph::SourceGraphDefinition, source_graph::Sourc
 use acacia_audio_clock::Fade;
 #[cfg(test)]
 use acacia_audio_mixer::mixer::state::MixerEngine;
-use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::AudioPlayOptions};
+use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings, state::options::AudioPlayOptions};
 use acacia_audio_pcm::push::AudioPcmStreamOptions;
 use acacia_audio_source_graph::{GraphPin, SourceGraphOptions};
 use acacia_audio_voice::{
@@ -23,7 +23,7 @@ mod wide_sources;
 mod ambisonic_playback;
 
 fn engine(capacity: usize) -> (AudioState, MixerEngine, Receiver<AudioCommand>) {
-    let config = AudioConfig {
+    let config = AudioMixerSettings {
         buffer_size: 32,
         ..Default::default()
     };
@@ -400,7 +400,7 @@ fn voice_matrix_budget_refusal_preserves_control_render_and_queue_state() {
 
 #[test]
 fn stream_default_matrix_refusal_does_not_consume_or_evict_a_voice_slot() {
-    let config = AudioConfig {
+    let config = AudioMixerSettings {
         physical_voices: 1,
         virtual_voices: 1,
         ..Default::default()

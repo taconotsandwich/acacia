@@ -12,7 +12,7 @@ fn install_navigation_runtime_installs_the_shared_resources_once() {
     install_navigation_runtime(&mut app);
 
     assert_eq!(app.world.resource::<NavAreaCosts>().get(0, 3), 2.0);
-    assert!(app.world.get_resource::<NavigationConfig>().is_some());
+    assert!(app.world.get_resource::<NavigationSettings>().is_some());
     assert!(app.world.get_resource::<NavDebugConfig>().is_some());
     assert!(app.world.get_resource::<NavDebugDrawBuffer>().is_some());
 }

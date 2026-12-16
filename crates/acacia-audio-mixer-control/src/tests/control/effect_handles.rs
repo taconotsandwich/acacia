@@ -2,11 +2,11 @@ use super::*;
 use crate::fixture::MixerFixture;
 use acacia_audio_effects::effects::AudioEffectConfig;
 use acacia_audio_mixer::command::AudioCommand;
-use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::config::AudioMixerSettings;
 
 #[test]
 fn handles_do_not_survive_runtime_recreation_or_effect_replacement() {
-    let mut config = AudioConfig::default();
+    let mut config = AudioMixerSettings::default();
     config.master.effects = vec![AudioEffectConfig::Gain { gain_db: 0.0 }];
     let (tx, rx) = crossbeam_channel::bounded(8);
     let fixture = MixerFixture::new(tx, &config);
@@ -47,7 +47,7 @@ fn handles_do_not_survive_runtime_recreation_or_effect_replacement() {
 
 #[test]
 fn bus_effect_latency_sums_the_slots_that_are_not_bypassed() {
-    let config = AudioConfig::default();
+    let config = AudioMixerSettings::default();
     let (tx, _rx) = crossbeam_channel::bounded(8);
     let fixture = MixerFixture::new(tx, &config);
     let mut mixer = AudioMixer::new(fixture.parts(), &config).unwrap();
@@ -71,7 +71,7 @@ fn bus_effect_latency_sums_the_slots_that_are_not_bypassed() {
 
 #[test]
 fn effect_positions_follow_moves_and_forget_removed_effects() {
-    let config = AudioConfig::default();
+    let config = AudioMixerSettings::default();
     let (tx, rx) = crossbeam_channel::bounded(8);
     let fixture = MixerFixture::new(tx, &config);
     let mut mixer = AudioMixer::new(fixture.parts(), &config).unwrap();
@@ -100,8 +100,8 @@ fn effect_positions_follow_moves_and_forget_removed_effects() {
 
 #[test]
 fn resetting_costs_opens_a_new_window_for_every_bus_and_effect() {
-    let config = AudioConfig {
-        buses: vec![acacia_audio_mixer::config::BusConfig {
+    let config = AudioMixerSettings {
+        buses: vec![acacia_audio_mixer::config::AudioBusConfig {
             name: "Voice".into(),
             effects: vec![AudioEffectConfig::Gain { gain_db: 0.0 }],
             ..Default::default()

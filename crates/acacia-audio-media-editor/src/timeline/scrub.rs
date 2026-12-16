@@ -16,7 +16,7 @@ use std::time::{Duration, Instant};
 
 use acacia_app::App;
 use acacia_audio::{
-    AudioClip, AudioClipLoadType, AudioConfig, AudioInspection, AudioMixer, AudioOutputMode, AudioPlayOptions,
+    AudioClip, AudioClipLoadType, AudioInspection, AudioMixer, AudioMixerSettings, AudioOutputMode, AudioPlayOptions,
     AudioState, Fade, VoiceId, VoiceState,
 };
 use acacia_editor_rs::{EditorContext, EditorEventKind};
@@ -348,7 +348,7 @@ pub(super) struct OpenSound {
 
 impl OpenSound {
     pub(super) fn open(file: &Path, output: PreviewOutput) -> Result<Self, String> {
-        let mut app = output.engine(AudioConfig::default());
+        let mut app = output.engine(AudioMixerSettings::default());
         let clip = {
             let state = app.world.resource::<AudioState>();
             load_single_clip(
@@ -400,7 +400,7 @@ impl OpenSound {
         if self.manual {
             let state = self.app.world.resource::<AudioState>();
             let rate = f64::from(state.clock_handle().sample_rate());
-            let buffer_size = self.app.world.resource::<AudioConfig>().buffer_size as usize;
+            let buffer_size = self.app.world.resource::<AudioMixerSettings>().buffer_size as usize;
             // Manual output discards PCM. Keep catch-up work to one buffer so
             // a slow worker still honours the grain's duration and stops.
             let frames = ((self.rendered_at.elapsed().as_secs_f64() * rate) as usize).min(buffer_size);

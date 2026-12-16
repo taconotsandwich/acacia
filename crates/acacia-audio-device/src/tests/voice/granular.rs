@@ -2,7 +2,7 @@ use crate::AudioState;
 use acacia_audio_clock::Fade;
 use acacia_audio_core::AudioClip;
 use acacia_audio_mixer::mixer::state::MixerEngine;
-use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::AudioPlayOptions};
+use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings, state::options::AudioPlayOptions};
 use acacia_audio_voice::voice::granular::engine::GranulatorInternal;
 use acacia_audio_voice::{
     voice::granular::GrainEnvelope, voice::granular::GranularOptions, voice::granular::Granulator,
@@ -165,7 +165,7 @@ fn probability_zero_and_non_looping_end_drain_cleanly() {
 }
 
 fn controls() -> (AudioState, MixerEngine, crossbeam_channel::Receiver<AudioCommand>) {
-    let config = AudioConfig {
+    let config = AudioMixerSettings {
         mix_layout: Some(acacia_audio_core::SpeakerLayout::mono()),
         buffer_size: 32,
         ..Default::default()

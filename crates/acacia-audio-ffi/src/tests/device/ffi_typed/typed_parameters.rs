@@ -17,7 +17,7 @@ use crate::ffi_types::FfiAudioEffectParameterInfo;
 use crate::ffi_types::FfiAudioEffectHandle;
 use acacia_audio_core::{BusId, clip::AudioClip};
 use acacia_audio_device::{AudioMixer, AudioState};
-use acacia_audio_mixer::{config::AudioConfig, state::options::AudioPlayOptions};
+use acacia_audio_mixer::{config::AudioMixerSettings, state::options::AudioPlayOptions};
 use acacia_ecs::World;
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
@@ -42,7 +42,7 @@ use acacia_audio_mixer_control::test_effect::TypedEffect;
 #[test]
 fn typed_parameters_round_trip_on_buses_and_voices_and_leave_failed_outputs_untouched() {
     for on_voice in [false, true] {
-        let config = AudioConfig::default();
+        let config = AudioMixerSettings::default();
         let (sender, _receiver) = crossbeam_channel::bounded(64);
         let mut audio = AudioState::new(sender, &config);
         let mut mixer = AudioMixer::new(audio.mixer_parts(), &config).unwrap();

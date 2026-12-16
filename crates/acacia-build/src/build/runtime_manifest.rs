@@ -189,9 +189,9 @@ pub(super) const PROVIDER_OWNED_SETTINGS: &[ProviderOwnedSettings] = &[
         client_packages: &["acacia-input"],
         server_packages: &[],
     },
-    // AudioPlugin registers AudioConfig and is `not(server)` gated
+    // AudioPlugin registers AudioMixerSettings and is `not(server)` gated
     // (crates/acacia-runtime/src/plugins/base/media.rs). The key is a literal
-    // pinned to `acacia_audio::AudioConfig::KEY`, as acacia-build links the
+    // pinned to `acacia_audio::AudioMixerSettings::KEY`, as acacia-build links the
     // audio crate only with its package.
     ProviderOwnedSettings {
         key: "audio_mixer",
@@ -222,48 +222,41 @@ pub(super) const PROVIDER_OWNED_SETTINGS: &[ProviderOwnedSettings] = &[
         client_packages: &["acacia-rendering"],
         server_packages: &[],
     },
-    // PhysicsPlugin3D registers PhysicsConfig3D with no server gate, and the
+    // PhysicsPlugin3D registers PhysicsSettings3D with no server gate, and the
     // package carries its feature in server_runtime_features
     // (crates/acacia-runtime/src/plugins/base/domain.rs). The key is a literal
-    // pinned to `acacia_physics3d::PhysicsConfig3D::KEY`.
+    // pinned to `acacia_physics3d::PhysicsSettings3D::KEY`.
     ProviderOwnedSettings {
-        key: "physics",
+        key: "physics3d",
         client_packages: &["acacia-physics3d"],
         server_packages: &["acacia-physics3d"],
     },
-    // PhysicsPlugin2D registers PhysicsConfig2D with no server gate, and the
+    // PhysicsPlugin2D registers PhysicsSettings2D with no server gate, and the
     // package carries its feature in server_runtime_features
     // (crates/acacia-runtime/src/plugins/packages/data.rs). The key is a
-    // literal pinned to `acacia_physics2d::PhysicsConfig2D::KEY`.
+    // literal pinned to `acacia_physics2d::PhysicsSettings2D::KEY`.
     ProviderOwnedSettings {
         key: "physics2d",
         client_packages: &["acacia-physics2d"],
         server_packages: &["acacia-physics2d"],
     },
     // Both dimension plugins call install_navigation_runtime, which registers
-    // NavigationConfig (crates/acacia-navigation/src/runtime.rs). Neither plugin
+    // NavigationSettings (crates/acacia-navigation/src/runtime.rs). Neither plugin
     // has a server gate (crates/acacia-runtime/src/plugins/base/domain.rs).
-    // The key is a literal pinned to `acacia_navigation::config::NavigationConfig::KEY`.
+    // The key is a literal pinned to `acacia_navigation::settings::NavigationSettings::KEY`.
     ProviderOwnedSettings {
         key: "navigation",
         client_packages: &["acacia-navigation2d", "acacia-navigation3d"],
         server_packages: &["acacia-navigation2d", "acacia-navigation3d"],
     },
-    // NavigationPlugin3D registers NavigationConfig3D with no server gate, and
+    // NavigationPlugin3D registers NavigationSettings3D with no server gate, and
     // the package carries its feature in server_runtime_features
     // (crates/acacia-runtime/src/plugins/packages/data.rs). The key is a
-    // literal pinned to `acacia_navigation3d::config::NavigationConfig3D::KEY`.
+    // literal pinned to `acacia_navigation3d::settings::NavigationSettings3D::KEY`.
     ProviderOwnedSettings {
         key: "navigation3d",
         client_packages: &["acacia-navigation3d"],
         server_packages: &["acacia-navigation3d"],
-    },
-    // No `SettingsProvider` exists for terrain in any crate, so no player of
-    // either role can decode a terrain settings file.
-    ProviderOwnedSettings {
-        key: "terrain",
-        client_packages: &[],
-        server_packages: &[],
     },
 ];
 

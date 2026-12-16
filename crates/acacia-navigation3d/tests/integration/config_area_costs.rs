@@ -1,4 +1,4 @@
-//! Project-level area costs from [`NavigationConfig`] must flow into every
+//! Project-level area costs from [`NavigationSettings`] must flow into every
 //! [`NavMeshQuery3D`] managed by [`NavigationWorld3D`] — both at startup and
 //! when a navmesh loads later. Covers per-area cost overrides.
 
@@ -6,7 +6,7 @@ use acacia_app::{App, Time};
 use acacia_ecs::FixedTimestep;
 use acacia_navigation::area::AREA_WALKABLE;
 use acacia_navigation::area::NavMeshArea;
-use acacia_navigation::config::NavigationConfig;
+use acacia_navigation::settings::NavigationSettings;
 use acacia_navigation3d::NavigationPlugin3D;
 use acacia_navigation3d::nav_mesh::{NavMesh3D, NavMeshPolygon3D};
 use acacia_navigation3d::{NavBvh, NavigationWorld3D};
@@ -88,9 +88,9 @@ fn tick(app: &mut App) {
 fn config_area_costs_apply_to_loaded_query_after_tick() {
     let mut app = make_test_app();
 
-    // Install a project-level NavigationConfig with custom area costs.
+    // Install a project-level NavigationSettings with custom area costs.
     {
-        let cfg = app.world.resource_mut::<NavigationConfig>();
+        let cfg = app.world.resource_mut::<NavigationSettings>();
         cfg.areas = vec![
             NavMeshArea {
                 index: 3,
@@ -133,7 +133,7 @@ fn nav_mesh_loaded_after_config_inherits_costs() {
 
     // Set the config and tick once to apply.
     {
-        let cfg = app.world.resource_mut::<NavigationConfig>();
+        let cfg = app.world.resource_mut::<NavigationSettings>();
         cfg.areas = vec![NavMeshArea {
             index: 5,
             name: "Water".to_string(),

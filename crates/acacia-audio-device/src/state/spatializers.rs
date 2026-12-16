@@ -214,7 +214,7 @@ impl AudioState {
             .any(|entry| matches!(entry, Factory::Native(current, factory) if *current == id && factory.name() == name))
     }
 
-    /// Select the default for subsequent spatial voices. None uses AudioConfig.
+    /// Select the default for subsequent spatial voices. None uses AudioMixerSettings.
     pub fn set_default_spatializer(&mut self, name: Option<&str>) -> Result<(), AudioError> {
         let prepared = if let Some(name) = name {
             if !self.spatializers.contains(name) {

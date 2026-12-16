@@ -1,7 +1,7 @@
 use std::ptr::null;
 
 use acacia_app::App;
-use acacia_audio::{AudioCommand, AudioConfig, AudioPlugin, AudioState, MidiSamplerOptions};
+use acacia_audio::{AudioCommand, AudioMixerSettings, AudioPlugin, AudioState, MidiSamplerOptions};
 use acacia_audio_ffi::ffi_types::{
     FfiMidiInstrument, FfiMidiRegion, FfiMidiSampleOptions, FfiMidiSamplerOptions, FfiMidiSamplerStatus,
 };
@@ -125,7 +125,7 @@ fn timeline() -> Handle {
 fn app() -> App {
     let mut app = App::new();
     app.add_plugin(AssetLoaderPlugin);
-    app.add_resource(AudioConfig::default());
+    app.add_resource(AudioMixerSettings::default());
     app.add_plugin(AudioPlugin::without_output());
     app
 }

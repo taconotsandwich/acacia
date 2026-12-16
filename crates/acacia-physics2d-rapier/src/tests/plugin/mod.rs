@@ -9,7 +9,7 @@ use acacia_physics2d::app_ext::AppPhysicsExt2D;
 use acacia_physics2d::components::{Collider2D, Interpolation, PrevWorldTransform2D, Rigidbody2D, WorldId2D};
 use acacia_physics2d::events::{CollisionEvent2D, TriggerEvent2D};
 use acacia_physics2d::queries::{PhysicsQueryFilter2D, QueryShape2D};
-use acacia_physics2d::resources::{ForceBuffer2D, PhysicsConfig2D, PhysicsWorlds2D, SimulationMode2D};
+use acacia_physics2d::resources::{ForceBuffer2D, PhysicsSettings2D, PhysicsWorlds2D, SimulationMode2D};
 
 use crate::backend::RapierBackend2D;
 

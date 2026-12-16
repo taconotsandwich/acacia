@@ -212,7 +212,7 @@ impl EditorState {
             play_input_trace_paused: false,
             recent_projects: Vec::new(),
             player_window_size: {
-                let player = acacia_app::PlayerConfig::default();
+                let player = acacia_app::PlayerSettings::default();
                 (player.default_width, player.default_height)
             },
             asset_importers: Err(String::new()),

@@ -1,7 +1,7 @@
 use acacia_audio_core::memory::AudioMemoryInternal;
 use std::{ops::Deref, sync::Arc};
 
-use crate::AudioConfig;
+use crate::AudioMixerSettings;
 use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory, Speaker, SpeakerLayout};
 
 /// Retained render metadata shared by the mixer, control state and output.
@@ -12,7 +12,7 @@ pub struct PreparedLayout {
 }
 
 impl PreparedLayout {
-    pub fn from_config(config: &AudioConfig, memory: &AudioMemory) -> Result<Arc<Self>, AudioError> {
+    pub fn from_config(config: &AudioMixerSettings, memory: &AudioMemory) -> Result<Arc<Self>, AudioError> {
         match &config.mix_layout {
             Some(layout) => Self::copy(layout, memory),
             None => Self::for_channels(2, memory),

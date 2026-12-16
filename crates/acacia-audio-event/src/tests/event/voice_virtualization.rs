@@ -14,7 +14,7 @@ use acacia_audio_event_model::{
 #[cfg(test)]
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::{
-    command::AudioCommand, config::AudioConfig, event::TransitionLatePolicy, state::options::AudioPlayOptions,
+    command::AudioCommand, config::AudioMixerSettings, event::TransitionLatePolicy, state::options::AudioPlayOptions,
 };
 use acacia_audio_mixer::{event::virtual_behavior::VirtualBehavior, event::virtual_behavior::VirtualSettings};
 use acacia_audio_voice::voice::oscillator::OscillatorOptions;
@@ -39,7 +39,7 @@ struct Harness {
 
 impl Harness {
     fn new(physical_voices: u32) -> Self {
-        let config = AudioConfig {
+        let config = AudioMixerSettings {
             physical_voices,
             virtual_voices: 8,
             ..Default::default()

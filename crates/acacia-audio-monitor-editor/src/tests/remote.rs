@@ -8,7 +8,7 @@ use std::time::Duration;
 
 use acacia_app::App;
 use acacia_audio::{
-    AudioConfig, AudioEvent, AudioEventInspection, AudioEvents, AudioInspection, AudioLiveEdit, AudioMixer,
+    AudioEvent, AudioEventInspection, AudioEvents, AudioInspection, AudioLiveEdit, AudioMixer, AudioMixerSettings,
     AudioPlugin, AudioState,
 };
 use acacia_audio_mixer::config::db_to_linear;
@@ -103,9 +103,10 @@ impl Audio {
         self.frame_count += 1;
         let placeholder_state = {
             let (tx, _) = crossbeam_channel::bounded(1);
-            AudioState::new(tx, &AudioConfig::default())
+            AudioState::new(tx, &AudioMixerSettings::default())
         };
-        let placeholder_mixer = AudioMixer::new(placeholder_state.mixer_parts(), &AudioConfig::default()).unwrap();
+        let placeholder_mixer =
+            AudioMixer::new(placeholder_state.mixer_parts(), &AudioMixerSettings::default()).unwrap();
         let placeholder_events = AudioEvents::new(&placeholder_state, 1, 1).unwrap();
         let state = std::mem::replace(&mut self.state, placeholder_state);
         let mixer = std::mem::replace(&mut self.mixer, placeholder_mixer);

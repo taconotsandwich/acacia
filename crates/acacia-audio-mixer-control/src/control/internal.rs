@@ -3,7 +3,7 @@ use crate::inspection::AudioBusInspection;
 use acacia_audio_clock::ports::ControlHost;
 use acacia_audio_clock::{Fade, ScheduledTime, SendTap};
 use acacia_audio_core::{AudioError, AudioEventId, AudioMemory, BusId};
-use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::event::snapshot::SnapshotData;
 use acacia_audio_mixer::mixer::control::RenderResources;
 use acacia_audio_mixer::mixer::graph::BusGraph;
@@ -11,7 +11,7 @@ use std::sync::Arc;
 
 pub trait AudioMixerInternal: Sized {
     fn reset_graph(
-        config: &AudioConfig,
+        config: &AudioMixerSettings,
         resources: &RenderResources,
         memory: &AudioMemory,
     ) -> Result<Box<BusGraph>, AudioError>;
@@ -58,7 +58,7 @@ pub trait AudioMixerInternal: Sized {
 
 impl<H: ControlHost> AudioMixerInternal for AudioMixer<H> {
     fn reset_graph(
-        config: &AudioConfig,
+        config: &AudioMixerSettings,
         resources: &RenderResources,
         memory: &AudioMemory,
     ) -> Result<Box<BusGraph>, AudioError> {

@@ -98,7 +98,7 @@ impl FrameRenderMode {
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[cfg_attr(any(feature = "authoring", test), derive(Serialize))]
 #[serde(default)]
-pub struct PlayerConfig {
+pub struct PlayerSettings {
     pub default_width: u32,
     pub default_height: u32,
     pub fullscreen_mode: WindowMode,
@@ -122,7 +122,7 @@ pub struct PlayerConfig {
     pub web_max_render_scale: f64,
 }
 
-impl Default for PlayerConfig {
+impl Default for PlayerSettings {
     fn default() -> Self {
         Self {
             default_width: 1920,
@@ -150,9 +150,9 @@ impl Default for PlayerConfig {
     }
 }
 
-impl Resource for PlayerConfig {}
+impl Resource for PlayerSettings {}
 
-impl SettingsProvider for PlayerConfig {
+impl SettingsProvider for PlayerSettings {
     const KEY: &'static str = "player";
     const SCOPE: crate::SettingsScope = crate::SettingsScope::Player;
 
@@ -178,14 +178,14 @@ impl SettingsProvider for PlayerConfig {
 }
 
 #[cfg(any(feature = "authoring", test))]
-impl AuthoringSettingsProvider for PlayerConfig {
+impl AuthoringSettingsProvider for PlayerSettings {
     const DISPLAY_NAME: &'static str = "Player";
 
     fn to_value_table(&self) -> Result<Table, SettingsError> {
         let value = to_value(self)?;
         match value {
             Value::Table(table) => Ok(table),
-            _ => unreachable!("PlayerConfig serializes to a value table"),
+            _ => unreachable!("PlayerSettings serializes to a value table"),
         }
     }
 
@@ -434,7 +434,7 @@ impl AuthoringSettingsProvider for PlayerConfig {
     }
 }
 
-impl PlayerConfig {
+impl PlayerSettings {
     fn validate_web_scaling(self) -> Result<Self, SettingsError> {
         if !self.web_fixed_render_scale.is_finite() || self.web_fixed_render_scale <= 0.0 {
             return Err(SettingsError::InvalidValue {
@@ -453,5 +453,5 @@ impl PlayerConfig {
 }
 
 #[cfg(test)]
-#[path = "tests/player_config/mod.rs"]
+#[path = "tests/player_settings/mod.rs"]
 mod tests;

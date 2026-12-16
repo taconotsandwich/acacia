@@ -14,7 +14,7 @@ use acacia_audio_device::AudioState;
 use acacia_audio_event::AudioEvents;
 use acacia_audio_event_model::AudioEvent;
 use acacia_audio_event_model::Instrument;
-use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::processor::registry::AudioProcessorId;
 use acacia_audio_voice::voice::preset::EffectDefinition;
 use acacia_audio_voice::voice::preset::EffectPreset;
@@ -53,7 +53,7 @@ fn event() -> AudioEvent {
 fn typed_event_ffi_copies_data_and_preserves_destinations_on_rejection() {
     use acacia_scripting_core::ffi::world_ptr::enter_world;
     let (sender, _receiver) = crossbeam_channel::bounded(8);
-    let audio = AudioState::new(sender, &AudioConfig::default());
+    let audio = AudioState::new(sender, &AudioMixerSettings::default());
     let (_, _counts) = registered(&audio);
     let mut events = AudioEvents::new(&audio, 8, 1).unwrap();
     let id = events.create(Arc::new(event())).unwrap().0;

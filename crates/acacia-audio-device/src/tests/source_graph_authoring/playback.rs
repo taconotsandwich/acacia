@@ -11,7 +11,7 @@ use super::*;
 use crate::AudioState;
 use acacia_audio_core::{AudioClip, AudioMemory};
 use acacia_audio_mixer::mixer::state::MixerEngine;
-use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::AudioPlayOptions};
+use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings, state::options::AudioPlayOptions};
 use acacia_audio_source_graph::SourceGraphOptions;
 
 mod sources;
@@ -49,7 +49,7 @@ fn render(
             |_| Some(tone_clip()),
         )
         .unwrap();
-    let config = AudioConfig {
+    let config = AudioMixerSettings {
         mix_layout: Some(acacia_audio_core::SpeakerLayout::for_channels(1).unwrap()),
         buffer_size: 64,
         ..Default::default()

@@ -74,7 +74,7 @@ fn bridge() -> (
     AudioRuntimeControl,
     Arc<DspClock>,
 ) {
-    let config = AudioConfig {
+    let config = AudioMixerSettings {
         buffer_size: 8,
         physical_voices: 2,
         ..Default::default()
@@ -330,7 +330,7 @@ fn larger_device_buffers_preserve_partial_blocks_without_growing_the_dsp_block()
 #[test]
 #[ignore = "requires a real default output device"]
 fn replacing_a_real_device_keeps_its_live_voice_and_failed_opens_keep_playing() {
-    let config = AudioConfig {
+    let config = AudioMixerSettings {
         buffer_size: 256,
         physical_voices: 2,
         ..Default::default()
@@ -365,7 +365,7 @@ fn replacing_a_real_device_keeps_its_live_voice_and_failed_opens_keep_playing() 
     for (cycle, rate) in [44_100, 96_000, 48_000].into_iter().enumerate() {
         let before = resources.clock.current_samples();
         let position = monitor.played_seconds();
-        let requested = AudioConfig {
+        let requested = AudioMixerSettings {
             sample_rate: rate,
             ..config.clone()
         };
@@ -392,7 +392,7 @@ fn replacing_a_real_device_keeps_its_live_voice_and_failed_opens_keep_playing() 
         stream.consumer.diagnostics.snapshot()
     );
     let before = resources.clock.current_samples();
-    let invalid = AudioConfig {
+    let invalid = AudioMixerSettings {
         output_device: Some("acacia-test:no-such-device".into()),
         ..config
     };

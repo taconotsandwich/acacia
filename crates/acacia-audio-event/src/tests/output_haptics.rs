@@ -10,7 +10,7 @@ use acacia_loader::AssetLoaderPlugin;
 use crate::{AudioInspection, AudioLiveContext, AudioLiveEdit, AudioPlugin};
 use acacia_audio_analysis::EnvelopeOptions;
 use acacia_audio_core::{AudioClip, BusId};
-use acacia_audio_mixer::{config::AudioConfig, state::options::AudioPlayOptions};
+use acacia_audio_mixer::{config::AudioMixerSettings, state::options::AudioPlayOptions};
 
 #[derive(Debug, Clone, PartialEq)]
 enum Call {
@@ -67,7 +67,7 @@ fn drive(
 fn app() -> (App, FakeProvider) {
     let mut app = App::new();
     app.add_plugin(AssetLoaderPlugin);
-    app.add_resource(AudioConfig::default());
+    app.add_resource(AudioMixerSettings::default());
     app.add_plugin(AudioPlugin::without_output());
     let provider = FakeProvider::default();
     app.add_resource(provider.clone());

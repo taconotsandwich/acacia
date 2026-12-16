@@ -2,12 +2,12 @@ use super::*;
 use acacia_audio_device::AudioSourceDomain;
 use acacia_audio_device::AudioState;
 use acacia_audio_device::state::AudioSourceVelocityCache;
-use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::config::AudioMixerSettings;
 
 #[test]
 fn source_listener_changes_retry_without_advancing_the_accepted_selection() {
     let (tx, rx) = crossbeam_channel::bounded(1);
-    let mut state = AudioState::new(tx, &AudioConfig::default());
+    let mut state = AudioState::new(tx, &AudioMixerSettings::default());
     let clip = acacia_audio_core::AudioClip::buffered(vec![0.25; 480].into(), 48_000, 1, 480, 0.01);
     let voice = state.play(&clip, &Default::default()).unwrap();
     let mut settings = AudioSourceSettings {

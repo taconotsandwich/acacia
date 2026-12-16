@@ -66,15 +66,15 @@ impl NavigationBakeDefaults {
 /// 3D navigation configuration parsed from `[navigation3d]` in `acacia.toml`.
 #[derive(Clone, Debug, PartialEq, Default, Deserialize)]
 #[cfg_attr(any(feature = "authoring", test), derive(Serialize))]
-pub struct NavigationConfig3D {
+pub struct NavigationSettings3D {
     /// Default voxel-bake settings applied when a surface does not override them.
     #[serde(default)]
     pub bake: NavigationBakeDefaults,
 }
 
-impl Resource for NavigationConfig3D {}
+impl Resource for NavigationSettings3D {}
 
-impl SettingsProvider for NavigationConfig3D {
+impl SettingsProvider for NavigationSettings3D {
     const KEY: &'static str = "navigation3d";
 
     fn from_value_table(table: &Table) -> Result<Self, SettingsError> {
@@ -83,7 +83,7 @@ impl SettingsProvider for NavigationConfig3D {
 }
 
 #[cfg(any(feature = "authoring", test))]
-impl AuthoringSettingsProvider for NavigationConfig3D {
+impl AuthoringSettingsProvider for NavigationSettings3D {
     const DISPLAY_NAME: &'static str = "3D Navigation";
 
     fn to_value_table(&self) -> Result<Table, SettingsError> {
@@ -92,7 +92,7 @@ impl AuthoringSettingsProvider for NavigationConfig3D {
             Value::Table(table) => Ok(table),
             _ => Err(SettingsError::InvalidValue {
                 field: "<root>".to_string(),
-                message: "NavigationConfig3D must serialize to a value table".to_string(),
+                message: "NavigationSettings3D must serialize to a value table".to_string(),
             }),
         }
     }

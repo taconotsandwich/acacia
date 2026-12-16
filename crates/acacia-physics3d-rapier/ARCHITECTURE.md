@@ -39,7 +39,7 @@ Package: `acacia-physics3d`. Zone: runtime.
 
 1. `PhysicsPlugin3D::build` registers the components and node
    descriptors, inserts a `PhysicsWorld3D` over a `RapierBackend3D`,
-   registers `PhysicsConfig3D` as settings, adds the force, parent
+   registers `PhysicsSettings3D` as settings, adds the force, parent
    transform, character and debug-draw resources, registers the 3D
    inspection reader and the three event types.
 2. In `FixedUpdate` the sets run in order: `PhysicsCleanup3D`,

@@ -7,8 +7,8 @@ use std::time::Instant;
 
 use acacia_app::App;
 use acacia_audio::{
-    AudioConfig, AudioEvents, AudioInspection, AudioLiveContext, AudioLiveEdit, AudioMixer, AudioPlugin, AudioState,
-    Automation, AutomationTarget, ParameterDefinition, ParameterFlags, ParameterKind,
+    AudioEvents, AudioInspection, AudioLiveContext, AudioLiveEdit, AudioMixer, AudioMixerSettings, AudioPlugin,
+    AudioState, Automation, AutomationTarget, ParameterDefinition, ParameterFlags, ParameterKind,
 };
 use acacia_audio_effects::CurveShape;
 use acacia_loader::AssetLoaderPlugin;
@@ -577,7 +577,7 @@ fn a_game_takes_the_table_and_refuses_a_conflicting_one() {
     let game = Running::new();
     let text = bound();
     send_bindings(&game, &text).unwrap();
-    let declared: AudioConfig = load_mixer(&text).unwrap();
+    let declared: AudioMixerSettings = load_mixer(&text).unwrap();
     assert_eq!(game.held(), declared.bus_bindings);
 
     let seen = game.observation().unwrap();

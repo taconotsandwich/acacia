@@ -1,4 +1,4 @@
-use acacia_audio::{self, AudioClip, AudioConfig, AudioMixer, AudioPlayOptions, AudioState};
+use acacia_audio::{self, AudioClip, AudioMixer, AudioMixerSettings, AudioPlayOptions, AudioState};
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_ecs::World;
 use acacia_script_cs::ffi::world_ptr::enter_world;
@@ -66,7 +66,7 @@ pub(crate) fn dsp(
     let begin: extern "C" fn(u32, u8) -> u64 =
         unsafe { runtime.get_function_pointer(assembly, PROBE, "Begin") }.expect("Begin must be resolvable");
     let step = step_fn(runtime, assembly);
-    let config = AudioConfig {
+    let config = AudioMixerSettings {
         buffer_size: 512,
         ..Default::default()
     };
@@ -169,7 +169,7 @@ pub(crate) fn spatializer(runtime: &CoreClrRuntime, assembly: &Path, pressure: b
     let begin: extern "C" fn() -> u64 = unsafe { runtime.get_function_pointer(assembly, PROBE, "BeginSpatial") }
         .expect("BeginSpatial must be resolvable");
     let step = step_fn(runtime, assembly);
-    let config = AudioConfig {
+    let config = AudioMixerSettings {
         buffer_size: 512,
         ..Default::default()
     };

@@ -1,6 +1,6 @@
 use super::{
-    AudioConfig, BusConfig, ConcurrencyGroupConfig, MasterConfig, RetiredBusConfig, SendConfig, VcaConfig,
-    deserialize_device_id, deserialize_finite_float,
+    AudioBusConfig, AudioMasterConfig, AudioMixerSettings, AudioRetiredBusConfig, AudioSendConfig, AudioVcaConfig,
+    ConcurrencyGroupConfig, deserialize_device_id, deserialize_finite_float,
 };
 use serde::Deserialize;
 #[cfg(any(feature = "authoring", test, feature = "test-support"))]
@@ -24,11 +24,11 @@ pub(super) struct AudioConfigTable {
     #[serde(deserialize_with = "deserialize_finite_float")]
     speed_of_sound: f32,
     spatializer: acacia_audio_spatial::spatial::hrtf::Spatializer,
-    buses: Vec<BusConfig>,
-    retired_buses: Vec<RetiredBusConfig>,
-    master: MasterConfig,
-    sends: Vec<SendConfig>,
-    vcas: Vec<VcaConfig>,
+    buses: Vec<AudioBusConfig>,
+    retired_buses: Vec<AudioRetiredBusConfig>,
+    master: AudioMasterConfig,
+    sends: Vec<AudioSendConfig>,
+    vcas: Vec<AudioVcaConfig>,
     #[serde(skip_serializing_if = "no_bindings")]
     bus_bindings: crate::AudioBusBindings,
     #[serde(skip_serializing_if = "Vec::is_empty")]
@@ -48,7 +48,7 @@ fn no_bindings(table: &crate::AudioBusBindings) -> bool {
 
 impl Default for AudioConfigTable {
     fn default() -> Self {
-        let config = AudioConfig::default();
+        let config = AudioMixerSettings::default();
         Self {
             sample_rate: config.sample_rate,
             mix_layout: config.mix_layout.clone(),
@@ -79,7 +79,7 @@ impl Default for AudioConfigTable {
     }
 }
 
-impl From<AudioConfigTable> for AudioConfig {
+impl From<AudioConfigTable> for AudioMixerSettings {
     fn from(table: AudioConfigTable) -> Self {
         Self {
             sample_rate: table.sample_rate,
@@ -112,8 +112,8 @@ impl From<AudioConfigTable> for AudioConfig {
     }
 }
 
-impl From<&AudioConfig> for AudioConfigTable {
-    fn from(config: &AudioConfig) -> Self {
+impl From<&AudioMixerSettings> for AudioConfigTable {
+    fn from(config: &AudioMixerSettings) -> Self {
         Self {
             sample_rate: config.sample_rate,
             mix_layout: config.mix_layout.clone(),

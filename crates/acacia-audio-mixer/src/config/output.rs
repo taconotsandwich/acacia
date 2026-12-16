@@ -4,7 +4,7 @@ use crate::AudioBackend;
 use crate::backend::AudioBackendInternal;
 use acacia_app::SettingsError;
 
-use super::AudioConfig;
+use super::AudioMixerSettings;
 
 /// Failures collected while opening the requested output and any configured fallbacks.
 #[derive(Debug)]
@@ -55,7 +55,7 @@ impl std::error::Error for OutputSelectionError {
     }
 }
 
-impl AudioConfig {
+impl AudioMixerSettings {
     pub(super) fn validate_ambisonic_order(&self) -> Result<(), SettingsError> {
         self.ambisonic_order
             .validate()
@@ -79,7 +79,7 @@ pub trait AudioConfigOutputInternal: Sized {
     ) -> Result<SelectedOutput<T, Self>, OutputSelectionError>;
 }
 
-impl AudioConfigOutputInternal for AudioConfig {
+impl AudioConfigOutputInternal for AudioMixerSettings {
     fn select_output<T>(
         &self,
         mut open: impl FnMut(&Self) -> Result<T, Box<dyn std::error::Error + Send + Sync>>,

@@ -2,11 +2,11 @@ use acacia_ecs::FixedTimestep;
 use acacia_ecs::system::param::{Res, ResMut};
 use acacia_physics_core::inspection::{PhysicsDimension, PhysicsInspectionState, PhysicsPhase, PhysicsPhaseGuard};
 
-use crate::resources::{ForceBuffer3D, PhysicsConfig3D, PhysicsWorld3D};
+use crate::resources::{ForceBuffer3D, PhysicsSettings3D, PhysicsWorld3D};
 
 pub fn physics_step_3d(
     mut physics_world: ResMut<PhysicsWorld3D>,
-    config: Res<PhysicsConfig3D>,
+    config: Res<PhysicsSettings3D>,
     mut force_buffer: ResMut<ForceBuffer3D>,
     fixed_timestep: Option<Res<FixedTimestep>>,
     inspection: Option<Res<PhysicsInspectionState>>,

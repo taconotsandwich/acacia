@@ -2051,7 +2051,6 @@ files = [
   "Terrain3D/TerrainDataAsset.cs",
   "Terrain3D/TerrainTileDataAsset.cs",
   "Terrain3D/TerrainEditor.cs",
-  "Terrain3D/TerrainSettingsAsset.cs",
   "Terrain3D/TerrainStreamingSource.cs",
   "Enablement/TerrainStreamingSource.g.cs",
 ]
@@ -3363,7 +3362,7 @@ files = [
 ]
 
 [[projects.groups]]
-requirements = [["acacia-input"], ["acacia-physics2d"], ["acacia-physics3d"], ["acacia-rendering2d"], ["acacia-terrain3d"], ["acacia-timeline"]]
+requirements = [["acacia-input"], ["acacia-physics2d"], ["acacia-physics3d"], ["acacia-rendering2d"], ["acacia-timeline"]]
 files = [
   "ProjectSettingsTests.cs",
 ]

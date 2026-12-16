@@ -6,7 +6,7 @@ use acacia_audio_device::AudioState;
 use acacia_audio_event::{AudioEvents, AudioPlugin};
 use acacia_audio_event_model::{AudioEvent, Instrument, StealingMode};
 use acacia_audio_event_model::{Timeline, stinger::Stinger, stinger::StingerTable};
-use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_loader::AssetLoaderPlugin;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use std::ptr::null_mut;
@@ -15,7 +15,7 @@ use std::sync::Arc;
 fn music_app() -> (App, acacia_audio_core::AudioEventId) {
     let mut app = App::new();
     app.add_plugin(AssetLoaderPlugin);
-    app.add_resource(AudioConfig::default());
+    app.add_resource(AudioMixerSettings::default());
     app.add_plugin(AudioPlugin::without_output());
     let mut events = AudioEvents::new(&app.world.resource::<AudioState>(), 8, 7).unwrap();
     let definition = AudioEvent {

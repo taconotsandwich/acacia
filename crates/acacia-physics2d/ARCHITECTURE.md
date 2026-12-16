@@ -25,7 +25,7 @@ Package: `acacia-physics2d`. Zone: runtime.
 | `components` | `Rigidbody2D` and `WorldId2D`, `Collider2D` (Circle, Box, Capsule, Polygon, Edge), `ColliderProps2D`, `Joint2D`, `CharacterController2D`, `Interpolation`, `PrevWorldTransform2D` |
 | `events` | `CollisionEvent2D`, `TriggerEvent2D`, `JointBrokenEvent2D`, `ContactPoint2D` |
 | `queries` | `PhysicsQueryFilter2D`, `QueryShape2D`, `QueryTriggerMode2D`, `PhysicsHit2D`, `PhysicsOverlap2D` |
-| `resources` | `PhysicsWorld2D`, `PhysicsWorlds2D`, `PhysicsBackendFactory2D`, `PhysicsConfig2D`, `ForceBuffer2D`, `PhysicsRoutingCache2D`, `PhysicsParentTransformCache2D`, `register_physics_2d_inspection` |
+| `resources` | `PhysicsWorld2D`, `PhysicsWorlds2D`, `PhysicsBackendFactory2D`, `PhysicsSettings2D`, `ForceBuffer2D`, `PhysicsRoutingCache2D`, `PhysicsParentTransformCache2D`, `register_physics_2d_inspection` |
 | `systems` | cleanup, sync (scheduled and exclusive), step, joints, writeback, publish, character |
 | `app_ext` | `AppPhysicsExt2D` (script-driven stepping) |
 | `node_descriptors` | `register_rigidbody_descriptor_2d` and the collider, collider-props and character-controller descriptors |
@@ -42,7 +42,7 @@ Package: `acacia-physics2d`. Zone: runtime.
 - `PhysicsWorlds2D`: maps `WorldId2D` to worlds. `get_or_default` mints a
   missing world through the injected `PhysicsBackendFactory2D`;
   `step_all` steps every world.
-- `PhysicsConfig2D`: the `physics2d` settings table (gravity, fixed
+- `PhysicsSettings2D`: the `physics2d` settings table (gravity, fixed
   timestep, `SimulationMode2D`, solver iterations), validated through
   `acacia-physics-core`.
 
@@ -105,14 +105,14 @@ force routing, step, writeback and publish once at the given dt.
 
 - `authoring`: forwards `authoring` to `acacia-api-desc`, `acacia-app`,
   `acacia-binary`, `acacia-node` and `acacia-physics-core`; implements
-  `AuthoringSettingsProvider` for `PhysicsConfig2D` and adds the
+  `AuthoringSettingsProvider` for `PhysicsSettings2D` and adds the
   collider descriptor's serializer. Turned on by the `editor-host`
   feature of `acacia-runtime` and by `acacia-editor-manifest`.
 
 ## Testing
 
 - Unit tests under `src/tests/` (components, events, node descriptors,
-  queries, config, world, sync, character) run without a real backend.
+  queries, settings, world, sync, character) run without a real backend.
   Backend-driven tests live in `acacia-physics2d-rapier`.
 - Steps: `physics.2d-api`, `isolation.editor-runtime-2d-check`,
   `tilemap.collision-invalidation`, `tilemap.collision-integration`,

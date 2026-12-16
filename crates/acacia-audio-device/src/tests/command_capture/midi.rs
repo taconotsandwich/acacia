@@ -25,7 +25,7 @@ use acacia_audio_midi::file::MidiFileTimeline;
 use acacia_audio_midi::message::MidiMessage;
 use acacia_audio_midi::sampler::MidiSamplerOptions;
 use acacia_audio_midi::sampler::SamplerInternal;
-use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
 
 fn bank() -> MidiSampleBank {
@@ -234,7 +234,7 @@ fn midi_checkpoint_keeps_both_samplers_during_seek_and_rebinds_the_monitor() {
 
 #[test]
 fn midi_checkpoint_preserves_scheduled_and_virtualized_voices() {
-    let mut run = Run::configured(AudioConfig {
+    let mut run = Run::configured(AudioMixerSettings {
         buffer_size: 64,
         physical_voices: 1,
         virtual_voices: 4,

@@ -5,8 +5,8 @@ use std::sync::Arc;
 
 use acacia_app::App;
 use acacia_audio::{
-    AudioClock, AudioDevices, AudioInput, AudioInputOptions, AudioInputProcessingMode,
-    AudioInputProcessingOptions, AudioInputSession, AudioNotice, AudioPlugin,
+    AudioClock, AudioDevices, AudioInput, AudioInputOptions, AudioInputProcessingMode, AudioInputProcessingOptions,
+    AudioInputSession, AudioNotice, AudioPlugin,
 };
 use acacia_loader::plugin::AssetLoaderPlugin;
 use wasm_bindgen::prelude::*;
@@ -48,7 +48,7 @@ pub fn boot(output_device: Option<String>, manual: bool) -> Result<(), JsValue> 
             return Err(JsValue::from_str("input fixture already booted"));
         }
         let mut app = App::new();
-        app.add_resource(acacia_audio::AudioConfig {
+        app.add_resource(acacia_audio::AudioMixerSettings {
             output_device,
             ..Default::default()
         });
@@ -113,15 +113,9 @@ pub fn start_capture(
     let [echo, noise, gain] = <[u8; 3]>::try_from(processing)
         .map_err(|_| JsValue::from_str("expected echo, noise, and gain processing modes"))?;
     SESSION.with_borrow_mut(|slot| {
-        let session = slot
-            .as_mut()
-            .ok_or_else(|| JsValue::from_str("no session"))?;
+        let session = slot.as_mut().ok_or_else(|| JsValue::from_str("no session"))?;
         let clock = AudioClock(Arc::clone(&session.app.world.resource::<AudioClock>().0));
-        let memory = session
-            .app
-            .world
-            .resource::<acacia_audio::AudioState>()
-            .memory();
+        let memory = session.app.world.resource::<acacia_audio::AudioState>().memory();
         let options = AudioInputOptions {
             device: None,
             channels,
@@ -171,12 +165,7 @@ pub fn resume_audio() -> Result<(), JsValue> {
 pub fn pause_mixer(paused: bool) {
     SESSION.with_borrow(|slot| {
         if let Some(session) = slot {
-            session
-                .app
-                .world
-                .resource::<AudioClock>()
-                .0
-                .set_paused(paused);
+            session.app.world.resource::<AudioClock>().0.set_paused(paused);
         }
     });
 }
@@ -184,9 +173,7 @@ pub fn pause_mixer(paused: bool) {
 #[wasm_bindgen]
 pub fn watch_devices(enabled: bool) -> Result<(), JsValue> {
     SESSION.with_borrow_mut(|slot| {
-        let session = slot
-            .as_mut()
-            .ok_or_else(|| JsValue::from_str("no session"))?;
+        let session = slot.as_mut().ok_or_else(|| JsValue::from_str("no session"))?;
         let devices = session.app.world.resource_mut::<AudioDevices>();
         if enabled {
             devices
@@ -242,9 +229,7 @@ pub fn tick() {
         let Some(input) = session.input.as_mut() else {
             return;
         };
-        let channels = input
-            .format()
-            .map_or(1, |format| usize::from(format.channels));
+        let channels = input.format().map_or(1, |format| usize::from(format.channels));
         loop {
             let read = input.read(&mut session.scratch);
             match read {
@@ -406,14 +391,11 @@ pub fn set_master_volume(volume: f32) -> Result<(), JsValue> {
 #[wasm_bindgen]
 pub fn start_output_tone() -> Result<(), JsValue> {
     SESSION.with_borrow_mut(|slot| {
-        let session = slot
-            .as_mut()
-            .ok_or_else(|| JsValue::from_str("no session"))?;
+        let session = slot.as_mut().ok_or_else(|| JsValue::from_str("no session"))?;
         let rate = session.app.world.resource::<AudioClock>().0.sample_rate();
         let samples: Vec<f32> = (0..rate)
             .flat_map(|frame| {
-                let value =
-                    (frame as f32 * 440.0 * std::f32::consts::TAU / rate as f32).sin() * 0.5;
+                let value = (frame as f32 * 440.0 * std::f32::consts::TAU / rate as f32).sin() * 0.5;
                 [value, value * 0.25]
             })
             .collect();

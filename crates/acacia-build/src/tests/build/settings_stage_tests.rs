@@ -95,7 +95,6 @@ fn runtime_settings_skip_authoring_consumed_files() {
         "gamepad_deadzone = 0.25\n",
     );
     write_settings_file(project_dir, "settings/project/tags.acaciadata", "");
-    write_settings_file(project_dir, "settings/project/terrain.acaciadata", "");
     write_settings_file(
         project_dir,
         "settings/player/persistence.acaciadata",
@@ -109,10 +108,6 @@ fn runtime_settings_skip_authoring_consumed_files() {
     let staged_project = ctx.build_dir.join("data/settings/project");
     assert!(staged_project.join("input.acaciadata").is_file());
     assert!(staged_project.join("tags.acaciadata").is_file());
-    assert!(
-        !staged_project.join("terrain.acaciadata").exists(),
-        "authoring-consumed 'terrain.acaciadata' must not be staged"
-    );
     assert!(
         !ctx.build_dir
             .join("data/settings/player/persistence.acaciadata")
@@ -155,7 +150,7 @@ fn runtime_settings_skip_provider_settings_for_disabled_packages() {
     );
     write_settings_file(
         project_dir,
-        "settings/project/physics.acaciadata",
+        "settings/project/physics3d.acaciadata",
         "fixed_timestep = 0.016\n",
     );
     write_settings_file(
@@ -191,7 +186,7 @@ fn runtime_settings_skip_provider_settings_for_disabled_packages() {
     }
     for skipped in [
         "input.acaciadata",
-        "physics.acaciadata",
+        "physics3d.acaciadata",
         "video_filesystem.acaciadata",
     ] {
         assert!(
@@ -213,7 +208,7 @@ fn runtime_settings_skip_provider_settings_for_disabled_packages() {
     }
     for excluded in [
         "settings/project/input.acaciadata",
-        "settings/project/physics.acaciadata",
+        "settings/project/physics3d.acaciadata",
         "settings/project/sort_layers.acaciadata",
         "settings/project/video_filesystem.acaciadata",
     ] {
@@ -282,7 +277,7 @@ fn runtime_settings_skip_client_only_provider_settings_for_server_builds() {
     );
     write_settings_file(
         project_dir,
-        "settings/project/physics.acaciadata",
+        "settings/project/physics3d.acaciadata",
         "fixed_timestep = 0.016\n",
     );
 
@@ -293,8 +288,8 @@ fn runtime_settings_skip_client_only_provider_settings_for_server_builds() {
 
     let staged_project = ctx.build_dir.join("data/settings/project");
     assert!(
-        staged_project.join("physics.acaciadata").is_file(),
-        "physics stays: acacia-physics3d registers its provider on servers"
+        staged_project.join("physics3d.acaciadata").is_file(),
+        "physics3d stays: acacia-physics3d registers its provider on servers"
     );
     assert!(
         !staged_project.join("input.acaciadata").exists(),
@@ -306,44 +301,13 @@ fn runtime_settings_skip_client_only_provider_settings_for_server_builds() {
         manifest
             .project_settings
             .iter()
-            .any(|i| i == "settings/project/physics.acaciadata")
+            .any(|i| i == "settings/project/physics3d.acaciadata")
     );
     assert!(
         !manifest
             .project_settings
             .iter()
             .any(|i| i == "settings/project/input.acaciadata")
-    );
-}
-
-/// Terrain has no player provider, so its settings are never staged even when
-/// its package is enabled.
-#[cfg(feature = "acacia-terrain3d")]
-#[test]
-fn runtime_settings_never_stage_player_undecodable_keys() {
-    let dir = tempfile::tempdir().unwrap();
-    let project_dir = dir.path();
-    std::fs::write(
-        project_dir.join("acacia.toml"),
-        "[project]\nname = \"undecodable\"\n[engine.packages]\nenabled = [\"acacia-terrain3d\"]\n",
-    )
-    .unwrap();
-    write_settings_file(project_dir, "settings/project/terrain.acaciadata", "");
-
-    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
-    step_copy_project_settings(&ctx).unwrap();
-    step_write_runtime_manifest(&ctx).unwrap();
-
-    let staged_project = ctx.build_dir.join("data/settings/project");
-    assert!(
-        !staged_project.join("terrain.acaciadata").exists(),
-        "terrain has no player provider and must not be staged"
-    );
-
-    let manifest = decode_runtime_manifest(&ctx);
-    assert!(
-        !manifest.project_settings.iter().any(|i| i == "settings/project/terrain.acaciadata"),
-        "manifest must not list terrain settings"
     );
 }
 

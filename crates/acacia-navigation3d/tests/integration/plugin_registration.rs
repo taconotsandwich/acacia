@@ -6,8 +6,8 @@
 
 use acacia_app::App;
 use acacia_core::ComponentTypeId;
-use acacia_navigation::config::NavigationConfig;
-use acacia_navigation3d::config::NavigationConfig3D;
+use acacia_navigation::settings::NavigationSettings;
+use acacia_navigation3d::settings::NavigationSettings3D;
 use acacia_navigation3d::{Avoidance3D, NavigationWorld3D, OffMeshLink, OffMeshLinkTraversal};
 use acacia_navigation3d::{NavMeshAgent3D, NavMeshObstacle3D, NavMeshSurface3D, NavigationPlugin3D};
 use acacia_node::{NodeComponentRegistry, NodePlugin};
@@ -35,8 +35,8 @@ fn plugin_inserts_rvo_simulation() {
 #[test]
 fn plugin_registers_navigation_config_settings() {
     let app = make_app();
-    assert!(app.world.get_resource::<NavigationConfig>().is_some());
-    assert!(app.world.get_resource::<NavigationConfig3D>().is_some());
+    assert!(app.world.get_resource::<NavigationSettings>().is_some());
+    assert!(app.world.get_resource::<NavigationSettings3D>().is_some());
 }
 
 #[test]

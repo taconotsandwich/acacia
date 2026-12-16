@@ -1,13 +1,13 @@
 use super::BorrowedSpatialVoice;
 use acacia_audio_core::{AudioError, AudioMemory, VoiceId};
-use acacia_audio_mixer::AudioConfig;
+use acacia_audio_mixer::AudioMixerSettings;
 use acacia_audio_mixer::mixer::MixerEngine;
 use acacia_audio_spatial::Spatializer;
 
 #[test]
 fn spatial_rate_change_budget_refusal_preserves_live_renderer_and_format() {
     let memory = AudioMemory::default();
-    let config = AudioConfig {
+    let config = AudioMixerSettings {
         physical_voices: 1,
         virtual_voices: 4,
         spatializer: Spatializer::Panning,
@@ -42,7 +42,7 @@ fn spatial_rate_change_budget_refusal_preserves_live_renderer_and_format() {
 #[test]
 fn a_spatial_voice_restores_only_unit_listener_directions() {
     let memory = AudioMemory::default();
-    let config = AudioConfig {
+    let config = AudioMixerSettings {
         physical_voices: 1,
         virtual_voices: 4,
         spatializer: Spatializer::Panning,

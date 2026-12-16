@@ -1,6 +1,6 @@
 use super::*;
 use acacia_audio_device::AudioState;
-use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig};
+use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings};
 #[cfg(feature = "dimension-2d")]
 use acacia_audio_spatial::AudioListener2D;
 #[cfg(feature = "dimension-3d")]
@@ -11,7 +11,7 @@ use acacia_audio_spatial::spatial::listeners::MAX_LISTENERS;
 
 fn state(capacity: usize) -> (AudioState, crossbeam_channel::Receiver<AudioCommand>) {
     let (tx, rx) = crossbeam_channel::bounded(capacity);
-    (AudioState::new(tx, &AudioConfig::default()), rx)
+    (AudioState::new(tx, &AudioMixerSettings::default()), rx)
 }
 
 fn candidate(entity: u32, x: f32) -> Candidate {

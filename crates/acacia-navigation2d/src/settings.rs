@@ -12,13 +12,13 @@ use crate::bake::NavMeshBakeSettings2D;
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 #[cfg_attr(any(feature = "authoring", test), derive(Serialize))]
 #[serde(default)]
-pub struct NavigationConfig2D {
+pub struct NavigationSettings2D {
     pub auto_bake: bool,
     pub obstacle_layers: u32,
     pub bake: NavMeshBakeSettings2D,
 }
 
-impl Default for NavigationConfig2D {
+impl Default for NavigationSettings2D {
     fn default() -> Self {
         Self {
             auto_bake: true,
@@ -28,9 +28,9 @@ impl Default for NavigationConfig2D {
     }
 }
 
-impl Resource for NavigationConfig2D {}
+impl Resource for NavigationSettings2D {}
 
-impl SettingsProvider for NavigationConfig2D {
+impl SettingsProvider for NavigationSettings2D {
     const KEY: &'static str = "navigation2d";
 
     fn from_value_table(table: &Table) -> Result<Self, SettingsError> {
@@ -39,7 +39,7 @@ impl SettingsProvider for NavigationConfig2D {
 }
 
 #[cfg(any(feature = "authoring", test))]
-impl AuthoringSettingsProvider for NavigationConfig2D {
+impl AuthoringSettingsProvider for NavigationSettings2D {
     const DISPLAY_NAME: &'static str = "2D Navigation";
 
     fn to_value_table(&self) -> Result<Table, SettingsError> {
@@ -47,12 +47,12 @@ impl AuthoringSettingsProvider for NavigationConfig2D {
             Value::Table(table) => Ok(table),
             _ => Err(SettingsError::InvalidValue {
                 field: "<root>".to_string(),
-                message: "NavigationConfig2D must serialize to a value table".to_string(),
+                message: "NavigationSettings2D must serialize to a value table".to_string(),
             }),
         }
     }
 }
 
 #[cfg(test)]
-#[path = "tests/config.rs"]
+#[path = "tests/settings.rs"]
 mod tests;

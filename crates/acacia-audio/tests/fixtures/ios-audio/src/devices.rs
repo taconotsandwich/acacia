@@ -3,8 +3,8 @@ use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
 use objc2_avf_audio::{
-    AVAudioSession, AVAudioSessionMediaServicesWereLostNotification,
-    AVAudioSessionMediaServicesWereResetNotification, AVAudioSessionRouteChangeNotification,
+    AVAudioSession, AVAudioSessionMediaServicesWereLostNotification, AVAudioSessionMediaServicesWereResetNotification,
+    AVAudioSessionRouteChangeNotification,
 };
 use objc2_foundation::NSNotificationCenter;
 
@@ -58,17 +58,11 @@ fn deliver(index: usize, timed: bool, delivered: &AtomicU64) -> Result<Option<Du
     } else {
         None
     };
-    let started = producer
-        .join()
-        .map_err(|_| "notification producer panicked")??;
+    let started = producer.join().map_err(|_| "notification producer panicked")??;
     if delivered.load(Ordering::Acquire) != index as u64 + 1 {
-        return Err(format!(
-            "iOS notification {index} was not delivered synchronously"
-        ));
+        return Err(format!("iOS notification {index} was not delivered synchronously"));
     }
-    Ok(started
-        .zip(woken)
-        .map(|(started, woken)| woken.duration_since(started)))
+    Ok(started.zip(woken).map(|(started, woken)| woken.duration_since(started)))
 }
 
 fn check(timed: bool) -> Result<Duration, String> {
@@ -93,9 +87,7 @@ fn check(timed: bool) -> Result<Duration, String> {
         }
     }
     let mut devices = acacia_audio::AudioDevices::new();
-    devices
-        .watch(Duration::from_secs(120))
-        .map_err(|e| e.to_string())?;
+    devices.watch(Duration::from_secs(120)).map_err(|e| e.to_string())?;
     crate::wait::wait_until("iOS device enumeration did not finish", None, || {
         (!devices.list().is_empty()).then_some(())
     });

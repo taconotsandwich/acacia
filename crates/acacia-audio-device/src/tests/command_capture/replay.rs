@@ -13,7 +13,7 @@ use acacia_audio_effects::effects::AudioEffectConfig;
 #[cfg(test)]
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::{
-    command::AudioCommand, command::VoiceStart, config::AudioConfig, state::options::AudioPlayOptions,
+    command::AudioCommand, command::VoiceStart, config::AudioMixerSettings, state::options::AudioPlayOptions,
 };
 use acacia_audio_spatial::AmbisonicOptions;
 use acacia_audio_voice::{
@@ -137,7 +137,7 @@ struct Run {
 
 impl Run {
     fn new() -> Self {
-        let config = AudioConfig {
+        let config = AudioMixerSettings {
             buffer_size: 64,
             physical_voices: 4,
             virtual_voices: 4,
@@ -146,7 +146,7 @@ impl Run {
         Self::configured(config)
     }
 
-    fn configured(config: AudioConfig) -> Self {
+    fn configured(config: AudioMixerSettings) -> Self {
         let (tx, rx) = crossbeam_channel::bounded(128);
         let audio = AudioState::new(tx, &config);
         let mut mixer = MixerEngine::new_from_config(&config);
@@ -331,7 +331,7 @@ fn command_capture_replay_retains_oscillator_and_granular_random_seeds() {
 
 #[test]
 fn command_capture_replay_reconstructs_time_stretch_soundfield_and_initial_bus_effects() {
-    let mut config = AudioConfig {
+    let mut config = AudioMixerSettings {
         buffer_size: 64,
         physical_voices: 4,
         virtual_voices: 4,

@@ -1,6 +1,6 @@
 use acacia_ecs::WorldTransform3D;
 use acacia_ecs::world::World;
-use acacia_physics3d::{Collider3D, ColliderProps3D, PhysicsConfig3D, PhysicsWorld3D, Rigidbody3D};
+use acacia_physics3d::{Collider3D, ColliderProps3D, PhysicsSettings3D, PhysicsWorld3D, Rigidbody3D};
 use acacia_physics3d_ffi::ffi_types::{
     FfiPhysicsQueryFfi as FfiPhysicsQuery, FfiQueryShape3DFfi as FfiQueryShape3D, FfiRaycastHitFfi as FfiRaycastHit,
 };
@@ -172,9 +172,9 @@ fn point_inside_null_buf_returns_zero() {
 #[test]
 fn get_gravity_reads_configured_gravity() {
     let mut world = World::new();
-    let config = PhysicsConfig3D {
+    let config = PhysicsSettings3D {
         gravity: Vec3::new(1.0, -9.81, 2.0),
-        ..PhysicsConfig3D::default()
+        ..PhysicsSettings3D::default()
     };
     world.insert_resource(config);
     enter_world(&mut world, |_| {
@@ -188,7 +188,7 @@ fn get_gravity_reads_configured_gravity() {
 #[test]
 fn set_gravity_updates_configured_gravity() {
     let mut world = World::new();
-    world.insert_resource(PhysicsConfig3D::default());
+    world.insert_resource(PhysicsSettings3D::default());
     enter_world(&mut world, |_| {
         let new_gravity = FfiVec3 {
             x: 0.5,
@@ -207,9 +207,9 @@ fn set_gravity_updates_configured_gravity() {
 fn set_gravity_null_pointer_returns_invalid_argument() {
     let mut world = World::new();
     let initial = Vec3::new(0.0, -9.81, 0.0);
-    world.insert_resource(PhysicsConfig3D {
+    world.insert_resource(PhysicsSettings3D {
         gravity: initial,
-        ..PhysicsConfig3D::default()
+        ..PhysicsSettings3D::default()
     });
     enter_world(&mut world, |_| {
         assert_eq!(acacia_physics3d_set_gravity(None), StatusCode::InvalidArgument);
@@ -225,9 +225,9 @@ fn set_gravity_null_pointer_returns_invalid_argument() {
 #[test]
 fn raycast_trigger_mode_collide_and_capsulecast_pose_hit_expected_targets() {
     let mut world = World::new();
-    let config = PhysicsConfig3D {
+    let config = PhysicsSettings3D {
         queries_hit_triggers: false,
-        ..PhysicsConfig3D::default()
+        ..PhysicsSettings3D::default()
     };
     world.insert_resource(config.clone());
     world.insert_resource(PhysicsWorld3D::from_backend(Box::new(RapierBackend3D::new())));
@@ -381,9 +381,9 @@ fn point_inside_non_finite_point_sets_last_error_and_returns_zero() {
 #[test]
 fn point_inside_honors_trigger_mode_and_ignore_entity() {
     let mut world = World::new();
-    let config = PhysicsConfig3D {
+    let config = PhysicsSettings3D {
         queries_hit_triggers: false,
-        ..PhysicsConfig3D::default()
+        ..PhysicsSettings3D::default()
     };
     world.insert_resource(config.clone());
     world.insert_resource(PhysicsWorld3D::from_backend(Box::new(RapierBackend3D::new())));
@@ -532,12 +532,12 @@ fn depenetration_validates_inputs_and_world() {
 fn depenetration_pushes_overlapping_shapes_out_of_collider() {
     let mut world = World::new();
     world.insert_resource(PhysicsWorld3D::from_backend(Box::new(RapierBackend3D::new())));
-    world.insert_resource(PhysicsConfig3D::default());
+    world.insert_resource(PhysicsSettings3D::default());
 
     enter_world(&mut world, |scope| {
         let wall_entity = acacia_entity_create();
         scope.with_mut(|world| {
-            let config = world.resource::<PhysicsConfig3D>().clone();
+            let config = world.resource::<PhysicsSettings3D>().clone();
             let static_rb = Rigidbody3D {
                 body_type: acacia_core::BodyType::Static,
                 ..Rigidbody3D::default()

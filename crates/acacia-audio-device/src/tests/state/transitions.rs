@@ -4,7 +4,7 @@ use acacia_audio_core::{AudioClip, AudioError};
 
 #[test]
 fn cancelling_a_transition_refuses_while_the_pool_cannot_take_its_sources_back() {
-    let config = AudioConfig {
+    let config = AudioMixerSettings {
         physical_voices: 2,
         virtual_voices: 2,
         ..Default::default()

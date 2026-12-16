@@ -2,11 +2,11 @@ use crate::control::AudioMixer;
 use crate::fixture::MixerFixture;
 use acacia_audio_analysis::OnsetOptions;
 use acacia_audio_core::{AudioError, BusId};
-use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig};
+use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings};
 
 #[test]
 fn onset_replacement_preserves_the_live_tap_on_budget_or_queue_failure() {
-    let config = AudioConfig::default();
+    let config = AudioMixerSettings::default();
     let (sender, receiver) = crossbeam_channel::bounded(1);
     let fixture = MixerFixture::new(sender.clone(), &config);
     let memory = fixture.memory();

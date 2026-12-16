@@ -112,7 +112,7 @@ pub type PreparedSettingsApply = Box<dyn FnOnce(&mut World)>;
 /// Trait implemented by subsystem config structs to participate in the unified
 /// settings load/save pipeline.
 pub trait SettingsProvider: Resource + Default + Sized {
-    /// Stable settings key, e.g. `"physics"` -> `settings://physics`.
+    /// Stable settings key, e.g. `"physics3d"` -> `settings://physics3d`.
     const KEY: &'static str;
 
     /// Physical project settings scope. Most providers are project-wide.

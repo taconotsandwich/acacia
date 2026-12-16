@@ -45,9 +45,9 @@ fn web_asset_manifest_binds_every_staged_file_in_canonical_order() {
 #[test]
 fn web_bundle_browser_policy_adopts_viewport() {
     let dir = tempfile::tempdir().unwrap();
-    let config = PlayerConfig {
+    let config = PlayerSettings {
         web_canvas_resize_policy: WebCanvasResizePolicy::Browser,
-        ..PlayerConfig::default()
+        ..PlayerSettings::default()
     };
 
     write_web_bundle_files(dir.path(), "web-game", &config, false, false).unwrap();
@@ -147,11 +147,11 @@ fn web_browser_exports_bind_native_dispatch_after_async_initialization() {
 #[test]
 fn web_bundle_project_policy_writes_fixed_canvas_size() {
     let dir = tempfile::tempdir().unwrap();
-    let config = PlayerConfig {
+    let config = PlayerSettings {
         default_width: 800,
         default_height: 450,
         web_canvas_resize_policy: WebCanvasResizePolicy::Project,
-        ..PlayerConfig::default()
+        ..PlayerSettings::default()
     };
 
     write_web_bundle_files(dir.path(), "web-game", &config, false, false).unwrap();
@@ -166,11 +166,11 @@ fn web_bundle_project_policy_writes_fixed_canvas_size() {
 #[test]
 fn web_bundle_manual_policy_leaves_css_size_unset() {
     let dir = tempfile::tempdir().unwrap();
-    let config = PlayerConfig {
+    let config = PlayerSettings {
         default_width: 640,
         default_height: 360,
         web_canvas_resize_policy: WebCanvasResizePolicy::Manual,
-        ..PlayerConfig::default()
+        ..PlayerSettings::default()
     };
 
     write_web_bundle_files(dir.path(), "web-game", &config, false, false).unwrap();

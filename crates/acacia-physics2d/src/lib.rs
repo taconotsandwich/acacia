@@ -27,7 +27,7 @@ pub use node_descriptors::{
 };
 pub use queries::{PhysicsHit2D, PhysicsOverlap2D, PhysicsQueryFilter2D, QueryShape2D, QueryTriggerMode2D};
 pub use resources::{
-    ForceBuffer2D, ForceEntry2D, PhysicsBackendFactory2D, PhysicsConfig2D, PhysicsWorld2D, PhysicsWorlds2D,
+    ForceBuffer2D, ForceEntry2D, PhysicsBackendFactory2D, PhysicsSettings2D, PhysicsWorld2D, PhysicsWorlds2D,
     SimulationMode2D, register_physics_2d_inspection,
 };
 pub use systems::{

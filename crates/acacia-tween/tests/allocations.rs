@@ -83,11 +83,11 @@ fn a_one_shot_sequence_starts_on_the_storage_of_the_last_one() {
 #[cfg(feature = "audio")]
 #[test]
 fn audio_target_updates_and_completion_allocate_nothing() {
-    use acacia_audio::{AudioClip, AudioConfig, AudioPlayOptions, AudioState};
+    use acacia_audio::{AudioClip, AudioMixerSettings, AudioPlayOptions, AudioState};
     use acacia_tween::{TweenClip, TweenTarget};
     let mut world = World::new();
     let (sender, receiver) = crossbeam_channel::bounded(4096);
-    let mut audio = AudioState::new(sender, &AudioConfig::default());
+    let mut audio = AudioState::new(sender, &AudioMixerSettings::default());
     let clip = AudioClip::buffered(vec![0.; 64].into(), 48_000, 1, 64, 64. / 48_000.);
     let voice = audio.play(&clip, &AudioPlayOptions::default()).unwrap();
     world.insert_resource(audio);

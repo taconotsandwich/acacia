@@ -170,7 +170,7 @@ fn a_late_manual_preview_tick_leaves_time_for_the_next_control() {
         .engine
         .app
         .world
-        .resource::<acacia_audio::AudioConfig>()
+        .resource::<acacia_audio::AudioMixerSettings>()
         .buffer_size;
     let before = clock.current_samples();
     ramp.engine.rendered_at -= Duration::from_secs(2);

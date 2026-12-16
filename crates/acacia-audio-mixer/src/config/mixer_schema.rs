@@ -1,5 +1,5 @@
 //! The schema of the mixer's fields: what the settings route lets an edit
-//! write. The mixer's rules are checked by `AudioConfig::validate`, not here.
+//! write. The mixer's rules are checked by `AudioMixerSettings::validate`, not here.
 
 use std::collections::BTreeSet;
 

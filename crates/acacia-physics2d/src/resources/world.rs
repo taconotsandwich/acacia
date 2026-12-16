@@ -34,7 +34,7 @@ pub type PhysicsBackendFactory2D = Arc<dyn Fn(Vec2) -> Box<dyn PhysicsBackend2D>
 /// One world's simulation, driven through a boxed [`PhysicsBackend2D`].
 ///
 /// Per-world `gravity` is `pub` so callers can override it per world; it is
-/// initialized from `PhysicsConfig2D.gravity` (or the registry's
+/// initialized from `PhysicsSettings2D.gravity` (or the registry's
 /// `default_gravity`) at world creation and passed to `backend.step` each tick.
 pub struct PhysicsWorld2D {
     backend: Box<dyn PhysicsBackend2D>,
@@ -385,7 +385,7 @@ pub struct PhysicsWorlds2D {
     worlds: HashMap<WorldId2D, PhysicsWorld2D>,
     cleanup_live_entities: PhysicsLiveEntities,
     /// Gravity applied to newly-created worlds. Set once at plugin build from
-    /// `PhysicsConfig2D.gravity`. Runtime mutation does NOT retroactively
+    /// `PhysicsSettings2D.gravity`. Runtime mutation does NOT retroactively
     /// affect existing worlds.
     pub default_gravity: Vec2,
     backend_factory: PhysicsBackendFactory2D,

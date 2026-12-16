@@ -11,8 +11,8 @@ use acacia_audio_effects::effects::AudioEffectConfig;
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::mixer::state::delivery::MixerDeliveryInternal;
 use acacia_audio_mixer::{
-    command::AudioCommand, command::VoiceStart, config::AudioConfig, config::BusConfig, schema::hdr::HdrConfig,
-    schema::hdr::HdrReleaseMode, state::options::AudioPlayOptions,
+    command::AudioCommand, command::VoiceStart, config::AudioBusConfig, config::AudioMixerSettings,
+    schema::hdr::HdrConfig, schema::hdr::HdrReleaseMode, state::options::AudioPlayOptions,
 };
 use acacia_audio_spatial::spatial::listeners::AudioListener;
 use acacia_audio_voice::voice::monitor::VoiceMonitorInternal;
@@ -40,8 +40,8 @@ impl Mix {
         Self::configured(Default::default())
     }
 
-    fn configured(config: AudioConfig) -> Self {
-        let config = AudioConfig {
+    fn configured(config: AudioMixerSettings) -> Self {
+        let config = AudioMixerSettings {
             buffer_size: 1024,
             ..config
         };
@@ -343,7 +343,7 @@ fn a_spatial_voice_reads_what_the_listener_path_rendered() {
 
 #[test]
 fn a_virtual_voice_reads_zero_and_its_level_again_on_return() {
-    let mut mix = Mix::configured(AudioConfig {
+    let mut mix = Mix::configured(AudioMixerSettings {
         physical_voices: 1,
         virtual_voices: 4,
         ..Default::default()
@@ -399,8 +399,8 @@ fn a_paused_voice_reads_zero_until_it_resumes() {
 
 #[test]
 fn a_voice_on_a_paused_bus_reads_zero() {
-    let mut mix = Mix::configured(AudioConfig {
-        buses: vec![BusConfig {
+    let mut mix = Mix::configured(AudioMixerSettings {
+        buses: vec![AudioBusConfig {
             name: "Sfx".into(),
             ..Default::default()
         }],
@@ -430,17 +430,17 @@ fn a_voice_on_a_paused_bus_reads_zero() {
 
 #[test]
 fn the_bus_path_climbs_from_the_voice_bus_to_master() {
-    let mut mix = Mix::configured(AudioConfig {
+    let mut mix = Mix::configured(AudioMixerSettings {
         buses: vec![
-            BusConfig {
+            AudioBusConfig {
                 name: "Music".into(),
                 ..Default::default()
             },
-            BusConfig {
+            AudioBusConfig {
                 name: "Music/Stems".into(),
                 ..Default::default()
             },
-            BusConfig {
+            AudioBusConfig {
                 name: "Duck".into(),
                 parent: Some("Music".into()),
                 ..Default::default()
@@ -523,7 +523,7 @@ fn a_bad_sample_neither_pins_the_meter_nor_reaches_the_json() {
 
 #[test]
 fn metering_allocates_nothing_on_the_render_path() {
-    let mut mix = Mix::configured(AudioConfig {
+    let mut mix = Mix::configured(AudioMixerSettings {
         physical_voices: 4,
         virtual_voices: 8,
         ..Default::default()

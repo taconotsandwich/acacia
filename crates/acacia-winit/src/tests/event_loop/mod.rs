@@ -4,7 +4,7 @@ use std::time::{Duration, Instant};
 
 use acacia_app::{
     App, AppExit, ApplicationFocus, ApplicationSignal, ApplicationSignalCursor, FrameDemand, FrameExecution, FrameWork,
-    PlayerConfig, WebRenderScaleMode,
+    PlayerSettings, WebRenderScaleMode,
 };
 use acacia_ecs::World;
 use acacia_input_core::control_path::{ControlPathInterner, DeviceId};
@@ -155,10 +155,10 @@ fn route_menu_shortcuts_in_world_routes_focused_window_key_presses() {
 fn app_preparation_uses_the_authored_frame_policy() {
     let mut app = App::new();
     let demand = app.world.resource::<FrameDemand>().clone();
-    let config = PlayerConfig {
+    let config = PlayerSettings {
         frame_update_mode: acacia_app::FrameUpdateMode::OnDemand,
         frame_render_mode: acacia_app::FrameRenderMode::OnDemand,
-        ..PlayerConfig::default()
+        ..PlayerSettings::default()
     };
     let apply = acacia_app::SettingsProvider::prepare_apply(config, &app.world).unwrap();
     apply(&mut app.world);

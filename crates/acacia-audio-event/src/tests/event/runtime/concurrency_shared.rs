@@ -6,7 +6,7 @@ use acacia_audio_device::state::internal::AudioStateInternal as _;
 use acacia_audio_event_model::EventCommand;
 use acacia_audio_event_model::Instrument;
 use acacia_audio_event_model::StealingMode;
-use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::event::concurrency::ConcurrencyRule;
 use acacia_audio_mixer::event::concurrency::ConcurrencySettings;
 use acacia_audio_mixer::event::ducking::ConcurrencyDucking;
@@ -226,7 +226,7 @@ fn runtime_replacement_preserves_remaining_cooldown_at_the_new_clock_rate() {
     start(&mut h, a);
     h.events.stop(a, Fade::NONE).unwrap();
     h.engine.advance_clock(36_000);
-    let config = AudioConfig {
+    let config = AudioMixerSettings {
         sample_rate: 96_000,
         ..Default::default()
     };

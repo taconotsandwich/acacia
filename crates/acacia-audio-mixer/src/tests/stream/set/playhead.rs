@@ -1,6 +1,6 @@
 use super::*;
 use crate::mixer::state::MixerEngine;
-use crate::{AudioCommand, AudioConfig, VoiceStart};
+use crate::{AudioCommand, AudioMixerSettings, VoiceStart};
 use acacia_audio_core::RenderLimits;
 use acacia_audio_core::VoiceId;
 use acacia_audio_voice::voice::monitor::VoiceMonitorInternal;
@@ -58,7 +58,7 @@ fn open(
 }
 
 fn engine() -> MixerEngine {
-    let mut engine = MixerEngine::new_from_config(&AudioConfig::default());
+    let mut engine = MixerEngine::new_from_config(&AudioMixerSettings::default());
     engine.prepare_render(RenderLimits::new(64, 1), RATE).unwrap();
     engine
 }

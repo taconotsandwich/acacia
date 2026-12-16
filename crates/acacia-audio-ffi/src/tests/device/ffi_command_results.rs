@@ -3,7 +3,7 @@ use crate::ffi_types::{FfiAudioPcmFormat, FfiAudioPcmRead, FfiAudioPcmStatus, Ff
 use acacia_audio_core::BusId;
 use acacia_audio_device::{AudioCommandCaptureLog, AudioMixer, RecordedAudioCommand};
 use acacia_audio_mixer::command::AudioCommand;
-use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
 
 #[cfg(feature = "analysis")]
@@ -33,7 +33,7 @@ struct Run {
 
 impl Run {
     fn new() -> Self {
-        let config = AudioConfig {
+        let config = AudioMixerSettings {
             buffer_size: 1024,
             physical_voices: 1,
             virtual_voices: 1,

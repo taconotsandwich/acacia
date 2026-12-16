@@ -6,7 +6,7 @@ use acacia_audio_spatial::SpatialParams;
 
 #[cfg(test)]
 use acacia_audio_mixer::mixer::state::MixerEngine;
-use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::AudioPlayOptions};
+use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings, state::options::AudioPlayOptions};
 use acacia_audio_spatial::spatial::hrtf::Spatializer;
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 use glam::Vec3;
@@ -20,7 +20,7 @@ struct Harness {
 
 impl Harness {
     fn new(layout: SpeakerLayout, kind: Spatializer, spatial: bool, explicit: bool) -> Self {
-        let config = AudioConfig {
+        let config = AudioMixerSettings {
             buffer_size: 16,
             physical_voices: 1,
             virtual_voices: 1,
@@ -131,7 +131,7 @@ fn hrtf_ears_and_tails_follow_the_declared_stereo_order() {
 #[test]
 fn two_channels_with_other_roles_are_not_assumed_to_be_front_stereo() {
     let layout = SpeakerLayout::new(vec![Speaker::FrontCenter, Speaker::LowFrequency]).unwrap();
-    let config = AudioConfig {
+    let config = AudioMixerSettings {
         mix_layout: Some(layout.clone()),
         ..Default::default()
     };

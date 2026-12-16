@@ -2,7 +2,7 @@ use super::*;
 use acacia_audio_clock::Fade;
 use acacia_audio_device::AudioState;
 use acacia_audio_mixer::command::AudioCommand;
-use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_audio_voice::voice::modulation::Modulator;
 use acacia_audio_voice::voice::modulation::ModulatorSource;
@@ -19,7 +19,7 @@ struct Fixture {
 
 impl Fixture {
     fn new(source: ModulatorSource) -> Self {
-        let config = AudioConfig {
+        let config = AudioMixerSettings {
             mix_layout: Some(acacia_audio_core::SpeakerLayout::mono()),
             sample_rate: 1000,
             buffer_size: 64,

@@ -3,7 +3,7 @@ use crate::*;
 use acacia_audio_core::{AudioError, clip::AudioClip};
 #[cfg(feature = "dimension-3d")]
 use acacia_audio_mixer::state::options::AudioPlacement;
-use acacia_audio_mixer::{config::AudioConfig, state::options::AudioPlayOptions};
+use acacia_audio_mixer::{config::AudioMixerSettings, state::options::AudioPlayOptions};
 #[cfg(feature = "dimension-3d")]
 use acacia_audio_spatial::{spatial::hrtf::HrtfSpatializer, spatial::listeners::MAX_LISTENERS};
 use std::sync::Arc;
@@ -38,7 +38,7 @@ impl HrtfSpatializer for Echo {
 #[test]
 #[cfg(feature = "dimension-3d")]
 fn each_play_owns_its_renderer_and_custom_tails_are_reclaimed_off_render() {
-    let config = AudioConfig {
+    let config = AudioMixerSettings {
         buffer_size: 1,
         physical_voices: 2,
         ..Default::default()
@@ -97,7 +97,7 @@ fn each_play_owns_its_renderer_and_custom_tails_are_reclaimed_off_render() {
 #[test]
 fn missing_or_failed_factory_leaves_voice_capacity_and_queue_untouched() {
     let (sender, receiver) = crossbeam_channel::bounded(1);
-    let mut audio = AudioState::new(sender, &AudioConfig::default());
+    let mut audio = AudioState::new(sender, &AudioMixerSettings::default());
     let clip = AudioClip::buffered(Arc::from([1.0]), 48_000, 1, 1, 1.0 / 48_000.0);
     assert!(audio.set_default_spatializer(Some("absent")).is_err());
     audio
@@ -123,7 +123,7 @@ fn missing_or_failed_factory_leaves_voice_capacity_and_queue_untouched() {
 #[test]
 fn spatializer_names_must_fit_256_bytes_without_nul_and_leave_the_built_ins() {
     let (sender, _receiver) = crossbeam_channel::bounded(1);
-    let mut audio = AudioState::new(sender, &AudioConfig::default());
+    let mut audio = AudioState::new(sender, &AudioMixerSettings::default());
     let longest = "s".repeat(256);
     let too_long = "s".repeat(257);
     for name in ["", " \t", too_long.as_str(), "a\0b", "panning", "hrtf"] {

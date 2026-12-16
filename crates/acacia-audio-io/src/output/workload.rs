@@ -2,7 +2,9 @@ use std::sync::Arc;
 
 use crate::{AudioOutputFormat, runtime_control::AudioRuntimeControl};
 use acacia_audio_core::VoiceId;
-use acacia_audio_mixer::{command::AudioCommand, command::VoiceStart, config::AudioConfig, state::AudioCommandSender};
+use acacia_audio_mixer::{
+    command::AudioCommand, command::VoiceStart, config::AudioMixerSettings, state::AudioCommandSender,
+};
 use acacia_audio_voice::stream::diagnostics::{AudioDiagnostics, AudioDiagnosticsSnapshot};
 use acacia_audio_voice::voice::source::VoiceSource;
 
@@ -56,7 +58,7 @@ fn check_device_cycles(
     mut observed: impl FnMut(usize, u32, u32, u64, Option<AudioOutputFormat>, AudioDiagnosticsSnapshot),
 ) {
     for cycle in 0..3 {
-        let config = AudioConfig {
+        let config = AudioMixerSettings {
             buffer_size,
             physical_voices: 2,
             ..Default::default()

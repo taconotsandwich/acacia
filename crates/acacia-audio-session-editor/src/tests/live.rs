@@ -7,7 +7,7 @@ use std::thread::sleep;
 use std::time::{Duration, Instant};
 
 use acacia_app::App;
-use acacia_audio::{AudioConfig, AudioLiveEdit, AudioMixer, AudioState};
+use acacia_audio::{AudioLiveEdit, AudioMixer, AudioMixerSettings, AudioState};
 use acacia_inspection::remote::{read_frame, write_frame};
 use acacia_inspection::{
     InspectToken, MAX_HANDSHAKE_FRAME_BYTES, PlaySessionId, RemoteEndpoint, RemoteInspectConfig,
@@ -57,7 +57,7 @@ struct Audio {
 
 impl Audio {
     fn with_queue(capacity: usize) -> Self {
-        let config = AudioConfig::default();
+        let config = AudioMixerSettings::default();
         let (tx, rx) = crossbeam_channel::bounded(capacity);
         let state = AudioState::new(tx, &config);
         let mixer = AudioMixer::new(state.mixer_parts(), &config).unwrap();

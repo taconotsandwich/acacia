@@ -24,7 +24,7 @@ use crate::device::{
 use acacia_audio_core::{BusId, VoiceId};
 use acacia_audio_device::AudioState;
 use acacia_audio_mixer::command::AudioCommand;
-use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::{event::concurrency::ConcurrencyRule, event::concurrency::ConcurrencySettings};
 use acacia_audio_pcm::managed::ManagedSubscriptions;
 
@@ -41,7 +41,7 @@ fn monitor_voice(session: u64) -> Option<u32> {
 fn monitored_world() -> (World, CaptureWriter, Receiver<AudioCommand>, u64) {
     let (mut world, writer, session) = capturing_world(1);
     let (sender, commands) = crossbeam_channel::bounded(8);
-    world.insert_resource(AudioState::new(sender, &AudioConfig::default()));
+    world.insert_resource(AudioState::new(sender, &AudioMixerSettings::default()));
     (world, writer, commands, session)
 }
 

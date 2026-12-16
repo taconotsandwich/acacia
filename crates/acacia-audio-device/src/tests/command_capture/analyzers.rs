@@ -8,7 +8,7 @@ use acacia_audio_capture_api::AudioCommandCaptureOptions;
 use acacia_audio_capture_api::RecordedAnalyzerBlock;
 use acacia_audio_capture_api::{RecordedAnalyzerEvent, RecordedAnalyzerObservation};
 use acacia_audio_core::RenderLimits;
-use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::event::TransitionLatePolicy;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
 
@@ -55,7 +55,7 @@ fn ids(log: &AudioCommandCaptureLog) -> Vec<u64> {
 #[test]
 fn command_capture_replays_analyzer_measurements_resets_pauses_and_retirement() {
     let mut run = Run::new();
-    let config = AudioConfig {
+    let config = AudioMixerSettings {
         buffer_size: 64,
         physical_voices: 4,
         virtual_voices: 4,
@@ -209,7 +209,7 @@ fn command_capture_replays_analyzer_measurements_resets_pauses_and_retirement() 
 fn command_capture_replays_analyzers_embedded_in_graphs_and_transition_voices() {
     let mut run = Run::new();
     let capture = run.audio.capture_commands(Default::default()).unwrap();
-    let config = AudioConfig {
+    let config = AudioMixerSettings {
         buffer_size: 64,
         physical_voices: 4,
         virtual_voices: 4,

@@ -9,7 +9,7 @@ use crate::backend::RapierBackend3D;
 use acacia_ecs::{DEFAULT_FIXED_DELTA_SECS, FixedTimestep, Transform3D, WorldTransform3D};
 use acacia_physics3d::{
     CharacterController3D, Collider3D, ColliderProps3D, CollisionEvent3D, DebugDrawBuffer, ForceBuffer3D,
-    PhysicsConfig3D, PhysicsDebugConfig, PhysicsWorld3D, Rigidbody3D,
+    PhysicsDebugConfig, PhysicsSettings3D, PhysicsWorld3D, Rigidbody3D,
 };
 
 mod enablement;
@@ -72,7 +72,7 @@ fn plugin_registers_resources() {
     let app = make_app();
 
     assert!(app.world.get_resource::<PhysicsWorld3D>().is_some());
-    assert!(app.world.get_resource::<PhysicsConfig3D>().is_some());
+    assert!(app.world.get_resource::<PhysicsSettings3D>().is_some());
     assert!(app.world.get_resource::<ForceBuffer3D>().is_some());
     assert!(app.world.get_resource::<DebugDrawBuffer>().is_some());
     assert!(app.world.get_resource::<PhysicsDebugConfig>().is_some());
@@ -85,7 +85,7 @@ fn plugin_without_node_preserves_registration_for_later_node_plugin() {
     app.add_plugin(NodePlugin);
 
     assert!(app.world.get_resource::<PhysicsWorld3D>().is_some());
-    assert!(app.world.get_resource::<PhysicsConfig3D>().is_some());
+    assert!(app.world.get_resource::<PhysicsSettings3D>().is_some());
     assert!(
         app.world
             .resource::<NodeComponentRegistry>()
@@ -414,7 +414,7 @@ fn fixed_update_uses_the_authoritative_clock_for_one_second() {
         max_iterations: 1,
         ..FixedTimestep::new()
     });
-    app.world.resource_mut::<PhysicsConfig3D>().fixed_timestep = 1.0 / 120.0;
+    app.world.resource_mut::<PhysicsSettings3D>().fixed_timestep = 1.0 / 120.0;
 
     let entity = app.world.spawn();
     app.world.insert(

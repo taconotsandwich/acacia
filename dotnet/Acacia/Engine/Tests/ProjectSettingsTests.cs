@@ -1,7 +1,6 @@
 using Acacia.Engine.Rendering;
 using Acacia.Engine.Rendering2D;
 using Acacia.Engine.Rendering3D;
-using Acacia.Engine.Terrain3D;
 using Xunit;
 
 namespace Acacia.Engine.Tests;
@@ -13,7 +12,7 @@ public partial class ProjectSettingsTests
     {
         DataBridge.ClearCache();
         var physics = ProjectSettings.Get<PhysicsSettings3DAsset>();
-        Assert.Equal(AssetId.FromStableName("settings://physics"), physics.Id);
+        Assert.Equal(AssetId.FromStableName("settings://physics3d"), physics.Id);
         Assert.Equal(0.016666f, physics.fixed_timestep, 5);
         Assert.Equal(4, physics.velocity_iterations);
     }
@@ -73,7 +72,7 @@ public partial class ProjectSettingsTests
         DataBridge.ClearCache();
 
         LoadDataAsset(
-            "settings://physics",
+            "settings://physics3d",
             "type = \"PhysicsSettings3DAsset\"\nfriction_combine = 2\nrestitution_combine = 3"
         );
         LoadDataAsset(
@@ -111,16 +110,6 @@ public partial class ProjectSettingsTests
         Assert.Equal(64, s.physical_voices);
         Assert.Equal(512, s.virtual_voices);
         Assert.Equal(343.0f, s.speed_of_sound);
-    }
-
-    [Fact]
-    public void TerrainSettingsAsset_DefaultValues()
-    {
-        var s = new TerrainSettingsAsset();
-        Assert.Equal(4, s.grid_size_x);
-        Assert.Equal(256.0f, s.tile_world_size);
-        Assert.Equal(513, s.heightmap_resolution);
-        Assert.Equal("R16Unorm", s.heightmap_format);
     }
 
     [Fact]

@@ -2,7 +2,7 @@
 
 use acacia_core::Entity;
 use acacia_ecs::{Active, FixedTimestep, Query, Res, ResMut};
-use acacia_physics3d::{ForceBuffer3D, PhysicsConfig3D, PhysicsWorld3D};
+use acacia_physics3d::{ForceBuffer3D, PhysicsSettings3D, PhysicsWorld3D};
 
 use crate::{Buoyancy, FloatingBody, WaterSurfaces};
 
@@ -24,7 +24,7 @@ pub fn float_bodies(
     floating: Query<'_, (Entity, &Buoyancy), Active>,
     water: Res<'_, WaterSurfaces>,
     physics: Option<Res<'_, PhysicsWorld3D>>,
-    config: Option<Res<'_, PhysicsConfig3D>>,
+    config: Option<Res<'_, PhysicsSettings3D>>,
     fixed: Option<Res<'_, FixedTimestep>>,
     forces: Option<ResMut<'_, ForceBuffer3D>>,
 ) {

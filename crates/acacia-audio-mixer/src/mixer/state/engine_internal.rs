@@ -3,7 +3,7 @@ use acacia_audio_spatial::ListenerSet;
 use acacia_audio_voice::stream::diagnostics::AudioDiagnostics;
 use std::sync::Arc;
 
-use crate::config::AudioConfig;
+use crate::config::AudioMixerSettings;
 use crate::mixer::reclaim::{Reclaim, ReclaimSender};
 
 impl MixerEngineInternal for MixerEngine {
@@ -32,7 +32,7 @@ impl MixerEngineInternal for MixerEngine {
     }
 
     fn new_realtime(
-        config: &AudioConfig,
+        config: &AudioMixerSettings,
         diagnostics: AudioDiagnostics,
         reclaim_tx: ReclaimSender,
         memory: &acacia_audio_core::AudioMemory,

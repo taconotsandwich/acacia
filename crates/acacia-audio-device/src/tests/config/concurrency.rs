@@ -3,7 +3,7 @@ use acacia_app::{AuthoringSettingsProvider, SettingsProvider};
 use acacia_audio_clock::Fade;
 use acacia_audio_clock::FadeShape;
 use acacia_audio_mixer::config::AudioConfigInternal;
-use acacia_audio_mixer::{config::AudioConfig, config::ConcurrencyGroupConfig};
+use acacia_audio_mixer::{config::AudioMixerSettings, config::ConcurrencyGroupConfig};
 use acacia_audio_mixer::{
     event::concurrency::ConcurrencyRule, event::concurrency::ConcurrencySettings, event::ducking::ConcurrencyDucking,
     event::ducking::DuckingMode,
@@ -16,8 +16,8 @@ fn group(name: &str) -> ConcurrencyGroupConfig {
     }
 }
 
-fn mixer(concurrency: Vec<ConcurrencyGroupConfig>) -> AudioConfig {
-    AudioConfig {
+fn mixer(concurrency: Vec<ConcurrencyGroupConfig>) -> AudioMixerSettings {
+    AudioMixerSettings {
         concurrency,
         ..Default::default()
     }
@@ -46,7 +46,7 @@ fn settings_round_trip_every_value_of_a_group() {
         },
     }]);
     let table = config.to_value_table().unwrap();
-    let back = AudioConfig::from_value_table(&table).unwrap();
+    let back = AudioMixerSettings::from_value_table(&table).unwrap();
     assert_eq!(back.concurrency, config.concurrency);
 }
 
@@ -59,14 +59,14 @@ fn a_mixer_with_no_groups_writes_no_key() {
 #[test]
 fn a_group_may_leave_out_what_has_a_default() {
     let table = acacia_app::decode_authored_settings_table(b"[[concurrency]]\nname = \"Steps\"\n").unwrap();
-    let config = AudioConfig::from_value_table(&table).unwrap();
+    let config = AudioMixerSettings::from_value_table(&table).unwrap();
     assert_eq!(config.concurrency, vec![group("Steps")]);
 
     let partial = acacia_app::decode_authored_settings_table(
         b"[[concurrency]]\nname = \"Steps\"\n[concurrency.settings]\nmax_count = 2\n",
     )
     .unwrap();
-    let config = AudioConfig::from_value_table(&partial).unwrap();
+    let config = AudioMixerSettings::from_value_table(&partial).unwrap();
     assert_eq!(config.concurrency[0].settings.max_count, 2);
     assert_eq!(config.concurrency[0].settings.rule, ConcurrencyRule::PreventNew);
 }

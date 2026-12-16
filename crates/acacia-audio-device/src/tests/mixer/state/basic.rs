@@ -25,13 +25,8 @@ fn apply_test_voice(
         .unwrap();
 }
 
-fn render_test_clip(
-    bus: BusId,
-    bus_volume: Option<f32>,
-    muted: bool,
-    spatial: Option<SpatialParams>,
-) -> Vec<f32> {
-    let config = AudioConfig::default();
+fn render_test_clip(bus: BusId, bus_volume: Option<f32>, muted: bool, spatial: Option<SpatialParams>) -> Vec<f32> {
+    let config = AudioMixerSettings::default();
     let mut mixer = MixerEngine::new_from_config(&config);
     let frames = 8usize;
     let clip: Arc<[f32]> = vec![0.5f32; frames].into();
@@ -60,10 +55,7 @@ fn render_test_clip(
 }
 
 fn peak_abs(samples: &[f32]) -> f32 {
-    samples
-        .iter()
-        .map(|sample| sample.abs())
-        .fold(0.0, f32::max)
+    samples.iter().map(|sample| sample.abs()).fold(0.0, f32::max)
 }
 
 fn stereo_energy(samples: &[f32]) -> (f32, f32) {
@@ -78,7 +70,7 @@ fn stereo_energy(samples: &[f32]) -> (f32, f32) {
 
 #[test]
 fn master_bus_is_first() {
-    let config = AudioConfig::default();
+    let config = AudioMixerSettings::default();
     let mixer = MixerEngine::new_from_config(&config);
     assert_eq!(mixer.graph.buses[0].id, BusId(0));
     assert_eq!(mixer.graph.buses[0].name, "Master");
@@ -87,7 +79,7 @@ fn master_bus_is_first() {
 
 #[test]
 fn sub_buses_have_correct_parent() {
-    let config = AudioConfig::default();
+    let config = AudioMixerSettings::default();
     let mixer = MixerEngine::new_from_config(&config);
     for bus in &mixer.graph.buses[1..] {
         assert_eq!(bus.parent, Some(BusId(0)));
@@ -96,25 +88,20 @@ fn sub_buses_have_correct_parent() {
 
 #[test]
 fn master_bus_children_match_sub_buses() {
-    let config = AudioConfig::default();
+    let config = AudioMixerSettings::default();
     let mixer = MixerEngine::new_from_config(&config);
-    assert_eq!(&*mixer.graph.buses[0].children, &[BusId(1), BusId(2), BusId(3), BusId(4)]);
+    assert_eq!(
+        &*mixer.graph.buses[0].children,
+        &[BusId(1), BusId(2), BusId(3), BusId(4)]
+    );
 }
 
 #[test]
 fn apply_bus_mute() {
-    let config = AudioConfig::default();
+    let config = AudioMixerSettings::default();
     let mut mixer = MixerEngine::new_from_config(&config);
     let sfx_id = BusId(2); // "SFX" bus
-    assert!(
-        !mixer
-            .graph
-            .buses
-            .iter()
-            .find(|b| b.id == sfx_id)
-            .unwrap()
-            .muted
-    );
+    assert!(!mixer.graph.buses.iter().find(|b| b.id == sfx_id).unwrap().muted);
 
     mixer
         .apply_command(AudioCommand::SetBusMute {
@@ -122,15 +109,7 @@ fn apply_bus_mute() {
             muted: true,
         })
         .unwrap();
-    assert!(
-        mixer
-            .graph
-            .buses
-            .iter()
-            .find(|b| b.id == sfx_id)
-            .unwrap()
-            .muted
-    );
+    assert!(mixer.graph.buses.iter().find(|b| b.id == sfx_id).unwrap().muted);
 
     mixer
         .apply_command(AudioCommand::SetBusMute {
@@ -138,20 +117,12 @@ fn apply_bus_mute() {
             muted: false,
         })
         .unwrap();
-    assert!(
-        !mixer
-            .graph
-            .buses
-            .iter()
-            .find(|b| b.id == sfx_id)
-            .unwrap()
-            .muted
-    );
+    assert!(!mixer.graph.buses.iter().find(|b| b.id == sfx_id).unwrap().muted);
 }
 
 #[test]
 fn apply_bus_volume() {
-    let config = AudioConfig::default();
+    let config = AudioMixerSettings::default();
     let mut mixer = MixerEngine::new_from_config(&config);
     mixer
         .apply_command(AudioCommand::SetBusVolume {
@@ -166,7 +137,7 @@ fn apply_bus_volume() {
 
 #[test]
 fn apply_listener_state() {
-    let config = AudioConfig::default();
+    let config = AudioMixerSettings::default();
     let mut mixer = MixerEngine::new_from_config(&config);
     mixer
         .apply_command(AudioCommand::SetListener {
@@ -182,10 +153,7 @@ fn apply_listener_state() {
             }),
         })
         .unwrap();
-    assert_eq!(
-        mixer.listeners.get(0).unwrap().state.position,
-        Vec3::new(1.0, 2.0, 3.0)
-    );
+    assert_eq!(mixer.listeners.get(0).unwrap().state.position, Vec3::new(1.0, 2.0, 3.0));
     assert_eq!(
         mixer.listeners.get(0).unwrap().state.velocity,
         Vec3::new(0.0, 0.0, -5.0)
@@ -194,7 +162,7 @@ fn apply_listener_state() {
 
 #[test]
 fn apply_master_volume() {
-    let config = AudioConfig::default();
+    let config = AudioMixerSettings::default();
     let mut mixer = MixerEngine::new_from_config(&config);
     mixer
         .apply_command(AudioCommand::SetMasterVolume { volume: 0.75 })
@@ -204,7 +172,7 @@ fn apply_master_volume() {
 
 #[test]
 fn apply_clock_pause() {
-    let config = AudioConfig::default();
+    let config = AudioMixerSettings::default();
     let mut mixer = MixerEngine::new_from_config(&config);
     assert!(!mixer.clock.is_paused());
     mixer
@@ -215,7 +183,7 @@ fn apply_clock_pause() {
 
 #[test]
 fn render_zero_fills() {
-    let config = AudioConfig::default();
+    let config = AudioMixerSettings::default();
     let mut mixer = MixerEngine::new_from_config(&config);
     let mut output = vec![1.0f32; 1024];
     mixer.render(&mut output, 512, 2, 48000);
@@ -276,7 +244,7 @@ fn render_spatial_position_biases_stereo_energy() {
 
 #[test]
 fn spatial_voice_pan_biases_rendered_channels() {
-    let config = AudioConfig::default();
+    let config = AudioMixerSettings::default();
     let mut mixer = MixerEngine::new_from_config(&config);
     let frames = 4usize;
     let clip: Arc<[f32]> = vec![1.0f32; frames].into();
@@ -326,18 +294,12 @@ fn spatial_with_velocity(velocity: Vec3) -> SpatialParams {
 /// Render one callback against a spatial voice with the given source
 /// velocity and return how many source frames it consumed.
 fn source_frames_consumed_for_velocity(velocity: Vec3) -> u64 {
-    let config = AudioConfig::default();
+    let config = AudioMixerSettings::default();
     let mut mixer = MixerEngine::new_from_config(&config);
     let frames = 64usize;
     // Clip long enough that consumption is bounded by `frames`, not length.
     let clip: Arc<[f32]> = vec![0.5f32; frames * 8].into();
-    apply_test_voice(
-        &mut mixer,
-        1,
-        BusId(0),
-        clip,
-        Some(spatial_with_velocity(velocity)),
-    );
+    apply_test_voice(&mut mixer, 1, BusId(0), clip, Some(spatial_with_velocity(velocity)));
 
     let mut output = vec![0.0f32; frames * 2];
     mixer.render(&mut output, frames, 2, 48_000);
@@ -358,9 +320,9 @@ fn doppler_approaching_source_consumes_more_source_frames() {
     let approaching = source_frames_consumed_for_velocity(Vec3::new(-100.0, 0.0, 0.0));
 
     assert!(
-            approaching > at_rest,
-            "approaching source should consume more source frames (approaching={approaching}, at_rest={at_rest})"
-        );
+        approaching > at_rest,
+        "approaching source should consume more source frames (approaching={approaching}, at_rest={at_rest})"
+    );
 }
 
 #[test]
@@ -369,7 +331,7 @@ fn doppler_receding_source_consumes_fewer_source_frames() {
     let receding = source_frames_consumed_for_velocity(Vec3::new(100.0, 0.0, 0.0));
 
     assert!(
-            receding < at_rest,
-            "receding source should consume fewer source frames (receding={receding}, at_rest={at_rest})"
-        );
+        receding < at_rest,
+        "receding source should consume fewer source frames (receding={receding}, at_rest={at_rest})"
+    );
 }

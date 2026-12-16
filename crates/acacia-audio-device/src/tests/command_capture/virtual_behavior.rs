@@ -4,7 +4,7 @@ use crate::command_capture::AudioCommandCaptureLog;
 use crate::command_capture::AudioCommandReplay;
 use acacia_audio_core::clip::AudioClip;
 use acacia_audio_mixer::command::DuckingRamp;
-use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_audio_mixer::{event::virtual_behavior::VirtualBehavior, event::virtual_behavior::VirtualSettings};
 use std::f32::consts::FRAC_1_SQRT_2;
@@ -49,8 +49,8 @@ fn at_frame(frame: usize) -> f32 {
     frame as f32 / 48_000.0 * FRAC_1_SQRT_2
 }
 
-fn config() -> AudioConfig {
-    AudioConfig {
+fn config() -> AudioMixerSettings {
+    AudioMixerSettings {
         buffer_size: 1_024,
         physical_voices: 1,
         virtual_voices: 4,

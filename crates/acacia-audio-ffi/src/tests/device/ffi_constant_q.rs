@@ -39,9 +39,9 @@ fn constant_q_preserves_bands_phase_and_existing_taps_through_the_abi() {
     use acacia_audio_analysis::SpectrumOptions;
     use acacia_audio_core::BusId;
     use acacia_audio_device::{AudioMixer, AudioState};
-    use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig};
+    use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings};
     let (sender, receiver) = crossbeam_channel::bounded(8);
-    let config = AudioConfig::default();
+    let config = AudioMixerSettings::default();
     let state = AudioState::new(sender, &config);
     let mut mixer = AudioMixer::new(state.mixer_parts(), &config).unwrap();
     mixer.start_spectrum(BusId(0), &SpectrumOptions::default()).unwrap();

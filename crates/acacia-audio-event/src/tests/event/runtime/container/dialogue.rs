@@ -8,8 +8,8 @@ use acacia_audio_event_model::Instrument;
 use acacia_audio_event_model::dialogue::DialogueEventInternal as _;
 use acacia_audio_event_model::selection::Random;
 use acacia_audio_event_model::{dialogue::DIALOGUE_WILDCARD as WILD, dialogue::DialogueEntry, dialogue::DialogueEvent};
-use acacia_audio_mixer::config::AudioConfig;
-use acacia_audio_mixer::config::BusConfig;
+use acacia_audio_mixer::config::AudioBusConfig;
+use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::event::parameter::ParameterDefinition;
 use acacia_audio_mixer::event::parameter::ParameterFlags;
 use acacia_audio_mixer::event::parameter::ParameterKind;
@@ -559,8 +559,8 @@ fn a_playing_line_costs_what_a_nested_parent_costs() {
 #[test]
 fn a_line_inherits_the_bus_and_parameters_it_is_told_to() {
     let mut h = Harness::with_config(
-        AudioConfig {
-            buses: vec![BusConfig {
+        AudioMixerSettings {
+            buses: vec![AudioBusConfig {
                 name: "Voices".into(),
                 id: Some(1),
                 ..Default::default()

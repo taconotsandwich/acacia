@@ -272,7 +272,7 @@ impl PlayModeBackend for RuntimePlayBackend {
     /// leaves the pace to the loop, as it leaves it to vsync in the player.
     fn target_frame_rate(&self) -> Option<u32> {
         let session = self.session.as_ref()?;
-        let config = session.app.world.get_resource::<acacia_app::PlayerConfig>()?;
+        let config = session.app.world.get_resource::<acacia_app::PlayerSettings>()?;
         u32::try_from(config.target_frame_rate).ok().filter(|rate| *rate > 0)
     }
 

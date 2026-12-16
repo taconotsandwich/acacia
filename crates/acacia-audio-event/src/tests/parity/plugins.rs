@@ -4,7 +4,7 @@
 
 use acacia_audio_core::clip::AudioClip;
 use acacia_audio_event_model::Instrument;
-use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::config::AudioMixerSettings;
 use std::f64::consts::TAU;
 
 use super::*;
@@ -81,7 +81,7 @@ fn rms(samples: &[f32]) -> f64 {
 /// A sine of `amplitude` at `hertz` played on `bus` through `effects`, heard on
 /// the left once everything has settled.
 fn through(bus: &str, effects: Vec<AudioEffectConfig>, hertz: f64, amplitude: f32) -> Vec<f32> {
-    let mut config = AudioConfig::default();
+    let mut config = AudioMixerSettings::default();
     config
         .buses
         .iter_mut()

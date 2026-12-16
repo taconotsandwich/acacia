@@ -2,7 +2,7 @@
 //! limit, and how the rest duck. Which groups an event joins is the event's own.
 
 use acacia_audio::{
-    AudioConfig, AudioEvent, ConcurrencyDucking, ConcurrencyRule, ConcurrencySettings, DuckingMode, FadeShape,
+    AudioEvent, AudioMixerSettings, ConcurrencyDucking, ConcurrencyRule, ConcurrencySettings, DuckingMode, FadeShape,
 };
 use acacia_audio_mixer::config::ConcurrencyGroupConfig;
 use serde::Serialize;
@@ -48,7 +48,7 @@ pub fn parse_ducking_mode(text: &str) -> Result<DuckingMode, MixerPlanError> {
 }
 
 /// What the mixer declares for `name`, or what a new group starts from.
-pub fn group_settings(config: &AudioConfig, name: &str) -> ConcurrencySettings {
+pub fn group_settings(config: &AudioMixerSettings, name: &str) -> ConcurrencySettings {
     config
         .concurrency
         .iter()
@@ -213,7 +213,7 @@ pub fn event_group_problems(event: &AudioEvent, groups: &[ConcurrencyGroupConfig
 /// What saves and plays but works against itself: settings of one group that
 /// cancel each other, and groups and events that do not meet. `events` holds the
 /// project's events with their paths.
-pub fn group_problems(config: &AudioConfig, events: &[(String, AudioEvent)]) -> Vec<String> {
+pub fn group_problems(config: &AudioMixerSettings, events: &[(String, AudioEvent)]) -> Vec<String> {
     let mut problems = Vec::new();
     for group in &config.concurrency {
         let name = &group.name;

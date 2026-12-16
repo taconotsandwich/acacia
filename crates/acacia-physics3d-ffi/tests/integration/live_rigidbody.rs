@@ -9,7 +9,7 @@ use acacia_core::BodyType;
 use acacia_ecs::WorldTransform3D;
 use acacia_ecs::world::World;
 use acacia_ffi_abi::Out;
-use acacia_physics3d::{Collider3D, ColliderProps3D, PhysicsConfig3D, PhysicsWorld3D, Rigidbody3D};
+use acacia_physics3d::{Collider3D, ColliderProps3D, PhysicsSettings3D, PhysicsWorld3D, Rigidbody3D};
 use acacia_physics3d_ffi::rigidbody::{
     acacia_rigidbody3d_get_center_of_mass, acacia_rigidbody3d_get_mass, acacia_rigidbody3d_is_sleeping,
     acacia_rigidbody3d_move_position, acacia_rigidbody3d_move_rotation, acacia_rigidbody3d_sleep,
@@ -47,7 +47,7 @@ fn sync_body(
     collider: Option<Collider3D>,
     props: Option<ColliderProps3D>,
 ) {
-    let config = PhysicsConfig3D::default();
+    let config = PhysicsSettings3D::default();
     world.resource_mut::<PhysicsWorld3D>().sync_entity(
         e,
         &rb,
@@ -76,7 +76,9 @@ fn sync_kinematic(world: &mut World, e: acacia_core::Entity) {
 /// becomes its current pose, then read that pose back through the neutral
 /// facade (the facade exposes the current pose, not the queued one).
 fn stepped_pose(world: &mut World, e: acacia_core::Entity) -> (Vec3, Quat) {
-    world.resource_mut::<PhysicsWorld3D>().step(&PhysicsConfig3D::default());
+    world
+        .resource_mut::<PhysicsWorld3D>()
+        .step(&PhysicsSettings3D::default());
     world.resource::<PhysicsWorld3D>().body_pose(e).unwrap()
 }
 

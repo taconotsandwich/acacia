@@ -11,7 +11,7 @@ use acacia_audio_effects::{
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::mixer::state::MixerEngineInternal;
 use acacia_audio_mixer::mixer::state::delivery::MixerDeliveryInternal;
-use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::AudioPlayOptions};
+use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings, state::options::AudioPlayOptions};
 use acacia_audio_pcm::push::AudioPcmStreamOptions;
 use acacia_audio_voice::{
     voice::monitor::VoiceStatus, voice::oscillator::OscillatorOptions, voice::source::VoiceState,
@@ -37,7 +37,7 @@ struct Harness {
 
 impl Harness {
     fn new(physical: u32, retained: u32) -> Self {
-        let config = AudioConfig {
+        let config = AudioMixerSettings {
             physical_voices: physical,
             virtual_voices: retained,
             buffer_size: 16,

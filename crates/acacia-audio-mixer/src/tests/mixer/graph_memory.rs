@@ -1,15 +1,15 @@
 use super::*;
-use crate::config::{AudioConfig, BusConfig, VcaConfig};
+use crate::config::{AudioBusConfig, AudioMixerSettings, AudioVcaConfig};
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
-fn config() -> AudioConfig {
-    AudioConfig {
+fn config() -> AudioMixerSettings {
+    AudioMixerSettings {
         buffer_size: 8,
-        buses: vec![BusConfig {
+        buses: vec![AudioBusConfig {
             name: "Music".into(),
             ..Default::default()
         }],
-        vcas: vec![VcaConfig {
+        vcas: vec![AudioVcaConfig {
             name: "All".into(),
             volume_db: 0.0,
         }],

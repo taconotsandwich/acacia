@@ -6,7 +6,7 @@ use crate::control_host::DeviceHost;
 use acacia_audio_clock::Fade;
 use acacia_audio_core::{AudioError, SpeakerLayout, clip::AudioClip};
 use acacia_audio_effects::effects::AudioEffectParameterInfo;
-use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_audio_mixer_control::control::custom_effect_workload::{Harness, MASTER, config, override_gain};
@@ -20,7 +20,7 @@ mod typed_parameters;
 /// A mixer on `layout` whose master bus plays a looped clip of ones at 1 kHz
 /// from the returned state. Dropping the state stops the clip.
 fn harness(layout: SpeakerLayout) -> (Harness<DeviceHost>, AudioState) {
-    let config = AudioConfig {
+    let config = AudioMixerSettings {
         mix_layout: Some(layout),
         ..config()
     };

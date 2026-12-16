@@ -203,7 +203,7 @@ impl Drop for CreationGate {
 
 fn acacia_open_error(input: bool) -> Option<String> {
     use acacia_audio::{
-        AudioBackend, AudioClock, AudioConfig, AudioInput, AudioInputOptions, AudioPlugin, AudioState, DspClock,
+        AudioBackend, AudioClock, AudioInput, AudioInputOptions, AudioMixerSettings, AudioPlugin, AudioState, DspClock,
     };
     if input {
         let clock = AudioClock(Arc::new(DspClock::new(48000)));
@@ -224,7 +224,7 @@ fn acacia_open_error(input: bool) -> Option<String> {
     } else {
         let mut app = acacia_app::App::new();
         app.add_plugin(acacia_loader::AssetLoaderPlugin);
-        app.add_resource(AudioConfig {
+        app.add_resource(AudioMixerSettings {
             output_backend: Some(AudioBackend::PulseAudio),
             output_device: Some("pulseaudio:acacia_sink".into()),
             buffer_size: 256,

@@ -5,7 +5,7 @@ use acacia_audio_capture_api::RecordedGroupGate;
 use acacia_audio_core::clip::AudioClip;
 use acacia_audio_core::clip::Waveform;
 use acacia_audio_mixer::command::VoiceGroupStorageInternal;
-use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_audio_voice::voice::group::GroupStart;
 use acacia_audio_voice::voice::oscillator::OscillatorOptions;
@@ -131,7 +131,7 @@ fn command_capture_replay_uses_render_progress_when_group_clock_does_not_advance
 
 #[test]
 fn command_capture_replay_does_not_free_cancelled_group_capacity_before_its_original_render_frame() {
-    let mut run = Run::configured(AudioConfig {
+    let mut run = Run::configured(AudioMixerSettings {
         buffer_size: 64,
         physical_voices: 1,
         virtual_voices: 2,

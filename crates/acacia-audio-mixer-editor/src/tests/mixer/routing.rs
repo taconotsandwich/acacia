@@ -1,5 +1,5 @@
 use acacia_audio::SendTap;
-use acacia_audio_mixer::config::SidechainConfig;
+use acacia_audio_mixer::config::AudioSidechainConfig;
 use acacia_bindgen::audio_bus_gen::AudioBusEntry;
 
 use crate::mixer::MixerPlanError;
@@ -168,7 +168,7 @@ fn a_tap_is_one_of_two_names_and_blank_is_the_default() {
 
 #[test]
 fn a_sidechain_gets_its_table_first_and_clears_by_a_blank() {
-    let sidechain = SidechainConfig {
+    let sidechain = AudioSidechainConfig {
         key_bus: "Return".to_string(),
         ..Default::default()
     };
@@ -183,7 +183,7 @@ fn a_sidechain_gets_its_table_first_and_clears_by_a_blank() {
         plan_set_sidechain(
             &keyed,
             "Return",
-            &SidechainConfig {
+            &AudioSidechainConfig {
                 key_bus: "Nowhere".to_string(),
                 ..Default::default()
             }
@@ -319,7 +319,7 @@ fn the_page_lists_the_tree_sends_and_vcas_it_reads() {
     assert_eq!(routing.retired_text(), "None");
     assert_eq!(
         Routing::of("").unwrap().buses,
-        acacia_audio::AudioConfig::default().buses,
+        acacia_audio::AudioMixerSettings::default().buses,
         "no list means the default buses"
     );
 }

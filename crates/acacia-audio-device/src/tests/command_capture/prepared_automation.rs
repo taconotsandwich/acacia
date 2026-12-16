@@ -11,8 +11,8 @@ use acacia_audio_clock::EffectTarget;
 use acacia_audio_clock::SendTap;
 use acacia_audio_core::RenderLimits;
 use acacia_audio_effects::effects::AudioEffectConfig;
-use acacia_audio_mixer::config::AudioConfig;
-use acacia_audio_mixer::config::BusConfig;
+use acacia_audio_mixer::config::AudioBusConfig;
+use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::effects::chain::EffectChain;
 use acacia_audio_mixer::event::TransitionLatePolicy;
 use acacia_audio_mixer::mixer::graph::BusGraph;
@@ -166,12 +166,12 @@ fn command_capture_replays_embedded_effect_curves_and_the_base_revealed_by_cance
     }
 }
 
-fn config() -> AudioConfig {
-    AudioConfig {
+fn config() -> AudioMixerSettings {
+    AudioMixerSettings {
         buffer_size: 64,
         physical_voices: 4,
         virtual_voices: 4,
-        buses: vec![BusConfig {
+        buses: vec![AudioBusConfig {
             name: "Return".into(),
             id: Some(9),
             ..Default::default()
@@ -183,12 +183,12 @@ fn config() -> AudioConfig {
 #[test]
 fn command_capture_replays_embedded_bus_gain_and_send_curves_after_graph_replacement() {
     let mut config = config();
-    config.buses.push(BusConfig {
+    config.buses.push(AudioBusConfig {
         name: "Dry".into(),
         id: Some(41),
         ..Default::default()
     });
-    config.sends.push(acacia_audio_mixer::config::SendConfig {
+    config.sends.push(acacia_audio_mixer::config::AudioSendConfig {
         source: "Dry".into(),
         target: "Return".into(),
         level: 0.7,

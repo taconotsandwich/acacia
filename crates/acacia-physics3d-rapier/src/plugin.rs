@@ -6,7 +6,7 @@ use acacia_physics3d::resources::PhysicsParentTransformCache3D;
 use acacia_physics3d::systems::cache_parent_transforms;
 use acacia_physics3d::{
     CharacterController3D, CharacterMotionBuffer3D, Collider3D, ColliderProps3D, CollisionEvent3D, DebugDrawBuffer,
-    ForceBuffer3D, Joint3D, JointBrokenEvent3D, PhysicsConfig3D, PhysicsDebugConfig, PhysicsWorld3D, Rigidbody3D,
+    ForceBuffer3D, Joint3D, JointBrokenEvent3D, PhysicsDebugConfig, PhysicsSettings3D, PhysicsWorld3D, Rigidbody3D,
     TriggerEvent3D, character_clear_deactivated_3d, character_move_3d, joint_break_check_3d, joint_sync_3d,
     physics_cleanup_3d, physics_debug_draw, physics_publish_events_3d, physics_step_3d, physics_sync_3d,
     physics_writeback_3d, register_character_controller_descriptor_3d, register_collider_descriptor_3d,
@@ -46,7 +46,7 @@ impl Plugin for PhysicsPlugin3D {
         }
 
         app.add_resource(PhysicsWorld3D::from_backend(Box::new(RapierBackend3D::new())));
-        app.register_settings::<PhysicsConfig3D>();
+        app.register_settings::<PhysicsSettings3D>();
         app.add_resource(ForceBuffer3D::new());
         app.add_resource(PhysicsParentTransformCache3D::default());
         app.add_resource(CharacterMotionBuffer3D::new());

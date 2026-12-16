@@ -1,7 +1,7 @@
 use crate::AudioState;
 use crate::processor::AudioProcessorRegistry;
 use acacia_audio_core::AudioMemoryCategory;
-use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_benchmark_support::audio_processor_fixture::{Counters, descriptor, parameters, spatial_descriptor};
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 use std::sync::{Arc, atomic::Ordering};
@@ -9,7 +9,7 @@ use std::sync::{Arc, atomic::Ordering};
 #[test]
 fn processor_registry_storage_is_charged_and_exported_factory_keeps_its_own_lease() {
     let (sender, _receiver) = crossbeam_channel::bounded(8);
-    let mut audio = AudioState::new(sender, &AudioConfig::default());
+    let mut audio = AudioState::new(sender, &AudioMixerSettings::default());
     let memory = audio.memory();
     let baseline = memory.usage(None).reserved_bytes;
     let counts = Arc::new(Counters::default());
@@ -86,7 +86,7 @@ fn processor_registry_growth_refuses_before_adopting_context_and_preserves_old_e
 #[test]
 fn native_spatial_registration_prepares_both_tables_before_context_adoption() {
     let (sender, _receiver) = crossbeam_channel::bounded(8);
-    let mut audio = AudioState::new(sender, &AudioConfig::default());
+    let mut audio = AudioState::new(sender, &AudioMixerSettings::default());
     let memory = audio.memory();
     let baseline = memory.usage(None).reserved_bytes;
     let counts = Arc::new(Counters::default());

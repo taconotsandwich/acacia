@@ -3,7 +3,7 @@ use crate::AudioState;
 use crate::source_graph::SourceGraphDefinition;
 #[cfg(test)]
 use crate::source_graph::SourceGraphNodeKind as Kind;
-use acacia_audio_mixer::{config::AudioConfig, state::options::AudioPlayOptions};
+use acacia_audio_mixer::{config::AudioMixerSettings, state::options::AudioPlayOptions};
 #[cfg(test)]
 use acacia_audio_source_graph::GraphPin;
 #[cfg(test)]
@@ -102,7 +102,7 @@ fn repeated_composition_keeps_presets_and_delay_state_independent() {
             },
         )
         .unwrap();
-    let config = AudioConfig {
+    let config = AudioMixerSettings {
         mix_layout: Some(acacia_audio_core::SpeakerLayout::mono()),
         ..Default::default()
     };

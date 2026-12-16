@@ -5,7 +5,7 @@ use acacia_audio_device::AudioState;
 use acacia_audio_device::source_graph::SourceGraphDefinition;
 use acacia_audio_device::source_graph::SourceGraphNodeKind;
 use acacia_audio_effects::effects::AudioEffectConfig;
-use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_audio_source_graph::GraphPin;
@@ -111,7 +111,7 @@ pub(super) fn prepare((channels, voices, processors): (u16, u32, bool)) -> Workl
             |_| Some(clip(&source, channels)),
         )
         .unwrap();
-    let config = AudioConfig {
+    let config = AudioMixerSettings {
         mix_layout: Some(SpeakerLayout::for_channels(channels).unwrap()),
         buffer_size: FRAMES as u32,
         physical_voices: voices,

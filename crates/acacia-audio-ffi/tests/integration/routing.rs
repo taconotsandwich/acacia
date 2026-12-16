@@ -1,4 +1,4 @@
-use acacia_audio::{AudioCommand, AudioConfig, AudioMixer, AudioState, BusConfig};
+use acacia_audio::{AudioBusConfig, AudioCommand, AudioMixer, AudioMixerSettings, AudioState};
 use acacia_audio_ffi::ffi_types::FfiAudioSidechain;
 use acacia_audio_ffi::*;
 use acacia_ecs::World;
@@ -7,14 +7,14 @@ use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 
 fn world() -> (World, crossbeam_channel::Receiver<AudioCommand>) {
-    let config = AudioConfig {
+    let config = AudioMixerSettings {
         buses: vec![
-            BusConfig {
+            AudioBusConfig {
                 name: "Music".into(),
                 id: Some(42),
                 ..Default::default()
             },
-            BusConfig {
+            AudioBusConfig {
                 name: "Return".into(),
                 id: Some(701),
                 ..Default::default()

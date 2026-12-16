@@ -45,7 +45,8 @@ fn event_effect_ffi_validates_ownership_and_updates_the_initial_voice_preset() {
         let command = receiver.recv().unwrap();
         assert!(matches!(&command, AudioCommand::PlayVoice { .. }));
         {
-            let mut engine = acacia_audio_mixer::mixer::state::MixerEngine::new_from_config(&AudioConfig::default());
+            let mut engine =
+                acacia_audio_mixer::mixer::state::MixerEngine::new_from_config(&AudioMixerSettings::default());
             engine.apply_command(command).unwrap();
             let mut output = [0.0; 8];
             engine.render(&mut output, 4, 2, 48_000);

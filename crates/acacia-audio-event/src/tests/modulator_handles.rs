@@ -1,6 +1,6 @@
 use acacia_audio_core::{AudioClip, AudioError};
 use acacia_audio_device::AudioState;
-use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::AudioPlayOptions};
+use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings, state::options::AudioPlayOptions};
 use acacia_audio_voice::{
     voice::modulation::Modulator, voice::modulation::ModulatorOwner, voice::modulation::ModulatorSource,
     voice::preset::AudioPreset,
@@ -26,7 +26,7 @@ fn clip() -> AudioClip {
 #[test]
 fn modulator_handles_reject_replacements_presets_and_retired_voices() {
     let (sender, receiver) = crossbeam_channel::bounded(16);
-    let config = AudioConfig {
+    let config = AudioMixerSettings {
         mix_layout: Some(acacia_audio_core::SpeakerLayout::mono()),
         ..Default::default()
     };
@@ -79,7 +79,7 @@ fn modulator_handles_reject_replacements_presets_and_retired_voices() {
 #[test]
 fn modulator_handle_survives_failed_queue_admission_and_invalid_edits() {
     let (sender, receiver) = crossbeam_channel::bounded(1);
-    let mut audio = AudioState::new(sender, &AudioConfig::default());
+    let mut audio = AudioState::new(sender, &AudioMixerSettings::default());
     let voice = audio.play(&clip(), &AudioPlayOptions::default()).unwrap();
     receiver.recv().unwrap();
     let handle = audio.set_modulator(voice, 0, Some(definition())).unwrap().unwrap();
@@ -116,7 +116,7 @@ fn modulator_handle_survives_failed_queue_admission_and_invalid_edits() {
 fn modulator_handles_do_not_alias_after_runtime_recreation() {
     let make = || {
         let (sender, receiver) = crossbeam_channel::bounded(2);
-        let mut audio = AudioState::new(sender, &AudioConfig::default());
+        let mut audio = AudioState::new(sender, &AudioMixerSettings::default());
         let voice = audio.play(&clip(), &AudioPlayOptions::default()).unwrap();
         let handle = audio.set_modulator(voice, 0, Some(definition())).unwrap().unwrap();
         (audio, receiver, handle)

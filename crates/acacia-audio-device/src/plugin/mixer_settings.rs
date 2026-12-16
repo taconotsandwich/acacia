@@ -1,11 +1,11 @@
 use crate::{AudioMixer, AudioState};
 use acacia_audio_mixer::config::ConcurrencyGroupConfig;
-use acacia_audio_mixer::{config::AudioConfig, schema::hdr::HdrConfig};
+use acacia_audio_mixer::{config::AudioMixerSettings, schema::hdr::HdrConfig};
 use acacia_ecs::World;
 
 /// Set up the groups a mixer declares, beside any a game set up itself.
 pub fn install_concurrency(world: &mut World) {
-    let groups = world.resource::<AudioConfig>().concurrency.clone();
+    let groups = world.resource::<AudioMixerSettings>().concurrency.clone();
     apply_concurrency(world, &[], &groups);
 }
 
@@ -43,7 +43,7 @@ fn apply_concurrency(world: &mut World, previous: &[ConcurrencyGroupConfig], nex
 /// The windows `next` changes from `previous`, by the bus name the mix knows.
 /// A bus the file gained has no place in the running graph, which logs and
 /// waits for the next build.
-fn changed_windows(previous: &AudioConfig, next: &AudioConfig) -> Vec<(String, Option<HdrConfig>)> {
+fn changed_windows(previous: &AudioMixerSettings, next: &AudioMixerSettings) -> Vec<(String, Option<HdrConfig>)> {
     let mut changed = Vec::new();
     if previous.master.hdr != next.master.hdr {
         changed.push(("Master".to_string(), next.master.hdr));
@@ -75,20 +75,20 @@ fn send_window(world: &mut World, bus: &str, window: Option<HdrConfig>) -> Resul
 /// Let go of the rows the mix in the world runs, while it still runs, for
 /// [`install_output_rows`] to open on the mix that replaces it.
 pub fn release_output_rows(world: &mut World) {
-    let declared = world.resource::<AudioConfig>().clone();
-    apply_output_rows(world, &declared, &AudioConfig::default());
+    let declared = world.resource::<AudioMixerSettings>().clone();
+    apply_output_rows(world, &declared, &AudioMixerSettings::default());
 }
 
 /// Open the outputs, object routing and haptic buses a mixer declares.
 pub fn install_output_rows(world: &mut World) {
-    let declared = world.resource::<AudioConfig>().clone();
-    apply_output_rows(world, &AudioConfig::default(), &declared);
+    let declared = world.resource::<AudioMixerSettings>().clone();
+    apply_output_rows(world, &AudioMixerSettings::default(), &declared);
 }
 
 /// Bring the rows from `previous` to `next`. What a row asks of the host can be
 /// missing where the game runs, so a refused row is logged and the game runs on
 /// without it.
-fn apply_output_rows(world: &World, previous: &AudioConfig, next: &AudioConfig) {
+fn apply_output_rows(world: &World, previous: &AudioMixerSettings, next: &AudioMixerSettings) {
     let resources = world.resources();
     let (Some(mut state), Some(mut mixer)) = (
         resources.borrow_mut::<AudioState>(),
@@ -158,8 +158,8 @@ fn apply_output_rows(world: &World, previous: &AudioConfig, next: &AudioConfig) 
 /// Bring the running mix to `next`, before it replaces the settings the world
 /// holds. Runs after `next` was validated, and cannot refuse it any more: what
 /// the mix alone can refuse is logged, and the mix keeps what it had.
-pub fn apply_mixer_settings(world: &mut World, next: &AudioConfig) {
-    let Some(previous) = world.get_resource::<AudioConfig>().map(|held| held.clone()) else {
+pub fn apply_mixer_settings(world: &mut World, next: &AudioMixerSettings) {
+    let Some(previous) = world.get_resource::<AudioMixerSettings>().map(|held| held.clone()) else {
         return;
     };
     for (bus, window) in changed_windows(&previous, next) {

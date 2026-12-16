@@ -9,7 +9,6 @@ pub mod agent;
 pub mod agent_type;
 pub mod area;
 pub mod area_costs;
-pub mod config;
 pub mod corridor;
 pub mod debug;
 pub mod funnel;
@@ -17,5 +16,6 @@ pub mod geometry;
 pub mod path;
 pub mod runtime;
 pub mod rvo;
+pub mod settings;
 
 pub mod script;

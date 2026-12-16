@@ -3,7 +3,7 @@ use crate::AudioMixer;
 use acacia_audio_core::AudioRenderState;
 use acacia_audio_core::clip::AudioClip;
 use acacia_audio_effects::effects::AudioEffectConfig;
-use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_audio_pcm::push::AudioPcmStreamOptions;
 use acacia_audio_spatial::{SpatialParams, spatial::hrtf::HrtfSpatializer};
@@ -165,7 +165,7 @@ fn custom_spatializer_history_is_reset_once_when_demoted() {
 #[test]
 fn promotion_clears_compensation_history_even_if_the_intervening_voice_starves() {
     let mut h = Harness::new(1, 4);
-    let config = AudioConfig {
+    let config = AudioMixerSettings {
         physical_voices: 1,
         virtual_voices: 4,
         buffer_size: 16,

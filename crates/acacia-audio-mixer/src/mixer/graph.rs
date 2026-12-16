@@ -12,7 +12,7 @@ use super::topology::GraphLayout;
 
 use acacia_audio_voice::voice::modulation::ModulationTarget;
 
-use crate::config::{AudioConfig, db_to_linear};
+use crate::config::{AudioMixerSettings, db_to_linear};
 use acacia_audio_clock::SendTap;
 
 use crate::effects::chain::EffectChain;
@@ -80,7 +80,7 @@ pub struct BusGraph {
 
 impl BusGraph {
     pub fn from_config(
-        config: &AudioConfig,
+        config: &AudioMixerSettings,
         limits: &RenderLimits,
         memory: &AudioMemory,
     ) -> Result<Box<Self>, AudioError> {
@@ -170,7 +170,7 @@ impl BusGraph {
     pub fn find_bus_mut(&mut self, id: BusId) -> Option<&mut Bus> {
         self.layout.index(id).map(|index| &mut self.buses[index])
     }
-    pub fn recording_config(&self) -> &AudioConfig {
+    pub fn recording_config(&self) -> &AudioMixerSettings {
         &self.preparation
     }
 

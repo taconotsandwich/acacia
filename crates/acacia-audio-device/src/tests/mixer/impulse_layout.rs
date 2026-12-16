@@ -3,7 +3,7 @@ use acacia_audio_core::RenderLimits;
 use acacia_audio_core::{AudioClip, BusId, Speaker, SpeakerLayout};
 use acacia_audio_effects::effects::{AudioEffectConfig, AudioEffectProcessor};
 use acacia_audio_mixer::command::AudioCommand;
-use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::effects::chain::impulse_response::prepare_impulse_clip;
 use acacia_core::AssetId;
 use acacia_loader::Handle;
@@ -110,7 +110,7 @@ fn bus_and_voice_impulses_use_the_installed_layout_for_direct_and_asset_loading(
     let layout = SpeakerLayout::new(source.speakers().unwrap().iter().rev().copied().collect()).unwrap();
     for bus in [false, true] {
         for asset in [false, true] {
-            let config = AudioConfig {
+            let config = AudioMixerSettings {
                 mix_layout: Some(layout.clone()),
                 buffer_size: 8,
                 ..Default::default()
@@ -164,7 +164,7 @@ fn bus_and_voice_impulses_use_the_installed_layout_for_direct_and_asset_loading(
 #[test]
 fn the_impulse_system_resolves_bus_and_voice_references_through_the_asset_server() {
     use acacia_audio_mixer_control::control::EffectLoadState;
-    let config = AudioConfig {
+    let config = AudioMixerSettings {
         mix_layout: Some(SpeakerLayout::stereo()),
         ..Default::default()
     };

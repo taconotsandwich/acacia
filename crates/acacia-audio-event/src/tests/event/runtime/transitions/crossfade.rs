@@ -6,7 +6,7 @@ use acacia_audio_device::AudioNotice;
 use acacia_audio_device::state::internal::AudioStateInternal as _;
 use acacia_audio_event_model::Marker;
 use acacia_audio_event_model::TransitionDestination;
-use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::event::TransitionLatePolicy;
 use acacia_audio_mixer::event::parameter::ParameterDefinition;
 use acacia_audio_mixer::event::parameter::ParameterFlags;
@@ -125,7 +125,7 @@ fn overlapping_sources_follow_pause_volume_resume_and_stop() {
 #[test]
 fn crossfade_keeps_its_deadline_when_a_destination_must_be_virtual() {
     let mut h = Harness::with_config(
-        AudioConfig {
+        AudioMixerSettings {
             physical_voices: 2,
             ..Default::default()
         },
@@ -166,7 +166,7 @@ fn crossfade_keeps_its_deadline_when_a_destination_must_be_virtual() {
 #[test]
 fn crossfade_admission_counts_both_groups_against_virtual_capacity() {
     let mut h = Harness::with_config(
-        AudioConfig {
+        AudioMixerSettings {
             virtual_voices: 2,
             ..Default::default()
         },
@@ -189,7 +189,7 @@ fn crossfade_admission_counts_both_groups_against_virtual_capacity() {
 #[test]
 fn cancelling_a_prepared_crossfade_keeps_owned_sources_and_releases_destination_slots() {
     let mut h = Harness::with_config(
-        AudioConfig {
+        AudioMixerSettings {
             virtual_voices: 4,
             ..Default::default()
         },
@@ -235,7 +235,7 @@ fn cancelling_a_prepared_crossfade_keeps_owned_sources_and_releases_destination_
 #[test]
 fn superseding_an_uncommitted_crossfade_reuses_its_capacity_and_starts_only_the_latest_target() {
     let mut h = Harness::with_config(
-        AudioConfig {
+        AudioMixerSettings {
             virtual_voices: 4,
             ..Default::default()
         },
@@ -329,7 +329,7 @@ fn retiring_sources_do_not_fire_departed_markers_or_advance_parameters_twice() {
 #[test]
 fn prepared_groups_share_virtual_capacity_without_blocking_an_existing_event() {
     let mut h = Harness::with_config(
-        AudioConfig {
+        AudioMixerSettings {
             physical_voices: 2,
             ..Default::default()
         },

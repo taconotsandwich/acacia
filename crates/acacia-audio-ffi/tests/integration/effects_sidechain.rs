@@ -9,7 +9,7 @@ fn sidechain(effect: FfiAudioEffectHandle) -> (i32, u32) {
 
 #[test]
 fn external_sidechain_controls_round_trip_both_owners_and_preserve_failed_outputs() {
-    let config = AudioConfig::default();
+    let config = AudioMixerSettings::default();
     let (tx, rx) = crossbeam_channel::bounded(64);
     let mut audio = AudioState::new(tx, &config);
     let clip = acacia_audio::AudioClip::buffered(std::sync::Arc::from([1.0; 4]), 48_000, 1, 4, 4.0 / 48_000.0);

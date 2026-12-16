@@ -12,7 +12,7 @@ Package: `acacia-navigation`. Zone: runtime.
 - Owns the dimension-free algorithms: `find_corridor` (A* over a polygon
   graph), `funnel_walk` (string pulling over planar portals), the
   fixed-point polygon booleans in `geometry`, and `RvoSimulation`.
-- Owns the shared resources: `NavigationConfig` (the `[navigation]` table
+- Owns the shared resources: `NavigationSettings` (the `[navigation]` table
   of `acacia.toml`), `NavAreaCosts`, `NavDebugConfig` and
   `NavDebugDrawBuffer`, installed once by `install_navigation_runtime`.
 - Holds no navmesh, component, plugin or C ABI. `acacia-navigation2d` and
@@ -24,7 +24,7 @@ Package: `acacia-navigation`. Zone: runtime.
 | Module | Responsibility |
 |---|---|
 | `agent`, `path` | `NavAgentState<V>` and the steering helpers both agent systems call (`sync_rvo_agent`, `advance_agent_waypoints`, `steer_agent_velocity`, `auto_braking_speed`, `navigation_delta_secs`); `NavPoint` over `Vec2` and `Vec3`; `NavPath` |
-| `agent_type`, `area`, `area_costs`, `config` | `AgentType`; `NavMeshArea` with the built-in areas 0-2 and `MAX_AREAS`; `NavAreaCosts` per agent type; `NavigationConfig` and `NavigationAvoidanceDefaults` as a settings provider |
+| `agent_type`, `area`, `area_costs`, `settings` | `AgentType`; `NavMeshArea` with the built-in areas 0-2 and `MAX_AREAS`; `NavAreaCosts` per agent type; `NavigationSettings` and `NavigationAvoidanceDefaults` as a settings provider |
 | `corridor`, `funnel` | `find_corridor` and `Corridor`; `funnel_walk`, `FunnelCorner`, `signed_area_2d` |
 | `geometry` | `PolygonWithHoles` and `union`, `subtract`, `intersect`, `erode`, `stroke_polyline`, `convex_partition`, `rounded_box_footprint`, `circle_footprint` over `i_overlay` and `i_triangle` |
 | `rvo` | `RvoSimulation` and `RvoAgentParams`; `orca` builds half-planes, `linear_program` solves them, `kdtree` finds neighbours through `kiddo`; `RvoAgentRegistry` |
@@ -47,7 +47,7 @@ Package: `acacia-navigation`. Zone: runtime.
 
 ## Flow
 
-1. `install_navigation_runtime` registers `NavigationConfig` as settings,
+1. `install_navigation_runtime` registers `NavigationSettings` as settings,
    inserts `NavAreaCosts`, `NavDebugConfig` and `NavDebugDrawBuffer`, adds
    `apply_config_area_costs_system` to `EarlyUpdate` under
    `NAV_CONFIG_INIT_SET`, and orders `FixedUpdate` as obstacle carve,
@@ -100,7 +100,7 @@ Package: `acacia-navigation`. Zone: runtime.
 
 - `authoring`: forwards `authoring` to `acacia-app` and `acacia-binary`,
   derives `Serialize` for the settings and implements
-  `AuthoringSettingsProvider` for `NavigationConfig`, so the editor can
+  `AuthoringSettingsProvider` for `NavigationSettings`, so the editor can
   write the `[navigation]` table. Turned on by the `authoring` features of
   `acacia-navigation2d` and `acacia-navigation3d`, by
   `acacia-editor-manifest`, `acacia-navigation-core-editor`,

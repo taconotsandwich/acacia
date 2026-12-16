@@ -4,7 +4,7 @@ use acacia_audio_core::{AudioError, AudioEventId, BusId, VoiceId};
 use acacia_audio_device::{AudioMixer, AudioState};
 use acacia_audio_effects::effects::AudioEffectParameterValue;
 use acacia_audio_event_model::{AudioEvent, Instrument, StealingMode, Timeline};
-use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::event::parameter::{ParameterDefinition, ParameterFlags, ParameterKind};
 use acacia_ecs::World;
 use acacia_inspection::{
@@ -23,7 +23,7 @@ fn audio_world(
     World,
     crossbeam_channel::Receiver<acacia_audio_mixer::command::AudioCommand>,
 ) {
-    let config = AudioConfig::default();
+    let config = AudioMixerSettings::default();
     let (tx, rx) = crossbeam_channel::bounded(capacity);
     let audio = AudioState::new(tx, &config);
     let mixer = AudioMixer::new(audio.mixer_parts(), &config).unwrap();
@@ -147,7 +147,7 @@ fn audio_inspection_provider_captures_when_paused_and_guards_runtime_and_queue_e
 
 #[test]
 fn live_update_uses_typed_effect_validation_and_rejects_stale_handles() {
-    let config = AudioConfig::default();
+    let config = AudioMixerSettings::default();
     let (tx, _rx) = crossbeam_channel::bounded(32);
     let mut audio = AudioState::new(tx, &config);
     let mut mixer = AudioMixer::new(audio.mixer_parts(), &config).unwrap();
@@ -239,7 +239,7 @@ fn live_update_uses_typed_effect_validation_and_rejects_stale_handles() {
 
 #[test]
 fn an_event_label_edit_selects_that_label_and_refuses_an_unknown_one() {
-    let config = AudioConfig::default();
+    let config = AudioMixerSettings::default();
     let (tx, _rx) = crossbeam_channel::bounded(8);
     let mut audio = AudioState::new(tx, &config);
     let mut mixer = AudioMixer::new(audio.mixer_parts(), &config).unwrap();

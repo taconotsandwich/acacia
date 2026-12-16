@@ -3,7 +3,7 @@ use acacia_audio_analysis::AudioAnalyzer;
 use acacia_audio_clock::DspClock;
 use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory};
 use acacia_audio_core::{BusId, SpeakerLayout};
-use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::mixer::capture::AudioCaptureOptions;
 use acacia_audio_mixer::mixer::capture::CaptureShared;
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
@@ -122,7 +122,7 @@ fn capture_worker_buffers_release_before_a_retained_tap() {
 
 #[test]
 fn capture_io_and_queue_failures_release_prepared_budgets() {
-    let config = AudioConfig::default();
+    let config = AudioMixerSettings::default();
     let (sender, receiver) = crossbeam_channel::bounded(1);
     let audio = AudioState::new(sender.clone(), &config);
     let mut mixer = AudioMixer::new(audio.mixer_parts(), &config).unwrap();

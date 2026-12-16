@@ -49,7 +49,7 @@ Package: `acacia-audio`. Zone: runtime.
   `acacia-audio-device` names it `AudioMixer` over its `DeviceHost`.
 - `MixerParts`: built by the device's `AudioState::mixer_parts`, or by
   `MixerFixture` in tests. Without live render resources, `new` derives
-  them from the `AudioConfig`.
+  them from the `AudioMixerSettings`.
 - `EffectControl`: the mirror of one effect slot: kind, generation,
   latency, bypass, sidechain key, parameter table and values, and load
   state (`Ready`, `NeedsImpulse`, `Loading`, `Failed`).

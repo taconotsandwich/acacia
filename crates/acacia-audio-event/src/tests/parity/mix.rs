@@ -5,7 +5,7 @@ use super::*;
 use acacia_audio_event_model::AudioEvent;
 use acacia_audio_event_model::EventLayer;
 use acacia_audio_event_model::Instrument;
-use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::schema::hdr::HdrConfig;
 use acacia_audio_mixer::schema::hdr::HdrReleaseMode;
 
@@ -19,8 +19,8 @@ const WINDOW: HdrConfig = HdrConfig {
 };
 
 /// The default project with the HDR window on its SFX bus.
-fn project() -> AudioConfig {
-    let mut config = AudioConfig::default();
+fn project() -> AudioMixerSettings {
+    let mut config = AudioMixerSettings::default();
     let sfx = config
         .buses
         .iter_mut()

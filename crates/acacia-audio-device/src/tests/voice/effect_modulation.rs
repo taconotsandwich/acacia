@@ -5,7 +5,7 @@ use acacia_audio_core::{BusId, VoiceId, clip::AudioClip};
 use acacia_audio_effects::{effects::AudioEffectConfig, effects::AudioEffectKind};
 #[cfg(test)]
 use acacia_audio_mixer::mixer::state::MixerEngine;
-use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::AudioPlayOptions};
+use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings, state::options::AudioPlayOptions};
 use acacia_audio_voice::{
     voice::modulation::LfoWaveform, voice::modulation::ModulationCombination, voice::modulation::ModulationTarget,
     voice::modulation::Modulator, voice::modulation::ModulatorSource, voice::preset::AudioPreset,
@@ -47,7 +47,7 @@ fn saw() -> ModulatorSource {
 
 impl Harness {
     fn new(samples: &[f32], looping: bool, effects: Vec<AudioEffectConfig>, mods: Vec<Modulator>) -> Self {
-        let config = AudioConfig {
+        let config = AudioMixerSettings {
             mix_layout: Some(acacia_audio_core::SpeakerLayout::mono()),
             sample_rate: 1000,
             buffer_size: 64,

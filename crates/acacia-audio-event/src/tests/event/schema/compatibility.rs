@@ -5,7 +5,7 @@ use serde_json::json;
 
 use super::*;
 use acacia_audio_device::AudioState;
-use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::config::AudioMixerSettings;
 
 /// A document written before the schema gained any of the new fields.
 fn existing_document() -> serde_json::Value {
@@ -55,7 +55,7 @@ fn existing_documents_parse_and_create_as_before() {
     assert_eq!(layers[0].event, None);
     assert_eq!(layers[0].crossfade, None);
 
-    let config = AudioConfig::default();
+    let config = AudioMixerSettings::default();
     let (sender, _receiver) = crossbeam_channel::bounded(16);
     let audio = AudioState::new(sender, &config);
     let mut runtime = AudioEvents::new(&audio, 8, 1).unwrap();

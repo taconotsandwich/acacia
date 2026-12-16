@@ -1,5 +1,5 @@
 //! Output rows in the running editor: they go through the mixer's settings
-//! route on the schema `AudioConfig` declares, one undo step for each command.
+//! route on the schema `AudioMixerSettings` declares, one undo step for each command.
 
 use super::*;
 

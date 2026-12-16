@@ -113,7 +113,7 @@ fn zero_membership_never_contacts() {
 #[test]
 fn exclusive_simulate_uses_collider_filters() {
     let mut app = make_app();
-    app.world.resource_mut::<PhysicsConfig2D>().simulation_mode =
+    app.world.resource_mut::<PhysicsSettings2D>().simulation_mode =
         acacia_physics2d::SimulationMode2D::Script;
     let a = spawn_filtered_body_2d(&mut app, Vec2::ZERO, 2, 4);
     let b = spawn_filtered_body_2d(&mut app, Vec2::new(0.1, 0.0), 4, 0);

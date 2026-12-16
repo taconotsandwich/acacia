@@ -55,7 +55,8 @@ fn float_bodies_converts_column_impulses_to_forces_divided_by_dt() {
     use acacia_physics3d::events::{CollisionEvent3D, TriggerEvent3D};
     use acacia_physics3d::queries::{PhysicsHit3D, PhysicsOverlap3D, PhysicsQueryFilter3D, QueryShape3D};
     use acacia_physics3d::{
-        Collider3D, ColliderProps3D, ForceBuffer3D, ForceEntry3D, Joint3D, PhysicsConfig3D, PhysicsWorld3D, Rigidbody3D,
+        Collider3D, ColliderProps3D, ForceBuffer3D, ForceEntry3D, Joint3D, PhysicsSettings3D, PhysicsWorld3D,
+        Rigidbody3D,
     };
     use glam::{Quat, Vec3};
     use std::any::Any;
@@ -71,7 +72,7 @@ fn float_bodies_converts_column_impulses_to_forces_divided_by_dt() {
             _: &WorldTransform3D,
             _: Option<&Collider3D>,
             _: Option<&ColliderProps3D>,
-            _: &PhysicsConfig3D,
+            _: &PhysicsSettings3D,
         ) {
         }
         fn rebuild_collider(&mut self, _: Entity, _: &Collider3D, _: Option<&ColliderProps3D>, _: bool) -> bool {
@@ -135,7 +136,7 @@ fn float_bodies_converts_column_impulses_to_forces_divided_by_dt() {
             (entity == self.body).then_some((Vec3::new(0.0, -1.0, 0.0), Quat::IDENTITY))
         }
         fn apply_force_entry(&mut self, _: &ForceEntry3D) {}
-        fn step(&mut self, _: &PhysicsConfig3D) {}
+        fn step(&mut self, _: &PhysicsSettings3D) {}
         fn sync_joint(&mut self, _: Entity, _: Entity, _: Entity, _: &Joint3D) {}
         fn joint_break_magnitudes(&self, _: Entity, _: f32) -> Option<(f32, f32)> {
             None
@@ -202,7 +203,7 @@ fn float_bodies_converts_column_impulses_to_forces_divided_by_dt() {
     app.world.insert(body, buoyancy.clone());
     app.world.insert(body, WorldTransform3D::identity());
     app.add_resource(PhysicsWorld3D::from_backend(Box::new(StubBackend { body })));
-    let config = PhysicsConfig3D::default();
+    let config = PhysicsSettings3D::default();
     let gravity = config.gravity;
     app.add_resource(config);
     app.add_resource(ForceBuffer3D::new());

@@ -257,7 +257,7 @@ pub enum WindowTheme {
     Dark,
 }
 
-/// Descriptor for creating a window. Built from PlayerConfig at startup.
+/// Descriptor for creating a window. Built from PlayerSettings at startup.
 #[derive(Debug, Clone, PartialEq)]
 pub struct WindowDescriptor {
     pub title: String,

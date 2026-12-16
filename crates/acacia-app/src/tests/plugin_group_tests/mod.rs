@@ -37,7 +37,7 @@ fn minimal_plugins_register_player_settings() {
     app.add_plugins(MinimalPlugins);
     let registry = app.world.resource::<SettingsRegistry>();
     assert!(
-        registry.get(PlayerConfig::KEY).is_some(),
+        registry.get(PlayerSettings::KEY).is_some(),
         "player settings provider should be registered"
     );
 }
@@ -69,7 +69,7 @@ fn minimal_plugins_load_player_settings_from_disk() {
 
     load_all_settings(&mut app.world, dir.path());
 
-    let config = app.world.resource::<PlayerConfig>();
+    let config = app.world.resource::<PlayerSettings>();
     assert_eq!(config.default_width, 2560);
     assert_eq!(config.default_height, 1440);
     assert!(!config.vsync);
@@ -97,8 +97,8 @@ fn player_settings_are_not_loaded_from_project_scope() {
     load_all_settings(&mut app.world, dir.path());
 
     assert_eq!(
-        app.world.resource::<PlayerConfig>().default_width,
-        PlayerConfig::default().default_width
+        app.world.resource::<PlayerSettings>().default_width,
+        PlayerSettings::default().default_width
     );
 }
 
