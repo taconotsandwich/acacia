@@ -119,11 +119,11 @@ public class VirtualCameraRegistryTests
             var brain = DetachedScripts.Create<CameraBrain3D>();
             brain.DefaultBlendDuration = 0f;
             brain.ChannelMask = CameraChannel.Default;
-            var candidates = new List<CameraBrain3D.Candidate>();
+            var candidates = new List<CameraCandidate3D>();
             foreach (var v in VirtualCamera3D.All)
             {
                 candidates.Add(
-                    new CameraBrain3D.Candidate(
+                    new CameraCandidate3D(
                         v.Priority,
                         v.EntityIndex,
                         new CameraState3D

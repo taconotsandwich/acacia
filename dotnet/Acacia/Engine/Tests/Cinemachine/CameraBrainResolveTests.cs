@@ -23,8 +23,8 @@ public class CameraBrainResolveTests
             Dutch = 0f,
         };
 
-    private static CameraBrain3D.Candidate Candidate(int priority, ulong index, Vector3 position) =>
-        new CameraBrain3D.Candidate(priority, index, StateAt(position));
+    private static CameraCandidate3D Candidate(int priority, ulong index, Vector3 position) =>
+        new CameraCandidate3D(priority, index, StateAt(position));
 
     // The brain's blend configuration lives in woven blob-backed fields, so a
     // detached brain is built through the test blob harness and every config
@@ -47,7 +47,7 @@ public class CameraBrainResolveTests
         var brain = MakeBrain(0f);
 
         // Five candidates all at the maximum priority, deliberately out of index order.
-        var candidates = new List<CameraBrain3D.Candidate>
+        var candidates = new List<CameraCandidate3D>
         {
             Candidate(10, 40, new Vector3(40, 0, 0)),
             Candidate(10, 10, new Vector3(10, 0, 0)),
@@ -70,7 +70,7 @@ public class CameraBrainResolveTests
     {
         var brain = MakeBrain(0f);
 
-        var candidates = new List<CameraBrain3D.Candidate>
+        var candidates = new List<CameraCandidate3D>
         {
             Candidate(1, 1, new Vector3(1, 0, 0)), // lowest index, but lower priority
             Candidate(5, 99, new Vector3(99, 0, 0)), // highest priority wins
@@ -91,7 +91,7 @@ public class CameraBrainResolveTests
         var ex = Record.Exception(() =>
         {
             for (int i = 0; i < 10; i++)
-                output = brain.Resolve(new List<CameraBrain3D.Candidate>(), 0.016f);
+                output = brain.Resolve(new List<CameraCandidate3D>(), 0.016f);
         });
 
         Assert.Null(ex);
@@ -125,11 +125,11 @@ public class CameraBrainResolveTests
 
         var brain = MakeBrain(duration, ease);
 
-        var aOnly = new List<CameraBrain3D.Candidate> { Candidate(10, 1, a) };
+        var aOnly = new List<CameraCandidate3D> { Candidate(10, 1, a) };
         // B wins by priority over A.
-        var withB = new List<CameraBrain3D.Candidate> { Candidate(10, 1, a), Candidate(20, 2, b) };
+        var withB = new List<CameraCandidate3D> { Candidate(10, 1, a), Candidate(20, 2, b) };
         // C wins by priority over both.
-        var withC = new List<CameraBrain3D.Candidate> { Candidate(10, 1, a), Candidate(20, 2, b), Candidate(30, 3, c) };
+        var withC = new List<CameraCandidate3D> { Candidate(10, 1, a), Candidate(20, 2, b), Candidate(30, 3, c) };
 
         // Frame 0: settle on A (first activation snaps, no blend).
         CameraState3D s0 = brain.Resolve(aOnly, dt);
@@ -223,10 +223,7 @@ public class CameraBrainResolveTests
         var brain = MakeBrain(1.0f);
 
         // Frame 0: first activation snaps to the VCam (no blend from a stale default).
-        CameraState3D s0 = brain.Resolve(
-            new List<CameraBrain3D.Candidate> { Candidate(10, 1, new Vector3(0, 0, 0)) },
-            dt
-        );
+        CameraState3D s0 = brain.Resolve(new List<CameraCandidate3D> { Candidate(10, 1, new Vector3(0, 0, 0)) }, dt);
         Assert.Equal(0f, s0.Position.X);
         Assert.False(brain.IsBlending);
 
@@ -234,10 +231,7 @@ public class CameraBrainResolveTests
         // duration: output == pose, ActiveVCam stable, never blending.
         for (int i = 1; i <= 30; i++)
         {
-            CameraState3D s = brain.Resolve(
-                new List<CameraBrain3D.Candidate> { Candidate(10, 1, new Vector3(i, 0, 0)) },
-                dt
-            );
+            CameraState3D s = brain.Resolve(new List<CameraCandidate3D> { Candidate(10, 1, new Vector3(i, 0, 0)) }, dt);
             Assert.Equal(1UL, brain.ActiveVCam);
             Assert.False(brain.IsBlending);
             Assert.Equal((float)i, s.Position.X, 4);
@@ -252,12 +246,12 @@ public class CameraBrainResolveTests
         const float dt = 0.1f;
         var brain = MakeBrain(1.0f);
 
-        brain.Resolve(new List<CameraBrain3D.Candidate> { Candidate(10, 1, new Vector3(0, 0, 0)) }, dt);
+        brain.Resolve(new List<CameraCandidate3D> { Candidate(10, 1, new Vector3(0, 0, 0)) }, dt);
         Assert.False(brain.IsBlending);
 
         // A higher-priority VCam (different entity index) takes over: a blend begins.
         CameraState3D s = brain.Resolve(
-            new List<CameraBrain3D.Candidate>
+            new List<CameraCandidate3D>
             {
                 Candidate(10, 1, new Vector3(0, 0, 0)),
                 Candidate(20, 2, new Vector3(100, 0, 0)),

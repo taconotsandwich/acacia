@@ -94,11 +94,11 @@ public class VirtualCamera2DRegistryTests
             var brain = DetachedScripts.Create<CameraBrain2D>();
             brain.DefaultBlendDuration = 0f;
             brain.ChannelMask = CameraChannel.Default;
-            var candidates = new List<CameraBrain2D.Candidate>();
+            var candidates = new List<CameraCandidate2D>();
             foreach (var v in VirtualCamera2D.All)
             {
                 candidates.Add(
-                    new CameraBrain2D.Candidate(
+                    new CameraCandidate2D(
                         v.Priority,
                         v.EntityIndex,
                         new CameraState2D

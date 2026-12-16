@@ -10,28 +10,6 @@ namespace Acacia.Engine.Cameras2D;
 [Icon(EditorIcons.Camera)]
 public sealed partial class CameraBrain2D : AcaciaScript2D, ILateUpdate
 {
-    /// <summary>A single 2D resolution input.</summary>
-    public readonly struct Candidate
-    {
-        public Candidate(int priority, ulong entityIndex, CameraState2D state)
-        {
-            CinemachineGuards.RequireCandidateEntityIndex(entityIndex, nameof(entityIndex));
-            CinemachineGuards.RequireCameraState2D(state, nameof(state));
-            Priority = priority;
-            EntityIndex = entityIndex;
-            State = state;
-        }
-
-        /// <summary>Higher wins.</summary>
-        public int Priority { get; }
-
-        /// <summary>Lower wins on priority ties.</summary>
-        public ulong EntityIndex { get; }
-
-        /// <summary>The candidate VCam's evaluated camera state.</summary>
-        public CameraState2D State { get; }
-    }
-
     /// <summary>Default blend duration, in seconds.</summary>
     public float DefaultBlendDuration = 2f;
 
@@ -81,7 +59,7 @@ public sealed partial class CameraBrain2D : AcaciaScript2D, ILateUpdate
     /// </summary>
     public CameraChannel ChannelMask = CameraChannel.Default;
 
-    private readonly CameraBrainResolver<Candidate, CameraState2D> _resolver;
+    private readonly CameraBrainResolver<CameraCandidate2D, CameraState2D> _resolver;
 
     public CameraBrain2D()
     {
@@ -103,18 +81,22 @@ public sealed partial class CameraBrain2D : AcaciaScript2D, ILateUpdate
     public CameraState2D OutputState => _resolver.OutputState;
 
     /// <summary>Resolve and blend the winning 2D candidate.</summary>
-    public CameraState2D Resolve(IReadOnlyList<Candidate> candidates, float dt) => _resolver.Resolve(candidates, dt);
+    public CameraState2D Resolve(IReadOnlyList<CameraCandidate2D> candidates, float dt) =>
+        _resolver.Resolve(candidates, dt);
 
     private static CameraState2D ReadAndValidateCandidate(
-        in Candidate candidate,
+        in CameraCandidate2D candidate,
         int index,
         out int priority,
         out ulong entityIndex
     )
     {
         string name = $"{nameof(candidate)}[{index}]";
-        CinemachineGuards.RequireCandidateEntityIndex(candidate.EntityIndex, $"{name}.{nameof(Candidate.EntityIndex)}");
-        CinemachineGuards.RequireCameraState2D(candidate.State, $"{name}.{nameof(Candidate.State)}");
+        CinemachineGuards.RequireCandidateEntityIndex(
+            candidate.EntityIndex,
+            $"{name}.{nameof(CameraCandidate2D.EntityIndex)}"
+        );
+        CinemachineGuards.RequireCameraState2D(candidate.State, $"{name}.{nameof(CameraCandidate2D.State)}");
         priority = candidate.Priority;
         entityIndex = candidate.EntityIndex;
         return candidate.State;
@@ -129,7 +111,7 @@ public sealed partial class CameraBrain2D : AcaciaScript2D, ILateUpdate
         if (vcams.Count == 0)
             return;
 
-        var candidates = new List<Candidate>(vcams.Count);
+        var candidates = new List<CameraCandidate2D>(vcams.Count);
         for (int i = 0; i < vcams.Count; i++)
         {
             VirtualCamera2D vcam = vcams[i];
@@ -137,7 +119,7 @@ public sealed partial class CameraBrain2D : AcaciaScript2D, ILateUpdate
                 continue;
             if (!ChannelMatches(vcam.OutputChannel, ChannelMask))
                 continue;
-            candidates.Add(new Candidate(vcam.Priority, vcam.EntityIndex, vcam.Evaluate()));
+            candidates.Add(new CameraCandidate2D(vcam.Priority, vcam.EntityIndex, vcam.Evaluate()));
         }
 
         if (candidates.Count == 0)

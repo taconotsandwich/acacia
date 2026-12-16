@@ -1223,6 +1223,7 @@ requirements = [["acacia-cameras"], ["acacia-rendering2d"]]
 files = [
   "Cameras2D/CameraBlend2D.cs",
   "Cameras2D/CameraBrain2D.cs",
+  "Cameras2D/CameraCandidate2D.cs",
   "Cameras2D/CameraConfiner2D.cs",
   "Cameras2D/CameraFollow2D.cs",
   "Cameras2D/CameraState2D.cs",
@@ -1234,6 +1235,7 @@ requirements = [["acacia-cameras"], ["acacia-rendering3d"]]
 files = [
   "Cameras3D/CameraBlend3D.cs",
   "Cameras3D/CameraBrain3D.cs",
+  "Cameras3D/CameraCandidate3D.cs",
   "Cameras3D/CameraConfiner3D.cs",
   "Cameras3D/CameraFollow3D.cs",
   "Cameras3D/CameraState3D.cs",

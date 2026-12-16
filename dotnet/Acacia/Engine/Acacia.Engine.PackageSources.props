@@ -1173,6 +1173,7 @@
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_CAMERAS;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D;'))))">
     <Compile Include="Cameras2D/CameraBlend2D.cs" />
     <Compile Include="Cameras2D/CameraBrain2D.cs" />
+    <Compile Include="Cameras2D/CameraCandidate2D.cs" />
     <Compile Include="Cameras2D/CameraConfiner2D.cs" />
     <Compile Include="Cameras2D/CameraFollow2D.cs" />
     <Compile Include="Cameras2D/CameraState2D.cs" />
@@ -1181,6 +1182,7 @@
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_CAMERAS;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D;'))))">
     <Compile Include="Cameras3D/CameraBlend3D.cs" />
     <Compile Include="Cameras3D/CameraBrain3D.cs" />
+    <Compile Include="Cameras3D/CameraCandidate3D.cs" />
     <Compile Include="Cameras3D/CameraConfiner3D.cs" />
     <Compile Include="Cameras3D/CameraFollow3D.cs" />
     <Compile Include="Cameras3D/CameraState3D.cs" />
