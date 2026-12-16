@@ -130,7 +130,7 @@ impl NetCommand {
 
 /// Type-erased decoder: pops a `NetIncoming<T>` into the appropriate
 /// `NetInbox<T>` shared queue. Registered per-`T` when the engine calls
-/// `NetworkSession::open_recv` (or via the plugin builder).
+/// `NetSession::open_recv` (or via the plugin builder).
 type DecoderFn = Arc<dyn Fn(ConnectionId, ChannelKind, &FrameHeader, &[u8]) -> DecodeOutcome + Send + Sync + 'static>;
 
 pub(crate) enum DecodeOutcome {
@@ -177,7 +177,7 @@ pub(crate) struct RuntimeShared {
     /// published and removed before Disconnected is published.
     pub(crate) authenticated_clients: Mutex<HashMap<ConnectionId, ClientData>>,
     /// Atomic engine-side connection-id allocator. Shared with the driver
-    /// so `NetworkSession::connect` can return a `ConnectionId` synchronously.
+    /// so `NetSession::connect` can return a `ConnectionId` synchronously.
     pub(crate) next_engine_id: std::sync::atomic::AtomicU64,
     #[cfg(feature = "tap")]
     pub(crate) tap: Mutex<Option<Arc<Mutex<std::collections::VecDeque<RawInbound>>>>>,

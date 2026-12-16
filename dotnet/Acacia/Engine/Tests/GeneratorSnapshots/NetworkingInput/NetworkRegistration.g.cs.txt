@@ -182,7 +182,7 @@ namespace Acacia.Engine.Generated
         internal static uint Send(ulong connection, in global::Game.ChatMessage message, byte channel = 2)
         {
             byte[] bytes = global::Acacia.Engine.Generated.ChatMessage_Net.Encode(in message);
-            return global::Acacia.Engine.Networking.Network.SendRaw(new global::Acacia.Engine.Networking.ClientId(connection), global::Acacia.Engine.Generated.ChatMessage_Net.MessageTypeId, (global::Acacia.Engine.Networking.ChannelKind)channel, bytes);
+            return global::Acacia.Engine.Networking.Network.SendRaw(new global::Acacia.Engine.Networking.ConnectionId(connection), global::Acacia.Engine.Generated.ChatMessage_Net.MessageTypeId, (global::Acacia.Engine.Networking.ChannelKind)channel, bytes);
         }
 
         /// <summary>Broadcast <see cref="global::Game.ChatMessage"/> to all peers.</summary>

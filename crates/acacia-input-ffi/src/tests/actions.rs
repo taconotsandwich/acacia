@@ -140,10 +140,10 @@ fn is_pressed_with_intent() {
         input
             .primary_mut()
             .intent_log
-            .push(acacia_input::ActionIntent {
+            .push(acacia_input::InputIntent {
                 action_id: ActionId(action_id),
                 phase: ActionPhase::Started,
-                value: ActionValue::Bool(true),
+                value: InputValue::Bool(true),
                 timestamp: 0.1,
                 frame: 1,
                 ..Default::default()
@@ -193,10 +193,10 @@ fn get_value_with_axis_intent() {
         input
             .primary_mut()
             .intent_log
-            .push(acacia_input::ActionIntent {
+            .push(acacia_input::InputIntent {
                 action_id: ActionId(action_id),
                 phase: ActionPhase::Performed,
-                value: ActionValue::Axis(0.75),
+                value: InputValue::Axis(0.75),
                 timestamp: 0.1,
                 frame: 1,
                 ..Default::default()
@@ -278,10 +278,10 @@ fn get_value_tagged_reads_pose_value() {
         input
             .primary_mut()
             .intent_log
-            .push(acacia_input::ActionIntent {
+            .push(acacia_input::InputIntent {
                 action_id: ActionId(action_id),
                 phase: ActionPhase::Performed,
-                value: ActionValue::Pose {
+                value: InputValue::Pose {
                     position: [1.0, 2.0, 3.0],
                     rotation: [0.0, 0.5, 0.0, 0.8660254],
                 },
@@ -317,10 +317,10 @@ fn get_value_custom_reads_matching_payload() {
         input
             .primary_mut()
             .intent_log
-            .push(acacia_input::ActionIntent {
+            .push(acacia_input::InputIntent {
                 action_id: ActionId(action_id),
                 phase: ActionPhase::Performed,
-                value: ActionValue::custom(type_id, schema_hash, [1, 2, 3, 4]),
+                value: InputValue::custom(type_id, schema_hash, [1, 2, 3, 4]),
                 timestamp: 0.1,
                 frame: 1,
                 ..Default::default()
@@ -398,10 +398,10 @@ fn get_value_custom_distinguishes_empty_payload_from_missing_value() {
         input
             .primary_mut()
             .intent_log
-            .push(acacia_input::ActionIntent {
+            .push(acacia_input::InputIntent {
                 action_id: ActionId(action_id),
                 phase: ActionPhase::Performed,
-                value: ActionValue::custom(type_id, schema_hash, []),
+                value: InputValue::custom(type_id, schema_hash, []),
                 timestamp: 0.1,
                 frame: 1,
                 ..Default::default()
@@ -492,13 +492,13 @@ fn read_history_with_payloads_copies_custom_payload() {
         input
             .primary_mut()
             .intent_log
-            .push(acacia_input::ActionIntent {
+            .push(acacia_input::InputIntent {
                 action_id: ActionId(action_id),
                 phase: ActionPhase::Performed,
-                value: ActionValue::custom(type_id, schema_hash, [9, 8, 7, 6]),
+                value: InputValue::custom(type_id, schema_hash, [9, 8, 7, 6]),
                 timestamp: 0.1,
                 frame: 1,
-                device: Some(DeviceId(u32::MAX)),
+                device: Some(InputDeviceId(u32::MAX)),
                 ..Default::default()
             });
     }

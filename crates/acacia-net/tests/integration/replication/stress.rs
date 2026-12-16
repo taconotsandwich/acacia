@@ -11,11 +11,11 @@ fn large_sparse_world_processes_only_changed_replication_rows() {
     let mut server = make_server(&fabric, 7350);
     let mut client = make_client(&fabric, 7351);
     instrument_replication_traffic(&mut client);
-    client.world.resource::<NetworkSession>().connect(addr(7350)).unwrap();
+    client.world.resource::<NetSession>().connect(addr(7350)).unwrap();
     assert!(pump_until(
         &mut server,
         &mut client,
-        |server, _client| !server.world.resource::<NetworkSession>().connections().is_empty(),
+        |server, _client| !server.world.resource::<NetSession>().connections().is_empty(),
         50,
     ));
 
@@ -32,7 +32,7 @@ fn large_sparse_world_processes_only_changed_replication_rows() {
         server_entities.push(entity);
     }
 
-    let connection = server.world.resource::<NetworkSession>().connections()[0];
+    let connection = server.world.resource::<NetSession>().connections()[0];
     assert!(pump_until(
         &mut server,
         &mut client,

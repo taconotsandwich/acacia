@@ -13,11 +13,11 @@ use super::*;
 pub const MAX_SERVER_LISTENERS: usize = 8;
 
 #[derive(Clone)]
-pub enum ServerListener {
+pub enum NetworkListener {
     #[cfg(feature = "quic")]
     Quic {
         address: SocketAddr,
-        identity: quic::QuicServerIdentity,
+        identity: quic::NetworkServerIdentity,
     },
     #[cfg(feature = "websocket")]
     WebSocket {
@@ -28,12 +28,12 @@ pub enum ServerListener {
 
 #[derive(Clone)]
 pub struct ServerListeners {
-    listeners: Vec<ServerListener>,
+    listeners: Vec<NetworkListener>,
     authenticator: Arc<dyn AuthHandler>,
 }
 
 impl ServerListeners {
-    pub fn new(listeners: Vec<ServerListener>, authenticator: Arc<dyn AuthHandler>) -> Result<Self, TransportError> {
+    pub fn new(listeners: Vec<NetworkListener>, authenticator: Arc<dyn AuthHandler>) -> Result<Self, TransportError> {
         if listeners.is_empty() || listeners.len() > MAX_SERVER_LISTENERS {
             return Err(TransportError::Backend("a server requires 1 to 8 listeners".into()));
         }
@@ -46,9 +46,9 @@ impl ServerListeners {
     pub(crate) fn primary_address(&self) -> SocketAddr {
         match &self.listeners[0] {
             #[cfg(feature = "quic")]
-            ServerListener::Quic { address, .. } => *address,
+            NetworkListener::Quic { address, .. } => *address,
             #[cfg(feature = "websocket")]
-            ServerListener::WebSocket { address, .. } => *address,
+            NetworkListener::WebSocket { address, .. } => *address,
         }
     }
 
@@ -61,12 +61,12 @@ impl ServerListeners {
         for listener in &self.listeners {
             let (address, config) = match listener {
                 #[cfg(feature = "quic")]
-                ServerListener::Quic { address, identity } => (
+                NetworkListener::Quic { address, identity } => (
                     *address,
                     TransportConfig::quic_server_authenticated(identity.clone(), admission.clone()),
                 ),
                 #[cfg(feature = "websocket")]
-                ServerListener::WebSocket { address, config } => (
+                NetworkListener::WebSocket { address, config } => (
                     *address,
                     TransportConfig::WebSocket {
                         config: config.clone(),

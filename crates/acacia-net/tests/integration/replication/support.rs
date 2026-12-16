@@ -27,7 +27,7 @@ pub(super) fn make_server(fabric: &LoopbackFabric, port: u16) -> App {
     app.add_plugin(plugin);
     app.add_plugin(rep);
     app.world
-        .resource::<NetworkSession>()
+        .resource::<NetSession>()
         .start_server(addr(port))
         .expect("start server");
     app.run_once();
@@ -104,12 +104,7 @@ pub(super) fn mapped_client_entity(
     server_entity: acacia_core::Entity,
 ) -> Option<acacia_core::Entity> {
     let network_id = server.world.resource::<NetworkEntityRegistry>().id_for(server_entity)?;
-    let peer = client
-        .world
-        .resource::<NetworkSession>()
-        .connections()
-        .into_iter()
-        .next()?;
+    let peer = client.world.resource::<NetSession>().connections().into_iter().next()?;
     client
         .world
         .resource::<NetworkEntityMappings>()

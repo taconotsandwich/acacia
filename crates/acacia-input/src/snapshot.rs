@@ -1,15 +1,15 @@
 use serde::{Deserialize, Serialize};
 
 use crate::control_path::ActionId;
-use crate::intent_log::{ActionIntent, IntentLog};
+use crate::intent_log::{InputIntent, IntentLog};
 use crate::plugin::ActionPhaseEvent;
-use crate::types::{ActionPhase, ActionValue};
+use crate::types::{ActionPhase, InputValue};
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct FrameActionState {
     pub action_id: ActionId,
     pub phase: ActionPhase,
-    pub value: ActionValue,
+    pub value: InputValue,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -79,7 +79,7 @@ pub fn inject(frame_input: &FrameInput, intent_log: &mut IntentLog) {
         if state.phase == ActionPhase::Waiting {
             continue;
         }
-        intent_log.push(ActionIntent {
+        intent_log.push(InputIntent {
             action_id: state.action_id,
             phase: state.phase,
             value: state.value.clone(),

@@ -1,6 +1,6 @@
 # acacia-net
 
-The engine's networking: a world-owned `NetworkSession` over QUIC,
+The engine's networking: a world-owned `NetSession` over QUIC,
 WebSocket or in-memory transports, typed messages, the game-layer modules
 for replication, prediction, interpolation, interest, authority and RPCs,
 and the C ABI that managed C# code uses.
@@ -23,7 +23,7 @@ Package: `acacia-networking`. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `src/core/net.rs`, `src/core/net/` | `NetworkSession`, `ConnectionId`, `NetEvent`, `SessionRole`, `SessionState`, `SessionGeneration` |
+| `src/core/net.rs`, `src/core/net/` | `NetSession`, `ConnectionId`, `NetEvent`, `SessionRole`, `SessionState`, `SessionGeneration` |
 | `src/core/plugin.rs` | `NetPlugin`: per-type senders and inboxes; installs `net_drain` and `net_flush` |
 | `src/core/runtime.rs`, `src/core/runtime/` | The network driver and its bounded command, inbox and event queues |
 | `src/core/transport/` | `TransportConfig`: QUIC (quinn, rustls), WebSocket, listeners, loopback, faulty loopback |
@@ -43,7 +43,7 @@ Package: `acacia-networking`. Zone: runtime.
 
 ## Key types
 
-- `NetworkSession`: the World's session resource. `start_client`,
+- `NetSession`: the World's session resource. `start_client`,
   `start_server`, `start_host` and `stop` drive it; each start advances
   `SessionGeneration` (private counter, read via `value`).
 - `NetPlugin`: the builder. `transport`, `auth`, `same_thread`, and
@@ -77,7 +77,7 @@ Package: `acacia-networking`. Zone: runtime.
 
 1. Order comes from named sets and `configure_set_order` edges, not from
    plugin add order. `AllPlugins` is a convenience group.
-2. One `NetworkSession` per World: a second `NetPlugin` panics.
+2. One `NetSession` per World: a second `NetPlugin` panics.
 3. The driver is inert until a start builds an endpoint; `NetPlugin`
    opens no socket, and an unconfigured transport fails closed.
    `same_thread` pumps the driver inside `net_drain`.
@@ -145,5 +145,5 @@ Package: `acacia-networking`. Zone: runtime.
 
 ## Entry points
 
-- `NetPlugin`, `AllPlugins`, module plugins, `NetworkSession`; `acacia_net_*` exports in `api/net.toml`.
+- `NetPlugin`, `AllPlugins`, module plugins, `NetSession`; `acacia_net_*` exports in `api/net.toml`.
 - `script`: opt-in script surface re-exporting net errors, auth/QUIC, replication, RPC and derive macros.

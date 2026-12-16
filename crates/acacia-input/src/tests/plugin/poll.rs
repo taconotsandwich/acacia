@@ -5,15 +5,15 @@ fn invalid_event_does_not_drop_a_release_in_the_same_poll() {
     let action = input.action_maps.action_id("Gameplay/Click").unwrap();
     poll_button_events(
         &mut input,
-        vec![make_event("Keyboard/KeyW", ActionValue::Bool(true))],
+        vec![make_event("Keyboard/KeyW", InputValue::Bool(true))],
     );
     assert!(input.primary().intent_log.is_pressed(action));
 
     poll_button_events(
         &mut input,
         vec![
-            make_event("Keyboard/KeyW", ActionValue::Bool(false)),
-            make_event("Gamepad/LeftStickX", ActionValue::Axis(f32::NAN)),
+            make_event("Keyboard/KeyW", InputValue::Bool(false)),
+            make_event("Gamepad/LeftStickX", InputValue::Axis(f32::NAN)),
         ],
     );
 
@@ -39,12 +39,12 @@ fn hold_completes_after_real_time_not_frame_count() {
     app.add_resource(PendingInputProviders::default());
     let mut input = button_resource("Keyboard/KeyW", "interaction = \"Hold(0.5)\"");
     let mut provider = MockProvider::with_keyboard_and_mouse();
-    provider.enqueue(make_event("Keyboard/KeyW", ActionValue::Bool(true)));
+    provider.enqueue(make_event("Keyboard/KeyW", InputValue::Bool(true)));
     input.set_provider(Box::new(provider));
     app.add_resource(input);
     app.add_event::<DeviceConnectedEvent>();
     app.add_event::<DeviceDisconnectedEvent>();
-    app.add_event::<SchemeChangedEvent>();
+    app.add_event::<ControlSchemeChanged>();
     app.add_event::<InputUnpairedDeviceUse>();
     app.add_event::<crate::InputRebindFinished>();
     app.add_event::<crate::ActionEvent>();

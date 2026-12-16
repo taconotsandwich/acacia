@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use acacia_net::{ChannelKind, NetInbox, NetMessage, NetworkSession, Sender};
+use acacia_net::{ChannelKind, NetInbox, NetMessage, NetSession, Sender};
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Serialize, Deserialize, NetMessage)]
@@ -25,7 +25,7 @@ pub struct Messages {
 }
 
 impl Messages {
-    pub fn new(session: &NetworkSession) -> Self {
+    pub fn new(session: &NetSession) -> Self {
         Self {
             pings: Arc::new(
                 session
@@ -38,7 +38,7 @@ impl Messages {
         }
     }
 
-    pub fn update(&self, session: &NetworkSession) {
+    pub fn update(&self, session: &NetSession) {
         for incoming in self.pings.drain() {
             let ping = incoming.message;
             let authenticated = session

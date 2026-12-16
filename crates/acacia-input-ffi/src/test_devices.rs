@@ -1,8 +1,8 @@
 use acacia_ffi_abi::utf8;
 use acacia_input::InputProvider;
 use acacia_input::layout::{LayoutFile, LayoutTable};
-use acacia_input::provider::{ControlInfo, DeviceInfo, MockProvider, PlatformUserId};
-use acacia_input::{ActionValue, ControlBindingKind, DeviceId, InputResource, QueuedInputEvent};
+use acacia_input::provider::{ControlInfo, InputDeviceDescription, MockProvider, PlatformUserId};
+use acacia_input::{InputControlBindingKind, InputDeviceId, InputResource, InputValue, QueuedInputEvent};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_resource, write_resource};
 use acacia_scripting_core::{StatusCode, report};
@@ -105,16 +105,16 @@ pub unsafe extern "C" fn acacia_input_test_world_device_frame(json_ptr: *const u
                 .map(|resolved| {
                     let value = resolved.control.value.value_type();
                     let binding = match value {
-                        acacia_input::ActionValueType::Button => ControlBindingKind::Button,
-                        acacia_input::ActionValueType::Axis => ControlBindingKind::Axis,
-                        acacia_input::ActionValueType::Vector2 => ControlBindingKind::Vector2,
-                        _ => ControlBindingKind::None,
+                        acacia_input::InputValueKind::Button => InputControlBindingKind::Button,
+                        acacia_input::InputValueKind::Axis => InputControlBindingKind::Axis,
+                        acacia_input::InputValueKind::Vector2 => InputControlBindingKind::Vector2,
+                        _ => InputControlBindingKind::None,
                     };
                     ControlInfo::typed(&resolved.control.name, binding, value)
                 })
                 .collect();
-            devices.push(DeviceInfo {
-                id: DeviceId(device.id),
+            devices.push(InputDeviceDescription {
+                id: InputDeviceId(device.id),
                 layout: (layout.name()).into(),
                 name: device.name.clone(),
                 platform_user: PlatformUserId::new(device.platform_user),
@@ -124,13 +124,13 @@ pub unsafe extern "C" fn acacia_input_test_world_device_frame(json_ptr: *const u
         let mut provider = MockProvider::with_devices(devices);
         for event in frame.events {
             let value = match (event.button, event.axis, event.vector2) {
-                (Some(value), None, None) => ActionValue::Bool(value),
-                (None, Some(value), None) => ActionValue::Axis(value),
-                (None, None, Some(value)) => ActionValue::Vector2(value),
+                (Some(value), None, None) => InputValue::Bool(value),
+                (None, Some(value), None) => InputValue::Axis(value),
+                (None, None, Some(value)) => InputValue::Vector2(value),
                 _ => return StatusCode::InvalidArgument,
             };
             provider.enqueue(QueuedInputEvent {
-                device_id: DeviceId(event.device),
+                device_id: InputDeviceId(event.device),
                 control_path: event.path.into(),
                 value,
             });
@@ -170,7 +170,7 @@ struct DisplayProvider {
 }
 
 impl DisplayProvider {
-    fn metadata(&self, id: DeviceId) -> Option<&TestDevice> {
+    fn metadata(&self, id: InputDeviceId) -> Option<&TestDevice> {
         self.metadata.iter().find(|device| device.id == id.0)
     }
 }
@@ -184,16 +184,16 @@ impl InputProvider for DisplayProvider {
     ) {
         self.inner.poll(events, text, controls);
     }
-    fn devices(&self) -> &[DeviceInfo] {
+    fn devices(&self) -> &[InputDeviceDescription] {
         self.inner.devices()
     }
-    fn set_haptics(&mut self, id: DeviceId, low: f32, high: f32, duration: f32) {
+    fn set_haptics(&mut self, id: InputDeviceId, low: f32, high: f32, duration: f32) {
         self.haptics.start(id, low, high, duration);
     }
-    fn stop_haptics(&mut self, id: DeviceId) {
+    fn stop_haptics(&mut self, id: InputDeviceId) {
         self.haptics.stop(id);
     }
-    fn display_name(&self, id: DeviceId, control: &str) -> Option<Cow<'_, str>> {
+    fn display_name(&self, id: InputDeviceId, control: &str) -> Option<Cow<'_, str>> {
         let device = self.metadata(id)?;
         device
             .display_names
@@ -201,10 +201,10 @@ impl InputProvider for DisplayProvider {
             .or_else(|| control.strip_prefix("Keyboard/").and_then(|key| device.labels.get(key)))
             .map(|name| Cow::Borrowed(name.as_str()))
     }
-    fn glyph(&self, id: DeviceId, control: &str) -> Option<acacia_core::AssetId> {
+    fn glyph(&self, id: InputDeviceId, control: &str) -> Option<acacia_core::AssetId> {
         self.metadata(id)?.glyphs.get(control).copied()
     }
-    fn usage_control(&self, id: DeviceId, usage: &str) -> Option<&str> {
+    fn usage_control(&self, id: InputDeviceId, usage: &str) -> Option<&str> {
         self.metadata(id)?.usages.get(usage).map(String::as_str)
     }
 }

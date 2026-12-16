@@ -11,7 +11,7 @@ use acacia_material::{MaterialStore, UnlitMaterial};
 use acacia_mesh::primitives::cube_mesh;
 use acacia_render::AcaciaRenderPipeline;
 use acacia_render::jitter::{jitter_phase_count, jitter_pixels};
-use acacia_render3d::{Camera3D, MaterialId, MeshFilter, MeshRenderer, Projection};
+use acacia_render3d::{Camera3D, MaterialId, MeshFilter, MeshRenderer, ProjectionType};
 use acacia_shader_test_support::ResolveFeature;
 use glam::{Quat, Vec2, Vec3};
 
@@ -19,7 +19,7 @@ use super::{SIZE, bare_mixed_app_with, loaded, render};
 
 pub(crate) fn look_orthographically(app: &mut App, camera3d: Entity) {
     let half = 32.0;
-    app.world.get_component_mut::<Camera3D>(camera3d).unwrap().projection = Projection::Orthographic {
+    app.world.get_component_mut::<Camera3D>(camera3d).unwrap().projection = ProjectionType::Orthographic {
         left: -half,
         right: half,
         bottom: -half,

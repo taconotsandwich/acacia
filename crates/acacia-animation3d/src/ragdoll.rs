@@ -13,7 +13,7 @@ pub use control::{RagdollControl, RagdollPhase};
 /// A body's rigid attachment frame, expressed in its skeleton bone's space.
 /// Physics has no scale channel; animated scale is retained during blend-back.
 #[derive(Debug, Clone, Copy, PartialEq, serde::Serialize)]
-pub struct RagdollBone {
+pub struct RagdollBoneBinding {
     pub bone_index: u16,
     pub body: Entity,
     pub body_from_bone: BoneTransform,
@@ -22,7 +22,7 @@ pub struct RagdollBone {
 }
 
 /// A cloned ragdoll drives the copies of the bodies the clone copied.
-impl acacia_ecs::component::MapEntities for RagdollBone {
+impl acacia_ecs::component::MapEntities for RagdollBoneBinding {
     fn map_entities(&mut self, map: &dyn Fn(Entity) -> Entity) {
         self.body = map(self.body);
     }
@@ -34,7 +34,7 @@ impl acacia_ecs::component::MapEntities for RagdollBone {
 #[derive(Debug, Clone, Default, Component, serde::Serialize)]
 pub struct RagdollMapping {
     #[entities]
-    pub bones: Vec<RagdollBone>,
+    pub bones: Vec<RagdollBoneBinding>,
 }
 
 #[derive(Debug, Clone, thiserror::Error)]
@@ -66,7 +66,7 @@ pub enum RagdollError {
 #[derive(Clone, Copy)]
 #[cfg(any(feature = "physics", test))]
 pub(crate) struct RagdollBodyTarget {
-    pub binding: RagdollBone,
+    pub binding: RagdollBoneBinding,
     pub world_from_body: BoneTransform,
 }
 

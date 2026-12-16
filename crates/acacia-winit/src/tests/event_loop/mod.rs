@@ -7,12 +7,12 @@ use acacia_app::{
     PlayerSettings, WebRenderScaleMode,
 };
 use acacia_ecs::World;
-use acacia_input_core::control_path::{ControlPathInterner, DeviceId};
+use acacia_input_core::control_path::{ControlPathInterner, InputDeviceId};
 use acacia_input_core::cursor::CursorState;
-use acacia_input_core::provider::{DeviceInfo, InputProvider, PendingInputProviders};
+use acacia_input_core::provider::{InputDeviceDescription, InputProvider, PendingInputProviders};
 use acacia_input_core::raw::TextInputEvent;
 use acacia_input_core::raw::touch::MAX_FINGERS;
-use acacia_input_core::types::ActionValue;
+use acacia_input_core::types::InputValue;
 use acacia_window::{PRIMARY_WINDOW_ID, WindowCommands, WindowDescriptor, WindowState, WindowTheme, Windows};
 use winit::dpi::PhysicalSize;
 use winit::window::Theme;
@@ -84,9 +84,9 @@ fn winit_input_provider_drains_composition_events_separately() {
         .lock()
         .unwrap()
         .push_control(acacia_input_core::provider::QueuedInputEvent {
-            device_id: DeviceId(0),
+            device_id: InputDeviceId(0),
             control_path: std::borrow::Cow::Borrowed("Keyboard/KeyA"),
-            value: acacia_input_core::types::ActionValue::Bool(true),
+            value: acacia_input_core::types::InputValue::Bool(true),
         });
     queue.lock().unwrap().push_text(TextInputEvent::Preedit {
         text: "ni".to_owned(),
@@ -102,7 +102,7 @@ fn winit_input_provider_drains_composition_events_separately() {
 
     assert_eq!(controls.len(), 1);
     assert_eq!(controls[0].control, acacia_input_core::ControlId(key_a));
-    assert_eq!(controls[0].value, acacia_input_core::types::ActionValue::Bool(true));
+    assert_eq!(controls[0].value, acacia_input_core::types::InputValue::Bool(true));
     assert_eq!(
         text_events,
         vec![TextInputEvent::Preedit {
@@ -385,7 +385,7 @@ fn event_loop_failure_combines_with_shutdown_failure() {
     assert_eq!(shutdown.failures()[0].name(), "failing shutdown");
 }
 
-fn paths(events: &[(String, ActionValue)]) -> Vec<&str> {
+fn paths(events: &[(String, InputValue)]) -> Vec<&str> {
     events.iter().map(|(p, _)| p.as_str()).collect()
 }
 
@@ -394,7 +394,7 @@ fn collect_touch_control_events(
     kind: TouchKind,
     position: [f32; 2],
     pressure: Option<f32>,
-) -> Vec<(String, ActionValue)> {
+) -> Vec<(String, InputValue)> {
     let mut events = Vec::with_capacity(3);
     emit_touch_control_events(slot, kind, position, [0.0; 2], pressure, |path, value| {
         events.push((path.to_string(), value));
@@ -430,9 +430,9 @@ fn began_reports_position_pressure_and_phase() {
             "TouchScreen/Finger0/Phase",
         ]
     );
-    assert!(matches!(events[0].1, ActionValue::Vector2([12.0, 34.0])));
-    assert!(matches!(events[1].1, ActionValue::Axis(0.5)));
-    assert!(matches!(events[2].1, ActionValue::Axis(1.0)));
+    assert!(matches!(events[0].1, InputValue::Vector2([12.0, 34.0])));
+    assert!(matches!(events[1].1, InputValue::Axis(0.5)));
+    assert!(matches!(events[2].1, InputValue::Axis(1.0)));
 }
 
 #[test]
@@ -446,8 +446,8 @@ fn moved_without_force_skips_pressure() {
             "TouchScreen/Finger3/Phase"
         ]
     );
-    assert!(matches!(events[1].1, ActionValue::Vector2([1.0, 2.0])));
-    assert!(matches!(events[2].1, ActionValue::Axis(2.0)));
+    assert!(matches!(events[1].1, InputValue::Vector2([1.0, 2.0])));
+    assert!(matches!(events[2].1, InputValue::Axis(2.0)));
 }
 
 #[test]
@@ -456,7 +456,7 @@ fn canceled_reports_phase_only() {
     // reported; the engine retires the finger on the next frame.
     let events = collect_touch_control_events(1, TouchKind::Canceled, [9.0, 9.0], Some(1.0));
     assert_eq!(paths(&events), ["TouchScreen/Finger1/Phase"]);
-    assert!(matches!(events[0].1, ActionValue::Axis(5.0)));
+    assert!(matches!(events[0].1, InputValue::Axis(5.0)));
 }
 
 #[test]
@@ -563,8 +563,8 @@ fn adding_winit_provider_preserves_existing_gamepad_provider() {
     use acacia_input_core::provider::MockProvider;
 
     let mut registry = InputProviderRegistry::new();
-    let pad = DeviceInfo {
-        id: DeviceId(50),
+    let pad = InputDeviceDescription {
+        id: InputDeviceId(50),
         layout: "Gamepad".into(),
         name: "Pad".to_string(),
         platform_user: None,

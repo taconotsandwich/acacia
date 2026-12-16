@@ -51,7 +51,7 @@ public sealed class NetworkAbiTests
     {
         Assert.Equal(16, Marshal.SizeOf<FfiNetworkIdentity>());
         Assert.Equal((IntPtr)8, Marshal.OffsetOf<FfiNetworkIdentity>(nameof(FfiNetworkIdentity.Owner)));
-        var identity = new NetworkIdentity(ulong.MaxValue, new ClientId(1UL << 63));
+        var identity = new NetworkIdentity(ulong.MaxValue, new ConnectionId(1UL << 63));
         Assert.Equal(ulong.MaxValue, identity.NetworkId);
         Assert.Equal(1UL << 63, identity.Owner.Raw);
         IntPtr handle = NativeLibrary.Load(Path.Combine(AppContext.BaseDirectory, NetworkLibraryFileName()));

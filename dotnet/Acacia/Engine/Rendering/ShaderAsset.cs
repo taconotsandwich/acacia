@@ -7,29 +7,29 @@ namespace Acacia.Engine.Rendering;
 /// A mutable dispatch instance created from a build-time baked compute shader asset.
 /// </summary>
 [AssetCatalogType("acacia.shader.shader")]
-public sealed class ComputeShaderAsset : Asset, IDisposable
+public sealed class ShaderAsset : Asset, IDisposable
 {
     private readonly AssetServerAssetState? _asset;
     private ulong _handle;
     private bool _disposed;
     private readonly bool _ownsInstance;
 
-    internal ComputeShaderAsset(AssetId id, ulong assetHandle)
+    internal ShaderAsset(AssetId id, ulong assetHandle)
     {
         Id = id;
         _asset = new AssetServerAssetState(assetHandle);
         _ownsInstance = true;
     }
 
-    private ComputeShaderAsset(ulong handle)
+    private ShaderAsset(ulong handle)
     {
         if (handle == 0)
-            throw new ArgumentException("ComputeShaderAsset handle must be non-zero.", nameof(handle));
+            throw new ArgumentException("ShaderAsset handle must be non-zero.", nameof(handle));
         _handle = handle;
         _ownsInstance = false;
     }
 
-    internal static ComputeShaderAsset WrapBorrowed(ulong handle) => new(handle);
+    internal static ShaderAsset WrapBorrowed(ulong handle) => new(handle);
 
     /// <summary>The native handle (for internal use).</summary>
     internal ulong Handle
@@ -245,7 +245,7 @@ public sealed class ComputeShaderAsset : Asset, IDisposable
         GC.SuppressFinalize(this);
     }
 
-    ~ComputeShaderAsset()
+    ~ShaderAsset()
     {
         if (!_disposed)
         {
@@ -258,7 +258,7 @@ public sealed class ComputeShaderAsset : Asset, IDisposable
     private void ThrowIfDisposed()
     {
         if (_disposed)
-            throw new ObjectDisposedException(nameof(ComputeShaderAsset));
+            throw new ObjectDisposedException(nameof(ShaderAsset));
     }
 
     private unsafe void EnsureInstance()

@@ -46,7 +46,7 @@ public enum RagdollPhase : byte
 }
 
 [StructLayout(LayoutKind.Sequential)]
-internal struct FfiRagdollBone
+internal struct FfiRagdollBoneBinding
 {
     public Entity Body;
     public uint BoneIndex;

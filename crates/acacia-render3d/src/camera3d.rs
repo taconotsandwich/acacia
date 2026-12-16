@@ -18,7 +18,7 @@ use acacia_render::camera::{
 
 #[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(tag = "type")]
-pub enum Projection {
+pub enum ProjectionType {
     Perspective {
         fov_y: f32,
         aspect: f32,
@@ -65,8 +65,8 @@ fn default_iso() -> f32 {
 )]
 #[component(enableable)]
 pub struct Camera3D {
-    #[node_component(rename = "Projection", group = Projection)]
-    pub projection: Projection,
+    #[node_component(rename = "Projection", group = ProjectionType)]
+    pub projection: ProjectionType,
     #[serde(default)]
     #[node_component(rename = "Lens", group = CameraLens)]
     pub lens: CameraLens,
@@ -196,7 +196,7 @@ impl CameraOverlayStack {
 impl Default for Camera3D {
     fn default() -> Self {
         Self {
-            projection: Projection::Perspective {
+            projection: ProjectionType::Perspective {
                 fov_y: std::f32::consts::FRAC_PI_3,
                 aspect: 16.0 / 9.0,
                 near: 0.1,
@@ -225,13 +225,13 @@ impl Default for Camera3D {
 impl Camera3D {
     pub fn projection_matrix(&self) -> Mat4 {
         match self.projection {
-            Projection::Perspective {
+            ProjectionType::Perspective {
                 fov_y,
                 aspect,
                 near,
                 far,
             } => perspective(fov_y, aspect, near, far),
-            Projection::Orthographic {
+            ProjectionType::Orthographic {
                 left,
                 right,
                 bottom,
@@ -254,13 +254,13 @@ impl Camera3D {
 
     pub fn near(&self) -> f32 {
         match self.projection {
-            Projection::Perspective { near, .. } | Projection::Orthographic { near, .. } => near,
+            ProjectionType::Perspective { near, .. } | ProjectionType::Orthographic { near, .. } => near,
         }
     }
 
     pub fn far(&self) -> f32 {
         match self.projection {
-            Projection::Perspective { far, .. } | Projection::Orthographic { far, .. } => far,
+            ProjectionType::Perspective { far, .. } | ProjectionType::Orthographic { far, .. } => far,
         }
     }
 
@@ -268,8 +268,8 @@ impl Camera3D {
     /// of view give a perspective camera. An orthographic camera has none.
     pub fn focal_length(&self) -> Option<f32> {
         match self.projection {
-            Projection::Perspective { fov_y, .. } => Some(self.lens.focal_length_for_fov(fov_y)),
-            Projection::Orthographic { .. } => None,
+            ProjectionType::Perspective { fov_y, .. } => Some(self.lens.focal_length_for_fov(fov_y)),
+            ProjectionType::Orthographic { .. } => None,
         }
     }
 
@@ -277,7 +277,7 @@ impl Camera3D {
     /// view becomes the one that focal length gives the lens sensor. The field
     /// of view stays the stored value, so an orthographic camera is unchanged.
     pub fn set_focal_length(&mut self, focal_length: f32) {
-        if let Projection::Perspective { fov_y, .. } = &mut self.projection {
+        if let ProjectionType::Perspective { fov_y, .. } = &mut self.projection {
             *fov_y = self.lens.fov_for_focal_length(focal_length);
         }
     }

@@ -48,7 +48,7 @@ impl InputResource {
         )
     }
 
-    fn binding_devices(&self, slot: &InputBindingSlot) -> Vec<(crate::DeviceId, std::borrow::Cow<'static, str>)> {
+    fn binding_devices(&self, slot: &InputBindingSlot) -> Vec<(crate::InputDeviceId, std::borrow::Cow<'static, str>)> {
         let mut devices = self.scheme_devices(slot.user());
         devices.retain(|(id, layout)| {
             self.binds(*id)
@@ -64,7 +64,7 @@ impl InputResource {
         devices
     }
 
-    pub fn binding_device(&self, slot: &InputBindingSlot) -> Result<Option<crate::DeviceId>, BindingError> {
+    pub fn binding_device(&self, slot: &InputBindingSlot) -> Result<Option<crate::InputDeviceId>, BindingError> {
         let path = self.binding_path(slot)?;
         let Some((layout, _)) = path.split_once('/') else {
             return Ok(None);

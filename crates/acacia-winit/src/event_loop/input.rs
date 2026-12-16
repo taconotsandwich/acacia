@@ -1,11 +1,13 @@
 use std::borrow::Cow;
 use std::sync::{Arc, Mutex};
 
-use acacia_input_core::control_path::{ControlPathInterner, DeviceId};
+use acacia_input_core::control_path::{ControlPathInterner, InputDeviceId};
 use acacia_input_core::key_labels::KeyLabels;
-use acacia_input_core::provider::{ControlInfo, DeviceInfo, InputProvider, QueuedInputEvent, RawInputEvent};
+use acacia_input_core::provider::{
+    ControlInfo, InputDeviceDescription, InputProvider, QueuedInputEvent, RawInputEvent,
+};
 use acacia_input_core::raw::{KEY_NAMES, TextInputEvent, touch::MAX_FINGERS};
-use acacia_input_core::types::{ActionValue, ControlBindingKind};
+use acacia_input_core::types::{InputControlBindingKind, InputValue};
 use acacia_window::{PointerButton, PointerId, PointerKind, WindowEventKind, WindowWheelPhase, WindowWheelUnit};
 use winit::event::{MouseScrollDelta, TouchPhase};
 use winit::keyboard::{KeyCode, ModifiersState};
@@ -211,7 +213,7 @@ pub(super) const KEY_CODES: [KeyCode; KEY_NAMES.len()] = [
 /// An InputProvider backed by a shared queue that the winit event loop pushes into.
 pub struct WinitInputProvider {
     queue: SharedInputQueue,
-    devices: Vec<DeviceInfo>,
+    devices: Vec<InputDeviceDescription>,
     key_labels: KeyLabels,
 }
 
@@ -263,31 +265,31 @@ impl WinitInputQueue {
 impl WinitInputProvider {
     pub(super) fn new(queue: SharedInputQueue) -> Self {
         let devices = vec![
-            DeviceInfo {
-                id: DeviceId(0),
+            InputDeviceDescription {
+                id: InputDeviceId(0),
                 layout: "Keyboard".into(),
                 name: "Keyboard".to_string(),
                 platform_user: None,
                 controls: keyboard_controls(),
             },
-            DeviceInfo {
-                id: DeviceId(1),
+            InputDeviceDescription {
+                id: InputDeviceId(1),
                 layout: "Mouse".into(),
                 name: "Mouse".to_string(),
                 platform_user: None,
                 controls: vec![
-                    ControlInfo::new("LeftButton", ControlBindingKind::Button),
-                    ControlInfo::new("RightButton", ControlBindingKind::Button),
-                    ControlInfo::new("MiddleButton", ControlBindingKind::Button),
-                    ControlInfo::new("Button4", ControlBindingKind::Button),
-                    ControlInfo::new("Button5", ControlBindingKind::Button),
+                    ControlInfo::new("LeftButton", InputControlBindingKind::Button),
+                    ControlInfo::new("RightButton", InputControlBindingKind::Button),
+                    ControlInfo::new("MiddleButton", InputControlBindingKind::Button),
+                    ControlInfo::new("Button4", InputControlBindingKind::Button),
+                    ControlInfo::new("Button5", InputControlBindingKind::Button),
                     ControlInfo::typed(
                         "Position",
-                        ControlBindingKind::None,
-                        acacia_input_core::ActionValueType::Vector2,
+                        InputControlBindingKind::None,
+                        acacia_input_core::InputValueKind::Vector2,
                     ),
-                    ControlInfo::new("Delta", ControlBindingKind::Vector2),
-                    ControlInfo::new("ScrollDelta", ControlBindingKind::Vector2),
+                    ControlInfo::new("Delta", InputControlBindingKind::Vector2),
+                    ControlInfo::new("ScrollDelta", InputControlBindingKind::Vector2),
                 ],
             },
         ];
@@ -302,7 +304,7 @@ impl WinitInputProvider {
 fn keyboard_controls() -> Vec<ControlInfo> {
     KEY_NAMES
         .iter()
-        .map(|name| ControlInfo::new(*name, ControlBindingKind::Button))
+        .map(|name| ControlInfo::new(*name, InputControlBindingKind::Button))
         .collect()
 }
 
@@ -320,18 +322,18 @@ impl InputProvider for WinitInputProvider {
         queue.drain_into(events, text_events, controls);
     }
 
-    fn devices(&self) -> &[DeviceInfo] {
+    fn devices(&self) -> &[InputDeviceDescription] {
         &self.devices
     }
 
     /// A key's label under the keyboard layout in use.
-    fn display_name(&self, _device_id: DeviceId, control: &str) -> Option<Cow<'_, str>> {
+    fn display_name(&self, _device_id: InputDeviceId, control: &str) -> Option<Cow<'_, str>> {
         let key = control.strip_prefix("Keyboard/")?;
         self.key_labels.label(key).map(Cow::Borrowed)
     }
 
-    fn set_haptics(&mut self, _device_id: DeviceId, _low: f32, _high: f32, _duration_secs: f32) {}
-    fn stop_haptics(&mut self, _device_id: DeviceId) {}
+    fn set_haptics(&mut self, _device_id: InputDeviceId, _low: f32, _high: f32, _duration_secs: f32) {}
+    fn stop_haptics(&mut self, _device_id: InputDeviceId) {}
 }
 
 #[cfg(target_arch = "wasm32")]
@@ -355,13 +357,13 @@ pub(super) fn dom_key_code_to_control_name(code: &str) -> Option<&'static str> {
 pub(super) fn queue_input(
     input_queue: &SharedInputQueue,
     control_path: impl Into<std::borrow::Cow<'static, str>>,
-    value: ActionValue,
+    value: InputValue,
 ) {
     input_queue
         .lock()
         .expect("input queue lock poisoned")
         .push_control(QueuedInputEvent {
-            device_id: DeviceId(0),
+            device_id: InputDeviceId(0),
             control_path: control_path.into(),
             value,
         });
@@ -457,21 +459,21 @@ pub(super) fn emit_touch_control_events(
     position: [f32; 2],
     previous_position: [f32; 2],
     pressure: Option<f32>,
-    mut emit: impl FnMut(&'static str, ActionValue),
+    mut emit: impl FnMut(&'static str, InputValue),
 ) {
     if kind != TouchKind::Canceled {
-        emit(TOUCH_POSITION_PATHS[slot], ActionValue::Vector2(position));
+        emit(TOUCH_POSITION_PATHS[slot], InputValue::Vector2(position));
         if matches!(kind, TouchKind::Moved | TouchKind::Ended) {
             emit(
                 TOUCH_DELTA_PATHS[slot],
-                ActionValue::Vector2([position[0] - previous_position[0], position[1] - previous_position[1]]),
+                InputValue::Vector2([position[0] - previous_position[0], position[1] - previous_position[1]]),
             );
         }
         if let Some(pressure) = pressure {
-            emit(TOUCH_PRESSURE_PATHS[slot], ActionValue::Axis(pressure));
+            emit(TOUCH_PRESSURE_PATHS[slot], InputValue::Axis(pressure));
         }
     }
-    emit(TOUCH_PHASE_PATHS[slot], ActionValue::Axis(kind.phase_code()));
+    emit(TOUCH_PHASE_PATHS[slot], InputValue::Axis(kind.phase_code()));
 }
 
 /// The window pointer identity of one finger slot. Slot 0 is not the mouse:

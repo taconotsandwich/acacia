@@ -1,5 +1,5 @@
 use acacia_animation3d::graph::eval::{
-    FollowOnOptions, PlayRestart, PlayStateOptions, PlaySync, SeekEvents, StateTarget,
+    AnimationRestart, AnimationSeekEvents, AnimationSync, FollowOnOptions, PlayStateOptions, StateTarget,
 };
 use acacia_core::__private::playback::{handle_from_raw, handle_value};
 use acacia_core::Entity;
@@ -54,10 +54,10 @@ pub unsafe extern "C" fn acacia_animator3d_play_state(
         let Ok(curve) = Ease::from_wire(curve.into()) else {
             return invalid_argument("unknown blend curve");
         };
-        let Some(restart) = PlayRestart::from_raw(restart) else {
+        let Some(restart) = AnimationRestart::from_raw(restart) else {
             return invalid_argument("unknown restart mode");
         };
-        let Some(sync) = PlaySync::from_raw(sync) else {
+        let Some(sync) = AnimationSync::from_raw(sync) else {
             return invalid_argument("unknown sync mode");
         };
         let target = StateTarget { channel, state };
@@ -131,7 +131,7 @@ pub unsafe extern "C" fn acacia_animator3d_then_state(
         let Ok(curve) = Ease::from_wire(curve.into()) else {
             return invalid_argument("unknown blend curve");
         };
-        let Some(sync) = PlaySync::from_raw(sync) else {
+        let Some(sync) = AnimationSync::from_raw(sync) else {
             return invalid_argument("unknown sync mode");
         };
         let predecessor = handle_from_raw(predecessor.id);
@@ -191,7 +191,7 @@ pub extern "C" fn acacia_animator3d_seek_state(
         if !normalized.is_finite() {
             return invalid_argument("seek time must be finite");
         }
-        let Some(events) = SeekEvents::from_raw(events) else {
+        let Some(events) = AnimationSeekEvents::from_raw(events) else {
             return invalid_argument("unknown seek event mode");
         };
         let target = StateTarget { channel, state };

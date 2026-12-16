@@ -4,7 +4,7 @@ use std::time::Duration;
 use acacia_ffi_abi::ArgError;
 use acacia_scripting_core::error_buffer::set_last_error;
 
-use crate::core::net::NetworkSession;
+use crate::core::net::NetSession;
 
 use super::super::net_status;
 use super::super::support::{bad_arg, status_invalid, status_ok};
@@ -46,7 +46,7 @@ fn stop_session(ready: &ClearedStandaloneSession, timeout: Duration, failures: &
         .session
         .app
         .owner()
-        .and_then(|app| app.world.get_resource::<NetworkSession>())
+        .and_then(|app| app.world.get_resource::<NetSession>())
     {
         match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| net.stop_and_wait(timeout))) {
             Ok(Ok(())) => {}

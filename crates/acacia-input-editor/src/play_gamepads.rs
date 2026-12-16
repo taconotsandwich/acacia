@@ -10,7 +10,7 @@ use std::collections::BTreeMap;
 use acacia_editor::play::PlayGamepadValue;
 use acacia_editor::session::EditorSession;
 use acacia_input::raw::TextInputEvent;
-use acacia_input::{ActionValue, ControlPathInterner, InputProvider, RawInputEvent};
+use acacia_input::{ControlPathInterner, InputProvider, InputValue, RawInputEvent};
 
 use acacia_editor_host::play_input::PlayInputPump;
 
@@ -61,8 +61,8 @@ impl PlayInputPump for PlayGamepads {
                 continue;
             };
             let value = match event.value {
-                ActionValue::Bool(pressed) => PlayGamepadValue::Button(pressed),
-                ActionValue::Axis(value) => PlayGamepadValue::Axis(value),
+                InputValue::Bool(pressed) => PlayGamepadValue::Button(pressed),
+                InputValue::Axis(value) => PlayGamepadValue::Axis(value),
                 _ => continue,
             };
             let pad = event.device_id.0;

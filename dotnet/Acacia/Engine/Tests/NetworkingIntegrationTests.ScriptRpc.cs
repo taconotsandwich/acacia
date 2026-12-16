@@ -45,7 +45,7 @@ public sealed partial class NetworkingIntegrationTests
         Assert.Equal(new[] { -1, int.MaxValue }, script.Deltas);
         Assert.Equal(
             new RpcContext(
-                new ClientId(ulong.MaxValue),
+                new ConnectionId(ulong.MaxValue),
                 ulong.MaxValue - 1,
                 ulong.MaxValue - 2,
                 uint.MaxValue,

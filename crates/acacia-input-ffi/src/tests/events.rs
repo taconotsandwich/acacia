@@ -89,12 +89,12 @@ fn engine_event_drain_excludes_waiting_custom_payloads() {
                 acacia_input::FrameActionState {
                     action_id: ActionId(action_id),
                     phase: ActionPhase::Waiting,
-                    value: ActionValue::custom(type_id, schema, [9, 9, 9, 9]),
+                    value: InputValue::custom(type_id, schema, [9, 9, 9, 9]),
                 },
                 acacia_input::FrameActionState {
                     action_id: ActionId(action_id),
                     phase: ActionPhase::Performed,
-                    value: ActionValue::custom(type_id, schema, [1, 2, 3, 4]),
+                    value: InputValue::custom(type_id, schema, [1, 2, 3, 4]),
                 },
             ],
         });
@@ -130,7 +130,7 @@ fn actuated_custom_payloads_follow_the_phase_payloads() {
         let state = acacia_input::FrameActionState {
             action_id: ActionId(action_id),
             phase: ActionPhase::Performed,
-            value: ActionValue::custom(type_id, schema, [1, 2, 3, 4]),
+            value: InputValue::custom(type_id, schema, [1, 2, 3, 4]),
         };
         input.primary_mut().inject_frame_input(acacia_input::FrameInput {
             delta_actions: Vec::new(),

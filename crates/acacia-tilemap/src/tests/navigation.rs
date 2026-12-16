@@ -7,8 +7,8 @@ use glam::{IVec2, UVec2, Vec2};
 
 use super::{register_components, tilemap_navigation_sources_system};
 use crate::{
-    Projection, TileCell2D, TileCollision2D, TileData2D, TileDef2D, TileNavigation2D, TileNavigationShape2D, Tilemap2D,
-    Tileset2D,
+    TileCell2D, TileCollision2D, TileData2D, TileDef2D, TileNavigation2D, TileNavigationShape2D, Tilemap2D,
+    TilemapProjection, Tileset2D,
 };
 
 fn world() -> World {
@@ -142,7 +142,7 @@ fn isometric_full_tiles_and_collisions_use_the_same_diamond() {
     world
         .get_component_mut::<Tilemap2D>(entity)
         .unwrap()
-        .set_projection(Projection::Isometric);
+        .set_projection(TilemapProjection::Isometric);
     tilemap_navigation_sources_system(&mut world);
     let source = source(&world, entity);
     let expected = vec![
@@ -189,7 +189,7 @@ fn tile_asset_projection_and_scale_changes_replace_sources_and_missing_assets_cl
     world
         .get_component_mut::<Tilemap2D>(entity)
         .unwrap()
-        .set_projection(Projection::Isometric);
+        .set_projection(TilemapProjection::Isometric);
     tilemap_navigation_sources_system(&mut world);
     assert_eq!(
         source(&world, entity).outlines[0].points,

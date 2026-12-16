@@ -1,29 +1,29 @@
 use super::InputResource;
 use crate::raw::RawDeviceState;
-use crate::{ActionValue, ControlId, DeviceId};
+use crate::{ControlId, InputDeviceId, InputValue};
 
 impl InputResource {
-    pub fn device_raw_state(&self, device: DeviceId) -> Option<&RawDeviceState> {
+    pub fn device_raw_state(&self, device: InputDeviceId) -> Option<&RawDeviceState> {
         self.physical.get(device).map(|device| &device.raw)
     }
 
-    pub fn device_control_value(&self, device: DeviceId, control: ControlId) -> ActionValue {
+    pub fn device_control_value(&self, device: InputDeviceId, control: ControlId) -> InputValue {
         let Some(path) = self.interner.resolve(control.0) else {
-            return ActionValue::None;
+            return InputValue::None;
         };
-        let value = self.device_raw_state(device).map_or(ActionValue::None, |raw| {
+        let value = self.device_raw_state(device).map_or(InputValue::None, |raw| {
             crate::raw_control::resolve_control_value(path, raw, &self.interner)
         });
         let kind = self.layouts.control(path).map(|control| control.control.value);
         match (kind, value) {
-            (Some(crate::layout::LayoutValue::Axis), ActionValue::Bool(false)) => ActionValue::Axis(0.0),
-            (Some(kind), ActionValue::None) => match kind {
-                crate::layout::LayoutValue::Button => ActionValue::Bool(false),
-                crate::layout::LayoutValue::Axis => ActionValue::Axis(0.0),
-                crate::layout::LayoutValue::Vector2 => ActionValue::Vector2([0.0; 2]),
-                crate::layout::LayoutValue::Vector3 => ActionValue::Vector3([0.0; 3]),
-                crate::layout::LayoutValue::Quaternion => ActionValue::Quaternion([0.0, 0.0, 0.0, 1.0]),
-                crate::layout::LayoutValue::Pose => ActionValue::Pose {
+            (Some(crate::layout::LayoutValue::Axis), InputValue::Bool(false)) => InputValue::Axis(0.0),
+            (Some(kind), InputValue::None) => match kind {
+                crate::layout::LayoutValue::Button => InputValue::Bool(false),
+                crate::layout::LayoutValue::Axis => InputValue::Axis(0.0),
+                crate::layout::LayoutValue::Vector2 => InputValue::Vector2([0.0; 2]),
+                crate::layout::LayoutValue::Vector3 => InputValue::Vector3([0.0; 3]),
+                crate::layout::LayoutValue::Quaternion => InputValue::Quaternion([0.0, 0.0, 0.0, 1.0]),
+                crate::layout::LayoutValue::Pose => InputValue::Pose {
                     position: [0.0; 3],
                     rotation: [0.0, 0.0, 0.0, 1.0],
                 },
@@ -32,7 +32,7 @@ impl InputResource {
         }
     }
 
-    pub fn device_control_edge(&self, device: DeviceId, control: ControlId, started: bool) -> bool {
+    pub fn device_control_edge(&self, device: InputDeviceId, control: ControlId, started: bool) -> bool {
         let Some(raw) = self.device_raw_state(device) else {
             return false;
         };

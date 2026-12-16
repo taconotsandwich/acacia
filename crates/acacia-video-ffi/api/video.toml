@@ -24,7 +24,7 @@ generate_ffi = true
 rust_module = "video"
 variants = ["Unknown", "Av1Software", "Vulkan", "VideoToolbox", "WebCodecs"]
 
-# Mirrors `acacia_video::Readiness`. Order matches `Readiness::code`.
+# Mirrors `acacia_video::VideoReadiness`. Order matches `VideoReadiness::code`.
 [[types]]
 name = "VideoReadiness"
 kind = "enum"

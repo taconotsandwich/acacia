@@ -111,7 +111,7 @@ fn inconsistent_databases_are_rejected_at_load() {
 #[derive(Serialize)]
 struct UnversionedDatabase {
     skeleton_id: AssetId,
-    clips: Vec<ClipSource>,
+    clips: Vec<AnimationClipSource>,
     pose_features: Vec<([Vec3; 6], [Vec3; 6])>,
     trajectory_features: Vec<([Vec2; 4], [Vec2; 4])>,
     clip_indices: Vec<u16>,

@@ -4,10 +4,10 @@ use crate::hash::{HashMap, HashSet};
 use crate::intent_log::IntentLog;
 use crate::interaction::{Interaction, InteractionDescriptor};
 use crate::mapping::{ActionMapSet, MapResolution};
-use crate::plugin::{ActionPhaseEvent, SchemeChangedEvent};
-use crate::rebind::{BindingOverrides, RebindState, RebindStatus};
+use crate::plugin::{ActionPhaseEvent, ControlSchemeChanged};
+use crate::rebind::{InputBindingOverrides, InputRebindStatus, RebindState};
 use crate::snapshot::FrameInput;
-use crate::{ActionId, ActionValue, DeviceId, InputUser, MapId};
+use crate::{ActionId, InputDeviceId, InputUser, InputValue, MapId};
 use std::collections::VecDeque;
 
 pub(crate) const SNAPSHOT_HISTORY_CAPACITY: usize = 60;
@@ -35,32 +35,32 @@ pub(crate) struct UserScratch {
 }
 
 pub(crate) struct ProvidedAction {
-    pub value: ActionValue,
-    pub devices: Vec<DeviceId>,
+    pub value: InputValue,
+    pub devices: Vec<InputDeviceId>,
 }
 
 pub struct UserState {
-    pub(crate) paired_devices: HashSet<DeviceId>,
+    pub(crate) paired_devices: HashSet<InputDeviceId>,
     pub intent_log: IntentLog,
     pub context_stack: ContextStack,
     pub accessibility: AccessibilityState,
     pub rebind: RebindState,
     pub(crate) rebind_operations: crate::rebind::operations::RebindOperations,
-    pub binding_overrides: BindingOverrides,
-    pub prev_values: HashMap<ActionId, ActionValue>,
+    pub binding_overrides: InputBindingOverrides,
+    pub prev_values: HashMap<ActionId, InputValue>,
     pub interaction_states: HashMap<ActionId, (InteractionDescriptor, Box<dyn Interaction>)>,
     pub injected_frame: Option<FrameInput>,
     pub snapshot_history: VecDeque<FrameInput>,
     pub(crate) fixed_history: VecDeque<crate::fixed::FixedFrameRecord>,
     pub active_scheme: Option<String>,
     pub scheme_used: bool,
-    pub pending_scheme_changes: Vec<SchemeChangedEvent>,
+    pub pending_scheme_changes: Vec<ControlSchemeChanged>,
     pub pending_action_events: Vec<ActionPhaseEvent>,
-    pub last_rebind_status: Option<RebindStatus>,
+    pub last_rebind_status: Option<InputRebindStatus>,
     /// The values action-mode providers wrote, by action.
     pub(crate) provider_actions: HashMap<ActionId, ProvidedAction>,
     /// The devices and active maps last reported to the providers.
-    pub(crate) reported_maps: Option<(Vec<DeviceId>, Vec<MapId>)>,
+    pub(crate) reported_maps: Option<(Vec<InputDeviceId>, Vec<MapId>)>,
     pub(crate) scratch: UserScratch,
 }
 
@@ -73,7 +73,7 @@ impl UserState {
             accessibility: AccessibilityState::new(accessibility),
             rebind: RebindState::new(),
             rebind_operations: crate::rebind::operations::RebindOperations::default(),
-            binding_overrides: BindingOverrides::default(),
+            binding_overrides: InputBindingOverrides::default(),
             prev_values: HashMap::default(),
             interaction_states: HashMap::default(),
             injected_frame: None,
@@ -90,7 +90,7 @@ impl UserState {
         }
     }
 
-    pub fn paired_devices(&self) -> impl Iterator<Item = DeviceId> + '_ {
+    pub fn paired_devices(&self) -> impl Iterator<Item = InputDeviceId> + '_ {
         let mut devices = self.paired_devices.iter().copied().collect::<Vec<_>>();
         devices.sort_by_key(|device| device.0);
         devices.into_iter()
@@ -108,7 +108,7 @@ impl UserState {
     }
 
     pub(crate) fn reset_action_state(&mut self, capacity: usize, accessibility: AccessibilityConfig) {
-        self.rebind_operations.finish(RebindStatus::Canceled);
+        self.rebind_operations.finish(InputRebindStatus::Canceled);
         let mut fresh = Self::new(capacity, accessibility);
         fresh.intent_log.preserve_sequence_from(&self.intent_log);
         fresh.rebind_operations = std::mem::take(&mut self.rebind_operations);
@@ -125,10 +125,10 @@ impl UserState {
 pub(crate) struct UserRegistry {
     users: Vec<Option<UserState>>,
     primary_explicit: bool,
-    ownership_epochs: HashMap<DeviceId, u64>,
+    ownership_epochs: HashMap<InputDeviceId, u64>,
     /// Devices a user let go of (unpair or user removal). Platform grouping
     /// skips them until they are paired again or reconnect.
-    released: HashSet<DeviceId>,
+    released: HashSet<InputDeviceId>,
     log_capacity: usize,
     accessibility_config: AccessibilityConfig,
 }
@@ -233,12 +233,12 @@ impl UserRegistry {
         Ok(removed)
     }
 
-    pub fn owner(&self, device: DeviceId) -> Option<InputUser> {
+    pub fn owner(&self, device: InputDeviceId) -> Option<InputUser> {
         self.iter()
             .find_map(|(user, state)| state.paired_devices.contains(&device).then_some(user))
     }
 
-    pub fn eligible(&self, user: InputUser, device: DeviceId) -> bool {
+    pub fn eligible(&self, user: InputUser, device: InputDeviceId) -> bool {
         if self.get(user).is_none() {
             return false;
         }
@@ -248,7 +248,7 @@ impl UserRegistry {
         }
     }
 
-    pub fn pair(&mut self, user: InputUser, device: DeviceId) -> Result<(), InputUserError> {
+    pub fn pair(&mut self, user: InputUser, device: InputDeviceId) -> Result<(), InputUserError> {
         if self.get(user).is_none() {
             return Err(InputUserError::InvalidUser);
         }
@@ -269,7 +269,7 @@ impl UserRegistry {
         Ok(())
     }
 
-    pub fn unpair(&mut self, user: InputUser, device: DeviceId) -> Result<(), InputUserError> {
+    pub fn unpair(&mut self, user: InputUser, device: InputDeviceId) -> Result<(), InputUserError> {
         if self
             .get_mut(user)
             .ok_or(InputUserError::InvalidUser)?
@@ -282,15 +282,15 @@ impl UserRegistry {
         Ok(())
     }
 
-    pub fn ownership_epoch(&self, device: DeviceId) -> u64 {
+    pub fn ownership_epoch(&self, device: InputDeviceId) -> u64 {
         self.ownership_epochs.get(&device).copied().unwrap_or_default()
     }
 
-    pub fn is_released(&self, device: DeviceId) -> bool {
+    pub fn is_released(&self, device: InputDeviceId) -> bool {
         self.released.contains(&device)
     }
 
-    pub fn retain_connected(&mut self, connected: &HashSet<DeviceId>) {
+    pub fn retain_connected(&mut self, connected: &HashSet<InputDeviceId>) {
         self.released.retain(|device| connected.contains(device));
         let mut removed = HashSet::default();
         for state in self.users.iter_mut().flatten() {
@@ -307,7 +307,7 @@ impl UserRegistry {
         }
     }
 
-    fn bump_ownership(&mut self, device: DeviceId) {
+    fn bump_ownership(&mut self, device: InputDeviceId) {
         let epoch = self.ownership_epochs.entry(device).or_default();
         *epoch = epoch.checked_add(1).expect("input ownership sequence exhausted");
     }

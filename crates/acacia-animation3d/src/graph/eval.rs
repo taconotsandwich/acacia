@@ -14,7 +14,7 @@ use std::sync::Arc;
 
 use crate::blend;
 use crate::clip::AnimationClip;
-use crate::clip_source::{ClipSampleDiagnostic, ClipSampleError, ClipSamplingContext, ClipSource};
+use crate::clip_source::{AnimationClipSource, ClipSampleDiagnostic, ClipSampleError, ClipSamplingContext};
 use crate::debug::{AnimatorDebug3D, ConsumedQuery, MotionMatchDebug, PlaybackChannelDebug, TransitionDebug};
 use crate::fbik;
 use crate::graph::node::*;
@@ -39,8 +39,11 @@ mod runtime;
 mod sampling;
 mod state_blob;
 
+pub use channel::{
+    AnimationRestart, AnimationSeekEvents, AnimationSync, FollowOnOptions, MAX_FOLLOW_ONS, PlayStateOptions,
+    StateTarget,
+};
 pub(crate) use channel::{ChannelCommand, ChannelPlayback, FollowOn, PlayChannel, PlaybackOutcome, StateSeek};
-pub use channel::{FollowOnOptions, MAX_FOLLOW_ONS, PlayRestart, PlayStateOptions, PlaySync, SeekEvents, StateTarget};
 pub use runtime::{GraphInstance, GraphRuntimeState, InertializeRuntimeState};
 
 use blending::*;
@@ -79,7 +82,7 @@ pub struct ActiveMontageSample {
     pub section: u16,
     /// The section a link left this update, which still owes its events.
     pub left_section: Option<SectionExit>,
-    pub clip: ClipSource,
+    pub clip: AnimationClipSource,
     pub previous_cursor: f32,
     pub cursor: f32,
     pub weight: f32,

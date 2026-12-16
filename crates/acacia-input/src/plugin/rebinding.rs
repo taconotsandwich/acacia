@@ -2,9 +2,9 @@ use super::InputResource;
 use crate::mapping::ActionMapSet;
 use crate::provider::RawInputEvent;
 use crate::rebind::operations::{InputRebind, InputRebindOptions, RebindOperation};
-use crate::rebind::{BindingError, InputBindingSlot, InputCompositePart, RebindRequest, RebindStatus};
-use crate::types::{ActionValueType, ControlBindingKind};
-use crate::{ActionValue, InputUser};
+use crate::rebind::{BindingError, InputBindingSlot, InputCompositePart, InputRebindStatus, RebindRequest};
+use crate::types::{InputControlBindingKind, InputValueKind};
+use crate::{InputUser, InputValue};
 
 impl InputResource {
     pub fn start_rebind(
@@ -14,13 +14,13 @@ impl InputResource {
     ) -> Result<InputRebind, BindingError> {
         self.binding_default_path(slot)?;
         let expected_type = if slot.part() != InputCompositePart::None {
-            ControlBindingKind::Button
+            InputControlBindingKind::Button
         } else {
             match self.action_maps.action_value_type(slot.action()) {
-                Some(ActionValueType::Button) => ControlBindingKind::Button,
-                Some(ActionValueType::Axis) => ControlBindingKind::Axis,
-                Some(ActionValueType::Vector2) => ControlBindingKind::Vector2,
-                _ => ControlBindingKind::None,
+                Some(InputValueKind::Button) => InputControlBindingKind::Button,
+                Some(InputValueKind::Axis) => InputControlBindingKind::Axis,
+                Some(InputValueKind::Vector2) => InputControlBindingKind::Vector2,
+                _ => InputControlBindingKind::None,
             }
         };
         let time = self.time;
@@ -35,17 +35,17 @@ impl InputResource {
             },
             time,
         );
-        state.last_rebind_status = Some(RebindStatus::Listening);
+        state.last_rebind_status = Some(InputRebindStatus::Listening);
         Ok(handle)
     }
 
-    pub fn rebind_status(&self, handle: InputRebind) -> Option<&RebindStatus> {
+    pub fn rebind_status(&self, handle: InputRebind) -> Option<&InputRebindStatus> {
         self.rebind_operation(handle).map(|operation| &operation.status)
     }
 
     pub fn rebind_candidate(&self, handle: InputRebind) -> Option<&str> {
         match self.rebind_status(handle)? {
-            RebindStatus::Completed { path } | RebindStatus::Rejected { path } => Some(path),
+            InputRebindStatus::Completed { path } | InputRebindStatus::Rejected { path } => Some(path),
             _ => None,
         }
     }
@@ -66,8 +66,8 @@ impl InputResource {
             return false;
         }
         state.rebind.cancel();
-        state.rebind_operations.finish(RebindStatus::Canceled);
-        state.last_rebind_status = Some(RebindStatus::Canceled);
+        state.rebind_operations.finish(InputRebindStatus::Canceled);
+        state.last_rebind_status = Some(InputRebindStatus::Canceled);
         true
     }
 
@@ -111,7 +111,7 @@ impl InputResource {
             let mut candidates = vec![event.clone()];
             if let Some(device) = self.physical.get(event.device_id) {
                 if slot.part() == InputCompositePart::None
-                    && self.action_maps.action_value_type(slot.action()) == Some(&ActionValueType::Vector2)
+                    && self.action_maps.action_value_type(slot.action()) == Some(&InputValueKind::Vector2)
                     && let Some(candidate) =
                         crate::rebind::controls::stick_candidate(event, &device.raw, &mut self.interner)
                 {
@@ -122,7 +122,7 @@ impl InputResource {
                     let path = interner.resolve(candidate.control.0).unwrap_or_default();
                     let previous =
                         crate::rebind::controls::read_stick(path, candidate.device_id, &device.raw, interner)
-                            .map(ActionValue::Vector2)
+                            .map(InputValue::Vector2)
                             .unwrap_or_else(|| crate::raw_control::resolve_control_value(path, &device.raw, interner));
                     !candidate_actuated(&previous)
                 });
@@ -140,22 +140,22 @@ impl InputResource {
             let mut swapped_with = None;
             let text_claimed = self.any_text_input_claimed();
             let primary_mod = self.raw_keyboard_has_primary_modifier();
-            if let RebindStatus::Completed { path } = &status
+            if let InputRebindStatus::Completed { path } = &status
                 && text_claimed
                 && crate::text_edit_keys::is_non_rebindable_text_edit_key(path, primary_mod)
             {
-                status = RebindStatus::Rejected { path: path.clone() };
-            } else if let RebindStatus::Completed { path } = &status {
+                status = InputRebindStatus::Rejected { path: path.clone() };
+            } else if let InputRebindStatus::Completed { path } = &status {
                 match self.apply_rebind_candidate(&slot, path, policy) {
                     Ok(swapped) => swapped_with = swapped,
                     Err(BindingError::Conflict | BindingError::ReservedForTextEditing { .. }) => {
-                        status = RebindStatus::Rejected { path: path.clone() };
+                        status = InputRebindStatus::Rejected { path: path.clone() };
                     }
-                    Err(_) => status = RebindStatus::Canceled,
+                    Err(_) => status = InputRebindStatus::Canceled,
                 }
             }
             let state = self.users.get_mut(handle).expect("allocated user is valid");
-            if matches!(status, RebindStatus::Completed { .. }) {
+            if matches!(status, InputRebindStatus::Completed { .. }) {
                 refresh_effective_maps(state, &self.action_maps);
             }
             if let Some(id) = state.rebind_operations.active {
@@ -218,11 +218,11 @@ impl InputResource {
     }
 }
 
-fn candidate_actuated(value: &ActionValue) -> bool {
+fn candidate_actuated(value: &InputValue) -> bool {
     match value {
-        ActionValue::Bool(value) => *value,
-        ActionValue::Axis(value) => value.abs() > 0.5,
-        ActionValue::Vector2([x, y]) => x.hypot(*y) > 0.5,
+        InputValue::Bool(value) => *value,
+        InputValue::Axis(value) => value.abs() > 0.5,
+        InputValue::Vector2([x, y]) => x.hypot(*y) > 0.5,
         _ => false,
     }
 }

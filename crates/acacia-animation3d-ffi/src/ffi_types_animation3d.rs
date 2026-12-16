@@ -49,7 +49,7 @@ impl FfiRagdollPhase {
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct FfiRagdollBone {
+pub struct FfiRagdollBoneBinding {
     pub body: FfiEntity,
     pub bone_index: u32,
     pub offset_position: Vec3,

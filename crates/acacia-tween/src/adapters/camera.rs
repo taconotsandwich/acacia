@@ -105,15 +105,15 @@ impl CameraTarget {
         let value = match self.property {
             #[cfg(feature = "camera-3d")]
             CameraProperty::FieldOfView | CameraProperty::Size3D => {
-                use acacia_render3d::{Camera3D, Projection};
+                use acacia_render3d::{Camera3D, ProjectionType};
                 let camera = world
                     .get_component::<Camera3D>(self.entity)
                     .ok_or(TweenOutcome::BindingInvalidated)?;
                 match (&self.property, camera.projection) {
-                    (CameraProperty::FieldOfView, Projection::Perspective { fov_y, .. }) => fov_y,
+                    (CameraProperty::FieldOfView, ProjectionType::Perspective { fov_y, .. }) => fov_y,
                     (
                         CameraProperty::Size3D,
-                        Projection::Orthographic {
+                        ProjectionType::Orthographic {
                             top,
                             bottom,
                             left,
@@ -162,15 +162,15 @@ impl CameraTarget {
         match self.property {
             #[cfg(feature = "camera-3d")]
             CameraProperty::FieldOfView | CameraProperty::Size3D => {
-                use acacia_render3d::{Camera3D, Projection};
+                use acacia_render3d::{Camera3D, ProjectionType};
                 let camera = world
                     .get_component_mut::<Camera3D>(self.entity)
                     .ok_or(TweenOutcome::BindingInvalidated)?;
                 match &mut camera.projection {
-                    Projection::Perspective { fov_y, .. } => {
+                    ProjectionType::Perspective { fov_y, .. } => {
                         *fov_y = value.min(core::f32::consts::PI.next_down());
                     }
-                    Projection::Orthographic {
+                    ProjectionType::Orthographic {
                         left,
                         right,
                         bottom,
@@ -231,7 +231,7 @@ impl CameraTarget {
             CameraProperty::FieldOfView | CameraProperty::Size3D => (
                 ComponentTypeId::of::<acacia_render3d::Camera3D>(),
                 core::mem::offset_of!(acacia_render3d::Camera3D, projection) as u64,
-                core::mem::size_of::<acacia_render3d::Projection>() as u64,
+                core::mem::size_of::<acacia_render3d::ProjectionType>() as u64,
             ),
             #[cfg(feature = "camera-2d")]
             CameraProperty::Size2D | CameraProperty::Zoom2D => (

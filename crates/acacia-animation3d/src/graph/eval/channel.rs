@@ -24,7 +24,7 @@ pub struct StateTarget {
 /// What a play does when its state already shows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[repr(u8)]
-pub enum PlayRestart {
+pub enum AnimationRestart {
     /// Enter it again from its start, fading from the pose it shows.
     #[default]
     Restart = 0,
@@ -32,7 +32,7 @@ pub enum PlayRestart {
     Continue = 1,
 }
 
-impl PlayRestart {
+impl AnimationRestart {
     pub fn from_raw(raw: u8) -> Option<Self> {
         match raw {
             0 => Some(Self::Restart),
@@ -45,7 +45,7 @@ impl PlayRestart {
 /// Where a played state's clips start.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[repr(u8)]
-pub enum PlaySync {
+pub enum AnimationSync {
     #[default]
     None = 0,
     /// At the normalized time the state it leaves had at the start of this
@@ -53,7 +53,7 @@ pub enum PlaySync {
     NormalizedTime = 1,
 }
 
-impl PlaySync {
+impl AnimationSync {
     pub fn from_raw(raw: u8) -> Option<Self> {
         match raw {
             0 => Some(Self::None),
@@ -66,7 +66,7 @@ impl PlaySync {
 /// Which tag events a seek lets through.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[repr(u8)]
-pub enum SeekEvents {
+pub enum AnimationSeekEvents {
     /// None on this animator for the update the seek lands in. Tags are still
     /// tracked: a range the seek lands in reads active with no `Enter`, and
     /// fires `Exit` if playback later leaves it.
@@ -77,7 +77,7 @@ pub enum SeekEvents {
     ResolveRanges = 1,
 }
 
-impl SeekEvents {
+impl AnimationSeekEvents {
     pub fn from_raw(raw: u8) -> Option<Self> {
         match raw {
             0 => Some(Self::Silent),
@@ -92,8 +92,8 @@ pub struct PlayStateOptions {
     /// Seconds of blend from the pose shown. Zero cuts.
     pub fade: f32,
     pub curve: Ease,
-    pub restart: PlayRestart,
-    pub sync: PlaySync,
+    pub restart: AnimationRestart,
+    pub sync: AnimationSync,
     pub owner: PlaybackOwner,
 }
 
@@ -105,7 +105,7 @@ pub struct FollowOnOptions {
     /// Starts this many seconds before the clip it follows ends, at the speed
     /// that clip plays.
     pub early_fade: f32,
-    pub sync: PlaySync,
+    pub sync: AnimationSync,
 }
 
 fn valid_seconds(seconds: f32) -> bool {
@@ -157,7 +157,7 @@ impl ChannelCommand {
 pub(crate) struct StateSeek {
     pub(crate) state: u16,
     pub(crate) normalized: f32,
-    pub(crate) events: SeekEvents,
+    pub(crate) events: AnimationSeekEvents,
 }
 
 /// The playback that holds a channel. Its state stays shown after its clip ends,

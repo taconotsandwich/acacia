@@ -40,7 +40,7 @@ fn wait_for_frames(frames: &AtomicUsize, failed: &AtomicBool) {
     assert!(!failed.load(Ordering::Relaxed), "ASIO stream error");
 }
 
-fn device_id(variable: &str) -> DeviceId {
+fn device_id(variable: &str) -> InputDeviceId {
     std::env::var(variable)
         .unwrap_or_else(|_| panic!("set {variable} to the backend-qualified ASIO device ID"))
         .parse()

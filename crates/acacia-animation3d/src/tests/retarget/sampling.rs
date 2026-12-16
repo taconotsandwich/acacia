@@ -2,7 +2,7 @@ use super::*;
 use crate::clip::{AnimationClip, AnimationClipLoader, BoneTrack, LoopMode, RootMotionTrack};
 #[cfg(feature = "authoring")]
 use crate::clip_source::ClipSamplingScratch;
-use crate::clip_source::{ClipSampleError, ClipSamplingContext, ClipSource};
+use crate::clip_source::{AnimationClipSource, ClipSampleError, ClipSamplingContext};
 use crate::graph::eval::{ActiveMontageSample, EvalContext, evaluate_detailed};
 use crate::graph::node::{BlendEntry1D, BlendEntry2D, GraphNode};
 #[cfg(feature = "authoring")]
@@ -28,7 +28,7 @@ struct Fixture {
     target: Arc<Skeleton>,
     descriptor: RetargetMapDescriptor,
     server: AssetServer,
-    clip: ClipSource,
+    clip: AnimationClipSource,
 }
 
 fn fixture() -> Fixture {
@@ -77,7 +77,7 @@ fn fixture() -> Fixture {
         target: Arc::new(target),
         descriptor,
         server,
-        clip: ClipSource::retargeted(clip_id, map_id),
+        clip: AnimationClipSource::retargeted(clip_id, map_id),
     }
 }
 

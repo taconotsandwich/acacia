@@ -111,13 +111,13 @@ public sealed partial class NetSession
     }
 
     /// <summary>Snapshot of currently-known connections.</summary>
-    public IReadOnlyCollection<ClientId> Connections
+    public IReadOnlyCollection<ConnectionId> Connections
     {
         get
         {
             lock (_stateLock)
             {
-                _connectionsView ??= new ReadOnlyCollection<ClientId>(new List<ClientId>(_connections));
+                _connectionsView ??= new ReadOnlyCollection<ConnectionId>(new List<ConnectionId>(_connections));
                 return _connectionsView;
             }
         }
@@ -128,7 +128,7 @@ public sealed partial class NetSession
     /// client connection. The identity is available before
     /// <see cref="ClientConnected"/> runs and disappears on disconnect.
     /// </summary>
-    public bool TryGetAuthenticatedIdentity(ClientId client, out JoinTicketIdentity? identity)
+    public bool TryGetAuthenticatedIdentity(ConnectionId client, out JoinTicketIdentity? identity)
     {
         ThrowIfDisposed();
         if (!TryEnterNetworkOperation(out NetworkOperationAdmission admission))
@@ -155,7 +155,7 @@ public sealed partial class NetSession
     // for the IsValid guard, once for the comparison). On a hot replication
     // tick the FFI cost dominated. The pump now publishes the value and
     // invalidates it from a small set of lifecycle hooks:
-    //   * `StartServer` succeeds  -> set to ClientId.None (servers have no peer link to themselves)
+    //   * `StartServer` succeeds  -> set to ConnectionId.None (servers have no peer link to themselves)
     //   * `StartClient` is called -> unpublish until the handshake completes
     //   * Connected event         -> publish after the upstream link is visible
     //   * Disconnected event      -> unpublish before removing the upstream link
@@ -166,16 +166,16 @@ public sealed partial class NetSession
     /// The cached local client id for this session. See
     /// <see cref="Network.LocalClientId"/> for semantics.
     /// </summary>
-    public ClientId LocalClientId
+    public ConnectionId LocalClientId
     {
         get
         {
             if (!TryEnterNetworkOperation(out NetworkOperationAdmission admission))
-                return ClientId.None;
+                return ConnectionId.None;
             using (admission)
             {
                 long snapshot = Interlocked.Read(ref _cachedLocalClientId);
-                return new ClientId(unchecked((ulong)snapshot));
+                return new ConnectionId(unchecked((ulong)snapshot));
             }
         }
     }
@@ -226,7 +226,7 @@ public sealed partial class NetSession
                     );
                 case SendTarget.Single:
                     throw new ArgumentException(
-                        "SendTarget.Single requires the overload that takes a ClientId.",
+                        "SendTarget.Single requires the overload that takes a ConnectionId.",
                         nameof(target)
                     );
                 default:
@@ -244,7 +244,7 @@ public sealed partial class NetSession
         where T : struct, INetMessage => Send(in message, target, NetTypeRegistry.GetChannel<T>());
 
     /// <summary>Send a typed message to a single connection.</summary>
-    public void Send<T>(in T message, ClientId targetClient, ChannelKind channel)
+    public void Send<T>(in T message, ConnectionId targetClient, ChannelKind channel)
         where T : struct, INetMessage
     {
         ThrowIfDisposed();
@@ -264,7 +264,7 @@ public sealed partial class NetSession
     }
 
     /// <summary>Send a typed message to a single connection using the message type's default channel.</summary>
-    public void Send<T>(in T message, ClientId targetClient)
+    public void Send<T>(in T message, ConnectionId targetClient)
         where T : struct, INetMessage => Send(in message, targetClient, NetTypeRegistry.GetChannel<T>());
 
     /// <summary>Broadcast a typed message to every connected peer.</summary>
@@ -299,7 +299,7 @@ public sealed partial class NetSession
     /// Subscribe a handler for messages of type <typeparamref name="T"/>.
     /// The returned token unregisters the handler on Dispose.
     /// </summary>
-    public IDisposable OnMessage<T>(Action<ClientId, T> handler)
+    public IDisposable OnMessage<T>(Action<ConnectionId, T> handler)
         where T : struct, INetMessage
     {
         using IDisposable admission = ManagedServiceStartGate.Enter();

@@ -7,8 +7,8 @@ fn device_platform_user_reads_the_provider_value_and_zero_for_none() {
             acacia_input::provider::MockProvider::with_devices(
                 [(10, acacia_input::provider::PlatformUserId::new(7)), (11, None)]
                     .into_iter()
-                    .map(|(id, platform_user)| acacia_input::provider::DeviceInfo {
-                        id: DeviceId(id),
+                    .map(|(id, platform_user)| acacia_input::provider::InputDeviceDescription {
+                        id: InputDeviceId(id),
                         layout: "Gamepad".into(),
                         name: "Test pad".into(),
                         platform_user,
@@ -38,8 +38,8 @@ fn user_platform_user_reads_only_paired_device() {
                     (11, acacia_input::provider::PlatformUserId::new(9)),
                 ]
                 .into_iter()
-                    .map(|(id, platform_user)| acacia_input::provider::DeviceInfo {
-                        id: DeviceId(id),
+                    .map(|(id, platform_user)| acacia_input::provider::InputDeviceDescription {
+                        id: InputDeviceId(id),
                         layout: "Gamepad".into(),
                         name: "Test pad".into(),
                         platform_user,

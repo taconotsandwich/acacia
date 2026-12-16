@@ -4,7 +4,7 @@ use std::collections::HashSet;
 use acacia_ecs::World;
 
 use crate::NetInbox;
-use crate::core::net::NetworkSession;
+use crate::core::net::NetSession;
 use crate::core::sender::Sender;
 use crate::replication::acks::{ClientAckCursor, ReplicationAcks, cmp_tick};
 use crate::replication::entity::{InboundEntityDomain, NetworkEntityMappings};
@@ -96,7 +96,7 @@ pub(crate) fn net_apply_client(world: &mut World) {
     }
 
     for peer in rejected_peers {
-        if let Some(net) = world.get_resource::<NetworkSession>()
+        if let Some(net) = world.get_resource::<NetSession>()
             && let Err(error) = net.disconnect(peer)
         {
             tracing::warn!(

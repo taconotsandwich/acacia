@@ -4,7 +4,7 @@ use acacia_ecs::World;
 #[cfg(feature = "camera-2d")]
 use acacia_render2d::{Camera2D, PixelsPerUnit, ScreenSize};
 #[cfg(feature = "camera-3d")]
-use acacia_render3d::{Camera3D, Projection};
+use acacia_render3d::{Camera3D, ProjectionType};
 use acacia_tween::{
     Tween, TweenClip, TweenClock, TweenError, TweenOutcome, TweenPlugin, TweenSettings, TweenTarget, TweenUpdatePhase,
     runtime,
@@ -40,7 +40,7 @@ fn setup_3d() -> (World, Entity) {
     world.add_component(
         three,
         Camera3D {
-            projection: Projection::Perspective {
+            projection: ProjectionType::Perspective {
                 fov_y: 1.,
                 aspect: 2.,
                 near: 0.5,
@@ -64,7 +64,7 @@ fn clip(target: TweenTarget<f32>, to: f32) -> TweenClip {
 #[cfg(feature = "camera-3d")]
 fn fov(world: &World, entity: Entity) -> f32 {
     match world.get_component::<Camera3D>(entity).unwrap().projection {
-        Projection::Perspective { fov_y, .. } => fov_y,
+        ProjectionType::Perspective { fov_y, .. } => fov_y,
         _ => panic!("perspective expected"),
     }
 }
@@ -105,7 +105,7 @@ fn camera3d_overshoot_saturates_without_invalidating_valid_playback() {
         for small in [false, true] {
             let (mut world, three) = setup_3d();
             if kind == 1 {
-                world.get_component_mut::<Camera3D>(three).unwrap().projection = Projection::Orthographic {
+                world.get_component_mut::<Camera3D>(three).unwrap().projection = ProjectionType::Orthographic {
                     left: -3.,
                     right: 5.,
                     bottom: 2.,
@@ -143,7 +143,7 @@ fn camera3d_overshoot_saturates_without_invalidating_valid_playback() {
             match kind {
                 0 => assert_eq!(fov(&world, three), end),
                 _ => {
-                    let Projection::Orthographic {
+                    let ProjectionType::Orthographic {
                         left,
                         right,
                         top,
@@ -191,7 +191,7 @@ fn camera_fov_sequences_use_radians_and_capture_at_activation() {
 #[test]
 fn orthographic_size_is_full_height_and_preserves_center_aspect_and_depth() {
     let (mut world, entity) = setup_3d();
-    world.get_component_mut::<Camera3D>(entity).unwrap().projection = Projection::Orthographic {
+    world.get_component_mut::<Camera3D>(entity).unwrap().projection = ProjectionType::Orthographic {
         left: -3.,
         right: 5.,
         bottom: 2.,
@@ -205,7 +205,7 @@ fn orthographic_size_is_full_height_and_preserves_center_aspect_and_depth() {
     tick(&mut world, 0.5);
     assert_eq!(
         world.get_component::<Camera3D>(entity).unwrap().projection,
-        Projection::Orthographic {
+        ProjectionType::Orthographic {
             left: -5.,
             right: 7.,
             bottom: 1.,
@@ -284,14 +284,15 @@ fn camera_invalidation_applies_to_paused_delayed_and_forced_playback() {
                         world.remove_component::<Camera3D>(entity);
                     }
                     _ => {
-                        world.get_component_mut::<Camera3D>(entity).unwrap().projection = Projection::Orthographic {
-                            left: -1.,
-                            right: 1.,
-                            bottom: -1.,
-                            top: 1.,
-                            near: 0.1,
-                            far: 100.,
-                        };
+                        world.get_component_mut::<Camera3D>(entity).unwrap().projection =
+                            ProjectionType::Orthographic {
+                                left: -1.,
+                                right: 1.,
+                                bottom: -1.,
+                                top: 1.,
+                                near: 0.1,
+                                far: 100.,
+                            };
                     }
                 }
                 if complete {

@@ -273,7 +273,7 @@ pub unsafe extern "C" fn acacia_input_read_trace_with_payloads(
 /// and returns the full intent count.
 #[cfg(feature = "input-maps")]
 fn copy_intents(
-    history: &[acacia_input::ActionIntent],
+    history: &[acacia_input::InputIntent],
     out: &mut [MaybeUninit<FfiIntentEntry>],
     payload: &mut [MaybeUninit<u8>],
     out_payload_required: Out<'_, i32>,

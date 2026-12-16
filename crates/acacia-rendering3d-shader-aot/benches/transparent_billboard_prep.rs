@@ -14,7 +14,9 @@ use acacia_loader::Handle;
 use acacia_material::{AlphaMode, DrawLists, LitPlugin, MaterialStore, PbrPlugin, UnlitMaterial, UnlitPlugin};
 use acacia_mesh::primitives::cube_mesh;
 use acacia_render::{AcaciaRenderPipeline, CameraClearMode, FrameTargetDescriptor, RenderTargetSettings};
-use acacia_render3d::{BillboardRenderer, Camera3D, MaterialId, MeshFilter, MeshRenderer, Projection, RenderPlugin3D};
+use acacia_render3d::{
+    BillboardRenderer, Camera3D, MaterialId, MeshFilter, MeshRenderer, ProjectionType, RenderPlugin3D,
+};
 use acacia_shader::{ShaderLibrary, ShaderVariantCache};
 use criterion::{Criterion, measurement::Measurement};
 use glam::{Quat, Vec2, Vec3};
@@ -64,7 +66,7 @@ fn setup_app(gpu: &GpuDevice, shaders: Arc<ShaderLibrary>, billboards: bool, cou
         Camera3D {
             clear_mode: CameraClearMode::SolidColor,
             clear_color: [0.0, 0.0, 0.0, 1.0],
-            projection: Projection::Perspective {
+            projection: ProjectionType::Perspective {
                 fov_y: FRAC_PI_3,
                 aspect: 1.0,
                 near: 0.1,

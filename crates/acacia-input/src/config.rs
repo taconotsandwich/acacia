@@ -9,8 +9,8 @@ use crate::mapping::{ActionDef, ActionMap, ActionMapSet, Binding, BindingSource,
 use crate::processor::Processor;
 use crate::project_input::{TomlAccessibility, TomlValueActuation, TomlValueType};
 use crate::types::{
-    AccessibilityMode, ActionType, ActionValueType, CustomValueActuation, CustomValueActuationMode,
-    CustomValueFieldSchema, CustomValueSchema, custom_value_schema_hash, custom_value_type_id,
+    AccessibilityMode, ActionType, CustomValueActuation, CustomValueActuationMode, CustomValueFieldSchema,
+    CustomValueSchema, InputValueKind, custom_value_schema_hash, custom_value_type_id,
 };
 
 // ---------------------------------------------------------------------------

@@ -23,7 +23,7 @@ impl MapId {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub struct DeviceId(pub u32);
+pub struct InputDeviceId(pub u32);
 
 /// A player reading input. The default handle names no user.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]

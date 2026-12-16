@@ -115,7 +115,7 @@ fn identity_ffi_reads_live_full_width_ids_and_enforces_authority() {
 #[test]
 fn peer_disconnect_ffi_reaches_the_session_only_from_the_authority_on_commit() {
     fn disconnects(world: &World) -> u64 {
-        let net = world.resource::<crate::core::net::NetworkSession>();
+        let net = world.resource::<crate::core::net::NetSession>();
         net.owner.pump();
         net.stats().disconnect_commands
     }

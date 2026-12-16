@@ -489,7 +489,7 @@ pub extern "C" fn acacia_net_standalone_tick(handle: u64) -> u32 {
                 set_last_error(&error);
                 return net_status::Transport;
             }
-            // The world pointer is already set; App::update_guarded will see NetworkSession via
+            // The world pointer is already set; App::update_guarded will see NetSession via
             // the TLS path the rest of the FFI uses and prevents a system panic from
             // unwinding across `extern "C"`.
             let Some(update) = session.app.with_owner(|app| app.update_guarded()) else {

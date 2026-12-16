@@ -188,11 +188,11 @@ fn injected_gamepads_keep_independent_edges_and_release_axes() {
     let axis = ControlId(input.interner.lookup("Gamepad/LeftStickX").unwrap());
     let pads = &input.raw_state.gamepads;
     assert_eq!(pads.len(), 2);
-    assert_eq!(pads[0].device_id, crate::DeviceId(10));
+    assert_eq!(pads[0].device_id, crate::InputDeviceId(10));
     assert!(pads[0].is_down(south));
     assert!(pads[0].is_up(south));
     assert!(!pads[0].is_held(south));
-    assert_eq!(pads[1].device_id, crate::DeviceId(20));
+    assert_eq!(pads[1].device_id, crate::InputDeviceId(20));
     assert!(pads[1].is_held(south));
     assert_eq!(pads[1].axis(axis), 0.75);
 

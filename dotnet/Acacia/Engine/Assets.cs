@@ -37,8 +37,8 @@ public static partial class Assets
 #endif
         RegisterAssetServerAsset<TextAsset>("acacia.loader.text", static (id, handle) => new TextAsset(id, handle));
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COMPUTE
-        RegisterAssetServerAsset<ComputeShaderAsset>("acacia.shader.shader", static (id, handle) =>
-            new ComputeShaderAsset(id, handle)
+        RegisterAssetServerAsset<ShaderAsset>("acacia.shader.shader", static (id, handle) =>
+            new ShaderAsset(id, handle)
         );
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING

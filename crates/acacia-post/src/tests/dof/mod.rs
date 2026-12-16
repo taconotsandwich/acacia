@@ -3,7 +3,7 @@ use acacia_ecs::Entity;
 use acacia_gpu::GpuTextureId;
 use acacia_render::CameraSourceKind;
 use acacia_render::debug::{compiled_pass_names, pass_names};
-use acacia_render3d::Projection;
+use acacia_render3d::ProjectionType;
 
 /// A 50 mm lens on the default 24 mm sensor at f/2, focused at 5 m, that
 /// draws depth of field.
@@ -73,7 +73,7 @@ fn a_lens_that_cannot_blur_draws_no_depth_of_field() {
     closed.lens.aperture = 0.0;
     assert_eq!(lens_params(&closed, 0.015), None);
     let mut orthographic = camera;
-    orthographic.projection = Projection::Orthographic {
+    orthographic.projection = ProjectionType::Orthographic {
         left: -1.0,
         right: 1.0,
         bottom: -1.0,

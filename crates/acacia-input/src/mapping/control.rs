@@ -12,17 +12,17 @@ pub(super) fn resolve_composite(
     composite: &CompositeBinding,
     raw_state: &RawDeviceState,
     interner: &ControlPathInterner,
-) -> ActionValue {
+) -> InputValue {
     resolve_composite_with(composite, |path| resolve_control_value(path, raw_state, interner))
 }
 
-pub(super) fn resolve_composite_with(composite: &CompositeBinding, read: impl Fn(&str) -> ActionValue) -> ActionValue {
+pub(super) fn resolve_composite_with(composite: &CompositeBinding, read: impl Fn(&str) -> InputValue) -> InputValue {
     match composite {
         CompositeBinding::TwoKey { negative, positive } => {
             let neg = bool_value(read(negative));
             let pos = bool_value(read(positive));
             let v = (pos as i32 - neg as i32) as f32;
-            ActionValue::Axis(v)
+            InputValue::Axis(v)
         }
 
         CompositeBinding::Directions { up, down, left, right } => {
@@ -36,7 +36,7 @@ pub(super) fn resolve_composite_with(composite: &CompositeBinding, read: impl Fn
         CompositeBinding::OneModifier { modifier, binding } => {
             let mod_held = bool_value(read(modifier));
             if !mod_held {
-                return ActionValue::default();
+                return InputValue::default();
             }
             read(binding)
         }
@@ -49,39 +49,39 @@ pub(super) fn resolve_composite_with(composite: &CompositeBinding, read: impl Fn
             let mod1_held = bool_value(read(modifier1));
             let mod2_held = bool_value(read(modifier2));
             if !mod1_held || !mod2_held {
-                return ActionValue::default();
+                return InputValue::default();
             }
             read(binding)
         }
     }
 }
 
-fn bool_value(value: ActionValue) -> bool {
+fn bool_value(value: InputValue) -> bool {
     value.as_bool()
 }
 
-fn combine_directions(up: bool, down: bool, left: bool, right: bool) -> ActionValue {
+fn combine_directions(up: bool, down: bool, left: bool, right: bool) -> InputValue {
     let x = (right as i32 - left as i32) as f32;
     let y = (up as i32 - down as i32) as f32;
     let mag_sq = x * x + y * y;
     if mag_sq > 1.0 {
         let mag = mag_sq.sqrt();
-        ActionValue::Vector2([x / mag, y / mag])
+        InputValue::Vector2([x / mag, y / mag])
     } else {
-        ActionValue::Vector2([x, y])
+        InputValue::Vector2([x, y])
     }
 }
 
 pub(super) fn masked_control_value(
     path: &str,
     blocked: &crate::hash::HashSet<String>,
-    read: impl Fn(&str) -> ActionValue,
-) -> ActionValue {
+    read: impl Fn(&str) -> InputValue,
+) -> InputValue {
     if blocked.contains(path) {
-        return ActionValue::None;
+        return InputValue::None;
     }
     if let Some(axes) = stick_axes(path) {
-        return ActionValue::Vector2(axes.map(|axis| {
+        return InputValue::Vector2(axes.map(|axis| {
             if blocked.contains(axis) {
                 0.0
             } else {

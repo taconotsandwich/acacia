@@ -16,7 +16,7 @@ mod tests {
     };
     use acacia_test::native::{Expect, ScriptTest, TestContext, TestStep};
     use acacia_test::{acacia_test, TestFailure, TestHost, TestPresentation};
-    use acacia_video::{Readiness, VideoPlaybackState, VideoState, VideoSurfaceId};
+    use acacia_video::{VideoReadiness, VideoPlaybackState, VideoState, VideoSurfaceId};
     use std::time::{Duration, Instant};
 
     fn failure(error: impl std::fmt::Display) -> TestFailure {
@@ -79,7 +79,7 @@ mod tests {
                 return Err(failure(format!("{error:?}")));
             }
             match self.stage {
-                0 if snapshot.readiness == Readiness::Ready
+                0 if snapshot.readiness == VideoReadiness::Ready
                     && snapshot.position > 0.05
                     && snapshot.position < 0.35 =>
                 {
@@ -134,7 +134,7 @@ mod tests {
                         .seek(self.position);
                     self.stage = 4;
                 }
-                4 if snapshot.readiness == Readiness::Ready
+                4 if snapshot.readiness == VideoReadiness::Ready
                     && (snapshot.position - self.position).abs() < 0.001 =>
                 {
                     let video = cx.resource::<VideoState>().unwrap();
@@ -175,7 +175,7 @@ mod tests {
                     self.stage = 6;
                 }
                 6 if snapshot.generation > self.generation
-                    && snapshot.readiness == Readiness::Ready
+                    && snapshot.readiness == VideoReadiness::Ready
                     && snapshot.position > snapshot.duration * 0.25 =>
                 {
                     test.observe("replacement", snapshot.generation)?;

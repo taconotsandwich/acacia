@@ -184,7 +184,7 @@ fn invoke_managed_play_begin_generation(
 pub(super) fn stop_native_play_services(_world: &mut acacia_ecs::World) -> Result<(), ManagedPlayShutdownError> {
     let mut errors: Vec<ManagedPlayShutdownError> = Vec::new();
     #[cfg(feature = "acacia-networking")]
-    if let Some(net) = _world.get_resource::<acacia_net::NetworkSession>()
+    if let Some(net) = _world.get_resource::<acacia_net::NetSession>()
         && let Err(error) = net.stop_and_wait(std::time::Duration::from_secs(5))
     {
         errors.push(ManagedPlayShutdownError::StopNetworkSession(error));

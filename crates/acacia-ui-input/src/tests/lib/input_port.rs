@@ -3,13 +3,13 @@ use std::sync::{Arc, Mutex};
 use super::*;
 use acacia_input::cursor::{CursorIcon, CursorRequest};
 use acacia_input::mapping::{ActionDef, ActionMap, Binding, BindingSource};
-use acacia_input::provider::{ControlInfo, DeviceInfo, InputProvider, MockProvider};
-use acacia_input::types::{ActionType, ActionValueType, ControlBindingKind};
-use acacia_input::{ActionId, ActionValue, DeviceId, InputResource, QueuedInputEvent};
+use acacia_input::provider::{ControlInfo, InputDeviceDescription, InputProvider, MockProvider};
+use acacia_input::types::{ActionType, InputControlBindingKind, InputValueKind};
+use acacia_input::{ActionId, InputDeviceId, InputResource, InputValue, QueuedInputEvent};
 use acacia_window::{WindowCommand, WindowCommands, WindowEvent, WindowEventKind, WindowInputFrames};
 
 struct SharedMockProvider {
-    devices: Vec<DeviceInfo>,
+    devices: Vec<InputDeviceDescription>,
     queue: Arc<Mutex<Vec<QueuedInputEvent>>>,
 }
 
@@ -24,23 +24,23 @@ impl InputProvider for SharedMockProvider {
         events.extend(guard.drain(..).map(|ev| ev.intern(controls)));
     }
 
-    fn devices(&self) -> &[DeviceInfo] {
+    fn devices(&self) -> &[InputDeviceDescription] {
         &self.devices
     }
-    fn set_haptics(&mut self, _: DeviceId, _: f32, _: f32, _: f32) {}
-    fn stop_haptics(&mut self, _: DeviceId) {}
+    fn set_haptics(&mut self, _: InputDeviceId, _: f32, _: f32, _: f32) {}
+    fn stop_haptics(&mut self, _: InputDeviceId) {}
 }
 
-fn gamepad_devices() -> Vec<DeviceInfo> {
-    vec![DeviceInfo {
-        id: DeviceId(2),
+fn gamepad_devices() -> Vec<InputDeviceDescription> {
+    vec![InputDeviceDescription {
+        id: InputDeviceId(2),
         layout: "Gamepad".into(),
         name: "Gamepad".to_owned(),
         platform_user: None,
         controls: vec![
-            ControlInfo::new("DpadDown", ControlBindingKind::Button),
-            ControlInfo::new("South", ControlBindingKind::Button),
-            ControlInfo::new("East", ControlBindingKind::Button),
+            ControlInfo::new("DpadDown", InputControlBindingKind::Button),
+            ControlInfo::new("South", InputControlBindingKind::Button),
+            ControlInfo::new("East", InputControlBindingKind::Button),
         ],
     }]
 }
@@ -214,9 +214,9 @@ button { width: 120px; height: 24px; }
     // Clear window pointer frames so ZERO pointer activity exists!
     world.remove_resource::<WindowInputFrames>();
     let queue = Arc::new(Mutex::new(vec![QueuedInputEvent {
-        device_id: DeviceId(2),
+        device_id: InputDeviceId(2),
         control_path: "Gamepad/DpadDown".into(),
-        value: ActionValue::Bool(true),
+        value: InputValue::Bool(true),
     }]));
     let mut input = InputResource::new();
     input.set_provider(Box::new(SharedMockProvider {
@@ -241,14 +241,14 @@ button { width: 120px; height: 24px; }
     {
         let mut guard = queue.lock().unwrap();
         guard.push(QueuedInputEvent {
-            device_id: DeviceId(2),
+            device_id: InputDeviceId(2),
             control_path: "Gamepad/DpadDown".into(),
-            value: ActionValue::Bool(false),
+            value: InputValue::Bool(false),
         });
         guard.push(QueuedInputEvent {
-            device_id: DeviceId(2),
+            device_id: InputDeviceId(2),
             control_path: "Gamepad/South".into(),
-            value: ActionValue::Bool(true),
+            value: InputValue::Bool(true),
         });
     }
     world.resource_mut::<acacia_events::EngineEventQueue>().begin_frame();
@@ -281,14 +281,14 @@ button { width: 120px; height: 24px; }
     {
         let mut guard = queue.lock().unwrap();
         guard.push(QueuedInputEvent {
-            device_id: DeviceId(2),
+            device_id: InputDeviceId(2),
             control_path: "Gamepad/South".into(),
-            value: ActionValue::Bool(false),
+            value: InputValue::Bool(false),
         });
         guard.push(QueuedInputEvent {
-            device_id: DeviceId(2),
+            device_id: InputDeviceId(2),
             control_path: "Gamepad/East".into(),
-            value: ActionValue::Bool(true),
+            value: InputValue::Bool(true),
         });
     }
     world.resource_mut::<acacia_events::EngineEventQueue>().begin_frame();
@@ -384,7 +384,7 @@ html, body { margin: 0; padding: 0; width: 200px; height: 100px; position: relat
             name: "Dash".to_owned(),
             key: dash_key.to_owned(),
             action_type: ActionType::Button,
-            value_type: ActionValueType::Button,
+            value_type: InputValueKind::Button,
             action_id: dash_id_def,
         },
     );
@@ -428,9 +428,9 @@ html, body { margin: 0; padding: 0; width: 200px; height: 100px; position: relat
 
     // 1. No field focused: pressing KeyF triggers gameplay Dash!
     queue.lock().unwrap().push(QueuedInputEvent {
-        device_id: DeviceId(0),
+        device_id: InputDeviceId(0),
         control_path: "Keyboard/KeyF".into(),
-        value: ActionValue::Bool(true),
+        value: InputValue::Bool(true),
     });
     drive_window_pointer(&mut world, [10.0, 10.0], &[]);
     route_frame(&mut world);
@@ -438,9 +438,9 @@ html, body { margin: 0; padding: 0; width: 200px; height: 100px; position: relat
 
     // Click to focus #field -> settles UITextInput context on frame end
     queue.lock().unwrap().push(QueuedInputEvent {
-        device_id: DeviceId(0),
+        device_id: InputDeviceId(0),
         control_path: "Keyboard/KeyF".into(),
-        value: ActionValue::Bool(false),
+        value: InputValue::Bool(false),
     });
     drive_window_pointer(&mut world, [20.0, 65.0], &["LeftButton"]);
     route_frame(&mut world);
@@ -449,9 +449,9 @@ html, body { margin: 0; padding: 0; width: 200px; height: 100px; position: relat
 
     // 2. While #field has focus: KeyF + committed "f" go ONLY to field, NOT gameplay Dash!
     queue.lock().unwrap().push(QueuedInputEvent {
-        device_id: DeviceId(0),
+        device_id: InputDeviceId(0),
         control_path: "Keyboard/KeyF".into(),
-        value: ActionValue::Bool(true),
+        value: InputValue::Bool(true),
     });
     drive_window_pointer(&mut world, [20.0, 65.0], &[]);
     window_keys(&mut world, PRIMARY_WINDOW_ID, &["KeyF"]);
@@ -467,9 +467,9 @@ html, body { margin: 0; padding: 0; width: 200px; height: 100px; position: relat
 
     // Click away from #field -> releases UITextInput claim; Dash works again!
     queue.lock().unwrap().push(QueuedInputEvent {
-        device_id: DeviceId(0),
+        device_id: InputDeviceId(0),
         control_path: "Keyboard/KeyF".into(),
-        value: ActionValue::Bool(false),
+        value: InputValue::Bool(false),
     });
     drive_window_pointer(&mut world, [10.0, 10.0], &["LeftButton"]);
     route_frame(&mut world);
@@ -477,9 +477,9 @@ html, body { margin: 0; padding: 0; width: 200px; height: 100px; position: relat
     route_frame(&mut world);
 
     queue.lock().unwrap().push(QueuedInputEvent {
-        device_id: DeviceId(0),
+        device_id: InputDeviceId(0),
         control_path: "Keyboard/KeyF".into(),
-        value: ActionValue::Bool(true),
+        value: InputValue::Bool(true),
     });
     drive_window_pointer(&mut world, [10.0, 10.0], &[]);
     window_keys(&mut world, PRIMARY_WINDOW_ID, &["KeyF"]);

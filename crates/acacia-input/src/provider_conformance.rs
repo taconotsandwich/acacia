@@ -1,28 +1,28 @@
 use std::collections::{HashMap, HashSet};
 
 use crate::mapping::ActionMapSet;
-use crate::types::{ActionValue, ActionValueType, ControlBindingKind, custom_value_type_id};
+use crate::types::{InputControlBindingKind, InputValue, InputValueKind, custom_value_type_id};
 
-use crate::control_path::{ControlPathInterner, DeviceId};
-use crate::provider::{ControlInfo, DeviceInfo, InputProvider, RawInputEvent};
+use crate::control_path::{ControlPathInterner, InputDeviceId};
+use crate::provider::{ControlInfo, InputDeviceDescription, InputProvider, RawInputEvent};
 
 #[derive(Clone)]
 pub struct ExpectedControl {
     pub name: &'static str,
-    pub binding_kind: ControlBindingKind,
-    pub value_type: ActionValueType,
+    pub binding_kind: InputControlBindingKind,
+    pub value_type: InputValueKind,
 }
 
 impl ExpectedControl {
-    pub fn new(name: &'static str, binding_kind: ControlBindingKind) -> Self {
+    pub fn new(name: &'static str, binding_kind: InputControlBindingKind) -> Self {
         Self {
             name,
             binding_kind,
-            value_type: ActionValueType::from_binding_kind(binding_kind),
+            value_type: InputValueKind::from_binding_kind(binding_kind),
         }
     }
 
-    pub fn typed(name: &'static str, binding_kind: ControlBindingKind, value_type: ActionValueType) -> Self {
+    pub fn typed(name: &'static str, binding_kind: InputControlBindingKind, value_type: InputValueKind) -> Self {
         Self {
             name,
             binding_kind,
@@ -32,7 +32,7 @@ impl ExpectedControl {
 }
 
 pub struct ExpectedDevice {
-    pub id: DeviceId,
+    pub id: InputDeviceId,
     pub layout: &'static str,
     pub controls: Vec<ExpectedControl>,
 }
@@ -56,7 +56,7 @@ pub fn assert_provider_descriptors(
 }
 
 pub fn descriptor_errors(
-    devices: &[DeviceInfo],
+    devices: &[InputDeviceDescription],
     expected_devices: &[ExpectedDevice],
     expected_schemes: &[ExpectedScheme],
 ) -> Vec<String> {
@@ -159,7 +159,7 @@ pub fn descriptor_errors(
 /// Checks `events` against `devices`; `controls` is the interner the
 /// provider was polled with.
 pub fn assert_events_match_descriptors(
-    devices: &[DeviceInfo],
+    devices: &[InputDeviceDescription],
     events: &[RawInputEvent],
     controls: &ControlPathInterner,
     action_maps: Option<&ActionMapSet>,
@@ -173,7 +173,7 @@ pub fn assert_events_match_descriptors(
 }
 
 pub fn event_errors(
-    devices: &[DeviceInfo],
+    devices: &[InputDeviceDescription],
     events: &[RawInputEvent],
     controls: &ControlPathInterner,
     action_maps: Option<&ActionMapSet>,
@@ -214,18 +214,18 @@ pub fn event_errors(
     errors
 }
 
-fn value_matches_type(expected: &ActionValueType, value: &ActionValue, action_maps: Option<&ActionMapSet>) -> bool {
+fn value_matches_type(expected: &InputValueKind, value: &InputValue, action_maps: Option<&ActionMapSet>) -> bool {
     match (expected, value) {
-        (ActionValueType::None, ActionValue::None) => true,
-        (ActionValueType::Button, ActionValue::Bool(_)) => true,
-        (ActionValueType::Axis, ActionValue::Axis(_)) => true,
-        (ActionValueType::Vector2, ActionValue::Vector2(_)) => true,
-        (ActionValueType::Vector3, ActionValue::Vector3(_)) => true,
-        (ActionValueType::Quaternion, ActionValue::Quaternion(_)) => true,
-        (ActionValueType::Pose, ActionValue::Pose { .. }) => true,
+        (InputValueKind::None, InputValue::None) => true,
+        (InputValueKind::Button, InputValue::Bool(_)) => true,
+        (InputValueKind::Axis, InputValue::Axis(_)) => true,
+        (InputValueKind::Vector2, InputValue::Vector2(_)) => true,
+        (InputValueKind::Vector3, InputValue::Vector3(_)) => true,
+        (InputValueKind::Quaternion, InputValue::Quaternion(_)) => true,
+        (InputValueKind::Pose, InputValue::Pose { .. }) => true,
         (
-            ActionValueType::Custom(name),
-            ActionValue::Custom {
+            InputValueKind::Custom(name),
+            InputValue::Custom {
                 type_id,
                 schema_hash,
                 bytes,

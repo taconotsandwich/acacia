@@ -9,7 +9,7 @@ use acacia_light3d::AtmosphereLight;
 use acacia_material::{AcaciaSubsurfaceFeature, DiffusionProfile, MaterialStore, PbrMaterial};
 use acacia_mesh::primitives::cube_mesh;
 use acacia_render::{AcaciaRenderPipeline, RenderingPath};
-use acacia_render3d::{Camera3D, MaterialId, MeshFilter, MeshRenderer, Projection};
+use acacia_render3d::{Camera3D, MaterialId, MeshFilter, MeshRenderer, ProjectionType};
 use acacia_shader::ShaderLibrary;
 use glam::Vec3;
 
@@ -62,7 +62,7 @@ fn setup(app: &mut App, distance: f32, kind: Kind) {
         .filter(|&e| app.world.get_component::<Camera3D>(e).is_some())
         .collect();
     assert_eq!(cameras.len(), 1);
-    app.world.get_component_mut::<Camera3D>(cameras[0]).unwrap().projection = Projection::Orthographic {
+    app.world.get_component_mut::<Camera3D>(cameras[0]).unwrap().projection = ProjectionType::Orthographic {
         left: -1.0,
         right: 1.0,
         bottom: -1.0,

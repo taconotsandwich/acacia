@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 use thiserror::Error;
 use uuid::Uuid;
 
-use crate::clip_source::ClipSource;
+use crate::clip_source::AnimationClipSource;
 use crate::graph::node::*;
 use crate::graph::parameter::ParameterLayout;
 use crate::pose::BoneMask;
@@ -40,7 +40,7 @@ pub struct AnimationSlotId(pub u32);
 pub struct AnimationParameterDescriptor {
     pub id: AnimationParameterId,
     pub name: String,
-    pub kind: ParameterKind,
+    pub kind: AnimationParameterKind,
     pub default_value: Value,
 }
 
@@ -49,7 +49,7 @@ impl AnimationParameterDescriptor {
         Self {
             id,
             name: name.into(),
-            kind: ParameterKind::Float,
+            kind: AnimationParameterKind::Float,
             default_value: Value::from_f32(value),
         }
     }
@@ -58,7 +58,7 @@ impl AnimationParameterDescriptor {
         Self {
             id,
             name: name.into(),
-            kind: ParameterKind::Bool,
+            kind: AnimationParameterKind::Bool,
             default_value: Value::Bool(value),
         }
     }
@@ -67,7 +67,7 @@ impl AnimationParameterDescriptor {
         Self {
             id,
             name: name.into(),
-            kind: ParameterKind::Int,
+            kind: AnimationParameterKind::Int,
             default_value: Value::Int(i64::from(value)),
         }
     }
@@ -76,7 +76,7 @@ impl AnimationParameterDescriptor {
         Self {
             id,
             name: name.into(),
-            kind: ParameterKind::Trigger,
+            kind: AnimationParameterKind::Trigger,
             default_value: Value::Bool(false),
         }
     }
@@ -85,7 +85,7 @@ impl AnimationParameterDescriptor {
         Self {
             id,
             name: name.into(),
-            kind: ParameterKind::Vec3,
+            kind: AnimationParameterKind::Vec3,
             default_value: Value::Vec3(value),
         }
     }
@@ -119,7 +119,7 @@ pub struct AnimationNodeSource {
 pub enum AnimationNodeDescriptor {
     Clip {
         id: AnimationNodeId,
-        clip: ClipSource,
+        clip: AnimationClipSource,
         speed_parameter: Option<AnimationParameterId>,
     },
     RestPose {
@@ -177,34 +177,34 @@ pub enum AnimationNodeDescriptor {
     IKTwoBone {
         id: AnimationNodeId,
         input: AnimationNodeId,
-        config: AnimationTwoBoneIKDescriptor,
+        config: AnimationIKTwoBoneNodeDescriptor,
     },
     IKChain {
         id: AnimationNodeId,
         input: AnimationNodeId,
-        config: AnimationChainIKDescriptor,
+        config: AnimationIKChainNodeDescriptor,
     },
     LookAt {
         id: AnimationNodeId,
         input: AnimationNodeId,
-        config: AnimationLookAtDescriptor,
+        config: AnimationLookAtNodeDescriptor,
     },
     FootPlacement {
         id: AnimationNodeId,
         input: AnimationNodeId,
-        config: FootPlacementConfig,
+        config: AnimationFootPlacementSettings,
     },
     FullBodyIK {
         id: AnimationNodeId,
         input: AnimationNodeId,
-        effectors: Vec<AnimationFBIKEffectorDescriptor>,
-        bone_settings: Vec<FBIKBoneSetting>,
-        solver: FBIKSolverSettings,
+        effectors: Vec<AnimationFullBodyIKEffectorDescriptor>,
+        bone_settings: Vec<AnimationFullBodyIKBoneSetting>,
+        solver: AnimationFullBodyIKSolverSettings,
     },
     MotionMatch {
         id: AnimationNodeId,
         database_id: AssetId,
-        config: AnimationMotionMatchDescriptor,
+        config: AnimationMotionMatchNodeDescriptor,
     },
     MontageSlot {
         id: AnimationNodeId,
@@ -265,13 +265,13 @@ impl AnimationNodeDescriptor {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct AnimationBlendSpace1DEntry {
     pub position: f32,
-    pub clip: ClipSource,
+    pub clip: AnimationClipSource,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct AnimationBlendSpace2DEntry {
     pub position: [f32; 2],
-    pub clip: ClipSource,
+    pub clip: AnimationClipSource,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -282,7 +282,7 @@ pub struct AnimationStateDescriptor {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct AnimationTwoBoneIKDescriptor {
+pub struct AnimationIKTwoBoneNodeDescriptor {
     pub root_bone: u16,
     pub mid_bone: u16,
     pub tip_bone: u16,
@@ -292,7 +292,7 @@ pub struct AnimationTwoBoneIKDescriptor {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct AnimationChainIKDescriptor {
+pub struct AnimationIKChainNodeDescriptor {
     pub bone_chain: Vec<u16>,
     pub target_parameter: AnimationParameterId,
     pub pole_parameter: Option<AnimationParameterId>,
@@ -304,7 +304,7 @@ pub struct AnimationChainIKDescriptor {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct AnimationLookAtDescriptor {
+pub struct AnimationLookAtNodeDescriptor {
     pub bone_chain: Vec<u16>,
     pub chain_weights: Vec<f32>,
     pub target_parameter: AnimationParameterId,
@@ -314,7 +314,7 @@ pub struct AnimationLookAtDescriptor {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct AnimationMotionMatchDescriptor {
+pub struct AnimationMotionMatchNodeDescriptor {
     pub pose_weight: f32,
     pub trajectory_weight: f32,
     pub query_rate: u8,
@@ -327,7 +327,7 @@ pub struct AnimationMotionMatchDescriptor {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct AnimationFBIKEffectorDescriptor {
+pub struct AnimationFullBodyIKEffectorDescriptor {
     pub bone_index: u16,
     pub target_position_parameter: AnimationParameterId,
     pub target_rotation_parameter: AnimationParameterId,
@@ -338,7 +338,7 @@ pub struct AnimationFBIKEffectorDescriptor {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-pub enum ParameterKind {
+pub enum AnimationParameterKind {
     Float,
     Bool,
     Int,
@@ -348,7 +348,7 @@ pub enum ParameterKind {
 
 #[derive(Debug, Clone, Copy)]
 struct ParameterBinding {
-    kind: ParameterKind,
+    kind: AnimationParameterKind,
     index: u16,
 }
 
@@ -377,11 +377,11 @@ pub enum DescriptorCompileError {
     #[error("animation parameter {id} has kind {actual:?}, expected {expected:?}")]
     ParameterKindMismatch {
         id: u32,
-        expected: ParameterKind,
-        actual: ParameterKind,
+        expected: AnimationParameterKind,
+        actual: AnimationParameterKind,
     },
     #[error("animation parameter {id} has invalid default value for kind {kind:?}")]
-    InvalidParameterDefault { id: u32, kind: ParameterKind },
+    InvalidParameterDefault { id: u32, kind: AnimationParameterKind },
     #[error("cycle detected in animation graph descriptor")]
     CycleDetected,
     #[error("node {node} has invalid input: {reason}")]

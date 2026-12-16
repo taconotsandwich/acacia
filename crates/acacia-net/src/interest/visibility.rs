@@ -1,11 +1,11 @@
-//! Per-entity network relevancy policy.
+//! Per-entity network visibility policy.
 //!
-//! `NetworkRelevancy` is attached (via the rules table or per-entity override)
+//! `NetworkVisibility` is attached (via the rules table or per-entity override)
 //! to declare *which clients should receive updates* for a given entity.
 //!
-//! # Default distance-based relevancy
+//! # Spatial distance-based visibility
 //!
-//! When `NetworkRelevancy::Default` is used, the interest tracker checks the
+//! When `NetworkVisibility::Spatial` is used, the interest tracker checks the
 //! entity's position against each client's view origin (via the spatial grid)
 //! and applies the configured `interest_radius`.
 //!
@@ -37,28 +37,28 @@ use acacia_ecs::World;
 
 use crate::core::net::ConnectionId;
 
-pub type RelevancyPredicate = Arc<dyn Fn(&World, Entity, ConnectionId) -> bool + Send + Sync>;
+pub type VisibilityPredicate = Arc<dyn Fn(&World, Entity, ConnectionId) -> bool + Send + Sync>;
 
 /// Identifies a team. Opaque `u32` newtype; game code assigns the values.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct TeamId(pub u32);
 
-/// Per-entity network relevancy policy.
+/// Per-entity network visibility policy.
 ///
-/// Entities carry at most one `NetworkRelevancy` value (stored in the
+/// Entities carry at most one `NetworkVisibility` value (stored in the
 /// [`RelevancyRules`] table, or directly via
 /// [`RelevancyRules::set_entity_override`]). The absence of a rule implies
-/// `NetworkRelevancy::Default`.
+/// `NetworkVisibility::Spatial`.
 ///
 /// The `Custom` variant holds an `Arc<dyn Fn>` so it is cheap to clone into
 /// the rules table and share across threads.
-pub enum NetworkRelevancy {
+pub enum NetworkVisibility {
     /// Spatial distance: entity is relevant when it falls within the client's
     /// `interest_radius` (see [`InterestConfig`]).
-    Default,
+    Spatial,
 
     /// Always replicated to every client, regardless of distance.
-    AlwaysRelevant,
+    Always,
 
     /// Only the owning connection receives this entity.
     ///
@@ -77,14 +77,14 @@ pub enum NetworkRelevancy {
     /// LateUpdate system).
     ///
     /// `Arc<dyn Fn>` is non-negotiable.
-    Custom(RelevancyPredicate),
+    Custom(VisibilityPredicate),
 }
 
-impl Clone for NetworkRelevancy {
+impl Clone for NetworkVisibility {
     fn clone(&self) -> Self {
         match self {
-            Self::Default => Self::Default,
-            Self::AlwaysRelevant => Self::AlwaysRelevant,
+            Self::Spatial => Self::Spatial,
+            Self::Always => Self::Always,
             Self::OwnerOnly => Self::OwnerOnly,
             Self::TeamOnly(t) => Self::TeamOnly(*t),
             Self::Custom(f) => Self::Custom(f.clone()),
@@ -92,14 +92,14 @@ impl Clone for NetworkRelevancy {
     }
 }
 
-impl std::fmt::Debug for NetworkRelevancy {
+impl std::fmt::Debug for NetworkVisibility {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::Default => write!(f, "NetworkRelevancy::Default"),
-            Self::AlwaysRelevant => write!(f, "NetworkRelevancy::AlwaysRelevant"),
-            Self::OwnerOnly => write!(f, "NetworkRelevancy::OwnerOnly"),
-            Self::TeamOnly(t) => write!(f, "NetworkRelevancy::TeamOnly({:?})", t),
-            Self::Custom(_) => write!(f, "NetworkRelevancy::Custom(<fn>)"),
+            Self::Spatial => write!(f, "NetworkVisibility::Spatial"),
+            Self::Always => write!(f, "NetworkVisibility::Always"),
+            Self::OwnerOnly => write!(f, "NetworkVisibility::OwnerOnly"),
+            Self::TeamOnly(t) => write!(f, "NetworkVisibility::TeamOnly({:?})", t),
+            Self::Custom(_) => write!(f, "NetworkVisibility::Custom(<fn>)"),
         }
     }
 }

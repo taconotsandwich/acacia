@@ -73,8 +73,8 @@ fn cursor_ownership_arbitrates_script_ui_auto_ui_explicit_and_modal() {
 fn ui_screen_claims_sync_context_stack_and_prompts_resolve_across_providers() {
     use acacia_app::SettingsProvider;
     use acacia_core::AssetId;
-    use acacia_input_core::control_path::DeviceId;
-    use acacia_input_core::provider::{DeviceInfo, InputProvider, MockProvider};
+    use acacia_input_core::control_path::InputDeviceId;
+    use acacia_input_core::provider::{InputDeviceDescription, InputProvider, MockProvider};
     use acacia_ui_api::input_port::{UIInputDeviceKind, UIInputPort, UIScreenContextClaim, UIWindowReport};
 
     struct PadPromptProvider {
@@ -92,17 +92,17 @@ fn ui_screen_claims_sync_context_stack_and_prompts_resolve_across_providers() {
         ) {
             self.inner.poll(events, text_events, controls);
         }
-        fn devices(&self) -> &[DeviceInfo] {
+        fn devices(&self) -> &[InputDeviceDescription] {
             self.inner.devices()
         }
-        fn display_name(&self, _device_id: DeviceId, control: &str) -> Option<std::borrow::Cow<'_, str>> {
+        fn display_name(&self, _device_id: InputDeviceId, control: &str) -> Option<std::borrow::Cow<'_, str>> {
             (control == "Gamepad/South").then_some(std::borrow::Cow::Borrowed(self.south_label))
         }
-        fn glyph(&self, _device_id: DeviceId, control: &str) -> Option<AssetId> {
+        fn glyph(&self, _device_id: InputDeviceId, control: &str) -> Option<AssetId> {
             (control == "Gamepad/South").then_some(self.south_glyph)
         }
-        fn set_haptics(&mut self, _: DeviceId, _: f32, _: f32, _: f32) {}
-        fn stop_haptics(&mut self, _: DeviceId) {}
+        fn set_haptics(&mut self, _: InputDeviceId, _: f32, _: f32, _: f32) {}
+        fn stop_haptics(&mut self, _: InputDeviceId) {}
     }
 
     let project = r#"
@@ -153,8 +153,8 @@ path = "Keyboard/Enter"
     let ps_glyph = AssetId::new();
     input.set_provider(Box::new(MockProvider::with_keyboard_and_mouse()));
     input.add_provider(Box::new(PadPromptProvider {
-        inner: MockProvider::with_devices(vec![DeviceInfo {
-            id: DeviceId(51),
+        inner: MockProvider::with_devices(vec![InputDeviceDescription {
+            id: InputDeviceId(51),
             layout: "Gamepad".into(),
             name: "Xbox Controller".to_owned(),
             platform_user: None,
@@ -164,8 +164,8 @@ path = "Keyboard/Enter"
         south_glyph: xbox_glyph,
     }));
     input.add_provider(Box::new(PadPromptProvider {
-        inner: MockProvider::with_devices(vec![DeviceInfo {
-            id: DeviceId(52),
+        inner: MockProvider::with_devices(vec![InputDeviceDescription {
+            id: InputDeviceId(52),
             layout: "Gamepad".into(),
             name: "DualSense Controller".to_owned(),
             platform_user: None,

@@ -24,7 +24,7 @@ use acacia_render2d::{AcaciaSpritesFeature, Camera2D, TextureAtlas};
 use acacia_rhi::{BufferDataLayout, Extent3d, Origin3d, TextureAspect, TextureFormat};
 use acacia_shader_test_support::{SIZE, loaded, texture};
 use acacia_tilemap::{
-    Projection, TileAnimationFrame, TileCell2D, TileDef2D, TileRange, Tilemap2D, TilemapPreparedFrame, Tileset2D,
+    TileAnimationFrame, TileCell2D, TileDef2D, TileRange, Tilemap2D, TilemapPreparedFrame, TilemapProjection, Tileset2D,
 };
 use glam::{IVec2, UVec2, Vec2};
 
@@ -66,17 +66,17 @@ fn decode(pixel: &[u8]) -> Result<Option<u32>, [u8; 4]> {
 
 #[derive(Clone, Copy)]
 struct Layout {
-    projection: Projection,
+    projection: TilemapProjection,
     /// Cell size in pixels, and in world units at one pixel per unit.
     cell: UVec2,
 }
 
 const ORTHOGONAL: Layout = Layout {
-    projection: Projection::Orthogonal,
+    projection: TilemapProjection::Orthogonal,
     cell: UVec2::new(4, 4),
 };
 const ISOMETRIC: Layout = Layout {
-    projection: Projection::Isometric,
+    projection: TilemapProjection::Isometric,
     cell: UVec2::new(4, 2),
 };
 /// Every tile draws one whole block, centred on its cell.
@@ -117,7 +117,7 @@ fn cpu_packed_quads(tilemap: &Tilemap2D, layout: Layout, origin: Vec2, range: Ti
     let mut cells: Vec<(u32, u32)> = (range.min_y..range.max_y)
         .flat_map(|gy| (range.min_x..range.max_x).map(move |gx| (gx, gy)))
         .collect();
-    if layout.projection == Projection::Isometric {
+    if layout.projection == TilemapProjection::Isometric {
         cells.sort_by_key(|&(gx, gy)| (gx + gy, gy, gx));
     }
     let cell = layout.cell.as_vec2();
@@ -127,8 +127,8 @@ fn cpu_packed_quads(tilemap: &Tilemap2D, layout: Layout, origin: Vec2, range: Ti
             let tile = tilemap.tiles()[(gy * width + gx) as usize].tile_id()?;
             let (x, y) = (gx as f32, gy as f32);
             let centre = match layout.projection {
-                Projection::Orthogonal => origin + (Vec2::new(x, y) + 0.5) * cell,
-                Projection::Isometric => origin + Vec2::new(x - y, -(x + y)) * cell * 0.5,
+                TilemapProjection::Orthogonal => origin + (Vec2::new(x, y) + 0.5) * cell,
+                TilemapProjection::Isometric => origin + Vec2::new(x - y, -(x + y)) * cell * 0.5,
             };
             Some(Quad {
                 min: centre - QUAD * 0.5,
@@ -150,7 +150,7 @@ struct Scene {
 }
 
 /// Spawn a patterned tilemap over `bounds` at the world origin.
-fn spawn_tilemap(app: &mut App, tileset: &Handle<Tileset2D>, projection: Projection, bounds: RectInt) -> Entity {
+fn spawn_tilemap(app: &mut App, tileset: &Handle<Tileset2D>, projection: TilemapProjection, bounds: RectInt) -> Entity {
     let tilemap = Tilemap2D::with_tiles(
         tileset.clone(),
         Handle::new(AssetId::new()),

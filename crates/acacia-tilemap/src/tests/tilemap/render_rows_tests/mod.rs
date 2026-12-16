@@ -50,7 +50,7 @@ fn metadata_changes_leave_the_cells_clean() {
     let mut map = tilemap(rect(0, 0, 4, 4));
     let observed = map.revision();
 
-    map.set_projection(Projection::Isometric);
+    map.set_projection(TilemapProjection::Isometric);
     map.set_tileset(Handle::<Tileset2D>::new(AssetId::new()));
     map.set_tile_data(Handle::<TileData2D>::new(AssetId::new()));
 
@@ -90,7 +90,7 @@ fn edits_keep_the_row_history_and_clones_start_their_own() {
 
     map.set_tile(IVec2::new(1, 1), TileCell2D::new(1)).unwrap();
     map.set_tile(IVec2::new(4, 4), TileCell2D::new(2)).unwrap();
-    map.set_projection(Projection::Isometric);
+    map.set_projection(TilemapProjection::Isometric);
     assert_eq!(map.render_history(), history);
 
     let clone = map.clone();

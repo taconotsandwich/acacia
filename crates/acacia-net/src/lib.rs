@@ -124,16 +124,16 @@ pub use crate::core::join_ticket::{
 pub use crate::core::limits::MAX_APPLICATION_PAYLOAD_BYTES;
 pub use crate::core::message::{MessageTypeId, NetInbox, NetIncoming, NetMessage};
 pub use crate::core::net::{
-    ConnectionId, NetEvent, NetStats, NetworkSession, SessionGeneration, SessionRole, SessionState, SessionStatus,
+    ConnectionId, NetEvent, NetSession, NetStats, SessionGeneration, SessionRole, SessionState, SessionStatus,
 };
 pub use crate::core::plugin::NetPlugin;
 pub use crate::core::sender::Sender;
 pub use crate::core::transport::TransportConfig;
 #[cfg(any(feature = "quic", feature = "websocket"))]
-pub use crate::core::transport::listeners::{ServerListener, ServerListeners};
+pub use crate::core::transport::listeners::{NetworkListener, ServerListeners};
 #[cfg(feature = "quic")]
 pub use crate::core::transport::quic::{
-    QuicClientTrust, QuicConfigError, QuicEndpointConfig, QuicLocalDevelopmentIdentity, QuicServerIdentity,
+    NetworkServerIdentity, QuicClientTrust, QuicConfigError, QuicEndpointConfig, QuicLocalDevelopmentIdentity,
 };
 pub use crate::plugins::AllPlugins;
 

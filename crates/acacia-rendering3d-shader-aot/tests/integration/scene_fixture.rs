@@ -7,7 +7,7 @@ use acacia_material::{LitPlugin, PbrPlugin, UnlitPlugin};
 use acacia_render::{
     AcaciaRenderPipeline, CameraClearMode, FrameTarget, FrameTargetDescriptor, RenderTargetSettings, ScreenSize,
 };
-use acacia_render3d::{Camera3D, Projection, RenderPlugin3D};
+use acacia_render3d::{Camera3D, ProjectionType, RenderPlugin3D};
 use acacia_rhi::TextureUsages;
 use acacia_shader::ShaderVariantCache;
 use acacia_shader_groups::{CrateRegistry, ShaderRegistry};
@@ -122,7 +122,7 @@ pub(crate) fn composed_mixed_app(
 
 pub(crate) fn look_orthographically(app: &mut App, camera3d: Entity) {
     let half = 32.0;
-    app.world.get_component_mut::<Camera3D>(camera3d).unwrap().projection = Projection::Orthographic {
+    app.world.get_component_mut::<Camera3D>(camera3d).unwrap().projection = ProjectionType::Orthographic {
         left: -half,
         right: half,
         bottom: -half,

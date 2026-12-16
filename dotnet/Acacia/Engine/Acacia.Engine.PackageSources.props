@@ -1210,7 +1210,7 @@
     <Compile Include="Rendering/GpuReadbackRequest.cs" />
     <Compile Include="Rendering/ComputeBuffer.cs" />
     <Compile Include="Rendering/ComputeBufferType.cs" />
-    <Compile Include="Rendering/ComputeShaderAsset.cs" />
+    <Compile Include="Rendering/ShaderAsset.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_ENVIRONMENT3D;'))))">
     <Compile Include="Environments/Atmosphere.cs" />
@@ -1500,7 +1500,7 @@
     <Compile Include="Networking/NetworkInterest.cs" />
     <Compile Include="Networking/NetworkVisibility.cs" />
     <Compile Include="Networking/ChannelKind.cs" />
-    <Compile Include="Networking/ClientId.cs" />
+    <Compile Include="Networking/ConnectionId.cs" />
     <Compile Include="Networking/DisconnectReason.cs" />
     <Compile Include="Networking/INetMessage.cs" />
     <Compile Include="Networking/NetError.cs" />

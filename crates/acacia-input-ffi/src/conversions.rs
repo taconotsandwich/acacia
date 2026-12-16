@@ -35,7 +35,7 @@ pub struct FfiActionValueParts {
     pub payload_len: i32,
 }
 
-pub fn action_value_to_ffi_parts(value: &acacia_input::ActionValue) -> FfiActionValueParts {
+pub fn action_value_to_ffi_parts(value: &acacia_input::InputValue) -> FfiActionValueParts {
     let parts = value.ffi_parts();
     FfiActionValueParts {
         value_type: parts.value_type,
@@ -48,7 +48,7 @@ pub fn action_value_to_ffi_parts(value: &acacia_input::ActionValue) -> FfiAction
 }
 
 #[cfg(feature = "input-maps")]
-pub fn intent_to_ffi_entry(i: &acacia_input::ActionIntent) -> FfiIntentEntry {
+pub fn intent_to_ffi_entry(i: &acacia_input::InputIntent) -> FfiIntentEntry {
     let value = action_value_to_ffi_parts(&i.value);
     FfiIntentEntry {
         action_id: i.action_id.0,
@@ -75,7 +75,7 @@ pub fn intent_to_ffi_entry(i: &acacia_input::ActionIntent) -> FfiIntentEntry {
 }
 
 #[cfg(feature = "input-maps")]
-pub fn intent_to_ffi_event(i: &acacia_input::ActionIntent) -> FfiActionEvent {
+pub fn intent_to_ffi_event(i: &acacia_input::InputIntent) -> FfiActionEvent {
     let value = action_value_to_ffi_parts(&i.value);
     FfiActionEvent {
         action_id: i.action_id.0,

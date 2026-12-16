@@ -16,8 +16,8 @@ fn registry_skips_device_refresh_when_descriptors_are_unchanged() {
 
 #[derive(Debug, PartialEq)]
 enum HapticsCall {
-    Start(DeviceId, f32, f32, f32),
-    Stop(DeviceId),
+    Start(InputDeviceId, f32, f32, f32),
+    Stop(InputDeviceId),
 }
 
 struct RumbleProvider {
@@ -34,16 +34,16 @@ impl InputProvider for RumbleProvider {
     ) {
         self.inner.poll(events, text, controls);
     }
-    fn devices(&self) -> &[DeviceInfo] {
+    fn devices(&self) -> &[InputDeviceDescription] {
         self.inner.devices()
     }
-    fn set_haptics(&mut self, device: DeviceId, low: f32, high: f32, duration: f32) {
+    fn set_haptics(&mut self, device: InputDeviceId, low: f32, high: f32, duration: f32) {
         self.calls
             .lock()
             .unwrap()
             .push(HapticsCall::Start(device, low, high, duration));
     }
-    fn stop_haptics(&mut self, device: DeviceId) {
+    fn stop_haptics(&mut self, device: InputDeviceId) {
         self.calls.lock().unwrap().push(HapticsCall::Stop(device));
     }
 }
@@ -53,9 +53,9 @@ fn haptics_are_routed_only_to_the_provider_that_owns_the_pad() {
     let mut registry = InputProviderRegistry::new();
     let first = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
     let second = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
-    for (id, calls) in [(DeviceId(10), first.clone()), (DeviceId(20), second.clone())] {
+    for (id, calls) in [(InputDeviceId(10), first.clone()), (InputDeviceId(20), second.clone())] {
         registry.add(Box::new(RumbleProvider {
-            inner: MockProvider::with_devices(vec![DeviceInfo {
+            inner: MockProvider::with_devices(vec![InputDeviceDescription {
                 id,
                 layout: "Gamepad".into(),
                 name: "Test pad".to_string(),
@@ -65,16 +65,16 @@ fn haptics_are_routed_only_to_the_provider_that_owns_the_pad() {
             calls,
         }));
     }
-    registry.set_haptics(DeviceId(20), 0.25, 0.75, 0.5);
-    registry.stop_haptics(DeviceId(20));
-    registry.set_haptics(DeviceId(99), 1.0, 1.0, 1.0);
-    registry.stop_haptics(DeviceId(99));
+    registry.set_haptics(InputDeviceId(20), 0.25, 0.75, 0.5);
+    registry.stop_haptics(InputDeviceId(20));
+    registry.set_haptics(InputDeviceId(99), 1.0, 1.0, 1.0);
+    registry.stop_haptics(InputDeviceId(99));
     assert!(first.lock().unwrap().is_empty());
     assert_eq!(
         *second.lock().unwrap(),
         [
-            HapticsCall::Start(DeviceId(20), 0.25, 0.75, 0.5),
-            HapticsCall::Stop(DeviceId(20))
+            HapticsCall::Start(InputDeviceId(20), 0.25, 0.75, 0.5),
+            HapticsCall::Stop(InputDeviceId(20))
         ]
     );
 }
@@ -95,29 +95,32 @@ impl InputProvider for LabelledPadProvider {
     ) {
         self.inner.poll(events, text, controls);
     }
-    fn devices(&self) -> &[DeviceInfo] {
+    fn devices(&self) -> &[InputDeviceDescription] {
         self.inner.devices()
     }
-    fn display_name(&self, _device: DeviceId, control: &str) -> Option<Cow<'_, str>> {
+    fn display_name(&self, _device: InputDeviceId, control: &str) -> Option<Cow<'_, str>> {
         (control == "Gamepad/South").then_some(Cow::Borrowed(self.south))
     }
-    fn glyph(&self, _device: DeviceId, control: &str) -> Option<AssetId> {
+    fn glyph(&self, _device: InputDeviceId, control: &str) -> Option<AssetId> {
         (control == "Gamepad/South").then_some(self.glyph)
     }
-    fn usage_control(&self, _device: DeviceId, usage: &str) -> Option<&str> {
+    fn usage_control(&self, _device: InputDeviceId, usage: &str) -> Option<&str> {
         (usage == "Submit").then_some("Gamepad/East")
     }
-    fn set_haptics(&mut self, _device: DeviceId, _low: f32, _high: f32, _duration: f32) {}
-    fn stop_haptics(&mut self, _device: DeviceId) {}
+    fn set_haptics(&mut self, _device: InputDeviceId, _low: f32, _high: f32, _duration: f32) {}
+    fn stop_haptics(&mut self, _device: InputDeviceId) {}
 }
 
 #[test]
 fn display_names_glyphs_and_usage_moves_come_from_the_owning_provider() {
     let mut registry = InputProviderRegistry::new();
     let glyphs = [AssetId::new(), AssetId::new()];
-    for (id, south, glyph) in [(DeviceId(10), "Cross", glyphs[0]), (DeviceId(20), "A", glyphs[1])] {
+    for (id, south, glyph) in [
+        (InputDeviceId(10), "Cross", glyphs[0]),
+        (InputDeviceId(20), "A", glyphs[1]),
+    ] {
         registry.add(Box::new(LabelledPadProvider {
-            inner: MockProvider::with_devices(vec![DeviceInfo {
+            inner: MockProvider::with_devices(vec![InputDeviceDescription {
                 id,
                 layout: "Gamepad".into(),
                 name: "Test pad".to_string(),
@@ -130,22 +133,29 @@ fn display_names_glyphs_and_usage_moves_come_from_the_owning_provider() {
     }
     registry.add(Box::new(MockProvider::with_keyboard_and_mouse()));
 
-    let name = |device, control| registry.display_name(DeviceId(device), control).map(Cow::into_owned);
+    let name = |device, control| {
+        registry
+            .display_name(InputDeviceId(device), control)
+            .map(Cow::into_owned)
+    };
     assert_eq!(name(10, "Gamepad/South").as_deref(), Some("Cross"));
     assert_eq!(name(20, "Gamepad/South").as_deref(), Some("A"));
     assert_eq!(name(20, "Gamepad/East"), None);
     assert_eq!(name(0, "Keyboard/KeyW"), None, "the mock names nothing");
     assert_eq!(name(99, "Gamepad/South"), None, "no provider owns 99");
-    assert_eq!(registry.glyph(DeviceId(20), "Gamepad/South"), Some(glyphs[1]));
-    assert_eq!(registry.glyph(DeviceId(0), "Keyboard/KeyW"), None);
-    assert_eq!(registry.usage_control(DeviceId(10), "Submit"), Some("Gamepad/East"));
-    assert_eq!(registry.usage_control(DeviceId(0), "Submit"), None);
+    assert_eq!(registry.glyph(InputDeviceId(20), "Gamepad/South"), Some(glyphs[1]));
+    assert_eq!(registry.glyph(InputDeviceId(0), "Keyboard/KeyW"), None);
+    assert_eq!(
+        registry.usage_control(InputDeviceId(10), "Submit"),
+        Some("Gamepad/East")
+    );
+    assert_eq!(registry.usage_control(InputDeviceId(0), "Submit"), None);
 }
 
 #[test]
 fn replace_with_control_refresh_and_binding_panel_routing() {
     struct MutablePanelProvider {
-        devices: Vec<DeviceInfo>,
+        devices: Vec<InputDeviceDescription>,
         panel_opened: std::sync::Arc<std::sync::atomic::AtomicBool>,
         mutate_on_poll: bool,
     }
@@ -157,15 +167,15 @@ fn replace_with_control_refresh_and_binding_panel_routing() {
             _controls: &mut ControlPathInterner,
         ) {
             if self.mutate_on_poll {
-                self.devices[0].controls[0].value_type = ActionValueType::Axis;
+                self.devices[0].controls[0].value_type = InputValueKind::Axis;
             }
         }
-        fn devices(&self) -> &[DeviceInfo] {
+        fn devices(&self) -> &[InputDeviceDescription] {
             &self.devices
         }
-        fn set_haptics(&mut self, _device_id: DeviceId, _low: f32, _high: f32, _duration_secs: f32) {}
-        fn stop_haptics(&mut self, _device_id: DeviceId) {}
-        fn binding_panel(&mut self, _user: InputUser, _devices: &[DeviceId]) -> Option<InputBindingPanel> {
+        fn set_haptics(&mut self, _device_id: InputDeviceId, _low: f32, _high: f32, _duration_secs: f32) {}
+        fn stop_haptics(&mut self, _device_id: InputDeviceId) {}
+        fn binding_panel(&mut self, _user: InputUser, _devices: &[InputDeviceId]) -> Option<InputBindingPanel> {
             let flag = self.panel_opened.clone();
             Some(InputBindingPanel::new(move || {
                 flag.store(true, std::sync::atomic::Ordering::SeqCst);
@@ -181,28 +191,28 @@ fn replace_with_control_refresh_and_binding_panel_routing() {
 
     let opened = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
     registry.replace_with(Box::new(MutablePanelProvider {
-        devices: vec![DeviceInfo {
-            id: DeviceId(77),
+        devices: vec![InputDeviceDescription {
+            id: InputDeviceId(77),
             layout: "Gamepad".into(),
             name: "Custom".to_owned(),
             platform_user: None,
             controls: vec![ControlInfo {
                 name: "Trigger".into(),
-                binding_kind: ControlBindingKind::Axis,
-                value_type: ActionValueType::Button,
+                binding_kind: InputControlBindingKind::Axis,
+                value_type: InputValueKind::Button,
             }],
         }],
         panel_opened: opened.clone(),
         mutate_on_poll: true,
     }));
     assert_eq!(registry.devices().len(), 1);
-    assert_eq!(registry.devices()[0].id, DeviceId(77));
+    assert_eq!(registry.devices()[0].id, InputDeviceId(77));
 
     let mut raw = Vec::new();
     let mut text = Vec::new();
     let mut interner = ControlPathInterner::default();
     registry.poll(&mut raw, &mut text, &mut interner);
-    assert_eq!(registry.devices()[0].controls[0].value_type, ActionValueType::Axis);
+    assert_eq!(registry.devices()[0].controls[0].value_type, InputValueKind::Axis);
 
     let panel = registry
         .binding_panel(InputUser::default(), &[])

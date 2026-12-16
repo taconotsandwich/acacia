@@ -7,12 +7,12 @@ fn pending_budget_defers_without_evicting_ack_history() {
     let fabric = LoopbackFabric::new();
     let mut server = make_server(&fabric, 7160);
     let mut client = make_client(&fabric, 7161);
-    client.world.resource::<NetworkSession>().connect(addr(7160)).unwrap();
+    client.world.resource::<NetSession>().connect(addr(7160)).unwrap();
 
     assert!(pump_until(
         &mut server,
         &mut client,
-        |server, _client| !server.world.resource::<NetworkSession>().connections().is_empty(),
+        |server, _client| !server.world.resource::<NetSession>().connections().is_empty(),
         50,
     ));
 
@@ -37,7 +37,7 @@ fn pending_budget_defers_without_evicting_ack_history() {
         flood.push(entity);
     }
 
-    let connection = server.world.resource::<NetworkSession>().connections()[0];
+    let connection = server.world.resource::<NetSession>().connections()[0];
     let health_type = ComponentTypeId::of::<Health>();
     assert!(pump_until(
         &mut server,
@@ -120,12 +120,12 @@ fn cold_start_crossing_pending_boundary_sends_each_entry_once() {
     let mut server = make_server(&fabric, 7164);
     let mut client = make_client(&fabric, 7165);
     instrument_replication_traffic(&mut client);
-    client.world.resource::<NetworkSession>().connect(addr(7164)).unwrap();
+    client.world.resource::<NetSession>().connect(addr(7164)).unwrap();
 
     assert!(pump_until(
         &mut server,
         &mut client,
-        |server, _client| !server.world.resource::<NetworkSession>().connections().is_empty(),
+        |server, _client| !server.world.resource::<NetSession>().connections().is_empty(),
         50,
     ));
 
@@ -142,7 +142,7 @@ fn cold_start_crossing_pending_boundary_sends_each_entry_once() {
         entities.push(entity);
     }
 
-    let connection = server.world.resource::<NetworkSession>().connections()[0];
+    let connection = server.world.resource::<NetSession>().connections()[0];
     assert!(pump_until(
         &mut server,
         &mut client,
@@ -181,12 +181,12 @@ fn injected_frame_budget_splits_cold_start_without_duplicate_entries() {
         .world
         .resource_mut::<ReplicationBudgets>()
         .max_frame_bytes_per_message = single_spawn_frame_bytes;
-    client.world.resource::<NetworkSession>().connect(addr(7166)).unwrap();
+    client.world.resource::<NetSession>().connect(addr(7166)).unwrap();
 
     assert!(pump_until(
         &mut server,
         &mut client,
-        |server, _client| !server.world.resource::<NetworkSession>().connections().is_empty(),
+        |server, _client| !server.world.resource::<NetSession>().connections().is_empty(),
         MAX_STEPS,
     ));
 
@@ -202,7 +202,7 @@ fn injected_frame_budget_splits_cold_start_without_duplicate_entries() {
         );
         entities.push(entity);
     }
-    let connection = server.world.resource::<NetworkSession>().connections()[0];
+    let connection = server.world.resource::<NetSession>().connections()[0];
 
     assert!(pump_until(
         &mut server,
@@ -231,18 +231,18 @@ fn crossed_two_field_updates_converge_after_acknowledged_baseline() {
     let fabric = LoopbackFabric::new();
     let mut server = make_server(&fabric, 7162);
     let mut client = make_client(&fabric, 7163);
-    client.world.resource::<NetworkSession>().connect(addr(7162)).unwrap();
+    client.world.resource::<NetSession>().connect(addr(7162)).unwrap();
 
     assert!(pump_until(
         &mut server,
         &mut client,
-        |server, _client| !server.world.resource::<NetworkSession>().connections().is_empty(),
+        |server, _client| !server.world.resource::<NetSession>().connections().is_empty(),
         50,
     ));
 
     let entity = server.world.spawn();
     server.world.insert(entity, Health { current: 0.0, max: 0.0 });
-    let connection = server.world.resource::<NetworkSession>().connections()[0];
+    let connection = server.world.resource::<NetSession>().connections()[0];
     let health_type = ComponentTypeId::of::<Health>();
     assert!(pump_until(
         &mut server,

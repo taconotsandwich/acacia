@@ -34,7 +34,7 @@ use acacia_asset::{
 };
 use acacia_node::file::{NodeData, NodeFile, NodeHeader, NodeSettings, transforms::TransformData2D};
 use acacia_node::{NodeDimension, stable_component_payload, stable_node_uuid};
-use acacia_tilemap::tilemap::Projection;
+use acacia_tilemap::tilemap::TilemapProjection;
 
 use crate::tiled_map::{Layer, ObjectShape, TiledMap};
 
@@ -156,8 +156,8 @@ impl Importer for TiledMapImporter {
                         "Projection",
                         acacia_binary::Value::String(
                             match info.projection {
-                                Projection::Orthogonal => "Orthogonal",
-                                Projection::Isometric => "Isometric",
+                                TilemapProjection::Orthogonal => "Orthogonal",
+                                TilemapProjection::Isometric => "Isometric",
                             }
                             .to_string(),
                         ),

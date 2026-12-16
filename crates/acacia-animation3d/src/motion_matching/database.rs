@@ -1,4 +1,4 @@
-use crate::clip_source::ClipSource;
+use crate::clip_source::AnimationClipSource;
 use crate::motion_matching::features::MotionFeatureSchema;
 use acacia_core::{Asset, AssetId};
 use acacia_loader::{AssetError, AssetLoader, LoadContext};
@@ -16,7 +16,7 @@ const FORMAT_VERSION: u32 = 0;
 pub struct MotionDatabase {
     format_version: u32,
     pub schema: MotionFeatureSchema,
-    pub clips: Vec<ClipSource>,
+    pub clips: Vec<AnimationClipSource>,
     /// Normalized frame features, `frame_count * schema.dimension()` values, frame after frame.
     pub features: Vec<f32>,
     pub clip_indices: Vec<u16>,

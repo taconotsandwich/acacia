@@ -1,16 +1,21 @@
 use glam::Vec2;
 
 use crate::TileCell2D;
-use crate::tilemap::{Projection, iso_grid_to_local};
+use crate::tilemap::{TilemapProjection, iso_grid_to_local};
 
-pub(crate) fn rectangle_points(projection: Projection, min: Vec2, size: Vec2, tile_world_size: Vec2) -> Vec<Vec2> {
+pub(crate) fn rectangle_points(
+    projection: TilemapProjection,
+    min: Vec2,
+    size: Vec2,
+    tile_world_size: Vec2,
+) -> Vec<Vec2> {
     match projection {
-        Projection::Orthogonal => {
+        TilemapProjection::Orthogonal => {
             let min = min * tile_world_size;
             let max = min + size * tile_world_size;
             vec![min, Vec2::new(max.x, min.y), max, Vec2::new(min.x, max.y)]
         }
-        Projection::Isometric => {
+        TilemapProjection::Isometric => {
             let min = min - Vec2::splat(0.5);
             let max = min + size;
             [min, Vec2::new(min.x, max.y), max, Vec2::new(max.x, min.y)]
@@ -21,10 +26,10 @@ pub(crate) fn rectangle_points(projection: Projection, min: Vec2, size: Vec2, ti
     }
 }
 
-pub(crate) fn shape_origin(projection: Projection, cell: Vec2, tile_world_size: Vec2) -> Vec2 {
+pub(crate) fn shape_origin(projection: TilemapProjection, cell: Vec2, tile_world_size: Vec2) -> Vec2 {
     match projection {
-        Projection::Orthogonal => cell * tile_world_size,
-        Projection::Isometric => iso_grid_to_local(cell, tile_world_size) - tile_world_size * 0.5,
+        TilemapProjection::Orthogonal => cell * tile_world_size,
+        TilemapProjection::Isometric => iso_grid_to_local(cell, tile_world_size) - tile_world_size * 0.5,
     }
 }
 

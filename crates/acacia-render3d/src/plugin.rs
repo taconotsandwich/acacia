@@ -11,7 +11,7 @@ use acacia_render::plugin::RenderCorePlugin;
 use std::collections::HashSet;
 
 use crate::camera_serde::register_camera_descriptor;
-use crate::camera3d::{Camera3D, CameraOverlayStack, Projection, camera_3d_viewports_into, is_camera_3d_target};
+use crate::camera3d::{Camera3D, CameraOverlayStack, ProjectionType, camera_3d_viewports_into, is_camera_3d_target};
 use crate::components::{BillboardQuadGpuMesh, BillboardRenderer, MeshFilter, MeshRenderer};
 use crate::decal::Decal;
 use crate::gpu_mesh::MeshGpuStore;
@@ -187,7 +187,7 @@ fn update_camera_aspect_system(
             continue;
         }
         let aspect_ratio = camera.viewport.aspect(frame_target.width, frame_target.height);
-        if let Projection::Perspective { aspect, .. } = &mut camera.projection
+        if let ProjectionType::Perspective { aspect, .. } = &mut camera.projection
             && (*aspect - aspect_ratio).abs() > f32::EPSILON
         {
             *aspect = aspect_ratio;

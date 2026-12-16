@@ -56,7 +56,7 @@ impl rustls::server::ResolvesServerCert for SingleCertificateResolver {
     }
 }
 
-pub(super) fn make_server_config(identity: &QuicServerIdentity) -> Result<ServerConfig, TransportError> {
+pub(super) fn make_server_config(identity: &NetworkServerIdentity) -> Result<ServerConfig, TransportError> {
     let certificates = identity
         .certificate_chain_der
         .iter()

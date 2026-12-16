@@ -45,7 +45,7 @@ pub use camera_selection3d::{
 };
 pub use camera_serde::register_camera_descriptor;
 pub use camera3d::{
-    Camera3D, CameraOverlayStack, Projection, camera_3d_viewports_into, current_render_view_from_camera_3d,
+    Camera3D, CameraOverlayStack, ProjectionType, camera_3d_viewports_into, current_render_view_from_camera_3d,
     is_camera_3d_target, shutter_frame_interval,
 };
 mod global_illumination;

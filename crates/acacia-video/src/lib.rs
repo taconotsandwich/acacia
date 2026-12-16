@@ -75,7 +75,7 @@ pub use decode::{
     SeekLanding, TransferFunction, VideoAudioMetadata, VideoDecoder, VideoError, VideoFrame, VideoTrack, Yuv420Planes,
     default_registry, install_backends,
 };
-pub use error::{PlaybackError, VideoErrorCategory, VideoPresentationError};
+pub use error::{VideoErrorCategory, VideoPlaybackError, VideoPresentationError};
 pub use events::{
     VIDEO_EVENT_CAPACITY, VIDEO_EVENT_DISCRIMINANTS_VERSION, VideoEvent, VideoEventKind, VideoEventQueue,
     flush_video_events, publish_video_event_to_queue, video_event_spec,
@@ -88,7 +88,7 @@ pub use presentation::{VideoFit, VideoPresentation};
 #[cfg(feature = "audio")]
 pub use session::AudioRoute;
 pub use session::clock::{ClockSource, ClockStep, Motion, PlaybackClock};
-pub use session::{AudioTick, PlaybackSession, PresentedFrame, Readiness, SessionUpdate, VideoPlaybackState};
+pub use session::{AudioTick, PlaybackSession, PresentedFrame, SessionUpdate, VideoPlaybackState, VideoReadiness};
 pub use snapshot::VideoSnapshot;
 pub use source::{FileSource, MemorySource, VideoSource};
 pub use stream::StreamState;

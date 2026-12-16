@@ -55,20 +55,20 @@ public sealed class NetworkPlayExitTests
         public int DisposeCalls { get; private set; }
 
         public NetworkTransportKind Kind => NetworkTransportKind.WebSocket;
-        public ClientId LocalClientId => ClientId.None;
+        public ConnectionId LocalClientId => ConnectionId.None;
         public ulong DroppedEventCount => 0;
 
         public void Tick() { }
 
         public void Listen(NetworkServerOptions options) { }
 
-        public ClientId Connect(NetworkClientOptions options) => new(1);
+        public ConnectionId Connect(NetworkClientOptions options) => new(1);
 
-        public void Disconnect(ClientId conn) { }
+        public void Disconnect(ConnectionId conn) { }
 
-        public IReadOnlyCollection<ClientId> ConnectionsSnapshot() => Array.Empty<ClientId>();
+        public IReadOnlyCollection<ConnectionId> ConnectionsSnapshot() => Array.Empty<ConnectionId>();
 
-        public bool TryGetAuthenticatedIdentity(ClientId client, out JoinTicketIdentity? identity)
+        public bool TryGetAuthenticatedIdentity(ConnectionId client, out JoinTicketIdentity? identity)
         {
             identity = null;
             return false;
@@ -85,7 +85,7 @@ public sealed class NetworkPlayExitTests
 
         public void RegisterRecv(ulong typeId, ChannelKind channel) { }
 
-        public void SendBytes(ClientId target, ulong typeId, ChannelKind channel, ReadOnlySpan<byte> payload) { }
+        public void SendBytes(ConnectionId target, ulong typeId, ChannelKind channel, ReadOnlySpan<byte> payload) { }
 
         public void BroadcastBytes(ulong typeId, ChannelKind channel, ReadOnlySpan<byte> payload) { }
 

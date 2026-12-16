@@ -25,12 +25,12 @@ Package: `acacia-animation3d`. Zone: runtime.
 |---|---|
 | `asset_codec`, `math` | Built without `runtime`: encode and decode of every baked asset; `slerp_shortest` |
 | `skeleton`, `skinning`, `morph`, `pose`, `blend` | `Skeleton` and its LOD layouts; `Skin`, `SkinningData`; morph targets and `MorphWeights`, with `MorphTargetData` as `acacia-render3d`'s `MorphTargetSource`; `PoseBuffer`, `PoseArena`, `BoneMask`; lerp, additive and masked blends |
-| `clip`, `clip_source` | `AnimationClip` with ACL-compressed curves (`src/clip/acl_curve.rs`) and segmented streaming; `ClipSource` resolution through an optional retarget map, `ClipStreamCache`, `ClipStreamingBudget` |
+| `clip`, `clip_source` | `AnimationClip` with ACL-compressed curves (`src/clip/acl_curve.rs`) and segmented streaming; `AnimationClipSource` resolution through an optional retarget map, `ClipStreamCache`, `ClipStreamingBudget` |
 | `graph` | `descriptor` (`AnimationGraphDescriptor`, `AnimationGraphLoader`), `node` (`GraphNode`, `AnimationGraph`), `eval` (`GraphInstance`, playback channels), `hot_reload`, `lod`, `parameter`; `authoring` with `graph-authoring` |
 | `components`, `update_mode`, `lod_mode` | `Animator3D`, `SkeletonRef`, `SkinRef`, `PoseOutput`, `TransformAnimationTarget3D`, `SocketAttachment`; play requests, `AnimatorState`; `AnimationUpdateMode`, `AnimationLodMode` |
 | `montage`, `sync`, `tags`, `root_motion`, `socket` | Montages, sections and `SlotReplacement`; sync markers; `AnimationTagEvent`; `RootMotionDelta`; `SocketAttachmentCache` |
 | `ik`, `fbik`, `inertialization`, `motion_matching`, `retarget`, `ragdoll` | Two-bone and chain IK, full-body IK, inertialized transitions, `MotionDatabase` with `MotionMatchAsyncQueries`, `RetargetMap`, `RagdollMapping` and `RagdollControl` |
-| `systems`, `state_codec` | `evaluation` (`evaluate_single_entity`, `SkinnedMorphSyncCache`), `render_sync` (`runtime-render`), `cadence`, `lod`, `simulation`, `evaluation_cache`, `evaluation_samples`, `controller_outputs`, `presentation`, `clip_evictions`, `root_motion`, `socket_attachments`, `physics_coupling`, `frame_demand`, `AnimationSnapshot`, `benchmarks`; canonical checkpoint encoding |
+| `systems`, `state_codec` | `evaluation` (`evaluate_single_entity`, `SkinnedMorphSyncCache`), `render_sync` (`runtime-render`), `cadence`, `lod`, `simulation`, `evaluation_cache`, `evaluation_samples`, `controller_outputs`, `presentation`, `clip_evictions`, `root_motion`, `socket_attachments`, `physics_coupling`, `frame_demand`, `AnimationCheckpoint`, `benchmarks`; canonical checkpoint encoding |
 | `runtime_plugin`, `plugin`, `node_descriptors` | `AnimationRuntimePlugin`, `AnimationPlugin3D` (`runtime-render`), node component descriptors |
 | `inspection`, `debug`, `hydrate` | `AnimatorInspectionProvider`, `AnimationPreview`; `AnimatorDebug3D`; loading import-store artifacts into an editor world through an `ArtifactReader`, which hears of each that does not decode |
 | `src/script.rs` | Explicit opt-in script API re-exports |
@@ -43,7 +43,7 @@ Package: `acacia-animation3d`. Zone: runtime.
 - `Animator3D`: the per-entity controller: a `GraphInstance`, parameters,
   active and outgoing montages, the `PlaybackTable` of play results, tags,
   update mode, LOD mode and level.
-- `AnimationSnapshot`: an entity checkpoint around an `AnimatorState`.
+- `AnimationCheckpoint`: an entity checkpoint around an `AnimatorState`.
 - `AnimationEvaluationCache`: per-entity scratch kept between passes: pose
   bindings, presentation history, cadence and clip streams.
 
@@ -143,5 +143,5 @@ Package: `acacia-animation3d`. Zone: runtime.
 
 - `AnimationRuntimePlugin` (`acacia-runtime`, `acacia-editor-manifest`); `AnimationPlugin3D` (`acacia-rendering3d`).
 - `register_animation_loaders`, `register_animation_node_descriptors`; `AnimatorInspectionProvider`, `install_animation_inspection`, `AnimationPreview`.
-- `hydrate_animation_assets`, `refresh_animation_assets`, `encode_clip_graph_descriptor`, `compile_authored_animation_graph`, `AnimationSnapshot::capture`.
+- `hydrate_animation_assets`, `refresh_animation_assets`, `encode_clip_graph_descriptor`, `compile_authored_animation_graph`, `AnimationCheckpoint::capture`.
 - `script`: opt-in script surface re-exporting 3D animation assets, graph descriptors, animator and playback types.

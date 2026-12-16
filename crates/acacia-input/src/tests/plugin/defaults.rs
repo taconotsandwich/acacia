@@ -97,8 +97,8 @@ path = "Keyboard/Space"
     poll_button_events(
         &mut input,
         vec![
-            make_event("Keyboard/Space", ActionValue::Bool(true)),
-            make_event("Keyboard/Enter", ActionValue::Bool(true)),
+            make_event("Keyboard/Space", InputValue::Bool(true)),
+            make_event("Keyboard/Enter", InputValue::Bool(true)),
         ],
     );
     assert!(!input.primary().intent_log.is_pressed(jump));

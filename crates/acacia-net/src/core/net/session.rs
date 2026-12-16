@@ -10,11 +10,11 @@ use crate::core::runtime::{NetCommand, NetRuntimeHandle, RuntimeOwner};
 use crate::core::transport::TransportConfig;
 
 use super::{
-    ConnectionId, NetState, NetStats, NetworkSession, SessionRole, SessionState, SessionStatus,
+    ConnectionId, NetSession, NetState, NetStats, SessionRole, SessionState, SessionStatus,
     managed_play_start_admission,
 };
 
-impl NetworkSession {
+impl NetSession {
     pub(crate) fn new(runtime: NetRuntimeHandle, owner: Arc<RuntimeOwner>) -> Self {
         Self {
             state: Arc::new(Mutex::new(NetState::default())),
@@ -381,7 +381,7 @@ impl NetworkSession {
     }
 }
 
-impl Drop for NetworkSession {
+impl Drop for NetSession {
     fn drop(&mut self) {
         let _ = self.owner.shutdown_unobserved();
     }

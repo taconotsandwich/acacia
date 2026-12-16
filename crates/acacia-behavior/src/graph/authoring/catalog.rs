@@ -127,7 +127,7 @@ pub(super) fn enum_choice_key(enum_type: &str, member: &str) -> String {
 
 /// A method leaf a script declares, which a palette entry can name.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct BehaviorLeafEntry {
+pub struct LeafCatalogEntry {
     pub owner: String,
     pub name: String,
     pub kind: String,
@@ -139,7 +139,7 @@ pub struct BehaviorLeafEntry {
 pub struct BehaviorTaskCatalog {
     status: BehaviorTaskManifestStatus,
     tasks: Vec<BehaviorTaskType>,
-    leaves: Vec<BehaviorLeafEntry>,
+    leaves: Vec<LeafCatalogEntry>,
 }
 
 impl BehaviorTaskCatalog {
@@ -190,7 +190,7 @@ impl BehaviorTaskCatalog {
         self.tasks.iter().find(|task| task.id == id)
     }
 
-    pub fn leaves(&self) -> &[BehaviorLeafEntry] {
+    pub fn leaves(&self) -> &[LeafCatalogEntry] {
         &self.leaves
     }
 }
@@ -239,7 +239,7 @@ struct ManifestLeaf {
     tooltip: Option<String>,
 }
 
-fn parse(text: &str) -> Result<(Vec<BehaviorTaskType>, Vec<BehaviorLeafEntry>), String> {
+fn parse(text: &str) -> Result<(Vec<BehaviorTaskType>, Vec<LeafCatalogEntry>), String> {
     let document: ManifestDocument = serde_json::from_str(text).map_err(|error| error.to_string())?;
     if document.schema_version != BEHAVIOR_TASK_MANIFEST_SCHEMA {
         return Err(format!(
@@ -258,7 +258,7 @@ fn parse(text: &str) -> Result<(Vec<BehaviorTaskType>, Vec<BehaviorLeafEntry>), 
     let leaves = document
         .leaves
         .into_iter()
-        .map(|leaf| BehaviorLeafEntry {
+        .map(|leaf| LeafCatalogEntry {
             owner: leaf.owner,
             name: leaf.name,
             kind: leaf.kind,

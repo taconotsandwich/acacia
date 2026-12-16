@@ -3,7 +3,7 @@ use super::{ActionMapSet, Binding, BindingSource};
 use crate::devices::SourceAssignment;
 use crate::hash::HashMap;
 use crate::processor::apply_chain;
-use crate::types::ActionValue;
+use crate::types::InputValue;
 
 #[derive(Clone)]
 pub(crate) struct BindingSample {
@@ -11,7 +11,7 @@ pub(crate) struct BindingSample {
     source: BindingSource,
     frame_delta: f64,
     devices: Vec<SourceAssignment>,
-    values: HashMap<String, ActionValue>,
+    values: HashMap<String, InputValue>,
     path: Option<String>,
 }
 
@@ -51,8 +51,8 @@ pub(super) fn capture_source(
 
 pub(super) struct SourceEvaluation {
     pub changed: bool,
-    pub value: ActionValue,
-    pub device: Option<crate::DeviceId>,
+    pub value: InputValue,
+    pub device: Option<crate::InputDeviceId>,
 }
 
 pub(super) fn evaluate_sources(
@@ -65,7 +65,7 @@ pub(super) fn evaluate_sources(
     let scheme = active_scheme.unwrap_or("");
     let mut result = SourceEvaluation {
         changed: false,
-        value: ActionValue::None,
+        value: InputValue::None,
         device: None,
     };
     for sample in samples {

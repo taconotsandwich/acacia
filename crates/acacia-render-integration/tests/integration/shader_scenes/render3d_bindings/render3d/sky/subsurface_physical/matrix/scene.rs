@@ -12,7 +12,7 @@ use acacia_render::{
     AcaciaRenderFeature, AcaciaRenderPipeline, CurrentRenderCamera, FrameTarget, FrameTargetDescriptor, RenderGraph,
     RenderTargetSettings, RenderingPath, ScreenSize,
 };
-use acacia_render3d::{Camera3D, MaterialId, MeshFilter, MeshRenderer, Projection};
+use acacia_render3d::{Camera3D, MaterialId, MeshFilter, MeshRenderer, ProjectionType};
 use glam::Vec3;
 
 use crate::shader_scenes::mixed_camera_jobs::{Extra, world_space_app};
@@ -133,7 +133,7 @@ impl Scene {
         app.world.add_component(mesh, RenderLayers(1));
         *app.world.get_component_mut::<WorldTransform3D>(camera).unwrap() = WorldTransform3D::default();
         let view = app.world.get_component_mut::<Camera3D>(camera).unwrap();
-        view.projection = Projection::Orthographic {
+        view.projection = ProjectionType::Orthographic {
             left: -1.0,
             right: 1.0,
             bottom: -1.0,

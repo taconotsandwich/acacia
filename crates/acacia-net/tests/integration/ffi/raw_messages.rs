@@ -56,13 +56,13 @@ fn ffi_rejects_payload_above_application_ceiling_before_reading_pointer() {
 }
 
 // ---------------------------------------------------------------------------
-// 2. NetworkSession resource missing -> NetMissing.
+// 2. NetSession resource missing -> NetMissing.
 // ---------------------------------------------------------------------------
 
 #[test]
 fn net_missing_when_plugin_not_installed() {
     let mut app = App::new();
-    // No NetPlugin -> no NetworkSession resource.
+    // No NetPlugin -> no NetSession resource.
     enter_world(&mut app.world, |_| {
         let mut buf = [0u64; 4];
         let mut count: i32 = 0;
@@ -138,15 +138,11 @@ fn connections_snapshot_via_ffi() {
     let fabric = LoopbackFabric::new();
     let mut server = boot_app(2001, &fabric);
     let mut client = boot_app(2002, &fabric);
-    server
-        .world
-        .resource::<NetworkSession>()
-        .start_server(addr(2001))
-        .unwrap();
+    server.world.resource::<NetSession>().start_server(addr(2001)).unwrap();
 
     let _conn = client
         .world
-        .resource::<NetworkSession>()
+        .resource::<NetSession>()
         .connect(addr(2001))
         .expect("connect");
 
@@ -177,11 +173,7 @@ fn send_recv_raw_bytes_round_trip() {
     let fabric = LoopbackFabric::new();
     let mut server = boot_app(2201, &fabric);
     let mut client = boot_app(2202, &fabric);
-    server
-        .world
-        .resource::<NetworkSession>()
-        .start_server(addr(2201))
-        .unwrap();
+    server.world.resource::<NetSession>().start_server(addr(2201)).unwrap();
 
     let type_id = ProbeMsg::type_id().value();
     let channel = ChannelKind::ReliableOrdered as u8;
@@ -203,7 +195,7 @@ fn send_recv_raw_bytes_round_trip() {
     // Drive connect from the client.
     let _conn = client
         .world
-        .resource::<NetworkSession>()
+        .resource::<NetSession>()
         .connect(addr(2201))
         .expect("connect");
 
@@ -213,7 +205,7 @@ fn send_recv_raw_bytes_round_trip() {
     }
     let conn = client
         .world
-        .resource::<NetworkSession>()
+        .resource::<NetSession>()
         .connections()
         .first()
         .copied()

@@ -1,5 +1,5 @@
 use super::InputResource;
-use crate::{ActionId, ActionPhase, ActionValue, DeviceId, InputUser};
+use crate::{ActionId, ActionPhase, InputDeviceId, InputUser, InputValue};
 use acacia_ecs::system::param::EventWriter;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -15,8 +15,8 @@ pub struct ActionEvent {
     pub user: InputUser,
     pub action: ActionId,
     pub event: InputActionEvent,
-    pub value: ActionValue,
-    pub device: Option<DeviceId>,
+    pub value: InputValue,
+    pub device: Option<InputDeviceId>,
 }
 
 impl acacia_ecs::Event for ActionEvent {}

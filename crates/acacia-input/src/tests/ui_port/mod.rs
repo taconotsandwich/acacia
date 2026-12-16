@@ -319,8 +319,8 @@ fn a_cancelled_press_reports_cancel_not_up_and_breaks_the_click_streak() {
 #[test]
 fn ui_text_input_blocks_gameplay_and_locks_non_rebindable_keys_only_while_claimed() {
     use crate::rebind::{BindingError, InputCompositePart};
-    use crate::types::ActionValue;
-    use acacia_input_core::control_path::DeviceId;
+    use crate::types::InputValue;
+    use acacia_input_core::control_path::InputDeviceId;
     use acacia_input_core::provider::{InputProvider, MockProvider, QueuedInputEvent};
     use acacia_ui_api::input_port::{UIInputPort, UIWindowReport};
     use std::sync::{Arc, Mutex};
@@ -335,11 +335,11 @@ fn ui_text_input_blocks_gameplay_and_locks_non_rebindable_keys_only_while_claime
         ) {
             self.0.lock().unwrap().poll(events, text_events, controls);
         }
-        fn devices(&self) -> &[crate::provider::DeviceInfo] {
+        fn devices(&self) -> &[crate::provider::InputDeviceDescription] {
             &[]
         }
-        fn set_haptics(&mut self, _: DeviceId, _: f32, _: f32, _: f32) {}
-        fn stop_haptics(&mut self, _: DeviceId) {}
+        fn set_haptics(&mut self, _: InputDeviceId, _: f32, _: f32, _: f32) {}
+        fn stop_haptics(&mut self, _: InputDeviceId) {}
     }
 
     use acacia_app::SettingsProvider;
@@ -400,9 +400,9 @@ path = "Keyboard/Space"
 
     // Before text-input claim: gameplay receives KeyA and text-editing keys ARE rebindable!
     mock.lock().unwrap().enqueue(QueuedInputEvent {
-        device_id: DeviceId(0),
+        device_id: InputDeviceId(0),
         control_path: "Keyboard/KeyA".into(),
-        value: ActionValue::Bool(true),
+        value: InputValue::Bool(true),
     });
     input.poll_tick(1.0 / 60.0).unwrap();
     assert!(
@@ -413,9 +413,9 @@ path = "Keyboard/Space"
         "gameplay Attack fires while no UI text-input claim is active"
     );
     mock.lock().unwrap().enqueue(QueuedInputEvent {
-        device_id: DeviceId(0),
+        device_id: InputDeviceId(0),
         control_path: "Keyboard/KeyA".into(),
-        value: ActionValue::Bool(false),
+        value: InputValue::Bool(false),
     });
     input.poll_tick(1.0 / 60.0).unwrap();
     assert!(
@@ -453,9 +453,9 @@ path = "Keyboard/Space"
 
     // Pressing KeyA while text input is active must NOT fire gameplay Attack!
     mock.lock().unwrap().enqueue(QueuedInputEvent {
-        device_id: DeviceId(0),
+        device_id: InputDeviceId(0),
         control_path: "Keyboard/KeyA".into(),
-        value: ActionValue::Bool(true),
+        value: InputValue::Bool(true),
     });
     let mut feed = acacia_input_core::window_feed::WindowFramesFeed::default();
     feed.windows.push(WindowFeedFrame {
@@ -497,15 +497,15 @@ path = "Keyboard/Space"
     assert!(input.override_binding(&jump_slot, "Keyboard/Backspace").is_ok());
 
     mock.lock().unwrap().enqueue(QueuedInputEvent {
-        device_id: DeviceId(0),
+        device_id: InputDeviceId(0),
         control_path: "Keyboard/KeyA".into(),
-        value: ActionValue::Bool(false),
+        value: InputValue::Bool(false),
     });
     input.poll_tick(1.0 / 60.0).unwrap();
     mock.lock().unwrap().enqueue(QueuedInputEvent {
-        device_id: DeviceId(0),
+        device_id: InputDeviceId(0),
         control_path: "Keyboard/KeyA".into(),
-        value: ActionValue::Bool(true),
+        value: InputValue::Bool(true),
     });
     input.poll_tick(1.0 / 60.0).unwrap();
     assert!(

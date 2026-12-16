@@ -293,7 +293,7 @@ fn texture(gpu: &GpuDevice, size: u32, format: TextureFormat, bytes: Option<&[u8
 // SSR ABI. No production projection or trace implementation is copied here.
 fn parameters(samples: &Samples, levels: u32) -> Vec<u8> {
     let projection = acacia_render3d::Camera3D {
-        projection: acacia_render3d::Projection::Perspective {
+        projection: acacia_render3d::ProjectionType::Perspective {
             fov_y: 2.0 * 0.5_f32.atan(),
             aspect: 1.0,
             near: 0.1,

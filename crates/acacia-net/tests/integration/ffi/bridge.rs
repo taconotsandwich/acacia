@@ -141,7 +141,7 @@ fn disconnect_ffi_propagates_native_command_backpressure() {
     enter_world(&mut app.world, |scope| {
         let type_id = MessageTypeId::from_path("acacia::test", "DisconnectPressure");
         scope.with_mut(|world| {
-            let net = world.resource::<NetworkSession>();
+            let net = world.resource::<NetSession>();
             net.register_raw_send(type_id, ChannelKind::ReliableOrdered).unwrap();
 
             let mut accepted = 0;

@@ -25,10 +25,10 @@ value = "HandJoint"
     let custom_joint = map.actions.get("CustomJoint").unwrap();
 
     assert_eq!(hand_pose.action_type, ActionType::PassThrough);
-    assert_eq!(hand_pose.value_type, ActionValueType::Pose);
+    assert_eq!(hand_pose.value_type, InputValueKind::Pose);
     assert_eq!(
         custom_joint.value_type,
-        ActionValueType::Custom("HandJoint".to_string())
+        InputValueKind::Custom("HandJoint".to_string())
     );
     let schema = map_set
         .custom_value_schema(custom_value_type_id("HandJoint"))

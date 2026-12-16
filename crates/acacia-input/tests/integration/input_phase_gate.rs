@@ -90,9 +90,9 @@ fn spacebar_press_was_pressed_this_frame() {
     tick(
         &mut input,
         vec![QueuedInputEvent {
-            device_id: DeviceId(0),
+            device_id: InputDeviceId(0),
             control_path: "Keyboard/Space".into(),
-            value: ActionValue::Bool(true),
+            value: InputValue::Bool(true),
         }],
     );
 
@@ -122,9 +122,9 @@ fn hold_and_release() {
     tick(
         &mut input,
         vec![QueuedInputEvent {
-            device_id: DeviceId(0),
+            device_id: InputDeviceId(0),
             control_path: "Keyboard/Space".into(),
-            value: ActionValue::Bool(true),
+            value: InputValue::Bool(true),
         }],
     );
 
@@ -148,9 +148,9 @@ fn hold_and_release() {
     tick(
         &mut input,
         vec![QueuedInputEvent {
-            device_id: DeviceId(0),
+            device_id: InputDeviceId(0),
             control_path: "Keyboard/Space".into(),
-            value: ActionValue::Bool(false),
+            value: InputValue::Bool(false),
         }],
     );
 
@@ -189,9 +189,9 @@ fn modal_context_blocks_gameplay() {
     tick(
         &mut input,
         vec![QueuedInputEvent {
-            device_id: DeviceId(0),
+            device_id: InputDeviceId(0),
             control_path: "Keyboard/Space".into(),
-            value: ActionValue::Bool(true),
+            value: InputValue::Bool(true),
         }],
     );
 
@@ -207,17 +207,17 @@ fn modal_context_blocks_gameplay() {
     tick(
         &mut input,
         vec![QueuedInputEvent {
-            device_id: DeviceId(0),
+            device_id: InputDeviceId(0),
             control_path: "Keyboard/Space".into(),
-            value: ActionValue::Bool(false),
+            value: InputValue::Bool(false),
         }],
     );
     tick(
         &mut input,
         vec![QueuedInputEvent {
-            device_id: DeviceId(0),
+            device_id: InputDeviceId(0),
             control_path: "Keyboard/Space".into(),
-            value: ActionValue::Bool(true),
+            value: InputValue::Bool(true),
         }],
     );
 
@@ -240,9 +240,9 @@ fn frame_input_round_trip() {
     tick(
         &mut input,
         vec![QueuedInputEvent {
-            device_id: DeviceId(0),
+            device_id: InputDeviceId(0),
             control_path: "Keyboard/Space".into(),
-            value: ActionValue::Bool(true),
+            value: InputValue::Bool(true),
         }],
     );
 
@@ -280,26 +280,26 @@ fn intent_log_snapshot() {
     tick(
         &mut input,
         vec![QueuedInputEvent {
-            device_id: DeviceId(0),
+            device_id: InputDeviceId(0),
             control_path: "Keyboard/Space".into(),
-            value: ActionValue::Bool(true),
+            value: InputValue::Bool(true),
         }],
     );
     tick(&mut input, vec![]);
     tick(
         &mut input,
         vec![QueuedInputEvent {
-            device_id: DeviceId(0),
+            device_id: InputDeviceId(0),
             control_path: "Keyboard/Space".into(),
-            value: ActionValue::Bool(false),
+            value: InputValue::Bool(false),
         }],
     );
     tick(
         &mut input,
         vec![QueuedInputEvent {
-            device_id: DeviceId(0),
+            device_id: InputDeviceId(0),
             control_path: "Keyboard/Space".into(),
-            value: ActionValue::Bool(true),
+            value: InputValue::Bool(true),
         }],
     );
 
@@ -314,7 +314,7 @@ fn intent_log_snapshot() {
     struct StableIntent {
         action_name: &'static str,
         phase: ActionPhase,
-        value: ActionValue,
+        value: InputValue,
         frame: u64,
     }
     let stable: Vec<StableIntent> = history
@@ -338,9 +338,9 @@ fn frame_input_snapshot() {
     tick(
         &mut input,
         vec![QueuedInputEvent {
-            device_id: DeviceId(0),
+            device_id: InputDeviceId(0),
             control_path: "Keyboard/Space".into(),
-            value: ActionValue::Bool(true),
+            value: InputValue::Bool(true),
         }],
     );
 
@@ -359,7 +359,7 @@ fn frame_input_snapshot() {
     struct StableAction {
         action_name: &'static str,
         phase: ActionPhase,
-        value: ActionValue,
+        value: InputValue,
     }
     #[derive(serde::Serialize)]
     struct StableFrame {
@@ -412,7 +412,7 @@ fn unbound_action_returns_default() {
     );
     assert_eq!(
         input.primary().intent_log.current_value(unbound_id),
-        ActionValue::default(),
+        InputValue::default(),
         "Unbound action should return default value"
     );
 }
@@ -471,9 +471,9 @@ fn input_fifo_ordering() {
     tick(
         &mut input,
         vec![QueuedInputEvent {
-            device_id: DeviceId(0),
+            device_id: InputDeviceId(0),
             control_path: "Keyboard/Space".into(),
-            value: ActionValue::Bool(true),
+            value: InputValue::Bool(true),
         }],
     );
     let frame_press = input.frame;
@@ -482,9 +482,9 @@ fn input_fifo_ordering() {
     tick(
         &mut input,
         vec![QueuedInputEvent {
-            device_id: DeviceId(0),
+            device_id: InputDeviceId(0),
             control_path: "Keyboard/Space".into(),
-            value: ActionValue::Bool(false),
+            value: InputValue::Bool(false),
         }],
     );
     let frame_release = input.frame;
@@ -493,9 +493,9 @@ fn input_fifo_ordering() {
     tick(
         &mut input,
         vec![QueuedInputEvent {
-            device_id: DeviceId(0),
+            device_id: InputDeviceId(0),
             control_path: "Keyboard/Space".into(),
-            value: ActionValue::Bool(true),
+            value: InputValue::Bool(true),
         }],
     );
     let frame_repress = input.frame;
@@ -531,9 +531,9 @@ fn independent_history_readers_each_observe_the_full_press() {
     tick(
         &mut input,
         vec![QueuedInputEvent {
-            device_id: DeviceId(0),
+            device_id: InputDeviceId(0),
             control_path: "Keyboard/Space".into(),
-            value: ActionValue::Bool(true),
+            value: InputValue::Bool(true),
         }],
     );
     let first = input.primary().intent_log.read_history(jump, input.time, 1.0);

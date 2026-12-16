@@ -37,7 +37,7 @@ pub enum NetError {
 /// Reason a connection terminated. Surfaced via `NetEvent::Disconnected`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum DisconnectReason {
-    /// Local side closed the connection cleanly via `NetworkSession::disconnect`.
+    /// Local side closed the connection cleanly via `NetSession::disconnect`.
     LocalClose,
     /// Remote side closed cleanly.
     RemoteClose,

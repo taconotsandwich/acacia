@@ -1,7 +1,7 @@
 use super::{FfiEntity, StatusCode, set_last_error, with_world};
 use acacia_animation3d::components::SkeletonRef;
 use acacia_animation3d::graph::node::AnimationGraph;
-use acacia_animation3d::systems::AnimationSnapshot;
+use acacia_animation3d::systems::AnimationCheckpoint;
 use acacia_animation3d::{Animator3D, Skeleton};
 use acacia_app::App;
 use acacia_core::Entity;
@@ -37,7 +37,7 @@ enum Pending {
 }
 
 struct Captured {
-    snapshot: AnimationSnapshot,
+    snapshot: AnimationCheckpoint,
     // The Rust snapshot pins sampled dependencies; these retain its primary assets.
     _graph: Handle<AnimationGraph>,
     _skeleton: Handle<Skeleton>,
@@ -86,7 +86,7 @@ pub(crate) fn install(app: &mut App) {
 }
 
 fn capture(world: &World, entity: Entity) -> Result<Captured, String> {
-    let snapshot = AnimationSnapshot::capture(world, entity).map_err(|error| error.to_string())?;
+    let snapshot = AnimationCheckpoint::capture(world, entity).map_err(|error| error.to_string())?;
     let graph = world
         .get_component::<Animator3D>(entity)
         .ok_or("animator was removed")?

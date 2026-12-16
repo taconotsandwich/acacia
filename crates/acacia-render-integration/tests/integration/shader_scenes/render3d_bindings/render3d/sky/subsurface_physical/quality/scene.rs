@@ -5,7 +5,7 @@ use acacia_light3d::PointLight3D;
 use acacia_material::{DiffusionProfile, DiffusionProfileTable, PbrMaterial};
 use acacia_render::camera::ExposureMode;
 use acacia_render::{AcaciaRenderPipeline, FrameTargetDescriptor, RenderTargetSettings, ScreenSize};
-use acacia_render3d::{Camera3D, MeshRenderer, Projection};
+use acacia_render3d::{Camera3D, MeshRenderer, ProjectionType};
 use glam::Vec3;
 
 use super::super::Frame;
@@ -56,7 +56,7 @@ impl Scene {
         };
         *app.world.get_component_mut::<WorldTransform3D>(camera).unwrap() = WorldTransform3D::default();
         let view = app.world.get_component_mut::<Camera3D>(camera).unwrap();
-        view.projection = Projection::Orthographic {
+        view.projection = ProjectionType::Orthographic {
             left: -60.0 * scale,
             right: 60.0 * scale,
             bottom: -60.0 * scale,

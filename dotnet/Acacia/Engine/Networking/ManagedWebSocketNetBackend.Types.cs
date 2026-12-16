@@ -18,7 +18,7 @@ internal sealed partial class ManagedWebSocketNetBackend
         private int _pendingSendBytes;
 
         public Peer(
-            ClientId id,
+            ConnectionId id,
             WebSocket socket,
             long generation,
             CancellationToken cancellationToken,
@@ -33,7 +33,7 @@ internal sealed partial class ManagedWebSocketNetBackend
             Identity = identity;
         }
 
-        public ClientId Id { get; }
+        public ConnectionId Id { get; }
         public WebSocket Socket { get; }
         public long Generation { get; }
         public CancellationToken CancellationToken => _sendToken;
@@ -171,7 +171,7 @@ internal sealed partial class ManagedWebSocketNetBackend
 
     private readonly record struct PeerInboxUsage(int MessageCount, int PayloadBytes);
 
-    private readonly record struct ManagedIncoming(ClientId From, ChannelKind Channel, byte[] Payload);
+    private readonly record struct ManagedIncoming(ConnectionId From, ChannelKind Channel, byte[] Payload);
 
     private sealed class NetworkAuthenticationRejectedException : Exception { }
 }

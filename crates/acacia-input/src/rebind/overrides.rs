@@ -4,7 +4,7 @@ use crate::rebind::parts;
 use crate::rebind::slots::{BindingSlotKey, find_binding_mut};
 
 #[derive(Debug, Clone, Default)]
-pub struct BindingOverrides {
+pub struct InputBindingOverrides {
     entries: HashMap<BindingSlotKey, BindingOverride>,
     issues: Vec<super::codec::InputOverrideIssue>,
 }
@@ -15,7 +15,7 @@ pub(crate) struct BindingOverride {
     pub(crate) action_key: String,
 }
 
-impl BindingOverrides {
+impl InputBindingOverrides {
     pub fn len(&self) -> usize {
         self.entries.len()
     }
@@ -79,7 +79,7 @@ pub(crate) fn saved_key(key: &BindingSlotKey, action_key: &str) -> String {
     result
 }
 
-impl BindingOverrides {
+impl InputBindingOverrides {
     pub fn issues(&self) -> &[super::codec::InputOverrideIssue] {
         &self.issues
     }

@@ -15,7 +15,7 @@ use acacia_ffi_abi::{ArgError, Out, query_out_slice, utf8};
 #[cfg(feature = "input-maps")]
 use acacia_input::InputResource;
 #[cfg(feature = "input-maps")]
-use acacia_input::rebind::BindingOverrides;
+use acacia_input::rebind::InputBindingOverrides;
 #[cfg(not(feature = "input-maps"))]
 use acacia_scripting_core::StatusCode;
 #[cfg(feature = "input-maps")]
@@ -33,7 +33,7 @@ type IssueSlots<'a> = Result<&'a mut [MaybeUninit<FfiInputBindingOverrideIssue>]
 #[cfg(feature = "input-maps")]
 fn copy(
     input: &mut InputResource,
-    snapshot: BindingOverrides,
+    snapshot: InputBindingOverrides,
     out_summary: Out<'_, FfiInputOverrideSummary>,
     out_issues: IssueSlots<'_>,
 ) -> StatusCode {

@@ -11,7 +11,7 @@ pub mod raw;
 pub mod types;
 pub mod window_feed;
 
-pub use control_path::{ActionId, ControlId, ControlPathInterner, DeviceId, InputUser, MapId};
+pub use control_path::{ActionId, ControlId, ControlPathInterner, InputDeviceId, InputUser, MapId};
 pub use cursor::{CursorIcon, CursorMode, CursorRequest, CursorState, WindowCursorImage, WindowCursorState};
 pub use key_labels::KeyLabels;
 pub use layout::{LayoutError, LayoutFile, LayoutTable};
@@ -21,7 +21,7 @@ pub use provider::{
 };
 pub use raw::Key;
 pub use types::{
-    AccessibilityMode, ActionPhase, ActionType, ActionValue, ActionValueParts, ActionValueType, ControlBindingKind,
-    CustomValueActuation, CustomValueActuationMode, CustomValueFieldSchema, CustomValueSchema, GamepadModel,
-    GamepadStick, custom_value_schema_hash, custom_value_type_id,
+    AccessibilityMode, ActionPhase, ActionType, ActionValueParts, CustomValueActuation, CustomValueActuationMode,
+    CustomValueFieldSchema, CustomValueSchema, GamepadModel, GamepadStick, InputControlBindingKind, InputValue,
+    InputValueKind, custom_value_schema_hash, custom_value_type_id,
 };

@@ -36,7 +36,7 @@ pub(super) fn emit_node(
                 clip: *clip,
                 cursor_offset,
                 speed_param: speed_parameter
-                    .map(|id| resolve_parameter(parameters, id, ParameterKind::Float))
+                    .map(|id| resolve_parameter(parameters, id, AnimationParameterKind::Float))
                     .transpose()?,
                 out,
             })
@@ -47,7 +47,7 @@ pub(super) fn emit_node(
         } => Ok(GraphNode::Blend {
             a: node_slot(slot_by_node, *a)?,
             b: node_slot(slot_by_node, *b)?,
-            alpha_param: resolve_parameter(parameters, *alpha_parameter, ParameterKind::Float)?,
+            alpha_param: resolve_parameter(parameters, *alpha_parameter, AnimationParameterKind::Float)?,
             out,
         }),
         AnimationNodeDescriptor::BlendSpace1D { parameter, entries, .. } => {
@@ -63,7 +63,7 @@ pub(super) fn emit_node(
             }
             Ok(GraphNode::BlendSpace1D {
                 entries: compiled_entries,
-                param: resolve_parameter(parameters, *parameter, ParameterKind::Float)?,
+                param: resolve_parameter(parameters, *parameter, AnimationParameterKind::Float)?,
                 sync: None,
                 out,
             })
@@ -86,8 +86,8 @@ pub(super) fn emit_node(
             }
             Ok(GraphNode::BlendSpace2D {
                 entries: compiled_entries,
-                param_x: resolve_parameter(parameters, *x_parameter, ParameterKind::Float)?,
-                param_y: resolve_parameter(parameters, *y_parameter, ParameterKind::Float)?,
+                param_x: resolve_parameter(parameters, *x_parameter, AnimationParameterKind::Float)?,
+                param_y: resolve_parameter(parameters, *y_parameter, AnimationParameterKind::Float)?,
                 sync: None,
                 out,
             })
@@ -100,7 +100,7 @@ pub(super) fn emit_node(
         } => Ok(GraphNode::AdditiveBlend {
             base: node_slot(slot_by_node, *base)?,
             additive: node_slot(slot_by_node, *additive)?,
-            alpha_param: resolve_parameter(parameters, *alpha_parameter, ParameterKind::Float)?,
+            alpha_param: resolve_parameter(parameters, *alpha_parameter, AnimationParameterKind::Float)?,
             out,
         }),
         AnimationNodeDescriptor::LayerBlend {
@@ -113,7 +113,7 @@ pub(super) fn emit_node(
             base: node_slot(slot_by_node, *base)?,
             overlay: node_slot(slot_by_node, *overlay)?,
             mask: mask.clone(),
-            alpha_param: resolve_parameter(parameters, *alpha_parameter, ParameterKind::Float)?,
+            alpha_param: resolve_parameter(parameters, *alpha_parameter, AnimationParameterKind::Float)?,
             out,
         }),
         AnimationNodeDescriptor::PlaybackChannel { id, states } => Ok(GraphNode::PlaybackChannel {
@@ -127,7 +127,7 @@ pub(super) fn emit_node(
             branches,
             ..
         } => Ok(GraphNode::Select {
-            condition_param: resolve_parameter(parameters, *condition_parameter, ParameterKind::Int)?,
+            condition_param: resolve_parameter(parameters, *condition_parameter, AnimationParameterKind::Int)?,
             branches: branches
                 .iter()
                 .map(|branch| node_slot(slot_by_node, *branch))
@@ -153,9 +153,9 @@ pub(super) fn emit_node(
                 root_bone: config.root_bone,
                 mid_bone: config.mid_bone,
                 tip_bone: config.tip_bone,
-                target_param: resolve_parameter(parameters, config.target_parameter, ParameterKind::Vec3)?,
-                pole_param: resolve_parameter(parameters, config.pole_parameter, ParameterKind::Vec3)?,
-                blend_weight: resolve_parameter(parameters, config.weight_parameter, ParameterKind::Float)?,
+                target_param: resolve_parameter(parameters, config.target_parameter, AnimationParameterKind::Vec3)?,
+                pole_param: resolve_parameter(parameters, config.pole_parameter, AnimationParameterKind::Vec3)?,
+                blend_weight: resolve_parameter(parameters, config.weight_parameter, AnimationParameterKind::Float)?,
             },
             out,
         }),
@@ -170,12 +170,16 @@ pub(super) fn emit_node(
                 input: node_slot(slot_by_node, *input)?,
                 config: ChainIKConfig {
                     bone_chain: config.bone_chain.clone(),
-                    target_param: resolve_parameter(parameters, config.target_parameter, ParameterKind::Vec3)?,
+                    target_param: resolve_parameter(parameters, config.target_parameter, AnimationParameterKind::Vec3)?,
                     pole_param: config
                         .pole_parameter
-                        .map(|id| resolve_parameter(parameters, id, ParameterKind::Vec3))
+                        .map(|id| resolve_parameter(parameters, id, AnimationParameterKind::Vec3))
                         .transpose()?,
-                    blend_weight: resolve_parameter(parameters, config.weight_parameter, ParameterKind::Float)?,
+                    blend_weight: resolve_parameter(
+                        parameters,
+                        config.weight_parameter,
+                        AnimationParameterKind::Float,
+                    )?,
                     max_iterations: config.max_iterations,
                     convergence_threshold: config.convergence_threshold,
                     soft_reach: config.soft_reach,
@@ -197,7 +201,7 @@ pub(super) fn emit_node(
                 config: LookAtConfig {
                     bone_chain: config.bone_chain.clone(),
                     chain_weights: config.chain_weights.clone(),
-                    target_param: resolve_parameter(parameters, config.target_parameter, ParameterKind::Vec3)?,
+                    target_param: resolve_parameter(parameters, config.target_parameter, AnimationParameterKind::Vec3)?,
                     clamp_horizontal: config.clamp_horizontal,
                     clamp_vertical: config.clamp_vertical,
                     speed: config.speed,
@@ -224,17 +228,17 @@ pub(super) fn emit_node(
                 effectors: effectors
                     .iter()
                     .map(|effector| {
-                        Ok(FBIKEffector {
+                        Ok(AnimationFullBodyIKEffector {
                             bone_index: effector.bone_index,
                             target_position_param: resolve_parameter(
                                 parameters,
                                 effector.target_position_parameter,
-                                ParameterKind::Vec3,
+                                AnimationParameterKind::Vec3,
                             )?,
                             target_rotation_param: resolve_parameter(
                                 parameters,
                                 effector.target_rotation_parameter,
-                                ParameterKind::Vec3,
+                                AnimationParameterKind::Vec3,
                             )?,
                             position_alpha: effector.position_alpha,
                             rotation_alpha: effector.rotation_alpha,
@@ -260,7 +264,7 @@ pub(super) fn emit_node(
                 });
             }
             let vec3 = |id: Option<AnimationParameterId>| {
-                id.map(|id| resolve_parameter(parameters, id, ParameterKind::Vec3))
+                id.map(|id| resolve_parameter(parameters, id, AnimationParameterKind::Vec3))
                     .transpose()
             };
             Ok(GraphNode::MotionMatch {
@@ -332,7 +336,7 @@ fn compile_states(
 fn resolve_parameter(
     parameters: &HashMap<AnimationParameterId, ParameterBinding>,
     id: AnimationParameterId,
-    expected: ParameterKind,
+    expected: AnimationParameterKind,
 ) -> Result<u16, DescriptorCompileError> {
     let binding = parameters
         .get(&id)
@@ -351,13 +355,13 @@ fn resolve_parameter(
 /// in order.
 fn checked_bone_settings(
     node: AnimationNodeId,
-    settings: &[FBIKBoneSetting],
-) -> Result<Vec<FBIKBoneSetting>, DescriptorCompileError> {
+    settings: &[AnimationFullBodyIKBoneSetting],
+) -> Result<Vec<AnimationFullBodyIKBoneSetting>, DescriptorCompileError> {
     let limits = settings
         .iter()
         .flat_map(|setting| [setting.x_limit, setting.y_limit, setting.z_limit]);
     for limit in limits {
-        if let AxisLimit::Limited { min, max } = limit
+        if let AnimationAxisLimit::Limited { min, max } = limit
             && !(min.is_finite() && max.is_finite() && min <= max)
         {
             return Err(DescriptorCompileError::InvalidNodeInput {
@@ -388,7 +392,7 @@ fn push_unique_asset(assets: &mut Vec<AssetId>, asset: AssetId) {
     }
 }
 
-fn validate_clip(node: AnimationNodeId, clip: crate::ClipSource) -> Result<(), DescriptorCompileError> {
+fn validate_clip(node: AnimationNodeId, clip: crate::AnimationClipSource) -> Result<(), DescriptorCompileError> {
     clip.validate()
         .map_err(|error| DescriptorCompileError::InvalidNodeInput {
             node: node.0,

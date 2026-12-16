@@ -84,13 +84,13 @@ impl Default for HttpLimits {
 }
 
 #[derive(Clone, Debug)]
-pub struct HttpServerConfig {
+pub struct HttpServerOptions {
     pub bind_addr: SocketAddr,
     pub limits: HttpLimits,
     pub shutdown_grace: Duration,
 }
 
-impl HttpServerConfig {
+impl HttpServerOptions {
     pub fn localhost(port: u16) -> Self {
         Self {
             bind_addr: SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), port),
@@ -107,7 +107,7 @@ impl HttpServerConfig {
     }
 }
 
-impl Default for HttpServerConfig {
+impl Default for HttpServerOptions {
     fn default() -> Self {
         Self {
             bind_addr: SocketAddr::new(IpAddr::V4(Ipv4Addr::UNSPECIFIED), 8080),

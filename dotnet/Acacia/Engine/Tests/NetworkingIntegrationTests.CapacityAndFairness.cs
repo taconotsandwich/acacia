@@ -55,14 +55,14 @@ public sealed partial class NetworkingIntegrationTests
             Assert.True(
                 backend.TryEnqueueIncoming(
                     typeId,
-                    new ClientId((ulong)(i + 1)),
+                    new ConnectionId((ulong)(i + 1)),
                     ChannelKind.ReliableOrdered,
                     new byte[] { 1 }
                 )
             );
         }
         Assert.False(
-            backend.TryEnqueueIncoming(typeId, new ClientId(9999), ChannelKind.ReliableOrdered, new byte[] { 2 })
+            backend.TryEnqueueIncoming(typeId, new ConnectionId(9999), ChannelKind.ReliableOrdered, new byte[] { 2 })
         );
 
         for (int i = 0; i < ManagedWebSocketNetBackend.MaxEventCount; i++)
@@ -70,14 +70,14 @@ public sealed partial class NetworkingIntegrationTests
             Assert.True(
                 backend.TryQueueEvent(
                     kind: 2,
-                    conn: new ClientId((ulong)(i + 1)),
+                    conn: new ConnectionId((ulong)(i + 1)),
                     hasConn: true,
                     reason: DisconnectReason.Error
                 )
             );
         }
         Assert.False(
-            backend.TryQueueEvent(kind: 2, conn: new ClientId(9999), hasConn: true, reason: DisconnectReason.Error)
+            backend.TryQueueEvent(kind: 2, conn: new ConnectionId(9999), hasConn: true, reason: DisconnectReason.Error)
         );
 
         Assert.Equal(ManagedWebSocketNetBackend.MaxInboxMessageCount, backend.PendingInboxMessageCount);
@@ -100,8 +100,8 @@ public sealed partial class NetworkingIntegrationTests
     {
         using var backend = new ManagedWebSocketNetBackend();
         const ulong typeId = 0xA11CEUL;
-        var saturated = new ClientId(7);
-        var healthy = new ClientId(8);
+        var saturated = new ConnectionId(7);
+        var healthy = new ConnectionId(8);
         backend.RegisterRecv(typeId, ChannelKind.ReliableOrdered);
 
         for (int i = 0; i < ManagedWebSocketNetBackend.MaxInboxMessageCountPerPeer; i++)
@@ -123,7 +123,7 @@ public sealed partial class NetworkingIntegrationTests
         Assert.True(
             backend.TryQueueEvent(
                 kind: 2,
-                conn: new ClientId(7),
+                conn: new ConnectionId(7),
                 hasConn: true,
                 reason: DisconnectReason.Error,
                 detail: detail
@@ -173,20 +173,20 @@ public sealed partial class NetworkingIntegrationTests
 
         session.StartClient(WebSocketClient(NetworkEndpoint.WebSocket("127.0.0.1", 7777)));
 
-        Assert.Equal(ClientId.None, session.LocalClientId);
+        Assert.Equal(ConnectionId.None, session.LocalClientId);
         Assert.Empty(session.Connections);
 
         backend.QueueConnected(1);
         session.Tick();
 
-        Assert.Equal(new ClientId(99), session.LocalClientId);
-        Assert.Equal([new ClientId(1)], session.Connections);
+        Assert.Equal(new ConnectionId(99), session.LocalClientId);
+        Assert.Equal([new ConnectionId(1)], session.Connections);
     }
 
     [Fact]
     public void StateMachine_IdentityLossBeforePumpRecoversTerminally()
     {
-        var backend = new EcsIrFakeBackend { LocalIdentity = ClientId.None };
+        var backend = new EcsIrFakeBackend { LocalIdentity = ConnectionId.None };
         using var session = new NetSession(backend);
 
         session.StartClient(WebSocketClient(NetworkEndpoint.WebSocket("127.0.0.1", 7777)));
@@ -199,7 +199,7 @@ public sealed partial class NetworkingIntegrationTests
         Assert.False(session.IsServer);
         Assert.False(session.IsHost);
         Assert.False(session.IsStopping);
-        Assert.Equal(ClientId.None, session.LocalClientId);
+        Assert.Equal(ConnectionId.None, session.LocalClientId);
         Assert.Empty(session.Connections);
         Assert.Equal(1, backend.StopCalls);
     }
@@ -216,8 +216,8 @@ public sealed partial class NetworkingIntegrationTests
         session.Tick();
 
         Assert.True(session.IsClient);
-        Assert.Equal(new ClientId(99), session.LocalClientId);
-        Assert.Equal([new ClientId(1)], session.Connections);
+        Assert.Equal(new ConnectionId(99), session.LocalClientId);
+        Assert.Equal([new ConnectionId(1)], session.Connections);
         Assert.Equal(0, backend.StopCalls);
     }
 
@@ -238,7 +238,7 @@ public sealed partial class NetworkingIntegrationTests
         Assert.False(session.IsServer);
         Assert.False(session.IsHost);
         Assert.False(session.IsStopping);
-        Assert.Equal(ClientId.None, session.LocalClientId);
+        Assert.Equal(ConnectionId.None, session.LocalClientId);
         Assert.Empty(session.Connections);
         Assert.Equal(1, backend.StopCalls);
     }

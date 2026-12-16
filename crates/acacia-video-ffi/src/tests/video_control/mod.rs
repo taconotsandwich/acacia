@@ -5,8 +5,8 @@ use acacia_ffi_abi::Out;
 use acacia_loader::Handle;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_video::{
-    BackendId, PlaybackSession, Readiness, SourceRequest, VideoError, VideoErrorCategory, VideoFit, VideoPlaybackState,
-    VideoSurfaceId,
+    BackendId, PlaybackSession, SourceRequest, VideoError, VideoErrorCategory, VideoFit, VideoPlaybackState,
+    VideoReadiness, VideoSurfaceId,
 };
 
 fn blank_snapshot() -> FfiVideoSnapshot {
@@ -90,7 +90,7 @@ fn a_snapshot_reports_the_surface_it_names() {
     assert_eq!(snapshot.surface_stable, 1);
     assert_eq!(snapshot.generation, 1);
     assert_eq!(snapshot.state.0, VideoPlaybackState::Stopped.code());
-    assert_eq!(snapshot.readiness.0, Readiness::Loading.code());
+    assert_eq!(snapshot.readiness.0, VideoReadiness::Loading.code());
     assert_eq!(snapshot.error_category, FfiVideoErrorCategory(0));
     assert_eq!(snapshot.audio_underrun_frames, 0);
 }
@@ -153,11 +153,11 @@ fn a_failure_travels_as_a_category_here_and_a_message_alongside() {
     world
         .get_resource_mut::<VideoState>()
         .unwrap()
-        .fail(&failed, PlaybackError::source("no such file"));
+        .fail(&failed, VideoPlaybackError::source("no such file"));
     let status = enter_world(&mut world, |_| {
         let (status, snapshot) = read(failed.token().value());
         assert_eq!(status, StatusCode::Ok);
-        assert_eq!(snapshot.readiness.0, Readiness::Failed.code());
+        assert_eq!(snapshot.readiness.0, VideoReadiness::Failed.code());
         assert_eq!(
             snapshot.error_category,
             FfiVideoErrorCategory(VideoErrorCategory::Source.code())
@@ -180,7 +180,7 @@ fn the_deciding_backend_and_the_failing_one_are_separate_fields() {
     let failed = VideoSurfaceId::authored(id.entity(), "outro");
     world.get_resource_mut::<VideoState>().unwrap().fail(
         &failed,
-        PlaybackError::decode(&VideoError::Decode("bad packet".into()), Some(BackendId::Av1Software)),
+        VideoPlaybackError::decode(&VideoError::Decode("bad packet".into()), Some(BackendId::Av1Software)),
     );
     let snapshot = enter_world(&mut world, |_| {
         let (_, snapshot) = read(failed.token().value());
@@ -259,7 +259,7 @@ fn the_audio_settings_apply_to_a_surface_with_no_session() {
     world
         .get_resource_mut::<VideoState>()
         .unwrap()
-        .fail(&failed, PlaybackError::source("no such file"));
+        .fail(&failed, VideoPlaybackError::source("no such file"));
     let (snapshot, status) = enter_world(&mut world, |_| {
         let status = acacia_video_set_volume(failed.token().value(), 0.5);
         let (_, snapshot) = read(failed.token().value());
@@ -269,7 +269,7 @@ fn the_audio_settings_apply_to_a_surface_with_no_session() {
 
     assert_eq!(status, StatusCode::Ok);
     assert_eq!(snapshot.audio_volume, 0.5);
-    assert_eq!(snapshot.readiness.0, Readiness::Failed.code());
+    assert_eq!(snapshot.readiness.0, VideoReadiness::Failed.code());
 }
 
 /// The presentation belongs to the surface the way the audio settings do, so
@@ -391,9 +391,9 @@ fn an_empty_or_invalid_source_is_rejected_before_the_surface_is_touched() {
 /// Two spellings of one contract are only worth having while they agree.
 #[test]
 fn the_generated_constants_match_the_engine_codes() {
-    assert_eq!(FfiVideoReadiness::LOADING.0, Readiness::Loading.code());
-    assert_eq!(FfiVideoReadiness::READY.0, Readiness::Ready.code());
-    assert_eq!(FfiVideoReadiness::FAILED.0, Readiness::Failed.code());
+    assert_eq!(FfiVideoReadiness::LOADING.0, VideoReadiness::Loading.code());
+    assert_eq!(FfiVideoReadiness::READY.0, VideoReadiness::Ready.code());
+    assert_eq!(FfiVideoReadiness::FAILED.0, VideoReadiness::Failed.code());
     assert_eq!(FfiVideoPlaybackState::STOPPED.0, VideoPlaybackState::Stopped.code());
     assert_eq!(FfiVideoPlaybackState::PLAYING.0, VideoPlaybackState::Playing.code());
     assert_eq!(FfiVideoPlaybackState::PAUSED.0, VideoPlaybackState::Paused.code());

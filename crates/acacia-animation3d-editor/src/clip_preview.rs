@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use acacia_animation3d::clip::streaming::{ClipSegment, ClipSegmentLoader};
 use acacia_animation3d::clip::{AdditiveMode, AdditiveReference, AnimationClipLoader};
-use acacia_animation3d::clip_source::{ClipSamplingScratch, ClipSource};
+use acacia_animation3d::clip_source::{AnimationClipSource, ClipSamplingScratch};
 use acacia_animation3d::ragdoll::decompose;
 use acacia_animation3d::skeleton::SkeletonLoader;
 use acacia_animation3d::skinning::compute_skinning_matrices_into;
@@ -317,7 +317,7 @@ impl ClipPreviewPlayer {
     }
 
     fn sample_outputs(&mut self, time: f32) -> (Result<ClipPosePreview, String>, Vec<(String, f32)>) {
-        let source = match ClipSource::from(self.clip_id).resolve(&self.server, self.skeleton_id) {
+        let source = match AnimationClipSource::from(self.clip_id).resolve(&self.server, self.skeleton_id) {
             Ok(source) => source,
             Err(error) => return (Err(error.to_string()), Vec::new()),
         };

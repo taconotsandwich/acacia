@@ -4,7 +4,7 @@
 //! wrong while decoding, in the terms the decoder had. A game reading an event
 //! needs less detail and more stability -- a category it can branch on, a code
 //! that does not move between releases, and an honest answer to "is trying
-//! again worth anything?". [`PlaybackError`] is that view, and it is what the
+//! again worth anything?". [`VideoPlaybackError`] is that view, and it is what the
 //! event queue and the managed bridge carry.
 
 use std::fmt;
@@ -98,7 +98,7 @@ impl fmt::Display for VideoErrorCategory {
 
 /// Why one surface stopped playing.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct PlaybackError {
+pub struct VideoPlaybackError {
     category: VideoErrorCategory,
     message: String,
     /// Which backend produced it, when a backend did. A load failure has no
@@ -106,7 +106,7 @@ pub struct PlaybackError {
     backend: Option<BackendId>,
 }
 
-impl PlaybackError {
+impl VideoPlaybackError {
     /// The clip could not be loaded.
     pub fn source(message: impl Into<String>) -> Self {
         Self {
@@ -156,7 +156,7 @@ impl PlaybackError {
     }
 }
 
-impl fmt::Display for PlaybackError {
+impl fmt::Display for VideoPlaybackError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self.backend {
             Some(backend) => write!(f, "{} [{}]", self.message, backend.as_str()),

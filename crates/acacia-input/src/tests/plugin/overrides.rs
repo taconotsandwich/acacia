@@ -53,8 +53,8 @@ parts = { up="Keyboard/KeyW", down="Keyboard/KeyS", left="Keyboard/KeyA", right=
     poll_button_events(
         &mut input,
         vec![
-            make_event("Keyboard/KeyI", ActionValue::Bool(true)),
-            make_event("Keyboard/KeyD", ActionValue::Bool(true)),
+            make_event("Keyboard/KeyI", InputValue::Bool(true)),
+            make_event("Keyboard/KeyD", InputValue::Bool(true)),
         ],
     );
     let [x, y] = input.primary().intent_log.current_value(action).as_vec2();
@@ -111,11 +111,11 @@ path = "Gamepad/RightStickX"
     input.apply_prepared_asset_maps(prepared);
     poll_button_events(
         &mut input,
-        vec![make_event("Gamepad/RightStickY", ActionValue::Axis(0.75))],
+        vec![make_event("Gamepad/RightStickY", InputValue::Axis(0.75))],
     );
     assert_eq!(
         input.primary().intent_log.current_value(action),
-        ActionValue::Axis(0.75)
+        InputValue::Axis(0.75)
     );
 }
 
@@ -124,20 +124,20 @@ fn one_users_override_does_not_change_another_users_authored_binding() {
     let mut input = users_fixture();
     let first = input.add_user().unwrap();
     let second = input.add_user().unwrap();
-    input.pair(first, DeviceId(10)).unwrap();
-    input.pair(second, DeviceId(20)).unwrap();
+    input.pair(first, InputDeviceId(10)).unwrap();
+    input.pair(second, InputDeviceId(20)).unwrap();
     let fire = input.action_maps.maps["Gameplay"].actions["Fire"].action_id;
     install_u4_override(&mut input, first, fire, "", 0, None, "", "Gamepad/East");
     users_poll(
         &mut input,
         &[
-            (10, "Gamepad/South", ActionValue::Bool(true)),
-            (20, "Gamepad/South", ActionValue::Bool(true)),
+            (10, "Gamepad/South", InputValue::Bool(true)),
+            (20, "Gamepad/South", InputValue::Bool(true)),
         ],
     );
     assert!(!input.user(first).unwrap().intent_log.is_pressed(fire));
     assert!(input.user(second).unwrap().intent_log.is_pressed(fire));
-    users_poll(&mut input, &[(10, "Gamepad/East", ActionValue::Bool(true))]);
+    users_poll(&mut input, &[(10, "Gamepad/East", InputValue::Bool(true))]);
     assert!(input.user(first).unwrap().intent_log.is_pressed(fire));
     assert!(input.user(second).unwrap().intent_log.is_pressed(fire));
 }
@@ -183,7 +183,7 @@ path = "Keyboard/Space"
     );
     poll_button_events(
         &mut input,
-        vec![make_event("Keyboard/Enter", ActionValue::Bool(true))],
+        vec![make_event("Keyboard/Enter", InputValue::Bool(true))],
     );
     assert!(input.primary().intent_log.is_pressed(submit));
     assert!(!input.primary().intent_log.is_pressed(jump));

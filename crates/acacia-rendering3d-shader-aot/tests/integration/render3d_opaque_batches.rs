@@ -20,7 +20,7 @@ use acacia_render::material::{MaterialBlendMode, MaterialCullMode, MaterialPass,
 use acacia_render::{AcaciaRenderPipeline, FrameTarget, FrameTargetDescriptor, ScreenSize};
 use acacia_render3d::{
     Camera3D, DrawIndexedIndirectArgs, InstanceData, InstanceRange, InstanceTable, LodCrossfade, LodIndex, MaterialId,
-    MeshFilter, MeshRenderer, MeshVertexOverrideStore, Projection, RenderPlugin3D, StaticInstanceBatch,
+    MeshFilter, MeshRenderer, MeshVertexOverrideStore, ProjectionType, RenderPlugin3D, StaticInstanceBatch,
     StaticInstanceBatches, StaticInstanceOwner, VisibilityBitset3D,
 };
 use acacia_rhi::{BufferDescriptor, BufferUsages, TextureUsages};
@@ -371,7 +371,7 @@ fn setup_opaque_scene(gpu: &GpuDevice) -> OpaqueScene {
     app.world.add_component(
         camera,
         Camera3D {
-            projection: Projection::Orthographic {
+            projection: ProjectionType::Orthographic {
                 left: -5.0,
                 right: 5.0,
                 bottom: -5.0,

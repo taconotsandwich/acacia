@@ -3,8 +3,8 @@
 
 use std::marker::PhantomData;
 
-use crate::fixed::{FixedButtonState, FixedFrameSample};
-use crate::{ActionId, ActionValue, IntentLog, MapId};
+use crate::fixed::{FixedFrameSample, InputButtonState};
+use crate::{ActionId, InputValue, IntentLog, MapId};
 
 /// One map of an input asset.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -101,29 +101,29 @@ impl<T> std::fmt::Debug for InputAction<T> {
 /// A value an action handle reads: `bool` for a button, `f32` for an axis,
 /// `[f32; 2]` for a 2D vector, and the untyped value for the rest.
 pub trait InputActionValue: Sized {
-    fn from_value(value: &ActionValue) -> Self;
+    fn from_value(value: &InputValue) -> Self;
 }
 
 impl InputActionValue for bool {
-    fn from_value(value: &ActionValue) -> Self {
+    fn from_value(value: &InputValue) -> Self {
         value.as_bool()
     }
 }
 
 impl InputActionValue for f32 {
-    fn from_value(value: &ActionValue) -> Self {
+    fn from_value(value: &InputValue) -> Self {
         value.as_f32()
     }
 }
 
 impl InputActionValue for [f32; 2] {
-    fn from_value(value: &ActionValue) -> Self {
+    fn from_value(value: &InputValue) -> Self {
         value.as_vec2()
     }
 }
 
-impl InputActionValue for ActionValue {
-    fn from_value(value: &ActionValue) -> Self {
+impl InputActionValue for InputValue {
+    fn from_value(value: &InputValue) -> Self {
         value.clone()
     }
 }
@@ -141,13 +141,13 @@ impl FixedFrameSample {
     #[doc(hidden)]
     pub fn action_value<T: InputActionValue>(&self, action: ActionId) -> T {
         self.actions.iter().find(|sample| sample.action == action).map_or_else(
-            || T::from_value(&ActionValue::None),
+            || T::from_value(&InputValue::None),
             |sample| T::from_value(&sample.value),
         )
     }
 
     #[doc(hidden)]
-    pub fn action_button(&self, action: ActionId) -> FixedButtonState {
+    pub fn action_button(&self, action: ActionId) -> InputButtonState {
         self.actions
             .iter()
             .find(|sample| sample.action == action)

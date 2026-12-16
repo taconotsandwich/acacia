@@ -1,7 +1,7 @@
-use crate::control_path::{ControlId, ControlPathInterner, DeviceId};
+use crate::control_path::{ControlId, ControlPathInterner, InputDeviceId};
 use crate::provider::RawInputEvent;
 use crate::raw::RawDeviceState;
-use crate::types::ActionValue;
+use crate::types::InputValue;
 
 const LEFT_STICK: [&str; 6] = [
     "Gamepad/LeftStick",
@@ -32,7 +32,7 @@ pub(crate) fn stick_candidate(
     Some(RawInputEvent {
         device_id: event.device_id,
         control: ControlId(interner.intern(stick)),
-        value: ActionValue::Vector2(value),
+        value: InputValue::Vector2(value),
     })
 }
 
@@ -44,7 +44,7 @@ fn stick_value(
 ) -> Option<(&'static str, [f32; 2])> {
     let (paths, axis) = stick_path(path)?;
     let axis = axis?;
-    let ActionValue::Axis(incoming) = &event.value else {
+    let InputValue::Axis(incoming) = &event.value else {
         return None;
     };
     let mut value = read_stick(paths[0], event.device_id, previous, interner)?;
@@ -54,7 +54,7 @@ fn stick_value(
 
 pub(crate) fn read_stick(
     path: &str,
-    device: DeviceId,
+    device: InputDeviceId,
     previous: &RawDeviceState,
     interner: &ControlPathInterner,
 ) -> Option<[f32; 2]> {
@@ -96,7 +96,7 @@ pub(crate) fn candidate_for_path(
     event: &RawInputEvent,
     previous: &RawDeviceState,
     interner: &ControlPathInterner,
-) -> Option<ActionValue> {
+) -> Option<InputValue> {
     let incoming = interner.resolve(event.control.0)?;
     if path == incoming {
         return Some(event.value.clone());
@@ -113,10 +113,10 @@ pub(crate) fn candidate_for_path(
         return None;
     }
     match (target_axis, incoming_axis, &event.value) {
-        (None, Some(_), ActionValue::Axis(_)) => {
-            stick_value(incoming, event, previous, interner).map(|(_, value)| ActionValue::Vector2(value))
+        (None, Some(_), InputValue::Axis(_)) => {
+            stick_value(incoming, event, previous, interner).map(|(_, value)| InputValue::Vector2(value))
         }
-        (Some(axis), None, ActionValue::Vector2(value)) => Some(ActionValue::Axis(value[axis])),
+        (Some(axis), None, InputValue::Vector2(value)) => Some(InputValue::Axis(value[axis])),
         _ => None,
     }
 }

@@ -138,9 +138,9 @@ use transport::ServerAdmissionLimits;
 pub use config::{
     ACCEPTED_SENDER_QUEUE_CAPACITY, AUTH_HANDSHAKE_TIMEOUT, INBOUND_QUEUE_BYTE_BUDGET, INBOUND_QUEUE_CAPACITY,
     MAX_ACCEPTED_CONNECTIONS, MAX_CERTIFICATE_CHAIN_LENGTH, MAX_CERTIFICATE_DER_BYTES, MAX_FRAME_BYTES,
-    MAX_PENDING_HANDSHAKES, MAX_PRIVATE_KEY_DER_BYTES, MAX_SERVER_NAME_BYTES, OUTBOUND_BYTE_BUDGET_PER_CONNECTION,
-    QUIC_ALPN, QuicClientTrust, QuicConfigError, QuicConnId, QuicEndpointConfig, QuicLocalDevelopmentIdentity,
-    QuicServerIdentity,
+    MAX_PENDING_HANDSHAKES, MAX_PRIVATE_KEY_DER_BYTES, MAX_SERVER_NAME_BYTES, NetworkServerIdentity,
+    OUTBOUND_BYTE_BUDGET_PER_CONNECTION, QUIC_ALPN, QuicClientTrust, QuicConfigError, QuicConnId, QuicEndpointConfig,
+    QuicLocalDevelopmentIdentity,
 };
 pub use transport::QuicTransport;
 

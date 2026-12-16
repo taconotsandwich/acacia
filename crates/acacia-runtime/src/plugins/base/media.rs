@@ -145,12 +145,12 @@ struct ProviderMotors<'a>(&'a mut acacia_input::InputProviderRegistry);
 #[cfg(all(feature = "acacia-audio", feature = "acacia-input", not(feature = "server")))]
 impl acacia_audio::HapticMotors for ProviderMotors<'_> {
     fn set_haptics(&mut self, device: u32, low: f32, high: f32, lease_seconds: f32) {
-        let device = acacia_input::DeviceId(device);
+        let device = acacia_input::InputDeviceId(device);
         acacia_input::InputProvider::set_haptics(self.0, device, low, high, lease_seconds);
     }
 
     fn stop_haptics(&mut self, device: u32) {
-        acacia_input::InputProvider::stop_haptics(self.0, acacia_input::DeviceId(device));
+        acacia_input::InputProvider::stop_haptics(self.0, acacia_input::InputDeviceId(device));
     }
 }
 

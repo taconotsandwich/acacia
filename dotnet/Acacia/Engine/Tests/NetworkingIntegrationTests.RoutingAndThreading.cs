@@ -112,18 +112,18 @@ public sealed partial class NetworkingIntegrationTests
     [Fact]
     public void ClientId_EqualityAndSentinel()
     {
-        // ClientId is the public handle exposed by NetEvent surface; its
+        // ConnectionId is the public handle exposed by NetEvent surface; its
         // equality and sentinel semantics must be stable.
-        Assert.Equal(ClientId.None, default(ClientId));
-        Assert.False(ClientId.None.IsValid);
-        var a = new ClientId(42);
-        var b = new ClientId(42);
-        var c = new ClientId(99);
+        Assert.Equal(ConnectionId.None, default(ConnectionId));
+        Assert.False(ConnectionId.None.IsValid);
+        var a = new ConnectionId(42);
+        var b = new ConnectionId(42);
+        var c = new ConnectionId(99);
         Assert.Equal(a, b);
         Assert.True(a == b);
         Assert.True(a != c);
         Assert.True(a.IsValid);
-        Assert.Equal("ClientId(42)", a.ToString());
+        Assert.Equal("ConnectionId(42)", a.ToString());
         Assert.Equal(a.GetHashCode(), b.GetHashCode());
     }
 
@@ -173,7 +173,7 @@ public sealed partial class NetworkingIntegrationTests
         using IDisposable subscription = host.OnMessage<Ping>(
             (from, ping) =>
             {
-                Assert.Equal(ClientId.None, from);
+                Assert.Equal(ConnectionId.None, from);
                 received.Add(ping.Seq);
             }
         );
@@ -211,13 +211,13 @@ public sealed partial class NetworkingIntegrationTests
         {
             Assert.Equal(
                 (uint)NetError.None,
-                host.SendRaw(ClientId.None, PingTypeId, ChannelKind.ReliableOrdered, payload)
+                host.SendRaw(ConnectionId.None, PingTypeId, ChannelKind.ReliableOrdered, payload)
             );
         }
 
         Assert.Equal(
             (uint)NetError.Backpressure,
-            host.SendRaw(ClientId.None, PingTypeId, ChannelKind.ReliableOrdered, payload)
+            host.SendRaw(ConnectionId.None, PingTypeId, ChannelKind.ReliableOrdered, payload)
         );
     }
 
@@ -329,7 +329,7 @@ public sealed partial class NetworkingIntegrationTests
     public void Browser_DefaultSessionUsesManagedTransportBeforeConnect()
     {
         using NetSession session = NetSession.CreateDefault();
-        var client = new ClientId(1);
+        var client = new ConnectionId(1);
 
         Assert.Equal((uint)NetError.NotConnected, session.SendRaw(client, 1, ChannelKind.ReliableOrdered, [3, 1, 4]));
         Assert.False(session.TryGetAuthenticatedIdentity(client, out JoinTicketIdentity? identity));

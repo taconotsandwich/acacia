@@ -13,12 +13,12 @@ fn encode_full_cache_invalidates_on_entity_despawn() {
     let mut server = make_server(&fabric, 7100);
     let mut client = make_client(&fabric, 7101);
 
-    client.world.resource::<NetworkSession>().connect(addr(7100)).unwrap();
+    client.world.resource::<NetSession>().connect(addr(7100)).unwrap();
     assert!(
         pump_until(
             &mut server,
             &mut client,
-            |s, _c| !s.world.resource::<NetworkSession>().connections().is_empty(),
+            |s, _c| !s.world.resource::<NetSession>().connections().is_empty(),
             50,
         ),
         "server never observed client connection"
@@ -44,7 +44,7 @@ fn encode_full_cache_invalidates_on_entity_despawn() {
         cache_size_before > 0,
         "expected cache to contain the entity's encoded bytes"
     );
-    let connection = server.world.resource::<NetworkSession>().connections()[0];
+    let connection = server.world.resource::<NetSession>().connections()[0];
     let health_type = ComponentTypeId::of::<Health>();
     assert!(
         server
@@ -88,11 +88,11 @@ fn removed_component_state_is_bounded_across_readd_churn() {
     let fabric = LoopbackFabric::new();
     let mut server = make_server(&fabric, 7170);
     let mut client = make_client(&fabric, 7171);
-    client.world.resource::<NetworkSession>().connect(addr(7170)).unwrap();
+    client.world.resource::<NetSession>().connect(addr(7170)).unwrap();
     assert!(pump_until(
         &mut server,
         &mut client,
-        |s, _c| !s.world.resource::<NetworkSession>().connections().is_empty(),
+        |s, _c| !s.world.resource::<NetSession>().connections().is_empty(),
         50,
     ));
 
@@ -104,7 +104,7 @@ fn removed_component_state_is_bounded_across_readd_churn() {
             max: 100.0,
         },
     );
-    let connection = server.world.resource::<NetworkSession>().connections()[0];
+    let connection = server.world.resource::<NetSession>().connections()[0];
     let health_type = ComponentTypeId::of::<Health>();
 
     assert!(pump_until(
@@ -168,11 +168,11 @@ fn removing_one_component_preserves_the_mapped_entity_and_other_state() {
     let fabric = LoopbackFabric::new();
     let mut server = make_server(&fabric, 7180);
     let mut client = make_client(&fabric, 7181);
-    client.world.resource::<NetworkSession>().connect(addr(7180)).unwrap();
+    client.world.resource::<NetSession>().connect(addr(7180)).unwrap();
     assert!(pump_until(
         &mut server,
         &mut client,
-        |server, _client| !server.world.resource::<NetworkSession>().connections().is_empty(),
+        |server, _client| !server.world.resource::<NetSession>().connections().is_empty(),
         50,
     ));
 
@@ -185,7 +185,7 @@ fn removing_one_component_preserves_the_mapped_entity_and_other_state() {
         },
     );
     server.world.insert(server_entity, SecondaryState { value: 7 });
-    let connection = server.world.resource::<NetworkSession>().connections()[0];
+    let connection = server.world.resource::<NetSession>().connections()[0];
     let health_type = ComponentTypeId::of::<Health>();
     let secondary_type = ComponentTypeId::of::<SecondaryState>();
 

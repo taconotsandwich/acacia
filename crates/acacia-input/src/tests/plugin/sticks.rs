@@ -24,13 +24,13 @@ path = "Gamepad/LeftStick"
     poll_button_events(
         &mut input,
         vec![
-            make_event("Gamepad/LeftStickX", ActionValue::Axis(0.25)),
-            make_event("Gamepad/LeftStickY", ActionValue::Axis(-0.75)),
+            make_event("Gamepad/LeftStickX", InputValue::Axis(0.25)),
+            make_event("Gamepad/LeftStickY", InputValue::Axis(-0.75)),
         ],
     );
     assert_eq!(
         input.primary().intent_log.current_value(movement),
-        ActionValue::Vector2([0.25, -0.75])
+        InputValue::Vector2([0.25, -0.75])
     );
 }
 
@@ -82,13 +82,13 @@ fn right_stick_path_drives_a_vector2_action() {
     poll_button_events(
         &mut input,
         vec![
-            make_event("Gamepad/RightStickX", ActionValue::Axis(-0.5)),
-            make_event("Gamepad/RightStickY", ActionValue::Axis(0.25)),
+            make_event("Gamepad/RightStickX", InputValue::Axis(-0.5)),
+            make_event("Gamepad/RightStickY", InputValue::Axis(0.25)),
         ],
     );
     assert_eq!(
         input.primary().intent_log.current_value(action),
-        ActionValue::Vector2([-0.5, 0.25])
+        InputValue::Vector2([-0.5, 0.25])
     );
 }
 
@@ -100,13 +100,13 @@ fn blocking_one_stick_axis_preserves_the_other_vector_component() {
     poll_button_events(
         &mut input,
         vec![
-            make_event("Gamepad/LeftStickX", ActionValue::Axis(0.25)),
-            make_event("Gamepad/LeftStickY", ActionValue::Axis(-0.75)),
+            make_event("Gamepad/LeftStickX", InputValue::Axis(0.25)),
+            make_event("Gamepad/LeftStickY", InputValue::Axis(-0.75)),
         ],
     );
     assert_eq!(
         input.primary().intent_log.current_value(action),
-        ActionValue::Vector2([0.0, -0.75])
+        InputValue::Vector2([0.0, -0.75])
     );
 }
 
@@ -116,7 +116,7 @@ fn blocking_the_stick_vector_also_blocks_its_scalar_axes() {
     let action = input.action_maps.maps["Gameplay"].actions["Move"].action_id;
     poll_button_events(
         &mut input,
-        vec![make_event("Gamepad/LeftStickX", ActionValue::Axis(0.25))],
+        vec![make_event("Gamepad/LeftStickX", InputValue::Axis(0.25))],
     );
     assert!(input.primary().intent_log.is_pressed(action));
     push_stick_blocker(&mut input);
@@ -124,7 +124,7 @@ fn blocking_the_stick_vector_also_blocks_its_scalar_axes() {
     assert!(!input.primary().intent_log.is_pressed(action));
     assert_eq!(
         input.primary().intent_log.current_value(action),
-        ActionValue::Axis(0.0)
+        InputValue::Axis(0.0)
     );
     assert_eq!(
         input
@@ -149,22 +149,22 @@ fn blocking_an_axis_preserves_the_other_component_of_a_stick_latch() {
     poll_button_events(
         &mut input,
         vec![
-            make_event("Gamepad/LeftStickX", ActionValue::Axis(0.25)),
-            make_event("Gamepad/LeftStickY", ActionValue::Axis(-0.75)),
+            make_event("Gamepad/LeftStickX", InputValue::Axis(0.25)),
+            make_event("Gamepad/LeftStickY", InputValue::Axis(-0.75)),
         ],
     );
     poll_button_events(
         &mut input,
         vec![
-            make_event("Gamepad/LeftStickX", ActionValue::Axis(0.0)),
-            make_event("Gamepad/LeftStickY", ActionValue::Axis(0.0)),
+            make_event("Gamepad/LeftStickX", InputValue::Axis(0.0)),
+            make_event("Gamepad/LeftStickY", InputValue::Axis(0.0)),
         ],
     );
     push_stick_blocker(&mut input);
     poll_button_events(&mut input, vec![]);
     assert_eq!(
         input.primary().intent_log.current_value(action),
-        ActionValue::Vector2([0.0, -0.75])
+        InputValue::Vector2([0.0, -0.75])
     );
     assert!(input.primary().intent_log.is_pressed(action));
 }

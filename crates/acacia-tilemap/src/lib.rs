@@ -126,10 +126,10 @@ pub use sort::encode_tilemap_sort_key;
 pub use tile_data::{
     TileCell2D, TileData2D, TileData2DDecodeError, TileData2DLoader, TileDataLenMismatch, TilemapBoundsError2D,
 };
-#[cfg(feature = "tilemap2d")]
-pub use tilemap::{Projection, Tilemap2D, iso_grid_to_local, iso_local_to_grid};
 #[cfg(feature = "physics-2d")]
 pub use tilemap::{TILEMAP_COLLISION_CHUNK_SIZE, TilemapCollisionChunk};
+#[cfg(feature = "tilemap2d")]
+pub use tilemap::{Tilemap2D, TilemapProjection, iso_grid_to_local, iso_local_to_grid};
 #[cfg(feature = "tilemap2d")]
 pub use tilemap_animation::{
     TilemapAnimationClip, TilemapAnimationClipError, TilemapAnimationFrame, TilemapAnimator,

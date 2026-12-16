@@ -1,10 +1,10 @@
 use super::*;
-use acacia_render3d::Projection;
+use acacia_render3d::ProjectionType;
 use glam::Quat;
 
 fn test_camera() -> Camera3D {
     Camera3D {
-        projection: Projection::Perspective {
+        projection: ProjectionType::Perspective {
             fov_y: std::f32::consts::FRAC_PI_3,
             aspect: 1.0,
             near: 0.1,

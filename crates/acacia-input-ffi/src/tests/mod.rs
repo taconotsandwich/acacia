@@ -1,6 +1,7 @@
 use acacia_ecs::world::World;
 use acacia_input::{
-    ActionId, ActionPhase, ActionValue, ControlPathInterner, DeviceId, InputResource, QueuedInputEvent, RawInputEvent,
+    ActionId, ActionPhase, ControlPathInterner, InputDeviceId, InputResource, InputValue, QueuedInputEvent,
+    RawInputEvent,
 };
 
 use crate::ffi_types::FfiActionPhase;
@@ -35,8 +36,8 @@ fn setup_world_with_typed_value_action(action_name: &str, action_type: &str, val
         .map(|value| format!("value = \"{value}\""))
         .unwrap_or_default();
     let schema_lines = value_type
-        .and_then(|value| match acacia_input::ActionValueType::from_editor_name(value) {
-            acacia_input::ActionValueType::Custom(_) => Some(format!(
+        .and_then(|value| match acacia_input::InputValueKind::from_editor_name(value) {
+            acacia_input::InputValueKind::Custom(_) => Some(format!(
                 r#"[valueTypes.{value}]
 fields = [
   {{ name = "B0", type = "Button" }},
@@ -158,7 +159,7 @@ fn setup_world_with_action(action_name: &str) -> (World, u64) {
 }
 
 struct StaticProvider {
-    devices: Vec<acacia_input::provider::DeviceInfo>,
+    devices: Vec<acacia_input::provider::InputDeviceDescription>,
 }
 
 impl acacia_input::InputProvider for StaticProvider {
@@ -170,13 +171,13 @@ impl acacia_input::InputProvider for StaticProvider {
     ) {
     }
 
-    fn devices(&self) -> &[acacia_input::provider::DeviceInfo] {
+    fn devices(&self) -> &[acacia_input::provider::InputDeviceDescription] {
         &self.devices
     }
 
-    fn set_haptics(&mut self, _device_id: DeviceId, _low: f32, _high: f32, _duration_secs: f32) {}
+    fn set_haptics(&mut self, _device_id: InputDeviceId, _low: f32, _high: f32, _duration_secs: f32) {}
 
-    fn stop_haptics(&mut self, _device_id: DeviceId) {}
+    fn stop_haptics(&mut self, _device_id: InputDeviceId) {}
 }
 
 // --- find_action ---

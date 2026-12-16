@@ -132,7 +132,7 @@ fn a_seek_is_held_until_a_tick_can_clamp_it() {
         0.0,
         "a handle that has not loaded knows no duration to clamp against"
     );
-    assert_eq!(session.readiness(), Readiness::Loading);
+    assert_eq!(session.readiness(), VideoReadiness::Loading);
 }
 
 #[test]
@@ -148,7 +148,7 @@ fn a_seek_held_while_loading_lands_on_the_first_ready_tick() {
     );
     session.seek(1.0e6);
     let loading = session.tick(0.0, no_audio!());
-    assert_eq!(loading.readiness, Readiness::Loading);
+    assert_eq!(loading.readiness, VideoReadiness::Loading);
     assert_eq!(session.position(), 0.0);
     assert_eq!(session.pending_seek(), Some(1.0e6));
 
@@ -157,7 +157,7 @@ fn a_seek_held_while_loading_lands_on_the_first_ready_tick() {
     assert!(handle.set_loaded(clip));
 
     let ready = session.tick(0.0, no_audio!());
-    assert_eq!(ready.readiness, Readiness::Ready);
+    assert_eq!(ready.readiness, VideoReadiness::Ready);
     assert_eq!(session.pending_seek(), None);
     assert!(
         (session.position() - duration).abs() < 1e-6,
@@ -260,13 +260,13 @@ fn a_failure_outlives_the_event_that_reported_it() {
     let mut session = session();
     assert_eq!(session.last_error(), None);
 
-    let update = session.fail(PlaybackError::source("boom"), no_audio!());
-    assert_eq!(update.readiness, Readiness::Failed);
+    let update = session.fail(VideoPlaybackError::source("boom"), no_audio!());
+    assert_eq!(update.readiness, VideoReadiness::Failed);
     // An event is drained once, so a game polling the surface each frame would
     // never see this one. Asking the session still answers.
     drop(update);
 
-    assert_eq!(session.last_error(), Some(&PlaybackError::source("boom")));
+    assert_eq!(session.last_error(), Some(&VideoPlaybackError::source("boom")));
     assert_eq!(session.state(), VideoPlaybackState::Stopped);
 }
 
@@ -323,12 +323,12 @@ fn a_failure_is_reported_before_the_stop_it_caused() {
     session.play();
     session.note_transport(&mut Vec::new());
 
-    let mut events = session.fail(PlaybackError::source("boom"), no_audio!()).events;
+    let mut events = session.fail(VideoPlaybackError::source("boom"), no_audio!()).events;
     session.note_transport(&mut events);
     assert_eq!(
         events,
         [
-            VideoEventKind::Error(PlaybackError::source("boom")),
+            VideoEventKind::Error(VideoPlaybackError::source("boom")),
             VideoEventKind::Stopped
         ]
     );

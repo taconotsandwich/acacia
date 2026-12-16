@@ -9,7 +9,7 @@ Package: `acacia-core`, `acacia-input`, `acacia-window`. Zone: runtime.
 ## Responsibilities
 
 - Defines what a provider reports (`InputProvider`, `RawInputEvent`,
-  `DeviceInfo`) and the raw per-device state those events fill.
+  `InputDeviceDescription`) and the raw per-device state those events fill.
 - Resolves device layouts and their `extends` chains, and checks that a
   device lists the controls its layout declares.
 - Carries the cursor, pointer and window-feed types that `acacia-window`
@@ -20,11 +20,11 @@ Package: `acacia-core`, `acacia-input`, `acacia-window`. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `control_path` | `ControlId`, `ActionId`, `MapId`, `DeviceId`, `InputUser` and the `ControlPathInterner` |
+| `control_path` | `ControlId`, `ActionId`, `MapId`, `InputDeviceId`, `InputUser` and the `ControlPathInterner` |
 | `provider` | The `InputProvider` trait, `InputProviderRegistry`, `PendingInputProviders`, device and event types, `NullProvider` and `MockProvider` |
 | `raw` | `RawDeviceState` over `keyboard`, `mouse`, `gamepad` and `touch` state; the `Key` enum and `KEY_NAMES` in `src/raw/keys.rs` |
 | `layout` | `LayoutFile`, `LayoutTable`, `Layout`, `ResolvedControl`, `LayoutError` |
-| `types` | `ActionValue`, `ActionValueType`, `ActionPhase`, `ActionType`, custom value schemas, `GamepadModel`, `ControlBindingKind` |
+| `types` | `InputValue`, `InputValueKind`, `ActionPhase`, `ActionType`, custom value schemas, `GamepadModel`, `InputControlBindingKind` |
 | `cursor`, `pointer` | `CursorState`, `CursorIcon`, `WindowCursorImage`; `PointerCapabilities` and `PointerOperation` |
 | `window_feed` | `WindowFramesFeed` and its per-window `WindowFeedFrame` records |
 | `key_labels`, `hash` | `KeyLabels` over a US fallback; the fixed-seed `HashMap` and `HashSet` |

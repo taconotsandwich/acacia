@@ -9,7 +9,7 @@ internal sealed partial class ManagedWebSocketNetBackend
         ClientWebSocket socket,
         Uri uri,
         byte[] credentialSnapshot,
-        ClientId conn,
+        ConnectionId conn,
         long generation,
         CancellationToken ct
     )

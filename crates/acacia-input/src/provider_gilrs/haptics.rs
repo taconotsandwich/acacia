@@ -8,7 +8,7 @@ pub(super) struct RumbleRequest<K> {
 
 pub(super) fn rumble_request<K: Copy + Eq + std::hash::Hash>(
     pads: &super::Pads<K>,
-    device: crate::DeviceId,
+    device: crate::InputDeviceId,
     low: f32,
     high: f32,
     duration_secs: f32,

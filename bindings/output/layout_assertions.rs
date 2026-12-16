@@ -13,12 +13,12 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiClipStreamingStats, prefetch_segments) == 20);
     assert!(std::mem::offset_of!(FfiClipStreamingStats, refused_prefetches) == 24);
     assert!(std::mem::offset_of!(FfiClipStreamingStats, loading_segments) == 28);
-    assert!(std::mem::size_of::<FfiRagdollBone>() == 48);
-    assert!(std::mem::offset_of!(FfiRagdollBone, body) == 0);
-    assert!(std::mem::offset_of!(FfiRagdollBone, bone_index) == 8);
-    assert!(std::mem::offset_of!(FfiRagdollBone, offset_position) == 12);
-    assert!(std::mem::offset_of!(FfiRagdollBone, offset_rotation) == 24);
-    assert!(std::mem::offset_of!(FfiRagdollBone, physics_weight) == 40);
+    assert!(std::mem::size_of::<FfiRagdollBoneBinding>() == 48);
+    assert!(std::mem::offset_of!(FfiRagdollBoneBinding, body) == 0);
+    assert!(std::mem::offset_of!(FfiRagdollBoneBinding, bone_index) == 8);
+    assert!(std::mem::offset_of!(FfiRagdollBoneBinding, offset_position) == 12);
+    assert!(std::mem::offset_of!(FfiRagdollBoneBinding, offset_rotation) == 24);
+    assert!(std::mem::offset_of!(FfiRagdollBoneBinding, physics_weight) == 40);
     assert!(std::mem::size_of::<FfiRootMotionDelta>() == 28);
     assert!(std::mem::offset_of!(FfiRootMotionDelta, translation) == 0);
     assert!(std::mem::offset_of!(FfiRootMotionDelta, rotation) == 12);

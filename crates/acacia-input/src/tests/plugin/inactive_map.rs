@@ -4,7 +4,7 @@ fn pushing_a_blocking_context_cancels_a_held_gameplay_action() {
     let mut input = button_resource("Keyboard/Space", "");
     poll_button_events(
         &mut input,
-        vec![make_event("Keyboard/Space", ActionValue::Bool(true))],
+        vec![make_event("Keyboard/Space", InputValue::Bool(true))],
     );
     let action = input.action_maps.action_id("Gameplay/Click").unwrap();
     input
@@ -50,7 +50,7 @@ fn blocking_a_passthrough_map_clears_its_live_value() {
         .action_type = crate::types::ActionType::PassThrough;
     poll_button_events(
         &mut input,
-        vec![make_event("Keyboard/Space", ActionValue::Bool(true))],
+        vec![make_event("Keyboard/Space", InputValue::Bool(true))],
     );
     assert!(input.primary().intent_log.is_pressed(action));
     input
@@ -71,7 +71,7 @@ fn blocking_a_passthrough_map_clears_its_live_value() {
     assert!(!input.primary().intent_log.is_pressed(action));
     assert_eq!(
         input.primary().intent_log.current_value(action),
-        ActionValue::Bool(false)
+        InputValue::Bool(false)
     );
     assert_eq!(
         button_phases(&input),

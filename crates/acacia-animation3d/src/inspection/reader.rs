@@ -11,7 +11,7 @@ use super::{
 };
 use crate::components::Animator3D;
 use crate::debug::{AnimatorDebugSnapshot, PlaybackChannelDebug, TransitionDebug};
-use crate::graph::descriptor::ParameterKind;
+use crate::graph::descriptor::AnimationParameterKind;
 use crate::graph::eval::{ChannelCommand, ChannelPlayback};
 use crate::graph::node::{AnimationGraph, GraphNode, State};
 use crate::graph::parameter::{AnimationParameters, ParameterLayout};
@@ -463,7 +463,7 @@ fn parameter_values(layout: &ParameterLayout, values: &AnimationParameters) -> V
         out: &mut Vec<ParameterInspection>,
         names: &std::collections::HashMap<String, u16>,
         values: &[T],
-        kind: ParameterKind,
+        kind: AnimationParameterKind,
         value: impl Fn(T) -> Value,
     ) {
         for (name, index) in names {
@@ -481,31 +481,35 @@ fn parameter_values(layout: &ParameterLayout, values: &AnimationParameters) -> V
         &mut out,
         &layout.float_names,
         &values.floats,
-        ParameterKind::Float,
+        AnimationParameterKind::Float,
         Value::from_f32,
     );
     read(
         &mut out,
         &layout.bool_names,
         &values.bools,
-        ParameterKind::Bool,
+        AnimationParameterKind::Bool,
         Value::Bool,
     );
-    read(&mut out, &layout.int_names, &values.ints, ParameterKind::Int, |v| {
-        Value::Int(i64::from(v))
-    });
+    read(
+        &mut out,
+        &layout.int_names,
+        &values.ints,
+        AnimationParameterKind::Int,
+        |v| Value::Int(i64::from(v)),
+    );
     read(
         &mut out,
         &layout.trigger_names,
         &values.triggers,
-        ParameterKind::Trigger,
+        AnimationParameterKind::Trigger,
         Value::Bool,
     );
     read(
         &mut out,
         &layout.vec3_names,
         &values.vec3s,
-        ParameterKind::Vec3,
+        AnimationParameterKind::Vec3,
         Value::Vec3,
     );
     out.sort_by(|a, b| a.name.cmp(&b.name));

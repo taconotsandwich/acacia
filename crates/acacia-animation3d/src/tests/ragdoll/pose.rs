@@ -19,8 +19,8 @@ fn skeleton() -> Skeleton {
     )
 }
 
-fn binding(bone: u16, weight: f32) -> RagdollBone {
-    RagdollBone {
+fn binding(bone: u16, weight: f32) -> RagdollBoneBinding {
+    RagdollBoneBinding {
         bone_index: bone,
         body: Entity::new(bone as u32, 1),
         body_from_bone: BoneTransform::IDENTITY,

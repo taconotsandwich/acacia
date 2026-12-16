@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 
 use acacia_animation3d::clip::ClipTrackStorage;
 use acacia_animation3d::clip::streaming::ClipSegment;
-use acacia_animation3d::clip_source::ClipSource;
+use acacia_animation3d::clip_source::AnimationClipSource;
 use acacia_animation3d::montage::{BlendParams, MontageDescriptor, MontageInterruption, MontageSectionDescriptor};
 use acacia_animation3d::{AnimationClip, RetargetMap, Skeleton};
 use acacia_asset::{ImportTarget, ProjectImportStore};
@@ -64,7 +64,7 @@ pub(crate) fn create_montage_asset(
         interruption: MontageInterruption::default(),
         sections: vec![MontageSectionDescriptor {
             name: FIRST_SECTION.into(),
-            clip: ClipSource {
+            clip: AnimationClipSource {
                 clip_id: clip,
                 retarget_map: None,
             },

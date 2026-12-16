@@ -10,8 +10,8 @@ use acacia_loader::Handle;
 use acacia_physics2d::{Collider2D, Rigidbody2D};
 use acacia_render2d::{PixelsPerUnit, TextureAtlas};
 use acacia_tilemap::{
-    Projection, TileCell2D, TileCollision2D, TileData2D, TileDef2D, Tilemap2D, TilemapColliderChild,
-    TilemapColliderState, TilemapCollisionChunk, Tileset2D, generate_tilemap_2d_colliders_system,
+    TileCell2D, TileCollision2D, TileData2D, TileDef2D, Tilemap2D, TilemapColliderChild, TilemapColliderState,
+    TilemapCollisionChunk, TilemapProjection, Tileset2D, generate_tilemap_2d_colliders_system,
 };
 use glam::{IVec2, UVec2, Vec2};
 
@@ -249,7 +249,7 @@ fn full_dependencies_and_bulk_data_replace_all_children() {
     world
         .get_component_mut::<Tilemap2D>(entity)
         .unwrap()
-        .set_projection(Projection::Isometric);
+        .set_projection(TilemapProjection::Isometric);
     generate_tilemap_2d_colliders_system(&mut world);
     let mut after = all_children(&world, entity);
     assert_all_replaced(&before, &after);

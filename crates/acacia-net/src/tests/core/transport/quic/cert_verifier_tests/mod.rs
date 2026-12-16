@@ -118,7 +118,7 @@ fn run_handshake(mut server: QuicTransport, mut client: QuicTransport) -> bool {
     panic!("QUIC handshake did not resolve before deadline");
 }
 
-fn local_server(identity: &QuicServerIdentity) -> QuicTransport {
+fn local_server(identity: &NetworkServerIdentity) -> QuicTransport {
     QuicTransport::listen_with_identity_and_auth("127.0.0.1:0".parse().unwrap(), identity, test_authenticator())
         .expect("listen")
 }
@@ -132,7 +132,7 @@ fn open_factory_client(factory: &mut EndpointFactory, peer: SocketAddr) -> QuicT
     }
 }
 
-fn local_server_with_limits(identity: &QuicServerIdentity, limits: ServerAdmissionLimits) -> QuicTransport {
+fn local_server_with_limits(identity: &NetworkServerIdentity, limits: ServerAdmissionLimits) -> QuicTransport {
     QuicTransport::listen_with_config_and_limits(
         "127.0.0.1:0".parse().unwrap(),
         make_server_config(identity).expect("server config"),

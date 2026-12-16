@@ -1,6 +1,6 @@
 use crate::InputUser;
 use crate::hash::HashMap;
-use crate::rebind::{InputBindingSlot, RebindStatus};
+use crate::rebind::{InputBindingSlot, InputRebindStatus};
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
 pub struct InputRebind {
@@ -32,7 +32,7 @@ pub struct InputRebindOptions {
 pub struct InputRebindFinished {
     pub rebind: InputRebind,
     pub slot: InputBindingSlot,
-    pub status: RebindStatus,
+    pub status: InputRebindStatus,
     pub swapped_with: Option<InputBindingSlot>,
 }
 
@@ -42,7 +42,7 @@ impl acacia_ecs::Event for InputRebindFinished {}
 pub(crate) struct RebindOperation {
     pub conflicts: super::InputConflictPolicy,
     pub slot: InputBindingSlot,
-    pub status: RebindStatus,
+    pub status: InputRebindStatus,
     pub swapped_with: Option<InputBindingSlot>,
 }
 
@@ -62,7 +62,7 @@ impl RebindOperations {
     }
 
     pub fn begin(&mut self, slot: InputBindingSlot, conflicts: super::InputConflictPolicy) -> InputRebind {
-        self.finish(RebindStatus::Canceled);
+        self.finish(InputRebindStatus::Canceled);
         self.next_id = self.next_id.checked_add(1).expect("rebind handles exhausted");
         let handle = InputRebind {
             user: slot.user(),
@@ -72,7 +72,7 @@ impl RebindOperations {
             handle.id,
             RebindOperation {
                 slot,
-                status: RebindStatus::Listening,
+                status: InputRebindStatus::Listening,
                 conflicts,
                 swapped_with: None,
             },
@@ -81,8 +81,8 @@ impl RebindOperations {
         handle
     }
 
-    pub fn finish(&mut self, status: RebindStatus) {
-        if matches!(status, RebindStatus::Listening) {
+    pub fn finish(&mut self, status: InputRebindStatus) {
+        if matches!(status, InputRebindStatus::Listening) {
             return;
         }
         if let Some(id) = self.active.take() {

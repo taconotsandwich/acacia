@@ -8,7 +8,7 @@ use acacia_net::{
         quic::{QuicClientTrust, QuicEndpointConfig},
         TransportConfig,
     },
-    ChannelKind, ConnectionId, NetInbox, NetworkCredentials, NetworkSession, Sender, SessionRole,
+    ChannelKind, ConnectionId, NetInbox, NetworkCredentials, NetSession, Sender, SessionRole,
 };
 use base64::{
     engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD},
@@ -41,7 +41,7 @@ pub struct ClientProbe {
 }
 
 impl ClientProbe {
-    pub fn start(session: &NetworkSession) -> Self {
+    pub fn start(session: &NetSession) -> Self {
         let nonce: u64 = std::env::var("ACACIA_CONFORMANCE_CLIENT_NONCE")
             .expect("configured nonce")
             .parse()
@@ -114,7 +114,7 @@ impl ClientProbe {
         }
     }
 
-    pub fn update(&mut self, session: &NetworkSession) -> bool {
+    pub fn update(&mut self, session: &NetSession) -> bool {
         if self.complete {
             return true;
         }

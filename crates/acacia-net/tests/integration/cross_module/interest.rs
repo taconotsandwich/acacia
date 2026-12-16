@@ -25,7 +25,7 @@ fn build_server_rep_interest(fabric: &LoopbackFabric, port: u16) -> App {
     // ECS registry so typed component visitors for NetworkOwner work.
     app.add_plugin(rep);
     app.world
-        .resource::<NetworkSession>()
+        .resource::<NetSession>()
         .start_server(addr(port))
         .expect("start server");
     app.run_once();
@@ -54,19 +54,19 @@ fn replication_plus_interest_gates_per_client() {
     let mut server = build_server_rep_interest(&fabric, 8010);
     let mut client = build_client_rep(&fabric, 8011);
 
-    client.world.resource::<NetworkSession>().connect(addr(8010)).unwrap();
+    client.world.resource::<NetSession>().connect(addr(8010)).unwrap();
     assert!(
         pump_until(
             &mut server,
             &mut client,
-            |s, _c| !s.world.resource::<NetworkSession>().connections().is_empty(),
+            |s, _c| !s.world.resource::<NetSession>().connections().is_empty(),
             50
         ),
         "client did not connect"
     );
 
     // Get the client conn id and register it with the tracker.
-    let conn = *server.world.resource::<NetworkSession>().connections().first().unwrap();
+    let conn = *server.world.resource::<NetSession>().connections().first().unwrap();
     {
         let tracker = server.world.resource_mut::<InterestTracker>();
         tracker.add_client(conn);
@@ -144,7 +144,7 @@ fn replication_plus_interest_gates_per_client() {
         .resource::<NetworkEntityRegistry>()
         .id_for(outside_entity)
         .unwrap();
-    let client_peer = client.world.resource::<NetworkSession>().connections()[0];
+    let client_peer = client.world.resource::<NetSession>().connections()[0];
     assert!(
         client
             .world
@@ -235,18 +235,18 @@ fn interest_reentry_refreshes_after_ack_advances_while_absent() {
     let mut server = build_server_rep_interest(&fabric, 8012);
     let mut client = build_client_rep(&fabric, 8013);
 
-    client.world.resource::<NetworkSession>().connect(addr(8012)).unwrap();
+    client.world.resource::<NetSession>().connect(addr(8012)).unwrap();
     assert!(
         pump_until(
             &mut server,
             &mut client,
-            |s, _c| !s.world.resource::<NetworkSession>().connections().is_empty(),
+            |s, _c| !s.world.resource::<NetSession>().connections().is_empty(),
             50
         ),
         "client did not connect"
     );
 
-    let conn = server.world.resource::<NetworkSession>().connections()[0];
+    let conn = server.world.resource::<NetSession>().connections()[0];
     {
         let tracker = server.world.resource_mut::<InterestTracker>();
         tracker.add_client(conn);

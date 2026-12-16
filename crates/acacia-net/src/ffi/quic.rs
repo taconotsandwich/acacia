@@ -5,7 +5,7 @@ use acacia_ffi_abi::{self as abi, ArgError, Len, Out};
 use crate::core::transport::quic::{
     MAX_CERTIFICATE_CHAIN_LENGTH, MAX_CERTIFICATE_DER_BYTES, MAX_PRIVATE_KEY_DER_BYTES, MAX_SERVER_NAME_BYTES,
 };
-use crate::{QuicLocalDevelopmentIdentity, QuicServerIdentity, TransportConfig};
+use crate::{NetworkServerIdentity, QuicLocalDevelopmentIdentity, TransportConfig};
 
 use super::authority::start_authority;
 use super::support::{bad_arg, reject_managed_play_service_start, status_invalid, status_ok};
@@ -208,7 +208,7 @@ fn start_quic_authority(
     validator: Option<FfiJoinTicketValidator>,
     validator_context: usize,
     out_validator_lease: Out<'_, u64>,
-    server: impl FnOnce() -> Result<(SocketAddr, QuicServerIdentity), u32>,
+    server: impl FnOnce() -> Result<(SocketAddr, NetworkServerIdentity), u32>,
 ) -> u32 {
     if out_validator_lease.is_null() {
         return bad_arg("out_validator_lease", ArgError::Null { len: None });
@@ -249,7 +249,7 @@ unsafe fn quic_server_from_ffi(
     certificate_count: i32,
     private_key_ptr: *const u8,
     private_key_len: i32,
-) -> Result<(SocketAddr, QuicServerIdentity), u32> {
+) -> Result<(SocketAddr, NetworkServerIdentity), u32> {
     // SAFETY: `addr_ptr`/`addr_len` are this function's address argument, which its
     // contract requires to meet `socket_addr_from_ffi`.
     let addr = unsafe { socket_addr_from_ffi(addr_ptr, addr_len) }?;
@@ -267,7 +267,7 @@ unsafe fn quic_server_from_ffi(
             "private_key",
         )
     }?;
-    let identity = QuicServerIdentity::from_der(certificates, private_key).map_err(map_quic_config_error)?;
+    let identity = NetworkServerIdentity::from_der(certificates, private_key).map_err(map_quic_config_error)?;
     Ok((addr, identity))
 }
 

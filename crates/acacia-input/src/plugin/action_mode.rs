@@ -2,7 +2,7 @@ use super::InputResource;
 use super::validation::validate_provider_action;
 use crate::provider::{InputProvider, InputResolution};
 use crate::users::InputUserError;
-use crate::{DeviceId, InputUser};
+use crate::{InputDeviceId, InputUser};
 
 impl InputResource {
     /// Prepares the user's provider panels. Open the returned operation after
@@ -19,20 +19,20 @@ impl InputResource {
     }
 
     /// Whether a user currently reads this device, including primary-user fallback.
-    pub fn device_is_eligible(&self, user: InputUser, device: DeviceId) -> bool {
+    pub fn device_is_eligible(&self, user: InputUser, device: InputDeviceId) -> bool {
         self.users.eligible(user, device)
     }
 
     /// Whether bindings read the device: false for a device whose provider
     /// resolves its actions itself.
-    pub(super) fn binds(&self, device: DeviceId) -> bool {
+    pub(super) fn binds(&self, device: InputDeviceId) -> bool {
         self.known_devices
             .get(&device)
             .is_none_or(|known| known.resolution == InputResolution::Bindings)
     }
 
     /// Each connected device the user may use, in the providers' order.
-    fn user_device_ids(&self, user: InputUser) -> Vec<DeviceId> {
+    fn user_device_ids(&self, user: InputUser) -> Vec<InputDeviceId> {
         self.providers
             .devices()
             .iter()

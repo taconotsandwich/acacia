@@ -69,20 +69,20 @@ fn contact_front_and_back_share_one_write_only_image_and_uniform() {
 #[test]
 fn contact_receiver_continuation_preserves_projected_planes_and_rejects_steps() {
     use acacia_ecs::WorldTransform3D;
-    use acacia_render3d::{Camera3D, Projection};
+    use acacia_render3d::{Camera3D, ProjectionType};
     use glam::{DMat4, DVec3};
 
     for perspective in [false, true] {
         let camera = Camera3D {
             projection: if perspective {
-                Projection::Perspective {
+                ProjectionType::Perspective {
                     fov_y: 2.0 * (0.00025_f32 * 33.0 / 2.0).atan(),
                     aspect: 1.0,
                     near: 0.1,
                     far: 10.0,
                 }
             } else {
-                Projection::Orthographic {
+                ProjectionType::Orthographic {
                     left: -0.0165,
                     right: 0.0165,
                     bottom: -0.0165,

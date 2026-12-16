@@ -40,7 +40,7 @@ fn reloaded_script_subscribes_again_from_awake() {
         let input = app.world.resource_mut::<acacia_input::InputResource>();
         input.set_provider(Box::new(acacia_input::provider::MockProvider::with_keyboard_and_mouse()));
         let user = input.add_user().unwrap();
-        input.pair(user, acacia_input::DeviceId(1)).unwrap();
+        input.pair(user, acacia_input::InputDeviceId(1)).unwrap();
         user
     };
 
@@ -55,7 +55,7 @@ fn reloaded_script_subscribes_again_from_awake() {
             .unwrap()
             .paired_devices()
             .collect::<Vec<_>>(),
-        vec![acacia_input::DeviceId(1)]
+        vec![acacia_input::InputDeviceId(1)]
     );
 
     tap_jump(&mut app.world);

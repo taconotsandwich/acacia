@@ -42,12 +42,12 @@ fn ack_progression_end_to_end() {
     let mut server = make_server(&fabric, 7200);
     let mut client = make_client(&fabric, 7201);
 
-    client.world.resource::<NetworkSession>().connect(addr(7200)).unwrap();
+    client.world.resource::<NetSession>().connect(addr(7200)).unwrap();
     assert!(
         pump_until(
             &mut server,
             &mut client,
-            |s, _c| !s.world.resource::<NetworkSession>().connections().is_empty(),
+            |s, _c| !s.world.resource::<NetSession>().connections().is_empty(),
             50,
         ),
         "server never saw client connection"
@@ -65,7 +65,7 @@ fn ack_progression_end_to_end() {
         e
     };
     // Server's per-conn last_acked_tick is 0 before sync.
-    let conn: ConnectionId = server.world.resource::<NetworkSession>().connections()[0];
+    let conn: ConnectionId = server.world.resource::<NetSession>().connections()[0];
     {
         let acks = server.world.resource::<ReplicationAcks>();
         assert_eq!(

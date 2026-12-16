@@ -11,11 +11,11 @@ use acacia_app::{ApplicationFocus, FrameDemand, FrameExecution, PlayerSettings};
 use acacia_ecs::World;
 #[cfg(target_arch = "wasm32")]
 use acacia_gpu::surface::Surface;
-use acacia_input_core::control_path::DeviceId;
+use acacia_input_core::control_path::InputDeviceId;
 use acacia_input_core::provider::QueuedInputEvent;
 #[cfg(not(target_arch = "wasm32"))]
 use acacia_input_core::raw::touch::MAX_FINGERS;
-use acacia_input_core::types::ActionValue;
+use acacia_input_core::types::InputValue;
 use acacia_window::{
     PRIMARY_WINDOW_ID, WindowDescriptor, WindowEventKind, WindowEvents, WindowId as AcaciaWindowId, WindowInputFrames,
     WindowState, WindowTextEvent, Windows,
@@ -248,13 +248,13 @@ impl AcaciaApp {
     /// native touch contacts, which the web build routes through its own
     /// pointer listeners.
     #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
-    pub(super) fn push_input(&self, control_path: &'static str, value: ActionValue) {
+    pub(super) fn push_input(&self, control_path: &'static str, value: InputValue) {
         if !self.input_enabled {
             return;
         }
         self.request_frame();
         let event = QueuedInputEvent {
-            device_id: DeviceId(0),
+            device_id: InputDeviceId(0),
             control_path: control_path.into(),
             value,
         };

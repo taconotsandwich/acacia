@@ -19,7 +19,7 @@ use acacia_render::graph::RenderGraph;
 use acacia_render::{FrameTarget, FrameTargetDescriptor, ScreenSize};
 use acacia_render3d::{
     BillboardRenderer, Camera3D, DrawIndexedIndirectArgs, InstanceData, InstanceTable, MaterialId, MeshFilter,
-    MeshRenderer, Projection,
+    MeshRenderer, ProjectionType,
 };
 use acacia_rhi::{BufferDescriptor, BufferUsages};
 use acacia_shader::{ShaderLibrary, ShaderVariantCache};
@@ -80,7 +80,7 @@ impl TestScene {
         app.world.add_component(
             camera,
             Camera3D {
-                projection: Projection::Orthographic {
+                projection: ProjectionType::Orthographic {
                     left: -3.0,
                     right: 3.0,
                     bottom: -3.0,
@@ -392,7 +392,7 @@ pub(super) fn decode_interleaved_or_multimesh_order(
 
 pub(super) fn wide_ortho_camera() -> Camera3D {
     Camera3D {
-        projection: Projection::Orthographic {
+        projection: ProjectionType::Orthographic {
             left: -100.0,
             right: 100.0,
             bottom: -100.0,

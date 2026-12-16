@@ -2,8 +2,8 @@
 
 use crate::{
     montage_authoring::{
-        BlendParams, ClipSource, MontageEdit, MontageEditorSnapshot, MontageEventDescriptor, MontageInterruption,
-        MontagePreviewAction, MontageSectionDescriptor, PlaybackStop, SlotReplacement,
+        AnimationClipSource, BlendParams, MontageEdit, MontageEditorSnapshot, MontageEventDescriptor,
+        MontageInterruption, MontagePreviewAction, MontageSectionDescriptor, PlaybackStop, SlotReplacement,
     },
     presentation::montage::stamp,
     retarget_authoring::{AnimationClip, RetargetMap},
@@ -220,7 +220,7 @@ fn section_edit(
             let clip_id = next
                 .or(next_asset(snapshot, kind, None)?)
                 .ok_or("No imported clips are available.")?;
-            section.clip = ClipSource {
+            section.clip = AnimationClipSource {
                 clip_id,
                 ..section.clip
             };

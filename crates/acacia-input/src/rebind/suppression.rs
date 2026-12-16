@@ -1,14 +1,14 @@
-use crate::DeviceId;
+use crate::InputDeviceId;
 use crate::hash::{HashMap, HashSet};
 
 #[derive(Default)]
 pub(crate) struct RebindSuppression {
-    pub masks: HashMap<DeviceId, HashSet<String>>,
-    pub consumed: HashMap<(DeviceId, String), bool>,
+    pub masks: HashMap<InputDeviceId, HashSet<String>>,
+    pub consumed: HashMap<(InputDeviceId, String), bool>,
 }
 
 impl RebindSuppression {
-    pub fn suppress(&mut self, device: DeviceId, path: String) {
+    pub fn suppress(&mut self, device: InputDeviceId, path: String) {
         self.consumed.insert((device, path), false);
         self.refresh_masks();
     }

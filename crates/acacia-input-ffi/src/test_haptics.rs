@@ -1,5 +1,5 @@
 use acacia_ffi_abi::{copy_truncating, query_out_slice};
-use acacia_input::DeviceId;
+use acacia_input::InputDeviceId;
 use acacia_scripting_core::ffi::access::read_resource;
 use acacia_scripting_core::report;
 use serde::Serialize;
@@ -20,7 +20,7 @@ pub(super) struct HapticLog(Arc<Mutex<Vec<HapticCall>>>);
 impl acacia_ecs::Resource for HapticLog {}
 
 impl HapticLog {
-    pub(super) fn start(&self, device: DeviceId, low: f32, high: f32, duration: f32) {
+    pub(super) fn start(&self, device: InputDeviceId, low: f32, high: f32, duration: f32) {
         self.0.lock().expect("haptics log lock").push(HapticCall {
             device: device.0,
             low,
@@ -29,7 +29,7 @@ impl HapticLog {
             stopped: false,
         });
     }
-    pub(super) fn stop(&self, device: DeviceId) {
+    pub(super) fn stop(&self, device: InputDeviceId) {
         self.0.lock().expect("haptics log lock").push(HapticCall {
             device: device.0,
             low: 0.0,

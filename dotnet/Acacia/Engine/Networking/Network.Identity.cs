@@ -3,7 +3,7 @@ namespace Acacia.Engine.Networking;
 public static partial class Network
 {
     /// <summary>True after the peer's initial replicated state and script attachments are hydrated.</summary>
-    public static bool IsPeerReady(ClientId peer) => NativeMethods.acacia_net_peer_ready(peer.Raw) != 0;
+    public static bool IsPeerReady(ConnectionId peer) => NativeMethods.acacia_net_peer_ready(peer.Raw) != 0;
 
     public static unsafe bool TryFind(ulong networkId, out Node? node)
     {
@@ -59,11 +59,11 @@ public static partial class Network
             NativeMethods.acacia_net_entity_identity(entity, (IntPtr)(&snapshot)),
             "acacia_net_entity_identity"
         );
-        return new NetworkIdentity(snapshot.NetworkId, new ClientId(snapshot.Owner));
+        return new NetworkIdentity(snapshot.NetworkId, new ConnectionId(snapshot.Owner));
     }
 
-    /// <summary>Transfer ownership on the authority; ClientId.None returns ownership to the server.</summary>
-    public static void SetOwner(Node node, ClientId owner)
+    /// <summary>Transfer ownership on the authority; ConnectionId.None returns ownership to the server.</summary>
+    public static void SetOwner(Node node, ConnectionId owner)
     {
         ArgumentNullException.ThrowIfNull(node);
         NetStatus.ThrowIfError(
@@ -77,10 +77,10 @@ public static partial class Network
     /// applies when the callback commits; a client that is not connected is ignored.
     /// <see cref="ClientDisconnected"/> follows.
     /// </summary>
-    public static void Disconnect(ClientId peer)
+    public static void Disconnect(ConnectionId peer)
     {
         if (!peer.IsValid)
-            throw new ArgumentException("ClientId.None does not identify a client.", nameof(peer));
+            throw new ArgumentException("ConnectionId.None does not identify a client.", nameof(peer));
         NetStatus.ThrowIfError(NativeMethods.acacia_net_peer_disconnect(peer.Raw), "acacia_net_peer_disconnect");
     }
 }

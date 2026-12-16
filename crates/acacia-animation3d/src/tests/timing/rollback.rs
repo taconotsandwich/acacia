@@ -4,17 +4,17 @@ use super::*;
 fn world_snapshot_restores_root_pose_morphs_and_next_evaluation() {
     let (mut app, entity) = scene(AnimationUpdateMode::Frame);
     tick(&mut app, 0.25, FrameExecution::UpdateOnly);
-    let saved = AnimationSnapshot::capture(&app.world, entity).unwrap();
-    let mut saved = AnimationSnapshot::from_bytes(&saved.to_bytes().unwrap()).unwrap();
+    let saved = AnimationCheckpoint::capture(&app.world, entity).unwrap();
+    let mut saved = AnimationCheckpoint::from_bytes(&saved.to_bytes().unwrap()).unwrap();
     tick(&mut app, 0.125, FrameExecution::UpdateOnly);
-    let expected = AnimationSnapshot::capture(&app.world, entity)
+    let expected = AnimationCheckpoint::capture(&app.world, entity)
         .unwrap()
         .to_bytes()
         .unwrap();
     saved.restore(&mut app.world).unwrap();
     tick(&mut app, 0.125, FrameExecution::UpdateOnly);
     assert_eq!(
-        AnimationSnapshot::capture(&app.world, entity)
+        AnimationCheckpoint::capture(&app.world, entity)
             .unwrap()
             .to_bytes()
             .unwrap(),
@@ -33,8 +33,8 @@ fn world_snapshot_restores_animator_enablement_and_tick_behavior() {
             let (mut app, entity) = scene(mode);
             tick(&mut app, 0.2, FrameExecution::UpdateOnly);
             assert!(app.world.set_component_enabled::<Animator3D>(entity, enabled));
-            let saved = AnimationSnapshot::capture(&app.world, entity).unwrap();
-            let mut saved = AnimationSnapshot::from_bytes(&saved.to_bytes().unwrap()).unwrap();
+            let saved = AnimationCheckpoint::capture(&app.world, entity).unwrap();
+            let mut saved = AnimationCheckpoint::from_bytes(&saved.to_bytes().unwrap()).unwrap();
             let saved_cursor = cursor(&app, entity);
             assert!(app.world.set_component_enabled::<Animator3D>(entity, !enabled));
             tick(&mut app, 0.1, FrameExecution::UpdateOnly);
@@ -53,7 +53,7 @@ fn fixed_snapshot_preserves_presentation_endpoints_without_advancing_cursors() {
     let (mut app, entity) = scene(AnimationUpdateMode::Fixed);
     tick(&mut app, 0.1, FrameExecution::UpdateOnly);
     tick(&mut app, 0.1, FrameExecution::UpdateOnly);
-    let mut saved = AnimationSnapshot::capture(&app.world, entity).unwrap();
+    let mut saved = AnimationCheckpoint::capture(&app.world, entity).unwrap();
     let saved_cursor = cursor(&app, entity);
     let expected = {
         let cache = app.world.resource::<AnimationEvaluationCache>();
@@ -102,7 +102,7 @@ fn switching_to_fixed_draws_the_live_pose_until_the_first_tick() {
 fn changed_world_bindings_reject_restore_without_partial_changes() {
     let (mut app, entity) = scene(AnimationUpdateMode::Frame);
     tick(&mut app, 0.25, FrameExecution::UpdateOnly);
-    let mut saved = AnimationSnapshot::capture(&app.world, entity).unwrap();
+    let mut saved = AnimationCheckpoint::capture(&app.world, entity).unwrap();
     tick(&mut app, 0.125, FrameExecution::UpdateOnly);
     let before_pose = app.world.get::<PoseOutput>(entity).unwrap().local_transforms.clone();
     let before_animator = app
@@ -142,8 +142,8 @@ fn world_snapshot_validates_and_restores_ragdoll_control() {
             control.enter(0.5).unwrap();
         }
         app.world.insert(entity, control.clone());
-        let saved = AnimationSnapshot::capture(&app.world, entity).unwrap();
-        let mut saved = AnimationSnapshot::from_bytes(&saved.to_bytes().unwrap()).unwrap();
+        let saved = AnimationCheckpoint::capture(&app.world, entity).unwrap();
+        let mut saved = AnimationCheckpoint::from_bytes(&saved.to_bytes().unwrap()).unwrap();
 
         app.world
             .get_mut::<crate::ragdoll::RagdollControl>(entity)

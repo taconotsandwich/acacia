@@ -19,7 +19,7 @@ Package: `acacia-http-server`. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `config` | `HttpLimits`, `HttpServerConfig` and their validation |
+| `config` | `HttpLimits`, `HttpServerOptions` and their validation |
 | `error` | `HttpError` |
 | `route` | `RouteId`, `ExecutionKind`, `RouteParam`; the route table, templates, specificity order, percent-decoding, reserved paths |
 | `server` | `HttpRequest`, `HttpResponse`, status and stats types, `HttpPlugin` |

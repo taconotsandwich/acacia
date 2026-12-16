@@ -199,7 +199,7 @@ public sealed partial class NetworkingIntegrationTests
         using var server = new NativeNetworkHarness();
         using NetSession client = NetSession.Create();
         var received = new List<uint>();
-        ClientId serverObservedClient = ClientId.None;
+        ConnectionId serverObservedClient = ConnectionId.None;
 
         server.OnMessage<Ping>(
             (from, ping) =>
@@ -315,7 +315,7 @@ public sealed partial class NetworkingIntegrationTests
             NetException sendRegistration = Assert.Throws<NetException>(() => backend.RegisterSend(11, channel));
             NetException receiveRegistration = Assert.Throws<NetException>(() => backend.RegisterRecv(11, channel));
             NetException send = Assert.Throws<NetException>(() =>
-                backend.SendBytes(new ClientId(1), 11, channel, new byte[] { 1 })
+                backend.SendBytes(new ConnectionId(1), 11, channel, new byte[] { 1 })
             );
             NetException encode = Assert.Throws<NetException>(() =>
                 ManagedNetWire.Encode(11, channel, new byte[] { 1 })

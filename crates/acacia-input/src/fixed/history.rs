@@ -1,12 +1,12 @@
 use std::collections::VecDeque;
 
 use crate::mapping::neutral_value;
-use crate::{ActionId, ActionValue};
+use crate::{ActionId, InputValue};
 
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct FixedActionRecord {
     pub(crate) action: ActionId,
-    pub(crate) value: ActionValue,
+    pub(crate) value: InputValue,
     pub(crate) pressed: bool,
     pub(crate) active: bool,
     pub(crate) is_delta: bool,
@@ -26,7 +26,7 @@ pub(crate) struct FrameCursor {
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct FixedButtonState {
+pub struct InputButtonState {
     pub is_pressed: bool,
     pub was_pressed: bool,
     pub was_released: bool,
@@ -36,8 +36,8 @@ pub struct FixedButtonState {
 #[derive(Debug, Clone, PartialEq)]
 pub struct FixedActionSample {
     pub action: ActionId,
-    pub value: ActionValue,
-    pub button: FixedButtonState,
+    pub value: InputValue,
+    pub button: InputButtonState,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -74,17 +74,17 @@ fn sample_action(history: &VecDeque<FixedFrameRecord>, last_frame: u64, action: 
     let Some(latest) = latest else {
         return FixedActionSample {
             action,
-            value: ActionValue::None,
-            button: FixedButtonState::default(),
+            value: InputValue::None,
+            button: InputButtonState::default(),
         };
     };
 
-    let typed_value = if matches!(latest.value, ActionValue::None) {
+    let typed_value = if matches!(latest.value, InputValue::None) {
         history
             .iter()
             .rev()
             .flat_map(|frame| frame.actions.iter().rev())
-            .find(|record| record.action == action && !matches!(record.value, ActionValue::None))
+            .find(|record| record.action == action && !matches!(record.value, InputValue::None))
             .map_or(&latest.value, |record| &record.value)
     } else {
         &latest.value
@@ -94,7 +94,7 @@ fn sample_action(history: &VecDeque<FixedFrameRecord>, last_frame: u64, action: 
     } else {
         latest.value.clone()
     };
-    let mut button = FixedButtonState::default();
+    let mut button = InputButtonState::default();
     let mut updated = false;
     for record in history
         .iter()
@@ -121,18 +121,18 @@ fn sample_action(history: &VecDeque<FixedFrameRecord>, last_frame: u64, action: 
     FixedActionSample { action, value, button }
 }
 
-fn add_delta(total: &mut ActionValue, value: &ActionValue) {
-    if matches!(total, ActionValue::None) {
+fn add_delta(total: &mut InputValue, value: &InputValue) {
+    if matches!(total, InputValue::None) {
         *total = neutral_value(value);
     }
     match (total, value) {
-        (ActionValue::Axis(total), ActionValue::Axis(value)) => *total += *value,
-        (ActionValue::Vector2(total), ActionValue::Vector2(value)) => {
+        (InputValue::Axis(total), InputValue::Axis(value)) => *total += *value,
+        (InputValue::Vector2(total), InputValue::Vector2(value)) => {
             for (total, value) in total.iter_mut().zip(value) {
                 *total += *value;
             }
         }
-        (ActionValue::Vector3(total), ActionValue::Vector3(value)) => {
+        (InputValue::Vector3(total), InputValue::Vector3(value)) => {
             for (total, value) in total.iter_mut().zip(value) {
                 *total += *value;
             }

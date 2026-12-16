@@ -11,7 +11,7 @@ pub(crate) mod validation;
 
 use acacia_ecs::{Phase, ResMut};
 
-use crate::core::net::NetworkSession;
+use crate::core::net::NetSession;
 
 pub use client::net_recv_disconnect;
 pub(crate) use client::{net_apply_client, net_recv_acks, net_recv_disconnect_client, net_send_acks};
@@ -33,7 +33,7 @@ pub(crate) fn register_net_sync_marker(app: &mut acacia_app::App) {
         .configure_set_order(Phase::LateUpdate, "net_sync", "net_flush");
 }
 
-fn net_sync_marker(_: ResMut<NetworkSession>) {}
+fn net_sync_marker(_: ResMut<NetSession>) {}
 
 #[cfg(test)]
 #[path = "../../tests/replication/systems/mod.rs"]

@@ -51,8 +51,8 @@ fn quick_button_click_keeps_both_edges_and_released_snapshot() {
         poll_button_events(
             &mut input,
             vec![
-                make_event(path, ActionValue::Bool(true)),
-                make_event(path, ActionValue::Bool(false)),
+                make_event(path, InputValue::Bool(true)),
+                make_event(path, InputValue::Bool(false)),
             ],
         );
         let action = input.action_maps.action_id("Gameplay/Click").unwrap();
@@ -84,7 +84,7 @@ fn quick_button_click_keeps_both_edges_and_released_snapshot() {
         assert!(replayed.was_pressed_this_frame(action, frame.frame));
         assert!(replayed.was_released_this_frame(action, frame.frame));
         assert!(!replayed.is_pressed(action));
-        assert_eq!(replayed.current_value(action), ActionValue::Bool(false));
+        assert_eq!(replayed.current_value(action), InputValue::Bool(false));
         poll_button_events(&mut input, vec![]);
         assert!(
             input.primary().pending_action_events.is_empty(),
@@ -102,7 +102,7 @@ fn repeated_clicks_and_release_press_keep_provider_order() {
         &mut input,
         [true, false, true, false, true]
             .into_iter()
-            .map(|pressed| make_event(path, ActionValue::Bool(pressed)))
+            .map(|pressed| make_event(path, InputValue::Bool(pressed)))
             .collect(),
     );
     assert_eq!(
@@ -113,7 +113,7 @@ fn repeated_clicks_and_release_press_keep_provider_order() {
         &mut input,
         [false, true]
             .into_iter()
-            .map(|pressed| make_event(path, ActionValue::Bool(pressed)))
+            .map(|pressed| make_event(path, InputValue::Bool(pressed)))
             .collect(),
     );
     assert_eq!(button_phases(&input), vec![Canceled, Started, Performed]);
@@ -130,8 +130,8 @@ fn quick_tap_runs_interaction_without_inventing_hold_time() {
         poll_button_events(
             &mut input,
             vec![
-                make_event(path, ActionValue::Bool(true)),
-                make_event(path, ActionValue::Bool(false)),
+                make_event(path, InputValue::Bool(true)),
+                make_event(path, InputValue::Bool(false)),
             ],
         );
         assert_eq!(button_phases(&input), vec![Started, finish]);
@@ -159,9 +159,9 @@ fn quick_chords_respect_modifier_order_in_the_event_stream() {
     poll_button_events(
         &mut input,
         vec![
-            make_event("Mouse/LeftButton", ActionValue::Bool(true)),
-            make_event("Mouse/LeftButton", ActionValue::Bool(false)),
-            make_event("Keyboard/ControlLeft", ActionValue::Bool(true)),
+            make_event("Mouse/LeftButton", InputValue::Bool(true)),
+            make_event("Mouse/LeftButton", InputValue::Bool(false)),
+            make_event("Keyboard/ControlLeft", InputValue::Bool(true)),
         ],
     );
     assert!(
@@ -171,9 +171,9 @@ fn quick_chords_respect_modifier_order_in_the_event_stream() {
     poll_button_events(
         &mut input,
         vec![
-            make_event("Mouse/LeftButton", ActionValue::Bool(true)),
-            make_event("Mouse/LeftButton", ActionValue::Bool(false)),
-            make_event("Keyboard/ControlLeft", ActionValue::Bool(false)),
+            make_event("Mouse/LeftButton", InputValue::Bool(true)),
+            make_event("Mouse/LeftButton", InputValue::Bool(false)),
+            make_event("Keyboard/ControlLeft", InputValue::Bool(false)),
         ],
     );
     assert_eq!(button_phases(&input), vec![Started, Performed, Canceled]);
@@ -196,8 +196,8 @@ fn all_blocking_preserves_its_own_short_click() {
     poll_button_events(
         &mut input,
         vec![
-            make_event(path, ActionValue::Bool(true)),
-            make_event(path, ActionValue::Bool(false)),
+            make_event(path, InputValue::Bool(true)),
+            make_event(path, InputValue::Bool(false)),
         ],
     );
     assert_eq!(

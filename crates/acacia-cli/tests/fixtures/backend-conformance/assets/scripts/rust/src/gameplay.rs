@@ -2,11 +2,11 @@ use std::collections::HashMap;
 
 use acacia_ecs::Entity;
 use acacia_net::{
-    interest::{NetworkInterestExt, NetworkRelevancy},
+    interest::{NetworkInterest, NetworkVisibility},
     network_methods,
     replication::NetworkScriptExt,
-    rpc::{ScriptRpcContext, ScriptRpcPhase},
-    ConnectionId, NetworkSession,
+    rpc::{RpcContext, RpcPhase},
+    ConnectionId, NetSession,
 };
 use acacia_script_rs::{script, AssetHandle, NodeAsset, ScriptCtx, SpawnOptions};
 
@@ -31,8 +31,8 @@ struct ConformanceActor {
 #[network_methods]
 impl ConformanceActor {
     #[server_rpc(name = "Move", predict)]
-    fn move_to(&mut self, _cx: &mut ScriptCtx<'_>, context: ScriptRpcContext, position: f32) {
-        self.Position = if context.phase == ScriptRpcPhase::Authority {
+    fn move_to(&mut self, _cx: &mut ScriptCtx<'_>, context: RpcContext, position: f32) {
+        self.Position = if context.phase == RpcPhase::Authority {
             self.Moves += 1;
             position.clamp(-100.0, 100.0)
         } else {
@@ -60,22 +60,22 @@ impl ConformanceActor {
     fn set_hidden(&mut self, cx: &mut ScriptCtx<'_>, hidden: bool) {
         let entity = cx.entity();
         let rule = if hidden {
-            NetworkRelevancy::OwnerOnly
+            NetworkVisibility::OwnerOnly
         } else {
-            NetworkRelevancy::AlwaysRelevant
+            NetworkVisibility::Always
         };
-        cx.network_interest()
+        cx.interest()
             .expect("authoritative interest controls")
-            .set_entity_interest(entity, Default::default(), rule)
+            .track(entity, Default::default(), rule)
             .expect("actor visibility");
     }
 
     #[server_rpc(name = "HandOff")]
-    fn hand_off(&mut self, cx: &mut ScriptCtx<'_>, context: ScriptRpcContext, target: u64) {
+    fn hand_off(&mut self, cx: &mut ScriptCtx<'_>, context: RpcContext, target: u64) {
         let peer = ConnectionId(target);
         assert_ne!(peer, context.sender, "hand-off requires another client");
         assert!(
-            cx.resource::<NetworkSession>()
+            cx.resource::<NetSession>()
                 .expect("network session")
                 .connections()
                 .contains(&peer),
@@ -96,7 +96,7 @@ pub(super) struct Gameplay {
 impl Gameplay {
     pub(super) fn update(&mut self, cx: &mut ScriptCtx<'_>) {
         let peers = cx
-            .resource::<NetworkSession>()
+            .resource::<NetSession>()
             .expect("network session")
             .connections();
         let removed = self
@@ -130,9 +130,9 @@ impl Gameplay {
                 .expect("spawn actor");
             cx.set_network_owner(actor, Some(peer))
                 .expect("assign actor");
-            cx.network_interest()
+            cx.interest()
                 .expect("authoritative interest controls")
-                .set_entity_interest(actor, Default::default(), NetworkRelevancy::AlwaysRelevant)
+                .track(actor, Default::default(), NetworkVisibility::Always)
                 .expect("publish actor");
             self.actors.insert(peer, actor);
         }

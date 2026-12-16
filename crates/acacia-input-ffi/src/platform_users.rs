@@ -1,4 +1,4 @@
-use acacia_input::{DeviceId, InputProvider, InputResource};
+use acacia_input::{InputDeviceId, InputProvider, InputResource};
 use acacia_scripting_core::ffi::access::read_world as with_world;
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -11,7 +11,7 @@ pub extern "C" fn acacia_input_device_platform_user(device_id: u32) -> u64 {
                 .providers
                 .devices()
                 .iter()
-                .find(|device| device.id == DeviceId(device_id))
+                .find(|device| device.id == InputDeviceId(device_id))
                 .and_then(|device| device.platform_user)
                 .map_or(0, |platform_user| platform_user.value())
         })

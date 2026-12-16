@@ -1,7 +1,7 @@
 use super::*;
 use crate::graph::node::{
-    ChainIKConfig, ChainIKSolver, FBIKEffector, FBIKRootBehavior, FBIKSolverSettings, FootPlacementConfig,
-    FullBodyIKConfig, LookAtConfig, TwoBoneIKConfig,
+    AnimationFootPlacementSettings, AnimationFullBodyIKEffector, AnimationFullBodyIKSolverSettings, ChainIKConfig,
+    ChainIKSolver, FullBodyIKConfig, FullBodyIKRootBehavior, LookAtConfig, TwoBoneIKConfig,
 };
 use glam::Quat;
 
@@ -125,16 +125,16 @@ fn ik_chains_the_level_omits_solve_as_at_full_detail() {
 #[test]
 fn full_body_effector_the_level_omits_solves_as_at_full_detail() {
     let skeleton = skeleton();
-    let solver = FBIKSolverSettings {
+    let solver = AnimationFullBodyIKSolverSettings {
         iterations: 10,
         mass_multiplier: 1.0,
         allow_stretch: false,
         max_angle: 180.0,
         over_relaxation: 1.0,
-        root_behavior: FBIKRootBehavior::Pinned,
+        root_behavior: FullBodyIKRootBehavior::Pinned,
     };
     // The effector's chain starts at the root, so the whole body turns.
-    let effector = FBIKEffector {
+    let effector = AnimationFullBodyIKEffector {
         bone_index: 2,
         target_position_param: 0,
         target_rotation_param: 1,
@@ -189,7 +189,7 @@ fn foot_placement_keeps_its_feet_chains_and_hip() {
             input: 0,
             out: 1,
             state_offset: 0,
-            config: FootPlacementConfig {
+            config: AnimationFootPlacementSettings {
                 left_foot_bone: 2,
                 right_foot_bone: 3,
                 left_ik_chain: [4, 5, 6],

@@ -13,9 +13,9 @@ fn poll_tick_rejects_unregistered_custom_provider_payload() {
     );
     let mut provider = custom_fixture_provider();
     provider.enqueue(QueuedInputEvent {
-        device_id: DeviceId(7),
+        device_id: InputDeviceId(7),
         control_path: "XRController/Left/Joint".into(),
-        value: ActionValue::custom(type_id, schema_hash, [1, 2, 3, 4]),
+        value: InputValue::custom(type_id, schema_hash, [1, 2, 3, 4]),
     });
     res.set_provider(Box::new(provider));
 
@@ -42,9 +42,9 @@ fn poll_tick_accepts_registered_custom_provider_payload() {
     let schema_hash = res.action_maps.custom_value_schema_hash(type_id);
     let mut provider = custom_fixture_provider();
     provider.enqueue(QueuedInputEvent {
-        device_id: DeviceId(7),
+        device_id: InputDeviceId(7),
         control_path: "XRController/Left/Joint".into(),
-        value: ActionValue::custom(type_id, schema_hash, [1, 2, 3, 4]),
+        value: InputValue::custom(type_id, schema_hash, [1, 2, 3, 4]),
     });
     res.set_provider(Box::new(provider));
 
@@ -54,7 +54,7 @@ fn poll_tick_accepts_registered_custom_provider_payload() {
     let id = res.interner.lookup("XRController/Left/Joint").unwrap();
     assert_eq!(
         res.raw_state.generic(crate::control_path::ControlId(id)),
-        Some(ActionValue::custom(type_id, schema_hash, [1, 2, 3, 4]))
+        Some(InputValue::custom(type_id, schema_hash, [1, 2, 3, 4]))
     );
 }
 
@@ -89,9 +89,9 @@ path = "XRController/Left/Marker"
     let schema_hash = res.action_maps.custom_value_schema_hash(type_id);
     let mut provider = custom_fixture_provider();
     provider.enqueue(QueuedInputEvent {
-        device_id: DeviceId(7),
+        device_id: InputDeviceId(7),
         control_path: "XRController/Left/Marker".into(),
-        value: ActionValue::custom(type_id, schema_hash, []),
+        value: InputValue::custom(type_id, schema_hash, []),
     });
     res.set_provider(Box::new(provider));
 
@@ -116,9 +116,9 @@ fn poll_tick_rejects_wrong_schema_hash_custom_provider_payload() {
     let expected_schema_hash = res.action_maps.custom_value_schema_hash(type_id);
     let mut provider = custom_fixture_provider();
     provider.enqueue(QueuedInputEvent {
-        device_id: DeviceId(7),
+        device_id: InputDeviceId(7),
         control_path: "XRController/Left/Joint".into(),
-        value: ActionValue::custom(type_id, 12345, [1, 2, 3, 4]),
+        value: InputValue::custom(type_id, 12345, [1, 2, 3, 4]),
     });
     res.set_provider(Box::new(provider));
 
@@ -187,7 +187,7 @@ value = "HandJoint"
         actions: vec![crate::snapshot::FrameActionState {
             action_id,
             phase: ActionPhase::Performed,
-            value: ActionValue::custom(type_id, schema_hash, [1, 2, 3]),
+            value: InputValue::custom(type_id, schema_hash, [1, 2, 3]),
         }],
     });
 
@@ -206,7 +206,7 @@ value = "HandJoint"
     );
     assert_eq!(
         res.primary().intent_log.current_value(action_id),
-        ActionValue::None
+        InputValue::None
     );
     assert_eq!((res.frame, res.primary().snapshot_history.len()), (0, 0));
     assert!(res.primary().injected_frame.is_some());
@@ -271,7 +271,7 @@ fn pushing_the_same_map_twice_resolves_each_binding_once() {
         .expect("input context should fit");
     poll_button_events(
         &mut input,
-        vec![make_event("Keyboard/Space", ActionValue::Bool(true))],
+        vec![make_event("Keyboard/Space", InputValue::Bool(true))],
     );
     assert_eq!(button_phases(&input), vec![ActionPhase::Performed]);
     poll_button_events(&mut input, vec![]);

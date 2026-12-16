@@ -38,7 +38,7 @@ impl Evaluation<'_, '_, '_, '_> {
         let owned = &node.states[usize::from(seek.state)];
         if let Some(range) = state_nodes(self.nodes, owned, node.first) {
             self.place_clips(range, seek.normalized.clamp(0.0, 1.0));
-            if seek.events == SeekEvents::Silent
+            if seek.events == AnimationSeekEvents::Silent
                 && let Some(runtime) = self.runtime.as_deref_mut()
             {
                 runtime.silence_tags = true;
@@ -70,7 +70,7 @@ impl Evaluation<'_, '_, '_, '_> {
         }
     }
 
-    fn place_clip(&mut self, source: &ClipSource, offset: u32, normalized: f32) {
+    fn place_clip(&mut self, source: &AnimationClipSource, offset: u32, normalized: f32) {
         if let Some(clip) = resolve_clip_asset(self.ctx.asset_server, source.clip_id) {
             write_f32(self.state, offset, normalized * clip.duration);
             self.ctx.sampling.reset_cursor(offset);
@@ -120,11 +120,11 @@ impl Evaluation<'_, '_, '_, '_> {
     /// Gives the channel to `handle`, showing `state`. What held it no longer
     /// plays, and stays in the pose for as long as the fade shows it.
     fn hand_over(&mut self, node: &ChannelNode<'_>, handle: PlaybackHandle, state: u16, options: PlayStateOptions) {
-        let continued = options.restart == PlayRestart::Continue && usize::from(state) == self.shown_state(node);
+        let continued = options.restart == AnimationRestart::Continue && usize::from(state) == self.shown_state(node);
         if !continued {
             let time = match options.sync {
-                PlaySync::None => None,
-                PlaySync::NormalizedTime => self.synced_time(node),
+                AnimationSync::None => None,
+                AnimationSync::NormalizedTime => self.synced_time(node),
             };
             self.go_to(node, state, options.fade, time);
         }

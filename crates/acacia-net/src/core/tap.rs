@@ -1,7 +1,7 @@
 //! Parallel untyped receive surface (feature = "tap").
 //!
-//! `RawTap` is a separate `Res<RawTap>` resource, *not* a method on `NetworkSession`.
-//! Putting it on `NetworkSession` invites gameplay misuse;
+//! `RawTap` is a separate `Res<RawTap>` resource, *not* a method on `NetSession`.
+//! Putting it on `NetSession` invites gameplay misuse;
 //! keeping it on its own resource keeps it discoverable for inspector code
 //! and invisible to gameplay.
 //!

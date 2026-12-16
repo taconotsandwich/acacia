@@ -1,5 +1,5 @@
 use super::provider_state::Shared;
-use acacia_input::{DeviceId, InputResolution, InputUser, MapId, ProviderActionEvent};
+use acacia_input::{InputDeviceId, InputResolution, InputUser, MapId, ProviderActionEvent};
 use std::collections::{HashMap, VecDeque};
 use std::sync::{Arc, Mutex};
 
@@ -32,5 +32,5 @@ pub(super) struct SessionState {
     pub panel: Option<PanelCallback>,
     pub actions: Vec<ProviderActionEvent>,
     pub maps: VecDeque<(InputUser, Vec<MapId>)>,
-    pub reported: HashMap<InputUser, (Vec<DeviceId>, Vec<MapId>)>,
+    pub reported: HashMap<InputUser, (Vec<InputDeviceId>, Vec<MapId>)>,
 }

@@ -304,7 +304,7 @@ fn a_seek_issued_while_the_source_is_loading_still_lands() {
             .next()
             .expect("session")
             .readiness(),
-        Readiness::Loading,
+        VideoReadiness::Loading,
         "the point of the test is a seek arriving before the clip does"
     );
     world
@@ -333,7 +333,7 @@ fn a_seek_issued_while_the_source_is_loading_still_lands() {
             .sessions
             .values()
             .next()
-            .is_some_and(|session| session.readiness() == Readiness::Ready && session.selection().is_some())
+            .is_some_and(|session| session.readiness() == VideoReadiness::Ready && session.selection().is_some())
     });
 
     let state = world.resource::<VideoState>();
@@ -366,7 +366,7 @@ fn a_source_change_resets_the_transport() {
             .sessions
             .values()
             .next()
-            .is_some_and(|session| session.readiness() == Readiness::Ready)
+            .is_some_and(|session| session.readiness() == VideoReadiness::Ready)
     });
 
     {
@@ -392,7 +392,7 @@ fn a_source_change_resets_the_transport() {
             .sessions
             .values()
             .next()
-            .is_some_and(|session| session.readiness() == Readiness::Ready)
+            .is_some_and(|session| session.readiness() == VideoReadiness::Ready)
     });
 
     let state = world.resource::<VideoState>();

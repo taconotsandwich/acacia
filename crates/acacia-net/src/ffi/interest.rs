@@ -1,6 +1,6 @@
 use super::{net_status, support::status_invalid};
 use crate::core::net::ConnectionId;
-use crate::interest::{InterestError, InterestTracker, NetworkInterestExt, NetworkRelevancy};
+use crate::interest::{InterestError, InterestTracker, NetworkInterest, NetworkVisibility};
 use acacia_scripting_core::{FfiEntity, StatusCode, error_buffer::set_last_error, ffi::access::write_world};
 
 fn modify(entity: Option<FfiEntity>, operation: impl FnOnce(&mut InterestTracker) -> Result<(), InterestError>) -> u32 {
@@ -9,7 +9,7 @@ fn modify(entity: Option<FfiEntity>, operation: impl FnOnce(&mut InterestTracker
             set_last_error("entity is not alive");
             return StatusCode::EntityDead as u32;
         }
-        let result = world.network_interest().and_then(operation);
+        let result = world.interest().and_then(operation);
         match result {
             Ok(()) => StatusCode::Ok as u32,
             Err(error) => {
@@ -41,10 +41,11 @@ pub extern "C" fn acacia_net_interest_view(peer: u64, spatial: u8, x: f32, y: f3
                 return status_invalid("spatial must be zero or one");
             }
             modify(None, |tracker| {
-                tracker.set_client_view(
-                    ConnectionId(peer),
-                    (spatial == 1).then_some((glam::Vec3::new(x, y, z), radius)),
-                )
+                if spatial == 1 {
+                    tracker.set_view(ConnectionId(peer), Some((glam::Vec3::new(x, y, z), radius)))
+                } else {
+                    tracker.set_explicit(ConnectionId(peer))
+                }
             })
         },
     )
@@ -57,13 +58,13 @@ pub extern "C" fn acacia_net_interest_track(entity: FfiEntity, x: f32, y: f32, z
         || acacia_scripting_core::StatusCode::InternalError as u32,
         || {
             let rule = match visibility {
-                0 => NetworkRelevancy::Default,
-                1 => NetworkRelevancy::AlwaysRelevant,
-                2 => NetworkRelevancy::OwnerOnly,
+                0 => NetworkVisibility::Spatial,
+                1 => NetworkVisibility::Always,
+                2 => NetworkVisibility::OwnerOnly,
                 _ => return status_invalid("unknown network visibility"),
             };
             modify(Some(entity), |tracker| {
-                tracker.set_entity_interest(entity.into(), glam::Vec3::new(x, y, z), rule)
+                tracker.track(entity.into(), glam::Vec3::new(x, y, z), rule)
             })
         },
     )
@@ -76,7 +77,7 @@ pub extern "C" fn acacia_net_interest_untrack(entity: FfiEntity) -> u32 {
         || acacia_scripting_core::StatusCode::InternalError as u32,
         || {
             modify(None, |tracker| {
-                tracker.untrack_entity(entity.into());
+                tracker.untrack(entity.into());
                 Ok(())
             })
         },
@@ -93,7 +94,7 @@ pub extern "C" fn acacia_net_interest_subscribe(peer: u64, entity: FfiEntity, su
                 return status_invalid("subscribed must be zero or one");
             }
             modify(Some(entity), |tracker| {
-                tracker.set_subscription(ConnectionId(peer), entity.into(), subscribed == 1)
+                tracker.subscribe(ConnectionId(peer), entity.into(), subscribed == 1)
             })
         },
     )

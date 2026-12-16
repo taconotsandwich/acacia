@@ -1,5 +1,5 @@
 mod registry;
-pub use registry::{ReadbackHandle, ReadbackRegistry, ReadbackRequest, ReadbackStatus};
+pub use registry::{GpuReadbackRequest, ReadbackHandle, ReadbackRegistry, ReadbackStatus};
 
 use acacia_rhi::{
     BufferDataLayout, BufferDescriptor, BufferUsages, COPY_BYTES_PER_ROW_ALIGNMENT, Extent3d, Origin3d, SubmissionId,

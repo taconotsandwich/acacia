@@ -6,12 +6,13 @@ use glam::Vec3;
 
 use crate::graph::authoring::AnimationGraphDescriptorKeys as Keys;
 use crate::graph::descriptor::{
-    AnimationChainIKDescriptor, AnimationFBIKEffectorDescriptor, AnimationGraphLoader, AnimationLookAtDescriptor,
-    AnimationMotionMatchDescriptor, AnimationNodeDescriptor, AnimationNodeId, AnimationParameterId,
-    AnimationStateDescriptor, AnimationTwoBoneIKDescriptor,
+    AnimationFullBodyIKEffectorDescriptor, AnimationGraphLoader, AnimationIKChainNodeDescriptor,
+    AnimationIKTwoBoneNodeDescriptor, AnimationLookAtNodeDescriptor, AnimationMotionMatchNodeDescriptor,
+    AnimationNodeDescriptor, AnimationNodeId, AnimationParameterId, AnimationStateDescriptor,
 };
 use crate::graph::node::{
-    AxisLimit, ChainIKSolver, FBIKBoneSetting, FBIKRootBehavior, FBIKSolverSettings, FootPlacementConfig,
+    AnimationAxisLimit, AnimationFootPlacementSettings, AnimationFullBodyIKBoneSetting,
+    AnimationFullBodyIKSolverSettings, ChainIKSolver, FullBodyIKRootBehavior,
 };
 
 use super::builders::*;
@@ -77,7 +78,7 @@ fn ik_two_bone_round_trips() {
         AnimationNodeDescriptor::IKTwoBone {
             id: AnimationNodeId(2),
             input: AnimationNodeId(1),
-            config: AnimationTwoBoneIKDescriptor {
+            config: AnimationIKTwoBoneNodeDescriptor {
                 root_bone: 2,
                 mid_bone: 3,
                 tip_bone: 4,
@@ -120,7 +121,7 @@ fn ik_chain_round_trips() {
         AnimationNodeDescriptor::IKChain {
             id: AnimationNodeId(2),
             input: AnimationNodeId(1),
-            config: AnimationChainIKDescriptor {
+            config: AnimationIKChainNodeDescriptor {
                 bone_chain: vec![2, 5],
                 target_parameter: AnimationParameterId(1),
                 pole_parameter: None,
@@ -166,7 +167,7 @@ fn look_at_round_trips() {
         AnimationNodeDescriptor::LookAt {
             id: AnimationNodeId(2),
             input: AnimationNodeId(1),
-            config: AnimationLookAtDescriptor {
+            config: AnimationLookAtNodeDescriptor {
                 bone_chain: vec![1, 2],
                 chain_weights: vec![0.4, 0.9],
                 target_parameter: AnimationParameterId(1),
@@ -216,7 +217,7 @@ fn foot_placement_round_trips() {
         AnimationNodeDescriptor::FootPlacement {
             id: AnimationNodeId(2),
             input: AnimationNodeId(1),
-            config: FootPlacementConfig {
+            config: AnimationFootPlacementSettings {
                 left_foot_bone: 4,
                 right_foot_bone: 8,
                 left_ik_chain: [2, 3, 4],
@@ -299,7 +300,7 @@ fn full_body_ik_round_trips() {
         AnimationNodeDescriptor::FullBodyIK {
             id: AnimationNodeId(2),
             input: AnimationNodeId(1),
-            effectors: vec![AnimationFBIKEffectorDescriptor {
+            effectors: vec![AnimationFullBodyIKEffectorDescriptor {
                 bone_index: 9,
                 target_position_parameter: AnimationParameterId(1),
                 target_rotation_parameter: AnimationParameterId(2),
@@ -308,23 +309,23 @@ fn full_body_ik_round_trips() {
                 strength: 0.75,
                 chain_depth: 4,
             }],
-            bone_settings: vec![FBIKBoneSetting {
+            bone_settings: vec![AnimationFullBodyIKBoneSetting {
                 bone_index: 3,
                 rotation_stiffness: 0.2,
                 position_stiffness: 0.35,
                 preferred_angles: Vec3::new(1.0, 2.0, 3.0),
                 use_preferred_angles: true,
-                x_limit: AxisLimit::Free,
-                y_limit: AxisLimit::Free,
-                z_limit: AxisLimit::Free,
+                x_limit: AnimationAxisLimit::Free,
+                y_limit: AnimationAxisLimit::Free,
+                z_limit: AnimationAxisLimit::Free,
             }],
-            solver: FBIKSolverSettings {
+            solver: AnimationFullBodyIKSolverSettings {
                 iterations: 14,
                 mass_multiplier: 1.2,
                 allow_stretch: true,
                 max_angle: 50.0,
                 over_relaxation: 1.1,
-                root_behavior: FBIKRootBehavior::Pinned,
+                root_behavior: FullBodyIKRootBehavior::Pinned,
             },
         }
     );
@@ -368,7 +369,7 @@ fn motion_match_round_trips() {
         AnimationNodeDescriptor::MotionMatch {
             id: AnimationNodeId(1),
             database_id: database,
-            config: AnimationMotionMatchDescriptor {
+            config: AnimationMotionMatchNodeDescriptor {
                 pose_weight: 0.8,
                 trajectory_weight: 1.3,
                 query_rate: 4,

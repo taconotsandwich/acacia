@@ -37,7 +37,7 @@ use crate::interest::tracker::InterestTracker;
 /// The single installed system is an exclusive system. It uses the W10
 /// three-phase tracker API (`plan_update` -> `resolve_custom` ->
 /// `apply_update`) so that the `&mut InterestTracker` borrow and the
-/// `&World` borrow required by `NetworkRelevancy::Custom` predicates
+/// `&World` borrow required by `NetworkVisibility::Custom` predicates
 /// never overlap; this avoids the structural Stacked-Borrows violation
 /// the prior raw-pointer "split-borrow" pattern had.
 pub struct InterestPlugin {
@@ -68,7 +68,7 @@ impl Plugin for InterestPlugin {
         // Single exclusive system that drives the W10 three-phase
         // `InterestTracker` update (plan / resolve_custom / apply). The
         // phases keep the `&mut InterestTracker` borrow and the `&World`
-        // borrow non-overlapping so `NetworkRelevancy::Custom` predicates
+        // borrow non-overlapping so `NetworkVisibility::Custom` predicates
         // can still receive a real `&World` without aliasing the tracker
         // resource.
         app.add_exclusive_system_to_set(Phase::LateUpdate, "net_interest", net_interest_update);
@@ -112,7 +112,7 @@ fn net_interest_marker(_: acacia_ecs::ResMut<InterestTracker>) {}
 /// Exclusive system. The previous implementation used a raw-pointer
 /// "split-borrow" cast to synthesise `&mut InterestTracker` from
 /// `world.resource_mut` while simultaneously reborrowing `&world` for
-/// `NetworkRelevancy::Custom` predicate evaluation. That pattern is
+/// `NetworkVisibility::Custom` predicate evaluation. That pattern is
 /// undefined behaviour under Stacked Borrows: the tracker lives inside
 /// `World::resources`, so the `&World` reborrow aliases the tracker
 /// that the synthesised `&mut` claims to own exclusively. `miri` flags

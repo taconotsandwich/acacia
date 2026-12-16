@@ -24,8 +24,8 @@ pub(super) fn managed_server(
     handle: u64,
 ) {
     let (entity, replica) = entities;
-    let peer = server.world.resource::<NetworkSession>().connections()[0];
-    let upstream = client.world.resource::<NetworkSession>().connections()[0];
+    let peer = server.world.resource::<NetSession>().connections()[0];
+    let upstream = client.world.resource::<NetSession>().connections()[0];
     assert!(network_time(&client.world, upstream).is_some());
     set_network_owner(&mut server.world, entity, None).unwrap();
     pump(server, client, registry);
@@ -54,8 +54,8 @@ pub(super) fn managed_client(
     handle: u64,
 ) {
     let (entity, _replica) = entities;
-    let peer = server.world.resource::<NetworkSession>().connections()[0];
-    let upstream = client.world.resource::<NetworkSession>().connections()[0];
+    let peer = server.world.resource::<NetSession>().connections()[0];
+    let upstream = client.world.resource::<NetSession>().connections()[0];
     assert!(network_time(&client.world, upstream).is_some());
     set_network_owner(&mut server.world, entity, None).unwrap();
     for _ in 0..24 {

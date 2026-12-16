@@ -17,7 +17,7 @@ pub enum ActionType {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub enum ActionValueType {
+pub enum InputValueKind {
     None,
     Button,
     Axis,
@@ -28,65 +28,65 @@ pub enum ActionValueType {
     Custom(String),
 }
 
-impl ActionValueType {
+impl InputValueKind {
     pub const CUSTOM_HASH_PREFIX: &'static [u8] = b"Acacia.InputValueType:";
 
     pub fn from_action_type(action_type: ActionType) -> Self {
         match action_type {
-            ActionType::Button => ActionValueType::Button,
-            ActionType::Axis => ActionValueType::Axis,
-            ActionType::Vector2 => ActionValueType::Vector2,
-            ActionType::PassThrough => ActionValueType::None,
+            ActionType::Button => InputValueKind::Button,
+            ActionType::Axis => InputValueKind::Axis,
+            ActionType::Vector2 => InputValueKind::Vector2,
+            ActionType::PassThrough => InputValueKind::None,
         }
     }
 
-    pub fn from_binding_kind(binding_kind: ControlBindingKind) -> Self {
+    pub fn from_binding_kind(binding_kind: InputControlBindingKind) -> Self {
         match binding_kind {
-            ControlBindingKind::None => ActionValueType::None,
-            ControlBindingKind::Button => ActionValueType::Button,
-            ControlBindingKind::Axis => ActionValueType::Axis,
-            ControlBindingKind::Vector2 => ActionValueType::Vector2,
+            InputControlBindingKind::None => InputValueKind::None,
+            InputControlBindingKind::Button => InputValueKind::Button,
+            InputControlBindingKind::Axis => InputValueKind::Axis,
+            InputControlBindingKind::Vector2 => InputValueKind::Vector2,
         }
     }
 
     pub fn from_editor_name(name: &str) -> Self {
         match name {
-            "None" => ActionValueType::None,
-            "InputValue" => ActionValueType::None,
-            "Button" => ActionValueType::Button,
-            "Axis" => ActionValueType::Axis,
-            "Vector2" => ActionValueType::Vector2,
-            "Vector3" => ActionValueType::Vector3,
-            "Quaternion" => ActionValueType::Quaternion,
-            "Pose" => ActionValueType::Pose,
-            other => ActionValueType::Custom(other.to_string()),
+            "None" => InputValueKind::None,
+            "InputValue" => InputValueKind::None,
+            "Button" => InputValueKind::Button,
+            "Axis" => InputValueKind::Axis,
+            "Vector2" => InputValueKind::Vector2,
+            "Vector3" => InputValueKind::Vector3,
+            "Quaternion" => InputValueKind::Quaternion,
+            "Pose" => InputValueKind::Pose,
+            other => InputValueKind::Custom(other.to_string()),
         }
     }
 
     pub fn ffi_kind(&self) -> u8 {
         match self {
-            ActionValueType::None => 0,
-            ActionValueType::Button => 1,
-            ActionValueType::Axis => 2,
-            ActionValueType::Vector2 => 3,
-            ActionValueType::Vector3 => 4,
-            ActionValueType::Quaternion => 5,
-            ActionValueType::Pose => 6,
-            ActionValueType::Custom(_) => 255,
+            InputValueKind::None => 0,
+            InputValueKind::Button => 1,
+            InputValueKind::Axis => 2,
+            InputValueKind::Vector2 => 3,
+            InputValueKind::Vector3 => 4,
+            InputValueKind::Quaternion => 5,
+            InputValueKind::Pose => 6,
+            InputValueKind::Custom(_) => 255,
         }
     }
 
     pub fn type_id(&self) -> u64 {
         match self {
-            ActionValueType::Custom(name) => custom_value_type_id(name),
+            InputValueKind::Custom(name) => custom_value_type_id(name),
             _ => 0,
         }
     }
 }
 
 pub fn custom_value_type_id(name: &str) -> u64 {
-    let mut bytes = Vec::with_capacity(ActionValueType::CUSTOM_HASH_PREFIX.len() + name.len());
-    bytes.extend_from_slice(ActionValueType::CUSTOM_HASH_PREFIX);
+    let mut bytes = Vec::with_capacity(InputValueKind::CUSTOM_HASH_PREFIX.len() + name.len());
+    bytes.extend_from_slice(InputValueKind::CUSTOM_HASH_PREFIX);
     bytes.extend_from_slice(name.as_bytes());
     xxhash_rust::xxh64::xxh64(&bytes, 0)
 }
@@ -141,10 +141,10 @@ pub struct CustomValueSchema {
 }
 
 impl CustomValueSchema {
-    pub fn value(&self, bytes: impl Into<Vec<u8>>) -> ActionValue {
+    pub fn value(&self, bytes: impl Into<Vec<u8>>) -> InputValue {
         let bytes = bytes.into();
         let (actuated, actuation_amount) = self.actuation_state(&bytes);
-        ActionValue::custom_with_actuation(self.type_id, self.schema_hash, actuated, actuation_amount, bytes)
+        InputValue::custom_with_actuation(self.type_id, self.schema_hash, actuated, actuation_amount, bytes)
     }
 
     pub fn is_actuated(&self, bytes: &[u8]) -> bool {
@@ -300,7 +300,7 @@ fn quaternion_angle_from_identity(bytes: &[u8], offset: usize) -> Option<f32> {
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub enum ActionValue {
+pub enum InputValue {
     #[default]
     None,
     Bool(bool),
@@ -321,7 +321,7 @@ pub enum ActionValue {
     },
 }
 
-impl ActionValue {
+impl InputValue {
     pub fn custom(type_id: u64, schema_hash: u64, bytes: impl Into<Vec<u8>>) -> Self {
         let bytes = bytes.into();
         let actuated = !bytes.is_empty();
@@ -335,7 +335,7 @@ impl ActionValue {
         actuation_amount: f32,
         bytes: impl Into<Vec<u8>>,
     ) -> Self {
-        ActionValue::Custom {
+        InputValue::Custom {
             type_id,
             schema_hash,
             actuated,
@@ -350,13 +350,13 @@ impl ActionValue {
 
     pub fn as_bool(&self) -> bool {
         match self {
-            ActionValue::None => false,
-            ActionValue::Bool(v) => *v,
-            ActionValue::Axis(v) => *v != 0.0,
-            ActionValue::Vector2([x, y]) => *x != 0.0 || *y != 0.0,
-            ActionValue::Vector3([x, y, z]) => *x != 0.0 || *y != 0.0 || *z != 0.0,
-            ActionValue::Quaternion([x, y, z, w]) => *x != 0.0 || *y != 0.0 || *z != 0.0 || *w != 1.0,
-            ActionValue::Pose { position, rotation } => {
+            InputValue::None => false,
+            InputValue::Bool(v) => *v,
+            InputValue::Axis(v) => *v != 0.0,
+            InputValue::Vector2([x, y]) => *x != 0.0 || *y != 0.0,
+            InputValue::Vector3([x, y, z]) => *x != 0.0 || *y != 0.0 || *z != 0.0,
+            InputValue::Quaternion([x, y, z, w]) => *x != 0.0 || *y != 0.0 || *z != 0.0 || *w != 1.0,
+            InputValue::Pose { position, rotation } => {
                 position[0] != 0.0
                     || position[1] != 0.0
                     || position[2] != 0.0
@@ -365,49 +365,49 @@ impl ActionValue {
                     || rotation[2] != 0.0
                     || rotation[3] != 1.0
             }
-            ActionValue::Custom { actuated, .. } => *actuated,
+            InputValue::Custom { actuated, .. } => *actuated,
         }
     }
 
     pub fn as_f32(&self) -> f32 {
         match self {
-            ActionValue::None => 0.0,
-            ActionValue::Bool(v) => {
+            InputValue::None => 0.0,
+            InputValue::Bool(v) => {
                 if *v {
                     1.0
                 } else {
                     0.0
                 }
             }
-            ActionValue::Axis(v) => *v,
-            ActionValue::Vector2([x, y]) => (x * x + y * y).sqrt(),
-            ActionValue::Vector3([x, y, z]) => (x * x + y * y + z * z).sqrt(),
-            ActionValue::Custom { actuation_amount, .. } => *actuation_amount,
-            ActionValue::Quaternion(_) | ActionValue::Pose { .. } => 0.0,
+            InputValue::Axis(v) => *v,
+            InputValue::Vector2([x, y]) => (x * x + y * y).sqrt(),
+            InputValue::Vector3([x, y, z]) => (x * x + y * y + z * z).sqrt(),
+            InputValue::Custom { actuation_amount, .. } => *actuation_amount,
+            InputValue::Quaternion(_) | InputValue::Pose { .. } => 0.0,
         }
     }
 
     pub fn as_vec2(&self) -> [f32; 2] {
         match self {
-            ActionValue::None => [0.0, 0.0],
-            ActionValue::Bool(v) => {
+            InputValue::None => [0.0, 0.0],
+            InputValue::Bool(v) => {
                 if *v {
                     [1.0, 0.0]
                 } else {
                     [0.0, 0.0]
                 }
             }
-            ActionValue::Axis(v) => [*v, 0.0],
-            ActionValue::Vector2(v) => *v,
-            ActionValue::Vector3([x, y, _]) => [*x, *y],
-            ActionValue::Custom { .. } => [0.0, 0.0],
-            ActionValue::Quaternion(_) | ActionValue::Pose { .. } => [0.0, 0.0],
+            InputValue::Axis(v) => [*v, 0.0],
+            InputValue::Vector2(v) => *v,
+            InputValue::Vector3([x, y, _]) => [*x, *y],
+            InputValue::Custom { .. } => [0.0, 0.0],
+            InputValue::Quaternion(_) | InputValue::Pose { .. } => [0.0, 0.0],
         }
     }
 
     pub fn custom_payload(&self) -> Option<(u64, u64, &[u8])> {
         match self {
-            ActionValue::Custom {
+            InputValue::Custom {
                 type_id,
                 schema_hash,
                 actuated: _,
@@ -420,37 +420,37 @@ impl ActionValue {
 
     pub fn ffi_parts(&self) -> ActionValueParts<'_> {
         match self {
-            ActionValue::None => ActionValueParts {
-                value_type: ActionValueType::None.ffi_kind(),
+            InputValue::None => ActionValueParts {
+                value_type: InputValueKind::None.ffi_kind(),
                 ..ActionValueParts::EMPTY
             },
-            ActionValue::Bool(value) => ActionValueParts {
-                value_type: ActionValueType::Button.ffi_kind(),
+            InputValue::Bool(value) => ActionValueParts {
+                value_type: InputValueKind::Button.ffi_kind(),
                 values: [if *value { 1.0 } else { 0.0 }, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
                 ..ActionValueParts::EMPTY
             },
-            ActionValue::Axis(value) => ActionValueParts {
-                value_type: ActionValueType::Axis.ffi_kind(),
+            InputValue::Axis(value) => ActionValueParts {
+                value_type: InputValueKind::Axis.ffi_kind(),
                 values: [*value, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
                 ..ActionValueParts::EMPTY
             },
-            ActionValue::Vector2([x, y]) => ActionValueParts {
-                value_type: ActionValueType::Vector2.ffi_kind(),
+            InputValue::Vector2([x, y]) => ActionValueParts {
+                value_type: InputValueKind::Vector2.ffi_kind(),
                 values: [*x, *y, 0.0, 0.0, 0.0, 0.0, 0.0],
                 ..ActionValueParts::EMPTY
             },
-            ActionValue::Vector3([x, y, z]) => ActionValueParts {
-                value_type: ActionValueType::Vector3.ffi_kind(),
+            InputValue::Vector3([x, y, z]) => ActionValueParts {
+                value_type: InputValueKind::Vector3.ffi_kind(),
                 values: [*x, *y, *z, 0.0, 0.0, 0.0, 0.0],
                 ..ActionValueParts::EMPTY
             },
-            ActionValue::Quaternion([x, y, z, w]) => ActionValueParts {
-                value_type: ActionValueType::Quaternion.ffi_kind(),
+            InputValue::Quaternion([x, y, z, w]) => ActionValueParts {
+                value_type: InputValueKind::Quaternion.ffi_kind(),
                 values: [*x, *y, *z, *w, 0.0, 0.0, 0.0],
                 ..ActionValueParts::EMPTY
             },
-            ActionValue::Pose { position, rotation } => ActionValueParts {
-                value_type: ActionValueType::Pose.ffi_kind(),
+            InputValue::Pose { position, rotation } => ActionValueParts {
+                value_type: InputValueKind::Pose.ffi_kind(),
                 values: [
                     position[0],
                     position[1],
@@ -462,7 +462,7 @@ impl ActionValue {
                 ],
                 ..ActionValueParts::EMPTY
             },
-            ActionValue::Custom {
+            InputValue::Custom {
                 type_id,
                 schema_hash,
                 actuated,
@@ -519,20 +519,20 @@ pub enum AccessibilityMode {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub enum ControlBindingKind {
+pub enum InputControlBindingKind {
     None,
     Button,
     Axis,
     Vector2,
 }
 
-impl ControlBindingKind {
+impl InputControlBindingKind {
     pub fn ffi_kind(self) -> u8 {
         match self {
-            ControlBindingKind::None => 0,
-            ControlBindingKind::Button => 1,
-            ControlBindingKind::Axis => 2,
-            ControlBindingKind::Vector2 => 3,
+            InputControlBindingKind::None => 0,
+            InputControlBindingKind::Button => 1,
+            InputControlBindingKind::Axis => 2,
+            InputControlBindingKind::Vector2 => 3,
         }
     }
 }

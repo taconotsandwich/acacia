@@ -4,13 +4,13 @@ use acacia_loader::{AssetServer, Handle};
 use acacia_mesh::{Mesh, MeshVertexAttributes};
 use glam::{Quat, Vec3};
 
-use crate::camera3d::{Camera3D, Projection};
+use crate::camera3d::{Camera3D, ProjectionType};
 use crate::systems::sync_mesh_handle;
 use crate::visibility::{VisibilityBitset3D, bounding_sphere};
 
 fn make_camera() -> Camera3D {
     Camera3D {
-        projection: Projection::Perspective {
+        projection: ProjectionType::Perspective {
             fov_y: std::f32::consts::FRAC_PI_2,
             aspect: 1.0,
             near: 0.1,
@@ -146,7 +146,7 @@ fn cull_unloaded_mesh_skipped() {
 #[test]
 fn disabled_camera_not_selected() {
     let camera = Camera3D {
-        projection: Projection::Perspective {
+        projection: ProjectionType::Perspective {
             fov_y: std::f32::consts::FRAC_PI_2,
             aspect: 1.0,
             near: 0.1,

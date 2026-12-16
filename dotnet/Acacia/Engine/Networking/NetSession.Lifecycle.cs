@@ -87,12 +87,12 @@ public sealed partial class NetSession
             PrepareEcsIrTransport();
             RebindBackendRegistrations();
             SetCachedLocalClientId(0);
-            ClientId upstream = _backend.Connect(options);
+            ConnectionId upstream = _backend.Connect(options);
             lock (_stateLock)
             {
                 _backendActive = true;
                 _pendingServerConnection = upstream;
-                _serverConnection = ClientId.None;
+                _serverConnection = ConnectionId.None;
                 _isClient = true;
             }
             ActivateEcsIrBridge(EcsIrBridgeRole.Client);
@@ -129,8 +129,8 @@ public sealed partial class NetSession
                 _isServer = true;
                 _isClient = true;
                 _isHost = true;
-                _serverConnection = ClientId.None;
-                _pendingServerConnection = ClientId.None;
+                _serverConnection = ConnectionId.None;
+                _pendingServerConnection = ConnectionId.None;
             }
             ActivateEcsIrBridge(EcsIrBridgeRole.Host);
             SetCachedLocalClientId(0);
@@ -155,7 +155,7 @@ public sealed partial class NetSession
     private void StopCore()
     {
         ThrowIfDisposed();
-        ClientId[] toClose;
+        ConnectionId[] toClose;
         bool retryEcsIrDeactivation;
         lock (_stateLock)
         {
@@ -168,7 +168,7 @@ public sealed partial class NetSession
                 && !_stopping;
             if (retryEcsIrDeactivation)
             {
-                toClose = Array.Empty<ClientId>();
+                toClose = Array.Empty<ConnectionId>();
             }
             else
             {
@@ -184,7 +184,7 @@ public sealed partial class NetSession
                     return;
                 }
                 _stopping = true;
-                toClose = new ClientId[_connections.Count];
+                toClose = new ConnectionId[_connections.Count];
                 _connections.CopyTo(toClose);
             }
         }
@@ -214,8 +214,8 @@ public sealed partial class NetSession
             SetCachedLocalClientId(0);
             _connections.Clear();
             _connectionsView = null;
-            _serverConnection = ClientId.None;
-            _pendingServerConnection = ClientId.None;
+            _serverConnection = ConnectionId.None;
+            _pendingServerConnection = ConnectionId.None;
             _backendActive = false;
             _isServer = false;
             _isClient = false;
@@ -262,8 +262,8 @@ public sealed partial class NetSession
             SetCachedLocalClientId(0);
             _connections.Clear();
             _connectionsView = null;
-            _serverConnection = ClientId.None;
-            _pendingServerConnection = ClientId.None;
+            _serverConnection = ConnectionId.None;
+            _pendingServerConnection = ConnectionId.None;
             _backendActive = !stopped;
             _stopping = !stopped;
             _isServer = false;

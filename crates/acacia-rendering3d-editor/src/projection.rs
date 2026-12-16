@@ -1,10 +1,10 @@
 //! A 3D camera's projection, described for status lines.
 
-use acacia_render3d::Projection;
+use acacia_render3d::ProjectionType;
 
-pub(crate) fn status(projection: &Projection) -> String {
+pub(crate) fn status(projection: &ProjectionType) -> String {
     match projection {
-        Projection::Perspective {
+        ProjectionType::Perspective {
             fov_y,
             aspect,
             near,
@@ -16,7 +16,7 @@ pub(crate) fn status(projection: &Projection) -> String {
             near,
             far
         ),
-        Projection::Orthographic {
+        ProjectionType::Orthographic {
             left,
             right,
             bottom,

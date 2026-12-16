@@ -5,11 +5,11 @@
 
 use super::*;
 use acacia_ecs::World;
-use acacia_render3d::Projection;
+use acacia_render3d::ProjectionType;
 
 fn make_camera() -> Camera3D {
     Camera3D {
-        projection: Projection::Perspective {
+        projection: ProjectionType::Perspective {
             fov_y: std::f32::consts::FRAC_PI_2,
             aspect: 1.0,
             near: 0.1,

@@ -1,7 +1,7 @@
 use acacia_ecs::World;
 use acacia_ffi_abi::{ArgError, Out, copy_truncating, out_slice, slice};
 use acacia_gpu::compute_buffer::{ComputeBufferEntry, ComputeBufferRegistry, ComputeBufferType};
-use acacia_gpu::readback::{ReadbackRegistry, ReadbackRequest};
+use acacia_gpu::readback::{GpuReadbackRequest, ReadbackRegistry};
 use acacia_rendering_ffi::gpu_resources::{GpuResourcesMask, RemovedGpuResources};
 use acacia_rhi::Handle;
 use acacia_scripting_core::error_buffer::set_last_error;
@@ -322,7 +322,7 @@ pub extern "C" fn acacia_readback_poll(handle: u64, out_status: Out<'_, u8>) -> 
             let gpu_resources = take_compute_buffer_gpu_resources(world, true);
             let world = &mut *gpu_resources.world;
             let reg = world.resource_mut::<ReadbackRegistry>();
-            let h: Handle<ReadbackRequest> = Handle::from_bits(handle).unwrap_or(Handle::PLACEHOLDER);
+            let h: Handle<GpuReadbackRequest> = Handle::from_bits(handle).unwrap_or(Handle::PLACEHOLDER);
             match reg.poll(h, gpu_resources.gpu.as_ref()) {
                 Some(status) => {
                     out_status.write(status as u8);
@@ -361,7 +361,7 @@ pub unsafe extern "C" fn acacia_readback_get_data(handle: u64, out_ptr: *mut u8,
 
         match with_world(|world| {
             let reg = world.resource::<ReadbackRegistry>();
-            let h: Handle<ReadbackRequest> = Handle::from_bits(handle).unwrap_or(Handle::PLACEHOLDER);
+            let h: Handle<GpuReadbackRequest> = Handle::from_bits(handle).unwrap_or(Handle::PLACEHOLDER);
             match reg.get_data(h) {
                 Some(data) => {
                     let _ = copy_truncating(out, data);
@@ -389,7 +389,7 @@ pub extern "C" fn acacia_readback_release(handle: u64) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         match with_world_mut(|world| {
             let reg = world.resource_mut::<ReadbackRegistry>();
-            let h: Handle<ReadbackRequest> = Handle::from_bits(handle).unwrap_or(Handle::PLACEHOLDER);
+            let h: Handle<GpuReadbackRequest> = Handle::from_bits(handle).unwrap_or(Handle::PLACEHOLDER);
             if reg.release(h) {
                 StatusCode::Ok
             } else {

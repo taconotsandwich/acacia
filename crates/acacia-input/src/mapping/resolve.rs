@@ -6,15 +6,15 @@ use super::*;
 use crate::accessibility::AccessibilityState;
 use crate::control_path::ControlPathInterner;
 use crate::hash::HashSet;
-use crate::intent_log::{ActionIntent, IntentLog};
+use crate::intent_log::{InputIntent, IntentLog};
 use crate::interaction::Interaction;
 use crate::plugin::ActionPhaseEvent;
 use crate::processor::apply_chain;
 use crate::raw::RawDeviceState;
 
 pub(super) fn record_intent(
-    mut intent: ActionIntent,
-    device: Option<crate::DeviceId>,
+    mut intent: InputIntent,
+    device: Option<crate::InputDeviceId>,
     intent_log: &mut IntentLog,
     events: &mut Vec<ActionPhaseEvent>,
 ) {
@@ -42,7 +42,7 @@ pub fn resolve_bindings(
     accessibility: &mut AccessibilityState,
     current_time: f64,
     current_frame: u64,
-    prev_values: &mut HashMap<ActionId, ActionValue>,
+    prev_values: &mut HashMap<ActionId, InputValue>,
     pending_action_events: &mut Vec<ActionPhaseEvent>,
     interaction_states: &mut HashMap<ActionId, (InteractionDescriptor, Box<dyn Interaction>)>,
     dt: f64,
@@ -81,7 +81,7 @@ pub(crate) fn resolve_bindings_for_maps(
     accessibility: &mut AccessibilityState,
     current_time: f64,
     current_frame: u64,
-    prev_values: &mut HashMap<ActionId, ActionValue>,
+    prev_values: &mut HashMap<ActionId, InputValue>,
     pending_action_events: &mut Vec<ActionPhaseEvent>,
     interaction_states: &mut HashMap<ActionId, (InteractionDescriptor, Box<dyn Interaction>)>,
     dt: f64,
@@ -127,7 +127,7 @@ fn resolve_bindings_impl<'a>(
     accessibility: &mut AccessibilityState,
     current_time: f64,
     current_frame: u64,
-    prev_values: &mut HashMap<ActionId, ActionValue>,
+    prev_values: &mut HashMap<ActionId, InputValue>,
     pending_action_events: &mut Vec<ActionPhaseEvent>,
     interaction_states: &mut HashMap<ActionId, (InteractionDescriptor, Box<dyn Interaction>)>,
     dt: f64,
@@ -211,7 +211,7 @@ fn resolve_bindings_impl<'a>(
             }
             processed = action_maps.normalize_action_value(processed);
             if !action_maps.validate_action_value(&action_def.value_type, &processed) {
-                processed = ActionValue::None;
+                processed = InputValue::None;
             }
 
             let now_active = is_active(&processed);
@@ -323,7 +323,7 @@ fn resolve_bindings_impl<'a>(
             };
 
             if let Some(phase) = phase {
-                let intent = ActionIntent {
+                let intent = InputIntent {
                     action_id,
                     phase,
                     value: processed.clone(),
@@ -333,7 +333,7 @@ fn resolve_bindings_impl<'a>(
                 };
                 for transformed in accessibility.transform(intent, current_time) {
                     let performed =
-                        (perform_on_start && transformed.phase == ActionPhase::Started).then(|| ActionIntent {
+                        (perform_on_start && transformed.phase == ActionPhase::Started).then(|| InputIntent {
                             phase: ActionPhase::Performed,
                             ..transformed.clone()
                         });
@@ -392,9 +392,9 @@ fn resolve_passthrough(
     action_maps: &ActionMapSet,
     active_scheme: Option<&str>,
     action_id: ActionId,
-    value_type: &ActionValueType,
+    value_type: &InputValueKind,
     bindings: &[&Binding],
-    provided: Option<&ActionValue>,
+    provided: Option<&InputValue>,
     all_bindings: &[Binding],
     controls: &ControlValues<'_>,
     intent_log: &mut IntentLog,
@@ -408,9 +408,9 @@ fn resolve_passthrough(
     let previous_values = intent_log.take_passthrough_values(action_id);
     let mut current_values = HashMap::default();
     let mut sources = Vec::new();
-    let mut live_value = ActionValue::None;
-    let mut record_sample = |key, processed: ActionValue, device| {
-        if preferred_value(&processed, &live_value) || matches!(live_value, ActionValue::None) {
+    let mut live_value = InputValue::None;
+    let mut record_sample = |key, processed: InputValue, device| {
+        if preferred_value(&processed, &live_value) || matches!(live_value, InputValue::None) {
             live_value = processed.clone();
         }
         let changed = previous_values
@@ -418,7 +418,7 @@ fn resolve_passthrough(
             .map_or_else(|| processed != neutral_value(&processed), |before| *before != processed);
         current_values.insert(key, processed.clone());
         if changed {
-            let intent = ActionIntent {
+            let intent = InputIntent {
                 action_id,
                 phase: ActionPhase::Performed,
                 value: processed,
@@ -473,7 +473,7 @@ fn resolve_passthrough(
     intent_log.set_passthrough_values(action_id, current_values);
 }
 
-fn preferred_value(candidate: &ActionValue, current: &ActionValue) -> bool {
+fn preferred_value(candidate: &InputValue, current: &InputValue) -> bool {
     (is_active(candidate) && !is_active(current))
         || (is_active(candidate) == is_active(current) && candidate.as_f32().abs() > current.as_f32().abs())
 }
@@ -483,8 +483,8 @@ fn resolve_best_binding_with_interaction<'a>(
     bindings: &[&'a Binding],
     controls: &ControlValues<'_>,
     frame_delta: f64,
-) -> (ActionValue, Option<(&'a Binding, BindingInput)>) {
-    let mut best: Option<(ActionValue, Option<(&Binding, BindingInput)>)> = None;
+) -> (InputValue, Option<(&'a Binding, BindingInput)>) {
+    let mut best: Option<(InputValue, Option<(&Binding, BindingInput)>)> = None;
     for binding in bindings {
         for input in controls.inputs(&binding.source) {
             let processed = action_maps.normalize_action_value(apply_chain(
@@ -505,12 +505,12 @@ fn resolve_best_binding_with_interaction<'a>(
 
 fn live_action_value(
     action: ActionId,
-    processed: &ActionValue,
-    retained: &ActionValue,
+    processed: &InputValue,
+    retained: &InputValue,
     has_sources: bool,
     accessibility: &AccessibilityState,
     intent_log: &IntentLog,
-) -> (ActionValue, bool) {
+) -> (InputValue, bool) {
     match accessibility.get_mode(action) {
         crate::types::AccessibilityMode::HoldToTap => (neutral_value(processed), false),
         crate::types::AccessibilityMode::Toggle | crate::types::AccessibilityMode::TapToHold => {
@@ -530,28 +530,28 @@ fn live_action_value(
     }
 }
 
-fn is_active(value: &ActionValue) -> bool {
+fn is_active(value: &InputValue) -> bool {
     value.as_bool()
 }
 
-pub(crate) fn neutral_value(value: &ActionValue) -> ActionValue {
+pub(crate) fn neutral_value(value: &InputValue) -> InputValue {
     match value {
-        ActionValue::None => ActionValue::None,
-        ActionValue::Bool(_) => ActionValue::Bool(false),
-        ActionValue::Axis(_) => ActionValue::Axis(0.0),
-        ActionValue::Vector2(_) => ActionValue::Vector2([0.0; 2]),
-        ActionValue::Vector3(_) => ActionValue::Vector3([0.0; 3]),
-        ActionValue::Quaternion(_) => ActionValue::Quaternion([0.0, 0.0, 0.0, 1.0]),
-        ActionValue::Pose { .. } => ActionValue::Pose {
+        InputValue::None => InputValue::None,
+        InputValue::Bool(_) => InputValue::Bool(false),
+        InputValue::Axis(_) => InputValue::Axis(0.0),
+        InputValue::Vector2(_) => InputValue::Vector2([0.0; 2]),
+        InputValue::Vector3(_) => InputValue::Vector3([0.0; 3]),
+        InputValue::Quaternion(_) => InputValue::Quaternion([0.0, 0.0, 0.0, 1.0]),
+        InputValue::Pose { .. } => InputValue::Pose {
             position: [0.0; 3],
             rotation: [0.0, 0.0, 0.0, 1.0],
         },
-        ActionValue::Custom {
+        InputValue::Custom {
             type_id,
             schema_hash,
             bytes,
             ..
-        } => ActionValue::Custom {
+        } => InputValue::Custom {
             type_id: *type_id,
             schema_hash: *schema_hash,
             actuated: false,

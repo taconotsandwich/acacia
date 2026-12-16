@@ -6,7 +6,7 @@ use super::cell_grid::{CELL_BYTES, TilemapCellGrid, WRITE_CHUNK_CELLS, row_runs,
 use super::*;
 
 use crate::tile_data::{TileCell2D, TileData2D};
-use crate::tilemap::Projection;
+use crate::tilemap::TilemapProjection;
 use crate::tileset::Tileset2D;
 
 #[test]
@@ -427,7 +427,7 @@ fn cell_grid_uploads_once_then_writes_only_dirty_row_runs() {
     assert_eq!(grid.written_cells, 16 + 2 * 4 + 3 * 4);
     assert_eq!(resident_cells(&gpu, &grid, 16), expected_cells(&map));
 
-    map.set_projection(Projection::Isometric);
+    map.set_projection(TilemapProjection::Isometric);
     assert!(sync(&gpu, &mut grid, &map));
     assert_eq!(writes(&grid), (1, 3), "metadata leaves the cells alone");
 }

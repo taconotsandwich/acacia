@@ -56,13 +56,13 @@ use dirty_marks::{DirtyInvalidation, DirtyMarks};
 /// Visible-range culling expands the orthogonal bbox by ±1 cell to cover
 /// diamond overlap.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum Projection {
+pub enum TilemapProjection {
     #[default]
     Orthogonal,
     Isometric,
 }
 
-impl Projection {
+impl TilemapProjection {
     /// Tilemap-local world position of `cell`'s centre.
     ///
     /// Orthogonal: the tilemap origin is cell `(0, 0)`'s *min corner*, so the
@@ -72,8 +72,8 @@ impl Projection {
     pub fn cell_centre_local(self, cell: IVec2, tile_world_size: Vec2) -> Vec2 {
         let g = Vec2::new(cell.x as f32, cell.y as f32);
         match self {
-            Projection::Orthogonal => (g + Vec2::splat(0.5)) * tile_world_size,
-            Projection::Isometric => iso_grid_to_local(g, tile_world_size),
+            TilemapProjection::Orthogonal => (g + Vec2::splat(0.5)) * tile_world_size,
+            TilemapProjection::Isometric => iso_grid_to_local(g, tile_world_size),
         }
     }
 
@@ -84,8 +84,8 @@ impl Projection {
     pub(crate) fn cell_offset_local(self, cell: IVec2, tile_world_size: Vec2) -> Vec2 {
         let g = cell.as_vec2();
         match self {
-            Projection::Orthogonal => g * tile_world_size,
-            Projection::Isometric => iso_grid_to_local(g, tile_world_size),
+            TilemapProjection::Orthogonal => g * tile_world_size,
+            TilemapProjection::Isometric => iso_grid_to_local(g, tile_world_size),
         }
     }
 
@@ -99,8 +99,8 @@ impl Projection {
     /// the result may lie outside the grid.
     pub fn cell_from_local(self, local: Vec2, tile_world_size: Vec2) -> IVec2 {
         let g = match self {
-            Projection::Orthogonal => (local / tile_world_size).floor(),
-            Projection::Isometric => iso_local_to_grid(local, tile_world_size).round(),
+            TilemapProjection::Orthogonal => (local / tile_world_size).floor(),
+            TilemapProjection::Isometric => iso_local_to_grid(local, tile_world_size).round(),
         };
         IVec2::new(g.x as i32, g.y as i32)
     }
@@ -147,7 +147,7 @@ pub struct Tilemap2D {
     pub sort_order: i16,
     /// World-space projection mode (orthogonal grid vs. isometric diamond).
     /// Programmatic constructors initialize it to `Orthogonal`.
-    projection: Projection,
+    projection: TilemapProjection,
     /// Runtime content revision. Mutating tile data or render-affecting
     /// tilemap metadata through Tilemap2D methods increments this so render
     /// upload code can skip unchanged buffers without scanning tile payloads.
@@ -181,7 +181,7 @@ impl Tilemap2D {
                 .expect("one empty cell per bounds cell"),
             sort_layer,
             sort_order,
-            projection: Projection::Orthogonal,
+            projection: TilemapProjection::Orthogonal,
             revision: 1,
             #[cfg(feature = "physics-2d")]
             collision_dirty: DirtyMarks::all(1),
@@ -208,7 +208,7 @@ impl Tilemap2D {
             cells: TileData2D::new(bounds, tiles)?,
             sort_layer,
             sort_order,
-            projection: Projection::Orthogonal,
+            projection: TilemapProjection::Orthogonal,
             revision: 1,
             #[cfg(feature = "physics-2d")]
             collision_dirty: DirtyMarks::all(1),
@@ -220,7 +220,7 @@ impl Tilemap2D {
     }
 
     /// Set the projection mode in-place and return `self` for chaining.
-    pub fn with_projection(mut self, projection: Projection) -> Self {
+    pub fn with_projection(mut self, projection: TilemapProjection) -> Self {
         self.set_projection(projection);
         self
     }
@@ -243,7 +243,7 @@ impl Tilemap2D {
         self.cells.tiles()
     }
 
-    pub fn projection(&self) -> Projection {
+    pub fn projection(&self) -> TilemapProjection {
         self.projection
     }
 
@@ -251,7 +251,7 @@ impl Tilemap2D {
         self.revision
     }
 
-    pub fn set_projection(&mut self, projection: Projection) {
+    pub fn set_projection(&mut self, projection: TilemapProjection) {
         if self.projection != projection {
             self.projection = projection;
             self.bump_revision();

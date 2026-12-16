@@ -31,7 +31,7 @@ impl InterestTracker {
 
     /// Remove `entity` from tracking. Also removes it from all client sets
     /// (which causes despawn messages to be enqueued for clients that had it).
-    pub fn untrack_entity(&mut self, entity: Entity) {
+    pub fn untrack(&mut self, entity: Entity) {
         self.grid.remove(entity);
         self.rules.entity_rules.remove(&entity);
         self.rules.entity_owner.remove(&entity);
@@ -164,12 +164,12 @@ impl InterestTracker {
 
             // Also evaluate entities whose registered rule may qualify them
             // outside the spatial radius:
-            //   - AlwaysRelevant: always qualifies.
+            //   - Always: always qualifies.
             //   - OwnerOnly / TeamOnly / Custom: evaluated with
             //     `in_radius = false`. The owner/team/predicate checks do not
             //     depend on spatial position; the entity is added if the rule
             //     accepts.
-            //   - Default: explicitly excluded outside the radius (the spatial
+            //   - Spatial: explicitly excluded outside the radius (the spatial
             //     pass above already covered the in-radius case).
             for (&entity, rule) in &self.rules.entity_rules {
                 if candidates.contains(&entity) {
@@ -177,13 +177,13 @@ impl InterestTracker {
                     continue;
                 }
                 match rule {
-                    NetworkRelevancy::Default => {
-                        // Default + outside radius => not relevant. Skip.
+                    NetworkVisibility::Spatial => {
+                        // Spatial + outside radius => not relevant. Skip.
                     }
-                    NetworkRelevancy::AlwaysRelevant
-                    | NetworkRelevancy::OwnerOnly
-                    | NetworkRelevancy::TeamOnly(_)
-                    | NetworkRelevancy::Custom(_) => match self.rules.evaluate_static(entity, conn, false) {
+                    NetworkVisibility::Always
+                    | NetworkVisibility::OwnerOnly
+                    | NetworkVisibility::TeamOnly(_)
+                    | NetworkVisibility::Custom(_) => match self.rules.evaluate_static(entity, conn, false) {
                         StaticRuleOutcome::Decided(true) => {
                             new_set.insert(entity);
                         }

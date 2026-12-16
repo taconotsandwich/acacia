@@ -29,14 +29,14 @@ fn recorded(app: &App, entity: Entity) -> AnimatorDebugSnapshot {
 }
 
 fn state_bytes(app: &App, entity: Entity) -> Vec<u8> {
-    AnimationSnapshot::capture(&app.world, entity)
+    AnimationCheckpoint::capture(&app.world, entity)
         .unwrap()
         .to_bytes()
         .unwrap()
 }
 
 fn restore(app: &mut App, bytes: &[u8]) {
-    let mut snapshot = AnimationSnapshot::from_bytes(bytes).unwrap();
+    let mut snapshot = AnimationCheckpoint::from_bytes(bytes).unwrap();
     snapshot.restore(&mut app.world).unwrap();
 }
 
@@ -325,7 +325,7 @@ fn replay_scene(ids: SceneIds, late: AssetId, database: AssetId, debug: bool) ->
     let motion_match = |node, async_queries| AnimationNodeDescriptor::MotionMatch {
         id: id(node),
         database_id: database,
-        config: AnimationMotionMatchDescriptor {
+        config: AnimationMotionMatchNodeDescriptor {
             pose_weight: 1.0,
             trajectory_weight: 1.0,
             query_rate: 2,

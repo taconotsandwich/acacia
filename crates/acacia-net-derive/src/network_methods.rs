@@ -133,7 +133,7 @@ pub fn expand(mut item: ItemImpl) -> syn::Result<TokenStream> {
             let FnArg::Typed(argument) = input else {
                 unreachable!();
             };
-            if index == 0 && is_type(&argument.ty, "ScriptRpcContext") {
+            if index == 0 && is_type(&argument.ty, "RpcContext") {
                 has_context = true;
                 continue;
             }
@@ -202,7 +202,7 @@ pub fn expand(mut item: ItemImpl) -> syn::Result<TokenStream> {
             .collect();
         let context = if has_context {
             quote! {
-                let __context = *ctx.resource::<::acacia_net::rpc::ScriptRpcContext>()
+                let __context = *ctx.resource::<::acacia_net::rpc::RpcContext>()
                     .ok_or(::acacia_script_rs::rpc::ScriptRpcInvocationError::InvalidArguments)?;
             }
         } else {

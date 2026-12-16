@@ -8,9 +8,9 @@ use crate::core::runtime::NetCommand;
 use crate::core::runtime::RawInboxQueue;
 use crate::core::sender::Sender;
 
-use super::{ConnectionId, NetworkSession, Registration, encode_raw_frame};
+use super::{ConnectionId, NetSession, Registration, encode_raw_frame};
 
-impl NetworkSession {
+impl NetSession {
     /// Open an outbound sender for type `T` on the given channel kind.
     ///
     /// Late-open is the plugin-composition path: plugins that add their own
@@ -86,7 +86,7 @@ impl NetworkSession {
         Ok(())
     }
 
-    /// Raw-namespace counterpart of [`NetworkSession::register`]. Used by the C ABI
+    /// Raw-namespace counterpart of [`NetSession::register`]. Used by the C ABI
     /// for C# types that have no Rust `T`. Only the `by_wire_channel`
     /// map is touched; `by_rust_type` is reserved for typed
     /// registrations.
@@ -105,8 +105,8 @@ impl NetworkSession {
     ///
     /// The C ABI uses this so C# code can ship postcard bytes its source
     /// generator produced without any Rust-side `T`. The caller must have
-    /// previously called [`NetworkSession::register_raw_send`] (or
-    /// [`NetworkSession::register_raw_recv`]) with the same `(type_id, channel)`
+    /// previously called [`NetSession::register_raw_send`] (or
+    /// [`NetSession::register_raw_recv`]) with the same `(type_id, channel)`
     /// pair so the channel-kind conflict detector and Rust-side wire
     /// registrations stay coherent.
     ///
@@ -124,7 +124,7 @@ impl NetworkSession {
         self.runtime.send(NetCommand::Send { conn, channel, bytes })
     }
 
-    /// Broadcast variant of [`NetworkSession::send_raw`].
+    /// Broadcast variant of [`NetSession::send_raw`].
     pub fn broadcast_raw(&self, type_id: MessageTypeId, channel: ChannelKind, payload: &[u8]) -> Result<(), NetError> {
         let bytes = encode_raw_frame(type_id, channel, payload)?;
         self.runtime.send(NetCommand::Broadcast { channel, bytes })
@@ -132,7 +132,7 @@ impl NetworkSession {
 
     /// Register a raw-bytes outbound message keyed by `MessageTypeId`.
     /// The C ABI calls this when a C# `[NetMessage]` is registered for
-    /// sending. Updates the channel-conflict map on the `NetworkSession` resource
+    /// sending. Updates the channel-conflict map on the `NetSession` resource
     /// so a subsequent typed `open_sender::<T>` with the same id + a
     /// different channel kind fails with `NetError::Conflict`.
     pub fn register_raw_send(&self, type_id: MessageTypeId, channel: ChannelKind) -> Result<(), NetError> {

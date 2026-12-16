@@ -1,7 +1,7 @@
 use acacia_loader::catalog::TOML_CATALOG_SCHEMA as FIXTURE_CATALOG_SCHEMA;
 
 use super::*;
-use crate::graph::descriptor::ParameterKind;
+use crate::graph::descriptor::AnimationParameterKind;
 use crate::graph::node::{AnimationGraph, GraphNode};
 use acacia_core::{Asset, AssetId};
 use acacia_loader::{AssetServer, Handle, TomlCatalog};
@@ -192,11 +192,11 @@ fn a_layout_says_how_it_declares_a_name() {
     let mut layout = layout();
     layout.trigger_names.insert("go".into(), 0);
 
-    assert_eq!(layout.kind_of("speed"), Some(ParameterKind::Float));
-    assert_eq!(layout.kind_of("armed"), Some(ParameterKind::Bool));
-    assert_eq!(layout.kind_of("combo"), Some(ParameterKind::Int));
-    assert_eq!(layout.kind_of("go"), Some(ParameterKind::Trigger));
-    assert_eq!(layout.kind_of("aim"), Some(ParameterKind::Vec3));
+    assert_eq!(layout.kind_of("speed"), Some(AnimationParameterKind::Float));
+    assert_eq!(layout.kind_of("armed"), Some(AnimationParameterKind::Bool));
+    assert_eq!(layout.kind_of("combo"), Some(AnimationParameterKind::Int));
+    assert_eq!(layout.kind_of("go"), Some(AnimationParameterKind::Trigger));
+    assert_eq!(layout.kind_of("aim"), Some(AnimationParameterKind::Vec3));
     assert_eq!(layout.kind_of("nope"), None);
 }
 

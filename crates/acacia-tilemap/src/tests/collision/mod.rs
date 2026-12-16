@@ -95,7 +95,7 @@ fn custom_shape_vertices_follow_cell_transforms() {
 // ---- isometric layers: diamonds / parallelograms ------------------------
 
 fn spawn_iso_tilemap(world: &mut World, tiles: Vec<TileCell2D>, size: UVec2, tileset: Handle<Tileset2D>) -> Entity {
-    let tilemap = tilemap_at_origin(size, tiles, tileset).with_projection(Projection::Isometric);
+    let tilemap = tilemap_at_origin(size, tiles, tileset).with_projection(TilemapProjection::Isometric);
     let e = world.spawn();
     world.add_component(e, tilemap);
     e
@@ -131,7 +131,7 @@ fn iso_colliders_sit_at_the_cells_of_shifted_bounds() {
     // tile_size (16, 8) at default ppu 100 → tile_world_size (0.16, 0.08).
     let (tileset, _) = loaded_tileset(UVec2::new(16, 8), vec![def_full()]);
     let bounds = RectInt::new(IVec2::new(1, 0), IVec2::ONE);
-    let tilemap = tilemap_in(bounds, vec![TileCell2D::new(0)], tileset).with_projection(Projection::Isometric);
+    let tilemap = tilemap_in(bounds, vec![TileCell2D::new(0)], tileset).with_projection(TilemapProjection::Isometric);
     let e = spawn_tilemap_in(&mut world, tilemap);
     world.add_component(e, make_static_body());
 
@@ -237,7 +237,7 @@ fn projection_change_regenerates_colliders() {
     // Flip the projection through the mutation API so the box child is
     // replaced by the iso diamond.
     let tilemap = world.get_component::<Tilemap2D>(e).unwrap().clone();
-    world.add_component(e, tilemap.with_projection(Projection::Isometric));
+    world.add_component(e, tilemap.with_projection(TilemapProjection::Isometric));
     generate_tilemap_2d_colliders_system(&mut world);
 
     let kids = collider_children(&world, e);

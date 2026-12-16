@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use crate::types::ActionValue;
+use crate::types::InputValue;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum Processor {
@@ -18,7 +18,7 @@ pub enum Processor {
 }
 
 impl Processor {
-    pub fn apply(&self, value: ActionValue, frame_delta: f64) -> ActionValue {
+    pub fn apply(&self, value: InputValue, frame_delta: f64) -> InputValue {
         match self {
             Processor::Deadzone(min) => apply_deadzone(*min, value),
             Processor::Scale(factor) => apply_scale(*factor, value),
@@ -151,82 +151,82 @@ impl Processor {
     }
 }
 
-pub fn apply_chain(processors: &[Processor], value: ActionValue, frame_delta: f64) -> ActionValue {
+pub fn apply_chain(processors: &[Processor], value: InputValue, frame_delta: f64) -> InputValue {
     processors.iter().fold(value, |v, p| p.apply(v, frame_delta))
 }
 
-fn apply_deadzone(min: f32, value: ActionValue) -> ActionValue {
+fn apply_deadzone(min: f32, value: InputValue) -> InputValue {
     match value {
-        ActionValue::None
-        | ActionValue::Bool(_)
-        | ActionValue::Quaternion(_)
-        | ActionValue::Pose { .. }
-        | ActionValue::Custom { .. } => value,
-        ActionValue::Axis(v) => {
+        InputValue::None
+        | InputValue::Bool(_)
+        | InputValue::Quaternion(_)
+        | InputValue::Pose { .. }
+        | InputValue::Custom { .. } => value,
+        InputValue::Axis(v) => {
             let abs = v.abs();
             if abs < min {
-                ActionValue::Axis(0.0)
+                InputValue::Axis(0.0)
             } else {
                 let remapped = v.signum() * (abs - min) / (1.0 - min);
-                ActionValue::Axis(remapped)
+                InputValue::Axis(remapped)
             }
         }
-        ActionValue::Vector2([x, y]) => {
+        InputValue::Vector2([x, y]) => {
             let mag = (x * x + y * y).sqrt();
             if mag < min {
-                ActionValue::Vector2([0.0, 0.0])
+                InputValue::Vector2([0.0, 0.0])
             } else {
                 let scale = (mag - min) / ((1.0 - min) * mag);
-                ActionValue::Vector2([x * scale, y * scale])
+                InputValue::Vector2([x * scale, y * scale])
             }
         }
-        ActionValue::Vector3([x, y, z]) => {
+        InputValue::Vector3([x, y, z]) => {
             let mag = (x * x + y * y + z * z).sqrt();
             if mag < min {
-                ActionValue::Vector3([0.0, 0.0, 0.0])
+                InputValue::Vector3([0.0, 0.0, 0.0])
             } else {
                 let scale = (mag - min) / ((1.0 - min) * mag);
-                ActionValue::Vector3([x * scale, y * scale, z * scale])
+                InputValue::Vector3([x * scale, y * scale, z * scale])
             }
         }
     }
 }
 
-fn apply_scale(factor: f32, value: ActionValue) -> ActionValue {
+fn apply_scale(factor: f32, value: InputValue) -> InputValue {
     match value {
-        ActionValue::None
-        | ActionValue::Bool(_)
-        | ActionValue::Quaternion(_)
-        | ActionValue::Pose { .. }
-        | ActionValue::Custom { .. } => value,
-        ActionValue::Axis(v) => ActionValue::Axis(v * factor),
-        ActionValue::Vector2([x, y]) => ActionValue::Vector2([x * factor, y * factor]),
-        ActionValue::Vector3([x, y, z]) => ActionValue::Vector3([x * factor, y * factor, z * factor]),
+        InputValue::None
+        | InputValue::Bool(_)
+        | InputValue::Quaternion(_)
+        | InputValue::Pose { .. }
+        | InputValue::Custom { .. } => value,
+        InputValue::Axis(v) => InputValue::Axis(v * factor),
+        InputValue::Vector2([x, y]) => InputValue::Vector2([x * factor, y * factor]),
+        InputValue::Vector3([x, y, z]) => InputValue::Vector3([x * factor, y * factor, z * factor]),
     }
 }
 
-fn apply_clamp(max: f32, value: ActionValue) -> ActionValue {
+fn apply_clamp(max: f32, value: InputValue) -> InputValue {
     match value {
-        ActionValue::None
-        | ActionValue::Bool(_)
-        | ActionValue::Quaternion(_)
-        | ActionValue::Pose { .. }
-        | ActionValue::Custom { .. } => value,
-        ActionValue::Axis(v) => ActionValue::Axis(v.clamp(-max, max)),
-        ActionValue::Vector2([x, y]) => {
+        InputValue::None
+        | InputValue::Bool(_)
+        | InputValue::Quaternion(_)
+        | InputValue::Pose { .. }
+        | InputValue::Custom { .. } => value,
+        InputValue::Axis(v) => InputValue::Axis(v.clamp(-max, max)),
+        InputValue::Vector2([x, y]) => {
             let mag = (x * x + y * y).sqrt();
             if mag > max {
                 let scale = max / mag;
-                ActionValue::Vector2([x * scale, y * scale])
+                InputValue::Vector2([x * scale, y * scale])
             } else {
                 value
             }
         }
-        ActionValue::Vector3([x, y, z]) => {
+        InputValue::Vector3([x, y, z]) => {
             let mag = (x * x + y * y + z * z).sqrt();
             if mag > max {
                 let scale = max / mag;
-                ActionValue::Vector3([x * scale, y * scale, z * scale])
+                InputValue::Vector3([x * scale, y * scale, z * scale])
             } else {
                 value
             }
@@ -234,51 +234,51 @@ fn apply_clamp(max: f32, value: ActionValue) -> ActionValue {
     }
 }
 
-fn apply_threshold(threshold: f32, value: ActionValue) -> ActionValue {
+fn apply_threshold(threshold: f32, value: InputValue) -> InputValue {
     match value {
-        ActionValue::None
-        | ActionValue::Bool(_)
-        | ActionValue::Quaternion(_)
-        | ActionValue::Pose { .. }
-        | ActionValue::Custom { .. } => value,
-        ActionValue::Axis(v) => ActionValue::Bool(v.abs() >= threshold),
-        ActionValue::Vector2([x, y]) => {
+        InputValue::None
+        | InputValue::Bool(_)
+        | InputValue::Quaternion(_)
+        | InputValue::Pose { .. }
+        | InputValue::Custom { .. } => value,
+        InputValue::Axis(v) => InputValue::Bool(v.abs() >= threshold),
+        InputValue::Vector2([x, y]) => {
             let mag = (x * x + y * y).sqrt();
-            ActionValue::Bool(mag >= threshold)
+            InputValue::Bool(mag >= threshold)
         }
-        ActionValue::Vector3([x, y, z]) => {
+        InputValue::Vector3([x, y, z]) => {
             let mag = (x * x + y * y + z * z).sqrt();
-            ActionValue::Bool(mag >= threshold)
+            InputValue::Bool(mag >= threshold)
         }
     }
 }
 
-fn apply_curve(points: &[[f32; 2]], value: ActionValue) -> ActionValue {
+fn apply_curve(points: &[[f32; 2]], value: InputValue) -> InputValue {
     match value {
-        ActionValue::None
-        | ActionValue::Bool(_)
-        | ActionValue::Vector2(_)
-        | ActionValue::Vector3(_)
-        | ActionValue::Quaternion(_)
-        | ActionValue::Pose { .. }
-        | ActionValue::Custom { .. } => value,
-        ActionValue::Axis(v) => {
+        InputValue::None
+        | InputValue::Bool(_)
+        | InputValue::Vector2(_)
+        | InputValue::Vector3(_)
+        | InputValue::Quaternion(_)
+        | InputValue::Pose { .. }
+        | InputValue::Custom { .. } => value,
+        InputValue::Axis(v) => {
             if points.is_empty() {
                 return value;
             }
             if v <= points[0][0] {
-                return ActionValue::Axis(points[0][1]);
+                return InputValue::Axis(points[0][1]);
             }
             let last = points[points.len() - 1];
             if v >= last[0] {
-                return ActionValue::Axis(last[1]);
+                return InputValue::Axis(last[1]);
             }
             for window in points.windows(2) {
                 let [x0, y0] = window[0];
                 let [x1, y1] = window[1];
                 if v >= x0 && v <= x1 {
                     let t = (v - x0) / (x1 - x0);
-                    return ActionValue::Axis(y0 + t * (y1 - y0));
+                    return InputValue::Axis(y0 + t * (y1 - y0));
                 }
             }
             value
@@ -286,97 +286,97 @@ fn apply_curve(points: &[[f32; 2]], value: ActionValue) -> ActionValue {
     }
 }
 
-fn apply_stick_deadzone(min: f32, max: f32, value: ActionValue) -> ActionValue {
+fn apply_stick_deadzone(min: f32, max: f32, value: InputValue) -> InputValue {
     match value {
-        ActionValue::None
-        | ActionValue::Bool(_)
-        | ActionValue::Quaternion(_)
-        | ActionValue::Pose { .. }
-        | ActionValue::Custom { .. } => value,
-        ActionValue::Axis(v) => {
+        InputValue::None
+        | InputValue::Bool(_)
+        | InputValue::Quaternion(_)
+        | InputValue::Pose { .. }
+        | InputValue::Custom { .. } => value,
+        InputValue::Axis(v) => {
             let abs = v.abs();
             if abs < min {
-                ActionValue::Axis(0.0)
+                InputValue::Axis(0.0)
             } else if abs > max {
-                ActionValue::Axis(v.signum())
+                InputValue::Axis(v.signum())
             } else {
                 let remapped = v.signum() * (abs - min) / (max - min);
-                ActionValue::Axis(remapped)
+                InputValue::Axis(remapped)
             }
         }
-        ActionValue::Vector2([x, y]) => {
+        InputValue::Vector2([x, y]) => {
             let mag = (x * x + y * y).sqrt();
             if mag < min {
-                ActionValue::Vector2([0.0, 0.0])
+                InputValue::Vector2([0.0, 0.0])
             } else if mag > max {
-                ActionValue::Vector2([x / mag, y / mag])
+                InputValue::Vector2([x / mag, y / mag])
             } else {
                 let new_mag = (mag - min) / (max - min);
-                ActionValue::Vector2([x / mag * new_mag, y / mag * new_mag])
+                InputValue::Vector2([x / mag * new_mag, y / mag * new_mag])
             }
         }
-        ActionValue::Vector3([x, y, z]) => {
+        InputValue::Vector3([x, y, z]) => {
             let mag = (x * x + y * y + z * z).sqrt();
             if mag < min {
-                ActionValue::Vector3([0.0, 0.0, 0.0])
+                InputValue::Vector3([0.0, 0.0, 0.0])
             } else if mag > max {
-                ActionValue::Vector3([x / mag, y / mag, z / mag])
+                InputValue::Vector3([x / mag, y / mag, z / mag])
             } else {
                 let new_mag = (mag - min) / (max - min);
-                ActionValue::Vector3([x / mag * new_mag, y / mag * new_mag, z / mag * new_mag])
+                InputValue::Vector3([x / mag * new_mag, y / mag * new_mag, z / mag * new_mag])
             }
         }
     }
 }
 
-fn apply_normalize(value: ActionValue) -> ActionValue {
+fn apply_normalize(value: InputValue) -> InputValue {
     match value {
-        ActionValue::None
-        | ActionValue::Bool(_)
-        | ActionValue::Quaternion(_)
-        | ActionValue::Pose { .. }
-        | ActionValue::Custom { .. } => value,
-        ActionValue::Axis(v) => ActionValue::Axis(v.clamp(0.0, 1.0)),
-        ActionValue::Vector2([x, y]) => {
+        InputValue::None
+        | InputValue::Bool(_)
+        | InputValue::Quaternion(_)
+        | InputValue::Pose { .. }
+        | InputValue::Custom { .. } => value,
+        InputValue::Axis(v) => InputValue::Axis(v.clamp(0.0, 1.0)),
+        InputValue::Vector2([x, y]) => {
             let mag = (x * x + y * y).sqrt();
             if mag == 0.0 {
-                ActionValue::Vector2([0.0, 0.0])
+                InputValue::Vector2([0.0, 0.0])
             } else {
-                ActionValue::Vector2([x / mag, y / mag])
+                InputValue::Vector2([x / mag, y / mag])
             }
         }
-        ActionValue::Vector3([x, y, z]) => {
+        InputValue::Vector3([x, y, z]) => {
             let mag = (x * x + y * y + z * z).sqrt();
             if mag == 0.0 {
-                ActionValue::Vector3([0.0, 0.0, 0.0])
+                InputValue::Vector3([0.0, 0.0, 0.0])
             } else {
-                ActionValue::Vector3([x / mag, y / mag, z / mag])
+                InputValue::Vector3([x / mag, y / mag, z / mag])
             }
         }
     }
 }
 
-fn apply_invert(value: ActionValue) -> ActionValue {
+fn apply_invert(value: InputValue) -> InputValue {
     match value {
-        ActionValue::Axis(v) => ActionValue::Axis(-v),
+        InputValue::Axis(v) => InputValue::Axis(-v),
         _ => value,
     }
 }
 
-fn apply_invert_vector2(invert_x: bool, invert_y: bool, value: ActionValue) -> ActionValue {
+fn apply_invert_vector2(invert_x: bool, invert_y: bool, value: InputValue) -> InputValue {
     match value {
-        ActionValue::Vector2([x, y]) => {
+        InputValue::Vector2([x, y]) => {
             let x = if invert_x { -x } else { x };
             let y = if invert_y { -y } else { y };
-            ActionValue::Vector2([x, y])
+            InputValue::Vector2([x, y])
         }
         _ => value,
     }
 }
 
-fn apply_scale_vector2(sx: f32, sy: f32, value: ActionValue) -> ActionValue {
+fn apply_scale_vector2(sx: f32, sy: f32, value: InputValue) -> InputValue {
     match value {
-        ActionValue::Vector2([x, y]) => ActionValue::Vector2([x * sx, y * sy]),
+        InputValue::Vector2([x, y]) => InputValue::Vector2([x * sx, y * sy]),
         _ => value,
     }
 }

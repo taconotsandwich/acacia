@@ -4,11 +4,11 @@ use super::*;
 fn projection_matches_supported_tiled_orientations() {
     assert_eq!(
         projection_for_orientation(Orientation::Orthogonal).unwrap(),
-        Projection::Orthogonal
+        TilemapProjection::Orthogonal
     );
     assert_eq!(
         projection_for_orientation(Orientation::Isometric).unwrap(),
-        Projection::Isometric
+        TilemapProjection::Isometric
     );
 }
 

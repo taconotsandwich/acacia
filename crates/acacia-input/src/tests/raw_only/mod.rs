@@ -7,23 +7,23 @@
 //! would ship untested.
 
 use crate::plugin::InputResource;
-use crate::provider::{DeviceInfo, InputProvider, MockProvider, QueuedInputEvent, RawInputEvent};
+use crate::provider::{InputDeviceDescription, InputProvider, MockProvider, QueuedInputEvent, RawInputEvent};
 use crate::raw::TextInputEvent;
-use crate::types::ActionValue;
-use crate::{ControlId, ControlPathInterner, DeviceId};
+use crate::types::InputValue;
+use crate::{ControlId, ControlPathInterner, InputDeviceId};
 
 /// Emits one scripted batch of raw events on the first poll, then nothing.
 struct ScriptedProvider {
     batches: Vec<Vec<QueuedInputEvent>>,
-    devices: Vec<DeviceInfo>,
+    devices: Vec<InputDeviceDescription>,
 }
 
 impl ScriptedProvider {
     fn new(batches: Vec<Vec<QueuedInputEvent>>) -> Self {
         Self {
             batches,
-            devices: vec![DeviceInfo {
-                id: DeviceId(1),
+            devices: vec![InputDeviceDescription {
+                id: InputDeviceId(1),
                 layout: "Keyboard".into(),
                 name: "Scripted".to_string(),
                 platform_user: None,
@@ -46,20 +46,20 @@ impl InputProvider for ScriptedProvider {
         events.extend(self.batches.remove(0).into_iter().map(|event| event.intern(controls)));
     }
 
-    fn devices(&self) -> &[DeviceInfo] {
+    fn devices(&self) -> &[InputDeviceDescription] {
         &self.devices
     }
 
-    fn set_haptics(&mut self, _device_id: DeviceId, _low: f32, _high: f32, _duration_secs: f32) {}
+    fn set_haptics(&mut self, _device_id: InputDeviceId, _low: f32, _high: f32, _duration_secs: f32) {}
 
-    fn stop_haptics(&mut self, _device_id: DeviceId) {}
+    fn stop_haptics(&mut self, _device_id: InputDeviceId) {}
 }
 
 fn key_event(path: &str, down: bool) -> QueuedInputEvent {
     QueuedInputEvent {
-        device_id: DeviceId(1),
+        device_id: InputDeviceId(1),
         control_path: path.to_owned().into(),
-        value: ActionValue::Bool(down),
+        value: InputValue::Bool(down),
     }
 }
 
@@ -76,10 +76,13 @@ fn poll_tick_carries_a_provider_event_into_raw_state() {
     let space = ControlId(input.interner.intern("Keyboard/Space"));
     assert!(input.raw_state.keyboard.is_down(space));
     assert!(input.raw_state.keyboard.is_held(space));
-    assert_eq!(input.device_control_value(DeviceId(1), space), ActionValue::Bool(true));
+    assert_eq!(
+        input.device_control_value(InputDeviceId(1), space),
+        InputValue::Bool(true)
+    );
     assert_eq!(
         crate::raw_control::resolve_control_value("Keyboard/Space", &input.raw_state, &input.interner),
-        ActionValue::Bool(true)
+        InputValue::Bool(true)
     );
 }
 
@@ -187,8 +190,8 @@ fn input_plugin_without_gamepad_keeps_keyboard_mouse_and_touch_polling() {
     app.add_plugins(acacia_app::MinimalPlugins);
     app.add_plugin(crate::InputPlugin);
     let mut devices = MockProvider::with_keyboard_and_mouse().devices().to_vec();
-    devices.push(DeviceInfo {
-        id: DeviceId(2),
+    devices.push(InputDeviceDescription {
+        id: InputDeviceId(2),
         layout: "TouchScreen".into(),
         name: "Test touch".into(),
         platform_user: None,
@@ -196,16 +199,16 @@ fn input_plugin_without_gamepad_keeps_keyboard_mouse_and_touch_polling() {
     });
     let mut provider = MockProvider::with_devices(devices);
     for (path, value) in [
-        ("Keyboard/Space", ActionValue::Bool(true)),
-        ("Mouse/LeftButton", ActionValue::Bool(true)),
-        ("TouchScreen/Finger0/Position", ActionValue::Vector2([120.0, 240.0])),
-        ("TouchScreen/Finger0/Phase", ActionValue::Axis(1.0)),
+        ("Keyboard/Space", InputValue::Bool(true)),
+        ("Mouse/LeftButton", InputValue::Bool(true)),
+        ("TouchScreen/Finger0/Position", InputValue::Vector2([120.0, 240.0])),
+        ("TouchScreen/Finger0/Phase", InputValue::Axis(1.0)),
     ] {
         provider.enqueue(QueuedInputEvent {
             device_id: match path.split('/').next().unwrap() {
-                "Keyboard" => DeviceId(0),
-                "Mouse" => DeviceId(1),
-                "TouchScreen" => DeviceId(2),
+                "Keyboard" => InputDeviceId(0),
+                "Mouse" => InputDeviceId(1),
+                "TouchScreen" => InputDeviceId(2),
                 _ => unreachable!("fixture uses only the declared layouts"),
             },
             control_path: path.to_owned().into(),

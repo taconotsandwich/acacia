@@ -24,12 +24,12 @@ processors = ["ScaleByDeltaTime"]
     let action = input.action_maps.maps["Gameplay"].actions["Move"].action_id;
     for (delta, expected) in [(0.125, [1.0, 0.5]), (0.5, [4.0, 2.0]), (0.0, [0.0, 0.0])] {
         let mut provider = MockProvider::with_keyboard_and_mouse();
-        provider.enqueue(make_event("Mouse/Delta", ActionValue::Vector2([8.0, 4.0])));
+        provider.enqueue(make_event("Mouse/Delta", InputValue::Vector2([8.0, 4.0])));
         input.set_provider(Box::new(provider));
         input.poll_tick(delta).unwrap();
         assert_eq!(
             input.primary().intent_log.current_value(action),
-            ActionValue::Vector2(expected)
+            InputValue::Vector2(expected)
         );
     }
 }
@@ -60,9 +60,9 @@ processors = ["ScaleByDeltaTime"]
         })
         .unwrap();
     let mut provider = MockProvider::with_keyboard_and_mouse();
-    provider.enqueue(make_event("Mouse/Delta", ActionValue::Vector2([8.0, 4.0])));
-    provider.enqueue(make_event("Keyboard/Space", ActionValue::Bool(true)));
-    provider.enqueue(make_event("Keyboard/Space", ActionValue::Bool(false)));
+    provider.enqueue(make_event("Mouse/Delta", InputValue::Vector2([8.0, 4.0])));
+    provider.enqueue(make_event("Keyboard/Space", InputValue::Bool(true)));
+    provider.enqueue(make_event("Keyboard/Space", InputValue::Bool(false)));
     input.set_provider(Box::new(provider));
     input.poll_tick(0.125).unwrap();
     let performed = input
@@ -71,7 +71,7 @@ processors = ["ScaleByDeltaTime"]
         .iter()
         .find(|event| event.phase == ActionPhase::Performed)
         .unwrap();
-    assert_eq!(performed.value, ActionValue::Vector2([1.0, 0.5]));
+    assert_eq!(performed.value, InputValue::Vector2([1.0, 0.5]));
 }
 
 #[test]
@@ -98,13 +98,13 @@ processors = ["ScaleByDeltaTime"]
         })
         .unwrap();
     let mut provider = MockProvider::with_keyboard_and_mouse();
-    provider.enqueue(make_event("Mouse/Delta", ActionValue::Vector2([8.0, 4.0])));
+    provider.enqueue(make_event("Mouse/Delta", InputValue::Vector2([8.0, 4.0])));
     input.set_provider(Box::new(provider));
     input.poll_tick(0.125).unwrap();
     assert_eq!(input.primary().pending_action_events.len(), 1);
     assert_eq!(
         input.primary().pending_action_events[0].value,
-        ActionValue::Vector2([1.0, 0.5])
+        InputValue::Vector2([1.0, 0.5])
     );
 }
 
@@ -137,17 +137,17 @@ processors = ["ScaleByDeltaTime"]
         .accessibility
         .set_mode(action, crate::AccessibilityMode::Toggle);
     let mut provider = MockProvider::with_keyboard_and_mouse();
-    provider.enqueue(make_event("Mouse/Delta", ActionValue::Vector2([8.0, 4.0])));
+    provider.enqueue(make_event("Mouse/Delta", InputValue::Vector2([8.0, 4.0])));
     input.set_provider(Box::new(provider));
     input.poll_tick(0.125).unwrap();
     assert_eq!(
         input.primary().intent_log.current_value(action),
-        ActionValue::Vector2([1.0, 0.5])
+        InputValue::Vector2([1.0, 0.5])
     );
     input.poll_tick(0.5).unwrap();
     assert_eq!(
         input.primary().intent_log.current_value(action),
-        ActionValue::Vector2([1.0, 0.5])
+        InputValue::Vector2([1.0, 0.5])
     );
     assert!(input.primary().intent_log.is_pressed(action));
 }

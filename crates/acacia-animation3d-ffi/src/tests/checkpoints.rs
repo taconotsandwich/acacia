@@ -95,7 +95,7 @@ fn capture_and_restore_run_at_update_boundaries_and_keep_primary_assets_pinned()
         StatusCode::Ok
     );
     assert_eq!(skeleton.ref_count(), 3);
-    let saved = AnimationSnapshot::capture(&app.world, entity)
+    let saved = AnimationCheckpoint::capture(&app.world, entity)
         .unwrap()
         .to_bytes()
         .unwrap();
@@ -119,7 +119,7 @@ fn capture_and_restore_run_at_update_boundaries_and_keep_primary_assets_pinned()
     );
     restore_pending(&mut app.world);
     assert_eq!(
-        AnimationSnapshot::capture(&app.world, entity)
+        AnimationCheckpoint::capture(&app.world, entity)
             .unwrap()
             .to_bytes()
             .unwrap(),

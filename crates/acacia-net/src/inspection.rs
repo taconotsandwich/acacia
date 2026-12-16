@@ -6,7 +6,7 @@ use acacia_inspection::{InspectionProvider, InspectionRecord, identity};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use crate::core::net::{NetStats, NetworkSession, SessionRole, SessionState};
+use crate::core::net::{NetSession, NetStats, SessionRole, SessionState};
 
 /// Inspection domain registered for networking runtime statistics.
 pub const NET_INSPECTION_DOMAIN: &str = "acacia.net";
@@ -191,7 +191,7 @@ impl InspectionProvider for NetInspectionProvider {
         _query: &[u8],
     ) -> Result<Vec<InspectionRecord>, acacia_inspection::InspectionProviderError> {
         let mut snapshot = NetInspection::default();
-        if let Some(session) = world.get_resource::<NetworkSession>() {
+        if let Some(session) = world.get_resource::<NetSession>() {
             let status = session.status();
             snapshot.has_session = true;
             snapshot.session_role = status.role.into();

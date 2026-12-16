@@ -74,7 +74,7 @@ public static class NetworkActorProbe
         try
         {
             ScriptThread.MarkCurrent();
-            if (!Network.TryGetTime(ClientId.None, out NetworkTime time)) return 1;
+            if (!Network.TryGetTime(ConnectionId.None, out NetworkTime time)) return 1;
             return time.ServerTick == tick && time.ServerElapsed == elapsed
                 && time.FixedDeltaTime > 0 && time.RoundTripTime == 0
                 && time.SampleAge == 0 && time.EstimatedServerElapsed == elapsed ? 0 : 2;

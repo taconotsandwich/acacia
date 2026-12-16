@@ -28,13 +28,13 @@ fn empty_constructor_fills_with_empty_cells() {
 #[test]
 fn empty_constructor_defaults_to_orthogonal_projection() {
     let m = tilemap(rect(0, 0, 2, 2));
-    assert_eq!(m.projection(), Projection::Orthogonal);
+    assert_eq!(m.projection(), TilemapProjection::Orthogonal);
 }
 
 #[test]
 fn with_projection_overrides_default() {
-    let m = tilemap(rect(0, 0, 2, 2)).with_projection(Projection::Isometric);
-    assert_eq!(m.projection(), Projection::Isometric);
+    let m = tilemap(rect(0, 0, 2, 2)).with_projection(TilemapProjection::Isometric);
+    assert_eq!(m.projection(), TilemapProjection::Isometric);
 }
 
 #[test]
@@ -295,7 +295,7 @@ fn iso_local_to_grid_inverts_iso_grid_to_local() {
 #[test]
 fn cell_centre_round_trips_through_cell_from_local() {
     let tws = Vec2::new(0.16, 0.08);
-    for projection in [Projection::Orthogonal, Projection::Isometric] {
+    for projection in [TilemapProjection::Orthogonal, TilemapProjection::Isometric] {
         for cell in [
             IVec2::new(0, 0),
             IVec2::new(7, 3),
@@ -313,9 +313,9 @@ fn cell_centre_round_trips_through_cell_from_local() {
 #[test]
 fn orthogonal_cell_centre_offsets_from_min_corner_origin() {
     let tws = Vec2::new(1.0, 0.5);
-    let c = Projection::Orthogonal.cell_centre_local(IVec2::new(0, 0), tws);
+    let c = TilemapProjection::Orthogonal.cell_centre_local(IVec2::new(0, 0), tws);
     assert!((c - Vec2::new(0.5, 0.25)).abs().max_element() < 1e-6);
-    let c = Projection::Orthogonal.cell_centre_local(IVec2::new(2, 1), tws);
+    let c = TilemapProjection::Orthogonal.cell_centre_local(IVec2::new(2, 1), tws);
     assert!((c - Vec2::new(2.5, 0.75)).abs().max_element() < 1e-6);
 }
 
@@ -331,7 +331,7 @@ fn isometric_cell_centre_matches_renderer_formula() {
         (IVec2::new(2, 1), Vec2::new(0.5, -0.75)),
     ];
     for (cell, expected) in cases {
-        let c = Projection::Isometric.cell_centre_local(cell, tws);
+        let c = TilemapProjection::Isometric.cell_centre_local(cell, tws);
         assert!(
             (c - expected).abs().max_element() < 1e-6,
             "iso centre for {cell:?} = {c:?}, expected {expected:?}"
@@ -344,17 +344,17 @@ fn orthogonal_cells_own_their_min_edges() {
     let tws = Vec2::new(1.0, 1.0);
     // A point exactly on cell (1, 1)'s min corner belongs to (1, 1).
     assert_eq!(
-        Projection::Orthogonal.cell_from_local(Vec2::new(1.0, 1.0), tws),
+        TilemapProjection::Orthogonal.cell_from_local(Vec2::new(1.0, 1.0), tws),
         IVec2::new(1, 1)
     );
     // Just below it belongs to (0, 0).
     assert_eq!(
-        Projection::Orthogonal.cell_from_local(Vec2::new(0.999, 0.999), tws),
+        TilemapProjection::Orthogonal.cell_from_local(Vec2::new(0.999, 0.999), tws),
         IVec2::new(0, 0)
     );
     // Negative side: (-0.001, -0.001) is inside cell (-1, -1).
     assert_eq!(
-        Projection::Orthogonal.cell_from_local(Vec2::new(-0.001, -0.001), tws),
+        TilemapProjection::Orthogonal.cell_from_local(Vec2::new(-0.001, -0.001), tws),
         IVec2::new(-1, -1)
     );
 }
@@ -364,10 +364,13 @@ fn isometric_cell_from_local_picks_the_containing_diamond() {
     let tws = Vec2::new(1.0, 0.5);
     // Slightly inside cell (1, 0)'s diamond, off-centre toward (0, 0).
     let near_edge = iso_grid_to_local(Vec2::new(0.6, 0.0), tws);
-    assert_eq!(Projection::Isometric.cell_from_local(near_edge, tws), IVec2::new(1, 0));
+    assert_eq!(
+        TilemapProjection::Isometric.cell_from_local(near_edge, tws),
+        IVec2::new(1, 0)
+    );
     let near_origin = iso_grid_to_local(Vec2::new(0.4, 0.0), tws);
     assert_eq!(
-        Projection::Isometric.cell_from_local(near_origin, tws),
+        TilemapProjection::Isometric.cell_from_local(near_origin, tws),
         IVec2::new(0, 0)
     );
 }

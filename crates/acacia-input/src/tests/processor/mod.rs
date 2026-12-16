@@ -3,15 +3,15 @@ use super::*;
 #[test]
 fn deadzone_axis_below_threshold_returns_zero() {
     let p = Processor::Deadzone(0.2);
-    assert_eq!(p.apply(ActionValue::Axis(0.1), 0.125), ActionValue::Axis(0.0));
-    assert_eq!(p.apply(ActionValue::Axis(-0.1), 0.125), ActionValue::Axis(0.0));
+    assert_eq!(p.apply(InputValue::Axis(0.1), 0.125), InputValue::Axis(0.0));
+    assert_eq!(p.apply(InputValue::Axis(-0.1), 0.125), InputValue::Axis(0.0));
 }
 
 #[test]
 fn deadzone_axis_above_threshold_remaps() {
     let p = Processor::Deadzone(0.2);
-    let result = p.apply(ActionValue::Axis(0.6), 0.125);
-    if let ActionValue::Axis(v) = result {
+    let result = p.apply(InputValue::Axis(0.6), 0.125);
+    if let InputValue::Axis(v) = result {
         let expected = (0.6_f32 - 0.2) / (1.0 - 0.2);
         assert!((v - expected).abs() < 1e-6, "got {v}, expected {expected}");
     } else {
@@ -22,8 +22,8 @@ fn deadzone_axis_above_threshold_remaps() {
 #[test]
 fn deadzone_axis_negative_above_threshold_remaps() {
     let p = Processor::Deadzone(0.2);
-    let result = p.apply(ActionValue::Axis(-0.6), 0.125);
-    if let ActionValue::Axis(v) = result {
+    let result = p.apply(InputValue::Axis(-0.6), 0.125);
+    if let InputValue::Axis(v) = result {
         let expected = -(0.6_f32 - 0.2) / (1.0 - 0.2);
         assert!((v - expected).abs() < 1e-6, "got {v}, expected {expected}");
     } else {
@@ -34,8 +34,8 @@ fn deadzone_axis_negative_above_threshold_remaps() {
 #[test]
 fn deadzone_vector2_below_threshold_returns_zero() {
     let p = Processor::Deadzone(0.3);
-    let result = p.apply(ActionValue::Vector2([0.1, 0.1]), 0.125);
-    if let ActionValue::Vector2([x, y]) = result {
+    let result = p.apply(InputValue::Vector2([0.1, 0.1]), 0.125);
+    if let InputValue::Vector2([x, y]) = result {
         assert!((x).abs() < 1e-6);
         assert!((y).abs() < 1e-6);
     } else {
@@ -46,8 +46,8 @@ fn deadzone_vector2_below_threshold_returns_zero() {
 #[test]
 fn deadzone_vector2_above_threshold_scales_radially() {
     let p = Processor::Deadzone(0.2);
-    let result = p.apply(ActionValue::Vector2([0.6, 0.0]), 0.125);
-    if let ActionValue::Vector2([x, y]) = result {
+    let result = p.apply(InputValue::Vector2([0.6, 0.0]), 0.125);
+    if let InputValue::Vector2([x, y]) = result {
         let mag = x * x + y * y;
         assert!(mag > 0.0);
         assert!((y).abs() < 1e-6);
@@ -59,56 +59,56 @@ fn deadzone_vector2_above_threshold_scales_radially() {
 #[test]
 fn deadzone_bool_passes_through() {
     let p = Processor::Deadzone(0.5);
-    assert_eq!(p.apply(ActionValue::Bool(true), 0.125), ActionValue::Bool(true));
-    assert_eq!(p.apply(ActionValue::Bool(false), 0.125), ActionValue::Bool(false));
+    assert_eq!(p.apply(InputValue::Bool(true), 0.125), InputValue::Bool(true));
+    assert_eq!(p.apply(InputValue::Bool(false), 0.125), InputValue::Bool(false));
 }
 
 #[test]
 fn scale_axis() {
     let p = Processor::Scale(2.0);
-    assert_eq!(p.apply(ActionValue::Axis(0.5), 0.125), ActionValue::Axis(1.0));
+    assert_eq!(p.apply(InputValue::Axis(0.5), 0.125), InputValue::Axis(1.0));
 }
 
 #[test]
 fn scale_vector2() {
     let p = Processor::Scale(3.0);
     assert_eq!(
-        p.apply(ActionValue::Vector2([1.0, 2.0]), 0.125),
-        ActionValue::Vector2([3.0, 6.0])
+        p.apply(InputValue::Vector2([1.0, 2.0]), 0.125),
+        InputValue::Vector2([3.0, 6.0])
     );
 }
 
 #[test]
 fn scale_bool_passes_through() {
     let p = Processor::Scale(10.0);
-    assert_eq!(p.apply(ActionValue::Bool(true), 0.125), ActionValue::Bool(true));
+    assert_eq!(p.apply(InputValue::Bool(true), 0.125), InputValue::Bool(true));
 }
 
 #[test]
 fn clamp_axis_within_range_unchanged() {
     let p = Processor::Clamp(1.0);
-    assert_eq!(p.apply(ActionValue::Axis(0.5), 0.125), ActionValue::Axis(0.5));
+    assert_eq!(p.apply(InputValue::Axis(0.5), 0.125), InputValue::Axis(0.5));
 }
 
 #[test]
 fn clamp_axis_above_max_clamped() {
     let p = Processor::Clamp(1.0);
-    assert_eq!(p.apply(ActionValue::Axis(2.0), 0.125), ActionValue::Axis(1.0));
-    assert_eq!(p.apply(ActionValue::Axis(-2.0), 0.125), ActionValue::Axis(-1.0));
+    assert_eq!(p.apply(InputValue::Axis(2.0), 0.125), InputValue::Axis(1.0));
+    assert_eq!(p.apply(InputValue::Axis(-2.0), 0.125), InputValue::Axis(-1.0));
 }
 
 #[test]
 fn clamp_vector2_within_range_unchanged() {
     let p = Processor::Clamp(2.0);
-    let result = p.apply(ActionValue::Vector2([1.0, 1.0]), 0.125);
-    assert_eq!(result, ActionValue::Vector2([1.0, 1.0]));
+    let result = p.apply(InputValue::Vector2([1.0, 1.0]), 0.125);
+    assert_eq!(result, InputValue::Vector2([1.0, 1.0]));
 }
 
 #[test]
 fn clamp_vector2_magnitude_exceeds_max() {
     let p = Processor::Clamp(1.0);
-    let result = p.apply(ActionValue::Vector2([3.0, 4.0]), 0.125);
-    if let ActionValue::Vector2([x, y]) = result {
+    let result = p.apply(InputValue::Vector2([3.0, 4.0]), 0.125);
+    if let InputValue::Vector2([x, y]) = result {
         let mag = (x * x + y * y).sqrt();
         assert!((mag - 1.0).abs() < 1e-6, "magnitude was {mag}");
     } else {
@@ -119,47 +119,41 @@ fn clamp_vector2_magnitude_exceeds_max() {
 #[test]
 fn threshold_axis_converts_to_bool() {
     let p = Processor::Threshold(0.5);
-    assert_eq!(p.apply(ActionValue::Axis(0.6), 0.125), ActionValue::Bool(true));
-    assert_eq!(p.apply(ActionValue::Axis(0.4), 0.125), ActionValue::Bool(false));
-    assert_eq!(p.apply(ActionValue::Axis(0.5), 0.125), ActionValue::Bool(true));
-    assert_eq!(p.apply(ActionValue::Axis(-0.6), 0.125), ActionValue::Bool(true));
+    assert_eq!(p.apply(InputValue::Axis(0.6), 0.125), InputValue::Bool(true));
+    assert_eq!(p.apply(InputValue::Axis(0.4), 0.125), InputValue::Bool(false));
+    assert_eq!(p.apply(InputValue::Axis(0.5), 0.125), InputValue::Bool(true));
+    assert_eq!(p.apply(InputValue::Axis(-0.6), 0.125), InputValue::Bool(true));
 }
 
 #[test]
 fn threshold_vector2_converts_to_bool() {
     let p = Processor::Threshold(0.5);
-    assert_eq!(
-        p.apply(ActionValue::Vector2([0.4, 0.0]), 0.125),
-        ActionValue::Bool(false)
-    );
-    assert_eq!(
-        p.apply(ActionValue::Vector2([0.6, 0.0]), 0.125),
-        ActionValue::Bool(true)
-    );
+    assert_eq!(p.apply(InputValue::Vector2([0.4, 0.0]), 0.125), InputValue::Bool(false));
+    assert_eq!(p.apply(InputValue::Vector2([0.6, 0.0]), 0.125), InputValue::Bool(true));
 }
 
 #[test]
 fn threshold_bool_passes_through() {
     let p = Processor::Threshold(0.5);
-    assert_eq!(p.apply(ActionValue::Bool(true), 0.125), ActionValue::Bool(true));
+    assert_eq!(p.apply(InputValue::Bool(true), 0.125), InputValue::Bool(true));
 }
 
 #[test]
 fn curve_below_first_point_returns_first_y() {
     let p = Processor::Curve(vec![[0.0, 0.0], [0.5, 0.25], [1.0, 1.0]]);
-    assert_eq!(p.apply(ActionValue::Axis(-1.0), 0.125), ActionValue::Axis(0.0));
+    assert_eq!(p.apply(InputValue::Axis(-1.0), 0.125), InputValue::Axis(0.0));
 }
 
 #[test]
 fn curve_above_last_point_returns_last_y() {
     let p = Processor::Curve(vec![[0.0, 0.0], [0.5, 0.25], [1.0, 1.0]]);
-    assert_eq!(p.apply(ActionValue::Axis(2.0), 0.125), ActionValue::Axis(1.0));
+    assert_eq!(p.apply(InputValue::Axis(2.0), 0.125), InputValue::Axis(1.0));
 }
 
 #[test]
 fn curve_interpolates_between_points() {
     let p = Processor::Curve(vec![[0.0, 0.0], [1.0, 2.0]]);
-    if let ActionValue::Axis(v) = p.apply(ActionValue::Axis(0.5), 0.125) {
+    if let InputValue::Axis(v) = p.apply(InputValue::Axis(0.5), 0.125) {
         assert!((v - 1.0).abs() < 1e-6, "got {v}");
     } else {
         panic!("expected Axis variant");
@@ -169,24 +163,24 @@ fn curve_interpolates_between_points() {
 #[test]
 fn curve_bool_and_vector2_pass_through() {
     let p = Processor::Curve(vec![[0.0, 0.0], [1.0, 1.0]]);
-    assert_eq!(p.apply(ActionValue::Bool(true), 0.125), ActionValue::Bool(true));
+    assert_eq!(p.apply(InputValue::Bool(true), 0.125), InputValue::Bool(true));
     assert_eq!(
-        p.apply(ActionValue::Vector2([0.5, 0.5]), 0.125),
-        ActionValue::Vector2([0.5, 0.5])
+        p.apply(InputValue::Vector2([0.5, 0.5]), 0.125),
+        InputValue::Vector2([0.5, 0.5])
     );
 }
 
 #[test]
 fn apply_chain_applies_in_order() {
     let processors = vec![Processor::Scale(2.0), Processor::Clamp(1.0)];
-    let result = apply_chain(&processors, ActionValue::Axis(0.8), 0.125);
-    assert_eq!(result, ActionValue::Axis(1.0));
+    let result = apply_chain(&processors, InputValue::Axis(0.8), 0.125);
+    assert_eq!(result, InputValue::Axis(1.0));
 }
 
 #[test]
 fn apply_chain_empty_is_identity() {
-    let result = apply_chain(&[], ActionValue::Axis(0.7), 0.125);
-    assert_eq!(result, ActionValue::Axis(0.7));
+    let result = apply_chain(&[], InputValue::Axis(0.7), 0.125);
+    assert_eq!(result, InputValue::Axis(0.7));
 }
 
 #[test]
@@ -236,15 +230,15 @@ fn parse_invalid_parameter_returns_error() {
 #[test]
 fn stick_deadzone_vector2_below_min_returns_zero() {
     let p = Processor::StickDeadzone { min: 0.15, max: 0.95 };
-    let result = p.apply(ActionValue::Vector2([0.1, 0.0]), 0.125);
-    assert_eq!(result, ActionValue::Vector2([0.0, 0.0]));
+    let result = p.apply(InputValue::Vector2([0.1, 0.0]), 0.125);
+    assert_eq!(result, InputValue::Vector2([0.0, 0.0]));
 }
 
 #[test]
 fn stick_deadzone_vector2_above_max_normalizes() {
     let p = Processor::StickDeadzone { min: 0.15, max: 0.95 };
-    let result = p.apply(ActionValue::Vector2([1.0, 0.0]), 0.125);
-    if let ActionValue::Vector2([x, y]) = result {
+    let result = p.apply(InputValue::Vector2([1.0, 0.0]), 0.125);
+    if let InputValue::Vector2([x, y]) = result {
         let mag = (x * x + y * y).sqrt();
         assert!((mag - 1.0).abs() < 1e-6, "expected unit length, got {mag}");
     } else {
@@ -255,8 +249,8 @@ fn stick_deadzone_vector2_above_max_normalizes() {
 #[test]
 fn stick_deadzone_vector2_in_range_remaps() {
     let p = Processor::StickDeadzone { min: 0.2, max: 1.0 };
-    let result = p.apply(ActionValue::Vector2([0.6, 0.0]), 0.125);
-    if let ActionValue::Vector2([x, y]) = result {
+    let result = p.apply(InputValue::Vector2([0.6, 0.0]), 0.125);
+    if let InputValue::Vector2([x, y]) = result {
         let expected_mag = (0.6 - 0.2) / (1.0 - 0.2);
         assert!((x - expected_mag).abs() < 1e-6, "got x={x}, expected {expected_mag}");
         assert!(y.abs() < 1e-6);
@@ -268,21 +262,21 @@ fn stick_deadzone_vector2_in_range_remaps() {
 #[test]
 fn stick_deadzone_axis_below_min_returns_zero() {
     let p = Processor::StickDeadzone { min: 0.15, max: 0.95 };
-    assert_eq!(p.apply(ActionValue::Axis(0.1), 0.125), ActionValue::Axis(0.0));
+    assert_eq!(p.apply(InputValue::Axis(0.1), 0.125), InputValue::Axis(0.0));
 }
 
 #[test]
 fn stick_deadzone_axis_above_max_clamps_to_sign() {
     let p = Processor::StickDeadzone { min: 0.15, max: 0.95 };
-    assert_eq!(p.apply(ActionValue::Axis(1.0), 0.125), ActionValue::Axis(1.0));
-    assert_eq!(p.apply(ActionValue::Axis(-1.0), 0.125), ActionValue::Axis(-1.0));
+    assert_eq!(p.apply(InputValue::Axis(1.0), 0.125), InputValue::Axis(1.0));
+    assert_eq!(p.apply(InputValue::Axis(-1.0), 0.125), InputValue::Axis(-1.0));
 }
 
 #[test]
 fn stick_deadzone_axis_in_range_remaps() {
     let p = Processor::StickDeadzone { min: 0.2, max: 1.0 };
-    let result = p.apply(ActionValue::Axis(0.6), 0.125);
-    if let ActionValue::Axis(v) = result {
+    let result = p.apply(InputValue::Axis(0.6), 0.125);
+    if let InputValue::Axis(v) = result {
         let expected = (0.6 - 0.2) / (1.0 - 0.2);
         assert!((v - expected).abs() < 1e-6, "got {v}, expected {expected}");
     } else {
@@ -293,8 +287,8 @@ fn stick_deadzone_axis_in_range_remaps() {
 #[test]
 fn stick_deadzone_bool_passes_through() {
     let p = Processor::StickDeadzone { min: 0.15, max: 0.95 };
-    assert_eq!(p.apply(ActionValue::Bool(true), 0.125), ActionValue::Bool(true));
-    assert_eq!(p.apply(ActionValue::Bool(false), 0.125), ActionValue::Bool(false));
+    assert_eq!(p.apply(InputValue::Bool(true), 0.125), InputValue::Bool(true));
+    assert_eq!(p.apply(InputValue::Bool(false), 0.125), InputValue::Bool(false));
 }
 
 // --- Normalize tests ---
@@ -302,8 +296,8 @@ fn stick_deadzone_bool_passes_through() {
 #[test]
 fn normalize_vector2_normalizes_to_unit() {
     let p = Processor::Normalize;
-    let result = p.apply(ActionValue::Vector2([3.0, 4.0]), 0.125);
-    if let ActionValue::Vector2([x, y]) = result {
+    let result = p.apply(InputValue::Vector2([3.0, 4.0]), 0.125);
+    if let InputValue::Vector2([x, y]) = result {
         let mag = (x * x + y * y).sqrt();
         assert!((mag - 1.0).abs() < 1e-6, "expected unit length, got {mag}");
         assert!((x - 0.6).abs() < 1e-6, "expected x=0.6, got {x}");
@@ -317,24 +311,24 @@ fn normalize_vector2_normalizes_to_unit() {
 fn normalize_vector2_zero_passes_through() {
     let p = Processor::Normalize;
     assert_eq!(
-        p.apply(ActionValue::Vector2([0.0, 0.0]), 0.125),
-        ActionValue::Vector2([0.0, 0.0])
+        p.apply(InputValue::Vector2([0.0, 0.0]), 0.125),
+        InputValue::Vector2([0.0, 0.0])
     );
 }
 
 #[test]
 fn normalize_axis_clamps_to_zero_one() {
     let p = Processor::Normalize;
-    assert_eq!(p.apply(ActionValue::Axis(0.5), 0.125), ActionValue::Axis(0.5));
-    assert_eq!(p.apply(ActionValue::Axis(2.0), 0.125), ActionValue::Axis(1.0));
-    assert_eq!(p.apply(ActionValue::Axis(-0.5), 0.125), ActionValue::Axis(0.0));
+    assert_eq!(p.apply(InputValue::Axis(0.5), 0.125), InputValue::Axis(0.5));
+    assert_eq!(p.apply(InputValue::Axis(2.0), 0.125), InputValue::Axis(1.0));
+    assert_eq!(p.apply(InputValue::Axis(-0.5), 0.125), InputValue::Axis(0.0));
 }
 
 #[test]
 fn normalize_bool_passes_through() {
     let p = Processor::Normalize;
-    assert_eq!(p.apply(ActionValue::Bool(true), 0.125), ActionValue::Bool(true));
-    assert_eq!(p.apply(ActionValue::Bool(false), 0.125), ActionValue::Bool(false));
+    assert_eq!(p.apply(InputValue::Bool(true), 0.125), InputValue::Bool(true));
+    assert_eq!(p.apply(InputValue::Bool(false), 0.125), InputValue::Bool(false));
 }
 
 // --- Invert tests ---
@@ -342,23 +336,23 @@ fn normalize_bool_passes_through() {
 #[test]
 fn invert_axis_negates() {
     let p = Processor::Invert;
-    assert_eq!(p.apply(ActionValue::Axis(0.5), 0.125), ActionValue::Axis(-0.5));
-    assert_eq!(p.apply(ActionValue::Axis(-1.0), 0.125), ActionValue::Axis(1.0));
-    assert_eq!(p.apply(ActionValue::Axis(0.0), 0.125), ActionValue::Axis(-0.0));
+    assert_eq!(p.apply(InputValue::Axis(0.5), 0.125), InputValue::Axis(-0.5));
+    assert_eq!(p.apply(InputValue::Axis(-1.0), 0.125), InputValue::Axis(1.0));
+    assert_eq!(p.apply(InputValue::Axis(0.0), 0.125), InputValue::Axis(-0.0));
 }
 
 #[test]
 fn invert_bool_passes_through() {
     let p = Processor::Invert;
-    assert_eq!(p.apply(ActionValue::Bool(true), 0.125), ActionValue::Bool(true));
+    assert_eq!(p.apply(InputValue::Bool(true), 0.125), InputValue::Bool(true));
 }
 
 #[test]
 fn invert_vector2_passes_through() {
     let p = Processor::Invert;
     assert_eq!(
-        p.apply(ActionValue::Vector2([1.0, 2.0]), 0.125),
-        ActionValue::Vector2([1.0, 2.0])
+        p.apply(InputValue::Vector2([1.0, 2.0]), 0.125),
+        InputValue::Vector2([1.0, 2.0])
     );
 }
 
@@ -371,8 +365,8 @@ fn invert_vector2_both_axes() {
         invert_y: true,
     };
     assert_eq!(
-        p.apply(ActionValue::Vector2([1.0, 2.0]), 0.125),
-        ActionValue::Vector2([-1.0, -2.0])
+        p.apply(InputValue::Vector2([1.0, 2.0]), 0.125),
+        InputValue::Vector2([-1.0, -2.0])
     );
 }
 
@@ -383,8 +377,8 @@ fn invert_vector2_x_only() {
         invert_y: false,
     };
     assert_eq!(
-        p.apply(ActionValue::Vector2([1.0, 2.0]), 0.125),
-        ActionValue::Vector2([-1.0, 2.0])
+        p.apply(InputValue::Vector2([1.0, 2.0]), 0.125),
+        InputValue::Vector2([-1.0, 2.0])
     );
 }
 
@@ -395,8 +389,8 @@ fn invert_vector2_y_only() {
         invert_y: true,
     };
     assert_eq!(
-        p.apply(ActionValue::Vector2([1.0, 2.0]), 0.125),
-        ActionValue::Vector2([1.0, -2.0])
+        p.apply(InputValue::Vector2([1.0, 2.0]), 0.125),
+        InputValue::Vector2([1.0, -2.0])
     );
 }
 
@@ -407,8 +401,8 @@ fn invert_vector2_neither_axis() {
         invert_y: false,
     };
     assert_eq!(
-        p.apply(ActionValue::Vector2([1.0, 2.0]), 0.125),
-        ActionValue::Vector2([1.0, 2.0])
+        p.apply(InputValue::Vector2([1.0, 2.0]), 0.125),
+        InputValue::Vector2([1.0, 2.0])
     );
 }
 
@@ -418,7 +412,7 @@ fn invert_vector2_bool_passes_through() {
         invert_x: true,
         invert_y: true,
     };
-    assert_eq!(p.apply(ActionValue::Bool(true), 0.125), ActionValue::Bool(true));
+    assert_eq!(p.apply(InputValue::Bool(true), 0.125), InputValue::Bool(true));
 }
 
 #[test]
@@ -427,7 +421,7 @@ fn invert_vector2_axis_passes_through() {
         invert_x: true,
         invert_y: true,
     };
-    assert_eq!(p.apply(ActionValue::Axis(0.5), 0.125), ActionValue::Axis(0.5));
+    assert_eq!(p.apply(InputValue::Axis(0.5), 0.125), InputValue::Axis(0.5));
 }
 
 // --- ScaleVector2 tests ---
@@ -436,8 +430,8 @@ fn invert_vector2_axis_passes_through() {
 fn scale_vector2_per_axis() {
     let p = Processor::ScaleVector2 { x: 2.0, y: 3.0 };
     assert_eq!(
-        p.apply(ActionValue::Vector2([1.0, 2.0]), 0.125),
-        ActionValue::Vector2([2.0, 6.0])
+        p.apply(InputValue::Vector2([1.0, 2.0]), 0.125),
+        InputValue::Vector2([2.0, 6.0])
     );
 }
 
@@ -445,21 +439,21 @@ fn scale_vector2_per_axis() {
 fn scale_vector2_zero_factors() {
     let p = Processor::ScaleVector2 { x: 0.0, y: 0.0 };
     assert_eq!(
-        p.apply(ActionValue::Vector2([5.0, 10.0]), 0.125),
-        ActionValue::Vector2([0.0, 0.0])
+        p.apply(InputValue::Vector2([5.0, 10.0]), 0.125),
+        InputValue::Vector2([0.0, 0.0])
     );
 }
 
 #[test]
 fn scale_vector2_bool_passes_through() {
     let p = Processor::ScaleVector2 { x: 2.0, y: 3.0 };
-    assert_eq!(p.apply(ActionValue::Bool(true), 0.125), ActionValue::Bool(true));
+    assert_eq!(p.apply(InputValue::Bool(true), 0.125), InputValue::Bool(true));
 }
 
 #[test]
 fn scale_vector2_axis_passes_through() {
     let p = Processor::ScaleVector2 { x: 2.0, y: 3.0 };
-    assert_eq!(p.apply(ActionValue::Axis(0.5), 0.125), ActionValue::Axis(0.5));
+    assert_eq!(p.apply(InputValue::Axis(0.5), 0.125), InputValue::Axis(0.5));
 }
 
 include!("parse_variants.rs");
@@ -467,8 +461,8 @@ include!("parse_variants.rs");
 #[test]
 fn deadzone_remaps_three_dimensional_magnitude() {
     assert_eq!(
-        Processor::Deadzone(0.5).apply(ActionValue::Vector3([0.0, 0.0, 0.75]), 0.125),
-        ActionValue::Vector3([0.0, 0.0, 0.5]),
+        Processor::Deadzone(0.5).apply(InputValue::Vector3([0.0, 0.0, 0.75]), 0.125),
+        InputValue::Vector3([0.0, 0.0, 0.5]),
     );
 }
 
@@ -476,13 +470,13 @@ fn deadzone_remaps_three_dimensional_magnitude() {
 fn threshold_uses_the_length_of_each_vector_axis() {
     for value in [[0.75, 0.0, 0.0], [0.0, 0.75, 0.0], [0.0, 0.0, 0.75]] {
         assert_eq!(
-            Processor::Threshold(0.5).apply(ActionValue::Vector3(value), 0.125),
-            ActionValue::Bool(true),
+            Processor::Threshold(0.5).apply(InputValue::Vector3(value), 0.125),
+            InputValue::Bool(true),
         );
     }
     assert_eq!(
-        Processor::Threshold(0.5).apply(ActionValue::Vector3([0.25, 0.0, 0.0]), 0.125),
-        ActionValue::Bool(false),
+        Processor::Threshold(0.5).apply(InputValue::Vector3([0.25, 0.0, 0.0]), 0.125),
+        InputValue::Bool(false),
     );
 }
 
@@ -494,8 +488,8 @@ fn normalize_three_dimensional_vector_divides_by_magnitude() {
         let mut normalized = [0.0; 3];
         normalized[axis] = 1.0;
         assert_eq!(
-            Processor::Normalize.apply(ActionValue::Vector3(value), 0.125),
-            ActionValue::Vector3(normalized),
+            Processor::Normalize.apply(InputValue::Vector3(value), 0.125),
+            InputValue::Vector3(normalized),
         );
     }
 }

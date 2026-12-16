@@ -34,7 +34,7 @@ use bytemuck::{Pod, Zeroable};
 use glam::Vec2;
 
 use crate::sort::encode_tilemap_sort_key;
-use crate::tilemap::{Projection, Tilemap2D};
+use crate::tilemap::{Tilemap2D, TilemapProjection};
 use crate::tileset::Tileset2D;
 use crate::visible_range::{TileRange, visible_tile_range, visible_tile_range_iso};
 
@@ -61,8 +61,8 @@ pub struct TilemapInfo {
     /// `tileset.tiles.len()` so the shader can range-check `tile_id` before
     /// indexing; tiles >= this value render as empty.
     pub tile_uv_count: u32,
-    /// Projection mode: `0 = Orthogonal`, `1 = Isometric`. Matches
-    /// [`Projection`] (cast via `as u32`). The shader branches on this to
+    /// TilemapProjection mode: `0 = Orthogonal`, `1 = Isometric`. Matches
+    /// [`TilemapProjection`] (cast via `as u32`). The shader branches on this to
     /// pick the draw order and the world-placement formula.
     pub projection_kind: u32,
     /// Row stride of the resident cell grid: the width of the tilemap's
@@ -493,8 +493,8 @@ fn tilemap_visible_range_with_overhang(
     let origin = cell_bounds_origin(tilemap, world_origin, tile_world_size);
     let grid_size = tilemap.cell_bounds().size().as_uvec2();
     match tilemap.projection() {
-        Projection::Orthogonal => visible_tile_range(origin, tile_world_size, grid_size, cull_viewport),
-        Projection::Isometric => visible_tile_range_iso(origin, tile_world_size, grid_size, cull_viewport),
+        TilemapProjection::Orthogonal => visible_tile_range(origin, tile_world_size, grid_size, cull_viewport),
+        TilemapProjection::Isometric => visible_tile_range_iso(origin, tile_world_size, grid_size, cull_viewport),
     }
 }
 

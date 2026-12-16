@@ -8,11 +8,11 @@ use std::alloc::{GlobalAlloc, Layout, System};
 use std::cell::Cell;
 use std::thread::LocalKey;
 
-use acacia_input::control_path::{ControlId, ControlPathInterner, DeviceId};
+use acacia_input::control_path::{ControlId, ControlPathInterner, InputDeviceId};
 use acacia_input::plugin::InputResource;
-use acacia_input::provider::{ControlInfo, DeviceInfo, InputProvider, RawInputEvent};
+use acacia_input::provider::{ControlInfo, InputDeviceDescription, InputProvider, RawInputEvent};
 use acacia_input::raw::TextInputEvent;
-use acacia_input::types::{ActionValue, ControlBindingKind};
+use acacia_input::types::{InputControlBindingKind, InputValue};
 
 struct StringCountingAllocator;
 
@@ -97,14 +97,14 @@ fn strings_during(run: impl FnOnce()) -> usize {
 /// A keyboard whose W key repeats while held and a pad whose left stick
 /// moves every frame.
 struct HeldKeyAndMovingStick {
-    devices: Vec<DeviceInfo>,
+    devices: Vec<InputDeviceDescription>,
     frame: u32,
 }
 
 impl HeldKeyAndMovingStick {
     fn new() -> Self {
-        let device = |id, layout: &'static str, controls| DeviceInfo {
-            id: DeviceId(id),
+        let device = |id, layout: &'static str, controls| InputDeviceDescription {
+            id: InputDeviceId(id),
             layout: layout.into(),
             name: layout.to_owned(),
             platform_user: None,
@@ -115,14 +115,14 @@ impl HeldKeyAndMovingStick {
                 device(
                     0,
                     "Keyboard",
-                    vec![ControlInfo::new("KeyW", ControlBindingKind::Button)],
+                    vec![ControlInfo::new("KeyW", InputControlBindingKind::Button)],
                 ),
                 device(
                     1,
                     "Gamepad",
                     vec![
-                        ControlInfo::new("LeftStickX", ControlBindingKind::Axis),
-                        ControlInfo::new("LeftStickY", ControlBindingKind::Axis),
+                        ControlInfo::new("LeftStickX", InputControlBindingKind::Axis),
+                        ControlInfo::new("LeftStickY", InputControlBindingKind::Axis),
                     ],
                 ),
             ],
@@ -141,25 +141,25 @@ impl InputProvider for HeldKeyAndMovingStick {
         self.frame += 1;
         let angle = self.frame as f32 * 0.1;
         for (device, path, value) in [
-            (0, "Keyboard/KeyW", ActionValue::Bool(true)),
-            (1, "Gamepad/LeftStickX", ActionValue::Axis(angle.cos())),
-            (1, "Gamepad/LeftStickY", ActionValue::Axis(angle.sin())),
+            (0, "Keyboard/KeyW", InputValue::Bool(true)),
+            (1, "Gamepad/LeftStickX", InputValue::Axis(angle.cos())),
+            (1, "Gamepad/LeftStickY", InputValue::Axis(angle.sin())),
         ] {
             events.push(RawInputEvent {
-                device_id: DeviceId(device),
+                device_id: InputDeviceId(device),
                 control: ControlId(controls.intern(path)),
                 value,
             });
         }
     }
 
-    fn devices(&self) -> &[DeviceInfo] {
+    fn devices(&self) -> &[InputDeviceDescription] {
         &self.devices
     }
 
-    fn set_haptics(&mut self, _device: DeviceId, _low: f32, _high: f32, _duration: f32) {}
+    fn set_haptics(&mut self, _device: InputDeviceId, _low: f32, _high: f32, _duration: f32) {}
 
-    fn stop_haptics(&mut self, _device: DeviceId) {}
+    fn stop_haptics(&mut self, _device: InputDeviceId) {}
 }
 
 #[test]
@@ -182,7 +182,7 @@ fn steady_state_raw_poll_allocates_no_strings() {
         .raw_state
         .gamepads
         .iter()
-        .find(|pad| pad.device_id == DeviceId(1))
+        .find(|pad| pad.device_id == InputDeviceId(1))
         .expect("the pad is connected");
     assert_eq!(pad.axis(control("Gamepad/LeftStickY")), (110.0f32 * 0.1).sin());
     assert_eq!(strings, 0, "100 steady-state polls allocated {strings} strings");

@@ -11,7 +11,7 @@ fn passthrough_emits_no_started_or_canceled() {
             key: "any".to_string(),
             name: "any".to_string(),
             action_type: ActionType::PassThrough,
-            value_type: ActionValueType::from_action_type(ActionType::PassThrough),
+            value_type: InputValueKind::from_action_type(ActionType::PassThrough),
             action_id,
         },
     );
@@ -33,7 +33,7 @@ fn passthrough_emits_no_started_or_canceled() {
 
     let mut log = IntentLog::new(16);
     let mut accessibility = AccessibilityState::new(AccessibilityConfig::default());
-    let mut prev_values: HashMap<ActionId, ActionValue> = HashMap::default();
+    let mut prev_values: HashMap<ActionId, InputValue> = HashMap::default();
 
     // Frame 1: press Space -- should get Performed (not Started)
     let mut raw = RawDeviceState::new();
@@ -104,7 +104,7 @@ fn passthrough_inactive_bindings_do_not_fire() {
             key: "any".to_string(),
             name: "any".to_string(),
             action_type: ActionType::PassThrough,
-            value_type: ActionValueType::from_action_type(ActionType::PassThrough),
+            value_type: InputValueKind::from_action_type(ActionType::PassThrough),
             action_id,
         },
     );
@@ -137,7 +137,7 @@ fn passthrough_inactive_bindings_do_not_fire() {
 
     let mut log = IntentLog::new(16);
     let mut accessibility = AccessibilityState::new(AccessibilityConfig::default());
-    let mut prev_values: HashMap<ActionId, ActionValue> = HashMap::default();
+    let mut prev_values: HashMap<ActionId, InputValue> = HashMap::default();
 
     resolve_bindings(
         &map_set,
@@ -171,7 +171,7 @@ fn resolve_touch_finger_position() {
     raw.touch.fingers[0].position = [320.0, 480.0];
     raw.touch.fingers[0].phase = crate::raw::touch::TouchPhase::Began;
     let value = resolve_control_value("TouchScreen/Finger0/Position", &raw, &interner);
-    assert_eq!(value, ActionValue::Vector2([320.0, 480.0]));
+    assert_eq!(value, InputValue::Vector2([320.0, 480.0]));
 }
 
 #[test]
@@ -180,7 +180,7 @@ fn resolve_touch_finger_delta() {
     let mut raw = RawDeviceState::new();
     raw.touch.fingers[0].delta = [10.0, -5.0];
     let value = resolve_control_value("TouchScreen/Finger0/Delta", &raw, &interner);
-    assert_eq!(value, ActionValue::Vector2([10.0, -5.0]));
+    assert_eq!(value, InputValue::Vector2([10.0, -5.0]));
 }
 
 #[test]
@@ -189,7 +189,7 @@ fn resolve_touch_finger_pressure() {
     let mut raw = RawDeviceState::new();
     raw.touch.fingers[0].pressure = 0.75;
     let value = resolve_control_value("TouchScreen/Finger0/Pressure", &raw, &interner);
-    assert_eq!(value, ActionValue::Axis(0.75));
+    assert_eq!(value, InputValue::Axis(0.75));
 }
 
 #[test]
@@ -198,7 +198,7 @@ fn resolve_touch_finger_phase() {
     let mut raw = RawDeviceState::new();
     raw.touch.fingers[0].phase = crate::raw::touch::TouchPhase::Began;
     let value = resolve_control_value("TouchScreen/Finger0/Phase", &raw, &interner);
-    assert_eq!(value, ActionValue::Axis(1.0));
+    assert_eq!(value, InputValue::Axis(1.0));
 }
 
 #[test]
@@ -207,7 +207,7 @@ fn resolve_touch_count() {
     let mut raw = RawDeviceState::new();
     raw.touch.touch_count = 3;
     let value = resolve_control_value("TouchScreen/TouchCount", &raw, &interner);
-    assert_eq!(value, ActionValue::Axis(3.0));
+    assert_eq!(value, InputValue::Axis(3.0));
 }
 
 #[test]
@@ -218,7 +218,7 @@ fn resolve_touch_primary_position() {
     raw.touch.fingers[0].position = [100.0, 200.0];
     raw.touch.fingers[0].phase = crate::raw::touch::TouchPhase::Began;
     let value = resolve_control_value("TouchScreen/PrimaryPosition", &raw, &interner);
-    assert_eq!(value, ActionValue::Vector2([100.0, 200.0]));
+    assert_eq!(value, InputValue::Vector2([100.0, 200.0]));
 }
 
 #[test]
@@ -226,7 +226,7 @@ fn resolve_touch_out_of_range_finger_returns_default() {
     let interner = ControlPathInterner::new();
     let raw = RawDeviceState::new();
     let value = resolve_control_value("TouchScreen/Finger99/Position", &raw, &interner);
-    assert_eq!(value, ActionValue::default());
+    assert_eq!(value, InputValue::default());
 }
 
 #[test]
@@ -234,7 +234,7 @@ fn resolve_touch_invalid_segment_returns_default() {
     let interner = ControlPathInterner::new();
     let raw = RawDeviceState::new();
     let value = resolve_control_value("TouchScreen/NotAFinger/Position", &raw, &interner);
-    assert_eq!(value, ActionValue::default());
+    assert_eq!(value, InputValue::default());
 }
 
 #[test]
@@ -242,7 +242,7 @@ fn resolve_touch_unknown_two_segment_returns_default() {
     let interner = ControlPathInterner::new();
     let raw = RawDeviceState::new();
     let value = resolve_control_value("TouchScreen/UnknownControl", &raw, &interner);
-    assert_eq!(value, ActionValue::default());
+    assert_eq!(value, InputValue::default());
 }
 
 #[test]
@@ -252,5 +252,5 @@ fn resolve_touch_second_finger() {
     raw.touch.touch_count = 2;
     raw.touch.fingers[1].position = [500.0, 600.0];
     let value = resolve_control_value("TouchScreen/Finger1/Position", &raw, &interner);
-    assert_eq!(value, ActionValue::Vector2([500.0, 600.0]));
+    assert_eq!(value, InputValue::Vector2([500.0, 600.0]));
 }

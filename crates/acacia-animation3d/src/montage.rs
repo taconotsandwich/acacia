@@ -5,7 +5,7 @@ use acacia_core::playback::{PlaybackHandle, PlaybackOwner, PlaybackStop};
 use acacia_curve::Ease;
 use acacia_loader::{AssetError, AssetLoader, LoadContext};
 
-use crate::clip_source::ClipSource;
+use crate::clip_source::AnimationClipSource;
 use crate::tags::AnimationTag;
 
 #[path = "montage/source.rs"]
@@ -29,7 +29,7 @@ pub struct BlendParams {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct MontageSection {
     pub name: String,
-    pub clip: ClipSource,
+    pub clip: AnimationClipSource,
     pub clip_start: f32,
     pub clip_end: f32,
     pub next_section: Option<String>,

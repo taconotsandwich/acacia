@@ -119,7 +119,7 @@ pub struct NetIncoming<T> {
 /// # IMPORTANT: shared-Res semantic
 ///
 /// `NetPlugin::recv` installs `NetInbox<T>` as a world resource;
-/// `NetworkSession::open_recv` returns it directly to the caller.
+/// `NetSession::open_recv` returns it directly to the caller.
 /// **All `Res<NetInbox<T>>` accessors drain from the same shared queue.**
 /// This is *not* the per-system cursor semantic of `EventReader<E>` — if
 /// two systems each call `inbox.drain()` in the same tick, only one of

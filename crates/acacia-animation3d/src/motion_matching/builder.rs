@@ -6,7 +6,7 @@ use acacia_core::{Asset, AssetId};
 use serde::{Deserialize, Serialize};
 
 use crate::clip::AnimationClip;
-use crate::clip_source::{ClipSampleError, ClipSamplingScratch, ClipSource, LoadedClipSource};
+use crate::clip_source::{AnimationClipSource, ClipSampleError, ClipSamplingScratch, LoadedClipSource};
 use crate::motion_matching::database::{MotionDatabase, TagMask};
 use crate::motion_matching::features::{FeatureWeights, MotionFeatureSchema, TrajectoryPoint};
 use crate::motion_matching::source::MOTION_DATABASE_SOURCE_SCHEMA;
@@ -39,7 +39,7 @@ pub struct MotionDatabaseBuildConfig {
 pub fn build_database(
     skeleton_id: AssetId,
     skeleton: &Skeleton,
-    clips: &[(ClipSource, LoadedClipSource)],
+    clips: &[(AnimationClipSource, LoadedClipSource)],
     config: &MotionDatabaseBuildConfig,
 ) -> Result<MotionDatabase, MotionDatabaseBuildError> {
     if skeleton.bone_count == 0 || skeleton.validate().is_err() {

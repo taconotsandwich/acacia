@@ -8,7 +8,8 @@ use acacia_core::playback::{PlaybackContribution, PlaybackHandle, PlaybackResult
 
 use super::Animator3D;
 use crate::graph::eval::{
-    ChannelCommand, FollowOnOptions, PlayChannel, PlayStateOptions, PlaybackOutcome, SeekEvents, StateSeek, StateTarget,
+    AnimationSeekEvents, ChannelCommand, FollowOnOptions, PlayChannel, PlayStateOptions, PlaybackOutcome, StateSeek,
+    StateTarget,
 };
 use crate::graph::node::GraphNode;
 
@@ -105,7 +106,7 @@ impl Animator3D {
     /// Move the shown state's clips of `target`'s channel to `normalized` of
     /// their duration, when the channel next evaluates. A later seek replaces
     /// this one; a seek naming a state not shown by then does nothing.
-    pub fn seek_state(&mut self, target: StateTarget, normalized: f32, events: SeekEvents) {
+    pub fn seek_state(&mut self, target: StateTarget, normalized: f32, events: AnimationSeekEvents) {
         if !normalized.is_finite() {
             return;
         }

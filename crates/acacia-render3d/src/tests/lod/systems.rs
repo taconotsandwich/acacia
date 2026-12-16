@@ -99,14 +99,14 @@ fn make_unit_mesh_handle_with_thresholds(thresholds: &[f32]) -> acacia_loader::H
 /// Spawn a perspective camera with the test FOV at the origin.
 #[cfg(test)]
 fn spawn_test_camera(world: &mut acacia_ecs::World) -> acacia_core::Entity {
-    use crate::camera3d::{Camera3D, Projection};
+    use crate::camera3d::{Camera3D, ProjectionType};
     use glam::{Quat, Vec3};
 
     let camera = world.spawn();
     world.add_component(
         camera,
         Camera3D {
-            projection: Projection::Perspective {
+            projection: ProjectionType::Perspective {
                 fov_y: std::f32::consts::FRAC_PI_2,
                 aspect: 1.0,
                 near: 0.1,

@@ -31,7 +31,7 @@ public sealed partial class NetworkingIntegrationTests
     {
         using var backend = new ManagedWebSocketNetBackend();
         using var socket = new ControlledSendWebSocket();
-        var peer = new ClientId(41);
+        var peer = new ConnectionId(41);
         backend.AttachPeerForTesting(peer, socket);
 
         backend.SendBytes(peer, 17, ChannelKind.ReliableOrdered, new byte[] { 1 });
@@ -75,8 +75,8 @@ public sealed partial class NetworkingIntegrationTests
         using var backend = new ManagedWebSocketNetBackend();
         using var firstSocket = new ControlledSendWebSocket();
         using var secondSocket = new ControlledSendWebSocket();
-        backend.AttachPeerForTesting(new ClientId(51), firstSocket);
-        backend.AttachPeerForTesting(new ClientId(52), secondSocket);
+        backend.AttachPeerForTesting(new ConnectionId(51), firstSocket);
+        backend.AttachPeerForTesting(new ConnectionId(52), secondSocket);
 
         backend.BroadcastBytes(29, ChannelKind.ReliableOrdered, new byte[] { 7, 8, 9 });
         ControlledSend first = await firstSocket
@@ -122,8 +122,8 @@ public sealed partial class NetworkingIntegrationTests
         using var backend = new ManagedWebSocketNetBackend();
         using var firstSocket = new ControlledSendWebSocket();
         using var secondSocket = new ControlledSendWebSocket();
-        var firstPeer = new ClientId(61);
-        var secondPeer = new ClientId(62);
+        var firstPeer = new ConnectionId(61);
+        var secondPeer = new ConnectionId(62);
         backend.AttachPeerForTesting(firstPeer, firstSocket);
         backend.AttachPeerForTesting(secondPeer, secondSocket);
 
@@ -162,7 +162,7 @@ public sealed partial class NetworkingIntegrationTests
     {
         using var backend = new ManagedWebSocketNetBackend();
         using var socket = new ControlledSendWebSocket();
-        var peer = new ClientId(72);
+        var peer = new ConnectionId(72);
         backend.AttachPeerForTesting(peer, socket);
         backend.SendBytes(peer, 37, ChannelKind.ReliableOrdered, new byte[] { 1 });
         _ = await socket
@@ -187,7 +187,7 @@ public sealed partial class NetworkingIntegrationTests
     {
         using var backend = new ManagedWebSocketNetBackend();
         using var socket = new FailingSendWebSocket();
-        var peer = new ClientId(75);
+        var peer = new ConnectionId(75);
         backend.AttachPeerForTesting(peer, socket);
         Task<WebSocketReceiveResult> receive = socket.ReceiveAsync(
             new ArraySegment<byte>(new byte[1]),
@@ -219,8 +219,8 @@ public sealed partial class NetworkingIntegrationTests
         using var backend = new ManagedWebSocketNetBackend();
         using var closingSocket = new HangingCloseWebSocket();
         using var healthySocket = new ControlledSendWebSocket();
-        var closingPeer = new ClientId(73);
-        var healthyPeer = new ClientId(74);
+        var closingPeer = new ConnectionId(73);
+        var healthyPeer = new ConnectionId(74);
         backend.AttachPeerForTesting(closingPeer, closingSocket);
         backend.AttachPeerForTesting(healthyPeer, healthySocket);
 
@@ -265,7 +265,7 @@ public sealed partial class NetworkingIntegrationTests
             await Task.Delay(10, TestContext.Current.CancellationToken);
         }
 
-        ClientId firstAuthoritative = first.LocalClientId;
+        ConnectionId firstAuthoritative = first.LocalClientId;
         Assert.True(firstAuthoritative.IsValid);
 
         try
@@ -282,9 +282,9 @@ public sealed partial class NetworkingIntegrationTests
                 await Task.Delay(10, TestContext.Current.CancellationToken);
             }
 
-            ClientId secondAuthoritative = Network.LocalClientId;
-            ClientId firstLocalLink = Assert.Single(first.Connections);
-            ClientId secondLocalLink = Assert.Single(Network.Connections);
+            ConnectionId secondAuthoritative = Network.LocalClientId;
+            ConnectionId firstLocalLink = Assert.Single(first.Connections);
+            ConnectionId secondLocalLink = Assert.Single(Network.Connections);
 
             Assert.True(secondAuthoritative.IsValid);
             Assert.NotEqual(firstAuthoritative, secondAuthoritative);
@@ -324,7 +324,7 @@ public sealed partial class NetworkingIntegrationTests
                 break;
             await Task.Delay(10, TestContext.Current.CancellationToken);
         }
-        ClientId firstIdentity = client.LocalClientId;
+        ConnectionId firstIdentity = client.LocalClientId;
         Assert.True(firstIdentity.IsValid);
 
         client.Stop();
@@ -343,7 +343,7 @@ public sealed partial class NetworkingIntegrationTests
                 break;
             await Task.Delay(10, TestContext.Current.CancellationToken);
         }
-        ClientId restartedIdentity = client.LocalClientId;
+        ConnectionId restartedIdentity = client.LocalClientId;
         Assert.True(restartedIdentity.IsValid);
         Assert.NotEqual(firstIdentity, restartedIdentity);
 
@@ -369,7 +369,7 @@ public sealed partial class NetworkingIntegrationTests
         using IDisposable subscription = host.OnMessage<Ping>(
             (from, ping) =>
             {
-                Assert.Equal(ClientId.None, from);
+                Assert.Equal(ConnectionId.None, from);
                 received.Add(ping.Seq);
             }
         );
@@ -378,7 +378,7 @@ public sealed partial class NetworkingIntegrationTests
         host.Send(new Ping { Seq = 10 }, SendTarget.Server, ChannelKind.ReliableOrdered);
         host.Broadcast(new Ping { Seq = 20 }, ChannelKind.ReliableOrdered);
         byte[] encoded = new byte[] { 30 };
-        uint rawStatus = host.SendRaw(ClientId.None, PingTypeId, ChannelKind.ReliableOrdered, encoded);
+        uint rawStatus = host.SendRaw(ConnectionId.None, PingTypeId, ChannelKind.ReliableOrdered, encoded);
 
         Assert.Equal((uint)NetError.None, rawStatus);
         Assert.Empty(received);

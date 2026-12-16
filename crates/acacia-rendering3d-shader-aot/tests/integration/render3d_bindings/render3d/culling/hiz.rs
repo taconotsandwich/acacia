@@ -12,7 +12,7 @@ use acacia_render::camera::CameraClearMode;
 use acacia_render::feature::AcaciaRenderFeature;
 use acacia_render::{AcaciaRenderPipeline, FrameTarget, FrameTargetDescriptor, RenderGraph, ScreenSize, hiz_mip_dims};
 use acacia_render3d::{
-    Camera3D, DrawIndexedIndirectArgs, MaterialId, MeshFilter, MeshRenderer, Projection, RenderPlugin3D,
+    Camera3D, DrawIndexedIndirectArgs, MaterialId, MeshFilter, MeshRenderer, ProjectionType, RenderPlugin3D,
 };
 use acacia_rhi::{
     BufferDataLayout, BufferDescriptor, BufferUsages, Extent3d, Origin3d, TextureAspect, TextureDescriptor,
@@ -393,7 +393,7 @@ pub fn two_phase_hiz_compaction_culls_occluded_and_recovers_disoccluded(gpu: &Gp
     };
 
     let camera = Camera3D {
-        projection: Projection::Perspective {
+        projection: ProjectionType::Perspective {
             fov_y: PI / 3.0,
             aspect: 1.0,
             near: 0.1,

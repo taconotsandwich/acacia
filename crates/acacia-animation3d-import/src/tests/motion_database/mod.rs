@@ -11,7 +11,7 @@ use acacia_animation3d::retarget::{
     BonePath, RetargetBoneMapping, RetargetMap, RetargetMapDescriptor, RetargetTranslation, UnmappedBonePolicy,
 };
 use acacia_animation3d::skeleton::{BoneTransform, Skeleton};
-use acacia_animation3d::{BoneTrack, ClipSource, LoadedClipSource};
+use acacia_animation3d::{AnimationClipSource, BoneTrack, LoadedClipSource};
 use acacia_asset::{
     AssetKey, AssetRegistryError, ImportActionIdentity, ImportAnalysis, ImportAnalyzeRequest, ImportAssetDependency,
     ImportExecuteRequest, ImportPrimaryInput, ImportResult, ImportTarget, ImporterActionIdentity,
@@ -297,8 +297,8 @@ fn imported_database_equals_a_direct_build_of_the_same_assets() {
         Some((Arc::new(fixture.retarget_map()), Arc::new(skeleton(0.5)))),
     );
     let clips = [
-        (ClipSource::from(fixture.walk), walk.unwrap()),
-        (ClipSource::retargeted(fixture.run, fixture.map), run.unwrap()),
+        (AnimationClipSource::from(fixture.walk), walk.unwrap()),
+        (AnimationClipSource::retargeted(fixture.run, fixture.map), run.unwrap()),
     ];
     let direct = build_database(fixture.target, &skeleton(1.0), &clips, &config(&["foot"])).unwrap();
     assert_eq!(imported, direct);

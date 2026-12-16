@@ -36,9 +36,9 @@ path="Keyboard/Space"
     assert_ne!(handle, 0);
     let mut provider = acacia_input::provider::MockProvider::with_keyboard_and_mouse();
     provider.enqueue(QueuedInputEvent {
-        device_id: DeviceId(0),
+        device_id: InputDeviceId(0),
         control_path: "Keyboard/Enter".into(),
-        value: ActionValue::Bool(true),
+        value: InputValue::Bool(true),
     });
     app.world
         .resource_mut::<InputResource>()
@@ -61,7 +61,7 @@ path="Keyboard/Space"
     assert_eq!(events[0].rebind.id(), handle);
     assert_eq!(
         events[0].status,
-        acacia_input::rebind::RebindStatus::Completed {
+        acacia_input::rebind::InputRebindStatus::Completed {
             path: "Keyboard/Enter".into()
         }
     );

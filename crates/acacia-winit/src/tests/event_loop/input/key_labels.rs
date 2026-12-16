@@ -10,7 +10,7 @@ fn provider() -> (SharedInputQueue, WinitInputProvider) {
 
 fn key_name(provider: &WinitInputProvider, key: &str) -> Option<String> {
     provider
-        .display_name(DeviceId(0), &format!("Keyboard/{key}"))
+        .display_name(InputDeviceId(0), &format!("Keyboard/{key}"))
         .map(Cow::into_owned)
 }
 

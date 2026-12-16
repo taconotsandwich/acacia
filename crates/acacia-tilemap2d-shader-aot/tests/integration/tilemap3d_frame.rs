@@ -19,7 +19,7 @@ use acacia_loader::{AssetServer, Handle, MemoryProvider, TomlCatalog};
 use acacia_material::{DrawLists, MaterialStore, UnlitMaterial};
 use acacia_mesh::{Mesh, MeshLoader};
 use acacia_render::{FrameTarget, FrameTargetDescriptor, camera::CameraClearMode};
-use acacia_render3d::{Camera3D, MaterialId, Projection, StaticInstanceBatches};
+use acacia_render3d::{Camera3D, MaterialId, ProjectionType, StaticInstanceBatches};
 use acacia_shader::ShaderVariantCache;
 use acacia_tilemap::tilemap3d::{
     CellOrientation, TileCell3D, TileCollision3D, TileDef3D, TileNavigationSource3D, TilePart3D, Tilemap3D,
@@ -132,7 +132,7 @@ impl Scene {
         app.world.add_component(
             camera,
             Camera3D {
-                projection: Projection::Orthographic {
+                projection: ProjectionType::Orthographic {
                     left: -3.0,
                     right: 3.0,
                     bottom: -3.0,

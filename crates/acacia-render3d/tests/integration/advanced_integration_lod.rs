@@ -14,7 +14,7 @@ use acacia_mesh::{Mesh, MeshVertexAttributes};
 use acacia_render::frame_target::{FrameTarget, FrameTargetKind};
 use acacia_render3d::components::MeshFilter;
 use acacia_render3d::visibility::VisibilityBitset3D;
-use acacia_render3d::{Camera3D, Projection};
+use acacia_render3d::{Camera3D, ProjectionType};
 use acacia_render3d::{LodConfig, LodCrossfade, LodIndex, lod_screen_size, lod_select_system};
 use glam::{Quat, Vec3};
 
@@ -78,7 +78,7 @@ fn spawn_camera(world: &mut World, position: Vec3) -> Entity {
     world.add_component(
         camera,
         Camera3D {
-            projection: Projection::Perspective {
+            projection: ProjectionType::Perspective {
                 fov_y: FOV_Y,
                 aspect: 1.0,
                 near: 0.1,

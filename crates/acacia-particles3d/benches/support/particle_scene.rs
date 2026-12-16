@@ -12,7 +12,7 @@ use acacia_loader::AssetServer;
 use acacia_material::{LitPlugin, PbrPlugin, UnlitPlugin};
 use acacia_particles3d::{CpuParticleSystem3D, ParticlePlugin3D, ParticleRenderPlugin3D};
 use acacia_render::{AcaciaRenderPipeline, CameraClearMode, FrameTargetDescriptor, RenderTargetSettings, ScreenSize};
-use acacia_render3d::{Camera3D, Projection, RenderPlugin3D};
+use acacia_render3d::{Camera3D, ProjectionType, RenderPlugin3D};
 use acacia_shader::{ShaderLibrary, ShaderVariantCache};
 use acacia_shader_aot::build_shader_library;
 use acacia_shader_groups::CrateRegistry;
@@ -134,7 +134,7 @@ fn base_3d_app(gpu: &GpuDevice, target: FrameTargetDescriptor) -> App {
         Camera3D {
             clear_mode: CameraClearMode::SolidColor,
             clear_color: [1.0, 0.0, 0.0, 1.0],
-            projection: Projection::Perspective {
+            projection: ProjectionType::Perspective {
                 fov_y: FRAC_PI_3,
                 aspect: 1.0,
                 near: 0.1,

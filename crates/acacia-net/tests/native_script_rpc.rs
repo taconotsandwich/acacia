@@ -11,7 +11,7 @@ use acacia_net::{
         EcsIrReplicationPlugin, EcsIrReplicationStatus, NetworkEntityMappings, NetworkScriptCommands,
         ReplicationBridgeSession, script::NativeScriptReplication,
     },
-    rpc::{ScriptRpcContext, ScriptRpcInbox, generated::method_id, wire::EntityRef},
+    rpc::{RpcContext, ScriptRpcInbox, generated::method_id, wire::EntityRef},
 };
 use acacia_script_rs::{
     NativeScriptRegistry, ScriptCtx, access::ResourceAccessRegistry, attach_pending_native_scripts,
@@ -42,9 +42,9 @@ struct Player {
     #[field]
     #[replicated]
     authority_updates: u64,
-    phases: Vec<acacia_net::rpc::ScriptRpcPhase>,
+    phases: Vec<acacia_net::rpc::RpcPhase>,
     calls: u32,
-    context: Option<ScriptRpcContext>,
+    context: Option<RpcContext>,
     values: Vec<u8>,
     deltas: Vec<i32>,
     notice: u32,
@@ -57,14 +57,7 @@ struct Player {
 #[network_methods]
 impl Player {
     #[server_rpc(name = "Apply")]
-    fn apply(
-        &mut self,
-        _ctx: &mut ScriptCtx<'_>,
-        context: ScriptRpcContext,
-        number: u64,
-        values: Vec<u8>,
-        deltas: Vec<i32>,
-    ) {
+    fn apply(&mut self, _ctx: &mut ScriptCtx<'_>, context: RpcContext, number: u64, values: Vec<u8>, deltas: Vec<i32>) {
         self.calls += 1;
         self.number = number;
         self.context = Some(context);
@@ -95,16 +88,16 @@ impl Player {
     }
 
     #[server_rpc(name = "Step", predict)]
-    fn step(&mut self, ctx: &mut ScriptCtx<'_>, context: ScriptRpcContext, delta: u64) {
-        use acacia_net::rpc::ScriptRpcPhase;
+    fn step(&mut self, ctx: &mut ScriptCtx<'_>, context: RpcContext, delta: u64) {
+        use acacia_net::rpc::RpcPhase;
         self.phases.push(context.phase);
-        self.number += if context.phase == ScriptRpcPhase::Authority {
+        self.number += if context.phase == RpcPhase::Authority {
             delta.min(3)
         } else {
             delta
         };
         self.authority_updates += 1;
-        if context.phase != ScriptRpcPhase::Authority {
+        if context.phase != RpcPhase::Authority {
             ctx.destroy(ctx.entity());
         }
     }
@@ -156,7 +149,7 @@ impl Fixture {
         resources.register::<ReplicationBridgeSession>();
         resources.register::<NetworkScriptCommands>();
         resources.register::<ScriptRpcInbox>();
-        resources.register::<ScriptRpcContext>();
+        resources.register::<RpcContext>();
         resources.register::<acacia_net::rpc::ScriptRpcExecution>();
         resources.register::<acacia_net::replication::ScriptInputProgress>();
         resources.register::<EcsIrReplicationStatus>();

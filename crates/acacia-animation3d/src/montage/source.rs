@@ -47,7 +47,7 @@ pub struct MontageDescriptor {
 #[serde(deny_unknown_fields)]
 pub struct MontageSectionDescriptor {
     pub name: String,
-    pub clip: ClipSource,
+    pub clip: AnimationClipSource,
     pub clip_start: f32,
     pub clip_end: f32,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -109,7 +109,10 @@ impl MontageDescriptor {
 
     /// The runtime montage, each section checked against its clip's length.
     /// `clip_duration` answers `None` for a clip it cannot read.
-    pub fn compile(&self, clip_duration: impl Fn(&ClipSource) -> Option<f32>) -> Result<Montage, InvalidMontage> {
+    pub fn compile(
+        &self,
+        clip_duration: impl Fn(&AnimationClipSource) -> Option<f32>,
+    ) -> Result<Montage, InvalidMontage> {
         self.validate()?;
         for section in &self.sections {
             let Some(duration) = clip_duration(&section.clip) else {

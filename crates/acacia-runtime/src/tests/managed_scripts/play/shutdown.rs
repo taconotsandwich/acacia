@@ -337,7 +337,7 @@ mod http {
         let _managed_play_guard = crate::managed_scripts::test_support::enter_managed_play_test();
         let server = acacia_http_server::HttpServer::new();
         server
-            .start(acacia_http_server::HttpServerConfig::localhost(0))
+            .start(acacia_http_server::HttpServerOptions::localhost(0))
             .expect("start HTTP exit test server");
         let _cleanup = Guard(server.clone());
         *SERVER.lock().expect("HTTP exit test server") = Some(server.clone());

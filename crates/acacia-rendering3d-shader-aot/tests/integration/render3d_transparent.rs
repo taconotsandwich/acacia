@@ -7,7 +7,7 @@ use acacia_gpu::{GpuDevice, RenderTextureRegistry, TextureFormat};
 use acacia_material::DrawLists;
 use acacia_mesh::primitives::{cube_mesh, sphere_mesh};
 use acacia_render::camera::CameraClearMode;
-use acacia_render3d::{Camera3D, InstanceTable, Projection, supports_indirect_first_instance};
+use acacia_render3d::{Camera3D, InstanceTable, ProjectionType, supports_indirect_first_instance};
 use glam::{Quat, Vec3};
 
 use support::{
@@ -63,7 +63,7 @@ fn check_single_group_uniform_and_multimesh_readback(gpu: &GpuDevice) {
     uniform_scene.app.run_frame(FrameExecution::UpdateAndRender);
 
     let narrow_cam = Camera3D {
-        projection: Projection::Orthographic {
+        projection: ProjectionType::Orthographic {
             left: -6.0,
             right: 6.0,
             bottom: -6.0,
@@ -249,7 +249,7 @@ fn check_multi_view_draw_order_readback(gpu: &GpuDevice) {
     };
 
     let ortho_cam = |culling_mask: u32| Camera3D {
-        projection: Projection::Orthographic {
+        projection: ProjectionType::Orthographic {
             left: -6.0,
             right: 6.0,
             bottom: -6.0,
@@ -305,7 +305,7 @@ fn check_multi_view_draw_order_readback(gpu: &GpuDevice) {
         (
             "view_angled_perspective",
             Camera3D {
-                projection: Projection::Perspective {
+                projection: ProjectionType::Perspective {
                     fov_y: std::f32::consts::FRAC_PI_2,
                     aspect: 1.0,
                     near: 0.1,
@@ -397,7 +397,7 @@ fn transparent_multi_view_cameras_composite_opposing_orders_billboards_and_ties_
     let mut scene = TestScene::new(&gpu);
     *scene.app.world.get_component_mut::<Camera3D>(scene.camera).unwrap() = Camera3D {
         priority: 10,
-        projection: Projection::Orthographic {
+        projection: ProjectionType::Orthographic {
             left: -3.0,
             right: 3.0,
             bottom: -3.0,
@@ -432,7 +432,7 @@ fn transparent_multi_view_cameras_composite_opposing_orders_billboards_and_ties_
         Camera3D {
             priority: 0,
             target_texture: extra_rt.value(),
-            projection: Projection::Orthographic {
+            projection: ProjectionType::Orthographic {
                 left: -3.0,
                 right: 3.0,
                 bottom: -3.0,
@@ -545,7 +545,7 @@ fn transparent_gpu_grouped_mode_sorts_layers_and_within_each_group() {
     }
 
     *scene.app.world.get_component_mut::<Camera3D>(scene.camera).unwrap() = Camera3D {
-        projection: Projection::Orthographic {
+        projection: ProjectionType::Orthographic {
             left: -15.0,
             right: 15.0,
             bottom: -15.0,
@@ -568,7 +568,7 @@ fn transparent_gpu_grouped_mode_sorts_layers_and_within_each_group() {
     // red (sort_layer=0, group index 22 after layer sort) has 4 back-to-front instances,
     // and green (sort_layer=2, group index 23) has 1 instance.
     *scene.app.world.get_component_mut::<Camera3D>(scene.camera).unwrap() = Camera3D {
-        projection: Projection::Orthographic {
+        projection: ProjectionType::Orthographic {
             left: -3.0,
             right: 3.0,
             bottom: -3.0,

@@ -354,7 +354,7 @@ fn malformed_tls_configuration_is_rejected_before_start() {
         Err(QuicConfigError::EmptyServerName)
     ));
     assert!(matches!(
-        QuicServerIdentity::from_der(Vec::new(), vec![1]),
+        NetworkServerIdentity::from_der(Vec::new(), vec![1]),
         Err(QuicConfigError::EmptyCertificateChain)
     ));
 

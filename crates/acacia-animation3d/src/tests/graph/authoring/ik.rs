@@ -10,7 +10,7 @@ use glam::{EulerRot, Mat4, Quat, Vec3};
 use crate::graph::authoring::AnimationGraphDescriptorKeys as Keys;
 use crate::graph::descriptor::{AnimationNodeDescriptor, AnimationParameterId, compile_descriptor};
 use crate::graph::eval::{EvalContext, evaluate};
-use crate::graph::node::AxisLimit;
+use crate::graph::node::AnimationAxisLimit;
 use crate::graph::parameter::AnimationParameters;
 use crate::pose::PoseArena;
 use crate::skeleton::{BoneTransform, Skeleton};
@@ -66,9 +66,9 @@ fn chain_pole_and_axis_limits_reach_the_compiled_graph() {
     assert_eq!(
         [setting.x_limit, setting.y_limit, setting.z_limit],
         [
-            AxisLimit::Free,
-            AxisLimit::Locked,
-            AxisLimit::Limited { min: -30.0, max: 45.0 },
+            AnimationAxisLimit::Free,
+            AnimationAxisLimit::Locked,
+            AnimationAxisLimit::Limited { min: -30.0, max: 45.0 },
         ]
     );
 }

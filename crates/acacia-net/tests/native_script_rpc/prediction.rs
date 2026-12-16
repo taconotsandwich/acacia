@@ -1,6 +1,6 @@
 use super::*;
 use acacia_net::replication::{network_input_ack, set_network_owner};
-use acacia_net::rpc::{ScriptRpcError, ScriptRpcPhase};
+use acacia_net::rpc::{RpcPhase, ScriptRpcError};
 
 #[test]
 fn authoritative_correction_replays_only_unacknowledged_inputs_across_sequence_wrap() {
@@ -26,11 +26,7 @@ fn authoritative_correction_replays_only_unacknowledged_inputs_across_sequence_w
     assert_eq!(predicted.authority_updates, 1);
     assert_eq!(
         predicted.phases,
-        [
-            ScriptRpcPhase::Prediction,
-            ScriptRpcPhase::Prediction,
-            ScriptRpcPhase::Replay
-        ]
+        [RpcPhase::Prediction, RpcPhase::Prediction, RpcPhase::Replay]
     );
     assert_eq!(
         network_input_ack(&client.app.world, replica, ScriptTypeId::from_name(SCRIPT).value())

@@ -4,10 +4,10 @@ use acacia_app::Time;
 use acacia_loader::AssetServer;
 use acacia_ui_mount::UIExtensionFrame;
 
-use crate::error::PlaybackError;
+use crate::error::VideoPlaybackError;
 use crate::events::VideoEventKind;
 use crate::instance::{SourceRequest, VideoState, VideoSurfaceId};
-use crate::session::{PlaybackSession, Readiness, VideoPlaybackState};
+use crate::session::{PlaybackSession, VideoPlaybackState, VideoReadiness};
 
 use super::VideoUIScratch;
 use super::markup::{authored_surface, surface_id};
@@ -177,7 +177,7 @@ pub(super) fn update(frame: &mut UIExtensionFrame<'_>) {
                         // no session exists to hold it, and a game that polls
                         // rather than listens still has to be able to ask why
                         // the element is blank.
-                        let error = PlaybackError::source(message);
+                        let error = VideoPlaybackError::source(message);
                         state.fail(&id, error.clone());
                         state.raise(&id, VideoEventKind::Error(error));
                         scratch
@@ -262,11 +262,11 @@ pub(super) fn update(frame: &mut UIExtensionFrame<'_>) {
             }
 
             match update.readiness {
-                Readiness::Loading => {
+                VideoReadiness::Loading => {
                     scratch.invalidate(&id);
                     show(elements, element, &id, Showing::Nothing, visible, state, &mut scratch);
                 }
-                Readiness::Ready => {
+                VideoReadiness::Ready => {
                     // A stopped surface still holds a picture; whether it shows
                     // one is the only thing this asks.
                     let showing = match picture_format {
@@ -280,7 +280,7 @@ pub(super) fn update(frame: &mut UIExtensionFrame<'_>) {
                     };
                     show(elements, element, &id, showing, visible, state, &mut scratch);
                 }
-                Readiness::Failed => {
+                VideoReadiness::Failed => {
                     // The same path `load_clip` would have read, so the retry
                     // notices the author fixing the file. A catalog key and a
                     // path outside every approved root both answer `None`, and

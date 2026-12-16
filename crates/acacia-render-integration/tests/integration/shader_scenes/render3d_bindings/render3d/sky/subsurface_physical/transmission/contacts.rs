@@ -8,7 +8,7 @@ use acacia_material::{
     AdvancedRenderingConfig, AdvancedRenderingPlugin, ContactShadowConfig, MaterialStore, PbrMaterial, ShadingModel,
 };
 use acacia_render::{AcaciaRenderFeature, AcaciaRenderPipeline, RenderGraph};
-use acacia_render3d::{Camera3D, MeshRenderer, Projection};
+use acacia_render3d::{Camera3D, MeshRenderer, ProjectionType};
 use acacia_rhi::TextureFormat;
 use glam::{Mat4, Quat, Vec3};
 
@@ -205,7 +205,7 @@ fn render(gpu: &GpuDevice, shaders: &Arc<acacia_shader::ShaderLibrary>, row: Row
             assert_eq!(cameras.len(), 1);
             if row.fine() {
                 app.world.get_component_mut::<Camera3D>(cameras[0]).unwrap().projection =
-                    Projection::Orthographic { left: -0.016, right: 0.016,
+                    ProjectionType::Orthographic { left: -0.016, right: 0.016,
                         bottom: -0.016, top: 0.016, near: 0.1, far: 10.0 };
             }
             let view_proj = {
@@ -437,7 +437,7 @@ pub(super) fn qualify(gpu: &GpuDevice) {
 #[test]
 fn contact_receiver_projection_and_mapped_basis_face_the_backlight() {
     let camera = Camera3D {
-        projection: Projection::Orthographic {
+        projection: ProjectionType::Orthographic {
             left: -1.0,
             right: 1.0,
             bottom: -1.0,

@@ -34,7 +34,7 @@ use crate::skinning::SkinningData;
 use crate::tags::AnimationTagEvent;
 use crate::update_mode::AnimationUpdateMode;
 
-use super::AnimationSnapshot;
+use super::AnimationCheckpoint;
 
 mod cadence;
 mod debug;
@@ -66,7 +66,7 @@ use super::presentation::blend_bone;
 use super::socket_attachments::global_transform_to_mat4;
 use crate::clip::streaming::{BakedClipSegment, ClipSegment};
 use crate::clip::{BoneTrack, RootMotionTrack};
-use crate::graph::eval::{FollowOnOptions, PlayRestart, PlayStateOptions, StateTarget};
+use crate::graph::eval::{AnimationRestart, FollowOnOptions, PlayStateOptions, StateTarget};
 use crate::graph::node::GraphNode;
 use crate::graph::parameter::ParameterLayout;
 use crate::runtime_plugin::AnimationRuntimePlugin;
@@ -160,7 +160,7 @@ fn follow_first_state(app: &mut App, entity: Entity, channel: u32, state: u16, o
     let first = animator.play_state(
         StateTarget { channel, state: 0 },
         PlayStateOptions {
-            restart: PlayRestart::Continue,
+            restart: AnimationRestart::Continue,
             ..PlayStateOptions::default()
         },
     );

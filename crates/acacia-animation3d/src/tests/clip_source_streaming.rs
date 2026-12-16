@@ -214,7 +214,7 @@ fn morph_weights_come_from_the_segment_the_time_falls_in() {
     assert!(handle.get().is_some());
     let mut scratch = ClipSamplingScratch::default();
     let read = |time, scratch: &mut ClipSamplingScratch| {
-        let source = ClipSource::from(id).resolve(&server, AssetId::NIL).unwrap();
+        let source = AnimationClipSource::from(id).resolve(&server, AssetId::NIL).unwrap();
         let mut weights = Vec::new();
         let sampled = source.sample_morphs(time, scratch, |name, weight| {
             weights.push((name.to_string(), weight));
@@ -275,7 +275,7 @@ fn pending_segment_keeps_root_motion_and_range_and_holds_each_samplers_pose() {
         output.transforms[0].translation = Vec3::splat(99.0);
         let delta = context.sample(
             ClipSampler::Cursor(cursor_offset),
-            ClipSource::from(id),
+            AnimationClipSource::from(id),
             Some(&server),
             &skeleton,
             previous,
@@ -352,7 +352,7 @@ fn deleted_or_absent_segment_fails_without_root_motion_or_held_pose() {
         context
             .sample(
                 ClipSampler::Cursor(0),
-                ClipSource::from(id),
+                AnimationClipSource::from(id),
                 Some(&server),
                 &skeleton,
                 0.0,
@@ -371,7 +371,7 @@ fn deleted_or_absent_segment_fails_without_root_motion_or_held_pose() {
             context
                 .sample(
                     ClipSampler::Cursor(0),
-                    ClipSource::from(id),
+                    AnimationClipSource::from(id),
                     Some(&server),
                     &skeleton,
                     previous,

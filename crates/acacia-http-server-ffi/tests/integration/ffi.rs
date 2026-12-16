@@ -8,7 +8,7 @@ use acacia_ecs::Phase;
 use acacia_ffi_abi::{Out, out_value};
 use acacia_http_server::{
     HTTP_REQUEST_FRAME_MAGIC, HTTP_RESPONSE_HEADER_FRAME_MAGIC, HTTP_RESPONSE_HEADER_FRAME_VERSION, HttpLimits,
-    HttpPlugin, HttpServer, HttpServerConfig, RequestAborted, StatusCode,
+    HttpPlugin, HttpServer, HttpServerOptions, RequestAborted, StatusCode,
 };
 use acacia_http_server_ffi::{
     ACACIA_HTTP_SERVER_ABI, FfiHttpLimits, FfiHttpRequestProbe, FfiHttpServerConfig, FfiHttpStartInfo,
@@ -273,7 +273,7 @@ fn registration_admits_server_starts_through_the_managed_play_gate() {
     let starter = std::thread::spawn({
         let server = server.clone();
         move || {
-            let result = server.start(HttpServerConfig::localhost(0));
+            let result = server.start(HttpServerOptions::localhost(0));
             started_tx.send(()).expect("the test waits for the start");
             result
         }

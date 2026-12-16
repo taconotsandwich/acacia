@@ -1,7 +1,7 @@
 use super::*;
-use crate::clip_source::ClipSource;
+use crate::clip_source::AnimationClipSource;
 use crate::graph::descriptor::{
-    AnimationGraphDescriptor, AnimationMotionMatchDescriptor, AnimationNodeDescriptor, AnimationNodeId,
+    AnimationGraphDescriptor, AnimationMotionMatchNodeDescriptor, AnimationNodeDescriptor, AnimationNodeId,
     encode_animation_graph_descriptor,
 };
 use crate::graph::node::{DEFAULT_STEERING_HALF_LIFE, MotionMatchConfig};
@@ -95,7 +95,7 @@ fn authored_scene(motion_matching: bool) -> (App, Entity) {
     let target_handle = crate::test_assets::load(server, target_id, &target);
     crate::test_assets::load(server, map_id, &map);
     crate::test_assets::load(server, clip_id, &clip);
-    let clip_source = ClipSource::retargeted(clip_id, map_id);
+    let clip_source = AnimationClipSource::retargeted(clip_id, map_id);
     let node = if motion_matching {
         let loaded = clip_source.resolve(server, target_id).unwrap();
         let database = build_database(
@@ -131,7 +131,7 @@ fn authored_scene(motion_matching: bool) -> (App, Entity) {
         AnimationNodeDescriptor::MotionMatch {
             id: AnimationNodeId(1),
             database_id,
-            config: AnimationMotionMatchDescriptor {
+            config: AnimationMotionMatchNodeDescriptor {
                 pose_weight: 1.0,
                 trajectory_weight: 1.0,
                 query_rate: 2,
@@ -206,8 +206,8 @@ fn authored_retargeted_clips_and_baked_motion_databases_play_and_replay() {
             let expected = Quat::from_rotation_z(0.38) * Vec3::Y + Quat::from_rotation_z(-0.42) * Vec3::Y;
             assert!(tip.abs_diff_eq(expected, 0.001), "tip {tip}, expected {expected}");
         }
-        let mut saved = AnimationSnapshot::from_bytes(
-            &AnimationSnapshot::capture(&app.world, entity)
+        let mut saved = AnimationCheckpoint::from_bytes(
+            &AnimationCheckpoint::capture(&app.world, entity)
                 .unwrap()
                 .to_bytes()
                 .unwrap(),
@@ -217,7 +217,7 @@ fn authored_retargeted_clips_and_baked_motion_databases_play_and_replay() {
         for _ in 0..5 {
             tick(&mut app, 0.1, FrameExecution::UpdateOnly);
             expected.push(
-                AnimationSnapshot::capture(&app.world, entity)
+                AnimationCheckpoint::capture(&app.world, entity)
                     .unwrap()
                     .to_bytes()
                     .unwrap(),
@@ -228,7 +228,7 @@ fn authored_retargeted_clips_and_baked_motion_databases_play_and_replay() {
             app.world.resource::<MotionMatchAsyncQueries>().clear();
             tick(&mut app, 0.1, FrameExecution::UpdateOnly);
             assert_eq!(
-                AnimationSnapshot::capture(&app.world, entity)
+                AnimationCheckpoint::capture(&app.world, entity)
                     .unwrap()
                     .to_bytes()
                     .unwrap(),

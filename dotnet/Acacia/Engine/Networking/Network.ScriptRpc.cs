@@ -10,7 +10,7 @@ public static partial class Network
         AcaciaScript script,
         ulong method,
         RpcTarget? target,
-        ClientId recipient,
+        ConnectionId recipient,
         ReadOnlySpan<byte> payload
     )
     {
@@ -21,7 +21,7 @@ public static partial class Network
             throw new InvalidOperationException("RPC requires a live script attachment.");
         if (
             target is < RpcTarget.All or > RpcTarget.Observers
-            || (target != RpcTarget.Single && recipient != ClientId.None)
+            || (target != RpcTarget.Single && recipient != ConnectionId.None)
         )
             throw new ArgumentException("RPC recipient is only valid for a single-peer target.");
         FfiScriptRpcRequest request = new()

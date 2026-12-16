@@ -24,7 +24,7 @@ use acacia_scripting_core::script_commands::{
     begin_script_overlay, end_script_overlay, enter_deferred, exit_deferred, flush_core_commands, take_commands,
 };
 use acacia_scripting_core::{FfiEntity, FfiVec2, StatusCode};
-use acacia_tilemap::{Projection, TileCell2D, TileCollision2D, TileDef2D, Tilemap2D, Tileset2D};
+use acacia_tilemap::{TileCell2D, TileCollision2D, TileDef2D, Tilemap2D, TilemapProjection, Tileset2D};
 use acacia_tilemap2d_ffi::{
     DOMAIN_FFI_EXPORTS, acacia_tilemap2d_cell_has_collision, acacia_tilemap2d_get_cell_bounds,
     acacia_tilemap2d_get_projection, acacia_tilemap2d_get_tile, acacia_tilemap2d_set_tile,
@@ -145,7 +145,7 @@ fn cell_bounds_and_projection_report_component_state() {
         with_world_mut(|w| {
             w.get_component_mut::<Tilemap2D>(acacia_core::Entity::from(entity))
                 .expect("tilemap present")
-                .set_projection(Projection::Isometric);
+                .set_projection(TilemapProjection::Isometric);
         });
         assert_eq!(
             acacia_tilemap2d_get_projection(entity, projection.out()),
@@ -274,7 +274,7 @@ fn world_round_trips_cells_in_both_projections() {
             w.add_component(e, transform);
         });
 
-        for projection in [Projection::Orthogonal, Projection::Isometric] {
+        for projection in [TilemapProjection::Orthogonal, TilemapProjection::Isometric] {
             with_world_mut(|w| {
                 w.get_component_mut::<Tilemap2D>(e)
                     .expect("tilemap present")
@@ -300,7 +300,7 @@ fn world_round_trips_cells_in_both_projections() {
         with_world_mut(|w| {
             w.get_component_mut::<Tilemap2D>(e)
                 .expect("tilemap present")
-                .set_projection(Projection::Orthogonal);
+                .set_projection(TilemapProjection::Orthogonal);
         });
         let mut centre = Slot::new(FfiVec2 { x: 0.0, y: 0.0 });
         assert_eq!(

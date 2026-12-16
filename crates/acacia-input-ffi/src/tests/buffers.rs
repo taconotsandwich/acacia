@@ -9,10 +9,10 @@ fn world_with_one_intent() -> (World, u64) {
     let input = world.resource_mut::<InputResource>();
     let schema_hash = input.action_maps.custom_value_schema_hash(type_id);
     input.time = 0.1;
-    input.primary_mut().intent_log.push(acacia_input::ActionIntent {
+    input.primary_mut().intent_log.push(acacia_input::InputIntent {
         action_id: ActionId(action_id),
         phase: ActionPhase::Performed,
-        value: ActionValue::custom(type_id, schema_hash, [9, 8, 7, 6]),
+        value: InputValue::custom(type_id, schema_hash, [9, 8, 7, 6]),
         timestamp: 0.1,
         frame: 1,
         ..Default::default()
@@ -21,7 +21,7 @@ fn world_with_one_intent() -> (World, u64) {
 }
 
 fn untouched_entry() -> FfiIntentEntry {
-    crate::conversions::intent_to_ffi_entry(&acacia_input::ActionIntent::default())
+    crate::conversions::intent_to_ffi_entry(&acacia_input::InputIntent::default())
 }
 
 #[test]
@@ -219,10 +219,10 @@ fn read_history_zero_byte_custom_payload_writes_minus_one_offset() {
         let input = world.resource_mut::<InputResource>();
         let schema_hash = input.action_maps.custom_value_schema_hash(type_id);
         input.time = 0.2;
-        input.primary_mut().intent_log.push(acacia_input::ActionIntent {
+        input.primary_mut().intent_log.push(acacia_input::InputIntent {
             action_id: ActionId(action_id),
             phase: ActionPhase::Performed,
-            value: ActionValue::custom(type_id, schema_hash, []),
+            value: InputValue::custom(type_id, schema_hash, []),
             timestamp: 0.2,
             frame: 1,
             ..Default::default()

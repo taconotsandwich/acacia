@@ -5,11 +5,11 @@ use crate::ffi_types::FfiInputBindingKey;
 #[cfg(feature = "input-maps")]
 use acacia_ffi_abi::required;
 use acacia_ffi_abi::{ArgError, IdOut, In, Out};
-use acacia_input::{DeviceId, InputProvider, InputResource};
+use acacia_input::{InputDeviceId, InputProvider, InputResource};
 use acacia_scripting_core::ffi::access::{read_resource, write_resource};
 use acacia_scripting_core::report;
 
-pub(super) fn display(input: &InputResource, device: Option<DeviceId>, path: &str) -> String {
+pub(super) fn display(input: &InputResource, device: Option<InputDeviceId>, path: &str) -> String {
     device
         .and_then(|device| input.providers.display_name(device, path))
         .map_or_else(
@@ -26,14 +26,14 @@ pub extern "C" fn acacia_input_device_display_name(device_id: u32, path: u32) ->
             let Some(path) = name(input, path) else {
                 return 0;
             };
-            let label = display(input, Some(DeviceId(device_id)), path);
+            let label = display(input, Some(InputDeviceId(device_id)), path);
             intern(input, &label)
         })
         .unwrap_or(0)
     })
 }
 
-fn glyph(input: &InputResource, device: DeviceId, path: &str, out: Out<'_, [u8; 16]>) -> u8 {
+fn glyph(input: &InputResource, device: InputDeviceId, path: &str, out: Out<'_, [u8; 16]>) -> u8 {
     let Some(glyph) = input.providers.glyph(device, path) else {
         return 0;
     };
@@ -50,7 +50,7 @@ pub extern "C" fn acacia_input_device_glyph(device_id: u32, path: u32, out_glyph
             return 0;
         }
         read_resource::<InputResource, _>(|input| {
-            name(input, path).map_or(0, |path| glyph(input, DeviceId(device_id), path, out_glyph))
+            name(input, path).map_or(0, |path| glyph(input, InputDeviceId(device_id), path, out_glyph))
         })
         .unwrap_or(0)
     })

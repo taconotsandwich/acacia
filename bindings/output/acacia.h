@@ -17,7 +17,7 @@ extern "C" {
 
 typedef struct acacia_clip_streaming_budget acacia_clip_streaming_budget;
 typedef struct acacia_clip_streaming_stats acacia_clip_streaming_stats;
-typedef struct acacia_ragdoll_bone acacia_ragdoll_bone;
+typedef struct acacia_ragdoll_bone_binding acacia_ragdoll_bone_binding;
 typedef struct acacia_root_motion_delta acacia_root_motion_delta;
 typedef struct acacia_playback_handle acacia_playback_handle;
 typedef struct acacia_playback_status acacia_playback_status;
@@ -2553,7 +2553,7 @@ struct acacia_quat {
     float w;
 };
 
-struct acacia_ragdoll_bone {
+struct acacia_ragdoll_bone_binding {
     acacia_entity body;
     uint32_t bone_index;
     acacia_vec3 offset_position;
@@ -3018,7 +3018,7 @@ acacia_status_code acacia_animation_get_cadence(uint8_t* out, int32_t capacity, 
 acacia_status_code acacia_animation_set_cadence(const uint8_t* values, int32_t count);
 acacia_status_code acacia_animator3d_configure_diagnostics(acacia_entity entity, int32_t candidates);
 int32_t acacia_animator3d_diagnostics(acacia_entity entity, uint8_t* out, int32_t capacity);
-acacia_status_code acacia_animator3d_configure_ragdoll(acacia_entity entity, uint32_t root_bone, const acacia_ragdoll_bone* bones, int32_t count);
+acacia_status_code acacia_animator3d_configure_ragdoll(acacia_entity entity, uint32_t root_bone, const acacia_ragdoll_bone_binding* bones, int32_t count);
 acacia_status_code acacia_animator3d_ragdoll_transition(acacia_entity entity, uint8_t simulate, float seconds);
 acacia_status_code acacia_animator3d_ragdoll_state(acacia_entity entity, uint8_t* phase, float* weight, uint8_t* owns_root_motion);
 acacia_status_code acacia_animator3d_set_float(acacia_entity entity, const uint8_t* name_ptr, int32_t name_len, float value);

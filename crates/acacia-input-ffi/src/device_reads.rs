@@ -2,7 +2,7 @@ use super::common::{action_value_to_ffi_control_value, validated_control_value};
 use super::names::name;
 use crate::ffi_types::FfiControlValue;
 use acacia_ffi_abi::{ArgError, Out, query_out_slice};
-use acacia_input::{ActionValue, ControlId, DeviceId, InputProvider, InputResource};
+use acacia_input::{ControlId, InputDeviceId, InputProvider, InputResource, InputValue};
 use acacia_scripting_core::ffi::access::{read_resource, write_resource};
 use acacia_scripting_core::{StatusCode, report};
 
@@ -146,7 +146,7 @@ pub extern "C" fn acacia_input_device_control_edge(device: u32, control: u32, st
             return 0;
         }
         read_resource::<InputResource, _>(|input| {
-            u8::from(input.device_control_edge(DeviceId(device), control, started != 0))
+            u8::from(input.device_control_edge(InputDeviceId(device), control, started != 0))
         })
         .unwrap_or(0)
     })
@@ -164,12 +164,12 @@ pub extern "C" fn acacia_input_read_device_control(
             return report("out_value", ArgError::Null { len: None });
         }
         let value = read_resource::<InputResource, _>(|input| {
-            let value = control.checked_sub(1).map_or(ActionValue::None, |id| {
-                input.device_control_value(DeviceId(device), ControlId(id))
+            let value = control.checked_sub(1).map_or(InputValue::None, |id| {
+                input.device_control_value(InputDeviceId(device), ControlId(id))
             });
             action_value_to_ffi_control_value(&validated_control_value(input, value))
         })
-        .unwrap_or_else(|_| action_value_to_ffi_control_value(&ActionValue::None));
+        .unwrap_or_else(|_| action_value_to_ffi_control_value(&InputValue::None));
         out_value.write(value);
         StatusCode::Ok
     })

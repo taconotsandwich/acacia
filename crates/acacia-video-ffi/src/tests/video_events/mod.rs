@@ -13,8 +13,8 @@ use acacia_scripting_core::ffi::events::acacia_events_drain;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::status::StatusCode;
 use acacia_video::{
-    BackendId, PlaybackError, VideoError, VideoErrorCategory, VideoEvent, VideoEventKind, VideoState, VideoSurfaceId,
-    VideoSurfaceToken, flush_video_events, publish_video_event_to_queue, video_event_spec,
+    BackendId, VideoError, VideoErrorCategory, VideoEvent, VideoEventKind, VideoPlaybackError, VideoState,
+    VideoSurfaceId, VideoSurfaceToken, flush_video_events, publish_video_event_to_queue, video_event_spec,
 };
 
 fn token_for(entity: Entity, id: &str) -> u64 {
@@ -98,7 +98,7 @@ fn a_decode_failure_crosses_with_category_backend_and_message() {
     let mut world = world_with_events([(
         surface,
         2,
-        VideoEventKind::Error(PlaybackError::decode(&error, Some(BackendId::Vulkan))),
+        VideoEventKind::Error(VideoPlaybackError::decode(&error, Some(BackendId::Vulkan))),
     )]);
     enter_world(&mut world, |_| {
         let (events, arena) = drain_video_events();
@@ -239,7 +239,7 @@ fn the_generated_event_types_and_table_specs_match_the_engine_codes() {
             EventPhase::End,
         ),
         (
-            VideoEventKind::Error(PlaybackError::source("boom")),
+            VideoEventKind::Error(VideoPlaybackError::source("boom")),
             FfiVideoEventKind::ERROR,
             EventId::VIDEO_ERROR,
             EventPhase::Cancel,

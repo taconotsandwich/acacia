@@ -1,5 +1,5 @@
 use acacia_animation3d::components::Animator3D;
-use acacia_animation3d::graph::descriptor::ParameterKind;
+use acacia_animation3d::graph::descriptor::AnimationParameterKind;
 use acacia_ffi_abi::{ArgError, In, Out, required, utf8};
 use acacia_loader::AssetServer;
 use acacia_scripting_core::error_buffer::set_last_error;
@@ -306,11 +306,11 @@ pub unsafe extern "C" fn acacia_animator3d_parameter_kind(
             };
             if let Some(kind) = animator.parameter_layout.kind_of(name) {
                 out.write(match kind {
-                    ParameterKind::Float => 0,
-                    ParameterKind::Bool => 1,
-                    ParameterKind::Int => 2,
-                    ParameterKind::Trigger => 3,
-                    ParameterKind::Vec3 => 4,
+                    AnimationParameterKind::Float => 0,
+                    AnimationParameterKind::Bool => 1,
+                    AnimationParameterKind::Int => 2,
+                    AnimationParameterKind::Trigger => 3,
+                    AnimationParameterKind::Vec3 => 4,
                 });
                 return StatusCode::Ok;
             }

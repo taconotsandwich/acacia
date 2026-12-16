@@ -263,7 +263,7 @@ internal static class ConformanceServerRole
             pinnedCertificate);
     }
 
-    private static void HandlePing(ClientId client, ConformancePing ping)
+    private static void HandlePing(ConnectionId client, ConformancePing ping)
     {
         bool authenticated = TryAuthenticate(client, ping.ClientNonce);
         var pong = new ConformancePong
@@ -275,7 +275,7 @@ internal static class ConformanceServerRole
         Network.Send(in pong, client);
     }
 
-    private static void HandleReady(ClientId client, ConformanceReady ready)
+    private static void HandleReady(ConnectionId client, ConformanceReady ready)
     {
         if (!TryAuthenticate(client, ready.ClientNonce))
             return;
@@ -297,7 +297,7 @@ internal static class ConformanceServerRole
         }
     }
 
-    private static bool TryAuthenticate(ClientId client, ulong nonce)
+    private static bool TryAuthenticate(ConnectionId client, ulong nonce)
     {
         if (!Network.TryGetAuthenticatedIdentity(client, out JoinTicketIdentity? identity)
             || identity is null

@@ -56,7 +56,7 @@ fn the_cull_follows_shifted_bounds() {
 #[test]
 fn isometric_bounds_shift_the_origin_along_the_diamond() {
     let tilemap = make_tilemap_in(bounds(1, 0, 2, 2), (0..4).map(cell).collect(), 0, 0)
-        .with_projection(crate::tilemap::Projection::Isometric);
+        .with_projection(crate::tilemap::TilemapProjection::Isometric);
     let tileset = make_tileset(UVec2::new(16, 16));
     let atlas = make_atlas(256, 256);
 

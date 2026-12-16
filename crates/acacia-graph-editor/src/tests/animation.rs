@@ -28,7 +28,7 @@ mod choices {
     use std::path::{Path, PathBuf};
 
     use acacia_animation3d::SlotReplacement;
-    use acacia_animation3d::clip_source::ClipSource;
+    use acacia_animation3d::clip_source::AnimationClipSource;
     use acacia_animation3d::graph::authoring::{
         ANIMATION_GRAPH_DOMAIN_VERSION, AnimationGraphDescriptorKeys as Keys, AnimationGraphSchema,
         animation_graph_domain,
@@ -99,7 +99,7 @@ mod choices {
             },
             sections: vec![MontageSectionDescriptor {
                 name: "Swing".to_string(),
-                clip: ClipSource::from(AssetId::new()),
+                clip: AnimationClipSource::from(AssetId::new()),
                 clip_start: 0.0,
                 clip_end: 1.0,
                 next_section: None,

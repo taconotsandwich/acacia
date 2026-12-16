@@ -118,7 +118,7 @@ pub unsafe extern "C" fn acacia_input_fixed_reader_sample(
                     let count = i32::try_from(prepared.frame.actions.len()).ok()?;
                     let required =
                         checked_payload_size(prepared.frame.actions.iter().map(|sample| match &sample.value {
-                            acacia_input::ActionValue::Custom { bytes, .. } => bytes.len(),
+                            acacia_input::InputValue::Custom { bytes, .. } => bytes.len(),
                             _ => 0,
                         }))?;
                     out_tick.write(prepared.frame.tick);

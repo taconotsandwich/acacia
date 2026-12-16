@@ -1,7 +1,7 @@
 use acacia_core::Frustum;
 use acacia_ecs::WorldTransform3D;
 use acacia_render3d::InstanceData;
-use acacia_render3d::{Camera3D, Projection};
+use acacia_render3d::{Camera3D, ProjectionType};
 use glam::{Quat, Vec3};
 
 fn cpu_frustum_cull_count(instances: &[InstanceData], frustum: &Frustum) -> u32 {
@@ -30,7 +30,7 @@ fn make_instance(position: Vec3, radius: f32) -> InstanceData {
 
 fn default_camera_setup() -> (Camera3D, WorldTransform3D) {
     let camera = Camera3D {
-        projection: Projection::Perspective {
+        projection: ProjectionType::Perspective {
             fov_y: std::f32::consts::FRAC_PI_2,
             aspect: 16.0 / 9.0,
             near: 0.1,

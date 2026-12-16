@@ -67,14 +67,18 @@ fn workload_rejects_a_decoder_failure_after_successful_playback() {
     session.seek(0.02);
     let failed = loop {
         let update = session.tick(0.0, None);
-        if update.readiness == Readiness::Failed {
+        if update.readiness == VideoReadiness::Failed {
             break update;
         }
         assert_playback_healthy(&session, &update);
         assert!(Instant::now() < deadline, "late decoder failure did not arrive");
         std::thread::yield_now();
     };
-    assert_eq!(session.readiness(), Readiness::Ready, "asset itself is still loaded");
+    assert_eq!(
+        session.readiness(),
+        VideoReadiness::Ready,
+        "asset itself is still loaded"
+    );
     assert!(
         failed
             .events
@@ -99,12 +103,12 @@ fn workload_rejects_a_decoder_failure_after_successful_playback() {
     };
     rejects(&failed);
     rejects(&SessionUpdate {
-        readiness: Readiness::Ready,
+        readiness: VideoReadiness::Ready,
         events: failed.events,
         reloaded: false,
     });
     rejects(&SessionUpdate {
-        readiness: Readiness::Ready,
+        readiness: VideoReadiness::Ready,
         events: Vec::new(),
         reloaded: false,
     });

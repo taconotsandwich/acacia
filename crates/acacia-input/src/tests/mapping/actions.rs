@@ -11,7 +11,7 @@ fn processor_chain_applied_during_resolution() {
             key: "jump".to_string(),
             name: "jump".to_string(),
             action_type: ActionType::Button,
-            value_type: ActionValueType::from_action_type(ActionType::Button),
+            value_type: InputValueKind::from_action_type(ActionType::Button),
             action_id,
         },
     );
@@ -36,7 +36,7 @@ fn processor_chain_applied_during_resolution() {
 
     let mut log = IntentLog::new(16);
     let mut accessibility = AccessibilityState::new(AccessibilityConfig::default());
-    let mut prev_values: HashMap<ActionId, ActionValue> = HashMap::default();
+    let mut prev_values: HashMap<ActionId, InputValue> = HashMap::default();
 
     resolve_bindings(
         &map_set,
@@ -55,7 +55,7 @@ fn processor_chain_applied_during_resolution() {
     );
 
     let value = log.current_value(action_id);
-    assert_eq!(value, ActionValue::Bool(true));
+    assert_eq!(value, InputValue::Bool(true));
 }
 
 #[test]
@@ -71,7 +71,7 @@ fn active_action_ids_returns_all_ids_from_active_maps() {
             key: "action_a".to_string(),
             name: "action_a".to_string(),
             action_type: ActionType::Button,
-            value_type: ActionValueType::from_action_type(ActionType::Button),
+            value_type: InputValueKind::from_action_type(ActionType::Button),
             action_id: action_id_a,
         },
     );
@@ -81,7 +81,7 @@ fn active_action_ids_returns_all_ids_from_active_maps() {
             key: "action_b".to_string(),
             name: "action_b".to_string(),
             action_type: ActionType::Button,
-            value_type: ActionValueType::from_action_type(ActionType::Button),
+            value_type: InputValueKind::from_action_type(ActionType::Button),
             action_id: action_id_b,
         },
     );
@@ -93,7 +93,7 @@ fn active_action_ids_returns_all_ids_from_active_maps() {
             key: "action_c".to_string(),
             name: "action_c".to_string(),
             action_type: ActionType::Button,
-            value_type: ActionValueType::from_action_type(ActionType::Button),
+            value_type: InputValueKind::from_action_type(ActionType::Button),
             action_id: action_id_c,
         },
     );
@@ -118,12 +118,12 @@ fn gamepad_axis_resolved_correctly() {
     let id = interner.intern(path);
 
     let mut raw = RawDeviceState::new();
-    let mut pad = GamepadState::new(DeviceId(0), "Pad".to_string(), GamepadModel::Generic);
+    let mut pad = GamepadState::new(InputDeviceId(0), "Pad".to_string(), GamepadModel::Generic);
     pad.set_axis(ControlId(id), 0.75);
     raw.gamepads.push(pad);
 
     let value = resolve_control_value(path, &raw, &interner);
-    assert_eq!(value, ActionValue::Axis(0.75));
+    assert_eq!(value, InputValue::Axis(0.75));
 }
 
 #[test]
@@ -146,7 +146,7 @@ fn one_modifier_held_passes_binding_value() {
         &raw,
         &interner,
     );
-    assert_eq!(value, ActionValue::Bool(true));
+    assert_eq!(value, InputValue::Bool(true));
 }
 
 #[test]
@@ -167,7 +167,7 @@ fn one_modifier_not_held_returns_zero() {
         &raw,
         &interner,
     );
-    assert_eq!(value, ActionValue::default());
+    assert_eq!(value, InputValue::default());
 }
 
 #[test]
@@ -194,7 +194,7 @@ fn two_modifier_both_held_passes_binding_value() {
         &raw,
         &interner,
     );
-    assert_eq!(value, ActionValue::Bool(true));
+    assert_eq!(value, InputValue::Bool(true));
 }
 
 #[test]
@@ -220,7 +220,7 @@ fn two_modifier_only_one_held_returns_zero() {
         &raw,
         &interner,
     );
-    assert_eq!(value, ActionValue::default());
+    assert_eq!(value, InputValue::default());
 }
 
 #[test]
@@ -248,7 +248,7 @@ fn modifier_priority_ctrl_s_fires_save_not_typing() {
             key: "Save".to_string(),
             name: "Save".to_string(),
             action_type: ActionType::Button,
-            value_type: ActionValueType::from_action_type(ActionType::Button),
+            value_type: InputValueKind::from_action_type(ActionType::Button),
             action_id: save_action_id,
         },
     );
@@ -283,7 +283,7 @@ fn modifier_priority_ctrl_s_fires_save_not_typing() {
             key: "TypingS".to_string(),
             name: "TypingS".to_string(),
             action_type: ActionType::Button,
-            value_type: ActionValueType::from_action_type(ActionType::Button),
+            value_type: InputValueKind::from_action_type(ActionType::Button),
             action_id: typing_action_id,
         },
     );
@@ -305,7 +305,7 @@ fn modifier_priority_ctrl_s_fires_save_not_typing() {
 
     let mut log = IntentLog::new(16);
     let mut accessibility = AccessibilityState::new(AccessibilityConfig::default());
-    let mut prev_values: HashMap<ActionId, ActionValue> = HashMap::default();
+    let mut prev_values: HashMap<ActionId, InputValue> = HashMap::default();
 
     resolve_bindings(
         &map_set,
@@ -350,7 +350,7 @@ fn passthrough_fires_performed_for_each_active_binding() {
             key: "any".to_string(),
             name: "any".to_string(),
             action_type: ActionType::PassThrough,
-            value_type: ActionValueType::from_action_type(ActionType::PassThrough),
+            value_type: InputValueKind::from_action_type(ActionType::PassThrough),
             action_id,
         },
     );
@@ -392,7 +392,7 @@ fn passthrough_fires_performed_for_each_active_binding() {
 
     let mut log = IntentLog::new(16);
     let mut accessibility = AccessibilityState::new(AccessibilityConfig::default());
-    let mut prev_values: HashMap<ActionId, ActionValue> = HashMap::default();
+    let mut prev_values: HashMap<ActionId, InputValue> = HashMap::default();
 
     resolve_bindings(
         &map_set,

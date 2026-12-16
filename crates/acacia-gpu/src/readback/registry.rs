@@ -28,7 +28,7 @@ impl ReadbackStatus {
     }
 }
 
-pub struct ReadbackRequest {
+pub struct GpuReadbackRequest {
     pub status: ReadbackStatus,
     pub data: Option<Vec<u8>>,
     image_size: Option<(u32, u32)>,
@@ -39,10 +39,10 @@ struct PendingGpuReadback {
     receiver: Mutex<mpsc::Receiver<Result<Vec<u8>, String>>>,
 }
 
-pub type ReadbackHandle = Handle<ReadbackRequest>;
+pub type ReadbackHandle = Handle<GpuReadbackRequest>;
 
 pub struct ReadbackRegistry {
-    requests: SlotMap<ReadbackRequest>,
+    requests: SlotMap<GpuReadbackRequest>,
 }
 
 impl Resource for ReadbackRegistry {}
@@ -55,7 +55,7 @@ impl ReadbackRegistry {
     }
 
     pub fn request_buffer(&mut self, buffer_data: &[u8]) -> ReadbackHandle {
-        self.requests.insert(ReadbackRequest {
+        self.requests.insert(GpuReadbackRequest {
             status: ReadbackStatus::Done,
             data: Some(buffer_data.to_vec()),
             image_size: None,
@@ -66,7 +66,7 @@ impl ReadbackRegistry {
     pub fn request_gpu_buffer(&mut self, gpu: &GpuDevice, source: &Buffer, size: u64) -> ReadbackHandle {
         let gpu = gpu.clone();
         let source = source.clone();
-        let mut request = ReadbackRequest::pending();
+        let mut request = GpuReadbackRequest::pending();
         request.wait_on_worker(move || {
             pollster::block_on(gpu.read_buffer(&source, 0..size, None)).map_err(|error| error.to_string())
         });
@@ -77,7 +77,7 @@ impl ReadbackRegistry {
     /// attached with [`Self::attach_texture`] or it is failed with
     /// [`Self::fail`].
     pub fn request_pending(&mut self) -> ReadbackHandle {
-        self.requests.insert(ReadbackRequest::pending())
+        self.requests.insert(GpuReadbackRequest::pending())
     }
 
     /// Fulfil the pending request `handle` with `width` x `height` pixels
@@ -172,7 +172,7 @@ impl ReadbackRegistry {
     }
 }
 
-impl ReadbackRequest {
+impl GpuReadbackRequest {
     fn pending() -> Self {
         Self {
             status: ReadbackStatus::Pending,
@@ -203,7 +203,7 @@ impl ReadbackRequest {
     }
 }
 
-fn poll_pending_request(request: &mut ReadbackRequest) {
+fn poll_pending_request(request: &mut GpuReadbackRequest) {
     let result = {
         let Some(pending) = request.pending.as_ref() else {
             return;

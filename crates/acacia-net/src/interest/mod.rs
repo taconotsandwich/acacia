@@ -13,7 +13,7 @@
 //! │  1. For each connected client:                                     │
 //! │     a. Issue a spatial radius query around the client's view       │
 //! │        origin.                                                      │
-//! │     b. For each candidate entity, evaluate NetworkRelevancy.       │
+//! │     b. For each candidate entity, evaluate NetworkVisibility.       │
 //! │     c. Diff against the previous relevancy set:                    │
 //! │        - Entered → enqueue SpawnMessage                            │
 //! │        - Left    → enqueue DespawnMessage                          │
@@ -27,7 +27,7 @@
 //!
 //! ```rust,ignore
 //! use acacia_net::interest::{InterestConfig, InterestPlugin, InterestTracker};
-//! use acacia_net::interest::relevancy::NetworkRelevancy;
+//! use acacia_net::interest::visibility::NetworkVisibility;
 //!
 //! let config = InterestConfig::new(200.0).with_cell_size(50.0);
 //! let tracker = InterestTracker::new(config);
@@ -58,15 +58,15 @@
 
 pub mod grid;
 pub mod plugin;
-pub mod relevancy;
 mod script;
 pub mod tracker;
+pub mod visibility;
 
-pub use script::NetworkInterestExt;
+pub use script::NetworkInterest;
 
 pub use plugin::InterestPlugin;
-pub use relevancy::{NetworkRelevancy, TeamId};
 pub use tracker::{
     DespawnMessage, InterestConfig, InterestError, InterestTracker, InterestUpdatePlan, RelevancyRules,
     ResolvedInterestUpdate, SpawnMessage,
 };
+pub use visibility::{NetworkVisibility, TeamId};

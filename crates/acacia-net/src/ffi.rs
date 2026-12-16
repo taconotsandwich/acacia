@@ -11,8 +11,8 @@
 //!   `acacia_error_get_last`. Lifecycle-event detail is instead embedded in
 //!   every bounded event record so bursts retain independent context.
 //! - World access: FFI functions reach the world the engine bound through
-//!   `acacia_scripting_core::ffi::world_ptr` and look up `NetworkSession` as a
-//!   `Resource` instead of taking a `NetworkSession*` handle.
+//!   `acacia_scripting_core::ffi::world_ptr` and look up `NetSession` as a
+//!   `Resource` instead of taking a `NetSession*` handle.
 //! - Buffer marshalling: `*const u8 + i32` length, UTF-8 for strings.
 //!
 //! Scalar and identifier pointers are typed `acacia_ffi_abi` references, so
@@ -508,7 +508,7 @@ pub mod net_status {
     pub const AuthRejected: u32 = 106;
     /// `NetError::FrameTooLarge`. Payload exceeded the wire cap.
     pub const FrameTooLarge: u32 = 107;
-    /// No `NetworkSession` resource on the world (NetPlugin was never installed).
+    /// No `NetSession` resource on the world (NetPlugin was never installed).
     pub const NetMissing: u32 = 110;
     /// World pointer not set on this thread, or contended with an
     /// existing borrow.

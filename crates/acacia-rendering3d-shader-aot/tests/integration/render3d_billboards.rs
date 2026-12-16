@@ -15,7 +15,7 @@ use acacia_gpu::{BindGroupStore, BufferStore, CachedBindGroupEntry, FrameUploadB
 use acacia_material::{AlphaMode, CameraUniformBuffer, CameraUniforms, MaterialStore, UnlitMaterial};
 use acacia_render::camera::{CurrentRenderView, RenderViewSpace};
 use acacia_render3d::{
-    BillboardRenderer, Camera3D, INSTANCE_FLAG_BILLBOARD, InstanceData, InstanceTable, MaterialId, Projection,
+    BillboardRenderer, Camera3D, INSTANCE_FLAG_BILLBOARD, InstanceData, InstanceTable, MaterialId, ProjectionType,
     billboard_bounding_radius, billboard_extents, billboard_instance_matrix, create_instance_records_binding,
     create_instance_table_layout, sanitize_billboard_size,
 };
@@ -535,7 +535,7 @@ fn vertex_shader_billboard_orientation_matches_cpu_reference_maths() {
     let target_view = target.create_view(&Default::default());
 
     let camera = Camera3D {
-        projection: Projection::Perspective {
+        projection: ProjectionType::Perspective {
             fov_y: FRAC_PI_3,
             aspect: 16.0 / 9.0,
             near: 0.1,
@@ -624,7 +624,7 @@ fn live_app_billboards_face_orbiting_cameras_without_instance_rewrites() {
         return;
     };
     let (mut app, target, camera) = composed_mixed_app(&gpu, false, &[], false, 1);
-    app.world.get_component_mut::<Camera3D>(camera).unwrap().projection = Projection::Perspective {
+    app.world.get_component_mut::<Camera3D>(camera).unwrap().projection = ProjectionType::Perspective {
         fov_y: FRAC_PI_3,
         aspect: 1.0,
         near: 0.1,

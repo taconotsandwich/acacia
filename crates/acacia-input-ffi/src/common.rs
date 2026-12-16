@@ -2,8 +2,8 @@ use crate::ffi_types::FfiControlValue;
 #[cfg(feature = "input-maps")]
 use acacia_ffi_abi::copy_exact;
 #[cfg(feature = "input-maps")]
-use acacia_input::{ActionId, ActionValueType};
-use acacia_input::{ActionValue, InputResource};
+use acacia_input::{ActionId, InputValueKind};
+use acacia_input::{InputResource, InputValue};
 #[cfg(feature = "input-maps")]
 use std::mem::MaybeUninit;
 
@@ -23,11 +23,11 @@ pub(super) fn action_id_from_ffi(action_id: u64) -> Option<ActionId> {
 }
 
 #[cfg(feature = "input-maps")]
-pub(super) fn lookup_action_value_type(input: &InputResource, action_id: ActionId) -> Option<ActionValueType> {
+pub(super) fn lookup_action_value_type(input: &InputResource, action_id: ActionId) -> Option<InputValueKind> {
     input.action_maps.action_value_type(action_id).cloned()
 }
 
-pub(super) fn action_value_to_ffi_control_value(value: &ActionValue) -> FfiControlValue {
+pub(super) fn action_value_to_ffi_control_value(value: &InputValue) -> FfiControlValue {
     let value = crate::conversions::action_value_to_ffi_parts(value);
     FfiControlValue {
         value_type: value.value_type,
@@ -48,7 +48,7 @@ pub(super) fn action_value_to_ffi_control_value(value: &ActionValue) -> FfiContr
 #[cfg(feature = "input-maps")]
 pub(super) fn ffi_control_value_none() -> FfiControlValue {
     FfiControlValue {
-        value_type: ActionValueType::None.ffi_kind(),
+        value_type: InputValueKind::None.ffi_kind(),
         value_f0: 0.0,
         value_f1: 0.0,
         value_f2: 0.0,
@@ -64,15 +64,15 @@ pub(super) fn ffi_control_value_none() -> FfiControlValue {
 }
 
 #[cfg(feature = "input-maps")]
-fn custom_payload_len(value: &ActionValue) -> i32 {
+fn custom_payload_len(value: &InputValue) -> i32 {
     match value {
-        ActionValue::Custom { bytes, .. } => i32::try_from(bytes.len()).unwrap_or(i32::MAX),
+        InputValue::Custom { bytes, .. } => i32::try_from(bytes.len()).unwrap_or(i32::MAX),
         _ => 0,
     }
 }
 
 #[cfg(feature = "input-maps")]
-pub(super) fn custom_payload_required<'a>(values: impl IntoIterator<Item = &'a ActionValue>) -> i32 {
+pub(super) fn custom_payload_required<'a>(values: impl IntoIterator<Item = &'a InputValue>) -> i32 {
     let total = values
         .into_iter()
         .map(custom_payload_len)
@@ -92,16 +92,16 @@ pub(super) fn custom_payload_matches_action(
         return false;
     }
     match lookup_action_value_type(input, action_id) {
-        Some(ActionValueType::None) => true,
-        Some(ActionValueType::Custom(name)) => type_id == acacia_input::custom_value_type_id(&name),
+        Some(InputValueKind::None) => true,
+        Some(InputValueKind::Custom(name)) => type_id == acacia_input::custom_value_type_id(&name),
         _ => false,
     }
 }
 
 #[cfg(feature = "input-maps")]
-pub(super) fn validated_control_value(input: &InputResource, value: ActionValue) -> ActionValue {
+pub(super) fn validated_control_value(input: &InputResource, value: InputValue) -> InputValue {
     let value = input.action_maps.normalize_action_value(value);
-    let ActionValue::Custom {
+    let InputValue::Custom {
         type_id,
         schema_hash,
         actuated: _,
@@ -114,12 +114,12 @@ pub(super) fn validated_control_value(input: &InputResource, value: ActionValue)
     if input.action_maps.validate_custom_payload(*type_id, *schema_hash, bytes) {
         value
     } else {
-        ActionValue::None
+        InputValue::None
     }
 }
 
 #[cfg(not(feature = "input-maps"))]
-pub(super) fn validated_control_value(_input: &InputResource, value: ActionValue) -> ActionValue {
+pub(super) fn validated_control_value(_input: &InputResource, value: InputValue) -> InputValue {
     value
 }
 
@@ -134,7 +134,7 @@ pub(crate) fn publish_world_input_events(world: &mut acacia_ecs::world::World) {
 }
 
 #[cfg(feature = "input-maps")]
-pub(super) fn validated_action_value(input: &InputResource, action_id: ActionId, value: ActionValue) -> ActionValue {
+pub(super) fn validated_action_value(input: &InputResource, action_id: ActionId, value: InputValue) -> InputValue {
     let value = input.action_maps.normalize_action_value(value);
     let Some(value_type) = input.action_maps.action_value_type(action_id) else {
         return validated_control_value(input, value);
@@ -142,7 +142,7 @@ pub(super) fn validated_action_value(input: &InputResource, action_id: ActionId,
     if input.action_maps.validate_action_value(value_type, &value) {
         value
     } else {
-        ActionValue::None
+        InputValue::None
     }
 }
 
@@ -150,11 +150,11 @@ pub(super) fn validated_action_value(input: &InputResource, action_id: ActionId,
 /// Returns `(offset, len)`, or `(-1, len)` when the bytes do not fit.
 #[cfg(feature = "input-maps")]
 pub(super) fn write_custom_payload(
-    value: &ActionValue,
+    value: &InputValue,
     payload: &mut [MaybeUninit<u8>],
     payload_cursor: &mut i32,
 ) -> (i32, i32) {
-    let ActionValue::Custom { bytes, .. } = value else {
+    let InputValue::Custom { bytes, .. } = value else {
         return (-1, 0);
     };
     let Ok(len) = i32::try_from(bytes.len()) else {

@@ -28,7 +28,7 @@ use acacia_net::core::transport::loopback::LoopbackFabric;
 use acacia_net::interpolation::buffer::SamplingParams;
 use acacia_net::replication::{NetworkEntityMappings, NetworkEntityRegistry, ReplicationPlugin};
 use acacia_net::{
-    ChannelKind, ConnectionId, Interpolated, InterpolationConfig, InterpolationPlugin, NetPlugin, NetworkSession,
+    ChannelKind, ConnectionId, Interpolated, InterpolationConfig, InterpolationPlugin, NetPlugin, NetSession,
     RenderClock, Replicated, SnapshotBuffer,
 };
 use glam::{Quat, Vec3};
@@ -136,7 +136,7 @@ fn make_server(fabric: &LoopbackFabric, port: u16) -> App {
     app.add_plugin(plugin);
     app.add_plugin(rep);
     app.world
-        .resource::<NetworkSession>()
+        .resource::<NetSession>()
         .start_server(addr(port))
         .expect("start server");
     app.run_once();
@@ -179,12 +179,7 @@ fn pump_until(server: &mut App, client: &mut App, mut cond: impl FnMut(&App, &Ap
 
 fn mapped_client_entity(server: &App, client: &App, server_entity: Entity) -> Option<Entity> {
     let network_id = server.world.resource::<NetworkEntityRegistry>().id_for(server_entity)?;
-    let peer = client
-        .world
-        .resource::<NetworkSession>()
-        .connections()
-        .into_iter()
-        .next()?;
+    let peer = client.world.resource::<NetSession>().connections().into_iter().next()?;
     client
         .world
         .resource::<NetworkEntityMappings>()

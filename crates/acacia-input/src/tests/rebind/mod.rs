@@ -1,10 +1,10 @@
 use super::*;
-use crate::control_path::{ActionId, DeviceId};
+use crate::control_path::{ActionId, InputDeviceId};
 use crate::mapping::{ActionDef, ActionMap, ActionMapSet, Binding, BindingSource};
 use crate::provider::QueuedInputEvent;
-use crate::types::{ActionType, ActionValueType};
+use crate::types::{ActionType, InputValueKind};
 
-fn make_request(expected_type: ControlBindingKind, cancel_path: Option<&str>, timeout: f64) -> RebindRequest {
+fn make_request(expected_type: InputControlBindingKind, cancel_path: Option<&str>, timeout: f64) -> RebindRequest {
     RebindRequest {
         action_id: ActionId(1),
         expected_type,
@@ -13,16 +13,16 @@ fn make_request(expected_type: ControlBindingKind, cancel_path: Option<&str>, ti
     }
 }
 
-fn make_event(path: &str, value: ActionValue) -> QueuedInputEvent {
+fn make_event(path: &str, value: InputValue) -> QueuedInputEvent {
     QueuedInputEvent {
-        device_id: DeviceId(0),
+        device_id: InputDeviceId(0),
         control_path: path.to_owned().into(),
         value,
     }
 }
 
 /// Polls `state` with `events`, their paths interned in a fresh interner.
-fn poll_rebind(state: &mut RebindState, events: &[QueuedInputEvent], time: f64) -> RebindStatus {
+fn poll_rebind(state: &mut RebindState, events: &[QueuedInputEvent], time: f64) -> InputRebindStatus {
     let mut controls = ControlPathInterner::new();
     let events: Vec<RawInputEvent> = events.iter().map(|event| event.clone().intern(&mut controls)).collect();
     state.poll(&events, &controls, time)
@@ -37,14 +37,14 @@ fn rebind_state_starts_inactive() {
 #[test]
 fn start_makes_active() {
     let mut state = RebindState::new();
-    state.start(make_request(ControlBindingKind::Button, None, 5.0), 0.0);
+    state.start(make_request(InputControlBindingKind::Button, None, 5.0), 0.0);
     assert!(state.is_active());
 }
 
 #[test]
 fn cancel_clears_active() {
     let mut state = RebindState::new();
-    state.start(make_request(ControlBindingKind::Button, None, 5.0), 0.0);
+    state.start(make_request(InputControlBindingKind::Button, None, 5.0), 0.0);
     state.cancel();
     assert!(!state.is_active());
 }
@@ -52,14 +52,14 @@ fn cancel_clears_active() {
 #[test]
 fn poll_with_matching_button_returns_completed() {
     let mut state = RebindState::new();
-    state.start(make_request(ControlBindingKind::Button, None, 5.0), 0.0);
+    state.start(make_request(InputControlBindingKind::Button, None, 5.0), 0.0);
 
-    let events = vec![make_event("Keyboard/Space", ActionValue::Bool(true))];
+    let events = vec![make_event("Keyboard/Space", InputValue::Bool(true))];
     let status = poll_rebind(&mut state, &events, 1.0);
 
     assert_eq!(
         status,
-        RebindStatus::Completed {
+        InputRebindStatus::Completed {
             path: "Keyboard/Space".to_string()
         }
     );
@@ -70,35 +70,35 @@ fn poll_with_matching_button_returns_completed() {
 fn poll_with_cancel_path_returns_canceled() {
     let mut state = RebindState::new();
     state.start(
-        make_request(ControlBindingKind::Button, Some("Keyboard/Escape"), 5.0),
+        make_request(InputControlBindingKind::Button, Some("Keyboard/Escape"), 5.0),
         0.0,
     );
 
-    let events = vec![make_event("Keyboard/Escape", ActionValue::Bool(true))];
+    let events = vec![make_event("Keyboard/Escape", InputValue::Bool(true))];
     let status = poll_rebind(&mut state, &events, 1.0);
 
-    assert_eq!(status, RebindStatus::Canceled);
+    assert_eq!(status, InputRebindStatus::Canceled);
     assert!(!state.is_active());
 }
 
 #[test]
 fn poll_with_elapsed_timeout_returns_timed_out() {
     let mut state = RebindState::new();
-    state.start(make_request(ControlBindingKind::Button, None, 3.0), 0.0);
+    state.start(make_request(InputControlBindingKind::Button, None, 3.0), 0.0);
 
     let status = poll_rebind(&mut state, &[], 4.0);
-    assert_eq!(status, RebindStatus::TimedOut);
+    assert_eq!(status, InputRebindStatus::TimedOut);
     assert!(!state.is_active());
 }
 
 #[test]
 fn poll_with_no_match_returns_listening() {
     let mut state = RebindState::new();
-    state.start(make_request(ControlBindingKind::Button, None, 5.0), 0.0);
+    state.start(make_request(InputControlBindingKind::Button, None, 5.0), 0.0);
 
-    let events = vec![make_event("Keyboard/Space", ActionValue::Bool(false))];
+    let events = vec![make_event("Keyboard/Space", InputValue::Bool(false))];
     let status = poll_rebind(&mut state, &events, 1.0);
-    assert_eq!(status, RebindStatus::Listening);
+    assert_eq!(status, InputRebindStatus::Listening);
     assert!(state.is_active());
 }
 
@@ -106,19 +106,19 @@ fn poll_with_no_match_returns_listening() {
 fn poll_no_active_returns_listening() {
     let mut state = RebindState::new();
     let status = poll_rebind(&mut state, &[], 1.0);
-    assert_eq!(status, RebindStatus::Listening);
+    assert_eq!(status, InputRebindStatus::Listening);
 }
 
 #[test]
 fn poll_axis_match() {
     let mut state = RebindState::new();
-    state.start(make_request(ControlBindingKind::Axis, None, 5.0), 0.0);
+    state.start(make_request(InputControlBindingKind::Axis, None, 5.0), 0.0);
 
-    let events = vec![make_event("Gamepad/axis/LeftStickX", ActionValue::Axis(0.9))];
+    let events = vec![make_event("Gamepad/axis/LeftStickX", InputValue::Axis(0.9))];
     let status = poll_rebind(&mut state, &events, 1.0);
     assert_eq!(
         status,
-        RebindStatus::Completed {
+        InputRebindStatus::Completed {
             path: "Gamepad/axis/LeftStickX".to_string()
         }
     );
@@ -127,13 +127,13 @@ fn poll_axis_match() {
 #[test]
 fn poll_vector2_match() {
     let mut state = RebindState::new();
-    state.start(make_request(ControlBindingKind::Vector2, None, 5.0), 0.0);
+    state.start(make_request(InputControlBindingKind::Vector2, None, 5.0), 0.0);
 
-    let events = vec![make_event("Gamepad/LeftStick", ActionValue::Vector2([0.75, 0.0]))];
+    let events = vec![make_event("Gamepad/LeftStick", InputValue::Vector2([0.75, 0.0]))];
     let status = poll_rebind(&mut state, &events, 1.0);
     assert_eq!(
         status,
-        RebindStatus::Completed {
+        InputRebindStatus::Completed {
             path: "Gamepad/LeftStick".to_string()
         }
     );
@@ -176,7 +176,7 @@ fn binding_overrides_apply_modifies_binding_path() {
             key: "Jump".to_string(),
             name: "Jump".to_string(),
             action_type: ActionType::Button,
-            value_type: ActionValueType::from_action_type(ActionType::Button),
+            value_type: InputValueKind::from_action_type(ActionType::Button),
             action_id,
         },
     );
@@ -196,7 +196,7 @@ fn binding_overrides_apply_modifies_binding_path() {
     let mut map_set = ActionMapSet::new();
     map_set.maps.insert("Gameplay".to_string(), map);
 
-    let mut overrides = BindingOverrides::default();
+    let mut overrides = InputBindingOverrides::default();
     let key =
         crate::rebind::slots::BindingSlotKey::from_index(&map_set, action_id, "", 0, InputCompositePart::None).unwrap();
     overrides.insert(key, "Jump".into(), "Keyboard/KeyX".into());

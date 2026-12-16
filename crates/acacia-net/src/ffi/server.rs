@@ -1,5 +1,5 @@
 use crate::TransportConfig;
-use crate::core::transport::listeners::{MAX_SERVER_LISTENERS, ServerListener, ServerListeners};
+use crate::core::transport::listeners::{MAX_SERVER_LISTENERS, NetworkListener, ServerListeners};
 #[cfg(feature = "websocket")]
 use crate::core::transport::websocket::WebSocketServerConfig;
 
@@ -58,7 +58,7 @@ pub unsafe extern "C" fn acacia_net_server_start(
                 return code;
             }
             // SAFETY: C# passes `listeners` as an array of `listener_count`
-            // `ServerListener` records that stays unmutated during the call.
+            // `NetworkListener` records that stays unmutated during the call.
             let records = match unsafe { abi::slice(listeners, listener_count) } {
                 Ok(records) => records,
                 Err(err) => return bad_arg("listeners", err),
@@ -75,9 +75,9 @@ pub unsafe extern "C" fn acacia_net_server_start(
             };
             let address = match &listeners[0] {
                 #[cfg(feature = "quic")]
-                ServerListener::Quic { address, .. } => *address,
+                NetworkListener::Quic { address, .. } => *address,
                 #[cfg(feature = "websocket")]
-                ServerListener::WebSocket { address, .. } => *address,
+                NetworkListener::WebSocket { address, .. } => *address,
             };
             start_authority(
                 address,
@@ -102,7 +102,7 @@ pub unsafe extern "C" fn acacia_net_server_start(
 /// C#'s contract for `options`: every nested slice and array with a positive
 /// length points to that many initialized values that stay unmutated for this
 /// call.
-unsafe fn parse_listener(options: &FfiServerListener) -> Result<ServerListener, u32> {
+unsafe fn parse_listener(options: &FfiServerListener) -> Result<NetworkListener, u32> {
     // SAFETY: `options.address` is one of the nested slices this function's contract makes
     // point to its positive length of initialized, unmutated bytes, which is what `text` asks.
     let address = unsafe { text(&options.address, 256) }?
@@ -119,9 +119,9 @@ unsafe fn parse_listener(options: &FfiServerListener) -> Result<ServerListener, 
             // memory that `certificates` and `bytes` ask for.
             let (certificates, private_key) =
                 unsafe { (certificates(options)?, bytes(&options.private_key, 64 * 1024)?) };
-            let identity = crate::QuicServerIdentity::from_der(certificates, private_key)
+            let identity = crate::NetworkServerIdentity::from_der(certificates, private_key)
                 .map_err(|error| status_invalid(&error.to_string()))?;
-            Ok(ServerListener::Quic { address, identity })
+            Ok(NetworkListener::Quic { address, identity })
         }
         #[cfg(feature = "websocket")]
         2 => {
@@ -156,7 +156,7 @@ unsafe fn parse_listener(options: &FfiServerListener) -> Result<ServerListener, 
             let config = config
                 .with_allowed_origins(origins)
                 .map_err(|error| status_invalid(&error.to_string()))?;
-            Ok(ServerListener::WebSocket { address, config })
+            Ok(NetworkListener::WebSocket { address, config })
         }
         _ => Err(status_invalid("unsupported server transport")),
     }

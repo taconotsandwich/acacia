@@ -161,9 +161,9 @@ fn part_two_gallery_widget_css_classes_drive_and_revert_opacity() {
 #[test]
 fn part_two_gallery_screen_flow_and_input_prompt() {
     use acacia_input::{
-        ControlPathInterner, DeviceId, InputProvider, RawInputEvent,
+        ControlPathInterner, InputDeviceId, InputProvider, RawInputEvent,
         mapping::ControlScheme,
-        provider::{DeviceInfo, MockProvider},
+        provider::{InputDeviceDescription, MockProvider},
         raw::TextInputEvent,
     };
 
@@ -181,17 +181,17 @@ fn part_two_gallery_screen_flow_and_input_prompt() {
         ) {
             self.inner.poll(events, text_events, controls);
         }
-        fn devices(&self) -> &[DeviceInfo] {
+        fn devices(&self) -> &[InputDeviceDescription] {
             self.inner.devices()
         }
-        fn display_name(&self, _device_id: DeviceId, control: &str) -> Option<std::borrow::Cow<'_, str>> {
+        fn display_name(&self, _device_id: InputDeviceId, control: &str) -> Option<std::borrow::Cow<'_, str>> {
             (control == "Gamepad/South").then_some(std::borrow::Cow::Borrowed("Cross"))
         }
-        fn glyph(&self, _device_id: DeviceId, control: &str) -> Option<AssetId> {
+        fn glyph(&self, _device_id: InputDeviceId, control: &str) -> Option<AssetId> {
             (control == "Gamepad/South").then_some(self.glyph)
         }
-        fn set_haptics(&mut self, _: DeviceId, _: f32, _: f32, _: f32) {}
-        fn stop_haptics(&mut self, _: DeviceId) {}
+        fn set_haptics(&mut self, _: InputDeviceId, _: f32, _: f32, _: f32) {}
+        fn stop_haptics(&mut self, _: InputDeviceId) {}
     }
 
     let mut app = gallery_app();
@@ -213,8 +213,8 @@ fn part_two_gallery_screen_flow_and_input_prompt() {
         ];
         input.set_provider(Box::new(MockProvider::with_keyboard_and_mouse()));
         input.add_provider(Box::new(PlayStationProvider {
-            inner: MockProvider::with_devices(vec![DeviceInfo {
-                id: DeviceId(77),
+            inner: MockProvider::with_devices(vec![InputDeviceDescription {
+                id: InputDeviceId(77),
                 layout: "Gamepad".into(),
                 name: "DualSense".to_owned(),
                 platform_user: None,

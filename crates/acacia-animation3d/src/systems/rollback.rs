@@ -37,7 +37,7 @@ const ANIMATION_SNAPSHOT_VERSION: u16 = 0;
 /// frame-clock [`AnimationEvaluationCadence`] are presentation and restart
 /// from the restored pose. Managed script state is not part of the snapshot.
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct AnimationSnapshot {
+pub struct AnimationCheckpoint {
     version: u16,
     entity: Entity,
     animator: AnimatorState,
@@ -57,7 +57,7 @@ pub struct AnimationSnapshot {
     assets: SnapshotAssets,
 }
 
-impl AnimationSnapshot {
+impl AnimationCheckpoint {
     const TYPE_NAME: &'static str = "acacia.animation.snapshot";
 
     #[expect(

@@ -71,7 +71,7 @@ public sealed partial class NetSession
     /// </summary>
     private readonly record struct LocalIncoming(ulong TypeId, byte[] Payload);
 
-    private sealed record PendingEcsIrInbound(ClientId Peer, byte[] Payload, int Length);
+    private sealed record PendingEcsIrInbound(ConnectionId Peer, byte[] Payload, int Length);
 
     internal sealed class RawInbox
     {
@@ -169,7 +169,7 @@ public sealed partial class NetSession
                 for (int i = 0; i < written; i++)
                 {
                     ref FfiRawIncoming rec = ref records[i];
-                    var from = new ClientId(rec.From);
+                    var from = new ConnectionId(rec.From);
                     var slice = new ReadOnlySpan<byte>(payload, (int)rec.PayloadOffset, (int)rec.PayloadLen);
                     for (int d = 0; d < snap.Length; d++)
                     {
@@ -184,9 +184,9 @@ public sealed partial class NetSession
             }
         }
 
-        public bool TryDrainOne(out ClientId from, out byte[]? payload, out int payloadLength)
+        public bool TryDrainOne(out ConnectionId from, out byte[]? payload, out int payloadLength)
         {
-            from = ClientId.None;
+            from = ConnectionId.None;
             payload = null;
             payloadLength = 0;
             if (_session._backend.InboxLen(_typeId) <= 0)
@@ -211,7 +211,7 @@ public sealed partial class NetSession
                 }
                 if (record.PayloadOffset != 0 && record.PayloadLen != 0)
                     buffer.AsSpan((int)record.PayloadOffset, (int)record.PayloadLen).CopyTo(buffer);
-                from = new ClientId(record.From);
+                from = new ConnectionId(record.From);
                 payloadLength = (int)record.PayloadLen;
                 payload = buffer;
                 buffer = null;
@@ -243,28 +243,28 @@ public sealed partial class NetSession
             lock (_lock)
                 snapshot = _dispatchers.ToArray();
             for (int i = 0; i < snapshot.Length; i++)
-                snapshot[i].Dispatch(ClientId.None, payload);
+                snapshot[i].Dispatch(ConnectionId.None, payload);
         }
     }
 
     internal interface IRawDispatcher
     {
-        void Dispatch(ClientId from, ReadOnlySpan<byte> payload);
+        void Dispatch(ConnectionId from, ReadOnlySpan<byte> payload);
     }
 
     internal sealed class TypedDispatcher<T> : IRawDispatcher
         where T : struct, INetMessage
     {
         private readonly RawInbox _owner;
-        private readonly Action<ClientId, T> _handler;
+        private readonly Action<ConnectionId, T> _handler;
 
-        public TypedDispatcher(RawInbox owner, Action<ClientId, T> handler)
+        public TypedDispatcher(RawInbox owner, Action<ConnectionId, T> handler)
         {
             _owner = owner;
             _handler = handler;
         }
 
-        public void Dispatch(ClientId from, ReadOnlySpan<byte> payload)
+        public void Dispatch(ConnectionId from, ReadOnlySpan<byte> payload)
         {
             if (!NetTypeRegistry.TryDecode<T>(payload, out T value))
             {

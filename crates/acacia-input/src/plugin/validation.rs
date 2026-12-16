@@ -24,15 +24,15 @@ pub(super) fn validate_raw_event_finite(
     }
 }
 
-fn is_finite(value: &ActionValue) -> bool {
+fn is_finite(value: &InputValue) -> bool {
     match value {
-        ActionValue::None | ActionValue::Bool(_) => true,
-        ActionValue::Axis(value) => value.is_finite(),
-        ActionValue::Vector2(value) => value.iter().all(|v| v.is_finite()),
-        ActionValue::Vector3(value) => value.iter().all(|v| v.is_finite()),
-        ActionValue::Quaternion(value) => value.iter().all(|v| v.is_finite()),
-        ActionValue::Pose { position, rotation } => position.iter().chain(rotation.iter()).all(|v| v.is_finite()),
-        ActionValue::Custom { actuation_amount, .. } => actuation_amount.is_finite(),
+        InputValue::None | InputValue::Bool(_) => true,
+        InputValue::Axis(value) => value.is_finite(),
+        InputValue::Vector2(value) => value.iter().all(|v| v.is_finite()),
+        InputValue::Vector3(value) => value.iter().all(|v| v.is_finite()),
+        InputValue::Quaternion(value) => value.iter().all(|v| v.is_finite()),
+        InputValue::Pose { position, rotation } => position.iter().chain(rotation.iter()).all(|v| v.is_finite()),
+        InputValue::Custom { actuation_amount, .. } => actuation_amount.is_finite(),
     }
 }
 
@@ -61,7 +61,7 @@ pub(super) fn validate_raw_event_value(
 ) -> Result<(), InputPollError> {
     validate_raw_event_finite(event, interner)?;
     match &event.value {
-        ActionValue::Custom {
+        InputValue::Custom {
             type_id,
             schema_hash,
             actuated: _,
@@ -98,10 +98,10 @@ pub(super) fn validate_frame_action(
 fn validate_action_write(
     action_maps: &ActionMapSet,
     action_id: ActionId,
-    value: &ActionValue,
+    value: &InputValue,
 ) -> Result<(), InputPollError> {
     let location = InputValueLocation::InjectedAction { action_id };
-    if let ActionValue::Custom {
+    if let InputValue::Custom {
         type_id,
         schema_hash,
         actuated: _,
@@ -157,19 +157,19 @@ pub(super) fn validate_custom_value(
 }
 
 #[cfg(feature = "action-maps")]
-pub(super) fn action_value_type(action_maps: &ActionMapSet, value: &ActionValue) -> ActionValueType {
+pub(super) fn action_value_type(action_maps: &ActionMapSet, value: &InputValue) -> InputValueKind {
     match value {
-        ActionValue::None => ActionValueType::None,
-        ActionValue::Bool(_) => ActionValueType::Button,
-        ActionValue::Axis(_) => ActionValueType::Axis,
-        ActionValue::Vector2(_) => ActionValueType::Vector2,
-        ActionValue::Vector3(_) => ActionValueType::Vector3,
-        ActionValue::Quaternion(_) => ActionValueType::Quaternion,
-        ActionValue::Pose { .. } => ActionValueType::Pose,
-        ActionValue::Custom { type_id, .. } => action_maps
+        InputValue::None => InputValueKind::None,
+        InputValue::Bool(_) => InputValueKind::Button,
+        InputValue::Axis(_) => InputValueKind::Axis,
+        InputValue::Vector2(_) => InputValueKind::Vector2,
+        InputValue::Vector3(_) => InputValueKind::Vector3,
+        InputValue::Quaternion(_) => InputValueKind::Quaternion,
+        InputValue::Pose { .. } => InputValueKind::Pose,
+        InputValue::Custom { type_id, .. } => action_maps
             .custom_value_schema(*type_id)
-            .map(|schema| ActionValueType::Custom(schema.name.clone()))
-            .unwrap_or_else(|| ActionValueType::Custom(format!("type-id-{type_id}"))),
+            .map(|schema| InputValueKind::Custom(schema.name.clone()))
+            .unwrap_or_else(|| InputValueKind::Custom(format!("type-id-{type_id}"))),
     }
 }
 

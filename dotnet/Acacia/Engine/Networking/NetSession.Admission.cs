@@ -123,8 +123,8 @@ public sealed partial class NetSession
                     SetCachedLocalClientId(0);
                     _connections.Clear();
                     _connectionsView = null;
-                    _serverConnection = ClientId.None;
-                    _pendingServerConnection = ClientId.None;
+                    _serverConnection = ConnectionId.None;
+                    _pendingServerConnection = ConnectionId.None;
                     _backendActive = false;
                     _stopping = false;
                     _isServer = false;
@@ -235,8 +235,8 @@ public sealed partial class NetSession
                 SetCachedLocalClientId(0);
                 _connections.Clear();
                 _connectionsView = null;
-                _serverConnection = ClientId.None;
-                _pendingServerConnection = ClientId.None;
+                _serverConnection = ConnectionId.None;
+                _pendingServerConnection = ConnectionId.None;
                 _backendActive = false;
                 _stopping = false;
                 _isServer = false;
@@ -285,8 +285,8 @@ public sealed partial class NetSession
                 SetCachedLocalClientId(0);
                 _connections.Clear();
                 _connectionsView = null;
-                _serverConnection = ClientId.None;
-                _pendingServerConnection = ClientId.None;
+                _serverConnection = ConnectionId.None;
+                _pendingServerConnection = ConnectionId.None;
                 _backendActive = false;
                 _stopping = false;
                 _isServer = false;

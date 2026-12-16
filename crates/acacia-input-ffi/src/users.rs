@@ -3,7 +3,7 @@ use super::user_access::{read_user, write_user};
 #[cfg(feature = "input-maps")]
 use acacia_ffi_abi::query_out_slice;
 #[cfg(feature = "input-maps")]
-use acacia_input::{DeviceId, InputResource, InputUserError};
+use acacia_input::{InputDeviceId, InputResource, InputUserError};
 #[cfg(feature = "input-maps")]
 use acacia_scripting_core::error_buffer::set_last_error;
 #[cfg(feature = "input-maps")]
@@ -119,7 +119,7 @@ pub extern "C" fn acacia_input_pair_device(user_index: i32, device_id: u32) -> S
         crate::with_input_maps!((user_index, device_id), StatusCode::Unsupported, {
             write_user(user_index, |input, user| {
                 input
-                    .pair(user, DeviceId(device_id))
+                    .pair(user, InputDeviceId(device_id))
                     .map_or_else(user_error, |()| StatusCode::Ok)
             })
             .unwrap_or_else(|status| status)
@@ -134,7 +134,7 @@ pub extern "C" fn acacia_input_unpair_device(user_index: i32, device_id: u32) ->
         crate::with_input_maps!((user_index, device_id), StatusCode::Unsupported, {
             write_user(user_index, |input, user| {
                 input
-                    .unpair(user, DeviceId(device_id))
+                    .unpair(user, InputDeviceId(device_id))
                     .map_or_else(user_error, |()| StatusCode::Ok)
             })
             .unwrap_or_else(|status| status)

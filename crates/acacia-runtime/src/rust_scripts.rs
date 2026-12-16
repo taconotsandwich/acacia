@@ -428,7 +428,7 @@ mod wiring {
         resources.register::<acacia_ecs::FixedTimestep>();
         #[cfg(feature = "acacia-networking")]
         {
-            resources.register::<acacia_net::NetworkSession>();
+            resources.register::<acacia_net::NetSession>();
             resources.register::<acacia_net::interest::InterestTracker>();
             resources.register::<acacia_net::replication::ReplicationBridgeSession>();
             resources.register::<acacia_net::replication::NetworkEntityRegistry>();
@@ -440,7 +440,7 @@ mod wiring {
             resources.register::<acacia_net::rpc::ScriptRpcExecution>();
             resources.register::<acacia_net::replication::script::NativeScriptReplication>();
             resources.register::<acacia_net::rpc::ScriptRpcInbox>();
-            resources.register::<acacia_net::rpc::ScriptRpcContext>();
+            resources.register::<acacia_net::rpc::RpcContext>();
             resources.register::<acacia_script_rs::lifecycle::NativeScriptStates>();
         }
         #[cfg(feature = "acacia-http-server")]
@@ -512,7 +512,7 @@ mod wiring {
             #[cfg(feature = "input-maps")]
             {
                 events.register::<acacia_input::ActionEvent>();
-                events.register::<acacia_input::SchemeChangedEvent>();
+                events.register::<acacia_input::ControlSchemeChanged>();
                 events.register::<acacia_input::InputUnpairedDeviceUse>();
                 events.register::<acacia_input::InputRebindFinished>();
             }

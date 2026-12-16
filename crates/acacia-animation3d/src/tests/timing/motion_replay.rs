@@ -86,8 +86,8 @@ fn pending_motion_query_replays_at_the_same_tick_without_its_worker() {
             .len(),
         1
     );
-    let saved = AnimationSnapshot::capture(&app.world, entity).unwrap();
-    let mut saved = AnimationSnapshot::from_bytes(&saved.to_bytes().unwrap()).unwrap();
+    let saved = AnimationCheckpoint::capture(&app.world, entity).unwrap();
+    let mut saved = AnimationCheckpoint::from_bytes(&saved.to_bytes().unwrap()).unwrap();
     tick(&mut app, 0.1, FrameExecution::UpdateOnly);
     close(query_cursor(&app), 0.2);
     tick(&mut app, 0.1, FrameExecution::UpdateOnly);
@@ -96,7 +96,7 @@ fn pending_motion_query_replays_at_the_same_tick_without_its_worker() {
     for _ in 0..8 {
         tick(&mut app, 0.1, FrameExecution::UpdateOnly);
         expected.push(
-            AnimationSnapshot::capture(&app.world, entity)
+            AnimationCheckpoint::capture(&app.world, entity)
                 .unwrap()
                 .to_bytes()
                 .unwrap(),
@@ -112,7 +112,7 @@ fn pending_motion_query_replays_at_the_same_tick_without_its_worker() {
         app.world.resource::<MotionMatchAsyncQueries>().clear();
         tick(&mut app, 0.1, FrameExecution::UpdateOnly);
         assert_eq!(
-            AnimationSnapshot::capture(&app.world, entity)
+            AnimationCheckpoint::capture(&app.world, entity)
                 .unwrap()
                 .to_bytes()
                 .unwrap(),
