@@ -442,7 +442,7 @@ files = [
   "Zones/ZoneError.cs",
   "Zones/ZoneErrorCode.cs",
   "Zones/ZoneFieldAttribute.cs",
-  "Zones/ZoneOverride.cs",
+  "Zones/IZoneOverride.cs",
   "Zones/ZoneOverrideAttribute.cs",
   "Zones/ZoneResolveMode.cs",
   "Zones/ZoneValue.cs",

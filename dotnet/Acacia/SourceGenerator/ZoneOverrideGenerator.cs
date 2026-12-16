@@ -34,7 +34,7 @@ namespace Acacia.SourceGenerator
                 .Collect();
             context.RegisterSourceOutput(context.CompilationProvider.Combine(declarations), static (output, input) =>
             {
-                var contract = input.Left.GetTypeByMetadataName("Acacia.Engine.Zones.ZoneOverride");
+                var contract = input.Left.GetTypeByMetadataName("Acacia.Engine.Zones.IZoneOverride");
                 if (contract == null)
                     return;
                 var models = new List<Model>();
@@ -192,7 +192,7 @@ namespace Acacia.SourceGenerator
                 .Append(type.Name)
                 .Append(" : ")
                 .Append(ZoneNamespace)
-                .Append("ZoneOverride {\n");
+                .Append("IZoneOverride {\n");
             source.Append("public static ").Append(ZoneNamespace).Append("ZoneSchema Schema { get {\n");
             if (fields.Count > 0)
                 source.Append("var defaults = new ").Append(type.Name).Append("();\n");
@@ -295,9 +295,9 @@ namespace Acacia.SourceGenerator
             source
                 .Append("}; }\nstatic ")
                 .Append(ZoneNamespace)
-                .Append("ZoneOverride ")
+                .Append("IZoneOverride ")
                 .Append(ZoneNamespace)
-                .Append("ZoneOverride.DecodeFields(")
+                .Append("IZoneOverride.DecodeFields(")
                 .Append(ZoneNamespace)
                 .Append("ZoneFieldBlock block) => DecodeFields(block);\n");
             source

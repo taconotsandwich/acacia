@@ -1,8 +1,8 @@
 namespace Acacia.Engine.Zones;
 
-public interface ZoneOverride
+public interface IZoneOverride
 {
     static abstract ZoneSchema Schema { get; }
     ZoneFieldBlock EncodeFields();
-    static abstract ZoneOverride DecodeFields(ZoneFieldBlock block);
+    static abstract IZoneOverride DecodeFields(ZoneFieldBlock block);
 }

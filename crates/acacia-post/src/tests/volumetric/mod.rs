@@ -73,7 +73,7 @@ fn grid(x: u32, y: u32, z: u32) -> AcaciaVolumetricFeature {
 fn volumetric_id_and_name() {
     let feature = AcaciaVolumetricFeature::new();
     assert_eq!(feature.id(), "acacia::volumetric");
-    assert_eq!(feature.name(), "Volumetric Lighting");
+    assert_eq!(feature.name(), "Volumetric Fog");
     assert!(!feature.description().is_empty());
 }
 
