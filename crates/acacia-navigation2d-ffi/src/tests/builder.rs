@@ -1,8 +1,8 @@
 use super::*;
 use acacia_navigation::agent_type::AgentType;
 use acacia_navigation::area_costs::NavAreaCosts;
-use acacia_navigation::config::NavigationConfig;
-use acacia_navigation2d::{NavMeshSurface2D, NavigationConfig2D};
+use acacia_navigation::settings::NavigationSettings;
+use acacia_navigation2d::{NavMeshSurface2D, NavigationSettings2D};
 
 const SETTINGS: FfiNavMeshBakeSettings2D = FfiNavMeshBakeSettings2D {
     max_verts_per_poly: 3,
@@ -85,7 +85,7 @@ fn builder_rejects_bad_inputs_and_reports_missing_world() {
 #[test]
 fn builder_bakes_each_obstacle_input_using_configured_agent_radius_and_area_costs() {
     let mut world = World::new();
-    world.insert_resource(NavigationConfig {
+    world.insert_resource(NavigationSettings {
         agent_types: vec![AgentType {
             id: 7,
             radius: 0.5,
@@ -175,7 +175,7 @@ fn rooted_sources_and_scene_bake_load_the_world_and_reject_dead_roots() {
             ..Default::default()
         },
     );
-    let mut config = NavigationConfig2D::default();
+    let mut config = NavigationSettings2D::default();
     config.bake.max_verts_per_poly = 3;
     world.insert_resource(config);
     let handle = acacia_nav2d_builder_create();

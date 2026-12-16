@@ -28,7 +28,7 @@ Package: `acacia-navigation2d`. Zone: runtime.
 | `nav_mesh`, `query` | `NavMesh2D`, `NavMeshPolygon2D` and `NavMeshStats2D`; `NavMeshQuery2D`, `NavMeshHit2D`, `NavMeshRaycastResult2D` |
 | `world` | `NavigationWorld2D` (navmeshes per agent type, carving, async paths through `PathHandle2D`) and `Avoidance2D` |
 | `components`, `source`, `node_descriptors` | The four components and the three descriptor functions |
-| `config` | `NavigationConfig2D`: auto bake, obstacle layers, bake settings |
+| `settings` | `NavigationSettings2D`: auto bake, obstacle layers, bake settings |
 | `systems` | Auto bake, area-cost sync, obstacles, agents, the RVO step and integration, debug draw |
 | `physics` | `collect_collider_obstacles`, compiled with `physics-2d` |
 | `plugin` | `NavigationPlugin2D`, `register_navigation_2d_components`, `register_navigation_2d_node_descriptors` |
@@ -48,7 +48,7 @@ Package: `acacia-navigation2d`. Zone: runtime.
 ## Flow
 
 1. `NavigationPlugin2D::build` registers the components and descriptors,
-   calls `install_navigation_runtime`, registers `NavigationConfig2D`, and
+   calls `install_navigation_runtime`, registers `NavigationSettings2D`, and
    inserts `NavigationWorld2D` and `Avoidance2D`.
 2. In `EarlyUpdate`, `sync_area_costs_system_2d` copies the shared
    `NavAreaCosts` into every query when their generations differ.
@@ -101,13 +101,13 @@ Package: `acacia-navigation2d`. Zone: runtime.
 - `authoring`: forwards `authoring` to `acacia-navigation`, `acacia-app`,
   `acacia-binary`, `acacia-node` and `acacia-api-desc`, adds range
   attributes to the descriptors and implements
-  `AuthoringSettingsProvider` for `NavigationConfig2D`. Turned on by the
+  `AuthoringSettingsProvider` for `NavigationSettings2D`. Turned on by the
   `editor-host` feature of `acacia-runtime`, by `acacia-editor-manifest`
   and by `acacia-navigation2d-editor`.
 
 ## Testing
 
-- `src/tests/` covers bake, config, components, `nav_mesh`, node
+- `src/tests/` covers bake, settings, components, `nav_mesh`, node
   descriptors, query and world. `tests/integration/` runs apps for
   avoidance, scene bakes, debug draw, plugin registration and runtime
   bakes, and with `physics-2d` for collider obstacles.

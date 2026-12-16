@@ -11,9 +11,9 @@ use glam::Vec2;
 
 use crate::NavPath2D;
 use crate::bake::BakeError2D;
-use crate::config::NavigationConfig2D;
 use crate::nav_mesh::NavMesh2D;
 use crate::query::{NavMeshHit2D, NavMeshQuery2D, NavMeshRaycastResult2D};
+use crate::settings::NavigationSettings2D;
 use crate::systems::ObservedObstacle2D;
 
 /// Every loaded 2D navmesh with its query, keyed by agent type.
@@ -51,7 +51,7 @@ impl NavigationWorld2D {
 
     pub fn bake_scene(world: &mut World, agent_type_id: u32) -> Result<(), BakeError2D> {
         let mut config = world
-            .get_resource::<acacia_navigation::config::NavigationConfig>()
+            .get_resource::<acacia_navigation::settings::NavigationSettings>()
             .map(|config| config.clone())
             .unwrap_or_default();
         if config.agent_types.is_empty() {
@@ -65,7 +65,7 @@ impl NavigationWorld2D {
             .find(|agent| agent.id == agent_type_id)
             .ok_or(BakeError2D::UnknownAgentType(agent_type_id))?;
         let settings = world
-            .get_resource::<NavigationConfig2D>()
+            .get_resource::<NavigationSettings2D>()
             .map(|config| config.clone())
             .unwrap_or_default();
         let nav_mesh = crate::collect::scene_builder(world).bake(agent_type, &settings.bake)?;

@@ -1,10 +1,10 @@
 use super::*;
 use crate::area::NavMeshArea;
 
-fn config_with(areas: Vec<NavMeshArea>) -> NavigationConfig {
-    NavigationConfig {
+fn config_with(areas: Vec<NavMeshArea>) -> NavigationSettings {
+    NavigationSettings {
         areas,
-        ..NavigationConfig::default()
+        ..NavigationSettings::default()
     }
 }
 

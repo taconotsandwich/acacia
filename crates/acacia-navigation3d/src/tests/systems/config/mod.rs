@@ -1,16 +1,16 @@
 use super::*;
 use crate::nav_mesh::NavMesh3D;
 use acacia_navigation::area::NavMeshArea;
-use acacia_navigation::config::NavigationConfig;
+use acacia_navigation::settings::NavigationSettings;
 
 fn road_costs() -> NavAreaCosts {
-    NavAreaCosts::from_config(&NavigationConfig {
+    NavAreaCosts::from_config(&NavigationSettings {
         areas: vec![NavMeshArea {
             index: 5,
             name: "Road".to_string(),
             cost: 0.25,
         }],
-        ..NavigationConfig::default()
+        ..NavigationSettings::default()
     })
 }
 

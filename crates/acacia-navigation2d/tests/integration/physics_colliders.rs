@@ -2,9 +2,9 @@ use acacia_app::{App, Time};
 use acacia_core::{BodyType, Entity};
 use acacia_ecs::{Children, CollisionFilter, FixedTimestep, Parent, WorldTransform2D};
 use acacia_navigation::agent_type::AgentType;
-use acacia_navigation::config::NavigationConfig;
+use acacia_navigation::settings::NavigationSettings;
 use acacia_navigation2d::{
-    NavMeshBakeSettings2D, NavMeshBuilder2D, NavMeshSurface2D, NavigationConfig2D, NavigationPlugin2D,
+    NavMeshBakeSettings2D, NavMeshBuilder2D, NavMeshSurface2D, NavigationPlugin2D, NavigationSettings2D,
     NavigationWorld2D,
 };
 use acacia_physics2d::{Collider2D, ColliderProps2D, Rigidbody2D};
@@ -30,7 +30,7 @@ fn app() -> App {
     app.world.register_component::<WorldTransform2D>("WorldTransform2D");
     app.world.register_component::<Parent>("Parent");
     app.world.register_component::<Children>("Children");
-    app.world.resource_mut::<NavigationConfig>().agent_types = vec![AgentType {
+    app.world.resource_mut::<NavigationSettings>().agent_types = vec![AgentType {
         radius: 0.0,
         ..Default::default()
     }];
@@ -133,7 +133,7 @@ fn closed_shapes_keep_their_outlines_offsets_and_world_transforms() {
 fn edge_colliders_are_open_barriers_grown_by_the_agent_radius() {
     let mut app = app();
     surface(&mut app);
-    app.world.resource_mut::<NavigationConfig>().agent_types[0].radius = 0.25;
+    app.world.resource_mut::<NavigationSettings>().agent_types[0].radius = 0.25;
     let entity = collider(
         &mut app,
         Collider2D::edge(vec![Vec2::new(-2.0, 0.0), Vec2::ZERO, Vec2::new(0.0, 2.0)]),
@@ -182,7 +182,7 @@ fn nearest_body_activity_layers_and_triggers_control_collection() {
             ..Default::default()
         },
     );
-    app.world.resource_mut::<NavigationConfig2D>().obstacle_layers = 2;
+    app.world.resource_mut::<NavigationSettings2D>().obstacle_layers = 2;
     bake(&mut app);
     assert!(!contains(&app, Vec2::ZERO));
     for body_type in [BodyType::Dynamic, BodyType::Kinematic] {
@@ -207,10 +207,10 @@ fn nearest_body_activity_layers_and_triggers_control_collection() {
     bake(&mut app);
     assert!(contains(&app, Vec2::ZERO));
     app.world.remove_component::<Rigidbody2D>(middle);
-    app.world.resource_mut::<NavigationConfig2D>().obstacle_layers = 1;
+    app.world.resource_mut::<NavigationSettings2D>().obstacle_layers = 1;
     bake(&mut app);
     assert!(contains(&app, Vec2::ZERO));
-    app.world.resource_mut::<NavigationConfig2D>().obstacle_layers = 2;
+    app.world.resource_mut::<NavigationSettings2D>().obstacle_layers = 2;
     app.world
         .get_component_mut::<ColliderProps2D>(entity)
         .unwrap()
@@ -294,10 +294,10 @@ fn auto_bake_tracks_collider_changes_and_removal() {
     app.world.add_component(entity, Collider2D::rect(Vec2::splat(2.0)));
     tick(&mut app);
     assert!(!contains(&app, Vec2::new(9.5, 0.0)));
-    app.world.resource_mut::<NavigationConfig2D>().obstacle_layers = 0;
+    app.world.resource_mut::<NavigationSettings2D>().obstacle_layers = 0;
     tick(&mut app);
     assert!(contains(&app, Vec2::new(8.0, 0.0)));
-    app.world.resource_mut::<NavigationConfig2D>().obstacle_layers = u32::MAX;
+    app.world.resource_mut::<NavigationSettings2D>().obstacle_layers = u32::MAX;
     tick(&mut app);
     assert!(!contains(&app, Vec2::new(8.0, 0.0)));
     app.world.despawn(entity);

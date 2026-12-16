@@ -2,7 +2,7 @@ use acacia_ffi_abi::{SyncHandleTable, slice};
 use acacia_navigation::agent_type::AgentType;
 use acacia_navigation::area::{AREA_WALKABLE, MAX_AREAS};
 use acacia_navigation::area_costs::NavAreaCosts;
-use acacia_navigation::config::NavigationConfig;
+use acacia_navigation::settings::NavigationSettings;
 use acacia_navigation2d::{NavMeshBakeSettings2D, NavMeshBuilder2D, NavigationWorld2D};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world, write_world};
@@ -207,7 +207,7 @@ pub extern "C" fn acacia_nav2d_builder_bake(
         };
         write_world(|world| {
             let mut agents = world
-                .get_resource::<NavigationConfig>()
+                .get_resource::<NavigationSettings>()
                 .map(|config| config.agent_types.clone())
                 .unwrap_or_default();
             if agents.is_empty() {

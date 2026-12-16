@@ -40,7 +40,7 @@ impl Default for NavigationAvoidanceDefaults {
 /// load and save it.
 #[derive(Clone, Debug, PartialEq, Default, Deserialize)]
 #[cfg_attr(any(feature = "authoring", test), derive(Serialize))]
-pub struct NavigationConfig {
+pub struct NavigationSettings {
     /// Project-defined agent types.
     #[serde(default)]
     pub agent_types: Vec<AgentType>,
@@ -52,9 +52,9 @@ pub struct NavigationConfig {
     pub avoidance: NavigationAvoidanceDefaults,
 }
 
-impl Resource for NavigationConfig {}
+impl Resource for NavigationSettings {}
 
-impl SettingsProvider for NavigationConfig {
+impl SettingsProvider for NavigationSettings {
     const KEY: &'static str = "navigation";
 
     fn from_value_table(table: &Table) -> Result<Self, SettingsError> {
@@ -63,7 +63,7 @@ impl SettingsProvider for NavigationConfig {
 }
 
 #[cfg(any(feature = "authoring", test))]
-impl AuthoringSettingsProvider for NavigationConfig {
+impl AuthoringSettingsProvider for NavigationSettings {
     const DISPLAY_NAME: &'static str = "Navigation";
 
     fn to_value_table(&self) -> Result<Table, SettingsError> {
@@ -72,12 +72,12 @@ impl AuthoringSettingsProvider for NavigationConfig {
             Value::Table(table) => Ok(table),
             _ => Err(SettingsError::InvalidValue {
                 field: "<root>".to_string(),
-                message: "NavigationConfig must serialize to a value table".to_string(),
+                message: "NavigationSettings must serialize to a value table".to_string(),
             }),
         }
     }
 }
 
 #[cfg(test)]
-#[path = "tests/config/mod.rs"]
+#[path = "tests/settings/mod.rs"]
 mod tests;

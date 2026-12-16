@@ -5,8 +5,8 @@ use acacia_app::App;
 use acacia_ecs::Phase;
 
 use crate::area_costs::{NavAreaCosts, apply_config_area_costs_system};
-use crate::config::NavigationConfig;
 use crate::debug::{NavDebugConfig, NavDebugDrawBuffer, clear_nav_debug_draw};
+use crate::settings::NavigationSettings;
 
 pub const NAV_CONFIG_INIT_SET: &str = "NavConfigInit";
 pub const NAV_OBSTACLE_CARVE_SET: &str = "NavObstacleCarve";
@@ -30,7 +30,7 @@ pub fn install_navigation_runtime(app: &mut App) {
         return;
     }
 
-    app.register_settings::<NavigationConfig>();
+    app.register_settings::<NavigationSettings>();
     app.add_resource(NavAreaCosts::default());
     app.add_resource(NavDebugConfig::default());
     app.add_resource(NavDebugDrawBuffer::new());

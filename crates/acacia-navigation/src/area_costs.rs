@@ -12,7 +12,7 @@ use hashbrown::HashMap;
 use crate::area::{
     AREA_JUMP, AREA_NOT_WALKABLE, AREA_WALKABLE, COST_JUMP, COST_NOT_WALKABLE, COST_WALKABLE, MAX_AREAS,
 };
-use crate::config::NavigationConfig;
+use crate::settings::NavigationSettings;
 
 /// Why [`NavAreaCosts::set`] refused a cost.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
@@ -56,7 +56,7 @@ impl Default for NavAreaCosts {
 
 impl NavAreaCosts {
     /// The built-in costs with the settings' areas applied on top.
-    pub fn from_config(config: &NavigationConfig) -> Self {
+    pub fn from_config(config: &NavigationSettings) -> Self {
         let mut costs = Self::default();
         costs.apply_config(config);
         costs
@@ -66,7 +66,7 @@ impl NavAreaCosts {
     /// type's table. Later entries for the same index win, indices from
     /// [`MAX_AREAS`] up are ignored, and costs are stored as written. Does
     /// nothing when the settings match the ones applied last.
-    pub fn apply_config(&mut self, config: &NavigationConfig) {
+    pub fn apply_config(&mut self, config: &NavigationSettings) {
         let unchanged = self.applied_config.len() == config.areas.len()
             && self
                 .applied_config
@@ -129,7 +129,7 @@ impl NavAreaCosts {
 /// Apply the `[navigation].areas` settings to [`NavAreaCosts`] when they
 /// change. Runs in `Phase::EarlyUpdate` under
 /// [`crate::runtime::NAV_CONFIG_INIT_SET`].
-pub fn apply_config_area_costs_system(config: Res<NavigationConfig>, mut costs: ResMut<NavAreaCosts>) {
+pub fn apply_config_area_costs_system(config: Res<NavigationSettings>, mut costs: ResMut<NavAreaCosts>) {
     costs.apply_config(&config);
 }
 

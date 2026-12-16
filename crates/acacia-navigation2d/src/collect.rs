@@ -32,7 +32,7 @@ fn add_entities(world: &World, mut entities: Vec<Entity>, builder: &mut NavMeshB
     entities.dedup();
     #[cfg(feature = "physics-2d")]
     let layers = world
-        .get_resource::<crate::NavigationConfig2D>()
+        .get_resource::<crate::NavigationSettings2D>()
         .map_or(u32::MAX, |config| config.obstacle_layers);
     for entity in entities {
         #[cfg(feature = "physics-2d")]

@@ -187,14 +187,14 @@ fn off_mesh_link_far_from_nav_mesh_is_ignored_during_path() {
 }
 
 // ---------------------------------------------------------------------------
-// NavigationConfig adversarial inputs
+// NavigationSettings adversarial inputs
 // ---------------------------------------------------------------------------
 
 #[test]
 fn navigation_config_with_empty_areas_array_uses_built_in_defaults() {
     let mut world = NavigationWorld3D::new();
     world.load_nav_mesh(0, single_quad_nav_mesh());
-    let cfg = NavigationConfig::default();
+    let cfg = NavigationSettings::default();
     world.sync_area_costs(&NavAreaCosts::from_config(&cfg));
     let q = world.query(0).expect("query");
     // Default Walkable=1.0, NotWalkable=0.0, Jump=2.0.
@@ -207,7 +207,7 @@ fn navigation_config_with_empty_areas_array_uses_built_in_defaults() {
 fn navigation_config_with_duplicate_area_indices_uses_last_value() {
     let mut world = NavigationWorld3D::new();
     world.load_nav_mesh(0, single_quad_nav_mesh());
-    let cfg = NavigationConfig {
+    let cfg = NavigationSettings {
         areas: vec![
             NavMeshArea {
                 index: 5,
@@ -220,7 +220,7 @@ fn navigation_config_with_duplicate_area_indices_uses_last_value() {
                 cost: 2.5,
             },
         ],
-        ..NavigationConfig::default()
+        ..NavigationSettings::default()
     };
     world.sync_area_costs(&NavAreaCosts::from_config(&cfg));
     let q = world.query(0).expect("query");
@@ -238,13 +238,13 @@ fn navigation_config_with_negative_area_cost_is_stored_verbatim() {
     // clamp. Document that behavior so future tightening doesn't surprise.
     let mut world = NavigationWorld3D::new();
     world.load_nav_mesh(0, single_quad_nav_mesh());
-    let cfg = NavigationConfig {
+    let cfg = NavigationSettings {
         areas: vec![NavMeshArea {
             index: 5,
             name: "Negative".to_string(),
             cost: -1.0,
         }],
-        ..NavigationConfig::default()
+        ..NavigationSettings::default()
     };
     world.sync_area_costs(&NavAreaCosts::from_config(&cfg));
     let q = world.query(0).expect("query");
@@ -255,13 +255,13 @@ fn navigation_config_with_negative_area_cost_is_stored_verbatim() {
 fn navigation_config_with_infinite_area_cost_treats_area_as_extreme() {
     let mut world = NavigationWorld3D::new();
     world.load_nav_mesh(0, single_quad_nav_mesh());
-    let cfg = NavigationConfig {
+    let cfg = NavigationSettings {
         areas: vec![NavMeshArea {
             index: 5,
             name: "Infinite".to_string(),
             cost: f32::INFINITY,
         }],
-        ..NavigationConfig::default()
+        ..NavigationSettings::default()
     };
     world.sync_area_costs(&NavAreaCosts::from_config(&cfg));
     let q = world.query(0).expect("query");
@@ -273,13 +273,13 @@ fn navigation_config_with_area_index_out_of_range_is_ignored() {
     // u8 index 200 > MAX_AREAS (64). The cost tables silently drop it.
     let mut world = NavigationWorld3D::new();
     world.load_nav_mesh(0, single_quad_nav_mesh());
-    let cfg = NavigationConfig {
+    let cfg = NavigationSettings {
         areas: vec![NavMeshArea {
             index: 200,
             name: "Out".to_string(),
             cost: 7.0,
         }],
-        ..NavigationConfig::default()
+        ..NavigationSettings::default()
     };
     world.sync_area_costs(&NavAreaCosts::from_config(&cfg));
     let q = world.query(0).expect("query");

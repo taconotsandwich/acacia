@@ -35,7 +35,7 @@ Package: `acacia-navigation3d`. Zone: runtime.
 | `serialize` | `read_nav_mesh` and `write_nav_mesh` for the ANAV format (`MAGIC`, `NAVIGATION_MESH_VERSION`) |
 | `tiled`, `tiled_streaming` | `TileCoord`, `format` (`NavMeshTile`, `read_tile`, `write_tile`), `mesh::TiledNavMesh`, `query::TiledNavMeshQuery`, `path`, `partition`, `tile_bvh`; `TileSource`, `FilesystemTileSource`, `TileStreamingPolicy`, `TileRetryPolicy` |
 | `obstacle`, `off_mesh_link`, `events` | `ObstacleShape3D`, `ObstacleVolume`, `NavigationObstacleObservations`; `OffMeshLink`; `OffMeshLinkTraversal` |
-| `components`, `node_descriptors`, `config` | The four node components, the five descriptor functions, `NavigationConfig3D` |
+| `components`, `node_descriptors`, `settings` | The four node components, the five descriptor functions, `NavigationSettings3D` |
 | `systems`, `runtime` | Area-cost sync, obstacles, agents, the RVO step and integration, debug draw; installing the world once per app |
 | `plugin` | `NavigationPlugin3D`, `register_navigation_3d_components`, `register_navigation_3d_node_descriptors` |
 | `src/script.rs` | Explicit opt-in script API re-exports |
@@ -62,7 +62,7 @@ Package: `acacia-navigation3d`. Zone: runtime.
 1. `NavigationPlugin3D::build` registers the components and descriptors,
    inserts a `NodeComponentRegistry` when the app has none, and installs
    the world once per app: `install_navigation_runtime`,
-   `NavigationConfig3D`, `NavigationWorld3D`, `Avoidance3D`,
+   `NavigationSettings3D`, `NavigationWorld3D`, `Avoidance3D`,
    `NavigationObstacleObservations` and the `OffMeshLinkTraversal` event.
 2. In `EarlyUpdate`, `sync_area_costs_system_3d` copies `NavAreaCosts`
    into the world and its queries.
@@ -123,7 +123,7 @@ Package: `acacia-navigation3d`. Zone: runtime.
 - `authoring`: forwards `authoring` to `acacia-navigation`, `acacia-app`,
   `acacia-binary`, `acacia-node` and `acacia-api-desc`, adds range
   attributes to the descriptors and implements
-  `AuthoringSettingsProvider` for `NavigationConfig3D`. Turned on by the
+  `AuthoringSettingsProvider` for `NavigationSettings3D`. Turned on by the
   `editor-host` feature of `acacia-runtime`, by `acacia-editor-manifest`,
   `acacia-navigation3d-editor`, `acacia-navigation-core-editor` and
   `acacia-rendering-editor`.

@@ -30,7 +30,7 @@ Package: `acacia-navigation2d`. Zone: runtime.
 
 1. Every `#[unsafe(no_mangle)]` export is in the `domain_ffi_exports!`
    table in `src/lib.rs`.
-2. A builder bake takes the agent type from `NavigationConfig`, or the
+2. A builder bake takes the agent type from `NavigationSettings`, or the
    default agent type when none is configured, and loads the result into
    `NavigationWorld2D` with the current `NavAreaCosts`, inserting the
    world when it is missing.

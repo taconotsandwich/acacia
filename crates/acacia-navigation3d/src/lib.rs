@@ -5,7 +5,6 @@
 pub mod bake;
 pub mod bvh;
 mod cluster;
-pub mod config;
 pub mod events;
 pub mod nav_mesh;
 pub mod obstacle;
@@ -16,6 +15,7 @@ pub mod query;
 pub mod resources;
 mod runtime;
 pub mod serialize;
+pub mod settings;
 pub mod systems;
 pub mod tiled;
 pub mod tiled_streaming;

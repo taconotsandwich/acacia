@@ -2,10 +2,10 @@ use acacia_app::{App, SettingsProvider};
 use acacia_binary::{Table, Value};
 use acacia_ecs::{Children, Parent, WorldTransform2D};
 use acacia_navigation::agent_type::AgentType;
-use acacia_navigation::config::NavigationConfig;
+use acacia_navigation::settings::NavigationSettings;
 use acacia_navigation2d::{
     BakeError2D, NavMeshBakeSettings2D, NavMeshBuilder2D, NavMeshObstacle2D, NavMeshSource, NavMeshSurface2D,
-    NavigationConfig2D, NavigationPlugin2D, NavigationWorld2D, ObstacleShape2D, SourceOutline,
+    NavigationPlugin2D, NavigationSettings2D, NavigationWorld2D, ObstacleShape2D, SourceOutline,
 };
 use glam::Vec2;
 
@@ -20,7 +20,7 @@ fn app() -> App {
     app.world.register_component::<Parent>("Parent");
     app.world.register_component::<Children>("Children");
     app.world
-        .resource_mut::<NavigationConfig>()
+        .resource_mut::<NavigationSettings>()
         .agent_types
         .push(AgentType {
             radius: 0.0,
@@ -51,7 +51,7 @@ fn unconfigured_agent_types_use_the_builtin_humanoid_but_explicit_lists_are_auth
             .bounds(),
         (Vec2::splat(0.5), Vec2::splat(7.5))
     );
-    app.world.resource_mut::<NavigationConfig>().agent_types = vec![AgentType {
+    app.world.resource_mut::<NavigationSettings>().agent_types = vec![AgentType {
         id: 3,
         radius: 0.0,
         ..Default::default()
@@ -178,7 +178,7 @@ fn rooted_sources_honor_surface_area_agent_filter_and_collect_children() {
     );
     let mut builder = NavMeshBuilder2D::new();
     builder.add_sources(&app.world, root);
-    let mut agent = app.world.resource::<NavigationConfig>().agent_types[0].clone();
+    let mut agent = app.world.resource::<NavigationSettings>().agent_types[0].clone();
     assert_eq!(
         builder.bake(&agent, &NavMeshBakeSettings2D::default()).unwrap_err(),
         BakeError2D::NoWalkableArea
@@ -206,8 +206,8 @@ fn navigation2d_settings_roundtrip_and_scene_bake_uses_vertex_cap() {
     let mut bake = Table::new();
     bake.insert("max_verts_per_poly".into(), Value::Integer(3));
     table.insert("bake".into(), Value::Table(bake));
-    let config = NavigationConfig2D::from_value_table(&table).unwrap();
-    assert_eq!(NavigationConfig2D::KEY, "navigation2d");
+    let config = NavigationSettings2D::from_value_table(&table).unwrap();
+    assert_eq!(NavigationSettings2D::KEY, "navigation2d");
     assert!(!config.auto_bake);
     assert_eq!(config.obstacle_layers, 5);
     let mut app = app();

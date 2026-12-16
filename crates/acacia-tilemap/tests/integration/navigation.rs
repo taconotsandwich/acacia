@@ -5,7 +5,7 @@ use acacia_core::RectInt;
 use acacia_ecs::{FixedTimestep, WorldTransform2D};
 use acacia_loader::Handle;
 use acacia_navigation::agent_type::AgentType;
-use acacia_navigation::config::NavigationConfig;
+use acacia_navigation::settings::NavigationSettings;
 use acacia_navigation2d::{NavMeshSource, NavigationPlugin2D, NavigationWorld2D};
 use acacia_render2d::{PixelsPerUnit, TextureAtlas};
 use acacia_tilemap::{
@@ -33,7 +33,7 @@ fn tile_navigation_sources_auto_bake_and_tile_edits_update_the_world_mesh() {
     app.add_plugin(TilemapPlugin2D);
     app.add_plugin(NavigationPlugin2D);
     app.world.register_component::<WorldTransform2D>("WorldTransform2D");
-    app.world.resource_mut::<NavigationConfig>().agent_types = vec![AgentType {
+    app.world.resource_mut::<NavigationSettings>().agent_types = vec![AgentType {
         radius: 0.0,
         ..Default::default()
     }];

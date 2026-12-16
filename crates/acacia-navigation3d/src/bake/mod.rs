@@ -40,10 +40,10 @@ use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
 use crate::bvh::NavBvh;
-use crate::config::NavigationBakeDefaults;
 use crate::nav_mesh::NavMesh3D;
 use crate::obstacle::ObstacleShape3D;
 use crate::off_mesh_link::OffMeshLink;
+use crate::settings::NavigationBakeDefaults;
 use acacia_ecs::Active;
 
 /// Input surface geometry for baking. Triangles defined by `vertices` /

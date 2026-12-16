@@ -1,7 +1,7 @@
 use acacia_core::Aabb3D;
 use acacia_navigation::agent_type::AgentType;
 use acacia_navigation::area_costs::NavAreaCosts;
-use acacia_navigation::config::NavigationConfig;
+use acacia_navigation::settings::NavigationSettings;
 use acacia_navigation_ffi::status::{FFI_ERROR, ffi_bool};
 use acacia_navigation3d::NavigationWorld3D;
 use acacia_navigation3d::bake::{NavMeshBakeSettings3D, TiledBakeOutput, rebake_region};
@@ -20,7 +20,7 @@ fn no_world() -> StatusCode {
 }
 
 fn resolve_agent_type(world: &acacia_ecs::World, agent_type_id: u32) -> AgentType {
-    if let Some(config) = world.get_resource::<NavigationConfig>()
+    if let Some(config) = world.get_resource::<NavigationSettings>()
         && let Some(agent) = config.agent_types.iter().find(|agent| agent.id == agent_type_id)
     {
         return agent.clone();

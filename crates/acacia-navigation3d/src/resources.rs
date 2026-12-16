@@ -21,8 +21,8 @@ use acacia_ecs::World;
 use acacia_navigation::agent_type::AgentType;
 use acacia_navigation::area::{MAX_AREAS, NavMeshArea};
 use acacia_navigation::area_costs::NavAreaCosts;
-use acacia_navigation::config::NavigationConfig;
 use acacia_navigation::rvo::{RvoAgentRegistry, RvoSimulation};
+use acacia_navigation::settings::NavigationSettings;
 
 /// Holds all loaded navmeshes, keyed by agent type ID. Acts as the central
 /// entry point for runtime navigation queries.
@@ -364,7 +364,7 @@ impl NavigationWorld3D {
     pub fn bake_all_from_config(
         &mut self,
         builder: &crate::bake::NavMeshBuilder3D,
-        config: &acacia_navigation::config::NavigationConfig,
+        config: &acacia_navigation::settings::NavigationSettings,
         settings: &crate::bake::NavMeshBakeSettings3D,
     ) -> Vec<(u32, Result<(), crate::bake::BakeError3D>)> {
         let agent_types: Vec<AgentType> = if config.agent_types.is_empty() {
@@ -518,7 +518,7 @@ pub fn bake_all_from_world(
     nav_world: &mut NavigationWorld3D,
     world: &World,
     builder: &mut NavMeshBuilder3D,
-    config: &NavigationConfig,
+    config: &NavigationSettings,
     settings: &NavMeshBakeSettings3D,
 ) -> Vec<(u32, Result<(), BakeError3D>)> {
     builder.add_off_mesh_links_from_world(world);

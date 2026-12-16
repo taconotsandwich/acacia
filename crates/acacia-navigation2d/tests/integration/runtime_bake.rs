@@ -3,10 +3,10 @@ use acacia_core::Entity;
 use acacia_ecs::{FixedTimestep, WorldTransform2D};
 use acacia_navigation::agent_type::AgentType;
 use acacia_navigation::area_costs::NavAreaCosts;
-use acacia_navigation::config::NavigationConfig;
+use acacia_navigation::settings::NavigationSettings;
 use acacia_navigation2d::{
     NavMeshAgent2D, NavMeshBakeSettings2D, NavMeshBuilder2D, NavMeshObstacle2D, NavMeshSource, NavMeshSurface2D,
-    NavigationConfig2D, NavigationPlugin2D, NavigationWorld2D, ObstacleShape2D, SourceOutline,
+    NavigationPlugin2D, NavigationSettings2D, NavigationWorld2D, ObstacleShape2D, SourceOutline,
 };
 use glam::Vec2;
 
@@ -25,7 +25,7 @@ fn app() -> App {
     });
     app.add_plugin(NavigationPlugin2D);
     app.world.register_component::<WorldTransform2D>("WorldTransform2D");
-    app.world.resource_mut::<NavigationConfig>().agent_types = vec![AgentType {
+    app.world.resource_mut::<NavigationSettings>().agent_types = vec![AgentType {
         radius: 0.0,
         ..Default::default()
     }];
@@ -114,7 +114,7 @@ fn auto_bake_runs_before_agents_and_stable_scenes_keep_their_generation() {
 fn auto_bake_tracks_sources_transforms_settings_and_removed_agent_types() {
     let mut app = app();
     app.world
-        .resource_mut::<NavigationConfig>()
+        .resource_mut::<NavigationSettings>()
         .agent_types
         .push(AgentType {
             id: 3,
@@ -145,8 +145,8 @@ fn auto_bake_tracks_sources_transforms_settings_and_removed_agent_types() {
     assert!(!contains(&app, Vec2::splat(5.0), 0));
     assert!(contains(&app, Vec2::splat(25.0), 0));
     app.world.get_component_mut::<NavMeshSource>(source).unwrap().outlines[0].area = 4;
-    app.world.resource_mut::<NavigationConfig2D>().bake.max_verts_per_poly = 3;
-    app.world.resource_mut::<NavigationConfig>().agent_types.pop();
+    app.world.resource_mut::<NavigationSettings2D>().bake.max_verts_per_poly = 3;
+    app.world.resource_mut::<NavigationSettings>().agent_types.pop();
     tick(&mut app);
     let nav_world = app.world.resource::<NavigationWorld2D>();
     assert_eq!(nav_world.loaded_agent_types(), vec![0]);
@@ -174,17 +174,17 @@ fn auto_bake_tracks_sources_transforms_settings_and_removed_agent_types() {
 fn disabled_auto_bake_and_invalid_inputs_preserve_the_loaded_mesh() {
     let mut app = app();
     let entity = surface(&mut app);
-    app.world.resource_mut::<NavigationConfig2D>().auto_bake = false;
+    app.world.resource_mut::<NavigationSettings2D>().auto_bake = false;
     tick(&mut app);
     assert_eq!(generation(&app), 0);
-    app.world.resource_mut::<NavigationConfig2D>().auto_bake = true;
+    app.world.resource_mut::<NavigationSettings2D>().auto_bake = true;
     tick(&mut app);
     assert_eq!(generation(&app), 1);
-    app.world.resource_mut::<NavigationConfig2D>().bake.max_verts_per_poly = 2;
+    app.world.resource_mut::<NavigationSettings2D>().bake.max_verts_per_poly = 2;
     tick(&mut app);
     assert_eq!(generation(&app), 1);
     assert!(contains(&app, Vec2::ONE, 0));
-    app.world.resource_mut::<NavigationConfig2D>().bake.max_verts_per_poly = 6;
+    app.world.resource_mut::<NavigationSettings2D>().bake.max_verts_per_poly = 6;
     tick(&mut app);
     assert_eq!(generation(&app), 2);
     app.world.set_component_enabled::<NavMeshSurface2D>(entity, false);
@@ -226,7 +226,7 @@ fn empty_scene_does_not_unload_a_manually_loaded_mesh() {
 #[test]
 fn static_obstacles_rebake_and_carving_uses_the_baked_radius_and_vertex_cap() {
     let mut app = app();
-    app.world.resource_mut::<NavigationConfig>().agent_types = vec![
+    app.world.resource_mut::<NavigationSettings>().agent_types = vec![
         AgentType {
             radius: 0.0,
             ..Default::default()
@@ -237,7 +237,7 @@ fn static_obstacles_rebake_and_carving_uses_the_baked_radius_and_vertex_cap() {
             ..Default::default()
         },
     ];
-    app.world.resource_mut::<NavigationConfig2D>().bake.max_verts_per_poly = 3;
+    app.world.resource_mut::<NavigationSettings2D>().bake.max_verts_per_poly = 3;
     surface(&mut app);
     let entity = obstacle(&mut app, Vec2::splat(5.0), Vec2::ONE, false);
     tick(&mut app);
@@ -335,7 +335,7 @@ fn carving_tracks_rotation_scale_shape_and_toggle_and_preserves_area_costs() {
     app.world.get_component_mut::<NavMeshObstacle2D>(entity).unwrap().shape = ObstacleShape2D::Circle { radius: 4.0 };
     tick(&mut app);
     assert!(!contains(&app, Vec2::new(5.0, 6.5), 0));
-    app.world.resource_mut::<NavigationConfig2D>().auto_bake = false;
+    app.world.resource_mut::<NavigationSettings2D>().auto_bake = false;
     app.world.get_component_mut::<NavMeshObstacle2D>(entity).unwrap().carve = false;
     tick(&mut app);
     assert!(contains(&app, Vec2::new(5.0, 6.5), 0));
