@@ -198,6 +198,10 @@ mod catalog_tests;
 #[path = "tests/overlays.rs"]
 mod overlay_tests;
 
+#[cfg(test)]
+#[path = "tests/gpu.rs"]
+mod gpu_tests;
+
 pub mod ffi_types {
     use acacia_scripting_core::FfiEntity;
 

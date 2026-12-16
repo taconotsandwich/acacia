@@ -37,9 +37,11 @@ encase.workspace = true
 acacia-wgsl-minify = { path = "../acacia-wgsl-minify" }
 
 [dev-dependencies]
+acacia-gpu-test-support = { path = "../acacia-gpu-test-support" }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
 # The zone tests evaluate zones of both dimensions at 2D and 3D points.
 acacia-render = { path = "../acacia-render", features = ["dimension-2d", "dimension-3d"] }
+acacia-shader-aot = { path = "../acacia-shader-aot" }
 acacia-zone = { path = "../acacia-zone" }
 half.workspace = true
 naga = { version = "=30.0.1", features = ["wgsl-in", "spv-in", "spv-out", "msl-out"] }

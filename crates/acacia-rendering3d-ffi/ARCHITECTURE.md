@@ -48,9 +48,12 @@ Package: `acacia-rendering3d`. Zone: runtime.
 
 ## Testing
 
-- `src/tests/` mirrors the modules; `tests/integration/` covers line and
-  trail renderers, and `domain_table_registers_every_no_mangle_export`.
-- Steps: `breadth.acacia-rendering3d-ffi`, `fast.bindgen-consistency`.
+- `src/tests/` mirrors the modules, with `src/tests/gpu.rs` exercising
+  material pipeline rebuilds on a live GPU; `tests/integration/` covers
+  line and trail renderers, and
+  `domain_table_registers_every_no_mangle_export`.
+- Steps: `breadth.acacia-rendering3d-ffi`, `fast.bindgen-consistency`,
+  `gpu.rendering3d-ffi-pipeline`.
 
 ## Entry points
 

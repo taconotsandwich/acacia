@@ -27,7 +27,7 @@ const WORKGROUP_SIZE: u32 = 64;
 const SORT_KEY_WORDS: u32 = 4;
 const MIN_SORT_CAPACITY: usize = 64;
 const MIN_SLICE_CAPACITY: usize = 16;
-const MAX_PARAMS_SLOTS: usize = 8;
+pub(crate) const MAX_PARAMS_SLOTS: usize = 8;
 
 struct CachedParamsSlot {
     bytes: [u8; std::mem::size_of::<SpriteCullParams>()],
@@ -309,7 +309,7 @@ pub(crate) struct GpuPreparedDrawBuffers {
 pub(crate) struct SpriteGpuCuller {
     device: Option<GpuDeviceId>,
     params_slots: Vec<CachedParamsSlot>,
-    params_next_evict: usize,
+    pub(crate) params_next_evict: usize,
     counters_buffer: Option<Buffer>,
     sort_entries_buffer: Option<Buffer>,
     sort_passes_buffer: Option<Buffer>,
@@ -517,7 +517,7 @@ impl SpriteGpuCuller {
         }))
     }
 
-    fn ensure_buffers(
+    pub(crate) fn ensure_buffers(
         &mut self,
         gpu: &GpuDevice,
         resources: &SpriteRenderResources,
@@ -598,7 +598,7 @@ impl SpriteGpuCuller {
         Ok(())
     }
 
-    fn ensure_params_bg0(
+    pub(crate) fn ensure_params_bg0(
         &mut self,
         gpu: &GpuDevice,
         resources: &SpriteRenderResources,

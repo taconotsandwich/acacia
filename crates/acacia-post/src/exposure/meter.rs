@@ -83,7 +83,7 @@ impl LuminanceMeter {
     /// Take a histogram buffer for this frame to measure light pre-exposed by
     /// `pre_exposure` into, with the index [`Self::measured`] takes. `None`
     /// while every buffer is still on its way to the CPU.
-    pub(super) fn reserve(&self, gpu: &GpuDevice, pre_exposure: f32) -> Result<Option<(usize, Buffer)>, GpuError> {
+    pub(crate) fn reserve(&self, gpu: &GpuDevice, pre_exposure: f32) -> Result<Option<(usize, Buffer)>, GpuError> {
         let mut ring = self.ring();
         let index = match ring.slots.iter().position(|slot| slot.stage == Stage::Free) {
             Some(index) => index,

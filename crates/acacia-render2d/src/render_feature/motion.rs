@@ -102,8 +102,8 @@ where
 }
 
 #[derive(Default)]
-struct SpriteMotionState {
-    frame: Option<u64>,
+pub(crate) struct SpriteMotionState {
+    pub(crate) frame: Option<u64>,
     gpu: MotionPipelineCache<MotionTargetKey<BindGroupLayout>, MotionGpu>,
 }
 
@@ -132,7 +132,7 @@ pub(crate) fn previous_vertex_layout() -> VertexBufferLayout {
     )
 }
 
-pub(super) fn build(graph: &mut RenderGraph, world: &World, depth: Option<TextureFormat>, has_gpu_sprites: bool) {
+pub(crate) fn build(graph: &mut RenderGraph, world: &World, depth: Option<TextureFormat>, has_gpu_sprites: bool) {
     let Some(depth) = depth else {
         return;
     };

@@ -38,7 +38,10 @@ pub struct SpriteViewBuffer {
 impl Resource for SpriteViewBuffer {}
 
 impl SpriteViewBuffer {
-    fn new(gpu: &GpuDevice, layout: &acacia_gpu::api::BindGroupLayout) -> Result<Self, acacia_gpu::GpuError> {
+    pub(crate) fn new(
+        gpu: &GpuDevice,
+        layout: &acacia_gpu::api::BindGroupLayout,
+    ) -> Result<Self, acacia_gpu::GpuError> {
         let buffer = gpu.create_buffer(&acacia_rhi::BufferDescriptor::labeled(
             "acacia.render2d.view_uniform",
             std::mem::size_of::<ViewUniform>() as u64,

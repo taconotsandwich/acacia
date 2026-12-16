@@ -444,3 +444,7 @@ pub const TERRAIN_SHADER_VARIANTS: &[acacia_shader::ShaderVariantSet] = &[
 ];
 
 pub mod script;
+
+#[cfg(all(test, feature = "render-3d", feature = "shader-authoring"))]
+#[path = "tests/gpu/mod.rs"]
+mod gpu_tests;

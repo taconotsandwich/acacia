@@ -59,7 +59,7 @@ acacia-post	crates/acacia-post/src/exposure.rs:230:27: replace > with >= in expo
 acacia-post	crates/acacia-post/src/exposure.rs:53:62: replace * with +	gpu	HISTOGRAM_BYTES sizes only GPU buffers and their copies
 acacia-post	crates/acacia-post/src/exposure/meter.rs:90:38: replace < with <= in LuminanceMeter::reserve	gpu	reserve takes a GpuDevice and its slots hold GPU buffers
 acacia-post	crates/acacia-post/src/fullscreen.rs:386:13: delete match arm TextureFormat::Rgba8Unorm in FullscreenPipelineRes::composite_pipeline_for	gpu	its pipelines are built only on a GpuDevice
-acacia-post	crates/acacia-post/src/motion_blur/gpu.rs:128:17: delete field label from struct SamplerDescriptor expression in bind_group	gpu	the debug label of a GPU sampler
+acacia-post	crates/acacia-post/src/motion_blur/gpu.rs:128:17: delete field label from struct SamplerDescriptor expression in bind_group	equivalent	the sampler label is a debug name no backend reads when it creates the sampler
 acacia-post	crates/acacia-post/src/ssr/build.rs:100:51: replace == with != in SsrFeature::build_passes	gpu	inside the ssr_hiz compute pass closure, which runs only on a GpuDevice
 acacia-post	crates/acacia-post/src/ssr/build.rs:103:80: replace - with + in SsrFeature::build_passes	gpu	inside the ssr_hiz compute pass closure, which runs only on a GpuDevice
 acacia-post	crates/acacia-post/src/ssr/build.rs:103:80: replace - with / in SsrFeature::build_passes	gpu	inside the ssr_hiz compute pass closure, which runs only on a GpuDevice
@@ -90,7 +90,7 @@ acacia-post	crates/acacia-post/src/volumetric/build.rs:246:21: replace && with |
 acacia-post	crates/acacia-post/src/volumetric/build.rs:247:25: replace || with && in VolumetricFeature::build_passes	gpu	inside the volumetric_scatter compute pass closure, which runs only on a GpuDevice
 acacia-post	crates/acacia-post/src/volumetric/build.rs:248:25: replace || with && in VolumetricFeature::build_passes	gpu	inside the volumetric_scatter compute pass closure, which runs only on a GpuDevice
 acacia-post	crates/acacia-post/src/volumetric/build.rs:249:25: replace || with && in VolumetricFeature::build_passes	gpu	inside the volumetric_scatter compute pass closure, which runs only on a GpuDevice
-acacia-post	crates/acacia-post/src/volumetric/warmup.rs:14:9: replace VolumetricFeature::warm_pipelines -> Result<(), String> with Ok(())	gpu	past the early return only a GpuDevice warms the pipelines
+acacia-post	crates/acacia-post/src/volumetric/warmup.rs:14:9: replace VolumetricFeature::warm_pipelines -> Result<(), acacia_render::PipelineWarmupError> with Ok(())	gpu	past the early return only a GpuDevice warms the pipelines
 acacia-post	crates/acacia-post/src/volumetric/warmup.rs:16:13: replace || with && in VolumetricFeature::warm_pipelines	gpu	past the early return only a GpuDevice warms the pipelines
 acacia-post	crates/acacia-post/src/volumetric/warmup.rs:16:52: replace == with != in VolumetricFeature::warm_pipelines	gpu	past the early return only a GpuDevice warms the pipelines
 acacia-post	crates/acacia-post/src/volumetric/warmup.rs:17:13: replace || with && in VolumetricFeature::warm_pipelines	gpu	past the early return only a GpuDevice warms the pipelines
@@ -125,7 +125,7 @@ acacia-rendering3d-ffi	crates/acacia-rendering3d-ffi/src/render_pipeline.rs:64:5
 acacia-rhi-ash	crates/acacia-rhi-ash/src/vulkan/adapter.rs:238:9: replace | with ^ in project_adapter_info	equivalent	GraphicsFeatures flags are disjoint bits, so | and ^ build the same mask
 acacia-rhi-ash	crates/acacia-rhi-ash/src/vulkan/adapter.rs:239:9: replace | with ^ in project_adapter_info	equivalent	GraphicsFeatures flags are disjoint bits, so | and ^ build the same mask
 acacia-rhi-ash	crates/acacia-rhi-ash/src/vulkan/barriers/mapping.rs:149:64: replace | with ^ in texture_mapping	equivalent	vk::AccessFlags flags are disjoint bits, so | and ^ build the same mask
-acacia-rhi-wgpu	crates/acacia-rhi-wgpu/src/surface.rs:118:16: delete ! in WgpuDevice::configure_surface_impl	gpu	needs a display-backed surface that reports its capabilities; the noop backend reports none
+acacia-rhi-wgpu	crates/acacia-rhi-wgpu/src/surface.rs:118:16: delete ! in WgpuDevice::configure_surface_impl	production	needs a display-backed surface that reports its capabilities; the noop backend reports none
 acacia-script-fields	crates/acacia-script-fields/src/replication_policy.rs:24:63: replace | with ^ in ReplicationPolicy::wire_bits	equivalent	the left operand holds bits 0-1, the right is 0 or 4: disjoint bits
 acacia-script-rs	crates/acacia-script-rs/src/behavior/install.rs:59:47: replace + with - in install_behavior_systems	equivalent	Keys belong to separate per-phase executors; for phase values p in 0..=2, both 3+p and 3-p differ from the preparation key p, so installation and replacement are unchanged.
 acacia-scripting-ffi	crates/acacia-scripting-ffi/src/ffi/script/packet/decode.rs:102:19: replace > with >= in ResponseEncoder::append_bytes	equivalent	differs only when offset equals the length, where resize(offset, 0) changes nothing

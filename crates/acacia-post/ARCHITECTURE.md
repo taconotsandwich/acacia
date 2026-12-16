@@ -113,10 +113,16 @@ Package: `acacia-post`. Zone: runtime.
 - `tests/integration/`: CPU ports of the WGSL math (froxel coverage, the
   GTAO kernel, SSR rays, SSAO and SSR reprojection) and
   `shader_registry` (every variant validates, unique keys).
-- GPU pixel tests of these passes run in `acacia-post-shader-aot` and
+- `src/tests/gpu/` exercises post GPU passes directly on a real device
+  (atmosphere apply warmup, depth-of-field depth view, luminance meter
+  slots, fullscreen composite format lookup, persistent texture usage,
+  volumetric warmup and shadow gating, and SSR Hi-Z and temporal
+  reflections).
+- GPU pixel tests of these passes also run in `acacia-post-shader-aot` and
   `acacia-rendering3d-shader-aot`.
 - Steps: `breadth.acacia-post` (with `post3d`),
-  `breadth.acacia-post.shader`, `isolation.post-featureless-build`.
+  `breadth.acacia-post.shader`, `gpu.post-passes`,
+  `isolation.post-featureless-build`.
 
 ## Entry points
 

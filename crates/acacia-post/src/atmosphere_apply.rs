@@ -10,7 +10,7 @@ use acacia_rhi::{TextureAspect, TextureFormat, TextureViewDescriptor};
 use acacia_shader::{ShaderError, ShaderLibrary, ShaderVariantCache};
 
 mod pipeline;
-use pipeline::ApplyGpu;
+pub(crate) use pipeline::ApplyGpu;
 
 const LUMINANCE: &str = "atmosphere_aerial_luminance";
 const TRANSMITTANCE: &str = "atmosphere_aerial_transmittance";
@@ -39,9 +39,9 @@ impl Media {
 }
 
 #[derive(Default)]
-struct ApplyCache {
+pub(crate) struct ApplyCache {
     device: Option<GpuDeviceId>,
-    pipelines: Vec<Arc<ApplyGpu>>,
+    pub(crate) pipelines: Vec<Arc<ApplyGpu>>,
 }
 
 pub fn warm_atmosphere_apply(world: &World) -> Result<(), acacia_render::PipelineWarmupError> {
@@ -92,7 +92,7 @@ pub fn warm_atmosphere_apply(world: &World) -> Result<(), acacia_render::Pipelin
 /// Device-owned compositor pipelines, shared by sky and standalone fog.
 #[derive(Default)]
 pub struct AtmosphereApplyPipelines {
-    cache: Mutex<ApplyCache>,
+    pub(crate) cache: Mutex<ApplyCache>,
 }
 
 impl Resource for AtmosphereApplyPipelines {}

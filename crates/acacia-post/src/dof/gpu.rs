@@ -140,7 +140,7 @@ pub(super) fn texture_view<'r>(resources: &'r RenderResources<'_>, id: VirtualRe
 
 /// A view of only the depth of the graph depth texture `id`, which a
 /// depth-and-stencil format needs to be sampled.
-pub(super) fn depth_view(resources: &RenderResources<'_>, id: VirtualResourceId) -> Option<TextureView> {
+pub(crate) fn depth_view(resources: &RenderResources<'_>, id: VirtualResourceId) -> Option<TextureView> {
     let handle = resources.allocations.texture_handle(id)?;
     let texture = resources.textures.texture(handle).ok()?;
     Some(texture.create_view(&TextureViewDescriptor {

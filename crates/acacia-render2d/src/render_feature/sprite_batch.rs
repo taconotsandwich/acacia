@@ -185,7 +185,7 @@ pub(crate) fn fallback_entry_matches_batch(
 }
 
 #[allow(clippy::too_many_arguments)]
-pub(super) fn submit_table_fallback(
+pub(crate) fn submit_table_fallback(
     world: &World,
     pass: &mut acacia_gpu::api::RenderPass<'_>,
     gpu: &acacia_gpu::GpuDevice,
