@@ -5,9 +5,9 @@ use super::{
     validate_texture_descriptor, validate_texture_view,
 };
 use crate::{
-    AddressMode, BufferDescriptor, BufferUsages, Extent3d, Fact, GraphicsCapabilities, GraphicsFeatures,
-    GraphicsLimits, MemoryIntent, QuerySetDescriptor, QueryType, RhiError, SamplerBorderColor, SamplerDescriptor,
-    TextureAspect, TextureDescriptor, TextureDimension, TextureFormat, TextureFormatCapabilities,
+    AddressMode, BufferDescriptor, BufferUsages, DescriptorValidationError, Extent3d, Fact, GraphicsCapabilities,
+    GraphicsFeatures, GraphicsLimits, MemoryIntent, QuerySetDescriptor, QueryType, RhiError, SamplerBorderColor,
+    SamplerDescriptor, TextureAspect, TextureDescriptor, TextureDimension, TextureFormat, TextureFormatCapabilities,
     TextureFormatFeatures, TextureUsages, TextureViewDescriptor, TextureViewDimension,
 };
 
@@ -288,16 +288,25 @@ fn compressed_texture_regression_uses_portable_dimension_rules() {
     d1.format = TextureFormat::Bc1RgbaUnorm;
     assert!(matches!(
         validate_texture_descriptor(&d1, &capabilities),
-        Err(RhiError::InvalidDescriptor { reason, .. })
-            if reason == "texture dimensions do not satisfy the format block-size requirements"
+        Err(RhiError::InvalidDescriptor {
+            reason: DescriptorValidationError::TextureExtentNotBlockAligned {
+                format: TextureFormat::Bc1RgbaUnorm,
+                ..
+            },
+            ..
+        })
     ));
 
     let mut d3 = texture_descriptor(TextureDimension::D3);
     d3.format = TextureFormat::Bc1RgbaUnorm;
     assert!(matches!(
         validate_texture_descriptor(&d3, &capabilities),
-        Err(RhiError::InvalidDescriptor { reason, .. })
-            if reason == "compressed 3D textures require sliced-3D features outside the RHI contract"
+        Err(RhiError::InvalidDescriptor {
+            reason: DescriptorValidationError::Compressed3dTextureUnsupported {
+                format: TextureFormat::Bc1RgbaUnorm,
+            },
+            ..
+        })
     ));
 }
 
@@ -342,9 +351,13 @@ fn a_two_plane_texture_is_one_even_single_sample_2d_picture() {
     let refused = |descriptor: &TextureDescriptor| {
         matches!(
             validate_texture_descriptor(descriptor, &capabilities),
-            Err(RhiError::InvalidDescriptor { reason, .. })
-                if reason == "multi-planar textures must be even-sized 2D images of one layer, mip and sample, \
-                              without view formats"
+            Err(RhiError::InvalidDescriptor {
+                reason: DescriptorValidationError::InvalidMultiPlanarTexture {
+                    format: TextureFormat::Nv12,
+                    ..
+                },
+                ..
+            })
         )
     };
     assert!(validate_texture_descriptor(&two_plane_texture(), &capabilities).is_ok());
@@ -386,16 +399,24 @@ fn a_two_plane_texture_is_viewed_one_plane_at_a_time_as_that_plane_format() {
 
     assert!(matches!(
         validate_texture_view(&plane(TextureAspect::All, None), &texture),
-        Err(RhiError::InvalidDescriptor { reason, .. })
-            if reason == "a multi-planar texture is viewed through one plane aspect"
+        Err(RhiError::InvalidDescriptor {
+            reason: DescriptorValidationError::MultiPlanarViewRequiresPlaneAspect {
+                format: TextureFormat::Nv12,
+                aspect: TextureAspect::All,
+            },
+            ..
+        })
     ));
     assert!(matches!(
-        validate_texture_view(
-            &plane(TextureAspect::Plane1, Some(TextureFormat::R8Unorm)),
-            &texture
-        ),
-        Err(RhiError::InvalidDescriptor { reason, .. })
-            if reason == "format is not the selected plane's format"
+        validate_texture_view(&plane(TextureAspect::Plane1, Some(TextureFormat::R8Unorm)), &texture),
+        Err(RhiError::InvalidDescriptor {
+            reason: DescriptorValidationError::MultiPlanarViewFormatMismatch {
+                aspect: TextureAspect::Plane1,
+                expected: TextureFormat::Rg8Unorm,
+                actual: TextureFormat::R8Unorm,
+            },
+            ..
+        })
     ));
     assert!(
         validate_texture_view(
@@ -419,7 +440,13 @@ fn a_single_plane_texture_view_reinterprets_only_a_declared_view_format() {
     assert_eq!(declared.format, TextureFormat::Rgba8UnormSrgb);
     assert!(matches!(
         validate_texture_view(&view(TextureFormat::Bgra8Unorm), &texture),
-        Err(RhiError::InvalidDescriptor { reason, .. }) if reason == "format is not declared by the texture"
+        Err(RhiError::InvalidDescriptor {
+            reason: DescriptorValidationError::TextureViewFormatNotDeclared {
+                texture_format: TextureFormat::Rgba8Unorm,
+                view_format: TextureFormat::Bgra8Unorm,
+            },
+            ..
+        })
     ));
 }
 

@@ -1,10 +1,18 @@
-use crate::{BufferDescriptor, BufferUsages, GraphicsCapabilities, MemoryIntent, RhiError, RhiResult};
+use crate::{
+    BufferDescriptor, BufferUsages, DescriptorValidationError, GraphicsCapabilities, MemoryIntent, RhiError, RhiResult,
+};
 
 use super::super::common::invalid_descriptor;
 
 pub fn validate_buffer_descriptor(descriptor: &BufferDescriptor, capabilities: &GraphicsCapabilities) -> RhiResult<()> {
-    if descriptor.size == 0 || descriptor.usage.is_empty() {
-        return Err(invalid_descriptor("buffer", "size and usage must be nonzero"));
+    if descriptor.size == 0 {
+        return Err(invalid_descriptor("buffer", DescriptorValidationError::ZeroBufferSize));
+    }
+    if descriptor.usage.is_empty() {
+        return Err(invalid_descriptor(
+            "buffer",
+            DescriptorValidationError::EmptyBufferUsage,
+        ));
     }
     if descriptor.size > capabilities.limits.max_buffer_size {
         return Err(RhiError::LimitExceeded {
@@ -17,7 +25,7 @@ pub fn validate_buffer_descriptor(descriptor: &BufferDescriptor, capabilities: &
     if descriptor.memory == MemoryIntent::TransientAttachment {
         return Err(invalid_descriptor(
             "buffer",
-            "transient attachment memory is only valid for textures",
+            DescriptorValidationError::TransientMemoryOnBuffer,
         ));
     }
     Ok(())
@@ -30,13 +38,17 @@ fn validate_mapped_buffer_descriptor(descriptor: &BufferDescriptor) -> RhiResult
     if !(BufferUsages::MAP_READ | BufferUsages::COPY_DST).contains(descriptor.usage) {
         return Err(invalid_descriptor(
             "buffer",
-            "MAP_READ may only be combined with COPY_DST",
+            DescriptorValidationError::MapReadInvalidUsageCombination {
+                usage: descriptor.usage,
+            },
         ));
     }
     if descriptor.memory != MemoryIntent::CpuReadback {
         return Err(invalid_descriptor(
             "buffer",
-            "MAP_READ requires CpuReadback memory intent",
+            DescriptorValidationError::MapReadRequiresCpuReadback {
+                memory: descriptor.memory,
+            },
         ));
     }
     Ok(())

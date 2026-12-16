@@ -117,7 +117,7 @@ impl Allocation {
         if !self.host_visible() {
             return Err(RhiError::InvalidDescriptor {
                 object: "Vulkan allocation",
-                reason: "the host cannot map memory that is not host-visible".to_string(),
+                reason: acacia_rhi::DescriptorValidationError::AllocationNotHostVisible,
             });
         }
         let mut allocation = lock(&self.value);
@@ -181,7 +181,11 @@ impl MappedAllocation<'_> {
         if offset.checked_add(length).is_none_or(|end| end as u64 > size) {
             return Err(RhiError::InvalidDescriptor {
                 object: "mapped Vulkan allocation",
-                reason: "range exceeds allocation size".to_string(),
+                reason: acacia_rhi::DescriptorValidationError::MappedAllocationRangeOutOfBounds {
+                    offset,
+                    length,
+                    allocation_size: size,
+                },
             });
         }
         Ok(())

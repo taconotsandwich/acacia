@@ -8,8 +8,9 @@
 use std::sync::Arc;
 
 use acacia_rhi::{
-    AddressSpace, MachSendRight, RhiError, RhiResult, SharedMemoryHandle, SharedTextureMemory, TextureAspect,
-    TextureDescriptor, TextureHandle, validate_shared_texture_descriptor, validation::validate_texture_descriptor,
+    AddressSpace, DescriptorValidationError, MachSendRight, RhiError, RhiResult, SharedMemoryHandle,
+    SharedTextureMemory, TextureAspect, TextureDescriptor, TextureHandle, validate_shared_texture_descriptor,
+    validation::validate_texture_descriptor,
 };
 use objc2_core_foundation::{CFDictionary, CFNumber, CFRetained};
 use objc2_io_surface::{
@@ -60,7 +61,7 @@ impl ExportedLayout {
     }
 
     pub fn decode(bytes: &[u8]) -> RhiResult<Self> {
-        let refused = || invalid("the shared memory layout was not exported by a Metal device");
+        let refused = || invalid(DescriptorValidationError::SharedMemoryLayoutNotFromBackend { backend: "Metal" });
         if bytes.len() != LAYOUT_LEN || bytes[..4] != LAYOUT_TAG {
             return Err(refused());
         }
@@ -82,18 +83,16 @@ impl ExportedLayout {
             });
         }
         if *self != Self::of(registry_id, descriptor) {
-            return Err(invalid(
-                "the descriptor differs from the one the memory was exported with",
-            ));
+            return Err(invalid(DescriptorValidationError::SharedTextureDescriptorMismatch));
         }
         Ok(())
     }
 }
 
-fn invalid(reason: &str) -> RhiError {
+fn invalid(reason: DescriptorValidationError) -> RhiError {
     RhiError::InvalidDescriptor {
         object: "shared texture",
-        reason: reason.to_string(),
+        reason,
     }
 }
 
@@ -140,10 +139,12 @@ impl MetalDevice {
         validate_texture_descriptor(descriptor, &self.info.capabilities)?;
         validate_shared_texture_descriptor(descriptor)?;
         let format = metal_pixel_format(descriptor.format);
-        let bytes_per_element = descriptor
-            .format
-            .block_copy_size(TextureAspect::All)
-            .ok_or_else(|| invalid("the format has no single texel size"))?;
+        let bytes_per_element = descriptor.format.block_copy_size(TextureAspect::All).ok_or(invalid(
+            DescriptorValidationError::TextureFormatMissingCopyFootprint {
+                format: descriptor.format,
+                aspect: TextureAspect::All,
+            },
+        ))?;
         let alignment = self.native.minimumLinearTextureAlignmentForPixelFormat(format).max(1) as u64;
         let bytes_per_row =
             (u64::from(descriptor.size.width) * u64::from(bytes_per_element)).div_ceil(alignment) * alignment;
@@ -185,13 +186,17 @@ impl MetalDevice {
         let port = memory
             .handle
             .into_mach_port()
-            .map_err(|_| invalid("a Metal device imports shared memory only as a Mach port"))?;
+            .map_err(|_| invalid(DescriptorValidationError::SharedMemoryHandleWrongKind { expected: "Mach port" }))?;
         let surface = IOSurfaceRef::lookup_from_mach_port(port.as_raw())
-            .ok_or_else(|| invalid("the Mach port names no IOSurface"))?;
+            .ok_or(invalid(DescriptorValidationError::SharedMemoryMachPortMissingIoSurface))?;
         drop(port);
-        let size = (descriptor.size.width as usize, descriptor.size.height as usize);
-        if (surface.width(), surface.height()) != size {
-            return Err(invalid("the IOSurface differs in size from the descriptor"));
+        let actual = [surface.width(), surface.height()];
+        let expected = [descriptor.size.width, descriptor.size.height];
+        if actual != [expected[0] as usize, expected[1] as usize] {
+            return Err(invalid(DescriptorValidationError::SharedTextureExtentMismatch {
+                expected,
+                actual,
+            }));
         }
         let value = self.texture_on_surface(descriptor, &surface)?;
         Ok(self.insert_shared_texture(descriptor, value))

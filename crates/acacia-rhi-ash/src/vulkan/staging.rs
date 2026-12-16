@@ -1,6 +1,6 @@
 use std::sync::{Arc, Mutex};
 
-use acacia_rhi::{COPY_BUFFER_ALIGNMENT, MemoryIntent, RhiError, RhiResult};
+use acacia_rhi::{COPY_BUFFER_ALIGNMENT, DescriptorValidationError, MemoryIntent, RhiError, RhiResult};
 use ash::vk;
 
 use super::{
@@ -29,7 +29,7 @@ impl StagingBuffer {
         if size == 0 {
             return Err(RhiError::InvalidDescriptor {
                 object: "Vulkan staging buffer",
-                reason: "staging buffers must not be empty".to_string(),
+                reason: DescriptorValidationError::ZeroStagingBufferSize,
             });
         }
         let create_info = vk::BufferCreateInfo::default()
@@ -91,7 +91,7 @@ impl StagingPool {
         if size == 0 {
             return Err(RhiError::InvalidDescriptor {
                 object: "Vulkan staging buffer",
-                reason: "staged uploads must not be empty".to_string(),
+                reason: DescriptorValidationError::ZeroStagingBufferSize,
             });
         }
         let reused = {
@@ -159,9 +159,9 @@ impl PackedWrites {
 
     /// Copies `data` into the next reserved span and returns where it landed.
     pub fn push(&mut self, data: &[u8]) -> RhiResult<(vk::Buffer, u64)> {
-        let staging = self.staging.as_ref().ok_or_else(|| RhiError::InvalidDescriptor {
+        let staging = self.staging.as_ref().ok_or(RhiError::InvalidDescriptor {
             object: "Vulkan packed staging",
-            reason: "a buffer write was recorded without reserved staging".to_string(),
+            reason: DescriptorValidationError::StagingNotReserved,
         })?;
         let offset = self.offset;
         staging.write(offset, data)?;

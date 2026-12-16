@@ -1,7 +1,7 @@
 use crate::{
-    BufferHandle, BufferSlice, BufferUsages, CommandValidationError, GraphicsCapabilities, GraphicsFeatures,
-    IMMEDIATE_DATA_ALIGNMENT, ObjectKind, QueryType, RhiError, RhiResult, TextureUsages, TimestampWrites,
-    UsageMismatchError,
+    BufferHandle, BufferSlice, BufferUsages, CommandValidationError, DescriptorValidationError, GraphicsCapabilities,
+    GraphicsFeatures, IMMEDIATE_DATA_ALIGNMENT, ObjectKind, QueryType, RhiError, RhiResult, TextureUsages,
+    TimestampWrites, UsageMismatchError,
 };
 
 use super::resolver::{ResolvedBuffer, ValidationResolver};
@@ -15,11 +15,8 @@ pub(super) fn invalid(operation: usize, command: Option<usize>, reason: CommandV
     }
 }
 
-pub(super) fn invalid_descriptor(object: &'static str, reason: impl Into<String>) -> RhiError {
-    RhiError::InvalidDescriptor {
-        object,
-        reason: reason.into(),
-    }
+pub(super) fn invalid_descriptor(object: &'static str, reason: DescriptorValidationError) -> RhiError {
+    RhiError::InvalidDescriptor { object, reason }
 }
 
 pub(super) fn limit(name: &'static str, required: u64, supported: u64) -> RhiError {

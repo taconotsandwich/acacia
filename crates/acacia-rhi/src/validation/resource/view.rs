@@ -1,5 +1,6 @@
 use crate::{
-    RhiResult, TextureDescriptor, TextureDimension, TextureFormat, TextureViewDescriptor, TextureViewDimension,
+    DescriptorValidationError, RhiResult, TextureDescriptor, TextureDimension, TextureFormat, TextureViewDescriptor,
+    TextureViewDimension,
 };
 
 use super::super::common::invalid_descriptor;
@@ -25,11 +26,21 @@ pub fn validate_texture_view(
             .unwrap_or(texture.size.depth_or_array_layers.saturating_sub(view.base_array_layer))
     };
     if mip_count == 0
-        || layer_count == 0
         || view
             .base_mip_level
             .checked_add(mip_count)
             .is_none_or(|end| end > texture.mip_level_count)
+    {
+        return Err(invalid_descriptor(
+            "texture view",
+            DescriptorValidationError::TextureViewMipRangeOutOfBounds {
+                base_mip_level: view.base_mip_level,
+                mip_level_count: mip_count,
+                texture_mip_level_count: texture.mip_level_count,
+            },
+        ));
+    }
+    if layer_count == 0
         || view
             .base_array_layer
             .checked_add(layer_count)
@@ -37,7 +48,11 @@ pub fn validate_texture_view(
     {
         return Err(invalid_descriptor(
             "texture view",
-            "mip or array-layer range is out of bounds",
+            DescriptorValidationError::TextureViewLayerRangeOutOfBounds {
+                base_array_layer: view.base_array_layer,
+                array_layer_count: layer_count,
+                texture_layers: texture.size.depth_or_array_layers,
+            },
         ));
     }
     let format = if texture.format.is_multi_planar() {
@@ -46,13 +61,22 @@ pub fn validate_texture_view(
         let Some(plane) = texture.format.plane_format(view.aspect) else {
             return Err(invalid_descriptor(
                 "texture view",
-                "a multi-planar texture is viewed through one plane aspect",
+                DescriptorValidationError::MultiPlanarViewRequiresPlaneAspect {
+                    format: texture.format,
+                    aspect: view.aspect,
+                },
             ));
         };
-        if view.format.is_some_and(|format| format != plane) {
+        if let Some(actual) = view.format
+            && actual != plane
+        {
             return Err(invalid_descriptor(
                 "texture view",
-                "format is not the selected plane's format",
+                DescriptorValidationError::MultiPlanarViewFormatMismatch {
+                    aspect: view.aspect,
+                    expected: plane,
+                    actual,
+                },
             ));
         }
         plane
@@ -61,13 +85,19 @@ pub fn validate_texture_view(
         if format != texture.format && !texture.view_formats.contains(&format) {
             return Err(invalid_descriptor(
                 "texture view",
-                "format is not declared by the texture",
+                DescriptorValidationError::TextureViewFormatNotDeclared {
+                    texture_format: texture.format,
+                    view_format: format,
+                },
             ));
         }
         if !format.supports_aspect(view.aspect) {
             return Err(invalid_descriptor(
                 "texture view",
-                "aspect is invalid for the view format",
+                DescriptorValidationError::InvalidAspectForFormat {
+                    format,
+                    aspect: view.aspect,
+                },
             ));
         }
         format
@@ -96,7 +126,12 @@ pub fn validate_texture_view(
     if !dimension_valid {
         return Err(invalid_descriptor(
             "texture view",
-            "view dimension or array-layer range is incompatible with the texture",
+            DescriptorValidationError::IncompatibleTextureViewDimension {
+                texture_dimension: texture.dimension,
+                view_dimension: dimension,
+                base_array_layer: view.base_array_layer,
+                array_layer_count: layer_count,
+            },
         ));
     }
     Ok(ValidatedTextureView {

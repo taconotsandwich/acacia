@@ -22,7 +22,10 @@ impl MetalDevice {
         if submissions.latest_submitted.is_none_or(|latest| target > latest) {
             return Err(RhiError::InvalidDescriptor {
                 object: "submission wait",
-                reason: format!("submission {} was not submitted by this device", target.value()),
+                reason: acacia_rhi::DescriptorValidationError::SubmissionNotSubmitted {
+                    requested: target,
+                    latest: submissions.latest_submitted,
+                },
             });
         }
         Ok(submissions
@@ -77,14 +80,20 @@ impl MetalDevice {
             .range
             .end
             .checked_sub(request.range.start)
-            .ok_or_else(|| RhiError::InvalidDescriptor {
+            .ok_or(RhiError::InvalidDescriptor {
                 object: "buffer readback",
-                reason: "range is reversed".to_string(),
+                reason: acacia_rhi::DescriptorValidationError::BufferReadbackRangeEmptyOrReversed {
+                    start: request.range.start,
+                    end: request.range.end,
+                },
             })?;
         if request.range.end > source.descriptor.size {
             return Err(RhiError::InvalidDescriptor {
                 object: "buffer readback",
-                reason: "range exceeds the buffer".to_string(),
+                reason: acacia_rhi::DescriptorValidationError::BufferReadbackRangeExceedsBuffer {
+                    end: request.range.end,
+                    buffer_size: source.descriptor.size,
+                },
             });
         }
         if size == 0 {
@@ -303,9 +312,12 @@ fn visit_bytes(buffer: &NativeBuffer, range: Range<u64>, visit: &mut dyn FnMut(&
     let bytes = buffer
         .value
         .bytes(range.start as usize..range.end as usize)
-        .ok_or_else(|| RhiError::InvalidDescriptor {
+        .ok_or(RhiError::InvalidDescriptor {
             object: "buffer readback",
-            reason: "range exceeds the buffer".to_string(),
+            reason: acacia_rhi::DescriptorValidationError::BufferReadbackRangeExceedsBuffer {
+                end: range.end,
+                buffer_size: buffer.descriptor.size,
+            },
         })?;
     // SAFETY: the bytes lie inside the buffer, and nothing writes them while `visit` borrows
     // them. Either the caller holds api_gate and saw every submission that used the buffer

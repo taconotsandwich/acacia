@@ -79,10 +79,22 @@ impl VulkanDevice {
 }
 
 fn readback_span(range: &Range<u64>, buffer_size: u64) -> RhiResult<ReadbackSpan> {
-    if range.start >= range.end || range.end > buffer_size {
+    if range.start >= range.end {
         return Err(RhiError::InvalidDescriptor {
             object: "buffer readback",
-            reason: "range must be nonempty and contained in the buffer".to_string(),
+            reason: acacia_rhi::DescriptorValidationError::BufferReadbackRangeEmptyOrReversed {
+                start: range.start,
+                end: range.end,
+            },
+        });
+    }
+    if range.end > buffer_size {
+        return Err(RhiError::InvalidDescriptor {
+            object: "buffer readback",
+            reason: acacia_rhi::DescriptorValidationError::BufferReadbackRangeExceedsBuffer {
+                end: range.end,
+                buffer_size,
+            },
         });
     }
     let offset = usize::try_from(range.start).map_err(|_| RhiError::ResourceExhausted {
@@ -99,7 +111,10 @@ fn validate_submitted_after(after: SubmissionId, latest_submitted: Option<Submis
     if latest_submitted.is_none_or(|latest| after > latest) {
         return Err(RhiError::InvalidDescriptor {
             object: "buffer readback",
-            reason: "the requested submission has not been submitted".to_string(),
+            reason: acacia_rhi::DescriptorValidationError::SubmissionNotSubmitted {
+                requested: after,
+                latest: latest_submitted,
+            },
         });
     }
     Ok(())

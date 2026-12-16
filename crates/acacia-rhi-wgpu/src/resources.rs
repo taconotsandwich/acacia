@@ -210,7 +210,7 @@ impl WgpuDevice {
                 Ok(wgpu::BindGroupLayoutEntry {
                     binding: entry.binding,
                     visibility: shader_stages(entry.visibility),
-                    ty: binding_type(entry.ty)?,
+                    ty: binding_type(entry.binding, entry.ty)?,
                     count: entry
                         .count
                         .map(|count| NonZeroU32::new(count).expect("binding array count was validated")),
@@ -321,7 +321,10 @@ impl WgpuDevice {
         if descriptor.count > wgpu::QUERY_SET_MAX_QUERIES {
             return Err(invalid(
                 "query set",
-                format!("query count must be between 1 and {}", wgpu::QUERY_SET_MAX_QUERIES),
+                acacia_rhi::DescriptorValidationError::QueryCountExceedsLimit {
+                    count: descriptor.count,
+                    limit: wgpu::QUERY_SET_MAX_QUERIES,
+                },
             ));
         }
         let ty = match descriptor.ty {
@@ -384,20 +387,38 @@ impl WgpuDevice {
     ) -> RhiResult<PreparedBuffer> {
         let buffer = self.buffers.lock().get_cloned(binding.buffer)?;
         let size = match binding.size {
-            Some(0) => return Err(invalid("bind group", "buffer binding size is zero")),
+            Some(0) => {
+                return Err(invalid(
+                    "bind group",
+                    acacia_rhi::DescriptorValidationError::ZeroBufferBindingSize {
+                        binding: expected.binding,
+                    },
+                ));
+            }
             Some(size) => NonZeroU64::new(size),
             None => None,
         };
-        let end = binding
-            .offset
-            .checked_add(
-                binding
-                    .size
-                    .unwrap_or(buffer.descriptor.size.saturating_sub(binding.offset)),
-            )
-            .ok_or_else(|| invalid("bind group", "buffer binding range overflows"))?;
+        let requested_size = binding
+            .size
+            .unwrap_or(buffer.descriptor.size.saturating_sub(binding.offset));
+        let end = binding.offset.checked_add(requested_size).ok_or(invalid(
+            "bind group",
+            acacia_rhi::DescriptorValidationError::BufferBindingRangeOverflow {
+                binding: expected.binding,
+                offset: binding.offset,
+                size: requested_size,
+            },
+        ))?;
         if binding.offset >= buffer.descriptor.size || end > buffer.descriptor.size {
-            return Err(invalid("bind group", "buffer binding range is out of bounds"));
+            return Err(invalid(
+                "bind group",
+                acacia_rhi::DescriptorValidationError::BufferBindingRangeOutOfBounds {
+                    binding: expected.binding,
+                    offset: binding.offset,
+                    size: requested_size,
+                    buffer_size: buffer.descriptor.size,
+                },
+            ));
         }
         let effective_size = end - binding.offset;
         validate_buffer_binding(

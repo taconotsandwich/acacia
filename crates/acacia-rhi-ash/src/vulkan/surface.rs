@@ -1,9 +1,9 @@
 use std::sync::{Arc, Mutex};
 
 use acacia_rhi::{
-    Extent3d, MemoryIntent, OrderedSubmission, RhiError, RhiResult, SubmissionId, SurfaceCapabilities,
-    SurfaceConfiguration, SurfaceDescriptor, SurfaceFrame, SurfaceFrameInfo, SurfaceHandle, SurfaceIssue,
-    TextureDescriptor, TextureDimension, TextureHandle,
+    DescriptorValidationError, Extent3d, MemoryIntent, OrderedSubmission, RhiError, RhiResult, SubmissionId,
+    SurfaceCapabilities, SurfaceConfiguration, SurfaceDescriptor, SurfaceFrame, SurfaceFrameInfo, SurfaceHandle,
+    SurfaceIssue, TextureDescriptor, TextureDimension, TextureHandle,
 };
 use ash::vk;
 
@@ -44,7 +44,7 @@ impl VulkanDevice {
         if !supported {
             return Err(RhiError::InvalidDescriptor {
                 object: "surface",
-                reason: "the selected Vulkan queue family cannot present to this target".into(),
+                reason: DescriptorValidationError::SurfacePresentationUnsupported,
             });
         }
         Ok(lock(&self.surfaces).insert(native))
@@ -71,7 +71,7 @@ impl VulkanDevice {
         if self.surface_frames.any_for_surface(handle) {
             return Err(RhiError::InvalidDescriptor {
                 object: "surface configuration",
-                reason: "cannot reconfigure a surface with an acquired frame".into(),
+                reason: DescriptorValidationError::SurfaceHasAcquiredFrame,
             });
         }
         let (value, old_swapchain, label) = {
@@ -108,19 +108,16 @@ impl VulkanDevice {
         if self.surface_frames.any_for_surface(handle) {
             return Err(RhiError::InvalidDescriptor {
                 object: "surface",
-                reason: "the surface already has an acquired frame".into(),
+                reason: DescriptorValidationError::SurfaceHasAcquiredFrame,
             });
         }
         let (swapchain, synchronization) = {
             let mut surfaces = lock(&self.surfaces);
             let surface = surfaces.get_mut(handle)?;
-            let configured = surface
-                .configuration
-                .as_mut()
-                .ok_or_else(|| RhiError::InvalidDescriptor {
-                    object: "surface",
-                    reason: "surface must be configured before frame acquisition".into(),
-                })?;
+            let configured = surface.configuration.as_mut().ok_or(RhiError::InvalidDescriptor {
+                object: "surface",
+                reason: DescriptorValidationError::SurfaceNotConfigured,
+            })?;
             if configured.needs_reconfigure {
                 return Err(RhiError::Surface(SurfaceIssue::Outdated));
             }
@@ -216,7 +213,7 @@ impl VulkanDevice {
         if native.surface != frame.surface || native.texture != frame.texture {
             return Err(RhiError::InvalidDescriptor {
                 object: "surface frame",
-                reason: "surface, token, and texture do not identify the same frame".into(),
+                reason: DescriptorValidationError::SurfaceFrameIdentityMismatch,
             });
         }
         {
@@ -234,7 +231,7 @@ impl VulkanDevice {
         if *lock(&texture.surface_frame) != Some(frame.token) {
             return Err(RhiError::InvalidDescriptor {
                 object: "surface frame",
-                reason: "transient texture ownership is inconsistent".into(),
+                reason: DescriptorValidationError::SurfaceFrameTextureOwnershipMismatch,
             });
         }
         // A caller may present or discard without scheduling a final rendering submission.
@@ -320,7 +317,7 @@ impl VulkanDevice {
         if self.surface_frames.any_for_surface(handle) {
             return Err(RhiError::InvalidDescriptor {
                 object: "surface",
-                reason: "cannot destroy a surface with an acquired frame".into(),
+                reason: DescriptorValidationError::SurfaceHasAcquiredFrame,
             });
         }
         let image_handles = lock(&self.surfaces)

@@ -2,9 +2,9 @@ use std::sync::Arc;
 use std::task::{Poll, Waker};
 
 use acacia_rhi::{
-    CompositeAlphaMode, MemoryIntent, PresentMode, RhiError, RhiResult, SurfaceCapabilities, SurfaceConfiguration,
-    SurfaceDescriptor, SurfaceFrame, SurfaceFrameInfo, SurfaceHandle, SurfaceIssue, TextureDescriptor,
-    TextureDimension, TextureFormat, TextureUsages,
+    CompositeAlphaMode, DescriptorValidationError, MemoryIntent, PresentMode, RhiError, RhiResult, SurfaceCapabilities,
+    SurfaceConfiguration, SurfaceDescriptor, SurfaceFrame, SurfaceFrameInfo, SurfaceHandle, SurfaceIssue,
+    TextureDescriptor, TextureDimension, TextureFormat, TextureUsages,
 };
 use objc2::{
     MainThreadMarker,
@@ -16,7 +16,7 @@ use objc2_core_foundation::CGSize;
 use objc2_metal::{MTLCommandBuffer, MTLCommandQueue, MTLDrawable};
 use objc2_quartz_core::{CAMetalDrawable, CAMetalLayer};
 use parking_lot::Mutex;
-use raw_window_handle::RawWindowHandle;
+use raw_window_handle::{HandleError, RawWindowHandle};
 
 use super::{
     device::MetalDevice,
@@ -82,12 +82,17 @@ impl MetalDevice {
             .window_handle()
             .map_err(|error| RhiError::InvalidDescriptor {
                 object: "surface",
-                reason: error.to_string(),
+                reason: match error {
+                    HandleError::NotSupported => {
+                        DescriptorValidationError::RawWindowHandleNotSupported { kind: "window" }
+                    }
+                    _ => DescriptorValidationError::RawWindowHandleUnavailable { kind: "window" },
+                },
             })?;
         let RawWindowHandle::AppKit(handle) = window.as_raw() else {
             return Err(RhiError::InvalidDescriptor {
                 object: "surface",
-                reason: "the Metal backend requires an AppKit window handle".to_string(),
+                reason: DescriptorValidationError::UnsupportedWindowHandle { backend: "Metal" },
             });
         };
         let _main_thread = MainThreadMarker::new().ok_or_else(|| RhiError::Backend {
@@ -143,32 +148,77 @@ impl MetalDevice {
         if self.surface_frames.lock().any(|frame| frame.surface == surface) {
             return Err(RhiError::InvalidDescriptor {
                 object: "surface",
-                reason: "cannot configure while a frame is acquired".to_string(),
+                reason: DescriptorValidationError::SurfaceHasAcquiredFrame,
             });
         }
         let capabilities = self.surface_capabilities_impl(surface)?;
-        if configuration.width == 0
-            || configuration.height == 0
-            || !capabilities.formats.contains(&configuration.format)
-            || !capabilities.usages.contains(configuration.usage)
-            || !capabilities.present_modes.contains(&configuration.present_mode)
-            || !capabilities.alpha_modes.contains(&configuration.alpha_mode)
-            || !(1..=2).contains(&configuration.desired_maximum_frame_latency)
-        {
+        if configuration.width == 0 || configuration.height == 0 {
             return Err(RhiError::InvalidDescriptor {
                 object: "surface configuration",
-                reason: "format, extent, usage, presentation, alpha, or frame latency is unsupported".to_string(),
+                reason: DescriptorValidationError::ZeroSurfaceExtent {
+                    width: configuration.width,
+                    height: configuration.height,
+                },
             });
         }
-        if configuration.view_formats.iter().any(|format| {
-            !capabilities.formats.contains(format)
-                || configuration.format == *format
-                || configuration.format.view_family() != format.view_family()
-        }) {
+        if !capabilities.formats.contains(&configuration.format) {
             return Err(RhiError::InvalidDescriptor {
                 object: "surface configuration",
-                reason: "view format is unsupported".to_string(),
+                reason: DescriptorValidationError::SurfaceFormatUnsupported {
+                    format: configuration.format,
+                },
             });
+        }
+        if !capabilities.usages.contains(configuration.usage) {
+            return Err(RhiError::InvalidDescriptor {
+                object: "surface configuration",
+                reason: DescriptorValidationError::SurfaceUsageUnsupported {
+                    usage: configuration.usage,
+                },
+            });
+        }
+        if !capabilities.present_modes.contains(&configuration.present_mode) {
+            return Err(RhiError::InvalidDescriptor {
+                object: "surface configuration",
+                reason: DescriptorValidationError::SurfacePresentModeUnsupported {
+                    mode: configuration.present_mode,
+                },
+            });
+        }
+        if !capabilities.alpha_modes.contains(&configuration.alpha_mode) {
+            return Err(RhiError::InvalidDescriptor {
+                object: "surface configuration",
+                reason: DescriptorValidationError::SurfaceAlphaModeUnsupported {
+                    mode: configuration.alpha_mode,
+                },
+            });
+        }
+        if !(1..=2).contains(&configuration.desired_maximum_frame_latency) {
+            return Err(RhiError::InvalidDescriptor {
+                object: "surface configuration",
+                reason: DescriptorValidationError::SurfaceFrameLatencyOutOfRange {
+                    requested: configuration.desired_maximum_frame_latency,
+                    min: 1,
+                    max: 2,
+                },
+            });
+        }
+        for &format in &configuration.view_formats {
+            if !capabilities.formats.contains(&format) {
+                return Err(RhiError::InvalidDescriptor {
+                    object: "surface configuration",
+                    reason: DescriptorValidationError::SurfaceFormatUnsupported { format },
+                });
+            }
+            if configuration.format == format || configuration.format.view_family() != format.view_family() {
+                return Err(RhiError::InvalidDescriptor {
+                    object: "surface configuration",
+                    reason: DescriptorValidationError::IncompatibleViewFormat {
+                        texture_format: configuration.format,
+                        view_format: format,
+                    },
+                });
+            }
         }
         native.acquisition.invalidate();
         *desired = Some(configuration.clone());
@@ -184,7 +234,7 @@ impl MetalDevice {
         if self.surface_frames.lock().any(|frame| frame.surface == surface) {
             return Err(RhiError::InvalidDescriptor {
                 object: "surface",
-                reason: "surface already has an acquired frame".into(),
+                reason: DescriptorValidationError::SurfaceHasAcquiredFrame,
             });
         }
         let configuration = native
@@ -243,7 +293,7 @@ impl MetalDevice {
             if stored.surface != frame.surface || stored.texture != frame.texture {
                 return Err(RhiError::InvalidDescriptor {
                     object: "surface frame",
-                    reason: "frame token, surface, and texture do not match".to_string(),
+                    reason: DescriptorValidationError::SurfaceFrameIdentityMismatch,
                 });
             }
             frames.remove(frame.token)?
@@ -255,7 +305,7 @@ impl MetalDevice {
         if texture.surface_frame != Some(frame.token) {
             return Err(RhiError::InvalidDescriptor {
                 object: "surface frame",
-                reason: "transient texture does not belong to this frame".to_string(),
+                reason: DescriptorValidationError::SurfaceFrameTextureOwnershipMismatch,
             });
         }
         let views = self

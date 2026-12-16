@@ -209,16 +209,25 @@ impl VulkanDevice {
         let mut sizes = Vec::with_capacity(bindings.len());
         for binding in bindings {
             let buffer = Arc::clone(lock(&self.buffers).get(binding.buffer)?);
-            let end = binding
-                .offset
-                .checked_add(
-                    binding
-                        .size
-                        .unwrap_or(buffer.descriptor.size.saturating_sub(binding.offset)),
-                )
-                .ok_or_else(|| invalid("buffer binding range overflows"))?;
+            let requested_size = binding
+                .size
+                .unwrap_or(buffer.descriptor.size.saturating_sub(binding.offset));
+            let end = binding.offset.checked_add(requested_size).ok_or(invalid(
+                acacia_rhi::DescriptorValidationError::BufferBindingRangeOverflow {
+                    binding: binding_number,
+                    offset: binding.offset,
+                    size: requested_size,
+                },
+            ))?;
             if binding.offset >= buffer.descriptor.size || end > buffer.descriptor.size {
-                return Err(invalid("buffer binding range is empty or out of bounds"));
+                return Err(invalid(
+                    acacia_rhi::DescriptorValidationError::BufferBindingRangeOutOfBounds {
+                        binding: binding_number,
+                        offset: binding.offset,
+                        size: requested_size,
+                        buffer_size: buffer.descriptor.size,
+                    },
+                ));
             }
             let size = end - binding.offset;
             validate_buffer_binding(
@@ -395,10 +404,9 @@ fn descriptor_pool_sizes(entries: &[BindGroupLayoutEntry]) -> RhiResult<Vec<vk::
         let ty = descriptor_type(entry.ty);
         let count = entry.count.unwrap_or(1);
         if let Some(size) = sizes.iter_mut().find(|size| size.ty == ty) {
-            size.descriptor_count = size
-                .descriptor_count
-                .checked_add(count)
-                .ok_or_else(|| invalid("descriptor pool size overflows u32"))?;
+            size.descriptor_count = size.descriptor_count.checked_add(count).ok_or(invalid(
+                acacia_rhi::DescriptorValidationError::DescriptorPoolSizeOverflow,
+            ))?;
         } else {
             sizes.push(vk::DescriptorPoolSize {
                 ty,
@@ -452,10 +460,10 @@ pub(super) fn shader_stages(value: ShaderStages) -> vk::ShaderStageFlags {
     stages
 }
 
-fn invalid(reason: impl Into<String>) -> RhiError {
+fn invalid(reason: acacia_rhi::DescriptorValidationError) -> RhiError {
     RhiError::InvalidDescriptor {
         object: "bind group",
-        reason: reason.into(),
+        reason,
     }
 }
 

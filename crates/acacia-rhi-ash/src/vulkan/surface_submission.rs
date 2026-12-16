@@ -49,7 +49,7 @@ impl SurfaceSubmission {
             if matches!(frame.submission, FrameSubmissionState::Ready(_)) {
                 return Err(RhiError::InvalidDescriptor {
                     object: "surface submission",
-                    reason: "cannot submit more work after a frame's final presentation submission".into(),
+                    reason: acacia_rhi::DescriptorValidationError::SurfaceFramePresentationAlreadyScheduled,
                 });
             }
             if matches!(frame.submission, FrameSubmissionState::Acquired) {

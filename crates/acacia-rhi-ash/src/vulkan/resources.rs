@@ -235,9 +235,11 @@ impl VulkanDevice {
             .formats
             .iter()
             .find(|capabilities| capabilities.format == validated.format)
-            .ok_or_else(|| RhiError::InvalidDescriptor {
+            .ok_or(RhiError::InvalidDescriptor {
                 object: "texture view",
-                reason: "view format is not advertised by the Vulkan adapter".to_string(),
+                reason: acacia_rhi::DescriptorValidationError::FormatUnavailable {
+                    format: validated.format,
+                },
             })?;
         let native_view_usage = mappings::image_view_usage(
             texture_descriptor.usage,
@@ -300,11 +302,10 @@ impl VulkanDevice {
         if f32::from(descriptor.max_anisotropy) > self.owner.max_sampler_anisotropy() {
             return Err(RhiError::InvalidDescriptor {
                 object: "sampler",
-                reason: format!(
-                    "max_anisotropy {} exceeds the Vulkan device limit {}",
-                    descriptor.max_anisotropy,
-                    self.owner.max_sampler_anisotropy()
-                ),
+                reason: acacia_rhi::DescriptorValidationError::SamplerAnisotropyExceedsLimit {
+                    requested: descriptor.max_anisotropy,
+                    limit: self.owner.max_sampler_anisotropy(),
+                },
             });
         }
         let create_info = vk::SamplerCreateInfo::default()
@@ -388,11 +389,9 @@ impl VulkanDevice {
 }
 
 pub(super) fn native_format(owner: &DeviceOwner, format: TextureFormat, object: &'static str) -> RhiResult<vk::Format> {
-    native_texture_format(format, |candidate| owner.format_properties(candidate)).ok_or_else(|| {
-        RhiError::InvalidDescriptor {
-            object,
-            reason: format!("format {format:?} has no Vulkan representation on this device"),
-        }
+    native_texture_format(format, |candidate| owner.format_properties(candidate)).ok_or(RhiError::InvalidDescriptor {
+        object,
+        reason: acacia_rhi::DescriptorValidationError::FormatUnavailable { format },
     })
 }
 

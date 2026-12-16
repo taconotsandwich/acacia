@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use acacia_rhi::{RhiError, SharedSurfaceTarget};
+use acacia_rhi::{DescriptorValidationError, RhiError, SharedSurfaceTarget};
 use raw_window_handle::{
     DisplayHandle, HandleError, HasDisplayHandle, HasWindowHandle, RawDisplayHandle, RawWindowHandle, WindowHandle,
     XlibDisplayHandle, XlibWindowHandle,
@@ -41,8 +41,8 @@ fn xlib_surface_creation_with_enabled_extension_validates_null_display() {
             error,
             RhiError::InvalidDescriptor {
                 object: "surface",
-                ref reason,
-            } if reason == "the Xlib display handle is null"
+                reason: DescriptorValidationError::NullNativeDisplayHandle { platform: "Xlib" },
+            }
         ),
         "expected null Xlib display InvalidDescriptor, got {error:?}",
     );

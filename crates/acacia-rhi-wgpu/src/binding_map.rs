@@ -2,13 +2,13 @@ use std::num::NonZeroU64;
 
 use acacia_core::FilterMode;
 use acacia_rhi::{
-    AddressMode, BindingType, BufferBindingType, RhiError, RhiResult, SamplerBindingType, SamplerBorderColor,
-    StorageTextureAccess, TextureSampleType,
+    AddressMode, BindingType, BufferBindingType, DescriptorValidationError, RhiError, RhiResult, SamplerBindingType,
+    SamplerBorderColor, StorageTextureAccess, TextureSampleType,
 };
 
 use crate::formats::{texture_format, texture_view_dimension};
 
-pub(crate) fn binding_type(value: BindingType) -> RhiResult<wgpu::BindingType> {
+pub(crate) fn binding_type(binding: u32, value: BindingType) -> RhiResult<wgpu::BindingType> {
     Ok(match value {
         BindingType::Buffer {
             ty,
@@ -22,7 +22,10 @@ pub(crate) fn binding_type(value: BindingType) -> RhiResult<wgpu::BindingType> {
             has_dynamic_offset,
             min_binding_size: match min_binding_size {
                 Some(0) => {
-                    return Err(invalid("bind group layout", "minimum buffer binding size is zero"));
+                    return Err(invalid(
+                        "bind group layout",
+                        DescriptorValidationError::ZeroMinBindingSize { binding },
+                    ));
                 }
                 Some(size) => NonZeroU64::new(size),
                 None => None,
@@ -96,9 +99,6 @@ pub(crate) fn border_color(value: SamplerBorderColor) -> wgpu::SamplerBorderColo
     }
 }
 
-fn invalid(object: &'static str, reason: impl Into<String>) -> RhiError {
-    RhiError::InvalidDescriptor {
-        object,
-        reason: reason.into(),
-    }
+fn invalid(object: &'static str, reason: DescriptorValidationError) -> RhiError {
+    RhiError::InvalidDescriptor { object, reason }
 }

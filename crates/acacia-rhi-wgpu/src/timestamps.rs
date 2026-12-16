@@ -1,6 +1,6 @@
 use std::{collections::hash_map::Entry, sync::Arc};
 
-use acacia_rhi::{PollMode, RhiError, RhiResult, TimestampReadback, TimestampResults};
+use acacia_rhi::{DescriptorValidationError, PollMode, RhiError, RhiResult, TimestampReadback, TimestampResults};
 use parking_lot::Mutex;
 
 use crate::device::{NativeQuerySet, WgpuDevice};
@@ -40,7 +40,7 @@ impl WgpuDevice {
                 Entry::Occupied(entry) if entry.get().request != *request => {
                     return Err(RhiError::InvalidDescriptor {
                         object: "timestamp readback",
-                        reason: "query set already has a different pending timestamp readback".into(),
+                        reason: DescriptorValidationError::PendingTimestampReadbackConflict,
                     });
                 }
                 Entry::Occupied(_) => {}

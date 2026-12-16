@@ -1,4 +1,7 @@
-use crate::{GraphicsCapabilities, GraphicsFeatures, QuerySetDescriptor, QueryType, RhiError, RhiResult};
+use crate::{
+    DescriptorValidationError, GraphicsCapabilities, GraphicsFeatures, QuerySetDescriptor, QueryType, RhiError,
+    RhiResult,
+};
 
 pub fn validate_query_set_descriptor(
     descriptor: &QuerySetDescriptor,
@@ -7,7 +10,7 @@ pub fn validate_query_set_descriptor(
     if descriptor.count == 0 {
         return Err(RhiError::InvalidDescriptor {
             object: "query set",
-            reason: "query count must be nonzero".to_string(),
+            reason: DescriptorValidationError::ZeroQueryCount,
         });
     }
     if descriptor.ty == QueryType::Timestamp && !capabilities.features.contains(GraphicsFeatures::TIMESTAMP_QUERY) {

@@ -2,11 +2,11 @@ use std::sync::Arc;
 
 use crate::{
     AttachmentOps, Color, ColorAttachment, CommandPacket, CommandValidationError, ComputeCommand, ComputePassPacket,
-    DepthStencilAttachment, Extent3d, FrameOperation, GraphicsCapabilities, GraphicsFeatures, GraphicsLimits, LoadOp,
-    MemoryIntent, OrderedSubmission, QueryType, RenderCommand, RenderPassDescriptor, RenderPassPacket, RhiError,
-    StoreOp, TextureAspect, TextureDescriptor, TextureDimension, TextureFormat, TextureFormatCapabilities,
-    TextureFormatFeatures, TextureHandle, TextureUsages, TextureViewDescriptor, TextureViewDimension,
-    TextureViewHandle, TransferPacket, UsageMismatchError,
+    DepthStencilAttachment, DescriptorValidationError, Extent3d, FrameOperation, GraphicsCapabilities,
+    GraphicsFeatures, GraphicsLimits, LoadOp, MemoryIntent, OrderedSubmission, QueryType, RenderCommand,
+    RenderPassDescriptor, RenderPassPacket, RhiError, StoreOp, TextureAspect, TextureDescriptor, TextureDimension,
+    TextureFormat, TextureFormatCapabilities, TextureFormatFeatures, TextureHandle, TextureUsages,
+    TextureViewDescriptor, TextureViewDimension, TextureViewHandle, TransferPacket, UsageMismatchError,
 };
 
 use super::{
@@ -144,7 +144,7 @@ fn valid_color_pass() -> (RenderPassDescriptor, TestResolver) {
     (render_pass(vec![Some(color_attachment(view))], None), resolver)
 }
 
-fn assert_descriptor_error<T>(result: Result<T, RhiError>, expected: &str) {
+fn assert_descriptor_error<T>(result: Result<T, RhiError>, expected: DescriptorValidationError) {
     match result {
         Err(RhiError::InvalidDescriptor { object, reason }) => {
             assert_eq!(object, "render pass");
@@ -241,7 +241,7 @@ fn non_finite_color_clear_is_rejected() {
     }
     assert_descriptor_error(
         validate_render_pass_attachments(&descriptor, &capabilities(), &resolver),
-        "color clear values must be finite",
+        DescriptorValidationError::NonFiniteColorClear,
     );
 }
 
@@ -255,7 +255,7 @@ fn depth_clear_outside_zero_to_one_is_rejected() {
         1,
         1,
     );
-    for value in [-0.1, 1.1, f32::NAN] {
+    for value in [-0.1f32, 1.1, f32::NAN] {
         let descriptor = render_pass(
             Vec::new(),
             Some(DepthStencilAttachment {
@@ -267,10 +267,18 @@ fn depth_clear_outside_zero_to_one_is_rejected() {
                 stencil_ops: None,
             }),
         );
-        assert_descriptor_error(
-            validate_render_pass_attachments(&descriptor, &capabilities(), &resolver),
-            "depth clear value must be finite and between zero and one",
-        );
+        let result = validate_render_pass_attachments(&descriptor, &capabilities(), &resolver);
+        if value.is_nan() {
+            assert!(matches!(
+                result,
+                Err(RhiError::InvalidDescriptor {
+                    object: "render pass",
+                    reason: DescriptorValidationError::InvalidDepthClearValue { value },
+                }) if value.is_nan()
+            ));
+        } else {
+            assert_descriptor_error(result, DescriptorValidationError::InvalidDepthClearValue { value });
+        }
     }
 }
 
@@ -309,7 +317,10 @@ fn stencil_operations_need_a_view_with_a_stencil_aspect() {
         .expect("a depth-stencil view takes stencil operations");
     assert_descriptor_error(
         validate_render_pass_attachments(&pass(depth_only), &capabilities(), &resolver),
-        "depth/stencil operations target an aspect absent from the selected view",
+        DescriptorValidationError::DepthStencilOpsTargetAbsentAspect {
+            format: TextureFormat::Depth32Float,
+            aspect: TextureAspect::All,
+        },
     );
 }
 
@@ -322,7 +333,10 @@ fn attachment_view_with_two_mip_levels_is_rejected() {
     let pass = render_pass(vec![Some(color_attachment(view))], None);
     assert_descriptor_error(
         validate_render_pass_attachments(&pass, &capabilities(), &resolver),
-        "color attachment must select exactly one mip level",
+        DescriptorValidationError::AttachmentViewNotSingleMip {
+            attachment: "color attachment",
+            mip_level_count: 2,
+        },
     );
 }
 
@@ -365,7 +379,14 @@ fn render_attachments_require_matching_layer_counts() {
     );
     assert_descriptor_error(
         validate_render_pass_attachments(&descriptor, &capabilities(), &resolver),
-        "render attachments must have identical extents, sample counts, and layer counts",
+        DescriptorValidationError::RenderAttachmentGeometryMismatch {
+            expected_extent: [8, 8],
+            actual_extent: [8, 8],
+            expected_samples: 1,
+            actual_samples: 1,
+            expected_layers: 2,
+            actual_layers: 3,
+        },
     );
 }
 
@@ -388,7 +409,10 @@ fn color_and_depth_attachment_subresources_must_not_overlap() {
     );
     assert_descriptor_error(
         validate_render_pass_attachments(&descriptor, &capabilities(), &resolver),
-        "render attachment subresources overlap",
+        DescriptorValidationError::OverlappingRenderAttachments {
+            mip_level: 0,
+            array_layer: 0,
+        },
     );
 }
 
@@ -414,7 +438,12 @@ fn resolve_target_layer_count_must_match_source() {
     let descriptor = render_pass(vec![Some(attachment)], None);
     assert_descriptor_error(
         validate_render_pass_attachments(&descriptor, &capabilities(), &resolver),
-        "resolve source and target formats, extents, layers, or sample counts are incompatible",
+        DescriptorValidationError::IncompatibleResolveAttachment {
+            source_format: TextureFormat::Rgba8Unorm,
+            destination_format: TextureFormat::Rgba8Unorm,
+            source_samples: 4,
+            destination_samples: 1,
+        },
     );
 }
 
@@ -438,7 +467,7 @@ fn depth_stencil_attachment_requires_operations() {
     );
     assert_descriptor_error(
         validate_render_pass_attachments(&descriptor, &capabilities(), &resolver),
-        "depth/stencil attachment has no operations",
+        DescriptorValidationError::DepthStencilAttachmentHasNoOps,
     );
 }
 
@@ -446,7 +475,7 @@ fn depth_stencil_attachment_requires_operations() {
 fn render_pass_requires_at_least_one_attachment() {
     assert_descriptor_error(
         validate_render_pass_attachments(&render_pass(Vec::new(), None), &capabilities(), &TestResolver::new()),
-        "render pass has no attachments",
+        DescriptorValidationError::RenderPassHasNoAttachments,
     );
 }
 
@@ -467,7 +496,12 @@ fn multiview_mask_must_cover_every_attachment_layer() {
     descriptor.multiview_mask = Some(1);
     assert_descriptor_error(
         validate_render_pass_attachments(&descriptor, &capabilities, &resolver),
-        "multiview mask must select every attachment layer within the device limit",
+        DescriptorValidationError::InvalidMultiviewMaskForLayers {
+            mask: 1,
+            expected: 3,
+            layers: 2,
+            max_views: 2,
+        },
     );
 }
 
@@ -484,7 +518,7 @@ fn array_layer_attachments_require_multiview_mask() {
     let descriptor = render_pass(vec![Some(color_attachment(view))], None);
     assert_descriptor_error(
         validate_render_pass_attachments(&descriptor, &capabilities(), &resolver),
-        "array-layer render attachments require multiview",
+        DescriptorValidationError::ArrayAttachmentRequiresMultiview { layers: 2 },
     );
 }
 
@@ -585,7 +619,7 @@ fn multiview_layer_count_cannot_exceed_mask_width() {
     descriptor.multiview_mask = Some(u32::MAX);
     assert_descriptor_error(
         validate_render_pass_attachments(&descriptor, &capabilities, &resolver),
-        "render attachment layer count is invalid for multiview",
+        DescriptorValidationError::InvalidMultiviewLayerCount { layers: 33 },
     );
 }
 

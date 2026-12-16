@@ -1,5 +1,6 @@
 use acacia_rhi::{
-    BufferDataLayout, Extent3d, RhiError, RhiResult, TextureCopyView, TextureDescriptor, TextureDimension,
+    BufferDataLayout, DescriptorValidationError, Extent3d, RhiError, RhiResult, TextureCopyView, TextureDescriptor,
+    TextureDimension,
 };
 use ash::vk;
 
@@ -11,24 +12,37 @@ pub(super) fn buffer_image_copy(
     layout: BufferDataLayout,
     size: Extent3d,
 ) -> RhiResult<vk::BufferImageCopy> {
-    let block_bytes = descriptor
-        .format
-        .block_copy_size(view.aspect)
-        .ok_or_else(|| layout_error("texture format/aspect has no buffer-copy block size"))?;
+    let block_bytes = descriptor.format.block_copy_size(view.aspect).ok_or(layout_error(
+        DescriptorValidationError::TextureFormatMissingCopyFootprint {
+            format: descriptor.format,
+            aspect: view.aspect,
+        },
+    ))?;
     let (block_width, block_height) = descriptor.format.block_dimensions();
     let buffer_row_length = layout.bytes_per_row.map_or(Ok(0), |bytes_per_row| {
         if !bytes_per_row.is_multiple_of(block_bytes) {
-            return Err(layout_error("buffer row stride is not a whole number of format blocks"));
+            return Err(layout_error(
+                DescriptorValidationError::BufferRowStrideNotBlockAligned {
+                    bytes_per_row,
+                    block_bytes,
+                },
+            ));
         }
         bytes_per_row
             .checked_div(block_bytes)
             .and_then(|blocks| blocks.checked_mul(block_width))
-            .ok_or_else(|| layout_error("buffer row length conversion overflowed"))
+            .ok_or(layout_error(
+                DescriptorValidationError::TransferLayoutArithmeticOverflow {
+                    field: "buffer row length",
+                },
+            ))
     })?;
     let buffer_image_height = layout.rows_per_image.map_or(Ok(0), |rows_per_image| {
-        rows_per_image
-            .checked_mul(block_height)
-            .ok_or_else(|| layout_error("buffer image height conversion overflowed"))
+        rows_per_image.checked_mul(block_height).ok_or(layout_error(
+            DescriptorValidationError::TransferLayoutArithmeticOverflow {
+                field: "buffer image height",
+            },
+        ))
     })?;
     let extent = logical_copy_extent(descriptor, view, size);
     Ok(vk::BufferImageCopy::default()
@@ -100,7 +114,12 @@ fn image_offset(dimension: TextureDimension, view: TextureCopyView) -> RhiResult
 }
 
 fn coordinate(value: u32) -> RhiResult<i32> {
-    i32::try_from(value).map_err(|_| layout_error("texture copy origin exceeds Vulkan i32"))
+    i32::try_from(value).map_err(|_| {
+        layout_error(DescriptorValidationError::TransferLayoutExceedsRange {
+            field: "texture copy origin",
+            value: u64::from(value),
+        })
+    })
 }
 
 fn image_extent(dimension: TextureDimension, size: Extent3d) -> vk::Extent3D {
@@ -142,10 +161,10 @@ fn logical_copy_extent(descriptor: &TextureDescriptor, view: TextureCopyView, si
     }
 }
 
-fn layout_error(reason: &'static str) -> RhiError {
+fn layout_error(reason: DescriptorValidationError) -> RhiError {
     RhiError::InvalidDescriptor {
         object: "Vulkan transfer layout",
-        reason: reason.to_string(),
+        reason,
     }
 }
 

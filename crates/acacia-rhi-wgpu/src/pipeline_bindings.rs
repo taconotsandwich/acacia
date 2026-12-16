@@ -1,8 +1,8 @@
 use std::collections::BTreeMap;
 
 use acacia_rhi::{
-    BindGroupLayoutDescriptor, BindingType, RhiError, RhiResult, SamplerBindingType, ShaderBindingArray,
-    ShaderBindingType, ShaderStage, ShaderStages, ShaderTextureClass, TextureSampleType,
+    BindGroupLayoutDescriptor, BindingType, DescriptorValidationError, RhiError, RhiResult, SamplerBindingType,
+    ShaderBindingArray, ShaderBindingType, ShaderStage, ShaderStages, ShaderTextureClass, TextureSampleType,
     validation::ShaderBindingRequirement,
 };
 
@@ -38,10 +38,10 @@ pub(crate) fn validate_shader_bindings(
                     if entry.get().binding.array != binding.array || entry.get().binding.ty != binding.ty {
                         return Err(invalid(
                             object,
-                            format!(
-                                "shader stages disagree about physical binding {}:{}",
-                                binding.key.group, binding.key.binding
-                            ),
+                            DescriptorValidationError::ShaderStagesDisagreeOnBinding {
+                                group: binding.key.group,
+                                binding: binding.key.binding,
+                            },
                         ));
                     }
                     entry.get_mut().visibility |= visibility;
@@ -55,31 +55,31 @@ pub(crate) fn validate_shader_bindings(
     if usize::try_from(expected_groups).map_or(true, |required| required > layouts.len()) {
         return Err(invalid(
             object,
-            format!(
-                "pipeline has {} bind groups, but the shader ABI references {expected_groups}",
-                layouts.len()
-            ),
+            DescriptorValidationError::PipelineBindGroupCountTooSmall {
+                actual: layouts.len(),
+                required: expected_groups,
+            },
         ));
     }
 
     let mut requirements = Vec::with_capacity(expected.len());
     for (key, expected) in &expected {
-        let entry = layout_entry(layouts, *key).ok_or_else(|| {
-            invalid(
-                object,
-                format!(
-                    "shader physical binding {}:{} is absent from the pipeline layout",
-                    key.group, key.binding
-                ),
-            )
-        })?;
+        let entry = layout_entry(layouts, *key).ok_or(invalid(
+            object,
+            DescriptorValidationError::ShaderBindingAbsentFromLayout {
+                group: key.group,
+                binding: key.binding,
+            },
+        ))?;
         if !entry.visibility.contains(expected.visibility) {
             return Err(invalid(
                 object,
-                format!(
-                    "physical binding {}:{} visibility {:?} does not include {:?}",
-                    key.group, key.binding, entry.visibility, expected.visibility
-                ),
+                DescriptorValidationError::ShaderBindingVisibilityMismatch {
+                    group: key.group,
+                    binding: key.binding,
+                    actual: entry.visibility,
+                    required: expected.visibility,
+                },
             ));
         }
         let array_matches = match expected.binding.array {
@@ -90,10 +90,12 @@ pub(crate) fn validate_shader_bindings(
         if !array_matches {
             return Err(invalid(
                 object,
-                format!(
-                    "physical binding {}:{} array count does not match the shader ABI",
-                    key.group, key.binding
-                ),
+                DescriptorValidationError::ShaderBindingArrayCountMismatch {
+                    group: key.group,
+                    binding: key.binding,
+                    layout_count: entry.count,
+                    shader_array: expected.binding.array,
+                },
             ));
         }
         let minimum_buffer_size = validate_binding_type(object, *key, expected.binding.ty, entry.ty)?;
@@ -116,10 +118,10 @@ fn validate_binding_type(
     let mismatch = || {
         invalid(
             object,
-            format!(
-                "physical binding {}:{} type does not match the shader ABI",
-                key.group, key.binding
-            ),
+            DescriptorValidationError::ShaderBindingTypeMismatch {
+                group: key.group,
+                binding: key.binding,
+            },
         )
     };
     match (shader, layout) {
@@ -131,13 +133,17 @@ fn validate_binding_type(
                 ..
             },
         ) if ty == layout_ty => {
-            if min_binding_size.is_some_and(|size| size < minimum_size) {
+            if let Some(layout_minimum) = min_binding_size
+                && layout_minimum < minimum_size
+            {
                 return Err(invalid(
                     object,
-                    format!(
-                        "physical binding {}:{} minimum size is smaller than the shader ABI requires",
-                        key.group, key.binding
-                    ),
+                    DescriptorValidationError::ShaderBindingMinimumSizeTooSmall {
+                        group: key.group,
+                        binding: key.binding,
+                        layout_minimum,
+                        shader_minimum: minimum_size,
+                    },
                 ));
             }
             Ok(Some(minimum_size))
@@ -203,10 +209,12 @@ fn validate_sampling_pairs(
         {
             return Err(invalid(
                 object,
-                format!(
-                    "filtering sampler {}:{} is paired with an unfilterable texture {}:{}",
-                    pair.sampler.group, pair.sampler.binding, pair.texture.group, pair.texture.binding
-                ),
+                DescriptorValidationError::FilteringSamplerPairedWithUnfilterableTexture {
+                    sampler_group: pair.sampler.group,
+                    sampler_binding: pair.sampler.binding,
+                    texture_group: pair.texture.group,
+                    texture_binding: pair.texture.binding,
+                },
             ));
         }
     }
@@ -242,11 +250,8 @@ const fn stage_bits(stage: ShaderStage) -> ShaderStages {
     }
 }
 
-fn invalid(object: &'static str, reason: impl Into<String>) -> RhiError {
-    RhiError::InvalidDescriptor {
-        object,
-        reason: reason.into(),
-    }
+fn invalid(object: &'static str, reason: DescriptorValidationError) -> RhiError {
+    RhiError::InvalidDescriptor { object, reason }
 }
 
 #[cfg(test)]

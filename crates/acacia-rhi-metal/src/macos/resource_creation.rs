@@ -155,9 +155,12 @@ impl MetalDevice {
                     ),
                 )
         }
-        .ok_or_else(|| RhiError::InvalidDescriptor {
+        .ok_or(RhiError::InvalidDescriptor {
             object: "texture view",
-            reason: "Metal rejected the selected format, dimension, or subresource range".to_string(),
+            reason: acacia_rhi::DescriptorValidationError::NativeTextureViewCreationRejected {
+                format: validated.format,
+                dimension: validated.dimension,
+            },
         })?;
         Ok(self.texture_views.lock().insert(NativeTextureView {
             value: MetalTexture::new(value, descriptor.label.as_deref()),
@@ -315,15 +318,29 @@ impl MetalDevice {
                 let size = binding
                     .size
                     .unwrap_or(buffer.descriptor.size.saturating_sub(binding.offset));
-                if binding
-                    .offset
-                    .checked_add(size)
-                    .is_none_or(|end| end > buffer.descriptor.size)
-                    || size == 0
-                {
+                if size == 0 {
                     return Err(RhiError::InvalidDescriptor {
                         object: "bind group",
-                        reason: format!("binding {} buffer range is invalid", entry.binding),
+                        reason: acacia_rhi::DescriptorValidationError::ZeroBufferBindingSize { binding: entry.binding },
+                    });
+                }
+                let end = binding.offset.checked_add(size).ok_or(RhiError::InvalidDescriptor {
+                    object: "bind group",
+                    reason: acacia_rhi::DescriptorValidationError::BufferBindingRangeOverflow {
+                        binding: entry.binding,
+                        offset: binding.offset,
+                        size,
+                    },
+                })?;
+                if end > buffer.descriptor.size {
+                    return Err(RhiError::InvalidDescriptor {
+                        object: "bind group",
+                        reason: acacia_rhi::DescriptorValidationError::BufferBindingRangeOutOfBounds {
+                            binding: entry.binding,
+                            offset: binding.offset,
+                            size,
+                            buffer_size: buffer.descriptor.size,
+                        },
                     });
                 }
                 validate_buffer_binding(
@@ -383,7 +400,9 @@ impl MetalDevice {
             | BindingResource::TextureViewArray(_) => {
                 return Err(RhiError::InvalidDescriptor {
                     object: "bind group",
-                    reason: format!("binding {} is a resource array", entry.binding),
+                    reason: acacia_rhi::DescriptorValidationError::ResourceArrayUnsupportedByBackend {
+                        binding: entry.binding,
+                    },
                 });
             }
         };
@@ -404,9 +423,11 @@ impl MetalDevice {
         }
         let size = u64::from(descriptor.count)
             .checked_mul(8)
-            .ok_or_else(|| RhiError::InvalidDescriptor {
+            .ok_or(RhiError::InvalidDescriptor {
                 object: "query set",
-                reason: "query result storage size overflowed".to_string(),
+                reason: acacia_rhi::DescriptorValidationError::QueryStorageSizeOverflow {
+                    count: descriptor.count,
+                },
             })?;
         let value = self
             .native
@@ -439,7 +460,7 @@ impl MetalDevice {
                 if texture.surface_frame.is_some() {
                     return Err(RhiError::InvalidDescriptor {
                         object: "texture",
-                        reason: "surface-frame textures are consumed only by present or discard".to_string(),
+                        reason: acacia_rhi::DescriptorValidationError::SurfaceFrameTextureCannotBeDestroyed,
                     });
                 }
                 DeferredResource::Texture(self.textures.lock().remove(handle)?)
@@ -464,7 +485,7 @@ impl MetalDevice {
                 if self.surface_frames.lock().any(|frame| frame.surface == handle) {
                     return Err(RhiError::InvalidDescriptor {
                         object: "surface",
-                        reason: "surface has an acquired frame".to_string(),
+                        reason: acacia_rhi::DescriptorValidationError::SurfaceHasAcquiredFrame,
                     });
                 }
                 let surface = self.surfaces.lock().remove(handle)?;

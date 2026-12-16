@@ -201,7 +201,9 @@ impl MetalDevice {
         let NativeQueryStorage::Timestamp(samples) = &query.storage else {
             return Err(RhiError::InvalidDescriptor {
                 object: "timestamp readback",
-                reason: "query set is not a timestamp sample buffer".into(),
+                reason: acacia_rhi::DescriptorValidationError::QuerySetNotTimestamps {
+                    actual: query.descriptor.ty,
+                },
             });
         };
         validate_sample_submissions(&samples.last_writes.lock(), request)?;
@@ -277,16 +279,20 @@ fn validate_sample_submissions(last_writes: &[Option<SubmissionId>], request: &T
     for index in request.range.clone() {
         match last_writes.get(index as usize).copied().flatten() {
             Some(written) if written <= request.after => {}
-            Some(_) => {
+            Some(written) => {
                 return Err(RhiError::InvalidDescriptor {
                     object: "timestamp readback",
-                    reason: "a requested slot was rewritten after the requested submission".into(),
+                    reason: acacia_rhi::DescriptorValidationError::TimestampSlotRewrittenAfterSubmission {
+                        slot: index,
+                        written_at: written,
+                        requested_after: request.after,
+                    },
                 });
             }
             None => {
                 return Err(RhiError::InvalidDescriptor {
                     object: "timestamp readback",
-                    reason: "a requested slot has not been submitted".into(),
+                    reason: acacia_rhi::DescriptorValidationError::TimestampSlotNotSubmitted { slot: index },
                 });
             }
         }

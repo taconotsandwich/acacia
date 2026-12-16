@@ -1,9 +1,11 @@
 mod command;
+mod descriptor;
 mod usage;
 
 use thiserror::Error;
 
 pub use command::CommandValidationError;
+pub use descriptor::DescriptorValidationError;
 pub use usage::UsageMismatchError;
 
 use crate::{BackendId, ObjectKind, TextureFormat, TextureFormatFeatures, TextureUsages};
@@ -61,7 +63,11 @@ pub enum RhiError {
     #[error("invalid {kind:?} handle {bits:#018x}")]
     InvalidHandle { kind: ObjectKind, bits: u64 },
     #[error("invalid descriptor for {object}: {reason}")]
-    InvalidDescriptor { object: &'static str, reason: String },
+    InvalidDescriptor {
+        object: &'static str,
+        #[source]
+        reason: DescriptorValidationError,
+    },
     #[error("{}", format_invalid_command(*operation, *command, pass.as_deref(), reason))]
     InvalidCommand {
         operation: usize,

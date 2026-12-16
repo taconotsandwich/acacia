@@ -1,6 +1,6 @@
 use std::{collections::HashMap, ffi::c_void, ptr::NonNull};
 
-use acacia_rhi::{RhiError, RhiResult, ShaderAbiEntry, ShaderStage};
+use acacia_rhi::{DescriptorValidationError, RhiError, RhiResult, ShaderAbiEntry, ShaderStage};
 use objc2::runtime::ProtocolObject;
 use objc2_metal::{MTLComputeCommandEncoder, MTLRenderCommandEncoder};
 
@@ -48,7 +48,11 @@ pub(crate) fn bind_render_resources(
     if !matches!(abi.stage, ShaderStage::Vertex | ShaderStage::Fragment) {
         return Err(RhiError::InvalidDescriptor {
             object: "render pipeline",
-            reason: "non-render ABI used by a render encoder".to_string(),
+            reason: DescriptorValidationError::ShaderEntryPointStageMismatch {
+                entry_point: abi.id,
+                actual: abi.stage,
+                expected: ShaderStage::Vertex,
+            },
         });
     }
     for mapping in &abi.extension.bindings {
@@ -152,7 +156,11 @@ pub(crate) fn bind_compute_resources(
     if abi.stage != ShaderStage::Compute {
         return Err(RhiError::InvalidDescriptor {
             object: "compute pipeline",
-            reason: "non-compute ABI used by a compute encoder".to_string(),
+            reason: DescriptorValidationError::ShaderEntryPointStageMismatch {
+                entry_point: abi.id,
+                actual: abi.stage,
+                expected: ShaderStage::Compute,
+            },
         });
     }
     for mapping in &abi.extension.bindings {
@@ -231,10 +239,11 @@ fn sizes_data(abi: &ShaderAbiEntry<MetalEntryPointExtension>, groups: &[Option<B
                 NativeBindingResource::Buffer { size, .. } => {
                     u32::try_from(*size).map_err(|_| RhiError::InvalidDescriptor {
                         object: "bind group command",
-                        reason: format!(
-                            "sized binding ({}, {}) exceeds Metal's u32 size ABI",
-                            sized.group, sized.binding
-                        ),
+                        reason: DescriptorValidationError::SizedBindingExceedsU32 {
+                            group: sized.group,
+                            binding: sized.binding,
+                            size: *size,
+                        },
                     })
                 }
                 _ => Err(abi_resource_mismatch(abi, sized.group, sized.binding)),
@@ -262,10 +271,10 @@ fn abi_resource_mismatch(abi: &ShaderAbiEntry<MetalEntryPointExtension>, group: 
 fn immediate_size_error(abi: &ShaderAbiEntry<MetalEntryPointExtension>, actual: usize) -> RhiError {
     RhiError::InvalidDescriptor {
         object: "immediate data",
-        reason: format!(
-            "entry point '{}' expects {:?} immediate bytes, state has {actual}",
-            abi.extension.logical_entry_point, abi.extension.immediate_data_size
-        ),
+        reason: DescriptorValidationError::ImmediateDataSizeMismatch {
+            actual,
+            expected: abi.extension.immediate_data_size.unwrap_or(0),
+        },
     }
 }
 

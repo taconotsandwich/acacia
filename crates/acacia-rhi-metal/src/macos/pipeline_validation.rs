@@ -1,4 +1,4 @@
-use acacia_rhi::{GraphicsCapabilities, RhiError, RhiResult, ShaderAbiEntry};
+use acacia_rhi::{DescriptorValidationError, GraphicsCapabilities, RhiError, RhiResult, ShaderAbiEntry};
 
 use crate::MetalEntryPointExtension;
 
@@ -10,10 +10,10 @@ pub(super) fn validate_immediate_size(
     if !size.is_multiple_of(acacia_rhi::IMMEDIATE_DATA_ALIGNMENT) {
         return Err(RhiError::InvalidDescriptor {
             object: "pipeline",
-            reason: format!(
-                "pipeline immediate-data size {size} is not aligned to {} bytes",
-                acacia_rhi::IMMEDIATE_DATA_ALIGNMENT
-            ),
+            reason: DescriptorValidationError::ImmediateDataSizeMisaligned {
+                size,
+                alignment: acacia_rhi::IMMEDIATE_DATA_ALIGNMENT,
+            },
         });
     }
     let mut expected = None;
@@ -21,10 +21,15 @@ pub(super) fn validate_immediate_size(
         let Some(required) = abi.extension.immediate_data_size else {
             continue;
         };
-        if expected.is_some_and(|expected| expected != required) {
+        if let Some(first) = expected
+            && first != required
+        {
             return Err(RhiError::InvalidDescriptor {
                 object: "pipeline",
-                reason: "selected entry-point ABIs require incompatible immediate-data sizes".to_string(),
+                reason: DescriptorValidationError::IncompatibleStageImmediateDataSizes {
+                    first,
+                    second: required,
+                },
             });
         }
         expected = Some(required);
@@ -33,9 +38,10 @@ pub(super) fn validate_immediate_size(
     if size != expected {
         return Err(RhiError::InvalidDescriptor {
             object: "pipeline",
-            reason: format!(
-                "pipeline immediate-data size {size} does not match selected entry-point ABI requirement {expected}"
-            ),
+            reason: DescriptorValidationError::ImmediateDataSizeMismatch {
+                actual: size as usize,
+                expected,
+            },
         });
     }
     if size > capabilities.limits.max_immediate_data_size {

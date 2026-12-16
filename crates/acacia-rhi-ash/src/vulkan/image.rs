@@ -1,5 +1,6 @@
 use acacia_rhi::{
-    RhiError, RhiResult, TextureAspect, TextureDescriptor, TextureDimension, TextureFormat, TextureUsages,
+    DescriptorValidationError, Extent3d, RhiError, RhiResult, TextureAspect, TextureDescriptor, TextureDimension,
+    TextureFormat, TextureUsages,
 };
 use ash::vk;
 
@@ -38,24 +39,47 @@ pub(super) fn validate_format_properties(
         || extent.height > properties.max_extent.height
         || extent.depth > properties.max_extent.depth
     {
-        return Err(invalid("extent exceeds the exact Vulkan image-format limits"));
+        return Err(invalid(DescriptorValidationError::TextureExtentExceedsFormatLimit {
+            extent: Extent3d {
+                width: extent.width,
+                height: extent.height,
+                depth_or_array_layers: extent.depth,
+            },
+            max_extent: Extent3d {
+                width: properties.max_extent.width,
+                height: properties.max_extent.height,
+                depth_or_array_layers: properties.max_extent.depth,
+            },
+        }));
     }
     if create_info.mip_levels > properties.max_mip_levels {
-        return Err(invalid("mip count exceeds the exact Vulkan image-format limit"));
+        return Err(invalid(DescriptorValidationError::TextureMipLevelCountExceedsMaximum {
+            mip_level_count: create_info.mip_levels,
+            maximum: properties.max_mip_levels,
+        }));
     }
     if create_info.array_layers > properties.max_array_layers {
-        return Err(invalid("array layers exceed the exact Vulkan image-format limit"));
+        return Err(invalid(DescriptorValidationError::TextureLayersExceedFormatLimit {
+            layers: create_info.array_layers,
+            maximum: properties.max_array_layers,
+        }));
     }
     if !properties.sample_counts.contains(create_info.samples) {
-        return Err(invalid("sample count is unsupported for the exact Vulkan image tuple"));
+        return Err(invalid(DescriptorValidationError::UnsupportedSampleCount {
+            sample_count: descriptor.sample_count,
+        }));
     }
     if properties.max_resource_size == 0 {
-        return Err(invalid(
-            "the exact Vulkan image tuple reports a zero resource-size limit",
-        ));
+        return Err(invalid(DescriptorValidationError::ZeroFormatResourceSizeLimit {
+            format: descriptor.format,
+        }));
     }
-    if minimum_resource_size(descriptor, create_info.format)? > properties.max_resource_size {
-        return Err(invalid("texture data exceeds the exact Vulkan resource-size limit"));
+    let min_size = minimum_resource_size(descriptor, create_info.format)?;
+    if min_size > properties.max_resource_size {
+        return Err(invalid(DescriptorValidationError::TextureResourceSizeExceedsLimit {
+            size: min_size,
+            maximum: properties.max_resource_size,
+        }));
     }
     if descriptor.usage.contains(TextureUsages::RENDER_ATTACHMENT) {
         let mut framebuffer_samples = if descriptor.format.has_depth_aspect() {
@@ -73,7 +97,15 @@ pub(super) fn validate_format_properties(
             || create_info.array_layers > limits.max_framebuffer_layers
             || !framebuffer_samples.contains(create_info.samples)
         {
-            return Err(invalid("texture exceeds Vulkan framebuffer limits"));
+            return Err(invalid(DescriptorValidationError::TextureExceedsFramebufferLimits {
+                extent: Extent3d {
+                    width: extent.width,
+                    height: extent.height,
+                    depth_or_array_layers: extent.depth,
+                },
+                layers: create_info.array_layers,
+                sample_count: descriptor.sample_count,
+            }));
         }
     }
     Ok(())
@@ -86,17 +118,21 @@ fn minimum_resource_size(descriptor: &TextureDescriptor, native_format: vk::Form
         return [TextureAspect::Plane0, TextureAspect::Plane1]
             .into_iter()
             .try_fold(0_u64, |total, aspect| {
-                let bytes = descriptor
-                    .format
-                    .block_copy_size(aspect)
-                    .ok_or_else(|| invalid("texture plane has no Vulkan resource-size footprint"))?;
+                let bytes = descriptor.format.block_copy_size(aspect).ok_or(invalid(
+                    DescriptorValidationError::TextureFormatMissingCopyFootprint {
+                        format: descriptor.format,
+                        aspect,
+                    },
+                ))?;
                 let (across, down) = descriptor.format.plane_subsampling(aspect);
                 let texels = u64::from(descriptor.size.width.div_ceil(across))
                     * u64::from(descriptor.size.height.div_ceil(down));
                 texels
                     .checked_mul(u64::from(bytes))
                     .and_then(|plane| total.checked_add(plane))
-                    .ok_or_else(|| invalid("texture resource size overflowed"))
+                    .ok_or(invalid(DescriptorValidationError::TextureResourceSizeOverflow {
+                        format: descriptor.format,
+                    }))
             });
     }
     let bytes_per_block = match descriptor.format {
@@ -109,9 +145,12 @@ fn minimum_resource_size(descriptor: &TextureDescriptor, native_format: vk::Form
             }
         }
         TextureFormat::Depth32FloatStencil8 => 8,
-        format => format
-            .block_copy_size(TextureAspect::All)
-            .ok_or_else(|| invalid("texture format has no Vulkan resource-size footprint"))?,
+        format => format.block_copy_size(TextureAspect::All).ok_or(invalid(
+            DescriptorValidationError::TextureFormatMissingCopyFootprint {
+                format,
+                aspect: TextureAspect::All,
+            },
+        ))?,
     };
     let (block_width, block_height) = descriptor.format.block_dimensions();
     let mut total = 0_u64;
@@ -131,27 +170,32 @@ fn minimum_resource_size(descriptor: &TextureDescriptor, native_format: vk::Form
             .and_then(|value| value.checked_mul(u64::from(layers_or_depth)))
             .and_then(|value| value.checked_mul(u64::from(bytes_per_block)))
             .and_then(|value| value.checked_mul(u64::from(descriptor.sample_count)))
-            .ok_or_else(|| invalid("texture resource size overflowed"))?;
+            .ok_or(invalid(DescriptorValidationError::TextureResourceSizeOverflow {
+                format: descriptor.format,
+            }))?;
         total = total
             .checked_add(mip_size)
-            .ok_or_else(|| invalid("texture resource size overflowed"))?;
+            .ok_or(invalid(DescriptorValidationError::TextureResourceSizeOverflow {
+                format: descriptor.format,
+            }))?;
     }
     Ok(total)
 }
 
 pub(super) fn validate_resource_size(allocation_size: vk::DeviceSize, maximum: vk::DeviceSize) -> RhiResult<()> {
     if allocation_size > maximum {
-        return Err(invalid(
-            "image memory requirements exceed the exact Vulkan resource-size limit",
-        ));
+        return Err(invalid(DescriptorValidationError::TextureResourceSizeExceedsLimit {
+            size: allocation_size,
+            maximum,
+        }));
     }
     Ok(())
 }
 
-fn invalid(reason: &'static str) -> RhiError {
+fn invalid(reason: DescriptorValidationError) -> RhiError {
     RhiError::InvalidDescriptor {
         object: "texture",
-        reason: reason.to_string(),
+        reason,
     }
 }
 

@@ -1,6 +1,6 @@
-use acacia_rhi::{RhiError, RhiResult, SharedSurfaceTarget};
+use acacia_rhi::{DescriptorValidationError, RhiError, RhiResult, SharedSurfaceTarget};
 use ash::vk;
-use raw_window_handle::{RawDisplayHandle, RawWindowHandle};
+use raw_window_handle::{HandleError, RawDisplayHandle, RawWindowHandle};
 
 use super::{error::surface_error, instance::VulkanInstance};
 
@@ -31,9 +31,9 @@ impl VulkanInstance {
                 if !self.xlib_surface_extension_enabled() {
                     return Err(missing_extension("Vulkan Xlib surface creation"));
                 }
-                let display = display.display.ok_or_else(|| RhiError::InvalidDescriptor {
+                let display = display.display.ok_or(RhiError::InvalidDescriptor {
                     object: "surface",
-                    reason: "the Xlib display handle is null".into(),
+                    reason: DescriptorValidationError::NullNativeDisplayHandle { platform: "Xlib" },
                 })?;
                 let create_info = vk::XlibSurfaceCreateInfoKHR::default()
                     .dpy(display.as_ptr().cast())
@@ -48,9 +48,9 @@ impl VulkanInstance {
                 if !self.xcb_surface_extension_enabled() {
                     return Err(missing_extension("Vulkan XCB surface creation"));
                 }
-                let connection = display.connection.ok_or_else(|| RhiError::InvalidDescriptor {
+                let connection = display.connection.ok_or(RhiError::InvalidDescriptor {
                     object: "surface",
-                    reason: "the XCB connection handle is null".into(),
+                    reason: DescriptorValidationError::NullNativeDisplayHandle { platform: "XCB" },
                 })?;
                 let create_info = vk::XcbSurfaceCreateInfoKHR::default()
                     .connection(connection.as_ptr().cast())
@@ -102,7 +102,7 @@ impl VulkanInstance {
             _ => {
                 return Err(RhiError::InvalidDescriptor {
                     object: "surface",
-                    reason: "display and window handles are mismatched or unsupported by Vulkan".into(),
+                    reason: DescriptorValidationError::UnsupportedWindowHandle { backend: "Vulkan" },
                 });
             }
         };
@@ -114,10 +114,14 @@ fn missing_extension(operation: &'static str) -> RhiError {
     RhiError::Unsupported { operation }
 }
 
-fn invalid_handle(kind: &'static str, error: impl std::fmt::Display) -> RhiError {
+fn invalid_handle(kind: &'static str, error: HandleError) -> RhiError {
+    let reason = match error {
+        HandleError::NotSupported => DescriptorValidationError::RawWindowHandleNotSupported { kind },
+        _ => DescriptorValidationError::RawWindowHandleUnavailable { kind },
+    };
     RhiError::InvalidDescriptor {
         object: "surface",
-        reason: format!("failed to access the raw {kind} handle: {error}"),
+        reason,
     }
 }
 

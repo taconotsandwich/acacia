@@ -1,4 +1,4 @@
-use acacia_rhi::{QuerySetHandle, RhiError, RhiResult, TimestampWrites};
+use acacia_rhi::{DescriptorValidationError, QuerySetHandle, RhiError, RhiResult, TimestampWrites};
 use objc2::{rc::Retained, runtime::ProtocolObject};
 use objc2_foundation::NSRange;
 use objc2_metal::{
@@ -22,17 +22,23 @@ impl MetalDevice {
         indices: &[Option<u32>],
     ) -> RhiResult<MetalCounterSampleBuffer> {
         let query = self.query_sets.lock().get(query_set)?.clone();
-        if indices.iter().flatten().any(|index| *index >= query.descriptor.count) {
+        if let Some(&index) = indices.iter().flatten().find(|index| **index >= query.descriptor.count) {
             return Err(RhiError::InvalidDescriptor {
                 object: "timestamp write",
-                reason: "sample index exceeds the query set".into(),
+                reason: DescriptorValidationError::QueryRangeOutOfBounds {
+                    start: index,
+                    end: index.saturating_add(1),
+                    count: query.descriptor.count,
+                },
             });
         }
         match query.storage {
             NativeQueryStorage::Timestamp(samples) => Ok(samples.buffer),
             NativeQueryStorage::Occlusion(_) => Err(RhiError::InvalidDescriptor {
                 object: "timestamp write",
-                reason: "query set is not a timestamp sample buffer".into(),
+                reason: DescriptorValidationError::QuerySetNotTimestamps {
+                    actual: query.descriptor.ty,
+                },
             }),
         }
     }

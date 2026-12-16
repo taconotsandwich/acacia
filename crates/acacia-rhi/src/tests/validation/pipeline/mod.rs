@@ -2,11 +2,12 @@ use acacia_core::CompareFunction;
 
 use crate::{
     BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BlendFactor, BufferBindingType, ColorTargetState,
-    ColorWrites, DepthBiasState, DepthStencilState, Fact, FragmentState, GraphicsCapabilities, GraphicsFeatures,
-    GraphicsLimits, IndexFormat, PrimitiveTopology, RenderPipelineDescriptor, RhiError, SamplerBindingType,
-    ShaderEntryPointId, ShaderHandle, ShaderStages, StencilFaceState, StencilOperation, StorageTextureAccess,
-    TextureFormat, TextureFormatCapabilities, TextureFormatFeatures, TextureSampleType, TextureUsages,
-    TextureViewDimension, VertexAttribute, VertexBufferLayout, VertexFormat, VertexState, VertexStepMode,
+    ColorWrites, DepthBiasState, DepthStencilState, DescriptorValidationError, Fact, FragmentState,
+    GraphicsCapabilities, GraphicsFeatures, GraphicsLimits, IndexFormat, PrimitiveTopology, RenderPipelineDescriptor,
+    RhiError, SamplerBindingType, ShaderEntryPointId, ShaderHandle, ShaderStages, StencilFaceState, StencilOperation,
+    StorageTextureAccess, TextureFormat, TextureFormatCapabilities, TextureFormatFeatures, TextureSampleType,
+    TextureUsages, TextureViewDimension, VertexAttribute, VertexBufferLayout, VertexFormat, VertexState,
+    VertexStepMode,
 };
 
 use super::{
@@ -80,7 +81,7 @@ fn assert_limit(error: RhiError, name: &'static str, required: u64, supported: u
     }
 }
 
-fn assert_invalid(error: RhiError, reason: &str) {
+fn assert_invalid(error: RhiError, reason: DescriptorValidationError) {
     match error {
         RhiError::InvalidDescriptor {
             object: "render pipeline",
@@ -274,10 +275,7 @@ fn zero_vertex_stride_is_rejected_even_without_attributes() {
     let mut descriptor = render_descriptor();
     descriptor.vertex.buffers.push(vertex_buffer(0, Vec::new()));
     let error = validate_render_pipeline(&descriptor, &capabilities).unwrap_err();
-    assert_invalid(
-        error,
-        "vertex buffer stride is zero, unaligned, or exceeds the device limit",
-    );
+    assert_invalid(error, DescriptorValidationError::ZeroVertexBufferStride);
 }
 
 #[test]
@@ -288,7 +286,10 @@ fn vertex_stride_requires_four_byte_alignment() {
     let error = validate_render_pipeline(&descriptor, &capabilities).unwrap_err();
     assert_invalid(
         error,
-        "vertex buffer stride is zero, unaligned, or exceeds the device limit",
+        DescriptorValidationError::VertexBufferStrideMisaligned {
+            stride: 6,
+            alignment: 4,
+        },
     );
 }
 
@@ -305,13 +306,26 @@ fn vertex_attribute_offset_requires_portable_alignment() {
         }],
     ));
     let error = validate_render_pipeline(&descriptor, &capabilities).unwrap_err();
-    assert_invalid(error, "vertex attribute location, alignment, or extent is invalid");
+    assert_invalid(
+        error,
+        DescriptorValidationError::VertexAttributeOffsetMisaligned {
+            location: 0,
+            offset: 2,
+            alignment: 4,
+        },
+    );
 }
 
 #[test]
 fn vertex_attribute_count_overflow_is_rejected() {
     let error = add_attribute_count(usize::MAX, 1).unwrap_err();
-    assert_invalid(error, "vertex attribute count overflows");
+    assert_invalid(
+        error,
+        DescriptorValidationError::VertexAttributeCountOverflow {
+            total: usize::MAX,
+            additional: 1,
+        },
+    );
 }
 
 #[test]
@@ -322,7 +336,13 @@ fn strip_index_format_presence_matches_strip_topology() {
     descriptor.fragment = Some(color_target(TextureFormat::Rgba8Unorm));
     descriptor.primitive.topology = PrimitiveTopology::TriangleStrip;
     let error = validate_render_pipeline(&descriptor, &capabilities).unwrap_err();
-    assert_invalid(error, "strip index format must be present exactly for strip topologies");
+    assert_invalid(
+        error,
+        DescriptorValidationError::StripIndexFormatMismatch {
+            topology: PrimitiveTopology::TriangleStrip,
+            has_strip_index_format: false,
+        },
+    );
     descriptor.primitive.strip_index_format = Some(IndexFormat::Uint16);
     assert!(validate_render_pipeline(&descriptor, &capabilities).is_ok());
 }
@@ -348,7 +368,12 @@ fn depth_format_cannot_be_a_color_target() {
     let mut descriptor = render_descriptor();
     descriptor.fragment = Some(color_target(TextureFormat::Depth32Float));
     let error = validate_render_pipeline(&descriptor, &capabilities).unwrap_err();
-    assert_invalid(error, "color target format is not renderable as color");
+    assert_invalid(
+        error,
+        DescriptorValidationError::ColorTargetFormatNotRenderable {
+            format: TextureFormat::Depth32Float,
+        },
+    );
 }
 
 #[test]
@@ -367,7 +392,9 @@ fn depth_and_stencil_state_require_matching_aspects_and_fields() {
     });
     assert_invalid(
         validate_render_pipeline(&descriptor, &capabilities).unwrap_err(),
-        "enabled depth state requires a format with a depth aspect",
+        DescriptorValidationError::DepthStateWithoutDepthAspect {
+            format: TextureFormat::Stencil8,
+        },
     );
 
     descriptor.depth_stencil = Some(DepthStencilState {
@@ -385,7 +412,9 @@ fn depth_and_stencil_state_require_matching_aspects_and_fields() {
     });
     assert_invalid(
         validate_render_pipeline(&descriptor, &capabilities).unwrap_err(),
-        "enabled stencil state requires a format with a stencil aspect",
+        DescriptorValidationError::StencilStateWithoutStencilAspect {
+            format: TextureFormat::Depth32Float,
+        },
     );
 
     descriptor.depth_stencil = Some(DepthStencilState {
@@ -406,7 +435,9 @@ fn depth_and_stencil_state_require_matching_aspects_and_fields() {
     });
     assert_invalid(
         validate_render_pipeline(&descriptor, &capabilities).unwrap_err(),
-        "depth format requires depth_write_enabled",
+        DescriptorValidationError::DepthFormatMissingWriteEnabled {
+            format: TextureFormat::Depth32Float,
+        },
     );
 
     descriptor.depth_stencil = Some(DepthStencilState {
@@ -418,7 +449,9 @@ fn depth_and_stencil_state_require_matching_aspects_and_fields() {
     });
     assert_invalid(
         validate_render_pipeline(&descriptor, &capabilities).unwrap_err(),
-        "depth writes and stencil depth-fail operations require depth_compare",
+        DescriptorValidationError::DepthCompareRequired {
+            format: TextureFormat::Depth32Float,
+        },
     );
 
     descriptor.depth_stencil = Some(DepthStencilState {
@@ -436,7 +469,9 @@ fn depth_and_stencil_state_require_matching_aspects_and_fields() {
     });
     assert_invalid(
         validate_render_pipeline(&descriptor, &capabilities).unwrap_err(),
-        "depth writes and stencil depth-fail operations require depth_compare",
+        DescriptorValidationError::DepthCompareRequired {
+            format: TextureFormat::Depth32Float,
+        },
     );
 
     descriptor.depth_stencil.as_mut().unwrap().stencil = Default::default();
@@ -449,7 +484,7 @@ fn render_pipeline_requires_an_attachment_but_accepts_depth_only() {
     let mut descriptor = render_descriptor();
     assert_invalid(
         validate_render_pipeline(&descriptor, &capabilities).unwrap_err(),
-        "render pipeline has no color or depth/stencil attachment",
+        DescriptorValidationError::RenderPipelineHasNoAttachments,
     );
 
     advertise_color(&mut capabilities, TextureFormat::Depth32Float);
@@ -481,7 +516,9 @@ fn depth_bias_requires_triangle_topology() {
     });
     assert_invalid(
         validate_render_pipeline(&descriptor, &capabilities).unwrap_err(),
-        "depth bias requires a triangle topology",
+        DescriptorValidationError::DepthBiasRequiresTriangleTopology {
+            topology: PrimitiveTopology::LineList,
+        },
     );
 
     descriptor.primitive.topology = PrimitiveTopology::TriangleList;
@@ -526,7 +563,7 @@ fn partial_sample_mask_regression_is_rejected() {
 fn zero_multiview_mask_uses_descriptor_error() {
     assert_invalid(
         validate_multiview(Some(0), &capabilities()).unwrap_err(),
-        "multiview mask is zero",
+        DescriptorValidationError::ZeroMultiviewMask,
     );
 }
 
@@ -558,7 +595,7 @@ fn sparse_multiview_mask_uses_descriptor_error() {
     capabilities.limits.max_multiview_view_count = 3;
     assert_invalid(
         validate_multiview(Some(5), &capabilities).unwrap_err(),
-        "sparse multiview masks are not supported by the RHI feature contract",
+        DescriptorValidationError::SparseMultiviewMask { mask: 5, expected: 7 },
     );
 }
 

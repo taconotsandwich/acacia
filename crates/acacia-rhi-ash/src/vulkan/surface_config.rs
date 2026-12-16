@@ -1,4 +1,4 @@
-use acacia_rhi::{RhiError, RhiResult, SurfaceConfiguration};
+use acacia_rhi::{DescriptorValidationError, RhiError, RhiResult, SurfaceConfiguration};
 use ash::vk;
 
 use super::surface_mappings::{
@@ -24,27 +24,37 @@ pub(super) struct SwapchainPlan {
 }
 
 pub(super) fn validate_configuration(configuration: &SurfaceConfiguration) -> RhiResult<()> {
-    if configuration.width == 0 || configuration.height == 0 || configuration.usage.is_empty() {
+    if configuration.width == 0 || configuration.height == 0 {
         return Err(RhiError::InvalidDescriptor {
             object: "surface configuration",
-            reason: "width, height, and usage must be nonzero".into(),
+            reason: DescriptorValidationError::ZeroSurfaceExtent {
+                width: configuration.width,
+                height: configuration.height,
+            },
+        });
+    }
+    if configuration.usage.is_empty() {
+        return Err(RhiError::InvalidDescriptor {
+            object: "surface configuration",
+            reason: DescriptorValidationError::EmptySurfaceUsage,
         });
     }
     if configuration.desired_maximum_frame_latency == 0 {
         return Err(RhiError::InvalidDescriptor {
             object: "surface configuration",
-            reason: "desired maximum frame latency must be nonzero".into(),
+            reason: DescriptorValidationError::ZeroSurfaceFrameLatency,
         });
     }
-    if configuration
-        .view_formats
-        .iter()
-        .any(|format| format.view_family().linear != configuration.format.view_family().linear)
-    {
-        return Err(RhiError::InvalidDescriptor {
-            object: "surface configuration",
-            reason: "view formats must belong to the surface format's view family".into(),
-        });
+    for &format in &configuration.view_formats {
+        if format.view_family().linear != configuration.format.view_family().linear {
+            return Err(RhiError::InvalidDescriptor {
+                object: "surface configuration",
+                reason: DescriptorValidationError::IncompatibleViewFormat {
+                    texture_format: configuration.format,
+                    view_format: format,
+                },
+            });
+        }
     }
     Ok(())
 }
@@ -59,25 +69,25 @@ pub(super) fn configuration_plan(
     if !details.present_modes.contains(&present_mode) {
         return Err(RhiError::InvalidDescriptor {
             object: "surface configuration",
-            reason: format!(
-                "present mode {:?} is not offered by the surface",
-                configuration.present_mode
-            ),
+            reason: DescriptorValidationError::SurfacePresentModeUnsupported {
+                mode: configuration.present_mode,
+            },
         });
     }
     let alpha_mode = native_alpha_mode(configuration.alpha_mode, details.capabilities.supported_composite_alpha)
-        .ok_or_else(|| RhiError::InvalidDescriptor {
+        .ok_or(RhiError::InvalidDescriptor {
             object: "surface configuration",
-            reason: format!(
-                "alpha mode {:?} is not offered by the surface",
-                configuration.alpha_mode
-            ),
+            reason: DescriptorValidationError::SurfaceAlphaModeUnsupported {
+                mode: configuration.alpha_mode,
+            },
         })?;
     let usage = native_surface_usage(configuration.usage);
     if !details.capabilities.supported_usage_flags.contains(usage) {
         return Err(RhiError::InvalidDescriptor {
             object: "surface configuration",
-            reason: "the requested texture usage is not supported by the surface".into(),
+            reason: DescriptorValidationError::SurfaceUsageUnsupported {
+                usage: configuration.usage,
+            },
         });
     }
     let mut view_formats = vec![surface_format.format];
