@@ -150,10 +150,8 @@ enum ManifestPolicy {
 
 fn load_bytes(bytes: &[u8], host: Host, policy: ManifestPolicy) -> Result<ResolvedManifest, DotnetSdkError> {
     validate_global_json()?;
-    let source = std::str::from_utf8(bytes)
-        .map_err(|error| DotnetSdkError::Manifest(format!("manifest is not UTF-8: {error}")))?;
-    let parsed: ManifestFile =
-        toml::from_str(source).map_err(|error| DotnetSdkError::Manifest(format!("TOML parse failed: {error}")))?;
+    let source = std::str::from_utf8(bytes).map_err(DotnetSdkError::ManifestUtf8)?;
+    let parsed: ManifestFile = toml::from_str(source).map_err(DotnetSdkError::ManifestToml)?;
     if parsed.schema != SDK_MANIFEST_SCHEMA {
         return Err(DotnetSdkError::Manifest(format!(
             "schema must be {SDK_MANIFEST_SCHEMA}, found {}",
@@ -196,8 +194,11 @@ fn policy_allows_loopback(policy: ManifestPolicy) -> bool {
 }
 
 fn validate_global_json() -> Result<(), DotnetSdkError> {
-    let parsed: GlobalJson = serde_json::from_str(GLOBAL_JSON)
-        .map_err(|error| DotnetSdkError::Manifest(format!("global.json parse failed: {error}")))?;
+    validate_global_json_str(GLOBAL_JSON)
+}
+
+pub(super) fn validate_global_json_str(source: &str) -> Result<(), DotnetSdkError> {
+    let parsed: GlobalJson = serde_json::from_str(source).map_err(DotnetSdkError::GlobalJson)?;
     if parsed.sdk.roll_forward != "disable" || parsed.sdk.allow_prerelease {
         return Err(DotnetSdkError::Manifest(
             "global.json must disable roll-forward and prerelease SDKs".to_owned(),

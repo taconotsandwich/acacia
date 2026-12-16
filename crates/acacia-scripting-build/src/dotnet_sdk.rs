@@ -32,12 +32,26 @@ pub enum DotnetSdkError {
     Process(#[from] acacia_process_supervisor::ProcessRunError),
     #[error(transparent)]
     Paths(#[from] AcaciaPathError),
+    #[error("{0}")]
+    OutputLock(#[from] crate::DotnetOutputError),
     #[error("unsupported .NET SDK host {os}/{arch}")]
     UnsupportedHost { os: String, arch: String },
+    #[error("invalid embedded .NET SDK manifest: manifest is not UTF-8: {0}")]
+    ManifestUtf8(#[source] std::str::Utf8Error),
+    #[error("invalid embedded .NET SDK manifest: TOML parse failed: {0}")]
+    ManifestToml(#[source] toml::de::Error),
+    #[error("invalid embedded .NET SDK manifest: global.json parse failed: {0}")]
+    GlobalJson(#[source] serde_json::Error),
     #[error("invalid embedded .NET SDK manifest: {0}")]
     Manifest(String),
-    #[error(".NET SDK download from {url} failed: {detail}")]
-    Network { url: String, detail: String },
+    #[error(".NET SDK download from {url} failed: {source}")]
+    Network {
+        url: String,
+        #[source]
+        source: ureq::Error,
+    },
+    #[error(".NET SDK download from {url} failed: unexpected content encoding {encoding}")]
+    UnexpectedContentEncoding { url: String, encoding: String },
     #[error(".NET SDK download from {url} returned HTTP {status}")]
     HttpStatus { url: String, status: u16 },
     #[error(".NET SDK download exceeded the {limit_bytes}-byte limit")]
@@ -45,7 +59,7 @@ pub enum DotnetSdkError {
     #[error(".NET SDK archive SHA-512 mismatch: expected {expected}, found {actual}")]
     ChecksumMismatch { expected: String, actual: String },
     #[error("invalid .NET SDK archive: {0}")]
-    Archive(String),
+    Archive(#[source] acacia_download::ArchiveError),
     #[error("invalid provisioned .NET SDK: {0}")]
     InvalidInstall(String),
     #[error("installing the pinned wasm-tools workload failed with {status}: {detail}")]
