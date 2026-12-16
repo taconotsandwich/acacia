@@ -5,7 +5,7 @@ use acacia_core::AssetId;
 use crate::instrument::SelectionMode;
 use crate::timeline::{Marker, Region};
 use acacia_audio_mixer::event::automation::AutomationTarget;
-use acacia_audio_mixer::{event::parameter::ParameterFlags, event::parameter::ParameterKind};
+use acacia_audio_mixer::{event::parameter::AudioEventParameterFlags, event::parameter::ParameterKind};
 
 /// The "Footstep" example from the event asset format section of 6a, with
 /// the per-surface clip lists flattened into one multi instrument.
@@ -35,7 +35,7 @@ fn footstep_event() -> AudioEvent {
             sequence: None,
         },
         parameters: vec![
-            ParameterDefinition {
+            AudioEventParameterInfo {
                 name: "Surface".to_string(),
                 kind: ParameterKind::Labeled {
                     labels: ["Concrete", "Wood", "Metal", "Grass", "Gravel"]
@@ -43,16 +43,16 @@ fn footstep_event() -> AudioEvent {
                         .to_vec(),
                     default: 0,
                 },
-                flags: ParameterFlags::empty(),
+                flags: AudioEventParameterFlags::empty(),
             },
-            ParameterDefinition {
+            AudioEventParameterInfo {
                 name: "Speed".to_string(),
                 kind: ParameterKind::Continuous {
                     min: 0.0,
                     max: 1.0,
                     default: 0.5,
                 },
-                flags: ParameterFlags::VELOCITY,
+                flags: AudioEventParameterFlags::VELOCITY,
             },
         ],
         automation: vec![

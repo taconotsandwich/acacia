@@ -3,7 +3,7 @@
 
 use super::*;
 use crate::fixture::MixerFixture;
-use acacia_audio_clock::SendTap;
+use acacia_audio_clock::AudioSendTap;
 use acacia_audio_mixer::config::AudioBusConfig;
 use acacia_audio_source_graph::MixerHost;
 use acacia_audio_voice::voice::modulation::{LfoWaveform, ModulationTarget, ModulatorSource};
@@ -56,7 +56,7 @@ fn a_send_modulator_must_target_another_bus() {
         reverb,
     } = controls();
     assert!(matches!(
-        mixer.set_modulator(music, 0, Some(Modulator::send(music, SendTap::PostFader, lfo()))),
+        mixer.set_modulator(music, 0, Some(Modulator::send(music, AudioSendTap::PostFader, lfo()))),
         Err(AudioError::InvalidParameter {
             name: "bus modulator",
             reason: "send destination must differ from its source",
@@ -65,14 +65,14 @@ fn a_send_modulator_must_target_another_bus() {
     assert!(mixer.modulator_handle(music, 0).unwrap().is_none());
     assert!(receiver.is_empty());
     let handle = mixer
-        .set_modulator(music, 0, Some(Modulator::send(reverb, SendTap::PostFader, lfo())))
+        .set_modulator(music, 0, Some(Modulator::send(reverb, AudioSendTap::PostFader, lfo())))
         .unwrap()
         .unwrap();
     assert_eq!(
         mixer.modulator(handle).unwrap().target,
         ModulationTarget::SendLevel {
             bus: reverb,
-            tap: SendTap::PostFader,
+            tap: AudioSendTap::PostFader,
         }
     );
     assert!(matches!(

@@ -2,7 +2,7 @@ use crate::{AudioMixer, AudioState};
 use acacia_audio_analysis::{
     AudioAnalyzer, EnvelopeAnalyzer, EnvelopeOptions, EnvelopeShared, LoudnessAnalyzer, LoudnessShared,
 };
-use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory, BusId, SpeakerLayout};
+use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory, AudioSpeakerLayout, BusId};
 use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings};
 use std::sync::Arc;
 
@@ -25,7 +25,7 @@ fn fixed_analyzers_keep_shared_results_charged_after_reclamation() {
     for loudness in [false, true] {
         let memory = AudioMemory::default();
         let (mut analyzer, reading): (Box<dyn AudioAnalyzer>, Reading) = if loudness {
-            let analyzer = LoudnessAnalyzer::new(48_000, &SpeakerLayout::stereo(), Some(&memory)).unwrap();
+            let analyzer = LoudnessAnalyzer::new(48_000, &AudioSpeakerLayout::stereo(), Some(&memory)).unwrap();
             let reading = Reading::Loudness(analyzer.shared());
             (Box::new(analyzer), reading)
         } else {

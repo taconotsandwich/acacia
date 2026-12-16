@@ -7,7 +7,7 @@ use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::event::transition_status::TransitionPhase;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_audio_voice::voice::oscillator::OscillatorOptions;
-use acacia_audio_voice::voice::source::VoiceState;
+use acacia_audio_voice::voice::source::AudioPlaybackState;
 
 #[test]
 fn capacity_eviction_of_a_pending_destination_cancels_it_and_retires_its_old_source() {
@@ -56,7 +56,7 @@ fn capacity_eviction_of_a_pending_destination_cancels_it_and_retires_its_old_sou
         h.events.transition_status(id).unwrap().unwrap().phase,
         TransitionPhase::Cancelled
     );
-    assert_eq!(h.audio.voice_state(incoming), VoiceState::Playing);
+    assert_eq!(h.audio.voice_state(incoming), AudioPlaybackState::Playing);
     assert_eq!(h.engine.active_voices.len(), 1);
 }
 

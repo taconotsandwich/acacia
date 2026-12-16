@@ -18,7 +18,7 @@ use acacia_audio_bank::AudioBankInfo;
 use acacia_audio_core::{AudioError, AudioSampleMemory, VoiceId};
 use acacia_audio_device::{AudioMixer, AudioState};
 use acacia_audio_effects::effects::AudioEffectParameterInfo;
-use acacia_audio_mixer::event::parameter::ParameterDefinition;
+use acacia_audio_mixer::event::parameter::AudioEventParameterInfo;
 use acacia_audio_spatial::spatial::listeners::AudioListener;
 use acacia_audio_voice::stream::diagnostics::AudioDiagnosticsSnapshot;
 
@@ -145,7 +145,7 @@ pub struct AudioEventInspection {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AudioEventParameterInspection {
-    pub definition: ParameterDefinition,
+    pub definition: AudioEventParameterInfo,
     pub value: f32,
 }
 

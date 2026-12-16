@@ -18,7 +18,7 @@ mod sidechain;
 #[test]
 fn pause_freezes_envelopes_and_key_off_releases_them_after_resume() {
     let config = AudioMixerSettings {
-        mix_layout: Some(acacia_audio_core::SpeakerLayout::mono()),
+        mix_layout: Some(acacia_audio_core::AudioSpeakerLayout::mono()),
         ..Default::default()
     };
     let (sender, receiver) = crossbeam_channel::bounded(8);
@@ -177,7 +177,7 @@ fn random_hold_periods_land_on_integer_output_samples() {
 
 fn rendered(chunk: usize) -> Vec<f32> {
     let config = AudioMixerSettings {
-        mix_layout: Some(acacia_audio_core::SpeakerLayout::mono()),
+        mix_layout: Some(acacia_audio_core::AudioSpeakerLayout::mono()),
         ..Default::default()
     };
     let (sender, receiver) = crossbeam_channel::bounded(8);
@@ -250,7 +250,7 @@ fn scheduled_modulation_is_identical_across_callback_sizes_without_allocating() 
 fn failed_modulator_edit_preserves_game_side_state_and_invalid_commands_are_ignored() {
     let (sender, receiver) = crossbeam_channel::bounded(1);
     let config = AudioMixerSettings {
-        mix_layout: Some(acacia_audio_core::SpeakerLayout::mono()),
+        mix_layout: Some(acacia_audio_core::AudioSpeakerLayout::mono()),
         ..Default::default()
     };
     let mut audio = AudioState::new(sender, &config);

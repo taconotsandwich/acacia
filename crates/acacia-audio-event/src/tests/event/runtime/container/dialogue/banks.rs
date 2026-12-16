@@ -1,5 +1,5 @@
 use super::*;
-use acacia_audio_bank::AudioBankId;
+use acacia_audio_bank::AudioBank;
 use acacia_audio_bank::AudioBanksInternal as _;
 use acacia_audio_core::clip::AudioClip;
 use acacia_audio_device::AudioBankAsset;
@@ -9,7 +9,7 @@ use acacia_audio_event_model::Instrument;
 
 /// A bank holding one line and its clip, and the line's reference: its imported
 /// id or its name in the bank.
-fn line_bank(banks: &AudioBanks, name: &str, amplitude: f32, imported: bool) -> (AudioBankId, String) {
+fn line_bank(banks: &AudioBanks, name: &str, amplitude: f32, imported: bool) -> (AudioBank, String) {
     let bank = banks.create(name).unwrap();
     let clip = AudioClip::buffered(vec![amplitude; 4_800].into(), 48_000, 1, 4_800, 0.1);
     banks
@@ -31,7 +31,7 @@ fn line_bank(banks: &AudioBanks, name: &str, amplitude: f32, imported: bool) -> 
 }
 
 /// Lines in three banks: one for the hero, one for the villain, one for neither.
-fn banked(banks: &AudioBanks, imported: bool) -> ([AudioBankId; 3], AudioEvent) {
+fn banked(banks: &AudioBanks, imported: bool) -> ([AudioBank; 3], AudioEvent) {
     let (hero, hero_line) = line_bank(banks, "hero", 0.5, imported);
     let (villain, villain_line) = line_bank(banks, "villain", 0.25, imported);
     let (fallback, fallback_line) = line_bank(banks, "fallback", 0.125, imported);

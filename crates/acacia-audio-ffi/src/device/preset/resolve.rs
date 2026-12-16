@@ -1,13 +1,14 @@
 use crate::ffi_types::{FfiAudioEffectParameterValueView, FfiAudioEffectPreset, FfiAudioPreset};
 use crate::ffi_types::{FfiAudioModulator, FfiAudioVoiceSend};
-use acacia_audio_clock::SendTap;
+use acacia_audio_clock::AudioSendTap;
 use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_core::memory::MemoryReservation;
 use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory};
 use acacia_audio_effects::effects::{MAX_AUDIO_EFFECT_DATA_BYTES, MAX_AUDIO_EFFECT_PARAMETERS};
 use acacia_audio_effects::{effects::AudioEffectConfig, effects::AudioEffectKind, effects::AudioEffectParameterValue};
 use acacia_audio_voice::{
-    voice::preset::AudioPreset, voice::preset::EffectDefinition, voice::preset::EffectPreset, voice::routing::VoiceSend,
+    voice::preset::AudioEffectPreset, voice::preset::AudioPreset, voice::preset::EffectDefinition,
+    voice::routing::VoiceSend,
 };
 use acacia_ffi_abi as abi;
 use std::borrow::Cow;
@@ -135,7 +136,7 @@ impl<'a> PresetInput<'a> {
         let sends = unsafe { slice(raw.sends, raw.send_count, 8)? };
         // SAFETY: the caller's contract covers the modulator array.
         let modulators = unsafe { slice(raw.modulators, raw.modulator_count, 8)? };
-        let mut bytes = effects.len() * size_of::<EffectPreset>()
+        let mut bytes = effects.len() * size_of::<AudioEffectPreset>()
             + sends.len() * size_of::<VoiceSend>()
             + modulators.len() * size_of::<Option<acacia_audio_voice::voice::modulation::Modulator>>();
         for effect in effects {
@@ -177,9 +178,9 @@ impl<'a> PresetInput<'a> {
                 bus: acacia_audio_core::BusId(send.bus),
                 level: send.level,
                 tap: if send.pre_fader == 0 {
-                    SendTap::PostFader
+                    AudioSendTap::PostFader
                 } else {
-                    SendTap::PreFader
+                    AudioSendTap::PreFader
                 },
             });
         }
@@ -197,7 +198,7 @@ impl<'a> PresetInput<'a> {
 /// # Safety
 ///
 /// The contract of [`validate_effect`].
-unsafe fn copy_effect(effect: &FfiAudioEffectPreset) -> Result<EffectPreset, AudioError> {
+unsafe fn copy_effect(effect: &FfiAudioEffectPreset) -> Result<AudioEffectPreset, AudioError> {
     let kind = AudioEffectKind::try_from(effect.kind)?;
     let definition = if kind == AudioEffectKind::Custom {
         EffectDefinition::Registered {
@@ -235,7 +236,7 @@ unsafe fn copy_effect(effect: &FfiAudioEffectPreset) -> Result<EffectPreset, Aud
             unsafe { parameter(&value.value)? }.into_owned(),
         ));
     }
-    Ok(EffectPreset {
+    Ok(AudioEffectPreset {
         effect: definition,
         parameters,
         bypass: effect.bypass != 0,

@@ -1,6 +1,6 @@
 use super::*;
 use acacia_audio_clock::Fade;
-use acacia_audio_spatial::AttenuationModel;
+use acacia_audio_spatial::AudioAttenuationMode;
 use acacia_audio_spatial::SpatialParams;
 
 #[test]
@@ -30,7 +30,7 @@ fn spatial_params_default_max_distance_is_100() {
 #[test]
 fn spatial_params_default_attenuation_model() {
     let params: SpatialParams = SpatialParams::default();
-    assert!(matches!(params.attenuation_model, AttenuationModel::InverseSquared));
+    assert!(matches!(params.attenuation_model, AudioAttenuationMode::InverseSquared));
 }
 
 #[test]

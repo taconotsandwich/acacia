@@ -14,10 +14,11 @@ use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::state::options::AudioPlacement;
 use acacia_audio_mixer::{
     command::AudioCommand, config::AudioMixerSettings, event::automation::Automation,
-    event::automation::AutomationTarget, event::snapshot::SnapshotData,
+    event::automation::AutomationTarget, event::snapshot::AudioSnapshot,
 };
 use acacia_audio_mixer::{
-    event::parameter::ParameterDefinition, event::parameter::ParameterFlags, event::parameter::ParameterKind,
+    event::parameter::AudioEventParameterFlags, event::parameter::AudioEventParameterInfo,
+    event::parameter::ParameterKind,
 };
 use acacia_core::AssetId;
 use acacia_loader::Handle;
@@ -88,7 +89,7 @@ struct Harness {
     receiver: crossbeam_channel::Receiver<AudioCommand>,
     clips: HashMap<String, Handle<AudioClip>>,
     definitions: HashMap<String, Handle<AudioEvent>>,
-    snapshots: HashMap<String, Handle<SnapshotData>>,
+    snapshots: HashMap<String, Handle<AudioSnapshot>>,
 }
 
 impl Harness {
@@ -304,31 +305,31 @@ fn parameters_enforce_labels_readonly_globals_and_velocity() {
     let mut h = Harness::new(32);
     let mut definition = definition(Instrument::Programmer { name: "pending".into() });
     definition.parameters = vec![
-        ParameterDefinition {
+        AudioEventParameterInfo {
             name: "speed".into(),
             kind: ParameterKind::Continuous {
                 min: 0.0,
                 max: 10.0,
                 default: 0.0,
             },
-            flags: ParameterFlags::GLOBAL | ParameterFlags::VELOCITY,
+            flags: AudioEventParameterFlags::GLOBAL | AudioEventParameterFlags::VELOCITY,
         },
-        ParameterDefinition {
+        AudioEventParameterInfo {
             name: "surface".into(),
             kind: ParameterKind::Labeled {
                 labels: vec!["wood".into(), "stone".into()],
                 default: 0,
             },
-            flags: ParameterFlags::empty(),
+            flags: AudioEventParameterFlags::empty(),
         },
-        ParameterDefinition {
+        AudioEventParameterInfo {
             name: "engine".into(),
             kind: ParameterKind::Discrete {
                 min: 0,
                 max: 2,
                 default: 1,
             },
-            flags: ParameterFlags::READ_ONLY,
+            flags: AudioEventParameterFlags::READ_ONLY,
         },
     ];
     let definition = Arc::new(definition);
@@ -510,14 +511,14 @@ fn parameter_automation_changes_the_rendered_voice_gain() {
     let mut h = Harness::new(32);
     h.clip("tone", 480);
     let mut definition = definition(Instrument::Single { clip: "tone".into() });
-    definition.parameters.push(ParameterDefinition {
+    definition.parameters.push(AudioEventParameterInfo {
         name: "gain".into(),
         kind: ParameterKind::Continuous {
             min: 0.0,
             max: 1.0,
             default: 1.0,
         },
-        flags: ParameterFlags::empty(),
+        flags: AudioEventParameterFlags::empty(),
     });
     definition
         .automation

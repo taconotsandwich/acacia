@@ -1,7 +1,7 @@
 use super::*;
 use acacia_audio_clock::Fade;
 use acacia_audio_clock::clock::automation::control::ClockAutomationTargetInternal;
-use acacia_audio_voice::{voice::modulation::LfoWaveform, voice::modulation::ModulatorHandle};
+use acacia_audio_voice::{voice::modulation::AudioModulation, voice::modulation::LfoWaveform};
 
 fn constant(value: f32) -> ModulatorSource {
     ModulatorSource::Random {
@@ -12,7 +12,7 @@ fn constant(value: f32) -> ModulatorSource {
     }
 }
 
-fn install(h: &mut Harness, slot: usize, definition: Modulator) -> ModulatorHandle {
+fn install(h: &mut Harness, slot: usize, definition: Modulator) -> AudioModulation {
     if h.target(0).is_bus() {
         h.mixer.set_modulator(BusId(0), slot, Some(definition))
     } else {
@@ -22,7 +22,7 @@ fn install(h: &mut Harness, slot: usize, definition: Modulator) -> ModulatorHand
     .unwrap()
 }
 
-fn definition(h: &Harness, handle: ModulatorHandle) -> Result<Modulator, AudioError> {
+fn definition(h: &Harness, handle: AudioModulation) -> Result<Modulator, AudioError> {
     if h.target(0).is_bus() {
         h.mixer.modulator(handle)
     } else {
@@ -47,7 +47,7 @@ fn add_effect(h: &mut Harness, config: AudioEffectConfig) {
     .unwrap();
 }
 
-fn assert_retired(h: &mut Harness, handle: ModulatorHandle) {
+fn assert_retired(h: &mut Harness, handle: AudioModulation) {
     assert!(definition(h, handle).is_err());
     let results = if h.target(0).is_bus() {
         assert_eq!(h.mixer.modulator_handle(BusId(0), handle.slot).unwrap(), None);

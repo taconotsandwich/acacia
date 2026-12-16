@@ -171,7 +171,7 @@ macro_rules! value_commands {
                 EncodedCommand::try_new(self, Kind::Value, isize::MAX as usize, memory).map(|(command, _)| command)
             }
 
-            pub fn prepare(self, layout: &acacia_audio_core::SpeakerLayout, rate: u32, context: &mut super::graph_replay::ReplayContext) -> Result<AudioCommand, acacia_audio_core::AudioError> {
+            pub fn prepare(self, layout: &acacia_audio_core::AudioSpeakerLayout, rate: u32, context: &mut super::graph_replay::ReplayContext) -> Result<AudioCommand, acacia_audio_core::AudioError> {
                 Ok(match self {
                     Self::SetVoiceSpatial { voice_id, spatial } => AudioCommand::SetVoiceSpatial { voice_id, spatial: spatial.prepare(&context.graphs.memory)? },
                     Self::UpdateVoice { source_rotation, voice_id, listeners, volume, playback_rate, pan, spatial } => AudioCommand::UpdateVoice { source_rotation, voice_id, listeners, volume, playback_rate, pan, spatial: spatial.map(|spatial| spatial.prepare(&context.graphs.memory)).transpose()? },
@@ -219,18 +219,18 @@ value_commands! {
     SetVoicePlaybackRate { voice_id: VoiceId, playback_rate: f32 },
     SetVoicePan { voice_id: VoiceId, pan: f32 },
     SetVoicePosition { source_rotation: Option<glam::Quat>, voice_id: VoiceId, position: glam::Vec3 },
-    SetVoiceCone { voice_id: VoiceId, cone: Option<acacia_audio_spatial::DirectionalCone> },
-    SetVoiceOcclusion { voice_id: VoiceId, occlusion: acacia_audio_spatial::OcclusionParams },
-    SetVoiceListenerOcclusion { voice_id: VoiceId, listener: usize, occlusion: Option<acacia_audio_spatial::OcclusionParams> },
-    SetVoiceListenerOcclusions { voice_id: VoiceId, occlusion: [Option<acacia_audio_spatial::OcclusionParams>; acacia_audio_spatial::MAX_LISTENERS] },
+    SetVoiceCone { voice_id: VoiceId, cone: Option<acacia_audio_spatial::AudioCone> },
+    SetVoiceOcclusion { voice_id: VoiceId, occlusion: acacia_audio_spatial::AudioOcclusion },
+    SetVoiceListenerOcclusion { voice_id: VoiceId, listener: usize, occlusion: Option<acacia_audio_spatial::AudioOcclusion> },
+    SetVoiceListenerOcclusions { voice_id: VoiceId, occlusion: [Option<acacia_audio_spatial::AudioOcclusion>; acacia_audio_spatial::MAX_LISTENERS] },
     SetBusVolume { bus: BusId, volume: f32, fade: Fade },
     SetVoiceSend { voice_id: VoiceId, send: acacia_audio_voice::voice::routing::VoiceSend },
     SetVoiceReverbLevel { voice_id: VoiceId, level: f32 },
-    SetEffectSidechain { target: acacia_audio_clock::EffectTarget, slot: usize, key: Option<BusId> },
-    MoveEffect { target: acacia_audio_clock::EffectTarget, slot: usize, position: usize },
+    SetEffectSidechain { target: acacia_audio_clock::AudioEffectTargetKind, slot: usize, key: Option<BusId> },
+    MoveEffect { target: acacia_audio_clock::AudioEffectTargetKind, slot: usize, position: usize },
     SetVoiceEffectBypass { voice_id: VoiceId, slot: usize, bypass: bool },
     SetBusEffectBypass { bus: BusId, slot: usize, bypass: bool },
-    SetBusSend { source: BusId, target: BusId, level: f32, tap: acacia_audio_clock::SendTap },
+    SetBusSend { source: BusId, target: BusId, level: f32, tap: acacia_audio_clock::AudioSendTap },
     SetVcaVolume { vca: u32, volume: f32, fade: Fade },
     SetBusMute { bus_id: BusId, muted: bool },
     SetBusSolo { bus_id: BusId, soloed: bool },

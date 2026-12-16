@@ -2,7 +2,7 @@
 //! in `source_settings.rs`.
 
 use acacia_audio::{
-    AttenuationModel, AudioCommand, AudioSource2D, AudioSource3D, AudioSourceDomain, AudioSourceKey,
+    AudioAttenuationMode, AudioCommand, AudioSource2D, AudioSource3D, AudioSourceDomain, AudioSourceKey,
     AudioSourceSettings, AudioState, VoiceId,
 };
 use acacia_audio_ffi::{
@@ -116,7 +116,7 @@ fn source3d_play_tracks_domain_and_world_position() {
                         pan: 0.4,
                         min_distance: 3.0,
                         max_distance: 42.0,
-                        attenuation_model: AttenuationModel::Logarithmic,
+                        attenuation_model: AudioAttenuationMode::Logarithmic,
                         looping: true,
                         ..Default::default()
                     },
@@ -164,7 +164,7 @@ fn source3d_play_tracks_domain_and_world_position() {
                 assert_eq!(spatial.position, Vec3::new(1.0, 2.0, 3.0));
                 assert_eq!(spatial.min_distance, 3.0);
                 assert_eq!(spatial.max_distance, 42.0);
-                assert!(matches!(*spatial.attenuation_model, AttenuationModel::Logarithmic));
+                assert!(matches!(*spatial.attenuation_model, AudioAttenuationMode::Logarithmic));
             }
             other => panic!("expected PlayVoice command, got {other:?}"),
         }
@@ -188,7 +188,7 @@ fn source2d_play_tracks_domain_and_projects_world_position() {
                         pan: -0.2,
                         min_distance: 2.0,
                         max_distance: 24.0,
-                        attenuation_model: AttenuationModel::Inverse,
+                        attenuation_model: AudioAttenuationMode::Inverse,
                         ..Default::default()
                     },
                 },
@@ -234,7 +234,7 @@ fn source2d_play_tracks_domain_and_projects_world_position() {
                 assert_eq!(spatial.position, Vec3::new(5.0, 6.0, 0.0));
                 assert_eq!(spatial.min_distance, 2.0);
                 assert_eq!(spatial.max_distance, 24.0);
-                assert!(matches!(*spatial.attenuation_model, AttenuationModel::Inverse));
+                assert!(matches!(*spatial.attenuation_model, AudioAttenuationMode::Inverse));
             }
             other => panic!("expected PlayVoice command, got {other:?}"),
         }

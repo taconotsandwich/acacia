@@ -123,7 +123,7 @@ impl RecordedVoiceStart {
     fn prepare(
         self,
         channels: u16,
-        layout: &acacia_audio_core::SpeakerLayout,
+        layout: &acacia_audio_core::AudioSpeakerLayout,
         schedule: &mut acacia_audio_clock::clock::deadline::ReplaySchedule,
         memory: &acacia_audio_core::AudioMemory,
     ) -> Result<VoiceStart, AudioError> {

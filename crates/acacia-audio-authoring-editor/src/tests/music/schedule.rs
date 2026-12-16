@@ -2,8 +2,8 @@
 //! off its output. The DSP clock schedules these; the document only says what to.
 
 use acacia_audio::{
-    AudioEvent, EventLayer, Instrument, ParameterDefinition, ParameterFlags, ParameterKind, SelectionMode,
-    TransitionPhase,
+    AudioEvent, AudioEventParameterFlags, AudioEventParameterInfo, EventLayer, Instrument, ParameterKind,
+    SelectionMode, TransitionPhase,
 };
 use acacia_audio_event_model::{sequence::SequenceMode, sequence::SequenceSettings};
 use acacia_editor_rs::CurveEditor;
@@ -27,15 +27,15 @@ fn saved(edit: impl FnOnce(&mut AudioEvent)) -> (Stage, String) {
     (stage, text)
 }
 
-fn global(name: &str) -> ParameterDefinition {
-    ParameterDefinition {
+fn global(name: &str) -> AudioEventParameterInfo {
+    AudioEventParameterInfo {
         name: name.to_owned(),
         kind: ParameterKind::Continuous {
             min: 0.0,
             max: 10.0,
             default: 0.0,
         },
-        flags: ParameterFlags::GLOBAL,
+        flags: AudioEventParameterFlags::GLOBAL,
     }
 }
 

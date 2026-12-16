@@ -1,6 +1,6 @@
 use crate::{AudioPcmFormat, AudioPcmOptions, recording::AudioRecordingOptions};
 use acacia_audio_capture_api::AnalyzerRecording;
-use acacia_audio_core::{AudioError, SpeakerLayout};
+use acacia_audio_core::{AudioError, AudioSpeakerLayout};
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -9,7 +9,7 @@ pub enum RecordedPcmDefinition {
     Recording {
         format: AudioPcmFormat,
         options: AudioRecordingOptions,
-        layout: SpeakerLayout,
+        layout: AudioSpeakerLayout,
     },
     Pcm {
         format: AudioPcmFormat,

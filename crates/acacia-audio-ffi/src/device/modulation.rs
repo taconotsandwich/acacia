@@ -95,7 +95,9 @@ pub fn encode(value: Option<Modulator>) -> FfiAudioModulator {
         ModulationTarget::Pan => (4, 0, 0),
         ModulationTarget::Transposition { .. } => (5, 0, 0),
         ModulationTarget::EffectParameter { .. } => (3, 0, 0),
-        ModulationTarget::SendLevel { bus, tap } => (2, bus.0, u8::from(tap == acacia_audio_clock::SendTap::PreFader)),
+        ModulationTarget::SendLevel { bus, tap } => {
+            (2, bus.0, u8::from(tap == acacia_audio_clock::AudioSendTap::PreFader))
+        }
     };
     let encoded = match value.source {
         ModulatorSource::Sidechain {

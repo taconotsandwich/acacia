@@ -17,8 +17,12 @@ impl MixerEngine {
             command @ AudioCommand::SetBusPreset { .. } => self.apply_bus_preset(command),
             AudioCommand::SetEffectSidechain { target, slot, key } => {
                 let chain = match target {
-                    acacia_audio_clock::EffectTarget::Voice(voice) => self.voice_mut(&voice).map(|v| &mut v.effects),
-                    acacia_audio_clock::EffectTarget::Bus(bus) => self.graph.find_bus_mut(bus).map(|b| &mut b.effects),
+                    acacia_audio_clock::AudioEffectTargetKind::Voice(voice) => {
+                        self.voice_mut(&voice).map(|v| &mut v.effects)
+                    }
+                    acacia_audio_clock::AudioEffectTargetKind::Bus(bus) => {
+                        self.graph.find_bus_mut(bus).map(|b| &mut b.effects)
+                    }
                 };
                 if let Some(effect) = chain
                     .and_then(|chain| chain.slots.get_mut(slot))
@@ -29,8 +33,12 @@ impl MixerEngine {
             }
             AudioCommand::MoveEffect { target, slot, position } => {
                 let chain = match target {
-                    acacia_audio_clock::EffectTarget::Voice(voice) => self.voice_mut(&voice).map(|v| &mut v.effects),
-                    acacia_audio_clock::EffectTarget::Bus(bus) => self.graph.find_bus_mut(bus).map(|b| &mut b.effects),
+                    acacia_audio_clock::AudioEffectTargetKind::Voice(voice) => {
+                        self.voice_mut(&voice).map(|v| &mut v.effects)
+                    }
+                    acacia_audio_clock::AudioEffectTargetKind::Bus(bus) => {
+                        self.graph.find_bus_mut(bus).map(|b| &mut b.effects)
+                    }
                 };
                 if let Some(chain) = chain {
                     let _ = chain.order.move_to(slot, position);

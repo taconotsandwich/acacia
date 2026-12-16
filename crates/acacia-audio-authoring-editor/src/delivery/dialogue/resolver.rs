@@ -6,8 +6,8 @@ use std::sync::Arc;
 
 use acacia_app::App;
 use acacia_audio::{
-    AudioBankAsset, AudioClip, AudioError, AudioEvent, AudioEventId, AudioEvents, AudioMixerSettings, AudioPlugin,
-    AudioState, EventInstance, EventState, Fade, Instrument, ParameterFlags, Quantization,
+    AudioBankAsset, AudioClip, AudioError, AudioEvent, AudioEventId, AudioEventParameterFlags, AudioEvents,
+    AudioMixerSettings, AudioPlugin, AudioState, EventInstance, EventState, Fade, Instrument, Quantization,
 };
 use acacia_audio_event_model::dialogue::DialogueEvent;
 use acacia_loader::AssetLoaderPlugin;
@@ -96,7 +96,7 @@ fn stage(app: &App, event: &AudioEvent, dialogue: &DialogueEvent) -> Result<(Aud
     let mut definition = template(&event.name)?;
     definition.parameters.clone_from(&event.parameters);
     for parameter in &mut definition.parameters {
-        parameter.flags = ParameterFlags::empty();
+        parameter.flags = AudioEventParameterFlags::empty();
     }
     definition.instrument = Instrument::Dialogue(standing_in);
     Ok((definition, lines))

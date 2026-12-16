@@ -6,7 +6,7 @@ use acacia_audio_mixer_control::test_effect::TypedEffect;
 
 #[test]
 fn effect_data_budget_refusal_preserves_bus_and_voice_values_without_copying() {
-    let (mut h, mut audio) = harness(SpeakerLayout::mono());
+    let (mut h, mut audio) = harness(AudioSpeakerLayout::mono());
     let bus = h
         .mixer
         .add_custom_effect(MASTER, |_, _, _| Box::new(TypedEffect::new()))
@@ -46,7 +46,7 @@ fn effect_data_budget_refusal_preserves_bus_and_voice_values_without_copying() {
 
 #[test]
 fn effect_data_has_one_admitted_copy_shared_through_command_reclamation() {
-    let (mut h, audio) = harness(SpeakerLayout::mono());
+    let (mut h, audio) = harness(AudioSpeakerLayout::mono());
     let effect = h
         .mixer
         .add_custom_effect(MASTER, |_, _, _| Box::new(TypedEffect::new()))
@@ -86,7 +86,7 @@ fn effect_data_has_one_admitted_copy_shared_through_command_reclamation() {
 
 #[test]
 fn rejected_effect_data_queue_updates_release_new_storage() {
-    let (mut h, audio) = harness(SpeakerLayout::mono());
+    let (mut h, audio) = harness(AudioSpeakerLayout::mono());
     let effect = h
         .mixer
         .add_custom_effect(MASTER, |_, _, _| Box::new(TypedEffect::new()))

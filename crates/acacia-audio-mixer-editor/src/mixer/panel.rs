@@ -1,6 +1,6 @@
 //! The mixer panel: the declared buses, and the commands that change them.
 
-use acacia_audio::{AudioEvent, SnapshotData};
+use acacia_audio::{AudioEvent, AudioSnapshot};
 use acacia_editor_rs::ui::presentation::UIActionEvent;
 use acacia_editor_rs::ui::{UIEventId, UIEventPhase};
 
@@ -160,7 +160,7 @@ fn rename_in_documents(bus: &str, name: &str, label: &str) -> Result<(), String>
                 })
                 .map_err(|error| error.to_string())?,
             SNAPSHOT_DATA_TYPE => document
-                .stage(|snapshot: &mut SnapshotData| {
+                .stage(|snapshot: &mut AudioSnapshot| {
                     for (volume_bus, _) in &mut snapshot.bus_volumes {
                         if volume_bus == bus {
                             *volume_bus = name.to_string();

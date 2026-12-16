@@ -245,7 +245,7 @@ fn variable_playback_rate_wraps_source_loops_without_resetting_modulator_phase()
 fn modulated_source_end_keeps_the_full_effect_tail_and_exact_finish_clock() {
     let render = |modulated: bool| {
         let config = AudioMixerSettings {
-            mix_layout: Some(acacia_audio_core::SpeakerLayout::mono()),
+            mix_layout: Some(acacia_audio_core::AudioSpeakerLayout::mono()),
             ..Default::default()
         };
         let (tx, rx) = crossbeam_channel::bounded(1);

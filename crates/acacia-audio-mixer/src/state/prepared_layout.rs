@@ -2,12 +2,12 @@ use acacia_audio_core::memory::AudioMemoryInternal;
 use std::{ops::Deref, sync::Arc};
 
 use crate::AudioMixerSettings;
-use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory, Speaker, SpeakerLayout};
+use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory, AudioSpeakerLayout, Speaker};
 
 /// Retained render metadata shared by the mixer, control state and output.
 #[derive(Debug)]
 pub struct PreparedLayout {
-    layout: SpeakerLayout,
+    layout: AudioSpeakerLayout,
     _reservation: acacia_audio_core::memory::MemoryReservation,
 }
 
@@ -19,7 +19,7 @@ impl PreparedLayout {
         }
     }
 
-    fn copy(layout: &SpeakerLayout, memory: &AudioMemory) -> Result<Arc<Self>, AudioError> {
+    fn copy(layout: &AudioSpeakerLayout, memory: &AudioMemory) -> Result<Arc<Self>, AudioError> {
         let speakers = layout.speakers().map_or(0, <[Speaker]>::len);
         Self::build(speakers, memory, || Ok(layout.clone()))
     }
@@ -28,13 +28,13 @@ impl PreparedLayout {
             return Err(acacia_audio_core::channels::invalid("channel count must be in 1..=64"));
         }
         let speakers = if channels <= 2 { usize::from(channels) } else { 0 };
-        Self::build(speakers, memory, || SpeakerLayout::for_channels(channels))
+        Self::build(speakers, memory, || AudioSpeakerLayout::for_channels(channels))
     }
 
     fn build(
         speakers: usize,
         memory: &AudioMemory,
-        create: impl FnOnce() -> Result<SpeakerLayout, AudioError>,
+        create: impl FnOnce() -> Result<AudioSpeakerLayout, AudioError>,
     ) -> Result<Arc<Self>, AudioError> {
         let bytes = acacia_audio_core::memory::arc_storage_bytes::<Self>() + speakers * size_of::<Speaker>();
         let reservation = memory.reserve(AudioMemoryCategory::Dsp, bytes as u64)?;
@@ -44,13 +44,13 @@ impl PreparedLayout {
         }))
     }
 
-    pub fn layout(&self) -> &SpeakerLayout {
+    pub fn layout(&self) -> &AudioSpeakerLayout {
         &self.layout
     }
 }
 
 impl Deref for PreparedLayout {
-    type Target = SpeakerLayout;
+    type Target = AudioSpeakerLayout;
     fn deref(&self) -> &Self::Target {
         &self.layout
     }

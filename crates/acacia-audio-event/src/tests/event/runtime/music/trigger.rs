@@ -1,5 +1,5 @@
 use super::*;
-use crate::event::TriggerStatus;
+use crate::event::AudioMusicTriggerStatus;
 use crate::live_update::AudioLiveEdit;
 use acacia_audio_clock::Quantization;
 use acacia_audio_clock::clock::beat_clock::BeatClockInternal;
@@ -133,7 +133,7 @@ fn a_stinger_lands_on_its_sync_at_any_block_size() {
             assert_eq!(onsets(&output), [expected], "{sync:?} block {block}");
             assert_eq!(
                 h.events.trigger_status(id, "hit").unwrap(),
-                TriggerStatus {
+                AudioMusicTriggerStatus {
                     pending: false,
                     last_start_sample: Some(expected as u64),
                     error: None,
@@ -292,7 +292,10 @@ fn a_trigger_nothing_answers_is_refused() {
     h.tick();
     let error = h.events.post_trigger(id, "nope").unwrap_err().to_string();
     assert!(error.contains("no stinger for trigger 'nope'"), "{error}");
-    assert_eq!(h.events.trigger_status(id, "nope").unwrap(), TriggerStatus::default());
+    assert_eq!(
+        h.events.trigger_status(id, "nope").unwrap(),
+        AudioMusicTriggerStatus::default()
+    );
 
     h.events.stop(id, Fade::NONE).unwrap();
     let error = h.events.post_trigger(id, "hit").unwrap_err().to_string();

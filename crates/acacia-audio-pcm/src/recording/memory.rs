@@ -36,7 +36,7 @@ impl Reservations {
         memory: Option<&AudioMemory>,
         ring_samples: usize,
         output_samples: usize,
-        layout: &acacia_audio_core::SpeakerLayout,
+        layout: &acacia_audio_core::AudioSpeakerLayout,
     ) -> Result<Self, AudioError> {
         let bytes = ring_samples
             .checked_mul(size_of::<f32>())

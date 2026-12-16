@@ -4,11 +4,12 @@ use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory};
 use acacia_audio_event_model::AudioEvent;
 use acacia_audio_event_model::parameter_value::{ParameterValue, invalid};
 use acacia_audio_mixer::{
-    event::parameter::ParameterDefinition, event::parameter::ParameterFlags, event::parameter::ParameterKind,
+    event::parameter::AudioEventParameterFlags, event::parameter::AudioEventParameterInfo,
+    event::parameter::ParameterKind,
 };
 
 pub(super) struct GlobalParameter {
-    pub definition: ParameterDefinition,
+    pub definition: AudioEventParameterInfo,
     pub value: ParameterValue,
     _storage: MemoryReservation,
 }
@@ -29,13 +30,13 @@ impl PreparedGlobals {
     /// does not hold yet.
     pub fn from_parameters(
         globals: &GlobalTable,
-        parameters: &[ParameterDefinition],
+        parameters: &[AudioEventParameterInfo],
         memory: &AudioMemory,
     ) -> Result<Self, AudioError> {
         let mut missing = parameters.iter().filter(|parameter| {
             parameter
                 .flags
-                .intersects(ParameterFlags::GLOBAL | ParameterFlags::OWNER)
+                .intersects(AudioEventParameterFlags::GLOBAL | AudioEventParameterFlags::OWNER)
                 && !globals.contains_key(&parameter.name)
         });
         let count = missing.clone().count();
@@ -65,7 +66,7 @@ impl PreparedGlobals {
     }
 }
 
-fn payload_bytes(parameter: &ParameterDefinition) -> Result<u64, AudioError> {
+fn payload_bytes(parameter: &AudioEventParameterInfo) -> Result<u64, AudioError> {
     let mut bytes = parameter.name.len().checked_mul(2);
     if let ParameterKind::Labeled { labels, .. } = &parameter.kind {
         bytes = bytes.and_then(|bytes| labels.len().checked_mul(size_of::<String>())?.checked_add(bytes));

@@ -1,11 +1,11 @@
 use super::*;
 use crate::ffi_types::FfiAudioEffectParameter;
-use acacia_audio_clock::SendTap;
+use acacia_audio_clock::AudioSendTap;
 use acacia_audio_effects::effects::AudioEffectKind;
 use acacia_audio_effects::effects::AudioEffectParameterValue;
+use acacia_audio_voice::voice::preset::AudioEffectPreset;
 use acacia_audio_voice::voice::preset::AudioPreset;
 use acacia_audio_voice::voice::preset::EffectDefinition;
-use acacia_audio_voice::voice::preset::EffectPreset;
 use acacia_audio_voice::voice::routing::VoiceSend;
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
@@ -67,8 +67,10 @@ fn typed_preset_resolution_admits_all_copies_before_allocation() {
     memory.set_limit(None, u64::MAX).unwrap();
     // SAFETY: `raw` borrows arrays that outlive this call.
     let (preset, storage) = unsafe { resolve(&raw, &memory) }.unwrap();
-    let expected =
-        size_of::<EffectPreset>() + size_of::<(usize, AudioEffectParameterValue<'static>)>() + name.len() + data.len();
+    let expected = size_of::<AudioEffectPreset>()
+        + size_of::<(usize, AudioEffectParameterValue<'static>)>()
+        + name.len()
+        + data.len();
     assert_eq!(memory.usage(None).reserved_bytes, baseline + expected as u64);
     assert_eq!(
         preset.effects[0].parameters[0].1,
@@ -349,12 +351,12 @@ fn mixed_presets_preserve_typed_values_send_taps_and_modulator_slots() {
             VoiceSend {
                 bus: acacia_audio_core::BusId(7),
                 level: 0.5,
-                tap: SendTap::PreFader
+                tap: AudioSendTap::PreFader
             },
             VoiceSend {
                 bus: acacia_audio_core::BusId(8),
                 level: 0.25,
-                tap: SendTap::PostFader
+                tap: AudioSendTap::PostFader
             },
         ]
     );

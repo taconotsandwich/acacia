@@ -26,8 +26,8 @@ pub use receipt::{CapturedCommand, CheckpointCapture, CommandRecorder, Receipt, 
 pub use sidechain::RecordedSidechainHistory;
 pub use snapshot::BorrowedSampleBits;
 pub use stream::{
-    CaptureEventHeader, RecordedStream, RecordedStreamEvent, RecordedStreamObservation, RecordedStreamReadStatus,
-    RecordedStreamReplacement, StreamReplay, StreamTrace, StreamingVoiceCursor,
+    AudioStreamCursor, CaptureEventHeader, RecordedStream, RecordedStreamEvent, RecordedStreamObservation,
+    RecordedStreamReadStatus, RecordedStreamReplacement, StreamReplay, StreamTrace,
 };
 pub use timeline::{AudioRecordedRenderBlock, Timeline};
 pub use types::{

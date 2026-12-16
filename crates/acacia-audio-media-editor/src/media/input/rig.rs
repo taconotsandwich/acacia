@@ -13,7 +13,7 @@ use acacia_audio::{
     AudioDeviceInfo, AudioError, AudioFileRecording, AudioFileRecordingOptions, AudioFileRecordingStatus,
     AudioInputDiagnostics, AudioInputFormat, AudioInputMonitorOptions, AudioInputOptions, AudioInputPermission,
     AudioInputPosition, AudioInputProcessingCapabilities, AudioInputProcessingStatus, AudioInputSession, AudioMixer,
-    AudioMixerSettings, AudioState, BusId, Fade, VoiceId, VoiceState,
+    AudioMixerSettings, AudioPlaybackState, AudioState, BusId, Fade, VoiceId,
 };
 
 use super::backend::InputBackend;
@@ -334,8 +334,9 @@ impl Rig for InputRig {
             return;
         }
         let voice = self.monitor.map(|monitor| monitor.voice);
-        if voice.is_some_and(|voice| self.app.world.resource::<AudioState>().voice_state(voice) == VoiceState::Inactive)
-        {
+        if voice.is_some_and(|voice| {
+            self.app.world.resource::<AudioState>().voice_state(voice) == AudioPlaybackState::Inactive
+        }) {
             self.monitor = None;
         }
     }

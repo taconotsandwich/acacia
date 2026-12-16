@@ -103,7 +103,7 @@ fn repeated_composition_keeps_presets_and_delay_state_independent() {
         )
         .unwrap();
     let config = AudioMixerSettings {
-        mix_layout: Some(acacia_audio_core::SpeakerLayout::mono()),
+        mix_layout: Some(acacia_audio_core::AudioSpeakerLayout::mono()),
         ..Default::default()
     };
     let (tx, rx) = crossbeam_channel::bounded(8);

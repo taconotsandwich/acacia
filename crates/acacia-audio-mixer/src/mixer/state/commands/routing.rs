@@ -23,10 +23,10 @@ impl MixerEngine {
                 let slot = match target {
                     ClockAutomationTarget::EffectParameter { effect, index } => {
                         let chain = match effect.target {
-                            acacia_audio_clock::EffectTarget::Voice(voice) => {
+                            acacia_audio_clock::AudioEffectTargetKind::Voice(voice) => {
                                 self.voice_mut(&voice).map(|voice| &mut voice.effects)
                             }
-                            acacia_audio_clock::EffectTarget::Bus(bus) => {
+                            acacia_audio_clock::AudioEffectTargetKind::Bus(bus) => {
                                 self.find_bus_mut(bus).map(|bus| &mut bus.effects)
                             }
                         };

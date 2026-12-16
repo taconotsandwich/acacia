@@ -1,8 +1,8 @@
 use super::*;
 use acacia_audio_effects::AudioEffectConfig;
 
-fn low_pass(parameters: Vec<(usize, AudioEffectParameterValue<'static>)>) -> EffectPreset {
-    EffectPreset {
+fn low_pass(parameters: Vec<(usize, AudioEffectParameterValue<'static>)>) -> AudioEffectPreset {
+    AudioEffectPreset {
         parameters,
         ..AudioEffectConfig::LowPass {
             cutoff: 1_000.0,
@@ -13,7 +13,7 @@ fn low_pass(parameters: Vec<(usize, AudioEffectParameterValue<'static>)>) -> Eff
 }
 
 /// The cutoff and q each parameter starts at.
-fn initial(preset: &EffectPreset) -> [f32; 2] {
+fn initial(preset: &AudioEffectPreset) -> [f32; 2] {
     let parameters = preset.resolve_parameters(None).unwrap();
     let descriptors = parameters.descriptors();
     std::array::from_fn(

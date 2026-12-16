@@ -1,5 +1,5 @@
 use super::*;
-use acacia_audio_bank::AudioBankId;
+use acacia_audio_bank::AudioBank;
 use acacia_audio_clock::Quantization;
 use acacia_audio_core::clip::AudioClip;
 use acacia_audio_device::AudioBankAsset;
@@ -126,7 +126,7 @@ fn bank_clip_references_play_through_the_event_resolver_and_unload_keeps_running
     assert_eq!(banks.memory().samples().pcm_bytes, 0);
 }
 
-fn bank_clip(h: &Harness, name: &str, frames: usize) -> (AudioBankId, String) {
+fn bank_clip(h: &Harness, name: &str, frames: usize) -> (AudioBank, String) {
     let banks = h.audio.banks();
     let bank = banks.create(name).unwrap();
     let clip = AudioClip::buffered(

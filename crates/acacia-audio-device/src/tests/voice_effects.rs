@@ -2,8 +2,8 @@ use crate::*;
 use acacia_audio_clock::Fade;
 use acacia_audio_core::AudioRenderState;
 
-use acacia_audio_clock::EffectTarget;
-use acacia_audio_core::{AudioError, BusId, VoiceId, channels::SpeakerLayout, clip::AudioClip};
+use acacia_audio_clock::AudioEffectTargetKind;
+use acacia_audio_core::{AudioError, BusId, VoiceId, channels::AudioSpeakerLayout, clip::AudioClip};
 use acacia_audio_effects::cost::CpuCost;
 use acacia_audio_effects::effects::AudioEffectConfig;
 use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings, state::options::AudioPlayOptions};
@@ -37,10 +37,10 @@ fn delay(frames: f32) -> AudioEffectConfig {
 
 impl Harness {
     fn new(capacity: usize) -> Self {
-        Self::with_layout(capacity, SpeakerLayout::mono())
+        Self::with_layout(capacity, AudioSpeakerLayout::mono())
     }
 
-    fn with_layout(capacity: usize, layout: SpeakerLayout) -> Self {
+    fn with_layout(capacity: usize, layout: AudioSpeakerLayout) -> Self {
         let config = AudioMixerSettings {
             mix_layout: Some(layout),
             sample_rate: 1_000,
@@ -93,7 +93,7 @@ fn voice_inserts_are_isolated_ordered_and_editable() {
         .audio
         .add_effect(wet, &AudioEffectConfig::Gain { gain_db: -6.0206 })
         .unwrap();
-    assert_eq!(gain.target, EffectTarget::Voice(wet));
+    assert_eq!(gain.target, AudioEffectTargetKind::Voice(wet));
     assert_eq!(h.audio.effect_count(dry).unwrap(), 0);
     for sample in h.render::<4>() {
         assert!((sample - 2.5).abs() < 1e-5);
@@ -301,7 +301,7 @@ fn installing_rendering_and_retiring_voice_effects_never_allocate_or_free() {
 #[test]
 fn voice_convolution_loads_assets_preserves_handles_and_retries_queue_pressure() {
     use acacia_audio_mixer_control::control::EffectLoadState;
-    let mut h = Harness::with_layout(1, SpeakerLayout::stereo());
+    let mut h = Harness::with_layout(1, AudioSpeakerLayout::stereo());
     let voice = h.play(&[1.0], false);
     h.drain();
     let handle = h

@@ -14,7 +14,7 @@ use acacia_audio_event_model::event::AudioEventLoader;
 use acacia_audio_event_model::schema::{
     AudioConversionProfile, AudioLanguageVariants, AudioStateGroup, MidiSamplerDocument,
 };
-use acacia_audio_mixer::event::snapshot::SnapshotData;
+use acacia_audio_mixer::event::snapshot::AudioSnapshot;
 use acacia_audio_spatial::schema::{AudioReflectSettings, AudioSurfaceMaterial};
 use acacia_core::Asset;
 use acacia_loader::{AssetError, AssetLoader, LoadContext};
@@ -31,7 +31,7 @@ use acacia_import_core::typed_data::{
 pub(super) fn importers() -> Vec<Arc<dyn TypedDataImporter>> {
     vec![
         Arc::new(DocumentImporter::<AudioEvent>::new()),
-        Arc::new(DocumentImporter::<SnapshotData>::new()),
+        Arc::new(DocumentImporter::<AudioSnapshot>::new()),
         Arc::new(DocumentImporter::<AudioStateGroup>::new()),
         Arc::new(DocumentImporter::<AudioSurfaceMaterial>::new()),
         Arc::new(DocumentImporter::<AudioConversionProfile>::new()),
@@ -91,7 +91,7 @@ impl AudioDocument for AudioEvent {
     }
 }
 
-impl AudioDocument for SnapshotData {
+impl AudioDocument for AudioSnapshot {
     fn check(&self) -> Result<(), AudioError> {
         self.validate()
     }

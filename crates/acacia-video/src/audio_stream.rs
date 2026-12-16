@@ -210,7 +210,7 @@ impl AudioDecodeStream {
         self.ended
     }
 
-    pub(crate) fn cursor(&self) -> Option<acacia_audio::StreamingVoiceCursor> {
+    pub(crate) fn cursor(&self) -> Option<acacia_audio::AudioStreamCursor> {
         let cursor = self.monitor.cursor()?;
         (self.is_primed() && cursor.generation == self.generation).then_some(cursor)
     }

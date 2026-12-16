@@ -4,7 +4,7 @@ use super::{
     DialogueEvent, LayerCrossfade, MusicPlaylist, MusicSwitchContainer, SequenceMode, SequenceSettings, SwitchContainer,
 };
 use acacia_audio_core::error::AudioError;
-use acacia_audio_mixer::{event::parameter::BuiltinParameter, event::parameter::ParameterDefinition};
+use acacia_audio_mixer::{event::parameter::AudioEventParameterInfo, event::parameter::BuiltinParameter};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -274,7 +274,10 @@ impl Instrument {
     }
 
     /// Check what this instrument reads from the event's parameters.
-    pub(super) fn validate_parameter_references(&self, parameters: &[ParameterDefinition]) -> Result<(), AudioError> {
+    pub(super) fn validate_parameter_references(
+        &self,
+        parameters: &[AudioEventParameterInfo],
+    ) -> Result<(), AudioError> {
         match self {
             Self::Layered { layers } => {
                 for (index, layer) in layers.iter().enumerate() {

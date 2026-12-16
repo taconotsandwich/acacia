@@ -12,8 +12,8 @@ use acacia_audio_event_model::playlist::MusicPlaylist;
 use acacia_audio_event_model::playlist::PlaylistItem;
 use acacia_audio_event_model::stinger::MusicSync;
 use acacia_audio_mixer::event::TransitionLatePolicy;
-use acacia_audio_mixer::event::parameter::ParameterDefinition;
-use acacia_audio_mixer::{event::parameter::ParameterFlags, event::parameter::ParameterKind};
+use acacia_audio_mixer::event::parameter::AudioEventParameterInfo;
+use acacia_audio_mixer::{event::parameter::AudioEventParameterFlags, event::parameter::ParameterKind};
 
 fn two_segments() -> PlaylistItem {
     group(SelectionMode::Sequential, vec![segment("a", 1), segment("b", 1)], 1)
@@ -204,14 +204,14 @@ fn a_segment_nesting_its_own_playlist_is_refused_by_name() {
 #[test]
 fn child_options_reach_every_segment() {
     let mut h = Harness::new(1024);
-    let parameter = |name: &str| ParameterDefinition {
+    let parameter = |name: &str| AudioEventParameterInfo {
         name: name.into(),
         kind: ParameterKind::Continuous {
             min: 0.0,
             max: 1.0,
             default: 0.5,
         },
-        flags: ParameterFlags::empty(),
+        flags: AudioEventParameterFlags::empty(),
     };
     for name in ["a", "b"] {
         let mut data = ramp_segment(&mut h, name, SEGMENT);

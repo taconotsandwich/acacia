@@ -1,7 +1,7 @@
 use super::parameter_value::{ParameterValue, invalid};
 use super::{AudioEvent, EventCommand, Instrument};
 use acacia_audio_core::AudioError;
-use acacia_audio_mixer::event::parameter::ParameterFlags;
+use acacia_audio_mixer::event::parameter::AudioEventParameterFlags;
 use std::collections::{BTreeMap, HashMap};
 /// How many levels of events the runtime nests, the outermost included.
 pub const MAX_EVENT_NESTING: usize = 16;
@@ -32,7 +32,7 @@ impl AudioEvent {
             .ok_or_else(|| invalid("unknown event parameter override"))?;
         if parameter
             .flags
-            .intersects(ParameterFlags::GLOBAL | ParameterFlags::OWNER)
+            .intersects(AudioEventParameterFlags::GLOBAL | AudioEventParameterFlags::OWNER)
         {
             return Err(invalid("event parameter overrides must be local"));
         }

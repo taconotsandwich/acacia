@@ -1,6 +1,6 @@
 use super::speakers::SpeakerPanner;
 use acacia_audio_core::memory::AudioMemoryInternal;
-use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory, ChannelMixMatrix, Speaker, SpeakerLayout};
+use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory, AudioSpeakerLayout, ChannelMixMatrix, Speaker};
 
 #[derive(Debug)]
 pub struct SpeakerOutput {
@@ -13,7 +13,7 @@ pub struct SpeakerOutput {
 }
 
 impl SpeakerOutput {
-    pub fn new(layout: &SpeakerLayout, memory: &AudioMemory) -> Result<Option<Self>, AudioError> {
+    pub fn new(layout: &AudioSpeakerLayout, memory: &AudioMemory) -> Result<Option<Self>, AudioError> {
         let Some(speakers) = layout.speakers() else {
             return Ok(None);
         };
@@ -21,7 +21,7 @@ impl SpeakerOutput {
         // before the next is built. Layouts have at most eighteen speakers.
         let bytes = 4 * layout.channels() * size_of::<f32>() + 2 * size_of::<Speaker>();
         let _temporary = memory.reserve(AudioMemoryCategory::Dsp, bytes as u64)?;
-        let to_stereo = ChannelMixMatrix::for_layouts(layout, &SpeakerLayout::stereo());
+        let to_stereo = ChannelMixMatrix::for_layouts(layout, &AudioSpeakerLayout::stereo());
         let panner = SpeakerPanner::new(layout, memory)?;
         let from_stereo = stereo_output(layout, &panner);
         Ok(Some(Self {
@@ -95,8 +95,8 @@ impl SpeakerOutput {
     }
 }
 
-fn stereo_output(layout: &SpeakerLayout, panner: &SpeakerPanner) -> [[f32; 2]; 18] {
-    let matrix = ChannelMixMatrix::for_layouts(&SpeakerLayout::stereo(), layout);
+fn stereo_output(layout: &AudioSpeakerLayout, panner: &SpeakerPanner) -> [[f32; 2]; 18] {
+    let matrix = ChannelMixMatrix::for_layouts(&AudioSpeakerLayout::stereo(), layout);
     let mut output: [[f32; 2]; 18] =
         std::array::from_fn(|channel| std::array::from_fn(|ear| matrix.gain(channel, ear).unwrap_or(0.0)));
     let mut full_range = layout

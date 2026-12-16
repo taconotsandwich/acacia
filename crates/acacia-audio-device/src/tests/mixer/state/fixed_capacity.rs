@@ -157,7 +157,7 @@ fn voice_playback_rate_is_clamped_for_start_and_update_commands() {
 
 #[test]
 fn update_voice_defers_replaced_spatial_storage() {
-    use acacia_audio_spatial::spatial::attenuation::AttenuationModel;
+    use acacia_audio_spatial::spatial::attenuation::AudioAttenuationMode;
     use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
     let curve_memory = acacia_audio_core::AudioMemory::default();
@@ -169,7 +169,7 @@ fn update_voice_defers_replaced_spatial_storage() {
     };
     start.spatial = Some(SpatialParams {
         attenuation_model: acacia_audio_spatial::spatial::PreparedAttenuation::new(
-            AttenuationModel::Custom {
+            AudioAttenuationMode::Custom {
                 curve: vec![(0.0, 1.0), (10.0, 0.0)],
             },
             &curve_memory,
@@ -406,7 +406,7 @@ fn buffered_resampling_is_independent_of_render_chunk_size() {
 
 #[test]
 fn rejected_stream_reclaims_custom_spatial_data_off_the_callback() {
-    use acacia_audio_spatial::spatial::attenuation::AttenuationModel;
+    use acacia_audio_spatial::spatial::attenuation::AudioAttenuationMode;
     use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
     let (_producer, consumer) = acacia_audio_voice::voice::stream::streaming_voice(48_000, 1).expect("valid stream");
@@ -422,7 +422,7 @@ fn rejected_stream_reclaims_custom_spatial_data_off_the_callback() {
         start: VoiceStart {
             spatial: Some(SpatialParams {
                 attenuation_model: acacia_audio_spatial::spatial::PreparedAttenuation::new(
-                    AttenuationModel::Custom {
+                    AudioAttenuationMode::Custom {
                         curve: vec![(0.0, 1.0), (1.0, 0.0)],
                     },
                     &curve_memory,

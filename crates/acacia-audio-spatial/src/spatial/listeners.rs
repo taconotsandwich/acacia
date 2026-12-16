@@ -288,7 +288,7 @@ impl<'a> ListenerMix<'a> {
     }
 
     /// Sum of listener gains used by voice arbitration, before occlusion.
-    pub fn gain(&self, spatial: &SpatialParams<impl AsRef<crate::AttenuationModel>>) -> f32 {
+    pub fn gain(&self, spatial: &SpatialParams<impl AsRef<crate::AudioAttenuationMode>>) -> f32 {
         finite_gain(
             self.iter()
                 .map(|(index, listener, _)| self.contribution(index, listener, spatial))
@@ -300,7 +300,7 @@ impl<'a> ListenerMix<'a> {
     /// Equal contributions choose the nearest listener, then the lowest slot.
     pub fn dominant(
         &self,
-        spatial: &SpatialParams<impl AsRef<crate::AttenuationModel>>,
+        spatial: &SpatialParams<impl AsRef<crate::AudioAttenuationMode>>,
     ) -> Option<(usize, &'a AudioListener)> {
         self.iter()
             .max_by(|(a, listener_a, _), (b, listener_b, _)| {
@@ -316,13 +316,16 @@ impl<'a> ListenerMix<'a> {
         &self,
         index: usize,
         listener: &AudioListener,
-        spatial: &SpatialParams<impl AsRef<crate::AttenuationModel>>,
+        spatial: &SpatialParams<impl AsRef<crate::AudioAttenuationMode>>,
     ) -> f64 {
         self.weights[index] * f64::from(listener.volume) * f64::from(listener_gain(listener, spatial))
     }
 }
 
-pub fn listener_gain(listener: &AudioListener, spatial: &SpatialParams<impl AsRef<crate::AttenuationModel>>) -> f32 {
+pub fn listener_gain(
+    listener: &AudioListener,
+    spatial: &SpatialParams<impl AsRef<crate::AudioAttenuationMode>>,
+) -> f32 {
     let direction = listener.state.position.as_dvec3() - spatial.position.as_dvec3();
     let distance = finite_gain(direction.length());
     spatial

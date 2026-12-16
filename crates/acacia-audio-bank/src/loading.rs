@@ -27,7 +27,7 @@ impl<H: ControlHost> AudioBanks<H> {
     /// file-backed streams keep only their path and format metadata.
     pub fn load_clip(
         &self,
-        id: AudioBankId,
+        id: AudioBank,
         name: &str,
         source: StreamSource,
         options: AudioBankLoadOptions,
@@ -39,7 +39,7 @@ impl<H: ControlHost> AudioBanks<H> {
     /// the same bounded load. Useful for borrowed network or managed bytes.
     pub fn load_clip_bytes(
         &self,
-        id: AudioBankId,
+        id: AudioBank,
         name: &str,
         bytes: &[u8],
         options: AudioBankLoadOptions,
@@ -57,7 +57,7 @@ impl<H: ControlHost> AudioBanks<H> {
 impl<H: ControlHost> Registry<H> {
     fn load_clip(
         &mut self,
-        id: AudioBankId,
+        id: AudioBank,
         name: &str,
         source: StreamSource,
         options: AudioBankLoadOptions,

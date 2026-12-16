@@ -14,7 +14,7 @@ use acacia_audio_mixer::mixer::state::delivery::MixerDeliveryInternal;
 use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings, state::options::AudioPlayOptions};
 use acacia_audio_pcm::push::AudioPcmStreamOptions;
 use acacia_audio_voice::{
-    voice::monitor::VoiceStatus, voice::oscillator::OscillatorOptions, voice::source::VoiceState,
+    voice::monitor::VoiceStatus, voice::oscillator::OscillatorOptions, voice::source::AudioPlaybackState,
 };
 #[path = "virtualization/behaviors.rs"]
 mod behaviors;
@@ -92,12 +92,12 @@ fn virtual_oscillator_preserves_phase_and_resumes_without_restarting() {
     assert_eq!(h.mixer.active_voices.len(), 2);
     assert_eq!(low_monitor.read().state, AudioRenderState::Virtualized);
     assert_eq!(high_monitor.read().state, AudioRenderState::Playing);
-    assert_eq!(h.audio.voice_state(low), VoiceState::Virtualized);
+    assert_eq!(h.audio.voice_state(low), AudioPlaybackState::Virtualized);
     assert_eq!(low_monitor.position_seconds(), 13.0 / 48_000.0);
     h.audio.stop(high, Fade::NONE).unwrap();
     let resumed = h.render(11);
     assert_eq!(low_monitor.read().state, AudioRenderState::Playing);
-    assert_eq!(h.audio.voice_state(low), VoiceState::Playing);
+    assert_eq!(h.audio.voice_state(low), AudioPlaybackState::Playing);
     assert_eq!(high_monitor.read().state, AudioRenderState::Stopped);
     let mut reference = Harness::new(1, 4);
     reference.tone(1);

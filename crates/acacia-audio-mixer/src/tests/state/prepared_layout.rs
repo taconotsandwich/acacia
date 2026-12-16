@@ -4,9 +4,9 @@ use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 #[test]
 fn shared_layout_admits_before_cloning_and_remains_charged_until_final_release() {
     for layout in [
-        SpeakerLayout::mono(),
-        SpeakerLayout::discrete(64).unwrap(),
-        SpeakerLayout::new(vec![Speaker::TopFrontRight, Speaker::FrontLeft, Speaker::LowFrequency]).unwrap(),
+        AudioSpeakerLayout::mono(),
+        AudioSpeakerLayout::discrete(64).unwrap(),
+        AudioSpeakerLayout::new(vec![Speaker::TopFrontRight, Speaker::FrontLeft, Speaker::LowFrequency]).unwrap(),
     ] {
         let config = AudioMixerSettings {
             mix_layout: Some(layout),
@@ -63,7 +63,7 @@ fn generated_layout_admission_and_invalid_shapes_allocate_nothing_on_refusal() {
     }
     memory.set_limit(None, u64::MAX).unwrap();
     let prepared = PreparedLayout::from_config(&AudioMixerSettings::default(), &memory).unwrap();
-    assert_eq!(prepared.layout(), &SpeakerLayout::stereo());
+    assert_eq!(prepared.layout(), &AudioSpeakerLayout::stereo());
     drop(prepared);
     assert_eq!(memory.usage(None).reserved_bytes, 0);
 }

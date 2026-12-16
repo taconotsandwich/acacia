@@ -5,8 +5,8 @@ use acacia_audio_mixer::event::automation::MASTER_BUS;
 use std::collections::BTreeMap;
 
 use acacia_audio::{
-    AudioEffectKind, BusId, LfoWaveform, MAX_MODULATORS, ModulationCombination, ModulationTarget, Modulator,
-    ModulatorSource, SendTap,
+    AudioEffectKind, AudioSendTap, BusId, LfoWaveform, MAX_MODULATORS, ModulationCombination, ModulationTarget,
+    Modulator, ModulatorSource,
 };
 use acacia_bindgen::audio_bus_gen::AudioBusEntry;
 
@@ -88,7 +88,10 @@ pub(super) const COMBINATIONS: [(&str, ModulationCombination); 3] = [
     ("replace", ModulationCombination::Replace),
 ];
 
-pub(super) const TAPS: [(&str, SendTap); 2] = [("pre_fader", SendTap::PreFader), ("post_fader", SendTap::PostFader)];
+pub(super) const TAPS: [(&str, AudioSendTap); 2] = [
+    ("pre_fader", AudioSendTap::PreFader),
+    ("post_fader", AudioSendTap::PostFader),
+];
 
 /// The implicit root every project has, which the mixer settings do not list.
 pub(super) const MASTER_ID: BusId = BusId(0);

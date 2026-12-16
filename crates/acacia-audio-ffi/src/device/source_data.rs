@@ -1,9 +1,9 @@
 use crate::ffi_types::FfiAudioSource;
 use acacia_audio_mixer::components::AudioSourceSettings;
-use acacia_audio_spatial::spatial::attenuation::AttenuationModel;
+use acacia_audio_spatial::spatial::attenuation::AudioAttenuationMode;
 
-pub fn source_cone(data: FfiAudioSource) -> Option<acacia_audio_spatial::spatial::cone::DirectionalCone> {
-    (data.cone_enabled != 0).then_some(acacia_audio_spatial::spatial::cone::DirectionalCone {
+pub fn source_cone(data: FfiAudioSource) -> Option<acacia_audio_spatial::spatial::cone::AudioCone> {
+    (data.cone_enabled != 0).then_some(acacia_audio_spatial::spatial::cone::AudioCone {
         inner_angle: data.cone_inner_angle,
         outer_angle: data.cone_outer_angle,
         outer_gain: data.cone_outer_gain,
@@ -23,24 +23,24 @@ pub fn source_time_stretch(
     Ok(options)
 }
 
-fn attenuation_model_to_ffi(model: &AttenuationModel) -> u8 {
+fn attenuation_model_to_ffi(model: &AudioAttenuationMode) -> u8 {
     match model {
-        AttenuationModel::Linear => 0,
-        AttenuationModel::Inverse => 1,
-        AttenuationModel::InverseSquared => 2,
-        AttenuationModel::Logarithmic => 3,
-        AttenuationModel::Custom { .. } => 4,
+        AudioAttenuationMode::Linear => 0,
+        AudioAttenuationMode::Inverse => 1,
+        AudioAttenuationMode::InverseSquared => 2,
+        AudioAttenuationMode::Logarithmic => 3,
+        AudioAttenuationMode::Custom { .. } => 4,
     }
 }
 
-fn apply_attenuation_model(value: u8, existing: &mut AttenuationModel) {
+fn apply_attenuation_model(value: u8, existing: &mut AudioAttenuationMode) {
     let next = match value {
-        0 => AttenuationModel::Linear,
-        1 => AttenuationModel::Inverse,
-        2 => AttenuationModel::InverseSquared,
-        3 => AttenuationModel::Logarithmic,
-        4 if matches!(existing, AttenuationModel::Custom { .. }) => return,
-        4 => AttenuationModel::Custom { curve: Vec::new() },
+        0 => AudioAttenuationMode::Linear,
+        1 => AudioAttenuationMode::Inverse,
+        2 => AudioAttenuationMode::InverseSquared,
+        3 => AudioAttenuationMode::Logarithmic,
+        4 if matches!(existing, AudioAttenuationMode::Custom { .. }) => return,
+        4 => AudioAttenuationMode::Custom { curve: Vec::new() },
         _ => unreachable!("validated attenuation model"),
     };
     *existing = next;
@@ -75,7 +75,7 @@ pub fn apply_source_data(source: &mut AudioSourceSettings, data: FfiAudioSource)
     source.listeners = crate::device::listeners::selection(data.listener_mask, data.listener_blend)
         .expect("validated source listener selection");
     source.cone = source_cone(data);
-    source.occlusion = acacia_audio_spatial::spatial::occlusion::OcclusionParams {
+    source.occlusion = acacia_audio_spatial::spatial::occlusion::AudioOcclusion {
         occlusion: data.occlusion,
         obstruction: data.obstruction,
     };

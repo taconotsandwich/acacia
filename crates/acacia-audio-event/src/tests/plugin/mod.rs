@@ -21,7 +21,7 @@ mod spatial;
 fn linear_attenuation() -> acacia_audio_spatial::spatial::PreparedAttenuation {
     let memory = acacia_audio_core::AudioMemory::default();
     acacia_audio_spatial::spatial::PreparedAttenuation::copy(
-        &acacia_audio_spatial::spatial::attenuation::AttenuationModel::Linear,
+        &acacia_audio_spatial::spatial::attenuation::AudioAttenuationMode::Linear,
         &memory,
     )
     .unwrap()
@@ -227,14 +227,14 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
                 pan: -0.2,
                 min_distance: 2.0,
                 max_distance: 30.0,
-                attenuation_model: acacia_audio_spatial::spatial::attenuation::AttenuationModel::Logarithmic,
-                cone: Some(acacia_audio_spatial::spatial::cone::DirectionalCone {
+                attenuation_model: acacia_audio_spatial::spatial::attenuation::AudioAttenuationMode::Logarithmic,
+                cone: Some(acacia_audio_spatial::spatial::cone::AudioCone {
                     inner_angle: 60.0,
                     outer_angle: 120.0,
                     outer_gain: 0.2,
                     ..Default::default()
                 }),
-                occlusion: acacia_audio_spatial::spatial::occlusion::OcclusionParams {
+                occlusion: acacia_audio_spatial::spatial::occlusion::AudioOcclusion {
                     occlusion: 0.5,
                     obstruction: 0.25,
                 },
@@ -279,7 +279,7 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
     assert_eq!(component.cone.unwrap().outer_gain, 0.2);
     assert_eq!(
         component.occlusion,
-        acacia_audio_spatial::spatial::occlusion::OcclusionParams {
+        acacia_audio_spatial::spatial::occlusion::AudioOcclusion {
             occlusion: 0.5,
             obstruction: 0.25
         }
@@ -288,7 +288,7 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
     assert_eq!(component.max_distance, 30.0);
     assert!(matches!(
         component.attenuation_model,
-        acacia_audio_spatial::spatial::attenuation::AttenuationModel::Logarithmic
+        acacia_audio_spatial::spatial::attenuation::AudioAttenuationMode::Logarithmic
     ));
     assert!(component.looping);
     assert!(component.play_on_start);
@@ -378,7 +378,7 @@ fn stop_active_audio_voices_stops_and_resets_playback_state() {
             min_distance: 1.0,
             max_distance: 100.0,
             attenuation_model: linear_attenuation(),
-            state: acacia_audio_voice::voice::source::VoiceState::Playing,
+            state: acacia_audio_voice::voice::source::AudioPlaybackState::Playing,
             bus: acacia_audio_core::BusId(1),
             playback_position: 0,
         };

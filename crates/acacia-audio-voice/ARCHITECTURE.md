@@ -19,7 +19,7 @@ Package: `acacia-audio`. Zone: runtime.
   playback, time stretch and transposition, and modulators (`Modulator`,
   `ModulatorSource`, `ModulationTarget`) with sidechain inputs.
 - Owns routing and presets: `VoiceSend` (`MAX_VOICE_SENDS`),
-  `AudioPreset`, `EffectPreset` and `EffectDefinition`.
+  `AudioPreset`, `AudioEffectPreset` and `EffectDefinition`.
 - Owns `VoiceMonitor` meters and delivery, `GroupStart`, and
   `AudioDiagnostics` counters.
 - Owns `DriftMeter`, which bends monitor resampling to follow an
@@ -29,14 +29,14 @@ Package: `acacia-audio`. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `voice::pool`, `voice::scoring`, `voice::source` | `VoicePool`, `VoiceAllocation`, `DEFAULT_MAX_VIRTUAL_VOICES`; `VirtualVoice`, `priority_score`; `VoiceState`, `VoiceSource` |
+| `voice::pool`, `voice::scoring`, `voice::source` | `VoicePool`, `VoiceAllocation`, `DEFAULT_MAX_VIRTUAL_VOICES`; `VirtualVoice`, `priority_score`; `AudioPlaybackState`, `VoiceSource` |
 | `voice::stream` | `StreamingVoiceProducer`, `StreamingVoiceConsumer`, `StreamingVoiceSource`, `StreamingRead`, `STREAMING_VOICE_LATENCY_MS`; buffer, resize, restart, recording and snapshot parts |
 | `stream::worker`, `stream::set` | `StreamDriver` (open, reopen, enqueue, `pump` on wasm32), `StreamOpen`; `StreamSet`, `StreamCounter`, `StreamPermit`, `StreamRequest` |
 | `stream::prefetch`, `stream::restart`, `stream::refill`, `stream::reclaim` | `AudioStreamPrefetch`, a resident first block; `RestartSignal`, `GraphStream`; refill budgets; `ReclaimDrainer` |
 | `stream::diagnostics` | `AudioDiagnostics`, `AudioDiagnosticsSnapshot` (rejected voices, dropped commands, deadline misses, render time) |
 | `voice::modulation`, `voice::effect_modulation`, `voice::sidechain` | `Modulator`, `ModulatorSource` (sidechain, LFO, AHDSR, random), `ModulationTarget`, `MAX_MODULATORS`; effect-bound modulators; `SidechainInputs`, `SidechainBus` |
 | `voice::oscillator`, `voice::granular`, `voice::time_stretch` | `OscillatorOptions`, `Oscillator`; `GranularOptions`, `GrainEnvelope` and the grain engine; `TimeStretchOptions`, `TimeStretchQuality`, `PreparedTimeStretch` |
-| `voice::routing`, `voice::preset`, `voice::group` | `VoiceSend`, `update_send`; `AudioPreset`, `EffectPreset`, `EffectDefinition`; `GroupStart`, `MAX_GROUP_VOICES` |
+| `voice::routing`, `voice::preset`, `voice::group` | `VoiceSend`, `update_send`; `AudioPreset`, `AudioEffectPreset`, `EffectDefinition`; `GroupStart`, `MAX_GROUP_VOICES` |
 | `voice::monitor` | `VoiceMonitor`, `VoiceStatus`, `VoiceContribution`; `delivery` (`DeliveryQueue`) and `timeline` |
 | `drift` | `AudioInputDriftOptions`, `AudioInputDriftStatus`, `DriftMeter` |
 | `src/script.rs` | Explicit opt-in script API re-exports |
@@ -85,7 +85,7 @@ and sends, and meters the result into the `VoiceMonitor`.
 
 ## Dependencies
 
-- `acacia-audio-core`, `acacia-audio-clock` (`DspClock`, `SendTap`,
+- `acacia-audio-core`, `acacia-audio-clock` (`DspClock`, `AudioSendTap`,
   `Mailbox`), `acacia-audio-codec` (stream decoding),
   `acacia-audio-effects` (effect kinds and parameters),
   `acacia-audio-spatial` (`PreparedAttenuation`),

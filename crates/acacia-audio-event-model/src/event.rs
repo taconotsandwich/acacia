@@ -15,7 +15,7 @@ use acacia_audio_clock::Fade;
 use acacia_audio_core::error::AudioError;
 use acacia_audio_core::validation::nested_field;
 use acacia_audio_mixer::event::automation::Automation;
-use acacia_audio_mixer::{event::parameter::BuiltinParameter, event::parameter::ParameterDefinition};
+use acacia_audio_mixer::{event::parameter::AudioEventParameterInfo, event::parameter::BuiltinParameter};
 
 /// Which playing instance yields when an event is at `max_instances`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -46,7 +46,7 @@ pub struct AudioEvent {
     #[serde(deserialize_with = "deserialize_instrument")]
     pub instrument: Instrument,
     #[serde(default)]
-    pub parameters: Vec<ParameterDefinition>,
+    pub parameters: Vec<AudioEventParameterInfo>,
     #[serde(default)]
     pub automation: Vec<Automation>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -54,7 +54,7 @@ pub struct AudioEvent {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub sends: Vec<acacia_audio_voice::voice::routing::VoiceSend>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub effects: Vec<acacia_audio_voice::voice::preset::EffectPreset>,
+    pub effects: Vec<acacia_audio_voice::voice::preset::AudioEffectPreset>,
     #[serde(default)]
     pub timeline: Timeline,
     #[serde(default)]

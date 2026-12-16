@@ -1,12 +1,12 @@
 use crate::*;
 use acacia_audio_clock::Fade;
 use acacia_audio_core::{
-    AudioError, channels::AmbisonicFormat, channels::SpeakerLayout, clip::AudioClip, clip::AudioClipData,
+    AudioError, channels::AmbisonicFormat, channels::AudioSpeakerLayout, clip::AudioClip, clip::AudioClipData,
 };
 
 use acacia_audio_spatial::{
     spatial::ListenerState, spatial::listeners::AudioListener, spatial::listeners::ListenerBlend,
-    spatial::listeners::ListenerSelection, spatial::occlusion::OcclusionParams,
+    spatial::listeners::ListenerSelection, spatial::occlusion::AudioOcclusion,
 };
 
 #[cfg(feature = "dimension-3d")]
@@ -47,8 +47,8 @@ fn render(mixer: &mut MixerEngine, rx: &Receiver<AudioCommand>, output: &mut [f3
     assert_eq!((operations.allocations, operations.deallocations), (0, 0));
 }
 
-fn blocked() -> OcclusionParams {
-    OcclusionParams {
+fn blocked() -> AudioOcclusion {
+    AudioOcclusion {
         occlusion: 1.0,
         obstruction: 0.0,
     }
@@ -108,7 +108,7 @@ fn listener_occlusion_controls_are_transactional_and_validate_scheduled_handles(
         (8, None),
         (
             0,
-            Some(OcclusionParams {
+            Some(AudioOcclusion {
                 occlusion: f32::NAN,
                 obstruction: 0.0,
             }),
@@ -131,7 +131,7 @@ fn listener_occlusion_controls_are_transactional_and_validate_scheduled_handles(
         (usize::MAX, None),
         (
             0,
-            Some(OcclusionParams {
+            Some(AudioOcclusion {
                 occlusion: 2.0,
                 obstruction: 0.0,
             }),
@@ -177,7 +177,7 @@ fn point_listener_occlusion_leaves_the_clear_path_and_manual_filter_independent(
     audio
         .set_occlusion(
             voice,
-            OcclusionParams {
+            AudioOcclusion {
                 occlusion: 0.0,
                 obstruction: 1.0,
             },
@@ -284,9 +284,9 @@ fn listener_occlusion_removed_slots_reset_their_filter_history() {
 #[test]
 fn ambisonic_listener_paths_preserve_speaker_width_during_tape_playback() {
     for layout in [
-        SpeakerLayout::mono(),
-        SpeakerLayout::stereo(),
-        SpeakerLayout::surround_7_1_4(),
+        AudioSpeakerLayout::mono(),
+        AudioSpeakerLayout::stereo(),
+        AudioSpeakerLayout::surround_7_1_4(),
     ] {
         for stream in [false, true] {
             let config = AudioMixerSettings {

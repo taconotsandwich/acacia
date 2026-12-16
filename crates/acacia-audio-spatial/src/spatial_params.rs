@@ -1,19 +1,19 @@
-use crate::{AttenuationModel, PreparedAttenuation};
+use crate::{AudioAttenuationMode, PreparedAttenuation};
 use acacia_audio_core::{AudioError, AudioMemory};
 use glam::Vec3;
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct SpatialParams<A = AttenuationModel> {
+pub struct SpatialParams<A = AudioAttenuationMode> {
     pub position: Vec3,
     pub velocity: Vec3,
     pub min_distance: f32,
     pub max_distance: f32,
     pub attenuation_model: A,
     #[serde(default)]
-    pub cone: Option<crate::spatial::cone::DirectionalCone>,
+    pub cone: Option<crate::spatial::cone::AudioCone>,
     #[serde(default)]
-    pub occlusion: crate::spatial::occlusion::OcclusionParams,
+    pub occlusion: crate::spatial::occlusion::AudioOcclusion,
 }
 
 pub type PreparedSpatialParams = SpatialParams<PreparedAttenuation>;

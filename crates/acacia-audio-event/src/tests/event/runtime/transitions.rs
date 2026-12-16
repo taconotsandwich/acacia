@@ -10,8 +10,8 @@ use acacia_audio_event_model::Region;
 use acacia_audio_event_model::TransitionCondition;
 use acacia_audio_event_model::TransitionDestination;
 use acacia_audio_mixer::event::TransitionLatePolicy;
-use acacia_audio_mixer::event::parameter::ParameterDefinition;
-use acacia_audio_mixer::event::parameter::ParameterFlags;
+use acacia_audio_mixer::event::parameter::AudioEventParameterFlags;
+use acacia_audio_mixer::event::parameter::AudioEventParameterInfo;
 use acacia_audio_mixer::event::parameter::ParameterKind;
 #[cfg(feature = "dimension-3d")]
 use acacia_audio_mixer::state::options::AudioPlacement;
@@ -137,14 +137,14 @@ fn the_tick_that_takes_a_named_jump_still_follows_the_playing_source() {
 #[test]
 fn automatic_parameter_transition_triggers_once_per_condition_entry() {
     let mut definition = with_transition(false);
-    definition.parameters.push(ParameterDefinition {
+    definition.parameters.push(AudioEventParameterInfo {
         name: "mode".into(),
         kind: ParameterKind::Continuous {
             min: 0.0,
             max: 1.0,
             default: 0.0,
         },
-        flags: ParameterFlags::GLOBAL,
+        flags: AudioEventParameterFlags::GLOBAL,
     });
     let transition = &mut definition.timeline.transitions[0];
     transition.source_region = None;

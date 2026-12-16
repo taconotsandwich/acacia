@@ -2,19 +2,19 @@ use crate::spatial::attenuation::AttenuationModelInternal;
 use acacia_audio_core::memory::AudioMemoryInternal;
 use std::{ops::Deref, sync::Arc};
 
-use crate::AttenuationModel;
+use crate::AudioAttenuationMode;
 use acacia_audio_core::memory::{MemoryReservation, arc_storage_bytes};
 use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory};
 
 #[derive(Debug)]
 struct Shared {
-    model: AttenuationModel,
+    model: AudioAttenuationMode,
     _storage: MemoryReservation,
 }
 
 #[derive(Clone, Debug)]
 enum Storage {
-    Inline(AttenuationModel),
+    Inline(AudioAttenuationMode),
     Shared(Arc<Shared>),
 }
 
@@ -23,22 +23,22 @@ enum Storage {
 pub struct PreparedAttenuation(Storage);
 
 impl PreparedAttenuation {
-    pub fn new(model: AttenuationModel, memory: &AudioMemory) -> Result<Self, AudioError> {
+    pub fn new(model: AudioAttenuationMode, memory: &AudioMemory) -> Result<Self, AudioError> {
         let bytes = match &model {
-            AttenuationModel::Custom { curve } => curve.capacity() * size_of::<(f32, f32)>(),
+            AudioAttenuationMode::Custom { curve } => curve.capacity() * size_of::<(f32, f32)>(),
             _ => 0,
         };
         Self::build(bytes, memory, || model)
     }
 
-    pub fn copy(model: &AttenuationModel, memory: &AudioMemory) -> Result<Self, AudioError> {
+    pub fn copy(model: &AudioAttenuationMode, memory: &AudioMemory) -> Result<Self, AudioError> {
         Self::build(model.copy_storage_bytes(), memory, || model.clone())
     }
 
     fn build(
         bytes: usize,
         memory: &AudioMemory,
-        create: impl FnOnce() -> AttenuationModel,
+        create: impl FnOnce() -> AudioAttenuationMode,
     ) -> Result<Self, AudioError> {
         if bytes == 0 {
             return Ok(Self(Storage::Inline(create())));
@@ -60,12 +60,12 @@ impl PreparedAttenuation {
 
 impl Default for PreparedAttenuation {
     fn default() -> Self {
-        Self(Storage::Inline(AttenuationModel::default()))
+        Self(Storage::Inline(AudioAttenuationMode::default()))
     }
 }
 
-impl AsRef<AttenuationModel> for PreparedAttenuation {
-    fn as_ref(&self) -> &AttenuationModel {
+impl AsRef<AudioAttenuationMode> for PreparedAttenuation {
+    fn as_ref(&self) -> &AudioAttenuationMode {
         match &self.0 {
             Storage::Inline(model) => model,
             Storage::Shared(shared) => &shared.model,
@@ -74,7 +74,7 @@ impl AsRef<AttenuationModel> for PreparedAttenuation {
 }
 
 impl Deref for PreparedAttenuation {
-    type Target = AttenuationModel;
+    type Target = AudioAttenuationMode;
 
     fn deref(&self) -> &Self::Target {
         self.as_ref()
@@ -87,8 +87,8 @@ impl PartialEq for PreparedAttenuation {
     }
 }
 
-impl PartialEq<AttenuationModel> for PreparedAttenuation {
-    fn eq(&self, other: &AttenuationModel) -> bool {
+impl PartialEq<AudioAttenuationMode> for PreparedAttenuation {
+    fn eq(&self, other: &AudioAttenuationMode) -> bool {
         self.as_ref() == other
     }
 }

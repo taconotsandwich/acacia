@@ -245,7 +245,7 @@ fn mixer_layout_candidates_release_storage_when_later_scratch_admission_fails() 
         buffer_size: 8,
         physical_voices: 1,
         virtual_voices: 4,
-        mix_layout: Some(acacia_audio_core::SpeakerLayout::mono()),
+        mix_layout: Some(acacia_audio_core::AudioSpeakerLayout::mono()),
         ..Default::default()
     };
     let mut mixer = MixerEngine::new_with_diagnostics(&config, Default::default(), &memory).unwrap();
@@ -286,7 +286,7 @@ fn render_resources_keep_the_old_layout_budget_after_mixer_replacement_and_drop(
         buffer_size: 8,
         physical_voices: 1,
         virtual_voices: 4,
-        mix_layout: Some(acacia_audio_core::SpeakerLayout::mono()),
+        mix_layout: Some(acacia_audio_core::AudioSpeakerLayout::mono()),
         ..Default::default()
     };
     let memory = AudioMemory::default();
@@ -294,8 +294,14 @@ fn render_resources_keep_the_old_layout_budget_after_mixer_replacement_and_drop(
     let resources = mixer.render_resources().unwrap();
     let cloned = resources.clone();
     mixer.prepare_render(RenderLimits::new(8, 2), 48_000).unwrap();
-    assert_eq!(resources.mix_layout.layout(), &acacia_audio_core::SpeakerLayout::mono());
-    assert_eq!(mixer.mix_layout.layout(), &acacia_audio_core::SpeakerLayout::stereo());
+    assert_eq!(
+        resources.mix_layout.layout(),
+        &acacia_audio_core::AudioSpeakerLayout::mono()
+    );
+    assert_eq!(
+        mixer.mix_layout.layout(),
+        &acacia_audio_core::AudioSpeakerLayout::stereo()
+    );
     drop(mixer);
     let retained = memory.usage(None).reserved_bytes;
     assert!(retained > 0);

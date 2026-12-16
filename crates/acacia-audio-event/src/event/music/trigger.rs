@@ -21,7 +21,7 @@ use acacia_audio_event_model::{AudioEvent, Instrument, stinger::MusicSync, sting
 
 /// What a trigger posted on an event has done so far.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct TriggerStatus {
+pub struct AudioMusicTriggerStatus {
     /// A post is waiting for its stinger to load or for the music to resume.
     pub pending: bool,
     /// The sample the stinger last started on.
@@ -115,7 +115,7 @@ impl AudioEvents {
 
     /// What `trigger` has done on `id` since the event started. A trigger never
     /// posted reads as the default.
-    pub fn trigger_status(&self, id: AudioEventId, trigger: &str) -> Result<TriggerStatus, AudioError> {
+    pub fn trigger_status(&self, id: AudioEventId, trigger: &str) -> Result<AudioMusicTriggerStatus, AudioError> {
         let instance = self
             .instance(id)
             .filter(|instance| !instance.released)
@@ -126,7 +126,7 @@ impl AudioEvents {
             .entries
             .iter()
             .find(|entry| entry.trigger == trigger)
-            .map_or_else(TriggerStatus::default, |entry| TriggerStatus {
+            .map_or_else(AudioMusicTriggerStatus::default, |entry| AudioMusicTriggerStatus {
                 pending: entry.post.is_some(),
                 last_start_sample: entry.last_start,
                 error: entry.error.clone(),

@@ -1,7 +1,7 @@
 //! What the project holds at a target, and the edits that change it, reusing the
 //! plans the mixer's own pages make. Each reads the file as it stands now.
 
-use acacia_audio::{AudioEvent, ParameterDefinition, ParameterKind};
+use acacia_audio::{AudioEvent, AudioEventParameterInfo, ParameterKind};
 use acacia_audio_mixer::event::automation::MASTER_BUS;
 
 use acacia_audio_mixer_editor::mixer::{
@@ -115,7 +115,7 @@ fn toml_number(value: &toml::Value) -> Option<f64> {
     }
 }
 
-fn global_parameter(text: &str, name: &str) -> Result<(ParameterDefinition, f32), RemoteMixError> {
+fn global_parameter(text: &str, name: &str) -> Result<(AudioEventParameterInfo, f32), RemoteMixError> {
     let config = load_mixer(text)?;
     let declared = config
         .bus_bindings
@@ -187,7 +187,7 @@ pub(super) fn plan_mixer(target: &RemoteTarget, value: &RemoteValue, text: &str)
             };
             plan_set_binding_parameter(
                 text,
-                &ParameterDefinition {
+                &AudioEventParameterInfo {
                     kind: ParameterKind::Continuous {
                         min,
                         max,

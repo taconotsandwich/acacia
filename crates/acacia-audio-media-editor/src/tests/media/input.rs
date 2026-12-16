@@ -11,7 +11,7 @@ use acacia_audio::{
     AudioBackend, AudioDeviceInfo, AudioDeviceKind, AudioError, AudioInput, AudioInputDiagnostics,
     AudioInputMonitorOptions, AudioInputOptions, AudioInputPermission, AudioInputProcessingCapabilities,
     AudioInputProcessingMode, AudioInputProcessingState, AudioInputProcessingStatus, AudioInputSession, AudioMixer,
-    AudioPcmOptions, AudioState, BusId, VoiceId, VoiceState,
+    AudioPcmOptions, AudioPlaybackState, AudioState, BusId, VoiceId,
 };
 
 use super::backend::{InputBackend, LiveInput};
@@ -273,7 +273,7 @@ fn a_lost_device_ends_the_capture_and_says_why() {
     assert!(status.message.contains("the cable came out"), "{status:?}");
     assert!(!bench.microphone.is_open());
     let audio = bench.rig.app().world.resource::<AudioState>();
-    assert_eq!(audio.voice_state(voice), VoiceState::Inactive);
+    assert_eq!(audio.voice_state(voice), AudioPlaybackState::Inactive);
     drop(audio);
 
     bench.start(AudioInputOptions::default());
@@ -299,13 +299,13 @@ fn monitoring_ends_apart_from_the_capture_and_with_it() {
         let audio = bench.rig.app().world.resource::<AudioState>();
         audio.voice_state(voice)
     };
-    assert_eq!(state(&mut bench), VoiceState::Playing);
+    assert_eq!(state(&mut bench), AudioPlaybackState::Playing);
     let capture = bench.rig.status().capture.unwrap();
     assert_eq!(capture.monitor.unwrap().voice, voice);
 
     bench.rig.handle(InputCommand::StopMonitor);
     bench.rig.render(BLOCK);
-    assert_eq!(state(&mut bench), VoiceState::Inactive);
+    assert_eq!(state(&mut bench), AudioPlaybackState::Inactive);
     let capture = bench.rig.status().capture.unwrap();
     assert_eq!(capture.monitor, None);
     assert!(bench.microphone.is_open());

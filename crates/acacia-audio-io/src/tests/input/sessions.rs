@@ -82,8 +82,8 @@ impl crate::input::MonitorHost for StubMonitorHost {
         ))
     }
 
-    fn voice_state(&self, _voice: acacia_audio_core::VoiceId) -> acacia_audio_voice::voice::source::VoiceState {
-        acacia_audio_voice::voice::source::VoiceState::Playing
+    fn voice_state(&self, _voice: acacia_audio_core::VoiceId) -> acacia_audio_voice::voice::source::AudioPlaybackState {
+        acacia_audio_voice::voice::source::AudioPlaybackState::Playing
     }
 
     fn stop(&mut self, _voice: acacia_audio_core::VoiceId, _fade: acacia_audio_clock::Fade) -> Result<(), AudioError> {

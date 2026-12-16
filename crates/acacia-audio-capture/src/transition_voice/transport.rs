@@ -3,7 +3,7 @@ use acacia_audio_midi::sampler::SamplerInternal;
 
 use acacia_audio_mixer::mixer::state::{reverb_zones::ReverbSends, stop::PendingStop};
 
-use acacia_audio_clock::{SendTap, clock::deadline::RecordedScheduledTime};
+use acacia_audio_clock::{AudioSendTap, clock::deadline::RecordedScheduledTime};
 use acacia_audio_spatial::MAX_REVERB_BUSES;
 use acacia_audio_voice::voice::routing::VoiceSend;
 
@@ -129,7 +129,7 @@ impl RecordedReverbSends {
                 .sends
                 .iter()
                 .flatten()
-                .any(|send| !send.level.is_finite() || send.level < 0.0 || send.tap != SendTap::PostFader)
+                .any(|send| !send.level.is_finite() || send.level < 0.0 || send.tap != AudioSendTap::PostFader)
             || self
                 .fade_seconds
                 .iter()

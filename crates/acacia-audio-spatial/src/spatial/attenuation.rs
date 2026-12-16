@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub enum AttenuationModel {
+pub enum AudioAttenuationMode {
     Linear,
     Inverse,
     #[default]
@@ -17,7 +17,7 @@ pub enum AttenuationModel {
 pub struct Attenuation {
     pub min_distance: f32,
     pub max_distance: f32,
-    pub model: AttenuationModel,
+    pub model: AudioAttenuationMode,
 }
 
 impl Default for Attenuation {
@@ -25,12 +25,12 @@ impl Default for Attenuation {
         Self {
             min_distance: 1.0,
             max_distance: 100.0,
-            model: AttenuationModel::InverseSquared,
+            model: AudioAttenuationMode::InverseSquared,
         }
     }
 }
 
-impl AttenuationModel {
+impl AudioAttenuationMode {
     /// Evaluate attenuation at a given distance.
     /// Returns a gain value in [0.0, 1.0].
     pub fn evaluate(&self, distance: f32, min_distance: f32, max_distance: f32) -> f32 {
@@ -41,20 +41,20 @@ impl AttenuationModel {
         }
 
         match self {
-            AttenuationModel::Linear => 1.0 - (distance - min_distance) / range,
-            AttenuationModel::Inverse => min_distance / distance,
-            AttenuationModel::InverseSquared => {
+            AudioAttenuationMode::Linear => 1.0 - (distance - min_distance) / range,
+            AudioAttenuationMode::Inverse => min_distance / distance,
+            AudioAttenuationMode::InverseSquared => {
                 let ratio = min_distance / distance;
                 ratio * ratio
             }
-            AttenuationModel::Logarithmic => {
+            AudioAttenuationMode::Logarithmic => {
                 let ln_ratio = (max_distance / min_distance).ln();
                 if ln_ratio <= 0.0 {
                     return 1.0;
                 }
                 (1.0 - (distance / min_distance).ln() / ln_ratio).clamp(0.0, 1.0)
             }
-            AttenuationModel::Custom { curve } => {
+            AudioAttenuationMode::Custom { curve } => {
                 if curve.is_empty() {
                     1.0
                 } else {
@@ -65,8 +65,8 @@ impl AttenuationModel {
     }
 }
 
-impl AsRef<AttenuationModel> for AttenuationModel {
-    fn as_ref(&self) -> &AttenuationModel {
+impl AsRef<AudioAttenuationMode> for AudioAttenuationMode {
+    fn as_ref(&self) -> &AudioAttenuationMode {
         self
     }
 }
@@ -79,7 +79,7 @@ pub trait AttenuationModelInternal: Sized {
     fn copy_storage_bytes(&self) -> usize;
 }
 
-impl AttenuationModelInternal for AttenuationModel {
+impl AttenuationModelInternal for AudioAttenuationMode {
     fn copy_storage_bytes(&self) -> usize {
         match self {
             Self::Custom { curve } => std::mem::size_of_val(curve.as_slice()),

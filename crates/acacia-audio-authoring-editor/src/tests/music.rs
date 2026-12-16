@@ -20,7 +20,7 @@ use std::sync::Arc;
 
 use acacia_app::App;
 use acacia_audio::{
-    AudioBankId, AudioBankLoadOptions, AudioClipLoadType, AudioCodec, AudioEvent, AudioEventId, AudioEvents,
+    AudioBank, AudioBankLoadOptions, AudioClipLoadType, AudioCodec, AudioEvent, AudioEventId, AudioEvents,
     AudioInspection, AudioMixer, AudioMixerSettings, AudioNotice, AudioState, BeatClock, Quantization,
 };
 use acacia_audio_codec::stream::source::StreamSource;
@@ -82,7 +82,7 @@ fn ramp(frames: u32) -> Vec<u8> {
 /// The engine the preview runs, on the manual output, with what it played so far.
 pub(super) struct Stage {
     pub(super) app: App,
-    bank: AudioBankId,
+    bank: AudioBank,
     files: tempfile::TempDir,
     /// The clip frame heard at each rendered sample.
     pub(super) heard: Vec<u32>,

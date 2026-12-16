@@ -1,6 +1,6 @@
 use crate::{AudioMixer, AudioState};
 use acacia_audio_core::RenderLimits;
-use acacia_audio_core::{AudioClip, BusId, Speaker, SpeakerLayout};
+use acacia_audio_core::{AudioClip, AudioSpeakerLayout, BusId, Speaker};
 use acacia_audio_effects::effects::{AudioEffectConfig, AudioEffectProcessor};
 use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_mixer::config::AudioMixerSettings;
@@ -17,7 +17,7 @@ fn convolution() -> AudioEffectConfig {
     }
 }
 
-fn impulse(layout: &SpeakerLayout) -> AudioClip {
+fn impulse(layout: &AudioSpeakerLayout) -> AudioClip {
     let channels = layout.channels();
     let samples: Vec<_> = (0..2)
         .flat_map(|_| {
@@ -34,7 +34,7 @@ fn impulse(layout: &SpeakerLayout) -> AudioClip {
         .unwrap()
 }
 
-fn verify(effect: &mut dyn AudioEffectProcessor, layout: &SpeakerLayout) {
+fn verify(effect: &mut dyn AudioEffectProcessor, layout: &AudioSpeakerLayout) {
     let channels = layout.channels();
     let mut samples = vec![0.0; 8 * channels];
     samples[..channels].fill(1.0);
@@ -65,13 +65,13 @@ fn verify(effect: &mut dyn AudioEffectProcessor, layout: &SpeakerLayout) {
 #[test]
 fn impulse_preparation_resamples_and_reorders_named_channels() {
     for source in [
-        SpeakerLayout::stereo(),
-        SpeakerLayout::surround_7_1_4(),
-        SpeakerLayout::discrete(64).unwrap(),
+        AudioSpeakerLayout::stereo(),
+        AudioSpeakerLayout::surround_7_1_4(),
+        AudioSpeakerLayout::discrete(64).unwrap(),
     ] {
         let destination = source.speakers().map_or_else(
             || source.clone(),
-            |speakers| SpeakerLayout::new(speakers.iter().rev().copied().collect()).unwrap(),
+            |speakers| AudioSpeakerLayout::new(speakers.iter().rev().copied().collect()).unwrap(),
         );
         let mut effect = prepare_impulse_clip(
             &convolution(),
@@ -84,11 +84,11 @@ fn impulse_preparation_resamples_and_reorders_named_channels() {
         .unwrap();
         verify(effect.processor.as_mut(), &destination);
     }
-    let stereo = impulse(&SpeakerLayout::stereo());
+    let stereo = impulse(&AudioSpeakerLayout::stereo());
     let limits = RenderLimits::new(8, 2);
     for layout in [
-        SpeakerLayout::mono(),
-        SpeakerLayout::new(vec![Speaker::FrontCenter, Speaker::LowFrequency]).unwrap(),
+        AudioSpeakerLayout::mono(),
+        AudioSpeakerLayout::new(vec![Speaker::FrontCenter, Speaker::LowFrequency]).unwrap(),
     ] {
         assert!(
             prepare_impulse_clip(
@@ -106,8 +106,8 @@ fn impulse_preparation_resamples_and_reorders_named_channels() {
 
 #[test]
 fn bus_and_voice_impulses_use_the_installed_layout_for_direct_and_asset_loading() {
-    let source = SpeakerLayout::surround_7_1_4();
-    let layout = SpeakerLayout::new(source.speakers().unwrap().iter().rev().copied().collect()).unwrap();
+    let source = AudioSpeakerLayout::surround_7_1_4();
+    let layout = AudioSpeakerLayout::new(source.speakers().unwrap().iter().rev().copied().collect()).unwrap();
     for bus in [false, true] {
         for asset in [false, true] {
             let config = AudioMixerSettings {
@@ -165,7 +165,7 @@ fn bus_and_voice_impulses_use_the_installed_layout_for_direct_and_asset_loading(
 fn the_impulse_system_resolves_bus_and_voice_references_through_the_asset_server() {
     use acacia_audio_mixer_control::control::EffectLoadState;
     let config = AudioMixerSettings {
-        mix_layout: Some(SpeakerLayout::stereo()),
+        mix_layout: Some(AudioSpeakerLayout::stereo()),
         ..Default::default()
     };
     let (sender, _receiver) = crossbeam_channel::bounded(64);

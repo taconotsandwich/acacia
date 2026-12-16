@@ -1,6 +1,6 @@
 use super::*;
+use acacia_audio_clock::AudioSendTap;
 use acacia_audio_clock::Quantization;
-use acacia_audio_clock::SendTap;
 use acacia_audio_core::AudioEventId;
 use acacia_audio_core::BusId;
 use acacia_audio_device::AudioNotice;
@@ -8,8 +8,8 @@ use acacia_audio_effects::effects::AudioEffectConfig;
 use acacia_audio_event_model::AudioEvent;
 use acacia_audio_event_model::Instrument;
 use acacia_audio_event_model::StealingMode;
-use acacia_audio_mixer::event::parameter::ParameterDefinition;
-use acacia_audio_mixer::event::parameter::ParameterFlags;
+use acacia_audio_mixer::event::parameter::AudioEventParameterFlags;
+use acacia_audio_mixer::event::parameter::AudioEventParameterInfo;
 use acacia_audio_mixer::event::parameter::ParameterKind;
 
 #[path = "nested/children.rs"]
@@ -170,14 +170,14 @@ fn nested_assets_roundtrip_override_local_parameters_and_keep_child_presets() {
     let mut h = Harness::new(1);
     h.clip("tone", 48_000);
     let mut leaf = definition(Instrument::Single { clip: "tone".into() });
-    leaf.parameters.push(ParameterDefinition {
+    leaf.parameters.push(AudioEventParameterInfo {
         name: "gain".into(),
         kind: ParameterKind::Continuous {
             min: 0.0,
             max: 1.0,
             default: 1.0,
         },
-        flags: ParameterFlags::empty(),
+        flags: AudioEventParameterFlags::empty(),
     });
     leaf.effects.push(AudioEffectConfig::Gain { gain_db: -6.0 }.into());
     asset(&mut h, "leaf", leaf);
@@ -200,7 +200,7 @@ fn nested_assets_roundtrip_override_local_parameters_and_keep_child_presets() {
     let child = h.events.child(root).unwrap().unwrap();
     assert_eq!(h.events.parameter(child, "gain"), Some(0.25));
     level(&h.render(8), 10.0_f32.powf(-6.0 / 20.0));
-    assert!(h.events.set_send(root, BusId(0), 1.0, SendTap::PostFader).is_err());
+    assert!(h.events.set_send(root, BusId(0), 1.0, AudioSendTap::PostFader).is_err());
     assert!(h.events.set_modulator(root, 0, None).is_err());
     h.events.set_effect_bypass(child, 0, true).unwrap();
     h.tick();

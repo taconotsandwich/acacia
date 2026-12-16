@@ -1,8 +1,8 @@
 use std::sync::Arc;
 
 use acacia_audio::{
-    AudioEffectParameterValue, AudioEvents, BusId, EffectDefinition, EffectPreset, EventLayer, EventState, Fade,
-    FadeShape, Instrument, LayerCrossfade, Quantization, SelectionMode, SendTap, VoiceSend,
+    AudioEffectParameterValue, AudioEffectPreset, AudioEvents, AudioSendTap, BusId, EffectDefinition, EventLayer,
+    EventState, Fade, FadeShape, Instrument, LayerCrossfade, Quantization, SelectionMode, VoiceSend,
 };
 
 use super::super::fields::{effect_row, fade_text, layer_row, parse_fade, send_row};
@@ -159,7 +159,7 @@ fn a_layered_instrument_starts_every_layer_with_its_settings() {
     let sends = VoiceSend {
         bus: BusId(3),
         level: 0.5,
-        tap: SendTap::PreFader,
+        tap: AudioSendTap::PreFader,
     };
     assert!(runtime.voices().iter().all(|voice| voice.sends == [sends]));
 }
@@ -406,8 +406,8 @@ fn clip_rows_leave_the_nested_entries_of_a_multi_alone() {
     assert!(matches!(&event.instrument, Instrument::Multi { sequence: None, .. }));
 }
 
-fn gain() -> EffectPreset {
-    EffectPreset {
+fn gain() -> AudioEffectPreset {
+    AudioEffectPreset {
         effect: EffectDefinition::Registered {
             processor: "gain".to_owned(),
         },

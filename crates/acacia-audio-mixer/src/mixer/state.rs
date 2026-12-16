@@ -22,7 +22,7 @@ use crate::mixer::voice_table::{ScheduledTable, VoiceTable};
 use acacia_audio_capture_api::FadeState;
 
 use acacia_audio_core::{BusId, VoiceId};
-use acacia_audio_voice::voice::source::VoiceState;
+use acacia_audio_voice::voice::source::AudioPlaybackState;
 use acacia_audio_voice::voice::stream::StreamingVoiceSource;
 mod checkpoint;
 pub mod delivery;
@@ -49,7 +49,7 @@ pub use render::reflections::RecordedReflections;
 #[derive(Debug)]
 pub struct ActiveVoice {
     pub reverb: reverb_zones::ReverbSends,
-    pub listener_occlusion: [Option<acacia_audio_spatial::OcclusionParams>; acacia_audio_spatial::MAX_LISTENERS],
+    pub listener_occlusion: [Option<acacia_audio_spatial::AudioOcclusion>; acacia_audio_spatial::MAX_LISTENERS],
     pub paths: acacia_audio_spatial::spatial::paths::VoicePaths,
     pub ambisonic: Option<Box<crate::PreparedAmbisonic>>,
     pub mix_matrix: Option<acacia_audio_core::PreparedMixMatrix>,
@@ -110,7 +110,7 @@ pub struct ActiveVoice {
     pub pan: f32,
     pub looping: bool,
     pub loop_region: Option<std::ops::Range<u64>>,
-    pub state: VoiceState,
+    pub state: AudioPlaybackState,
     pub fade: FadeState,
     pub seek_ramp: FadeState,
     pub transition_out: bool,
@@ -182,7 +182,7 @@ pub struct MixerEngine {
     pub spatial_voices: acacia_audio_core::memory::buffer::DspBuffer<crate::spatial::voice::SpatialVoiceState>,
     pub reflections: Option<Box<ReflectionStorage>>,
     voice_ranking: Vec<(usize, f32)>,
-    pub spatializer: acacia_audio_spatial::spatial::hrtf::Spatializer,
+    pub spatializer: acacia_audio_spatial::spatial::hrtf::AudioSpatializer,
     diagnostics: AudioDiagnostics,
     reclaimer: Reclaimer,
     local_reclaim_rx: Option<ReclaimReceiver>,

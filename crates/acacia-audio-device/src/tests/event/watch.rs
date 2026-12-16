@@ -109,7 +109,7 @@ fn a_dropped_monitor_session_keeps_retired_pcm_off_the_audio_thread() {
     let (mut writer, mut session) = attach(&mut input);
     let (sender, receiver) = crossbeam_channel::bounded(4);
     let config = AudioMixerSettings {
-        mix_layout: Some(acacia_audio_core::SpeakerLayout::mono()),
+        mix_layout: Some(acacia_audio_core::AudioSpeakerLayout::mono()),
         ..Default::default()
     };
     let mut audio = AudioState::new(sender, &config);

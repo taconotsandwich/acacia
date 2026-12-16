@@ -17,14 +17,14 @@ fn child_options_reach_each_selected_child() {
     let mut stone = definition(Instrument::Single { clip: "stone".into() });
     stone.parameters = vec![
         surface(),
-        ParameterDefinition {
+        AudioEventParameterInfo {
             name: "weight".into(),
             kind: ParameterKind::Continuous {
                 min: 0.0,
                 max: 1.0,
                 default: 0.0,
             },
-            flags: ParameterFlags::empty(),
+            flags: AudioEventParameterFlags::empty(),
         },
     ];
     asset(&mut h, "stone", stone);

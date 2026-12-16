@@ -2,12 +2,12 @@ use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
-pub struct OcclusionParams {
+pub struct AudioOcclusion {
     pub occlusion: f32,
     pub obstruction: f32,
 }
 
-impl OcclusionParams {
+impl AudioOcclusion {
     pub fn validate(self) -> Result<(), acacia_audio_core::AudioError> {
         let params = self;
         if [params.occlusion, params.obstruction]
@@ -49,7 +49,7 @@ impl OcclusionFilter {
             gain: self.gain,
         }
     }
-    pub fn configure(&mut self, params: OcclusionParams, sample_rate: u32) {
+    pub fn configure(&mut self, params: AudioOcclusion, sample_rate: u32) {
         let amount = |value: f32| {
             if value.is_finite() { value.clamp(0.0, 1.0) } else { 0.0 }
         };

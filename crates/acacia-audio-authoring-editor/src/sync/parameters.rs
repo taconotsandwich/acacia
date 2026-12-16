@@ -1,7 +1,9 @@
 //! The parameter panel: what an event exposes to the game, with its range,
 //! labels and scope.
 
-use acacia_audio::{AudioEvent, BuiltinParameter, Instrument, ParameterDefinition, ParameterFlags, ParameterKind};
+use acacia_audio::{
+    AudioEvent, AudioEventParameterFlags, AudioEventParameterInfo, BuiltinParameter, Instrument, ParameterKind,
+};
 use acacia_editor_rs::ui::presentation::UIActionEvent;
 use acacia_editor_rs::ui::{UIEventId, UIEventPhase};
 
@@ -26,10 +28,10 @@ const SET: &str = "sync-parameter-set";
 const REMOVE: &str = "sync-parameter-remove";
 
 /// The flags a parameter holds beyond its scope, as the flags field spells them.
-const FLAG_NAMES: [(&str, ParameterFlags); 3] = [
-    ("read_only", ParameterFlags::READ_ONLY),
-    ("velocity", ParameterFlags::VELOCITY),
-    ("hold_on_stop", ParameterFlags::HOLD_ON_STOP),
+const FLAG_NAMES: [(&str, AudioEventParameterFlags); 3] = [
+    ("read_only", AudioEventParameterFlags::READ_ONLY),
+    ("velocity", AudioEventParameterFlags::VELOCITY),
+    ("hold_on_stop", AudioEventParameterFlags::HOLD_ON_STOP),
 ];
 
 acacia_editor_rs::package_asset!("sync/parameters.html");
@@ -74,7 +76,7 @@ impl ParameterForm {
         }
     }
 
-    pub(super) fn of(definition: &ParameterDefinition) -> Self {
+    pub(super) fn of(definition: &AudioEventParameterInfo) -> Self {
         let (kind, min, max, default, labels) = match &definition.kind {
             ParameterKind::Continuous { min, max, default } => (
                 "continuous",
@@ -111,7 +113,7 @@ impl ParameterForm {
     }
 
     /// The parameter these fields describe, held to what the runtime accepts.
-    pub(super) fn definition(&self) -> Result<ParameterDefinition, String> {
+    pub(super) fn definition(&self) -> Result<AudioEventParameterInfo, String> {
         let kind = match self.kind.trim() {
             "continuous" => ParameterKind::Continuous {
                 min: number("Minimum", &self.min)?,
@@ -139,9 +141,9 @@ impl ParameterForm {
             }
         };
         let mut flags = match self.scope.trim() {
-            "instance" => ParameterFlags::empty(),
-            "global" => ParameterFlags::GLOBAL,
-            "owner" => ParameterFlags::OWNER,
+            "instance" => AudioEventParameterFlags::empty(),
+            "global" => AudioEventParameterFlags::GLOBAL,
+            "owner" => AudioEventParameterFlags::OWNER,
             other => {
                 return Err(format!("'{other}' is not a scope: use instance, global or owner."));
             }
@@ -153,7 +155,7 @@ impl ParameterForm {
                 .ok_or_else(|| format!("'{token}' is not a flag: use read_only, velocity or hold_on_stop."))?;
             flags |= *flag;
         }
-        let definition = ParameterDefinition {
+        let definition = AudioEventParameterInfo {
             name: self.name.clone(),
             kind,
             flags,
@@ -185,17 +187,17 @@ fn labels_of(text: &str) -> Result<Vec<String>, String> {
     Ok(labels)
 }
 
-pub(super) fn scope_name(flags: ParameterFlags) -> &'static str {
-    if flags.contains(ParameterFlags::GLOBAL) {
+pub(super) fn scope_name(flags: AudioEventParameterFlags) -> &'static str {
+    if flags.contains(AudioEventParameterFlags::GLOBAL) {
         "global"
-    } else if flags.contains(ParameterFlags::OWNER) {
+    } else if flags.contains(AudioEventParameterFlags::OWNER) {
         "owner"
     } else {
         "instance"
     }
 }
 
-fn flag_names(flags: ParameterFlags) -> Vec<&'static str> {
+fn flag_names(flags: AudioEventParameterFlags) -> Vec<&'static str> {
     FLAG_NAMES
         .iter()
         .filter(|(_, flag)| flags.contains(*flag))
@@ -204,7 +206,7 @@ fn flag_names(flags: ParameterFlags) -> Vec<&'static str> {
 }
 
 /// One line of the panel's list.
-pub(super) fn parameter_line(definition: &ParameterDefinition) -> String {
+pub(super) fn parameter_line(definition: &AudioEventParameterInfo) -> String {
     let kind = match &definition.kind {
         ParameterKind::Continuous { min, max, default } => {
             format!("continuous {min} to {max}, default {default}")

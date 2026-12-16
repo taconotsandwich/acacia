@@ -2,7 +2,7 @@ use crate::conversions::IntoFfi;
 use crate::conversions::channels::layout;
 use crate::ffi_types::{FfiAudioMixMatrix, FfiAudioSpeakerLayout};
 use crate::value::{invalid, status_from_audio_error};
-use acacia_audio_core::{ChannelMixMatrix, ChannelMixMatrixInternal, MAX_AUDIO_CHANNELS, SpeakerLayout};
+use acacia_audio_core::{AudioSpeakerLayout, ChannelMixMatrix, ChannelMixMatrixInternal, MAX_AUDIO_CHANNELS};
 use acacia_ffi_abi::{self as abi, ArgError, In, Out};
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::report;
@@ -40,7 +40,7 @@ pub extern "C" fn acacia_audio_layout_from_wave_mask(
         if output.is_null() {
             return report("output", ArgError::Null { len: None });
         }
-        match SpeakerLayout::from_wave_mask(mask, channels) {
+        match AudioSpeakerLayout::from_wave_mask(mask, channels) {
             Ok(layout) => {
                 output.write(IntoFfi::into_ffi(&layout));
                 StatusCode::Ok

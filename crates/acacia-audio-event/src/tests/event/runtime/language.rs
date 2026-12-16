@@ -1,8 +1,8 @@
 //! Events through language documents: what plays, and what a switch changes.
 
 use super::*;
+use acacia_audio_bank::AudioBank;
 use acacia_audio_bank::AudioBankAssetKind;
-use acacia_audio_bank::AudioBankId;
 use acacia_audio_bank::AudioBankLoadOptions;
 use acacia_audio_clock::Quantization;
 use acacia_audio_core::AudioEventId;
@@ -32,7 +32,7 @@ fn clip(amplitude: f32) -> AudioBankAsset {
 }
 
 /// A bank of one clip, and that clip's reference.
-fn clip_bank(banks: &AudioBanks, name: &str, amplitude: f32) -> (AudioBankId, String) {
+fn clip_bank(banks: &AudioBanks, name: &str, amplitude: f32) -> (AudioBank, String) {
     let bank = banks.create(name).unwrap();
     banks.insert(bank, "line", clip(amplitude)).unwrap();
     (bank, banks.asset_reference(bank, "line").unwrap())
@@ -57,9 +57,9 @@ fn document(reference: &str, variants: &[(&str, &str)]) -> (AssetId, AudioBankAs
 /// document in a bank of its own.
 struct Line {
     banks: AudioBanks,
-    english: AudioBankId,
-    german: AudioBankId,
-    french: AudioBankId,
+    english: AudioBank,
+    german: AudioBank,
+    french: AudioBank,
     /// The document by bank name, as runtime-authored events name it.
     named: String,
     /// The document by asset ID, as imported events name it.
@@ -113,7 +113,7 @@ fn finish(h: &mut Harness, event: AudioEventId) {
     assert_eq!(h.events.state(event), EventState::Stopped);
 }
 
-fn leases(banks: &AudioBanks, bank: AudioBankId) -> u32 {
+fn leases(banks: &AudioBanks, bank: AudioBank) -> u32 {
     banks.info(bank).unwrap().residency_leases
 }
 

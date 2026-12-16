@@ -6,11 +6,11 @@ use crate::command_capture::AudioCommandReplay;
 use crate::command_capture::RecordedAudioCommand;
 use acacia_audio_capture::RecordedMixerCommand;
 use acacia_audio_capture_api::AudioCommandCaptureOptions;
+use acacia_audio_clock::AudioSendTap;
 use acacia_audio_clock::AutomationCurve;
 use acacia_audio_clock::AutomationPoint;
-use acacia_audio_clock::SendTap;
 use acacia_audio_core::RenderLimits;
-use acacia_audio_core::channels::SpeakerLayout;
+use acacia_audio_core::channels::AudioSpeakerLayout;
 use acacia_audio_effects::effects::AudioEffectConfig;
 use acacia_audio_mixer::config::AudioBusConfig;
 use acacia_audio_mixer::config::AudioMixerSettings;
@@ -153,7 +153,9 @@ fn command_capture_replays_compensation_budget_changes_and_format_mismatches() {
     let capture = run.audio.capture_commands(Default::default()).unwrap();
     mixer.set_latency_compensation(32).unwrap();
     let voice = play(&mut run);
-    run.audio.set_send(voice, BusId(9), 0.4, SendTap::PostFader).unwrap();
+    run.audio
+        .set_send(voice, BusId(9), 0.4, AudioSendTap::PostFader)
+        .unwrap();
     run.render(96);
     assert!(run.samples[..64].iter().all(|sample| *sample == 0.0));
     assert_eq!(mixer.latency_compensation().state, LatencyCompensationState::Active);
@@ -168,7 +170,10 @@ fn command_capture_replays_compensation_budget_changes_and_format_mismatches() {
         &acacia_audio_core::AudioMemory::default(),
     )
     .unwrap();
-    for (speakers, rate) in [(SpeakerLayout::mono(), 48000), (SpeakerLayout::stereo(), 44100)] {
+    for (speakers, rate) in [
+        (AudioSpeakerLayout::mono(), 48000),
+        (AudioSpeakerLayout::stereo(), 44100),
+    ] {
         let compensation = acacia_audio_mixer::mixer::compensation::LatencyCompensation::new(
             32,
             &speakers,
@@ -250,7 +255,9 @@ fn command_capture_replays_reverb_return_slot_reuse_and_retired_fades() {
             source_rotation: None,
         })
         .unwrap();
-    run.audio.set_send(voice, BusId(9), 0.1, SendTap::PostFader).unwrap();
+    run.audio
+        .set_send(voice, BusId(9), 0.1, AudioSendTap::PostFader)
+        .unwrap();
     let mut revision = 1u64;
     let mut active_mask = 0xFFu8;
     let publish_mask = |run: &mut Run, rev: &mut u64, mask: u8| {

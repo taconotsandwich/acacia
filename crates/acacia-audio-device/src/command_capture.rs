@@ -3,7 +3,7 @@ use acacia_audio_capture::{
     RecordedAnalyzer, RecordedBusGraph, RecordedGraphClip, RecordedGraphClipSource, RecordedSpatialVoice,
 };
 use acacia_audio_clock::AutomationPoint;
-use acacia_audio_core::SpeakerLayout;
+use acacia_audio_core::AudioSpeakerLayout;
 use acacia_audio_core::VoiceId;
 use acacia_audio_spatial::RecordedAudioReverbZones;
 
@@ -56,7 +56,7 @@ pub type RecordedMixerState<
     V = Vec<Option<RecordedMixerVoice>>,
     S = Vec<Option<RecordedSpatialVoice>>,
     R = RecordedAudioReverbZones,
-    L = SpeakerLayout,
+    L = AudioSpeakerLayout,
     C = Vec<u8>,
     Q = Vec<acacia_audio_capture::RecordedGroupCheckpoint>,
     T = Vec<Option<crate::RecordedTransition>>,

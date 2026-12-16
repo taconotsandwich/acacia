@@ -1,11 +1,11 @@
-use super::{AudioBankAssetKind, AudioBankId, Registry};
+use super::{AudioBank, AudioBankAssetKind, Registry};
 use acacia_audio_clock::ports::ControlHost;
 use acacia_core::AssetId;
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AudioBankAssetInspection {
-    pub bank: AudioBankId,
+    pub bank: AudioBank,
     pub id: AssetId,
     pub name: String,
     pub kind: AudioBankAssetKind,

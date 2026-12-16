@@ -6,12 +6,12 @@ use acacia_audio_spatial::GeometryOcclusionOptionsInternal;
 use acacia_audio_spatial::ListenerSelectionInternal;
 use acacia_audio_spatial::geometry::{GeometryVoice, invalid};
 use acacia_audio_spatial::{
-    geometry::GeometryOcclusionOptions, geometry::GeometryOcclusionState, spatial::listeners::MAX_LISTENERS,
-    spatial::occlusion::OcclusionParams,
+    geometry::AudioGeometryOcclusion, geometry::GeometryOcclusionState, spatial::listeners::MAX_LISTENERS,
+    spatial::occlusion::AudioOcclusion,
 };
 #[cfg(any(feature = "physics-2d", feature = "physics-3d"))]
 use acacia_audio_spatial::{geometry::GeometryOcclusionStatus, spatial::listeners::ListenerSelection};
-use acacia_audio_voice::voice::source::VoiceState;
+use acacia_audio_voice::voice::source::AudioPlaybackState;
 use glam::Vec3;
 #[cfg(any(feature = "physics-2d", feature = "physics-3d"))]
 use std::sync::atomic::Ordering;
@@ -22,7 +22,7 @@ pub struct GeometryRay {
     pub listener: Vec3,
     pub listener_index: usize,
     pub source_entity: Option<acacia_core::Entity>,
-    pub options: GeometryOcclusionOptions,
+    pub options: AudioGeometryOcclusion,
 }
 
 pub(super) fn position_update(command: &AudioCommand) -> Option<(VoiceId, Option<Vec3>)> {
@@ -55,7 +55,7 @@ pub(super) fn position_update(command: &AudioCommand) -> Option<(VoiceId, Option
 
 impl AudioState {
     pub fn voice_geometry_occlusion(&self, voice: VoiceId) -> Result<Option<GeometryOcclusionState>, AudioError> {
-        if self.voice_state(voice) == VoiceState::Inactive {
+        if self.voice_state(voice) == AudioPlaybackState::Inactive {
             return Err(AudioError::NoVoiceSlot);
         }
         Ok(self.tracked(voice)?.geometry.as_ref().map(|value| value.state))
@@ -68,7 +68,7 @@ impl AudioState {
     pub fn set_geometry_occlusion(
         &mut self,
         voice: VoiceId,
-        options: Option<GeometryOcclusionOptions>,
+        options: Option<AudioGeometryOcclusion>,
     ) -> Result<(), AudioError> {
         self.voice_geometry_occlusion(voice)?;
         if let Some(options) = options {
@@ -94,7 +94,7 @@ impl AudioState {
     fn set_listener_occlusions(
         &self,
         voice_id: VoiceId,
-        occlusion: [Option<OcclusionParams>; MAX_LISTENERS],
+        occlusion: [Option<AudioOcclusion>; MAX_LISTENERS],
     ) -> Result<(), AudioError> {
         let mut current = self
             .tracked(voice_id)?
@@ -150,7 +150,7 @@ impl AudioState {
     pub(crate) fn update_geometry_transmission(
         &mut self,
         delta_seconds: f32,
-        mut query: impl FnMut(GeometryRay) -> Option<Option<OcclusionParams>>,
+        mut query: impl FnMut(GeometryRay) -> Option<Option<AudioOcclusion>>,
     ) {
         let dt = if delta_seconds.is_finite() {
             f64::from(delta_seconds.max(0.0))

@@ -1,5 +1,5 @@
 use crate::AudioState;
-use acacia_audio_clock::SendTap;
+use acacia_audio_clock::AudioSendTap;
 use acacia_audio_core::AudioRenderState;
 use acacia_audio_core::{BusId, VoiceId, clip::AudioClip};
 use acacia_audio_effects::{effects::AudioEffectConfig, effects::AudioEffectKind};
@@ -48,7 +48,7 @@ fn saw() -> ModulatorSource {
 impl Harness {
     fn new(samples: &[f32], looping: bool, effects: Vec<AudioEffectConfig>, mods: Vec<Modulator>) -> Self {
         let config = AudioMixerSettings {
-            mix_layout: Some(acacia_audio_core::SpeakerLayout::mono()),
+            mix_layout: Some(acacia_audio_core::AudioSpeakerLayout::mono()),
             sample_rate: 1000,
             buffer_size: 64,
             ..Default::default()
@@ -328,7 +328,7 @@ fn effect_modulation_clamps_large_offsets_and_rejects_invalid_targets() {
         ModulationTarget::PlaybackRate,
         ModulationTarget::SendLevel {
             bus: BusId(0),
-            tap: SendTap::PostFader,
+            tap: AudioSendTap::PostFader,
         },
     ] {
         assert!(

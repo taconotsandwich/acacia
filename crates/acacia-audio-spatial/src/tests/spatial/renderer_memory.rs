@@ -27,14 +27,14 @@ fn panning_renderer_box_is_admitted_before_allocation_and_released_on_drop() {
     memory.set_limit(None, 0).unwrap();
     let operations = measure_memory_operations(|| {
         assert!(matches!(
-            build(Spatializer::Panning, 48000, &memory),
+            build(AudioSpatializer::Panning, 48000, &memory),
             Err(AudioError::MemoryBudget { .. })
         ));
     });
     assert_eq!((operations.allocations, operations.deallocations), (0, 0));
     memory.set_limit(None, u64::MAX).unwrap();
     drop(admitted(&memory, || {
-        build(Spatializer::Panning, 48000, &memory).unwrap()
+        build(AudioSpatializer::Panning, 48000, &memory).unwrap()
     }));
     assert_eq!(memory.usage(None).reserved_bytes, 0);
 }
@@ -49,7 +49,7 @@ fn prepared_spatializers_admit_before_factory_and_transfer_renderer_ownership() 
             PreparedSpatializers::new(
                 || {
                     calls += 1;
-                    build(Spatializer::Panning, 48000, &memory)
+                    build(AudioSpatializer::Panning, 48000, &memory)
                 },
                 &memory
             ),
@@ -60,7 +60,7 @@ fn prepared_spatializers_admit_before_factory_and_transfer_renderer_ownership() 
     assert_eq!((operations.allocations, operations.deallocations), (0, 0));
     memory.set_limit(None, u64::MAX).unwrap();
     let prepared = admitted(&memory, || {
-        PreparedSpatializers::new(|| build(Spatializer::Panning, 48000, &memory), &memory).unwrap()
+        PreparedSpatializers::new(|| build(AudioSpatializer::Panning, 48000, &memory), &memory).unwrap()
     });
     let before = memory.usage(None).reserved_bytes;
     let mut renderers = None;
@@ -85,7 +85,7 @@ fn failed_spatializer_factory_releases_prepared_listener_boxes_and_admission() {
                     reason: "injected refusal",
                 });
             }
-            build(Spatializer::Panning, 48000, &memory)
+            build(AudioSpatializer::Panning, 48000, &memory)
         },
         &memory,
     );
@@ -97,12 +97,12 @@ fn failed_spatializer_factory_releases_prepared_listener_boxes_and_admission() {
 #[test]
 fn prepared_spatializers_record_their_builtin_kind_with_its_rate() {
     let memory = AudioMemory::default();
-    let mut prepared = PreparedSpatializers::new(|| build(Spatializer::Panning, 48000, &memory), &memory).unwrap();
+    let mut prepared = PreparedSpatializers::new(|| build(AudioSpatializer::Panning, 48000, &memory), &memory).unwrap();
     assert_eq!((prepared.builtin(), prepared.sample_rate()), (None, None));
-    prepared.set_builtin(Some(Spatializer::Panning), 48000);
+    prepared.set_builtin(Some(AudioSpatializer::Panning), 48000);
     assert_eq!(
         (prepared.builtin(), prepared.sample_rate()),
-        (Some(Spatializer::Panning), Some(48000))
+        (Some(AudioSpatializer::Panning), Some(48000))
     );
     prepared.set_builtin(None, 44100);
     assert_eq!((prepared.builtin(), prepared.sample_rate()), (None, None));

@@ -1,6 +1,6 @@
 use acacia_audio::{
-    AudioClip, AudioCommand, AudioEffectConfig, AudioMixer, AudioMixerSettings, AudioPlayOptions, AudioState, BusId,
-    SpeakerLayout,
+    AudioClip, AudioCommand, AudioEffectConfig, AudioMixer, AudioMixerSettings, AudioPlayOptions, AudioSpeakerLayout,
+    AudioState, BusId,
 };
 use acacia_audio_ffi::conversions::IntoFfi;
 use acacia_audio_ffi::{acacia_audio_effect_get_load_state, acacia_audio_effect_set_impulse_response};
@@ -14,10 +14,13 @@ use acacia_scripting_core::{
 
 #[test]
 fn wide_impulses_cross_the_abi_and_outlive_the_clip_handle() {
-    for source in [SpeakerLayout::surround_7_1_4(), SpeakerLayout::discrete(64).unwrap()] {
+    for source in [
+        AudioSpeakerLayout::surround_7_1_4(),
+        AudioSpeakerLayout::discrete(64).unwrap(),
+    ] {
         let layout = source.speakers().map_or_else(
             || source.clone(),
-            |speakers| SpeakerLayout::new(speakers.iter().rev().copied().collect()).unwrap(),
+            |speakers| AudioSpeakerLayout::new(speakers.iter().rev().copied().collect()).unwrap(),
         );
         let channels = layout.channels();
         for bus in [false, true] {

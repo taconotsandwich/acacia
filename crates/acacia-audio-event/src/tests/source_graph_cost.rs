@@ -1,5 +1,5 @@
+use acacia_audio_core::channels::AudioSpeakerLayout;
 use acacia_audio_core::channels::ChannelMixMatrix;
-use acacia_audio_core::channels::SpeakerLayout;
 use acacia_audio_core::clip::AudioClip;
 use acacia_audio_device::AudioState;
 use acacia_audio_device::source_graph::AudioSourceGraphDefinition;
@@ -112,7 +112,7 @@ pub(super) fn prepare((channels, voices, processors): (u16, u32, bool)) -> Workl
         )
         .unwrap();
     let config = AudioMixerSettings {
-        mix_layout: Some(SpeakerLayout::for_channels(channels).unwrap()),
+        mix_layout: Some(AudioSpeakerLayout::for_channels(channels).unwrap()),
         buffer_size: FRAMES as u32,
         physical_voices: voices,
         virtual_voices: voices,
@@ -160,7 +160,7 @@ pub(super) struct IdentityMatrix {
 }
 
 pub(super) fn identity_matrix() -> IdentityMatrix {
-    let layout = SpeakerLayout::discrete(64).unwrap();
+    let layout = AudioSpeakerLayout::discrete(64).unwrap();
     let matrix = ChannelMixMatrix::for_layouts(&layout, &layout);
     let input = vec![0.01; FRAMES * 64];
     let output = vec![0.0; input.len()];

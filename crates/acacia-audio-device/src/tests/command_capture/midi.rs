@@ -11,7 +11,7 @@ use acacia_audio_capture_api::AudioCommandCaptureOptions;
 use acacia_audio_clock::BeatClock;
 use acacia_audio_clock::ScheduledTime;
 use acacia_audio_clock::clock::deadline::ScheduledTimeInternal;
-use acacia_audio_core::channels::SpeakerLayout;
+use acacia_audio_core::channels::AudioSpeakerLayout;
 use acacia_audio_core::clip::AudioClip;
 use acacia_audio_midi::bank::MidiArticulation;
 use acacia_audio_midi::bank::MidiEnvelope;
@@ -217,7 +217,7 @@ fn midi_checkpoint_keeps_both_samplers_during_seek_and_rebinds_the_monitor() {
         let prepared = voice
             .clone()
             .rehost::<MixerHost>()
-            .prepare(&SpeakerLayout::stereo(), 48000, &mut context)
+            .prepare(&AudioSpeakerLayout::stereo(), 48000, &mut context)
             .unwrap();
         let acacia_audio_mixer::mixer::state::VoiceSampleSource::Midi(current) = &prepared.sample_source else {
             panic!()

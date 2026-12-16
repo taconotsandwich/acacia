@@ -26,7 +26,7 @@ fn full_source_table(sound_id: AssetId) -> Table {
     table.insert("Pan".to_string(), Value::Float(-0.5));
     table.insert("MinDistance".to_string(), Value::Float(2.0));
     table.insert("MaxDistance".to_string(), Value::Float(64.0));
-    table.insert("AttenuationModel".to_string(), Value::String("Custom".to_string()));
+    table.insert("AudioAttenuationMode".to_string(), Value::String("Custom".to_string()));
     table.insert("Looping".to_string(), Value::Boolean(true));
     table.insert("PlayOnStart".to_string(), Value::Boolean(true));
     table.insert("ConeEnabled".into(), Value::Boolean(true));
@@ -56,7 +56,7 @@ fn default_source_table() -> Table {
     table.insert("MinDistance".to_string(), Value::Float(1.0));
     table.insert("MaxDistance".to_string(), Value::Float(100.0));
     table.insert(
-        "AttenuationModel".to_string(),
+        "AudioAttenuationMode".to_string(),
         Value::String("InverseSquared".to_string()),
     );
     table.insert("Looping".to_string(), Value::Boolean(false));
@@ -116,7 +116,7 @@ fn assert_full_round_trip<T>(
     assert_eq!(settings.min_distance, 2.0);
     assert_eq!(settings.max_distance, 64.0);
     match &settings.attenuation_model {
-        AttenuationModel::Custom { curve } => assert!(curve.is_empty()),
+        AudioAttenuationMode::Custom { curve } => assert!(curve.is_empty()),
         model => panic!("expected Custom attenuation, got {model:?}"),
     }
     assert!(settings.looping);
@@ -158,7 +158,10 @@ where
     assert_eq!(settings.pan, 0.0);
     assert_eq!(settings.min_distance, 1.0);
     assert_eq!(settings.max_distance, 100.0);
-    assert!(matches!(settings.attenuation_model, AttenuationModel::InverseSquared));
+    assert!(matches!(
+        settings.attenuation_model,
+        AudioAttenuationMode::InverseSquared
+    ));
     assert!(!settings.looping);
     assert!(!settings.play_on_start);
 

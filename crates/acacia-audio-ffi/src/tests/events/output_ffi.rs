@@ -130,7 +130,7 @@ fn soundfield_matrices_cross_the_c_abi() {
     let expected = AmbisonicOrder(3).encoding_matrix(glam::Vec3::X).unwrap();
     assert_eq!(encoded, expected.gains());
 
-    let stereo = acacia_audio_core::SpeakerLayout::stereo();
+    let stereo = acacia_audio_core::AudioSpeakerLayout::stereo();
     let layout = IntoFfi::into_ffi(&stereo);
     let mut decoded = vec![0.0; 32];
     let mut decode = |count: u32| {

@@ -293,7 +293,7 @@ fn open_device(
     config: &SecondaryOutputConfig,
     renderer: SecondaryRenderer,
     shared: &Arc<SecondaryShared>,
-    layout: acacia_audio_core::SpeakerLayout,
+    layout: acacia_audio_core::AudioSpeakerLayout,
     memory: acacia_audio_core::AudioMemory,
 ) -> Result<(Sink, AudioOutputFormat), AudioError> {
     device::open(config, renderer, shared, layout, memory)
@@ -306,7 +306,7 @@ fn open_device(
     config: &SecondaryOutputConfig,
     _renderer: SecondaryRenderer,
     _shared: &Arc<SecondaryShared>,
-    _layout: acacia_audio_core::SpeakerLayout,
+    _layout: acacia_audio_core::AudioSpeakerLayout,
     _memory: acacia_audio_core::AudioMemory,
 ) -> Result<(Sink, AudioOutputFormat), AudioError> {
     Err(AudioError::Device(format!(

@@ -1,7 +1,7 @@
 use super::*;
 
-fn continuous(flags: ParameterFlags) -> ParameterDefinition {
-    ParameterDefinition {
+fn continuous(flags: AudioEventParameterFlags) -> AudioEventParameterInfo {
+    AudioEventParameterInfo {
         name: "Speed".into(),
         kind: ParameterKind::Continuous {
             min: 0.0,
@@ -14,7 +14,7 @@ fn continuous(flags: ParameterFlags) -> ParameterDefinition {
 
 #[test]
 fn a_velocity_parameter_glides_toward_its_target_at_its_velocity() {
-    let definition = continuous(ParameterFlags::VELOCITY);
+    let definition = continuous(AudioEventParameterFlags::VELOCITY);
     let mut value = ParameterValue::new(&definition);
     assert_eq!((value.value, value.target), (0.5, 0.5));
     value.set(&definition, 1.5).unwrap();
@@ -35,10 +35,14 @@ fn a_velocity_parameter_glides_toward_its_target_at_its_velocity() {
 
 #[test]
 fn a_plain_parameter_jumps_to_its_clamped_target() {
-    let definition = continuous(ParameterFlags::empty());
+    let definition = continuous(AudioEventParameterFlags::empty());
     let mut value = ParameterValue::new(&definition);
     value.set(&definition, 3.0).unwrap();
     assert_eq!((value.value, value.target), (2.0, 2.0));
     assert!(value.set(&definition, f32::NAN).is_err());
-    assert!(value.set(&continuous(ParameterFlags::READ_ONLY), 1.0).is_err());
+    assert!(
+        value
+            .set(&continuous(AudioEventParameterFlags::READ_ONLY), 1.0)
+            .is_err()
+    );
 }

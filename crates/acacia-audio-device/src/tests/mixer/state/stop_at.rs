@@ -96,7 +96,7 @@ fn a_stop_already_due_applies_at_once() {
 
     assert_eq!(pending_stop(&mixer), None);
     let voice = mixer.active_voices.get(&VoiceId(1)).unwrap();
-    assert_eq!(voice.state, VoiceState::Stopping);
+    assert_eq!(voice.state, AudioPlaybackState::Stopping);
     let status = monitor.read();
     assert_eq!(status.state, acacia_audio_core::AudioRenderState::Stopping);
     assert_eq!(status.dsp_sample, 256);

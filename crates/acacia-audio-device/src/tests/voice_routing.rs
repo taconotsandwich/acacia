@@ -1,6 +1,6 @@
 use crate::*;
+use acacia_audio_clock::AudioSendTap;
 use acacia_audio_clock::Fade;
-use acacia_audio_clock::SendTap;
 
 use acacia_audio_core::{AudioError, BusId, clip::AudioClip};
 use acacia_audio_effects::effects::AudioEffectConfig;
@@ -11,7 +11,7 @@ use acacia_benchmark_support::counting_alloc::{MemoryOperations, measure_memory_
 
 fn config() -> AudioMixerSettings {
     AudioMixerSettings {
-        mix_layout: Some(acacia_audio_core::SpeakerLayout::mono()),
+        mix_layout: Some(acacia_audio_core::AudioSpeakerLayout::mono()),
         sample_rate: 1_000,
         buses: vec![
             AudioBusConfig {
@@ -58,9 +58,12 @@ fn voice_sends_keep_effects_and_spatial_gain_on_both_sides_of_the_volume_fader()
     state
         .add_effect(voice, &AudioEffectConfig::Gain { gain_db: -6.0206 })
         .unwrap();
-    state.set_send(voice, BusId(9), 0.5, SendTap::PreFader).unwrap();
-    state.set_send(voice, BusId(9), 0.5, SendTap::PostFader).unwrap();
-    assert_eq!(state.send_level(dry_voice, BusId(9), SendTap::PreFader).unwrap(), 0.0);
+    state.set_send(voice, BusId(9), 0.5, AudioSendTap::PreFader).unwrap();
+    state.set_send(voice, BusId(9), 0.5, AudioSendTap::PostFader).unwrap();
+    assert_eq!(
+        state.send_level(dry_voice, BusId(9), AudioSendTap::PreFader).unwrap(),
+        0.0
+    );
     drain(&mut engine, &rx);
     let mut output = [0.0; 4];
     engine.render(&mut output, 4, 1, 1_000);
@@ -78,11 +81,11 @@ fn voice_sends_keep_effects_and_spatial_gain_on_both_sides_of_the_volume_fader()
     engine.render(&mut output, 4, 1, 1_000);
     assert_eq!(output, [0.0; 4]);
     state.resume(voice).unwrap();
-    state.remove_send(voice, BusId(9), SendTap::PreFader).unwrap();
+    state.remove_send(voice, BusId(9), AudioSendTap::PreFader).unwrap();
     drain(&mut engine, &rx);
     engine.render(&mut output, 4, 1, 1_000);
     assert_eq!(output, [0.0; 4]);
-    assert_eq!(state.send_level(voice, BusId(9), SendTap::PostFader).unwrap(), 0.5);
+    assert_eq!(state.send_level(voice, BusId(9), AudioSendTap::PostFader).unwrap(), 0.5);
 }
 
 #[test]
@@ -97,27 +100,31 @@ fn send_edits_validate_targets_capacity_and_queue_admission() {
     let mut state = AudioState::new(tx, &config);
     let voice = state.play(&clip(), &AudioPlayOptions::default()).unwrap();
     assert!(matches!(
-        state.set_send(voice, BusId(9), 0.5, SendTap::PostFader),
+        state.set_send(voice, BusId(9), 0.5, AudioSendTap::PostFader),
         Err(AudioError::CommandQueueFull)
     ));
-    assert_eq!(state.send_level(voice, BusId(9), SendTap::PostFader).unwrap(), 0.0);
+    assert_eq!(state.send_level(voice, BusId(9), AudioSendTap::PostFader).unwrap(), 0.0);
     rx.recv().unwrap();
     for bus in 100..108 {
-        state.set_send(voice, BusId(bus), 0.25, SendTap::PreFader).unwrap();
+        state.set_send(voice, BusId(bus), 0.25, AudioSendTap::PreFader).unwrap();
         rx.recv().unwrap();
     }
-    assert!(state.set_send(voice, BusId(108), 1.0, SendTap::PreFader).is_err());
-    assert!(state.set_send(voice, BusId(999), 1.0, SendTap::PreFader).is_err());
-    assert!(state.set_send(voice, BusId(100), f32::NAN, SendTap::PreFader).is_err());
-    assert!(state.set_send(voice, BusId(100), -1.0, SendTap::PreFader).is_err());
+    assert!(state.set_send(voice, BusId(108), 1.0, AudioSendTap::PreFader).is_err());
+    assert!(state.set_send(voice, BusId(999), 1.0, AudioSendTap::PreFader).is_err());
+    assert!(
+        state
+            .set_send(voice, BusId(100), f32::NAN, AudioSendTap::PreFader)
+            .is_err()
+    );
+    assert!(state.set_send(voice, BusId(100), -1.0, AudioSendTap::PreFader).is_err());
     assert!(rx.is_empty());
-    state.remove_send(voice, BusId(100), SendTap::PreFader).unwrap();
+    state.remove_send(voice, BusId(100), AudioSendTap::PreFader).unwrap();
     assert!(matches!(
-        state.set_send(voice, BusId(108), 1.0, SendTap::PreFader),
+        state.set_send(voice, BusId(108), 1.0, AudioSendTap::PreFader),
         Err(AudioError::CommandQueueFull)
     ));
     rx.recv().unwrap();
-    state.set_send(voice, BusId(108), 1.0, SendTap::PreFader).unwrap();
+    state.set_send(voice, BusId(108), 1.0, AudioSendTap::PreFader).unwrap();
 }
 
 #[test]
@@ -136,7 +143,7 @@ fn routing_and_rendering_voice_sends_are_allocation_free() {
         )
         .unwrap();
     drain(&mut engine, &rx);
-    state.set_send(voice, BusId(9), 0.5, SendTap::PreFader).unwrap();
+    state.set_send(voice, BusId(9), 0.5, AudioSendTap::PreFader).unwrap();
     let command = rx.recv().unwrap();
     let mut output = [0.0; 512];
     let operations = measure_memory_operations(|| {

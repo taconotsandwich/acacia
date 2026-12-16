@@ -23,7 +23,7 @@ impl AudioEvents {
         mut resolve_snapshot: impl FnMut(
             &str,
         )
-            -> Result<Handle<acacia_audio_mixer::event::snapshot::SnapshotData>, AudioError>,
+            -> Result<Handle<acacia_audio_mixer::event::snapshot::AudioSnapshot>, AudioError>,
     ) {
         let banks = audio.banks().clone();
         let mut resolve_clip = |path: &str| banks.resolve(path).unwrap_or_else(|| resolve_clip(path));

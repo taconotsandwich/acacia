@@ -7,14 +7,14 @@ use acacia_audio_voice::voice::modulation::control::ModulatorActionInternal;
 use acacia_audio_voice::voice::modulation::control::ModulatorHandleInternal;
 use acacia_audio_voice::voice::modulation::control::{ModulatorSlot, invalid_handle, validate_slot};
 use acacia_audio_voice::{
-    voice::modulation::Modulator, voice::modulation::ModulatorAction, voice::modulation::ModulatorHandle,
+    voice::modulation::AudioModulation, voice::modulation::Modulator, voice::modulation::ModulatorAction,
     voice::modulation::ModulatorOwner,
 };
 
 impl AudioEvents {
     /// Find an event's desired modulator. Changes reach every live voice
     /// during event updates; a full command queue is retried on the next update.
-    pub fn modulator_handle(&self, event: AudioEventId, slot: usize) -> Result<Option<ModulatorHandle>, AudioError> {
+    pub fn modulator_handle(&self, event: AudioEventId, slot: usize) -> Result<Option<AudioModulation>, AudioError> {
         validate_slot(slot)?;
         let instance = self
             .instance(event)
@@ -23,7 +23,7 @@ impl AudioEvents {
         Ok(instance.modulators[slot].map(|value| value.handle(ModulatorOwner::Event(event), slot)))
     }
 
-    pub fn modulator(&self, handle: ModulatorHandle) -> Result<Modulator, AudioError> {
+    pub fn modulator(&self, handle: AudioModulation) -> Result<Modulator, AudioError> {
         let ModulatorOwner::Event(event) = handle.owner else {
             return Err(invalid_handle());
         };
@@ -35,7 +35,7 @@ impl AudioEvents {
         handle.resolve(instance.modulators[handle.slot])
     }
 
-    pub fn remove_modulator(&mut self, handle: ModulatorHandle) -> Result<(), AudioError> {
+    pub fn remove_modulator(&mut self, handle: AudioModulation) -> Result<(), AudioError> {
         self.modulator(handle)?;
         let ModulatorOwner::Event(event) = handle.owner else {
             return Err(invalid_handle());
@@ -46,17 +46,17 @@ impl AudioEvents {
     /// Restart this slot on current voices, preserving source transport and the
     /// handle. Future voices start their configured definition normally. Event
     /// updates retry delivery under queue pressure and preserve control order.
-    pub fn restart_modulator(&mut self, handle: ModulatorHandle) -> Result<(), AudioError> {
+    pub fn restart_modulator(&mut self, handle: AudioModulation) -> Result<(), AudioError> {
         self.control_modulator(handle, ModulatorAction::Restart { release: false })
     }
 
     /// Release this AHDSR slot on current voices. Unlike event key-off, this
     /// leaves source loops and future voices alone. Other source kinds reject it.
-    pub fn release_modulator(&mut self, handle: ModulatorHandle) -> Result<(), AudioError> {
+    pub fn release_modulator(&mut self, handle: AudioModulation) -> Result<(), AudioError> {
         self.control_modulator(handle, ModulatorAction::Release)
     }
 
-    fn control_modulator(&mut self, handle: ModulatorHandle, action: ModulatorAction) -> Result<(), AudioError> {
+    fn control_modulator(&mut self, handle: AudioModulation, action: ModulatorAction) -> Result<(), AudioError> {
         action.validate(self.modulator(handle)?)?;
         let ModulatorOwner::Event(event) = handle.owner else {
             return Err(invalid_handle());
@@ -75,7 +75,7 @@ impl AudioEvents {
         event: AudioEventId,
         slot: usize,
         modulator: Option<Modulator>,
-    ) -> Result<Option<ModulatorHandle>, AudioError> {
+    ) -> Result<Option<AudioModulation>, AudioError> {
         validate_slot(slot)?;
         if let Some(modulator) = modulator {
             modulator.validate()?;

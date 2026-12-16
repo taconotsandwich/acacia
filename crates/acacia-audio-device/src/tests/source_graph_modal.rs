@@ -2,7 +2,7 @@
 //! retrigger, a velocity, the playback rate and the tail do to them.
 
 use crate::{AudioState, source_graph::AudioSourceGraphDefinition, source_graph::SourceGraphNodeKind};
-use acacia_audio_core::{AudioMemory, channels::SpeakerLayout};
+use acacia_audio_core::{AudioMemory, channels::AudioSpeakerLayout};
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings, state::options::AudioPlayOptions};
 use acacia_audio_source_graph::{AudioSourceGraph, GraphPin, GraphSignal, GraphValue, SourceGraphOptions};
@@ -254,7 +254,7 @@ fn every_material_rings_at_the_modes_it_promises() {
 
 fn engine() -> (AudioState, MixerEngine, crossbeam_channel::Receiver<AudioCommand>) {
     let config = AudioMixerSettings {
-        mix_layout: Some(SpeakerLayout::for_channels(1).unwrap()),
+        mix_layout: Some(AudioSpeakerLayout::for_channels(1).unwrap()),
         buffer_size: 1024,
         ..Default::default()
     };

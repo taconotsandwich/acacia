@@ -1,12 +1,12 @@
 use super::{ActiveVoice, MixerEngine, RenderScratch};
 use acacia_audio_capture_api::FadeState;
 use acacia_audio_clock::FadeInternal;
-use acacia_audio_clock::{Fade, FadeShape, SendTap};
+use acacia_audio_clock::{AudioSendTap, Fade, FadeShape};
 use acacia_audio_spatial::ListenerSet;
 use acacia_audio_spatial::MAX_REVERB_BUSES;
 use acacia_audio_spatial::ZoneMix;
 use acacia_audio_voice::voice::routing::{MAX_VOICE_SENDS, VoiceSend};
-use acacia_audio_voice::voice::source::VoiceState;
+use acacia_audio_voice::voice::source::AudioPlaybackState;
 
 pub(crate) const MAX_ROUTE_SENDS: usize = MAX_VOICE_SENDS + MAX_REVERB_BUSES;
 
@@ -52,7 +52,7 @@ impl MixerEngine {
         let mix = self.reverb_sends.mix(&self.listeners);
         let compensation_budget = self.compensation.as_ref().map_or(0, |comp| comp.active_budget_frames());
         for voice in self.active_voices.slots_mut().iter_mut().flatten() {
-            if voice.state == VoiceState::Paused || self.graph.paused(voice.bus) {
+            if voice.state == AudioPlaybackState::Paused || self.graph.paused(voice.bus) {
                 continue;
             }
             voice.prepare_reverb(&mix, &self.listeners, sample_rate, frames, compensation_budget);
@@ -150,7 +150,7 @@ impl ActiveVoice {
             self.reverb.sends[index] = active_bus.map(|bus| VoiceSend {
                 bus,
                 level: fade.current.max(fade.target),
-                tap: SendTap::PostFader,
+                tap: AudioSendTap::PostFader,
             });
         }
     }

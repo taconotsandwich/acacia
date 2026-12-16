@@ -14,7 +14,7 @@ fn stereo(h: &mut Harness<DeviceHost>) -> [f32; 8] {
 
 #[test]
 fn foreign_effects_use_snapshots_bypass_and_deferred_reclamation() {
-    let (mut h, _audio) = harness(SpeakerLayout::stereo());
+    let (mut h, _audio) = harness(AudioSpeakerLayout::stereo());
     let baseline = stereo(&mut h);
     assert!(baseline.iter().any(|sample| *sample != 0.0));
     for _ in 0..16 {
@@ -68,7 +68,7 @@ fn foreign_effects_use_snapshots_bypass_and_deferred_reclamation() {
 
 #[test]
 fn native_creation_errors_do_not_install_bus_or_voice_slots() {
-    let (mut h, mut audio) = harness(SpeakerLayout::stereo());
+    let (mut h, mut audio) = harness(AudioSpeakerLayout::stereo());
     let counts = Arc::new(fixture::Counters::default());
     let factory = fixture::factory(&counts, |name, descriptor| {
         // SAFETY: the shared fixture owns valid SDK descriptors and callbacks.

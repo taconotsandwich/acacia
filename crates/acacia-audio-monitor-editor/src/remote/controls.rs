@@ -4,7 +4,7 @@
 
 use acacia_audio::{
     AudioEffect, AudioEffectParameterShape, AudioEffectParameterValue, AudioEventId, AudioInspection, AudioLiveEdit,
-    BusId, Fade, HdrConfig, SendTap, VcaId, VoiceId,
+    AudioSendTap, BusId, Fade, HdrConfig, VcaId, VoiceId,
 };
 use acacia_audio_mixer::config::db_to_linear;
 
@@ -37,7 +37,7 @@ enum What {
     Send {
         source: BusId,
         target: BusId,
-        tap: SendTap,
+        tap: AudioSendTap,
     },
     Effect {
         handle: AudioEffect,

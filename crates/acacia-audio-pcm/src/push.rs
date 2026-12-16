@@ -1,5 +1,5 @@
 use crate::AudioPcmFormat;
-use acacia_audio_capture_api::StreamingVoiceCursor;
+use acacia_audio_capture_api::AudioStreamCursor;
 use acacia_audio_clock::Fade;
 use acacia_audio_core::{AudioError, AudioRenderState, BusId, ConcurrencyOptions, VoiceId};
 use acacia_audio_spatial::AmbisonicOptions;
@@ -71,7 +71,7 @@ pub struct AudioPcmStreamStatus {
     pub writable_frames: usize,
     pub underrun_frames: u64,
     pub generation: u64,
-    pub cursor: Option<StreamingVoiceCursor>,
+    pub cursor: Option<AudioStreamCursor>,
     pub finished: bool,
     pub voice_finished: bool,
 }
@@ -128,7 +128,7 @@ pub trait AudioPcmStreamBackend: std::fmt::Debug + Send {
 
     fn generation(&self) -> u64;
 
-    fn cursor(&self) -> Option<StreamingVoiceCursor>;
+    fn cursor(&self) -> Option<AudioStreamCursor>;
 
     fn completion(&self) -> AudioPcmStreamCompletion;
 

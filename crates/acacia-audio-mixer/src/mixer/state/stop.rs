@@ -26,7 +26,7 @@ impl ActiveVoice {
             pending.started = true;
         }
         self.fade = FadeState::new_transition(self.fade.current, 0.0, duration, shape);
-        self.state = VoiceState::Stopping;
+        self.state = AudioPlaybackState::Stopping;
         self.report(AudioRenderState::Stopping, sample);
     }
 }

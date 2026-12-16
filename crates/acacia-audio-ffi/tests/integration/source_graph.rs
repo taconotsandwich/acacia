@@ -104,7 +104,7 @@ fn source_graph_ffi_accepts_streamed_assets_and_retriggers_without_source_files(
     use acacia_loader::{Handle, UntypedHandle};
     use acacia_scripting_core::assets::alloc_asset_handle;
     let config = acacia_audio::AudioMixerSettings {
-        mix_layout: Some(acacia_audio::SpeakerLayout::mono()),
+        mix_layout: Some(acacia_audio::AudioSpeakerLayout::mono()),
         command_queue_capacity: 16,
         ..Default::default()
     };
@@ -260,7 +260,7 @@ fn graph_program_ffi_owns_assets_and_checks_control_types_and_capacity() {
         .output("audio", GraphPin::new(4, "audio"));
     let bytes = definition.to_runtime_bytes().unwrap();
     let config = acacia_audio::AudioMixerSettings {
-        mix_layout: Some(acacia_audio::SpeakerLayout::mono()),
+        mix_layout: Some(acacia_audio::AudioSpeakerLayout::mono()),
         command_queue_capacity: 8,
         ..Default::default()
     };

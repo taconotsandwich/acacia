@@ -9,7 +9,7 @@ use acacia_audio_voice::stream::diagnostics::AudioDiagnosticsInternal;
 pub(super) fn build(
     config: cpal::StreamConfig,
     consumer: Arc<DeviceConsumer>,
-    layout: &acacia_audio_core::SpeakerLayout,
+    layout: &acacia_audio_core::AudioSpeakerLayout,
     port: u64,
     epoch: u64,
     failure: Arc<DeviceFailure>,

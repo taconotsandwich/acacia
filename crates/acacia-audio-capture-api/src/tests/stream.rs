@@ -11,7 +11,7 @@ fn stream(channels: u16) -> RecordedStream {
         channels,
         capacity_frames: 4096,
         decoded_capacity_frames: 8192,
-        claimed_cursor: Some(StreamingVoiceCursor {
+        claimed_cursor: Some(AudioStreamCursor {
             generation: (1 << 62) - 1,
             consumed_frames: 10,
         }),
@@ -166,7 +166,7 @@ fn recorded_stream_formats_validate_their_ranges() {
             ..largest
         },
         RecordedStream {
-            claimed_cursor: Some(StreamingVoiceCursor {
+            claimed_cursor: Some(AudioStreamCursor {
                 generation: 1 << 62,
                 consumed_frames: 0,
             }),

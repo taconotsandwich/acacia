@@ -5,8 +5,8 @@ use acacia_audio_event_model::AudioEvent;
 use acacia_audio_event_model::Instrument;
 use acacia_audio_mixer::event::automation::Automation;
 use acacia_audio_mixer::event::automation::AutomationTarget;
-use acacia_audio_mixer::event::parameter::ParameterDefinition;
-use acacia_audio_mixer::event::parameter::ParameterFlags;
+use acacia_audio_mixer::event::parameter::AudioEventParameterFlags;
+use acacia_audio_mixer::event::parameter::AudioEventParameterInfo;
 use acacia_audio_mixer::event::parameter::ParameterKind;
 use acacia_audio_voice::voice::modulation::LfoWaveform;
 use acacia_audio_voice::voice::modulation::Modulator;
@@ -119,7 +119,7 @@ fn event_modulators_roundtrip_and_reject_invalid_definitions() {
         gain(0.5),
         Modulator::send(
             acacia_audio_core::BusId(42),
-            acacia_audio_clock::SendTap::PreFader,
+            acacia_audio_clock::AudioSendTap::PreFader,
             gain(0.25).source,
         ),
         Modulator::playback_rate(envelope(0.01, 0.2).source),
@@ -137,7 +137,7 @@ fn event_modulators_roundtrip_and_reject_invalid_definitions() {
     definition.sends = vec![acacia_audio_voice::voice::routing::VoiceSend {
         bus: acacia_audio_core::BusId(42),
         level: 0.5,
-        tap: acacia_audio_clock::SendTap::PreFader,
+        tap: acacia_audio_clock::AudioSendTap::PreFader,
     }];
     let decoded: AudioEvent = toml::from_str(&toml::to_string(&definition).unwrap()).unwrap();
     assert_eq!(decoded, definition);
@@ -155,14 +155,14 @@ fn authored_modulation_starts_atomically_and_multiplies_parameter_automation() {
     let mut h = Harness::new(1);
     h.clip("tone", 48_000);
     let mut definition = event(vec![gain(0.5)]);
-    definition.parameters.push(ParameterDefinition {
+    definition.parameters.push(AudioEventParameterInfo {
         name: "gain".into(),
         kind: ParameterKind::Continuous {
             min: 0.0,
             max: 1.0,
             default: 1.0,
         },
-        flags: ParameterFlags::empty(),
+        flags: AudioEventParameterFlags::empty(),
     });
     definition
         .automation

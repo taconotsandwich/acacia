@@ -2,7 +2,7 @@ use super::*;
 use acacia_audio_core::BusId;
 use acacia_audio_effects::effects::AudioEffectConfig;
 use acacia_audio_mixer::event::snapshot::ActiveSnapshot;
-use acacia_audio_mixer::event::snapshot::SnapshotData;
+use acacia_audio_mixer::event::snapshot::AudioSnapshot;
 use acacia_audio_mixer::event::snapshot::blend;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
@@ -10,8 +10,8 @@ use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 const FADE_SECONDS: f32 = 1.0;
 const FADE_FRAMES: u64 = 48_000;
 
-fn snapshot(name: &str, priority: u8, db: f32) -> SnapshotData {
-    SnapshotData {
+fn snapshot(name: &str, priority: u8, db: f32) -> AudioSnapshot {
+    AudioSnapshot {
         name: name.into(),
         priority,
         bus_volumes: vec![("Master".into(), db)],
@@ -21,7 +21,7 @@ fn snapshot(name: &str, priority: u8, db: f32) -> SnapshotData {
     }
 }
 
-fn activate(h: &mut Harness, data: &SnapshotData, fade: Fade) {
+fn activate(h: &mut Harness, data: &AudioSnapshot, fade: Fade) {
     h.mixer.register_snapshot(data).unwrap();
     h.mixer.activate_snapshot(&data.name, fade).unwrap();
 }
@@ -51,7 +51,7 @@ pub(super) fn largest_step(h: &mut Harness, samples: impl Iterator<Item = u64>) 
 }
 
 /// Moves between two activations the way a state change does, over one fade.
-fn crossfade(h: &mut Harness, from: &SnapshotData, to: &SnapshotData) {
+fn crossfade(h: &mut Harness, from: &AudioSnapshot, to: &AudioSnapshot) {
     activate(h, from, Fade::NONE);
     activate(h, to, Fade::linear(FADE_SECONDS));
     h.mixer
@@ -137,8 +137,8 @@ fn rendered_pcm_follows_the_crossfade_and_keeps_an_equal_level() {
 }
 
 /// Sets the gain of one of two gain effects on the master bus.
-fn effect_snapshot(name: &str, priority: u8, slot: u8, value: f32) -> SnapshotData {
-    SnapshotData {
+fn effect_snapshot(name: &str, priority: u8, slot: u8, value: f32) -> AudioSnapshot {
+    AudioSnapshot {
         name: name.into(),
         priority,
         bus_volumes: Vec::new(),

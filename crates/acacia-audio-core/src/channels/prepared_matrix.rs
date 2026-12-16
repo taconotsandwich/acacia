@@ -2,7 +2,7 @@ use crate::channels::matrix::ChannelMixMatrixInternal;
 use crate::memory::AudioMemoryInternal;
 use std::{ops::Deref, sync::Arc};
 
-use crate::{AudioError, AudioMemory, AudioMemoryCategory, ChannelMixMatrix, SpeakerLayout};
+use crate::{AudioError, AudioMemory, AudioMemoryCategory, AudioSpeakerLayout, ChannelMixMatrix};
 
 #[derive(Debug)]
 struct Shared {
@@ -24,8 +24,8 @@ impl PreparedMixMatrix {
     }
 
     pub fn for_layouts(
-        input: &SpeakerLayout,
-        output: &SpeakerLayout,
+        input: &AudioSpeakerLayout,
+        output: &AudioSpeakerLayout,
         memory: &AudioMemory,
     ) -> Result<Self, AudioError> {
         Self::build(input.channels() * output.channels() * size_of::<f32>(), memory, || {

@@ -16,7 +16,7 @@ fn playing_output(
         sample_rate: 22_050,
         buffer_size: requested_frames,
         physical_voices: 2,
-        mix_layout: Some(acacia_audio_core::SpeakerLayout::mono()),
+        mix_layout: Some(acacia_audio_core::AudioSpeakerLayout::mono()),
         ..Default::default()
     };
     let control = AudioRuntimeControl::new(Default::default());

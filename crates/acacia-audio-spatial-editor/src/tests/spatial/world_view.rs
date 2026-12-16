@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use acacia_audio::{AudioSource2D, AudioSource3D, AudioSourceSettings, DirectionalCone};
+use acacia_audio::{AudioCone, AudioSource2D, AudioSource3D, AudioSourceSettings};
 use acacia_binary::{Table, Value};
 use acacia_core::Entity;
 use acacia_ecs::{World, WorldTransform2D, WorldTransform3D};
@@ -89,7 +89,7 @@ fn settings(cone: bool) -> AudioSourceSettings {
     AudioSourceSettings {
         min_distance: 2.0,
         max_distance: 10.0,
-        cone: cone.then_some(DirectionalCone {
+        cone: cone.then_some(AudioCone {
             inner_angle: 60.0,
             outer_angle: 120.0,
             ..Default::default()

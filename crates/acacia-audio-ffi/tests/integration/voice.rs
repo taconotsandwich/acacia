@@ -1,7 +1,9 @@
 //! Voice control: the commands each entry point sends and the sentinels the
 //! getters return when the voice is gone.
 
-use acacia_audio::{AttenuationModel, AudioCommand, AudioState, BusId, Fade, VirtualVoice, VoiceId, VoiceState};
+use acacia_audio::{
+    AudioAttenuationMode, AudioCommand, AudioPlaybackState, AudioState, BusId, Fade, VirtualVoice, VoiceId,
+};
 use acacia_audio_ffi::{
     acacia_audio_voice_get_playback_rate, acacia_audio_voice_get_volume, acacia_audio_voice_is_finished,
     acacia_audio_voice_pause, acacia_audio_voice_resume, acacia_audio_voice_set_playback_rate,
@@ -27,11 +29,11 @@ fn virtual_voice(volume: f32, playback_rate: f32) -> VirtualVoice {
         min_distance: 1.0,
         max_distance: 100.0,
         attenuation_model: acacia_audio::PreparedAttenuation::copy(
-            &AttenuationModel::Linear,
+            &AudioAttenuationMode::Linear,
             &acacia_audio::AudioMemory::default(),
         )
         .unwrap(),
-        state: VoiceState::Playing,
+        state: AudioPlaybackState::Playing,
         bus: BusId(1),
         playback_position: 0,
     }

@@ -3,7 +3,7 @@ use acacia_audio_clock::Fade;
 use acacia_audio_effects::{
     effects::AudioEffectParameterInfo, effects::AudioEffectParameterValue, effects::AudioEffectProcessor,
 };
-use acacia_audio_mixer::event::snapshot::SnapshotData;
+use acacia_audio_mixer::event::snapshot::AudioSnapshot;
 use acacia_audio_voice::voice::preset::AudioPreset;
 
 #[test]
@@ -12,7 +12,7 @@ fn effect_clock_cancellation_and_replacement_preserve_snapshot_restoration() {
         let mut h = Harness::gain(true);
         let handle = h.schedule(0, &[point(0, -3.0)]).unwrap();
         h.mixer
-            .register_snapshot(&SnapshotData {
+            .register_snapshot(&AudioSnapshot {
                 name: "quiet".into(),
                 priority: 1,
                 bus_volumes: vec![],

@@ -4,9 +4,9 @@ use crate::AudioMixer;
 use crate::command_capture::AudioCommandReplay;
 use acacia_audio_capture_api::AudioCheckpointStatus;
 use acacia_audio_capture_api::AudioCommandCaptureOptions;
-use acacia_audio_clock::SendTap;
+use acacia_audio_clock::AudioSendTap;
 use acacia_audio_core::RenderLimits;
-use acacia_audio_core::channels::SpeakerLayout;
+use acacia_audio_core::channels::AudioSpeakerLayout;
 use acacia_audio_effects::effects::AudioEffectConfig;
 use acacia_audio_mixer::config::AudioBusConfig;
 use acacia_audio_mixer::config::AudioMixerSettings;
@@ -50,7 +50,9 @@ fn command_capture_checkpoint_preserves_live_compensation_lines_and_route_change
         let mut run = Run::configured(config.clone());
         let mut mixer = AudioMixer::new(run.audio.mixer_parts(), &config).unwrap();
         mixer.set_latency_compensation(73).unwrap();
-        mixer.set_send(BusId(41), BusId(9), 0.31, SendTap::PostFader).unwrap();
+        mixer
+            .set_send(BusId(41), BusId(9), 0.31, AudioSendTap::PostFader)
+            .unwrap();
         let voice = run
             .audio
             .play(
@@ -73,7 +75,9 @@ fn command_capture_checkpoint_preserves_live_compensation_lines_and_route_change
                 },
             )
             .unwrap();
-        run.audio.set_send(voice, BusId(9), 0.29, SendTap::PreFader).unwrap();
+        run.audio
+            .set_send(voice, BusId(9), 0.29, AudioSendTap::PreFader)
+            .unwrap();
         run.audio
             .play(
                 &clip(),
@@ -90,10 +94,12 @@ fn command_capture_checkpoint_preserves_live_compensation_lines_and_route_change
         run.samples.clear();
         run.render(117);
         run.audio.seek(voice, 0.003).unwrap();
-        run.audio.remove_send(voice, BusId(9), SendTap::PreFader).unwrap();
+        run.audio.remove_send(voice, BusId(9), AudioSendTap::PreFader).unwrap();
         run.render(113);
-        mixer.remove_send(BusId(41), BusId(9), SendTap::PostFader).unwrap();
-        mixer.set_send(BusId(41), BusId(9), 0.41, SendTap::PreFader).unwrap();
+        mixer.remove_send(BusId(41), BusId(9), AudioSendTap::PostFader).unwrap();
+        mixer
+            .set_send(BusId(41), BusId(9), 0.41, AudioSendTap::PreFader)
+            .unwrap();
         run.render(29);
         run.audio.stop(voice, Fade::linear(0.0007)).unwrap();
         run.render(211);
@@ -126,9 +132,9 @@ fn command_capture_checkpoint_preserves_inactive_compensation_states_and_recover
         let mut run = Run::configured(config.clone());
         let mut mixer = AudioMixer::new(run.audio.mixer_parts(), &config).unwrap();
         let format = if state == LatencyCompensationState::FormatMismatch {
-            SpeakerLayout::mono()
+            AudioSpeakerLayout::mono()
         } else {
-            SpeakerLayout::stereo()
+            AudioSpeakerLayout::stereo()
         };
         let frames = if state == LatencyCompensationState::BudgetExceeded {
             2

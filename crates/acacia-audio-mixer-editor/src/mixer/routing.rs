@@ -2,7 +2,7 @@
 //! taps, its sidechain, and its VCA. Each is checked whole against the rules
 //! of the mixer before the first edit reaches the file.
 
-use acacia_audio::{AudioMixerSettings, SendTap};
+use acacia_audio::{AudioMixerSettings, AudioSendTap};
 use acacia_audio_mixer::event::automation::MASTER_BUS;
 use acacia_audio_mixer::{
     config::AudioBusConfig, config::AudioRetiredBusConfig, config::AudioSendConfig, config::AudioSidechainConfig,
@@ -22,7 +22,7 @@ pub struct SendChoice {
     pub source: String,
     pub target: String,
     pub level: f32,
-    pub tap: SendTap,
+    pub tap: AudioSendTap,
 }
 
 impl SendChoice {
@@ -37,10 +37,10 @@ impl SendChoice {
 }
 
 /// A send's tap from its text. Blank is the runtime's default.
-pub fn parse_tap(text: &str) -> Result<SendTap, MixerPlanError> {
+pub fn parse_tap(text: &str) -> Result<AudioSendTap, MixerPlanError> {
     match text.trim() {
-        "" | "PostFader" => Ok(SendTap::PostFader),
-        "PreFader" => Ok(SendTap::PreFader),
+        "" | "PostFader" => Ok(AudioSendTap::PostFader),
+        "PreFader" => Ok(AudioSendTap::PreFader),
         other => Err(MixerPlanError::InvalidSendTap {
             value: other.to_owned(),
         }),
@@ -113,10 +113,10 @@ fn send_at(config: &AudioMixerSettings, index: usize) -> Result<&AudioSendConfig
     config.sends.get(index).ok_or(MixerPlanError::MissingSend { index })
 }
 
-fn tap_text(tap: SendTap) -> &'static str {
+fn tap_text(tap: AudioSendTap) -> &'static str {
     match tap {
-        SendTap::PreFader => "PreFader",
-        SendTap::PostFader => "PostFader",
+        AudioSendTap::PreFader => "PreFader",
+        AudioSendTap::PostFader => "PostFader",
     }
 }
 

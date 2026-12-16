@@ -7,8 +7,8 @@ use acacia_audio_mixer::event::automation::Automation;
 use acacia_audio_mixer::event::bus_bindings::AudioBusBindings;
 use acacia_audio_mixer::event::bus_meters::AudioBusMeter;
 use acacia_audio_mixer::event::bus_meters::AudioBusMeterInspection;
-use acacia_audio_mixer::event::parameter::ParameterDefinition;
-use acacia_audio_mixer::event::parameter::ParameterFlags;
+use acacia_audio_mixer::event::parameter::AudioEventParameterFlags;
+use acacia_audio_mixer::event::parameter::AudioEventParameterInfo;
 use acacia_audio_mixer::event::parameter::ParameterKind;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
 
@@ -35,8 +35,8 @@ const RMS: EnvelopeOptions = EnvelopeOptions {
     mode: EnvelopeMode::Rms,
 };
 
-fn loudness(flags: ParameterFlags) -> ParameterDefinition {
-    ParameterDefinition {
+fn loudness(flags: AudioEventParameterFlags) -> AudioEventParameterInfo {
+    AudioEventParameterInfo {
         name: "loudness".into(),
         kind: ParameterKind::Continuous {
             min: -100.0,
@@ -57,7 +57,7 @@ fn meter(bus: &str, envelope: EnvelopeOptions) -> AudioBusMeter {
 
 fn metered(bus: &str, envelope: EnvelopeOptions) -> AudioBusBindings {
     AudioBusBindings {
-        parameters: vec![loudness(ParameterFlags::GLOBAL)],
+        parameters: vec![loudness(AudioEventParameterFlags::GLOBAL)],
         meters: vec![meter(bus, envelope)],
         ..Default::default()
     }
@@ -181,13 +181,13 @@ fn silence_reads_the_bottom_of_the_range() {
     let mut h = Harness::new();
     h.events
         .set_audio_bus_bindings(AudioBusBindings {
-            parameters: vec![ParameterDefinition {
+            parameters: vec![AudioEventParameterInfo {
                 kind: ParameterKind::Continuous {
                     min: -60.0,
                     max: 0.0,
                     default: 0.0,
                 },
-                ..loudness(ParameterFlags::GLOBAL)
+                ..loudness(AudioEventParameterFlags::GLOBAL)
             }],
             meters: vec![meter("SFX", EnvelopeOptions::default())],
             ..Default::default()
@@ -278,19 +278,19 @@ fn a_stopped_envelope_restarts() {
 
 #[test]
 fn bad_meters_are_rejected_by_name() {
-    let labeled = ParameterDefinition {
+    let labeled = AudioEventParameterInfo {
         name: "labeled".into(),
         kind: ParameterKind::Labeled {
             labels: vec!["a".into()],
             default: 0,
         },
-        flags: ParameterFlags::GLOBAL,
+        flags: AudioEventParameterFlags::GLOBAL,
     };
-    let second = ParameterDefinition {
+    let second = AudioEventParameterInfo {
         name: "second".into(),
-        ..loudness(ParameterFlags::GLOBAL)
+        ..loudness(AudioEventParameterFlags::GLOBAL)
     };
-    let parameters = vec![loudness(ParameterFlags::GLOBAL), labeled, second];
+    let parameters = vec![loudness(AudioEventParameterFlags::GLOBAL), labeled, second];
     let named = |bus: &str, parameter: &str| AudioBusMeter {
         parameter: parameter.into(),
         ..meter(bus, EnvelopeOptions::default())
@@ -330,7 +330,7 @@ fn bad_meters_are_rejected_by_name() {
     let error = h
         .events
         .set_audio_bus_bindings(AudioBusBindings {
-            parameters: vec![loudness(ParameterFlags::OWNER)],
+            parameters: vec![loudness(AudioEventParameterFlags::OWNER)],
             meters: vec![meter("SFX", EnvelopeOptions::default())],
             ..Default::default()
         })
@@ -388,7 +388,9 @@ fn a_read_only_parameter_takes_the_meter_and_still_refuses_the_game() {
     play(&mut h, &constant_audio(48_000), "SFX");
     h.events
         .set_audio_bus_bindings(AudioBusBindings {
-            parameters: vec![loudness(ParameterFlags::GLOBAL | ParameterFlags::READ_ONLY)],
+            parameters: vec![loudness(
+                AudioEventParameterFlags::GLOBAL | AudioEventParameterFlags::READ_ONLY,
+            )],
             ..metered("SFX", PEAK)
         })
         .unwrap();
@@ -405,7 +407,9 @@ fn a_velocity_parameter_moves_at_its_velocity() {
     play(&mut h, &constant_audio(48_000), "SFX");
     h.events
         .set_audio_bus_bindings(AudioBusBindings {
-            parameters: vec![loudness(ParameterFlags::GLOBAL | ParameterFlags::VELOCITY)],
+            parameters: vec![loudness(
+                AudioEventParameterFlags::GLOBAL | AudioEventParameterFlags::VELOCITY,
+            )],
             ..metered("SFX", PEAK)
         })
         .unwrap();

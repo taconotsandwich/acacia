@@ -12,7 +12,7 @@ use acacia_loader::{AssetLoader, AssetLoaderPlugin, AssetServer, LoadContext};
 use crate::AudioPlugin;
 use acacia_audio_clock::Fade;
 use acacia_audio_event_model::{schema::AudioConversionSettings, schema::AudioStateEntry};
-use acacia_audio_spatial::spatial::occlusion::OcclusionParams;
+use acacia_audio_spatial::spatial::occlusion::AudioOcclusion;
 
 fn state_group() -> AudioStateGroup {
     AudioStateGroup {
@@ -30,7 +30,7 @@ fn state_group() -> AudioStateGroup {
 fn material() -> AudioSurfaceMaterial {
     AudioSurfaceMaterial {
         name: "brick".into(),
-        transmission: OcclusionParams::default(),
+        transmission: AudioOcclusion::default(),
         absorption: [0.1, 0.2, 0.3],
     }
 }

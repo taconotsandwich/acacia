@@ -1,6 +1,6 @@
 use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_core::{
-    AudioClip, AudioClipData, AudioError, AudioMemory, AudioMemoryCategory, RenderLimits, SpeakerLayout,
+    AudioClip, AudioClipData, AudioError, AudioMemory, AudioMemoryCategory, AudioSpeakerLayout, RenderLimits,
 };
 
 use super::{AudioEffectConfig, AudioEffectProcessor};
@@ -13,7 +13,7 @@ pub fn prepare_impulse_response<T>(
     clip: &AudioClip,
     limits: RenderLimits,
     rate: u32,
-    layout: &SpeakerLayout,
+    layout: &AudioSpeakerLayout,
     memory: &AudioMemory,
     finish: impl FnOnce(Box<dyn AudioEffectProcessor>, &[f32], usize) -> Result<T, AudioError>,
 ) -> Result<T, AudioError> {

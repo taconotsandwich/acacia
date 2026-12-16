@@ -1,8 +1,8 @@
 use crate::*;
 #[cfg(feature = "dimension-3d")]
-use acacia_audio_clock::SendTap;
+use acacia_audio_clock::AudioSendTap;
 
-use acacia_audio_core::{AudioError, BusId, VoiceId, channels::SpeakerLayout, clip::AudioClip};
+use acacia_audio_core::{AudioError, BusId, VoiceId, channels::AudioSpeakerLayout, clip::AudioClip};
 #[cfg(feature = "dimension-2d")]
 use acacia_audio_spatial::reverb_snapshot::RecordedAudioRoomSend2D;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
@@ -37,7 +37,7 @@ struct Harness {
 impl Harness {
     fn base_config() -> AudioMixerSettings {
         AudioMixerSettings {
-            mix_layout: Some(SpeakerLayout::mono()),
+            mix_layout: Some(AudioSpeakerLayout::mono()),
             sample_rate: 1_000,
             buffer_size: 8,
             physical_voices: 2,
@@ -170,7 +170,9 @@ fn close(actual: f32, expected: f32) {
 #[test]
 fn reverb_zone_routes_preserve_manual_sends_and_fade_on_the_dsp_clock() {
     let mut h = Harness::new(16);
-    h.audio.set_send(h.voice, BusId(9), 0.25, SendTap::PostFader).unwrap();
+    h.audio
+        .set_send(h.voice, BusId(9), 0.25, AudioSendTap::PostFader)
+        .unwrap();
     h.zone_3d(1, 9, 0.5, 0.004, 0xFF);
     for (actual, expected) in h
         .render::<8>()
@@ -187,7 +189,10 @@ fn reverb_zone_routes_preserve_manual_sends_and_fade_on_the_dsp_clock() {
     {
         close(actual, expected);
     }
-    assert_eq!(h.audio.send_level(h.voice, BusId(9), SendTap::PostFader).unwrap(), 0.25);
+    assert_eq!(
+        h.audio.send_level(h.voice, BusId(9), AudioSendTap::PostFader).unwrap(),
+        0.25
+    );
     h.audio
         .publish_reverb_sends(PreparedAudioReverbZones::default(), 2)
         .unwrap();

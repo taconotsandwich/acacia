@@ -17,7 +17,7 @@ fn make_voice_at(position: Vec3, priority: u8) -> VirtualVoice {
         min_distance: 1.0,
         max_distance: 100.0,
         attenuation_model: acacia_audio_spatial::PreparedAttenuation::default(),
-        state: VoiceState::Playing,
+        state: AudioPlaybackState::Playing,
         bus: BusId(1),
         playback_position: 0,
     }

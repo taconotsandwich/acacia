@@ -9,20 +9,20 @@ use acacia_audio_event_model::SelectionMode;
 use acacia_audio_event_model::TimelineAction;
 use acacia_audio_event_model::schema::SwitchCase;
 use acacia_audio_event_model::schema::SwitchContainer;
-use acacia_audio_mixer::event::parameter::ParameterDefinition;
-use acacia_audio_mixer::event::parameter::ParameterFlags;
+use acacia_audio_mixer::event::parameter::AudioEventParameterFlags;
+use acacia_audio_mixer::event::parameter::AudioEventParameterInfo;
 use acacia_audio_mixer::event::parameter::ParameterKind;
 
 const CROSSFADE_FRAMES: usize = 4_800;
 
-fn surface() -> ParameterDefinition {
-    ParameterDefinition {
+fn surface() -> AudioEventParameterInfo {
+    AudioEventParameterInfo {
         name: "surface".into(),
         kind: ParameterKind::Labeled {
             labels: vec!["grass".into(), "stone".into()],
             default: 0,
         },
-        flags: ParameterFlags::empty(),
+        flags: AudioEventParameterFlags::empty(),
     }
 }
 

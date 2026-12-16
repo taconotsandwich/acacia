@@ -1,6 +1,7 @@
 use acacia_audio_core::AudioError;
 use acacia_audio_mixer::{
-    event::parameter::ParameterDefinition, event::parameter::ParameterFlags, event::parameter::ParameterKind,
+    event::parameter::AudioEventParameterFlags, event::parameter::AudioEventParameterInfo,
+    event::parameter::ParameterKind,
 };
 
 #[derive(Debug, Clone)]
@@ -11,7 +12,7 @@ pub struct ParameterValue {
 }
 
 impl ParameterValue {
-    pub fn new(definition: &ParameterDefinition) -> Self {
+    pub fn new(definition: &AudioEventParameterInfo) -> Self {
         let value = match definition.kind {
             ParameterKind::Continuous { default, .. } => default,
             ParameterKind::Discrete { default, .. } => default as f32,
@@ -24,12 +25,12 @@ impl ParameterValue {
         }
     }
 
-    pub fn set(&mut self, definition: &ParameterDefinition, value: f32) -> Result<(), AudioError> {
-        if definition.flags.contains(ParameterFlags::READ_ONLY) {
+    pub fn set(&mut self, definition: &AudioEventParameterInfo, value: f32) -> Result<(), AudioError> {
+        if definition.flags.contains(AudioEventParameterFlags::READ_ONLY) {
             return Err(invalid("parameter is read-only"));
         }
         self.target = normalize(&definition.kind, value)?;
-        if !definition.flags.contains(ParameterFlags::VELOCITY) {
+        if !definition.flags.contains(AudioEventParameterFlags::VELOCITY) {
             self.value = self.target;
         }
         Ok(())

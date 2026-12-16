@@ -2,8 +2,8 @@
 //! `audio_sync` drives them through the real window and routes.
 
 use acacia_audio::{
-    AudioEvent, Automation, AutomationTarget, BuiltinParameter, EventCommand, Instrument, ParameterDefinition,
-    ParameterFlags, ParameterKind,
+    AudioEvent, AudioEventParameterFlags, AudioEventParameterInfo, Automation, AutomationTarget, BuiltinParameter,
+    EventCommand, Instrument, ParameterKind,
 };
 use acacia_audio_effects::CurveShape;
 use acacia_editor_rs::{CurveDomain, CurveEditor};
@@ -31,10 +31,10 @@ pub(super) fn event() -> AudioEvent {
 
 fn with_parameter(kind: ParameterKind) -> AudioEvent {
     let mut event = event();
-    event.parameters.push(ParameterDefinition {
+    event.parameters.push(AudioEventParameterInfo {
         name: "surface".to_string(),
         kind,
-        flags: ParameterFlags::empty(),
+        flags: AudioEventParameterFlags::empty(),
     });
     event
 }
@@ -144,7 +144,7 @@ fn labels_round_trip_as_written() {
     assert_eq!(shown.definition().unwrap(), definition);
 
     let text = toml::to_string(&definition).unwrap();
-    let read: ParameterDefinition = toml::from_str(&text).unwrap();
+    let read: AudioEventParameterInfo = toml::from_str(&text).unwrap();
     assert_eq!(read, definition);
 }
 
@@ -164,9 +164,9 @@ fn labels_that_cannot_be_told_apart_are_refused() {
 #[test]
 fn scope_and_flags_round_trip() {
     for (scope, flag) in [
-        ("instance", ParameterFlags::empty()),
-        ("global", ParameterFlags::GLOBAL),
-        ("owner", ParameterFlags::OWNER),
+        ("instance", AudioEventParameterFlags::empty()),
+        ("global", AudioEventParameterFlags::GLOBAL),
+        ("owner", AudioEventParameterFlags::OWNER),
     ] {
         let mut scoped = form("discrete", "0", "4", "2");
         scoped.scope = scope.to_string();
@@ -174,7 +174,9 @@ fn scope_and_flags_round_trip() {
         let definition = scoped.definition().unwrap();
         assert_eq!(
             definition.flags,
-            flag | ParameterFlags::READ_ONLY | ParameterFlags::VELOCITY | ParameterFlags::HOLD_ON_STOP
+            flag | AudioEventParameterFlags::READ_ONLY
+                | AudioEventParameterFlags::VELOCITY
+                | AudioEventParameterFlags::HOLD_ON_STOP
         );
         assert_eq!(ParameterForm::of(&definition), scoped);
         let line = parameter_line(&definition);

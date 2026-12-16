@@ -15,9 +15,10 @@ use std::time::{Duration, Instant};
 
 use acacia_app::App;
 use acacia_audio::{
-    AudioBankLoadOptions, AudioClip, AudioClipLoadType, AudioMixer, AudioMixerSettings, AudioPlayOptions, AudioState,
-    MidiBankOptions, MidiDevices, MidiFile, MidiFileOptions, MidiFileTimeline, MidiInput, MidiInputOptions,
-    MidiMessage, MidiPortInfo, MidiSampleBank, MidiSamplerMonitor, MidiSamplerStatus, VoiceId, VoiceState,
+    AudioBankLoadOptions, AudioClip, AudioClipLoadType, AudioMixer, AudioMixerSettings, AudioPlayOptions,
+    AudioPlaybackState, AudioState, MidiBankOptions, MidiDevices, MidiFile, MidiFileOptions, MidiFileTimeline,
+    MidiInput, MidiInputOptions, MidiMessage, MidiPortInfo, MidiSampleBank, MidiSamplerMonitor, MidiSamplerStatus,
+    VoiceId,
 };
 use acacia_audio_codec::stream::source::StreamSource;
 
@@ -204,7 +205,7 @@ impl Audition {
                 state.send_midi(self.voice, event.message, at).map_err(described)?;
             }
         }
-        Ok(state.voice_state(self.voice) != VoiceState::Inactive)
+        Ok(state.voice_state(self.voice) != AudioPlaybackState::Inactive)
     }
 
     /// Let go of every note on every channel, whatever the pedals say, and give

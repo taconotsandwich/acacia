@@ -1,7 +1,7 @@
 use std::ops::DerefMut;
 
 use crate::config::{BusSend, SidechainDuck};
-use acacia_audio_clock::SendTap;
+use acacia_audio_clock::AudioSendTap;
 
 use acacia_audio_core::memory::buffer::DspBuffer;
 use acacia_audio_core::{AudioError, BusId};
@@ -134,7 +134,7 @@ where
         true
     }
 
-    pub fn set_send(&mut self, source: BusId, target: BusId, level: f32, tap: SendTap) -> bool {
+    pub fn set_send(&mut self, source: BusId, target: BusId, level: f32, tap: AudioSendTap) -> bool {
         if !level.is_finite() || level < 0.0 {
             return false;
         }
@@ -201,7 +201,7 @@ pub trait GraphRoutingInternal {
     fn routes(&self) -> &[BusRoute];
     fn sends(&self) -> &[Option<BusSend>];
     fn copy(&self, memory: &acacia_audio_core::AudioMemory) -> Result<GraphLayout, AudioError>;
-    fn send_index(&self, source: BusId, target: BusId, tap: SendTap) -> Option<usize>;
+    fn send_index(&self, source: BusId, target: BusId, tap: AudioSendTap) -> Option<usize>;
 }
 impl<R, S> GraphRoutingInternal for GraphLayout<R, S>
 where
@@ -223,7 +223,7 @@ where
         })
     }
 
-    fn send_index(&self, source: BusId, target: BusId, tap: SendTap) -> Option<usize> {
+    fn send_index(&self, source: BusId, target: BusId, tap: AudioSendTap) -> Option<usize> {
         let source = self.index(source)? as u16;
         let target = self.index(target)? as u16;
         self.sends

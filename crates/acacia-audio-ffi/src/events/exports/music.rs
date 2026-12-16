@@ -2,7 +2,7 @@ use crate::events::event::{mutate, read};
 use crate::ffi_types::FfiAudioMusicTriggerStatus;
 use crate::value;
 use acacia_audio_core::AudioEventId;
-use acacia_audio_event::event::TriggerStatus;
+use acacia_audio_event::event::AudioMusicTriggerStatus;
 use acacia_ffi_abi::{self as abi, Out};
 use acacia_scripting_core::StatusCode;
 
@@ -22,7 +22,7 @@ pub unsafe extern "C" fn acacia_audio_music_post_trigger(event: u32, trigger: *c
     })
 }
 
-fn encode(status: &TriggerStatus) -> FfiAudioMusicTriggerStatus {
+fn encode(status: &AudioMusicTriggerStatus) -> FfiAudioMusicTriggerStatus {
     FfiAudioMusicTriggerStatus {
         last_start_sample: status.last_start_sample.unwrap_or_default(),
         pending: u8::from(status.pending),

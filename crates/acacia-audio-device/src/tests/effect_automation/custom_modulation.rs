@@ -2,7 +2,7 @@ use super::*;
 use acacia_audio_clock::Fade;
 use acacia_audio_clock::clock::automation::control::ClockAutomationTargetInternal;
 use acacia_audio_voice::{
-    voice::modulation::LfoWaveform, voice::modulation::ModulationTarget, voice::modulation::ModulatorHandle,
+    voice::modulation::AudioModulation, voice::modulation::LfoWaveform, voice::modulation::ModulationTarget,
     voice::preset::AudioPreset,
 };
 
@@ -43,7 +43,7 @@ fn definition(index: usize) -> Modulator {
     )
 }
 
-fn install(h: &mut Harness, definition: Modulator) -> Result<Option<ModulatorHandle>, AudioError> {
+fn install(h: &mut Harness, definition: Modulator) -> Result<Option<AudioModulation>, AudioError> {
     if h.target(0).is_bus() {
         h.mixer.set_modulator(BusId(0), 0, Some(definition))
     } else {
@@ -51,7 +51,7 @@ fn install(h: &mut Harness, definition: Modulator) -> Result<Option<ModulatorHan
     }
 }
 
-fn read(h: &Harness, handle: ModulatorHandle) -> Result<Modulator, AudioError> {
+fn read(h: &Harness, handle: AudioModulation) -> Result<Modulator, AudioError> {
     if h.target(0).is_bus() {
         h.mixer.modulator(handle)
     } else {

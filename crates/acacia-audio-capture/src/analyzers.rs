@@ -6,7 +6,7 @@ use acacia_audio_capture_api::observations::InputCaptureBuffer;
 use acacia_audio_capture_api::{
     AnalyzerRecordingState, AnalyzerReplay, AnalyzerTrace, RecordedAnalyzerEvent, RecordedAnalyzerObservation,
 };
-use acacia_audio_clock::EffectTarget;
+use acacia_audio_clock::AudioEffectTargetKind;
 use acacia_audio_core::AudioError;
 use acacia_audio_mixer::AudioCommand;
 use acacia_audio_mixer::processor_snapshot::BorrowedSnapshot;
@@ -36,11 +36,11 @@ pub struct RecordedAnalyzer<D = RecordedAnalyzerDefinition, H = Vec<u8>> {
     pub history: Option<H>,
 }
 pub(crate) type BorrowedAnalyzer<'a> =
-    RecordedAnalyzer<RecordedAnalyzerDefinition<&'a acacia_audio_core::SpeakerLayout>, BorrowedSnapshot<'a>>;
+    RecordedAnalyzer<RecordedAnalyzerDefinition<&'a acacia_audio_core::AudioSpeakerLayout>, BorrowedSnapshot<'a>>;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RecordedAnalyzerCommand {
-    pub target: EffectTarget,
+    pub target: AudioEffectTargetKind,
     pub slot: usize,
     pub analyzer: Option<RecordedAnalyzer>,
 }
@@ -50,7 +50,7 @@ impl RecordedAnalyzer {
         let borrowed = Self::borrowed(analyzer)?;
         Some(Self {
             id: borrowed.id,
-            definition: recorded_definition(analyzer.recording()?, acacia_audio_core::SpeakerLayout::clone)?,
+            definition: recorded_definition(analyzer.recording()?, acacia_audio_core::AudioSpeakerLayout::clone)?,
             history: match borrowed.history {
                 Some(history) => {
                     let mut bytes = Vec::with_capacity(history.byte_len());
@@ -88,7 +88,7 @@ impl RecordedAnalyzer {
 // it keeps the layout by reference instead of cloning it.
 fn recorded_definition<'a, L>(
     recording: &'a dyn AnalyzerRecordingState,
-    keep: impl Fn(&'a acacia_audio_core::SpeakerLayout) -> L,
+    keep: impl Fn(&'a acacia_audio_core::AudioSpeakerLayout) -> L,
 ) -> Option<RecordedAnalyzerDefinition<L>> {
     if let Some(recording) = recording.as_any().downcast_ref::<AnalysisRecording>() {
         return Some(match recording.definition() {
@@ -152,12 +152,12 @@ fn recorded_definition<'a, L>(
 impl RecordedAnalyzerCommand {
     pub(super) fn capture(command: &AudioCommand) -> Option<Self> {
         let (target, slot, analyzer) = match command {
-            AudioCommand::SetBusAnalyzer { bus, slot, analyzer } => (EffectTarget::Bus(*bus), *slot, analyzer),
+            AudioCommand::SetBusAnalyzer { bus, slot, analyzer } => (AudioEffectTargetKind::Bus(*bus), *slot, analyzer),
             AudioCommand::SetVoiceAnalyzer {
                 voice_id,
                 slot,
                 analyzer,
-            } => (EffectTarget::Voice(*voice_id), *slot, analyzer),
+            } => (AudioEffectTargetKind::Voice(*voice_id), *slot, analyzer),
             _ => return None,
         };
         Some(Self {
@@ -171,8 +171,8 @@ impl RecordedAnalyzerCommand {
     }
     pub(super) fn validate(&self) -> Result<(), AudioError> {
         let slots = match self.target {
-            EffectTarget::Bus(_) => acacia_audio_analysis::MAX_BUS_ANALYZERS,
-            EffectTarget::Voice(_) => acacia_audio_pcm::MAX_SUBSCRIPTIONS,
+            AudioEffectTargetKind::Bus(_) => acacia_audio_analysis::MAX_BUS_ANALYZERS,
+            AudioEffectTargetKind::Voice(_) => acacia_audio_pcm::MAX_SUBSCRIPTIONS,
         };
         if self.slot >= slots {
             return Err(invalid("invalid analyzer slot"));
@@ -187,12 +187,12 @@ impl RecordedAnalyzerCommand {
         self.validate()?;
         let analyzer = self.analyzer.map(|analyzer| registry.prepare(analyzer)).transpose()?;
         Ok(match self.target {
-            EffectTarget::Bus(bus) => AudioCommand::SetBusAnalyzer {
+            AudioEffectTargetKind::Bus(bus) => AudioCommand::SetBusAnalyzer {
                 bus,
                 slot: self.slot,
                 analyzer,
             },
-            EffectTarget::Voice(voice_id) => AudioCommand::SetVoiceAnalyzer {
+            AudioEffectTargetKind::Voice(voice_id) => AudioCommand::SetVoiceAnalyzer {
                 voice_id,
                 slot: self.slot,
                 analyzer,

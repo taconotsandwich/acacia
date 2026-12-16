@@ -1,6 +1,6 @@
 use super::{AudioState, TrackedVoice};
 use acacia_audio_clock::AudioEffect;
-use acacia_audio_clock::EffectTarget;
+use acacia_audio_clock::AudioEffectTargetKind;
 use acacia_audio_core::RenderLimits;
 use acacia_audio_core::{AudioError, VoiceId};
 use acacia_audio_effects::MAX_EFFECTS;
@@ -26,14 +26,14 @@ impl AudioState {
     pub fn effect_handle(&self, voice: VoiceId, slot: usize) -> Option<AudioEffect> {
         let effect = self.effect_voice(voice)?.effects.get(slot)?.as_ref()?;
         Some(AudioEffect {
-            target: EffectTarget::Voice(voice),
+            target: AudioEffectTargetKind::Voice(voice),
             slot,
             generation: effect.generation,
         })
     }
 
     pub fn effect(&self, handle: AudioEffect) -> Option<&EffectControl> {
-        let EffectTarget::Voice(voice) = handle.target else {
+        let AudioEffectTargetKind::Voice(voice) = handle.target else {
             return None;
         };
         let effect = self.effect_voice(voice)?.effects.get(handle.slot)?.as_ref()?;
@@ -43,7 +43,7 @@ impl AudioState {
     fn validate_effect(&self, handle: AudioEffect) -> Result<VoiceId, AudioError> {
         self.effect(handle)
             .ok_or_else(|| invalid("effect", "effect handle is stale or belongs to another target"))?;
-        let EffectTarget::Voice(voice) = handle.target else {
+        let AudioEffectTargetKind::Voice(voice) = handle.target else {
             unreachable!()
         };
         Ok(voice)
@@ -117,7 +117,7 @@ impl AudioState {
 
     pub fn effect_latency_frames(&self, handle: AudioEffect) -> Option<usize> {
         let effect = self.effect(handle)?;
-        let EffectTarget::Voice(voice) = handle.target else {
+        let AudioEffectTargetKind::Voice(voice) = handle.target else {
             return None;
         };
         let tracked = self.tracked_voices.get(&voice)?;
@@ -182,7 +182,7 @@ impl AudioState {
             .as_ref()
             .expect("installed effect");
         Ok(AudioEffect {
-            target: EffectTarget::Voice(voice),
+            target: AudioEffectTargetKind::Voice(voice),
             slot,
             generation: effect.generation,
         })
@@ -231,7 +231,7 @@ impl AudioState {
             .as_ref()
             .expect("installed effect");
         Ok(AudioEffect {
-            target: EffectTarget::Voice(voice),
+            target: AudioEffectTargetKind::Voice(voice),
             slot,
             generation: effect.generation,
         })

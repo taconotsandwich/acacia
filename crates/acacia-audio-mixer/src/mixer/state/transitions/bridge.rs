@@ -7,7 +7,7 @@ fn running(group: &VoiceTransition, graph: &BusGraph) -> bool {
         .iter()
         .flatten()
         .next()
-        .is_some_and(|voice| voice.state != VoiceState::Paused && !graph.paused(voice.bus))
+        .is_some_and(|voice| voice.state != AudioPlaybackState::Paused && !graph.paused(voice.bus))
 }
 
 pub(super) fn refresh(group: &mut VoiceTransition, graph: &BusGraph, sample: u64) {

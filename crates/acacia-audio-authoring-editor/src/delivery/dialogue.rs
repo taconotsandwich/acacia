@@ -3,7 +3,7 @@
 
 use std::collections::BTreeMap;
 
-use acacia_audio::{AudioEvent, Instrument, ParameterDefinition, ParameterFlags, ParameterKind};
+use acacia_audio::{AudioEvent, AudioEventParameterFlags, AudioEventParameterInfo, Instrument, ParameterKind};
 use acacia_audio_event_model::{dialogue::DIALOGUE_WILDCARD, dialogue::DialogueEntry, dialogue::DialogueEvent};
 use acacia_editor_rs::ui::presentation::UIActionEvent;
 use acacia_editor_rs::ui::{UIEventId, UIEventPhase};
@@ -66,7 +66,7 @@ pub fn dialogue_template(name: &str, fallback: &str) -> Result<String, DeliveryT
 
 /// One line per argument, `speaker: hero, villain`, the form the arguments
 /// field shows and takes.
-fn format_arguments(parameters: &[ParameterDefinition], dialogue: &DialogueEvent) -> String {
+fn format_arguments(parameters: &[AudioEventParameterInfo], dialogue: &DialogueEvent) -> String {
     dialogue
         .arguments
         .iter()
@@ -156,7 +156,7 @@ fn parse_entries(text: &str) -> Result<Vec<DialogueEntry>, String> {
 /// has gone is that argument renamed, with its parameter.
 fn set_arguments(
     dialogue: &mut DialogueEvent,
-    parameters: &mut Vec<ParameterDefinition>,
+    parameters: &mut Vec<AudioEventParameterInfo>,
     arguments: Vec<(String, Vec<String>)>,
 ) -> Result<(), String> {
     let old = std::mem::take(&mut dialogue.arguments);
@@ -193,12 +193,12 @@ fn set_arguments(
 }
 
 /// Give the parameter `name` these labels, keeping its default label if it stays.
-fn set_labels(parameters: &mut Vec<ParameterDefinition>, name: &str, labels: Vec<String>) -> Result<(), String> {
+fn set_labels(parameters: &mut Vec<AudioEventParameterInfo>, name: &str, labels: Vec<String>) -> Result<(), String> {
     let Some(parameter) = parameters.iter_mut().find(|p| p.name == name) else {
-        parameters.push(ParameterDefinition {
+        parameters.push(AudioEventParameterInfo {
             name: name.to_owned(),
             kind: ParameterKind::Labeled { labels, default: 0 },
-            flags: ParameterFlags::empty(),
+            flags: AudioEventParameterFlags::empty(),
         });
         return Ok(());
     };

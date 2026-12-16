@@ -12,7 +12,7 @@ fn unit(x: f64, y: f64, z: f64) -> DVec3 {
     DVec3::new(x, y, z).normalize()
 }
 
-fn speaker_directions(layout: &SpeakerLayout) -> Vec<Option<Vec3>> {
+fn speaker_directions(layout: &AudioSpeakerLayout) -> Vec<Option<Vec3>> {
     let rears = (layout)
         .speakers()
         .unwrap()
@@ -34,7 +34,7 @@ fn energy_vector(energy: &[f32], speakers: &[Option<Vec3>]) -> Vec3 {
 }
 
 /// Energy each speaker receives from a unit plane wave at `direction`.
-fn speaker_energy(order: AmbisonicOrder, layout: &SpeakerLayout, direction: Vec3) -> Vec<f32> {
+fn speaker_energy(order: AmbisonicOrder, layout: &AudioSpeakerLayout, direction: Vec3) -> Vec<f32> {
     let encoded = order.encoding_matrix(direction).unwrap();
     let decoder = order.decoding_matrix(layout).unwrap();
     decoded_energy(&encoded, &decoder)
@@ -122,7 +122,11 @@ fn harmonics_obey_the_addition_theorem_through_fifth_order() {
 fn encoding_refuses_a_bad_order_or_direction() {
     for bad in [0, 6] {
         assert!(AmbisonicOrder(bad).encoding_matrix(Vec3::X).is_err());
-        assert!(AmbisonicOrder(bad).decoding_matrix(&SpeakerLayout::stereo()).is_err());
+        assert!(
+            AmbisonicOrder(bad)
+                .decoding_matrix(&AudioSpeakerLayout::stereo())
+                .is_err()
+        );
     }
     for direction in [Vec3::ZERO, Vec3::NAN, Vec3::INFINITY] {
         assert!(AmbisonicOrder(3).encoding_matrix(direction).is_err());
@@ -142,10 +146,10 @@ fn encoding_refuses_a_bad_order_or_direction() {
 fn energy_gathers_at_the_speaker_of_a_known_direction_as_the_order_rises() {
     const LEAST_SHARE: [f32; 4] = [0.3, 0.45, 0.6, 0.7];
     for layout in [
-        SpeakerLayout::quad(),
-        SpeakerLayout::surround_5_1(),
-        SpeakerLayout::surround_7_1(),
-        SpeakerLayout::surround_7_1_4(),
+        AudioSpeakerLayout::quad(),
+        AudioSpeakerLayout::surround_5_1(),
+        AudioSpeakerLayout::surround_7_1(),
+        AudioSpeakerLayout::surround_7_1_4(),
     ] {
         let rears = (layout)
             .speakers()
@@ -186,7 +190,7 @@ fn energy_gathers_at_the_speaker_of_a_known_direction_as_the_order_rises() {
 /// reverses an axis or confuses the channel order.
 #[test]
 fn the_energy_vector_follows_directions_between_speakers() {
-    let layout = SpeakerLayout::surround_7_1_4();
+    let layout = AudioSpeakerLayout::surround_7_1_4();
     let speakers = speaker_directions(&layout);
     for direction in [
         Vec3::new(1.0, 0.2, 0.3),
@@ -212,7 +216,7 @@ fn mean_energy_matches_first_order_at_every_order() {
         .step_by(3)
         .map(|index| virtual_speaker(index).as_vec3())
         .collect();
-    let mean = |value: u8, layout: &SpeakerLayout| {
+    let mean = |value: u8, layout: &AudioSpeakerLayout| {
         let decoder = AmbisonicOrder(value).decoding_matrix(layout).unwrap();
         directions
             .iter()
@@ -224,10 +228,10 @@ fn mean_energy_matches_first_order_at_every_order() {
             / directions.len() as f32
     };
     for layout in [
-        SpeakerLayout::stereo(),
-        SpeakerLayout::quad(),
-        SpeakerLayout::surround_5_1(),
-        SpeakerLayout::surround_7_1_4(),
+        AudioSpeakerLayout::stereo(),
+        AudioSpeakerLayout::quad(),
+        AudioSpeakerLayout::surround_5_1(),
+        AudioSpeakerLayout::surround_7_1_4(),
     ] {
         let first = mean(1, &layout);
         for value in HIGHER_ORDERS {
@@ -242,7 +246,7 @@ fn mean_energy_matches_first_order_at_every_order() {
 
 #[test]
 fn stereo_keeps_left_and_right_and_mono_keeps_only_the_omni_channel() {
-    let stereo = SpeakerLayout::stereo();
+    let stereo = AudioSpeakerLayout::stereo();
     for value in HIGHER_ORDERS {
         let left = speaker_energy(AmbisonicOrder(value), &stereo, Vec3::Y);
         let right = speaker_energy(AmbisonicOrder(value), &stereo, -Vec3::Y);
@@ -251,7 +255,9 @@ fn stereo_keeps_left_and_right_and_mono_keeps_only_the_omni_channel() {
         let front = speaker_energy(AmbisonicOrder(value), &stereo, Vec3::X);
         assert!((front[0] - front[1]).abs() < 1e-3, "{front:?}");
 
-        let mono = AmbisonicOrder(value).decoding_matrix(&SpeakerLayout::mono()).unwrap();
+        let mono = AmbisonicOrder(value)
+            .decoding_matrix(&AudioSpeakerLayout::mono())
+            .unwrap();
         assert_eq!((mono).gain(0, 0).unwrap(), 1.0);
         assert!(mono.gains()[1..].iter().all(|gain| *gain == 0.0));
     }
@@ -259,7 +265,7 @@ fn stereo_keeps_left_and_right_and_mono_keeps_only_the_omni_channel() {
 
 #[test]
 fn decoding_refuses_a_layout_without_named_speakers() {
-    let discrete = SpeakerLayout::for_channels(12).unwrap();
+    let discrete = AudioSpeakerLayout::for_channels(12).unwrap();
     for value in [1, 3] {
         assert!(AmbisonicOrder(value).decoding_matrix(&discrete).is_err());
     }
@@ -267,7 +273,7 @@ fn decoding_refuses_a_layout_without_named_speakers() {
 
 #[test]
 fn rotating_the_field_moves_its_energy_with_it() {
-    let layout = SpeakerLayout::surround_7_1();
+    let layout = AudioSpeakerLayout::surround_7_1();
     let left = layout
         .speakers()
         .unwrap()
@@ -297,12 +303,12 @@ fn first_order_matrices_are_the_existing_ones() {
         );
     }
     for layout in [
-        SpeakerLayout::mono(),
-        SpeakerLayout::stereo(),
-        SpeakerLayout::quad(),
-        SpeakerLayout::surround_5_1(),
-        SpeakerLayout::surround_7_1(),
-        SpeakerLayout::surround_7_1_4(),
+        AudioSpeakerLayout::mono(),
+        AudioSpeakerLayout::stereo(),
+        AudioSpeakerLayout::quad(),
+        AudioSpeakerLayout::surround_5_1(),
+        AudioSpeakerLayout::surround_7_1(),
+        AudioSpeakerLayout::surround_7_1_4(),
     ] {
         assert_eq!(
             AmbisonicOrder(1).decoding_matrix(&layout).unwrap().gains(),

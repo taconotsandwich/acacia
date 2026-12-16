@@ -4,7 +4,7 @@ use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_core::memory::MemoryReservation;
 use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory};
 use acacia_audio_spatial::AttenuationModelInternal;
-use acacia_audio_spatial::{spatial::attenuation::Attenuation, spatial::attenuation::AttenuationModel};
+use acacia_audio_spatial::{spatial::attenuation::Attenuation, spatial::attenuation::AudioAttenuationMode};
 use acacia_ffi_abi::{self as abi, In};
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::report;
@@ -75,16 +75,16 @@ fn inherited(
         min_distance = data.min_distance;
         max_distance = data.max_distance;
         model = match data.falloff_model {
-            0 => Cow::Owned(AttenuationModel::Linear),
-            1 => Cow::Owned(AttenuationModel::Inverse),
-            2 => Cow::Owned(AttenuationModel::InverseSquared),
-            3 => Cow::Owned(AttenuationModel::Logarithmic),
-            4 if matches!(inherited, AttenuationModel::Custom { .. }) => model,
-            4 => Cow::Owned(AttenuationModel::Custom { curve: Vec::new() }),
+            0 => Cow::Owned(AudioAttenuationMode::Linear),
+            1 => Cow::Owned(AudioAttenuationMode::Inverse),
+            2 => Cow::Owned(AudioAttenuationMode::InverseSquared),
+            3 => Cow::Owned(AudioAttenuationMode::Logarithmic),
+            4 if matches!(inherited, AudioAttenuationMode::Custom { .. }) => model,
+            4 => Cow::Owned(AudioAttenuationMode::Custom { curve: Vec::new() }),
             _ => return Err(invalid("model must be in 0..=4")),
         };
     }
-    if let AttenuationModel::Custom { curve } = model.as_ref() {
+    if let AudioAttenuationMode::Custom { curve } = model.as_ref() {
         validate_curve(curve.iter().copied())?;
     }
     let storage = reserve(model.copy_storage_bytes(), memory)?;
@@ -115,14 +115,14 @@ pub fn explicit(
     }
     let mut storage = None;
     let model = match mode {
-        0 => AttenuationModel::Linear,
-        1 => AttenuationModel::Inverse,
-        2 => AttenuationModel::InverseSquared,
-        3 => AttenuationModel::Logarithmic,
+        0 => AudioAttenuationMode::Linear,
+        1 => AudioAttenuationMode::Inverse,
+        2 => AudioAttenuationMode::InverseSquared,
+        3 => AudioAttenuationMode::Logarithmic,
         4 => {
             validate_curve(curve.iter().map(|point| (point.distance, point.gain)))?;
             storage = reserve(curve.len() * size_of::<(f32, f32)>(), memory)?;
-            AttenuationModel::Custom {
+            AudioAttenuationMode::Custom {
                 curve: curve.iter().map(|point| (point.distance, point.gain)).collect(),
             }
         }

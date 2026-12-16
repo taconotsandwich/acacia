@@ -214,7 +214,7 @@ impl RecordedTransition {
 
     pub(super) fn prepare(
         self,
-        layout: &acacia_audio_core::SpeakerLayout,
+        layout: &acacia_audio_core::AudioSpeakerLayout,
         rate: u32,
         context: &mut super::graph_replay::ReplayContext,
     ) -> Result<AudioCommand, AudioError> {
@@ -256,7 +256,7 @@ impl RecordedTransition {
         start: Arc<GroupStart>,
         progress: Arc<TransitionProgress>,
         bridge_start: Option<Arc<GroupStart>>,
-        layout: &acacia_audio_core::SpeakerLayout,
+        layout: &acacia_audio_core::AudioSpeakerLayout,
         rate: u32,
         context: &mut super::graph_replay::ReplayContext,
     ) -> Result<Box<VoiceTransition>, AudioError> {

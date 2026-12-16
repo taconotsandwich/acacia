@@ -5,7 +5,7 @@
 use std::f32::consts::FRAC_1_SQRT_2;
 
 use acacia_audio::{
-    AttenuationModel, AudioBankAsset, AudioListener3D, AudioRoom, AudioSource3D, AudioSourceSettings,
+    AudioAttenuationMode, AudioBankAsset, AudioListener3D, AudioRoom, AudioSource3D, AudioSourceSettings,
     AudioSurfaceMaterial,
 };
 use acacia_audio_session_editor::document::parse_valid;
@@ -130,7 +130,7 @@ fn heard_from_the_yard(flow: &Flow, wall: Option<&AudioSurfaceMaterial>) -> f32 
         bus: bus(&stage, "Music"),
         min_distance: 1.0,
         max_distance: 1000.0,
-        attenuation_model: AttenuationModel::Inverse,
+        attenuation_model: AudioAttenuationMode::Inverse,
         looping: true,
         play_on_start: true,
         ..Default::default()

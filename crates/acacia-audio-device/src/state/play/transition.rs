@@ -72,7 +72,7 @@ impl AudioState {
                 rate,
             )?;
             if paused {
-                voice.state = VoiceState::Paused;
+                voice.state = AudioPlaybackState::Paused;
             }
             voices.push(Some(voice));
         }
@@ -163,7 +163,7 @@ impl AudioState {
                 .voice_pool
                 .virtual_voices
                 .iter()
-                .any(|voice| voice.id == id && voice.state != VoiceState::Inactive)
+                .any(|voice| voice.id == id && voice.state != AudioPlaybackState::Inactive)
             {
                 continue;
             }
@@ -177,13 +177,15 @@ impl AudioState {
             let Some(source) = &tracked.transition_source else {
                 return Err(AudioError::NoVoiceSlot);
             };
-            restoring += usize::from(source.state != VoiceState::Inactive);
+            restoring += usize::from(source.state != AudioPlaybackState::Inactive);
         }
         let releasing = self
             .voice_pool
             .virtual_voices
             .iter()
-            .filter(|voice| replacements.clone().any(|id| id == voice.id) && voice.state != VoiceState::Inactive)
+            .filter(|voice| {
+                replacements.clone().any(|id| id == voice.id) && voice.state != AudioPlaybackState::Inactive
+            })
             .count();
         if self.voice_pool.virtual_count().saturating_sub(releasing) + restoring > self.voice_pool.max_virtual_voices {
             return Err(AudioError::NoVoiceSlot);
@@ -202,7 +204,7 @@ impl AudioState {
                 .voice_pool
                 .virtual_voices
                 .iter()
-                .any(|voice| voice.id == id && voice.state != VoiceState::Inactive)
+                .any(|voice| voice.id == id && voice.state != AudioPlaybackState::Inactive)
             {
                 continue;
             }
@@ -213,7 +215,7 @@ impl AudioState {
                 && let Some(source) = tracked
                     .transition_source
                     .take()
-                    .filter(|source| source.state != VoiceState::Inactive)
+                    .filter(|source| source.state != AudioPlaybackState::Inactive)
             {
                 self.voice_pool.virtual_voices.push_reserved(source);
             }

@@ -15,7 +15,7 @@ mod spatial_params;
 
 pub use acacia_zone::ZoneLayerMask;
 pub use ambisonic::{AmbisonicOptions, AmbisonicSpace};
-pub use geometry::{GeometryDimension, GeometryOcclusionOptions, GeometryOcclusionState, GeometryOcclusionStatus};
+pub use geometry::{AudioGeometryOcclusion, GeometryDimension, GeometryOcclusionState, GeometryOcclusionStatus};
 pub use reverb_inspect::{ListenerReverbInspection, ReverbZoneContribution};
 pub use reverb_send::{AudioReverbSend, AudioZoneBindings, MAX_LISTENER_MASK, MAX_REVERB_BUSES, ZoneOverrides};
 pub use reverb_snapshot::{
@@ -31,19 +31,19 @@ pub use schema::{
     AudioSurface, AudioSurfaceMaterial, MultiPositionEmitter, MultiPositionMode,
 };
 pub use spatial::PreparedAttenuation;
+pub use spatial::hrtf::{AudioSpatializer, HrtfSpatializer, PanningSpatializer};
 #[cfg(feature = "hrtf")]
 pub use spatial::hrtf::{HrtfDataset, HrtfMeasurement, MeasuredHrtf};
-pub use spatial::hrtf::{HrtfSpatializer, PanningSpatializer, Spatializer};
 pub use spatial::listeners::{
     AudioListener, ListenerBlend, ListenerSelection, ListenerSet, ListenerZoneFilter, MAX_LISTENERS,
 };
 pub use spatial::renderers::PreparedSpatializers;
 pub use spatial::{
     ListenerState,
-    attenuation::{Attenuation, AttenuationModel},
-    cone::DirectionalCone,
+    attenuation::{Attenuation, AudioAttenuationMode},
+    cone::AudioCone,
     doppler::doppler_pitch,
-    occlusion::OcclusionParams,
+    occlusion::AudioOcclusion,
     panning::{compute_pan_angle, constant_power_pan},
 };
 pub use spatial_params::{PreparedSpatialParams, SpatialParams};

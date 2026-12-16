@@ -18,7 +18,7 @@ fn component_default_has_playback_properties() {
     assert_eq!(e.pan, 0.0);
     assert_eq!(e.min_distance, 1.0);
     assert_eq!(e.max_distance, 100.0);
-    assert!(matches!(e.attenuation_model, AttenuationModel::InverseSquared));
+    assert!(matches!(e.attenuation_model, AudioAttenuationMode::InverseSquared));
     assert!(!e.looping);
 }
 
@@ -28,7 +28,7 @@ fn component_spatial_params_use_stored_properties() {
         settings: AudioSourceSettings {
             min_distance: 2.0,
             max_distance: 30.0,
-            attenuation_model: AttenuationModel::Logarithmic,
+            attenuation_model: AudioAttenuationMode::Logarithmic,
             ..AudioSourceSettings::default()
         },
     };
@@ -38,7 +38,7 @@ fn component_spatial_params_use_stored_properties() {
     assert_eq!(spatial.position, Vec3::new(1.0, 2.0, 3.0));
     assert_eq!(spatial.min_distance, 2.0);
     assert_eq!(spatial.max_distance, 30.0);
-    assert!(matches!(*spatial.attenuation_model, AttenuationModel::Logarithmic));
+    assert!(matches!(*spatial.attenuation_model, AudioAttenuationMode::Logarithmic));
 }
 
 #[test]

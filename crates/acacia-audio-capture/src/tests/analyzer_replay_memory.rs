@@ -8,7 +8,7 @@ fn recorded() -> RecordedAnalyzer {
     RecordedAnalyzer {
         id: 7,
         definition: RecordedAnalyzerDefinition::Loudness {
-            layout: acacia_audio_core::SpeakerLayout::stereo(),
+            layout: acacia_audio_core::AudioSpeakerLayout::stereo(),
             sample_rate: 48_000,
         },
         history: None,
@@ -23,7 +23,7 @@ fn commands() -> Vec<AudioCommandRecord<MixerCaptureDocument>> {
         application: None,
         command: RecordedAudioCommand::Analyzer {
             command: Box::new(crate::RecordedAnalyzerCommand {
-                target: acacia_audio_clock::EffectTarget::Bus(acacia_audio_core::BusId(0)),
+                target: acacia_audio_clock::AudioEffectTargetKind::Bus(acacia_audio_core::BusId(0)),
                 slot: 0,
                 analyzer: Some(recorded()),
             }),

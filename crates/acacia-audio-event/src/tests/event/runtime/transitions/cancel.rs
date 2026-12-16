@@ -7,7 +7,7 @@ use acacia_audio_event_model::Region;
 use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::event::transition_status::TransitionPhase;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
-use acacia_audio_voice::voice::source::VoiceState;
+use acacia_audio_voice::voice::source::AudioPlaybackState;
 
 fn phase(h: &Harness, id: AudioEventId) -> TransitionPhase {
     h.events.transition_status(id).unwrap().unwrap().phase
@@ -113,7 +113,7 @@ fn cancelling_an_unready_seek_resumes_the_actual_loop_cursor_and_live_controls()
     assert!((h.events.timeline_position(id) - 0.15).abs() < 1e-8);
     assert_eq!(h.audio.voice_volume(old), Some(0.25));
     assert_eq!(h.audio.voice_pan(old), Some(-1.0));
-    assert_eq!(h.audio.voice_state(old), VoiceState::Paused);
+    assert_eq!(h.audio.voice_state(old), AudioPlaybackState::Paused);
     h.events.resume(id).unwrap();
     h.tick();
     let output = h.render(48);
@@ -247,7 +247,7 @@ fn stealing_a_destination_cancels_it_when_cancellation_cannot_restore_capacity()
     assert_eq!(phase(&h, id), TransitionPhase::Cancelled);
     assert_eq!(h.events.state(id), EventState::Stopped);
     assert_eq!(h.audio.voice_pool.virtual_count(), 1);
-    assert_eq!(h.audio.voice_state(unrelated), VoiceState::Playing);
+    assert_eq!(h.audio.voice_state(unrelated), AudioPlaybackState::Playing);
     assert!(!h.events.transition_status(id).unwrap().unwrap().cancellation_requested);
 }
 

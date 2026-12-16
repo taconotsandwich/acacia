@@ -107,7 +107,7 @@ impl SpeakerInternal for Speaker {
 /// Interleaved channel order. Discrete channels carry no speaker-position claim.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(try_from = "LayoutData")]
-pub struct SpeakerLayout(LayoutData);
+pub struct AudioSpeakerLayout(LayoutData);
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
@@ -116,7 +116,7 @@ enum LayoutData {
     Speakers { speakers: Vec<Speaker> },
 }
 
-impl TryFrom<LayoutData> for SpeakerLayout {
+impl TryFrom<LayoutData> for AudioSpeakerLayout {
     type Error = AudioError;
     fn try_from(data: LayoutData) -> Result<Self, Self::Error> {
         match data {
@@ -126,13 +126,13 @@ impl TryFrom<LayoutData> for SpeakerLayout {
     }
 }
 
-impl Serialize for SpeakerLayout {
+impl Serialize for AudioSpeakerLayout {
     fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         self.0.serialize(serializer)
     }
 }
 
-impl SpeakerLayout {
+impl AudioSpeakerLayout {
     pub fn discrete(channels: u16) -> Result<Self, AudioError> {
         if channels == 0 || usize::from(channels) > MAX_AUDIO_CHANNELS {
             return Err(invalid("channel count must be in 1..=64"));
@@ -274,7 +274,7 @@ pub trait SpeakerLayoutInternal {
     fn stereo_pair(&self) -> Option<[usize; 2]>;
 }
 
-impl SpeakerLayoutInternal for SpeakerLayout {
+impl SpeakerLayoutInternal for AudioSpeakerLayout {
     fn stereo_pair(&self) -> Option<[usize; 2]> {
         let speakers = self.speakers()?;
         if speakers.len() != 2 {

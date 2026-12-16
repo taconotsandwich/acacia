@@ -167,7 +167,7 @@ fn prepared_sample_admission_releases_decode_headroom_when_registry_storage_is_r
 #[test]
 fn sample_export_admits_a_clip_its_reservation_covers_and_refuses_a_larger_one() {
     let memory = AudioMemory::default();
-    let layout = crate::SpeakerLayout::stereo();
+    let layout = crate::AudioSpeakerLayout::stereo();
     let pcm_bytes = 16 * size_of::<f32>() as u64;
     let exported = |export: &crate::memory::SampleExport| AudioClip {
         metadata: export.metadata(),

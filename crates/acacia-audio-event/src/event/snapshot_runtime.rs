@@ -10,10 +10,10 @@ use acacia_audio_clock::Fade;
 use acacia_audio_core::AudioError;
 use acacia_audio_core::AudioEventId;
 use acacia_audio_event_model::Instrument;
-use acacia_audio_mixer::event::snapshot::SnapshotData;
+use acacia_audio_mixer::event::snapshot::AudioSnapshot;
 
 pub(super) struct SnapshotState {
-    pending: Option<Handle<SnapshotData>>,
+    pending: Option<Handle<AudioSnapshot>>,
     name: Option<String>,
     fade_out: Fade,
     release_at: Option<u64>,

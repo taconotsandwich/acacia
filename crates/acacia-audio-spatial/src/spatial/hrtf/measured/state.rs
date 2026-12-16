@@ -55,7 +55,7 @@ impl MeasuredHrtf {
     }
 
     pub(super) fn restore_state(&mut self, input: &[u8]) -> Result<(), AudioProcessorSnapshotError> {
-        let mut reader = super::super::snapshot::reader(super::super::Spatializer::Hrtf, input)?;
+        let mut reader = super::super::snapshot::reader(super::super::AudioSpatializer::Hrtf, input)?;
         if reader.read::<u32>()? != self.dataset.sample_rate() || reader.read::<usize>()? != self.dataset.frames {
             return Err(AudioProcessorSnapshotError::InvalidState);
         }

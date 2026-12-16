@@ -4,24 +4,24 @@ use acacia_binary::Value;
 use super::*;
 use crate::AudioBusBindings;
 use crate::AudioBusMeter;
+use crate::AudioEventParameterFlags;
+use crate::AudioEventParameterInfo;
 use crate::Automation;
 use crate::AutomationTarget;
 use crate::HdrConfig;
 use crate::HdrReleaseMode;
-use crate::ParameterDefinition;
-use crate::ParameterFlags;
 use crate::ParameterKind;
 use crate::config::{
-    AudioBusConfig, AudioMixerSettings, AudioRetiredBusConfig, AudioSendConfig, AudioSidechainConfig, AudioVcaConfig,
-    SendTap,
+    AudioBusConfig, AudioMixerSettings, AudioRetiredBusConfig, AudioSendConfig, AudioSendTap, AudioSidechainConfig,
+    AudioVcaConfig,
 };
 use acacia_audio_effects::AudioEffectConfig;
 
-fn global(name: &str, kind: ParameterKind) -> ParameterDefinition {
-    ParameterDefinition {
+fn global(name: &str, kind: ParameterKind) -> AudioEventParameterInfo {
+    AudioEventParameterInfo {
         name: name.to_string(),
         kind,
-        flags: ParameterFlags::GLOBAL,
+        flags: AudioEventParameterFlags::GLOBAL,
     }
 }
 
@@ -166,7 +166,7 @@ fn the_schema_declares_every_field_a_mixer_stores() {
             source: "Stems".to_string(),
             target: "Music".to_string(),
             level: 0.5,
-            tap: SendTap::PreFader,
+            tap: AudioSendTap::PreFader,
         }],
         vcas: vec![AudioVcaConfig {
             name: "Group".to_string(),

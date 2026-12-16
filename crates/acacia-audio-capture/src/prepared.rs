@@ -4,7 +4,7 @@ use acacia_audio_voice::voice::modulation::control::ModulatorActionInternal;
 
 use super::effects::{BorrowedEffect, BorrowedEffectChain};
 use super::{RecordedEffect, RecordedEffectChain, RecordedTimeStretch};
-use acacia_audio_clock::EffectTarget;
+use acacia_audio_clock::AudioEffectTargetKind;
 use acacia_audio_core::{AudioError, VoiceId};
 use acacia_audio_mixer::AudioCommand;
 use serde::{Deserialize, Serialize};
@@ -27,7 +27,7 @@ pub enum RecordedPreparedCommand<
         sampler: M,
     },
     SetEffect {
-        target: EffectTarget,
+        target: AudioEffectTargetKind,
         slot: usize,
         effect: Option<E>,
         bypass: bool,
@@ -97,7 +97,7 @@ impl<'a> BorrowedPrepared<'a> {
                 effect,
                 bypass,
             } => Self::SetEffect {
-                target: EffectTarget::Voice(*voice_id),
+                target: AudioEffectTargetKind::Voice(*voice_id),
                 slot: *slot,
                 bypass: *bypass,
                 effect: match effect {
@@ -111,7 +111,7 @@ impl<'a> BorrowedPrepared<'a> {
                 effect,
                 bypass,
             } => Self::SetEffect {
-                target: EffectTarget::Bus(*bus),
+                target: AudioEffectTargetKind::Bus(*bus),
                 slot: *slot,
                 bypass: *bypass,
                 effect: match effect {
@@ -298,13 +298,13 @@ impl RecordedPreparedCommand {
             } => {
                 let effect = effect.map(|effect| effect.prepare(memory)).transpose()?;
                 match target {
-                    EffectTarget::Bus(bus) => AudioCommand::SetBusEffect {
+                    AudioEffectTargetKind::Bus(bus) => AudioCommand::SetBusEffect {
                         bus,
                         slot,
                         effect,
                         bypass,
                     },
-                    EffectTarget::Voice(voice_id) => AudioCommand::SetVoiceEffect {
+                    AudioEffectTargetKind::Voice(voice_id) => AudioCommand::SetVoiceEffect {
                         voice_id,
                         slot,
                         effect,

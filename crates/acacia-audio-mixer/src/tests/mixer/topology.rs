@@ -19,7 +19,7 @@ fn send(level: f32) -> Option<BusSend> {
         source: 1,
         target: 0,
         level,
-        tap: SendTap::PostFader,
+        tap: AudioSendTap::PostFader,
     })
 }
 

@@ -14,7 +14,7 @@ use acacia_audio_core::AudioEventId;
 use acacia_audio_device::AudioMixer;
 use acacia_audio_event_model::parameter_value::invalid;
 use acacia_audio_event_model::schema::AudioStateGroup;
-use acacia_audio_mixer::event::snapshot::SnapshotData;
+use acacia_audio_mixer::event::snapshot::AudioSnapshot;
 
 /// One registered group as the inspector sees it.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -32,7 +32,7 @@ pub struct AudioStateGroupInspection {
 
 struct HeldSnapshot {
     reference: String,
-    data: Arc<SnapshotData>,
+    data: Arc<AudioSnapshot>,
 }
 
 struct StateGroupRow {
@@ -42,7 +42,7 @@ struct StateGroupRow {
     requested: String,
     applied: Option<String>,
     held: Option<HeldSnapshot>,
-    loading: Option<(String, Handle<SnapshotData>)>,
+    loading: Option<(String, Handle<AudioSnapshot>)>,
     error: Option<String>,
     retiring: bool,
 }
@@ -52,7 +52,7 @@ impl StateGroupRow {
         &mut self,
         sample: u64,
         mixer: &mut AudioMixer,
-        resolve: &mut impl FnMut(&str) -> Result<Handle<SnapshotData>, AudioError>,
+        resolve: &mut impl FnMut(&str) -> Result<Handle<AudioSnapshot>, AudioError>,
     ) -> Result<(), AudioError> {
         let wanted = self
             .group
@@ -135,10 +135,10 @@ impl StateGroupRow {
 }
 
 fn poll(
-    loading: &mut Option<(String, Handle<SnapshotData>)>,
+    loading: &mut Option<(String, Handle<AudioSnapshot>)>,
     reference: &str,
-    resolve: &mut impl FnMut(&str) -> Result<Handle<SnapshotData>, AudioError>,
-) -> Result<Option<Arc<SnapshotData>>, AudioError> {
+    resolve: &mut impl FnMut(&str) -> Result<Handle<AudioSnapshot>, AudioError>,
+) -> Result<Option<Arc<AudioSnapshot>>, AudioError> {
     let handle = match loading {
         Some((current, handle)) if current == reference => handle,
         _ => {
@@ -174,7 +174,7 @@ impl StateGroupTable {
         &mut self,
         sample: u64,
         mixer: &mut AudioMixer,
-        mut resolve: impl FnMut(&str) -> Result<Handle<SnapshotData>, AudioError>,
+        mut resolve: impl FnMut(&str) -> Result<Handle<AudioSnapshot>, AudioError>,
     ) {
         self.rows.retain_mut(|row| {
             if row.retiring {

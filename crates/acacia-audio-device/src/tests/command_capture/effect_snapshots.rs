@@ -3,10 +3,10 @@ use crate::command_capture::RecordedAudioCommand;
 use acacia_audio_capture::RecordedPreparedCommand;
 use acacia_audio_capture_api::AudioCommandCaptureOptions;
 use acacia_audio_clock::AudioEffect;
+use acacia_audio_clock::AudioEffectTargetKind;
 use acacia_audio_clock::AutomationCurve;
 use acacia_audio_clock::AutomationPoint;
 use acacia_audio_clock::ClockAutomationTarget;
-use acacia_audio_clock::EffectTarget;
 use acacia_audio_core::RenderLimits;
 use acacia_audio_effects::effects::AudioEffectConfig;
 use acacia_audio_effects::effects::AudioEffectKind;
@@ -104,8 +104,15 @@ fn command_capture_replays_processed_effects_on_buses_and_voices_with_live_contr
             })
             .unwrap();
         run.render(371);
-        for target in [EffectTarget::Voice(VoiceId(19)), EffectTarget::Bus(BusId(0))] {
-            let slot = if matches!(target, EffectTarget::Voice(_)) { 3 } else { 1 };
+        for target in [
+            AudioEffectTargetKind::Voice(VoiceId(19)),
+            AudioEffectTargetKind::Bus(BusId(0)),
+        ] {
+            let slot = if matches!(target, AudioEffectTargetKind::Voice(_)) {
+                3
+            } else {
+                1
+            };
             run.audio
                 .try_send(AudioCommand::SetAutomation {
                     target: ClockAutomationTarget::EffectParameter {

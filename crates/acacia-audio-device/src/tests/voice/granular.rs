@@ -166,7 +166,7 @@ fn probability_zero_and_non_looping_end_drain_cleanly() {
 
 fn controls() -> (AudioState, MixerEngine, crossbeam_channel::Receiver<AudioCommand>) {
     let config = AudioMixerSettings {
-        mix_layout: Some(acacia_audio_core::SpeakerLayout::mono()),
+        mix_layout: Some(acacia_audio_core::AudioSpeakerLayout::mono()),
         buffer_size: 32,
         ..Default::default()
     };

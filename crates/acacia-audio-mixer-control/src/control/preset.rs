@@ -100,7 +100,7 @@ impl<H: ControlHost> AudioMixer<H> {
         let mut sends = [acacia_audio_voice::voice::routing::VoiceSend {
             bus: BusId(0),
             level: 0.0,
-            tap: acacia_audio_clock::SendTap::PreFader,
+            tap: acacia_audio_clock::AudioSendTap::PreFader,
         }; acacia_audio_voice::voice::routing::MAX_VOICE_SENDS];
         let mut count = 0;
         for send in prepared.sends.iter().flatten() {

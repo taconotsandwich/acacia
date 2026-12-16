@@ -8,7 +8,7 @@ use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings, stat
 use acacia_audio_pcm::push::AudioPcmStreamOptions;
 use acacia_audio_source_graph::{GraphPin, SourceGraphOptions};
 use acacia_audio_voice::{
-    voice::granular::GranularOptions, voice::oscillator::OscillatorOptions, voice::source::VoiceState,
+    voice::granular::GranularOptions, voice::oscillator::OscillatorOptions, voice::source::AudioPlaybackState,
     voice::time_stretch::TimeStretchOptions,
 };
 use crossbeam_channel::Receiver;
@@ -430,7 +430,7 @@ fn stream_default_matrix_refusal_does_not_consume_or_evict_a_voice_slot() {
         Err(AudioError::MemoryBudget { .. })
     ));
     assert!(rx.is_empty());
-    assert_eq!(audio.voice_state(voice), VoiceState::Playing);
+    assert_eq!(audio.voice_state(voice), AudioPlaybackState::Playing);
     assert_eq!(memory.usage(None).reserved_bytes, retained);
     assert!(mixer.active_voices.contains_key(&voice));
     memory.set_limit(None, u64::MAX).unwrap();

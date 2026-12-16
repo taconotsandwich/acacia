@@ -1,4 +1,4 @@
-use acacia_audio::{AudioEvent, Instrument, ParameterDefinition, ParameterFlags, ParameterKind};
+use acacia_audio::{AudioEvent, AudioEventParameterFlags, AudioEventParameterInfo, Instrument, ParameterKind};
 use acacia_audio_event_model::{dialogue::DIALOGUE_WILDCARD as WILD, dialogue::DialogueEntry, dialogue::DialogueEvent};
 
 use super::resolver::{Pick, rehearse};
@@ -10,14 +10,14 @@ use crate::event::event_template;
 
 const SEED: u64 = 0x5eed_1234_abcd;
 
-fn labeled(name: &str, labels: &[&str]) -> ParameterDefinition {
-    ParameterDefinition {
+fn labeled(name: &str, labels: &[&str]) -> AudioEventParameterInfo {
+    AudioEventParameterInfo {
         name: name.to_owned(),
         kind: ParameterKind::Labeled {
             labels: labels.iter().map(|label| (*label).to_owned()).collect(),
             default: 0,
         },
-        flags: ParameterFlags::empty(),
+        flags: AudioEventParameterFlags::empty(),
     }
 }
 
@@ -37,7 +37,7 @@ fn programmer() -> AudioEvent {
     toml::from_str(&event_template("dialogue")).unwrap()
 }
 
-fn event(parameters: Vec<ParameterDefinition>, entries: Vec<DialogueEntry>, fallback: Option<&str>) -> AudioEvent {
+fn event(parameters: Vec<AudioEventParameterInfo>, entries: Vec<DialogueEntry>, fallback: Option<&str>) -> AudioEvent {
     let mut event = programmer();
     let arguments = parameters.iter().map(|parameter| parameter.name.clone()).collect();
     event.parameters = parameters;
@@ -305,7 +305,7 @@ fn a_parameter_keeps_its_default_label_while_the_label_stays() {
         labels: vec!["calm".to_owned(), "angry".to_owned()],
         default: 1,
     };
-    event.parameters[1].flags = ParameterFlags::HOLD_ON_STOP;
+    event.parameters[1].flags = AudioEventParameterFlags::HOLD_ON_STOP;
     let default = |event: &AudioEvent| match &event.parameters[1].kind {
         ParameterKind::Labeled { default, .. } => *default,
         other => panic!("{other:?}"),
@@ -313,7 +313,7 @@ fn a_parameter_keeps_its_default_label_while_the_label_stays() {
 
     let edit = edited(&event, ARGUMENTS, "speaker: hero, villain\nmood: bored, calm, angry").unwrap();
     assert_eq!(default(&edit), 2);
-    assert_eq!(edit.parameters[1].flags, ParameterFlags::HOLD_ON_STOP);
+    assert_eq!(edit.parameters[1].flags, AudioEventParameterFlags::HOLD_ON_STOP);
 
     let edit = edited(&event, ARGUMENTS, "speaker: hero, villain\nmood: calm").unwrap();
     assert_eq!(default(&edit), 0);

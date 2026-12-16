@@ -1,5 +1,5 @@
 use super::*;
-use acacia_audio_clock::SendTap;
+use acacia_audio_clock::AudioSendTap;
 use acacia_audio_effects::cost::CpuCost;
 use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_mixer::command::VoiceStart;
@@ -47,7 +47,7 @@ fn inclusive_cost_counts_shared_audio_and_sidechain_dependencies_once_without_al
         source: "A".into(),
         target: "Return".into(),
         level: 1.0,
-        tap: SendTap::PostFader,
+        tap: AudioSendTap::PostFader,
     });
     let mut engine = MixerEngine::new_from_config(&config);
     voice(&mut engine, 1, 1);
@@ -58,7 +58,7 @@ fn inclusive_cost_counts_shared_audio_and_sidechain_dependencies_once_without_al
             send: VoiceSend {
                 bus: BusId(2),
                 level: 1.0,
-                tap: SendTap::PostFader,
+                tap: AudioSendTap::PostFader,
             },
         })
         .unwrap();

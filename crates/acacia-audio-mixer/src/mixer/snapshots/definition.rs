@@ -1,19 +1,19 @@
-use crate::SnapshotData;
+use crate::AudioSnapshot;
 use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_core::memory::{MemoryReservation, arc_storage_bytes};
 use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory};
 use std::{ops::Deref, sync::Arc};
 pub struct Definition {
-    data: SnapshotData,
+    data: AudioSnapshot,
     _storage: MemoryReservation,
 }
 
 impl Definition {
-    pub(super) fn matches(&self, data: &SnapshotData) -> bool {
+    pub(super) fn matches(&self, data: &AudioSnapshot) -> bool {
         self.data == *data
     }
 
-    pub(super) fn new(data: &SnapshotData, memory: &AudioMemory) -> Result<Arc<Self>, AudioError> {
+    pub(super) fn new(data: &AudioSnapshot, memory: &AudioMemory) -> Result<Arc<Self>, AudioError> {
         let parts = [
             arc_storage_bytes::<Self>(),
             data.name.len(),
@@ -38,8 +38,8 @@ impl Definition {
 }
 
 impl Deref for Definition {
-    type Target = SnapshotData;
-    fn deref(&self) -> &SnapshotData {
+    type Target = AudioSnapshot;
+    fn deref(&self) -> &AudioSnapshot {
         &self.data
     }
 }

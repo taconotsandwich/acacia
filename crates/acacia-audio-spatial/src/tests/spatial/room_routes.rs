@@ -1,7 +1,7 @@
 use super::*;
 use crate::spatial::paths::{VoicePath, VoicePaths, VoicePathsInternal};
 use crate::spatial::rooms::{AudioDiffractionSettings, RoomGraph3D};
-use crate::{AudioListener, AudioPortal, AudioRoom, ListenerSelection, ListenerSet, ListenerState, OcclusionParams};
+use crate::{AudioListener, AudioOcclusion, AudioPortal, AudioRoom, ListenerSelection, ListenerSet, ListenerState};
 use acacia_audio_effects::CurveShape;
 use acacia_zone::{ZoneGeometry3D, ZoneShape3D};
 use glam::{Quat, Vec3};
@@ -404,11 +404,11 @@ fn nearest_selection_measures_along_the_route() {
 
 #[test]
 fn route_occlusion_combines_with_the_listener_filter() {
-    let added = OcclusionParams {
+    let added = AudioOcclusion {
         occlusion: 0.5,
         obstruction: 0.25,
     };
-    let held = OcclusionParams {
+    let held = AudioOcclusion {
         occlusion: 0.5,
         obstruction: 0.5,
     };
@@ -429,7 +429,7 @@ fn route_occlusion_combines_with_the_listener_filter() {
     assert_eq!(combined[0], Some(added));
     assert_eq!(
         combined[1],
-        Some(OcclusionParams {
+        Some(AudioOcclusion {
             occlusion: 0.75,
             obstruction: 0.625,
         })

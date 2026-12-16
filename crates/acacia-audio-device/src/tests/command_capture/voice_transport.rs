@@ -1,23 +1,23 @@
 use super::voice_history::{context, playing, record};
 use super::*;
 use acacia_audio_capture_api::FadeState;
+use acacia_audio_clock::AudioSendTap;
 use acacia_audio_clock::ScheduledTime;
-use acacia_audio_clock::SendTap;
+use acacia_audio_core::channels::AudioSpeakerLayout;
 use acacia_audio_core::channels::ChannelMixMatrix;
-use acacia_audio_core::channels::SpeakerLayout;
 use acacia_audio_mixer::mixer::state::reverb_zones::ReverbSends;
 use acacia_audio_spatial::spatial::PreparedAttenuation;
 use acacia_audio_spatial::{
-    SpatialParams, spatial::attenuation::AttenuationModel, spatial::occlusion::OcclusionParams,
+    SpatialParams, spatial::attenuation::AudioAttenuationMode, spatial::occlusion::AudioOcclusion,
 };
 use acacia_audio_voice::voice::routing::VoiceSend;
-use acacia_audio_voice::voice::source::VoiceState;
+use acacia_audio_voice::voice::source::AudioPlaybackState;
 
 fn restore(original: &Run) -> Run {
     let mut restored = Run::new();
     let voice = record(original)
         .rehost::<MixerHost>()
-        .prepare(&SpeakerLayout::stereo(), 48000, &mut context(&restored))
+        .prepare(&AudioSpeakerLayout::stereo(), 48000, &mut context(&restored))
         .unwrap();
     restored.mixer.active_voices.insert(voice);
     restored.mixer.clock.advance(original.mixer.clock.current_samples());
@@ -63,7 +63,7 @@ fn command_capture_voice_transport_keeps_pending_seeks_scheduled_stops_and_activ
             let saved = record(&original);
             assert!(saved.transport.seek.is_some());
             assert_eq!(saved.transport.stop.as_ref().unwrap().started, stopping);
-            assert_eq!(saved.state == VoiceState::Stopping, stopping);
+            assert_eq!(saved.state == AudioPlaybackState::Stopping, stopping);
             let restored = restore(&original);
             compare(original, restored);
         }
@@ -97,7 +97,7 @@ fn command_capture_voice_routing_keeps_reverb_fades_and_listener_occlusion() {
     let mut original = playing(2, false);
     original.render(17);
     let voice = original.mixer.active_voices.get_mut(&VoiceId(77)).unwrap();
-    voice.listener_occlusion[3] = Some(OcclusionParams {
+    voice.listener_occlusion[3] = Some(AudioOcclusion {
         occlusion: 0.31,
         obstruction: 0.79,
     });
@@ -107,7 +107,7 @@ fn command_capture_voice_routing_keeps_reverb_fades_and_listener_occlusion() {
             (index == 0).then_some(VoiceSend {
                 bus: BusId(0),
                 level: 0.37,
-                tap: SendTap::PostFader,
+                tap: AudioSendTap::PostFader,
             })
         }),
         fades: std::array::from_fn(|index| {
@@ -160,7 +160,7 @@ fn command_capture_voice_capture_borrows_matrices_and_custom_attenuation() {
     );
     voice.spatial = Some(SpatialParams {
         attenuation_model: PreparedAttenuation::new(
-            AttenuationModel::Custom {
+            AudioAttenuationMode::Custom {
                 curve: vec![(0.0, 1.0), (13.0, 0.3), (37.0, 0.0)],
             },
             &original.audio.memory(),
@@ -207,22 +207,22 @@ fn command_capture_voice_transport_rejects_invalid_stops_occlusion_and_reverb() 
                 invalid.reverb.sends[0] = Some(VoiceSend {
                     bus: BusId(0),
                     level: f32::NAN,
-                    tap: SendTap::PostFader,
+                    tap: AudioSendTap::PostFader,
                 })
             }
             5 => {
-                invalid.listener_occlusion[7] = Some(OcclusionParams {
+                invalid.listener_occlusion[7] = Some(AudioOcclusion {
                     occlusion: 1.1,
                     obstruction: 0.0,
                 })
             }
-            6 => invalid.state = VoiceState::Inactive,
+            6 => invalid.state = AudioPlaybackState::Inactive,
             _ => unreachable!(),
         }
         assert!(
             invalid
                 .rehost::<MixerHost>()
-                .prepare(&SpeakerLayout::stereo(), 48000, &mut context(&run))
+                .prepare(&AudioSpeakerLayout::stereo(), 48000, &mut context(&run))
                 .is_err(),
             "fault {fault}"
         );

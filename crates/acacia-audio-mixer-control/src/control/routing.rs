@@ -1,5 +1,5 @@
 use super::*;
-use acacia_audio_clock::SendTap;
+use acacia_audio_clock::AudioSendTap;
 use acacia_audio_mixer::config::{BusSend, SidechainDuck};
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -26,7 +26,7 @@ impl<H: ControlHost> AudioMixer<H> {
         self.layout.sends().iter().flatten()
     }
 
-    pub fn send_level(&self, source: BusId, target: BusId, tap: SendTap) -> Option<f32> {
+    pub fn send_level(&self, source: BusId, target: BusId, tap: AudioSendTap) -> Option<f32> {
         let source = self.layout.index(source)? as u16;
         let target = self.layout.index(target)? as u16;
         self.sends()
@@ -34,7 +34,7 @@ impl<H: ControlHost> AudioMixer<H> {
             .map(|send| send.level)
     }
 
-    pub fn set_send(&mut self, source: BusId, target: BusId, level: f32, tap: SendTap) -> Result<(), AudioError> {
+    pub fn set_send(&mut self, source: BusId, target: BusId, level: f32, tap: AudioSendTap) -> Result<(), AudioError> {
         let mut proposed = self.layout.copy(&self.memory)?;
         if !proposed.set_send(source, target, level, tap) {
             return Err(invalid("send", "invalid send, cycle, or send capacity exhausted"));
@@ -54,7 +54,7 @@ impl<H: ControlHost> AudioMixer<H> {
         Ok(())
     }
 
-    pub fn remove_send(&mut self, source: BusId, target: BusId, tap: SendTap) -> Result<(), AudioError> {
+    pub fn remove_send(&mut self, source: BusId, target: BusId, tap: AudioSendTap) -> Result<(), AudioError> {
         self.set_send(source, target, 0.0, tap)
     }
 
@@ -87,7 +87,7 @@ impl<H: ControlHost> AudioMixer<H> {
 }
 
 impl<H: ControlHost> AudioMixer<H> {
-    pub(crate) fn get_send(&self, source: BusId, target: BusId) -> Option<(f32, SendTap)> {
+    pub(crate) fn get_send(&self, source: BusId, target: BusId) -> Option<(f32, AudioSendTap)> {
         let source = self.layout.index(source)? as u16;
         let target = self.layout.index(target)? as u16;
         self.sends()

@@ -26,7 +26,7 @@ fn metadata() -> crate::AudioClipMetadata {
     crate::AudioClipMetadata {
         cues,
         loops,
-        speaker_layout: Some(crate::SpeakerLayout::new(speakers).unwrap()),
+        speaker_layout: Some(crate::AudioSpeakerLayout::new(speakers).unwrap()),
         ..Default::default()
     }
 }
@@ -107,7 +107,7 @@ fn clip_metadata_copy_on_write_retains_each_live_version_without_duplicate_sampl
     let old = first.metadata.clone();
     let changed = first
         .clone()
-        .with_speaker_layout(crate::SpeakerLayout::discrete(2).unwrap())
+        .with_speaker_layout(crate::AudioSpeakerLayout::discrete(2).unwrap())
         .unwrap();
     assert!(!Arc::ptr_eq(&first.metadata, &changed.metadata));
     let new = changed.metadata.clone();
@@ -176,8 +176,8 @@ fn recording_metadata_prepayment_matches_its_allocations_and_copied_layout() {
     let mut speakers = Vec::with_capacity(12);
     speakers.extend([crate::Speaker::FrontLeft, crate::Speaker::FrontRight]);
     for layout in [
-        crate::SpeakerLayout::new(speakers).unwrap(),
-        crate::SpeakerLayout::discrete(2).unwrap(),
+        crate::AudioSpeakerLayout::new(speakers).unwrap(),
+        crate::AudioSpeakerLayout::discrete(2).unwrap(),
     ] {
         let memory = AudioMemory::default();
         assert_eq!(memory.usage(None).reserved_bytes, 0);

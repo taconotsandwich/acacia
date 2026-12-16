@@ -1,4 +1,4 @@
-use super::{MAX_AUDIO_CHANNELS, Speaker, SpeakerLayout, invalid};
+use super::{AudioSpeakerLayout, MAX_AUDIO_CHANNELS, Speaker, invalid};
 use crate::AudioError;
 use serde::{Deserialize, Serialize};
 
@@ -96,7 +96,7 @@ impl ChannelMixMatrix {
     /// Named speakers are matched by position, with missing center/surround
     /// signals folded into remaining speakers. LFE is never synthesized or
     /// folded into full-range speakers. Discrete layouts map channel indices.
-    pub fn for_layouts(input: &SpeakerLayout, output: &SpeakerLayout) -> Self {
+    pub fn for_layouts(input: &AudioSpeakerLayout, output: &AudioSpeakerLayout) -> Self {
         let mut matrix = Self {
             input_channels: input.channels() as u16,
             output_channels: output.channels() as u16,

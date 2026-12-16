@@ -7,18 +7,18 @@ use acacia_audio_event_model::schema::SwitchCase;
 use acacia_audio_event_model::schema::SwitchContainer;
 use acacia_audio_mixer::config::AudioBusConfig;
 use acacia_audio_mixer::config::AudioMixerSettings;
-use acacia_audio_mixer::event::parameter::ParameterDefinition;
-use acacia_audio_mixer::event::parameter::ParameterFlags;
+use acacia_audio_mixer::event::parameter::AudioEventParameterFlags;
+use acacia_audio_mixer::event::parameter::AudioEventParameterInfo;
 use acacia_audio_mixer::event::parameter::ParameterKind;
 
-fn surface() -> ParameterDefinition {
-    ParameterDefinition {
+fn surface() -> AudioEventParameterInfo {
+    AudioEventParameterInfo {
         name: "surface".into(),
         kind: ParameterKind::Labeled {
             labels: vec!["grass".into(), "stone".into(), "water".into(), "sand".into()],
             default: 0,
         },
-        flags: ParameterFlags::empty(),
+        flags: AudioEventParameterFlags::empty(),
     }
 }
 

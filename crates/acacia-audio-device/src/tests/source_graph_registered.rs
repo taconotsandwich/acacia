@@ -5,7 +5,7 @@ use acacia_audio_core::AudioMemory;
 use acacia_audio_effects::effects::AudioEffectParameterValue;
 use acacia_audio_source_graph::GraphSignal;
 use acacia_audio_source_graph::GraphValue;
-use acacia_audio_voice::{voice::preset::EffectDefinition, voice::preset::EffectPreset};
+use acacia_audio_voice::{voice::preset::AudioEffectPreset, voice::preset::EffectDefinition};
 
 use super::*;
 use crate::processor::AudioProcessors;
@@ -51,7 +51,7 @@ fn definition() -> AudioSourceGraphDefinition {
         .node(
             2,
             SourceGraphNodeKind::Effect {
-                effect: EffectPreset {
+                effect: AudioEffectPreset {
                     effect: EffectDefinition::Registered {
                         processor: "graph gain".into(),
                     },

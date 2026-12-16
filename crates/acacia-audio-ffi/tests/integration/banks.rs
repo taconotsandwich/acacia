@@ -80,9 +80,9 @@ fn bank_leases_validate_before_retaining_and_release_without_the_original_world(
     let retained = {
         let audio = world.get_resource::<acacia_audio::AudioState>().unwrap();
         let banks = audio.banks();
-        assert_eq!(banks.info(acacia_audio::AudioBankId(id)).unwrap().residency_leases, 2);
+        assert_eq!(banks.info(acacia_audio::AudioBank(id)).unwrap().residency_leases, 2);
         banks
-            .asset::<acacia_audio::AudioClip>(acacia_audio::AudioBankId(id), "tone")
+            .asset::<acacia_audio::AudioClip>(acacia_audio::AudioBank(id), "tone")
             .unwrap()
             .get()
             .unwrap()

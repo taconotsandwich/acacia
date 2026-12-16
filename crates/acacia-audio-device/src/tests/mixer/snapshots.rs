@@ -7,7 +7,7 @@ use acacia_audio_effects::{effects::AudioEffectConfig, effects::AudioEffectKind}
 #[cfg(test)]
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::{
-    command::AudioCommand, config::AudioMixerSettings, event::snapshot::SnapshotData, state::options::AudioPlayOptions,
+    command::AudioCommand, config::AudioMixerSettings, event::snapshot::AudioSnapshot, state::options::AudioPlayOptions,
 };
 use std::sync::Arc;
 
@@ -23,7 +23,7 @@ struct Harness {
 impl Harness {
     fn new(capacity: usize) -> Self {
         let config = AudioMixerSettings {
-            mix_layout: Some(acacia_audio_core::SpeakerLayout::mono()),
+            mix_layout: Some(acacia_audio_core::AudioSpeakerLayout::mono()),
             sample_rate: 1_000,
             ..Default::default()
         };
@@ -57,7 +57,7 @@ impl Harness {
             .unwrap();
         self.drain();
     }
-    fn activate(&mut self, data: SnapshotData) {
+    fn activate(&mut self, data: AudioSnapshot) {
         self.mixer.register_snapshot(&data).unwrap();
         self.mixer
             .activate_snapshot(&data.name, Fade::linear(data.fade_in_seconds))
@@ -72,8 +72,8 @@ impl Harness {
     }
 }
 
-fn snapshot(name: &str, db: f32, fade: f32) -> SnapshotData {
-    SnapshotData {
+fn snapshot(name: &str, db: f32, fade: f32) -> AudioSnapshot {
+    AudioSnapshot {
         name: name.into(),
         priority: 1,
         bus_volumes: vec![("Master".into(), db)],

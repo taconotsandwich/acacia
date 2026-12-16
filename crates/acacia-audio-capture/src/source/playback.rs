@@ -74,7 +74,7 @@ impl RecordedPlayback {
 
     pub(in super::super) fn prepare(
         self,
-        layout: &acacia_audio_core::SpeakerLayout,
+        layout: &acacia_audio_core::AudioSpeakerLayout,
         output_rate: u32,
         context: &mut super::super::graph_replay::ReplayContext,
     ) -> Result<AudioCommand, AudioError> {

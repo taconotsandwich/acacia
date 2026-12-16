@@ -3,7 +3,7 @@
 use std::fmt;
 use std::num::ParseFloatError;
 
-use acacia_audio::SnapshotData;
+use acacia_audio::AudioSnapshot;
 use acacia_editor_rs::ui::presentation::UIActionEvent;
 
 use acacia_audio_session_editor::document::{
@@ -42,7 +42,7 @@ pub fn snapshot_template(name: &str) -> String {
 }
 
 fn check_snapshot(text: &str) -> Vec<Diagnostic> {
-    let snapshot = match parse_valid(text, SnapshotData::validate) {
+    let snapshot = match parse_valid(text, AudioSnapshot::validate) {
         Ok(snapshot) => snapshot,
         Err(diagnostic) => return vec![diagnostic],
     };
@@ -109,7 +109,7 @@ struct SnapshotPanel;
 
 impl AudioPanel for SnapshotPanel {
     fn present(&mut self, host: &mut PanelHost<'_>) -> Result<(), PanelError> {
-        let snapshot: SnapshotData = host.document.read()?;
+        let snapshot: AudioSnapshot = host.document.read()?;
         host.set_text(NAME, &snapshot.name)?;
         host.set_text(PRIORITY, &snapshot.priority.to_string())?;
         host.set_text(FADE_IN, &snapshot.fade_in_seconds.to_string())?;
@@ -134,7 +134,7 @@ impl AudioPanel for SnapshotPanel {
     }
 }
 
-type SnapshotEdit = Box<dyn FnOnce(&mut SnapshotData)>;
+type SnapshotEdit = Box<dyn FnOnce(&mut AudioSnapshot)>;
 
 fn parse_edit(id: &str, text: &str) -> Result<Option<SnapshotEdit>, String> {
     let seconds = || {

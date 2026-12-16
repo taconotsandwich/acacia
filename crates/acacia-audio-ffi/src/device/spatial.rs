@@ -4,7 +4,7 @@ use crate::ffi_types::FfiAudioCone;
 use crate::value;
 use acacia_audio_core::VoiceId;
 use acacia_audio_device::AudioState;
-use acacia_audio_spatial::{spatial::cone::DirectionalCone, spatial::occlusion::OcclusionParams};
+use acacia_audio_spatial::{spatial::cone::AudioCone, spatial::occlusion::AudioOcclusion};
 use acacia_ffi_abi::{ArgError, In, Out};
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::report;
@@ -27,7 +27,7 @@ pub extern "C" fn acacia_audio_voice_set_listener_occlusion(
             audio.set_listener_occlusion(
                 VoiceId(voice),
                 listener as usize,
-                (enabled != 0).then_some(OcclusionParams { occlusion, obstruction }),
+                (enabled != 0).then_some(AudioOcclusion { occlusion, obstruction }),
             )
         })
     })
@@ -68,8 +68,8 @@ pub extern "C" fn acacia_audio_voice_get_listener_occlusion(
     })
 }
 
-pub(super) fn cone(value: FfiAudioCone) -> DirectionalCone {
-    DirectionalCone {
+pub(super) fn cone(value: FfiAudioCone) -> AudioCone {
+    AudioCone {
         inner_angle: value.inner_angle,
         outer_angle: value.outer_angle,
         outer_gain: value.outer_gain,
@@ -91,6 +91,6 @@ pub extern "C" fn acacia_audio_voice_set_cone(voice: u32, value: In<'_, FfiAudio
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_set_occlusion(voice: u32, occlusion: f32, obstruction: f32) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        with_audio_state_mut(|audio| audio.set_occlusion(VoiceId(voice), OcclusionParams { occlusion, obstruction }))
+        with_audio_state_mut(|audio| audio.set_occlusion(VoiceId(voice), AudioOcclusion { occlusion, obstruction }))
     })
 }

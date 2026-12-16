@@ -55,7 +55,7 @@ pub struct AudioRecording {
     output: Option<memory::Export>,
     consumer: rtrb::Consumer<f32>,
     format: AudioPcmFormat,
-    layout: acacia_audio_core::SpeakerLayout,
+    layout: acacia_audio_core::AudioSpeakerLayout,
     shared: Arc<Shared>,
     progress: Arc<Progress>,
     max_frames: u32,
@@ -211,7 +211,7 @@ impl Writer {
 pub fn validate(
     format: AudioPcmFormat,
     options: AudioRecordingOptions,
-    layout: &acacia_audio_core::SpeakerLayout,
+    layout: &acacia_audio_core::AudioSpeakerLayout,
     capacity: usize,
 ) -> Result<usize, AudioError> {
     super::validate_format(format)?;
@@ -241,7 +241,7 @@ pub fn validate(
 pub fn start(
     format: AudioPcmFormat,
     options: AudioRecordingOptions,
-    layout: Option<acacia_audio_core::SpeakerLayout>,
+    layout: Option<acacia_audio_core::AudioSpeakerLayout>,
     memory: Option<&acacia_audio_core::AudioMemory>,
 ) -> Result<(Tap, AudioRecording), AudioError> {
     start_with_capacity(format, options, layout, options.max_frames as usize, memory)
@@ -249,12 +249,15 @@ pub fn start(
 pub fn start_with_capacity(
     format: AudioPcmFormat,
     options: AudioRecordingOptions,
-    layout: Option<acacia_audio_core::SpeakerLayout>,
+    layout: Option<acacia_audio_core::AudioSpeakerLayout>,
     capacity: usize,
     memory: Option<&acacia_audio_core::AudioMemory>,
 ) -> Result<(Tap, AudioRecording), AudioError> {
     super::validate_format(format)?;
-    let layout = layout.map_or_else(|| acacia_audio_core::SpeakerLayout::for_channels(format.channels), Ok)?;
+    let layout = layout.map_or_else(
+        || acacia_audio_core::AudioSpeakerLayout::for_channels(format.channels),
+        Ok,
+    )?;
     let samples = validate(format, options, &layout, capacity)?;
     let reservations = memory::Reservations::new(
         memory,

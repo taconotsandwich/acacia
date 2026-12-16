@@ -1,6 +1,6 @@
 use acacia_audio_core::{AudioClip, BusId, VoiceId};
 use acacia_audio_spatial::SpatialParams;
-use acacia_audio_spatial::spatial::attenuation::AttenuationModel;
+use acacia_audio_spatial::spatial::attenuation::AudioAttenuationMode;
 use acacia_core::AssetId;
 use acacia_loader::Handle;
 use glam::Vec3;
@@ -20,9 +20,9 @@ pub struct AudioSourceSettings {
     pub pan: f32,
     pub min_distance: f32,
     pub max_distance: f32,
-    pub attenuation_model: AttenuationModel,
-    pub cone: Option<acacia_audio_spatial::spatial::cone::DirectionalCone>,
-    pub occlusion: acacia_audio_spatial::spatial::occlusion::OcclusionParams,
+    pub attenuation_model: AudioAttenuationMode,
+    pub cone: Option<acacia_audio_spatial::spatial::cone::AudioCone>,
+    pub occlusion: acacia_audio_spatial::spatial::occlusion::AudioOcclusion,
     pub looping: bool,
     /// Start the assigned clip once it is loaded and this source is active.
     pub play_on_start: bool,
@@ -42,7 +42,7 @@ impl Default for AudioSourceSettings {
             pan: 0.0,
             min_distance: 1.0,
             max_distance: 100.0,
-            attenuation_model: AttenuationModel::InverseSquared,
+            attenuation_model: AudioAttenuationMode::InverseSquared,
             cone: None,
             occlusion: Default::default(),
             looping: false,

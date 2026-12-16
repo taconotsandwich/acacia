@@ -6,7 +6,7 @@ fn config() -> AudioMixerSettings {
         buffer_size: 8,
         physical_voices: 2,
         virtual_voices: 4,
-        mix_layout: Some(acacia_audio_core::SpeakerLayout::mono()),
+        mix_layout: Some(acacia_audio_core::AudioSpeakerLayout::mono()),
         ..Default::default()
     }
 }

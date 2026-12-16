@@ -1,5 +1,5 @@
 use crate::AudioState;
-use acacia_audio_clock::{AudioEffect, EffectTarget};
+use acacia_audio_clock::{AudioEffect, AudioEffectTargetKind};
 use acacia_audio_mixer_control::inspection::{AudioVoiceInspection, effect_snapshot};
 
 use acacia_audio_spatial::ListenerSelectionInternal;
@@ -21,7 +21,7 @@ impl AudioState {
                     .filter_map(|slot| {
                         let effect = tracked.effects[slot].as_ref()?;
                         let handle = AudioEffect {
-                            target: EffectTarget::Voice(voice.id),
+                            target: AudioEffectTargetKind::Voice(voice.id),
                             slot,
                             generation: effect.generation,
                         };

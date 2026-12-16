@@ -7,20 +7,20 @@ use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_audio_voice::voice::modulation::Modulator;
 use acacia_audio_voice::voice::modulation::ModulatorSource;
 use acacia_audio_voice::voice::preset::AudioPreset;
-use acacia_audio_voice::{voice::modulation::LfoWaveform, voice::modulation::ModulatorHandle};
+use acacia_audio_voice::{voice::modulation::AudioModulation, voice::modulation::LfoWaveform};
 
 struct Fixture {
     audio: AudioState,
     engine: acacia_audio_mixer::mixer::state::MixerEngine,
     receiver: crossbeam_channel::Receiver<AudioCommand>,
     voice: acacia_audio_core::VoiceId,
-    handle: ModulatorHandle,
+    handle: AudioModulation,
 }
 
 impl Fixture {
     fn new(source: ModulatorSource) -> Self {
         let config = AudioMixerSettings {
-            mix_layout: Some(acacia_audio_core::SpeakerLayout::mono()),
+            mix_layout: Some(acacia_audio_core::AudioSpeakerLayout::mono()),
             sample_rate: 1000,
             buffer_size: 64,
             ..Default::default()

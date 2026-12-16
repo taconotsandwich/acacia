@@ -6,26 +6,26 @@ use acacia_audio_core::AudioEventId;
 use acacia_audio_event::AudioEvents;
 use acacia_audio_event_model::AudioEvent;
 use acacia_audio_event_model::Instrument;
-use acacia_audio_mixer::event::parameter::ParameterDefinition;
-use acacia_audio_mixer::event::parameter::ParameterFlags;
+use acacia_audio_mixer::event::parameter::AudioEventParameterFlags;
+use acacia_audio_mixer::event::parameter::AudioEventParameterInfo;
 use acacia_audio_mixer::event::parameter::ParameterKind;
 use acacia_core::AssetId;
 use acacia_loader::Handle;
 use std::sync::Arc;
 
-fn continuous(name: &str, default: f32) -> ParameterDefinition {
-    ParameterDefinition {
+fn continuous(name: &str, default: f32) -> AudioEventParameterInfo {
+    AudioEventParameterInfo {
         name: name.into(),
         kind: ParameterKind::Continuous {
             min: 0.0,
             max: 1.0,
             default,
         },
-        flags: ParameterFlags::empty(),
+        flags: AudioEventParameterFlags::empty(),
     }
 }
 
-fn parent(parameters: Vec<ParameterDefinition>) -> AudioEvent {
+fn parent(parameters: Vec<AudioEventParameterInfo>) -> AudioEvent {
     let mut definition = reference("root", "leaf");
     let Instrument::Nested { inherit_parameters, .. } = &mut definition.instrument else {
         unreachable!()
@@ -35,7 +35,7 @@ fn parent(parameters: Vec<ParameterDefinition>) -> AudioEvent {
     definition
 }
 
-fn leaf(parameters: Vec<ParameterDefinition>) -> AudioEvent {
+fn leaf(parameters: Vec<AudioEventParameterInfo>) -> AudioEvent {
     let mut definition = definition(Instrument::Single { clip: "tone".into() });
     definition.parameters = parameters;
     definition

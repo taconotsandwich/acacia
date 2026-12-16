@@ -140,7 +140,7 @@ fn changing_source_orientation_updates_directional_cone_without_motion() {
     let mut cache = AudioSourceVelocityCache::default();
     let settings = AudioSourceSettings {
         instances: vec![VoiceId(1)],
-        cone: Some(acacia_audio_spatial::spatial::cone::DirectionalCone::default()),
+        cone: Some(acacia_audio_spatial::spatial::cone::AudioCone::default()),
         ..Default::default()
     };
     acacia_audio_device::state::track_source(&mut state, source3d_key(Entity::new(1, 0)), vec![VoiceId(1)]);

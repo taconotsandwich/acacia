@@ -8,7 +8,7 @@ use acacia_audio::spatial::rooms::RoomGraph2D;
 use acacia_audio::spatial::rooms::RoomGraph3D;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use acacia_audio::{
-    AudioDiffractionSettings, AudioPortal, AudioRoom, AudioSurfaceMaterial, OcclusionParams,
+    AudioDiffractionSettings, AudioOcclusion, AudioPortal, AudioRoom, AudioSurfaceMaterial,
     spatial::{
         paths::VoicePath,
         rooms::{RoomGraph, RoomRoute, RoomSpace},
@@ -212,7 +212,7 @@ impl Placed {
     }
 
     #[cfg(feature = "dimension-3d")]
-    pub(super) fn ways(&self, source: Vec3, transmission: impl FnMut(&str) -> Option<OcclusionParams>) -> Vec<Segment> {
+    pub(super) fn ways(&self, source: Vec3, transmission: impl FnMut(&str) -> Option<AudioOcclusion>) -> Vec<Segment> {
         let rooms: Vec<_> = self
             .rooms_3d
             .iter()
@@ -232,7 +232,7 @@ impl Placed {
     pub(super) fn ways_2d(
         &self,
         source: Vec2,
-        transmission: impl FnMut(&str) -> Option<OcclusionParams>,
+        transmission: impl FnMut(&str) -> Option<AudioOcclusion>,
     ) -> Vec<Segment> {
         let rooms: Vec<_> = self
             .rooms_2d
@@ -297,7 +297,7 @@ fn through_portals<S: RoomSpace>(
     VoicePath {
         gain: route.openness,
         offset: S::lift_offset(S::sub(route.virtual_position, source)),
-        occlusion: OcclusionParams {
+        occlusion: AudioOcclusion {
             occlusion: 0.0,
             obstruction: settings.obstruction(route.angle_degrees),
         },
@@ -305,7 +305,7 @@ fn through_portals<S: RoomSpace>(
 }
 
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
-fn transmission(reference: &str) -> Option<OcclusionParams> {
+fn transmission(reference: &str) -> Option<AudioOcclusion> {
     let asset = match reference.strip_prefix("project://") {
         Some(key) => host::asset_at_path(key.split('#').next().unwrap_or(key)),
         None => host::asset(reference),

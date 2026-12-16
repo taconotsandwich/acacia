@@ -6,9 +6,9 @@ use acacia_audio_spatial::spatial::rooms::RoomGraph2D;
 #[cfg(feature = "dimension-3d")]
 use acacia_audio_spatial::spatial::rooms::RoomGraph3D;
 use acacia_audio_spatial::{
-    geometry::GeometryDimension, geometry::GeometryOcclusionOptions, geometry::GeometryOcclusionState,
+    geometry::AudioGeometryOcclusion, geometry::GeometryDimension, geometry::GeometryOcclusionState,
     geometry::GeometryOcclusionStatus, schema::AudioRoom, spatial::ListenerState, spatial::listeners::AudioListener,
-    spatial::listeners::ListenerBlend, spatial::listeners::ListenerSelection, spatial::occlusion::OcclusionParams,
+    spatial::listeners::ListenerBlend, spatial::listeners::ListenerSelection, spatial::occlusion::AudioOcclusion,
 };
 #[cfg(feature = "dimension-3d")]
 use acacia_zone::{ZoneGeometry3D, ZoneShape3D};
@@ -16,11 +16,11 @@ use acacia_zone::{ZoneGeometry3D, ZoneShape3D};
 use glam::Quat;
 use glam::Vec3;
 
-const THIN: OcclusionParams = OcclusionParams {
+const THIN: AudioOcclusion = AudioOcclusion {
     occlusion: 0.2,
     obstruction: 0.0,
 };
-const THICK: OcclusionParams = OcclusionParams {
+const THICK: AudioOcclusion = AudioOcclusion {
     occlusion: 0.9,
     obstruction: 0.1,
 };
@@ -33,8 +33,8 @@ struct Harness {
     voice: VoiceId,
 }
 
-fn options() -> GeometryOcclusionOptions {
-    GeometryOcclusionOptions {
+fn options() -> AudioGeometryOcclusion {
+    AudioGeometryOcclusion {
         dimension: if cfg!(feature = "physics-3d") {
             GeometryDimension::ThreeD
         } else {
@@ -107,7 +107,7 @@ impl Harness {
         self.audio.voice_geometry_occlusion(self.voice).unwrap().unwrap()
     }
 
-    fn occlusion(&self, listener: usize) -> Option<OcclusionParams> {
+    fn occlusion(&self, listener: usize) -> Option<AudioOcclusion> {
         self.audio.voice_listener_occlusion(self.voice, listener).unwrap()
     }
 
@@ -137,7 +137,7 @@ fn nyquist() -> Vec<f32> {
         .collect()
 }
 
-fn level_through(samples: Vec<f32>, loss: OcclusionParams) -> f32 {
+fn level_through(samples: Vec<f32>, loss: AudioOcclusion) -> f32 {
     let mut h = Harness::new(samples);
     h.audio.update_geometry_transmission(0.0, |_| Some(Some(loss)));
     assert_eq!(h.occlusion(0), Some(loss));
@@ -224,10 +224,10 @@ fn a_listener_with_a_room_route_casts_no_ray() {
 
 #[test]
 fn old_options_stay_binary() {
-    assert!(!GeometryOcclusionOptions::default().surface_materials);
+    assert!(!AudioGeometryOcclusion::default().surface_materials);
     let mut table = acacia_binary::Table::new();
     table.insert("query_interval_seconds".to_string(), acacia_binary::Value::Float(0.5));
-    let decoded: GeometryOcclusionOptions = acacia_binary::from_value(acacia_binary::Value::Table(table)).unwrap();
+    let decoded: AudioGeometryOcclusion = acacia_binary::from_value(acacia_binary::Value::Table(table)).unwrap();
     assert!(!decoded.surface_materials);
     assert_eq!(decoded.query_interval_seconds, 0.5);
 }

@@ -41,7 +41,7 @@ pub struct RecordedTap<H = Vec<f32>> {
     pub target_delay: f32,
     pub level: f32,
     pub target_level: f32,
-    pub occlusion: Option<OcclusionParams>,
+    pub occlusion: Option<AudioOcclusion>,
     pub filter: RecordedOcclusionFilter<H>,
 }
 

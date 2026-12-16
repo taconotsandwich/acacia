@@ -13,7 +13,7 @@ use acacia_audio_effects::{
 };
 use acacia_audio_event_model::{AudioEvent, Instrument, StealingMode, Timeline};
 use acacia_audio_mixer::{
-    config::AudioMixerSettings, event::parameter::ParameterDefinition, event::parameter::ParameterFlags,
+    config::AudioMixerSettings, event::parameter::AudioEventParameterFlags, event::parameter::AudioEventParameterInfo,
     event::parameter::ParameterKind, state::options::AudioPlayOptions,
 };
 use acacia_audio_source_graph::{GraphPin, GraphSignal, GraphValue, SourceGraphOptions};
@@ -145,22 +145,22 @@ fn inspection_discovers_event_definitions_globals_readonly_and_clock_without_con
         fade_out: Fade::NONE,
     };
     definition.parameters = vec![
-        ParameterDefinition {
+        AudioEventParameterInfo {
             name: "mood".into(),
             kind: ParameterKind::Labeled {
                 labels: vec!["quiet".into(), "loud".into()],
                 default: 0,
             },
-            flags: ParameterFlags::GLOBAL,
+            flags: AudioEventParameterFlags::GLOBAL,
         },
-        ParameterDefinition {
+        AudioEventParameterInfo {
             name: "fixed".into(),
             kind: ParameterKind::Continuous {
                 min: 0.0,
                 max: 1.0,
                 default: 0.75,
             },
-            flags: ParameterFlags::READ_ONLY,
+            flags: AudioEventParameterFlags::READ_ONLY,
         },
     ];
     let id = events.create(Arc::new(definition)).unwrap();
@@ -178,7 +178,7 @@ fn inspection_discovers_event_definitions_globals_readonly_and_clock_without_con
         inspected.instances[0].parameters[1]
             .definition
             .flags
-            .contains(ParameterFlags::READ_ONLY)
+            .contains(AudioEventParameterFlags::READ_ONLY)
     );
     assert_eq!(inspected.globals[0].value, 1.0);
     assert_eq!(

@@ -1,9 +1,9 @@
 use super::{FromFfi, IntoFfi};
 use crate::ffi_types::FfiAudioGeometryOcclusionOptions;
 use acacia_audio_core::AudioError;
-use acacia_audio_spatial::{GeometryDimension, GeometryOcclusionOptions};
+use acacia_audio_spatial::{AudioGeometryOcclusion, GeometryDimension};
 
-impl IntoFfi<FfiAudioGeometryOcclusionOptions> for GeometryOcclusionOptions {
+impl IntoFfi<FfiAudioGeometryOcclusionOptions> for AudioGeometryOcclusion {
     fn into_ffi(self) -> FfiAudioGeometryOcclusionOptions {
         let value = self;
         FfiAudioGeometryOcclusionOptions {
@@ -17,7 +17,7 @@ impl IntoFfi<FfiAudioGeometryOcclusionOptions> for GeometryOcclusionOptions {
     }
 }
 
-impl FromFfi<FfiAudioGeometryOcclusionOptions> for GeometryOcclusionOptions {
+impl FromFfi<FfiAudioGeometryOcclusionOptions> for AudioGeometryOcclusion {
     fn from_ffi(value: FfiAudioGeometryOcclusionOptions) -> Result<Self, AudioError> {
         let dimension = match value.dimension {
             2 => GeometryDimension::TwoD,
@@ -37,7 +37,7 @@ impl FromFfi<FfiAudioGeometryOcclusionOptions> for GeometryOcclusionOptions {
             dimension,
             layer_mask: value.layer_mask,
             include_triggers: value.include_triggers != 0,
-            blocked: acacia_audio_spatial::OcclusionParams {
+            blocked: acacia_audio_spatial::AudioOcclusion {
                 occlusion: value.occlusion,
                 obstruction: value.obstruction,
             },

@@ -1,7 +1,7 @@
 use super::*;
 use acacia_audio_clock::Fade;
 use acacia_audio_event_model::{schema::SequenceMode, schema::SequenceSettings};
-use acacia_audio_mixer::event::parameter::ParameterFlags;
+use acacia_audio_mixer::event::parameter::AudioEventParameterFlags;
 
 #[test]
 fn container_types_round_trip() {
@@ -128,7 +128,7 @@ fn switch_rejects_invalid_data() {
 fn switch_labels_must_match_the_declared_parameter() {
     let mut definition = event(Instrument::Switch(switch()));
     assert_invalid(definition.validate(), "unknown parameter 'surface'");
-    definition.parameters = vec![continuous("surface", ParameterFlags::empty())];
+    definition.parameters = vec![continuous("surface", AudioEventParameterFlags::empty())];
     assert_invalid(definition.validate(), "must be a labeled parameter");
     definition.parameters = vec![labeled("surface", &["wood"])];
     assert_invalid(definition.validate(), "'metal' is not a label of 'surface'");
@@ -384,7 +384,7 @@ fn layer_crossfades_need_ordered_ranges_and_known_parameters() {
         }],
     });
     assert_invalid(definition.validate(), "unknown parameter 'speed'");
-    definition.parameters = vec![continuous("speed", ParameterFlags::empty())];
+    definition.parameters = vec![continuous("speed", AudioEventParameterFlags::empty())];
     definition.validate().unwrap();
 
     let builtin = event(Instrument::Layered {

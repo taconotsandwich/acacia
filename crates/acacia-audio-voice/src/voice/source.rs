@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-pub enum VoiceState {
+pub enum AudioPlaybackState {
     Inactive,
     Playing,
     Paused,

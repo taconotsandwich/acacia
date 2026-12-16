@@ -21,8 +21,8 @@ use acacia_audio_event_model::{AudioEvent, Instrument};
 use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_mixer::config::AudioMasterConfig;
 use acacia_audio_mixer::config::AudioMixerSettings;
+use acacia_audio_mixer::event::snapshot::AudioSnapshot;
 use acacia_audio_mixer::event::snapshot::AudioSnapshotLoader;
-use acacia_audio_mixer::event::snapshot::SnapshotData;
 use acacia_audio_spatial::schema::{AudioReflectSettings, AudioSurfaceMaterial};
 use acacia_core::{Asset, AssetId};
 use acacia_import_core::typed_data::TypedDataImporters;
@@ -192,7 +192,7 @@ fn document_types_match_their_runtime_assets() {
     type_names.sort_unstable();
     let mut expected = vec![
         AudioEvent::TYPE_NAME,
-        SnapshotData::TYPE_NAME,
+        AudioSnapshot::TYPE_NAME,
         AudioStateGroup::TYPE_NAME,
         AudioSurfaceMaterial::TYPE_NAME,
         AudioConversionProfile::TYPE_NAME,

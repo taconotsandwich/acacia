@@ -13,7 +13,7 @@ Package: `acacia-audio`. Zone: runtime.
 - Owns the listener model: `ListenerSet` with `MAX_LISTENERS` slots,
   `ListenerSelection` masks, `ListenerBlend` and `ListenerZoneFilter`.
 - Owns per-voice spatial parameters (`SpatialParams`, `Attenuation`,
-  `DirectionalCone`, `OcclusionParams`) and the math that turns them into
+  `AudioCone`, `AudioOcclusion`) and the math that turns them into
   gain, pan and pitch.
 - Owns the spatializers: constant-power panning, the measured
   `MeasuredHrtf` (with `hrtf`) and the `SpeakerPanner` for speaker
@@ -30,15 +30,15 @@ Package: `acacia-audio`. Zone: runtime.
 |---|---|
 | `schema` | Scene components: `AudioListener2D`, `AudioListener3D`, `AudioRoom`, `AudioPortal`, `AudioDiffractionSettings`, `AudioSurface`, `AudioSurfaceMaterial`, `AudioReflectSettings`, `MultiPositionEmitter`, `MultiPositionMode` |
 | `spatial::listeners` | `AudioListener`, `ListenerSet`, `ListenerSelection`, `ListenerBlend`, `ListenerZoneFilter`, `ListenerMix`, `listener_gain`; `descriptors` |
-| `spatial::attenuation`, `spatial::cone`, `spatial::doppler`, `spatial::panning` | `Attenuation`, `AttenuationModel` (including a custom curve); `DirectionalCone`; `doppler_pitch`; `constant_power_pan`, `compute_pan_angle` |
-| `spatial::hrtf` | `Spatializer`, `HrtfSpatializer`, `PanningSpatializer`, `build`; `HrtfDataset`, `HrtfMeasurement`, `MeasuredHrtf` (`hrtf`) |
+| `spatial::attenuation`, `spatial::cone`, `spatial::doppler`, `spatial::panning` | `Attenuation`, `AudioAttenuationMode` (including a custom curve); `AudioCone`; `doppler_pitch`; `constant_power_pan`, `compute_pan_angle` |
+| `spatial::hrtf` | `AudioSpatializer`, `HrtfSpatializer`, `PanningSpatializer`, `build`; `HrtfDataset`, `HrtfMeasurement`, `MeasuredHrtf` (`hrtf`) |
 | `spatial::speakers`, `spatial::speaker_output` | `SpeakerPanner` over a layout's speaker triangles and pairs; `SpeakerOutput` with LFE and stereo mixdown matrices |
-| `spatial::occlusion` | `OcclusionParams`, `OcclusionFilter`, `RecordedOcclusionFilter` |
+| `spatial::occlusion` | `AudioOcclusion`, `OcclusionFilter`, `RecordedOcclusionFilter` |
 | `spatial::renderers` | `PreparedSpatializers` (one history per listener slot), `prepare_renderers` |
 | `spatial::rooms` | `RoomGraph` over `Space2D` or `Space3D`, `RoomPortalInfo`; `route` (`RoomRoute`), `reflections`, `emitters`, `descriptors` (dimension features) |
 | `spatial::paths` | `VoicePath`, `VoiceTap`, `VoicePaths`, `accumulate` |
 | `reverb_send`, `reverb_snapshot`, `reverb_inspect` | `AudioReverbSend`, `AudioZoneBindings`, `ZoneOverrides`, `MAX_REVERB_BUSES`; `compile_audio_reverb_zones`, `PreparedAudioReverbZones`, `RecordedAudioReverbZones`, `ZoneMix`; `ListenerReverbInspection` |
-| `geometry`, `ambisonic` | `GeometryOcclusionOptions`, `GeometryOcclusionState`, `GeometryDimension`; `AmbisonicOptions`, `AmbisonicSpace` |
+| `geometry`, `ambisonic` | `AudioGeometryOcclusion`, `GeometryOcclusionState`, `GeometryDimension`; `AmbisonicOptions`, `AmbisonicSpace` |
 | `spatial_params`, `spatial::prepared_attenuation` | `SpatialParams`, `PreparedSpatialParams`; `PreparedAttenuation`, attenuation admitted into reserved storage |
 | `src/script.rs` | Explicit opt-in script API re-exports |
 
@@ -80,7 +80,7 @@ voice's spatializer, and mixes the reverb sends from `ZoneMix`.
    before they reach render storage.
 3. HRTF uses the KEMAR set in `data/kemar.bin`, resampled from 44100 Hz
    when needed and shared per sample rate through `AudioMemory`. Without
-   `hrtf`, asking for `Spatializer::Hrtf` is an error.
+   `hrtf`, asking for `AudioSpatializer::Hrtf` is an error.
 4. At most `MAX_REVERB_BUSES` reverb buses are active at once; a compile
    that would need more fails. `mix` allocates nothing.
 5. Reflections follow the zone shape: 3D reflects off `Box` zones to

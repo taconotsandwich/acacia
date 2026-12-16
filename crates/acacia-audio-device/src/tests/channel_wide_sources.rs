@@ -1,6 +1,6 @@
 use crate::AudioState;
 use acacia_audio_core::AudioRenderState;
-use acacia_audio_core::channels::SpeakerLayout;
+use acacia_audio_core::channels::AudioSpeakerLayout;
 use acacia_audio_core::clip::AudioClip;
 use acacia_audio_core::{PreparedResampleHistory, VoiceId};
 use acacia_audio_mixer::command::VoiceStart;
@@ -26,7 +26,7 @@ impl Harness {
     fn new(channels: u16) -> Self {
         let config = AudioMixerSettings {
             buffer_size: 128,
-            mix_layout: Some(SpeakerLayout::for_channels(channels).unwrap()),
+            mix_layout: Some(AudioSpeakerLayout::for_channels(channels).unwrap()),
             physical_voices: 1,
             virtual_voices: 4,
             ..Default::default()

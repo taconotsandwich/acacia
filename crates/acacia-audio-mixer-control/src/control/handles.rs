@@ -4,7 +4,7 @@ use acacia_audio_mixer::mixer::graph::meter::BusMeterInternal;
 
 impl<H: ControlHost> AudioMixer<H> {
     pub fn effect(&self, handle: AudioEffect) -> Option<&EffectControl> {
-        let acacia_audio_clock::EffectTarget::Bus(bus) = handle.target else {
+        let acacia_audio_clock::AudioEffectTargetKind::Bus(bus) = handle.target else {
             return None;
         };
         let effect = self.bus(bus)?.effects.get(handle.slot)?.as_ref()?;
@@ -14,7 +14,7 @@ impl<H: ControlHost> AudioMixer<H> {
     pub fn effect_handle(&self, bus: BusId, slot: usize) -> Option<AudioEffect> {
         let effect = self.bus(bus)?.effects.get(slot)?.as_ref()?;
         Some(AudioEffect {
-            target: acacia_audio_clock::EffectTarget::Bus(bus),
+            target: acacia_audio_clock::AudioEffectTargetKind::Bus(bus),
             slot,
             generation: effect.generation,
         })
@@ -25,8 +25,8 @@ impl<H: ControlHost> AudioMixer<H> {
             return Err(invalid("effect", "effect handle is stale or belongs to another target"));
         }
         match handle.target {
-            acacia_audio_clock::EffectTarget::Bus(bus) => Ok((bus, handle.slot)),
-            acacia_audio_clock::EffectTarget::Voice(_) => unreachable!("validated bus effect"),
+            acacia_audio_clock::AudioEffectTargetKind::Bus(bus) => Ok((bus, handle.slot)),
+            acacia_audio_clock::AudioEffectTargetKind::Voice(_) => unreachable!("validated bus effect"),
         }
     }
 

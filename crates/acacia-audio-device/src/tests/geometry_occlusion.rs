@@ -3,9 +3,9 @@ use acacia_audio_clock::Fade;
 use acacia_audio_core::{VoiceId, clip::AudioClip};
 use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings, state::options::AudioPlayOptions};
 use acacia_audio_spatial::{
-    geometry::GeometryDimension, geometry::GeometryOcclusionOptions, geometry::GeometryOcclusionState,
+    geometry::AudioGeometryOcclusion, geometry::GeometryDimension, geometry::GeometryOcclusionState,
     geometry::GeometryOcclusionStatus, spatial::ListenerState, spatial::listeners::AudioListener,
-    spatial::listeners::ListenerBlend, spatial::listeners::ListenerSelection, spatial::occlusion::OcclusionParams,
+    spatial::listeners::ListenerBlend, spatial::listeners::ListenerSelection, spatial::occlusion::AudioOcclusion,
 };
 use glam::Vec3;
 
@@ -16,8 +16,8 @@ struct Harness {
     voice: VoiceId,
 }
 
-fn options() -> GeometryOcclusionOptions {
-    GeometryOcclusionOptions {
+fn options() -> AudioGeometryOcclusion {
+    AudioGeometryOcclusion {
         dimension: if cfg!(feature = "physics-3d") {
             GeometryDimension::ThreeD
         } else {
@@ -232,20 +232,20 @@ fn geometry_occlusion_uses_accepted_positions_and_recovers_from_missing_worlds()
 fn geometry_occlusion_validation_preserves_the_existing_configuration() {
     let mut h = Harness::new(16);
     for invalid in [
-        GeometryOcclusionOptions {
+        AudioGeometryOcclusion {
             query_interval_seconds: f32::NAN,
             ..options()
         },
-        GeometryOcclusionOptions {
+        AudioGeometryOcclusion {
             query_interval_seconds: -1.0,
             ..options()
         },
-        GeometryOcclusionOptions {
+        AudioGeometryOcclusion {
             query_interval_seconds: 61.0,
             ..options()
         },
-        GeometryOcclusionOptions {
-            blocked: OcclusionParams {
+        AudioGeometryOcclusion {
+            blocked: AudioOcclusion {
                 occlusion: 1.1,
                 obstruction: 0.0,
             },

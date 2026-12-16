@@ -12,10 +12,11 @@ use acacia_audio_event_model::{AudioEvent, Instrument, StealingMode};
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::{
     command::AudioCommand, config::AudioMixerSettings, event::automation::Automation,
-    event::automation::AutomationTarget, event::snapshot::SnapshotData,
+    event::automation::AutomationTarget, event::snapshot::AudioSnapshot,
 };
 use acacia_audio_mixer::{
-    event::parameter::ParameterDefinition, event::parameter::ParameterFlags, event::parameter::ParameterKind,
+    event::parameter::AudioEventParameterFlags, event::parameter::AudioEventParameterInfo,
+    event::parameter::ParameterKind,
 };
 use acacia_core::AssetId;
 use acacia_loader::Handle;
@@ -38,7 +39,7 @@ struct Harness {
     receiver: crossbeam_channel::Receiver<AudioCommand>,
     clips: HashMap<String, Handle<AudioClip>>,
     definitions: HashMap<String, Handle<AudioEvent>>,
-    snapshots: HashMap<String, Handle<SnapshotData>>,
+    snapshots: HashMap<String, Handle<AudioSnapshot>>,
 }
 
 impl Harness {
@@ -145,8 +146,8 @@ fn constant_clip(frames: usize) -> Handle<AudioClip> {
     handle
 }
 
-fn continuous(name: &str, flags: ParameterFlags, default: f32) -> ParameterDefinition {
-    ParameterDefinition {
+fn continuous(name: &str, flags: AudioEventParameterFlags, default: f32) -> AudioEventParameterInfo {
+    AudioEventParameterInfo {
         name: name.into(),
         kind: ParameterKind::Continuous {
             min: 0.0,
@@ -181,7 +182,7 @@ fn event(instrument: Instrument) -> AudioEvent {
 }
 
 /// A tone whose volume follows `gain`, a parameter with `flags`.
-fn gain_event(flags: ParameterFlags) -> Arc<AudioEvent> {
+fn gain_event(flags: AudioEventParameterFlags) -> Arc<AudioEvent> {
     let mut definition = event(Instrument::Single { clip: "tone".into() });
     definition.parameters = vec![continuous("gain", flags, 1.0)];
     definition.automation =

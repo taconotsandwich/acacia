@@ -9,7 +9,7 @@ use std::time::Instant;
 
 use acacia_audio::{
     AudioClip, AudioEffectConfig, AudioEffectParameterInfo, AudioInspection, AudioLiveEdit, AudioMixer,
-    AudioPlayOptions, AudioPlugin, AudioProcessorInspection, AudioProcessorsInspection, AudioState, SpeakerLayout,
+    AudioPlayOptions, AudioPlugin, AudioProcessorInspection, AudioProcessorsInspection, AudioSpeakerLayout, AudioState,
 };
 use acacia_audio_mixer::processor::registry::{AudioProcessorId, AudioProcessorKind};
 use acacia_audio_mixer_editor::mixer::{LiveMixError, MixSource, set_mix_source};
@@ -83,7 +83,7 @@ fn set(editor: &mut Documents, index: &str, parameter: &str, value: &str) {
 fn rendered(text: &str) -> f32 {
     const FRAMES: usize = 4_096;
     let mut config = load_mixer(text).unwrap();
-    config.mix_layout = Some(SpeakerLayout::mono());
+    config.mix_layout = Some(AudioSpeakerLayout::mono());
     config.sample_rate = 1_000;
     config.buffer_size = 16;
     let mut app = acacia_app::App::new();

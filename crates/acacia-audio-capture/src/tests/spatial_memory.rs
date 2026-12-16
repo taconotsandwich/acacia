@@ -2,7 +2,7 @@ use super::BorrowedSpatialVoice;
 use acacia_audio_core::{AudioError, AudioMemory, VoiceId};
 use acacia_audio_mixer::AudioMixerSettings;
 use acacia_audio_mixer::mixer::MixerEngine;
-use acacia_audio_spatial::Spatializer;
+use acacia_audio_spatial::AudioSpatializer;
 
 #[test]
 fn spatial_rate_change_budget_refusal_preserves_live_renderer_and_format() {
@@ -10,7 +10,7 @@ fn spatial_rate_change_budget_refusal_preserves_live_renderer_and_format() {
     let config = AudioMixerSettings {
         physical_voices: 1,
         virtual_voices: 4,
-        spatializer: Spatializer::Panning,
+        spatializer: AudioSpatializer::Panning,
         ..Default::default()
     };
     let mut engine = MixerEngine::new_with_diagnostics(&config, Default::default(), &memory).unwrap();
@@ -45,7 +45,7 @@ fn a_spatial_voice_restores_only_unit_listener_directions() {
     let config = AudioMixerSettings {
         physical_voices: 1,
         virtual_voices: 4,
-        spatializer: Spatializer::Panning,
+        spatializer: AudioSpatializer::Panning,
         ..Default::default()
     };
     let mut engine = MixerEngine::new_with_diagnostics(&config, Default::default(), &memory).unwrap();
@@ -59,7 +59,7 @@ fn a_spatial_voice_restores_only_unit_listener_directions() {
             listener.direction = glam::Vec3::Z;
         }
         recorded.listeners[0].direction = direction;
-        recorded.prepare(Spatializer::Panning, config.sample_rate, &memory)
+        recorded.prepare(AudioSpatializer::Panning, config.sample_rate, &memory)
     };
     let tilted = glam::Vec3::new(0.6, 0.0, 0.8);
     assert_eq!(restore(tilted).unwrap().listeners[0].direction, tilted);

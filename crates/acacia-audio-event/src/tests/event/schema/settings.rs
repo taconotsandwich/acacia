@@ -8,7 +8,7 @@ use acacia_audio_mixer::{
 };
 use acacia_audio_spatial::{
     schema::AudioDiffractionSettings, schema::AudioPortal, schema::AudioReflectSettings, schema::AudioRoom,
-    schema::MultiPositionEmitter, schema::MultiPositionMode, spatial::hrtf::Spatializer,
+    schema::MultiPositionEmitter, schema::MultiPositionMode, spatial::hrtf::AudioSpatializer,
 };
 
 fn room() -> AudioRoom {
@@ -78,7 +78,7 @@ fn settings_round_trip() {
     round_trip(&AudioObjectConfig {
         bus: "objects".into(),
         max_objects: 16,
-        fallback: Spatializer::Hrtf,
+        fallback: AudioSpatializer::Hrtf,
     });
     round_trip(&language_variants());
     round_trip(&language_variants().variants[0]);
@@ -219,7 +219,7 @@ fn outputs_reject_invalid_data() {
     let objects = |bus: &str, max_objects| AudioObjectConfig {
         bus: bus.into(),
         max_objects,
-        fallback: Spatializer::default(),
+        fallback: AudioSpatializer::default(),
     };
     objects("objects", 1).validate().unwrap();
     assert_invalid(objects("", 1).validate(), "bus");

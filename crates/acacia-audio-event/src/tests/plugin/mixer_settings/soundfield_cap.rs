@@ -13,7 +13,7 @@ const FRAMES: usize = 16 * BLOCK;
 
 fn stereo(order: u8) -> AudioMixerSettings {
     AudioMixerSettings {
-        mix_layout: Some(SpeakerLayout::stereo()),
+        mix_layout: Some(AudioSpeakerLayout::stereo()),
         sample_rate: 48_000,
         buffer_size: BLOCK as u32,
         ambisonic_order: AmbisonicOrder(order),
@@ -29,7 +29,7 @@ fn direction() -> Vec3 {
 /// `order` would leave it.
 fn expected_share(order: AmbisonicOrder) -> f32 {
     let encoded = order.encoding_matrix(direction()).unwrap();
-    let decoder = order.decoding_matrix(&SpeakerLayout::stereo()).unwrap();
+    let decoder = order.decoding_matrix(&AudioSpeakerLayout::stereo()).unwrap();
     let energy = |output| {
         let gain: f32 = (0..decoder.input_channels())
             .map(|input| decoder.gain(output, input).unwrap() * encoded.gain(input, 0).unwrap())

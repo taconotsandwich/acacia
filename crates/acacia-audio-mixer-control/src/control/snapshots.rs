@@ -1,14 +1,14 @@
 use super::*;
 use crate::control::effect_control::EffectControlInternal as _;
-use acacia_audio_mixer::event::snapshot::SnapshotData;
+use acacia_audio_mixer::event::snapshot::AudioSnapshot;
 
 impl<H: ControlHost> AudioMixer<H> {
-    pub fn register_snapshot(&mut self, snapshot: &SnapshotData) -> Result<(), AudioError> {
+    pub fn register_snapshot(&mut self, snapshot: &AudioSnapshot) -> Result<(), AudioError> {
         self.validate_snapshot(snapshot)?;
         self.snapshots.register(snapshot)
     }
 
-    pub fn snapshot(&self, name: &str) -> Option<&SnapshotData> {
+    pub fn snapshot(&self, name: &str) -> Option<&AudioSnapshot> {
         self.snapshots.definition(name)
     }
 
@@ -26,7 +26,7 @@ impl<H: ControlHost> AudioMixer<H> {
             .activate(name, self.clock.current_samples(), self.sample_rate(), fade)
     }
 
-    fn validate_snapshot(&self, snapshot: &SnapshotData) -> Result<(), AudioError> {
+    fn validate_snapshot(&self, snapshot: &AudioSnapshot) -> Result<(), AudioError> {
         snapshot.validate()?;
         for (path, _) in &snapshot.bus_volumes {
             self.snapshot_bus(path)?;
@@ -139,7 +139,7 @@ impl<H: ControlHost> AudioMixer<H> {
     pub(crate) fn acquire_snapshot_event(
         &mut self,
         owner: acacia_audio_core::AudioEventId,
-        data: std::sync::Arc<SnapshotData>,
+        data: std::sync::Arc<AudioSnapshot>,
         start_at: acacia_audio_clock::ScheduledTime,
         intensity: f32,
         fade: Fade,

@@ -4,7 +4,7 @@ use super::switch::{validate_case_labels, validate_cases};
 use super::{ChildOptions, MusicSync, StingerTable, SwitchCase};
 use acacia_audio_clock::Fade;
 use acacia_audio_core::AudioError;
-use acacia_audio_mixer::event::parameter::ParameterDefinition;
+use acacia_audio_mixer::event::parameter::AudioEventParameterInfo;
 
 /// One side of a transition rule.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -115,7 +115,7 @@ impl MusicSwitchContainer {
         Ok(())
     }
 
-    pub(super) fn validate_parameters(&self, parameters: &[ParameterDefinition]) -> Result<(), AudioError> {
+    pub(super) fn validate_parameters(&self, parameters: &[AudioEventParameterInfo]) -> Result<(), AudioError> {
         validate_case_labels(&self.parameter, &self.cases, parameters)
     }
 }

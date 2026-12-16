@@ -8,7 +8,7 @@ use super::topology::{GraphLayout, MAX_BUSES};
 
 use super::voice_table::{MAX_PHYSICAL_VOICES, VoiceTable};
 
-use acacia_audio_clock::SendTap;
+use acacia_audio_clock::AudioSendTap;
 use acacia_audio_core::{AudioError, BusId};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -291,7 +291,7 @@ impl LatencyCompensation {
             .saturating_sub(self.compensated_voice_latency(voice).saturating_add(self.path[bus]));
         let tap = voice
             .route_send(route.wrapping_sub(1))
-            .map_or(0, |send| if send.tap == SendTap::PreFader { 1 } else { 2 });
+            .map_or(0, |send| if send.tap == AudioSendTap::PreFader { 1 } else { 2 });
         self.mix(
             slot * VOICE_ROUTES + route,
             RouteKey {
@@ -344,7 +344,7 @@ impl LatencyCompensation {
 pub trait LatencyCompensationInternal: Sized {
     fn new(
         frames: u32,
-        speakers: &acacia_audio_core::SpeakerLayout,
+        speakers: &acacia_audio_core::AudioSpeakerLayout,
         max_frames: usize,
         sample_rate: u32,
         voices: usize,
@@ -358,7 +358,7 @@ pub trait LatencyCompensationInternal: Sized {
 impl LatencyCompensationInternal for LatencyCompensation {
     fn new(
         frames: u32,
-        speakers: &acacia_audio_core::SpeakerLayout,
+        speakers: &acacia_audio_core::AudioSpeakerLayout,
         max_frames: usize,
         sample_rate: u32,
         voices: usize,

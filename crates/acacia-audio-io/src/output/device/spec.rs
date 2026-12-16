@@ -5,7 +5,7 @@ use acacia_audio_mixer::config::AudioConfigInternal;
 pub(in crate::output) enum OutputDevice {
     Native(cpal::Device),
     #[cfg(any(target_os = "macos", target_os = "ios"))]
-    Phase(acacia_audio_core::SpeakerLayout),
+    Phase(acacia_audio_core::AudioSpeakerLayout),
 }
 
 pub(in crate::output) struct DeviceSpec {

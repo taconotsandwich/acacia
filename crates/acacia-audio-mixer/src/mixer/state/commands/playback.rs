@@ -20,9 +20,9 @@ impl MixerEngine {
                 self.pause_transition_sources(voice_id, true);
                 let sample = self.clock.current_samples();
                 if let Some(voice) = self.voice_mut(&voice_id)
-                    && voice.state != VoiceState::Stopping
+                    && voice.state != AudioPlaybackState::Stopping
                 {
-                    voice.state = VoiceState::Paused;
+                    voice.state = AudioPlaybackState::Paused;
                     voice.report(AudioRenderState::Paused, sample);
                 }
             }
@@ -32,9 +32,9 @@ impl MixerEngine {
                 let scheduled = self.scheduled_voices.get_mut(&voice_id).is_some()
                     || self.transitions.iter().flatten().any(|group| group.contains(voice_id));
                 if let Some(voice) = self.voice_mut(&voice_id)
-                    && voice.state == VoiceState::Paused
+                    && voice.state == AudioPlaybackState::Paused
                 {
-                    voice.state = VoiceState::Playing;
+                    voice.state = AudioPlaybackState::Playing;
                     voice.report(
                         if scheduled {
                             AudioRenderState::Scheduled

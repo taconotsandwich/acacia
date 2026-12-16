@@ -2,14 +2,14 @@ use super::{AudioMixer, MixerParts};
 use crate::fixture::MixerFixture;
 use acacia_audio_clock::AudioEffect;
 use acacia_audio_clock::ports::ControlHost;
-use acacia_audio_core::{AudioMemory, BusId, PreparedMixMatrix, PreparedResampleHistory, SpeakerLayout, VoiceId};
+use acacia_audio_core::{AudioMemory, AudioSpeakerLayout, BusId, PreparedMixMatrix, PreparedResampleHistory, VoiceId};
 use acacia_audio_effects::cost::CpuCost;
 use acacia_audio_effects::{
     effects::AudioEffectKind, effects::AudioEffectParameterInfo, effects::AudioEffectProcessor,
 };
 use acacia_audio_mixer::command::{AudioCommand, VoiceStart};
 use acacia_audio_mixer::config::AudioMixerSettings;
-use acacia_audio_mixer::event::snapshot::SnapshotData;
+use acacia_audio_mixer::event::snapshot::AudioSnapshot;
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_source_graph::MixerHost;
 use acacia_audio_voice::voice::source::VoiceSource;
@@ -125,7 +125,7 @@ pub const MASTER: BusId = BusId(0);
 
 pub fn config() -> AudioMixerSettings {
     AudioMixerSettings {
-        mix_layout: Some(SpeakerLayout::mono()),
+        mix_layout: Some(AudioSpeakerLayout::mono()),
         sample_rate: 1_000,
         ..Default::default()
     }
@@ -133,8 +133,8 @@ pub fn config() -> AudioMixerSettings {
 
 /// A snapshot that overrides the first parameter of the master bus's first
 /// effect.
-pub fn override_gain(value: f32) -> SnapshotData {
-    SnapshotData {
+pub fn override_gain(value: f32) -> AudioSnapshot {
+    AudioSnapshot {
         name: "override".into(),
         priority: 1,
         bus_volumes: Vec::new(),
@@ -158,7 +158,7 @@ impl Harness {
         let fixture = MixerFixture::new(sender, &config);
         let mut harness = Self::from_parts(fixture.parts(), receiver, &config);
         let memory = AudioMemory::default();
-        let mono = SpeakerLayout::mono();
+        let mono = AudioSpeakerLayout::mono();
         harness
             .engine
             .apply_command(AudioCommand::PlayVoice {

@@ -10,7 +10,7 @@ use acacia_audio_codec::stream::opus::OUTPUT_SAMPLE_RATE;
 use acacia_audio_codec::stream::probe::{AudioProbe, probe};
 use acacia_audio_core::AudioError;
 use acacia_audio_core::clip::AudioCodec;
-use acacia_audio_core::{channels::ChannelMixMatrix, channels::SpeakerLayout};
+use acacia_audio_core::{channels::AudioSpeakerLayout, channels::ChannelMixMatrix};
 use acacia_audio_event_model::schema::{AudioConversionProfile, AudioConversionSettings};
 use acacia_core::Asset;
 use serde::Deserialize;
@@ -146,7 +146,10 @@ fn remix(pcm: Vec<f32>, from: u16, to: u16) -> Result<Vec<f32>, AudioError> {
     if from == to {
         return Ok(pcm);
     }
-    let matrix = ChannelMixMatrix::for_layouts(&SpeakerLayout::for_channels(from)?, &SpeakerLayout::for_channels(to)?);
+    let matrix = ChannelMixMatrix::for_layouts(
+        &AudioSpeakerLayout::for_channels(from)?,
+        &AudioSpeakerLayout::for_channels(to)?,
+    );
     let frames = pcm.len() / usize::from(from);
     let mut output = vec![0.0; frames * usize::from(to)];
     matrix.process(&pcm, &mut output)?;

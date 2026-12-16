@@ -1,5 +1,5 @@
 use super::support::{audio_world, make_audio_handle};
-use acacia_audio::{AudioMixer, BusId, FadeShape, SnapshotData};
+use acacia_audio::{AudioMixer, AudioSnapshot, BusId, FadeShape};
 use acacia_audio_ffi::*;
 use acacia_core::AssetId;
 use acacia_loader::{Handle, UntypedHandle};
@@ -10,7 +10,7 @@ use acacia_scripting_core::ffi::world_ptr::enter_world;
 fn asset() -> u64 {
     let handle = Handle::new(AssetId::new());
     handle.set_loading();
-    handle.set_loaded(SnapshotData {
+    handle.set_loaded(AudioSnapshot {
         name: "水中".into(),
         priority: 1,
         bus_volumes: vec![("Master".into(), -12.0)],

@@ -69,7 +69,7 @@ impl MixerEngine {
             };
             if voice.preset_pending || voice.group_start.as_ref().is_some_and(|group| group.sample().is_none()) {
                 voice.report(
-                    if voice.state == VoiceState::Paused {
+                    if voice.state == AudioPlaybackState::Paused {
                         acacia_audio_core::AudioRenderState::Paused
                     } else {
                         acacia_audio_core::AudioRenderState::Scheduled
@@ -87,8 +87,8 @@ impl MixerEngine {
                     continue;
                 }
                 let state = match voice.state {
-                    VoiceState::Paused => acacia_audio_core::AudioRenderState::Paused,
-                    VoiceState::Stopping => acacia_audio_core::AudioRenderState::Stopping,
+                    AudioPlaybackState::Paused => acacia_audio_core::AudioRenderState::Paused,
+                    AudioPlaybackState::Stopping => acacia_audio_core::AudioRenderState::Stopping,
                     _ if voice.physical_slot.is_none() => acacia_audio_core::AudioRenderState::Virtualized,
                     _ => acacia_audio_core::AudioRenderState::Playing,
                 };
@@ -181,7 +181,7 @@ impl MixerEngine {
             if let Some(frame) = finished {
                 let voice = slot.take().expect("rendered slot still contains its voice");
                 voice.report(
-                    if voice.state == VoiceState::Stopping || voice.transition_out {
+                    if voice.state == AudioPlaybackState::Stopping || voice.transition_out {
                         acacia_audio_core::AudioRenderState::Stopped
                     } else {
                         acacia_audio_core::AudioRenderState::Finished
@@ -255,7 +255,7 @@ fn render_voice_to_scratch(
     spatial_state: Option<&mut SpatialVoiceState>,
 ) -> VoiceRenderResult {
     let listener = context.listener;
-    if voice.state == VoiceState::Paused || voice.state == VoiceState::Inactive {
+    if voice.state == AudioPlaybackState::Paused || voice.state == AudioPlaybackState::Inactive {
         return VoiceRenderResult::Skipped;
     }
     if let Some(ambisonic) = &mut voice.ambisonic {
@@ -427,7 +427,7 @@ fn process_voice(
         );
     }
     scratch.processed.resize(shape.sample_count, 0.0);
-    let stop_end = (voice.state == VoiceState::Stopping)
+    let stop_end = (voice.state == AudioPlaybackState::Stopping)
         .then_some(voice.fade.remaining_samples() as usize)
         .filter(|frame| *frame <= shape.frames);
     let transition_end = voice

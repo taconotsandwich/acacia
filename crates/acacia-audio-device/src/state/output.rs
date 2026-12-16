@@ -90,7 +90,7 @@ impl AudioState {
         Ok(output)
     }
 
-    pub fn mix_layout(&self) -> Option<acacia_audio_core::SpeakerLayout> {
+    pub fn mix_layout(&self) -> Option<acacia_audio_core::AudioSpeakerLayout> {
         self.render_resources()
             .map(|resources| resources.mix_layout.layout().clone())
     }

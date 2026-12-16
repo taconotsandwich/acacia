@@ -1,7 +1,7 @@
 use super::*;
 use acacia_audio_mixer::event::automation::Automation;
 use acacia_audio_mixer::event::automation::AutomationTarget;
-use acacia_audio_mixer::event::parameter::ParameterFlags;
+use acacia_audio_mixer::event::parameter::AudioEventParameterFlags;
 
 fn automation(parameter: &str, target: AutomationTarget) -> Automation {
     Automation::new(parameter, target, vec![(0.0, 0.0), (1.0, 1.0)]).unwrap()
@@ -47,11 +47,15 @@ fn curve_shapes_and_targets_round_trip() {
 
 #[test]
 fn owner_scope_round_trips_and_excludes_global() {
-    round_trip(&ParameterFlags::OWNER);
-    round_trip(&continuous("level", ParameterFlags::OWNER));
-    continuous("level", ParameterFlags::OWNER).validate().unwrap();
+    round_trip(&AudioEventParameterFlags::OWNER);
+    round_trip(&continuous("level", AudioEventParameterFlags::OWNER));
+    continuous("level", AudioEventParameterFlags::OWNER).validate().unwrap();
     assert_invalid(
-        continuous("level", ParameterFlags::OWNER | ParameterFlags::GLOBAL).validate(),
+        continuous(
+            "level",
+            AudioEventParameterFlags::OWNER | AudioEventParameterFlags::GLOBAL,
+        )
+        .validate(),
         "flags",
     );
 }
@@ -83,7 +87,11 @@ fn layer_targets_must_name_a_layer() {
 #[test]
 fn events_refuse_bus_targets_for_good() {
     for target in bus_targets() {
-        for flags in [ParameterFlags::GLOBAL, ParameterFlags::OWNER, ParameterFlags::empty()] {
+        for flags in [
+            AudioEventParameterFlags::GLOBAL,
+            AudioEventParameterFlags::OWNER,
+            AudioEventParameterFlags::empty(),
+        ] {
             let mut definition = single();
             definition.parameters = vec![continuous("level", flags)];
             definition.automation = vec![automation("level", target.clone())];

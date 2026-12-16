@@ -2,8 +2,8 @@ use super::*;
 use acacia_binary::to_value;
 use acacia_core::AssetId;
 
-fn snapshot(name: &str, priority: u8, music_db: f32, cutoff: f32) -> SnapshotData {
-    SnapshotData {
+fn snapshot(name: &str, priority: u8, music_db: f32, cutoff: f32) -> AudioSnapshot {
+    AudioSnapshot {
         name: name.to_string(),
         priority,
         bus_volumes: vec![("Music".to_string(), music_db)],
@@ -103,10 +103,10 @@ fn snapshot_loader_decodes_a_binary_value_blob() {
     let mut ctx = LoadContext::new(AssetId::new());
     let loaded = AudioSnapshotLoader
         .load(&bytes, &mut ctx)
-        .expect("should load SnapshotData");
+        .expect("should load AudioSnapshot");
     assert_eq!(loaded, data);
     assert_eq!(AudioSnapshotLoader.extensions(), &["acaciadata"]);
-    assert_eq!(SnapshotData::TYPE_NAME, "acacia.audio.audiosnapshot");
+    assert_eq!(AudioSnapshot::TYPE_NAME, "acacia.audio.audiosnapshot");
     assert!(AudioSnapshotLoader.load(b"junk", &mut ctx).is_err());
 }
 

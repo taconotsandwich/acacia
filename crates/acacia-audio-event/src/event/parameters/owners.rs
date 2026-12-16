@@ -6,7 +6,7 @@ use acacia_audio_core::memory::MemoryReservation;
 use acacia_audio_core::memory::table::Table;
 use acacia_audio_core::{AudioError, AudioMemoryCategory};
 use acacia_audio_event_model::parameter_value::{ParameterValue, invalid};
-use acacia_audio_mixer::event::parameter::ParameterFlags;
+use acacia_audio_mixer::event::parameter::AudioEventParameterFlags;
 use serde::{Deserialize, Serialize};
 
 /// Live owners allowed until `set_audio_owner_budget` says otherwise.
@@ -152,8 +152,8 @@ impl AudioEvents {
     ) -> Result<(), AudioError> {
         super::validate_velocity(units_per_second)?;
         let (global, mut next) = self.owner_write(owner, name)?;
-        if !global.definition.flags.contains(ParameterFlags::VELOCITY)
-            || global.definition.flags.contains(ParameterFlags::READ_ONLY)
+        if !global.definition.flags.contains(AudioEventParameterFlags::VELOCITY)
+            || global.definition.flags.contains(AudioEventParameterFlags::READ_ONLY)
         {
             return Err(invalid("parameter velocity is not writable"));
         }
@@ -264,7 +264,7 @@ impl AudioEvents {
 }
 
 fn owner_global(global: Option<&GlobalParameter>) -> Option<&GlobalParameter> {
-    global.filter(|global| global.definition.flags.contains(ParameterFlags::OWNER))
+    global.filter(|global| global.definition.flags.contains(AudioEventParameterFlags::OWNER))
 }
 
 fn unknown_owner() -> AudioError {

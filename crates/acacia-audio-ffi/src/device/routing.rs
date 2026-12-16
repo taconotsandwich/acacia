@@ -1,16 +1,16 @@
 use super::mixer;
 use crate::ffi_types::FfiAudioSidechain;
-use acacia_audio_clock::SendTap;
+use acacia_audio_clock::AudioSendTap;
 use acacia_audio_core::{AudioError, BusId};
 use acacia_audio_mixer_control::control::Sidechain;
 use acacia_ffi_abi::{In, required};
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::report;
 
-pub fn tap(value: u8) -> Result<SendTap, AudioError> {
+pub fn tap(value: u8) -> Result<AudioSendTap, AudioError> {
     match value {
-        0 => Ok(SendTap::PostFader),
-        1 => Ok(SendTap::PreFader),
+        0 => Ok(AudioSendTap::PostFader),
+        1 => Ok(AudioSendTap::PreFader),
         _ => Err(AudioError::InvalidParameter {
             name: "send tap",
             reason: "pre-fader must be 0 or 1",

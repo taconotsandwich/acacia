@@ -1,7 +1,8 @@
 use super::*;
 use acacia_audio_event_model::parameter_value::normalize;
 use acacia_audio_mixer::{
-    event::parameter::ParameterDefinition, event::parameter::ParameterFlags, event::parameter::ParameterKind,
+    event::parameter::AudioEventParameterFlags, event::parameter::AudioEventParameterInfo,
+    event::parameter::ParameterKind,
 };
 
 impl AudioEvents {
@@ -35,8 +36,8 @@ impl AudioEvents {
 
 fn source_parameter<'a>(
     source: &'a EventInstance,
-    child: &ParameterDefinition,
-) -> Option<(usize, &'a ParameterDefinition)> {
+    child: &AudioEventParameterInfo,
+) -> Option<(usize, &'a AudioEventParameterInfo)> {
     let parameters = match &source.definition.instrument {
         Instrument::Nested { parameters, .. } => parameters,
         Instrument::Switch(switch) => &switch.child.parameters,
@@ -45,17 +46,16 @@ fn source_parameter<'a>(
         Instrument::Dialogue(dialogue) => &dialogue.child.parameters,
         _ => return None,
     };
-    if child
-        .flags
-        .intersects(ParameterFlags::GLOBAL | ParameterFlags::OWNER | ParameterFlags::READ_ONLY)
-        || parameters.contains_key(&child.name)
+    if child.flags.intersects(
+        AudioEventParameterFlags::GLOBAL | AudioEventParameterFlags::OWNER | AudioEventParameterFlags::READ_ONLY,
+    ) || parameters.contains_key(&child.name)
     {
         return None;
     }
     source.parameter_definition(&child.name).filter(|(_, parameter)| {
         !parameter
             .flags
-            .intersects(ParameterFlags::GLOBAL | ParameterFlags::OWNER)
+            .intersects(AudioEventParameterFlags::GLOBAL | AudioEventParameterFlags::OWNER)
     })
 }
 

@@ -14,7 +14,7 @@ use std::sync::Arc;
 
 #[test]
 fn speaker_layouts_route_reordered_channels_and_fold_surround_on_device_conversion() {
-    use acacia_audio_core::{ChannelMixMatrix, Speaker, SpeakerLayout};
+    use acacia_audio_core::{AudioSpeakerLayout, ChannelMixMatrix, Speaker};
     let half = std::f32::consts::FRAC_1_SQRT_2;
     let mut discrete = vec![0.0; 64];
     discrete[0] = 0.1;
@@ -22,21 +22,21 @@ fn speaker_layouts_route_reordered_channels_and_fold_surround_on_device_conversi
     discrete[63] = 0.9;
     for (layout, gains, expected) in [
         (
-            SpeakerLayout::new(vec![Speaker::FrontRight, Speaker::FrontLeft]).unwrap(),
+            AudioSpeakerLayout::new(vec![Speaker::FrontRight, Speaker::FrontLeft]).unwrap(),
             vec![0.2, 0.1],
             [0.1, 0.2],
         ),
         (
-            SpeakerLayout::surround_5_1(),
+            AudioSpeakerLayout::surround_5_1(),
             vec![0.1, 0.2, 0.05, 0.8, 0.03, 0.07],
             [0.1 + 0.08 * half, 0.2 + 0.12 * half],
         ),
         (
-            SpeakerLayout::surround_7_1_4(),
+            AudioSpeakerLayout::surround_7_1_4(),
             vec![0.0, 0.0, 0.0, 0.8, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.3],
             [0.0, 0.15],
         ),
-        (SpeakerLayout::discrete(64).unwrap(), discrete, [0.1, 0.2]),
+        (AudioSpeakerLayout::discrete(64).unwrap(), discrete, [0.1, 0.2]),
     ] {
         for device_rate in [48_000, 44_100] {
             let config = AudioMixerSettings {
@@ -209,7 +209,7 @@ fn rate_conversion_preserves_frequency_clock_and_publications_without_callback_a
                 sample_rate: device_rate,
                 channels: 2,
             },
-            &acacia_audio_core::SpeakerLayout::for_channels(source.channels).unwrap(),
+            &acacia_audio_core::AudioSpeakerLayout::for_channels(source.channels).unwrap(),
             &acacia_audio_core::AudioMemory::default(),
         )
         .unwrap();
@@ -262,7 +262,7 @@ fn device_changes_retain_fractional_phase_history_and_paused_position() {
                 sample_rate: rate,
                 channels: 1,
             },
-            &acacia_audio_core::SpeakerLayout::for_channels(source.channels).unwrap(),
+            &acacia_audio_core::AudioSpeakerLayout::for_channels(source.channels).unwrap(),
             &acacia_audio_core::AudioMemory::default(),
         )
         .unwrap();
@@ -292,7 +292,7 @@ fn device_changes_retain_fractional_phase_history_and_paused_position() {
     let mut adapter = FormatAdapter::new(
         source,
         source,
-        &acacia_audio_core::SpeakerLayout::for_channels(source.channels).unwrap(),
+        &acacia_audio_core::AudioSpeakerLayout::for_channels(source.channels).unwrap(),
         &acacia_audio_core::AudioMemory::default(),
     )
     .unwrap();
@@ -315,7 +315,7 @@ fn manual_frames_preserve_fractional_device_phase_and_advance_filter_history() {
             sample_rate: 44_100,
             channels: 1,
         },
-        &acacia_audio_core::SpeakerLayout::mono(),
+        &acacia_audio_core::AudioSpeakerLayout::mono(),
         &acacia_audio_core::AudioMemory::default(),
     )
     .unwrap();
@@ -357,7 +357,7 @@ fn downsampling_filters_aliases_and_handles_more_than_eight_mixer_channels() {
             sample_rate: 16_000,
             channels: 1,
         },
-        &acacia_audio_core::SpeakerLayout::for_channels(source.channels).unwrap(),
+        &acacia_audio_core::AudioSpeakerLayout::for_channels(source.channels).unwrap(),
         &acacia_audio_core::AudioMemory::default(),
     )
     .unwrap();
@@ -383,7 +383,7 @@ fn starved_conversion_inserts_silence_and_continues_on_the_device_timeline() {
             sample_rate: 16_000,
             channels: 2,
         },
-        &acacia_audio_core::SpeakerLayout::for_channels(source.channels).unwrap(),
+        &acacia_audio_core::AudioSpeakerLayout::for_channels(source.channels).unwrap(),
         &acacia_audio_core::AudioMemory::default(),
     )
     .unwrap();
@@ -413,14 +413,14 @@ fn different_callback_partitions_produce_the_same_pcm_and_playback_position() {
     let mut first = FormatAdapter::new(
         source,
         destination,
-        &acacia_audio_core::SpeakerLayout::for_channels(source.channels).unwrap(),
+        &acacia_audio_core::AudioSpeakerLayout::for_channels(source.channels).unwrap(),
         &acacia_audio_core::AudioMemory::default(),
     )
     .unwrap();
     let mut second = FormatAdapter::new(
         source,
         destination,
-        &acacia_audio_core::SpeakerLayout::for_channels(source.channels).unwrap(),
+        &acacia_audio_core::AudioSpeakerLayout::for_channels(source.channels).unwrap(),
         &acacia_audio_core::AudioMemory::default(),
     )
     .unwrap();
@@ -459,7 +459,7 @@ fn output_latency_counts_device_time_in_mixer_frames_without_double_counting_loo
             sample_rate: 16_000,
             channels: 2,
         },
-        &acacia_audio_core::SpeakerLayout::for_channels(source.channels).unwrap(),
+        &acacia_audio_core::AudioSpeakerLayout::for_channels(source.channels).unwrap(),
         &acacia_audio_core::AudioMemory::default(),
     )
     .unwrap();
@@ -477,7 +477,7 @@ fn output_latency_counts_device_time_in_mixer_frames_without_double_counting_loo
             sample_rate: 48_000,
             channels: 2,
         },
-        &acacia_audio_core::SpeakerLayout::for_channels(source.channels).unwrap(),
+        &acacia_audio_core::AudioSpeakerLayout::for_channels(source.channels).unwrap(),
         &acacia_audio_core::AudioMemory::default(),
     )
     .unwrap();

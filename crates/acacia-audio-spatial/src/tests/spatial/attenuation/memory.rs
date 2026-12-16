@@ -44,10 +44,10 @@ fn prepared_attenuation_admits_moved_capacity_and_separate_memory_owners() {
     let mut curve = Vec::with_capacity(128);
     curve.extend([(0.0, 1.0), (10.0, 0.0)]);
     let pointer = curve.as_ptr();
-    let prepared = PreparedAttenuation::new(AttenuationModel::Custom { curve }, &memory).unwrap();
+    let prepared = PreparedAttenuation::new(AudioAttenuationMode::Custom { curve }, &memory).unwrap();
     let bytes = (128 * size_of::<(f32, f32)>() + arc_storage_bytes::<Shared>()) as u64;
     assert_eq!(memory.usage(None).reserved_bytes, bytes);
-    let AttenuationModel::Custom { curve } = prepared.as_ref() else {
+    let AudioAttenuationMode::Custom { curve } = prepared.as_ref() else {
         unreachable!()
     };
     assert_eq!(curve.as_ptr(), pointer);
@@ -66,11 +66,11 @@ fn builtin_and_empty_attenuation_need_no_heap_storage_or_budget() {
     let memory = AudioMemory::default();
     memory.set_limit(None, 0).unwrap();
     let models = [
-        AttenuationModel::Linear,
-        AttenuationModel::Inverse,
-        AttenuationModel::InverseSquared,
-        AttenuationModel::Logarithmic,
-        AttenuationModel::Custom { curve: Vec::new() },
+        AudioAttenuationMode::Linear,
+        AudioAttenuationMode::Inverse,
+        AudioAttenuationMode::InverseSquared,
+        AudioAttenuationMode::Logarithmic,
+        AudioAttenuationMode::Custom { curve: Vec::new() },
     ];
     let operations = measure_memory_operations(|| {
         for model in models {

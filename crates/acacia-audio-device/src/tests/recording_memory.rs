@@ -23,7 +23,7 @@ fn create(memory: &AudioMemory) -> (Tap, AudioRecording) {
 
 #[test]
 fn recording_budget_rejects_before_storage_allocation_and_rolls_back_export_admission() {
-    let layout = acacia_audio_core::SpeakerLayout::stereo();
+    let layout = acacia_audio_core::AudioSpeakerLayout::stereo();
     for category in [
         None,
         Some(AudioMemoryCategory::Recording),

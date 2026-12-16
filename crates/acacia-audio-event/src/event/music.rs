@@ -16,7 +16,7 @@ use acacia_audio_core::AudioEventId;
 pub(super) use boundary::{local_boundary, music_boundary};
 pub(super) use cursor::{HeldSegment, PlaylistRun};
 pub(super) use jump::{EventJump, MusicEntry, entry_seconds, stop_event_voices_at};
-pub use trigger::TriggerStatus;
+pub use trigger::AudioMusicTriggerStatus;
 
 /// What an event's music scheduling keeps between ticks.
 #[derive(Default)]

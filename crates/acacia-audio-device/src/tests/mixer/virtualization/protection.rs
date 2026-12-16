@@ -37,8 +37,8 @@ fn engine_capacity_steals_an_eligible_voice_and_preserves_the_protected_one() {
     h.render(16);
     assert_eq!(eligible_monitor.read().state, AudioRenderState::Evicted);
     assert_eq!(protected_monitor.read().state, AudioRenderState::Virtualized);
-    assert_eq!(h.audio.voice_state(protected), VoiceState::Virtualized);
-    assert_eq!(h.audio.voice_state(high), VoiceState::Playing);
+    assert_eq!(h.audio.voice_state(protected), AudioPlaybackState::Virtualized);
+    assert_eq!(h.audio.voice_state(high), AudioPlaybackState::Playing);
     assert_eq!(h.mixer.active_voices.len(), 2);
     assert_eq!(protected_monitor.position_seconds(), 32.0 / 48_000.0);
 }
@@ -73,7 +73,7 @@ fn a_full_protected_pool_rejects_new_sources_until_an_explicit_stop() {
     let incoming = h.tone(255);
     h.render(16);
     assert_eq!(monitor.read().state, AudioRenderState::Stopped);
-    assert_eq!(h.audio.voice_state(incoming), VoiceState::Playing);
+    assert_eq!(h.audio.voice_state(incoming), AudioPlaybackState::Playing);
 }
 
 #[test]

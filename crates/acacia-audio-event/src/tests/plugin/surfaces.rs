@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use super::*;
 use crate::plugin::spatial::surfaces::SurfaceMaterials;
-use acacia_audio_bank::AudioBankId;
+use acacia_audio_bank::AudioBank;
 use acacia_audio_device::AudioBanks;
 use acacia_audio_spatial::schema::AudioSurfaceMaterial;
 use acacia_audio_spatial::spatial::occlusion::OcclusionFilter;
@@ -13,7 +13,7 @@ use acacia_audio_spatial::spatial::occlusion::OcclusionFilter;
 fn material(occlusion: f32, obstruction: f32) -> AudioSurfaceMaterial {
     AudioSurfaceMaterial {
         name: "Material".into(),
-        transmission: acacia_audio_spatial::spatial::occlusion::OcclusionParams { occlusion, obstruction },
+        transmission: acacia_audio_spatial::spatial::occlusion::AudioOcclusion { occlusion, obstruction },
         absorption: [0.0; 3],
     }
 }
@@ -131,7 +131,7 @@ fn a_surface_with_no_material_resolves_nothing() {
 }
 
 /// A material in a bank of its own, as its original identity and its bank entry.
-fn in_a_bank(app: &App, value: AudioSurfaceMaterial) -> (AudioBankId, String, String) {
+fn in_a_bank(app: &App, value: AudioSurfaceMaterial) -> (AudioBank, String, String) {
     let banks = app.world.resource::<AudioState>().banks().clone();
     let bank = banks.create("walls").unwrap();
     let handle = loaded(value);
@@ -173,7 +173,7 @@ fn the_same_wall_without_the_bank_is_an_issue_and_stays_opaque() {
 
 /// Give a bank samples beside its material, so a trim has something to free, and
 /// let it be trimmed.
-fn trimmable(banks: &AudioBanks, bank: AudioBankId) {
+fn trimmable(banks: &AudioBanks, bank: AudioBank) {
     let clip = loaded(constant_clip(0.5));
     banks
         .insert(bank, "tone", AudioBankAsset::try_from(&clip).unwrap())

@@ -1,6 +1,6 @@
 use crate::AudioState;
+use acacia_audio_clock::AudioSendTap;
 use acacia_audio_clock::Fade;
-use acacia_audio_clock::SendTap;
 use acacia_audio_core::{AudioError, BusId, VoiceId};
 use acacia_audio_mixer::config::AudioSendConfig;
 #[cfg(test)]
@@ -351,7 +351,7 @@ fn hdr_paused_bus_holds_its_window() {
 
 #[test]
 fn hdr_window_reaches_every_route_of_the_voice() {
-    for tap in [SendTap::PreFader, SendTap::PostFader] {
+    for tap in [AudioSendTap::PreFader, AudioSendTap::PostFader] {
         let render = |window: Option<HdrConfig>| {
             let mut mix = Mix::configured(AudioMixerSettings {
                 sends: vec![AudioSendConfig {

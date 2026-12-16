@@ -61,7 +61,7 @@ impl MixerGraphClip {
         let scratch = RenderScratch::new(RenderLimits::new(1, usize::from(clip.channels)), memory)?;
         let default_mix_matrix = acacia_audio_core::PreparedMixMatrix::for_layouts(
             &clip.speaker_layout()?,
-            &acacia_audio_core::SpeakerLayout::for_channels(clip.channels)?,
+            &acacia_audio_core::AudioSpeakerLayout::for_channels(clip.channels)?,
             memory,
         )?;
         let source = source()?;

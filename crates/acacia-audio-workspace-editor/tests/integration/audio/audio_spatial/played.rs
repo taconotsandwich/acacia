@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use acacia_audio::spatial::paths::VoicePath;
 use acacia_audio::{
-    AudioBankAsset, AudioBankId, AudioClip, AudioListener3D, AudioPortal, AudioRoom, AudioSource3D, AudioSourceDomain,
+    AudioBank, AudioBankAsset, AudioClip, AudioListener3D, AudioPortal, AudioRoom, AudioSource3D, AudioSourceDomain,
     AudioSourceKey, AudioSourceSettings, AudioState, AudioSurfaceMaterial, MultiPositionEmitter, VoiceId,
 };
 use acacia_audio_session_editor::document::parse_valid;
@@ -81,7 +81,7 @@ fn sounding(mut settings: AudioSourceSettings) -> AudioSourceSettings {
 }
 
 /// The one change a saved reference takes to play: the project's file is in a bank.
-fn in_bank(reference: &str, bank: AudioBankId) -> String {
+fn in_bank(reference: &str, bank: AudioBank) -> String {
     let name = reference
         .strip_prefix("project://assets/audio/")
         .and_then(|path| path.strip_suffix(".acaciadata"))
@@ -351,7 +351,7 @@ fn typed_scene() -> Spatial {
         &[
             ("MinDistance", "30"),
             ("MaxDistance", "1000"),
-            ("AttenuationModel", "Inverse"),
+            ("AudioAttenuationMode", "Inverse"),
             ("Looping", "true"),
             ("PlayOnStart", "true"),
         ],
@@ -520,7 +520,7 @@ fn emitter_scene(session: &mut EditorSession) {
     for (field, value) in [
         ("MinDistance", "1"),
         ("MaxDistance", "1000"),
-        ("AttenuationModel", "Inverse"),
+        ("AudioAttenuationMode", "Inverse"),
         ("Looping", "true"),
         ("PlayOnStart", "true"),
     ] {

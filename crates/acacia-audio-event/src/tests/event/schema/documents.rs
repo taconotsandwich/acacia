@@ -7,7 +7,7 @@ use acacia_audio_event_model::{
     schema::AudioConversionProfile, schema::AudioConversionSettings, schema::AudioConversionTarget,
     schema::AudioStateEntry, schema::AudioStateGroup, schema::AudioStateTransition, schema::CONVERSION_TARGETS,
 };
-use acacia_audio_spatial::{schema::AudioSurfaceMaterial, spatial::occlusion::OcclusionParams};
+use acacia_audio_spatial::{schema::AudioSurfaceMaterial, spatial::occlusion::AudioOcclusion};
 
 /// Documents also travel as postcard payloads, which are positional.
 fn document_round_trip<T: Serialize + DeserializeOwned + PartialEq + Debug>(value: &T) {
@@ -43,7 +43,7 @@ fn state_group() -> AudioStateGroup {
 fn material() -> AudioSurfaceMaterial {
     AudioSurfaceMaterial {
         name: "concrete".into(),
-        transmission: OcclusionParams {
+        transmission: AudioOcclusion {
             occlusion: 0.8,
             obstruction: 0.4,
         },

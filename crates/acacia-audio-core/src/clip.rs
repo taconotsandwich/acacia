@@ -83,23 +83,23 @@ impl AudioClip {
         Ok(self)
     }
 
-    pub fn speaker_layout(&self) -> Result<crate::SpeakerLayout, crate::AudioError> {
+    pub fn speaker_layout(&self) -> Result<crate::AudioSpeakerLayout, crate::AudioError> {
         if self.ambisonic_format().is_some() {
             if self.channels != 4 {
                 return Err(crate::channels::invalid("ambisonic clips require four channels"));
             }
-            return crate::SpeakerLayout::discrete(4);
+            return crate::AudioSpeakerLayout::discrete(4);
         }
         match &self.metadata.speaker_layout {
             Some(layout) if layout.channels() != usize::from(self.channels) => Err(crate::channels::invalid(
                 "clip speaker layout must match its channel count",
             )),
             Some(layout) => Ok(layout.clone()),
-            None => crate::SpeakerLayout::for_channels(self.channels),
+            None => crate::AudioSpeakerLayout::for_channels(self.channels),
         }
     }
 
-    pub fn with_speaker_layout(mut self, layout: crate::SpeakerLayout) -> Result<Self, crate::AudioError> {
+    pub fn with_speaker_layout(mut self, layout: crate::AudioSpeakerLayout) -> Result<Self, crate::AudioError> {
         if layout.channels() != usize::from(self.channels) {
             return Err(crate::channels::invalid(
                 "clip speaker layout must match its channel count",

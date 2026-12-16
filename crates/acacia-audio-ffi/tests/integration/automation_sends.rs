@@ -99,9 +99,9 @@ fn send_automation_targets_round_trip_and_route_removal_invalidates_handles() {
                 match rx.recv().unwrap() {
                     AudioCommand::SetAutomation { target, curve, .. } => {
                         let tap = if tap == 0 {
-                            SendTap::PostFader
+                            AudioSendTap::PostFader
                         } else {
-                            SendTap::PreFader
+                            AudioSendTap::PreFader
                         };
                         let expected = if kind == 3 {
                             ClockAutomationTarget::VoiceSend {

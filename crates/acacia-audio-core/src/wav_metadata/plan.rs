@@ -111,7 +111,7 @@ impl<'a> Plan<'a> {
         let mut metadata = AudioClipMetadata {
             speaker_layout: self
                 .layout
-                .map(|(mask, channels)| crate::SpeakerLayout::from_wave_mask(mask, channels))
+                .map(|(mask, channels)| crate::AudioSpeakerLayout::from_wave_mask(mask, channels))
                 .transpose()?,
             cues: Vec::with_capacity(self.cues),
             loops: Vec::with_capacity(self.loops),

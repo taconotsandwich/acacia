@@ -1,5 +1,5 @@
 use super::AudioEvents;
-use acacia_audio_clock::SendTap;
+use acacia_audio_clock::AudioSendTap;
 use acacia_audio_core::AudioEventId;
 use acacia_audio_core::{AudioError, BusId};
 use acacia_audio_device::AudioState;
@@ -10,7 +10,13 @@ impl AudioEvents {
     /// Set a route for current and future voices. Changes survive stop/start;
     /// queue pressure is retried per voice without restarting modulation.
     /// Bus existence is checked when the event updates its voices.
-    pub fn set_send(&mut self, event: AudioEventId, target: BusId, level: f32, tap: SendTap) -> Result<(), AudioError> {
+    pub fn set_send(
+        &mut self,
+        event: AudioEventId,
+        target: BusId,
+        level: f32,
+        tap: AudioSendTap,
+    ) -> Result<(), AudioError> {
         let instance = self.voice_instance_mut(event)?;
         update_send(
             &mut instance.sends,
@@ -22,7 +28,7 @@ impl AudioEvents {
         )
     }
 
-    pub fn send_level(&self, event: AudioEventId, target: BusId, tap: SendTap) -> Result<f32, AudioError> {
+    pub fn send_level(&self, event: AudioEventId, target: BusId, tap: AudioSendTap) -> Result<f32, AudioError> {
         let instance = self
             .instance(event)
             .filter(|instance| !instance.is_released())
@@ -35,7 +41,7 @@ impl AudioEvents {
             .map_or(0.0, |send| send.level))
     }
 
-    pub fn remove_send(&mut self, event: AudioEventId, target: BusId, tap: SendTap) -> Result<(), AudioError> {
+    pub fn remove_send(&mut self, event: AudioEventId, target: BusId, tap: AudioSendTap) -> Result<(), AudioError> {
         self.set_send(event, target, 0.0, tap)
     }
 }

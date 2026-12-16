@@ -170,7 +170,7 @@ fn modal_properties() -> Vec<PropertyDescriptor> {
 }
 
 /// The effect a new node holds: unity gain. An effect property is a table in
-/// the runtime `EffectPreset` form, with any impulse response an asset value.
+/// the runtime `AudioEffectPreset` form, with any impulse response an asset value.
 fn default_effect() -> GraphValue {
     let table = |values: BTreeMap<String, GraphValue>| {
         GraphValue::Map(GraphMapValue {

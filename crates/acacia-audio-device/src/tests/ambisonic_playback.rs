@@ -4,7 +4,7 @@ use crate::source_graph::SourceGraphNodeKind;
 use acacia_audio_core::AudioRenderState;
 use acacia_audio_core::VoiceId;
 use acacia_audio_core::channels::AmbisonicFormat;
-use acacia_audio_core::channels::SpeakerLayout;
+use acacia_audio_core::channels::AudioSpeakerLayout;
 use acacia_audio_core::clip::AudioClip;
 use acacia_audio_core::clip::AudioClipData;
 use acacia_audio_effects::effects::AudioEffectConfig;
@@ -149,7 +149,7 @@ fn ambisonic_rejections_do_not_change_the_accepted_rotation() {
     let invalid = AudioPlayOptions {
         mix_matrix: Some(
             AmbisonicFormat::Ambix
-                .decoding_matrix(&SpeakerLayout::stereo())
+                .decoding_matrix(&AudioSpeakerLayout::stereo())
                 .unwrap(),
         ),
         ..options()
@@ -213,7 +213,8 @@ fn ambisonic_pcm_buffered_and_stretched_sources_match_explicit_decoding() {
                             format,
                             ..Default::default()
                         });
-                        let matrix = (!soundfield).then(|| format.decoding_matrix(&SpeakerLayout::stereo()).unwrap());
+                        let matrix =
+                            (!soundfield).then(|| format.decoding_matrix(&AudioSpeakerLayout::stereo()).unwrap());
                         let stretch = TimeStretchOptions {
                             tempo,
                             ..Default::default()
@@ -281,7 +282,7 @@ fn ambisonic_effect_tails_obey_current_listener_volume_and_removal() {
     for volume in [None, Some(0.5)] {
         let config = AudioMixerSettings {
             sample_rate: 1_000,
-            mix_layout: Some(SpeakerLayout::stereo()),
+            mix_layout: Some(AudioSpeakerLayout::stereo()),
             ..Default::default()
         };
         let (tx, rx) = crossbeam_channel::bounded(16);
@@ -330,7 +331,7 @@ fn ambisonic_effect_tails_obey_current_listener_volume_and_removal() {
 
 #[test]
 fn raw_ambisonic_commands_validate_source_and_output_width_without_realtime_drops() {
-    for (channels, layout) in [(3, SpeakerLayout::stereo()), (4, SpeakerLayout::mono())] {
+    for (channels, layout) in [(3, AudioSpeakerLayout::stereo()), (4, AudioSpeakerLayout::mono())] {
         let (_, mut mixer, _) = engine(8);
         let command = AudioCommand::PlayVoice {
             voice_id: VoiceId(1),
@@ -358,7 +359,7 @@ fn raw_ambisonic_commands_validate_source_and_output_width_without_realtime_drop
 #[test]
 fn ambisonic_graph_output_rotates_across_surround_speakers_without_feeding_lfe() {
     let config = AudioMixerSettings {
-        mix_layout: Some(SpeakerLayout::surround_5_1()),
+        mix_layout: Some(AudioSpeakerLayout::surround_5_1()),
         ..Default::default()
     };
     let (tx, rx) = crossbeam_channel::bounded(16);
@@ -428,9 +429,9 @@ fn clip_soundfield_metadata_selects_decoding_and_shares_original_pcm() {
     };
     assert!(std::sync::Arc::ptr_eq(left, right));
     assert_eq!(original.ambisonic_format(), None);
-    assert!(tagged.clone().with_speaker_layout(SpeakerLayout::quad()).is_err());
+    assert!(tagged.clone().with_speaker_layout(AudioSpeakerLayout::quad()).is_err());
     let cleared = tagged.clone().with_ambisonic_format(None).unwrap();
-    assert!(cleared.clone().with_speaker_layout(SpeakerLayout::quad()).is_ok());
+    assert!(cleared.clone().with_speaker_layout(AudioSpeakerLayout::quad()).is_ok());
     assert!(
         clip(2, 48_000)
             .with_ambisonic_format(Some(AmbisonicFormat::Ambix))

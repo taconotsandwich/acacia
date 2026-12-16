@@ -6,8 +6,8 @@ use serde::{Deserialize, Serialize};
 use super::bus_meters::MeterRows;
 use crate::event::globals::PreparedGlobals;
 use crate::event::runtime::AudioEvents;
+use acacia_audio_clock::AudioSendTap;
 use acacia_audio_clock::Fade;
-use acacia_audio_clock::SendTap;
 use acacia_audio_core::{AudioError, BusId};
 use acacia_audio_device::AudioMixer;
 use acacia_audio_event_model::parameter_value::invalid;
@@ -30,7 +30,7 @@ pub struct AudioBusBindingInspection {
 struct BindingRow {
     error: Option<String>,
     /// A send at level zero leaves the mixer, so its tap is kept here.
-    tap: SendTap,
+    tap: AudioSendTap,
 }
 
 #[derive(Default)]
@@ -126,7 +126,7 @@ fn find_bus(mixer: &AudioMixer, path: &str) -> Result<BusId, AudioError> {
 fn write_target(
     target: &AutomationTarget,
     value: f32,
-    tap: &mut SendTap,
+    tap: &mut AudioSendTap,
     mixer: &mut AudioMixer,
 ) -> Result<(), AudioError> {
     match target {

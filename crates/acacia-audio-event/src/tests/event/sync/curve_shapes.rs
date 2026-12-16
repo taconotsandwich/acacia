@@ -4,7 +4,7 @@ use acacia_audio_effects::CurveShape;
 use acacia_audio_event_model::Instrument;
 use acacia_audio_mixer::event::automation::Automation;
 use acacia_audio_mixer::event::automation::AutomationTarget;
-use acacia_audio_mixer::event::parameter::ParameterFlags;
+use acacia_audio_mixer::event::parameter::AudioEventParameterFlags;
 
 const ALL: [CurveShape; 5] = [
     CurveShape::Linear,
@@ -176,7 +176,7 @@ fn an_event_renders_gain_along_its_shape() {
     for shape in ALL {
         let mut h = Harness::new();
         let mut definition = event(Instrument::Single { clip: "tone".into() });
-        definition.parameters = vec![continuous("gain", ParameterFlags::GLOBAL, 1.0)];
+        definition.parameters = vec![continuous("gain", AudioEventParameterFlags::GLOBAL, 1.0)];
         definition.automation = vec![shaped(vec![(0.0, 0.0), (1.0, 1.0)], shape)];
         let id = h.events.create(Arc::new(definition)).unwrap();
         h.events.start(id, Quantization::Immediate).unwrap();

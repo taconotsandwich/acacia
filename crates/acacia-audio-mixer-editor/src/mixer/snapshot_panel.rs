@@ -3,7 +3,7 @@
 //! Weights are what an activation is at, which a snapshot's file does not hold:
 //! the page takes them for the audition and writes none.
 
-use acacia_audio::SnapshotData;
+use acacia_audio::AudioSnapshot;
 use acacia_editor_rs::ui::presentation::UIActionEvent;
 
 use acacia_audio_session_editor::audio_panel;
@@ -154,7 +154,7 @@ impl SnapshotMixPanel {
     }
 
     fn audition(&self, text: &str) -> Result<String, String> {
-        let snapshot: SnapshotData = toml::from_str(text).map_err(|error| error.to_string())?;
+        let snapshot: AudioSnapshot = toml::from_str(text).map_err(|error| error.to_string())?;
         let weight = self.number(WEIGHT)? as f32;
         let mut layers = other_layers(self.typed(LAYERS))?;
         layers.push(Layer { snapshot, weight });

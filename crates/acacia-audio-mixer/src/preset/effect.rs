@@ -4,7 +4,7 @@ use acacia_audio_source_graph::{AudioEffectLookup, EffectPresetDefinitionInterna
 
 use acacia_audio_core::{AudioError, AudioMemory, RenderLimits};
 use acacia_audio_effects::AudioEffectConfigInternal;
-use acacia_audio_voice::voice::preset::{EffectDefinition, EffectPreset};
+use acacia_audio_voice::voice::preset::{AudioEffectPreset, EffectDefinition};
 
 fn invalid(reason: &'static str) -> AudioError {
     AudioError::InvalidParameter {
@@ -31,7 +31,7 @@ pub trait EffectPresetInternal: Sized {
     ) -> Result<PreparedEffect, AudioError>;
 }
 
-impl EffectPresetInternal for EffectPreset {
+impl EffectPresetInternal for AudioEffectPreset {
     fn prepare(
         &self,
         processors: &dyn AudioEffectLookup,

@@ -1,7 +1,7 @@
 use super::super::options::{ResolvedPlayOptions, resolve_play_options};
 use super::*;
 use acacia_audio_mixer::components::AudioSourceSettings;
-use acacia_audio_spatial::spatial::attenuation::AttenuationModel;
+use acacia_audio_spatial::spatial::attenuation::AudioAttenuationMode;
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
 fn options(mode: u8) -> FfiAudioPlayOptions {
@@ -103,7 +103,7 @@ fn malformed_custom_curves_fail_before_allocation_and_builtin_override_skips_def
         assert_eq!((operations.allocations, operations.deallocations), (0, 0));
     }
     let defaults = AudioSourceSettings {
-        attenuation_model: AttenuationModel::Custom {
+        attenuation_model: AudioAttenuationMode::Custom {
             curve: vec![(1.0, 1.0)],
         },
         ..Default::default()

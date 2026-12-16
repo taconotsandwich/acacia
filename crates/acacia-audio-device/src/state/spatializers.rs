@@ -9,7 +9,7 @@ use acacia_audio_core::{
 };
 use acacia_audio_dsp::processor::NativeSpatializerFactory;
 use acacia_audio_mixer::{processor::registry::AudioProcessor, processor::registry::AudioProcessorId};
-use acacia_audio_spatial::spatial::hrtf::{self, HrtfSpatializer, Spatializer};
+use acacia_audio_spatial::spatial::hrtf::{self, AudioSpatializer, HrtfSpatializer};
 use acacia_audio_spatial::spatial::renderers::PreparedSpatializersInternal;
 
 type RustFactory = Box<dyn Fn(u32) -> Result<Box<dyn HrtfSpatializer>, AudioError> + Send + Sync>;
@@ -89,8 +89,8 @@ impl Spatializers {
         .map(|mut prepared| {
             prepared.set_builtin(
                 match name {
-                    "panning" => Some(Spatializer::Panning),
-                    "hrtf" => Some(Spatializer::Hrtf),
+                    "panning" => Some(AudioSpatializer::Panning),
+                    "hrtf" => Some(AudioSpatializer::Hrtf),
                     _ => None,
                 },
                 sample_rate,
@@ -106,9 +106,9 @@ impl Spatializers {
         memory: &acacia_audio_core::AudioMemory,
     ) -> Result<Box<dyn HrtfSpatializer>, AudioError> {
         match name {
-            "panning" => hrtf::build(Spatializer::Panning, sample_rate, memory),
+            "panning" => hrtf::build(AudioSpatializer::Panning, sample_rate, memory),
             #[cfg(feature = "hrtf")]
-            "hrtf" => hrtf::build(Spatializer::Hrtf, sample_rate, memory),
+            "hrtf" => hrtf::build(AudioSpatializer::Hrtf, sample_rate, memory),
             _ => match self
                 .factories
                 .iter()

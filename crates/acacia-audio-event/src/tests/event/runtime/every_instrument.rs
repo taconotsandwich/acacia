@@ -13,10 +13,10 @@ use acacia_audio_event_model::{
     dialogue::DialogueEntry, dialogue::DialogueEvent, music_switch::MusicSwitchContainer, playlist::MusicPlaylist,
     playlist::PlaylistItem,
 };
-use acacia_audio_mixer::event::parameter::ParameterDefinition;
-use acacia_audio_mixer::event::parameter::ParameterFlags;
+use acacia_audio_mixer::event::parameter::AudioEventParameterFlags;
+use acacia_audio_mixer::event::parameter::AudioEventParameterInfo;
 use acacia_audio_mixer::event::parameter::ParameterKind;
-use acacia_audio_mixer::event::snapshot::SnapshotData;
+use acacia_audio_mixer::event::snapshot::AudioSnapshot;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
 use std::collections::BTreeSet;
 
@@ -166,7 +166,7 @@ fn harness() -> Harness {
     h.definitions.insert(SOUND.into(), sound);
     let snapshot = Handle::new(AssetId::new());
     snapshot.set_loading();
-    snapshot.set_loaded(SnapshotData {
+    snapshot.set_loaded(AudioSnapshot {
         name: SNAPSHOT.into(),
         priority: 1,
         bus_volumes: vec![("Master".into(), SNAPSHOT_DB)],
@@ -212,13 +212,13 @@ fn every_instrument_creates_and_plays() {
         let proof = proof(&instrument);
         let mut h = harness();
         let mut event = definition(instrument);
-        event.parameters = vec![ParameterDefinition {
+        event.parameters = vec![AudioEventParameterInfo {
             name: "case".into(),
             kind: ParameterKind::Labeled {
                 labels: vec![LABEL.into()],
                 default: 0,
             },
-            flags: ParameterFlags::empty(),
+            flags: AudioEventParameterFlags::empty(),
         }];
         let before = match proof {
             Proof::Ducks(_) => {

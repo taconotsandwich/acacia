@@ -18,7 +18,7 @@ use acacia_audio_pcm::AudioPcmFormat;
 use acacia_audio_pcm::push::{AudioPcmStreamBackend, AudioPcmStreamCompletion, AudioPcmStreamCompletionState};
 use acacia_audio_voice::voice::monitor::VoiceMonitor;
 use acacia_audio_voice::voice::scoring::VirtualVoice;
-use acacia_audio_voice::voice::source::VoiceState;
+use acacia_audio_voice::voice::source::AudioPlaybackState;
 use acacia_audio_voice::voice::stream::StreamingVoiceConsumer;
 use acacia_audio_voice::voice::stream::StreamingVoiceProducer;
 #[derive(Debug)]
@@ -77,7 +77,7 @@ impl AudioPcmStreamBackend for PcmStreamBackend {
         self.producer.generation()
     }
 
-    fn cursor(&self) -> Option<acacia_audio_capture_api::StreamingVoiceCursor> {
+    fn cursor(&self) -> Option<acacia_audio_capture_api::AudioStreamCursor> {
         self.producer.cursor()
     }
 
@@ -194,7 +194,7 @@ impl AudioState {
         let resample_history =
             acacia_audio_core::PreparedResampleHistory::new(stream.monitor().channels(), &self.memory())?;
         let default_mix_matrix = self.default_mix_matrix(
-            &acacia_audio_core::SpeakerLayout::for_channels(stream.monitor().channels())
+            &acacia_audio_core::AudioSpeakerLayout::for_channels(stream.monitor().channels())
                 .expect("validated stream channels"),
         )?;
         let voice = VirtualVoice {
@@ -209,10 +209,10 @@ impl AudioState {
             min_distance: 1.0,
             max_distance: 100.0,
             attenuation_model: acacia_audio_spatial::spatial::PreparedAttenuation::copy(
-                &acacia_audio_spatial::spatial::attenuation::AttenuationModel::Linear,
+                &acacia_audio_spatial::spatial::attenuation::AudioAttenuationMode::Linear,
                 &self.memory(),
             )?,
-            state: VoiceState::Playing,
+            state: AudioPlaybackState::Playing,
             bus: play.bus,
             playback_position: 0,
         };
@@ -333,7 +333,7 @@ impl MonitorHost for AudioState {
         AudioState::play_stream(self, stream, play)
     }
 
-    fn voice_state(&self, voice: VoiceId) -> VoiceState {
+    fn voice_state(&self, voice: VoiceId) -> AudioPlaybackState {
         AudioState::voice_state(self, voice)
     }
 

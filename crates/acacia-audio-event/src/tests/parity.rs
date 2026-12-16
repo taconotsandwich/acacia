@@ -251,8 +251,8 @@ use acacia_audio_event_model::Instrument;
 use acacia_audio_mixer::event::automation::Automation;
 use acacia_audio_mixer::event::automation::AutomationTarget;
 use acacia_audio_mixer::event::bus_bindings::AudioBusBindings;
-use acacia_audio_mixer::event::parameter::ParameterDefinition;
-use acacia_audio_mixer::event::parameter::ParameterFlags;
+use acacia_audio_mixer::event::parameter::AudioEventParameterFlags;
+use acacia_audio_mixer::event::parameter::AudioEventParameterInfo;
 use acacia_audio_mixer::event::parameter::ParameterKind;
 
 #[path = "parity/banks.rs"]
@@ -333,8 +333,8 @@ fn level(output: &[f32], expected: f32) {
     }
 }
 
-fn continuous(name: &str, flags: ParameterFlags) -> ParameterDefinition {
-    ParameterDefinition {
+fn continuous(name: &str, flags: AudioEventParameterFlags) -> AudioEventParameterInfo {
+    AudioEventParameterInfo {
         name: name.into(),
         kind: ParameterKind::Continuous {
             min: 0.0,
@@ -351,7 +351,7 @@ fn intensity_on_sfx(h: &mut Harness) {
     let curve = Automation::new("intensity", volume, vec![(0.0, 0.0), (1.0, 1.0)]).unwrap();
     h.events
         .set_audio_bus_bindings(AudioBusBindings {
-            parameters: vec![continuous("intensity", ParameterFlags::GLOBAL)],
+            parameters: vec![continuous("intensity", AudioEventParameterFlags::GLOBAL)],
             bindings: vec![curve],
             ..Default::default()
         })

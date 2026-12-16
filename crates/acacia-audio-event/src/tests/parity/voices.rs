@@ -8,7 +8,7 @@ use acacia_audio_event_model::AudioEvent;
 use acacia_audio_event_model::Instrument;
 use acacia_audio_mixer::event::automation::Automation;
 use acacia_audio_mixer::event::automation::AutomationTarget;
-use acacia_audio_mixer::event::parameter::ParameterFlags;
+use acacia_audio_mixer::event::parameter::AudioEventParameterFlags;
 use acacia_audio_mixer::{event::virtual_behavior::VirtualBehavior, event::virtual_behavior::VirtualSettings};
 
 const RIVER_FRAMES: usize = 48_000;
@@ -31,7 +31,7 @@ fn river(h: &mut Harness) -> Arc<AudioEvent> {
     h.clips.insert("river".into(), handle);
     let mut data = named("river", Instrument::Single { clip: "river".into() });
     // An RTPC on the volume, as distance would drive it.
-    data.parameters = vec![continuous("fade", ParameterFlags::empty())];
+    data.parameters = vec![continuous("fade", AudioEventParameterFlags::empty())];
     data.automation = vec![Automation::new("fade", AutomationTarget::Volume, vec![(0.0, 0.0), (1.0, 1.0)]).unwrap()];
     data.timeline.virtualization = VirtualSettings {
         behavior: VirtualBehavior::PlayFromElapsed,

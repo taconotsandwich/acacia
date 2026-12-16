@@ -14,7 +14,7 @@ pub mod state;
 mod state;
 pub use combination::ModulationCombination;
 pub use combination::evaluate;
-pub use control::{ModulatorAction, ModulatorHandle, ModulatorOwner};
+pub use control::{AudioModulation, ModulatorAction, ModulatorOwner};
 pub use state::RecordedModulator;
 
 pub const MAX_MODULATORS: usize = 8;
@@ -51,7 +51,7 @@ pub enum ModulationTarget {
     /// route is absent or solo-muted; adding it later uses the current phase.
     SendLevel {
         bus: acacia_audio_core::BusId,
-        tap: acacia_audio_clock::SendTap,
+        tap: acacia_audio_clock::AudioSendTap,
     },
     /// Stereo pan or spatial balance, clamped to -1..1 after all slots.
     /// The phase advances on mono and multichannel output too.
@@ -104,7 +104,7 @@ impl Modulator {
         }
     }
 
-    pub fn send(bus: acacia_audio_core::BusId, tap: acacia_audio_clock::SendTap, source: ModulatorSource) -> Self {
+    pub fn send(bus: acacia_audio_core::BusId, tap: acacia_audio_clock::AudioSendTap, source: ModulatorSource) -> Self {
         Self {
             target: ModulationTarget::SendLevel { bus, tap },
             source,

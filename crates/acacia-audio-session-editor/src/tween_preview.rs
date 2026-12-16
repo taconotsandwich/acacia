@@ -1,6 +1,6 @@
 //! The tween preview's binding of the one audio voice a node plays.
 
-use acacia_audio::{AudioState, VoiceState};
+use acacia_audio::{AudioPlaybackState, AudioState};
 use acacia_ecs::{Entity, World};
 use acacia_tween::{TweenBindings, TweenError, TweenTarget};
 use acacia_tweening_editor::tween_preview::TweenPreviewTarget;
@@ -43,7 +43,7 @@ fn bind_voice(
         .iter()
         .filter(|(key, _)| key.entity == entity)
         .flat_map(|(_, voices)| voices)
-        .filter(|voice| state.voice_state(**voice) != VoiceState::Inactive);
+        .filter(|voice| state.voice_state(**voice) != AudioPlaybackState::Inactive);
     let voice = *voices.next().ok_or(TweenError::MissingBinding)?;
     if voices.next().is_some() {
         return Err(TweenError::InvalidComposition);

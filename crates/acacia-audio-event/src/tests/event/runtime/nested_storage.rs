@@ -3,21 +3,21 @@ use acacia_audio_clock::Quantization;
 use acacia_audio_core::AudioMemoryCategory;
 use acacia_audio_device::AudioNotice;
 use acacia_audio_event_model::Instrument;
-use acacia_audio_mixer::event::parameter::ParameterDefinition;
-use acacia_audio_mixer::event::parameter::ParameterFlags;
+use acacia_audio_mixer::event::parameter::AudioEventParameterFlags;
+use acacia_audio_mixer::event::parameter::AudioEventParameterInfo;
 use acacia_audio_mixer::event::parameter::ParameterKind;
 
 #[test]
 fn referenced_storage_refusal_precedes_child_creation_and_inheritance_reuses_storage() {
     let mut h = Harness::new(32);
-    let parameter = ParameterDefinition {
+    let parameter = AudioEventParameterInfo {
         name: "gain".into(),
         kind: ParameterKind::Continuous {
             min: 0.0,
             max: 1.0,
             default: 0.5,
         },
-        flags: ParameterFlags::empty(),
+        flags: AudioEventParameterFlags::empty(),
     };
     let mut parent = definition(Instrument::Nested {
         event: "child".into(),

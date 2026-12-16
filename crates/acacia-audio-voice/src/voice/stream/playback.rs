@@ -19,12 +19,12 @@ impl PlaybackCursor {
         self.sequence.fetch_add(1, Ordering::Release);
     }
 
-    pub(super) fn read(&self) -> Option<StreamingVoiceCursor> {
+    pub(super) fn read(&self) -> Option<AudioStreamCursor> {
         let before = self.sequence.load(Ordering::Acquire);
         if before & 1 != 0 {
             return None;
         }
-        let cursor = StreamingVoiceCursor {
+        let cursor = AudioStreamCursor {
             generation: self.generation.load(Ordering::Acquire),
             consumed_frames: self.frames.load(Ordering::Acquire),
         };
@@ -71,8 +71,8 @@ impl StreamingVoiceConsumer {
 }
 
 impl StreamingVoiceSource {
-    pub(super) fn processing_cursor_inner(&self) -> StreamingVoiceCursor {
-        StreamingVoiceCursor {
+    pub(super) fn processing_cursor_inner(&self) -> AudioStreamCursor {
+        AudioStreamCursor {
             generation: self.generation,
             consumed_frames: self.ring.consumed_frames.load(Ordering::Acquire),
         }

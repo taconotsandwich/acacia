@@ -11,7 +11,7 @@ use acacia_audio_core::VoiceId;
 use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::mixer::state::MixerEngine;
-use acacia_audio_voice::voice::source::VoiceState;
+use acacia_audio_voice::voice::source::AudioPlaybackState;
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
 const RATE: u32 = 48_000;
@@ -85,7 +85,7 @@ pub(super) struct Rig {
 
 pub(super) fn rig(device_sample_rate: u32, device_channels: u16) -> Rig {
     let config = AudioMixerSettings {
-        mix_layout: Some(acacia_audio_core::SpeakerLayout::for_channels(device_channels).unwrap()),
+        mix_layout: Some(acacia_audio_core::AudioSpeakerLayout::for_channels(device_channels).unwrap()),
         buffer_size: BLOCK as u32,
         ..Default::default()
     };
@@ -142,7 +142,7 @@ fn the_monitor_voice_plays_the_microphone_one_latency_behind() {
     // that same period already plays it: one block less than the latency.
     let delay = LATENCY_FRAMES - BLOCK;
     assert_eq!(rig.input.monitor_voice(), Some(voice));
-    assert_eq!(rig.audio.voice_state(voice), VoiceState::Playing);
+    assert_eq!(rig.audio.voice_state(voice), AudioPlaybackState::Playing);
     assert!(output[..delay].iter().all(|sample| *sample == 0.0));
     assert_eq!(output[delay..], signal[..signal.len() - delay]);
     let mut read = vec![0.0; signal.len()];
@@ -172,7 +172,7 @@ fn stopping_the_monitor_ends_the_voice_and_frees_the_ring() {
     assert!(output.iter().all(|sample| *sample == 0.0));
     assert!(!rig.mixer.active_voices.contains_key(&voice));
     rig.audio.reconcile_voices();
-    assert_eq!(rig.audio.voice_state(voice), VoiceState::Inactive);
+    assert_eq!(rig.audio.voice_state(voice), AudioPlaybackState::Inactive);
     rig.input.lock().reap_monitor();
     assert_eq!(rig.input.lock().retired.len(), 1, "the mixer still holds the ring");
     assert_eq!(rig.mixer.drain_reclaims(), 1);
@@ -294,7 +294,7 @@ fn a_monitor_voice_has_no_clip_to_seek_or_loop() {
         ));
     }
     rig.audio.set_volume(voice, 0.5, Fade::NONE).unwrap();
-    assert_eq!(rig.audio.voice_state(voice), VoiceState::Playing);
+    assert_eq!(rig.audio.voice_state(voice), AudioPlaybackState::Playing);
 }
 
 #[test]

@@ -1,6 +1,6 @@
 use super::SpeakerInternal;
 use super::SpeakerLayoutInternal;
-use crate::{AudioError, ChannelMixMatrix, Speaker, SpeakerLayout};
+use crate::{AudioError, AudioSpeakerLayout, ChannelMixMatrix, Speaker};
 use glam::{Quat, Vec3};
 use serde::{Deserialize, Serialize};
 
@@ -55,7 +55,7 @@ impl AmbisonicFormat {
     /// Decode to named speakers. Mono uses W; stereo uses the RFC 8486
     /// W/Y downmix. Other layouts use first-order in-phase cardioid sampling,
     /// divided by their full-range speaker count. LFE remains silent.
-    pub fn decoding_matrix(self, layout: &SpeakerLayout) -> Result<ChannelMixMatrix, AudioError> {
+    pub fn decoding_matrix(self, layout: &AudioSpeakerLayout) -> Result<ChannelMixMatrix, AudioError> {
         let speakers = layout
             .speakers()
             .ok_or_else(|| invalid("ambisonic decoding requires named speaker positions"))?;

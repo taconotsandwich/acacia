@@ -257,7 +257,7 @@ pub trait AudioMemoryInternal {
         build: impl FnOnce() -> Result<crate::AudioClipMetadata, AudioError>,
     ) -> Result<Arc<crate::AudioClipMetadata>, AudioError>;
 
-    fn reserve_sample_export(&self, layout: &crate::SpeakerLayout) -> Result<SampleExport, AudioError>;
+    fn reserve_sample_export(&self, layout: &crate::AudioSpeakerLayout) -> Result<SampleExport, AudioError>;
 
     fn prepare_path(&self, path: &Arc<std::path::Path>) -> Result<Option<samples::PathPreparation>, AudioError>;
 
@@ -362,7 +362,7 @@ impl AudioMemoryInternal for AudioMemory {
         Ok(metadata)
     }
 
-    fn reserve_sample_export(&self, layout: &crate::SpeakerLayout) -> Result<SampleExport, AudioError> {
+    fn reserve_sample_export(&self, layout: &crate::AudioSpeakerLayout) -> Result<SampleExport, AudioError> {
         Ok(SampleExport {
             records: self.lock().reserve_export(layout)?,
             memory: self.clone(),

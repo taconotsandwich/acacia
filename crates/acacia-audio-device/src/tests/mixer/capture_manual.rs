@@ -7,7 +7,7 @@ fn an_existing_capture_follows_manual_mode_and_retains_pause_semantics() {
     let clock = Arc::new(acacia_audio_clock::DspClock::new(RATE));
     let (mut tap, handle) = acacia_audio_mixer::mixer::capture::start(
         &file.0,
-        &acacia_audio_core::SpeakerLayout::stereo(),
+        &acacia_audio_core::AudioSpeakerLayout::stereo(),
         clock.clone(),
         &AudioCaptureOptions {
             buffer_ms: 1,

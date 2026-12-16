@@ -2,7 +2,7 @@ use crate::ffi_types::FfiAudioModulatorHandle;
 use acacia_audio_core::AudioEventId;
 use acacia_audio_core::BusId;
 use acacia_audio_core::VoiceId;
-use acacia_audio_voice::voice::modulation::ModulatorHandle;
+use acacia_audio_voice::voice::modulation::AudioModulation;
 use acacia_audio_voice::voice::modulation::ModulatorOwner;
 use acacia_ffi_abi::{self as abi, In};
 use acacia_scripting_core::{
@@ -15,7 +15,7 @@ fn invalid(message: &str) -> StatusCode {
 }
 
 /// The handle a script receives. Id zero stands for an empty slot.
-pub fn encode(handle: Option<ModulatorHandle>) -> FfiAudioModulatorHandle {
+pub fn encode(handle: Option<AudioModulation>) -> FfiAudioModulatorHandle {
     let Some(handle) = handle else {
         return FfiAudioModulatorHandle {
             id: 0,
@@ -39,12 +39,12 @@ pub fn encode(handle: Option<ModulatorHandle>) -> FfiAudioModulatorHandle {
 
 /// The handle a script passed, refused when null, zero, outside the slot
 /// range or owned by an unknown kind.
-pub fn resolve(handle: In<'_, FfiAudioModulatorHandle>) -> Result<ModulatorHandle, StatusCode> {
+pub fn resolve(handle: In<'_, FfiAudioModulatorHandle>) -> Result<AudioModulation, StatusCode> {
     let handle = abi::required(handle).map_err(|err| report("handle", err))?;
     if handle.id == 0 || usize::from(handle.slot) >= acacia_audio_voice::voice::modulation::MAX_MODULATORS {
         return Err(invalid("invalid modulator handle"));
     }
-    Ok(ModulatorHandle {
+    Ok(AudioModulation {
         id: handle.id,
         slot: usize::from(handle.slot),
         owner: match handle.kind {

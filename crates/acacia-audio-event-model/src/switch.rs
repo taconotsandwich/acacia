@@ -3,7 +3,7 @@ use serde::{Deserialize, Serialize};
 use super::ChildOptions;
 use acacia_audio_clock::Fade;
 use acacia_audio_core::AudioError;
-use acacia_audio_mixer::event::parameter::ParameterDefinition;
+use acacia_audio_mixer::event::parameter::AudioEventParameterInfo;
 use acacia_audio_mixer::event::parameter::labeled_parameter;
 
 /// A label of the selecting parameter and the event it plays.
@@ -50,7 +50,7 @@ impl SwitchContainer {
         acacia_audio_core::validation::nested_field("child", self.child.validate())
     }
 
-    pub(super) fn validate_parameters(&self, parameters: &[ParameterDefinition]) -> Result<(), AudioError> {
+    pub(super) fn validate_parameters(&self, parameters: &[AudioEventParameterInfo]) -> Result<(), AudioError> {
         validate_case_labels(&self.parameter, &self.cases, parameters)
     }
 }
@@ -87,7 +87,7 @@ pub(super) fn validate_cases(
 pub(super) fn validate_case_labels(
     parameter: &str,
     cases: &[SwitchCase],
-    parameters: &[ParameterDefinition],
+    parameters: &[AudioEventParameterInfo],
 ) -> Result<(), AudioError> {
     let labels = labeled_parameter(parameters, parameter)?;
     for (index, case) in cases.iter().enumerate() {

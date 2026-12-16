@@ -21,7 +21,7 @@ use crate::device::output::{
 use crate::events::notices::drain_audio_engine_events;
 use acacia_audio_clock::DspClock;
 use acacia_audio_clock::transport::{RuntimeReceiver, runtime_channel};
-use acacia_audio_core::{AudioClip, ChannelMixMatrix, SpeakerLayout};
+use acacia_audio_core::{AudioClip, AudioSpeakerLayout, ChannelMixMatrix};
 use acacia_audio_device::{AudioNotice, AudioState};
 use acacia_audio_event::AudioPlugin;
 use acacia_audio_event::plugin::output::audio_output_switch;
@@ -267,7 +267,10 @@ fn backend_selection_and_actual_output_backend_cross_the_abi() {
 
 #[test]
 fn configured_mixer_layout_renders_offline_and_crosses_the_abi() {
-    for layout in [SpeakerLayout::surround_7_1_4(), SpeakerLayout::discrete(64).unwrap()] {
+    for layout in [
+        AudioSpeakerLayout::surround_7_1_4(),
+        AudioSpeakerLayout::discrete(64).unwrap(),
+    ] {
         let mut app = App::new();
         app.add_resource(AudioMixerSettings {
             mix_layout: Some(layout.clone()),
@@ -284,7 +287,7 @@ fn configured_mixer_layout_renders_offline_and_crosses_the_abi() {
             assert_eq!(acacia_audio_get_mix_layout(Out::from(&mut value)), 1);
             assert_eq!(acacia_audio_get_mix_layout(Out::null()), -1);
         });
-        assert_eq!(SpeakerLayout::from_ffi(value).unwrap(), layout);
+        assert_eq!(AudioSpeakerLayout::from_ffi(value).unwrap(), layout);
         let state = app.world.resource_mut::<AudioState>();
         assert_eq!(state.mix_format().unwrap().channels as usize, layout.channels());
         let source = AudioClip::buffered(vec![0.5; 128].into(), 48_000, 1, 128, 0.0);

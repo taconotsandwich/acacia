@@ -24,7 +24,7 @@ use acacia_audio_spatial::spatial::rooms::{RoomGraph2D, Space2D};
 #[cfg(feature = "dimension-3d")]
 use acacia_audio_spatial::spatial::rooms::{RoomGraph3D, Space3D};
 use acacia_audio_voice::stream::diagnostics::AudioDiagnostics;
-use acacia_audio_voice::voice::modulation::{Modulator, ModulatorAction, ModulatorHandle};
+use acacia_audio_voice::voice::modulation::{AudioModulation, Modulator, ModulatorAction};
 use acacia_audio_voice::voice::monitor::VoiceContribution;
 use std::sync::Arc;
 
@@ -138,7 +138,7 @@ pub trait AudioStateInternal: Sized {
 
     fn bind_processors(&self, processors: &AudioProcessors) -> Result<(), AudioError>;
 
-    fn control_modulator(&mut self, handle: ModulatorHandle, action: ModulatorAction) -> Result<(), AudioError>;
+    fn control_modulator(&mut self, handle: AudioModulation, action: ModulatorAction) -> Result<(), AudioError>;
 
     fn install_modulator(
         &mut self,
@@ -146,7 +146,7 @@ pub trait AudioStateInternal: Sized {
         slot: usize,
         modulator: Option<Modulator>,
         initial_control: Option<ModulatorAction>,
-    ) -> Result<Option<ModulatorHandle>, AudioError>;
+    ) -> Result<Option<AudioModulation>, AudioError>;
 
     /// Run the rays due this update. `query` gives the loss along a ray, `None`
     /// inside for a clear ray and `None` outside when the world is unavailable.
@@ -156,7 +156,7 @@ pub trait AudioStateInternal: Sized {
         delta_seconds: f32,
         query: impl FnMut(
             super::geometry::GeometryRay,
-        ) -> Option<Option<acacia_audio_spatial::spatial::occlusion::OcclusionParams>>,
+        ) -> Option<Option<acacia_audio_spatial::spatial::occlusion::AudioOcclusion>>,
     );
 
     #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
@@ -431,7 +431,7 @@ impl AudioStateInternal for AudioState {
         AudioState::bind_processors(self, processors)
     }
 
-    fn control_modulator(&mut self, handle: ModulatorHandle, action: ModulatorAction) -> Result<(), AudioError> {
+    fn control_modulator(&mut self, handle: AudioModulation, action: ModulatorAction) -> Result<(), AudioError> {
         AudioState::control_modulator(self, handle, action)
     }
 
@@ -441,7 +441,7 @@ impl AudioStateInternal for AudioState {
         slot: usize,
         modulator: Option<Modulator>,
         initial_control: Option<ModulatorAction>,
-    ) -> Result<Option<ModulatorHandle>, AudioError> {
+    ) -> Result<Option<AudioModulation>, AudioError> {
         AudioState::install_modulator(self, voice, slot, modulator, initial_control)
     }
 
@@ -451,7 +451,7 @@ impl AudioStateInternal for AudioState {
         delta_seconds: f32,
         query: impl FnMut(
             super::geometry::GeometryRay,
-        ) -> Option<Option<acacia_audio_spatial::spatial::occlusion::OcclusionParams>>,
+        ) -> Option<Option<acacia_audio_spatial::spatial::occlusion::AudioOcclusion>>,
     ) {
         AudioState::update_geometry_transmission(self, delta_seconds, query)
     }

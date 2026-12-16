@@ -191,11 +191,11 @@ fn failed_growth_preserves_existing_voices_and_queue_failure_releases_preparatio
     assert_eq!(state.tracked_voices.len(), 2);
     assert_eq!(
         state.voice_state(first),
-        acacia_audio_voice::voice::source::VoiceState::Playing
+        acacia_audio_voice::voice::source::AudioPlaybackState::Playing
     );
     assert_eq!(
         state.voice_state(second),
-        acacia_audio_voice::voice::source::VoiceState::Playing
+        acacia_audio_voice::voice::source::AudioPlaybackState::Playing
     );
     assert_eq!(memory.usage(None).reserved_bytes, before);
 
@@ -258,7 +258,7 @@ fn rejected_transition_restores_sources_and_does_not_retain_table_growth() {
         for &id in &old {
             assert_eq!(
                 state.voice_state(id),
-                acacia_audio_voice::voice::source::VoiceState::Playing
+                acacia_audio_voice::voice::source::AudioPlaybackState::Playing
             );
         }
         assert_eq!(memory.usage(None).reserved_bytes, before);
@@ -345,7 +345,7 @@ fn transition_payload_budget_failure_restores_sources_and_retry_keeps_storage_un
         for &id in &old {
             assert_eq!(
                 state.voice_state(id),
-                acacia_audio_voice::voice::source::VoiceState::Playing
+                acacia_audio_voice::voice::source::AudioPlaybackState::Playing
             );
         }
         assert_eq!(memory.usage(None).reserved_bytes, before);

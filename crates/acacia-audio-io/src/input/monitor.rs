@@ -16,7 +16,7 @@ use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_voice::drift::AudioInputDriftOptionsInternal;
 use acacia_audio_voice::drift::{AudioInputDriftOptions, AudioInputDriftStatus};
 use acacia_audio_voice::voice::monitor::VoiceMonitor;
-use acacia_audio_voice::voice::source::VoiceState;
+use acacia_audio_voice::voice::source::AudioPlaybackState;
 use acacia_audio_voice::voice::stream::StreamingVoiceProducerInternal;
 use acacia_audio_voice::voice::stream::{StreamingVoiceConsumer, StreamingVoiceProducer, streaming_voice_with_drift};
 
@@ -48,7 +48,7 @@ pub trait MonitorHost {
         stream: StreamingVoiceConsumer,
         play: StreamPlay,
     ) -> Result<(VoiceId, VoiceMonitor), AudioError>;
-    fn voice_state(&self, voice: VoiceId) -> VoiceState;
+    fn voice_state(&self, voice: VoiceId) -> AudioPlaybackState;
     fn stop(&mut self, voice: VoiceId, fade: Fade) -> Result<(), AudioError>;
 }
 
@@ -162,7 +162,7 @@ impl SessionState {
         let Some(voice) = self.monitor_voice() else {
             return Ok(());
         };
-        if audio.voice_state(voice) != VoiceState::Inactive {
+        if audio.voice_state(voice) != AudioPlaybackState::Inactive {
             audio.stop(voice, fade)?;
         }
         self.retire_monitor();

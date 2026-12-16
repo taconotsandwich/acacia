@@ -5,7 +5,7 @@ use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 fn retained_graph_config_refuses_before_cloning_and_releases_its_metadata() {
     let config = AudioMixerSettings {
         output_device: Some("device:".repeat(1024)),
-        mix_layout: Some(acacia_audio_core::SpeakerLayout::stereo()),
+        mix_layout: Some(acacia_audio_core::AudioSpeakerLayout::stereo()),
         ..Default::default()
     };
     let memory = AudioMemory::default();

@@ -88,11 +88,11 @@ fn soundfield_rotation_preserves_omni_and_rotates_directional_energy() {
 
 #[test]
 fn ambisonic_decoding_preserves_stereo_order_and_silent_lfe() {
-    let swapped = SpeakerLayout::new(vec![Speaker::FrontRight, Speaker::FrontLeft]).unwrap();
+    let swapped = AudioSpeakerLayout::new(vec![Speaker::FrontRight, Speaker::FrontLeft]).unwrap();
     for format in [AmbisonicFormat::Ambix, AmbisonicFormat::Fuma] {
         let left = apply::<4>(&format.encoding_matrix(Vec3::Y).unwrap(), &[1.0]);
         close(
-            &apply::<2>(&format.decoding_matrix(&SpeakerLayout::stereo()).unwrap(), &left),
+            &apply::<2>(&format.decoding_matrix(&AudioSpeakerLayout::stereo()).unwrap(), &left),
             &[1.0, 0.0],
         );
         close(
@@ -100,12 +100,12 @@ fn ambisonic_decoding_preserves_stereo_order_and_silent_lfe() {
             &[0.0, 1.0],
         );
         close(
-            &apply::<1>(&format.decoding_matrix(&SpeakerLayout::mono()).unwrap(), &left),
+            &apply::<1>(&format.decoding_matrix(&AudioSpeakerLayout::mono()).unwrap(), &left),
             &[1.0],
         );
         let omni = format.encode_frame(1.0, Vec3::ZERO);
         let surround = apply::<12>(
-            &format.decoding_matrix(&SpeakerLayout::surround_7_1_4()).unwrap(),
+            &format.decoding_matrix(&AudioSpeakerLayout::surround_7_1_4()).unwrap(),
             &omni,
         );
         assert_eq!(surround[3], 0.0);
@@ -114,7 +114,7 @@ fn ambisonic_decoding_preserves_stereo_order_and_silent_lfe() {
                 assert!((sample - 1.0 / 11.0).abs() < 1e-6);
             }
         }
-        let output = SpeakerLayout::new(vec![Speaker::FrontCenter, Speaker::BackCenter]).unwrap();
+        let output = AudioSpeakerLayout::new(vec![Speaker::FrontCenter, Speaker::BackCenter]).unwrap();
         let front = apply::<4>(&format.encoding_matrix(Vec3::X).unwrap(), &[1.0]);
         close(
             &apply::<2>(&format.decoding_matrix(&output).unwrap(), &front),
@@ -135,10 +135,14 @@ fn ambisonic_matrix_construction_rejects_invalid_directions_rotations_and_layout
     ] {
         assert!(format.rotation_matrix(rotation).is_err());
     }
-    assert!(format.decoding_matrix(&SpeakerLayout::discrete(4).unwrap()).is_err());
     assert!(
         format
-            .decoding_matrix(&SpeakerLayout::new(vec![Speaker::LowFrequency]).unwrap())
+            .decoding_matrix(&AudioSpeakerLayout::discrete(4).unwrap())
+            .is_err()
+    );
+    assert!(
+        format
+            .decoding_matrix(&AudioSpeakerLayout::new(vec![Speaker::LowFrequency]).unwrap())
             .is_err()
     );
     assert!(AmbisonicFormat::from_id(2).is_err());

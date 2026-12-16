@@ -79,7 +79,7 @@ impl RecordedTransition {
         self,
         groups: &BTreeMap<u64, Arc<GroupStart>>,
         used: &mut BTreeSet<u64>,
-        layout: &acacia_audio_core::SpeakerLayout,
+        layout: &acacia_audio_core::AudioSpeakerLayout,
         rate: u32,
         context: &mut super::super::graph_replay::ReplayContext,
     ) -> Result<Box<VoiceTransition>, AudioError> {

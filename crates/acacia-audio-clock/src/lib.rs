@@ -4,22 +4,22 @@
 #![forbid(unsafe_code)]
 
 mod audio_effect;
+mod audio_send_tap;
 pub mod clock;
 mod fade;
 mod fade_shape;
 pub mod ports;
-mod send_tap;
 mod session;
 pub mod transport;
 
-pub use audio_effect::{AudioEffect, EffectTarget};
+pub use audio_effect::{AudioEffect, AudioEffectTargetKind};
+pub use audio_send_tap::AudioSendTap;
 pub use clock::{
     AudioClock, AutomationCurve, AutomationHandle, AutomationPoint, BeatClock, BeatNotice, BeatTracker,
     ClockAutomationTarget, DspClock, MusicalTime, Quantization, ScheduledTime, TempoMap, TempoSegment,
 };
 pub use fade::{Fade, FadeInternal};
 pub use fade_shape::FadeShape;
-pub use send_tap::SendTap;
 pub use session::AudioSessionState;
 
 pub mod script;

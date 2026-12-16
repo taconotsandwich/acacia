@@ -1,5 +1,5 @@
 use super::*;
-use acacia_audio_core::SpeakerLayout;
+use acacia_audio_core::AudioSpeakerLayout;
 
 const RATE: u32 = 48_000;
 
@@ -28,7 +28,7 @@ fn feed(analyzer: &mut LoudnessAnalyzer, samples: &[f32], channels: usize, rate:
 }
 
 fn stereo() -> LoudnessAnalyzer {
-    LoudnessAnalyzer::new(RATE, &SpeakerLayout::stereo(), None).unwrap()
+    LoudnessAnalyzer::new(RATE, &AudioSpeakerLayout::stereo(), None).unwrap()
 }
 
 #[track_caller]
@@ -110,7 +110,7 @@ fn the_true_peak_oversamples_below_192_khz_only() {
         let samples: Vec<f32> = (0..rate as usize)
             .map(|n| peak * (std::f32::consts::FRAC_PI_2 * (n % 4) as f32 + std::f32::consts::FRAC_PI_4).sin())
             .collect();
-        let mut analyzer = LoudnessAnalyzer::new(rate, &SpeakerLayout::mono(), None).unwrap();
+        let mut analyzer = LoudnessAnalyzer::new(rate, &AudioSpeakerLayout::mono(), None).unwrap();
         feed(&mut analyzer, &samples, 1, rate, 0);
         let measured = analyzer.shared.read().unwrap().true_peak_dbtp;
         if rate < 192_000 {

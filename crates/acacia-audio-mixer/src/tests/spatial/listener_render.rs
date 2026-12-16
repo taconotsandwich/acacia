@@ -381,7 +381,7 @@ fn weighted_hrtf_matches_independently_rendered_listener_impulses() {
         buffer_size: 8,
         physical_voices: 1,
         virtual_voices: 1,
-        spatializer: acacia_audio_spatial::spatial::hrtf::Spatializer::Hrtf,
+        spatializer: acacia_audio_spatial::spatial::hrtf::AudioSpatializer::Hrtf,
         ..Default::default()
     };
     let mut blended = MixerEngine::new_from_config(&config);
@@ -491,7 +491,7 @@ fn a_mono_source_through_a_custom_spatializer_scales_with_its_samples_on_surroun
             buffer_size: 16,
             physical_voices: 1,
             virtual_voices: 4,
-            mix_layout: Some(acacia_audio_core::SpeakerLayout::surround_5_1()),
+            mix_layout: Some(acacia_audio_core::AudioSpeakerLayout::surround_5_1()),
             ..Default::default()
         });
         engine

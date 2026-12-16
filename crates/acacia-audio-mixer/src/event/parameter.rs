@@ -8,7 +8,7 @@ use acacia_audio_core::error::AudioError;
 bitflags! {
     /// Behaviour flags on a parameter definition.
     #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
-    pub struct ParameterFlags: u8 {
+    pub struct AudioEventParameterFlags: u8 {
         /// Shared by every instance of the event instead of held per instance.
         const GLOBAL = 0b0001;
         /// Written by the engine; game code cannot set it.
@@ -32,19 +32,22 @@ pub enum ParameterKind {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct ParameterDefinition {
+pub struct AudioEventParameterInfo {
     pub name: String,
     pub kind: ParameterKind,
     #[serde(default)]
-    pub flags: ParameterFlags,
+    pub flags: AudioEventParameterFlags,
 }
 
-impl ParameterDefinition {
+impl AudioEventParameterInfo {
     pub fn validate(&self) -> Result<(), AudioError> {
         if self.name.is_empty() {
             return Err(AudioError::InvalidEvent("name: must not be empty".to_string()));
         }
-        if self.flags.contains(ParameterFlags::GLOBAL | ParameterFlags::OWNER) {
+        if self
+            .flags
+            .contains(AudioEventParameterFlags::GLOBAL | AudioEventParameterFlags::OWNER)
+        {
             return Err(AudioError::InvalidEvent(
                 "flags: a parameter cannot be both global and owner scoped".to_string(),
             ));
@@ -83,9 +86,12 @@ impl ParameterDefinition {
 }
 
 /// The labels of a parameter that data selects from by name.
-pub fn labeled_parameter<'a>(parameters: &'a [ParameterDefinition], name: &str) -> Result<&'a [String], AudioError> {
+pub fn labeled_parameter<'a>(
+    parameters: &'a [AudioEventParameterInfo],
+    name: &str,
+) -> Result<&'a [String], AudioError> {
     match parameters.iter().find(|parameter| parameter.name == name) {
-        Some(ParameterDefinition {
+        Some(AudioEventParameterInfo {
             kind: ParameterKind::Labeled { labels, .. },
             ..
         }) => Ok(labels),

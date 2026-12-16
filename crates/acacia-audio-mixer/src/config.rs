@@ -7,7 +7,7 @@ use std::collections::HashSet;
 #[cfg(any(feature = "authoring", test, feature = "test-support"))]
 use acacia_app::{AuthoringSettingsProvider, SettingsFieldDef, SettingsFieldType, SettingsSchema, SettingsSection};
 use acacia_app::{PreparedSettingsApply, SettingsError, SettingsProvider};
-use acacia_audio_clock::SendTap;
+use acacia_audio_clock::AudioSendTap;
 use acacia_binary::{Table, Value};
 use acacia_ecs::Resource;
 use serde::Serialize;
@@ -45,7 +45,7 @@ pub struct BusSend {
     pub source: u16,
     pub target: u16,
     pub level: f32,
-    pub tap: SendTap,
+    pub tap: AudioSendTap,
 }
 
 #[cfg(feature = "test-support")]
@@ -84,7 +84,7 @@ use table::AudioConfigTable;
 pub struct AudioMixerSettings {
     pub sample_rate: u32,
     #[serde(default)]
-    pub mix_layout: Option<acacia_audio_core::SpeakerLayout>,
+    pub mix_layout: Option<acacia_audio_core::AudioSpeakerLayout>,
     pub buffer_size: u32,
     pub physical_voices: u32,
     pub virtual_voices: u32,
@@ -101,7 +101,7 @@ pub struct AudioMixerSettings {
     pub max_stream_voices: u32,
     pub speed_of_sound: f32,
     #[serde(default)]
-    pub spatializer: acacia_audio_spatial::spatial::hrtf::Spatializer,
+    pub spatializer: acacia_audio_spatial::spatial::hrtf::AudioSpatializer,
     pub buses: Vec<AudioBusConfig>,
     /// Ids of removed buses, which a bus without an explicit id skips.
     #[serde(default)]

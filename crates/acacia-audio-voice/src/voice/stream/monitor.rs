@@ -20,7 +20,7 @@ impl StreamingVoiceMonitor {
         self.ring.capacity_frames.load(Ordering::Acquire)
     }
 
-    pub fn cursor(&self) -> Option<StreamingVoiceCursor> {
+    pub fn cursor(&self) -> Option<AudioStreamCursor> {
         self.ring.cursor()
     }
 

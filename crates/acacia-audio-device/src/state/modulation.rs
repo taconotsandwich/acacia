@@ -6,7 +6,7 @@ use acacia_audio_voice::voice::modulation::control::ModulatorActionInternal;
 use acacia_audio_voice::voice::modulation::control::ModulatorHandleInternal;
 use acacia_audio_voice::voice::modulation::control::{ModulatorSlot, invalid_handle, validate_slot};
 use acacia_audio_voice::{
-    voice::modulation::Modulator, voice::modulation::ModulatorAction, voice::modulation::ModulatorHandle,
+    voice::modulation::AudioModulation, voice::modulation::Modulator, voice::modulation::ModulatorAction,
     voice::modulation::ModulatorOwner,
 };
 
@@ -25,13 +25,13 @@ impl AudioState {
     }
 
     /// Find the accepted installation in a slot, or None when it is empty.
-    pub fn modulator_handle(&self, voice: VoiceId, slot: usize) -> Result<Option<ModulatorHandle>, AudioError> {
+    pub fn modulator_handle(&self, voice: VoiceId, slot: usize) -> Result<Option<AudioModulation>, AudioError> {
         validate_slot(slot)?;
         Ok(self.modulator_voice(voice)?.modulators[slot].map(|value| value.handle(ModulatorOwner::Voice(voice), slot)))
     }
 
     /// Read the accepted definition, rejecting replaced or retired handles.
-    pub fn modulator(&self, handle: ModulatorHandle) -> Result<Modulator, AudioError> {
+    pub fn modulator(&self, handle: AudioModulation) -> Result<Modulator, AudioError> {
         let ModulatorOwner::Voice(voice) = handle.owner else {
             return Err(invalid_handle());
         };
@@ -39,7 +39,7 @@ impl AudioState {
         handle.resolve(self.modulator_voice(voice)?.modulators[handle.slot])
     }
 
-    pub fn remove_modulator(&mut self, handle: ModulatorHandle) -> Result<(), AudioError> {
+    pub fn remove_modulator(&mut self, handle: AudioModulation) -> Result<(), AudioError> {
         self.modulator(handle)?;
         let ModulatorOwner::Voice(voice) = handle.owner else {
             return Err(invalid_handle());
@@ -49,13 +49,13 @@ impl AudioState {
 
     /// Reset phase, random seed and sidechain history; retrigger AHDSR even after
     /// key-off. Preserves the handle, source position, loop state and pause state.
-    pub fn restart_modulator(&mut self, handle: ModulatorHandle) -> Result<(), AudioError> {
+    pub fn restart_modulator(&mut self, handle: AudioModulation) -> Result<(), AudioError> {
         self.control_modulator(handle, ModulatorAction::Restart { release: false })
     }
 
     /// Begin AHDSR release from its current level. Other source kinds reject
     /// release; repeated release is idempotent until the envelope is restarted.
-    pub fn release_modulator(&mut self, handle: ModulatorHandle) -> Result<(), AudioError> {
+    pub fn release_modulator(&mut self, handle: AudioModulation) -> Result<(), AudioError> {
         self.control_modulator(handle, ModulatorAction::Release)
     }
 
@@ -67,7 +67,7 @@ impl AudioState {
         voice: VoiceId,
         slot: usize,
         modulator: Option<Modulator>,
-    ) -> Result<Option<ModulatorHandle>, AudioError> {
+    ) -> Result<Option<AudioModulation>, AudioError> {
         self.install_modulator(voice, slot, modulator, None)
     }
 }
@@ -75,7 +75,7 @@ impl AudioState {
 impl AudioState {
     pub(crate) fn control_modulator(
         &mut self,
-        handle: ModulatorHandle,
+        handle: AudioModulation,
         action: ModulatorAction,
     ) -> Result<(), AudioError> {
         action.validate(self.modulator(handle)?)?;
@@ -95,7 +95,7 @@ impl AudioState {
         slot: usize,
         modulator: Option<Modulator>,
         initial_control: Option<ModulatorAction>,
-    ) -> Result<Option<ModulatorHandle>, AudioError> {
+    ) -> Result<Option<AudioModulation>, AudioError> {
         validate_slot(slot)?;
         self.modulator_voice(voice)?;
         if let Some(modulator) = modulator {

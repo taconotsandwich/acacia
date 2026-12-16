@@ -429,7 +429,7 @@ fn processors_show_what_the_game_has_and_their_faults() {
 const EVENT: &str = "type = \"acacia.audio.audioevent\"\nname = \"footstep\"\nbus = \"Master\"\npriority = 128\nmax_instances = 4\nstealing = \"none\"\n\n[instrument]\ntype = \"single\"\nclip = \"project://assets/step.wav\"\n";
 
 #[track_caller]
-fn event_chain(text: &str) -> Vec<acacia_audio::EffectPreset> {
+fn event_chain(text: &str) -> Vec<acacia_audio::AudioEffectPreset> {
     toml::from_str::<AudioEvent>(text).unwrap().effects
 }
 

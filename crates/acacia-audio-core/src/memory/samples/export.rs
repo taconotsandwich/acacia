@@ -1,6 +1,6 @@
 use super::{Allocation, Payload, Record, SampleMemory};
 use crate::memory::{MemoryReservation, arc_storage_bytes};
-use crate::{AudioClip, AudioClipMetadata, AudioError, AudioMemoryCategory, SpeakerLayout};
+use crate::{AudioClip, AudioClipMetadata, AudioError, AudioMemoryCategory, AudioSpeakerLayout};
 use std::sync::Arc;
 
 pub(crate) struct ExportRecords {
@@ -10,7 +10,7 @@ pub(crate) struct ExportRecords {
 }
 
 impl SampleMemory {
-    pub(crate) fn reserve_export(&mut self, layout: &SpeakerLayout) -> Result<ExportRecords, AudioError> {
+    pub(crate) fn reserve_export(&mut self, layout: &AudioSpeakerLayout) -> Result<ExportRecords, AudioError> {
         self.collect();
         let metadata_bytes = arc_storage_bytes::<AudioClipMetadata>() + layout.speakers().map_or(0, size_of_val);
         let mut storage = self.budget.reserve(

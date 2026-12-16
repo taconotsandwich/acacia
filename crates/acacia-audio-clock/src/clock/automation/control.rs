@@ -1,4 +1,4 @@
-use crate::{AudioEffect, EffectTarget, SendTap, clock::automation::AutomationCurveInternal};
+use crate::{AudioEffect, AudioEffectTargetKind, AudioSendTap, clock::automation::AutomationCurveInternal};
 
 use super::AutomationCurve;
 use acacia_audio_core::{AudioError, BusId, VoiceId};
@@ -17,13 +17,17 @@ pub enum ClockAutomationTarget {
     /// Multiplies bus gain, fades, snapshots and VCA gain.
     BusGain(BusId),
     /// Multiplies an existing voice send's base level before modulation.
-    VoiceSend { voice: VoiceId, bus: BusId, tap: SendTap },
+    VoiceSend {
+        voice: VoiceId,
+        bus: BusId,
+        tap: AudioSendTap,
+    },
     /// Multiplies an existing bus send's base level at the source bus's DSP
     /// sample. Downstream latency delays the gain change together with audio.
     BusSend {
         source: BusId,
         destination: BusId,
-        tap: SendTap,
+        tap: AudioSendTap,
     },
     /// Overrides the current base or snapshot value; modulators combine
     /// afterward. Only float parameters with fixed latency qualify.
@@ -109,7 +113,7 @@ impl AutomationHandleInternal for AutomationHandle {
 pub trait ClockAutomationTargetInternal: Sized + Copy {
     fn voice(self) -> Result<VoiceId, AudioError>;
 
-    fn voice_slot(self, send_slot: impl FnOnce(BusId, SendTap) -> Option<usize>) -> Result<usize, AudioError>;
+    fn voice_slot(self, send_slot: impl FnOnce(BusId, AudioSendTap) -> Option<usize>) -> Result<usize, AudioError>;
 
     #[cfg(any(feature = "script-bridge", test, feature = "test-support"))]
     fn is_bus(self) -> bool;
@@ -125,7 +129,7 @@ impl ClockAutomationTargetInternal for ClockAutomationTarget {
             Self::EffectParameter {
                 effect:
                     AudioEffect {
-                        target: EffectTarget::Voice(voice),
+                        target: AudioEffectTargetKind::Voice(voice),
                         ..
                     },
                 ..
@@ -134,7 +138,7 @@ impl ClockAutomationTargetInternal for ClockAutomationTarget {
         }
     }
 
-    fn voice_slot(self, send_slot: impl FnOnce(BusId, SendTap) -> Option<usize>) -> Result<usize, AudioError> {
+    fn voice_slot(self, send_slot: impl FnOnce(BusId, AudioSendTap) -> Option<usize>) -> Result<usize, AudioError> {
         match self {
             Self::VoiceGain(_) => Ok(0),
             Self::VoicePan(_) => Ok(1),
@@ -153,7 +157,7 @@ impl ClockAutomationTargetInternal for ClockAutomationTarget {
                 | Self::BusSend { .. }
                 | Self::EffectParameter {
                     effect: AudioEffect {
-                        target: EffectTarget::Bus(_),
+                        target: AudioEffectTargetKind::Bus(_),
                         ..
                     },
                     ..

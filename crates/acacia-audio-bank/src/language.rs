@@ -5,7 +5,7 @@ use std::sync::Arc;
 use acacia_audio_clock::ports::ControlHost;
 use acacia_core::AssetId;
 
-use super::{AudioBankAsset, AudioBankId, AudioBankLease, AudioBanks, Registry, invalid, validate_name};
+use super::{AudioBank, AudioBankAsset, AudioBankLease, AudioBanks, Registry, invalid, validate_name};
 use acacia_audio_core::AudioError;
 use acacia_audio_core::memory::buffer::DspBuffer;
 use acacia_audio_event_model::schema::AudioLanguageVariants;
@@ -46,14 +46,14 @@ impl<H: ControlHost> AudioBanks<H> {
 
 impl<H: ControlHost> Registry<H> {
     /// What `asset` means in the current language, when it is a language document.
-    pub(super) fn language_target(&self, asset: AssetId) -> Option<Result<(AssetId, Option<AudioBankId>), AudioError>> {
+    pub(super) fn language_target(&self, asset: AssetId) -> Option<Result<(AssetId, Option<AudioBank>), AudioError>> {
         let target = self.assets[asset.value().as_bytes()]
             .value
             .language_reference(self.language.as_deref())?;
         Some(self.resident_reference(target))
     }
 
-    fn resident_reference(&self, reference: &str) -> Result<(AssetId, Option<AudioBankId>), AudioError> {
+    fn resident_reference(&self, reference: &str) -> Result<(AssetId, Option<AudioBank>), AudioError> {
         self.reference(reference)
             .unwrap_or_else(|| Err(invalid("language asset is not resident")))
     }

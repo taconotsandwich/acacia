@@ -1,10 +1,10 @@
 use super::AudioMixer;
 use crate::inspection::AudioBusInspection;
 use acacia_audio_clock::ports::ControlHost;
-use acacia_audio_clock::{Fade, ScheduledTime, SendTap};
+use acacia_audio_clock::{AudioSendTap, Fade, ScheduledTime};
 use acacia_audio_core::{AudioError, AudioEventId, AudioMemory, BusId};
 use acacia_audio_mixer::config::AudioMixerSettings;
-use acacia_audio_mixer::event::snapshot::SnapshotData;
+use acacia_audio_mixer::event::snapshot::AudioSnapshot;
 use acacia_audio_mixer::mixer::control::RenderResources;
 use acacia_audio_mixer::mixer::graph::BusGraph;
 use std::sync::Arc;
@@ -18,12 +18,12 @@ pub trait AudioMixerInternal: Sized {
 
     fn inspect_buses(&self) -> Vec<AudioBusInspection>;
 
-    fn get_send(&self, source: BusId, target: BusId) -> Option<(f32, SendTap)>;
+    fn get_send(&self, source: BusId, target: BusId) -> Option<(f32, AudioSendTap)>;
 
     fn acquire_snapshot_event(
         &mut self,
         owner: AudioEventId,
-        data: Arc<SnapshotData>,
+        data: Arc<AudioSnapshot>,
         start_at: ScheduledTime,
         intensity: f32,
         fade: Fade,
@@ -69,14 +69,14 @@ impl<H: ControlHost> AudioMixerInternal for AudioMixer<H> {
         AudioMixer::<H>::inspect_buses(self)
     }
 
-    fn get_send(&self, source: BusId, target: BusId) -> Option<(f32, SendTap)> {
+    fn get_send(&self, source: BusId, target: BusId) -> Option<(f32, AudioSendTap)> {
         AudioMixer::<H>::get_send(self, source, target)
     }
 
     fn acquire_snapshot_event(
         &mut self,
         owner: AudioEventId,
-        data: Arc<SnapshotData>,
+        data: Arc<AudioSnapshot>,
         start_at: ScheduledTime,
         intensity: f32,
         fade: Fade,

@@ -436,7 +436,7 @@ fn bank_byte_loading_copies_its_input_and_a_refusal_keeps_nothing() {
     let banks = AudioBanks::default();
     let id = banks.create("bytes").unwrap();
     assert!(banks.load_clip_bytes(id, "", &bytes, options).is_err());
-    assert!(banks.load_clip_bytes(AudioBankId(0), "tone", &bytes, options).is_err());
+    assert!(banks.load_clip_bytes(AudioBank(0), "tone", &bytes, options).is_err());
     assert!(banks.load_clip_bytes(id, "tone", b"noise", options).is_err());
     assert!(banks.asset_names(id).unwrap().is_empty());
     assert_eq!(banks.memory().samples().resident_bytes(), 0);

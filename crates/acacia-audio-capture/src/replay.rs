@@ -32,7 +32,7 @@ pub struct AudioCommandReplay {
     delivered: u64,
     total_frames: u64,
     channels: usize,
-    layout: acacia_audio_core::SpeakerLayout,
+    layout: acacia_audio_core::AudioSpeakerLayout,
     rate: u32,
     failed: bool,
     _buffer_reservation: acacia_audio_core::memory::MemoryReservation,

@@ -1,7 +1,7 @@
 //! Snapshot entries against a mixer, and an audition held to the runtime's own
 //! mix: a render through the same mixer, and the numbers the runtime's tests pin.
 
-use acacia_audio::{ActiveSnapshot, Fade, SnapshotData, blend};
+use acacia_audio::{ActiveSnapshot, AudioSnapshot, Fade, blend};
 
 use crate::mixer::console::MixSource;
 use crate::mixer::live_rack::{LiveRack, LiveTarget};
@@ -18,12 +18,12 @@ const DRY: &str = "type = \"AudioMixerSettingsAsset\"\n\n\
                    [master]\nvolume_db = 0.0\n\n[[buses]]\nname = \"Music\"\nid = 1\n";
 const DOCUMENT: &str = "# ducks the band\ntype = \"acacia.audio.audiosnapshot\"\nname = \"duck\"\npriority = 1\nfuture_key = \"kept\"\nfade_in_seconds = 0.25\n";
 
-fn read(text: &str) -> SnapshotData {
+fn read(text: &str) -> AudioSnapshot {
     toml::from_str(text).unwrap()
 }
 
-fn volumes(name: &str, priority: u8, db: f32) -> SnapshotData {
-    SnapshotData {
+fn volumes(name: &str, priority: u8, db: f32) -> AudioSnapshot {
+    AudioSnapshot {
         name: name.to_string(),
         priority,
         bus_volumes: vec![("Music".to_string(), db)],
@@ -33,15 +33,15 @@ fn volumes(name: &str, priority: u8, db: f32) -> SnapshotData {
     }
 }
 
-fn gains(name: &str, priority: u8, db: f32) -> SnapshotData {
-    SnapshotData {
+fn gains(name: &str, priority: u8, db: f32) -> AudioSnapshot {
+    AudioSnapshot {
         bus_volumes: Vec::new(),
         effect_params: vec![("Music".to_string(), 0, 0, db)],
         ..volumes(name, priority, 0.0)
     }
 }
 
-fn layer(snapshot: SnapshotData, weight: f32) -> Layer {
+fn layer(snapshot: AudioSnapshot, weight: f32) -> Layer {
     Layer { snapshot, weight }
 }
 
@@ -161,7 +161,7 @@ fn an_entry_the_mixer_has_lost_is_shown_and_stays() {
 
 /// `layers` through the runtime directly: a held signal, the sample at the end
 /// of the fades, as a game would have it. Nothing of the audition is on this path.
-fn played(mixer: &str, layers: &[(SnapshotData, f32)]) -> f32 {
+fn played(mixer: &str, layers: &[(AudioSnapshot, f32)]) -> f32 {
     let frames = 8 * AUDITION;
     let game = Game::of(mixer, vec![0.5; frames]);
     {

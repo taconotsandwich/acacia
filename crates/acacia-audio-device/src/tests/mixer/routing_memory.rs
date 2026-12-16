@@ -1,6 +1,6 @@
 use crate::{AudioMixer, AudioState};
 #[cfg(test)]
-use acacia_audio_clock::SendTap;
+use acacia_audio_clock::AudioSendTap;
 use acacia_audio_core::AudioMemory;
 use acacia_audio_core::{AudioError, BusId};
 use acacia_audio_mixer::config::BusSend;
@@ -52,7 +52,7 @@ fn routing_validation_and_refused_storage_admission_allocate_nothing() {
 fn routing_copy_refusal_releases_partial_storage_and_accounts_overlap() {
     let memory = AudioMemory::default();
     let mut layout = GraphLayout::from_config(&config(), &memory).unwrap();
-    assert!(layout.set_send(BusId(1), BusId(2), 0.5, SendTap::PreFader));
+    assert!(layout.set_send(BusId(1), BusId(2), 0.5, AudioSendTap::PreFader));
     let retained = memory.usage(None).reserved_bytes;
     let routes = layout.routes.len() * size_of::<BusRoute>();
     memory.set_limit(None, retained + routes as u64).unwrap();
@@ -84,7 +84,7 @@ fn replay_routing_restore_uses_bounded_scratch_and_keeps_routing_on_cycle() {
         source: 1,
         target: 2,
         level: 0.5,
-        tap: SendTap::PostFader,
+        tap: AudioSendTap::PostFader,
     });
     let retained = memory.usage(None).reserved_bytes;
     memory.set_limit(None, retained).unwrap();
@@ -97,7 +97,7 @@ fn replay_routing_restore_uses_bounded_scratch_and_keeps_routing_on_cycle() {
         source: 2,
         target: 1,
         level: 0.5,
-        tap: SendTap::PostFader,
+        tap: AudioSendTap::PostFader,
     });
     assert!(matches!(
         layout.restore_recorded(&sends, &sidechains),
@@ -119,7 +119,7 @@ fn refused_routing_candidates_do_not_publish_or_change_the_control_mirror() {
     let retained = memory.usage(None).reserved_bytes;
     memory.set_limit(None, retained).unwrap();
     assert!(matches!(
-        mixer.set_send(BusId(1), BusId(2), 0.5, SendTap::PostFader),
+        mixer.set_send(BusId(1), BusId(2), 0.5, AudioSendTap::PostFader),
         Err(AudioError::MemoryBudget { available: 0, .. })
     ));
     assert!(matches!(
@@ -127,12 +127,18 @@ fn refused_routing_candidates_do_not_publish_or_change_the_control_mirror() {
         Err(AudioError::MemoryBudget { available: 0, .. })
     ));
     assert!(rx.is_empty());
-    assert_eq!(mixer.send_level(BusId(1), BusId(2), SendTap::PostFader), None);
+    assert_eq!(mixer.send_level(BusId(1), BusId(2), AudioSendTap::PostFader), None);
     assert_eq!(memory.usage(None).reserved_bytes, retained);
     memory.set_limit(None, u64::MAX).unwrap();
-    mixer.set_send(BusId(1), BusId(2), 0.5, SendTap::PostFader).unwrap();
-    assert!(mixer.set_send(BusId(1), BusId(2), 0.25, SendTap::PostFader).is_err());
-    assert_eq!(mixer.send_level(BusId(1), BusId(2), SendTap::PostFader), Some(0.5));
+    mixer
+        .set_send(BusId(1), BusId(2), 0.5, AudioSendTap::PostFader)
+        .unwrap();
+    assert!(
+        mixer
+            .set_send(BusId(1), BusId(2), 0.25, AudioSendTap::PostFader)
+            .is_err()
+    );
+    assert_eq!(mixer.send_level(BusId(1), BusId(2), AudioSendTap::PostFader), Some(0.5));
     assert_eq!(memory.usage(None).reserved_bytes, retained);
     rx.try_recv().unwrap();
     assert!(rx.is_empty());

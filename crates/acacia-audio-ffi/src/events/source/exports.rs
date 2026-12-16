@@ -140,8 +140,8 @@ pub extern "C" fn acacia_audio_source3d_pause_all(entity: FfiEntity) -> StatusCo
             |state| {
                 !matches!(
                     state,
-                    acacia_audio_voice::voice::source::VoiceState::Paused
-                        | acacia_audio_voice::voice::source::VoiceState::Inactive
+                    acacia_audio_voice::voice::source::AudioPlaybackState::Paused
+                        | acacia_audio_voice::voice::source::AudioPlaybackState::Inactive
                 )
             },
             AudioState::pause,
@@ -156,7 +156,7 @@ pub extern "C" fn acacia_audio_source3d_resume_all(entity: FfiEntity) -> StatusC
     acacia_ffi_abi::guard(|| {
         update_all_source_voices::<AudioSource3DDomain>(
             entity,
-            |state| state == acacia_audio_voice::voice::source::VoiceState::Paused,
+            |state| state == acacia_audio_voice::voice::source::AudioPlaybackState::Paused,
             AudioState::resume,
         )
     })
@@ -304,8 +304,8 @@ pub extern "C" fn acacia_audio_source2d_pause_all(entity: FfiEntity) -> StatusCo
             |state| {
                 !matches!(
                     state,
-                    acacia_audio_voice::voice::source::VoiceState::Paused
-                        | acacia_audio_voice::voice::source::VoiceState::Inactive
+                    acacia_audio_voice::voice::source::AudioPlaybackState::Paused
+                        | acacia_audio_voice::voice::source::AudioPlaybackState::Inactive
                 )
             },
             AudioState::pause,
@@ -320,7 +320,7 @@ pub extern "C" fn acacia_audio_source2d_resume_all(entity: FfiEntity) -> StatusC
     acacia_ffi_abi::guard(|| {
         update_all_source_voices::<AudioSource2DDomain>(
             entity,
-            |state| state == acacia_audio_voice::voice::source::VoiceState::Paused,
+            |state| state == acacia_audio_voice::voice::source::AudioPlaybackState::Paused,
             AudioState::resume,
         )
     })

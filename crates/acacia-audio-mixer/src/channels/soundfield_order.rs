@@ -5,7 +5,7 @@ use glam::{DVec3, Quat, Vec3};
 
 use crate::AmbisonicOrder;
 use acacia_audio_core::channels::ambisonics::normalize_rotation;
-use acacia_audio_core::{AmbisonicFormat, AudioError, AudioMemory, ChannelMixMatrix, Speaker, SpeakerLayout};
+use acacia_audio_core::{AmbisonicFormat, AudioError, AudioMemory, AudioSpeakerLayout, ChannelMixMatrix, Speaker};
 use acacia_audio_spatial::spatial::speakers::SpeakerPanner;
 
 /// Virtual speakers of the all-round decoder, enough to resolve fifth order.
@@ -41,14 +41,14 @@ impl AmbisonicOrder {
     /// virtual speakers with max-rE weights and pan those over the layout, at
     /// the mean energy of the first-order decoder, so raising the order keeps
     /// the level. A single full-range speaker uses W. LFE remains silent.
-    pub fn decoding_matrix(self, layout: &SpeakerLayout) -> Result<ChannelMixMatrix, AudioError> {
+    pub fn decoding_matrix(self, layout: &AudioSpeakerLayout) -> Result<ChannelMixMatrix, AudioError> {
         self.rotated_decoding_matrix(layout, Quat::IDENTITY)
     }
 
     /// Decode with the soundfield actively rotated in the Ambisonics axes.
     pub fn rotated_decoding_matrix(
         self,
-        layout: &SpeakerLayout,
+        layout: &AudioSpeakerLayout,
         rotation: Quat,
     ) -> Result<ChannelMixMatrix, AudioError> {
         self.validate()?;
@@ -141,7 +141,7 @@ fn virtual_speaker(index: usize) -> DVec3 {
 
 fn all_round(
     order: usize,
-    layout: &SpeakerLayout,
+    layout: &AudioSpeakerLayout,
     rotation: Quat,
     first_order: &[f32],
 ) -> Result<Vec<f32>, AudioError> {

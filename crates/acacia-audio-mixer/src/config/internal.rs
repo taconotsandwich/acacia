@@ -1,15 +1,15 @@
 use super::*;
 
 pub trait AudioConfigInternal: Sized {
-    fn resolved_mix_layout(&self, default_channels: usize) -> acacia_audio_core::SpeakerLayout;
+    fn resolved_mix_layout(&self, default_channels: usize) -> acacia_audio_core::AudioSpeakerLayout;
 
     fn validate(&self) -> Result<(), SettingsError>;
 }
 
 impl AudioConfigInternal for AudioMixerSettings {
-    fn resolved_mix_layout(&self, default_channels: usize) -> acacia_audio_core::SpeakerLayout {
+    fn resolved_mix_layout(&self, default_channels: usize) -> acacia_audio_core::AudioSpeakerLayout {
         self.mix_layout.clone().unwrap_or_else(|| {
-            acacia_audio_core::SpeakerLayout::for_channels(
+            acacia_audio_core::AudioSpeakerLayout::for_channels(
                 default_channels.clamp(1, acacia_audio_core::MAX_AUDIO_CHANNELS) as u16,
             )
             .expect("bounded mixer channels")
@@ -82,13 +82,13 @@ impl AudioConfigInternal for AudioMixerSettings {
                 message: "must be finite and greater than zero".to_string(),
             });
         }
-        if !cfg!(feature = "hrtf") && self.spatializer == acacia_audio_spatial::spatial::hrtf::Spatializer::Hrtf {
+        if !cfg!(feature = "hrtf") && self.spatializer == acacia_audio_spatial::spatial::hrtf::AudioSpatializer::Hrtf {
             return Err(SettingsError::InvalidValue {
                 field: "spatializer".into(),
                 message: "Hrtf requires the audio_hrtf build feature".into(),
             });
         }
-        if self.spatializer == acacia_audio_spatial::spatial::hrtf::Spatializer::Hrtf
+        if self.spatializer == acacia_audio_spatial::spatial::hrtf::AudioSpatializer::Hrtf
             && !(8_000..=192_000).contains(&self.sample_rate)
         {
             return Err(SettingsError::InvalidValue {

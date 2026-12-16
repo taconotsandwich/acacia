@@ -1,5 +1,5 @@
 use super::support::{audio_world_with_queue_capacity, kept, make_audio_handle, play};
-use acacia_audio::{AudioCommand, AudioEffectKind, ClockAutomationTarget, EffectTarget};
+use acacia_audio::{AudioCommand, AudioEffectKind, AudioEffectTargetKind, ClockAutomationTarget};
 use acacia_audio_ffi::ffi_types::{FfiAudioAutomationPoint, FfiAudioAutomationTarget, FfiAudioEffectHandle};
 use acacia_audio_ffi::*;
 use acacia_ffi_abi::Out;
@@ -82,7 +82,7 @@ fn effect_curves_cross_ffi_with_generation_checks_and_atomic_queue_failure() {
             assert_eq!(resolved.generation, effect.generation);
             assert_eq!(resolved.slot, effect.slot as usize);
             assert_eq!(index, 0);
-            assert_eq!(matches!(resolved.target, EffectTarget::Voice(_)), kind == 5);
+            assert_eq!(matches!(resolved.target, AudioEffectTargetKind::Voice(_)), kind == 5);
             assert_eq!(curve.value_at(point.dsp_sample), Some(-12.0));
             let blank = FfiAudioAutomationPoint {
                 dsp_sample: 0,

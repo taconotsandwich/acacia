@@ -10,8 +10,8 @@ use acacia_audio_event_model::selection::Random;
 use acacia_audio_event_model::{dialogue::DIALOGUE_WILDCARD as WILD, dialogue::DialogueEntry, dialogue::DialogueEvent};
 use acacia_audio_mixer::config::AudioBusConfig;
 use acacia_audio_mixer::config::AudioMixerSettings;
-use acacia_audio_mixer::event::parameter::ParameterDefinition;
-use acacia_audio_mixer::event::parameter::ParameterFlags;
+use acacia_audio_mixer::event::parameter::AudioEventParameterFlags;
+use acacia_audio_mixer::event::parameter::AudioEventParameterInfo;
 use acacia_audio_mixer::event::parameter::ParameterKind;
 
 #[path = "dialogue/banks.rs"]
@@ -32,14 +32,14 @@ fn amplitude_of(line: &str) -> f32 {
     LINES.iter().find(|(name, _)| *name == line).unwrap().1
 }
 
-fn labeled(name: &str, labels: &[&str]) -> ParameterDefinition {
-    ParameterDefinition {
+fn labeled(name: &str, labels: &[&str]) -> AudioEventParameterInfo {
+    AudioEventParameterInfo {
         name: name.into(),
         kind: ParameterKind::Labeled {
             labels: labels.iter().map(|label| (*label).into()).collect(),
             default: 0,
         },
-        flags: ParameterFlags::empty(),
+        flags: AudioEventParameterFlags::empty(),
     }
 }
 
@@ -468,14 +468,14 @@ fn child_options_reach_the_line() {
     let mut line = definition(Instrument::Single {
         clip: "hero_calm".into(),
     });
-    line.parameters = vec![ParameterDefinition {
+    line.parameters = vec![AudioEventParameterInfo {
         name: "weight".into(),
         kind: ParameterKind::Continuous {
             min: 0.0,
             max: 1.0,
             default: 0.0,
         },
-        flags: ParameterFlags::empty(),
+        flags: AudioEventParameterFlags::empty(),
     }];
     asset(&mut h, "line", line);
     let mut dialogue = lines(vec![entry(WILD, WILD, "line")], None);

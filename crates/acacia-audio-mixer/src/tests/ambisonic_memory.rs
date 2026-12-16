@@ -6,7 +6,7 @@ use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 #[test]
 fn ambisonic_storage_is_admitted_before_allocation_and_released_with_the_decoder() {
     let memory = AudioMemory::default();
-    let layout = SpeakerLayout::surround_5_1();
+    let layout = AudioSpeakerLayout::surround_5_1();
     memory.set_limit(None, 0).unwrap();
     let operations = measure_memory_operations(|| {
         assert!(matches!(
@@ -43,7 +43,7 @@ fn ambisonic_storage_is_admitted_before_allocation_and_released_with_the_decoder
 #[test]
 fn invalid_ambisonic_layout_releases_admission_without_retaining_partial_storage() {
     let memory = AudioMemory::default();
-    let layout = SpeakerLayout::discrete(4).unwrap();
+    let layout = AudioSpeakerLayout::discrete(4).unwrap();
     assert!(matches!(
         PreparedAmbisonic::new(Default::default(), &layout, &memory),
         Err(AudioError::InvalidParameter { .. })

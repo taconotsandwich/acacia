@@ -3,7 +3,7 @@ use acacia_audio_core::{AudioError, VoiceId};
 use acacia_audio_mixer::config::AudioConfigInternal;
 use acacia_audio_mixer::{channels::soundfield::PreparedAmbisonic, command::AudioCommand};
 use acacia_audio_spatial::AmbisonicOptions;
-use acacia_audio_voice::voice::source::VoiceState;
+use acacia_audio_voice::voice::source::AudioPlaybackState;
 
 impl AudioState {
     pub(crate) fn prepare_ambisonic(
@@ -26,7 +26,7 @@ impl AudioState {
     }
 
     pub fn voice_ambisonic_options(&self, voice: VoiceId) -> Result<Option<AmbisonicOptions>, AudioError> {
-        if self.voice_state(voice) == VoiceState::Inactive {
+        if self.voice_state(voice) == AudioPlaybackState::Inactive {
             return Err(acacia_audio_core::channels::invalid("voice is not playing"));
         }
         Ok(self
@@ -41,7 +41,7 @@ impl AudioState {
     /// uses default-listener axes and ignores the entity's orientation.
     pub fn set_ambisonic_rotation(&self, voice: VoiceId, rotation: glam::Quat) -> Result<(), AudioError> {
         let rotation = acacia_audio_core::channels::ambisonics::normalize_rotation(rotation)?;
-        if self.voice_state(voice) == VoiceState::Inactive {
+        if self.voice_state(voice) == AudioPlaybackState::Inactive {
             return Err(acacia_audio_core::channels::invalid("voice is not playing"));
         }
         let options = self

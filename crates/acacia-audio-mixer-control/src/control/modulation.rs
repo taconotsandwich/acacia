@@ -4,7 +4,7 @@ use acacia_audio_voice::voice::modulation::control::ModulatorActionInternal;
 use acacia_audio_voice::voice::modulation::control::ModulatorHandleInternal;
 use acacia_audio_voice::voice::modulation::control::{ModulatorSlot, invalid_handle, validate_slot};
 use acacia_audio_voice::{
-    voice::modulation::Modulator, voice::modulation::ModulatorAction, voice::modulation::ModulatorHandle,
+    voice::modulation::AudioModulation, voice::modulation::Modulator, voice::modulation::ModulatorAction,
     voice::modulation::ModulatorOwner,
 };
 
@@ -14,13 +14,13 @@ impl<H: ControlHost> AudioMixer<H> {
         self.resources.limits.max_frames
     }
 
-    pub fn modulator_handle(&self, bus: BusId, slot: usize) -> Result<Option<ModulatorHandle>, AudioError> {
+    pub fn modulator_handle(&self, bus: BusId, slot: usize) -> Result<Option<AudioModulation>, AudioError> {
         validate_slot(slot)?;
         let index = self.bus_index(bus)?;
         Ok(self.buses[index].modulators[slot].map(|value| value.handle(ModulatorOwner::Bus(bus), slot)))
     }
 
-    pub fn modulator(&self, handle: ModulatorHandle) -> Result<Modulator, AudioError> {
+    pub fn modulator(&self, handle: AudioModulation) -> Result<Modulator, AudioError> {
         let ModulatorOwner::Bus(bus) = handle.owner else {
             return Err(invalid_handle());
         };
@@ -37,7 +37,7 @@ impl<H: ControlHost> AudioMixer<H> {
         bus: BusId,
         slot: usize,
         modulator: Option<Modulator>,
-    ) -> Result<Option<ModulatorHandle>, AudioError> {
+    ) -> Result<Option<AudioModulation>, AudioError> {
         validate_slot(slot)?;
         let index = self.bus_index(bus)?;
         if let Some(modulator) = modulator {
@@ -63,7 +63,7 @@ impl<H: ControlHost> AudioMixer<H> {
         Ok(self.buses[index].modulators[slot].map(|value| value.handle(ModulatorOwner::Bus(bus), slot)))
     }
 
-    pub fn remove_modulator(&mut self, handle: ModulatorHandle) -> Result<(), AudioError> {
+    pub fn remove_modulator(&mut self, handle: AudioModulation) -> Result<(), AudioError> {
         self.modulator(handle)?;
         let ModulatorOwner::Bus(bus) = handle.owner else {
             return Err(invalid_handle());
@@ -72,16 +72,16 @@ impl<H: ControlHost> AudioMixer<H> {
     }
 
     /// Reset phase, seed and sidechain history, preserving the installation.
-    pub fn restart_modulator(&mut self, handle: ModulatorHandle) -> Result<(), AudioError> {
+    pub fn restart_modulator(&mut self, handle: AudioModulation) -> Result<(), AudioError> {
         self.control_modulator(handle, ModulatorAction::Restart { release: false })
     }
 
     /// Release AHDSR from its current level. Other sources reject release.
-    pub fn release_modulator(&mut self, handle: ModulatorHandle) -> Result<(), AudioError> {
+    pub fn release_modulator(&mut self, handle: AudioModulation) -> Result<(), AudioError> {
         self.control_modulator(handle, ModulatorAction::Release)
     }
 
-    fn control_modulator(&mut self, handle: ModulatorHandle, action: ModulatorAction) -> Result<(), AudioError> {
+    fn control_modulator(&mut self, handle: AudioModulation, action: ModulatorAction) -> Result<(), AudioError> {
         action.validate(self.modulator(handle)?)?;
         let ModulatorOwner::Bus(bus) = handle.owner else {
             return Err(invalid_handle());

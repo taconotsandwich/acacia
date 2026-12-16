@@ -5,7 +5,7 @@ fn own_clip() -> AudioBankAsset {
 }
 
 /// An unpinned bank holding `asset` as "tone".
-fn unpinned(banks: &AudioBanks, name: &str, asset: AudioBankAsset) -> AudioBankId {
+fn unpinned(banks: &AudioBanks, name: &str, asset: AudioBankAsset) -> AudioBank {
     let id = banks.create(name).unwrap();
     banks.set_pinned(id, false).unwrap();
     banks.insert(id, "tone", asset).unwrap();

@@ -1,5 +1,5 @@
 use crate::drift::{AudioInputDriftOptions, AudioInputDriftStatus, DriftController, DriftMeter};
-use acacia_audio_capture_api::StreamingVoiceCursor;
+use acacia_audio_capture_api::AudioStreamCursor;
 use acacia_audio_clock::transport::Mailbox;
 use std::fmt;
 use std::sync::Arc;
@@ -74,7 +74,7 @@ impl StreamingVoiceRing {
             .min(self.capacity_frames.load(Ordering::Acquire) as u64) as usize
     }
 
-    fn cursor(&self) -> Option<StreamingVoiceCursor> {
+    fn cursor(&self) -> Option<AudioStreamCursor> {
         let control_before = self.control.load(Ordering::Acquire);
         if control_before & CONTROL_FLAGS != 0 {
             return None;
@@ -93,7 +93,7 @@ impl StreamingVoiceRing {
         if control_before != control_after || control_after & CONTROL_FLAGS != 0 {
             return None;
         }
-        Some(StreamingVoiceCursor {
+        Some(AudioStreamCursor {
             generation: control_after & GENERATION_MASK,
             consumed_frames,
         })
@@ -233,7 +233,7 @@ impl StreamingVoiceProducer {
         self.generation
     }
 
-    pub fn cursor(&self) -> Option<StreamingVoiceCursor> {
+    pub fn cursor(&self) -> Option<AudioStreamCursor> {
         self.ring.cursor()
     }
 

@@ -3,7 +3,7 @@ use super::*;
 #[test]
 fn compensation_delays_clock_send_automation_with_its_audio() {
     for voice_send in [false, true] {
-        for tap in [SendTap::PreFader, SendTap::PostFader] {
+        for tap in [AudioSendTap::PreFader, AudioSendTap::PostFader] {
             let mut h = Harness::new();
             h.mixer.set_latency_compensation(8).unwrap();
             let voice = h.play(&[0.25; 32], 11, false);

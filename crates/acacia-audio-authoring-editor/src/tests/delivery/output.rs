@@ -1,7 +1,7 @@
 use acacia_app::{AuthoringSettingsProvider, SettingsProvider};
 use acacia_audio::{
-    AmbisonicOrder, AudioBackend, AudioMixer, AudioMixerSettings, AudioObjectConfig, AudioState, EnvelopeMode,
-    EnvelopeOptions, Spatializer,
+    AmbisonicOrder, AudioBackend, AudioMixer, AudioMixerSettings, AudioObjectConfig, AudioSpatializer, AudioState,
+    EnvelopeMode, EnvelopeOptions,
 };
 use acacia_audio_mixer::{config::HapticBusRow, config::SecondaryOutputRow};
 
@@ -32,7 +32,7 @@ fn objects(bus: &str) -> AudioObjectConfig {
     AudioObjectConfig {
         bus: bus.to_owned(),
         max_objects: 8,
-        fallback: Spatializer::Panning,
+        fallback: AudioSpatializer::Panning,
     }
 }
 

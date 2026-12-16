@@ -9,7 +9,7 @@ pub fn prepare_impulse_clip(
     clip: &AudioClip,
     limits: RenderLimits,
     rate: u32,
-    layout: &acacia_audio_core::SpeakerLayout,
+    layout: &acacia_audio_core::AudioSpeakerLayout,
     memory: &acacia_audio_core::AudioMemory,
 ) -> Result<PreparedEffect, AudioError> {
     acacia_audio_effects::effects::impulse_response::prepare_impulse_response(
