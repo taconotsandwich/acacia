@@ -21,9 +21,9 @@ namespace Acacia.SourceGenerator
         private const string TaskTypeAttributeMetadataName = "Acacia.Engine.Behavior.BehaviorTaskTypeAttribute";
         private const string TaskBaseName = "BehaviorTask";
 
-        private const string TaskFieldType = "global::Acacia.Engine.Behavior.BehaviorTaskField";
-        private const string TaskTypeType = "global::Acacia.Engine.Behavior.BehaviorTaskType";
-        private const string TaskRegistryType = "global::Acacia.Engine.Behavior.BehaviorTaskRegistry";
+        private const string TaskFieldType = "global::Acacia.Engine.CompilerServices.BehaviorTaskField";
+        private const string TaskTypeType = "global::Acacia.Engine.CompilerServices.BehaviorTaskType";
+        private const string TaskRegistryType = "global::Acacia.Engine.CompilerServices.BehaviorTaskRegistry";
 
         private static readonly DiagnosticDescriptor InvalidTaskTypeRule = TaskRule(
             "ACACIA204",

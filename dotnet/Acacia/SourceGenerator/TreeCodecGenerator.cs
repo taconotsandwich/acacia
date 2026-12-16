@@ -16,6 +16,11 @@ namespace Acacia.SourceGenerator
     {
         internal const string HintName = "TreeCodecs.g.cs";
 
+        private const string TreeWriterType = "global::Acacia.Engine.CompilerServices.TreeWriter";
+        private const string TreeReaderType = "global::Acacia.Engine.CompilerServices.TreeReader";
+        private const string StoredValueReadersType = "global::Acacia.Engine.CompilerServices.StoredValueReaders";
+        private const string DataValueReaderType = "global::Acacia.Engine.CompilerServices.DataValueReader";
+
         public void Initialize(IncrementalGeneratorInitializationContext context)
         {
             IncrementalValueProvider<ImmutableArray<ITypeSymbol?>> storedValues = context
@@ -49,7 +54,7 @@ namespace Acacia.SourceGenerator
             List<Diagnostic> diagnostics
         )
         {
-            if (compilation.GetTypeByMetadataName("Acacia.Engine.Serialization.TreeSerializer") == null)
+            if (compilation.GetTypeByMetadataName("Acacia.Engine.CompilerServices.TreeSerializer") == null)
                 return null;
             var builder = new ModelBuilder(compilation);
             builder.AddRoots();

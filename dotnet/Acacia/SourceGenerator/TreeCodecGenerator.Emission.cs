@@ -44,7 +44,6 @@ namespace Acacia.SourceGenerator
                 _sb.AppendLine("    using System;");
                 _sb.AppendLine("    using System.Collections.Generic;");
                 _sb.AppendLine("    using System.Runtime.CompilerServices;");
-                _sb.AppendLine("    using Acacia.Engine.Serialization;");
                 _sb.AppendLine();
                 _sb.AppendLine("    internal static class TreeCodecs");
                 _sb.AppendLine("    {");
@@ -53,13 +52,13 @@ namespace Acacia.SourceGenerator
                 _sb.AppendLine("        {");
                 foreach (ObjectModel model in objects)
                 {
-                    _sb.Append("            TreeSerializer.Register<")
+                    _sb.Append("            global::Acacia.Engine.CompilerServices.TreeSerializer.Register<")
                         .Append(model.Code)
                         .Append(">(W_")
                         .Append(model.Index)
                         .Append(", static (ref ")
                         .Append(model.Code)
-                        .Append(" value, Dictionary<string, object> table, TreeReader r) => R_")
+                        .Append(" value, Dictionary<string, object> table, " + TreeReaderType + " r) => R_")
                         .Append(model.Index)
                         .Append("(ref value, table, r, 0), ")
                         .Append(Create(model))
@@ -118,10 +117,10 @@ namespace Acacia.SourceGenerator
                     .Append(n)
                     .Append('(')
                     .Append(model.Code)
-                    .AppendLine(" value, TreeWriter w)");
+                    .AppendLine(" value, " + TreeWriterType + " w)");
                 _sb.AppendLine("        {");
                 if (model.Callbacks)
-                    _sb.AppendLine("            TreeWriter.BeforeSave(ref value);");
+                    _sb.AppendLine("            " + TreeWriterType + ".BeforeSave(ref value);");
                 int version = model.Version;
                 _sb.Append("            var t = new Dictionary<string, object>(")
                     .Append(fields.Count + (version == GeneratorTypes.DefaultTreeVersion ? 0 : 1))
@@ -149,9 +148,9 @@ namespace Acacia.SourceGenerator
                             .AppendLine(");");
                     }
                     _sb.AppendLine("            }");
-                    _sb.AppendLine("            catch (Exception e) when (TreeWriter.IsValueError(e))");
+                    _sb.AppendLine("            catch (Exception e) when (" + TreeWriterType + ".IsValueError(e))");
                     _sb.AppendLine("            {");
-                    _sb.AppendLine("                throw TreeWriter.Fail(e, at);");
+                    _sb.AppendLine("                throw " + TreeWriterType + ".Fail(e, at);");
                     _sb.AppendLine("            }");
                     _sb.AppendLine("            w.Exit();");
                 }
@@ -163,7 +162,7 @@ namespace Acacia.SourceGenerator
                     .Append(n)
                     .Append("(ref ")
                     .Append(model.Code)
-                    .AppendLine(" value, Dictionary<string, object> table, TreeReader r, int reserved)");
+                    .AppendLine(" value, Dictionary<string, object> table, " + TreeReaderType + " r, int reserved)");
                 _sb.AppendLine("        {");
                 _sb.Append("            if (!r.Version(table, ")
                     .Append(model.Version)
@@ -193,7 +192,7 @@ namespace Acacia.SourceGenerator
                         .Append(Read(fields[j].Shape, "v", access[j]))
                         .AppendLine(";");
                     _sb.AppendLine("                }");
-                    _sb.AppendLine("                catch (Exception e) when (TreeReader.IsValueError(e))");
+                    _sb.AppendLine("                catch (Exception e) when (" + TreeReaderType + ".IsValueError(e))");
                     _sb.AppendLine("                {");
                     _sb.Append("                    r.")
                         .Append(model.Upgradable ? "UpgradableField" : "Field")
@@ -239,7 +238,7 @@ namespace Acacia.SourceGenerator
                 if (model.Upgradable)
                     _sb.AppendLine("            r.Upgrade(ref value, version, table, reserved != 0, S);");
                 if (model.Callbacks)
-                    _sb.AppendLine("            TreeReader.AfterLoad(ref value);");
+                    _sb.AppendLine("            " + TreeReaderType + ".AfterLoad(ref value);");
             }
 
             /// <summary>

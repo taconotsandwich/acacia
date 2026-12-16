@@ -1,4 +1,5 @@
 using System.Numerics;
+using Acacia.Engine.CompilerServices;
 using Acacia.Engine.Curves;
 using Acacia.Engine.Timeline;
 using Xunit;

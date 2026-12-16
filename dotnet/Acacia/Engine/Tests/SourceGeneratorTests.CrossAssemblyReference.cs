@@ -56,7 +56,7 @@ public partial class SourceGeneratorTests
                 public ulong AcaciaReferenceLayoutId => 0;
                 public ReferenceAttachment AcaciaReferenceAttachment => default;
                 public void CaptureAcaciaReferencePayload(
-                    Acacia.Engine.Serialization.AcaciaReferencePayloadWriter writer) { }
+                    Acacia.Engine.CompilerServices.AcaciaReferencePayloadWriter writer) { }
                 public void ClearAcaciaReferenceScratch() { }
                 public void BindAcaciaReference(
                     ulong entityBits, ulong tableOwnerId, ulong referenceId, ulong typeId, ulong layoutId) { }

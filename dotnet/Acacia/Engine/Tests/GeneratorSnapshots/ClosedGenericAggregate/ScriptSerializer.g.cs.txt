@@ -3,7 +3,6 @@
 using System;
 using System.Collections.Generic;
 using Acacia.Engine;
-using Acacia.Engine.Serialization;
 
 namespace Acacia.Engine
 {
@@ -13,7 +12,7 @@ namespace Acacia.Engine
 
         internal static void Register()
         {
-            ScriptSerializer.RegisterGeneratedModule(
+            global::Acacia.Engine.CompilerServices.ScriptSerializer.RegisterGeneratedModule(
                 "BehaviourRegistrationAggregateTest",
                 new string[]
                 {
@@ -36,17 +35,17 @@ namespace Acacia.Engine
         {
             Type runtimeType = instance.GetType();
             if (runtimeType == typeof(global::PairGame.Holder))
-                return TreeSerializer.WriteTable((global::PairGame.Holder)instance);
+                return global::Acacia.Engine.CompilerServices.TreeSerializer.WriteTable((global::PairGame.Holder)instance);
             throw new InvalidOperationException("Script type is missing from the generated serializer module.");
         }
 
-        internal static void Read(AcaciaScript instance, Dictionary<string, object> table, TreeLoadMode mode)
+        internal static void Read(AcaciaScript instance, Dictionary<string, object> table, global::Acacia.Engine.CompilerServices.TreeLoadMode mode)
         {
             Type runtimeType = instance.GetType();
             if (runtimeType == typeof(global::PairGame.Holder))
             {
                 var script = (global::PairGame.Holder)instance;
-                TreeSerializer.ReadInto(ref script, table, mode);
+                global::Acacia.Engine.CompilerServices.TreeSerializer.ReadInto(ref script, table, mode);
                 return;
             }
             throw new InvalidOperationException("Script type is missing from the generated serializer module.");

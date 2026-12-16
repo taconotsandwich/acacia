@@ -86,13 +86,13 @@ public class AnimationPropertyGeneratorTests
         "public enum Mode { Off, On } public Mode Current;",
         "Current",
         "global::Game.Lamp.Mode>(AcaciaTrackTypeName, AcaciaTrackTypeId, "
-            + "global::Acacia.Engine.Timeline.TimelineKeyReader.ForEnum<global::Game.Lamp.Mode>());"
+            + "global::Acacia.Engine.CompilerServices.TimelineKeyReader.ForEnum<global::Game.Lamp.Mode>());"
     )]
     [InlineData(
         "public sealed class Glow : Asset { } public AssetRef<Glow> Halo { get; set; }",
         "Halo",
         "global::Acacia.Engine.AssetRef<global::Game.Lamp.Glow>>(AcaciaTrackTypeName, AcaciaTrackTypeId, "
-            + "global::Acacia.Engine.Timeline.TimelineKeyReader.ForAsset<global::Game.Lamp.Glow>());"
+            + "global::Acacia.Engine.CompilerServices.TimelineKeyReader.ForAsset<global::Game.Lamp.Glow>());"
     )]
     public void GeneratesSteppedBinderForDiscreteValueTypes(string member, string target, string registration)
     {

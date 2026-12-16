@@ -1,5 +1,7 @@
 using System.Collections.Concurrent;
+using System.ComponentModel;
 using System.Runtime.CompilerServices;
+using Acacia.Engine.CompilerServices;
 
 namespace Acacia.Engine.Timeline;
 
@@ -7,8 +9,7 @@ namespace Acacia.Engine.Timeline;
 /// Process-wide registry mapping <see cref="TrackTypeId"/>s to <see cref="ITrackBinder"/>
 /// factories. The generated <c>GeneratedTrackBinders.Register</c> entry point populates the
 /// built-in track types at startup, a class marked <see cref="AnimationPropertyAttribute"/>
-/// registers its property track when its assembly loads, and plugins and user code register
-/// other custom track types via the <c>Register</c> overloads.
+/// registers its property track when its assembly loads.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -118,6 +119,7 @@ public static class TimelineRegistry
     /// this, or the overload taking a reader, from a generated module initializer with its full
     /// type name and the id the generator derives from that name.
     /// </summary>
+    [EditorBrowsable(EditorBrowsableState.Never)]
     public static void RegisterPropertyTrack<TBinder, TValue>(string typeName, TrackTypeId id)
         where TBinder : ITrackBinder<TValue>, new() =>
         RegisterPropertyTrack<TBinder, TValue>(
@@ -135,6 +137,7 @@ public static class TimelineRegistry
     /// Register a property track whose keyframe values <paramref name="readKey"/> reads, such as
     /// an enum or an asset reference with a reader from <see cref="TimelineKeyReader"/>.
     /// </summary>
+    [EditorBrowsable(EditorBrowsableState.Never)]
     public static void RegisterPropertyTrack<TBinder, TValue>(
         string typeName,
         TrackTypeId id,

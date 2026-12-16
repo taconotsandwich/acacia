@@ -1,5 +1,6 @@
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using Acacia.Engine.CompilerServices;
 using Acacia.Engine.Serialization;
 
 namespace Acacia.Engine;

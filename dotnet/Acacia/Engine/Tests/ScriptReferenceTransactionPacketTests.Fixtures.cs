@@ -1,6 +1,6 @@
 using System.Buffers.Binary;
 using System.Collections.Immutable;
-using Acacia.Engine.Serialization;
+using Acacia.Engine.CompilerServices;
 
 namespace Acacia.Engine.Tests;
 

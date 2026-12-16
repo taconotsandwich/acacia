@@ -57,7 +57,7 @@ namespace Acacia.SourceGenerator
                     );
                     code.AppendLine(
                         "        public static global::Acacia.Engine.InputDeviceLayout Layout => global::Acacia.Engine."
-                            + "InputProviderRegistration.Layout("
+                            + "CompilerServices.InputProviderRegistration.Layout("
                             + GeneratorStrings.Quote(name)
                             + "u8);"
                     );
@@ -70,7 +70,7 @@ namespace Acacia.SourceGenerator
                         code.AppendLine(
                             "        public static global::Acacia.Engine.InputControlPath "
                                 + member
-                                + " => global::Acacia.Engine.InputProviderRegistration.Control("
+                                + " => global::Acacia.Engine.CompilerServices.InputProviderRegistration.Control("
                                 + GeneratorStrings.Quote(control.Layout + "/" + controlName)
                                 + "u8);"
                         );
@@ -82,7 +82,7 @@ namespace Acacia.SourceGenerator
                         SourceText.From(code.ToString(), Encoding.UTF8)
                     );
                     registrations.AppendLine(
-                        "            global::Acacia.Engine.InputProviderRegistration.AddLayout("
+                        "            global::Acacia.Engine.CompilerServices.InputProviderRegistration.AddLayout("
                             + GeneratorStrings.Quote(schema)
                             + "u8);"
                     );

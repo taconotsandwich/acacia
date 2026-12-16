@@ -4,16 +4,19 @@ internal static class ManagedTypeNames
 {
     internal const string EngineNamespacePrefix = "Acacia.Engine.";
     internal const string EngineInterfacePrefix = EngineNamespacePrefix + "I";
-    internal const string SerializationNamespacePrefix = EngineNamespacePrefix + "Serialization.";
+    internal const string CompilerServicesNamespacePrefix = EngineNamespacePrefix + "CompilerServices.";
 
     internal const string AcaciaDataAsset = EngineNamespacePrefix + "AcaciaDataAsset";
     internal const string AcaciaReferenceAggregateDecoder =
-        SerializationNamespacePrefix + "AcaciaReferenceAggregateDecoder`1";
+        CompilerServicesNamespacePrefix + "AcaciaReferenceAggregateDecoder`1";
     internal const string AcaciaReferenceObject = EngineNamespacePrefix + "IAcaciaReferenceObject";
-    internal const string AcaciaReferencePayloadWriter = SerializationNamespacePrefix + "AcaciaReferencePayloadWriter";
-    internal const string AcaciaReferenceValueEncoder = SerializationNamespacePrefix + "AcaciaReferenceValueEncoder`1";
-    internal const string AcaciaReferenceValueResolver = SerializationNamespacePrefix + "AcaciaReferenceValueResolver";
-    internal const string AcaciaReferenceValueWriter = SerializationNamespacePrefix + "AcaciaReferenceValueWriter";
+    internal const string AcaciaReferencePayloadWriter =
+        CompilerServicesNamespacePrefix + "AcaciaReferencePayloadWriter";
+    internal const string AcaciaReferenceValueEncoder =
+        CompilerServicesNamespacePrefix + "AcaciaReferenceValueEncoder`1";
+    internal const string AcaciaReferenceValueResolver =
+        CompilerServicesNamespacePrefix + "AcaciaReferenceValueResolver";
+    internal const string AcaciaReferenceValueWriter = CompilerServicesNamespacePrefix + "AcaciaReferenceValueWriter";
     internal const string AcaciaScript = EngineNamespacePrefix + "AcaciaScript";
     internal const string AcaciaScript2D = EngineNamespacePrefix + "AcaciaScript2D";
     internal const string AcaciaScript3D = EngineNamespacePrefix + "AcaciaScript3D";

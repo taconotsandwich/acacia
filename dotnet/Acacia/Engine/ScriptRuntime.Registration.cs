@@ -1,6 +1,6 @@
 using System.ComponentModel;
 using System.Text;
-using Acacia.Engine.Serialization;
+using Acacia.Engine.CompilerServices;
 
 namespace Acacia.Engine;
 
@@ -47,7 +47,7 @@ public static partial class ScriptRuntime
             throw new InvalidOperationException(NativeErrors.Describe("Failed to begin script registration", status));
         }
         _registrationBatchStarted = true;
-        Zones.ZoneDeclarations.Begin();
+        ZoneDeclarations.Begin();
     }
 
     /// <summary>
@@ -227,7 +227,7 @@ public static partial class ScriptRuntime
 
     internal static void ClearManagedScriptFactories()
     {
-        Zones.ZoneDeclarations.Abort();
+        ZoneDeclarations.Abort();
         FactoriesById.Clear();
         FactoriesByName.Clear();
         TypeIdsByManagedType.Clear();

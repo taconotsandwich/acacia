@@ -1,3 +1,5 @@
+using Acacia.Engine.CompilerServices;
+
 namespace Acacia.Engine.Timeline;
 
 /// <summary>Binder for <see cref="TimelineCameraBlendClip"/>.</summary>

@@ -1,5 +1,6 @@
 using System.Numerics;
 using System.Text;
+using Acacia.Engine.CompilerServices;
 using Acacia.SourceGenerator;
 using Xunit;
 

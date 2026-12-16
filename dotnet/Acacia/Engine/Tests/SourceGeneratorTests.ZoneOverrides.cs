@@ -78,6 +78,11 @@ public partial class SourceGeneratorTests
         var (result, output, diagnostics) = RunZoneOverrideGenerator(source);
         AssertNoErrors(diagnostics, output);
 
+        var declarations = Assert.Single(result.GeneratedSources, s => s.HintName == "AcaciaZoneDeclarations.g.cs");
+        Assert.Contains(
+            "global::Acacia.Engine.CompilerServices.ZoneDeclarations.Declare(",
+            declarations.SourceText.ToString()
+        );
         var manifestSource = Assert.Single(result.GeneratedSources, s => s.HintName == "ZoneSchemaManifest.g.cs");
         string json = ExtractGeneratedConstString(manifestSource.SourceText.ToString(), "Json");
         using JsonDocument doc = JsonDocument.Parse(json);

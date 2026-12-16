@@ -2,7 +2,7 @@
 // methods ([Condition]/[Task]/[Action]) into the managed LeafTable kernel.
 //
 // For every `partial class` that declares at least one leaf method, it emits a
-// partial making the class implement Acacia.Engine.Behavior.ILeafProvider, an
+// partial making the class implement Acacia.Engine.CompilerServices.ILeafProvider, an
 // explicit-interface BindLeaves(LeafTable) body that registers each leaf as an
 // instance-bound method-group delegate (no reflection, AOT-safe), and a static
 // LeafCatalog array describing every leaf for the editor palette / validator.
@@ -39,10 +39,10 @@ namespace Acacia.SourceGenerator
 
         private const string BehaviorNamespace = "Acacia.Engine.Behavior";
 
-        private const string LeafTableType = "global::Acacia.Engine.Behavior.LeafTable";
-        private const string LeafProviderType = "global::Acacia.Engine.Behavior.ILeafProvider";
-        private const string LeafKindType = "global::Acacia.Engine.Behavior.LeafKind";
-        private const string LeafCatalogEntryType = "global::Acacia.Engine.Behavior.LeafCatalogEntry";
+        private const string LeafTableType = "global::Acacia.Engine.CompilerServices.LeafTable";
+        private const string LeafProviderType = "global::Acacia.Engine.CompilerServices.ILeafProvider";
+        private const string LeafKindType = "global::Acacia.Engine.CompilerServices.LeafKind";
+        private const string LeafCatalogEntryType = "global::Acacia.Engine.CompilerServices.LeafCatalogEntry";
 
         private static readonly DiagnosticDescriptor InvalidSignatureRule = new DiagnosticDescriptor(
             id: "ACACIA201",
@@ -401,6 +401,10 @@ namespace Acacia.SourceGenerator
                     + "summary>"
             );
             sb.AppendLine(
+                $"{indent}[global::System.ComponentModel.EditorBrowsable("
+                    + "global::System.ComponentModel.EditorBrowsableState.Never)]"
+            );
+            sb.AppendLine(
                 $"{indent}public static readonly {LeafCatalogEntryType}[] LeafCatalog = new {LeafCatalogEntryType}[]"
             );
             sb.AppendLine($"{indent}{{");
@@ -440,7 +444,7 @@ namespace Acacia.SourceGenerator
             sb.AppendLine($"{indent}}}");
         }
 
-        // Mirror of Acacia.Engine.Behavior.LeafKind so the generator stays
+        // Mirror of Acacia.Engine.CompilerServices.LeafKind so the generator stays
         // Roslyn-only and does not depend on the kernel assembly.
         private enum LeafKind
         {

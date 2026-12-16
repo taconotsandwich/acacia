@@ -1,5 +1,5 @@
 using Acacia.Editor.Persistence;
-using Acacia.Engine.Persistence;
+using Acacia.Engine.CompilerServices;
 using Xunit;
 
 namespace Acacia.Editor.Tests;

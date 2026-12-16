@@ -6,21 +6,20 @@ namespace Acacia.Generated
     using System;
     using System.Collections.Generic;
     using System.Runtime.CompilerServices;
-    using Acacia.Engine.Serialization;
 
     internal static class TreeCodecs
     {
         [ModuleInitializer]
         internal static void Register()
         {
-            TreeSerializer.Register<global::SnapshotEditor.Cursor>(W_0, static (ref global::SnapshotEditor.Cursor value, Dictionary<string, object> table, TreeReader r) => R_0(ref value, table, r, 0), static () => new global::SnapshotEditor.Cursor(), owned: true);
-            TreeSerializer.Register<global::SnapshotEditor.Inspector>(W_1, static (ref global::SnapshotEditor.Inspector value, Dictionary<string, object> table, TreeReader r) => R_1(ref value, table, r, 0), null, owned: true);
-            TreeSerializer.Register<global::SnapshotEditor.Node>(W_2, static (ref global::SnapshotEditor.Node value, Dictionary<string, object> table, TreeReader r) => R_2(ref value, table, r, 0), static () => new global::SnapshotEditor.Node(), owned: true);
+            global::Acacia.Engine.CompilerServices.TreeSerializer.Register<global::SnapshotEditor.Cursor>(W_0, static (ref global::SnapshotEditor.Cursor value, Dictionary<string, object> table, global::Acacia.Engine.CompilerServices.TreeReader r) => R_0(ref value, table, r, 0), static () => new global::SnapshotEditor.Cursor(), owned: true);
+            global::Acacia.Engine.CompilerServices.TreeSerializer.Register<global::SnapshotEditor.Inspector>(W_1, static (ref global::SnapshotEditor.Inspector value, Dictionary<string, object> table, global::Acacia.Engine.CompilerServices.TreeReader r) => R_1(ref value, table, r, 0), null, owned: true);
+            global::Acacia.Engine.CompilerServices.TreeSerializer.Register<global::SnapshotEditor.Node>(W_2, static (ref global::SnapshotEditor.Node value, Dictionary<string, object> table, global::Acacia.Engine.CompilerServices.TreeReader r) => R_2(ref value, table, r, 0), static () => new global::SnapshotEditor.Node(), owned: true);
         }
 
         private static readonly string[] K_0 = { "Column", "Line" };
 
-        private static Dictionary<string, object> W_0(global::SnapshotEditor.Cursor value, TreeWriter w)
+        private static Dictionary<string, object> W_0(global::SnapshotEditor.Cursor value, global::Acacia.Engine.CompilerServices.TreeWriter w)
         {
             var t = new Dictionary<string, object>(2);
             string at = null;
@@ -28,19 +27,19 @@ namespace Acacia.Generated
             try
             {
                 at = "Column";
-                t.Add("Column", TreeWriter.Of(value.Column));
+                t.Add("Column", global::Acacia.Engine.CompilerServices.TreeWriter.Of(value.Column));
                 at = "Line";
-                t.Add("Line", TreeWriter.Of((long)value.Line));
+                t.Add("Line", global::Acacia.Engine.CompilerServices.TreeWriter.Of((long)value.Line));
             }
-            catch (Exception e) when (TreeWriter.IsValueError(e))
+            catch (Exception e) when (global::Acacia.Engine.CompilerServices.TreeWriter.IsValueError(e))
             {
-                throw TreeWriter.Fail(e, at);
+                throw global::Acacia.Engine.CompilerServices.TreeWriter.Fail(e, at);
             }
             w.Exit();
             return t;
         }
 
-        private static void R_0(ref global::SnapshotEditor.Cursor value, Dictionary<string, object> table, TreeReader r, int reserved)
+        private static void R_0(ref global::SnapshotEditor.Cursor value, Dictionary<string, object> table, global::Acacia.Engine.CompilerServices.TreeReader r, int reserved)
         {
             if (!r.Version(table, 0, out _))
                 return;
@@ -51,9 +50,9 @@ namespace Acacia.Generated
                 found++;
                 try
                 {
-                    value.Column = DataValueReader.ToSingle(v);
+                    value.Column = global::Acacia.Engine.CompilerServices.DataValueReader.ToSingle(v);
                 }
-                catch (Exception e) when (TreeReader.IsValueError(e))
+                catch (Exception e) when (global::Acacia.Engine.CompilerServices.TreeReader.IsValueError(e))
                 {
                     r.Field(e, "Column");
                 }
@@ -63,9 +62,9 @@ namespace Acacia.Generated
                 found++;
                 try
                 {
-                    value.Line = DataValueReader.ToInt32(v);
+                    value.Line = global::Acacia.Engine.CompilerServices.DataValueReader.ToInt32(v);
                 }
-                catch (Exception e) when (TreeReader.IsValueError(e))
+                catch (Exception e) when (global::Acacia.Engine.CompilerServices.TreeReader.IsValueError(e))
                 {
                     r.Field(e, "Line");
                 }
@@ -75,7 +74,7 @@ namespace Acacia.Generated
 
         private static readonly string[] K_1 = { "Count", "Cursor", "Head", "History", "Open", "Pinned", "Recent", "Selection", "Tab", "Title", "Widths" };
 
-        private static Dictionary<string, object> W_1(global::SnapshotEditor.Inspector value, TreeWriter w)
+        private static Dictionary<string, object> W_1(global::SnapshotEditor.Inspector value, global::Acacia.Engine.CompilerServices.TreeWriter w)
         {
             var t = new Dictionary<string, object>(11);
             string at = null;
@@ -83,7 +82,7 @@ namespace Acacia.Generated
             try
             {
                 at = "Count";
-                t.Add("Count", TreeWriter.Of((long)value.Count));
+                t.Add("Count", global::Acacia.Engine.CompilerServices.TreeWriter.Of((long)value.Count));
                 at = "Cursor";
                 t.Add("Cursor", WV_0(value.Cursor, w));
                 at = "Head";
@@ -97,23 +96,23 @@ namespace Acacia.Generated
                 at = "Recent";
                 t.Add("Recent", WV_5(value.Recent, w));
                 at = "Selection";
-                t.Add("Selection", TreeWriter.Of(value.Selection));
+                t.Add("Selection", global::Acacia.Engine.CompilerServices.TreeWriter.Of(value.Selection));
                 at = "Tab";
-                t.Add("Tab", TreeWriter.OfEnum(value.Tab));
+                t.Add("Tab", global::Acacia.Engine.CompilerServices.TreeWriter.OfEnum(value.Tab));
                 at = "Title";
-                t.Add("Title", TreeWriter.Of(value.Title));
+                t.Add("Title", global::Acacia.Engine.CompilerServices.TreeWriter.Of(value.Title));
                 at = "Widths";
                 t.Add("Widths", WV_6(value.Widths, w));
             }
-            catch (Exception e) when (TreeWriter.IsValueError(e))
+            catch (Exception e) when (global::Acacia.Engine.CompilerServices.TreeWriter.IsValueError(e))
             {
-                throw TreeWriter.Fail(e, at);
+                throw global::Acacia.Engine.CompilerServices.TreeWriter.Fail(e, at);
             }
             w.Exit();
             return t;
         }
 
-        private static void R_1(ref global::SnapshotEditor.Inspector value, Dictionary<string, object> table, TreeReader r, int reserved)
+        private static void R_1(ref global::SnapshotEditor.Inspector value, Dictionary<string, object> table, global::Acacia.Engine.CompilerServices.TreeReader r, int reserved)
         {
             if (!r.Version(table, 0, out _))
                 return;
@@ -124,9 +123,9 @@ namespace Acacia.Generated
                 found++;
                 try
                 {
-                    value.Count = DataValueReader.ToInt32(v);
+                    value.Count = global::Acacia.Engine.CompilerServices.DataValueReader.ToInt32(v);
                 }
-                catch (Exception e) when (TreeReader.IsValueError(e))
+                catch (Exception e) when (global::Acacia.Engine.CompilerServices.TreeReader.IsValueError(e))
                 {
                     r.Field(e, "Count");
                 }
@@ -138,7 +137,7 @@ namespace Acacia.Generated
                 {
                     value.Cursor = RV_0(v, value.Cursor, r);
                 }
-                catch (Exception e) when (TreeReader.IsValueError(e))
+                catch (Exception e) when (global::Acacia.Engine.CompilerServices.TreeReader.IsValueError(e))
                 {
                     r.Field(e, "Cursor");
                 }
@@ -150,7 +149,7 @@ namespace Acacia.Generated
                 {
                     value.Head = RV_1(v, value.Head, r);
                 }
-                catch (Exception e) when (TreeReader.IsValueError(e))
+                catch (Exception e) when (global::Acacia.Engine.CompilerServices.TreeReader.IsValueError(e))
                 {
                     r.Field(e, "Head");
                 }
@@ -162,7 +161,7 @@ namespace Acacia.Generated
                 {
                     value.History = RV_2(v, r);
                 }
-                catch (Exception e) when (TreeReader.IsValueError(e))
+                catch (Exception e) when (global::Acacia.Engine.CompilerServices.TreeReader.IsValueError(e))
                 {
                     r.Field(e, "History");
                 }
@@ -174,7 +173,7 @@ namespace Acacia.Generated
                 {
                     value.Open = RV_3(v, value.Open, r);
                 }
-                catch (Exception e) when (TreeReader.IsValueError(e))
+                catch (Exception e) when (global::Acacia.Engine.CompilerServices.TreeReader.IsValueError(e))
                 {
                     r.Field(e, "Open");
                 }
@@ -186,7 +185,7 @@ namespace Acacia.Generated
                 {
                     value.Pinned = RV_4(v, value.Pinned, r);
                 }
-                catch (Exception e) when (TreeReader.IsValueError(e))
+                catch (Exception e) when (global::Acacia.Engine.CompilerServices.TreeReader.IsValueError(e))
                 {
                     r.Field(e, "Pinned");
                 }
@@ -198,7 +197,7 @@ namespace Acacia.Generated
                 {
                     value.Recent = RV_5(v, r);
                 }
-                catch (Exception e) when (TreeReader.IsValueError(e))
+                catch (Exception e) when (global::Acacia.Engine.CompilerServices.TreeReader.IsValueError(e))
                 {
                     r.Field(e, "Recent");
                 }
@@ -208,9 +207,9 @@ namespace Acacia.Generated
                 found++;
                 try
                 {
-                    value.Selection = DataValueReader.ToGuid(v);
+                    value.Selection = global::Acacia.Engine.CompilerServices.DataValueReader.ToGuid(v);
                 }
-                catch (Exception e) when (TreeReader.IsValueError(e))
+                catch (Exception e) when (global::Acacia.Engine.CompilerServices.TreeReader.IsValueError(e))
                 {
                     r.Field(e, "Selection");
                 }
@@ -220,9 +219,9 @@ namespace Acacia.Generated
                 found++;
                 try
                 {
-                    value.Tab = DataValueReader.ToEnum<global::SnapshotEditor.Tab>(v);
+                    value.Tab = global::Acacia.Engine.CompilerServices.DataValueReader.ToEnum<global::SnapshotEditor.Tab>(v);
                 }
-                catch (Exception e) when (TreeReader.IsValueError(e))
+                catch (Exception e) when (global::Acacia.Engine.CompilerServices.TreeReader.IsValueError(e))
                 {
                     r.Field(e, "Tab");
                 }
@@ -232,9 +231,9 @@ namespace Acacia.Generated
                 found++;
                 try
                 {
-                    value.Title = TreeReader.StringOf(v);
+                    value.Title = global::Acacia.Engine.CompilerServices.TreeReader.StringOf(v);
                 }
-                catch (Exception e) when (TreeReader.IsValueError(e))
+                catch (Exception e) when (global::Acacia.Engine.CompilerServices.TreeReader.IsValueError(e))
                 {
                     r.Field(e, "Title");
                 }
@@ -246,7 +245,7 @@ namespace Acacia.Generated
                 {
                     value.Widths = RV_6(v, value.Widths, r);
                 }
-                catch (Exception e) when (TreeReader.IsValueError(e))
+                catch (Exception e) when (global::Acacia.Engine.CompilerServices.TreeReader.IsValueError(e))
                 {
                     r.Field(e, "Widths");
                 }
@@ -256,7 +255,7 @@ namespace Acacia.Generated
 
         private static readonly string[] K_2 = { "Label", "Weights" };
 
-        private static Dictionary<string, object> W_2(global::SnapshotEditor.Node value, TreeWriter w)
+        private static Dictionary<string, object> W_2(global::SnapshotEditor.Node value, global::Acacia.Engine.CompilerServices.TreeWriter w)
         {
             var t = new Dictionary<string, object>(2);
             string at = null;
@@ -264,19 +263,19 @@ namespace Acacia.Generated
             try
             {
                 at = "Label";
-                t.Add("Label", TreeWriter.Of(value.Label));
+                t.Add("Label", global::Acacia.Engine.CompilerServices.TreeWriter.Of(value.Label));
                 at = "Weights";
                 t.Add("Weights", WV_7(value.Weights, w));
             }
-            catch (Exception e) when (TreeWriter.IsValueError(e))
+            catch (Exception e) when (global::Acacia.Engine.CompilerServices.TreeWriter.IsValueError(e))
             {
-                throw TreeWriter.Fail(e, at);
+                throw global::Acacia.Engine.CompilerServices.TreeWriter.Fail(e, at);
             }
             w.Exit();
             return t;
         }
 
-        private static void R_2(ref global::SnapshotEditor.Node value, Dictionary<string, object> table, TreeReader r, int reserved)
+        private static void R_2(ref global::SnapshotEditor.Node value, Dictionary<string, object> table, global::Acacia.Engine.CompilerServices.TreeReader r, int reserved)
         {
             if (!r.Version(table, 0, out _))
                 return;
@@ -287,9 +286,9 @@ namespace Acacia.Generated
                 found++;
                 try
                 {
-                    value.Label = TreeReader.StringOf(v);
+                    value.Label = global::Acacia.Engine.CompilerServices.TreeReader.StringOf(v);
                 }
-                catch (Exception e) when (TreeReader.IsValueError(e))
+                catch (Exception e) when (global::Acacia.Engine.CompilerServices.TreeReader.IsValueError(e))
                 {
                     r.Field(e, "Label");
                 }
@@ -301,7 +300,7 @@ namespace Acacia.Generated
                 {
                     value.Weights = RV_7(v, r);
                 }
-                catch (Exception e) when (TreeReader.IsValueError(e))
+                catch (Exception e) when (global::Acacia.Engine.CompilerServices.TreeReader.IsValueError(e))
                 {
                     r.Field(e, "Weights");
                 }
@@ -309,242 +308,242 @@ namespace Acacia.Generated
             r.EndTable(table, found, K_2, reserved != 0);
         }
 
-        private static object WV_0(global::SnapshotEditor.Cursor value, TreeWriter w)
+        private static object WV_0(global::SnapshotEditor.Cursor value, global::Acacia.Engine.CompilerServices.TreeWriter w)
         {
             return W_0(value, w);
         }
 
-        private static global::SnapshotEditor.Cursor RV_0(object v, global::SnapshotEditor.Cursor current, TreeReader r)
+        private static global::SnapshotEditor.Cursor RV_0(object v, global::SnapshotEditor.Cursor current, global::Acacia.Engine.CompilerServices.TreeReader r)
         {
-            Dictionary<string, object> table = TreeReader.TableOf(v);
+            Dictionary<string, object> table = global::Acacia.Engine.CompilerServices.TreeReader.TableOf(v);
             R_0(ref current, table, r, 0);
             return current;
         }
 
-        private static object WV_1(global::SnapshotEditor.Node value, TreeWriter w)
+        private static object WV_1(global::SnapshotEditor.Node value, global::Acacia.Engine.CompilerServices.TreeWriter w)
         {
-            return value is null ? TreeWriter.Null() : W_2(value, w);
+            return value is null ? global::Acacia.Engine.CompilerServices.TreeWriter.Null() : W_2(value, w);
         }
 
-        private static global::SnapshotEditor.Node RV_1(object v, global::SnapshotEditor.Node current, TreeReader r)
+        private static global::SnapshotEditor.Node RV_1(object v, global::SnapshotEditor.Node current, global::Acacia.Engine.CompilerServices.TreeReader r)
         {
-            if (TreeReader.IsNull(v))
+            if (global::Acacia.Engine.CompilerServices.TreeReader.IsNull(v))
                 return null;
-            Dictionary<string, object> table = TreeReader.TableOf(v);
+            Dictionary<string, object> table = global::Acacia.Engine.CompilerServices.TreeReader.TableOf(v);
             global::SnapshotEditor.Node value = current ?? new global::SnapshotEditor.Node();
             R_2(ref value, table, r, 0);
             return value;
         }
 
-        private static object WV_2(IReadOnlyList<string> value, TreeWriter w)
+        private static object WV_2(IReadOnlyList<string> value, global::Acacia.Engine.CompilerServices.TreeWriter w)
         {
-            if (TreeWriter.IsNull(value))
-                return TreeWriter.Null();
+            if (global::Acacia.Engine.CompilerServices.TreeWriter.IsNull(value))
+                return global::Acacia.Engine.CompilerServices.TreeWriter.Null();
             var items = new List<object>(value.Count);
             for (int i = 0; i < value.Count; i++)
             {
                 try
                 {
-                    items.Add(TreeWriter.Of(value[i]));
+                    items.Add(global::Acacia.Engine.CompilerServices.TreeWriter.Of(value[i]));
                 }
-                catch (Exception e) when (TreeWriter.IsValueError(e))
+                catch (Exception e) when (global::Acacia.Engine.CompilerServices.TreeWriter.IsValueError(e))
                 {
-                    throw TreeWriter.Fail(e, TreeWriter.Index(i));
+                    throw global::Acacia.Engine.CompilerServices.TreeWriter.Fail(e, global::Acacia.Engine.CompilerServices.TreeWriter.Index(i));
                 }
             }
             return items;
         }
 
-        private static global::System.Collections.Generic.List<string> RV_2(object v, TreeReader r)
+        private static global::System.Collections.Generic.List<string> RV_2(object v, global::Acacia.Engine.CompilerServices.TreeReader r)
         {
-            if (TreeReader.IsNull(v))
+            if (global::Acacia.Engine.CompilerServices.TreeReader.IsNull(v))
                 return null;
-            List<object> items = TreeReader.ArrayOf(v);
+            List<object> items = global::Acacia.Engine.CompilerServices.TreeReader.ArrayOf(v);
             var result = new global::System.Collections.Generic.List<string>(items.Count);
             for (int i = 0; i < items.Count; i++)
             {
                 try
                 {
-                    result.Add(TreeReader.StringOf(items[i]));
+                    result.Add(global::Acacia.Engine.CompilerServices.TreeReader.StringOf(items[i]));
                 }
-                catch (Exception e) when (TreeReader.IsValueError(e))
+                catch (Exception e) when (global::Acacia.Engine.CompilerServices.TreeReader.IsValueError(e))
                 {
-                    throw r.Element(e, TreeWriter.Index(i));
+                    throw r.Element(e, global::Acacia.Engine.CompilerServices.TreeWriter.Index(i));
                 }
             }
             return result;
         }
 
-        private static object WV_3(IReadOnlySet<global::SnapshotEditor.Tab> value, TreeWriter w)
+        private static object WV_3(IReadOnlySet<global::SnapshotEditor.Tab> value, global::Acacia.Engine.CompilerServices.TreeWriter w)
         {
-            if (TreeWriter.IsNull(value))
-                return TreeWriter.Null();
+            if (global::Acacia.Engine.CompilerServices.TreeWriter.IsNull(value))
+                return global::Acacia.Engine.CompilerServices.TreeWriter.Null();
             var items = new List<object>(value.Count);
             int i = 0;
             foreach (global::SnapshotEditor.Tab item in value)
             {
                 try
                 {
-                    items.Add(TreeWriter.OfEnum(item));
+                    items.Add(global::Acacia.Engine.CompilerServices.TreeWriter.OfEnum(item));
                 }
-                catch (Exception e) when (TreeWriter.IsValueError(e))
+                catch (Exception e) when (global::Acacia.Engine.CompilerServices.TreeWriter.IsValueError(e))
                 {
-                    throw TreeWriter.Fail(e, TreeWriter.Index(i));
+                    throw global::Acacia.Engine.CompilerServices.TreeWriter.Fail(e, global::Acacia.Engine.CompilerServices.TreeWriter.Index(i));
                 }
                 i++;
             }
-            TreeWriter.SortSet(items);
+            global::Acacia.Engine.CompilerServices.TreeWriter.SortSet(items);
             return items;
         }
 
-        private static global::System.Collections.Generic.HashSet<global::SnapshotEditor.Tab> RV_3(object v, IReadOnlySet<global::SnapshotEditor.Tab> current, TreeReader r)
+        private static global::System.Collections.Generic.HashSet<global::SnapshotEditor.Tab> RV_3(object v, IReadOnlySet<global::SnapshotEditor.Tab> current, global::Acacia.Engine.CompilerServices.TreeReader r)
         {
-            if (TreeReader.IsNull(v))
+            if (global::Acacia.Engine.CompilerServices.TreeReader.IsNull(v))
                 return null;
-            List<object> items = TreeReader.ArrayOf(v);
+            List<object> items = global::Acacia.Engine.CompilerServices.TreeReader.ArrayOf(v);
             var result = current is global::System.Collections.Generic.HashSet<global::SnapshotEditor.Tab> existing ? new global::System.Collections.Generic.HashSet<global::SnapshotEditor.Tab>(existing.Comparer) : new global::System.Collections.Generic.HashSet<global::SnapshotEditor.Tab>();
             for (int i = 0; i < items.Count; i++)
             {
                 try
                 {
-                    if (!result.Add(DataValueReader.ToEnum<global::SnapshotEditor.Tab>(items[i]))) throw TreeReader.Duplicate("the element");
+                    if (!result.Add(global::Acacia.Engine.CompilerServices.DataValueReader.ToEnum<global::SnapshotEditor.Tab>(items[i]))) throw global::Acacia.Engine.CompilerServices.TreeReader.Duplicate("the element");
                 }
-                catch (Exception e) when (TreeReader.IsValueError(e))
+                catch (Exception e) when (global::Acacia.Engine.CompilerServices.TreeReader.IsValueError(e))
                 {
-                    throw r.Element(e, TreeWriter.Index(i));
+                    throw r.Element(e, global::Acacia.Engine.CompilerServices.TreeWriter.Index(i));
                 }
             }
             return result;
         }
 
-        private static object WV_4(int? value, TreeWriter w)
+        private static object WV_4(int? value, global::Acacia.Engine.CompilerServices.TreeWriter w)
         {
-            return value.HasValue ? TreeWriter.Of((long)value.GetValueOrDefault()) : TreeWriter.Null();
+            return value.HasValue ? global::Acacia.Engine.CompilerServices.TreeWriter.Of((long)value.GetValueOrDefault()) : global::Acacia.Engine.CompilerServices.TreeWriter.Null();
         }
 
-        private static int? RV_4(object v, int? current, TreeReader r)
+        private static int? RV_4(object v, int? current, global::Acacia.Engine.CompilerServices.TreeReader r)
         {
-            if (TreeReader.IsNull(v))
+            if (global::Acacia.Engine.CompilerServices.TreeReader.IsNull(v))
                 return null;
-            return DataValueReader.ToInt32(v);
+            return global::Acacia.Engine.CompilerServices.DataValueReader.ToInt32(v);
         }
 
-        private static object WV_5(IReadOnlyList<int> value, TreeWriter w)
+        private static object WV_5(IReadOnlyList<int> value, global::Acacia.Engine.CompilerServices.TreeWriter w)
         {
-            if (TreeWriter.IsNull(value))
-                return TreeWriter.Null();
+            if (global::Acacia.Engine.CompilerServices.TreeWriter.IsNull(value))
+                return global::Acacia.Engine.CompilerServices.TreeWriter.Null();
             var items = new List<object>(value.Count);
             for (int i = 0; i < value.Count; i++)
             {
                 try
                 {
-                    items.Add(TreeWriter.Of((long)value[i]));
+                    items.Add(global::Acacia.Engine.CompilerServices.TreeWriter.Of((long)value[i]));
                 }
-                catch (Exception e) when (TreeWriter.IsValueError(e))
+                catch (Exception e) when (global::Acacia.Engine.CompilerServices.TreeWriter.IsValueError(e))
                 {
-                    throw TreeWriter.Fail(e, TreeWriter.Index(i));
+                    throw global::Acacia.Engine.CompilerServices.TreeWriter.Fail(e, global::Acacia.Engine.CompilerServices.TreeWriter.Index(i));
                 }
             }
             return items;
         }
 
-        private static int[] RV_5(object v, TreeReader r)
+        private static int[] RV_5(object v, global::Acacia.Engine.CompilerServices.TreeReader r)
         {
-            if (TreeReader.IsNull(v))
+            if (global::Acacia.Engine.CompilerServices.TreeReader.IsNull(v))
                 return null;
-            List<object> items = TreeReader.ArrayOf(v);
+            List<object> items = global::Acacia.Engine.CompilerServices.TreeReader.ArrayOf(v);
             var result = new int[items.Count];
             for (int i = 0; i < items.Count; i++)
             {
                 try
                 {
-                    result[i] = DataValueReader.ToInt32(items[i]);
+                    result[i] = global::Acacia.Engine.CompilerServices.DataValueReader.ToInt32(items[i]);
                 }
-                catch (Exception e) when (TreeReader.IsValueError(e))
+                catch (Exception e) when (global::Acacia.Engine.CompilerServices.TreeReader.IsValueError(e))
                 {
-                    throw r.Element(e, TreeWriter.Index(i));
+                    throw r.Element(e, global::Acacia.Engine.CompilerServices.TreeWriter.Index(i));
                 }
             }
             return result;
         }
 
-        private static object WV_6(IReadOnlyDictionary<string, int> value, TreeWriter w)
+        private static object WV_6(IReadOnlyDictionary<string, int> value, global::Acacia.Engine.CompilerServices.TreeWriter w)
         {
-            if (TreeWriter.IsNull(value))
-                return TreeWriter.Null();
+            if (global::Acacia.Engine.CompilerServices.TreeWriter.IsNull(value))
+                return global::Acacia.Engine.CompilerServices.TreeWriter.Null();
             var entries = new List<KeyValuePair<string, int>>(value.Count);
             foreach (KeyValuePair<string, int> pair in value)
-                entries.Add(new KeyValuePair<string, int>(TreeWriter.KeyOf(pair.Key), pair.Value));
-            TreeWriter.SortByKey(entries);
+                entries.Add(new KeyValuePair<string, int>(global::Acacia.Engine.CompilerServices.TreeWriter.KeyOf(pair.Key), pair.Value));
+            global::Acacia.Engine.CompilerServices.TreeWriter.SortByKey(entries);
             var table = new Dictionary<string, object>(entries.Count);
             foreach (KeyValuePair<string, int> entry in entries)
             {
                 try
                 {
-                    table.Add(entry.Key, TreeWriter.Of((long)entry.Value));
+                    table.Add(entry.Key, global::Acacia.Engine.CompilerServices.TreeWriter.Of((long)entry.Value));
                 }
-                catch (Exception e) when (TreeWriter.IsValueError(e))
+                catch (Exception e) when (global::Acacia.Engine.CompilerServices.TreeWriter.IsValueError(e))
                 {
-                    throw TreeWriter.Fail(e, TreeWriter.Key(entry.Key));
+                    throw global::Acacia.Engine.CompilerServices.TreeWriter.Fail(e, global::Acacia.Engine.CompilerServices.TreeWriter.Key(entry.Key));
                 }
             }
             return table;
         }
 
-        private static global::System.Collections.Generic.Dictionary<string, int> RV_6(object v, IReadOnlyDictionary<string, int> current, TreeReader r)
+        private static global::System.Collections.Generic.Dictionary<string, int> RV_6(object v, IReadOnlyDictionary<string, int> current, global::Acacia.Engine.CompilerServices.TreeReader r)
         {
-            if (TreeReader.IsNull(v))
+            if (global::Acacia.Engine.CompilerServices.TreeReader.IsNull(v))
                 return null;
-            Dictionary<string, object> table = TreeReader.TableOf(v);
+            Dictionary<string, object> table = global::Acacia.Engine.CompilerServices.TreeReader.TableOf(v);
             var result = current is global::System.Collections.Generic.Dictionary<string, int> existing ? new global::System.Collections.Generic.Dictionary<string, int>(table.Count, existing.Comparer) : new global::System.Collections.Generic.Dictionary<string, int>(table.Count);
             foreach (KeyValuePair<string, object> entry in table)
             {
                 try
                 {
-                    if (!result.TryAdd(TreeReader.StringKey(entry.Key), DataValueReader.ToInt32(entry.Value))) throw TreeReader.Duplicate("the key");
+                    if (!result.TryAdd(global::Acacia.Engine.CompilerServices.TreeReader.StringKey(entry.Key), global::Acacia.Engine.CompilerServices.DataValueReader.ToInt32(entry.Value))) throw global::Acacia.Engine.CompilerServices.TreeReader.Duplicate("the key");
                 }
-                catch (Exception e) when (TreeReader.IsValueError(e))
+                catch (Exception e) when (global::Acacia.Engine.CompilerServices.TreeReader.IsValueError(e))
                 {
-                    throw r.Element(e, TreeWriter.Key(entry.Key));
+                    throw r.Element(e, global::Acacia.Engine.CompilerServices.TreeWriter.Key(entry.Key));
                 }
             }
             return result;
         }
 
-        private static object WV_7(IReadOnlyList<double> value, TreeWriter w)
+        private static object WV_7(IReadOnlyList<double> value, global::Acacia.Engine.CompilerServices.TreeWriter w)
         {
-            if (TreeWriter.IsNull(value))
-                return TreeWriter.Null();
+            if (global::Acacia.Engine.CompilerServices.TreeWriter.IsNull(value))
+                return global::Acacia.Engine.CompilerServices.TreeWriter.Null();
             var items = new List<object>(value.Count);
             for (int i = 0; i < value.Count; i++)
             {
                 try
                 {
-                    items.Add(TreeWriter.Of(value[i]));
+                    items.Add(global::Acacia.Engine.CompilerServices.TreeWriter.Of(value[i]));
                 }
-                catch (Exception e) when (TreeWriter.IsValueError(e))
+                catch (Exception e) when (global::Acacia.Engine.CompilerServices.TreeWriter.IsValueError(e))
                 {
-                    throw TreeWriter.Fail(e, TreeWriter.Index(i));
+                    throw global::Acacia.Engine.CompilerServices.TreeWriter.Fail(e, global::Acacia.Engine.CompilerServices.TreeWriter.Index(i));
                 }
             }
             return items;
         }
 
-        private static global::System.Collections.Generic.List<double> RV_7(object v, TreeReader r)
+        private static global::System.Collections.Generic.List<double> RV_7(object v, global::Acacia.Engine.CompilerServices.TreeReader r)
         {
-            if (TreeReader.IsNull(v))
+            if (global::Acacia.Engine.CompilerServices.TreeReader.IsNull(v))
                 return null;
-            List<object> items = TreeReader.ArrayOf(v);
+            List<object> items = global::Acacia.Engine.CompilerServices.TreeReader.ArrayOf(v);
             var result = new global::System.Collections.Generic.List<double>(items.Count);
             for (int i = 0; i < items.Count; i++)
             {
                 try
                 {
-                    result.Add(DataValueReader.ToDouble(items[i]));
+                    result.Add(global::Acacia.Engine.CompilerServices.DataValueReader.ToDouble(items[i]));
                 }
-                catch (Exception e) when (TreeReader.IsValueError(e))
+                catch (Exception e) when (global::Acacia.Engine.CompilerServices.TreeReader.IsValueError(e))
                 {
-                    throw r.Element(e, TreeWriter.Index(i));
+                    throw r.Element(e, global::Acacia.Engine.CompilerServices.TreeWriter.Index(i));
                 }
             }
             return result;

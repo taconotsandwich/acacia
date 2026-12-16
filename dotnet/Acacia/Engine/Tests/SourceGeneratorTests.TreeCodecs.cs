@@ -14,6 +14,8 @@ namespace Acacia.Engine.Tests;
 /// </summary>
 public partial class SourceGeneratorTests
 {
+    private const string CompilerServicesPattern = @"global::Acacia\.Engine\.CompilerServices\.";
+
     private const string TreeCodecSource = """
         using System;
         using System.Collections.Generic;
@@ -172,22 +174,46 @@ public partial class SourceGeneratorTests
                 "IReadOnlySet<global::Woven.IAbility>",
             }
         )
-            Assert.Matches($@"private static object WV_\d+\({Regex.Escape(parameter)} value, TreeWriter w\)", source);
+            Assert.Matches(
+                $@"private static object WV_\d+\({Regex.Escape(parameter)} value, "
+                    + CompilerServicesPattern
+                    + @"TreeWriter w\)",
+                source
+            );
         Assert.Equal(
             2,
-            Regex.Matches(source, @"private static object WV_\d+\(IReadOnlyList<int> value, TreeWriter w\)").Count
+            Regex
+                .Matches(
+                    source,
+                    @"private static object WV_\d+\(IReadOnlyList<int> value, "
+                        + CompilerServicesPattern
+                        + @"TreeWriter w\)"
+                )
+                .Count
         );
         Assert.DoesNotMatch(@"WV_\d+\(int\[\] value", source);
-        Assert.Matches($@"private static {Regex.Escape(generic)}List<int> RV_\d+\(object v, TreeReader r\)", source);
-        Assert.Matches(@"private static int\[\] RV_\d+\(object v, TreeReader r\)", source);
+        Assert.Matches(
+            $@"private static {Regex.Escape(generic)}List<int> RV_\d+\(object v, "
+                + CompilerServicesPattern
+                + @"TreeReader r\)",
+            source
+        );
+        Assert.Matches(
+            @"private static int\[\] RV_\d+\(object v, " + CompilerServicesPattern + @"TreeReader r\)",
+            source
+        );
         Assert.Matches(
             $@"private static {Regex.Escape(generic)}HashSet<string> "
-                + @"RV_\d+\(object v, IReadOnlySet<string> current, TreeReader r\)",
+                + @"RV_\d+\(object v, IReadOnlySet<string> current, "
+                + CompilerServicesPattern
+                + @"TreeReader r\)",
             source
         );
         Assert.Matches(
             $@"private static {Regex.Escape(generic)}Dictionary<string, int> "
-                + @"RV_\d+\(object v, IReadOnlyDictionary<string, int> current, TreeReader r\)",
+                + @"RV_\d+\(object v, IReadOnlyDictionary<string, int> current, "
+                + CompilerServicesPattern
+                + @"TreeReader r\)",
             source
         );
         Assert.Contains(
@@ -208,8 +234,14 @@ public partial class SourceGeneratorTests
             Regex
                 .Matches(
                     source,
-                    @"WV_\d+\(IReadOnly\w+<[^)]*> value, TreeWriter w\)\s*\{\s*"
-                        + @"if \(TreeWriter\.IsNull\(value\)\)\s*return TreeWriter\.Null\(\);"
+                    @"WV_\d+\(IReadOnly\w+<[^)]*> value, "
+                        + CompilerServicesPattern
+                        + @"TreeWriter w\)\s*\{\s*"
+                        + @"if \("
+                        + CompilerServicesPattern
+                        + @"TreeWriter\.IsNull\(value\)\)\s*return "
+                        + CompilerServicesPattern
+                        + @"TreeWriter\.Null\(\);"
                 )
                 .Count
         );
@@ -283,7 +315,8 @@ public partial class SourceGeneratorTests
         string source = Assert.Single(result.GeneratedSources).SourceText.ToString();
         Assert.Contains(
             "TreeSerializer.Register<global::ExternalLib.Foreign>(W_1, static (ref global::ExternalLib.Foreign value, "
-                + "Dictionary<string, object> table, TreeReader r) => R_1(ref value, table, r, 0), "
+                + "Dictionary<string, object> table, global::Acacia.Engine.CompilerServices.TreeReader r)"
+                + " => R_1(ref value, table, r, 0), "
                 + "static () => new global::ExternalLib.Foreign(), owned: false);",
             source,
             StringComparison.Ordinal

@@ -1,5 +1,5 @@
 using System.Runtime.InteropServices;
-using Acacia.Engine.Serialization;
+using Acacia.Engine.CompilerServices;
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_HTTP || ACACIA_ENGINE_PACKAGE_ACACIA_HTTP_SERVER
 using Acacia.Engine.Http;
 #endif
@@ -157,7 +157,7 @@ public static partial class PlayModeRuntime
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PERSISTENCE
         succeeded &= RunAdministrativeReset(Persistence.SaveSystem.ResetForPlayExit);
-        succeeded &= RunAdministrativeReset(Persistence.PersistenceRegistry.ResetForPlayExit);
+        succeeded &= RunAdministrativeReset(PersistenceRegistry.ResetForPlayExit);
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TWEENING
         succeeded &= RunAdministrativeReset(Tweening.TweenCallbackRegistry.ResetForPlayExit);

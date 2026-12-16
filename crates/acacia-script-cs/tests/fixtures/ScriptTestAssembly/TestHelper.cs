@@ -1,7 +1,8 @@
-using System.Text;
-using System.Runtime.InteropServices;
 using System.Numerics;
+using System.Runtime.InteropServices;
+using System.Text;
 using Acacia.Engine;
+using Acacia.Engine.CompilerServices;
 using Acacia.Engine.Serialization;
 
 namespace ScriptTestAssembly;
@@ -48,10 +49,7 @@ public static partial class TestHelper
             ScriptSerializer.CompleteReload();
             const ulong entryEntityBits = 0x0000_0001_0000_2001;
             const ulong packageEntityBits = 0x0000_0001_0000_2002;
-            var entry = new PlayerMover
-            {
-                Entity = new EntityRef(new Entity { Bits = entryEntityBits }),
-            };
+            var entry = new PlayerMover { Entity = new EntityRef(new Entity { Bits = entryEntityBits }) };
             var package = new ScriptPackageAssembly.ReferencedPackageScript
             {
                 Entity = new EntityRef(new Entity { Bits = packageEntityBits }),
@@ -59,9 +57,11 @@ public static partial class TestHelper
             byte[] snapshot = ScriptSerializer.SerializeAll();
 
             Dictionary<string, object> document = BinaryValueReader.DecodeTable(snapshot);
-            if (document.Count != 2 ||
-                !HoldsOnlyEntity(document, "ScriptTestAssembly.PlayerMover", entryEntityBits) ||
-                !HoldsOnlyEntity(document, "ScriptPackageAssembly.ReferencedPackageScript", packageEntityBits))
+            if (
+                document.Count != 2
+                || !HoldsOnlyEntity(document, "ScriptTestAssembly.PlayerMover", entryEntityBits)
+                || !HoldsOnlyEntity(document, "ScriptPackageAssembly.ReferencedPackageScript", packageEntityBits)
+            )
             {
                 return -1;
             }
@@ -82,10 +82,10 @@ public static partial class TestHelper
     }
 
     private static bool HoldsOnlyEntity(Dictionary<string, object> document, string typeName, ulong entityBits) =>
-        document.TryGetValue(typeName, out object? entities) &&
-        entities is Dictionary<string, object> byEntity &&
-        byEntity.Count == 1 &&
-        byEntity.ContainsKey(entityBits.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        document.TryGetValue(typeName, out object? entities)
+        && entities is Dictionary<string, object> byEntity
+        && byEntity.Count == 1
+        && byEntity.ContainsKey(entityBits.ToString(System.Globalization.CultureInfo.InvariantCulture));
 
     [UnmanagedCallersOnly(EntryPoint = "create_player_mover")]
     public static ulong CreatePlayerMover()
@@ -117,8 +117,7 @@ public static partial class TestHelper
     [UnmanagedCallersOnly(EntryPoint = "enabled_lifecycle_script_counts")]
     public static ulong EnabledLifecycleScriptCounts()
     {
-        return (uint)EnabledLifecycleScript.UpdateCount |
-            ((ulong)(uint)EnabledLifecycleScript.DisableCount << 32);
+        return (uint)EnabledLifecycleScript.UpdateCount | ((ulong)(uint)EnabledLifecycleScript.DisableCount << 32);
     }
 
     [UnmanagedCallersOnly(EntryPoint = "set_enabled_lifecycle_script_enabled")]
@@ -141,8 +140,11 @@ public static partial class TestHelper
     [UnmanagedCallersOnly(EntryPoint = "enabled_lifecycle_script_disabled_cancelled")]
     public static int EnabledLifecycleScriptDisabledCancelled(ulong gcHandle)
     {
-        return MarshalHelper.GetBehaviour(gcHandle) is EnabledLifecycleScript script &&
-            script.Disabled.IsCancellationRequested ? 1 : 0;
+        return
+            MarshalHelper.GetBehaviour(gcHandle) is EnabledLifecycleScript script
+            && script.Disabled.IsCancellationRequested
+            ? 1
+            : 0;
     }
 
     [UnmanagedCallersOnly(EntryPoint = "reset_empty_update_count")]
@@ -277,8 +279,9 @@ public static partial class TestHelper
     public static int AggregateLifecycleTrySubtype(ulong gcHandle)
     {
         MarkScriptThread();
-        return MarshalHelper.GetBehaviour(gcHandle) is AggregateLifecycleScript script &&
-            script.TryRejectSubtype() ? 1 : 0;
+        return MarshalHelper.GetBehaviour(gcHandle) is AggregateLifecycleScript script && script.TryRejectSubtype()
+            ? 1
+            : 0;
     }
 
     [UnmanagedCallersOnly(EntryPoint = "aggregate_lifecycle_mutate")]
@@ -327,7 +330,8 @@ public static partial class TestHelper
         int assetIdLen,
         ulong typeId,
         byte* payloadPtr,
-        int payloadLen)
+        int payloadLen
+    )
     {
         var assetId = Encoding.UTF8.GetString(assetIdPtr, assetIdLen);
         return DataBridge.CacheDataAsset(assetId, new ReadOnlySpan<byte>(payloadPtr, payloadLen));
@@ -364,8 +368,7 @@ public static partial class TestHelper
     }
 
     [UnmanagedCallersOnly(EntryPoint = "create_serialized_node_spawner")]
-    public static ulong CreateSerializedNodeSpawner()
-        => MarshalHelper.Alloc(new SerializedNodeSpawner());
+    public static ulong CreateSerializedNodeSpawner() => MarshalHelper.Alloc(new SerializedNodeSpawner());
 
     [UnmanagedCallersOnly(EntryPoint = "load_serialized_node_asset_and_spawn")]
     public static unsafe int LoadSerializedNodeAssetAndSpawn(ulong gcHandle, byte* assetIdPtr)
@@ -435,14 +438,16 @@ public static partial class TestHelper
     {
         MarkScriptThread();
         var behaviour = MarshalHelper.GetBehaviour(gcHandle);
-        if (behaviour == null) return;
+        if (behaviour == null)
+            return;
         Bind(behaviour, entityBits);
-        if (behaviour is IStart s) s.Start();
+        if (behaviour is IStart s)
+            s.Start();
     }
 
     [UnmanagedCallersOnly(EntryPoint = "proxy_dispatch_packet")]
-    public static uint ProxyDispatchPacket(nint packetPtr, uint packetLen)
-        => ScriptBridge.InvokeDispatchPacket(packetPtr, packetLen);
+    public static uint ProxyDispatchPacket(nint packetPtr, uint packetLen) =>
+        ScriptBridge.InvokeDispatchPacket(packetPtr, packetLen);
 
     private static void Bind(AcaciaScript behaviour, ulong entityBits)
     {
@@ -593,10 +598,12 @@ public static partial class TestHelper
             if (Math.Abs(Time.UnscaledElapsedTime - 0.25) > 1e-4)
                 return -13;
             ClockState cutscene = Time.GetClock("cutscene");
-            if (MathF.Abs(cutscene.Scale - 2.0f) > 1e-4f ||
-                cutscene.Paused ||
-                MathF.Abs(cutscene.DeltaSeconds - 0.5f) > 1e-4f ||
-                Math.Abs(cutscene.ElapsedSeconds - 0.5) > 1e-4)
+            if (
+                MathF.Abs(cutscene.Scale - 2.0f) > 1e-4f
+                || cutscene.Paused
+                || MathF.Abs(cutscene.DeltaSeconds - 0.5f) > 1e-4f
+                || Math.Abs(cutscene.ElapsedSeconds - 0.5) > 1e-4
+            )
             {
                 return -14;
             }

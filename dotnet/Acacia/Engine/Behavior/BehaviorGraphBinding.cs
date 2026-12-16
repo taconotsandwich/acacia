@@ -1,5 +1,7 @@
 #nullable enable
 
+using Acacia.Engine.CompilerServices;
+
 namespace Acacia.Engine.Behavior;
 
 internal sealed class BehaviorGraphBinding

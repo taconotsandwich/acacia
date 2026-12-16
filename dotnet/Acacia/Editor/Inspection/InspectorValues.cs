@@ -2,8 +2,8 @@ using System.Globalization;
 using System.Numerics;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Acacia.Engine.CompilerServices;
 using Acacia.Engine.Mathematics;
-using Acacia.Engine.Serialization;
 
 namespace Acacia.Editor.Inspection;
 

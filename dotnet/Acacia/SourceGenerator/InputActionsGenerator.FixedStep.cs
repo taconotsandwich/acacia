@@ -198,17 +198,20 @@ namespace Acacia.SourceGenerator
                 "            /// <summary>Once per fixed step, before IFixedUpdate, with everything since this "
                     + "handler's last step.</summary>"
             );
+            const string services = "global::Acacia.Engine.CompilerServices.";
             sb.AppendLine($"            public event {frame}Handler FixedStep");
             sb.AppendLine("            {");
             sb.AppendLine(
-                $"                add => InputFixedStep.Add(_user, 0x{mapId:X16}UL, \""
+                $"                add => {services}InputFixedStep.Add(_user, 0x{mapId:X16}UL, \""
                     + $"{GeneratorStrings.LiteralBody(mapDisplayName)}\", value, _fixedStepInvoker);"
             );
-            sb.AppendLine($"                remove => InputFixedStep.Remove(_user, 0x{mapId:X16}UL, value);");
+            sb.AppendLine($"                remove => {services}InputFixedStep.Remove(_user, 0x{mapId:X16}UL, value);");
             sb.AppendLine("            }");
             sb.AppendLine();
-            sb.AppendLine($"            private static readonly InputStepInvoker<{frame}Handler> _fixedStepInvoker =");
-            sb.AppendLine($"                static ({frame}Handler handler, in InputStepSamples samples) =>");
+            sb.AppendLine(
+                $"            private static readonly {services}InputStepInvoker<{frame}Handler> _fixedStepInvoker ="
+            );
+            sb.AppendLine($"                static ({frame}Handler handler, in {services}InputStepSamples samples) =>");
             sb.AppendLine($"                    handler(new {frame}(samples.Tick{arguments}));");
         }
     }

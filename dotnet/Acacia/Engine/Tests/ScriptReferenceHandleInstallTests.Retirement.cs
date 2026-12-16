@@ -1,3 +1,4 @@
+using Acacia.Engine.CompilerServices;
 using Acacia.Engine.Serialization;
 using Xunit;
 using ManagedGCHandle = System.Runtime.InteropServices.GCHandle;

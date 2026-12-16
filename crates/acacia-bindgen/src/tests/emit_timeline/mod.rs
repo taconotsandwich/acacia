@@ -1,6 +1,8 @@
 use super::*;
 use crate::timeline_loader::parse;
 
+const SERVICES: &str = "global::Acacia.Engine.CompilerServices";
+
 fn sample_api() -> TimelineApi {
     parse(
         r#"
@@ -111,9 +113,10 @@ fn transform_binder_reads_the_property_it_writes() {
     // A dead entity or a missing component reads as absent instead of throwing.
     assert!(binders.contains("value = default;\n        return false;"));
     assert!(binders.contains("ITimelineCheckpointBinder"));
-    assert!(
-        binders.contains("CaptureCheckpoint(TimelineEvaluationContext context) => TimelineTrackCheckpoint.Stateless")
-    );
+    assert!(binders.contains(&format!(
+        "CaptureCheckpoint({SERVICES}.TimelineEvaluationContext context) => \
+             {SERVICES}.TimelineTrackCheckpoint.Stateless"
+    )));
 }
 
 #[test]
@@ -142,21 +145,20 @@ fn transform2d_binders_drive_the_2d_component_through_its_own_value_types() {
     .unwrap();
     let binders = files_by_name(&emit(&api), "TrackBinders.g.cs");
 
-    assert!(
-        binders.contains(
-            "public sealed class Transform2DPositionBinder : ITrackBinder<Vector2>, ITimelineCheckpointBinder"
-        )
-    );
+    assert!(binders.contains(&format!(
+        "public sealed class Transform2DPositionBinder : {SERVICES}.ITrackBinder<Vector2>, \
+             {SERVICES}.ITimelineCheckpointBinder"
+    )));
     assert!(binders.contains("public string PropertyPath => \"Transform2D.LocalPosition\";"));
     assert!(binders.contains("TimelineCurveClip<Vector2>"));
     assert!(binders.contains("ComponentRegistry.TryGet<global::Acacia.Engine.Transform2D>"));
     assert!(binders.contains("transform.LocalPosition = value"));
     assert!(binders.contains("public bool TryRead(EntityRef entity, out Vector2 value)"));
 
-    assert!(
-        binders
-            .contains("public sealed class Transform2DRotationBinder : ITrackBinder<float>, ITimelineCheckpointBinder")
-    );
+    assert!(binders.contains(&format!(
+        "public sealed class Transform2DRotationBinder : {SERVICES}.ITrackBinder<float>, \
+             {SERVICES}.ITimelineCheckpointBinder"
+    )));
     assert!(binders.contains("public string PropertyPath => \"Transform2D.LocalRotation\";"));
     assert!(binders.contains("TimelineCurveClip<float>"));
     assert!(binders.contains("transform.LocalRotation = value"));
@@ -235,12 +237,14 @@ fn binder_visibility_respects_public_flag() {
     )
     .unwrap();
     let binders = files_by_name(&emit(&api), "TrackBinders.g.cs");
-    assert!(binders.contains(
-        "internal sealed class Transform3DRotationBinder : ITrackBinder<Quaternion>, ITimelineCheckpointBinder"
-    ));
-    assert!(
-        binders.contains("internal sealed partial class ActivationBinder : ITrackBinder, ITimelineCheckpointBinder")
-    );
+    assert!(binders.contains(&format!(
+        "internal sealed class Transform3DRotationBinder : {SERVICES}.ITrackBinder<Quaternion>, \
+             {SERVICES}.ITimelineCheckpointBinder"
+    )));
+    assert!(binders.contains(&format!(
+        "internal sealed partial class ActivationBinder : {SERVICES}.ITrackBinder, \
+             {SERVICES}.ITimelineCheckpointBinder"
+    )));
 }
 
 fn files_by_name(files: &[(String, String)], name: &str) -> String {

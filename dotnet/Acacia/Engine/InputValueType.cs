@@ -1,3 +1,5 @@
+using System.ComponentModel;
+
 namespace Acacia.Engine;
 
 /// <summary>An editor-declared input value schema with a typed managed reader.</summary>
@@ -47,6 +49,7 @@ public readonly struct InputValueType<T>
         return new(kind, name, 0UL, 0UL, 0, reader);
     }
 
+    [EditorBrowsable(EditorBrowsableState.Never)]
     public static InputValueType<T> Custom(
         string name,
         ulong typeId,

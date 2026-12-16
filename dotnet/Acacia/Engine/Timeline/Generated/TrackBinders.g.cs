@@ -13,9 +13,9 @@ namespace Acacia.Engine.Timeline;
 /// Drives <c>Transform3D.LocalPosition</c> on the resolved target. Sampled from the
 /// active clip's <c>TimelineCurveClip&lt;Vector3&gt;</c> in <c>Evaluate</c>.
 /// </summary>
-internal sealed class Transform3DPositionBinder : ITrackBinder<Vector3>, ITimelineCheckpointBinder
+internal sealed class Transform3DPositionBinder : global::Acacia.Engine.CompilerServices.ITrackBinder<Vector3>, global::Acacia.Engine.CompilerServices.ITimelineCheckpointBinder
 {
-    public ITimelineTrackCheckpoint CaptureCheckpoint(TimelineEvaluationContext context) => TimelineTrackCheckpoint.Stateless;
+    public global::Acacia.Engine.CompilerServices.ITimelineTrackCheckpoint CaptureCheckpoint(global::Acacia.Engine.CompilerServices.TimelineEvaluationContext context) => global::Acacia.Engine.CompilerServices.TimelineTrackCheckpoint.Stateless;
     /// <summary>Blend pool key: any binder targeting <c>Transform3D.LocalPosition</c>
     /// participates in the same weighted blend.</summary>
     public string PropertyPath => "Transform3D.LocalPosition";
@@ -56,9 +56,9 @@ internal sealed class Transform3DPositionBinder : ITrackBinder<Vector3>, ITimeli
 /// Drives <c>Transform3D.LocalRotation</c> on the resolved target. Sampled from the
 /// active clip's <c>TimelineCurveClip&lt;Quaternion&gt;</c> in <c>Evaluate</c>.
 /// </summary>
-internal sealed class Transform3DRotationBinder : ITrackBinder<Quaternion>, ITimelineCheckpointBinder
+internal sealed class Transform3DRotationBinder : global::Acacia.Engine.CompilerServices.ITrackBinder<Quaternion>, global::Acacia.Engine.CompilerServices.ITimelineCheckpointBinder
 {
-    public ITimelineTrackCheckpoint CaptureCheckpoint(TimelineEvaluationContext context) => TimelineTrackCheckpoint.Stateless;
+    public global::Acacia.Engine.CompilerServices.ITimelineTrackCheckpoint CaptureCheckpoint(global::Acacia.Engine.CompilerServices.TimelineEvaluationContext context) => global::Acacia.Engine.CompilerServices.TimelineTrackCheckpoint.Stateless;
     /// <summary>Blend pool key: any binder targeting <c>Transform3D.LocalRotation</c>
     /// participates in the same weighted blend.</summary>
     public string PropertyPath => "Transform3D.LocalRotation";
@@ -99,9 +99,9 @@ internal sealed class Transform3DRotationBinder : ITrackBinder<Quaternion>, ITim
 /// Drives <c>Transform3D.LocalScale</c> on the resolved target. Sampled from the
 /// active clip's <c>TimelineCurveClip&lt;Vector3&gt;</c> in <c>Evaluate</c>.
 /// </summary>
-internal sealed class Transform3DScaleBinder : ITrackBinder<Vector3>, ITimelineCheckpointBinder
+internal sealed class Transform3DScaleBinder : global::Acacia.Engine.CompilerServices.ITrackBinder<Vector3>, global::Acacia.Engine.CompilerServices.ITimelineCheckpointBinder
 {
-    public ITimelineTrackCheckpoint CaptureCheckpoint(TimelineEvaluationContext context) => TimelineTrackCheckpoint.Stateless;
+    public global::Acacia.Engine.CompilerServices.ITimelineTrackCheckpoint CaptureCheckpoint(global::Acacia.Engine.CompilerServices.TimelineEvaluationContext context) => global::Acacia.Engine.CompilerServices.TimelineTrackCheckpoint.Stateless;
     /// <summary>Blend pool key: any binder targeting <c>Transform3D.LocalScale</c>
     /// participates in the same weighted blend.</summary>
     public string PropertyPath => "Transform3D.LocalScale";
@@ -144,7 +144,7 @@ internal sealed class Transform3DScaleBinder : ITrackBinder<Vector3>, ITimelineC
 /// "disabled window". The first clip entered on a target captures its enabled state and
 /// the last exit restores it.
 /// </summary>
-internal sealed partial class ActivationBinder : ITrackBinder, ITimelineCheckpointBinder
+internal sealed partial class ActivationBinder : global::Acacia.Engine.CompilerServices.ITrackBinder, global::Acacia.Engine.CompilerServices.ITimelineCheckpointBinder
 {
     private readonly Dictionary<EntityRef, (bool Enabled, List<TimelineActivationClip> Clips)> _captures = new();
     private readonly Func<EntityRef, bool> _getEnabled;
@@ -204,9 +204,9 @@ internal sealed partial class ActivationBinder : ITrackBinder, ITimelineCheckpoi
 /// Drives <c>Transform2D.LocalPosition</c> on the resolved target. Sampled from the
 /// active clip's <c>TimelineCurveClip&lt;Vector2&gt;</c> in <c>Evaluate</c>.
 /// </summary>
-internal sealed class Transform2DPositionBinder : ITrackBinder<Vector2>, ITimelineCheckpointBinder
+internal sealed class Transform2DPositionBinder : global::Acacia.Engine.CompilerServices.ITrackBinder<Vector2>, global::Acacia.Engine.CompilerServices.ITimelineCheckpointBinder
 {
-    public ITimelineTrackCheckpoint CaptureCheckpoint(TimelineEvaluationContext context) => TimelineTrackCheckpoint.Stateless;
+    public global::Acacia.Engine.CompilerServices.ITimelineTrackCheckpoint CaptureCheckpoint(global::Acacia.Engine.CompilerServices.TimelineEvaluationContext context) => global::Acacia.Engine.CompilerServices.TimelineTrackCheckpoint.Stateless;
     /// <summary>Blend pool key: any binder targeting <c>Transform2D.LocalPosition</c>
     /// participates in the same weighted blend.</summary>
     public string PropertyPath => "Transform2D.LocalPosition";
@@ -247,9 +247,9 @@ internal sealed class Transform2DPositionBinder : ITrackBinder<Vector2>, ITimeli
 /// Drives <c>Transform2D.LocalRotation</c> on the resolved target. Sampled from the
 /// active clip's <c>TimelineCurveClip&lt;float&gt;</c> in <c>Evaluate</c>.
 /// </summary>
-internal sealed class Transform2DRotationBinder : ITrackBinder<float>, ITimelineCheckpointBinder
+internal sealed class Transform2DRotationBinder : global::Acacia.Engine.CompilerServices.ITrackBinder<float>, global::Acacia.Engine.CompilerServices.ITimelineCheckpointBinder
 {
-    public ITimelineTrackCheckpoint CaptureCheckpoint(TimelineEvaluationContext context) => TimelineTrackCheckpoint.Stateless;
+    public global::Acacia.Engine.CompilerServices.ITimelineTrackCheckpoint CaptureCheckpoint(global::Acacia.Engine.CompilerServices.TimelineEvaluationContext context) => global::Acacia.Engine.CompilerServices.TimelineTrackCheckpoint.Stateless;
     /// <summary>Blend pool key: any binder targeting <c>Transform2D.LocalRotation</c>
     /// participates in the same weighted blend.</summary>
     public string PropertyPath => "Transform2D.LocalRotation";
@@ -290,9 +290,9 @@ internal sealed class Transform2DRotationBinder : ITrackBinder<float>, ITimeline
 /// Drives <c>Transform2D.LocalScale</c> on the resolved target. Sampled from the
 /// active clip's <c>TimelineCurveClip&lt;Vector2&gt;</c> in <c>Evaluate</c>.
 /// </summary>
-internal sealed class Transform2DScaleBinder : ITrackBinder<Vector2>, ITimelineCheckpointBinder
+internal sealed class Transform2DScaleBinder : global::Acacia.Engine.CompilerServices.ITrackBinder<Vector2>, global::Acacia.Engine.CompilerServices.ITimelineCheckpointBinder
 {
-    public ITimelineTrackCheckpoint CaptureCheckpoint(TimelineEvaluationContext context) => TimelineTrackCheckpoint.Stateless;
+    public global::Acacia.Engine.CompilerServices.ITimelineTrackCheckpoint CaptureCheckpoint(global::Acacia.Engine.CompilerServices.TimelineEvaluationContext context) => global::Acacia.Engine.CompilerServices.TimelineTrackCheckpoint.Stateless;
     /// <summary>Blend pool key: any binder targeting <c>Transform2D.LocalScale</c>
     /// participates in the same weighted blend.</summary>
     public string PropertyPath => "Transform2D.LocalScale";
@@ -330,7 +330,7 @@ internal sealed class Transform2DScaleBinder : ITrackBinder<Vector2>, ITimelineC
 }
 
 /// <summary>
-/// Registration entry point for every generated built-in <see cref="ITrackBinder"/>.
+/// Registration entry point for every generated built-in <see cref="global::Acacia.Engine.CompilerServices.ITrackBinder"/>.
 /// Decorated with <c>[ModuleInitializer]</c> so registration runs automatically when
 /// the engine assembly first loads -- no user bootstrap call needed. Calling
 /// <see cref="Register"/> again later is harmless (the registry replaces factories

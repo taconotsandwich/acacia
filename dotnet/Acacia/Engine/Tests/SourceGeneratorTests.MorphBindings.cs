@@ -37,7 +37,10 @@ name = "vrc.v_ih"
         string source = generated.SourceText.ToString();
 
         Assert.Contains("namespace Lapwing.Game;", source);
-        Assert.Contains("public sealed class LapwingHeadMorphs : ImportedMorphBinding", source);
+        Assert.Contains(
+            "public sealed class LapwingHeadMorphs : global::Acacia.Engine.CompilerServices.ImportedMorphBinding",
+            source
+        );
         Assert.Contains($"private const ulong BindingSignature = {LapwingHeadSignature}UL;", source);
         Assert.Contains(
             "private LapwingHeadMorphs(SkinnedMeshRenderer renderer) : base(renderer, BindingSignature)",

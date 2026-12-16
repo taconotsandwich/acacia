@@ -1,3 +1,4 @@
+using Acacia.Engine.CompilerServices;
 using Acacia.Engine.Serialization;
 using Acacia.Engine.Tests.Abilities;
 using Xunit;

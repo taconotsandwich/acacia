@@ -75,8 +75,8 @@ namespace Acacia.SourceGenerator
                 string code = type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
                 return Shape.Leaf(
                     code,
-                    "ScriptSerializer.LoadedAsset<" + code + ">({0})",
-                    "TreeWriter.Of(global::Acacia.Engine.AssetRef<" + code + ">.From({0}?.Id ?? default))"
+                    "global::Acacia.Engine.CompilerServices.ScriptSerializer.LoadedAsset<" + code + ">({0})",
+                    TreeWriterType + ".Of(global::Acacia.Engine.AssetRef<" + code + ">.From({0}?.Id ?? default))"
                 );
             }
         }

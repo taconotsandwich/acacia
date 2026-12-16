@@ -1,3 +1,4 @@
+using Acacia.Engine.CompilerServices;
 using Acacia.Engine.Curves;
 
 namespace Acacia.Engine.Timeline;

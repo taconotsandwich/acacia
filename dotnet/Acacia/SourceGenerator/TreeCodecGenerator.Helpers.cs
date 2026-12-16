@@ -24,7 +24,7 @@ namespace Acacia.SourceGenerator
                     .Append(k)
                     .Append('(')
                     .Append(parameter)
-                    .AppendLine(" value, TreeWriter w)");
+                    .AppendLine(" value, " + TreeWriterType + " w)");
                 _sb.AppendLine("        {");
                 switch (shape.Kind)
                 {
@@ -55,11 +55,11 @@ namespace Acacia.SourceGenerator
                 _sb.Append("        private static ").Append(shape.Code).Append(" RV_").Append(k).Append("(object v, ");
                 if (ReadsCurrent(shape))
                     _sb.Append(parameter).Append(" current, ");
-                _sb.AppendLine("TreeReader r)");
+                _sb.AppendLine(TreeReaderType + " r)");
                 _sb.AppendLine("        {");
                 if (shape.Kind != ShapeKind.Object || !shape.IsStruct)
                 {
-                    _sb.AppendLine("            if (TreeReader.IsNull(v))");
+                    _sb.AppendLine("            if (" + TreeReaderType + ".IsNull(v))");
                     _sb.AppendLine("                return null;");
                 }
                 switch (shape.Kind)
@@ -107,7 +107,7 @@ namespace Acacia.SourceGenerator
                 if (shape.IsStruct)
                     _sb.Append("            return W_").Append(n).AppendLine("(value, w);");
                 else
-                    _sb.Append("            return value is null ? TreeWriter.Null() : W_")
+                    _sb.Append("            return value is null ? " + TreeWriterType + ".Null() : W_")
                         .Append(n)
                         .AppendLine("(value, w);");
             }
@@ -115,7 +115,7 @@ namespace Acacia.SourceGenerator
             private void ReadObject(Shape shape)
             {
                 int n = shape.Object!.Index;
-                _sb.AppendLine("            Dictionary<string, object> table = TreeReader.TableOf(v);");
+                _sb.AppendLine("            Dictionary<string, object> table = " + TreeReaderType + ".TableOf(v);");
                 if (shape.IsStruct)
                 {
                     _sb.Append("            R_").Append(n).AppendLine("(ref current, table, r, 0);");
@@ -139,16 +139,16 @@ namespace Acacia.SourceGenerator
             private void WriteReference(Shape shape)
             {
                 _sb.AppendLine("            if (value is null)");
-                _sb.AppendLine("                return TreeWriter.Null();");
+                _sb.AppendLine("                return " + TreeWriterType + ".Null();");
                 _sb.AppendLine("            long id;");
                 _sb.AppendLine("            if (w.TryGetId(value, out id))");
-                _sb.AppendLine("                return TreeWriter.Reference(id);");
+                _sb.AppendLine("                return " + TreeWriterType + ".Reference(id);");
                 foreach (ObjectModel implementer in shape.Implementers)
                 {
                     _sb.Append("            if (value.GetType() == typeof(").Append(implementer.Code).AppendLine("))");
                     _sb.AppendLine("            {");
                     _sb.AppendLine("                id = w.AddId(value);");
-                    _sb.Append("                return TreeWriter.Identify(W_")
+                    _sb.Append("                return " + TreeWriterType + ".Identify(W_")
                         .Append(implementer.Index)
                         .Append("((")
                         .Append(implementer.Code)
@@ -157,7 +157,7 @@ namespace Acacia.SourceGenerator
                         .AppendLine(");");
                     _sb.AppendLine("            }");
                 }
-                _sb.Append("            throw TreeWriter.UnknownImplementation(value, ")
+                _sb.Append("            throw " + TreeWriterType + ".UnknownImplementation(value, ")
                     .Append(GeneratorStrings.Quote(shape.Contract))
                     .AppendLine(");");
             }
@@ -177,7 +177,7 @@ namespace Acacia.SourceGenerator
                     StringComparer.Ordinal
                 );
                 string contract = GeneratorStrings.Quote(shape.Contract);
-                _sb.AppendLine("            Dictionary<string, object> table = TreeReader.TableOf(v);");
+                _sb.AppendLine("            Dictionary<string, object> table = " + TreeReaderType + ".TableOf(v);");
                 _sb.Append("            ").Append(shape.Code).AppendLine(" target;");
                 _sb.Append("            if (r.TryResolve<")
                     .Append(shape.Code)
@@ -245,12 +245,15 @@ namespace Acacia.SourceGenerator
 
             private void WriteSequence(Shape shape)
             {
-                _sb.AppendLine("            if (TreeWriter.IsNull(value))");
-                _sb.AppendLine("                return TreeWriter.Null();");
+                _sb.AppendLine("            if (" + TreeWriterType + ".IsNull(value))");
+                _sb.AppendLine("                return " + TreeWriterType + ".Null();");
                 _sb.AppendLine("            var items = new List<object>(value.Count);");
                 _sb.AppendLine("            for (int i = 0; i < value.Count; i++)");
                 _sb.AppendLine("            {");
-                AppendWriteElement("items.Add(" + Write(shape.Element!, "value[i]") + ");", "TreeWriter.Index(i)");
+                AppendWriteElement(
+                    "items.Add(" + Write(shape.Element!, "value[i]") + ");",
+                    TreeWriterType + ".Index(i)"
+                );
                 _sb.AppendLine("            }");
                 _sb.AppendLine("            return items;");
             }
@@ -258,7 +261,7 @@ namespace Acacia.SourceGenerator
             private void ReadSequence(Shape shape)
             {
                 Shape element = shape.Element!;
-                _sb.AppendLine("            List<object> items = TreeReader.ArrayOf(v);");
+                _sb.AppendLine("            List<object> items = " + TreeReaderType + ".ArrayOf(v);");
                 string read = Read(element, "items[i]", Fresh(element));
                 string store;
                 if (shape.Kind == ShapeKind.Array)
@@ -273,7 +276,7 @@ namespace Acacia.SourceGenerator
                 }
                 _sb.AppendLine("            for (int i = 0; i < items.Count; i++)");
                 _sb.AppendLine("            {");
-                AppendReadElement(store, "TreeWriter.Index(i)");
+                AppendReadElement(store, TreeWriterType + ".Index(i)");
                 _sb.AppendLine("            }");
                 _sb.AppendLine("            return result;");
             }
@@ -288,8 +291,8 @@ namespace Acacia.SourceGenerator
             {
                 Shape element = shape.Element!;
                 bool references = element.Kind == ShapeKind.Reference;
-                _sb.AppendLine("            if (TreeWriter.IsNull(value))");
-                _sb.AppendLine("                return TreeWriter.Null();");
+                _sb.AppendLine("            if (" + TreeWriterType + ".IsNull(value))");
+                _sb.AppendLine("                return " + TreeWriterType + ".Null();");
                 _sb.AppendLine("            var items = new List<object>(value.Count);");
                 _sb.AppendLine("            int i = 0;");
                 _sb.Append("            foreach (")
@@ -298,18 +301,18 @@ namespace Acacia.SourceGenerator
                     .Append(references ? "w.OrderReferenceSet(value, WV_" + Helper(element) + ")" : "value")
                     .AppendLine(")");
                 _sb.AppendLine("            {");
-                AppendWriteElement("items.Add(" + Write(element, "item") + ");", "TreeWriter.Index(i)");
+                AppendWriteElement("items.Add(" + Write(element, "item") + ");", TreeWriterType + ".Index(i)");
                 _sb.AppendLine("                i++;");
                 _sb.AppendLine("            }");
                 if (!references)
-                    _sb.AppendLine("            TreeWriter.SortSet(items);");
+                    _sb.AppendLine("            " + TreeWriterType + ".SortSet(items);");
                 _sb.AppendLine("            return items;");
             }
 
             private void ReadSet(Shape shape)
             {
                 Shape element = shape.Element!;
-                _sb.AppendLine("            List<object> items = TreeReader.ArrayOf(v);");
+                _sb.AppendLine("            List<object> items = " + TreeReaderType + ".ArrayOf(v);");
                 _sb.Append("            var result = current is ")
                     .Append(shape.Code)
                     .Append(" existing ? new ")
@@ -322,8 +325,10 @@ namespace Acacia.SourceGenerator
                 AppendReadElement(
                     "if (!result.Add("
                         + Read(element, "items[i]", Fresh(element))
-                        + ")) throw TreeReader.Duplicate(\"the element\");",
-                    "TreeWriter.Index(i)"
+                        + ")) throw "
+                        + TreeReaderType
+                        + ".Duplicate(\"the element\");",
+                    TreeWriterType + ".Index(i)"
                 );
                 _sb.AppendLine("            }");
                 _sb.AppendLine("            return result;");
@@ -337,8 +342,8 @@ namespace Acacia.SourceGenerator
             {
                 Shape value = shape.Element!;
                 string entry = "KeyValuePair<string, " + value.Code + ">";
-                _sb.AppendLine("            if (TreeWriter.IsNull(value))");
-                _sb.AppendLine("                return TreeWriter.Null();");
+                _sb.AppendLine("            if (" + TreeWriterType + ".IsNull(value))");
+                _sb.AppendLine("                return " + TreeWriterType + ".Null();");
                 _sb.Append("            var entries = new List<").Append(entry).AppendLine(">(value.Count);");
                 _sb.Append("            foreach (KeyValuePair<")
                     .Append(shape.KeyCode)
@@ -350,13 +355,13 @@ namespace Acacia.SourceGenerator
                     .Append('(')
                     .Append(WriteKey(shape, "pair.Key"))
                     .AppendLine(", pair.Value));");
-                _sb.AppendLine("            TreeWriter.SortByKey(entries);");
+                _sb.AppendLine("            " + TreeWriterType + ".SortByKey(entries);");
                 _sb.AppendLine("            var table = new Dictionary<string, object>(entries.Count);");
                 _sb.Append("            foreach (").Append(entry).AppendLine(" entry in entries)");
                 _sb.AppendLine("            {");
                 AppendWriteElement(
                     "table.Add(entry.Key, " + Write(value, "entry.Value") + ");",
-                    "TreeWriter.Key(entry.Key)"
+                    TreeWriterType + ".Key(entry.Key)"
                 );
                 _sb.AppendLine("            }");
                 _sb.AppendLine("            return table;");
@@ -365,7 +370,7 @@ namespace Acacia.SourceGenerator
             private void ReadDictionary(Shape shape)
             {
                 Shape value = shape.Element!;
-                _sb.AppendLine("            Dictionary<string, object> table = TreeReader.TableOf(v);");
+                _sb.AppendLine("            Dictionary<string, object> table = " + TreeReaderType + ".TableOf(v);");
                 _sb.Append("            var result = current is ")
                     .Append(shape.Code)
                     .Append(" existing ? new ")
@@ -380,8 +385,10 @@ namespace Acacia.SourceGenerator
                         + ReadKey(shape, "entry.Key")
                         + ", "
                         + Read(value, "entry.Value", Fresh(value))
-                        + ")) throw TreeReader.Duplicate(\"the key\");",
-                    "TreeWriter.Key(entry.Key)"
+                        + ")) throw "
+                        + TreeReaderType
+                        + ".Duplicate(\"the key\");",
+                    TreeWriterType + ".Key(entry.Key)"
                 );
                 _sb.AppendLine("            }");
                 _sb.AppendLine("            return result;");
@@ -391,7 +398,7 @@ namespace Acacia.SourceGenerator
             {
                 _sb.Append("            return value.HasValue ? ")
                     .Append(Write(shape.Element!, "value.GetValueOrDefault()"))
-                    .AppendLine(" : TreeWriter.Null();");
+                    .AppendLine(" : " + TreeWriterType + ".Null();");
             }
 
             private void ReadNullable(Shape shape)
@@ -407,28 +414,29 @@ namespace Acacia.SourceGenerator
             private static string WriteKey(Shape shape, string key) =>
                 shape.Keys switch
                 {
-                    KeyKind.Enum => "TreeWriter.EnumKeyOf(" + key + ")",
-                    KeyKind.Integer => "TreeWriter.KeyOf((long)" + key + ")",
-                    _ => "TreeWriter.KeyOf(" + key + ")",
+                    KeyKind.Enum => TreeWriterType + ".EnumKeyOf(" + key + ")",
+                    KeyKind.Integer => TreeWriterType + ".KeyOf((long)" + key + ")",
+                    _ => TreeWriterType + ".KeyOf(" + key + ")",
                 };
 
             private string ReadKey(Shape shape, string key) =>
                 shape.Keys switch
                 {
-                    KeyKind.String => "TreeReader.StringKey(" + key + ")",
+                    KeyKind.String => TreeReaderType + ".StringKey(" + key + ")",
                     KeyKind.Enum => shape.KeyFormerMembers.Length == 0
-                        ? "TreeReader.EnumKey<" + shape.KeyCode + ">(" + key + ")"
-                        : "TreeReader.EnumKey<"
+                        ? TreeReaderType + ".EnumKey<" + shape.KeyCode + ">(" + key + ")"
+                        : TreeReaderType
+                            + ".EnumKey<"
                             + shape.KeyCode
                             + ">("
                             + key
                             + ", "
                             + FormerMembers(shape.KeyCode, shape.KeyFormerMembers)
                             + ")",
-                    KeyKind.UInt64 => "TreeReader.UInt64Key(" + key + ")",
+                    KeyKind.UInt64 => TreeReaderType + ".UInt64Key(" + key + ")",
                     _ => shape.KeyCode == "long"
-                        ? "TreeReader.IntegerKey(" + key + ")"
-                        : "checked((" + shape.KeyCode + ")TreeReader.IntegerKey(" + key + "))",
+                        ? TreeReaderType + ".IntegerKey(" + key + ")"
+                        : "checked((" + shape.KeyCode + ")" + TreeReaderType + ".IntegerKey(" + key + "))",
                 };
 
             private void AppendWriteElement(string statement, string segment)
@@ -437,9 +445,11 @@ namespace Acacia.SourceGenerator
                 _sb.AppendLine("                {");
                 _sb.Append("                    ").AppendLine(statement);
                 _sb.AppendLine("                }");
-                _sb.AppendLine("                catch (Exception e) when (TreeWriter.IsValueError(e))");
+                _sb.AppendLine("                catch (Exception e) when (" + TreeWriterType + ".IsValueError(e))");
                 _sb.AppendLine("                {");
-                _sb.Append("                    throw TreeWriter.Fail(e, ").Append(segment).AppendLine(");");
+                _sb.Append("                    throw " + TreeWriterType + ".Fail(e, ")
+                    .Append(segment)
+                    .AppendLine(");");
                 _sb.AppendLine("                }");
             }
 
@@ -449,7 +459,7 @@ namespace Acacia.SourceGenerator
                 _sb.AppendLine("                {");
                 _sb.Append("                    ").AppendLine(statement);
                 _sb.AppendLine("                }");
-                _sb.AppendLine("                catch (Exception e) when (TreeReader.IsValueError(e))");
+                _sb.AppendLine("                catch (Exception e) when (" + TreeReaderType + ".IsValueError(e))");
                 _sb.AppendLine("                {");
                 _sb.Append("                    throw r.Element(e, ").Append(segment).AppendLine(");");
                 _sb.AppendLine("                }");

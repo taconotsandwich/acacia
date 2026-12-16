@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using Acacia.Engine.Serialization;
 
 namespace Acacia.Engine.Zones;
@@ -48,6 +49,7 @@ public static class ZoneOverrideRegistry
         return new ZoneType<T>(handle, value => value.EncodeFields(), block => (T)T.DecodeFields(block), T.Schema);
     }
 
+    [EditorBrowsable(EditorBrowsableState.Never)]
     public static ZoneType<ZoneFieldBlock> Bind(string typeName) =>
         new(BindHandle(typeName), block => block.Clone(), block => block.Clone());
 

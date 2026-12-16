@@ -1,5 +1,7 @@
 #nullable enable
 
+using Acacia.Engine.CompilerServices;
+
 namespace Acacia.Engine.Behavior;
 
 /// <summary>Validates descriptor topology and node shape without requiring a bound <see cref="LeafTable"/>.</summary>

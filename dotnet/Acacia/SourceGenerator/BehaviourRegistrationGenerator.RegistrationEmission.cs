@@ -411,7 +411,9 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("                GeneratedInputProviderRegistration.RegisterLayouts();");
             AppendModuleCalls("                ", "RegisterInputLayouts");
             sb.AppendLine("#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_INPUT");
-            sb.AppendLine("                InputProviderRegistration.FinishRegistration();");
+            sb.AppendLine(
+                "                global::Acacia.Engine.CompilerServices.InputProviderRegistration.FinishRegistration();"
+            );
             sb.AppendLine("#endif");
             sb.AppendLine("                return 0;");
             sb.AppendLine("            }");
@@ -447,7 +449,9 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("                GeneratedInputProviderRegistration.RegisterLayouts();");
             AppendModuleCalls("                ", "RegisterInputLayouts");
             sb.AppendLine("#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_INPUT");
-            sb.AppendLine("                InputProviderRegistration.FinishRegistration();");
+            sb.AppendLine(
+                "                global::Acacia.Engine.CompilerServices.InputProviderRegistration.FinishRegistration();"
+            );
             sb.AppendLine("#endif");
             sb.AppendLine("                return 0;");
             sb.AppendLine("            }");
@@ -475,7 +479,9 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("            GeneratedInputProviderRegistration.RegisterLayouts();");
             AppendModuleCalls("            ", "RegisterInputLayouts");
             sb.AppendLine("#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_INPUT");
-            sb.AppendLine("            InputProviderRegistration.FinishRegistration();");
+            sb.AppendLine(
+                "            global::Acacia.Engine.CompilerServices.InputProviderRegistration.FinishRegistration();"
+            );
             sb.AppendLine("#endif");
             sb.AppendLine("        }");
             sb.AppendLine("    }");

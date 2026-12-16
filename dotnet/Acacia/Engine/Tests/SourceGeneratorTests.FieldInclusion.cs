@@ -212,7 +212,7 @@ public partial class SourceGeneratorTests
         EditorFixture fixture = RunEditorGenerator(
             """
             using Acacia.Editor.Windows;
-            using Acacia.Engine.Serialization;
+            using Acacia.Engine.CompilerServices;
 
             namespace Probe
             {

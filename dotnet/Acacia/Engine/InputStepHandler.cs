@@ -1,3 +1,5 @@
+using Acacia.Engine.CompilerServices;
+
 namespace Acacia.Engine;
 
 /// <summary>One fixed-step subscription: its user, its map and its own cursor.</summary>

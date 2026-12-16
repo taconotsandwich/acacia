@@ -200,13 +200,13 @@ namespace Acacia.SourceGenerator
         private static string ValueTypeToDescriptor(string valueType) =>
             valueType switch
             {
-                "Button" => "InputTypes.Button",
-                "Axis" => "InputTypes.Axis",
-                "Vector2" => "InputTypes.Vector2",
-                "Vector3" => "InputTypes.Vector3",
-                "Quaternion" => "InputTypes.Quaternion",
-                "Pose" => "InputTypes.Pose",
-                "None" or "PassThrough" or "InputValue" => "InputTypes.Value",
+                "Button" => "global::Acacia.Engine.CompilerServices.InputTypes.Button",
+                "Axis" => "global::Acacia.Engine.CompilerServices.InputTypes.Axis",
+                "Vector2" => "global::Acacia.Engine.CompilerServices.InputTypes.Vector2",
+                "Vector3" => "global::Acacia.Engine.CompilerServices.InputTypes.Vector3",
+                "Quaternion" => "global::Acacia.Engine.CompilerServices.InputTypes.Quaternion",
+                "Pose" => "global::Acacia.Engine.CompilerServices.InputTypes.Pose",
+                "None" or "PassThrough" or "InputValue" => "global::Acacia.Engine.CompilerServices.InputTypes.Value",
                 _ => "ValueTypes." + SanitizeIdentifier(valueType),
             };
 

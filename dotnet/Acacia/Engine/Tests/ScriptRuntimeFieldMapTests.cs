@@ -1,6 +1,7 @@
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text;
+using Acacia.Engine.CompilerServices;
 using Acacia.Engine.Serialization;
 using Xunit;
 

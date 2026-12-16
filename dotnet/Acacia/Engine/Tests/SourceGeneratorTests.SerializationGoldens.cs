@@ -116,7 +116,7 @@ public partial class SourceGeneratorTests
         using System.Globalization;
         using System.Linq;
         using Acacia.Editor.Windows;
-        using Acacia.Engine.Serialization;
+        using Acacia.Engine.CompilerServices;
 
         namespace SnapshotEditor;
 
