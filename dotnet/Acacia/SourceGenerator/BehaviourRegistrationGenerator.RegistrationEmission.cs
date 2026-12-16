@@ -16,7 +16,6 @@ namespace Acacia.SourceGenerator
         private static ReferencedModuleScan ScanReferencedModules(Compilation compilation)
         {
             INamedTypeSymbol? acaciaScript = compilation.GetTypeByMetadataName("Acacia.Engine.AcaciaScript");
-            INamedTypeSymbol? inputProvider = compilation.GetTypeByMetadataName("Acacia.Engine.InputDeviceProvider");
             List<string> facades = new List<string>();
             List<string> unwoven = new List<string>();
 
@@ -51,10 +50,7 @@ namespace Acacia.SourceGenerator
                     continue;
                 }
 
-                if (
-                    (acaciaScript != null && ContainsConcreteSubclass(asm.GlobalNamespace, acaciaScript))
-                    || (inputProvider != null && ContainsConcreteSubclass(asm.GlobalNamespace, inputProvider))
-                )
+                if (acaciaScript != null && ContainsConcreteSubclass(asm.GlobalNamespace, acaciaScript))
                 {
                     unwoven.Add(asm.Name);
                 }
@@ -417,8 +413,6 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_INPUT");
             sb.AppendLine("                InputProviderRegistration.FinishRegistration();");
             sb.AppendLine("#endif");
-            sb.AppendLine("                GeneratedInputProviderRegistration.RegisterAll();");
-            AppendModuleCalls("                ", "RegisterInputProviders");
             sb.AppendLine("                return 0;");
             sb.AppendLine("            }");
             sb.AppendLine("            catch (System.Exception ex)");
@@ -455,8 +449,6 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_INPUT");
             sb.AppendLine("                InputProviderRegistration.FinishRegistration();");
             sb.AppendLine("#endif");
-            sb.AppendLine("                GeneratedInputProviderRegistration.RegisterAll();");
-            AppendModuleCalls("                ", "RegisterInputProviders");
             sb.AppendLine("                return 0;");
             sb.AppendLine("            }");
             sb.AppendLine("            catch (System.Exception ex)");
@@ -485,8 +477,6 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_INPUT");
             sb.AppendLine("            InputProviderRegistration.FinishRegistration();");
             sb.AppendLine("#endif");
-            sb.AppendLine("            GeneratedInputProviderRegistration.RegisterAll();");
-            AppendModuleCalls("            ", "RegisterInputProviders");
             sb.AppendLine("        }");
             sb.AppendLine("    }");
             sb.AppendLine("}");

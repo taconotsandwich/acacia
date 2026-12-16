@@ -1,6 +1,6 @@
 namespace Acacia.Engine;
 
-public sealed partial class InputProviderContext
+internal sealed partial class InputProviderContext
 {
     private sealed class DeviceState
     {
@@ -41,7 +41,7 @@ public sealed partial class InputProviderContext
         Events = new InputEventWriter(this);
     }
 
-    public InputEventWriter Events { get; }
+    internal InputEventWriter Events { get; }
     internal bool IsClosed
     {
         get

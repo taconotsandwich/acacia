@@ -35,7 +35,7 @@ Package: `acacia-core`. Zone: runtime.
 | `tracy` (`profiler-tracy`) | Tracy switch, `frame_mark`, `scope`, `TracyScope` |
 | `tracy_gpu` (`profiler-tracy-gpu`) | `TracyGpuContext`, `TracyGpuFrame`, `TracyGpuSpan` |
 | `tracing_layer` (`tracing-layer`) | `ProfilerTracingLayer` |
-| `src/script.rs` | Explicit opt-in script API re-exports |
+| `src/script.rs` | Empty opt-in script surface (scripts use `Profiler` in `acacia-script-rs`) |
 
 ## Key types
 
@@ -122,4 +122,4 @@ attached by frame number. The editor reads `snapshot` or
 - `scope::begin`, `scope::end`, `ScopeGuard`, `counter`, `gauge`.
 - `ProfilerState::new`, `FrameCollector`, `ProfilerState::snapshot` and
   `export_chrome_trace`.
-- `script`: opt-in script surface re-exporting `counter` and `gauge`.
+- `script`: empty opt-in script surface; scripts use `Profiler::counter` and `Profiler::gauge` through `acacia-script-rs`.

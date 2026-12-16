@@ -1,6 +1,6 @@
 namespace Acacia.Engine.Zones;
 
-public sealed class ZoneRegistration : IDisposable
+internal sealed class ZoneRegistration : IDisposable
 {
     private ulong _handle;
 

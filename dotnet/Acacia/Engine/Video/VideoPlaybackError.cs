@@ -24,7 +24,7 @@ public readonly struct VideoPlaybackError
     /// <see cref="VideoBackend.Unknown"/> when it happened before one was
     /// chosen -- a clip that never loaded has no backend.
     /// </summary>
-    public VideoBackend Backend { get; }
+    internal VideoBackend Backend { get; }
 
     /// <summary>
     /// Whether asking again could plausibly succeed with nothing else changing.

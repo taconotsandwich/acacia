@@ -5,7 +5,7 @@ namespace Acacia.Engine;
 [EditorBrowsable(EditorBrowsableState.Never)]
 public static partial class InputProviderRegistration
 {
-    public static void Register<T>(Func<T> factory)
+    internal static void Register<T>(Func<T> factory)
         where T : InputDeviceProvider
     {
         ArgumentNullException.ThrowIfNull(factory);

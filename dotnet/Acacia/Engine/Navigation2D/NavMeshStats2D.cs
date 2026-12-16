@@ -7,7 +7,7 @@ namespace Acacia.Engine.Navigation2D;
 /// Bake-time statistics for a loaded 2D navmesh, returned by
 /// <see cref="NavigationWorld2D.NavMeshStats"/>.
 /// </summary>
-public readonly struct NavMeshStats2D
+internal readonly struct NavMeshStats2D
 {
     /// <summary>Approximate in-memory size of the navmesh in bytes.</summary>
     public readonly ulong EstimatedBytes;

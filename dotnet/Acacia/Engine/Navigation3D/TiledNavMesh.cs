@@ -203,7 +203,7 @@ public sealed class TiledNavMesh : IDisposable
     }
 
     /// <summary>Whether both a streaming source and a streaming policy have been configured.</summary>
-    public bool HasStreamingConfig
+    internal bool HasStreamingConfig
     {
         get
         {
@@ -216,7 +216,7 @@ public sealed class TiledNavMesh : IDisposable
     }
 
     /// <summary>Snapshot of tile coordinates currently pending streaming loads.</summary>
-    public TileCoord[] PendingStreamingTiles
+    internal TileCoord[] PendingStreamingTiles
     {
         get
         {
@@ -294,7 +294,7 @@ public sealed class TiledNavMesh : IDisposable
     /// <summary>
     /// Install a streaming policy with default retry behaviour (no retries).
     /// </summary>
-    public void SetStreamingPolicy(Vector3 anchor, float radius, int maxTiles)
+    internal void SetStreamingPolicy(Vector3 anchor, float radius, int maxTiles)
     {
         ThrowIfDisposed();
         NavigationGuards.RequireFinite(anchor, nameof(anchor));
@@ -316,7 +316,7 @@ public sealed class TiledNavMesh : IDisposable
     /// <summary>
     /// Install a streaming policy with an explicit <see cref="TileRetryPolicy"/>.
     /// </summary>
-    public void SetStreamingPolicy(Vector3 anchor, float radius, int maxTiles, TileRetryPolicy retryPolicy)
+    internal void SetStreamingPolicy(Vector3 anchor, float radius, int maxTiles, TileRetryPolicy retryPolicy)
     {
         ThrowIfDisposed();
         NavigationGuards.RequireFinite(anchor, nameof(anchor));
@@ -362,7 +362,7 @@ public sealed class TiledNavMesh : IDisposable
     /// Install a <see cref="TileSource"/> on this tiled navmesh. Subsequent
     /// <see cref="TickStreaming"/> calls pull tiles from <paramref name="source"/>.
     /// </summary>
-    public void SetStreamingSource(TileSource source)
+    internal void SetStreamingSource(TileSource source)
     {
         ThrowIfDisposed();
         ArgumentNullException.ThrowIfNull(source);
@@ -374,7 +374,7 @@ public sealed class TiledNavMesh : IDisposable
     /// range of the active policy, drain ready completions, and evict LRU
     /// tiles beyond <c>maxTiles</c>.
     /// </summary>
-    public StreamingTickResult TickStreaming()
+    internal StreamingTickResult TickStreaming()
     {
         ThrowIfDisposed();
         uint loaded = 0;

@@ -5,7 +5,7 @@ using System.Numerics;
 namespace Acacia.Engine.Zones;
 
 /// <summary>Prepared, scale-baked 2D zone geometry backed by native <c>acacia-zone</c>.</summary>
-public sealed class ZoneGeometry2D : IDisposable
+internal sealed class ZoneGeometry2D : IDisposable
 {
     private ulong _handle;
     private bool _disposed;

@@ -1,4 +1,4 @@
 //! Script-facing API re-exports.
-
-pub use crate::counter;
-pub use crate::gauge;
+//!
+//! Scripts emit profiling scopes, counters, and gauges through
+//! `acacia_script_rs::script::Profiler`.

@@ -2,7 +2,7 @@
 
 namespace Acacia.Engine.Zones;
 
-public sealed class ZoneQueryBuffer : IDisposable
+internal sealed class ZoneQueryBuffer : IDisposable
 {
     private ulong _handle;
     private bool _disposed;

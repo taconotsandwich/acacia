@@ -2,7 +2,7 @@ using System.Numerics;
 
 namespace Acacia.Engine;
 
-public sealed class InputEventWriter
+internal sealed class InputEventWriter
 {
     private readonly InputProviderContext _context;
 

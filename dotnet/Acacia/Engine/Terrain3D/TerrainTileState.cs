@@ -24,7 +24,7 @@ namespace Acacia.Engine.Terrain3D;
 /// <c>acacia_terrain::TileState</c>; the integer values match the wire
 /// encoding of <c>acacia_terrain3d_get_tile_state</c>.
 /// </summary>
-public enum TerrainTileState
+internal enum TerrainTileState
 {
     /// <summary>No content resident; the cell is empty.</summary>
     Unloaded = 0,

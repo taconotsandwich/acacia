@@ -397,7 +397,6 @@ public partial class SourceGeneratorTests
                     public static void RegisterData() { }
                     public static void RegisterSerializers() { }
                     public static void RegisterInputLayouts() { }
-                    public static void RegisterInputProviders() { }
                 }
             }
             """,

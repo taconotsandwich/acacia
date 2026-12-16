@@ -6,7 +6,7 @@ namespace Acacia.Engine.Navigation3D;
 /// Read-only source of ATIL tile blobs for <see cref="TiledNavMesh.SetStreamingSource"/>.
 /// Mirrors Rust's <c>TileSource</c>.
 /// </summary>
-public abstract class TileSource
+internal abstract class TileSource
 {
     private protected TileSource() { }
 

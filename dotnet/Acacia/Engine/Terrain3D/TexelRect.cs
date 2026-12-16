@@ -27,4 +27,4 @@ namespace Acacia.Engine.Terrain3D;
 /// <param name="Y">Top edge in texels (0-based).</param>
 /// <param name="Width">Width in texels (must be positive).</param>
 /// <param name="Height">Height in texels (must be positive).</param>
-public readonly record struct TexelRect(int X, int Y, int Width, int Height);
+internal readonly record struct TexelRect(int X, int Y, int Width, int Height);

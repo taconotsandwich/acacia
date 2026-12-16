@@ -52,7 +52,7 @@ public static class NavigationWorld2D
     /// <paramref name="agentTypeId"/>. Returns <c>null</c> when no navmesh is
     /// loaded for that agent type.
     /// </summary>
-    public static NavMeshStats2D? NavMeshStats(uint agentTypeId)
+    internal static NavMeshStats2D? NavMeshStats(uint agentTypeId)
     {
         unsafe
         {

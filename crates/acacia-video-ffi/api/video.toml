@@ -22,7 +22,6 @@ kind = "enum"
 repr = "u8"
 generate_ffi = true
 rust_module = "video"
-public = true
 variants = ["Unknown", "Av1Software", "Vulkan", "VideoToolbox", "WebCodecs"]
 
 # Mirrors `acacia_video::Readiness`. Order matches `Readiness::code`.

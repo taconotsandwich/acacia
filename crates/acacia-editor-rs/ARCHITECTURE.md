@@ -121,4 +121,4 @@ Package: none. Zone: tooling.
   as `editor_window`, `editor_tool` and `component_editor`.
 - `export_editor_plugin!` in an editor image crate.
 - `LoadedEditorImage::load` in the host.
-- `script`: opt-in script surface re-exporting editor extension traits, registries, GUI and handle types.
+- `script`: opt-in script surface re-exporting editor extension traits, GUI and handle types.

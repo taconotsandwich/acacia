@@ -8,7 +8,7 @@ namespace Acacia.Engine.Navigation3D;
 /// <see cref="NavigationWorld3D.NavMeshStats"/>. Used by the editor's
 /// Navigation window to display vertex / polygon counts and a memory estimate.
 /// </summary>
-public readonly struct NavMeshStats3D
+internal readonly struct NavMeshStats3D
 {
     /// <summary>Approximate in-memory size of the navmesh in bytes.</summary>
     public readonly ulong EstimatedBytes;

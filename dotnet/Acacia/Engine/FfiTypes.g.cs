@@ -2867,7 +2867,7 @@ public enum VideoErrorCategory : byte
     Capacity = 6,
 }
 
-public enum VideoBackend : byte
+internal enum VideoBackend : byte
 {
     Unknown = 0,
     Av1Software = 1,

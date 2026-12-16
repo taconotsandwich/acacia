@@ -9,7 +9,7 @@ namespace Acacia.Engine.Navigation3D;
 /// files. Reads <c>tile_{x}_{z}.atil</c> unless a custom name pattern is given.
 /// Mirrors Rust's <c>FilesystemTileSource</c>.
 /// </summary>
-public sealed class FilesystemTileSource : TileSource
+internal sealed class FilesystemTileSource : TileSource
 {
     public string TileDirectory { get; }
     public string? NamePattern { get; }

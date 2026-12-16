@@ -4,7 +4,6 @@ pub use crate::InputRecording;
 pub use crate::RecordedInput;
 #[cfg(feature = "native")]
 pub use crate::TestContext;
-pub use crate::TestDescriptor;
 pub use crate::TestFailure;
 pub use crate::TestHost;
 pub use crate::TestOptions;
