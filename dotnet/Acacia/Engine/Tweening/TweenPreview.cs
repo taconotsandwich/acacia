@@ -1,7 +1,7 @@
 namespace Acacia.Engine.Tweening;
 
 /// <summary>Silent native sampling with restoration of surviving target fields.</summary>
-public sealed class TweenPreview : IDisposable
+internal sealed class TweenPreview : IDisposable
 {
     private readonly PreviewLease _lease;
     private bool _restored;

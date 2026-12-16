@@ -6,7 +6,7 @@ public readonly partial struct TweenHandle
         _id.IsValid ? _id : throw TweenErrors.Create(TweenError.InvalidHandle, "This handle does not name a playback.");
 
     /// <summary>The live playback's state, or null once it has retired.</summary>
-    public TweenSnapshot? GetSnapshot() =>
+    internal TweenSnapshot? GetSnapshot() =>
         _id.IsValid && TweenNativePlayback.TryRead(_id, out var snapshot) ? TweenSnapshot.FromNative(snapshot) : null;
 
     public void Cancel() => TweenNativePlayback.Control(Valid, 3);

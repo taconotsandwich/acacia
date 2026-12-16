@@ -1,31 +1,24 @@
 //! Script-facing API re-exports.
 
 pub use crate::Tween;
-pub use crate::TweenAdvanceDiagnostic;
 pub use crate::TweenAxis;
 pub use crate::TweenBinding;
 pub use crate::TweenBindings;
-pub use crate::TweenCallbackFailure;
-pub use crate::TweenCapacity;
 pub use crate::TweenClip;
 pub use crate::TweenClock;
 pub use crate::TweenConflictPolicy;
 pub use crate::TweenCycleMode;
-pub use crate::TweenDispatchReport;
 pub use crate::TweenEffects;
 pub use crate::TweenError;
 pub use crate::TweenHandle;
 pub use crate::TweenId;
 pub use crate::TweenOutcome;
 pub use crate::TweenPlaybackState;
-pub use crate::TweenPlugin;
 pub use crate::TweenPunchSettings;
 pub use crate::TweenRepeat;
 pub use crate::TweenResult;
 pub use crate::TweenSequence;
 pub use crate::TweenSettings;
 pub use crate::TweenShakeSettings;
-pub use crate::TweenSnapshot;
-pub use crate::TweenStatistics;
 pub use crate::TweenTarget;
 pub use crate::TweenUpdatePhase;

@@ -1,6 +1,6 @@
 namespace Acacia.Engine.Tweening;
 
-public readonly record struct TweenSnapshot(
+internal readonly record struct TweenSnapshot(
     TweenId Id,
     TweenPlaybackState State,
     double Elapsed,

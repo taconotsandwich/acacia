@@ -3,7 +3,7 @@ namespace Acacia.Engine.Tweening;
 /// <summary>
 /// Initialization, manual advancement, callback dispatch, and session teardown.
 /// </summary>
-public static class TweenPlugin
+internal static class TweenPlugin
 {
     public const int DefaultCapacity = 4096;
 
