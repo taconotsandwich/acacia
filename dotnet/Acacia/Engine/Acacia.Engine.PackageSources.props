@@ -425,7 +425,7 @@
     <Compile Include="Zones/ZoneError.cs" />
     <Compile Include="Zones/ZoneErrorCode.cs" />
     <Compile Include="Zones/ZoneFieldAttribute.cs" />
-    <Compile Include="Zones/ZoneOverride.cs" />
+    <Compile Include="Zones/IZoneOverride.cs" />
     <Compile Include="Zones/ZoneOverrideAttribute.cs" />
     <Compile Include="Zones/ZoneResolveMode.cs" />
     <Compile Include="Zones/ZoneValue.cs" />

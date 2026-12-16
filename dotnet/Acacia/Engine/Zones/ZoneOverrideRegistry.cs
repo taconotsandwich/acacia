@@ -33,7 +33,7 @@ public static class ZoneOverrideRegistry
     }
 
     public static ZoneType<T> Register<T>()
-        where T : struct, ZoneOverride
+        where T : struct, IZoneOverride
     {
         if (_active != null)
             return _active.Register<T>();
@@ -43,7 +43,7 @@ public static class ZoneOverrideRegistry
     }
 
     internal static ZoneType<T> BindTyped<T>()
-        where T : struct, ZoneOverride
+        where T : struct, IZoneOverride
     {
         ulong handle = BindHandle(T.Schema.TypeName);
         return new ZoneType<T>(handle, value => value.EncodeFields(), block => (T)T.DecodeFields(block), T.Schema);

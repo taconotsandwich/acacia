@@ -34,7 +34,7 @@ internal sealed class ZoneRegistration : IDisposable
     }
 
     public unsafe ZoneType<T> Register<T>()
-        where T : struct, ZoneOverride
+        where T : struct, IZoneOverride
     {
         if (_handle == 0)
             throw new ZoneError(ZoneErrorCode.StaleHandle, "Registration has ended.");

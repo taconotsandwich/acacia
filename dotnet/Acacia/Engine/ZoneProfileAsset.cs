@@ -113,7 +113,7 @@ public sealed class ZoneProfileAsset : Asset, IDisposable
     }
 
     public T? Get<T>(ZoneType<T> type)
-        where T : struct, ZoneOverride
+        where T : struct, IZoneOverride
     {
         var block = GetBlock(type);
         return block == null ? null : type.Decode(block);
