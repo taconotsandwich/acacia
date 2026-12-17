@@ -1,0 +1,43 @@
+schema = 0
+
+[target]
+platform = "web"
+architecture = "wasm32"
+role = "client"
+texture_format = "original"
+max_texture_size = 4096
+
+[[records]]
+
+[records.action]
+source_inputs = []
+asset_dependencies = []
+
+[records.action.primary]
+asset_id = "a67e12cc-6873-4ea6-80f0-cbc17997aa54"
+source_key = "project://assets/worlds/main.acacia"
+content_sha256 = "ae1ce96f2141256ade1d5617869dc5de8ba39493ef59d5ea1056068281b36963"
+
+[records.action.settings]
+
+[records.action.target]
+platform = "web"
+architecture = "wasm32"
+role = "client"
+texture_format = "original"
+max_texture_size = 4096
+
+[records.action.importer]
+importer_id = "node"
+algorithm_version = "binary-node-descriptor-components"
+action_variant = "binary-node-descriptor-components"
+package_identity = "acacia-core"
+engine_identity = "0.1.0"
+
+[records.action.importer.implementation]
+kind = "built_in"
+
+[[records.outputs]]
+asset_id = "a67e12cc-6873-4ea6-80f0-cbc17997aa54"
+type_name = "acacia.node.nodeasset"
+object_sha256 = "d18c1082ce380f4a7ab11fafb3738a6d42819d3701ada9523ab74dd6c96349cb"

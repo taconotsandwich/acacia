@@ -1,0 +1,13 @@
+schema = 0
+registry_sha256 = "11903e6509de616f85534271d268014c961c3568b69cb2a2679ffaa1c1868a34"
+
+[[manifests]]
+target_key = "p3_web-a6_wasm32-rclient-foriginal-m4096"
+manifest_sha256 = "9bde40d7e50981b1faed6f6102eb13c64b21fc4002c5b151e6c814e64e2cb449"
+
+[manifests.target]
+platform = "web"
+architecture = "wasm32"
+role = "client"
+texture_format = "original"
+max_texture_size = 4096
