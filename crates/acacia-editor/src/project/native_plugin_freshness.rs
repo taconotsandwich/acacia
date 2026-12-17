@@ -112,7 +112,7 @@ pub fn native_plugin_build_state(project_dir: &Path) -> NativePluginBuildState {
             // timestamp can predate the sources of a successful rebuild.
             image_root(project_dir).join("current.json")
         } else {
-            acacia_dylib::dylib_output_path(&plugin.crate_dir, &plugin.library_name, "debug")
+            plugin.dylib_path()
         };
         let in_editor = manifest
             .native_plugins

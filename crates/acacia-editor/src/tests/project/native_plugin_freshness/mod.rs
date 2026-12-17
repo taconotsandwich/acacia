@@ -70,11 +70,9 @@ fn write_plugin_source(project: &Path, relative: &str, modified: SystemTime) {
 }
 
 fn write_plugin_artifact(project: &Path, modified: SystemTime) {
-    write_at(
-        &acacia_dylib::dylib_output_path(&plugin_dir(project), LIBRARY_NAME, "debug"),
-        "",
-        modified,
-    );
+    let manifest = ProjectManifest::load(project).expect("load fixture manifest");
+    let plugins = resolve_native_plugins(project, &manifest, None, &|| false).expect("resolve fixture plugin");
+    write_at(&plugins[0].dylib_path(), "", modified);
 }
 
 fn epoch(seconds: u64) -> SystemTime {

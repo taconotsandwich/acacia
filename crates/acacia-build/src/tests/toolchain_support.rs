@@ -61,6 +61,7 @@ pub(crate) fn plugin(root: &std::path::Path) -> acacia_project::native_plugins::
         library_name: "game".into(),
         crate_dir: root.join("../scripts"),
         workspace_root: root.join(".."),
+        target_directory: root.join("../target"),
         cargo_manifest: toml::from_str("[features]\nserver = []\n").unwrap(),
         links_script_api: false,
         features: Default::default(),

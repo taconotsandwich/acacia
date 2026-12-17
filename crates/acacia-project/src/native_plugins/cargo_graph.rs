@@ -5,6 +5,14 @@ use cargo_metadata::Metadata;
 
 use super::{NativePluginError, ResolvedNativePlugin};
 
+/// What `cargo metadata` and `cargo tree` say about a plugin crate.
+#[derive(Debug)]
+pub(super) struct PluginGraph {
+    pub scripts: bool,
+    pub workspace_root: Utf8PathBuf,
+    pub target_directory: Utf8PathBuf,
+}
+
 pub(super) fn resolve(
     project_dir: &std::path::Path,
     plugin: &ResolvedNativePlugin,
@@ -12,7 +20,24 @@ pub(super) fn resolve(
     server: bool,
     deadline: Option<std::time::Instant>,
     should_cancel: &(dyn Fn() -> bool + Send + Sync),
-) -> Result<(bool, Utf8PathBuf), NativePluginError> {
+) -> Result<PluginGraph, NativePluginError> {
+    resolve_with(project_dir, plugin, target, server, deadline, should_cancel, || {
+        metadata_command(project_dir, plugin)
+    })
+}
+
+/// [`resolve`] with the `cargo metadata` invocation given, built once the
+/// manifest path is known to be usable, so a test pins the environment Cargo
+/// reads the target directory from.
+fn resolve_with(
+    project_dir: &std::path::Path,
+    plugin: &ResolvedNativePlugin,
+    target: &str,
+    server: bool,
+    deadline: Option<std::time::Instant>,
+    should_cancel: &(dyn Fn() -> bool + Send + Sync),
+    metadata_command: impl FnOnce() -> Result<Command, NativePluginError>,
+) -> Result<PluginGraph, NativePluginError> {
     let error = |message: String| NativePluginError::ScriptDependencies {
         plugin: plugin.key.clone(),
         message,
@@ -35,8 +60,8 @@ pub(super) fn resolve(
     let expected_manifest = manifest
         .canonicalize()
         .unwrap_or_else(|_| manifest.as_std_path().to_path_buf());
-    let mut command = metadata_command(project_dir, plugin)?;
-    let metadata: Metadata = serde_json::from_slice(&run(&mut command)?)
+    let mut metadata_command = metadata_command()?;
+    let metadata: Metadata = serde_json::from_slice(&run(&mut metadata_command)?)
         .map_err(|failure| error(format!("invalid cargo metadata: {failure}")))?;
     let workspace = metadata.workspace_root.as_std_path();
     let project_workspace = crate::cargo_workspace::root(project_dir);
@@ -67,7 +92,11 @@ pub(super) fn resolve(
         return Err(error(format!("Cargo returned no tree for {}", package.name)));
     }
     let scripts = packages.any(|name| name == "acacia-script-rs");
-    Ok((scripts, metadata.workspace_root))
+    Ok(PluginGraph {
+        scripts,
+        workspace_root: metadata.workspace_root,
+        target_directory: metadata.target_directory,
+    })
 }
 
 #[cfg(test)]

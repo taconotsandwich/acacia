@@ -29,7 +29,7 @@ Package: none. Zone: tooling.
 |---|---|
 | `manifest` | `ProjectManifest` and its sections; `load_persistence_settings`; project name and directory validation; `src/manifest/build_config.rs` holds `[build.host]` (`HostProfileSelectError`), `[build.release]`, `[build.features]`; `src/manifest/native_build.rs` holds `[build.native.<id>]` |
 | `scaffold` | `create_project` and `create_project_with_packages`; `src/scaffold/sample_templates.rs` reads the samples catalog, which gives each sample its label, description, icon name and order (`TemplatePreset`); `dotnet_project` writes `Sdk="Acacia.Sdk"` csproj, sln and `global.json` (pinning `.NET` SDK and `Acacia.Sdk`); `rust_project` anchors plugin path dependencies |
-| `native_plugins` | `resolve_native_plugins`, `prebuilt_native_plugins`, `NativePluginError`; `cargo_graph` asks `cargo metadata` whether a crate links `acacia-script-rs` |
+| `native_plugins` | `resolve_native_plugins`, `prebuilt_native_plugins`, `NativePluginError`; `cargo_graph` asks `cargo metadata` for a crate's workspace root and target directory and `cargo tree` whether it links `acacia-script-rs` |
 | `native_plugins::play_image` | `ProjectImageBuild`, `ProjectImageBuildOptions`, `ProjectTestImage`, `ProjectPlayImage`, `PlayImageError`, `PlayImageBuildError`; `benchmarks` (`PlayImageBenchmarkError`) with `benchmarks` |
 | `native_plugins::editor_image`, `native_plugins::editor_native` | The Rust editor plugin image (`EditorImageError`); the plugins opted in to the editor process (`EditorNativeImageError`) |
 | `engine_source`, `shared_build`, `host_artifact`, `runtime_build` (in `native_plugins`) | `EngineSource` pinning (`EngineSourceError`); `SharedBuildDir`; `prepare_host_importer_artifacts`; `build_runtime_plugins` |
@@ -52,8 +52,12 @@ Package: none. Zone: tooling.
   `off`; whether an import clears a stale cache entry and imports its
   source again.
 - `ResolvedNativePlugin`: a `[native_plugins]` crate with its Cargo
-  manifest and features; `links_script_api` says whether Play links it
-  statically into the Play image instead of loading it as a library.
+  manifest, features and `target_directory`, where Cargo writes its
+  output (workspace, `CARGO_TARGET_DIR` and `build.target-dir` apply).
+  `dylib_path` is the one rule for its dev-profile library, shared by
+  `build_runtime_plugins`, Play and the freshness check.
+  `links_script_api` says whether Play links it statically into the Play
+  image instead of loading it as a library.
 - `EngineSource`: the engine checkout a project's scripts build against
   and its `EngineBuildIdentity`.
 - `ProjectImageBuild`: one Play or inspection image build, holding the

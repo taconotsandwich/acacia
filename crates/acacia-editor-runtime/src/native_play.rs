@@ -1,15 +1,10 @@
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use acacia_app::App;
 use acacia_editor_play::PlayError;
 use acacia_project::native_plugins::{PrebuiltNativePlugin, ResolvedNativePlugin};
 use acacia_runtime::NativeScriptHost;
 use acacia_script_host::{registry::NativeDataRegistry, registry::NativeScriptRegistry};
-
-/// The dev dylib a resolved plugin's compiled artifact lives at.
-pub(super) fn dylib_path(plugin: &ResolvedNativePlugin) -> PathBuf {
-    acacia_dylib::dylib_output_path(&plugin.crate_dir, &plugin.library_name, "debug")
-}
 
 /// Load native extensions, then register the Rust scripts linked into this image.
 /// A crate with the script API is linked into this image, so its C exports are too.
@@ -36,7 +31,7 @@ pub(super) fn load_and_wire(
         // but the artifact on disk is named after the crate's `[lib].name` -
         // which only defaults to the dash-replaced package name.
         let name = &plugin.package_name;
-        let dylib = dylib_path(plugin);
+        let dylib = plugin.dylib_path();
         if !dylib.exists() {
             // Typed, not phrased: the editor shell answers this one refusal by
             // offering to build the plugin, and it matches the variant.

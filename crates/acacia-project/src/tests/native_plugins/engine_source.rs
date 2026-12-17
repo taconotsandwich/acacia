@@ -38,6 +38,7 @@ fn plugin(root: &Path, rest: &str) -> ResolvedNativePlugin {
         library_name: "game".into(),
         crate_dir: root.canonicalize().unwrap(),
         workspace_root: root.canonicalize().unwrap(),
+        target_directory: root.canonicalize().unwrap().join("target"),
         cargo_manifest,
         links_script_api: true,
         features: Default::default(),

@@ -1,10 +1,7 @@
 use super::*;
 use acacia_process_supervisor::ProcessRunErrorKind;
 use std::{
-    sync::{
-        Arc,
-        atomic::{AtomicBool, Ordering},
-    },
+    sync::{Arc, atomic::AtomicBool},
     time::{Duration, Instant},
 };
 
@@ -21,40 +18,6 @@ fn canceled_dependency_inspection_does_not_start_a_tool() {
     assert_eq!(failure.kind, ProcessRunErrorKind::Canceled);
     assert!(failure.cleanup_complete);
     assert!(!marker.exists());
-}
-
-#[test]
-fn in_progress_metadata_cancellation_preserves_primary_process_failure() {
-    let directory = tempfile::tempdir().unwrap();
-    let mut context = build_context(directory.path());
-    let canceled = Arc::new(AtomicBool::new(false));
-    context.process_cancellation = Some(Arc::clone(&canceled));
-    context.process_deadline = Some(Instant::now() + Duration::from_secs(10));
-    let marker = directory.path().join("metadata-started");
-    let signal = marker.clone();
-    let cancel = std::thread::spawn(move || {
-        let deadline = Instant::now() + Duration::from_secs(5);
-        while !signal.exists() && Instant::now() < deadline {
-            std::thread::sleep(Duration::from_millis(5));
-        }
-        canceled.store(true, Ordering::Release);
-    });
-    let mut command = Command::new("sh");
-    command.env("ACACIA_GRAPH_MARKER", &marker).args([
-        "-c",
-        "printf partial-metadata; touch \"$ACACIA_GRAPH_MARKER\"; sleep 30",
-    ]);
-    let failure =
-        plugin_target_directory_from_command(&context, cargo_path(directory.path()).unwrap(), "fixture", &mut command)
-            .unwrap_err();
-    cancel.join().unwrap();
-    assert!(marker.exists(), "metadata tool never started: {failure}");
-    let BuildError::Process(failure) = failure else {
-        panic!("metadata parsing replaced process cancellation");
-    };
-    assert_eq!(failure.kind, ProcessRunErrorKind::Canceled);
-    assert!(failure.cleanup_complete);
-    assert_eq!(failure.stdout, b"partial-metadata");
 }
 
 #[test]

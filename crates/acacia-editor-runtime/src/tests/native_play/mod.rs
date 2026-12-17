@@ -1,4 +1,5 @@
 use super::*;
+use std::path::PathBuf;
 
 /// The refusal an unbuilt native plugin produces is a cross-crate contract: the
 /// editor shell answers it by offering to build the plugin instead of showing a
@@ -17,6 +18,7 @@ fn an_unbuilt_plugin_is_refused_by_variant_naming_the_plugin_dylib_and_crate() {
         library_name: "ghost".to_owned(),
         crate_dir: PathBuf::from("/nonexistent/plugins/ghost"),
         workspace_root: PathBuf::from("/nonexistent/plugins/ghost"),
+        target_directory: PathBuf::from("/nonexistent/plugins/ghost/target"),
         cargo_manifest: toml::Value::Table(toml::Table::new()),
     };
 
@@ -32,7 +34,7 @@ fn an_unbuilt_plugin_is_refused_by_variant_naming_the_plugin_dylib_and_crate() {
             assert_eq!(refused, plugin.package_name, "the refusal must name the plugin package");
             assert_eq!(
                 dylib,
-                dylib_path(&plugin),
+                plugin.dylib_path(),
                 "the refusal must name the path that was missing"
             );
             assert_eq!(

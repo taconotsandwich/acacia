@@ -279,14 +279,8 @@ fn runtime_plugin_build_writes_the_dylib_play_mode_loads() {
     let artifacts = build_runtime_plugins(project.path(), &manifest, &|| false).unwrap();
 
     assert_eq!(artifacts.len(), 1);
-    assert_eq!(
-        artifacts[0],
-        acacia_dylib::dylib_output_path(
-            &std::fs::canonicalize(project.path().join("plugins/sample")).unwrap(),
-            "sample_runtime",
-            "debug",
-        )
-    );
+    let plugins = resolve_native_plugins(project.path(), &manifest, None, &|| false).unwrap();
+    assert_eq!(artifacts[0], plugins[0].dylib_path());
     assert!(artifacts[0].is_file());
 }
 

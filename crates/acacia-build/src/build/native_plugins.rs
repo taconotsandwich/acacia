@@ -179,8 +179,7 @@ pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), Bu
             .into());
         }
 
-        let target_directory =
-            super::cargo_graph::plugin_target_directory(ctx, &plugin, &target_triple, ctx.is_server())?;
+        let target_directory = super::cargo_graph::cargo_path(&plugin.target_directory)?;
         let artifact_lock = acquire_native_plugin_build_lock(
             target_directory.as_std_path(),
             &target_triple,
@@ -204,7 +203,7 @@ pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), Bu
         }
 
         let src = native_plugin_dylib_output_path(
-            &target_directory,
+            target_directory,
             library_name,
             ctx.target,
             &target_triple,

@@ -28,7 +28,6 @@ acacia-core = { path = "../acacia-core" }
 acacia-value = { path = "../acacia-value" }
 acacia-engine-packages = { path = "../acacia-engine-packages" }
 acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
-acacia-dylib = { path = "../acacia-dylib", default-features = false, features = ["std"] }
 acacia-editor-play = { path = "../acacia-editor-play" }
 acacia-editor-protocol = { path = "../acacia-editor-protocol" }
 acacia-inspection = { path = "../acacia-inspection", features = ["profiler", "remote"] }
@@ -65,6 +64,7 @@ xxhash-rust.workspace = true
 libc = "=0.2.191"
 
 [dev-dependencies]
+acacia-dylib = { path = "../acacia-dylib", default-features = false, features = ["std"] }
 acacia-engine-identity = { path = "../acacia-engine-identity" }
 acacia-editor-manifest = { path = "../acacia-editor-manifest", default-features = false }
 acacia-editor-test-support = { path = "../acacia-editor-test-support" }

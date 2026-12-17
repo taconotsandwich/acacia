@@ -66,7 +66,7 @@ pub fn build_runtime_plugins(
             });
         }
 
-        let artifact = acacia_dylib::dylib_output_path(&plugin.crate_dir, &plugin.library_name, "debug");
+        let artifact = plugin.dylib_path();
         if !artifact.is_file() {
             return Err(NativePluginError::MissingArtifact {
                 plugin: plugin.key,
@@ -179,18 +179,15 @@ fn play_image_failure(error: super::play_image::PlayImageBuildError) -> NativePl
 fn plugin_command(project_dir: &Path, plugin: &super::ResolvedNativePlugin) -> Result<Command, NativePluginError> {
     let cargo = std::env::var_os("CARGO").unwrap_or_else(|| OsString::from("cargo"));
     let mut command = Command::new(cargo);
-    // The target directory is pinned rather than left to cargo's default:
-    // an inherited `CARGO_TARGET_DIR`, or a `build.target-dir` in a cargo
-    // config above the crate, would otherwise divert the library away from
-    // the one path the play backend looks in, and play would keep reporting
-    // an unbuilt plugin after a successful build. An inherited
-    // `CARGO_BUILD_TARGET` diverts it exactly the same way - it moves the
-    // output under a target triple - so the host build documented above is
+    // The target directory is the one `ResolvedNativePlugin::dylib_path`
+    // reads, so it is pinned to the resolved directory. An inherited
+    // `CARGO_BUILD_TARGET` diverts the library exactly the other way - it moves
+    // the output under a target triple - so the host build documented above is
     // restored by clearing it rather than by passing `--target`.
     command
         .arg("build")
         .arg("--target-dir")
-        .arg(plugin.crate_dir.join("target"))
+        .arg(&plugin.target_directory)
         .env_remove("CARGO_BUILD_TARGET")
         .current_dir(&plugin.crate_dir);
     // Play mode runs the client half of a project, so the plugin must be

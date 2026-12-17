@@ -317,7 +317,7 @@ fn native_plugin_dylib_path_uses_library_name() {
 #[test]
 fn enter_loads_built_native_plugin_and_replays() {
     let project = tempfile::tempdir().unwrap();
-    let fixture_dir = build_dylib_fixture(project.path(), "test-plugin");
+    let (fixture_dir, built_dylib) = build_dylib_fixture(project.path(), "test-plugin");
     write_test_manifest(
         project.path(),
         &[],
@@ -326,6 +326,7 @@ fn enter_loads_built_native_plugin_and_replays() {
             fixture_dir.to_str().unwrap()
         ),
     );
+    stage_fixture_dylib(project.path(), &built_dylib);
 
     let mut backend = RuntimePlayBackend::new(&[]);
     let result = backend

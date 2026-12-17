@@ -548,6 +548,7 @@ fn test_feature_selection_respects_each_plugin_and_shipping_build() {
         library_name: "authored".into(),
         crate_dir: PathBuf::from("/authored/scripts"),
         workspace_root: PathBuf::from("/authored"),
+        target_directory: PathBuf::from("/authored/target"),
         cargo_manifest: toml::from_str("[features]\nserver = []\nacacia-tests = []\n").unwrap(),
         links_script_api: true,
         features: Default::default(),
@@ -621,6 +622,7 @@ fn an_optional_test_crate_is_linked_only_into_explicit_test_images() {
         library_name: "authored_tests".into(),
         crate_dir: PathBuf::from("/authored/tests"),
         workspace_root: PathBuf::from("/authored"),
+        target_directory: PathBuf::from("/authored/target"),
         cargo_manifest: toml::from_str(
             "[features]\nacacia-tests = [\"dep:acacia-test\"]\n[dependencies]\nacacia-test = { version = \"0.1\", optional = true }\n",
         ).unwrap(),

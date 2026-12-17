@@ -41,6 +41,9 @@ pub struct ResolvedNativePlugin {
     pub library_name: String,
     pub crate_dir: PathBuf,
     pub workspace_root: PathBuf,
+    /// Where Cargo writes this crate's build output: the workspace target
+    /// directory, as `CARGO_TARGET_DIR` and `build.target-dir` set it.
+    pub target_directory: PathBuf,
     pub cargo_manifest: toml::Value,
     /// Whether `acacia-script-rs` is in this crate's resolved graph. That makes
     /// Play link the crate statically, and says nothing else: the crate may
@@ -50,6 +53,14 @@ pub struct ResolvedNativePlugin {
 }
 
 impl ResolvedNativePlugin {
+    /// The dev-profile dynamic library `cargo build` leaves for this plugin.
+    /// Every lookup and every check of the built library goes through here.
+    pub fn dylib_path(&self) -> PathBuf {
+        self.target_directory
+            .join("debug")
+            .join(acacia_dylib::dylib_filename(&self.library_name))
+    }
+
     pub fn configure_build(&self, command: &mut Command, server: bool) {
         configure_native_plugin_build(command, &self.cargo_manifest, &self.features, server);
     }
@@ -285,10 +296,10 @@ pub fn resolve_native_plugins_for_target(
     let project_dir = resolve_project_dir(project_dir)?;
     let mut plugins = resolve_native_plugins_at(&project_dir, manifest, |_| true)?;
     for plugin in &mut plugins {
-        let (scripts, workspace_root) =
-            cargo_graph::resolve(&project_dir, plugin, target, server, deadline, should_cancel)?;
-        plugin.links_script_api = scripts;
-        plugin.workspace_root = workspace_root.into_std_path_buf();
+        let graph = cargo_graph::resolve(&project_dir, plugin, target, server, deadline, should_cancel)?;
+        plugin.links_script_api = graph.scripts;
+        plugin.workspace_root = graph.workspace_root.into_std_path_buf();
+        plugin.target_directory = graph.target_directory.into_std_path_buf();
     }
     Ok(plugins)
 }
@@ -379,6 +390,7 @@ fn resolve_native_plugins_at(
                 package_name,
                 library_name,
                 workspace_root: crate_dir.clone(),
+                target_directory: crate_dir.join("target"),
                 crate_dir,
                 cargo_manifest,
                 links_script_api: false,

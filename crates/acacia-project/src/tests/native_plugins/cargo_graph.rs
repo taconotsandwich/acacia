@@ -1,5 +1,5 @@
 use crate::manifest::ProjectManifest;
-use crate::native_plugins::{NativePluginError, resolve_native_plugins_for_target};
+use crate::native_plugins::{NativePluginError, resolve_native_plugins_at, resolve_native_plugins_for_target};
 
 #[cfg(unix)]
 #[path = "cargo_graph/cancellation.rs"]
@@ -59,6 +59,7 @@ fn non_utf8_cargo_manifests_are_rejected_without_running_cargo() {
         package_name: "gameplay".to_owned(),
         library_name: "gameplay".to_owned(),
         workspace_root: crate_dir.clone(),
+        target_directory: crate_dir.join("target"),
         crate_dir,
         cargo_manifest: toml::Value::Table(Default::default()),
         links_script_api: false,
@@ -75,6 +76,150 @@ fn non_utf8_cargo_manifests_are_rejected_without_running_cargo() {
     .unwrap_err();
     assert!(matches!(error, NativePluginError::ScriptDependencies { message, .. }
         if message.contains("Cargo manifest path is not UTF-8")));
+}
+
+/// Resolve the plugin at `path`, asking Cargo for its metadata through a command
+/// the test configures: the process environment is never read, so each test
+/// states which of Cargo's target directory variables its Cargo sees.
+fn resolve_gameplay(
+    directory: &tempfile::TempDir,
+    path: &str,
+    configure: impl FnOnce(&mut std::process::Command),
+) -> crate::native_plugins::ResolvedNativePlugin {
+    let manifest = ProjectManifest::from_toml(&format!(
+        "[project]\nname = \"graph-test\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n\
+         [native_plugins]\ngame = {{ path = \"{path}\", importers = false }}\n"
+    ))
+    .unwrap();
+    let mut plugin = resolve_native_plugins_at(directory.path(), &manifest, |_| true)
+        .unwrap()
+        .remove(0);
+    let mut command = super::metadata_command(directory.path(), &plugin).unwrap();
+    command
+        .env_remove("CARGO_TARGET_DIR")
+        .env_remove("CARGO_BUILD_TARGET_DIR");
+    configure(&mut command);
+    let graph = super::resolve_with(
+        directory.path(),
+        &plugin,
+        "x86_64-unknown-linux-gnu",
+        false,
+        None,
+        &|| false,
+        || Ok(command),
+    )
+    .unwrap();
+    plugin.target_directory = graph.target_directory.into_std_path_buf();
+    plugin
+}
+
+fn debug_dylib(target_directory: &std::path::Path) -> std::path::PathBuf {
+    target_directory
+        .join("debug")
+        .join(acacia_dylib::dylib_filename("gameplay"))
+}
+
+#[test]
+fn a_workspace_member_plugin_builds_into_the_workspace_target_directory() {
+    let directory = workspace("");
+    let root = directory.path().canonicalize().unwrap();
+    let plugin = resolve_gameplay(&directory, "plugin", |_| {});
+    assert_eq!(plugin.target_directory, root.join("target"));
+    assert_eq!(plugin.dylib_path(), debug_dylib(&root.join("target")));
+}
+
+#[test]
+fn a_standalone_plugin_builds_into_its_own_target_directory() {
+    let directory = tempfile::tempdir().unwrap();
+    std::fs::create_dir_all(directory.path().join("src")).unwrap();
+    std::fs::write(directory.path().join("src/lib.rs"), "").unwrap();
+    std::fs::write(
+        directory.path().join("Cargo.toml"),
+        "[workspace]\n\n[package]\nname = \"gameplay\"\nversion = \"0.0.0\"\nedition = \"2021\"\n",
+    )
+    .unwrap();
+    let root = directory.path().canonicalize().unwrap();
+    let plugin = resolve_gameplay(&directory, ".", |_| {});
+    assert_eq!(plugin.target_directory, root.join("target"));
+    assert_eq!(plugin.dylib_path(), debug_dylib(&root.join("target")));
+}
+
+#[test]
+fn a_configured_target_directory_holds_the_plugin_dylib() {
+    let directory = workspace("");
+    std::fs::create_dir_all(directory.path().join(".cargo")).unwrap();
+    std::fs::write(
+        directory.path().join(".cargo/config.toml"),
+        "[build]\ntarget-dir = \"out/artifacts\"\n",
+    )
+    .unwrap();
+    let root = directory.path().canonicalize().unwrap();
+    let plugin = resolve_gameplay(&directory, "plugin", |_| {});
+    assert_eq!(plugin.target_directory, root.join("out/artifacts"));
+    assert_eq!(plugin.dylib_path(), debug_dylib(&root.join("out/artifacts")));
+}
+
+#[test]
+fn the_target_directory_variable_overrides_the_configured_one() {
+    let directory = workspace("");
+    std::fs::create_dir_all(directory.path().join(".cargo")).unwrap();
+    std::fs::write(
+        directory.path().join(".cargo/config.toml"),
+        "[build]\ntarget-dir = \"out/artifacts\"\n",
+    )
+    .unwrap();
+    let elsewhere = tempfile::tempdir().unwrap();
+    let plugin = resolve_gameplay(&directory, "plugin", |command| {
+        command.env("CARGO_TARGET_DIR", elsewhere.path());
+    });
+    let expected = elsewhere.path().canonicalize().unwrap();
+    assert_eq!(plugin.target_directory.canonicalize().unwrap(), expected);
+    assert_eq!(
+        plugin.dylib_path().parent().unwrap().parent().unwrap(),
+        plugin.target_directory
+    );
+}
+
+/// Cargo writes the library where `dylib_path` says, for each way of moving the
+/// target directory.
+#[test]
+fn the_resolved_dylib_path_is_where_cargo_builds_the_library() {
+    let cargo = std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
+    for layout in ["workspace", "config", "variable"] {
+        let directory = workspace("[lib]\ncrate-type = [\"cdylib\"]\n");
+        let variable = tempfile::tempdir().unwrap();
+        if layout == "config" {
+            std::fs::create_dir_all(directory.path().join(".cargo")).unwrap();
+            std::fs::write(
+                directory.path().join(".cargo/config.toml"),
+                "[build]\ntarget-dir = \"設定 output\"\n",
+            )
+            .unwrap();
+        }
+        let configure = |command: &mut std::process::Command| {
+            command.env_remove("CARGO_TARGET_DIR");
+            if layout == "variable" {
+                command.env("CARGO_TARGET_DIR", variable.path());
+            }
+        };
+        let plugin = resolve_gameplay(&directory, "plugin", configure);
+        let mut build = std::process::Command::new(&cargo);
+        build
+            .args(["build", "--offline"])
+            .current_dir(directory.path().join("plugin"));
+        configure(&mut build);
+        let output = build.output().unwrap();
+        assert!(
+            output.status.success(),
+            "{layout}: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        assert!(
+            plugin.dylib_path().is_file(),
+            "{layout}: {}",
+            plugin.dylib_path().display()
+        );
+    }
 }
 
 #[test]

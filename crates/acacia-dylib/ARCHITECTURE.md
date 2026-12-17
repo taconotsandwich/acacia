@@ -32,8 +32,8 @@ Package: `acacia-core`. Zone: runtime.
 | `native_importer` | The native importer manifest and response ABI, `LoadedNativeImporter` |
 | `watcher` | `LibWatcher` and `WatchEvent`: library file changes for hot reload |
 
-`src/lib.rs` holds `export_plugin!`, `dylib_filename`,
-`dylib_output_path` and `is_engine_import_name`.
+`src/lib.rs` holds `export_plugin!`, `dylib_filename` and
+`is_engine_import_name`.
 
 ## Key types
 
