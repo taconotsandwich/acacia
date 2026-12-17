@@ -1,11 +1,11 @@
 use std::collections::{HashMap, HashSet};
 
 use acacia_core::{AssetId, PackCompression};
+use acacia_import::{AuthoringComponents, authoring_components};
 use acacia_loader::catalog::{CatalogEntry, GroupDescriptor, GroupId};
 use acacia_loader::{BinaryCatalog, Catalog};
 use acacia_project::manifest::BuildReleaseSection;
 
-use super::authoring_registry::{AuthoringComponents, authoring_components};
 use super::content_group_assets::{ImportOutputIndex, editor_only_asset_ids, validate_ui_payload};
 use super::content_group_format::{GroupAsset, STORED_GROUP_SUFFIX, StagedGroup, write_staged_group};
 use super::zone_validation::{
@@ -22,8 +22,8 @@ mod input_validation;
 const CATALOG_STAGING_SCHEMA: u32 = 0;
 
 /// Catalog type name the node importer stamps on imported `.acacia` outputs.
-/// Their staged bytes are canonicalized before grouping; every other type
-/// passes through untouched (mirrors `shader_validation::SHADER_TYPE_NAME`).
+/// Their staged bytes are validated before grouping; every other type passes
+/// through untouched (mirrors `shader_validation::SHADER_TYPE_NAME`).
 const NODE_TYPE_NAME: &str = "acacia.node.nodeasset";
 
 pub(super) fn parse_compression(
@@ -90,8 +90,8 @@ pub(super) fn step_pack_content_groups(ctx: &BuildContext) -> Result<(), BuildEr
     let default_compression = default_compression_for(ctx.profile, &ctx.manifest.build.release);
     let zstd_level = zstd_level_for(ctx.profile);
 
-    // Assembled once: imported node bytes are rewritten from name-form to
-    // descriptor-id component keys as they stage into a group.
+    // Assembled once: imported node bytes are checked against the project's
+    // engine packages and the runtime decoders as they stage into a group.
     let components = authoring_components();
     let zone_registry = build_zone_registry(ctx)?;
 
@@ -292,14 +292,12 @@ fn ensure_dependencies_are_packed(entries: &[CatalogEntry], target_cache_key: &s
     Ok(())
 }
 
-/// Canonicalize an imported node's staged bytes before it enters a content
-/// group. Imported `.acacia` outputs ship verbatim, preserving the name-form
-/// component keys the node importer writes, but players decode ids only. The
-/// bytes are rewritten to the stable descriptor-id form here — failing the
-/// build with the asset path on an unknown component or one whose owning
-/// engine package the project disabled — while the import cache is untouched.
-/// Every non-node type, and an already-canonical node, passes through
-/// unchanged. Mirrors `pack_node_file`'s canonicalize-then-validate order.
+/// Validate an imported node's staged bytes before they enter a content group.
+/// The node importer already wrote every component in the descriptor-id form
+/// players decode, so the bytes ship verbatim. The build still fails with the
+/// asset path on a component whose owning engine package the project disabled,
+/// or one the runtime would refuse to decode (a name-form key among them).
+/// Every non-node type passes through unchecked.
 fn staged_node_data(
     components: &AuthoringComponents,
     ctx: &BuildContext,
@@ -315,16 +313,8 @@ fn staged_node_data(
             asset_path: asset_path.to_owned(),
             source,
         })?;
-    let (canonical, issues) = acacia_node::canonicalize_node_components(&node_file, &components.registry);
-    if !issues.is_empty() {
-        return Err(ContentGroupBuildError::CanonicalizeImportedNode {
-            asset_path: asset_path.to_owned(),
-            issues,
-        }
-        .into());
-    }
     let package_issues =
-        components.validate_enabled_packages(&canonical, |package| ctx.engine_packages.contains(package));
+        components.validate_enabled_packages(&node_file, |package| ctx.engine_packages.contains(package));
     if !package_issues.is_empty() {
         return Err(ContentGroupBuildError::UnpackableImportedNode {
             asset_path: asset_path.to_owned(),
@@ -333,7 +323,7 @@ fn staged_node_data(
         .into());
     }
     let decode_issues =
-        super::node_validation::validate_canonical_components(components, &canonical, Some(&ctx.project_dir));
+        super::node_validation::validate_canonical_components(components, &node_file, Some(&ctx.project_dir));
     if !decode_issues.is_empty() {
         return Err(ContentGroupBuildError::InvalidImportedNodeComponents {
             asset_path: asset_path.to_owned(),
@@ -341,13 +331,7 @@ fn staged_node_data(
         }
         .into());
     }
-    acacia_node::binary::write::write_binary(&canonical).map_err(|source| {
-        ContentGroupBuildError::PackImportedNode {
-            asset_path: asset_path.to_owned(),
-            source,
-        }
-        .into()
-    })
+    Ok(data)
 }
 
 #[derive(serde::Serialize, serde::Deserialize)]

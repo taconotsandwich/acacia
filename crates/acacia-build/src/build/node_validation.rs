@@ -12,6 +12,7 @@ use std::path::Path;
 
 use acacia_app::{App, SettingsProvider, TagSettings};
 use acacia_core::Entity;
+use acacia_import::{AuthoringComponents, authoring_components};
 use acacia_node::file::{DecodedComponentPayload, decode_component_fields, try_decode_component_payload};
 use acacia_node::{
     COMPONENT_ENABLED_FIELD, COMPONENT_METADATA_TABLE, NodeComponentDescriptor, NodeComponentRegistry, NodeData,
@@ -20,7 +21,7 @@ use acacia_node::{
 use uuid::Uuid;
 
 use super::BuildError;
-use super::authoring_registry::{AuthoringComponents, authoring_components, register_authoring_ecs_components};
+use super::authoring_registry::register_authoring_ecs_components;
 
 /// Reusable validator that checks node-file components through the same
 /// registry and deserializers the runtime uses.
@@ -89,7 +90,7 @@ pub(super) fn validate_authored_node_file(
     project_root: Option<&Path>,
     enabled_packages: Option<&[String]>,
 ) -> Vec<String> {
-    let (canonical, mut issues) = acacia_node::canonicalize_node_components(node_file, &authoring.registry);
+    let (canonical, mut issues) = acacia_node::canonicalize_node_components(node_file, authoring.registry());
     if let Some(enabled) = enabled_packages {
         issues.extend(
             authoring.validate_enabled_packages(&canonical, |package| enabled.iter().any(|entry| entry == package)),
@@ -132,7 +133,7 @@ pub(super) fn validate_canonical_components(
             continue;
         };
         for (component_key, value) in &node.components {
-            if let Err(error) = decode_canonical_component(&mut app, &authoring.registry, entity, component_key, value)
+            if let Err(error) = decode_canonical_component(&mut app, authoring.registry(), entity, component_key, value)
             {
                 issues.push(format!("node '{}': {error}", node.name));
             }

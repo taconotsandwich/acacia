@@ -89,7 +89,7 @@ test-graph = [
     "dep:acacia-shader",
     "acacia-shader/graph-authoring",
 ]
-test-terrain3d = ["acacia-terrain3d", "dep:acacia-terrain"]
+test-terrain3d = ["acacia-terrain3d", "dep:acacia-terrain", "acacia-terrain/terrain3d"]
 test-ui = ["acacia-ui", "dep:acacia-ui-core"]
 acacia-core = []
 acacia-input = ["acacia-core"]
@@ -99,21 +99,25 @@ acacia-animation3d = [
     "acacia-gltf?/animation",
     "acacia-fbx?/animation",
     "acacia-graph-import?/animation3d",
+    "dep:acacia-animation3d",
 ]
 acacia-audio = [
     "acacia-core",
     "dep:acacia-audio-import",
     "acacia-graph-import?/audio",
+    "dep:acacia-audio",
 ]
 acacia-ui = [
     "acacia-input",
     "acacia-window",
     "dep:acacia-ui-import",
     "acacia-rendering-import?/ui",
+    "dep:acacia-ui",
 ]
 acacia-graph = [
     "acacia-ui",
     "dep:acacia-graph-import",
+    "dep:acacia-graph-view-ui",
 ]
 acacia-video = [
     "acacia-ui",
@@ -123,14 +127,17 @@ acacia-video = [
 acacia-physics2d = [
     "acacia-core",
     "acacia-physics",
+    "dep:acacia-physics2d",
 ]
 acacia-physics3d = [
     "acacia-core",
     "acacia-physics",
+    "dep:acacia-physics3d",
 ]
 acacia-cloth = [
     "acacia-rendering3d",
     "acacia-physics3d",
+    "dep:acacia-cloth",
 ]
 acacia-timeline = [
     "acacia-animation3d",
@@ -141,14 +148,26 @@ acacia-cameras = [
     "acacia-core",
     "acacia-tweening",
 ]
-acacia-navigation2d = ["acacia-navigation"]
-acacia-navigation3d = ["acacia-navigation"]
+acacia-navigation2d = [
+    "acacia-navigation",
+    "dep:acacia-navigation2d",
+]
+acacia-navigation3d = [
+    "acacia-navigation",
+    "dep:acacia-navigation3d",
+]
 acacia-behavior = [
     "acacia-core",
     "acacia-graph-import?/behavior",
 ]
-acacia-particles2d = ["acacia-rendering2d"]
-acacia-particles3d = ["acacia-rendering3d"]
+acacia-particles2d = [
+    "acacia-rendering2d",
+    "dep:acacia-particles2d",
+]
+acacia-particles3d = [
+    "acacia-rendering3d",
+    "dep:acacia-particles3d",
+]
 acacia-collections = ["acacia-core"]
 acacia-window = ["acacia-rendering"]
 acacia-import-gltf = [
@@ -171,6 +190,8 @@ scripting-rs = ["acacia-core"]
 acacia-tilemap = [
     "acacia-rendering2d",
     "dep:acacia-tilemap2d-import",
+    "dep:acacia-tilemap",
+    "acacia-tilemap/tilemap2d",
 ]
 acacia-compute = ["acacia-rendering"]
 acacia-post = ["acacia-rendering"]
@@ -183,16 +204,24 @@ acacia-rendering2d = [
     "acacia-rendering",
     "dep:acacia-rendering2d-import",
     "acacia-rendering-import/acacia-rendering2d",
+    "dep:acacia-render2d",
 ]
 acacia-rendering3d = [
     "acacia-rendering",
     "acacia-post",
     "dep:acacia-rendering3d-import",
+    "dep:acacia-render3d",
+    "dep:acacia-light3d",
 ]
-acacia-lighting2d = ["acacia-rendering2d"]
+acacia-lighting2d = [
+    "acacia-rendering2d",
+    "dep:acacia-light2d",
+]
 acacia-terrain3d = [
     "acacia-rendering3d",
     "dep:acacia-terrain3d-import",
+    "dep:acacia-terrain",
+    "acacia-terrain/terrain3d",
 ]
 acacia-tweening = ["acacia-core"]
 acacia-networking = ["acacia-core"]
@@ -200,13 +229,26 @@ acacia-persistence = ["acacia-core"]
 acacia-animation2d = [
     "acacia-rendering2d",
     "dep:acacia-animation2d-import",
+    "dep:acacia-animation2d",
 ]
-acacia-environment3d = ["acacia-rendering3d"]
-acacia-water = ["acacia-rendering3d"]
-acacia-terrain2d = ["acacia-rendering2d"]
+acacia-environment3d = [
+    "acacia-rendering3d",
+    "dep:acacia-environment",
+]
+acacia-water = [
+    "acacia-rendering3d",
+    "dep:acacia-water",
+]
+acacia-terrain2d = [
+    "acacia-rendering2d",
+    "dep:acacia-terrain",
+    "acacia-terrain/terrain2d",
+]
 acacia-tilemap3d = [
     "acacia-rendering3d",
     "dep:acacia-tilemap3d-import",
+    "dep:acacia-tilemap",
+    "acacia-tilemap?/tilemap3d",
 ]
 acacia-navigation = ["acacia-core"]
 acacia-physics = ["acacia-core"]
@@ -249,12 +291,36 @@ acacia-project = { path = "../acacia-project" }
 acacia-rendering-shader-aot = { path = "../acacia-rendering-shader-aot", optional = true }
 acacia-shader = { path = "../acacia-shader", optional = true }
 acacia-shader-aot = { path = "../acacia-shader-aot", optional = true }
-acacia-terrain = { path = "../acacia-terrain", default-features = false, features = ["terrain3d"], optional = true }
+acacia-terrain = { path = "../acacia-terrain", default-features = false, optional = true }
 acacia-ui-core = { path = "../acacia-ui-core", optional = true }
 acacia-animation2d-import = { path = "../acacia-animation2d-import", optional = true }
 acacia-rendering2d-import = { path = "../acacia-rendering2d-import", optional = true }
 acacia-tilemap2d-import = { path = "../acacia-tilemap2d-import", optional = true }
 acacia-tilemap3d-import = { path = "../acacia-tilemap3d-import", optional = true }
+# The node importer rewrites authored component names into the descriptor-id
+# form players decode, which needs each compiled engine package's descriptor
+# schema (see authoring_registry.rs). Each crate comes with its package's
+# feature; zones are registered for every game.
+acacia-api-desc = { path = "../acacia-api-desc" }
+acacia-zone = { path = "../acacia-zone", features = ["authoring"] }
+acacia-animation2d = { path = "../acacia-animation2d", features = ["authoring"], optional = true }
+acacia-audio = { path = "../acacia-audio", features = ["dimension-2d", "dimension-3d"], optional = true }
+acacia-cloth = { path = "../acacia-cloth", features = ["runtime"], optional = true }
+acacia-environment = { path = "../acacia-environment", features = ["runtime"], optional = true }
+acacia-graph-view-ui = { path = "../acacia-graph-view-ui", optional = true }
+acacia-light2d = { path = "../acacia-light2d", optional = true }
+acacia-light3d = { path = "../acacia-light3d", features = ["authoring"], optional = true }
+acacia-navigation2d = { path = "../acacia-navigation2d", optional = true }
+acacia-navigation3d = { path = "../acacia-navigation3d", optional = true }
+acacia-particles2d = { path = "../acacia-particles2d", default-features = false, optional = true }
+acacia-particles3d = { path = "../acacia-particles3d", default-features = false, optional = true }
+acacia-physics2d = { path = "../acacia-physics2d", optional = true }
+acacia-physics3d = { path = "../acacia-physics3d", optional = true }
+acacia-render2d = { path = "../acacia-render2d", default-features = false, features = ["render"], optional = true }
+acacia-render3d = { path = "../acacia-render3d", features = ["authoring"], optional = true }
+acacia-tilemap = { path = "../acacia-tilemap", default-features = false, optional = true }
+acacia-ui = { path = "../acacia-ui", features = ["authoring"], optional = true }
+acacia-water = { path = "../acacia-water", features = ["runtime"], optional = true }
 thiserror.workspace = true
 serde_json.workspace = true
 uuid.workspace = true

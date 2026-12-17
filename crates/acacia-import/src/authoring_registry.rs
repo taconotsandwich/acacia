@@ -1,0 +1,294 @@
+//! The authoring component registry: every compiled engine package's node
+//! component descriptors, assembled without booting a runtime app.
+//!
+//! Players decode only descriptor-id component keys, so authored component
+//! names are rewritten into that form before node data reaches any player: the
+//! node importer canonicalizes every `.acacia` source it packs, and the build
+//! tool checks authored worlds against the same registry. That rewrite needs
+//! every engine package's descriptor schema, so this module assembles them
+//! directly from each package crate's registration functions. A component
+//! missing here cannot be hand-authored in TOML; importing or packing a node
+//! that names it fails rather than producing a key no player can decode.
+//!
+//! Each engine package registers its descriptors when this crate is compiled
+//! with its feature. The registry is a superset of a project's packages, so a
+//! hand-authored component from a package the game disables canonicalizes
+//! cleanly and would only fail at player boot as an unknown descriptor id. To
+//! let a build fail instead, each registered descriptor is attributed to its
+//! owning engine package(s) while the registry is assembled;
+//! [`AuthoringComponents::validate_enabled_packages`] then checks canonical
+//! keys against the project's enabled packages.
+
+use std::collections::{HashMap, HashSet};
+
+use acacia_api_desc::DescriptorId;
+use acacia_node::{NodeComponentRegistry, NodeFile};
+
+/// The authoring component registry paired with each descriptor's owning
+/// engine package(s), so a build can reject components a game disables.
+pub struct AuthoringComponents {
+    registry: NodeComponentRegistry,
+    owners: HashMap<DescriptorId, &'static [&'static str]>,
+}
+
+const PACKAGES_2D: &[&str] = &["acacia-rendering2d", "acacia-physics2d", "acacia-navigation2d"];
+const PACKAGES_3D: &[&str] = &["acacia-rendering3d", "acacia-physics3d", "acacia-navigation3d"];
+
+/// Assemble the descriptors of every engine package this crate is compiled
+/// with, each attributed to its owning package(s).
+pub fn authoring_components() -> AuthoringComponents {
+    let mut seed_app = acacia_app::App::new();
+    acacia_node::ensure_node_runtime(&mut seed_app.world);
+    let mut registry = seed_app
+        .world
+        .remove_resource::<NodeComponentRegistry>()
+        .unwrap_or_default();
+    let mut owners: HashMap<DescriptorId, &'static [&'static str]> = HashMap::new();
+
+    // `ensure_node_runtime` registers the core node descriptors (`Disabled`,
+    // `RenderLayers`, `Tags`) and the dimension transform descriptors.
+    for descriptor in registry.descriptors() {
+        let packages: &'static [&'static str] = match descriptor.name {
+            "Transform2D" | "WorldTransform2D" => PACKAGES_2D,
+            "Transform3D" | "WorldTransform3D" => PACKAGES_3D,
+            _ => &["acacia-core"],
+        };
+        owners.insert(descriptor.descriptor.id, packages);
+    }
+
+    #[cfg(feature = "acacia-rendering3d")]
+    register_owned(&mut registry, &mut owners, &["acacia-rendering3d"], |registry| {
+        acacia_render3d::camera_serde::register_camera_descriptor(registry);
+        acacia_render3d::mesh_renderer_serde::register_mesh_renderer_descriptor(registry);
+        acacia_render3d::mesh_filter_serde::register_mesh_filter_descriptor(registry);
+        acacia_render3d::node_descriptors::register_skinned_mesh_renderer_descriptor(registry);
+        acacia_render3d::node_descriptors::register_billboard_renderer_descriptor(registry);
+        acacia_render3d::node_descriptors::register_decal_descriptor(registry);
+        let mut light_app = acacia_app::App::new();
+        light_app.world.insert_resource(std::mem::take(registry));
+        light_app.add_plugin(acacia_light3d::LightPlugin3D);
+        *registry = light_app
+            .world
+            .remove_resource::<NodeComponentRegistry>()
+            .unwrap_or_default();
+    });
+
+    #[cfg(feature = "acacia-rendering2d")]
+    register_owned(&mut registry, &mut owners, &["acacia-rendering2d"], |registry| {
+        acacia_render2d::camera2d_serde::register_camera_2d_descriptor(registry);
+        acacia_render2d::sprite_renderer_serde::register_sprite_renderer_descriptor(registry);
+        acacia_render2d::sort_serde::register_ysort_descriptor(registry);
+        acacia_render2d::sort_serde::register_isometric_sort_descriptor(registry);
+        acacia_render2d::sort_serde::register_parallax_layer_descriptor(registry);
+    });
+
+    #[cfg(feature = "acacia-animation2d")]
+    register_owned(&mut registry, &mut owners, &["acacia-animation2d"], |registry| {
+        acacia_animation2d::node_descriptors::register_animator_2d_descriptor(registry);
+    });
+
+    #[cfg(feature = "acacia-tilemap")]
+    register_owned(&mut registry, &mut owners, &["acacia-tilemap"], |registry| {
+        acacia_tilemap::register_tilemap_2d_descriptor(registry);
+        acacia_tilemap::register_tilemap_animator_descriptor(registry);
+    });
+
+    #[cfg(feature = "acacia-tilemap3d")]
+    register_owned(&mut registry, &mut owners, &["acacia-tilemap3d"], |registry| {
+        acacia_tilemap::tilemap3d::register_tilemap_3d_descriptor(registry);
+    });
+
+    #[cfg(feature = "acacia-ui")]
+    register_owned(&mut registry, &mut owners, &["acacia-ui"], |registry| {
+        acacia_ui::register_ui_canvas_descriptor(registry);
+        acacia_ui::register_text_renderer_descriptor(registry);
+    });
+
+    #[cfg(feature = "acacia-graph")]
+    register_owned(&mut registry, &mut owners, &["acacia-graph"], |registry| {
+        acacia_graph_view_ui::register_graph_view_descriptor(registry);
+    });
+
+    #[cfg(feature = "acacia-audio")]
+    register_owned(&mut registry, &mut owners, &["acacia-audio"], |registry| {
+        acacia_audio::register_audio_source_3d_descriptor(registry);
+        acacia_audio::register_audio_source_2d_descriptor(registry);
+        acacia_audio::register_audio_listener_3d_descriptor(registry);
+        acacia_audio::register_audio_listener_2d_descriptor(registry);
+        acacia_audio::spatial::rooms::descriptors::register_audio_room_descriptor(registry);
+        acacia_audio::spatial::rooms::descriptors::register_audio_portal_descriptor(registry);
+        acacia_audio::spatial::rooms::descriptors::register_audio_surface_descriptor(registry);
+        acacia_audio::spatial::rooms::descriptors::register_multi_position_emitter_descriptor(registry);
+    });
+
+    #[cfg(feature = "acacia-animation3d")]
+    register_owned(&mut registry, &mut owners, &["acacia-animation3d"], |registry| {
+        acacia_animation3d::node_descriptors::register_animation_node_descriptors(registry);
+    });
+
+    #[cfg(feature = "acacia-navigation2d")]
+    register_owned(&mut registry, &mut owners, &["acacia-navigation2d"], |registry| {
+        acacia_navigation2d::register_navigation_2d_node_descriptors(registry);
+    });
+
+    #[cfg(feature = "acacia-navigation3d")]
+    register_owned(&mut registry, &mut owners, &["acacia-navigation3d"], |registry| {
+        acacia_navigation3d::register_navigation_3d_node_descriptors(registry);
+    });
+
+    #[cfg(feature = "acacia-terrain2d")]
+    register_owned(&mut registry, &mut owners, &["acacia-terrain2d"], |registry| {
+        acacia_terrain::terrain2d::register_terrain_2d_descriptor(registry);
+    });
+
+    #[cfg(feature = "acacia-terrain3d")]
+    register_owned(&mut registry, &mut owners, &["acacia-terrain3d"], |registry| {
+        acacia_terrain::register_terrain_descriptor(registry);
+    });
+
+    #[cfg(feature = "acacia-physics3d")]
+    register_owned(&mut registry, &mut owners, &["acacia-physics3d"], |registry| {
+        acacia_physics3d::register_collider_descriptor_3d(registry);
+        acacia_physics3d::register_collider_props_descriptor_3d(registry);
+        acacia_physics3d::register_rigidbody_descriptor_3d(registry);
+        acacia_physics3d::register_character_controller_descriptor_3d(registry);
+    });
+
+    #[cfg(feature = "acacia-physics2d")]
+    register_owned(&mut registry, &mut owners, &["acacia-physics2d"], |registry| {
+        acacia_physics2d::register_rigidbody_descriptor_2d(registry);
+        acacia_physics2d::register_collider_props_descriptor_2d(registry);
+        acacia_physics2d::register_character_controller_descriptor_2d(registry);
+        acacia_physics2d::register_collider_descriptor_2d(registry);
+    });
+
+    #[cfg(feature = "acacia-cloth")]
+    register_owned(&mut registry, &mut owners, &["acacia-cloth"], |registry| {
+        acacia_cloth::register_cloth_descriptor(registry);
+    });
+
+    #[cfg(feature = "acacia-environment3d")]
+    register_owned(&mut registry, &mut owners, &["acacia-environment3d"], |registry| {
+        acacia_environment::register_atmosphere_descriptor(registry);
+        acacia_environment::register_sky_cubemap_descriptor(registry);
+        acacia_environment::register_clouds_descriptor(registry);
+        acacia_environment::register_fog_descriptor(registry);
+    });
+
+    // The 2D lights ship in their own package, not acacia-rendering2d.
+    #[cfg(feature = "acacia-lighting2d")]
+    register_owned(&mut registry, &mut owners, &["acacia-lighting2d"], |registry| {
+        acacia_light2d::node_descriptors::register_ambient_light_descriptor(registry);
+        acacia_light2d::node_descriptors::register_directional_light_2d_descriptor(registry);
+        acacia_light2d::node_descriptors::register_point_light_2d_descriptor(registry);
+        acacia_light2d::node_descriptors::register_shadow_caster_descriptor(registry);
+    });
+
+    // The vfx crate exposes a combined `register_emitter_descriptors`, but the
+    // two dimensions live in distinct packages, so they register separately
+    // here (each registers its CPU and GPU particle system).
+    #[cfg(feature = "acacia-particles3d")]
+    register_owned(&mut registry, &mut owners, &["acacia-particles3d"], |registry| {
+        acacia_particles3d::unstable::register_particle_system_3d_descriptors(registry);
+    });
+
+    #[cfg(feature = "acacia-particles2d")]
+    register_owned(&mut registry, &mut owners, &["acacia-particles2d"], |registry| {
+        acacia_particles2d::unstable::register_particle_system_2d_descriptors(registry);
+    });
+
+    #[cfg(feature = "acacia-water")]
+    register_owned(&mut registry, &mut owners, &["acacia-water"], |registry| {
+        acacia_water::register_water_surface_descriptor(registry);
+        acacia_water::register_buoyancy_descriptor(registry);
+    });
+
+    // Zones are core to every game: the runtime registers Zone2D exactly
+    // when it is built with 2D and Zone3D when it is built with 3D, which
+    // these packages enable.
+    register_owned(&mut registry, &mut owners, PACKAGES_2D, |registry| {
+        acacia_zone::Zones::register_zone_2d_descriptor(registry);
+    });
+
+    register_owned(&mut registry, &mut owners, PACKAGES_3D, |registry| {
+        acacia_zone::Zones::register_zone_3d_descriptor(registry);
+    });
+
+    AuthoringComponents { registry, owners }
+}
+
+/// Register the descriptors added by `register` and attribute every newly
+/// added descriptor id to `packages`. Snapshotting the registry's ids before
+/// and after the call means a package's registration functions do not have to
+/// enumerate the exact descriptors they produce.
+fn register_owned(
+    registry: &mut NodeComponentRegistry,
+    owners: &mut HashMap<DescriptorId, &'static [&'static str]>,
+    packages: &'static [&'static str],
+    register: impl FnOnce(&mut NodeComponentRegistry),
+) {
+    let before: HashSet<DescriptorId> = registry
+        .descriptors()
+        .map(|descriptor| descriptor.descriptor.id)
+        .collect();
+    register(registry);
+    for descriptor in registry.descriptors() {
+        let id = descriptor.descriptor.id;
+        if !before.contains(&id) {
+            owners.insert(id, packages);
+        }
+    }
+}
+
+impl AuthoringComponents {
+    /// The descriptors of every compiled engine package.
+    pub fn registry(&self) -> &NodeComponentRegistry {
+        &self.registry
+    }
+
+    /// Report every canonical component whose owning engine package(s) are all
+    /// disabled. Runs after canonicalization, so keys are descriptor ids. Keys
+    /// with no owners entry (script/native-plugin components) pass through:
+    /// the packer validates those elsewhere.
+    pub fn validate_enabled_packages(&self, node_file: &NodeFile, is_enabled: impl Fn(&str) -> bool) -> Vec<String> {
+        let mut issues = Vec::new();
+        for node in &node_file.nodes {
+            for key in node.components.keys() {
+                let Ok(descriptor_id) = key.parse::<DescriptorId>() else {
+                    continue;
+                };
+                let Some(owners) = self.owners.get(&descriptor_id) else {
+                    continue;
+                };
+                if owners.iter().any(|owner| is_enabled(owner)) {
+                    continue;
+                }
+                let component = self
+                    .registry
+                    .get_by_descriptor_id(descriptor_id)
+                    .map(|descriptor| descriptor.name)
+                    .unwrap_or("<unknown>");
+                let requirement = if let [only] = owners {
+                    format!("the disabled engine package '{only}'")
+                } else {
+                    let names = owners
+                        .iter()
+                        .map(|owner| format!("'{owner}'"))
+                        .collect::<Vec<_>>()
+                        .join(", ");
+                    format!("one of the disabled engine packages {names}")
+                };
+                issues.push(format!(
+                    "component '{component}' on node '{}' requires {requirement}; \
+                     add it to [engine.packages] enabled in acacia.toml",
+                    node.name
+                ));
+            }
+        }
+        issues
+    }
+}
+
+#[cfg(test)]
+#[path = "tests/authoring_registry/mod.rs"]
+mod tests;

@@ -4,13 +4,19 @@
 //! the sole packed-node runtime representation and tags the catalog entry with
 //! the `Node` type so `World.Spawn(AssetRef<NodeAsset>)` can resolve prefabs by
 //! path without carrying source parsing into the player.
+//!
+//! Authored components are keyed by name; players decode only descriptor-id
+//! keys. Import rewrites every component into the descriptor-id form against
+//! the [`authoring_components`](crate::authoring_components) registry, so the
+//! packed node loads in any player as is. A component no compiled engine
+//! package registers fails the import.
 
 use std::fs;
 use std::path::Path;
 
 use acacia_asset::{AssetRegistryError, ImportExecuteRequest, ImportResult, ImportStage, Importer, ImporterMetadata};
 
-pub const NODE_IMPORTER_ALGORITHM: &str = "binary-node-magic-record-mask";
+pub const NODE_IMPORTER_ALGORITHM: &str = "binary-node-descriptor-components";
 
 pub struct NodeImporter;
 
@@ -51,6 +57,15 @@ impl Importer for NodeImporter {
         let source_text = fs::read_to_string(source)?;
         let node = acacia_node::parse_node_file(&source_text)
             .map_err(|error| AssetRegistryError::Import(format!("failed to parse '{}': {error}", ctx.source_path())))?;
+        let authoring = crate::authoring_components();
+        let (node, issues) = acacia_node::canonicalize_node_components(&node, authoring.registry());
+        if !issues.is_empty() {
+            return Err(AssetRegistryError::Import(format!(
+                "failed to resolve the components of '{}': {}",
+                ctx.source_path(),
+                issues.join("; ")
+            )));
+        }
         let bytes = acacia_node::binary::write::write_binary(&node)
             .map_err(|error| AssetRegistryError::Import(format!("failed to pack '{}': {error}", ctx.source_path())))?;
         fs::write(&output_path, &bytes)?;

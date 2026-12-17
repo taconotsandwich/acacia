@@ -69,21 +69,11 @@ pub enum ContentGroupBuildError {
         source: NodeError,
     },
 
-    #[error("failed to canonicalize components in {asset_path}: {}", issues.join("; "))]
-    CanonicalizeImportedNode { asset_path: String, issues: Vec<String> },
-
     #[error("unpackable components in {asset_path}: {}", issues.join("; "))]
     UnpackableImportedNode { asset_path: String, issues: Vec<String> },
 
     #[error("invalid component data in {asset_path}: {}", issues.join("; "))]
     InvalidImportedNodeComponents { asset_path: String, issues: Vec<String> },
-
-    #[error("failed to pack imported node {asset_path}: {source}")]
-    PackImportedNode {
-        asset_path: String,
-        #[source]
-        source: NodeError,
-    },
 
     #[error("read packed content catalog {}: {source}", path.display())]
     ReadPackedCatalog {

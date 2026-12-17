@@ -231,7 +231,7 @@ pub(super) fn step_pack_nodes_with_catalog(
         replace_script_reference_fields(&mut script_references, None, field_map)
             .map_err(AssetBuildError::CompiledScriptMetadataConflict)?;
     }
-    let authoring = super::authoring_registry::authoring_components();
+    let authoring = acacia_import::authoring_components();
     let mut resolver = ProjectRegistryResolver::new(&ctx.project_dir, ctx.import_target()?)?;
     validate_registry_for_build(ctx, importer_catalog, resolver.source_resolver.store().registry())?;
     // The catalog step builds its entries from this same registry, so an id it
@@ -288,7 +288,7 @@ struct PackInputs<'a> {
     ctx: &'a BuildContext,
     field_map: Option<&'a FieldMapResource>,
     script_references: &'a ScriptReferenceFieldRegistry,
-    authoring: &'a super::authoring_registry::AuthoringComponents,
+    authoring: &'a acacia_import::AuthoringComponents,
     registered_assets: &'a HashSet<acacia_core::AssetId>,
 }
 
@@ -332,11 +332,11 @@ fn pack_node_file(
     capabilities.observe_particle_emitters(super::particle_validation::particle_emitters(
         source_path,
         &tree_file,
-        &authoring.registry,
+        authoring.registry(),
     ));
     // Players decode only descriptor-id component keys, so authored names
     // must leave the build in canonical form or fail here, not at boot.
-    let (tree_file, issues) = acacia_node::canonicalize_node_components(&tree_file, &authoring.registry);
+    let (tree_file, issues) = acacia_node::canonicalize_node_components(&tree_file, authoring.registry());
     if !issues.is_empty() {
         return Err(AssetBuildError::CanonicalizeComponents {
             path: source_path.to_path_buf(),
@@ -392,11 +392,11 @@ fn pack_node_file(
 fn validate_node_asset_references(
     source_path: &Path,
     tree_file: &NodeFile,
-    authoring: &super::authoring_registry::AuthoringComponents,
+    authoring: &acacia_import::AuthoringComponents,
     registered_assets: &HashSet<acacia_core::AssetId>,
 ) -> Result<(), BuildError> {
     let references =
-        acacia_node::collect_resolvable_node_asset_references(&authoring.registry, tree_file).map_err(|source| {
+        acacia_node::collect_resolvable_node_asset_references(authoring.registry(), tree_file).map_err(|source| {
             AssetBuildError::ReadNodeAssetReferences {
                 path: source_path.to_path_buf(),
                 source,

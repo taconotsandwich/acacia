@@ -1,6 +1,7 @@
 #[cfg(any(test, feature = "import-worker"))]
 mod acaciadata_importer;
 pub(crate) mod action_cache;
+mod authoring_registry;
 mod evaluation;
 #[cfg(any(test, feature = "import-worker"))]
 mod managed_importer;
@@ -66,6 +67,7 @@ pub use acacia_import_protocol::{
 #[cfg(all(test, feature = "import-worker-fixtures"))]
 pub(crate) use acaciadata_importer::AcaciaDataImporter;
 pub use action_cache::ActionCacheStats;
+pub use authoring_registry::{AuthoringComponents, authoring_components};
 pub use evaluation::{ImportEvaluation, ImportEvaluationStatus};
 pub use pipeline::{
     ArtifactChange, ArtifactChangeKind, CompiledAssetDiagnostic, ImportActionTiming, ImportBatchAction,
