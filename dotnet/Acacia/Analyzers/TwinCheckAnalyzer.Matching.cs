@@ -158,12 +158,11 @@ namespace Acacia.Analyzers
                         continue;
                     }
 
-                    if (isDataEnumStruct && MatchDataEnumFactoryOrField(prop.Name, rustType, matchedRustVariants))
-                    {
-                        continue;
-                    }
-
-                    bool matched = MatchPropertyToRust(prop, rustType, matchedRustMembers);
+                    // A variant factory or variant field of a data enum can share its name with a
+                    // Rust member (`PropertyValue.Node` and `PropertyValue::node`): both pair.
+                    bool matched =
+                        isDataEnumStruct && MatchDataEnumFactoryOrField(prop.Name, rustType, matchedRustVariants);
+                    matched |= MatchPropertyToRust(prop, rustType, matchedRustMembers);
                     matched |= MatchVariantFactory(
                         prop.Name,
                         prop.IsStatic,
@@ -199,12 +198,9 @@ namespace Acacia.Analyzers
 
                 if (member is IFieldSymbol field)
                 {
-                    if (isDataEnumStruct && MatchDataEnumFactoryOrField(field.Name, rustType, matchedRustVariants))
-                    {
-                        continue;
-                    }
-
-                    bool matched = MatchFieldOrConstToRust(field, rustType, matchedRustMembers);
+                    bool matched =
+                        isDataEnumStruct && MatchDataEnumFactoryOrField(field.Name, rustType, matchedRustVariants);
+                    matched |= MatchFieldOrConstToRust(field, rustType, matchedRustMembers);
                     matched |= MatchVariantFactory(
                         field.Name,
                         field.IsStatic,
@@ -309,12 +305,9 @@ namespace Acacia.Analyzers
                 string methodName = kvp.Key;
                 List<IMethodSymbol> family = kvp.Value;
 
-                if (isDataEnumStruct && MatchDataEnumFactoryOrField(methodName, rustType, matchedRustVariants))
-                {
-                    continue;
-                }
-
-                bool matched = MatchMethodFamilyToMembers(methodName, family, rustType.Members, matchedRustMembers);
+                bool matched =
+                    isDataEnumStruct && MatchDataEnumFactoryOrField(methodName, rustType, matchedRustVariants);
+                matched |= MatchMethodFamilyToMembers(methodName, family, rustType.Members, matchedRustMembers);
                 matched |= family.Any(m =>
                     MatchVariantFactory(methodName, m.IsStatic, m.ReturnType, csType, rustType, matchedRustVariants)
                 );

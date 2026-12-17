@@ -201,6 +201,81 @@ public sealed class TwinMappingRuleTests
         Assert.Contains(missing, d => d.Id == "ACAAPI008" && d.GetMessage().Contains("Gauge::new"));
     }
 
+    private static readonly string[] SettingRows =
+    [
+        Row("data_enum", "Setting", ""),
+        Row("variant", "Setting", "Null", "unit"),
+        Row("variant", "Setting", "Node", "data"),
+        Row("variant_field", "Setting::Node", "type_name"),
+        Row("method", "Setting", "node", "assoc"),
+        Row("method", "Setting", "type_name", "self|fallible"),
+    ];
+
+    [Fact]
+    public async Task DataEnumMembersNamedLikeAVariantOrFieldPairWithTheRecordStructTwin()
+    {
+        ImmutableArray<Diagnostic> diags = await RunAsync(
+            Tsv(SettingRows),
+            """
+            namespace Acacia.Engine;
+            public enum SettingKind { Null, Node }
+            public readonly record struct Setting
+            {
+                public SettingKind Kind { get; init; }
+                public string? TypeName { get; init; }
+                public static Setting Null => default;
+                public static Setting Node(string typeName) => default;
+            }
+            """
+        );
+
+        Assert.Empty(diags);
+    }
+
+    [Fact]
+    public async Task DataEnumMemberStaysAWarningWithoutTheSameNamedCSharpMember()
+    {
+        ImmutableArray<Diagnostic> diags = await RunAsync(
+            Tsv(SettingRows),
+            """
+            namespace Acacia.Engine;
+            public enum SettingKind { Null, Node }
+            public readonly record struct Setting
+            {
+                public SettingKind Kind { get; init; }
+                public static Setting Null => default;
+            }
+            """
+        );
+
+        Assert.Contains(diags, d => d.Id == "ACAAPI008" && d.GetMessage().Contains("'Setting::node'"));
+        Assert.Contains(diags, d => d.Id == "ACAAPI008" && d.GetMessage().Contains("'Setting::type_name'"));
+    }
+
+    [Fact]
+    public async Task DataEnumMemberWithANearMissNameDoesNotPair()
+    {
+        ImmutableArray<Diagnostic> diags = await RunAsync(
+            Tsv(SettingRows),
+            """
+            namespace Acacia.Engine;
+            public enum SettingKind { Null, Node }
+            public readonly record struct Setting
+            {
+                public SettingKind Kind { get; init; }
+                public string? TypeName { get; init; }
+                public static Setting Null => default;
+                public static Setting Nodes(string typeName) => default;
+            }
+            """
+        );
+
+        Diagnostic only = Assert.Single(diags);
+        Assert.Equal("ACAAPI010", only.Id);
+        Assert.Contains("'Setting.Nodes'", only.GetMessage());
+        Assert.Contains("'Setting::node'", only.GetMessage());
+    }
+
     [Fact]
     public async Task IsEmptyPairsWithIsEmptyButNotWithLength()
     {
