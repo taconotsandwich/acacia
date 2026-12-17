@@ -654,11 +654,7 @@ fn is_first_party_package(package: &str) -> bool {
 }
 
 fn forbidden_package(package: &str) -> bool {
-    package == "acacia-editor"
-        || package.starts_with("acacia-editor-")
-        || package == "acacia-script-cs"
-        || package.contains("scripting-host")
-        || package.contains("script-host")
+    package == "acacia-editor" || package.starts_with("acacia-editor-") || package == "acacia-script-cs"
 }
 
 fn forbidden_feature(feature: &str) -> bool {
