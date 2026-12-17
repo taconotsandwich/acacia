@@ -47,3 +47,16 @@ using Acacia;
     "acacia_audio_effects::AudioEffectProcessor",
     "Native effects run on the audio thread; C# configures effects and does not implement them."
 )]
+[assembly: NoCSharpTwin(
+    "acacia_audio_analysis::AudioClipAnalysisOptions::new",
+    "C# sets options in an object initializer; Rust needs new because three fields exist only "
+        + "with the analysis feature."
+)]
+[assembly: NoCSharpTwin(
+    "acacia_net::JoinTicketValidationOptions::new",
+    "C# makes the audience a required init property, set in an object initializer."
+)]
+[assembly: NoCSharpTwin(
+    "acacia_tween::TweenBindings::new",
+    "C# builds the same empty bindings with its parameterless constructor."
+)]
