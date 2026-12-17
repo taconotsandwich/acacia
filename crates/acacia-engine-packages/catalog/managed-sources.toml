@@ -2812,7 +2812,6 @@ files = [
   "SystemNativeLibraryProbe.cs",
   "NativePluginFixture.cs",
   "NativePluginPInvokeTests.cs",
-  "NativeTestFixtures.Animation.cs",
   "NativeTestFixtures.cs",
   "NodeBatchApiTests.cs",
   "NodeTests.cs",
@@ -2876,13 +2875,11 @@ files = [
   "ScriptImplicitWriteBatchTests.SameValueWrites.cs",
   "ScriptImplicitWriteBatchTests.cs",
   "ScriptLifecycleDescriptorTests.cs",
-  "ScriptOwnerCacheEpochTests.Eviction.cs",
   "ScriptOwnerCacheEpochTests.cs",
   "ScriptPacketDataPlaneCollection.cs",
   "ScriptPacketWireTests.cs",
   "ScriptReferenceFactoryRegistrationTests.cs",
   "ScriptReferenceGraphCaptureTests.cs",
-  "ScriptReferenceHandleInstallTests.Retirement.cs",
   "ScriptReferenceHandleInstallTests.cs",
   "ScriptReferenceTransactionPacketTests.Exchange.cs",
   "ScriptReferenceTransactionPacketTests.FailuresAndLifecycle.cs",
@@ -3307,7 +3304,6 @@ files = [
 [[projects.groups]]
 requirements = [["acacia-input"], ["acacia-rendering"]]
 files = [
-  "InputBindingTests.Lifetime.cs",
   "RebindListenerScript.cs",
   "InputBindingTests.cs",
   "InputProviderTests.cs",
@@ -3316,7 +3312,6 @@ files = [
 [[projects.groups]]
 requirements = [["acacia-input"], ["acacia-timeline"]]
 files = [
-  "DataAssetTests.Fixtures.cs",
   "DataAssetTests.cs",
 ]
 
@@ -3415,7 +3410,6 @@ files = [
   "NativeNetworkHarness.cs",
   "NetTypeRegistryUnloadTests.cs",
   "NetworkAbiTests.cs",
-  "NetworkAuthenticationTests.TransportIntegration.cs",
   "NetworkAuthenticationTests.cs",
   "NetworkPlayExitTests.cs",
   "NetworkingIntegrationTests.ApiAndTeardown.cs",
@@ -3438,7 +3432,6 @@ files = [
   "PoseSnapshot.cs",
   "RpcRoutingFixture.cs",
   "UnreliableNotice.cs",
-  "NetworkingWireFormTests.NetSerializable.cs",
   "NetworkingWireFormTests.cs",
   "SourceGeneratorTests.NetworkingAndRuntime.cs",
   "SourceGeneratorTests.NetworkingCustom.cs",
@@ -3740,12 +3733,7 @@ files = [
   "TweenHandleContractTests.cs",
   "TweenHostDispatchTests.cs",
   "TweenIdentityTests.cs",
-  "TweenNativeTimelineTests.IntegrationContractTests.cs",
   "TweenNativeLifecycleTests.cs",
-  "TweenNativeTimelineTests.Channels.cs",
-  "TweenNativeTimelineTests.Curves.cs",
-  "TweenNativeTimelineTests.Helpers.cs",
-  "TweenNativeTimelineTests.Seek.cs",
   "TweenNativeTimelineTests.cs",
   "TweenNotificationOrderTests.cs",
   "TweenOutputTests.cs",
@@ -3755,7 +3743,6 @@ files = [
   "TweenRepeatTests.cs",
   "TweenResetReportTests.cs",
   "TweenSequenceEasingTests.cs",
-  "TweenNativeTimelineTests.SequenceTests.cs",
   "TweenSerializationTests.cs",
   "TweenTypedBindingTests.cs",
   "TweenWaitAssertions.cs",
