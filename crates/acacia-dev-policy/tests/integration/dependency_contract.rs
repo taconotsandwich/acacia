@@ -1,3 +1,4 @@
+mod boundaries;
 mod dimension_hubs;
 mod dimension_taxonomy;
 mod dimensions;
