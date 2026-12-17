@@ -317,37 +317,36 @@ fn script_async_saves_status_register_and_auto_save_round_trip() {
         let save_schemas = ctx.persistence_registry().get_save_schemas().expect("save schemas");
         assert!(save_schemas.iter().any(|s| s.name == GoldenSave::NAME));
 
-        saves
-            .write_async(1, &mut golden_save(), None)
-            .expect("starts write")
-            .wait()
-            .expect("writes");
-        assert!(saves.exists_async(1).expect("starts exists").wait().expect("exists"));
-        let read = saves
-            .read_async::<GoldenSave>(1)
-            .expect("starts read")
-            .wait()
+        let write = saves.write_async(1, &mut golden_save(), None).expect("starts write");
+        store.finish(write).expect("writes");
+        let exists = saves.exists_async(1).expect("starts exists");
+        assert!(store.finish(exists).expect("exists"));
+        let read = store
+            .finish(saves.read_async::<GoldenSave>(1).expect("starts read"))
             .expect("reads");
         assert!(read.exists);
         assert_eq!(read.data.expect("payload").level, "forest");
 
-        let fallback = saves
-            .read_or_default_async::<GoldenSave>(2)
-            .expect("starts read_or_default")
-            .wait()
+        let fallback = store
+            .finish(
+                saves
+                    .read_or_default_async::<GoldenSave>(2)
+                    .expect("starts read_or_default"),
+            )
             .expect("read_or_default");
         assert!(fallback.level.is_empty());
 
-        let slots = saves.list_slots_async().expect("starts list").wait().expect("lists");
+        let slots = store
+            .finish(saves.list_slots_async().expect("starts list"))
+            .expect("lists");
         assert_eq!(slots.len(), 1);
         assert_eq!(slots[0].slot_index, 1);
 
-        saves
-            .delete_slot_async(1)
-            .expect("starts delete")
-            .wait()
+        store
+            .finish(saves.delete_slot_async(1).expect("starts delete"))
             .expect("deletes");
-        assert!(!saves.exists_async(1).expect("starts exists").wait().expect("exists"));
+        let exists = saves.exists_async(1).expect("starts exists");
+        assert!(!store.finish(exists).expect("exists"));
 
         let mut config = acacia_script_host::ctx::AutoSaveConfig::new(0, golden_save);
         config.interval_seconds = 1.0;
@@ -355,11 +354,11 @@ fn script_async_saves_status_register_and_auto_save_round_trip() {
     });
 
     assert!(store.save_system().tick_auto_save(1.0).expect("ticks auto save"));
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
-    while !store.save_system().exists(0).expect("exists") {
-        assert!(std::time::Instant::now() < deadline, "auto-save did not write");
-        std::thread::sleep(std::time::Duration::from_millis(5));
-    }
+    store
+        .save_system()
+        .flush(std::time::Duration::from_secs(10))
+        .expect("the auto-save write finishes");
+    assert!(store.save_system().exists(0).expect("exists"));
 }
 
 #[test]

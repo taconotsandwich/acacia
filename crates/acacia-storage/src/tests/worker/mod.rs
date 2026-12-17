@@ -6,7 +6,9 @@ use acacia_core::{PersistenceError, SaveTask};
 
 use crate::{PersistenceBackend, SaveSystem};
 
-const LONG: Duration = Duration::from_secs(10);
+/// How long a test waits for operations that touch only memory or a
+/// temporary directory; it only stops one that never finishes.
+pub(crate) const LONG: Duration = Duration::from_secs(10);
 
 /// Every backend write waits here until the test opens it.
 #[derive(Default)]
@@ -94,10 +96,12 @@ fn gated_store() -> (SaveSystem, Arc<Gate>) {
     (SaveSystem::new(backend, 4), gate)
 }
 
-fn finished<T: Send + 'static>(task: SaveTask<T>) -> Result<T, PersistenceError> {
+/// The result of a task whose operation a flush has waited for.
+pub(crate) fn finished<T: Send + 'static>(task: SaveTask<T>) -> Result<T, PersistenceError> {
+    assert!(task.is_done(), "the operation has not finished");
     match task.try_take() {
         Ok(result) => result,
-        Err(_) => panic!("the operation has not finished"),
+        Err(_) => panic!("a finished operation has no result"),
     }
 }
 

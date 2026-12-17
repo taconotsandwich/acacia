@@ -80,14 +80,14 @@ impl Worker {
         &self,
         work: impl FnOnce() -> Result<T, PersistenceError> + Send + 'static,
     ) -> SaveTask<T> {
-        let task = Arc::new(TaskState::default());
-        let job_task = task.clone();
+        let outcome = Outcome::default();
+        let job_outcome = outcome.clone();
         self.start(Box::new(move || {
-            let outcome = catch_unwind(AssertUnwindSafe(work))
+            let result = catch_unwind(AssertUnwindSafe(work))
                 .unwrap_or_else(|payload| Err(PersistenceError::WorkerPanicked(panic_message(payload.as_ref()))));
-            job_task.complete(outcome);
+            *lock(&job_outcome) = Some(result);
         }));
-        SaveTask::from_handle(WorkerTask { state: task })
+        SaveTask::from_handle(WorkerTask(outcome))
     }
 
     fn start(&self, job: Job) {
@@ -185,63 +185,27 @@ fn panic_message(payload: &(dyn Any + Send)) -> String {
     }
 }
 
-struct TaskState<T> {
-    result: Mutex<Option<Result<T, PersistenceError>>>,
-    completed: Condvar,
+/// Where a job leaves its operation's result for the task to take.
+type Outcome<T> = Arc<Mutex<Option<Result<T, PersistenceError>>>>;
+
+fn lock<T>(outcome: &Outcome<T>) -> MutexGuard<'_, Option<Result<T, PersistenceError>>> {
+    outcome.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-impl<T> Default for TaskState<T> {
-    fn default() -> Self {
-        Self {
-            result: Mutex::new(None),
-            completed: Condvar::new(),
-        }
-    }
-}
-
-impl<T> TaskState<T> {
-    fn lock(&self) -> MutexGuard<'_, Option<Result<T, PersistenceError>>> {
-        self.result.lock().unwrap_or_else(PoisonError::into_inner)
-    }
-
-    fn complete(&self, outcome: Result<T, PersistenceError>) {
-        *self.lock() = Some(outcome);
-        self.completed.notify_all();
-    }
-}
-
-/// The task a job completes. Dropping or cancelling it detaches the task:
-/// the operation still runs.
-struct WorkerTask<T> {
-    state: Arc<TaskState<T>>,
-}
+/// The task a job completes. Dropping it detaches the task: the operation
+/// still runs.
+struct WorkerTask<T>(Outcome<T>);
 
 impl<T: Send + 'static> SaveTaskHandle<T> for WorkerTask<T> {
-    fn is_complete(&self) -> bool {
-        self.state.lock().is_some()
+    fn is_done(&self) -> bool {
+        lock(&self.0).is_some()
     }
 
     fn try_take(&mut self) -> Option<Result<T, PersistenceError>> {
-        self.state.lock().take()
+        lock(&self.0).take()
     }
-
-    fn wait(self: Box<Self>) -> Result<T, PersistenceError> {
-        let mut result = self.state.lock();
-        loop {
-            if let Some(outcome) = result.take() {
-                return outcome;
-            }
-            result = self
-                .state
-                .completed
-                .wait(result)
-                .unwrap_or_else(PoisonError::into_inner);
-        }
-    }
-
-    fn cancel(self: Box<Self>) {}
 }
 
 #[cfg(test)]
 #[path = "tests/worker/mod.rs"]
-mod tests;
+pub(crate) mod tests;

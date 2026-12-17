@@ -292,7 +292,7 @@ impl SaveSystem {
                 .lock()
                 .map_err(|_| PersistenceError::InvalidData("auto-save state lock poisoned".to_owned()))?;
             if let Some(task) = state.in_flight.take() {
-                if !task.is_complete() {
+                if !task.is_done() {
                     state.in_flight = Some(task);
                     return Ok(false);
                 }

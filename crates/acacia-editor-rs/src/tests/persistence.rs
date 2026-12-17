@@ -34,6 +34,14 @@ struct CampaignSave {
     score: i32,
 }
 
+/// The result of a task the mock store finished as it started it.
+fn finished<T: Send + 'static>(task: SaveTask<T>) -> Result<T, PersistenceError> {
+    match task.try_take() {
+        Ok(result) => result,
+        Err(_) => panic!("the mock store finishes every task as it starts it"),
+    }
+}
+
 #[derive(Default)]
 struct MockStore {
     slots: BTreeMap<u32, SaveDocument>,
@@ -247,7 +255,7 @@ fn options_project_settings_and_save_browser_mirror_managed_editor_facade() {
         saves.write(0, &mut save0, Some(&meta)).unwrap();
         saves.write(1, &mut save1, None).unwrap();
 
-        let entries = SaveBrowser::list_slots_async(&saves).unwrap().wait().unwrap();
+        let entries = finished(SaveBrowser::list_slots_async(&saves).unwrap()).unwrap();
         assert_eq!(entries.len(), 2);
         assert_eq!(entries[0].slot.slot_index, 0);
         assert!(entries[0].has_metadata);
@@ -255,15 +263,12 @@ fn options_project_settings_and_save_browser_mirror_managed_editor_facade() {
         assert!(!entries[1].has_metadata);
         assert_eq!(entries[0], SaveBrowserEntry::new(entries[0].slot.clone(), true));
 
-        let inspected = SaveBrowser::inspect_async::<CampaignSave>(&saves, 0)
-            .unwrap()
-            .wait()
-            .unwrap();
+        let inspected = finished(SaveBrowser::inspect_async::<CampaignSave>(&saves, 0).unwrap()).unwrap();
         assert!(inspected.exists);
         assert_eq!(inspected.data, Some(save0));
 
-        SaveBrowser::delete_slot_async(&saves, 0).unwrap().wait().unwrap();
-        let remaining = SaveBrowser::list_slots_async(&saves).unwrap().wait().unwrap();
+        finished(SaveBrowser::delete_slot_async(&saves, 0).unwrap()).unwrap();
+        let remaining = finished(SaveBrowser::list_slots_async(&saves).unwrap()).unwrap();
         assert_eq!(remaining.len(), 1);
         assert_eq!(remaining[0].slot.slot_index, 1);
     });
