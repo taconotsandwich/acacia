@@ -37,7 +37,8 @@ Package: `acacia-ui`. Zone: runtime.
 ## Key types
 
 - `UIActionSink`: capture, target and bubble; code dispatch freezes the
-  path and queues raised events.
+  path and queues raised events on the store's dispatch queue, which every
+  mounted instance shares, one that replaced its document included.
   An event that reaches its target, in the sink or at dispatch's target
   step, notes that target on its `MountedUIInstance`; `ui_audio_cue_system`
   resolves the notes against the settled styles, since the event can be the

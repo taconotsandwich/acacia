@@ -395,6 +395,19 @@ fn replacing_a_document_releases_its_listeners_once() {
 }
 
 #[test]
+fn a_listener_on_a_replacement_document_hears_its_events() {
+    let mut fixture = fixture();
+    let replacement =
+        crate::test_support::document(&PATH.replace(r#"<div id="inner">"#, r#"<div id="inner" class="new">"#));
+    assert!(replace(&mut fixture.world, &replacement));
+
+    fixture.listen(INNER, (false, false, false), fixture.recorder(0));
+    dispatch(&mut fixture.world, fixture.nodes[INNER]);
+
+    assert_eq!(fixture.called(), [0]);
+}
+
+#[test]
 fn a_dropped_instance_or_world_releases_its_listeners_once() {
     let listening = |world: &mut World, canvas: Entity| {
         world

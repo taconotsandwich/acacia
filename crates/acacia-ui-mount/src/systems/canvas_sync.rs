@@ -591,6 +591,8 @@ pub(super) fn replace_canvas_state_document_with_key(
     replacement.adopt_identity_of(state);
     replacement.mount = state.mount;
     replacement.physical_size_scale = state.physical_size_scale;
+    // Events on the new document go to the queue the store drains.
+    replacement.dispatch_queue = Arc::clone(&state.dispatch_queue);
     *state = replacement;
     true
 }
