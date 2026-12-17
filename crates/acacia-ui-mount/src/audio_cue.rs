@@ -1,15 +1,23 @@
-//! Resolves declarative UI audio cues against `EngineEventQueue` and dispatches
-//! matching requests across `acacia_ui_api::audio_cue::UIAudioCuePlayer`.
+//! Declarative UI audio cues. An event that reaches its target notes the target
+//! on its mounted instance; once the frame's styles have settled, the cue
+//! system resolves each noted target against them and dispatches matching
+//! requests across `acacia_ui_api::audio_cue::UIAudioCuePlayer`.
 
 use acacia_core::Entity;
 use acacia_ecs::World;
-use acacia_events::{EngineEventQueue, EventBlock};
 use acacia_ui_api::audio_cue::{AudioCueSource, UIAudioCuePlayer, UIAudioCueRequest};
-use acacia_ui_api::{UIDispatchPhase, UIEventId, UIEventPhase};
+use acacia_ui_api::{UIElementId, UIEventId, UIEventKey, UIEventPhase};
+use acacia_ui_style::AudioCueSlot;
 
-use crate::action_events::decode_ui_action_entry;
 use crate::dom::DomTree;
-use crate::mounted::{MountedDom, UIDocumentStore};
+use crate::mounted::MountedDom;
+use crate::{MountedUIInstance, UIDocumentStore};
+
+/// An event that reached its target, awaiting the settled style its cue is read from.
+pub(crate) struct CueTarget {
+    element: UIElementId,
+    key: UIEventKey,
+}
 
 struct PendingUIAudioCue {
     canvas: Entity,
@@ -49,74 +57,80 @@ fn resolve_cue_for_action(
     None
 }
 
-/// Exclusive ECS system that reads UI events from [`EngineEventQueue`] once per
-/// frame and dispatches any matching declarative audio cues through [`UIAudioCuePlayer`].
-pub fn ui_audio_cue_system(world: &mut World) {
-    let Some(mut player) = world.remove_resource::<UIAudioCuePlayer>() else {
-        return;
-    };
+impl MountedUIInstance {
+    /// Note that an event of `key` reached `element` as its target, when a cue
+    /// can be authored for it. The cue itself is read after the frame's styles
+    /// settle, because the event can be the one that changes them (`:hover`).
+    pub(crate) fn note_cue_target(&self, element: UIElementId, key: UIEventKey) {
+        if AudioCueSlot::from_event(key.id, key.phase).is_some() {
+            self.cue_targets
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .push(CueTarget { element, key });
+        }
+    }
 
+    fn take_cue_targets(&self) -> Vec<CueTarget> {
+        std::mem::take(
+            &mut *self
+                .cue_targets
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner),
+        )
+    }
+}
+
+/// Exclusive ECS system that resolves the targets events reached since it last
+/// ran against the settled styles and dispatches any matching declarative audio
+/// cues through [`UIAudioCuePlayer`].
+pub fn ui_audio_cue_system(world: &mut World) {
+    let audible = world
+        .get_resource::<UIAudioCuePlayer>()
+        .is_some_and(|player| player.has_port());
     let mut pending = Vec::new();
-    let next_cursor = {
-        let resources = world.resources();
-        let Some(queue) = resources.borrow::<EngineEventQueue>() else {
-            world.insert_resource(player);
-            return;
-        };
-        let next = queue.next_cursor();
-        if player.has_port()
-            && let Some(store) = resources.borrow::<UIDocumentStore>()
-        {
-            let start = player.cursor().max(queue.oldest_cursor());
-            for entry in queue.iter_from(EventBlock::UI_MASK, start) {
-                let Some((record, _)) = decode_ui_action_entry(entry) else {
-                    continue;
-                };
-                if record.event.dispatch_phase != UIDispatchPhase::Target {
+    if let Some(store) = world.get_resource::<UIDocumentStore>() {
+        for (&canvas, state) in store.iter() {
+            for target in state.take_cue_targets() {
+                if !audible {
                     continue;
                 }
-                let Some(state) = store.get(record.canvas) else {
+                let Ok(node) = state.resolve(target.element) else {
                     continue;
                 };
-                let Ok(node) = state.resolve(record.event.origin) else {
-                    continue;
-                };
-                let view = state.view();
+                let (id, phase) = (target.key.id, target.key.phase);
                 let Some((cue_node, source, volume)) =
-                    resolve_cue_for_action(view, state.dom(), node, record.event.event, record.event.phase)
+                    resolve_cue_for_action(state.view(), state.dom(), node, id, phase)
                 else {
                     continue;
                 };
                 if volume.is_finite() && volume > 0.0 && !source.is_none() {
                     pending.push(PendingUIAudioCue {
-                        canvas: record.canvas,
+                        canvas,
                         node: cue_node,
-                        event: record.event.event,
-                        phase: record.event.phase,
+                        event: id,
+                        phase,
                         source,
                         volume,
                     });
                 }
             }
         }
-        next
+    }
+    let Some(mut player) = world.remove_resource::<UIAudioCuePlayer>() else {
+        return;
     };
-
-    player.set_cursor(next_cursor);
-    if player.has_port() {
-        for cue in &pending {
-            player.play(
-                world,
-                UIAudioCueRequest {
-                    canvas: cue.canvas,
-                    node: cue.node,
-                    event: cue.event,
-                    phase: cue.phase,
-                    source: &cue.source,
-                    volume: cue.volume,
-                },
-            );
-        }
+    for cue in &pending {
+        player.play(
+            world,
+            UIAudioCueRequest {
+                canvas: cue.canvas,
+                node: cue.node,
+                event: cue.event,
+                phase: cue.phase,
+                source: &cue.source,
+                volume: cue.volume,
+            },
+        );
     }
     world.insert_resource(player);
 }

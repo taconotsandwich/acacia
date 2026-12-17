@@ -327,6 +327,8 @@ pub struct MountedUIInstance {
     /// were last published, paired with the new open state.
     pub(crate) pending_details_toggles: Vec<(u32, bool)>,
     pub(crate) pending_focus: Option<keyed_focus::PendingFocus>,
+    /// Events that reached their target since the audio cue system last ran.
+    pub(crate) cue_targets: std::sync::Mutex<Vec<crate::audio_cue::CueTarget>>,
     /// The element the latest published focus change moved focus to, since
     /// pending focus was last flushed; `None` when it left focus nowhere.
     pub(crate) focus_arrival: std::sync::Mutex<Option<UIElementId>>,
@@ -504,6 +506,7 @@ impl MountedUIInstance {
             pending_text_selections: Vec::new(),
             pending_details_toggles: Vec::new(),
             pending_focus: None,
+            cue_targets: std::sync::Mutex::new(Vec::new()),
             focus_arrival: std::sync::Mutex::new(None),
             focus_visible: false,
             focus_modality: UIFocusModality::default(),

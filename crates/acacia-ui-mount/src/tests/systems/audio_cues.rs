@@ -4,14 +4,16 @@ use acacia_ecs::World;
 use acacia_events::EngineEventQueue;
 use acacia_ui_api::audio_cue::{AudioCueSource, UIAudioCuePlayer, UIAudioCuePort, UIAudioCueRequest};
 use acacia_ui_api::{
-    UIActionModifiers, UIActionPayloadData, UIEventId, UIEventPhase, UIPointerButton, UIPointerButtons, UIPointerFacts,
-    UIPointerId, UIPointerType, UIUnitScalar,
+    UIActionModifiers, UIActionPayloadData, UIBool, UICommandId, UICommandListener, UIDispatchOutcome, UIEventId,
+    UIEventPhase, UIListenerCall, UIListenerHost, UIListenerHostKind, UIListenerHosts, UIListenerId, UIListenerOptions,
+    UIPointerButton, UIPointerButtons, UIPointerFacts, UIPointerId, UIPointerType, UIUnitScalar,
 };
 use acacia_ui_style::PseudoState;
 use acacia_window::PRIMARY_WINDOW_ID;
 
 use super::*;
 use crate::action_events::UIActionSource;
+use crate::action_events::dispatch::dispatch_next;
 use crate::audio_cue::ui_audio_cue_system;
 use crate::systems::push_ui_event;
 
@@ -138,6 +140,55 @@ fn dispatches_css_hover_click_and_inherited_volume_through_port() {
     assert!(probe.take().is_empty());
 }
 
+struct QuietHost;
+
+impl UIListenerHost for QuietHost {
+    fn dispatch(&self, _world: &mut World, _calls: &[UIListenerCall<'_>], _outcome: &mut UIDispatchOutcome) {}
+
+    fn remove(&self, _world: &mut World, _listener: UIListenerId) {}
+}
+
+#[test]
+fn an_event_a_listener_hears_plays_its_cue_once_at_dispatch() {
+    let html = r#"<html><head><style>
+        #btn { -acacia-audio-cue-click: url("sfx/click.wav"); }
+    </style></head><body><button id="btn">OK</button></body></html>"#;
+    let (mut world, entity) = input_canvas(html, 200, 200);
+    let btn = node_index(&world, entity, "#btn");
+    let mut hosts = UIListenerHosts::default();
+    hosts.set(UIListenerHostKind::Rust, QuietHost);
+    world.insert_resource(hosts);
+    let element = state_mut(&mut world, entity).identify(btn);
+    state_mut(&mut world, entity)
+        .add_event_listener(UICommandListener {
+            command: UICommandId::new(1),
+            element,
+            listener: UIListenerId::default(),
+            event: UIEventId::Click,
+            phase: UIEventPhase::End,
+            host: UIListenerHostKind::Rust,
+            options: UIListenerOptions {
+                capture: UIBool::new(false),
+                passive: UIBool::new(false),
+                once: UIBool::new(false),
+            },
+        })
+        .unwrap();
+    let probe = CueProbe::default();
+    world.insert_resource(UIAudioCuePlayer::with_port(probe.clone()));
+
+    push_event(&mut world, entity, btn, UIEventId::Click, UIEventPhase::End);
+    ui_audio_cue_system(&mut world);
+    assert!(probe.take().is_empty(), "a queued event has not reached its target yet");
+
+    while dispatch_next(&mut world).is_some() {}
+    ui_audio_cue_system(&mut world);
+    let calls = probe.take();
+    assert_eq!(calls.len(), 1, "{calls:?}");
+    assert_eq!(calls[0].0, btn);
+    assert_eq!(calls[0].3, AudioCueSource::Url("sfx/click.wav".into()));
+}
+
 #[test]
 fn inline_style_cues_and_no_port_noop() {
     let html = r#"<html><body>
@@ -149,13 +200,11 @@ fn inline_style_cues_and_no_port_noop() {
     let (mut world, entity) = input_canvas(html, 200, 200);
     let btn = node_index(&world, entity, "#btn");
 
-    // No port attached: graceful no-op while advancing cursor.
+    // No port attached: graceful no-op that still consumes the event.
     world.insert_resource(UIAudioCuePlayer::new());
     world.resource_mut::<EngineEventQueue>().begin_frame();
     push_event(&mut world, entity, btn, UIEventId::Click, UIEventPhase::End);
-    let expected_next = world.resource::<EngineEventQueue>().next_cursor();
     ui_audio_cue_system(&mut world);
-    assert_eq!(world.resource::<UIAudioCuePlayer>().cursor(), expected_next);
 
     // Attach port on next frame: old event is NOT replayed, new event plays once (listener copy ignored).
     let probe = CueProbe::default();
