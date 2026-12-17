@@ -35,8 +35,10 @@ pub struct LineRenderer {
     /// Whether the line loops (last point connects to first).
     pub loop_line: bool,
     /// Internal dirty flag, set when any parameter changes.
+    #[doc(hidden)]
     pub dirty: bool,
     /// The points the GPU expands into the ribbon, rebuilt during `PreRender`.
+    #[doc(hidden)]
     pub ribbon: LineRibbon,
 }
 
@@ -94,6 +96,7 @@ impl LineRenderer {
     /// ribbon to face each view it is drawn in.
     ///
     /// Returns true when the ribbon was rebuilt.
+    #[doc(hidden)]
     pub fn rebuild_ribbon(&mut self, transform: Option<&WorldTransform3D>) -> bool {
         let shape = RibbonShape {
             start_width: self.start_width,

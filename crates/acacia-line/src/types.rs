@@ -11,6 +11,7 @@ pub enum LineAlignment {
 
 impl LineAlignment {
     /// Convert from an integer (for FFI). Returns `None` for invalid values.
+    #[doc(hidden)]
     pub fn from_i32(v: i32) -> Option<Self> {
         match v {
             0 => Some(Self::View),
@@ -35,6 +36,7 @@ pub enum TextureMode {
 
 impl TextureMode {
     /// Convert from an integer (for FFI). Returns `None` for invalid values.
+    #[doc(hidden)]
     pub fn from_i32(v: i32) -> Option<Self> {
         match v {
             0 => Some(Self::Stretch),

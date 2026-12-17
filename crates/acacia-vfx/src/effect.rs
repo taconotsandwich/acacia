@@ -115,35 +115,49 @@ impl Default for SubEmitterDesc {
 #[non_exhaustive]
 pub struct ParticleEffect {
     /// Named parameters instances can override.
+    #[doc(hidden)]
     pub parameters: Vec<ParameterDecl>,
     /// Duration, looping, start delay, prewarm, simulation space and cap.
+    #[doc(hidden)]
     pub lifecycle: LifecycleConfig,
     /// Rates and bursts.
+    #[doc(hidden)]
     pub emission: EmissionConfig,
     /// Where particles spawn.
+    #[doc(hidden)]
     pub shape: EmitterShapeDesc,
     /// Adjustments to the shape's placement and directions.
+    #[doc(hidden)]
     pub shape_options: ShapeOptions,
     /// Start values.
+    #[doc(hidden)]
     pub initial: InitialValues,
     /// What happens to particles while they live, in order.
+    #[doc(hidden)]
     pub modifiers: Vec<ModifierDesc>,
     /// How particles draw.
+    #[doc(hidden)]
     pub render: RenderConfig,
     /// World contacts.
+    #[doc(hidden)]
     pub collision: CollisionConfig,
     /// Particle events published to the engine.
+    #[doc(hidden)]
     pub events: EventConfig,
     /// Distance level of detail; `None` always runs at full rate.
+    #[doc(hidden)]
     pub lod: Option<LodConfig>,
     /// Off-screen behavior.
+    #[doc(hidden)]
     pub culling: CullingConfig,
     /// Child effects released by particle events.
+    #[doc(hidden)]
     pub sub_emitters: Vec<SubEmitterDesc>,
 }
 
 impl ParticleEffect {
     /// Check the effect for authoring errors (see [`validate_effect`](crate::validate_effect)).
+    #[doc(hidden)]
     pub fn validate(&self) -> crate::validate::EffectReport {
         crate::validate::validate_effect(self)
     }
