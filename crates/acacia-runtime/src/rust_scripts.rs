@@ -406,7 +406,11 @@ mod wiring {
     /// so editor tooling can inspect data identities and authored fields without
     /// holding a world borrow.
     pub(crate) fn native_data_registry(app: &App) -> Option<Arc<NativeDataRegistry>> {
-        app.world
+        native_data_registry_for_world(&app.world)
+    }
+
+    pub(crate) fn native_data_registry_for_world(world: &acacia_ecs::World) -> Option<Arc<NativeDataRegistry>> {
+        world
             .get_resource::<NativeDataRegistryHandle>()
             .map(|handle| handle.0.clone())
     }
@@ -608,8 +612,8 @@ mod wiring {
 }
 
 pub(crate) use wiring::{
-    native_data_registry, native_script_registry, native_script_registry_for_world, route_pending_native_scripts,
-    run_native_boot_attach, wire_native_rust_scripts,
+    native_data_registry, native_data_registry_for_world, native_script_registry, native_script_registry_for_world,
+    route_pending_native_scripts, run_native_boot_attach, wire_native_rust_scripts,
 };
 
 /// Error exposing resources, wiring, or attaching native Rust scripts.

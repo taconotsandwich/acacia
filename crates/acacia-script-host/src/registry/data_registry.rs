@@ -34,6 +34,12 @@ impl DataTypeEntry {
         &self.name
     }
 
+    /// The asset header: the catalog type name of this type's data assets, the
+    /// last `.` segment of [`name`](Self::name).
+    pub fn header(&self) -> &str {
+        acacia_tree::simple_name(self.name.as_str())
+    }
+
     /// The type's id in the shared native identity hash space.
     pub fn type_id(&self) -> ScriptTypeId {
         self.type_id

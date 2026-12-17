@@ -60,6 +60,70 @@ fn scene_script_assets_stored_under_a_former_key_are_ready_before_awake() {
     );
 }
 
+/// A native data asset is the data store's, so a scene never waits on one:
+/// the reference collector leaves out a reference whose catalog type is a
+/// registered native data type's header, and keeps every other one.
+#[test]
+fn scene_references_to_native_data_assets_are_left_out() {
+    let mut app = super::fixture_app();
+    app.add_plugins(MinimalPlugins);
+    app.add_plugin(AssetLoaderPlugin);
+    super::wire_native_rust_scripts(&mut app).unwrap();
+    let data = AssetId::new();
+    let text = AssetId::new();
+    let catalog = TomlCatalog::from_toml(&format!(
+        r#"schema = {FIXTURE_CATALOG_SCHEMA}
+[[groups]]
+id = 1
+file = "resident.bin"
+compression = "none"
+[[entries]]
+asset_id = "{data}"
+type_name = "{}"
+content_group = 1
+offset = 0
+compressed_size = 0
+uncompressed_size = 0
+keys = ["project://assets/settings.acaciadata"]
+[[entries]]
+asset_id = "{text}"
+type_name = "{}"
+content_group = 1
+offset = 0
+compressed_size = 0
+uncompressed_size = 0
+keys = ["project://assets/scene-text.txt"]
+"#,
+        acacia_tree::simple_name(super::fixtures::SETTINGS),
+        Text::TYPE_NAME
+    ))
+    .unwrap();
+    app.world.resource_mut::<AssetServer>().add_catalog(catalog);
+    let collect = |asset: AssetId| {
+        let scene = acacia_node::parse_node_file(&format!(
+            r#"[node_file]
+id = "{}"
+name = "Data reference"
+format_version = {NODE_FORMAT}
+[[node]]
+id = "{}"
+name = "Probe"
+dimension = "general"
+[node.scripts."acacia_runtime::SceneAssetProbe"]
+text = "{asset}"
+"#,
+            uuid::Uuid::new_v4(),
+            uuid::Uuid::new_v4()
+        ))
+        .unwrap();
+        crate::scene_assets::collect(&app.world, &scene, &acacia_node::NodeComponentRegistry::default(), &[])
+    };
+
+    assert_eq!(collect(data), Vec::<String>::new());
+    assert_eq!(collect(text), [text.to_string()]);
+    app.shutdown().unwrap();
+}
+
 /// Load a scene whose probe stores its asset under `key`, run one frame, and
 /// return whether the asset was ready at each lifecycle step.
 fn observe_scene_asset(key: &str) -> Vec<(&'static str, bool)> {
