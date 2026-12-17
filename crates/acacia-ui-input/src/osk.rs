@@ -392,7 +392,7 @@ fn commit_draft_to_target(world: &mut World, window: WindowId, session: &ActiveO
         UIActionModifiers::EMPTY,
         acacia_ui_api::UIActionPayloadData::Command(acacia_ui_api::UIActionCommand {
             action: acacia_ui_mount::action_id_for_node(state.dom(), control)
-                .unwrap_or(acacia_ui_api::UIActionId::ZERO),
+                .unwrap_or(acacia_ui_api::UIActionId::NONE),
             argument: acacia_ui_api::UIOptionValue::none(),
         }),
     );

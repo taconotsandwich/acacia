@@ -268,7 +268,7 @@ fn longhand_ids_and_names_are_unique_and_never_zero() {
     assert_eq!(ids.len(), longhands().len(), "duplicate property id");
     assert_eq!(names.len(), longhands().len(), "duplicate property name");
     assert!(
-        longhands().iter().all(|d| !d.id().is_zero()),
+        longhands().iter().all(|d| !d.id().is_none()),
         "zero is reserved for 'no property'"
     );
     for retired in RETIRED_IDS {
@@ -439,7 +439,7 @@ fn every_shorthand_declares_the_longhands_its_expansion_writes() {
 fn unknown_names_have_no_identifier() {
     assert_eq!(longhand_id("wiggle"), None);
     assert!(!is_shorthand("wiggle"));
-    assert_eq!(longhand_css_name(UIPropertyId::ZERO), None);
+    assert_eq!(longhand_css_name(UIPropertyId::NONE), None);
     assert_eq!(longhand_css_name(UIPropertyId::new(u32::MAX)), None);
     assert!(descriptor_by_name("wiggle").is_none());
     assert!(descriptor(UIPropertyId::new(u32::MAX)).is_none());

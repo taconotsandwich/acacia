@@ -4637,7 +4637,7 @@ acacia-tween	Acacia.Engine	variant	TweenUpdatePhase	EarlyUpdate	unit	script
 acacia-tween	Acacia.Engine	variant	TweenUpdatePhase	FixedUpdate	unit	script
 acacia-tween	Acacia.Engine	variant	TweenUpdatePhase	LateUpdate	unit	script
 acacia-tween	Acacia.Engine	variant	TweenUpdatePhase	Update	unit	script
-acacia-ui-api	Acacia.Engine	const	UIActionId	ZERO		script
+acacia-ui-api	Acacia.Engine	const	UIActionId	NONE		script
 acacia-ui-api	Acacia.Engine	const	UIActionModifiers	ALL_BITS		script
 acacia-ui-api	Acacia.Engine	const	UIActionModifiers	ALT		script
 acacia-ui-api	Acacia.Engine	const	UIActionModifiers	CONTROL		script
@@ -4646,12 +4646,12 @@ acacia-ui-api	Acacia.Engine	const	UIActionModifiers	META		script
 acacia-ui-api	Acacia.Engine	const	UIActionModifiers	SHIFT		script
 acacia-ui-api	Acacia.Engine	const	UIActionPayload	PAYLOAD_LEN		script
 acacia-ui-api	Acacia.Engine	const	UIActionPayloadKind	ALL		script
-acacia-ui-api	Acacia.Engine	const	UIBindingId	ZERO		script
+acacia-ui-api	Acacia.Engine	const	UIBindingId	NONE		script
 acacia-ui-api	Acacia.Engine	const	UICollectionChange	PAYLOAD_LEN		script
-acacia-ui-api	Acacia.Engine	const	UICollectionFieldId	ZERO		script
-acacia-ui-api	Acacia.Engine	const	UICollectionId	ZERO		script
+acacia-ui-api	Acacia.Engine	const	UICollectionFieldId	NONE		script
+acacia-ui-api	Acacia.Engine	const	UICollectionId	NONE		script
 acacia-ui-api	Acacia.Engine	const	UICommandError	ALL		script
-acacia-ui-api	Acacia.Engine	const	UIDocumentInstanceId	ZERO		script
+acacia-ui-api	Acacia.Engine	const	UIDocumentInstanceId	NONE		script
 acacia-ui-api	Acacia.Engine	const	UIElementId	NONE		script
 acacia-ui-api	Acacia.Engine	const	UIEventId	ALL		script
 acacia-ui-api	Acacia.Engine	const	UIEventPhase	ALL		script
@@ -4679,6 +4679,7 @@ acacia-ui-api	Acacia.Engine	const	UIPropertyId	FOCUS_WITHIN		script
 acacia-ui-api	Acacia.Engine	const	UIPropertyId	IMAGE		script
 acacia-ui-api	Acacia.Engine	const	UIPropertyId	INPUT_MODE		script
 acacia-ui-api	Acacia.Engine	const	UIPropertyId	KEY_CLAIMS		script
+acacia-ui-api	Acacia.Engine	const	UIPropertyId	NONE		script
 acacia-ui-api	Acacia.Engine	const	UIPropertyId	PATH_DATA		script
 acacia-ui-api	Acacia.Engine	const	UIPropertyId	READ_ONLY		script
 acacia-ui-api	Acacia.Engine	const	UIPropertyId	RECT		script
@@ -4693,9 +4694,8 @@ acacia-ui-api	Acacia.Engine	const	UIPropertyId	TEXT_SELECTION		script
 acacia-ui-api	Acacia.Engine	const	UIPropertyId	VALUE		script
 acacia-ui-api	Acacia.Engine	const	UIPropertyId	VALUE_AS_NUMBER		script
 acacia-ui-api	Acacia.Engine	const	UIPropertyId	VISIBLE		script
-acacia-ui-api	Acacia.Engine	const	UIPropertyId	ZERO		script
 acacia-ui-api	Acacia.Engine	const	UIScrollAlignment	ALL		script
-acacia-ui-api	Acacia.Engine	const	UIStateId	ZERO		script
+acacia-ui-api	Acacia.Engine	const	UIStateId	NONE		script
 acacia-ui-api	Acacia.Engine	const	UIValue	PAYLOAD_LEN		script
 acacia-ui-api	Acacia.Engine	const	UIValueKind	ALL		script
 acacia-ui-api	Acacia.Engine	const	UIWheelDeltaMode	ALL		script
@@ -4772,7 +4772,7 @@ acacia-ui-api	Acacia.Engine	method	UIActionEvent	edited	self|fallible	script
 acacia-ui-api	Acacia.Engine	method	UIActionEvent	new	assoc|fallible	script
 acacia-ui-api	Acacia.Engine	method	UIActionEvent	what	self	script
 acacia-ui-api	Acacia.Engine	method	UIActionId	from_name	assoc	script
-acacia-ui-api	Acacia.Engine	method	UIActionId	is_zero	self	script
+acacia-ui-api	Acacia.Engine	method	UIActionId	is_none	self	script
 acacia-ui-api	Acacia.Engine	method	UIActionId	new	assoc	script
 acacia-ui-api	Acacia.Engine	method	UIActionId	value	self	script
 acacia-ui-api	Acacia.Engine	method	UIActionModifiers	bits	self	script
@@ -4787,7 +4787,7 @@ acacia-ui-api	Acacia.Engine	method	UIActionPayload	payload_bytes	self	script
 acacia-ui-api	Acacia.Engine	method	UIActionPayloadKind	from_u32	assoc|fallible	script
 acacia-ui-api	Acacia.Engine	method	UIActionPayloadKind	to_u32	self	script
 acacia-ui-api	Acacia.Engine	method	UIBindingId	from_name	assoc	script
-acacia-ui-api	Acacia.Engine	method	UIBindingId	is_zero	self	script
+acacia-ui-api	Acacia.Engine	method	UIBindingId	is_none	self	script
 acacia-ui-api	Acacia.Engine	method	UIBindingId	new	assoc	script
 acacia-ui-api	Acacia.Engine	method	UIBindingId	value	self	script
 acacia-ui-api	Acacia.Engine	method	UIBindingWrite	new	assoc	script
@@ -4800,11 +4800,11 @@ acacia-ui-api	Acacia.Engine	method	UICollectionChange	payload_bytes	self	script
 acacia-ui-api	Acacia.Engine	method	UICollectionChange	write	self|fallible	script
 acacia-ui-api	Acacia.Engine	method	UICollectionField	new	assoc	script
 acacia-ui-api	Acacia.Engine	method	UICollectionFieldId	from_name	assoc	script
-acacia-ui-api	Acacia.Engine	method	UICollectionFieldId	is_zero	self	script
+acacia-ui-api	Acacia.Engine	method	UICollectionFieldId	is_none	self	script
 acacia-ui-api	Acacia.Engine	method	UICollectionFieldId	new	assoc	script
 acacia-ui-api	Acacia.Engine	method	UICollectionFieldId	value	self	script
 acacia-ui-api	Acacia.Engine	method	UICollectionId	from_name	assoc	script
-acacia-ui-api	Acacia.Engine	method	UICollectionId	is_zero	self	script
+acacia-ui-api	Acacia.Engine	method	UICollectionId	is_none	self	script
 acacia-ui-api	Acacia.Engine	method	UICollectionId	new	assoc	script
 acacia-ui-api	Acacia.Engine	method	UICollectionId	value	self	script
 acacia-ui-api	Acacia.Engine	method	UICollectionKey	integer	assoc	script
@@ -4817,7 +4817,7 @@ acacia-ui-api	Acacia.Engine	method	UICollectionRecord	new	assoc	script
 acacia-ui-api	Acacia.Engine	method	UICollectionRecord	write	self|fallible	script
 acacia-ui-api	Acacia.Engine	method	UICommandError	from_u32	assoc|fallible	script
 acacia-ui-api	Acacia.Engine	method	UICommandError	to_u32	self	script
-acacia-ui-api	Acacia.Engine	method	UIDocumentInstanceId	is_zero	self	script
+acacia-ui-api	Acacia.Engine	method	UIDocumentInstanceId	is_none	self	script
 acacia-ui-api	Acacia.Engine	method	UIDocumentInstanceId	new	assoc	script
 acacia-ui-api	Acacia.Engine	method	UIDocumentInstanceId	value	self	script
 acacia-ui-api	Acacia.Engine	method	UIElementId	is_none	self	script
@@ -4854,12 +4854,12 @@ acacia-ui-api	Acacia.Engine	method	UIPointerType	to_u32	self	script
 acacia-ui-api	Acacia.Engine	method	UIPopupReason	from_u32	assoc|fallible	script
 acacia-ui-api	Acacia.Engine	method	UIPopupReason	to_u32	self	script
 acacia-ui-api	Acacia.Engine	method	UIPosition2	new	assoc	script
-acacia-ui-api	Acacia.Engine	method	UIPropertyId	is_zero	self	script
+acacia-ui-api	Acacia.Engine	method	UIPropertyId	is_none	self	script
 acacia-ui-api	Acacia.Engine	method	UIPropertyId	new	assoc	script
 acacia-ui-api	Acacia.Engine	method	UIPropertyId	value	self	script
 acacia-ui-api	Acacia.Engine	method	UIScrollAlignment	from_u32	assoc|fallible	script
 acacia-ui-api	Acacia.Engine	method	UIScrollAlignment	to_u32	self	script
-acacia-ui-api	Acacia.Engine	method	UIStateId	is_zero	self	script
+acacia-ui-api	Acacia.Engine	method	UIStateId	is_none	self	script
 acacia-ui-api	Acacia.Engine	method	UIStateId	new	assoc	script
 acacia-ui-api	Acacia.Engine	method	UIStateId	value	self	script
 acacia-ui-api	Acacia.Engine	method	UIValue	active_payload_len	self	script

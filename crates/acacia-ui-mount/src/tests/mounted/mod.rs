@@ -328,7 +328,7 @@ fn a_state_write_through_a_handle_is_refused_when_the_handle_names_nothing() {
         "a refused write stores nothing"
     );
     assert_eq!(
-        first.custom_state(handle, UIStateId::ZERO),
+        first.custom_state(handle, UIStateId::NONE),
         Ok(false),
         "the reserved identity names no state anywhere"
     );

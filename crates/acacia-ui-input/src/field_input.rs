@@ -142,7 +142,7 @@ pub(super) fn keyboard(
                 modifiers,
                 UIActionPayloadData::Command(UIActionCommand {
                     action: acacia_ui_mount::action_id_for_node(state.dom(), focused)
-                        .unwrap_or(acacia_ui_api::UIActionId::ZERO),
+                        .unwrap_or(acacia_ui_api::UIActionId::NONE),
                     argument: UIOptionValue::none(),
                 }),
             );
@@ -289,7 +289,7 @@ fn submit(
         modifiers,
         UIActionPayloadData::Command(UIActionCommand {
             action: acacia_ui_mount::action_id_for_node(state.dom(), focused)
-                .unwrap_or(acacia_ui_api::UIActionId::ZERO),
+                .unwrap_or(acacia_ui_api::UIActionId::NONE),
             argument: UIOptionValue::some(UIValue::text(text)),
         }),
     );
@@ -319,7 +319,7 @@ pub(super) fn submit_implicitly(
                 window,
                 modifiers,
                 form,
-                acacia_ui_api::UIActionId::ZERO,
+                acacia_ui_api::UIActionId::NONE,
             );
         }
         None => {}

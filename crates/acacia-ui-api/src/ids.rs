@@ -73,7 +73,7 @@ pub struct UIListenerId(u64);
 
 impl UIListenerId {
     #[cfg(test)]
-    pub(crate) const ZERO: Self = Self(0);
+    pub(crate) const NONE: Self = Self(0);
 
     #[cfg(test)]
     pub(crate) const fn new(value: u64) -> Self {
@@ -86,7 +86,7 @@ impl UIListenerId {
     }
 
     #[cfg(test)]
-    pub(crate) const fn is_zero(self) -> bool {
+    pub(crate) const fn is_none(self) -> bool {
         self.0 == 0
     }
 }
@@ -193,11 +193,11 @@ impl UIKeywordId {
     /// character -- answers zero instead of colliding with a real one.
     pub fn from_spelling(spelling: &str) -> Self {
         if spelling.is_empty() {
-            return Self::ZERO;
+            return Self::NONE;
         }
         let key = format!("{KEYWORD_KEY_PREFIX}{spelling}");
         let Ok(key) = DescriptorKey::new(key) else {
-            return Self::ZERO;
+            return Self::NONE;
         };
         match key.descriptor_id().value().as_fields().0 {
             0 => Self::new(1),

@@ -154,8 +154,8 @@ macro_rules! abi_id {
         pub struct $name($repr);
 
         impl $name {
-            /// The zero identifier.
-            pub const ZERO: Self = Self(0);
+            /// The reserved empty identifier.
+            pub const NONE: Self = Self(0);
 
             pub const fn new(value: $repr) -> Self {
                 Self(value)
@@ -165,7 +165,7 @@ macro_rules! abi_id {
                 self.0
             }
 
-            pub const fn is_zero(self) -> bool {
+            pub const fn is_none(self) -> bool {
                 self.0 == 0
             }
         }

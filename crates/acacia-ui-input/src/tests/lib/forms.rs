@@ -150,14 +150,14 @@ fn a_form_button_in_a_popup_answers_to_its_form() {
     focus(&mut world, canvas, "#ok");
     press_enter(&mut world);
     let inner = node_index(&world, canvas, "#inner");
-    assert_eq!(submits(&world), [(inner, acacia_ui_api::UIActionId::ZERO)]);
+    assert_eq!(submits(&world), [(inner, acacia_ui_api::UIActionId::NONE)]);
     hold_keys(&mut world, &[]);
     settle_documents(&mut world);
     assert!(self::canvas(&world, canvas).popups.is_open(pop));
 
     focus(&mut world, canvas, "#close");
     press_enter(&mut world);
-    assert_eq!(submits(&world), [(pop, acacia_ui_api::UIActionId::ZERO)]);
+    assert_eq!(submits(&world), [(pop, acacia_ui_api::UIActionId::NONE)]);
     hold_keys(&mut world, &[]);
     settle_documents(&mut world);
     assert!(!self::canvas(&world, canvas).popups.is_open(pop));

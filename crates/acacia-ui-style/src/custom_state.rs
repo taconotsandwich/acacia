@@ -27,7 +27,7 @@ struct CustomStates {
 impl CustomStates {
     /// The identifier of `name`, assigning the next one when it is new.
     ///
-    /// Identifiers start at one: `UIStateId::ZERO` is the reserved identity
+    /// Identifiers start at one: `UIStateId::NONE` is the reserved identity
     /// that names no state, so a zeroed ABI field can never be mistaken for
     /// the first interned name.
     fn intern(&mut self, name: &str) -> UIStateId {
@@ -82,7 +82,7 @@ pub fn custom_state_id(name: &str) -> Option<UIStateId> {
 /// The name `state` was interned under, or `None` when it names no state.
 ///
 /// Every identifier that exists came from [`intern_custom_state`], so this
-/// answers for all of them; `UIStateId::ZERO` and a number no interning
+/// answers for all of them; `UIStateId::NONE` and a number no interning
 /// produced answer `None`.
 pub fn custom_state_name(state: UIStateId) -> Option<String> {
     CUSTOM_STATES

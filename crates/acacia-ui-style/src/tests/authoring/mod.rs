@@ -181,7 +181,7 @@ fn keyword_identifiers_are_derived_from_the_spelling_and_do_not_collide() {
     let mut seen: BTreeMap<u32, &str> = BTreeMap::new();
     for spelling in crate::authoring::keyword_spellings() {
         let id = crate::authoring::keyword_identity(spelling);
-        assert!(!id.is_zero(), "`{spelling}` must have an identifier");
+        assert!(!id.is_none(), "`{spelling}` must have an identifier");
         assert_eq!(
             id,
             crate::authoring::keyword_identity(spelling),
