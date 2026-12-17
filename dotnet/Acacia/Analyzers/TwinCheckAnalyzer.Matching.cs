@@ -163,6 +163,7 @@ namespace Acacia.Analyzers
                     bool matched =
                         isDataEnumStruct && MatchDataEnumFactoryOrField(prop.Name, rustType, matchedRustVariants);
                     matched |= MatchPropertyToRust(prop, rustType, matchedRustMembers);
+                    matched |= MatchConventionsToRust(prop, csType, rustType, matchedRustMembers);
                     matched |= MatchVariantFactory(
                         prop.Name,
                         prop.IsStatic,
@@ -201,6 +202,7 @@ namespace Acacia.Analyzers
                     bool matched =
                         isDataEnumStruct && MatchDataEnumFactoryOrField(field.Name, rustType, matchedRustVariants);
                     matched |= MatchFieldOrConstToRust(field, rustType, matchedRustMembers);
+                    matched |= MatchConventionsToRust(field, csType, rustType, matchedRustMembers);
                     matched |= MatchVariantFactory(
                         field.Name,
                         field.IsStatic,
@@ -731,12 +733,17 @@ namespace Acacia.Analyzers
         }
 
         /// <summary>
-        /// The normalized Rust names a C# member name stands for: its own words, the Rust
-        /// <c>len</c> for <c>Count</c>, and the Rust <c>x</c> for <c>IsX</c>.
+        /// The normalized Rust names a C# member name stands for: its own words, also with the
+        /// words Rust shortens, the Rust <c>len</c> for <c>Count</c>, and the Rust <c>x</c> for
+        /// <c>IsX</c>.
         /// </summary>
         private static HashSet<string> CsKeys(string csName)
         {
-            var keys = new HashSet<string>(StringComparer.Ordinal) { NameConventions.NormalizeIdentifierWords(csName) };
+            var keys = new HashSet<string>(StringComparer.Ordinal)
+            {
+                NameConventions.NormalizeIdentifierWords(csName),
+                NameConventions.NormalizeIdentifierWords(RustSpelling(csName)),
+            };
             if (string.Equals(csName, "Count", StringComparison.Ordinal))
             {
                 keys.Add("len");
@@ -745,6 +752,7 @@ namespace Acacia.Analyzers
             if (csName.Length > 2 && csName.StartsWith("Is", StringComparison.Ordinal) && char.IsUpper(csName[2]))
             {
                 keys.Add(NameConventions.NormalizeIdentifierWords(csName.Substring(2)));
+                keys.Add(NameConventions.NormalizeIdentifierWords(RustSpelling(csName.Substring(2))));
             }
 
             return keys;
