@@ -1,18 +1,10 @@
-use std::ffi::{OsStr, OsString};
+use std::ffi::OsStr;
 use std::sync::Arc;
 
 use acacia_app::App;
 
 use crate::RuntimeConfig;
-
-const GRAPHICS_BACKEND_ENV: &str = "ACACIA_GRAPHICS_BACKEND";
-
-/// Error parsing the `ACACIA_GRAPHICS_BACKEND` environment override.
-#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
-pub enum GraphicsBackendOverrideError {
-    #[error("{GRAPHICS_BACKEND_ENV} must be 'native' or 'wgpu', found {value:?}")]
-    InvalidValue { value: OsString },
-}
+use crate::graphics_backend_override::{GRAPHICS_BACKEND_ENV, parse_backend};
 
 pub(crate) fn install(app: &mut App, config: &RuntimeConfig) -> Result<(), String> {
     let gpu_config = gpu_config(config, std::env::var_os(GRAPHICS_BACKEND_ENV).as_deref())?;
@@ -55,15 +47,6 @@ fn log_backend(backend: &acacia_gpu::LinkedBackend, wgpu_api: Option<&str>) {
     tracing::info!("graphics backend: {kind}");
 }
 
-/// The backend `ACACIA_GRAPHICS_BACKEND` names, when it names one. The
-/// launcher sets it for the editor it starts, and every process the editor
-/// starts inherits it, so a host opening its own device opens it on the
-/// editor's backend.
-pub fn graphics_backend_override()
--> Result<Option<acacia_core::GraphicsBackendPreference>, GraphicsBackendOverrideError> {
-    parse_backend(std::env::var_os(GRAPHICS_BACKEND_ENV).as_deref())
-}
-
 /// The project's graphics settings with the backend `ACACIA_GRAPHICS_BACKEND`
 /// names, when it names one.
 fn gpu_config(config: &RuntimeConfig, backend: Option<&OsStr>) -> Result<acacia_gpu::GraphicsConfig, String> {
@@ -72,21 +55,6 @@ fn gpu_config(config: &RuntimeConfig, backend: Option<&OsStr>) -> Result<acacia_
         gpu_config.backend = backend;
     }
     Ok(gpu_config)
-}
-
-fn parse_backend(
-    value: Option<&OsStr>,
-) -> Result<Option<acacia_core::GraphicsBackendPreference>, GraphicsBackendOverrideError> {
-    let Some(value) = value else {
-        return Ok(None);
-    };
-    match value.to_str() {
-        Some("native") => Ok(Some(acacia_core::GraphicsBackendPreference::Native)),
-        Some("wgpu") => Ok(Some(acacia_core::GraphicsBackendPreference::Wgpu)),
-        _ => Err(GraphicsBackendOverrideError::InvalidValue {
-            value: value.to_os_string(),
-        }),
-    }
 }
 
 fn linked_backend(preference: acacia_core::GraphicsBackendPreference) -> Result<acacia_gpu::LinkedBackend, String> {

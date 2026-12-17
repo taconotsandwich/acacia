@@ -16,12 +16,13 @@ pub enum PlayerOutput {
 
 /// The graphics device a player draws with: one it opens from its project's
 /// graphics settings, or one its host has already opened, together with the
-/// shader library baked for that device.
+/// shader library baked for that device. A build with the `server` feature
+/// opens no graphics device and ignores either choice.
 #[derive(Clone, Default)]
 pub enum PlayerGraphics {
     #[default]
     Open,
-    #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-rendering", not(feature = "server")))]
+    #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-rendering"))]
     Device {
         device: acacia_gpu::GpuDevice,
         shaders: std::sync::Arc<acacia_shader::ShaderLibrary>,
