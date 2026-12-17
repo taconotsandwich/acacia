@@ -1,5 +1,4 @@
 using System.Buffers.Binary;
-using System.ComponentModel;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
@@ -7,8 +6,7 @@ using System.Text.Json;
 namespace Acacia.Editor.Assets;
 
 /// <summary>CoreCLR entry points the import worker uses to run declared asset importers.</summary>
-[EditorBrowsable(EditorBrowsableState.Never)]
-public static class AssetImportWorkerBootstrap
+internal static class AssetImportWorkerBootstrap
 {
     private static readonly object Gate = new();
     private static readonly List<AssetImporterEntry> Importers = new();
