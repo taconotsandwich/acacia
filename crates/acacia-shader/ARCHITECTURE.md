@@ -88,8 +88,8 @@ Package: `acacia-rendering`. Zone: runtime.
 5. Authoring code stays out of games. `edge-feature-purity` forbids
    crates reachable from `acacia` or `acacia-runtime` from enabling
    `authoring`, `graph-authoring` or a renderer's `shader-authoring` on
-   first-party edges. `graph_feature_boundary` pins the
-   `graph-authoring` gates.
+   first-party edges. `acacia-dev-policy`
+   (`dependency_contract::boundaries`) pins the `graph-authoring` gates.
 6. `graph_compiler` depends only on this crate's preprocessor and naga.
    It must not depend on `acacia-material`, which depends on this crate.
    Generated graphs resolve `#import` from `GENERATED_ROOT_PATH`, beside
@@ -136,8 +136,7 @@ Package: `acacia-rendering`. Zone: runtime.
   modules on a wgpu device from `GpuTestHarness`, so
   `breadth.acacia-shader` needs a GPU adapter.
 - `tests/integration/main.rs`: `graph_authoring` (`graph-authoring`),
-  `graph_feature_boundary`, and `shader_phase_gate` (`authoring` and
-  `compute`): baked assets through the registered loader and plugin.
+  and `shader_phase_gate` (`authoring` and `compute`): baked assets through the registered loader and plugin.
 - Steps: `breadth.acacia-shader`, `breadth.acacia-shader.graph`,
   `breadth.acacia-shader.phase`, `gpu.shader-variant-cache` (runs
   `variant_cache::tests::`) and `fast.complexity`.

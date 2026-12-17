@@ -11,24 +11,8 @@ pub(super) const LEGACY_SOURCE_TEXT_TESTS: &[(&str, &str)] = &[
         "session::tests::architecture::session_tree_is_wire_free_and_uniquely_owns_play_state",
     ),
     (
-        "crates/acacia-graph-view-ui/tests/integration/main.rs",
-        "integration::main::ui_projection_manifest_excludes_authoring_encoder_and_scripting_crates",
-    ),
-    (
         "crates/acacia-graph-view/tests/integration/main.rs",
         "integration::main::runtime_public_surface_has_no_source_topology_mutation_or_encoding_api",
-    ),
-    (
-        "crates/acacia-graph-view/tests/integration/main.rs",
-        "integration::main::runtime_view_manifest_excludes_authoring_and_encoder_crates",
-    ),
-    (
-        "crates/acacia-graph/src/tests/boundary_tests/mod.rs",
-        "boundary_tests::authoring_core_has_no_runtime_editor_or_import_dependency",
-    ),
-    (
-        "crates/acacia-graph/tests/integration/dependency_boundary.rs",
-        "integration::main::dependency_boundary::player_and_managed_surfaces_do_not_depend_on_graph_authoring",
     ),
     (
         "crates/acacia-runtime/src/tests/source_layout.rs",
@@ -41,14 +25,6 @@ pub(super) const LEGACY_SOURCE_TEXT_TESTS: &[(&str, &str)] = &[
     (
         "crates/acacia-runtime/src/tests/source_layout.rs",
         "tests::source_layout::web_managed_dispatch_is_split_from_web_boot",
-    ),
-    (
-        "crates/acacia-shader/tests/integration/graph_feature_boundary.rs",
-        "integration::main::graph_feature_boundary::graph_authoring_dependency_and_modules_remain_explicitly_gated",
-    ),
-    (
-        "crates/acacia-ui-core/src/tests/boundary_tests/mod.rs",
-        "boundary_tests::manifest_has_no_render_window_input_or_gpu_runtime_dependencies",
     ),
 ];
 

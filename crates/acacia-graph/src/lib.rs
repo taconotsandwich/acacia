@@ -55,7 +55,3 @@ pub use transaction::{
 };
 pub use validation::{GraphValidationError, validate_core, validate_core_result};
 pub use value::{GraphAssetValue, GraphListValue, GraphMapValue, GraphValue, OpaqueTable, PropertyMap};
-
-#[cfg(test)]
-#[path = "tests/boundary_tests/mod.rs"]
-mod boundary_tests;

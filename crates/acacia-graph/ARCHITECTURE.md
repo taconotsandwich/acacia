@@ -19,7 +19,7 @@ Package: `acacia-graph`. Zone: runtime.
   to runtime bytes). Domains live elsewhere: `acacia-animation3d`,
   `acacia-behavior`, `acacia-shader`, `acacia-audio-source-graph`.
 - Depends on no runtime, scripting, bindgen, editor, import or UI crate
-  (`src/tests/boundary_tests`).
+  (`acacia-dev-policy` `dependency_contract::boundaries`).
 
 ## Layout
 
@@ -89,7 +89,7 @@ Package: `acacia-graph`. Zone: runtime.
   `toml_edit` for source.
 - Domain crates reach it through their `graph-authoring` features, which
   `edge-feature-purity` keeps off every game-linked edge.
-  `tests/integration/dependency_boundary.rs` holds that `acacia-runtime`,
+  `acacia-dev-policy` holds that `acacia-runtime`,
   `acacia-script-cs`, `acacia-script-host`, `acacia-script-rs`, `acacia-scripting-core` and
   `acacia-scripting-ffi` depend on it only for tests.
 - Dependents: `acacia-graph-import`, `acacia-graph-editor`,
@@ -102,9 +102,9 @@ Package: `acacia-graph`. Zone: runtime.
 
 - `tests/integration/`: one binary over schemas, registries, validation
   (with `proptest`), transactions (hierarchy, paste), compiler contracts,
-  source round-trips and splices, and the dependency boundary. Fixtures
+  source round-trips and splices. Fixtures
   in `tests/fixtures/` (`minimal`, `rich`, `unknown`, `corrupt`).
-- `src/tests/ids` and `src/tests/boundary_tests` are unit tests.
+- `src/tests/ids` and `src/tests/change` are unit tests.
 - Steps: `breadth.acacia-graph`.
 
 ## Entry points

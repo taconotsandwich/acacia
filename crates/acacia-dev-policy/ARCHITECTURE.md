@@ -37,7 +37,7 @@ Package: none. Zone: dev.
 | `src/tests/backend_features` | `acacia-video-vulkan` leaves `acacia-gpu` on its native backend: its feature tree never turns on the `wgpu` feature |
 | `src/tests/source_text_ratchet` | A `syn` walk of every workspace `.rs` file that finds test call sites reading source through `include_str!`, compared with the ledger in `src/tests/source_text_ratchet/ledger.rs`; `child_stdio` requires every test-reachable child of `current_exe` started by `spawn` or `status` to set stdin, stdout and stderr |
 | `src/tests/warnings` | Expands `_lint-runtime`, `_lint-editor`, `_lint-dev` and `_lint-cli` with `just --dry-run` and checks they cover every workspace package outside `EXCLUDED_PACKAGES` and every gated target |
-| `tests/integration/dependency_contract` | The cross-crate edges, the dimension rules (`dimensions`, `dimension_taxonomy`, `dimension_hubs`) and the dev tool closure (`ci_tools`); `workspace_graph` loads the metadata once |
+| `tests/integration/dependency_contract` | The cross-crate edges, the `boundaries` table (forbidden direct dependencies per crate and the dependencies a feature switches on), the dimension rules (`dimensions`, `dimension_taxonomy`, `dimension_hubs`) and the dev tool closure (`ci_tools`); `workspace_graph` loads the metadata once |
 | `tests/integration/run_steps`, `tests/integration/line_endings.rs` | `.config/just/run-steps` over the catalog in `tests/fixtures/run_steps`: tiers, filters, engine profiles (`--engine-profile`, derived defaults, `profile=full`, rewritten recipes, dotnet defines and left-out reasons), timeouts and the cargo lock waits and builds they leave out, process-group stops, jobs, the lock, setup, environment, build groups freed after their last step (interrupts too), a folder under another process's flock left to it and freed when it lets go, a check's own shared lock on its folders until it frees them (a daemon, a killed check, an earlier remover), nested folders, a blocked list after an interrupt, CRLF test reports |
 | `tests/integration/host_profile.rs` | `.config/just/host-profile`: ratios from the local check settings, cgroup limits, explicit settings files, the Windows jobserver |
 | `tests/integration/local_env`, `tests/integration/local_tools` | `.config/just/local-env` puts receipted pinned tools from the checkout's local folder first on the path, names that folder to what a recipe starts and names a receipted libclang and its resource folder to bindgen (`LIBCLANG_PATH`, `-resource-dir` in `BINDGEN_EXTRA_CLANG_ARGS`) without touching the path, a receipted Android SDK root to the Android build (`ANDROID_HOME`), a receipted Temurin JDK to its Gradle (`JAVA_HOME`), a receipted Gradle home to the wrapper (`GRADLE_USER_HOME`) and a receipted Android Gradle plugin repository to that home's init script (`ACACIA_ANDROID_MAVEN_REPOSITORY`), over a host's own like the .NET root; `.config/cargo/pkg-config` adds the folder's sysroot after the host's pkgconfig folders; `.config/vendor/tools.cmake` fetches the tools from a `file://` mirror, unpacks only libclang and, in a folder of its own, the clang and clang++ drivers, each with the builtin headers, from the LLVM release, builds nasm and valgrind from source on Linux with the host cc while macOS source builds keep Apple clang (elsewhere valgrind is its headers alone, under the same receipt), builds qemu-system-aarch64 on Linux from its source with the pinned ninja (a build input the `.env` path leaves out), the pinned dtc source as its `subprojects/dtc` and the pinned wheel file in its `python/wheels`, so configure runs offline, lays the pinned Android NDK, platform and build-tools out as one SDK root, with the package.xml sdkmanager would write for the platform and the build-tools and the Android SDK License file the user accepted, unpacks Temurin's JDK once its release file names the pin, lays the Gradle the Android wrapper pins out as the Gradle home that wrapper reads, with the init script that makes that repository a build's only one, and lays every file `.config/vendor/android-gradle-plugin.tsv` lists out as one Maven repository on Linux x64, and writes receipts; `.config/vendor/cmake.sh` bootstraps the pinned CMake |
@@ -94,19 +94,24 @@ Package: none. Zone: dev.
    dimension never pulls in the other, by dependency or default features.
    The taxonomy reads the real dependency and feature tables, never
    feature names.
-7. The `cargo tree` tests in `src/tests/dependency_contract` and
+7. `boundaries` holds as data the names and prefixes a graph, UI core,
+   runtime or scripting crate must not declare as a normal or build
+   dependency, and what the shader's `authoring` and `graph-authoring`
+   features switch on, from the one `cargo metadata` run. It also holds
+   that the UI API descriptor names no graph authoring type.
+8. The `cargo tree` tests in `src/tests/dependency_contract` and
    `src/tests/backend_features` first run a positive control that must
    show the edge, so they cannot pass by seeing nothing.
-8. The ledger holds sorted, unique path and test identities. Replacing a
+9. The ledger holds sorted, unique path and test identities. Replacing a
    source inspection with a behavior test retires its entry, even when
    the test keeps its name. A test that reaches a production API which
    embeds source does not count: a public non-test function, or a public
    constant or static whose type holds no text. Reading a constant that
    holds the text still counts.
-9. The architecture doc test takes the members and the zones from one
-   `cargo metadata` run with every feature on, keeping every target, so a
-   member reached only through a platform dependency keeps its zone. It
-   collects every problem of every member and fails once with the list.
+10. The architecture doc test takes the members and the zones from one
+    `cargo metadata` run with every feature on, keeping every target, so a
+    member reached only through a platform dependency keeps its zone. It
+    collects every problem of every member and fails once with the list.
 
 ## Dependencies
 
