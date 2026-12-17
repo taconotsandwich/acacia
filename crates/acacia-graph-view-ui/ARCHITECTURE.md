@@ -83,8 +83,7 @@ Package: `acacia-graph`. Zone: runtime.
   a UI world where a click changes only selection, stale input against a
   recycled record, the scene descriptor round trip, and borderless node
   styles from the stylesheet.
-- `tests/integration/main.rs`: the manifest boundary and a `cargo tree`
-  check that `acacia-runtime` with `acacia-graph` reaches this crate but
+- `tests/integration/main.rs`: a `cargo tree` check that `acacia-runtime` with `acacia-graph` reaches this crate but
   not graph authoring or the encoder.
 - Steps: `breadth.acacia-graph-view-ui`.
 

@@ -23,10 +23,6 @@ pub(super) const LEGACY_SOURCE_TEXT_TESTS: &[(&str, &str)] = &[
         "session::tests::architecture::session_tree_is_wire_free_and_uniquely_owns_play_state",
     ),
     (
-        "crates/acacia-graph-view-ui/tests/integration/main.rs",
-        "integration::main::ui_projection_manifest_excludes_authoring_encoder_and_scripting_crates",
-    ),
-    (
         "crates/acacia-graph-view/tests/integration/main.rs",
         "integration::main::runtime_public_surface_has_no_source_topology_mutation_or_encoding_api",
     ),
