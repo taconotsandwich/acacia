@@ -81,6 +81,7 @@ fn runtime_2d_config() -> RuntimeConfig {
 mod activity_oracle;
 #[cfg(feature = "scripting")]
 mod attach_batch;
+mod build_script;
 mod execution_lifecycle;
 #[cfg(feature = "scripting")]
 mod managed_reference;

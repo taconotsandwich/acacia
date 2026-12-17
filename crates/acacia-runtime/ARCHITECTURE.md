@@ -125,21 +125,19 @@ an app that recorded a `StartupError` and returns the error.
 ## Testing
 
 - Lib tests under `src/tests/` cover the mounted Rust listener host;
-  `src/tests/source_layout.rs` pins web boot order; `src/tests/web_boot/`
-  tests the browser-free web boot steps on the host. Nothing runs tests on
-  wasm32. `breadth.acacia-runtime`
-  needs dotnet.
+  `source_layout.rs` pins web boot order, `web_boot/` tests the
+  browser-free web boot steps on the host, and `build_script.rs` runs
+  `build.rs` per target to check its link directives. Nothing runs tests on
+  wasm32. `breadth.acacia-runtime` needs dotnet.
 - Named tests: `gpu.runtime-camera2d-jobs`, `net.headless-runtime`,
   `net.native-host-assets`, `fast.runtime-pending-script-diagnostics`,
   `fast.runtime-persistence-tests` (`tests/integration/persistence_interop/`),
   `fast.runtime-plugin-dylib-scripts`.
-- Builds and lints: `fast.runtime-plugin-embedded-host`,
-  `fast.editor-runtime-plugin-embedded-host`, `net.headless-native-sdk`,
-  `isolation.runtime-featureless-build`, `isolation.runtime-render3d-build`,
-  `isolation.runtime-wasm-{featureless,window,<package>}-check` (per web
-  package), `isolation.runtime-wasm-{web,scaffold}-build`,
-  `isolation.runtime-server-product-check`, `isolation.runtime-android-lint`,
-  `isolation.runtime-script-ui-lint`, `isolation.runtime-project-tests-lint`.
+- Builds and lints: `fast.{,editor-}runtime-plugin-embedded-host`,
+  `net.headless-native-sdk`, `isolation.runtime-{featureless,render3d}-build`,
+  `isolation.runtime-wasm-{featureless,window,<package>}-check`,
+  `isolation.runtime-wasm-{web,scaffold}-build`,
+  `isolation.runtime-server-product-check`, `isolation.runtime-*-lint`.
 
 ## Entry points
 

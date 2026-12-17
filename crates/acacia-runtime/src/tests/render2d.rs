@@ -322,10 +322,3 @@ fn main_program_exports(symbol: &str) -> bool {
         unsafe { acacia_dylib::main_program_symbol_value::<*const std::ffi::c_void>(name.as_bytes_with_nul()) };
     lookup.expect("the main program image is searchable").is_some()
 }
-
-#[test]
-fn windows_runtime_uses_gnu_export_all_for_the_complete_ffi_surface() {
-    let build_src = include_str!("../../build.rs");
-    assert!(build_src.contains("-Wl,--export-all-symbols"));
-    assert!(!build_src.contains("/EXPORT:"));
-}

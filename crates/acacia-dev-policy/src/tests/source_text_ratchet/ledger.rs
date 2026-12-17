@@ -43,10 +43,6 @@ pub(super) const LEGACY_SOURCE_TEXT_TESTS: &[(&str, &str)] = &[
         "integration::main::dependency_boundary::player_and_managed_surfaces_do_not_depend_on_graph_authoring",
     ),
     (
-        "crates/acacia-runtime/src/tests/render2d.rs",
-        "tests::render2d::windows_runtime_uses_gnu_export_all_for_the_complete_ffi_surface",
-    ),
-    (
         "crates/acacia-runtime/src/tests/source_layout.rs",
         "tests::source_layout::web_boot_data_and_fetch_are_split_from_web_entrypoint",
     ),
