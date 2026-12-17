@@ -96,6 +96,41 @@ fn host_selection_routes_round_trip_multi_selection() {
     assert_eq!(active.value, Some(EditorHostValue::Null));
 }
 
+/// The host holds no state of its own: it is zero-sized, every dispatch entry
+/// point borrows it shared, and a command sent through one host is seen by a
+/// query sent through another over the same session.
+#[test]
+fn editor_host_is_a_stateless_route_adapter() {
+    assert_eq!(std::mem::size_of::<EditorHost>(), 0);
+    let _: fn(&EditorHost, &mut EditorSession, EditorHostRequest) -> EditorHostResponse = EditorHost::dispatch;
+    let _: fn(
+        &EditorHost,
+        &mut EditorSession,
+        &acacia_editor_protocol::routes::RouteSpec,
+        &EditorHostRequest,
+    ) -> EditorHostResponse = EditorHost::dispatch_spec;
+    let _: fn(&EditorHost, &mut EditorSession, &str) -> EditorHostResponse = EditorHost::dispatch_json_response;
+    let _: fn(&EditorHost, &mut EditorSession, &str) -> String = EditorHost::dispatch_json;
+
+    let mut state = EditorState::default();
+    state.set_nodes(vec![Node::new("node-a", "Node A")]);
+    let mut session = EditorSession::from_state(state);
+    let set = EditorHost::new().dispatch(
+        &mut session,
+        EditorHostRequest::new("Acacia.Editor.World.Selection.Set").with_argument(
+            "nodes",
+            EditorHostValue::List(vec![EditorHostValue::String("node-a".to_string())]),
+        ),
+    );
+    assert!(set.is_success(), "selection set failed: {set:?}");
+
+    let active = EditorHost::new().dispatch(
+        &mut session,
+        EditorHostRequest::new("Acacia.Editor.World.Selection.Active"),
+    );
+    assert_eq!(active.value.as_ref().unwrap().as_str(), Some("node-a"));
+}
+
 #[test]
 fn send_input_and_pointer_validate_and_forward_string_or_list_arguments() {
     let backend = crate::test_play_backend::Backend::default();

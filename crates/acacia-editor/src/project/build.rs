@@ -378,7 +378,7 @@ fn build_editor_plugins(
         })
 }
 
-fn script_build_outcome(
+pub(super) fn script_build_outcome(
     project_dir: &std::path::Path,
     output_dir: PathBuf,
     script_assembly_path: Option<PathBuf>,
@@ -421,6 +421,13 @@ pub fn build_project_scripts(state: &mut EditorState) -> Result<(), EditorProjec
     // The synchronous host route is not user-cancellable; hand it a fresh,
     // never-tripped handle so it behaves exactly as before.
     let outcome = run_build_scripts_blocking(&params, &BuildCancelHandle::new())?;
+    apply_build_outcome(state, outcome)
+}
+
+/// Install what a script build produced into `state`: the console report, the
+/// reference metadata and behaviours it loaded, and a sweep of the open
+/// world's reference graphs against that metadata.
+pub(super) fn apply_build_outcome(state: &mut EditorState, outcome: BuildOutcome) -> Result<(), EditorProjectError> {
     let descriptor_level = outcome.descriptor_level;
     let descriptor_message = outcome.descriptor_warning.clone();
     state.report_info(outcome.info_message, "scripting");

@@ -1,5 +1,5 @@
 #[test]
-fn project_caches_authoritative_reference_editor_metadata_and_refreshes_it_on_open_and_build() {
+fn reference_editor_metadata_carries_type_defaults_and_owner_layouts() {
     use acacia_script_fields::field_map::{reflection::seal_field_map_metadata_layout_fingerprints, DynamicFieldDefault, FieldBlobEntry, FieldMapMetadata, FieldMapResource, ReferenceTypeEntry};
 
     let full_name = "Game.EnemyTarget";
@@ -55,14 +55,6 @@ fn project_caches_authoritative_reference_editor_metadata_and_refreshes_it_on_op
         owner_type_id
     );
     assert!(!metadata.schema().is_empty());
-
-    let lifecycle = include_str!("../../project/lifecycle.rs");
-    assert!(lifecycle.contains("state.set_reference_editor_metadata(reference_metadata);"));
-    assert!(lifecycle.contains("state.validate_and_sweep_reference_graphs()?;"));
-    let build = include_str!("../../project/build.rs");
-    assert!(build.contains("reference_metadata = load_reference_editor_metadata(project_dir)?;"));
-    assert!(build.contains("state.set_reference_editor_metadata(outcome.reference_metadata);"));
-    assert!(build.contains("state.validate_and_sweep_reference_graphs()?;"));
 }
 
 #[test]

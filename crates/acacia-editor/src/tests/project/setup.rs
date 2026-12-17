@@ -5,7 +5,8 @@ use acacia_asset::{ImportRecord, ManifestOutput};
 use acacia_node::{NodeData, NodeHeader, NodeSettings};
 use acacia_script_fields::field_map::BEHAVIOR_MANIFEST_SCHEMA;
 use crate::project::DATA_MANIFEST_SCHEMA;
-use acacia_script_fields::field_map::{reflection::seal_script_layout_fingerprint, FieldBlobEntry, FIELD_MAP_VERSION};
+use acacia_script_fields::field_map::{FieldBlobEntry, FieldMapMetadata};
+use field_map_writer::write_field_map;
 use uuid::Uuid;
 
 fn test_import_action(

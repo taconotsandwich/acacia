@@ -11,6 +11,12 @@ impl EditorState {
         self.reference_schema = Some(metadata.schema);
     }
 
+    /// The authored defaults the project's compiled field map declares for the
+    /// reference type `type_id`, once the project's script metadata is loaded.
+    pub fn reference_type_defaults(&self, type_id: u64) -> Option<&SerializedReferenceTypeDefaults> {
+        self.reference_type_defaults.get(&type_id)
+    }
+
     pub fn validate_and_sweep_reference_graphs(&mut self) -> Result<(), EditorStateError> {
         self.rebuild_expanded();
         let mut next_nodes = self.nodes.clone();
