@@ -35,8 +35,8 @@ mod error;
 mod ffi_exports;
 #[cfg(all(feature = "acacia-rendering", not(feature = "server")))]
 mod graphics;
-#[cfg(all(feature = "acacia-rendering", not(feature = "server")))]
-pub use graphics::{GraphicsBackendOverrideError, graphics_backend_override};
+mod graphics_backend_override;
+pub use graphics_backend_override::{GraphicsBackendOverrideError, graphics_backend_override};
 #[cfg(feature = "remote-inspection")]
 mod inspect_remote;
 #[cfg(all(feature = "remote-inspection", not(target_arch = "wasm32")))]
