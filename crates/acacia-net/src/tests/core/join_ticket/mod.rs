@@ -12,8 +12,8 @@ fn key() -> JoinTicketSigningKey {
 fn options(audience: &[u8]) -> JoinTicketValidationOptions {
     JoinTicketValidationOptions {
         audience: audience.to_vec(),
-        clock_skew_seconds: 0,
-        max_lifetime_seconds: MAX_JOIN_TICKET_LIFETIME_SECONDS,
+        clock_skew: Duration::ZERO,
+        max_lifetime: Duration::from_secs(MAX_JOIN_TICKET_LIFETIME_SECONDS),
         replay_capacity: 16,
     }
 }
@@ -31,7 +31,7 @@ fn wire_layout_and_tag_match_the_managed_ticket() {
     let issuer = JoinTicketIssuer::new(key(), "server-alpha").unwrap();
     let nonce = std::array::from_fn(|index| 0xA0 + index as u8);
     let ticket = issuer
-        .issue_at(SUBJECT, std::time::Duration::from_secs(30), &[1, 2, 3, 4], NOW, nonce)
+        .issue_at(SUBJECT, Duration::from_secs(30), &[1, 2, 3, 4], NOW, nonce)
         .unwrap();
     let bytes = ticket.as_bytes();
     let (body, tag) = bytes.split_at(bytes.len() - JOIN_TICKET_TAG_BYTES);
@@ -54,12 +54,8 @@ fn wire_layout_and_tag_match_the_managed_ticket() {
 fn issued_tickets_have_fresh_nonces_and_redeem_once() {
     let issuer = JoinTicketIssuer::new(key(), " server-alpha ").unwrap();
     let auth = JoinTicketAuthenticator::new(key(), options(b"server-alpha")).unwrap();
-    let first = issuer
-        .issue(SUBJECT, std::time::Duration::from_secs(30), b"player-one")
-        .unwrap();
-    let second = issuer
-        .issue(SUBJECT, std::time::Duration::from_secs(30), b"player-one")
-        .unwrap();
+    let first = issuer.issue(SUBJECT, Duration::from_secs(30), b"player-one").unwrap();
+    let second = issuer.issue(SUBJECT, Duration::from_secs(30), b"player-one").unwrap();
     assert_ne!(first.identity().nonce, second.identity().nonce);
     assert_eq!(auth.try_validate(first.as_bytes()).unwrap(), *first.identity());
     assert_eq!(
@@ -302,11 +298,93 @@ fn ticket_and_field_limits_match_managed_caps() {
     );
 
     let mut excessive_skew = options(b"server-alpha");
-    excessive_skew.clock_skew_seconds = MAX_JOIN_TICKET_CLOCK_SKEW_SECONDS + 1;
+    excessive_skew.clock_skew = Duration::from_secs(MAX_JOIN_TICKET_CLOCK_SKEW_SECONDS + 1);
     assert!(matches!(
         JoinTicketAuthenticator::new(key, excessive_skew),
         Err(JoinTicketConfigError::ClockSkewTooLarge)
     ));
+}
+
+fn config_with(clock_skew: Duration, max_lifetime: Duration) -> Result<JoinTicketAuthenticator, JoinTicketConfigError> {
+    let mut options = options(b"server-alpha");
+    options.clock_skew = clock_skew;
+    options.max_lifetime = max_lifetime;
+    JoinTicketAuthenticator::new(key(), options)
+}
+
+const TICK: Duration = Duration::from_nanos(100);
+
+#[test]
+fn clock_skew_bounds_match_the_managed_validation() {
+    let lifetime = Duration::from_secs(MAX_JOIN_TICKET_LIFETIME_SECONDS);
+    let max_skew = Duration::from_secs(MAX_JOIN_TICKET_CLOCK_SKEW_SECONDS);
+    assert!(config_with(Duration::ZERO, lifetime).is_ok());
+    assert!(config_with(TICK, lifetime).is_ok());
+    assert!(config_with(max_skew - TICK, lifetime).is_ok());
+    assert!(config_with(max_skew, lifetime).is_ok());
+    assert!(matches!(
+        config_with(max_skew + TICK, lifetime),
+        Err(JoinTicketConfigError::ClockSkewTooLarge)
+    ));
+}
+
+#[test]
+fn max_lifetime_bounds_match_the_managed_validation() {
+    let max_lifetime = Duration::from_secs(MAX_JOIN_TICKET_LIFETIME_SECONDS);
+    assert!(matches!(
+        config_with(Duration::ZERO, Duration::ZERO),
+        Err(JoinTicketConfigError::InvalidMaximumLifetime)
+    ));
+    assert!(config_with(Duration::ZERO, TICK).is_ok());
+    assert!(config_with(Duration::ZERO, max_lifetime - TICK).is_ok());
+    assert!(config_with(Duration::ZERO, max_lifetime).is_ok());
+    assert!(matches!(
+        config_with(Duration::ZERO, max_lifetime + TICK),
+        Err(JoinTicketConfigError::InvalidMaximumLifetime)
+    ));
+}
+
+#[test]
+fn fractional_max_lifetime_rounds_up_to_whole_seconds() {
+    let key = key();
+    let at_limit = encode_ticket(&key, NOW, NOW + 2, [0x50; 16], SUBJECT, b"server-alpha", &[]);
+    let past_limit = encode_ticket(&key, NOW, NOW + 3, [0x51; 16], SUBJECT, b"server-alpha", &[]);
+    let auth = config_with(Duration::ZERO, Duration::from_millis(1500)).unwrap();
+    assert!(auth.try_validate_at(&at_limit, NOW).is_ok());
+    assert_eq!(
+        auth.try_validate_at(&past_limit, NOW),
+        Err(JoinTicketValidationError::InvalidLifetime)
+    );
+
+    let one_tick = config_with(Duration::ZERO, TICK).unwrap();
+    let one_second = encode_ticket(&key, NOW, NOW + 1, [0x52; 16], SUBJECT, b"server-alpha", &[]);
+    let two_seconds = encode_ticket(&key, NOW, NOW + 2, [0x53; 16], SUBJECT, b"server-alpha", &[]);
+    assert!(one_tick.try_validate_at(&one_second, NOW).is_ok());
+    assert_eq!(
+        one_tick.try_validate_at(&two_seconds, NOW),
+        Err(JoinTicketValidationError::InvalidLifetime)
+    );
+}
+
+#[test]
+fn fractional_clock_skew_rounds_up_to_whole_seconds() {
+    let key = key();
+    let auth = config_with(Duration::from_millis(500), Duration::from_secs(60)).unwrap();
+    let one_ahead = encode_ticket(&key, NOW + 1, NOW + 31, [0x60; 16], SUBJECT, b"server-alpha", &[]);
+    let two_ahead = encode_ticket(&key, NOW + 2, NOW + 32, [0x61; 16], SUBJECT, b"server-alpha", &[]);
+    assert!(auth.try_validate_at(&one_ahead, NOW).is_ok());
+    assert_eq!(
+        auth.try_validate_at(&two_ahead, NOW),
+        Err(JoinTicketValidationError::OutsideValidityWindow)
+    );
+
+    let expired_one = encode_ticket(&key, NOW - 31, NOW - 1, [0x62; 16], SUBJECT, b"server-alpha", &[]);
+    let expired_two = encode_ticket(&key, NOW - 32, NOW - 2, [0x63; 16], SUBJECT, b"server-alpha", &[]);
+    assert!(auth.try_validate_at(&expired_one, NOW).is_ok());
+    assert_eq!(
+        auth.try_validate_at(&expired_two, NOW),
+        Err(JoinTicketValidationError::OutsideValidityWindow)
+    );
 }
 
 fn hex_upper(bytes: &[u8]) -> String {

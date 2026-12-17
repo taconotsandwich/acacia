@@ -151,8 +151,8 @@ public sealed partial class NetworkAuthenticationTests
             new JoinTicketValidationOptions
             {
                 Audience = Audience,
-                ClockSkewSeconds = TimeSpan.Zero,
-                MaxLifetimeSeconds = TimeSpan.FromMinutes(5),
+                ClockSkew = TimeSpan.Zero,
+                MaxLifetime = TimeSpan.FromMinutes(5),
                 ReplayCapacity = 1,
             },
             time
@@ -244,6 +244,127 @@ public sealed partial class NetworkAuthenticationTests
             )
         );
         Assert.False(cache.TrySpend(new JoinTicketNonce(2, 1), expiresAt: 400, oldestAcceptedExpiration: 101));
+    }
+
+    private const long Tick = 1;
+    private const long Second = TimeSpan.TicksPerSecond;
+    private const long MaxSkew = 30 * Second;
+    private const long MaxLifetime = 300 * Second;
+
+    [Theory]
+    [InlineData(0, true)]
+    [InlineData(Tick, true)]
+    [InlineData(MaxSkew - Tick, true)]
+    [InlineData(MaxSkew, true)]
+    [InlineData(MaxSkew + Tick, false)]
+    [InlineData(-Tick, false)]
+    public void JoinTicket_ClockSkewBoundsMatchRust(long ticks, bool accepted)
+    {
+        AssertOptionsBound(
+            new JoinTicketValidationOptions { Audience = Audience, ClockSkew = new TimeSpan(ticks) },
+            accepted
+        );
+    }
+
+    [Theory]
+    [InlineData(0, false)]
+    [InlineData(-Tick, false)]
+    [InlineData(Tick, true)]
+    [InlineData(MaxLifetime - Tick, true)]
+    [InlineData(MaxLifetime, true)]
+    [InlineData(MaxLifetime + Tick, false)]
+    public void JoinTicket_MaxLifetimeBoundsMatchRust(long ticks, bool accepted)
+    {
+        AssertOptionsBound(
+            new JoinTicketValidationOptions { Audience = Audience, MaxLifetime = new TimeSpan(ticks) },
+            accepted
+        );
+    }
+
+    [Fact]
+    public void JoinTicket_FractionalMaxLifetimeRoundsUpToWholeSeconds()
+    {
+        var time = new MutableTimeProvider(DateTimeOffset.FromUnixTimeSeconds(1_700_000_000));
+        byte[] secret = Enumerable.Repeat((byte)0x31, JoinTicketSigningKey.SecretSize).ToArray();
+        using JoinTicketSigningKey key = JoinTicketSigningKey.FromBytes(5, secret);
+        using JoinTicketIssuer issuer = JoinTicketIssuer.Create(key, Audience, time);
+        using JoinTicketAuthenticator fractional = JoinTicketAuthenticator.Create(
+            key,
+            new JoinTicketValidationOptions { Audience = Audience, MaxLifetime = TimeSpan.FromMilliseconds(1500) },
+            time
+        );
+        using JoinTicketAuthenticator oneTick = JoinTicketAuthenticator.Create(
+            key,
+            new JoinTicketValidationOptions { Audience = Audience, MaxLifetime = new TimeSpan(Tick) },
+            time
+        );
+        Assert.True(TryValidate(fractional, issuer, TimeSpan.FromSeconds(2)));
+        Assert.False(TryValidate(fractional, issuer, TimeSpan.FromSeconds(3)));
+        Assert.True(TryValidate(oneTick, issuer, TimeSpan.FromSeconds(1)));
+        Assert.False(TryValidate(oneTick, issuer, TimeSpan.FromSeconds(2)));
+
+        CryptographicOperations.ZeroMemory(secret);
+    }
+
+    [Fact]
+    public void JoinTicket_FractionalClockSkewRoundsUpToWholeSeconds()
+    {
+        var now = DateTimeOffset.FromUnixTimeSeconds(1_700_000_000);
+        var verifierTime = new MutableTimeProvider(now);
+        byte[] secret = Enumerable.Repeat((byte)0x32, JoinTicketSigningKey.SecretSize).ToArray();
+        using JoinTicketSigningKey key = JoinTicketSigningKey.FromBytes(6, secret);
+        using JoinTicketAuthenticator authenticator = JoinTicketAuthenticator.Create(
+            key,
+            new JoinTicketValidationOptions
+            {
+                Audience = Audience,
+                ClockSkew = TimeSpan.FromMilliseconds(500),
+                MaxLifetime = TimeSpan.FromMinutes(1),
+            },
+            verifierTime
+        );
+
+        Assert.True(TryValidateIssuedAt(authenticator, key, now.AddSeconds(1), TimeSpan.FromSeconds(30)));
+        Assert.False(TryValidateIssuedAt(authenticator, key, now.AddSeconds(2), TimeSpan.FromSeconds(30)));
+        Assert.True(TryValidateIssuedAt(authenticator, key, now.AddSeconds(-31), TimeSpan.FromSeconds(30)));
+        Assert.False(TryValidateIssuedAt(authenticator, key, now.AddSeconds(-32), TimeSpan.FromSeconds(30)));
+
+        CryptographicOperations.ZeroMemory(secret);
+    }
+
+    private static void AssertOptionsBound(JoinTicketValidationOptions options, bool accepted)
+    {
+        byte[] secret = Enumerable.Repeat((byte)0x33, JoinTicketSigningKey.SecretSize).ToArray();
+        using JoinTicketSigningKey key = JoinTicketSigningKey.FromBytes(7, secret);
+        if (accepted)
+        {
+            using JoinTicketAuthenticator authenticator = JoinTicketAuthenticator.Create(key, options);
+        }
+        else
+        {
+            Assert.Throws<ArgumentOutOfRangeException>(() => JoinTicketAuthenticator.Create(key, options));
+        }
+        CryptographicOperations.ZeroMemory(secret);
+    }
+
+    private static bool TryValidate(JoinTicketAuthenticator authenticator, JoinTicketIssuer issuer, TimeSpan lifetime)
+    {
+        using IssuedJoinTicket ticket = issuer.Issue(Guid.NewGuid(), lifetime);
+        byte[] snapshot = ticket.CreateSnapshot();
+        bool accepted = authenticator.TryValidate(snapshot, out _);
+        CryptographicOperations.ZeroMemory(snapshot);
+        return accepted;
+    }
+
+    private static bool TryValidateIssuedAt(
+        JoinTicketAuthenticator authenticator,
+        JoinTicketSigningKey key,
+        DateTimeOffset issuedAt,
+        TimeSpan lifetime
+    )
+    {
+        using JoinTicketIssuer issuer = JoinTicketIssuer.Create(key, Audience, new MutableTimeProvider(issuedAt));
+        return TryValidate(authenticator, issuer, lifetime);
     }
 
     [Fact]

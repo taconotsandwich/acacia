@@ -1,5 +1,3 @@
-use std::time::Duration;
-
 use super::*;
 use crate::core::auth::NetworkCredentials;
 
