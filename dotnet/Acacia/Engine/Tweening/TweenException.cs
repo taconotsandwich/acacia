@@ -4,6 +4,6 @@ public sealed class TweenException : Exception
 {
     public TweenError Error { get; }
 
-    public TweenException(TweenError error, string? message = null)
+    internal TweenException(TweenError error, string? message = null)
         : base(message ?? error.ToString()) => Error = error;
 }
