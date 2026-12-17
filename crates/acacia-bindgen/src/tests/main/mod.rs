@@ -1,9 +1,14 @@
 use super::*;
 
+#[path = "../checkout.rs"]
+mod checkout;
+
+use checkout::workspace_root;
+
 #[test]
 fn package_rust_outputs_are_checked_in_their_owning_crates() {
-    let model = ApiModel::load_workspace(&acacia_bindgen::api_sources::workspace_root()).unwrap();
-    let timeline = load_timeline(&acacia_bindgen::api_sources::workspace_root().join(TIMELINE_INPUT));
+    let model = ApiModel::load_workspace(&workspace_root()).unwrap();
+    let timeline = load_timeline(&workspace_root().join(TIMELINE_INPUT));
     let expected = expected_outputs(&model, &timeline);
     let root = tempfile::tempdir().unwrap();
     for (path, content) in &expected {

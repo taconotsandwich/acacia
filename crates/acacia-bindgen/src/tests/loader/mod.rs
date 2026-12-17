@@ -294,7 +294,7 @@ fn load_dir_reads_all_tomls() {
 
 #[test]
 fn load_actual_registered_sources() {
-    let model = ApiModel::load_workspace(&crate::api_sources::workspace_root()).unwrap();
+    let model = ApiModel::load_workspace(&crate::checkout::workspace_root()).unwrap();
     assert!(!model.types.is_empty());
     assert!(!model.functions.is_empty());
 }

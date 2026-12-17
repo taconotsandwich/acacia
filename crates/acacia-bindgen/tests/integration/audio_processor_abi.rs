@@ -8,7 +8,7 @@ use std::{
 
 #[test]
 fn c_processor_descriptors_match_the_standalone_rust_sdk() {
-    let model = ApiModel::load_workspace(&acacia_bindgen::api_sources::workspace_root()).unwrap();
+    let model = ApiModel::load_workspace(&crate::checkout::workspace_root()).unwrap();
     let directory = tempfile::tempdir().unwrap();
     let header = directory.path().join("acacia.h");
     std::fs::write(header, emit_c_header(&model)).unwrap();

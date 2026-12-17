@@ -1,8 +1,8 @@
-    use crate::api_sources;
+    use crate::checkout::workspace_root;
 
     #[test]
     fn every_browser_descriptor_has_one_exact_c_and_javascript_bridge() {
-        let model = ApiModel::load_workspace(&api_sources::workspace_root()).unwrap();
+        let model = ApiModel::load_workspace(&workspace_root()).unwrap();
         let c = emit_web_bridge_c(&model);
         let javascript = emit_web_bridge_js(&model);
 
@@ -17,7 +17,7 @@
 
     #[test]
     fn web_descriptor_validator_rejects_missing_bridge_outputs() {
-        let model = ApiModel::load_workspace(&api_sources::workspace_root()).unwrap();
+        let model = ApiModel::load_workspace(&workspace_root()).unwrap();
         let function = model
             .functions
             .iter()

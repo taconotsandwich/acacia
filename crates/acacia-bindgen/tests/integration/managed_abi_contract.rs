@@ -1,8 +1,9 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
-use std::path::PathBuf;
 
 use acacia_bindgen::{ApiModel, FunctionDesc};
+
+use crate::checkout::workspace_root;
 
 mod export_inventory;
 mod managed_imports;
@@ -109,10 +110,6 @@ impl ContractFixture {
             blittable_types,
         }
     }
-}
-
-fn workspace_root() -> PathBuf {
-    acacia_bindgen::api_sources::workspace_root()
 }
 
 fn validate_contract(

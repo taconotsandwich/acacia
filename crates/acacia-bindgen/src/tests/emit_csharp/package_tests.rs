@@ -151,7 +151,7 @@ fn managed_component_kinds_are_package_guarded() {
 /// categories by these numbers, so a new base must not renumber them.
 #[test]
 fn native_component_categories_keep_the_numbers_the_native_probe_matches() {
-    let model = ApiModel::load_workspace(&crate::api_sources::workspace_root()).unwrap();
+    let model = ApiModel::load_workspace(&crate::checkout::workspace_root()).unwrap();
     let files = emit_csharp_managed_component_kinds(&model);
     let (_, content) = &files[0];
     let start = content
@@ -439,7 +439,7 @@ fn missing_namespace_uses_engine_namespace() {
 
 #[test]
 fn actual_physics_native_methods_use_query_structs() {
-    let model = ApiModel::load_workspace(&crate::api_sources::workspace_root()).unwrap();
+    let model = ApiModel::load_workspace(&crate::checkout::workspace_root()).unwrap();
     let files = emit_csharp_native_methods(&model);
     let (_, content) = files
         .iter()
@@ -460,7 +460,7 @@ fn actual_physics_native_methods_use_query_structs() {
 
 #[test]
 fn actual_physics_ffi_types_use_managed_names_and_aligned_entity_fields() {
-    let model = ApiModel::load_workspace(&crate::api_sources::workspace_root()).unwrap();
+    let model = ApiModel::load_workspace(&crate::checkout::workspace_root()).unwrap();
     let files = emit_csharp_ffi_types(&model);
     let (_, content) = &files[0];
 
@@ -503,7 +503,7 @@ fn tilemap3d_managed_component_is_package_guarded() {
 
 #[test]
 fn collection_ffi_types_are_package_guarded() {
-    let model = ApiModel::load_workspace(&crate::api_sources::workspace_root()).unwrap();
+    let model = ApiModel::load_workspace(&crate::checkout::workspace_root()).unwrap();
     let files = emit_csharp_ffi_types(&model);
     let (_, content) = &files[0];
 
