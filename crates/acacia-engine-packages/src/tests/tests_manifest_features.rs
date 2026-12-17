@@ -37,7 +37,7 @@ fn catalog_runtime_features_are_declared_and_link_package_ffi() {
 
 #[test]
 fn catalog_server_runtime_features_are_declared_by_the_runtime() {
-    let runtime_manifest_features = cargo_feature_names(ACACIA_RUNTIME_CARGO_TOML);
+    let runtime_manifest_features = cargo_feature_names("acacia-runtime");
 
     for feature in catalog_server_runtime_features() {
         assert!(
@@ -49,8 +49,8 @@ fn catalog_server_runtime_features_are_declared_by_the_runtime() {
 
 #[test]
 fn catalog_import_features_are_declared_and_editor_app_forwarded() {
-    let import_features = cargo_feature_names(ACACIA_IMPORT_CARGO_TOML);
-    let editor_app_features = cargo_feature_names(ACACIA_EDITOR_APP_CARGO_TOML);
+    let import_features = cargo_feature_names("acacia-import");
+    let editor_app_features = cargo_feature_names("acacia-editor-app");
 
     for spec in catalog() {
         for import_feature in spec.import_features {
@@ -64,7 +64,7 @@ fn catalog_import_features_are_declared_and_editor_app_forwarded() {
                 editor_app_features.contains(*editor_feature),
                 "acacia-editor-app must declare catalog editor feature {editor_feature}"
             );
-            let entries = cargo_feature_entries(ACACIA_EDITOR_APP_CARGO_TOML, editor_feature);
+            let entries = cargo_feature_entries("acacia-editor-app", editor_feature);
             for import_feature in spec.import_features {
                 assert!(
                     entries
@@ -83,22 +83,22 @@ fn catalog_editor_features_are_declared_across_editor_crates() {
         (
             "acacia-editor-manifest",
             CargoFeatureContext::EditorManifest,
-            ACACIA_EDITOR_MANIFEST_CARGO_TOML,
+            "acacia-editor-manifest",
         ),
         (
             "acacia-editor-cli",
             CargoFeatureContext::EditorCli,
-            ACACIA_EDITOR_CLI_CARGO_TOML,
+            "acacia-editor-cli",
         ),
         (
             "acacia-play-child",
             CargoFeatureContext::PlayChild,
-            ACACIA_PLAY_CHILD_CARGO_TOML,
+            "acacia-play-child",
         ),
         (
             "acacia-editor-app",
             CargoFeatureContext::EditorApp,
-            ACACIA_EDITOR_APP_CARGO_TOML,
+            "acacia-editor-app",
         ),
     ];
 
@@ -117,7 +117,7 @@ fn catalog_editor_features_are_declared_across_editor_crates() {
 fn editor_app_forwards_catalog_features_to_runtime_and_manifest() {
     for spec in catalog() {
         for shell_feature in spec.editor_app_features {
-            let entries = cargo_feature_entries(ACACIA_EDITOR_APP_CARGO_TOML, shell_feature);
+            let entries = cargo_feature_entries("acacia-editor-app", shell_feature);
             for expected in spec
                 .runtime_features
                 .iter()
@@ -141,7 +141,7 @@ fn editor_app_forwards_catalog_features_to_runtime_and_manifest() {
 fn import_features_follow_catalog_dependencies() {
     for spec in catalog() {
         for import_feature in spec.import_features {
-            let entries = cargo_feature_entries(ACACIA_IMPORT_CARGO_TOML, import_feature);
+            let entries = cargo_feature_entries("acacia-import", import_feature);
             for required in spec.requires {
                 for required_feature in package_spec(required).unwrap().import_features {
                     assert!(
@@ -158,7 +158,7 @@ fn import_features_follow_catalog_dependencies() {
 fn runtime_features_follow_catalog_dependencies() {
     for spec in catalog() {
         for runtime_feature in spec.runtime_features {
-            let entries = cargo_feature_entries(ACACIA_RUNTIME_CARGO_TOML, runtime_feature);
+            let entries = cargo_feature_entries("acacia-runtime", runtime_feature);
             for required in spec.requires {
                 for required_feature in package_spec(required).unwrap().runtime_features {
                     assert!(
@@ -175,7 +175,7 @@ fn runtime_features_follow_catalog_dependencies() {
 fn editor_app_features_follow_catalog_dependencies() {
     for spec in catalog() {
         for editor_feature in spec.editor_app_features {
-            let entries = cargo_feature_entries(ACACIA_EDITOR_APP_CARGO_TOML, editor_feature);
+            let entries = cargo_feature_entries("acacia-editor-app", editor_feature);
             for required in spec.requires {
                 for required_feature in package_spec(required).unwrap().editor_app_features {
                     assert!(
@@ -190,15 +190,12 @@ fn editor_app_features_follow_catalog_dependencies() {
 
 #[test]
 fn play_child_features_forward_catalog_runtime_features() {
-    let manifest = toml::from_str::<toml::Value>(ACACIA_PLAY_CHILD_CARGO_TOML).unwrap();
-    let runtime_features = manifest["dependencies"]["acacia-runtime"]
-        .get("features")
-        .and_then(toml::Value::as_array)
-        .cloned()
-        .unwrap_or_default();
+    let runtime_features = cargo_manifest("acacia-play-child").dependencies["acacia-runtime"]
+        .features
+        .clone();
     for spec in catalog() {
         for play_child_feature in spec.editor_runtime_features {
-            let entries = cargo_feature_entries(ACACIA_PLAY_CHILD_CARGO_TOML, play_child_feature);
+            let entries = cargo_feature_entries("acacia-play-child", play_child_feature);
             assert!(
                 entries.iter().all(|entry| {
                     entry != "acacia-editor"
@@ -218,7 +215,7 @@ fn play_child_features_forward_catalog_runtime_features() {
                     entries
                         .iter()
                         .any(|entry| entry == &format!("acacia-runtime?/{runtime_feature}"))
-                        || runtime_features.iter().any(|feature| feature.as_str() == Some(runtime_feature)),
+                        || runtime_features.iter().any(|feature| feature == runtime_feature),
                     "acacia-play-child feature {play_child_feature} must enable runtime feature {runtime_feature} through its edge or unconditional runtime dependency"
                 );
             }
@@ -231,27 +228,27 @@ fn generated_package_features_match_committed_cargo_manifests() {
     let manifests = [
         (
             CargoFeatureContext::Runtime,
-            ACACIA_RUNTIME_CARGO_TOML,
+            "acacia-runtime",
             "acacia-runtime",
         ),
         (
             CargoFeatureContext::Import,
-            ACACIA_IMPORT_CARGO_TOML,
+            "acacia-import",
             "acacia-import",
         ),
         (
             CargoFeatureContext::EditorManifest,
-            ACACIA_EDITOR_MANIFEST_CARGO_TOML,
+            "acacia-editor-manifest",
             "acacia-editor-manifest",
         ),
         (
             CargoFeatureContext::EditorCli,
-            ACACIA_EDITOR_CLI_CARGO_TOML,
+            "acacia-editor-cli",
             "acacia-editor-cli",
         ),
         (
             CargoFeatureContext::EditorApp,
-            ACACIA_EDITOR_APP_CARGO_TOML,
+            "acacia-editor-app",
             "acacia-editor-app",
         ),
     ];

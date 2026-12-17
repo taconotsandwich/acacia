@@ -35,54 +35,6 @@ pub(super) const LEGACY_SOURCE_TEXT_TESTS: &[(&str, &str)] = &[
         "session::tests::architecture::session_tree_is_wire_free_and_uniquely_owns_play_state",
     ),
     (
-        "crates/acacia-engine-packages/src/tests/tests_manifest_features.rs",
-        "tests::catalog_editor_features_are_declared_across_editor_crates",
-    ),
-    (
-        "crates/acacia-engine-packages/src/tests/tests_manifest_features.rs",
-        "tests::catalog_import_features_are_declared_and_editor_app_forwarded",
-    ),
-    (
-        "crates/acacia-engine-packages/src/tests/tests_manifest_features.rs",
-        "tests::catalog_server_runtime_features_are_declared_by_the_runtime",
-    ),
-    (
-        "crates/acacia-engine-packages/src/tests/tests_manifest_features.rs",
-        "tests::editor_app_features_follow_catalog_dependencies",
-    ),
-    (
-        "crates/acacia-engine-packages/src/tests/tests_manifest_features.rs",
-        "tests::editor_app_forwards_catalog_features_to_runtime_and_manifest",
-    ),
-    (
-        "crates/acacia-engine-packages/src/tests/tests_manifest_features.rs",
-        "tests::generated_package_features_match_committed_cargo_manifests",
-    ),
-    (
-        "crates/acacia-engine-packages/src/tests/tests_manifest_features.rs",
-        "tests::import_features_follow_catalog_dependencies",
-    ),
-    (
-        "crates/acacia-engine-packages/src/tests/tests_manifest_features.rs",
-        "tests::play_child_features_forward_catalog_runtime_features",
-    ),
-    (
-        "crates/acacia-engine-packages/src/tests/tests_manifest_features.rs",
-        "tests::runtime_features_follow_catalog_dependencies",
-    ),
-    (
-        "crates/acacia-engine-packages/src/tests/tests_resolution.rs",
-        "tests::navigation_runtime_features_select_only_their_own_dimension",
-    ),
-    (
-        "crates/acacia-engine-packages/src/tests/tests_resolution.rs",
-        "tests::window_package_owns_continuous_hosting_without_ui",
-    ),
-    (
-        "crates/acacia-engine-packages/src/tests/tests_tilemap.rs",
-        "tests::tilemap_managed_server_features_are_data_only",
-    ),
-    (
         "crates/acacia-graph-view-ui/tests/integration/main.rs",
         "integration::main::ui_projection_manifest_excludes_authoring_encoder_and_scripting_crates",
     ),

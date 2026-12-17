@@ -133,8 +133,8 @@ Package entries select input independently of settings authoring.
 
 ## Testing
 
-- `src/tests/` mirrors the modules and reads the host manifests with
-  `include_str!`; `src/tests/managed/test_fixture.rs` builds managed
+- `src/tests/` mirrors the modules and reads the host manifests through
+  the crate's own manifest reader; `src/tests/managed/test_fixture.rs` builds managed
   assemblies for the sniff.
 - Steps: `breadth.acacia-engine-packages`, `fast.managed-source-tests`
   (`managed_sources::tests::`), `fast.managed-engine-sniff`
