@@ -1,4 +1,4 @@
-use acacia_core::{PersistenceError, SaveDocument, SaveSlotInfo};
+use acacia_core::{PersistenceError, SaveDocument, SaveSlotInfo, SaveTask};
 use acacia_ffi_abi::{ArgError, Out, copy_exact, query_out_slice, slice};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::handle_tables::AsyncOpTable;
@@ -6,31 +6,58 @@ use acacia_scripting_core::{StatusCode, report};
 
 use super::{async_save_system, map_error_ref, read_metadata};
 
-enum SaveAsyncResult {
-    Write(Result<(), PersistenceError>),
-    Read(Result<Option<SaveDocument>, PersistenceError>),
-    List(Result<Vec<SaveSlotInfo>, PersistenceError>),
-    Delete(Result<(), PersistenceError>),
-    Exists(Result<bool, PersistenceError>),
+/// What a finished async save operation hands back.
+enum SaveAsyncValue {
+    /// A write or a delete.
+    Done,
+    Document(Option<SaveDocument>),
+    Slots(Vec<SaveSlotInfo>),
+    Exists(bool),
 }
 
-static SAVE_ASYNC_OPS: AsyncOpTable<Option<SaveAsyncResult>> = AsyncOpTable::new();
+/// One operation behind a handle: the store's task until it finishes, then
+/// its result, kept until C# takes it.
+struct SaveAsyncOp {
+    task: Option<SaveTask<SaveAsyncValue>>,
+    result: Option<Result<SaveAsyncValue, PersistenceError>>,
+}
+
+impl SaveAsyncOp {
+    fn result(&mut self) -> Option<&Result<SaveAsyncValue, PersistenceError>> {
+        if let Some(task) = self.task.take() {
+            match task.try_take() {
+                Ok(result) => self.result = Some(result),
+                Err(task) => self.task = Some(task),
+            }
+        }
+        self.result.as_ref()
+    }
+}
+
+static SAVE_ASYNC_OPS: AsyncOpTable<SaveAsyncOp> = AsyncOpTable::new();
 
 pub(super) fn discard_all_save_async_ops() -> Result<(), String> {
     SAVE_ASYNC_OPS.try_clear("save async operation table")
 }
 
-fn start_save_async_op(work: impl FnOnce() -> SaveAsyncResult + Send + 'static) -> u64 {
-    let handle = SAVE_ASYNC_OPS.insert(None);
-
-    rayon::spawn(move || {
-        let result = work();
-        let _ = SAVE_ASYNC_OPS.with_mut(handle, |slot| {
-            *slot = Some(result);
-        });
-    });
-
-    handle
+/// Keep the operation the store started behind a new handle. One the store
+/// refused to start hands its error back through the handle, as one that
+/// fails while it runs does.
+fn start_save_async_op<T: Send + 'static>(
+    started: Result<SaveTask<T>, PersistenceError>,
+    value: fn(T) -> SaveAsyncValue,
+) -> u64 {
+    let op = match started {
+        Ok(task) => SaveAsyncOp {
+            task: Some(task.map(move |output| Ok(value(output)))),
+            result: None,
+        },
+        Err(error) => SaveAsyncOp {
+            task: None,
+            result: Some(Err(error)),
+        },
+    };
+    SAVE_ASYNC_OPS.insert(op)
 }
 
 /// # Safety
@@ -90,8 +117,9 @@ pub unsafe extern "C" fn acacia_save_write_async(
             }
         };
 
-        let data = data.to_vec();
-        start_save_async_op(move || SaveAsyncResult::Write(saves.write_raw(slot_index, data, metadata).map(|_| ())))
+        start_save_async_op(saves.write_raw_async(slot_index, data.to_vec(), metadata), |()| {
+            SaveAsyncValue::Done
+        })
     })
 }
 
@@ -107,7 +135,7 @@ pub extern "C" fn acacia_save_read_async(slot_index: u32) -> u64 {
             }
         };
 
-        start_save_async_op(move || SaveAsyncResult::Read(saves.read_raw(slot_index)))
+        start_save_async_op(saves.read_raw_async(slot_index), SaveAsyncValue::Document)
     })
 }
 
@@ -123,7 +151,7 @@ pub extern "C" fn acacia_save_list_slots_async() -> u64 {
             }
         };
 
-        start_save_async_op(move || SaveAsyncResult::List(saves.list_slots()))
+        start_save_async_op(saves.list_slots_async(), SaveAsyncValue::Slots)
     })
 }
 
@@ -139,7 +167,7 @@ pub extern "C" fn acacia_save_delete_slot_async(slot_index: u32) -> u64 {
             }
         };
 
-        start_save_async_op(move || SaveAsyncResult::Delete(saves.delete_slot(slot_index)))
+        start_save_async_op(saves.delete_slot_async(slot_index), |()| SaveAsyncValue::Done)
     })
 }
 
@@ -155,7 +183,7 @@ pub extern "C" fn acacia_save_exists_async(slot_index: u32) -> u64 {
             }
         };
 
-        start_save_async_op(move || SaveAsyncResult::Exists(saves.exists(slot_index)))
+        start_save_async_op(saves.exists_async(slot_index), SaveAsyncValue::Exists)
     })
 }
 
@@ -168,7 +196,7 @@ pub extern "C" fn acacia_save_async_is_complete(handle: u64) -> u8 {
         }
 
         SAVE_ASYNC_OPS
-            .with_mut(handle, |result| result.is_some())
+            .with_mut(handle, |op| op.result().is_some())
             .unwrap_or(false)
             .into()
     })
@@ -227,38 +255,34 @@ pub unsafe extern "C" fn acacia_save_async_take(
             Keep(StatusCode),
         }
 
-        let outcome = SAVE_ASYNC_OPS.with_mut(handle, |entry| {
-            let Some(result) = entry.as_ref() else {
+        let outcome = SAVE_ASYNC_OPS.with_mut(handle, |op| {
+            let Some(result) = op.result() else {
                 set_last_error("save async operation is still pending");
                 return TakeOutcome::Keep(StatusCode::InvalidArgument);
             };
             let mut schema_version = 0;
             let mut bool_value = 0;
             let bytes = match result {
-                SaveAsyncResult::Write(Ok(())) | SaveAsyncResult::Delete(Ok(())) => Vec::new(),
-                SaveAsyncResult::Write(Err(error))
-                | SaveAsyncResult::List(Err(error))
-                | SaveAsyncResult::Delete(Err(error))
-                | SaveAsyncResult::Exists(Err(error))
-                | SaveAsyncResult::Read(Err(error)) => {
+                Ok(SaveAsyncValue::Done) => Vec::new(),
+                Err(error) => {
                     return TakeOutcome::RemoveWith(map_error_ref(error));
                 }
-                SaveAsyncResult::Read(Ok(None)) => {
+                Ok(SaveAsyncValue::Document(None)) => {
                     set_last_error("save slot is empty");
                     return TakeOutcome::RemoveWith(StatusCode::ComponentNotFound);
                 }
-                SaveAsyncResult::Read(Ok(Some(document))) => {
+                Ok(SaveAsyncValue::Document(Some(document))) => {
                     schema_version = document.schema_version;
                     document.data.clone()
                 }
-                SaveAsyncResult::List(Ok(slots)) => match serde_json::to_vec(slots) {
+                Ok(SaveAsyncValue::Slots(slots)) => match serde_json::to_vec(slots) {
                     Ok(encoded) => encoded,
                     Err(error) => {
                         set_last_error(&format!("failed to serialize save slot list: {error}"));
                         return TakeOutcome::RemoveWith(StatusCode::InternalError);
                     }
                 },
-                SaveAsyncResult::Exists(Ok(exists)) => {
+                Ok(SaveAsyncValue::Exists(exists)) => {
                     bool_value = u8::from(*exists);
                     Vec::new()
                 }

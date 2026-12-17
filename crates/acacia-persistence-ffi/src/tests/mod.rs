@@ -371,14 +371,14 @@ fn save_async_write_and_read_complete_through_handles() {
             )
         };
         assert_ne!(write_handle, 0);
-        wait_for_async(write_handle);
-
-        assert_eq!(take_async(write_handle, &mut []), (StatusCode::Ok, 0, 0));
-
         let read_handle = acacia_save_read_async(2);
         assert_ne!(read_handle, 0);
-        wait_for_async(read_handle);
+        flush_store();
 
+        assert_eq!(acacia_save_async_is_complete(write_handle), 1);
+        assert_eq!(take_async(write_handle, &mut []), (StatusCode::Ok, 0, 0));
+
+        assert_eq!(acacia_save_async_is_complete(read_handle), 1);
         let (status, required, schema_version) = take_async(read_handle, &mut []);
         assert_eq!(status, StatusCode::Ok);
         assert_eq!(schema_version, SAVE_SCHEMA);
@@ -417,18 +417,54 @@ fn take_async(handle: u64, out: &mut [u8]) -> (StatusCode, u32, u32) {
     (status, written, schema_version)
 }
 
-/// Waits until the operation behind `handle` completes. It runs on the shared
-/// `rayon` pool and touches the disk, so how long it takes depends on the host;
-/// the deadline only stops an operation that never completes.
-fn wait_for_async(handle: u64) {
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(20);
-    while acacia_save_async_is_complete(handle) == 0 {
-        assert!(
-            std::time::Instant::now() < deadline,
-            "save async operation did not complete"
-        );
-        std::thread::sleep(std::time::Duration::from_millis(1));
-    }
+/// Waits until the world's store has finished every operation started so far.
+/// They touch the disk, so how long that takes depends on the host; the time
+/// limit only stops an operation that never finishes.
+fn flush_store() {
+    async_save_system()
+        .expect("the world holds a store")
+        .flush(std::time::Duration::from_secs(20))
+        .expect("the store finishes its operations");
+}
+
+#[test]
+fn save_async_start_error_arrives_through_the_handle() {
+    with_temp_save_system(|| {
+        let handle = acacia_save_read_async(99);
+        assert_ne!(handle, 0);
+        assert_eq!(acacia_save_async_is_complete(handle), 1);
+
+        let mut written = 0_u32;
+        let mut schema_version = 0_u32;
+        let mut bool_value = 0_u8;
+        // SAFETY: `out_buf` is null, so only the size would be reported.
+        let status = unsafe {
+            acacia_save_async_take(
+                handle,
+                std::ptr::null_mut(),
+                0,
+                Out::from(&mut written),
+                Out::from(&mut schema_version),
+                Out::from(&mut bool_value),
+            )
+        };
+        assert_eq!(status, StatusCode::InvalidArgument);
+        assert_eq!(peek_last_error(), "slot index 99 is outside configured range 0..3");
+        assert_eq!(acacia_save_async_dispose(handle), StatusCode::InvalidHandle);
+    });
+}
+
+#[test]
+fn store_worker_failures_map_to_internal_error() {
+    assert_eq!(
+        map_error(PersistenceError::FlushTimedOut { pending: 1 }),
+        StatusCode::InternalError
+    );
+    assert_eq!(
+        map_error(PersistenceError::WorkerPanicked("boom".to_owned())),
+        StatusCode::InternalError
+    );
+    assert_eq!(peek_last_error(), "persistence worker panicked: boom");
 }
 
 #[test]

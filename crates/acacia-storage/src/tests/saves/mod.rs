@@ -280,11 +280,7 @@ fn auto_save_validates_and_writes_when_interval_elapses() {
     assert!(!saves.exists(0).unwrap());
 
     assert!(saves.tick_auto_save(0.5).unwrap());
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
-    while !saves.exists(0).unwrap() {
-        assert!(std::time::Instant::now() < deadline, "auto-save did not finish");
-        std::thread::sleep(std::time::Duration::from_millis(5));
-    }
+    saves.flush(std::time::Duration::from_secs(10)).unwrap();
     assert_eq!(
         saves.read_or_default::<PlayerSave>(0).unwrap(),
         PlayerSave {

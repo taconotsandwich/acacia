@@ -4047,7 +4047,6 @@ dependencies = [
  "acacia-scripting-core",
  "acacia-scripting-ffi",
  "acacia-storage",
- "rayon",
  "serde_json",
  "tempfile",
 ]

@@ -60,6 +60,15 @@ pub enum PersistenceError {
     /// Persistence protection is not supported on this platform.
     #[error("browser persistence protection is not supported")]
     ProtectionUnsupported,
+    /// A flush gave up before the store finished the operations started before it.
+    #[error("persistence flush timed out with {pending} operation(s) unfinished")]
+    FlushTimedOut {
+        /// The operations started before the flush that had not finished.
+        pending: usize,
+    },
+    /// The store's worker panicked while running the operation; the panic message.
+    #[error("persistence worker panicked: {0}")]
+    WorkerPanicked(String),
 }
 
 fn format_serialization_error<'a>(path: Option<&'a str>, message: &'a str) -> SerializationDisplay<'a> {
