@@ -27,6 +27,8 @@ fn play_child() -> PathBuf {
 #[cfg(feature = "editor-package-acacia-behavior")]
 mod behavior_inspection;
 mod native_snapshots;
+#[cfg(feature = "editor-package-acacia-persistence")]
+mod persistence_saves;
 #[cfg(feature = "editor-package-acacia-ui")]
 mod ui_inspection;
 
