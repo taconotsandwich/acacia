@@ -43,7 +43,8 @@ Package: `acacia-ui`. Zone: runtime.
 - `MountedUIInstance`: computed styles, `PartStyles` (no taffy nodes), dirty
   flags, layout, control, text and binding state, inline custom-property
   copies, hover chain, commit baselines, last click, selection anchors and
-  cancelable events' `HeldDefault`s.
+  cancelable events' `HeldDefault`s, and where the latest published focus
+  change left focus, so a pending focus restoration publishes once.
 - `UIDocumentStore`, `UICanvas` / `UICanvasMount` (`UICanvasMountRefusal`), `UIPackageRegistry`, `UIPopupLayer`, `UIScreenStack`, `UISemanticTree`.
 
 ## Flow
