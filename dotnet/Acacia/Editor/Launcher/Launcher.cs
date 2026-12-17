@@ -1,7 +1,7 @@
 namespace Acacia.Editor.Launcher;
 
 /// <summary>Editor launcher facade for recent projects and project creation.</summary>
-public static class Launcher
+internal static class Launcher
 {
     public static IReadOnlyList<LauncherProjectInfo> RecentProjects =>
         EditorApi.Invoke<IReadOnlyList<LauncherProjectInfo>>(EditorRoutes.LAUNCHER_LAUNCHER_RECENT_PROJECTS);
