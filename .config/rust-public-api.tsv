@@ -4030,7 +4030,6 @@ acacia-script-rs	Acacia.Engine	variant	BehaviorStep	Complete	unit	script
 acacia-script-rs	Acacia.Engine	variant	BehaviorStep	Continue	unit	script
 acacia-script-rs	Acacia.Engine	variant	BehaviorStep	Instantiate	data	script
 acacia-script-rs	Acacia.Engine	variant	BehaviorStep	Wait	data	script
-acacia-terrain	Acacia.Engine	const	TerrainData	MAX_LAYERS		script
 acacia-terrain	Acacia.Engine	enum	ShapeCornerKind			script
 acacia-terrain	Acacia.Engine	enum	ShapeTangentMode			script
 acacia-terrain	Acacia.Engine	field	ShapePoint	corner		script
@@ -4040,9 +4039,6 @@ acacia-terrain	Acacia.Engine	field	ShapePoint	mode		script
 acacia-terrain	Acacia.Engine	field	ShapePoint	position		script
 acacia-terrain	Acacia.Engine	field	ShapePoint	right_tangent		script
 acacia-terrain	Acacia.Engine	field	ShapePoint	sprite_variant		script
-acacia-terrain	Acacia.Engine	field	ShapeProfile	angle_ranges		script
-acacia-terrain	Acacia.Engine	field	ShapeProfile	corners		script
-acacia-terrain	Acacia.Engine	field	ShapeProfile	fill		script
 acacia-terrain	Acacia.Engine	field	Terrain2D	collider_detail		script
 acacia-terrain	Acacia.Engine	field	Terrain2D	collider_offset		script
 acacia-terrain	Acacia.Engine	field	Terrain2D	color		script
@@ -4064,33 +4060,8 @@ acacia-terrain	Acacia.Engine	field	Terrain3D	streaming_config		script
 acacia-terrain	Acacia.Engine	field	Terrain3D	terrain_data		script
 acacia-terrain	Acacia.Engine	field	Terrain3D	tile_world_size		script
 acacia-terrain	Acacia.Engine	field	Terrain3D	world_origin_xz		script
-acacia-terrain	Acacia.Engine	field	TerrainData	collision_groups_filter		script
-acacia-terrain	Acacia.Engine	field	TerrainData	collision_groups_membership		script
-acacia-terrain	Acacia.Engine	field	TerrainData	collision_resolution		script
-acacia-terrain	Acacia.Engine	field	TerrainData	friction		script
-acacia-terrain	Acacia.Engine	field	TerrainData	grid_size		script
-acacia-terrain	Acacia.Engine	field	TerrainData	height_range		script
-acacia-terrain	Acacia.Engine	field	TerrainData	heightmap_format		script
-acacia-terrain	Acacia.Engine	field	TerrainData	heightmap_resolution		script
-acacia-terrain	Acacia.Engine	field	TerrainData	layers		script
-acacia-terrain	Acacia.Engine	field	TerrainData	restitution		script
-acacia-terrain	Acacia.Engine	field	TerrainData	splatmap_resolution		script
-acacia-terrain	Acacia.Engine	field	TerrainData	tile_path_prefix		script
-acacia-terrain	Acacia.Engine	field	TerrainData	tile_world_size		script
-acacia-terrain	Acacia.Engine	field	TerrainTileData	coord		script
-acacia-terrain	Acacia.Engine	field	TerrainTileData	detail_density		script
-acacia-terrain	Acacia.Engine	field	TerrainTileData	heightmap		script
-acacia-terrain	Acacia.Engine	field	TerrainTileData	heightmap_mips		script
-acacia-terrain	Acacia.Engine	field	TerrainTileData	hole_mask		script
-acacia-terrain	Acacia.Engine	field	TerrainTileData	normal_map		script
-acacia-terrain	Acacia.Engine	field	TerrainTileData	splatmaps		script
 acacia-terrain	Acacia.Engine	method	ShapePoint	curved	assoc	script
 acacia-terrain	Acacia.Engine	method	ShapePoint	linear	assoc	script
-acacia-terrain	Acacia.Engine	method	ShapePoint	validate	self|fallible	script
-acacia-terrain	Acacia.Engine	method	ShapeProfile	corner_sprite	self|fallible	script
-acacia-terrain	Acacia.Engine	method	ShapeProfile	dependencies	self	script
-acacia-terrain	Acacia.Engine	method	ShapeProfile	from_stored	assoc|fallible	script
-acacia-terrain	Acacia.Engine	method	ShapeProfile	range_for_angle	self|fallible	script
 acacia-terrain	Acacia.Engine	method	Terrain2D	get_outline	self	script
 acacia-terrain	Acacia.Engine	method	Terrain2D	get_points	self	script
 acacia-terrain	Acacia.Engine	method	Terrain2D	insert_point	self|fallible	script
@@ -4099,14 +4070,6 @@ acacia-terrain	Acacia.Engine	method	Terrain2D	point	self|fallible	script
 acacia-terrain	Acacia.Engine	method	Terrain2D	remove_point	self|fallible	script
 acacia-terrain	Acacia.Engine	method	Terrain2D	set_point	self|fallible	script
 acacia-terrain	Acacia.Engine	method	Terrain2D	set_points	self|fallible	script
-acacia-terrain	Acacia.Engine	method	Terrain2D	validate	self|fallible	script
-acacia-terrain	Acacia.Engine	method	TerrainData	heightmap_blob_len	self	script
-acacia-terrain	Acacia.Engine	method	TerrainData	splatmap_blob_len	self	script
-acacia-terrain	Acacia.Engine	method	TerrainData	tile_asset_key	self|fallible	script
-acacia-terrain	Acacia.Engine	method	TerrainData	tile_centre_xz	self	script
-acacia-terrain	Acacia.Engine	method	TerrainData	tile_corner_xz	self	script
-acacia-terrain	Acacia.Engine	method	TerrainTileData	heightmap_mip	self|fallible	script
-acacia-terrain	Acacia.Engine	method	TerrainTileData	heightmap_mip_count	self	script
 acacia-terrain	Acacia.Engine	struct	ShapePoint		pub_fields=position,left_tangent,right_tangent,mode,height,sprite_variant,corner	script
 acacia-terrain	Acacia.Engine	struct	ShapeProfile		pub_fields=fill,angle_ranges,corners	script
 acacia-terrain	Acacia.Engine	struct	Terrain2D			script
@@ -4249,9 +4212,7 @@ acacia-tilemap	Acacia.Engine	field	CellHit	normal		script
 acacia-tilemap	Acacia.Engine	field	CellHit	value		script
 acacia-tilemap	Acacia.Engine	field	Tilemap2D	sort_layer		script
 acacia-tilemap	Acacia.Engine	field	Tilemap2D	sort_order		script
-acacia-tilemap	Acacia.Engine	field	Tileset2D	atlas		script
 acacia-tilemap	Acacia.Engine	field	Tileset2D	tile_size		script
-acacia-tilemap	Acacia.Engine	field	Tileset2D	tiles		script
 acacia-tilemap	Acacia.Engine	method	CellAxis	direction	self	script
 acacia-tilemap	Acacia.Engine	method	CellOrientation	from_rotation	assoc	script
 acacia-tilemap	Acacia.Engine	method	CellOrientation	from_rows	assoc|fallible	script
@@ -4283,22 +4244,16 @@ acacia-tilemap	Acacia.Engine	method	TileData2D	tiles	self	script
 acacia-tilemap	Acacia.Engine	method	TileData2D	to_bytes	self|fallible	script
 acacia-tilemap	Acacia.Engine	method	TileData3D	box_fill	self|fallible	script
 acacia-tilemap	Acacia.Engine	method	TileData3D	cell_bounds	self	script
-acacia-tilemap	Acacia.Engine	method	TileData3D	chunk	self|fallible	script
-acacia-tilemap	Acacia.Engine	method	TileData3D	chunk_keys	self	script
-acacia-tilemap	Acacia.Engine	method	TileData3D	clear_all_cells	self	script
 acacia-tilemap	Acacia.Engine	method	TileData3D	compress_bounds	self	script
 acacia-tilemap	Acacia.Engine	method	TileData3D	from_bytes	assoc|fallible	script
 acacia-tilemap	Acacia.Engine	method	TileData3D	get_tile	self	script
 acacia-tilemap	Acacia.Engine	method	TileData3D	get_used_cells	self	script
-acacia-tilemap	Acacia.Engine	method	TileData3D	get_used_cells_by_tile	self	script
 acacia-tilemap	Acacia.Engine	method	TileData3D	new	assoc	script
 acacia-tilemap	Acacia.Engine	method	TileData3D	raycast	self|fallible	script
 acacia-tilemap	Acacia.Engine	method	TileData3D	resize_bounds	self	script
-acacia-tilemap	Acacia.Engine	method	TileData3D	revision	self	script
 acacia-tilemap	Acacia.Engine	method	TileData3D	set_tile	self|fallible	script
 acacia-tilemap	Acacia.Engine	method	TileData3D	to_bytes	self|fallible	script
 acacia-tilemap	Acacia.Engine	method	TileData3D	used_cell_count	self	script
-acacia-tilemap	Acacia.Engine	method	Tilemap2D	apply_tile_data	self	script
 acacia-tilemap	Acacia.Engine	method	Tilemap2D	cell_bounds	self	script
 acacia-tilemap	Acacia.Engine	method	Tilemap2D	cell_count	self	script
 acacia-tilemap	Acacia.Engine	method	Tilemap2D	cell_has_navigation	self	script
@@ -4306,10 +4261,8 @@ acacia-tilemap	Acacia.Engine	method	Tilemap2D	compress_bounds	self|fallible	scri
 acacia-tilemap	Acacia.Engine	method	Tilemap2D	empty	assoc	script
 acacia-tilemap	Acacia.Engine	method	Tilemap2D	get_tile	self	script
 acacia-tilemap	Acacia.Engine	method	Tilemap2D	is_empty	self	script
-acacia-tilemap	Acacia.Engine	method	Tilemap2D	linear_index	self|fallible	script
 acacia-tilemap	Acacia.Engine	method	Tilemap2D	projection	self	script
 acacia-tilemap	Acacia.Engine	method	Tilemap2D	resize_bounds	self|fallible	script
-acacia-tilemap	Acacia.Engine	method	Tilemap2D	revision	self	script
 acacia-tilemap	Acacia.Engine	method	Tilemap2D	set_projection	self	script
 acacia-tilemap	Acacia.Engine	method	Tilemap2D	set_tile	self|fallible	script
 acacia-tilemap	Acacia.Engine	method	Tilemap2D	set_tile_data	self	script
@@ -4321,7 +4274,6 @@ acacia-tilemap	Acacia.Engine	method	Tilemap2D	tiles	self	script
 acacia-tilemap	Acacia.Engine	method	Tilemap2D	tileset	self	script
 acacia-tilemap	Acacia.Engine	method	Tilemap2D	with_projection	self	script
 acacia-tilemap	Acacia.Engine	method	Tilemap2D	with_tiles	assoc|fallible	script
-acacia-tilemap	Acacia.Engine	method	Tilemap3D	apply_tile_data	self	script
 acacia-tilemap	Acacia.Engine	method	Tilemap3D	box_fill	self|fallible	script
 acacia-tilemap	Acacia.Engine	method	Tilemap3D	casts_shadows	self	script
 acacia-tilemap	Acacia.Engine	method	Tilemap3D	cell_bounds	self	script
@@ -4336,7 +4288,6 @@ acacia-tilemap	Acacia.Engine	method	Tilemap3D	local_to_tile	self	script
 acacia-tilemap	Acacia.Engine	method	Tilemap3D	new	assoc	script
 acacia-tilemap	Acacia.Engine	method	Tilemap3D	raycast	self|fallible	script
 acacia-tilemap	Acacia.Engine	method	Tilemap3D	resize_bounds	self	script
-acacia-tilemap	Acacia.Engine	method	Tilemap3D	revision	self	script
 acacia-tilemap	Acacia.Engine	method	Tilemap3D	set_casts_shadows	self	script
 acacia-tilemap	Acacia.Engine	method	Tilemap3D	set_cell_size	self|fallible	script
 acacia-tilemap	Acacia.Engine	method	Tilemap3D	set_tile	self|fallible	script
@@ -4351,19 +4302,8 @@ acacia-tilemap	Acacia.Engine	method	Tilemap3D	tile_to_world	self	script
 acacia-tilemap	Acacia.Engine	method	Tilemap3D	tileset	self	script
 acacia-tilemap	Acacia.Engine	method	Tilemap3D	used_cell_count	self	script
 acacia-tilemap	Acacia.Engine	method	Tilemap3D	world_to_tile	self|fallible	script
-acacia-tilemap	Acacia.Engine	method	TilemapAnimationClip	cycle_duration	self	script
-acacia-tilemap	Acacia.Engine	method	TilemapAnimationClip	direction	self	script
-acacia-tilemap	Acacia.Engine	method	TilemapAnimationClip	frame_at	self	script
-acacia-tilemap	Acacia.Engine	method	TilemapAnimationClip	frame_offsets	self	script
 acacia-tilemap	Acacia.Engine	method	TilemapAnimationClip	frames	self	script
-acacia-tilemap	Acacia.Engine	method	TilemapAnimationClip	new	assoc|fallible	script
-acacia-tilemap	Acacia.Engine	method	TilemapAnimationClip	playback_duration	self|fallible	script
-acacia-tilemap	Acacia.Engine	method	TilemapAnimationClip	repeat_count	self	script
-acacia-tilemap	Acacia.Engine	method	TilemapAnimationClip	traversal_duration	self	script
-acacia-tilemap	Acacia.Engine	method	Tileset2D	tile	self|fallible	script
 acacia-tilemap	Acacia.Engine	method	Tileset3D	new	assoc|fallible	script
-acacia-tilemap	Acacia.Engine	method	Tileset3D	tile	self|fallible	script
-acacia-tilemap	Acacia.Engine	method	Tileset3D	tiles	self	script
 acacia-tilemap	Acacia.Engine	struct	CellHit		pub_fields=cell,normal,distance,value	script
 acacia-tilemap	Acacia.Engine	struct	CellOrientation			script
 acacia-tilemap	Acacia.Engine	struct	TileCell3D			script

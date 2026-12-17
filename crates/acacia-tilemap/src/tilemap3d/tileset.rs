@@ -117,10 +117,12 @@ impl Tileset3D {
     }
 
     /// Every tile, sorted by id.
+    #[doc(hidden)]
     pub fn tiles(&self) -> &[TileDef3D] {
         &self.tiles
     }
 
+    #[doc(hidden)]
     pub fn tile(&self, id: u32) -> Option<&TileDef3D> {
         self.tiles
             .binary_search_by_key(&id, |tile| tile.id)

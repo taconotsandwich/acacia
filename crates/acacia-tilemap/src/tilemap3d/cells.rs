@@ -185,16 +185,18 @@ impl TileData3D {
 
     /// The change counter: bumped by every edit that changes a cell, the
     /// bounds or the allocated chunks.
+    #[doc(hidden)]
     pub fn revision(&self) -> u64 {
         self.revision
     }
 
+    #[doc(hidden)]
     pub fn chunk(&self, key: IVec3) -> Option<&Chunk3D> {
         self.chunks.get(&key)
     }
 
     /// The allocated chunk keys, sorted by `(x, y, z)`.
-    pub fn chunk_keys(&self) -> Vec<IVec3> {
+    pub(crate) fn chunk_keys(&self) -> Vec<IVec3> {
         let mut keys: Vec<IVec3> = self.chunks.keys().copied().collect();
         keys.sort_unstable_by_key(|key| key.to_array());
         keys
@@ -212,6 +214,7 @@ impl TileData3D {
     }
 
     /// The occupied cells that hold `tile_id`, in [`Self::get_used_cells`] order.
+    #[doc(hidden)]
     pub fn get_used_cells_by_tile(&self, tile_id: u32) -> impl Iterator<Item = IVec3> + '_ {
         self.get_used_cells()
             .filter(move |(_, cell)| cell.tile_id() == Some(tile_id))
@@ -280,6 +283,7 @@ impl TileData3D {
 
     /// Empty every cell, keeping the bounds and the allocated chunks, and
     /// report whether any cell changed.
+    #[doc(hidden)]
     pub fn clear_all_cells(&mut self) -> bool {
         if self.used == 0 {
             return false;

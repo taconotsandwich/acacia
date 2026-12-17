@@ -82,6 +82,7 @@ impl ShapePoint {
 
     /// Checks the values the shape API refuses: non-finite numbers and a
     /// negative height.
+    #[doc(hidden)]
     pub fn validate(&self) -> Result<(), ShapePointError> {
         let finite = self.position.is_finite()
             && self.left_tangent.is_finite()
