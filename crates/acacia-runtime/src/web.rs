@@ -25,6 +25,9 @@ use crate::{
 #[cfg(feature = "scripting")]
 use crate::{absorb_unroutable_scripts, install_pending_script_attach_pass, route_pending_scripts};
 
+#[cfg(not(feature = "scripting"))]
+use crate::web_boot::reject_script_metadata_without_scripting;
+use crate::web_boot::{canvas_id_is_blank, run_owned_web_boot};
 use boot_data::load_web_boot_data;
 #[cfg(feature = "scripting")]
 use managed::{init_web_managed_scripts, install_web_script_metadata};
@@ -81,32 +84,6 @@ fn apply_project_name(app: &mut App, config: &RuntimeConfig) {
     if let Some(window) = app.world.get_resource_mut::<acacia_window::WindowState>() {
         window.title = config.project_name.clone();
     }
-}
-
-fn run_owned_web_boot<T>(
-    mut app: App,
-    boot: impl FnOnce(&mut App) -> Result<T, RuntimeError>,
-) -> Result<(App, T), RuntimeError> {
-    match boot(&mut app) {
-        Ok(value) => Ok((app, value)),
-        Err(boot) => match app.shutdown() {
-            Ok(()) => Err(boot),
-            Err(shutdown) => Err(RuntimeError::WebBootAndShutdown {
-                boot: Box::new(boot),
-                shutdown,
-            }),
-        },
-    }
-}
-
-#[cfg(not(feature = "scripting"))]
-fn reject_script_metadata_without_scripting(has_script_metadata: bool) -> Result<(), RuntimeError> {
-    if has_script_metadata {
-        return Err(RuntimeError::Web(
-            "web script metadata requires the `scripting` feature".to_string(),
-        ));
-    }
-    Ok(())
 }
 
 async fn build_web_app(
@@ -274,7 +251,7 @@ impl raw_window_handle::HasWindowHandle for CanvasSurfaceTarget {
 fn canvas_by_id(id: &str) -> Result<web_sys::HtmlCanvasElement, RuntimeError> {
     use wasm_bindgen::JsCast;
 
-    if id.trim_ascii().is_empty() {
+    if canvas_id_is_blank(id) {
         return Err(RuntimeError::Web("canvas id is empty".to_string()));
     }
     let window = web_sys::window().ok_or_else(|| RuntimeError::Web("browser window is unavailable".to_string()))?;
@@ -322,7 +299,3 @@ pub async fn acacia_runtime_run_web(
     .await;
     result.map_err(runtime_error_to_js)
 }
-
-#[cfg(test)]
-#[path = "tests/web/mod.rs"]
-mod tests;
