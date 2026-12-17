@@ -104,8 +104,8 @@ The Play input extension forwards a text-bearing key as one IPC request.
   service loop and its input, the play loop, backends and inspection.
 - `tests/integration/`: native snapshots, stderr warning delivery with
   intact stdout IPC through the staged child (`ACACIA_PLAY_CHILD_PATH`),
-  and behavior and UI inspection through the staged child. Each inspection
-  test builds only with its package's `editor-package-<id>` feature, since
+  behavior and UI inspection, and persistence save protection through the
+  staged child. Each of those tests builds only with its package's `editor-package-<id>` feature, since
   its project enables that package and the staged child is built with the
   same package features: `breadth.acacia-play-child` runs them,
   `fast.play-child-tests` does not.

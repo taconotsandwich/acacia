@@ -115,6 +115,7 @@ acacia-physics-integration	integration	tilemap3d_physics3d	all(+acacia-physics3d
 acacia-physics-integration	integration	tilemap_physics2d	all(+acacia-physics2d,+acacia-tilemap)
 acacia-physics-integration	integration	water_physics3d	all(+acacia-physics3d,+acacia-water)
 acacia-play-child	integration	behavior_inspection	+editor-package-acacia-behavior
+acacia-play-child	integration	persistence_saves	+editor-package-acacia-persistence
 acacia-play-child	integration	ui_inspection	+editor-package-acacia-ui
 acacia-post	integration	froxel_coverage_property	+post3d
 acacia-post	integration	shader_registry	+shader-authoring
