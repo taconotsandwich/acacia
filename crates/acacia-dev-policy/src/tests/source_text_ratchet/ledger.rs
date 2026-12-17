@@ -7,10 +7,6 @@ pub(super) const LEGACY_SOURCE_TEXT_TESTS: &[(&str, &str)] = &[
         "tests::ffi::header_names_every_exported_symbol",
     ),
     (
-        "crates/acacia-editor/src/tests/project/assets_a.rs",
-        "project::tests::player_build_spawns_the_resolved_cli_not_the_running_exe",
-    ),
-    (
         "crates/acacia-editor/src/tests/project/assets_b.rs",
         "project::tests::project_caches_authoritative_reference_editor_metadata_and_refreshes_it_on_open_and_build",
     ),

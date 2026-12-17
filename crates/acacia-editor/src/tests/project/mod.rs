@@ -24,6 +24,7 @@ include!("dotnet_tools.rs");
 include!("engine_output.rs");
 mod import_refresh;
 mod managed_importers;
+mod player_build;
 mod startup_progress;
 include!("project_root.rs");
 include!("managed_sdk.rs");
