@@ -249,14 +249,12 @@ impl MotionDatabasePlayer {
         const VELOCITY: u16 = 0;
         const FACING: u16 = 1;
         let world = |[x, z]: [f32; 2]| Vec3::new(x, 0.0, z);
-        let parameter_layout = ParameterLayout {
-            vec3_names: HashMap::from([
-                ("desiredVelocity".to_owned(), VELOCITY),
-                ("desiredFacing".to_owned(), FACING),
-            ]),
-            vec3_defaults: vec![world(settings.desired_velocity), world(settings.desired_facing)],
-            ..ParameterLayout::default()
-        };
+        let mut parameter_layout = ParameterLayout::default();
+        parameter_layout.vec3_names = HashMap::from([
+            ("desiredVelocity".to_owned(), VELOCITY),
+            ("desiredFacing".to_owned(), FACING),
+        ]);
+        parameter_layout.vec3_defaults = vec![world(settings.desired_velocity), world(settings.desired_facing)];
         AnimationGraph {
             skeleton_id: self.skeleton_id,
             nodes: vec![
