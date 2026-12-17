@@ -6192,6 +6192,7 @@ version = "0.1.0"
 dependencies = [
  "acacia-core",
  "acacia-ecs",
+ "acacia-events",
  "acacia-image",
  "acacia-loader",
  "acacia-ui-api",

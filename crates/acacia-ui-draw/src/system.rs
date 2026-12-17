@@ -48,24 +48,20 @@ pub fn ui_paint_system(world: &mut World) {
         );
     }
 
-    // A placed mounted canvas is drawn by its host, at its element, so it is
-    // out of the store while the canvases are walked.
-    let mut mounts = super::mount::Mounts::take(&mut store);
+    // A mounted canvas is never drawn as an entry of its own over a whole
+    // window: it belongs inside its host's paint, at its element, and one that
+    // has no place there is drawn nowhere. The walk of the canvases the
+    // windows hold borrows the placed ones from the store beside them.
+    let (mut mounts, windows) = super::mount::Mounts::split(&mut store);
     let mut overlay_builder = DrawListBuilder::new();
     // Every canvas is drawn through a view of its own, built from the size it
     // was measured against. Canvases on different windows are measured against
     // different surfaces, so none of them can share one.
     let mut next_view_index = 0u32;
 
-    for (entity, state) in store.iter_mut() {
-        // A mounted canvas is never drawn as an entry of its own over a whole
-        // window: it belongs inside its host's paint, at its element, and one
-        // that has no place there is drawn nowhere.
-        if state.mount.is_some() {
-            continue;
-        }
+    for (entity, state) in windows {
         overlay_builder.begin_canvas(acacia_ui_paint::UIDrawEntryId {
-            entity: *entity,
+            entity,
             view_index: next_view_index,
         });
         let batch_start = overlay_builder.batch_len();
@@ -74,7 +70,7 @@ pub fn ui_paint_system(world: &mut World) {
             overlay_builder.push_layer(0.0, Vec::new());
         }
 
-        super::mount::paint_canvas(*entity, state, &mut mounts, &mut overlay_builder);
+        super::mount::paint_canvas(entity, state, &mut mounts, &mut overlay_builder);
         overlay_builder.flush();
         // Editor-only: append the selection outline into this canvas's batch
         // range so the GPU renderer replays it under the same per-mode transform
@@ -106,7 +102,7 @@ pub fn ui_paint_system(world: &mut World) {
         next_view_index = next_view_index.saturating_add(view_count);
 
         let entry = UICanvasDrawEntry {
-            entity: *entity,
+            entity,
             target_window: state.target_window,
             sort_layer: state.sort_layer,
             sort_order: state.sort_order,
@@ -148,8 +144,6 @@ pub fn ui_paint_system(world: &mut World) {
             live.clear_dirty(DirtyFlags::PAINT_DIRTY);
         });
     }
-
-    mounts.restore(&mut store);
 
     if let Some(list) = world_list.as_deref_mut() {
         super::world_text::append_world_text(prepared_world_text, &mut overlay_builder, list, &mut next_view_index);

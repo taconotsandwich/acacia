@@ -33,11 +33,16 @@ use super::geometry::{
 };
 use super::paint_node_cached;
 
-/// The placed mounted canvases, out of the store while the canvases they are
-/// mounted in are drawn, so a host's walk can draw one of them while it holds
-/// its own document.
-pub(super) struct Mounts {
-    pending: Vec<Pending>,
+/// The placed mounted canvases, borrowed from the store beside the canvases
+/// the windows hold, so a host's walk can draw one of them while it holds its
+/// own document.
+///
+/// A canvas stays in the store while it is drawn. What the store keeps for a
+/// canvas beside its document, such as the handles of the listeners
+/// registered on it and its accessibility ids, lasts as long as the canvas is
+/// in the store, and a paint leaves all of it as it was.
+pub(super) struct Mounts<'s> {
+    pending: Vec<Pending<'s>>,
     /// The canvas being walked, whose elements the canvases mounted in it
     /// are looked up under.
     canvas: Option<Entity>,
@@ -49,48 +54,50 @@ pub(super) struct Mounts {
     layers: u32,
 }
 
-struct Pending {
+struct Pending<'s> {
     host: Entity,
     node: u32,
     entity: Entity,
     /// `None` only while it is being drawn.
-    state: Option<MountedUIInstance>,
+    state: Option<&'s mut MountedUIInstance>,
 }
 
-impl Mounts {
-    /// Take every mounted canvas that has a place out of `store`. One that has
-    /// none stays, and is drawn nowhere.
-    pub(super) fn take(store: &mut UIDocumentStore) -> Self {
-        // Every mounted canvas is undrawn until this paint draws it.
-        for (_, state) in store.iter_mut() {
-            if let Some(mount) = state.mount.as_mut() {
-                mount.layers = None;
-            }
+/// The canvases a window holds, in store order, each to be drawn as an entry
+/// of its own.
+pub(super) type WindowCanvases<'s> = Vec<(Entity, &'s mut MountedUIInstance)>;
+
+impl<'s> Mounts<'s> {
+    /// Split the canvases of `store` into the ones a window holds and the
+    /// mounted canvases that have a place, which their hosts draw. A mounted
+    /// canvas that has none is in neither, and is drawn nowhere.
+    pub(super) fn split(store: &'s mut UIDocumentStore) -> (Self, WindowCanvases<'s>) {
+        let mut windows = Vec::new();
+        let mut pending = Vec::new();
+        for (&entity, state) in store.iter_mut() {
+            let Some(mount) = state.mount.as_mut() else {
+                windows.push((entity, state));
+                continue;
+            };
+            // Every mounted canvas is undrawn until this paint draws it.
+            mount.layers = None;
+            let host = mount.target.host;
+            let Some(placement) = mount.placement else {
+                continue;
+            };
+            pending.push(Pending {
+                host,
+                node: placement.node,
+                entity,
+                state: Some(state),
+            });
         }
-        let placed: Vec<(Entity, Entity, u32)> = store
-            .iter()
-            .filter_map(|(&entity, state)| {
-                let mount = state.mount?;
-                Some((entity, mount.target.host, mount.placement?.node))
-            })
-            .collect();
-        let pending = placed
-            .into_iter()
-            .filter_map(|(entity, host, node)| {
-                Some(Pending {
-                    host,
-                    node,
-                    entity,
-                    state: Some(store.remove(entity)?),
-                })
-            })
-            .collect();
-        Self {
+        let mounts = Self {
             pending,
             canvas: None,
             drawn: Vec::new(),
             layers: 0,
-        }
+        };
+        (mounts, windows)
     }
 
     /// Count the layer about to be drawn, and answer its place.
@@ -98,15 +105,6 @@ impl Mounts {
         let layer = self.layers;
         self.layers += 1;
         layer
-    }
-
-    /// Put every mounted canvas back where [`Self::take`] found it.
-    pub(super) fn restore(self, store: &mut UIDocumentStore) {
-        for pending in self.pending {
-            if let Some(state) = pending.state {
-                store.insert(pending.entity, state);
-            }
-        }
     }
 }
 
@@ -124,7 +122,7 @@ enum Part {
 pub(super) fn paint_canvas(
     entity: Entity,
     state: &mut MountedUIInstance,
-    mounts: &mut Mounts,
+    mounts: &mut Mounts<'_>,
     builder: &mut DrawListBuilder,
 ) {
     paint_part(entity, state, Part::Document, mounts, builder);
@@ -134,7 +132,7 @@ pub(super) fn paint_canvas(
     let mut next = 0;
     while let Some(&(index, base)) = mounts.drawn.get(next) {
         next += 1;
-        let Some(mut mounted) = mounts.pending[index].state.take() else {
+        let Some(mounted) = mounts.pending[index].state.take() else {
             continue;
         };
         let layer = mounts.layer();
@@ -143,7 +141,7 @@ pub(super) fn paint_canvas(
         }
         let scope = builder.enter_mount(base);
         let entity = mounts.pending[index].entity;
-        paint_part(entity, &mut mounted, Part::Popups, mounts, builder);
+        paint_part(entity, mounted, Part::Popups, mounts, builder);
         builder.leave_mount(scope);
         mounted.for_each_live_node_mut(|mut live| {
             live.clear_dirty(DirtyFlags::PAINT_DIRTY);
@@ -162,7 +160,7 @@ fn paint_part(
     entity: Entity,
     state: &mut MountedUIInstance,
     part: Part,
-    mounts: &mut Mounts,
+    mounts: &mut Mounts<'_>,
     builder: &mut DrawListBuilder,
 ) {
     let outer = mounts.canvas.replace(entity);
@@ -215,7 +213,7 @@ fn paint_part(
 /// Draw the document of every canvas mounted at `node` of the canvas being
 /// walked, in the content box of the element laid out at `coordinates`.
 pub(super) fn paint_at(
-    mounts: &mut Mounts,
+    mounts: &mut Mounts<'_>,
     node: u32,
     layout_tree: &LayoutTree,
     taffy_node: Option<taffy::NodeId>,
@@ -230,7 +228,7 @@ pub(super) fn paint_at(
         if pending.host != host || pending.node != node {
             continue;
         }
-        let Some(mut state) = pending.state.take() else {
+        let Some(state) = pending.state.take() else {
             continue;
         };
         let entity = pending.entity;
@@ -253,7 +251,7 @@ pub(super) fn paint_at(
                 popups: layer,
             });
         }
-        paint_part(entity, &mut state, Part::Document, mounts, builder);
+        paint_part(entity, state, Part::Document, mounts, builder);
         builder.leave_mount(scope);
         builder.pop_clip();
         mounts.pending[index].state = Some(state);

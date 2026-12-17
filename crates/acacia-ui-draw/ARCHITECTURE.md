@@ -51,9 +51,11 @@ Package: `acacia-ui`. Zone: runtime.
 
 1. Shape script draw lists, refresh glyph UVs, resolve vector images
    and share `-acacia-hit-test-alpha` coverage.
-2. Take mounted canvases out of the store, then walk each remaining
+2. Split the store's canvases into the ones a window holds and the
+   placed mounted canvases (`Mounts::split`), then walk each window
    canvas through `DrawListBuilder`, opening a surface layer for camera
-   and world canvases.
+   and world canvases. A host's walk draws each mounted canvas at its
+   element.
 3. Push one `UICanvasDrawEntry` per canvas into the list for its render
    mode, append world text, and replace `UIDrawList` with the result.
 4. Sort each entry list by sort layer, then sort order.
@@ -80,14 +82,19 @@ Package: `acacia-ui`. Zone: runtime.
    the host's open clips; one with no place there is drawn nowhere. Open
    popups draw over their canvas; a modal `<dialog>` paints its viewport
    `::backdrop` immediately before the dialog itself.
-5. Each canvas owns a block of views: its own first, then one per
+5. Paint never removes a canvas from the `UIDocumentStore`: mounted
+   canvases are borrowed in place beside the window canvases. Removing
+   and inserting one would retire its accessibility ids and attach its
+   listener table as for a first mount, which the table refuses once
+   listeners are registered on it.
+6. Each canvas owns a block of views: its own first, then one per
    distinct transform its batches asked for. Slot zero is always the
    untransformed view.
-6. How far a filter reads outside a box is asked of `acacia-ui-style`,
+7. How far a filter reads outside a box is asked of `acacia-ui-style`,
    not worked out here.
-7. The selection outline reads the editor's `UIDebugHighlight`
+8. The selection outline reads the editor's `UIDebugHighlight`
    resource; without it the step does nothing.
-8. Comma-separated `background-*` layers emit back-to-front into
+9. Comma-separated `background-*` layers emit back-to-front into
    `NodeGeometry::background_layers`, each resolving its own origin,
    size, position, repeat and `background-clip`; `background-color`
    clips to the bottom-most layer's `background-clip`.
@@ -99,6 +106,8 @@ Package: `acacia-ui`. Zone: runtime.
   `acacia-ui-style`, `acacia-ui-text`, `acacia-ui-core`,
   `acacia-ui-api`, `acacia-loader`, `acacia-window`, `acacia-ecs`,
   `acacia-core`, `taffy`, `svgtypes`, `lyon_tessellation`.
+- `acacia-events` in tests only, for the event queue a test publishes
+  UI actions into.
 - Must not depend on `acacia-editor`, `acacia-editor-host` or
   `acacia-editor-app` (`runtime_facing_crates_exclude_the_editor` in
   `dependency_contract`).
@@ -116,6 +125,9 @@ Package: `acacia-ui`. Zone: runtime.
   layers, masks, filters, blends, text, transforms, retained
   collections, window partition and more), built through
   `acacia-ui-mount` test systems with no GPU.
+  `src/tests/lib/canvas_mount.rs` also checks that a mounted canvas
+  keeps, across paints, the listeners a click then reaches and its
+  accessibility ids.
 - Step: `breadth.acacia-ui-draw`.
 
 ## Entry points
