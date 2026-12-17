@@ -51,25 +51,6 @@ fn editor_session_cutover_has_no_service_paths_or_compatibility_api() {
 }
 
 #[test]
-fn editor_host_is_a_stateless_route_adapter() {
-    let source = include_str!("../../host.rs");
-    let dispatch = include_str!("../../host/dispatch.rs");
-    let routes = include_str!("../../host/routes/mod.rs");
-    assert!(source.contains("pub struct EditorHost;"));
-    assert!(!source.contains("pub struct EditorHost {"));
-    assert!(!source.contains("LauncherService"));
-    assert!(!source.contains("inspector_editor_registry"));
-    assert!(!dispatch.contains("&mut self"));
-    let dispatch = without_whitespace(dispatch);
-    assert!(dispatch.contains("pubfndispatch(&self,"));
-    assert!(dispatch.contains("pubfndispatch_spec(&self,"));
-    assert!(dispatch.contains("pub(crate)fndispatch_json_response(&self,"));
-    assert!(dispatch.contains("pubfndispatch_json(&self,"));
-    assert!(without_whitespace(routes).contains("pub(super)fndispatch(session:&mutEditorSession,"));
-    assert!(!routes.contains("host: &"));
-}
-
-#[test]
 fn session_tree_is_wire_free_and_uniquely_owns_play_state() {
     let manifest_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
     let mut sources = vec![(

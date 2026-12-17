@@ -8,10 +8,6 @@ pub(super) const LEGACY_SOURCE_TEXT_TESTS: &[(&str, &str)] = &[
     ),
     (
         "crates/acacia-editor/src/tests/session/architecture.rs",
-        "session::tests::architecture::editor_host_is_a_stateless_route_adapter",
-    ),
-    (
-        "crates/acacia-editor/src/tests/session/architecture.rs",
         "session::tests::architecture::session_tree_is_wire_free_and_uniquely_owns_play_state",
     ),
     (
