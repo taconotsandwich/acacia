@@ -253,6 +253,29 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-script-host"
+version = "0.1.0"
+dependencies = [
+ "acacia-api-desc",
+ "acacia-binary",
+ "acacia-core",
+ "acacia-curve",
+ "acacia-dylib",
+ "acacia-ecs",
+ "acacia-input-core",
+ "acacia-loader",
+ "acacia-script-fields",
+ "acacia-script-manifest",
+ "acacia-script-time",
+ "acacia-scripting-core",
+ "acacia-tree",
+ "glam",
+ "linkme",
+ "serde_json",
+ "uuid",
+]
+
+[[package]]
 name = "acacia-script-manifest"
 version = "0.1.0"
 dependencies = [
@@ -267,23 +290,9 @@ name = "acacia-script-rs"
 version = "0.1.0"
 dependencies = [
  "acacia-api-desc",
- "acacia-binary",
- "acacia-core",
- "acacia-curve",
- "acacia-dylib",
- "acacia-ecs",
- "acacia-input-core",
- "acacia-loader",
- "acacia-script-fields",
- "acacia-script-manifest",
+ "acacia-script-host",
  "acacia-script-rs-derive",
  "acacia-script-time",
- "acacia-scripting-core",
- "acacia-tree",
- "glam",
- "linkme",
- "serde_json",
- "uuid",
 ]
 
 [[package]]
@@ -846,6 +855,7 @@ dependencies = [
  "acacia-core",
  "acacia-dylib",
  "acacia-input",
+ "acacia-script-host",
  "acacia-script-rs",
 ]
 

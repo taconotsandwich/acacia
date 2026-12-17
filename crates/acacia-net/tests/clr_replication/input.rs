@@ -8,8 +8,9 @@ use acacia_net::core::transport::loopback::LoopbackFabric;
 use acacia_net::replication::{EcsIrReplicationPlugin, EcsIrReplicationStatus, NetworkEntityRegistry};
 use acacia_net::rpc::wire::EntityRef;
 use acacia_net::{NetPlugin, NetSession, TransportConfig};
-use acacia_script_rs::rpc::ScriptRpcMethods;
-use acacia_script_rs::{NativeScriptRegistry, ScriptCtx, script};
+use acacia_script_host::registry::NativeScriptRegistry;
+use acacia_script_host::rpc::ScriptRpcMethods;
+use acacia_script_rs::script::{ScriptCtx, script};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -58,15 +59,15 @@ impl ActorMirror {
 fn rust_client() -> (App, Arc<NativeScriptRegistry>) {
     let mut client = App::new();
     let mut registry = NativeScriptRegistry::new();
-    let mut resources = acacia_script_rs::access::ResourceAccessRegistry::new();
+    let mut resources = acacia_script_host::access::ResourceAccessRegistry::new();
     resources.register::<acacia_net::rpc::RpcContext>();
     resources.register::<NetworkEntityRegistry>();
     resources.register::<acacia_net::replication::NetworkEntityMappings>();
     registry.set_resource_access(resources);
     registry.register_linked(None).unwrap();
-    acacia_script_rs::register_script_components(&mut client.world, &mut registry).unwrap();
+    acacia_script_host::storage::register_script_components(&mut client.world, &mut registry).unwrap();
     let registry = Arc::new(registry);
-    acacia_script_rs::install_native_script_teardown_observer(&mut client.world, registry.clone());
+    acacia_script_host::teardown::install_native_script_teardown_observer(&mut client.world, registry.clone());
     client
         .world
         .insert_resource(acacia_net::replication::script::NativeScriptReplication::new(registry.clone()).unwrap());
@@ -92,7 +93,7 @@ fn pump(server: &mut App, client: &mut App, registry: &NativeScriptRegistry) {
     for _ in 0..24 {
         server.update();
         client.update();
-        let report = acacia_script_rs::attach_pending_native_scripts(&mut client.world, registry);
+        let report = acacia_script_host::attach::attach_pending_native_scripts(&mut client.world, registry);
         assert!(report.failures.is_empty(), "{:?}", report.failures);
     }
 }
@@ -171,7 +172,7 @@ pub(super) fn verify_compiled_input_rpc(source: &mut World, probe: &Probe) {
         assert_eq!(ack.server_tick, 300);
         assert!(ack.snapshot_sequence > previous_snapshot);
         previous_snapshot = ack.snapshot_sequence;
-        let actor = acacia_script_rs::read_component::<ActorMirror>(
+        let actor = acacia_script_host::access::read_component::<ActorMirror>(
             WorldAccess::from_shared(&client.world),
             replica,
             component,
@@ -238,7 +239,7 @@ fn verify_compiled_client_prediction(
         acacia_binary::binary_value::encode_table(&Default::default()).unwrap(),
     );
     server.world.add_component(entity, pending);
-    let report = acacia_script_rs::attach_pending_native_scripts(&mut server.world, registry);
+    let report = acacia_script_host::attach::attach_pending_native_scripts(&mut server.world, registry);
     assert_eq!(report.attached, 1);
     assert!(report.failures.is_empty());
     acacia_net::replication::set_network_owner(&mut server.world, entity, Some(peer)).unwrap();
@@ -279,9 +280,12 @@ fn verify_compiled_client_prediction(
             client.update();
         }
         let component = entry.component_type_id().unwrap();
-        let actor =
-            acacia_script_rs::read_component::<ActorMirror>(WorldAccess::from_shared(&server.world), entity, component)
-                .unwrap();
+        let actor = acacia_script_host::access::read_component::<ActorMirror>(
+            WorldAccess::from_shared(&server.world),
+            entity,
+            component,
+        )
+        .unwrap();
         assert_eq!(actor.Health, authoritative);
         let ack = acacia_net::replication::network_input_ack(&client.world, replica, managed_type)
             .expect("C# client must receive the Rust authority input receipt");

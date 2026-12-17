@@ -53,7 +53,10 @@ Package: `acacia-ui`. Zone: dev.
 
 1. Rust items come from the facade's manifest, so a crate added to
    `acacia` needs no edit here; the walk is breadth first, so an item is
-   listed at its shortest path.
+   listed at its shortest path. The script crate is assembled from other
+   crates' items, so its `use`s are followed into the crates it depends on
+   (and theirs), whose JSON is read only for that; a `use` no such crate
+   defines fails the build.
 2. `RUSTDOC_FORMAT_VERSION` is checked before the rest of the JSON, and
    `rust::model` and `csharp::model` spell out every shape they accept,
    so a format change fails the build instead of dropping members.

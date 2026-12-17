@@ -138,7 +138,7 @@ pub fn project(home: &Path, name: &str, step: u32) -> PathBuf {
     std::fs::write(
         scripts.join("src/lib.rs"),
         format!(
-            "use acacia_script_rs::{{script, ScriptCtx, Update}};\n\
+            "use acacia_script_rs::script::{{script, ScriptCtx, Update}};\n\
              #[script]\n#[derive(Clone, Default)]\npub struct Counter {{\n    \
              #[field]\n    pub ticks: u32,\n}}\n\
              impl Update for Counter {{\n    \

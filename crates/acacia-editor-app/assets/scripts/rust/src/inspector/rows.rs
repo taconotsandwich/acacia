@@ -205,9 +205,9 @@ pub fn field_row(
             crate::component_icons::token(
                 &row.icon_path,
                 if row.script {
-                    acacia_script_rs::EditorIcons::SCRIPT
+                    acacia_script_rs::script::EditorIcons::SCRIPT
                 } else {
-                    acacia_script_rs::EditorIcons::DOCUMENT
+                    acacia_script_rs::script::EditorIcons::DOCUMENT
                 },
             ),
         )

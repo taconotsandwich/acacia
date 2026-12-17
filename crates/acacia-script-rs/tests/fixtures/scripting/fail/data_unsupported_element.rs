@@ -1,4 +1,4 @@
-use acacia_script_rs::data;
+use acacia_script_rs::script::data;
 #[allow(unused_imports)]
 use glam::{Quat, Vec2, Vec3, Vec4};
 

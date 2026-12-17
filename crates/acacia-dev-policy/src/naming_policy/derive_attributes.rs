@@ -29,7 +29,7 @@ const SCRIPT_DERIVE_CRATES: &[(&str, &str)] = &[
 
 /// Engine-side attribute names exported at the root of `acacia-script-rs`.
 /// Every other attribute in `acacia-script-rs-derive` is exported under
-/// `acacia_script_rs::editor` for `Acacia.Editor`.
+/// `acacia_script_host::editor` for `Acacia.Editor`.
 const SCRIPT_RS_ENGINE_ATTRS: &[&str] = &[
     "data",
     "inspector_attribute",

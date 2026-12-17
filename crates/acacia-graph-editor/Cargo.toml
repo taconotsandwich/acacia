@@ -18,6 +18,7 @@ schemas = [
     "dep:acacia-core",
     "dep:acacia-editor-rs",
     "dep:acacia-script-rs",
+    "dep:acacia-script-host",
     "dep:acacia-shader",
 ]
 routes = []
@@ -90,6 +91,7 @@ acacia-paths = { path = "../acacia-paths", optional = true }
 acacia-editor-rs = { path = "../acacia-editor-rs", features = ["graph"], optional = true }
 acacia-editor-ui = { path = "../acacia-editor-app/assets/scripts/rust", default-features = false, optional = true }
 acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["std", "plugin"], optional = true }
+acacia-script-host = { path = "../acacia-script-host", default-features = false, features = ["std", "plugin"], optional = true }
 acacia-graph = { path = "../acacia-graph" }
 acacia-graph-view = { path = "../acacia-graph-view", optional = true }
 acacia-shader = { path = "../acacia-shader", features = ["graph-authoring"], optional = true }

@@ -1,11 +1,14 @@
 use acacia_ecs::FixedTimestep;
-use acacia_script_rs::{ResourceAccessRegistry, TimeResource};
+use acacia_script_host::access::ResourceAccessRegistry;
+use acacia_script_time::time::TimeResource;
 
 use super::*;
 use crate::{InputRecording, RecordedInput};
 use crate::{TestCommand, TestStatus, acacia_test};
 use acacia_ecs::{Entity, World};
-use acacia_script_rs::{NativeScriptRegistry, run_native_fixed_update, run_native_update};
+use acacia_script_host::{
+    registry::NativeScriptRegistry, runners::run_native_fixed_update, runners::run_native_update,
+};
 use std::{collections::BTreeMap, sync::Arc};
 
 #[acacia_test]

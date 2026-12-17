@@ -8,9 +8,11 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use acacia_binary::binary_value::encode_table;
 use acacia_binary::{Table, Value};
 use acacia_script_fields::{ScriptReferenceFieldShape, ScriptReferenceValueShape};
+use acacia_script_host::{
+    export::AuthoredFieldError, export::AuthoredScriptFields, export::CaptureScriptFields, export::DeserializeFields,
+};
 use acacia_script_manifest::FieldContainer;
-use acacia_script_rs::__private::{AuthoredFieldError, AuthoredScriptFields, CaptureScriptFields, DeserializeFields};
-use acacia_script_rs::{NodeRef, script, serializable};
+use acacia_script_rs::script::{NodeRef, script, serializable};
 
 use super::{derived, load};
 
@@ -258,7 +260,7 @@ fn capture_writes_rows_and_elements_in_set_order() {
 
 #[test]
 fn the_manifest_marks_sets_and_dictionaries() {
-    let manifest = acacia_script_rs::render_manifest_from_registry().unwrap();
+    let manifest = acacia_script_host::manifest_json::render_manifest_from_registry().unwrap();
     let script = manifest
         .scripts
         .iter()
@@ -308,8 +310,8 @@ fn a_dictionary_of_node_references_remaps_each_value() {
     assert_eq!(fields.len(), 1);
     assert_eq!((fields[0].name.as_str(), &fields[0].shape), ("doors", &shape));
 
-    let manifest = acacia_script_rs::render_manifest_from_registry().unwrap();
-    let documented = acacia_script_rs::document_script_reference_fields(&manifest).unwrap();
+    let manifest = acacia_script_host::manifest_json::render_manifest_from_registry().unwrap();
+    let documented = acacia_script_host::manifest_json::document_script_reference_fields(&manifest).unwrap();
     assert_eq!(documented.fields(&derived("Inventory")), Some(fields));
 }
 
@@ -318,8 +320,10 @@ fn a_dictionary_of_node_references_remaps_each_value() {
 fn collections_map_to_dynamic_fields_and_round_trip_through_the_codec() {
     use acacia_ecs::World;
     use acacia_script_fields::field_map::{DYNAMIC_TAG_AGGREGATE, DYNAMIC_TAG_STRING, DynamicFieldKind};
-    use acacia_script_rs::register_script_components;
-    use acacia_script_rs::replication::{capture_script_fields, prepare_script_fields, script_field_metadata};
+    use acacia_script_host::storage::register_script_components;
+    use acacia_script_host::{
+        replication::capture_script_fields, replication::prepare_script_fields, replication::script_field_metadata,
+    };
 
     use super::id_of;
 

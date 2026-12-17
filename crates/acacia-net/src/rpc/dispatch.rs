@@ -17,7 +17,7 @@ pub(crate) fn attachment_identity(world: &World, entity: Entity, script_type: u6
     {
         let cid = entry.component_type_id()?;
         return world
-            .get_resource::<acacia_script_rs::lifecycle::NativeScriptStates>()?
+            .get_resource::<acacia_script_host::lifecycle::NativeScriptStates>()?
             .attachment_identity(entity, cid)
             .filter(|_| world.has_component_by_id(entity, cid));
     }
@@ -32,7 +32,7 @@ enum Target {
     Missing,
     Managed(DispatchMethodTarget),
     #[cfg(feature = "native-script-replication")]
-    Native(std::sync::Arc<acacia_script_rs::NativeScriptRegistry>),
+    Native(std::sync::Arc<acacia_script_host::registry::NativeScriptRegistry>),
 }
 
 fn resolve_target(world: &World, invocation: &ScriptRpcInvocation) -> Target {
@@ -184,7 +184,7 @@ fn invoke(world: &mut World, invocation: &ScriptRpcInvocation, target: Target) -
             }],
         ),
         #[cfg(feature = "native-script-replication")]
-        Target::Native(registry) => acacia_script_rs::rpc::invoke_native_rpc(
+        Target::Native(registry) => acacia_script_host::rpc::invoke_native_rpc(
             world,
             &registry,
             invocation.context.entity,

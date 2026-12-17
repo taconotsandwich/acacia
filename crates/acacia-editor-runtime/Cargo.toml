@@ -15,12 +15,12 @@ dimension-3d = ["acacia-runtime/dimension-3d"]
 # In-process native (Rust) play: loading a project's plugin dylibs into the
 # editor's own play session and wiring the Rust scripts they carry. Off by
 # default, because it is the only thing that puts the script ABI - and with it
-# `acacia-script-rs` - in the editor's dependency closure, and the editor no
+# `acacia-script-host` - in the editor's dependency closure, and the editor no
 # longer runs project scripts in its own process: play mode belongs to the play
 # child, which links the plugin into its own image. The editor still lists a
 # project's Rust scripts, from the JSON manifests each plugin published, which
 # is read by acacia-editor-manifest and needs none of this.
-native-play = ["dep:acacia-script-rs", "acacia-runtime/scripting-rs", "acacia-runtime/native-plugin-dylib"]
+native-play = ["dep:acacia-script-host", "acacia-runtime/scripting-rs", "acacia-runtime/native-plugin-dylib"]
 test-support = []
 project-tests = ["test-support", "native-play", "dep:acacia-test", "dep:acacia-test-host", "acacia-runtime/project-tests"]
 editor-project-tests = ["project-tests", "dep:acacia-editor", "dep:tempfile"]
@@ -68,7 +68,7 @@ acacia-runtime = { path = "../acacia-runtime", default-features = false, feature
     "acacia-window",
 ] }
 # The script ABI, for the in-process native play path alone; see `native-play`.
-acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["std"], optional = true }
+acacia-script-host = { path = "../acacia-script-host", default-features = false, features = ["std"], optional = true }
 acacia-test = { path = "../acacia-test", features = ["native"], optional = true }
 acacia-test-host = { path = "../acacia-test-host", default-features = false, features = ["native", "input", "rendering", "ui", "window"], optional = true }
 acacia-script-cs = { path = "../acacia-script-cs", features = ["dotnet"] }
@@ -86,6 +86,7 @@ uuid = { workspace = true }
 acacia-script-manifest = { path = "../acacia-script-manifest", default-features = false }
 acacia-script-time = { path = "../acacia-script-time", features = ["host-time"] }
 acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["std", "plugin"] }
+acacia-script-host = { path = "../acacia-script-host", default-features = false, features = ["std", "plugin"] }
 acacia-engine-identity = { path = "../acacia-engine-identity" }
 acacia-editor = { path = "../acacia-editor", default-features = false }
 acacia-gpu-test-support = { path = "../acacia-gpu-test-support" }

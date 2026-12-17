@@ -4,8 +4,8 @@ use crate::replication::{
     ReplicationBridgeSession, script::NativeScriptReplication,
 };
 use acacia_ecs::Component;
-use acacia_script_rs::rpc::{ScriptRpcInvocationError, ScriptRpcMethods};
-use acacia_script_rs::{ScriptCtx, lifecycle::NativeScriptStates};
+use acacia_script_host::{ctx::ScriptCtx, lifecycle::NativeScriptStates};
+use acacia_script_host::{rpc::ScriptRpcInvocationError, rpc::ScriptRpcMethods};
 use serde::{Serialize, de::DeserializeOwned};
 
 pub const fn method_id(name: &str) -> u64 {

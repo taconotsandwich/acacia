@@ -3,12 +3,17 @@
 //! in the editor declaration slice as the data a hand-written declaration
 //! would be.
 
-use acacia_script_rs::editor::{
-    EDITOR_DECLARATIONS, EditorAssetAction, EditorCommand, EditorDeclaration, EditorDeclarationKind, EditorGizmoDrawer,
-    EditorHook, EditorMenuItem, EditorNodeCreation, EditorOverlayDescriptor, EditorSettingsPage, EditorShortcut,
-    GizmoTarget, GizmoType, draw_gizmo, editor_window, menu_item, on_code_deinitializing, on_code_initializing,
-    on_code_loaded, on_code_unloading, on_entering_edit_mode, on_exiting_edit_mode, on_exiting_play_mode, overlay,
-    settings_page, shortcut,
+use acacia_script_host::{
+    editor::EDITOR_DECLARATIONS, editor::EditorAssetAction, editor::EditorCommand, editor::EditorDeclaration,
+    editor::EditorDeclarationKind, editor::EditorGizmoDrawer, editor::EditorHook, editor::EditorMenuItem,
+    editor::EditorNodeCreation, editor::EditorOverlayDescriptor, editor::EditorSettingsPage, editor::EditorShortcut,
+    editor::GizmoTarget, editor::GizmoType,
+};
+use acacia_script_rs::script::{
+    editor::draw_gizmo, editor::editor_window, editor::menu_item, editor::on_code_deinitializing,
+    editor::on_code_initializing, editor::on_code_loaded, editor::on_code_unloading, editor::on_entering_edit_mode,
+    editor::on_exiting_edit_mode, editor::on_exiting_play_mode, editor::overlay, editor::settings_page,
+    editor::shortcut,
 };
 
 use super::crate_name;
@@ -95,8 +100,8 @@ struct NotesWindow;
 
 #[test]
 fn editor_window_attributes_declare_options_and_defaults() {
+    use acacia_script_host::editor::EditorWindowOpens;
     use acacia_script_manifest::editor::EditorWindowInstances::{Multiple, Single};
-    use acacia_script_rs::editor::EditorWindowOpens;
     const PALETTE_OPENS: &[EditorWindowOpens] = &[
         EditorWindowOpens {
             data_type: "PaletteData",
@@ -121,7 +126,7 @@ fn editor_window_attributes_declare_options_and_defaults() {
         ("tests.window.notes", "NotesWindow", "General", "Right", Single, &[]),
     ] {
         assert!(EDITOR_DECLARATIONS.contains(&declared(EditorDeclarationKind::Window(
-            acacia_script_rs::editor::EditorWindowDescriptor {
+            acacia_script_host::editor::EditorWindowDescriptor {
                 id,
                 title,
                 category,
@@ -295,7 +300,7 @@ fn settings_page_declares_the_type_under_its_path_with_scope_and_keywords() {
 
 #[test]
 fn field_drawer_identity_matches_the_stable_hash_of_the_canonical_key() {
-    use acacia_script_rs::__private::field_drawer_identity;
+    use acacia_script_host::export::field_drawer_identity;
 
     for name in ["game::Range", "script://Rust/game::Range"] {
         assert_eq!(field_drawer_identity(name), 0x55d01129801aa3101386f3e001e6ad50);
@@ -306,9 +311,9 @@ fn field_drawer_identity_matches_the_stable_hash_of_the_canonical_key() {
 
 #[test]
 fn gizmo_target_preserves_nonuniform_and_mirrored_scale() {
-    use acacia_script_rs::editor::GizmoInput;
+    use acacia_script_host::editor::GizmoInput;
 
-    let fields = acacia_script_rs::__private::AuthoredScriptFields::default();
+    let fields = acacia_script_host::export::AuthoredScriptFields::default();
     let target = GizmoTarget::<super::Full>::from_input(GizmoInput {
         node: "scaled-node",
         position: [0.0; 3],
@@ -321,8 +326,8 @@ fn gizmo_target_preserves_nonuniform_and_mirrored_scale() {
 
 #[test]
 fn declaration_documents_sort_command_identities_independently_of_link_order() {
+    use acacia_script_host::editor::document::declarations_from;
     use acacia_script_manifest::editor::DeclarationLevel;
-    use acacia_script_rs::editor::document::declarations_from;
 
     let entries = [command("z.last", "Last", "Tools"), command("a.first", "First", "Tools")];
     let document = declarations_from(&entries, DeclarationLevel::Project);

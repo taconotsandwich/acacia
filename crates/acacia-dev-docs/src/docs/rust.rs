@@ -34,6 +34,7 @@ pub(super) const SCRIPT_LIB: &str = "acacia_script_rs";
 pub(super) fn entries(root: &Path, work: &Path) -> Result<Vec<Entry>, String> {
     let metadata = workspace_metadata(root).map_err(|error| error.to_string())?;
     let crates = documented_crates(&metadata)?;
+    let sources = source_crates(&metadata, &crates)?;
     // Its own target folder, so these flags do not invalidate the main build.
     let target = work.join("rustdoc");
     let mut command = acacia_dev_support::cargo_subcommand_command("doc");
@@ -44,30 +45,44 @@ pub(super) fn entries(root: &Path, work: &Path) -> Result<Vec<Entry>, String> {
         // The pinned stable toolchain gates the JSON output behind this.
         .env("RUSTC_BOOTSTRAP", "1")
         .env("RUSTDOCFLAGS", "-Zunstable-options --output-format json");
-    for package in crates.keys() {
+    for package in crates.keys().chain(sources.keys()) {
         command.args(["-p", package]);
     }
     run(&mut command, "cargo doc")?;
 
-    let mut parsed = Vec::new();
-    for lib in crates.values() {
-        let path = target.join("doc").join(format!("{lib}.json"));
-        let krate = parse_crate(&read_text(&path)?).map_err(|error| format!("read {}: {error}", path.display()))?;
-        parsed.push(krate);
-    }
-    crate_entries(&parsed)
+    let read = |libs: &BTreeMap<String, String>| {
+        libs.values()
+            .map(|lib| {
+                let path = target.join("doc").join(format!("{lib}.json"));
+                parse_crate(&read_text(&path)?).map_err(|error| format!("read {}: {error}", path.display()))
+            })
+            .collect::<Result<Vec<_>, String>>()
+    };
+    crate_entries(&read(&crates)?, &read(&sources)?)
+}
+
+fn find_package<'a>(metadata: &'a Metadata, name: &str) -> Result<&'a Package, String> {
+    metadata
+        .packages
+        .iter()
+        .find(|package| package.name.as_str() == name)
+        .ok_or_else(|| format!("workspace has no package {name}"))
+}
+
+/// The workspace crates a package depends on.
+fn workspace_dependencies<'a>(metadata: &'a Metadata, package: &Package) -> Vec<&'a Package> {
+    package
+        .dependencies
+        .iter()
+        .filter(|dependency| dependency.kind == DependencyKind::Normal && dependency.path.is_some())
+        .filter_map(|dependency| find_package(metadata, &dependency.name).ok())
+        .collect()
 }
 
 /// Package names and their library names. Asking the metadata for the library
 /// names means JSON left over from a removed crate is never read.
 fn documented_crates(metadata: &Metadata) -> Result<BTreeMap<String, String>, String> {
-    let find = |name: &str| {
-        metadata
-            .packages
-            .iter()
-            .find(|package| package.name.as_str() == name)
-            .ok_or_else(|| format!("workspace has no package {name}"))
-    };
+    let find = |name: &str| find_package(metadata, name);
     let facade = find(FACADE)?;
     let mut crates = BTreeMap::new();
     let dependencies = facade
@@ -82,6 +97,26 @@ fn documented_crates(metadata: &Metadata) -> Result<BTreeMap<String, String>, St
         return Err(format!("{SCRIPT_CRATE}'s library is not {SCRIPT_LIB}"));
     }
     Ok(crates)
+}
+
+/// The crates that define what the script crate re-exports: its own
+/// dependencies and theirs, which the site does not list. Their JSON is read
+/// only to find the items the script crate's `use`s name.
+fn source_crates(
+    metadata: &Metadata,
+    documented: &BTreeMap<String, String>,
+) -> Result<BTreeMap<String, String>, String> {
+    let script = find_package(metadata, SCRIPT_CRATE)?;
+    let mut sources = BTreeMap::new();
+    for direct in workspace_dependencies(metadata, script) {
+        for package in std::iter::once(direct).chain(workspace_dependencies(metadata, direct)) {
+            let name = package.name.as_str();
+            if name != SCRIPT_CRATE && !documented.contains_key(name) {
+                sources.insert(name.to_string(), lib_name(package)?);
+            }
+        }
+    }
+    Ok(sources)
 }
 
 fn lib_name(package: &Package) -> Result<String, String> {
@@ -130,6 +165,9 @@ fn parse_crate(json: &str) -> Result<Crate, String> {
     serde_json::from_str(json).map_err(|error| error.to_string())
 }
 
+/// Where an item lives: an index into the crates being read, and its id there.
+type Origin = (usize, u32);
+
 /// An item the walk reached, at the first path that reached it.
 struct Found {
     kind: &'static str,
@@ -138,23 +176,29 @@ struct Found {
 }
 
 /// Breadth first, so an item reachable by several paths is listed at the
-/// shortest. A `use` of an item of another crate is left to that crate's walk.
-#[derive(Default)]
-struct Walk {
+/// shortest. A `use` of an item of another crate is left to that crate's walk,
+/// except in the script crate: it is the game-facing surface assembled from
+/// other crates' items, so its `use`s are followed to where `defs` says they
+/// are defined, and a `use` that is not found there is `unresolved`.
+struct Walk<'a> {
+    crates: &'a [&'a Crate],
+    home: usize,
+    defs: Option<&'a HashMap<String, Origin>>,
     queue: VecDeque<(u32, Vec<String>)>,
     seen_modules: HashSet<u32>,
-    found: HashMap<u32, Found>,
+    found: HashMap<Origin, Found>,
+    unresolved: Vec<String>,
 }
 
-impl Walk {
+impl Walk<'_> {
     fn enter(&mut self, module: u32, modules: Vec<String>) {
         if self.seen_modules.insert(module) {
             self.queue.push_back((module, modules));
         }
     }
 
-    fn add(&mut self, id: u32, kind: &'static str, name: &str, modules: &[String]) {
-        self.found.entry(id).or_insert_with(|| Found {
+    fn add(&mut self, origin: Origin, kind: &'static str, name: &str, modules: &[String]) {
+        self.found.entry(origin).or_insert_with(|| Found {
             kind,
             name: name.to_string(),
             modules: modules.to_vec(),
@@ -172,18 +216,18 @@ impl Walk {
             Inner::Use(target) => self.follow(krate, target, modules),
             inner => {
                 if let (Some(kind), Some(name)) = (page_kind(inner), &item.name) {
-                    self.add(id, kind, name, modules);
+                    self.add((self.home, id), kind, name, modules);
                 }
             }
         }
     }
 
     fn follow(&mut self, krate: &Crate, target: &Use, modules: &[String]) {
-        let Some((id, item)) = target
-            .id
-            .and_then(|id| Some((id, krate.index.get(&id)?)))
-            .filter(|(_, item)| item.crate_id == 0)
-        else {
+        let Some(id) = target.id else {
+            return;
+        };
+        let Some(item) = krate.index.get(&id).filter(|item| item.crate_id == 0) else {
+            self.follow_foreign(krate, id, target, modules);
             return;
         };
         match (&item.inner, target.is_glob) {
@@ -194,9 +238,31 @@ impl Walk {
             (_, true) => {}
             (inner, false) => {
                 if let Some(kind) = page_kind(inner) {
-                    self.add(id, kind, &target.name, modules);
+                    self.add((self.home, id), kind, &target.name, modules);
                 }
             }
+        }
+    }
+
+    fn follow_foreign(&mut self, krate: &Crate, id: u32, target: &Use, modules: &[String]) {
+        let Some(defs) = self.defs else {
+            return;
+        };
+        let Some(summary) = krate.paths.get(&id) else {
+            return;
+        };
+        let path = summary.path.join("::");
+        let Some(&origin) = defs.get(&path) else {
+            self.unresolved.push(path);
+            return;
+        };
+        let Some(item) = self.crates[origin.0].index.get(&origin.1) else {
+            return;
+        };
+        if !target.is_glob
+            && let Some(kind) = page_kind(&item.inner)
+        {
+            self.add(origin, kind, &target.name, modules);
         }
     }
 }
@@ -209,12 +275,25 @@ fn joined(modules: &[String], name: &str) -> Vec<String> {
 
 /// A crate's items, once its modules are walked, as `(id, entry)`. The entries
 /// have no content yet.
-fn walked_entries(krate: &Crate) -> Result<Vec<(u32, Entry)>, String> {
+fn walked_entries(
+    crates: &[&Crate],
+    home: usize,
+    defs: Option<&HashMap<String, Origin>>,
+) -> Result<Vec<(Origin, Entry)>, String> {
+    let krate = crates[home];
     let root = krate.index.get(&krate.root);
     let Some((Inner::Module(_), Some(lib))) = root.map(|item| (&item.inner, &item.name)) else {
         return Err(format!("root item {} is not a named module", krate.root));
     };
-    let mut walk = Walk::default();
+    let mut walk = Walk {
+        crates,
+        home,
+        defs,
+        queue: VecDeque::new(),
+        seen_modules: HashSet::new(),
+        found: HashMap::new(),
+        unresolved: Vec::new(),
+    };
     walk.enter(krate.root, Vec::new());
     while let Some((module, modules)) = walk.queue.pop_front() {
         let Some(Inner::Module(body)) = krate.index.get(&module).map(|item| &item.inner) else {
@@ -224,65 +303,111 @@ fn walked_entries(krate: &Crate) -> Result<Vec<(u32, Entry)>, String> {
             walk.visit(krate, id, &modules);
         }
     }
-    Ok(walk.found.iter().map(|(id, found)| (*id, entry(lib, found))).collect())
+    if !walk.unresolved.is_empty() {
+        walk.unresolved.sort();
+        walk.unresolved.dedup();
+        return Err(format!(
+            "{lib} re-exports items no crate it was given defines: {}",
+            walk.unresolved.join(", ")
+        ));
+    }
+    Ok(walk
+        .found
+        .iter()
+        .map(|(origin, found)| (*origin, entry(lib, found)))
+        .collect())
 }
 
 /// An item's entry and its planned members.
 struct Page {
-    id: u32,
+    origin: Origin,
     entry: Entry,
     sections: Vec<PlannedSection>,
 }
 
-/// Doc links reach across crates, so every crate's pages and anchors are known
-/// before any doc text is written.
-fn crate_entries(crates: &[Crate]) -> Result<Vec<Entry>, String> {
-    let mut planned = Vec::new();
-    let mut by_path = HashMap::new();
-    for krate in crates {
-        let pages = plan_pages(krate)?;
-        let mut local = HashMap::new();
-        for page in &pages {
-            let url = site_link(&page.entry.page, None);
-            if let Some(summary) = krate.paths.get(&page.id) {
-                by_path.insert(summary.path.join("::"), url.clone());
-            }
-            local.insert(page.id, url);
-            for member in page.sections.iter().flat_map(|section| &section.members) {
-                let url = site_link(&page.entry.page, Some(&member.anchor));
-                local.insert(member.id, url);
+/// Every item of `crates` by its defining path, so a `use` that names an item
+/// of another crate finds it.
+fn definitions(crates: &[&Crate]) -> HashMap<String, Origin> {
+    let mut defs = HashMap::new();
+    for (home, krate) in crates.iter().enumerate() {
+        for (&id, summary) in &krate.paths {
+            if krate.index.get(&id).is_some_and(|item| item.crate_id == 0) {
+                defs.insert(summary.path.join("::"), (home, id));
             }
         }
-        planned.push((krate, pages, local));
+        // A derive macro's entry in `paths` has an id of its own that the index
+        // lacks. Proc macros live at the crate root, so the root names them.
+        let root = krate.index.get(&krate.root).and_then(|root| root.name.as_deref());
+        for (&id, item) in &krate.index {
+            if let (Inner::ProcMacro(_), Some(root), Some(name)) = (&item.inner, root, &item.name) {
+                defs.insert(format!("{root}::{name}"), (home, id));
+            }
+        }
+    }
+    defs
+}
+
+/// Doc links reach across crates, so every crate's pages and anchors are known
+/// before any doc text is written. `documented` crates get pages; `sources` are
+/// read only for the items the script crate re-exports from them.
+fn crate_entries(documented: &[Crate], sources: &[Crate]) -> Result<Vec<Entry>, String> {
+    let crates: Vec<&Crate> = documented.iter().chain(sources).collect();
+    let defs = definitions(&crates);
+    let mut planned = Vec::new();
+    let mut by_path = HashMap::new();
+    let mut local: Vec<HashMap<u32, String>> = vec![HashMap::new(); crates.len()];
+    for home in 0..documented.len() {
+        let is_script = crates[home]
+            .index
+            .get(&crates[home].root)
+            .is_some_and(|root| root.name.as_deref() == Some(SCRIPT_LIB));
+        for page in plan_pages(&crates, home, is_script.then_some(&defs))? {
+            let (owner, id) = page.origin;
+            let url = site_link(&page.entry.page, None);
+            if let Some(summary) = crates[owner].paths.get(&id) {
+                by_path.entry(summary.path.join("::")).or_insert_with(|| url.clone());
+            }
+            local[owner].entry(id).or_insert(url);
+            for member in page.sections.iter().flat_map(|section| &section.members) {
+                let url = site_link(&page.entry.page, Some(&member.anchor));
+                local[owner].entry(member.id).or_insert(url);
+            }
+            planned.push(page);
+        }
     }
     let mut entries = Vec::new();
-    for (krate, pages, local) in planned {
+    for page in planned {
+        let (owner, id) = page.origin;
+        let krate = crates[owner];
+        let Some(item) = krate.index.get(&id) else {
+            continue;
+        };
         let links = Links {
-            local: &local,
+            local: &local[owner],
             by_path: &by_path,
             paths: &krate.paths,
         };
-        for page in pages {
-            let Some(item) = krate.index.get(&page.id) else {
-                continue;
-            };
-            let mut entry = page.entry;
-            entry.content = content(krate, item, &page.sections, &links);
-            entries.push(entry);
-        }
+        let mut entry = page.entry;
+        entry.content = content(krate, item, &page.sections, &links);
+        entries.push(entry);
     }
     Ok(entries)
 }
 
-fn plan_pages(krate: &Crate) -> Result<Vec<Page>, String> {
+fn plan_pages(crates: &[&Crate], home: usize, defs: Option<&HashMap<String, Origin>>) -> Result<Vec<Page>, String> {
     let mut pages = Vec::new();
-    for (id, entry) in walked_entries(krate)? {
+    for (origin, entry) in walked_entries(crates, home, defs)? {
+        let krate = crates[origin.0];
         let sections = krate
             .index
-            .get(&id)
+            .get(&origin.1)
             .map(|item| plan_sections(krate, item))
             .unwrap_or_default();
-        pages.push(Page { id, entry, sections });
+        pages.push(Page {
+            origin,
+            entry,
+            sections,
+        });
     }
     Ok(pages)
 }

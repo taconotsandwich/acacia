@@ -12,7 +12,7 @@
 //! returned a fault status instead of completing.
 
 use acacia_script_fields::PendingScriptFields;
-use acacia_script_rs::run_native_update;
+use acacia_script_host::runners::run_native_update;
 
 use super::fixture_app;
 use super::fixtures::{self, PANICKER, SURVIVOR};

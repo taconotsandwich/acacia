@@ -4,8 +4,8 @@
 
 use acacia_binary::binary_value::encode_table;
 use acacia_binary::{Table, Value};
-use acacia_script_rs::__private::{AuthoredScriptFields, CaptureScriptFields, DeserializeFields};
-use acacia_script_rs::script;
+use acacia_script_host::{export::AuthoredScriptFields, export::CaptureScriptFields, export::DeserializeFields};
+use acacia_script_rs::script::script;
 
 #[script]
 #[derive(Default, Clone)]
@@ -64,7 +64,7 @@ fn a_renamed_field_without_any_stored_key_keeps_its_default() {
 
 #[test]
 fn the_manifest_lists_each_renamed_field_s_former_keys() {
-    let manifest = acacia_script_rs::render_manifest_from_registry().unwrap();
+    let manifest = acacia_script_host::manifest_json::render_manifest_from_registry().unwrap();
     let script = manifest
         .scripts
         .iter()

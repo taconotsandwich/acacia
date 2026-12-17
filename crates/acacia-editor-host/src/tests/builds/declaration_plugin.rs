@@ -1,4 +1,4 @@
-use acacia_script_rs::editor::*;
+use acacia_script_rs::__private::*;
 
 macro_rules! declaration {
     ($name:ident, $kind:expr) => {

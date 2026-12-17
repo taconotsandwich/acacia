@@ -124,7 +124,7 @@ impl EditorWindow for AnimationInspector {
     }
 }
 
-#[acacia_script_rs::editor::menu_item("Window/Animation Inspector")]
+#[acacia_script_rs::script::editor::menu_item("Window/Animation Inspector")]
 fn open_animation_inspector() {
     if let Err(error) = EditorWindows::open::<AnimationInspector>() {
         eprintln!("The Animation Inspector did not open: {error}");

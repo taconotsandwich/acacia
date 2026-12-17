@@ -95,11 +95,13 @@ pub fn tool(attr: TokenStream, item: TokenStream) -> syn::Result<TokenStream> {
             #[serde(crate = "__agentic::serde", deny_unknown_fields)]
             #[schemars(crate = "__agentic::schemars", inline)]
             struct Arguments { #(#fields,)* }
-            #[::acacia_script_rs::__private::linkme::distributed_slice(::acacia_script_rs::editor::EDITOR_DECLARATIONS)]
+            #[::acacia_script_rs::__private::linkme::distributed_slice(
+                ::acacia_script_rs::__private::EDITOR_DECLARATIONS
+            )]
             #[linkme(crate = ::acacia_script_rs::__private::linkme)]
-            static DECLARATION: ::acacia_script_rs::editor::EditorDeclaration = ::acacia_script_rs::editor::EditorDeclaration {
+            static DECLARATION: ::acacia_script_rs::__private::EditorDeclaration = ::acacia_script_rs::__private::EditorDeclaration {
                 plugin: env!("CARGO_CRATE_NAME"),
-                kind: ::acacia_script_rs::editor::EditorDeclarationKind::AgenticTool(::acacia_script_rs::editor::EditorAgenticTool {
+                kind: ::acacia_script_rs::__private::EditorDeclarationKind::AgenticTool(::acacia_script_rs::__private::EditorAgenticTool {
                     name: #name, description: #description, query: #query,
                 }),
             };

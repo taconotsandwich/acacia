@@ -29,3 +29,4 @@ acacia-input = { path = "../../../../acacia-input", default-features = false, fe
     "action-maps",
 ] }
 acacia-script-rs = { path = "../../../../acacia-script-rs" }
+acacia-script-host = { path = "../../../../acacia-script-host" }

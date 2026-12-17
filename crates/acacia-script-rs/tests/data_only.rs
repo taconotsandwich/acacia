@@ -1,6 +1,7 @@
 #![forbid(unsafe_code)]
 
-use acacia_script_rs::{NativeDataRegistry, NativeScriptRegistry, data};
+use acacia_script_host::{registry::NativeDataRegistry, registry::NativeScriptRegistry};
+use acacia_script_rs::script::data;
 
 #[data]
 #[derive(Default)]
@@ -19,7 +20,7 @@ fn linked_data_registers_without_any_script_types() {
 
 #[test]
 fn linked_and_explicit_data_registration_match() {
-    let records: Vec<_> = acacia_script_rs::__private::DATA_RECORD_BUILDERS
+    let records: Vec<_> = acacia_script_host::export::DATA_RECORD_BUILDERS
         .iter()
         .map(|build| build())
         .collect();
@@ -41,7 +42,7 @@ fn linked_and_explicit_data_registration_match() {
     let error = linked.register_linked().unwrap_err();
     assert!(matches!(
         error,
-        acacia_script_rs::RegistryError::DuplicateDataType { .. }
+        acacia_script_host::registry::RegistryError::DuplicateDataType { .. }
     ));
     assert_eq!(error, explicit.register_records(&records).unwrap_err());
     assert_eq!(linked.len(), 1);
@@ -49,7 +50,7 @@ fn linked_and_explicit_data_registration_match() {
 
 #[test]
 fn linked_cross_kind_collision_leaves_both_registries_untouched() {
-    use acacia_script_rs::__private::{deserialize_thunk, make_record};
+    use acacia_script_host::{export::deserialize_thunk, export::make_record};
     let record = make_record::<()>(
         "data_only::OnlyData",
         deserialize_thunk::<()>,
@@ -60,10 +61,10 @@ fn linked_cross_kind_collision_leaves_both_registries_untouched() {
     let mut scripts = NativeScriptRegistry::new();
     scripts.register_records(&[record], None).unwrap();
     let mut data = NativeDataRegistry::new();
-    let error = acacia_script_rs::register_linked_native(&mut scripts, &mut data, None).unwrap_err();
+    let error = acacia_script_host::registry::register_linked_native(&mut scripts, &mut data, None).unwrap_err();
     assert!(matches!(
         error,
-        acacia_script_rs::RegistryError::CrossKindCollision { .. }
+        acacia_script_host::registry::RegistryError::CrossKindCollision { .. }
     ));
     assert_eq!(scripts.len(), 1);
     assert!(data.is_empty());
@@ -81,7 +82,7 @@ fn data_types_carry_no_component_enablement() {
             true
         }
     }
-    impl<T: acacia_script_rs::__private::EnableableComponent> Enableable for Probe<T> {}
+    impl<T: acacia_script_host::export::EnableableComponent> Enableable for Probe<T> {}
     #[allow(dead_code)]
     trait Plain {
         fn enableable(&self) -> bool {

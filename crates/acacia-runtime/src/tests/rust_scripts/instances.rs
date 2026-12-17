@@ -4,7 +4,8 @@ use acacia_app::MinimalPlugins;
 use acacia_ecs::WorldAccess;
 use acacia_node::{NodeError, NodeFile, NodeInstanceResolver, ScriptSchemas};
 use acacia_script_fields::ScriptReferenceFieldRegistry;
-use acacia_script_rs::{ScriptCtx, ScriptSeams, script};
+use acacia_script_host::ctx::ScriptSeams;
+use acacia_script_rs::script::{ScriptCtx, script};
 
 #[script]
 #[derive(Clone, Default)]

@@ -86,7 +86,7 @@ pub(crate) fn apply_to_live_world(
     world: &mut World,
     node: &NodeData,
     edit: &LiveNodeEdit,
-    #[cfg(feature = "native-play")] native_registry: Option<&acacia_script_rs::NativeScriptRegistry>,
+    #[cfg(feature = "native-play")] native_registry: Option<&acacia_script_host::registry::NativeScriptRegistry>,
 ) -> Result<(), PlayError> {
     let entity = world
         .lookup_by_id(node.id)
@@ -222,7 +222,7 @@ fn apply_scripts(
     world: &mut World,
     entity: Entity,
     node: &NodeData,
-    #[cfg(feature = "native-play")] native_registry: Option<&acacia_script_rs::NativeScriptRegistry>,
+    #[cfg(feature = "native-play")] native_registry: Option<&acacia_script_host::registry::NativeScriptRegistry>,
 ) -> Result<(), PlayError> {
     let application = {
         let registry = world

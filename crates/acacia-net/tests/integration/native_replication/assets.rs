@@ -99,8 +99,8 @@ fn asset_spawns_preserve_authored_fields_and_hierarchy_before_native_awake() {
 fn rust_can_spawn_a_loaded_asset_and_assign_its_owner_in_one_callback() {
     use acacia_net::authority::NetworkOwner;
     use acacia_net::replication::{NetworkScriptCommands, NetworkScriptExt};
-    use acacia_script_rs::access::{EventAccessRegistry, ResourceAccessRegistry};
-    use acacia_script_rs::ctx::ScriptSeams;
+    use acacia_script_host::ctx::ScriptSeams;
+    use acacia_script_host::{access::EventAccessRegistry, access::ResourceAccessRegistry};
     use acacia_scripting_core::script_commands::{DeferredWorldScope, flush_core_commands};
     let mut source = Fixture::new(false);
     source
@@ -119,14 +119,16 @@ fn rust_can_spawn_a_loaded_asset_and_assign_its_owner_in_one_callback() {
     resources.register::<ReplicationBridgeSession>();
     resources.register::<NetworkScriptCommands>();
     let seams = ScriptSeams::new(Arc::new(resources), Arc::new(EventAccessRegistry::new()))
-        .with_assets(acacia_script_rs::AssetSeam::local());
+        .with_assets(acacia_script_host::ctx::AssetSeam::local());
     let caller = source.world.spawn();
     let mut scope = DeferredWorldScope::enter(&mut source.world);
     let root = {
         let mut ctx = ScriptCtx::new(caller, 0.0, 0.0, 0.0, WorldAccess::from_shared(scope.world()), &seams);
-        let asset = ctx.load_asset_by_id::<acacia_script_rs::NodeAsset>(asset_id).unwrap();
+        let asset = ctx
+            .load_asset_by_id::<acacia_script_host::ctx::NodeAsset>(asset_id)
+            .unwrap();
         let root = ctx
-            .spawn_node(&asset, acacia_script_rs::SpawnOptions::default())
+            .spawn_node(&asset, acacia_script_host::ctx::SpawnOptions::default())
             .unwrap();
         assert!(ctx.network_identity(root).is_none());
         ctx.set_network_owner(root, Some(PEER)).unwrap();

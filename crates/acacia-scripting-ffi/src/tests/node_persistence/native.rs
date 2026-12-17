@@ -2,11 +2,11 @@ use super::test_support::*;
 use super::*;
 use acacia_binary::{Table, Value};
 use acacia_script_fields::field_map::FieldMapResource;
-use acacia_script_rs::{NativeScriptRegistry, register_script_components};
+use acacia_script_host::{registry::NativeScriptRegistry, storage::register_script_components};
 use std::sync::Arc;
 use {acacia_script_fields::PendingScriptFields, acacia_scripting_core::ScriptTypeMap};
 
-#[acacia_script_rs::script]
+#[acacia_script_rs::script::script]
 #[derive(Default, Clone)]
 struct SnapshotNative {
     #[field]
@@ -181,7 +181,7 @@ fn save_rejects_native_capture_errors_and_duplicate_fields() {
     }
 }
 
-#[acacia_script_rs::script]
+#[acacia_script_rs::script::script]
 #[derive(Default, Clone)]
 struct RenamedNative {
     #[field(formerly_named("old_count"))]

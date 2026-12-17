@@ -55,7 +55,7 @@
 //! `#[shortcut(..)]` go on a function that takes nothing and returns nothing.
 //! `#[draw_gizmo(T, selected)]` goes on a function that takes a
 //! `GizmoTarget<T>` and a `GizmoType`. They append `'static` entries to
-//! `acacia_script_rs::editor::EDITOR_DECLARATIONS`.
+//! `acacia_script_rs::__private::EDITOR_DECLARATIONS`.
 //! `#[overlay(..)]` and `#[settings_page(..)]` go on a non-generic type and
 //! append its viewport overlay or settings page the same way.
 

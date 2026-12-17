@@ -7,8 +7,8 @@ use acacia_app::{ControlledClock, MinimalPlugins};
 use acacia_node::{
     NODE_FILE_FORMAT, NodeComponentRegistry, NodePlugin, load_node_file_into_world, parse_node_file, save_node,
 };
-use acacia_script_rs::diagnostics::{ScriptFault, install_fault_observer};
-use acacia_script_rs::{Awake, OnDestroy, ScriptCtx, Update, script};
+use acacia_script_host::{diagnostics::ScriptFault, diagnostics::install_fault_observer};
+use acacia_script_rs::script::{Awake, OnDestroy, ScriptCtx, Update, script};
 use uuid::Uuid;
 
 const FIXED_STEP_SECS: f32 = 1.0 / 60.0;

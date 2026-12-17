@@ -111,7 +111,7 @@ measure the bundle. The import service shuts down after node packing.
   audio, UI, particles, ...) behind their package features, for
   descriptor schemas and validation; `-shader-aot` crates for shaders.
 - Scripting: `acacia-scripting-build`, `acacia-script-manifest`,
-  `acacia-script-fields`, `acacia-script-rs`, `acacia-bindgen`.
+  `acacia-script-fields`, `acacia-script-host`, `acacia-bindgen`.
 - `acacia-editor-protocol` for `BuildReport` and stage timings.
 - Dependents: `acacia-cli`, `acacia-run`, `acacia-test-runner`,
   `acacia-dev-bundle`, `acacia-dev-fixtures`.

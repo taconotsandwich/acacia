@@ -106,7 +106,7 @@ acacia-rhi-wgpu	29
 acacia-run	8
 acacia-runtime	30
 acacia-script-fields	60
-acacia-script-rs	37
+acacia-script-host	37
 acacia-script-rs-derive	16
 acacia-scripting-core	73
 acacia-scripting-ffi	59

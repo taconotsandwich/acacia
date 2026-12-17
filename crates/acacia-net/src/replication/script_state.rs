@@ -56,7 +56,7 @@ impl ScriptState {
                 owner,
                 storage_identity: attachment,
                 metadata: metadata.clone(),
-                fields: acacia_script_rs::replication::capture_script_fields(world, entity, entry, metadata)
+                fields: acacia_script_host::replication::capture_script_fields(world, entity, entry, metadata)
                     .map_err(|error| error.to_string())?,
             });
         }
@@ -161,7 +161,7 @@ impl ScriptState {
                     {
                         Some((
                             entry.component_type_id().ok_or("missing native script column")?,
-                            acacia_script_rs::replication::prepare_script_fields(
+                            acacia_script_host::replication::prepare_script_fields(
                                 world,
                                 Some(self.entity),
                                 entry,

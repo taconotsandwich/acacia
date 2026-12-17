@@ -35,7 +35,7 @@ profiler = [
     "acacia-render?/profiler",
     "acacia-tween?/profiler",
     "acacia-script-cs?/profiler",
-    "acacia-script-rs?/profiler",
+    "acacia-script-host?/profiler",
     "dep:acacia-inspection",
     "acacia-inspection?/profiler",
 ]
@@ -308,7 +308,7 @@ dimension-2d = [
     "acacia-net?/dimension-2d",
     "acacia-rendering-ffi?/dimension-2d",
     "acacia-script-cs?/dimension-2d",
-    "acacia-script-rs?/dimension-2d",
+    "acacia-script-host?/dimension-2d",
     "acacia-scripting-core?/dimension-2d", "acacia-script-fields?/dimension-2d",
     "acacia-tween?/dimension-2d",
     "acacia-tween-ffi?/dimension-2d",
@@ -327,7 +327,7 @@ dimension-3d = [
     "acacia-net?/dimension-3d",
     "acacia-rendering-ffi?/dimension-3d",
     "acacia-script-cs?/dimension-3d",
-    "acacia-script-rs?/dimension-3d",
+    "acacia-script-host?/dimension-3d",
     "acacia-scripting-core?/dimension-3d", "acacia-script-fields?/dimension-3d",
     "acacia-tween?/dimension-3d",
     "acacia-tween-ffi?/dimension-3d",
@@ -387,6 +387,7 @@ acacia-ui = [
     "dep:acacia-ui-paint",
     "acacia-render2d?/ui-integration",
     "dep:acacia-ui-ffi",
+    "acacia-script-host?/ui",
     "acacia-script-rs?/ui",
     "acacia-tween?/ui",
     "acacia-tween-ffi?/ui",
@@ -512,9 +513,11 @@ acacia-window = [
 ]
 scripting-rs = [
     "acacia-core",
+    "dep:acacia-script-host",
+    "acacia-script-host/plugin",
+    "acacia-script-host/assets",
     "dep:acacia-script-rs",
     "acacia-script-rs/plugin",
-    "acacia-script-rs/assets",
     "dep:acacia-script-manifest",
     "dep:acacia-script-time",
     "dep:acacia-scripting-core",
@@ -765,12 +768,13 @@ acacia-dylib = { path = "../acacia-dylib", default-features = false, features = 
 acacia-fs = { path = "../acacia-fs" }
 acacia-net = { path = "../acacia-net", default-features = false, features = ["quic", "websocket"], optional = true }
 # Native Rust-script host, opt-in behind the `scripting-rs` feature (the
-# `acacia-script-rs` engine package). Native-only: the record slices it installs
+# `acacia-script-host` engine package). Native-only: the record slices it installs
 # from are a native-target linker section, so it lives with the other
 # native-target dependencies. `default-features = false` keeps the bare edge
 # minimal; `scripting-rs` turns `plugin` back on, because the project's scripts
 # are compiled into this same graph and register into those slices.
 acacia-script-manifest = { path = "../acacia-script-manifest", default-features = false, optional = true }
+acacia-script-host = { path = "../acacia-script-host", optional = true, default-features = false, features = ["std"] }
 acacia-script-rs = { path = "../acacia-script-rs", optional = true, default-features = false, features = ["std"] }
 linkme = { workspace = true, optional = true }
 ctrlc = { workspace = true, optional = true }

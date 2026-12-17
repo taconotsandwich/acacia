@@ -5,7 +5,8 @@ use acacia_core::{
     OptionsChangedHandle, PersistenceError, PersistenceFieldSchema, PersistenceTypeSchema, RawAutoSaveConfig,
     SaveDocument, SaveSlotInfo, SaveStorageStatus, SaveTask,
 };
-use acacia_script_rs::{PersistenceSeam, PersistenceSeamFunctions, RawOptionsChangedHandler, serializable};
+use acacia_script_host::{ctx::PersistenceSeam, ctx::PersistenceSeamFunctions, ctx::RawOptionsChangedHandler};
+use acacia_script_rs::script::serializable;
 use acacia_tree::TreeObject;
 
 use crate::{OptionsProjectSettings, OptionsSection, SaveBrowser, SaveBrowserEntry};
@@ -233,7 +234,7 @@ fn options_project_settings_and_save_browser_mirror_managed_editor_facade() {
         assert_eq!(save_types.len(), 1);
         assert_eq!(save_types[0].name, CampaignSave::NAME);
 
-        let mut meta = acacia_script_rs::SaveMetadata::default();
+        let mut meta = acacia_script_rs::script::SaveMetadata::default();
         meta.insert("chapter", "1");
         let mut save0 = CampaignSave {
             level: "castle".to_owned(),

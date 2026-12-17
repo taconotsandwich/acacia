@@ -1,7 +1,7 @@
 use super::*;
 use acacia_net::replication::{EcsIrReplicationStatus, NetworkClock, NetworkScriptExt};
-use acacia_script_rs::access::{EventAccessRegistry, ResourceAccessRegistry};
-use acacia_script_rs::ctx::ScriptSeams;
+use acacia_script_host::ctx::ScriptSeams;
+use acacia_script_host::{access::EventAccessRegistry, access::ResourceAccessRegistry};
 use acacia_script_time::time::TimeResource;
 
 #[test]

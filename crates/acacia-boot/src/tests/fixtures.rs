@@ -1,7 +1,7 @@
 use alloc::vec::Vec;
 
 use acacia_binary::Table;
-use acacia_script_rs::{ScriptCtx, Update, script};
+use acacia_script_rs::script::{ScriptCtx, Update, script};
 
 pub(super) use crate::test_fixtures::{content_image, runtime_manifest};
 use crate::test_fixtures::{empty_content_image, node_bytes as fixture_node_bytes, scripted_content_image};

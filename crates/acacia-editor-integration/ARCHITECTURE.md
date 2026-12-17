@@ -70,7 +70,7 @@ None.
   `acacia-binary`, `acacia-core`, `acacia-ecs`, `acacia-editor-protocol`,
   `acacia-events`, `acacia-inspection`, `acacia-loader`, `acacia-native-libs`,
   `acacia-node`, `acacia-paths`, `acacia-runtime`, `acacia-script-cs`,
-  `acacia-script-fields`, `acacia-script-rs`, `acacia-script-time`,
+  `acacia-script-fields`, `acacia-script-host`, `acacia-script-time`,
   `acacia-scripting-core`, `acacia-scripting-ffi`, `glam`.
 - Optional domain, editor, and test-support crates enabled by feature.
 - Test-only dev-dependencies: `acacia-api-desc`, `acacia-api-manifest`,

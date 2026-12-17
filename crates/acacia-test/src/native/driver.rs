@@ -1,7 +1,7 @@
 use super::{ScriptTest, TEST_REGISTRATIONS, TestContext, TestPhase, TestStep};
 use crate::{FailureKind, TestCommand, TestDescriptor, TestFailure, TestOptions, TestStatus};
 use acacia_ecs::Entity;
-use acacia_script_rs::{FixedUpdate, NodeRef, OnDestroy, ScriptCtx, Update, script};
+use acacia_script_rs::script::{FixedUpdate, NodeRef, OnDestroy, ScriptCtx, Update, script};
 use serde::{Deserialize, Serialize};
 use std::{
     cell::RefCell,
@@ -198,7 +198,7 @@ fn dispatch(cx: &mut ScriptCtx<'_>, phase: TestPhase) {
         }
         test.owner = Some(cx.entity());
         test.context.phase = phase;
-        match cx.resource::<acacia_script_rs::TimeResource>() {
+        match cx.resource::<acacia_script_rs::script::TimeResource>() {
             Some(time) => {
                 test.context.frame = time.frame_count;
             }
@@ -219,7 +219,7 @@ fn dispatch(cx: &mut ScriptCtx<'_>, phase: TestPhase) {
             }
         }
         let clock = cx
-            .resource::<acacia_script_rs::TimeResource>()
+            .resource::<acacia_script_rs::script::TimeResource>()
             .map(|time| (time.delta_time, time.fixed_delta_time));
         test.context.input.sync_clock(test.context.frame, clock);
         if phase == TestPhase::Update {

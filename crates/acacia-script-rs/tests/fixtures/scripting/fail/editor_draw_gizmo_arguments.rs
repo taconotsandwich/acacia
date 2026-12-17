@@ -1,4 +1,5 @@
-use acacia_script_rs::editor::{draw_gizmo, GizmoTarget, GizmoType};
+use acacia_script_rs::script::editor::draw_gizmo;
+use acacia_script_host::{editor::GizmoTarget, editor::GizmoType};
 
 struct Turret;
 

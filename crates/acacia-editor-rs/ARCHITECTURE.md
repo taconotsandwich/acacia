@@ -12,7 +12,7 @@ Package: none. Zone: tooling.
   component editors, field drawers, viewport tools, gizmos, handles,
   curve editors, asset postprocessors, preview providers, build
   processors and agentic tools, each declared through an attribute from
-  `acacia_script_rs::editor` and registered in a linkme slice.
+  `acacia_script_rs::script::editor` and registered in a linkme slice.
 - Runs those extensions in an `EditorPluginSession`: lifecycle hooks,
   events, commands, previews, processors and tool calls, with host
   requests going back through a callback.
@@ -92,7 +92,7 @@ Package: none. Zone: tooling.
 - `acacia-editor-protocol`, `acacia-ffi-abi`, `acacia-script-manifest`,
   `acacia-scripting-tools`, `acacia-ui-api`, `acacia-value`,
   `acacia-binary`, `acacia-core`, `acacia-input-core`, `glam`,
-  `schemars`; optional `acacia-script-rs`, `acacia-tree`, `acacia-dylib`
+  `schemars`; optional `acacia-script-rs`, `acacia-script-host`, `acacia-tree`, `acacia-dylib`
   and `acacia-graph`.
 - Dependents: `acacia-editor-host` (feature `host`), `acacia-editor-app`,
   `acacia-editor-ui`, the package editor crates and
@@ -101,7 +101,7 @@ Package: none. Zone: tooling.
 ## Features
 
 - `plugin` (default): the extension SDK and image exports, through
-  `acacia-script-rs/plugin`.
+  `acacia-script-rs/plugin` and `acacia-script-host/plugin`.
 - `graph`: graph domain schemas for editors of packages that author
   graphs.
 - `host`: `LoadedEditorImage`, through `acacia-dylib/library`.
@@ -117,7 +117,7 @@ Package: none. Zone: tooling.
 
 ## Entry points
 
-- The attribute macros re-exported from `acacia_script_rs::editor`, such
+- The attribute macros re-exported from `acacia_script_rs::script::editor`, such
   as `editor_window`, `editor_tool` and `component_editor`.
 - `export_editor_plugin!` in an editor image crate.
 - `LoadedEditorImage::load` in the host.

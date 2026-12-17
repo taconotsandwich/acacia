@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
 use acacia_editor_play::PlayModeBackend;
-use acacia_script_rs::NodeRef;
+use acacia_script_host::reference::NodeRef;
 use acacia_test::{TestCommand, TestFailure, UITestAction};
 
 use acacia_test_host::HostError;

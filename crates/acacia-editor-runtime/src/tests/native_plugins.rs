@@ -532,8 +532,8 @@ fn data_only_plugin_manifest_writes_typed_scalar_and_list_asset_refs() {
     const TEXTURES_FIELD: &str = "textures";
     const ASSET_TYPE: &str = "acacia.image.texture";
 
-    static FIELDS: [acacia_script_rs::FieldMeta; 3] = [
-        acacia_script_rs::FieldMeta {
+    static FIELDS: [acacia_script_host::registry::records::FieldMeta; 3] = [
+        acacia_script_host::registry::records::FieldMeta {
             replication: acacia_script_fields::ReplicationPolicy::NONE,
             name: DAMAGE_FIELD,
             asset_type: None,
@@ -544,7 +544,7 @@ fn data_only_plugin_manifest_writes_typed_scalar_and_list_asset_refs() {
             children: &[],
             variants: &[],
         },
-        acacia_script_rs::FieldMeta {
+        acacia_script_host::registry::records::FieldMeta {
             replication: acacia_script_fields::ReplicationPolicy::NONE,
             name: ICON_FIELD,
             asset_type: Some(ASSET_TYPE),
@@ -555,7 +555,7 @@ fn data_only_plugin_manifest_writes_typed_scalar_and_list_asset_refs() {
             children: &[],
             variants: &[],
         },
-        acacia_script_rs::FieldMeta {
+        acacia_script_host::registry::records::FieldMeta {
             replication: acacia_script_fields::ReplicationPolicy::NONE,
             name: TEXTURES_FIELD,
             asset_type: Some(ASSET_TYPE),
@@ -576,16 +576,16 @@ fn data_only_plugin_manifest_writes_typed_scalar_and_list_asset_refs() {
         )]))
         .unwrap(),
     );
-    let records = [acacia_script_rs::DataRecord {
+    let records = [acacia_script_host::registry::records::DataRecord {
         name: DATA_NAME,
         size: std::mem::size_of::<u32>(),
         align: std::mem::align_of::<u32>(),
-        construct: acacia_script_rs::__private::construct_thunk::<u32>,
-        deserialize: acacia_script_rs::__private::deserialize_thunk::<u32>,
+        construct: acacia_script_host::export::construct_thunk::<u32>,
+        deserialize: acacia_script_host::export::deserialize_thunk::<u32>,
         fields: &FIELDS,
         field_defaults: defaults,
     }];
-    let mut data = acacia_script_rs::NativeDataRegistry::new();
+    let mut data = acacia_script_host::registry::NativeDataRegistry::new();
     data.register_records(&records).unwrap();
 
     let project = tempfile::tempdir().unwrap();
@@ -597,7 +597,7 @@ fn data_only_plugin_manifest_writes_typed_scalar_and_list_asset_refs() {
     assert_eq!(written["types"][0]["name"], DATA_NAME);
     assert_eq!(
         written["types"][0]["typeId"],
-        acacia_script_rs::ScriptTypeId::from_name(DATA_NAME).value()
+        acacia_scripting_core::ScriptTypeId::from_name(DATA_NAME).value()
     );
     assert_eq!(written["types"][0]["fields"][0]["ty"]["kind"], "u32");
     assert_eq!(written["types"][0]["fields"][0]["defaultValue"], 7);

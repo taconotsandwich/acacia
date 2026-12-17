@@ -1,4 +1,4 @@
-use acacia_script_rs::editor::settings_page;
+use acacia_script_rs::script::editor::settings_page;
 
 #[settings_page("Project//Acme")]
 struct EmptySegment;

@@ -1,6 +1,6 @@
 use super::evidence::failure;
 use acacia_audio::{AudioBackend, AudioMixerSettings, AudioInputSession, AudioPcmRead, AudioState};
-use acacia_script_rs::ScriptCtx;
+use acacia_script_rs::script::ScriptCtx;
 use acacia_test::native::{Expect, TestContext};
 use acacia_test::TestFailure;
 use serde_json::{json, Value};

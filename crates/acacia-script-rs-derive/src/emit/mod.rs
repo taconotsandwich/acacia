@@ -85,7 +85,7 @@ pub fn script(input: &ScriptInput) -> TokenStream {
         }
 
         impl ::acacia_script_rs::__private::EnableableComponent for #ident {}
-        impl ::acacia_script_rs::rpc::ScriptNetworkContract for #ident {
+        impl ::acacia_script_rs::__private::ScriptNetworkContract for #ident {
             const NETWORK_CONTRACT: &'static str = #network_name;
         }
 
@@ -134,7 +134,7 @@ pub fn script(input: &ScriptInput) -> TokenStream {
                 #requires_assign
                 __acacia_record.former_names = &[#(#former_names),*];
                 __acacia_record.network_type_id =
-                    ::acacia_script_rs::ScriptTypeId::from_name(#network_name).value();
+                    ::acacia_script_rs::__private::ScriptTypeId::from_name(#network_name).value();
                 let (__acacia_rpc_methods, __acacia_rpc_thunk) =
                     (&::acacia_script_rs::__private::Probe::<#ident>(::core::marker::PhantomData)).rpc_slot();
                 __acacia_record.rpc_methods = __acacia_rpc_methods;
@@ -230,7 +230,9 @@ fn presentation(presentation: &Presentation) -> TokenStream {
     let help_url = optional(&presentation.help_url);
     let icon = match &presentation.icon {
         Some(icon) => quote!(::core::option::Option::Some(#icon)),
-        None => quote!(::core::option::Option::Some(::acacia_script_rs::EditorIcons::SCRIPT)),
+        None => quote!(::core::option::Option::Some(
+            ::acacia_script_rs::__private::EditorIcons::SCRIPT
+        )),
     };
     let order = presentation.menu_order;
     let hidden = presentation.hide_in_menu;

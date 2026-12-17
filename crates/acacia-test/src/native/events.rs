@@ -1,7 +1,7 @@
 use std::{cell::RefCell, fmt::Debug, rc::Rc};
 
 use acacia_ecs::Event;
-use acacia_script_rs::ScriptCtx;
+use acacia_script_host::ctx::ScriptCtx;
 
 use super::Expect;
 use crate::TestFailure;

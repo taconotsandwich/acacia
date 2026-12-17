@@ -13,11 +13,12 @@ use acacia_net::{
     },
     rpc::{RpcContext, ScriptRpcInbox, generated::method_id, wire::EntityRef},
 };
-use acacia_script_rs::{
-    NativeScriptRegistry, ScriptCtx, access::ResourceAccessRegistry, attach_pending_native_scripts,
-    install_native_script_teardown_observer, lifecycle::NativeScriptStates, read_component, register_script_components,
-    script,
+use acacia_script_host::{
+    access::ResourceAccessRegistry, access::read_component, attach::attach_pending_native_scripts,
+    lifecycle::NativeScriptStates, registry::NativeScriptRegistry, storage::register_script_components,
+    teardown::install_native_script_teardown_observer,
 };
+use acacia_script_rs::script::{ScriptCtx, script};
 use std::sync::Arc;
 use {
     acacia_script_fields::PendingScriptFields,
@@ -278,7 +279,7 @@ fn ready_pair() -> (Fixture, Fixture, Entity, Entity) {
 
 #[test]
 fn generated_rpc_metadata_and_postcard_arguments_match_the_managed_contract() {
-    use acacia_script_rs::rpc::ScriptRpcMethods;
+    use acacia_script_host::rpc::ScriptRpcMethods;
     let method = Player::rpc_methods()
         .iter()
         .find(|method| method.id == method_id("Game.Player::Apply"))

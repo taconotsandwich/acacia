@@ -3,7 +3,7 @@ use acacia_audio::{
     AudioClipData, AudioClock, AudioInput, AudioInputFormat, AudioInputOptions, AudioInputSession,
     AudioPcmRead, AudioRecording, AudioRecordingOptions, AudioState,
 };
-use acacia_script_rs::ScriptCtx;
+use acacia_script_rs::script::ScriptCtx;
 use acacia_test::native::{Expect, TestContext};
 use acacia_test::TestFailure;
 use serde_json::json;

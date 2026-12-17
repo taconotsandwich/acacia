@@ -5,7 +5,7 @@ use super::*;
 /// A project's Rust editor code is a library of its own, with its own empty table
 /// of plugin exports, so this reaches the plugin through the editor.
 const EDITOR_CODE: &str = r#"
-use acacia_script_rs::editor::menu_item;
+use acacia_script_rs::script::editor::menu_item;
 
 #[menu_item("Fixture/Native Value")]
 fn native_value() {

@@ -6,7 +6,8 @@ use acacia_node::NODE_FILE_FORMAT as NODE_FORMAT;
 use acacia_app::{App, MinimalPlugins};
 use acacia_ecs::WorldAccess;
 use acacia_script_fields::PendingScriptFields;
-use acacia_script_rs::{ScriptCtx, ScriptSeams, script};
+use acacia_script_host::ctx::ScriptSeams;
+use acacia_script_rs::script::{ScriptCtx, script};
 
 #[script(formerly_named("acacia_runtime::OldRenamedMover", "acacia_runtime::OlderRenamedMover"))]
 #[derive(Clone, Default)]

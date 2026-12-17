@@ -4,7 +4,9 @@ use std::{
 };
 
 use acacia_ecs::World;
-use acacia_script_rs::diagnostics::{FaultObserverGuard, ScriptFault, install_fault_observer};
+use acacia_script_host::{
+    diagnostics::FaultObserverGuard, diagnostics::ScriptFault, diagnostics::install_fault_observer,
+};
 
 use crate::{FailureKind, TestFailure};
 

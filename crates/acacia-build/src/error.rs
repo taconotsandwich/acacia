@@ -156,7 +156,7 @@ pub enum BuildError {
     ApiModel(#[source] Box<acacia_bindgen::LoadError>),
 
     #[error(transparent)]
-    ScriptReferenceField(#[from] acacia_script_rs::ScriptReferenceFieldError),
+    ScriptReferenceField(#[from] acacia_script_host::registry::ScriptReferenceFieldError),
 
     #[error("{0}")]
     Assets(#[source] Box<AssetBuildError>),

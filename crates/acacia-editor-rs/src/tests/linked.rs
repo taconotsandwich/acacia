@@ -164,8 +164,8 @@ fn linked_declarations_cover_only_the_chosen_plugins() {
     );
 }
 
-#[acacia_script_rs::__private::linkme::distributed_slice(crate::__private::EDITOR_PACKAGE_ASSETS)]
-#[linkme(crate = acacia_script_rs::__private::linkme)]
+#[acacia_script_host::export::linkme::distributed_slice(crate::__private::EDITOR_PACKAGE_ASSETS)]
+#[linkme(crate = acacia_script_host::export::linkme)]
 static PANEL_DOCUMENT: crate::__private::PackageAsset = crate::__private::PackageAsset {
     plugin: PLUGIN,
     package: "fixture-package",

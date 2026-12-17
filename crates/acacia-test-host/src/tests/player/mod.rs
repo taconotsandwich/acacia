@@ -147,12 +147,12 @@ fn shutdown_reports_console_loss_and_script_errors_then_releases_case_state() {
     worker.shutdown_test_worker().unwrap();
 }
 
-#[acacia_script_rs::script]
+#[acacia_script_rs::script::script]
 #[derive(Clone, Default)]
 struct CleanupFault;
 
-impl acacia_script_rs::OnDestroy for CleanupFault {
-    fn on_destroy(&mut self, _: &mut acacia_script_rs::ScriptCtx<'_>) {
+impl acacia_script_rs::script::OnDestroy for CleanupFault {
+    fn on_destroy(&mut self, _: &mut acacia_script_rs::script::ScriptCtx<'_>) {
         panic!("authored OnDestroy failed");
     }
 }
@@ -160,8 +160,9 @@ impl acacia_script_rs::OnDestroy for CleanupFault {
 #[test]
 fn shutdown_collects_native_faults_even_before_a_session_was_installed() {
     use acacia_script_fields::PendingScriptFields;
-    use acacia_script_rs::{
-        NativeScriptRegistry, attach_pending_native_scripts, register_script_components, run_native_despawn_teardown,
+    use acacia_script_host::{
+        attach::attach_pending_native_scripts, registry::NativeScriptRegistry, storage::register_script_components,
+        teardown::run_native_despawn_teardown,
     };
     let mut app = acacia_app::App::new();
     let mut registry = NativeScriptRegistry::new();

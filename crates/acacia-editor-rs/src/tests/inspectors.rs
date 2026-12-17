@@ -231,7 +231,7 @@ fn field_drawers_use_canonical_attribute_keys_and_a_new_value_for_each_showing()
     assert_eq!(*calls.borrow(), [json!(["drawer", 1]), json!(["drawer", 1])]);
 }
 
-#[acacia_script_rs::inspector_attribute]
+#[acacia_script_rs::script::inspector_attribute]
 struct RetainedAttribute;
 
 #[derive(Default)]
@@ -260,7 +260,7 @@ fn drawer_sections_reopen_when_the_label_arguments_or_attribute_change() {
     assert_eq!(first, show(&field));
     field["field"]["attribute"] = json!(format!(
         "script://Rust/{}",
-        <RetainedAttribute as acacia_script_rs::InspectorAttribute>::NAME
+        <RetainedAttribute as acacia_script_rs::script::InspectorAttribute>::NAME
     ));
     let changed_attribute = show(&field);
     assert_ne!(first, changed_attribute);

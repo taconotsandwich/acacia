@@ -6,7 +6,9 @@ use std::{cell::RefCell, collections::BTreeSet, rc::Rc};
 
 use acacia_editor::state::ToolIcon;
 use acacia_editor_rs::{EditorContext, EditorEventKind, json};
-use acacia_script_rs::editor::{menu_item, on_code_initializing, on_code_loaded, on_code_unloading};
+use acacia_script_rs::script::{
+    editor::menu_item, editor::on_code_initializing, editor::on_code_loaded, editor::on_code_unloading,
+};
 
 use acacia_editor_rs::LinkedEditors;
 

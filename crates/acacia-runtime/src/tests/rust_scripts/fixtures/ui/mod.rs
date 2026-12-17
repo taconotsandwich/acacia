@@ -1,6 +1,6 @@
 use std::sync::atomic::{AtomicU32, AtomicU64, AtomicUsize, Ordering};
 
-use acacia_script_rs::{ScriptCtx, Update, script};
+use acacia_script_rs::script::{ScriptCtx, Update, script};
 use acacia_ui_api::UIElementId;
 use acacia_ui_script::{UIActionEvent, UIPresentationCommands, UIPresentationSnapshot};
 

@@ -69,7 +69,7 @@
 //!     }
 //! }
 //!
-//! #[acacia_script_rs::script(network_contract = "Game.Holder")]
+//! #[acacia_script_rs::script::script(network_contract = "Game.Holder")]
 //! #[derive(Clone, Default)]
 //! struct Holder {
 //!     #[replicated]

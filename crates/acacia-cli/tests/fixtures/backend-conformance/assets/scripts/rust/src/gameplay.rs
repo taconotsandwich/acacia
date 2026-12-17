@@ -8,7 +8,7 @@ use acacia_net::{
     rpc::{RpcContext, RpcPhase},
     ConnectionId, NetSession,
 };
-use acacia_script_rs::{script, AssetHandle, NodeAsset, ScriptCtx, SpawnOptions};
+use acacia_script_rs::script::{script, AssetHandle, NodeAsset, ScriptCtx, SpawnOptions};
 
 #[script(network_contract = "Acacia.Conformance.Actor")]
 #[derive(Clone, Default)]

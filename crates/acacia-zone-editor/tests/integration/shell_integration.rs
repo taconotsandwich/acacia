@@ -5,7 +5,7 @@ use acacia_editor_rs::{
     DeclaredEditorTool, DeclaredEditorWindow, EditorTool, EditorWindow, ToolModifiers, ToolPointerButton,
     ToolPointerEvent, ToolPointerPhase, ToolResponse,
 };
-use acacia_script_rs::editor::{EDITOR_DECLARATIONS, EditorDeclarationKind};
+use acacia_script_host::{editor::EDITOR_DECLARATIONS, editor::EditorDeclarationKind};
 use acacia_zone_editor::debugger::report::{
     ZoneContributionReport, ZoneDebugDimension, ZoneDebugFieldReport, ZoneDebugQueryRequest, ZoneDebugSourceKind,
     ZoneQueryDebugReport, ZoneTypeResolutionReport,

@@ -17,8 +17,8 @@ use std::path::{Path, PathBuf};
 pub(crate) mod editor_declarations;
 pub use editor_declarations::editor_declarations_json;
 
-use acacia_script_rs::registry::RegistryError;
-use acacia_script_rs::render_manifest_from_registry;
+use acacia_script_host::manifest_json::render_manifest_from_registry;
+use acacia_script_host::registry::RegistryError;
 
 /// Why an emission produced no document.
 #[derive(Debug)]

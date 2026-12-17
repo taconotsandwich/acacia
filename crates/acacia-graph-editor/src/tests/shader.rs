@@ -4,7 +4,7 @@ use acacia_graph::{
     ConnectionDecision, ConnectionEnd, GraphDiagnostics, GraphDocument, GraphId, GraphNode, GraphSchema,
     GraphSchemaProvider, descriptor,
 };
-use acacia_script_rs::editor::{EDITOR_DECLARATIONS, EditorDeclarationKind, EditorGraphSchema};
+use acacia_script_host::{editor::EDITOR_DECLARATIONS, editor::EditorDeclarationKind, editor::EditorGraphSchema};
 use acacia_shader::{ShaderGraphDescriptorKeys as Keys, shader_graph_domain};
 
 use crate::ShaderGraphSchema;

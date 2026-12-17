@@ -9,7 +9,7 @@ Package: `acacia-core`. Zone: runtime.
 
 - Turns annotated items into records and declarations `acacia-script-rs`
   collects, with no runtime types of its own: generated paths go through
-  `acacia_script_rs` (`__private`, `editor`), so a plugin depends on it alone.
+  `acacia_script_rs` (`__private`), so a plugin depends on it alone.
 - Rejects bad arguments at expansion as `syn::Error` compile errors.
 
 ## Layout

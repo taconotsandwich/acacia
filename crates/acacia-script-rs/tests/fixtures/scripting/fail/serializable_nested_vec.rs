@@ -1,4 +1,4 @@
-use acacia_script_rs::serializable;
+use acacia_script_rs::script::serializable;
 
 #[serializable(name = "Game.Grid")]
 #[derive(Default)]

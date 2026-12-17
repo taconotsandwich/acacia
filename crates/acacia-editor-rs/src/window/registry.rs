@@ -57,7 +57,7 @@ impl Windows {
         let mut registrations = BTreeMap::new();
         let plugins = context.plugins();
         let declarations =
-            acacia_script_rs::editor::document::declarations_from(&plugins.declaration_values(), plugins.level());
+            acacia_script_host::editor::document::declarations_from(&plugins.declaration_values(), plugins.level());
         for descriptor in declarations.windows {
             let mut factories = EDITOR_WINDOW_FACTORIES
                 .iter()

@@ -45,7 +45,7 @@ fn authored_attributes_discover_static_parameters_then_construct_the_selected_ca
     assert_eq!(selected.covers, ["node.name"]);
     let (mut world, registry, driver) = execution::setup(&selected.id);
     assert_eq!(CONSTRUCTED.load(Ordering::Relaxed), 1);
-    acacia_script_rs::run_native_update(&mut world, &registry);
+    acacia_script_host::runners::run_native_update(&mut world, &registry);
     assert_eq!(snapshot().unwrap().status, crate::TestStatus::Passed);
     assert_eq!(drain_commands().len(), 2);
     world.despawn(driver);

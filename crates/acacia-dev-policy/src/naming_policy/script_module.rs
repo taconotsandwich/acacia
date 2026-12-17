@@ -4,7 +4,7 @@
 //! Each crate that exposes Rust script API declares `pub mod script`, listing
 //! its script items explicitly via `pub use` without globs.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::Path;
 
@@ -19,6 +19,11 @@ pub struct ScriptModuleInfo {
     pub crate_dir: String,
     /// Explicit item names exported from `pub mod script`.
     pub exported_names: BTreeSet<String>,
+    /// Exported names that another workspace crate defines, keyed by the
+    /// exported name with the defining package as the value. `cargo-public-api`
+    /// lists such a re-export without the type's members, so the defining
+    /// crate's listing supplies them.
+    pub foreign_sources: BTreeMap<String, String>,
 }
 
 /// Discover every workspace crate under `crates/` that declares `pub mod script`
@@ -77,10 +82,12 @@ pub fn inspect_crate_script_module(
         }
 
         let mut exported_names = BTreeSet::new();
+        let mut foreign_sources = BTreeMap::new();
         let src_dir = root.join("crates").join(crate_dir).join("src");
         let child_dir = src_dir.join("script");
         if let Some((_, items)) = &item_mod.content {
             collect_script_module_exports(package, Some(&child_dir), items, &mut exported_names)?;
+            collect_foreign_sources(package, items, &mut foreign_sources);
         } else {
             let mod_path = resolve_out_of_line_mod_path(&src_dir, "script", &item_mod.attrs).ok_or_else(|| {
                 format!(
@@ -93,12 +100,14 @@ pub fn inspect_crate_script_module(
             let mod_file =
                 syn::parse_file(&mod_source).map_err(|error| format!("parse {}: {error}", mod_path.display()))?;
             collect_script_module_exports(package, Some(&child_dir), &mod_file.items, &mut exported_names)?;
+            collect_foreign_sources(package, &mod_file.items, &mut foreign_sources);
         }
 
         return Ok(Some(ScriptModuleInfo {
             package: package.to_owned(),
             crate_dir: crate_dir.to_owned(),
             exported_names,
+            foreign_sources,
         }));
     }
 
@@ -179,6 +188,43 @@ fn collect_script_module_exports(
         }
     }
     Ok(())
+}
+
+/// Records each `pub use <crate>::...::Name` of the script module whose first
+/// segment names another crate, mapping `Name` to that crate's package name.
+fn collect_foreign_sources(package: &str, items: &[Item], out: &mut BTreeMap<String, String>) {
+    for item in items {
+        if let Item::Use(item_use) = item
+            && matches!(item_use.vis, Visibility::Public(_))
+            && let UseTree::Path(path) = &item_use.tree
+        {
+            let root = path.ident.to_string();
+            if !matches!(root.as_str(), "crate" | "self" | "super") {
+                let source = root.replace('_', "-");
+                if source != package {
+                    collect_tree_leaf_names(&path.tree, &source, out);
+                }
+            }
+        }
+    }
+}
+
+fn collect_tree_leaf_names(tree: &UseTree, source: &str, out: &mut BTreeMap<String, String>) {
+    match tree {
+        UseTree::Name(name) if name.ident != "self" => {
+            out.insert(name.ident.to_string(), source.to_owned());
+        }
+        UseTree::Rename(rename) if rename.rename != "_" => {
+            out.insert(rename.rename.to_string(), source.to_owned());
+        }
+        UseTree::Path(path) => collect_tree_leaf_names(&path.tree, source, out),
+        UseTree::Group(group) => {
+            for item in &group.items {
+                collect_tree_leaf_names(item, source, out);
+            }
+        }
+        _ => {}
+    }
 }
 
 fn collect_use_tree_names(package: &str, tree: &UseTree, out: &mut BTreeSet<String>) -> Result<(), String> {

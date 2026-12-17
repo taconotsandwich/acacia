@@ -7,7 +7,7 @@ description = "General nodes, assets, serialization, scripting lifecycle, time, 
 kind = "required"
 domain = "core"
 requires = []
-crates = ["acacia-import-core", "acacia-engine-identity", "acacia-core", "acacia-inspection", "acacia-value", "acacia-curve", "acacia-events", "acacia-reflect", "acacia-derive", "acacia-ecs", "acacia-app", "acacia-input-core", "acacia-node", "acacia-loader", "acacia-asset", "acacia-image", "acacia-script-cs", "acacia-script-manifest", "acacia-script-rs", "acacia-script-rs-derive", "acacia-script-time", "acacia-script-fields", "acacia-scripting-core", "acacia-scripting-ffi", "acacia-console", "acacia-profiler", "acacia-api-desc", "acacia-dylib", "acacia-runtime", "acacia-zone", "acacia-zone-editor"]
+crates = ["acacia-import-core", "acacia-engine-identity", "acacia-core", "acacia-inspection", "acacia-value", "acacia-curve", "acacia-events", "acacia-reflect", "acacia-derive", "acacia-ecs", "acacia-app", "acacia-input-core", "acacia-node", "acacia-loader", "acacia-asset", "acacia-image", "acacia-script-cs", "acacia-script-manifest", "acacia-script-host", "acacia-script-rs", "acacia-script-rs-derive", "acacia-script-time", "acacia-script-fields", "acacia-scripting-core", "acacia-scripting-ffi", "acacia-console", "acacia-profiler", "acacia-api-desc", "acacia-dylib", "acacia-runtime", "acacia-zone", "acacia-zone-editor"]
 editor_crates = ["acacia-zone-editor"]
 editor_runtime_crates = ["acacia-zone-editor"]
 bundle_artifacts = ["cli", "managed-engine"]
@@ -44,7 +44,7 @@ crates = []
 runtime_features = ["scripting-rs"]
 server_runtime_features = ["scripting-rs"]
 editor_features = []
-runtime_feature_entries = ["dep:acacia-script-rs", "acacia-script-rs/plugin", "acacia-script-rs/assets", "dep:acacia-script-manifest", "dep:acacia-script-time", "dep:acacia-scripting-core", "dep:acacia-script-fields", "acacia-scripting-core/assets", "acacia-node/scripting", "acacia-net?/native-script-replication"]
+runtime_feature_entries = ["dep:acacia-script-host", "acacia-script-host/plugin", "acacia-script-host/assets", "dep:acacia-script-rs", "acacia-script-rs/plugin", "dep:acacia-script-manifest", "dep:acacia-script-time", "dep:acacia-scripting-core", "dep:acacia-script-fields", "acacia-scripting-core/assets", "acacia-node/scripting", "acacia-net?/native-script-replication"]
 
 [[packages]]
 id = "acacia-editor"
@@ -392,7 +392,7 @@ editor_crates = ["acacia-ui-editor"]
 editor_runtime_crates = ["acacia-ui-editor"]
 runtime_features = ["acacia-ui"]
 editor_features = ["editor-package-acacia-ui"]
-runtime_feature_entries = ["dep:acacia-ui-script", "dep:acacia-ui-mount", "dep:acacia-ui-core", "dep:acacia-ui", "dep:acacia-ui-api", "acacia-ui-api/ecs", "dep:acacia-ui-compiler", "dep:acacia-ui-paint", "acacia-render2d?/ui-integration", "dep:acacia-ui-ffi", "acacia-script-rs?/ui", "acacia-tween?/ui", "acacia-tween-ffi?/ui", "acacia-vfx?/ui"]
+runtime_feature_entries = ["dep:acacia-ui-script", "dep:acacia-ui-mount", "dep:acacia-ui-core", "dep:acacia-ui", "dep:acacia-ui-api", "acacia-ui-api/ecs", "dep:acacia-ui-compiler", "dep:acacia-ui-paint", "acacia-render2d?/ui-integration", "dep:acacia-ui-ffi", "acacia-script-host?/ui", "acacia-script-rs?/ui", "acacia-tween?/ui", "acacia-tween-ffi?/ui", "acacia-vfx?/ui"]
 import_feature_entries = ["dep:acacia-ui-import", "acacia-rendering-import?/ui"]
 editor_manifest_feature_entries = ["dep:acacia-ui", "acacia-ui/authoring"]
 facade_features = ["acacia-ui"]

@@ -3,7 +3,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use acacia_core::{ComponentTypeId, Entity};
 use acacia_script_fields::{DynamicScriptFields, PendingScriptFields, ScriptReferenceTable};
 #[cfg(feature = "native-script-replication")]
-use acacia_script_rs::field_access::PreparedScriptFields;
+use acacia_script_host::field_access::PreparedScriptFields;
 use acacia_scripting_core::script_packet::RetirementIdentity;
 
 use super::super::ecs_ir_wire::EcsIrScriptKey;

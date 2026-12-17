@@ -1,6 +1,6 @@
 #![forbid(unsafe_code)]
 
-use acacia_script_rs::{ScriptCtx, Update, script};
+use acacia_script_rs::script::{ScriptCtx, Update, script};
 use acacia_ui_api::input_port::UIInputPort;
 use acacia_ui_api::{
     UICommandId, UICommandResultValueData, UIDocumentInstanceId, UIElementId, UIEventId, UIEventPhase,

@@ -119,7 +119,7 @@ domain crates; then the hosts that compose them: `acacia-runtime`,
 | A server package combined with `acacia-script-cs` turns on no crate or feature of a package without server features that neither turns on alone | `just packages`: `managed-server-headlessness` |
 | `acacia-shader-aot` and the `-shader-aot` crates stay out of every shipped runtime graph | `crates/acacia-shader-aot/tests/integration/runtime_graph.rs` |
 | `dimension-2d` and `dimension-3d` features forward only their own dimension; a single-dimension crate never depends on the other; only `acacia`, `acacia-build` and `acacia-editor-manifest` hold both outside a gate | `acacia-dev-policy`, `dependency_contract` |
-| The editor app runs no project script in its own process; `acacia-editor-cli` never links `acacia-script-rs` | `acacia-dev-policy`, `dependency_contract` |
+| The editor app runs no project script in its own process; `acacia-editor-cli` never links `acacia-script-host` | `acacia-dev-policy`, `dependency_contract` |
 | The import worker (`acacia-import-worker`) links no `*-shader-aot` compiler crate; Stage 2 compilation lives behind `acacia-import`'s opt-in `shader-compiler` feature | `acacia-dev-policy`, `dependency_contract` |
 | The CI tools (`acacia-dev-check`, `acacia-dev-catalog`, `acacia-bench`, ...) link no engine crate | `acacia-dev-policy`, `ci_tools.rs` |
 | What a game ships (`acacia`, `acacia-runtime`, `acacia-runtime-cdylib`, all features, no dev-dependencies) passes `.config/deny-player.toml`. FFmpeg (`acacia-video-ffmpeg`) serves only the editor and the importer | `just deps copyleft` |
@@ -215,8 +215,9 @@ CoreCLR, desktop release builds CoreCLR unless the project asks for
 NativeAOT; Web builds have their own managed pipeline.
 
 Rust scripts are first-class equivalents of C# `AcaciaScript`s:
-`acacia-script-rs`, with `#[script]` and `#[data]` from
-`acacia-script-rs-derive`, in the same script identity space as C#. They
+`acacia-script-rs`, the crate a game links, with `#[script]` and `#[data]`
+from `acacia-script-rs-derive`, over the runtime in `acacia-script-host`, in
+the same script identity space as C#. They
 ride the native plugin vehicle of `acacia-dylib` (`PLUGIN_ABI`,
 `crates/acacia-dylib/include/acacia_plugin.h`): linked statically into a
 player, or loaded as dylibs (`native-plugin-dylib`), with hot reload in

@@ -19,7 +19,7 @@
 use std::sync::atomic::{AtomicU32, AtomicUsize, Ordering};
 
 use acacia_dylib::export_plugin;
-use acacia_script_rs::{script, ScriptCtx, Update};
+use acacia_script_rs::script::{script, ScriptCtx, Update};
 
 static UPDATE_COUNT: AtomicUsize = AtomicUsize::new(0);
 static COMMAND_RETURNED: AtomicUsize = AtomicUsize::new(0);

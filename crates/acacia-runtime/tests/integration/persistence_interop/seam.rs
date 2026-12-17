@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 use acacia_core::SaveDocument;
 use acacia_ecs::World;
 use acacia_runtime::{register_script_persistence_seam, script_persistence_seam};
-use acacia_script_rs::{PersistenceError, ScriptSeams};
+use acacia_script_host::{ctx::PersistenceError, ctx::ScriptSeams};
 
 use super::{Store, fixture};
 

@@ -1,7 +1,8 @@
 //! Boot wiring for a graph whose linked-in records carry data types only.
 
 use acacia_app::App;
-use acacia_script_rs::{NativeDataRegistry, NativeScriptRegistry, ScriptTypeId};
+use acacia_script_host::{registry::NativeDataRegistry, registry::NativeScriptRegistry};
+use acacia_scripting_core::ScriptTypeId;
 
 use super::fixtures::SETTINGS;
 use crate::rust_scripts::{NativeScriptHost, wiring};
@@ -30,15 +31,15 @@ fn data_only_graph_installs_data_registry_without_script_scheduling() {
     assert!(data.contains(ScriptTypeId::from_name(SETTINGS)));
     assert!(NativeScriptHost::registry(&app).is_none());
     assert!(!app.schedule.remove_node(
-        acacia_script_rs::NATIVE_SCRIPT_UPDATE_PHASE,
-        acacia_script_rs::native_script_update_key()
+        acacia_script_host::schedule::NATIVE_SCRIPT_UPDATE_PHASE,
+        acacia_script_host::schedule::native_script_update_key()
     ));
     assert!(!app.schedule.remove_node(
-        acacia_script_rs::NATIVE_SCRIPT_FIXED_UPDATE_PHASE,
-        acacia_script_rs::native_script_fixed_update_key()
+        acacia_script_host::schedule::NATIVE_SCRIPT_FIXED_UPDATE_PHASE,
+        acacia_script_host::schedule::native_script_fixed_update_key()
     ));
     assert!(!app.schedule.remove_node(
-        acacia_script_rs::NATIVE_SCRIPT_LATE_UPDATE_PHASE,
-        acacia_script_rs::native_script_late_update_key()
+        acacia_script_host::schedule::NATIVE_SCRIPT_LATE_UPDATE_PHASE,
+        acacia_script_host::schedule::native_script_late_update_key()
     ));
 }

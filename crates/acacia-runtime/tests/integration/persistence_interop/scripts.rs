@@ -7,7 +7,9 @@ use std::collections::BTreeMap;
 
 use acacia_ecs::{Entity, World, WorldAccess};
 use acacia_runtime::script_persistence_seam;
-use acacia_script_rs::{PersistenceError, PersistenceSeam, SaveMetadata, ScriptCtx, ScriptSeams};
+use acacia_script_host::{
+    ctx::PersistenceError, ctx::PersistenceSeam, ctx::SaveMetadata, ctx::ScriptCtx, ctx::ScriptSeams,
+};
 use acacia_tree::TreeObject;
 
 use super::golden::{GoldenOptions, GoldenSave, golden_options, golden_save, shared_quest_name};
@@ -347,7 +349,7 @@ fn script_async_saves_status_register_and_auto_save_round_trip() {
             .expect("deletes");
         assert!(!saves.exists_async(1).expect("starts exists").wait().expect("exists"));
 
-        let mut config = acacia_script_rs::AutoSaveConfig::new(0, golden_save);
+        let mut config = acacia_script_host::ctx::AutoSaveConfig::new(0, golden_save);
         config.interval_seconds = 1.0;
         saves.configure_auto_save(Some(config)).expect("configures auto save");
     });
@@ -363,7 +365,7 @@ fn script_async_saves_status_register_and_auto_save_round_trip() {
 #[test]
 fn script_options_on_changed_and_options_attribute_schema_registration() {
     let store = Store::new(4);
-    let schemas = acacia_script_rs::collect_linked_options_schemas();
+    let schemas = acacia_script_host::collect_linked_options_schemas();
     let golden_schema = schemas
         .iter()
         .find(|schema| schema.name == GoldenOptions::NAME)

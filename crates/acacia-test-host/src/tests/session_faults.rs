@@ -1,10 +1,11 @@
 use super::*;
 use acacia_ecs::{Entity, World};
 use acacia_script_fields::PendingScriptFields;
-use acacia_script_rs::{
-    NativeScriptRegistry, OnDestroy, ScriptCtx, Update, attach_pending_native_scripts, register_script_components,
-    run_native_despawn_teardown, run_native_update, script,
+use acacia_script_host::{
+    attach::attach_pending_native_scripts, registry::NativeScriptRegistry, runners::run_native_update,
+    storage::register_script_components, teardown::run_native_despawn_teardown,
 };
+use acacia_script_rs::script::{OnDestroy, ScriptCtx, Update, script};
 use acacia_test::{SourceLocation, TestOptions};
 
 #[script]
@@ -42,7 +43,7 @@ impl Host for GameplayHost {
     }
     fn execute_ui(
         &mut self,
-        _: &std::collections::BTreeMap<String, acacia_script_rs::NodeRef>,
+        _: &std::collections::BTreeMap<String, acacia_script_rs::script::NodeRef>,
         _: &acacia_test::UITestTarget,
         _: acacia_test::UITestAction,
     ) -> Result<(), acacia_test::TestFailure> {

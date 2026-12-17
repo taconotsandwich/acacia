@@ -75,7 +75,7 @@ Package: `acacia-editor`. Zone: tooling.
 6. Built C# scripts load into a fresh collectible managed context, which
    is released on Stop.
 7. In-process native play is opt-in (`native-play`), because only it
-   puts the script ABI and `acacia-script-rs` in the dependency closure;
+   puts the script ABI and `acacia-script-host` in the dependency closure;
    the play child enables it.
 8. A controlled clock is installed only while play is inactive.
 9. After each frame a world notes the served assets whose load failed
@@ -97,7 +97,7 @@ Package: `acacia-editor`. Zone: tooling.
   `acacia-node`, `acacia-asset`, `acacia-loader`, `acacia-inspection`,
   `acacia-project`, `acacia-script-cs`, `acacia-scripting-core`,
   `acacia-script-fields`, `acacia-scripting-ffi`, `acacia-dylib`;
-  optional `acacia-script-rs`, `acacia-test`, `acacia-test-host` and
+  optional `acacia-script-host`, `acacia-test`, `acacia-test-host` and
   `acacia-editor`.
 - Dependents: `acacia-play-child`, `acacia-editor-app` and the package
   editor crates.

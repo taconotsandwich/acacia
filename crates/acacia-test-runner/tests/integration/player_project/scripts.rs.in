@@ -1,5 +1,5 @@
 use acacia_ecs::Name;
-use acacia_script_rs::{script, ScriptCtx, Update};
+use acacia_script_rs::script::{script, ScriptCtx, Update};
 use std::sync::atomic::{AtomicU64, Ordering};
 
 static UPDATES: AtomicU64 = AtomicU64::new(0);

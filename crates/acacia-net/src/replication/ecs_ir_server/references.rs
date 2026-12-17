@@ -4,7 +4,7 @@ use std::num::NonZeroU64;
 use acacia_ecs::World;
 use acacia_script_fields::field_map::FieldMapResource;
 #[cfg(feature = "native-script-replication")]
-use acacia_script_rs::replication::capture_script_fields;
+use acacia_script_host::replication::capture_script_fields;
 use {
     acacia_script_fields::{
         DynamicFieldEncoding, DynamicScriptFields, ReferenceId, ReferenceOwnerId, ScriptReferenceTable,

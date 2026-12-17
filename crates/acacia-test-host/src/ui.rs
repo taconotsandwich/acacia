@@ -1,4 +1,4 @@
-use acacia_script_rs::NodeRef;
+use acacia_script_host::reference::NodeRef;
 use acacia_test::{FailureKind, TestCommand, TestFailure, UITestAction, UITestCanvas, UITestKey, UITestTarget};
 use acacia_ui_mount::systems::window_hit::{UICanvasTarget, hit_test_window};
 use acacia_ui_mount::{UIDocumentStore, presentation::*};

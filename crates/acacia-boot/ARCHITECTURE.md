@@ -97,7 +97,7 @@ and reads `AppExit`.
 
 - `acacia-app`, `acacia-ecs`, `acacia-core`, `acacia-node`,
   `acacia-loader` (content image), `acacia-binary`, `acacia-events`,
-  `acacia-engine-identity`, `acacia-ffi-abi`; `acacia-script-rs`
+  `acacia-engine-identity`, `acacia-ffi-abi`; `acacia-script-host`
   (`plugin`), `acacia-scripting-core`, `acacia-script-fields`,
   `acacia-script-time` for scripts; `acacia-audio` with its feature.
   External: `talc`, `spin`, `tracing`; `libc` with `desktop`.

@@ -1,4 +1,4 @@
-use acacia_script_rs::editor::{menu_item, on_code_loaded, on_exiting_play_mode};
+use acacia_script_rs::script::{editor::menu_item, editor::on_code_loaded, editor::on_exiting_play_mode};
 
 #[on_code_loaded]
 fn loaded(value: u32) -> u32 {

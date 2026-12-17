@@ -1,4 +1,4 @@
-use acacia_script_rs::serializable;
+use acacia_script_rs::script::serializable;
 
 #[serializable(name = "Game.Hero", version = -1)]
 #[derive(Default)]

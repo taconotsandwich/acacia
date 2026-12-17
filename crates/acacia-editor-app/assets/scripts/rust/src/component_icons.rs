@@ -10,8 +10,8 @@ use crate::{
 };
 
 pub fn token(icon: &str, fallback: &str) -> &'static str {
-    acacia_script_rs::EditorIcons::name(icon)
-        .or_else(|| acacia_script_rs::EditorIcons::name(fallback))
+    acacia_script_rs::script::EditorIcons::name(icon)
+        .or_else(|| acacia_script_rs::script::EditorIcons::name(fallback))
         .expect("the fallback is a declared editor icon")
 }
 

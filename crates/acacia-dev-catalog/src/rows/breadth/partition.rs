@@ -33,6 +33,7 @@ pub const NAMED_STEP_PACKAGES: &[&str] = &[
     "acacia-physics2d-rapier",
     "acacia-physics3d",
     "acacia-physics3d-rapier",
+    "acacia-script-host",
     "acacia-script-rs",
     "acacia-test",
     "acacia-test-derive",

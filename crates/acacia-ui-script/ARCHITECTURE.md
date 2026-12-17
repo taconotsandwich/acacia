@@ -98,7 +98,7 @@ Package: `acacia-ui`. Zone: runtime.
 7. Listener registration requires a world and is refused by the proxy.
    `AddEventListener` mints its generational `UIListenerId` in
    `acacia-ui-mount` and returns it in `UICommandResultValueData::Listener`.
-   The Rust callback table and invocation live in `acacia-script-rs`; this
+   The Rust callback table and invocation live in `acacia-script-host`; this
    crate owns no callables.
 8. The crate forbids `unsafe` code.
 

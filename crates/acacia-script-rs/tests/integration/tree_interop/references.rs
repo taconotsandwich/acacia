@@ -3,7 +3,7 @@
 //! Rust side writes is the one the managed side reads.
 
 use crate::support::{authored_fixture, tree_fixture};
-use acacia_script_rs::serializable;
+use acacia_script_rs::script::serializable;
 use acacia_tree::{Implementation, LoadMode, Shared, TreeReference};
 use std::collections::{HashMap, HashSet};
 

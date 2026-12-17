@@ -100,7 +100,7 @@ fn select(
     Ok(())
 }
 
-#[acacia_script_rs::editor::menu_item("Window/Behavior Inspector")]
+#[acacia_script_rs::script::editor::menu_item("Window/Behavior Inspector")]
 fn open_behavior_inspector() {
     if let Err(error) = EditorWindows::open::<BehaviorInspector>() {
         eprintln!("The Behavior Inspector did not open: {error}");

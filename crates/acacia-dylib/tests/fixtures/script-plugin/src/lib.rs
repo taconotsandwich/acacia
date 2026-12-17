@@ -30,7 +30,7 @@ use std::sync::Mutex;
 use acacia_core::{Asset, AssetRef, Resource};
 use acacia_dylib::export_plugin;
 use acacia_input::{ControlId, InputResource};
-use acacia_script_rs::{data, script, NodeRef, OnDestroy, ScriptCtx, TimeResource, Update};
+use acacia_script_rs::script::{data, script, NodeRef, OnDestroy, ScriptCtx, TimeResource, Update};
 
 // The dylib's statics are process-global and shared across every load of this
 // file in the process; `script_plugin_reset` zeroes them so a test can start from

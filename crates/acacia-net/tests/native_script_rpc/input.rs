@@ -176,7 +176,7 @@ fn input_receipt_does_not_survive_local_script_replacement() {
     client.send(replica, true, |ctx| Player::send_input(ctx, 15).unwrap());
     pump(&mut server, &mut client);
     assert!(acknowledgment(&client, replica).is_some());
-    acacia_script_rs::detach_native_script(
+    acacia_script_host::teardown::detach_native_script(
         &mut client.app.world,
         &client.registry,
         replica,

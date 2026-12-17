@@ -100,7 +100,7 @@ impl EditorTool for Paint {
     }
 }
 
-#[acacia_script_rs::editor::shortcut("fixture.activate.paint", "Ctrl+Alt+P")]
+#[acacia_script_rs::script::editor::shortcut("fixture.activate.paint", "Ctrl+Alt+P")]
 fn activate_paint() {
     EditorTools::set_active_type::<Paint>().unwrap();
 }

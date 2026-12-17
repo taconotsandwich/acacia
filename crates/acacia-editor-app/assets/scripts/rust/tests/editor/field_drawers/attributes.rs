@@ -1,5 +1,5 @@
 #![no_std]
-use acacia_script_rs::inspector_attribute;
+use acacia_script_rs::script::inspector_attribute;
 #[inspector_attribute]
 pub struct Missing;
 #[inspector_attribute]

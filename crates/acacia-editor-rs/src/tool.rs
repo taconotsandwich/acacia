@@ -307,14 +307,14 @@ impl EditorTools {
     }
 
     pub fn get_registered_tools()
-    -> Result<Vec<acacia_script_rs::editor::EditorToolDescriptor>, crate::EditorContextError> {
+    -> Result<Vec<acacia_script_host::editor::EditorToolDescriptor>, crate::EditorContextError> {
         let context = crate::EditorContext::current()?;
         context.check_active()?;
         let mut tools: Vec<_> = context
             .plugins()
             .declarations()
             .filter_map(|entry| match entry.kind {
-                acacia_script_rs::editor::EditorDeclarationKind::Tool(tool) => Some(tool),
+                acacia_script_host::editor::EditorDeclarationKind::Tool(tool) => Some(tool),
                 _ => None,
             })
             .collect();
@@ -333,7 +333,7 @@ pub struct ToolFactory {
 }
 
 #[cfg(feature = "plugin")]
-#[acacia_script_rs::__private::linkme::distributed_slice]
-#[linkme(crate = acacia_script_rs::__private::linkme)]
+#[acacia_script_host::export::linkme::distributed_slice]
+#[linkme(crate = acacia_script_host::export::linkme)]
 #[doc(hidden)]
 pub static EDITOR_TOOL_FACTORIES: [ToolFactory] = [..];

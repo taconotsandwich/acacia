@@ -44,7 +44,7 @@ impl Host for Backend {
     }
     fn execute_ui(
         &mut self,
-        _: &std::collections::BTreeMap<String, acacia_script_rs::NodeRef>,
+        _: &std::collections::BTreeMap<String, acacia_script_host::reference::NodeRef>,
         _: &acacia_test::UITestTarget,
         _: acacia_test::UITestAction,
     ) -> Result<(), acacia_test::TestFailure> {

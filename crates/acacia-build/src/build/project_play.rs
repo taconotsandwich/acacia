@@ -64,7 +64,7 @@ pub(super) fn inspect_project_scripts(
     let bytes = std::fs::read(&image.manifest)?;
     let document: ScriptManifestJson =
         serde_json::from_slice(&bytes).map_err(crate::error::HostBuildError::ParseProjectScriptManifest)?;
-    let reference_fields = acacia_script_rs::document_script_reference_fields(&document)?;
+    let reference_fields = acacia_script_host::manifest_json::document_script_reference_fields(&document)?;
     Ok(ProjectScriptManifest {
         document: image.manifest,
         reference_fields,

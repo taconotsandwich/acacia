@@ -1,4 +1,4 @@
-use acacia_script_rs::{script, script_methods};
+use acacia_script_rs::script::{script, script_methods};
 
 #[script]
 #[derive(Clone, Default)]

@@ -104,7 +104,7 @@ Package: `acacia-networking`. Zone: runtime.
   `acacia-binary`, `acacia-inspection`, `acacia-net-derive`. With
   `script-replication`: `acacia-node`, `acacia-loader`,
   `acacia-scripting-core`, `acacia-script-fields`, `acacia-script-time`;
-  `acacia-script-rs` with `native-script-replication`; `acacia-ffi-abi`
+  `acacia-script-host` with `native-script-replication`; `acacia-ffi-abi`
   with `script-bridge`.
 - `postcard`, `serde`, `flume`, `xxhash-rust`, `hmac`, `sha2`; `quinn`,
   `rustls`, `rcgen`, `webpki-roots`, `tokio` with `quic`;
@@ -122,7 +122,8 @@ Package: `acacia-networking`. Zone: runtime.
   `interpolation` implies `replication`, `interest` implies
   `script-replication`.
 - `script-replication`: the ECS-IR path; `native-script-replication`
-  adds `acacia-script-rs` and `network_methods`.
+  adds `acacia-script-host` and `network_methods` (whose expansions name
+  `acacia-script-rs`, a dev-dependency).
 - `quic`, `websocket`: the transports; without both only loopback is left.
 - `script-bridge`: the `ffi` module; `ffi-quic` adds the authenticated
   QUIC exports.

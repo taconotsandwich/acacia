@@ -5,116 +5,49 @@ edition = "2024"
 license = "MIT"
 publish = false
 
+[lib]
+doctest = false
+
 [features]
 # The plugin-side surface: the `#[script]` / `#[data]` macros and their
 # `__private` support module, including the linkme distributed slice every
 # `#[script]` type registers into. This is executable plugin registration and
-# authored-data deserialization, not editor authoring.
-#
-# The host runtime only *consumes* manifests (registry, attach, runners,
-# teardown), so it links this crate with `default-features = false`. That split
-# is load-bearing for the release embedded-host graph: its single plugin links
-# into the host executable, and if both sides
-# compiled the `#[used]` slice the merged image would carry two definitions -
-# which linkme's duplicate-slice guard turns into a guarded manifest fault on
-# first read.
+# authored-data deserialization, not editor authoring. A game links this
+# crate with it on; the engine host links `acacia-script-host` without it, so
+# a plugin linked into the host executable never doubles the slices.
 default = ["std", "plugin"]
-std = [
-    "acacia-core/std",
-    "acacia-curve/std",
-    "acacia-dylib?/std",
-    "acacia-ecs/std",
-    "acacia-scripting-core/std", "acacia-script-fields/std",
-    "acacia-script-time/std",
-    "acacia-loader?/std",
-    "acacia-tree/std",
-    "glam/std",
-    "dep:acacia-input-core",
-    # The JSON manifest renderers. `serde_json` has no bare-target build, so the
-    # document constructors over it live behind this gate.
-    "acacia-script-manifest/json",
-    "dep:serde_json",
-    "uuid/std",
-    "uuid/v4",
-    "uuid/v5",
-    "uuid/serde",
-    "uuid/js",
-]
-plugin = ["dep:acacia-dylib", "dep:acacia-script-rs-derive", "dep:linkme"]
-ui = ["std", "dep:acacia-ui-api", "dep:acacia-ui-script"]
-profiler = ["std", "dep:acacia-profiler"]
-replication = ["std", "acacia-scripting-core/managed-data", "acacia-script-fields/managed-data"]
-# The asset seam's local arm. With this on, `AssetSeam::local` points its
-# entries at this image's own copy of `acacia_scripting_core::assets`, which is
-# what the image that owns the process-global asset handle table wants. A plugin
-# builds without it and takes the host's seam instead, so the default plugin
-# graph carries no asset stack at all.
-assets = [
-    "std",
-    "dep:acacia-loader",
-    "node-components",
-    "dep:acacia-scripting-ffi",
-    "acacia-scripting-core/assets",
-]
-# What a script requires (`#[script(requires(..))]`) from the engine: with this
-# on, the attach adds a missing engine component with its defaults through the
-# node component registry, and a member of a component group satisfies a
-# requirement on the group. Without it the attach can only find an engine
-# component by its exact name and fails a script whose requirement is missing.
-node-components = ["dep:acacia-node"]
-dimension-2d = [
-    "acacia-ecs/dimension-2d",
-    "acacia-node?/dimension-2d",
-    "acacia-scripting-ffi?/dimension-2d",
-    "acacia-scripting-core/dimension-2d", "acacia-script-fields/dimension-2d",
-]
-dimension-3d = [
-    "acacia-ecs/dimension-3d",
-    "acacia-node?/dimension-3d",
-    "acacia-scripting-ffi?/dimension-3d",
-    "acacia-scripting-core/dimension-3d", "acacia-script-fields/dimension-3d",
-]
+std = ["acacia-script-host/std"]
+plugin = ["acacia-script-host/plugin", "dep:acacia-script-rs-derive"]
+ui = ["std", "acacia-script-host/ui"]
+replication = ["std", "acacia-script-host/replication"]
+profiler = ["std", "acacia-script-host/profiler"]
+assets = ["std", "acacia-script-host/assets"]
+node-components = ["acacia-script-host/node-components"]
+dimension-2d = ["acacia-script-host/dimension-2d"]
+dimension-3d = ["acacia-script-host/dimension-3d"]
 
 [dependencies]
 acacia-api-desc = { path = "../acacia-api-desc", default-features = false }
-acacia-binary = { path = "../acacia-binary", default-features = false }
-acacia-node = { path = "../acacia-node", default-features = false, optional = true }
-acacia-profiler = { path = "../acacia-profiler", optional = true }
-acacia-core = { path = "../acacia-core", default-features = false }
-acacia-curve = { path = "../acacia-curve", default-features = false }
-acacia-dylib = { path = "../acacia-dylib", default-features = false, optional = true }
-acacia-ecs = { path = "../acacia-ecs", default-features = false }
-acacia-input-core = { path = "../acacia-input-core", optional = true }
-# Only the asset seam's local arm reaches the loader; `AssetState` lives in `acacia-core`,
-# so `acacia-loader` arrives only with the `assets` feature and never otherwise.
-acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"], optional = true }
-acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false }
-acacia-script-fields = { path = "../acacia-script-fields", default-features = false }
-acacia-scripting-ffi = { path = "../acacia-scripting-ffi", default-features = false, optional = true }
-acacia-script-time = { path = "../acacia-script-time", default-features = false }
-acacia-script-manifest = { path = "../acacia-script-manifest", default-features = false }
+acacia-script-host = { path = "../acacia-script-host", default-features = false }
 acacia-script-rs-derive = { path = "../acacia-script-rs-derive", optional = true }
-acacia-tree = { path = "../acacia-tree", default-features = false }
-acacia-ui-api = { path = "../acacia-ui-api", features = ["ecs"], optional = true }
-acacia-ui-script = { path = "../acacia-ui-script", optional = true }
-glam = { version = "=0.34.2", default-features = false, features = ["i32", "nostd-libm"] }
-linkme = { workspace = true, optional = true }
-serde_json = { workspace = true, optional = true }
-uuid = { version = "=1.29.0", default-features = false }
+acacia-script-time = { path = "../acacia-script-time", default-features = false }
 
 [dev-dependencies]
+acacia-core = { path = "../acacia-core", default-features = false }
+acacia-ecs = { path = "../acacia-ecs", default-features = false }
+acacia-script-manifest = { path = "../acacia-script-manifest" }
+acacia-tree = { path = "../acacia-tree", default-features = false }
+glam = { version = "=0.34.2", default-features = false, features = ["i32", "nostd-libm"] }
+serde_json = { workspace = true }
+uuid = { version = "=1.29.0", default-features = false }
 trybuild = "=1.0.122"
 acacia-binary = { path = "../acacia-binary" }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
-acacia-scripting-ffi = { path = "../acacia-scripting-ffi", default-features = false }
-# Scheduler tests use dedicated one-worker and two-worker pools.
-rayon = { workspace = true }
 # The deserialize-thunk integration test stages authored `#[field]` values as
 # the AVAL table payload the runtime actually feeds the thunk, encoded with the
 # same codec the pack/staging path uses.
 acacia-scripting-core = { path = "../acacia-scripting-core" }
 acacia-script-fields = { path = "../acacia-script-fields" }
-toml = { workspace = true, features = ["parse", "display"] }
 # The tree interop tests declare serde types for their `#[via_serde]` fields.
 serde = { version = "=1.0.230", default-features = false, features = ["alloc", "derive"] }
 

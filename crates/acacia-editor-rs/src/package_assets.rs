@@ -10,8 +10,8 @@ pub struct PackageAsset {
     pub bytes: &'static [u8],
 }
 
-#[acacia_script_rs::__private::linkme::distributed_slice]
-#[linkme(crate = acacia_script_rs::__private::linkme)]
+#[acacia_script_host::export::linkme::distributed_slice]
+#[linkme(crate = acacia_script_host::export::linkme)]
 #[doc(hidden)]
 pub static EDITOR_PACKAGE_ASSETS: [PackageAsset] = [..];
 

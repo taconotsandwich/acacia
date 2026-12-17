@@ -66,7 +66,7 @@ acacia-script-rs = {{ path = {api_path}, default-features = false, features = ["
     .unwrap();
     std::fs::write(
         project.path().join("scripts/src/lib.rs"),
-        r#"use acacia_script_rs::{data, script};
+        r#"use acacia_script_rs::script::{data, script};
 
 #[script]
 #[derive(Clone, Default)]

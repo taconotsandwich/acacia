@@ -1,148 +1,73 @@
 # acacia-script-rs
 
-Rust scripts as the twin of C# scripts: the `#[script]` and `#[data]`
-macros with their record slices, and the host side that registers,
-attaches, runs and tears down Rust script instances.
+The crate a game links to write Rust scripts: the author-facing `script`
+module and the macros that register a script. The runtime that attaches and
+runs scripts is `acacia-script-host`; a game never names it.
 
 Package: `acacia-core`. Zone: runtime.
 
 ## Responsibilities
 
-- Owns the Rust script model: eleven opt-in callback traits mirroring
-  the managed `IAwake` ... `IOnApplicationFocusLost` interfaces, the
-  `ScriptCtx` a callback programs the world through, and `Behavior` tasks.
-- Owns the host type tables, one dynamic ECS blob column per script type,
-  the attach router, stage runners, declared parallel nodes, despawn
-  teardown and the `acacia-script-manifest` JSON renderers.
-- Holds no managed lifecycle and no `unsafe` code
-  (`#![forbid(unsafe_code)]`); builds without `std`.
+- Owns the game-facing surface, one explicit `pub use` per item: `script`
+  re-exports the lifecycle traits, `ScriptCtx` and its handles, `Behavior`,
+  `Profiler`, `NodeRef`, the macros and `EditorIcons`; `script::editor`
+  holds the editor attributes (`plugin` only).
+- Owns `#[doc(hidden)] __private`, the one module the derive output names
+  (`acacia-script-rs-derive`, `acacia-net-derive`): the record types, the
+  thunk and slot helpers, the linkme slices and `linkme` itself, re-exported
+  from `acacia-script-host`. A linkme slice registered through the
+  re-exported path is the host crate's single slice.
+- Holds no logic, no `unsafe` code (`#![forbid(unsafe_code)]`), and builds
+  without `std`.
 
 ## Layout
 
 | Module | Responsibility |
 |---|---|
-| `callbacks`, `mask`, `identity` | The eleven traits; `Callback` to `CallbackMask` bits; `ScriptName` (`<crate>::<TypeIdent>`) and its `ScriptTypeId` |
-| `__private` (`src/export.rs`), `fields`, `field_access` | Macro support: `SCRIPT_RECORD_BUILDERS`, `DATA_RECORD_BUILDERS`, `OPTIONS_SCHEMA_BUILDERS`, the `Probe` callback probes, `make_record`; `FieldValue`, `FieldElement`, `DeserializeFields`, `field_deserialize_thunk`; generated `ScriptFieldAccess` |
-| `registry` | `NativeScriptRegistry`, `NativeDataRegistry`, `ForeignClaims`; `ScriptRecord`, the thunk types in `src/registry/records.rs`, with `SCRIPT_ABI_REVISION` from `acacia-script-manifest`; `src/registry/linked.rs`, the staging core every path shares |
-| `storage`, `access` | `register_script_components`; `resolve_script_access`, declared names to an `Access`; the `ResourceAccessRegistry` and `EventAccessRegistry` allowlists |
-| `ctx` | `ScriptCtx` and `ScriptSeams`: components, resources, events, hierarchy, commands (`CommandSeam`), assets (`AssetSeam`), saves and options (`PersistenceSeam`); `DeclaredView` and `Violation` gate declared scripts |
-| `attach`, `lifecycle`, `transitions` | `attach_pending_native_scripts` and `#[script(requires(..))]`; `NativeScriptStates`; `OnEnable` and `OnDisable` at the barrier that lands a toggle |
-| `runners`, `application`, `schedule`, `invoke` | The fixed, update (fused `Start`) and late runners and the application-signal runner; their phases and node keys; `invoke_callback`, the one dispatch primitive |
-| `parallel`, `teardown`, `behavior` | `DeclaredScriptNode` and `install_declared_script_nodes`; the despawn observer and `detach_native_script` (`DetachNativeScriptError`); `Behaviors`, `pump_behaviors`, `install_behavior_systems` |
-| `methods`, `rpc`, `replication` | `invoke_native_method` for timeline clips; `ScriptRpcMethods` and `invoke_native_rpc`; `script_field_metadata`, the canonical C# field metadata (`ScriptFieldReplicationError`) |
-| `ui` | Per-canvas `UIPresentation` (`ScriptCtx::ui_presentation`), bound script methods (`UIListener`) and their per-world callback table for the linked Rust image |
-| `manifest_json`, `editor`, `diagnostics`, `profiler`, `reference` | Manifest renderers; `EDITOR_DECLARATIONS`, `EDITOR_CALLBACKS`; `install_fault_observer`; `Profiler`; `NodeRef`, `NodePath` |
-| `src/script.rs` | Explicit opt-in script API re-exports (including `script::editor` attributes) |
+| `script` (`src/script.rs`) | What game code names: traits, context types, macros, `editor` attributes |
+| `__private` (`src/lib.rs`) | What expansions name; `plugin` only |
+| `tests/` | `plugin`, `integration`, `data_only`, `behavior_plugin` test binaries over the macros; `scripting_diagnostics`, a `trybuild` suite over `tests/fixtures/scripting/` |
 
 ## Key types
 
-- `ScriptRecord`: what `#[script]` publishes per type: name, mask, size,
-  alignment, thunks, declared access, layout claims and field metadata.
-  `DataRecord` is its `#[data]` twin.
-- `NativeScriptRegistry`: a type table of `ScriptTypeEntry`; instances
-  live in the column `register_script_components` issues, and
-  `ScriptTypeEntry::resolved_access` holds the resolved access.
-- `ScriptCtx`: the single callback argument; it reaches the host through
-  one `ScriptSeams`, built per dispatch pass.
-
-## Flow
-
-1. Boot (`wire_native_rust_scripts` in `acacia-runtime`,
-   `crates/acacia-boot/src/scripts.rs`): `register_linked_native` builds
-   the linked records and registers scripts and data in one transaction;
-   `register_script_components` mints columns; `resolve_script_access`
-   runs after every column exists, so a script may name a sibling script.
-2. Attach: the script router calls `attach_pending_native_scripts` before
-   the managed pass. Per name in `PendingScriptFields` it meets requirements,
-   constructs, deserializes fields, moves the value into its column, seeds
-   `NativeScriptStates`, then fires `Awake` and `OnEnable`.
-3. Frame: `FixedUpdate`, `Update` (a `Start` sub-pass, a checkpoint, an
-   `Update` sub-pass), `LateUpdate`, then application signals in
-   `PostRender`. In a tick phase declared nodes run first, in parallel,
-   their buffered commands flush in ascending `(execution_order, script
-   type id)`, then the exclusive runner drives undeclared scripts.
-4. Despawn: the observer runs `OnDisable` and `OnDestroy` on the live
-   instance, by ascending script type id, before the ECS drops the row.
+- `script`: `Update` and the other lifecycle traits, `ScriptCtx`, `Behavior`,
+  `NodeRef`, `Options`, `SaveSystem`, `Profiler`, `TimeResource`, and the
+  macros.
+- `__private`: the names the derive output expands to; not a public API.
 
 ## Invariants and decisions
 
-1. Names are derived, never authored, and hashed by `ScriptTypeId::from_name`.
-   Rust names use `RUST_PATH_SEPARATOR`, C# names `CS_PATH_SEPARATOR`, so both
-   share one id space; registration rejects duplicates and, through
-   `ForeignClaims`, collisions with C# names.
-2. Registration is all-or-nothing through one staging core; the mask must
-   agree with the thunk slots (`RegistryError::MaskThunkMismatch`). Both
-   come from the same probes in `make_record`.
-3. `plugin` compiles `#[used]` linkme slices. Exactly one image in a
-   process may compile them, or linkme's duplicate-slice guard faults the
-   merged image; hosts declare the crate `default-features = false`.
-4. Identity never crosses an image as `ComponentTypeId::of` or `TypeId`:
-   components, resources and events resolve by name through host tables.
-   `AssetSeam` has a `local` arm only with `assets`; `PersistenceSeam`
-   resolves through a host-registered seam (`register_persistence_seam`),
-   falling back to `PersistenceSeam::unavailable`.
-5. A script panic is a callback fault: the thunk catches it in the plugin
-   (`acacia_dylib::guard_entry_point`), `invoke_callback` logs it and
-   dispatch continues without disabling the script.
-6. Ordering mirrors the managed host: `Start` runs once, before the first
-   `Update` of that frame, so the first `FixedUpdate` lands the next frame
-   and the first `LateUpdate` the same frame. `OnDestroy` and the drop
-   happen exactly once each, in that order.
-7. A script never inserts or removes a component at runtime. Structural
-   commands ride the managed queue in `acacia_scripting_core::script_commands`.
-8. A declared script reaches only what it declared, else a `Violation`
-   diagnostic; declared and exclusive runs end in the same world state.
-   Manifest rendering is canonical: equal manifests are equal bytes.
+1. Nothing else is public: a new game-facing item joins `script` by an
+   explicit `pub use`; engine crates name `acacia-script-host` instead.
+2. The macro tests live here because the host crate cannot dev-depend on
+   this one (a cycle); the host's own tests use its `plugin` feature.
+3. `plugin` (default) forwards `acacia-script-host/plugin` and adds
+   `acacia-script-rs-derive`: it compiles the record slices, so exactly one
+   image in a process links it. An engine host that loads plugins links
+   `acacia-script-host` without it.
+4. `std`, `ui`, `replication`, `profiler`, `assets`, `node-components`,
+   `dimension-2d` and `dimension-3d` forward to the same-named host
+   feature; none adds code here.
 
 ## Dependencies
 
-- `acacia-scripting-core` and `acacia-script-fields` (identity, masks,
-  command queue, field storage), `acacia-script-time`,
-  `acacia-script-manifest`, `acacia-core`, `acacia-ecs`, `acacia-api-desc`,
-  `acacia-binary`, `acacia-curve`, `acacia-tree`; features add the rest.
-- `dependency_contract` (`crates/acacia-dev-policy/src/tests/dependency_contract/mod.rs`)
-  keeps `acacia-editor-cli` from reaching this crate, and
-  `acacia-editor-app` from reaching it through `acacia-editor-runtime`.
-- Dependents: `acacia-runtime`, `acacia-boot`, `acacia-boot-linkcheck`,
-  `acacia-net`, `acacia-build`, `acacia-play-child`, `acacia-editor-rs`,
-  `acacia-editor-runtime`, `acacia-test`, `acacia-test-host` and the
-  editor crates whose UI is a Rust script.
-
-## Features
-
-- `std` (default): manifest renderers, `diagnostics`, input keys.
-- `plugin` (default): macros, record slices, `editor`; adds
-  `acacia-script-rs-derive`, `acacia-dylib`, `linkme`. On in plugin
-  images, editor crates and `acacia-runtime`'s `scripting-rs`.
-- `assets` (adds `acacia-loader`, `acacia-scripting-ffi`): the local
-  asset seam arm, from `acacia-runtime`'s `scripting-rs`.
-- `node-components` (adds `acacia-node`): attach adds a required engine
-  component; `acacia-boot` turns it on.
-- `replication` (for `acacia-net`) compiles `replication`; `profiler`
-  makes `Profiler` record through `acacia-profiler`.
-- `ui`: the synchronous listener host, activated by the player's UI package.
+- `acacia-script-host`, `acacia-script-rs-derive` (`plugin`),
+  `acacia-api-desc`, `acacia-script-time`.
+- Dependents: games and project script crates, `acacia-runtime` through
+  `scripting-rs` (its tests use the macros), the editor crates whose
+  windows are Rust scripts, `acacia-boot-linkcheck`, and the test
+  suites of crates that use the macros.
 
 ## Testing
 
-- `src/tests/` mirrors the modules; `equivalence` runs one program
-  declared and exclusive, `soundness` holds the guard-laundering and
-  provenance suites, `nostd_surface` keeps std use gated.
-- Test binaries: `plugin`, `integration`, `data_only`, `behavior_plugin`,
-  and `scripting_diagnostics`, a `trybuild` suite over
-  `tests/fixtures/scripting/` run by its step.
-- No breadth step (`NAMED_STEP_PACKAGES`). Steps: `fast.script-rs-tests`,
-  `fast.script-rs-parallel-tests`, `fast.script-rs-doc-tests`,
-  `fast.script-rs-node-components-tests`,
-  `fast.coroutines-sequential`, `fast.coroutines-sequential-registration`,
-  `fast.coroutines-parallel`, `fast.coroutines-parallel-registration`,
-  `net.native-script-sdk`, `net.native-asset-api`,
-  `quality.scripting-diagnostics`, `isolation.node-file-users-unified-check`,
-  `isolation.engine-no-std-aarch64-check`; `net.native-script-field-codec`
-  runs `native_fields_round_trip_through_the_canonical_script_codec`.
+- Steps: `fast.script-rs-tests`, `fast.script-rs-parallel-tests`,
+  `fast.coroutines-sequential-registration`,
+  `fast.coroutines-parallel-registration`, `quality.scripting-diagnostics`
+  and `net.native-script-field-codec`, which runs
+  `native_fields_round_trip_through_the_canonical_script_codec`.
 
 ## Entry points
 
-- Macros `script`, `data`, `script_methods`, `serializable`, `options`, `inspector_attribute`, and editor attributes through `editor`.
-- Boot: `register_linked_native`, `register_script_components`, `resolve_script_access`, `attach_pending_native_scripts`, runners, observers, `install_behavior_systems`.
-- Manifest: `render_manifest_from_registry`, `render_manifest_from_registries`.
-- `script`: opt-in script surface re-exporting lifecycle traits, context handles, `options` and `script::editor` attributes.
+- Macros `script`, `data`, `script_methods`, `serializable`, `options`,
+  `inspector_attribute` through `script`, and the editor attributes through
+  `script::editor`.

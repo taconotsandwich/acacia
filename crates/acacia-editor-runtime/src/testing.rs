@@ -53,7 +53,9 @@ impl RuntimePlayBackend {
     /// The fixture nodes of the running project test, by the names the case
     /// gives them, for a test that drives the case's game through the host.
     #[cfg(any(test, feature = "test-support"))]
-    pub fn test_fixture_aliases(&self) -> Option<&std::collections::BTreeMap<String, acacia_script_rs::NodeRef>> {
+    pub fn test_fixture_aliases(
+        &self,
+    ) -> Option<&std::collections::BTreeMap<String, acacia_script_host::reference::NodeRef>> {
         self.test_session.as_ref().map(|session| session.case.aliases())
     }
 

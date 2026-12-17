@@ -3,7 +3,7 @@
 use std::collections::{HashMap, HashSet};
 
 use acacia_core::{AssetRef, Resource};
-use acacia_script_rs::{options, serializable};
+use acacia_script_rs::{script::options, script::serializable};
 use acacia_tree::Shared;
 use uuid::Uuid;
 

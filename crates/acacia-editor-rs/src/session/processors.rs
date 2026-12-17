@@ -1,6 +1,6 @@
 use super::{EditorPluginSession, invoke_raw_callback};
 use crate::EditorSessionError;
-use acacia_script_rs::editor::EditorDeclarationKind;
+use acacia_script_host::editor::EditorDeclarationKind;
 use serde_json::{Value, json};
 
 impl EditorPluginSession {

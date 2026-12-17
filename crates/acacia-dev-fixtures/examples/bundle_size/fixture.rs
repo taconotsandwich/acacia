@@ -173,7 +173,7 @@ fn world_with_script(text: &str) -> Result<String, String> {
 
 const PLUGIN_SOURCE: &str = "\
 use acacia_render2d::Camera2D;\n\
-use acacia_script_rs::{script, ScriptCtx, Update};\n\
+use acacia_script_rs::script::{script, ScriptCtx, Update};\n\
 \n\
 #[script(access(write(Camera2D)))]\n\
 #[derive(Clone, Default)]\n\

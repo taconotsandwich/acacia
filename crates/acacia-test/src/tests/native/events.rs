@@ -1,12 +1,14 @@
 use std::cell::RefCell;
 
 use acacia_ecs::Event;
-use acacia_script_rs::EventAccessRegistry;
+use acacia_script_host::access::EventAccessRegistry;
 
 use super::*;
 use crate::{TestCommand, TestStatus, acacia_test};
 use acacia_ecs::{Entity, World};
-use acacia_script_rs::{NativeScriptRegistry, run_native_fixed_update, run_native_update};
+use acacia_script_host::{
+    registry::NativeScriptRegistry, runners::run_native_fixed_update, runners::run_native_update,
+};
 use std::sync::Arc;
 
 #[derive(Clone, Debug, PartialEq)]

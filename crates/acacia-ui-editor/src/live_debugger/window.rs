@@ -223,7 +223,7 @@ fn read_action_text(action: &UIActionEvent<'_>) -> Result<Option<String>, Box<dy
     Ok(Some(action.message.string(text)?.to_string()))
 }
 
-#[acacia_script_rs::editor::menu_item("Window/UI Live Debugger")]
+#[acacia_script_rs::script::editor::menu_item("Window/UI Live Debugger")]
 fn open_ui_live_debugger() {
     if let Err(error) = EditorWindows::open::<UILiveDebuggerWindow>() {
         eprintln!("Failed to open UI Live Debugger: {error}");

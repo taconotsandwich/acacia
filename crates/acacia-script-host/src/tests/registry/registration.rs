@@ -1,0 +1,335 @@
+#[test]
+fn round_trip_registers_and_thunks_work() {
+    let records = [mover_record("test_game::Mover")];
+
+    let mut registry = NativeScriptRegistry::new();
+    registry
+        .register_records(&records, None)
+        .expect("registration should succeed");
+
+    assert_eq!(registry.len(), 1);
+    let id = ScriptTypeId::from_name("test_game::Mover");
+    assert!(registry.contains(id));
+
+    let entry = registry.get(id).unwrap();
+    assert_eq!(entry.name().as_str(), "test_game::Mover");
+    assert_eq!(entry.type_id(), id);
+    assert!(entry.callback_mask().has(CallbackMask::CB_UPDATE));
+    assert!(!entry.callback_mask().has(CallbackMask::CB_START));
+    assert!(entry.callback(Callback::Update).is_some());
+    assert!(entry.callback(Callback::Start).is_none());
+    assert!(entry.is_exclusive());
+    assert!(entry.component_type_id().is_none());
+
+    // Drive the thunks end to end: construct, update twice, read, drop.
+    let mut instance = (entry.construct())();
+    // The thunks under test ignore the context; back it with leaked storage so
+    // its raw pointers stay valid for the duration of the test.
+    let world: &'static World = Box::leak(Box::new(World::new()));
+    let seams: &'static ScriptSeams = Box::leak(Box::new(ScriptSeams::default()));
+    let mut cx = ScriptCtx::new(
+        Entity::new(1, 1),
+        0.016,
+        0.02,
+        0.0,
+        WorldAccess::from_shared(world),
+        seams,
+    );
+    (entry.callback(Callback::Update).unwrap())(instance.as_mut(), &mut cx);
+    (entry.callback(Callback::Update).unwrap())(instance.as_mut(), &mut cx);
+    let ticks = instance.downcast_ref::<Mover>().unwrap().ticks;
+    assert_eq!(ticks, 2, "update thunk must mutate the instance");
+    assert!((entry.deserialize())(instance.as_mut(), &[]).is_ok());
+}
+
+#[test]
+fn size_and_align_recorded_correctly() {
+    #[derive(Default, Clone)]
+    struct Bulky {
+        _a: u64,
+        _b: [u8; 5],
+    }
+    let record = ScriptRecord {
+        size: size_of::<Bulky>(),
+        align: align_of::<Bulky>(),
+        construct: crate::export::construct_thunk::<Bulky>,
+        register_column: crate::export::register_column::<Bulky>,
+        deserialize: crate::export::deserialize_thunk::<Bulky>,
+        ..bare_record("test_game::Bulky")
+    };
+    let records = [record];
+
+    let mut registry = NativeScriptRegistry::new();
+    registry.register_records(&records, None).unwrap();
+
+    let entry = registry
+        .get(ScriptTypeId::from_name("test_game::Bulky"))
+        .unwrap();
+    assert_eq!(entry.size(), size_of::<Bulky>());
+    assert_eq!(entry.align(), align_of::<Bulky>());
+    // Sanity: Bulky differs from Mover so this is a real check.
+    assert_ne!(entry.size(), size_of::<Mover>());
+}
+
+// ---- Mask / thunk agreement (both directions) ------------------------------
+
+#[test]
+fn mask_bit_without_thunk_is_rejected() {
+    // Mask declares Update, but the update slot is null.
+    let mut record = bare_record("test_game::Mover");
+    record.callback_mask = CallbackMask::CB_UPDATE;
+    // (update slot left None)
+    let records = [record];
+
+    let mut registry = NativeScriptRegistry::new();
+    let err = registry.register_records(&records, None).unwrap_err();
+    assert_eq!(
+        err,
+        RegistryError::MaskThunkMismatch {
+            script: "test_game::Mover".to_owned(),
+            callback: Callback::Update,
+            mask_declares: true,
+            thunk_present: false,
+        }
+    );
+    assert!(registry.is_empty());
+    let msg = err.to_string();
+    assert!(msg.contains("Update") && msg.contains("empty"), "{msg}");
+}
+
+#[test]
+fn thunk_without_mask_bit_is_rejected() {
+    // The update slot is set, but the mask does not declare Update.
+    let mut record = bare_record("test_game::Mover");
+    record.update = Some(mover_update);
+    record.callback_mask = CallbackMask::NONE.0;
+    let records = [record];
+
+    let mut registry = NativeScriptRegistry::new();
+    let err = registry.register_records(&records, None).unwrap_err();
+    assert_eq!(
+        err,
+        RegistryError::MaskThunkMismatch {
+            script: "test_game::Mover".to_owned(),
+            callback: Callback::Update,
+            mask_declares: false,
+            thunk_present: true,
+        }
+    );
+    let msg = err.to_string();
+    assert!(msg.contains("provides a Update thunk"), "{msg}");
+}
+
+#[test]
+fn zero_callback_script_registers() {
+    let records = [bare_record("test_game::Holder")];
+    let mut registry = NativeScriptRegistry::new();
+    registry.register_records(&records, None).unwrap();
+    let entry = registry
+        .get(ScriptTypeId::from_name("test_game::Holder"))
+        .unwrap();
+    assert_eq!(entry.callback_mask(), CallbackMask::NONE);
+    for cb in Callback::ALL {
+        assert!(entry.callback(cb).is_none());
+    }
+}
+
+// ---- Duplicate detection (names both claimants) ----------------------------
+
+#[test]
+fn duplicate_in_one_manifest_names_both() {
+    let records = [
+        mover_record("test_game::Mover"),
+        mover_record("test_game::Mover"),
+    ];
+    let mut registry = NativeScriptRegistry::new();
+    let err = registry.register_records(&records, None).unwrap_err();
+    let id = ScriptTypeId::from_name("test_game::Mover");
+    assert_eq!(
+        err,
+        RegistryError::DuplicateScript {
+            id,
+            first: "test_game::Mover".to_owned(),
+            second: "test_game::Mover".to_owned(),
+        }
+    );
+    // All-or-nothing: the first record must not have been registered either.
+    assert!(registry.is_empty());
+    let msg = err.to_string();
+    assert!(
+        msg.contains("test_game::Mover") && msg.contains(&id.value().to_string()),
+        "{msg}"
+    );
+}
+
+#[test]
+fn duplicate_across_manifests_names_the_prior_claimant() {
+    let first = [mover_record("test_game::Mover")];
+    let mut registry = NativeScriptRegistry::new();
+    registry.register_records(&first, None).unwrap();
+
+    let second = [mover_record("test_game::Mover")];
+    let err = registry.register_records(&second, None).unwrap_err();
+    match err {
+        RegistryError::DuplicateScript { first, second, .. } => {
+            assert_eq!(first, "test_game::Mover");
+            assert_eq!(second, "test_game::Mover");
+        }
+        other => panic!("expected DuplicateScript, got {other:?}"),
+    }
+    // The originally-registered script survives the failed second attempt.
+    assert_eq!(registry.len(), 1);
+}
+
+// ---- Foreign (cross-language) collision seam -------------------------------
+
+#[test]
+fn foreign_collision_names_both_languages() {
+    let records = [mover_record("test_game::Mover")];
+    let rust_id = ScriptTypeId::from_name("test_game::Mover");
+
+    // Simulate the managed store already owning this id under a C# name.
+    let mut foreign = ForeignClaimTable::new();
+    foreign.insert(
+        rust_id,
+        ForeignClaim {
+            name: "TestGame.Mover".to_owned(),
+            language: "C#",
+        },
+    );
+
+    let mut registry = NativeScriptRegistry::new();
+    let err = registry
+        .register_records(&records, Some(&foreign))
+        .unwrap_err();
+    assert_eq!(
+        err,
+        RegistryError::ForeignCollision {
+            id: rust_id,
+            rust_name: "test_game::Mover".to_owned(),
+            foreign_name: "TestGame.Mover".to_owned(),
+            foreign_language: "C#",
+        }
+    );
+    assert!(registry.is_empty());
+    let msg = err.to_string();
+    assert!(
+        msg.contains("test_game::Mover") && msg.contains("TestGame.Mover") && msg.contains("C#"),
+        "{msg}"
+    );
+}
+
+#[test]
+fn foreign_check_allows_unrelated_ids() {
+    let records = [mover_record("test_game::Mover")];
+
+    let mut foreign = ForeignClaimTable::new();
+    foreign.claim_csharp("SomeOther.Script"); // unrelated id
+    assert_eq!(foreign.len(), 1);
+
+    let mut registry = NativeScriptRegistry::new();
+    registry
+        .register_records(&records, Some(&foreign))
+        .expect("no collision");
+    assert_eq!(registry.len(), 1);
+}
+
+#[test]
+fn foreign_seam_accepts_a_closure() {
+    let records = [mover_record("test_game::Mover")];
+    let rust_id = ScriptTypeId::from_name("test_game::Mover");
+
+    // The seam is any Fn(ScriptTypeId) -> Option<ForeignClaim>.
+    let seam = move |id: ScriptTypeId| {
+        (id == rust_id).then(|| ForeignClaim {
+            name: "TestGame.Mover".to_owned(),
+            language: "C#",
+        })
+    };
+
+    let mut registry = NativeScriptRegistry::new();
+    let err = registry
+        .register_records(&records, Some(&seam))
+        .unwrap_err();
+    assert!(matches!(err, RegistryError::ForeignCollision { .. }));
+}
+
+// ---- Name validation -------------------------------------------------------
+
+#[test]
+fn invalid_name_is_rejected() {
+    // "Player" has no crate segment, so it is not `<crate>::<TypeIdent>`.
+    let records = [mover_record("Player")];
+    let mut registry = NativeScriptRegistry::new();
+    let err = registry.register_records(&records, None).unwrap_err();
+    assert_eq!(
+        err,
+        RegistryError::InvalidName {
+            raw: "Player".to_owned(),
+            source: ScriptNameError::MissingCrate,
+        }
+    );
+}
+
+#[test]
+fn an_empty_record_slice_registers_nothing() {
+    let mut registry = NativeScriptRegistry::new();
+    registry.register_records(&[], None).unwrap();
+    assert!(registry.is_empty());
+}
+
+// ---- Declared-access lists -------------------------------------------------
+
+#[test]
+fn access_lists_default_empty() {
+    let records = [mover_record("test_game::Mover")];
+    let mut registry = NativeScriptRegistry::new();
+    registry.register_records(&records, None).unwrap();
+    let entry = registry
+        .get(ScriptTypeId::from_name("test_game::Mover"))
+        .unwrap();
+    assert!(entry.component_reads().is_empty());
+    assert!(entry.component_writes().is_empty());
+    assert!(entry.resource_reads().is_empty());
+    assert!(entry.resource_writes().is_empty());
+    assert!(entry.is_exclusive());
+}
+
+#[test]
+fn populated_access_lists_are_read() {
+    const READS: AccessList = &["Transform3D", "Velocity"];
+    const RES_WRITES: AccessList = &["PhysicsWorld"];
+
+    let mut record = mover_record("test_game::Mover");
+    record.component_reads = READS;
+    record.resource_writes = RES_WRITES;
+    let records = [record];
+
+    let mut registry = NativeScriptRegistry::new();
+    registry.register_records(&records, None).unwrap();
+    let entry = registry
+        .get(ScriptTypeId::from_name("test_game::Mover"))
+        .unwrap();
+    assert_eq!(entry.component_reads(), ["Transform3D", "Velocity"]);
+    assert_eq!(entry.component_writes(), &[] as &[String]);
+    assert_eq!(entry.resource_reads(), &[] as &[String]);
+    assert_eq!(entry.resource_writes(), ["PhysicsWorld"]);
+    assert!(!entry.is_exclusive());
+}
+
+// ---- All-or-nothing on a bad later record ----------------------------------
+
+#[test]
+fn bad_second_record_registers_nothing() {
+    let records = [
+        mover_record("test_game::Good"),
+        mover_record("BadName"), // invalid: one segment
+    ];
+    let mut registry = NativeScriptRegistry::new();
+    let err = registry.register_records(&records, None).unwrap_err();
+    assert!(matches!(err, RegistryError::InvalidName { .. }));
+    // The good first record must not have leaked into the registry.
+    assert!(registry.is_empty());
+}
+
+// ---- Drop thunk actually runs the destructor -------------------------------

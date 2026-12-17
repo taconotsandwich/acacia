@@ -88,7 +88,7 @@ Package: `acacia-core`, `acacia-input`, `acacia-window`. Zone: runtime.
 - Must not depend on `acacia-input`, `acacia-window` or `acacia-winit`,
   which depend on it.
 - Dependents: `acacia-input`, `acacia-window`, `acacia-winit`;
-  `acacia-script-rs` and `acacia-editor-rs` for `Key`.
+  `acacia-script-host` and `acacia-editor-rs` for `Key`.
 
 ## Features
 

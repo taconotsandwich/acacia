@@ -1,7 +1,7 @@
 use acacia_editor::session::EditorSession;
 use acacia_editor_play::{PlayModeBackend, PlayViewport};
 use acacia_editor_protocol::routes::api;
-use acacia_script_rs::ScriptCtx;
+use acacia_script_host::ctx::ScriptCtx;
 use acacia_test::{
     ProjectTestWorker, TestFailure, TestHost, TestOptions, TestPresentation, TestSessionRequest, TestSessionResponse,
     acacia_test,

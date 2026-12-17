@@ -4,7 +4,7 @@ use std::{
     path::Path,
 };
 
-use acacia_script_rs::NodeRef;
+use acacia_script_host::reference::NodeRef;
 use acacia_test::{
     TestCommand, TestDescriptor, TestDescriptorError, TestFailure, TestLanguage, TestProgress, TestStatus,
 };

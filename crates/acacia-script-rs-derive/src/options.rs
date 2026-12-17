@@ -29,13 +29,13 @@ fn expand_inner(attr: TokenStream, item: TokenStream) -> syn::Result<TokenStream
         #parsed
 
         const _: () = {
-            impl ::acacia_script_rs::OptionsType for #ident {}
+            impl ::acacia_script_rs::__private::OptionsType for #ident {}
 
             #[::acacia_script_rs::__private::linkme::distributed_slice(
                 ::acacia_script_rs::__private::OPTIONS_SCHEMA_BUILDERS
             )]
             #[linkme(crate = ::acacia_script_rs::__private::linkme)]
-            static __ACACIA_OPTIONS_SCHEMA: fn() -> ::acacia_script_rs::PersistenceTypeSchema =
+            static __ACACIA_OPTIONS_SCHEMA: fn() -> ::acacia_script_rs::__private::PersistenceTypeSchema =
                 ::acacia_script_rs::__private::build_options_schema::<#ident>;
         };
     })

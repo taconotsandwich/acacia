@@ -394,7 +394,7 @@ impl RuntimePlayBackend {
     /// error then surfaces from `load_native_play_plugins` during the load itself.
     fn project_has_native_scripts(project_root: &Path) -> bool {
         #[cfg(feature = "native-play")]
-        if acacia_script_rs::NativeScriptRegistry::has_linked_records()
+        if acacia_script_host::registry::NativeScriptRegistry::has_linked_records()
             && Self::project_selects_rust_scripts(project_root)
         {
             return true;

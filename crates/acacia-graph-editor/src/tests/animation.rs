@@ -1,6 +1,6 @@
 use acacia_editor_rs::EditorPluginSession;
 use acacia_graph::GraphSchema;
-use acacia_script_rs::editor::{EDITOR_DECLARATIONS, EditorDeclarationKind, EditorGraphSchema};
+use acacia_script_host::{editor::EDITOR_DECLARATIONS, editor::EditorDeclarationKind, editor::EditorGraphSchema};
 
 #[test]
 fn the_package_editor_declares_the_animation_graph_domain() {

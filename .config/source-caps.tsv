@@ -607,6 +607,10 @@ crates/acacia-script-fields/src/reference_table/table_tail.rs	-	2
 crates/acacia-script-fields/src/tests/field_map/authored_normalization/mod.rs	-	1
 crates/acacia-script-fields/src/tests/field_map/parsing.rs	-	5
 crates/acacia-script-fields/src/tests/reference_table/lifecycle.rs	-	1
+crates/acacia-script-host/src/ctx/mod.rs	-	1
+crates/acacia-script-host/src/fields.rs	-	4
+crates/acacia-script-host/src/tests/ctx/callback_context.rs	-	2
+crates/acacia-script-host/src/tests/runners/activity.rs	-	2
 crates/acacia-script-manifest/src/tests/editor_collisions.rs	-	4
 crates/acacia-script-rs-derive/src/agentic.rs	-	6
 crates/acacia-script-rs-derive/src/editor.rs	-	3
@@ -615,10 +619,6 @@ crates/acacia-script-rs-derive/src/editor_runtime.rs	-	5
 crates/acacia-script-rs-derive/src/editor_types.rs	-	2
 crates/acacia-script-rs-derive/src/editor_window_state.rs	-	1
 crates/acacia-script-rs-derive/src/editor_windows.rs	-	3
-crates/acacia-script-rs/src/ctx/mod.rs	-	1
-crates/acacia-script-rs/src/fields.rs	-	4
-crates/acacia-script-rs/src/tests/ctx/callback_context.rs	-	2
-crates/acacia-script-rs/src/tests/runners/activity.rs	-	2
 crates/acacia-scripting-build/src/tests/dotnet_sdk/mod.rs	-	3
 crates/acacia-scripting-build/tests/integration/nativeaot_engine.rs	-	3
 crates/acacia-scripting-core/src/managed_dispatch/control.rs	-	1

@@ -97,7 +97,7 @@ an app that recorded a `StartupError` and returns the error.
 - The core tier (`acacia-app`, `acacia-ecs`, `acacia-ffi-abi`,
   `acacia-node`, `acacia-loader`, ...); per package feature, the crates
   whose plugins and `-ffi` exports it adds (and `acacia-video-vulkan` on Linux);
-  `acacia-script-cs`, `acacia-script-rs`, `acacia-dylib`; `acacia-window`
+  `acacia-script-cs`, `acacia-script-host`, `acacia-dylib`; `acacia-window`
   and `acacia-winit` under `internal-window`.
 - Dependents: `acacia-runtime-cdylib`, `acacia-play-child`, `acacia-test-host`,
   `acacia-editor-runtime`, `acacia-editor-host`, `acacia-editor-app` and

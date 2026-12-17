@@ -61,7 +61,7 @@ world.
 - `acacia-ecs` (resources, phases, schedule keys); `acacia-app` with
   `host-time`.
 - Dependents: `acacia-scripting-core`, `acacia-scripting-ffi`,
-  `acacia-script-rs`, `acacia-script-cs`, `acacia-runtime`,
+  `acacia-script-host`, `acacia-script-cs`, `acacia-runtime`,
   `acacia-boot`, `acacia-net`, `acacia-tween` and the particle `-ffi`
   crates.
 

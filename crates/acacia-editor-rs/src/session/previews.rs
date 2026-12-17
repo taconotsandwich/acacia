@@ -40,8 +40,8 @@ pub struct AssetPreviewFactory {
     pub create: fn() -> Box<dyn AssetPreviewProvider>,
 }
 
-#[acacia_script_rs::__private::linkme::distributed_slice]
-#[linkme(crate = acacia_script_rs::__private::linkme)]
+#[acacia_script_host::export::linkme::distributed_slice]
+#[linkme(crate = acacia_script_host::export::linkme)]
 #[doc(hidden)]
 pub static EDITOR_ASSET_PREVIEW_FACTORIES: [AssetPreviewFactory] = [..];
 

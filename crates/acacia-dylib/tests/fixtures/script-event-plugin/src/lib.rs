@@ -46,7 +46,7 @@ use std::sync::atomic::{AtomicU32, AtomicUsize, Ordering};
 use acacia_dylib::export_plugin;
 use acacia_physics3d::events::{CollisionEvent3D, ContactPoint3D, JointBrokenEvent3D, TriggerEvent3D};
 use acacia_physics3d::Rigidbody3D;
-use acacia_script_rs::{script, ScriptCtx, Update};
+use acacia_script_rs::script::{script, ScriptCtx, Update};
 
 /// "Nothing observed": no valid entity index, kind code or `f32` bit pattern
 /// this fixture ever stores collides with it.

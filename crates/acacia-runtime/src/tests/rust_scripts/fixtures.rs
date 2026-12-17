@@ -20,7 +20,7 @@ use std::sync::{Mutex, MutexGuard};
 use acacia_physics3d::Rigidbody3D;
 #[cfg(feature = "acacia-physics3d")]
 use acacia_physics3d::events::CollisionEvent3D;
-use acacia_script_rs::{NodeRef, OnDestroy, ScriptCtx, TimeResource, Update, data, script};
+use acacia_script_rs::script::{NodeRef, OnDestroy, ScriptCtx, TimeResource, Update, data, script};
 
 /// The fixture identities, as the derives spell them: `<crate>::<Type>`.
 pub(super) const TICKER: &str = "acacia_runtime::Ticker";

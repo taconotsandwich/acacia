@@ -1,5 +1,5 @@
 use acacia_audio::{AudioMixerSettings, AudioMixer, AudioOutputMode, AudioState, BusId, Fade, VoiceId};
-use acacia_script_rs::ScriptCtx;
+use acacia_script_rs::script::ScriptCtx;
 use acacia_test::native::{Expect, TestContext};
 use acacia_test::TestFailure;
 use serde_json::json;

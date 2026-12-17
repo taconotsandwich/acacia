@@ -1,5 +1,5 @@
 use super::*;
-use acacia_script_rs::ScriptCtx;
+use acacia_script_host::ctx::ScriptCtx;
 use acacia_test::{
     acacia_test,
     native::{ScriptTest, TestContext, TestStep},

@@ -324,7 +324,7 @@ fn native_script_menu_path_lowers_to_category_and_name() {
 /// The Rust twin of the C# script in the engine's
 /// `GroupAndFilePath_ReachTheDescriptor` generator test. Both must give the
 /// descriptor fields the shared fixture spells.
-#[acacia_script_rs::script(icon = acacia_script_rs::EditorIcons::CAMERA)]
+#[acacia_script_rs::script::script(icon = acacia_script_rs::script::EditorIcons::CAMERA)]
 #[derive(Default, Clone)]
 struct Fighter {
     #[field(
@@ -347,14 +347,14 @@ struct Fighter {
 
 #[test]
 fn rust_field_attributes_match_csharp_descriptor() {
-    let document = acacia_script_rs::render_manifest_from_registry().unwrap();
+    let document = acacia_script_host::manifest_json::render_manifest_from_registry().unwrap();
     let fighter = document
         .scripts
         .into_iter()
         .find(|script| script.name.ends_with("::Fighter"))
         .expect("the Fighter script is linked into this test");
     let descriptor = behavior_descriptor(fighter).unwrap();
-    assert_eq!(descriptor["icon"], acacia_script_rs::EditorIcons::CAMERA);
+    assert_eq!(descriptor["icon"], acacia_script_rs::script::EditorIcons::CAMERA);
     let fixture: serde_json::Value = serde_json::from_str(include_str!(
         "../../../../dotnet/Acacia/Engine/Tests/Fixtures/field_attribute_parity.json"
     ))
@@ -384,7 +384,7 @@ fn rust_field_attributes_match_csharp_descriptor() {
 
 /// A field attribute of this crate's own, the Rust twin of a C#
 /// `InspectorAttribute` subclass.
-#[acacia_script_rs::inspector_attribute]
+#[acacia_script_rs::script::inspector_attribute]
 #[derive(Default)]
 struct RangeSlider {
     max: f32,
@@ -394,10 +394,10 @@ struct RangeSlider {
     notches: i32,
 }
 
-#[acacia_script_rs::inspector_attribute]
+#[acacia_script_rs::script::inspector_attribute]
 struct Wide;
 
-#[acacia_script_rs::script]
+#[acacia_script_rs::script::script]
 #[derive(Default, Clone)]
 struct Turret {
     #[field(
@@ -415,7 +415,7 @@ struct Turret {
 /// when it gives none.
 #[test]
 fn rust_inspector_attributes_reach_the_field_descriptor() {
-    let document = acacia_script_rs::render_manifest_from_registry().unwrap();
+    let document = acacia_script_host::manifest_json::render_manifest_from_registry().unwrap();
     let turret = document
         .scripts
         .into_iter()

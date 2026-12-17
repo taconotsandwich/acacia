@@ -3876,10 +3876,16 @@ acacia-render3d	Acacia.Engine	variant	GlobalIllumination	ProbeVolumes	unit	scrip
 acacia-render3d	Acacia.Engine	variant	SkyEnvironmentUpdate	EveryFrame	unit	script
 acacia-render3d	Acacia.Engine	variant	SkyEnvironmentUpdate	OnChange	unit	script
 acacia-script-rs	Acacia.Editor	attribute		agentic_tool	proc_macro_attribute	script
+acacia-script-rs	Acacia.Editor	attribute		asset_postprocessor	proc_macro_attribute	script
+acacia-script-rs	Acacia.Editor	attribute		asset_preview_provider	proc_macro_attribute	script
+acacia-script-rs	Acacia.Editor	attribute		build_processor	proc_macro_attribute	script
+acacia-script-rs	Acacia.Editor	attribute		component_editor	proc_macro_attribute	script
 acacia-script-rs	Acacia.Editor	attribute		custom_field_drawer	proc_macro_attribute	script
 acacia-script-rs	Acacia.Editor	attribute		draw_gizmo	proc_macro_attribute	script
 acacia-script-rs	Acacia.Editor	attribute		editor_tool	proc_macro_attribute	script
 acacia-script-rs	Acacia.Editor	attribute		editor_window	proc_macro_attribute	script
+acacia-script-rs	Acacia.Editor	attribute		field_drawer	proc_macro_attribute	script
+acacia-script-rs	Acacia.Editor	attribute		graph_schema	proc_macro_attribute	script
 acacia-script-rs	Acacia.Editor	attribute		menu_item	proc_macro_attribute	script
 acacia-script-rs	Acacia.Editor	attribute		on_code_deinitializing	proc_macro_attribute	script
 acacia-script-rs	Acacia.Editor	attribute		on_code_initializing	proc_macro_attribute	script
@@ -3889,11 +3895,62 @@ acacia-script-rs	Acacia.Editor	attribute		on_entering_edit_mode	proc_macro_attri
 acacia-script-rs	Acacia.Editor	attribute		on_exiting_edit_mode	proc_macro_attribute	script
 acacia-script-rs	Acacia.Editor	attribute		on_exiting_play_mode	proc_macro_attribute	script
 acacia-script-rs	Acacia.Editor	attribute		overlay	proc_macro_attribute	script
+acacia-script-rs	Acacia.Editor	attribute		schemars	derive_helper	script
+acacia-script-rs	Acacia.Editor	attribute		serde	derive_helper	script
 acacia-script-rs	Acacia.Editor	attribute		settings_page	proc_macro_attribute	script
 acacia-script-rs	Acacia.Editor	attribute		shortcut	proc_macro_attribute	script
+acacia-script-rs	Acacia.Engine	attribute		data	proc_macro_attribute	script
+acacia-script-rs	Acacia.Engine	attribute		inspector_attribute	proc_macro_attribute	script
 acacia-script-rs	Acacia.Engine	attribute		options	proc_macro_attribute	script
+acacia-script-rs	Acacia.Engine	attribute		script	proc_macro_attribute	script
+acacia-script-rs	Acacia.Engine	attribute		script_methods	proc_macro_attribute	script
+acacia-script-rs	Acacia.Engine	attribute		serializable	proc_macro_attribute	script
+acacia-script-rs	Acacia.Engine	const	EditorIcons	ADJUSTMENTS_HORIZONTAL		script
+acacia-script-rs	Acacia.Engine	const	EditorIcons	ALL		script
+acacia-script-rs	Acacia.Engine	const	EditorIcons	ARROWS_POINTING_OUT		script
+acacia-script-rs	Acacia.Engine	const	EditorIcons	BARS_ARROW_DOWN		script
+acacia-script-rs	Acacia.Engine	const	EditorIcons	CAMERA		script
+acacia-script-rs	Acacia.Engine	const	EditorIcons	CIRCLE_STACK		script
+acacia-script-rs	Acacia.Engine	const	EditorIcons	CUBE		script
+acacia-script-rs	Acacia.Engine	const	EditorIcons	DOCUMENT		script
+acacia-script-rs	Acacia.Engine	const	EditorIcons	DOCUMENT_TEXT		script
+acacia-script-rs	Acacia.Engine	const	EditorIcons	FILM		script
+acacia-script-rs	Acacia.Engine	const	EditorIcons	FLAG		script
+acacia-script-rs	Acacia.Engine	const	EditorIcons	IDENTIFICATION		script
+acacia-script-rs	Acacia.Engine	const	EditorIcons	LIGHT_BULB		script
+acacia-script-rs	Acacia.Engine	const	EditorIcons	LINK		script
+acacia-script-rs	Acacia.Engine	const	EditorIcons	MAP		script
+acacia-script-rs	Acacia.Engine	const	EditorIcons	MAP_PIN		script
+acacia-script-rs	Acacia.Engine	const	EditorIcons	MOON		script
+acacia-script-rs	Acacia.Engine	const	EditorIcons	MUSICAL_NOTE		script
+acacia-script-rs	Acacia.Engine	const	EditorIcons	NO_SYMBOL		script
+acacia-script-rs	Acacia.Engine	const	EditorIcons	PENCIL_SQUARE		script
+acacia-script-rs	Acacia.Engine	const	EditorIcons	PHOTO		script
+acacia-script-rs	Acacia.Engine	const	EditorIcons	RECTANGLE_GROUP		script
+acacia-script-rs	Acacia.Engine	const	EditorIcons	SCRIPT		script
+acacia-script-rs	Acacia.Engine	const	EditorIcons	SHARE		script
+acacia-script-rs	Acacia.Engine	const	EditorIcons	SHIELD_CHECK		script
+acacia-script-rs	Acacia.Engine	const	EditorIcons	SIGNAL		script
+acacia-script-rs	Acacia.Engine	const	EditorIcons	SPARKLES		script
+acacia-script-rs	Acacia.Engine	const	EditorIcons	SPEAKER_WAVE		script
+acacia-script-rs	Acacia.Engine	const	EditorIcons	SQUARES_2X2		script
+acacia-script-rs	Acacia.Engine	const	EditorIcons	SQUARE_2_STACK		script
+acacia-script-rs	Acacia.Engine	const	EditorIcons	SUN		script
+acacia-script-rs	Acacia.Engine	const	EditorIcons	SWATCH		script
+acacia-script-rs	Acacia.Engine	const	EditorIcons	TAG		script
 acacia-script-rs	Acacia.Engine	const	InspectorAttribute	NAME		script
 acacia-script-rs	Acacia.Engine	const	NodePath	THIS		script
+acacia-script-rs	Acacia.Engine	const	NodeRef	UNSET		script
+acacia-script-rs	Acacia.Engine	data_enum	BehaviorStep			script
+acacia-script-rs	Acacia.Engine	field	BehaviorInput	instantiated		script
+acacia-script-rs	Acacia.Engine	field	TimeResource	delta_time		script
+acacia-script-rs	Acacia.Engine	field	TimeResource	elapsed		script
+acacia-script-rs	Acacia.Engine	field	TimeResource	fixed_delta_time		script
+acacia-script-rs	Acacia.Engine	field	TimeResource	fixed_elapsed		script
+acacia-script-rs	Acacia.Engine	field	TimeResource	fixed_tick_count		script
+acacia-script-rs	Acacia.Engine	field	TimeResource	frame_count		script
+acacia-script-rs	Acacia.Engine	field	TimeResource	unscaled_delta_time		script
+acacia-script-rs	Acacia.Engine	field	TimeResource	unscaled_elapsed		script
 acacia-script-rs	Acacia.Engine	method	AssetHandle	asset	self|fallible	script
 acacia-script-rs	Acacia.Engine	method	AssetHandle	asset_ref	self	script
 acacia-script-rs	Acacia.Engine	method	AssetHandle	bytes	self|fallible	script
@@ -3906,11 +3963,22 @@ acacia-script-rs	Acacia.Engine	method	AssetHandle	ready	self	script
 acacia-script-rs	Acacia.Engine	method	AssetHandle	state	self	script
 acacia-script-rs	Acacia.Engine	method	AssetHandle	text	self|fallible	script
 acacia-script-rs	Acacia.Engine	method	Awake	awake	trait	script
+acacia-script-rs	Acacia.Engine	method	Behavior	resume	trait	script
+acacia-script-rs	Acacia.Engine	method	BehaviorStep	during	assoc	script
+acacia-script-rs	Acacia.Engine	method	BehaviorStep	end_of_frame	assoc	script
+acacia-script-rs	Acacia.Engine	method	BehaviorStep	next_fixed_update	assoc	script
+acacia-script-rs	Acacia.Engine	method	BehaviorStep	next_frame	assoc	script
+acacia-script-rs	Acacia.Engine	method	BehaviorStep	seconds	assoc	script
+acacia-script-rs	Acacia.Engine	method	BehaviorStep	until	assoc	script
+acacia-script-rs	Acacia.Engine	method	EditorIcons	name	assoc|fallible	script
 acacia-script-rs	Acacia.Engine	method	FixedUpdate	fixed_update	trait	script
 acacia-script-rs	Acacia.Engine	method	LateUpdate	late_update	trait	script
 acacia-script-rs	Acacia.Engine	method	NodePath	is_self	self	script
 acacia-script-rs	Acacia.Engine	method	NodePath	new	assoc|fallible	script
 acacia-script-rs	Acacia.Engine	method	NodePath	value	self	script
+acacia-script-rs	Acacia.Engine	method	NodeRef	from_uuid	assoc	script
+acacia-script-rs	Acacia.Engine	method	NodeRef	is_unset	self	script
+acacia-script-rs	Acacia.Engine	method	NodeRef	value	self	script
 acacia-script-rs	Acacia.Engine	method	OnApplicationFocusGained	on_application_focus_gained	trait	script
 acacia-script-rs	Acacia.Engine	method	OnApplicationFocusLost	on_application_focus_lost	trait	script
 acacia-script-rs	Acacia.Engine	method	OnApplicationQuit	on_application_quit	trait	script
@@ -3944,21 +4012,72 @@ acacia-script-rs	Acacia.Engine	method	SaveSystem	read_or_default_async	self|fall
 acacia-script-rs	Acacia.Engine	method	SaveSystem	register	self|fallible	script
 acacia-script-rs	Acacia.Engine	method	SaveSystem	write	self|fallible	script
 acacia-script-rs	Acacia.Engine	method	SaveSystem	write_async	self|fallible	script
+acacia-script-rs	Acacia.Engine	method	ScriptCtx	asset_path	self|fallible	script
+acacia-script-rs	Acacia.Engine	method	ScriptCtx	asset_type_name	self|fallible	script
+acacia-script-rs	Acacia.Engine	method	ScriptCtx	children	self	script
+acacia-script-rs	Acacia.Engine	method	ScriptCtx	delta_time	self	script
+acacia-script-rs	Acacia.Engine	method	ScriptCtx	destroy	self	script
+acacia-script-rs	Acacia.Engine	method	ScriptCtx	destroy_delayed	self	script
+acacia-script-rs	Acacia.Engine	method	ScriptCtx	elapsed	self	script
+acacia-script-rs	Acacia.Engine	method	ScriptCtx	entity	self	script
+acacia-script-rs	Acacia.Engine	method	ScriptCtx	events	self	script
+acacia-script-rs	Acacia.Engine	method	ScriptCtx	find_node	self|fallible	script
+acacia-script-rs	Acacia.Engine	method	ScriptCtx	fixed_delta_time	self	script
+acacia-script-rs	Acacia.Engine	method	ScriptCtx	get	self|fallible	script
+acacia-script-rs	Acacia.Engine	method	ScriptCtx	get_mut	self|fallible	script
+acacia-script-rs	Acacia.Engine	method	ScriptCtx	get_node	self|fallible	script
+acacia-script-rs	Acacia.Engine	method	ScriptCtx	get_node_on	self|fallible	script
+acacia-script-rs	Acacia.Engine	method	ScriptCtx	get_on	self|fallible	script
+acacia-script-rs	Acacia.Engine	method	ScriptCtx	get_on_mut	self|fallible	script
+acacia-script-rs	Acacia.Engine	method	ScriptCtx	get_world_node	self|fallible	script
+acacia-script-rs	Acacia.Engine	method	ScriptCtx	has	self	script
+acacia-script-rs	Acacia.Engine	method	ScriptCtx	instantiate	self|fallible	script
+acacia-script-rs	Acacia.Engine	method	ScriptCtx	is_alive	self	script
+acacia-script-rs	Acacia.Engine	method	ScriptCtx	is_script_enabled	self	script
+acacia-script-rs	Acacia.Engine	method	ScriptCtx	load_asset	self|fallible	script
+acacia-script-rs	Acacia.Engine	method	ScriptCtx	load_asset_by_id	self|fallible	script
+acacia-script-rs	Acacia.Engine	method	ScriptCtx	load_data	self|fallible	script
+acacia-script-rs	Acacia.Engine	method	ScriptCtx	new	assoc	script
+acacia-script-rs	Acacia.Engine	method	ScriptCtx	new_declared	assoc	script
+acacia-script-rs	Acacia.Engine	method	ScriptCtx	options	self	script
+acacia-script-rs	Acacia.Engine	method	ScriptCtx	parent	self|fallible	script
+acacia-script-rs	Acacia.Engine	method	ScriptCtx	persistence_registry	self	script
+acacia-script-rs	Acacia.Engine	method	ScriptCtx	resolve_node	self|fallible	script
+acacia-script-rs	Acacia.Engine	method	ScriptCtx	resource	self|fallible	script
+acacia-script-rs	Acacia.Engine	method	ScriptCtx	resource_mut	self|fallible	script
+acacia-script-rs	Acacia.Engine	method	ScriptCtx	save_system	self	script
+acacia-script-rs	Acacia.Engine	method	ScriptCtx	set_component_enabled	self	script
+acacia-script-rs	Acacia.Engine	method	ScriptCtx	set_enabled	self	script
+acacia-script-rs	Acacia.Engine	method	ScriptCtx	set_parent	self	script
+acacia-script-rs	Acacia.Engine	method	ScriptCtx	set_script_enabled	self	script
+acacia-script-rs	Acacia.Engine	method	ScriptCtx	spawn_node	self|fallible	script
+acacia-script-rs	Acacia.Engine	method	ScriptCtx	start_behavior	self	script
+acacia-script-rs	Acacia.Engine	method	ScriptCtx	ui_presentation	self	script
+acacia-script-rs	Acacia.Engine	method	ScriptCtx	unscaled_delta_time	self	script
+acacia-script-rs	Acacia.Engine	method	ScriptCtx	unscaled_elapsed	self	script
+acacia-script-rs	Acacia.Engine	method	ScriptCtx	with_unscaled_timing	self	script
 acacia-script-rs	Acacia.Engine	method	Start	start	trait	script
 acacia-script-rs	Acacia.Engine	method	UIListener	method	assoc	script
 acacia-script-rs	Acacia.Engine	method	UIPresentation	add_event_listener	self|fallible	script
 acacia-script-rs	Acacia.Engine	method	UIPresentation	remove_event_listener	self	script
 acacia-script-rs	Acacia.Engine	method	Update	update	trait	script
 acacia-script-rs	Acacia.Engine	struct	AssetHandle			script
+acacia-script-rs	Acacia.Engine	struct	BehaviorInput		pub_fields=instantiated	script
+acacia-script-rs	Acacia.Engine	struct	EditorIcons			script
 acacia-script-rs	Acacia.Engine	struct	EventStream			script
+acacia-script-rs	Acacia.Engine	struct	NodeAsset			script
 acacia-script-rs	Acacia.Engine	struct	NodePath			script
+acacia-script-rs	Acacia.Engine	struct	NodeRef			script
 acacia-script-rs	Acacia.Engine	struct	Options			script
 acacia-script-rs	Acacia.Engine	struct	Profiler			script
 acacia-script-rs	Acacia.Engine	struct	ProfilerScope			script
 acacia-script-rs	Acacia.Engine	struct	SaveSystem			script
+acacia-script-rs	Acacia.Engine	struct	ScriptCtx			script
+acacia-script-rs	Acacia.Engine	struct	TimeResource		pub_fields=elapsed,delta_time,unscaled_elapsed,unscaled_delta_time,fixed_delta_time,frame_count,fixed_tick_count,fixed_elapsed	script
 acacia-script-rs	Acacia.Engine	struct	UIListener			script
 acacia-script-rs	Acacia.Engine	struct	UIPresentation			script
 acacia-script-rs	Acacia.Engine	trait	Awake			script
+acacia-script-rs	Acacia.Engine	trait	Behavior			script
 acacia-script-rs	Acacia.Engine	trait	FixedUpdate			script
 acacia-script-rs	Acacia.Engine	trait	InspectorAttribute			script
 acacia-script-rs	Acacia.Engine	trait	LateUpdate			script
@@ -3970,6 +4089,10 @@ acacia-script-rs	Acacia.Engine	trait	OnDisable			script
 acacia-script-rs	Acacia.Engine	trait	OnEnable			script
 acacia-script-rs	Acacia.Engine	trait	Start			script
 acacia-script-rs	Acacia.Engine	trait	Update			script
+acacia-script-rs	Acacia.Engine	variant	BehaviorStep	Complete	unit	script
+acacia-script-rs	Acacia.Engine	variant	BehaviorStep	Continue	unit	script
+acacia-script-rs	Acacia.Engine	variant	BehaviorStep	Instantiate	data	script
+acacia-script-rs	Acacia.Engine	variant	BehaviorStep	Wait	data	script
 acacia-terrain	Acacia.Engine	const	TerrainData	MAX_LAYERS		script
 acacia-terrain	Acacia.Engine	enum	ShapeCornerKind			script
 acacia-terrain	Acacia.Engine	enum	ShapeTangentMode			script

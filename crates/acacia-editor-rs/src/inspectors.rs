@@ -313,12 +313,12 @@ pub enum InspectorFactoryKind {
 }
 #[doc(hidden)]
 pub struct InspectorFactory {
-    pub declaration: &'static acacia_script_rs::editor::EditorDeclaration,
+    pub declaration: &'static acacia_script_host::editor::EditorDeclaration,
     pub create: InspectorFactoryKind,
     pub supports_multi_edit: fn() -> bool,
 }
-#[acacia_script_rs::__private::linkme::distributed_slice]
-#[linkme(crate = acacia_script_rs::__private::linkme)]
+#[acacia_script_host::export::linkme::distributed_slice]
+#[linkme(crate = acacia_script_host::export::linkme)]
 #[doc(hidden)]
 pub static EDITOR_INSPECTOR_FACTORIES: [InspectorFactory] = [..];
 
@@ -335,15 +335,15 @@ pub(crate) fn apply_multi_edit_declarations(
     {
         let supports = crate::session::catch_callback(factory.supports_multi_edit)?;
         match factory.declaration.kind {
-            acacia_script_rs::editor::EditorDeclarationKind::ComponentEditor(component) => {
+            acacia_script_host::editor::EditorDeclarationKind::ComponentEditor(component) => {
                 for entry in &mut document.component_editors {
                     if entry.component_type == component.component_type && entry.editor_type == component.editor_type {
                         entry.supports_multi_edit = supports;
                     }
                 }
             }
-            acacia_script_rs::editor::EditorDeclarationKind::FieldDrawer(drawer) => {
-                let key = acacia_script_rs::inspector_attribute_key(drawer.attribute);
+            acacia_script_host::editor::EditorDeclarationKind::FieldDrawer(drawer) => {
+                let key = acacia_script_host::inspector_keys::inspector_attribute_key(drawer.attribute);
                 for entry in &mut document.field_drawers {
                     if entry.attribute == key && entry.drawer_type == drawer.drawer_type {
                         entry.supports_multi_edit = supports;
