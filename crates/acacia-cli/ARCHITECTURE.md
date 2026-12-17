@@ -122,7 +122,7 @@ Package: none. Zone: tooling.
   by step: `import_workflows`, `persistence` via `cli_support`,
   `managed_sdk::rust_inert`, `linux_editor_hierarchy` (virtual KWin Wayland +
   EIS), `android_export`, `ios_export`, `linux_export`, `web_export` via
-  `export_support`, `nostd_export`, `server_images`.
+  `export_support` (it also calls the web entry from the booted page with a blank, a missing and a non-canvas canvas id, and boots a bundle with a corrupt startup world, judging the errors the page reads), `nostd_export`, `server_images`.
 - `tests/backend_conformance.rs` and `tests/net_impairment.rs` (Linux
   x86_64, `acacia-rendering`, ignored) launch products through
   `tests/product_harness/`. Its `display.rs` also serves

@@ -141,6 +141,8 @@ fn web_export_matches_contract_and_renders_frame_in_browser() {
     validate_web_asset_manifest(&bundle_dir);
 
     verify_rendered_frame_in_browser(&bundle_dir, &logs_dir);
+    verify_canvas_lookup_failures_in_browser(&bundle_dir, &logs_dir);
+    verify_boot_failure_reaches_the_page(&bundle_dir, &logs_dir);
     cargo_lock.assert_unchanged();
 }
 
@@ -443,6 +445,127 @@ fn verify_rendered_frame_in_browser(bundle_dir: &Path, logs_dir: &Path) {
             "canvas pixel {rgba:?} did not match sample-2d-minimal Camera2D clear rgb(20, 25, 36)"
         );
     }
+}
+
+/// Calls the exported web entry from a booted page with `canvas_id` and
+/// returns the string it rejects with, or null when the entry resolved.
+fn run_web_entry_error(browser: &mut Browser, canvas_id: &str) -> Value {
+    let call = format!(
+        r#"(async () => {{
+            const token = new URL(document.querySelector('script[src^="./main.js"]').src).searchParams.get("v");
+            const runtime = await import(`./pkg/acacia_runtime.js?v=${{token}}`);
+            try {{
+                await runtime.{WEB_ENTRY_EXPORT}({id}, "data/", "scripts/");
+                return null;
+            }} catch (error) {{
+                return String(error);
+            }}
+        }})()"#,
+        id = serde_json::to_string(canvas_id).expect("serialize canvas id"),
+    );
+    browser.evaluate(&call)
+}
+
+fn launch_browser(evidence_dir: &Path) -> Browser {
+    let chrome = chrome_for_testing().expect("pinned Chrome for Testing must be available");
+    Browser::launch(
+        &chrome,
+        Launch {
+            args: &["--enable-unsafe-webgpu"],
+            init_script: Some(BROWSER_INIT_SCRIPT),
+            ignore_certificate_errors: false,
+            evidence: Some(evidence_dir),
+        },
+    )
+}
+
+/// The web entry must reject a blank id, an id that names no element and an id
+/// that names an element that is not a canvas, each with the error the page
+/// can read, before it touches the DOM further.
+fn verify_canvas_lookup_failures_in_browser(bundle_dir: &Path, logs_dir: &Path) {
+    let evidence_dir = logs_dir.join("browser-canvas-lookup");
+    fs::create_dir_all(&evidence_dir).expect("create canvas lookup evidence dir");
+    let server = serve_isolated(bundle_dir);
+    let mut browser = launch_browser(&evidence_dir);
+    browser.navigate(server.url());
+    browser.wait_for(
+        r#"document.getElementById("acacia-canvas")?.dataset.rawHandle !== undefined"#,
+        BROWSER_BOOT_TIMEOUT,
+    );
+    browser.evaluate(
+        r#"(() => {
+            const element = document.createElement("div");
+            element.id = "not-a-canvas";
+            document.body.append(element);
+            return true;
+        })()"#,
+    );
+
+    assert_eq!(
+        run_web_entry_error(&mut browser, "  "),
+        Value::String("canvas id is empty".to_owned())
+    );
+    assert_eq!(
+        run_web_entry_error(&mut browser, ""),
+        Value::String("canvas id is empty".to_owned())
+    );
+    assert_eq!(
+        run_web_entry_error(&mut browser, "missing-canvas"),
+        Value::String("canvas element 'missing-canvas' was not found".to_owned())
+    );
+    assert_eq!(
+        run_web_entry_error(&mut browser, "not-a-canvas"),
+        Value::String("element 'not-a-canvas' is not a canvas".to_owned())
+    );
+}
+
+/// A startup world that cannot be read fails the boot after the app is built.
+/// The failure must reach the page as its error banner, and no frame renders.
+fn verify_boot_failure_reaches_the_page(bundle_dir: &Path, logs_dir: &Path) {
+    let broken_dir = logs_dir.join("broken-bundle");
+    for relative in relative_file_set(bundle_dir) {
+        let destination = broken_dir.join(&relative);
+        fs::create_dir_all(destination.parent().expect("bundle file parent")).expect("create broken bundle dir");
+        fs::copy(bundle_dir.join(&relative), &destination).expect("copy bundle file");
+    }
+    fs::write(broken_dir.join("data/worlds/main.bin"), b"not-a-node-binary").expect("corrupt startup world");
+
+    let evidence_dir = logs_dir.join("browser-boot-failure");
+    fs::create_dir_all(&evidence_dir).expect("create boot failure evidence dir");
+    let server = serve_isolated(&broken_dir);
+    let mut browser = launch_browser(&evidence_dir);
+    browser.navigate(server.url());
+    browser.wait_for(
+        r#"document.getElementById("acacia-error") !== null"#,
+        BROWSER_BOOT_TIMEOUT,
+    );
+
+    let state = browser.evaluate(
+        r#"({
+            banner: document.getElementById("acacia-error").textContent,
+            console: globalThis.__acaciaConsole,
+            submits: globalThis.__acaciaWebGpu.submits
+        })"#,
+    );
+    let banner = state["banner"].as_str().expect("error banner text");
+    assert!(!banner.trim().is_empty(), "boot failure banner is empty: {state}");
+    assert!(
+        !banner.contains("application shutdown also failed"),
+        "boot failure left the app unable to shut down: {banner}"
+    );
+    let console_lines = state["console"].as_array().expect("captured console array");
+    assert!(
+        !console_lines
+            .iter()
+            .filter_map(Value::as_str)
+            .any(|line| line.contains("loaded startup node")),
+        "the corrupt startup world must not load: {state}"
+    );
+    assert_eq!(
+        state["submits"],
+        serde_json::json!(0),
+        "a failed boot rendered a frame: {state}"
+    );
 }
 
 fn compute_web_cache_token(bundle_dir: &Path) -> (String, usize) {
