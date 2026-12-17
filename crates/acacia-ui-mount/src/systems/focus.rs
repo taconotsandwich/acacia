@@ -406,6 +406,9 @@ pub fn push_focus_change(
     };
     let previous_element = related(previous.as_ref());
     let next_element = related(next.as_ref());
+    if stream.is_some() {
+        state.note_focus_arrival(next.as_ref().map(|source| source.element));
+    }
     if let Some(previous) = previous {
         push_ui_event(
             state,
