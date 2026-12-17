@@ -238,7 +238,6 @@ wait-timeout = "=0.2.1"
 thiserror.workspace = true
 
 [dev-dependencies]
-acacia-fs = { path = "../acacia-fs", features = ["test-support"] }
 tempfile.workspace = true
 
 [lints]

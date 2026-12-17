@@ -1,4 +1,3 @@
-use acacia_fs::test_support::write_executable;
 use std::{
     fs,
     path::Path,
@@ -144,8 +143,9 @@ fn fake_tools_run(root: &Path, args: &[&str], plan: &str, baseline_status: i32, 
 fn fake_tools_command(root: &Path, args: &[&str], plan: &str, baseline_status: i32, fake_scope: bool) -> Command {
     let bin = root.join("tools");
     fs::create_dir(&bin).unwrap();
-    write_executable(&bin.join("cargo-mutants"), "#!/bin/sh\nexit 0\n");
-    write_executable(
+    acacia_process_supervisor::write_executable(&bin.join("cargo-mutants"), "#!/bin/sh\nexit 0\n".as_bytes())
+        .expect("write the executable");
+    acacia_process_supervisor::write_executable(
         &bin.join("cargo"),
         r#"#!/bin/sh
 case "$1" in
@@ -218,9 +218,11 @@ if [ -f "$MUTATION_CALLER/outcomes.json" ]; then
     exit 2
 fi
 exit 7
-"#,
-    );
-    write_executable(
+"#
+        .as_bytes(),
+    )
+    .expect("write the executable");
+    acacia_process_supervisor::write_executable(
         &bin.join("just"),
         r#"#!/bin/bash
 printf '%s\n' "$*" >> "$MUTATION_CALLER/just-calls"
@@ -274,10 +276,12 @@ check)
     ;;
 *) exit 90 ;;
 esac
-"#,
-    );
+"#
+        .as_bytes(),
+    )
+    .expect("write the executable");
     if fake_scope {
-        write_executable(
+        acacia_process_supervisor::write_executable(
             &bin.join("systemd-run"),
             r#"#!/bin/sh
 printf '%s\n' "$@" > "$MUTATION_CALLER/scope-args"
@@ -285,8 +289,10 @@ if [ -f "$MUTATION_CALLER/no-scope" ]; then
     echo 'Failed to connect to bus: No medium found' >&2
     exit 1
 fi
-"#,
-        );
+"#
+            .as_bytes(),
+        )
+        .expect("write the executable");
     }
     let real_path = std::env::var_os("PATH").unwrap();
     let mut paths = vec![bin];

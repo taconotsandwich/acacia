@@ -114,37 +114,26 @@ pub(super) fn ensure(
     .map_err(download_error)?;
 
     let name = binary.file_name().expect("managed nextest binary has a file name");
-    let staged = contents.join(name);
+    let extracted = contents.join(name);
     let mut entries = fs::read_dir(&contents).map_err(io_error)?;
     let first = entries.next().transpose().map_err(io_error)?;
     let extra = entries.next().transpose().map_err(io_error)?;
-    if first.is_none_or(|entry| entry.file_name() != name) || extra.is_some() || !staged.is_file() {
+    if first.is_none_or(|entry| entry.file_name() != name) || extra.is_some() || !extracted.is_file() {
         return Err(NextestToolError::UnexpectedArchiveLayout {
             binary: binary.to_path_buf(),
             expected_name: name.to_os_string(),
         });
     }
-    make_executable(&staged).map_err(io_error)?;
-    verify_binary(&staged, "downloaded cargo-nextest", control)?;
-    File::options()
-        .write(true)
-        .open(&staged)
-        .and_then(|file| file.sync_all())
+    // The extraction wrote the file while other threads could start children,
+    // and a child forked meanwhile holds it open for writing until it execs.
+    // The copy is written with spawns paused, so running it never fails with
+    // "Text file busy".
+    let staged = staging.path().join(name);
+    acacia_process_supervisor::write_executable(&staged, File::open(&extracted).map_err(io_error)?)
         .map_err(io_error)?;
+    verify_binary(&staged, "downloaded cargo-nextest", control)?;
     acacia_process_supervisor::check_cancellation(DESCRIPTION, control.deadline, &|| control.canceled())
         .map_err(NextestToolError::Interrupted)?;
     fs::rename(&staged, binary).map_err(io_error)?;
     verify_binary(binary, "managed nextest cache", control)
-}
-
-#[cfg(unix)]
-fn make_executable(path: &Path) -> io::Result<()> {
-    use std::os::unix::fs::PermissionsExt;
-
-    fs::set_permissions(path, fs::Permissions::from_mode(0o755))
-}
-
-#[cfg(not(unix))]
-fn make_executable(_path: &Path) -> io::Result<()> {
-    Ok(())
 }

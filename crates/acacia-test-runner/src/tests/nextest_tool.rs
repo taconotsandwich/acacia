@@ -192,6 +192,77 @@ mod unix {
     }
 
     #[test]
+    fn install_runs_the_binary_while_other_threads_start_processes() {
+        let mut command = std::process::Command::new(std::env::current_exe().unwrap());
+        command.args([
+            "--exact",
+            "nextest::tool::tests::unix::install_child",
+            "--ignored",
+            "--nocapture",
+        ]);
+        let output = acacia_process_supervisor::run_captured(
+            &mut command,
+            "install child",
+            Some(Instant::now() + Duration::from_secs(120)),
+            &|| false,
+        )
+        .unwrap();
+        assert!(
+            output.status.success(),
+            "{}\n{}",
+            String::from_utf8_lossy(&output.stdout),
+            String::from_utf8_lossy(&output.stderr)
+        );
+    }
+
+    /// Runs in a process of its own: a sibling test that forks outside the spawn
+    /// gate would otherwise hold the staged binary open and make the run fail.
+    #[test]
+    #[ignore = "private subprocess entry; invoked by install_runs_the_binary_while_other_threads_start_processes"]
+    fn install_child() {
+        let stop = std::sync::atomic::AtomicBool::new(false);
+        let outcome = std::thread::scope(|scope| {
+            let bystanders: Vec<_> = (0..8)
+                .map(|_| {
+                    scope.spawn(|| {
+                        while !stop.load(std::sync::atomic::Ordering::Acquire) {
+                            let mut command = std::process::Command::new("/usr/bin/true");
+                            let (mut child, _containment) =
+                                acacia_process_supervisor::ProcessContainment::spawn(&mut command).unwrap();
+                            child.wait().unwrap();
+                        }
+                    })
+                })
+                .collect();
+            let outcome = (0..100).try_for_each(|_| {
+                let temp = tempfile::tempdir().unwrap();
+                let paths = AcaciaPaths::from_root(temp.path());
+                let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+                let host = fixture(&listener, DIGEST);
+                let directory = host
+                    .binary_path(&paths, pinned_version())
+                    .parent()
+                    .unwrap()
+                    .to_path_buf();
+                std::fs::create_dir_all(&directory).unwrap();
+                std::fs::write(directory.join("fixture-version"), format!("{}\n", pinned_version())).unwrap();
+                std::thread::scope(|scope| {
+                    let server = scope.spawn(move || serve_archive(listener));
+                    let resolved = resolve_fixture(&paths, host, false);
+                    server.join().unwrap();
+                    resolved.map(drop)
+                })
+            });
+            stop.store(true, std::sync::atomic::Ordering::Release);
+            for bystander in bystanders {
+                bystander.join().unwrap();
+            }
+            outcome
+        });
+        outcome.unwrap();
+    }
+
+    #[test]
     fn offline_cache_miss_reports_the_override_without_contacting_the_source() {
         let temp = tempfile::tempdir().unwrap();
         let paths = AcaciaPaths::from_root(temp.path());
@@ -234,7 +305,11 @@ mod unix {
         let good = temp.path().join("good-nextest");
         let wrong = temp.path().join("wrong-nextest");
         for (path, reported) in [(&good, version), (&wrong, wrong_version.as_str())] {
-            acacia_fs::test_support::write_executable(path, &format!("#!/bin/sh\necho 'cargo-nextest {reported}'\n"));
+            acacia_process_supervisor::write_executable(
+                path,
+                format!("#!/bin/sh\necho 'cargo-nextest {reported}'\n").as_bytes(),
+            )
+            .expect("write the executable");
         }
 
         let run = |inputs| resolve_with(inputs, HostArchive::current(), &InstallControl::default());
@@ -273,7 +348,11 @@ mod unix {
         let version = pinned_version();
         let good = temp.path().join("good-nextest");
         let non_executable = temp.path().join("not-executable");
-        acacia_fs::test_support::write_executable(&good, &format!("#!/bin/sh\necho 'cargo-nextest {version}'\n"));
+        acacia_process_supervisor::write_executable(
+            &good,
+            format!("#!/bin/sh\necho 'cargo-nextest {version}'\n").as_bytes(),
+        )
+        .expect("write the executable");
         std::fs::write(&non_executable, b"#!/bin/sh\necho 'cargo-nextest'\n").unwrap();
 
         let run = |inputs| resolve_with(inputs, HostArchive::current(), &InstallControl::default());

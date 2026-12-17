@@ -105,7 +105,7 @@ impl LeakingRun {
     fn start() -> Self {
         let directory = tempfile::tempdir().unwrap();
         let test = directory.path().join("leaking-test");
-        acacia_fs::test_support::write_executable(&test, LEAKING_TEST);
+        acacia_process_supervisor::write_executable(&test, LEAKING_TEST.as_bytes()).expect("write the executable");
         let mut cargo = Command::new("sh")
             .args(["-c", r#""$@"; exit $?"#, "cargo"])
             .args(runner_program())

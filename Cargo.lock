@@ -1701,7 +1701,7 @@ dependencies = [
  "acacia-dev-support",
  "acacia-engine-identity",
  "acacia-file-lock",
- "acacia-fs",
+ "acacia-process-supervisor",
  "cargo_metadata",
  "clap",
  "dunce",
@@ -2776,6 +2776,7 @@ dependencies = [
 name = "acacia-fs"
 version = "0.1.0"
 dependencies = [
+ "acacia-process-supervisor",
  "ignore",
  "notify-debouncer-full",
  "tempfile",
@@ -4281,7 +4282,6 @@ dependencies = [
  "acacia-editor-protocol",
  "acacia-editor-runtime",
  "acacia-editor-shaders",
- "acacia-fs",
  "acacia-input-editor",
  "acacia-inspection",
  "acacia-navigation-core-editor",
@@ -5715,7 +5715,6 @@ dependencies = [
  "acacia-chrome-for-testing",
  "acacia-download",
  "acacia-file-lock",
- "acacia-fs",
  "acacia-gpu-test-support",
  "acacia-import",
  "acacia-paths",

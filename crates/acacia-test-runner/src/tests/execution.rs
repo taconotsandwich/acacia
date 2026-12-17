@@ -282,7 +282,7 @@ fn recording_worker(path: &std::path::Path, discovered: &[TestDescriptor], marke
         stopped(2),
         case_branches,
     );
-    acacia_fs::test_support::write_executable(path, &script);
+    acacia_process_supervisor::write_executable(path, script.as_bytes()).expect("write the executable");
 }
 
 #[test]

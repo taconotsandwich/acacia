@@ -17,7 +17,7 @@ fn worker(responses: &[WorkerResponseEnvelope], exit: i32) -> (tempfile::TempDir
 pub(super) fn script_worker(script: String) -> (tempfile::TempDir, TestRunner) {
     let project = tempfile::tempdir().unwrap();
     let path = project.path().join("worker");
-    acacia_fs::test_support::write_executable(&path, &script);
+    acacia_process_supervisor::write_executable(&path, script.as_bytes()).expect("write the executable");
     let runner = TestRunner::with_builder(move |_, _, _| Ok(TestImage::native(path.clone())));
     (project, runner)
 }

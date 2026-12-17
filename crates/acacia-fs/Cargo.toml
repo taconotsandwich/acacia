@@ -6,7 +6,6 @@ license = "MIT"
 publish = false
 
 [features]
-test-support = []
 watch = ["dep:notify-debouncer-full"]
 
 [dependencies]
@@ -15,6 +14,7 @@ which.workspace = true
 notify-debouncer-full = { workspace = true, optional = true }
 
 [dev-dependencies]
+acacia-process-supervisor = { path = "../acacia-process-supervisor" }
 tempfile = { workspace = true }
 
 [lints]

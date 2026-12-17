@@ -23,7 +23,7 @@ fn interrupted_device_operations_clean_up_effects_before_releasing_the_lease() {
             ("xcrun", include_str!("../../../device/fixtures/xcrun.sh")),
         ] {
             let path = directory.path().join(name);
-            acacia_fs::test_support::write_executable(&path, script);
+            acacia_process_supervisor::write_executable(&path, script.as_bytes()).expect("write the executable");
         }
         std::fs::write(
             directory.path().join("forwards"),

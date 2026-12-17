@@ -61,14 +61,16 @@ fn run_discovery_and_player_build_receive_the_same_configured_budget() {
         response: acacia_test::WorkerResponse::Stopped(Ok(())),
     };
     let executable = project.path().join("discovery-worker");
-    acacia_fs::test_support::write_executable(
+    acacia_process_supervisor::write_executable(
         &executable,
-        &format!(
+        format!(
             "#!/bin/sh\nread -r request\nprintf '%s\\n' '{}'\nread -r request\nprintf '%s\\n' '{}'\n",
             serde_json::to_string(&discover).unwrap(),
             serde_json::to_string(&shutdown).unwrap(),
-        ),
-    );
+        )
+        .as_bytes(),
+    )
+    .expect("write the executable");
     let timeout = Duration::from_secs(2700);
     let requests = Arc::new(Mutex::new(Vec::new()));
     let observed = Arc::clone(&requests);
