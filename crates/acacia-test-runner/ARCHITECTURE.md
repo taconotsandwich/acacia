@@ -88,25 +88,21 @@ Package: none. Zone: tooling.
 6. Coverage correlates authored covers claims with passing cases only;
    it does not qualify the catalog's evidence policies.
 7. A nextest override is strict. Other candidates must report the pin
-   before they can be used. The installer checks the archive's SHA-256
-   and stages the executable under a per-host, per-version cache lock.
-   The extracted executable is copied through
-   `acacia_process_supervisor::write_executable`, which pauses spawns
-   while it writes, so no concurrent spawn can hold a writable copy of
-   the binary when it runs (`ETXTBSY`). An atomic rename publishes the
-   validated binary. Offline operation uses an existing exact-version
+   before they can be used. The installer checks the archive's SHA-256,
+   stages the executable under a per-host, per-version cache lock and
+   writes it with `acacia_process_supervisor::write_executable`, so no
+   concurrent spawn holds it open for writing (`ETXTBSY`). An atomic
+   rename publishes it; offline operation uses an existing exact-version
    executable.
 
 ## Dependencies
 
 - `acacia-test` (protocol and types), `acacia-validation` (catalogs),
-  `acacia-process-supervisor` (channels, containment, cancellation),
-  `acacia-file-lock`, `acacia-chrome-for-testing`, `acacia-download`
-  (pinned nextest archives), `acacia-paths` (the
-  installed tools' layout); optional
-  `acacia-build`, `acacia-import`, `acacia-project`,
-  `acacia-gpu-test-support`.
-  Dev-dependencies include `acacia-fs` (`test-support`) for test scripts.
+  `acacia-process-supervisor` (channels, containment, cancellation,
+  executable writes), `acacia-file-lock`, `acacia-chrome-for-testing`,
+  `acacia-download` (pinned nextest archives), `acacia-paths` (the
+  installed tools' layout); optional `acacia-build`, `acacia-import`,
+  `acacia-project`, `acacia-gpu-test-support`.
 - Dependents: `acacia-cli` (`project_test`) and
   `acacia-target-device-runner`.
 
@@ -124,10 +120,9 @@ Package: none. Zone: tooling.
 - `src/tests/`: discovery, execution, build budget, cancellation,
   evidence, coverage, import worker staging, browser server and device
   leases over fake `adb` and `xcrun` scripts in `src/device/fixtures/`.
-  `src/tests/nextest_tool.rs` checks host archive selection with distinct
-  fixture digests and exercises installation over loopback HTTP. Its fake
-  executable reports the owning version pin through a fixture file; one
-  case installs repeatedly while other threads start processes.
+  `src/tests/nextest_tool.rs` checks archive selection with distinct
+  digests, installation over loopback HTTP, the version pin its fake
+  executable reports, and installs while other threads start processes.
 - `tests/integration/`, one binary: ignored project suites
   (`native_project`, `managed_project`, `managed_editor_project`,
   `player_project`, `managed_player_project`, `managed_web_project`,
