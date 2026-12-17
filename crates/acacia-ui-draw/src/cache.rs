@@ -425,7 +425,7 @@ fn emit_cached_node_geometry(
 /// at `1.0` opacity whenever compositor promotion, materials, or CSS opacity
 /// could isolate or rescale the node on replay.
 pub(super) fn prepare_node_geometry(
-    ctx: &mut super::stacking::PaintContext<'_>,
+    ctx: &mut super::stacking::PaintContext<'_, '_>,
     idx: u32,
     absolute_layout: acacia_core::Rect,
     has_material: bool,
@@ -613,7 +613,7 @@ pub(super) fn paint_node_cached(
     generated: &GeneratedBoxes,
     idx: u32,
     space: ChildSpace,
-    mounts: &mut super::mount::Mounts,
+    mounts: &mut super::mount::Mounts<'_>,
     builder: &mut DrawListBuilder,
 ) {
     let mut ctx = super::stacking::PaintContext {

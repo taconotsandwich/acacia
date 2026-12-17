@@ -1,11 +1,23 @@
 //! A canvas mounted at an element of another canvas is drawn by that host, in
 //! the host's batches at the element, and by no other canvas drawing the
-//! same document.
+//! same document. Drawing it there leaves it in the store as it was, with the
+//! listeners registered on it.
+
+use std::sync::{Arc, Mutex};
 
 use super::*;
-use acacia_core::AssetId;
+use acacia_core::{AssetId, Entity};
+use acacia_events::EngineEventQueue;
 use acacia_loader::Handle;
+use acacia_ui_api::{
+    UIActionModifiers, UIActionPayload, UIActionPayloadData, UIBool, UICommandId, UICommandListener, UIDispatchOutcome,
+    UIElementId, UIEventId, UIEventPhase, UIListenerCall, UIListenerHost, UIListenerHostKind, UIListenerHosts,
+    UIListenerId, UIListenerOptions, UIPointerButton, UIPointerButtons, UIPointerFacts, UIPointerId, UIPointerType,
+    UIUnitScalar,
+};
 use acacia_ui_core::CompiledUIDocument;
+use acacia_ui_mount::UIActionSink;
+use acacia_ui_mount::action_events::dispatch::dispatch_next;
 use acacia_ui_mount::canvas::{RenderMode, UICanvas, UICanvasMount};
 
 /// A host with one bordered, padded panel.
@@ -60,6 +72,37 @@ fn window() -> WindowState {
     }
 }
 
+/// A world with a primary window, a document store and the draw lists paint
+/// fills.
+fn paint_world() -> World {
+    let mut world = World::new();
+    world.register_component::<UICanvas>("UICanvas");
+    world.register_component::<UICanvasMount>("UICanvasMount");
+    world.insert_resource(acacia_window::Windows::from_primary(window()));
+    world.insert_resource(window());
+    world.insert_resource(UIFrameContext::default());
+    world.insert_resource(UIDocumentStore::new());
+    world.insert_resource(UIDrawList::new());
+    world.insert_resource(UIOverlayDrawList::new());
+    world.insert_resource(UIScreenCameraDrawList::new());
+    world.insert_resource(UIWorldSpaceDrawList::new());
+    world
+}
+
+/// Mount a `CHILD_DOC` canvas at `#panel` of the `HOST_DOC` canvas `host`,
+/// once a frame has mounted the host's document.
+fn mount_child(world: &mut World, host: Entity) -> Entity {
+    let panel = world
+        .resource::<UIDocumentStore>()
+        .get(host)
+        .and_then(|state| state.element_handle("panel"))
+        .expect("the host holds the panel");
+    let child = world.spawn();
+    world.add_component(child, overlay(CHILD_DOC));
+    world.add_component(child, UICanvasMount { host, element: panel });
+    child
+}
+
 /// The passes a mount is decided in, and the paint that follows them.
 fn frame(world: &mut World) {
     ui_canvas_sync_system(world);
@@ -103,37 +146,14 @@ fn batches_filling(world: &World, color: [f32; 4]) -> Vec<usize> {
 /// once, by the first host, and the second host draws its panel empty.
 #[test]
 fn a_mounted_canvas_is_drawn_only_by_the_host_it_names() {
-    let mut world = World::new();
-    world.register_component::<UICanvas>("UICanvas");
-    world.register_component::<UICanvasMount>("UICanvasMount");
-    world.insert_resource(acacia_window::Windows::from_primary(window()));
-    world.insert_resource(window());
-    world.insert_resource(UIFrameContext::default());
-    world.insert_resource(UIDocumentStore::new());
-    world.insert_resource(UIDrawList::new());
-    world.insert_resource(UIOverlayDrawList::new());
-    world.insert_resource(UIScreenCameraDrawList::new());
-    world.insert_resource(UIWorldSpaceDrawList::new());
+    let mut world = paint_world();
     let first = world.spawn();
     world.add_component(first, overlay(HOST_DOC));
     let second = world.spawn();
     world.add_component(second, overlay(HOST_DOC));
     frame(&mut world);
 
-    let panel = world
-        .resource::<UIDocumentStore>()
-        .get(first)
-        .and_then(|state| state.element_handle("panel"))
-        .expect("the host holds the panel");
-    let child = world.spawn();
-    world.add_component(child, overlay(CHILD_DOC));
-    world.add_component(
-        child,
-        UICanvasMount {
-            host: first,
-            element: panel,
-        },
-    );
+    mount_child(&mut world, first);
     frame(&mut world);
 
     let drawn = batches_filling(&world, FILL);
@@ -150,29 +170,12 @@ fn a_mounted_canvas_is_drawn_only_by_the_host_it_names() {
 
 #[test]
 fn mounted_canvases_receive_distinct_document_and_popup_layers() {
-    let mut world = World::new();
-    world.register_component::<UICanvas>("UICanvas");
-    world.register_component::<UICanvasMount>("UICanvasMount");
-    world.insert_resource(acacia_window::Windows::from_primary(window()));
-    world.insert_resource(window());
-    world.insert_resource(UIFrameContext::default());
-    world.insert_resource(UIDocumentStore::new());
-    world.insert_resource(UIDrawList::new());
-    world.insert_resource(UIOverlayDrawList::new());
-    world.insert_resource(UIScreenCameraDrawList::new());
-    world.insert_resource(UIWorldSpaceDrawList::new());
+    let mut world = paint_world();
     let host = world.spawn();
     world.add_component(host, overlay(HOST_DOC));
     frame(&mut world);
 
-    let panel = world
-        .resource::<UIDocumentStore>()
-        .get(host)
-        .and_then(|state| state.element_handle("panel"))
-        .expect("the host holds the panel");
-    let child = world.spawn();
-    world.add_component(child, overlay(CHILD_DOC));
-    world.add_component(child, UICanvasMount { host, element: panel });
+    let child = mount_child(&mut world, host);
     frame(&mut world);
 
     let layers = world
@@ -185,4 +188,143 @@ fn mounted_canvases_receive_distinct_document_and_popup_layers() {
         layers,
         acacia_ui_mount::systems::mount::MountLayers { document: 0, popups: 1 }
     );
+}
+
+/// Every listener the Rust host is asked to call, in the order it was asked.
+#[derive(Clone, Default)]
+struct Heard(Arc<Mutex<Vec<UIListenerId>>>);
+
+impl UIListenerHost for Heard {
+    fn dispatch(&self, _world: &mut World, calls: &[UIListenerCall<'_>], _outcome: &mut UIDispatchOutcome) {
+        self.0.lock().unwrap().extend(calls.iter().map(|call| call.listener));
+    }
+
+    fn remove(&self, _world: &mut World, _listener: UIListenerId) {}
+}
+
+/// Register a passive Rust listener for the end of a click on `element` of
+/// `canvas`.
+fn listen_for_clicks(world: &mut World, canvas: Entity, element: UIElementId) -> UIListenerId {
+    world
+        .resource_mut::<UIDocumentStore>()
+        .get_mut(canvas)
+        .expect("the canvas is mounted")
+        .add_event_listener(UICommandListener {
+            command: UICommandId::new(1),
+            element,
+            listener: UIListenerId::default(),
+            event: UIEventId::Click,
+            phase: UIEventPhase::End,
+            host: UIListenerHostKind::Rust,
+            options: UIListenerOptions {
+                capture: UIBool::new(false),
+                passive: UIBool::new(true),
+                once: UIBool::new(false),
+            },
+        })
+        .expect("the element takes the listener")
+}
+
+/// Publish the end of a primary click on `element` of `canvas`.
+fn click(world: &World, canvas: Entity, element: UIElementId) {
+    let store = world.resource::<UIDocumentStore>();
+    let state = store.get(canvas).expect("the canvas is mounted");
+    let node = state.resolve(element).expect("the element is live");
+    let mut queue = world.resources().borrow_mut::<EngineEventQueue>().unwrap();
+    let pointer = UIPointerFacts {
+        pointer: UIPointerId::new(1),
+        pointer_type: UIPointerType::Mouse,
+        button: UIPointerButton::Primary,
+        buttons: UIPointerButtons::EMPTY,
+        window_x: 0.0,
+        window_y: 0.0,
+        delta_x: 0.0,
+        delta_y: 0.0,
+        pressure: UIUnitScalar::ZERO,
+        click_count: 1,
+    };
+    assert!(UIActionSink::new(&mut queue).push_node(
+        state,
+        canvas,
+        node,
+        0,
+        UIEventId::Click.at(UIEventPhase::End),
+        UIActionModifiers::EMPTY,
+        UIActionPayload::new(UIActionPayloadData::Pointer(pointer)),
+    ));
+}
+
+/// Each paint draws the mounted canvas inside its host. The canvas keeps the
+/// listener registered on it through every one of them, and a click
+/// published on it after them reaches that listener, as on a canvas a window
+/// holds.
+#[test]
+fn a_listener_on_a_mounted_canvas_outlives_paint_and_hears_its_clicks() {
+    let mut world = paint_world();
+    let heard = Heard::default();
+    let mut hosts = UIListenerHosts::default();
+    hosts.set(UIListenerHostKind::Rust, heard.clone());
+    world.insert_resource(hosts);
+    world.insert_resource(EngineEventQueue::new());
+    let host = world.spawn();
+    world.add_component(host, overlay(HOST_DOC));
+    frame(&mut world);
+    let child = mount_child(&mut world, host);
+    frame(&mut world);
+
+    let fill = world
+        .resource::<UIDocumentStore>()
+        .get(child)
+        .and_then(|state| state.element_handle("fill"))
+        .expect("the mounted canvas holds the fill");
+    let listener = listen_for_clicks(&mut world, child, fill);
+    frame(&mut world);
+    frame(&mut world);
+
+    assert!(
+        world
+            .resource::<UIDocumentStore>()
+            .owns_listener(child, fill, UIListenerHostKind::Rust, listener),
+        "the listener's handle is still the mounted canvas's"
+    );
+    click(&world, child, fill);
+    let (canvas, _, _) = dispatch_next(&mut world).expect("the click waits for its listener");
+    assert_eq!(canvas, child);
+    assert_eq!(*heard.0.lock().unwrap(), [listener]);
+}
+
+/// The platform id published for each semantic node of `canvas`, in tree
+/// order.
+fn accessibility_ids(world: &World, canvas: Entity) -> Vec<Option<acacia_window::WindowAccessibilityNodeId>> {
+    let store = world.resource::<UIDocumentStore>();
+    let state = store.get(canvas).expect("the canvas is mounted");
+    state
+        .semantics()
+        .iter()
+        .map(|node| accessibility::accessibility_node_id(&store, node.id))
+        .collect()
+}
+
+/// The ids a platform reader knows a mounted canvas's elements by outlast the
+/// paints that draw the canvas inside its host.
+#[test]
+fn a_mounted_canvas_keeps_its_accessibility_ids_across_paint() {
+    let mut world = paint_world();
+    world.insert_resource(acacia_window::WindowAccessibility::default());
+    let host = world.spawn();
+    world.add_component(host, overlay(HOST_DOC));
+    frame(&mut world);
+    let child = mount_child(&mut world, host);
+    frame(&mut world);
+    ui_semantics_system(&mut world);
+    ui_accessibility_publish_system(&mut world);
+
+    let published = accessibility_ids(&world, child);
+    assert!(
+        !published.is_empty() && published.iter().all(Option::is_some),
+        "every semantic node of the mounted canvas is published: {published:?}"
+    );
+    frame(&mut world);
+    frame(&mut world);
+    assert_eq!(accessibility_ids(&world, child), published);
 }
