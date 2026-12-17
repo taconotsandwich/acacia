@@ -397,3 +397,53 @@ fn a_checkout_without_vendor_fails_staging() {
     let error = stage_cli(root, &identity).unwrap_err();
     assert!(matches!(error, BundleError::EngineSnapshot(_)), "{error}");
 }
+
+#[test]
+fn the_engine_source_snapshot_resolves_with_cargo_metadata_locked() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path();
+    let identity = engine_checkout(root);
+    let bundle_dir = stage_cli(root, &identity).unwrap();
+    let engine = Bundle::prefix(bundle_dir).engine_source_dir();
+
+    let output = std::process::Command::new("cargo")
+        .current_dir(&engine)
+        .args([
+            "metadata",
+            "--locked",
+            "--offline",
+            "--no-deps",
+            "--format-version",
+            "1",
+        ])
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let metadata: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(
+        std::path::Path::new(metadata["workspace_root"].as_str().unwrap()),
+        engine.canonicalize().unwrap()
+    );
+    assert_eq!(metadata["packages"][0]["name"], "acacia-engine-identity");
+
+    let tracked = std::process::Command::new("git")
+        .current_dir(root)
+        .args(["ls-files", "-z"])
+        .output()
+        .unwrap();
+    let mut expected: Vec<String> = tracked
+        .stdout
+        .split(|byte| *byte == 0)
+        .filter(|path| !path.is_empty())
+        .map(|path| String::from_utf8(path.to_vec()).unwrap())
+        .collect();
+    expected.push("vendor/acl/version.h".into());
+    expected.push(ENGINE_IDENTITY_FILE.into());
+    expected.sort();
+    let staged: Vec<String> = acacia_project::native_plugins::engine_snapshot::inventory(&engine)
+        .unwrap()
+        .into_keys()
+        .map(|path| path.to_str().unwrap().to_owned())
+        .collect();
+    assert_eq!(staged, expected);
+}

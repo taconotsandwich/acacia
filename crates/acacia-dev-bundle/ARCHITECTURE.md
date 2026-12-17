@@ -140,7 +140,9 @@ Package: none. Zone: dev.
 ## Testing
 
 - `src/tests/`: options, plan, cargo and .NET arguments, platforms,
-  staging, signing and packaging, the normal install transaction, and
+  staging (the engine source snapshot holds exactly the tracked files,
+  `vendor/` and its stamp, and `cargo metadata --locked` resolves it),
+  signing and packaging, the normal install transaction, and
   slot install, activation, links, metadata, inventory and uninstall,
   with security cases in `src/tests/dev_install/named_security_tests/`.
 - `tests/integration/`: help and slot command routing, and normal
