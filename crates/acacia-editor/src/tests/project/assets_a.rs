@@ -137,6 +137,12 @@ fn load_behavior_manifest_json(json: &str) -> Result<Vec<ScriptBehaviorEntry>, E
 }
 
 fn write_fieldless_behavior_metadata(scripts_dir: &Path, json: &str) {
+    write_behavior_metadata(scripts_dir, json, |_| {});
+}
+
+/// Write the behaviour manifest `json` and a field map that holds one
+/// fieldless script type per behaviour, which `customize` may then extend.
+fn write_behavior_metadata(scripts_dir: &Path, json: &str, customize: impl FnOnce(&mut FieldMapMetadata)) {
     let mut manifest = serde_json::from_str::<serde_json::Value>(json).unwrap();
     let behaviors = manifest
         .get_mut("behaviors")
@@ -154,12 +160,9 @@ fn write_fieldless_behavior_metadata(scripts_dir: &Path, json: &str) {
         type_ids.push(type_id);
     }
 
-    let mut field_map = b"ACSF".to_vec();
-    field_map.extend_from_slice(&FIELD_MAP_VERSION.to_le_bytes());
-    field_map.extend_from_slice(&0u16.to_le_bytes());
-    field_map.extend_from_slice(&(type_ids.len() as u16).to_le_bytes());
-    for type_id in type_ids {
-        let field_map_entry = seal_script_layout_fingerprint(FieldBlobEntry {
+    let script_types = type_ids
+        .into_iter()
+        .map(|type_id| FieldBlobEntry {
             network_schema_id: 0,
             type_id,
             layout_fingerprint: 0,
@@ -170,19 +173,15 @@ fn write_fieldless_behavior_metadata(scripts_dir: &Path, json: &str) {
             default_blob: Vec::new(),
             dynamic_defaults: Vec::new(),
         })
-        .unwrap();
-        field_map.extend_from_slice(&type_id.to_le_bytes());
-        field_map.extend_from_slice(&field_map_entry.layout_fingerprint.to_le_bytes());
-        field_map.extend_from_slice(&field_map_entry.network_schema_id.to_le_bytes());
-        field_map.extend_from_slice(&0u32.to_le_bytes());
-        field_map.extend_from_slice(&1u32.to_le_bytes());
-        field_map.extend_from_slice(&0u16.to_le_bytes());
-        field_map.extend_from_slice(&0u16.to_le_bytes());
-        field_map.extend_from_slice(&2u32.to_le_bytes());
-        field_map.extend_from_slice(b"{}");
-    }
-    field_map.extend_from_slice(&0u16.to_le_bytes());
-    std::fs::write(scripts_dir.join("field_map.bin"), field_map).unwrap();
+        .collect();
+    let mut metadata = FieldMapMetadata {
+        script_types,
+        reference_types: Vec::new(),
+        reference_contracts: Vec::new(),
+        reference_bindings: Vec::new(),
+    };
+    customize(&mut metadata);
+    write_field_map(scripts_dir, metadata);
     std::fs::write(
         scripts_dir.join(BEHAVIOR_MANIFEST_FILE),
         serde_json::to_vec(&manifest).unwrap(),
