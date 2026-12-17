@@ -43,6 +43,15 @@ impl Built {
         self.settings().output_root(&workspace_root()).join("obj/Acacia.Engine")
     }
 
+    /// The `obj` of `Acacia.Analyzers`, which every `Acacia.Engine` build
+    /// references: one per output root, so concurrent roots never restore or
+    /// compile into the same folder.
+    fn analyzers_obj(&self) -> PathBuf {
+        self.settings()
+            .output_root(&workspace_root())
+            .join("obj/Acacia.Analyzers")
+    }
+
     fn intermediate_dll(&self) -> PathBuf {
         self.engine_obj().join("Debug/net10.0/Acacia.Engine.dll")
     }
@@ -165,6 +174,14 @@ fn parallel_editor_and_player_engine_builds_of_one_selection_stay_apart() {
     let editor = editor.unwrap();
     assert_eq!(player.defines, editor.defines);
     assert_ne!(player.engine_obj(), editor.engine_obj());
+    assert_ne!(player.analyzers_obj(), editor.analyzers_obj());
+    for built in [&player, &editor] {
+        assert!(
+            built.analyzers_obj().join("project.assets.json").is_file(),
+            "the {} build did not restore Acacia.Analyzers under its own root",
+            if built.editor { "editor" } else { "player" }
+        );
+    }
     for (built, has_editor_type) in [(&player, false), (&editor, true)] {
         for (what, bytes) in built.assemblies() {
             assert_eq!(

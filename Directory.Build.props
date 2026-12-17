@@ -21,12 +21,16 @@
   </PropertyGroup>
   <!-- A project sets AcaciaNamingAnalyzers to false when it only links engine
        sources to read them, such as a test fixture built with its own
-       intermediate folder: the analyzer reference would restore into it. -->
+       intermediate folder: the analyzer reference would restore into it. The
+       reference keeps AcaciaDotnetOutputRoot, so the analyzers build into the
+       root of the build that references them: a root's lock then covers every
+       project that build writes, and builds with different roots never share
+       an obj folder. -->
   <ItemGroup Condition="'$(AcaciaNamingAnalyzers)' != 'false' And '$(MSBuildProjectName)' != 'Acacia.Analyzers' And '$(MSBuildProjectName)' != 'Acacia.Analyzers.Tests' And '$(MSBuildProjectName)' != 'Acacia.Sdk' And '$(AcaciaNativeAot)' != 'true' And ('$(MSBuildProjectName)' != 'Acacia.PackageContract' Or '$(AcaciaNamingLint)' == 'true')">
     <ProjectReference Include="$(MSBuildThisFileDirectory)dotnet/Acacia/Analyzers/Acacia.Analyzers.csproj"
                       OutputItemType="Analyzer"
                       ReferenceOutputAssembly="false"
-                      GlobalPropertiesToRemove="AcaciaEditor;AcaciaBrowser;AcaciaNativeAot;AcaciaEnginePackageDefines;AcaciaDotnetOutputRoot;AcaciaEmitTwinSeed;AcaciaRustPublicApiTsv;PublishAot;PublishTrimmed" />
+                      GlobalPropertiesToRemove="AcaciaEditor;AcaciaBrowser;AcaciaNativeAot;AcaciaEnginePackageDefines;AcaciaEmitTwinSeed;AcaciaRustPublicApiTsv;PublishAot;PublishTrimmed" />
     <AdditionalFiles Include="$(AcaciaRustPublicApiTsv)"
                      Condition="Exists('$(AcaciaRustPublicApiTsv)')"
                      Visible="false" />
