@@ -177,14 +177,14 @@ fn assert_rust_embedded_product(project_dir: &Path, profile: BuildProfile, host:
     for key in &runtime_manifest.embedded_native_plugins {
         let plugin = plugins
             .iter()
-            .find(|plugin| &plugin.key == key)
+            .find(|plugin| &plugin.declared.key == key)
             .unwrap_or_else(|| {
                 panic!(
                     "the runtime manifest names an embedded plugin '{key}' the project does not \
                      declare"
                 )
             });
-        let prefix = format!("{}::", plugin.library_name);
+        let prefix = format!("{}::", plugin.declared.library_name);
         let wired_here = wired.matches(&prefix).count();
         assert!(
             wired_here > 0,

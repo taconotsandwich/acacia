@@ -68,7 +68,7 @@ fn built_in_tool_apps_and_their_scripts_use_engine_profiles() {
         assert!(
             plugins
                 .iter()
-                .any(|plugin| plugin.crate_dir.ends_with("assets/scripts/rust"))
+                .any(|plugin| plugin.declared.crate_dir.ends_with("assets/scripts/rust"))
         );
         assert!(plugins.iter().all(|plugin| plugin.workspace_root == engine));
     }

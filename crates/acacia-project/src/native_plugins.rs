@@ -72,7 +72,7 @@ impl DeclaredNativePlugin {
 }
 
 /// A declared plugin after `cargo metadata` and `cargo tree` placed it in its
-/// workspace. It reads as its declared crate.
+/// workspace.
 #[derive(Clone, Debug)]
 pub struct ResolvedNativePlugin {
     pub declared: DeclaredNativePlugin,
@@ -86,27 +86,19 @@ pub struct ResolvedNativePlugin {
     pub links_script_api: bool,
 }
 
-impl std::ops::Deref for ResolvedNativePlugin {
-    type Target = DeclaredNativePlugin;
-
-    fn deref(&self) -> &DeclaredNativePlugin {
-        &self.declared
-    }
-}
-
 impl ResolvedNativePlugin {
     /// The dev-profile dynamic library `cargo build` leaves for this plugin.
     /// Every lookup and every check of the built library goes through here.
     pub fn dylib_path(&self) -> PathBuf {
         self.target_directory
             .join("debug")
-            .join(acacia_dylib::dylib_filename(&self.library_name))
+            .join(acacia_dylib::dylib_filename(&self.declared.library_name))
     }
 
     /// Explicit test builds also link crates whose script API is optional.
     /// This does not change the resolved ordinary gameplay graph.
     pub fn needs_script_host(&self, project_tests: bool) -> bool {
-        self.links_script_api || (project_tests && self.declares_test_feature())
+        self.links_script_api || (project_tests && self.declared.declares_test_feature())
     }
 }
 

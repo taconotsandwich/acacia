@@ -240,7 +240,7 @@ fn generated_host_preserves_the_scripts_cargo_engine_path_through_a_symlink() {
         "host",
         &format!(
             "[dependencies]\ngame = {{ path = {} }}\nacacia-ecs = {{ path = {} }}\n",
-            toml::Value::String(game.crate_dir.display().to_string()),
+            toml::Value::String(game.declared.crate_dir.display().to_string()),
             toml::Value::String(selected.join("crates/acacia-ecs").display().to_string()),
         ),
     );

@@ -90,10 +90,10 @@ pub fn native_plugin_build_state(project_dir: &Path) -> NativePluginBuildState {
     match ProjectPlayImage::load_for_play(project_dir, &manifest, &plugins) {
         Ok(None) if plugins.is_empty() && editor_library.is_none() => return NativePluginBuildState::NoPlugins,
         Err(reason) => {
-            let plugin = plugins
-                .iter()
-                .find(|plugin| plugin.links_script_api)
-                .map_or_else(|| "project-play".to_owned(), |plugin| plugin.package_name.clone());
+            let plugin = plugins.iter().find(|plugin| plugin.links_script_api).map_or_else(
+                || "project-play".to_owned(),
+                |plugin| plugin.declared.package_name.clone(),
+            );
             return if image_root(project_dir).join("current.json").is_file() {
                 NativePluginBuildState::InvalidImage {
                     plugin,
@@ -116,7 +116,7 @@ pub fn native_plugin_build_state(project_dir: &Path) -> NativePluginBuildState {
         };
         let in_editor = manifest
             .native_plugins
-            .get(&plugin.key)
+            .get(&plugin.declared.key)
             .is_some_and(|declared| declared.editor);
         let editor_build = in_editor.then(|| modified_time(&editor_native::pointer(project_dir)));
         // Its oldest build decides, when the plugin is built for the editor too.
@@ -127,12 +127,12 @@ pub fn native_plugin_build_state(project_dir: &Path) -> NativePluginBuildState {
         };
         let Some(built) = built else {
             return NativePluginBuildState::NeverBuilt {
-                plugin: plugin.package_name.clone(),
+                plugin: plugin.declared.package_name.clone(),
             };
         };
         if in_editor && let Err(reason) = EditorNativeImage::load(project_dir) {
             return NativePluginBuildState::InvalidImage {
-                plugin: plugin.package_name.clone(),
+                plugin: plugin.declared.package_name.clone(),
                 reason: reason.to_string(),
             };
         }
@@ -140,7 +140,7 @@ pub fn native_plugin_build_state(project_dir: &Path) -> NativePluginBuildState {
             let path = plugin.workspace_root.join(name);
             modified_time(&path).map(|modified| (path, modified))
         });
-        let newest_source = newest_plugin_source(&plugin.crate_dir)
+        let newest_source = newest_plugin_source(&plugin.declared.crate_dir)
             .into_iter()
             .chain(workspace_inputs)
             .max_by_key(|(_, modified)| *modified);
@@ -148,7 +148,7 @@ pub fn native_plugin_build_state(project_dir: &Path) -> NativePluginBuildState {
             && source_modified > built
         {
             return NativePluginBuildState::Stale {
-                plugin: plugin.package_name.clone(),
+                plugin: plugin.declared.package_name.clone(),
                 newest_source,
             };
         }

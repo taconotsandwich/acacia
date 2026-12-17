@@ -362,7 +362,7 @@ fn optional_test_api_is_selected_without_changing_shipping_classification() {
     let plugin = &plugins[0];
     assert!(!plugin.links_script_api);
     assert!(!plugin.needs_script_host(false));
-    assert!(plugin.declares_test_feature());
+    assert!(plugin.declared.declares_test_feature());
     assert!(plugin.needs_script_host(true));
 
     let mut command = std::process::Command::new("cargo");

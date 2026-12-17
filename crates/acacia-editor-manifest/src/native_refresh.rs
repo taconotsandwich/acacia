@@ -154,6 +154,7 @@ pub fn refresh_native_script_manifest(project_root: &Path) -> Result<NativeScrip
                     .iter()
                     .find(|plugin| plugin.links_script_api)
                     .unwrap()
+                    .declared
                     .package_name
                     .clone(),
             });

@@ -53,11 +53,11 @@ pub(crate) fn discover_cargo_tests(
     let mut seen_packages = BTreeSet::new();
     let mut all_cases = Vec::new();
     for plugin in plugins {
-        let manifest_abs = plugin.crate_dir.join("Cargo.toml");
-        let selected_features = plugin.features.selected(false, false);
+        let manifest_abs = plugin.declared.crate_dir.join("Cargo.toml");
+        let selected_features = plugin.declared.features.selected(false, false);
         let dedup_key = (
             manifest_abs.clone(),
-            plugin.package_name.clone(),
+            plugin.declared.package_name.clone(),
             selected_features.default_features,
             selected_features.features.clone(),
         );
@@ -70,12 +70,12 @@ pub(crate) fn discover_cargo_tests(
             "list",
             &manifest_abs,
             &plugin.workspace_root,
-            &plugin.package_name,
+            &plugin.declared.package_name,
         );
         command.args(["--message-format", "json"]);
         selected_features.configure(&mut command);
 
-        let description = format!("list Cargo tests for package '{}'", plugin.package_name);
+        let description = format!("list Cargo tests for package '{}'", plugin.declared.package_name);
         let output =
             acacia_process_supervisor::run_captured(&mut command, &description, Some(deadline), &should_cancel)
                 .map_err(process_failure)?;
@@ -84,7 +84,7 @@ pub(crate) fn discover_cargo_tests(
                 FailureKind::Setup,
                 format!(
                     "cargo-nextest list failed for package '{}' ({}):\n{}",
-                    plugin.package_name,
+                    plugin.declared.package_name,
                     output.status,
                     String::from_utf8_lossy(&output.stderr).trim()
                 ),

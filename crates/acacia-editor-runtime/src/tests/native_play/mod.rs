@@ -34,14 +34,17 @@ fn an_unbuilt_plugin_is_refused_by_variant_naming_the_plugin_dylib_and_crate() {
             dylib,
             crate_dir,
         } => {
-            assert_eq!(refused, plugin.package_name, "the refusal must name the plugin package");
+            assert_eq!(
+                refused, plugin.declared.package_name,
+                "the refusal must name the plugin package"
+            );
             assert_eq!(
                 dylib,
                 plugin.dylib_path(),
                 "the refusal must name the path that was missing"
             );
             assert_eq!(
-                crate_dir, plugin.crate_dir,
+                crate_dir, plugin.declared.crate_dir,
                 "the refusal must name the crate that builds it"
             );
         }
