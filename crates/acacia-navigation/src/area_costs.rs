@@ -56,6 +56,7 @@ impl Default for NavAreaCosts {
 
 impl NavAreaCosts {
     /// The built-in costs with the settings' areas applied on top.
+    #[doc(hidden)]
     pub fn from_config(config: &NavigationSettings) -> Self {
         let mut costs = Self::default();
         costs.apply_config(config);
@@ -66,7 +67,7 @@ impl NavAreaCosts {
     /// type's table. Later entries for the same index win, indices from
     /// [`MAX_AREAS`] up are ignored, and costs are stored as written. Does
     /// nothing when the settings match the ones applied last.
-    pub fn apply_config(&mut self, config: &NavigationSettings) {
+    pub(crate) fn apply_config(&mut self, config: &NavigationSettings) {
         let unchanged = self.applied_config.len() == config.areas.len()
             && self
                 .applied_config
@@ -116,11 +117,13 @@ impl NavAreaCosts {
     }
 
     /// Every area's cost for one agent type.
+    #[doc(hidden)]
     pub fn costs(&self, agent_type_id: u32) -> &[f32; MAX_AREAS] {
         self.agents.get(&agent_type_id).unwrap_or(&self.defaults)
     }
 
     /// Bumped on every change, so worlds copy the table only when it moved.
+    #[doc(hidden)]
     pub fn generation(&self) -> u64 {
         self.generation
     }

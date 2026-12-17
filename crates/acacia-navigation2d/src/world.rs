@@ -84,6 +84,7 @@ impl NavigationWorld2D {
 
     /// Load `nav_mesh` for `agent_type_id` with the costs synced last,
     /// replacing the one loaded before.
+    #[doc(hidden)]
     pub fn load_nav_mesh(&mut self, agent_type_id: u32, nav_mesh: NavMesh2D) {
         let nav_mesh = Arc::new(nav_mesh);
         self.base_meshes.insert(agent_type_id, nav_mesh.clone());
@@ -96,6 +97,7 @@ impl NavigationWorld2D {
     }
 
     /// Drop the navmesh of `agent_type_id`.
+    #[doc(hidden)]
     pub fn unload_nav_mesh(&mut self, agent_type_id: u32) {
         self.base_meshes.remove(&agent_type_id);
         self.carved_footprints.remove(&agent_type_id);
@@ -140,6 +142,7 @@ impl NavigationWorld2D {
 
     /// Copy each agent type's costs into its query, and keep them for
     /// navmeshes loaded later.
+    #[doc(hidden)]
     pub fn sync_area_costs(&mut self, costs: &NavAreaCosts) {
         self.area_costs = costs.clone();
         for (agent_type_id, query) in &mut self.queries {
@@ -154,6 +157,7 @@ impl NavigationWorld2D {
     }
 
     /// Subtract already-expanded world-space footprints from the original mesh.
+    #[doc(hidden)]
     pub fn recarve(&mut self, agent_type_id: u32, footprints: &[Vec<Vec2>]) {
         if footprints.is_empty() {
             self.clear_carved(agent_type_id);
@@ -211,6 +215,7 @@ impl NavigationWorld2D {
         self.bump_generation(agent_type_id);
     }
 
+    #[doc(hidden)]
     pub fn clear_carved(&mut self, agent_type_id: u32) {
         if self.carved_footprints.remove(&agent_type_id).is_none() {
             return;
