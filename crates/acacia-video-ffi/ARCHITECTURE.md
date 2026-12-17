@@ -65,6 +65,6 @@ Package: `acacia-video`. Zone: runtime.
 
 - The C exports, kept linked by `acacia-runtime` through
   `bindings/output/ffi_retain.rs`; C# calls them from
-  `dotnet/Acacia/Engine/Video/VideoSurface.Playback.cs`.
+  `dotnet/Acacia/Engine/Video/VideoSurface.cs`.
 - `register` retains the export table; `acacia-runtime` calls it from
   `crates/acacia-runtime/src/package_ffi.rs`.

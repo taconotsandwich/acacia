@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Numerics;
 
 namespace Acacia.Engine.UI;
 
@@ -321,4 +322,218 @@ public sealed partial class UIPresentation
         EnsurePresented();
         return EngineEventDispatcher.ReadUIActions(_canvas.Inner.Bits, cursor);
     }
+
+    public bool TryGetBinding(UIBindingId binding, out UIValue value)
+    {
+        var document = Document;
+        var answer = Call(UIAbi.UIPresentationCommand.TryGetBinding, UIAbi.UICommandBinding.Size, (_, a) =>
+        {
+            UIMessageBuilder.U64(a, UIAbi.UICommandBinding.document_instance, document.Value);
+            UIMessageBuilder.U32(a, UIAbi.UICommandBinding.binding, binding.Value);
+        });
+        value = answer.Value;
+        return answer.Success;
+    }
+
+    public bool TrySetBinding(UIBindingId binding, UIValue value)
+    {
+        var document = Document;
+        return Call(UIAbi.UIPresentationCommand.TrySetBinding, UIAbi.UICommandBindingValue.Size, (b, a) =>
+        {
+            UIMessageBuilder.U64(a, UIAbi.UICommandBindingValue.document_instance, document.Value);
+            UIMessageBuilder.U32(a, UIAbi.UICommandBindingValue.binding, binding.Value);
+            b.Value(a, UIAbi.UICommandBindingValue.value, value);
+        }).Success;
+    }
+
+    public bool ApplyBindings(IReadOnlyList<UIBindingWrite> updates)
+    {
+        ArgumentNullException.ThrowIfNull(updates);
+        var document = Document;
+        return Call(UIAbi.UIPresentationCommand.ApplyBindings, UIAbi.UICommandBindingUpdates.Size, (b, a) =>
+        {
+            UIMessageBuilder.U64(a, UIAbi.UICommandBindingUpdates.document_instance, document.Value);
+            byte[] values = new byte[checked(updates.Count * UIAbi.UIBindingUpdate.Size)];
+            for (int i = 0; i < updates.Count; i++)
+            {
+                int at = i * UIAbi.UIBindingUpdate.Size;
+                UIMessageBuilder.U32(values, at + UIAbi.UIBindingUpdate.binding, updates[i].Binding.Value);
+                b.Value(values, at + UIAbi.UIBindingUpdate.value, updates[i].Value);
+            }
+            UIMessageBuilder.U32(a, UIAbi.UICommandBindingUpdates.updates, b.Push(values, UIAbi.UIBindingUpdate.Align));
+            UIMessageBuilder.U32(a, UIAbi.UICommandBindingUpdates.updates + 4, (uint)updates.Count);
+        }).Success;
+    }
+
+    public bool TryFocusCollectionItem(UIElementId view, UICollectionKey key, string localId, out UIElementId element)
+    {
+        ArgumentNullException.ThrowIfNull(localId);
+        var answer = Call(
+            UIAbi.UIPresentationCommand.TryFocusCollectionItem,
+            UIAbi.UICommandCollectionFocus.Size,
+            (b, a) =>
+            {
+                UIMessageBuilder.Element(a, UIAbi.UICommandCollectionFocus.element, view);
+                b.Key(a, UIAbi.UICommandCollectionFocus.key, key);
+                b.Text(a, UIAbi.UICommandCollectionFocus.local_id, localId);
+            }
+        );
+        element = answer.Element.GetValueOrDefault();
+        return answer.Success;
+    }
+
+    public bool TryGetCollectionCount(UICollectionId collection, out long count)
+    {
+        var document = Document;
+        var answer = Call(UIAbi.UIPresentationCommand.TryGetCollectionCount, UIAbi.UICommandCollection.Size, (_, a) =>
+        {
+            UIMessageBuilder.U64(a, UIAbi.UICommandCollection.document_instance, document.Value);
+            UIMessageBuilder.U32(a, UIAbi.UICommandCollection.collection, collection.Value);
+        });
+        count = answer.Value is UIValue.Integer value ? value.Value : 0;
+        return answer.Success;
+    }
+
+    public bool ReplaceCollection(UICollectionId collection, IReadOnlyList<UICollectionRecord> records)
+    {
+        ArgumentNullException.ThrowIfNull(records);
+        var document = Document;
+        return Call(UIAbi.UIPresentationCommand.ReplaceCollection, UIAbi.UICommandCollectionRecords.Size, (b, a) =>
+        {
+            UIMessageBuilder.U64(a, UIAbi.UICommandCollectionRecords.document_instance, document.Value);
+            UIMessageBuilder.U32(a, UIAbi.UICommandCollectionRecords.collection, collection.Value);
+            byte[] values = new byte[checked(records.Count * UIAbi.UICollectionRecord.Size)];
+            for (int i = 0; i < records.Count; i++)
+                b.Record(values, i * UIAbi.UICollectionRecord.Size, records[i]);
+            UIMessageBuilder.U32(
+                a,
+                UIAbi.UICommandCollectionRecords.records,
+                b.Push(values, UIAbi.UICollectionRecord.Align)
+            );
+            UIMessageBuilder.U32(a, UIAbi.UICommandCollectionRecords.records + 4, (uint)records.Count);
+        }).Success;
+    }
+
+    public bool ApplyCollectionDiff(UICollectionId collection, IReadOnlyList<UICollectionChange> changes)
+    {
+        ArgumentNullException.ThrowIfNull(changes);
+        var document = Document;
+        return Call(UIAbi.UIPresentationCommand.ApplyCollectionDiff, UIAbi.UICommandCollectionChanges.Size, (b, a) =>
+        {
+            UIMessageBuilder.U64(a, UIAbi.UICommandCollectionChanges.document_instance, document.Value);
+            UIMessageBuilder.U32(a, UIAbi.UICommandCollectionChanges.collection, collection.Value);
+            byte[] values = new byte[checked(changes.Count * UIAbi.UICollectionChange.Size)];
+            for (int i = 0; i < changes.Count; i++)
+                b.Change(values, i * UIAbi.UICollectionChange.Size, changes[i]);
+            UIMessageBuilder.U32(
+                a,
+                UIAbi.UICommandCollectionChanges.changes,
+                b.Push(values, UIAbi.UICollectionChange.Align)
+            );
+            UIMessageBuilder.U32(a, UIAbi.UICommandCollectionChanges.changes + 4, (uint)changes.Count);
+        }).Success;
+    }
+
+    /// <summary>
+    /// Replace everything the <c>canvas</c> element <paramref name="element"/> draws with
+    /// <paramref name="items"/>. Shapes paint in order and text paints over them; the element keeps
+    /// the list until the next replacement, and an empty list draws nothing.
+    /// </summary>
+    internal bool ReplaceDrawList(UIElementId element, IReadOnlyList<UIDrawItem> items)
+    {
+        ArgumentNullException.ThrowIfNull(items);
+        return Call(UIAbi.UIPresentationCommand.ReplaceDrawList, UIAbi.UICommandDrawList.Size, (b, a) =>
+        {
+            UIMessageBuilder.Element(a, UIAbi.UICommandDrawList.element, element);
+            byte[] records = new byte[checked(items.Count * UIAbi.UIDrawRecord.Size)];
+            for (int i = 0; i < items.Count; i++)
+                items[i].Write(b, records, i * UIAbi.UIDrawRecord.Size);
+            UIMessageBuilder.U32(a, UIAbi.UICommandDrawList.records, b.Push(records, UIAbi.UIDrawRecord.Align));
+            UIMessageBuilder.U32(a, UIAbi.UICommandDrawList.records + 4, (uint)items.Count);
+        }).Success;
+    }
+
+    public bool TryFocus(UIElementId element) => Target(UIAbi.UIPresentationCommand.TryFocus, element).Success;
+
+    public bool ClearFocus(ulong window) =>
+        Call(UIAbi.UIPresentationCommand.ClearFocus, UIAbi.UICommandWindow.Size, (_, a) =>
+            UIMessageBuilder.U64(a, UIAbi.UICommandWindow.window, window)
+        ).Success;
+
+    public bool MoveFocus(ulong window, UIFocusDirection direction, out UIElementId? focused)
+    {
+        EnumGuards.ThrowIfUndefined(direction, nameof(direction));
+        var answer = Call(UIAbi.UIPresentationCommand.MoveFocus, UIAbi.UICommandWindowDirection.Size, (_, a) =>
+        {
+            UIMessageBuilder.U64(a, UIAbi.UICommandWindowDirection.window, window);
+            UIMessageBuilder.U32(a, UIAbi.UICommandWindowDirection.direction, (uint)direction);
+        });
+        focused = answer.Element;
+        return answer.Success;
+    }
+
+    public bool TryOpenPopup(UIElementId popup, UIElementId? anchor = null) =>
+        Call(UIAbi.UIPresentationCommand.TryOpenPopup, UIAbi.UICommandPopupAnchor.Size, (_, a) =>
+        {
+            UIMessageBuilder.Element(a, UIAbi.UICommandPopupAnchor.popup, popup);
+            UIMessageBuilder.OptionalElement(a, UIAbi.UICommandPopupAnchor.anchor, anchor);
+        }).Success;
+
+    public bool TryOpenModal(UIElementId popup, UIElementId? anchor = null) =>
+        Call(UIAbi.UIPresentationCommand.TryOpenModal, UIAbi.UICommandPopupAnchor.Size, (_, a) =>
+        {
+            UIMessageBuilder.Element(a, UIAbi.UICommandPopupAnchor.popup, popup);
+            UIMessageBuilder.OptionalElement(a, UIAbi.UICommandPopupAnchor.anchor, anchor);
+        }).Success;
+
+    public bool TryClosePopup(UIElementId popup) => Target(UIAbi.UIPresentationCommand.TryClosePopup, popup).Success;
+
+    public UIPresentationHit HitTestWindow(ulong window, Vector2 position)
+    {
+        var answer = Call(UIAbi.UIPresentationCommand.HitTestWindow, UIAbi.UICommandHitTest.Size, (_, a) =>
+        {
+            UIMessageBuilder.U64(a, UIAbi.UICommandHitTest.window, window);
+            UIMessageBuilder.F32(a, UIAbi.UICommandHitTest.window_x, position.X);
+            UIMessageBuilder.F32(a, UIAbi.UICommandHitTest.window_y, position.Y);
+        });
+        if (!answer.Success)
+            throw new InvalidOperationException("UI window is not mounted");
+        return answer.Hit;
+    }
+
+    public bool TryScrollIntoView(
+        UIElementId element,
+        UIScrollAlignment block = UIScrollAlignment.Nearest,
+        UIScrollAlignment inline = UIScrollAlignment.Nearest
+    ) => Call(UIAbi.UIPresentationCommand.TryScrollIntoView, UIAbi.UICommandTargetScroll.Size, (_, a) =>
+        {
+            EnumGuards.ThrowIfUndefined(block, nameof(block));
+            EnumGuards.ThrowIfUndefined(inline, nameof(inline));
+            UIMessageBuilder.Element(a, UIAbi.UICommandTargetScroll.element, element);
+            UIMessageBuilder.U32(a, UIAbi.UICommandTargetScroll.block, (uint)block);
+            UIMessageBuilder.U32(a, UIAbi.UICommandTargetScroll.inline, (uint)inline);
+        }).Success;
+
+    public bool TryGetTreeExpanded(UIElementId tree, UICollectionKey key, out bool expanded)
+    {
+        var answer = Call(
+            UIAbi.UIPresentationCommand.TryGetTreeExpanded,
+            UIAbi.UICommandTreeKey.Size,
+            (builder, arguments) =>
+            {
+                UIMessageBuilder.Element(arguments, UIAbi.UICommandTreeKey.element, tree);
+                builder.Key(arguments, UIAbi.UICommandTreeKey.key, key);
+            }
+        );
+        expanded = answer.Boolean;
+        return answer.Success;
+    }
+
+    public bool TrySetTreeExpanded(UIElementId tree, UICollectionKey key, bool expanded) =>
+        Call(UIAbi.UIPresentationCommand.TrySetTreeExpanded, UIAbi.UICommandTreeKeyFlag.Size, (builder, arguments) =>
+        {
+            UIMessageBuilder.Element(arguments, UIAbi.UICommandTreeKeyFlag.element, tree);
+            builder.Key(arguments, UIAbi.UICommandTreeKeyFlag.key, key);
+            UIMessageBuilder.U32(arguments, UIAbi.UICommandTreeKeyFlag.expanded, expanded ? 1u : 0u);
+        }).Success;
 }

@@ -23,7 +23,6 @@
     <Compile Include="AcaciaScript.AggregateFields.cs" />
     <Compile Include="AggregateFieldReader.cs" />
     <Compile Include="AggregateFieldWriter.cs" />
-    <Compile Include="AggregateRootWriteBatch.Collections.cs" />
     <Compile Include="AggregateRootWriteBatch.cs" />
     <Compile Include="AcaciaScript.CollectionViews.cs" />
     <Compile Include="AcaciaScript.DynamicArrays.cs" />
@@ -33,7 +32,6 @@
     <Compile Include="AcaciaScript2D.cs" />
     <Compile Include="AcaciaScript3D.cs" />
     <Compile Include="ScriptStringFieldCache.cs" />
-    <Compile Include="AcaciaScriptDictionary.Enumeration.cs" />
     <Compile Include="AcaciaScriptDictionary.cs" />
     <Compile Include="DictionaryWriteResult.cs" />
     <Compile Include="AcaciaScriptHashSet.cs" />
@@ -66,7 +64,6 @@
     <Compile Include="TextAsset.cs" />
     <Compile Include="TextureAsset.cs" />
     <Compile Include="VideoClipAsset.cs" />
-    <Compile Include="Assets.Catalog.cs" />
     <Compile Include="AssetServerAssetRegistration.cs" />
     <Compile Include="Assets.cs" />
     <Compile Include="IAssetLoader.cs" />
@@ -202,7 +199,6 @@
     <Compile Include="NodePose3D.cs" />
     <Compile Include="PhysicsGuards.cs" />
     <Compile Include="PlayModeRuntime.Callbacks.cs" />
-    <Compile Include="PlayModeRuntime.FfiMetrics.cs" />
     <Compile Include="ManagedServiceStartGate.cs" />
     <Compile Include="PlayModeRuntime.cs" />
     <Compile Include="ColorSpace.cs" />
@@ -226,18 +222,14 @@
     <Compile Include="RuntimeReferenceGuards.cs" />
     <Compile Include="../Shared/AcaciaNaming.cs" Link="Shared/AcaciaNaming.cs" />
     <Compile Include="../Shared/ScriptFieldTagContract.cs" Link="Shared/ScriptFieldTagContract.cs" />
-    <Compile Include="ScriptBridge.Lifecycle.cs" />
-    <Compile Include="ScriptBridge.Methods.cs" />
     <Compile Include="ScriptBridge.Runtime.cs" />
     <Compile Include="ScriptBridge.cs" />
-    <Compile Include="AcaciaScriptCollectionStorageBackend.HashSets.cs" />
     <Compile Include="AcaciaScriptCollectionStorageBackend.cs" />
     <Compile Include="IScriptCollectionStorageBackend.cs" />
     <Compile Include="IScriptCollectionView.cs" />
     <Compile Include="IScriptDispatchFatal.cs" />
     <Compile Include="ScriptDispatchFatalException.cs" />
     <Compile Include="ScriptDispatchPacket.Callbacks.cs" />
-    <Compile Include="ScriptDispatchPacket.Methods.cs" />
     <Compile Include="ScriptDispatchPacket.cs" />
     <Compile Include="BrowserScriptFixedBlobHost.cs" />
     <Compile Include="IScriptFixedBlobHost.cs" />
@@ -319,15 +311,12 @@
     <Compile Include="ScriptReferenceCollectionStorageBackend.Mutations.cs" />
     <Compile Include="ScriptReferenceCollectionStorageBackend.Operations.cs" />
     <Compile Include="ScriptReferenceCollectionStorageBackend.cs" />
-    <Compile Include="ScriptReferenceDualModeCollectionStorageBackend.DualModeBackend.cs" />
-    <Compile Include="ScriptReferenceCollectionViewRegistry.Registry.cs" />
-    <Compile Include="ScriptReferenceDualModeCollectionStorageBackend.ViewBackend.cs" />
+    <Compile Include="ScriptReferenceDualModeCollectionStorageBackend.cs" />
     <Compile Include="ScriptReferenceCollectionViewKind.cs" />
     <Compile Include="ScriptReferenceCollectionViewRegistry.cs" />
     <Compile Include="ScriptReferenceCapturedGraph.cs" />
     <Compile Include="ScriptReferenceCapturedNode.cs" />
     <Compile Include="ScriptReferenceGraphCapture.cs" />
-    <Compile Include="ScriptReferenceHandleRegistry.FaultScopes.cs" />
     <Compile Include="ScriptReferenceHandleRegistry.cs" />
     <Compile Include="ScriptReferenceCapturedMutation.cs" />
     <Compile Include="ScriptReferenceCapturedMutationField.cs" />
@@ -342,20 +331,14 @@
     <Compile Include="ReferenceFactoryStatus.cs" />
     <Compile Include="ReferenceFieldRole.cs" />
     <Compile Include="ScriptReferenceRuntime.cs" />
-    <Compile Include="ScriptReferenceTransaction.Protocol.cs" />
     <Compile Include="ScriptDigest128.cs" />
     <Compile Include="ScriptReferenceTransaction.cs" />
     <Compile Include="ScriptTransactionDigests.cs" />
-    <Compile Include="ScriptRuntime.FieldMap.cs" />
-    <Compile Include="ScriptRuntime.Lifecycle.cs" />
     <Compile Include="ScriptMethodMatch.cs" />
     <Compile Include="ScriptMethodTable.cs" />
-    <Compile Include="ScriptRuntime.Methods.cs" />
-    <Compile Include="ScriptRuntime.Registration.cs" />
     <Compile Include="ScriptLifecycleAccessMode.cs" />
     <Compile Include="ScriptRuntime.cs" />
     <Compile Include="ScriptThread.cs" />
-    <Compile Include="ScriptBridge.ScriptContinuationScope.cs" />
     <Compile Include="ScriptContinuationScope.cs" />
     <Compile Include="SelectionBaseAttribute.cs" />
     <Compile Include="CompilerServices/AcaciaReferenceValueWriter.cs" />
@@ -372,15 +355,12 @@
     <Compile Include="Serialization/AvalDatetime.cs" />
     <Compile Include="Serialization/BinaryValueReader.cs" />
     <Compile Include="Serialization/BinaryValueWriter.cs" />
-    <Compile Include="CompilerServices/DataValueReader.Values.cs" />
     <Compile Include="CompilerServices/DataValueReader.cs" />
     <Compile Include="Serialization/UnknownEnumNameException.cs" />
     <Compile Include="Serialization/IgnoreUnknownKeysAttribute.cs" />
-    <Compile Include="Serialization/ScriptCollectionCodec.Comparers.cs" />
     <Compile Include="Serialization/IScriptCollectionWireComparer.cs" />
     <Compile Include="Serialization/ScriptCollectionCodec.cs" />
     <Compile Include="Serialization/ScriptCollectionComparer.cs" />
-    <Compile Include="CompilerServices/ScriptSerializer.Types.cs" />
     <Compile Include="CompilerServices/ScriptSerializer.cs" />
     <Compile Include="CompilerServices/StoredValueReaders.cs" />
     <Compile Include="CompilerServices/TreeReader.cs" />
@@ -406,9 +386,7 @@
     <Compile Include="Time.cs" />
     <Compile Include="TooltipAttribute.cs" />
     <Compile Include="VersionAttribute.cs" />
-    <Compile Include="Transform2D.WorldTransform.cs" />
     <Compile Include="Transform2D.cs" />
-    <Compile Include="Transform3D.SpaceConversion.cs" />
     <Compile Include="Transform3D.cs" />
     <Compile Include="TransformFrameCache.cs" />
     <Compile Include="World.cs" />
@@ -441,7 +419,6 @@
     <Compile Include="Zones/ZoneOverrideRegistry.cs" />
     <Compile Include="Zones/ZoneRegistration.cs" />
     <Compile Include="Zones/ZoneType.cs" />
-    <Compile Include="Zones/Zones.ZoneOverrideRegistry.cs" />
     <Compile Include="CompilerServices/ZoneDeclarations.cs" />
     <Compile Include="Zones/ZoneShapeValidation.cs" />
     <Compile Include="Zones/ZoneBounds2D.cs" />
@@ -462,7 +439,6 @@
     <Compile Include="Zones/Zones.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D;'))))">
-    <Compile Include="Animation2D/Animator2D.Playback.cs" />
     <Compile Include="Animation2D/Animator2D.cs" />
     <Compile Include="Animation2D/Animator2DFinishedEvent.cs" />
     <Compile Include="Animation2D/SpriteAnimationClipAsset.cs" />
@@ -690,8 +666,6 @@
     <Compile Include="AudioCommandCaptureStatus.cs" />
     <Compile Include="AudioCommandReplay.cs" />
     <Compile Include="AudioCommandReplayProgress.cs" />
-    <Compile Include="AudioCommandReplay.Analysis.cs" />
-    <Compile Include="AudioCommandReplay.Recordings.cs" />
     <Compile Include="Audio.Automation.cs" />
     <Compile Include="AudioAutomation.cs" />
     <Compile Include="AudioAutomationPoint.cs" />
@@ -712,14 +686,12 @@
     <Compile Include="AudioDefaultDeviceChange.cs" />
     <Compile Include="AudioDeviceListChange.cs" />
     <Compile Include="AudioDeviceUpdate.cs" />
-    <Compile Include="AudioDevices.DeviceListChange.cs" />
     <Compile Include="AudioBusCpuCost.cs" />
     <Compile Include="AudioCpuCost.cs" />
     <Compile Include="AudioDiagnostics.cs" />
     <Compile Include="AudioEffect.cs" />
     <Compile Include="AudioEffectLoadState.cs" />
     <Compile Include="AudioEffectTargetKind.cs" />
-    <Compile Include="AudioEffect.Parameters.cs" />
     <Compile Include="AudioEffectParameterInfo.cs" />
     <Compile Include="AudioEffectParameterShape.cs" />
     <Compile Include="AudioProcessor.cs" />
@@ -770,7 +742,6 @@
     <Compile Include="AudioTransitionPhase.cs" />
     <Compile Include="AudioTransitionStatus.cs" />
     <Compile Include="EventState.cs" />
-    <Compile Include="AudioEventInstance.Effects.cs" />
     <Compile Include="Audio.Events.cs" />
     <Compile Include="AudioEventPlayOptions.cs" />
     <Compile Include="Audio.Concurrency.cs" />
@@ -849,7 +820,6 @@
     <Compile Include="AudioInputProcessingOptions.cs" />
     <Compile Include="AudioInputProcessingState.cs" />
     <Compile Include="AudioInputProcessingStatus.cs" />
-    <Compile Include="AudioMixer.Pcm.cs" />
     <Compile Include="AudioPcmFormat.cs" />
     <Compile Include="AudioPcmOptions.cs" />
     <Compile Include="AudioPcmRead.cs" />
@@ -953,11 +923,9 @@
     <Compile Include="AudioGraphClipScope.cs" />
     <Compile Include="AudioGraphReplacementState.cs" />
     <Compile Include="AudioSourceGraph.cs" />
-    <Compile Include="AudioSourceGraphDefinition.SourceGraphPlayback.cs" />
     <Compile Include="AudioSourceGraphOptions.cs" />
     <Compile Include="AudioVoice.SourceGraphPlayback.cs" />
     <Compile Include="AudioGraphComposition.cs" />
-    <Compile Include="AudioSourceGraphDefinition.SourceGraphComposition.cs" />
     <Compile Include="AudioGraphMath.cs" />
     <Compile Include="AudioGraphPin.cs" />
     <Compile Include="AudioGraphSignal.cs" />
@@ -975,7 +943,6 @@
     <Compile Include="Audio.StreamBuffers.cs" />
     <Compile Include="AudioStreamBufferOptions.cs" />
     <Compile Include="AudioStreamBufferStatus.cs" />
-    <Compile Include="AudioMixer.Recording.cs" />
     <Compile Include="AudioRecordedClip.cs" />
     <Compile Include="AudioRecording.cs" />
     <Compile Include="AudioRecordingOptions.cs" />
@@ -995,8 +962,6 @@
     <Compile Include="AudioListener3D.cs" />
     <Compile Include="Enablement/AudioListener3D.g.cs" />
     <Compile Include="AudioMarker.cs" />
-    <Compile Include="AudioMixer.Analysis.cs" />
-    <Compile Include="AudioMixer.Capture.cs" />
     <Compile Include="AudioLatencyCompensationState.cs" />
     <Compile Include="AudioLatencyCompensationStatus.cs" />
     <Compile Include="AudioMixer.cs" />
@@ -1028,7 +993,6 @@
     <Compile Include="AudioSidechain.cs" />
     <Compile Include="ZoneOverrides.cs" />
     <Compile Include="AudioSnapshotAsset.cs" />
-    <Compile Include="AudioMixer.Snapshots.cs" />
     <Compile Include="AudioSource2D.cs" />
     <Compile Include="Enablement/AudioSource2D.g.cs" />
     <Compile Include="AudioSource3D.cs" />
@@ -1151,7 +1115,6 @@
     <Compile Include="CompilerServices/LeafKind.cs" />
     <Compile Include="Behavior/LeafRequirement.cs" />
     <Compile Include="CompilerServices/LeafTable.cs" />
-    <Compile Include="Gameplay/AgentBrain.Graph.cs" />
     <Compile Include="Gameplay/GraphChangedEventArgs.cs" />
     <Compile Include="Gameplay/AgentBrain.cs" />
   </ItemGroup>
@@ -1334,7 +1297,6 @@
     <Compile Include="InputUnpairedDeviceUse.cs" />
     <Compile Include="InputDeviceLayout.cs" />
     <Compile Include="InputLayouts.cs" />
-    <Compile Include="Input.DeviceReads.cs" />
     <Compile Include="CompilerServices/InputFixedStep.cs" />
     <Compile Include="InputStepHandler.cs" />
     <Compile Include="CompilerServices/InputStepInvoker.cs" />
@@ -1353,19 +1315,13 @@
     <Compile Include="RumbleEffect.cs" />
     <Compile Include="CompilerServices/InputProviderRegistration.cs" />
     <Compile Include="InputProviderRuntime.cs" />
-    <Compile Include="InputProviderRuntime.Actions.cs" />
-    <Compile Include="CompilerServices/InputProviderRegistration.Layouts.cs" />
     <Compile Include="InputProviderContext.cs" />
-    <Compile Include="InputProviderContext.Actions.cs" />
-    <Compile Include="InputProviderContext.Display.cs" />
     <Compile Include="InputEventWriter.cs" />
-    <Compile Include="InputAction.InputBindingSlot.cs" />
     <Compile Include="InputBindingNative.cs" />
     <Compile Include="InputBindingSlot.cs" />
     <Compile Include="InputCompositePart.cs" />
     <Compile Include="InputBindingOverrides.cs" />
     <Compile Include="InputOverrideIssue.cs" />
-    <Compile Include="InputUser.Bindings.cs" />
     <Compile Include="InputUserBindings.cs" />
     <Compile Include="InputConflictPolicy.cs" />
     <Compile Include="InputRebind.cs" />
@@ -1374,16 +1330,12 @@
     <Compile Include="InputRebindOperation.cs" />
     <Compile Include="InputRebindOptions.cs" />
     <Compile Include="InputRebindStatus.cs" />
-    <Compile Include="InputSession.InputRebind.cs" />
-    <Compile Include="InputDevice.Display.cs" />
     <Compile Include="InputSettingsAsset.cs" />
     <Compile Include="CompilerServices/InputStepSamples.cs" />
     <Compile Include="NativeMethods.InputTestHelpers.cs" />
     <Compile Include="InputUsage.cs" />
     <Compile Include="InputUsages.cs" />
     <Compile Include="InputUser.cs" />
-    <Compile Include="InputUser.Rumble.cs" />
-    <Compile Include="Input.Users.cs" />
     <Compile Include="InputValue.cs" />
     <Compile Include="InputValueKind.cs" />
     <Compile Include="CompilerServices/InputTypes.cs" />
@@ -1489,13 +1441,10 @@
     <Compile Include="Networking/FfiStandaloneQuicServer.cs" />
     <Compile Include="Networking/Network.cs" />
     <Compile Include="Networking/SessionManager.cs" />
-    <Compile Include="Networking/Network.Identity.cs" />
     <Compile Include="Networking/NetworkIdentity.cs" />
     <Compile Include="Networking/FfiNetworkTime.cs" />
-    <Compile Include="Networking/Network.Time.cs" />
     <Compile Include="Networking/NetworkTime.cs" />
     <Compile Include="Networking/FfiNetworkInputAck.cs" />
-    <Compile Include="Networking/Network.InputAck.cs" />
     <Compile Include="Networking/NetworkInputAck.cs" />
     <Compile Include="Networking/NetworkInterest.cs" />
     <Compile Include="Networking/NetworkVisibility.cs" />
@@ -1510,8 +1459,6 @@
     <Compile Include="Networking/NetworkServerOptions.cs" />
     <Compile Include="Networking/NetworkTransportKind.cs" />
     <Compile Include="Networking/SendTarget.cs" />
-    <Compile Include="Networking/PostcardReader.AcaciaNetPostcard.cs" />
-    <Compile Include="Networking/PostcardWriter.AcaciaNetPostcard.cs" />
     <Compile Include="Networking/PostcardReader.cs" />
     <Compile Include="Networking/PostcardWriter.cs" />
     <Compile Include="Networking/INetSerializable.cs" />
@@ -1526,7 +1473,6 @@
     <Compile Include="Networking/ManagedWebSocketNetBackend.Types.cs" />
     <Compile Include="Networking/ManagedWebSocketNetBackend.cs" />
     <Compile Include="Networking/NativeNetBackend.cs" />
-    <Compile Include="Networking/NativeNetBackend.Authority.cs" />
     <Compile Include="Networking/IManagedNetEventSource.cs" />
     <Compile Include="Networking/INativeNetBackendLifecycle.cs" />
     <Compile Include="Networking/INetBackend.cs" />
@@ -1553,7 +1499,6 @@
     <Compile Include="Networking/NativeEcsIrBridge.cs" />
     <Compile Include="Networking/NetSession.cs" />
     <Compile Include="Networking/FfiScriptRpcRequest.cs" />
-    <Compile Include="Networking/Network.ScriptRpc.cs" />
     <Compile Include="Networking/RpcContext.cs" />
     <Compile Include="Networking/RpcPhase.cs" />
     <Compile Include="Networking/ScriptRpcMethod.cs" />
@@ -1639,8 +1584,6 @@
     <Compile Include="Persistence/SaveMetadata.cs" />
     <Compile Include="Persistence/SaveReadResult.cs" />
     <Compile Include="Persistence/SaveSlotInfo.cs" />
-    <Compile Include="Persistence/SaveSystem.Native.cs" />
-    <Compile Include="Persistence/SaveSystem.State.cs" />
     <Compile Include="Persistence/SaveStorageAvailability.cs" />
     <Compile Include="Persistence/SaveStorageStatus.cs" />
     <Compile Include="Persistence/SaveSystem.cs" />
@@ -1793,7 +1736,6 @@
     <Compile Include="Rendering2D/SpriteRenderer.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D;')) Or $([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D;'))))">
-    <Compile Include="Rendering/AcaciaRendererAsset.NativeConfig.cs" />
     <Compile Include="Rendering/AcaciaRenderPipeline.cs" />
     <Compile Include="Rendering/AcaciaUIOverlayFeatureAsset.cs" />
     <Compile Include="Rendering/AcaciaUIScreenCameraFeatureAsset.cs" />
@@ -1801,7 +1743,7 @@
     <Compile Include="Rendering/AcaciaRenderFeature2DAsset.cs" />
     <Compile Include="Rendering/AcaciaRenderFeature3DAsset.cs" />
     <Compile Include="Rendering/AcaciaRenderFeatureAsset.cs" />
-    <Compile Include="Rendering/AcaciaRendererAsset.Validation.cs" />
+    <Compile Include="Rendering/AcaciaRendererAsset.cs" />
     <Compile Include="Rendering/AcaciaRenderFeatureDescriptor.cs" />
     <Compile Include="Rendering/AcaciaRenderFeatureId.cs" />
     <Compile Include="Rendering/AcaciaRenderFeatureIdValues.cs" />
@@ -1919,7 +1861,6 @@
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN3D;'))))">
     <Compile Include="Terrain3D/StreamingConfig.cs" />
-    <Compile Include="Terrain3D/Terrain3D.SamplingAndTiles.cs" />
     <Compile Include="Terrain3D/Terrain3D.cs" />
     <Compile Include="Terrain3D/TerrainTileData.cs" />
     <Compile Include="Terrain3D/TerrainTileState.cs" />
@@ -1995,17 +1936,11 @@
     <Compile Include="CompilerServices/ITimelineTrackCheckpoint.cs" />
     <Compile Include="Timeline/TimelineCheckpoint.cs" />
     <Compile Include="CompilerServices/TimelineTrackCheckpoint.cs" />
-    <Compile Include="Timeline/TimelineCheckpoint.Replay.cs" />
     <Compile Include="Timeline/TimelinePlayer.Replay.cs" />
     <Compile Include="Timeline/TimelineReplay.cs" />
     <Compile Include="Timeline/TimelineReplayPolicy.cs" />
     <Compile Include="Timeline/ActivationBinder.Checkpoints.cs" />
-    <Compile Include="Timeline/ControlTrackBinder.Checkpoints.cs" />
-    <Compile Include="Timeline/AudioTrackBinder.Checkpoints.cs" />
-    <Compile Include="Timeline/AnimationOverrideBinder.Checkpoints.cs" />
     <Compile Include="Timeline/TimelinePlayer.Checkpoints.cs" />
-    <Compile Include="Timeline/TimelineBlendCoordinator.Checkpoints.cs" />
-    <Compile Include="Timeline/TimelineBlendCoordinator.Ownership.cs" />
     <Compile Include="Timeline/TimelineBlendCoordinator.cs" />
     <Compile Include="Timeline/TimelineClip.cs" />
     <Compile Include="Timeline/TimelineClipBuilder.cs" />
@@ -2036,12 +1971,10 @@
     <Compile Include="Timeline/TimelineRegistry.cs" />
     <Compile Include="Timeline/ActiveClipPair.cs" />
     <Compile Include="Timeline/TimelineSampler.cs" />
-    <Compile Include="Timeline/TimelineTomlLoader.Parser.cs" />
     <Compile Include="Timeline/TimelineTomlLoader.cs" />
     <Compile Include="Timeline/TimelineTomlReaders.cs" />
     <Compile Include="Timeline/TimelineTomlText.cs" />
     <Compile Include="Timeline/TimelineTrack.cs" />
-    <Compile Include="Timeline/TimelineValidator.Clips.cs" />
     <Compile Include="Timeline/TimelineDiagnosticSeverity.cs" />
     <Compile Include="Timeline/TimelineValidationDiagnostic.cs" />
     <Compile Include="Timeline/TimelineValidator.cs" />
@@ -2104,7 +2037,6 @@
     <Compile Include="Tweening/TweenTransformProperty.cs" />
     <Compile Include="Tweening/TweenTypedValue.cs" />
     <Compile Include="Tweening/TweenOutputBinding.cs" />
-    <Compile Include="Tweening/TweenTargets.Output.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_TWEENING;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO;'))))">
     <Compile Include="Tweening/TweenTargets.Audio.cs" />
@@ -2121,7 +2053,6 @@
     <Compile Include="Enablement/TextRenderer.g.cs" />
     <Compile Include="UI/UIActionBatch.cs" />
     <Compile Include="UI/UIWire.cs" />
-    <Compile Include="UI/UIActionBatch.ActionEvent.cs" />
     <Compile Include="UI/UIActionCursor.cs" />
     <Compile Include="UI/UIActionEvent.cs" />
     <Compile Include="UI/UIActionModifiers.cs" />
@@ -2147,9 +2078,7 @@
     <Compile Include="UI/RenderMode.cs" />
     <Compile Include="UI/UICanvas.cs" />
     <Compile Include="Enablement/UICanvas.g.cs" />
-    <Compile Include="UI/UICanvas.Mount.cs" />
     <Compile Include="UI/UICanvasMount.cs" />
-    <Compile Include="UI/UICanvas.Image.cs" />
     <Compile Include="UI/UICollectionChange.cs" />
     <Compile Include="UI/UICollectionDiffKind.cs" />
     <Compile Include="UI/UICollectionField.cs" />
@@ -2164,23 +2093,16 @@
     <Compile Include="UI/UIPresentationHit.cs" />
     <Compile Include="UI/UISelector.cs" />
     <Compile Include="UI/UIBindingWrite.cs" />
-    <Compile Include="UI/UIPresentation.Bindings.cs" />
-    <Compile Include="UI/UIPresentation.Collections.cs" />
     <Compile Include="UI/UIDrawItem.cs" />
     <Compile Include="UI/UIDrawKind.cs" />
-    <Compile Include="UI/UIPresentation.Draw.cs" />
     <Compile Include="UI/UIElementRect.cs" />
     <Compile Include="UI/UIFocusDirection.cs" />
-    <Compile Include="UI/UIPresentation.Focus.cs" />
-    <Compile Include="UI/UIPresentation.Scroll.cs" />
     <Compile Include="UI/UIScrollAlignment.cs" />
-    <Compile Include="UI/UIPresentation.Tree.cs" />
     <Compile Include="UI/UIScreenDescriptor.cs" />
     <Compile Include="UI/UIScreenEntry.cs" />
     <Compile Include="UI/UIScreenStack.cs" />
     <Compile Include="UI/UIWorldPlacement.cs" />
     <Compile Include="UI/UIAbi.g.cs" />
-    <Compile Include="UI/UIMessageBuilder.Collections.cs" />
     <Compile Include="UI/UIMessageBuilder.cs" />
     <Compile Include="UI/UIPresentationProperties.g.cs" />
     <Compile Include="UI/UIPropertyId.g.cs" />
@@ -2191,8 +2113,6 @@
     <Compile Include="UI/UIPosition2.cs" />
     <Compile Include="UI/UIStyleWire.cs" />
     <Compile Include="UI/UITextRange.cs" />
-    <Compile Include="UI/UIWire.Direct.cs" />
-    <Compile Include="UI/UIWire.Property.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_VIDEO;'))))">
     <Compile Include="Video/VideoAbi.cs" />
@@ -2201,7 +2121,6 @@
     <Compile Include="Video/VideoPlaybackError.cs" />
     <Compile Include="Video/VideoSurface.cs" />
     <Compile Include="Video/VideoSnapshot.cs" />
-    <Compile Include="Video/VideoSurface.Playback.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_WATER;'))))">
     <Compile Include="Water/Water.cs" />
