@@ -2,22 +2,6 @@ use std::path::PathBuf;
 use std::process::Command;
 
 #[test]
-fn runtime_view_manifest_excludes_authoring_and_encoder_crates() {
-    let manifest = include_str!("../../Cargo.toml");
-    for forbidden in [
-        "acacia-graph =",
-        "acacia-graph-view-build =",
-        "toml.workspace",
-        "toml_edit",
-    ] {
-        assert!(
-            !manifest.contains(forbidden),
-            "decode-only runtime manifest contains forbidden dependency token {forbidden:?}"
-        );
-    }
-}
-
-#[test]
 fn runtime_public_surface_has_no_source_topology_mutation_or_encoding_api() {
     let sources = [
         include_str!("../../src/lib.rs"),

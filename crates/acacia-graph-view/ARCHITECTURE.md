@@ -65,7 +65,7 @@ Package: `acacia-graph`. Zone: runtime.
 
 ## Testing
 
-- `tests/integration/main.rs` guards the boundary: the manifest and public
+- `tests/integration/main.rs` guards the boundary: the public
   sources hold no authoring or encoding tokens, and `cargo tree` shows
   `acacia-runtime` with `acacia-graph` reaching this crate but not
   `acacia-graph`, the encoder, `acacia-import` or `acacia-editor`, and

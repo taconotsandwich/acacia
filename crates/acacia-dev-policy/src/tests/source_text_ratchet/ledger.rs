@@ -27,10 +27,6 @@ pub(super) const LEGACY_SOURCE_TEXT_TESTS: &[(&str, &str)] = &[
         "integration::main::runtime_public_surface_has_no_source_topology_mutation_or_encoding_api",
     ),
     (
-        "crates/acacia-graph-view/tests/integration/main.rs",
-        "integration::main::runtime_view_manifest_excludes_authoring_and_encoder_crates",
-    ),
-    (
         "crates/acacia-graph/src/tests/boundary_tests/mod.rs",
         "boundary_tests::authoring_core_has_no_runtime_editor_or_import_dependency",
     ),
