@@ -11,6 +11,11 @@ type Collector = fn(&World, &NodeFile, &NodeComponentRegistry, &[AssetId]) -> Ve
 
 /// Engine package metadata used by the scene activation barrier. This does not
 /// execute gameplay callbacks or change explicitly requested asynchronous loads.
+///
+/// Each collector names the assets a scene waits on, and the barrier loads them
+/// through the asset server. A collector names only assets the asset server
+/// owns: a scene never waits on a data asset, whose one owner is the data store
+/// that reads it at boot.
 #[doc(hidden)]
 #[derive(Default)]
 pub struct SceneAssetReferences {

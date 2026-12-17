@@ -159,9 +159,9 @@ enabled = ["acacia-rendering3d"]
     )
     .unwrap();
 
-    let authoring = super::authoring_registry::authoring_components();
+    let authoring = acacia_import::authoring_components();
     let parsed = acacia_node::parse_node_file(&directional_light_missing_casts_shadows_world()).unwrap();
-    let (canonical, issues) = acacia_node::canonicalize_node_components(&parsed, &authoring.registry);
+    let (canonical, issues) = acacia_node::canonicalize_node_components(&parsed, authoring.registry());
     assert!(issues.is_empty(), "fixture canonicalizes before decoding: {issues:?}");
     acacia_node::write_node_file(&project_dir.join("assets/worlds/main.acacia"), &canonical).unwrap();
 

@@ -101,6 +101,10 @@ decodes each component through the registry, and runs the
    `loaded_node_system` run drops roots that died or left the file and
    unloads a file left with none. A copy made at the root keeps its
    source's owner, and no copy is a loaded root.
+9. Scene readiness waits only on assets the asset server owns: the node
+   files' own references and what each `SceneAssetReferences` collector
+   names. A scene never waits on a data asset, whose one owner is the
+   data store that reads it at boot, so no collector names one.
 
 ## Dependencies
 

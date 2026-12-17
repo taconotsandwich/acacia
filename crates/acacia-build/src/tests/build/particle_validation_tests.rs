@@ -34,11 +34,11 @@ dimension = "3d"
 
 #[cfg(feature = "acacia-particles3d")]
 fn emitters(systems: &[&str]) -> Vec<ParticleEmitterUse> {
-    let authoring = super::super::authoring_registry::authoring_components();
+    let authoring = acacia_import::authoring_components();
     particle_emitters(
         Path::new("assets/worlds/sparks.acacia"),
         &world(systems),
-        &authoring.registry,
+        authoring.registry(),
     )
 }
 

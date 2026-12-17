@@ -17,6 +17,10 @@ Package: none. Zone: tooling.
   pool and the `acacia-import-worker` binary, whose runtime registers
   built-in, native and managed importers.
 - Owns asset hot reload for editor and development apps.
+- Owns the authoring component registry: the node component descriptors
+  of every engine package it is compiled with, each attributed to its
+  owning package. The node importer and `acacia-build` both resolve
+  authored component names through it.
 - Holds no format logic: format and domain importers live in their own
   crates and register through `acacia-import-core`.
 
@@ -30,7 +34,8 @@ Package: none. Zone: tooling.
 | `registry`, `evaluation` | `ImporterRegistry`, the worker catalog and supervisor behind `analyze` and `execute`; `ImportEvaluation`, whether a recorded action is current |
 | `action_cache` | `ActionCacheTransport`, `HttpActionCacheTransport`, `ActionCacheStats` |
 | `worker` | Coordinator: `WorkerSupervisor` (`client`), `WorkerProcess` and its protocol driver (`process`), `WorkerPoolConfig`, executable lookup, failures. Worker: `runtime`, `capabilities`, `builtins` |
-| `acaciadata_importer`, `node_importer`, `managed_importer` | Worker importers: typed `.acaciadata` sources (materials, timelines with retired-track rejection in analysis and execution, shape profiles, 3D tilesets), `.acacia` nodes, and C# importers through the hosted .NET runtime |
+| `authoring_registry` | `AuthoringComponents` and `authoring_components`: the descriptors of every compiled engine package with their owners, and `validate_enabled_packages` |
+| `acaciadata_importer`, `node_importer`, `managed_importer` | Worker importers: typed `.acaciadata` sources (materials, timelines with retired-track rejection in analysis and execution, shape profiles, 3D tilesets), `.acacia` nodes packed with descriptor-id component keys, and C# importers through the hosted .NET runtime |
 | `morph_bindings` | Republishes morph binding descriptors after each commit for the managed source generator |
 | `watcher`, `systems`, `plugin` | `AssetWatcher`, `poll_watcher_system`, `AssetWatcherPlugin` |
 | `rename_detect` | `RenameDetector`, rename detection by content hash |
@@ -106,6 +111,10 @@ savepoint, folds changes into `ImportOutcome`s and emits root
     and imports from source once per source, or once per object for a
     load, its fresh objects included; a second failure carries the first
     as `first_attempt`. `off` reports the first failure.
+12. The node importer packs every component in the descriptor-id form
+    players decode, so an imported node loads as is. A component no
+    compiled engine package registers, or one whose fields break its
+    descriptor, fails the import.
 
 ## Dependencies
 
@@ -113,8 +122,10 @@ savepoint, folds changes into `ImportOutcome`s and emits root
   `acacia-process-supervisor`, `acacia-import-core`, `acacia-project`,
   `acacia-paths`, `acacia-core`, `acacia-fs` (`watch`), `acacia-loader`
   (`hot-reload`), `acacia-ecs`, `acacia-app`, `acacia-node`,
-  `acacia-binary`, `ureq`.
-- Engine package features add format and domain import crates;
+  `acacia-binary`, `acacia-api-desc`, `acacia-zone` (`authoring`), `ureq`.
+- Engine package features add format and domain import crates, and the
+  package crates whose node component descriptors `authoring_registry`
+  registers;
   `import-worker` adds `acacia-dylib`, `acacia-engine-packages`,
   `acacia-script-cs`, `acacia-node/node-references`; `shader-compiler`
   adds `acacia-rendering-shader-aot`, `acacia-shader`, `acacia-shader-aot`.
@@ -135,7 +146,8 @@ savepoint, folds changes into `ImportOutcome`s and emits root
 
 - `src/tests/` covers planning, claims, batch graphs, progress, scheduling,
   cache and retry, state, Stage 2 shader/material compilation, worker lifecycle, catalog
-  scoping, service, failed loads, built-in importers, watcher, rename detection.
+  scoping, service, failed loads, built-in importers, the authoring
+  registry, watcher, rename detection.
 - `tests/integration/` exercises `acacia-import-worker` end-to-end across
   worker contracts, package importers (`import_*`) and `tests/fixtures/import_model_parity/`.
 - Steps: `breadth.acacia-import` (`import-worker-fixtures`),
@@ -146,5 +158,5 @@ savepoint, folds changes into `ImportOutcome`s and emits root
 
 - `ProjectImportService::open`, `open_editor`, `prepare_editor_target`,
   `retry_failed_load`, `collect_project_material_inputs` (`shader-compiler`),
-  `root_compiled_asset_diagnostics`, `run_import_worker_stdio` and
-  `AssetWatcherPlugin`.
+  `root_compiled_asset_diagnostics`, `run_import_worker_stdio`,
+  `authoring_components` and `AssetWatcherPlugin`.

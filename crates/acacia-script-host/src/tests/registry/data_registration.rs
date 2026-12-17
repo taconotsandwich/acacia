@@ -162,6 +162,10 @@ fn a_data_name_is_derived_or_a_dotted_managed_name() {
         assert_eq!(entry.name().as_str(), name);
     }
 
+    let header = |name: &str| registry.get(ScriptTypeId::from_name(name)).unwrap().header().to_owned();
+    assert_eq!(header("Game.Items.Weapon"), "Weapon");
+    assert_eq!(header("mygame::WeaponStatsV2"), "mygame::WeaponStatsV2");
+
     for name in ["Game..Weapon", "Game.1Weapon", "Weapon", "a::b::C"] {
         let records = [data_record(name, &[], &[])];
         assert!(

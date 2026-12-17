@@ -1,0 +1,46 @@
+schema = 0
+registry_sha256 = "61b6c4864a81ce97597f6f9dc6e6920d87674a236bd4e5cd546bc84ecaedab86"
+
+[[manifests]]
+target_key = "p5_linux-a6_x86_64-rclient-fbc-m4096"
+manifest_sha256 = "7e2e853c188b37f0e555990d92c51d5fcfe03eb20efd480ce9e4d71cabcea0fb"
+
+[manifests.target]
+platform = "linux"
+architecture = "x86_64"
+role = "client"
+texture_format = "bc"
+max_texture_size = 4096
+
+[[manifests]]
+target_key = "p5_linux-a6_x86_64-reditor-foriginal-m4096"
+manifest_sha256 = "de7ff959a47ed4ea940acb9e43a6970c681f13f305995f18defd34103e51173c"
+
+[manifests.target]
+platform = "linux"
+architecture = "x86_64"
+role = "editor"
+texture_format = "original"
+max_texture_size = 4096
+
+[[manifests]]
+target_key = "p5_macos-a7_aarch64-rclient-fbc-m4096"
+manifest_sha256 = "12a478325f967bcc8d79a7560b3ae68d2d5844d885f8c3af8ac82b14b95f351d"
+
+[manifests.target]
+platform = "macos"
+architecture = "aarch64"
+role = "client"
+texture_format = "bc"
+max_texture_size = 4096
+
+[[manifests]]
+target_key = "p5_macos-a7_aarch64-reditor-foriginal-m4096"
+manifest_sha256 = "24feee1b6f00310fea48d1153f354733e4389712bc0e179591a94ddd119fd76a"
+
+[manifests.target]
+platform = "macos"
+architecture = "aarch64"
+role = "editor"
+texture_format = "original"
+max_texture_size = 4096

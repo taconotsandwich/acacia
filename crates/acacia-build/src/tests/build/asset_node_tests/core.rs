@@ -436,7 +436,8 @@ intensity = 50.0
 
     // Packing rewrites authored component names to descriptor-id keys, so the
     // round-trip carries the stable ids the players decode, not the names.
-    let registry = super::authoring_registry::authoring_components().registry;
+    let authoring = acacia_import::authoring_components();
+    let registry = authoring.registry();
     let mesh_renderer = registry.get_by_name("MeshRenderer").unwrap();
     let rigidbody = registry.get_by_name("Rigidbody3D").unwrap();
     let point_light = registry.get_by_name("PointLight3D").unwrap();

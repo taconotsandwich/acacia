@@ -23,7 +23,7 @@ Package: `acacia-core`. Zone: runtime.
 | `src/config.rs`, `src/asset_data.rs`, `src/env_overrides.rs`, `src/project_time.rs` | `RuntimeConfig` from the manifest; data discovery and mounting; `EnvOverrides`; fixed timestep and controlled clock |
 | `src/plugins/` | Plugin assembly: `pipeline` (2D-only or standard path), `base` (core, domain, media, render support), `render`, `packages`, `tail` (UI, graph view, window output) |
 | `src/player_composition.rs`, `src/graphics.rs`, `src/graphics_backend_override.rs`, `src/offscreen_screen.rs` | `PlayerComposition`, `PlayerGraphics`, `PlayerOutput`; backend selection; the `ACACIA_GRAPHICS_BACKEND` override, built in every feature set; the screen a host presents offscreen frames on |
-| `src/world_boot.rs`, `src/scene_assets.rs`, `src/server_loop.rs` | Startup node, server node load policy, baked renderer merge; script asset references of scenes; the server's fixed-tick loop |
+| `src/world_boot.rs`, `src/scene_assets.rs`, `src/server_loop.rs` | Startup node, server node load policy, baked renderer merge; script asset references of scenes, data assets left out; the server's fixed-tick loop |
 | `src/managed_scripts/`, `src/coreclr_host.rs`, `src/ffi_exports.rs`, `src/package_ffi.rs` | C# hosting, native plugin loading, play sessions and reload; the shared CoreCLR host; keeping P/Invoke exports linked; generated `-ffi` package registration |
 | `src/pending_scripts/`, `src/pending_script_diagnostics.rs`, `src/rust_scripts.rs` | Attaching authored scripts, the per-frame attach pass, native Rust scripts |
 | `src/web.rs`, `src/web/`, `src/web_boot.rs`, `src/web_settings.rs`, `src/android.rs` | Web entry, boot data fetch, managed bridge; the browser-free web boot steps (app ownership hand-off, scripting-off metadata check, canvas id check) that the host test build also compiles; Android asset extraction |
@@ -95,6 +95,12 @@ shuts down an app that recorded a `StartupError` and returns the error.
     first removes every managed UI listener slot (under `acacia-ui`), then
     runs the package resets, and only then does C#'s play exit free the
     GC handles it holds: no slot outlives the handle it owns.
+14. A scene never waits on a data asset: its one owner is the data store,
+    which the data pre-cache fills at boot, and no loader serves it. The
+    script reference collector in `scene_assets` leaves out every reference
+    whose catalog type is a registered data type, managed in the
+    `DataAssetStore` or native by its header; missing and other references
+    stay for readiness to load or report.
 
 ## Dependencies
 

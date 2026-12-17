@@ -1,7 +1,7 @@
-// Imported node assets stage into content groups through the same
-// canonicalize-and-validate path the world packer uses, so the name-form
-// component keys the node importer preserves never reach a player that
-// decodes descriptor ids only.
+// Imported node assets stage into content groups verbatim: the node importer
+// already wrote every component in the descriptor-id form players decode.
+// Staging still checks them against the project's engine packages and the
+// runtime decoders, so a node a player would refuse fails the build instead.
 
 #[cfg(feature = "acacia-rendering")]
 fn read_group_asset(path: &std::path::Path, asset_id: AssetId) -> (Vec<AssetId>, Vec<u8>) {
@@ -53,11 +53,21 @@ Priority = 0
     .unwrap()
 }
 
-/// A name-form imported node must leave content-group staging in canonical
-/// descriptor-id form with its authored field values intact.
+/// The bytes the node importer writes for `node_file`: every component in
+/// descriptor-id form.
+#[cfg(any(feature = "acacia-rendering2d", feature = "acacia-rendering3d"))]
+fn importer_output(node_file: &acacia_node::NodeFile) -> Vec<u8> {
+    let authoring = acacia_import::authoring_components();
+    let (canonical, issues) = acacia_node::canonicalize_node_components(node_file, authoring.registry());
+    assert!(issues.is_empty(), "fixture canonicalizes cleanly: {issues:?}");
+    acacia_node::binary::write::write_binary(&canonical).unwrap()
+}
+
+/// A name-form component key is not something a player decodes, so an import
+/// output that still carries one fails content-group staging with its path.
 #[cfg(feature = "acacia-rendering2d")]
 #[test]
-fn imported_name_form_node_stages_canonical() {
+fn imported_name_form_node_fails_staging() {
     let dir = tempfile::tempdir().unwrap();
     let project_dir = dir.path();
     let id = AssetId::new();
@@ -86,37 +96,26 @@ compression = "none"
     .unwrap();
     std::fs::create_dir_all(project_dir.join("assets")).unwrap();
 
-    // Write the node into the import cache exactly as the node importer does:
-    // verbatim binary, keeping the `Camera2D` name-form component key.
+    // Packed without canonicalizing, so the `Camera2D` name-form key stays.
     let imported = acacia_node::binary::write::write_binary(&authored_camera_node(2.5)).unwrap();
     write_node_import_output(project_dir, &test_target(), id, id, "camera.bin", &imported);
 
     write_project_registry(project_dir, &write_registry_toml(&[(id, "worlds/main.acacia")]));
 
     let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
-    build_and_pack_content_groups(&ctx).unwrap();
-
-    let (_, payload) = read_group_asset(&ctx.build_dir.join("data/groups/core.group"), id);
-    let staged = acacia_node::binary::read::read_binary(&payload).unwrap();
-
-    let (key, value) = staged.nodes[0].components.iter().next().unwrap();
-    let staged_id = key
-        .parse::<acacia_api_desc::DescriptorId>()
-        .expect("a staged component key must be a descriptor id, not a name");
-
-    let authoring = super::authoring_registry::authoring_components();
-    let camera = authoring.registry.get_by_name("Camera2D").unwrap();
-    assert_eq!(
-        staged_id, camera.descriptor.id,
-        "staged key must be the Camera2D descriptor id"
-    );
-
-    let decoded = acacia_node::file::try_decode_component_payload(key, value).unwrap();
-    let fields = acacia_node::file::decode_component_fields(&camera.component_descriptor, &decoded.fields).unwrap();
-    assert_eq!(
-        fields.get("Zoom").and_then(|v| v.as_float()),
-        Some(2.5),
-        "the authored Zoom must survive canonicalization"
+    let err = build_and_pack_content_groups(&ctx).expect_err("a name-form component key must fail staging");
+    let BuildError::ContentGroups(inner) = err else {
+        panic!("expected ContentGroups error, got: {err:?}");
+    };
+    let crate::error::ContentGroupBuildError::InvalidImportedNodeComponents { asset_path, issues } = *inner else {
+        panic!("expected InvalidImportedNodeComponents, got: {inner:?}");
+    };
+    assert_eq!(asset_path, "assets/worlds/main.acacia");
+    assert!(
+        issues.iter().any(|issue| issue.contains("node 'Camera'")
+            && issue.contains("Camera2D")
+            && issue.contains("component key must be a descriptor id")),
+        "must name the node and the name-form key: {issues:?}"
     );
 }
 
@@ -153,7 +152,7 @@ compression = "none"
     .unwrap();
     std::fs::create_dir_all(project_dir.join("assets")).unwrap();
 
-    let imported = acacia_node::binary::write::write_binary(&authored_camera_node(1.0)).unwrap();
+    let imported = importer_output(&authored_camera_node(1.0));
     write_node_import_output(project_dir, &test_target(), id, id, "camera.bin", &imported);
 
     write_project_registry(project_dir, &write_registry_toml(&[(id, "worlds/main.acacia")]));
@@ -176,12 +175,11 @@ compression = "none"
     );
 }
 
-/// An already-canonical importer output stages unchanged: its single
-/// descriptor-id component key, its field values, and its non-component
-/// surfaces (scripts and transform) all survive the read/write round trip.
+/// An importer output stages byte for byte, its descriptor-id component and
+/// authored field values intact.
 #[cfg(feature = "acacia-rendering2d")]
 #[test]
-fn already_canonical_node_stages_unchanged() {
+fn importer_output_stages_verbatim() {
     let dir = tempfile::tempdir().unwrap();
     let project_dir = dir.path();
     let id = AssetId::new();
@@ -201,14 +199,7 @@ enabled = ["acacia-rendering2d"]
     .unwrap();
     std::fs::create_dir_all(project_dir.join("assets")).unwrap();
 
-    // Canonicalize before writing into the cache, so the imported bytes are
-    // already in descriptor-id form and staging must pass them through as-is.
-    let authoring = super::authoring_registry::authoring_components();
-    let (canonical, issues) =
-        acacia_node::canonicalize_node_components(&authored_camera_node(3.0), &authoring.registry);
-    assert!(issues.is_empty(), "fixture canonicalizes cleanly: {issues:?}");
-
-    let imported = acacia_node::binary::write::write_binary(&canonical).unwrap();
+    let imported = importer_output(&authored_camera_node(2.5));
     write_node_import_output(project_dir, &test_target(), id, id, "camera.bin", &imported);
 
     // No content_groups config: the node falls into the default group, which
@@ -219,40 +210,23 @@ enabled = ["acacia-rendering2d"]
     build_and_pack_content_groups(&ctx).unwrap();
 
     let (_, payload) = read_group_asset(&ctx.build_dir.join("data/groups/default.group"), id);
+    assert_eq!(payload, imported, "the importer output stages byte for byte");
+
     let staged = acacia_node::binary::read::read_binary(&payload).unwrap();
-
-    let staged_node = &staged.nodes[0];
-    let canonical_node = &canonical.nodes[0];
-
-    // Exactly one component, still a descriptor id, byte-identical to the
-    // canonical input (same key, same field payload).
-    assert_eq!(staged_node.components.len(), 1);
-    let (key, _) = staged_node.components.iter().next().unwrap();
-    assert!(
-        key.parse::<acacia_api_desc::DescriptorId>().is_ok(),
-        "the canonical key stays a descriptor id: {key}"
-    );
+    let (key, value) = staged.nodes[0].components.iter().next().unwrap();
+    let authoring = acacia_import::authoring_components();
+    let camera = authoring.registry().get_by_name("Camera2D").unwrap();
     assert_eq!(
-        staged_node.components, canonical_node.components,
-        "the component table survives staging unchanged"
+        key.parse::<acacia_api_desc::DescriptorId>().ok(),
+        Some(camera.descriptor.id),
+        "the staged key is the Camera2D descriptor id"
     );
-
-    // Non-component surfaces survive the read_binary -> write_binary round trip.
+    let decoded = acacia_node::file::try_decode_component_payload(key, value).unwrap();
+    let fields = acacia_node::file::decode_component_fields(&camera.component_descriptor, &decoded.fields).unwrap();
     assert_eq!(
-        staged_node.scripts, canonical_node.scripts,
-        "authored scripts survive staging"
-    );
-    assert!(
-        !staged_node.scripts.is_empty(),
-        "the fixture carries a script to prove scripts survive"
-    );
-    assert_eq!(
-        staged_node.transform_2d, canonical_node.transform_2d,
-        "the authored transform survives staging"
-    );
-    assert_eq!(
-        staged_node.refs, canonical_node.refs,
-        "the reference table survives staging"
+        fields.get("Zoom").and_then(|v| v.as_float()),
+        Some(2.5),
+        "the authored Zoom survives staging"
     );
 }
 
@@ -315,7 +289,7 @@ shadow_resolution = 1024
     ))
     .unwrap();
 
-    let imported = acacia_node::binary::write::write_binary(&broken_light).unwrap();
+    let imported = importer_output(&broken_light);
     write_node_import_output(project_dir, &test_target(), id, id, "light.bin", &imported);
 
     write_project_registry(project_dir, &write_registry_toml(&[(id, "worlds/main.acacia")]));

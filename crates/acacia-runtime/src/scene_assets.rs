@@ -6,6 +6,14 @@ use acacia_node::NodeFile;
 #[cfg(feature = "scripting")]
 mod managed;
 
+/// The asset references a scene's scripts hold, for scene readiness to load
+/// before the scene activates.
+///
+/// Data assets are left out: their one owner is the data store, which reads
+/// their raw bytes at boot, and the asset server registers no loader for them.
+/// A scene never waits on a data asset. A reference the catalog does not know,
+/// or whose type is no registered data type, stays in, so readiness still
+/// reports it.
 pub(crate) fn collect(
     world: &World,
     scene: &NodeFile,
@@ -44,7 +52,37 @@ pub(crate) fn collect(
             }
         }
     }
+    references.retain(|reference| !is_data_asset(world, reference));
     references
+}
+
+/// Whether `reference` names an asset whose catalog type is a registered data
+/// type: a managed one in the [`DataAssetStore`], the rule the boot data
+/// pre-cache applies, or a native one by its asset header.
+///
+/// [`DataAssetStore`]: acacia_scripting_core::data_store::DataAssetStore
+fn is_data_asset(world: &World, reference: &str) -> bool {
+    let Some(type_name) = reference
+        .parse::<AssetId>()
+        .ok()
+        .and_then(|id| world.get_resource::<acacia_loader::AssetServer>()?.type_name_for_id(id))
+    else {
+        return false;
+    };
+    #[cfg(feature = "scripting")]
+    if world
+        .get_resource::<acacia_scripting_core::data_store::DataAssetStore>()
+        .is_some_and(|store| store.registered_type_id(&type_name).is_some())
+    {
+        return true;
+    }
+    #[cfg(all(not(target_arch = "wasm32"), feature = "scripting-rs"))]
+    if crate::rust_scripts::native_data_registry_for_world(world)
+        .is_some_and(|registry| registry.iter().any(|entry| entry.header() == type_name))
+    {
+        return true;
+    }
+    false
 }
 
 fn reference_value(value: &Value, references: &mut Vec<String>) {
