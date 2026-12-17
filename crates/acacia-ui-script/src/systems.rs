@@ -10,10 +10,7 @@
 //! the box this frame lays out even on the frame a document mounts.
 
 use acacia_ecs::World;
-use acacia_ui_api::{
-    UIActionCursor, UIActionCursorOverrun, UICommandResult, UICommandResultValueData, UIListenerHosts,
-    UIPresentationCommand, UIPresentationCommandData,
-};
+use acacia_ui_api::{UIActionCursor, UIActionCursorOverrun, UICommandResult, UIPresentationCommand};
 
 use super::action::{UIActionEvent, UIScriptActionCursor};
 use super::apply::{apply_commands, reads_layout};
@@ -111,22 +108,9 @@ pub fn ui_script_command_system(world: &mut World) {
             &now,
             arena.bytes(),
             &mut out,
+            &mut |_| None,
         )
     };
-    for (command, result) in now.iter().zip(&applied) {
-        let Ok(UIPresentationCommandData::RemoveEventListener(args)) = command.data() else {
-            continue;
-        };
-        if !matches!(result.value.data(), Ok(UICommandResultValueData::Boolean(value)) if value.get()) {
-            continue;
-        }
-        if let Some(host) = world
-            .get_resource::<UIListenerHosts>()
-            .and_then(|hosts| hosts.get(args.host))
-        {
-            host.remove(world, args.listener);
-        }
-    }
     held_reads.extend(
         reads
             .into_iter()
@@ -185,7 +169,16 @@ fn answer_reads(
         };
         let mut queue = resources.borrow_mut::<EngineEventQueue>();
         let mut actions = queue.as_deref_mut().map(UIActionSink::new);
-        apply_commands(world, &mut store, actions.as_mut(), &order, &commands, &[], arena)
+        apply_commands(
+            world,
+            &mut store,
+            actions.as_mut(),
+            &order,
+            &commands,
+            &[],
+            arena,
+            &mut |_| None,
+        )
     };
     let mut answers = positions.into_iter().zip(answers).peekable();
     let mut merged = Vec::with_capacity(results.len() + commands.len());

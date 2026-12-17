@@ -12,9 +12,15 @@ public static class MarshalHelper
     private static readonly HashSet<ulong> Allocated = new();
 
     /// <summary>Allocate a GCHandle for a behaviour and return its integer value.</summary>
-    public static ulong Alloc(AcaciaScript behaviour)
+    public static ulong Alloc(AcaciaScript behaviour) => AllocTarget(behaviour);
+
+    /// <summary>
+    /// Allocate a GCHandle for an object the native side holds and return its
+    /// integer value. Administrative play exit frees it with the rest.
+    /// </summary>
+    internal static ulong AllocTarget(object target)
     {
-        var handle = System.Runtime.InteropServices.GCHandle.Alloc(behaviour);
+        var handle = System.Runtime.InteropServices.GCHandle.Alloc(target);
         ulong value = (ulong)System.Runtime.InteropServices.GCHandle.ToIntPtr(handle);
         lock (Gate)
         {
@@ -26,7 +32,14 @@ public static class MarshalHelper
     }
 
     /// <summary>Retrieve the behaviour from a GCHandle integer value.</summary>
-    public static AcaciaScript? GetBehaviour(ulong handleValue)
+    public static AcaciaScript? GetBehaviour(ulong handleValue) => GetTarget<AcaciaScript>(handleValue);
+
+    /// <summary>
+    /// The object a live handle this helper allocated holds, when it is a
+    /// <typeparamref name="T"/>; null for any other value.
+    /// </summary>
+    internal static T? GetTarget<T>(ulong handleValue)
+        where T : class
     {
         if (handleValue == 0)
             return null;
@@ -35,7 +48,7 @@ public static class MarshalHelper
             if (!Allocated.Contains(handleValue))
                 return null;
             var handle = System.Runtime.InteropServices.GCHandle.FromIntPtr((IntPtr)handleValue);
-            return handle.Target as AcaciaScript;
+            return handle.Target as T;
         }
     }
 

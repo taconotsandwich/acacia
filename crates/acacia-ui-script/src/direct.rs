@@ -2,13 +2,15 @@ use super::{
     apply::apply_commands,
     arena::{UIMessageArena, arena_slice},
 };
+use std::sync::Arc;
+
 use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_events::EngineEventQueue;
 use acacia_ui_api::{
     AbiDecodeError, AbiType, UICommandResult, UICommandResultValue, UICommandResultValueData, UIDirectResult,
-    UIElementId, UIListenerHostKind, UIListenerId, UIMessage, UIMessageRootKind, UIMessageWriter, UIPropertyValue,
-    UIPropertyValueData, UISliceRef, UITextRange,
+    UIElementId, UIListenerCallback, UIListenerHostKind, UIListenerId, UIMessage, UIMessageRootKind, UIMessageWriter,
+    UIPropertyValue, UIPropertyValueData, UISliceRef, UITextRange,
 };
 use acacia_ui_mount::{
     UIDocumentStore,
@@ -24,22 +26,34 @@ pub fn canvas_owns_element(world: &World, canvas: Entity, element: UIElementId) 
         .is_some_and(|store| store.contains(canvas) && element_owner(&store, element) == Ok(canvas))
 }
 
-/// Whether `listener` is a live handle registered on `canvas` and `element` for `host`.
-pub fn canvas_owns_listener(
-    world: &World,
-    canvas: Entity,
-    element: UIElementId,
-    host: UIListenerHostKind,
-    listener: UIListenerId,
-) -> bool {
+/// Whether `listener` is a listener slot on `element` of the instance mounted on `canvas`.
+pub fn canvas_owns_listener(world: &World, canvas: Entity, element: UIElementId, listener: UIListenerId) -> bool {
     world
         .get_resource::<UIDocumentStore>()
-        .is_some_and(|store| store.owns_listener(canvas, element, host, listener))
+        .is_some_and(|store| store.owns_listener(canvas, element, listener))
+}
+
+/// Remove every listener `owner` owns on every canvas, or only those of its
+/// `instance`, releasing their callables. A host calls this when what owns
+/// the callables goes: a script instance detaching, or managed play ending.
+pub fn remove_listeners_of(world: &mut World, owner: UIListenerHostKind, instance: Option<u64>) {
+    if let Some(store) = world.get_resource_mut::<UIDocumentStore>() {
+        store.remove_listeners_of(owner, instance);
+    }
 }
 
 /// Execute one validated batch exactly once and return its owned canonical result message.
-pub fn execute_presentation_message(world: &World, input: &[u8]) -> Result<Vec<u8>, AbiDecodeError> {
-    let (results, arena) = execute(world, input)?;
+///
+/// `callbacks` turns each `AddEventListener`'s `callback` value into the
+/// callable its listener slot owns. It is called only for a listener the
+/// batch is about to install, so a value it turns into a callable belongs to
+/// the slot; a value it answers `None` for is refused and stays the caller's.
+pub fn execute_presentation_message(
+    world: &World,
+    input: &[u8],
+    callbacks: &mut dyn FnMut(u64) -> Option<Arc<dyn UIListenerCallback>>,
+) -> Result<Vec<u8>, AbiDecodeError> {
+    let (results, arena) = execute(world, input, callbacks)?;
     direct_result(results, &arena)
 }
 
@@ -50,10 +64,11 @@ pub fn execute_presentation_message(world: &World, input: &[u8]) -> Result<Vec<u
 /// could not see the world that decides. What this world refuses is therefore
 /// reported here, where it is decided, rather than lost: a refused command is
 /// logged with its identity and its error, and a batch that does not decode
-/// is logged and skipped.
+/// is logged and skipped. A listener recorded there names no callable this
+/// world holds, so it is refused.
 pub fn apply_presentation_messages(world: &World, messages: &[Vec<u8>]) {
     for message in messages {
-        match execute(world, message) {
+        match execute(world, message, &mut |_| None) {
             Ok((results, _)) => {
                 for result in results {
                     if let Some(error) = result.error.get() {
@@ -75,7 +90,11 @@ pub fn apply_presentation_messages(world: &World, messages: &[Vec<u8>]) {
 
 /// Apply one batch to `world`, answering one result per command and the arena
 /// those results name.
-fn execute(world: &World, input: &[u8]) -> Result<(Vec<UICommandResult>, UIMessageArena), AbiDecodeError> {
+fn execute(
+    world: &World,
+    input: &[u8],
+    callbacks: &mut dyn FnMut(u64) -> Option<Arc<dyn UIListenerCallback>>,
+) -> Result<(Vec<UICommandResult>, UIMessageArena), AbiDecodeError> {
     let message = UIMessage::parse(input)?;
     let commands = message.presentation_commands()?;
     let mut arena = UIMessageArena::new();
@@ -93,6 +112,7 @@ fn execute(world: &World, input: &[u8]) -> Result<(Vec<UICommandResult>, UIMessa
         &commands,
         input,
         &mut arena,
+        callbacks,
     );
     Ok((results, arena))
 }

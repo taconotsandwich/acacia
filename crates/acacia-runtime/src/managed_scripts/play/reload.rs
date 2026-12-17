@@ -140,7 +140,7 @@ pub fn reload_managed_play(app: &mut App) -> Result<ManagedPlayScriptReloadRepor
             stop_native_play_services(world)?;
             acacia_script_cs::ffi::script::reset_script_packet_storage(world)
                 .map_err(ManagedPlayShutdownError::ResetPacketStorage)?;
-            reset_native_play_administrative_state()?;
+            reset_native_play_administrative_state(world)?;
             invoke_managed_play_exit(world)?;
 
             let complete = acacia_script_cs::ffi::world_ptr::enter_world(world, |_| (callbacks.complete_reload)())

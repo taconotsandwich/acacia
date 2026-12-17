@@ -111,8 +111,7 @@ use canvas_sync::UICanvasSyncScratch;
 use canvas_sync::mark_canvas_layout_dirty;
 pub use canvas_sync::resolve_css_href;
 pub use canvas_sync::{
-    UICanvasBuildConfig, build_canvas_state_from_doc, notify_retired_listeners, replace_canvas_state_document,
-    ui_canvas_sync_system,
+    UICanvasBuildConfig, build_canvas_state_from_doc, replace_canvas_state_document, ui_canvas_sync_system,
 };
 pub use focus::{UIFocusModality, UIFocusScopeFrame, UIFocusScopeKind};
 pub use hit_test::{canvas_position_from_window, hit_test_canvas_at, hit_test_canvas_from_window};

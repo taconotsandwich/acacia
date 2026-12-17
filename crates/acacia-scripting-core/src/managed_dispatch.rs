@@ -73,6 +73,10 @@ pub enum DispatchControlBatch {
     DispatchUIEvent {
         payload: Vec<u8>,
     },
+    /// GC handles the native side owned and dropped, which C# frees.
+    ReleaseGCHandles {
+        handles: Vec<u64>,
+    },
     Method {
         target: DispatchMethodTarget,
         payload: Vec<u8>,

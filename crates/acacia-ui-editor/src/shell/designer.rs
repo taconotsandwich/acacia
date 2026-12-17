@@ -11,7 +11,7 @@ use acacia_editor_ui::ui_designer::{UIDesignerElementBox, UIDesignerLength, UIDe
 use acacia_loader::Handle;
 use acacia_ui_api::UIDocumentInstanceId;
 use acacia_ui_core::CompiledUIDocument;
-use acacia_ui_mount::systems::{notify_retired_listeners, replace_canvas_state_document};
+use acacia_ui_mount::systems::replace_canvas_state_document;
 use acacia_ui_mount::{
     CanvasScaleMode, CanvasScreenMatchMode, CascadingStyleSheets, RenderMode, UICanvas, UICanvasMount, UIDocumentStore,
 };
@@ -287,15 +287,14 @@ fn present_preview_document(
         let switched = component.document_id.id() != asset;
         component.document_id = handle.clone();
         component.reference_resolution = reference_resolution;
-        let (replaced, retired) = match world.resource_mut::<UIDocumentStore>().get_mut(canvas) {
-            Some(state) if switched => (Some(state.document_instance()), Vec::new()),
-            Some(state) => (
-                None,
-                replace_canvas_state_document(state, &handle.get().expect("the handle was loaded above")),
-            ),
-            None => (None, Vec::new()),
+        let replaced = match world.resource_mut::<UIDocumentStore>().get_mut(canvas) {
+            Some(state) if switched => Some(state.document_instance()),
+            Some(state) => {
+                replace_canvas_state_document(state, &handle.get().expect("the handle was loaded above"));
+                None
+            }
+            None => None,
         };
-        notify_retired_listeners(world, &retired);
         return (canvas, replaced);
     }
     let canvas = world.spawn();

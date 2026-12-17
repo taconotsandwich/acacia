@@ -18,7 +18,7 @@ use {
     acacia_ui_core::CompiledUIDocument,
     acacia_ui_mount::{
         CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas, UICanvasMount, UIDocumentStore, UISelectionKey,
-        systems::{notify_retired_listeners, replace_canvas_state_document},
+        systems::replace_canvas_state_document,
     },
 };
 
@@ -354,14 +354,8 @@ fn present_document(world: &mut World, canvas: Option<Entity>, asset: AssetId, d
         let component = world.get_component_mut::<UICanvas>(canvas).unwrap();
         let revision = component.document_id.id() == asset;
         component.document_id = handle.clone();
-        if revision {
-            let retired = world
-                .resource_mut::<UIDocumentStore>()
-                .get_mut(canvas)
-                .map(|state| replace_canvas_state_document(state, &handle.get().expect("the handle was loaded above")));
-            if let Some(retired) = retired {
-                notify_retired_listeners(world, &retired);
-            }
+        if revision && let Some(state) = world.resource_mut::<UIDocumentStore>().get_mut(canvas) {
+            replace_canvas_state_document(state, &handle.get().expect("the handle was loaded above"));
         }
         return canvas;
     }

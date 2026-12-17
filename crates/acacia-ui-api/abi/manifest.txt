@@ -902,17 +902,15 @@ record UICommandFindAll size=24 align=8 lifetime=arena
 record UICommandListener size=56 align=8 lifetime=inline
   field command: UICommandId offset=0 size=8 align=8 lifetime=inline
   field element: UIElementId offset=8 size=16 align=8 lifetime=inline
-  field listener: UIListenerId offset=24 size=8 align=8 lifetime=inline
+  field callback: u64 offset=24 size=8 align=8 lifetime=inline
   field event: UIEventId offset=32 size=4 align=4 lifetime=inline
   field phase: UIEventPhase offset=36 size=4 align=4 lifetime=inline
-  field host: UIListenerHostKind offset=40 size=4 align=4 lifetime=inline
-  field options: UIListenerOptions offset=44 size=12 align=4 lifetime=inline
+  field options: UIListenerOptions offset=40 size=12 align=4 lifetime=inline
 
-record UICommandListenerId size=40 align=8 lifetime=inline
+record UICommandListenerId size=32 align=8 lifetime=inline
   field command: UICommandId offset=0 size=8 align=8 lifetime=inline
   field element: UIElementId offset=8 size=16 align=8 lifetime=inline
   field listener: UIListenerId offset=24 size=8 align=8 lifetime=inline
-  field host: UIListenerHostKind offset=32 size=4 align=4 lifetime=inline
 
 record UIListenerOptions size=12 align=4 lifetime=inline
   field capture: u32 offset=0 size=4 align=4 constraint=boolean lifetime=inline
@@ -922,6 +920,7 @@ record UIListenerOptions size=12 align=4 lifetime=inline
 enum UIListenerHostKind size=4 align=4 repr=u32 lifetime=inline
   variant Rust = 0
   variant Managed = 1
+  variant Engine = 2
 
 id UIListenerId size=8 align=8 repr=u64 lifetime=inline
 

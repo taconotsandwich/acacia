@@ -381,3 +381,75 @@ fn collection_focus_step_moves_between_list_view_rows() {
         None
     );
 }
+
+/// A listener that counts its own release.
+struct Released(Arc<std::sync::atomic::AtomicUsize>);
+
+impl acacia_ui_api::UIListenerCallback for Released {
+    fn call(
+        &self,
+        _: &mut acacia_ecs::World,
+        _: acacia_ui_api::UIListenerCall<'_>,
+        _: &mut acacia_ui_api::UIDispatchOutcome,
+    ) {
+    }
+
+    fn owner(&self) -> acacia_ui_api::UIListenerHostKind {
+        acacia_ui_api::UIListenerHostKind::Engine
+    }
+}
+
+impl Drop for Released {
+    fn drop(&mut self) {
+        self.0.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+    }
+}
+
+#[test]
+fn a_row_leaving_the_collection_releases_its_listeners_and_a_kept_row_keeps_them() {
+    let mut state = mount();
+    replace_presentation_collection(&mut state, collection(), vec![record(1, "first"), record(2, "second")]).unwrap();
+    let listen = |state: &mut MountedUIInstance, element| {
+        let released = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let options = acacia_ui_api::UIListenerOptions {
+            capture: false.into(),
+            passive: true.into(),
+            once: false.into(),
+        };
+        let listener = state
+            .add_event_listener(
+                element,
+                acacia_ui_api::UIEventId::Click,
+                acacia_ui_api::UIEventPhase::End,
+                options,
+                Arc::new(Released(Arc::clone(&released))),
+            )
+            .unwrap();
+        (listener, released)
+    };
+    let released = |count: &Arc<std::sync::atomic::AtomicUsize>| count.load(std::sync::atomic::Ordering::SeqCst);
+    let (first_row, second_row) = (item(&state, 1, "row"), item(&state, 2, "row"));
+    let (_, first) = listen(&mut state, first_row);
+    let (kept_listener, kept) = listen(&mut state, second_row);
+    let first_field = item(&state, 1, "field");
+    let (_, field) = listen(&mut state, first_field);
+
+    // Row 1 is parked in the pool.
+    replace_presentation_collection(&mut state, collection(), vec![record(2, "second")]).unwrap();
+    assert_eq!((released(&first), released(&field), released(&kept)), (1, 1, 0));
+    assert!(
+        state.remove_event_listener(second_row, kept_listener),
+        "the kept row keeps its listener"
+    );
+
+    // Row 2 is rebound in place to the record that replaces it.
+    let (_, rebound) = listen(&mut state, second_row);
+    replace_presentation_collection(&mut state, collection(), vec![record(3, "third")]).unwrap();
+    assert_eq!(released(&rebound), 1);
+    assert_eq!(state.resolve(second_row), Err(UIHandleRefusal::Stale));
+    assert_eq!(
+        (released(&first), released(&field)),
+        (1, 1),
+        "nothing is released twice"
+    );
+}

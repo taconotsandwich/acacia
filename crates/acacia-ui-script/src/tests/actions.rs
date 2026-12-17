@@ -226,7 +226,7 @@ fn script_action_event_copies_drag_payload_value_into_its_arena() {
 #[test]
 fn ui_event_prevent_default_cancels_active_cancelable_dispatch() {
     use acacia_ui_api::{
-        UIActionEvent as CanonicalAction, UIDispatchOutcome, UIListenerCall, UIListenerId, UIListenerOptions,
+        UIActionEvent as CanonicalAction, UIDispatchOutcome, UIListenerCall, UIListenerOptions,
     };
 
     let (world, canvas) = world(CONTROLS);
@@ -243,7 +243,6 @@ fn ui_event_prevent_default_cancels_active_cancelable_dispatch() {
     .expect("click action builds");
     let mut outcome = UIDispatchOutcome::default();
     let call = UIListenerCall {
-        listener: UIListenerId::default(),
         options: UIListenerOptions {
             capture: false.into(),
             passive: false.into(),

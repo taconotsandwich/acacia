@@ -6353,7 +6353,6 @@ dependencies = [
  "acacia-curve",
  "acacia-ecs",
  "acacia-events",
- "acacia-ffi-abi",
  "acacia-gpu",
  "acacia-input",
  "acacia-loader",

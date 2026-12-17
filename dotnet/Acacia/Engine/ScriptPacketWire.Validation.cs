@@ -268,6 +268,12 @@ internal static partial class ScriptPacketWire
                 throw new InvalidDataException("UI event dispatch carries one payload.");
             return;
         }
+        if (record.Kind == ScriptDispatchControlKind.ReleaseGCHandles)
+        {
+            if (record.EntriesOffset == 0 || record.EntryCount == 0 || record.ContextEntityBits != 0)
+                throw new InvalidDataException("GC handle release dispatch control is not canonical.");
+            return;
+        }
         if (lifecycleKind)
         {
             if (record.EntriesOffset == 0 || record.EntryCount == 0 || record.ContextEntityBits != 0)

@@ -291,3 +291,105 @@ fn failed_begin_generation_uses_loader_cleanup_and_allows_retry() {
     assert_eq!(teardown_managed_play(&mut world).unwrap(), 0);
     assert_eq!(GENERATION_BEGIN_CALLS.with(Cell::get), 2);
 }
+
+#[cfg(all(feature = "acacia-ui", feature = "test-support"))]
+mod ui_listeners {
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    use acacia_ecs::World;
+    use acacia_loader::loader::{AssetLoader, LoadContext};
+    use acacia_ui_api::{
+        UIDispatchOutcome, UIEventId, UIEventPhase, UIListenerCall, UIListenerCallback, UIListenerHostKind,
+        UIListenerOptions,
+    };
+    use acacia_ui_mount::UIDocumentStore;
+    use acacia_ui_mount::systems::canvas_sync::{UICanvasBuildConfig, build_canvas_state_from_doc};
+
+    use crate::managed_scripts::play::session::reset_native_play_administrative_state;
+
+    /// A listener that counts its release.
+    struct Counted {
+        owner: UIListenerHostKind,
+        released: Arc<AtomicUsize>,
+    }
+
+    impl UIListenerCallback for Counted {
+        fn call(&self, _: &mut World, _: UIListenerCall<'_>, _: &mut UIDispatchOutcome) {}
+
+        fn owner(&self) -> UIListenerHostKind {
+            self.owner
+        }
+    }
+
+    impl Drop for Counted {
+        fn drop(&mut self) {
+            self.released.fetch_add(1, Ordering::SeqCst);
+        }
+    }
+
+    #[test]
+    fn the_administrative_reset_drops_every_managed_ui_listener_and_keeps_the_rest() {
+        let manifest = acacia_ui_compiler::assemble_authoring_manifest(&[]).unwrap();
+        let bytes = acacia_ui_compiler::compile_ui_document(
+            "reset.html",
+            r#"<html><body><button id="go">Go</button></body></html>"#,
+            &manifest,
+        )
+        .unwrap()
+        .to_bytes();
+        let id = acacia_core::AssetId::new();
+        let document = acacia_ui_core::CompiledUIDocumentLoader
+            .load(&bytes, &mut LoadContext::new(id))
+            .unwrap();
+        let config = UICanvasBuildConfig {
+            mode: acacia_ui_mount::RenderMode::ScreenSpaceOverlay,
+            scale_mode: acacia_ui_mount::CanvasScaleMode::ConstantPixelSize,
+            target_window: acacia_window::PRIMARY_WINDOW_ID,
+            sort_layer: 0,
+            sort_order: 0,
+            target_camera: None,
+            world_placement: None,
+            reference_resolution: [320.0, 240.0],
+            screen_match_mode: acacia_ui_mount::CanvasScreenMatchMode::MatchWidthOrHeight,
+            match_width_or_height: 0.5,
+            pixels_per_unit: 100.0,
+            world_size: [1.0, 1.0],
+            depth_test: false,
+            face_camera: false,
+            clock: acacia_core::ClockId::REAL,
+        };
+        let mut state = build_canvas_state_from_doc(&document, None, config);
+        let element = state.element_handle("go").unwrap();
+        let options = UIListenerOptions {
+            capture: false.into(),
+            passive: false.into(),
+            once: false.into(),
+        };
+        let managed = Arc::new(AtomicUsize::new(0));
+        let rust = Arc::new(AtomicUsize::new(0));
+        for (owner, released) in [
+            (UIListenerHostKind::Managed, &managed),
+            (UIListenerHostKind::Managed, &managed),
+            (UIListenerHostKind::Rust, &rust),
+        ] {
+            let listener = Arc::new(Counted {
+                owner,
+                released: Arc::clone(released),
+            });
+            state
+                .add_event_listener(element, UIEventId::Click, UIEventPhase::End, options, listener)
+                .unwrap();
+        }
+        let mut world = World::new();
+        let mut store = UIDocumentStore::new();
+        let canvas = world.spawn();
+        store.insert(canvas, state);
+        world.insert_resource(store);
+
+        reset_native_play_administrative_state(&mut world).unwrap();
+
+        assert_eq!(managed.load(Ordering::SeqCst), 2);
+        assert_eq!(rust.load(Ordering::SeqCst), 0);
+    }
+}

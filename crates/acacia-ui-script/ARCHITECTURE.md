@@ -32,7 +32,7 @@ Package: `acacia-ui`. Zone: runtime.
 | `action` | `UIActionEvent` with its own arena; `UIScriptActionCursor` |
 | `event` | `UIEvent` wraps the decoded delivery and updates its dispatch outcome |
 | `systems` | `ui_script_action_publish_system`, `ui_script_command_system`, `ui_script_snapshot_system` |
-| `direct` | `execute_presentation_message`, `apply_presentation_messages`, `canvas_owns_element`, `canvas_owns_listener` |
+| `direct` | `execute_presentation_message`, `apply_presentation_messages`, `canvas_owns_element`, `canvas_owns_listener`, `remove_listeners_of` |
 | `proxy` | `UIPresentationProxy`, `UIPresentationProxyBinding`, `UIProxyError`; `src/proxy/forward.rs` holds `UIPresentationForwarder` and `UIPresentationForward` |
 | `rows` | `UICollectionRows`, `UICollectionRow`: publish keyed rows only when they changed |
 | `src/script.rs` | Explicit opt-in script API re-exports |
@@ -96,10 +96,17 @@ Package: `acacia-ui`. Zone: runtime.
    canvas just ahead of its host: focus clears and moves, and a hit test
    lands, on the canvas a click there would reach.
 7. Listener registration requires a world and is refused by the proxy.
-   `AddEventListener` mints its generational `UIListenerId` in
-   `acacia-ui-mount` and returns it in `UICommandResultValueData::Listener`.
-   The Rust callback table and invocation live in `acacia-script-host`; this
-   crate owns no callables.
+   `execute_presentation_message` takes the caller's resolver, which turns
+   an `AddEventListener`'s `callback` value into the `UIListenerCallback`
+   the listener slot owns. It is asked only once the element and event are
+   known to take the listener, so whatever it resolves belongs to the slot;
+   `apply_presentation_messages` and the frame's command pass resolve
+   nothing, and refuse the listener. The id the slot answers to comes back
+   in `UICommandResultValueData::Listener`. This crate owns no callables:
+   `acacia-script-host` and `acacia-ui-ffi` make them. The script host's
+   teardown calls `remove_listeners_of` to drop a Rust script instance's,
+   and managed play's administrative reset in `acacia-runtime` calls it to
+   drop every managed one.
 8. The crate forbids `unsafe` code.
 
 ## Dependencies
@@ -140,6 +147,6 @@ Package: `acacia-ui`. Zone: runtime.
 
 - The three systems, which `acacia-ui`'s plugin schedules in
   `UI_EARLY_INPUT_SET`, `UI_PRE_STYLE_SET` and `UI_POST_CURSOR_SET`.
-- `execute_presentation_message`, `apply_presentation_messages` and
-  `UIPresentationProxy::bind`.
+- `execute_presentation_message`, `apply_presentation_messages`,
+  `remove_listeners_of` and `UIPresentationProxy::bind`.
 - `script`: opt-in script surface re-exporting `UIEvent`.

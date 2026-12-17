@@ -267,14 +267,16 @@ fn a_declared_element_of_a_mount_that_is_gone_is_absent_rather_than_stale() {
     assert!(snapshot(&world).element(caption).is_some());
 
     let replacement = acacia_ui_mount::test_support::document(CONTROLS.replace("old", "fresh").as_str());
-    let retired = acacia_ui_mount::systems::canvas_sync::replace_canvas_state_document(
-        world
-            .resource_mut::<UIDocumentStore>()
-            .get_mut(canvas)
-            .expect("the canvas is mounted"),
-        &replacement,
+    assert!(
+        acacia_ui_mount::systems::canvas_sync::replace_canvas_state_document(
+            world
+                .resource_mut::<UIDocumentStore>()
+                .get_mut(canvas)
+                .expect("the canvas is mounted"),
+            &replacement,
+        ),
+        "the replacement document differs"
     );
-    acacia_ui_mount::systems::canvas_sync::notify_retired_listeners(&mut world, &retired);
     frame(&mut world);
 
     let published = snapshot(&world);

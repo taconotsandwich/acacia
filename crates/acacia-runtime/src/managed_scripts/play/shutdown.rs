@@ -34,7 +34,7 @@ pub fn teardown_managed_play(world: &mut acacia_ecs::World) -> Result<usize, sup
                 reset_native_state: Box::new(|world| {
                     acacia_script_cs::ffi::script::reset_script_packet_storage(world)
                         .map_err(ManagedPlayShutdownError::ResetPacketStorage)?;
-                    reset_native_play_administrative_state()
+                    reset_native_play_administrative_state(world)
                 }),
                 invoke_managed_exit: Box::new(invoke_managed_play_exit),
                 shutdown_runtime: Box::new(shutdown_managed_play_runtime),
@@ -284,7 +284,7 @@ fn teardown_poisoned_managed_play(world: &mut acacia_ecs::World) -> Result<usize
             reset_native_state: Box::new(|world| {
                 acacia_script_cs::ffi::script::reset_script_packet_storage(world)
                     .map_err(ManagedPlayShutdownError::ResetPacketStorage)?;
-                reset_native_play_administrative_state()
+                reset_native_play_administrative_state(world)
             }),
             invoke_managed_exit: Box::new(invoke_managed_play_exit),
             shutdown_runtime: Box::new(shutdown_managed_play_runtime),

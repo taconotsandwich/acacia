@@ -104,3 +104,28 @@ fn ui_dispatch_preserves_the_batch_and_returns_the_outcome_word() {
     CAPTURE.with(|capture| assert_eq!(capture.borrow().ui_events, [payload]));
     assert_eq!(world.resource::<ManagedDispatchState>().crossing_count(), 1);
 }
+
+#[test]
+fn gc_handle_release_carries_each_handle_as_one_entry() {
+    let mut world = world();
+    let handles = vec![0x0000_0001_0000_0003, 0x0000_0002_0000_0007];
+    assert!(dispatch_controls(
+        &mut world,
+        &[DispatchControlBatch::ReleaseGCHandles {
+            handles: handles.clone(),
+        }],
+    ));
+
+    CAPTURE.with(|capture| {
+        let capture = capture.borrow();
+        let control = capture.controls[0][0];
+        assert_eq!(control.control, ScriptDispatchControl::ReleaseGCHandles);
+        assert_eq!(control.entry_count, 2);
+        assert_eq!(control.context_entity_bits, 0);
+        assert_eq!(capture.gc_handle_releases, [handles]);
+        assert_eq!(
+            capture.headers[0].used_bytes as usize,
+            PACKET_HEADER_BYTES + DispatchControlRecord::SIZE + 2 * 8
+        );
+    });
+}

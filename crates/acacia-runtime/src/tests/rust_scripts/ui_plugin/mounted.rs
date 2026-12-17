@@ -39,7 +39,7 @@ fn canvas(app: &mut App, target_window: WindowId) -> Entity {
     app.world.add_component(
         entity,
         UICanvas {
-            document: handle,
+            document_id: handle,
             mode: RenderMode::ScreenSpaceOverlay,
             scale_mode: CanvasScaleMode::ConstantPixelSize,
             target_window,
@@ -189,11 +189,10 @@ impl ListenerDriver {
     }
 }
 
-#[test]
-fn a_rust_listener_fault_does_not_stop_the_next_bound_method() {
-    use acacia_ui_mount::action_events::{UIActionSink, dispatch::dispatch_next};
-
-    let _fixture_guard = super::super::fixtures::lock_fixtures();
+/// An app with `canvas` mounted and `ListenerDriver` attached to a fresh
+/// entity, updated until the driver has put its two `once` listeners on
+/// `#title`: the app, the canvas, `#title` and the driver's entity.
+fn listener_driver_app() -> (App, Entity, acacia_ui_api::UIElementId, Entity) {
     let mut app = super::super::fixture_app();
     UIPlugin.build(&mut app);
     app.add_resource(WindowState {
@@ -214,9 +213,29 @@ fn a_rust_listener_fault_does_not_stop_the_next_bound_method() {
     ui_script_snapshot_system(&mut app.world);
     wire_native_rust_scripts(&mut app).unwrap();
     PendingScriptFields::register(&mut app.world);
-    author_on_new(&mut app, "acacia_runtime::ListenerDriver");
+    let driver = author_on_new(&mut app, "acacia_runtime::ListenerDriver");
     run_native_boot_attach(&mut app).unwrap();
     app.update();
+    (app, canvas, title, driver)
+}
+
+/// Whether code listens for a click on `title`.
+fn title_heard(app: &App, canvas: Entity, title: acacia_ui_api::UIElementId) -> bool {
+    let store = app.world.resource::<UIDocumentStore>();
+    let mounted = store.get(canvas).unwrap();
+    acacia_ui_mount::action_events::has_listener(
+        mounted,
+        mounted.resolve(title).unwrap(),
+        UIEventId::Click.at(UIEventPhase::End),
+    )
+}
+
+#[test]
+fn a_rust_listener_fault_does_not_stop_the_next_bound_method() {
+    use acacia_ui_mount::action_events::{UIActionSink, dispatch::dispatch_next};
+
+    let _fixture_guard = super::super::fixtures::lock_fixtures();
+    let (mut app, canvas, title, _) = listener_driver_app();
 
     {
         let mut queue = app.world.resources().borrow_mut::<EngineEventQueue>().unwrap();
@@ -249,6 +268,17 @@ fn a_rust_listener_fault_does_not_stop_the_next_bound_method() {
         acacia_ui_mount::presentation_text(store.get(canvas).unwrap(), title).unwrap(),
         "listener wrote"
     );
+}
+
+#[test]
+fn a_despawned_rust_script_leaves_no_listener_on_the_document() {
+    let _fixture_guard = super::super::fixtures::lock_fixtures();
+    let (mut app, canvas, title, driver) = listener_driver_app();
+    assert!(title_heard(&app, canvas, title));
+
+    assert!(app.world.despawn(driver));
+
+    assert!(!title_heard(&app, canvas, title));
 }
 
 #[derive(Clone, Default)]
@@ -316,15 +346,15 @@ impl acacia_script_rs::script::Update for PresentationDriver {
                 let id_a = self.first_id.expect("registered in stage 0");
                 assert!(ctx.ui_presentation(canvas_a).remove_event_listener(title_a, id_a));
                 assert!(!ctx.ui_presentation(canvas_a).remove_event_listener(title_a, id_a));
-                // Re-registering reuses the released slot at the next generation.
+                // Registering again answers a fresh id, never the removed one.
                 let replacement = acacia_script_rs::script::UIListener::method(ctx, Self::on_click);
-                let id_reused = ctx
+                let id_fresh = ctx
                     .ui_presentation(canvas_a)
                     .add_event_listener(title_a, UIEventId::Click, UIEventPhase::End, opts, replacement)
                     .expect("replacement listener registers");
-                assert_eq!(id_reused.value() as u32, id_a.value() as u32);
-                assert_eq!((id_reused.value() >> 32) as u32, ((id_a.value() >> 32) as u32) + 1);
-                assert!(ctx.ui_presentation(canvas_a).remove_event_listener(title_a, id_reused));
+                assert_ne!(id_fresh, id_a);
+                assert!(!ctx.ui_presentation(canvas_a).remove_event_listener(title_a, id_a));
+                assert!(ctx.ui_presentation(canvas_a).remove_event_listener(title_a, id_fresh));
                 self.stage = 2;
             }
             _ => {}

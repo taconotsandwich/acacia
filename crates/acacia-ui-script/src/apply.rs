@@ -22,10 +22,13 @@ mod text_selection;
 
 use acacia_core::Entity;
 use acacia_ecs::World;
+use std::sync::Arc;
+
 use acacia_ui_api::{
-    UIBindingId, UIBindingReadback, UIBindingUpdate, UICommandError, UICommandResult, UICommandResultValue,
-    UICommandResultValueData, UIDocumentInstanceId, UIElementId, UIFocusDirection, UIPresentationCommand,
-    UIPresentationCommandData, UIPresentationHit, UIPropertyId, UISliceRef, UIValue,
+    UIBindingId, UIBindingReadback, UIBindingUpdate, UICommandError, UICommandListener, UICommandResult,
+    UICommandResultValue, UICommandResultValueData, UIDocumentInstanceId, UIElementId, UIFocusDirection,
+    UIListenerCallback, UIPresentationCommand, UIPresentationCommandData, UIPresentationHit, UIPropertyId, UISliceRef,
+    UIValue,
 };
 use acacia_window::WindowId;
 
@@ -48,7 +51,10 @@ use acacia_ui_mount::presentation::{
 /// `routing_order` read it before `store` was borrowed. `arena` holds the
 /// bytes the commands' references name; anything a result carries that is not
 /// fixed-size is written into `out`, which is the arena the published snapshot
-/// will own.
+/// will own. `callbacks` turns an `AddEventListener`'s `callback` value into
+/// the callable its slot owns; a caller that can hold none answers `None`, and
+/// the listener is refused.
+#[allow(clippy::too_many_arguments)]
 pub(super) fn apply_commands(
     world: &World,
     store: &mut UIDocumentStore,
@@ -57,6 +63,7 @@ pub(super) fn apply_commands(
     commands: &[UIPresentationCommand],
     arena: &[u8],
     out: &mut UIMessageArena,
+    callbacks: &mut dyn FnMut(u64) -> Option<Arc<dyn UIListenerCallback>>,
 ) -> Vec<UICommandResult> {
     let mut stream = stream;
     let mut results = Vec::with_capacity(commands.len());
@@ -68,7 +75,7 @@ pub(super) fn apply_commands(
             continue;
         };
         let outcome = match command.data() {
-            Ok(data) => apply_one(world, store, stream.as_deref_mut(), order, arena, out, data),
+            Ok(data) => apply_one(world, store, stream.as_deref_mut(), order, arena, out, callbacks, data),
             Err(_) => Err(UICommandError::WrongValueKind),
         };
         results.push(match outcome {
@@ -108,6 +115,7 @@ pub(super) fn reads_layout(command: &UIPresentationCommand) -> bool {
 /// Each arm is one call: the work of a command lives in the helper it names, so
 /// this stays a routing table between the closed command set and the
 /// presentation surface rather than a place where behaviour accumulates.
+#[allow(clippy::too_many_arguments)]
 fn apply_one(
     world: &World,
     store: &mut UIDocumentStore,
@@ -115,6 +123,7 @@ fn apply_one(
     order: &[(WindowId, Vec<Entity>)],
     arena: &[u8],
     out: &mut UIMessageArena,
+    callbacks: &mut dyn FnMut(u64) -> Option<Arc<dyn UIListenerCallback>>,
     data: UIPresentationCommandData,
 ) -> Result<UICommandResultValue, UICommandError> {
     use UIPresentationCommandData as Command;
@@ -175,11 +184,7 @@ fn apply_one(
         Command::ApplyCollectionDiff(args) => {
             apply_collection_diff(store, args.document_instance, args.collection, args.changes, arena)
         }
-        Command::AddEventListener(args) => write(store, args.element, |state| {
-            state
-                .add_event_listener(args)
-                .map(|listener| UICommandResultValue::new(UICommandResultValueData::Listener(listener)))
-        }),
+        Command::AddEventListener(args) => add_event_listener(store, args, callbacks),
         Command::RemoveEventListener(args) => boolean_value(store.remove_event_listener(args)),
         Command::TryScrollIntoView(args) => {
             let canvas = owner(store, args.element)?;
@@ -210,6 +215,26 @@ fn read<T>(
     let canvas = owner(store, element)?;
     let state = store.get(canvas).ok_or(UICommandError::UnknownElement)?;
     read(state)
+}
+
+/// Put a listener on the element `args` names, its callable resolved from
+/// `args.callback` only once the element and event are known to take it: from
+/// then on the slot owns the callable, so the add cannot fail after it.
+fn add_event_listener(
+    store: &mut UIDocumentStore,
+    args: UICommandListener,
+    callbacks: &mut dyn FnMut(u64) -> Option<Arc<dyn UIListenerCallback>>,
+) -> Result<UICommandResultValue, UICommandError> {
+    write(store, args.element, |state| {
+        state.resolve(args.element)?;
+        if args.event.payload_kind(args.phase).is_none() {
+            return Err(UICommandError::TransactionRejected);
+        }
+        let callback = callbacks(args.callback).ok_or(UICommandError::TransactionRejected)?;
+        state
+            .add_event_listener(args.element, args.event, args.phase, args.options, callback)
+            .map(|listener| UICommandResultValue::new(UICommandResultValueData::Listener(listener)))
+    })
 }
 
 /// Write one facet of the instance that owns `element`.

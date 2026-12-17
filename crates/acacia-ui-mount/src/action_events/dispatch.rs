@@ -1,57 +1,56 @@
-//! Dispatch code listeners between routing steps, outside document and stream borrows.
+//! Listener slots on their nodes, and dispatch to their callbacks between
+//! routing steps, outside document and stream borrows.
 
 use std::collections::{BTreeMap, VecDeque};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex};
 
 use acacia_ecs::{Entity, World};
 use acacia_events::EngineEventQueue;
-use acacia_ffi_abi::HandleTable;
 use acacia_ui_api::{
-    AbiType, UIActionEvent, UICommandError, UICommandListener, UICommandListenerId, UIDispatchOutcome, UIDispatchPhase,
-    UIElementId, UIEventKey, UIEventSet, UIListenerCall, UIListenerHostKind, UIListenerHosts, UIListenerId,
+    AbiType, UIActionEvent, UICommandError, UIDispatchOutcome, UIDispatchPhase, UIElementId, UIEventId, UIEventKey,
+    UIEventPhase, UIEventSet, UIListenerCall, UIListenerCallback, UIListenerHostKind, UIListenerId, UIListenerOptions,
 };
 
 use super::{BorrowedSource, UIAction, UIActionSource, action_for_source, deliver_source_to_queue};
 use crate::{MountedUIInstance, UIDocumentStore};
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+/// One listener on its node: the id it answers to, the event it hears, and
+/// the callable it owns. Dropping the last slot clone releases the callable.
+#[derive(Clone)]
 pub(crate) struct ListenerSlot {
-    pub(crate) canvas: Option<Entity>,
-    pub(crate) element: UIElementId,
-    pub(crate) host: UIListenerHostKind,
+    pub(crate) id: UIListenerId,
+    pub(crate) event: UIEventId,
+    pub(crate) phase: UIEventPhase,
+    pub(crate) options: UIListenerOptions,
+    pub(crate) callback: Arc<dyn UIListenerCallback>,
 }
 
-#[derive(Default)]
-pub(crate) struct ListenerHandleTable {
-    table: Mutex<HandleTable<ListenerSlot>>,
-}
-
-impl ListenerHandleTable {
-    fn lock(&self) -> MutexGuard<'_, HandleTable<ListenerSlot>> {
-        self.table.lock().unwrap_or_else(PoisonError::into_inner)
+impl ListenerSlot {
+    fn hears(&self, key: UIEventKey) -> bool {
+        self.event == key.id && self.phase == key.phase
     }
 
-    pub(crate) fn insert(&self, slot: ListenerSlot) -> Option<UIListenerId> {
-        self.lock()
-            .insert(slot)
-            .map(|raw| UIListenerId::abi_read(&raw.to_le_bytes()).expect("u64 decodes as UIListenerId"))
-    }
-
-    pub(crate) fn get(&self, listener: UIListenerId) -> Option<ListenerSlot> {
-        self.lock().get(listener.value()).copied()
-    }
-
-    pub(crate) fn remove(&self, listener: UIListenerId) -> Option<ListenerSlot> {
-        self.lock().remove(listener.value())
+    fn owned_by(&self, owner: UIListenerHostKind, instance: Option<u64>) -> bool {
+        self.callback.owner() == owner
+            && instance.is_none_or(|instance| self.callback.owner_instance() == Some(instance))
     }
 }
 
+/// The next listener id. Ids are never reused, so an id a caller kept never
+/// names a later listener; zero names none.
+static NEXT_LISTENER: AtomicU64 = AtomicU64::new(1);
+
+fn mint() -> UIListenerId {
+    let raw = NEXT_LISTENER.fetch_add(1, Ordering::Relaxed);
+    UIListenerId::abi_read(&raw.to_le_bytes()).expect("u64 decodes as UIListenerId")
+}
+
+/// The listener slots of one mounted instance, keyed by the element they
+/// were registered on.
 #[derive(Default)]
 pub(crate) struct ListenerTable {
-    handles: Arc<ListenerHandleTable>,
-    canvas: Option<Entity>,
-    nodes: BTreeMap<(u64, u32), Vec<UICommandListener>>,
+    nodes: BTreeMap<(u64, u32), Vec<ListenerSlot>>,
     events: UIEventSet,
 }
 
@@ -60,121 +59,94 @@ fn slot(element: UIElementId) -> (u64, u32) {
 }
 
 impl ListenerTable {
-    pub(crate) fn attach_handles(&mut self, handles: Arc<ListenerHandleTable>, canvas: Entity) {
-        debug_assert!(
-            self.nodes.is_empty(),
-            "listeners must be registered after inserting the mounted instance into UIDocumentStore"
-        );
-        self.handles = handles;
-        self.canvas = Some(canvas);
-    }
-
-    pub(crate) fn attach_handles_from(&mut self, previous: &Self) {
-        debug_assert!(self.nodes.is_empty());
-        self.handles = Arc::clone(&previous.handles);
-        self.canvas = previous.canvas;
-    }
-
-    pub(crate) fn on(&self, element: UIElementId) -> &[UICommandListener] {
+    pub(crate) fn on(&self, element: UIElementId) -> &[ListenerSlot] {
         self.nodes.get(&slot(element)).map_or(&[], Vec::as_slice)
     }
 
-    fn mint(&self, element: UIElementId, host: UIListenerHostKind) -> Option<UIListenerId> {
-        self.handles.insert(ListenerSlot {
-            canvas: self.canvas,
-            element,
-            host,
-        })
-    }
-
-    fn remove(&mut self, args: UICommandListenerId) -> bool {
-        let Some(entry_slot) = self.handles.get(args.listener) else {
+    fn remove(&mut self, element: UIElementId, listener: UIListenerId) -> bool {
+        let Some(slots) = self.nodes.get_mut(&slot(element)) else {
             return false;
         };
-        if entry_slot.element != args.element || entry_slot.host != args.host {
+        let Some(index) = slots.iter().position(|entry| entry.id == listener) else {
             return false;
+        };
+        slots.remove(index);
+        if slots.is_empty() {
+            self.nodes.remove(&slot(element));
         }
-        let Some(listeners) = self.nodes.get_mut(&slot(args.element)) else {
-            return false;
-        };
-        let Some(index) = listeners
-            .iter()
-            .position(|entry| entry.listener == args.listener && entry.host == args.host)
-        else {
-            return false;
-        };
-        listeners.remove(index);
-        if listeners.is_empty() {
-            self.nodes.remove(&slot(args.element));
-        }
-        self.events = self.nodes.values().flatten().fold(UIEventSet::EMPTY, |events, entry| {
-            events | UIEventSet::of(entry.event, entry.phase)
-        });
-        self.handles.remove(args.listener);
+        self.refresh_events();
         true
     }
 
-    pub(crate) fn drain_handles(&mut self) -> Vec<(UIListenerHostKind, UIListenerId)> {
-        let mut retired = Vec::new();
-        {
-            let mut table = self.handles.lock();
-            for entry in self.nodes.values().flatten() {
-                table.remove(entry.listener.value());
-                retired.push((entry.host, entry.listener));
-            }
+    /// Drop every slot on `element`, which is leaving the tree.
+    pub(crate) fn remove_element(&mut self, element: UIElementId) {
+        if self.nodes.remove(&slot(element)).is_some() {
+            self.refresh_events();
         }
-        self.nodes.clear();
-        self.events = UIEventSet::EMPTY;
-        retired
     }
-}
 
-impl Drop for ListenerTable {
-    fn drop(&mut self) {
-        if self.nodes.is_empty() {
-            return;
-        }
-        let mut table = self.handles.lock();
-        for entry in self.nodes.values().flatten() {
-            table.remove(entry.listener.value());
-        }
+    fn remove_owned_by(&mut self, owner: UIListenerHostKind, instance: Option<u64>) {
+        self.nodes.retain(|_, slots| {
+            slots.retain(|entry| !entry.owned_by(owner, instance));
+            !slots.is_empty()
+        });
+        self.refresh_events();
+    }
+
+    fn refresh_events(&mut self) {
+        self.events = self.nodes.values().flatten().fold(UIEventSet::EMPTY, |events, entry| {
+            events | UIEventSet::of(entry.event, entry.phase)
+        });
     }
 }
 
 impl MountedUIInstance {
-    /// Install a listener on a live element and return its engine-minted generational id.
-    pub fn add_event_listener(&mut self, mut registration: UICommandListener) -> Result<UIListenerId, UICommandError> {
-        self.resolve(registration.element).map_err(|err| match err {
-            crate::UIHandleRefusal::Stale => UICommandError::StaleGeneration,
-            _ => UICommandError::UnknownElement,
-        })?;
-        if registration.event.payload_kind(registration.phase).is_none() {
+    /// Install `callback` for `event` at `phase` on a live element and
+    /// return the id of its slot. The slot owns the callback from here; a
+    /// refused listener drops it.
+    pub fn add_event_listener(
+        &mut self,
+        element: UIElementId,
+        event: UIEventId,
+        phase: UIEventPhase,
+        options: UIListenerOptions,
+        callback: Arc<dyn UIListenerCallback>,
+    ) -> Result<UIListenerId, UICommandError> {
+        self.resolve(element)?;
+        if event.payload_kind(phase).is_none() {
             return Err(UICommandError::TransactionRejected);
         }
-        let listener = self
-            .code_listeners
-            .mint(registration.element, registration.host)
-            .ok_or(UICommandError::TransactionRejected)?;
-        registration.listener = listener;
+        let id = mint();
         self.code_listeners
             .nodes
-            .entry(slot(registration.element))
+            .entry(slot(element))
             .or_default()
-            .push(registration);
-        self.code_listeners.events |= UIEventSet::of(registration.event, registration.phase);
-        Ok(listener)
+            .push(ListenerSlot {
+                id,
+                event,
+                phase,
+                options,
+                callback,
+            });
+        self.code_listeners.events |= UIEventSet::of(event, phase);
+        Ok(id)
     }
 
-    /// Remove an installed listener and release its handle-table slot.
-    pub fn remove_event_listener(&mut self, registration: UICommandListenerId) -> bool {
-        self.code_listeners.remove(registration)
+    /// Remove the listener `listener` from `element`, dropping its slot and
+    /// with it the callable, once no call of it is in flight.
+    pub fn remove_event_listener(&mut self, element: UIElementId, listener: UIListenerId) -> bool {
+        self.code_listeners.remove(element, listener)
+    }
+
+    /// Remove every listener `owner` owns, or only those of its `instance`.
+    pub(crate) fn remove_listeners_of(&mut self, owner: UIListenerHostKind, instance: Option<u64>) {
+        self.code_listeners.remove_owned_by(owner, instance);
     }
 
     pub(super) fn has_code_listener(&self, source: &UIActionSource, key: UIEventKey, active_only: bool) -> bool {
         let matches = |element, capture: Option<bool>| {
             self.code_listeners.on(element).iter().any(|entry| {
-                entry.event == key.id
-                    && entry.phase == key.phase
+                entry.hears(key)
                     && (!active_only || !entry.options.passive.get())
                     && capture.is_none_or(|capture| capture == entry.options.capture.get())
             })
@@ -348,7 +320,7 @@ fn dispatch(world: &mut World, mut pending: PendingEvent) -> UIDispatchOutcome {
 
 struct Delivery {
     record: bool,
-    code: Vec<UICommandListener>,
+    code: Vec<ListenerSlot>,
 }
 
 fn live_listeners(
@@ -364,10 +336,8 @@ fn live_listeners(
         .code_listeners
         .on(source.element)
         .iter()
-        .copied()
-        .filter(|entry| {
-            entry.event == action.key.id && entry.phase == action.key.phase && entry.options.capture.get() == capture
-        })
+        .filter(|entry| entry.hears(action.key) && entry.options.capture.get() == capture)
+        .cloned()
         .collect();
     Some(Delivery { record, code })
 }
@@ -397,71 +367,58 @@ fn deliver(
     else {
         return;
     };
-    dispatch_calls(world, action, delivery.code, event, &arena, outcome);
+    dispatch_calls(world, action, source.element, delivery.code, event, &arena, outcome);
 }
 
+/// Call the listeners collected when dispatch reached `element`, in order.
+///
+/// Each is called only while its slot is still on the node, so a listener an
+/// earlier one removed is skipped; a `once` slot is removed before its call.
+/// The call holds its own clone of the callback and no store borrow, so a
+/// listener may remove itself, its node or the whole document.
 fn dispatch_calls(
     world: &mut World,
     action: &UIAction,
-    listeners: Vec<UICommandListener>,
+    element: UIElementId,
+    listeners: Vec<ListenerSlot>,
     event: UIActionEvent,
     arena: &[u8],
     outcome: &mut UIDispatchOutcome,
 ) {
-    let mut listeners = listeners.as_slice();
-    while let Some((first, rest)) = listeners.split_first() {
+    for listener in listeners {
         if outcome.immediate_propagation_stopped {
             break;
         }
-        let Some(host) = world
-            .get_resource::<UIListenerHosts>()
-            .and_then(|hosts| hosts.get(first.host))
-        else {
-            listeners = rest;
-            continue;
-        };
-        let mut count = 1;
-        if first.host == acacia_ui_api::UIListenerHostKind::Managed && !first.options.once.get() {
-            count += rest
+        {
+            let Some(store) = world.get_resource_mut::<UIDocumentStore>() else {
+                return;
+            };
+            let Some(state) = store.get_mut(action.canvas) else {
+                return;
+            };
+            if state.resolve(element).is_err() {
+                return;
+            }
+            if !state
+                .code_listeners
+                .on(element)
                 .iter()
-                .take_while(|entry| entry.host == first.host && !entry.options.once.get())
-                .count();
+                .any(|entry| entry.id == listener.id)
+            {
+                continue;
+            }
+            if listener.options.once.get() {
+                state.code_listeners.remove(element, listener.id);
+            }
         }
-        let batch = &listeners[..count];
-        listeners = &listeners[count..];
-        let Some(store) = world.get_resource_mut::<UIDocumentStore>() else {
-            return;
-        };
-        let Some(state) = store.get_mut(action.canvas) else {
-            return;
-        };
-        if state.resolve(first.element).is_err() {
-            return;
-        }
-        let calls: Vec<_> = batch
-            .iter()
-            .filter(|entry| state.code_listeners.on(entry.element).contains(entry))
-            .map(|entry| UIListenerCall {
-                listener: entry.listener,
-                options: entry.options,
+        listener.callback.call(
+            world,
+            UIListenerCall {
+                options: listener.options,
                 action: event,
                 arena,
-            })
-            .collect();
-        if calls.is_empty() {
-            continue;
-        }
-        if first.options.once.get() {
-            state.remove_event_listener(UICommandListenerId {
-                command: first.command,
-                element: first.element,
-                listener: first.listener,
-                host: first.host,
-            });
-        }
-        host.dispatch(world, &calls, outcome);
-        if first.options.once.get() {
-            host.remove(world, first.listener);
-        }
+            },
+            outcome,
+        );
     }
 }

@@ -205,45 +205,36 @@ fn reading_native_pickers_leaves_the_other_context_results_of_a_window() {
 #[test]
 fn a_native_picker_choice_dispatches_to_listeners_in_the_receiving_pass() {
     use acacia_ui_api::{
-        UICommandId, UICommandListener, UIDispatchOutcome, UIListenerCall, UIListenerHost, UIListenerHostKind,
-        UIListenerHosts, UIListenerId, UIListenerOptions, UIPropertyId,
+        UIDispatchOutcome, UIListenerCall, UIListenerCallback, UIListenerHostKind, UIListenerOptions, UIPropertyId,
     };
     use std::sync::{Arc, Mutex};
 
     struct Observe(Arc<Mutex<Vec<(UIEventId, UIPropertyId)>>>);
-    impl UIListenerHost for Observe {
-        fn dispatch(&self, _: &mut World, calls: &[UIListenerCall<'_>], _: &mut UIDispatchOutcome) {
-            self.0.lock().unwrap().extend(
-                calls
-                    .iter()
-                    .map(|call| (call.action.event, call.action.edited().unwrap())),
-            );
+    impl UIListenerCallback for Observe {
+        fn call(&self, _: &mut World, call: UIListenerCall<'_>, _: &mut UIDispatchOutcome) {
+            self.0
+                .lock()
+                .unwrap()
+                .push((call.action.event, call.action.edited().unwrap()));
         }
-        fn remove(&self, _: &mut World, _: UIListenerId) {}
+        fn owner(&self) -> UIListenerHostKind {
+            UIListenerHostKind::Engine
+        }
     }
 
     let (mut world, entity) = native_world();
     let select = node_index(&world, entity, "#pick");
     let seen = Arc::new(Mutex::new(Vec::new()));
-    let mut hosts = UIListenerHosts::default();
-    hosts.set(UIListenerHostKind::Rust, Observe(seen.clone()));
-    world.insert_resource(hosts);
     let state = world.resource_mut::<UIDocumentStore>().get_mut(entity).unwrap();
-    for (id, event) in [(1, UIEventId::Input), (2, UIEventId::Change)] {
+    for event in [UIEventId::Input, UIEventId::Change] {
+        let options = UIListenerOptions {
+            capture: false.into(),
+            passive: true.into(),
+            once: false.into(),
+        };
+        let observe = Arc::new(Observe(seen.clone()));
         state
-            .add_event_listener(UICommandListener {
-                command: UICommandId::new(id),
-                element: state.identify(select),
-                listener: UIListenerId::default(),
-                event,
-                phase: UIEventPhase::End,
-                host: UIListenerHostKind::Rust,
-                options: UIListenerOptions {
-                    capture: false.into(),
-                    passive: true.into(),
-                    once: false.into(),
-                },
-            })
+            .add_event_listener(state.identify(select), event, UIEventPhase::End, options, observe)
             .unwrap();
     }
 

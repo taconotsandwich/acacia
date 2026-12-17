@@ -222,13 +222,11 @@ public sealed partial class UIPresentation
             UIMessageBuilder.U32(a, UIAbi.UICommandTargetProperty.property, property);
         }).Success;
 
-    private readonly record struct ListenerEntry(UIElementId? Element, UIListener Callback);
-
-    private static readonly System.Collections.Concurrent.ConcurrentDictionary<UIListenerId, ListenerEntry> Listeners =
-        new();
-    internal static Action<UIElementId, UIListenerId>? RemoveNativeListenerForTests;
-
-    /// <summary>Register a callback on a live element.</summary>
+    /// <summary>
+    /// Register a callback on a live element. The listener's slot on the
+    /// element holds the callback until the listener is removed, its
+    /// <c>once</c> delivery runs, or its element leaves the document.
+    /// </summary>
     public UIListenerId? AddEventListener(
         UIElementId element,
         UIEventId eventId,
@@ -238,83 +236,43 @@ public sealed partial class UIPresentation
     )
     {
         ArgumentNullException.ThrowIfNull(listener);
-        var answer = Call(UIAbi.UIPresentationCommand.AddEventListener, UIAbi.UICommandListener.Size, (_, a) =>
+        ulong handle = MarshalHelper.AllocTarget(listener);
+        UIWire.Result answer;
+        try
         {
-            UIMessageBuilder.Element(a, UIAbi.UICommandListener.element, element);
-            UIMessageBuilder.U64(a, UIAbi.UICommandListener.listener, 0);
-            UIMessageBuilder.U32(a, UIAbi.UICommandListener.@event, (uint)eventId);
-            UIMessageBuilder.U32(a, UIAbi.UICommandListener.phase, (uint)phase);
-            UIMessageBuilder.U32(a, UIAbi.UICommandListener.host, UIAbi.UIListenerHostKind.Managed);
-            int offset = UIAbi.UICommandListener.options;
-            UIMessageBuilder.U32(a, offset + UIAbi.UIListenerOptions.capture, options.Capture ? 1U : 0U);
-            UIMessageBuilder.U32(a, offset + UIAbi.UIListenerOptions.passive, options.Passive ? 1U : 0U);
-            UIMessageBuilder.U32(a, offset + UIAbi.UIListenerOptions.once, options.Once ? 1U : 0U);
-        });
-        if (!answer.Success || answer.Listener is not { Value: > 0 } id)
-            return null;
-        Listeners[id] = new ListenerEntry(element, listener);
-        return id;
-    }
-
-    internal static void RegisterListenerForTests(UIListenerId id, UIListener listener, UIElementId? element = null)
-    {
-        ArgumentNullException.ThrowIfNull(listener);
-        if (id.Value == 0)
-            throw new ArgumentOutOfRangeException(nameof(id));
-        Listeners[id] = new ListenerEntry(element, listener);
-    }
-
-    private static void WriteRemoveEventListener(Span<byte> arguments, UIElementId element, UIListenerId listener)
-    {
-        UIMessageBuilder.Element(arguments, UIAbi.UICommandListenerId.element, element);
-        UIMessageBuilder.U64(arguments, UIAbi.UICommandListenerId.listener, listener.Value);
-        UIMessageBuilder.U32(arguments, UIAbi.UICommandListenerId.host, UIAbi.UIListenerHostKind.Managed);
+            answer = Call(UIAbi.UIPresentationCommand.AddEventListener, UIAbi.UICommandListener.Size, (_, a) =>
+            {
+                UIMessageBuilder.Element(a, UIAbi.UICommandListener.element, element);
+                UIMessageBuilder.U64(a, UIAbi.UICommandListener.callback, handle);
+                UIMessageBuilder.U32(a, UIAbi.UICommandListener.@event, (uint)eventId);
+                UIMessageBuilder.U32(a, UIAbi.UICommandListener.phase, (uint)phase);
+                int offset = UIAbi.UICommandListener.options;
+                UIMessageBuilder.U32(a, offset + UIAbi.UIListenerOptions.capture, options.Capture ? 1U : 0U);
+                UIMessageBuilder.U32(a, offset + UIAbi.UIListenerOptions.passive, options.Passive ? 1U : 0U);
+                UIMessageBuilder.U32(a, offset + UIAbi.UIListenerOptions.once, options.Once ? 1U : 0U);
+            });
+        }
+        catch
+        {
+            MarshalHelper.Free(handle);
+            throw;
+        }
+        // The slot owns the handle only when the listener was installed.
+        if (answer.Success && answer.Listener is { Value: > 0 } id)
+            return id;
+        MarshalHelper.Free(handle);
+        return null;
     }
 
     /// <summary>Remove a listener previously registered on this element.</summary>
     public bool RemoveEventListener(UIElementId element, UIListenerId listener)
     {
         var answer = Call(UIAbi.UIPresentationCommand.RemoveEventListener, UIAbi.UICommandListenerId.Size, (_, a) =>
-            WriteRemoveEventListener(a, element, listener)
-        );
-        return answer.Success && answer.Boolean && Listeners.TryRemove(listener, out _);
-    }
-
-    internal static bool TryGetListener(UIListenerId id, bool once, out UIListener? listener)
-    {
-        bool found = once ? Listeners.TryRemove(id, out var entry) : Listeners.TryGetValue(id, out entry);
-        listener = found ? entry.Callback : null;
-        return found;
-    }
-
-    internal static void ReleaseGameplayAssembly(System.Runtime.Loader.AssemblyLoadContext context)
-    {
-        foreach (var entry in Listeners)
         {
-            if (
-                GameplayRegistrationOwner.Resolve(entry.Value.Callback) == context
-                && Listeners.TryRemove(entry.Key, out var removed)
-                && removed.Element is { } element
-            )
-            {
-                ReleaseNativeListener(element, entry.Key);
-            }
-        }
-    }
-
-    private static void ReleaseNativeListener(UIElementId element, UIListenerId listener)
-    {
-        if (RemoveNativeListenerForTests is { } hook)
-        {
-            hook(element, listener);
-            return;
-        }
-        TryExecuteCommand(
-            UIAbi.UIPresentationCommand.RemoveEventListener,
-            UIAbi.UICommandListenerId.Size,
-            (_, a) => WriteRemoveEventListener(a, element, listener),
-            out _
-        );
+            UIMessageBuilder.Element(a, UIAbi.UICommandListenerId.element, element);
+            UIMessageBuilder.U64(a, UIAbi.UICommandListenerId.listener, listener.Value);
+        });
+        return answer.Success && answer.Boolean;
     }
 
     internal UIActionBatch ReadActions(UIActionCursor cursor)

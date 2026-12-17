@@ -10,10 +10,9 @@ use acacia_core::{AssetId, Entity};
 use acacia_events::EngineEventQueue;
 use acacia_loader::Handle;
 use acacia_ui_api::{
-    UIActionModifiers, UIActionPayload, UIActionPayloadData, UIBool, UICommandId, UICommandListener, UIDispatchOutcome,
-    UIElementId, UIEventId, UIEventPhase, UIListenerCall, UIListenerHost, UIListenerHostKind, UIListenerHosts,
-    UIListenerId, UIListenerOptions, UIPointerButton, UIPointerButtons, UIPointerFacts, UIPointerId, UIPointerType,
-    UIUnitScalar,
+    UIActionModifiers, UIActionPayload, UIActionPayloadData, UIBool, UIDispatchOutcome, UIElementId, UIEventId,
+    UIEventPhase, UIListenerCall, UIListenerCallback, UIListenerHostKind, UIListenerId, UIListenerOptions,
+    UIPointerButton, UIPointerButtons, UIPointerFacts, UIPointerId, UIPointerType, UIUnitScalar,
 };
 use acacia_ui_core::CompiledUIDocument;
 use acacia_ui_mount::UIActionSink;
@@ -190,38 +189,38 @@ fn mounted_canvases_receive_distinct_document_and_popup_layers() {
     );
 }
 
-/// Every listener the Rust host is asked to call, in the order it was asked.
+/// How many times the listener was called.
 #[derive(Clone, Default)]
-struct Heard(Arc<Mutex<Vec<UIListenerId>>>);
+struct Heard(Arc<Mutex<usize>>);
 
-impl UIListenerHost for Heard {
-    fn dispatch(&self, _world: &mut World, calls: &[UIListenerCall<'_>], _outcome: &mut UIDispatchOutcome) {
-        self.0.lock().unwrap().extend(calls.iter().map(|call| call.listener));
+impl UIListenerCallback for Heard {
+    fn call(&self, _world: &mut World, _call: UIListenerCall<'_>, _outcome: &mut UIDispatchOutcome) {
+        *self.0.lock().unwrap() += 1;
     }
 
-    fn remove(&self, _world: &mut World, _listener: UIListenerId) {}
+    fn owner(&self) -> UIListenerHostKind {
+        UIListenerHostKind::Engine
+    }
 }
 
-/// Register a passive Rust listener for the end of a click on `element` of
-/// `canvas`.
-fn listen_for_clicks(world: &mut World, canvas: Entity, element: UIElementId) -> UIListenerId {
+/// Register `heard` as a passive listener for the end of a click on
+/// `element` of `canvas`.
+fn listen_for_clicks(world: &mut World, canvas: Entity, element: UIElementId, heard: &Heard) -> UIListenerId {
     world
         .resource_mut::<UIDocumentStore>()
         .get_mut(canvas)
         .expect("the canvas is mounted")
-        .add_event_listener(UICommandListener {
-            command: UICommandId::new(1),
+        .add_event_listener(
             element,
-            listener: UIListenerId::default(),
-            event: UIEventId::Click,
-            phase: UIEventPhase::End,
-            host: UIListenerHostKind::Rust,
-            options: UIListenerOptions {
+            UIEventId::Click,
+            UIEventPhase::End,
+            UIListenerOptions {
                 capture: UIBool::new(false),
                 passive: UIBool::new(true),
                 once: UIBool::new(false),
             },
-        })
+            Arc::new(heard.clone()),
+        )
         .expect("the element takes the listener")
 }
 
@@ -262,9 +261,6 @@ fn click(world: &World, canvas: Entity, element: UIElementId) {
 fn a_listener_on_a_mounted_canvas_outlives_paint_and_hears_its_clicks() {
     let mut world = paint_world();
     let heard = Heard::default();
-    let mut hosts = UIListenerHosts::default();
-    hosts.set(UIListenerHostKind::Rust, heard.clone());
-    world.insert_resource(hosts);
     world.insert_resource(EngineEventQueue::new());
     let host = world.spawn();
     world.add_component(host, overlay(HOST_DOC));
@@ -277,20 +273,18 @@ fn a_listener_on_a_mounted_canvas_outlives_paint_and_hears_its_clicks() {
         .get(child)
         .and_then(|state| state.element_handle("fill"))
         .expect("the mounted canvas holds the fill");
-    let listener = listen_for_clicks(&mut world, child, fill);
+    let listener = listen_for_clicks(&mut world, child, fill, &heard);
     frame(&mut world);
     frame(&mut world);
 
     assert!(
-        world
-            .resource::<UIDocumentStore>()
-            .owns_listener(child, fill, UIListenerHostKind::Rust, listener),
-        "the listener's handle is still the mounted canvas's"
+        world.resource::<UIDocumentStore>().owns_listener(child, fill, listener),
+        "the listener's slot is still on the mounted canvas"
     );
     click(&world, child, fill);
     let (canvas, _, _) = dispatch_next(&mut world).expect("the click waits for its listener");
     assert_eq!(canvas, child);
-    assert_eq!(*heard.0.lock().unwrap(), [listener]);
+    assert_eq!(*heard.0.lock().unwrap(), 1);
 }
 
 /// The platform id published for each semantic node of `canvas`, in tree

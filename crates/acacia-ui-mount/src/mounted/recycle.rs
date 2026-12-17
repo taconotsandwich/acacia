@@ -117,6 +117,14 @@ impl MountedUIInstance {
             .into_iter()
             .filter(|grab| self.resolve(grab.element).is_ok_and(|node| !holds(node)))
             .collect();
+        // The nodes leave the tree, and their listeners with them.
+        for node in (root..root + length)
+            .chain(hints.iter().copied())
+            .chain(default_summaries.iter().copied())
+        {
+            let element = self.identify(node);
+            self.code_listeners.remove_element(element);
+        }
         self.forgotten_gesture_nodes.extend(root..root + length);
         self.forgotten_gesture_nodes.extend(hints);
         self.forgotten_gesture_nodes.extend(default_summaries);

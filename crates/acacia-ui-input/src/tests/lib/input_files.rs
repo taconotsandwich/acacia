@@ -169,43 +169,30 @@ fn where_no_host_shows_file_dialogs_activating_asks_nothing() {
 
 #[test]
 fn dialog_answers_dispatch_input_change_and_cancel_in_the_receiving_pass() {
-    use acacia_ui_api::{
-        UICommandId, UICommandListener, UIDispatchOutcome, UIListenerCall, UIListenerHost, UIListenerHostKind,
-        UIListenerHosts, UIListenerId, UIListenerOptions,
-    };
+    use acacia_ui_api::{UIDispatchOutcome, UIListenerCall, UIListenerCallback, UIListenerHostKind, UIListenerOptions};
     use std::sync::{Arc, Mutex};
 
     struct Observe(Arc<Mutex<Vec<(UIEventId, UIEventPhase)>>>);
-    impl UIListenerHost for Observe {
-        fn dispatch(&self, _: &mut World, calls: &[UIListenerCall<'_>], _: &mut UIDispatchOutcome) {
-            self.0
-                .lock()
-                .unwrap()
-                .extend(calls.iter().map(|call| call.action.what()));
+    impl UIListenerCallback for Observe {
+        fn call(&self, _: &mut World, call: UIListenerCall<'_>, _: &mut UIDispatchOutcome) {
+            self.0.lock().unwrap().push(call.action.what());
         }
-        fn remove(&self, _: &mut World, _: UIListenerId) {}
+        fn owner(&self) -> UIListenerHostKind {
+            UIListenerHostKind::Engine
+        }
     }
     let (mut world, canvas, one, _) = page(Some(true));
     let seen = Arc::new(Mutex::new(Vec::new()));
-    let mut hosts = UIListenerHosts::default();
-    hosts.set(UIListenerHostKind::Rust, Observe(seen.clone()));
-    world.insert_resource(hosts);
     let state = world.resource_mut::<UIDocumentStore>().get_mut(canvas).unwrap();
-    for (id, (event, phase)) in [INPUT, CHANGE, CANCEL].into_iter().enumerate() {
+    for (event, phase) in [INPUT, CHANGE, CANCEL] {
+        let options = UIListenerOptions {
+            capture: false.into(),
+            passive: true.into(),
+            once: false.into(),
+        };
+        let observe = Arc::new(Observe(seen.clone()));
         state
-            .add_event_listener(UICommandListener {
-                command: UICommandId::new(id as u64 + 1),
-                element: state.identify(one),
-                listener: UIListenerId::default(),
-                event,
-                phase,
-                host: UIListenerHostKind::Rust,
-                options: UIListenerOptions {
-                    capture: false.into(),
-                    passive: true.into(),
-                    once: false.into(),
-                },
-            })
+            .add_event_listener(state.identify(one), event, phase, options, observe)
             .unwrap();
     }
 

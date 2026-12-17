@@ -13,6 +13,7 @@ use crate::script_packet::{
 pub(super) struct Capture {
     pub(super) methods: Vec<(crate::script_packet::DispatchMethodEntry, Vec<u8>)>,
     pub(super) ui_events: Vec<Vec<u8>>,
+    pub(super) gc_handle_releases: Vec<Vec<u64>>,
     pub(super) capacities: Vec<usize>,
     pub(super) headers: Vec<PacketHeader>,
     pub(super) phases: Vec<(DispatchPhaseRecord, Vec<DispatchPhaseEntry>)>,
@@ -129,6 +130,17 @@ fn capture_control_payloads(view: &PacketView<'_>, controls: &[DispatchControlRe
                     .unwrap()
                     .to_vec();
                 CAPTURE.with(|capture| capture.borrow_mut().ui_events.push(payload));
+            }
+            ScriptDispatchControl::ReleaseGCHandles => {
+                let handles = view
+                    .byte_range(control.entries_offset, control.entry_count * 8, "GC handle releases")
+                    .unwrap()
+                    .as_chunks::<8>()
+                    .0
+                    .iter()
+                    .map(|id| u64::from_le_bytes(*id))
+                    .collect();
+                CAPTURE.with(|capture| capture.borrow_mut().gc_handle_releases.push(handles));
             }
             ScriptDispatchControl::InvokeMethod => {
                 let entry = view

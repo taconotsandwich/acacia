@@ -97,7 +97,7 @@ fn a_direct_find_all_answer_owns_the_elements_it_names() {
     let (world, canvas) = world(ROWS);
     let instance = collection_instance(&world, canvas);
     let read = batch(|writer| vec![find_all_command(writer, instance, "label")]);
-    let answer = crate::execute_presentation_message(&world, &read).expect("the batch decodes");
+    let answer = crate::execute_presentation_message(&world, &read, &mut |_| None).expect("the batch decodes");
     let message = acacia_ui_api::UIMessage::parse(&answer).expect("the answer is a message");
     let root: acacia_ui_api::UIDirectResult = message.root().expect("a direct result");
     let result = message.element(root.results, 0).expect("one result");

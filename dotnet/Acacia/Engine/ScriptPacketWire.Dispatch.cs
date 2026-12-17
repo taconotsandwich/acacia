@@ -127,7 +127,7 @@ internal static partial class ScriptPacketWire
         RequireSource(source, DispatchControlSize, nameof(source));
         ushort kindValue = BinaryPrimitives.ReadUInt16LittleEndian(source);
         if (
-            kindValue > (ushort)ScriptDispatchControlKind.DispatchUIEvent
+            kindValue > (ushort)ScriptDispatchControlKind.ReleaseGCHandles
             || BinaryPrimitives.ReadUInt16LittleEndian(source[2..]) != 0
             || BinaryPrimitives.ReadUInt32LittleEndian(source[4..]) != 0
         )

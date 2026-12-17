@@ -239,6 +239,7 @@ fn deferred_control_work_items(controls: &[DispatchControlBatch]) -> Option<usiz
                 1 + payload.len().div_ceil(8)
             }
             DispatchControlBatch::Empty(_) | DispatchControlBatch::EntityDestroyed { .. } => 0,
+            DispatchControlBatch::ReleaseGCHandles { handles } => handles.len(),
             DispatchControlBatch::Lifecycle { entries, .. } => entries.len(),
             DispatchControlBatch::Attachments { entries } => entries.len(),
             DispatchControlBatch::RetireReferences { entries, .. } => entries.len(),
@@ -326,6 +327,10 @@ fn control_layout(control: &DispatchControlBatch) -> (ScriptDispatchControl, usi
     match control {
         DispatchControlBatch::DispatchUIEvent { payload } => {
             (ScriptDispatchControl::DispatchUIEvent, 1, 8, 1, payload.len(), 0)
+        }
+        DispatchControlBatch::ReleaseGCHandles { handles } => {
+            assert!(!handles.is_empty());
+            (ScriptDispatchControl::ReleaseGCHandles, handles.len(), 8, 0, 0, 0)
         }
         DispatchControlBatch::Method { payload, .. } => (
             ScriptDispatchControl::InvokeMethod,

@@ -1302,20 +1302,18 @@ internal static class UIAbi
         internal const int Align = 8;
         internal const int @command = 0;
         internal const int @element = 8;
-        internal const int @listener = 24;
+        internal const int @callback = 24;
         internal const int @event = 32;
         internal const int @phase = 36;
-        internal const int @host = 40;
-        internal const int @options = 44;
+        internal const int @options = 40;
     }
     internal static class UICommandListenerId
     {
-        internal const int Size = 40;
+        internal const int Size = 32;
         internal const int Align = 8;
         internal const int @command = 0;
         internal const int @element = 8;
         internal const int @listener = 24;
-        internal const int @host = 32;
     }
     internal static class UIListenerOptions
     {
@@ -1331,6 +1329,7 @@ internal static class UIAbi
         internal const int Align = 4;
         internal const uint Rust = 0;
         internal const uint Managed = 1;
+        internal const uint Engine = 2;
     }
     internal static class UIListenerId
     {

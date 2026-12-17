@@ -673,31 +673,30 @@ fn a_listener_on_the_path_is_what_hears_an_event() {
         r#"</div></body></html>"#,
     );
     let mut state = mounted(html);
-    use acacia_ui_api::{UICommandId, UICommandListener, UIListenerHostKind, UIListenerId, UIListenerOptions};
-    for (id, element, event, phase, capture) in [
-        (1, "outer", UIEventId::Click, UIEventPhase::End, false),
-        (2, "outer", UIEventId::Focus, UIEventPhase::Start, false),
-        (3, "outer", UIEventId::Key, UIEventPhase::Start, true),
-        (4, "child", UIEventId::Submit, UIEventPhase::End, false),
-        (5, "aside", UIEventId::Reset, UIEventPhase::End, false),
-        (6, "walled", UIEventId::Click, UIEventPhase::End, false),
-        (7, "walled", UIEventId::Key, UIEventPhase::End, true),
-        (8, "gate-inner", UIEventId::Key, UIEventPhase::Start, true),
+    use acacia_ui_api::UIListenerOptions;
+    for (element, event, phase, capture) in [
+        ("outer", UIEventId::Click, UIEventPhase::End, false),
+        ("outer", UIEventId::Focus, UIEventPhase::Start, false),
+        ("outer", UIEventId::Key, UIEventPhase::Start, true),
+        ("child", UIEventId::Submit, UIEventPhase::End, false),
+        ("aside", UIEventId::Reset, UIEventPhase::End, false),
+        ("walled", UIEventId::Click, UIEventPhase::End, false),
+        ("walled", UIEventId::Key, UIEventPhase::End, true),
+        ("gate-inner", UIEventId::Key, UIEventPhase::Start, true),
     ] {
+        let options = UIListenerOptions {
+            capture: capture.into(),
+            passive: false.into(),
+            once: false.into(),
+        };
         state
-            .add_event_listener(UICommandListener {
-                command: UICommandId::new(id),
-                element: state.element_handle(element).unwrap(),
-                listener: UIListenerId::default(),
+            .add_event_listener(
+                state.element_handle(element).unwrap(),
                 event,
                 phase,
-                host: UIListenerHostKind::Rust,
-                options: UIListenerOptions {
-                    capture: capture.into(),
-                    passive: false.into(),
-                    once: false.into(),
-                },
-            })
+                options,
+                listeners::Recorder::new(0).build(),
+            )
             .unwrap();
     }
     let node = |id: &str| state.resolve(state.element_handle(id).unwrap()).unwrap();

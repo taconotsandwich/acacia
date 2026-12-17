@@ -93,6 +93,7 @@ fn all_status_opcode_encoding_and_flag_values_are_frozen() {
     assert_eq!(u16::from(ScriptDispatchControl::BindAttachment), 13);
     assert_eq!(u16::from(ScriptDispatchControl::InvokeMethod), 17);
     assert_eq!(u16::from(ScriptDispatchControl::InputFixedStep), 18);
+    assert_eq!(u16::from(ScriptDispatchControl::ReleaseGCHandles), 21);
     assert_eq!(PACKET_KNOWN_FLAGS, 0x000f);
 }
 
@@ -555,6 +556,33 @@ fn dispatch_phase_and_control_semantics_are_strict() {
             entries_offset: 96,
             entry_count: 1,
             ..begin
+        }
+        .encode(&mut bytes)
+        .is_err()
+    );
+
+    let release = DispatchControlRecord {
+        control: ScriptDispatchControl::ReleaseGCHandles,
+        flags: 0,
+        entries_offset: 96,
+        entry_count: 2,
+        dispatch_serial: 5,
+        context_entity_bits: 0,
+    };
+    release.encode(&mut bytes).unwrap();
+    assert!(
+        DispatchControlRecord {
+            entries_offset: 0,
+            entry_count: 0,
+            ..release
+        }
+        .encode(&mut bytes)
+        .is_err()
+    );
+    assert!(
+        DispatchControlRecord {
+            context_entity_bits: 4,
+            ..release
         }
         .encode(&mut bytes)
         .is_err()

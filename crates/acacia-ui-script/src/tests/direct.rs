@@ -23,7 +23,7 @@ fn direct_read(world: &World, element: UIElementId, property: UIPropertyId) -> (
             property,
         })]
     });
-    let answer = execute_presentation_message(world, &read).expect("the batch decodes");
+    let answer = execute_presentation_message(world, &read, &mut |_| None).expect("the batch decodes");
     let message = UIMessage::parse(&answer).expect("the answer is a message");
     let root: UIDirectResult = message.root().expect("a direct result");
     let result = message.element(root.results, 0).expect("one result");
@@ -110,7 +110,7 @@ fn control_property_commands_refuse_css_longhands_and_bind_only_state() {
             }),
         ]
     });
-    let answer = execute_presentation_message(&world, &run).expect("the batch decodes");
+    let answer = execute_presentation_message(&world, &run, &mut |_| None).expect("the batch decodes");
     let message = UIMessage::parse(&answer).expect("the answer is a message");
     let root: UIDirectResult = message.root().expect("a direct result");
     let results: Vec<_> = message.list(root.results).expect("results decode");
@@ -151,7 +151,7 @@ fn a_color_input_reads_and_takes_its_value_as_a_colour_string() {
             }),
         ]
     });
-    let answer = execute_presentation_message(&world, &run).expect("the batch decodes");
+    let answer = execute_presentation_message(&world, &run, &mut |_| None).expect("the batch decodes");
     let message = UIMessage::parse(&answer).expect("the answer is a message");
     let root: UIDirectResult = message.root().expect("a direct result");
     let results: Vec<_> = message.list(root.results).expect("results decode");
@@ -221,7 +221,7 @@ fn a_file_input_reads_its_files_as_path_keys_and_takes_only_an_empty_value() {
             write(3, upload, empty),
         ]
     });
-    let answer = execute_presentation_message(&world, &run).expect("the batch decodes");
+    let answer = execute_presentation_message(&world, &run, &mut |_| None).expect("the batch decodes");
     let message = UIMessage::parse(&answer).expect("the answer is a message");
     let root: UIDirectResult = message.root().expect("a direct result");
     let results: Vec<_> = message.list(root.results).expect("results decode");
@@ -255,7 +255,7 @@ fn a_direct_find_all_answer_owns_the_matched_element_list() {
             selector,
         })]
     });
-    let answer = execute_presentation_message(&world, &run).expect("the batch decodes");
+    let answer = execute_presentation_message(&world, &run, &mut |_| None).expect("the batch decodes");
     let message = UIMessage::parse(&answer).expect("the answer is a message");
     let root: UIDirectResult = message.root().expect("a direct result");
     let results: Vec<_> = message.list(root.results).expect("results decode");
@@ -288,7 +288,7 @@ fn a_text_input_writes_its_value_as_a_string_while_a_non_text_control_refuses_it
         };
         vec![write(1, field, updated), write(2, card, rejected)]
     });
-    let answer = execute_presentation_message(&world, &run).expect("the batch decodes");
+    let answer = execute_presentation_message(&world, &run, &mut |_| None).expect("the batch decodes");
     let message = UIMessage::parse(&answer).expect("the answer is a message");
     let root: UIDirectResult = message.root().expect("a direct result");
     let results: Vec<_> = message.list(root.results).expect("results decode");

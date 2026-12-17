@@ -211,6 +211,16 @@ fn fire_native_entity_teardown(
         }
     }
 
+    // Sub-pass 3 - the instances' UI listeners, after `OnDestroy` so one it
+    // added goes too; a slot left behind would hold its callable until its
+    // node left the document.
+    #[cfg(feature = "ui")]
+    for record in &instances {
+        if let Some(identity) = states_mut(world).attachment_identity(entity, record.cid) {
+            acacia_ui_script::remove_listeners_of(world, acacia_ui_api::UIListenerHostKind::Rust, Some(identity));
+        }
+    }
+
     // The callbacks have run on live state; drop this entity's bookkeeping now.
     if let Some(component) = component {
         states_mut(world).remove_instance(entity, component);

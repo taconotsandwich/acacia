@@ -84,9 +84,8 @@ Package: `acacia-ui`. Zone: runtime.
    `::backdrop` immediately before the dialog itself.
 5. Paint never removes a canvas from the `UIDocumentStore`: mounted
    canvases are borrowed in place beside the window canvases. Removing
-   and inserting one would retire its accessibility ids and attach its
-   listener table as for a first mount, which the table refuses once
-   listeners are registered on it.
+   and inserting one would retire its accessibility ids as for a first
+   mount.
 6. Each canvas owns a block of views: its own first, then one per
    distinct transform its batches asked for. Slot zero is always the
    untransformed view.

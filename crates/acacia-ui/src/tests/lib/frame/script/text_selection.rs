@@ -104,7 +104,7 @@ fn a_text_selection_naming_a_class_is_refused() {
             },
         )]
     });
-    let answer = crate::execute_presentation_message(&world, &write).expect("the batch decodes");
+    let answer = crate::execute_presentation_message(&world, &write, &mut |_| None).expect("the batch decodes");
     let message = acacia_ui_api::UIMessage::parse(&answer).expect("the answer is a message");
     let root: acacia_ui_api::UIDirectResult = message.root().expect("a direct result");
     let result = message.element(root.results, 0).expect("one result");

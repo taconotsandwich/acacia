@@ -64,8 +64,8 @@ crate::abi_id! {
     pub struct UICommandId(u64);
 }
 
-/// Identity of one listener within its host, minted by the engine from a
-/// generational handle table.
+/// Identity of one listener slot on its element, minted by the engine. A
+/// process never mints the same value twice, and zero names no listener.
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize, serde::Deserialize)]
 #[serde(transparent)]

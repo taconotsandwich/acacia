@@ -17,6 +17,7 @@ Package: `acacia-ui`. Zone: runtime.
 |---|---|
 | `canvas`, `mount`, `text_renderer`, `render_texture`, `screen_flow` | The component, element-image and screen-stack exports |
 | `direct`, `presentation` | `acacia_ui_presentation_execute` and its release; `acacia_ui_presentation_canvas_alive` |
+| `managed_listener` | `ManagedListener`: the GC handle of a C# `UIListener`, owned by its listener slot; the release list and the frame system that sends it as `ReleaseGCHandles` |
 | `helpers`, `ffi_types` | `FfiUICanvas`, `FfiUICanvasMount`, enum codes, validation; `src/ffi_types_ui.rs`, written by `acacia-bindgen` from `crates/acacia-bindgen/api/ui.toml` |
 
 ## Key types
@@ -35,7 +36,17 @@ Package: `acacia-ui`. Zone: runtime.
    `StatusCode::InvalidHandle`.
 3. Only `TextRenderer` writes defer during script dispatch
    (`push_world_command`); its getters read the pending overlay first.
-The managed listener host dispatches through the scripting command window.
+4. A managed listener's slot owns the GC handle C# allocated for its
+   delegate. `acacia_ui_presentation_execute` turns the handle an
+   `AddEventListener` names into a `ManagedListener` only when the
+   listener is installed; C# frees a handle the batch refused. A call
+   crosses as one `DispatchUIEvent` carrying the handle, through the
+   scripting command window. A dropped slot queues its handle on a
+   process-wide release list, which `ui_managed_listener_release` sends
+   in `EarlyUpdate` as `ReleaseGCHandles` and keeps while no managed
+   dispatch can take it. The administrative reset of play exit clears the
+   list: the runtime has removed every managed slot by then, and C#'s
+   play exit frees every handle it still holds.
 
 ## Dependencies
 
@@ -56,7 +67,8 @@ The managed listener host dispatches through the scripting command window.
 
 - The C exports, kept linked by `acacia-runtime` through
   `bindings/output/ffi_retain.rs` under its `acacia-ui` feature.
-- `register` installs the `UICanvas` and `TextRenderer` component probes;
+- `register` installs the `UICanvas` and `TextRenderer` component probes,
+  the managed listener release system and its administrative reset;
   `acacia-runtime` calls it from
   `crates/acacia-runtime/src/package_ffi.rs`, and turns on
   `test-fixtures` in its test builds.

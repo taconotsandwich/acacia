@@ -1,12 +1,14 @@
-//! Listener registration and dispatch across language hosts.
+//! Listener registration and the callables a listener slot owns.
 
 use crate::UIBool;
 
 crate::abi_enum! {
-    /// Language host that owns a listener's callable.
+    /// Who owns a listener's callable: a Rust script, managed code, or the
+    /// engine itself.
     pub enum UIListenerHostKind {
         Rust = 0,
         Managed = 1,
+        Engine = 2,
     }
 }
 
@@ -20,17 +22,14 @@ crate::abi_record! {
 }
 
 #[cfg(feature = "ecs")]
-mod host {
-    use std::sync::Arc;
+mod callback {
+    use acacia_ecs::World;
 
-    use acacia_ecs::{Resource, World};
+    use crate::{UIActionEvent, UIListenerHostKind, UIListenerOptions};
 
-    use crate::{UIActionEvent, UIListenerHostKind, UIListenerId, UIListenerOptions};
-
-    /// The callable and action record for a delivery on a frozen event path.
+    /// The options and action record for one delivery on a frozen event path.
     #[derive(Clone, Copy)]
     pub struct UIListenerCall<'a> {
-        pub listener: UIListenerId,
         pub options: UIListenerOptions,
         pub action: UIActionEvent,
         pub arena: &'a [u8],
@@ -44,34 +43,26 @@ mod host {
         pub immediate_propagation_stopped: bool,
     }
 
-    /// Calls listeners owned by one language host.
-    pub trait UIListenerHost: Send + Sync {
-        /// Invoke consecutive listeners at one node, stopping on an immediate stop.
-        fn dispatch(&self, world: &mut World, calls: &[UIListenerCall<'_>], outcome: &mut UIDispatchOutcome);
+    /// The callable a listener slot owns.
+    ///
+    /// The slot on its node holds it, so dropping the slot releases it: by
+    /// removal, a `once` delivery, its node leaving the tree, document
+    /// replacement or the canvas unmounting. A call in flight holds its own
+    /// reference, so a listener that removes itself finishes first.
+    pub trait UIListenerCallback: Send + Sync {
+        /// Run the listener for one delivery, with no UI resource borrowed.
+        fn call(&self, world: &mut World, call: UIListenerCall<'_>, outcome: &mut UIDispatchOutcome);
 
-        /// Release a callable when its registration is removed.
-        fn remove(&self, world: &mut World, listener: UIListenerId);
-    }
+        /// Who owns the callable.
+        fn owner(&self) -> UIListenerHostKind;
 
-    /// Language hosts keyed by the kind named in listener registrations.
-    #[derive(Default)]
-    pub struct UIListenerHosts {
-        hosts: [Option<Arc<dyn UIListenerHost>>; 2],
-    }
-
-    impl Resource for UIListenerHosts {}
-
-    impl UIListenerHosts {
-        pub fn set(&mut self, kind: UIListenerHostKind, host: impl UIListenerHost + 'static) {
-            self.hosts[kind as usize] = Some(Arc::new(host));
-        }
-
-        /// Clone the host handle so the caller can release its world borrow before dispatch.
-        pub fn get(&self, kind: UIListenerHostKind) -> Option<Arc<dyn UIListenerHost>> {
-            self.hosts[kind as usize].clone()
+        /// The owner's instance the callable belongs to, when the owner keeps
+        /// instances: the attachment identity of a Rust script.
+        fn owner_instance(&self) -> Option<u64> {
+            None
         }
     }
 }
 
 #[cfg(feature = "ecs")]
-pub use host::{UIDispatchOutcome, UIListenerCall, UIListenerHost, UIListenerHosts};
+pub use callback::{UIDispatchOutcome, UIListenerCall, UIListenerCallback};
