@@ -5,6 +5,7 @@ using static Acacia.Engine.AcaciaScript;
 namespace Acacia.Engine;
 
 [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+[NoRustTwin("Generated or woven code calls this; Rust has no generator or weaver.")]
 public sealed partial class AggregateRootWriteBatch
 {
     private const byte FixedStorage = 0;

@@ -13,6 +13,7 @@ namespace Acacia.Engine;
 /// value (<c>HasValue == false</c>) is the correct un-cached initial state, so a
 /// freshly constructed script needs no explicit initialization.
 /// </remarks>
+[NoRustTwin("Generated or woven code calls this; Rust has no generator or weaver.")]
 public struct ScriptStringFieldCache
 {
     /// <summary>The last materialised value; valid only while <see cref="HasValue"/> is true.</summary>

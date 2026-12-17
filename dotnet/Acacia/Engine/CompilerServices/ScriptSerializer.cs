@@ -12,6 +12,7 @@ namespace Acacia.Engine.CompilerServices;
 /// retyped does not fail the reload. No reflection fallback is provided.
 /// </summary>
 [EditorBrowsable(EditorBrowsableState.Never)]
+[NoRustTwin("Generated or woven code calls this; Rust has no generator or weaver.")]
 public static partial class ScriptSerializer
 {
     private static readonly List<WeakReference<AcaciaScript>> TrackedInstances = new();

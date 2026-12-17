@@ -8,6 +8,7 @@ namespace Acacia.Engine;
 /// access to internal engine types.
 /// </summary>
 [EditorBrowsable(EditorBrowsableState.Never)]
+[NoRustTwin("Generated or woven code calls this; Rust has no generator or weaver.")]
 public static partial class ScriptRuntime
 {
     private static readonly AsyncLocal<bool> EditorPluginContext = new();

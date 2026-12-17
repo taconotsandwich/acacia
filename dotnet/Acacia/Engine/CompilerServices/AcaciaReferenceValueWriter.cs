@@ -6,6 +6,7 @@ using Acacia.Engine.Serialization;
 namespace Acacia.Engine.CompilerServices;
 
 [EditorBrowsable(EditorBrowsableState.Never)]
+[NoRustTwin("Generated or woven code calls this; Rust has no generator or weaver.")]
 public sealed class AcaciaReferenceValueWriter
 {
     private readonly ScriptReferenceGraphCapture? _graph;

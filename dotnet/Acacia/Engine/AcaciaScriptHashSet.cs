@@ -3,6 +3,7 @@ using Acacia.Engine.Serialization;
 
 namespace Acacia.Engine;
 
+[NoRustTwin("Generated or woven code calls this; Rust has no generator or weaver.")]
 public sealed class AcaciaScriptHashSet<T> : ISet<T>, IReadOnlySet<T>, ICollection, IScriptCollectionView
 {
     private readonly IScriptCollectionStorageBackend _storage;

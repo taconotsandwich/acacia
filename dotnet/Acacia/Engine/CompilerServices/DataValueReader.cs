@@ -8,6 +8,7 @@ namespace Acacia.Engine.CompilerServices;
 
 /// <summary>Strict conversions from decoded binary data values to generated asset fields.</summary>
 [EditorBrowsable(EditorBrowsableState.Never)]
+[NoRustTwin("Generated or woven code calls this; Rust has no generator or weaver.")]
 public static partial class DataValueReader
 {
     // The strict scalar readers generated data-asset code calls. An integer field takes

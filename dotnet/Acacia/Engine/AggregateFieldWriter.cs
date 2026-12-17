@@ -4,6 +4,7 @@ using Acacia.Engine.Serialization;
 namespace Acacia.Engine;
 
 [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+[NoRustTwin("Generated or woven code calls this; Rust has no generator or weaver.")]
 public sealed class AggregateFieldWriter
 {
     private readonly System.IO.MemoryStream? _body;

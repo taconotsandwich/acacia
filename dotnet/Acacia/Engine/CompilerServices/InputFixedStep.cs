@@ -9,6 +9,7 @@ namespace Acacia.Engine.CompilerServices;
 /// with everything since its own previous step.
 /// </summary>
 [EditorBrowsable(EditorBrowsableState.Never)]
+[NoRustTwin("Generated or woven code calls this; Rust has no generator or weaver.")]
 public static class InputFixedStep
 {
     /// <summary>Subscribes <paramref name="handler"/> to the fixed steps of <paramref name="user"/>'s map.</summary>

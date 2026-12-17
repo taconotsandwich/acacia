@@ -16,6 +16,7 @@ namespace Acacia.Engine.CompilerServices;
 /// collection fails its whole field.
 /// </remarks>
 [EditorBrowsable(EditorBrowsableState.Never)]
+[NoRustTwin("Generated or woven code calls this; Rust has no generator or weaver.")]
 public sealed class TreeReader
 {
     internal const int DefaultVersion = 0;

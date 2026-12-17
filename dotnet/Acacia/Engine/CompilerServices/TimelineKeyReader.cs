@@ -10,6 +10,7 @@ namespace Acacia.Engine.CompilerServices;
 /// </summary>
 /// <typeparam name="T">The keyframe value type.</typeparam>
 [EditorBrowsable(EditorBrowsableState.Never)]
+[NoRustTwin("Generated or woven code calls this; Rust has no generator or weaver.")]
 public sealed class TimelineKeyReader<T>
 {
     internal TimelineKeyReader(TimelineTomlLoader.CurveValueReader<T> read) => Read = read;

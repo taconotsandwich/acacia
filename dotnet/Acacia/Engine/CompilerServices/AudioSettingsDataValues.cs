@@ -10,6 +10,7 @@ namespace Acacia.Engine.CompilerServices;
 /// native configuration reads. The generated codecs call it for those types.
 /// </summary>
 [EditorBrowsable(EditorBrowsableState.Never)]
+[NoRustTwin("Generated or woven code calls this; Rust has no generator or weaver.")]
 public static class AudioSettingsDataValues
 {
     private static readonly string[] SpeakerNames = Names<AudioSpeaker>();

@@ -10,6 +10,7 @@ namespace Acacia.Engine.CompilerServices;
 /// value the field already holds, in every <see cref="TreeLoadMode"/>.
 /// </summary>
 [EditorBrowsable(EditorBrowsableState.Never)]
+[NoRustTwin("Generated or woven code calls this; Rust has no generator or weaver.")]
 public static class TreeSerializer
 {
     private static readonly Lock Gate = new();

@@ -11,6 +11,7 @@ namespace Acacia.Engine.CompilerServices;
 /// palette and the Phase-3 descriptor validator without any reflection.
 /// </summary>
 [EditorBrowsable(EditorBrowsableState.Never)]
+[NoRustTwin("Generated or woven code calls this; Rust has no generator or weaver.")]
 public readonly struct LeafCatalogEntry
 {
     /// <summary>Initializes a new instance of the <see cref="LeafCatalogEntry"/> struct.</summary>

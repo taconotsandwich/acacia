@@ -7,6 +7,7 @@ namespace Acacia.Engine.CompilerServices;
 /// Built-in input value schemas. Editor-generated schemas are emitted under generated action classes.
 /// </summary>
 [EditorBrowsable(EditorBrowsableState.Never)]
+[NoRustTwin("Generated or woven code calls this; Rust has no generator or weaver.")]
 public static partial class InputTypes
 {
     public static InputValueType<InputValue> Value { get; } =
