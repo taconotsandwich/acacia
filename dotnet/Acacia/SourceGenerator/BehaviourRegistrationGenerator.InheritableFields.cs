@@ -82,17 +82,15 @@ namespace Acacia.SourceGenerator
 
         private static INamedTypeSymbol? FindWithAllMembers(INamedTypeSymbol type, Compilation compilation)
         {
-            Compilation view = AllMembersViews.GetValue(
-                compilation,
-                static source =>
-                    CSharpCompilation.Create(
-                        "AcaciaAllMembers",
-                        references: source.References,
-                        options: new CSharpCompilationOptions(
-                            OutputKind.DynamicallyLinkedLibrary,
-                            metadataImportOptions: MetadataImportOptions.All
-                        )
+            Compilation view = AllMembersViews.GetValue(compilation, static source =>
+                CSharpCompilation.Create(
+                    "AcaciaAllMembers",
+                    references: source.References,
+                    options: new CSharpCompilationOptions(
+                        OutputKind.DynamicallyLinkedLibrary,
+                        metadataImportOptions: MetadataImportOptions.All
                     )
+                )
             );
             foreach (IAssemblySymbol assembly in view.SourceModule.ReferencedAssemblySymbols)
             {

@@ -45,11 +45,16 @@ namespace Acacia.SourceGenerator
                 .OrderBy(type => type.CanonicalName(), StringComparer.Ordinal)
                 .ToList();
             var claimed = new HashSet<string>(StringComparer.Ordinal);
-            CheckClaims(types, Head, name => name, (type, name) =>
-            {
-                claimed.Add(type.ToDisplayString() + "\u001f" + name);
-                diagnostics.Add(FormerNameInUse(type, Location.None, name));
-            });
+            CheckClaims(
+                types,
+                Head,
+                name => name,
+                (type, name) =>
+                {
+                    claimed.Add(type.ToDisplayString() + "\u001f" + name);
+                    diagnostics.Add(FormerNameInUse(type, Location.None, name));
+                }
+            );
             foreach (INamedTypeSymbol type in types)
             {
                 foreach (

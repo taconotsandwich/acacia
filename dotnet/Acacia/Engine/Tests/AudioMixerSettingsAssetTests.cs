@@ -84,10 +84,7 @@ public sealed class AudioMixerSettingsAssetTests : IDisposable
         Assert.Equal(AudioBackend.CoreAudio, settings.OutputBackend);
         Assert.Equal(AudioBackend.Phase, settings.OutputFallbackBackend);
         Assert.Equal(AudioOutputMode.Manual, settings.OutputMode);
-        Assert.Equal(
-            new[] { AudioSpeaker.FrontRight, AudioSpeaker.FrontLeft },
-            settings.MixLayout!.Speakers.ToArray()
-        );
+        Assert.Equal(new[] { AudioSpeaker.FrontRight, AudioSpeaker.FrontLeft }, settings.MixLayout!.Speakers.ToArray());
     }
 
     [Fact]

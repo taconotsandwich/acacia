@@ -173,9 +173,8 @@ public partial class SourceGeneratorTests
             out _
         );
 
-        Assert.DoesNotContain(
-            result.GeneratedSources,
-            source => source.SourceText.ToString().Contains("Register<global::Dup.Twin>", StringComparison.Ordinal)
+        Assert.DoesNotContain(result.GeneratedSources, source =>
+            source.SourceText.ToString().Contains("Register<global::Dup.Twin>", StringComparison.Ordinal)
         );
     }
 

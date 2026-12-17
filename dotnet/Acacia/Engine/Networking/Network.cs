@@ -188,8 +188,8 @@ public static partial class Network
         ConnectionId targetClient,
         ulong typeId,
         ChannelKind channel,
-        ReadOnlySpan<byte> payload) =>
-        SessionManager.Default.SendRaw(targetClient, typeId, channel, payload);
+        ReadOnlySpan<byte> payload
+    ) => SessionManager.Default.SendRaw(targetClient, typeId, channel, payload);
 
     /// <summary>Broadcast generated raw payload bytes to every connected peer.</summary>
     public static uint BroadcastRaw(ulong typeId, ChannelKind channel, ReadOnlySpan<byte> payload) =>

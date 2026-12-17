@@ -121,9 +121,8 @@ public partial class SourceGeneratorTests
 
         RunBehaviourGenerator(userCode, out Compilation outputCompilation, out _);
 
-        Assert.Contains(
-            outputCompilation.GetDiagnostics(TestContext.Current.CancellationToken),
-            diagnostic => diagnostic.Id == "CS0103"
+        Assert.Contains(outputCompilation.GetDiagnostics(TestContext.Current.CancellationToken), diagnostic =>
+            diagnostic.Id == "CS0103"
         );
     }
 
@@ -258,9 +257,8 @@ public partial class SourceGeneratorTests
 
         RunBehaviourGenerator(userCode, out Compilation outputCompilation, out _);
 
-        Assert.Contains(
-            outputCompilation.GetDiagnostics(TestContext.Current.CancellationToken),
-            diagnostic => diagnostic.Id == "CS0122"
+        Assert.Contains(outputCompilation.GetDiagnostics(TestContext.Current.CancellationToken), diagnostic =>
+            diagnostic.Id == "CS0122"
         );
     }
 
@@ -333,9 +331,8 @@ public partial class SourceGeneratorTests
             out _
         );
 
-        Assert.Contains(
-            outputCompilation.GetDiagnostics(TestContext.Current.CancellationToken),
-            diagnostic => diagnostic.Id == "CS0103"
+        Assert.Contains(outputCompilation.GetDiagnostics(TestContext.Current.CancellationToken), diagnostic =>
+            diagnostic.Id == "CS0103"
         );
     }
 
