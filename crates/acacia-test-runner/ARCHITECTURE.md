@@ -90,8 +90,12 @@ Package: none. Zone: tooling.
 7. A nextest override is strict. Other candidates must report the pin
    before they can be used. The installer checks the archive's SHA-256
    and stages the executable under a per-host, per-version cache lock.
-   An atomic rename publishes the validated binary. Offline operation
-   uses an existing exact-version executable.
+   The extracted executable is copied through
+   `acacia_process_supervisor::write_executable`, which pauses spawns
+   while it writes, so no concurrent spawn can hold a writable copy of
+   the binary when it runs (`ETXTBSY`). An atomic rename publishes the
+   validated binary. Offline operation uses an existing exact-version
+   executable.
 
 ## Dependencies
 
@@ -122,7 +126,8 @@ Package: none. Zone: tooling.
   leases over fake `adb` and `xcrun` scripts in `src/device/fixtures/`.
   `src/tests/nextest_tool.rs` checks host archive selection with distinct
   fixture digests and exercises installation over loopback HTTP. Its fake
-  executable reports the owning version pin through a fixture file.
+  executable reports the owning version pin through a fixture file; one
+  case installs repeatedly while other threads start processes.
 - `tests/integration/`, one binary: ignored project suites
   (`native_project`, `managed_project`, `managed_editor_project`,
   `player_project`, `managed_player_project`, `managed_web_project`,
