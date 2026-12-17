@@ -222,7 +222,7 @@ fast-script-rs-parallel-tests:
 [private, group("fast")]
 [metadata("id=fast.script-rs-doc-tests", "timeout=900", "host=any")]
 fast-script-rs-doc-tests:
-    cargo test -p acacia-script-host --doc --locked
+    cargo test -p acacia-script-rs --doc --locked
 
 # Rust scripting saves and options on a real persistence store
 [private, group("fast")]

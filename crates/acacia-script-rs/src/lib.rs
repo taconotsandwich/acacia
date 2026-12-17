@@ -11,7 +11,7 @@
 //! and the macros that register a script. The runtime that registers, attaches
 //! and runs scripts is `acacia-script-host`, which a game never names.
 //!
-//! ```ignore
+//! ```
 //! use acacia_script_rs::script::{ScriptCtx, Update, script};
 //!
 //! #[script]

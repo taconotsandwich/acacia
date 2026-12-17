@@ -134,7 +134,7 @@ Package: `acacia-core`. Zone: runtime.
   declared and exclusive, `soundness` holds the guard-laundering and
   provenance suites, `nostd_surface` keeps std use gated.
 - No breadth step (`NAMED_STEP_PACKAGES`). Steps: `fast.script-host-tests`,
-  `fast.script-host-parallel-tests`, `fast.script-rs-doc-tests`,
+  `fast.script-host-parallel-tests`,
   `fast.script-rs-node-components-tests`,
   `fast.coroutines-sequential`, `fast.coroutines-sequential-registration`,
   `fast.coroutines-parallel`, `fast.coroutines-parallel-registration`,
