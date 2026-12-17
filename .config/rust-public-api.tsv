@@ -1155,8 +1155,6 @@ acacia-collections	Acacia.Engine	field	NearestResult	position		script
 acacia-collections	Acacia.Engine	field	NearestResult	value		script
 acacia-collections	Acacia.Engine	field	RayHit	distance		script
 acacia-collections	Acacia.Engine	field	RayHit	value		script
-acacia-collections	Acacia.Engine	method	BvhHandle	from_raw_parts	assoc	script
-acacia-collections	Acacia.Engine	method	BvhHandle	into_raw_parts	self	script
 acacia-collections	Acacia.Engine	method	BvhTree	build	assoc	script
 acacia-collections	Acacia.Engine	method	BvhTree	clear	self	script
 acacia-collections	Acacia.Engine	method	BvhTree	empty	assoc	script
@@ -1179,8 +1177,6 @@ acacia-collections	Acacia.Engine	method	KdTree	len	self	script
 acacia-collections	Acacia.Engine	method	KdTree	nearest	self|fallible	script
 acacia-collections	Acacia.Engine	method	KdTree	within_radius	self	script
 acacia-collections	Acacia.Engine	method	KdTree	within_radius_into	self	script
-acacia-collections	Acacia.Engine	method	SpatialHandle	from_raw_parts	assoc	script
-acacia-collections	Acacia.Engine	method	SpatialHandle	into_raw_parts	self	script
 acacia-collections	Acacia.Engine	method	SpatialMap	clear	self	script
 acacia-collections	Acacia.Engine	method	SpatialMap	from_iter	assoc	script
 acacia-collections	Acacia.Engine	method	SpatialMap	insert	self	script
@@ -1330,8 +1326,6 @@ acacia-core	Acacia.Engine	method	Aabb3D	size	self	script
 acacia-core	Acacia.Engine	method	Aabb3D	surface_area	self	script
 acacia-core	Acacia.Engine	method	Aabb3D	union	self	script
 acacia-core	Acacia.Engine	method	Aabb3D	volume	self	script
-acacia-core	Acacia.Engine	method	AssetId	as_bytes	self	script
-acacia-core	Acacia.Engine	method	AssetId	from_bytes	assoc	script
 acacia-core	Acacia.Engine	method	AssetId	from_stable_name	assoc	script
 acacia-core	Acacia.Engine	method	AssetId	from_uuid	assoc	script
 acacia-core	Acacia.Engine	method	AssetId	new	assoc	script
@@ -1342,9 +1336,7 @@ acacia-core	Acacia.Engine	method	AssetRef	id	self	script
 acacia-core	Acacia.Engine	method	AssetRef	is_nil	self	script
 acacia-core	Acacia.Engine	method	AssetRef	new	assoc	script
 acacia-core	Acacia.Engine	method	AssetRef	nil	assoc	script
-acacia-core	Acacia.Engine	method	AssetState	from_u8	assoc	script
 acacia-core	Acacia.Engine	method	AutoSaveConfig	new	assoc	script
-acacia-core	Acacia.Engine	method	BodyType	from_u8	assoc|fallible	script
 acacia-core	Acacia.Engine	method	BoundsInt	cell_count	self	script
 acacia-core	Acacia.Engine	method	BoundsInt	cells	self	script
 acacia-core	Acacia.Engine	method	BoundsInt	contains	self	script
@@ -1363,14 +1355,9 @@ acacia-core	Acacia.Engine	method	Color	from_linear	assoc	script
 acacia-core	Acacia.Engine	method	Color	new	assoc	script
 acacia-core	Acacia.Engine	method	Color	to_linear	self	script
 acacia-core	Acacia.Engine	method	Color32	new	assoc	script
-acacia-core	Acacia.Engine	method	CombineMode	from_u8	assoc|fallible	script
 acacia-core	Acacia.Engine	method	CombineMode	priority	self	script
 acacia-core	Acacia.Engine	method	CombineMode	resolve	assoc	script
-acacia-core	Acacia.Engine	method	CursorLockMode	as_u8	self	script
-acacia-core	Acacia.Engine	method	CursorLockMode	from_u8	assoc	script
-acacia-core	Acacia.Engine	method	CursorLockMode	try_from_u8	assoc|fallible	script
 acacia-core	Acacia.Engine	method	FilterMode	as_str	self	script
-acacia-core	Acacia.Engine	method	FilterMode	from_u8	assoc|fallible	script
 acacia-core	Acacia.Engine	method	Frustum	contains_sphere	self	script
 acacia-core	Acacia.Engine	method	Frustum	from_view_proj	assoc	script
 acacia-core	Acacia.Engine	method	Frustum	intersects_aabb	self	script
@@ -1385,10 +1372,8 @@ acacia-core	Acacia.Engine	method	Plane	new	assoc	script
 acacia-core	Acacia.Engine	method	Plane	normalized	self	script
 acacia-core	Acacia.Engine	method	Plane	signed_distance	self	script
 acacia-core	Acacia.Engine	method	PlaybackHandle	is_valid	self	script
-acacia-core	Acacia.Engine	method	PlaybackOwner	from_raw	assoc	script
 acacia-core	Acacia.Engine	method	PlaybackOwner	value	self	script
 acacia-core	Acacia.Engine	method	PlaybackResult	is_terminal	self	script
-acacia-core	Acacia.Engine	method	PlaybackStop	from_raw	assoc|fallible	script
 acacia-core	Acacia.Engine	method	Ray	get_point	self	script
 acacia-core	Acacia.Engine	method	Ray	new	assoc	script
 acacia-core	Acacia.Engine	method	Rect	center	self	script
@@ -1423,12 +1408,8 @@ acacia-core	Acacia.Engine	method	SaveReadResult	missing	assoc	script
 acacia-core	Acacia.Engine	method	SaveStorageStatus	available	assoc	script
 acacia-core	Acacia.Engine	method	SaveStorageStatus	is_available	self	script
 acacia-core	Acacia.Engine	method	SaveStorageStatus	unavailable	assoc	script
-acacia-core	Acacia.Engine	method	SkinInfluence	from_arrays	assoc	script
-acacia-core	Acacia.Engine	method	SkinInfluence	joints	self	script
 acacia-core	Acacia.Engine	method	SkinInfluence	new	assoc	script
-acacia-core	Acacia.Engine	method	SkinInfluence	weights	self	script
 acacia-core	Acacia.Engine	method	TextureWrapMode	as_str	self	script
-acacia-core	Acacia.Engine	method	TextureWrapMode	from_u8	assoc|fallible	script
 acacia-core	Acacia.Engine	struct	Aabb2D		pub_fields=min,max	script
 acacia-core	Acacia.Engine	struct	Aabb3D		pub_fields=min,max	script
 acacia-core	Acacia.Engine	struct	AssetId			script
@@ -1509,14 +1490,11 @@ acacia-curve	Acacia.Engine	field	CurveKey	time		script
 acacia-curve	Acacia.Engine	field	CurveKey	value		script
 acacia-curve	Acacia.Engine	method	Curve	as_keys	self|fallible	script
 acacia-curve	Acacia.Engine	method	Curve	bake	assoc|fallible	script
-acacia-curve	Acacia.Engine	method	Curve	compressed_backing	self|fallible	script
 acacia-curve	Acacia.Engine	method	Curve	constant	assoc	script
 acacia-curve	Acacia.Engine	method	Curve	duration	self	script
 acacia-curve	Acacia.Engine	method	Curve	find_segment	self	script
-acacia-curve	Acacia.Engine	method	Curve	from_compressed	assoc	script
 acacia-curve	Acacia.Engine	method	Curve	from_keys	assoc	script
 acacia-curve	Acacia.Engine	method	Curve	from_pairs	assoc	script
-acacia-curve	Acacia.Engine	method	Curve	is_compressed	self	script
 acacia-curve	Acacia.Engine	method	Curve	is_empty	self	script
 acacia-curve	Acacia.Engine	method	Curve	key	self|fallible	script
 acacia-curve	Acacia.Engine	method	Curve	keyframes	self	script
@@ -1527,21 +1505,17 @@ acacia-curve	Acacia.Engine	method	Curve	step_index	self	script
 acacia-curve	Acacia.Engine	method	Curve	try_evaluate	self|fallible	script
 acacia-curve	Acacia.Engine	method	Curve	try_new	assoc|fallible	script
 acacia-curve	Acacia.Engine	method	Curve	try_normalized	assoc|fallible	script
-acacia-curve	Acacia.Engine	method	Curve	validate_normalized	self|fallible	script
-acacia-curve	Acacia.Engine	method	CurveInterpolation	from_u8	assoc|fallible	script
 acacia-curve	Acacia.Engine	method	CurveInterpolation	is_linear	self	script
 acacia-curve	Acacia.Engine	method	CurveKey	hermite	assoc	script
 acacia-curve	Acacia.Engine	method	CurveKey	new	assoc	script
 acacia-curve	Acacia.Engine	method	CurveKey	with_ease	assoc	script
 acacia-curve	Acacia.Engine	method	Ease	back	assoc|fallible	script
-acacia-curve	Acacia.Engine	method	Ease	built_in_index	self|fallible	script
 acacia-curve	Acacia.Engine	method	Ease	built_in_name	self|fallible	script
 acacia-curve	Acacia.Engine	method	Ease	cubic_bezier	assoc|fallible	script
 acacia-curve	Acacia.Engine	method	Ease	elastic	assoc|fallible	script
 acacia-curve	Acacia.Engine	method	Ease	evaluate	self	script
 acacia-curve	Acacia.Engine	method	Ease	from_built_in_index	assoc|fallible	script
 acacia-curve	Acacia.Engine	method	Ease	from_name	assoc|fallible	script
-acacia-curve	Acacia.Engine	method	Ease	from_wire	assoc|fallible	script
 acacia-curve	Acacia.Engine	method	Ease	in_back	assoc|fallible	script
 acacia-curve	Acacia.Engine	method	Ease	in_elastic	assoc|fallible	script
 acacia-curve	Acacia.Engine	method	Ease	in_out_back	assoc|fallible	script
@@ -1549,15 +1523,9 @@ acacia-curve	Acacia.Engine	method	Ease	in_out_elastic	assoc|fallible	script
 acacia-curve	Acacia.Engine	method	Ease	is_valid	self	script
 acacia-curve	Acacia.Engine	method	Ease	out_back	assoc|fallible	script
 acacia-curve	Acacia.Engine	method	Ease	out_elastic	assoc|fallible	script
-acacia-curve	Acacia.Engine	method	Ease	push_critical_points	self|fallible	script
 acacia-curve	Acacia.Engine	method	Ease	steps	assoc|fallible	script
-acacia-curve	Acacia.Engine	method	Ease	to_wire	self	script
 acacia-curve	Acacia.Engine	method	Ease	try_evaluate	self|fallible	script
 acacia-curve	Acacia.Engine	method	Ease	validate	self|fallible	script
-acacia-curve	Acacia.Engine	method	EaseDirection	from_u32	assoc|fallible	script
-acacia-curve	Acacia.Engine	method	EaseDirection	from_u8	assoc|fallible	script
-acacia-curve	Acacia.Engine	method	StepPosition	from_u32	assoc|fallible	script
-acacia-curve	Acacia.Engine	method	StepPosition	from_u8	assoc|fallible	script
 acacia-curve	Acacia.Engine	struct	Curve			script
 acacia-curve	Acacia.Engine	struct	CurveKey		pub_fields=time,value,in_tangent,out_tangent,ease	script
 acacia-curve	Acacia.Engine	variant	CurveInterpolation	CubicHermite	unit	script

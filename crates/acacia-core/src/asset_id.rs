@@ -48,10 +48,12 @@ impl AssetId {
         AssetId(uuid)
     }
 
+    #[doc(hidden)]
     pub const fn from_bytes(bytes: [u8; 16]) -> AssetId {
         AssetId(Uuid::from_bytes(bytes))
     }
 
+    #[doc(hidden)]
     pub const fn as_bytes(&self) -> &[u8; 16] {
         self.0.as_bytes()
     }

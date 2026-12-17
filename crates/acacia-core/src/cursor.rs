@@ -15,12 +15,14 @@ pub enum CursorLockMode {
 impl CursorLockMode {
     /// Raw `u8` ABI encoding of this lock mode.
     #[inline]
+    #[doc(hidden)]
     pub const fn as_u8(self) -> u8 {
         self as u8
     }
 
     /// Convert from a raw `u8`, returning `None` for unknown values.
     #[inline]
+    #[doc(hidden)]
     pub const fn try_from_u8(value: u8) -> Option<Self> {
         match value {
             0 => Some(Self::None),
@@ -32,6 +34,7 @@ impl CursorLockMode {
 
     /// Convert from a raw `u8`, defaulting unknown values to [`CursorLockMode::None`].
     #[inline]
+    #[doc(hidden)]
     pub const fn from_u8(value: u8) -> Self {
         match Self::try_from_u8(value) {
             Some(mode) => mode,

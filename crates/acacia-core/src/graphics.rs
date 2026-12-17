@@ -172,6 +172,7 @@ pub enum FilterMode {
 impl FilterMode {
     /// Decode a FFI/binary `u8` tag (`0` = `Nearest`, `1` = `Linear`).
     #[must_use]
+    #[doc(hidden)]
     pub const fn from_u8(value: u8) -> Option<Self> {
         match value {
             0 => Some(Self::Nearest),
@@ -204,6 +205,7 @@ pub enum TextureWrapMode {
 impl TextureWrapMode {
     /// Decode a FFI/binary `u8` tag (`0` = `Repeat`, `1` = `Clamp`, `2` = `Mirror`).
     #[must_use]
+    #[doc(hidden)]
     pub const fn from_u8(value: u8) -> Option<Self> {
         match value {
             0 => Some(Self::Repeat),
