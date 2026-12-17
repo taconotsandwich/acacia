@@ -39,7 +39,7 @@ fn canvas(app: &mut App, target_window: WindowId) -> Entity {
     app.world.add_component(
         entity,
         UICanvas {
-            document: handle,
+            document_id: handle,
             mode: RenderMode::ScreenSpaceOverlay,
             scale_mode: CanvasScaleMode::ConstantPixelSize,
             target_window,
