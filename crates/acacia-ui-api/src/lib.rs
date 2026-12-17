@@ -75,7 +75,7 @@ pub use command::{
     UICommandTreeKey, UICommandTreeKeyFlag, UICommandWindow, UICommandWindowDirection, UIDirectResult, UIDrawKind,
     UIDrawRecord, UIPresentationCommand, UIPresentationCommandData, UIPresentationCommandKind, UIPresentationCommands,
 };
-pub use geometry::{UIElementRect, UIHitTestResult};
+pub use geometry::{UIElementRect, UIPresentationHit};
 pub use ids::{
     UIActionCursor, UIActionId, UIBindingId, UICollectionFieldId, UICollectionId, UICommandId, UIDocumentInstanceId,
     UIElementId, UIKeywordId, UIListenerId, UIPointerId, UIPropertyId, UIStateId,
@@ -106,7 +106,7 @@ pub use style::{
     UIFillRule, UIFilterItem, UIFilterItemData, UIFilterItemKind, UIFilterList, UIGradient, UIGradientConic,
     UIGradientGeometry, UIGradientGeometryData, UIGradientKind, UIGradientRadial, UIGradientStop, UIImageSampler,
     UILengthPercentage, UILengthPercentageUnit, UIObjectFit, UIPosition2, UIPropertyValue, UIPropertyValueData,
-    UIPropertyValueKind, UIRadialGradientShape, UIRange, UIShadow, UITrack, UITrackKind, UITrackRepeat,
+    UIPropertyValueKind, UIRadialGradientShape, UIShadow, UITextRange, UITrack, UITrackKind, UITrackRepeat,
     UITrackRepeatData, UITrackRepeatKind, UITransformList, UITransformMatrix3d, UITransformOp, UITransformOpData,
     UITransformOpKind, UITransformRotation3d, UITransformScale, UITransformScale3d,
 };

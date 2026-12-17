@@ -86,8 +86,8 @@ width = 3.2
     let mut backend = RuntimePlayBackend::new(&[]);
     backend
         .set_controlled_clock(ControlledClock {
-            frame_delta_secs: 1.0 / 60.0,
-            fixed_delta_secs: None,
+            frame_delta: 1.0 / 60.0,
+            fixed_delta: None,
         })
         .unwrap();
     backend.enter(&world, project.path()).unwrap();

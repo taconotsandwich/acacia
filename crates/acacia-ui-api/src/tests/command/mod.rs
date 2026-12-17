@@ -7,7 +7,7 @@ use crate::command::{
     UICommandTarget, UICommandTargetClass, UICommandTargetValue, UICommandWindowDirection, UIPresentationCommand,
     UIPresentationCommandData, UIPresentationCommandKind,
 };
-use crate::geometry::UIHitTestResult;
+use crate::geometry::UIPresentationHit;
 use crate::ids::{UICommandId, UIElementId, UIPropertyId};
 use crate::navigation::UIFocusDirection;
 use crate::option::{UIOptionCommandError, UIOptionElementId};
@@ -117,7 +117,7 @@ fn every_result_variant_round_trips() {
             binding: crate::ids::UIBindingId::new(6),
             value: UIValue::boolean(true),
         }),
-        UICommandResultValueData::HitTest(UIHitTestResult {
+        UICommandResultValueData::HitTest(UIPresentationHit {
             window: 1,
             element: UIOptionElementId::none(),
             window_x: 1.0,

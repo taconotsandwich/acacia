@@ -8,7 +8,7 @@ use acacia_events::EngineEventQueue;
 use acacia_ui_api::{
     AbiDecodeError, AbiType, UICommandResult, UICommandResultValue, UICommandResultValueData, UIDirectResult,
     UIElementId, UIListenerHostKind, UIListenerId, UIMessage, UIMessageRootKind, UIMessageWriter, UIPropertyValue,
-    UIPropertyValueData, UIRange, UISliceRef,
+    UIPropertyValueData, UISliceRef, UITextRange,
 };
 use acacia_ui_mount::{
     UIDocumentStore,
@@ -138,7 +138,7 @@ fn rewrite_property(
         P::String(text) => P::String(rewrite_str(text, arena, writer)?),
         P::CollectionKey(key) => P::CollectionKey(rewrite_key(key, arena, writer)?),
         P::CollectionKeyList(keys) => P::CollectionKeyList(rewrite_keys(keys, arena, writer)?),
-        P::Range(range) => P::Range(UIRange {
+        P::Range(range) => P::Range(UITextRange {
             class: rewrite_str(range.class, arena, writer)?,
             ..range
         }),

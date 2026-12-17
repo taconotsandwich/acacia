@@ -88,8 +88,8 @@ fn controlled_timestep_changes_the_observed_physics_trajectory() {
         let mut backend = RuntimePlayBackend::new(LINKED);
         backend
             .set_controlled_clock(ControlledClock {
-                frame_delta_secs: timestep_secs,
-                fixed_delta_secs: Some(timestep_secs),
+                frame_delta: timestep_secs,
+                fixed_delta: Some(timestep_secs),
             })
             .unwrap();
         backend.enter(&world, project.path()).unwrap();

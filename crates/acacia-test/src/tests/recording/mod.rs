@@ -2,7 +2,7 @@ use super::*;
 
 #[test]
 fn portable_recording_roundtrips_and_requires_the_exact_resolved_clock() {
-    let json = r#"{"frame_delta_secs":0.016666668,"fixed_delta_secs":0.02,"duration_frames":3,"commands":[{"frame":0,"command":{"op":"press","key":"Space"}},{"frame":2,"command":{"op":"release_all"}}]}"#;
+    let json = r#"{"frame_delta":0.016666668,"fixed_delta":0.02,"duration_frames":3,"commands":[{"frame":0,"command":{"op":"press","key":"Space"}},{"frame":2,"command":{"op":"release_all"}}]}"#;
     let recording = InputRecording::from_json(json).unwrap();
     assert_eq!(
         InputRecording::from_json(&recording.to_json().unwrap()).unwrap(),
@@ -22,8 +22,8 @@ fn portable_recording_roundtrips_and_requires_the_exact_resolved_clock() {
 #[test]
 fn invalid_offsets_and_non_input_commands_are_rejected_before_replay() {
     let mut recording = InputRecording {
-        frame_delta_secs: 0.02,
-        fixed_delta_secs: 0.02,
+        frame_delta: 0.02,
+        fixed_delta: 0.02,
         duration_frames: 2,
         commands: vec![RecordedInput {
             frame: 2,
@@ -63,8 +63,8 @@ fn invalid_offsets_and_non_input_commands_are_rejected_before_replay() {
 #[test]
 fn recording_import_rejects_invalid_input_values_and_preserves_same_frame_order() {
     let mut recording = InputRecording {
-        frame_delta_secs: 0.02,
-        fixed_delta_secs: 0.01,
+        frame_delta: 0.02,
+        fixed_delta: 0.01,
         duration_frames: 1,
         commands: Vec::new(),
     };

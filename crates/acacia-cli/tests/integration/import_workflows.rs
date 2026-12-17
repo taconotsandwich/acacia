@@ -70,7 +70,7 @@ struct DecodedMeshBody {
 enum DecodedMeshVertex {
     Position,
     PositionNormal { normals: Vec<[f32; 3]> },
-    PositionNormalUv { normals: Vec<[f32; 3]>, uvs: Vec<[f32; 2]> },
+    PositionNormalUV { normals: Vec<[f32; 3]>, uvs: Vec<[f32; 2]> },
 }
 
 #[allow(dead_code)]
@@ -515,8 +515,8 @@ fn validate_mesh_projection(store: &ProjectImportStore, target: &ImportTarget, m
     assert_eq!(mesh.base.positions, [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]]);
     assert_eq!(mesh.base.indices, [0, 1, 2]);
     let uvs = match &mesh.base.attributes {
-        DecodedMeshVertex::PositionNormalUv { uvs, .. } => uvs,
-        _ => panic!("expected PositionNormalUv mesh vertex attributes"),
+        DecodedMeshVertex::PositionNormalUV { uvs, .. } => uvs,
+        _ => panic!("expected PositionNormalUV mesh vertex attributes"),
     };
     assert_eq!(uvs, &[[0.0, 0.0], [1.0, 0.0], [0.0, 1.0]]);
     assert_eq!(mesh.base.uv_sets.as_slice(), std::slice::from_ref(uvs));

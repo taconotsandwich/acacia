@@ -23,7 +23,7 @@ use acacia_ui_api::{
     UICollectionId, UICollectionKey, UICollectionRecord, UICommandCanvas, UICommandError, UICommandFindElement,
     UICommandId, UICommandResultValueData, UICommandTargetProperty, UICommandTargetValue, UIDirectResult,
     UIDocumentInstanceId, UIElementId, UIEventId, UIEventPhase, UIFocusDirection, UIMessage, UIPresentationCommandData,
-    UIPropertyId, UIPropertyValue, UIPropertyValueData, UIRange, UIScrollAlignment, UIStateId, UIStringRef,
+    UIPropertyId, UIPropertyValue, UIPropertyValueData, UIScrollAlignment, UIStateId, UIStringRef, UITextRange,
     UIValueData,
 };
 use acacia_ui_mount::UIActionQueueExt;

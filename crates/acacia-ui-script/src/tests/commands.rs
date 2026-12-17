@@ -134,7 +134,7 @@ fn a_text_selection_is_written_read_and_typed_over() {
 
     assert_eq!(served(&world, selected), UICommandResultValueData::None);
     let range = |start, end| {
-        UIPropertyValueData::Range(UIRange {
+        UIPropertyValueData::Range(UITextRange {
             start,
             end,
             class: UIStringRef::EMPTY,

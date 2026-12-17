@@ -7,8 +7,8 @@ use crate::TestCommand;
 #[derive(Debug)]
 pub enum InputRecordingError {
     InvalidClock {
-        frame_delta_secs: f32,
-        fixed_delta_secs: f32,
+        frame_delta: f32,
+        fixed_delta: f32,
     },
     ZeroDuration,
     OutOfOrderOrOutOfRange {
@@ -18,10 +18,10 @@ pub enum InputRecordingError {
     },
     InvalidCommand,
     ClockMismatch {
-        recording_frame_delta_secs: f32,
-        recording_fixed_delta_secs: f32,
-        live_frame_delta_secs: f32,
-        live_fixed_delta_secs: f32,
+        recording_frame_delta: f32,
+        recording_fixed_delta: f32,
+        live_frame_delta: f32,
+        live_fixed_delta: f32,
     },
     Json(serde_json::Error),
 }
@@ -74,15 +74,15 @@ pub struct RecordedInput {
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct InputRecording {
-    pub frame_delta_secs: f32,
-    pub fixed_delta_secs: f32,
+    pub frame_delta: f32,
+    pub fixed_delta: f32,
     pub duration_frames: u64,
     pub commands: Vec<RecordedInput>,
 }
 
 impl InputRecording {
     pub fn validate(&self) -> Result<(), InputRecordingError> {
-        validate_clock(self.frame_delta_secs, self.fixed_delta_secs)?;
+        validate_clock(self.frame_delta, self.fixed_delta)?;
         if self.duration_frames == 0 {
             return Err(InputRecordingError::ZeroDuration);
         }
@@ -101,15 +101,15 @@ impl InputRecording {
         Ok(())
     }
 
-    pub fn validate_clock(&self, frame_delta_secs: f32, fixed_delta_secs: f32) -> Result<(), InputRecordingError> {
+    pub fn validate_clock(&self, frame_delta: f32, fixed_delta: f32) -> Result<(), InputRecordingError> {
         self.validate()?;
-        validate_clock(frame_delta_secs, fixed_delta_secs)?;
-        if self.frame_delta_secs != frame_delta_secs || self.fixed_delta_secs != fixed_delta_secs {
+        validate_clock(frame_delta, fixed_delta)?;
+        if self.frame_delta != frame_delta || self.fixed_delta != fixed_delta {
             return Err(InputRecordingError::ClockMismatch {
-                recording_frame_delta_secs: self.frame_delta_secs,
-                recording_fixed_delta_secs: self.fixed_delta_secs,
-                live_frame_delta_secs: frame_delta_secs,
-                live_fixed_delta_secs: fixed_delta_secs,
+                recording_frame_delta: self.frame_delta,
+                recording_fixed_delta: self.fixed_delta,
+                live_frame_delta: frame_delta,
+                live_fixed_delta: fixed_delta,
             });
         }
         Ok(())
@@ -127,15 +127,11 @@ impl InputRecording {
     }
 }
 
-pub(crate) fn validate_clock(frame_delta_secs: f32, fixed_delta_secs: f32) -> Result<(), InputRecordingError> {
-    if !frame_delta_secs.is_finite()
-        || frame_delta_secs <= 0.0
-        || !fixed_delta_secs.is_finite()
-        || fixed_delta_secs <= 0.0
-    {
+pub(crate) fn validate_clock(frame_delta: f32, fixed_delta: f32) -> Result<(), InputRecordingError> {
+    if !frame_delta.is_finite() || frame_delta <= 0.0 || !fixed_delta.is_finite() || fixed_delta <= 0.0 {
         return Err(InputRecordingError::InvalidClock {
-            frame_delta_secs,
-            fixed_delta_secs,
+            frame_delta,
+            fixed_delta,
         });
     }
     Ok(())

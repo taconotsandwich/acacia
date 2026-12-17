@@ -100,8 +100,8 @@ fn shutdown_reports_console_loss_and_script_errors_then_releases_case_state() {
     let host = ApplicationHost::new(
         app,
         ControlledClock {
-            frame_delta_secs: 0.01,
-            fixed_delta_secs: Some(0.01),
+            frame_delta: 0.01,
+            fixed_delta: Some(0.01),
         },
         TestPresentation::Headless,
     )
@@ -186,8 +186,8 @@ fn shutdown_collects_native_faults_even_before_a_session_was_installed() {
     let host = ApplicationHost::new(
         app,
         acacia_app::ControlledClock {
-            frame_delta_secs: 0.01,
-            fixed_delta_secs: Some(0.01),
+            frame_delta: 0.01,
+            fixed_delta: Some(0.01),
         },
         TestPresentation::Headless,
     )

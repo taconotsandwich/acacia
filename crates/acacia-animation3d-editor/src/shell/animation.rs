@@ -48,7 +48,7 @@ pub struct Animation {
     montage: montage::MontagePanel,
     motion_database: motion_database::MotionDatabasePanel,
     #[cfg(feature = "graph")]
-    ik: ik::IkPanel,
+    ik: ik::IKPanel,
     /// The create row stays folded away: this panel can be 184 pixels tall, and
     /// the lanes need that room more often than the row does.
     new_open: bool,

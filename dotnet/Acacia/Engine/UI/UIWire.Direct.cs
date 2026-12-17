@@ -47,7 +47,7 @@ internal static partial class UIWire
             UIAbi.UICommandResultValue.Element => UIAbi.UIElementId.Size,
             UIAbi.UICommandResultValue.Boolean => 4,
             UIAbi.UICommandResultValue.Binding => UIAbi.UIBindingReadback.Size,
-            UIAbi.UICommandResultValue.HitTest => UIAbi.UIHitTestResult.Size,
+            UIAbi.UICommandResultValue.HitTest => UIAbi.UIPresentationHit.Size,
             UIAbi.UICommandResultValue.State => 4,
             UIAbi.UICommandResultValue.DocumentInstance => 8,
             UIAbi.UICommandResultValue.Property => UIAbi.UIPropertyValue.Size,
@@ -88,15 +88,15 @@ internal static partial class UIWire
             UIAbi.UICommandResultValue.HitTest => new()
             {
                 Hit = new UIPresentationHit(
-                    ReadU64(data, UIAbi.UIHitTestResult.window),
-                    ReadOptionalElementId(data.Slice(UIAbi.UIHitTestResult.element, UIAbi.UIOptionElementId.Size)),
+                    ReadU64(data, UIAbi.UIPresentationHit.window),
+                    ReadOptionalElementId(data.Slice(UIAbi.UIPresentationHit.element, UIAbi.UIOptionElementId.Size)),
                     new(
-                        ReadF32(data, UIAbi.UIHitTestResult.window_x, "window x"),
-                        ReadF32(data, UIAbi.UIHitTestResult.window_y, "window y")
+                        ReadF32(data, UIAbi.UIPresentationHit.window_x, "window x"),
+                        ReadF32(data, UIAbi.UIPresentationHit.window_y, "window y")
                     ),
                     new(
-                        ReadF32(data, UIAbi.UIHitTestResult.local_x, "local x"),
-                        ReadF32(data, UIAbi.UIHitTestResult.local_y, "local y")
+                        ReadF32(data, UIAbi.UIPresentationHit.local_x, "local x"),
+                        ReadF32(data, UIAbi.UIPresentationHit.local_y, "local y")
                     )
                 ),
             },

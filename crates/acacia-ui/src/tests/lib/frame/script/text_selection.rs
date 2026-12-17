@@ -36,7 +36,7 @@ fn a_text_selection_is_written_and_read_back_by_its_identifier() {
     served(&world, written);
     assert_eq!(
         served_property(&world, read),
-        UIPropertyValueData::Range(acacia_ui_api::UIRange {
+        UIPropertyValueData::Range(acacia_ui_api::UITextRange {
             start: 5,
             end: 1,
             class: acacia_ui_api::UIStringRef::EMPTY,
@@ -70,7 +70,7 @@ fn replacing_the_selection_types_over_it() {
     assert_eq!(field_value(&world, canvas, field), "ly");
     assert_eq!(
         served_property(&world, caret),
-        UIPropertyValueData::Range(acacia_ui_api::UIRange {
+        UIPropertyValueData::Range(acacia_ui_api::UITextRange {
             start: 2,
             end: 2,
             class: acacia_ui_api::UIStringRef::EMPTY,
@@ -96,7 +96,7 @@ fn a_text_selection_naming_a_class_is_refused() {
                 command: UICommandId::new(1),
                 element: field,
                 property: UIPropertyId::TEXT_SELECTION,
-                value: UIPropertyValue::new(UIPropertyValueData::Range(acacia_ui_api::UIRange {
+                value: UIPropertyValue::new(UIPropertyValueData::Range(acacia_ui_api::UITextRange {
                     start: 0,
                     end: 1,
                     class,

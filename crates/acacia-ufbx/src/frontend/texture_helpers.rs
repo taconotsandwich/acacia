@@ -3,13 +3,13 @@ use acacia_model_import::TextureSampler;
 use ufbx::{BlendChannel, MaterialMap, Mesh, Node, Texture, WrapMode};
 
 #[derive(Debug, Clone, Copy)]
-pub(super) struct MaterialUvTransform {
+pub(super) struct MaterialUVTransform {
     pub(super) tiling: [f32; 2],
     pub(super) offset: [f32; 2],
     pub(super) rotation: f32,
 }
 
-impl Default for MaterialUvTransform {
+impl Default for MaterialUVTransform {
     fn default() -> Self {
         Self {
             tiling: [1.0, 1.0],
@@ -19,7 +19,7 @@ impl Default for MaterialUvTransform {
     }
 }
 
-impl MaterialUvTransform {
+impl MaterialUVTransform {
     pub(super) fn approx_eq(self, other: Self) -> bool {
         const EPSILON: f32 = 1.0e-5;
         self.tiling
@@ -52,14 +52,14 @@ impl MaterialUvTransform {
 /// it from source V-up coordinates into Acacia's V-down texture row order. A
 /// general 3D UV rotation or shear cannot be represented by that shared 2D
 /// material transform and is rejected instead of being approximated silently.
-pub(super) fn decompose_texture_uv_transform(texture: &Texture) -> Result<MaterialUvTransform, &'static str> {
+pub(super) fn decompose_texture_uv_transform(texture: &Texture) -> Result<MaterialUVTransform, &'static str> {
     if !texture.has_uv_transform {
-        return Ok(MaterialUvTransform::default());
+        return Ok(MaterialUVTransform::default());
     }
-    decompose_uv_to_texture_matrix(texture.uv_to_texture).map(MaterialUvTransform::to_top_left_texture_rows)
+    decompose_uv_to_texture_matrix(texture.uv_to_texture).map(MaterialUVTransform::to_top_left_texture_rows)
 }
 
-pub(super) fn decompose_uv_to_texture_matrix(matrix: ufbx::Matrix) -> Result<MaterialUvTransform, &'static str> {
+pub(super) fn decompose_uv_to_texture_matrix(matrix: ufbx::Matrix) -> Result<MaterialUVTransform, &'static str> {
     let values = [
         matrix.m00, matrix.m10, matrix.m20, matrix.m01, matrix.m11, matrix.m21, matrix.m03, matrix.m13,
     ];
@@ -90,7 +90,7 @@ pub(super) fn decompose_uv_to_texture_matrix(matrix: ufbx::Matrix) -> Result<Mat
         return Err("the 2D transform contains shear outside rotation-times-axis-scale form");
     }
 
-    Ok(MaterialUvTransform {
+    Ok(MaterialUVTransform {
         tiling: [scale_u as f32, scale_v as f32],
         offset: [matrix.m03 as f32, matrix.m13 as f32],
         rotation: sine.atan2(cosine) as f32,

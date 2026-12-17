@@ -102,9 +102,9 @@ public class UICanonicalMessageTests
             int payload = UIAbi.UICommandTargetValue.value + UIAbi.UIPropertyValue.Payload;
             int list = (int)U32(Arguments(message), payload);
             Assert.Equal(3u, U32(Arguments(message), payload + 4));
-            Assert.Equal("keyword", ReadString(message, list + UIAbi.UIRange.@class));
-            Assert.Equal(0u, U32(message, list + UIAbi.UIRange.Size + UIAbi.UIRange.@class));
-            Assert.Equal("string", ReadString(message, list + 2 * UIAbi.UIRange.Size + UIAbi.UIRange.@class));
+            Assert.Equal("keyword", ReadString(message, list + UIAbi.UITextRange.@class));
+            Assert.Equal(0u, U32(message, list + UIAbi.UITextRange.Size + UIAbi.UITextRange.@class));
+            Assert.Equal("string", ReadString(message, list + 2 * UIAbi.UITextRange.Size + UIAbi.UITextRange.@class));
             Assert.Equal(owned, ranges.Arena.ToArray());
         }
     }
@@ -156,12 +156,15 @@ public class UICanonicalMessageTests
             System.Text.Encoding.UTF8.GetString(message.Slice((int)U32(reference, 0), (int)U32(reference, 4)))
         );
         int list = (int)U32(Arguments(message), UIAbi.UICommandTargetValue.value + UIAbi.UIPropertyValue.Payload);
-        Assert.Equal("keyword", ReadString(message, list + UIAbi.UIRange.@class));
-        Assert.Equal(new string('a', 4096), ReadString(message, list + 2 * UIAbi.UIRange.Size + UIAbi.UIRange.@class));
+        Assert.Equal("keyword", ReadString(message, list + UIAbi.UITextRange.@class));
+        Assert.Equal(
+            new string('a', 4096),
+            ReadString(message, list + 2 * UIAbi.UITextRange.Size + UIAbi.UITextRange.@class)
+        );
 
         using var nested = new UIMessageBuilder();
         nested.Push(new byte[message.Length * 2], 8);
-        Assert.Equal("keyword", ReadString(message, list + UIAbi.UIRange.@class));
+        Assert.Equal("keyword", ReadString(message, list + UIAbi.UITextRange.@class));
     }
 
     private static string ReadString(ReadOnlySpan<byte> message, int reference) =>

@@ -174,8 +174,8 @@ impl WebWorker {
         }
         let evidence = self.evidence.evidence(id, update).map_err(setup)?;
         let clock = acacia_app::ControlledClock {
-            frame_delta_secs: options.frame_delta_secs,
-            fixed_delta_secs: options.fixed_delta_secs,
+            frame_delta: options.frame_delta,
+            fixed_delta: options.fixed_delta,
         };
         let mut descriptor = None;
         let mut aliases = Default::default();

@@ -25,8 +25,8 @@ impl ScriptTest for ReplayFromFixed {
             2 => {
                 Expect::equal(TestPhase::FixedUpdate, test.phase())?;
                 let recording = InputRecording {
-                    frame_delta_secs: 0.02,
-                    fixed_delta_secs: 0.02,
+                    frame_delta: 0.02,
+                    fixed_delta: 0.02,
                     duration_frames: 2,
                     commands: vec![
                         RecordedInput {

@@ -7,7 +7,7 @@ use acacia_ui_script::UIActionEvent;
 use acacia_window::{WindowId, WindowInputFrames};
 use glam::Vec3;
 
-use super::{IkPanel, run};
+use super::{IKPanel, run};
 
 /// How far from a target, in pixels of the preview, a press still takes it.
 const GRAB_RADIUS: f32 = 12.0;
@@ -24,7 +24,7 @@ pub(super) struct Grab {
     window: u64,
 }
 
-impl IkPanel {
+impl IKPanel {
     pub(in crate::shell::animation) fn preview_pointer(
         &mut self,
         event: &UIActionEvent,

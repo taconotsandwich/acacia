@@ -30,9 +30,9 @@ use gltf::Document;
 
 use self::animation_sampling::compute_scene_order;
 
-type MaterialUvTransform = ([f32; 2], f32, [f32; 2]);
+type MaterialUVTransform = ([f32; 2], f32, [f32; 2]);
 
-const IDENTITY_MATERIAL_UV_TRANSFORM: MaterialUvTransform = ([0.0, 0.0], 0.0, [1.0, 1.0]);
+const IDENTITY_MATERIAL_UV_TRANSFORM: MaterialUVTransform = ([0.0, 0.0], 0.0, [1.0, 1.0]);
 
 /// One image resolved by the importer. The bytes are the *raw* encoded image
 /// (PNG/JPEG/...) exactly as authored -- never decoded -- so the emitter's

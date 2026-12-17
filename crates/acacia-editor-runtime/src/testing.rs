@@ -196,8 +196,8 @@ impl RuntimePlayBackend {
         }
         self.user_paths = Some(AcaciaPaths::from_root(&user_root));
         self.set_controlled_clock(ControlledClock {
-            frame_delta_secs: options.frame_delta_secs,
-            fixed_delta_secs: options.fixed_delta_secs,
+            frame_delta: options.frame_delta,
+            fixed_delta: options.fixed_delta,
         })
         .map_err(setup)?;
         let mut evidence = Evidence::new(artifact_root, root, id, update_baselines).map_err(setup)?;

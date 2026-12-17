@@ -111,10 +111,10 @@ internal readonly struct UIPropertyValue
     internal static UIPropertyValue Range(UITextRange range)
     {
         byte[] @class = Encoding.UTF8.GetBytes(range.Class ?? throw new ArgumentNullException(nameof(range)));
-        byte[] payload = new byte[UIAbi.UIRange.Size];
-        UIStyleWire.UInt(payload.AsSpan(UIAbi.UIRange.start), range.Start);
-        UIStyleWire.UInt(payload.AsSpan(UIAbi.UIRange.end), range.End);
-        Reference(payload.AsSpan(UIAbi.UIRange.@class), 0, @class.Length);
+        byte[] payload = new byte[UIAbi.UITextRange.Size];
+        UIStyleWire.UInt(payload.AsSpan(UIAbi.UITextRange.start), range.Start);
+        UIStyleWire.UInt(payload.AsSpan(UIAbi.UITextRange.end), range.End);
+        Reference(payload.AsSpan(UIAbi.UITextRange.@class), 0, @class.Length);
         return new(UIPropertyValueKind.Range, payload, @class);
     }
 
@@ -122,7 +122,7 @@ internal readonly struct UIPropertyValue
     {
         ArgumentNullException.ThrowIfNull(ranges);
         CheckCount(ranges.Count);
-        const int record = UIAbi.UIRange.Size;
+        const int record = UIAbi.UITextRange.Size;
         byte[][] classes = new byte[ranges.Count][];
         int size = checked(ranges.Count * record);
         for (int i = 0; i < ranges.Count; i++)
@@ -135,9 +135,9 @@ internal readonly struct UIPropertyValue
         for (int i = 0; i < ranges.Count; i++)
         {
             Span<byte> bytes = arena.AsSpan(i * record, record);
-            UIStyleWire.UInt(bytes[UIAbi.UIRange.start..], ranges[i].Start);
-            UIStyleWire.UInt(bytes[UIAbi.UIRange.end..], ranges[i].End);
-            Reference(bytes[UIAbi.UIRange.@class..], offset, classes[i].Length);
+            UIStyleWire.UInt(bytes[UIAbi.UITextRange.start..], ranges[i].Start);
+            UIStyleWire.UInt(bytes[UIAbi.UITextRange.end..], ranges[i].End);
+            Reference(bytes[UIAbi.UITextRange.@class..], offset, classes[i].Length);
             classes[i].CopyTo(arena.AsSpan(offset));
             offset += classes[i].Length;
         }
@@ -216,9 +216,9 @@ internal readonly struct UIPropertyValue
         bool held = Holds(UIPropertyValueKind.Range, out var payload);
         value = held
             ? new UITextRange(
-                U32(payload, UIAbi.UIRange.start),
-                U32(payload, UIAbi.UIRange.end),
-                ReadText(payload[UIAbi.UIRange.@class..])
+                U32(payload, UIAbi.UITextRange.start),
+                U32(payload, UIAbi.UITextRange.end),
+                ReadText(payload[UIAbi.UITextRange.@class..])
             )
             : default;
         return held;
@@ -230,16 +230,16 @@ internal readonly struct UIPropertyValue
         if (!Holds(UIPropertyValueKind.RangeList, out var payload))
             return false;
         int count = (int)U32(payload, 4);
-        ReadOnlySpan<byte> records = _arena.AsSpan((int)U32(payload, 0), count * UIAbi.UIRange.Size);
+        ReadOnlySpan<byte> records = _arena.AsSpan((int)U32(payload, 0), count * UIAbi.UITextRange.Size);
         var ranges = ImmutableArray.CreateBuilder<UITextRange>(count);
         for (int i = 0; i < count; i++)
         {
-            ReadOnlySpan<byte> record = records.Slice(i * UIAbi.UIRange.Size, UIAbi.UIRange.Size);
+            ReadOnlySpan<byte> record = records.Slice(i * UIAbi.UITextRange.Size, UIAbi.UITextRange.Size);
             ranges.Add(
                 new UITextRange(
-                    U32(record, UIAbi.UIRange.start),
-                    U32(record, UIAbi.UIRange.end),
-                    ReadText(record[UIAbi.UIRange.@class..])
+                    U32(record, UIAbi.UITextRange.start),
+                    U32(record, UIAbi.UITextRange.end),
+                    ReadText(record[UIAbi.UITextRange.@class..])
                 )
             );
         }

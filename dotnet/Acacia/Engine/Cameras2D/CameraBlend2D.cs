@@ -51,5 +51,8 @@ public sealed class CameraBlend2D
     public CameraState2D Advance(float dt) => _core.Advance(dt);
 
     private static bool StatesEqual(in CameraState2D a, in CameraState2D b) =>
-        a.Position == b.Position && a.Rotation == b.Rotation && a.Zoom == b.Zoom && a.Background == b.Background;
+        a.Position == b.Position
+        && a.Rotation == b.Rotation
+        && a.Zoom == b.Zoom
+        && a.BackgroundColor == b.BackgroundColor;
 }

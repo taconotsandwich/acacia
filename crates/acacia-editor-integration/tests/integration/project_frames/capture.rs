@@ -21,8 +21,8 @@ use super::{HEIGHT, WIDTH, graphics};
 
 /// The clock the controlled play child steps Play on.
 const CLOCK: ControlledClock = ControlledClock {
-    frame_delta_secs: 1.0 / 60.0,
-    fixed_delta_secs: None,
+    frame_delta: 1.0 / 60.0,
+    fixed_delta: None,
 };
 const PRESENTED_TIMEOUT: Duration = Duration::from_secs(30);
 

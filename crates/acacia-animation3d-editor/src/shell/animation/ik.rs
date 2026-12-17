@@ -22,7 +22,7 @@ pub(super) use references::reference_field;
 /// What is typed into a row but not yet committed, by row path, with the stamp of
 /// the panel it was typed against.
 #[derive(Clone, Default)]
-pub(super) struct IkPanel {
+pub(super) struct IKPanel {
     drafts: BTreeMap<String, (String, String)>,
     grab: Option<viewport::Grab>,
 }
@@ -127,7 +127,7 @@ fn variable_label(view: &IKPanelView, value: &str) -> String {
     found.map_or_else(|| "Missing variable".into(), |found| found.name.clone())
 }
 
-impl IkPanel {
+impl IKPanel {
     pub(super) fn cancel(&mut self) {
         self.drafts.clear();
     }

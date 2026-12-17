@@ -228,8 +228,8 @@ fn a_session_lists_a_playback_from_its_start_to_its_end() {
     // it playing for the reading below however slow the machine.
     backend
         .set_controlled_clock(ControlledClock {
-            frame_delta_secs: FRAME_DELTA,
-            fixed_delta_secs: None,
+            frame_delta: FRAME_DELTA,
+            fixed_delta: None,
         })
         .unwrap();
     backend.enter(&project.world, project.dir.path()).unwrap();

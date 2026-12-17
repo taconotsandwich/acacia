@@ -66,8 +66,8 @@ public sealed class AssertionTests
     {
         new TestOptions().Validate();
         Assert.Throws<ArgumentOutOfRangeException>(() => new TestOptions { MaxFrames = 0 }.Validate());
-        Assert.Throws<ArgumentOutOfRangeException>(() => new TestOptions { FrameDeltaSecs = double.NaN }.Validate());
-        Assert.Throws<ArgumentOutOfRangeException>(() => new TestOptions { FixedDeltaSecs = 0 }.Validate());
+        Assert.Throws<ArgumentOutOfRangeException>(() => new TestOptions { FrameDelta = double.NaN }.Validate());
+        Assert.Throws<ArgumentOutOfRangeException>(() => new TestOptions { FixedDelta = 0 }.Validate());
         Assert.Throws<ArgumentException>(() => new TestOptions { Requires = [""] }.Validate());
     }
 }

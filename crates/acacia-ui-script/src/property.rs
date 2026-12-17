@@ -11,7 +11,7 @@ use acacia_ecs::World;
 use acacia_ui_api::{
     UIBool, UICollectionKey, UICommandError, UICommandResultValue, UICommandResultValueData, UIElementId,
     UILengthPercentage, UILengthPercentageUnit, UIPropertyAccess, UIPropertyId, UIPropertyValue, UIPropertyValueData,
-    UIRange, UISliceRef, UIStateProperty, UIStringRef,
+    UISliceRef, UIStateProperty, UIStringRef, UITextRange,
 };
 use acacia_value::Value;
 
@@ -133,7 +133,7 @@ fn state_value(
             UIPropertyId::TEXT_SELECTION => {
                 let (anchor, focus) = presentation_text_selection(state, element)?;
                 let offset = |at: usize| u32::try_from(at).map_err(|_| UICommandError::PropertyNotReadable);
-                Data::Range(UIRange {
+                Data::Range(UITextRange {
                     start: offset(anchor)?,
                     end: offset(focus)?,
                     class: UIStringRef::EMPTY,
@@ -284,7 +284,7 @@ pub(super) fn clear(
 
 /// The runs a range list names in `arena`, as byte bounds and class names, or
 /// `None` when the arena does not hold them.
-fn text_ranges(arena: &[u8], list: UISliceRef<UIRange>) -> Option<Vec<(Range<usize>, &str)>> {
+fn text_ranges(arena: &[u8], list: UISliceRef<UITextRange>) -> Option<Vec<(Range<usize>, &str)>> {
     arena_slice(arena, list)?
         .into_iter()
         .map(|range| {

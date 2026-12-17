@@ -24,8 +24,8 @@ use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_ui_api::{
     UIBindingId, UIBindingReadback, UIBindingUpdate, UICommandError, UICommandResult, UICommandResultValue,
-    UICommandResultValueData, UIDocumentInstanceId, UIElementId, UIFocusDirection, UIHitTestResult,
-    UIPresentationCommand, UIPresentationCommandData, UIPropertyId, UISliceRef, UIValue,
+    UICommandResultValueData, UIDocumentInstanceId, UIElementId, UIFocusDirection, UIPresentationCommand,
+    UIPresentationCommandData, UIPresentationHit, UIPropertyId, UISliceRef, UIValue,
 };
 use acacia_window::WindowId;
 
@@ -334,7 +334,7 @@ fn hit_test(
     store: &UIDocumentStore,
     window: u64,
     position: [f32; 2],
-) -> Result<UIHitTestResult, UICommandError> {
+) -> Result<UIPresentationHit, UICommandError> {
     presentation_hit_test_window(world, store, WindowId(window), position).ok_or(UICommandError::UnknownElement)
 }
 
@@ -418,6 +418,6 @@ fn boolean_value(outcome: Result<bool, UICommandError>) -> Result<UICommandResul
     outcome.map(|value| UICommandResultValue::new(UICommandResultValueData::Boolean(value.into())))
 }
 
-fn hit_value(outcome: Result<UIHitTestResult, UICommandError>) -> Result<UICommandResultValue, UICommandError> {
+fn hit_value(outcome: Result<UIPresentationHit, UICommandError>) -> Result<UICommandResultValue, UICommandError> {
     outcome.map(|hit| UICommandResultValue::new(UICommandResultValueData::HitTest(hit)))
 }

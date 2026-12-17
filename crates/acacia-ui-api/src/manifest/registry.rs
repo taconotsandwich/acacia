@@ -25,16 +25,16 @@ use crate::{
     UIDirectResult, UIDispatchPhase, UIDocumentInstanceId, UIDrawKind, UIDrawRecord, UIDropShadow, UIDuration, UIEase,
     UIEdgeSizes, UIElementId, UIElementRect, UIElementSnapshot, UIEventId, UIEventPhase, UIFillRule, UIFilterItem,
     UIFilterItemKind, UIFilterList, UIFocusDirection, UIGradient, UIGradientConic, UIGradientGeometry, UIGradientKind,
-    UIGradientRadial, UIGradientStop, UIHitTestResult, UIKeywordId, UILengthPercentage, UILengthPercentageUnit,
-    UIListenerHostKind, UIListenerId, UIListenerOptions, UIMessageRootKind, UIOptionActionReadError,
-    UIOptionCollectionKey, UIOptionCommandError, UIOptionElementId, UIOptionElementRect, UIOptionI64,
-    UIOptionLengthPercentage, UIOptionValue, UIPointerButton, UIPointerButtons, UIPointerFacts, UIPointerId,
-    UIPointerType, UIPopupAlignment, UIPopupPlacement, UIPopupReason, UIPopupSide, UIPosition2, UIPresentationCommand,
-    UIPresentationCommandKind, UIPresentationCommands, UIPresentationSnapshot, UIPropertyId, UIPropertyValue,
-    UIPropertyValueKind, UIRadialGradientShape, UIRange, UIScrollAlignment, UISelectionMode, UIShadow, UISliceRef,
-    UIStateId, UIStringRef, UITrack, UITrackKind, UITrackRepeat, UITrackRepeatKind, UITransformList,
-    UITransformMatrix3d, UITransformOp, UITransformOpKind, UITransformRotation3d, UITransformScale, UITransformScale3d,
-    UIValue, UIValueKind, UIWheelDeltaMode,
+    UIGradientRadial, UIGradientStop, UIKeywordId, UILengthPercentage, UILengthPercentageUnit, UIListenerHostKind,
+    UIListenerId, UIListenerOptions, UIMessageRootKind, UIOptionActionReadError, UIOptionCollectionKey,
+    UIOptionCommandError, UIOptionElementId, UIOptionElementRect, UIOptionI64, UIOptionLengthPercentage, UIOptionValue,
+    UIPointerButton, UIPointerButtons, UIPointerFacts, UIPointerId, UIPointerType, UIPopupAlignment, UIPopupPlacement,
+    UIPopupReason, UIPopupSide, UIPosition2, UIPresentationCommand, UIPresentationCommandKind, UIPresentationCommands,
+    UIPresentationHit, UIPresentationSnapshot, UIPropertyId, UIPropertyValue, UIPropertyValueKind,
+    UIRadialGradientShape, UIScrollAlignment, UISelectionMode, UIShadow, UISliceRef, UIStateId, UIStringRef,
+    UITextRange, UITrack, UITrackKind, UITrackRepeat, UITrackRepeatKind, UITransformList, UITransformMatrix3d,
+    UITransformOp, UITransformOpKind, UITransformRotation3d, UITransformScale, UITransformScale3d, UIValue,
+    UIValueKind, UIWheelDeltaMode,
 };
 use crate::{
     UICommandCanvas, UICommandCollection, UICommandFindAll, UICommandFindElement, UICommandFindItem, UICommandStateName,
@@ -77,7 +77,7 @@ pub fn types() -> Vec<AbiTypeDesc> {
         record::<UIElementId>(),
         // src/geometry.rs
         record::<UIElementRect>(),
-        record::<UIHitTestResult>(),
+        record::<UIPresentationHit>(),
         // src/value.rs
         enumeration::<UICollectionKeyKind>(),
         record::<UICollectionKey>(),
@@ -142,7 +142,7 @@ pub fn types() -> Vec<AbiTypeDesc> {
         enumeration::<UITrackKind>(),
         record::<UITrack>(),
         // src/style/value.rs
-        record::<UIRange>(),
+        record::<UITextRange>(),
         enumeration::<UIPropertyValueKind>(),
         union_of::<UIPropertyValue>(),
         // src/option.rs

@@ -108,7 +108,7 @@ public class CinemachineApiValidationTests
         );
         Assert.Throws<ArgumentOutOfRangeException>(() => Valid2DVCam(v => v.Zoom = 0f).Evaluate());
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            Valid2DVCam(v => v.Background = new Vector4(0f, 0f, 0f, 2f)).Evaluate()
+            Valid2DVCam(v => v.BackgroundColor = new Vector4(0f, 0f, 0f, 2f)).Evaluate()
         );
     }
 
@@ -129,7 +129,7 @@ public class CinemachineApiValidationTests
         var vcam = DetachedScripts.Create<VirtualCamera2D>();
         vcam.OutputChannel = CameraChannel.Default;
         vcam.Zoom = 1f;
-        vcam.Background = new Vector4(0f, 0f, 0f, 1f);
+        vcam.BackgroundColor = new Vector4(0f, 0f, 0f, 1f);
         invalidate(vcam);
         return vcam;
     }

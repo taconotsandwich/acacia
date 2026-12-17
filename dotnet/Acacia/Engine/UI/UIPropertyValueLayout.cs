@@ -30,7 +30,7 @@ internal readonly record struct UIPropertyValueLayout(
             UIPropertyValueKind.Position2 => UIAbi.UIPosition2.Size,
             UIPropertyValueKind.CollectionKey => UIAbi.UICollectionKey.Size,
             UIPropertyValueKind.Rect => UIAbi.UIElementRect.Size,
-            UIPropertyValueKind.Range => UIAbi.UIRange.Size,
+            UIPropertyValueKind.Range => UIAbi.UITextRange.Size,
             UIPropertyValueKind.String or UIPropertyValueKind.CollectionKeyList or UIPropertyValueKind.RangeList =>
                 UIAbi.UISliceRef.Size,
             _ => -1,
@@ -53,8 +53,13 @@ internal readonly record struct UIPropertyValueLayout(
                 UIAbi.UICollectionKey.Align,
                 UIAbi.UICollectionKey.text
             ),
-            UIPropertyValueKind.Range => new(UIAbi.UIRange.@class, 1, 1),
-            UIPropertyValueKind.RangeList => new(0, UIAbi.UIRange.Size, UIAbi.UIRange.Align, UIAbi.UIRange.@class),
+            UIPropertyValueKind.Range => new(UIAbi.UITextRange.@class, 1, 1),
+            UIPropertyValueKind.RangeList => new(
+                0,
+                UIAbi.UITextRange.Size,
+                UIAbi.UITextRange.Align,
+                UIAbi.UITextRange.@class
+            ),
             _ => null,
         };
 }

@@ -44,8 +44,8 @@ fn check_curved_ground(child: bool) {
     app.add_plugin(PhysicsPlugin2D);
     app.add_plugin(TerrainPlugin2D);
     let clock = ControlledClock {
-        frame_delta_secs: 1.0 / 60.0,
-        fixed_delta_secs: Some(1.0 / 60.0),
+        frame_delta: 1.0 / 60.0,
+        fixed_delta: Some(1.0 / 60.0),
     };
     clock.install(&mut app).expect("valid fixed simulation clock");
 

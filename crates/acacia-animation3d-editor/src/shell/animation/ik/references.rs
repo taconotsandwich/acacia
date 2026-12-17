@@ -15,12 +15,12 @@ use acacia_editor_ui::reference_field::{ReferenceField, ReferenceTarget};
 
 /// One reference of the panel, for as long as the document stays as the picker
 /// found it.
-struct IkReference {
+struct IKReference {
     path: String,
     stamp: String,
 }
 
-impl ReferenceTarget for IkReference {
+impl ReferenceTarget for IKReference {
     fn current(&self, snapshot: &EditorPanelSnapshot) -> bool {
         snapshot
             .extensions
@@ -110,7 +110,7 @@ pub(in crate::shell::animation) fn reference_field(
         kind: "list".into(),
         filter: String::new(),
         value: row.value.clone(),
-        target: Arc::new(IkReference {
+        target: Arc::new(IKReference {
             path,
             stamp: stamp(view),
         }),

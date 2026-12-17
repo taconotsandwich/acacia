@@ -106,7 +106,7 @@ public class VirtualCamera2DRegistryTests
                             Position = new Vector2(v.EntityIndex, 0),
                             Rotation = 0f,
                             Zoom = 1f,
-                            Background = new Vector4(0f, 0f, 0f, 1f),
+                            BackgroundColor = new Vector4(0f, 0f, 0f, 1f),
                         }
                     )
                 );

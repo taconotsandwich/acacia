@@ -29,7 +29,7 @@ crate::abi_record! {
     /// names what the span carries, such as the stylesheet class a run of
     /// source code is coloured by, and is empty for a span that carries
     /// nothing but its two ends, as a selection does.
-    pub struct UIRange {
+    pub struct UITextRange {
         /// Where the span starts.
         pub start: u32,
         /// Where the span ends.
@@ -98,9 +98,9 @@ crate::abi_union! {
             /// An element box.
             Rect = 22 (rect: UIElementRect),
             /// One span of text.
-            Range = 23 (range: UIRange),
+            Range = 23 (range: UITextRange),
             /// An ordered list of text spans.
-            RangeList = 24 (ranges: UISliceRef<UIRange>),
+            RangeList = 24 (ranges: UISliceRef<UITextRange>),
             /// A 2-component float vector.
             Vec2 = 25 (value: [f32; 2]),
             /// A 3-component float vector.

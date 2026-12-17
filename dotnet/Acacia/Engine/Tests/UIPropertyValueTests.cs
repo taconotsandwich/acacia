@@ -39,7 +39,7 @@ public sealed class UIPropertyValueTests
         );
         Assert.Equal((uint)UIPropertyValueKind.RangeList, UInt(rangeRecord, 0));
         Assert.Equal(2u, UInt(rangeRecord, 12));
-        Assert.Equal(2 * RecordSize("UIRange") + 2, rangeArena.Length);
+        Assert.Equal(2 * RecordSize("UITextRange") + 2, rangeArena.Length);
         Assert.All(rangeRecord[16..], b => Assert.Equal((byte)0, b));
 
         Assert.Throws<ArgumentOutOfRangeException>(() => UIPropertyValue.Number(double.NaN));

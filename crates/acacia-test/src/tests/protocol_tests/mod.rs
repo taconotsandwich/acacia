@@ -9,7 +9,7 @@ fn start_request_carries_the_selected_case_and_isolated_directories() {
             project_root: "/projects/game".into(),
             id: "movement::walk".into(),
             options: Box::new(TestOptions {
-                frame_delta_secs: 0.01,
+                frame_delta: 0.01,
                 max_frames: 7,
                 ..Default::default()
             }),
@@ -36,7 +36,7 @@ fn start_request_carries_the_selected_case_and_isolated_directories() {
     };
     assert_eq!(project_root.to_str(), Some("/projects/game"));
     assert_eq!(id, "movement::walk");
-    assert_eq!(options.frame_delta_secs, 0.01);
+    assert_eq!(options.frame_delta, 0.01);
     assert_eq!(options.max_frames, 7);
     assert_ne!(artifact_root, user_root);
     assert_eq!(user_root.to_str(), Some("/runs/one/user"));

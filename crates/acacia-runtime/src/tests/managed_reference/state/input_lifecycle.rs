@@ -363,8 +363,8 @@ fn fixed_step_runs_before_fixed_update_on_every_step() {
     app.world.insert_resource(field_map);
     // Two fixed steps in every frame.
     let clock = acacia_app::ControlledClock {
-        frame_delta_secs: 1.0 / 32.0,
-        fixed_delta_secs: Some(1.0 / 64.0),
+        frame_delta: 1.0 / 32.0,
+        fixed_delta: Some(1.0 / 64.0),
     };
     clock.install(&mut app).expect("install controlled clock");
     let registry = acacia_node::NodeComponentRegistry::new();

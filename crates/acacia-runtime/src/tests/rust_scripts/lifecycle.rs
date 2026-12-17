@@ -77,8 +77,8 @@ fn native_script_self_destroy_lifecycle_fires_exact_sequence_and_tears_down() {
     crate::install_pending_script_attach_pass(&mut app);
 
     let clock = ControlledClock {
-        frame_delta_secs: FIXED_STEP_SECS,
-        fixed_delta_secs: Some(FIXED_STEP_SECS),
+        frame_delta: FIXED_STEP_SECS,
+        fixed_delta: Some(FIXED_STEP_SECS),
     };
     clock.install(&mut app).expect("controlled 60Hz clock must install");
 

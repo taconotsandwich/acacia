@@ -35,7 +35,7 @@ impl UIElementRect {
 
 crate::abi_record! {
     /// The element under a point, with the point in both coordinate spaces.
-    pub struct UIHitTestResult {
+    pub struct UIPresentationHit {
         /// Window the point was tested in.
         pub window: u64,
         /// Element under the point, absent when nothing was hit.

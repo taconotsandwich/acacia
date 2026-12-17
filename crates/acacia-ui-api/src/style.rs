@@ -21,7 +21,7 @@ pub use track::{UITrack, UITrackKind, UITrackRepeat, UITrackRepeatData, UITrackR
 pub use units::{
     UIAngle, UICornerRadii, UIDuration, UIEdgeSizes, UILengthPercentage, UILengthPercentageUnit, UIPosition2,
 };
-pub use value::{UIPropertyValue, UIPropertyValueData, UIPropertyValueKind, UIRange};
+pub use value::{UIPropertyValue, UIPropertyValueData, UIPropertyValueKind, UITextRange};
 
 #[cfg(test)]
 #[path = "tests/style/mod.rs"]

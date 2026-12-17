@@ -42,8 +42,8 @@ pub async fn run_native(
     let mut host = ApplicationHost::new(
         app,
         ControlledClock {
-            frame_delta_secs: descriptor.options.frame_delta_secs,
-            fixed_delta_secs: descriptor.options.fixed_delta_secs,
+            frame_delta: descriptor.options.frame_delta,
+            fixed_delta: descriptor.options.fixed_delta,
         },
         descriptor.options.presentation,
     )?;

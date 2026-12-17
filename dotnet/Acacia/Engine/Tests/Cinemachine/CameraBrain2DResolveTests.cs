@@ -14,7 +14,7 @@ public class CameraBrain2DResolveTests
             Position = position,
             Rotation = 0f,
             Zoom = 1f,
-            Background = new Vector4(0f, 0f, 0f, 1f),
+            BackgroundColor = new Vector4(0f, 0f, 0f, 1f),
         };
 
     private static CameraCandidate2D Candidate(int priority, ulong index, Vector2 position) =>

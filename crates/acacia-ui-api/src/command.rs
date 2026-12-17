@@ -25,7 +25,7 @@ pub use manifest::{
 use crate::abi::{AbiDecodeError, AbiPayload8, UIBool};
 use crate::arena::UISliceRef;
 use crate::binding::UIBindingReadback;
-use crate::geometry::UIHitTestResult;
+use crate::geometry::UIPresentationHit;
 use crate::ids::{UICommandId, UIElementId};
 use crate::option::UIOptionCommandError;
 use crate::style::UIPropertyValue;
@@ -75,7 +75,7 @@ crate::abi_union! {
             /// A binding readback.
             Binding = 4 (readback: UIBindingReadback),
             /// A hit-test result.
-            HitTest = 5 (hit: UIHitTestResult),
+            HitTest = 5 (hit: UIPresentationHit),
             State = 6 (state: crate::UIStateId),
             DocumentInstance = 7 (document: crate::UIDocumentInstanceId),
             /// The value of one property.

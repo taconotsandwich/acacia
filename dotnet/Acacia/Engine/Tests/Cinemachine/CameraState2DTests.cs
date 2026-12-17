@@ -12,7 +12,7 @@ public class CameraState2DTests
             Position = new Vector2(0f, 0f),
             Rotation = 0f,
             Zoom = 1f,
-            Background = new Vector4(0f, 0f, 0f, 1f),
+            BackgroundColor = new Vector4(0f, 0f, 0f, 1f),
         };
 
     private static CameraState2D SampleB() =>
@@ -21,7 +21,7 @@ public class CameraState2DTests
             Position = new Vector2(10f, -20f),
             Rotation = MathF.PI,
             Zoom = 3f,
-            Background = new Vector4(0.2f, 0.4f, 0.6f, 1f),
+            BackgroundColor = new Vector4(0.2f, 0.4f, 0.6f, 1f),
         };
 
     [Fact]
@@ -31,7 +31,7 @@ public class CameraState2DTests
         Assert.Equal(Vector2.Zero, d.Position);
         Assert.Equal(0f, d.Rotation);
         Assert.Equal(1f, d.Zoom);
-        Assert.Equal(new Vector4(0f, 0f, 0f, 1f), d.Background);
+        Assert.Equal(new Vector4(0f, 0f, 0f, 1f), d.BackgroundColor);
     }
 
     [Fact]
@@ -41,7 +41,7 @@ public class CameraState2DTests
 
         Assert.Equal(new Vector2(5f, -10f), r.Position);
         Assert.Equal(2f, r.Zoom, 4);
-        Assert.Equal(new Vector4(0.1f, 0.2f, 0.3f, 1f), r.Background);
+        Assert.Equal(new Vector4(0.1f, 0.2f, 0.3f, 1f), r.BackgroundColor);
     }
 
     [Fact]

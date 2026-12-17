@@ -15,8 +15,8 @@ fn discovery_metadata_defaults_to_a_bounded_headless_application() {
     test.validate().unwrap();
     assert_eq!(test.options.host, TestHost::App);
     assert_eq!(test.options.presentation, TestPresentation::Headless);
-    assert_eq!(test.options.frame_delta_secs, 1.0 / 60.0);
-    assert_eq!(test.options.fixed_delta_secs, None);
+    assert_eq!(test.options.frame_delta, 1.0 / 60.0);
+    assert_eq!(test.options.fixed_delta, None);
     assert!(test.options.max_frames > 0 && test.options.timeout_ms > 0);
     assert!(test.parameters.is_empty());
     assert!(serde_json::from_value::<TestOptions>(json!({"unknown_option": 1})).is_err());
@@ -43,24 +43,24 @@ fn non_finite_parameters_arrive_as_the_named_literals_the_managed_writer_emits()
 fn invalid_clock_and_budget_metadata_is_rejected_before_execution() {
     for delta in [0.0, -1.0, f32::NAN, f32::INFINITY, 0.2] {
         let mut test = descriptor();
-        test.options.frame_delta_secs = delta;
+        test.options.frame_delta = delta;
         assert!(matches!(
             test.validate(),
             Err(TestDescriptorError::InvalidOptions {
                 source: TestOptionsError::InvalidDelta {
-                    field: "frame_delta_secs",
+                    field: "frame_delta",
                     ..
                 },
                 ..
             })
         ));
-        test.options.frame_delta_secs = 0.01;
-        test.options.fixed_delta_secs = Some(delta);
+        test.options.frame_delta = 0.01;
+        test.options.fixed_delta = Some(delta);
         assert!(matches!(
             test.validate(),
             Err(TestDescriptorError::InvalidOptions {
                 source: TestOptionsError::InvalidDelta {
-                    field: "fixed_delta_secs",
+                    field: "fixed_delta",
                     ..
                 },
                 ..

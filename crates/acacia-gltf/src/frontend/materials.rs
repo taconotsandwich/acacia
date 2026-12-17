@@ -5,7 +5,7 @@ use super::helpers::{
     gltf_alpha_mode, gltf_sampler_to_model, material_name, parse_anisotropy, parse_clearcoat,
     parse_raw_texture_transform, parse_sheen,
 };
-use super::{Builder, IDENTITY_MATERIAL_UV_TRANSFORM, MaterialUvTransform};
+use super::{Builder, IDENTITY_MATERIAL_UV_TRANSFORM, MaterialUVTransform};
 
 impl<'a> Builder<'a> {
     pub(super) fn build_materials(&mut self) {
@@ -296,7 +296,7 @@ impl<'a> Builder<'a> {
         &mut self,
         material_name: &str,
         material: &gltf::Material<'a>,
-        shared_uv_transform: MaterialUvTransform,
+        shared_uv_transform: MaterialUVTransform,
         ext: &mut MaterialExt,
     ) {
         if let Some(ior) = material.ior() {

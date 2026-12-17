@@ -112,7 +112,7 @@ struct MeshBodyPayload {
 enum MeshVertexPayload {
     Position,
     PositionNormal { normals: Vec<[f32; 3]> },
-    PositionNormalUv { normals: Vec<[f32; 3]>, uvs: Vec<[f32; 2]> },
+    PositionNormalUV { normals: Vec<[f32; 3]>, uvs: Vec<[f32; 2]> },
 }
 
 #[derive(Serialize, Deserialize)]
@@ -161,7 +161,7 @@ impl From<&Mesh> for MeshBodyPayload {
             MeshVertexAttributes::PositionNormal => MeshVertexPayload::PositionNormal {
                 normals: mesh.normals.clone(),
             },
-            MeshVertexAttributes::PositionNormalUV => MeshVertexPayload::PositionNormalUv {
+            MeshVertexAttributes::PositionNormalUV => MeshVertexPayload::PositionNormalUV {
                 normals: mesh.normals.clone(),
                 uvs: mesh.uvs.clone(),
             },
@@ -185,7 +185,7 @@ impl From<MeshBodyPayload> for Mesh {
             MeshVertexPayload::PositionNormal { normals } => {
                 (MeshVertexAttributes::PositionNormal, normals, Vec::new())
             }
-            MeshVertexPayload::PositionNormalUv { normals, uvs } => {
+            MeshVertexPayload::PositionNormalUV { normals, uvs } => {
                 (MeshVertexAttributes::PositionNormalUV, normals, uvs)
             }
         };

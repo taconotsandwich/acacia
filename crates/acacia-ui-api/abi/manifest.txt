@@ -77,7 +77,7 @@ record UIElementRect size=24 align=8 lifetime=inline
   field width: f32 offset=16 size=4 align=4 constraint=non_negative lifetime=inline
   field height: f32 offset=20 size=4 align=4 constraint=non_negative lifetime=inline
 
-record UIHitTestResult size=48 align=8 lifetime=inline
+record UIPresentationHit size=48 align=8 lifetime=inline
   field window: u64 offset=0 size=8 align=8 lifetime=inline
   field element: UIOptionElementId offset=8 size=24 align=8 lifetime=inline
   field window_x: f32 offset=32 size=4 align=4 constraint=finite lifetime=inline
@@ -456,7 +456,7 @@ record UITrack size=32 align=4 lifetime=inline
   field child_count: u32 offset=20 size=4 align=4 lifetime=inline
   field repeat: UITrackRepeat offset=24 size=8 align=4 lifetime=inline
 
-record UIRange size=16 align=4 lifetime=arena
+record UITextRange size=16 align=4 lifetime=arena
   field start: u32 offset=0 size=4 align=4 lifetime=inline
   field end: u32 offset=4 size=4 align=4 lifetime=inline
   field class: UIStringRef offset=8 size=8 align=4 lifetime=arena
@@ -515,8 +515,8 @@ union UIPropertyValue size=112 align=8 discriminant=UIPropertyValueKind payload_
   variant CollectionKey = 20 payload=UICollectionKey
   variant CollectionKeyList = 21 payload=UISliceRef element=UICollectionKey
   variant Rect = 22 payload=UIElementRect
-  variant Range = 23 payload=UIRange
-  variant RangeList = 24 payload=UISliceRef element=UIRange
+  variant Range = 23 payload=UITextRange
+  variant RangeList = 24 payload=UISliceRef element=UITextRange
   variant Vec2 = 25 payload=[f32; 2]
   variant Vec3 = 26 payload=[f32; 3]
   variant Vec4 = 27 payload=[f32; 4]
@@ -1022,7 +1022,7 @@ union UICommandResultValue size=120 align=8 discriminant=UICommandResultValueKin
   variant Element = 2 payload=UIElementId
   variant Boolean = 3 payload=u32
   variant Binding = 4 payload=UIBindingReadback
-  variant HitTest = 5 payload=UIHitTestResult
+  variant HitTest = 5 payload=UIPresentationHit
   variant State = 6 payload=UIStateId
   variant DocumentInstance = 7 payload=UIDocumentInstanceId
   variant Property = 8 payload=UIPropertyValue
