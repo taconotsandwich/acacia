@@ -56,7 +56,19 @@ keep the two languages, and the C ABI under them, saying the same thing.
      macro's `attributes(...)`, such as `net_serializable` and
      `INetSerializable`;
    - a Rust enum whose variants carry data is a C# closed union: an
-     abstract type with its public sealed variants nested inside it.
+     abstract type with its public sealed variants nested inside it. A
+     variant is also a static factory or property of the C# type that
+     returns the type (`Ease.Linear`), or a subclass named with the
+     variant's words inside the type's name (`BoxCollider2D` for `Box` of
+     `Collider2D`);
+   - a Rust struct of public fields and a C# type with a parameterless
+     constructor and one settable member per field;
+   - a Rust set of bit constants with `bits`, `contains` and `from_bits` and a
+     C# `[Flags]` enum: the constants pair with the members, and the
+     bit methods need no twin;
+   - Rust `name`, `as_str` and `from_name` on an enum need no C# twin, since
+     C# has `ToString` and `Enum.Parse`;
+   - a C# exception's `Error` property and the Rust `XError` it carries.
 8. These pairs count as twins too: a C# property `X` and Rust `x`,
    `get_x` or `is_x`, with `set_x` when the setter is public; Rust `x` and
    `x_mut` and the one C# member `X`; a Rust builder method `with_<field>`

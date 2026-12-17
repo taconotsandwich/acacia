@@ -30,6 +30,49 @@ namespace Acacia.Analyzers
             StringComparer.Ordinal
         );
 
+        /// <summary>
+        /// The operations of a Rust flag set that a C# <c>[Flags]</c> enum has as operators,
+        /// <c>HasFlag</c>, a cast and <c>Enum.Parse</c>.
+        /// </summary>
+        private static readonly HashSet<string> BitflagsMethods = new HashSet<string>(
+            new[]
+            {
+                "all",
+                "bits",
+                "complement",
+                "contains",
+                "difference",
+                "empty",
+                "from_bits",
+                "from_bits_retain",
+                "from_bits_truncate",
+                "from_name",
+                "insert",
+                "intersection",
+                "intersects",
+                "is_all",
+                "is_empty",
+                "iter",
+                "iter_names",
+                "remove",
+                "set",
+                "symmetric_difference",
+                "toggle",
+                "union",
+                "with",
+            },
+            StringComparer.Ordinal
+        );
+
+        /// <summary>
+        /// The name conversions of a Rust unit enum that a C# enum has as <c>ToString</c> and
+        /// <c>Enum.Parse</c>.
+        /// </summary>
+        private static readonly HashSet<string> EnumNameMethods = new HashSet<string>(
+            new[] { "name", "as_str", "from_name" },
+            StringComparer.Ordinal
+        );
+
         private static readonly HashSet<string> LanguageObjectMethods = new HashSet<string>(
             new[]
             {
@@ -212,7 +255,7 @@ namespace Acacia.Analyzers
                 if (recordVariantOwners.TryGetValue(csType, out INamedTypeSymbol? recordOwner))
                 {
                     RustApiCatalog.RustTypeInfo rustEnum = catalog.TypesByName[recordOwner.Name];
-                    MatchRecordVariantType(report, csType, rustEnum, rustMatchedVariants);
+                    MatchRecordVariantType(report, csType, recordOwner, rustEnum, rustMatchedVariants);
                     continue;
                 }
 
@@ -233,7 +276,11 @@ namespace Acacia.Analyzers
                         helper.Name,
                         csType.Name
                     );
-                    continue;
+                    // The interface also pairs with a Rust trait of the same name, when there is one.
+                    if (FindRustTwinType(csType, assetBaseType, exceptionBaseType, catalog) == null)
+                    {
+                        continue;
+                    }
                 }
 
                 // C# <X>Attribute <-> Rust helper attribute `x`.
@@ -267,6 +314,11 @@ namespace Acacia.Analyzers
                     exceptionBaseType,
                     catalog
                 );
+
+                if (rustType == null && MatchUnionSubclass(csType, catalog, rustMatchedVariants))
+                {
+                    continue;
+                }
 
                 List<RustApiCatalog.RustMember>? moduleFreeItems = null;
                 if (csType.IsStatic)
@@ -599,6 +651,7 @@ namespace Acacia.Analyzers
         private static void MatchRecordVariantType(
             TwinReport report,
             INamedTypeSymbol variantRecord,
+            INamedTypeSymbol unionBase,
             RustApiCatalog.RustTypeInfo rustEnum,
             Dictionary<string, HashSet<string>> rustMatchedVariants
         )
@@ -611,6 +664,7 @@ namespace Acacia.Analyzers
 
             RustApiCatalog.RustMember? rustVariant = rustEnum.Variants.FirstOrDefault(v =>
                 string.Equals(v.Name, variantRecord.Name, StringComparison.Ordinal)
+                || NamesVariantOfUnion(variantRecord.Name, unionBase.Name, v.Name, prefixOnly: false)
             );
             if (rustVariant != null)
             {
