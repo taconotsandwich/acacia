@@ -339,3 +339,61 @@ fn staged_bundles_are_found_again_from_every_tool() {
         }
     }
 }
+
+fn stage_cli(root: &Path, identity: &acacia_engine_identity::EngineBuildIdentity) -> Result<PathBuf, BundleError> {
+    let tool = root.join("tool");
+    std::fs::write(&tool, b"TOOL").unwrap();
+    let bundle_dir = root.join("target/dev-bundle/acacia-fedora");
+    stage_cli_bundle(
+        root,
+        &bundle_dir,
+        &tool,
+        &tool,
+        ManagedBuild {
+            config: "Debug",
+            defines: "",
+        },
+        &[BundleArtifact::Cli],
+        identity,
+    )?;
+    Ok(bundle_dir)
+}
+
+#[test]
+fn the_engine_source_snapshot_is_stamped_with_the_captured_identity() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path();
+    let identity = engine_checkout(root);
+    let bundle_dir = stage_cli(root, &identity).unwrap();
+    let engine = Bundle::prefix(bundle_dir).engine_source_dir();
+    assert_eq!(capture::read(&engine.join(ENGINE_IDENTITY_FILE)).unwrap(), identity);
+    assert_eq!(
+        std::fs::read_to_string(engine.join("samples/sample-minimal/acacia.toml")).unwrap(),
+        "sample\n"
+    );
+    assert!(engine.join("vendor/acl/version.h").is_file());
+}
+
+#[test]
+fn a_source_that_is_not_the_captured_identity_fails_staging() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path();
+    let identity = engine_checkout(root);
+    let other = acacia_engine_identity::EngineBuildIdentity::new("0.1.0".into(), "2".repeat(40), false).unwrap();
+    assert_ne!(identity, other);
+    let error = stage_cli(root, &other).unwrap_err();
+    assert!(
+        matches!(error, BundleError::EngineIdentity(CaptureError::IdentityChanged { .. })),
+        "{error}"
+    );
+}
+
+#[test]
+fn a_checkout_without_vendor_fails_staging() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path();
+    let identity = engine_checkout(root);
+    std::fs::remove_dir_all(root.join("vendor")).unwrap();
+    let error = stage_cli(root, &identity).unwrap_err();
+    assert!(matches!(error, BundleError::EngineSnapshot(_)), "{error}");
+}

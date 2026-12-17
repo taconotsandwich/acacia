@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use acacia_engine_identity::{ENGINE_IDENTITY_FILE, EngineBuildIdentity, capture};
+use acacia_engine_identity::{ENGINE_IDENTITY_FILE, EngineBuildIdentity, capture, capture::CaptureError};
 use acacia_engine_packages::BundleArtifact;
 use acacia_paths::install::{Bundle, MACOS_EDITOR_HELPER_APP, Tool};
 use acacia_project::{native_plugins::engine_snapshot, platform::MACOS_MIN_OS_VERSION};
@@ -59,9 +59,19 @@ fn stage_editor_package_manifest(resources_dir: &Path, manifest_path: &Path) -> 
 }
 
 /// Copy the engine source at `root`, the samples among it, to where `bundle`
-/// keeps its engine source snapshot.
-fn stage_engine_source(root: &Path, bundle: &Bundle) -> Result<(), BundleError> {
-    engine_snapshot::retain(root, &bundle.engine_source_dir())?;
+/// keeps its engine source snapshot, and stamp the snapshot with `identity`.
+/// The source must still have the identity the build captured.
+fn stage_engine_source(root: &Path, bundle: &Bundle, identity: &EngineBuildIdentity) -> Result<(), BundleError> {
+    let engine = bundle.engine_source_dir();
+    let retained = engine_snapshot::retain(root, &engine)?;
+    if retained.identity != *identity {
+        return Err(CaptureError::IdentityChanged {
+            expected: identity.clone(),
+            actual: retained.identity,
+        }
+        .into());
+    }
+    capture::write(&engine.join(ENGINE_IDENTITY_FILE), identity)?;
     Ok(())
 }
 
@@ -137,7 +147,7 @@ pub(super) fn stage_macos_acacia_bundle(app_dir: &Path, stage: AcaciaBundleStage
     copy_dotnet_bundle(root, &bundle.dotnet_dir(), managed, artifacts)?;
     stage_editor_package_manifest(&resources_dir, manifest_path)?;
     capture::write(&resources_dir.join(ENGINE_IDENTITY_FILE), identity)?;
-    stage_engine_source(root, &bundle)?;
+    stage_engine_source(root, &bundle, identity)?;
     write_text_file(
         &editor_helper_app.join("Contents/Info.plist"),
         &editor_bundle_info_plist(),
@@ -190,7 +200,7 @@ pub(super) fn stage_linux_acacia_bundle(bundle_dir: &Path, stage: AcaciaBundleSt
     copy_dotnet_bundle(root, &bundle.dotnet_dir(), managed, artifacts)?;
     stage_editor_package_manifest(&resources_dir, manifest_path)?;
     capture::write(&resources_dir.join(ENGINE_IDENTITY_FILE), identity)?;
-    stage_engine_source(root, &bundle)
+    stage_engine_source(root, &bundle, identity)
 }
 
 pub(super) fn stage_cli_bundle(
@@ -215,7 +225,7 @@ pub(super) fn stage_cli_bundle(
     stage_tool_link(&bundle, Tool::Cli, cli_bin)?;
     stage_tool_link(&bundle, Tool::ImportWorker, import_worker_bin)?;
     copy_dotnet_bundle(root, &bundle.dotnet_dir(), managed, artifacts)?;
-    stage_engine_source(root, &bundle)?;
+    stage_engine_source(root, &bundle, identity)?;
     capture::write(&resources_dir.join(ENGINE_IDENTITY_FILE), identity)?;
     Ok(())
 }

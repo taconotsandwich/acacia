@@ -114,10 +114,11 @@ Package: none. Zone: dev.
 10. Every bundle carries the engine source it was built from at
     `Bundle::engine_source_dir`, the samples inside it, because every
     game build compiles engine source: the files Git tracks, with their
-    working-tree content, and `vendor/`, copied by
+    working-tree content, and `vendor/`, with `engine-build.json` at its
+    root holding the identity `build_bundle` captured, copied by
     `acacia_project::native_plugins::engine_snapshot::retain`. Staging
-    fails when a tracked file or `vendor/` is missing or the source
-    changes during the copy. Normal installs, slots and packages carry it
+    fails when a tracked file or `vendor/` is missing, the source changes
+    during the copy, or its identity is not the captured one. Normal installs, slots and packages carry it
     as part of the payload.
 
 ## Dependencies
