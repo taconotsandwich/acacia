@@ -114,6 +114,23 @@ pub enum AssetError {
     WrongType,
 }
 
+impl core::fmt::Display for AssetError {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.write_str(match self {
+            Self::Unavailable => "assets are not available in this build",
+            Self::NoAssetServer => "there is no asset server to load assets from",
+            Self::InvalidHandle => "the asset handle is not valid",
+            Self::HandleReleased => "the asset handle was already released",
+            Self::AssetIdNotFound => "no asset was found for that id or key",
+            Self::NotLoaded => "the asset is not loaded, or is not of the type asked for",
+            Self::LoadFailed => "the asset failed to load",
+            Self::WrongType => "the asset is of a different type than the one asked for",
+        })
+    }
+}
+
+impl core::error::Error for AssetError {}
+
 /// The one place an `AssetOpError` becomes the code that crosses the seam.
 ///
 /// No entry on this seam takes group-table or index arguments, so a script

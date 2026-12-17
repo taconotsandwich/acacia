@@ -182,3 +182,17 @@ fn an_asset_of_another_type_is_refused_before_any_bytes_move() {
         Err(DataError::Asset(AssetError::AssetIdNotFound))
     );
 }
+
+#[test]
+fn a_data_error_reads_as_its_cause() {
+    let tree = acacia_tree::TreeError::at_path("bogus", "unknown key.");
+
+    assert_eq!(
+        alloc::format!("{}", DataError::Asset(AssetError::NotLoaded)),
+        "data asset unavailable: the asset is not loaded, or is not of the type asked for"
+    );
+    assert_eq!(
+        alloc::format!("{}", DataError::Tree(tree.clone())),
+        alloc::format!("{tree}")
+    );
+}

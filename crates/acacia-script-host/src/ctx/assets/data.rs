@@ -38,7 +38,7 @@ impl From<AssetError> for DataError {
 impl fmt::Display for DataError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Asset(error) => write!(f, "data asset unavailable: {error:?}"),
+            Self::Asset(error) => write!(f, "data asset unavailable: {error}"),
             Self::Tree(error) => write!(f, "{error}"),
         }
     }
