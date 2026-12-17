@@ -59,14 +59,6 @@ pub(super) const LEGACY_SOURCE_TEXT_TESTS: &[(&str, &str)] = &[
         "tests::source_layout::web_managed_dispatch_is_split_from_web_boot",
     ),
     (
-        "crates/acacia-shader/src/tests/graph_compiler/mod.rs",
-        "graph_compiler::tests::emits_naga_valid_unlit_and_pbr_outputs",
-    ),
-    (
-        "crates/acacia-shader/src/tests/graph_compiler/mod.rs",
-        "graph_compiler::tests::lowering_is_stable_across_ir_declaration_order",
-    ),
-    (
         "crates/acacia-shader/tests/integration/graph_feature_boundary.rs",
         "integration::main::graph_feature_boundary::graph_authoring_dependency_and_modules_remain_explicitly_gated",
     ),

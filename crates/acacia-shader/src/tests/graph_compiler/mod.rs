@@ -1,4 +1,4 @@
-use naga::{Expression, Function, Handle, Literal, Module, ResourceBinding, Statement, TypeInner};
+use naga::{Binding, Expression, Function, Handle, Literal, Module, ResourceBinding, Statement, TypeInner, VectorSize};
 
 use super::*;
 
@@ -8,7 +8,12 @@ const IMPORT_STAND_INS: [(&str, &str); 2] = [
     ("shaders/common/uniforms.wgsl", ""),
     (
         "shaders/common/vertex.wgsl",
-        "struct VertexOutput {\n    @builtin(position) clip_position: vec4<f32>,\n};\n",
+        concat!(
+            "struct VertexOutput {\n",
+            "    @builtin(position) clip_position: vec4<f32>,\n",
+            "    @location(1) world_normal: vec3<f32>,\n",
+            "};\n",
+        ),
     ),
 ];
 
@@ -45,12 +50,19 @@ fn emits_naga_valid_unlit_and_pbr_outputs() {
         ],
         vec![edge(1, 100, 0)],
     );
-    let unlit = compile_graph(&unlit, &BTreeSet::new()).expect("unlit graph");
-    assert_eq!(unlit.master, MasterType::Unlit);
+    let unlit = emitted_module(&unlit);
+    let result = fragment_result(&unlit);
+    assert_eq!(
+        unlit.types[result.ty].inner,
+        TypeInner::Vector {
+            size: VectorSize::Quad,
+            scalar: naga::Scalar::F32
+        }
+    );
     assert!(
-        unlit
-            .wgsl
-            .contains("fn fs_main(in: VertexOutput) -> @location(0) vec4<f32>")
+        matches!(result.binding, Some(Binding::Location { location: 0, .. })),
+        "{:?}",
+        result.binding
     );
 
     let pbr = graph(
@@ -62,11 +74,20 @@ fn emits_naga_valid_unlit_and_pbr_outputs() {
         ],
         vec![edge(1, 100, 0), edge(2, 100, 3)],
     );
-    let pbr = compile_graph(&pbr, &BTreeSet::new()).expect("PBR graph");
-    assert_eq!(pbr.master, MasterType::Pbr);
-    assert!(pbr.wgsl.contains("struct GBufferOutput"));
-    assert!(pbr.wgsl.contains("fn fs_main(in: VertexOutput) -> GBufferOutput"));
-    assert!(pbr.wgsl.contains("out.metallic_roughness"));
+    let pbr = emitted_module(&pbr);
+    let result = fragment_result(&pbr);
+    let TypeInner::Struct { members, .. } = &pbr.types[result.ty].inner else {
+        panic!(
+            "the PBR fragment returns {:?}, not the G-buffer struct",
+            pbr.types[result.ty].inner
+        );
+    };
+    assert_eq!(pbr.types[result.ty].name.as_deref(), Some("GBufferOutput"));
+    assert!(
+        members
+            .iter()
+            .any(|member| member.name.as_deref() == Some("metallic_roughness"))
+    );
 }
 
 #[test]
@@ -85,17 +106,16 @@ fn lowering_is_stable_across_ir_declaration_order() {
         edges.into_iter().rev().collect(),
     );
 
-    let a = compile_graph(&ordered, &BTreeSet::new()).expect("ordered graph");
-    let b = compile_graph(&shuffled, &BTreeSet::new()).expect("shuffled graph");
+    let (a_wgsl, a_layout, a_warnings) = lowered(&ordered);
+    let (b_wgsl, b_layout, b_warnings) = lowered(&shuffled);
 
-    assert_eq!(a.wgsl, b.wgsl);
-    assert_eq!(a.layout, b.layout);
-    assert_eq!(a.warnings, b.warnings);
+    assert_eq!(a_wgsl, b_wgsl);
+    assert_eq!(a_layout, b_layout);
+    assert_eq!(a_warnings, b_warnings);
 }
 
-/// Lowers `graph` through the emitter, resolves its imports against the
-/// stand-ins and returns the module naga parsed and validated.
-fn emitted_module(graph: &GraphIR) -> Module {
+/// Lowers `graph` through the sort and the emitter.
+fn lowered(graph: &GraphIR) -> (String, layout::GraphMaterialLayout, Vec<String>) {
     let master = graph
         .nodes
         .iter()
@@ -103,7 +123,26 @@ fn emitted_module(graph: &GraphIR) -> Module {
         .expect("the graph has a master")
         .id;
     let order = sort::topological_sort(graph).expect("the graph sorts");
-    let (wgsl, _, _) = emit::emit(graph, master, &order).expect("the graph lowers");
+    emit::emit(graph, master, &order).expect("the graph lowers")
+}
+
+/// The result `fs_main` returns.
+fn fragment_result(module: &Module) -> &naga::FunctionResult {
+    module
+        .entry_points
+        .iter()
+        .find(|entry| entry.name == "fs_main")
+        .expect("the module has the fragment entry point")
+        .function
+        .result
+        .as_ref()
+        .expect("fs_main returns a value")
+}
+
+/// Lowers `graph` through the emitter, resolves its imports against the
+/// stand-ins and returns the module naga parsed and validated.
+fn emitted_module(graph: &GraphIR) -> Module {
+    let (wgsl, _, _) = lowered(graph);
     let mut provider = InMemorySourceProvider::new();
     for (path, source) in IMPORT_STAND_INS {
         provider.insert(path, source);
