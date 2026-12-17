@@ -24,6 +24,7 @@ struct Data {
 }
 
 impl AudioEffectParameterValue<'_> {
+    #[doc(hidden)]
     pub fn prepare(&self, memory: &AudioMemory) -> Result<PreparedAudioEffectParameterValue, AudioError> {
         let value = match self {
             Self::Float(value) => Value::Float(*value),

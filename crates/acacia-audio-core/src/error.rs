@@ -109,6 +109,7 @@ pub enum AudioInputPermission {
 
 impl AudioInputPermission {
     /// Stable ABI discriminant matching C# `AudioInputPermission`.
+    #[doc(hidden)]
     pub const fn code(self) -> u8 {
         match self {
             Self::Undetermined => 0,

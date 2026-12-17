@@ -49,6 +49,7 @@ impl AudioClipData {
 pub struct AudioClip {
     pub metadata: Arc<AudioClipMetadata>,
     pub load_type: AudioClipLoadType,
+    #[doc(hidden)]
     pub data: AudioClipData,
     pub sample_rate: u32,
     pub channels: u16,
@@ -126,6 +127,7 @@ impl AudioClip {
         }
     }
 
+    #[doc(hidden)]
     pub fn streaming(
         path: PathBuf,
         codec: AudioCodec,
@@ -149,6 +151,7 @@ impl AudioClip {
         }
     }
 
+    #[doc(hidden)]
     pub fn streaming_encoded(
         path: PathBuf,
         codec: AudioCodec,
@@ -173,6 +176,7 @@ impl AudioClip {
         }
     }
 
+    #[doc(hidden)]
     pub fn load_type_matches_data(&self) -> bool {
         self.load_type == self.data.load_type()
     }

@@ -192,6 +192,7 @@ impl MidiSampleBank {
 
     /// Validate and own a bank outside the render thread. Instrument regions
     /// may overlap for layering. PCM shared by sample slots is counted once.
+    #[doc(hidden)]
     pub fn new(
         memory: &AudioMemory,
         samples: Vec<AudioClip>,
@@ -202,20 +203,25 @@ impl MidiSampleBank {
         Self::prepared(memory, samples, instruments, options, storage)
     }
 
+    #[doc(hidden)]
     pub fn samples(&self) -> &[AudioClip] {
         &self.0.samples
     }
+    #[doc(hidden)]
     pub fn instruments(&self) -> &[MidiInstrument] {
         &self.0.instruments
     }
+    #[doc(hidden)]
     pub fn decoded_bytes(&self) -> u64 {
         self.0.decoded_bytes
     }
 
+    #[doc(hidden)]
     pub fn shares_storage(&self, other: &Self) -> bool {
         Arc::ptr_eq(&self.0, &other.0)
     }
 
+    #[doc(hidden)]
     pub fn instrument(&self, bank: u16, program: u8, drums: bool) -> Option<&MidiInstrument> {
         let index = self
             .0

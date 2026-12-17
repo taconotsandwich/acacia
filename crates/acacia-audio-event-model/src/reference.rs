@@ -24,6 +24,7 @@ pub(super) fn validate_overrides(parameters: &BTreeMap<String, f32>) -> Result<(
 impl AudioEvent {
     /// Whether an event that starts this one may set its parameter `name` to
     /// `value`. A start that may not is refused, so nothing plays.
+    #[doc(hidden)]
     pub fn validate_override(&self, name: &str, value: f32) -> Result<(), AudioError> {
         let parameter = self
             .parameters
@@ -43,6 +44,7 @@ impl AudioEvent {
     /// them. A stop or a parameter reaches only what already runs, and a
     /// transition hands over to its destination, so the runtime holds none of
     /// those to its nesting rule.
+    #[doc(hidden)]
     pub fn started_references(&self) -> Vec<String> {
         let starts = |command: &EventCommand| matches!(command, EventCommand::StartEvent { .. });
         let mut started = self.clone();
@@ -64,6 +66,7 @@ impl AudioEvent {
     /// levels. The events it starts are other documents: `load` finds the one
     /// a reference names, with what identifies it however it is named, and
     /// one it does not find starts nothing further. `own` identifies this one.
+    #[doc(hidden)]
     pub fn validate_nesting(
         &self,
         own: &str,
@@ -89,6 +92,7 @@ impl AudioEvent {
     /// it comes up. `is_event` says whether the asset a reference names is an
     /// event, and `None` when it cannot tell, which leaves the reference to the
     /// checks of references.
+    #[doc(hidden)]
     pub fn validate_event_targets(&self, is_event: impl Fn(&str) -> Option<bool>) -> Result<(), AudioError> {
         let instrument_stingers = match &self.instrument {
             Instrument::Playlist(playlist) => Some(&playlist.stingers),

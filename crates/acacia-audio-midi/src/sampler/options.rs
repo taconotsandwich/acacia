@@ -33,6 +33,7 @@ impl Default for MidiSamplerOptions {
 }
 
 impl MidiSamplerOptions {
+    #[doc(hidden)]
     pub fn validate(self) -> Result<(), AudioError> {
         self.queue.validate()?;
         if !(1..=256).contains(&self.max_voices)

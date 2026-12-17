@@ -31,7 +31,9 @@ pub enum MidiFrameRate {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum MidiFileDivision {
+    #[doc(hidden)]
     TicksPerQuarter(u16),
+    #[doc(hidden)]
     TimeCode {
         frame_rate: MidiFrameRate,
         ticks_per_frame: u8,
@@ -56,6 +58,7 @@ impl Default for MidiFileOptions {
 }
 
 impl MidiFileOptions {
+    #[doc(hidden)]
     pub fn validate(self) -> Result<(), AudioError> {
         if !(14..=67_108_864).contains(&self.max_bytes)
             || !(1..=1_048_576).contains(&self.max_events)
@@ -88,7 +91,9 @@ pub enum MidiFileEventKind {
 
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct MidiFileEvent {
+    #[doc(hidden)]
     pub tick: u64,
+    #[doc(hidden)]
     pub kind: MidiFileEventKind,
 }
 
@@ -135,18 +140,22 @@ impl MidiFile {
         read::parse(memory, bytes, options)
     }
 
+    #[doc(hidden)]
     pub fn format(&self) -> MidiFileFormat {
         self.format
     }
 
+    #[doc(hidden)]
     pub fn division(&self) -> MidiFileDivision {
         self.division
     }
 
+    #[doc(hidden)]
     pub fn tracks(&self) -> &[MidiFileTrack] {
         &self.tracks
     }
 
+    #[doc(hidden)]
     pub fn sequence_count(&self) -> u16 {
         if self.format == MidiFileFormat::IndependentSequences {
             self.tracks.len() as u16
