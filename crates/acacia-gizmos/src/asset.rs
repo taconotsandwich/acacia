@@ -19,8 +19,8 @@ fn identity_mat4() -> Mat4 {
 /// Retained, pre-tessellated 2D gizmo geometry that can be attached or stamped cleanly.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct GizmoAsset2D {
-    pub batch: GizmoPrimitiveBatch,
-    pub style: GizmoStyle,
+    pub(crate) batch: GizmoPrimitiveBatch,
+    pub(crate) style: GizmoStyle,
     #[serde(skip, default = "identity_mat4")]
     matrix: Mat4,
 }
@@ -61,7 +61,8 @@ impl GizmoScopeTarget2D for GizmoAsset2D {
 impl GizmoAsset2D {
     /// Create an empty retained 2D gizmo asset with default styling.
     #[must_use]
-    pub fn new() -> Self {
+    #[cfg(test)]
+    pub(crate) fn new() -> Self {
         Self::default()
     }
 
@@ -201,8 +202,8 @@ impl GizmoAsset2D {
 /// Retained, pre-tessellated 3D gizmo geometry that can be attached or stamped cleanly.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct GizmoAsset3D {
-    pub batch: GizmoPrimitiveBatch,
-    pub style: GizmoStyle,
+    pub(crate) batch: GizmoPrimitiveBatch,
+    pub(crate) style: GizmoStyle,
     #[serde(skip, default = "identity_mat4")]
     matrix: Mat4,
 }
@@ -243,7 +244,8 @@ impl GizmoScopeTarget3D for GizmoAsset3D {
 impl GizmoAsset3D {
     /// Create an empty retained 3D gizmo asset with default styling.
     #[must_use]
-    pub fn new() -> Self {
+    #[cfg(test)]
+    pub(crate) fn new() -> Self {
         Self::default()
     }
 

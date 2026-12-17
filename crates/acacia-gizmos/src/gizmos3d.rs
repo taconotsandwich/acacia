@@ -335,11 +335,13 @@ impl Gizmos3D {
     }
 
     /// Collect immediate and active timed primitives into `out`, filtered by `config`.
+    #[doc(hidden)]
     pub fn collect_into(&self, config: &GizmoConfigStore, out: &mut GizmoPrimitiveBatch) {
         self.recorder.collect_into(config, out);
     }
 
     /// Advance timed timers by `delta_secs` and clear single-frame immediate buffers.
+    #[doc(hidden)]
     pub fn tick_and_clear_immediate(&mut self, delta_secs: f32) {
         self.recorder.tick_and_clear_immediate(delta_secs);
     }

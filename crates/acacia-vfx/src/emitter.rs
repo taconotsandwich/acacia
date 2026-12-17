@@ -65,24 +65,6 @@ pub enum ParticleSystemState {
     Finishing,
 }
 
-impl ParticleSystemState {
-    /// The initial playback state implied by an emitter's `auto_play` field.
-    ///
-    /// `auto_play = true` begins [`Playing`](ParticleSystemState::Playing) (the
-    /// default); `auto_play = false` begins [`Stopped`](ParticleSystemState::Stopped)
-    /// so the emitter sits idle and emits nothing until `Play()` (or
-    /// `restart()`) is called. Centralizing this mapping keeps every emitter
-    /// construction path (Default, `from_ref`, FFI `into`, deserialized node
-    /// data) from silently ignoring `auto_play`.
-    pub const fn from_auto_play(auto_play: bool) -> Self {
-        if auto_play {
-            ParticleSystemState::Playing
-        } else {
-            ParticleSystemState::Stopped
-        }
-    }
-}
-
 /// Which simulation backend a particle system runs on.
 ///
 /// The component type decides it (`CpuParticleSystem3D::BACKEND` and

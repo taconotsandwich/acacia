@@ -83,6 +83,7 @@ impl std::error::Error for InvalidAtmosphere {}
 
 impl Atmosphere {
     /// Check every field against what the medium accepts.
+    #[doc(hidden)]
     pub fn validate(&self) -> Result<(), InvalidAtmosphere> {
         let fail = |field, requirement| Err(InvalidAtmosphere { field, requirement });
         if !self.sea_level.is_finite() {

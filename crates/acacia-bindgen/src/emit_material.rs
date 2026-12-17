@@ -62,9 +62,8 @@ pub fn rust_parameters(model: &ApiModel) -> String {
     for (id, name) in MODELS.iter().enumerate() {
         let _ = writeln!(out, "    {name} = {id},");
     }
-    out.push_str(
-        "}\n\nimpl ShadingModel {\n    pub fn from_u32(value: u32) -> Option<Self> {\n        match value {\n",
-    );
+    out.push_str("}\n\nimpl ShadingModel {\n    #[doc(hidden)]\n");
+    out.push_str("    pub fn from_u32(value: u32) -> Option<Self> {\n        match value {\n");
     for (id, name) in MODELS.iter().enumerate() {
         let _ = writeln!(out, "            {id} => Some(Self::{name}),");
     }

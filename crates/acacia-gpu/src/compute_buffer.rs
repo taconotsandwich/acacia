@@ -18,6 +18,7 @@ pub enum ComputeBufferType {
 
 impl ComputeBufferType {
     /// Try to convert a u8 discriminant to a buffer type variant.
+    #[doc(hidden)]
     pub fn from_u8(v: u8) -> Option<Self> {
         match v {
             0 => Some(Self::Default),

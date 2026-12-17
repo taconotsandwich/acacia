@@ -23,6 +23,7 @@ pub enum WaterKind {
 
 impl WaterKind {
     /// The kind's index on the scripting surface.
+    #[doc(hidden)]
     pub fn index(self) -> u32 {
         match self {
             Self::Ocean => 0,
@@ -31,6 +32,7 @@ impl WaterKind {
     }
 
     /// The kind at `index` on the scripting surface.
+    #[doc(hidden)]
     pub fn from_index(index: u32) -> Option<Self> {
         match index {
             0 => Some(Self::Ocean),
@@ -116,6 +118,7 @@ impl std::error::Error for InvalidWaterSurface {}
 
 impl WaterSurface {
     /// Check every field against what the waves accept.
+    #[doc(hidden)]
     pub fn validate(&self) -> Result<(), InvalidWaterSurface> {
         let fail = |field, requirement| Err(InvalidWaterSurface { field, requirement });
         for (field, value) in [("wind_speed", self.wind_speed), ("choppiness", self.choppiness)] {
@@ -141,13 +144,13 @@ impl WaterSurface {
     }
 
     /// Unit vector `(x, z)` the wind blows towards.
-    pub fn wind_vector(&self) -> Vec2 {
+    pub(crate) fn wind_vector(&self) -> Vec2 {
         Vec2::from_angle(self.wind_direction.to_radians())
     }
 
     /// Distance the wind blows over this water, m: the authored fetch, cut
     /// to a lake's longest side.
-    pub fn effective_fetch(&self) -> f32 {
+    pub(crate) fn effective_fetch(&self) -> f32 {
         match self.kind {
             WaterKind::Ocean => self.fetch,
             WaterKind::Lake => self.fetch.min(self.footprint.max_element()),
@@ -155,13 +158,14 @@ impl WaterSurface {
     }
 
     /// The wave spectrum the wind raises on this water.
+    #[doc(hidden)]
     pub fn spectrum(&self) -> WaveSpectrum {
         WaveSpectrum::new(self.wind_speed, self.wind_vector(), self.effective_fetch())
     }
 
     /// Whether the water covers the point `offset` `(x, z)` m from the
     /// surface's origin.
-    pub fn covers(&self, offset: Vec2) -> bool {
+    pub(crate) fn covers(&self, offset: Vec2) -> bool {
         match self.kind {
             WaterKind::Ocean => true,
             WaterKind::Lake => {
@@ -173,7 +177,7 @@ impl WaterSurface {
 
     /// Whether `other` raises the same waves, so a surface edited only in
     /// its optics or its lake's size can keep its evaluated waves.
-    pub fn raises_the_same_waves_as(&self, other: &Self) -> bool {
+    pub(crate) fn raises_the_same_waves_as(&self, other: &Self) -> bool {
         self.wind_speed == other.wind_speed
             && self.wind_direction == other.wind_direction
             && self.effective_fetch() == other.effective_fetch()

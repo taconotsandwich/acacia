@@ -39,6 +39,7 @@ impl fmt::Display for InvalidVolumetricFog {
 impl std::error::Error for InvalidVolumetricFog {}
 
 impl VolumetricFog {
+    #[doc(hidden)]
     pub fn validate(&self) -> Result<(), InvalidVolumetricFog> {
         for (field, value) in [
             ("density", self.density),

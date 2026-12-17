@@ -1089,9 +1089,6 @@ pub enum ParticleSystemState {
     Stopped,
     Finishing,
 }
-impl ParticleSystemState {
-    pub const fn from_auto_play(auto_play: bool) -> Self {}
-}
 
 // ==== ParticleValue ====
 #[derive(Debug, Clone, PartialEq)]

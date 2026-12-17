@@ -73,6 +73,7 @@ impl SkinnedMeshRenderer {
         self.morphs.as_ref().map_or(&[], |morphs| morphs.weights.as_slice())
     }
 
+    #[doc(hidden)]
     pub fn geometry_revision(&self) -> u64 {
         self.geometry_revision
     }
@@ -86,6 +87,7 @@ impl SkinnedMeshRenderer {
     }
 
     /// Revision of the morph targets and weights published to GPU deformation.
+    #[doc(hidden)]
     pub fn morph_revision(&self) -> u64 {
         self.morph_revision
     }

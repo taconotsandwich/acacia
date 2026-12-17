@@ -245,12 +245,14 @@ pub struct TrailRenderer {
     /// Whether new points are being recorded.
     pub emitting: bool,
     /// Interpolated oldest point at the lifetime boundary for smooth expiry.
-    pub partial_point: Option<TrailPoint>,
+    pub(crate) partial_point: Option<TrailPoint>,
     /// Ring buffer of recorded trail points.
-    pub ring_buffer: TrailRingBuffer,
+    pub(crate) ring_buffer: TrailRingBuffer,
     /// The points the GPU expands into the ribbon, rebuilt during `PreRender`.
+    #[doc(hidden)]
     pub ribbon: LineRibbon,
     /// Movement sampling state retained between frames.
+    #[doc(hidden)]
     pub sampling: TrailSamplingState,
 }
 
@@ -280,6 +282,7 @@ impl Default for TrailRenderer {
 impl TrailRenderer {
     /// Record the current world position when emitting and far enough from the
     /// newest trail point.
+    #[doc(hidden)]
     pub fn record_position(&mut self, position: Vec3, current_time: f32) -> bool {
         self.record_interpolated_positions(position, current_time) > 0
     }
@@ -353,7 +356,7 @@ impl TrailRenderer {
     }
 
     /// Evict expired points and cache the partial lifetime-boundary point.
-    pub fn evict_expired(&mut self, current_time: f32) -> Option<TrailPoint> {
+    pub(crate) fn evict_expired(&mut self, current_time: f32) -> Option<TrailPoint> {
         let lifetime = self.time.max(0.0);
         let deadline = current_time - lifetime;
         let previous_partial = self.partial_point;
@@ -372,7 +375,7 @@ impl TrailRenderer {
     }
 
     /// Run one trail update step for the supplied world position.
-    pub fn update_points(&mut self, position: Vec3, current_time: f32) -> TrailUpdate {
+    pub(crate) fn update_points(&mut self, position: Vec3, current_time: f32) -> TrailUpdate {
         let partial = self.evict_expired(current_time);
         let recorded_points = self.record_interpolated_positions(position, current_time);
         TrailUpdate {
@@ -388,6 +391,7 @@ impl TrailRenderer {
     /// it is drawn in.
     ///
     /// Returns true when the ribbon was rebuilt or cleared.
+    #[doc(hidden)]
     pub fn rebuild_ribbon(&mut self, transform_z_axis: Vec3) -> bool {
         let mut points = Vec::with_capacity(self.ring_buffer.len() + 1);
         if let Some(partial) = self.partial_point {

@@ -78,6 +78,7 @@ impl ExposureMetering {
     }
 
     /// The index the measuring shader knows the metering by.
+    #[doc(hidden)]
     pub const fn index(self) -> u32 {
         self as u32
     }

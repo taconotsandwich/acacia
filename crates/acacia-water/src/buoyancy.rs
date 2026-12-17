@@ -100,6 +100,7 @@ pub struct WaterPush {
 
 impl Buoyancy {
     /// Check every field against what the water accepts.
+    #[doc(hidden)]
     pub fn validate(&self) -> Result<(), InvalidBuoyancy> {
         let fail = |field, requirement| Err(InvalidBuoyancy { field, requirement });
         if !self.center.is_finite() {

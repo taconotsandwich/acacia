@@ -27,6 +27,7 @@ impl PbrMaterial {
     }
 
     /// Validate the combinations the subsurface model can represent.
+    #[doc(hidden)]
     pub fn validate_subsurface(&self) -> Result<(), &'static str> {
         if !self.subsurface_mask.is_finite() || !(0.0..=1.0).contains(&self.subsurface_mask) {
             return Err("subsurface mask must be finite and between 0 and 1");

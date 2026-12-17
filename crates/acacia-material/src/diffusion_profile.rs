@@ -81,6 +81,7 @@ impl std::error::Error for InvalidDiffusionProfile {}
 
 impl DiffusionProfile {
     /// Check every field against what a profile accepts.
+    #[doc(hidden)]
     pub fn validate(&self) -> Result<(), InvalidDiffusionProfile> {
         let fail = |field, requirement| Err(InvalidDiffusionProfile { field, requirement });
         let unit = |color: Vec3| color.is_finite() && color.min_element() >= 0.0 && color.max_element() <= 1.0;
@@ -104,6 +105,7 @@ impl DiffusionProfile {
     }
 
     /// The scattering distance `d` of red, green and blue, m.
+    #[doc(hidden)]
     pub fn channel_distances(&self) -> Vec3 {
         self.scatter_color * self.scatter_distance
     }

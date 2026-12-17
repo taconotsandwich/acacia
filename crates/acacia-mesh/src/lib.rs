@@ -81,11 +81,13 @@ impl Mesh {
     }
 
     /// Interleave vertex data into canonical `SurfaceVertex` bytes for GPU upload.
+    #[doc(hidden)]
     pub fn interleaved_vertex_data(&self) -> Vec<u8> {
         SurfaceVertex::encode(&self.surface_vertices())
     }
 
     /// Return the canonical GPU vertex buffer layout used for every mesh format.
+    #[doc(hidden)]
     pub fn vertex_buffer_layout(&self) -> acacia_rhi::VertexBufferLayout {
         SurfaceVertex::layout()
     }

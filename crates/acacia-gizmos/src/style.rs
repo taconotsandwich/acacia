@@ -14,11 +14,9 @@ pub enum GizmoDepthMode {
 }
 
 impl GizmoDepthMode {
-    /// Default occluded pass transparency multiplier.
-    pub const OCCLUDED_DEFAULT: Self = Self::Occluded(0.25);
-
     /// Binary/FFI numeric tag (`0 = DepthTested`, `1 = Occluded`, `2 = Overlay`).
     #[must_use]
+    #[doc(hidden)]
     pub const fn tag(self) -> u8 {
         match self {
             Self::DepthTested => 0,
@@ -29,6 +27,7 @@ impl GizmoDepthMode {
 
     /// Dimmed alpha multiplier when `Occluded`, or `1.0` otherwise.
     #[must_use]
+    #[doc(hidden)]
     pub fn occluded_alpha(self) -> f32 {
         match self {
             Self::Occluded(alpha) => alpha.clamp(0.0, 1.0),
@@ -38,6 +37,7 @@ impl GizmoDepthMode {
 
     /// Reconstruct from binary/FFI tag and occluded alpha.
     #[must_use]
+    #[doc(hidden)]
     pub fn from_raw(tag: u8, occluded_alpha: f32) -> Option<Self> {
         if !occluded_alpha.is_finite() || occluded_alpha < 0.0 {
             return None;
@@ -64,7 +64,7 @@ pub enum GizmoLineStyle {
 impl GizmoLineStyle {
     /// Decode from binary/FFI `u8` tag.
     #[must_use]
-    pub const fn from_u8(value: u8) -> Option<Self> {
+    pub(crate) const fn from_u8(value: u8) -> Option<Self> {
         match value {
             0 => Some(Self::Solid),
             1 => Some(Self::Dashed),
@@ -87,7 +87,7 @@ pub enum GizmoLineJoin {
 impl GizmoLineJoin {
     /// Decode from binary/FFI `u8` tag.
     #[must_use]
-    pub const fn from_u8(value: u8) -> Option<Self> {
+    pub(crate) const fn from_u8(value: u8) -> Option<Self> {
         match value {
             0 => Some(Self::Miter),
             1 => Some(Self::Bevel),
@@ -112,7 +112,7 @@ pub enum GizmoCap {
 impl GizmoCap {
     /// Decode from binary/FFI `u8` tag.
     #[must_use]
-    pub const fn from_u8(value: u8) -> Option<Self> {
+    pub(crate) const fn from_u8(value: u8) -> Option<Self> {
         match value {
             0 => Some(Self::None),
             1 => Some(Self::Arrow),
@@ -140,7 +140,7 @@ pub enum GizmoMarkerShape {
 impl GizmoMarkerShape {
     /// Decode from binary/FFI `u8` tag.
     #[must_use]
-    pub const fn from_u8(value: u8) -> Option<Self> {
+    pub(crate) const fn from_u8(value: u8) -> Option<Self> {
         match value {
             0 => Some(Self::Dot),
             1 => Some(Self::Ring),
@@ -187,7 +187,7 @@ pub struct GizmoStyle {
     pub join: GizmoLineJoin,
     pub cap: GizmoCap,
     pub dash_period_px: f32,
-    pub duration_secs: f32,
+    pub(crate) duration_secs: f32,
     pub group: GizmoGroup,
     pub layer_mask: u32,
 }
@@ -279,7 +279,7 @@ impl GizmoStyle {
 
     /// Multiply this style's tint with a primitive's explicit color.
     #[must_use]
-    pub fn resolve_color(&self, primitive_color: Color) -> Color {
+    pub(crate) fn resolve_color(&self, primitive_color: Color) -> Color {
         Color::new(
             primitive_color.r * self.color.r,
             primitive_color.g * self.color.g,

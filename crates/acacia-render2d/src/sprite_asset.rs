@@ -131,6 +131,7 @@ pub struct SpriteMesh {
 pub struct TextureAtlas {
     /// Stable identity across re-imports. The importer guarantees the same
     /// `key` resolves to the same `AssetId(TextureAtlas)`.
+    #[doc(hidden)]
     pub key: String,
     /// Asset-layer handle to the packed atlas image. Set by
     /// `TextureAtlasLoader` from the stored `AssetId`. `None` when the atlas
@@ -141,21 +142,29 @@ pub struct TextureAtlas {
     /// GPU texture handle. `None` until the GPU upload has completed;
     /// rendering checks this each frame. Omitted from data-only builds.
     #[cfg(feature = "render")]
+    #[doc(hidden)]
     pub gpu_texture: Option<GpuTextureId>,
     /// The stored `AssetId` of the packed atlas image, kept in every feature
     /// set so metadata-only builds still know which texture the atlas names.
+    #[doc(hidden)]
     pub source_texture: AssetId,
     /// Per-sprite rects in pixel coordinates (atlas-relative).
+    #[doc(hidden)]
     pub sprites: Vec<AtlasSpriteEntry>,
     /// Lookup index `name → position in sprites`. Built by the importer.
+    #[doc(hidden)]
     pub sprites_by_name: HashMap<String, u32>,
     /// Atlas texture width in pixels.
+    #[doc(hidden)]
     pub width: u32,
     /// Atlas texture height in pixels.
+    #[doc(hidden)]
     pub height: u32,
     /// Sampler filter mode baked at import time.
+    #[doc(hidden)]
     pub filter_mode: FilterMode,
     /// Alpha encoding baked at import time.
+    #[doc(hidden)]
     pub alpha_mode: SpriteAlphaEncoding,
 }
 
@@ -181,6 +190,7 @@ impl Default for TextureAtlas {
 impl TextureAtlas {
     /// Look up an atlas entry by name. Returns `None` if the name is not
     /// present in `sprites_by_name`.
+    #[doc(hidden)]
     pub fn sprite(&self, name: &str) -> Option<&AtlasSpriteEntry> {
         let idx = *self.sprites_by_name.get(name)? as usize;
         self.sprites.get(idx)

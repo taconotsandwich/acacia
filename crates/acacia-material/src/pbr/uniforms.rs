@@ -65,10 +65,12 @@ pub struct PbrMaterialUniforms {
 
 impl PbrMaterial {
     /// Build the GPU uniforms from this material's CPU-side data.
+    #[doc(hidden)]
     pub fn to_uniforms(&self) -> PbrMaterialUniforms {
         self.to_uniforms_with_texture_flags(0)
     }
 
+    #[doc(hidden)]
     pub fn to_uniforms_with_texture_flags(&self, texture_flags: u32) -> PbrMaterialUniforms {
         let alpha_cutoff = match self.alpha_mode {
             AlphaMode::Cutoff(c) => c,
@@ -152,7 +154,7 @@ impl PbrMaterial {
     }
 
     /// Build uniforms from raw parameters (used by engine when no full material is available).
-    pub fn uniforms_from_params(
+    pub(crate) fn uniforms_from_params(
         base_color: [f32; 4],
         metallic: f32,
         roughness: f32,

@@ -87,10 +87,12 @@ impl SurfaceVertex {
 }
 
 impl Mesh {
+    #[doc(hidden)]
     pub fn surface_vertices(&self) -> Vec<SurfaceVertex> {
         self.surface_vertices_for_geometry(&self.positions, &self.normals)
     }
 
+    #[doc(hidden)]
     pub fn surface_vertices_for_geometry(
         &self,
         positions: &[[f32; 3]],
@@ -151,7 +153,8 @@ impl Mesh {
             .collect()
     }
 
-    pub fn resolved_tangents(&self) -> Vec<[f32; 4]> {
+    #[cfg(test)]
+    pub(crate) fn resolved_tangents(&self) -> Vec<[f32; 4]> {
         if self.tangents.len() == self.positions.len() {
             return self
                 .tangents

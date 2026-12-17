@@ -286,13 +286,14 @@ impl Camera3D {
     /// How long the shutter is open this frame: the authored shutter time, cut
     /// to the frame interval when one is known, since a shutter cannot stay
     /// open longer than the frame it exposes.
-    pub fn effective_shutter_time(&self, frame_interval: Option<f32>) -> f32 {
+    pub(crate) fn effective_shutter_time(&self, frame_interval: Option<f32>) -> f32 {
         frame_interval.map_or(self.shutter_time, |interval| self.shutter_time.min(interval))
     }
 
     /// The exposure value the lens aperture, the shutter time cut to
     /// `frame_interval` and the ISO give, which Physical exposure renders at.
     /// `None` while those values cannot make one: a zero aperture, say.
+    #[doc(hidden)]
     pub fn physical_ev100(&self, frame_interval: Option<f32>) -> Option<f32> {
         let ev100 = ExposureSettings::ev100_from_aperture_shutter_iso(
             self.lens.aperture,

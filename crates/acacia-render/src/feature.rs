@@ -51,6 +51,7 @@ pub enum RenderingPath {
 
 impl RenderingPath {
     /// The path an authored `rendering_path` value names, if any.
+    #[doc(hidden)]
     pub fn from_authored(value: i64) -> Option<Self> {
         match value {
             0 => Some(Self::Forward),
@@ -61,6 +62,7 @@ impl RenderingPath {
     }
 
     /// The value an authored renderer stores for this path.
+    #[doc(hidden)]
     pub fn authored(self) -> i64 {
         self as i64
     }

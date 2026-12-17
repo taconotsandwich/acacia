@@ -70,6 +70,7 @@ impl std::error::Error for InvalidSkyCubemap {}
 impl SkyCubemap {
     /// Check every field against what a sky accepts. Unset faces are
     /// accepted: they leave the sky without a cubemap.
+    #[doc(hidden)]
     pub fn validate(&self) -> Result<(), InvalidSkyCubemap> {
         if !self.luminance.is_finite() || self.luminance < 0.0 {
             return Err(InvalidSkyCubemap {
@@ -87,6 +88,7 @@ impl SkyCubemap {
     }
 
     /// The faces in cube layer order: +X, -X, +Y, -Y, +Z, -Z.
+    #[doc(hidden)]
     pub fn faces(&self) -> [AssetId; 6] {
         [
             self.positive_x,
@@ -99,6 +101,7 @@ impl SkyCubemap {
     }
 
     /// The faces in cube layer order when all six are set.
+    #[doc(hidden)]
     pub fn cubemap(&self) -> Option<[AssetId; 6]> {
         let faces = self.faces();
         (!faces.contains(&AssetId::NIL)).then_some(faces)

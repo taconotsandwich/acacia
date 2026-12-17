@@ -18,6 +18,7 @@ pub enum CloudQuality {
 
 impl CloudQuality {
     /// The fraction of the scene-depth extent marched along each axis.
+    #[doc(hidden)]
     pub fn resolution_scale(self) -> f32 {
         match self {
             Self::Reference => 1.0,

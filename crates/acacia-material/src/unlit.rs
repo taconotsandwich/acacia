@@ -159,6 +159,7 @@ pub struct UnlitMaterialUniforms {
 
 impl UnlitMaterial {
     /// Build the GPU uniforms from this material's CPU-side data.
+    #[doc(hidden)]
     pub fn to_uniforms(&self) -> UnlitMaterialUniforms {
         let alpha_cutoff = match self.alpha_mode {
             AlphaMode::Cutoff(c) => c,
@@ -185,7 +186,8 @@ impl UnlitMaterial {
     }
 
     /// Build uniforms from raw parameters (used by engine when no full material is available).
-    pub fn uniforms_from_color(base_color: [f32; 4]) -> UnlitMaterialUniforms {
+    #[cfg(test)]
+    pub(crate) fn uniforms_from_color(base_color: [f32; 4]) -> UnlitMaterialUniforms {
         UnlitMaterialUniforms {
             base_color,
             tiling: [1.0, 1.0],
@@ -199,6 +201,7 @@ impl UnlitMaterial {
 
     /// Create the bind group layout for unlit material (group 3):
     /// binding 0 = uniform buffer, binding 1 = texture, binding 2 = sampler.
+    #[doc(hidden)]
     pub fn bind_group_layout(gpu: &GpuDevice, bind_groups: &mut BindGroupStore) -> GpuBindGroupLayoutId {
         crate::binding_layouts::single_texture_material_layout(gpu, bind_groups, "unlit_material")
     }
@@ -208,6 +211,7 @@ impl UnlitMaterial {
     /// `texture_handle` is the albedo texture or a white fallback.
     /// `sampler_handle` is the sampler to use for the texture.
     #[allow(clippy::too_many_arguments)]
+    #[doc(hidden)]
     pub fn create_bind_group(
         &self,
         gpu: &GpuDevice,
@@ -235,6 +239,7 @@ impl UnlitMaterial {
 
     /// Create a bind group from raw uniforms (no full UnlitMaterial needed).
     #[allow(clippy::too_many_arguments)]
+    #[doc(hidden)]
     pub fn create_bind_group_raw(
         gpu: &GpuDevice,
         buffers: &mut BufferStore,

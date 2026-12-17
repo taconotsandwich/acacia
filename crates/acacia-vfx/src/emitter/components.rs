@@ -258,6 +258,7 @@ macro_rules! define_particle_system {
             ///
             /// The single construction chokepoint: `Default`, the serde path
             /// and the FFI conversion all funnel through here.
+            #[doc(hidden)]
             pub fn from_authored(
                 effect: AssetRef<ParticleEffect>,
                 seed: u64,
@@ -367,6 +368,7 @@ macro_rules! define_particle_system {
 
             /// Particles queued by [`emit`](Self::emit) and
             /// [`emit_with`](Self::emit_with) and not yet spawned.
+            #[doc(hidden)]
             pub fn pending_emit(&self) -> u32 {
                 $crate::unstable::component_kit::system::pending_emit(self)
             }
@@ -413,6 +415,7 @@ macro_rules! define_particle_system {
 
             /// Total live particles across every sub-emitter (the parent's own
             /// [`particle_count`](Self::particle_count) excluded).
+            #[doc(hidden)]
             pub fn sub_emitter_particle_count(&self) -> u32 {
                 $crate::unstable::component_kit::system::sub_emitter_particle_count(self)
             }
@@ -451,6 +454,7 @@ macro_rules! define_particle_system {
             /// A GPU system only records the step for the GPU executor,
             /// which runs it in the engine's render systems; standalone, its
             /// particles never simulate.
+            #[doc(hidden)]
             pub fn simulate_step(
                 &mut self,
                 effect: &ParticleEffect,
