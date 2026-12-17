@@ -111,8 +111,15 @@ impl Bundle {
         self.dotnet_dir().join("nuget")
     }
 
-    /// The engine-wide resources: samples, the package manifest and the
-    /// install identity. On macOS this is the outer bundle's, not the editor
+    /// The engine source snapshot: every tracked file of the engine checkout
+    /// the install was built from, `vendor/`, the samples and the identity
+    /// stamp.
+    pub fn engine_source_dir(&self) -> PathBuf {
+        self.resources_dir().join("engine")
+    }
+
+    /// The engine-wide resources: the engine source snapshot, the package
+    /// manifest and the install identity. On macOS this is the outer bundle's, not the editor
     /// helper's own.
     pub fn resources_dir(&self) -> PathBuf {
         match self.kind {

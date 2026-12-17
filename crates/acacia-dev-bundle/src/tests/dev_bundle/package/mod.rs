@@ -1,4 +1,5 @@
 use super::*;
+use crate::dev_bundle::stage::checkout::engine_checkout;
 
 #[test]
 fn detects_macho_and_universal_magics_but_not_managed_or_text() {
@@ -73,7 +74,7 @@ fn stage_signable_app(root: &Path) -> PathBuf {
     let play_child_bin = compile_macho(&bin_dir, "acacia-play-child");
     let cli_bin = compile_macho(&bin_dir, "acacia");
     let import_worker_bin = compile_macho(&bin_dir, "acacia-import-worker");
-    std::fs::create_dir_all(root.join("samples")).unwrap();
+    let identity = engine_checkout(root);
     std::fs::write(root.join("samples/readme.txt"), b"template\n").unwrap();
     let manifest_path = root.join("editor-package-build.json");
     std::fs::write(&manifest_path, b"{}").unwrap();
@@ -81,7 +82,7 @@ fn stage_signable_app(root: &Path) -> PathBuf {
     stage_macos_acacia_bundle(
         &app_dir,
         AcaciaBundleStage {
-            identity: &acacia_engine_identity::compiled(),
+            identity: &identity,
             root,
             launcher_bin: &launcher_bin,
             editor_bin: &editor_bin,
@@ -306,7 +307,7 @@ fn tarball_has_versioned_dir_real_exec_files_and_no_symlinks() {
     std::fs::write(&import_worker_bin, b"#!/bin/sh\nexit 0\n").unwrap();
     std::fs::set_permissions(&cli_bin, std::fs::Permissions::from_mode(0o755)).unwrap();
     std::fs::set_permissions(&import_worker_bin, std::fs::Permissions::from_mode(0o755)).unwrap();
-    std::fs::create_dir_all(root.join("samples")).unwrap();
+    let identity = engine_checkout(root);
     std::fs::write(root.join("samples/readme.txt"), b"template\n").unwrap();
     let bundle_dir = root.join("target/dev-bundle/acacia-fedora");
     stage_cli_bundle(
@@ -319,7 +320,7 @@ fn tarball_has_versioned_dir_real_exec_files_and_no_symlinks() {
             defines: "",
         },
         &[BundleArtifact::Cli],
-        &acacia_engine_identity::compiled(),
+        &identity,
     )
     .unwrap();
     // The staged CLI is a symlink, the invariant the packaging step resolves.
@@ -380,7 +381,7 @@ fn tarball_has_versioned_dir_real_exec_files_and_no_symlinks() {
     assert!(extract.success());
     assert_eq!(
         acacia_engine_identity::capture::read(&extract_dir.join("acacia-0.1.0/resources/engine-build.json")).unwrap(),
-        acacia_engine_identity::compiled()
+        identity
     );
     let extracted_cli = extract_dir.join("acacia-0.1.0/bin/acacia");
     let extracted_worker = extract_dir.join("acacia-0.1.0/bin/acacia-import-worker");

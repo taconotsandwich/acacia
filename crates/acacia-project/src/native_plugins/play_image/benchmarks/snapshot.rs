@@ -1,11 +1,12 @@
 use super::{EngineSource, PlayImageBenchmarkError};
+use crate::native_plugins::engine_snapshot::{self, inventory};
 use acacia_asset::hash_file;
 use acacia_engine_identity::{ENGINE_IDENTITY_ENV, ENGINE_IDENTITY_FILE, capture};
 use serde::{Deserialize, Serialize};
 use std::{
-    collections::{BTreeMap, BTreeSet},
+    collections::BTreeMap,
     env, fs,
-    path::{Component, Path, PathBuf},
+    path::{Path, PathBuf},
     process::Command,
 };
 
@@ -86,29 +87,13 @@ pub fn prepare(root: &Path, destination: &Path) -> Result<PathBuf, PlayImageBenc
 }
 
 fn retain(root: &Path, engine: &Path) -> Result<(EngineSource, BTreeMap<PathBuf, String>), PlayImageBenchmarkError> {
-    fs::create_dir(engine).map_err(|source| PlayImageBenchmarkError::CreateRetainedSource {
-        path: engine.to_path_buf(),
-        source,
-    })?;
-    let identity = capture::from_source(root)?;
-    let before = inventory(root)?;
-    for (relative, digest) in &before {
-        let output = engine.join(relative);
-        fs::create_dir_all(output.parent().unwrap())?;
-        fs::copy(root.join(relative), &output)?;
-        if hash_file(&output)?.to_string() != *digest {
-            return Err(PlayImageBenchmarkError::SourceChangedWhileRetaining { path: relative.clone() });
-        }
-    }
-    if inventory(root)? != before || capture::from_source(root)? != identity {
-        return Err(PlayImageBenchmarkError::SourceChangedDuringPrepare);
-    }
-    capture::write(&engine.join(ENGINE_IDENTITY_FILE), &identity)?;
+    let retained = engine_snapshot::retain(root, engine)?;
+    capture::write(&engine.join(ENGINE_IDENTITY_FILE), &retained.identity)?;
     let files = inventory(engine)?;
     Ok((
         EngineSource {
             root: engine.to_path_buf(),
-            identity,
+            identity: retained.identity,
         },
         files,
     ))
@@ -129,96 +114,6 @@ pub fn retained_host(destination: &Path) -> Result<PathBuf, PlayImageBenchmarkEr
     }
     capture::require_unchanged(&engine, &snapshot.engine.identity)?;
     Ok(executable)
-}
-
-pub(super) fn inventory(root: &Path) -> Result<BTreeMap<PathBuf, String>, PlayImageBenchmarkError> {
-    let mut paths = BTreeSet::new();
-    if root.join(".git").exists() {
-        let output = Command::new("git")
-            .arg("-C")
-            .arg(root)
-            .args(["ls-files", "--cached", "--others", "--exclude-standard", "-z"])
-            .env_remove("GIT_DIR")
-            .env_remove("GIT_WORK_TREE")
-            .env_remove("GIT_INDEX_FILE")
-            .env_remove("GIT_COMMON_DIR")
-            .output()?;
-        if !output.status.success() {
-            return Err(PlayImageBenchmarkError::GitLsFilesNonZeroExit {
-                status: output.status,
-                stderr: String::from_utf8_lossy(&output.stderr).into_owned(),
-            });
-        }
-        for path in output.stdout.split(|byte| *byte == 0).filter(|path| !path.is_empty()) {
-            let relative = PathBuf::from(std::str::from_utf8(path)?);
-            if included(&relative)? && root.join(&relative).exists() {
-                collect(root, &relative, &mut paths, &mut BTreeSet::new())?;
-            }
-        }
-        if root.join("vendor").is_dir() {
-            collect(root, Path::new("vendor"), &mut paths, &mut BTreeSet::new())?;
-        }
-    } else {
-        collect(root, Path::new(""), &mut paths, &mut BTreeSet::new())?;
-    }
-    paths
-        .into_iter()
-        .map(|relative| {
-            let digest = hash_file(&root.join(&relative))?.to_string();
-            Ok((relative, digest))
-        })
-        .collect()
-}
-
-fn collect(
-    root: &Path,
-    relative: &Path,
-    paths: &mut BTreeSet<PathBuf>,
-    ancestors: &mut BTreeSet<PathBuf>,
-) -> Result<(), PlayImageBenchmarkError> {
-    if !included(relative)? {
-        return Ok(());
-    }
-    let path = root.join(relative);
-    let canonical = path.canonicalize()?;
-    if !canonical.starts_with(root) {
-        return Err(PlayImageBenchmarkError::SymlinkEscapesCheckout {
-            path: relative.to_path_buf(),
-        });
-    }
-    if path.is_file() {
-        paths.insert(relative.to_path_buf());
-    } else if path.is_dir() {
-        if !ancestors.insert(canonical.clone()) {
-            return Err(PlayImageBenchmarkError::SymlinkCycle);
-        }
-        for entry in fs::read_dir(path)? {
-            let entry = entry?;
-            collect(root, &relative.join(entry.file_name()), paths, ancestors)?;
-        }
-        ancestors.remove(&canonical);
-    } else {
-        return Err(PlayImageBenchmarkError::UnsupportedSourceEntry {
-            path: relative.to_path_buf(),
-        });
-    }
-    Ok(())
-}
-
-fn included(relative: &Path) -> Result<bool, PlayImageBenchmarkError> {
-    if relative.is_absolute()
-        || relative
-            .components()
-            .any(|part| matches!(part, Component::ParentDir | Component::RootDir | Component::Prefix(_)))
-    {
-        return Err(PlayImageBenchmarkError::InventoryEscapedCheckout);
-    }
-    Ok(!relative.components().any(|part| {
-        matches!(
-            part.as_os_str().to_str(),
-            Some("target" | "worktree" | ".git" | "caches" | ".cache" | ".repos" | ".staging" | ".lock" | ".codegraph")
-        )
-    }))
 }
 
 fn host_name() -> String {

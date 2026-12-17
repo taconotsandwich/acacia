@@ -1,4 +1,5 @@
 use super::*;
+use crate::dev_bundle::stage::checkout::engine_checkout;
 
 mod signing;
 
@@ -383,7 +384,7 @@ fn macos_bundle_entry_is_the_launcher_binary_not_a_wrapper_script() {
     std::fs::write(&play_child_bin, b"PLAY-CHILD").unwrap();
     std::fs::write(&cli_bin, b"CLI").unwrap();
     std::fs::write(&import_worker_bin, b"IMPORT-WORKER").unwrap();
-    std::fs::create_dir_all(root.join("samples")).unwrap();
+    let identity = engine_checkout(root);
     let manifest_path = root.join("editor-package-build.json");
     std::fs::write(&manifest_path, b"{}").unwrap();
     let app_dir = macos_app_dir(root);
@@ -394,7 +395,7 @@ fn macos_bundle_entry_is_the_launcher_binary_not_a_wrapper_script() {
     stage_macos_acacia_bundle(
         &app_dir,
         AcaciaBundleStage {
-            identity: &acacia_engine_identity::compiled(),
+            identity: &identity,
             root,
             launcher_bin: &launcher_bin,
             editor_bin: &editor_bin,
@@ -454,7 +455,7 @@ fn macos_bundle_entry_is_the_launcher_binary_not_a_wrapper_script() {
     // The manifest and samples land under Contents/Resources, where the
     // launcher and editor resolve them relative to current_exe.
     assert!(app_dir.join("Contents/Resources/editor-package-build.json").is_file());
-    assert!(app_dir.join("Contents/Resources/samples").is_dir());
+    assert!(app_dir.join("Contents/Resources/engine/samples").is_dir());
 
     // CFBundleExecutable must name that entry.
     let plist = std::fs::read_to_string(app_dir.join("Contents/Info.plist")).unwrap();
@@ -481,7 +482,7 @@ fn linux_bundle_stages_no_editor_dispatcher_binary() {
     std::fs::write(&play_child_bin, b"PLAY-CHILD").unwrap();
     std::fs::write(&cli_bin, b"CLI").unwrap();
     std::fs::write(&import_worker_bin, b"IMPORT-WORKER").unwrap();
-    std::fs::create_dir_all(root.join("samples")).unwrap();
+    let identity = engine_checkout(root);
     let manifest_path = root.join("editor-package-build.json");
     std::fs::write(&manifest_path, b"{}").unwrap();
     let bundle_dir = root.join("target/dev-bundle/acacia-fedora");
@@ -492,7 +493,7 @@ fn linux_bundle_stages_no_editor_dispatcher_binary() {
     stage_linux_acacia_bundle(
         &bundle_dir,
         AcaciaBundleStage {
-            identity: &acacia_engine_identity::compiled(),
+            identity: &identity,
             root,
             launcher_bin: &launcher_bin,
             editor_bin: &editor_bin,
@@ -608,7 +609,7 @@ fn full_profile_macos_bundle_always_stages_the_full_cli() {
     std::fs::write(&play_child_bin, b"PLAY-CHILD").unwrap();
     std::fs::write(&cli_bin, b"CLI").unwrap();
     std::fs::write(&import_worker_bin, b"IMPORT-WORKER").unwrap();
-    std::fs::create_dir_all(root.join("samples")).unwrap();
+    let identity = engine_checkout(root);
     let manifest_path = root.join("editor-package-build.json");
     std::fs::write(&manifest_path, b"{}").unwrap();
     let app_dir = macos_app_dir(root);
@@ -616,7 +617,7 @@ fn full_profile_macos_bundle_always_stages_the_full_cli() {
     stage_macos_acacia_bundle(
         &app_dir,
         AcaciaBundleStage {
-            identity: &acacia_engine_identity::compiled(),
+            identity: &identity,
             root,
             launcher_bin: &launcher_bin,
             editor_bin: &editor_bin,
@@ -663,7 +664,7 @@ fn full_profile_linux_bundle_always_stages_the_full_cli() {
     std::fs::write(&play_child_bin, b"PLAY-CHILD").unwrap();
     std::fs::write(&cli_bin, b"CLI").unwrap();
     std::fs::write(&import_worker_bin, b"IMPORT-WORKER").unwrap();
-    std::fs::create_dir_all(root.join("samples")).unwrap();
+    let identity = engine_checkout(root);
     let manifest_path = root.join("editor-package-build.json");
     std::fs::write(&manifest_path, b"{}").unwrap();
     let bundle_dir = root.join("target/dev-bundle/acacia-fedora");
@@ -671,7 +672,7 @@ fn full_profile_linux_bundle_always_stages_the_full_cli() {
     stage_linux_acacia_bundle(
         &bundle_dir,
         AcaciaBundleStage {
-            identity: &acacia_engine_identity::compiled(),
+            identity: &identity,
             root,
             launcher_bin: &launcher_bin,
             editor_bin: &editor_bin,

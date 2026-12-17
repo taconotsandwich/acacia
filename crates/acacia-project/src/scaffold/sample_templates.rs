@@ -266,7 +266,7 @@ fn validate_sample_directories(root: &Path, canonical_ids: &HashSet<&str>) -> Re
 /// An install reads the samples it ships; cargo output reads the workspace's.
 fn sample_root() -> PathBuf {
     if let Some(bundle) = InstallLayout::current().as_ref().and_then(InstallLayout::bundle) {
-        return bundle.resources_dir().join("samples");
+        return bundle.engine_source_dir().join("samples");
     }
     let manifest_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
     let workspace_root = manifest_dir

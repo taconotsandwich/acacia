@@ -4,6 +4,7 @@ use acacia_build::BuildError;
 use acacia_dev_support::{ParseArgsError, ToolRequirementError, WorkspaceRootError};
 use acacia_engine_identity::capture::CaptureError;
 use acacia_engine_packages::{EditorBuildPlanError, EditorBuildProfileError, EnginePackageError};
+use acacia_project::native_plugins::engine_snapshot::EngineSnapshotError;
 use acacia_scripting_build::{DotnetOutputError, DotnetSdkError};
 
 use crate::install_error::InstallError;
@@ -31,6 +32,7 @@ pub enum BundleError {
     WorkspaceRoot(WorkspaceRootError),
     Platform(HostPlatformError),
     EngineIdentity(CaptureError),
+    EngineSnapshot(EngineSnapshotError),
     ToolRequirement(ToolRequirementError),
     BuildPlan(EditorBuildPlanError),
     BuildProfile(EditorBuildProfileError),
@@ -97,9 +99,6 @@ pub enum BundleError {
         kind: &'static str,
         path: PathBuf,
     },
-    MissingSamplesDir {
-        path: PathBuf,
-    },
     MissingStagedBundle {
         kind: &'static str,
         path: PathBuf,
@@ -146,6 +145,7 @@ impl fmt::Display for BundleError {
             Self::WorkspaceRoot(error) => error.fmt(f),
             Self::Platform(error) => error.fmt(f),
             Self::EngineIdentity(error) => error.fmt(f),
+            Self::EngineSnapshot(error) => error.fmt(f),
             Self::ToolRequirement(error) => error.fmt(f),
             Self::BuildPlan(error) => error.fmt(f),
             Self::BuildProfile(error) => error.fmt(f),
@@ -192,7 +192,6 @@ impl fmt::Display for BundleError {
                 write!(f, "missing authored application asset: {}", path.display())
             }
             Self::MissingBinary { kind, path } => write!(f, "missing {kind} binary: {}", path.display()),
-            Self::MissingSamplesDir { path } => write!(f, "missing samples directory: {}", path.display()),
             Self::MissingStagedBundle { kind, path } => write!(f, "missing {kind}: {}", path.display()),
             Self::MissingAppName { path } => write!(f, "missing .app name: {}", path.display()),
             Self::MissingHeadedAppFeatures => f.write_str(
@@ -225,6 +224,7 @@ impl std::error::Error for BundleError {
             Self::WorkspaceRoot(error) => Some(error),
             Self::Platform(error) => Some(error),
             Self::EngineIdentity(error) => Some(error),
+            Self::EngineSnapshot(error) => Some(error),
             Self::ToolRequirement(error) => Some(error),
             Self::BuildPlan(error) => Some(error),
             Self::BuildProfile(error) => Some(error),
@@ -255,7 +255,6 @@ impl std::error::Error for BundleError {
             | Self::DesktopHostRequired
             | Self::MissingApplicationAsset { .. }
             | Self::MissingBinary { .. }
-            | Self::MissingSamplesDir { .. }
             | Self::MissingStagedBundle { .. }
             | Self::MissingAppName { .. }
             | Self::MissingHeadedAppFeatures
@@ -288,6 +287,12 @@ impl From<HostPlatformError> for BundleError {
 impl From<CaptureError> for BundleError {
     fn from(error: CaptureError) -> Self {
         Self::EngineIdentity(error)
+    }
+}
+
+impl From<EngineSnapshotError> for BundleError {
+    fn from(error: EngineSnapshotError) -> Self {
+        Self::EngineSnapshot(error)
     }
 }
 

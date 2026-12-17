@@ -2,6 +2,7 @@
 use acacia_paths::install::{INSTALL_IDENTITY_FILE, InstallLayout};
 
 use super::*;
+use crate::dev_bundle::stage::checkout::engine_checkout;
 
 #[cfg(unix)]
 fn assert_plist_string(plist: &str, key: &str, value: &str) {
@@ -26,7 +27,7 @@ fn macos_bundle_stages_nested_editor_helper_app_with_distinct_identity() {
     std::fs::write(&play_child_bin, b"PLAY-CHILD").unwrap();
     std::fs::write(&cli_bin, b"CLI").unwrap();
     std::fs::write(&import_worker_bin, b"IMPORT-WORKER").unwrap();
-    std::fs::create_dir_all(root.join("samples")).unwrap();
+    let identity = engine_checkout(root);
     let manifest_path = root.join("editor-package-build.json");
     std::fs::write(&manifest_path, b"{}").unwrap();
     let app_dir = super::super::macos_app_dir(root);
@@ -34,7 +35,7 @@ fn macos_bundle_stages_nested_editor_helper_app_with_distinct_identity() {
     stage_macos_acacia_bundle(
         &app_dir,
         AcaciaBundleStage {
-            identity: &acacia_engine_identity::compiled(),
+            identity: &identity,
             root,
             launcher_bin: &launcher_bin,
             editor_bin: &editor_bin,
@@ -55,7 +56,7 @@ fn macos_bundle_stages_nested_editor_helper_app_with_distinct_identity() {
 
     assert_eq!(
         capture::read(&app_dir.join("Contents/Resources").join(ENGINE_IDENTITY_FILE)).unwrap(),
-        acacia_engine_identity::compiled()
+        identity
     );
     let helper_app = macos_editor_helper_app_path(&app_dir);
     assert_eq!(helper_app, app_dir.join("Contents/Library/Helpers/Acacia Editor.app"));
@@ -155,7 +156,7 @@ fn authored_applications_keep_distinct_payloads_after_build_outputs_are_removed(
         let tools = root.join("tool");
         std::fs::write(&editor_bin, b"AUTHORED-EDITOR").unwrap();
         std::fs::write(&tools, b"TOOL").unwrap();
-        std::fs::create_dir(root.join("samples")).unwrap();
+        let identity = engine_checkout(root);
         let manifest = root.join("editor-package-build.json");
         std::fs::write(&manifest, b"{}").unwrap();
         let source = crate::dev_bundle::project::fixture_payload(root);
@@ -163,7 +164,7 @@ fn authored_applications_keep_distinct_payloads_after_build_outputs_are_removed(
         std::fs::write(launcher_source.join("data/worlds/main.bin"), b"LAUNCHER-WORLD").unwrap();
         let bundle = root.join("bundle");
         let stage = AcaciaBundleStage {
-            identity: &acacia_engine_identity::compiled(),
+            identity: &identity,
             root,
             launcher_bin: &tools,
             editor_bin: &editor_bin,
@@ -221,7 +222,7 @@ fn headless_profile_bundle_stages_the_cli_and_no_editor_artifacts() {
     let import_worker_bin = bin_dir.join("acacia-import-worker");
     std::fs::write(&cli_bin, b"CLI").unwrap();
     std::fs::write(&import_worker_bin, b"IMPORT-WORKER").unwrap();
-    std::fs::create_dir_all(root.join("samples")).unwrap();
+    let identity = engine_checkout(root);
     let bundle_dir = root.join("target/dev-bundle/acacia-fedora");
     let stale_bin = bundle_dir.join("bin");
     let stale_resources = bundle_dir.join("resources");
@@ -243,7 +244,7 @@ fn headless_profile_bundle_stages_the_cli_and_no_editor_artifacts() {
             defines: "",
         },
         &[BundleArtifact::Cli],
-        &acacia_engine_identity::compiled(),
+        &identity,
     )
     .unwrap();
 
@@ -282,11 +283,10 @@ fn staged_bundles_are_found_again_from_every_tool() {
     let root = temp.path();
     let tool = root.join("tool");
     std::fs::write(&tool, b"TOOL").unwrap();
-    std::fs::create_dir(root.join("samples")).unwrap();
+    let identity = engine_checkout(root);
     let manifest = root.join("editor-package-build.json");
     std::fs::write(&manifest, b"{}").unwrap();
     let payload = crate::dev_bundle::project::fixture_payload(root);
-    let identity = acacia_engine_identity::compiled();
     let stage = AcaciaBundleStage {
         identity: &identity,
         root,
@@ -338,4 +338,112 @@ fn staged_bundles_are_found_again_from_every_tool() {
             );
         }
     }
+}
+
+fn stage_cli(root: &Path, identity: &acacia_engine_identity::EngineBuildIdentity) -> Result<PathBuf, BundleError> {
+    let tool = root.join("tool");
+    std::fs::write(&tool, b"TOOL").unwrap();
+    let bundle_dir = root.join("target/dev-bundle/acacia-fedora");
+    stage_cli_bundle(
+        root,
+        &bundle_dir,
+        &tool,
+        &tool,
+        ManagedBuild {
+            config: "Debug",
+            defines: "",
+        },
+        &[BundleArtifact::Cli],
+        identity,
+    )?;
+    Ok(bundle_dir)
+}
+
+#[test]
+fn the_engine_source_snapshot_is_stamped_with_the_captured_identity() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path();
+    let identity = engine_checkout(root);
+    let bundle_dir = stage_cli(root, &identity).unwrap();
+    let engine = Bundle::prefix(bundle_dir).engine_source_dir();
+    assert_eq!(capture::read(&engine.join(ENGINE_IDENTITY_FILE)).unwrap(), identity);
+    assert_eq!(
+        std::fs::read_to_string(engine.join("samples/sample-minimal/acacia.toml")).unwrap(),
+        "sample\n"
+    );
+    assert!(engine.join("vendor/acl/version.h").is_file());
+}
+
+#[test]
+fn a_source_that_is_not_the_captured_identity_fails_staging() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path();
+    let identity = engine_checkout(root);
+    let other = acacia_engine_identity::EngineBuildIdentity::new("0.1.0".into(), "2".repeat(40), false).unwrap();
+    assert_ne!(identity, other);
+    let error = stage_cli(root, &other).unwrap_err();
+    assert!(
+        matches!(error, BundleError::EngineIdentity(CaptureError::IdentityChanged { .. })),
+        "{error}"
+    );
+}
+
+#[test]
+fn a_checkout_without_vendor_fails_staging() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path();
+    let identity = engine_checkout(root);
+    std::fs::remove_dir_all(root.join("vendor")).unwrap();
+    let error = stage_cli(root, &identity).unwrap_err();
+    assert!(matches!(error, BundleError::EngineSnapshot(_)), "{error}");
+}
+
+#[test]
+fn the_engine_source_snapshot_resolves_with_cargo_metadata_locked() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path();
+    let identity = engine_checkout(root);
+    let bundle_dir = stage_cli(root, &identity).unwrap();
+    let engine = Bundle::prefix(bundle_dir).engine_source_dir();
+
+    let output = std::process::Command::new("cargo")
+        .current_dir(&engine)
+        .args([
+            "metadata",
+            "--locked",
+            "--offline",
+            "--no-deps",
+            "--format-version",
+            "1",
+        ])
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let metadata: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(
+        std::path::Path::new(metadata["workspace_root"].as_str().unwrap()),
+        engine.canonicalize().unwrap()
+    );
+    assert_eq!(metadata["packages"][0]["name"], "acacia-engine-identity");
+
+    let tracked = std::process::Command::new("git")
+        .current_dir(root)
+        .args(["ls-files", "-z"])
+        .output()
+        .unwrap();
+    let mut expected: Vec<String> = tracked
+        .stdout
+        .split(|byte| *byte == 0)
+        .filter(|path| !path.is_empty())
+        .map(|path| String::from_utf8(path.to_vec()).unwrap())
+        .collect();
+    expected.push("vendor/acl/version.h".into());
+    expected.push(ENGINE_IDENTITY_FILE.into());
+    expected.sort();
+    let staged: Vec<String> = acacia_project::native_plugins::engine_snapshot::inventory(&engine)
+        .unwrap()
+        .into_keys()
+        .map(|path| path.to_str().unwrap().to_owned())
+        .collect();
+    assert_eq!(staged, expected);
 }

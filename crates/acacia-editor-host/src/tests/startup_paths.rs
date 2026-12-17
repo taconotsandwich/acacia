@@ -53,7 +53,7 @@ fn an_installed_editor_opens_the_sample_its_bundle_ships() {
                 Some(&bundle.tool(Tool::Editor)),
                 Path::new(WORKSPACE_DEFAULT),
             ),
-            bundle.resources_dir().join("samples/sample-3d-minimal")
+            bundle.engine_source_dir().join("samples/sample-3d-minimal")
         );
     }
 }
@@ -68,7 +68,7 @@ fn a_renamed_editor_helper_opens_the_outer_bundle_sample() {
 
     assert_eq!(
         resolve_default_project_path_from_executable(Some(&helper), Path::new(WORKSPACE_DEFAULT)),
-        bundle.resources_dir().join("samples/sample-3d-minimal")
+        bundle.engine_source_dir().join("samples/sample-3d-minimal")
     );
 }
 
@@ -88,7 +88,7 @@ fn packaged_default_follows_an_install_profile_symlink() {
     let bundle = Bundle::prefix(temp.path().join("share/acacia").canonicalize().unwrap());
     assert_eq!(
         resolve_default_project_path_from_executable(Some(&convenience_executable), Path::new(WORKSPACE_DEFAULT),),
-        bundle.resources_dir().join("samples/sample-3d-minimal")
+        bundle.engine_source_dir().join("samples/sample-3d-minimal")
     );
 }
 
