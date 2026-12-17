@@ -136,7 +136,7 @@ namespace Acacia.Analyzers
             ISymbol csMember,
             INamedTypeSymbol csType,
             RustApiCatalog.RustTypeInfo rustType,
-            HashSet<string> matchedRustMembers
+            HashSet<RustApiCatalog.RustMember> matchedRustMembers
         )
         {
             bool matched = false;
@@ -156,7 +156,7 @@ namespace Acacia.Analyzers
                         && string.Equals(rm.Normalized, normalized, StringComparison.Ordinal)
                     )
                     {
-                        matchedRustMembers.Add(rm.Name);
+                        matchedRustMembers.Add(rm);
                         matched = true;
                     }
                 }

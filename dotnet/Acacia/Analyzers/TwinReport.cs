@@ -136,7 +136,7 @@ namespace Acacia.Analyzers
                 List<(int Cs, int Rust)> pairs = NameMismatchPairer.Pair(
                     csItems.Select(item => (item.PairName, item.Label)).ToList(),
                     rustItems.Select(item => (item.PairName, item.Label)).ToList(),
-                    requireTwoSharedWords: scope == TypeScope || scope == AttributeScope
+                    typeScope: scope == TypeScope || scope == AttributeScope
                 );
 
                 var pairedCs = new HashSet<int>();

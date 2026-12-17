@@ -16,7 +16,7 @@ namespace Acacia.Analyzers
             List<RustApiCatalog.RustMember>? moduleFreeItems,
             bool isDataEnumStruct,
             bool isDataEnumAbstractRecord,
-            HashSet<string> matchedRustMembers,
+            HashSet<RustApiCatalog.RustMember> matchedRustMembers,
             HashSet<string> matchedRustVariants,
             HashSet<RustApiCatalog.RustMember> matchedFreeItems,
             Dictionary<RustApiCatalog.RustMember, string>? matchedFreeItemTwins
@@ -32,7 +32,7 @@ namespace Acacia.Analyzers
                     {
                         if (rm.Kind == "method" && BitflagsMethods.Contains(rm.Name))
                         {
-                            matchedRustMembers.Add(rm.Name);
+                            matchedRustMembers.Add(rm);
                         }
                     }
                 }
@@ -42,7 +42,7 @@ namespace Acacia.Analyzers
                     {
                         if (rm.Kind == "method" && EnumNameMethods.Contains(rm.Name))
                         {
-                            matchedRustMembers.Add(rm.Name);
+                            matchedRustMembers.Add(rm);
                         }
                     }
                 }
@@ -73,7 +73,7 @@ namespace Acacia.Analyzers
                     }
                     else if (rustFlag != null)
                     {
-                        matchedRustMembers.Add(rustFlag.Name);
+                        matchedRustMembers.Add(rustFlag);
                     }
                     else
                     {
@@ -266,7 +266,7 @@ namespace Acacia.Analyzers
                         )
                     )
                     {
-                        matchedRustMembers.Add(rm.Name);
+                        matchedRustMembers.Add(rm);
                         matchedAnyNew = true;
                     }
                 }
@@ -341,7 +341,7 @@ namespace Acacia.Analyzers
                         );
                         if (conflict != null)
                         {
-                            matchedRustMembers.Add(conflict.Name);
+                            matchedRustMembers.Add(conflict);
                             report.RustMissing(
                                 membersScope,
                                 conflict.Kind,
@@ -506,7 +506,7 @@ namespace Acacia.Analyzers
             string methodName,
             List<IMethodSymbol> family,
             List<RustApiCatalog.RustMember> rustMembers,
-            HashSet<string> matchedRustMembers
+            HashSet<RustApiCatalog.RustMember> matchedRustMembers
         )
         {
             string snake = NameConventions.ToSnakeCase(methodName);
@@ -520,9 +520,14 @@ namespace Acacia.Analyzers
             bool matched = false;
             foreach (RustApiCatalog.RustMember rm in rustMembers)
             {
+                if (!family.Any(method => rm.AgreesWith(method.IsStatic, method.ContainingType.IsStatic)))
+                {
+                    continue;
+                }
+
                 if (rm.Matches(keys) || (isOverloadFamily && rm.Name.StartsWith(snake + "_", StringComparison.Ordinal)))
                 {
-                    matchedRustMembers.Add(rm.Name);
+                    matchedRustMembers.Add(rm);
                     matched = true;
                 }
                 else if (
@@ -535,7 +540,7 @@ namespace Acacia.Analyzers
                     )
                 )
                 {
-                    matchedRustMembers.Add(rm.Name);
+                    matchedRustMembers.Add(rm);
                     matched = true;
                 }
             }
@@ -694,7 +699,7 @@ namespace Acacia.Analyzers
         private static bool MatchPropertyToRust(
             IPropertySymbol prop,
             RustApiCatalog.RustTypeInfo rustType,
-            HashSet<string> matchedRustMembers
+            HashSet<RustApiCatalog.RustMember> matchedRustMembers
         )
         {
             HashSet<string> keys = PropertyKeys(prop);
@@ -702,9 +707,12 @@ namespace Acacia.Analyzers
             bool matched = false;
             foreach (RustApiCatalog.RustMember rm in rustType.Members)
             {
-                if (rm.Matches(keys, fieldOrProperty: true))
+                if (
+                    rm.AgreesWith(prop.IsStatic, prop.ContainingType.IsStatic)
+                    && rm.Matches(keys, fieldOrProperty: true)
+                )
                 {
-                    matchedRustMembers.Add(rm.Name);
+                    matchedRustMembers.Add(rm);
                     matched = true;
                 }
             }
@@ -715,16 +723,19 @@ namespace Acacia.Analyzers
         private static bool MatchFieldOrConstToRust(
             ISymbol member,
             RustApiCatalog.RustTypeInfo rustType,
-            HashSet<string> matchedRustMembers
+            HashSet<RustApiCatalog.RustMember> matchedRustMembers
         )
         {
             HashSet<string> keys = CsKeys(member.Name);
             bool matched = false;
             foreach (RustApiCatalog.RustMember rm in rustType.Members)
             {
-                if (rm.Matches(keys, fieldOrProperty: member is IFieldSymbol))
+                if (
+                    rm.AgreesWith(member.IsStatic, member.ContainingType.IsStatic)
+                    && rm.Matches(keys, fieldOrProperty: member is IFieldSymbol)
+                )
                 {
-                    matchedRustMembers.Add(rm.Name);
+                    matchedRustMembers.Add(rm);
                     matched = true;
                 }
             }
