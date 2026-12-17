@@ -1,10 +1,28 @@
 use std::collections::BTreeSet;
 
-fn manifest() -> toml::Table {
-    toml::from_str(include_str!("../../../Cargo.toml")).expect("CLI manifest should parse")
+/// The `acacia-cli` package as cargo resolves its manifest.
+fn manifest() -> serde_json::Value {
+    let output = std::process::Command::new(env!("CARGO"))
+        .args(["metadata", "--no-deps", "--format-version", "1", "--manifest-path"])
+        .arg(concat!(env!("CARGO_MANIFEST_DIR"), "/Cargo.toml"))
+        .output()
+        .expect("run cargo metadata");
+    assert!(
+        output.status.success(),
+        "cargo metadata failed: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let metadata: serde_json::Value = serde_json::from_slice(&output.stdout).expect("cargo metadata is JSON");
+    metadata["packages"]
+        .as_array()
+        .expect("metadata lists packages")
+        .iter()
+        .find(|package| package["name"] == "acacia-cli")
+        .expect("metadata lists acacia-cli")
+        .clone()
 }
 
-fn feature_members(manifest: &toml::Table, feature: &str) -> BTreeSet<String> {
+fn feature_members(manifest: &serde_json::Value, feature: &str) -> BTreeSet<String> {
     manifest["features"][feature]
         .as_array()
         .unwrap_or_else(|| panic!("feature '{feature}' should be an array"))
@@ -21,7 +39,7 @@ fn feature_members(manifest: &toml::Table, feature: &str) -> BTreeSet<String> {
 /// A feature's command families: its members other than the engine package
 /// features `just packages sync` generates, which each forward the package to
 /// the build tool's feature of the same name.
-fn command_families(manifest: &toml::Table, feature: &str) -> BTreeSet<String> {
+fn command_families(manifest: &serde_json::Value, feature: &str) -> BTreeSet<String> {
     feature_members(manifest, feature)
         .into_iter()
         .filter(|member| !feature_members(manifest, member).contains(&format!("acacia-build?/{member}")))
@@ -37,11 +55,15 @@ fn build_validation_is_owned_by_build_crate() {
         BTreeSet::from(["dep:acacia-build".to_string()]),
         "CLI build feature should depend on the build crate only",
     );
-    let dependencies = manifest["dependencies"]
-        .as_table()
-        .expect("CLI dependencies should be a table");
+    let normal_dependencies = manifest["dependencies"]
+        .as_array()
+        .expect("CLI dependencies should be a list")
+        .iter()
+        .filter(|dependency| dependency["kind"].is_null())
+        .map(|dependency| dependency["name"].as_str().expect("dependency name"))
+        .collect::<BTreeSet<_>>();
     assert!(
-        !dependencies.contains_key("acacia-core") && !dependencies.contains_key("acacia-loader"),
+        !normal_dependencies.contains("acacia-core") && !normal_dependencies.contains("acacia-loader"),
         "CLI must not own build validation dependencies directly"
     );
 }

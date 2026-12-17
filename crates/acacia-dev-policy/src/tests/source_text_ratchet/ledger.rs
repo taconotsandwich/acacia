@@ -7,18 +7,6 @@ pub(super) const LEGACY_SOURCE_TEXT_TESTS: &[(&str, &str)] = &[
         "tests::ffi::header_names_every_exported_symbol",
     ),
     (
-        "crates/acacia-cli/src/tests/lib/mod.rs",
-        "tests::build_validation_is_owned_by_build_crate",
-    ),
-    (
-        "crates/acacia-cli/src/tests/lib/mod.rs",
-        "tests::default_features_expose_project_commands",
-    ),
-    (
-        "crates/acacia-cli/src/tests/lib/mod.rs",
-        "tests::full_feature_exposes_every_optional_command_family",
-    ),
-    (
         "crates/acacia-editor/src/tests/project/assets_a.rs",
         "project::tests::player_build_spawns_the_resolved_cli_not_the_running_exe",
     ),
