@@ -88,14 +88,6 @@ impl Animator3D {
         self.touch_playback();
     }
 
-    /// Record a request that could not apply, such as one whose asset went away
-    /// while it was queued.
-    pub(crate) fn reject_playback(&mut self, handle: PlaybackHandle, owner: PlaybackOwner) {
-        if self.playbacks.begin(handle, owner) {
-            self.playbacks.finish(handle, PlaybackResult::Rejected);
-        }
-    }
-
     /// The result and remaining pose contribution of a playback.
     /// Every playback this animator remembers.
     #[doc(hidden)]

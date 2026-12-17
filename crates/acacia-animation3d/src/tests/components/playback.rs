@@ -405,7 +405,7 @@ fn an_issued_handle_reads_active_until_its_request_applies() {
     );
 
     let refused = animator.issue_playback();
-    animator.reject_playback(refused, PlaybackOwner::NONE);
+    animator.play_montage_as(refused, &montage, ID, MontagePlayOptions::new(SlotReplacement::Reject));
     assert_eq!(animator.playback_status(refused).result, PlaybackResult::Rejected);
 }
 

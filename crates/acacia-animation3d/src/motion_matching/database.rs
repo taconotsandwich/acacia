@@ -89,11 +89,6 @@ impl MotionDatabase {
         self.features.get(start..start.checked_add(dimension)?)
     }
 
-    /// Get the tag mask bit for a named tag. Returns None if not found.
-    pub(crate) fn tag_bit(&self, name: &str) -> Option<u32> {
-        self.tag_names.iter().position(|n| n == name).map(|i| i as u32)
-    }
-
     fn decode(bytes: &[u8]) -> Result<Self, AssetError> {
         let stale = |detail: String| {
             AssetError::Deserialize(format!(

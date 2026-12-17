@@ -46,19 +46,6 @@ fn test_empty_database() {
 }
 
 #[test]
-fn test_tag_bit_lookup() {
-    let mut db = MotionDatabase::new(schema(), 30.0);
-    db.tag_names.push("idle".to_string());
-    db.tag_names.push("walk".to_string());
-    db.tag_names.push("run".to_string());
-
-    assert_eq!(db.tag_bit("idle"), Some(0));
-    assert_eq!(db.tag_bit("walk"), Some(1));
-    assert_eq!(db.tag_bit("run"), Some(2));
-    assert_eq!(db.tag_bit("jump"), None);
-}
-
-#[test]
 fn baked_databases_round_trip_with_their_schema() {
     let db = one_frame();
     let decoded = MotionDatabase::decode(&crate::asset_codec::encode(&db).unwrap()).unwrap();
