@@ -245,7 +245,7 @@ fast-sprite-atlas-option-rejection:
 
 # build-tool tests with the sibling import fixture worker
 [private, group("fast")]
-[metadata("id=fast.build-tests", "timeout=1200", "host=dev-only-host", "kind=libtest", "needs=node", "packages=every")]
+[metadata("id=fast.build-tests", "timeout=1200", "host=dev-only-host", "resource=dotnet-output", "kind=libtest", "needs=node", "packages=every")]
 fast-build-tests: import-build-libtest-worker
     cargo test -p acacia-build --locked --no-fail-fast
 
