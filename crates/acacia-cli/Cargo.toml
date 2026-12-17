@@ -21,6 +21,7 @@ acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
 acacia-build = { path = "../acacia-build", default-features = false, optional = true }
 acacia-project = { path = "../acacia-project" }
 acacia-process-supervisor = { path = "../acacia-process-supervisor", features = ["trace"] }
+acacia-scripting-build = { path = "../acacia-scripting-build" }
 tracing.workspace = true
 acacia-import-cli = { path = "../acacia-import-cli", default-features = false, optional = true }
 acacia-lightbake = { path = "../acacia-lightbake", features = ["scene"], optional = true }
@@ -47,7 +48,6 @@ acacia-binary = { path = "../acacia-binary" }
 acacia-browser-test-support = { path = "../acacia-browser-test-support" }
 acacia-core = { path = "../acacia-core" }
 acacia-file-lock = { path = "../acacia-file-lock" }
-acacia-scripting-build = { path = "../acacia-scripting-build" }
 base64.workspace = true
 glam.workspace = true
 serde_json.workspace = true

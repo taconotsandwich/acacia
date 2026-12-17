@@ -42,9 +42,11 @@ pub fn cmd_doctor(project: Option<&Path>, json: bool) -> Result<(), CliError> {
             duration_ms: project_started.elapsed().as_secs_f64() * 1000.0,
         });
     }
-    for (program, required) in [("cargo", true), ("rustc", true), ("dotnet", managed), ("git", false)] {
+    for (program, required) in [("cargo", true), ("rustc", true)] {
         checks.push(probe(program, required, project.unwrap_or(&current)));
     }
+    checks.push(pinned_dotnet(managed));
+    checks.push(probe("git", false, project.unwrap_or(&current)));
     let ready = checks.iter().all(|check| !check.required || check.available);
     let duration_ms = started.elapsed().as_secs_f64() * 1000.0;
     if json {
@@ -71,6 +73,27 @@ pub fn cmd_doctor(project: Option<&Path>, json: bool) -> Result<(), CliError> {
         Ok(())
     } else {
         Err(CliError::DoctorChecksFailed)
+    }
+}
+
+fn pinned_dotnet(required: bool) -> Diagnostic {
+    let _span = tracing::info_span!(target: "acacia::cli", "doctor_pinned_dotnet").entered();
+    let started = Instant::now();
+    let version = acacia_scripting_build::pinned_dotnet_version();
+    let (available, detail) = match acacia_scripting_build::find_pinned_dotnet_sdk() {
+        Ok(Some(root)) => (true, format!("pinned {version}: provisioned at {}", root.display())),
+        Ok(None) => (
+            true,
+            format!("pinned {version}: not provisioned; the first managed build downloads it"),
+        ),
+        Err(error) => (false, format!("pinned {version}: {error}")),
+    };
+    Diagnostic {
+        name: "dotnet".into(),
+        required,
+        available,
+        detail,
+        duration_ms: started.elapsed().as_secs_f64() * 1000.0,
     }
 }
 
