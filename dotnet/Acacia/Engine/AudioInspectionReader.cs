@@ -74,7 +74,7 @@ internal static class AudioInspectionReader
     internal static AudioBankAssetInspection BankAsset(JsonElement value) =>
         new(
             value.GetProperty("bank").GetUInt64(),
-            AssetId.From(value.GetProperty("id").GetGuid()),
+            AssetId.FromUuid(value.GetProperty("id").GetGuid()),
             Text(value, "name"),
             Text(value, "kind") switch
             {

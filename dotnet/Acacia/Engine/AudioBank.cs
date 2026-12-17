@@ -123,7 +123,7 @@ public readonly record struct AudioBank(ulong Value)
             );
         try
         {
-            var id = AssetId.From(UuidConvert.FromBigEndian(new ReadOnlySpan<byte>(bytes, 16)));
+            var id = AssetId.FromUuid(UuidConvert.FromBigEndian(new ReadOnlySpan<byte>(bytes, 16)));
             Asset value = kind switch
             {
                 AudioBankAssetKind.Clip => new AudioClipAsset(id, handle),

@@ -150,7 +150,7 @@ public sealed class AssetGroupHandle : IDisposable
                     NativeErrors.Describe($"Asset group error id read failed at {i}", status)
                 );
 
-            var id = AssetId.From(UuidConvert.FromBigEndian(new ReadOnlySpan<byte>(idBytes, 16)));
+            var id = AssetId.FromUuid(UuidConvert.FromBigEndian(new ReadOnlySpan<byte>(idBytes, 16)));
             errors.Add(new AssetLoadError(id, GetErrorMessage(i)));
         }
 

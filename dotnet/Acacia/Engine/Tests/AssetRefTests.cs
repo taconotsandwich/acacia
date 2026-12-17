@@ -22,7 +22,7 @@ public class AssetRefTests
     {
         Assert.False(AssetId.TryParse("", out var id));
         Assert.True(id.IsEmpty);
-        Assert.Throws<ArgumentException>(() => AssetId.From(Guid.Empty));
+        Assert.Throws<ArgumentException>(() => AssetId.FromUuid(Guid.Empty));
     }
 
     [Fact]

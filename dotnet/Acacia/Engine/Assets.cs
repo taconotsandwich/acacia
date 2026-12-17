@@ -481,7 +481,7 @@ public static partial class Assets
                     NativeErrors.Describe($"Asset catalog ID lookup failed for '{id}'", status)
                 );
             ids[i] = RequireAssetId(
-                AssetId.From(UuidConvert.FromBigEndian(new ReadOnlySpan<byte>(outBytes, 16))),
+                AssetId.FromUuid(UuidConvert.FromBigEndian(new ReadOnlySpan<byte>(outBytes, 16))),
                 $"asset[{i}]"
             );
         }
@@ -706,7 +706,7 @@ public static partial class Assets
                 );
         }
         AssetId id = RequireAssetId(
-            AssetId.From(UuidConvert.FromBigEndian(new ReadOnlySpan<byte>(idBytes, 16))),
+            AssetId.FromUuid(UuidConvert.FromBigEndian(new ReadOnlySpan<byte>(idBytes, 16))),
             nameof(key)
         );
         string actualType = GetCatalogType(id)

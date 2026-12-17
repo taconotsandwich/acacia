@@ -24,7 +24,7 @@ public sealed partial class Terrain2D : Component2D
             byte* bytes = stackalloc byte[16];
             ShapeOutline.Check(NativeMethods.acacia_terrain2d_get_profile(Entity.Inner, (nint)bytes));
             Guid id = UuidConvert.FromBigEndian(new ReadOnlySpan<byte>(bytes, 16));
-            return id == Guid.Empty ? null : new ShapeProfileAsset { Id = AssetId.From(id) };
+            return id == Guid.Empty ? null : new ShapeProfileAsset { Id = AssetId.FromUuid(id) };
         }
         set
         {

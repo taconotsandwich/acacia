@@ -84,7 +84,7 @@ public sealed partial class AudioSourceGraphDefinition
             );
         try
         {
-            var id = AssetId.From(UuidConvert.FromBigEndian(new ReadOnlySpan<byte>(idBytes, 16)));
+            var id = AssetId.FromUuid(UuidConvert.FromBigEndian(new ReadOnlySpan<byte>(idBytes, 16)));
             return new AssetHandle<AudioSourceGraphDefinitionAsset>(
                 AssetRef<AudioSourceGraphDefinitionAsset>.From(id),
                 handle,

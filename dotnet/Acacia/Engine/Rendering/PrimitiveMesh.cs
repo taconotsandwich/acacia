@@ -43,7 +43,7 @@ public static class PrimitiveMesh
         EnumGuards.ThrowIfUndefined(kind, nameof(kind));
         ValidateParameters(kind, param0, param1);
 
-        var id = AssetId.From(Guid.NewGuid());
+        var id = AssetId.FromUuid(Guid.NewGuid());
         byte* idBytes = stackalloc byte[16];
         UuidConvert.ToBigEndian(id.Value, new Span<byte>(idBytes, 16));
 

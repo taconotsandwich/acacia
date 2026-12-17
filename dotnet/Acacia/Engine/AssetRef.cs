@@ -12,7 +12,7 @@ public readonly record struct AssetRef<T>(AssetId Id) : IAssetRef
 
     public static AssetRef<T> From(AssetId id) => new(id);
 
-    public static AssetRef<T> From(Guid id) => new(AssetId.From(id));
+    public static AssetRef<T> From(Guid id) => new(AssetId.FromUuid(id));
 
     public static AssetRef<T> Parse(string value) => new(AssetId.Parse(value));
 
