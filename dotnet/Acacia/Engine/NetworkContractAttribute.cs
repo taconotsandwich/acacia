@@ -5,6 +5,7 @@
 namespace Acacia.Engine;
 
 [AttributeUsage(AttributeTargets.Class, AllowMultiple = false, Inherited = false)]
+[NoRustTwin("Rust spells this as the network_contract argument of the script attribute.")]
 public sealed class NetworkContractAttribute(string name) : Attribute
 {
     public string Name { get; } = name;

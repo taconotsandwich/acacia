@@ -14,6 +14,7 @@ namespace Acacia.Engine.Behavior;
 /// <see cref="AssetRef{T}"/>, or typed identifier (a <c>readonly record struct</c> over one <c>uint</c>).
 /// </remarks>
 [AttributeUsage(AttributeTargets.Class, AllowMultiple = false, Inherited = false)]
+[NoRustTwin("Rust declares no behavior task attribute.")]
 public sealed class BehaviorTaskTypeAttribute : Attribute
 {
     /// <summary>Initializes a new instance of the <see cref="BehaviorTaskTypeAttribute"/> class.</summary>

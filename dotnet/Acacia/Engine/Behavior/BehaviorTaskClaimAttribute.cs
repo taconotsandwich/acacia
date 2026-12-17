@@ -8,6 +8,7 @@ namespace Acacia.Engine.Behavior;
 /// warns when two direct children of one <c>Parallel</c> do that. Nothing reads this at run time.
 /// </summary>
 [AttributeUsage(AttributeTargets.Parameter, AllowMultiple = false, Inherited = false)]
+[NoRustTwin("Rust declares no behavior task attribute.")]
 public sealed class BehaviorTaskClaimAttribute : Attribute
 {
     /// <summary>Initializes a new instance of the <see cref="BehaviorTaskClaimAttribute"/> class.</summary>

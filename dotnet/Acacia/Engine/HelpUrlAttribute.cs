@@ -7,6 +7,7 @@ namespace Acacia.Engine;
 /// whitespace; anything else is a compile error.
 /// </remarks>
 [AttributeUsage(AttributeTargets.Class, Inherited = false)]
+[NoRustTwin("Rust spells this as the help_url argument of the script attribute.")]
 public sealed class HelpUrlAttribute : Attribute
 {
     /// <summary>The documentation page, an absolute http(s) URL.</summary>

@@ -9,6 +9,7 @@ namespace Acacia.Engine.Timeline;
 /// class's full type name, and its clips are keyframed curves of the member's value type.
 /// </summary>
 [AttributeUsage(AttributeTargets.Class, AllowMultiple = false, Inherited = false)]
+[NoRustTwin("Rust declares no animation property attribute.")]
 public sealed class AnimationPropertyAttribute(Type componentType, string memberName) : Attribute
 {
     public Type ComponentType { get; } = componentType;

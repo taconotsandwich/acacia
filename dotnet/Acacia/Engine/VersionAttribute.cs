@@ -7,6 +7,7 @@ namespace Acacia.Engine;
 /// one reaches <see cref="IUpgradable.Upgrade"/> when the type implements it.
 /// </summary>
 [AttributeUsage(AttributeTargets.Class | AttributeTargets.Struct, AllowMultiple = false, Inherited = false)]
+[NoRustTwin("Rust declares no serialized version attribute for C# types.")]
 public sealed class VersionAttribute(int version) : Attribute
 {
     public int Version { get; } = version;

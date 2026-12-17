@@ -15,6 +15,7 @@ namespace Acacia.Engine;
 /// single, shared definition.
 /// </remarks>
 [AttributeUsage(AttributeTargets.Assembly, AllowMultiple = false, Inherited = false)]
+[NoRustTwin("The C# weaver and source generator read this marker; Rust has no weaver.")]
 public sealed class AcaciaWeavedAttribute : Attribute
 {
     /// <summary>Weaver format version stamped into the assembly at weave time.</summary>

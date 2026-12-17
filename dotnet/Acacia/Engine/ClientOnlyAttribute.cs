@@ -8,4 +8,5 @@ namespace Acacia.Engine;
 /// Class-level: this AcaciaScript runs only on clients.
 /// </summary>
 [AttributeUsage(AttributeTargets.Class, AllowMultiple = false, Inherited = false)]
+[NoRustTwin("Rust declares no client-only attribute.")]
 public sealed class ClientOnlyAttribute : Attribute { }

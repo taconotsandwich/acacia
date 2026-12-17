@@ -5,6 +5,7 @@ namespace Acacia.Engine;
 /// when placed on the hook method or its class. Lower values run first.
 /// </summary>
 [AttributeUsage(AttributeTargets.Class | AttributeTargets.Method)]
+[NoRustTwin("Rust spells this as the execution_order argument of the script attribute.")]
 public sealed class ExecutionOrderAttribute : Attribute
 {
     /// <summary>Execution priority value. Lower values run earlier.</summary>
