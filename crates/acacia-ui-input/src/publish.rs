@@ -137,7 +137,7 @@ fn submit_or_reset_form(
     if !controls::form::is_submit_button(view, button) {
         return false;
     }
-    let action = command_action_at(view, button).unwrap_or(UIActionId::ZERO);
+    let action = command_action_at(view, button).unwrap_or(UIActionId::NONE);
     push_form_submit(state, stream, canvas, window, modifiers, form, action);
     true
 }
@@ -201,7 +201,7 @@ fn push_synthetic_click(
     target: u32,
 ) {
     let facts = UIPointerFacts {
-        pointer: acacia_ui_api::UIPointerId::ZERO,
+        pointer: acacia_ui_api::UIPointerId::NONE,
         pointer_type: acacia_ui_api::UIPointerType::Mouse,
         button: UIPointerButton::None,
         buttons: acacia_ui_api::UIPointerButtons::EMPTY,

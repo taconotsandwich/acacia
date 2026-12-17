@@ -83,7 +83,7 @@ fn one_name_has_one_identifier_however_often_it_is_interned() {
 
     assert_eq!(first, again, "a name is interned once");
     assert_ne!(first, other, "two names are two states");
-    assert!(!first.is_zero(), "the zero identity names no state");
+    assert!(!first.is_none(), "the empty identity names no state");
     assert_eq!(custom_state_id("expanded"), Some(first));
     assert_eq!(custom_state_name(first).as_deref(), Some("expanded"));
 }
@@ -96,7 +96,7 @@ fn a_name_nothing_has_used_has_no_identifier_and_reading_one_does_not_make_it() 
         None,
         "asking twice still does not intern it"
     );
-    assert_eq!(custom_state_name(UIStateId::ZERO), None);
+    assert_eq!(custom_state_name(UIStateId::NONE), None);
     assert_eq!(
         custom_state_name(UIStateId::new(u32::MAX)),
         None,

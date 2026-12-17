@@ -227,7 +227,7 @@ fn semantic_actions_resolve_from_descendants() {
         Some(UIActionId::from_name("--play"))
     );
     assert_ne!(UIActionId::from_name("play"), UIActionId::from_name("load"));
-    assert!(UIActionId::from_name("").is_zero());
+    assert!(UIActionId::from_name("").is_none());
 
     let unprefixed = mounted(concat!(
         r#"<html><body><div command="show-modal"><span id="builtin"></span></div>"#,

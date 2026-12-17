@@ -704,7 +704,7 @@ pub(super) fn submit_or_cancel(
         UIActionPayloadData::Command(UIActionCommand {
             // The button may also stand for a named command, which is what a
             // consumer branches on when a dialog has more than one way out.
-            action: super::publish::command_action_at(state.view(), owner).unwrap_or(UIActionId::ZERO),
+            action: super::publish::command_action_at(state.view(), owner).unwrap_or(UIActionId::NONE),
             argument: UIOptionValue::none(),
         }),
     );

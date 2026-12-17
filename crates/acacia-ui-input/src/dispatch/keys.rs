@@ -218,7 +218,7 @@ pub(super) fn context_menu(
         })
         .unwrap_or_default();
     let facts = UIPointerFacts {
-        pointer: UIPointerId::ZERO,
+        pointer: UIPointerId::NONE,
         pointer_type: UIPointerType::Mouse,
         button: UIPointerButton::None,
         buttons: UIPointerButtons::EMPTY,

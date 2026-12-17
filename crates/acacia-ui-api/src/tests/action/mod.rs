@@ -321,10 +321,10 @@ fn a_listener_can_cancel_a_click_a_submit_a_reset_a_command_and_a_key() {
 
 #[test]
 fn an_action_id_is_stable_and_reserves_zero_for_no_action() {
-    assert_eq!(UIActionId::from_name(""), UIActionId::ZERO);
+    assert_eq!(UIActionId::from_name(""), UIActionId::NONE);
     assert_ne!(UIActionId::from_name("play"), UIActionId::from_name("load"));
     assert_eq!(UIActionId::from_name("play").value(), 0xc2cb_d863);
-    assert!(!UIActionId::from_name("play").is_zero());
+    assert!(!UIActionId::from_name("play").is_none());
 }
 
 #[test]

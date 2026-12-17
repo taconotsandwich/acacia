@@ -156,7 +156,7 @@ fn the_context_menu_key_asks_about_the_focused_element() {
     let facts = menu_facts(&world);
     assert_eq!(
         (facts.pointer, facts.button, facts.click_count),
-        (acacia_ui_api::UIPointerId::ZERO, UIPointerButton::None, 1)
+        (acacia_ui_api::UIPointerId::NONE, UIPointerButton::None, 1)
     );
     assert_eq!([facts.window_x, facts.window_y], [25.0, 10.0], "the middle of #a");
     settle(&mut world);

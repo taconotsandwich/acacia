@@ -331,5 +331,5 @@ fn an_identifier_keeps_its_declared_width() {
     assert_eq!(<UICommandId as AbiType>::ABI_SIZE, 8);
     assert_eq!(<crate::ids::UIPropertyId as AbiType>::ABI_SIZE, 4);
     round_trip(UICommandId::new(u64::MAX));
-    assert!(UICommandId::ZERO.is_zero());
+    assert!(UICommandId::NONE.is_none());
 }

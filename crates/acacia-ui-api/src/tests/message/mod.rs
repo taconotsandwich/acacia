@@ -266,8 +266,8 @@ fn an_empty_push_is_the_canonical_empty_reference_and_leaves_no_arena() {
     );
     let bytes = writer
         .finish(&UIActionBatch {
-            first_cursor: UIActionCursor::ZERO,
-            next_cursor: UIActionCursor::ZERO,
+            first_cursor: UIActionCursor::NONE,
+            next_cursor: UIActionCursor::NONE,
             error: UIOptionActionReadError::none(),
             events: UISliceRef::EMPTY,
         })

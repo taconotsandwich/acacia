@@ -65,7 +65,7 @@ fn enter_clicks_a_focused_link_and_space_does_not() {
     let facts = click_facts(&world);
     assert_eq!(
         (facts.pointer, facts.button, facts.click_count),
-        (acacia_ui_api::UIPointerId::ZERO, UIPointerButton::None, 0)
+        (acacia_ui_api::UIPointerId::NONE, UIPointerButton::None, 0)
     );
     assert_eq!([facts.window_x, facts.window_y], [0.0, 0.0]);
     hold_keys(&mut world, &[]);

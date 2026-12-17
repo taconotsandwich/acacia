@@ -230,7 +230,7 @@ fn a_rust_listener_fault_does_not_stop_the_next_bound_method() {
             UIEventId::Click.at(UIEventPhase::End),
             UIActionModifiers::EMPTY,
             UIActionPayload::new(UIActionPayloadData::Pointer(UIPointerFacts {
-                pointer: UIPointerId::ZERO,
+                pointer: UIPointerId::NONE,
                 pointer_type: UIPointerType::Mouse,
                 button: UIPointerButton::Primary,
                 buttons: UIPointerButtons::EMPTY,
@@ -357,7 +357,7 @@ fn push_click(app: &mut App, canvas_entity: Entity, element: acacia_ui_api::UIEl
         UIEventId::Click.at(UIEventPhase::End),
         UIActionModifiers::EMPTY,
         UIActionPayload::new(UIActionPayloadData::Pointer(UIPointerFacts {
-            pointer: UIPointerId::ZERO,
+            pointer: UIPointerId::NONE,
             pointer_type: UIPointerType::Mouse,
             button: UIPointerButton::Primary,
             buttons: UIPointerButtons::EMPTY,
