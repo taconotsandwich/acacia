@@ -8,7 +8,9 @@ mod scripts;
 mod seam;
 
 use std::path::Path;
+use std::time::Duration;
 
+use acacia_core::{PersistenceError, SaveTask};
 use acacia_ecs::World;
 use acacia_storage::{Options, SaveSystem};
 use tempfile::TempDir;
@@ -41,6 +43,19 @@ impl Store {
     /// The options store the world holds, for checking what a seam call left in it.
     pub fn options(&self) -> Options {
         (*self.world.resource::<Options>()).clone()
+    }
+
+    /// Wait until the store has finished every operation started so far,
+    /// then take `task`'s result. The time limit only stops an operation
+    /// that never finishes.
+    pub fn finish<T: Send + 'static>(&self, task: SaveTask<T>) -> Result<T, PersistenceError> {
+        self.save_system()
+            .flush(Duration::from_secs(10))
+            .expect("the store finishes its operations");
+        match task.try_take() {
+            Ok(result) => result,
+            Err(_) => panic!("a flushed operation has finished"),
+        }
     }
 
     /// Put `bytes` at the store key `key`, as another writer of the same store would.

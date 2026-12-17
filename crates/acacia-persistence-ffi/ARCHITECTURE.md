@@ -16,7 +16,7 @@ Package: `acacia-persistence`. Zone: runtime.
 | Module | Responsibility |
 |---|---|
 | `slots` | The blocking save slot exports |
-| `async_ops` | The async save exports: work on `rayon`, results in an `AsyncOpTable` keyed by handle |
+| `async_ops` | The async save exports: the store's `SaveTask` and then its result, in an `AsyncOpTable` keyed by handle |
 | `options` | `acacia_options_load`, `acacia_options_save`, `acacia_options_poll_changes` |
 | crate root (`src/lib.rs`) | `SaveSystem` and `Options` lookup, async cache, error mapping, output buffers, the export table, `register` |
 
@@ -30,22 +30,28 @@ Package: `acacia-persistence`. Zone: runtime.
 1. Every `#[unsafe(no_mangle)]` export is in the `domain_ffi_exports!`
    table in `src/lib.rs`.
 2. An async call clones the world's `SaveSystem` and caches the clone, so a
-   call outside world dispatch reaches the last store seen. A failed
-   start returns handle 0, with the error in the last-error buffer.
+   call outside world dispatch reaches the last store seen. The work runs
+   on that store's worker, so C# operations keep the order they started in
+   and keep their order against Rust's. With no store to reach, the call
+   returns handle 0 with the error in the last-error buffer; an operation
+   the store refuses, such as one on a slot out of range, returns a handle
+   whose take reports the error.
 3. Output buffers always get the length and get the bytes only when they
    all fit. `acacia_save_async_take` keeps a result its buffer is too
    small for; a complete copy or an error removes it.
-4. `PersistenceError::IO` maps to `InternalError`, every other storage
-   error to `InvalidArgument`; an empty slot or options type is
-   `ComponentNotFound`. Slot lists cross as JSON `SaveSlotInfo` records.
+4. `PersistenceError::IO`, `FlushTimedOut` and `WorkerPanicked` map to
+   `InternalError`, every other storage error to `InvalidArgument`; an
+   empty slot or options type is `ComponentNotFound`. Slot lists cross as
+   JSON `SaveSlotInfo` records.
 5. `register` installs `reset_administrative_state`, which drops every
-   async operation and the cached `SaveSystem`, as an administrative reset hook.
+   async operation and the cached `SaveSystem`, as an administrative reset
+   hook. An operation already started still runs on its store's worker.
 
 ## Dependencies
 
 - `acacia-storage`, `acacia-ffi-abi`, `acacia-scripting-core`,
-  `acacia-scripting-ffi`, `acacia-ecs`, `acacia-core`, `rayon`,
-  `serde_json`. Dependent: `acacia-runtime` (`acacia-persistence`).
+  `acacia-scripting-ffi`, `acacia-ecs`, `acacia-core`, `serde_json`.
+  Dependent: `acacia-runtime` (`acacia-persistence`).
 
 ## Testing
 

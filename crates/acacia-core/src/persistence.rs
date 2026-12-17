@@ -9,6 +9,8 @@ use core::fmt;
 
 use serde::{Deserialize, Serialize};
 
+use crate::__private::sync::Mutex;
+
 /// Why a persistence operation could not be carried out.
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum PersistenceError {
@@ -60,6 +62,15 @@ pub enum PersistenceError {
     /// Persistence protection is not supported on this platform.
     #[error("browser persistence protection is not supported")]
     ProtectionUnsupported,
+    /// A flush gave up before the store finished the operations started before it.
+    #[error("persistence flush timed out with {pending} operation(s) unfinished")]
+    FlushTimedOut {
+        /// The operations started before the flush that had not finished.
+        pending: usize,
+    },
+    /// The store's worker panicked while running the operation; the panic message.
+    #[error("persistence worker panicked: {0}")]
+    WorkerPanicked(String),
 }
 
 fn format_serialization_error<'a>(path: Option<&'a str>, message: &'a str) -> SerializationDisplay<'a> {
@@ -360,33 +371,21 @@ impl PersistenceTypeSchema {
 /// Backend driver behind a pollable [`SaveTask`].
 pub trait SaveTaskHandle<T>: Send {
     /// Whether the background operation has finished.
-    fn is_complete(&self) -> bool;
+    fn is_done(&self) -> bool;
     /// Take the finished result without blocking, or `None` while pending.
     fn try_take(&mut self) -> Option<Result<T, PersistenceError>>;
-    /// Block until the background operation finishes and return its result.
-    fn wait(self: Box<Self>) -> Result<T, PersistenceError>;
-    /// Discard the task and drop any pending result.
-    fn cancel(self: Box<Self>);
 }
 
 struct ReadyTaskHandle<T>(Option<Result<T, PersistenceError>>);
 
 impl<T: Send> SaveTaskHandle<T> for ReadyTaskHandle<T> {
-    fn is_complete(&self) -> bool {
+    fn is_done(&self) -> bool {
         true
     }
 
     fn try_take(&mut self) -> Option<Result<T, PersistenceError>> {
         self.0.take()
     }
-
-    fn wait(mut self: Box<Self>) -> Result<T, PersistenceError> {
-        self.0
-            .take()
-            .unwrap_or_else(|| Err(PersistenceError::InvalidData(String::from("save task already taken"))))
-    }
-
-    fn cancel(self: Box<Self>) {}
 }
 
 struct MappedTaskHandle<T, U, F> {
@@ -401,8 +400,8 @@ where
     U: Send + 'static,
     F: FnOnce(T) -> Result<U, PersistenceError> + Send + 'static,
 {
-    fn is_complete(&self) -> bool {
-        self.inner.is_complete()
+    fn is_done(&self) -> bool {
+        self.inner.is_done()
     }
 
     fn try_take(&mut self) -> Option<Result<U, PersistenceError>> {
@@ -410,64 +409,43 @@ where
         let map = self.map.take()?;
         Some(result.and_then(map))
     }
-
-    fn wait(mut self: Box<Self>) -> Result<U, PersistenceError> {
-        let result = self.inner.wait()?;
-        let map = self
-            .map
-            .take()
-            .ok_or_else(|| PersistenceError::InvalidData(String::from("save task already taken")))?;
-        map(result)
-    }
-
-    fn cancel(self: Box<Self>) {
-        self.inner.cancel();
-    }
 }
 
 /// Pollable handle to an asynchronous save operation, the Rust twin of C#'s
 /// `ValueTask<T>` returned by `SaveSystem.*Async`.
+///
+/// Polling never blocks. Dropping the task detaches it: the operation still
+/// runs. The task is `Sync` for any `Send` output, so a script, which must
+/// be `Sync`, can hold one.
 pub struct SaveTask<T> {
-    handle: Box<dyn SaveTaskHandle<T>>,
+    handle: Mutex<Box<dyn SaveTaskHandle<T>>>,
 }
 
 impl<T: Send + 'static> SaveTask<T> {
     /// Create a task that is already complete with `result`.
     pub fn ready(result: Result<T, PersistenceError>) -> Self {
-        Self {
-            handle: Box::new(ReadyTaskHandle(Some(result))),
-        }
+        Self::from_handle(ReadyTaskHandle(Some(result)))
     }
 
     /// Wrap a backend driver in a [`SaveTask`].
     pub fn from_handle(handle: impl SaveTaskHandle<T> + 'static) -> Self {
         Self {
-            handle: Box::new(handle),
+            handle: Mutex::new(Box::new(handle)),
         }
     }
 
-    /// Return `true` once the operation has completed.
-    pub fn is_complete(&self) -> bool {
-        self.handle.is_complete()
+    /// Return `true` once the operation has finished.
+    pub fn is_done(&self) -> bool {
+        self.handle.lock().is_done()
     }
 
-    /// Take the completed result without blocking, returning `Err(self)` if
+    /// Take the finished result without blocking, returning `Err(self)` if
     /// the operation is still running.
     pub fn try_take(mut self) -> Result<Result<T, PersistenceError>, Self> {
-        match self.handle.try_take() {
+        match self.handle.get_mut().try_take() {
             Some(result) => Ok(result),
             None => Err(self),
         }
-    }
-
-    /// Wait for the operation to complete and return its result.
-    pub fn wait(self) -> Result<T, PersistenceError> {
-        self.handle.wait()
-    }
-
-    /// Cancel and dispose of the task without waiting for its result.
-    pub fn cancel(self) {
-        self.handle.cancel();
     }
 
     /// Transform the task's output once it completes.
@@ -475,12 +453,14 @@ impl<T: Send + 'static> SaveTask<T> {
         self,
         f: impl FnOnce(T) -> Result<U, PersistenceError> + Send + 'static,
     ) -> SaveTask<U> {
-        SaveTask {
-            handle: Box::new(MappedTaskHandle {
-                inner: self.handle,
-                map: Some(f),
-                _marker: core::marker::PhantomData,
-            }),
-        }
+        SaveTask::from_handle(MappedTaskHandle {
+            inner: self.handle.into_inner(),
+            map: Some(f),
+            _marker: core::marker::PhantomData,
+        })
     }
 }
+
+#[cfg(test)]
+#[path = "tests/persistence.rs"]
+mod tests;

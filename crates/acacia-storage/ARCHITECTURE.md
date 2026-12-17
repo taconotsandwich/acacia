@@ -25,8 +25,8 @@ Package: `acacia-persistence`. Zone: runtime.
 | Module | Responsibility |
 |---|---|
 | crate root (`src/lib.rs`) | `PersistenceBackend`, `SaveSystem` (typed, raw, async, and auto-save slot ops), re-exported `acacia-core` persistence types, key validation, shared magic and end checks |
-| `async_worker` | Shared background save worker (`acacia-save-worker`) returning pollable `SaveTask<T>` handles (synchronous fallback on wasm32) |
 | `saves` | `SAVE_SCHEMA`, the save document codec, slot listing; `SaveDocument` and `SaveSlotInfo` come from `acacia-core` |
+| `worker` | `Worker`: one store's `acacia-persistence` thread, started by the first async operation, that runs the store's async operations and completes their `SaveTask<T>` handles; where no thread can start, as on wasm32, each runs on the caller |
 | `options` | `Options`, `OptionsDocument`, `OptionsEntry`: typed and raw options over `options.bin`, cache, synchronous listeners, and managed change queue |
 | `registry` | `PersistenceRegistry`: registered options and save `PersistenceTypeSchema` catalog |
 | `backend_fs` | `FilesystemBackend`: one file per key under a root; `for_app` picks the platform data directory |
@@ -37,9 +37,10 @@ Package: `acacia-persistence`. Zone: runtime.
 
 ## Key types
 
-- `SaveSystem`: an `Arc` over one backend plus the slot limit; cheap to
-  clone and a `Resource`. Every slot call checks the index against
-  `max_save_slots` before touching the backend.
+- `SaveSystem`: an `Arc` over one backend plus the slot limit and the
+  store's `Worker`; cheap to clone and a `Resource`. Every slot call
+  checks the index against `max_save_slots` before touching the backend.
+  `flush` waits for the async operations started before it.
 - `Options`: a sibling `Clone + Resource` over the same backend with a
   write gate, byte cache, synchronous change listeners, and managed
   change-notification queue.
@@ -75,6 +76,16 @@ Package: `acacia-persistence`. Zone: runtime.
    empty secret is refused.
 6. `list_slots` ignores keys that do not parse as slots or lie past
    the slot limit, and returns slots by index.
+7. A store's async operations run on its own worker, one at a time in the
+   order they started, so none overtakes an earlier one on the same slot,
+   whichever of Rust and C# started them. Dropping a task detaches it: the
+   operation still runs. An operation that panics fails its task with
+   `WorkerPanicked` and the worker goes on. `flush` gives up after its
+   timeout with `FlushTimedOut`, naming the operations left. The thread
+   ends once the store is dropped and its queue is empty.
+8. The worker also keeps the error of every failed async write and
+   delete, the latest `MAX_FAILED_WRITES`, until `take_failed_writes`, so
+   a failure whose task was dropped still reaches the owner's log.
 
 ## Dependencies
 

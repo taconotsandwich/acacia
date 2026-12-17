@@ -69,6 +69,9 @@ Package: `acacia-core`. Zone: runtime.
   `acacia-net` and `acacia-audio-source-graph`.
 - `SlotTable<T>`: generations start at 1; a slot whose generation reaches
   `u32::MAX` is retired instead of wrapping.
+- `SaveTask<T>`: an async save operation's result, polled without
+  blocking; dropping it detaches the operation. It is `Sync` for any
+  `Send` output, so a script can hold one.
 
 ## Flow
 

@@ -4,6 +4,7 @@ use acacia_core::SaveDocument;
 
 use super::*;
 use crate::SaveSystem;
+use crate::worker::tests::{LONG, finished};
 
 mod golden;
 
@@ -224,31 +225,31 @@ fn async_save_operations_round_trip_and_poll() {
         level: "harbor".to_owned(),
         score: 123,
     };
-    let write_task = saves.write_async(1, &mut payload, None).unwrap();
-    write_task.wait().unwrap();
+    let write = saves.write_async(1, &mut payload, None).unwrap();
+    let exists = saves.exists_async(1).unwrap();
+    let read = saves.read_async::<PlayerSave>(1).unwrap();
+    let read_or_default = saves.read_or_default_async::<PlayerSave>(1).unwrap();
+    let slots = saves.list_slots_async().unwrap();
+    saves.flush(LONG).unwrap();
 
-    assert!(saves.exists_async(1).unwrap().wait().unwrap());
-    let read = saves.read_async::<PlayerSave>(1).unwrap().wait().unwrap();
+    finished(write).unwrap();
+    assert!(finished(exists).unwrap());
+    let read = finished(read).unwrap();
     assert!(read.exists);
     assert_eq!(read.data, Some(payload.clone()));
-    assert_eq!(
-        saves.read_or_default_async::<PlayerSave>(1).unwrap().wait().unwrap(),
-        payload
-    );
-
-    let slots = saves.list_slots_async().unwrap().wait().unwrap();
+    assert_eq!(finished(read_or_default).unwrap(), payload);
+    let slots = finished(slots).unwrap();
     assert_eq!(slots.len(), 1);
     assert_eq!(slots[0].slot_index, 1);
 
-    saves.delete_slot_async(1).unwrap().wait().unwrap();
-    assert!(!saves.exists_async(1).unwrap().wait().unwrap());
-    assert_eq!(
-        saves.read_or_default_async::<PlayerSave>(1).unwrap().wait().unwrap(),
-        PlayerSave::default()
-    );
+    let delete = saves.delete_slot_async(1).unwrap();
+    let exists = saves.exists_async(1).unwrap();
+    let read_or_default = saves.read_or_default_async::<PlayerSave>(1).unwrap();
+    saves.flush(LONG).unwrap();
 
-    let cancellable = saves.exists_async(0).unwrap();
-    cancellable.cancel();
+    finished(delete).unwrap();
+    assert!(!finished(exists).unwrap());
+    assert_eq!(finished(read_or_default).unwrap(), PlayerSave::default());
 }
 
 #[test]
@@ -280,11 +281,7 @@ fn auto_save_validates_and_writes_when_interval_elapses() {
     assert!(!saves.exists(0).unwrap());
 
     assert!(saves.tick_auto_save(0.5).unwrap());
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
-    while !saves.exists(0).unwrap() {
-        assert!(std::time::Instant::now() < deadline, "auto-save did not finish");
-        std::thread::sleep(std::time::Duration::from_millis(5));
-    }
+    saves.flush(LONG).unwrap();
     assert_eq!(
         saves.read_or_default::<PlayerSave>(0).unwrap(),
         PlayerSave {

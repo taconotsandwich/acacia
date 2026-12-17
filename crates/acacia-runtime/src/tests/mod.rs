@@ -97,6 +97,8 @@ mod pending_fields;
 mod pending_references;
 #[cfg(feature = "scripting")]
 mod pending_transactions;
+#[cfg(feature = "acacia-persistence")]
+mod persistence;
 mod platform;
 mod player_composition;
 mod render2d;
