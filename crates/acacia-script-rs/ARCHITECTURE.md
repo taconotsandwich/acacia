@@ -4,7 +4,7 @@ The crate a game links to write Rust scripts: the author-facing `script`
 module and the macros that register a script. The runtime that attaches and
 runs scripts is `acacia-script-host`; a game never names it.
 
-Package: `acacia-core`. Zone: tooling.
+Package: `acacia-core`. Zone: runtime.
 
 ## Responsibilities
 
@@ -53,7 +53,8 @@ Package: `acacia-core`. Zone: tooling.
 
 - `acacia-script-host`, `acacia-script-rs-derive` (`plugin`),
   `acacia-api-desc`, `acacia-script-time`.
-- Dependents: games and project script crates, the editor crates whose
+- Dependents: games and project script crates, `acacia-runtime` through
+  `scripting-rs` (its tests use the macros), the editor crates whose
   windows are Rust scripts, `acacia-boot-linkcheck`, and the test
   suites of crates that use the macros.
 

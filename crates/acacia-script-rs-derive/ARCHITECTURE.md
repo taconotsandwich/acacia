@@ -3,7 +3,7 @@
 The author-facing proc macros for Rust plugins: `#[script]`, `#[data]`, the
 value-tree codec, inspector attributes and the editor declarations.
 
-Package: `acacia-core`. Zone: tooling.
+Package: `acacia-core`. Zone: runtime.
 
 ## Responsibilities
 

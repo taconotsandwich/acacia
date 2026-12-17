@@ -388,6 +388,7 @@ acacia-ui = [
     "acacia-render2d?/ui-integration",
     "dep:acacia-ui-ffi",
     "acacia-script-host?/ui",
+    "acacia-script-rs?/ui",
     "acacia-tween?/ui",
     "acacia-tween-ffi?/ui",
     "acacia-vfx?/ui",
@@ -515,6 +516,8 @@ scripting-rs = [
     "dep:acacia-script-host",
     "acacia-script-host/plugin",
     "acacia-script-host/assets",
+    "dep:acacia-script-rs",
+    "acacia-script-rs/plugin",
     "dep:acacia-script-manifest",
     "dep:acacia-script-time",
     "dep:acacia-scripting-core",
@@ -772,6 +775,7 @@ acacia-net = { path = "../acacia-net", default-features = false, features = ["qu
 # are compiled into this same graph and register into those slices.
 acacia-script-manifest = { path = "../acacia-script-manifest", default-features = false, optional = true }
 acacia-script-host = { path = "../acacia-script-host", optional = true, default-features = false, features = ["std"] }
+acacia-script-rs = { path = "../acacia-script-rs", optional = true, default-features = false, features = ["std"] }
 linkme = { workspace = true, optional = true }
 ctrlc = { workspace = true, optional = true }
 
@@ -800,7 +804,6 @@ web-sys = { workspace = true, features = [
 ] }
 
 [dev-dependencies]
-acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["std", "plugin", "ui"] }
 acacia-ui-api = { path = "../acacia-ui-api" }
 crossbeam-channel.workspace = true
 glam.workspace = true
