@@ -51,7 +51,7 @@ Package: `acacia-core`. Zone: runtime.
 
 1. The C# weaver (`dotnet/Acacia/Weaver/ShippedMetadata`) writes
    `field_map.bin`. `load_named_field_map` parses it into
-   `FieldMapResource`; `dotnet/Acacia/Engine/ScriptRuntime.FieldMap.cs`
+   `FieldMapResource`; `dotnet/Acacia/Engine/ScriptRuntime.cs`
    reads the same file on the managed side.
 2. The staging pipeline puts each script's authored fields in
    `PendingScriptFields`. A Rust script reads them through

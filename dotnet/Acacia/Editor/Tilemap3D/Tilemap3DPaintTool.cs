@@ -6,6 +6,7 @@ using Acacia.Editor.Undo;
 using Acacia.Editor.World;
 using Acacia.Engine;
 using Acacia.Engine.Mathematics;
+using Acacia.Engine.Rendering;
 using Acacia.Engine.Tilemap3D;
 
 namespace Acacia.Editor.Tilemap3D;
@@ -374,4 +375,229 @@ internal sealed partial class Tilemap3DPaintTool : EditorTool
         }
         return ToolResponse.Handled;
     }
+
+    private BoundsInt? _box;
+    private BoundsInt? _committedBoxPreview;
+    private Vector3Int _boxOrigin;
+    private Vector3Int _boxCorner;
+    private int _boxPlane;
+
+    private static bool IsBox(Tilemap3DPaintMode mode) =>
+        mode is Tilemap3DPaintMode.BoxFill or Tilemap3DPaintMode.BoxErase;
+
+    private static bool IsErase(Tilemap3DPaintMode mode) =>
+        mode is Tilemap3DPaintMode.Erase or Tilemap3DPaintMode.BoxErase;
+
+    private void BeginBox(Vector3Int cell)
+    {
+        _boxOrigin = _boxCorner = cell;
+        _boxPlane = Coordinate(cell, FloorDimension);
+        _box = new BoundsInt(cell, Vector3Int.One);
+    }
+
+    private void UpdateBox(in ToolPointerEvent pointer)
+    {
+        Vector3Int? next;
+        if (pointer.Modifiers.HasFlag(ToolModifiers.Shift))
+            next = ExtendBoxAxis(pointer.Ray);
+        else
+        {
+            var origin = Vector3.Transform(pointer.Ray.Origin, _worldToLocal);
+            var direction = Vector3.TransformNormal(pointer.Ray.Direction, _worldToLocal);
+            next = Floor(origin, direction, _boxPlane);
+            if (next is { } cell)
+                next = WithCoordinate(cell, FloorDimension, Coordinate(_boxCorner, FloorDimension));
+        }
+        if (next is not { } corner)
+            return;
+        var min = Vector3Int.Min(_boxOrigin, corner);
+        var max = Vector3Int.Max(_boxOrigin, corner);
+        long x = (long)max.X - min.X + 1;
+        long y = (long)max.Y - min.Y + 1;
+        long z = (long)max.Z - min.Z + 1;
+        if (
+            x > int.MaxValue
+            || y > int.MaxValue
+            || z > int.MaxValue
+            || max.X == int.MaxValue
+            || max.Y == int.MaxValue
+            || max.Z == int.MaxValue
+        )
+            return;
+        _box = new BoundsInt(min, new((int)x, (int)y, (int)z));
+        _boxCorner = corner;
+        _cursor = corner;
+    }
+
+    private Vector3Int? ExtendBoxAxis(Ray ray)
+    {
+        int axis = FloorDimension;
+        Vector3 origin = World(Vector(_boxCorner) + new Vector3(0.5f));
+        Vector3 along = Vector3.TransformNormal(Axis(Vector3.Zero, axis, 1) * _cellSize, _localToWorld);
+        Vector3 relative = ray.Origin - origin;
+        float aa = Vector3.Dot(along, along);
+        float dd = Vector3.Dot(ray.Direction, ray.Direction);
+        float ad = Vector3.Dot(along, ray.Direction);
+        float aw = Vector3.Dot(along, relative);
+        float dw = Vector3.Dot(ray.Direction, relative);
+        float denominator = aa * dd - ad * ad;
+        if (!float.IsFinite(denominator) || denominator <= aa * dd * 0.000001f)
+            return null;
+        float distance = (ad * aw - aa * dw) / denominator;
+        float coordinate = Coordinate(_boxCorner, axis) + 0.5f + (aw * dd - ad * dw) / denominator;
+        if (
+            !float.IsFinite(coordinate)
+            || !float.IsFinite(distance)
+            || distance < 0
+            || coordinate <= int.MinValue
+            || coordinate >= int.MaxValue - 1f
+        )
+            return null;
+        return WithCoordinate(_boxCorner, axis, (int)MathF.Floor(coordinate));
+    }
+
+    private static int Coordinate(Vector3Int value, int axis) =>
+        axis == 0 ? value.X
+        : axis == 1 ? value.Y
+        : value.Z;
+
+    private static Vector3Int WithCoordinate(Vector3Int value, int axis, int coordinate) =>
+        axis switch
+        {
+            0 => new(coordinate, value.Y, value.Z),
+            1 => new(value.X, coordinate, value.Z),
+            _ => new(value.X, value.Y, coordinate),
+        };
+
+    private static bool SmallBox(BoundsInt bounds) =>
+        bounds.Size.X <= 64
+        && bounds.Size.Y <= 64
+        && bounds.Size.Z <= 64
+        && (long)bounds.Size.X * bounds.Size.Y * bounds.Size.Z <= 64;
+
+    protected override void OnDraw(ToolDrawContext draw)
+    {
+        if (_data is null || !_invertible)
+            return;
+        bool pending = !_stroking && (_committedPreview.Count > 0 || _committedBoxPreview is not null);
+        var mode =
+            _stroking ? _strokeMode
+            : pending ? _previewMode
+            : Brush.Mode;
+        // The cursor in the editor theme's danger color at 0.8 opacity when
+        // erasing, otherwise in its accent at 0.65; tile ghosts at 0.3.
+        var color = IsErase(mode)
+            ? new Color(0xff / 255f, 0x63 / 255f, 0x69 / 255f, 0.8f)
+            : new Color(0x6e / 255f, 0x94 / 255f, 0xcc / 255f, 0.65f);
+        if (_cursor is { } cell)
+        {
+            DrawFloor(draw, cell);
+            DrawBounds(draw, new BoundsInt(cell, Vector3Int.One), color);
+        }
+        var cells =
+            _stroking ? _stroke
+            : pending ? _committedPreview
+            : _cursor is { } atCursor ? new HashSet<Vector3Int> { atCursor }
+            : new HashSet<Vector3Int>();
+        var tile = Tiles.FirstOrDefault(tile =>
+            tile.Id
+            == (
+                _stroking ? _strokeTile
+                : pending ? _previewTile
+                : Brush.TileId
+            )
+        );
+        var bounds =
+            _stroking ? _box
+            : pending ? _committedBoxPreview
+            : null;
+        if (bounds is { } area)
+        {
+            if (!SmallBox(area) || IsErase(mode) || tile is null)
+                DrawBounds(draw, area, color);
+            else
+                foreach (var at in area.AllPositionsWithin)
+                    DrawCell(at);
+        }
+        else
+            foreach (var at in cells)
+                DrawCell(at);
+
+        void DrawCell(Vector3Int at)
+        {
+            if (
+                mode is not (Tilemap3DPaintMode.Paint or Tilemap3DPaintMode.BoxFill)
+                || tile is null
+                || cells.Count > 64
+            )
+                DrawBounds(draw, new BoundsInt(at, Vector3Int.One), color);
+            else
+                foreach (var part in tile.Parts)
+                    draw.Mesh(
+                        new AssetRef<MeshAsset>(AssetId.Parse(part.Mesh)),
+                        part.Matrix
+                            * (
+                                _stroking ? _strokeOrientation
+                                : pending ? _previewOrientation
+                                : Brush.Orientation
+                            ).ToMatrix()
+                            * Matrix4x4.CreateTranslation((Vector(at) + _anchor) * _cellSize)
+                            * _localToWorld,
+                        new Color(color.R, color.G, color.B, 0.3f)
+                    );
+        }
+    }
+
+    private void DrawFloor(ToolDrawContext draw, Vector3Int cursorCell)
+    {
+        int normal = FloorDimension;
+        int first = (normal + 1) % 3;
+        int second = (normal + 2) % 3;
+        var center = Vector(cursorCell);
+        center = Axis(center, normal, Brush.FloorLevel);
+        for (int offset = -16; offset <= 16; offset++)
+        {
+            float alpha = 0.35f * (1f - MathF.Abs(offset) / 17f);
+            var tint = new Color(0.5f, 0.65f, 0.8f, alpha);
+            var at = Axis(center, first, Component(center, first) + offset);
+            FloorLine(at, second);
+            at = Axis(center, second, Component(center, second) + offset);
+            FloorLine(at, first);
+            void FloorLine(Vector3 from, int along) =>
+                draw.Line(
+                    World(Axis(from, along, Component(from, along) - 16)),
+                    World(Axis(from, along, Component(from, along) + 16)),
+                    tint,
+                    overlay: false
+                );
+        }
+    }
+
+    private void DrawBounds(ToolDrawContext draw, BoundsInt bounds, Color color)
+    {
+        Vector3 min = Vector(bounds.Min);
+        Vector3 max = Vector(bounds.Max);
+        for (int axis = 0; axis < 3; axis++)
+        for (int corner = 0; corner < 4; corner++)
+        {
+            int other = (axis + 1) % 3;
+            int last = (axis + 2) % 3;
+            var from = Axis(
+                Axis(min, other, (corner & 1) == 0 ? Component(min, other) : Component(max, other)),
+                last,
+                (corner & 2) == 0 ? Component(min, last) : Component(max, last)
+            );
+            draw.Line(World(from), World(Axis(from, axis, Component(max, axis))), color);
+        }
+    }
+
+    private Vector3 World(Vector3 cell) => Vector3.Transform(cell * _cellSize, _localToWorld);
+
+    private static Vector3 Axis(Vector3 value, int axis, float amount) =>
+        axis switch
+        {
+            0 => value with { X = amount },
+            1 => value with { Y = amount },
+            _ => value with { Z = amount },
+        };
 }

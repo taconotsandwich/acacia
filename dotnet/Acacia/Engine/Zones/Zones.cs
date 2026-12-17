@@ -35,4 +35,6 @@ public static partial class Zones
         using var query = Query3D(point, layers);
         return query.Resolve(type, @base);
     }
+
+    public static void Install() => ZoneNative.Check(NativeMethods.acacia_zone_install());
 }

@@ -2,8 +2,10 @@ using System.Numerics;
 using Acacia.Editor.Authoring;
 using Acacia.Editor.Inspection;
 using Acacia.Editor.Undo;
+using Acacia.Editor.Viewports;
 using Acacia.Editor.World;
 using Acacia.Engine;
+using Acacia.Engine.Mathematics;
 using Acacia.Engine.Terrain2D;
 
 namespace Acacia.Editor.Terrain2D;
@@ -200,4 +202,298 @@ internal sealed partial class Terrain2DShapeTool : EditorTool
     private Vector2 World(Vector2 local) => Vector2.Transform(local, _localToWorld);
 
     private Vector3 World3(Vector2 local) => new(World(local), 0);
+
+    protected override ToolResponse OnKey(in ToolKeyEvent e)
+    {
+        if (!e.Pressed || _node is null)
+            return ToolResponse.Ignored;
+        if (e.Key == Acacia.Engine.Key.Escape)
+        {
+            if (_before is { } restore)
+                Write(restore);
+            EndGesture();
+            Select(_selected.Where(index => index < _points.Length).ToArray());
+            return ToolResponse.Handled;
+        }
+        if (_gesture != Gesture.None)
+            return ToolResponse.Ignored;
+        if (e.Key is Acacia.Engine.Key.Delete or Acacia.Engine.Key.Backspace)
+        {
+            if (_selected.Count > 0 && _points.Length - _selected.Count >= (_open ? 2 : 3))
+            {
+                using var scope = EditorUndo.BeginOperationScope("Delete terrain points");
+                Write(_points.Where((_, index) => !_selected.Contains(index)).ToArray());
+                Select(Array.Empty<int>());
+            }
+            return ToolResponse.Handled;
+        }
+        var mode = e.Key switch
+        {
+            Acacia.Engine.Key.Digit1 => ShapeTangentMode.Linear,
+            Acacia.Engine.Key.Digit2 => ShapeTangentMode.Continuous,
+            Acacia.Engine.Key.Digit3 => ShapeTangentMode.Broken,
+            _ => (ShapeTangentMode?)null,
+        };
+        if (mode is null)
+            return ToolResponse.Ignored;
+        using (var scope = EditorUndo.BeginOperationScope("Change terrain tangent mode"))
+        {
+            var next = _points.ToArray();
+            foreach (int index in _selected)
+                next[index] = PointWithMode(index, mode.Value);
+            Write(next);
+        }
+        return ToolResponse.Handled;
+    }
+
+    internal ShapePoint PointWithMode(int index, ShapeTangentMode mode)
+    {
+        var point = _points[index];
+        if (point.Mode == ShapeTangentMode.Linear && mode != ShapeTangentMode.Linear)
+        {
+            var previous = _points[
+                _open ? Math.Max(index - 1, 0) : (index + _points.Length - 1) % _points.Length
+            ].Position;
+            var following = _points[
+                _open ? Math.Min(index + 1, _points.Length - 1) : (index + 1) % _points.Length
+            ].Position;
+            var direction = following - previous;
+            if (direction.LengthSquared() > 0)
+                direction = Vector2.Normalize(direction);
+            point = point with
+            {
+                LeftTangent = -direction * Vector2.Distance(point.Position, previous) / 3,
+                RightTangent = direction * Vector2.Distance(point.Position, following) / 3,
+            };
+        }
+        else if (mode == ShapeTangentMode.Continuous && point.RightTangent.LengthSquared() > 0)
+            point = point with { LeftTangent = -Vector2.Normalize(point.RightTangent) * point.LeftTangent.Length() };
+        return point with { Mode = mode };
+    }
+
+    protected override void OnDraw(ToolDrawContext draw)
+    {
+        if (_node is null)
+            return;
+        // The editor theme's accent, and its dim text color for points that
+        // are not selected.
+        var accent = new Color(0x6e / 255f, 0x94 / 255f, 0xcc / 255f, 1f);
+        var neutral = new Color(0xa8 / 255f, 0xa5 / 255f, 0xb2 / 255f, 1f);
+        for (int index = 1; index < _outline.Length; index++)
+            draw.Line(World3(_outline[index - 1]), World3(_outline[index]), accent);
+        if (!_open && _outline.Length > 2)
+            draw.Line(World3(_outline[^1]), World3(_outline[0]), accent);
+        for (int index = 0; index < _points.Length; index++)
+        {
+            var point = _points[index];
+            draw.ScreenSquare(World3(point.Position), 8, _selected.Contains(index) ? accent : neutral);
+            if (!_selected.Contains(index) || point.Mode == ShapeTangentMode.Linear)
+                continue;
+            foreach (var tangent in new[] { point.LeftTangent, point.RightTangent })
+            {
+                var at = World3(point.Position + tangent);
+                draw.Line(World3(point.Position), at, neutral);
+                draw.ScreenDisc(at, 6, accent);
+            }
+        }
+        if (_preview is { } insertion)
+            draw.ScreenDisc(World3(insertion), 8, accent);
+        if (_gesture == Gesture.Box && Matrix4x4.Invert(_pointer.ViewProjection, out var inverse))
+        {
+            var a = Unproject(_boxStart, inverse);
+            var b = Unproject(new Vector2(_boxEnd.X, _boxStart.Y), inverse);
+            var c = Unproject(_boxEnd, inverse);
+            var d = Unproject(new Vector2(_boxStart.X, _boxEnd.Y), inverse);
+            draw.Line(a, b, accent);
+            draw.Line(b, c, accent);
+            draw.Line(c, d, accent);
+            draw.Line(d, a, accent);
+        }
+    }
+
+    private Vector3 Unproject(Vector2 screen, Matrix4x4 inverse)
+    {
+        var clip = new Vector4(screen.X * 2 / _pointer.ViewSize.X - 1, 1 - screen.Y * 2 / _pointer.ViewSize.Y, 0, 1);
+        var world = Vector4.Transform(clip, inverse);
+        return new Vector3(world.X, world.Y, world.Z) / world.W;
+    }
+
+    protected override ToolResponse OnPointer(in ToolPointerEvent e)
+    {
+        if (e.Phase != ToolPointerPhase.Move && e.Button != ToolPointerButton.Primary)
+            return ToolResponse.Ignored;
+        _pointer = e;
+        if (_node is null || !_invertible || !TryLocal(e, out var local))
+            return ToolResponse.Ignored;
+        if (e.Phase == ToolPointerPhase.Move)
+        {
+            _preview = Nearest(local, out _, out _, out var at) ? at : null;
+            return ToolResponse.Handled;
+        }
+        if (e.Phase == ToolPointerPhase.Down)
+            return BeginPointer(e, local);
+        if (_gesture == Gesture.None)
+            return ToolResponse.Handled;
+        if (e.Phase == ToolPointerPhase.Drag || e.Phase == ToolPointerPhase.Up)
+            Drag(e, local);
+        if (e.Phase == ToolPointerPhase.Up)
+            EndGesture();
+        return ToolResponse.Handled;
+    }
+
+    private ToolResponse BeginPointer(in ToolPointerEvent e, Vector2 local)
+    {
+        _preview = null;
+        _down = local;
+        for (int index = 0; index < _points.Length; index++)
+        {
+            if (Vector2.Distance(Screen(_points[index].Position), e.Position) > 8)
+                continue;
+            if (e.Modifiers.HasFlag(ToolModifiers.Shift))
+            {
+                Select(
+                    _selected.Contains(index)
+                        ? _selected.Where(item => item != index).ToArray()
+                        : _selected.Append(index)
+                );
+                if (!_selected.Contains(index))
+                    return ToolResponse.Handled;
+            }
+            else if (!_selected.Contains(index))
+                Select(new[] { index });
+            _handle = index;
+            BeginGesture(Gesture.Points);
+            return ToolResponse.Captured;
+        }
+        foreach (int index in _selected)
+        {
+            var point = _points[index];
+            if (point.Mode == ShapeTangentMode.Linear)
+                continue;
+            foreach (bool left in new[] { true, false })
+            {
+                var tangent = left ? point.LeftTangent : point.RightTangent;
+                if (Vector2.Distance(Screen(point.Position + tangent), e.Position) > 6)
+                    continue;
+                _handle = index;
+                _leftHandle = left;
+                BeginGesture(Gesture.Tangent);
+                return ToolResponse.Captured;
+            }
+        }
+        if (Nearest(local, out int segment, out float t, out _))
+        {
+            BeginGesture(Gesture.Points);
+            int end = (segment + 1) % _points.Length;
+            ShapeOutline.Split(_points[segment], _points[end], t, out var start, out var inserted, out var finish);
+            var next = _points.ToList();
+            next[segment] = start;
+            next[end] = finish;
+            next.Insert(segment + 1, inserted);
+            _handle = segment + 1;
+            Write(next.ToArray());
+            Select(new[] { _handle });
+            _dragPoints = _points.ToArray();
+            return ToolResponse.Captured;
+        }
+        _boxStart = _boxEnd = e.Position;
+        _boxSelection = e.Modifiers.HasFlag(ToolModifiers.Shift) ? _selected.ToArray() : Array.Empty<int>();
+        Select(_boxSelection);
+        _gesture = Gesture.Box;
+        return ToolResponse.Captured;
+    }
+
+    private void Drag(in ToolPointerEvent e, Vector2 local)
+    {
+        if (_gesture == Gesture.Box)
+        {
+            _boxEnd = e.Position;
+            var min = Vector2.Min(_boxStart, _boxEnd);
+            var max = Vector2.Max(_boxStart, _boxEnd);
+            Select(
+                _boxSelection.Concat(
+                    Enumerable
+                        .Range(0, _points.Length)
+                        .Where(index =>
+                        {
+                            var screen = Screen(_points[index].Position);
+                            return screen.X >= min.X && screen.X <= max.X && screen.Y >= min.Y && screen.Y <= max.Y;
+                        })
+                )
+            );
+            return;
+        }
+        var original = _dragPoints!;
+        var next = original.ToArray();
+        var delta = local - _down;
+        if (delta.LengthSquared() == 0)
+        {
+            Write(next);
+            return;
+        }
+        var snap = new Viewport(new ViewportId("world")).SnapSettings;
+        if (snap.Enabled && float.IsFinite(snap.MoveStep) && snap.MoveStep > 0)
+        {
+            var anchor =
+                original[_handle].Position
+                + (
+                    _gesture == Gesture.Tangent
+                        ? (_leftHandle ? original[_handle].LeftTangent : original[_handle].RightTangent)
+                        : Vector2.Zero
+                );
+            var world = World(anchor + delta);
+            world =
+                new Vector2(MathF.Round(world.X / snap.MoveStep), MathF.Round(world.Y / snap.MoveStep)) * snap.MoveStep;
+            delta = Vector2.Transform(world, _worldToLocal) - anchor;
+        }
+        if (_gesture == Gesture.Points)
+        {
+            foreach (int index in _selected)
+                next[index] = original[index] with { Position = original[index].Position + delta };
+        }
+        else
+        {
+            var point = original[_handle];
+            var tangent = (_leftHandle ? point.LeftTangent : point.RightTangent) + delta;
+            var opposite = _leftHandle ? point.RightTangent : point.LeftTangent;
+            if (point.Mode == ShapeTangentMode.Continuous && tangent.LengthSquared() > 0)
+                opposite = -Vector2.Normalize(tangent) * opposite.Length();
+            next[_handle] = point with
+            {
+                LeftTangent = _leftHandle ? tangent : opposite,
+                RightTangent = _leftHandle ? opposite : tangent,
+            };
+        }
+        Write(next);
+    }
+
+    private bool Nearest(Vector2 local, out int segment, out float t, out Vector2 at)
+    {
+        at = default;
+        if (!ShapeOutline.FindNearest(_points, _open, _detail, local, out segment, out t, out _))
+            return false;
+        at = ShapeOutline.Evaluate(_points, _open, segment, t);
+        return Vector2.Distance(Screen(at), _pointer.Position) <= 8;
+    }
+
+    private Vector2 Screen(Vector2 local)
+    {
+        var clip = Vector4.Transform(new Vector4(World(local), 0, 1), _pointer.ViewProjection);
+        if (clip.W <= 0)
+            return new Vector2(float.PositiveInfinity);
+        return new Vector2(
+            (clip.X / clip.W + 1) * _pointer.ViewSize.X * 0.5f,
+            (1 - clip.Y / clip.W) * _pointer.ViewSize.Y * 0.5f
+        );
+    }
+
+    private bool TryLocal(in ToolPointerEvent e, out Vector2 local)
+    {
+        local = default;
+        if (MathF.Abs(e.Ray.Direction.Z) < 0.000001f)
+            return false;
+        var world = e.Ray.Origin - e.Ray.Direction * (e.Ray.Origin.Z / e.Ray.Direction.Z);
+        local = Vector2.Transform(new Vector2(world.X, world.Y), _worldToLocal);
+        return float.IsFinite(local.X) && float.IsFinite(local.Y);
+    }
 }

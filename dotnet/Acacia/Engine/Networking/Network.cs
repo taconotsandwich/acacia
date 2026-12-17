@@ -198,4 +198,172 @@ public static partial class Network
     /// <summary>Send generated RPC payload bytes through the active session.</summary>
     public static uint SendRpcRaw(ulong typeId, byte targetKind, ulong targetConn, ReadOnlySpan<byte> payload) =>
         SessionManager.Default.SendRpcRaw(typeId, targetKind, targetConn, payload);
+
+    /// <summary>True after the peer's initial replicated state and script attachments are hydrated.</summary>
+    public static bool IsPeerReady(ConnectionId peer) => NativeMethods.acacia_net_peer_ready(peer.Raw) != 0;
+
+    public static unsafe bool TryFind(ulong networkId, out Node? node)
+    {
+        Entity entity = default;
+        NetStatus.ThrowIfError(
+            NativeMethods.acacia_net_entity_find(networkId, (IntPtr)(&entity)),
+            "acacia_net_entity_find"
+        );
+        node = Node.TryFromEntity(entity);
+        return node is not null;
+    }
+
+    public static bool TryGetIdentity(Node node, out NetworkIdentity identity)
+    {
+        ArgumentNullException.ThrowIfNull(node);
+        identity = IdentityOf(node.Inner);
+        return identity.IsValid;
+    }
+
+    /// <summary>
+    /// The network id a sent <see cref="EntityRef"/> carries: 0 for no entity or a
+    /// dead one. A live entity must be replicated, or the peer could not resolve it.
+    /// </summary>
+    internal static ulong NetworkIdOf(EntityRef entity)
+    {
+        if (!entity.IsAlive)
+            return 0;
+        ulong networkId = IdentityOf(entity.Inner).NetworkId;
+        if (networkId == 0)
+            throw new InvalidOperationException(
+                $"{entity} has no network identity; only replicated entities can be sent."
+            );
+        return networkId;
+    }
+
+    /// <summary>
+    /// The local entity with a received network id, or the default reference when this peer has none.
+    /// </summary>
+    internal static unsafe EntityRef EntityOf(ulong networkId)
+    {
+        Entity entity = default;
+        NetStatus.ThrowIfError(
+            NativeMethods.acacia_net_entity_find(networkId, (IntPtr)(&entity)),
+            "acacia_net_entity_find"
+        );
+        return new EntityRef(entity);
+    }
+
+    private static unsafe NetworkIdentity IdentityOf(Entity entity)
+    {
+        FfiNetworkIdentity snapshot = default;
+        NetStatus.ThrowIfError(
+            NativeMethods.acacia_net_entity_identity(entity, (IntPtr)(&snapshot)),
+            "acacia_net_entity_identity"
+        );
+        return new NetworkIdentity(snapshot.NetworkId, new ConnectionId(snapshot.Owner));
+    }
+
+    /// <summary>Transfer ownership on the authority; ConnectionId.None returns ownership to the server.</summary>
+    public static void SetOwner(Node node, ConnectionId owner)
+    {
+        ArgumentNullException.ThrowIfNull(node);
+        NetStatus.ThrowIfError(
+            NativeMethods.acacia_net_entity_set_owner(node.Inner, owner.Raw),
+            "acacia_net_entity_set_owner"
+        );
+    }
+
+    /// <summary>
+    /// Disconnect one connected client on the authority. Inside a script callback the disconnect
+    /// applies when the callback commits; a client that is not connected is ignored.
+    /// <see cref="ClientDisconnected"/> follows.
+    /// </summary>
+    public static void Disconnect(ConnectionId peer)
+    {
+        if (!peer.IsValid)
+            throw new ArgumentException("ConnectionId.None does not identify a client.", nameof(peer));
+        NetStatus.ThrowIfError(NativeMethods.acacia_net_peer_disconnect(peer.Raw), "acacia_net_peer_disconnect");
+    }
+
+    /// <summary>
+    /// Acknowledge the current owner-only server RPC after its callback commits.
+    /// Its InputTick, the client's fixed step number when it sent the call, must advance
+    /// for this script attachment, so a client sends at most one input per fixed step.
+    /// Throws a <see cref="NetException"/> with <see cref="NetError.Conflict"/> when the
+    /// tick does not advance.
+    /// </summary>
+    public static void AcknowledgeInput() =>
+        NetStatus.ThrowIfError(NativeMethods.acacia_net_acknowledge_input(), "Acknowledge input");
+
+    /// <summary>Read the input confirmed by this script's latest applied authoritative state.</summary>
+    public static unsafe bool TryGetInputAck(AcaciaScript script, out NetworkInputAck acknowledgment)
+    {
+        ArgumentNullException.ThrowIfNull(script);
+        FfiNetworkInputAck value = default;
+        NetStatus.ThrowIfError(
+            NativeMethods.acacia_net_input_ack(
+                script.Entity.Inner,
+                script.ScriptTypeId,
+                script.AttachmentIdentity,
+                (IntPtr)(&value)
+            ),
+            "Read input acknowledgment"
+        );
+        acknowledgment = new NetworkInputAck(value.SnapshotSequence, checked((uint)value.Sequence), value.ServerTick);
+        return value.Valid != 0;
+    }
+
+    /// <summary>
+    /// Send a script RPC. The engine stamps it with the number of the current fixed step
+    /// (the last step outside one) as its <see cref="RpcContext.InputTick"/>.
+    /// </summary>
+    public static unsafe void SendScriptRpc(
+        AcaciaScript script,
+        ulong method,
+        RpcTarget? target,
+        ConnectionId recipient,
+        ReadOnlySpan<byte> payload
+    )
+    {
+        ArgumentNullException.ThrowIfNull(script);
+        if (payload.Length > 65536)
+            throw new ArgumentOutOfRangeException(nameof(payload));
+        if (script.Entity.Inner.Bits == 0 || script.AttachmentIdentity == 0)
+            throw new InvalidOperationException("RPC requires a live script attachment.");
+        if (
+            target is < RpcTarget.All or > RpcTarget.Observers
+            || (target != RpcTarget.Single && recipient != ConnectionId.None)
+        )
+            throw new ArgumentException("RPC recipient is only valid for a single-peer target.");
+        FfiScriptRpcRequest request = new()
+        {
+            Entity = script.Entity.Inner.Bits,
+            ScriptType = script.ScriptTypeId,
+            Attachment = script.AttachmentIdentity,
+            Method = method,
+            Recipient = recipient.Raw,
+            Target = target.HasValue ? (uint)target.Value : 255,
+        };
+        fixed (byte* bytes = payload)
+        {
+            NetStatus.ThrowIfError(
+                NativeMethods.acacia_net_script_rpc_send((IntPtr)(&request), (IntPtr)bytes, payload.Length),
+                "Send script RPC"
+            );
+        }
+    }
+
+    /// <summary>Read a ready server peer's fresh clock sample. Authorities may use ConnectionId.None.</summary>
+    public static bool TryGetTime(ConnectionId peer, out NetworkTime time)
+    {
+        unsafe
+        {
+            FfiNetworkTime snapshot = default;
+            NetStatus.ThrowIfError(NativeMethods.acacia_net_time(peer.Raw, (IntPtr)(&snapshot)), "acacia_net_time");
+            time = new NetworkTime(
+                snapshot.ServerTick,
+                snapshot.ServerElapsed,
+                snapshot.FixedDeltaTime,
+                snapshot.RoundTripTime,
+                snapshot.SampleAge
+            );
+            return snapshot.Valid != 0;
+        }
+    }
 }

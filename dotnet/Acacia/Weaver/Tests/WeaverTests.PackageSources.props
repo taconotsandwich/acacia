@@ -8,7 +8,6 @@
     <Compile Include="ImportSafetyTests.cs" />
     <Compile Include="EmittedLifecycleDescriptor.cs" />
     <Compile Include="LifecycleDescriptorFixtureBuilder.cs" />
-    <Compile Include="LifecycleDescriptorFixtureBuilder.Scenarios.cs" />
     <Compile Include="LifecycleDescriptorPassTests.cs" />
     <Compile Include="WeaverTests.ManagedTypeResolution.cs" />
     <Compile Include="ScratchDirectory.cs" />

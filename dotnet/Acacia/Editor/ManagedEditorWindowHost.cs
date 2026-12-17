@@ -550,4 +550,252 @@ internal sealed partial class ManagedEditorWindowHost
         EditorWindowDescriptor Descriptor,
         Func<EditorWindow> Factory
     );
+
+    private bool _initializing;
+    private readonly HashSet<string> _closedDuringInitialization = new(StringComparer.Ordinal);
+    private readonly List<OpenWindowState> _initializationOpenOrder = new();
+
+    internal void BeginInitialization()
+    {
+        _initializing = true;
+        _closedDuringInitialization.Clear();
+        _initializationOpenOrder.Clear();
+    }
+
+    private EditorWindow RecordInitializationOpen(EditorWindow window)
+    {
+        if (_initializing)
+        {
+            var open = _openWindows.Values.FirstOrDefault(entry => ReferenceEquals(entry.Window, window));
+            if (open is not null && !_initializationOpenOrder.Contains(open))
+                _initializationOpenOrder.Add(open);
+        }
+        return window;
+    }
+
+    internal EditorWindow? RestorationTarget(string id, string declarationId, Type type)
+    {
+        if (_openWindows.TryGetValue(id, out var exact) && exact.Window.GetType() == type)
+            return exact.Window;
+        if (
+            _registrations.TryGetValue(declarationId, out var registration)
+            && registration.Descriptor.Instances == EditorWindowInstances.Single
+        )
+            return _openWindows
+                .Values.FirstOrDefault(open => open.DeclarationId == declarationId && open.Window.GetType() == type)
+                ?.Window;
+        return null;
+    }
+
+    internal void StageRestored(string id, string declarationId, EditorWindow? window)
+    {
+        if (window is null || _openWindows.Values.Any(open => ReferenceEquals(open.Window, window)))
+            return;
+        if (_closedDuringInitialization.Contains(id))
+            return;
+        if (
+            _registrations.TryGetValue(declarationId, out var registration)
+            && !registration.WindowType.IsInstanceOfType(window)
+        )
+            return;
+        if (
+            registration?.Descriptor.Instances == EditorWindowInstances.Single
+            && _closedDuringInitialization.Contains(declarationId)
+        )
+            return;
+        if (_openWindows.ContainsKey(id))
+            return;
+        Show(id, declarationId, window);
+        if (registration is not null)
+            NormalizeInitialization(registration);
+    }
+
+    // Runtime factories may be registered by CodeInitializing. Reconcile
+    // staged instances when their registration becomes available, before Open.
+    private void NormalizeInitialization(ManagedWindowRegistration registration)
+    {
+        if (!_initializing)
+            return;
+        string id = registration.Descriptor.Id;
+        var matching = _openWindows
+            .Where(entry => entry.Value.DeclarationId == id)
+            .OrderBy(entry => entry.Value.Instance)
+            .ToArray();
+        var retained = false;
+        foreach (var (instanceId, open) in matching)
+        {
+            if (
+                !registration.WindowType.IsInstanceOfType(open.Window)
+                || (retained && registration.Descriptor.Instances == EditorWindowInstances.Single)
+            )
+            {
+                _openWindows.Remove(instanceId);
+                continue;
+            }
+            retained = true;
+            if (registration.Descriptor.Instances == EditorWindowInstances.Single && instanceId != id)
+            {
+                _openWindows.Remove(instanceId);
+                _openWindows[id] = open;
+            }
+        }
+    }
+
+    internal void CompleteInitialization()
+    {
+        foreach (var registration in _registrations.Values)
+            NormalizeInitialization(registration);
+        foreach (
+            var id in _openWindows
+                .Where(entry => !_registrations.ContainsKey(entry.Value.DeclarationId))
+                .Select(entry => entry.Key)
+                .ToArray()
+        )
+            _openWindows.Remove(id);
+        var opening = _openWindows
+            .OrderBy(entry =>
+            {
+                int index = _initializationOpenOrder.IndexOf(entry.Value);
+                return index < 0 ? int.MaxValue : index;
+            })
+            .ToArray();
+        _initializing = false;
+        _closedDuringInitialization.Clear();
+        _initializationOpenOrder.Clear();
+        foreach (var (id, open) in opening)
+        {
+            if (open.Enabled || !_openWindows.TryGetValue(id, out var current) || !ReferenceEquals(open, current))
+                continue;
+            try
+            {
+                Enable(id, open);
+            }
+            catch (Exception error)
+            {
+                EditorReports.Error($"Acacia editor window '{id}' failed to reopen: {error}");
+            }
+        }
+    }
+
+    internal bool UpdateWindows(double now)
+    {
+        var updated = false;
+        foreach (var (id, open) in _openWindows.ToArray())
+        {
+            if (
+                !open.Visible
+                || !open.HasUpdate
+                || !_openWindows.TryGetValue(id, out var current)
+                || !ReferenceEquals(open, current)
+            )
+                continue;
+            if (open.NextUpdate is null)
+            {
+                open.NextUpdate = now + open.Window.UpdateInterval.TotalMilliseconds;
+                continue;
+            }
+            if (now < open.NextUpdate.Value)
+                continue;
+            updated = true;
+            RunCallback(id, open.Window, window => window.Update());
+            open.NextUpdate = now + open.Window.UpdateInterval.TotalMilliseconds;
+        }
+        return updated;
+    }
+
+    private bool OverridesUpdate(Type type)
+    {
+        if (!_updateOverrides.TryGetValue(type, out var updates))
+        {
+            var definition = type.IsGenericType ? type.GetGenericTypeDefinition() : type;
+            updates =
+                EditorDeclarationTable
+                    .Read(definition.Assembly, null)
+                    ?.UpdatingWindows.Contains(definition.FullName ?? definition.Name) == true;
+            _updateOverrides.Add(type, updates);
+        }
+        return updates;
+    }
+
+    /// <summary>
+    /// Hands the open window the asset it declared it opens; what the window throws reaches the caller.
+    /// </summary>
+    internal void AssetOpened(string id, string assetId, string path)
+    {
+        if (!_openWindows.TryGetValue(id, out var open))
+            throw new ArgumentException($"Editor window '{id}' is not open.");
+        open.Window.AssetOpened(assetId, path);
+    }
+
+    internal void OnEditorEvent(EditorEventKind kind)
+    {
+        Action<EditorWindow>? callback = kind switch
+        {
+            EditorEventKind.SelectionChanged => window => window.OnSelectionChanged(),
+            EditorEventKind.HierarchyChanged => window => window.HierarchyChanged(),
+            EditorEventKind.AssetsChanged => window => window.ProjectChanged(),
+            _ => null,
+        };
+        if (callback is null)
+            return;
+        foreach (var (id, open) in _openWindows.ToArray())
+        {
+            if (_openWindows.TryGetValue(id, out var current) && ReferenceEquals(open, current))
+                RunCallback(id, open.Window, callback);
+        }
+    }
+
+    internal void SetVisibility(IReadOnlyCollection<string> visible)
+    {
+        var shown = visible.ToHashSet(StringComparer.Ordinal);
+        foreach (var (id, open) in _openWindows.ToArray())
+        {
+            if (!_openWindows.TryGetValue(id, out var current) || !ReferenceEquals(open, current))
+                continue;
+            var isVisible = shown.Contains(id);
+            if (open.Visible == isVisible)
+                continue;
+            open.Visible = isVisible;
+            open.NextUpdate = null;
+            if (!isVisible && _focusedWindow == id)
+                SetFocus(id, null);
+            if (_openWindows.TryGetValue(id, out current) && ReferenceEquals(open, current))
+                RunCallback(
+                    id,
+                    open.Window,
+                    isVisible ? window => window.BecameVisible() : window => window.BecameInvisible()
+                );
+        }
+    }
+
+    internal void SetFocus(string? previous, string? current)
+    {
+        if (current is null && _focusedWindow != previous)
+            return;
+        if (current is not null && (!_openWindows.TryGetValue(current, out var candidate) || !candidate.Visible))
+            current = null;
+        if (_focusedWindow == current)
+            return;
+        var lost = _focusedWindow;
+        _focusedWindow = null;
+        if (lost is not null && _openWindows.TryGetValue(lost, out var old))
+            RunCallback(lost, old.Window, window => window.OnLostFocus());
+        if (current is not null && _openWindows.TryGetValue(current, out var next) && next.Visible)
+        {
+            _focusedWindow = current;
+            RunCallback(current, next.Window, window => window.OnFocus());
+        }
+    }
+
+    private static void RunCallback(string id, EditorWindow window, Action<EditorWindow> callback)
+    {
+        try
+        {
+            callback(window);
+        }
+        catch (Exception error)
+        {
+            EditorReports.Error($"Acacia editor window '{id}' callback failed: {error}");
+        }
+    }
 }

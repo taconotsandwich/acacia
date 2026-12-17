@@ -76,7 +76,6 @@
     <Compile Include="SystemNativeLibraryProbe.cs" />
     <Compile Include="NativePluginFixture.cs" />
     <Compile Include="NativePluginPInvokeTests.cs" />
-    <Compile Include="NativeTestFixtures.Animation.cs" />
     <Compile Include="NativeTestFixtures.cs" />
     <Compile Include="NodeBatchApiTests.cs" />
     <Compile Include="NodeTests.cs" />
@@ -140,13 +139,11 @@
     <Compile Include="ScriptImplicitWriteBatchTests.SameValueWrites.cs" />
     <Compile Include="ScriptImplicitWriteBatchTests.cs" />
     <Compile Include="ScriptLifecycleDescriptorTests.cs" />
-    <Compile Include="ScriptOwnerCacheEpochTests.Eviction.cs" />
     <Compile Include="ScriptOwnerCacheEpochTests.cs" />
     <Compile Include="ScriptPacketDataPlaneCollection.cs" />
     <Compile Include="ScriptPacketWireTests.cs" />
     <Compile Include="ScriptReferenceFactoryRegistrationTests.cs" />
     <Compile Include="ScriptReferenceGraphCaptureTests.cs" />
-    <Compile Include="ScriptReferenceHandleInstallTests.Retirement.cs" />
     <Compile Include="ScriptReferenceHandleInstallTests.cs" />
     <Compile Include="ScriptReferenceTransactionPacketTests.Exchange.cs" />
     <Compile Include="ScriptReferenceTransactionPacketTests.FailuresAndLifecycle.cs" />
@@ -490,13 +487,11 @@
     <Compile Include="ProjectSettingsTests.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_INPUT;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING;'))))">
-    <Compile Include="InputBindingTests.Lifetime.cs" />
     <Compile Include="RebindListenerScript.cs" />
     <Compile Include="InputBindingTests.cs" />
     <Compile Include="InputProviderTests.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_INPUT;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_TIMELINE;'))))">
-    <Compile Include="DataAssetTests.Fixtures.cs" />
     <Compile Include="DataAssetTests.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_INPUT;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW;'))))">
@@ -568,7 +563,6 @@
     <Compile Include="NativeNetworkHarness.cs" />
     <Compile Include="NetTypeRegistryUnloadTests.cs" />
     <Compile Include="NetworkAbiTests.cs" />
-    <Compile Include="NetworkAuthenticationTests.TransportIntegration.cs" />
     <Compile Include="NetworkAuthenticationTests.cs" />
     <Compile Include="NetworkPlayExitTests.cs" />
     <Compile Include="NetworkingIntegrationTests.ApiAndTeardown.cs" />
@@ -591,7 +585,6 @@
     <Compile Include="PoseSnapshot.cs" />
     <Compile Include="RpcRoutingFixture.cs" />
     <Compile Include="UnreliableNotice.cs" />
-    <Compile Include="NetworkingWireFormTests.NetSerializable.cs" />
     <Compile Include="NetworkingWireFormTests.cs" />
     <Compile Include="SourceGeneratorTests.NetworkingAndRuntime.cs" />
     <Compile Include="SourceGeneratorTests.NetworkingCustom.cs" />
@@ -824,12 +817,7 @@
     <Compile Include="TweenHandleContractTests.cs" />
     <Compile Include="TweenHostDispatchTests.cs" />
     <Compile Include="TweenIdentityTests.cs" />
-    <Compile Include="TweenNativeTimelineTests.IntegrationContractTests.cs" />
     <Compile Include="TweenNativeLifecycleTests.cs" />
-    <Compile Include="TweenNativeTimelineTests.Channels.cs" />
-    <Compile Include="TweenNativeTimelineTests.Curves.cs" />
-    <Compile Include="TweenNativeTimelineTests.Helpers.cs" />
-    <Compile Include="TweenNativeTimelineTests.Seek.cs" />
     <Compile Include="TweenNativeTimelineTests.cs" />
     <Compile Include="TweenNotificationOrderTests.cs" />
     <Compile Include="TweenOutputTests.cs" />
@@ -839,7 +827,6 @@
     <Compile Include="TweenRepeatTests.cs" />
     <Compile Include="TweenResetReportTests.cs" />
     <Compile Include="TweenSequenceEasingTests.cs" />
-    <Compile Include="TweenNativeTimelineTests.SequenceTests.cs" />
     <Compile Include="TweenSerializationTests.cs" />
     <Compile Include="TweenTypedBindingTests.cs" />
     <Compile Include="TweenWaitAssertions.cs" />

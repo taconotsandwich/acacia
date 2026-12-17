@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using Acacia.Engine.Serialization;
 
@@ -200,5 +201,152 @@ public sealed partial class AudioSourceGraphDefinition
             default:
                 throw new ArgumentException("Unsupported source graph value.", nameof(value));
         }
+    }
+
+    /// <summary>Copies this definition with checked defaults for named value inputs.</summary>
+    public AudioSourceGraphDefinition WithPreset(IReadOnlyDictionary<string, AudioGraphValue> preset)
+    {
+        ArgumentNullException.ThrowIfNull(preset);
+        var request = AudioSourceGraphNode.Table(("definition", _value), ("preset", PresetValues(preset)));
+        return new(Transform(request, false));
+    }
+
+    /// <summary>
+    /// Inserts independent nodes. Bound inputs read parent output pins; unbound value/trigger
+    /// inputs become scope.name. Audio inputs require bindings. Errors leave this definition unchanged.
+    /// </summary>
+    public AudioGraphComposition Compose(
+        string scope,
+        AudioSourceGraphDefinition subgraph,
+        IReadOnlyDictionary<string, AudioGraphPin>? bindings = null,
+        IReadOnlyDictionary<string, AudioGraphValue>? preset = null
+    )
+    {
+        ArgumentNullException.ThrowIfNull(scope);
+        ArgumentNullException.ThrowIfNull(subgraph);
+        var request = AudioSourceGraphNode.Table(
+            ("definition", _value),
+            ("subgraph", subgraph._value),
+            ("namespace", scope),
+            (
+                "bindings",
+                bindings?.ToDictionary(pair => pair.Key, pair => (object)pair.Value.ToValue(), StringComparer.Ordinal)
+                    ?? new Dictionary<string, object>()
+            ),
+            ("preset", PresetValues(preset))
+        );
+        var result = Transform(request, true);
+        var composition = (IReadOnlyDictionary<string, object>)result["composition"];
+        var outputs = ((IReadOnlyDictionary<string, object>)composition["outputs"]).ToDictionary(
+            pair => pair.Key,
+            pair =>
+            {
+                var pin = (IReadOnlyDictionary<string, object>)pair.Value;
+                return new AudioGraphPin(checked((uint)(long)pin["node"]), (string)pin["pin"]);
+            },
+            StringComparer.Ordinal
+        );
+        var inputs = ((IReadOnlyDictionary<string, object>)composition["inputs"]).ToDictionary(
+            pair => pair.Key,
+            pair => (string)pair.Value,
+            StringComparer.Ordinal
+        );
+        var nodes = ((IReadOnlyDictionary<string, object>)composition["nodes"]).ToDictionary(
+            pair => uint.Parse(pair.Key, CultureInfo.InvariantCulture),
+            pair => checked((uint)(long)pair.Value)
+        );
+        var definition = (Dictionary<string, object>)result["definition"];
+        _value.Clear();
+        foreach (var pair in definition)
+            _value.Add(pair.Key, pair.Value);
+        return new(outputs, inputs, nodes);
+    }
+
+    private static Dictionary<string, object> PresetValues(IReadOnlyDictionary<string, AudioGraphValue>? preset) =>
+        preset?.ToDictionary(pair => pair.Key, pair => (object)pair.Value.ToValue(), StringComparer.Ordinal)
+        ?? new Dictionary<string, object>();
+
+    private static unsafe Dictionary<string, object> Transform(Dictionary<string, object> request, bool compose)
+    {
+        var bytes = BinaryValueWriter.EncodeTable(request);
+        fixed (byte* data = bytes)
+        {
+            int count = compose
+                ? NativeMethods.acacia_audio_source_graph_compose((IntPtr)data, (uint)bytes.Length, IntPtr.Zero, 0)
+                : NativeMethods.acacia_audio_source_graph_preset((IntPtr)data, (uint)bytes.Length, IntPtr.Zero, 0);
+            if (count < 0)
+                throw new InvalidOperationException(NativeErrors.Describe("Source graph composition failed"));
+            var output = new byte[count];
+            fixed (byte* destination = output)
+            {
+                int written = compose
+                    ? NativeMethods.acacia_audio_source_graph_compose(
+                        (IntPtr)data,
+                        (uint)bytes.Length,
+                        (IntPtr)destination,
+                        (uint)count
+                    )
+                    : NativeMethods.acacia_audio_source_graph_preset(
+                        (IntPtr)data,
+                        (uint)bytes.Length,
+                        (IntPtr)destination,
+                        (uint)count
+                    );
+                if (written != count)
+                    throw new InvalidOperationException(NativeErrors.Describe("Source graph composition failed"));
+            }
+            return BinaryValueReader.DecodeTable(output);
+        }
+    }
+
+    /// <summary>
+    /// Resolve assets and compile off the audio thread. Requires an audio output; an optional finished trigger begins
+    /// the configured tail.
+    /// </summary>
+    public AudioSourceGraph Prepare(
+        uint sampleRate,
+        AudioSourceGraphOptions? options = null,
+        IReadOnlyDictionary<string, AudioClipAsset>? clips = null
+    )
+    {
+        using AudioMemory memory = AudioMemory.FromRuntime();
+        return Prepare(memory, sampleRate, options, clips);
+    }
+
+    internal unsafe AudioSourceGraph Prepare(
+        AudioMemory memory,
+        uint sampleRate,
+        AudioSourceGraphOptions? options = null,
+        IReadOnlyDictionary<string, AudioClipAsset>? clips = null
+    )
+    {
+        ArgumentNullException.ThrowIfNull(memory);
+        ulong owner = memory.RequireHandle();
+        ArgumentOutOfRangeException.ThrowIfZero(sampleRate);
+        var limits = options ?? new AudioSourceGraphOptions();
+        limits.Validate();
+        byte[] bytes = ToRuntimeBytes();
+        var layout = ValidateBytes(bytes, sampleRate, clips);
+        using var scope = new AudioGraphClipScope(clips);
+        ulong handle;
+        fixed (byte* data = bytes)
+        fixed (FfiAudioGraphClip* bindings = scope.Bindings)
+            AudioInterop.Check(
+                NativeMethods.acacia_audio_source_graph_prepare(
+                    owner,
+                    (IntPtr)data,
+                    (uint)bytes.Length,
+                    sampleRate,
+                    limits.TailSeconds,
+                    limits.ControlCapacity,
+                    (IntPtr)bindings,
+                    (uint)scope.Bindings.Length,
+                    (IntPtr)(&handle)
+                ),
+                "Source graph preparation failed"
+            );
+        GC.KeepAlive(clips);
+        GC.KeepAlive(memory);
+        return new AudioSourceGraph(handle, sampleRate, limits, layout);
     }
 }

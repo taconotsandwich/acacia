@@ -388,4 +388,205 @@ internal static partial class TimelineBlendCoordinator
 
     /// <summary>Test helper: how many distinct blend pools are currently pending.</summary>
     internal static int PendingPoolCount => Pending.Count;
+
+    private static ulong _checkpointGeneration;
+
+    internal static CheckpointOwnership CaptureOwnership(IReadOnlyList<TimelinePlayer> players) => new(players);
+
+    internal sealed class CheckpointOwnership
+    {
+        private readonly HashSet<TimelinePlayer> _players;
+        private readonly Dictionary<BlendKey, Ownership> _saved = new();
+        private readonly Dictionary<BlendKey, Action> _values = new();
+        private readonly ulong _generation = _checkpointGeneration;
+
+        internal CheckpointOwnership(IReadOnlyList<TimelinePlayer> players)
+        {
+            _players = new(players, ReferenceEqualityComparer.Instance);
+            Validate();
+            foreach (var (key, record) in Owned)
+            {
+                if (!record.Owners.Overlaps(_players))
+                    continue;
+                var copy = new Ownership(record.ValueType, record.Restore, record.CaptureCurrent);
+                copy.Owners.UnionWith(record.Owners);
+                _saved.Add(key, copy);
+                _values.Add(
+                    key,
+                    record.CaptureCurrent()
+                        ?? throw new InvalidOperationException(
+                            $"Cannot checkpoint unreadable property '{key.PropertyPath}'."
+                        )
+                );
+            }
+        }
+
+        internal void Validate()
+        {
+            if (_generation != _checkpointGeneration)
+                throw new InvalidOperationException("Timeline play session ended since capture.");
+            if (Pending.Count != 0)
+                throw new InvalidOperationException("Flush timeline properties before capture or restore.");
+            foreach (var (key, record) in Owned)
+            {
+                if (
+                    (record.Owners.Overlaps(_players) || _saved.ContainsKey(key)) && !record.Owners.IsSubsetOf(_players)
+                )
+                    throw new InvalidOperationException(
+                        $"Checkpoint must include every owner of '{key.PropertyPath}'."
+                    );
+            }
+            foreach (var (key, record) in _saved)
+                if (record.CaptureCurrent() is null)
+                    throw new InvalidOperationException(
+                        $"Checkpoint property '{key.PropertyPath}' is no longer available."
+                    );
+        }
+
+        internal void Restore(ref CallbackFailures failures)
+        {
+            foreach (var (key, record) in Owned.ToArray())
+            {
+                if (!record.Owners.Overlaps(_players))
+                    continue;
+                Owned.Remove(key);
+                if (_saved.ContainsKey(key))
+                    continue;
+                try
+                {
+                    record.Restore?.Invoke();
+                }
+                catch (Exception exception)
+                {
+                    failures.Add(exception);
+                }
+            }
+            foreach (var (key, record) in _saved)
+            {
+                var copy = new Ownership(record.ValueType, record.Restore, record.CaptureCurrent);
+                copy.Owners.UnionWith(record.Owners);
+                Owned[key] = copy;
+                try
+                {
+                    _values[key]();
+                }
+                catch (Exception exception)
+                {
+                    failures.Add(exception);
+                }
+            }
+        }
+    }
+
+    private static readonly Dictionary<BlendKey, Ownership> Owned = new();
+    private static readonly HashSet<BlendKey> ReportedMismatches = new();
+
+    // Unit tests capture value type mismatches here instead of calling the native log.
+    private static Action<string> _errorSink = LogError;
+
+    internal static void SetErrorSinkForTests(Action<string>? errorSink) => _errorSink = errorSink ?? LogError;
+
+    private static void LogError(string message) => Debug.LogError(message, "Timeline");
+
+    /// <summary>
+    /// The players that drive one property, its value type, and how to write back the value the
+    /// first of them found; null when the binder could not read it.
+    /// </summary>
+    private sealed class Ownership(Type valueType, Action? restore, Func<Action?> captureCurrent)
+    {
+        public readonly HashSet<TimelinePlayer> Owners = new(ReferenceEqualityComparer.Instance);
+
+        public Type ValueType => valueType;
+
+        public Action? Restore => restore;
+        public Func<Action?> CaptureCurrent => captureCurrent;
+    }
+
+    /// <summary>
+    /// Make <paramref name="owner"/> an owner of the property <paramref name="binder"/> writes on
+    /// <paramref name="entity"/>, before it posts this frame's value. The first owner captures the
+    /// property's current value. Returns false, after reporting, when the property holds another
+    /// value type, and the post must be dropped.
+    /// </summary>
+    internal static bool Claim<T>(TimelinePlayer owner, EntityRef entity, ITrackBinder<T> binder, out BlendKey key)
+    {
+        string propertyPath = binder.PropertyPath;
+        ArgumentNullException.ThrowIfNull(propertyPath);
+        key = new BlendKey(entity.Inner.Bits, propertyPath);
+        if (Owned.TryGetValue(key, out var record))
+        {
+            if (record.ValueType != typeof(T))
+            {
+                ReportMismatch(key, record.ValueType, typeof(T));
+                return false;
+            }
+            record.Owners.Add(owner);
+            return true;
+        }
+        if (Pending.TryGetValue(key, out var entry) && entry.ValueType != typeof(T))
+        {
+            ReportMismatch(key, entry.ValueType, typeof(T));
+            return false;
+        }
+
+        Action? restore = null;
+        if (binder.TryRead(entity, out var original))
+        {
+            // A target destroyed or stripped of the component since is left alone.
+            restore = () =>
+            {
+                if (binder.TryRead(entity, out _))
+                    binder.Apply(entity, original);
+            };
+        }
+        record = new Ownership(typeof(T), restore, () =>
+        {
+            if (!binder.TryRead(entity, out var value))
+                return null;
+            return () => binder.Apply(entity, value);
+        });
+        record.Owners.Add(owner);
+        Owned[key] = record;
+        return true;
+    }
+
+    /// <summary>
+    /// Remove <paramref name="owner"/> from the owners of <paramref name="key"/>. The last owner
+    /// to leave drops this frame's pending post and writes back the captured value right away,
+    /// so a player that claims the property later in the frame captures that value again.
+    /// </summary>
+    internal static void Release(TimelinePlayer owner, BlendKey key, ref CallbackFailures failures)
+    {
+        if (!Owned.TryGetValue(key, out var record) || !record.Owners.Remove(owner) || record.Owners.Count > 0)
+            return;
+        Owned.Remove(key);
+        Pending.Remove(key);
+        try
+        {
+            record.Restore?.Invoke();
+        }
+        catch (Exception exception)
+        {
+            failures.Add(exception);
+        }
+    }
+
+    private static bool OwnerAccepts(BlendKey key, Type valueType)
+    {
+        if (!Owned.TryGetValue(key, out var record) || record.ValueType == valueType)
+            return true;
+        ReportMismatch(key, record.ValueType, valueType);
+        return false;
+    }
+
+    private static void ReportMismatch(BlendKey key, Type held, Type posted)
+    {
+        if (!ReportedMismatches.Add(key))
+            return;
+        var entity = new EntityRef(new Entity { Bits = key.EntityBits });
+        _errorSink(
+            $"timeline property '{key.PropertyPath}' on {entity} holds {held} values; "
+                + $"a {posted} post to it was dropped"
+        );
+    }
 }

@@ -6,6 +6,7 @@ using Acacia.Engine.Cameras2D;
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
 using Acacia.Engine.Cameras3D;
+using Acacia.Engine.Rendering;
 #endif
 
 namespace Acacia.Engine.UI;
@@ -507,5 +508,168 @@ public sealed partial class UICanvas : Component
     {
         if (mode == RenderMode.WorldSpace && worldPlacement == 0)
             throw new InvalidOperationException("WorldSpace UICanvas requires world placement.");
+    }
+
+    /// <summary>
+    /// Show <paramref name="texture"/> in <paramref name="element"/> of this
+    /// canvas, where the element's image goes, in place of what its document
+    /// says it draws.
+    /// </summary>
+    /// <remarks>
+    /// The element is scaled into its box the way any image is and draws what
+    /// the texture held at the end of the frame before, so a camera can draw
+    /// into a texture this canvas shows. Showing another texture replaces the
+    /// one shown. The element keeps showing it until <see cref="ClearImage"/>,
+    /// until the texture is disposed, or until the canvas loads its document
+    /// again.
+    /// </remarks>
+    /// <exception cref="ArgumentException">
+    /// The element is not a live element of this canvas, the texture is not
+    /// one of the default format, or something else already shows an image in
+    /// the element. The element keeps what it showed.
+    /// </exception>
+    public void ShowImage(UIElementId element, RenderTexture texture)
+    {
+        ArgumentNullException.ThrowIfNull(texture);
+        ulong handle = texture.Handle;
+        EnsureImageElement(element);
+        ThrowIfRefused(
+            NativeMethods.acacia_ui_element_render_texture_set(Entity.Inner, element.Slot, element.Generation, handle),
+            nameof(texture)
+        );
+    }
+
+    /// <summary>
+    /// Show the runtime <paramref name="texture"/> in
+    /// <paramref name="element"/> of this canvas, where the element's image
+    /// goes, in place of what its document says it draws.
+    /// </summary>
+    /// <remarks>
+    /// The texture must be <see cref="TextureFormat.Rgba8UnormSrgb"/>, as
+    /// <see cref="RuntimeTexture.FromImage"/> makes it by default, and applied while
+    /// a GPU is present, so it has a GPU texture. The element is scaled into
+    /// its box the way any image is and draws what the texture held at the end
+    /// of the frame before, so new pixels applied to it show up. Showing
+    /// another texture replaces the one shown. The element keeps showing it
+    /// until <see cref="ClearImage"/>, until the texture is disposed, or until
+    /// the canvas loads its document again.
+    /// </remarks>
+    /// <exception cref="ArgumentException">
+    /// The element is not a live element of this canvas, the texture is not
+    /// an applied Rgba8UnormSrgb texture, or something else already shows an image
+    /// in the element. The element keeps what it showed.
+    /// </exception>
+    public void ShowImage(UIElementId element, RuntimeTexture texture)
+    {
+        ArgumentNullException.ThrowIfNull(texture);
+        ulong handle = texture.Handle;
+        EnsureImageElement(element);
+        ThrowIfRefused(
+            NativeMethods.acacia_ui_element_texture_set(Entity.Inner, element.Slot, element.Generation, handle),
+            nameof(texture)
+        );
+    }
+
+    /// <summary>
+    /// Stop showing the image <paramref name="element"/> was handed, so it
+    /// draws what its document says again. An element that was handed none is
+    /// left as it is.
+    /// </summary>
+    /// <exception cref="ArgumentException">
+    /// The element is not a live element of this canvas.
+    /// </exception>
+    public void ClearImage(UIElementId element)
+    {
+        EnsureImageElement(element);
+        ThrowIfRefused(
+            NativeMethods.acacia_ui_element_render_texture_set(Entity.Inner, element.Slot, element.Generation, 0),
+            nameof(element)
+        );
+    }
+
+    private void EnsureImageElement(UIElementId element)
+    {
+        if (element.IsNone)
+            throw new ArgumentException("An image must be shown in an element.", nameof(element));
+        EntityGuards.EnsureAlive(Entity.Inner);
+    }
+
+    private static void ThrowIfRefused(StatusCode status, string parameter)
+    {
+        if (status == StatusCode.InvalidArgument)
+            throw new ArgumentException(NativeErrors.Describe("The element cannot show this image", status), parameter);
+        ThrowIfFailed(status, "Failed to set a UICanvas element image");
+    }
+
+    /// <summary>
+    /// The element of another canvas this canvas is drawn in, or <c>null</c>
+    /// when it is drawn on its own window.
+    /// </summary>
+    /// <remarks>
+    /// A mounted canvas is laid out in the element's content box and follows
+    /// it as the host lays out, scrolls and resizes. It is drawn inside the
+    /// host, clipped to that box, and takes the pointer, wheel, focus and
+    /// keys the host routes to it there. Whatever the host draws over the
+    /// element, its popups and menus included, stays over the mounted canvas
+    /// and takes input first. The mounted canvas's own popups, menus and
+    /// tooltips are the window's: they are placed against the window, drawn
+    /// over everything the host draws and take input wherever they are.
+    /// Where canvases mounted at one element, or at elements one inside
+    /// another, overlap, the one drawn over the others takes the pointer; one
+    /// mounted at an element is drawn over those mounted inside it. Tab moves
+    /// focus into the canvas where its element is in the host's order, after
+    /// what the element holds, and on out to what the host wrote next.
+    /// While mounted, the canvas is drawn on its host's window rather than
+    /// <see cref="TargetWindow"/>.
+    /// </remarks>
+    /// <exception cref="ArgumentException">
+    /// The mount names no element, its host is not a live canvas, or its host
+    /// is this canvas or is drawn inside it, which would draw the canvas inside
+    /// itself. The canvas keeps the mount it had.
+    /// </exception>
+    public UICanvasMount? Mount
+    {
+        get
+        {
+            EntityGuards.EnsureAlive(Entity.Inner);
+            FfiUICanvasMount data;
+            unsafe
+            {
+                ThrowIfFailed(
+                    NativeMethods.acacia_ui_canvas_mount_get(Entity.Inner, (nint)(&data)),
+                    "Failed to read UICanvas mount"
+                );
+            }
+            if (data.Host == 0)
+                return null;
+            var host = new Entity { Bits = data.Host };
+            EntityGuards.EnsureAlive(host);
+            return new UICanvasMount(new EntityRef(host), new UIElementId(data.ElementSlot, data.ElementGeneration));
+        }
+        set
+        {
+            FfiUICanvasMount data = default;
+            if (value is { } mount)
+            {
+                if (mount.Element.IsNone)
+                    throw new ArgumentException("A UICanvas mount must name an element.", nameof(value));
+                EntityGuards.EnsureAlive(mount.Host.Inner);
+                data.Host = mount.Host.Inner.Bits;
+                data.ElementSlot = mount.Element.Slot;
+                data.ElementGeneration = mount.Element.Generation;
+            }
+            EntityGuards.EnsureAlive(Entity.Inner);
+            StatusCode status;
+            unsafe
+            {
+                status = NativeMethods.acacia_ui_canvas_mount_set(Entity.Inner, (nint)(&data));
+            }
+            if (status == StatusCode.InvalidArgument)
+                throw new ArgumentException(
+                    NativeErrors.Describe("A UICanvas cannot be mounted there", status),
+                    nameof(value)
+                );
+            ThrowIfFailed(status, "Failed to write UICanvas mount");
+        }
     }
 }
