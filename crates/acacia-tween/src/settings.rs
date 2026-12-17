@@ -41,6 +41,7 @@ impl TweenClock {
     }
 
     /// Encode built-in clocks cleanly for ABI / legacy wire tables.
+    #[doc(hidden)]
     pub fn wire_code(self) -> Option<u8> {
         match self {
             Self::Clock(id) if id.is_game() => Some(0),
@@ -113,6 +114,7 @@ impl TweenSettings {
     }
 
     #[inline(always)]
+    #[doc(hidden)]
     pub fn validate(&self, duration: f64) -> Result<(), TweenError> {
         validate_time(self.delay)?;
         validate_time(self.time_scale)?;

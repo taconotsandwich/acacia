@@ -81,6 +81,7 @@ impl<T: TweenType> TweenBinding<T> {
 
     /// Register safe typed accessors for a native Rust component. The offset
     /// identifies overlapping ownership; reads and writes use the accessors.
+    #[doc(hidden)]
     pub fn register_native<C: Send + Sync + 'static>(
         world: &mut World,
         field_path: &str,

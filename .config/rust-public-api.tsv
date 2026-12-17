@@ -4467,8 +4467,6 @@ acacia-tween	Acacia.Engine	enum	TweenError			script
 acacia-tween	Acacia.Engine	enum	TweenOutcome			script
 acacia-tween	Acacia.Engine	enum	TweenPlaybackState			script
 acacia-tween	Acacia.Engine	enum	TweenUpdatePhase			script
-acacia-tween	Acacia.Engine	field	TweenId	session		script
-acacia-tween	Acacia.Engine	field	TweenId	slot		script
 acacia-tween	Acacia.Engine	field	TweenPunchSettings	damping		script
 acacia-tween	Acacia.Engine	field	TweenPunchSettings	frequency		script
 acacia-tween	Acacia.Engine	field	TweenResult	completed_cycles		script
@@ -4502,7 +4500,6 @@ acacia-tween	Acacia.Engine	method	TweenBinding	byte_offset	self	script
 acacia-tween	Acacia.Engine	method	TweenBinding	component_type	self	script
 acacia-tween	Acacia.Engine	method	TweenBinding	field_path	self	script
 acacia-tween	Acacia.Engine	method	TweenBinding	register	assoc|fallible	script
-acacia-tween	Acacia.Engine	method	TweenBinding	register_native	assoc|fallible	script
 acacia-tween	Acacia.Engine	method	TweenBinding	resolve	assoc|fallible	script
 acacia-tween	Acacia.Engine	method	TweenBindings	bind_callback	self|fallible	script
 acacia-tween	Acacia.Engine	method	TweenBindings	bind_target	self|fallible	script
@@ -4525,7 +4522,6 @@ acacia-tween	Acacia.Engine	method	TweenClip	to	assoc|fallible	script
 acacia-tween	Acacia.Engine	method	TweenClip	with	self|fallible	script
 acacia-tween	Acacia.Engine	method	TweenClock	clock_id	self|fallible	script
 acacia-tween	Acacia.Engine	method	TweenClock	named	assoc|fallible	script
-acacia-tween	Acacia.Engine	method	TweenClock	wire_code	self|fallible	script
 acacia-tween	Acacia.Engine	method	TweenEffects	punch	assoc|fallible	script
 acacia-tween	Acacia.Engine	method	TweenEffects	shake	assoc|fallible	script
 acacia-tween	Acacia.Engine	method	TweenHandle	cancel	self|fallible	script
@@ -4534,7 +4530,6 @@ acacia-tween	Acacia.Engine	method	TweenHandle	get_snapshot	self|fallible	script
 acacia-tween	Acacia.Engine	method	TweenHandle	id	self	script
 acacia-tween	Acacia.Engine	method	TweenHandle	is_active	self	script
 acacia-tween	Acacia.Engine	method	TweenHandle	kill	self|fallible	script
-acacia-tween	Acacia.Engine	method	TweenHandle	new	assoc	script
 acacia-tween	Acacia.Engine	method	TweenHandle	on_complete	self|fallible	script
 acacia-tween	Acacia.Engine	method	TweenHandle	on_terminated	self|fallible	script
 acacia-tween	Acacia.Engine	method	TweenHandle	pause	self|fallible	script
@@ -4544,7 +4539,6 @@ acacia-tween	Acacia.Engine	method	TweenHandle	set_progress	self|fallible	script
 acacia-tween	Acacia.Engine	method	TweenHandle	set_time_scale	self|fallible	script
 acacia-tween	Acacia.Engine	method	TweenHandle	wait_async	self|fallible	script
 acacia-tween	Acacia.Engine	method	TweenId	is_valid	self	script
-acacia-tween	Acacia.Engine	method	TweenId	new	assoc	script
 acacia-tween	Acacia.Engine	method	TweenRepeat	forever	assoc	script
 acacia-tween	Acacia.Engine	method	TweenRepeat	incremental	assoc|fallible	script
 acacia-tween	Acacia.Engine	method	TweenRepeat	restart	assoc|fallible	script
@@ -4566,7 +4560,6 @@ acacia-tween	Acacia.Engine	method	TweenSequence	play_with	self|fallible	script
 acacia-tween	Acacia.Engine	method	TweenSequence	to_clip	self|fallible	script
 acacia-tween	Acacia.Engine	method	TweenSequence	with	self|fallible	script
 acacia-tween	Acacia.Engine	method	TweenSettings	evaluate	self	script
-acacia-tween	Acacia.Engine	method	TweenSettings	validate	self|fallible	script
 acacia-tween	Acacia.Engine	method	TweenTarget	audio_pitch	assoc	script
 acacia-tween	Acacia.Engine	method	TweenTarget	audio_volume	assoc	script
 acacia-tween	Acacia.Engine	method	TweenTarget	axis	assoc|fallible	script
@@ -4583,7 +4576,6 @@ acacia-tween	Acacia.Engine	method	TweenTarget	local_scale_3d	assoc|fallible	scri
 acacia-tween	Acacia.Engine	method	TweenTarget	material_color	assoc|fallible	script
 acacia-tween	Acacia.Engine	method	TweenTarget	material_float	assoc|fallible	script
 acacia-tween	Acacia.Engine	method	TweenTarget	named	assoc|fallible	script
-acacia-tween	Acacia.Engine	method	TweenTarget	output	assoc|fallible	script
 acacia-tween	Acacia.Engine	method	TweenTarget	uniform_scale_2d	assoc|fallible	script
 acacia-tween	Acacia.Engine	method	TweenTarget	uniform_scale_3d	assoc|fallible	script
 acacia-tween	Acacia.Engine	method	TweenTarget	world_position_2d	assoc|fallible	script
@@ -5429,9 +5421,7 @@ acacia-zone	Acacia.Engine	method	ZoneProfile	validate	self|fallible	script
 acacia-zone	Acacia.Engine	method	ZoneProfile	with	self|fallible	script
 acacia-zone	Acacia.Engine	method	ZoneQuery	contributions	self|fallible	script
 acacia-zone	Acacia.Engine	method	ZoneQuery	dimension	self	script
-acacia-zone	Acacia.Engine	method	ZoneQuery	layers	self	script
 acacia-zone	Acacia.Engine	method	ZoneQuery	resolve	self|fallible	script
-acacia-zone	Acacia.Engine	method	ZoneQuery	snapshot_revision	self	script
 acacia-zone	Acacia.Engine	method	ZoneQuery2D	contributions	self|fallible	script
 acacia-zone	Acacia.Engine	method	ZoneQuery2D	layers	self	script
 acacia-zone	Acacia.Engine	method	ZoneQuery2D	point	self	script
@@ -5453,10 +5443,6 @@ acacia-zone	Acacia.Engine	method	Zones	install	assoc	script
 acacia-zone	Acacia.Engine	method	Zones	prepare	assoc	script
 acacia-zone	Acacia.Engine	method	Zones	query_2d	assoc|fallible	script
 acacia-zone	Acacia.Engine	method	Zones	query_3d	assoc|fallible	script
-acacia-zone	Acacia.Engine	method	Zones	register_zone_2d_descriptor	assoc	script
-acacia-zone	Acacia.Engine	method	Zones	register_zone_3d_descriptor	assoc	script
-acacia-zone	Acacia.Engine	method	Zones	snapshot_2d	assoc	script
-acacia-zone	Acacia.Engine	method	Zones	snapshot_3d	assoc	script
 acacia-zone	Acacia.Engine	struct	Zone2D		pub_fields=shape,priority,blend_distance,weight,layers,profile	script
 acacia-zone	Acacia.Engine	struct	Zone3D		pub_fields=shape,priority,blend_distance,weight,layers,profile	script
 acacia-zone	Acacia.Engine	struct	ZoneContribution		pub_fields=source,profile,priority,is_global,factor,resolved_weight,value	script
