@@ -119,6 +119,55 @@ public sealed class TwinMismatchTests
     }
 
     [Fact]
+    public async Task MembersNamedAlikeAcrossStaticAndInstanceStayFourWarnings()
+    {
+        ImmutableArray<Diagnostic> diags = await RunAsync(
+            Tsv(
+                "acacia-editor-rs\tAcacia.Engine\tstruct\tSlot\t\t\tscript",
+                "acacia-editor-rs\tAcacia.Engine\tmethod\tSlot\tvalue\tassoc\tscript",
+                "acacia-editor-rs\tAcacia.Engine\tmethod\tSlot\tcount\tself\tscript"
+            ),
+            """
+            namespace Acacia.Engine;
+            public readonly struct Slot
+            {
+                public int NodeValue => 0;
+                public static int ItemCount() => 0;
+            }
+            """
+        );
+
+        Assert.Equal(4, diags.Length);
+        Assert.Contains(diags, d => d.Id == "ACAAPI007" && d.GetMessage().Contains("'Slot.NodeValue'"));
+        Assert.Contains(diags, d => d.Id == "ACAAPI008" && d.GetMessage().Contains("'Slot::value'"));
+        Assert.Contains(diags, d => d.Id == "ACAAPI007" && d.GetMessage().Contains("'Slot.ItemCount'"));
+        Assert.Contains(diags, d => d.Id == "ACAAPI008" && d.GetMessage().Contains("'Slot::count'"));
+    }
+
+    [Fact]
+    public async Task StaticClassMemberNamedDifferentlyFromASelfMethodIsOneMismatch()
+    {
+        ImmutableArray<Diagnostic> diags = await RunAsync(
+            Tsv(
+                "acacia-time\tAcacia.Engine\tstruct\tClock\t\t\tscript",
+                "acacia-time\tAcacia.Engine\tmethod\tClock\tpause_all\tself\tscript"
+            ),
+            """
+            namespace Acacia.Engine;
+            public static class Clock
+            {
+                public static void Pause() { }
+            }
+            """
+        );
+
+        Diagnostic only = Assert.Single(diags);
+        Assert.Equal("ACAAPI010", only.Id);
+        Assert.Contains("Clock.Pause", only.GetMessage());
+        Assert.Contains("Clock::pause_all", only.GetMessage());
+    }
+
+    [Fact]
     public async Task TryFindPathAgainstInfallibleFindPathStaysAMismatch()
     {
         ImmutableArray<Diagnostic> diags = await RunAsync(

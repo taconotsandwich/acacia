@@ -15,6 +15,14 @@ namespace Acacia.Analyzers
         /// Pairs only mutual, unambiguous best candidates. A shared verb or a tie cannot establish
         /// that two otherwise independent APIs are the same operation.
         /// </summary>
+        /// <param name="csNames">
+        /// The C# items. <c>Static</c> says whether the item belongs to its type rather than to a
+        /// value, and is null when the item may pair with either.
+        /// </param>
+        /// <param name="rustNames">
+        /// The Rust items. <c>Static</c> is true for a constant or associated function, false for a
+        /// field or <c>self</c> method, and null when the item may pair with either.
+        /// </param>
         /// <param name="typeScope">
         /// Whether the names are types or attributes. Those pair only on two shared words, and one
         /// name on two shapes (an interface and a struct) is a mismatch. Members of one name already
@@ -22,8 +30,8 @@ namespace Acacia.Analyzers
         /// instance member, and each is a missing twin.
         /// </param>
         public static List<(int Cs, int Rust)> Pair(
-            IReadOnlyList<(string Name, string Kind)> csNames,
-            IReadOnlyList<(string Name, string Kind)> rustNames,
+            IReadOnlyList<(string Name, string Kind, bool? Static)> csNames,
+            IReadOnlyList<(string Name, string Kind, bool? Static)> rustNames,
             bool typeScope
         )
         {
@@ -41,7 +49,7 @@ namespace Acacia.Analyzers
             {
                 for (int r = 0; r < rustWords.Length; r++)
                 {
-                    if (!Comparable(csNames[c].Kind, rustNames[r].Kind, rustWords[r]))
+                    if (!Comparable(csNames[c], rustNames[r], rustWords[r]))
                     {
                         continue;
                     }
@@ -66,18 +74,29 @@ namespace Acacia.Analyzers
             return result;
         }
 
-        private static bool Comparable(string csKind, string rustKind, string[] rustWords)
+        private static bool Comparable(
+            (string Name, string Kind, bool? Static) cs,
+            (string Name, string Kind, bool? Static) rust,
+            string[] rustWords
+        )
         {
+            // A member of the type and a member of a value are different items, however close
+            // their names: a Rust associated function never renames a C# instance property.
+            if (cs.Static != null && rust.Static != null && cs.Static != rust.Static)
+            {
+                return false;
+            }
+
             // After exact matches, an operation and a data field sharing a noun are
             // insufficient evidence of a rename. Properties can still name Rust getters.
-            if (csKind == "method" && rustKind is "field" or "const")
+            if (cs.Kind == "method" && rust.Kind is "field" or "const")
             {
                 return false;
             }
 
             return !(
-                csKind is "property" or "field"
-                && rustKind is "method" or "trait method"
+                cs.Kind is "property" or "field"
+                && rust.Kind is "method" or "trait method"
                 && rustWords.Length > 1
                 && rustWords[0] is "clear" or "record" or "from" or "set" or "with"
             );

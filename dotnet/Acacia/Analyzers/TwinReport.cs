@@ -19,34 +19,38 @@ namespace Acacia.Analyzers
 
         private sealed class CsItem
         {
-            public CsItem(Location location, string label, string display, string pairName)
+            public CsItem(Location location, string label, string display, string pairName, bool? isStatic)
             {
                 Location = location;
                 Label = label;
                 Display = display;
                 PairName = pairName;
+                IsStatic = isStatic;
             }
 
             public Location Location { get; }
             public string Label { get; }
             public string Display { get; }
             public string PairName { get; }
+            public bool? IsStatic { get; }
         }
 
         private sealed class RustItem
         {
-            public RustItem(string label, string display, string crateName, string pairName)
+            public RustItem(string label, string display, string crateName, string pairName, bool? isStatic)
             {
                 Label = label;
                 Display = display;
                 CrateName = crateName;
                 PairName = pairName;
+                IsStatic = isStatic;
             }
 
             public string Label { get; }
             public string Display { get; }
             public string CrateName { get; }
             public string PairName { get; }
+            public bool? IsStatic { get; }
         }
 
         private readonly HashSet<string> declaredNoCSharpTwin;
@@ -84,7 +88,19 @@ namespace Acacia.Analyzers
 
         public static string StaticScope(string normalizedClassName) => "static:" + normalizedClassName;
 
-        public void CsMissing(string scope, Location location, string label, string display, string pairName)
+        /// <param name="isStatic">
+        /// Whether a member belongs to its type rather than to a value, for the name pairing; null
+        /// for an item that is no member or may pair with either, such as a member of a C# static
+        /// class.
+        /// </param>
+        public void CsMissing(
+            string scope,
+            Location location,
+            string label,
+            string display,
+            string pairName,
+            bool? isStatic = null
+        )
         {
             if (!csByScope.TryGetValue(scope, out List<CsItem>? list))
             {
@@ -92,7 +108,7 @@ namespace Acacia.Analyzers
                 csByScope[scope] = list;
             }
 
-            list.Add(new CsItem(location, label, display, pairName));
+            list.Add(new CsItem(location, label, display, pairName, isStatic));
         }
 
         public void RustTwinned(string crateName, string display)
@@ -104,7 +120,19 @@ namespace Acacia.Analyzers
             }
         }
 
-        public void RustMissing(string scope, string label, string display, string crateName, string pairName)
+        /// <param name="isStatic">
+        /// Whether a member belongs to its type (a constant or associated function) rather than to
+        /// a value (a field or <c>self</c> method), for the name pairing; null for an item that is
+        /// no member or may pair with either, such as a trait method.
+        /// </param>
+        public void RustMissing(
+            string scope,
+            string label,
+            string display,
+            string crateName,
+            string pairName,
+            bool? isStatic = null
+        )
         {
             string path = RustApiCatalog.ItemPath(crateName, display);
             if (declaredNoCSharpTwin.Contains(path))
@@ -119,7 +147,7 @@ namespace Acacia.Analyzers
                 rustByScope[scope] = list;
             }
 
-            list.Add(new RustItem(label, display, crateName, pairName));
+            list.Add(new RustItem(label, display, crateName, pairName, isStatic));
         }
 
         public void Flush(CompilationAnalysisContext context, string assemblyName)
@@ -134,8 +162,8 @@ namespace Acacia.Analyzers
                     : new List<RustItem>();
 
                 List<(int Cs, int Rust)> pairs = NameMismatchPairer.Pair(
-                    csItems.Select(item => (item.PairName, item.Label)).ToList(),
-                    rustItems.Select(item => (item.PairName, item.Label)).ToList(),
+                    csItems.Select(item => (item.PairName, item.Label, item.IsStatic)).ToList(),
+                    rustItems.Select(item => (item.PairName, item.Label, item.IsStatic)).ToList(),
                     typeScope: scope == TypeScope || scope == AttributeScope
                 );
 

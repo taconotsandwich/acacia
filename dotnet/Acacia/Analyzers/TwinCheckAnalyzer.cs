@@ -498,7 +498,8 @@ namespace Acacia.Analyzers
                         member.IsTraitMethod ? "trait method" : member.Kind,
                         rustType.Name + "::" + member.Name,
                         member.CrateName,
-                        member.Name
+                        member.Name,
+                        member.IsAssociated
                     );
                 }
             }
@@ -610,6 +611,22 @@ namespace Acacia.Analyzers
             return string.Equals(member.Kind, "const", StringComparison.Ordinal)
                 && string.Equals(member.Name, "ALL", StringComparison.Ordinal)
                 && (rustType.EffectiveKind == "enum" || rustType.EffectiveKind == "data_enum");
+        }
+
+        /// <summary>
+        /// Whether C# members of one name belong to their type, for the name pairing: true when all
+        /// are static and false when none is. Null when they mix, or when the class is static, since
+        /// a member of a C# static class pairs with Rust members of either kind.
+        /// </summary>
+        private static bool? PairingStatic(INamedTypeSymbol csType, params bool[] isStatic)
+        {
+            bool anyStatic = isStatic.Contains(true);
+            if (csType.IsStatic || (anyStatic && isStatic.Contains(false)))
+            {
+                return null;
+            }
+
+            return anyStatic;
         }
 
         private static void MatchKindEnumVariants(
