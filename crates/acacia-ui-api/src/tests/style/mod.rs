@@ -9,7 +9,7 @@ use crate::style::{
     UIAngle, UIClipInset, UIClipPath, UIClipPathData, UICornerRadii, UIDropShadow, UIDuration, UIEase, UIEdgeSizes,
     UIFilterItem, UIFilterItemData, UIFilterList, UIGradient, UIGradientGeometry, UIGradientGeometryData,
     UIGradientRadial, UIGradientStop, UILengthPercentage, UILengthPercentageUnit, UIPosition2, UIPropertyValue,
-    UIPropertyValueData, UIPropertyValueKind, UIRadialGradientShape, UIRange, UIShadow, UITrack, UITrackKind,
+    UIPropertyValueData, UIPropertyValueKind, UIRadialGradientShape, UIShadow, UITextRange, UITrack, UITrackKind,
     UITrackRepeat, UITrackRepeatData, UITransformList, UITransformMatrix3d, UITransformOp, UITransformOpData,
     UITransformRotation3d, UITransformScale, UITransformScale3d,
 };
@@ -74,7 +74,7 @@ fn every_property_value_kind_round_trips() {
         UIPropertyValueData::CollectionKey(UICollectionKey::integer(7)),
         UIPropertyValueData::CollectionKeyList(UISliceRef::new(64, 2)),
         UIPropertyValueData::Rect(UIElementRect::empty(1)),
-        UIPropertyValueData::Range(UIRange {
+        UIPropertyValueData::Range(UITextRange {
             start: 2,
             end: 9,
             class: UIStringRef::EMPTY,

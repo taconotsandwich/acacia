@@ -225,7 +225,7 @@ public sealed class UIPropertyReadTests
         message = Answer(UIPropertyValue.Ranges([new(0, 2, "kw")]));
         int ranges = (int)
             BinaryPrimitives.ReadUInt32LittleEndian(message.AsSpan(record + UIAbi.UIPropertyValue.Payload));
-        UIMessageBuilder.U32(message, ranges + UIAbi.UIRange.@class, 8);
+        UIMessageBuilder.U32(message, ranges + UIAbi.UITextRange.@class, 8);
         Assert.Throws<InvalidDataException>(() => UIWire.DecodeResult(message));
     }
 }

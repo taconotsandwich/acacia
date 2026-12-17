@@ -11,7 +11,7 @@
 //! neither question, which is what the pointer path answers about it too.
 
 use acacia_ecs::World;
-use acacia_ui_api::{UICommandError, UIElementId, UIElementRect, UIExtent, UIHitTestResult, UIOptionElementId};
+use acacia_ui_api::{UICommandError, UIElementId, UIElementRect, UIExtent, UIOptionElementId, UIPresentationHit};
 
 use acacia_window::WindowId;
 
@@ -66,7 +66,7 @@ pub fn presentation_hit_test_window(
     store: &UIDocumentStore,
     window: WindowId,
     window_position: [f32; 2],
-) -> Option<UIHitTestResult> {
+) -> Option<UIPresentationHit> {
     window_canvases(store, window)?;
     let [window_x, window_y] = window_position;
     let hit = hit_test_window(world, store, window, window_position).and_then(|hit| {
@@ -81,7 +81,7 @@ pub fn presentation_hit_test_window(
     let [local_x, local_y] = hit
         .and_then(|(state, node)| node_window_rect(world, state, node))
         .map_or([0.0, 0.0], |rect| [window_x - rect[0], window_y - rect[1]]);
-    Some(UIHitTestResult {
+    Some(UIPresentationHit {
         window: window.0,
         element: hit.map_or_else(UIOptionElementId::none, |(state, node)| {
             UIOptionElementId::some(state.identify(node))

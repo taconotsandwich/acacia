@@ -3,7 +3,7 @@ use std::ops::Range;
 use super::UIPresentationCommands;
 use acacia_ui_api::{
     UICommandId, UICommandTargetText, UIElementId, UIPresentationCommandData, UIPropertyId, UIPropertyValue,
-    UIPropertyValueData, UIRange, UIStringRef,
+    UIPropertyValueData, UIStringRef, UITextRange,
 };
 
 impl UIPresentationCommands {
@@ -15,7 +15,7 @@ impl UIPresentationCommands {
     /// Select from `anchor` to `focus`, UTF-8 byte offsets of the field's
     /// value; the caret is at `focus`.
     pub fn set_text_selection(&mut self, element: UIElementId, anchor: u32, focus: u32) -> UICommandId {
-        let range = UIRange {
+        let range = UITextRange {
             start: anchor,
             end: focus,
             class: UIStringRef::EMPTY,
@@ -29,9 +29,9 @@ impl UIPresentationCommands {
 
     /// Highlight UTF-8 byte ranges in the field with authored CSS classes.
     pub fn set_text_ranges(&mut self, element: UIElementId, ranges: &[(Range<u32>, &str)]) -> UICommandId {
-        let records: Vec<UIRange> = ranges
+        let records: Vec<UITextRange> = ranges
             .iter()
-            .map(|(range, class)| UIRange {
+            .map(|(range, class)| UITextRange {
                 start: range.start,
                 end: range.end,
                 class: self.arena.push_str(class),

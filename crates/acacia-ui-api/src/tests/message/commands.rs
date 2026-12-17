@@ -10,7 +10,8 @@ use crate::command::{
 use crate::ids::{UICommandId, UIDocumentInstanceId, UIElementId, UIPropertyId};
 use crate::message::{UI_ABI_MAX_COMMAND_COUNT, UIMessage, UIMessageRootKind, UIMessageWriter};
 use crate::style::{
-    UIClipPath, UIClipPathData, UIClipPolygon, UIFillRule, UIPosition2, UIPropertyValue, UIPropertyValueData, UIRange,
+    UIClipPath, UIClipPathData, UIClipPolygon, UIFillRule, UIPosition2, UIPropertyValue, UIPropertyValueData,
+    UITextRange,
 };
 use crate::value::UICollectionKey;
 
@@ -74,12 +75,12 @@ fn a_set_carrying_keys_and_ranges_inside_the_message_is_accepted() {
     let ranges = set(|writer| {
         let class = writer.push_str("keyword").unwrap();
         let ranges = [
-            UIRange {
+            UITextRange {
                 start: 0,
                 end: 3,
                 class,
             },
-            UIRange {
+            UITextRange {
                 start: 3,
                 end: 5,
                 class: UIStringRef::EMPTY,
@@ -105,7 +106,7 @@ fn a_set_whose_key_text_leaves_the_message_is_refused() {
 #[test]
 fn a_set_whose_range_class_or_list_leaves_the_message_is_refused() {
     let range = set(|_| {
-        UIPropertyValueData::Range(UIRange {
+        UIPropertyValueData::Range(UITextRange {
             start: 0,
             end: 1,
             class: OUTSIDE,
@@ -114,7 +115,7 @@ fn a_set_whose_range_class_or_list_leaves_the_message_is_refused() {
     assert!(validated(&range).is_err());
 
     let nested = set(|writer| {
-        let ranges = [UIRange {
+        let ranges = [UITextRange {
             start: 0,
             end: 1,
             class: OUTSIDE,

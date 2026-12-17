@@ -90,7 +90,7 @@ internal static class UIAbi
         internal const int @width = 16;
         internal const int @height = 20;
     }
-    internal static class UIHitTestResult
+    internal static class UIPresentationHit
     {
         internal const int Size = 48;
         internal const int Align = 8;
@@ -648,7 +648,7 @@ internal static class UIAbi
         internal const int @child_count = 20;
         internal const int @repeat = 24;
     }
-    internal static class UIRange
+    internal static class UITextRange
     {
         internal const int Size = 16;
         internal const int Align = 4;
