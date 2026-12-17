@@ -316,15 +316,15 @@ impl acacia_script_rs::script::Update for PresentationDriver {
                 let id_a = self.first_id.expect("registered in stage 0");
                 assert!(ctx.ui_presentation(canvas_a).remove_event_listener(title_a, id_a));
                 assert!(!ctx.ui_presentation(canvas_a).remove_event_listener(title_a, id_a));
-                // Re-registering reuses the released slot at the next generation.
+                // Registering again answers a fresh id, never the removed one.
                 let replacement = acacia_script_rs::script::UIListener::method(ctx, Self::on_click);
-                let id_reused = ctx
+                let id_fresh = ctx
                     .ui_presentation(canvas_a)
                     .add_event_listener(title_a, UIEventId::Click, UIEventPhase::End, opts, replacement)
                     .expect("replacement listener registers");
-                assert_eq!(id_reused.value() as u32, id_a.value() as u32);
-                assert_eq!((id_reused.value() >> 32) as u32, ((id_a.value() >> 32) as u32) + 1);
-                assert!(ctx.ui_presentation(canvas_a).remove_event_listener(title_a, id_reused));
+                assert_ne!(id_fresh, id_a);
+                assert!(!ctx.ui_presentation(canvas_a).remove_event_listener(title_a, id_a));
+                assert!(ctx.ui_presentation(canvas_a).remove_event_listener(title_a, id_fresh));
                 self.stage = 2;
             }
             _ => {}

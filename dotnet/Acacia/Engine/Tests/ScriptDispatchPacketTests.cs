@@ -21,9 +21,6 @@ public sealed partial class ScriptDispatchPacketTests : IDisposable
 
     public void Dispose()
     {
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
-        UI.UIPresentation.RemoveNativeListenerForTests = null;
-#endif
         ScriptDispatchPacket.OverlayBeginForTests = null;
         ScriptDispatchPacket.OverlayEndForTests = null;
         ScriptOwnerCache.EvictAll();
@@ -34,12 +31,8 @@ public sealed partial class ScriptDispatchPacketTests : IDisposable
     public void DispatchUIEventContinuesAfterAnExceptionAndReturnsTheOutcome()
     {
         int received = 0;
-        var faulting = new UI.UIListenerId(1);
-        var next = new UI.UIListenerId(2);
-        UI.UIPresentation.RegisterListenerForTests(faulting, _ =>
-            throw new InvalidOperationException("listener fixture")
-        );
-        UI.UIPresentation.RegisterListenerForTests(next, evt =>
+        UI.UIListener faultingListener = _ => throw new InvalidOperationException("listener fixture");
+        UI.UIListener nextListener = evt =>
         {
             Assert.True(evt.Cancelable);
             Assert.False(evt.DefaultPrevented);
@@ -47,15 +40,93 @@ public sealed partial class ScriptDispatchPacketTests : IDisposable
             evt.PreventDefault();
             evt.StopImmediatePropagation();
             received++;
-        });
-        byte[] packet = UIDispatchRequest(faulting, next);
-        Assert.Equal((uint)ScriptPacketStatus.Ok, Invoke(packet));
-        var response = ScriptPacketWire.ReadHeader(packet);
-        Assert.Equal(4U, response.PayloadLength);
-        Assert.Equal(7U, BinaryPrimitives.ReadUInt32LittleEndian(packet.AsSpan((int)response.PayloadOffset)));
-        Assert.Equal(1, received);
-        Assert.False(UI.UIPresentation.TryGetListener(faulting, false, out _));
-        Assert.False(UI.UIPresentation.TryGetListener(next, false, out _));
+        };
+        ulong faulting = MarshalHelper.AllocTarget(faultingListener);
+        ulong next = MarshalHelper.AllocTarget(nextListener);
+        try
+        {
+            byte[] packet = UIDispatchRequest(faulting, next);
+            Assert.Equal((uint)ScriptPacketStatus.Ok, Invoke(packet));
+            var response = ScriptPacketWire.ReadHeader(packet);
+            Assert.Equal(4U, response.PayloadLength);
+            Assert.Equal(7U, BinaryPrimitives.ReadUInt32LittleEndian(packet.AsSpan((int)response.PayloadOffset)));
+            Assert.Equal(1, received);
+            // A once delivery leaves the handle to the slot that owns it.
+            Assert.Same(faultingListener, MarshalHelper.GetTarget<UI.UIListener>(faulting));
+            Assert.Same(nextListener, MarshalHelper.GetTarget<UI.UIListener>(next));
+        }
+        finally
+        {
+            MarshalHelper.Free(faulting);
+            MarshalHelper.Free(next);
+        }
+    }
+
+    [Fact]
+    public void DispatchUIEventSkipsAFreedHandleAndOneHoldingNoListener()
+    {
+        int received = 0;
+        UI.UIListener freedListener = _ => received += 10;
+        UI.UIListener liveListener = _ => received++;
+        ulong freed = MarshalHelper.AllocTarget(freedListener);
+        ulong other = MarshalHelper.AllocTarget(new object());
+        ulong live = MarshalHelper.AllocTarget(liveListener);
+        // Freed once the others hold their values, so neither reuses it.
+        MarshalHelper.Free(freed);
+        try
+        {
+            Assert.Equal((uint)ScriptPacketStatus.Ok, Invoke(UIDispatchRequest(freed, other, live)));
+            Assert.Equal(1, received);
+        }
+        finally
+        {
+            MarshalHelper.Free(other);
+            MarshalHelper.Free(live);
+        }
+    }
+
+    [Fact]
+    public void DispatchUIEventRejectsTheNullHandle()
+    {
+        Assert.Equal((uint)ScriptPacketStatus.InvalidPacket, Invoke(UIDispatchRequest(0)));
+    }
+
+    [Fact]
+    public void ReleasingAListenersHandleLetsItsCollectibleContextUnload()
+    {
+        (WeakReference context, ulong handle) = HoldListenerFromUnloadingContext();
+        try
+        {
+            CollectWhileAlive(context);
+            Assert.True(context.IsAlive, "the handle a slot owns roots the listener's context");
+
+            Assert.Equal((uint)ScriptPacketStatus.Ok, Invoke(GCHandleReleaseRequest(handle)));
+            CollectWhileAlive(context);
+            Assert.False(context.IsAlive);
+        }
+        finally
+        {
+            MarshalHelper.Free(handle);
+        }
+    }
+
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+    private static (WeakReference Context, ulong Handle) HoldListenerFromUnloadingContext()
+    {
+        var context = new System.Runtime.Loader.AssemblyLoadContext("UIListenerUnload", isCollectible: true);
+        ulong handle = MarshalHelper.AllocTarget(CompileListenerDelegate(context, "UnloadingListener"));
+        context.Unload();
+        return (new WeakReference(context), handle);
+    }
+
+    private static void CollectWhileAlive(WeakReference reference)
+    {
+        for (int attempt = 0; attempt < 20 && reference.IsAlive; attempt++)
+        {
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+            GC.Collect();
+        }
     }
 
     [Fact]
@@ -80,40 +151,6 @@ public sealed partial class ScriptDispatchPacketTests : IDisposable
         evt.StopPropagation();
         Assert.False(evt.DefaultPrevented);
         Assert.Equal(UI.UIEvent.Stopped, evt.Outcome);
-    }
-
-    [Fact]
-    public void ReleaseGameplayAssemblyReleasesOnlyTheUnloadingContextsListenersAndNotifiesNative()
-    {
-        var unloading = new System.Runtime.Loader.AssemblyLoadContext("UIListenerUnloadA", isCollectible: true);
-        var kept = new System.Runtime.Loader.AssemblyLoadContext("UIListenerUnloadB", isCollectible: true);
-        var released = new List<(UI.UIElementId Element, UI.UIListenerId Listener)>();
-        var idA = new UI.UIListenerId((1UL << 32) | 41UL);
-        var idB = new UI.UIListenerId((1UL << 32) | 42UL);
-        var elementA = new UI.UIElementId(10, 1);
-        var elementB = new UI.UIElementId(20, 1);
-        try
-        {
-            UI.UIListener callbackA = CompileListenerDelegate(unloading, "ListenerA");
-            UI.UIListener callbackB = CompileListenerDelegate(kept, "ListenerB");
-            UI.UIPresentation.RegisterListenerForTests(idA, callbackA, elementA);
-            UI.UIPresentation.RegisterListenerForTests(idB, callbackB, elementB);
-            UI.UIPresentation.RemoveNativeListenerForTests = (element, listener) => released.Add((element, listener));
-
-            UI.UIPresentation.ReleaseGameplayAssembly(unloading);
-
-            Assert.Equal(new[] { (elementA, idA) }, released);
-            Assert.False(UI.UIPresentation.TryGetListener(idA, false, out _));
-            Assert.True(UI.UIPresentation.TryGetListener(idB, false, out _));
-        }
-        finally
-        {
-            UI.UIPresentation.RemoveNativeListenerForTests = null;
-            UI.UIPresentation.TryGetListener(idA, once: true, out _);
-            UI.UIPresentation.TryGetListener(idB, once: true, out _);
-            unloading.Unload();
-            kept.Unload();
-        }
     }
 
     private static UI.UIListener CompileListenerDelegate(
@@ -147,7 +184,7 @@ public sealed partial class ScriptDispatchPacketTests : IDisposable
         return method.CreateDelegate<UI.UIListener>();
     }
 
-    private static byte[] UIDispatchRequest(params UI.UIListenerId[] listeners)
+    private static byte[] UIDispatchRequest(params ulong[] listeners)
     {
         int length = 8 + 16 * listeners.Length + UI.UIAbi.UIActionEvent.Size;
         int used = CanonicalEntryOffset + 8 + ScriptPacketWire.Align8(length);
@@ -179,7 +216,7 @@ public sealed partial class ScriptDispatchPacketTests : IDisposable
         for (int i = 0; i < listeners.Length; i++)
         {
             Span<byte> call = entry[(16 + 16 * i)..];
-            BinaryPrimitives.WriteUInt64LittleEndian(call, listeners[i].Value);
+            BinaryPrimitives.WriteUInt64LittleEndian(call, listeners[i]);
             BinaryPrimitives.WriteUInt32LittleEndian(call[12..], 1);
         }
         Span<byte> action = entry[(16 + 16 * listeners.Length)..];

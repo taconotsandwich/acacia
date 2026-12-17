@@ -18,7 +18,7 @@ use crate::navigation::{UIFocusDirection, UIScrollAlignment};
 use crate::option::UIOptionElementId;
 use crate::style::UIPropertyValue;
 use crate::value::UIValue;
-use crate::{UIEventId, UIEventPhase, UIListenerHostKind, UIListenerId, UIListenerOptions};
+use crate::{UIEventId, UIEventPhase, UIListenerId, UIListenerOptions};
 
 crate::abi_record! {
     /// A command naming only its target element.
@@ -226,10 +226,12 @@ crate::abi_record! {
     pub struct UICommandListener {
         pub command: UICommandId,
         pub element: UIElementId,
-        pub listener: UIListenerId,
+        /// The callable the registering side resolves into the slot's
+        /// callback: a GC handle for managed code. The slot owns it once the
+        /// command is served.
+        pub callback: u64,
         pub event: UIEventId,
         pub phase: UIEventPhase,
-        pub host: UIListenerHostKind,
         pub options: UIListenerOptions,
     }
 }
@@ -240,7 +242,6 @@ crate::abi_record! {
         pub command: UICommandId,
         pub element: UIElementId,
         pub listener: UIListenerId,
-        pub host: UIListenerHostKind,
     }
 }
 

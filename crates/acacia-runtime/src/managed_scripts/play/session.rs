@@ -205,7 +205,15 @@ pub(super) fn stop_native_play_services(_world: &mut acacia_ecs::World) -> Resul
     }
 }
 
-pub(super) fn reset_native_play_administrative_state() -> Result<(), ManagedPlayShutdownError> {
+/// Reset the native state a managed play session leaves, before C#'s play
+/// exit frees every GC handle it holds. Managed UI listener slots go first,
+/// so no slot keeps a handle that exit frees and the package resets then drop
+/// the handles those slots queued.
+pub(super) fn reset_native_play_administrative_state(
+    _world: &mut acacia_ecs::World,
+) -> Result<(), ManagedPlayShutdownError> {
+    #[cfg(feature = "acacia-ui")]
+    acacia_ui_script::remove_listeners_of(_world, acacia_ui_api::UIListenerHostKind::Managed, None);
     acacia_script_cs::reset_administrative_state().map_err(ManagedPlayShutdownError::ResetAdministrativeState)?;
     Ok(())
 }

@@ -57,9 +57,20 @@ pub fn register() {
     struct UICanvas;
     acacia_scripting_ffi::package_hooks::register_schedule_hooks::<UICanvas>(
         acacia_scripting_ffi::package_hooks::ScheduleHooks {
-            before_dispatch: Some(|app| managed_listener::install(&mut app.world)),
+            // Managed listeners whose slots dropped get their GC handles
+            // freed once a frame.
+            before_dispatch: Some(|app| {
+                app.add_exclusive_system_to_set(
+                    acacia_ecs::Phase::EarlyUpdate,
+                    "ui_managed_listener_release",
+                    managed_listener::release_handles,
+                );
+            }),
             ..Default::default()
         },
+    );
+    acacia_scripting_ffi::package_hooks::register_administrative_reset_hook::<UICanvas>(
+        managed_listener::forget_released_handles,
     );
     acacia_scripting_ffi::ffi::component_probe::register_component_probe::<UICanvas>(
         |world, entity, kind| match kind {

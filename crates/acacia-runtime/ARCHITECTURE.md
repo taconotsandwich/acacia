@@ -91,6 +91,10 @@ shuts down an app that recorded a `StartupError` and returns the error.
     in the program, and keeps all sections on Windows GNU for `linkme`.
 12. Persistence installs before scripts, and hooks run in reverse, so its
     shutdown flush waits up to 10 s for every save the scripts started.
+13. Managed play's administrative reset, on every exit and reload path,
+    first removes every managed UI listener slot (under `acacia-ui`), then
+    runs the package resets, and only then does C#'s play exit free the
+    GC handles it holds: no slot outlives the handle it owns.
 
 ## Dependencies
 
@@ -124,7 +128,8 @@ shuts down an app that recorded a `StartupError` and returns the error.
 
 ## Testing
 
-- Lib tests under `src/tests/` cover the mounted Rust listener host;
+- Lib tests under `src/tests/` cover Rust script UI listeners on mounted
+  canvases;
   `source_layout.rs` pins web boot order, `web_boot/` tests the
   browser-free web boot steps on the host, and `build_script.rs` runs
   `build.rs` per target to check its link directives. Nothing runs tests on

@@ -84,7 +84,7 @@ pub use input::{
     UIActionModifiers, UICursorIcon, UIPointerButton, UIPointerButtons, UIPointerFacts, UIPointerType, UIWheelDeltaMode,
 };
 #[cfg(feature = "ecs")]
-pub use listener::{UIDispatchOutcome, UIListenerCall, UIListenerHost, UIListenerHosts};
+pub use listener::{UIDispatchOutcome, UIListenerCall, UIListenerCallback};
 pub use listener::{UIListenerHostKind, UIListenerOptions};
 pub use message::{
     UI_ABI_MAX_ACTION_COUNT, UI_ABI_MAX_ARENA_BYTES, UI_ABI_MAX_COMMAND_COUNT, UI_ABI_MAX_LIST_COUNT,

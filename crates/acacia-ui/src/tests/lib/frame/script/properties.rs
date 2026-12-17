@@ -50,7 +50,7 @@ fn direct_results(
     write: impl FnOnce(&mut acacia_ui_api::UIMessageWriter) -> Vec<acacia_ui_api::UIPresentationCommandData>,
 ) -> Vec<Result<UICommandResultValueData, UICommandError>> {
     let input = batch(write);
-    let answer = crate::execute_presentation_message(world, &input).expect("the batch decodes");
+    let answer = crate::execute_presentation_message(world, &input, &mut |_| None).expect("the batch decodes");
     let message = acacia_ui_api::UIMessage::parse(&answer).expect("the answer is a message");
     let root: acacia_ui_api::UIDirectResult = message.root().expect("a direct result");
     message
@@ -356,7 +356,7 @@ fn a_direct_answer_owns_what_the_property_it_carries_names() {
             },
         )]
     });
-    let answer = crate::execute_presentation_message(&world, &read).expect("the batch decodes");
+    let answer = crate::execute_presentation_message(&world, &read, &mut |_| None).expect("the batch decodes");
     let message = acacia_ui_api::UIMessage::parse(&answer).expect("the answer is a message");
     let root: acacia_ui_api::UIDirectResult = message.root().expect("a direct result");
     let result = message.element(root.results, 0).expect("one result");

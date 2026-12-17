@@ -90,10 +90,7 @@ fn a_proxy_answers_lookups_from_the_facts_forwarded_to_it() {
 
 #[test]
 fn proxy_listener_registration_requires_the_world() {
-    use acacia_ui_api::{
-        UICommandListener, UIEventId, UIEventPhase, UIListenerHostKind, UIListenerId, UIListenerOptions,
-        UIPresentationCommandKind,
-    };
+    use acacia_ui_api::{UICommandListener, UIEventId, UIEventPhase, UIListenerOptions, UIPresentationCommandKind};
 
     let (world, canvas) = world(CONTROLS);
     let (_, proxy) = presenting(&world, canvas);
@@ -101,10 +98,9 @@ fn proxy_listener_registration_requires_the_world() {
         vec![UIPresentationCommandData::AddEventListener(UICommandListener {
             command: UICommandId::new(1),
             element: element(&world, canvas, "go"),
-            listener: UIListenerId::default(),
+            callback: 1,
             event: UIEventId::Click,
             phase: UIEventPhase::End,
-            host: UIListenerHostKind::Managed,
             options: UIListenerOptions {
                 capture: false.into(),
                 passive: false.into(),

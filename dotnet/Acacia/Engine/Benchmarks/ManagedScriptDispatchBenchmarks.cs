@@ -10,7 +10,7 @@ public class ManagedScriptDispatchBenchmarks
     private DispatchFixture _small = null!;
     private DispatchFixture _large = null!;
     private DispatchFixture _ui = null!;
-    private UIListenerId _listener;
+    private ulong _listener;
 
     [GlobalSetup]
     public void Setup()
@@ -20,8 +20,7 @@ public class ManagedScriptDispatchBenchmarks
         ScriptOwnerCache.EvictAll();
         _small = DispatchFixture.Create(1_024, sampleSeed);
         _large = DispatchFixture.Create(8_192, sampleSeed);
-        _listener = new UIListenerId(1);
-        UIPresentation.RegisterListenerForTests(_listener, static evt => evt.PreventDefault());
+        _listener = MarshalHelper.AllocTarget(new UIListener(static evt => evt.PreventDefault()));
         _ui = DispatchFixture.CreateUI(_listener);
         if (_ui.DispatchUI() != 1)
             throw new InvalidOperationException("The benchmark listener must cancel its click.");
@@ -33,7 +32,7 @@ public class ManagedScriptDispatchBenchmarks
         _small.Dispose();
         _large.Dispose();
         _ui.Dispose();
-        UIPresentation.TryGetListener(_listener, once: true, out _);
+        MarshalHelper.Free(_listener);
         ScriptOwnerCache.EvictAll();
     }
 
@@ -117,7 +116,7 @@ public class ManagedScriptDispatchBenchmarks
             return new DispatchFixture(request, packet, handles);
         }
 
-        internal static DispatchFixture CreateUI(UIListenerId listener)
+        internal static DispatchFixture CreateUI(ulong listener)
         {
             const int entries = ScriptPacketWire.HeaderSize + ScriptPacketWire.DispatchControlSize;
             const int length = 24 + UIAbi.UIActionEvent.Size;
@@ -147,7 +146,7 @@ public class ManagedScriptDispatchBenchmarks
             var body = request.AsSpan(entries);
             BinaryPrimitives.WriteUInt32LittleEndian(body, length);
             BinaryPrimitives.WriteUInt32LittleEndian(body[12..], 1);
-            BinaryPrimitives.WriteUInt64LittleEndian(body[16..], listener.Value);
+            BinaryPrimitives.WriteUInt64LittleEndian(body[16..], listener);
             var action = body[32..];
             BinaryPrimitives.WriteUInt32LittleEndian(action[UIAbi.UIActionEvent.@event..], (uint)UIEventId.Click);
             BinaryPrimitives.WriteUInt32LittleEndian(action[UIAbi.UIActionEvent.phase..], (uint)UIEventPhase.End);

@@ -56,30 +56,58 @@ fn reported(world: &World, from: u64) -> Vec<(u32, UIEventId)> {
         .collect()
 }
 
+/// A listener that cancels the default when `cancel` is set, after checking
+/// the target is already checked when `preactivated` says it should be.
 struct Cancel {
     preactivated: bool,
-    target: acacia_ui_api::UIListenerId,
+    cancel: bool,
 }
 
-impl acacia_ui_api::UIListenerHost for Cancel {
-    fn dispatch(
+impl acacia_ui_api::UIListenerCallback for Cancel {
+    fn call(
         &self,
         world: &mut World,
-        calls: &[acacia_ui_api::UIListenerCall<'_>],
+        call: acacia_ui_api::UIListenerCall<'_>,
         outcome: &mut acacia_ui_api::UIDispatchOutcome,
     ) {
-        assert_eq!(calls.len(), 1);
         if self.preactivated {
-            let handle = calls[0].action.origin;
+            let handle = call.action.origin;
             let store = world.resource::<UIDocumentStore>();
             let canvas = acacia_ui_mount::presentation::element_owner(&store, handle).unwrap();
             let state = store.get(canvas).unwrap();
             assert!(state.is_checked(state.resolve(handle).unwrap()));
         }
-        outcome.default_prevented = calls[0].listener == self.target;
+        outcome.default_prevented = self.cancel;
     }
 
-    fn remove(&self, _: &mut World, _: acacia_ui_api::UIListenerId) {}
+    fn owner(&self) -> acacia_ui_api::UIListenerHostKind {
+        acacia_ui_api::UIListenerHostKind::Engine
+    }
+}
+
+/// Put a `once` listener for `what` on `node`.
+fn listen_once(
+    world: &mut World,
+    canvas: acacia_core::Entity,
+    node: u32,
+    what: (UIEventId, UIEventPhase),
+    listener: Cancel,
+) {
+    let state = world.resource_mut::<UIDocumentStore>().get_mut(canvas).unwrap();
+    let options = acacia_ui_api::UIListenerOptions {
+        capture: false.into(),
+        passive: false.into(),
+        once: true.into(),
+    };
+    state
+        .add_event_listener(
+            state.identify(node),
+            what.0,
+            what.1,
+            options,
+            std::sync::Arc::new(listener),
+        )
+        .unwrap();
 }
 
 fn cancel_next(
@@ -89,28 +117,11 @@ fn cancel_next(
     what: (UIEventId, UIEventPhase),
     preactivated: bool,
 ) {
-    use acacia_ui_api::{
-        UICommandId, UICommandListener, UIListenerHostKind, UIListenerHosts, UIListenerId, UIListenerOptions,
+    let listener = Cancel {
+        preactivated,
+        cancel: true,
     };
-    let state = world.resource_mut::<UIDocumentStore>().get_mut(canvas).unwrap();
-    let target = state
-        .add_event_listener(UICommandListener {
-            command: UICommandId::new(1),
-            element: state.identify(node),
-            listener: UIListenerId::default(),
-            event: what.0,
-            phase: what.1,
-            host: UIListenerHostKind::Rust,
-            options: UIListenerOptions {
-                capture: false.into(),
-                passive: false.into(),
-                once: true.into(),
-            },
-        })
-        .unwrap();
-    let mut hosts = UIListenerHosts::default();
-    hosts.set(UIListenerHostKind::Rust, Cancel { preactivated, target });
-    world.insert_resource(hosts);
+    listen_once(world, canvas, node, what, listener);
 }
 
 fn checked(world: &World, canvas: acacia_core::Entity, node: u32) -> bool {
@@ -225,24 +236,12 @@ fn a_canceled_submit_keeps_its_popup_open() {
     let dialog = open(&mut world, canvas, "#dialog");
     super::forms::focus(&mut world, canvas, "#done");
     cancel_next(&mut world, canvas, dialog, SUBMIT, false);
-    use acacia_ui_api::{UICommandId, UICommandListener, UIListenerHostKind, UIListenerId, UIListenerOptions};
     let done = node_index(&world, canvas, "#done");
-    let state = world.resource_mut::<UIDocumentStore>().get_mut(canvas).unwrap();
-    state
-        .add_event_listener(UICommandListener {
-            command: UICommandId::new(2),
-            element: state.identify(done),
-            listener: UIListenerId::default(),
-            event: CLICK.0,
-            phase: CLICK.1,
-            host: UIListenerHostKind::Rust,
-            options: UIListenerOptions {
-                capture: false.into(),
-                passive: false.into(),
-                once: true.into(),
-            },
-        })
-        .unwrap();
+    let listener = Cancel {
+        preactivated: false,
+        cancel: false,
+    };
+    listen_once(&mut world, canvas, done, CLICK, listener);
     let from = cursor(&world);
     hold_keys(&mut world, &["Enter"]);
     let click = records(&world, from, CLICK)[0];

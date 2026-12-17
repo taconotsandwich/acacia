@@ -1,16 +1,14 @@
 //! Bound callbacks for synchronous UI dispatch.
 
-use alloc::collections::BTreeMap;
 use alloc::sync::Arc;
 use core::any::Any;
 
-use acacia_core::__private::sync::Mutex;
 use acacia_ecs::{ComponentTypeId, Entity, Resource, World};
 use acacia_ui_api::{
     UICommandId, UICommandListener, UICommandListenerId, UICommandResultValueData, UIDirectResult, UIDispatchOutcome,
-    UIElementId, UIEventId, UIEventPhase, UIListenerCall, UIListenerHost, UIListenerHostKind, UIListenerHosts,
-    UIListenerId, UIListenerOptions, UIMessage, UIMessageRootKind, UIMessageWriter, UIPresentationCommand,
-    UIPresentationCommandData, UIPresentationCommands as UICommandBatch,
+    UIElementId, UIEventId, UIEventPhase, UIListenerCall, UIListenerCallback, UIListenerHostKind, UIListenerId,
+    UIListenerOptions, UIMessage, UIMessageRootKind, UIMessageWriter, UIPresentationCommand, UIPresentationCommandData,
+    UIPresentationCommands as UICommandBatch,
 };
 use acacia_ui_script::{
     UIEvent, UIPresentationCommands, canvas_owns_element, canvas_owns_listener, execute_presentation_message,
@@ -77,6 +75,7 @@ impl<'a, 'w> UIPresentation<'a, 'w> {
     }
 
     /// Register `listener` on `element` when `element` belongs to this canvas.
+    /// The listener's slot on the element owns it from then on.
     pub fn add_event_listener(
         &mut self,
         element: UIElementId,
@@ -89,73 +88,53 @@ impl<'a, 'w> UIPresentation<'a, 'w> {
             return None;
         }
         drop(self.ctx.resource_mut::<UIPresentationCommands>()?);
-        let table = Arc::clone(&self.ctx.ui_listener_table()?.0);
+        let registry = Arc::clone(&self.ctx.ui_listener_scripts()?.0);
         let world = self.ctx.ui_world_ref();
         if !canvas_owns_element(world, self.canvas, element) {
             return None;
         }
-        let id = execute_add_listener(world, element, event_id, phase, options)?;
-        table.lock().insert(id, listener);
-        Some(id)
+        let command = UIPresentationCommand::new(UIPresentationCommandData::AddEventListener(UICommandListener {
+            command: UICommandId::new(1),
+            element,
+            callback: 0,
+            event: event_id,
+            phase,
+            options,
+        }));
+        let mut callback: Option<Arc<dyn UIListenerCallback>> = Some(Arc::new(ScriptListener { listener, registry }));
+        match execute_single_command(world, command, &mut |_| callback.take())? {
+            UICommandResultValueData::Listener(id) if id.value() != 0 => Some(id),
+            _ => None,
+        }
     }
 
-    /// Remove `listener` from `element` when it was registered through this canvas.
+    /// Remove `listener` from `element` when it is a listener on this canvas.
     pub fn remove_event_listener(&mut self, element: UIElementId, listener: UIListenerId) -> bool {
         let Some(commands) = self.ctx.resource_mut::<UIPresentationCommands>() else {
             return false;
         };
         drop(commands);
-        let Some(table) = self.ctx.ui_listener_table().map(|table| Arc::clone(&table.0)) else {
-            return false;
-        };
         let world = self.ctx.ui_world_ref();
-        if !canvas_owns_listener(world, self.canvas, element, UIListenerHostKind::Rust, listener) {
+        if !canvas_owns_listener(world, self.canvas, element, listener) {
             return false;
         }
-        let removed = execute_remove_listener(world, element, listener);
-        if removed {
-            table.lock().remove(&listener);
-        }
-        removed
+        let command = UIPresentationCommand::new(UIPresentationCommandData::RemoveEventListener(UICommandListenerId {
+            command: UICommandId::new(1),
+            element,
+            listener,
+        }));
+        matches!(
+            execute_single_command(world, command, &mut |_| None),
+            Some(UICommandResultValueData::Boolean(value)) if value.get()
+        )
     }
 }
 
-fn execute_add_listener(
+fn execute_single_command(
     world: &World,
-    element: UIElementId,
-    event_id: UIEventId,
-    phase: UIEventPhase,
-    options: UIListenerOptions,
-) -> Option<UIListenerId> {
-    let command = UIPresentationCommand::new(UIPresentationCommandData::AddEventListener(UICommandListener {
-        command: UICommandId::new(1),
-        element,
-        listener: UIListenerId::default(),
-        event: event_id,
-        phase,
-        host: UIListenerHostKind::Rust,
-        options,
-    }));
-    match execute_single_command(world, command)? {
-        UICommandResultValueData::Listener(id) if id.value() != 0 => Some(id),
-        _ => None,
-    }
-}
-
-fn execute_remove_listener(world: &World, element: UIElementId, listener: UIListenerId) -> bool {
-    let command = UIPresentationCommand::new(UIPresentationCommandData::RemoveEventListener(UICommandListenerId {
-        command: UICommandId::new(1),
-        element,
-        listener,
-        host: UIListenerHostKind::Rust,
-    }));
-    matches!(
-        execute_single_command(world, command),
-        Some(UICommandResultValueData::Boolean(value)) if value.get()
-    )
-}
-
-fn execute_single_command(world: &World, command: UIPresentationCommand) -> Option<UICommandResultValueData> {
+    command: UIPresentationCommand,
+    callbacks: &mut dyn FnMut(u64) -> Option<Arc<dyn UIListenerCallback>>,
+) -> Option<UICommandResultValueData> {
     let mut writer = UIMessageWriter::new(UIMessageRootKind::PresentationCommands);
     let commands = writer.push_list(&[command]).ok()?;
     let request = writer
@@ -164,7 +143,7 @@ fn execute_single_command(world: &World, command: UIPresentationCommand) -> Opti
             commands,
         })
         .ok()?;
-    let response = execute_presentation_message(world, &request).ok()?;
+    let response = execute_presentation_message(world, &request, callbacks).ok()?;
     let message = UIMessage::parse(&response).ok()?;
     let root: UIDirectResult = message.root().ok()?;
     let result = message.element(root.results, 0).ok()?;
@@ -174,71 +153,62 @@ fn execute_single_command(world: &World, command: UIPresentationCommand) -> Opti
     result.value.data().ok()
 }
 
-#[derive(Default)]
-pub(crate) struct ListenerTable(Arc<Mutex<BTreeMap<UIListenerId, UIListener>>>);
+/// The linked script image whose methods Rust UI listeners call.
+pub(crate) struct UIListenerScripts(Arc<NativeScriptRegistry>);
 
-impl Resource for ListenerTable {}
+impl Resource for UIListenerScripts {}
 
-struct RustListenerHost(Arc<NativeScriptRegistry>);
+/// A Rust script's listener, as the slot on its element owns it.
+struct ScriptListener {
+    listener: UIListener,
+    registry: Arc<NativeScriptRegistry>,
+}
 
-impl UIListenerHost for RustListenerHost {
-    fn dispatch(&self, world: &mut World, calls: &[UIListenerCall<'_>], outcome: &mut UIDispatchOutcome) {
-        for &call in calls {
-            if outcome.immediate_propagation_stopped {
-                break;
-            }
-            let Some((instance, callback)) = world.get_resource::<ListenerTable>().and_then(|table| {
-                let table = table.0.lock();
-                let listener = table.get(&call.listener)?;
-                Some((listener.instance, listener.callback.clone()))
-            }) else {
-                continue;
-            };
-            let live = world.get_resource::<NativeScriptStates>().is_some_and(|states| {
-                states.attachment_identity(instance.entity, instance.component) == Some(instance.identity)
-                    && states.is_lifecycle_active(instance.entity, instance.component)
-            });
-            if !live {
-                continue;
-            }
-            let Some(entry) = self
-                .0
-                .iter()
-                .find(|entry| entry.component_type_id() == Some(instance.component))
-            else {
-                continue;
-            };
-            let Some(mut event) = UIEvent::new(world, call, outcome) else {
-                continue;
-            };
-            invoke_instance_callback(
-                world,
-                &self.0,
-                instance.entity,
-                instance.component,
-                entry.name().as_str(),
-                "UI event listener",
-                |instance, ctx| callback(instance, &mut event, ctx),
-            );
-            ui_script_command_system(world);
+impl UIListenerCallback for ScriptListener {
+    fn call(&self, world: &mut World, call: UIListenerCall<'_>, outcome: &mut UIDispatchOutcome) {
+        let instance = self.listener.instance;
+        // An attached instance that is disabled keeps its listeners, which wait
+        // until it is enabled again.
+        let live = world.get_resource::<NativeScriptStates>().is_some_and(|states| {
+            states.attachment_identity(instance.entity, instance.component) == Some(instance.identity)
+                && states.is_lifecycle_active(instance.entity, instance.component)
+        });
+        if !live {
+            return;
         }
+        let Some(entry) = self
+            .registry
+            .iter()
+            .find(|entry| entry.component_type_id() == Some(instance.component))
+        else {
+            return;
+        };
+        let Some(mut event) = UIEvent::new(world, call, outcome) else {
+            return;
+        };
+        let callback = &self.listener.callback;
+        invoke_instance_callback(
+            world,
+            &self.registry,
+            instance.entity,
+            instance.component,
+            entry.name().as_str(),
+            "UI event listener",
+            |instance, ctx| callback(instance, &mut event, ctx),
+        );
+        ui_script_command_system(world);
     }
 
-    fn remove(&self, world: &mut World, listener: UIListenerId) {
-        if let Some(table) = world.get_resource::<ListenerTable>() {
-            table.0.lock().remove(&listener);
-        }
+    fn owner(&self) -> UIListenerHostKind {
+        UIListenerHostKind::Rust
+    }
+
+    fn owner_instance(&self) -> Option<u64> {
+        Some(self.listener.instance.identity)
     }
 }
 
-/// Register the Rust listener host for the linked script image.
+/// Let Rust script UI listeners call into the linked script image.
 pub fn install_ui_listener_host(world: &mut World, registry: Arc<NativeScriptRegistry>) {
-    world.insert_resource(ListenerTable::default());
-    if world.get_resource::<UIListenerHosts>().is_none() {
-        world.insert_resource(UIListenerHosts::default());
-    }
-    world
-        .get_resource_mut::<UIListenerHosts>()
-        .expect("UI listener hosts")
-        .set(UIListenerHostKind::Rust, RustListenerHost(registry));
+    world.insert_resource(UIListenerScripts(registry));
 }

@@ -371,7 +371,7 @@ mod http {
                     }),
                     recover_gameplay: Box::new(|_| Ok(())),
                     stop_reactivated_services: Box::new(stop_native_play_services),
-                    reset_native_state: Box::new(|_| reset_native_play_administrative_state()),
+                    reset_native_state: Box::new(reset_native_play_administrative_state),
                     invoke_managed_exit: Box::new(invoke_managed_play_exit),
                     shutdown_runtime: Box::new(|_| {
                         shutdowns.set(shutdowns.get() + 1);

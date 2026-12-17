@@ -428,9 +428,96 @@ fn a_window_focus_command_reaches_a_mounted_canvas_before_its_host() {
     );
 }
 
+/// A listener callable that counts its own release.
+struct CountedListener {
+    owner: acacia_ui_api::UIListenerHostKind,
+    instance: Option<u64>,
+    released: std::sync::Arc<std::sync::atomic::AtomicUsize>,
+}
+
+impl acacia_ui_api::UIListenerCallback for CountedListener {
+    fn call(
+        &self,
+        _: &mut World,
+        _: acacia_ui_api::UIListenerCall<'_>,
+        _: &mut acacia_ui_api::UIDispatchOutcome,
+    ) {
+    }
+
+    fn owner(&self) -> acacia_ui_api::UIListenerHostKind {
+        self.owner
+    }
+
+    fn owner_instance(&self) -> Option<u64> {
+        self.instance
+    }
+}
+
+impl Drop for CountedListener {
+    fn drop(&mut self) {
+        self.released.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+    }
+}
+
+/// Register a click listener on `element` by a direct batch whose resolver
+/// turns `callback` into a `CountedListener`, answering the command's result
+/// and the release counter of the callable it made, if it made one.
+fn add_listener(
+    world: &World,
+    element: UIElementId,
+    callback: u64,
+    owner: acacia_ui_api::UIListenerHostKind,
+    instance: Option<u64>,
+) -> (
+    Result<acacia_ui_api::UIListenerId, UICommandError>,
+    Option<std::sync::Arc<std::sync::atomic::AtomicUsize>>,
+) {
+    let add = batch(|_| {
+        vec![UIPresentationCommandData::AddEventListener(acacia_ui_api::UICommandListener {
+            command: UICommandId::new(1),
+            element,
+            callback,
+            event: UIEventId::Click,
+            phase: UIEventPhase::End,
+            options: acacia_ui_api::UIListenerOptions {
+                capture: false.into(),
+                passive: false.into(),
+                once: false.into(),
+            },
+        })]
+    });
+    let mut made = None;
+    let answer = execute_presentation_message(world, &add, &mut |value| {
+        assert_eq!(value, callback, "the resolver is asked for the value the command names");
+        let released = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        made = Some(std::sync::Arc::clone(&released));
+        Some(std::sync::Arc::new(CountedListener {
+            owner,
+            instance,
+            released,
+        }))
+    })
+    .expect("the batch decodes");
+    let message = UIMessage::parse(&answer).expect("the answer is a message");
+    let root: UIDirectResult = message.root().expect("a direct result");
+    let result = message.element(root.results, 0).expect("one result");
+    let outcome = match result.error.get() {
+        Some(error) => Err(error),
+        None => match result.value.data().expect("a value decodes") {
+            UICommandResultValueData::Listener(listener) => Ok(listener),
+            other => panic!("AddEventListener answers with a listener id, not {other:?}"),
+        },
+    };
+    (outcome, made)
+}
+
+fn released(counter: &std::sync::Arc<std::sync::atomic::AtomicUsize>) -> usize {
+    counter.load(std::sync::atomic::Ordering::SeqCst)
+}
+
 #[test]
-fn the_command_pass_can_register_and_remove_a_listener() {
-    use acacia_ui_api::{UIListenerHostKind, UIListenerOptions};
+fn a_direct_batch_registers_a_listener_and_the_command_pass_removes_it() {
+    use acacia_ui_api::UIListenerHostKind;
     use acacia_ui_mount::action_events::has_listener;
 
     let (mut world, canvas) = world(CONTROLS);
@@ -441,26 +528,20 @@ fn the_command_pass_can_register_and_remove_a_listener() {
         let state = store.get(canvas).unwrap();
         has_listener(state, state.resolve(go).unwrap(), event)
     };
-    let added = queue(&mut world, |commands| commands.add_event_listener(
-        go, event.id, event.phase,
-        UIListenerOptions { capture: false.into(), passive: false.into(), once: false.into() },
-        UIListenerHostKind::Rust,
-    ));
-    frame(&mut world);
-    let UICommandResultValueData::Listener(listener) = served(&world, added) else {
-        panic!("AddEventListener must answer with the engine-minted UIListenerId");
-    };
+    let (listener, made) = add_listener(&world, go, 42, UIListenerHostKind::Managed, None);
+    let listener = listener.expect("a live element takes the listener");
+    let made = made.expect("the resolver made the callable");
     assert_ne!(listener.value(), 0);
     assert!(attached(&world));
+    assert_eq!(released(&made), 0, "the slot holds the callable");
 
-    let removed = queue(&mut world, |commands| commands.remove_event_listener(go, UIListenerHostKind::Rust, listener));
+    let removed = queue(&mut world, |commands| commands.remove_event_listener(go, listener));
     frame(&mut world);
     assert!(matches!(served(&world, removed), UICommandResultValueData::Boolean(value) if value.get()));
     assert!(!attached(&world));
+    assert_eq!(released(&made), 1, "removing the listener releases its callable");
 
-    let removed_again = queue(&mut world, |commands| {
-        commands.remove_event_listener(go, UIListenerHostKind::Rust, listener)
-    });
+    let removed_again = queue(&mut world, |commands| commands.remove_event_listener(go, listener));
     frame(&mut world);
     assert!(matches!(
         served(&world, removed_again),
@@ -469,8 +550,61 @@ fn the_command_pass_can_register_and_remove_a_listener() {
 }
 
 #[test]
-fn canvas_ownership_helpers_distinguish_canvases_elements_and_hosts() {
-    use acacia_ui_api::{UIListenerHostKind, UIListenerOptions};
+fn the_resolver_is_asked_only_for_a_listener_the_batch_installs() {
+    use acacia_ui_api::UIListenerHostKind::Managed;
+
+    let (mut world, canvas) = world(CONTROLS);
+    let go = element(&world, canvas, "go");
+    let stale = acacia_ui_api::UIElementId::new(go.slot, go.generation + 1);
+    let unknown = acacia_ui_api::UIElementId::new(u64::MAX - 1, 1);
+
+    let (outcome, made) = add_listener(&world, stale, 7, Managed, None);
+    assert_eq!(outcome, Err(UICommandError::StaleGeneration));
+    assert!(made.is_none(), "a refused listener leaves its callable with the caller");
+    let (outcome, made) = add_listener(&world, unknown, 7, Managed, None);
+    assert_eq!(outcome, Err(UICommandError::UnknownElement));
+    assert!(made.is_none());
+
+    let refusing = batch(|_| {
+        vec![UIPresentationCommandData::AddEventListener(acacia_ui_api::UICommandListener {
+            command: UICommandId::new(1),
+            element: go,
+            callback: 7,
+            event: UIEventId::Click,
+            phase: UIEventPhase::End,
+            options: acacia_ui_api::UIListenerOptions {
+                capture: false.into(),
+                passive: false.into(),
+                once: false.into(),
+            },
+        })]
+    });
+    let answer = execute_presentation_message(&world, &refusing, &mut |_| None).expect("the batch decodes");
+    let message = UIMessage::parse(&answer).expect("the answer is a message");
+    let root: UIDirectResult = message.root().expect("a direct result");
+    let result = message.element(root.results, 0).expect("one result");
+    assert_eq!(
+        result.error.get(),
+        Some(UICommandError::TransactionRejected),
+        "a caller that holds no callable for the value is refused"
+    );
+    crate::apply_presentation_messages(&world, &[refusing]);
+    frame(&mut world);
+    let store = world.resource::<UIDocumentStore>();
+    let state = store.get(canvas).unwrap();
+    assert!(
+        !acacia_ui_mount::action_events::has_listener(
+            state,
+            state.resolve(go).unwrap(),
+            UIEventId::Click.at(UIEventPhase::End)
+        ),
+        "a batch recorded on another thread installs no listener"
+    );
+}
+
+#[test]
+fn canvas_ownership_helpers_distinguish_canvases_and_elements() {
+    use acacia_ui_api::UIListenerHostKind;
 
     let (mut world, first) = world(CONTROLS);
     let second = add_canvas(&mut world, CONTROLS, PRIMARY_WINDOW_ID, 1);
@@ -483,49 +617,41 @@ fn canvas_ownership_helpers_distinguish_canvases_elements_and_hosts() {
     assert!(crate::canvas_owns_element(&world, second, go_second));
     assert!(!crate::canvas_owns_element(&world, first, go_second));
 
-    let added = queue(&mut world, |commands| {
-        commands.add_event_listener(
-            go_first,
-            UIEventId::Click,
-            UIEventPhase::End,
-            UIListenerOptions {
-                capture: false.into(),
-                passive: false.into(),
-                once: false.into(),
-            },
-            UIListenerHostKind::Rust,
-        )
-    });
-    frame(&mut world);
-    let UICommandResultValueData::Listener(listener) = served(&world, added) else {
-        panic!("AddEventListener must answer with UIListenerId");
-    };
-    assert!(crate::canvas_owns_listener(
-        &world,
-        first,
-        go_first,
-        UIListenerHostKind::Rust,
-        listener
-    ));
-    assert!(!crate::canvas_owns_listener(
-        &world,
-        second,
-        go_first,
-        UIListenerHostKind::Rust,
-        listener
-    ));
-    assert!(!crate::canvas_owns_listener(
-        &world,
-        first,
-        go_second,
-        UIListenerHostKind::Rust,
-        listener
-    ));
-    assert!(!crate::canvas_owns_listener(
-        &world,
-        first,
-        go_first,
-        UIListenerHostKind::Managed,
-        listener
-    ));
+    let (listener, _made) = add_listener(&world, go_first, 1, UIListenerHostKind::Rust, Some(3));
+    let listener = listener.expect("a live element takes the listener");
+    assert!(crate::canvas_owns_listener(&world, first, go_first, listener));
+    assert!(!crate::canvas_owns_listener(&world, second, go_first, listener));
+    assert!(!crate::canvas_owns_listener(&world, first, go_second, listener));
+}
+
+#[test]
+fn removing_an_owners_listeners_releases_only_theirs() {
+    use acacia_ui_api::UIListenerHostKind::{Managed, Rust};
+
+    let (mut world, canvas) = world(CONTROLS);
+    let go = element(&world, canvas, "go");
+    let card = element(&world, canvas, "card");
+    let added = [
+        add_listener(&world, go, 1, Rust, Some(3)),
+        add_listener(&world, card, 2, Rust, Some(4)),
+        add_listener(&world, go, 3, Managed, None),
+    ];
+    let [(first, first_made), (second, second_made), (managed, managed_made)] =
+        added.map(|(listener, made)| (listener.expect("a live element takes it"), made.expect("made")));
+
+    crate::remove_listeners_of(&mut world, Rust, Some(3));
+    assert_eq!(
+        [released(&first_made), released(&second_made), released(&managed_made)],
+        [1, 0, 0]
+    );
+    assert!(!crate::canvas_owns_listener(&world, canvas, go, first));
+    assert!(crate::canvas_owns_listener(&world, canvas, card, second));
+
+    crate::remove_listeners_of(&mut world, Managed, None);
+    assert_eq!(
+        [released(&first_made), released(&second_made), released(&managed_made)],
+        [1, 0, 1]
+    );
+    assert!(!crate::canvas_owns_listener(&world, canvas, go, managed));
+    assert!(crate::canvas_owns_listener(&world, canvas, card, second));
 }

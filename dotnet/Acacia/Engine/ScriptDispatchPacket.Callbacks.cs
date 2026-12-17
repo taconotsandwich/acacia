@@ -256,15 +256,16 @@ internal static partial class ScriptDispatchPacket
         for (int i = 0; i < count; i++)
         {
             var call = payload[(8 + 16 * i)..];
-            var id = new UI.UIListenerId(ReadUInt64LittleEndian(call));
+            ulong handle = ReadUInt64LittleEndian(call);
             uint passive = ReadUInt32LittleEndian(call[8..]);
             uint once = ReadUInt32LittleEndian(call[12..]);
-            if (id.Value == 0 || passive > 1 || once > 1)
+            if (handle == 0 || passive > 1 || once > 1)
                 throw new InvalidDataException("Invalid UI listener delivery.");
+            // The handle names the delegate the listener's slot owns; native
+            // code releases it when the slot drops, never during its call.
             if (
                 (outcome & UI.UIEvent.Immediate) != 0
-                || !UI.UIPresentation.TryGetListener(id, once != 0, out var listener)
-                || listener is null
+                || MarshalHelper.GetTarget<UI.UIListener>(handle) is not { } listener
             )
                 continue;
             var evt = new UI.UIEvent(action, passive != 0, outcome);

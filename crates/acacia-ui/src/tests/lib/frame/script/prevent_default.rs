@@ -1,6 +1,5 @@
 use acacia_ui_api::{
-    UIDispatchOutcome, UIListenerCall, UIListenerHost, UIListenerHostKind,
-    UIListenerHosts, UIListenerId, UIListenerOptions,
+    UIDispatchOutcome, UIListenerCall, UIListenerCallback, UIListenerHostKind, UIListenerOptions,
 };
 
 const CHECKBOX: &str = r#"<html><head><style>
@@ -23,15 +22,33 @@ fn box_checked(world: &World, canvas: Entity) -> bool {
     state.is_checked(node)
 }
 
+/// Put a `once` listener on `element`'s slot, the way a script's direct
+/// registration does.
+fn listen_once(
+    world: &mut World,
+    element: UIElementId,
+    event: UIEventId,
+    phase: UIEventPhase,
+    listener: std::sync::Arc<dyn UIListenerCallback>,
+) {
+    let store = world.resource_mut::<UIDocumentStore>();
+    let canvas = acacia_ui_mount::presentation::element_owner(store, element).expect("the element is mounted");
+    let options = UIListenerOptions { capture: false.into(), passive: false.into(), once: true.into() };
+    store
+        .get_mut(canvas)
+        .expect("the canvas is mounted")
+        .add_event_listener(element, event, phase, options, listener)
+        .expect("the element hears the event");
+}
+
 struct CheckboxListener {
     canvas: Entity,
     cancel: bool,
 }
 
-impl UIListenerHost for CheckboxListener {
-    fn dispatch(&self, world: &mut World, calls: &[UIListenerCall<'_>], outcome: &mut UIDispatchOutcome) {
-        assert_eq!(calls.len(), 1);
-        let mut event = acacia_ui_script::UIEvent::new(world, calls[0], outcome).unwrap();
+impl UIListenerCallback for CheckboxListener {
+    fn call(&self, world: &mut World, call: UIListenerCall<'_>, outcome: &mut UIDispatchOutcome) {
+        let mut event = acacia_ui_script::UIEvent::new(world, call, outcome).unwrap();
         assert!(event.cancelable());
         assert_eq!(event.target(), event.current_target());
         assert!(box_checked(world, self.canvas), "the checkbox is preactivated during dispatch");
@@ -41,7 +58,9 @@ impl UIListenerHost for CheckboxListener {
         assert_eq!(event.default_prevented(), self.cancel);
     }
 
-    fn remove(&self, _: &mut World, _: UIListenerId) {}
+    fn owner(&self) -> UIListenerHostKind {
+        UIListenerHostKind::Engine
+    }
 }
 
 #[test]
@@ -49,16 +68,8 @@ fn a_listener_can_roll_back_checkbox_activation_in_the_release_frame() {
     let (mut world, canvas) = world(CHECKBOX);
     let element = world.resource::<UIDocumentStore>().get(canvas).unwrap().element_handle("box").unwrap();
     for cancel in [true, false] {
-        let mut hosts = UIListenerHosts::default();
-        hosts.set(UIListenerHostKind::Rust, CheckboxListener { canvas, cancel });
-        world.insert_resource(hosts);
-        queue(&mut world, |commands| commands.add_event_listener(
-            element,
-            UIEventId::Click,
-            UIEventPhase::End,
-            UIListenerOptions { capture: false.into(), passive: false.into(), once: true.into() },
-            UIListenerHostKind::Rust,
-        ));
+        let listener = std::sync::Arc::new(CheckboxListener { canvas, cancel });
+        listen_once(&mut world, element, UIEventId::Click, UIEventPhase::End, listener);
         pointer_on_box(&mut world, true);
         frame(&mut world);
         pointer_on_box(&mut world, false);
@@ -77,9 +88,8 @@ fn listener_mutations_are_visible_before_queued_focus_dispatch() {
         modal: acacia_ui_api::UIElementId,
         seen: Arc<Mutex<Vec<UIEventId>>>,
     }
-    impl UIListenerHost for React {
-        fn dispatch(&self, world: &mut World, calls: &[UIListenerCall<'_>], _: &mut UIDispatchOutcome) {
-            let call = calls[0];
+    impl UIListenerCallback for React {
+        fn call(&self, world: &mut World, call: UIListenerCall<'_>, _: &mut UIDispatchOutcome) {
             self.seen.lock().unwrap().push(call.action.event);
             if call.action.event == UIEventId::Click {
                 let commands = world.resource_mut::<UIPresentationCommands>();
@@ -99,7 +109,9 @@ fn listener_mutations_are_visible_before_queued_focus_dispatch() {
                 assert!(state.popups.is_open(state.resolve(self.modal).unwrap()));
             }
         }
-        fn remove(&self, _: &mut World, _: UIListenerId) {}
+        fn owner(&self) -> UIListenerHostKind {
+            UIListenerHostKind::Engine
+        }
     }
 
     let page = CHECKBOX.replace(
@@ -113,18 +125,12 @@ fn listener_mutations_are_visible_before_queued_focus_dispatch() {
         ["box", "field", "modal"].map(|name| state.element_handle(name).unwrap())
     };
     let seen = Arc::new(Mutex::new(Vec::new()));
-    let mut hosts = UIListenerHosts::default();
-    hosts.set(UIListenerHostKind::Rust, React { input, modal, seen: seen.clone() });
-    world.insert_resource(hosts);
+    let react = Arc::new(React { input, modal, seen: seen.clone() });
     for (element, event, phase) in [
         (button, UIEventId::Click, UIEventPhase::End),
         (input, UIEventId::Focus, UIEventPhase::Start),
     ] {
-        queue(&mut world, |commands| commands.add_event_listener(
-            element, event, phase,
-            UIListenerOptions { capture: false.into(), passive: false.into(), once: true.into() },
-            UIListenerHostKind::Rust,
-        ));
+        listen_once(&mut world, element, event, phase, react.clone());
     }
     pointer_on_box(&mut world, true);
     frame(&mut world);
@@ -136,11 +142,13 @@ fn listener_mutations_are_visible_before_queued_focus_dispatch() {
 #[test]
 fn a_listener_can_despawn_the_canvas_before_a_click_default() {
     struct Despawn(Entity);
-    impl UIListenerHost for Despawn {
-        fn dispatch(&self, world: &mut World, _: &[UIListenerCall<'_>], _: &mut UIDispatchOutcome) {
+    impl UIListenerCallback for Despawn {
+        fn call(&self, world: &mut World, _: UIListenerCall<'_>, _: &mut UIDispatchOutcome) {
             assert!(world.despawn(self.0));
         }
-        fn remove(&self, _: &mut World, _: UIListenerId) {}
+        fn owner(&self) -> UIListenerHostKind {
+            UIListenerHostKind::Engine
+        }
     }
 
     let html = CHECKBOX.replace(
@@ -149,14 +157,8 @@ fn a_listener_can_despawn_the_canvas_before_a_click_default() {
     );
     let (mut world, canvas) = world(&html);
     let button = world.resource::<UIDocumentStore>().get(canvas).unwrap().element_handle("box").unwrap();
-    let mut hosts = UIListenerHosts::default();
-    hosts.set(UIListenerHostKind::Rust, Despawn(canvas));
-    world.insert_resource(hosts);
-    queue(&mut world, |commands| commands.add_event_listener(
-        button, UIEventId::Click, UIEventPhase::End,
-        UIListenerOptions { capture: false.into(), passive: false.into(), once: true.into() },
-        UIListenerHostKind::Rust,
-    ));
+    let despawn = std::sync::Arc::new(Despawn(canvas));
+    listen_once(&mut world, button, UIEventId::Click, UIEventPhase::End, despawn);
     pointer_on_box(&mut world, true);
     frame(&mut world);
     pointer_on_box(&mut world, false);

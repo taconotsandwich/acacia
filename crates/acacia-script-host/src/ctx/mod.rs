@@ -227,8 +227,8 @@ impl<'w> ScriptCtx<'w> {
     }
 
     #[cfg(feature = "ui")]
-    pub(crate) fn ui_listener_table(&self) -> Option<Borrow<'_, crate::ui::ListenerTable>> {
-        self.world_access().resources().borrow::<crate::ui::ListenerTable>()
+    pub(crate) fn ui_listener_scripts(&self) -> Option<Borrow<'_, crate::ui::UIListenerScripts>> {
+        self.world_access().resources().borrow::<crate::ui::UIListenerScripts>()
     }
 
     #[cfg(feature = "ui")]

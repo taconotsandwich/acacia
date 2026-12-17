@@ -33,6 +33,7 @@ mod query;
 mod rows;
 pub use direct::{
     apply_presentation_messages, canvas_owns_element, canvas_owns_listener, execute_presentation_message,
+    remove_listeners_of,
 };
 pub use proxy::{
     UIPresentationForward, UIPresentationForwarder, UIPresentationProxy, UIPresentationProxyBinding, UIProxyError,

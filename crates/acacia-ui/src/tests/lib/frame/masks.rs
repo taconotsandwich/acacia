@@ -56,7 +56,7 @@ fn set_quarter_fill_class(world: &World, canvas: acacia_core::Entity, class_name
             commands,
         })
         .expect("the batch finishes");
-    let answer = crate::execute_presentation_message(world, &batch).expect("the batch decodes");
+    let answer = crate::execute_presentation_message(world, &batch, &mut |_| None).expect("the batch decodes");
     let message = acacia_ui_api::UIMessage::parse(&answer).expect("the answer is a message");
     let root: acacia_ui_api::UIDirectResult = message.root().expect("a direct result");
     let result = message.element(root.results, 0).expect("one result");

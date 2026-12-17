@@ -4,9 +4,9 @@ use acacia_ecs::World;
 use acacia_events::EngineEventQueue;
 use acacia_ui_api::audio_cue::{AudioCueSource, UIAudioCuePlayer, UIAudioCuePort, UIAudioCueRequest};
 use acacia_ui_api::{
-    UIActionModifiers, UIActionPayloadData, UIBool, UICommandId, UICommandListener, UIDispatchOutcome, UIEventId,
-    UIEventPhase, UIListenerCall, UIListenerHost, UIListenerHostKind, UIListenerHosts, UIListenerId, UIListenerOptions,
-    UIPointerButton, UIPointerButtons, UIPointerFacts, UIPointerId, UIPointerType, UIUnitScalar,
+    UIActionModifiers, UIActionPayloadData, UIBool, UIDispatchOutcome, UIEventId, UIEventPhase, UIListenerCall,
+    UIListenerCallback, UIListenerHostKind, UIListenerOptions, UIPointerButton, UIPointerButtons, UIPointerFacts,
+    UIPointerId, UIPointerType, UIUnitScalar,
 };
 use acacia_ui_style::PseudoState;
 use acacia_window::PRIMARY_WINDOW_ID;
@@ -140,12 +140,14 @@ fn dispatches_css_hover_click_and_inherited_volume_through_port() {
     assert!(probe.take().is_empty());
 }
 
-struct QuietHost;
+struct Quiet;
 
-impl UIListenerHost for QuietHost {
-    fn dispatch(&self, _world: &mut World, _calls: &[UIListenerCall<'_>], _outcome: &mut UIDispatchOutcome) {}
+impl UIListenerCallback for Quiet {
+    fn call(&self, _world: &mut World, _call: UIListenerCall<'_>, _outcome: &mut UIDispatchOutcome) {}
 
-    fn remove(&self, _world: &mut World, _listener: UIListenerId) {}
+    fn owner(&self) -> UIListenerHostKind {
+        UIListenerHostKind::Engine
+    }
 }
 
 #[test]
@@ -155,24 +157,19 @@ fn an_event_a_listener_hears_plays_its_cue_once_at_dispatch() {
     </style></head><body><button id="btn">OK</button></body></html>"#;
     let (mut world, entity) = input_canvas(html, 200, 200);
     let btn = node_index(&world, entity, "#btn");
-    let mut hosts = UIListenerHosts::default();
-    hosts.set(UIListenerHostKind::Rust, QuietHost);
-    world.insert_resource(hosts);
     let element = state_mut(&mut world, entity).identify(btn);
     state_mut(&mut world, entity)
-        .add_event_listener(UICommandListener {
-            command: UICommandId::new(1),
+        .add_event_listener(
             element,
-            listener: UIListenerId::default(),
-            event: UIEventId::Click,
-            phase: UIEventPhase::End,
-            host: UIListenerHostKind::Rust,
-            options: UIListenerOptions {
+            UIEventId::Click,
+            UIEventPhase::End,
+            UIListenerOptions {
                 capture: UIBool::new(false),
                 passive: UIBool::new(false),
                 once: UIBool::new(false),
             },
-        })
+            Arc::new(Quiet),
+        )
         .unwrap();
     let probe = CueProbe::default();
     world.insert_resource(UIAudioCuePlayer::with_port(probe.clone()));

@@ -655,7 +655,6 @@ impl MountedUIInstance {
 pub struct UIDocumentStore {
     canvases: BTreeMap<Entity, MountedUIInstance>,
     pub(crate) dispatch_queue: Arc<crate::action_events::dispatch::DispatchQueue>,
-    pub(crate) listener_handles: Arc<crate::action_events::dispatch::ListenerHandleTable>,
     pub(crate) accessibility_ids: crate::systems::accessibility::AccessibilityNodeIds,
 }
 
@@ -666,7 +665,6 @@ impl UIDocumentStore {
         Self {
             canvases: BTreeMap::new(),
             dispatch_queue: Default::default(),
-            listener_handles: Default::default(),
             accessibility_ids: crate::systems::accessibility::AccessibilityNodeIds::new(),
         }
     }
@@ -681,9 +679,6 @@ impl UIDocumentStore {
 
     pub fn insert(&mut self, entity: Entity, mut state: MountedUIInstance) {
         state.dispatch_queue = Arc::clone(&self.dispatch_queue);
-        state
-            .code_listeners
-            .attach_handles(Arc::clone(&self.listener_handles), entity);
         self.accessibility_ids.retire_stale_for(entity, &state);
         self.canvases.insert(entity, state);
     }
@@ -693,43 +688,36 @@ impl UIDocumentStore {
         self.canvases.remove(&entity)
     }
 
-    /// Remove a listener by id, retiring its handle-table slot.
+    /// Remove a listener by its element and id, dropping its slot.
     pub fn remove_event_listener(
         &mut self,
         registration: acacia_ui_api::UICommandListenerId,
     ) -> Result<bool, acacia_ui_api::UICommandError> {
-        if let Some(slot) = self.listener_handles.get(registration.listener)
-            && slot.element == registration.element
-            && slot.host == registration.host
-        {
-            let removed = slot
-                .canvas
-                .and_then(|canvas| self.canvases.get_mut(&canvas))
-                .is_some_and(|state| state.remove_event_listener(registration));
-            if !removed {
-                self.listener_handles.remove(registration.listener);
-            }
-            return Ok(true);
-        }
         let canvas = crate::presentation::element_owner(self, registration.element)?;
-        let _ = self
+        Ok(self
             .canvases
-            .get(&canvas)
-            .ok_or(acacia_ui_api::UICommandError::UnknownElement)?;
-        Ok(false)
+            .get_mut(&canvas)
+            .is_some_and(|state| state.remove_event_listener(registration.element, registration.listener)))
     }
 
-    /// Whether `listener` is a live handle registered on `canvas` and `element` for `host`.
+    /// Whether `listener` is a slot on `element` of the instance mounted on `canvas`.
     pub fn owns_listener(
         &self,
         canvas: Entity,
         element: acacia_ui_api::UIElementId,
-        host: acacia_ui_api::UIListenerHostKind,
         listener: acacia_ui_api::UIListenerId,
     ) -> bool {
-        self.listener_handles
-            .get(listener)
-            .is_some_and(|slot| slot.canvas == Some(canvas) && slot.element == element && slot.host == host)
+        self.canvases
+            .get(&canvas)
+            .is_some_and(|state| state.code_listeners.on(element).iter().any(|slot| slot.id == listener))
+    }
+
+    /// Remove every listener `owner` owns on every canvas, or only those of
+    /// its `instance`, dropping their slots.
+    pub fn remove_listeners_of(&mut self, owner: acacia_ui_api::UIListenerHostKind, instance: Option<u64>) {
+        for state in self.canvases.values_mut() {
+            state.remove_listeners_of(owner, instance);
+        }
     }
 
     pub fn contains(&self, entity: Entity) -> bool {

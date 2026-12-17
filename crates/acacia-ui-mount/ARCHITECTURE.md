@@ -37,13 +37,19 @@ Package: `acacia-ui`. Zone: runtime.
 ## Key types
 
 - `UIActionSink`: capture, target and bubble; code dispatch freezes the
-  path, calls hosts without world borrows and queues raised events.
+  path and queues raised events.
   An event that reaches its target, in the sink or at dispatch's target
   step, notes that target on its `MountedUIInstance`; `ui_audio_cue_system`
   resolves the notes against the settled styles, since the event can be the
   one that changes them (`:hover`).
-  `UIDocumentStore` mints generational `UIListenerId`s via
-  `acacia_ffi_abi::HandleTable`, retiring on removal, `once`, reload or unmount.
+- Listener slots: `MountedUIInstance::add_event_listener` puts a slot on
+  its element that owns the `UIListenerCallback` and answers to a fresh
+  `UIListenerId` (process-wide, never reused). Dropping the slot releases
+  the callback: removal, a `once` delivery, its node leaving the tree (a
+  collection row parked or rebound), document replacement, unmount, a
+  store insert over the canvas, `retain` and the store dropping.
+  `UIDocumentStore::remove_listeners_of` drops every slot one owner, or one
+  owner instance, holds.
 - `MountedUIInstance`: computed styles, `PartStyles` (no taffy nodes), dirty
   flags, layout, control, text and binding state, inline custom-property
   copies, hover chain, commit baselines, last click, selection anchors and
@@ -121,12 +127,18 @@ Package: `acacia-ui`. Zone: runtime.
 20. `CanvasInline` breaks anonymous inline contexts inside the single `taffy`
     pass, sizing atomic boxes through the layout tree; lines start with the
     root strut, align by parent font (CSS 2.1 §10.8.1) and shorten beside floats.
+21. Code dispatch collects a node's listener slots when it reaches the node
+    and calls each one only while its slot is still there, a `once` slot
+    removed first, holding its own clone of the callback and no store
+    borrow. A listener may so remove itself, its node or the document; one
+    added to the node being dispatched waits for the next event, one added
+    further along the path is called.
 
 ## Dependencies
 
 - `acacia-ui-api` (`ecs`), `acacia-ui-core`, `acacia-ui-style`, `acacia-ui-layout`,
   `acacia-ui-text`, `acacia-ui-controls`, `acacia-ui-paint`; `acacia-app`, `acacia-ecs`,
-  `acacia-events`, `acacia-ffi-abi`, `acacia-window`, `acacia-node`, `acacia-loader`, `acacia-binary`,
+  `acacia-events`, `acacia-window`, `acacia-node`, `acacia-loader`, `acacia-binary`,
   `acacia-gpu`, `acacia-rhi`, `acacia-api-desc`, `acacia-core`, `acacia-curve`,
   `acacia-value`; `taffy`, `glam`, `postcard`, `serde`, `tracing`, `uuid`, `unicode-bidi`.
 - `dependency_contract` (`runtime_facing_crates_exclude_the_editor`) keeps
@@ -145,7 +157,10 @@ Package: `acacia-ui`. Zone: runtime.
 ## Testing
 
 - `src/tests/`: `systems/` (one file per pass, `controls/`), `mounted/`,
-  `presentation/`, `popup/`, `snapshot/`, `extension/`, `packages/`.
+  `presentation/`, `popup/`, `snapshot/`, `extension/`, `packages/`;
+  `action_stream/listeners.rs` covers listener slots: every way a slot
+  ends releases its callback once, and listeners that change the tree
+  during dispatch.
 - Steps: `breadth.acacia-ui-mount`; `viewport.canvas-pointer-mapping`
   (`scaled_overlay_pointer_maps_viewport_position_to_canvas_layout`).
 

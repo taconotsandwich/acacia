@@ -38,7 +38,7 @@ Package: none. Zone: runtime.
 | `src/presentation.rs` | owned Rust-side presentation records |
 | `src/navigation.rs` | focus, scrolling, selection and popup vocabulary |
 | `src/authoring.rs`, `src/authoring/` | fragments, entries, manifest merge and digest |
-| `src/listener.rs` | listener ids, options and language-host dispatch |
+| `src/listener.rs` | listener options, owners and the callback a listener slot owns |
 | `src/input_port.rs`, `src/motion.rs`, `src/audio_cue.rs` | input (at most one key event per step), text-edit, motion and audio ports, schedule set names |
 | `src/script.rs` | Explicit opt-in script API re-exports |
 
@@ -52,9 +52,17 @@ Package: none. Zone: runtime.
   facts and the unit of their signed deltas. `UIEventSet` addresses `(id, phase)` pairs by bit.
 - `UIPresentationCommand` and `UICommandResult`: control, class, state,
   binding, collection and query operations and their answers.
-  Listener commands register and remove callables owned by a language
-  host; `AddEventListener` answers with the engine-minted `UIListenerId`
-  in `UICommandResultValueData::Listener`.
+  `AddEventListener` names its callable by a `callback` value the
+  registering side resolves (a GC handle for managed code) and answers
+  with the engine-minted `UIListenerId` in
+  `UICommandResultValueData::Listener`; `RemoveEventListener` names the
+  element and that id.
+- `UIListenerCallback` (feature `ecs`): the callable a listener slot
+  owns, called with a `UIListenerCall` and the running
+  `UIDispatchOutcome`. It reports its owner as a `UIListenerHostKind`
+  (Rust, managed or engine) and, for a Rust script, the instance, so a
+  host can sweep its own listeners. No record carries the kind; it
+  stays in the manifest, which never withdraws a variant.
 - `UIValue`, `UIPropertyValue`: runtime binding/collection values and
   wire control-property payloads.
 - `UIAuthoringFragment`, `UIAuthoringManifest`, `UIAuthoringEntryId`:
