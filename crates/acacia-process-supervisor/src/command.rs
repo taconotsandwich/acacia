@@ -139,10 +139,12 @@ pub fn run_captured(
     }
     BoundedPipeCapture::configure(command);
     let (mut child, containment) = ProcessContainment::spawn(command).map_err(|error| {
+        let cleanup_complete = error.cleanup_complete();
+        let stage = error.stage();
         failure(
             ProcessRunErrorKind::Spawn,
-            &format!("{description}: {error}"),
-            error.cleanup_complete(),
+            &format!("{description}: process {stage} failed: {}", error.into_source()),
+            cleanup_complete,
             None,
         )
     })?;

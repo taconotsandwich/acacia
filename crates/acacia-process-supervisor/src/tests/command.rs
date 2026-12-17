@@ -108,6 +108,19 @@ fn expired_deadline_or_prior_cancellation_does_not_spawn() {
     assert!(failure.cleanup_complete);
 }
 
+#[test]
+fn missing_program_reports_cleanup_completion_once() {
+    let program = "acacia-command-that-does-not-exist";
+    let mut command = Command::new(program);
+    let description = format!("run {program}");
+    let failure =
+        run_captured(&mut command, &description, None, &|| false).expect_err("a missing program must fail to spawn");
+    assert_eq!(failure.kind, ProcessRunErrorKind::Spawn);
+    let display = failure.to_string();
+    assert_eq!(display.matches("cleanup-complete=").count(), 1, "{display}");
+    assert!(display.contains(program), "{display}");
+}
+
 #[cfg(unix)]
 #[test]
 fn escaped_descendant_holding_a_pipe_reports_incomplete_cleanup() {
