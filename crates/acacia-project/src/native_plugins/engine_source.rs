@@ -25,8 +25,6 @@ pub enum EngineSourceError {
     },
     #[error("benchmark source already configured")]
     BenchmarkRootAlreadyConfigured,
-    #[error("engine workspace directory is missing")]
-    MissingWorkspaceDir,
     #[error("{0}")]
     IO(#[from] io::Error),
     #[error("{0}")]
@@ -78,16 +76,14 @@ impl EngineSource {
             .set(root)
             .map_err(|_| EngineSourceError::BenchmarkRootAlreadyConfigured)
     }
+    /// The engine source this tool runs from (`acacia_paths::engine_source_root`):
+    /// an installed engine's snapshot, or the checkout cargo built it in.
     pub(super) fn editor_root() -> Result<PathBuf, EngineSourceError> {
         #[cfg(any(test, feature = "benchmarks"))]
         if let Some(root) = BENCHMARK_ENGINE_ROOT.get() {
             return Ok(root.clone());
         }
-        Ok(Path::new(env!("CARGO_MANIFEST_DIR"))
-            .parent()
-            .and_then(Path::parent)
-            .ok_or(EngineSourceError::MissingWorkspaceDir)?
-            .canonicalize()?)
+        Ok(acacia_paths::engine_source_root().canonicalize()?)
     }
 
     pub(super) fn resolve(

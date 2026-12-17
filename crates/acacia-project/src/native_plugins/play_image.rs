@@ -220,6 +220,16 @@ pub enum PlayImageError {
     InputsChanged,
     #[error("{0}")]
     EngineSource(#[from] EngineSourceError),
+    #[error(
+        "project Play image was built against engine {built} at {}, which is now {current}; \
+         rebuild the Play image",
+        root.display()
+    )]
+    EngineChanged {
+        root: PathBuf,
+        built: Box<EngineBuildIdentity>,
+        current: Box<EngineBuildIdentity>,
+    },
     #[error("project Play image is missing or belongs to a different project; rebuild native scripts")]
     MissingOrForeign,
 }
@@ -315,7 +325,18 @@ impl ProjectPlayImage {
         if fingerprint.is_some_and(|expected| expected != &input_fingerprint) {
             return Err(PlayImageError::InputsChanged);
         }
-        image.engine_source.require_current()?;
+        image.engine_source.require_current().map_err(|error| match error {
+            // The engine changed after this image was built, not while it
+            // compiled: a new build of the image resolves it.
+            EngineSourceError::Capture(capture::CaptureError::IdentityChanged { expected, actual }) => {
+                PlayImageError::EngineChanged {
+                    root: image.engine_source.root.clone(),
+                    built: Box::new(expected),
+                    current: Box::new(actual),
+                }
+            }
+            error => PlayImageError::EngineSource(error),
+        })?;
         let expected = plugins
             .iter()
             .filter(|plugin| plugin.links_script_api)

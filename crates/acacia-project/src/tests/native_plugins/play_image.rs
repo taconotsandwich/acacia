@@ -477,14 +477,21 @@ fn changed_engine_identity_blocks_compilation_and_publication() {
     assert!(
         matches!(
             load_err,
-            PlayImageError::EngineSource(EngineSourceError::Capture(
-                capture::CaptureError::IdentityChanged {
-                    ref expected,
-                    ref actual,
-                }
-            )) if *expected == first && *actual == second
+            PlayImageError::EngineChanged {
+                ref root,
+                ref built,
+                ref current,
+            } if *root == build.engine_root && **built == first && **current == second
         ),
-        "{load_err}"
+        "{load_err:?}"
+    );
+    assert_eq!(
+        load_err.to_string(),
+        format!(
+            "project Play image was built against engine {first} at {}, which is now {second}; \
+             rebuild the Play image",
+            build.engine_root.display()
+        )
     );
     assert!(image.executable.is_file());
 }

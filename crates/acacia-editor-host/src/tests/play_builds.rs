@@ -54,6 +54,14 @@ fn prompt_preserves_the_reason_for_an_image_built_by_another_engine() {
         "{}",
         prompt.reason
     );
-    assert!(prompt.reason.contains("engine identity changed"), "{}", prompt.reason);
+    assert!(
+        prompt.reason.contains(&format!(
+            "was built against engine 0.1.0 (aaaaaaaaaaaa) at {}, which is now 0.1.0 (bbbbbbbbbbbb); \
+             rebuild the Play image",
+            engine.display()
+        )),
+        "{}",
+        prompt.reason
+    );
     assert!(!prompt.reason.contains("not been built yet"), "{}", prompt.reason);
 }
