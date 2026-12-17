@@ -3,7 +3,7 @@ using Acacia.Engine;
 
 namespace Acacia.Editor.Authoring;
 
-public static class BuiltinEditorDeclarations
+internal static class BuiltinEditorDeclarations
 {
     public static void RegisterDefaults()
     {

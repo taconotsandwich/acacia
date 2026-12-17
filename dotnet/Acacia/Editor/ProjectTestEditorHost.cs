@@ -1,9 +1,6 @@
-using System.ComponentModel;
-
 namespace Acacia.Editor;
 
-[EditorBrowsable(EditorBrowsableState.Never)]
-public static class ProjectTestEditorHost
+internal static class ProjectTestEditorHost
 {
     // Called by the test bootstrap inside its collectible project assembly
     // context. Each scope shares one entity map and the real authoring session.

@@ -14,7 +14,7 @@ namespace Acacia.Editor.Terrain2D;
     ComponentTarget = typeof(Acacia.Engine.Terrain2D.Terrain2D),
     Icon = "builtin:shape-edit"
 )]
-public sealed partial class Terrain2DShapeTool : EditorTool
+internal sealed partial class Terrain2DShapeTool : EditorTool
 {
     public static Terrain2DShapeTool? Active { get; private set; }
     public IReadOnlyList<int> SelectedPoints => Array.AsReadOnly(_selected.ToArray());

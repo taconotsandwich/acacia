@@ -6,7 +6,7 @@ using Acacia.Engine.Terrain2D;
 
 namespace Acacia.Editor.Terrain2D;
 
-public sealed partial class Terrain2DShapeTool
+internal sealed partial class Terrain2DShapeTool
 {
     protected override ToolResponse OnKey(in ToolKeyEvent e)
     {

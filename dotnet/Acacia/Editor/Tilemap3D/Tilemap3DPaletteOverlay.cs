@@ -7,7 +7,7 @@ using Acacia.Engine.UI;
 namespace Acacia.Editor.Tilemap3D;
 
 [Overlay("acacia.tilemap3d.palette", Title = "Tiles", DefaultDisplay = true)]
-public sealed class Tilemap3DPaletteOverlay : EditorOverlay
+internal sealed class Tilemap3DPaletteOverlay : EditorOverlay
 {
     private EditorGui? _gui;
     private bool _mounted;

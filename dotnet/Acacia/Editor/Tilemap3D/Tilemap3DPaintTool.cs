@@ -17,7 +17,7 @@ namespace Acacia.Editor.Tilemap3D;
     Icon = "builtin:tilemap-paint",
     Dimensions = EditorTargetDimensions.D3
 )]
-public sealed partial class Tilemap3DPaintTool : EditorTool
+internal sealed partial class Tilemap3DPaintTool : EditorTool
 {
     internal static Tilemap3DPaintTool? Active { get; private set; }
     internal static event Action? ContentChanged;

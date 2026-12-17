@@ -6,7 +6,7 @@ using Acacia.Engine.Rendering;
 
 namespace Acacia.Editor.Tilemap3D;
 
-public sealed partial class Tilemap3DPaintTool
+internal sealed partial class Tilemap3DPaintTool
 {
     protected override void OnDraw(ToolDrawContext draw)
     {

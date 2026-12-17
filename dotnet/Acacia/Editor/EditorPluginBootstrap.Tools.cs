@@ -9,7 +9,7 @@ namespace Acacia.Editor;
 
 // The native editor's calls into the tools of the running startup session.
 // Each returns -2 after recording the error ReadStartupError reads.
-public static partial class EditorPluginBootstrap
+internal static partial class EditorPluginBootstrap
 {
     [ThreadStatic]
     private static byte[]? _toolDrawing;

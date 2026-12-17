@@ -9,7 +9,7 @@ using Acacia.Engine;
 
 namespace Acacia.Editor;
 
-public static partial class EditorPluginBootstrap
+internal static partial class EditorPluginBootstrap
 {
     private static EditorStartupDeclarations CreateDeclarations(
         IReadOnlyList<Assembly> pluginAssemblies,

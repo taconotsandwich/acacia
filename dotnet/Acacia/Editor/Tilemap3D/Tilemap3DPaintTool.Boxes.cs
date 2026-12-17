@@ -4,7 +4,7 @@ using Acacia.Engine.Mathematics;
 
 namespace Acacia.Editor.Tilemap3D;
 
-public sealed partial class Tilemap3DPaintTool
+internal sealed partial class Tilemap3DPaintTool
 {
     private BoundsInt? _box;
     private BoundsInt? _committedBoxPreview;
