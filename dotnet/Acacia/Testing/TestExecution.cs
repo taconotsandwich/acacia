@@ -3,7 +3,7 @@ using Acacia.Engine;
 
 namespace Acacia.Testing;
 
-public sealed class TestExecution
+internal sealed class TestExecution
 {
     private readonly TestCaseDefinition _definition;
     private readonly TestContext _context;

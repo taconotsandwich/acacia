@@ -1,6 +1,6 @@
 namespace Acacia.Testing;
 
-public sealed record TestFailureRecord(
+internal sealed record TestFailureRecord(
     string Kind,
     string Message,
     string? Expected = null,
