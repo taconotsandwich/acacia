@@ -1788,13 +1788,13 @@ acacia-editor-rs	Acacia.Editor	method	PropertyValue	array	assoc	script
 acacia-editor-rs	Acacia.Editor	method	PropertyValue	as_asset	self|fallible	script
 acacia-editor-rs	Acacia.Editor	method	PropertyValue	as_bool	self|fallible	script
 acacia-editor-rs	Acacia.Editor	method	PropertyValue	as_color	self|fallible	script
-acacia-editor-rs	Acacia.Editor	method	PropertyValue	as_f64	self|fallible	script
 acacia-editor-rs	Acacia.Editor	method	PropertyValue	as_fields	self|fallible	script
+acacia-editor-rs	Acacia.Editor	method	PropertyValue	as_float	self|fallible	script
 acacia-editor-rs	Acacia.Editor	method	PropertyValue	as_id	self|fallible	script
 acacia-editor-rs	Acacia.Editor	method	PropertyValue	as_int	self|fallible	script
 acacia-editor-rs	Acacia.Editor	method	PropertyValue	as_items	self|fallible	script
 acacia-editor-rs	Acacia.Editor	method	PropertyValue	as_quat	self|fallible	script
-acacia-editor-rs	Acacia.Editor	method	PropertyValue	as_str	self|fallible	script
+acacia-editor-rs	Acacia.Editor	method	PropertyValue	as_string	self|fallible	script
 acacia-editor-rs	Acacia.Editor	method	PropertyValue	as_value	self|fallible	script
 acacia-editor-rs	Acacia.Editor	method	PropertyValue	as_vec2	self|fallible	script
 acacia-editor-rs	Acacia.Editor	method	PropertyValue	as_vec3	self|fallible	script

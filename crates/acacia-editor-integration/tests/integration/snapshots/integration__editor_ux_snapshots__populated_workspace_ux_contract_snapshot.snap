@@ -93,7 +93,7 @@ expression: value
               },
               "value": {
                 "kind": "Enum",
-                "textValue": "Patrol"
+                "stringValue": "Patrol"
               }
             },
             {

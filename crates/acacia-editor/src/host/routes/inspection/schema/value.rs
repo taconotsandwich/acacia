@@ -247,7 +247,7 @@ fn property_table_value(
 
 fn property_enum_value(value: &str) -> EditorHostValue {
     let mut fields = property_value_fields("Enum");
-    fields.insert("textValue".to_string(), value.to_string().into());
+    fields.insert("stringValue".to_string(), value.to_string().into());
     EditorHostValue::Object(fields)
 }
 
@@ -402,8 +402,8 @@ pub(in crate::host::routes::inspection) fn property_value_to_edit_string(
                         .get("value")
                         .ok_or_else(|| "Value property value requires 'value'.".to_string())?,
                 ),
-                "Enum" => object_string_field(fields, "textValue")
-                    .ok_or_else(|| "Enum property value requires 'textValue'.".to_string()),
+                "Enum" => object_string_field(fields, "stringValue")
+                    .ok_or_else(|| "Enum property value requires 'stringValue'.".to_string()),
                 "Node" => object_string_field(fields, "nodeValue")
                     .ok_or_else(|| "Node property value requires 'nodeValue'.".to_string()),
                 "Reference" => Err(

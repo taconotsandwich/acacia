@@ -89,7 +89,7 @@ fn property_point(x: f64, y: f64, mode: &str, corner: bool) -> EditorHostValue {
                 ),
                 (
                     "Mode",
-                    object([("kind", "Enum".into()), ("textValue", mode.to_string().into())]),
+                    object([("kind", "Enum".into()), ("stringValue", mode.to_string().into())]),
                 ),
                 (
                     "Corner",
@@ -147,7 +147,7 @@ fn set_value_writes_an_array_of_tables_and_undo_restores_it() {
     assert_eq!(items.len(), 1);
     assert_eq!(string_field(&items[0], "kind"), "Table");
     let mode = object_field_value(object_field_value(&items[0], "fields"), "Mode");
-    assert_eq!(string_field(mode, "textValue"), "Linear");
+    assert_eq!(string_field(mode, "stringValue"), "Linear");
     assert!(!host.session.snapshot().can_undo);
 
     let set = set_points(
@@ -503,7 +503,7 @@ fn a_script_enum_field_speaks_names_and_stores_values() {
             )
             .with_argument("path", "Mode".into())
     };
-    let enum_value = |name: &str| object([("kind", "Enum".into()), ("textValue", name.to_string().into())]);
+    let enum_value = |name: &str| object([("kind", "Enum".into()), ("stringValue", name.to_string().into())]);
     let stored = |host: &EditorFixture| {
         host.session.snapshot().nodes[0].scripts["Game.Mover"]
             .get("Mode")

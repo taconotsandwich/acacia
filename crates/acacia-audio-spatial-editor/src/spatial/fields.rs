@@ -45,7 +45,7 @@ impl Fields {
     }
 
     pub(crate) fn text(&self, path: &str) -> &str {
-        self.0.get(path).and_then(PropertyValue::as_str).unwrap_or("")
+        self.0.get(path).and_then(PropertyValue::as_string).unwrap_or("")
     }
 
     pub(crate) fn vector(&self, path: &str) -> Vec3 {

@@ -184,7 +184,7 @@ internal static partial class NativeEditorHostWire
             PropertyValueKind.Value => DecodeValue(RequiredValue(fields, "value"), OptionalString(fields, "typeName")),
             PropertyValueKind.Node => PropertyValue.Node(RequiredNode(fields, "nodeValue")),
             PropertyValueKind.Enum => PropertyValue.Enum(
-                OptionalString(fields, "textValue") ?? string.Empty,
+                OptionalString(fields, "stringValue") ?? string.Empty,
                 OptionalString(fields, "typeName") ?? string.Empty
             ),
             PropertyValueKind.Array => PropertyValue.Array(

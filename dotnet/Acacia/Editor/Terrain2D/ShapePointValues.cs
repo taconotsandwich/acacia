@@ -29,7 +29,7 @@ internal static class ShapePointValues
             Vector("Position"),
             Vector("LeftTangent"),
             Vector("RightTangent"),
-            DataValueReader.ParseEnum<ShapeTangentMode>(fields["Mode"].TextValue!, "Mode"),
+            DataValueReader.ParseEnum<ShapeTangentMode>(fields["Mode"].StringValue!, "Mode"),
             (float)fields["Height"].FloatValue,
             checked((int)fields["SpriteVariant"].IntValue),
             fields["Corner"].BoolValue
