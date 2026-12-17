@@ -103,8 +103,9 @@ Package: `acacia-ui`. Zone: runtime.
    `apply_presentation_messages` and the frame's command pass resolve
    nothing, and refuse the listener. The id the slot answers to comes back
    in `UICommandResultValueData::Listener`. This crate owns no callables:
-   `acacia-script-host` and `acacia-ui-ffi` make them, and managed play's
-   administrative reset in `acacia-runtime` calls `remove_listeners_of` to
+   `acacia-script-host` and `acacia-ui-ffi` make them. The script host's
+   teardown calls `remove_listeners_of` to drop a Rust script instance's,
+   and managed play's administrative reset in `acacia-runtime` calls it to
    drop every managed one.
 8. The crate forbids `unsafe` code.
 

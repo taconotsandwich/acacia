@@ -31,8 +31,9 @@ mod quit;
 /// action crossed intact rather than arriving zeroed.
 const WINDOW: u64 = 27;
 
-/// Author `script` on a fresh entity, exactly as a node loader stages one.
-fn author_on_new(app: &mut App, script: &str) {
+/// Author `script` on a fresh entity, exactly as a node loader stages one,
+/// and return the entity.
+fn author_on_new(app: &mut App, script: &str) -> Entity {
     let entity = app.world.spawn();
     let mut pending = PendingScriptFields::default();
     pending.insert_authored_fields_with_enabled(
@@ -41,6 +42,7 @@ fn author_on_new(app: &mut App, script: &str) {
         true,
     );
     app.world.add_component(entity, pending);
+    entity
 }
 
 /// Install the resources and the three passes `UIPlugin` installs for the

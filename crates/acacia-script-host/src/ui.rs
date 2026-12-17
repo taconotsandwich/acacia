@@ -168,7 +168,10 @@ impl UIListenerCallback for ScriptListener {
     fn call(&self, world: &mut World, call: UIListenerCall<'_>, outcome: &mut UIDispatchOutcome) {
         let instance = self.listener.instance;
         // An attached instance that is disabled keeps its listeners, which wait
-        // until it is enabled again.
+        // until it is enabled again. Teardown removes a detached instance's
+        // listeners, but not while a UI extension or an element image holds
+        // the document store out of the world; the identity keeps those from
+        // calling a script attached to the entity later.
         let live = world.get_resource::<NativeScriptStates>().is_some_and(|states| {
             states.attachment_identity(instance.entity, instance.component) == Some(instance.identity)
                 && states.is_lifecycle_active(instance.entity, instance.component)

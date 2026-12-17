@@ -32,7 +32,7 @@ Package: `acacia-core`. Zone: runtime.
 | `runners`, `application`, `schedule`, `invoke` | The fixed, update (fused `Start`) and late runners and the application-signal runner; their phases and node keys; `invoke_callback`, the one dispatch primitive |
 | `parallel`, `teardown`, `behavior` | `DeclaredScriptNode` and `install_declared_script_nodes`; the despawn observer and `detach_native_script` (`DetachNativeScriptError`); `Behaviors`, `pump_behaviors`, `install_behavior_systems` |
 | `methods`, `rpc`, `replication` | `invoke_native_method` for timeline clips; `ScriptRpcMethods` and `invoke_native_rpc`; `script_field_metadata`, the canonical C# field metadata (`ScriptFieldReplicationError`) |
-| `ui` | Per-canvas `UIPresentation` (`ScriptCtx::ui_presentation`) and bound script methods (`UIListener`), which the listener slot on their element owns as a `UIListenerCallback` calling into the linked Rust image; a listener of an attached but disabled instance waits until it is enabled |
+| `ui` | Per-canvas `UIPresentation` (`ScriptCtx::ui_presentation`) and bound script methods (`UIListener`), which the listener slot on their element owns as a `UIListenerCallback` calling into the linked Rust image; teardown removes an instance's listeners, and a listener of an attached but disabled instance waits until it is enabled |
 | `manifest_json`, `editor`, `diagnostics`, `profiler`, `reference` | Manifest renderers; `EDITOR_DECLARATIONS`, `EDITOR_CALLBACKS`; `install_fault_observer`; `Profiler`; `NodeRef`, `NodePath` |
 
 ## Key types
@@ -64,6 +64,9 @@ Package: `acacia-core`. Zone: runtime.
    type id)`, then the exclusive runner drives undeclared scripts.
 4. Despawn: the observer runs `OnDisable` and `OnDestroy` on the live
    instance, by ascending script type id, before the ECS drops the row.
+   With `ui` it then removes the instance's UI listeners, those `OnDestroy`
+   added among them. `detach_native_script` takes the same path for one
+   script.
 
 ## Invariants and decisions
 
