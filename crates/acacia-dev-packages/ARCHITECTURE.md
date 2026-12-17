@@ -32,7 +32,9 @@ Package: none. Zone: dev.
   shell assignments).
 - `ContractInput`: every catalog package with its define and
   requirements, every source file of the engine and editor assemblies
-  with the packages it needs, and the generated types, serialized as the
+  with the packages it needs, the analyzer marker attributes
+  (`MARKERS`, which `Directory.Build.props` compiles into both assemblies)
+  under no requirement, and the generated types, serialized as the
   .NET checker's input. The C# test projects the catalog also maps build
   against those assemblies, so they are not part of the input.
 

@@ -23,6 +23,7 @@ fn contract_input_covers_owned_sources_and_catalog_dependencies() {
         .unwrap();
     let input = contract_input(root).unwrap();
     let sources = ManagedSourceCatalog::load(root).unwrap();
+    let markers = marker_sources(root).unwrap();
     assert_eq!(
         input.sources.len(),
         sources
@@ -31,6 +32,7 @@ fn contract_input_covers_owned_sources_and_catalog_dependencies() {
             .filter(|project| PROJECTS.contains(&project.project.as_str()))
             .map(|project| project.all_files().len())
             .sum::<usize>()
+            + markers.len()
     );
     assert!(input.sources.iter().all(|source| !source.path.contains("/Tests/")));
     for package in catalog() {
@@ -41,6 +43,52 @@ fn contract_input_covers_owned_sources_and_catalog_dependencies() {
             .unwrap();
         assert_eq!(projected.requires, package.requires);
     }
+}
+
+#[test]
+fn contract_input_compiles_the_marker_attributes_under_every_selection() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .unwrap()
+        .parent()
+        .unwrap();
+    let markers = marker_sources(root).unwrap();
+    let names: Vec<_> = markers
+        .iter()
+        .map(|path| path.file_name().unwrap().to_str().unwrap())
+        .collect();
+    assert!(names.contains(&"NoRustTwinAttribute.cs"), "{names:?}");
+    assert!(names.contains(&"EmbeddedAttribute.cs"), "{names:?}");
+    let input = contract_input(root).unwrap();
+    for marker in &markers {
+        let source = input
+            .sources
+            .iter()
+            .find(|source| source.path == marker.display().to_string())
+            .unwrap_or_else(|| panic!("{} is not in the contract input", marker.display()));
+        assert!(source.requirements.is_empty());
+        assert!(!source.editor_only);
+    }
+    let props = std::fs::read_to_string(root.join("Directory.Build.props")).unwrap();
+    assert!(
+        props.contains(&format!("$(MSBuildThisFileDirectory){MARKERS}/*.cs")),
+        "Directory.Build.props compiles the markers from {MARKERS}"
+    );
+}
+
+#[test]
+fn marker_sources_lists_only_the_sorted_cs_files() {
+    let root = tempfile::tempdir().unwrap();
+    let directory = root.path().join(MARKERS);
+    std::fs::create_dir_all(&directory).unwrap();
+    std::fs::write(directory.join("B.cs"), "").unwrap();
+    std::fs::write(directory.join("A.cs"), "").unwrap();
+    std::fs::write(directory.join("notes.txt"), "").unwrap();
+    assert_eq!(
+        marker_sources(root.path()).unwrap(),
+        [directory.join("A.cs"), directory.join("B.cs")]
+    );
+    assert!(marker_sources(&root.path().join("missing")).is_err());
 }
 
 #[test]

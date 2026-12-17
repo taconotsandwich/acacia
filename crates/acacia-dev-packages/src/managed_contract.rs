@@ -1,4 +1,7 @@
-use std::{path::Path, process::Command};
+use std::{
+    path::{Path, PathBuf},
+    process::Command,
+};
 
 use acacia_engine_packages::{
     EnginePackageKind, catalog, managed_engine_package_define,
@@ -11,6 +14,10 @@ use acacia_dev_support::workspace_artifacts::{ArtifactKind, require_produced};
 const OUTPUT: &str = "target/acacia-dev/managed-contract";
 pub(crate) const REPORT: &str = "target/acacia-dev/managed-contract/report.json";
 const TOOL: &str = "dotnet/Acacia/PackageContract/Acacia.PackageContract.csproj";
+/// The analyzer marker attributes. `Directory.Build.props` compiles them into
+/// the engine and editor assemblies outside the catalog, so the contract
+/// compiles them too, available under every selection.
+pub(crate) const MARKERS: &str = "dotnet/Acacia/Analyzers/Markers";
 
 #[derive(Serialize)]
 struct ContractInput {
@@ -112,6 +119,13 @@ fn contract_input(root: &Path) -> Result<ContractInput, String> {
             }
         }
     }
+    for path in marker_sources(root)? {
+        inputs.push(SourceInput {
+            path: path.display().to_string(),
+            requirements: Vec::new(),
+            editor_only: false,
+        });
+    }
     Ok(ContractInput {
         packages: catalog()
             .iter()
@@ -125,6 +139,22 @@ fn contract_input(root: &Path) -> Result<ContractInput, String> {
         sources: inputs,
         generated_types: sources.generated_types,
     })
+}
+
+pub(crate) fn marker_sources(root: &Path) -> Result<Vec<PathBuf>, String> {
+    let directory = root.join(MARKERS);
+    let entries = std::fs::read_dir(&directory).map_err(|error| format!("read {}: {error}", directory.display()))?;
+    let mut paths = Vec::new();
+    for entry in entries {
+        let path = entry
+            .map_err(|error| format!("read {}: {error}", directory.display()))?
+            .path();
+        if path.extension().is_some_and(|extension| extension == "cs") {
+            paths.push(path);
+        }
+    }
+    paths.sort();
+    Ok(paths)
 }
 
 fn logged(command: &mut Command, log: &Path) -> Result<(), String> {
