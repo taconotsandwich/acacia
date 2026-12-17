@@ -123,7 +123,7 @@ public sealed partial class ProgressCounter : AcaciaScript, IAwake, IUpdate
     .unwrap();
     std::fs::write(
         project.join("assets/step.acaciadata"),
-        "type = \"StepData\"\nStep = 0.5\n",
+        "type = \"StepData\"\nstep = 0.5\n",
     )
     .unwrap();
     std::fs::write(

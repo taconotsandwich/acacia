@@ -20,7 +20,7 @@ fn decode_table(payload: &[u8]) -> acacia_binary::Table {
 
 #[test]
 fn extract_type_name_reads_baked_payload() {
-    let payload = bake("type = \"WeaponStats\"\nDamage = 25.0");
+    let payload = bake("type = \"WeaponStats\"\ndamage = 25.0");
     assert_eq!(extract_type_name(&payload).unwrap(), "WeaponStats");
 }
 
@@ -31,7 +31,7 @@ fn extract_type_name_rejects_source_text() {
 
 #[test]
 fn extract_type_name_requires_type_field() {
-    let payload = bake("Damage = 25.0");
+    let payload = bake("damage = 25.0");
     assert!(extract_type_name(&payload).is_err());
 }
 
