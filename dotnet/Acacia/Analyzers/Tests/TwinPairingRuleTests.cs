@@ -158,6 +158,155 @@ public sealed class TwinPairingRuleTests
     }
 
     [Fact]
+    public async Task SameNameMembersPairWhenBothAreStaticOrBothInstance()
+    {
+        ImmutableArray<Diagnostic> diags = await RunAsync(
+            Tsv(
+                "acacia-ui-api\tAcacia.Engine\tstruct\tKey\t\t\tscript",
+                "acacia-ui-api\tAcacia.Engine\tmethod\tKey\tinteger\tassoc\tscript",
+                "acacia-ui-api\tAcacia.Engine\tconst\tKey\tLIMIT\t\tscript",
+                "acacia-ui-api\tAcacia.Engine\tfield\tKey\ttext\t\tscript",
+                "acacia-ui-api\tAcacia.Engine\tmethod\tKey\tlength\tself\tscript"
+            ),
+            """
+            namespace Acacia.Engine;
+            public readonly struct Key
+            {
+                public static Key Integer(long value) => default;
+                public const int Limit = 1;
+                public string Text { get; }
+                public int Length => 0;
+            }
+            """
+        );
+
+        Assert.Empty(diags);
+    }
+
+    [Fact]
+    public async Task SameNameMembersDoNotPairAcrossStaticAndInstance()
+    {
+        ImmutableArray<Diagnostic> diags = await RunAsync(
+            Tsv(
+                "acacia-ui-api\tAcacia.Engine\tstruct\tKey\t\t\tscript",
+                "acacia-ui-api\tAcacia.Engine\tmethod\tKey\tinteger\tassoc\tscript",
+                "acacia-ui-api\tAcacia.Engine\tconst\tKey\tLIMIT\t\tscript",
+                "acacia-ui-api\tAcacia.Engine\tmethod\tKey\tgravity\tself\tscript"
+            ),
+            """
+            namespace Acacia.Engine;
+            public readonly struct Key
+            {
+                public long Integer { get; }
+                public int Limit => 1;
+                public static float Gravity() => 0f;
+            }
+            """
+        );
+
+        Assert.Equal(6, diags.Length);
+        Assert.Contains(diags, d => d.Id == "ACAAPI008" && d.GetMessage().Contains("'Key::integer'"));
+        Assert.Contains(diags, d => d.Id == "ACAAPI007" && d.GetMessage().Contains("'Key.Integer'"));
+        Assert.Contains(diags, d => d.Id == "ACAAPI008" && d.GetMessage().Contains("'Key::LIMIT'"));
+        Assert.Contains(diags, d => d.Id == "ACAAPI007" && d.GetMessage().Contains("'Key.Limit'"));
+        Assert.Contains(diags, d => d.Id == "ACAAPI008" && d.GetMessage().Contains("'Key::gravity'"));
+        Assert.Contains(diags, d => d.Id == "ACAAPI007" && d.GetMessage().Contains("'Key.Gravity'"));
+    }
+
+    [Fact]
+    public async Task AssociatedFunctionNamedLikeAFieldStaysAWarningBesideAnInstanceProperty()
+    {
+        ImmutableArray<Diagnostic> diags = await RunAsync(
+            Tsv(
+                "acacia-ui-api\tAcacia.Engine\tstruct\tKey\t\t\tscript",
+                "acacia-ui-api\tAcacia.Engine\tfield\tKey\tinteger\t\tscript",
+                "acacia-ui-api\tAcacia.Engine\tmethod\tKey\tinteger\tassoc\tscript"
+            ),
+            """
+            namespace Acacia.Engine;
+            public readonly struct Key
+            {
+                public long Integer { get; }
+            }
+            """
+        );
+
+        Diagnostic only = Assert.Single(diags);
+        Assert.Equal("ACAAPI008", only.Id);
+        Assert.Contains("method 'Key::integer'", only.GetMessage());
+    }
+
+    [Fact]
+    public async Task StaticClassMembersPairWithTheMethodsAndFieldsOfARustResource()
+    {
+        ImmutableArray<Diagnostic> diags = await RunAsync(
+            Tsv(
+                "acacia-time\tAcacia.Engine\tstruct\tClock\t\t\tscript",
+                "acacia-time\tAcacia.Engine\tmethod\tClock\tpause\tself\tscript",
+                "acacia-time\tAcacia.Engine\tfield\tClock\tscale\t\tscript",
+                "acacia-time\tAcacia.Engine\tmethod\tClock\tglobal\tassoc\tscript",
+                "acacia-time\tAcacia.Engine\tconst\tClock\tMAX_SCALE\t\tscript"
+            ),
+            """
+            namespace Acacia.Engine;
+            public static class Clock
+            {
+                public static void Pause() { }
+                public static float Scale { get; set; }
+                public static int Global() => 0;
+                public const float MaxScale = 1f;
+            }
+            """
+        );
+
+        Assert.Empty(diags);
+    }
+
+    [Fact]
+    public async Task StaticMemberOfANonStaticClassDoesNotPairWithASelfMethod()
+    {
+        ImmutableArray<Diagnostic> diags = await RunAsync(
+            Tsv(
+                "acacia-time\tAcacia.Engine\tstruct\tClock\t\t\tscript",
+                "acacia-time\tAcacia.Engine\tmethod\tClock\tpause\tself\tscript"
+            ),
+            """
+            namespace Acacia.Engine;
+            public sealed class Clock
+            {
+                public static void Pause() { }
+            }
+            """
+        );
+
+        Assert.Equal(2, diags.Length);
+        Assert.Contains(diags, d => d.Id == "ACAAPI008" && d.GetMessage().Contains("'Clock::pause'"));
+        Assert.Contains(diags, d => d.Id == "ACAAPI007" && d.GetMessage().Contains("'Clock.Pause'"));
+    }
+
+    [Fact]
+    public async Task TraitMethodPairsWithAStaticOrInstanceMember()
+    {
+        ImmutableArray<Diagnostic> diags = await RunAsync(
+            Tsv(
+                "acacia-audio-effects\tAcacia.Engine\ttrait\tEffect\t\t\tscript",
+                "acacia-audio-effects\tAcacia.Engine\tmethod\tEffect\tkind\ttrait\tscript",
+                "acacia-audio-effects\tAcacia.Engine\tmethod\tEffect\tname\ttrait\tscript"
+            ),
+            """
+            namespace Acacia.Engine;
+            public interface IEffect
+            {
+                static int Kind => 0;
+                string Name { get; }
+            }
+            """
+        );
+
+        Assert.Empty(diags);
+    }
+
+    [Fact]
     public async Task NetSerializableHelperPairsWithINetSerializable()
     {
         ImmutableArray<Diagnostic> diags = await RunAsync(

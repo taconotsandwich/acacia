@@ -9,9 +9,10 @@ namespace Acacia.Analyzers
     internal static class TwinForwardingDetector
     {
         /// Returns true if a C# method overload's body only calls a same-named
-        /// overload on the same type, filling defaults or unpacking a struct
+        /// public overload on the same type, filling defaults or unpacking a struct
         /// parameter (for example `Raycast(Ray, ..)` calling
-        /// `Raycast(ray.Origin, ray.Direction, ..)`).
+        /// `Raycast(ray.Origin, ray.Direction, ..)`). One that calls a non-public
+        /// overload is the only public form of it.
         public static bool IsForwardingOverload(IMethodSymbol method, Compilation compilation)
         {
             if (method.DeclaringSyntaxReferences.Length != 1)
@@ -33,7 +34,7 @@ namespace Acacia.Analyzers
 
             SemanticModel model = compilation.GetSemanticModel(syntax.SyntaxTree);
             SymbolInfo targetInfo = model.GetSymbolInfo(invocation);
-            if (!(targetInfo.Symbol is IMethodSymbol target))
+            if (!(targetInfo.Symbol is IMethodSymbol target) || target.DeclaredAccessibility != Accessibility.Public)
             {
                 return false;
             }
@@ -64,8 +65,9 @@ namespace Acacia.Analyzers
             return true;
         }
 
-        /// Returns true if a constructor only chains `: this(...)` with default
-        /// values or unpacked parameter fields.
+        /// Returns true if a constructor only chains `: this(...)` to a public
+        /// constructor with default values or unpacked parameter fields. One that
+        /// chains to a non-public constructor is the only public form of it.
         public static bool IsForwardingConstructor(IMethodSymbol ctor, Compilation compilation)
         {
             if (ctor.DeclaringSyntaxReferences.Length != 1)
@@ -95,6 +97,14 @@ namespace Acacia.Analyzers
             }
 
             SemanticModel model = compilation.GetSemanticModel(syntax.SyntaxTree);
+            if (
+                !(model.GetSymbolInfo(ctorDecl.Initializer).Symbol is IMethodSymbol target)
+                || target.DeclaredAccessibility != Accessibility.Public
+            )
+            {
+                return false;
+            }
+
             var paramNames = new HashSet<string>(ctor.Parameters.Select(p => p.Name), StringComparer.Ordinal);
 
             foreach (ArgumentSyntax arg in ctorDecl.Initializer.ArgumentList.Arguments)

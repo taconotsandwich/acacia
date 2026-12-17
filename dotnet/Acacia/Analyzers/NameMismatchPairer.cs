@@ -11,12 +11,20 @@ namespace Acacia.Analyzers
     /// </summary>
     internal static class NameMismatchPairer
     {
-        // Only pair mutual, unambiguous best candidates. A shared verb or a tie cannot
-        // establish that two otherwise independent APIs are the same operation.
+        /// <summary>
+        /// Pairs only mutual, unambiguous best candidates. A shared verb or a tie cannot establish
+        /// that two otherwise independent APIs are the same operation.
+        /// </summary>
+        /// <param name="typeScope">
+        /// Whether the names are types or attributes. Those pair only on two shared words, and one
+        /// name on two shapes (an interface and a struct) is a mismatch. Members of one name already
+        /// met the exact rules: two that stayed apart differ in shape, such as a static and an
+        /// instance member, and each is a missing twin.
+        /// </param>
         public static List<(int Cs, int Rust)> Pair(
             IReadOnlyList<(string Name, string Kind)> csNames,
             IReadOnlyList<(string Name, string Kind)> rustNames,
-            bool requireTwoSharedWords
+            bool typeScope
         )
         {
             var result = new List<(int Cs, int Rust)>();
@@ -37,7 +45,7 @@ namespace Acacia.Analyzers
                     {
                         continue;
                     }
-                    int score = Score(csWords[c], rustWords[r], requireTwoSharedWords);
+                    int score = Score(csWords[c], rustWords[r], typeScope);
                     if (score > 0)
                     {
                         Consider(ref csBest[c], score, r);
@@ -86,9 +94,14 @@ namespace Acacia.Analyzers
         private static string[] Words(string name) =>
             NameConventions.ToSnakeCase(name).Split(new[] { '_' }, StringSplitOptions.RemoveEmptyEntries);
 
-        private static int Score(string[] left, string[] right, bool requireTwoSharedWords)
+        private static int Score(string[] left, string[] right, bool typeScope)
         {
-            if (DimensionsConflict(left, right) || left.Length == 0 || right.Length == 0)
+            if (
+                DimensionsConflict(left, right)
+                || left.Length == 0
+                || right.Length == 0
+                || (!typeScope && left.SequenceEqual(right))
+            )
             {
                 return 0;
             }
@@ -111,14 +124,14 @@ namespace Acacia.Analyzers
                 }
                 if (left.Length > 1 && left.Take(left.Length - 1).SequenceEqual(right.Take(right.Length - 1)))
                 {
-                    if (left.Length >= 3 && requireTwoSharedWords)
+                    if (left.Length >= 3 && typeScope)
                     {
                         return 2;
                     }
                     string a = left.Last();
                     string b = right.Last();
                     if (
-                        !requireTwoSharedWords
+                        !typeScope
                         && Math.Min(a.Length, b.Length) >= 3
                         && (a.StartsWith(b, StringComparison.Ordinal) || b.StartsWith(a, StringComparison.Ordinal))
                     )
@@ -131,7 +144,7 @@ namespace Acacia.Analyzers
 
             string[] longer = left.Length > right.Length ? left : right;
             string[] shorter = left.Length > right.Length ? right : left;
-            if (longer.Length != shorter.Length + 1 || (requireTwoSharedWords && shorter.Length < 2))
+            if (longer.Length != shorter.Length + 1 || (typeScope && shorter.Length < 2))
             {
                 return 0;
             }

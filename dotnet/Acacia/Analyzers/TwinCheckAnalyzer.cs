@@ -231,7 +231,7 @@ namespace Acacia.Analyzers
             }
 
             var matchedRustTypes = new HashSet<string>(StringComparer.Ordinal);
-            var rustMatchedMembers = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
+            var rustMatchedMembers = new Dictionary<string, HashSet<RustApiCatalog.RustMember>>(StringComparer.Ordinal);
             var rustMatchedVariants = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
             var matchedFreeItems = new HashSet<RustApiCatalog.RustMember>();
             var matchedAttributes = new HashSet<string>(StringComparer.Ordinal);
@@ -370,9 +370,14 @@ namespace Acacia.Analyzers
                     rustType.Name,
                     csType.Name
                 );
-                if (!rustMatchedMembers.TryGetValue(rustType.Name, out HashSet<string>? matchedMembers))
+                if (
+                    !rustMatchedMembers.TryGetValue(
+                        rustType.Name,
+                        out HashSet<RustApiCatalog.RustMember>? matchedMembers
+                    )
+                )
                 {
-                    matchedMembers = new HashSet<string>(StringComparer.Ordinal);
+                    matchedMembers = new HashSet<RustApiCatalog.RustMember>();
                     rustMatchedMembers[rustType.Name] = matchedMembers;
                 }
 
@@ -449,9 +454,12 @@ namespace Acacia.Analyzers
                 }
 
                 report.RustTwinned(rustType.CrateName, rustType.Name);
-                HashSet<string> matchedMembers = rustMatchedMembers.TryGetValue(rustType.Name, out HashSet<string>? mm)
+                HashSet<RustApiCatalog.RustMember> matchedMembers = rustMatchedMembers.TryGetValue(
+                    rustType.Name,
+                    out HashSet<RustApiCatalog.RustMember>? mm
+                )
                     ? mm
-                    : new HashSet<string>(StringComparer.Ordinal);
+                    : new HashSet<RustApiCatalog.RustMember>();
                 HashSet<string> matchedVariants = rustMatchedVariants.TryGetValue(
                     rustType.Name,
                     out HashSet<string>? mv
@@ -479,7 +487,7 @@ namespace Acacia.Analyzers
 
                 foreach (RustApiCatalog.RustMember member in rustType.Members)
                 {
-                    if (matchedMembers.Contains(member.Name) || IsEnumAllConstant(rustType, member))
+                    if (matchedMembers.Contains(member) || IsEnumAllConstant(rustType, member))
                     {
                         report.RustTwinned(member.CrateName, rustType.Name + "::" + member.Name);
                         continue;

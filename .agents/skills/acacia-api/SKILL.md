@@ -43,7 +43,8 @@ keep the two languages, and the C ABI under them, saying the same thing.
    the same member as the one it calls and has no twin of its own. An overload
    that only unpacks a struct into another overload's arguments (`Plane` into
    point and normal, `Ray` into origin and direction) is also the same member
-   and has no twin.
+   and has no twin. When the overload it calls is not public, it is the only
+   public form of the member and carries the twin itself.
 7. Each language keeps its own idiom for these, and they count as twins:
    - a C# interface `IThing` and a Rust trait `Thing`;
    - C# `TryX(out value)` and a Rust `x()` that returns `Option` or `Result`;
@@ -73,15 +74,34 @@ keep the two languages, and the C ABI under them, saying the same thing.
    `get_x` or `is_x`, with `set_x` when the setter is public; Rust `x` and
    `x_mut` and the one C# member `X`; a Rust builder method `with_<field>`
    and the C# property `<Field>`; C# `IsX` and Rust `x()`; C# `Count` and
-   Rust `len()`. Rust `Enum::ALL` needs no C# twin, since C# has
-   `Enum.GetValues`. `TryFindPath` and `find_path` are not
-   a pair: an operation's `Try` form is the same member only through rule 7.
-9. The Rust script API is what a crate exports from its `pub mod script`,
-   plus the public members of the types it exports. A crate opts in by
-   declaring the module. The module names each item with an explicit
-   `pub use` of the path that defines it, never a glob. A Rust type that no
-   script module exports is not script API, and its name can change without
-   breaking games.
+   Rust `len()`; Rust `new` and a public C# constructor, also one that
+   only chains to a non-public constructor. Rust `Enum::ALL` needs no C#
+   twin, since C# has `Enum.GetValues`. `TryFindPath` and `find_path` are
+   not a pair: an operation's `Try` form is the same member only through
+   rule 7. Rust `identity()` and `empty()` pair with a C# static
+   `Identity` and `Empty` by name. Members pair by name only when both
+   belong to the type or both to a value: a Rust constant or associated
+   function pairs with a C# static member, a field or `self` method with
+   an instance member. A member of a C# static class pairs with either,
+   since the class stands for a Rust resource.
+9. These conventions pair members of twin types whose names differ. The
+   twin check holds them in one table, and pairs a row only when both
+   forms exist, the C# one with the shape the row names:
+   - Rust `NIL` or `nil()` and a C# static `Empty` of the type, and Rust
+     `is_nil` and C# `IsEmpty`: a uuid's nil value is C# `Guid.Empty`;
+   - a Rust sentinel `INVALID` and the C# `IsValid` property, inverted:
+     the sentinel is the C# value whose `IsValid` is false;
+   - a Rust accessor `as_<x>()` and the C# property `<X>Value`, such as
+     `as_bool` and `BoolValue`;
+   - the Rust words `vec2`, `vec3`, `vec4` and `quat` and the C# words
+     `Vector2`, `Vector3`, `Vector4` and `Quaternion` anywhere in a member
+     name: `vec3` and the factory `Vector3`, `as_vec3` and `Vector3Value`.
+10. The Rust script API is what a crate exports from its `pub mod script`,
+    plus the public members of the types it exports. A crate opts in by
+    declaring the module. The module names each item with an explicit
+    `pub use` of the path that defines it, never a glob. A Rust type that no
+    script module exports is not script API, and its name can change without
+    breaking games.
 
 ## Acronyms
 

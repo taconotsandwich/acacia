@@ -19,6 +19,10 @@ namespace Acacia.Analyzers
                 Normalized = NameConventions.NormalizeIdentifierWords(name);
                 PairKey = kind is "method" or "fn" ? ParsePairKey(name) : null;
                 ModuleHomes = new HashSet<string>(StringComparer.Ordinal);
+                if (kind is "const" or "field")
+                {
+                    IsAssociated = kind == "const";
+                }
 
                 if (!string.IsNullOrEmpty(detail))
                 {
@@ -29,6 +33,10 @@ namespace Acacia.Analyzers
                         if (string.Equals(tok, "fallible", StringComparison.Ordinal))
                         {
                             IsFallible = true;
+                        }
+                        else if (tok is "assoc" or "self")
+                        {
+                            IsAssociated = tok == "assoc";
                         }
                         else if (string.Equals(tok, "trait", StringComparison.Ordinal))
                         {
@@ -65,7 +73,24 @@ namespace Acacia.Analyzers
 
             public bool IsFallible { get; }
             public bool IsTraitMethod { get; }
+
+            /// <summary>
+            /// Whether the member belongs to its type rather than to a value: true for a constant or
+            /// an associated function, false for a field or a <c>self</c> method, and null for a trait
+            /// method, whose list entry does not say.
+            /// </summary>
+            public bool? IsAssociated { get; }
+
             public HashSet<string> ModuleHomes { get; }
+
+            /// <summary>
+            /// Whether a C# member that is static or not can be this member's twin: an associated
+            /// item pairs only with a static member, and a field or <c>self</c> method only with an
+            /// instance one. A member of a C# static class pairs with either: the class has no
+            /// values and stands for a Rust resource, whose methods take <c>self</c>.
+            /// </summary>
+            public bool AgreesWith(bool csStatic, bool inStaticClass) =>
+                inStaticClass || IsAssociated == null || IsAssociated == csStatic;
 
             public bool Matches(HashSet<string> csKeys, bool fieldOrProperty = false)
             {
