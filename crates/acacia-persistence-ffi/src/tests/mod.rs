@@ -9,14 +9,22 @@ use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_storage::{SAVE_SCHEMA, SaveSystem};
 use std::ffi::CString;
 
-fn with_temp_save_system<T>(f: impl FnOnce() -> T) -> T {
-    let dir = tempfile::tempdir().unwrap();
+/// Every test that starts async operations shares the process-wide operation
+/// table, which `reset_administrative_state` empties, so they run one at a time.
+static ASYNC_TABLE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+fn with_save_system<T>(save_system: SaveSystem, f: impl FnOnce() -> T) -> T {
+    let _serial = ASYNC_TABLE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     let mut world = World::new();
-    let save_system = SaveSystem::filesystem(dir.path(), 3);
     let options = save_system.options();
     world.insert_resource(save_system);
     world.insert_resource(options);
     enter_world(&mut world, |_| f()).expect("no world is bound")
+}
+
+fn with_temp_save_system<T>(f: impl FnOnce() -> T) -> T {
+    let dir = tempfile::tempdir().unwrap();
+    with_save_system(SaveSystem::filesystem(dir.path(), 3), f)
 }
 
 // The value tree bytes of a table with one key, as C# writes a save or options payload.
@@ -474,4 +482,169 @@ fn every_persistence_export_is_registered() {
         acacia_scripting_core::domain_ffi::unregistered_domain_ffi_exports(&source, &crate::DOMAIN_FFI_EXPORTS)
             .unwrap();
     assert!(missing.is_empty(), "unregistered persistence exports: {missing:?}");
+}
+
+/// Every backend write waits here until the test opens it.
+#[derive(Default)]
+struct Gate {
+    open: std::sync::Mutex<bool>,
+    opened: std::sync::Condvar,
+}
+
+impl Gate {
+    fn pass(&self) {
+        let mut open = self.open.lock().unwrap();
+        while !*open {
+            open = self.opened.wait(open).unwrap();
+        }
+    }
+
+    fn open(&self) {
+        *self.open.lock().unwrap() = true;
+        self.opened.notify_all();
+    }
+}
+
+/// An in-memory backend whose writes wait at a gate.
+struct GatedBackend {
+    gate: std::sync::Arc<Gate>,
+    data: std::sync::Mutex<std::collections::BTreeMap<String, Vec<u8>>>,
+}
+
+impl acacia_storage::PersistenceBackend for GatedBackend {
+    fn read(&self, key: &str) -> Result<Option<Vec<u8>>, PersistenceError> {
+        Ok(self.data.lock().unwrap().get(key).cloned())
+    }
+
+    fn write(&self, key: &str, data: &[u8]) -> Result<(), PersistenceError> {
+        self.gate.pass();
+        self.data.lock().unwrap().insert(key.to_owned(), data.to_vec());
+        Ok(())
+    }
+
+    fn delete(&self, key: &str) -> Result<(), PersistenceError> {
+        self.data.lock().unwrap().remove(key);
+        Ok(())
+    }
+
+    fn list_keys(&self, prefix: &str) -> Result<Vec<String>, PersistenceError> {
+        Ok(self
+            .data
+            .lock()
+            .unwrap()
+            .keys()
+            .filter(|key| key.starts_with(prefix))
+            .cloned()
+            .collect())
+    }
+}
+
+fn with_gated_save_system<T>(f: impl FnOnce(&Gate) -> T) -> T {
+    let gate = std::sync::Arc::new(Gate::default());
+    let backend = GatedBackend {
+        gate: gate.clone(),
+        data: std::sync::Mutex::default(),
+    };
+    with_save_system(SaveSystem::new(backend, 3), || f(&gate))
+}
+
+/// Takes a finished async operation's result: its status, bytes and boolean.
+fn take_result(handle: u64) -> (StatusCode, Vec<u8>, u8) {
+    let mut written = 0_u32;
+    let mut schema_version = 0_u32;
+    let mut bool_value = u8::MAX;
+    // SAFETY: `out_buf` is null, so only the size is reported.
+    let status = unsafe {
+        acacia_save_async_take(
+            handle,
+            std::ptr::null_mut(),
+            0,
+            Out::from(&mut written),
+            Out::from(&mut schema_version),
+            Out::from(&mut bool_value),
+        )
+    };
+    if status != StatusCode::Ok || written == 0 {
+        return (status, Vec::new(), bool_value);
+    }
+    let mut bytes = vec![0u8; written as usize];
+    // SAFETY: `bytes` is a live buffer of `bytes.len()` writable bytes.
+    let status = unsafe {
+        acacia_save_async_take(
+            handle,
+            bytes.as_mut_ptr(),
+            bytes.len() as u32,
+            Out::from(&mut written),
+            Out::from(&mut schema_version),
+            Out::from(&mut bool_value),
+        )
+    };
+    (status, bytes, bool_value)
+}
+
+#[test]
+fn save_async_operations_each_resolve_to_their_own_result_once_finished() {
+    with_gated_save_system(|gate| {
+        let encoded = tree("score", Value::Integer(7));
+        // SAFETY: `encoded` is a live buffer of `encoded.len()` bytes and the
+        // metadata count is zero.
+        let write = unsafe {
+            acacia_save_write_async(
+                0,
+                encoded.as_ptr(),
+                encoded.len() as u32,
+                std::ptr::null(),
+                std::ptr::null(),
+                0,
+            )
+        };
+        let exists_after_write = acacia_save_exists_async(0);
+        let list = acacia_save_list_slots_async();
+        let delete = acacia_save_delete_slot_async(0);
+        let exists_after_delete = acacia_save_exists_async(0);
+
+        let handles = [write, exists_after_write, list, delete, exists_after_delete];
+        for (index, handle) in handles.iter().enumerate() {
+            assert_ne!(*handle, 0, "operation {index} started");
+            assert_eq!(
+                acacia_save_async_is_complete(*handle),
+                0,
+                "operation {index} is pending while the write is held"
+            );
+            for other in &handles[index + 1..] {
+                assert_ne!(handle, other, "two operations share an id");
+            }
+        }
+
+        gate.open();
+        flush_store();
+        for handle in handles {
+            assert_eq!(acacia_save_async_is_complete(handle), 1);
+        }
+
+        assert_eq!(take_result(write), (StatusCode::Ok, Vec::new(), 0));
+        assert_eq!(take_result(exists_after_write), (StatusCode::Ok, Vec::new(), 1));
+        let (status, listed, _) = take_result(list);
+        assert_eq!(status, StatusCode::Ok);
+        let slots: serde_json::Value = serde_json::from_slice(&listed).unwrap();
+        assert_eq!(slots.as_array().map(Vec::len), Some(1));
+        assert_eq!(slots[0]["slot_index"], 0);
+        assert_eq!(take_result(delete), (StatusCode::Ok, Vec::new(), 0));
+        assert_eq!(take_result(exists_after_delete), (StatusCode::Ok, Vec::new(), 0));
+    });
+}
+
+#[test]
+fn resetting_the_administrative_state_discards_save_async_operations() {
+    with_temp_save_system(|| {
+        let handle = acacia_save_exists_async(0);
+        assert_ne!(handle, 0);
+        flush_store();
+        assert_eq!(acacia_save_async_is_complete(handle), 1);
+
+        reset_administrative_state().unwrap();
+
+        assert_eq!(acacia_save_async_is_complete(handle), 0);
+        assert_eq!(acacia_save_async_dispose(handle), StatusCode::InvalidHandle);
+    });
 }

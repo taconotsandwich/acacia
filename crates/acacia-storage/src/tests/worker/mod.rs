@@ -286,3 +286,91 @@ fn the_store_keeps_only_its_latest_failed_writes() {
         PersistenceError::IO(format!("cannot write saves/slot_{}.bin", slots - 1))
     );
 }
+
+#[test]
+fn a_task_is_not_done_until_its_operation_has_finished() {
+    let (store, gate) = gated_store();
+    let write = store.write_raw_async(0, vec![1], BTreeMap::new()).unwrap();
+    assert!(!write.is_done());
+
+    gate.open();
+    store.flush(LONG).unwrap();
+    assert!(write.is_done());
+}
+
+#[test]
+fn flush_counts_only_the_operations_still_unfinished() {
+    let (store, gate) = gated_store();
+    let exists = store.exists_async(0).unwrap();
+    store.flush(LONG).unwrap();
+    finished(exists).unwrap();
+
+    let first = store.write_raw_async(0, vec![1], BTreeMap::new()).unwrap();
+    let second = store.write_raw_async(1, vec![2], BTreeMap::new()).unwrap();
+    assert_eq!(
+        store.flush(Duration::ZERO),
+        Err(PersistenceError::FlushTimedOut { pending: 2 })
+    );
+
+    gate.open();
+    store.flush(LONG).unwrap();
+    finished(first).unwrap();
+    finished(second).unwrap();
+}
+
+struct SignalOnThreadExit(std::sync::mpsc::Sender<()>);
+
+impl Drop for SignalOnThreadExit {
+    fn drop(&mut self) {
+        let _ = self.0.send(());
+    }
+}
+
+thread_local! {
+    static EXIT_SIGNAL: std::cell::RefCell<Option<SignalOnThreadExit>> = const { std::cell::RefCell::new(None) };
+}
+
+#[test]
+fn the_worker_thread_ends_once_its_worker_is_dropped() {
+    let (sender, receiver) = std::sync::mpsc::channel();
+    let worker = super::Worker::new();
+    let task = worker.submit(super::Operation::Read, move || {
+        EXIT_SIGNAL.with(|signal| *signal.borrow_mut() = Some(SignalOnThreadExit(sender)));
+        Ok(())
+    });
+    worker.flush(LONG).unwrap();
+    finished(task).unwrap();
+    assert!(receiver.try_recv().is_err(), "the thread ended while its worker lived");
+
+    drop(worker);
+    receiver
+        .recv_timeout(LONG)
+        .expect("the worker thread outlived its worker");
+}
+
+#[test]
+fn auto_save_starts_no_write_while_the_last_one_is_still_running() {
+    let (store, gate) = gated_store();
+    let produced = Arc::new(Mutex::new(0_u32));
+    let counter = produced.clone();
+    store
+        .configure_auto_save_raw(Some(acacia_core::RawAutoSaveConfig {
+            slot_index: 0,
+            interval_seconds: 1.0,
+            payload_factory: Box::new(move || {
+                *counter.lock().unwrap() += 1;
+                Ok((vec![1], BTreeMap::new()))
+            }),
+        }))
+        .unwrap();
+
+    assert!(store.tick_auto_save(1.0).unwrap());
+    assert!(!store.tick_auto_save(1.0).unwrap());
+    assert_eq!(*produced.lock().unwrap(), 1);
+
+    gate.open();
+    store.flush(LONG).unwrap();
+    assert!(store.tick_auto_save(1.0).unwrap());
+    store.flush(LONG).unwrap();
+    assert_eq!(*produced.lock().unwrap(), 2);
+}
