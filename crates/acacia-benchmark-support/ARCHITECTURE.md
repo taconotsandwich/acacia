@@ -30,7 +30,7 @@ Package: none. Zone: runtime.
 | `record` | `set_case`, `record_measurement`, `record_context` |
 | `instructions` | `Instructions`, a Criterion `Measurement` that starts and stops Callgrind around each iteration, and `instruction_group!` |
 | `counting_alloc` | `ThreadCountingAllocator` and `allocations_during`, `bytes_allocated_during`, `measure_memory_operations` |
-| `audio_plugin` | `AudioPluginFixture`: builds `src/audio_plugin_fixture.c` into a shared library with the host C compiler |
+| `audio_plugin` | `AudioPluginFixture`: builds `src/audio_plugin_fixture.c` into a shared library with the host C compiler, from copies of it and the engine C header embedded at compile time |
 | `audio_processor_fixture`, `wav_fixture`, `midi_dls_fixture`, `midi_file_fixture`, `reflection_fixture`, `soundfield_fixture` | Audio test inputs and reference helpers |
 | `wait` | `wait_until` and `run_checked` |
 
