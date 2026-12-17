@@ -373,6 +373,7 @@ fn build_missing_bootstrap_export(project_dir: &Path) -> PathBuf {
          \x20 <ItemGroup>\n\
          \x20   <Compile Include=\"$(AcaciaRepositoryRoot)/dotnet/Acacia/Engine/ManagedAbi.cs\" \
          Link=\"ManagedAbi.cs\" />\n\
+         \x20   <Compile Include=\"$(AcaciaRepositoryRoot)/dotnet/Acacia/Analyzers/Markers/*.cs\" />\n\
          \x20 </ItemGroup>\n\
          </Project>\n",
     )
