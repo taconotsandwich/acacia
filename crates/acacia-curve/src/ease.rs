@@ -17,6 +17,7 @@ pub enum StepPosition {
 }
 
 impl StepPosition {
+    #[doc(hidden)]
     pub const fn from_u8(raw: u8) -> Option<Self> {
         match raw {
             0 => Some(Self::JumpStart),
@@ -27,7 +28,7 @@ impl StepPosition {
         }
     }
 
-    pub const fn from_u32(raw: u32) -> Option<Self> {
+    pub(crate) const fn from_u32(raw: u32) -> Option<Self> {
         match raw {
             0 => Some(Self::JumpStart),
             1 => Some(Self::JumpEnd),
@@ -48,6 +49,7 @@ pub enum EaseDirection {
 }
 
 impl EaseDirection {
+    #[doc(hidden)]
     pub const fn from_u8(raw: u8) -> Option<Self> {
         match raw {
             0 => Some(Self::In),
@@ -57,7 +59,7 @@ impl EaseDirection {
         }
     }
 
-    pub const fn from_u32(raw: u32) -> Option<Self> {
+    pub(crate) const fn from_u32(raw: u32) -> Option<Self> {
         match raw {
             0 => Some(Self::In),
             1 => Some(Self::Out),
@@ -336,7 +338,7 @@ impl Ease {
         }
     }
 
-    pub const fn built_in_index(self) -> Option<u8> {
+    pub(crate) const fn built_in_index(self) -> Option<u8> {
         match self {
             Self::Linear => Some(0),
             Self::InSine => Some(1),
@@ -456,6 +458,7 @@ impl Ease {
         }
     }
 
+    #[doc(hidden)]
     pub const fn to_wire(self) -> EaseWire {
         match self {
             Self::Back { direction, overshoot } => EaseWire {
@@ -506,6 +509,7 @@ impl Ease {
         }
     }
 
+    #[doc(hidden)]
     pub fn from_wire(wire: EaseWire) -> Result<Self, CurveError> {
         match wire.tag {
             0..=TAG_SPRING => {
@@ -728,6 +732,7 @@ impl Ease {
 
     /// Append critical/discontinuity points in `[0, 1]` where monotonicity changes, for exact
     /// event/callback scheduling over non-monotonic eases.
+    #[doc(hidden)]
     pub fn push_critical_points(self, points: &mut Vec<f64>) -> Result<(), CurveError> {
         match self {
             Self::InBack => push_back_points(EaseDirection::In, f64::from(BACK_C1), points),

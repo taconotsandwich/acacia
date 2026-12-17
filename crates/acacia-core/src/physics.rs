@@ -16,6 +16,7 @@ pub enum BodyType {
 
 impl BodyType {
     /// Decode a wire/FFI discriminant into a [`BodyType`].
+    #[doc(hidden)]
     pub const fn from_u8(value: u8) -> Option<Self> {
         match value {
             0 => Some(Self::Dynamic),
@@ -41,6 +42,7 @@ pub enum CombineMode {
 }
 
 impl CombineMode {
+    #[doc(hidden)]
     pub const fn from_u8(value: u8) -> Option<Self> {
         match value {
             0 => Some(Self::Average),

@@ -34,6 +34,7 @@ pub enum CurveInterpolation {
 }
 
 impl CurveInterpolation {
+    #[doc(hidden)]
     pub const fn from_u8(raw: u8) -> Option<Self> {
         match raw {
             0 => Some(Self::Step),
@@ -293,6 +294,7 @@ impl<T> Curve<T> {
     }
 
     /// Construct a curve backed by an immutable compressed or external key store.
+    #[doc(hidden)]
     pub fn from_compressed(backing: Arc<dyn CurveBacking<T>>, interpolation: CurveInterpolation) -> Self {
         Self {
             storage: CurveStorage::Compressed(backing),
@@ -300,10 +302,12 @@ impl<T> Curve<T> {
         }
     }
 
+    #[doc(hidden)]
     pub fn is_compressed(&self) -> bool {
         matches!(self.storage, CurveStorage::Compressed(_))
     }
 
+    #[doc(hidden)]
     pub fn compressed_backing(&self) -> Option<&dyn CurveBacking<T>> {
         match &self.storage {
             CurveStorage::Compressed(backing) => Some(backing.as_ref()),
@@ -535,6 +539,7 @@ impl<T: CurveValue> Curve<T> {
     }
 
     /// Validate that this curve is stored losslessly and satisfies normalized `[0, 1]` bounds.
+    #[doc(hidden)]
     pub fn validate_normalized(&self) -> Result<(), CurveError> {
         match &self.storage {
             CurveStorage::Lossless(keys) => validate_strict_keys(keys, self.interpolation, true),
