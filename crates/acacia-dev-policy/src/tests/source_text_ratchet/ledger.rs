@@ -38,10 +38,6 @@ pub(super) const LEGACY_SOURCE_TEXT_TESTS: &[(&str, &str)] = &[
         "crates/acacia-runtime/src/tests/source_layout.rs",
         "tests::source_layout::web_managed_dispatch_is_split_from_web_boot",
     ),
-    (
-        "crates/acacia-shader/tests/integration/graph_feature_boundary.rs",
-        "integration::main::graph_feature_boundary::graph_authoring_dependency_and_modules_remain_explicitly_gated",
-    ),
 ];
 
 pub(super) fn assert_no_stale_entries(actual: &[(String, String)]) {
