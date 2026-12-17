@@ -99,3 +99,17 @@ fn tangent_generation_ignores_a_triangle_with_any_out_of_range_corner() {
         );
     }
 }
+
+#[test]
+fn vertex_attributes_save_under_their_variant_names() {
+    for (attributes, name) in [
+        (MeshVertexAttributes::Position, "Position"),
+        (MeshVertexAttributes::PositionNormal, "PositionNormal"),
+        (MeshVertexAttributes::PositionNormalUV, "PositionNormalUV"),
+    ] {
+        let saved = acacia_binary::to_value(attributes).expect("vertex attributes serialize");
+        assert_eq!(saved.as_str(), Some(name));
+        let loaded: MeshVertexAttributes = acacia_binary::from_value(saved).expect("vertex attributes deserialize");
+        assert_eq!(loaded, attributes);
+    }
+}

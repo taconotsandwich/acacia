@@ -101,8 +101,8 @@ public static class Mesh
 
         if (data.Normals.Length != 0 && data.Normals.Length != vertexCount)
             throw new ArgumentException("MeshData.Normals must be empty or match the vertex count.", nameof(data));
-        if (data.Uvs.Length != 0 && data.Uvs.Length != vertexCount)
-            throw new ArgumentException("MeshData.Uvs must be empty or match the vertex count.", nameof(data));
+        if (data.UVs.Length != 0 && data.UVs.Length != vertexCount)
+            throw new ArgumentException("MeshData.UVs must be empty or match the vertex count.", nameof(data));
         if (data.Colors.Length != 0 && data.Colors.Length != vertexCount)
             throw new ArgumentException("MeshData.Colors must be empty or match the vertex count.", nameof(data));
     }
@@ -136,7 +136,7 @@ public static class Mesh
 
         fixed (Vector3* positions = data.Positions)
         fixed (Vector3* normals = data.Normals)
-        fixed (Vector2* uvs = data.Uvs)
+        fixed (Vector2* uvs = data.UVs)
         fixed (uint* indices = data.Indices)
         fixed (float* colors = colorBuffer)
         {
@@ -146,7 +146,7 @@ public static class Mesh
             nint normalsPtr = (nint)normals;
             uint normalCount = (uint)data.Normals.Length;
             nint uvsPtr = (nint)uvs;
-            uint uvCount = (uint)data.Uvs.Length;
+            uint uvCount = (uint)data.UVs.Length;
             nint colorsPtr = (nint)colors;
             uint colorCount = (uint)data.Colors.Length;
             nint indicesPtr = (nint)indices;

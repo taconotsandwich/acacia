@@ -60,7 +60,10 @@ Package: `acacia-core`. Zone: runtime.
 
 ## Testing
 
+- The crate-level `Spinner` example in `src/lib.rs` is a doc test that
+  compiles against the default features; `fast.script-rs-doc-tests` runs it.
 - Steps: `fast.script-rs-tests`, `fast.script-rs-parallel-tests`,
+  `fast.script-rs-doc-tests`,
   `fast.coroutines-sequential-registration`,
   `fast.coroutines-parallel-registration`, `quality.scripting-diagnostics`
   and `net.native-script-field-codec`, which runs

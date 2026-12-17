@@ -7,7 +7,7 @@
 
 use std::collections::HashMap;
 use std::sync::Mutex;
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use hmac::digest::KeyInit;
 use hmac::{Hmac, Mac};
@@ -134,8 +134,8 @@ pub struct JoinTicketIdentity {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct JoinTicketValidationOptions {
     pub audience: Vec<u8>,
-    pub clock_skew_seconds: u64,
-    pub max_lifetime_seconds: u64,
+    pub clock_skew: Duration,
+    pub max_lifetime: Duration,
     pub replay_capacity: usize,
 }
 
@@ -143,8 +143,8 @@ impl JoinTicketValidationOptions {
     pub fn new(audience: impl Into<Vec<u8>>) -> Self {
         Self {
             audience: audience.into(),
-            clock_skew_seconds: DEFAULT_JOIN_TICKET_CLOCK_SKEW_SECONDS,
-            max_lifetime_seconds: MAX_JOIN_TICKET_LIFETIME_SECONDS,
+            clock_skew: Duration::from_secs(DEFAULT_JOIN_TICKET_CLOCK_SKEW_SECONDS),
+            max_lifetime: Duration::from_secs(MAX_JOIN_TICKET_LIFETIME_SECONDS),
             replay_capacity: DEFAULT_JOIN_TICKET_REPLAY_CAPACITY,
         }
     }
@@ -158,10 +158,10 @@ impl JoinTicketValidationOptions {
         {
             return Err(JoinTicketConfigError::InvalidAudience);
         }
-        if self.clock_skew_seconds > MAX_JOIN_TICKET_CLOCK_SKEW_SECONDS {
+        if self.clock_skew > Duration::from_secs(MAX_JOIN_TICKET_CLOCK_SKEW_SECONDS) {
             return Err(JoinTicketConfigError::ClockSkewTooLarge);
         }
-        if self.max_lifetime_seconds == 0 || self.max_lifetime_seconds > MAX_JOIN_TICKET_LIFETIME_SECONDS {
+        if self.max_lifetime.is_zero() || self.max_lifetime > Duration::from_secs(MAX_JOIN_TICKET_LIFETIME_SECONDS) {
             return Err(JoinTicketConfigError::InvalidMaximumLifetime);
         }
         if self.replay_capacity == 0 || self.replay_capacity > MAX_JOIN_TICKET_REPLAY_CAPACITY {
@@ -169,6 +169,21 @@ impl JoinTicketValidationOptions {
         }
         Ok(())
     }
+
+    /// The clock skew in whole seconds, rounded up: the ticket wire carries
+    /// whole seconds, and a fraction of a second widens the window.
+    fn clock_skew_whole_seconds(&self) -> u64 {
+        ceil_seconds(self.clock_skew)
+    }
+
+    /// The maximum lifetime in whole seconds, rounded up.
+    fn max_lifetime_whole_seconds(&self) -> u64 {
+        ceil_seconds(self.max_lifetime)
+    }
+}
+
+fn ceil_seconds(duration: Duration) -> u64 {
+    duration.as_secs() + u64::from(duration.subsec_nanos() != 0)
 }
 
 /// Synchronous, allocation-bounded ACJT verifier with a fail-closed replay
@@ -203,7 +218,7 @@ impl JoinTicketAuthenticator {
 
     pub fn try_validate_at(&self, ticket: &[u8], now: u64) -> Result<JoinTicketIdentity, JoinTicketValidationError> {
         let identity = verify_ticket(ticket, &self.key, &self.options, now)?;
-        let oldest_accepted_expiration = now.saturating_sub(self.options.clock_skew_seconds);
+        let oldest_accepted_expiration = now.saturating_sub(self.options.clock_skew_whole_seconds());
         let mut spent = self.spent.lock().unwrap_or_else(|error| error.into_inner());
         spent.try_spend(identity.nonce, identity.expires_at, oldest_accepted_expiration)?;
         Ok(identity)
@@ -376,13 +391,12 @@ fn verify_ticket(
     if issued_at > i64::MAX as u64
         || expires_at > i64::MAX as u64
         || expires_at < issued_at
-        || expires_at - issued_at > options.max_lifetime_seconds
+        || expires_at - issued_at > options.max_lifetime_whole_seconds()
     {
         return Err(JoinTicketValidationError::InvalidLifetime);
     }
-    if issued_at > now.saturating_add(options.clock_skew_seconds)
-        || expires_at < now.saturating_sub(options.clock_skew_seconds)
-    {
+    let clock_skew = options.clock_skew_whole_seconds();
+    if issued_at > now.saturating_add(clock_skew) || expires_at < now.saturating_sub(clock_skew) {
         return Err(JoinTicketValidationError::OutsideValidityWindow);
     }
 

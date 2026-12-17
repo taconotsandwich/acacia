@@ -3039,8 +3039,8 @@ acacia-net	Acacia.Engine	field	JoinTicketIdentity	issued_at		script
 acacia-net	Acacia.Engine	field	JoinTicketIdentity	nonce		script
 acacia-net	Acacia.Engine	field	JoinTicketIdentity	subject		script
 acacia-net	Acacia.Engine	field	JoinTicketValidationOptions	audience		script
-acacia-net	Acacia.Engine	field	JoinTicketValidationOptions	clock_skew_seconds		script
-acacia-net	Acacia.Engine	field	JoinTicketValidationOptions	max_lifetime_seconds		script
+acacia-net	Acacia.Engine	field	JoinTicketValidationOptions	clock_skew		script
+acacia-net	Acacia.Engine	field	JoinTicketValidationOptions	max_lifetime		script
 acacia-net	Acacia.Engine	field	JoinTicketValidationOptions	replay_capacity		script
 acacia-net	Acacia.Engine	field	NetStats	broadcast_commands		script
 acacia-net	Acacia.Engine	field	NetStats	bytes_received		script
@@ -3155,7 +3155,7 @@ acacia-net	Acacia.Engine	struct	JoinTicketAuthenticator			script
 acacia-net	Acacia.Engine	struct	JoinTicketIdentity		pub_fields=nonce,subject,issued_at,expires_at,claims	script
 acacia-net	Acacia.Engine	struct	JoinTicketIssuer			script
 acacia-net	Acacia.Engine	struct	JoinTicketSigningKey			script
-acacia-net	Acacia.Engine	struct	JoinTicketValidationOptions		pub_fields=audience,clock_skew_seconds,max_lifetime_seconds,replay_capacity	script
+acacia-net	Acacia.Engine	struct	JoinTicketValidationOptions		pub_fields=audience,clock_skew,max_lifetime,replay_capacity	script
 acacia-net	Acacia.Engine	struct	NetReader			script
 acacia-net	Acacia.Engine	struct	NetStats		pub_fields=connect_commands,cancel_connect_commands,disconnect_commands,send_commands,broadcast_commands,command_backpressure,command_byte_backpressure,command_disconnected,transport_errors,connections_opened,connections_closed,frames_sent,bytes_sent,transport_payloads_received,bytes_received,frames_received,frame_decode_errors,partial_frames,unknown_message_ids,raw_messages_routed,raw_inbox_messages_dropped,raw_inbox_bytes_dropped,typed_messages_routed,typed_inbox_messages_dropped,typed_inbox_bytes_dropped,typed_decode_errors,tap_messages_dropped,tap_bytes_dropped	script
 acacia-net	Acacia.Engine	struct	NetWriter			script

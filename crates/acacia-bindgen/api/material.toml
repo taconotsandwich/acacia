@@ -475,9 +475,9 @@ fields = [
 
 [[material_slots]]
 id = 9
-name = "UvRotation"
+name = "UVRotation"
 fields = [
-    { name = "UvRotation", native = "uv_rotation", kind = "float", default = 0, activates = false },
+    { name = "UVRotation", native = "uv_rotation", kind = "float", default = 0, activates = false },
 ]
 
 [[material_slots]]

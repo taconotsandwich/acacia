@@ -22,17 +22,17 @@ type MeshDataExport = unsafe extern "C" fn(
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Channel {
     Normals,
-    Uvs,
+    UVs,
     Colors,
 }
 
-const CHANNELS: [Channel; 3] = [Channel::Normals, Channel::Uvs, Channel::Colors];
+const CHANNELS: [Channel; 3] = [Channel::Normals, Channel::UVs, Channel::Colors];
 
 impl Channel {
     fn arg(self) -> &'static str {
         match self {
             Channel::Normals => "normals_ptr",
-            Channel::Uvs => "uvs_ptr",
+            Channel::UVs => "uvs_ptr",
             Channel::Colors => "colors_ptr",
         }
     }
@@ -51,7 +51,7 @@ fn call_with_null(export: MeshDataExport, bytes: &[u8; 16], null: Channel, count
         }
     };
     let (normals_ptr, normal_count) = pick(Channel::Normals, normals.as_ptr());
-    let (uvs_ptr, uv_count) = pick(Channel::Uvs, uvs.as_ptr());
+    let (uvs_ptr, uv_count) = pick(Channel::UVs, uvs.as_ptr());
     let (colors_ptr, color_count) = pick(Channel::Colors, colors.as_ptr());
     // SAFETY: each non-null channel pointer is a live array holding its count of elements.
     unsafe {
@@ -148,7 +148,7 @@ fn null_optional_channel_with_zero_count_is_absent() {
             // the uvs as well.
             let expected = match channel {
                 Channel::Normals => (0, 0, 3),
-                Channel::Uvs => (3, 0, 3),
+                Channel::UVs => (3, 0, 3),
                 Channel::Colors => (3, 3, 0),
             };
             assert_eq!((normals, uvs, colors), expected, "{channel:?}");

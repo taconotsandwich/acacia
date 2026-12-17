@@ -52,8 +52,8 @@ public sealed class JoinTicketAuthenticator : IDisposable
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(timeProvider);
         byte[] audienceBytes = JoinTicketWire.EncodeAudience(options.Audience, nameof(options));
-        long skew = JoinTicketWire.ValidateClockSkew(options.ClockSkewSeconds, nameof(options));
-        long lifetime = JoinTicketWire.ValidateLifetime(options.MaxLifetimeSeconds, nameof(options));
+        long skew = JoinTicketWire.ValidateClockSkew(options.ClockSkew, nameof(options));
+        long lifetime = JoinTicketWire.ValidateLifetime(options.MaxLifetime, nameof(options));
         if (options.ReplayCapacity is < 1 or > JoinTicketWire.MaxReplayCapacity)
         {
             throw new ArgumentOutOfRangeException(

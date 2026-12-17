@@ -10,7 +10,7 @@ public sealed class LightmapUVImportSettingsTests
     public void DefaultsDisableGenerationAndUseTexelPadding()
     {
         var settings = new LightmapUVImportSettings();
-        Assert.False(settings.GenerateLightmapUvs);
+        Assert.False(settings.GenerateLightmapUVs);
         Assert.Equal(4u, settings.PaddingTexels);
         Assert.Equal(1024u, settings.Resolution);
     }
@@ -20,7 +20,7 @@ public sealed class LightmapUVImportSettingsTests
     {
         var settings = new LightmapUVImportSettings
         {
-            GenerateLightmapUvs = true,
+            GenerateLightmapUVs = true,
             PaddingTexels = 8,
             Resolution = 256,
         };
