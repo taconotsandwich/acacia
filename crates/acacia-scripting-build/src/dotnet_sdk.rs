@@ -236,13 +236,23 @@ pub fn pinned_global_json() -> &'static str {
 }
 
 pub fn ensure_pinned_dotnet_sdk(control: &DotnetSdkControl) -> Result<DotnetSdk, DotnetSdkError> {
+    let (cache_root, resolved) = pinned_cache()?;
+    install::ensure(&cache_root, resolved, control)
+}
+
+pub fn find_pinned_dotnet_sdk() -> Result<Option<PathBuf>, DotnetSdkError> {
+    let (cache_root, resolved) = pinned_cache()?;
+    Ok(install::find(&cache_root, &resolved))
+}
+
+fn pinned_cache() -> Result<(PathBuf, manifest::ResolvedManifest), DotnetSdkError> {
     let host = manifest::Host::detect()?;
     let resolved = manifest::load_embedded(host)?;
     let paths = AcaciaPaths::discover()?;
     let cache_root = TOOLCHAIN_CACHE_COMPONENTS
         .iter()
         .fold(paths.cache_dir().to_path_buf(), |root, component| root.join(component));
-    install::ensure(&cache_root, resolved, control)
+    Ok((cache_root, resolved))
 }
 
 fn root_first_path(root: &Path) -> OsString {

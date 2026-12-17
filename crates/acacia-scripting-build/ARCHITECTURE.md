@@ -11,7 +11,8 @@ Package: none. Zone: tooling.
 - Owns SDK provisioning: `ensure_pinned_dotnet_sdk` resolves the host's
   archive from `dotnet-sdk.toml`, downloads and verifies it, extracts it
   into a private cache and answers a `DotnetSdk` whose commands see only
-  that SDK.
+  that SDK. `find_pinned_dotnet_sdk` answers the root of a complete
+  install, or none, without creating, locking or running anything.
 - Owns the NativeAOT publish (`NativeAotBuilder`) and the `acacia-build`
   binary, a thin command line over it (`src/bin/acacia_build.rs`).
 - Owns where an engine build writes (`EngineBuildSettings`) and the lock
@@ -31,9 +32,9 @@ Package: none. Zone: tooling.
 |---|---|
 | `acacia_sdk` | `ACACIA_SDK_PACKAGE_ID`, `ACACIA_SDK_SOURCE_ENV`, `acacia_sdk_nupkg_name`, `resolve_acacia_sdk_source`, `ensure_acacia_sdk_source`, `pack_workspace_acacia_sdk`, content-addressed private NuGet config for `Acacia.Sdk` |
 | `script_test_assembly` | `ScriptTestAssemblyPaths`, `ScriptTestAssemblyError`, `script_test_assembly_paths`, `build_script_test_assembly`, `emit_script_test_metadata` |
-| `src/dotnet_sdk.rs` | `DotnetSdk`, `DotnetSdkError`, `ensure_pinned_dotnet_sdk`, `pinned_dotnet_version`, `pinned_global_json`; the child environment; atomic metadata writes |
+| `src/dotnet_sdk.rs` | `DotnetSdk`, `DotnetSdkError`, `ensure_pinned_dotnet_sdk`, `find_pinned_dotnet_sdk`, `pinned_dotnet_version`, `pinned_global_json`; the child environment; atomic metadata writes |
 | `src/dotnet_sdk/manifest.rs` | Parses and checks `dotnet-sdk.toml` against `global.json`; host detection |
-| `src/dotnet_sdk/install.rs` | Cache identity, install lock, completion marker, hostfxr lookup, version probe |
+| `src/dotnet_sdk/install.rs` | Cache identity, install lookup, install lock, completion marker, hostfxr lookup, version probe |
 | `src/dotnet_sdk/control.rs`, `src/dotnet_sdk/workload.rs` | `DotnetSdkControl`; the `wasm-tools` workload install |
 | `dotnet_output` | `EngineBuildSettings`, `WHOLE_ENGINE`, `lock_engine_output_root`, `msbuild_property_arg` |
 | `nativeaot` | `NativeAotBuilder`, `NativeAotError` |
@@ -71,6 +72,9 @@ install lock, it reuses a root whose marker, executable, SDK anchor and
 single hostfxr check out; otherwise it downloads, extracts into a
 temporary directory, checks, writes the marker there and renames it into
 place. Every answer runs `dotnet --version` and requires the exact pin.
+`find_pinned_dotnet_sdk` applies the same install check (`installed_root`)
+to the same directory and stops there: an absent or partial install is
+`None`, and nothing is created, locked or run.
 
 `NativeAotBuilder::build` provisions the SDK, builds the source generator
 (found beside or above the project) and runs `dotnet publish` with
@@ -151,6 +155,7 @@ and brotli directories on `LIBRARY_PATH` for the ILC link.
 ## Entry points
 
 - `ensure_pinned_dotnet_sdk`: `acacia-build`, `acacia-editor-host`, `acacia-dev-bundle`.
+- `find_pinned_dotnet_sdk`: `acacia-cli` (`doctor`).
 - `NativeAotBuilder`: the player build in `acacia-build`.
 - `EngineBuildSettings`, the lock: `acacia-build`, `acacia-dev-bundle`, `acacia-editor`.
 - The `acacia-build` binary: subcommand native-aot with project, output,

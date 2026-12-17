@@ -233,8 +233,13 @@ __acacia = {{ enabled = true }}
 #[test]
 fn doctor_reports_missing_required_tools_without_modifying_the_project() {
     let directory = tempfile::tempdir().unwrap();
+    let home = tempfile::tempdir().unwrap();
     let arguments = ["doctor", "--json"];
-    let (stdout, _) = finished(run_cli(directory.path(), &arguments), 1, &arguments);
+    let (stdout, _) = finished(
+        run_cli_with_home(directory.path(), home.path(), &arguments),
+        1,
+        &arguments,
+    );
     let report: serde_json::Value = serde_json::from_str(&stdout).unwrap();
     assert_eq!(report["ready"], false);
     assert!(report["duration_ms"].as_f64().is_some_and(|ms| ms >= 0.0), "{report}");
@@ -245,7 +250,15 @@ fn doctor_reports_missing_required_tools_without_modifying_the_project() {
     assert!(cargo["duration_ms"].as_f64().is_some_and(|ms| ms >= 0.0), "{cargo}");
     let dotnet = checks.iter().find(|check| check["name"] == "dotnet").unwrap();
     assert_eq!(dotnet["required"], false);
+    assert_eq!(dotnet["available"], true);
+    let detail = dotnet["detail"].as_str().unwrap();
+    let pinned = acacia_scripting_build::pinned_dotnet_version();
+    assert_eq!(
+        detail,
+        format!("pinned {pinned}: not provisioned; the first managed build downloads it")
+    );
     assert!(fs::read_dir(directory.path()).unwrap().next().is_none());
+    assert!(fs::read_dir(home.path()).unwrap().next().is_none());
 }
 
 /// Checks the exit code and returns stdout and stderr as text.
@@ -261,7 +274,18 @@ fn finished(output: Output, code: i32, arguments: &[&str]) -> (String, String) {
 }
 
 fn run_cli(directory: &Path, arguments: &[&str]) -> Output {
+    run_cli_command(directory, None, arguments)
+}
+
+fn run_cli_with_home(directory: &Path, home: &Path, arguments: &[&str]) -> Output {
+    run_cli_command(directory, Some(home), arguments)
+}
+
+fn run_cli_command(directory: &Path, home: Option<&Path>, arguments: &[&str]) -> Output {
     let mut command = Command::new(env!("CARGO_BIN_EXE_acacia"));
+    if let Some(home) = home {
+        command.env("ACACIA_HOME", home);
+    }
     command
         .current_dir(directory)
         .env("PATH", directory)
@@ -282,10 +306,15 @@ fn run_cli(directory: &Path, arguments: &[&str]) -> Output {
 #[test]
 fn trace_out_writes_chrome_trace_json_for_cli_doctor() {
     let directory = tempfile::tempdir().unwrap();
+    let home = tempfile::tempdir().unwrap();
     let trace_path = directory.path().join("doctor.trace.json");
     let trace_arg = trace_path.to_str().unwrap();
     let arguments = ["--trace-out", trace_arg, "doctor", "--json"];
-    let (stdout, _) = finished(run_cli(directory.path(), &arguments), 1, &arguments);
+    let (stdout, _) = finished(
+        run_cli_with_home(directory.path(), home.path(), &arguments),
+        1,
+        &arguments,
+    );
     let report: serde_json::Value = serde_json::from_str(&stdout).unwrap();
     assert!(report["duration_ms"].as_f64().is_some_and(|ms| ms >= 0.0), "{report}");
 
@@ -303,7 +332,13 @@ fn trace_out_writes_chrome_trace_json_for_cli_doctor() {
             .iter()
             .filter(|event| event["name"] == "doctor_probe" && event["ph"] == "X")
             .count()
-            >= 4,
+            >= 3,
+        "{events:?}"
+    );
+    assert!(
+        events
+            .iter()
+            .any(|event| event["name"] == "doctor_pinned_dotnet" && event["ph"] == "X"),
         "{events:?}"
     );
 }

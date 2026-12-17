@@ -41,8 +41,8 @@ pub(crate) fn ensure(
 
     let root = identity_dir.join("root");
     let marker = completion_marker(&manifest);
-    if valid_install(&root, &manifest, marker.as_bytes()) {
-        match resolved_sdk(&root, &cli_home, &manifest, control) {
+    if let Some(installed) = installed_root(&identity_dir, &manifest) {
+        match resolved_sdk(&installed, &cli_home, &manifest, control) {
             Ok(sdk) => return Ok(sdk),
             Err(DotnetSdkError::InvalidInstall(_)) => {}
             Err(error) => return Err(error),
@@ -71,6 +71,15 @@ pub(crate) fn ensure(
     write_completion_marker(temporary.path(), marker.as_bytes())?;
     temporary.publish(&root)?;
     resolved_sdk(&root, &cli_home, &manifest, control)
+}
+
+pub(crate) fn find(cache_root: &Path, manifest: &ResolvedManifest) -> Option<PathBuf> {
+    installed_root(&cache_root.join(cache_identity(manifest)), manifest)
+}
+
+fn installed_root(identity_dir: &Path, manifest: &ResolvedManifest) -> Option<PathBuf> {
+    let root = identity_dir.join("root");
+    valid_install(&root, manifest, completion_marker(manifest).as_bytes()).then_some(root)
 }
 
 fn download_error(error: DownloadError) -> DotnetSdkError {
