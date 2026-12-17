@@ -22,7 +22,7 @@ Package: none. Zone: runtime.
 | Module | Responsibility |
 |---|---|
 | crate root (`src/lib.rs`) | `AcaciaPaths` (settings, state, data, cache and logs directories), the project folders under `PROJECT_MACHINE_LOCAL_DIR` (`project_cache_dir`, `project_packages_dir`, `project_bindings_dir`, `project_shaders_dir`), `editor_scripts_native_dir`, `editor_script_metadata_assembly_list`, `project_path_key`, `engine_workspace_root`, `find_workspace_root` |
-| `install`, `bundle` | `InstallLayout`, `Bundle` and `Tool`: each engine executable, the managed runtime (`dotnet_dir`, `dotnet_sdk_source_dir`), the shared native libraries (`native_libs_dir`) with the run-path entry each tool needs to find them (`native_rpath`), and the resources of a macOS app bundle, a prefix tree or loose Cargo output; `outer_macos_contents_dir_from_helper_executable` |
+| `install`, `bundle` | `InstallLayout`, `Bundle` and `Tool`: each engine executable, the managed runtime (`dotnet_dir`, `dotnet_sdk_source_dir`), the shared native libraries (`native_libs_dir`), the engine source snapshot (`engine_source_dir`, which holds the samples), with the run-path entry each tool needs to find them (`native_rpath`), and the resources of a macOS app bundle, a prefix tree or loose Cargo output; `outer_macos_contents_dir_from_helper_executable` |
 | `runtime` | The per-user runtime directory (`runtime_dir`, `ensure_runtime_dir`) and the editor control socket names (`editor_control_socket`, `editor_control_sockets`) |
 | `durable_fs` | `atomic_write`, `write_exclusive_synced`, `rename`, `replace`, `sync_directory` |
 | `private_file` | `create_private_file`: a file only the current user can open |

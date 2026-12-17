@@ -3,12 +3,12 @@ use std::path::{Path, PathBuf};
 use acacia_engine_identity::{ENGINE_IDENTITY_FILE, EngineBuildIdentity, capture};
 use acacia_engine_packages::BundleArtifact;
 use acacia_paths::install::{Bundle, MACOS_EDITOR_HELPER_APP, Tool};
-use acacia_project::platform::MACOS_MIN_OS_VERSION;
+use acacia_project::{native_plugins::engine_snapshot, platform::MACOS_MIN_OS_VERSION};
 
 use super::{
     BundleError,
     dotnet::{ManagedBuild, copy_dotnet_bundle},
-    file_ops::{copy_dir_contents, ensure_parent, remove_dir_if_exists, symlink_file_replace, write_text_file},
+    file_ops::{ensure_parent, remove_dir_if_exists, symlink_file_replace, write_text_file},
 };
 
 fn macos_app_bundle(app_dir: &Path) -> Bundle {
@@ -58,14 +58,11 @@ fn stage_editor_package_manifest(resources_dir: &Path, manifest_path: &Path) -> 
     Ok(())
 }
 
-fn stage_sample_templates(root: &Path, resources_dir: &Path) -> Result<(), BundleError> {
-    let source = root.join("samples");
-    let dest = resources_dir.join("samples");
-    if !source.is_dir() {
-        return Err(BundleError::MissingSamplesDir { path: source });
-    }
-    remove_dir_if_exists(&dest)?;
-    copy_dir_contents(&source, &dest)
+/// Copy the engine source at `root`, the samples among it, to where `bundle`
+/// keeps its engine source snapshot.
+fn stage_engine_source(root: &Path, bundle: &Bundle) -> Result<(), BundleError> {
+    engine_snapshot::retain(root, &bundle.engine_source_dir())?;
+    Ok(())
 }
 
 #[derive(Clone, Copy)]
@@ -140,7 +137,7 @@ pub(super) fn stage_macos_acacia_bundle(app_dir: &Path, stage: AcaciaBundleStage
     copy_dotnet_bundle(root, &bundle.dotnet_dir(), managed, artifacts)?;
     stage_editor_package_manifest(&resources_dir, manifest_path)?;
     capture::write(&resources_dir.join(ENGINE_IDENTITY_FILE), identity)?;
-    stage_sample_templates(root, &resources_dir)?;
+    stage_engine_source(root, &bundle)?;
     write_text_file(
         &editor_helper_app.join("Contents/Info.plist"),
         &editor_bundle_info_plist(),
@@ -193,7 +190,7 @@ pub(super) fn stage_linux_acacia_bundle(bundle_dir: &Path, stage: AcaciaBundleSt
     copy_dotnet_bundle(root, &bundle.dotnet_dir(), managed, artifacts)?;
     stage_editor_package_manifest(&resources_dir, manifest_path)?;
     capture::write(&resources_dir.join(ENGINE_IDENTITY_FILE), identity)?;
-    stage_sample_templates(root, &resources_dir)
+    stage_engine_source(root, &bundle)
 }
 
 pub(super) fn stage_cli_bundle(
@@ -218,7 +215,7 @@ pub(super) fn stage_cli_bundle(
     stage_tool_link(&bundle, Tool::Cli, cli_bin)?;
     stage_tool_link(&bundle, Tool::ImportWorker, import_worker_bin)?;
     copy_dotnet_bundle(root, &bundle.dotnet_dir(), managed, artifacts)?;
-    stage_sample_templates(root, &resources_dir)?;
+    stage_engine_source(root, &bundle)?;
     capture::write(&resources_dir.join(ENGINE_IDENTITY_FILE), identity)?;
     Ok(())
 }
@@ -314,6 +311,10 @@ fn editor_bundle_info_plist() -> String {
 "#
     )
 }
+
+#[cfg(test)]
+#[path = "../tests/dev_bundle/stage/checkout.rs"]
+pub(crate) mod checkout;
 
 #[cfg(test)]
 #[path = "../tests/dev_bundle/stage/mod.rs"]

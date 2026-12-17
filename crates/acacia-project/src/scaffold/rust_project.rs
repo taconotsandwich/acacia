@@ -23,9 +23,9 @@ const DIMENSION_FEATURES: [&str; 2] = ["dimension-2d", "dimension-3d"];
 /// anywhere the user asked for, so each `path` is resolved against the sample's
 /// own crate directory and written back absolute.
 ///
-/// When the engine source is not on disk (a bundled CLI ships the samples but
-/// not `crates/`) the path cannot be resolved, so the dependency is left as it
-/// was and one warning explains why the plugin will not build yet.
+/// When the engine source is not on disk beside the sample the path cannot be
+/// resolved, so the dependency is left as it was and one warning explains why
+/// the plugin will not build yet.
 pub(super) fn rewrite_native_plugin_dependency_paths(
     project_dir: &Path,
     template_dir: &Path,

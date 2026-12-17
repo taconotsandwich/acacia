@@ -8,26 +8,23 @@ use std::{
     process::{ExitStatus, Stdio},
 };
 
-use crate::{manifest::ProjectManifest, native_plugins::resolve_native_plugins};
+use crate::{
+    manifest::ProjectManifest,
+    native_plugins::{engine_snapshot::EngineSnapshotError, resolve_native_plugins},
+};
 
 #[derive(Debug, thiserror::Error)]
 pub enum PlayImageBenchmarkError {
     #[error("{0}")]
     IO(#[from] io::Error),
-    #[error("create retained source {}: {source}", path.display())]
-    CreateRetainedSource {
-        path: PathBuf,
-        #[source]
-        source: io::Error,
-    },
+    #[error("{0}")]
+    Snapshot(#[from] EngineSnapshotError),
     #[error("{0}")]
     Json(#[from] serde_json::Error),
     #[error("{0}")]
     Capture(#[from] capture::CaptureError),
     #[error("{0}")]
     Toolchain(#[from] acacia_engine_identity::toolchain::ToolchainError),
-    #[error("{0}")]
-    Utf8(#[from] std::str::Utf8Error),
     #[error("{0}")]
     EngineSource(#[from] EngineSourceError),
     #[error("invalid Play image benchmark manifest")]
@@ -44,22 +41,8 @@ pub enum PlayImageBenchmarkError {
     HostBuildNonZeroExit { status: ExitStatus, stderr: String },
     #[error("building the retained host changed its engine source")]
     BuildChangedSource,
-    #[error("source changed while retaining {}", path.display())]
-    SourceChangedWhileRetaining { path: PathBuf },
-    #[error("engine source changed while preparing its retained benchmark")]
-    SourceChangedDuringPrepare,
     #[error("retained benchmark host or engine source changed")]
     RetainedHostChanged,
-    #[error("{stderr}")]
-    GitLsFilesNonZeroExit { status: ExitStatus, stderr: String },
-    #[error("engine source symlink escapes checkout: {}", path.display())]
-    SymlinkEscapesCheckout { path: PathBuf },
-    #[error("engine source contains a symlink cycle")]
-    SymlinkCycle,
-    #[error("unsupported engine source entry: {}", path.display())]
-    UnsupportedSourceEntry { path: PathBuf },
-    #[error("engine source inventory escaped the checkout")]
-    InventoryEscapedCheckout,
 }
 
 pub fn use_source(root: &Path) -> Result<(), PlayImageBenchmarkError> {

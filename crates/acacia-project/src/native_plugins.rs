@@ -12,6 +12,7 @@ use crate::manifest::{NativePluginDep, NativePluginSource, ProjectManifest};
 mod cargo_graph;
 pub mod editor_image;
 pub mod editor_native;
+pub mod engine_snapshot;
 mod engine_source;
 mod host_artifact;
 mod image_manifest;

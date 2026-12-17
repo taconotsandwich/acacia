@@ -1,29 +1,27 @@
 use super::*;
+use crate::native_plugins::engine_snapshot::tests::checkout;
 
 fn fixture(root: &Path) {
+    checkout(
+        root,
+        &["Cargo.toml", "crates/acacia-project/src/lib.rs", "assets/engine.atl"],
+        &[
+            "target/large-build",
+            "worktree/other/Cargo.toml",
+            "crates/x/caches/state",
+            ".cache/build",
+            ".codegraph/index",
+        ],
+    );
     for relative in [
-        "Cargo.toml",
-        "crates/acacia-project/src/lib.rs",
-        "vendor/acl/includes/acl/version.h",
-        "assets/engine.atl",
-        "target/large-build",
-        "worktree/other/Cargo.toml",
-        "crates/x/caches/state",
         "vendor/.repos/acl.git/objects/cache",
         "vendor/.staging/temporary",
         "vendor/acl/.git/HEAD",
-        ".cache/build",
-        ".codegraph/index",
     ] {
         let path = root.join(relative);
         fs::create_dir_all(path.parent().unwrap()).unwrap();
         fs::write(path, relative).unwrap();
     }
-    capture::write(
-        &root.join(ENGINE_IDENTITY_FILE),
-        &acacia_engine_identity::EngineBuildIdentity::new("0.1.0".into(), "1".repeat(40), false).unwrap(),
-    )
-    .unwrap();
 }
 
 fn snapshot(root: &Path, destination: &Path) -> PathBuf {

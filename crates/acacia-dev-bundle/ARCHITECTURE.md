@@ -57,7 +57,8 @@ Package: none. Zone: dev.
 2. A plan with the editor or launcher artifact builds both applications
    and stages a headed bundle (target/dev-app.noindex/acacia.app on
    macOS, target/dev-bundle/acacia-<platform> on Linux); otherwise a
-   CLI-only tree is staged under target/dev-bundle.
+   CLI-only tree is staged under target/dev-bundle. Every staged bundle
+   holds the engine source snapshot at `Bundle::engine_source_dir`.
 3. With `--package`, the stage is deep-copied to real files, given its
    native libraries, signed and wrapped in a DMG, or archived as
    `.tar.gz`.
@@ -109,6 +110,15 @@ Package: none. Zone: dev.
    absolute or bundle-leaving run path or a dylib id other than
    `@rpath/<file>`, when the play child loads a bundled library, or when
    the license folder lacks `SOURCES.txt` or a source archive it names.
+
+10. Every bundle carries the engine source it was built from at
+    `Bundle::engine_source_dir`, the samples inside it, because every
+    game build compiles engine source: the files Git tracks, with their
+    working-tree content, and `vendor/`, copied by
+    `acacia_project::native_plugins::engine_snapshot::retain`. Staging
+    fails when a tracked file or `vendor/` is missing or the source
+    changes during the copy. Normal installs, slots and packages carry it
+    as part of the payload.
 
 ## Dependencies
 

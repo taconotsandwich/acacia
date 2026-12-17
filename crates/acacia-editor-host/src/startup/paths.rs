@@ -40,7 +40,7 @@ pub fn resolve_default_project_path_from_executable(current_exe: Option<&Path>, 
 
 fn packaged_default_project_path(current_exe: &Path) -> Option<PathBuf> {
     let layout = InstallLayout::of_executable(current_exe)?;
-    Some(layout.bundle()?.resources_dir().join("samples/sample-3d-minimal"))
+    Some(layout.bundle()?.engine_source_dir().join("samples/sample-3d-minimal"))
 }
 
 #[cfg(test)]

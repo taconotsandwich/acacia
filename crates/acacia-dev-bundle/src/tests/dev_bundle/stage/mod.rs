@@ -2,6 +2,7 @@
 use acacia_paths::install::{INSTALL_IDENTITY_FILE, InstallLayout};
 
 use super::*;
+use crate::dev_bundle::stage::checkout::engine_checkout;
 
 #[cfg(unix)]
 fn assert_plist_string(plist: &str, key: &str, value: &str) {
@@ -26,7 +27,7 @@ fn macos_bundle_stages_nested_editor_helper_app_with_distinct_identity() {
     std::fs::write(&play_child_bin, b"PLAY-CHILD").unwrap();
     std::fs::write(&cli_bin, b"CLI").unwrap();
     std::fs::write(&import_worker_bin, b"IMPORT-WORKER").unwrap();
-    std::fs::create_dir_all(root.join("samples")).unwrap();
+    let identity = engine_checkout(root);
     let manifest_path = root.join("editor-package-build.json");
     std::fs::write(&manifest_path, b"{}").unwrap();
     let app_dir = super::super::macos_app_dir(root);
@@ -34,7 +35,7 @@ fn macos_bundle_stages_nested_editor_helper_app_with_distinct_identity() {
     stage_macos_acacia_bundle(
         &app_dir,
         AcaciaBundleStage {
-            identity: &acacia_engine_identity::compiled(),
+            identity: &identity,
             root,
             launcher_bin: &launcher_bin,
             editor_bin: &editor_bin,
@@ -55,7 +56,7 @@ fn macos_bundle_stages_nested_editor_helper_app_with_distinct_identity() {
 
     assert_eq!(
         capture::read(&app_dir.join("Contents/Resources").join(ENGINE_IDENTITY_FILE)).unwrap(),
-        acacia_engine_identity::compiled()
+        identity
     );
     let helper_app = macos_editor_helper_app_path(&app_dir);
     assert_eq!(helper_app, app_dir.join("Contents/Library/Helpers/Acacia Editor.app"));
@@ -155,7 +156,7 @@ fn authored_applications_keep_distinct_payloads_after_build_outputs_are_removed(
         let tools = root.join("tool");
         std::fs::write(&editor_bin, b"AUTHORED-EDITOR").unwrap();
         std::fs::write(&tools, b"TOOL").unwrap();
-        std::fs::create_dir(root.join("samples")).unwrap();
+        let identity = engine_checkout(root);
         let manifest = root.join("editor-package-build.json");
         std::fs::write(&manifest, b"{}").unwrap();
         let source = crate::dev_bundle::project::fixture_payload(root);
@@ -163,7 +164,7 @@ fn authored_applications_keep_distinct_payloads_after_build_outputs_are_removed(
         std::fs::write(launcher_source.join("data/worlds/main.bin"), b"LAUNCHER-WORLD").unwrap();
         let bundle = root.join("bundle");
         let stage = AcaciaBundleStage {
-            identity: &acacia_engine_identity::compiled(),
+            identity: &identity,
             root,
             launcher_bin: &tools,
             editor_bin: &editor_bin,
@@ -221,7 +222,7 @@ fn headless_profile_bundle_stages_the_cli_and_no_editor_artifacts() {
     let import_worker_bin = bin_dir.join("acacia-import-worker");
     std::fs::write(&cli_bin, b"CLI").unwrap();
     std::fs::write(&import_worker_bin, b"IMPORT-WORKER").unwrap();
-    std::fs::create_dir_all(root.join("samples")).unwrap();
+    let identity = engine_checkout(root);
     let bundle_dir = root.join("target/dev-bundle/acacia-fedora");
     let stale_bin = bundle_dir.join("bin");
     let stale_resources = bundle_dir.join("resources");
@@ -243,7 +244,7 @@ fn headless_profile_bundle_stages_the_cli_and_no_editor_artifacts() {
             defines: "",
         },
         &[BundleArtifact::Cli],
-        &acacia_engine_identity::compiled(),
+        &identity,
     )
     .unwrap();
 
@@ -282,11 +283,10 @@ fn staged_bundles_are_found_again_from_every_tool() {
     let root = temp.path();
     let tool = root.join("tool");
     std::fs::write(&tool, b"TOOL").unwrap();
-    std::fs::create_dir(root.join("samples")).unwrap();
+    let identity = engine_checkout(root);
     let manifest = root.join("editor-package-build.json");
     std::fs::write(&manifest, b"{}").unwrap();
     let payload = crate::dev_bundle::project::fixture_payload(root);
-    let identity = acacia_engine_identity::compiled();
     let stage = AcaciaBundleStage {
         identity: &identity,
         root,
