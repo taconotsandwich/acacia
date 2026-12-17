@@ -114,6 +114,7 @@ impl Tilemap3D {
     }
 
     /// Replace the bounds and cells with `data`'s, as hydration does.
+    #[doc(hidden)]
     pub fn apply_tile_data(&mut self, data: &TileData3D) {
         self.cells.replace_with(data);
     }
@@ -125,6 +126,7 @@ impl Tilemap3D {
 
     /// Bumped by every change to the cells or to a setting that moves them;
     /// see [`TileData3D::revision`].
+    #[doc(hidden)]
     pub fn revision(&self) -> u64 {
         self.cells.revision()
     }

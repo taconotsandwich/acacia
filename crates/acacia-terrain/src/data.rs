@@ -33,31 +33,39 @@ use crate::layer::TerrainLayer;
 #[derive(Debug, Clone)]
 pub struct TerrainData {
     /// Number of tiles along each axis (e.g. `(4, 4)`).
+    #[doc(hidden)]
     pub grid_size: UVec2,
     /// World-space length of one tile edge in metres (e.g. 256.0).
+    #[doc(hidden)]
     pub tile_world_size: f32,
     /// `(min_height, max_height)` clamp for the [`HeightmapFormat::R16Unorm`]
     /// mapping. Ignored when [`heightmap_format`] is
     /// [`HeightmapFormat::R32Float`].
     ///
     /// [`heightmap_format`]: TerrainData::heightmap_format
+    #[doc(hidden)]
     pub height_range: (f32, f32),
     /// Vertices per tile edge for the heightmap (e.g. 513). Includes the
     /// `+1` edge overlap with the neighbouring tile.
+    #[doc(hidden)]
     pub heightmap_resolution: u32,
     /// Vertices per tile edge for the splatmap (may differ from
     /// [`heightmap_resolution`]).
     ///
     /// [`heightmap_resolution`]: TerrainData::heightmap_resolution
+    #[doc(hidden)]
     pub splatmap_resolution: u32,
     /// Up to 16 material layers blended via the splatmaps. Validated by
     /// the loader.
+    #[doc(hidden)]
     pub layers: Vec<TerrainLayer>,
     /// Wire format used for the heightmap blob.
+    #[doc(hidden)]
     pub heightmap_format: HeightmapFormat,
     /// Vertices per tile edge for the Rapier heightfield collider.
     /// `0` means "auto" — the physics layer resolves it to
     /// `heightmap_resolution / 2`.
+    #[doc(hidden)]
     pub collision_resolution: u32,
     /// Per-terrain friction coefficient written onto the
     /// [`acacia_physics3d::ColliderProps3D`] component when the
@@ -65,17 +73,21 @@ pub struct TerrainData {
     /// `1.0` (higher than the generic
     /// physics-material default `0.5` because terrain surfaces grip
     /// more than the typical loose object).
+    #[doc(hidden)]
     pub friction: f32,
     /// Per-terrain restitution (bounciness) coefficient. Default
     /// `0.0` (terrain is a sink; balls
     /// should not visibly bounce off a flat ground without
     /// explicit author opt-in).
+    #[doc(hidden)]
     pub restitution: f32,
     /// Membership bits copied into each terrain collider's collision filter.
     /// Default: every physics layer.
+    #[doc(hidden)]
     pub collision_groups_membership: u32,
     /// Accepted membership bits copied into each terrain collider's collision
     /// filter. Both colliders must accept the other's membership.
+    #[doc(hidden)]
     pub collision_groups_filter: u32,
     /// Catalog-key prefix used to resolve a tile's `.terrain-tile` blob.
     ///
@@ -93,17 +105,19 @@ pub struct TerrainData {
     /// never resolves through the asset server. Used by unit /
     /// integration tests that inject pre-loaded handles via the
     /// mock-asset-server fixture rather than disk I/O.
+    #[doc(hidden)]
     pub tile_path_prefix: String,
 }
 
 impl TerrainData {
     /// Maximum number of material layers a terrain can carry.
     /// Four splatmaps x four RGBA channels each.
+    #[doc(hidden)]
     pub const MAX_LAYERS: usize = 16;
 
     /// World-space XZ position of a tile's `(coord.x, coord.y)` corner
     /// (the `(0, 0)` corner of the tile, not its centre).
-    pub fn tile_corner_xz(&self, coord: UVec2) -> (f32, f32) {
+    pub(crate) fn tile_corner_xz(&self, coord: UVec2) -> (f32, f32) {
         (
             coord.x as f32 * self.tile_world_size,
             coord.y as f32 * self.tile_world_size,
@@ -138,7 +152,7 @@ impl TerrainData {
     /// // Tile (2, 1) centre sits at (512 + 128, 256 + 128) world metres.
     /// assert_eq!(data.tile_centre_xz(UVec2::new(2, 1)), (640.0, 384.0));
     /// ```
-    pub fn tile_centre_xz(&self, coord: UVec2) -> (f32, f32) {
+    pub(crate) fn tile_centre_xz(&self, coord: UVec2) -> (f32, f32) {
         let (cx, cz) = self.tile_corner_xz(coord);
         let half = self.tile_world_size * 0.5;
         (cx + half, cz + half)
@@ -156,6 +170,7 @@ impl TerrainData {
     /// data manually.
     ///
     /// [`tile_path_prefix`]: TerrainData::tile_path_prefix
+    #[doc(hidden)]
     pub fn tile_asset_key(&self, coord: UVec2) -> Option<String> {
         if self.tile_path_prefix.is_empty() {
             return None;
@@ -168,6 +183,7 @@ impl TerrainData {
 
     /// Heightmap blob length in bytes for one tile given the current
     /// resolution and format.
+    #[doc(hidden)]
     pub fn heightmap_blob_len(&self) -> usize {
         let texels = (self.heightmap_resolution as usize).saturating_mul(self.heightmap_resolution as usize);
         texels.saturating_mul(self.heightmap_format.bytes_per_texel())
@@ -175,6 +191,7 @@ impl TerrainData {
 
     /// Splatmap blob length in bytes for one splatmap on one tile
     /// (always RGBA8).
+    #[doc(hidden)]
     pub fn splatmap_blob_len(&self) -> usize {
         let texels = (self.splatmap_resolution as usize).saturating_mul(self.splatmap_resolution as usize);
         texels.saturating_mul(4)
@@ -205,22 +222,28 @@ impl Asset for TerrainData {
 )]
 pub struct TerrainTileData {
     /// Tile grid coordinate (column, row) into the parent terrain.
+    #[doc(hidden)]
     pub coord: UVec2,
     /// Raw heightmap bytes (mip level 0). Interpretation depends on the
     /// parent [`TerrainData::heightmap_format`].
+    #[doc(hidden)]
     pub heightmap: Vec<u8>,
     /// Precomputed heightmap mip levels (level 1, 2, ...).
     /// `heightmap_mips[i]` is mip level `i + 1`, with resolution
     /// `base_res >> (i + 1)`. Encoded v1 assets require the complete
     /// chain; programmatic authoring may leave it empty only until
     /// derived data is rebuilt.
+    #[doc(hidden)]
     pub heightmap_mips: Vec<Vec<u8>>,
     /// 0..=4 splatmaps, each RGBA8 of length
     /// [`TerrainData::splatmap_blob_len`].
+    #[doc(hidden)]
     pub splatmaps: Vec<Vec<u8>>,
     /// Per-vertex hole flags.
+    #[doc(hidden)]
     pub hole_mask: HoleMask,
     /// Per-vertex R8 density used by the future foliage system.
+    #[doc(hidden)]
     pub detail_density: Vec<u8>,
     /// Precomputed per-vertex world-space normal map. RGBA8
     /// of length `heightmap_resolution * heightmap_resolution * 4` —
@@ -228,6 +251,7 @@ pub struct TerrainTileData {
     /// the encoder). Encoded assets require this payload;
     /// programmatic authoring may leave it empty only until derived
     /// data is rebuilt.
+    #[doc(hidden)]
     pub normal_map: Vec<u8>,
 }
 
@@ -236,7 +260,7 @@ impl TerrainTileData {
     /// `level == 0` returns the base [`Self::heightmap`]; levels
     /// `1..=heightmap_mips.len()` return slices of the precomputed
     /// chain. Out-of-range returns `None`.
-    pub fn heightmap_mip(&self, level: u32) -> Option<&[u8]> {
+    pub(crate) fn heightmap_mip(&self, level: u32) -> Option<&[u8]> {
         if level == 0 {
             return Some(&self.heightmap);
         }
@@ -246,7 +270,7 @@ impl TerrainTileData {
 
     /// Total number of mip levels this tile can supply
     /// (`1 + heightmap_mips.len()`).
-    pub fn heightmap_mip_count(&self) -> u32 {
+    pub(crate) fn heightmap_mip_count(&self) -> u32 {
         1 + self.heightmap_mips.len() as u32
     }
 }

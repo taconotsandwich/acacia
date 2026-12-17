@@ -65,6 +65,7 @@ pub struct TilemapAnimationClip {
 }
 
 impl TilemapAnimationClip {
+    #[doc(hidden)]
     pub fn new(
         frames: Vec<TilemapAnimationFrame>,
         frame_durations: Vec<f32>,
@@ -99,18 +100,22 @@ impl TilemapAnimationClip {
         &self.frames
     }
 
+    #[doc(hidden)]
     pub fn frame_offsets(&self) -> &[f32] {
         &self.frame_offsets
     }
 
+    #[doc(hidden)]
     pub fn repeat_count(&self) -> u32 {
         self.repeat_count
     }
 
+    #[doc(hidden)]
     pub fn direction(&self) -> PlaybackDirection {
         self.direction
     }
 
+    #[doc(hidden)]
     pub fn traversal_duration(&self) -> f32 {
         *self
             .frame_offsets
@@ -118,15 +123,18 @@ impl TilemapAnimationClip {
             .expect("validated tilemap animation has frame offsets")
     }
 
+    #[doc(hidden)]
     pub fn playback_duration(&self) -> Option<f32> {
         playback_repeat_duration(&self.frame_offsets, self.repeat_count, self.direction)
     }
 
+    #[doc(hidden)]
     pub fn cycle_duration(&self) -> f32 {
         playback_cycle_duration(&self.frame_offsets, self.direction)
             .expect("validated tilemap animation has a finite cycle duration")
     }
 
+    #[doc(hidden)]
     pub fn frame_at(&self, time: f32) -> usize {
         playback_frame_at(time, &self.frame_offsets, self.repeat_count, self.direction)
             .expect("validated tilemap animation has at least one frame")

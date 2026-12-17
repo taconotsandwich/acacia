@@ -70,8 +70,11 @@ pub struct ShapeCornerSprite {
 /// A loaded shape profile.
 #[derive(Debug, Clone, Default)]
 pub struct ShapeProfile {
+    #[doc(hidden)]
     pub fill: ShapeFill,
+    #[doc(hidden)]
     pub angle_ranges: Vec<ShapeAngleRange>,
+    #[doc(hidden)]
     pub corners: Vec<ShapeCornerSprite>,
 }
 
@@ -84,12 +87,12 @@ impl Asset for ShapeProfile {
 impl ShapeProfile {
     /// The first range containing `degrees`, in authored order; a segment
     /// with no range gets no edge sprite.
-    pub fn range_for_angle(&self, degrees: f32) -> Option<&ShapeAngleRange> {
+    pub(crate) fn range_for_angle(&self, degrees: f32) -> Option<&ShapeAngleRange> {
         self.angle_ranges.iter().find(|range| range.contains(degrees))
     }
 
     /// The sprite for a corner kind, if the profile has one.
-    pub fn corner_sprite(&self, kind: ShapeCornerKind) -> Option<&Handle<Sprite>> {
+    pub(crate) fn corner_sprite(&self, kind: ShapeCornerKind) -> Option<&Handle<Sprite>> {
         self.corners
             .iter()
             .find(|corner| corner.kind == kind)
@@ -98,6 +101,7 @@ impl ShapeProfile {
 
     /// Every asset the profile references, in authored order: the fill
     /// texture and normal map, the range sprites, then the corner sprites.
+    #[doc(hidden)]
     pub fn dependencies(&self) -> Vec<AssetId> {
         let fill = [self.fill.texture, self.fill.normal_map].into_iter().flatten();
         let ranges = self
@@ -110,6 +114,7 @@ impl ShapeProfile {
 
     /// Checks a stored profile and builds the loaded one, with not-yet-loaded
     /// handles for its sprites.
+    #[doc(hidden)]
     pub fn from_stored(stored: StoredShapeProfile) -> Result<Self, ShapeProfileError> {
         if !stored.fill.offset.is_finite() {
             return Err(ShapeProfileError::NonFiniteFillOffset);

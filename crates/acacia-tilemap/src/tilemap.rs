@@ -247,6 +247,7 @@ impl Tilemap2D {
         self.projection
     }
 
+    #[doc(hidden)]
     pub fn revision(&self) -> u64 {
         self.revision
     }
@@ -297,7 +298,8 @@ impl Tilemap2D {
     }
 
     /// Index of `cell` in [`Self::tiles`], or `None` outside the bounds.
-    pub fn linear_index(&self, cell: IVec2) -> Option<usize> {
+    #[cfg(test)]
+    pub(crate) fn linear_index(&self, cell: IVec2) -> Option<usize> {
         self.cell_bounds().index_of(cell)
     }
 
@@ -366,6 +368,7 @@ impl Tilemap2D {
 
     /// Replace the bounds and cells with a freshly loaded [`TileData2D`]
     /// payload.
+    #[doc(hidden)]
     pub fn apply_tile_data(&mut self, data: &TileData2D) {
         if self.cells != *data {
             self.cells = data.clone();

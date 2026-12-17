@@ -156,6 +156,7 @@ impl Terrain2D {
         self.revision
     }
 
+    #[doc(hidden)]
     pub fn validate(&self) -> Result<(), TerrainError> {
         if !(1..=64).contains(&self.spline_detail) || !(1..=64).contains(&self.collider_detail) {
             return Err(TerrainError::Detail);
