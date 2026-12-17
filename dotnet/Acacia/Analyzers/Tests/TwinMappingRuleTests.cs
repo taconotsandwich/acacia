@@ -264,6 +264,82 @@ public sealed class TwinMappingRuleTests
         Assert.Contains("'Gauge::new_checked'", only.GetMessage());
     }
 
+    [Fact]
+    public async Task OverloadThatCallsAPrivateOverloadPairsWithItsRustTwin()
+    {
+        ImmutableArray<Diagnostic> diags = await RunAsync(
+            Tsv(Row("struct", "Probe", ""), Row("method", "Probe", "sample", "self")),
+            """
+            namespace Acacia.Engine;
+            public sealed class Probe
+            {
+                public float Sample(float x) => Sample(x, 1f);
+                private float Sample(float x, float weight) => x * weight;
+            }
+            """
+        );
+
+        Assert.Empty(diags);
+    }
+
+    [Fact]
+    public async Task OverloadThatCallsAnInternalOverloadStaysAWarningWithoutARustTwin()
+    {
+        ImmutableArray<Diagnostic> diags = await RunAsync(
+            Tsv(Row("struct", "Probe", "")),
+            """
+            namespace Acacia.Engine;
+            public sealed class Probe
+            {
+                public float Sample(float x) => Sample(x, 1f);
+                internal float Sample(float x, float weight) => x * weight;
+            }
+            """
+        );
+
+        Diagnostic only = Assert.Single(diags);
+        Assert.Equal("ACAAPI007", only.Id);
+        Assert.Contains("'Probe.Sample'", only.GetMessage());
+    }
+
+    [Fact]
+    public async Task OverloadThatCallsAPublicOverloadIsThatOverload()
+    {
+        ImmutableArray<Diagnostic> diags = await RunAsync(
+            Tsv(Row("struct", "Probe", ""), Row("method", "Probe", "sample", "self")),
+            """
+            namespace Acacia.Engine;
+            public sealed class Probe
+            {
+                public float Sample(float x) => Sample(x, 1f);
+                public float Sample(float x, float weight) => x * weight;
+            }
+            """
+        );
+
+        Assert.Empty(diags);
+    }
+
+    [Fact]
+    public async Task OverloadThatCallsAPrivateOverloadDoesNotPairWithANearMissRustName()
+    {
+        ImmutableArray<Diagnostic> diags = await RunAsync(
+            Tsv(Row("struct", "Probe", ""), Row("method", "Probe", "sampled", "self")),
+            """
+            namespace Acacia.Engine;
+            public sealed class Probe
+            {
+                public float Sample(float x) => Sample(x, 1f);
+                private float Sample(float x, float weight) => x * weight;
+            }
+            """
+        );
+
+        Assert.Equal(2, diags.Length);
+        Assert.Contains(diags, d => d.Id == "ACAAPI007" && d.GetMessage().Contains("'Probe.Sample'"));
+        Assert.Contains(diags, d => d.Id == "ACAAPI008" && d.GetMessage().Contains("'Probe::sampled'"));
+    }
+
     private static readonly string[] SettingRows =
     [
         Row("data_enum", "Setting", ""),

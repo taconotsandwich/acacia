@@ -9,9 +9,10 @@ namespace Acacia.Analyzers
     internal static class TwinForwardingDetector
     {
         /// Returns true if a C# method overload's body only calls a same-named
-        /// overload on the same type, filling defaults or unpacking a struct
+        /// public overload on the same type, filling defaults or unpacking a struct
         /// parameter (for example `Raycast(Ray, ..)` calling
-        /// `Raycast(ray.Origin, ray.Direction, ..)`).
+        /// `Raycast(ray.Origin, ray.Direction, ..)`). One that calls a non-public
+        /// overload is the only public form of it.
         public static bool IsForwardingOverload(IMethodSymbol method, Compilation compilation)
         {
             if (method.DeclaringSyntaxReferences.Length != 1)
@@ -33,7 +34,7 @@ namespace Acacia.Analyzers
 
             SemanticModel model = compilation.GetSemanticModel(syntax.SyntaxTree);
             SymbolInfo targetInfo = model.GetSymbolInfo(invocation);
-            if (!(targetInfo.Symbol is IMethodSymbol target))
+            if (!(targetInfo.Symbol is IMethodSymbol target) || target.DeclaredAccessibility != Accessibility.Public)
             {
                 return false;
             }
