@@ -20,15 +20,45 @@ pub use trace_env::{TRACE_EPOCH_NS_ENV, TRACE_OUT_ENV, propagate_trace_env};
 
 use std::{
     fmt,
+    fs::File,
+    io::{self, Read},
+    path::Path,
     process::{Child, Command},
+    sync::RwLock,
     thread,
     time::{Duration, Instant},
 };
 
 #[cfg(unix)]
+use std::{fs::Permissions, os::unix::fs::PermissionsExt};
+
+#[cfg(unix)]
 mod unix;
 #[cfg(windows)]
 mod windows;
+
+/// Held shared while a child is forked and exec'd, and exclusively while an
+/// executable is written.
+static SPAWN_GATE: RwLock<()> = RwLock::new(());
+
+/// Writes `contents` to `path` as an executable file: creates or truncates it,
+/// marks it executable on Unix, then syncs and closes it.
+///
+/// A child holds a copy of every descriptor its parent had open when it forked,
+/// until it execs. A file this process has open for writing at that moment stays
+/// "busy" for the whole process: executing it fails with `ETXTBSY` (`Text file
+/// busy`) until that child execs. The write runs while no thread of this process
+/// starts a child through [`ProcessContainment::spawn`], so no such copy of the
+/// file exists once this returns and the file can be run at once. `contents` is
+/// read inside that pause, so it must not start a contained child.
+pub fn write_executable(path: &Path, mut contents: impl Read) -> io::Result<()> {
+    let _paused = SPAWN_GATE.write().unwrap_or_else(|poisoned| poisoned.into_inner());
+    let mut file = File::create(path)?;
+    io::copy(&mut contents, &mut file)?;
+    #[cfg(unix)]
+    file.set_permissions(Permissions::from_mode(0o755))?;
+    file.sync_all()
+}
 
 const SPAWN_ABORT_TIMEOUT: Duration = Duration::from_secs(5);
 const SPAWN_ABORT_POLL: Duration = Duration::from_millis(10);
@@ -224,9 +254,11 @@ impl ProcessContainment {
 
     pub fn spawn(command: &mut Command) -> Result<(Child, Self), ProcessSpawnError> {
         Self::prepare(command);
-        let mut child = command
-            .spawn()
-            .map_err(|error| ProcessSpawnError::new(ProcessSpawnStage::Spawn, error, true))?;
+        let spawned = {
+            let _running = SPAWN_GATE.read().unwrap_or_else(|poisoned| poisoned.into_inner());
+            command.spawn()
+        };
+        let mut child = spawned.map_err(|error| ProcessSpawnError::new(ProcessSpawnStage::Spawn, error, true))?;
         let containment = match Self::attach(&child) {
             Ok(containment) => containment,
             Err(error) => {

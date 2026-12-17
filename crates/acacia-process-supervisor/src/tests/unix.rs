@@ -115,3 +115,72 @@ fn an_unprepared_child_cannot_attach_to_its_parents_group() {
     assert_eq!(error.kind(), std::io::ErrorKind::InvalidInput);
     assert!(error.to_string().contains("prepare the command before spawning"));
 }
+
+#[test]
+fn a_written_executable_is_never_busy() {
+    let mut command = Command::new(std::env::current_exe().unwrap());
+    command.args([
+        "--exact",
+        "unix::tests::written_executable_child",
+        "--ignored",
+        "--nocapture",
+    ]);
+    let output = crate::run_captured(
+        &mut command,
+        "written executable child",
+        Some(Instant::now() + Duration::from_secs(60)),
+        &|| false,
+    )
+    .unwrap();
+    assert!(
+        output.status.success(),
+        "{}\n{}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
+}
+
+/// Runs in a process of its own: a sibling test that forks outside the gate
+/// would otherwise hold the written file open and make the run fail.
+#[test]
+#[ignore = "private subprocess entry; invoked by a_written_executable_is_never_busy"]
+fn written_executable_child() {
+    use std::sync::atomic::{AtomicBool, Ordering};
+
+    let directory = tempfile::tempdir().expect("create a scratch directory");
+    let stop = AtomicBool::new(false);
+    std::thread::scope(|scope| {
+        let spawner = scope.spawn(|| {
+            while !stop.load(Ordering::Acquire) {
+                let mut command = Command::new("/usr/bin/true");
+                let (mut child, _containment) =
+                    crate::ProcessContainment::spawn(&mut command).expect("start a bystander");
+                child.wait().expect("reap the bystander");
+            }
+        });
+        let outcome: Result<(), String> = (0..300).try_for_each(|round| {
+            let path = directory.path().join(format!("script-{round}"));
+            crate::write_executable(&path, &b"#!/bin/sh\n"[..]).expect("write the script");
+            let status = Command::new(&path)
+                .status()
+                .map_err(|error| format!("run {}: {error}", path.display()))?;
+            assert!(status.success());
+            Ok(())
+        });
+        stop.store(true, Ordering::Release);
+        spawner.join().expect("join the bystander thread");
+        outcome.expect("every written script runs");
+    });
+}
+
+#[test]
+fn write_executable_replaces_the_contents_and_marks_the_file_executable() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let directory = tempfile::tempdir().expect("create a scratch directory");
+    let path = directory.path().join("tool");
+    std::fs::write(&path, b"a much longer previous body").expect("seed the file");
+    crate::write_executable(&path, &b"short"[..]).expect("write the executable");
+    assert_eq!(std::fs::read(&path).unwrap(), b"short");
+    assert_eq!(std::fs::metadata(&path).unwrap().permissions().mode() & 0o777, 0o755);
+}

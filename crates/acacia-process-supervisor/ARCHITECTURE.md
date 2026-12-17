@@ -21,7 +21,7 @@ Package: none. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `lib.rs` | `ProcessContainment` (`spawn`, `terminate`, `is_empty`, `host_guarantee`), `ProcessSpawnError` and `ProcessSpawnStage`, `ProcessContainmentGuarantee`, `process_is_running`, `child_has_exited`, `wait_error_means_reaped`, bounded abort and reap |
+| `lib.rs` | `ProcessContainment` (`spawn`, `terminate`, `is_empty`, `host_guarantee`), `write_executable`, `ProcessSpawnError` and `ProcessSpawnStage`, `ProcessContainmentGuarantee`, `process_is_running`, `child_has_exited`, `wait_error_means_reaped`, bounded abort and reap |
 | `unix`, `windows` | The platform halves: a separate process group with group signals through `rustix`; a suspended start, a job object with kill on close, then resume through `windows-sys` |
 | `command` | `run_captured`, `check_cancellation`, `lock_file`, `lock_file_shared`, `ProcessRunError` and `ProcessRunErrorKind` |
 | `capture` | `BoundedPipeCapture`, `BoundedPipeOutput`, `PipeCaptureError`: reader threads capped at `MAX_CAPTURE_BYTES_PER_STREAM`, `display_output` previews |
@@ -68,7 +68,12 @@ abort the whole tree, reap the root and finish the readers.
    retires the channel instead of growing without bound.
 6. `process_is_running` counts a permission error as running, so a
    caller never discards a session it cannot inspect.
-7. Child processes inherit the active trace path and epoch unless the
+7. `ProcessContainment::spawn` holds a process-wide gate shared while it
+   forks and execs; `write_executable` holds it exclusively while it
+   writes, syncs and closes the file. No child that has yet to exec holds
+   the file open for writing, so running it cannot fail with `ETXTBSY`.
+   The gate is private, so no caller can deadlock it by spawning inside.
+8. Child processes inherit the active trace path and epoch unless the
    command sets them, so every process writes into one trace; the root
    owner merges the JSONL sidecar into Chrome trace JSON under a file
    lock.
