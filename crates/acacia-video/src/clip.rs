@@ -92,8 +92,10 @@ pub struct VideoClip {
     pub frame_rate: f32,
     pub duration: f64,
     /// The video codec, in the engine's vocabulary rather than a backend's.
+    #[doc(hidden)]
     pub codec: VideoCodec,
     /// The container the clip's streams are packed in.
+    #[doc(hidden)]
     pub container: VideoContainer,
     /// The compressed soundtrack's description. Samples stay in `source` and
     /// are decoded into each playback's fixed streaming voice.
@@ -126,6 +128,7 @@ impl VideoClip {
     /// Copies the borrowed payload once into owned memory. Budget its complete
     /// compressed size for the clip lifetime, plus the caller's input during
     /// loading and bounded decoder buffers. Clones share the owned allocation.
+    #[doc(hidden)]
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, AssetError> {
         if bytes.is_empty() {
             return Err(AssetError::Deserialize("video file is empty".into()));
@@ -171,10 +174,12 @@ impl VideoClip {
     ///
     /// Backend-neutral on purpose: this is what a decoder is opened over, and
     /// what lets the choice of decoder stop being baked into the asset type.
+    #[doc(hidden)]
     pub fn source(&self) -> &Arc<dyn VideoSource> {
         &self.source
     }
 
+    #[doc(hidden)]
     pub fn metadata(&self) -> VideoMetadata {
         VideoMetadata {
             frame_count: self.frame_count,
@@ -215,6 +220,7 @@ impl VideoClip {
     /// Samples are deliberately absent: playback decodes them on its worker
     /// only as the fixed mixer ring makes room. A caller asking whether sound
     /// exists or which format it has therefore pays for no PCM allocation.
+    #[doc(hidden)]
     pub fn audio(&self) -> Option<&VideoAudioMetadata> {
         self.audio.as_ref()
     }
@@ -224,6 +230,7 @@ impl VideoClip {
     /// One thread, and not on the surface budget: this decodes exactly one
     /// frame and is thrown away, so it neither needs threads nor competes for
     /// room with a clip that is playing.
+    #[doc(hidden)]
     pub fn poster_frame(&self) -> Option<VideoFrame> {
         let (mut decoder, _) = self.open_decoder(DecodeThreads::default()).ok()?;
         decoder.next_frame().ok().flatten()

@@ -274,6 +274,7 @@ impl HttpServer {
         Ok(shared.probe())
     }
 
+    #[doc(hidden)]
     pub fn copy_next_request(&self, generation: u64, request_id: u64, output: &mut [u8]) -> Result<usize, HttpError> {
         let shared = self.active_shared()?;
         if shared.generation != generation {

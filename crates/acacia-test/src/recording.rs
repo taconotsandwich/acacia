@@ -81,6 +81,7 @@ pub struct InputRecording {
 }
 
 impl InputRecording {
+    #[doc(hidden)]
     pub fn validate(&self) -> Result<(), InputRecordingError> {
         validate_clock(self.frame_delta, self.fixed_delta)?;
         if self.duration_frames == 0 {
@@ -101,6 +102,7 @@ impl InputRecording {
         Ok(())
     }
 
+    #[doc(hidden)]
     pub fn validate_clock(&self, frame_delta: f32, fixed_delta: f32) -> Result<(), InputRecordingError> {
         self.validate()?;
         validate_clock(frame_delta, fixed_delta)?;

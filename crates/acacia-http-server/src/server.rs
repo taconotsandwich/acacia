@@ -84,6 +84,7 @@ pub struct HttpStartInfo {
 pub struct HttpServerStatus {
     pub state: HttpServerState,
     pub generation: u64,
+    #[doc(hidden)]
     pub bound_addr: Option<SocketAddr>,
     pub ready: bool,
 }

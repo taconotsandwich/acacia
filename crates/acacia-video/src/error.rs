@@ -44,6 +44,7 @@ impl VideoErrorCategory {
     ///
     /// Zero is deliberately unused so a zeroed struct cannot read as a real
     /// category.
+    #[doc(hidden)]
     pub fn code(self) -> u8 {
         match self {
             Self::Source => 1,
