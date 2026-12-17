@@ -143,7 +143,6 @@
     <Compile Include="Agentic/AgenticDescriptor.cs" />
     <Compile Include="Agentic/AgenticToolEntry.cs" />
     <Compile Include="Agentic/AgenticTools.cs" />
-    <Compile Include="Agentic/AgenticTools.Invocations.cs" />
     <Compile Include="EditorPluginBootstrap.Agentic.cs" />
     <Compile Include="Assets/AssetImporterAttribute.cs" />
     <Compile Include="Assets/AssetImporter.cs" />
@@ -170,7 +169,6 @@
     <Compile Include="EditorHostDispatchSource.cs" />
     <Compile Include="CallbackEditorHostTransport.cs" />
     <Compile Include="Inspection/ComponentEditor.InspectorGui.cs" />
-    <Compile Include="Inspection/ComponentEditorRegistry.Sections.cs" />
     <Compile Include="Inspection/ComponentEditorSection.cs" />
     <Compile Include="Inspection/DrawnField.cs" />
     <Compile Include="Inspection/ComponentEditorGuiLayout.cs" />
@@ -278,12 +276,9 @@
     <Compile Include="Viewports/EditorHandles.cs" />
     <Compile Include="Inspection/InspectorGui.cs" />
     <Compile Include="Inspection/InspectorDefaultFields.cs" />
-    <Compile Include="ManagedEditorDeclarationHost.Validation.cs" />
     <Compile Include="ManagedEditorDeclarationHost.cs" />
     <Compile Include="ManagedEditorOverlayHost.cs" />
     <Compile Include="ViewportOverlayState.cs" />
-    <Compile Include="ManagedEditorWindowHost.Initialization.cs" />
-    <Compile Include="ManagedEditorWindowHost.Lifecycle.cs" />
     <Compile Include="ManagedEditorSettingsPageHost.cs" />
     <Compile Include="SettingsPageState.cs" />
     <Compile Include="ManagedEditorWindowHost.cs" />
@@ -375,8 +370,6 @@
     <Compile Include="EditorPluginBootstrap.Terrain2D.cs" AcaciaEnginePackages="acacia-terrain2d" />
     <Compile Include="Terrain2D/ShapePointValues.cs" AcaciaEnginePackages="acacia-terrain2d" />
     <Compile Include="Terrain2D/Terrain2DShapeTool.cs" AcaciaEnginePackages="acacia-terrain2d" />
-    <Compile Include="Terrain2D/Terrain2DShapeTool.Pointer.cs" AcaciaEnginePackages="acacia-terrain2d" />
-    <Compile Include="Terrain2D/Terrain2DShapeTool.Drawing.cs" AcaciaEnginePackages="acacia-terrain2d" />
     <Compile Include="Terrain2D/Terrain2DCreation.cs" AcaciaEnginePackages="acacia-terrain2d" />
     <Compile Include="Terrain2D/Terrain2DPointOverlay.cs" AcaciaEnginePackages="acacia-terrain2d" />
   </ItemGroup>
@@ -396,8 +389,6 @@
     <Compile Include="Tilemap3D/Tilemap3DCreation.cs" AcaciaEnginePackages="acacia-tilemap3d" />
     <Compile Include="Tilemap3D/Tilemap3DModelSource.cs" AcaciaEnginePackages="acacia-tilemap3d" />
     <Compile Include="Tilemap3D/Tilemap3DPaintTool.cs" AcaciaEnginePackages="acacia-tilemap3d" />
-    <Compile Include="Tilemap3D/Tilemap3DPaintTool.Drawing.cs" AcaciaEnginePackages="acacia-tilemap3d" />
-    <Compile Include="Tilemap3D/Tilemap3DPaintTool.Boxes.cs" AcaciaEnginePackages="acacia-tilemap3d" />
     <Compile Include="Tilemap3D/Tilemap3DPaletteOverlay.cs" AcaciaEnginePackages="acacia-tilemap3d" />
   </ItemGroup>
 </Project>
