@@ -6,6 +6,7 @@ use acacia_ui_style::{Stylesheet, parse_stylesheet_with_diagnostics};
 /// A parsed external stylesheet, loaded from a `.css` file referenced by a
 /// `<link rel="stylesheet" href="...">` tag.
 pub struct CascadingStyleSheets {
+    #[doc(hidden)]
     pub stylesheet: Stylesheet,
 }
 

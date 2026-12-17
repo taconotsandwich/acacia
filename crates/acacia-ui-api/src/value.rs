@@ -1,13 +1,18 @@
 //! The canonical runtime value carried by control values, bindings, semantic
 //! actions, and collection fields.
 
+#[cfg(test)]
 use acacia_core::{AssetId, Color};
 use acacia_value::{Value, ValueShape};
+#[cfg(test)]
 use glam::{Vec2, Vec3, Vec4};
+#[cfg(test)]
 use uuid::Uuid;
 
 use crate::abi::{AbiDecodeError, AbiPayload8, UIBool8};
-use crate::arena::{UISliceRef, UIStringRef, resolve_slice, resolve_str};
+#[cfg(test)]
+use crate::arena::resolve_slice;
+use crate::arena::{UISliceRef, UIStringRef, resolve_str};
 
 crate::abi_enum! {
     /// Which of the two collection key spellings is active.
@@ -83,7 +88,7 @@ impl UICollectionKey {
     }
 
     /// Project this key into `Value::Int` or `Value::String`, resolving text against `arena`.
-    pub fn to_canonical_value(&self, arena: &[u8]) -> Option<Value> {
+    pub(crate) fn to_canonical_value(self, arena: &[u8]) -> Option<Value> {
         match self.kind {
             UICollectionKeyKind::Integer => Some(Value::Int(self.integer)),
             UICollectionKeyKind::Text => resolve_str(arena, self.text).map(|text| Value::String(text.to_owned())),
@@ -155,16 +160,19 @@ impl UIValue {
     }
 
     /// A linear RGBA color.
+    #[doc(hidden)]
     pub fn color(value: [f32; 4]) -> Self {
         Self::new(UIValueData::Color(value))
     }
 
     /// An asset reference, as its canonical 16 identity bytes.
+    #[doc(hidden)]
     pub fn asset(value: [u8; 16]) -> Self {
         Self::new(UIValueData::AssetId(value))
     }
 
     /// A 2-component float vector.
+    #[doc(hidden)]
     pub fn vec2(value: [f32; 2]) -> Self {
         Self::new(UIValueData::Vec2(value))
     }
@@ -188,7 +196,8 @@ impl UIValue {
     }
 
     /// Project this wire value into the closed canonical [`Value`] representation using `arena`.
-    pub fn to_canonical_value(&self, arena: &[u8]) -> Option<Value> {
+    #[cfg(test)]
+    pub(crate) fn to_canonical_value(self, arena: &[u8]) -> Option<Value> {
         match self.data().ok()? {
             UIValueData::None => None,
             UIValueData::Boolean(flag) => Some(Value::Bool(flag.get())),

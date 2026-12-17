@@ -169,11 +169,13 @@ impl CompiledUIDocument {
     }
 
     /// The validated compiled payload, retained for cross-world presentation.
+    #[doc(hidden)]
     pub fn bytes(&self) -> &[u8] {
         &self.bytes
     }
 
     /// The document `bytes` describe, or why they describe none.
+    #[doc(hidden)]
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, CompiledUIDocumentError> {
         let (version, _) =
             typed_payload::decode_prefix::<u32>(Self::TYPE_NAME, bytes).map_err(CompiledUIDocumentError::Decode)?;
@@ -195,6 +197,7 @@ impl CompiledUIDocument {
     }
 
     /// The document's string table.
+    #[doc(hidden)]
     pub fn strings(&self) -> &CompiledStrings {
         &self.parts.strings
     }
@@ -205,16 +208,19 @@ impl CompiledUIDocument {
     }
 
     /// Every node, in document order.
+    #[doc(hidden)]
     pub fn nodes(&self) -> &[CompiledNode] {
         &self.parts.nodes
     }
 
     /// The node `id` names.
+    #[doc(hidden)]
     pub fn node(&self, id: CompiledNodeId) -> Option<&CompiledNode> {
         self.parts.nodes.get(id.value() as usize)
     }
 
     /// The document's root element.
+    #[doc(hidden)]
     pub fn root(&self) -> CompiledNodeId {
         self.parts.root
     }
@@ -225,6 +231,7 @@ impl CompiledUIDocument {
     }
 
     /// The component instance `id` names.
+    #[doc(hidden)]
     pub fn instance(&self, id: CompiledInstanceId) -> Option<&CompiledComponentInstance> {
         self.parts.instances.get(id.value() as usize)
     }
@@ -234,6 +241,7 @@ impl CompiledUIDocument {
     /// This is the identity scope a consumer addresses the node's element in:
     /// two copies of one authored element differ by the path, never by their
     /// position in a child array.
+    #[doc(hidden)]
     pub fn instance_path(&self, node: CompiledNodeId) -> Vec<CompiledInstanceId> {
         let mut path = Vec::new();
         let mut next = self.node(node).and_then(|node| node.instance);
@@ -262,27 +270,32 @@ impl CompiledUIDocument {
     }
 
     /// Every compiled style rule, in tree order.
+    #[doc(hidden)]
     pub fn rules(&self) -> &[CompiledStyleRule] {
         &self.parts.rules
     }
 
     /// Every `@keyframes` rule the document declares.
+    #[doc(hidden)]
     pub fn keyframes(&self) -> &[CompiledKeyframes] {
         &self.parts.keyframes
     }
 
     /// Every `@font-face` rule the document declares.
+    #[doc(hidden)]
     pub fn font_faces(&self) -> &[CompiledFontFace] {
         &self.parts.font_faces
     }
 
     /// Every linked stylesheet, in tree order, each with its place among the
     /// inline styles.
+    #[doc(hidden)]
     pub fn stylesheet_links(&self) -> &[CompiledStylesheetLink] {
         &self.parts.stylesheet_links
     }
 
     /// Every authored `acacia-id`.
+    #[doc(hidden)]
     pub fn local_ids(&self) -> &[CompiledLocalId] {
         &self.parts.local_ids
     }
@@ -292,6 +305,7 @@ impl CompiledUIDocument {
     /// This answers for what the document itself named. An identity written in
     /// a component body belongs to each expansion of that body, so ask
     /// [`Self::element_by_local_id_in`] for what an instance holds.
+    #[doc(hidden)]
     pub fn element_by_local_id(&self, name: &str) -> Option<CompiledNodeId> {
         self.element_by_local_id_in(None, name)
     }
@@ -301,6 +315,7 @@ impl CompiledUIDocument {
     ///
     /// The instance is half the address: one authored identity inside a
     /// component body names one element in every expansion of it.
+    #[doc(hidden)]
     pub fn element_by_local_id_in(&self, instance: Option<CompiledInstanceId>, name: &str) -> Option<CompiledNodeId> {
         self.parts
             .local_ids
@@ -313,17 +328,20 @@ impl CompiledUIDocument {
     }
 
     /// Every writable text slot.
+    #[doc(hidden)]
     pub fn text_slots(&self) -> &[CompiledTextSlot] {
         &self.parts.text_slots
     }
 
     /// The writable text slot of `element`, or `None` when its content is not
     /// a slot a consumer may replace.
+    #[doc(hidden)]
     pub fn text_slot(&self, element: CompiledNodeId) -> Option<&CompiledTextSlot> {
         self.parts.text_slots.iter().find(|slot| slot.element == element)
     }
 
     /// Every binding name the document declares.
+    #[doc(hidden)]
     pub fn binding_slots(&self) -> &[CompiledBindingSlot] {
         &self.parts.binding_slots
     }
@@ -333,16 +351,19 @@ impl CompiledUIDocument {
     /// This is how a consumer reaches a binding: it derives the identity from
     /// the name it was written against and finds the slot, so applying a value
     /// reads no authored attribute and parses no string.
+    #[doc(hidden)]
     pub fn binding_slot(&self, id: UIBindingId) -> Option<&CompiledBindingSlot> {
         self.parts.binding_slots.iter().find(|slot| slot.id == id)
     }
 
     /// The slot `binding` draws its value from.
+    #[doc(hidden)]
     pub fn binding_slot_of(&self, binding: &CompiledBinding) -> Option<&CompiledBindingSlot> {
         self.parts.binding_slots.get(binding.slot as usize)
     }
 
     /// Every compiled binding.
+    #[doc(hidden)]
     pub fn bindings(&self) -> &[CompiledBinding] {
         &self.parts.bindings
     }
@@ -351,6 +372,7 @@ impl CompiledUIDocument {
     ///
     /// A name bound by several elements is one slot: the consumer writes it
     /// once and every element that carries it is driven by that write.
+    #[doc(hidden)]
     pub fn bindings_of(&self, id: UIBindingId) -> impl Iterator<Item = &CompiledBinding> {
         let slot = self
             .parts
@@ -365,21 +387,25 @@ impl CompiledUIDocument {
     }
 
     /// Every package this document needs to mount.
+    #[doc(hidden)]
     pub fn packages(&self) -> &[CompiledPackageRequirement] {
         &self.parts.packages
     }
 
     /// Every element an engine package owns.
+    #[doc(hidden)]
     pub fn package_elements(&self) -> &[CompiledPackageElement] {
         &self.parts.package_elements
     }
 
     /// Every item template the document declares, in authored order.
+    #[doc(hidden)]
     pub fn item_templates(&self) -> &[CompiledItemTemplate] {
         &self.parts.item_templates
     }
 
     /// Every binding inside an item template.
+    #[doc(hidden)]
     pub fn item_bindings(&self) -> &[CompiledItemBinding] {
         &self.parts.item_bindings
     }
@@ -389,16 +415,19 @@ impl CompiledUIDocument {
         &self.parts.tables
     }
 
+    #[doc(hidden)]
     pub fn collection_views(&self) -> &[CompiledCollectionView] {
         &self.parts.collection_views
     }
 
     /// Every record field the document's templates read.
+    #[doc(hidden)]
     pub fn collection_fields(&self) -> &[CompiledCollectionField] {
         &self.parts.collection_fields
     }
 
     /// The authoring manifest this document was compiled against.
+    #[doc(hidden)]
     pub fn manifest_digest(&self) -> UIAuthoringDigest {
         self.parts.manifest_digest
     }

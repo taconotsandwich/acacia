@@ -67,15 +67,24 @@ pub struct UISavedScreenFocus {
 #[derive(Clone, Debug)]
 pub struct UIScreenEntry {
     pub id: u64,
+    #[doc(hidden)]
     pub window: WindowId,
     pub canvas: Entity,
+    #[doc(hidden)]
     pub modal: bool,
+    #[doc(hidden)]
     pub cancel_pops: bool,
+    #[doc(hidden)]
     pub context_map: Option<String>,
+    #[doc(hidden)]
     pub priority: i32,
+    #[doc(hidden)]
     pub name: String,
+    #[doc(hidden)]
     pub manage_visibility: bool,
+    #[doc(hidden)]
     pub restore_on_pop: Option<UISavedScreenFocus>,
+    #[doc(hidden)]
     pub needs_initial_focus: bool,
 }
 
@@ -96,10 +105,12 @@ pub struct UIKeyboardInsets(pub HashMap<WindowId, f32>);
 impl Resource for UIKeyboardInsets {}
 
 impl UIScreenStack {
+    #[doc(hidden)]
     pub fn new() -> Self {
         Self::default()
     }
 
+    #[doc(hidden)]
     pub fn stack(&self, window: WindowId) -> &[UIScreenEntry] {
         self.stacks.get(&window).map(Vec::as_slice).unwrap_or(&[])
     }
@@ -112,15 +123,18 @@ impl UIScreenStack {
         self.stack(window).len()
     }
 
+    #[doc(hidden)]
     pub fn has_modal(&self, window: WindowId) -> bool {
         self.stack(window).iter().any(|entry| entry.modal)
     }
 
+    #[doc(hidden)]
     pub fn find_by_id(&self, id: u64) -> Option<&UIScreenEntry> {
         self.stacks.values().flatten().find(|entry| entry.id == id)
     }
 
     /// Context claims ordered bottom-to-top for publishing to `acacia-input`.
+    #[doc(hidden)]
     pub fn claims_for_window(&self, window: WindowId) -> Vec<UIScreenContextClaim> {
         self.stack(window)
             .iter()
@@ -135,7 +149,7 @@ impl UIScreenStack {
     }
 
     /// Whether `canvas` sits beneath a higher `modal` screen on `window`.
-    pub fn is_canvas_covered(&self, window: WindowId, canvas: Entity, store: &UIDocumentStore) -> bool {
+    pub(crate) fn is_canvas_covered(&self, window: WindowId, canvas: Entity, store: &UIDocumentStore) -> bool {
         let stack = self.stack(window);
         let Some(modal_idx) = stack.iter().rposition(|entry| entry.modal) else {
             return false;
@@ -195,6 +209,7 @@ impl UIScreenStack {
     }
 
     /// Pop the topmost screen on `window` only if `cancel_pops` is enabled on it.
+    #[doc(hidden)]
     pub fn pop_if_cancel_allowed(world: &mut World, window: WindowId) -> Option<UIScreenEntry> {
         let allowed = world
             .get_resource::<UIScreenStack>()
@@ -203,6 +218,7 @@ impl UIScreenStack {
     }
 
     /// Seat initial focus on any pushed screens that were waiting to mount/lay out.
+    #[doc(hidden)]
     pub fn seat_pending_initial_focus(world: &mut World) {
         let pending: Vec<(WindowId, u64, Entity, bool)> = {
             let Some(stack) = world.get_resource::<UIScreenStack>() else {

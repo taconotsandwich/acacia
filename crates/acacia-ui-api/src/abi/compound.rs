@@ -139,6 +139,7 @@ macro_rules! abi_union {
 
         impl $name {
             /// Byte length of the payload block.
+            #[doc(hidden)]
             pub const PAYLOAD_LEN: usize = ::core::mem::size_of::<$storage>();
 
             /// Encode one payload into the wire record.
@@ -162,11 +163,13 @@ macro_rules! abi_union {
             }
 
             /// Raw payload bytes, including the zeroed tail.
+            #[doc(hidden)]
             pub fn payload_bytes(&self) -> &[u8] {
                 $crate::abi::AbiPayloadBytes::bytes(&self.payload)
             }
 
             /// Payload byte length the active discriminant actually uses.
+            #[doc(hidden)]
             pub const fn active_payload_len(&self) -> usize {
                 match self.kind {
                     $( $kind::$variant => $crate::abi_variant_size!($( $payload )?) as usize, )+

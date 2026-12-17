@@ -59,7 +59,7 @@ impl From<String> for UICollectionKey {
 
 impl UICollectionKey {
     /// Encodes this key into `writer`.
-    pub fn write(&self, writer: &mut UIMessageWriter) -> Result<WireCollectionKey, AbiDecodeError> {
+    pub(crate) fn write(&self, writer: &mut UIMessageWriter) -> Result<WireCollectionKey, AbiDecodeError> {
         Ok(match self {
             Self::Integer(value) => WireCollectionKey::integer(*value),
             Self::Text(value) => WireCollectionKey::text(push_str(writer, value)?),
@@ -67,7 +67,7 @@ impl UICollectionKey {
     }
 
     /// Encodes an optional collection key into `writer`.
-    pub fn write_option(
+    pub(crate) fn write_option(
         key: Option<&Self>,
         writer: &mut UIMessageWriter,
     ) -> Result<UIOptionCollectionKey, AbiDecodeError> {
@@ -124,6 +124,7 @@ impl From<String> for UIValue {
 
 impl UIValue {
     /// Encodes this value into `writer`.
+    #[doc(hidden)]
     pub fn write(&self, writer: &mut UIMessageWriter) -> Result<WireValue, UIPresentationEncodeError> {
         Ok(match self {
             Self::None => WireValue::none(),
@@ -163,6 +164,7 @@ impl UIBindingWrite {
     }
 
     /// Encodes this binding write into `writer`.
+    #[doc(hidden)]
     pub fn write(&self, writer: &mut UIMessageWriter) -> Result<UIBindingUpdate, UIPresentationEncodeError> {
         Ok(UIBindingUpdate {
             binding: self.binding,
@@ -208,6 +210,7 @@ impl UICollectionRecord {
     }
 
     /// Encodes this record into `writer`.
+    #[doc(hidden)]
     pub fn write(&self, writer: &mut UIMessageWriter) -> Result<WireCollectionRecord, UIPresentationEncodeError> {
         Ok(WireCollectionRecord {
             key: self.key.write(writer)?,
@@ -239,6 +242,7 @@ pub enum UICollectionChange {
 
 impl UICollectionChange {
     /// Encodes this change into `writer`.
+    #[doc(hidden)]
     pub fn write(&self, writer: &mut UIMessageWriter) -> Result<WireCollectionChange, UIPresentationEncodeError> {
         Ok(WireCollectionChange::new(match self {
             Self::Insert { record, after } => UICollectionChangeData::Insert(UICollectionInsert {
