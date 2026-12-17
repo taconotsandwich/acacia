@@ -56,11 +56,9 @@ impl LineScene {
         }
         let trails = (lines..lines + trails)
             .map(|index| {
-                let mut trail = TrailRenderer {
-                    start_width: 0.05,
-                    end_width: 0.0,
-                    ..Default::default()
-                };
+                let mut trail = TrailRenderer::default();
+                trail.start_width = 0.05;
+                trail.end_width = 0.0;
                 let start = wave(index, 0);
                 for point in 0..POINTS {
                     trail.record_position(start + TRAIL_STEP * point as f32, point as f32 * FRAME_SECONDS);
