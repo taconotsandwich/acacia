@@ -163,6 +163,7 @@ impl Default for TextRenderer {
 }
 
 impl TextRenderer {
+    #[doc(hidden)]
     pub fn validate(&self) -> Result<(), &'static str> {
         if !self.font_size.is_finite() || self.font_size <= 0.0 {
             return Err("FontSize must be finite and greater than zero");

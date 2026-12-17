@@ -61,6 +61,7 @@ crate::abi_record! {
         /// How this action reached its source during dispatch.
         pub dispatch_phase: UIDispatchPhase,
         /// Must be zero.
+        #[doc(hidden)]
         pub reserved: UIReserved32,
     }
     validate(this) {

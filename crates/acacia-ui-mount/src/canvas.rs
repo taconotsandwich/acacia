@@ -267,7 +267,7 @@ pub struct UICanvas {
 impl UICanvas {
     /// Default clock domain for a canvas render mode (`"real"` in screen
     /// space, `"game"` in world space).
-    pub const fn default_clock_for_mode(mode: RenderMode) -> ClockId {
+    pub(crate) const fn default_clock_for_mode(mode: RenderMode) -> ClockId {
         match mode {
             RenderMode::ScreenSpaceOverlay | RenderMode::ScreenSpaceCamera => ClockId::REAL,
             RenderMode::WorldSpace => ClockId::GAME,

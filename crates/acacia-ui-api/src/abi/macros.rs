@@ -94,10 +94,12 @@ macro_rules! abi_enum {
             /// Every variant, in schema order.
             pub const ALL: &'static [Self] = &[ $( Self::$variant, )+ ];
 
+            #[doc(hidden)]
             pub const fn to_u32(self) -> u32 {
                 self as u32
             }
 
+            #[doc(hidden)]
             pub const fn from_u32(value: u32) -> ::core::option::Option<Self> {
                 match value {
                     $( $value => ::core::option::Option::Some(Self::$variant), )+
