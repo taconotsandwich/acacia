@@ -319,7 +319,7 @@ impl ProjectPlayImage {
         let expected = plugins
             .iter()
             .filter(|plugin| plugin.links_script_api)
-            .map(|plugin| plugin.crate_dir.clone())
+            .map(|plugin| plugin.declared.crate_dir.clone())
             .collect::<Vec<_>>();
         let owned = image_root(&project_root).join("images").canonicalize()?;
         image.executable = image.executable.canonicalize()?;
@@ -452,7 +452,7 @@ impl ProjectImageBuild {
             release,
             server,
             inputs,
-            script_crates: plugins.iter().map(|plugin| plugin.crate_dir.clone()).collect(),
+            script_crates: plugins.iter().map(|plugin| plugin.declared.crate_dir.clone()).collect(),
         })
     }
 

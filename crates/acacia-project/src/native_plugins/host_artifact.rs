@@ -15,8 +15,8 @@ use acacia_file_lock::FileLock;
 use crate::manifest::ProjectManifest;
 
 use super::{
-    HostPluginArtifact, HostPluginRole, NativePluginError, PrebuiltNativePlugin, ResolvedNativePlugin, TARGET_TRIPLE,
-    open_build_lock, prebuilt_native_plugins, resolve_native_plugins_at, resolve_project_dir, rustc_host_target,
+    DeclaredNativePlugin, HostPluginArtifact, HostPluginRole, NativePluginError, PrebuiltNativePlugin, TARGET_TRIPLE,
+    declared_native_plugins, open_build_lock, prebuilt_native_plugins, resolve_project_dir, rustc_host_target,
     validate_host_target,
 };
 
@@ -29,7 +29,7 @@ pub fn prepare_host_importer_artifacts(
 ) -> Result<Vec<HostPluginArtifact>, NativePluginError> {
     acacia_process_supervisor::check_cancellation("prepare native importers", deadline, should_cancel)?;
     let project_dir = resolve_project_dir(project_dir)?;
-    let importer_plugins = resolve_native_plugins_at(&project_dir, manifest, |dependency| dependency.importers)?;
+    let importer_plugins = declared_native_plugins(&project_dir, manifest, |dependency| dependency.importers)?;
     let prebuilt = prebuilt_native_plugins(&project_dir, manifest, TARGET_TRIPLE, |dependency| dependency.importers)?;
     let mut artifacts = Vec::with_capacity(importer_plugins.len() + prebuilt.len());
     if !importer_plugins.is_empty() {
@@ -121,7 +121,7 @@ fn lock_plugin_cache(
 /// worker and the editor load is compiled once.
 pub(super) fn build_host_artifact(
     project_dir: &Path,
-    plugin: ResolvedNativePlugin,
+    plugin: DeclaredNativePlugin,
     host_target: &str,
     role: HostPluginRole,
     dependencies: fn(&Path) -> Result<(), ImporterDependencyError>,
@@ -238,7 +238,7 @@ fn host_artifact_digest(plugin: &str, path: &Path) -> Result<Sha256Digest, Nativ
 
 pub(super) fn importer_command(
     project_dir: &Path,
-    plugin: &ResolvedNativePlugin,
+    plugin: &DeclaredNativePlugin,
     host_target: &str,
     target_dir: &Path,
     role: HostPluginRole,

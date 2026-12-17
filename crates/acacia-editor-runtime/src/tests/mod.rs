@@ -191,23 +191,30 @@ fn stage_fixture_manifest(name: &str, staged_dir: &Path) {
 
 /// Build the sibling `acacia-dylib` cdylib fixture `<name>` and stage a
 /// crate-shaped directory a project manifest can point `[native_plugins]` at.
+/// Returns that directory and the built library, which `stage_fixture_dylib`
+/// places once the manifest declares the plugin.
 ///
 /// Only a build that can load a plugin has any use for one.
 #[cfg(feature = "native-play")]
-fn build_dylib_fixture(project: &Path, name: &str) -> std::path::PathBuf {
+fn build_dylib_fixture(project: &Path, name: &str) -> (std::path::PathBuf, std::path::PathBuf) {
     let shared_target = build_fixture(name);
     acacia_project::cargo_workspace::write_default(project, &[&format!("plugins/{name}")]).unwrap();
     let staged_dir = project.join("plugins").join(name);
-    let staged_dylib = acacia_dylib::dylib_output_path(&staged_dir, name, "debug");
-    std::fs::create_dir_all(staged_dylib.parent().expect("staged dylib has a parent"))
-        .expect("create staged fixture target");
     stage_fixture_manifest(name, &staged_dir);
-    std::fs::copy(
-        shared_target.join("debug").join(acacia_dylib::dylib_filename(name)),
-        &staged_dylib,
-    )
-    .expect("stage fixture dylib");
-    staged_dir
+    let built = shared_target.join("debug").join(acacia_dylib::dylib_filename(name));
+    (staged_dir, built)
+}
+
+/// Copy a built fixture dylib to where Cargo would have built the declared
+/// plugin. The project manifest must already declare the plugin.
+#[cfg(feature = "native-play")]
+fn stage_fixture_dylib(project: &Path, built: &Path) {
+    let manifest = acacia_project::manifest::ProjectManifest::load(project).expect("load project manifest");
+    let plugins =
+        acacia_project::native_plugins::resolve_native_plugins(project, &manifest, None, &|| false).expect("resolve");
+    let staged = plugins[0].dylib_path();
+    std::fs::create_dir_all(staged.parent().expect("staged dylib has a parent")).expect("create staged fixture target");
+    std::fs::copy(built, &staged).expect("stage fixture dylib");
 }
 
 fn write_unbuilt_script_plugin(project: &Path) -> std::path::PathBuf {

@@ -1,6 +1,5 @@
 use super::*;
 
-mod artifacts;
 #[cfg(unix)]
 mod cancellation;
 mod paths;

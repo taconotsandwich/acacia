@@ -21,8 +21,7 @@ fn script_manifest_lands_under_the_plugin_target_directory() {
 }
 
 /// The profile is the artifact layout directory the caller already resolved, not
-/// a cargo profile name to be mapped: `dylib_output_path` folds every unknown
-/// profile onto `debug`, and this path deliberately does not.
+/// a cargo profile name to be mapped.
 #[test]
 fn script_manifest_takes_the_profile_directory_verbatim() {
     assert_eq!(

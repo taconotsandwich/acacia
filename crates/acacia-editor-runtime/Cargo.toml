@@ -38,7 +38,6 @@ acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
 acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
 acacia-console = { path = "../acacia-console" }
 acacia-core = { path = "../acacia-core" }
-acacia-dylib = { path = "../acacia-dylib", default-features = false, features = ["std"] }
 acacia-ecs = { path = "../acacia-ecs" }
 acacia-editor-play = { path = "../acacia-editor-play" }
 acacia-inspection = { path = "../acacia-inspection", features = ["profiler-gpu"] }
@@ -83,6 +82,7 @@ tracing.workspace = true
 uuid = { workspace = true }
 
 [dev-dependencies]
+acacia-dylib = { path = "../acacia-dylib", default-features = false, features = ["std"] }
 acacia-script-manifest = { path = "../acacia-script-manifest", default-features = false }
 acacia-script-time = { path = "../acacia-script-time", features = ["host-time"] }
 acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["std", "plugin"] }

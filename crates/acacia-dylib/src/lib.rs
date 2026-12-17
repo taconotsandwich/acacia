@@ -261,13 +261,6 @@ pub fn dylib_filename(crate_name: &str) -> String {
     }
 }
 
-/// Derive the full path to a plugin's compiled dylib.
-#[cfg(feature = "std")]
-pub fn dylib_output_path(crate_dir: &std::path::Path, crate_name: &str, profile: &str) -> std::path::PathBuf {
-    let dir = if profile == "release" { "release" } else { "debug" };
-    crate_dir.join("target").join(dir).join(dylib_filename(crate_name))
-}
-
 /// The directory under a plugin's target directory that holds the generated
 /// script-manifest inspection crate for one target triple and profile, and the
 /// document that crate's image emits.

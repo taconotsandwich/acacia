@@ -84,11 +84,11 @@ fn resolves_plugins_in_manifest_key_order() {
 
     let resolved = resolve_native_plugins(project.path(), &manifest, None, &|| false).unwrap();
 
-    assert_eq!(resolved[0].key, "alpha");
-    assert_eq!(resolved[0].package_name, "alpha-plugin");
-    assert_eq!(resolved[0].library_name, "alpha_plugin");
-    assert!(resolved[0].crate_dir.is_absolute());
-    assert_eq!(resolved[1].key, "zeta");
+    assert_eq!(resolved[0].declared.key, "alpha");
+    assert_eq!(resolved[0].declared.package_name, "alpha-plugin");
+    assert_eq!(resolved[0].declared.library_name, "alpha_plugin");
+    assert!(resolved[0].declared.crate_dir.is_absolute());
+    assert_eq!(resolved[1].declared.key, "zeta");
 }
 
 #[test]
@@ -239,9 +239,9 @@ fn relative_project_path_and_explicit_library_name_resolve_the_host_artifact() {
     );
 
     let resolved = resolve_native_plugins(relative_project, &manifest, None, &|| false).unwrap();
-    assert_eq!(resolved[0].package_name, "sample-package");
-    assert_eq!(resolved[0].library_name, "custom_importer");
-    assert!(resolved[0].crate_dir.is_absolute());
+    assert_eq!(resolved[0].declared.package_name, "sample-package");
+    assert_eq!(resolved[0].declared.library_name, "custom_importer");
+    assert!(resolved[0].declared.crate_dir.is_absolute());
 
     let artifacts =
         prepare_host_importer_artifacts(relative_project, &manifest, HostPluginRole::Client, None, &|| false).unwrap();
@@ -279,14 +279,8 @@ fn runtime_plugin_build_writes_the_dylib_play_mode_loads() {
     let artifacts = build_runtime_plugins(project.path(), &manifest, &|| false).unwrap();
 
     assert_eq!(artifacts.len(), 1);
-    assert_eq!(
-        artifacts[0],
-        acacia_dylib::dylib_output_path(
-            &std::fs::canonicalize(project.path().join("plugins/sample")).unwrap(),
-            "sample_runtime",
-            "debug",
-        )
-    );
+    let plugins = resolve_native_plugins(project.path(), &manifest, None, &|| false).unwrap();
+    assert_eq!(artifacts[0], plugins[0].dylib_path());
     assert!(artifacts[0].is_file());
 }
 

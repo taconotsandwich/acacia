@@ -1,15 +1,10 @@
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use acacia_app::App;
 use acacia_editor_play::PlayError;
 use acacia_project::native_plugins::{PrebuiltNativePlugin, ResolvedNativePlugin};
 use acacia_runtime::NativeScriptHost;
 use acacia_script_host::{registry::NativeDataRegistry, registry::NativeScriptRegistry};
-
-/// The dev dylib a resolved plugin's compiled artifact lives at.
-pub(super) fn dylib_path(plugin: &ResolvedNativePlugin) -> PathBuf {
-    acacia_dylib::dylib_output_path(&plugin.crate_dir, &plugin.library_name, "debug")
-}
 
 /// Load native extensions, then register the Rust scripts linked into this image.
 /// A crate with the script API is linked into this image, so its C exports are too.
@@ -22,7 +17,7 @@ pub(super) fn load_and_wire(
     let linked = plugins
         .iter()
         .filter(|plugin| plugin.links_script_api)
-        .map(|plugin| plugin.key.as_str())
+        .map(|plugin| plugin.declared.key.as_str())
         .collect::<Vec<_>>();
     if !linked.is_empty() {
         app.load_linked_native_plugins(linked)
@@ -35,18 +30,18 @@ pub(super) fn load_and_wire(
         // The refusal names the package (what the user typed into Cargo.toml),
         // but the artifact on disk is named after the crate's `[lib].name` -
         // which only defaults to the dash-replaced package name.
-        let name = &plugin.package_name;
-        let dylib = dylib_path(plugin);
+        let name = &plugin.declared.package_name;
+        let dylib = plugin.dylib_path();
         if !dylib.exists() {
             // Typed, not phrased: the editor shell answers this one refusal by
             // offering to build the plugin, and it matches the variant.
             return Err(PlayError::NativePluginNotBuilt {
                 plugin: name.clone(),
                 dylib,
-                crate_dir: plugin.crate_dir.clone(),
+                crate_dir: plugin.declared.crate_dir.clone(),
             });
         }
-        app.load_dylib_plugin(&plugin.key, &dylib).map_err(|error| {
+        app.load_dylib_plugin(&plugin.declared.key, &dylib).map_err(|error| {
             PlayError::backend(format!("load native plugin '{name}' from {}: {error}", dylib.display()))
         })?;
     }

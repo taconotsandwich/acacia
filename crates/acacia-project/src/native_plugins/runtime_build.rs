@@ -38,38 +38,40 @@ pub fn build_runtime_plugins(
             continue;
         }
         if should_cancel() {
-            return Err(NativePluginError::BuildCancelled { plugin: plugin.key });
+            return Err(NativePluginError::BuildCancelled {
+                plugin: plugin.declared.key.clone(),
+            });
         }
         let plugin_cache_dir = acacia_paths::project_cache_dir(&project_dir)
             .join("native-plugins")
-            .join(&plugin.key);
+            .join(&plugin.declared.key);
         std::fs::create_dir_all(&plugin_cache_dir).map_err(|source| NativePluginError::PrepareBuildDirectory {
-            plugin: plugin.key.clone(),
+            plugin: plugin.declared.key.clone(),
             path: plugin_cache_dir.clone(),
             source,
         })?;
         let build_lock_path = plugin_cache_dir.join("build.lock");
         let _build_lock = acacia_process_supervisor::lock_file(
-            open_build_lock(&plugin.key, &build_lock_path)?,
-            &format!("lock native plugin {}", plugin.key),
+            open_build_lock(&plugin.declared.key, &build_lock_path)?,
+            &format!("lock native plugin {}", plugin.declared.key),
             None,
             should_cancel,
         )
-        .map_err(|error| process_failure(&plugin.key, error))?;
+        .map_err(|error| process_failure(&plugin.declared.key, error))?;
 
         let command = plugin_command(&project_dir, &plugin)?;
-        let output = run_cancellable_cargo_build(&plugin.key, command, should_cancel)?;
+        let output = run_cancellable_cargo_build(&plugin.declared.key, command, should_cancel)?;
         if !output.status.success() {
             return Err(NativePluginError::BuildFailed {
-                plugin: plugin.key,
+                plugin: plugin.declared.key.clone(),
                 message: build_failure_message(&output),
             });
         }
 
-        let artifact = acacia_dylib::dylib_output_path(&plugin.crate_dir, &plugin.library_name, "debug");
+        let artifact = plugin.dylib_path();
         if !artifact.is_file() {
             return Err(NativePluginError::MissingArtifact {
-                plugin: plugin.key,
+                plugin: plugin.declared.key.clone(),
                 path: artifact,
             });
         }
@@ -179,23 +181,20 @@ fn play_image_failure(error: super::play_image::PlayImageBuildError) -> NativePl
 fn plugin_command(project_dir: &Path, plugin: &super::ResolvedNativePlugin) -> Result<Command, NativePluginError> {
     let cargo = std::env::var_os("CARGO").unwrap_or_else(|| OsString::from("cargo"));
     let mut command = Command::new(cargo);
-    // The target directory is pinned rather than left to cargo's default:
-    // an inherited `CARGO_TARGET_DIR`, or a `build.target-dir` in a cargo
-    // config above the crate, would otherwise divert the library away from
-    // the one path the play backend looks in, and play would keep reporting
-    // an unbuilt plugin after a successful build. An inherited
-    // `CARGO_BUILD_TARGET` diverts it exactly the same way - it moves the
-    // output under a target triple - so the host build documented above is
+    // The target directory is the one `ResolvedNativePlugin::dylib_path`
+    // reads, so it is pinned to the resolved directory. An inherited
+    // `CARGO_BUILD_TARGET` diverts the library exactly the other way - it moves
+    // the output under a target triple - so the host build documented above is
     // restored by clearing it rather than by passing `--target`.
     command
         .arg("build")
         .arg("--target-dir")
-        .arg(plugin.crate_dir.join("target"))
+        .arg(&plugin.target_directory)
         .env_remove("CARGO_BUILD_TARGET")
-        .current_dir(&plugin.crate_dir);
+        .current_dir(&plugin.declared.crate_dir);
     // Play mode runs the client half of a project, so the plugin must be
     // compiled without the server role's environment and features.
-    plugin.configure_build(&mut command, false);
+    plugin.declared.configure_build(&mut command, false);
     acacia_engine_identity::toolchain::configure(&mut command, &project_dir.join("engine"))
         .map_err(NativePluginError::Toolchain)?;
     Ok(command)

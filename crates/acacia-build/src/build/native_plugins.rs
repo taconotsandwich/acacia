@@ -145,11 +145,11 @@ pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), Bu
     }
 
     for (plugin, links_script_api) in plugins {
-        let key = &plugin.key;
-        let crate_dir = &plugin.crate_dir;
-        let parsed = &plugin.cargo_manifest;
-        let package_name = plugin.package_name.as_str();
-        let library_name = plugin.library_name.as_str();
+        let key = &plugin.declared.key;
+        let crate_dir = &plugin.declared.crate_dir;
+        let parsed = &plugin.declared.cargo_manifest;
+        let package_name = plugin.declared.package_name.as_str();
+        let library_name = plugin.declared.library_name.as_str();
 
         if embedded {
             let plugin_crate_dir = std::fs::canonicalize(crate_dir).unwrap_or_else(|_| crate_dir.clone());
@@ -158,8 +158,8 @@ pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), Bu
                 package_name: package_name.to_string(),
                 crate_dir: plugin_crate_dir,
                 server_feature: super::embedded_host::plugin_declares_server_feature(parsed),
-                tests_feature: plugin.declares_test_feature(),
-                features: plugin.features.clone(),
+                tests_feature: plugin.declared.declares_test_feature(),
+                features: plugin.declared.features.clone(),
             };
             embedded_names.push(key.clone());
             eprintln!("  selected native plugin '{key}' for the embedded host cargo graph");
@@ -171,7 +171,7 @@ pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), Bu
             continue;
         }
 
-        if !plugin.declares_cdylib() {
+        if !plugin.declared.declares_cdylib() {
             return Err(crate::error::HostBuildError::NativePluginMissingCdylib {
                 key: key.clone(),
                 manifest: crate_dir.join("Cargo.toml"),
@@ -179,8 +179,7 @@ pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), Bu
             .into());
         }
 
-        let target_directory =
-            super::cargo_graph::plugin_target_directory(ctx, &plugin, &target_triple, ctx.is_server())?;
+        let target_directory = super::cargo_graph::cargo_path(&plugin.target_directory)?;
         let artifact_lock = acquire_native_plugin_build_lock(
             target_directory.as_std_path(),
             &target_triple,
@@ -204,7 +203,7 @@ pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), Bu
         }
 
         let src = native_plugin_dylib_output_path(
-            &target_directory,
+            target_directory,
             library_name,
             ctx.target,
             &target_triple,
@@ -518,9 +517,9 @@ fn plugin_command(
         .arg("build")
         .arg("--target")
         .arg(target_triple)
-        .current_dir(&plugin.crate_dir);
+        .current_dir(&plugin.declared.crate_dir);
     super::cargo_jobs::apply_cargo_build_settings(&mut command);
-    plugin.configure_build(&mut command, ctx.is_server());
+    plugin.declared.configure_build(&mut command, ctx.is_server());
     configure_runtime_build_env(ctx.target, target_triple, &mut command)?;
     acacia_engine_identity::toolchain::configure(&mut command, engine_root)?;
     Ok(command)

@@ -6,62 +6,12 @@ use std::{
 
 use acacia_core::ShaderBackend;
 use acacia_project::manifest::{BuildHostKind, ProjectKind};
-use camino::{Utf8Path, Utf8PathBuf};
+use camino::Utf8Path;
 use cargo_metadata::{Metadata, PackageId, Resolve};
 
 use crate::platform::{BuildProfile, TargetPlatform};
 
 use super::{BuildContext, BuildError, runtime::DylibPluginMode};
-
-pub(super) fn plugin_target_directory(
-    ctx: &BuildContext,
-    plugin: &acacia_project::native_plugins::ResolvedNativePlugin,
-    target_triple: &str,
-    server: bool,
-) -> Result<Utf8PathBuf, BuildError> {
-    let crate_dir = cargo_path(&plugin.crate_dir)?;
-    let mut command = plugin_metadata_command(
-        &super::workspace_root(),
-        crate_dir,
-        &plugin.cargo_manifest,
-        &plugin.features,
-        target_triple,
-        server,
-    )?;
-    plugin_target_directory_from_command(ctx, crate_dir, &plugin.package_name, &mut command)
-}
-
-fn plugin_metadata_command(
-    engine_root: &Path,
-    crate_dir: &Utf8Path,
-    cargo_manifest: &toml::Value,
-    features: &acacia_project::native_plugin_features::NativePluginFeatures,
-    target_triple: &str,
-    server: bool,
-) -> Result<Command, BuildError> {
-    let manifest_path = crate_dir.join("Cargo.toml");
-    let mut command = cargo_metadata_command(engine_root, &manifest_path, target_triple)?;
-    command.current_dir(crate_dir);
-    acacia_project::native_plugins::configure_native_plugin_build(&mut command, cargo_manifest, features, server);
-    Ok(command)
-}
-
-fn plugin_target_directory_from_command(
-    ctx: &BuildContext,
-    crate_dir: &Utf8Path,
-    package_name: &str,
-    command: &mut Command,
-) -> Result<Utf8PathBuf, BuildError> {
-    let manifest_path = crate_dir.join("Cargo.toml");
-    let metadata = run_cargo_metadata(
-        ctx,
-        command,
-        &format!("native plugin '{package_name}' dependency graph"),
-    )
-    .map_err(|error| super::native_plugins::explain_engine_checkout(crate_dir.as_std_path(), error))?;
-    package_id(&metadata, &manifest_path, package_name)?;
-    Ok(metadata.target_directory)
-}
 
 /// What a generated host graph may link, decided by the build it serves.
 #[derive(Clone, Copy, Debug)]
@@ -99,7 +49,7 @@ pub(super) fn validate_generated_host_graph(ctx: &BuildContext, host_manifest_pa
 
 const HOST_GRAPH: &str = "generated host graph";
 
-fn cargo_path(path: &Path) -> Result<&Utf8Path, BuildError> {
+pub(super) fn cargo_path(path: &Path) -> Result<&Utf8Path, BuildError> {
     Utf8Path::from_path(path).ok_or_else(|| {
         crate::error::HostBuildError::NonUtf8CargoPath {
             path: path.to_path_buf(),

@@ -361,7 +361,7 @@ impl RuntimePlayBackend {
              links them itself",
             plugins
                 .iter()
-                .map(|plugin| plugin.package_name.as_str())
+                .map(|plugin| plugin.declared.package_name.as_str())
                 .chain(prebuilt.iter().map(|plugin| plugin.key.as_str()))
                 .collect::<Vec<_>>()
                 .join(", ")
@@ -379,7 +379,7 @@ impl RuntimePlayBackend {
             native_play::write_manifest(app, &scripts_dir).map_err(PlayError::backend)?;
             Ok(plugins
                 .into_iter()
-                .map(|plugin| plugin.package_name)
+                .map(|plugin| plugin.declared.package_name.clone())
                 .chain(prebuilt.into_iter().map(|plugin| plugin.key))
                 .collect())
         }

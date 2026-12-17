@@ -144,6 +144,7 @@ pub(super) fn script_dependencies(
     let mut dependencies = toml::Table::new();
     for (index, plugin) in plugins.iter().enumerate() {
         let linkable = plugin
+            .declared
             .cargo_manifest
             .get("lib")
             .and_then(|lib| lib.get("crate-type"))
@@ -154,24 +155,29 @@ pub(super) fn script_dependencies(
             });
         if !linkable {
             return Err(super::play_image::PlayImageBuildError::PluginNotLinkable {
-                plugin: plugin.key.clone(),
+                plugin: plugin.declared.key.clone(),
             });
         }
         let alias = format!("project_script_{index}");
         let mut dependency = toml::Table::from_iter([
-            ("path".into(), plugin.crate_dir.display().to_string().into()),
-            ("package".into(), plugin.package_name.clone().into()),
+            ("path".into(), plugin.declared.crate_dir.display().to_string().into()),
+            ("package".into(), plugin.declared.package_name.clone().into()),
         ]);
         let server_feature = server
             && plugin
+                .declared
                 .cargo_manifest
                 .get("features")
                 .and_then(|features| features.get("server"))
                 .is_some();
         dependency.extend(
             plugin
+                .declared
                 .features
-                .selected(server_feature, tests.is_enabled() && plugin.declares_test_feature())
+                .selected(
+                    server_feature,
+                    tests.is_enabled() && plugin.declared.declares_test_feature(),
+                )
                 .dependency_fields(),
         );
         dependencies.insert(alias.clone(), toml::Value::Table(dependency));

@@ -50,20 +50,6 @@ fn cargo_paths_keep_native_backslashes_and_symlink_identity() {
         package_id(&metadata, &alias.join("Cargo.toml"), "fixture").unwrap(),
         metadata.packages[0].id
     );
-    let command = plugin_metadata_command(
-        &super::super::super::workspace_root(),
-        &crate_dir,
-        &toml::Value::Table(Default::default()),
-        &Default::default(),
-        "aarch64-apple-darwin",
-        false,
-    )
-    .unwrap();
-    assert_eq!(command.get_current_dir(), Some(crate_dir.as_std_path()));
-    let args = command.get_args().collect::<Vec<_>>();
-    assert!(args.windows(2).any(|pair| {
-        pair[0] == "--manifest-path" && pair[1] == crate_dir.join("Cargo.toml").as_std_path().as_os_str()
-    }));
 }
 
 #[cfg(unix)]

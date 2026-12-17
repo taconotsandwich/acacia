@@ -144,6 +144,25 @@ version = "0.1.0"
 }
 
 #[test]
+fn the_native_plugin_build_lock_is_kept_in_the_target_directory_per_triple_and_profile() {
+    let directory = tempfile::tempdir().unwrap();
+    let target_dir = directory.path().join("target dir");
+    let _lock = acquire_native_plugin_build_lock(
+        &target_dir,
+        "x86_64-unknown-linux-gnu",
+        "debug",
+        None,
+        &|| false,
+    )
+    .unwrap();
+    assert!(
+        target_dir
+            .join(".acacia-native-plugin-x86_64-unknown-linux-gnu-debug.lock")
+            .is_file()
+    );
+}
+
+#[test]
 fn native_plugin_artifact_paths_include_target_triple() {
     let target_dir = camino::Utf8Path::new("/遊戲 project/target");
 

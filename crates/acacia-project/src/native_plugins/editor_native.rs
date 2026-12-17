@@ -31,9 +31,9 @@ pub enum EditorNativeImageError {
 }
 
 use super::{
-    HostPluginRole, NativePluginError, TARGET_TRIPLE,
+    HostPluginRole, NativePluginError, TARGET_TRIPLE, declared_native_plugins,
     host_artifact::{build_host_artifact, snapshot_prebuilt_artifact},
-    prebuilt_native_plugins, resolve_native_plugins_at, resolve_project_dir, rustc_host_target, validate_host_target,
+    prebuilt_native_plugins, resolve_project_dir, rustc_host_target, validate_host_target,
 };
 
 /// One plugin's published library. Its path holds its digest, so an unchanged
@@ -110,7 +110,7 @@ pub fn build(
     should_cancel: &(dyn Fn() -> bool + Send + Sync),
 ) -> Result<Option<EditorNativeImage>, NativePluginError> {
     let project = resolve_project_dir(project)?;
-    let opted_in = resolve_native_plugins_at(&project, manifest, |plugin| plugin.editor)?;
+    let opted_in = declared_native_plugins(&project, manifest, |plugin| plugin.editor)?;
     let prebuilt = prebuilt_native_plugins(&project, manifest, TARGET_TRIPLE, |plugin| plugin.editor)?;
     if opted_in.is_empty() && prebuilt.is_empty() {
         return Ok(None);
