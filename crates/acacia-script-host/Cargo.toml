@@ -5,6 +5,11 @@ edition = "2024"
 license = "MIT"
 publish = false
 
+# The crate's one doc example is script code, which compiles only against
+# `acacia-script-rs`, so the crate has no doc tests to run.
+[lib]
+doctest = false
+
 [features]
 # The plugin-side surface: the linkme distributed slices every `#[script]`,
 # `#[data]` and `#[options]` type registers into, the editor declaration
