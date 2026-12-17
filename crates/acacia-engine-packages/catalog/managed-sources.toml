@@ -3959,7 +3959,6 @@ files = [
   "ImportSafetyTests.cs",
   "EmittedLifecycleDescriptor.cs",
   "LifecycleDescriptorFixtureBuilder.cs",
-  "LifecycleDescriptorFixtureBuilder.Scenarios.cs",
   "LifecycleDescriptorPassTests.cs",
   "WeaverTests.ManagedTypeResolution.cs",
   "ScratchDirectory.cs",
