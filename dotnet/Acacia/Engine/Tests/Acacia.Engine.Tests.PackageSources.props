@@ -173,7 +173,6 @@
     <Compile Include="SourceGeneratorTests.EditorFixture.cs" />
     <Compile Include="SourceGeneratorTests.EditorGizmos.cs" />
     <Compile Include="SourceGeneratorTests.EditorIcons.cs" />
-    <Compile Include="SourceGeneratorTests.EditorImporters.cs" />
     <Compile Include="SourceGeneratorTests.EditorProcessors.cs" />
     <Compile Include="SourceGeneratorTests.EditorShortcuts.cs" />
     <Compile Include="SourceGeneratorTests.EditorWindows.cs" />
@@ -645,6 +644,9 @@
     <Compile Include="ScriptDispatchPacketTests.ControlOrdering.cs" />
     <Compile Include="PhysicsTransactionHandler.cs" />
     <Compile Include="ScriptReferenceTransactionPacketTests.Physics3D.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_UI;'))))">
+    <Compile Include="SourceGeneratorTests.EditorImporters.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_TIMELINE;'))))">
     <Compile Include="AssetRefDataAsset.cs" />

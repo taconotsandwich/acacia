@@ -2994,7 +2994,6 @@ files = [
   "SourceGeneratorTests.EditorFixture.cs",
   "SourceGeneratorTests.EditorGizmos.cs",
   "SourceGeneratorTests.EditorIcons.cs",
-  "SourceGeneratorTests.EditorImporters.cs",
   "SourceGeneratorTests.EditorProcessors.cs",
   "SourceGeneratorTests.EditorShortcuts.cs",
   "SourceGeneratorTests.EditorWindows.cs",
@@ -3595,6 +3594,12 @@ files = [
   "ScriptDispatchPacketTests.ControlOrdering.cs",
   "PhysicsTransactionHandler.cs",
   "ScriptReferenceTransactionPacketTests.Physics3D.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-rendering"], ["acacia-ui"]]
+files = [
+  "SourceGeneratorTests.EditorImporters.cs",
 ]
 
 [[projects.groups]]
