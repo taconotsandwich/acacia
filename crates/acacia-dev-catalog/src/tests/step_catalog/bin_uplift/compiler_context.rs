@@ -9,6 +9,10 @@ use crate::cargo_inventory::FeaturePredicate;
 pub(in super::super) struct Features {
     pub(in super::super) package: String,
     pub(in super::super) values: BTreeMap<String, bool>,
+    /// Whether the values also decide `cfg(feature)` gates. A build script
+    /// may print more `feature` cfgs, but only Cargo's features activate an
+    /// optional dependency, so the values decide the links either way.
+    pub(in super::super) gates: bool,
 }
 
 #[derive(Clone, Debug, Default, Eq, Ord, PartialEq, PartialOrd)]
@@ -26,6 +30,7 @@ impl Program {
         enabled: &BTreeSet<String>,
         available: &BTreeSet<String>,
         absence_proven: bool,
+        gates: bool,
     ) -> Option<Features> {
         let mut relevant = BTreeSet::new();
         for compiled in self.crates.iter().filter(|compiled| compiled.package == package) {
@@ -46,6 +51,7 @@ impl Program {
         (!values.is_empty()).then(|| Features {
             package: package.to_owned(),
             values,
+            gates,
         })
     }
 
@@ -95,7 +101,7 @@ impl Program {
         facts: Option<&'a Features>,
     ) -> Option<&'a BTreeMap<String, bool>> {
         facts
-            .filter(|facts| facts.package == self.crates[id.0].package)
+            .filter(|facts| facts.gates && facts.package == self.crates[id.0].package)
             .map(|facts| &facts.values)
     }
 }

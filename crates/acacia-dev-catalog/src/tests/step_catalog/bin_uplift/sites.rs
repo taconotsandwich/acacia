@@ -168,9 +168,10 @@ pub(super) fn sites(
                 .any(|path| path.last().is_some_and(|last| last == "current_exe"));
         }
         if current_exe {
-            let (bins, deps) = sibling_bins(workspace, id, words, test, features);
-            for bin in bins {
-                add(Site::Beside { bin, deps });
+            let (runners, deps) = sibling_bins(workspace, id, words, test, features);
+            for (runner, bins) in runners {
+                let sites = found.entry(runner).or_default();
+                sites.extend(bins.into_iter().map(|bin| Site::Beside { bin, deps }));
             }
         }
         if cargo {
@@ -285,8 +286,33 @@ fn literals<'a>(
     found
 }
 
-/// The items within `depth` calls of `id`, and its callers.
-fn near(
+/// The strings the variants `ids` use as values stand for, through a
+/// `match` that maps each variant of their type to one: `Tool::Worker`
+/// handed to a helper that looks up its name.
+fn variant_literals<'a>(
+    program: &'a Program,
+    ids: impl IntoIterator<Item = Id>,
+    words: &[String],
+    test: Option<usize>,
+    features: Option<&Features>,
+) -> Vec<&'a String> {
+    let mut found = Vec::new();
+    for id in ids {
+        if !program.admitted(id, test) {
+            continue;
+        }
+        let owner = program.item(id).owners.first();
+        for names in program.selected(id, words, test, features) {
+            for path in &names.values {
+                found.extend(program.variant_names(path, owner));
+            }
+        }
+    }
+    found
+}
+
+/// `id` and the items within `depth` calls of it.
+fn within(
     program: &Program,
     id: Id,
     depth: usize,
@@ -294,45 +320,56 @@ fn near(
     test: Option<usize>,
     features: Option<&Features>,
 ) -> BTreeSet<Id> {
-    let mut near = BTreeSet::from([id]);
+    let mut within = BTreeSet::from([id]);
     let mut frontier = vec![id];
     for _ in 0..depth {
         let mut next = Vec::new();
         for at in frontier {
             for &callee in program.callees(at, words, test, features).iter() {
-                if near.insert(callee) {
+                if within.insert(callee) {
                     next.push(callee);
                 }
             }
         }
         frontier = next;
     }
-    near.extend(callers(program, id, words, test, features));
-    near
+    within
 }
 
-/// The bins named near an item that finds the running executable, and
-/// whether that code names `deps`, the folder a test runs in.
+/// The bins named near an item that finds the running executable, each
+/// under the item that runs it, and whether that code names `deps`, the
+/// folder a test runs in. A name in `id` or in what it calls within
+/// [`SIBLING_CALLEES`] calls is run by `id`; a name a caller passes is run
+/// by that caller, so code that reaches `id` through another caller runs
+/// none of the bins it names. A variant whose type maps it to a name, as a
+/// tool enum does, names that bin.
 fn sibling_bins(
     workspace: &Workspace,
     id: Id,
     words: &[String],
     test: Option<usize>,
     features: Option<&Features>,
-) -> (BTreeSet<String>, bool) {
+) -> (BTreeMap<Id, BTreeSet<String>>, bool) {
     let program = &workspace.program;
-    let literals = literals(
-        program,
-        near(program, id, SIBLING_CALLEES, words, test, features),
-        words,
-        test,
-        features,
-    );
-    let bins = literals
-        .iter()
-        .filter_map(|literal| bin_named(literal, &workspace.bins).cloned())
-        .collect();
-    (bins, literals.iter().any(|literal| *literal == "deps"))
+    let bins = |literals: &[&String]| {
+        literals
+            .iter()
+            .filter_map(|literal| bin_named(literal, &workspace.bins).cloned())
+            .collect::<BTreeSet<_>>()
+    };
+    let near = within(program, id, SIBLING_CALLEES, words, test, features);
+    let mut own = literals(program, near.iter().copied(), words, test, features);
+    let mut deps = own.iter().any(|literal| *literal == "deps");
+    own.extend(variant_literals(program, near, words, test, features));
+    let mut runners = BTreeMap::from([(id, bins(&own))]);
+    for caller in callers(program, id, words, test, features) {
+        let mut passed = literals(program, [caller], words, test, features);
+        deps |= passed.iter().any(|literal| *literal == "deps");
+        passed.extend(variant_literals(program, [caller], words, test, features));
+        runners.entry(caller).or_default().extend(bins(&passed));
+    }
+    runners.retain(|_, bins| !bins.is_empty());
+    (runners, deps)
 }
 
 /// Whether a Cargo call builds another workspace: it names `--manifest-path`
