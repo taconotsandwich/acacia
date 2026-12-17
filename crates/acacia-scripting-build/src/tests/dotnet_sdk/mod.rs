@@ -159,6 +159,51 @@ fn complete_cached_install_is_reused_without_network() {
 
 #[test]
 #[cfg(unix)]
+fn find_reports_a_complete_install_without_creating_anything() {
+    let temporary = tempfile::tempdir().unwrap();
+    let resolved = fixture_resolved();
+    let (root, _) = seed_complete_install(temporary.path(), &resolved, "10.0.403");
+    let before = std::fs::read_dir(temporary.path().join(install::cache_identity(&resolved)))
+        .unwrap()
+        .count();
+
+    assert_eq!(install::find(temporary.path(), &resolved), Some(root));
+    assert_eq!(
+        std::fs::read_dir(temporary.path().join(install::cache_identity(&resolved)))
+            .unwrap()
+            .count(),
+        before
+    );
+}
+
+#[test]
+#[cfg(unix)]
+fn find_reports_an_absent_cache_as_none_and_creates_nothing() {
+    let temporary = tempfile::tempdir().unwrap();
+    let cache_root = temporary.path().join("cache");
+
+    assert_eq!(install::find(&cache_root, &fixture_resolved()), None);
+    assert!(!cache_root.exists());
+}
+
+#[test]
+#[cfg(unix)]
+fn find_reports_a_partial_install_as_none() {
+    let temporary = tempfile::tempdir().unwrap();
+    let resolved = fixture_resolved();
+    let (root, _) = seed_complete_install(temporary.path(), &resolved, "10.0.403");
+    std::fs::remove_file(root.join("sdk/10.0.403/dotnet.dll")).unwrap();
+
+    assert_eq!(install::find(temporary.path(), &resolved), None);
+
+    std::fs::write(root.join("sdk/10.0.403/dotnet.dll"), b"fixture sdk").unwrap();
+    std::fs::remove_file(root.join(".acacia-dotnet-sdk-complete")).unwrap();
+
+    assert_eq!(install::find(temporary.path(), &resolved), None);
+}
+
+#[test]
+#[cfg(unix)]
 fn cache_identity_does_not_follow_owned_component_symlinks() {
     use std::os::unix::fs::symlink;
 
