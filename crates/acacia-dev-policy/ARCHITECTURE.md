@@ -42,7 +42,8 @@ Package: none. Zone: dev.
 | `tests/integration/host_profile.rs` | `.config/just/host-profile`: ratios from the local check settings, cgroup limits, explicit settings files, the Windows jobserver |
 | `tests/integration/local_env`, `tests/integration/local_tools` | `.config/just/local-env` puts receipted pinned tools from the checkout's local folder first on the path, names that folder to what a recipe starts and names a receipted libclang and its resource folder to bindgen (`LIBCLANG_PATH`, `-resource-dir` in `BINDGEN_EXTRA_CLANG_ARGS`) without touching the path, a receipted Android SDK root to the Android build (`ANDROID_HOME`), a receipted Temurin JDK to its Gradle (`JAVA_HOME`), a receipted Gradle home to the wrapper (`GRADLE_USER_HOME`) and a receipted Android Gradle plugin repository to that home's init script (`ACACIA_ANDROID_MAVEN_REPOSITORY`), over a host's own like the .NET root; `.config/cargo/pkg-config` adds the folder's sysroot after the host's pkgconfig folders; `.config/vendor/tools.cmake` fetches the tools from a `file://` mirror, unpacks only libclang and, in a folder of its own, the clang and clang++ drivers, each with the builtin headers, from the LLVM release, builds nasm and valgrind from source on Linux with the host cc while macOS source builds keep Apple clang (elsewhere valgrind is its headers alone, under the same receipt), builds qemu-system-aarch64 on Linux from its source with the pinned ninja (a build input the `.env` path leaves out), the pinned dtc source as its `subprojects/dtc` and the pinned wheel file in its `python/wheels`, so configure runs offline, lays the pinned Android NDK, platform and build-tools out as one SDK root, with the package.xml sdkmanager would write for the platform and the build-tools and the Android SDK License file the user accepted, unpacks Temurin's JDK once its release file names the pin, lays the Gradle the Android wrapper pins out as the Gradle home that wrapper reads, with the init script that makes that repository a build's only one, and lays every file `.config/vendor/android-gradle-plugin.tsv` lists out as one Maven repository on Linux x64, and writes receipts; `.config/vendor/cmake.sh` bootstraps the pinned CMake |
 | `tests/integration/coverage.rs`, `tests/integration/prove.rs`, `tests/integration/profile.rs`, `tests/integration/require_produced.rs`, `tests/integration/managed_native_ffi.rs` | `.config/just/coverage.just`, `.config/just/prove.just`, `.config/just/profile`, `.config/just/require-produced`, `.config/just/managed-native-ffi` and `.config/just/managed-editor-ffi` |
-| `tests/integration/architecture_docs.rs` | Every member from `cargo metadata`: the doc exists, its first line is `# <package name>`, its one Package line names the package ids from `crates/acacia-engine-packages/catalog/packages.toml` and the zone, its `## ` headings follow the template order, it has at most 150 lines and cites no file line |
+| `tests/integration/architecture_docs.rs`, `tests/integration/zones.rs` | Every member from `cargo metadata`: the doc exists, its first line is `# <package name>`, its one Package line names the package ids from `crates/acacia-engine-packages/catalog/packages.toml` and the zone `zones` reaches it in, its `## ` headings follow the template order, it has at most 150 lines and cites no file line |
+| `tests/integration/compile_time_roots.rs` | Every runtime- and tooling-zone target but test, bench and example targets, through `source_modules::walk` and outside test-only code, names `env!("CARGO_MANIFEST_DIR")` only inside an `include_*!` or in `acacia-paths`, which resolves the engine source root |
 
 ## Key types
 
@@ -57,7 +58,7 @@ Package: none. Zone: dev.
   utility crates they may link.
 - `LEGACY_SOURCE_TEXT_TESTS`: exact path and test identities of the
   source-text tests that predate the ratchet.
-- `RUNTIME_ROOTS` and `TOOL_ROOTS` (`tests/integration/architecture_docs.rs`):
+- `RUNTIME_ROOTS` and `TOOL_ROOTS` (`tests/integration/zones.rs`):
   the crates the zones are reached from. Runtime is reached from
   `RUNTIME_ROOTS` through normal edges, tooling from either set through
   normal or build edges, and every other member is dev.
@@ -108,10 +109,10 @@ Package: none. Zone: dev.
    embeds source does not count: a public non-test function, or a public
    constant or static whose type holds no text. Reading a constant that
    holds the text still counts.
-10. The architecture doc test takes the members and the zones from one
-    `cargo metadata` run with every feature on, keeping every target, so a
-    member reached only through a platform dependency keeps its zone. It
-    collects every problem of every member and fails once with the list.
+10. The architecture doc and compile-time root tests take the members and
+    zones from a `cargo metadata` run with every feature on and every
+    target, so a member reached only through a platform dependency keeps
+    its zone. Each collects every problem and fails once with the list.
 
 ## Dependencies
 
@@ -119,7 +120,7 @@ Package: none. Zone: dev.
   `git_source_files::enumerate`), `cargo_metadata`, `syn`, `toml`.
 - Dev-dependencies: `acacia-dev-catalog` (`CargoInventory`,
   `FeaturePredicate` and `rows::EXCLUDED_PACKAGES` for warning gates,
-  `source_modules::workspace_roots` for the ratchet), `serde_json`,
+  `source_modules` for the ratchet and the compile-time root test), `serde_json`,
   `tempfile`.
 - The tests run `cargo`, `just` and `bash` on the host.
 - Listed in `TOOLS`, so its normal and build closure is held to the dev

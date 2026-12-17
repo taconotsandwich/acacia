@@ -210,6 +210,41 @@ fn each_root_places_a_file_at_the_module_path_it_reaches_it_by() {
 }
 
 #[test]
+fn a_placement_records_whether_only_test_builds_compile_it() {
+    let tree = walk_sources(&[
+        (
+            "c/src/lib.rs",
+            "mod shipped; #[cfg(test)] mod tests; #[cfg(any(test, feature = \"x\"))] mod either; \
+             #[cfg(test)] mod inline { mod nested; include!(\"inc.rs\"); }",
+        ),
+        ("c/src/shipped.rs", ""),
+        ("c/src/tests.rs", "mod deeper;"),
+        ("c/src/tests/deeper.rs", ""),
+        ("c/src/either.rs", ""),
+        ("c/src/inline/nested.rs", ""),
+        ("c/src/inc.rs", ""),
+    ]);
+    assert_eq!(tree.errors, BTreeSet::new());
+    let placements = tree
+        .placements
+        .iter()
+        .map(|placement| (placement.file.display().to_string(), placement.test_only))
+        .collect::<Vec<_>>();
+    assert_eq!(
+        placements,
+        [
+            ("c/src/either.rs".to_owned(), false),
+            ("c/src/inc.rs".to_owned(), true),
+            ("c/src/inline/nested.rs".to_owned(), true),
+            ("c/src/lib.rs".to_owned(), false),
+            ("c/src/shipped.rs".to_owned(), false),
+            ("c/src/tests/deeper.rs".to_owned(), true),
+            ("c/src/tests.rs".to_owned(), true),
+        ]
+    );
+}
+
+#[test]
 fn parallel_roots_match_the_serial_walk_including_errors() {
     let roots = ["c/src/lib.rs", "c/src/main.rs", "c/src/broken.rs", "c/src/missing.rs"].map(PathBuf::from);
     let sources = [

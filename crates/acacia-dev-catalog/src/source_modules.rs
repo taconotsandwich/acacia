@@ -77,6 +77,8 @@ pub struct Placement {
     pub file: PathBuf,
     pub root: PathBuf,
     pub module: Vec<String>,
+    // Whether only `cfg(test)` builds compile it there.
+    pub test_only: bool,
 }
 
 #[derive(Default)]
@@ -202,6 +204,7 @@ fn walk_serial(roots: &[PathBuf], read: impl Fn(&Path) -> Option<String>) -> Mod
             file: next.file.clone(),
             root: next.root.clone(),
             module: next.module.clone(),
+            test_only: next.test_only,
         });
         let mut walk = FileWalk {
             from: &next,
