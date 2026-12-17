@@ -101,35 +101,83 @@ fn managed_engine_package_defines_are_msbuild_safe() {
     );
 }
 
+fn context_with_script_package(project: &Path, target: TargetPlatform) -> (BuildContext, PathBuf) {
+    std::fs::write(
+        project.join("acacia.toml"),
+        "[project]\nname = \"package-scripts\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n",
+    )
+    .unwrap();
+    let package = project.join("packages/pixel-fx");
+    std::fs::create_dir_all(package.join("scripts")).unwrap();
+    std::fs::create_dir_all(package.join("dotnet/PixelFx")).unwrap();
+    std::fs::write(
+        package.join("package.toml"),
+        "[package]\nname = \"pixel-fx\"\nversion = \"0.1.0\"\n[exports]\nscripts = [\"scripts/*.cs\"]\n",
+    )
+    .unwrap();
+    std::fs::write(package.join("scripts/Spin.cs"), "class Spin {}").unwrap();
+    let csproj = package.join("dotnet/PixelFx/PixelFx.csproj");
+    std::fs::write(&csproj, "<Project />").unwrap();
+    let mut ctx = BuildContext::new(project, BuildProfile::Dev, target).unwrap();
+    ctx.package_dirs.push(("pixel-fx".to_string(), package));
+    (ctx, csproj.canonicalize().unwrap())
+}
+
 #[test]
 fn package_script_projects_join_the_single_entry_build_graph() {
-    let build_src = include_str!("../../build.rs");
-    let managed_src = include_str!("../../build/managed.rs");
-    let managed_packages_src = include_str!("../../build/managed_packages.rs");
+    let dir = tempfile::tempdir().unwrap();
+    let (ctx, csproj) = context_with_script_package(dir.path(), TargetPlatform::Linux);
+    let before = std::fs::read_dir(dir.path().join("packages/pixel-fx")).unwrap().count();
+
+    let projects = managed_packages::resolve_package_script_projects(&ctx).unwrap();
+
+    assert_eq!(projects, std::slice::from_ref(&csproj));
+    assert_eq!(
+        std::fs::read_dir(dir.path().join("packages/pixel-fx")).unwrap().count(),
+        before,
+        "resolving package script projects only names them; it builds nothing"
+    );
+    let engine = dir.path().join("Acacia.dll");
+    let entry = dir.path().join("Game.csproj");
+    let metadata = dir.path().join("assemblies.txt");
+    let props = managed::ManagedSdkBuildProps {
+        engine_assembly: &engine,
+        entry_project: &entry,
+        package_defines: "",
+        package_script_projects: &projects,
+        metadata_assembly_list: &metadata,
+        test_assemblies: None,
+    }
+    .property_pairs()
+    .unwrap();
+    assert_eq!(
+        props
+            .iter()
+            .find(|(name, _)| name == "AcaciaPackageScriptProjects")
+            .map(|(_, value)| value.as_str()),
+        csproj.to_str(),
+        "the entry build receives the resolved package project references"
+    );
+}
+
+#[test]
+fn web_builds_reject_package_script_exports() {
+    let dir = tempfile::tempdir().unwrap();
+    let (ctx, _) = context_with_script_package(dir.path(), TargetPlatform::Web);
+
+    let error = managed_packages::ensure_web_has_no_package_script_exports(&ctx).unwrap_err();
 
     assert!(
-        build_src.contains("mod managed_packages;"),
-        "managed package script resolution must have a focused build module"
-    );
-    for token in [
-        "resolve_package_script_projects",
-        "ensure_web_has_no_package_script_exports",
-        "including {} scripts from {} in the entry assembly graph",
-    ] {
-        assert!(
-            managed_packages_src.contains(token),
-            "managed_packages must own `{token}`"
-        );
-    }
-    assert!(
-        managed_src.contains("package_script_projects: &package_script_projects")
-            && managed_src.contains("\"AcaciaPackageScriptProjects\""),
-        "the entry build must receive resolved package project references"
-    );
-    assert!(
-        !managed_packages_src.contains("NativeAotBuilder")
-            && !managed_packages_src.contains("build_coreclr_project"),
-        "package scripts must not be compiled as independent bootstraps or native libraries"
+        matches!(
+            error,
+            BuildError::ManagedBuild(ref inner)
+                if matches!(
+                    inner.as_ref(),
+                    crate::error::ManagedBuildError::WebPackageScriptExportsUnsupported { package }
+                        if package == "pixel-fx"
+                )
+        ),
+        "unexpected error: {error:?}"
     );
 }
 

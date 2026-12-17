@@ -7,10 +7,6 @@ pub(super) const LEGACY_SOURCE_TEXT_TESTS: &[(&str, &str)] = &[
         "tests::ffi::header_names_every_exported_symbol",
     ),
     (
-        "crates/acacia-build/src/tests/build/project_web_tests.rs",
-        "build::tests::package_script_projects_join_the_single_entry_build_graph",
-    ),
-    (
         "crates/acacia-cli/src/tests/lib/mod.rs",
         "tests::build_validation_is_owned_by_build_crate",
     ),
