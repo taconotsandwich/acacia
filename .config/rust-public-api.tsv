@@ -2724,10 +2724,6 @@ acacia-mesh	Acacia.Engine	method	Mesh	surface_vertices_for_geometry	self	script
 acacia-mesh	Acacia.Engine	method	Mesh	vertex_buffer_layout	self	script
 acacia-mesh	Acacia.Engine	method	Mesh	vertex_count	self	script
 acacia-mesh	Acacia.Engine	struct	Mesh		pub_fields=positions,normals,uvs,uv_sets,colors,tangents,indices,bounds,vertex_format,lods	script
-acacia-navigation	Acacia.Engine	method	NavAreaCosts	apply_config	self	script
-acacia-navigation	Acacia.Engine	method	NavAreaCosts	costs	self	script
-acacia-navigation	Acacia.Engine	method	NavAreaCosts	from_config	assoc	script
-acacia-navigation	Acacia.Engine	method	NavAreaCosts	generation	self	script
 acacia-navigation	Acacia.Engine	method	NavAreaCosts	get	self	script
 acacia-navigation	Acacia.Engine	method	NavAreaCosts	set	self|fallible	script
 acacia-navigation	Acacia.Engine	struct	NavAreaCosts			script
@@ -2783,21 +2779,16 @@ acacia-navigation2d	Acacia.Engine	method	NavPath2D	is_empty	self	script
 acacia-navigation2d	Acacia.Engine	method	NavPath2D	total_length	self	script
 acacia-navigation2d	Acacia.Engine	method	NavPath2D	waypoints	self	script
 acacia-navigation2d	Acacia.Engine	method	NavigationWorld2D	bake_scene	assoc|fallible	script
-acacia-navigation2d	Acacia.Engine	method	NavigationWorld2D	clear_carved	self	script
 acacia-navigation2d	Acacia.Engine	method	NavigationWorld2D	find_path	self	script
 acacia-navigation2d	Acacia.Engine	method	NavigationWorld2D	find_path_async	self	script
 acacia-navigation2d	Acacia.Engine	method	NavigationWorld2D	is_reachable	self	script
-acacia-navigation2d	Acacia.Engine	method	NavigationWorld2D	load_nav_mesh	self	script
 acacia-navigation2d	Acacia.Engine	method	NavigationWorld2D	loaded_agent_types	self	script
 acacia-navigation2d	Acacia.Engine	method	NavigationWorld2D	nav_mesh_generation	self	script
 acacia-navigation2d	Acacia.Engine	method	NavigationWorld2D	nav_mesh_stats	self|fallible	script
 acacia-navigation2d	Acacia.Engine	method	NavigationWorld2D	new	assoc	script
 acacia-navigation2d	Acacia.Engine	method	NavigationWorld2D	query	self|fallible	script
 acacia-navigation2d	Acacia.Engine	method	NavigationWorld2D	raycast	self|fallible	script
-acacia-navigation2d	Acacia.Engine	method	NavigationWorld2D	recarve	self	script
 acacia-navigation2d	Acacia.Engine	method	NavigationWorld2D	sample_position	self|fallible	script
-acacia-navigation2d	Acacia.Engine	method	NavigationWorld2D	sync_area_costs	self	script
-acacia-navigation2d	Acacia.Engine	method	NavigationWorld2D	unload_nav_mesh	self	script
 acacia-navigation2d	Acacia.Engine	struct	NavMeshAgent2D			script
 acacia-navigation2d	Acacia.Engine	struct	NavMeshBakeSettings2D		pub_fields=max_verts_per_poly	script
 acacia-navigation2d	Acacia.Engine	struct	NavMeshBuilder2D			script
@@ -2890,7 +2881,6 @@ acacia-navigation3d	Acacia.Engine	method	NavMeshBuilder3D	add_obstacle	self	scri
 acacia-navigation3d	Acacia.Engine	method	NavMeshBuilder3D	add_obstacle_box	self	script
 acacia-navigation3d	Acacia.Engine	method	NavMeshBuilder3D	add_obstacle_cylinder	self	script
 acacia-navigation3d	Acacia.Engine	method	NavMeshBuilder3D	add_off_mesh_link	self	script
-acacia-navigation3d	Acacia.Engine	method	NavMeshBuilder3D	add_off_mesh_links_from_world	self	script
 acacia-navigation3d	Acacia.Engine	method	NavMeshBuilder3D	add_surface	self	script
 acacia-navigation3d	Acacia.Engine	method	NavMeshBuilder3D	bake	self|fallible	script
 acacia-navigation3d	Acacia.Engine	method	NavMeshBuilder3D	bake_async	self	script
@@ -2900,38 +2890,18 @@ acacia-navigation3d	Acacia.Engine	method	NavMeshBuilder3D	clear	self	script
 acacia-navigation3d	Acacia.Engine	method	NavMeshBuilder3D	new	assoc	script
 acacia-navigation3d	Acacia.Engine	method	NavMeshBuilder3D	with_progress_callback	self	script
 acacia-navigation3d	Acacia.Engine	method	NavMeshTile	coord	self	script
-acacia-navigation3d	Acacia.Engine	method	NavMeshTile	empty	assoc	script
-acacia-navigation3d	Acacia.Engine	method	NavMeshTile	from_nav_mesh	assoc	script
-acacia-navigation3d	Acacia.Engine	method	NavMeshTile	mesh	self	script
 acacia-navigation3d	Acacia.Engine	method	NavMeshTile	polygon_count	self	script
-acacia-navigation3d	Acacia.Engine	method	NavMeshTile	portals	self	script
-acacia-navigation3d	Acacia.Engine	method	NavMeshTile	tile_aabb	self	script
-acacia-navigation3d	Acacia.Engine	method	NavigationWorld3D	agent_types	self	script
-acacia-navigation3d	Acacia.Engine	method	NavigationWorld3D	any_nav_mesh_dirty	self	script
-acacia-navigation3d	Acacia.Engine	method	NavigationWorld3D	area_definitions	self	script
-acacia-navigation3d	Acacia.Engine	method	NavigationWorld3D	bake_all_from_config	self	script
-acacia-navigation3d	Acacia.Engine	method	NavigationWorld3D	clear_carved	self	script
 acacia-navigation3d	Acacia.Engine	method	NavigationWorld3D	find_path	self	script
 acacia-navigation3d	Acacia.Engine	method	NavigationWorld3D	find_path_async	self	script
-acacia-navigation3d	Acacia.Engine	method	NavigationWorld3D	is_carved	self	script
 acacia-navigation3d	Acacia.Engine	method	NavigationWorld3D	is_reachable	self	script
-acacia-navigation3d	Acacia.Engine	method	NavigationWorld3D	load_nav_mesh	self	script
 acacia-navigation3d	Acacia.Engine	method	NavigationWorld3D	loaded_agent_types	self	script
-acacia-navigation3d	Acacia.Engine	method	NavigationWorld3D	mark_all_nav_meshes_dirty	self	script
 acacia-navigation3d	Acacia.Engine	method	NavigationWorld3D	nav_mesh_generation	self	script
 acacia-navigation3d	Acacia.Engine	method	NavigationWorld3D	nav_mesh_stats	self|fallible	script
 acacia-navigation3d	Acacia.Engine	method	NavigationWorld3D	new	assoc	script
-acacia-navigation3d	Acacia.Engine	method	NavigationWorld3D	obstacle_last_positions	self	script
 acacia-navigation3d	Acacia.Engine	method	NavigationWorld3D	query	self|fallible	script
-acacia-navigation3d	Acacia.Engine	method	NavigationWorld3D	query_mut	self|fallible	script
 acacia-navigation3d	Acacia.Engine	method	NavigationWorld3D	raycast	self|fallible	script
-acacia-navigation3d	Acacia.Engine	method	NavigationWorld3D	recarve	self	script
 acacia-navigation3d	Acacia.Engine	method	NavigationWorld3D	register_tiled_nav_mesh	self|fallible	script
 acacia-navigation3d	Acacia.Engine	method	NavigationWorld3D	sample_position	self|fallible	script
-acacia-navigation3d	Acacia.Engine	method	NavigationWorld3D	sync_area_costs	self	script
-acacia-navigation3d	Acacia.Engine	method	NavigationWorld3D	take_dirty_nav_meshes	self	script
-acacia-navigation3d	Acacia.Engine	method	NavigationWorld3D	tiled_nav_mesh	self|fallible	script
-acacia-navigation3d	Acacia.Engine	method	NavigationWorld3D	unload_nav_mesh	self	script
 acacia-navigation3d	Acacia.Engine	method	NavigationWorld3D	unregister_tiled_nav_mesh	self|fallible	script
 acacia-navigation3d	Acacia.Engine	method	TileCoord	from_world	assoc	script
 acacia-navigation3d	Acacia.Engine	method	TileCoord	new	assoc	script
@@ -2949,7 +2919,6 @@ acacia-navigation3d	Acacia.Engine	method	TiledNavMesh	pending_streaming_tiles	se
 acacia-navigation3d	Acacia.Engine	method	TiledNavMesh	query_tiles_in_aabb	self	script
 acacia-navigation3d	Acacia.Engine	method	TiledNavMesh	set_streaming_policy	self	script
 acacia-navigation3d	Acacia.Engine	method	TiledNavMesh	set_streaming_source	self	script
-acacia-navigation3d	Acacia.Engine	method	TiledNavMesh	tick_streaming	self	script
 acacia-navigation3d	Acacia.Engine	method	TiledNavMesh	tile	self|fallible	script
 acacia-navigation3d	Acacia.Engine	method	TiledNavMesh	tile_size	self	script
 acacia-navigation3d	Acacia.Engine	method	TiledNavMesh	unload_tile	self	script

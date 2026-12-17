@@ -54,7 +54,8 @@ impl NavMeshTile {
     /// Construct an empty tile at the given coordinate covering the given
     /// world AABB. Used as the starting point for hand-authored test
     /// fixtures.
-    pub fn empty(coord: TileCoord, tile_aabb: (Vec3, Vec3)) -> Self {
+    #[cfg(test)]
+    pub(crate) fn empty(coord: TileCoord, tile_aabb: (Vec3, Vec3)) -> Self {
         Self {
             mesh: NavMesh3D::new(0),
             coord,
@@ -65,6 +66,7 @@ impl NavMeshTile {
 
     /// The polygon mesh for this tile. Exposed so callers can use existing
     /// [`NavMesh3D`] accessors against tile contents.
+    #[doc(hidden)]
     pub fn mesh(&self) -> &NavMesh3D {
         &self.mesh
     }
@@ -74,12 +76,8 @@ impl NavMeshTile {
         self.coord
     }
 
-    /// World-space AABB of the tile region.
-    pub fn tile_aabb(&self) -> (Vec3, Vec3) {
-        self.tile_aabb
-    }
-
     /// Portal records owned by this tile.
+    #[doc(hidden)]
     pub fn portals(&self) -> &[TilePortal] {
         &self.portals
     }
@@ -99,6 +97,7 @@ impl NavMeshTile {
     /// Used for testing and tooling: real tile baking would feed Recast
     /// per-tile-region directly. This helper lets us bake one big mesh and
     /// then slice it.
+    #[doc(hidden)]
     pub fn from_nav_mesh(source: &NavMesh3D, coord: TileCoord, tile_size: f32) -> Self {
         let tile_aabb = (
             coord.world_origin(tile_size),

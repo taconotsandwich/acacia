@@ -322,6 +322,7 @@ impl TiledNavMesh {
     ///
     /// Returns a [`StreamingTickResult`] with the counters this tick
     /// produced.
+    #[doc(hidden)]
     pub fn tick_streaming(&self, runtime: &tokio::runtime::Handle) -> StreamingTickResult {
         let mut result = StreamingTickResult::default();
 

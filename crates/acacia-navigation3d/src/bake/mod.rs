@@ -350,6 +350,7 @@ impl NavMeshBuilder3D {
     /// Collect ECS-authored [`crate::off_mesh_link::OffMeshLink`] components
     /// from `world` and append them to this builder. Useful when baking is
     /// triggered from editor or runtime code that has a live ECS world.
+    #[doc(hidden)]
     pub fn add_off_mesh_links_from_world(&mut self, world: &acacia_ecs::world::World) {
         let mut collected: Vec<OffMeshLink> = Vec::new();
         world.query_each::<&OffMeshLink, Active, ()>(|link| {
