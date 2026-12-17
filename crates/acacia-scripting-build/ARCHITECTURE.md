@@ -111,6 +111,14 @@ and brotli directories on `LIBRARY_PATH` for the ILC link.
    the flags. Every `dotnet` call into a root, the NativeAOT publish and
    its source generator build included, holds that root's `.lock`.
    `Directory.Build.props` refuses an engine build without a root.
+   Running from an install, `output_root` replaces `<workspace>/target/dotnet`
+   with `engine-builds/<key>/dotnet` under `AcaciaPaths::cache_dir`, where the
+   key hashes the workspace's canonical path and the install's
+   `engine-build.json`, so the read-only install is never written and bundles
+   of one commit with different content never share outputs. An install
+   whose stamp cannot be read keeps the checkout root. Packing `Acacia.Sdk`
+   stays checkout-only: `ensure_acacia_sdk_source` answers the bundle's feed
+   in an install.
 
 ## Dependencies
 
