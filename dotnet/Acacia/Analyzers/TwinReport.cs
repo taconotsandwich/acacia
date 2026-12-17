@@ -49,6 +49,12 @@ namespace Acacia.Analyzers
             public string PairName { get; }
         }
 
+        private readonly HashSet<string> declaredNoCSharpTwin;
+
+        private readonly HashSet<string> suppressed = new HashSet<string>(StringComparer.Ordinal);
+
+        private readonly HashSet<string> twinned = new HashSet<string>(StringComparer.Ordinal);
+
         private readonly Dictionary<string, List<CsItem>> csByScope = new Dictionary<string, List<CsItem>>(
             StringComparer.Ordinal
         );
@@ -56,6 +62,21 @@ namespace Acacia.Analyzers
         private readonly Dictionary<string, List<RustItem>> rustByScope = new Dictionary<string, List<RustItem>>(
             StringComparer.Ordinal
         );
+
+        /// <param name="declaredNoCSharpTwin">
+        /// The Rust item paths the assembly declares as having no C# twin; a declared item that
+        /// has none is left out of the report and out of the name pairing.
+        /// </param>
+        public TwinReport(HashSet<string> declaredNoCSharpTwin)
+        {
+            this.declaredNoCSharpTwin = declaredNoCSharpTwin;
+        }
+
+        /// <summary>The declared paths whose item was found without a C# twin.</summary>
+        public HashSet<string> SuppressedPaths => suppressed;
+
+        /// <summary>The declared paths whose item has a C# twin.</summary>
+        public HashSet<string> TwinnedPaths => twinned;
 
         public static string MembersScope(string rustTypeName) => "members:" + rustTypeName;
 
@@ -74,8 +95,24 @@ namespace Acacia.Analyzers
             list.Add(new CsItem(location, label, display, pairName));
         }
 
+        public void RustTwinned(string crateName, string display)
+        {
+            string path = RustApiCatalog.ItemPath(crateName, display);
+            if (declaredNoCSharpTwin.Contains(path))
+            {
+                twinned.Add(path);
+            }
+        }
+
         public void RustMissing(string scope, string label, string display, string crateName, string pairName)
         {
+            string path = RustApiCatalog.ItemPath(crateName, display);
+            if (declaredNoCSharpTwin.Contains(path))
+            {
+                suppressed.Add(path);
+                return;
+            }
+
             if (!rustByScope.TryGetValue(scope, out List<RustItem>? list))
             {
                 list = new List<RustItem>();

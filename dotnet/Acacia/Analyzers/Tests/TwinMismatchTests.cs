@@ -259,6 +259,6 @@ public sealed class TwinMismatchTests
         Assert.Equal(DiagnosticSeverity.Error, DiagnosticDescriptors.NonPublicNestedTypesOnly.DefaultSeverity);
         Assert.Equal(DiagnosticSeverity.Error, DiagnosticDescriptors.NamespaceEqualsFolder.DefaultSeverity);
         Assert.Equal(DiagnosticSeverity.Error, DiagnosticDescriptors.OneTopLevelTypePerFile.DefaultSeverity);
-        Assert.Equal(DiagnosticSeverity.Error, DiagnosticDescriptors.NoRustTwinNeedsReason.DefaultSeverity);
+        Assert.Equal(DiagnosticSeverity.Error, DiagnosticDescriptors.TwinMarkerNeedsReason.DefaultSeverity);
     }
 }

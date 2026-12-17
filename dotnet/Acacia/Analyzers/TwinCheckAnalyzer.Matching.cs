@@ -616,7 +616,7 @@ namespace Acacia.Analyzers
         {
             foreach (AttributeData attribute in symbol.GetAttributes())
             {
-                if (NoRustTwinReasonAnalyzer.IsMarker(attribute.AttributeClass))
+                if (NoRustTwinReasonAnalyzer.IsNoRustTwinMarker(attribute.AttributeClass))
                 {
                     return true;
                 }
