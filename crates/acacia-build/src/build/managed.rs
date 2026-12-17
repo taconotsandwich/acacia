@@ -15,7 +15,7 @@ use super::managed_weaver::ensure_weaver_dll;
 use super::runtime::runtime_engine_package_ids_for_build;
 use super::runtime_toolchain::nativeaot_toolchain_path_prepends;
 use super::web_managed::build_web_csharp_project;
-use super::{BuildContext, BuildError, engine_output_root, resolve_engine_paths, workspace_root};
+use super::{BuildContext, BuildError, resolve_engine_paths};
 use crate::platform::{
     BuildProfile, ManagedHostMode, TargetPlatform, resolve_managed_host_mode, resolve_requested_runtime,
 };
@@ -154,7 +154,7 @@ pub(super) fn step_compile_csharp(ctx: &BuildContext) -> Result<ManagedBuildOutp
             let (sdk_dotnet, _sdk_source) = prepare_sdk_dotnet(ctx)?;
             let metadata_assembly_list = ctx.cache_dir.join("script-metadata/web-assemblies.txt");
             build_web_csharp_project(ctx, &sdk_dotnet, &csproj, &output_dir, &metadata_assembly_list)?;
-            let weaver_dll = resolve_weaver_dll()?;
+            let weaver_dll = resolve_weaver_dll(ctx)?;
             emit_script_metadata(
                 ctx,
                 &weaver_dll,
@@ -260,7 +260,7 @@ pub(super) fn step_compile_csharp(ctx: &BuildContext) -> Result<ManagedBuildOutp
     } else {
         reset_metadata_assembly_list(&metadata_assembly_list)?;
         let mut builder =
-            acacia_scripting_build::NativeAotBuilder::new(&csproj, &engine_output_root()?, &package_defines)
+            acacia_scripting_build::NativeAotBuilder::new(&csproj, &ctx.engine_output_root, &package_defines)
                 .control(ctx.dotnet_control())
                 .acacia_sdk_source(&sdk_source, acacia_engine_identity::ENGINE_VERSION)
                 .output_dir(&output_dir)
@@ -278,7 +278,7 @@ pub(super) fn step_compile_csharp(ctx: &BuildContext) -> Result<ManagedBuildOutp
         eprintln!("  NativeAOT compilation complete");
     }
 
-    let weaver_dll = resolve_weaver_dll()?;
+    let weaver_dll = resolve_weaver_dll(ctx)?;
     emit_script_metadata(
         ctx,
         &weaver_dll,
@@ -296,11 +296,11 @@ pub(super) fn step_compile_csharp(ctx: &BuildContext) -> Result<ManagedBuildOutp
 
 pub(super) fn prepare_sdk_dotnet(ctx: &BuildContext) -> Result<(DotnetSdk, PathBuf), BuildError> {
     let dotnet = super::dotnet_sdk(ctx)?;
-    let workspace = workspace_root();
+    let workspace = ctx.engine_source_root.as_path();
     let workspace_opt = workspace
         .join("dotnet/Acacia/Sdk/Acacia.Sdk.csproj")
         .is_file()
-        .then_some(workspace.as_path());
+        .then_some(workspace);
     let sdk_source = ensure_acacia_sdk_source(
         &dotnet,
         workspace_opt,
@@ -367,7 +367,7 @@ pub(super) fn build_managed_engine_dll(
     configuration: &str,
     dotnet_output: &DotnetOutput,
 ) -> Result<PathBuf, BuildError> {
-    let workspace = workspace_root();
+    let workspace = &ctx.engine_source_root;
     let project = workspace.join("dotnet/Acacia/Engine/Acacia.Engine.csproj");
     let output_dir = ctx.build_dir.join("engine-managed");
     if output_dir.exists() {
@@ -378,7 +378,7 @@ pub(super) fn build_managed_engine_dll(
     let dotnet = super::dotnet_sdk(ctx)?;
     let output = ctx.run_command(
         dotnet
-            .command_in(&workspace)
+            .command_in(workspace)
             .arg("build")
             .arg(&project)
             .arg("-c")
@@ -407,16 +407,16 @@ pub(super) fn build_managed_engine_dll(
     Ok(dll)
 }
 
-fn resolve_weaver_dll() -> Result<PathBuf, BuildError> {
-    if let Some(paths) = resolve_engine_paths(None)
+fn resolve_weaver_dll(ctx: &BuildContext) -> Result<PathBuf, BuildError> {
+    if let Some(paths) = resolve_engine_paths(&ctx.engine_output_root, None)
         && let Some(weaver) = paths.weaver_dll
     {
         return Ok(weaver);
     }
-    let workspace = workspace_root();
+    let tools = acacia_scripting_build::WHOLE_ENGINE.output_root(&ctx.engine_output_root);
     for config in ["Release", "Debug"] {
-        let candidate = workspace
-            .join("target/dotnet/bin/Acacia.Weaver")
+        let candidate = tools
+            .join("bin/Acacia.Weaver")
             .join(config)
             .join("net10.0/Acacia.Weaver.dll");
         if candidate.is_file() {

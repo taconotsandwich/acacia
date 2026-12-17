@@ -384,7 +384,7 @@ fn plugin_manifest_with_dependencies(dir: &Path, entries: &[(&str, &Path)]) {
 #[test]
 fn a_plugin_anchored_to_this_checkout_earns_no_engine_checkout_note() {
     let dir = tempfile::tempdir().unwrap();
-    let engine = workspace_root().join("crates");
+    let engine = acacia_paths::engine_source_root().join("crates");
     plugin_manifest_with_dependencies(
         dir.path(),
         &[
@@ -394,7 +394,7 @@ fn a_plugin_anchored_to_this_checkout_earns_no_engine_checkout_note() {
     );
     let error = BuildError::IO(std::io::Error::other("cargo said no"));
     assert_eq!(
-        native_plugins::explain_engine_checkout(dir.path(), error).to_string(),
+        native_plugins::explain_engine_checkout(&acacia_paths::engine_source_root(), dir.path(), error).to_string(),
         "cargo said no"
     );
 }
@@ -409,7 +409,7 @@ fn a_plugin_anchored_to_another_checkout_names_both_checkouts() {
     plugin_manifest_with_dependencies(
         &plugin,
         &[
-            ("acacia-dylib", &workspace_root().join("crates/acacia-dylib")),
+            ("acacia-dylib", &acacia_paths::engine_source_root().join("crates/acacia-dylib")),
             ("acacia-script-rs", &other.join("crates/acacia-script-rs")),
         ],
     );
@@ -417,6 +417,7 @@ fn a_plugin_anchored_to_another_checkout_names_both_checkouts() {
     let raw = "failed to resolve native plugin 'game-scripts' dependency graph with cargo metadata:\n\
                error: package collision in the lockfile";
     let explained = native_plugins::explain_engine_checkout(
+        &acacia_paths::engine_source_root(),
         &plugin,
         BuildError::IO(std::io::Error::other(raw)),
     )
@@ -430,7 +431,7 @@ fn a_plugin_anchored_to_another_checkout_names_both_checkouts() {
         "{explained}"
     );
     assert!(
-        explained.contains(&std::fs::canonicalize(workspace_root()).unwrap().display().to_string()),
+        explained.contains(&std::fs::canonicalize(acacia_paths::engine_source_root()).unwrap().display().to_string()),
         "{explained}"
     );
 }
@@ -445,13 +446,13 @@ fn a_path_dependency_that_is_not_an_engine_crate_is_ignored() {
     plugin_manifest_with_dependencies(
         &plugin,
         &[
-            ("acacia-script-rs", &workspace_root().join("crates/acacia-script-rs")),
+            ("acacia-script-rs", &acacia_paths::engine_source_root().join("crates/acacia-script-rs")),
             ("quest-pathfinding", &vendored),
         ],
     );
     let error = BuildError::IO(std::io::Error::other("cargo said no"));
     assert_eq!(
-        native_plugins::explain_engine_checkout(&plugin, error).to_string(),
+        native_plugins::explain_engine_checkout(&acacia_paths::engine_source_root(), &plugin, error).to_string(),
         "cargo said no"
     );
 }

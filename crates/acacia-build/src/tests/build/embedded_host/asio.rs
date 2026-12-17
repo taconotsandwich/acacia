@@ -33,7 +33,7 @@ fn audio_hosts_resolve_backend_dependencies_outside_the_engine_workspace() {
         ),
     ] {
         let directory = tempfile::tempdir().unwrap();
-        let runtime = workspace_root().join("crates/acacia-runtime");
+        let runtime = acacia_paths::engine_source_root().join("crates/acacia-runtime");
         let manifest = render_host_cargo_toml(
             &runtime,
             &[],
@@ -45,7 +45,7 @@ fn audio_hosts_resolve_backend_dependencies_outside_the_engine_workspace() {
         std::fs::write(directory.path().join("Cargo.toml"), manifest).unwrap();
         std::fs::create_dir(directory.path().join("src")).unwrap();
         std::fs::write(directory.path().join("src/main.rs"), "fn main() {}\n").unwrap();
-        copy_workspace_cargo_lock(directory.path()).unwrap();
+        copy_workspace_cargo_lock(&acacia_paths::engine_source_root(), directory.path()).unwrap();
         let mut command = std::process::Command::new("cargo");
         command
             .args([
@@ -57,7 +57,7 @@ fn audio_hosts_resolve_backend_dependencies_outside_the_engine_workspace() {
                 triple,
             ])
             .current_dir(directory.path());
-        acacia_engine_identity::toolchain::configure(&mut command, &workspace_root()).unwrap();
+        acacia_engine_identity::toolchain::configure(&mut command, &acacia_paths::engine_source_root()).unwrap();
         let output = command.output().unwrap();
         assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
         let metadata: cargo_metadata::Metadata = serde_json::from_slice(&output.stdout).unwrap();

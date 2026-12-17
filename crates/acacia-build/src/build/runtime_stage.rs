@@ -10,7 +10,7 @@ use super::{
     content_image::write_content_image,
     managed_metadata::{BUILD_METADATA_ARTIFACTS, RUNTIME_METADATA_ARTIFACTS},
     no_std_host::NoStdHostShape,
-    wasm, workspace_root,
+    wasm,
 };
 
 // Stages (copies) the runtime binary, scripts, and data into
@@ -43,7 +43,7 @@ pub(super) fn step_link(
                     eprintln!("  staged executable: {}", output_dir.join(&product_name).display());
                 }
                 Some(NoStdHostShape::BareStaticlib) => {
-                    stage_bare_host(runtime_dir, staging_dir)?;
+                    stage_bare_host(&ctx.engine_source_root, runtime_dir, staging_dir)?;
                     eprintln!("  staged bare host artifacts: {}", output_dir.display());
                 }
                 None => {
@@ -125,7 +125,7 @@ pub(super) fn step_link(
     Ok(output_dir)
 }
 
-fn stage_bare_host(runtime_dir: &Path, staging_dir: &Path) -> Result<(), BuildError> {
+fn stage_bare_host(engine_root: &Path, runtime_dir: &Path, staging_dir: &Path) -> Result<(), BuildError> {
     for artifact in ["libacacia_host.a", "acacia-runtime-linkcheck"] {
         let source = runtime_dir.join(artifact);
         if !source.is_file() {
@@ -135,7 +135,7 @@ fn stage_bare_host(runtime_dir: &Path, staging_dir: &Path) -> Result<(), BuildEr
     }
     make_executable(&staging_dir.join("acacia-runtime-linkcheck"))?;
 
-    let header = workspace_root().join("crates/acacia-boot/include/acacia_host.h");
+    let header = engine_root.join("crates/acacia-boot/include/acacia_host.h");
     if !header.is_file() {
         return Err(crate::error::HostBuildError::MissingBareHostHeader { path: header }.into());
     }

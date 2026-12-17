@@ -2,7 +2,7 @@ use std::path::{Path, PathBuf};
 
 use crate::error::{BuildError, WasmInspectError, WebBuildError};
 
-use super::{BuildContext, BuildProfile, workspace_root};
+use super::{BuildContext, BuildProfile};
 
 const REQUIRED_WEB_ENTRY_EXPORT: &str = "acacia_runtime_run_web";
 
@@ -156,7 +156,7 @@ fn wasm_bindgen_profile_args(profile: BuildProfile) -> &'static [&'static str] {
 }
 
 fn resolve_wasm_bindgen_cli(ctx: &BuildContext) -> Result<PathBuf, BuildError> {
-    let version = locked_wasm_bindgen_version()?;
+    let version = locked_wasm_bindgen_version(&ctx.engine_source_root)?;
     let root = ctx.cache_dir.join("tools").join("wasm-bindgen").join(&version);
     let binary = root.join("bin").join(wasm_bindgen_binary_name());
     let _lock = lock_wasm_bindgen_install(ctx, &root)?;
@@ -166,7 +166,7 @@ fn resolve_wasm_bindgen_cli(ctx: &BuildContext) -> Result<PathBuf, BuildError> {
 
     eprintln!("  installing wasm-bindgen-cli {version} into {}", root.display());
     std::fs::create_dir_all(&root)?;
-    let mut command = install_command(&workspace_root(), &root, &version)?;
+    let mut command = install_command(&ctx.engine_source_root, &root, &version)?;
     let output = ctx.run_command(&mut command, "install wasm-bindgen-cli")?;
     if !output.status.success() {
         return Err(WebBuildError::InstallWasmBindgenNonZeroExit {
@@ -247,8 +247,8 @@ struct CargoLockPackage {
     version: String,
 }
 
-fn locked_wasm_bindgen_version() -> Result<String, BuildError> {
-    let lock_path = workspace_root().join("Cargo.lock");
+fn locked_wasm_bindgen_version(engine_root: &Path) -> Result<String, BuildError> {
+    let lock_path = engine_root.join("Cargo.lock");
     let lock_text = std::fs::read_to_string(&lock_path).map_err(|source| WebBuildError::ReadWorkspaceCargoLock {
         path: lock_path,
         source,

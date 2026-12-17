@@ -620,7 +620,7 @@ fn no_std_graph_judges_the_features_the_linked_graph_resolves() {
 #[test]
 fn the_graph_listing_leaves_out_proc_macros_that_run_on_the_build_host() {
     let command = tree_command(
-        &super::super::workspace_root(),
+        &acacia_paths::engine_source_root(),
         Utf8Path::new("generated/Cargo.toml"),
         "x86_64-unknown-linux-gnu",
     )

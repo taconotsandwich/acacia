@@ -6,7 +6,7 @@ use acacia_project::manifest::{BuildHostKind, BuildReleaseSection};
 
 use crate::platform::{BuildProfile, ResolvedBuildTarget, TargetPlatform};
 
-use super::{BuildContext, BuildError, workspace_root};
+use super::{BuildContext, BuildError};
 
 pub(super) fn runtime_build_config(ctx: &BuildContext) -> BuildReleaseSection {
     let mut config = if ctx.profile == BuildProfile::Release {
@@ -213,7 +213,7 @@ fn web_worklet_build_config_error(probe_error: Option<BuildError>) -> BuildError
 
 fn rustc_accepts_unstable_flags(context: &super::BuildContext, toolchain: Option<&str>) -> Result<bool, BuildError> {
     let mut command = Command::new("rustc");
-    command.arg("-Z").arg("help").current_dir(workspace_root());
+    command.arg("-Z").arg("help").current_dir(&context.engine_source_root);
     if let Some(toolchain) = toolchain {
         command.env("RUSTUP_TOOLCHAIN", toolchain);
     }

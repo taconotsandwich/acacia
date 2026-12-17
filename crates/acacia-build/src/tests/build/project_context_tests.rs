@@ -41,6 +41,14 @@ enabled = []
         ctx.host_kind(),
         acacia_project::manifest::BuildHostKind::Std
     );
+    // The build compiles against the engine source this tool resolves, and
+    // writes where builds of that source write: a checkout's `target`.
+    assert_eq!(ctx.engine_source_root, acacia_paths::engine_source_root());
+    assert_eq!(ctx.engine_output_root, ctx.engine_source_root.join("target"));
+    assert_eq!(
+        ctx.engine_identity,
+        acacia_engine_identity::capture::from_source(&ctx.engine_source_root).unwrap()
+    );
 }
 
 #[test]

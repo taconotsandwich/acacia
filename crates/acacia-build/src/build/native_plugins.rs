@@ -14,7 +14,6 @@ use crate::platform::{BuildProfile, TargetPlatform};
 
 use super::{
     BuildContext, BuildError, project_play::inspect_project_scripts, runtime_toolchain::configure_runtime_build_env,
-    workspace_root,
 };
 
 pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), BuildError> {
@@ -191,7 +190,7 @@ pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), Bu
                     .is_some_and(|flag| flag.load(std::sync::atomic::Ordering::Acquire))
             },
         )?;
-        let mut command = plugin_command(ctx, &workspace_root(), &plugin, &target_triple)?;
+        let mut command = plugin_command(ctx, &ctx.engine_source_root, &plugin, &target_triple)?;
         let output = ctx.run_command(&mut command, &format!("build native plugin '{key}'"))?;
         if !output.status.success() {
             return Err(crate::error::HostBuildError::NativePluginBuildNonZeroExit {
@@ -427,13 +426,14 @@ pub(super) fn dylib_filename_for_target(crate_name: &str, target: TargetPlatform
 /// its side the two checkouts are just two path sources publishing the same
 /// package name and version. The check here is positive rather than a match on
 /// cargo's text: it resolves the manifest's own `path` dependencies and compares
-/// the checkout they land in against [`workspace_root`], so it stays correct
-/// when cargo rewords its diagnostics.
-pub(super) fn explain_engine_checkout(plugin_crate_dir: &Path, error: BuildError) -> BuildError {
+/// the checkout they land in against `engine_root`, the engine source the
+/// build compiles against, so it stays correct when cargo rewords its
+/// diagnostics.
+pub(super) fn explain_engine_checkout(engine_root: &Path, plugin_crate_dir: &Path, error: BuildError) -> BuildError {
     if matches!(error, BuildError::Process(_)) {
         return error;
     }
-    match engine_checkout_mismatch_note(plugin_crate_dir) {
+    match engine_checkout_mismatch_note(engine_root, plugin_crate_dir) {
         Some((manifest, foreign, cli_checkout)) => BuildError::EngineCheckoutMismatch {
             source: Box::new(error),
             manifest,
@@ -444,11 +444,14 @@ pub(super) fn explain_engine_checkout(plugin_crate_dir: &Path, error: BuildError
     }
 }
 
-fn engine_checkout_mismatch_note(plugin_crate_dir: &Path) -> Option<(PathBuf, Vec<PathBuf>, PathBuf)> {
+fn engine_checkout_mismatch_note(
+    engine_root: &Path,
+    plugin_crate_dir: &Path,
+) -> Option<(PathBuf, Vec<PathBuf>, PathBuf)> {
     let manifest_path = plugin_crate_dir.join("Cargo.toml");
     let text = std::fs::read_to_string(&manifest_path).ok()?;
     let manifest = toml::from_str::<toml::Value>(&text).ok()?;
-    let cli_checkout = canonical(&workspace_root());
+    let cli_checkout = canonical(engine_root);
     let foreign = foreign_engine_checkouts(plugin_crate_dir, &manifest, &cli_checkout);
     if foreign.is_empty() {
         return None;

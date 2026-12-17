@@ -27,7 +27,6 @@ use super::{
         runtime_uses_host_target, snapshot_host_runtime_artifact, write_runtime_build_receipt,
     },
     runtime_toolchain::configure_runtime_build_env,
-    workspace_root,
 };
 
 /// A native plugin linked into the runtime host cargo graph.
@@ -149,19 +148,22 @@ pub(super) fn generate_checked_host(
     }
     features.extend(content_compression_cargo_features(ctx)?);
     generate_embedded_host_crate(
-        plugins,
+        &HostCrate {
+            engine_root: &ctx.engine_source_root,
+            plugins,
+            features: &features,
+            profiles: &acacia_project::cargo_workspace::profiles_toml(&ctx.project_dir)?,
+            server: ctx.is_server(),
+            target: ctx.target,
+            project_kind: ctx.manifest.project.kind,
+        },
         host_dir,
-        &features,
-        &acacia_project::cargo_workspace::profiles_toml(&ctx.project_dir)?,
-        ctx.is_server(),
-        ctx.target,
-        ctx.manifest.project.kind,
     )?;
     // The generated host is the one graph that carries this CLI's engine crates
     // and the plugin's side by side, so a plugin anchored to another acacia
     // checkout collides here rather than in the plugin's own build.
     super::cargo_graph::validate_generated_host_graph(ctx, &host_dir.join("Cargo.toml"))
-        .map_err(|error| explain_host_error(plugins, error))?;
+        .map_err(|error| explain_host_error(&ctx.engine_source_root, plugins, error))?;
     Ok(features)
 }
 
@@ -185,7 +187,7 @@ fn compile_checked_host(
         ctx.profile,
         &ctx.manifest.build.release,
     );
-    let host_target_dir = super::runtime_cache::engine_source_cache(&host_dir.join("target"), &workspace_root())?;
+    let host_target_dir = super::runtime_cache::engine_source_cache(&host_dir.join("target"), &ctx.engine_source_root)?;
     let EmbeddedHostCargoLayout {
         cargo_artifact_dir,
         target_args: _,
@@ -195,7 +197,7 @@ fn compile_checked_host(
 
     let mut command = host_command(
         ctx,
-        &workspace_root(),
+        &ctx.engine_source_root,
         host_dir,
         &host_target_dir,
         uses_host_default_layout,
@@ -213,6 +215,7 @@ fn compile_checked_host(
         let stderr = String::from_utf8_lossy(&output.stderr);
         let note = duplicate_export_note(&stderr, plugins);
         return Err(explain_host_error(
+            &ctx.engine_source_root,
             plugins,
             crate::error::HostBuildError::EmbeddedHostCargoBuildNonZeroExit {
                 status: output.status,
@@ -259,28 +262,41 @@ fn duplicate_export_note(stderr: &str, plugins: &[EmbeddedNativePlugin]) -> Stri
     )
 }
 
-fn explain_host_error(plugins: &[EmbeddedNativePlugin], error: BuildError) -> BuildError {
+fn explain_host_error(engine_root: &Path, plugins: &[EmbeddedNativePlugin], error: BuildError) -> BuildError {
     match plugins.first() {
-        Some(plugin) => super::native_plugins::explain_engine_checkout(&plugin.crate_dir, error),
+        Some(plugin) => super::native_plugins::explain_engine_checkout(engine_root, &plugin.crate_dir, error),
         None => error,
     }
 }
 
-fn generate_embedded_host_crate(
-    plugins: &[EmbeddedNativePlugin],
-    host_dir: &Path,
-    features: &[String],
-    profiles: &str,
+/// What the generated host crate is rendered from.
+struct HostCrate<'a> {
+    /// The engine source whose `acacia-runtime` and `Cargo.lock` the host uses.
+    engine_root: &'a Path,
+    plugins: &'a [EmbeddedNativePlugin],
+    features: &'a [String],
+    profiles: &'a str,
     server: bool,
     target: TargetPlatform,
     project_kind: acacia_project::manifest::ProjectKind,
-) -> Result<(), BuildError> {
+}
+
+fn generate_embedded_host_crate(host: &HostCrate<'_>, host_dir: &Path) -> Result<(), BuildError> {
+    let HostCrate {
+        engine_root,
+        plugins,
+        features,
+        profiles,
+        server,
+        target,
+        project_kind,
+    } = *host;
     let src_dir = host_dir.join("src");
     std::fs::create_dir_all(&src_dir)?;
     let cargo_config_dir = host_dir.join(".cargo");
     std::fs::create_dir_all(&cargo_config_dir)?;
 
-    let acacia_runtime_dir = workspace_root().join("crates").join("acacia-runtime");
+    let acacia_runtime_dir = engine_root.join("crates").join("acacia-runtime");
     std::fs::write(
         host_dir.join("Cargo.toml"),
         render_host_cargo_toml(&acacia_runtime_dir, plugins, features, profiles, server, target),
@@ -297,7 +313,7 @@ fn generate_embedded_host_crate(
     // re-resolved from scratch: the copied lock fixes every shared crate. The
     // mandatory metadata validation resolves the generated host and plugin
     // into this lock before the subsequent `--locked` build.
-    copy_workspace_cargo_lock(host_dir)?;
+    copy_workspace_cargo_lock(engine_root, host_dir)?;
 
     Ok(())
 }
@@ -512,8 +528,8 @@ pub(super) fn toml_escape(value: &str) -> String {
     value.replace('\\', "\\\\").replace('"', "\\\"")
 }
 
-pub(super) fn copy_workspace_cargo_lock(host_dir: &Path) -> Result<(), BuildError> {
-    let workspace_lock = workspace_root().join("Cargo.lock");
+pub(super) fn copy_workspace_cargo_lock(engine_root: &Path, host_dir: &Path) -> Result<(), BuildError> {
+    let workspace_lock = engine_root.join("Cargo.lock");
     if workspace_lock.is_file() {
         std::fs::copy(workspace_lock, host_dir.join("Cargo.lock"))?;
     }
@@ -568,7 +584,7 @@ fn host_command(
     // triple-qualified artifact layout above.
     apply_runtime_build_config(ctx, &mut command);
     if ctx.profile == BuildProfile::Release {
-        super::release_paths::apply(&ctx.project_dir, &ctx.resolved_target.triple, &mut command);
+        super::release_paths::apply(ctx, &mut command);
     }
 
     acacia_engine_identity::toolchain::configure(&mut command, engine_root)?;

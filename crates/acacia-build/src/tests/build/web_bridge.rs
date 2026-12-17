@@ -20,7 +20,7 @@ fn context(project: &Path, testing: bool) -> BuildContext {
 
 #[test]
 fn write_web_bridge_artifacts_writes_generated_bridge_files_under_cache_dir() {
-    let model = acacia_bindgen::ApiModel::load_workspace(&workspace_root()).unwrap();
+    let model = acacia_bindgen::ApiModel::load_workspace(&acacia_paths::engine_source_root()).unwrap();
     let expected_c = acacia_bindgen::emit_web_bridge::emitters::emit_web_bridge_c(&model);
     let expected_js = acacia_bindgen::emit_web_bridge::emitters::emit_web_bridge_js(&model);
 

@@ -367,7 +367,7 @@ fn dev_csharp_build_uses_coreclr_and_builds_source_generator() {
             .is_file()
     );
     assert!(
-        workspace_root()
+        acacia_paths::engine_source_root()
             .join("target/dotnet/bin/Acacia.SourceGenerator/Release/netstandard2.0/Acacia.SourceGenerator.dll")
             .is_file()
     );

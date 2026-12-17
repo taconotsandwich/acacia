@@ -31,6 +31,11 @@ pub struct BuildContext {
     /// The identity macOS bundles are signed with; `None` looks one up.
     pub codesign_identity: Option<String>,
     pub engine_identity: acacia_engine_identity::EngineBuildIdentity,
+    /// The engine source the build compiles against
+    /// (`acacia_paths::engine_source_root`), resolved with its identity.
+    pub(super) engine_source_root: PathBuf,
+    /// Where builds of that source write (`acacia_paths::engine_output_root`).
+    pub(super) engine_output_root: PathBuf,
     pub project_dir: PathBuf,
     pub manifest: ProjectManifest,
     pub engine_packages: ResolvedEnginePackages,
@@ -201,6 +206,9 @@ impl BuildContext {
             acacia_paths::project_cache_dir(&project_dir)
         };
         let asset_dir = project_dir.join("assets");
+        let engine_source_root = acacia_paths::engine_source_root();
+        let engine_identity = acacia_engine_identity::capture::from_source(&engine_source_root)?;
+        let engine_output_root = acacia_paths::engine_output_root(&engine_source_root)?;
 
         Ok(Self {
             test_host: None,
@@ -209,7 +217,9 @@ impl BuildContext {
             import_worker: None,
             import_cache_retry: None,
             codesign_identity: None,
-            engine_identity: acacia_engine_identity::capture::from_source(&super::workspace_root())?,
+            engine_identity,
+            engine_source_root,
+            engine_output_root,
             project_dir: project_dir.to_path_buf(),
             manifest,
             engine_packages,

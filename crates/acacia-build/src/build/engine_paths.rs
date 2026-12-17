@@ -1,32 +1,27 @@
 use std::path::{Path, PathBuf};
 
-pub(super) fn workspace_root() -> PathBuf {
-    acacia_paths::engine_source_root()
-}
-
-/// Where builds of the engine at [`workspace_root`] write.
-pub(super) fn engine_output_root() -> Result<PathBuf, super::BuildError> {
-    Ok(acacia_paths::engine_output_root(&workspace_root())?)
-}
-
-/// In-repo directories probed, in order, for the managed engine assembly and
-/// the managed build tools.
+/// Directories probed, in order, for the managed engine assembly and the
+/// managed build tools in `whole_engine_root`, the whole engine's plain
+/// build root in the engine output root.
 ///
 /// `acacia build` builds the IL weaver and the Roslyn source generator in
 /// `Release`, so each tool's `Release` output is listed ahead of its `Debug`
 /// output: that is the copy the build itself just produced. The `Debug` entries
 /// stay for a developer who built either project by hand.
-pub(super) fn engine_path_candidates(workspace_root: &Path) -> Vec<PathBuf> {
+pub(super) fn engine_path_candidates(whole_engine_root: &Path) -> Vec<PathBuf> {
     vec![
-        workspace_root.join("target/dotnet/bin/Acacia.Engine/Debug/net10.0"),
-        workspace_root.join("target/dotnet/bin/Acacia.SourceGenerator/Release/netstandard2.0"),
-        workspace_root.join("target/dotnet/bin/Acacia.SourceGenerator/Debug/netstandard2.0"),
-        workspace_root.join("target/dotnet/bin/Acacia.Weaver/Release/net10.0"),
-        workspace_root.join("target/dotnet/bin/Acacia.Weaver/Debug/net10.0"),
+        whole_engine_root.join("bin/Acacia.Engine/Debug/net10.0"),
+        whole_engine_root.join("bin/Acacia.SourceGenerator/Release/netstandard2.0"),
+        whole_engine_root.join("bin/Acacia.SourceGenerator/Debug/netstandard2.0"),
+        whole_engine_root.join("bin/Acacia.Weaver/Release/net10.0"),
+        whole_engine_root.join("bin/Acacia.Weaver/Debug/net10.0"),
     ]
 }
 
-pub(super) fn resolve_engine_paths(exact_engine_dll: Option<PathBuf>) -> Option<acacia_project::scaffold::EnginePaths> {
+pub(super) fn resolve_engine_paths(
+    engine_output_root: &Path,
+    exact_engine_dll: Option<PathBuf>,
+) -> Option<acacia_project::scaffold::EnginePaths> {
     use acacia_project::scaffold::EnginePaths;
 
     let mut candidates: Vec<PathBuf> = Vec::new();
@@ -35,7 +30,9 @@ pub(super) fn resolve_engine_paths(exact_engine_dll: Option<PathBuf>) -> Option<
         candidates.push(PathBuf::from(dir));
     }
 
-    candidates.extend(engine_path_candidates(&workspace_root()));
+    candidates.extend(engine_path_candidates(
+        &acacia_scripting_build::WHOLE_ENGINE.output_root(engine_output_root),
+    ));
 
     if let Ok(exe) = std::env::current_exe()
         && let Some(dir) = exe.parent().and_then(|p| p.parent()).map(|p| p.join("lib/dotnet"))

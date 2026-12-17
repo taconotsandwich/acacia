@@ -41,7 +41,7 @@ impl Built {
 
     fn engine_obj(&self) -> PathBuf {
         self.settings()
-            .output_root(&engine_output_root().unwrap())
+            .output_root(&acacia_paths::engine_output_root(&acacia_paths::engine_source_root()).unwrap())
             .join("obj/Acacia.Engine")
     }
 
@@ -50,7 +50,7 @@ impl Built {
     /// compile into the same folder.
     fn analyzers_obj(&self) -> PathBuf {
         self.settings()
-            .output_root(&engine_output_root().unwrap())
+            .output_root(&acacia_paths::engine_output_root(&acacia_paths::engine_source_root()).unwrap())
             .join("obj/Acacia.Analyzers")
     }
 

@@ -18,7 +18,6 @@ use super::{
     release_profile::{apply_runtime_build_config, cargo_uses_host_default_layout},
     runtime::{remove_runtime_build_receipt, snapshot_host_runtime_artifact, write_runtime_build_receipt},
     runtime_toolchain::configure_runtime_build_env,
-    workspace_root,
 };
 
 #[path = "no_std_host/render.rs"]
@@ -142,7 +141,7 @@ pub(super) fn compile_no_std_host(ctx: &mut BuildContext) -> Result<PathBuf, Bui
     let spec = NoStdHostSpec {
         shape,
         plugins: ctx.host_plugins.clone(),
-        acacia_boot_dir: workspace_root().join("crates/acacia-boot"),
+        acacia_boot_dir: ctx.engine_source_root.join("crates/acacia-boot"),
         triple: triple.clone(),
         profiles: acacia_project::cargo_workspace::profiles_toml(&ctx.project_dir)?,
         heap_bytes: profile.heap_bytes_or_default(),
@@ -151,12 +150,14 @@ pub(super) fn compile_no_std_host(ctx: &mut BuildContext) -> Result<PathBuf, Bui
 
     eprintln!("  target: {triple} (no_std)");
     let host_dir = ctx.build_dir.join("runtime-host");
-    generate_no_std_host_crate(&spec, &host_dir)?;
+    generate_no_std_host_crate(&ctx.engine_source_root, &spec, &host_dir)?;
     super::cargo_graph::validate_generated_host_graph(ctx, &host_dir.join("Cargo.toml")).map_err(|error| match spec
         .plugins
         .first()
     {
-        Some(plugin) => super::native_plugins::explain_engine_checkout(&plugin.crate_dir, error),
+        Some(plugin) => {
+            super::native_plugins::explain_engine_checkout(&ctx.engine_source_root, &plugin.crate_dir, error)
+        }
         None => error,
     })?;
 
@@ -165,7 +166,7 @@ pub(super) fn compile_no_std_host(ctx: &mut BuildContext) -> Result<PathBuf, Bui
     } else {
         ctx.profile.cargo_profile()
     };
-    let host_target_dir = super::runtime_cache::engine_source_cache(&host_dir.join("target"), &workspace_root())?;
+    let host_target_dir = super::runtime_cache::engine_source_cache(&host_dir.join("target"), &ctx.engine_source_root)?;
     let EmbeddedHostCargoLayout {
         cargo_artifact_dir,
         target_args,
@@ -179,7 +180,7 @@ pub(super) fn compile_no_std_host(ctx: &mut BuildContext) -> Result<PathBuf, Bui
     remove_runtime_build_receipt(&ctx.build_dir)?;
     let mut command = host_command(
         ctx,
-        &workspace_root(),
+        &ctx.engine_source_root,
         &host_dir,
         &host_target_dir,
         shape,
@@ -199,7 +200,9 @@ pub(super) fn compile_no_std_host(ctx: &mut BuildContext) -> Result<PathBuf, Bui
     if !status.success() {
         let error = crate::error::HostBuildError::NoStdHostCargoBuildNonZeroExit { status }.into();
         return Err(match spec.plugins.first() {
-            Some(plugin) => super::native_plugins::explain_engine_checkout(&plugin.crate_dir, error),
+            Some(plugin) => {
+                super::native_plugins::explain_engine_checkout(&ctx.engine_source_root, &plugin.crate_dir, error)
+            }
             None => error,
         });
     }
@@ -223,7 +226,7 @@ fn profile_pinned_triple(target: TargetPlatform, profile_target: Option<&str>) -
     (target == TargetPlatform::Bare).then_some(profile_target).flatten()
 }
 
-fn generate_no_std_host_crate(spec: &NoStdHostSpec, host_dir: &Path) -> Result<(), BuildError> {
+fn generate_no_std_host_crate(engine_root: &Path, spec: &NoStdHostSpec, host_dir: &Path) -> Result<(), BuildError> {
     let src_dir = host_dir.join("src");
     std::fs::create_dir_all(&src_dir)?;
     let obsolete_build_script = host_dir.join("build.rs");
@@ -245,7 +248,7 @@ fn generate_no_std_host_crate(spec: &NoStdHostSpec, host_dir: &Path) -> Result<(
         }
     }
     std::fs::write(cargo_config_dir.join("config.toml"), HOST_CARGO_CONFIG)?;
-    copy_workspace_cargo_lock(host_dir)?;
+    copy_workspace_cargo_lock(engine_root, host_dir)?;
     Ok(())
 }
 
@@ -308,7 +311,7 @@ fn host_command(
     }
     apply_runtime_build_config(ctx, &mut command);
     if ctx.profile == BuildProfile::Release {
-        super::release_paths::apply(&ctx.project_dir, &ctx.resolved_target.triple, &mut command);
+        super::release_paths::apply(ctx, &mut command);
     }
 
     acacia_engine_identity::toolchain::configure(&mut command, engine_root)?;

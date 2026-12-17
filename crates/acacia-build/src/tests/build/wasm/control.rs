@@ -23,7 +23,7 @@ fn fixture() -> (tempfile::TempDir, BuildContext, PathBuf) {
     let root = context
         .cache_dir
         .join("tools/wasm-bindgen")
-        .join(locked_wasm_bindgen_version().unwrap());
+        .join(locked_wasm_bindgen_version(&context.engine_source_root).unwrap());
     std::fs::create_dir_all(root.join("bin")).unwrap();
     (directory, context, root)
 }
@@ -38,7 +38,7 @@ fn tool(root: &Path, source: &str) -> PathBuf {
 #[test]
 fn cached_wasm_tool_generates_bindings_under_the_build_budget() {
     let (directory, context, root) = fixture();
-    let version = locked_wasm_bindgen_version().unwrap();
+    let version = locked_wasm_bindgen_version(&context.engine_source_root).unwrap();
     tool(
         &root,
         &format!(
@@ -57,7 +57,7 @@ fn cached_wasm_tool_generates_bindings_under_the_build_budget() {
 #[test]
 fn web_entry_is_validated_after_bindgen_restores_its_name() {
     let (directory, context, root) = fixture();
-    let version = locked_wasm_bindgen_version().unwrap();
+    let version = locked_wasm_bindgen_version(&context.engine_source_root).unwrap();
     tool(
         &root,
         &format!(

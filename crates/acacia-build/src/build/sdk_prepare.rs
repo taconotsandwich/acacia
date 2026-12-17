@@ -10,9 +10,9 @@ use acacia_scripting_build::{
     DotnetSdk, DotnetSdkControl, EngineBuildSettings, lock_engine_output_root, msbuild_property_arg,
 };
 
+use super::BuildError;
 use super::dotnet_command::build_failure;
 use super::managed::managed_engine_package_defines_for_build;
-use super::{BuildError, engine_output_root, workspace_root};
 
 /// Inputs for `acacia internal prepare-sdk`, invoked on demand by `Acacia.Sdk`
 /// when a caller (such as plain `dotnet build` or an IDE) did not pre-supply
@@ -152,7 +152,7 @@ fn build_workspace_assemblies(
     options: &SdkPrepareOptions,
     package_defines: &str,
 ) -> Result<(PathBuf, Option<PathBuf>, Option<PathBuf>), BuildError> {
-    let workspace = workspace_root();
+    let workspace = acacia_paths::engine_source_root();
     let engine_project = workspace.join("dotnet/Acacia/Engine/Acacia.Engine.csproj");
     if !engine_project.is_file() {
         return Err(crate::error::ManagedBuildError::EngineDllNotFound.into());
@@ -166,7 +166,7 @@ fn build_workspace_assemblies(
         browser: options.browser,
         native_aot: options.native_aot,
     };
-    let output_root = settings.output_root(&engine_output_root()?);
+    let output_root = settings.output_root(&acacia_paths::engine_output_root(&workspace)?);
     let _lock = lock_engine_output_root(&output_root, None, &|| false)?;
     let msbuild_args = settings.msbuild_arguments(&output_root);
     let configuration = if options.configuration.eq_ignore_ascii_case("Release") {

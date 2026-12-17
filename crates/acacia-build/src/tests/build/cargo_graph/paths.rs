@@ -3,7 +3,7 @@ use super::*;
 #[test]
 fn cargo_manifest_arguments_preserve_unicode_spaces_and_spelling() {
     let path = Utf8Path::new("遊戲 workspace/./Cargo.toml");
-    let command = cargo_metadata_command(&super::super::super::workspace_root(), path, "aarch64-apple-darwin").unwrap();
+    let command = cargo_metadata_command(&acacia_paths::engine_source_root(), path, "aarch64-apple-darwin").unwrap();
     let args = command.get_args().collect::<Vec<_>>();
     assert!(
         args.windows(2)

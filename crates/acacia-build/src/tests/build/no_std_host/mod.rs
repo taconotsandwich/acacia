@@ -288,7 +288,7 @@ fn generated_no_std_crate_has_no_build_script() {
     std::fs::create_dir_all(&host_dir).unwrap();
     std::fs::write(host_dir.join("build.rs"), "fn main() {}\n").unwrap();
 
-    generate_no_std_host_crate(&desktop_spec(None), &host_dir).unwrap();
+    generate_no_std_host_crate(&acacia_paths::engine_source_root(), &desktop_spec(None), &host_dir).unwrap();
 
     assert!(host_dir.join("Cargo.toml").is_file());
     assert!(host_dir.join("src/main.rs").is_file());

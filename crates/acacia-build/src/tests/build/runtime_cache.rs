@@ -112,7 +112,7 @@ fn runtime_build_scripts_use_shared_intermediates_with_deep_project_artifacts() 
 "#,
     )
     .unwrap();
-    let target = engine_source_cache(&host.join("target"), &super::super::workspace_root()).unwrap();
+    let target = engine_source_cache(&host.join("target"), &acacia_paths::engine_source_root()).unwrap();
     let report = project.join("observed-build-script-directory");
     let mut command = Command::new("cargo");
     command
