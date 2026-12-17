@@ -352,6 +352,7 @@ pub trait Material: Send + Sync + 'static {
     }
 
     #[allow(clippy::too_many_arguments)]
+    #[doc(hidden)]
     fn create_gpu_bind_group(
         &self,
         _gpu: &GpuDevice,
@@ -368,6 +369,7 @@ pub trait Material: Send + Sync + 'static {
     }
 
     #[allow(clippy::too_many_arguments)]
+    #[doc(hidden)]
     fn create_gpu_bind_group_with_textures(
         &self,
         gpu: &GpuDevice,

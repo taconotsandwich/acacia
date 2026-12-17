@@ -49,6 +49,7 @@ impl LightmapData {
         Ok(Self { size, rgba16_float })
     }
 
+    #[doc(hidden)]
     pub fn from_samples(size: [u32; 2], samples: &[ProbeVolumeSample]) -> Result<Self, &'static str> {
         let count = channels(size).ok_or("invalid lightmap dimensions")?;
         let texels = count / (LIGHTMAP_COEFFICIENT_LAYERS * 4);
@@ -84,6 +85,7 @@ impl LightmapData {
         &self.rgba16_float
     }
 
+    #[doc(hidden)]
     pub fn sample(&self, index: usize) -> Option<ProbeVolumeSample> {
         let texels = (self.size[0] * self.size[1]) as usize;
         if index >= texels {
@@ -121,6 +123,7 @@ impl LightmapData {
         acacia_binary::typed_payload::encode(Self::TYPE_NAME, self)
     }
 
+    #[doc(hidden)]
     pub fn decode(bytes: &[u8]) -> Result<Self, acacia_binary::BinaryError> {
         acacia_binary::typed_payload::decode(Self::TYPE_NAME, bytes)
     }

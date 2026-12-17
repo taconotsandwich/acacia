@@ -100,6 +100,7 @@ pub struct SortLayerSettings {
 }
 
 impl SortLayerSettings {
+    #[doc(hidden)]
     pub const ASSET_TYPE: &'static str = "SortLayerSettingsAsset";
 }
 

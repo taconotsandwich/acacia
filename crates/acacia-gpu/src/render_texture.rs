@@ -15,9 +15,11 @@ pub struct RenderTexture {
     pub width: u32,
     pub height: u32,
     pub format: TextureFormat,
+    #[doc(hidden)]
     pub sample_count: u32,
+    #[doc(hidden)]
     pub color_texture: Option<GpuTextureId>,
-    pub depth_texture: Option<GpuTextureId>,
+    pub(crate) depth_texture: Option<GpuTextureId>,
 }
 
 /// GPU-backed color target for an offscreen render texture.

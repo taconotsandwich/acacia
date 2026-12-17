@@ -143,6 +143,7 @@ pub struct LitMaterialUniforms {
 
 impl LitMaterial {
     /// Build the GPU uniforms from this material's CPU-side data.
+    #[doc(hidden)]
     pub fn to_uniforms(&self) -> LitMaterialUniforms {
         let alpha_cutoff = match self.alpha_mode {
             AlphaMode::Cutoff(c) => c,
@@ -169,7 +170,8 @@ impl LitMaterial {
     }
 
     /// Build uniforms from raw parameters (used by engine when no full material is available).
-    pub fn uniforms_from_params(base_color: [f32; 4], shininess: f32, alpha_cutoff: f32) -> LitMaterialUniforms {
+    #[cfg(test)]
+    pub(crate) fn uniforms_from_params(base_color: [f32; 4], shininess: f32, alpha_cutoff: f32) -> LitMaterialUniforms {
         LitMaterialUniforms {
             base_color,
             shininess,
@@ -183,12 +185,14 @@ impl LitMaterial {
 
     /// Create the bind group layout for lit material (group 3):
     /// binding 0 = uniform buffer, binding 1 = texture, binding 2 = sampler.
+    #[doc(hidden)]
     pub fn bind_group_layout(gpu: &GpuDevice, bind_groups: &mut BindGroupStore) -> GpuBindGroupLayoutId {
         crate::binding_layouts::single_texture_material_layout(gpu, bind_groups, "lit_material")
     }
 
     /// Create a bind group for this material's uniforms, texture, and sampler.
     #[allow(clippy::too_many_arguments)]
+    #[doc(hidden)]
     pub fn create_bind_group(
         &self,
         gpu: &GpuDevice,
@@ -216,6 +220,7 @@ impl LitMaterial {
 
     /// Create a bind group from raw uniforms (no full LitMaterial needed).
     #[allow(clippy::too_many_arguments)]
+    #[doc(hidden)]
     pub fn create_bind_group_raw(
         gpu: &GpuDevice,
         buffers: &mut BufferStore,

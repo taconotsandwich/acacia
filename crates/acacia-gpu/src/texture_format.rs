@@ -26,6 +26,7 @@ pub enum TextureFormat {
 
 impl TextureFormat {
     /// Try to convert a u8 discriminant to a format variant.
+    #[doc(hidden)]
     pub const fn from_u8(v: u8) -> Option<Self> {
         match v {
             0 => Some(Self::Rgba8UnormSrgb),
@@ -42,6 +43,7 @@ impl TextureFormat {
     }
 
     /// Whether this format is supported for offscreen render textures.
+    #[doc(hidden)]
     pub const fn supports_render_texture(self) -> bool {
         matches!(
             self,
@@ -50,6 +52,7 @@ impl TextureFormat {
     }
 
     /// Whether this format is supported for CPU-backed runtime textures.
+    #[doc(hidden)]
     pub const fn supports_runtime_texture(self) -> bool {
         matches!(
             self,
@@ -64,6 +67,7 @@ impl TextureFormat {
     }
 
     /// Bytes per pixel for this format.
+    #[doc(hidden)]
     pub const fn bytes_per_pixel(self) -> usize {
         match self {
             Self::Rgba8UnormSrgb | Self::Rgba8Unorm | Self::R32Float | Self::Rg11B10Ufloat | Self::Rg16Float => 4,
@@ -74,17 +78,8 @@ impl TextureFormat {
         }
     }
 
-    /// Number of channels written or read by callers for this format.
-    pub const fn user_channels(self) -> usize {
-        match self {
-            Self::Rgba8UnormSrgb | Self::Rgba16Float | Self::Rgba32Float | Self::Rgba8Unorm => 4,
-            Self::Rg11B10Ufloat => 3,
-            Self::Rg8Unorm | Self::Rg16Float => 2,
-            Self::R32Float | Self::R8Unorm => 1,
-        }
-    }
-
     /// Convert to the corresponding RHI texture format.
+    #[doc(hidden)]
     pub const fn color_format(self) -> RhiTextureFormat {
         match self {
             Self::Rgba8UnormSrgb => RhiTextureFormat::Rgba8UnormSrgb,
@@ -100,6 +95,7 @@ impl TextureFormat {
     }
 
     /// Convert from an RHI texture format, if it maps to a public texture format.
+    #[doc(hidden)]
     pub const fn from_color_format(format: RhiTextureFormat) -> Option<Self> {
         match format {
             RhiTextureFormat::Rgba8UnormSrgb => Some(Self::Rgba8UnormSrgb),

@@ -236,6 +236,7 @@ pub struct StylizedMaterialUniforms {
 }
 
 impl StylizedMaterial {
+    #[doc(hidden)]
     pub fn to_uniforms(&self) -> StylizedMaterialUniforms {
         let texture_flags = if self.albedo_texture.is_some() || self.albedo_runtime_texture.is_some() {
             PBR_TEXTURE_BASE_COLOR
@@ -245,6 +246,7 @@ impl StylizedMaterial {
         self.to_uniforms_with_texture_flags(texture_flags)
     }
 
+    #[doc(hidden)]
     pub fn to_uniforms_with_texture_flags(&self, texture_flags: u32) -> StylizedMaterialUniforms {
         let alpha_cutoff = match self.alpha_mode {
             AlphaMode::Cutoff(c) => c,
@@ -286,14 +288,7 @@ impl StylizedMaterial {
         }
     }
 
-    pub fn uniforms_from_color(base_color: [f32; 4]) -> StylizedMaterialUniforms {
-        let material = Self {
-            base_color: Color::new(base_color[0], base_color[1], base_color[2], base_color[3]),
-            ..Default::default()
-        };
-        material.to_uniforms_with_texture_flags(0)
-    }
-
+    #[doc(hidden)]
     pub fn bind_group_layout(gpu: &GpuDevice, bind_groups: &mut BindGroupStore) -> GpuBindGroupLayoutId {
         let mut entries = vec![crate::binding_layouts::fragment_uniform_entry(0)];
         entries.extend((0..8).flat_map(|slot| {
@@ -310,6 +305,7 @@ impl StylizedMaterial {
     }
 
     #[allow(clippy::too_many_arguments)]
+    #[doc(hidden)]
     pub fn create_bind_group(
         &self,
         gpu: &GpuDevice,
@@ -343,6 +339,7 @@ impl StylizedMaterial {
     }
 
     #[allow(clippy::too_many_arguments)]
+    #[doc(hidden)]
     pub fn create_bind_group_raw_full(
         gpu: &GpuDevice,
         buffers: &mut BufferStore,

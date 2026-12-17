@@ -18,6 +18,7 @@ pub enum TextureFilterMode {
 }
 
 impl TextureFilterMode {
+    #[doc(hidden)]
     pub fn from_u8(v: u8) -> Option<Self> {
         match v {
             0 => Some(Self::Point),
@@ -30,16 +31,22 @@ impl TextureFilterMode {
 
 /// A CPU-side runtime texture with an optional GPU backing texture.
 pub struct RuntimeTexture {
+    #[doc(hidden)]
     pub cpu_buffer: Vec<u8>,
     pub width: u32,
     pub height: u32,
+    #[doc(hidden)]
     pub format: TextureFormat,
+    #[doc(hidden)]
     pub filter_mode: TextureFilterMode,
+    #[doc(hidden)]
     pub wrap_mode: acacia_core::TextureWrapMode,
     /// True when the CPU buffer has been modified but the GPU texture has not
     /// been updated yet.
+    #[doc(hidden)]
     pub gpu_dirty: bool,
     /// GPU texture handle (created lazily on first `Apply`).
+    #[doc(hidden)]
     pub gpu_texture: Option<GpuTextureId>,
 }
 

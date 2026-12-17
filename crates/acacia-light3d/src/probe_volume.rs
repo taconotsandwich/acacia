@@ -48,6 +48,7 @@ impl Default for ProbeVolume {
 impl ProbeVolume {
     /// Whether the size and spacing are positive and finite and the blend
     /// distance is finite and not negative.
+    #[doc(hidden)]
     pub fn is_valid(&self) -> bool {
         self.size.is_finite()
             && self.size.min_element() > 0.0
@@ -68,6 +69,7 @@ impl ProbeVolume {
 
     /// The position of every probe in the volume's frame, x fastest, then
     /// y, then z.
+    #[doc(hidden)]
     pub fn probe_positions(&self) -> Vec<Vec3> {
         let [nx, ny, nz] = self.probe_counts();
         let step = self.size / Vec3::new((nx - 1) as f32, (ny - 1) as f32, (nz - 1) as f32);

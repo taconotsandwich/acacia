@@ -19,6 +19,7 @@ pub enum ShadingModel {
 }
 
 impl ShadingModel {
+    #[doc(hidden)]
     pub fn from_u32(value: u32) -> Option<Self> {
         match value {
             0 => Some(Self::Standard),

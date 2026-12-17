@@ -94,6 +94,7 @@ impl CameraViewport {
         Self { x, y, width, height }
     }
 
+    #[doc(hidden)]
     pub fn pixel_rect(self, target_width: u32, target_height: u32) -> CameraViewportPixels {
         let target_width = target_width.max(1);
         let target_height = target_height.max(1);
@@ -120,6 +121,7 @@ impl CameraViewport {
         }
     }
 
+    #[doc(hidden)]
     pub fn aspect(self, target_width: u32, target_height: u32) -> f32 {
         let rect = self.pixel_rect(target_width, target_height);
         rect.width as f32 / rect.height.max(1) as f32

@@ -43,6 +43,7 @@ impl Default for TextureSampler {
 
 impl TextureSampler {
     /// Returns the GPU sampler descriptor matching these sampler settings.
+    #[doc(hidden)]
     pub fn descriptor(&self) -> acacia_rhi::SamplerDescriptor {
         acacia_rhi::SamplerDescriptor {
             label: Some("material_texture_sampler".into()),

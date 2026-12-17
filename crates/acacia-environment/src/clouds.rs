@@ -65,6 +65,7 @@ impl std::error::Error for InvalidVolumetricClouds {}
 
 impl VolumetricClouds {
     /// Validate the authored values before loading or writing the layer.
+    #[doc(hidden)]
     pub fn validate(&self) -> Result<(), InvalidVolumetricClouds> {
         let fail = |field, requirement| Err(InvalidVolumetricClouds { field, requirement });
         if !self.bottom_altitude.is_finite() {
