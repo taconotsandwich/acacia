@@ -6,6 +6,7 @@ namespace Acacia.Editor.Assets;
 /// reimports every asset it produced.
 /// </summary>
 [AttributeUsage(AttributeTargets.Class, AllowMultiple = false, Inherited = false)]
+[NoRustTwin("Marks C# importer classes; Rust declares no importer attribute.")]
 public sealed class AssetImporterAttribute : Attribute
 {
     public AssetImporterAttribute(string id) => Id = id;

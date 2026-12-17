@@ -11,6 +11,7 @@ namespace Acacia.Engine;
 /// fields of <see cref="DeclaringType"/>, and its defaults.
 /// </remarks>
 [AttributeUsage(AttributeTargets.Assembly, AllowMultiple = true, Inherited = false)]
+[NoRustTwin("The C# weaver and source generator read this marker; Rust has no weaver.")]
 public sealed class AcaciaInheritableFieldAttribute : Attribute
 {
     public Type DeclaringType { get; }

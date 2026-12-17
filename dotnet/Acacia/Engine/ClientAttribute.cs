@@ -8,4 +8,5 @@ namespace Acacia.Engine;
 /// Method-level: this method must only execute on a client.
 /// </summary>
 [AttributeUsage(AttributeTargets.Method, AllowMultiple = false, Inherited = false)]
+[NoRustTwin("Rust declares no client attribute for C# members.")]
 public sealed class ClientAttribute : Attribute { }

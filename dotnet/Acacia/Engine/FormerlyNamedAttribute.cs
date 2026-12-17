@@ -12,6 +12,7 @@ namespace Acacia.Engine;
     AllowMultiple = false,
     Inherited = false
 )]
+[NoRustTwin("Rust spells this as the formerly argument of the field attribute.")]
 public sealed class FormerlyNamedAttribute(params string[] names) : Attribute
 {
     /// <summary>The earlier names, in the order a read tries them.</summary>

@@ -9,6 +9,7 @@ namespace Acacia.Engine;
 /// this attribute is listed under Scripting by its type name.
 /// </remarks>
 [AttributeUsage(AttributeTargets.Class, Inherited = false)]
+[NoRustTwin("Rust declares no add-component menu attribute.")]
 public sealed class AddComponentMenuAttribute : Attribute
 {
     /// <summary>The menu path: a group, then the script's name, separated by <c>/</c>.</summary>

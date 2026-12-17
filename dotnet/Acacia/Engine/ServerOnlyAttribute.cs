@@ -9,4 +9,5 @@ namespace Acacia.Engine;
 /// callbacks (Start / Update / OnDestroy) are masked on clients.
 /// </summary>
 [AttributeUsage(AttributeTargets.Class, AllowMultiple = false, Inherited = false)]
+[NoRustTwin("Rust declares no server-only attribute.")]
 public sealed class ServerOnlyAttribute : Attribute { }

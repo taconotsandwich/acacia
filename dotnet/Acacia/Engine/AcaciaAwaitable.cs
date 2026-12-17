@@ -14,6 +14,7 @@ public readonly struct AcaciaAwaitable
 
     public Awaiter GetAwaiter() => new(_continuation);
 
+    [NoRustTwin("C# await pattern; Rust uses Future.")]
     public readonly struct Awaiter : ICriticalNotifyCompletion
     {
         private readonly IContinuation _continuation;
@@ -45,6 +46,7 @@ public readonly struct AcaciaAwaitable<T>
 
     public Awaiter GetAwaiter() => new(_continuation);
 
+    [NoRustTwin("C# await pattern; Rust uses Future.")]
     public readonly struct Awaiter : ICriticalNotifyCompletion
     {
         private readonly IResultContinuation<T> _continuation;

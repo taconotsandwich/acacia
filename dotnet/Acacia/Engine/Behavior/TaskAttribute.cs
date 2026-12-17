@@ -15,6 +15,7 @@ namespace Acacia.Engine.Behavior;
 /// implementation that registers every attributed method with no reflection (AOT-safe).
 /// </remarks>
 [AttributeUsage(AttributeTargets.Method, AllowMultiple = false, Inherited = false)]
+[NoRustTwin("Marks C# behavior task methods; Rust declares no such attribute.")]
 public sealed class TaskAttribute : Attribute
 {
     /// <summary>Initializes a new instance of the <see cref="TaskAttribute"/> class.</summary>

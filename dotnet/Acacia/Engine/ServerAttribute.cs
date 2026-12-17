@@ -9,4 +9,5 @@ namespace Acacia.Engine;
 /// on a client logs a warning and is otherwise a no-op.
 /// </summary>
 [AttributeUsage(AttributeTargets.Method, AllowMultiple = false, Inherited = false)]
+[NoRustTwin("Rust declares no server attribute for C# members.")]
 public sealed class ServerAttribute : Attribute { }

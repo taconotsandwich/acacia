@@ -24,6 +24,7 @@ namespace Acacia.Engine;
 /// </para>
 /// </remarks>
 [AttributeUsage(AttributeTargets.Class, AllowMultiple = true, Inherited = false)]
+[NoRustTwin("The C# weaver and source generator read this marker; Rust has no weaver.")]
 public sealed class AcaciaWovenFieldsAttribute : Attribute
 {
     public ulong WovenTypeId { get; }

@@ -9,6 +9,7 @@ namespace Acacia.Engine;
 /// when the editor loads the script, which then shows the default icon.
 /// </remarks>
 [AttributeUsage(AttributeTargets.Class, Inherited = false)]
+[NoRustTwin("Rust spells this as the icon argument of the script attribute.")]
 public sealed class IconAttribute : Attribute
 {
     /// <summary>The editor icon name or project asset path.</summary>

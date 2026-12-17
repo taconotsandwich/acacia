@@ -2,6 +2,7 @@ namespace Acacia.Engine;
 
 /// <summary>Registers a class as a named project settings section.</summary>
 [AttributeUsage(AttributeTargets.Class, Inherited = false)]
+[NoRustTwin("Rust declares no project settings attribute.")]
 public sealed class ProjectSettingsAttribute : Attribute
 {
     /// <summary>Display name for the settings section.</summary>

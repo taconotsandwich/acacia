@@ -7,4 +7,5 @@ namespace Acacia.Engine;
 /// <see cref="AddComponentMenuAttribute"/>.
 /// </remarks>
 [AttributeUsage(AttributeTargets.Class, Inherited = false)]
+[NoRustTwin("Rust declares no add-component menu attribute.")]
 public sealed class HideInAddComponentMenuAttribute : Attribute { }

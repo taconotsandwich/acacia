@@ -7,4 +7,5 @@ namespace Acacia.Engine;
 /// nodes above the one clicked, the nearest is selected.
 /// </remarks>
 [AttributeUsage(AttributeTargets.Class, Inherited = false)]
+[NoRustTwin("Rust spells this as the selection_base argument of the script attribute.")]
 public sealed class SelectionBaseAttribute : Attribute { }
