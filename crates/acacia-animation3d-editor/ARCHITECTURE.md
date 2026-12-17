@@ -93,6 +93,8 @@ Package: `acacia-animation3d`. Zone: tooling.
   `acacia-editor-runtime`, `acacia-editor-host`, `acacia-editor-ui` and
   the `acacia-ui-script`, `acacia-ui-mount`, `acacia-ui-api`,
   `acacia-ui-controls` crates.
+- Dev: `acacia-paths`, for the shared editor driver the integration tests
+  include, which finds the editor UI under the engine source root.
 - Dependents: `acacia-editor-app`, `acacia-editor-cli`,
   `acacia-play-child`, each calling `register` from
   its package editor list.

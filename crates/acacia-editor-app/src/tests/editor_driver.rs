@@ -229,11 +229,7 @@ pub fn compiled_document_bytes(markup: &str) -> Vec<u8> {
         )
     });
     let manifest = acacia_ui_compiler::assemble_authoring_manifest(&[]).unwrap();
-    let entry = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .ancestors()
-        .map(|root| root.join("crates/acacia-editor-app/assets/ui/editor.html"))
-        .find(|entry| entry.is_file())
-        .expect("editor UI source in the workspace");
+    let entry = acacia_paths::engine_source_root().join("crates/acacia-editor-app/assets/ui/editor.html");
     let source = acacia_ui_compiler::source::resolve_ui_source(&entry, &markup).unwrap();
     let compiled = acacia_ui_compiler::compile_ui_source(entry.to_str().unwrap(), &source, &manifest).unwrap();
     compiled.to_bytes()
