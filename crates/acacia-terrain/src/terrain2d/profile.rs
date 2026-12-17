@@ -85,10 +85,10 @@ impl Asset for ShapeProfile {
 }
 
 impl ShapeProfile {
-    /// The first range containing `degrees`, in authored order; a segment
-    /// with no range gets no edge sprite.
-    pub(crate) fn range_for_angle(&self, degrees: f32) -> Option<&ShapeAngleRange> {
-        self.angle_ranges.iter().find(|range| range.contains(degrees))
+    /// The index of the first range containing `degrees`, in authored order;
+    /// a segment with no range gets no edge sprite.
+    pub(crate) fn range_index_for_angle(&self, degrees: f32) -> Option<usize> {
+        self.angle_ranges.iter().position(|range| range.contains(degrees))
     }
 
     /// The sprite for a corner kind, if the profile has one.

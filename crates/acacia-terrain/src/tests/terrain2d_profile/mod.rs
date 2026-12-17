@@ -163,7 +163,11 @@ fn angle_lookup_picks_the_containing_range() {
         range(-135.0, -45.0),
     ]))
     .expect("valid ranges");
-    let start = |degrees: f32| profile.range_for_angle(degrees).map(|range| range.start);
+    let start = |degrees: f32| {
+        profile
+            .range_index_for_angle(degrees)
+            .map(|index| profile.angle_ranges[index].start)
+    };
 
     assert_eq!(start(0.0), Some(-45.0));
     assert_eq!(start(90.0), Some(45.0));

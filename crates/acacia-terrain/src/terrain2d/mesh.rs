@@ -252,7 +252,7 @@ impl FlatOutline {
                 let chord = end.position - start.position;
                 let range = (samples.len() > 1 && chord.length_squared() > MERGE_DISTANCE_SQUARED)
                     .then(|| outer_normal_angle(outer_normal(chord, closed)))
-                    .and_then(|degrees| profile.angle_ranges.iter().position(|range| range.contains(degrees)));
+                    .and_then(|degrees| profile.range_index_for_angle(degrees));
                 FlatSegment {
                     samples,
                     heights,

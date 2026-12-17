@@ -40,17 +40,6 @@ fn tile_asset_key_formats_x_y_suffix() {
 }
 
 #[test]
-fn tile_corner_and_centre_agree_with_tile_size() {
-    let data = fixture(HeightmapFormat::R16Unorm);
-    let (cx, cz) = data.tile_corner_xz(UVec2::new(2, 1));
-    assert_eq!(cx, 512.0);
-    assert_eq!(cz, 256.0);
-    let (mx, mz) = data.tile_centre_xz(UVec2::new(2, 1));
-    assert_eq!(mx, 512.0 + 128.0);
-    assert_eq!(mz, 256.0 + 128.0);
-}
-
-#[test]
 fn blob_lengths_match_spec_table() {
     // Data size per tile: 513x513 R16 heightmap = 514.1 KB.
     // Our value is the exact byte count: 513 * 513 * 2 = 526 338.

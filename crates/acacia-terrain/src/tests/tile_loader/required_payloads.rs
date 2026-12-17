@@ -25,11 +25,9 @@ fn encoded_tile_with_mips_round_trips() {
     let bytes = encode_tile(&tile, HeightmapFormat::R16Unorm).expect("encode tile");
     let decoded = decode_tile(&bytes).expect("decode tile");
     assert_eq!(decoded, tile);
-    assert_eq!(decoded.heightmap_mips.len(), 3);
-    assert_eq!(decoded.heightmap_mip(0).map(<[u8]>::len), Some(8 * 8 * 2));
-    assert_eq!(decoded.heightmap_mip(1).map(<[u8]>::len), Some(4 * 4 * 2));
-    assert_eq!(decoded.heightmap_mip(2).map(<[u8]>::len), Some(2 * 2 * 2));
-    assert_eq!(decoded.heightmap_mip(3).map(<[u8]>::len), Some(2));
+    assert_eq!(decoded.heightmap.len(), 8 * 8 * 2);
+    let mip_lengths: Vec<usize> = decoded.heightmap_mips.iter().map(Vec::len).collect();
+    assert_eq!(mip_lengths, [4 * 4 * 2, 2 * 2 * 2, 2]);
 }
 
 #[test]

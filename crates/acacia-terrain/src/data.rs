@@ -115,49 +115,6 @@ impl TerrainData {
     #[doc(hidden)]
     pub const MAX_LAYERS: usize = 16;
 
-    /// World-space XZ position of a tile's `(coord.x, coord.y)` corner
-    /// (the `(0, 0)` corner of the tile, not its centre).
-    pub(crate) fn tile_corner_xz(&self, coord: UVec2) -> (f32, f32) {
-        (
-            coord.x as f32 * self.tile_world_size,
-            coord.y as f32 * self.tile_world_size,
-        )
-    }
-
-    /// World-space XZ position of a tile centre. Used by the streaming
-    /// system to compute camera-to-tile distance.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// use acacia_core::HeightmapFormat;
-    /// use acacia_terrain::TerrainData;
-    /// use glam::UVec2;
-    ///
-    /// let data = TerrainData {
-    ///     grid_size: UVec2::new(4, 4),
-    ///     tile_world_size: 256.0,
-    ///     height_range: (-50.0, 500.0),
-    ///     heightmap_resolution: 513,
-    ///     splatmap_resolution: 513,
-    ///     layers: Vec::new(),
-    ///     heightmap_format: HeightmapFormat::R16Unorm,
-    ///     collision_resolution: 0,
-    ///     friction: 1.0,
-    ///     restitution: 0.0,
-    ///     collision_groups_membership: u32::MAX,
-    ///     collision_groups_filter: u32::MAX,
-    ///     tile_path_prefix: String::new(),
-    /// };
-    /// // Tile (2, 1) centre sits at (512 + 128, 256 + 128) world metres.
-    /// assert_eq!(data.tile_centre_xz(UVec2::new(2, 1)), (640.0, 384.0));
-    /// ```
-    pub(crate) fn tile_centre_xz(&self, coord: UVec2) -> (f32, f32) {
-        let (cx, cz) = self.tile_corner_xz(coord);
-        let half = self.tile_world_size * 0.5;
-        (cx + half, cz + half)
-    }
-
     /// Build the catalog key the streaming system passes to
     /// [`acacia_loader::AssetServer::load_key`] when it begins loading
     /// the tile at `coord`.
@@ -253,26 +210,6 @@ pub struct TerrainTileData {
     /// data is rebuilt.
     #[doc(hidden)]
     pub normal_map: Vec<u8>,
-}
-
-impl TerrainTileData {
-    /// Look up the raw heightmap bytes for a specific mip level.
-    /// `level == 0` returns the base [`Self::heightmap`]; levels
-    /// `1..=heightmap_mips.len()` return slices of the precomputed
-    /// chain. Out-of-range returns `None`.
-    pub(crate) fn heightmap_mip(&self, level: u32) -> Option<&[u8]> {
-        if level == 0 {
-            return Some(&self.heightmap);
-        }
-        let idx = (level as usize).checked_sub(1)?;
-        self.heightmap_mips.get(idx).map(|v| v.as_slice())
-    }
-
-    /// Total number of mip levels this tile can supply
-    /// (`1 + heightmap_mips.len()`).
-    pub(crate) fn heightmap_mip_count(&self) -> u32 {
-        1 + self.heightmap_mips.len() as u32
-    }
 }
 
 impl Resource for TerrainTileData {}
