@@ -18,6 +18,7 @@ pub enum AudioEffectParameterValue<'a> {
 }
 
 impl AudioEffectParameterValue<'_> {
+    #[doc(hidden)]
     pub fn float(&self) -> Option<f32> {
         match self {
             Self::Float(value) => Some(*value),
@@ -25,6 +26,7 @@ impl AudioEffectParameterValue<'_> {
         }
     }
 
+    #[doc(hidden)]
     pub fn borrowed(&self) -> AudioEffectParameterValue<'_> {
         match self {
             Self::Float(value) => AudioEffectParameterValue::Float(*value),
@@ -101,6 +103,7 @@ impl AudioEffectParameterInfo {
         }
     }
 
+    #[doc(hidden)]
     pub const fn integer(name: &'static str, min: i32, max: i32, default: i32) -> Self {
         Self {
             name: Cow::Borrowed(name),
@@ -108,6 +111,7 @@ impl AudioEffectParameterInfo {
         }
     }
 
+    #[doc(hidden)]
     pub const fn boolean(name: &'static str, default: bool) -> Self {
         Self {
             name: Cow::Borrowed(name),
@@ -115,6 +119,7 @@ impl AudioEffectParameterInfo {
         }
     }
 
+    #[doc(hidden)]
     pub const fn data(name: &'static str, max_bytes: usize, default: &'static [u8]) -> Self {
         Self {
             name: Cow::Borrowed(name),
@@ -125,6 +130,7 @@ impl AudioEffectParameterInfo {
         }
     }
 
+    #[doc(hidden)]
     pub fn float_bounds(&self) -> Option<(f32, f32, f32)> {
         match self.shape {
             AudioEffectParameterShape::Float { min, max, default } => Some((min, max, default)),
@@ -132,6 +138,7 @@ impl AudioEffectParameterInfo {
         }
     }
 
+    #[doc(hidden)]
     pub fn default_value(&self) -> AudioEffectParameterValue<'_> {
         match &self.shape {
             AudioEffectParameterShape::Float { default, .. } => AudioEffectParameterValue::Float(*default),
@@ -141,6 +148,7 @@ impl AudioEffectParameterInfo {
         }
     }
 
+    #[doc(hidden)]
     pub fn validate(&self) -> Result<(), AudioError> {
         if self.name.is_empty() || self.name.len() > 256 || self.name.contains('\0') {
             return Err(invalid("parameter name must contain 1..256 bytes without NUL"));
@@ -164,6 +172,7 @@ impl AudioEffectParameterInfo {
 
     /// Reject mismatched types and non-finite values; clamp numeric values to
     /// the descriptor bounds. Data is borrowed or moved without copying here.
+    #[doc(hidden)]
     pub fn clamp<'a>(&self, value: AudioEffectParameterValue<'a>) -> Result<AudioEffectParameterValue<'a>, AudioError> {
         self.validate()?;
         match (&self.shape, value) {

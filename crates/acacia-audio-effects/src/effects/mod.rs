@@ -128,6 +128,7 @@ impl AudioEffectKind {
         Self::Harmonizer,
     ];
 
+    #[doc(hidden)]
     pub const fn params(self) -> &'static [AudioEffectParameterInfo] {
         match self {
             Self::LowPass => LowPass::PARAMS,
@@ -163,6 +164,7 @@ impl AudioEffectKind {
         }
     }
 
+    #[doc(hidden)]
     pub const fn name(self) -> &'static str {
         match self {
             Self::LowPass => "LowPass",

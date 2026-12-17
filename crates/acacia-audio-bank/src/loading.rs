@@ -37,6 +37,7 @@ impl<H: ControlHost> AudioBanks<H> {
 
     /// Copy encoded input only after checking room for the copy, then perform
     /// the same bounded load. Useful for borrowed network or managed bytes.
+    #[doc(hidden)]
     pub fn load_clip_bytes(
         &self,
         id: AudioBank,

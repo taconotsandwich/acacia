@@ -40,15 +40,18 @@ impl Asset for AudioReflectSettings {
 
 impl AudioReflectSettings {
     /// A project has one set of settings, in this document.
+    #[doc(hidden)]
     pub const DOCUMENT_PATH: &'static str = "assets/audio/reflections.acaciadata";
 
     /// Decode the binary value form and validate it.
+    #[doc(hidden)]
     pub fn from_value(value: Value) -> Result<Self, AudioError> {
         let settings: Self = acacia_binary::from_value(value).map_err(|error| invalid(error.to_string()))?;
         settings.validate()?;
         Ok(settings)
     }
 
+    #[doc(hidden)]
     pub fn validate(&self) -> Result<(), AudioError> {
         if !(1..=4).contains(&self.max_order) {
             return Err(invalid("max_order: must be between 1 and 4"));

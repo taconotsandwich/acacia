@@ -29,26 +29,32 @@ pub struct MidiFileTimeline {
 }
 
 impl MidiFileTimeline {
+    #[doc(hidden)]
     pub fn sample_rate(&self) -> u32 {
         self.sample_rate
     }
 
+    #[doc(hidden)]
     pub fn sequence(&self) -> u16 {
         self.sequence
     }
 
+    #[doc(hidden)]
     pub fn duration_frames(&self) -> u64 {
         self.positions.last().map_or(0, |event| event.sample)
     }
 
+    #[doc(hidden)]
     pub fn event_count(&self) -> usize {
         self.positions.len()
     }
 
+    #[doc(hidden)]
     pub fn event(&self, index: usize) -> Option<MidiFileTimedEvent<'_>> {
         self.positions.get(index).map(|position| self.at(*position))
     }
 
+    #[doc(hidden)]
     pub fn events(&self) -> impl ExactSizeIterator<Item = MidiFileTimedEvent<'_>> {
         self.positions.iter().map(|position| self.at(*position))
     }

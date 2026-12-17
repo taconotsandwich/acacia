@@ -10,12 +10,15 @@ use acacia_audio_core::validation::nested_field;
 /// How a surface treats sound passing through it and reflecting off it.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct AudioSurfaceMaterial {
+    #[doc(hidden)]
     pub name: String,
     /// Loss through the surface when it blocks the direct path.
     #[serde(default)]
+    #[doc(hidden)]
     pub transmission: AudioOcclusion,
     /// Energy absorbed per reflection in low, mid, and high bands, from 0 to 1.
     #[serde(default)]
+    #[doc(hidden)]
     pub absorption: [f32; 3],
 }
 
@@ -27,12 +30,14 @@ impl Asset for AudioSurfaceMaterial {
 
 impl AudioSurfaceMaterial {
     /// Decode the binary value form and validate it.
+    #[doc(hidden)]
     pub fn from_value(value: Value) -> Result<Self, AudioError> {
         let material: Self = acacia_binary::from_value(value).map_err(|error| invalid(error.to_string()))?;
         material.validate()?;
         Ok(material)
     }
 
+    #[doc(hidden)]
     pub fn validate(&self) -> Result<(), AudioError> {
         non_empty("name", &self.name)?;
         nested_field("transmission", self.transmission.validate())?;

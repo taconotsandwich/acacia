@@ -40,6 +40,7 @@ impl ListenerSelection {}
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct AudioListener {
+    #[doc(hidden)]
     pub state: ListenerState,
     pub volume: f32,
     pub weight: f32,
@@ -58,6 +59,7 @@ impl Default for AudioListener {
 }
 
 impl AudioListener {
+    #[doc(hidden)]
     pub fn validate(&self) -> Result<(), AudioError> {
         let state = &self.state;
         let forward = state.forward.as_dvec3().normalize_or_zero();

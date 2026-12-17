@@ -43,7 +43,7 @@ pub(crate) fn invalid_send(reason: &'static str) -> AudioError {
 
 impl AudioReverbSend {
     /// Validate numeric send parameters without checking bus name presence.
-    pub fn validate_numeric(&self) -> Result<(), AudioError> {
+    pub(crate) fn validate_numeric(&self) -> Result<(), AudioError> {
         if !self.level.value.is_finite() || self.level.value < 0.0 {
             return Err(invalid_send("level must be finite and non-negative"));
         }
@@ -59,7 +59,7 @@ impl AudioReverbSend {
     }
 
     /// Validate all fields required when publishing an enabled send for playback.
-    pub fn validate_for_playback(&self) -> Result<(), AudioError> {
+    pub(crate) fn validate_for_playback(&self) -> Result<(), AudioError> {
         if self.bus.value.trim().is_empty() {
             return Err(invalid_send("enabled audio reverb send requires a non-empty bus name"));
         }

@@ -37,6 +37,7 @@ pub enum Quantization {
 
 impl Quantization {
     /// Stable `(kind, multiple)` ABI wire pair shared across event transport and FFI.
+    #[doc(hidden)]
     pub const fn wire_code(self) -> (u8, u8) {
         match self {
             Self::Immediate => (0, 1),

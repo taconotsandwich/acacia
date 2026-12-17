@@ -15,6 +15,7 @@ impl Default for MidiQueueOptions {
 }
 
 impl MidiQueueOptions {
+    #[doc(hidden)]
     pub fn validate(self) -> Result<(), AudioError> {
         if !(1..=65536).contains(&self.capacity) || !(1..=67_108_864).contains(&self.max_bytes) {
             return Err(super::invalid(

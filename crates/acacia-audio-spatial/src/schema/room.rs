@@ -68,6 +68,7 @@ impl Default for AudioRoom {
 }
 
 impl AudioRoom {
+    #[doc(hidden)]
     pub fn asset_references(&self) -> impl Iterator<Item = &str> {
         self.room_tone
             .as_deref()
@@ -75,6 +76,7 @@ impl AudioRoom {
             .chain(self.wall_material.as_deref())
     }
 
+    #[doc(hidden)]
     pub fn asset_references_mut(&mut self) -> Vec<&mut String> {
         self.room_tone
             .as_mut()

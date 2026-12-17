@@ -29,37 +29,55 @@ pub enum StealingMode {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct AudioEvent {
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[doc(hidden)]
     pub listeners: Option<acacia_audio_spatial::spatial::listeners::ListenerSelection>,
     /// Initial independent tempo and transposition; nested quality is selected
     /// by the leaf event. Layered/scatterer scheduling stays on the DSP clock.
     #[serde(default)]
+    #[doc(hidden)]
     pub time_stretch: acacia_audio_voice::voice::time_stretch::TimeStretchOptions,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[doc(hidden)]
     pub concurrency: Vec<String>,
     #[serde(default)]
+    #[doc(hidden)]
     pub spatializer: Option<String>,
+    #[doc(hidden)]
     pub name: String,
+    #[doc(hidden)]
     pub bus: String,
+    #[doc(hidden)]
     pub priority: u8,
+    #[doc(hidden)]
     pub max_instances: u8,
+    #[doc(hidden)]
     pub stealing: StealingMode,
     #[serde(deserialize_with = "deserialize_instrument")]
+    #[doc(hidden)]
     pub instrument: Instrument,
     #[serde(default)]
+    #[doc(hidden)]
     pub parameters: Vec<AudioEventParameterInfo>,
     #[serde(default)]
+    #[doc(hidden)]
     pub automation: Vec<Automation>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[doc(hidden)]
     pub modulators: Vec<acacia_audio_voice::voice::modulation::Modulator>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[doc(hidden)]
     pub sends: Vec<acacia_audio_voice::voice::routing::VoiceSend>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[doc(hidden)]
     pub effects: Vec<acacia_audio_voice::voice::preset::AudioEffectPreset>,
     #[serde(default)]
+    #[doc(hidden)]
     pub timeline: Timeline,
     #[serde(default)]
+    #[doc(hidden)]
     pub fade_in: Fade,
     #[serde(default)]
+    #[doc(hidden)]
     pub fade_out: Fade,
 }
 
@@ -163,12 +181,14 @@ impl Asset for AudioEvent {
 }
 
 impl AudioEvent {
+    #[doc(hidden)]
     pub fn asset_references(&self) -> impl Iterator<Item = &str> {
         walk_asset_references!(self, iter, event, references, String::as_str, |_| true)
     }
 
     /// Asset references used by importers, including per-voice impulse responses.
     /// An unset impulse response has nothing to rewrite, so it is left out.
+    #[doc(hidden)]
     pub fn asset_references_mut(&mut self) -> Vec<&mut String> {
         walk_asset_references!(
             self,
@@ -183,6 +203,7 @@ impl AudioEvent {
     }
 
     /// Decode the binary value form and validate it.
+    #[doc(hidden)]
     pub fn from_value(value: Value) -> Result<Self, AudioError> {
         let definition: Self =
             acacia_binary::from_value(value).map_err(|error| AudioError::InvalidEvent(error.to_string()))?;
@@ -190,6 +211,7 @@ impl AudioEvent {
         Ok(definition)
     }
 
+    #[doc(hidden)]
     pub fn validate(&self) -> Result<(), AudioError> {
         nested_field(
             "time_stretch",

@@ -52,6 +52,7 @@ impl AudioEvent {
     /// nothing in its place. The events it starts are other documents: `load`
     /// finds the one a reference names, and one it does not find is left to the
     /// checks of references.
+    #[doc(hidden)]
     pub fn validate_child_overrides(&self, load: impl Fn(&str) -> Option<AudioEvent>) -> Result<(), AudioError> {
         let Some((field, overrides, started)) = self.instrument.overridden_starts() else {
             return Ok(());
