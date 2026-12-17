@@ -26,7 +26,7 @@ Package: `acacia-core`. Zone: runtime.
 | `src/world_boot.rs`, `src/scene_assets.rs`, `src/server_loop.rs` | Startup node, server node load policy, baked renderer merge; script asset references of scenes; the server's fixed-tick loop |
 | `src/managed_scripts/`, `src/coreclr_host.rs`, `src/ffi_exports.rs`, `src/package_ffi.rs` | C# hosting, native plugin loading, play sessions and reload; the shared CoreCLR host; keeping P/Invoke exports linked; generated `-ffi` package registration |
 | `src/pending_scripts/`, `src/pending_script_diagnostics.rs`, `src/rust_scripts.rs` | Attaching authored scripts, the per-frame attach pass, native Rust scripts |
-| `src/web.rs`, `src/web/`, `src/web_settings.rs`, `src/android.rs` | Web entry, boot data fetch, managed bridge; Android asset extraction |
+| `src/web.rs`, `src/web/`, `src/web_boot.rs`, `src/web_settings.rs`, `src/android.rs` | Web entry, boot data fetch, managed bridge; the browser-free web boot steps (app ownership hand-off, scripting-off metadata check, canvas id check) that the host test build also compiles; Android asset extraction |
 | `src/application.rs`, `src/persistence.rs`, `src/inspect_remote.rs`, `src/logging.rs` | `APPLICATION_PLUGINS`; `PlayerPersistence`; `RemoteInspectionPlugin`, serving the providers plugins registered before it; `init_logging` |
 | `build.rs` | Shader library path, symbol exports per platform, the Android C++ link group |
 
@@ -125,7 +125,9 @@ an app that recorded a `StartupError` and returns the error.
 ## Testing
 
 - Lib tests under `src/tests/` cover the mounted Rust listener host;
-  `src/tests/source_layout.rs` pins web boot order. `breadth.acacia-runtime`
+  `src/tests/source_layout.rs` pins web boot order; `src/tests/web_boot/`
+  tests the browser-free web boot steps on the host. Nothing runs tests on
+  wasm32. `breadth.acacia-runtime`
   needs dotnet.
 - Named tests: `gpu.runtime-camera2d-jobs`, `net.headless-runtime`,
   `net.native-host-assets`, `fast.runtime-pending-script-diagnostics`,

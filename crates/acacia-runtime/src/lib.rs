@@ -126,6 +126,18 @@ mod rust_scripts;
     )
 ))]
 mod web_settings;
+// The web boot steps that hold no browser state; the host test build compiles
+// them too.
+#[cfg(any(
+    test,
+    all(
+        target_arch = "wasm32",
+        feature = "acacia-rendering",
+        feature = "internal-window",
+        not(feature = "server")
+    )
+))]
+mod web_boot;
 // The web boot entry needs a canvas-backed GPU device (`acacia-rendering`, the
 // feature shared by both `acacia-rendering2d` and `acacia-rendering3d`) and a
 // browser window/winit surface (`internal-window`) to assemble; those are

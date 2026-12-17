@@ -23,7 +23,7 @@ fn app_with_shutdown_probe(shutdowns: Arc<AtomicUsize>, drops: Arc<AtomicUsize>,
     app.add_shutdown_hook("web-boot-test", move |_| {
         shutdowns.fetch_add(1, Ordering::SeqCst);
         match failure {
-            Some(error) => Err(error.to_string()),
+            Some(error) => Err(error.into()),
             None => Ok(()),
         }
     });
@@ -111,17 +111,11 @@ fn scripting_off_web_boot_rejects_script_metadata() {
 }
 
 #[test]
-fn a_canvas_id_of_only_a_non_ascii_space_is_not_empty() {
-    // Only ASCII whitespace blanks an id; a no-break space is looked up
-    // verbatim and fails later, against the DOM.
-    let error = match canvas_by_id("\u{a0}") {
-        Ok(_) => panic!("a no-break space must not resolve to a canvas"),
-        Err(error) => error,
-    };
-    assert!(!error.to_string().contains("canvas id is empty"));
-
-    assert!(matches!(
-        canvas_by_id(" "),
-        Err(RuntimeError::Web(message)) if message == "canvas id is empty"
-    ));
+fn only_ascii_whitespace_blanks_a_canvas_id() {
+    assert!(canvas_id_is_blank(""));
+    assert!(canvas_id_is_blank(" "));
+    assert!(canvas_id_is_blank(" \t\r\n\x0c "));
+    assert!(!canvas_id_is_blank("canvas"));
+    assert!(!canvas_id_is_blank(" canvas "));
+    assert!(!canvas_id_is_blank("\u{a0}"));
 }
