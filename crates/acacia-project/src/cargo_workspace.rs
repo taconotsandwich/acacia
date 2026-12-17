@@ -37,15 +37,11 @@ pub enum ProjectWorkspaceError {
 
 /// The built-in tool apps share the engine workspace; game projects own theirs.
 pub fn root(project: &Path) -> PathBuf {
-    let engine = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .parent()
-        .unwrap()
-        .parent()
-        .unwrap();
+    let engine = acacia_paths::engine_source_root();
     let canonical = project.canonicalize().ok();
     for name in ["acacia-editor-app", "acacia-launcher-app"] {
         if canonical.is_some() && canonical == engine.join("crates").join(name).canonicalize().ok() {
-            return engine.to_path_buf();
+            return engine;
         }
     }
     project.to_path_buf()

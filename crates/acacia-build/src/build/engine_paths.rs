@@ -1,7 +1,12 @@
 use std::path::{Path, PathBuf};
 
 pub(super) fn workspace_root() -> PathBuf {
-    acacia_paths::engine_workspace_root()
+    acacia_paths::engine_source_root()
+}
+
+/// Where builds of the engine at [`workspace_root`] write.
+pub(super) fn engine_output_root() -> Result<PathBuf, super::BuildError> {
+    Ok(acacia_paths::engine_output_root(&workspace_root())?)
 }
 
 /// In-repo directories probed, in order, for the managed engine assembly and

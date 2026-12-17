@@ -128,7 +128,7 @@ use build::{
     EditorDotnetToolSource, editor_script_build_args, ensure_editor_engine_dll, ensure_source_generator_dll,
     lock_output_root, managed_packages_for_manifest, require_script_metadata_artifacts,
     resolve_editor_dotnet_tools_from_candidates, resolve_editor_dotnet_tools_in, run_cancellable_command,
-    run_streaming_command, workspace_root,
+    run_streaming_command,
 };
 pub use curve_keys::{
     CurveKeyEdit, CurveRules, CurveValueKind, apply_key_edit, key_value_text, timeline_number, timeline_number_f64,

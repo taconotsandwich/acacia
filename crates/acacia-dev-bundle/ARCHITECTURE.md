@@ -86,12 +86,12 @@ Package: none. Zone: dev.
    slot operation holds the slot lock and acts only on payloads that
    carry its owner marker; failures roll back links and payloads.
 7. Bundle ids match `[a-z0-9][a-z0-9_-]` up to 64 bytes.
-8. A package selection's managed engine and editor build, clean and stage
-   from the root `EngineBuildSettings::output_root` names for its defines
-   and flavour, which every `dotnet` call receives as
-   `AcaciaDotnetOutputRoot` while holding the root's lock; only the whole
-   engine's plain editor build, which tests read without building, uses
-   target/dotnet. The source generator and weaver build under that root.
+8. A selection's managed engine and editor build, clean and stage from
+   the root `EngineBuildSettings::output_root` names for its defines and
+   flavour in `acacia_paths::engine_output_root`, passed to every `dotnet`
+   call as `AcaciaDotnetOutputRoot` under the root's lock (none: an error
+   before `dotnet` runs). The whole engine's plain editor build owns its
+   `dotnet`, where the source generator, weaver and `Acacia.Sdk` build.
 9. Native libraries are bundled into real-file copies only: a staged
    bundle links its tools into `target/` and finds the pinned libraries
    through the development environment (absolute install names on macOS,

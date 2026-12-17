@@ -48,7 +48,7 @@ pub(super) fn browser_engine_settings(package_defines: &str) -> EngineBuildSetti
 
 impl DotnetOutput {
     pub(super) fn acquire(ctx: &super::BuildContext, settings: &EngineBuildSettings<'_>) -> Result<Self, BuildError> {
-        let root = settings.output_root(&super::workspace_root());
+        let root = settings.output_root(&super::engine_output_root()?);
         let lock = lock_engine_output_root(&root, ctx.process_deadline, &|| ctx.is_canceled())?;
         let arguments = settings.msbuild_arguments(&root);
         Ok(Self { arguments, _lock: lock })

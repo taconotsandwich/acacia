@@ -93,9 +93,12 @@ measure the bundle. The import service shuts down after node packing.
    (`release_paths`). `wasm-bindgen` runs at the version in the
    workspace `Cargo.lock`.
 7. The size report is read-only and best-effort: it never fails a build.
-8. A managed engine build passes the `EngineBuildSettings` root as
-   `AcaciaDotnetOutputRoot` and holds its `.lock` (`DotnetOutput`); only
-   the plain editor build of the whole engine uses `target/dotnet`.
+8. A managed engine build passes the `EngineBuildSettings` root inside
+   the engine output root (`acacia_paths::engine_output_root` of the
+   engine source root) as `AcaciaDotnetOutputRoot` and holds its `.lock`
+   (`DotnetOutput`); only the plain editor build of the whole engine uses
+   that output root's `dotnet`. A source with no output root fails the
+   build (`BuildError::Paths`).
 9. App-host test builds compile project scripts with the editor-flavor
    settings and reference `Acacia.Editor.dll`. Their assembly list and
    weaver outputs use the editor paths from `acacia-paths`.

@@ -13,6 +13,8 @@ Package: none. Zone: runtime.
   launcher, the editor, the CLI, the build and the player agree on it.
 - Owns how one engine executable finds the others in an install, the
   managed runtime and the resources.
+- Owns which engine source a tool builds games against and where builds
+  of that source write.
 - Owns atomic file replacement, user-private files and the GPU pipeline
   cache on disk.
 - Reads no project manifest and knows no package.
@@ -21,7 +23,8 @@ Package: none. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| crate root (`src/lib.rs`) | `AcaciaPaths` (settings, state, data, cache and logs directories), the project folders under `PROJECT_MACHINE_LOCAL_DIR` (`project_cache_dir`, `project_packages_dir`, `project_bindings_dir`, `project_shaders_dir`), `editor_scripts_native_dir`, `editor_script_metadata_assembly_list`, `project_path_key`, `engine_workspace_root`, `find_workspace_root` |
+| crate root (`src/lib.rs`) | `AcaciaPaths` (settings, state, data, cache and logs directories), the project folders under `PROJECT_MACHINE_LOCAL_DIR` (`project_cache_dir`, `project_packages_dir`, `project_bindings_dir`, `project_shaders_dir`), `editor_scripts_native_dir`, `editor_script_metadata_assembly_list`, `project_path_key`, `find_workspace_root` |
+| `engine_root` | `engine_source_root` and `engine_output_root`, exported from the crate root; apart from it because the output root discovers the user's cache and the crate root names the recents file |
 | `install`, `bundle` | `InstallLayout`, `Bundle` and `Tool`: each engine executable, the managed runtime (`dotnet_dir`, `dotnet_sdk_source_dir`), the shared native libraries (`native_libs_dir`), the engine source snapshot (`engine_source_dir`, which holds the samples), with the run-path entry each tool needs to find them (`native_rpath`), and the resources of a macOS app bundle, a prefix tree or loose Cargo output; `outer_macos_contents_dir_from_helper_executable` |
 | `runtime` | The per-user runtime directory (`runtime_dir`, `ensure_runtime_dir`) and the editor control socket names (`editor_control_socket`, `editor_control_sockets`) |
 | `durable_fs` | `atomic_write`, `write_exclusive_synced`, `rename`, `replace`, `sync_directory` |
@@ -81,8 +84,17 @@ Package: none. Zone: runtime.
    barriers (because corrupt or torn cache files are safely discarded on
    load), prunes the oldest files to stay under 64 files and 128 MiB,
    and refuses empty payloads and payloads over `MAX_PIPELINE_CACHE_BYTES`.
-8. `engine_workspace_root` is the checkout the crate was compiled from
-   (`CARGO_MANIFEST_DIR`), for tools that read engine sources.
+8. `engine_source_root` is the engine source a tool builds games
+   against: an install's `Bundle::engine_source_dir`, or else the checkout
+   the crate was compiled from (`CARGO_MANIFEST_DIR`). This is the one
+   place a tool reads the compile-time root. `engine_output_root` names
+   where builds of a source write: `<root>/target` for a Git checkout, and
+   for any other source `engine/<key>` under `cache_dir`, where the key is
+   the first 16 hex digits of a SHA-256 of the canonical root, a NUL and
+   the bytes of its `engine-build.json`, so a read-only snapshot is never
+   written and two snapshots of one commit with different content never
+   share outputs. A source with neither `.git` nor a readable stamp is an
+   error, never a fallback.
 
 ## Dependencies
 
@@ -103,6 +115,8 @@ Package: none. Zone: runtime.
 - `src/tests/lib/mod.rs` reruns its own test binary as a child process for
   `ACACIA_HOME` discovery and `find_workspace_root`, which read the
   process environment and working directory.
+- `src/tests/engine_root/mod.rs` holds the engine source and output
+  roots, with a child process for the cache `ACACIA_HOME` names.
 - `src/tests/lib/user_files.rs` holds the files named under an explicit
   root, apart from discovery: acacia-editor's source scan
   (`only_the_editor_startup_reaches_the_user_recents_file`) refuses any

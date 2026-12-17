@@ -139,7 +139,7 @@ use bundle_step::step_bundle;
 use content_groups::{step_generate_catalog, step_pack_content_groups};
 pub use context::{BuildContext, OwnedHostSelection};
 use context::{validate_engine_package_target_support, validate_platform_build_package};
-use engine_paths::{resolve_engine_paths, workspace_root};
+use engine_paths::{engine_output_root, resolve_engine_paths, workspace_root};
 use host_config::validate_host_build_config;
 mod window_config;
 use import_lifetime::finish_import_service;

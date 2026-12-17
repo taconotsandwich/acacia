@@ -65,11 +65,12 @@ struct EngineOutput {
 impl NativeAotBuilder {
     /// A publish of `project_path`. The engine it compiles is the NativeAOT
     /// build for `package_defines`, written under its own root in
-    /// `workspace`; `build` holds that root's lock, and the plain root's for
-    /// the source generator, while `dotnet` runs.
-    pub fn new(project_path: impl Into<PathBuf>, workspace: &Path, package_defines: &str) -> Self {
+    /// `engine_output_root` (`acacia_paths::engine_output_root`); `build`
+    /// holds that root's lock, and the plain root's for the source generator,
+    /// while `dotnet` runs.
+    pub fn new(project_path: impl Into<PathBuf>, engine_output_root: &Path, package_defines: &str) -> Self {
         let settings = native_aot_settings(package_defines);
-        let root = settings.output_root(workspace);
+        let root = settings.output_root(engine_output_root);
         let arguments = settings.msbuild_arguments(&root);
         Self {
             project_path: project_path.into(),
@@ -80,7 +81,7 @@ impl NativeAotBuilder {
             msbuild_properties: Vec::new(),
             engine_output: EngineOutput {
                 root,
-                plain_root: WHOLE_ENGINE.output_root(workspace),
+                plain_root: WHOLE_ENGINE.output_root(engine_output_root),
                 arguments,
             },
             control: DotnetSdkControl::default(),

@@ -174,6 +174,9 @@ pub enum EditorProjectError {
     #[error("this install has no managed engine at {0}; rebuild the bundle")]
     BundledEngineMissing(String),
 
+    #[error(transparent)]
+    Paths(#[from] acacia_paths::AcaciaPathError),
+
     #[error("dotnet build failed: {0}")]
     DotnetBuildFailed(String),
 

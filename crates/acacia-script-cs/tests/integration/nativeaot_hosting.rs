@@ -37,8 +37,12 @@ fn build_nativeaot() -> NativeAotBuild {
         .ancestors()
         .nth(3)
         .expect("the engine sits three folders below the workspace");
-    let builder = acacia_scripting_build::NativeAotBuilder::new(engine_dir.join("Acacia.Engine.csproj"), workspace, "")
-        .output_dir(output_dir.path());
+    let builder = acacia_scripting_build::NativeAotBuilder::new(
+        engine_dir.join("Acacia.Engine.csproj"),
+        &workspace.join("target"),
+        "",
+    )
+    .output_dir(output_dir.path());
 
     match builder.build() {
         Ok(library) => NativeAotBuild {
@@ -75,7 +79,7 @@ fn emit_engine_metadata() -> EngineMetadata {
         browser: false,
         native_aot: false,
     };
-    let engine_root = settings.output_root(workspace);
+    let engine_root = settings.output_root(&workspace.join("target"));
     let output_lock = acacia_scripting_build::lock_engine_output_root(&engine_root, None, &|| false)
         .expect("lock player engine output root");
     let status = dotnet
@@ -93,7 +97,7 @@ fn emit_engine_metadata() -> EngineMetadata {
         .tempdir()
         .expect("create isolated Weaver metadata directory");
     let binary_output = output_dir.path().join("bin");
-    let plain_root = acacia_scripting_build::WHOLE_ENGINE.output_root(workspace);
+    let plain_root = acacia_scripting_build::WHOLE_ENGINE.output_root(&workspace.join("target"));
     let plain_lock = acacia_scripting_build::lock_engine_output_root(&plain_root, None, &|| false)
         .expect("lock plain engine output root for Weaver");
     let status = dotnet

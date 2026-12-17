@@ -4,6 +4,7 @@ use acacia_build::BuildError;
 use acacia_dev_support::{ParseArgsError, ToolRequirementError, WorkspaceRootError};
 use acacia_engine_identity::capture::CaptureError;
 use acacia_engine_packages::{EditorBuildPlanError, EditorBuildProfileError, EnginePackageError};
+use acacia_paths::AcaciaPathError;
 use acacia_project::native_plugins::engine_snapshot::EngineSnapshotError;
 use acacia_scripting_build::{DotnetOutputError, DotnetSdkError};
 
@@ -39,6 +40,7 @@ pub enum BundleError {
     EnginePackages(EnginePackageError),
     DotnetSdk(Box<DotnetSdkError>),
     DotnetOutput(Box<DotnetOutputError>),
+    EngineOutputRoot(AcaciaPathError),
     BuildApplication(Box<BuildError>),
     NativeLibs(NativeLibsError),
     Install(Box<InstallError>),
@@ -152,6 +154,7 @@ impl fmt::Display for BundleError {
             Self::EnginePackages(error) => error.fmt(f),
             Self::DotnetSdk(error) => write!(f, "prepare pinned .NET SDK: {error}"),
             Self::DotnetOutput(error) => error.fmt(f),
+            Self::EngineOutputRoot(error) => error.fmt(f),
             Self::BuildApplication(error) => error.fmt(f),
             Self::NativeLibs(error) => error.fmt(f),
             Self::Install(error) => error.fmt(f),
@@ -231,6 +234,7 @@ impl std::error::Error for BundleError {
             Self::EnginePackages(error) => Some(error),
             Self::DotnetSdk(error) => Some(error.as_ref()),
             Self::DotnetOutput(error) => Some(error.as_ref()),
+            Self::EngineOutputRoot(error) => Some(error),
             Self::BuildApplication(error) => Some(error.as_ref()),
             Self::NativeLibs(error) => Some(error),
             Self::Install(error) => Some(error.as_ref()),
@@ -329,6 +333,12 @@ impl From<DotnetSdkError> for BundleError {
 impl From<DotnetOutputError> for BundleError {
     fn from(error: DotnetOutputError) -> Self {
         Self::DotnetOutput(Box::new(error))
+    }
+}
+
+impl From<AcaciaPathError> for BundleError {
+    fn from(error: AcaciaPathError) -> Self {
+        Self::EngineOutputRoot(error)
     }
 }
 

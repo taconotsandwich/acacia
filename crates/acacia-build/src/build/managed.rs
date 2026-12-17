@@ -15,7 +15,7 @@ use super::managed_weaver::ensure_weaver_dll;
 use super::runtime::runtime_engine_package_ids_for_build;
 use super::runtime_toolchain::nativeaot_toolchain_path_prepends;
 use super::web_managed::build_web_csharp_project;
-use super::{BuildContext, BuildError, resolve_engine_paths, workspace_root};
+use super::{BuildContext, BuildError, engine_output_root, resolve_engine_paths, workspace_root};
 use crate::platform::{
     BuildProfile, ManagedHostMode, TargetPlatform, resolve_managed_host_mode, resolve_requested_runtime,
 };
@@ -259,14 +259,15 @@ pub(super) fn step_compile_csharp(ctx: &BuildContext) -> Result<ManagedBuildOutp
         }
     } else {
         reset_metadata_assembly_list(&metadata_assembly_list)?;
-        let mut builder = acacia_scripting_build::NativeAotBuilder::new(&csproj, &workspace_root(), &package_defines)
-            .control(ctx.dotnet_control())
-            .acacia_sdk_source(&sdk_source, acacia_engine_identity::ENGINE_VERSION)
-            .output_dir(&output_dir)
-            .configuration("Release")
-            .runtime_identifier(managed_dotnet_rid(ctx.target)?)
-            .msbuild_property("StripSymbols", "true")
-            .prepend_path(nativeaot_path_prepends.clone());
+        let mut builder =
+            acacia_scripting_build::NativeAotBuilder::new(&csproj, &engine_output_root()?, &package_defines)
+                .control(ctx.dotnet_control())
+                .acacia_sdk_source(&sdk_source, acacia_engine_identity::ENGINE_VERSION)
+                .output_dir(&output_dir)
+                .configuration("Release")
+                .runtime_identifier(managed_dotnet_rid(ctx.target)?)
+                .msbuild_property("StripSymbols", "true")
+                .prepend_path(nativeaot_path_prepends.clone());
         for (name, value) in sdk_props.property_pairs()? {
             builder = builder.msbuild_property(name, value);
         }

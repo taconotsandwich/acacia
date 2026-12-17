@@ -12,7 +12,7 @@ use acacia_scripting_build::{
 
 use super::dotnet_command::build_failure;
 use super::managed::managed_engine_package_defines_for_build;
-use super::{BuildError, workspace_root};
+use super::{BuildError, engine_output_root, workspace_root};
 
 /// Inputs for `acacia internal prepare-sdk`, invoked on demand by `Acacia.Sdk`
 /// when a caller (such as plain `dotnet build` or an IDE) did not pre-supply
@@ -166,7 +166,7 @@ fn build_workspace_assemblies(
         browser: options.browser,
         native_aot: options.native_aot,
     };
-    let output_root = settings.output_root(&workspace);
+    let output_root = settings.output_root(&engine_output_root()?);
     let _lock = lock_engine_output_root(&output_root, None, &|| false)?;
     let msbuild_args = settings.msbuild_arguments(&output_root);
     let configuration = if options.configuration.eq_ignore_ascii_case("Release") {

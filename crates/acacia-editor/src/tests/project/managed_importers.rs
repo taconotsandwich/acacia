@@ -122,7 +122,7 @@ fn build_editor() -> PathBuf {
         .unwrap();
     let sdk = acacia_scripting_build::ensure_pinned_dotnet_sdk(&Default::default()).unwrap();
     let engine = acacia_scripting_build::WHOLE_ENGINE;
-    let root = engine.output_root(workspace);
+    let root = engine.output_root(&acacia_paths::engine_output_root(workspace).unwrap());
     // The editor build writes the engine's and the source generator's `obj`
     // under the whole engine's root, which the session's own builds in other
     // tests write too, so it holds that root's lock while MSBuild runs.

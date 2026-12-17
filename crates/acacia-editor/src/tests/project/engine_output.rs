@@ -66,8 +66,9 @@ fn the_editor_engine_build_writes_where_every_build_of_those_settings_does() {
         package_defines: &defines,
         ..acacia_scripting_build::WHOLE_ENGINE
     };
-    let root = settings.output_root(&workspace_root());
-    assert!(root.starts_with(workspace_root().join("target/dotnet/filtered")));
+    let workspace = acacia_paths::engine_source_root();
+    let root = settings.output_root(&acacia_paths::engine_output_root(&workspace).unwrap());
+    assert!(root.starts_with(workspace.join("target/dotnet/filtered")));
 
     let engine_dll = ensure_editor_engine_dll(&BuildCancelHandle::new(), Some(&defines)).unwrap();
 
@@ -80,6 +81,6 @@ fn the_editor_engine_build_writes_where_every_build_of_those_settings_does() {
     let whole = ensure_editor_engine_dll(&BuildCancelHandle::new(), None).unwrap();
     assert_eq!(
         whole,
-        workspace_root().join("target/dotnet/bin/Acacia.Engine/Debug/net10.0/Acacia.Engine.dll")
+        workspace.join("target/dotnet/bin/Acacia.Engine/Debug/net10.0/Acacia.Engine.dll")
     );
 }

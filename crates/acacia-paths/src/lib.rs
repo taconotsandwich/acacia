@@ -1,11 +1,15 @@
 pub mod bundle;
 pub mod durable_fs;
+mod engine_root;
 pub mod install;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod pipeline_cache;
 mod private_file;
 pub mod runtime;
 
+#[cfg(not(target_arch = "wasm32"))]
+pub use engine_root::engine_output_root;
+pub use engine_root::engine_source_root;
 pub use private_file::create_private_file;
 
 use std::path::{Path, PathBuf};
@@ -107,6 +111,18 @@ pub enum AcaciaPathError {
     MissingPlatformDirectory(&'static str),
     #[error("ACACIA_HOME must name an absolute directory: {}", .0.display())]
     InvalidPortableRoot(PathBuf),
+    #[error("the engine source is not a Git checkout, and its stamp {} cannot be read: {source}", path.display())]
+    UnreadableEngineStamp {
+        path: PathBuf,
+        #[source]
+        source: std::io::Error,
+    },
+    #[error("canonicalize the engine source {}: {source}", path.display())]
+    CanonicalizeEngineSource {
+        path: PathBuf,
+        #[source]
+        source: std::io::Error,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -269,15 +285,21 @@ pub fn project_path_key(project_root: &Path) -> String {
 
 fn project_identity_bytes(path: &Path) -> Vec<u8> {
     let mut identity = b"acacia://project-path/".to_vec();
+    extend_with_path_bytes(&mut identity, path);
+    identity
+}
+
+/// Appends the bytes that name `path`: UTF-16 LE on Windows, the raw bytes
+/// elsewhere, so distinct paths never share a key.
+fn extend_with_path_bytes(bytes: &mut Vec<u8>, path: &Path) {
     #[cfg(unix)]
-    identity.extend_from_slice(path.as_os_str().as_bytes());
+    bytes.extend_from_slice(path.as_os_str().as_bytes());
     #[cfg(windows)]
     for unit in path.as_os_str().encode_wide() {
-        identity.extend_from_slice(&unit.to_le_bytes());
+        bytes.extend_from_slice(&unit.to_le_bytes());
     }
     #[cfg(not(any(unix, windows)))]
-    identity.extend_from_slice(path.as_os_str().to_string_lossy().as_bytes());
-    identity
+    bytes.extend_from_slice(path.as_os_str().to_string_lossy().as_bytes());
 }
 
 #[cfg(target_os = "macos")]
@@ -295,16 +317,6 @@ fn platform_logs_dir(state_dir: &Path) -> PathBuf {
 #[cfg(test)]
 #[path = "tests/lib/mod.rs"]
 mod tests;
-
-/// Return the Acacia engine workspace root recorded at compile time.
-#[must_use]
-pub fn engine_workspace_root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .ancestors()
-        .nth(2)
-        .expect("acacia-paths crate lives under <repo>/crates/acacia-paths")
-        .to_path_buf()
-}
 
 /// Error returned when locating the workspace root from the current directory.
 #[derive(Debug, thiserror::Error)]

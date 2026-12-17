@@ -40,7 +40,9 @@ impl Built {
     }
 
     fn engine_obj(&self) -> PathBuf {
-        self.settings().output_root(&workspace_root()).join("obj/Acacia.Engine")
+        self.settings()
+            .output_root(&engine_output_root().unwrap())
+            .join("obj/Acacia.Engine")
     }
 
     /// The `obj` of `Acacia.Analyzers`, which every `Acacia.Engine` build
@@ -48,7 +50,7 @@ impl Built {
     /// compile into the same folder.
     fn analyzers_obj(&self) -> PathBuf {
         self.settings()
-            .output_root(&workspace_root())
+            .output_root(&engine_output_root().unwrap())
             .join("obj/Acacia.Analyzers")
     }
 

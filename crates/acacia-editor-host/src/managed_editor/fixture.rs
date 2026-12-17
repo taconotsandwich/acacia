@@ -195,7 +195,7 @@ pub fn dotnet_build(project: &Path, working_directory: &Path, properties: &[&str
 }
 
 fn workspace_root() -> PathBuf {
-    acacia_paths::engine_workspace_root()
+    acacia_paths::engine_source_root()
 }
 
 /// Write a fixture file, failing with its path.

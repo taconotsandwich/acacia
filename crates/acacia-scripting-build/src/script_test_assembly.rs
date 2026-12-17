@@ -27,6 +27,8 @@ pub enum ScriptTestAssemblyError {
     Sdk(#[from] DotnetSdkError),
     #[error(transparent)]
     OutputLock(#[from] DotnetOutputError),
+    #[error(transparent)]
+    Paths(#[from] acacia_paths::AcaciaPathError),
     #[error("spawn {command} for ScriptTestAssembly: {source}")]
     Spawn {
         command: &'static str,
@@ -41,9 +43,10 @@ pub enum ScriptTestAssemblyError {
     MissingOutput { path: PathBuf },
 }
 
-/// Expected output paths for `ScriptTestAssembly` under `workspace_root`.
-pub fn script_test_assembly_paths(workspace_root: &Path) -> ScriptTestAssemblyPaths {
-    let output_dir = WHOLE_ENGINE.output_root(workspace_root).join(OUTPUT_RELATIVE_BIN);
+/// Expected output paths for `ScriptTestAssembly` under the engine output root
+/// (`acacia_paths::engine_output_root`) of the workspace it builds in.
+pub fn script_test_assembly_paths(engine_output_root: &Path) -> ScriptTestAssemblyPaths {
+    let output_dir = WHOLE_ENGINE.output_root(engine_output_root).join(OUTPUT_RELATIVE_BIN);
     ScriptTestAssemblyPaths {
         assembly_dll: output_dir.join("ScriptTestAssembly.dll"),
         runtime_config: output_dir.join("ScriptTestAssembly.runtimeconfig.json"),
@@ -56,7 +59,8 @@ pub fn script_test_assembly_paths(workspace_root: &Path) -> ScriptTestAssemblyPa
 /// the pinned `hostfxr` marker beside its runtime config, serialized by the
 /// engine output root lock.
 pub fn build_script_test_assembly(workspace_root: &Path) -> Result<ScriptTestAssemblyPaths, ScriptTestAssemblyError> {
-    let output_root = WHOLE_ENGINE.output_root(workspace_root);
+    let engine_output_root = acacia_paths::engine_output_root(workspace_root)?;
+    let output_root = WHOLE_ENGINE.output_root(&engine_output_root);
     let _lock = lock_engine_output_root(&output_root, None, &|| false)?;
 
     let project_dir = workspace_root.join(FIXTURE_RELATIVE_DIR);
@@ -76,7 +80,7 @@ pub fn build_script_test_assembly(workspace_root: &Path) -> Result<ScriptTestAss
         });
     }
 
-    let paths = script_test_assembly_paths(workspace_root);
+    let paths = script_test_assembly_paths(&engine_output_root);
     for required in [&paths.assembly_dll, &paths.runtime_config, &paths.engine_dll] {
         if !required.is_file() {
             return Err(ScriptTestAssemblyError::MissingOutput {
@@ -97,7 +101,7 @@ pub fn emit_script_test_metadata(
     output_name: &str,
     include_package: bool,
 ) -> Result<PathBuf, ScriptTestAssemblyError> {
-    let output_root = WHOLE_ENGINE.output_root(workspace_root);
+    let output_root = WHOLE_ENGINE.output_root(&acacia_paths::engine_output_root(workspace_root)?);
     let _lock = lock_engine_output_root(&output_root, None, &|| false)?;
 
     let weaver = workspace_root.join(WEAVER_RELATIVE_PROJECT);

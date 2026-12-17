@@ -57,7 +57,7 @@ fn a_managed_build_holds_its_settings_root_until_it_drops() {
         ..WHOLE_ENGINE
     };
     let held = DotnetOutput::acquire(&ctx, &settings).unwrap();
-    let root = settings.output_root(&workspace_root());
+    let root = settings.output_root(&engine_output_root().unwrap());
     assert_eq!(held.arguments(), settings.msbuild_arguments(&root));
 
     ctx.process_deadline = soon();

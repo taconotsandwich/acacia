@@ -252,7 +252,7 @@ fn a_failed_publish_reports_its_exit_code_and_streams_not_a_missing_library() {
         directory.path(),
         "#!/bin/sh\necho published-out\necho publish-broke >&2\nexit 4\n",
     );
-    let builder = NativeAotBuilder::new(&project, directory.path(), "")
+    let builder = NativeAotBuilder::new(&project, &directory.path().join("target"), "")
         .output_dir(directory.path().join("out"))
         .runtime_identifier("linux-x64");
 
@@ -297,7 +297,7 @@ fn a_successful_publish_with_no_library_reports_the_missing_output() {
     std::fs::write(&project, "<Project />").unwrap();
     let sdk = fixture_sdk(directory.path(), "#!/bin/sh\nexit 0\n");
     let output = directory.path().join("out");
-    let builder = NativeAotBuilder::new(&project, directory.path(), "")
+    let builder = NativeAotBuilder::new(&project, &directory.path().join("target"), "")
         .output_dir(&output)
         .runtime_identifier("linux-x64");
 
@@ -322,7 +322,7 @@ fn publish_passes_non_empty_msbuild_properties_and_skips_empty_ones() {
     std::fs::create_dir_all(&output).unwrap();
     std::fs::write(output.join("libGame.so"), b"").unwrap();
 
-    let builder = NativeAotBuilder::new(&project, directory.path(), "")
+    let builder = NativeAotBuilder::new(&project, &directory.path().join("target"), "")
         .output_dir(&output)
         .runtime_identifier("linux-x64")
         .msbuild_property("StripSymbols", "true")
