@@ -10,7 +10,7 @@ public readonly record struct AssetId(Guid Value)
 
     public static AssetId New() => new(Guid.NewGuid());
 
-    public static AssetId From(Guid value)
+    public static AssetId FromUuid(Guid value)
     {
         if (value == Guid.Empty)
             throw new ArgumentException("Asset id must not be empty.", nameof(value));

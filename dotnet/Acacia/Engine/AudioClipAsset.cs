@@ -188,7 +188,7 @@ public sealed partial class AudioClipAsset
     {
         try
         {
-            var id = AssetId.From(UuidConvert.FromBigEndian(new ReadOnlySpan<byte>(idBytes, 16)));
+            var id = AssetId.FromUuid(UuidConvert.FromBigEndian(new ReadOnlySpan<byte>(idBytes, 16)));
             return new AssetHandle<AudioClipAsset>(
                 AssetRef<AudioClipAsset>.From(id),
                 handle,

@@ -190,7 +190,8 @@ namespace Acacia.Analyzers
                             PrimaryLocation(prop),
                             "property",
                             csType.Name + "." + prop.Name,
-                            prop.Name
+                            prop.Name,
+                            PairingStatic(csType, prop.IsStatic)
                         );
                     }
 
@@ -229,7 +230,8 @@ namespace Acacia.Analyzers
                             PrimaryLocation(field),
                             field.IsConst ? "constant" : "field",
                             csType.Name + "." + field.Name,
-                            field.Name
+                            field.Name,
+                            PairingStatic(csType, field.IsStatic || field.IsConst)
                         );
                     }
 
@@ -245,7 +247,8 @@ namespace Acacia.Analyzers
                             PrimaryLocation(evt),
                             "event",
                             csType.Name + "." + evt.Name,
-                            evt.Name
+                            evt.Name,
+                            PairingStatic(csType, evt.IsStatic)
                         );
                     }
                 }
@@ -290,12 +293,15 @@ namespace Acacia.Analyzers
                             continue;
                         }
 
+                        // A constructor makes a value of the type, as the Rust associated
+                        // function `new` does.
                         report.CsMissing(
                             membersScope,
                             PrimaryLocation(ctor),
                             "constructor",
                             csType.Name + ".ctor",
-                            "new"
+                            "new",
+                            PairingStatic(csType, true)
                         );
                     }
                 }
@@ -347,7 +353,8 @@ namespace Acacia.Analyzers
                                 conflict.Kind,
                                 rustType.Name + "::" + conflict.Name,
                                 conflict.CrateName,
-                                conflict.Name
+                                conflict.Name,
+                                conflict.IsAssociated
                             );
                         }
                     }
@@ -356,7 +363,8 @@ namespace Acacia.Analyzers
                         PrimaryLocation(family[0]),
                         "method",
                         csType.Name + "." + methodName,
-                        methodName
+                        methodName,
+                        PairingStatic(csType, family.Select(m => m.IsStatic).ToArray())
                     );
                 }
             }

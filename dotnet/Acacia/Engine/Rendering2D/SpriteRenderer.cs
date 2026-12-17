@@ -142,7 +142,7 @@ public sealed class SpriteRenderer : Renderer2D
             StatusCode status = NativeMethods.acacia_sprite_renderer_get_sprite(Entity.Inner, (IntPtr)idBytes);
             ThrowIfFailed(status);
             return AssetRef<SpriteAsset>.From(
-                AssetId.From(UuidConvert.FromBigEndian(new ReadOnlySpan<byte>(idBytes, 16)))
+                AssetId.FromUuid(UuidConvert.FromBigEndian(new ReadOnlySpan<byte>(idBytes, 16)))
             );
         }
         set

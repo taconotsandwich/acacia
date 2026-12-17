@@ -79,7 +79,7 @@ public sealed partial class PbrMaterial : Material
         Span<byte> bytes = stackalloc byte[16];
         for (int index = 0; index < 4; index++)
             BinaryPrimitives.WriteUInt32BigEndian(bytes.Slice(index * 4, 4), words[offset + index]);
-        return AssetRef<T>.From(AssetId.From(UuidConvert.FromBigEndian(bytes)));
+        return AssetRef<T>.From(AssetId.FromUuid(UuidConvert.FromBigEndian(bytes)));
     }
 
     private static void WriteAsset<T>(uint[] words, int offset, AssetRef<T> texture)

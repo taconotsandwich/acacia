@@ -26,7 +26,7 @@ public static class Mesh
     {
         Validate(data);
 
-        var id = AssetId.From(Guid.NewGuid());
+        var id = AssetId.FromUuid(Guid.NewGuid());
         byte* idBytes = stackalloc byte[16];
         UuidConvert.ToBigEndian(id.Value, new Span<byte>(idBytes, 16));
 

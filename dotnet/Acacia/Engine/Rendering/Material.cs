@@ -53,7 +53,7 @@ public abstract class Material
                 byte* assetId = stackalloc byte[16];
                 ThrowIfFailed(NativeMethods.acacia_material_get_base_texture(IdLo, IdHi, (nint)assetId));
                 return AssetRef<TextureAsset>.From(
-                    AssetId.From(UuidConvert.FromBigEndian(new ReadOnlySpan<byte>(assetId, 16)))
+                    AssetId.FromUuid(UuidConvert.FromBigEndian(new ReadOnlySpan<byte>(assetId, 16)))
                 );
             }
         }
