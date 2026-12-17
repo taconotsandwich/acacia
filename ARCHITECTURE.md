@@ -24,7 +24,7 @@ everything that spans crates.
 | `docs/` | The mdBook API site; `just docs` (`acacia-dev-docs`) generates its pages from the code |
 | `.config/` | `just/` (recipes), `just/verify/` (verifier steps), `just/ci/` (shared local CI), `vendor/` (fetch scripts for `vendor/` and `local/`), `dev-tools.toml` (tool pins), `deny-player.toml`, `nextest.toml`, `source-caps.tsv`, `mutants-uncounted.tsv` (mutants the mutation score leaves uncounted), `mutants-unlisted.tsv` (compiled sources cargo-mutants never lists, allowed for now), `mutants-samples.tsv` (the shard each package is mutation-tested on) |
 | `.agents/skills/` | Agent skills; `AGENTS.md` indexes them |
-| `.cargo/config.toml` | sccache as the rustc wrapper; linkers and runners per target; the pkg-config of x86_64 Linux build scripts (`.config/cargo/pkg-config`) |
+| `.cargo/config.toml` | sccache as the rustc wrapper, keyed by paths below the worktree root so worktrees share compiled crates; linkers and runners per target; the pkg-config of x86_64 Linux build scripts (`.config/cargo/pkg-config`) |
 | Root files | `Cargo.toml` (members, dependency pins, lints, profiles), `justfile`, `benchmarks.toml`, `mutants.toml`, `deny.toml`, `rust-toolchain.toml`, `global.json`, `Directory.Build.props` |
 
 Ignored by Git; `local/` and `worktree/` live only in the main checkout:

@@ -28,6 +28,14 @@ SCCACHE_MAX_FRAME_LENGTH = "4294967295"
 # shared cache to it at start, so every server cargo starts gets this one; a
 # machine with more disk sets SCCACHE_CACHE_SIZE in its environment instead.
 SCCACHE_CACHE_SIZE = "32G"
+# sccache keys a compile by its paths below this worktree's root, so every
+# worktree and checkout reuses what another one compiled. A crate that reads one
+# of the path variables listed next at compile time would get the path of the
+# worktree that compiled it first, so sccache keys such a crate by the full path.
+SCCACHE_BASEDIRS = { value = "", relative = true }
+SCCACHE_BASEDIRS_VERBATIM_ENV_DEPS = """\
+    CARGO_MANIFEST_DIR,OUT_DIR,ACACIA_SHADER_LIBRARY_PATH,\
+    ACACIA_EDITOR_SHADER_LIBRARY_PATH"""
 # Build scripts for x86_64 Linux find the devel files a host lacks under
 # local/sysroot, when a machine keeps them there (see the script). Other
 # targets, and a caller that sets this, keep their own pkg-config.
