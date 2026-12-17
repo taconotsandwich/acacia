@@ -7,22 +7,6 @@ pub(super) const LEGACY_SOURCE_TEXT_TESTS: &[(&str, &str)] = &[
         "tests::ffi::header_names_every_exported_symbol",
     ),
     (
-        "crates/acacia-build/src/tests/build/project_web_tests.rs",
-        "build::tests::package_script_projects_join_the_single_entry_build_graph",
-    ),
-    (
-        "crates/acacia-cli/src/tests/lib/mod.rs",
-        "tests::build_validation_is_owned_by_build_crate",
-    ),
-    (
-        "crates/acacia-cli/src/tests/lib/mod.rs",
-        "tests::default_features_expose_project_commands",
-    ),
-    (
-        "crates/acacia-cli/src/tests/lib/mod.rs",
-        "tests::full_feature_exposes_every_optional_command_family",
-    ),
-    (
         "crates/acacia-editor/src/tests/project/assets_a.rs",
         "project::tests::player_build_spawns_the_resolved_cli_not_the_running_exe",
     ),
@@ -37,54 +21,6 @@ pub(super) const LEGACY_SOURCE_TEXT_TESTS: &[(&str, &str)] = &[
     (
         "crates/acacia-editor/src/tests/session/architecture.rs",
         "session::tests::architecture::session_tree_is_wire_free_and_uniquely_owns_play_state",
-    ),
-    (
-        "crates/acacia-engine-packages/src/tests/tests_manifest_features.rs",
-        "tests::catalog_editor_features_are_declared_across_editor_crates",
-    ),
-    (
-        "crates/acacia-engine-packages/src/tests/tests_manifest_features.rs",
-        "tests::catalog_import_features_are_declared_and_editor_app_forwarded",
-    ),
-    (
-        "crates/acacia-engine-packages/src/tests/tests_manifest_features.rs",
-        "tests::catalog_server_runtime_features_are_declared_by_the_runtime",
-    ),
-    (
-        "crates/acacia-engine-packages/src/tests/tests_manifest_features.rs",
-        "tests::editor_app_features_follow_catalog_dependencies",
-    ),
-    (
-        "crates/acacia-engine-packages/src/tests/tests_manifest_features.rs",
-        "tests::editor_app_forwards_catalog_features_to_runtime_and_manifest",
-    ),
-    (
-        "crates/acacia-engine-packages/src/tests/tests_manifest_features.rs",
-        "tests::generated_package_features_match_committed_cargo_manifests",
-    ),
-    (
-        "crates/acacia-engine-packages/src/tests/tests_manifest_features.rs",
-        "tests::import_features_follow_catalog_dependencies",
-    ),
-    (
-        "crates/acacia-engine-packages/src/tests/tests_manifest_features.rs",
-        "tests::play_child_features_forward_catalog_runtime_features",
-    ),
-    (
-        "crates/acacia-engine-packages/src/tests/tests_manifest_features.rs",
-        "tests::runtime_features_follow_catalog_dependencies",
-    ),
-    (
-        "crates/acacia-engine-packages/src/tests/tests_resolution.rs",
-        "tests::navigation_runtime_features_select_only_their_own_dimension",
-    ),
-    (
-        "crates/acacia-engine-packages/src/tests/tests_resolution.rs",
-        "tests::window_package_owns_continuous_hosting_without_ui",
-    ),
-    (
-        "crates/acacia-engine-packages/src/tests/tests_tilemap.rs",
-        "tests::tilemap_managed_server_features_are_data_only",
     ),
     (
         "crates/acacia-graph-view-ui/tests/integration/main.rs",
@@ -107,10 +43,6 @@ pub(super) const LEGACY_SOURCE_TEXT_TESTS: &[(&str, &str)] = &[
         "integration::main::dependency_boundary::player_and_managed_surfaces_do_not_depend_on_graph_authoring",
     ),
     (
-        "crates/acacia-runtime/src/tests/render2d.rs",
-        "tests::render2d::windows_runtime_uses_gnu_export_all_for_the_complete_ffi_surface",
-    ),
-    (
         "crates/acacia-runtime/src/tests/source_layout.rs",
         "tests::source_layout::web_boot_data_and_fetch_are_split_from_web_entrypoint",
     ),
@@ -121,14 +53,6 @@ pub(super) const LEGACY_SOURCE_TEXT_TESTS: &[(&str, &str)] = &[
     (
         "crates/acacia-runtime/src/tests/source_layout.rs",
         "tests::source_layout::web_managed_dispatch_is_split_from_web_boot",
-    ),
-    (
-        "crates/acacia-shader/src/tests/graph_compiler/mod.rs",
-        "graph_compiler::tests::emits_naga_valid_unlit_and_pbr_outputs",
-    ),
-    (
-        "crates/acacia-shader/src/tests/graph_compiler/mod.rs",
-        "graph_compiler::tests::lowering_is_stable_across_ir_declaration_order",
     ),
     (
         "crates/acacia-shader/tests/integration/graph_feature_boundary.rs",

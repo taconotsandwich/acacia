@@ -78,7 +78,7 @@ fn navigation_runtime_features_select_only_their_own_dimension() {
             [package]
         );
 
-        let dimensions = cargo_feature_entries(ACACIA_RUNTIME_CARGO_TOML, package)
+        let dimensions = cargo_feature_entries("acacia-runtime", package)
             .into_iter()
             .filter(|entry| matches!(entry.as_str(), "dimension-2d" | "dimension-3d"))
             .collect::<Vec<_>>();
@@ -178,18 +178,18 @@ fn window_package_owns_continuous_hosting_without_ui() {
         runtime_cargo_features_for_package("acacia-window"),
         ["acacia-window"]
     );
-    let window_entries = cargo_feature_entries(ACACIA_RUNTIME_CARGO_TOML, "acacia-window");
+    let window_entries = cargo_feature_entries("acacia-runtime", "acacia-window");
     assert!(window_entries.iter().any(|i| i == "internal-window"));
     assert!(window_entries.iter().any(|i| i == "dep:acacia-window-ffi"));
     assert!(!window_entries.iter().any(|i| i == "acacia-ui"));
 
-    let ui_entries = cargo_feature_entries(ACACIA_RUNTIME_CARGO_TOML, "acacia-ui");
+    let ui_entries = cargo_feature_entries("acacia-runtime", "acacia-ui");
     assert!(ui_entries.iter().any(|i| i == "acacia-window"));
     assert!(!ui_entries.iter().any(|i| i == "internal-window"));
 
     let render = resolve_engine_packages(["acacia-rendering"]).unwrap();
     assert!(!render.contains("acacia-window"));
-    let render_entries = cargo_feature_entries(ACACIA_RUNTIME_CARGO_TOML, "acacia-rendering");
+    let render_entries = cargo_feature_entries("acacia-runtime", "acacia-rendering");
     assert!(!render_entries.iter().any(|i| i == "internal-window"));
     assert!(!render_entries.iter().any(|i| i == "acacia-window"));
 }

@@ -5,42 +5,23 @@ use std::{
 
 use super::*;
 
-const ACACIA_EDITOR_MANIFEST_CARGO_TOML: &str = include_str!("../../../acacia-editor-manifest/Cargo.toml");
-const ACACIA_EDITOR_APP_CARGO_TOML: &str = include_str!("../../../acacia-editor-app/Cargo.toml");
-const ACACIA_EDITOR_CLI_CARGO_TOML: &str = include_str!("../../../acacia-editor-cli/Cargo.toml");
-const ACACIA_PLAY_CHILD_CARGO_TOML: &str = include_str!("../../../acacia-play-child/Cargo.toml");
-const ACACIA_IMPORT_CARGO_TOML: &str = include_str!("../../../acacia-import/Cargo.toml");
-const ACACIA_RUNTIME_CARGO_TOML: &str = include_str!("../../../acacia-runtime/Cargo.toml");
-const ACACIA_TILEMAP_FFI_CARGO_TOML: &str = include_str!("../../../acacia-tilemap2d-ffi/Cargo.toml");
-const ACACIA_TILEMAP3D_FFI_CARGO_TOML: &str = include_str!("../../../acacia-tilemap3d-ffi/Cargo.toml");
-
-fn cargo_feature_names(manifest: &str) -> BTreeSet<String> {
-    let manifest = toml::from_str::<toml::Value>(manifest).unwrap();
-    manifest
-        .get("features")
-        .and_then(toml::Value::as_table)
-        .unwrap()
-        .keys()
-        .cloned()
-        .collect()
+fn cargo_manifest(crate_name: &str) -> crate::feature_sync::cargo_manifest::CargoManifestInfo {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("..")
+        .join(crate_name)
+        .join("Cargo.toml");
+    crate::feature_sync::cargo_manifest::read_cargo_manifest_info(&path).unwrap()
 }
 
-fn cargo_feature_entries(manifest: &str, feature: &str) -> Vec<String> {
-    let manifest = toml::from_str::<toml::Value>(manifest).unwrap();
-    manifest
-        .get("features")
-        .and_then(toml::Value::as_table)
-        .and_then(|features| features.get(feature))
-        .and_then(toml::Value::as_array)
-        .unwrap_or_else(|| panic!("missing feature {feature}"))
-        .iter()
-        .map(|entry| {
-            entry
-                .as_str()
-                .unwrap_or_else(|| panic!("feature {feature} contains non-string entry"))
-                .to_string()
-        })
-        .collect()
+fn cargo_feature_names(crate_name: &str) -> BTreeSet<String> {
+    cargo_manifest(crate_name).features.into_keys().collect()
+}
+
+fn cargo_feature_entries(crate_name: &str, feature: &str) -> Vec<String> {
+    cargo_manifest(crate_name)
+        .features
+        .remove(feature)
+        .unwrap_or_else(|| panic!("{crate_name} must declare feature {feature}"))
 }
 
 fn catalog_runtime_features() -> BTreeSet<&'static str> {

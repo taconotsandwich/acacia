@@ -1,7 +1,7 @@
 #[test]
 fn tilemap_managed_server_features_are_data_only() {
     assert_eq!(
-        cargo_feature_entries(ACACIA_RUNTIME_CARGO_TOML, "internal-server-tilemap"),
+        cargo_feature_entries("acacia-runtime", "internal-server-tilemap"),
         [
             "dep:acacia-tilemap",
             "acacia-tilemap/tilemap2d",
@@ -10,27 +10,18 @@ fn tilemap_managed_server_features_are_data_only() {
         ]
     );
 
-    for manifest in [
-        ACACIA_RUNTIME_CARGO_TOML,
-        ACACIA_TILEMAP_FFI_CARGO_TOML,
-        ACACIA_TILEMAP3D_FFI_CARGO_TOML,
+    for crate_name in [
+        "acacia-runtime",
+        "acacia-tilemap2d-ffi",
+        "acacia-tilemap3d-ffi",
     ] {
-        let manifest = toml::from_str::<toml::Value>(manifest).unwrap();
-        let tilemap_dependency = manifest
-            .get("dependencies")
-            .and_then(toml::Value::as_table)
-            .and_then(|dependencies| dependencies.get("acacia-tilemap"))
-            .and_then(toml::Value::as_table)
-            .unwrap();
-        assert_eq!(
-            tilemap_dependency
-                .get("default-features")
-                .and_then(toml::Value::as_bool),
-            Some(false)
+        assert!(
+            !cargo_manifest(crate_name).dependencies["acacia-tilemap"].default_features,
+            "{crate_name} must take acacia-tilemap without default features"
         );
     }
 
-    let client_tilemap = cargo_feature_entries(ACACIA_RUNTIME_CARGO_TOML, "acacia-tilemap");
+    let client_tilemap = cargo_feature_entries("acacia-runtime", "acacia-tilemap");
     assert!(client_tilemap.iter().any(|i| i == "acacia-rendering2d"));
     assert!(client_tilemap.iter().any(|i| i == "acacia-tilemap/render"));
     assert!(client_tilemap.iter().any(|i| i == "dep:acacia-tilemap2d-ffi"));
