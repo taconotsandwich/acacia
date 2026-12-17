@@ -80,3 +80,44 @@ fn public_api_parser_pins_every_item_kind() {
     ];
     assert_eq!(lines, expected);
 }
+
+const RECEIVERS: &str = r#"
+pub mod acacia_x
+pub struct acacia_x::Pt
+impl acacia_x::Pt
+pub fn acacia_x::Pt::by_value(self) -> f32
+pub fn acacia_x::Pt::by_mut_value(mut self) -> f32
+pub fn acacia_x::Pt::borrow(&self) -> f32
+pub fn acacia_x::Pt::borrow_mut(&mut self)
+pub fn acacia_x::Pt::near<'a>(&'a self, f32) -> impl core::iter::Iterator<Item = &'a f32> + 'a
+pub fn acacia_x::Pt::grow<'a>(&'a mut self, f32)
+pub fn acacia_x::Pt::share(self: alloc::sync::Arc<Self>)
+pub fn acacia_x::Pt::from_ref(&acacia_x::Pt) -> Self
+pub fn acacia_x::Pt::from_mut(&mut acacia_x::Pt) -> Self
+pub fn acacia_x::Pt::from_scoped<'a>(&'a acacia_x::Pt) -> Self
+pub fn acacia_x::Pt::from_scoped_mut<'a>(&'a mut acacia_x::Pt) -> Self
+pub fn acacia_x::Pt::from_value(acacia_x::Pt) -> Self
+pub fn acacia_x::Pt::origin() -> Self
+"#;
+
+#[test]
+fn public_api_parser_reads_every_self_receiver_as_a_method_on_self() {
+    let lines = render(RECEIVERS, &BTreeMap::new());
+    let expected = [
+        "acacia-x\tAcacia.Engine\tmethod\tPt\tborrow\tself\t",
+        "acacia-x\tAcacia.Engine\tmethod\tPt\tborrow_mut\tself\t",
+        "acacia-x\tAcacia.Engine\tmethod\tPt\tby_mut_value\tself\t",
+        "acacia-x\tAcacia.Engine\tmethod\tPt\tby_value\tself\t",
+        "acacia-x\tAcacia.Engine\tmethod\tPt\tfrom_mut\tassoc\t",
+        "acacia-x\tAcacia.Engine\tmethod\tPt\tfrom_ref\tassoc\t",
+        "acacia-x\tAcacia.Engine\tmethod\tPt\tfrom_scoped\tassoc\t",
+        "acacia-x\tAcacia.Engine\tmethod\tPt\tfrom_scoped_mut\tassoc\t",
+        "acacia-x\tAcacia.Engine\tmethod\tPt\tfrom_value\tassoc\t",
+        "acacia-x\tAcacia.Engine\tmethod\tPt\tgrow\tself\t",
+        "acacia-x\tAcacia.Engine\tmethod\tPt\tnear\tself\t",
+        "acacia-x\tAcacia.Engine\tmethod\tPt\torigin\tassoc\t",
+        "acacia-x\tAcacia.Engine\tmethod\tPt\tshare\tself\t",
+        "acacia-x\tAcacia.Engine\tstruct\tPt\t\t\t",
+    ];
+    assert_eq!(lines, expected);
+}

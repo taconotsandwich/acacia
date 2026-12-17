@@ -503,6 +503,19 @@ fn split_fn_signature(rest: &str) -> (&str, &str) {
     }
 }
 
+/// Returns true when a function's parameter list, the text after its opening
+/// parenthesis, starts with a `self` receiver: `self`, `mut self`, `&self` or
+/// `&mut self`, a borrow with a lifetime such as `&'a self`, or a typed
+/// receiver such as `self: &Rc<Self>`.
+fn takes_self(params: &str) -> bool {
+    let params = params.trim_start();
+    let receiver = match params.strip_prefix("&'") {
+        Some(lifetime) => lifetime.split_once(' ').map_or("", |(_, rest)| rest),
+        None => params.strip_prefix('&').unwrap_or(params),
+    };
+    receiver.strip_prefix("mut ").unwrap_or(receiver).starts_with("self")
+}
+
 fn find_top_level_paren(rest: &str) -> Option<usize> {
     let mut depth = 0usize;
     for (idx, ch) in rest.char_indices() {

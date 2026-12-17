@@ -214,7 +214,7 @@ acacia-animation3d	Acacia.Engine	method	ParameterLayout	trigger_count	self	scrip
 acacia-animation3d	Acacia.Engine	method	ParameterLayout	trigger_index	self|fallible	script
 acacia-animation3d	Acacia.Engine	method	ParameterLayout	vec3_count	self	script
 acacia-animation3d	Acacia.Engine	method	ParameterLayout	vec3_index	self|fallible	script
-acacia-animation3d	Acacia.Engine	method	RetargetMap	bind	assoc|fallible	script
+acacia-animation3d	Acacia.Engine	method	RetargetMap	bind	self|fallible	script
 acacia-animation3d	Acacia.Engine	method	RetargetMap	bindings	self	script
 acacia-animation3d	Acacia.Engine	method	RetargetMap	source_skeleton	self	script
 acacia-animation3d	Acacia.Engine	method	RetargetMap	target_skeleton	self	script
@@ -1165,7 +1165,7 @@ acacia-collections	Acacia.Engine	method	BvhTree	insert_batch	self	script
 acacia-collections	Acacia.Engine	method	BvhTree	is_empty	self	script
 acacia-collections	Acacia.Engine	method	BvhTree	len	self	script
 acacia-collections	Acacia.Engine	method	BvhTree	query_aabb	self	script
-acacia-collections	Acacia.Engine	method	BvhTree	query_aabb_into	assoc	script
+acacia-collections	Acacia.Engine	method	BvhTree	query_aabb_into	self	script
 acacia-collections	Acacia.Engine	method	BvhTree	query_sphere	self	script
 acacia-collections	Acacia.Engine	method	BvhTree	raycast	self	script
 acacia-collections	Acacia.Engine	method	BvhTree	rebuild	self	script
@@ -1177,8 +1177,8 @@ acacia-collections	Acacia.Engine	method	KdTree	is_empty	self	script
 acacia-collections	Acacia.Engine	method	KdTree	k_nearest	self	script
 acacia-collections	Acacia.Engine	method	KdTree	len	self	script
 acacia-collections	Acacia.Engine	method	KdTree	nearest	self|fallible	script
-acacia-collections	Acacia.Engine	method	KdTree	within_radius	assoc	script
-acacia-collections	Acacia.Engine	method	KdTree	within_radius_into	assoc	script
+acacia-collections	Acacia.Engine	method	KdTree	within_radius	self	script
+acacia-collections	Acacia.Engine	method	KdTree	within_radius_into	self	script
 acacia-collections	Acacia.Engine	method	SpatialHandle	from_raw_parts	assoc	script
 acacia-collections	Acacia.Engine	method	SpatialHandle	into_raw_parts	self	script
 acacia-collections	Acacia.Engine	method	SpatialMap	clear	self	script
@@ -1189,10 +1189,10 @@ acacia-collections	Acacia.Engine	method	SpatialMap	is_empty	self	script
 acacia-collections	Acacia.Engine	method	SpatialMap	len	self	script
 acacia-collections	Acacia.Engine	method	SpatialMap	new	assoc	script
 acacia-collections	Acacia.Engine	method	SpatialMap	query_aabb	self	script
-acacia-collections	Acacia.Engine	method	SpatialMap	query_aabb_into	assoc	script
-acacia-collections	Acacia.Engine	method	SpatialMap	query_frustum	assoc	script
+acacia-collections	Acacia.Engine	method	SpatialMap	query_aabb_into	self	script
+acacia-collections	Acacia.Engine	method	SpatialMap	query_frustum	self	script
 acacia-collections	Acacia.Engine	method	SpatialMap	query_sphere	self	script
-acacia-collections	Acacia.Engine	method	SpatialMap	query_sphere_into	assoc	script
+acacia-collections	Acacia.Engine	method	SpatialMap	query_sphere_into	self	script
 acacia-collections	Acacia.Engine	method	SpatialMap	rebuild	self	script
 acacia-collections	Acacia.Engine	method	SpatialMap	remove	self|fallible	script
 acacia-collections	Acacia.Engine	method	SpatialMap	update	self	script

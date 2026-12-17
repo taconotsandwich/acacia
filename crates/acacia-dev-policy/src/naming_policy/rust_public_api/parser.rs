@@ -4,7 +4,7 @@ use super::super::type_alias;
 use super::{
     RustApiEntry, entry, find_single_colon, find_top_level_paren, free_item_module_home, is_excluded_type,
     is_script_decl_path, is_script_module_path, is_trait_impl_header, last_ident, last_type_ident,
-    returns_option_or_result, split_fn_signature, split_owner_and_member, strip_fn_prefix, strip_generics,
+    returns_option_or_result, split_fn_signature, split_owner_and_member, strip_fn_prefix, strip_generics, takes_self,
 };
 
 /// State accumulated over one pass of `cargo public-api` output.
@@ -199,10 +199,7 @@ impl<'a> PublicApiParser<'a> {
 
     fn parse_fn(&mut self, rest: &str) {
         let (path_part, params_part) = split_fn_signature(rest);
-        let is_self = params_part.trim_start().starts_with("&self")
-            || params_part.trim_start().starts_with("&mut self")
-            || params_part.trim_start().starts_with("self")
-            || params_part.trim_start().starts_with("mut self");
+        let is_self = takes_self(params_part);
         let fallible = returns_option_or_result(rest);
         if let Some((owner, member)) = split_owner_and_member(path_part) {
             if self.in_trait_impl {
