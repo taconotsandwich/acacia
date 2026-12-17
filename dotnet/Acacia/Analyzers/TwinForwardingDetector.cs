@@ -64,8 +64,9 @@ namespace Acacia.Analyzers
             return true;
         }
 
-        /// Returns true if a constructor only chains `: this(...)` with default
-        /// values or unpacked parameter fields.
+        /// Returns true if a constructor only chains `: this(...)` to a public
+        /// constructor with default values or unpacked parameter fields. One that
+        /// chains to a non-public constructor is the only public form of it.
         public static bool IsForwardingConstructor(IMethodSymbol ctor, Compilation compilation)
         {
             if (ctor.DeclaringSyntaxReferences.Length != 1)
@@ -95,6 +96,14 @@ namespace Acacia.Analyzers
             }
 
             SemanticModel model = compilation.GetSemanticModel(syntax.SyntaxTree);
+            if (
+                !(model.GetSymbolInfo(ctorDecl.Initializer).Symbol is IMethodSymbol target)
+                || target.DeclaredAccessibility != Accessibility.Public
+            )
+            {
+                return false;
+            }
+
             var paramNames = new HashSet<string>(ctor.Parameters.Select(p => p.Name), StringComparer.Ordinal);
 
             foreach (ArgumentSyntax arg in ctorDecl.Initializer.ArgumentList.Arguments)

@@ -201,6 +201,69 @@ public sealed class TwinMappingRuleTests
         Assert.Contains(missing, d => d.Id == "ACAAPI008" && d.GetMessage().Contains("Gauge::new"));
     }
 
+    [Fact]
+    public async Task NewPairsWithAPublicConstructorThatChainsToAPrivateOne()
+    {
+        ImmutableArray<Diagnostic> diags = await RunAsync(
+            Tsv(Row("struct", "Gauge", ""), Row("method", "Gauge", "new", "assoc")),
+            """
+            namespace Acacia.Engine;
+            public sealed class Gauge
+            {
+                public Gauge(float limit) : this(limit, true) { }
+                private Gauge(float limit, bool check) { }
+            }
+            """
+        );
+
+        Assert.Empty(diags);
+    }
+
+    [Fact]
+    public async Task ConstructorChainedToAPublicOneIsThatConstructor()
+    {
+        ImmutableArray<Diagnostic> diags = await RunAsync(
+            Tsv(
+                Row("struct", "Span", "", "pub_fields=min,max"),
+                Row("field", "Span", "min"),
+                Row("field", "Span", "max")
+            ),
+            """
+            namespace Acacia.Engine;
+            public sealed class Span
+            {
+                public Span(float min, float max) { }
+                public Span(float max) : this(0f, max) { }
+                public float Min { get; }
+                public float Max { get; }
+            }
+            """
+        );
+
+        Assert.Empty(diags);
+    }
+
+    [Fact]
+    public async Task ChainedConstructorWithANearMissRustNameDoesNotPair()
+    {
+        ImmutableArray<Diagnostic> diags = await RunAsync(
+            Tsv(Row("struct", "Gauge", ""), Row("method", "Gauge", "new_checked", "assoc")),
+            """
+            namespace Acacia.Engine;
+            public sealed class Gauge
+            {
+                public Gauge(float limit) : this(limit, true) { }
+                private Gauge(float limit, bool check) { }
+            }
+            """
+        );
+
+        Diagnostic only = Assert.Single(diags);
+        Assert.Equal("ACAAPI010", only.Id);
+        Assert.Contains("'Gauge.ctor'", only.GetMessage());
+        Assert.Contains("'Gauge::new_checked'", only.GetMessage());
+    }
+
     private static readonly string[] SettingRows =
     [
         Row("data_enum", "Setting", ""),
