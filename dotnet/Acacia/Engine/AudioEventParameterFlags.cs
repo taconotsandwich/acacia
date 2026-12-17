@@ -1,7 +1,7 @@
 namespace Acacia.Engine;
 
 [Flags]
-public enum AudioEventParameterFlags : byte
+internal enum AudioEventParameterFlags : byte
 {
     Global = 1,
     ReadOnly = 2,

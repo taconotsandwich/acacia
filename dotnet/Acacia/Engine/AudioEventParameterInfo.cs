@@ -1,6 +1,6 @@
 namespace Acacia.Engine;
 
-public abstract record AudioEventParameterInfo(string Name, AudioEventParameterFlags Flags)
+internal abstract record AudioEventParameterInfo(string Name, AudioEventParameterFlags Flags)
 {
     public sealed record Continuous(string Name, AudioEventParameterFlags Flags, float Min, float Max, float Default)
         : AudioEventParameterInfo(Name, Flags);

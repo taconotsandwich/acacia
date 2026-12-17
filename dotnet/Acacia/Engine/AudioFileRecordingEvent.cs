@@ -8,7 +8,7 @@ namespace Acacia.Engine;
 [JsonDerivedType(typeof(AudioFileRecordingEvent.Header), "header")]
 [JsonDerivedType(typeof(AudioFileRecordingEvent.Frames), "frames")]
 [JsonDerivedType(typeof(AudioFileRecordingEvent.Finished), "finished")]
-public abstract record AudioFileRecordingEvent
+internal abstract record AudioFileRecordingEvent
 {
     public sealed record Header(AudioPcmFormat Format, ulong MaxFrames) : AudioFileRecordingEvent;
 
