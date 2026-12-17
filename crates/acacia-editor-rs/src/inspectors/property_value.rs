@@ -22,7 +22,7 @@ pub enum PropertyValue {
         type_name: Option<String>,
     },
     Enum {
-        #[serde(rename = "textValue")]
+        #[serde(rename = "stringValue")]
         value: String,
         #[serde(rename = "typeName", default, skip_serializing_if = "Option::is_none")]
         type_name: Option<String>,
@@ -134,7 +134,7 @@ impl PropertyValue {
         self.as_value().and_then(Value::as_int)
     }
 
-    pub fn as_f64(&self) -> Option<f64> {
+    pub fn as_float(&self) -> Option<f64> {
         self.as_value().and_then(Value::as_f64)
     }
 
@@ -167,7 +167,7 @@ impl PropertyValue {
     }
 
     /// Text payload when this property holds a string value or an enum member name.
-    pub fn as_str(&self) -> Option<&str> {
+    pub fn as_string(&self) -> Option<&str> {
         match self {
             Self::Value {
                 value: Value::String(value),

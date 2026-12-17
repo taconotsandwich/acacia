@@ -130,7 +130,7 @@ fn inspected_components_read_their_fields() {
 
 #[test]
 fn a_dragged_value_is_stored_as_the_number_it_prints_as() {
-    let value = PropertyValue::from(FieldValue::Scalar(0.1)).as_f64();
+    let value = PropertyValue::from(FieldValue::Scalar(0.1)).as_float();
     assert_eq!(value, Some(0.1));
 }
 

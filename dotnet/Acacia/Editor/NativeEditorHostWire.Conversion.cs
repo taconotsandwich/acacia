@@ -61,7 +61,7 @@ internal static partial class NativeEditorHostWire
                     new Dictionary<string, EditorHostWireValue>(StringComparer.Ordinal)
                     {
                         ["value"] = EditorHostWireValue.F64(value.FloatValue),
-                        ["unit"] = EditorHostWireValue.String(value.TextValue ?? "px"),
+                        ["unit"] = EditorHostWireValue.String(value.StringValue ?? "px"),
                     }
                 );
                 break;
@@ -72,7 +72,7 @@ internal static partial class NativeEditorHostWire
                 inner["id"] = EditorHostWireValue.U64(value.IdValue);
                 break;
             case ValueShape.String:
-                inner["string"] = EditorHostWireValue.String(value.TextValue ?? string.Empty);
+                inner["string"] = EditorHostWireValue.String(value.StringValue ?? string.Empty);
                 break;
             case ValueShape.List:
                 inner["list"] = EditorHostWireValue.List(
@@ -106,7 +106,7 @@ internal static partial class NativeEditorHostWire
                     fields["typeName"] = EditorHostWireValue.String(nodeTypeName);
                 break;
             case PropertyValueKind.Enum:
-                fields["textValue"] = EditorHostWireValue.String(value.TextValue ?? string.Empty);
+                fields["stringValue"] = EditorHostWireValue.String(value.StringValue ?? string.Empty);
                 if (value.TypeName is { } enumTypeName)
                     fields["typeName"] = EditorHostWireValue.String(enumTypeName);
                 break;

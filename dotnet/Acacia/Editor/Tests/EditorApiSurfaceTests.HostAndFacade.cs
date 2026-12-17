@@ -139,7 +139,7 @@ public sealed partial class EditorApiSurfaceTests
                     "kind": "Table",
                     "fields": {
                       "PositionX": { "kind": "Value", "value": { "float": 1.5 } },
-                      "Mode": { "kind": "Enum", "textValue": "Broken" }
+                      "Mode": { "kind": "Enum", "stringValue": "Broken" }
                     }
                   }
                 ]
@@ -170,7 +170,7 @@ public sealed partial class EditorApiSurfaceTests
             var point = Assert.Single(value.Items!);
             Assert.Equal(PropertyValueKind.Table, point.Kind);
             Assert.Equal(1.5, point.Fields!["PositionX"].FloatValue);
-            Assert.Equal("Broken", point.Fields["Mode"].TextValue);
+            Assert.Equal("Broken", point.Fields["Mode"].StringValue);
 
             Inspector.SetValue(default, component, new PropertyPath("Points"), points);
         }

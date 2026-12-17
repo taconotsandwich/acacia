@@ -51,7 +51,7 @@ fn host_set_value_edits_inherited_script_scalars_and_nested_fields() {
             ("speed", number(9.0), "speed", Value::Float(9.0)),
             (
                 "mode",
-                object([("kind", "Enum".into()), ("textValue", "Run".into())]),
+                object([("kind", "Enum".into()), ("stringValue", "Run".into())]),
                 "mode",
                 Value::String("Run".to_string()),
             ),

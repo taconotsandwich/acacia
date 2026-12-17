@@ -13,7 +13,7 @@ public readonly record struct PropertyValue
     public bool BoolValue { get; init; }
     public long IntValue { get; init; }
     public double FloatValue { get; init; }
-    public string? TextValue { get; init; }
+    public string? StringValue { get; init; }
     public Vector2 Vector2Value { get; init; }
     public Vector3 Vector3Value { get; init; }
     public Vector4 Vector4Value { get; init; }
@@ -59,7 +59,7 @@ public readonly record struct PropertyValue
             {
                 Kind = PropertyValueKind.Value,
                 Shape = ValueShape.String,
-                TextValue = value,
+                StringValue = value,
             };
 
     public static PropertyValue Vector2(Vector2 value) =>
@@ -108,7 +108,7 @@ public readonly record struct PropertyValue
             Kind = PropertyValueKind.Value,
             Shape = ValueShape.Length,
             FloatValue = value,
-            TextValue = unit,
+            StringValue = unit,
         };
 
     public static PropertyValue Asset(AssetId value, string? assetType = null) =>
@@ -142,7 +142,7 @@ public readonly record struct PropertyValue
         new()
         {
             Kind = PropertyValueKind.Enum,
-            TextValue = value,
+            StringValue = value,
             TypeName = enumType,
         };
 
