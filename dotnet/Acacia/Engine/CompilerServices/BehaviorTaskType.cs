@@ -10,6 +10,7 @@ namespace Acacia.Engine.CompilerServices;
 /// A registered task type: what the declaration says, in runtime form. Emitted by the <c>LeafBindingGenerator</c>.
 /// </summary>
 [EditorBrowsable(EditorBrowsableState.Never)]
+[NoRustTwin("Generated or woven code calls this; Rust has no generator or weaver.")]
 public sealed class BehaviorTaskType
 {
     private readonly IReadOnlyList<BehaviorTaskField> _fields;

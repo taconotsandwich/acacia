@@ -8,6 +8,7 @@ namespace Acacia.Engine;
 /// still reports a bare version number.
 /// </summary>
 [EditorBrowsable(EditorBrowsableState.Never)]
+[NoRustTwin("Generated or woven code calls this; Rust has no generator or weaver.")]
 public static class ManagedAbi
 {
     /// <summary>Version of the managed ABI this build speaks.</summary>

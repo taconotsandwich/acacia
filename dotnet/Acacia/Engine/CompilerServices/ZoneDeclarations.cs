@@ -4,6 +4,7 @@ using Acacia.Engine.Zones;
 namespace Acacia.Engine.CompilerServices;
 
 [EditorBrowsable(EditorBrowsableState.Never)]
+[NoRustTwin("Generated or woven code calls this; Rust has no generator or weaver.")]
 public static class ZoneDeclarations
 {
     private const string GameplayOwner = "managed:gameplay";

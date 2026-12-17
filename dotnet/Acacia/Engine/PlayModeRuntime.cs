@@ -13,6 +13,7 @@ namespace Acacia.Engine;
 /// via the existing per-callback function pointers in ScriptBridge.
 /// </summary>
 [EditorBrowsable(EditorBrowsableState.Never)]
+[NoRustTwin("Generated or woven code calls this; Rust has no generator or weaver.")]
 public static partial class PlayModeRuntime
 {
     /// <summary>

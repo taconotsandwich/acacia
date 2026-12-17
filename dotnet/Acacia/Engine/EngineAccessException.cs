@@ -14,12 +14,12 @@ namespace Acacia.Engine;
 /// error, a standalone runtime aborts loudly -- rather than letting the game keep
 /// running on corrupt or racing state.
 ///
-/// It is public so it can be documented and caught for reporting or diagnostics,
-/// but catching it to continue is unsupported: the world is torn down regardless.
-/// The type is never thrown across the managed-to-native boundary; the guard
-/// contains it and reports it, so no managed exception unwinds into native code.
+/// It is internal because a script cannot act on it: the world is torn down
+/// regardless of any catch. The type is never thrown across the
+/// managed-to-native boundary; the guard contains it and reports it, so no
+/// managed exception unwinds into native code.
 /// </remarks>
-public sealed class EngineAccessException : Exception
+internal sealed class EngineAccessException : Exception
 {
     /// <summary>Which engine-access contract was violated.</summary>
     public EngineAccessViolation Violation { get; }

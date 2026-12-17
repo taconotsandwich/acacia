@@ -21,6 +21,7 @@ namespace Acacia.Engine.CompilerServices;
 /// starts with <c>$</c> is written with one more <c>$</c> in front.
 /// </remarks>
 [EditorBrowsable(EditorBrowsableState.Never)]
+[NoRustTwin("Generated or woven code calls this; Rust has no generator or weaver.")]
 public sealed class TreeWriter
 {
     internal const string NullKey = "$null";

@@ -12,6 +12,7 @@ namespace Acacia.Engine;
 /// assemblies.
 /// </summary>
 [EditorBrowsable(EditorBrowsableState.Never)]
+[NoRustTwin("Generated or woven code calls this; Rust has no generator or weaver.")]
 public static class ManagedBootstrapError
 {
     private static string? _message;

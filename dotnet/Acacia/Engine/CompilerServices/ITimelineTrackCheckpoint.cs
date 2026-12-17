@@ -7,6 +7,7 @@ namespace Acacia.Engine.CompilerServices;
 /// gameplay callbacks and must not throw after validation. Never serialize live handles.
 /// </summary>
 [EditorBrowsable(EditorBrowsableState.Never)]
+[NoRustTwin("Generated or woven code calls this; Rust has no generator or weaver.")]
 public interface ITimelineTrackCheckpoint
 {
     void Validate(TimelineEvaluationContext context);

@@ -7,6 +7,7 @@ namespace Acacia.Engine.CompilerServices;
 /// it to build their frames. Valid only while the event's invoker runs.
 /// </summary>
 [EditorBrowsable(EditorBrowsableState.Never)]
+[NoRustTwin("Generated or woven code calls this; Rust has no generator or weaver.")]
 public readonly ref struct InputStepSamples
 {
     // Sorted by action id, as the native side writes them.

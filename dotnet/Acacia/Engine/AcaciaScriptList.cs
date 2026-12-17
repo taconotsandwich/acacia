@@ -43,6 +43,7 @@ namespace Acacia.Engine;
 /// <typeparam name="T">
 /// The element type: a fixed-width unmanaged scalar or <see cref="string"/>.
 /// </typeparam>
+[NoRustTwin("Generated or woven code calls this; Rust has no generator or weaver.")]
 public sealed class AcaciaScriptList<T> : IList<T>, IReadOnlyList<T>, IList, IScriptCollectionView
 {
     private readonly IScriptCollectionStorageBackend _storage;

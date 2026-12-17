@@ -10,6 +10,7 @@ namespace Acacia.Engine.CompilerServices;
 /// <c>timeline.toml</c> and by the source generator for animation properties.
 /// </summary>
 [EditorBrowsable(EditorBrowsableState.Never)]
+[NoRustTwin("Generated or woven code calls this; Rust has no generator or weaver.")]
 public interface ITrackBinder
 {
     /// <summary>

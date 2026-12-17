@@ -27,6 +27,7 @@ namespace Acacia.Engine.CompilerServices;
 /// </para>
 /// </remarks>
 [EditorBrowsable(EditorBrowsableState.Never)]
+[NoRustTwin("Generated or woven code calls this; Rust has no generator or weaver.")]
 public sealed class LeafTable
 {
     private readonly Dictionary<string, Func<bool>> _conditions = new(StringComparer.Ordinal);

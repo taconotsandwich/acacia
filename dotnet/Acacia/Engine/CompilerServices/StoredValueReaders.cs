@@ -7,6 +7,7 @@ namespace Acacia.Engine.CompilerServices;
 /// tree codecs list one for each type a <c>TryGet</c> call there names.
 /// </summary>
 [EditorBrowsable(EditorBrowsableState.Never)]
+[NoRustTwin("Generated or woven code calls this; Rust has no generator or weaver.")]
 public sealed class StoredValueReaders
 {
     private readonly Dictionary<Type, Delegate> _readers = new();

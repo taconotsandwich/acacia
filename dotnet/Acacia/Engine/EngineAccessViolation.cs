@@ -6,7 +6,7 @@ namespace Acacia.Engine;
 /// fatal channel (<c>acacia_script_report_engine_access_fatal</c>) and must stay in
 /// sync with the Rust <c>EngineAccessViolation</c> discriminants.
 /// </summary>
-public enum EngineAccessViolation
+internal enum EngineAccessViolation
 {
     /// <summary>The script's node was destroyed; its field storage no longer exists.</summary>
     DeadEntity = 0,

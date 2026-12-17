@@ -12,6 +12,7 @@ namespace Acacia.Engine.CompilerServices;
 /// rather than silently driving the wrong target.
 /// </summary>
 [EditorBrowsable(EditorBrowsableState.Never)]
+[NoRustTwin("Generated or woven code calls this; Rust has no generator or weaver.")]
 public abstract class ImportedMorphBinding
 {
     private readonly ulong _bindingSignature;

@@ -16,6 +16,7 @@ namespace Acacia.Engine.CompilerServices;
 /// leaf providers can be exercised standalone in tests.
 /// </remarks>
 [EditorBrowsable(EditorBrowsableState.Never)]
+[NoRustTwin("Generated or woven code calls this; Rust has no generator or weaver.")]
 public interface ILeafProvider
 {
     /// <summary>Registers every leaf declared on this instance into <paramref name="table"/>.</summary>

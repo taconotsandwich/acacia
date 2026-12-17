@@ -1,5 +1,4 @@
 #if ACACIA_EDITOR
-using System.ComponentModel;
 using System.Reflection;
 using System.Reflection.Metadata;
 using System.Reflection.PortableExecutable;
@@ -12,8 +11,7 @@ namespace Acacia.Engine;
 /// Entry points called from Rust to orchestrate hot-reload.
 /// All methods are [UnmanagedCallersOnly] for direct invocation from native code.
 /// </summary>
-[EditorBrowsable(EditorBrowsableState.Never)]
-public static partial class ReloadBridge
+internal static partial class ReloadBridge
 {
     private static byte[]? _serializedSnapshot;
     private static System.Runtime.InteropServices.GCHandle _serializedSnapshotHandle;

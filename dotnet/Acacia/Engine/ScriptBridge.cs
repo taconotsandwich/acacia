@@ -8,6 +8,7 @@ namespace Acacia.Engine;
 /// These methods are called from Rust via function pointers.
 /// </summary>
 [EditorBrowsable(EditorBrowsableState.Never)]
+[NoRustTwin("Generated or woven code calls this; Rust has no generator or weaver.")]
 public static partial class ScriptBridge
 {
     [UnmanagedCallersOnly(EntryPoint = "managed_script_dispatch_packet")]

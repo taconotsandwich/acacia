@@ -7,6 +7,7 @@ namespace Acacia.Engine.CompilerServices;
 
 /// <summary>Reads a node's validated configuration, with field defaults applied. Used by generated code.</summary>
 [EditorBrowsable(EditorBrowsableState.Never)]
+[NoRustTwin("Generated or woven code calls this; Rust has no generator or weaver.")]
 public readonly struct BehaviorTaskConfigReader
 {
     private readonly BehaviorTaskConfig _config;

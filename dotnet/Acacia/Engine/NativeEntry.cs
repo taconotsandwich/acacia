@@ -1,4 +1,3 @@
-using System.ComponentModel;
 using System.Runtime.InteropServices;
 
 namespace Acacia.Engine;
@@ -7,8 +6,7 @@ namespace Acacia.Engine;
 /// Entry point for NativeAOT builds. Called once by the Rust engine
 /// when loading the NativeAOT-compiled shared library.
 /// </summary>
-[EditorBrowsable(EditorBrowsableState.Never)]
-public static class NativeEntry
+internal static class NativeEntry
 {
     /// <summary>
     /// Initialize the managed side. Returns 0 on success, non-zero on failure.

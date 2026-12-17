@@ -7,6 +7,7 @@ namespace Acacia.Engine.CompilerServices;
 
 /// <summary>One configuration field of a task type. Emitted by the <c>LeafBindingGenerator</c>.</summary>
 [EditorBrowsable(EditorBrowsableState.Never)]
+[NoRustTwin("Generated or woven code calls this; Rust has no generator or weaver.")]
 public sealed class BehaviorTaskField
 {
     private readonly string[]? _enumMembers;

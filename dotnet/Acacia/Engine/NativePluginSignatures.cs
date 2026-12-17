@@ -11,6 +11,7 @@ namespace Acacia.Engine;
 /// engine refuses to bind their imports while the plugin exports any of those
 /// functions with another signature, or with none.
 /// </summary>
+[NoRustTwin("Generated or woven code calls this; Rust has no generator or weaver.")]
 public static class NativePluginSignatures
 {
     private static readonly object Gate = new();

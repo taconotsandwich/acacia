@@ -4,6 +4,7 @@ namespace Acacia.Engine.CompilerServices;
 
 /// <summary>How a value-tree read treats data that does not fit the C# type.</summary>
 [EditorBrowsable(EditorBrowsableState.Never)]
+[NoRustTwin("Generated or woven code calls this; Rust has no generator or weaver.")]
 public enum TreeLoadMode
 {
     /// <summary>
