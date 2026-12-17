@@ -25,6 +25,28 @@ namespace Acacia.Analyzers
             string membersScope = TwinReport.MembersScope(rustType.Name);
             if (csType.TypeKind == TypeKind.Enum)
             {
+                bool isFlagsTwin = IsFlagsEnumTwin(csType, rustType);
+                if (isFlagsTwin)
+                {
+                    foreach (RustApiCatalog.RustMember rm in rustType.Members)
+                    {
+                        if (rm.Kind == "method" && BitflagsMethods.Contains(rm.Name))
+                        {
+                            matchedRustMembers.Add(rm.Name);
+                        }
+                    }
+                }
+                else if (rustType.EffectiveKind == "enum")
+                {
+                    foreach (RustApiCatalog.RustMember rm in rustType.Members)
+                    {
+                        if (rm.Kind == "method" && EnumNameMethods.Contains(rm.Name))
+                        {
+                            matchedRustMembers.Add(rm.Name);
+                        }
+                    }
+                }
+
                 foreach (IFieldSymbol enumMember in csType.GetMembers().OfType<IFieldSymbol>())
                 {
                     if (
@@ -39,9 +61,19 @@ namespace Acacia.Analyzers
                     RustApiCatalog.RustMember? rustVariant = rustType.Variants.FirstOrDefault(v =>
                         string.Equals(v.Name, enumMember.Name, StringComparison.Ordinal)
                     );
+                    RustApiCatalog.RustMember? rustFlag = isFlagsTwin
+                        ? rustType.Members.FirstOrDefault(m =>
+                            m.Kind == "const"
+                            && m.Normalized == NameConventions.NormalizeIdentifierWords(enumMember.Name)
+                        )
+                        : null;
                     if (rustVariant != null)
                     {
                         matchedRustVariants.Add(rustVariant.Name);
+                    }
+                    else if (rustFlag != null)
+                    {
+                        matchedRustMembers.Add(rustFlag.Name);
                     }
                     else
                     {
@@ -121,12 +153,25 @@ namespace Acacia.Analyzers
                         continue;
                     }
 
+                    if (IsExceptionErrorCarrier(prop, csType, rustType, compilation))
+                    {
+                        continue;
+                    }
+
                     if (isDataEnumStruct && MatchDataEnumFactoryOrField(prop.Name, rustType, matchedRustVariants))
                     {
                         continue;
                     }
 
                     bool matched = MatchPropertyToRust(prop, rustType, matchedRustMembers);
+                    matched |= MatchVariantFactory(
+                        prop.Name,
+                        prop.IsStatic,
+                        prop.Type,
+                        csType,
+                        rustType,
+                        matchedRustVariants
+                    );
                     if (moduleFreeItems != null && prop.IsStatic)
                     {
                         matched |= MatchPropertyToFreeItems(
@@ -160,6 +205,14 @@ namespace Acacia.Analyzers
                     }
 
                     bool matched = MatchFieldOrConstToRust(field, rustType, matchedRustMembers);
+                    matched |= MatchVariantFactory(
+                        field.Name,
+                        field.IsStatic,
+                        field.Type,
+                        csType,
+                        rustType,
+                        matchedRustVariants
+                    );
                     if (moduleFreeItems != null && (field.IsStatic || field.IsConst))
                     {
                         matched |= MatchConstToFreeItems(
@@ -228,7 +281,13 @@ namespace Acacia.Analyzers
                         && rustType.OrderedPublicFields.Count > 0;
                     foreach (IMethodSymbol ctor in ctors)
                     {
-                        if (canMatchStructLiteral && ConstructorMatchesStructFields(ctor, rustType.OrderedPublicFields))
+                        if (
+                            canMatchStructLiteral
+                            && (
+                                ConstructorMatchesStructFields(ctor, rustType.OrderedPublicFields)
+                                || ConstructorIsObjectInitializerLiteral(ctor, csType, rustType.OrderedPublicFields)
+                            )
+                        )
                         {
                             continue;
                         }
@@ -256,6 +315,9 @@ namespace Acacia.Analyzers
                 }
 
                 bool matched = MatchMethodFamilyToMembers(methodName, family, rustType.Members, matchedRustMembers);
+                matched |= family.Any(m =>
+                    MatchVariantFactory(methodName, m.IsStatic, m.ReturnType, csType, rustType, matchedRustVariants)
+                );
                 if (moduleFreeItems != null && family.Any(m => m.IsStatic))
                 {
                     matched |= MatchMethodFamilyToFreeItems(
@@ -303,6 +365,111 @@ namespace Acacia.Analyzers
                     );
                 }
             }
+        }
+
+        /// <summary>
+        /// A parameterless constructor is the twin of a struct literal when the Rust struct's public
+        /// fields are all set through public init or set members of the same names.
+        /// </summary>
+        private static bool ConstructorIsObjectInitializerLiteral(
+            IMethodSymbol ctor,
+            INamedTypeSymbol csType,
+            List<string> orderedPubFields
+        )
+        {
+            if (ctor.Parameters.Length != 0)
+            {
+                return false;
+            }
+
+            var settable = new HashSet<string>(StringComparer.Ordinal);
+            foreach (ISymbol member in csType.GetMembers())
+            {
+                if (member.DeclaredAccessibility != Accessibility.Public || member.IsStatic)
+                {
+                    continue;
+                }
+
+                if (
+                    member is IPropertySymbol prop
+                    && prop.SetMethod != null
+                    && prop.SetMethod.DeclaredAccessibility == Accessibility.Public
+                )
+                {
+                    settable.Add(NameConventions.NormalizeIdentifierWords(prop.Name));
+                }
+                else if (member is IFieldSymbol field && !field.IsReadOnly && !field.IsConst)
+                {
+                    settable.Add(NameConventions.NormalizeIdentifierWords(field.Name));
+                }
+            }
+
+            return orderedPubFields.All(f => settable.Contains(NameConventions.NormalizeIdentifierWords(f)));
+        }
+
+        /// <summary>
+        /// A static member of the C# twin of a Rust data enum that returns the twin type and is
+        /// named for a variant is that variant's twin.
+        /// </summary>
+        private static bool MatchVariantFactory(
+            string memberName,
+            bool isStatic,
+            ITypeSymbol memberType,
+            INamedTypeSymbol csType,
+            RustApiCatalog.RustTypeInfo rustType,
+            HashSet<string> matchedRustVariants
+        )
+        {
+            if (
+                !isStatic
+                || rustType.EffectiveKind != "data_enum"
+                || !SymbolEqualityComparer.Default.Equals(memberType.OriginalDefinition, csType.OriginalDefinition)
+            )
+            {
+                return false;
+            }
+
+            RustApiCatalog.RustMember? variant = rustType.Variants.FirstOrDefault(v =>
+                string.Equals(v.Name, memberName, StringComparison.Ordinal)
+            );
+            if (variant == null)
+            {
+                return false;
+            }
+
+            matchedRustVariants.Add(variant.Name);
+            return true;
+        }
+
+        /// <summary>
+        /// The <c>Error</c> property of a C# exception carries the enum that is the twin of the
+        /// Rust error type the exception pairs with.
+        /// </summary>
+        private static bool IsExceptionErrorCarrier(
+            IPropertySymbol prop,
+            INamedTypeSymbol csType,
+            RustApiCatalog.RustTypeInfo rustType,
+            Compilation compilation
+        )
+        {
+            INamedTypeSymbol? exceptionBase = compilation.GetTypeByMetadataName("System.Exception");
+            return exceptionBase != null
+                && string.Equals(prop.Name, "Error", StringComparison.Ordinal)
+                && DerivesFrom(csType, exceptionBase)
+                && string.Equals(prop.Type.Name, rustType.Name, StringComparison.Ordinal)
+                && rustType.Name.EndsWith("Error", StringComparison.Ordinal)
+                && string.Equals(
+                    csType.Name,
+                    rustType.Name.Substring(0, rustType.Name.Length - "Error".Length) + "Exception",
+                    StringComparison.Ordinal
+                );
+        }
+
+        private static bool IsFlagsEnumTwin(INamedTypeSymbol csEnum, RustApiCatalog.RustTypeInfo rustType)
+        {
+            return rustType.EffectiveKind == "struct"
+                && rustType.Members.Any(m => m.Kind == "method" && m.Name == "bits")
+                && csEnum.GetAttributes().Any(a => a.AttributeClass?.ToDisplayString() == "System.FlagsAttribute");
         }
 
         private static bool ConstructorMatchesStructFields(IMethodSymbol ctor, List<string> orderedPubFields)
@@ -680,6 +847,74 @@ namespace Acacia.Analyzers
             }
 
             return null;
+        }
+
+        /// <summary>
+        /// A C# class that derives from the twin of a Rust data enum, and is named for one of its
+        /// variants with the enum's name after it (<c>BoxCollider2D</c> for <c>Collider2D::Box</c>),
+        /// is that variant's twin.
+        /// </summary>
+        private static bool MatchUnionSubclass(
+            INamedTypeSymbol csType,
+            RustApiCatalog catalog,
+            Dictionary<string, HashSet<string>> rustMatchedVariants
+        )
+        {
+            INamedTypeSymbol? baseType = csType.BaseType;
+            if (
+                baseType == null
+                || !catalog.TypesByName.TryGetValue(baseType.Name, out RustApiCatalog.RustTypeInfo? rustEnum)
+                || rustEnum.EffectiveKind != "data_enum"
+            )
+            {
+                return false;
+            }
+
+            RustApiCatalog.RustMember? variant = rustEnum.Variants.FirstOrDefault(v =>
+                NamesVariantOfUnion(csType.Name, baseType.Name, v.Name, prefixOnly: true)
+            );
+            if (variant == null)
+            {
+                return false;
+            }
+
+            if (!rustMatchedVariants.TryGetValue(rustEnum.Name, out HashSet<string>? matched))
+            {
+                matched = new HashSet<string>(StringComparer.Ordinal);
+                rustMatchedVariants[rustEnum.Name] = matched;
+            }
+
+            matched.Add(variant.Name);
+            return true;
+        }
+
+        /// <summary>
+        /// Whether <paramref name="caseName"/> is the union's name with the variant's words put in
+        /// front of it (<paramref name="prefixOnly"/>) or at any word boundary of it.
+        /// </summary>
+        private static bool NamesVariantOfUnion(string caseName, string unionName, string variantName, bool prefixOnly)
+        {
+            string caseNorm = NameConventions.NormalizeIdentifierWords(caseName);
+            string variantNorm = NameConventions.NormalizeIdentifierWords(variantName);
+            for (int i = 0; i < unionName.Length; i++)
+            {
+                bool boundary = i == 0 || (char.IsUpper(unionName[i]) && !char.IsUpper(unionName[i - 1]));
+                if (!boundary || (prefixOnly && i > 0))
+                {
+                    continue;
+                }
+
+                string candidate =
+                    NameConventions.NormalizeIdentifierWords(unionName.Substring(0, i))
+                    + variantNorm
+                    + NameConventions.NormalizeIdentifierWords(unionName.Substring(i));
+                if (string.Equals(candidate, caseNorm, StringComparison.Ordinal))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         private static bool IsInterfacePrefixed(string name)
