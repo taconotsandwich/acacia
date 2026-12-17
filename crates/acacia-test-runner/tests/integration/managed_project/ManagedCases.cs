@@ -53,7 +53,10 @@ public sealed class ManagedCases
         test.Artifacts.AttachText("input.json", recording.ToJson());
         int pressedUpdates = GameplayCounter.PressedUpdates;
         await test.Input.Replay(InputRecording.FromJson(recording.ToJson()));
-        Expect.IsTrue(GameplayCounter.PressedUpdates > pressedUpdates, "Ordinary gameplay must observe replayed input.");
+        Expect.IsTrue(
+            GameplayCounter.PressedUpdates > pressedUpdates,
+            "Ordinary gameplay must observe replayed input."
+        );
         Expect.IsFalse(Mouse.Current.IsPressed(MouseButton.Left));
         int previous = GameplayCounter.Updates;
         await test.Wait.Frames(2);
