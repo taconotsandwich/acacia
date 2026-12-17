@@ -30,6 +30,15 @@ hold the detail; the index at the end says when to read each one.
     and the repo checks in the acacia-check skill.
   - **The covering check** runs through `just check` and `just plan`,
     with the steps and tiers that cover the change.
+- Every build and check names its engine profile: `--engine-profile
+  core`, or the comma list of the engine packages the change is in.
+  Never `full`, a profile derived wider than those packages, or a whole
+  tier. A check that needs more scope is raised with the integrator
+  before it runs.
+- Rust builds, tests and clippy name their crates with `-p`: no
+  `--workspace` or `--all-features` run.
+- A long command runs in the background and its end is waited for. Never
+  watch its log with sleep or until loops.
 - Every change to Rust source runs `just prove mutants diff`. Each missed
   mutant gets a test in the crate that owns the mutated code, through
   that crate's API: never a test in a dependent.
