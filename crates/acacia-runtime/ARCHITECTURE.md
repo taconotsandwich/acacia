@@ -27,7 +27,7 @@ Package: `acacia-core`. Zone: runtime.
 | `src/managed_scripts/`, `src/coreclr_host.rs`, `src/ffi_exports.rs`, `src/package_ffi.rs` | C# hosting, native plugin loading, play sessions and reload; the shared CoreCLR host; keeping P/Invoke exports linked; generated `-ffi` package registration |
 | `src/pending_scripts/`, `src/pending_script_diagnostics.rs`, `src/rust_scripts.rs` | Attaching authored scripts, the per-frame attach pass, native Rust scripts |
 | `src/web.rs`, `src/web/`, `src/web_boot.rs`, `src/web_settings.rs`, `src/android.rs` | Web entry, boot data fetch, managed bridge; the browser-free web boot steps (app ownership hand-off, scripting-off metadata check, canvas id check) that the host test build also compiles; Android asset extraction |
-| `src/application.rs`, `src/persistence.rs`, `src/inspect_remote.rs`, `src/logging.rs` | `APPLICATION_PLUGINS`; `PlayerPersistence`; `RemoteInspectionPlugin`, serving the providers plugins registered before it; `init_logging` |
+| `src/application.rs`, `src/persistence.rs`, `src/inspect_remote.rs`, `src/logging.rs` | `APPLICATION_PLUGINS`; `PlayerPersistence`, the store's shutdown flush and its failed-write log each `LateUpdate`; `RemoteInspectionPlugin`, serving the providers plugins registered before it; `init_logging` |
 | `build.rs` | Shader library path, symbol exports per platform, the Android C++ link group |
 
 ## Key types
@@ -51,16 +51,15 @@ Package: `acacia-core`. Zone: runtime.
 
 ## Flow
 
-`build_app` adds `DefaultPlugins` (or `ServerPlugins`), `load_project`
-loads `RuntimeConfig`, and `add_platform_plugins_for_config` adds the
-plugins before the GPU, the device (on Linux `install_video_backends`
-puts `acacia-video-vulkan` on it ahead of rav1d, once per process), then
-render, package and tail plugins. `boot_project` runs: plugin product
-check, persistence, asset mount, settings, fixed timestep, color space,
-audio output, application services, native plugins, C# scripts, Rust
-scripts, data pre-cache, renderer merge, startup node, `prepare`, script
-routing and the attach pass. `prepare_app_for_execution` then shuts down
-an app that recorded a `StartupError` and returns the error.
+`build_app` adds `DefaultPlugins` (or `ServerPlugins`), `load_project` loads
+`RuntimeConfig`, and `add_platform_plugins_for_config` adds the plugins before the
+GPU, the device (on Linux `install_video_backends` puts `acacia-video-vulkan`
+on it ahead of rav1d, once per process), then render, package and tail
+plugins. `boot_project` runs: plugin product check, persistence, asset mount,
+settings, fixed timestep, color space, audio output, application services, native
+plugins, C# scripts, Rust scripts, data pre-cache, renderer merge, startup node,
+`prepare`, script routing and the attach pass. `prepare_app_for_execution` then
+shuts down an app that recorded a `StartupError` and returns the error.
 
 ## Invariants and decisions
 
@@ -71,10 +70,9 @@ an app that recorded a `StartupError` and returns the error.
    `process_overrides` and in `src/main.rs`); the library takes values.
 4. Native plugins load before C# scripts: managed startup code can call a
    plugin, and a plugin can refuse to run before any game code starts.
-5. An unplaceable script warns and stays pending; only integrity
-   failures are fatal. `route_pending_scripts` routes Rust then C#
-   (`Unroutable` only when all fail as missing); attach reruns at
-   `PostRender` or `end_unrendered_frame`.
+5. An unplaceable script warns and stays pending; only integrity failures are
+   fatal. `route_pending_scripts` routes Rust then C# (`Unroutable` only when all
+   fail as missing); attach reruns at `PostRender` or `end_unrendered_frame`.
 6. C# hosting uses CoreCLR when a `*.runtimeconfig.json` is staged in the
    `scripts` directory beside the data directory, else NativeAOT; staged
    files neither can load fail boot.
@@ -91,6 +89,8 @@ an app that recorded a `StartupError` and returns the error.
     node; malformed payloads fail boot.
 11. `build.rs` exports `acacia_*` on Linux so managed `DllImport` finds it
     in the program, and keeps all sections on Windows GNU for `linkme`.
+12. Persistence installs before scripts, and hooks run in reverse, so its
+    shutdown flush waits up to 10 s for every save the scripts started.
 
 ## Dependencies
 

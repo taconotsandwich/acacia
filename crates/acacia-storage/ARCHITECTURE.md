@@ -83,6 +83,9 @@ Package: `acacia-persistence`. Zone: runtime.
    `WorkerPanicked` and the worker goes on. `flush` gives up after its
    timeout with `FlushTimedOut`, naming the operations left. The thread
    ends once the store is dropped and its queue is empty.
+8. The worker also keeps the error of every failed async write and
+   delete, the latest `MAX_FAILED_WRITES`, until `take_failed_writes`, so
+   a failure whose task was dropped still reaches the owner's log.
 
 ## Dependencies
 

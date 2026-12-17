@@ -1,6 +1,7 @@
 use std::path::Path;
 #[cfg(not(target_arch = "wasm32"))]
 use std::path::PathBuf;
+use std::time::Duration;
 
 use acacia_app::App;
 use acacia_core::PersistenceError;
@@ -117,7 +118,7 @@ fn install_persistence(
     }
 }
 
-fn install_persistence_resources(app: &mut App, save_system: acacia_storage::SaveSystem) {
+pub(crate) fn install_persistence_resources(app: &mut App, save_system: acacia_storage::SaveSystem) {
     let options = save_system.options();
     let registry = save_system.persistence_registry();
     #[cfg(feature = "scripting-rs")]
@@ -130,8 +131,43 @@ fn install_persistence_resources(app: &mut App, save_system: acacia_storage::Sav
     app.world.insert_resource(options);
     app.world.insert_resource(registry);
     app.add_system(acacia_ecs::Phase::LateUpdate, tick_auto_save_system);
+    app.add_system(acacia_ecs::Phase::LateUpdate, report_failed_writes_system);
+    app.add_shutdown_hook("persistence", flush_persistence);
     #[cfg(feature = "scripting-rs")]
     register_script_persistence_seam();
+}
+
+/// How long exit waits for the store to finish the save operations already
+/// started; a disk that takes longer fails the hook instead of holding exit.
+const SHUTDOWN_FLUSH_TIMEOUT: Duration = Duration::from_secs(10);
+
+/// Persistence installs before the script runtimes, and shutdown hooks run
+/// in reverse, so this runs after every script's `OnDestroy` and writes the
+/// saves those make.
+fn flush_persistence(world: &mut acacia_ecs::World) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+    let Some(save_system) = world
+        .get_resource::<acacia_storage::SaveSystem>()
+        .map(|saves| (*saves).clone())
+    else {
+        return Ok(());
+    };
+    let flushed = save_system.flush(SHUTDOWN_FLUSH_TIMEOUT);
+    report_failed_writes(&save_system);
+    flushed.map_err(Into::into)
+}
+
+/// Log the store's failed async writes: a script that dropped its task
+/// would never learn of them otherwise.
+fn report_failed_writes(save_system: &acacia_storage::SaveSystem) {
+    for error in save_system.take_failed_writes() {
+        tracing::warn!("a save write failed: {error}");
+    }
+}
+
+fn report_failed_writes_system(save_system: Option<acacia_ecs::Res<'_, acacia_storage::SaveSystem>>) {
+    if let Some(save_system) = save_system {
+        report_failed_writes(&save_system);
+    }
 }
 
 fn tick_auto_save_system(

@@ -4,6 +4,7 @@ use std::time::Duration;
 
 use acacia_core::{PersistenceError, SaveTask};
 
+use super::MAX_FAILED_WRITES;
 use crate::{PersistenceBackend, SaveSystem};
 
 /// How long a test waits for operations that touch only memory or a
@@ -206,4 +207,82 @@ fn an_operation_that_panics_fails_its_task_and_the_worker_goes_on() {
         ))
     );
     assert_eq!(finished(exists), Ok(false));
+}
+
+/// A backend whose reads, writes, deletes and listings all fail, naming the
+/// key.
+struct FailingBackend;
+
+impl PersistenceBackend for FailingBackend {
+    fn read(&self, key: &str) -> Result<Option<Vec<u8>>, PersistenceError> {
+        Err(PersistenceError::IO(format!("cannot read {key}")))
+    }
+
+    fn write(&self, key: &str, _data: &[u8]) -> Result<(), PersistenceError> {
+        Err(PersistenceError::IO(format!("cannot write {key}")))
+    }
+
+    fn delete(&self, key: &str) -> Result<(), PersistenceError> {
+        Err(PersistenceError::IO(format!("cannot delete {key}")))
+    }
+
+    fn list_keys(&self, _prefix: &str) -> Result<Vec<String>, PersistenceError> {
+        Err(PersistenceError::IO("cannot list".to_owned()))
+    }
+}
+
+#[test]
+fn the_store_keeps_its_failed_writes_until_they_are_taken() {
+    let store = SaveSystem::new(FailingBackend, 4);
+    let write = store.write_raw_async(0, vec![1], BTreeMap::new()).unwrap();
+    drop(store.read_raw_async(0).unwrap());
+    drop(store.exists_async(0).unwrap());
+    drop(store.list_slots_async().unwrap());
+    drop(store.delete_slot_async(1).unwrap());
+    store.flush(LONG).unwrap();
+
+    assert_eq!(
+        finished(write),
+        Err(PersistenceError::IO("cannot write saves/slot_0.bin".to_owned()))
+    );
+    assert_eq!(
+        store.take_failed_writes(),
+        vec![
+            PersistenceError::IO("cannot write saves/slot_0.bin".to_owned()),
+            PersistenceError::IO("cannot delete saves/slot_1.bin".to_owned()),
+        ]
+    );
+    assert_eq!(store.take_failed_writes(), Vec::new());
+}
+
+#[test]
+fn a_write_that_panics_is_a_failed_write() {
+    let store = SaveSystem::new(PanickingBackend, 4);
+    drop(store.write_raw_async(0, vec![1], BTreeMap::new()).unwrap());
+    store.flush(LONG).unwrap();
+    assert_eq!(
+        store.take_failed_writes(),
+        vec![PersistenceError::WorkerPanicked("the disk is on fire".to_owned())]
+    );
+}
+
+#[test]
+fn the_store_keeps_only_its_latest_failed_writes() {
+    let slots = u32::try_from(MAX_FAILED_WRITES).unwrap() + 2;
+    let store = SaveSystem::new(FailingBackend, slots);
+    for slot in 0..slots {
+        drop(store.write_raw_async(slot, vec![1], BTreeMap::new()).unwrap());
+    }
+    store.flush(LONG).unwrap();
+
+    let failed = store.take_failed_writes();
+    assert_eq!(failed.len(), MAX_FAILED_WRITES);
+    assert_eq!(
+        failed[0],
+        PersistenceError::IO("cannot write saves/slot_2.bin".to_owned())
+    );
+    assert_eq!(
+        failed[MAX_FAILED_WRITES - 1],
+        PersistenceError::IO(format!("cannot write saves/slot_{}.bin", slots - 1))
+    );
 }

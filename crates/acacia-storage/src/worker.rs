@@ -11,6 +11,18 @@ use acacia_core::{PersistenceError, SaveTask, SaveTaskHandle};
 
 type Job = Box<dyn FnOnce() + Send>;
 
+/// How many failed writes a store keeps for its owner to take; past this,
+/// the oldest are dropped.
+pub(crate) const MAX_FAILED_WRITES: usize = 64;
+
+/// What an operation does to the store. A failed write is also kept for
+/// the store's owner, since a task that was dropped would hide it.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Operation {
+    Read,
+    Write,
+}
+
 /// Where a store's operations run.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Runner {
@@ -30,6 +42,8 @@ struct State {
     finished: u64,
     /// Set once the store is dropped: the thread ends when its queue is empty.
     store_dropped: bool,
+    /// Failed writes, oldest first, until the owner takes them.
+    failed_writes: VecDeque<PersistenceError>,
 }
 
 struct Shared {
@@ -49,6 +63,14 @@ impl Shared {
         self.lock().finished += 1;
         self.finished.notify_all();
     }
+
+    fn record_failed_write(&self, error: PersistenceError) {
+        let mut state = self.lock();
+        if state.failed_writes.len() == MAX_FAILED_WRITES {
+            state.failed_writes.pop_front();
+        }
+        state.failed_writes.push_back(error);
+    }
 }
 
 /// One store's worker. Jobs run outside every lock, and a job that panics
@@ -67,6 +89,7 @@ impl Worker {
                     started: 0,
                     finished: 0,
                     store_dropped: false,
+                    failed_writes: VecDeque::new(),
                 }),
                 queued: Condvar::new(),
                 finished: Condvar::new(),
@@ -78,16 +101,28 @@ impl Worker {
     /// arrives through the returned task.
     pub(crate) fn submit<T: Send + 'static>(
         &self,
+        operation: Operation,
         work: impl FnOnce() -> Result<T, PersistenceError> + Send + 'static,
     ) -> SaveTask<T> {
         let outcome = Outcome::default();
         let job_outcome = outcome.clone();
+        let shared = self.shared.clone();
         self.start(Box::new(move || {
             let result = catch_unwind(AssertUnwindSafe(work))
                 .unwrap_or_else(|payload| Err(PersistenceError::WorkerPanicked(panic_message(payload.as_ref()))));
+            if operation == Operation::Write
+                && let Err(error) = &result
+            {
+                shared.record_failed_write(error.clone());
+            }
             *lock(&job_outcome) = Some(result);
         }));
         SaveTask::from_handle(WorkerTask(outcome))
+    }
+
+    /// The failed writes kept since the last call, oldest first.
+    pub(crate) fn take_failed_writes(&self) -> Vec<PersistenceError> {
+        self.shared.lock().failed_writes.drain(..).collect()
     }
 
     fn start(&self, job: Job) {

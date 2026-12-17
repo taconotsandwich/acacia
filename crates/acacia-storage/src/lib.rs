@@ -19,7 +19,7 @@ use std::collections::BTreeMap;
 use std::path::{Component, Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
-use worker::Worker;
+use worker::{Operation, Worker};
 
 pub use acacia_core::{
     AutoSaveConfig, OptionsChangedHandle, PersistenceFieldSchema, PersistenceTypeSchema, SaveDocument, SaveMetadata,
@@ -339,6 +339,13 @@ impl SaveSystem {
         self.worker.flush(timeout)
     }
 
+    /// Take the errors of the async writes and deletes that failed since the
+    /// last call, oldest first, whether or not anyone took their tasks. The
+    /// store keeps the latest 64.
+    pub fn take_failed_writes(&self) -> Vec<PersistenceError> {
+        self.worker.take_failed_writes()
+    }
+
     /// Asynchronously write raw encoded bytes into `slot_index`.
     pub fn write_raw_async(
         &self,
@@ -348,16 +355,16 @@ impl SaveSystem {
     ) -> Result<SaveTask<()>, PersistenceError> {
         let _ = self.save_slot_key(slot_index)?;
         let saves = self.clone();
-        Ok(self
-            .worker
-            .submit(move || saves.write_raw(slot_index, data, metadata).map(drop)))
+        Ok(self.worker.submit(Operation::Write, move || {
+            saves.write_raw(slot_index, data, metadata).map(drop)
+        }))
     }
 
     /// Asynchronously read raw save document bytes from `slot_index`.
     pub fn read_raw_async(&self, slot_index: u32) -> Result<SaveTask<Option<SaveDocument>>, PersistenceError> {
         let _ = self.save_slot_key(slot_index)?;
         let saves = self.clone();
-        Ok(self.worker.submit(move || saves.read_raw(slot_index)))
+        Ok(self.worker.submit(Operation::Read, move || saves.read_raw(slot_index)))
     }
 
     /// Asynchronously encode and write a typed save value into `slot_index`.
@@ -403,21 +410,23 @@ impl SaveSystem {
     /// Asynchronously list every occupied save slot in slot order.
     pub fn list_slots_async(&self) -> Result<SaveTask<Vec<SaveSlotInfo>>, PersistenceError> {
         let saves = self.clone();
-        Ok(self.worker.submit(move || saves.list_slots()))
+        Ok(self.worker.submit(Operation::Read, move || saves.list_slots()))
     }
 
     /// Asynchronously check whether `slot_index` holds a save.
     pub fn exists_async(&self, slot_index: u32) -> Result<SaveTask<bool>, PersistenceError> {
         let _ = self.save_slot_key(slot_index)?;
         let saves = self.clone();
-        Ok(self.worker.submit(move || saves.exists(slot_index)))
+        Ok(self.worker.submit(Operation::Read, move || saves.exists(slot_index)))
     }
 
     /// Asynchronously delete the save in `slot_index`.
     pub fn delete_slot_async(&self, slot_index: u32) -> Result<SaveTask<()>, PersistenceError> {
         let _ = self.save_slot_key(slot_index)?;
         let saves = self.clone();
-        Ok(self.worker.submit(move || saves.delete_slot(slot_index)))
+        Ok(self
+            .worker
+            .submit(Operation::Write, move || saves.delete_slot(slot_index)))
     }
 
     pub fn write_raw(
