@@ -95,11 +95,13 @@ impl Zones {
     }
 
     #[cfg(feature = "dimension-2d")]
+    #[doc(hidden)]
     pub fn register_zone_2d_descriptor(registry: &mut NodeComponentRegistry) {
         zone2d::register(registry);
     }
 
     #[cfg(feature = "dimension-3d")]
+    #[doc(hidden)]
     pub fn register_zone_3d_descriptor(registry: &mut NodeComponentRegistry) {
         zone3d::register(registry);
     }

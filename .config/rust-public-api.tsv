@@ -5298,9 +5298,7 @@ acacia-zone	Acacia.Engine	method	ZoneProfile	validate	self|fallible	script
 acacia-zone	Acacia.Engine	method	ZoneProfile	with	self|fallible	script
 acacia-zone	Acacia.Engine	method	ZoneQuery	contributions	self|fallible	script
 acacia-zone	Acacia.Engine	method	ZoneQuery	dimension	self	script
-acacia-zone	Acacia.Engine	method	ZoneQuery	layers	self	script
 acacia-zone	Acacia.Engine	method	ZoneQuery	resolve	self|fallible	script
-acacia-zone	Acacia.Engine	method	ZoneQuery	snapshot_revision	self	script
 acacia-zone	Acacia.Engine	method	ZoneQuery2D	contributions	self|fallible	script
 acacia-zone	Acacia.Engine	method	ZoneQuery2D	layers	self	script
 acacia-zone	Acacia.Engine	method	ZoneQuery2D	point	self	script
@@ -5322,10 +5320,6 @@ acacia-zone	Acacia.Engine	method	Zones	install	assoc	script
 acacia-zone	Acacia.Engine	method	Zones	prepare	assoc	script
 acacia-zone	Acacia.Engine	method	Zones	query_2d	assoc|fallible	script
 acacia-zone	Acacia.Engine	method	Zones	query_3d	assoc|fallible	script
-acacia-zone	Acacia.Engine	method	Zones	register_zone_2d_descriptor	assoc	script
-acacia-zone	Acacia.Engine	method	Zones	register_zone_3d_descriptor	assoc	script
-acacia-zone	Acacia.Engine	method	Zones	snapshot_2d	assoc	script
-acacia-zone	Acacia.Engine	method	Zones	snapshot_3d	assoc	script
 acacia-zone	Acacia.Engine	struct	Zone2D		pub_fields=shape,priority,blend_distance,weight,layers,profile	script
 acacia-zone	Acacia.Engine	struct	Zone3D		pub_fields=shape,priority,blend_distance,weight,layers,profile	script
 acacia-zone	Acacia.Engine	struct	ZoneContribution		pub_fields=source,profile,priority,is_global,factor,resolved_weight,value	script

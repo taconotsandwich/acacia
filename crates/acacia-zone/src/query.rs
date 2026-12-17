@@ -779,6 +779,7 @@ impl ZoneQuery {
         }
     }
 
+    #[doc(hidden)]
     pub fn layers(&self) -> ZoneLayerMask {
         #[cfg(not(any(feature = "dimension-2d", feature = "dimension-3d")))]
         match *self {}
@@ -791,6 +792,7 @@ impl ZoneQuery {
         }
     }
 
+    #[doc(hidden)]
     pub fn snapshot_revision(&self) -> u64 {
         #[cfg(not(any(feature = "dimension-2d", feature = "dimension-3d")))]
         match *self {}
