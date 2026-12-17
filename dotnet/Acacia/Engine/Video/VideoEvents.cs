@@ -3,7 +3,7 @@
 namespace Acacia.Engine.Video;
 
 /// <summary>Frame events raised by mounted <c>&lt;video&gt;</c> UI surfaces.</summary>
-public static class VideoEvents
+internal static class VideoEvents
 {
     internal static void DispatchEngineEvent(in FfiEngineEvent evt, ReadOnlySpan<byte> payload)
     {
