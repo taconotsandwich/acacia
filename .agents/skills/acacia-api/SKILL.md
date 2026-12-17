@@ -17,9 +17,13 @@ keep the two languages, and the C ABI under them, saying the same thing.
 2. A public member that exists in one language exists in the other, under
    the same name. A C#-only member gets a Rust twin, and the other way round.
    An item that deliberately has no Rust twin carries
-   `[NoRustTwin("reason")]` in C#, and the reason says why. The attribute is
-   internal to each script-facing assembly, so games never see it. Rust has
-   no such marker.
+   `[NoRustTwin("reason")]` in C#, and the reason says why. A Rust script
+   item that deliberately has no C# twin is declared in C# too, with
+   `[assembly: NoCSharpTwin("rust_crate::Item", "reason")]` in the assembly
+   that would hold the twin: the crate name with underscores, `::`, then the
+   item as the twin check names it (`acacia_ui_api::UIRect::from_points`).
+   Both attributes are internal to each script-facing assembly, so games
+   never see them. Rust has no such marker.
 3. When a name is a keyword in one language, both languages take the new
    name. Rust `move` is reserved, so the member is `move_by` in Rust and
    `MoveBy` in C#.
@@ -146,9 +150,10 @@ checked against these rules item by item.
   commit's message names the change.
 - The naming checker enforces these rules.
   - `just lint dotnet-naming` builds each script-facing assembly with the
-    Acacia analyzers (`ACAAPI001`-`ACAAPI011`). These cover asset handle
+    Acacia analyzers (`ACAAPI001`-`ACAAPI014`). These cover asset handle
     names, acronyms and dimensions, namespaces, file layout, nested types,
-    `[Obsolete]`, the Rust/C# twins and the `[NoRustTwin]` reason.
+    `[Obsolete]`, the Rust/C# twins and the `[NoRustTwin]` and `[NoCSharpTwin]`
+    reasons and entries.
   - `naming-policy -- check`, run as `cargo run --locked -p acacia-dev-policy
     --bin naming-policy -- check`, covers Rust acronyms, C ABI spelling, 2D
     and 3D crate and module names, `#[deprecated]`, and vague error variants.
@@ -162,5 +167,7 @@ checked against these rules item by item.
     `cargo test -p acacia-dev-policy`.
 - A missing twin is a warning and never fails a build. Every other naming
   finding is an error: two names for one item, acronym or dimension spelling,
-  namespace, file layout, a public nested type, or a `[NoRustTwin]` without
-  a reason.
+  namespace, file layout, a public nested type, a `[NoRustTwin]` or
+  `[NoCSharpTwin]` without a reason, and a `[NoCSharpTwin]` that names no Rust
+  item of its assembly, names an item that has a C# twin, or lists a path
+  twice.
