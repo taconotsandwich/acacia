@@ -237,6 +237,35 @@ fn no_error_message_leaves_the_buffer_alone() {
     assert_eq!(text, "the previous handle's message");
 }
 
+/// A game logs `{error}` without naming the type, so each code needs its own
+/// plain message.
+#[test]
+fn every_asset_error_has_its_own_message() {
+    let messages = [
+        (AssetError::Unavailable, "assets are not available in this build"),
+        (
+            AssetError::NoAssetServer,
+            "there is no asset server to load assets from",
+        ),
+        (AssetError::InvalidHandle, "the asset handle is not valid"),
+        (AssetError::HandleReleased, "the asset handle was already released"),
+        (AssetError::AssetIdNotFound, "no asset was found for that id or key"),
+        (
+            AssetError::NotLoaded,
+            "the asset is not loaded, or is not of the type asked for",
+        ),
+        (AssetError::LoadFailed, "the asset failed to load"),
+        (
+            AssetError::WrongType,
+            "the asset is of a different type than the one asked for",
+        ),
+    ];
+
+    for (error, message) in messages {
+        assert_eq!(alloc::format!("{error}"), message);
+    }
+}
+
 /// The seam an image with a table of its own builds: the entries reach the real
 /// `acacia_scripting_core::assets`, so these pin the flattening and the buffer
 /// protocol against the operations themselves rather than against a stand-in.

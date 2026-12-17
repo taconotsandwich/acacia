@@ -84,7 +84,10 @@ Package: `acacia-core`. Zone: runtime.
    components, resources and events resolve by name through host tables.
    `AssetSeam` has a `local` arm only with `assets`; `PersistenceSeam`
    resolves through a host-registered seam (`register_persistence_seam`),
-   falling back to `PersistenceSeam::unavailable`.
+   falling back to `PersistenceSeam::unavailable`. `AssetError`, the flat
+   code that crosses `AssetSeam`, implements `Display` and
+   `core::error::Error` with one plain message per code, so a game logs
+   `{error}` without naming the type.
 5. A script panic is a callback fault: the thunk catches it in the plugin
    (`acacia_dylib::guard_entry_point`), `invoke_callback` logs it and
    dispatch continues without disabling the script.
