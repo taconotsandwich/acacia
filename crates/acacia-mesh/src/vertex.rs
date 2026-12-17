@@ -50,7 +50,6 @@ const SURFACE_POSITION_ATTRIBUTE: [VertexAttribute; 1] = [VertexAttribute {
 pub enum MeshVertexAttributes {
     Position,
     PositionNormal,
-    #[serde(rename = "PositionNormalUv")]
     PositionNormalUV,
 }
 

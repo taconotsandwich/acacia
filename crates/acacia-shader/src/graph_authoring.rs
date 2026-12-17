@@ -166,7 +166,7 @@ enum NodeCategory {
     Constant(PortType),
     Parameter(PortType),
     Arithmetic,
-    VertexUv,
+    VertexUV,
     SampleTexture2D,
     OutputUnlit,
     OutputPbr,
@@ -657,7 +657,7 @@ fn plan_node(
         ShaderGraphDescriptorKeys::NODE_SUBTRACT => (NodeKind::Subtract, NodeCategory::Arithmetic, None),
         ShaderGraphDescriptorKeys::NODE_MULTIPLY => (NodeKind::Multiply, NodeCategory::Arithmetic, None),
         ShaderGraphDescriptorKeys::NODE_DIVIDE => (NodeKind::Divide, NodeCategory::Arithmetic, None),
-        ShaderGraphDescriptorKeys::NODE_VERTEX_UV => (NodeKind::VertexUV, NodeCategory::VertexUv, None),
+        ShaderGraphDescriptorKeys::NODE_VERTEX_UV => (NodeKind::VertexUV, NodeCategory::VertexUV, None),
         ShaderGraphDescriptorKeys::NODE_SAMPLE_TEXTURE_2D => (NodeKind::Sample2D, NodeCategory::SampleTexture2D, None),
         ShaderGraphDescriptorKeys::NODE_OUTPUT_UNLIT => {
             (NodeKind::Master, NodeCategory::OutputUnlit, Some(MasterType::Unlit))
@@ -711,7 +711,7 @@ fn port_semantic(category: NodeCategory, key: &str) -> Option<(PortDirection, u3
             ShaderGraphDescriptorKeys::PORT_ARITHMETIC_RESULT => Some((Output, 0, Numeric)),
             _ => None,
         },
-        NodeCategory::VertexUv if key == ShaderGraphDescriptorKeys::PORT_VERTEX_UV_VALUE => {
+        NodeCategory::VertexUV if key == ShaderGraphDescriptorKeys::PORT_VERTEX_UV_VALUE => {
             Some((Output, 0, Exact(PortType::Vec2)))
         }
         NodeCategory::SampleTexture2D => match key {

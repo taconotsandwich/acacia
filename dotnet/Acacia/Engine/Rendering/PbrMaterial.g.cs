@@ -141,7 +141,7 @@ public sealed partial class PbrMaterial
         }
     }
 
-    public float UvRotation
+    public float UVRotation
     {
         get
         {

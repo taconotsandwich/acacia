@@ -78,7 +78,7 @@ public class MeshApiTests
     }
 
     [Fact]
-    public void Create_RejectsMismatchedUvs()
+    public void Create_RejectsMismatchedUVs()
     {
         Assert.Throws<ArgumentException>(() =>
         {
@@ -86,7 +86,7 @@ public class MeshApiTests
             {
                 Positions = Triangle(),
                 Indices = new uint[] { 0, 1, 2 },
-                Uvs = new[] { Vector2.Zero },
+                UVs = new[] { Vector2.Zero },
             };
             Mesh.Create(in data);
         });
@@ -165,7 +165,7 @@ public class MeshApiTests
                 Positions = Triangle(),
                 Indices = new uint[] { 0, 1, 2 },
                 Normals = new[] { Vector3.UnitZ, Vector3.UnitZ, Vector3.UnitZ },
-                Uvs = new[] { Vector2.Zero, Vector2.UnitX, Vector2.UnitY },
+                UVs = new[] { Vector2.Zero, Vector2.UnitX, Vector2.UnitY },
             };
             Mesh.Create(in data);
         }

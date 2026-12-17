@@ -5,7 +5,7 @@ namespace Acacia.Engine.Rendering;
 internal sealed record LightmapUVImportSettings
 {
     [JsonPropertyName("generate_lightmap_uvs")]
-    public bool GenerateLightmapUvs { get; init; }
+    public bool GenerateLightmapUVs { get; init; }
 
     [JsonPropertyName("lightmap_uv_padding")]
     public uint PaddingTexels { get; init; } = 4;
