@@ -16,8 +16,11 @@ pub enum TagPayload {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AnimationTag {
     pub name: String,
+    #[doc(hidden)]
     pub start_time: f32,
+    #[doc(hidden)]
     pub end_time: f32,
+    #[doc(hidden)]
     pub payload: TagPayload,
 }
 

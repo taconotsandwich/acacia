@@ -11,6 +11,7 @@ pub enum SkeletonError {
 impl Skeleton {
     /// Validate the shared hierarchy contract before sampling, LOD or physics
     /// traverses parent indices. Roots use exactly -1; parents precede children.
+    #[doc(hidden)]
     pub fn validate(&self) -> Result<(), SkeletonError> {
         let count = self.bone_count as usize;
         if [

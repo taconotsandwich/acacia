@@ -28,6 +28,7 @@ pub struct RetargetScratch {
 }
 
 impl RetargetMap {
+    #[doc(hidden)]
     pub fn bind<'a>(
         &'a self,
         source: &'a Skeleton,
@@ -49,7 +50,7 @@ impl RetargetMap {
     }
 
     /// Change basis before blending or accumulating deltas, preserving composition.
-    pub fn transfer_root_motion(&self, delta: RootMotionDelta) -> Result<RootMotionDelta, RetargetError> {
+    pub(crate) fn transfer_root_motion(&self, delta: RootMotionDelta) -> Result<RootMotionDelta, RetargetError> {
         let Some(root) = &self.root_motion else {
             return Ok(RootMotionDelta::default());
         };

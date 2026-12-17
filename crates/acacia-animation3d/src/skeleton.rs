@@ -61,11 +61,15 @@ pub struct BoneLodLevel {
 pub struct Skeleton {
     pub bone_names: Vec<String>,
     /// Parent index per bone. -1 indicates a root bone.
+    #[doc(hidden)]
     pub parent_indices: Vec<i16>,
+    #[doc(hidden)]
     pub rest_pose: Vec<BoneTransform>,
+    #[doc(hidden)]
     pub inverse_bind_matrices: Vec<Mat4>,
     pub bone_count: u16,
     /// Reduced levels, selected by Animator3D levels 1..=len. Level 0 is full detail.
+    #[doc(hidden)]
     pub bone_lods: Vec<BoneLodLevel>,
 }
 
@@ -98,6 +102,7 @@ impl Skeleton {
     ///
     /// `bone_count` is derived from the length of `bone_names`.
     /// `bone_lods` is initialised empty.
+    #[doc(hidden)]
     pub fn new(
         bone_names: Vec<String>,
         parent_indices: Vec<i16>,
@@ -122,6 +127,7 @@ impl Skeleton {
 
     /// Returns `true` if every non-root bone has a parent index strictly less
     /// than its own index, ensuring a valid topological ordering.
+    #[doc(hidden)]
     pub fn validate_parent_ordering(&self) -> bool {
         for (i, &parent) in self.parent_indices.iter().enumerate() {
             if parent < -1 || (parent >= 0 && parent as usize >= i) {

@@ -84,6 +84,7 @@ impl Animator3D {
     /// transition/procedural history, montage cursors and section links,
     /// outgoing fades, playback results, tags and playback controls. No clocks
     /// or asynchronous tasks are read or advanced by capture.
+    #[doc(hidden)]
     pub fn capture_state(&self) -> Result<AnimatorState, AnimationStateError> {
         let graph = self
             .graph_instance
@@ -120,6 +121,7 @@ impl Animator3D {
 
     /// Replace controller state only after validating the entire snapshot. Does
     /// not transfer state across graph revisions: hot reload is a separate operation.
+    #[doc(hidden)]
     pub fn restore_state(&mut self, state: &AnimatorState) -> Result<(), AnimationStateError> {
         let graph = self
             .graph_instance

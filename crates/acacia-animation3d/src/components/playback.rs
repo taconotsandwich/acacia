@@ -37,6 +37,7 @@ pub enum MontageAssetState {
 impl Animator3D {
     /// Reserve a handle for a request that applies later. Script commands are
     /// deferred, and a script needs the handle at once.
+    #[doc(hidden)]
     pub fn issue_playback(&self) -> PlaybackHandle {
         self.playbacks.issue()
     }
@@ -89,7 +90,7 @@ impl Animator3D {
 
     /// Record a request that could not apply, such as one whose asset went away
     /// while it was queued.
-    pub fn reject_playback(&mut self, handle: PlaybackHandle, owner: PlaybackOwner) {
+    pub(crate) fn reject_playback(&mut self, handle: PlaybackHandle, owner: PlaybackOwner) {
         if self.playbacks.begin(handle, owner) {
             self.playbacks.finish(handle, PlaybackResult::Rejected);
         }
@@ -97,6 +98,7 @@ impl Animator3D {
 
     /// The result and remaining pose contribution of a playback.
     /// Every playback this animator remembers.
+    #[doc(hidden)]
     pub fn playbacks(&self) -> &PlaybackTable {
         &self.playbacks
     }
@@ -198,6 +200,7 @@ impl Animator3D {
     }
 
     /// Montages fading out, oldest first.
+    #[doc(hidden)]
     pub fn outgoing_montages(&self) -> &[OutgoingMontage] {
         &self.outgoing_montages
     }

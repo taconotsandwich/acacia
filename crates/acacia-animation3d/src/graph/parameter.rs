@@ -12,18 +12,24 @@ use super::descriptor::AnimationParameterKind;
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct ParameterLayout {
     #[serde(serialize_with = "crate::state_codec::ordered_map")]
+    #[doc(hidden)]
     pub float_names: HashMap<String, u16>,
     #[serde(serialize_with = "crate::state_codec::ordered_map")]
+    #[doc(hidden)]
     pub bool_names: HashMap<String, u16>,
     #[serde(serialize_with = "crate::state_codec::ordered_map")]
+    #[doc(hidden)]
     pub int_names: HashMap<String, u16>,
     #[serde(serialize_with = "crate::state_codec::ordered_map")]
+    #[doc(hidden)]
     pub trigger_names: HashMap<String, u16>,
     #[serde(serialize_with = "crate::state_codec::ordered_map")]
+    #[doc(hidden)]
     pub vec3_names: HashMap<String, u16>,
-    pub float_defaults: Vec<f32>,
-    pub bool_defaults: Vec<bool>,
-    pub int_defaults: Vec<i32>,
+    pub(crate) float_defaults: Vec<f32>,
+    pub(crate) bool_defaults: Vec<bool>,
+    pub(crate) int_defaults: Vec<i32>,
+    #[doc(hidden)]
     pub vec3_defaults: Vec<Vec3>,
 }
 
@@ -34,6 +40,7 @@ impl acacia_core::Asset for ParameterLayout {
 
 impl ParameterLayout {
     /// How the graph declares a parameter of this name, if it does.
+    #[doc(hidden)]
     pub fn kind_of(&self, name: &str) -> Option<AnimationParameterKind> {
         if self.float_names.contains_key(name) {
             Some(AnimationParameterKind::Float)
@@ -50,43 +57,48 @@ impl ParameterLayout {
         }
     }
 
+    #[doc(hidden)]
     pub fn float_index(&self, name: &str) -> Option<u16> {
         self.float_names.get(name).copied()
     }
 
+    #[doc(hidden)]
     pub fn bool_index(&self, name: &str) -> Option<u16> {
         self.bool_names.get(name).copied()
     }
 
+    #[doc(hidden)]
     pub fn int_index(&self, name: &str) -> Option<u16> {
         self.int_names.get(name).copied()
     }
 
+    #[doc(hidden)]
     pub fn trigger_index(&self, name: &str) -> Option<u16> {
         self.trigger_names.get(name).copied()
     }
 
+    #[doc(hidden)]
     pub fn vec3_index(&self, name: &str) -> Option<u16> {
         self.vec3_names.get(name).copied()
     }
 
-    pub fn float_count(&self) -> u16 {
+    pub(crate) fn float_count(&self) -> u16 {
         self.float_names.len() as u16
     }
 
-    pub fn bool_count(&self) -> u16 {
+    pub(crate) fn bool_count(&self) -> u16 {
         self.bool_names.len() as u16
     }
 
-    pub fn int_count(&self) -> u16 {
+    pub(crate) fn int_count(&self) -> u16 {
         self.int_names.len() as u16
     }
 
-    pub fn trigger_count(&self) -> u16 {
+    pub(crate) fn trigger_count(&self) -> u16 {
         self.trigger_names.len() as u16
     }
 
-    pub fn vec3_count(&self) -> u16 {
+    pub(crate) fn vec3_count(&self) -> u16 {
         self.vec3_names.len() as u16
     }
 }

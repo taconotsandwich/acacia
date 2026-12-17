@@ -19,8 +19,11 @@ use crate::skeleton::{BoneTransform, Skeleton};
 /// model.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Skin {
+    #[doc(hidden)]
     pub skeleton_id: AssetId,
+    #[doc(hidden)]
     pub influences: Vec<SkinInfluence>,
+    #[doc(hidden)]
     pub bind_correction: Vec<Mat4>,
 }
 
