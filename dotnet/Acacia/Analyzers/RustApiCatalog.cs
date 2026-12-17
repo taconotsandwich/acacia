@@ -182,6 +182,48 @@ namespace Acacia.Analyzers
         public Dictionary<string, RustMember> AttributesByNormalized { get; } =
             new Dictionary<string, RustMember>(StringComparer.Ordinal);
 
+        /// <summary>
+        /// The path that names a Rust script item in a NoCSharpTwin entry: the crate name with
+        /// underscores, then <c>::</c>, then the item as the twin check displays it.
+        /// </summary>
+        public static string ItemPath(string crateName, string display) => crateName.Replace('-', '_') + "::" + display;
+
+        /// <summary>Every script item the twin check reports on, by its NoCSharpTwin path.</summary>
+        public HashSet<string> ItemPaths()
+        {
+            var paths = new HashSet<string>(StringComparer.Ordinal);
+            foreach (RustTypeInfo type in TypesByName.Values)
+            {
+                if (NameConventions.IsExcludedInteropTypeName(type.Name))
+                {
+                    continue;
+                }
+
+                paths.Add(ItemPath(type.CrateName, type.Name));
+                foreach (RustMember variant in type.Variants)
+                {
+                    paths.Add(ItemPath(variant.CrateName, type.Name + "::" + variant.Name));
+                }
+
+                foreach (RustMember member in type.Members)
+                {
+                    paths.Add(ItemPath(member.CrateName, type.Name + "::" + member.Name));
+                }
+            }
+
+            foreach (RustMember freeItem in FreeItems)
+            {
+                paths.Add(ItemPath(freeItem.CrateName, freeItem.Name));
+            }
+
+            foreach (RustMember attribute in AttributesByNormalized.Values)
+            {
+                paths.Add(ItemPath(attribute.CrateName, attribute.Name));
+            }
+
+            return paths;
+        }
+
         public static RustApiCatalog ParseForAssembly(string text, string targetAssembly)
         {
             var catalog = new RustApiCatalog();

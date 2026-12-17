@@ -10,11 +10,14 @@ namespace Acacia.Analyzers
     [DiagnosticAnalyzer(LanguageNames.CSharp)]
     public sealed class NoRustTwinReasonAnalyzer : DiagnosticAnalyzer
     {
-        internal static bool IsMarker(INamedTypeSymbol? type) =>
+        internal static bool IsNoRustTwinMarker(INamedTypeSymbol? type) =>
             type?.ToDisplayString() == "Acacia.NoRustTwinAttribute";
 
+        internal static bool IsNoCSharpTwinMarker(INamedTypeSymbol? type) =>
+            type?.ToDisplayString() == "Acacia.NoCSharpTwinAttribute";
+
         public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics =>
-            ImmutableArray.Create(DiagnosticDescriptors.NoRustTwinNeedsReason);
+            ImmutableArray.Create(DiagnosticDescriptors.TwinMarkerNeedsReason);
 
         public override void Initialize(AnalysisContext context)
         {
@@ -28,13 +31,18 @@ namespace Acacia.Analyzers
             var attribute = (AttributeSyntax)context.Node;
             SymbolInfo info = context.SemanticModel.GetSymbolInfo(attribute, context.CancellationToken);
             ISymbol? symbol = info.Symbol ?? (info.CandidateSymbols.Length > 0 ? info.CandidateSymbols[0] : null);
-            if (!(symbol is IMethodSymbol constructor) || !IsMarker(constructor.ContainingType))
+            if (!(symbol is IMethodSymbol constructor))
             {
                 return;
             }
 
-            AttributeArgumentSyntax? reasonArgument =
-                attribute.ArgumentList?.Arguments.Count > 0 ? attribute.ArgumentList.Arguments[0] : null;
+            bool noCSharpTwin = IsNoCSharpTwinMarker(constructor.ContainingType);
+            if (!noCSharpTwin && !IsNoRustTwinMarker(constructor.ContainingType))
+            {
+                return;
+            }
+
+            AttributeArgumentSyntax? reasonArgument = FindArgument(attribute, constructor, "reason");
             Optional<object?> reason =
                 reasonArgument == null
                     ? default
@@ -46,11 +54,64 @@ namespace Acacia.Analyzers
 
             context.ReportDiagnostic(
                 Diagnostic.Create(
-                    DiagnosticDescriptors.NoRustTwinNeedsReason,
+                    DiagnosticDescriptors.TwinMarkerNeedsReason,
                     attribute.GetLocation(),
-                    DescribeTarget(attribute)
+                    noCSharpTwin ? "NoCSharpTwin" : "NoRustTwin",
+                    noCSharpTwin
+                        ? DescribeRustPath(context, FindArgument(attribute, constructor, "rustPath"))
+                        : DescribeTarget(attribute),
+                    noCSharpTwin ? "C#" : "Rust"
                 )
             );
+        }
+
+        private static AttributeArgumentSyntax? FindArgument(
+            AttributeSyntax attribute,
+            IMethodSymbol constructor,
+            string parameterName
+        )
+        {
+            SeparatedSyntaxList<AttributeArgumentSyntax> arguments = attribute.ArgumentList?.Arguments
+                ?? default(SeparatedSyntaxList<AttributeArgumentSyntax>);
+            foreach (AttributeArgumentSyntax argument in arguments)
+            {
+                if (argument.NameColon?.Name.Identifier.Text == parameterName)
+                {
+                    return argument;
+                }
+            }
+
+            for (int index = 0; index < constructor.Parameters.Length && index < arguments.Count; index++)
+            {
+                AttributeArgumentSyntax positional = arguments[index];
+                if (
+                    constructor.Parameters[index].Name == parameterName
+                    && positional.NameColon == null
+                    && positional.NameEquals == null
+                )
+                {
+                    return positional;
+                }
+            }
+
+            return null;
+        }
+
+        private static string DescribeRustPath(SyntaxNodeAnalysisContext context, AttributeArgumentSyntax? argument)
+        {
+            if (argument != null)
+            {
+                Optional<object?> path = context.SemanticModel.GetConstantValue(
+                    argument.Expression,
+                    context.CancellationToken
+                );
+                if (path.HasValue && path.Value is string text)
+                {
+                    return text;
+                }
+            }
+
+            return "item";
         }
 
         private static string DescribeTarget(AttributeSyntax attribute)
