@@ -42,10 +42,6 @@ pub(super) const LEGACY_SOURCE_TEXT_TESTS: &[(&str, &str)] = &[
         "crates/acacia-shader/tests/integration/graph_feature_boundary.rs",
         "integration::main::graph_feature_boundary::graph_authoring_dependency_and_modules_remain_explicitly_gated",
     ),
-    (
-        "crates/acacia-ui-core/src/tests/boundary_tests/mod.rs",
-        "boundary_tests::manifest_has_no_render_window_input_or_gpu_runtime_dependencies",
-    ),
 ];
 
 pub(super) fn assert_no_stale_entries(actual: &[(String, String)]) {

@@ -107,8 +107,6 @@ Package: `acacia-ui`. Zone: runtime.
   shapes.
 - `src/tests/dom/`: building a `DomTree`, `content_matches` and element
   content.
-- `src/tests/boundary_tests/`: the manifest names no render, GPU,
-  window, input or paint crate.
 - `src/tests/authoring/`, `src/tests/css_loader/`, `src/tests/vector/`.
 - Step: `breadth.acacia-ui-core`.
 

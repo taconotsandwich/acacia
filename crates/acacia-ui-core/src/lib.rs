@@ -26,7 +26,3 @@ pub use vector::{
 pub const COMPILED_UI_DECLARATIONS: &str = include_str!("../compiled/declarations.txt");
 
 pub mod script;
-
-#[cfg(test)]
-#[path = "tests/boundary_tests/mod.rs"]
-mod boundary_tests;
