@@ -12,6 +12,9 @@
   <PropertyGroup Condition="'$(AcaciaBrowser)' == 'true'">
     <DefineConstants>$(DefineConstants);ACACIA_BROWSER</DefineConstants>
   </PropertyGroup>
+  <PropertyGroup Condition="'$(AcaciaEnginePackageDefines)' != ''">
+    <DefineConstants>$(DefineConstants);ACACIA_ENGINE_PACKAGE_FILTERED;$(AcaciaEnginePackageDefines)</DefineConstants>
+  </PropertyGroup>
   <Import Project="Acacia.Engine.Tests.PackageSources.props" />
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.11.0" />
