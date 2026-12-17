@@ -59,6 +59,7 @@ pub struct ContextPolicy {
 #[derive(Debug, Clone)]
 pub struct InputContext {
     pub id: u32,
+    #[doc(hidden)]
     pub descriptor: InputContextDescriptor,
     /// The script session that pushed this context, or `None` for a native push.
     pub session: Option<u64>,
@@ -68,22 +69,26 @@ pub struct InputContext {
 
 impl InputContext {
     /// Whether this context claims pointer/cursor ownership for matching windows.
+    #[doc(hidden)]
     pub fn owns_pointer(&self) -> bool {
         self.policy.owns_pointer
     }
 
     /// Optional cursor shape or image requested by this context.
+    #[doc(hidden)]
     pub fn cursor_request(&self) -> Option<&CursorRequest> {
         self.policy.cursor.as_ref()
     }
 
     /// Whether this context marks a text-input session active.
+    #[doc(hidden)]
     pub fn is_text_input(&self) -> bool {
         self.policy.text_input
     }
 
     /// Whether this context blocks keyboard controls from lower contexts.
-    pub fn blocks_keyboard(&self) -> bool {
+    #[cfg(test)]
+    pub(crate) fn blocks_keyboard(&self) -> bool {
         self.policy.blocks_keyboard
     }
 }

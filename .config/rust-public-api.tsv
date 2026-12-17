@@ -354,8 +354,6 @@ acacia-app	Acacia.Engine	field	CollisionSettings	layer_names		script
 acacia-app	Acacia.Engine	field	CollisionSettings	presets		script
 acacia-app	Acacia.Engine	field	RenderLayerSettings	layer_names		script
 acacia-app	Acacia.Engine	field	TagSettings	tags		script
-acacia-app	Acacia.Engine	method	FrameRenderMode	from_u8	assoc|fallible	script
-acacia-app	Acacia.Engine	method	FrameUpdateMode	from_u8	assoc|fallible	script
 acacia-app	Acacia.Engine	method	Time	add_clock	self|fallible	script
 acacia-app	Acacia.Engine	method	Time	advance_before_schedule	self	script
 acacia-app	Acacia.Engine	method	Time	advance_seconds_before_schedule	self	script
@@ -1089,20 +1087,12 @@ acacia-behavior	Acacia.Engine	enum	PausePolicy			script
 acacia-behavior	Acacia.Engine	enum	RegionKind			script
 acacia-behavior	Acacia.Engine	enum	RootCompletion			script
 acacia-behavior	Acacia.Engine	method	BehaviorGraph	from_runtime_bytes	assoc|fallible	script
-acacia-behavior	Acacia.Engine	method	BehaviorGraph	region	self	script
-acacia-behavior	Acacia.Engine	method	BehaviorGraph	region_id	self|fallible	script
-acacia-behavior	Acacia.Engine	method	BehaviorGraph	regions	self	script
-acacia-behavior	Acacia.Engine	method	BehaviorGraph	required_leaves	self	script
-acacia-behavior	Acacia.Engine	method	BehaviorGraph	root_completion	self	script
-acacia-behavior	Acacia.Engine	method	BehaviorGraph	root_region	self	script
-acacia-behavior	Acacia.Engine	method	BehaviorGraph	source	self|fallible	script
 acacia-behavior	Acacia.Engine	method	BehaviorGraph	target_brain	self|fallible	script
 acacia-behavior	Acacia.Engine	method	BtNode	abort_policy	self	script
 acacia-behavior	Acacia.Engine	method	BtNode	children	self	script
 acacia-behavior	Acacia.Engine	method	BtNode	kind	self	script
 acacia-behavior	Acacia.Engine	method	BtNode	leaf_name	self|fallible	script
 acacia-behavior	Acacia.Engine	method	BtNode	parallel_policy	self	script
-acacia-behavior	Acacia.Engine	method	BtNode	region	self|fallible	script
 acacia-behavior	Acacia.Engine	method	BtNode	repeat_count	self	script
 acacia-behavior	Acacia.Engine	method	BtNode	seconds	self	script
 acacia-behavior	Acacia.Engine	struct	BehaviorGraph			script
@@ -1638,7 +1628,6 @@ acacia-ecs	Acacia.Engine	field	Transform3D	rotation		script
 acacia-ecs	Acacia.Engine	field	Transform3D	scale		script
 acacia-ecs	Acacia.Engine	method	ActivityPolicy	item	trait	script
 acacia-ecs	Acacia.Engine	method	CollisionFilter	allows	self	script
-acacia-ecs	Acacia.Engine	method	CollisionFilter	matches_query	self	script
 acacia-ecs	Acacia.Engine	method	Component	name	trait	script
 acacia-ecs	Acacia.Engine	method	TagQuery	from_names	assoc|fallible	script
 acacia-ecs	Acacia.Engine	method	TagQuery	matches	self	script
@@ -2253,14 +2242,12 @@ acacia-gpu	Acacia.Engine	variant	TextureFormat	Rgba32Float	unit	script
 acacia-gpu	Acacia.Engine	variant	TextureFormat	Rgba8Unorm	unit	script
 acacia-gpu	Acacia.Engine	variant	TextureFormat	Rgba8UnormSrgb	unit	script
 acacia-http-server	Acacia.Engine	enum	HttpServerState			script
-acacia-http-server	Acacia.Engine	field	HttpServerStatus	bound_addr		script
 acacia-http-server	Acacia.Engine	field	HttpServerStatus	generation		script
 acacia-http-server	Acacia.Engine	field	HttpServerStatus	ready		script
 acacia-http-server	Acacia.Engine	field	HttpServerStatus	state		script
 acacia-http-server	Acacia.Engine	method	HttpServer	begin_stop	self|fallible	script
 acacia-http-server	Acacia.Engine	method	HttpServer	clear_routes	self|fallible	script
 acacia-http-server	Acacia.Engine	method	HttpServer	complete	self|fallible	script
-acacia-http-server	Acacia.Engine	method	HttpServer	copy_next_request	self|fallible	script
 acacia-http-server	Acacia.Engine	method	HttpServer	drain_aborted_requests	self|fallible	script
 acacia-http-server	Acacia.Engine	method	HttpServer	fatal_error	self|fallible	script
 acacia-http-server	Acacia.Engine	method	HttpServer	new	assoc	script
@@ -2281,10 +2268,7 @@ acacia-http-server	Acacia.Engine	variant	HttpServerState	Stopping	unit	script
 acacia-input	Acacia.Engine	enum	InputBlocking			script
 acacia-input	Acacia.Engine	enum	InputCompositePart			script
 acacia-input	Acacia.Engine	enum	InputConflictPolicy			script
-acacia-input	Acacia.Engine	field	ControlScheme	default		script
 acacia-input	Acacia.Engine	field	ControlScheme	name		script
-acacia-input	Acacia.Engine	field	ControlScheme	requires		script
-acacia-input	Acacia.Engine	field	InputContext	descriptor		script
 acacia-input	Acacia.Engine	field	InputContext	id		script
 acacia-input	Acacia.Engine	field	InputContext	session		script
 acacia-input	Acacia.Engine	field	InputOverrideIssue	key		script
@@ -2305,10 +2289,6 @@ acacia-input	Acacia.Engine	method	InputBindingSlot	binding_id	self|fallible	scri
 acacia-input	Acacia.Engine	method	InputBindingSlot	part	self	script
 acacia-input	Acacia.Engine	method	InputBindingSlot	scheme	self	script
 acacia-input	Acacia.Engine	method	InputBindingSlot	user	self	script
-acacia-input	Acacia.Engine	method	InputContext	blocks_keyboard	self	script
-acacia-input	Acacia.Engine	method	InputContext	cursor_request	self|fallible	script
-acacia-input	Acacia.Engine	method	InputContext	is_text_input	self	script
-acacia-input	Acacia.Engine	method	InputContext	owns_pointer	self	script
 acacia-input	Acacia.Engine	method	InputRebind	id	self	script
 acacia-input	Acacia.Engine	method	InputRebind	user	self	script
 acacia-input	Acacia.Engine	struct	ControlScheme		pub_fields=name,requires,default	script
@@ -3188,10 +3168,6 @@ acacia-net	Acacia.Engine	variant	RpcTarget	Others	unit	script
 acacia-net	Acacia.Engine	variant	RpcTarget	Owner	unit	script
 acacia-net	Acacia.Engine	variant	RpcTarget	Single	data	script
 acacia-node	Acacia.Engine	enum	NodeDimension			script
-acacia-node	Acacia.Engine	method	NodeDimension	as_serialized_key	self	script
-acacia-node	Acacia.Engine	method	NodeDimension	as_u8	self	script
-acacia-node	Acacia.Engine	method	NodeDimension	from_serialized_key	assoc|fallible	script
-acacia-node	Acacia.Engine	method	NodeDimension	from_u8	assoc|fallible	script
 acacia-node	Acacia.Engine	struct	NodeAsset			script
 acacia-node	Acacia.Engine	variant	NodeDimension	D2	unit	script
 acacia-node	Acacia.Engine	variant	NodeDimension	D3	unit	script
@@ -4235,8 +4211,6 @@ acacia-test	Acacia.Testing	method	Expect	not_equal	assoc|fallible	script
 acacia-test	Acacia.Testing	method	Expect	sequence_equal	assoc|fallible	script
 acacia-test	Acacia.Testing	method	InputRecording	from_json	assoc|fallible	script
 acacia-test	Acacia.Testing	method	InputRecording	to_json	self|fallible	script
-acacia-test	Acacia.Testing	method	InputRecording	validate	self|fallible	script
-acacia-test	Acacia.Testing	method	InputRecording	validate_clock	self|fallible	script
 acacia-test	Acacia.Testing	method	TestContext	attach_file	self	script
 acacia-test	Acacia.Testing	method	TestContext	attach_text	self	script
 acacia-test	Acacia.Testing	method	TestContext	capture_frame	self|fallible	script
@@ -4266,7 +4240,6 @@ acacia-test	Acacia.Testing	method	TestInput	set_gamepad_axis	self	script
 acacia-test	Acacia.Testing	method	TestInput	set_gamepad_button	self	script
 acacia-test	Acacia.Testing	method	TestInput	set_window	self	script
 acacia-test	Acacia.Testing	method	TestInput	type_text	self	script
-acacia-test	Acacia.Testing	method	TestOptions	validate	self|fallible	script
 acacia-test	Acacia.Testing	method	TestUIElement	click	self	script
 acacia-test	Acacia.Testing	method	TestUIElement	expect_checked	self	script
 acacia-test	Acacia.Testing	method	TestUIElement	expect_enabled	self	script
@@ -5211,8 +5184,6 @@ acacia-vfx	Acacia.Engine	variant	ParticleSystemState	Stopped	unit	script
 acacia-video	Acacia.Engine	data_enum	VideoEventKind			script
 acacia-video	Acacia.Engine	enum	VideoErrorCategory			script
 acacia-video	Acacia.Engine	enum	VideoFit			script
-acacia-video	Acacia.Engine	field	VideoClip	codec		script
-acacia-video	Acacia.Engine	field	VideoClip	container		script
 acacia-video	Acacia.Engine	field	VideoClip	duration		script
 acacia-video	Acacia.Engine	field	VideoClip	frame_count		script
 acacia-video	Acacia.Engine	field	VideoClip	frame_rate		script
@@ -5238,19 +5209,10 @@ acacia-video	Acacia.Engine	field	VideoSnapshot	state		script
 acacia-video	Acacia.Engine	field	VideoSnapshot	surface		script
 acacia-video	Acacia.Engine	field	VideoSnapshot	surface_is_stable		script
 acacia-video	Acacia.Engine	field	VideoSnapshot	width		script
-acacia-video	Acacia.Engine	method	VideoClip	audio	self|fallible	script
-acacia-video	Acacia.Engine	method	VideoClip	from_bytes	assoc|fallible	script
-acacia-video	Acacia.Engine	method	VideoClip	metadata	self	script
-acacia-video	Acacia.Engine	method	VideoClip	poster_frame	self|fallible	script
-acacia-video	Acacia.Engine	method	VideoClip	source	self	script
 acacia-video	Acacia.Engine	method	VideoErrorCategory	as_str	self	script
-acacia-video	Acacia.Engine	method	VideoErrorCategory	code	self	script
 acacia-video	Acacia.Engine	method	VideoErrorCategory	is_retryable	self	script
 acacia-video	Acacia.Engine	method	VideoEvent	entity	self	script
 acacia-video	Acacia.Engine	method	VideoEvent	token	self	script
-acacia-video	Acacia.Engine	method	VideoEventKind	code	self	script
-acacia-video	Acacia.Engine	method	VideoFit	code	self	script
-acacia-video	Acacia.Engine	method	VideoFit	from_code	assoc|fallible	script
 acacia-video	Acacia.Engine	method	VideoFit	from_name	assoc|fallible	script
 acacia-video	Acacia.Engine	method	VideoSurface	audio	self	script
 acacia-video	Acacia.Engine	method	VideoSurface	clear_source	self	script
@@ -5354,7 +5316,6 @@ acacia-window	Acacia.Engine	field	WindowDescriptor	title		script
 acacia-window	Acacia.Engine	field	WindowDescriptor	transparent		script
 acacia-window	Acacia.Engine	field	WindowDescriptor	vsync		script
 acacia-window	Acacia.Engine	field	WindowDescriptor	width		script
-acacia-window	Acacia.Engine	method	WindowDescriptor	validate_pointer	self|fallible	script
 acacia-window	Acacia.Engine	method	WindowId	is_primary	self	script
 acacia-window	Acacia.Engine	struct	WindowDescriptor		pub_fields=title,width,height,resizable,transparent,decorations,click_through,fit_primary_monitor,always_on_top,fullscreen,vsync,cursor_visible,cursor_grab,theme	script
 acacia-window	Acacia.Engine	struct	WindowId			script

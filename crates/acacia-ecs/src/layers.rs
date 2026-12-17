@@ -133,6 +133,7 @@ impl CollisionFilter {
     pub const fn allows(self, other: Self) -> bool {
         self.membership & other.mask != 0 && other.membership & self.mask != 0
     }
+    #[doc(hidden)]
     pub const fn matches_query(self, mask: u32) -> bool {
         self.membership & mask != 0
     }

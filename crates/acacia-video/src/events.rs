@@ -63,6 +63,7 @@ impl VideoEventKind {
     /// `VideoPlaybackState::code` is: the list is declared in lifecycle order and
     /// the codes were assigned in the order the kinds were added, so deriving
     /// them would renumber every event the day a kind is inserted.
+    #[doc(hidden)]
     pub fn code(&self) -> u8 {
         match self {
             Self::Started => 0,

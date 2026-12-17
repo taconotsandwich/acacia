@@ -35,6 +35,7 @@ pub enum VideoFit {
 impl VideoFit {
     /// The value this fit crosses the ABI as. Declared once here and asserted
     /// against the generated constants, so the two spellings cannot drift.
+    #[doc(hidden)]
     pub fn code(self) -> u8 {
         match self {
             Self::Contain => 0,
@@ -47,6 +48,7 @@ impl VideoFit {
     /// The fit a code names, or `None` when it names none -- which is what a
     /// caller sending a value from a newer build looks like, and is refused
     /// rather than rounded to a fit nobody asked for.
+    #[doc(hidden)]
     pub fn from_code(code: u8) -> Option<Self> {
         match code {
             0 => Some(Self::Contain),

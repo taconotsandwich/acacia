@@ -66,6 +66,7 @@ pub enum FrameUpdateMode {
 }
 
 impl FrameUpdateMode {
+    #[doc(hidden)]
     pub fn from_u8(value: u8) -> Option<Self> {
         match value {
             0 => Some(Self::Continuous),
@@ -86,6 +87,7 @@ pub enum FrameRenderMode {
 }
 
 impl FrameRenderMode {
+    #[doc(hidden)]
     pub fn from_u8(value: u8) -> Option<Self> {
         match value {
             0 => Some(Self::Continuous),

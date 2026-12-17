@@ -37,11 +37,13 @@ pub enum NodeDimension {
 
 impl NodeDimension {
     /// The FFI/wire code for this dimension. Mirrors `repr(u8)`.
+    #[doc(hidden)]
     pub fn as_u8(self) -> u8 {
         self as u8
     }
 
     /// Parse a dimension from its FFI/wire code, or `None` if out of range.
+    #[doc(hidden)]
     pub fn from_u8(value: u8) -> Option<Self> {
         match value {
             0 => Some(NodeDimension::General),
@@ -53,6 +55,7 @@ impl NodeDimension {
 
     /// The lowercase serialized dimension key for this kind: `"general"`,
     /// `"2d"`, or `"3d"`. The inverse of [`NodeDimension::from_serialized_key`].
+    #[doc(hidden)]
     pub fn as_serialized_key(self) -> &'static str {
         match self {
             NodeDimension::General => "general",
@@ -64,6 +67,7 @@ impl NodeDimension {
     /// Parse a dimension from its serialized key (`"general"`/`"2d"`/`"3d"`,
     /// lowercase), or `None` for any other string. The inverse of
     /// [`NodeDimension::as_serialized_key`].
+    #[doc(hidden)]
     pub fn from_serialized_key(key: &str) -> Option<Self> {
         match key {
             "general" => Some(NodeDimension::General),

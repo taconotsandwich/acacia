@@ -56,11 +56,12 @@ pub struct BehaviorGraph {
 }
 
 impl BehaviorGraph {
+    #[doc(hidden)]
     pub fn source(&self) -> Option<&GraphSource> {
         self.source.as_ref()
     }
 
-    pub fn root_completion(&self) -> RootCompletion {
+    pub(crate) fn root_completion(&self) -> RootCompletion {
         self.root_completion
     }
 
@@ -68,18 +69,21 @@ impl BehaviorGraph {
         self.target_brain.as_deref()
     }
 
-    pub fn root_region(&self) -> RegionId {
+    pub(crate) fn root_region(&self) -> RegionId {
         self.root_region
     }
 
+    #[doc(hidden)]
     pub fn regions(&self) -> &[Region] {
         &self.regions
     }
 
+    #[doc(hidden)]
     pub fn region(&self, id: RegionId) -> &Region {
         &self.regions[id.value()]
     }
 
+    #[doc(hidden)]
     pub fn region_id(&self, name: &str) -> Option<RegionId> {
         self.regions
             .iter()
@@ -87,6 +91,7 @@ impl BehaviorGraph {
             .map(RegionId::from_index)
     }
 
+    #[doc(hidden)]
     pub fn required_leaves(&self) -> &[LeafRequirement] {
         &self.required_leaves
     }
@@ -248,7 +253,7 @@ impl BtNode {
         self.leaf
     }
 
-    pub fn region(&self) -> Option<RegionId> {
+    pub(crate) fn region(&self) -> Option<RegionId> {
         self.region
     }
 
