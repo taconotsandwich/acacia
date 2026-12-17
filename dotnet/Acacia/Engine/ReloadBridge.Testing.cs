@@ -3,7 +3,7 @@ using System.Runtime.InteropServices;
 
 namespace Acacia.Engine;
 
-public static partial class ReloadBridge
+internal static partial class ReloadBridge
 {
     // Uses the same cached UTF8 buffer ABI as the generated project's dispatcher.
     // The native caller supplies a production script world scope for start/poll.
