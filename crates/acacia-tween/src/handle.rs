@@ -292,6 +292,7 @@ pub struct TweenHandle {
 }
 
 impl TweenHandle {
+    #[doc(hidden)]
     pub fn new(id: TweenId) -> Self {
         Self { id }
     }
