@@ -147,6 +147,7 @@ pub struct Animator3D {
     )]
     pub parameters: AnimationParameters,
     #[node_component(skip, default = ParameterLayout::default())]
+    #[doc(hidden)]
     pub parameter_layout: ParameterLayout,
     #[node_component(skip, default = RootMotionMode::default())]
     pub root_motion_mode: RootMotionMode,
@@ -275,6 +276,7 @@ impl Animator3D {
 
     /// Synchronize state storage and parameters with the loaded graph, carrying
     /// equivalent node state across reloads of the same graph asset.
+    #[doc(hidden)]
     pub fn sync_to_graph(&mut self, graph: &Arc<AnimationGraph>) {
         if let Some(previous) = self.last_synced_graph.take()
             && !Arc::ptr_eq(&previous, graph)
@@ -293,6 +295,7 @@ impl Animator3D {
 
     /// Drop all runtime graph state so the next `sync_to_graph` starts from defaults
     /// instead of carrying state across.
+    #[doc(hidden)]
     pub fn reset_graph_state(&mut self) {
         self.lose_play_channels();
         self.graph_instance.state.clear();
@@ -332,11 +335,12 @@ impl Animator3D {
     // --- Internal access for systems ----------------------------------------
 
     /// Mutable access to the tag tracker for system-level updates.
-    pub fn tag_tracker_mut(&mut self) -> &mut ActiveTagTracker {
+    pub(crate) fn tag_tracker_mut(&mut self) -> &mut ActiveTagTracker {
         &mut self.tag_tracker
     }
 
     /// Read-only access to all active montage instances, keyed by slot name.
+    #[doc(hidden)]
     pub fn montage_instances(&self) -> &HashMap<String, MontageInstance> {
         &self.montage_instances
     }

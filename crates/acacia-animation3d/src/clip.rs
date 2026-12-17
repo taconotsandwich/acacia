@@ -251,13 +251,19 @@ fn repeat_transform_positive(transform: RootMotionTransform, count: u64) -> Root
 pub struct AnimationClip {
     magic: u32,
     version: u16,
+    #[doc(hidden)]
     pub skeleton_id: AssetId,
     pub duration: f32,
     pub sample_rate: f32,
+    #[doc(hidden)]
     pub tracks: ClipTrackStorage,
+    #[doc(hidden)]
     pub tags: Vec<AnimationTag>,
+    #[doc(hidden)]
     pub sync_markers: Vec<SyncMarker>,
+    #[doc(hidden)]
     pub root_motion: Option<RootMotionTrack>,
+    #[doc(hidden)]
     pub additive: AdditiveMode,
     pub loop_mode: LoopMode,
 }
@@ -286,6 +292,7 @@ impl AssetLoader for AnimationClipLoader {
 }
 
 impl AnimationClip {
+    #[doc(hidden)]
     pub fn root_motion_delta(&self, previous: f32, cursor: f32) -> crate::root_motion::RootMotionDelta {
         let Some(root) = &self.root_motion else {
             return crate::root_motion::RootMotionDelta::default();
@@ -329,6 +336,7 @@ impl AnimationClip {
     /// - **Once**: clamps to `[0, duration]`.
     /// - **Loop**: wraps with modulo (handles negative times).
     /// - **PingPong**: ping-pongs between `0` and `duration`.
+    #[doc(hidden)]
     pub fn wrap_time(&self, time: f32) -> f32 {
         self.loop_mode.wrap(time, self.duration)
     }
@@ -341,6 +349,7 @@ impl AnimationClip {
     /// and written to `output.transforms[bone_index]`. Bones without a
     /// corresponding track are left unchanged, allowing callers to pre-fill the
     /// buffer with a rest pose or a previous layer's output.
+    #[doc(hidden)]
     pub fn sample(&self, time: f32, skeleton: &Skeleton, output: &mut PoseBuffer) -> Result<(), ClipStreamError> {
         let t = self.wrap_time(time);
         self.tracks.resident()?.sample(t, skeleton, output);

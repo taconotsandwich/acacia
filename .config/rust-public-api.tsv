@@ -4,17 +4,12 @@
 acacia-animation2d	Acacia.Engine	enum	SpriteReplacement			script
 acacia-animation2d	Acacia.Engine	field	Animator2DFinishedEvent	clip		script
 acacia-animation2d	Acacia.Engine	field	Animator2DFinishedEvent	entity		script
-acacia-animation2d	Acacia.Engine	field	SpriteAnimationClip	direction		script
-acacia-animation2d	Acacia.Engine	field	SpriteAnimationClip	frame_offsets		script
-acacia-animation2d	Acacia.Engine	field	SpriteAnimationClip	frames		script
-acacia-animation2d	Acacia.Engine	field	SpriteAnimationClip	repeat_count		script
 acacia-animation2d	Acacia.Engine	method	Animator2D	animation	self	script
 acacia-animation2d	Acacia.Engine	method	Animator2D	clock	self	script
 acacia-animation2d	Acacia.Engine	method	Animator2D	current_frame	self|fallible	script
 acacia-animation2d	Acacia.Engine	method	Animator2D	current_playback	self	script
 acacia-animation2d	Acacia.Engine	method	Animator2D	current_sprite	self|fallible	script
 acacia-animation2d	Acacia.Engine	method	Animator2D	is_playing	self	script
-acacia-animation2d	Acacia.Engine	method	Animator2D	issue_playback	self	script
 acacia-animation2d	Acacia.Engine	method	Animator2D	just_finished	self	script
 acacia-animation2d	Acacia.Engine	method	Animator2D	new	assoc	script
 acacia-animation2d	Acacia.Engine	method	Animator2D	pause	self	script
@@ -22,7 +17,6 @@ acacia-animation2d	Acacia.Engine	method	Animator2D	play	self	script
 acacia-animation2d	Acacia.Engine	method	Animator2D	play_owned	self	script
 acacia-animation2d	Acacia.Engine	method	Animator2D	play_owned_as	self	script
 acacia-animation2d	Acacia.Engine	method	Animator2D	playback_status	self	script
-acacia-animation2d	Acacia.Engine	method	Animator2D	playbacks	self	script
 acacia-animation2d	Acacia.Engine	method	Animator2D	progress	self|fallible	script
 acacia-animation2d	Acacia.Engine	method	Animator2D	release_owner	self	script
 acacia-animation2d	Acacia.Engine	method	Animator2D	release_playback	self	script
@@ -32,21 +26,15 @@ acacia-animation2d	Acacia.Engine	method	Animator2D	set_clock	self	script
 acacia-animation2d	Acacia.Engine	method	Animator2D	set_speed	self	script
 acacia-animation2d	Acacia.Engine	method	Animator2D	speed	self	script
 acacia-animation2d	Acacia.Engine	method	Animator2D	stop_playback	self	script
-acacia-animation2d	Acacia.Engine	method	Animator2D	tick	self	script
 acacia-animation2d	Acacia.Engine	method	Animator2D	time	self	script
-acacia-animation2d	Acacia.Engine	method	SpriteAnimationClip	cycle_duration	self	script
-acacia-animation2d	Acacia.Engine	method	SpriteAnimationClip	frame_at	self	script
 acacia-animation2d	Acacia.Engine	method	SpriteAnimationClip	playback_duration	self|fallible	script
-acacia-animation2d	Acacia.Engine	method	SpriteAnimationClip	timing	self	script
-acacia-animation2d	Acacia.Engine	method	SpriteAnimationClip	traversal_duration	self	script
-acacia-animation2d	Acacia.Engine	method	SpriteReplacement	from_raw	assoc|fallible	script
 acacia-animation2d	Acacia.Engine	struct	Animator2D			script
 acacia-animation2d	Acacia.Engine	struct	Animator2DFinishedEvent		pub_fields=entity,clip	script
 acacia-animation2d	Acacia.Engine	struct	SpriteAnimationClip		pub_fields=frames,frame_offsets,repeat_count,direction	script
 acacia-animation2d	Acacia.Engine	variant	SpriteReplacement	Interrupt	unit	script
 acacia-animation2d	Acacia.Engine	variant	SpriteReplacement	Reject	unit	script
-acacia-animation3d	Acacia.Engine	data_enum	AnimationNodeDescriptor			script
 acacia-animation3d	Acacia.Engine	enum	AnimationLodMode			script
+acacia-animation3d	Acacia.Engine	enum	AnimationNodeDescriptor			script
 acacia-animation3d	Acacia.Engine	enum	AnimationUpdateMode			script
 acacia-animation3d	Acacia.Engine	enum	ChainIKSolver			script
 acacia-animation3d	Acacia.Engine	enum	RagdollPhase			script
@@ -57,28 +45,15 @@ acacia-animation3d	Acacia.Engine	field	AnimationBlendSpace1DEntry	clip		script
 acacia-animation3d	Acacia.Engine	field	AnimationBlendSpace1DEntry	position		script
 acacia-animation3d	Acacia.Engine	field	AnimationBlendSpace2DEntry	clip		script
 acacia-animation3d	Acacia.Engine	field	AnimationBlendSpace2DEntry	position		script
-acacia-animation3d	Acacia.Engine	field	AnimationClip	additive		script
 acacia-animation3d	Acacia.Engine	field	AnimationClip	duration		script
 acacia-animation3d	Acacia.Engine	field	AnimationClip	loop_mode		script
-acacia-animation3d	Acacia.Engine	field	AnimationClip	root_motion		script
 acacia-animation3d	Acacia.Engine	field	AnimationClip	sample_rate		script
-acacia-animation3d	Acacia.Engine	field	AnimationClip	skeleton_id		script
-acacia-animation3d	Acacia.Engine	field	AnimationClip	sync_markers		script
-acacia-animation3d	Acacia.Engine	field	AnimationClip	tags		script
-acacia-animation3d	Acacia.Engine	field	AnimationClip	tracks		script
-acacia-animation3d	Acacia.Engine	field	AnimationGraph	clip_references		script
-acacia-animation3d	Acacia.Engine	field	AnimationGraph	max_concurrent_poses		script
-acacia-animation3d	Acacia.Engine	field	AnimationGraph	nodes		script
-acacia-animation3d	Acacia.Engine	field	AnimationGraph	parameter_layout		script
 acacia-animation3d	Acacia.Engine	field	AnimationGraph	skeleton_id		script
-acacia-animation3d	Acacia.Engine	field	AnimationGraph	state_metadata		script
-acacia-animation3d	Acacia.Engine	field	AnimationGraph	state_size		script
 acacia-animation3d	Acacia.Engine	field	AnimationGraphDescriptor	nodes		script
 acacia-animation3d	Acacia.Engine	field	AnimationGraphDescriptor	output		script
 acacia-animation3d	Acacia.Engine	field	AnimationGraphDescriptor	parameters		script
 acacia-animation3d	Acacia.Engine	field	AnimationGraphDescriptor	skeleton_id		script
 acacia-animation3d	Acacia.Engine	field	AnimationGraphDescriptor	slots		script
-acacia-animation3d	Acacia.Engine	field	AnimationGraphDescriptor	source_nodes		script
 acacia-animation3d	Acacia.Engine	field	AnimationParameterDescriptor	default_value		script
 acacia-animation3d	Acacia.Engine	field	AnimationParameterDescriptor	id		script
 acacia-animation3d	Acacia.Engine	field	AnimationParameterDescriptor	kind		script
@@ -86,10 +61,7 @@ acacia-animation3d	Acacia.Engine	field	AnimationParameterDescriptor	name		script
 acacia-animation3d	Acacia.Engine	field	AnimationStateDescriptor	name		script
 acacia-animation3d	Acacia.Engine	field	AnimationStateDescriptor	pose		script
 acacia-animation3d	Acacia.Engine	field	AnimationStateDescriptor	tags		script
-acacia-animation3d	Acacia.Engine	field	AnimationTag	end_time		script
 acacia-animation3d	Acacia.Engine	field	AnimationTag	name		script
-acacia-animation3d	Acacia.Engine	field	AnimationTag	payload		script
-acacia-animation3d	Acacia.Engine	field	AnimationTag	start_time		script
 acacia-animation3d	Acacia.Engine	field	AnimationTagEvent	entity		script
 acacia-animation3d	Acacia.Engine	field	AnimationTagEvent	event_type		script
 acacia-animation3d	Acacia.Engine	field	AnimationTagEvent	payload		script
@@ -98,64 +70,16 @@ acacia-animation3d	Acacia.Engine	field	Animator3D	clock		script
 acacia-animation3d	Acacia.Engine	field	Animator3D	graph_instance		script
 acacia-animation3d	Acacia.Engine	field	Animator3D	lod_level		script
 acacia-animation3d	Acacia.Engine	field	Animator3D	lod_mode		script
-acacia-animation3d	Acacia.Engine	field	Animator3D	parameter_layout		script
 acacia-animation3d	Acacia.Engine	field	Animator3D	parameters		script
 acacia-animation3d	Acacia.Engine	field	Animator3D	root_motion_mode		script
 acacia-animation3d	Acacia.Engine	field	Animator3D	speed		script
 acacia-animation3d	Acacia.Engine	field	Animator3D	update_mode		script
 acacia-animation3d	Acacia.Engine	field	BoneMask	weights		script
-acacia-animation3d	Acacia.Engine	field	MirrorMapping	bone_pairs		script
-acacia-animation3d	Acacia.Engine	field	MirrorMapping	center_bones		script
-acacia-animation3d	Acacia.Engine	field	MirrorMapping	mirror_axis		script
-acacia-animation3d	Acacia.Engine	field	Montage	blend_in		script
-acacia-animation3d	Acacia.Engine	field	Montage	blend_out		script
-acacia-animation3d	Acacia.Engine	field	Montage	blend_out_trigger		script
 acacia-animation3d	Acacia.Engine	field	Montage	duration		script
-acacia-animation3d	Acacia.Engine	field	Montage	interruption		script
-acacia-animation3d	Acacia.Engine	field	Montage	root_motion		script
-acacia-animation3d	Acacia.Engine	field	Montage	sections		script
-acacia-animation3d	Acacia.Engine	field	Montage	slot		script
-acacia-animation3d	Acacia.Engine	field	MontageSection	clip		script
-acacia-animation3d	Acacia.Engine	field	MontageSection	clip_end		script
-acacia-animation3d	Acacia.Engine	field	MontageSection	clip_start		script
 acacia-animation3d	Acacia.Engine	field	MontageSection	name		script
-acacia-animation3d	Acacia.Engine	field	MontageSection	next_section		script
-acacia-animation3d	Acacia.Engine	field	MontageSection	speed		script
-acacia-animation3d	Acacia.Engine	field	MontageSection	tags		script
-acacia-animation3d	Acacia.Engine	field	MorphTargetData	targets		script
-acacia-animation3d	Acacia.Engine	field	MorphTargetData	vertex_count		script
-acacia-animation3d	Acacia.Engine	field	MotionDatabase	clip_indices		script
-acacia-animation3d	Acacia.Engine	field	MotionDatabase	clip_times		script
-acacia-animation3d	Acacia.Engine	field	MotionDatabase	clips		script
-acacia-animation3d	Acacia.Engine	field	MotionDatabase	features		script
-acacia-animation3d	Acacia.Engine	field	MotionDatabase	frame_count		script
-acacia-animation3d	Acacia.Engine	field	MotionDatabase	sample_rate		script
-acacia-animation3d	Acacia.Engine	field	MotionDatabase	schema		script
-acacia-animation3d	Acacia.Engine	field	MotionDatabase	tag_names		script
-acacia-animation3d	Acacia.Engine	field	MotionDatabase	tags		script
-acacia-animation3d	Acacia.Engine	field	ParameterLayout	bool_defaults		script
-acacia-animation3d	Acacia.Engine	field	ParameterLayout	bool_names		script
-acacia-animation3d	Acacia.Engine	field	ParameterLayout	float_defaults		script
-acacia-animation3d	Acacia.Engine	field	ParameterLayout	float_names		script
-acacia-animation3d	Acacia.Engine	field	ParameterLayout	int_defaults		script
-acacia-animation3d	Acacia.Engine	field	ParameterLayout	int_names		script
-acacia-animation3d	Acacia.Engine	field	ParameterLayout	trigger_names		script
-acacia-animation3d	Acacia.Engine	field	ParameterLayout	vec3_defaults		script
-acacia-animation3d	Acacia.Engine	field	ParameterLayout	vec3_names		script
 acacia-animation3d	Acacia.Engine	field	Skeleton	bone_count		script
-acacia-animation3d	Acacia.Engine	field	Skeleton	bone_lods		script
 acacia-animation3d	Acacia.Engine	field	Skeleton	bone_names		script
-acacia-animation3d	Acacia.Engine	field	Skeleton	inverse_bind_matrices		script
-acacia-animation3d	Acacia.Engine	field	Skeleton	parent_indices		script
-acacia-animation3d	Acacia.Engine	field	Skeleton	rest_pose		script
-acacia-animation3d	Acacia.Engine	field	Skin	bind_correction		script
-acacia-animation3d	Acacia.Engine	field	Skin	influences		script
-acacia-animation3d	Acacia.Engine	field	Skin	skeleton_id		script
 acacia-animation3d	Acacia.Engine	method	AnimationClip	new	assoc	script
-acacia-animation3d	Acacia.Engine	method	AnimationClip	root_motion_delta	self	script
-acacia-animation3d	Acacia.Engine	method	AnimationClip	sample	self|fallible	script
-acacia-animation3d	Acacia.Engine	method	AnimationClip	wrap_time	self	script
-acacia-animation3d	Acacia.Engine	method	AnimationGraph	revision	self|fallible	script
 acacia-animation3d	Acacia.Engine	method	AnimationNodeDescriptor	id	self	script
 acacia-animation3d	Acacia.Engine	method	AnimationParameterDescriptor	bool	assoc	script
 acacia-animation3d	Acacia.Engine	method	AnimationParameterDescriptor	float	assoc	script
@@ -163,28 +87,20 @@ acacia-animation3d	Acacia.Engine	method	AnimationParameterDescriptor	int	assoc	s
 acacia-animation3d	Acacia.Engine	method	AnimationParameterDescriptor	trigger	assoc	script
 acacia-animation3d	Acacia.Engine	method	AnimationParameterDescriptor	vec3	assoc	script
 acacia-animation3d	Acacia.Engine	method	Animator3D	active_montage_id	self|fallible	script
-acacia-animation3d	Acacia.Engine	method	Animator3D	capture_state	self|fallible	script
 acacia-animation3d	Acacia.Engine	method	Animator3D	from_graph_handle	assoc	script
 acacia-animation3d	Acacia.Engine	method	Animator3D	is_graph_pending	self	script
 acacia-animation3d	Acacia.Engine	method	Animator3D	is_montage_active	self	script
 acacia-animation3d	Acacia.Engine	method	Animator3D	is_tag_active	self	script
-acacia-animation3d	Acacia.Engine	method	Animator3D	issue_playback	self	script
 acacia-animation3d	Acacia.Engine	method	Animator3D	jump_to_montage_section	self|fallible	script
-acacia-animation3d	Acacia.Engine	method	Animator3D	montage_instances	self	script
 acacia-animation3d	Acacia.Engine	method	Animator3D	montage_set_next_section	self|fallible	script
 acacia-animation3d	Acacia.Engine	method	Animator3D	new	assoc	script
-acacia-animation3d	Acacia.Engine	method	Animator3D	outgoing_montages	self	script
 acacia-animation3d	Acacia.Engine	method	Animator3D	play_montage	self	script
 acacia-animation3d	Acacia.Engine	method	Animator3D	play_montage_as	self	script
 acacia-animation3d	Acacia.Engine	method	Animator3D	play_state	self	script
 acacia-animation3d	Acacia.Engine	method	Animator3D	play_state_as	self	script
 acacia-animation3d	Acacia.Engine	method	Animator3D	playback_status	self	script
-acacia-animation3d	Acacia.Engine	method	Animator3D	playbacks	self	script
-acacia-animation3d	Acacia.Engine	method	Animator3D	reject_playback	self	script
 acacia-animation3d	Acacia.Engine	method	Animator3D	release_owner	self	script
 acacia-animation3d	Acacia.Engine	method	Animator3D	release_playback	self	script
-acacia-animation3d	Acacia.Engine	method	Animator3D	reset_graph_state	self	script
-acacia-animation3d	Acacia.Engine	method	Animator3D	restore_state	self|fallible	script
 acacia-animation3d	Acacia.Engine	method	Animator3D	seek_state	self	script
 acacia-animation3d	Acacia.Engine	method	Animator3D	set_bool	self	script
 acacia-animation3d	Acacia.Engine	method	Animator3D	set_float	self	script
@@ -193,39 +109,11 @@ acacia-animation3d	Acacia.Engine	method	Animator3D	set_int	self	script
 acacia-animation3d	Acacia.Engine	method	Animator3D	set_owned_parameter	self	script
 acacia-animation3d	Acacia.Engine	method	Animator3D	set_trigger	self	script
 acacia-animation3d	Acacia.Engine	method	Animator3D	stop_playback	self	script
-acacia-animation3d	Acacia.Engine	method	Animator3D	sync_to_graph	self	script
-acacia-animation3d	Acacia.Engine	method	Animator3D	tag_tracker_mut	self	script
 acacia-animation3d	Acacia.Engine	method	Animator3D	then_state	self	script
 acacia-animation3d	Acacia.Engine	method	Animator3D	then_state_as	self	script
 acacia-animation3d	Acacia.Engine	method	BoneMask	new	assoc	script
 acacia-animation3d	Acacia.Engine	method	BoneMask	new_empty	assoc	script
-acacia-animation3d	Acacia.Engine	method	MorphTargetData	binding_signature	self	script
-acacia-animation3d	Acacia.Engine	method	MotionDatabase	frame	self|fallible	script
-acacia-animation3d	Acacia.Engine	method	MotionDatabase	new	assoc	script
-acacia-animation3d	Acacia.Engine	method	MotionDatabase	tag_bit	self|fallible	script
-acacia-animation3d	Acacia.Engine	method	ParameterLayout	bool_count	self	script
-acacia-animation3d	Acacia.Engine	method	ParameterLayout	bool_index	self|fallible	script
-acacia-animation3d	Acacia.Engine	method	ParameterLayout	float_count	self	script
-acacia-animation3d	Acacia.Engine	method	ParameterLayout	float_index	self|fallible	script
-acacia-animation3d	Acacia.Engine	method	ParameterLayout	int_count	self	script
-acacia-animation3d	Acacia.Engine	method	ParameterLayout	int_index	self|fallible	script
-acacia-animation3d	Acacia.Engine	method	ParameterLayout	kind_of	self|fallible	script
-acacia-animation3d	Acacia.Engine	method	ParameterLayout	trigger_count	self	script
-acacia-animation3d	Acacia.Engine	method	ParameterLayout	trigger_index	self|fallible	script
-acacia-animation3d	Acacia.Engine	method	ParameterLayout	vec3_count	self	script
-acacia-animation3d	Acacia.Engine	method	ParameterLayout	vec3_index	self|fallible	script
-acacia-animation3d	Acacia.Engine	method	RetargetMap	bind	assoc|fallible	script
-acacia-animation3d	Acacia.Engine	method	RetargetMap	bindings	self	script
-acacia-animation3d	Acacia.Engine	method	RetargetMap	source_skeleton	self	script
-acacia-animation3d	Acacia.Engine	method	RetargetMap	target_skeleton	self	script
-acacia-animation3d	Acacia.Engine	method	RetargetMap	transfer_root_motion	self|fallible	script
-acacia-animation3d	Acacia.Engine	method	RetargetMap	transfers_root_motion	self	script
-acacia-animation3d	Acacia.Engine	method	RetargetMap	validate_skeletons	self|fallible	script
 acacia-animation3d	Acacia.Engine	method	Skeleton	bone_index	self|fallible	script
-acacia-animation3d	Acacia.Engine	method	Skeleton	new	assoc	script
-acacia-animation3d	Acacia.Engine	method	Skeleton	validate	self|fallible	script
-acacia-animation3d	Acacia.Engine	method	Skeleton	validate_parent_ordering	self	script
-acacia-animation3d	Acacia.Engine	method	SlotReplacement	from_raw	assoc|fallible	script
 acacia-animation3d	Acacia.Engine	struct	AnimationBlendSpace1DEntry		pub_fields=position,clip	script
 acacia-animation3d	Acacia.Engine	struct	AnimationBlendSpace2DEntry		pub_fields=position,clip	script
 acacia-animation3d	Acacia.Engine	struct	AnimationClip			script
@@ -240,35 +128,17 @@ acacia-animation3d	Acacia.Engine	struct	AnimationTag		pub_fields=name,start_time
 acacia-animation3d	Acacia.Engine	struct	AnimationTagEvent		pub_fields=entity,tag_name,event_type,payload	script
 acacia-animation3d	Acacia.Engine	struct	Animator3D			script
 acacia-animation3d	Acacia.Engine	struct	BoneMask		pub_fields=weights	script
-acacia-animation3d	Acacia.Engine	struct	MirrorMapping		pub_fields=bone_pairs,center_bones,mirror_axis	script
+acacia-animation3d	Acacia.Engine	struct	MirrorMapping			script
 acacia-animation3d	Acacia.Engine	struct	Montage		pub_fields=slot,sections,duration,blend_in,blend_out,blend_out_trigger,root_motion,interruption	script
 acacia-animation3d	Acacia.Engine	struct	MontageSection		pub_fields=name,clip,clip_start,clip_end,next_section,speed,tags	script
 acacia-animation3d	Acacia.Engine	struct	MorphTargetData		pub_fields=vertex_count,targets	script
 acacia-animation3d	Acacia.Engine	struct	MotionDatabase			script
-acacia-animation3d	Acacia.Engine	struct	ParameterLayout		pub_fields=float_names,bool_names,int_names,trigger_names,vec3_names,float_defaults,bool_defaults,int_defaults,vec3_defaults	script
+acacia-animation3d	Acacia.Engine	struct	ParameterLayout			script
 acacia-animation3d	Acacia.Engine	struct	RetargetMap			script
 acacia-animation3d	Acacia.Engine	struct	Skeleton		pub_fields=bone_names,parent_indices,rest_pose,inverse_bind_matrices,bone_count,bone_lods	script
 acacia-animation3d	Acacia.Engine	struct	Skin		pub_fields=skeleton_id,influences,bind_correction	script
 acacia-animation3d	Acacia.Engine	variant	AnimationLodMode	Manual	unit	script
 acacia-animation3d	Acacia.Engine	variant	AnimationLodMode	View	unit	script
-acacia-animation3d	Acacia.Engine	variant	AnimationNodeDescriptor	AdditiveBlend	data	script
-acacia-animation3d	Acacia.Engine	variant	AnimationNodeDescriptor	Blend	data	script
-acacia-animation3d	Acacia.Engine	variant	AnimationNodeDescriptor	BlendSpace1D	data	script
-acacia-animation3d	Acacia.Engine	variant	AnimationNodeDescriptor	BlendSpace2D	data	script
-acacia-animation3d	Acacia.Engine	variant	AnimationNodeDescriptor	Clip	data	script
-acacia-animation3d	Acacia.Engine	variant	AnimationNodeDescriptor	FootPlacement	data	script
-acacia-animation3d	Acacia.Engine	variant	AnimationNodeDescriptor	FullBodyIK	data	script
-acacia-animation3d	Acacia.Engine	variant	AnimationNodeDescriptor	IKChain	data	script
-acacia-animation3d	Acacia.Engine	variant	AnimationNodeDescriptor	IKTwoBone	data	script
-acacia-animation3d	Acacia.Engine	variant	AnimationNodeDescriptor	Inertialize	data	script
-acacia-animation3d	Acacia.Engine	variant	AnimationNodeDescriptor	LayerBlend	data	script
-acacia-animation3d	Acacia.Engine	variant	AnimationNodeDescriptor	LookAt	data	script
-acacia-animation3d	Acacia.Engine	variant	AnimationNodeDescriptor	Mirror	data	script
-acacia-animation3d	Acacia.Engine	variant	AnimationNodeDescriptor	MontageSlot	data	script
-acacia-animation3d	Acacia.Engine	variant	AnimationNodeDescriptor	MotionMatch	data	script
-acacia-animation3d	Acacia.Engine	variant	AnimationNodeDescriptor	PlaybackChannel	data	script
-acacia-animation3d	Acacia.Engine	variant	AnimationNodeDescriptor	RestPose	data	script
-acacia-animation3d	Acacia.Engine	variant	AnimationNodeDescriptor	Select	data	script
 acacia-animation3d	Acacia.Engine	variant	AnimationUpdateMode	Fixed	unit	script
 acacia-animation3d	Acacia.Engine	variant	AnimationUpdateMode	Frame	unit	script
 acacia-animation3d	Acacia.Engine	variant	ChainIKSolver	Ccd	unit	script
@@ -286,65 +156,6 @@ acacia-animation3d	Acacia.Engine	variant	SlotReplacement	Cut	unit	script
 acacia-animation3d	Acacia.Engine	variant	SlotReplacement	Reject	unit	script
 acacia-animation3d	Acacia.Engine	variant	TagEventType	Enter	unit	script
 acacia-animation3d	Acacia.Engine	variant	TagEventType	Exit	unit	script
-acacia-animation3d	Acacia.Engine	variant_field	AnimationNodeDescriptor::AdditiveBlend	additive		script
-acacia-animation3d	Acacia.Engine	variant_field	AnimationNodeDescriptor::AdditiveBlend	alpha_parameter		script
-acacia-animation3d	Acacia.Engine	variant_field	AnimationNodeDescriptor::AdditiveBlend	base		script
-acacia-animation3d	Acacia.Engine	variant_field	AnimationNodeDescriptor::AdditiveBlend	id		script
-acacia-animation3d	Acacia.Engine	variant_field	AnimationNodeDescriptor::Blend	a		script
-acacia-animation3d	Acacia.Engine	variant_field	AnimationNodeDescriptor::Blend	alpha_parameter		script
-acacia-animation3d	Acacia.Engine	variant_field	AnimationNodeDescriptor::Blend	b		script
-acacia-animation3d	Acacia.Engine	variant_field	AnimationNodeDescriptor::Blend	id		script
-acacia-animation3d	Acacia.Engine	variant_field	AnimationNodeDescriptor::BlendSpace1D	entries		script
-acacia-animation3d	Acacia.Engine	variant_field	AnimationNodeDescriptor::BlendSpace1D	id		script
-acacia-animation3d	Acacia.Engine	variant_field	AnimationNodeDescriptor::BlendSpace1D	parameter		script
-acacia-animation3d	Acacia.Engine	variant_field	AnimationNodeDescriptor::BlendSpace2D	entries		script
-acacia-animation3d	Acacia.Engine	variant_field	AnimationNodeDescriptor::BlendSpace2D	id		script
-acacia-animation3d	Acacia.Engine	variant_field	AnimationNodeDescriptor::BlendSpace2D	x_parameter		script
-acacia-animation3d	Acacia.Engine	variant_field	AnimationNodeDescriptor::BlendSpace2D	y_parameter		script
-acacia-animation3d	Acacia.Engine	variant_field	AnimationNodeDescriptor::Clip	clip		script
-acacia-animation3d	Acacia.Engine	variant_field	AnimationNodeDescriptor::Clip	id		script
-acacia-animation3d	Acacia.Engine	variant_field	AnimationNodeDescriptor::Clip	speed_parameter		script
-acacia-animation3d	Acacia.Engine	variant_field	AnimationNodeDescriptor::FootPlacement	config		script
-acacia-animation3d	Acacia.Engine	variant_field	AnimationNodeDescriptor::FootPlacement	id		script
-acacia-animation3d	Acacia.Engine	variant_field	AnimationNodeDescriptor::FootPlacement	input		script
-acacia-animation3d	Acacia.Engine	variant_field	AnimationNodeDescriptor::FullBodyIK	bone_settings		script
-acacia-animation3d	Acacia.Engine	variant_field	AnimationNodeDescriptor::FullBodyIK	effectors		script
-acacia-animation3d	Acacia.Engine	variant_field	AnimationNodeDescriptor::FullBodyIK	id		script
-acacia-animation3d	Acacia.Engine	variant_field	AnimationNodeDescriptor::FullBodyIK	input		script
-acacia-animation3d	Acacia.Engine	variant_field	AnimationNodeDescriptor::FullBodyIK	solver		script
-acacia-animation3d	Acacia.Engine	variant_field	AnimationNodeDescriptor::IKChain	config		script
-acacia-animation3d	Acacia.Engine	variant_field	AnimationNodeDescriptor::IKChain	id		script
-acacia-animation3d	Acacia.Engine	variant_field	AnimationNodeDescriptor::IKChain	input		script
-acacia-animation3d	Acacia.Engine	variant_field	AnimationNodeDescriptor::IKTwoBone	config		script
-acacia-animation3d	Acacia.Engine	variant_field	AnimationNodeDescriptor::IKTwoBone	id		script
-acacia-animation3d	Acacia.Engine	variant_field	AnimationNodeDescriptor::IKTwoBone	input		script
-acacia-animation3d	Acacia.Engine	variant_field	AnimationNodeDescriptor::Inertialize	duration		script
-acacia-animation3d	Acacia.Engine	variant_field	AnimationNodeDescriptor::Inertialize	id		script
-acacia-animation3d	Acacia.Engine	variant_field	AnimationNodeDescriptor::Inertialize	input		script
-acacia-animation3d	Acacia.Engine	variant_field	AnimationNodeDescriptor::LayerBlend	alpha_parameter		script
-acacia-animation3d	Acacia.Engine	variant_field	AnimationNodeDescriptor::LayerBlend	base		script
-acacia-animation3d	Acacia.Engine	variant_field	AnimationNodeDescriptor::LayerBlend	id		script
-acacia-animation3d	Acacia.Engine	variant_field	AnimationNodeDescriptor::LayerBlend	mask		script
-acacia-animation3d	Acacia.Engine	variant_field	AnimationNodeDescriptor::LayerBlend	overlay		script
-acacia-animation3d	Acacia.Engine	variant_field	AnimationNodeDescriptor::LookAt	config		script
-acacia-animation3d	Acacia.Engine	variant_field	AnimationNodeDescriptor::LookAt	id		script
-acacia-animation3d	Acacia.Engine	variant_field	AnimationNodeDescriptor::LookAt	input		script
-acacia-animation3d	Acacia.Engine	variant_field	AnimationNodeDescriptor::Mirror	id		script
-acacia-animation3d	Acacia.Engine	variant_field	AnimationNodeDescriptor::Mirror	input		script
-acacia-animation3d	Acacia.Engine	variant_field	AnimationNodeDescriptor::Mirror	mirror_map_id		script
-acacia-animation3d	Acacia.Engine	variant_field	AnimationNodeDescriptor::MontageSlot	id		script
-acacia-animation3d	Acacia.Engine	variant_field	AnimationNodeDescriptor::MontageSlot	mask		script
-acacia-animation3d	Acacia.Engine	variant_field	AnimationNodeDescriptor::MontageSlot	slot		script
-acacia-animation3d	Acacia.Engine	variant_field	AnimationNodeDescriptor::MontageSlot	source		script
-acacia-animation3d	Acacia.Engine	variant_field	AnimationNodeDescriptor::MotionMatch	config		script
-acacia-animation3d	Acacia.Engine	variant_field	AnimationNodeDescriptor::MotionMatch	database_id		script
-acacia-animation3d	Acacia.Engine	variant_field	AnimationNodeDescriptor::MotionMatch	id		script
-acacia-animation3d	Acacia.Engine	variant_field	AnimationNodeDescriptor::PlaybackChannel	id		script
-acacia-animation3d	Acacia.Engine	variant_field	AnimationNodeDescriptor::PlaybackChannel	states		script
-acacia-animation3d	Acacia.Engine	variant_field	AnimationNodeDescriptor::RestPose	id		script
-acacia-animation3d	Acacia.Engine	variant_field	AnimationNodeDescriptor::Select	branches		script
-acacia-animation3d	Acacia.Engine	variant_field	AnimationNodeDescriptor::Select	condition_parameter		script
-acacia-animation3d	Acacia.Engine	variant_field	AnimationNodeDescriptor::Select	id		script
 acacia-app	Acacia.Engine	enum	ColorSpace			script
 acacia-app	Acacia.Engine	enum	FrameRenderMode			script
 acacia-app	Acacia.Engine	enum	FrameUpdateMode			script

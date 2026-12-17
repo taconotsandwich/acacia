@@ -106,6 +106,7 @@ pub struct AnimationGraphDescriptor {
     pub output: AnimationNodeId,
     /// The authored node behind each descriptor node, for tools that show a
     /// running graph on its source. Empty when there is no source document.
+    #[doc(hidden)]
     pub source_nodes: Vec<AnimationNodeSource>,
 }
 
@@ -117,37 +118,42 @@ pub struct AnimationNodeSource {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum AnimationNodeDescriptor {
+    #[doc(hidden)]
     Clip {
         id: AnimationNodeId,
         clip: AnimationClipSource,
         speed_parameter: Option<AnimationParameterId>,
     },
-    RestPose {
-        id: AnimationNodeId,
-    },
+    #[doc(hidden)]
+    RestPose { id: AnimationNodeId },
+    #[doc(hidden)]
     Blend {
         id: AnimationNodeId,
         a: AnimationNodeId,
         b: AnimationNodeId,
         alpha_parameter: AnimationParameterId,
     },
+    #[doc(hidden)]
     BlendSpace1D {
         id: AnimationNodeId,
         parameter: AnimationParameterId,
         entries: Vec<AnimationBlendSpace1DEntry>,
     },
+    #[doc(hidden)]
     BlendSpace2D {
         id: AnimationNodeId,
         x_parameter: AnimationParameterId,
         y_parameter: AnimationParameterId,
         entries: Vec<AnimationBlendSpace2DEntry>,
     },
+    #[doc(hidden)]
     AdditiveBlend {
         id: AnimationNodeId,
         base: AnimationNodeId,
         additive: AnimationNodeId,
         alpha_parameter: AnimationParameterId,
     },
+    #[doc(hidden)]
     LayerBlend {
         id: AnimationNodeId,
         base: AnimationNodeId,
@@ -155,45 +161,54 @@ pub enum AnimationNodeDescriptor {
         mask: Option<BoneMask>,
         alpha_parameter: AnimationParameterId,
     },
+    #[doc(hidden)]
     PlaybackChannel {
         id: AnimationNodeId,
         states: Vec<AnimationStateDescriptor>,
     },
+    #[doc(hidden)]
     Select {
         id: AnimationNodeId,
         condition_parameter: AnimationParameterId,
         branches: Vec<AnimationNodeId>,
     },
+    #[doc(hidden)]
     Mirror {
         id: AnimationNodeId,
         input: AnimationNodeId,
         mirror_map_id: AssetId,
     },
+    #[doc(hidden)]
     Inertialize {
         id: AnimationNodeId,
         input: AnimationNodeId,
         duration: f32,
     },
+    #[doc(hidden)]
     IKTwoBone {
         id: AnimationNodeId,
         input: AnimationNodeId,
         config: AnimationIKTwoBoneNodeDescriptor,
     },
+    #[doc(hidden)]
     IKChain {
         id: AnimationNodeId,
         input: AnimationNodeId,
         config: AnimationIKChainNodeDescriptor,
     },
+    #[doc(hidden)]
     LookAt {
         id: AnimationNodeId,
         input: AnimationNodeId,
         config: AnimationLookAtNodeDescriptor,
     },
+    #[doc(hidden)]
     FootPlacement {
         id: AnimationNodeId,
         input: AnimationNodeId,
         config: AnimationFootPlacementSettings,
     },
+    #[doc(hidden)]
     FullBodyIK {
         id: AnimationNodeId,
         input: AnimationNodeId,
@@ -201,11 +216,13 @@ pub enum AnimationNodeDescriptor {
         bone_settings: Vec<AnimationFullBodyIKBoneSetting>,
         solver: AnimationFullBodyIKSolverSettings,
     },
+    #[doc(hidden)]
     MotionMatch {
         id: AnimationNodeId,
         database_id: AssetId,
         config: AnimationMotionMatchNodeDescriptor,
     },
+    #[doc(hidden)]
     MontageSlot {
         id: AnimationNodeId,
         slot: AnimationSlotId,

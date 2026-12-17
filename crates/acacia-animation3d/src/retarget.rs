@@ -218,15 +218,19 @@ impl Asset for RetargetMap {
 impl Resource for RetargetMap {}
 
 impl RetargetMap {
+    #[doc(hidden)]
     pub fn source_skeleton(&self) -> AssetId {
         self.source_skeleton
     }
+    #[doc(hidden)]
     pub fn target_skeleton(&self) -> AssetId {
         self.target_skeleton
     }
+    #[doc(hidden)]
     pub fn bindings(&self) -> &[RetargetBone] {
         &self.bones
     }
+    #[doc(hidden)]
     pub fn transfers_root_motion(&self) -> bool {
         self.root_motion.is_some()
     }
@@ -243,6 +247,7 @@ impl RetargetMap {
             && self.target_signature == validation::skeleton_signature(target)
     }
 
+    #[doc(hidden)]
     pub fn validate_skeletons(&self, source: &Skeleton, target: &Skeleton) -> Result<(), RetargetError> {
         self.validate()?;
         for (side, skeleton, expected, count) in [

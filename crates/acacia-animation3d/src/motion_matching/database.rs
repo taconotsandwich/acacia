@@ -15,15 +15,22 @@ const FORMAT_VERSION: u32 = 0;
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct MotionDatabase {
     format_version: u32,
+    #[doc(hidden)]
     pub schema: MotionFeatureSchema,
+    #[doc(hidden)]
     pub clips: Vec<AnimationClipSource>,
     /// Normalized frame features, `frame_count * schema.dimension()` values, frame after frame.
+    #[doc(hidden)]
     pub features: Vec<f32>,
-    pub clip_indices: Vec<u16>,
+    pub(crate) clip_indices: Vec<u16>,
+    #[doc(hidden)]
     pub clip_times: Vec<f32>,
+    #[doc(hidden)]
     pub tags: Vec<TagMask>,
-    pub tag_names: Vec<String>,
+    pub(crate) tag_names: Vec<String>,
+    #[doc(hidden)]
     pub sample_rate: f32,
+    #[doc(hidden)]
     pub frame_count: u32,
 }
 
@@ -58,6 +65,7 @@ impl AssetLoader for MotionDatabaseLoader {
 }
 
 impl MotionDatabase {
+    #[doc(hidden)]
     pub fn new(schema: MotionFeatureSchema, sample_rate: f32) -> Self {
         Self {
             format_version: FORMAT_VERSION,
@@ -74,6 +82,7 @@ impl MotionDatabase {
     }
 
     /// The encoded features of one frame.
+    #[doc(hidden)]
     pub fn frame(&self, index: usize) -> Option<&[f32]> {
         let dimension = self.schema.dimension();
         let start = index.checked_mul(dimension)?;
@@ -81,7 +90,7 @@ impl MotionDatabase {
     }
 
     /// Get the tag mask bit for a named tag. Returns None if not found.
-    pub fn tag_bit(&self, name: &str) -> Option<u32> {
+    pub(crate) fn tag_bit(&self, name: &str) -> Option<u32> {
         self.tag_names.iter().position(|n| n == name).map(|i| i as u32)
     }
 

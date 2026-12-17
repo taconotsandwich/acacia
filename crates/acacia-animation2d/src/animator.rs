@@ -40,6 +40,7 @@ pub enum SpriteReplacement {
 }
 
 impl SpriteReplacement {
+    #[doc(hidden)]
     pub const fn from_raw(raw: u8) -> Option<Self> {
         match raw {
             0 => Some(Self::Interrupt),
@@ -142,6 +143,7 @@ impl Animator2D {
     }
 
     /// Reserve a playback's identity for a request that is applied later.
+    #[doc(hidden)]
     pub fn issue_playback(&self) -> PlaybackHandle {
         self.playbacks.issue()
     }
@@ -178,6 +180,7 @@ impl Animator2D {
     }
 
     /// Every playback this animator remembers.
+    #[doc(hidden)]
     pub fn playbacks(&self) -> &PlaybackTable {
         &self.playbacks
     }
@@ -296,6 +299,7 @@ impl Animator2D {
 
     /// Advance by `dt` seconds of playback, as the tick system does each frame.
     /// A clip still loading holds; a failed or missing one loses the playback.
+    #[doc(hidden)]
     pub fn tick(&mut self, dt: f32) {
         let _ = self.tick_step(dt);
     }

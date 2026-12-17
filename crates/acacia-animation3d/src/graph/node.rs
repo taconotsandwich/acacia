@@ -151,11 +151,17 @@ pub enum GraphNode {
 pub struct AnimationGraph {
     /// The skeleton this graph was authored against, or [`AssetId::NIL`] if none is declared.
     pub skeleton_id: AssetId,
+    #[doc(hidden)]
     pub nodes: Vec<GraphNode>,
+    #[doc(hidden)]
     pub parameter_layout: ParameterLayout,
+    #[doc(hidden)]
     pub clip_references: Vec<AssetId>,
+    #[doc(hidden)]
     pub max_concurrent_poses: u8,
+    #[doc(hidden)]
     pub state_size: u32,
+    #[doc(hidden)]
     pub state_metadata: Vec<StateDebugInfo>,
 }
 
@@ -226,9 +232,9 @@ pub struct BlendEntry2D {
 /// Describes how bone indices map to their mirrored counterparts.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct MirrorMapping {
-    pub bone_pairs: Vec<(u16, u16)>,
-    pub center_bones: Vec<u16>,
-    pub mirror_axis: MirrorAxis,
+    pub(crate) bone_pairs: Vec<(u16, u16)>,
+    pub(crate) center_bones: Vec<u16>,
+    pub(crate) mirror_axis: MirrorAxis,
 }
 
 impl acacia_core::Resource for MirrorMapping {}
