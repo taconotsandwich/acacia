@@ -276,7 +276,11 @@ namespace Acacia.Analyzers
                         helper.Name,
                         csType.Name
                     );
-                    continue;
+                    // The interface also pairs with a Rust trait of the same name, when there is one.
+                    if (FindRustTwinType(csType, assetBaseType, exceptionBaseType, catalog) == null)
+                    {
+                        continue;
+                    }
                 }
 
                 // C# <X>Attribute <-> Rust helper attribute `x`.

@@ -436,4 +436,21 @@ public sealed class TwinMappingRuleTests
 
         Assert.Contains(diags, d => d.Id == "ACAAPI007" && d.GetMessage().Contains("TweenException"));
     }
+
+    [Fact]
+    public async Task TraitPairsWithItsInterfaceAndTheDeriveHelperAtOnce()
+    {
+        ImmutableArray<Diagnostic> diags = await RunAsync(
+            Tsv(
+                "acacia-net\tAcacia.Engine\ttrait\tNetSerializable\t\t\tscript",
+                "acacia-net-derive\tAcacia.Engine\tattribute\t\tnet_serializable\tderive_helper\tscript"
+            ),
+            """
+            namespace Acacia.Engine;
+            public interface INetSerializable { }
+            """
+        );
+
+        Assert.Empty(diags);
+    }
 }
