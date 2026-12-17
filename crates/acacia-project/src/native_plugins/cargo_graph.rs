@@ -3,7 +3,7 @@ use std::{ffi::OsString, process::Command};
 use camino::{Utf8Path, Utf8PathBuf};
 use cargo_metadata::Metadata;
 
-use super::{NativePluginError, ResolvedNativePlugin};
+use super::{DeclaredNativePlugin, NativePluginError};
 
 /// What `cargo metadata` and `cargo tree` say about a plugin crate.
 #[derive(Debug)]
@@ -15,7 +15,7 @@ pub(super) struct PluginGraph {
 
 pub(super) fn resolve(
     project_dir: &std::path::Path,
-    plugin: &ResolvedNativePlugin,
+    plugin: &DeclaredNativePlugin,
     target: &str,
     server: bool,
     deadline: Option<std::time::Instant>,
@@ -31,7 +31,7 @@ pub(super) fn resolve(
 /// reads the target directory from.
 fn resolve_with(
     project_dir: &std::path::Path,
-    plugin: &ResolvedNativePlugin,
+    plugin: &DeclaredNativePlugin,
     target: &str,
     server: bool,
     deadline: Option<std::time::Instant>,
@@ -105,7 +105,7 @@ mod tests;
 
 fn metadata_command(
     project_dir: &std::path::Path,
-    plugin: &ResolvedNativePlugin,
+    plugin: &DeclaredNativePlugin,
 ) -> Result<Command, NativePluginError> {
     let cargo = std::env::var_os("CARGO").unwrap_or_else(|| OsString::from("cargo"));
     let mut command = Command::new(cargo);
@@ -121,7 +121,7 @@ fn metadata_command(
 
 fn tree_command(
     project_dir: &std::path::Path,
-    plugin: &ResolvedNativePlugin,
+    plugin: &DeclaredNativePlugin,
     package: &cargo_metadata::PackageId,
     target: &str,
     server: bool,

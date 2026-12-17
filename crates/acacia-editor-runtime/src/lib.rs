@@ -379,7 +379,7 @@ impl RuntimePlayBackend {
             native_play::write_manifest(app, &scripts_dir).map_err(PlayError::backend)?;
             Ok(plugins
                 .into_iter()
-                .map(|plugin| plugin.package_name)
+                .map(|plugin| plugin.package_name.clone())
                 .chain(prebuilt.into_iter().map(|plugin| plugin.key))
                 .collect())
         }

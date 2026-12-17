@@ -34,33 +34,19 @@ pub const TARGET_TRIPLE: &str = env!("ACACIA_PROJECT_TARGET");
 /// or Swift.
 pub const NATIVE_SOURCE_EXTENSIONS: [&str; 10] = ["c", "cc", "cpp", "cxx", "h", "hh", "hpp", "m", "mm", "swift"];
 
+/// A `[native_plugins]` crate as the project and its own `Cargo.toml` declare
+/// it. Where the crate sits in a Cargo workspace is not known yet.
 #[derive(Clone, Debug)]
-pub struct ResolvedNativePlugin {
+pub struct DeclaredNativePlugin {
     pub key: String,
     pub package_name: String,
     pub library_name: String,
     pub crate_dir: PathBuf,
-    pub workspace_root: PathBuf,
-    /// Where Cargo writes this crate's build output: the workspace target
-    /// directory, as `CARGO_TARGET_DIR` and `build.target-dir` set it.
-    pub target_directory: PathBuf,
     pub cargo_manifest: toml::Value,
-    /// Whether `acacia-script-rs` is in this crate's resolved graph. That makes
-    /// Play link the crate statically, and says nothing else: the crate may
-    /// declare no scripts, and it may also export C functions.
-    pub links_script_api: bool,
     pub features: crate::native_plugin_features::NativePluginFeatures,
 }
 
-impl ResolvedNativePlugin {
-    /// The dev-profile dynamic library `cargo build` leaves for this plugin.
-    /// Every lookup and every check of the built library goes through here.
-    pub fn dylib_path(&self) -> PathBuf {
-        self.target_directory
-            .join("debug")
-            .join(acacia_dylib::dylib_filename(&self.library_name))
-    }
-
+impl DeclaredNativePlugin {
     pub fn configure_build(&self, command: &mut Command, server: bool) {
         configure_native_plugin_build(command, &self.cargo_manifest, &self.features, server);
     }
@@ -70,12 +56,6 @@ impl ResolvedNativePlugin {
             .get("features")
             .and_then(toml::Value::as_table)
             .is_some_and(|features| features.contains_key("acacia-tests"))
-    }
-
-    /// Explicit test builds also link crates whose script API is optional.
-    /// This does not change the resolved ordinary gameplay graph.
-    pub fn needs_script_host(&self, project_tests: bool) -> bool {
-        self.links_script_api || (project_tests && self.declares_test_feature())
     }
 
     pub fn declares_cdylib(&self) -> bool {
@@ -88,6 +68,45 @@ impl ResolvedNativePlugin {
                     .iter()
                     .any(|crate_type| crate_type.as_str() == Some("cdylib"))
             })
+    }
+}
+
+/// A declared plugin after `cargo metadata` and `cargo tree` placed it in its
+/// workspace. It reads as its declared crate.
+#[derive(Clone, Debug)]
+pub struct ResolvedNativePlugin {
+    pub declared: DeclaredNativePlugin,
+    pub workspace_root: PathBuf,
+    /// Where Cargo writes this crate's build output: the workspace target
+    /// directory, as `CARGO_TARGET_DIR` and `build.target-dir` set it.
+    pub target_directory: PathBuf,
+    /// Whether `acacia-script-rs` is in this crate's resolved graph. That makes
+    /// Play link the crate statically, and says nothing else: the crate may
+    /// declare no scripts, and it may also export C functions.
+    pub links_script_api: bool,
+}
+
+impl std::ops::Deref for ResolvedNativePlugin {
+    type Target = DeclaredNativePlugin;
+
+    fn deref(&self) -> &DeclaredNativePlugin {
+        &self.declared
+    }
+}
+
+impl ResolvedNativePlugin {
+    /// The dev-profile dynamic library `cargo build` leaves for this plugin.
+    /// Every lookup and every check of the built library goes through here.
+    pub fn dylib_path(&self) -> PathBuf {
+        self.target_directory
+            .join("debug")
+            .join(acacia_dylib::dylib_filename(&self.library_name))
+    }
+
+    /// Explicit test builds also link crates whose script API is optional.
+    /// This does not change the resolved ordinary gameplay graph.
+    pub fn needs_script_host(&self, project_tests: bool) -> bool {
+        self.links_script_api || (project_tests && self.declares_test_feature())
     }
 }
 
@@ -294,14 +313,18 @@ pub fn resolve_native_plugins_for_target(
 ) -> Result<Vec<ResolvedNativePlugin>, NativePluginError> {
     acacia_process_supervisor::check_cancellation("resolve native script graph", deadline, should_cancel)?;
     let project_dir = resolve_project_dir(project_dir)?;
-    let mut plugins = resolve_native_plugins_at(&project_dir, manifest, |_| true)?;
-    for plugin in &mut plugins {
-        let graph = cargo_graph::resolve(&project_dir, plugin, target, server, deadline, should_cancel)?;
-        plugin.links_script_api = graph.scripts;
-        plugin.workspace_root = graph.workspace_root.into_std_path_buf();
-        plugin.target_directory = graph.target_directory.into_std_path_buf();
-    }
-    Ok(plugins)
+    declared_native_plugins(&project_dir, manifest, |_| true)?
+        .into_iter()
+        .map(|declared| {
+            let graph = cargo_graph::resolve(&project_dir, &declared, target, server, deadline, should_cancel)?;
+            Ok(ResolvedNativePlugin {
+                declared,
+                workspace_root: graph.workspace_root.into_std_path_buf(),
+                target_directory: graph.target_directory.into_std_path_buf(),
+                links_script_api: graph.scripts,
+            })
+        })
+        .collect()
 }
 
 /// Whether the plugin crate at `crate_path` names `acacia-script-rs` in its own
@@ -330,11 +353,11 @@ pub fn crate_names_script_api(project_dir: &Path, crate_path: &str) -> Option<bo
 
 /// The selected plugins the engine builds from crates. Built libraries are
 /// [`prebuilt_native_plugins`].
-fn resolve_native_plugins_at(
+fn declared_native_plugins(
     project_dir: &Path,
     manifest: &ProjectManifest,
     select: impl Fn(&NativePluginDep) -> bool,
-) -> Result<Vec<ResolvedNativePlugin>, NativePluginError> {
+) -> Result<Vec<DeclaredNativePlugin>, NativePluginError> {
     let mut entries = manifest
         .native_plugins
         .iter()
@@ -385,15 +408,12 @@ fn resolve_native_plugins_at(
                 .and_then(toml::Value::as_str)
                 .map(str::to_owned)
                 .unwrap_or_else(|| package_name.replace('-', "_"));
-            Ok(ResolvedNativePlugin {
+            Ok(DeclaredNativePlugin {
                 key: key.clone(),
                 package_name,
                 library_name,
-                workspace_root: crate_dir.clone(),
-                target_directory: crate_dir.join("target"),
                 crate_dir,
                 cargo_manifest,
-                links_script_api: false,
                 features: features.clone(),
             })
         })

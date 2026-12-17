@@ -1,4 +1,5 @@
 use super::*;
+use crate::native_plugins::DeclaredNativePlugin;
 use acacia_script_manifest::{SCRIPT_ABI_REVISION, SCRIPT_MANIFEST_JSON_SCHEMA, ScriptManifestJson};
 use std::os::unix::fs::PermissionsExt;
 
@@ -543,15 +544,17 @@ fn a_test_image_publishes_only_the_play_executable_and_its_metadata_keyed_by_its
 #[test]
 fn test_feature_selection_respects_each_plugin_and_shipping_build() {
     let mut plugin = ResolvedNativePlugin {
-        key: "scripts".into(),
-        package_name: "authored".into(),
-        library_name: "authored".into(),
-        crate_dir: PathBuf::from("/authored/scripts"),
+        declared: DeclaredNativePlugin {
+            key: "scripts".into(),
+            package_name: "authored".into(),
+            library_name: "authored".into(),
+            crate_dir: PathBuf::from("/authored/scripts"),
+            cargo_manifest: toml::from_str("[features]\nserver = []\nacacia-tests = []\n").unwrap(),
+            features: Default::default(),
+        },
         workspace_root: PathBuf::from("/authored"),
         target_directory: PathBuf::from("/authored/target"),
-        cargo_manifest: toml::from_str("[features]\nserver = []\nacacia-tests = []\n").unwrap(),
         links_script_api: true,
-        features: Default::default(),
     };
     for server in [false, true] {
         for tests in [ProjectTestImage::None, ProjectTestImage::App, ProjectTestImage::Editor] {
@@ -599,7 +602,7 @@ fn test_feature_selection_respects_each_plugin_and_shipping_build() {
             }
         }
     }
-    plugin.cargo_manifest = toml::from_str("[features]\nserver = []\n").unwrap();
+    plugin.declared.cargo_manifest = toml::from_str("[features]\nserver = []\n").unwrap();
     let (manifest, _) = render(
         &EngineSource::editor_root().unwrap(),
         &EngineSource::editor_root().unwrap(),
@@ -617,17 +620,19 @@ fn test_feature_selection_respects_each_plugin_and_shipping_build() {
 #[test]
 fn an_optional_test_crate_is_linked_only_into_explicit_test_images() {
     let plugin = ResolvedNativePlugin {
-        key: "tests".into(),
-        package_name: "authored-tests".into(),
-        library_name: "authored_tests".into(),
-        crate_dir: PathBuf::from("/authored/tests"),
+        declared: DeclaredNativePlugin {
+            key: "tests".into(),
+            package_name: "authored-tests".into(),
+            library_name: "authored_tests".into(),
+            crate_dir: PathBuf::from("/authored/tests"),
+            cargo_manifest: toml::from_str(
+                "[features]\nacacia-tests = [\"dep:acacia-test\"]\n[dependencies]\nacacia-test = { version = \"0.1\", optional = true }\n",
+            ).unwrap(),
+            features: Default::default(),
+        },
         workspace_root: PathBuf::from("/authored"),
         target_directory: PathBuf::from("/authored/target"),
-        cargo_manifest: toml::from_str(
-            "[features]\nacacia-tests = [\"dep:acacia-test\"]\n[dependencies]\nacacia-test = { version = \"0.1\", optional = true }\n",
-        ).unwrap(),
         links_script_api: false,
-        features: Default::default(),
     };
     for tests in [ProjectTestImage::None, ProjectTestImage::App, ProjectTestImage::Editor] {
         let selected = [plugin.clone()]
@@ -657,7 +662,7 @@ fn an_optional_test_crate_is_linked_only_into_explicit_test_images() {
         }
     }
     let mut no_tests = plugin.clone();
-    no_tests.cargo_manifest = toml::from_str("[features]\nserver = []\n").unwrap();
+    no_tests.declared.cargo_manifest = toml::from_str("[features]\nserver = []\n").unwrap();
     assert!(!no_tests.needs_script_host(true));
     no_tests.links_script_api = true;
     assert!(no_tests.needs_script_host(false));

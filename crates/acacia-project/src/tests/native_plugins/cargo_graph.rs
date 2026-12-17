@@ -1,5 +1,5 @@
 use crate::manifest::ProjectManifest;
-use crate::native_plugins::{NativePluginError, resolve_native_plugins_at, resolve_native_plugins_for_target};
+use crate::native_plugins::{NativePluginError, declared_native_plugins, resolve_native_plugins_for_target};
 
 #[cfg(unix)]
 #[path = "cargo_graph/cancellation.rs"]
@@ -54,15 +54,12 @@ fn non_utf8_cargo_manifests_are_rejected_without_running_cargo() {
     use std::os::unix::ffi::OsStringExt;
 
     let crate_dir = std::path::PathBuf::from(std::ffi::OsString::from_vec(b"workspace-\xff/plugin".to_vec()));
-    let plugin = crate::native_plugins::ResolvedNativePlugin {
+    let plugin = crate::native_plugins::DeclaredNativePlugin {
         key: "game".to_owned(),
         package_name: "gameplay".to_owned(),
         library_name: "gameplay".to_owned(),
-        workspace_root: crate_dir.clone(),
-        target_directory: crate_dir.join("target"),
         crate_dir,
         cargo_manifest: toml::Value::Table(Default::default()),
-        links_script_api: false,
         features: Default::default(),
     };
     let error = super::resolve(
@@ -91,17 +88,17 @@ fn resolve_gameplay(
          [native_plugins]\ngame = {{ path = \"{path}\", importers = false }}\n"
     ))
     .unwrap();
-    let mut plugin = resolve_native_plugins_at(directory.path(), &manifest, |_| true)
+    let declared = declared_native_plugins(directory.path(), &manifest, |_| true)
         .unwrap()
         .remove(0);
-    let mut command = super::metadata_command(directory.path(), &plugin).unwrap();
+    let mut command = super::metadata_command(directory.path(), &declared).unwrap();
     command
         .env_remove("CARGO_TARGET_DIR")
         .env_remove("CARGO_BUILD_TARGET_DIR");
     configure(&mut command);
     let graph = super::resolve_with(
         directory.path(),
-        &plugin,
+        &declared,
         "x86_64-unknown-linux-gnu",
         false,
         None,
@@ -109,8 +106,12 @@ fn resolve_gameplay(
         || Ok(command),
     )
     .unwrap();
-    plugin.target_directory = graph.target_directory.into_std_path_buf();
-    plugin
+    crate::native_plugins::ResolvedNativePlugin {
+        declared,
+        workspace_root: graph.workspace_root.into_std_path_buf(),
+        target_directory: graph.target_directory.into_std_path_buf(),
+        links_script_api: graph.scripts,
+    }
 }
 
 fn debug_dylib(target_directory: &std::path::Path) -> std::path::PathBuf {

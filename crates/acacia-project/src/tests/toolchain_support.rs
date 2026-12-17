@@ -56,14 +56,16 @@ pub(crate) fn check(build: impl Fn(&Path) -> Command) {
 }
 pub(crate) fn plugin(root: &std::path::Path) -> crate::native_plugins::ResolvedNativePlugin {
     crate::native_plugins::ResolvedNativePlugin {
-        key: "game".into(),
-        package_name: "game".into(),
-        library_name: "game".into(),
-        crate_dir: root.join("../scripts"),
+        declared: crate::native_plugins::DeclaredNativePlugin {
+            key: "game".into(),
+            package_name: "game".into(),
+            library_name: "game".into(),
+            crate_dir: root.join("../scripts"),
+            cargo_manifest: toml::from_str("[features]\nserver = []\n").unwrap(),
+            features: Default::default(),
+        },
         workspace_root: root.join(".."),
         target_directory: root.join("../target"),
-        cargo_manifest: toml::from_str("[features]\nserver = []\n").unwrap(),
         links_script_api: false,
-        features: Default::default(),
     }
 }

@@ -127,12 +127,12 @@ pub fn native_plugin_build_state(project_dir: &Path) -> NativePluginBuildState {
         };
         let Some(built) = built else {
             return NativePluginBuildState::NeverBuilt {
-                plugin: plugin.package_name,
+                plugin: plugin.package_name.clone(),
             };
         };
         if in_editor && let Err(reason) = EditorNativeImage::load(project_dir) {
             return NativePluginBuildState::InvalidImage {
-                plugin: plugin.package_name,
+                plugin: plugin.package_name.clone(),
                 reason: reason.to_string(),
             };
         }
@@ -148,7 +148,7 @@ pub fn native_plugin_build_state(project_dir: &Path) -> NativePluginBuildState {
             && source_modified > built
         {
             return NativePluginBuildState::Stale {
-                plugin: plugin.package_name,
+                plugin: plugin.package_name.clone(),
                 newest_source,
             };
         }

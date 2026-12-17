@@ -38,7 +38,9 @@ pub fn build_runtime_plugins(
             continue;
         }
         if should_cancel() {
-            return Err(NativePluginError::BuildCancelled { plugin: plugin.key });
+            return Err(NativePluginError::BuildCancelled {
+                plugin: plugin.key.clone(),
+            });
         }
         let plugin_cache_dir = acacia_paths::project_cache_dir(&project_dir)
             .join("native-plugins")
@@ -61,7 +63,7 @@ pub fn build_runtime_plugins(
         let output = run_cancellable_cargo_build(&plugin.key, command, should_cancel)?;
         if !output.status.success() {
             return Err(NativePluginError::BuildFailed {
-                plugin: plugin.key,
+                plugin: plugin.key.clone(),
                 message: build_failure_message(&output),
             });
         }
@@ -69,7 +71,7 @@ pub fn build_runtime_plugins(
         let artifact = plugin.dylib_path();
         if !artifact.is_file() {
             return Err(NativePluginError::MissingArtifact {
-                plugin: plugin.key,
+                plugin: plugin.key.clone(),
                 path: artifact,
             });
         }

@@ -1,5 +1,6 @@
 use super::super::play_image::{ProjectTestImage, ScriptImageMode};
 use super::*;
+use crate::native_plugins::DeclaredNativePlugin;
 
 fn package(path: &Path, name: &str, rest: &str) {
     std::fs::create_dir_all(path.join("src")).unwrap();
@@ -33,15 +34,17 @@ fn plugin(root: &Path, rest: &str) -> ResolvedNativePlugin {
     package(root, "game", rest);
     let cargo_manifest = toml::from_str(&std::fs::read_to_string(root.join("Cargo.toml")).unwrap()).unwrap();
     ResolvedNativePlugin {
-        key: "game".into(),
-        package_name: "game".into(),
-        library_name: "game".into(),
-        crate_dir: root.canonicalize().unwrap(),
+        declared: DeclaredNativePlugin {
+            key: "game".into(),
+            package_name: "game".into(),
+            library_name: "game".into(),
+            crate_dir: root.canonicalize().unwrap(),
+            cargo_manifest,
+            features: Default::default(),
+        },
         workspace_root: root.canonicalize().unwrap(),
         target_directory: root.canonicalize().unwrap().join("target"),
-        cargo_manifest,
         links_script_api: true,
-        features: Default::default(),
     }
 }
 
