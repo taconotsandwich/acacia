@@ -4,7 +4,7 @@ using Acacia.Editor.Terrain2D;
 
 namespace Acacia.Editor;
 
-public static partial class EditorPluginBootstrap
+internal static partial class EditorPluginBootstrap
 {
     [ThreadStatic]
     private static byte[]? _terrainToolResponse;

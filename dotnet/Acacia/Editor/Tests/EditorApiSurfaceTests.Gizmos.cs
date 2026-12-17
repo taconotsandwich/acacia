@@ -155,8 +155,6 @@ public sealed partial class EditorApiSurfaceTests
     {
         Assert.Equal("universal", ViewportTool.Universal.Id);
         Assert.Equal("rect", ViewportTool.Rect.Id);
-        Assert.Equal(0, (int)GizmoPivotMode.Pivot);
-        Assert.Equal(1, (int)GizmoPivotMode.Center);
 
         var drawer = new GizmoDrawerEntry("game.Rich", "Fixture", "Draw", GizmoType.Selected, _ =>
         {

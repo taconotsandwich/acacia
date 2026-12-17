@@ -8,7 +8,7 @@ namespace Acacia.Editor;
 // that present a document: editor windows, viewport overlays and the settings
 // page Project Settings shows. Each returns -2 after recording the error
 // ReadStartupError reads.
-public static partial class EditorPluginBootstrap
+internal static partial class EditorPluginBootstrap
 {
     [UnmanagedCallersOnly(EntryPoint = nameof(OpenStartupWindow))]
     public static unsafe int OpenStartupWindow(byte* windowIdPtr, int windowIdLen) =>

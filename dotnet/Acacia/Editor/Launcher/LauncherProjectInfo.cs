@@ -1,6 +1,6 @@
 namespace Acacia.Editor.Launcher;
 
-public sealed record LauncherProjectInfo(
+internal sealed record LauncherProjectInfo(
     string Path,
     string Name,
     string EngineVersion,

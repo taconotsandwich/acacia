@@ -1,7 +1,7 @@
 namespace Acacia.Editor.Launcher;
 
 /// <summary>Launcher theme selection.</summary>
-public enum LauncherTheme
+internal enum LauncherTheme
 {
     System,
     Dark,

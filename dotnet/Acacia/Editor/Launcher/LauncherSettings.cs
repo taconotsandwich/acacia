@@ -1,3 +1,3 @@
 namespace Acacia.Editor.Launcher;
 
-public sealed record LauncherSettings(string DefaultProjectDirectory, LauncherTheme Theme);
+internal sealed record LauncherSettings(string DefaultProjectDirectory, LauncherTheme Theme);

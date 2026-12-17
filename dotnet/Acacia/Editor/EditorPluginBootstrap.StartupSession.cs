@@ -11,7 +11,7 @@ using Acacia.Engine.Serialization;
 
 namespace Acacia.Editor;
 
-public static partial class EditorPluginBootstrap
+internal static partial class EditorPluginBootstrap
 {
     /// <summary>
     /// One load of the editor assemblies. <see cref="Create"/> loads them and

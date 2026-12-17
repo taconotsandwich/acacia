@@ -20,7 +20,6 @@
     <Compile Include="Build/BuildResultKind.cs" />
     <Compile Include="Build/BuildProfile.cs" />
     <Compile Include="Build/BuildOptions.cs" />
-    <Compile Include="Build/BuildProgressEvent.cs" />
     <Compile Include="Build/BuildReport.cs" />
     <Compile Include="Build/BuildProcessor.cs" />
     <Compile Include="Build/BuildPipeline.cs" />
@@ -34,7 +33,6 @@
     <Compile Include="Diagnostics/ConsoleLogEntry.cs" />
     <Compile Include="Diagnostics/ConsoleLogFilter.cs" />
     <Compile Include="Diagnostics/ConsoleCommand.cs" />
-    <Compile Include="Diagnostics/ConsoleCommandContext.cs" />
     <Compile Include="Diagnostics/ConsoleCommandResult.cs" />
     <Compile Include="Diagnostics/EditorConsole.cs" />
     <Compile Include="Diagnostics/ProfilerTarget.cs" />
@@ -335,7 +333,6 @@
     <Compile Include="Viewports/ViewportId.cs" />
     <Compile Include="Viewports/ViewportMode.cs" />
     <Compile Include="Viewports/ViewportTool.cs" />
-    <Compile Include="Viewports/GizmoPivotMode.cs" />
     <Compile Include="Viewports/TransformSpace.cs" />
     <Compile Include="Viewports/SnapSettings.cs" />
     <Compile Include="Viewports/ViewportCameraState.cs" />
@@ -343,7 +340,6 @@
     <Compile Include="Viewports/PickResult.cs" />
     <Compile Include="Viewports/GizmoDragPhase.cs" />
     <Compile Include="Viewports/GizmoDrag.cs" />
-    <Compile Include="Viewports/WorldGuiContext.cs" />
     <Compile Include="Viewports/OverlayAttribute.cs" />
     <Compile Include="Viewports/EditorOverlayDescriptor.cs" />
     <Compile Include="Viewports/EditorOverlay.cs" />
