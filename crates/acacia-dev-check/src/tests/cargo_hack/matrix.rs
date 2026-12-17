@@ -354,7 +354,7 @@ fn warning_rows_deny_workspace_warnings_but_allow_vendored_path_dependencies() {
     let destination = root.path().join(wrapper);
     fs::create_dir_all(destination.parent().unwrap()).unwrap();
     let script = fs::read_to_string(acacia_dev_support::workspace_root().unwrap().join(wrapper)).unwrap();
-    acacia_fs::test_support::write_executable(&destination, &script);
+    acacia_process_supervisor::write_executable(&destination, script.as_bytes()).expect("write the executable");
     git_add(root.path(), ".");
     let lock = root.path().join("Cargo.lock");
     let contents = fs::read_to_string(&lock).unwrap().replace(

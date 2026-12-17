@@ -305,7 +305,11 @@ mod unix {
         let good = temp.path().join("good-nextest");
         let wrong = temp.path().join("wrong-nextest");
         for (path, reported) in [(&good, version), (&wrong, wrong_version.as_str())] {
-            acacia_fs::test_support::write_executable(path, &format!("#!/bin/sh\necho 'cargo-nextest {reported}'\n"));
+            acacia_process_supervisor::write_executable(
+                path,
+                format!("#!/bin/sh\necho 'cargo-nextest {reported}'\n").as_bytes(),
+            )
+            .expect("write the executable");
         }
 
         let run = |inputs| resolve_with(inputs, HostArchive::current(), &InstallControl::default());
@@ -344,7 +348,11 @@ mod unix {
         let version = pinned_version();
         let good = temp.path().join("good-nextest");
         let non_executable = temp.path().join("not-executable");
-        acacia_fs::test_support::write_executable(&good, &format!("#!/bin/sh\necho 'cargo-nextest {version}'\n"));
+        acacia_process_supervisor::write_executable(
+            &good,
+            format!("#!/bin/sh\necho 'cargo-nextest {version}'\n").as_bytes(),
+        )
+        .expect("write the executable");
         std::fs::write(&non_executable, b"#!/bin/sh\necho 'cargo-nextest'\n").unwrap();
 
         let run = |inputs| resolve_with(inputs, HostArchive::current(), &InstallControl::default());

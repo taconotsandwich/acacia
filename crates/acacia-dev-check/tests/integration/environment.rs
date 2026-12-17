@@ -1,4 +1,3 @@
-use acacia_fs::test_support::write_executable;
 use serde_json::Value;
 use std::{
     fs,
@@ -18,7 +17,11 @@ fn fixture() -> (tempfile::TempDir, PathBuf) {
         ("just", format!("just {}", acacia_dev_support::dev_tools::PINS.just)),
     ] {
         let path = bin.path().join(name);
-        write_executable(&path, &format!("#!/bin/sh\nprintf '%s\\n' '{version}'\n"));
+        acacia_process_supervisor::write_executable(
+            &path,
+            format!("#!/bin/sh\nprintf '%s\\n' '{version}'\n").as_bytes(),
+        )
+        .expect("write the executable");
     }
     (bin, root)
 }

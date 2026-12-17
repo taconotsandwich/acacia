@@ -252,7 +252,6 @@ acacia-gpu-test-support = { path = "../acacia-gpu-test-support", optional = true
 dunce = "=1.0.5"
 acacia-benchmark-support = { path = "../acacia-benchmark-support" }
 acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
-acacia-fs = { path = "../acacia-fs", features = ["test-support"] }
 acacia-scripting-build = { path = "../acacia-scripting-build" }
 image.workspace = true
 

@@ -26,7 +26,6 @@ toml = { workspace = true, features = ["parse"] }
 ureq.workspace = true
 
 [dev-dependencies]
-acacia-fs = { path = "../acacia-fs", features = ["test-support"] }
 tempfile.workspace = true
 
 [lints]

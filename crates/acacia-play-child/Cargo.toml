@@ -387,7 +387,6 @@ acacia-core = { path = "../acacia-core" }
 # Only the fixture inspection provider names the world it reads.
 acacia-ecs = { path = "../acacia-ecs" }
 acacia-editor = { path = "../acacia-editor", default-features = false }
-acacia-fs = { path = "../acacia-fs", features = ["test-support"] }
 acacia-project = { path = "../acacia-project" }
 acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false }
 # Only the test doubles name the node-file types the trait passes by reference.

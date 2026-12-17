@@ -7,9 +7,11 @@ fn player_runs_from_its_bundle_directory_and_propagates_failures() {
     let directory = tempfile::tempdir().unwrap();
     let path = directory.path().join("player");
     std::fs::write(directory.path().join("payload"), "data").unwrap();
-    acacia_fs::test_support::write_executable(&path, "#!/bin/sh\ntest -f payload\n");
+    acacia_process_supervisor::write_executable(&path, "#!/bin/sh\ntest -f payload\n".as_bytes())
+        .expect("write the executable");
     run_executable(&path, None, None, &|| false).unwrap();
-    acacia_fs::test_support::write_executable(&path, "#!/bin/sh\nexit 23\n");
+    acacia_process_supervisor::write_executable(&path, "#!/bin/sh\nexit 23\n".as_bytes())
+        .expect("write the executable");
     let RunError::PlayerNonZeroExit { status } = run_executable(&path, None, None, &|| false).unwrap_err() else {
         panic!("expected PlayerNonZeroExit");
     };
@@ -22,12 +24,13 @@ fn smoke_requires_a_live_player_and_stops_it_after_the_deadline() {
     let _guard = crate::run::tests::lock_script_spawn_test();
     let directory = tempfile::tempdir().unwrap();
     let path = directory.path().join("player");
-    acacia_fs::test_support::write_executable(&path, "#!/bin/sh\nexit 0\n");
+    acacia_process_supervisor::write_executable(&path, "#!/bin/sh\nexit 0\n".as_bytes()).expect("write the executable");
     assert!(matches!(
         run_executable(&path, Some(Duration::from_secs(1)), None, &|| false),
         Err(RunError::PlayerSmokeExitedEarly { .. })
     ));
-    acacia_fs::test_support::write_executable(&path, "#!/bin/sh\nexec sleep 30\n");
+    acacia_process_supervisor::write_executable(&path, "#!/bin/sh\nexec sleep 30\n".as_bytes())
+        .expect("write the executable");
     let started = Instant::now();
     run_executable(&path, Some(Duration::from_millis(50)), None, &|| false).unwrap();
     assert!(started.elapsed() < Duration::from_secs(5));

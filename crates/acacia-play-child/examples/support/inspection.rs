@@ -143,14 +143,16 @@ pub(super) fn fixture_child(project: &TempDir) -> IpcPlayBackend {
     ensure_empty_editor_manifest(project.path());
     let script = project.path().join("fixture-child.sh");
     let test_binary = std::env::current_exe().expect("a test binary must know its path");
-    acacia_fs::test_support::write_executable(
+    acacia_process_supervisor::write_executable(
         &script,
-        &format!(
+        format!(
             "#!/bin/sh\n{CHILD_VAR}=1 exec '{}' --exact {HELPER} --ignored --nocapture \
              {WIRE_FD}>&1 >/dev/null\n",
             test_binary.display()
-        ),
-    );
+        )
+        .as_bytes(),
+    )
+    .expect("write the executable");
     IpcPlayBackend::spawn_with_timeout(&script, CHILD_TIMEOUT).expect("the fixture child must spawn")
 }
 
@@ -230,7 +232,8 @@ pub(super) fn prepare(destination: &Path, executable: &Path) -> Result<(), Strin
     std::fs::copy(executable, &child).map_err(|error| error.to_string())?;
     std::fs::set_permissions(&child, std::fs::Permissions::from_mode(0o755)).map_err(|error| error.to_string())?;
     let script = launcher(destination);
-    acacia_fs::test_support::write_executable(&destination.join("inspection-child.sh"), &script);
+    acacia_process_supervisor::write_executable(&destination.join("inspection-child.sh"), script.as_bytes())
+        .expect("write the executable");
     let manifest = serde_json::json!({
         "schema": INSPECTION_FIXTURE_MANIFEST_SCHEMA,
         "child_sha256": acacia_asset::hash_bytes(&std::fs::read(&child).map_err(|error| error.to_string())?).to_string(),

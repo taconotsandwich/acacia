@@ -394,7 +394,7 @@ fn integration_passes() {
              *) {progress} IFS= read -r _ || exit 0; {finished} IFS= read -r _ || exit 0; {stopped_run} ;;\nesac\n"
         );
         let worker = project.path().join("fake-worker");
-        acacia_fs::test_support::write_executable(&worker, &script);
+        acacia_process_supervisor::write_executable(&worker, script.as_bytes()).expect("write the executable");
         let runner = TestRunner::with_builder(move |_, _, _| Ok(crate::TestImage::native(worker.clone())))
             .with_nextest_path(&nextest);
 

@@ -322,12 +322,9 @@ fn seed_complete_install(cache_root: &Path, manifest: &ResolvedManifest, reporte
     std::fs::create_dir_all(root.join("host/fxr/10.0.10")).unwrap();
     std::fs::create_dir_all(&cli_home).unwrap();
     let executable = root.join("dotnet");
-    acacia_fs::test_support::write_executable(
-        &executable,
-        &format!(
+    acacia_process_supervisor::write_executable(&executable, format!(
             "#!/bin/sh\nif [ \"$1\" = \"--version\" ]; then\nprintf '%s\\n' '{reported_version}'\nexit 0\nfi\nprintf '%s\\n' \"$@\" >> \"$DOTNET_ROOT/workload-invocations\"\nif [ -f \"$DOTNET_ROOT/fail-workload\" ]; then\nexit 42\nfi\n"
-        ),
-    );
+        ).as_bytes()).expect("write the executable");
     std::fs::write(root.join("sdk/10.0.403/dotnet.dll"), b"fixture sdk").unwrap();
     std::fs::write(root.join("host/fxr/10.0.10/libhostfxr.so"), b"fixture hostfxr").unwrap();
     std::fs::write(root.join(".acacia-dotnet-sdk-complete"), install::marker_for(manifest)).unwrap();

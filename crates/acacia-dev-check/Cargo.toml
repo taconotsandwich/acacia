@@ -27,7 +27,7 @@ rustix = { version = "=1.1.6", features = ["event", "process"] }
 
 [dev-dependencies]
 acacia-engine-identity = { path = "../acacia-engine-identity", features = ["capture"] }
-acacia-fs = { path = "../acacia-fs", features = ["test-support"] }
+acacia-process-supervisor = { path = "../acacia-process-supervisor" }
 
 [lints]
 workspace = true
