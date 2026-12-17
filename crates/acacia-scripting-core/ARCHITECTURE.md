@@ -85,7 +85,9 @@ Package: `acacia-core`. Zone: runtime.
    checks `edge_allowed` from `acacia-script-fields` first.
 5. A managed exception never unwinds across the boundary. The host
    reports engine-access fatals to the native side, where `bail_if_fatal` panics.
-   A UI control carries a listener batch and returns its outcome word.
+   A UI control carries a listener batch and returns its outcome word;
+   `ReleaseGCHandles` carries GC handles the native side dropped, which C#
+   frees.
 6. A failed dispatch poisons the world (`is_managed_dispatch_poisoned`)
    until `reset_managed_dispatch_after_play_exit`. `ReverseDispatchGate`
    asserts that reverse dispatch cannot re-enter.

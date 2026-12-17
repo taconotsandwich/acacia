@@ -187,7 +187,8 @@ wire_enum! {
         InvokeMethod = 17,
         InputFixedStep = 18,
         InputProviders = 19,
-        DispatchUIEvent = 20
+        DispatchUIEvent = 20,
+        ReleaseGCHandles = 21
     }
     field = "dispatch control"
 }

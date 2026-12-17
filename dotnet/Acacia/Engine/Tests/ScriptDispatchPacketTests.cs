@@ -198,6 +198,87 @@ public sealed partial class ScriptDispatchPacketTests : IDisposable
 #endif
 
     [Fact]
+    public void GCHandleReleaseFreesOnlyTheNamedHandles()
+    {
+        var releasedTarget = new object();
+        var keptTarget = new object();
+        ulong released = MarshalHelper.AllocTarget(releasedTarget);
+        ulong kept = MarshalHelper.AllocTarget(keptTarget);
+        try
+        {
+            Assert.Equal((uint)ScriptPacketStatus.Ok, Invoke(GCHandleReleaseRequest(released)));
+            Assert.Equal((uint)ScriptPacketStatus.Ok, Invoke(GCHandleReleaseRequest(released)));
+
+            Assert.Null(MarshalHelper.GetTarget<object>(released));
+            Assert.Same(keptTarget, MarshalHelper.GetTarget<object>(kept));
+        }
+        finally
+        {
+            MarshalHelper.Free(released);
+            MarshalHelper.Free(kept);
+        }
+    }
+
+    [Fact]
+    public void GCHandleReleaseRejectsTheNullHandleAndAContextEntity()
+    {
+        var target = new object();
+        ulong held = MarshalHelper.AllocTarget(target);
+        try
+        {
+            Assert.Equal((uint)ScriptPacketStatus.InvalidPacket, Invoke(GCHandleReleaseRequest(held, 0)));
+            byte[] withContext = GCHandleReleaseRequest(held);
+            BinaryPrimitives.WriteUInt64LittleEndian(
+                withContext.AsSpan(ScriptPacketWire.HeaderSize + 24),
+                AttachmentEntityBits
+            );
+            Assert.Equal((uint)ScriptPacketStatus.InvalidPacket, Invoke(withContext));
+
+            Assert.Same(target, MarshalHelper.GetTarget<object>(held));
+        }
+        finally
+        {
+            MarshalHelper.Free(held);
+        }
+    }
+
+    private static byte[] GCHandleReleaseRequest(params ulong[] handles)
+    {
+        int used = CanonicalEntryOffset + 8 * handles.Length;
+        var packet = new byte[Math.Max(Capacity, used)];
+        ScriptPacketWire.WriteHeader(
+            packet,
+            new ScriptPacketHeader(
+                ScriptPacketOpcode.DispatchControl,
+                ScriptPacketFlags.None,
+                ScriptPacketStatus.Ok,
+                (uint)used,
+                0,
+                1,
+                ScriptPacketWire.HeaderSize,
+                CanonicalEntryOffset,
+                (uint)(used - CanonicalEntryOffset),
+                1,
+                0,
+                1
+            )
+        );
+        ScriptPacketWire.WriteDispatchControl(
+            packet.AsSpan(ScriptPacketWire.HeaderSize),
+            new ScriptDispatchControlRecord(
+                ScriptDispatchControlKind.ReleaseGCHandles,
+                CanonicalEntryOffset,
+                (uint)handles.Length,
+                1,
+                0
+            )
+        );
+        for (int i = 0; i < handles.Length; i++)
+            BinaryPrimitives.WriteUInt64LittleEndian(packet.AsSpan(CanonicalEntryOffset + 8 * i), handles[i]);
+        return packet;
+    }
+
+    [Fact]
     public void ApplicationSignalControlsReachTheirOwnCallback()
     {
         DispatchPacketApplicationSignalScript.Calls.Clear();

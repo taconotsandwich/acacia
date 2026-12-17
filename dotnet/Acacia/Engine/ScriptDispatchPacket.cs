@@ -372,7 +372,7 @@ internal static partial class ScriptDispatchPacket
     private static int DispatchControlEntrySize(ScriptDispatchControlKind kind) =>
         kind switch
         {
-            ScriptDispatchControlKind.DispatchUIEvent => 8,
+            ScriptDispatchControlKind.DispatchUIEvent or ScriptDispatchControlKind.ReleaseGCHandles => 8,
             ScriptDispatchControlKind.InvokeMethod => ScriptPacketWire.DispatchMethodEntrySize,
             ScriptDispatchControlKind.BindAttachment => ScriptPacketWire.DispatchAttachmentEntrySize,
             ScriptDispatchControlKind.Awake
@@ -402,6 +402,13 @@ internal static partial class ScriptDispatchPacket
         int entryCount = checked((int)control.EntryCount);
         switch (control.Kind)
         {
+            case ScriptDispatchControlKind.ReleaseGCHandles:
+                for (int index = 0; index < entryCount; index++)
+                {
+                    if (BinaryPrimitives.ReadUInt64LittleEndian(entries[(index * 8)..]) == 0)
+                        throw new InvalidDataException("GC handle release names the null handle.");
+                }
+                return;
             case ScriptDispatchControlKind.BindAttachment:
                 for (int index = 0; index < entryCount; index++)
                 {

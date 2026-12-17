@@ -16,6 +16,7 @@ thread_local! {
     static NESTED_MODE: Cell<u8> = const { Cell::new(0) };
     static NESTED_STATUSES: RefCell<Vec<bool>> = const { RefCell::new(Vec::new()) };
     static CONTROL_COMPLETED: Cell<bool> = const { Cell::new(false) };
+    static NESTED_GC_HANDLE_RELEASES: Cell<u64> = const { Cell::new(0) };
 }
 
 fn nested_lifecycle(control: ScriptDispatchControl) -> DispatchControlBatch {
@@ -89,6 +90,11 @@ unsafe extern "C" fn nested_dispatch(packet_ptr: *mut u8, packet_len: u32) -> u3
                 }],
             )
         });
+        NESTED_STATUSES.with(|statuses| statuses.borrow_mut().push(accepted));
+    } else if mode == 5 && header.opcode == Opcode::DispatchPhase {
+        let handles = (1..=NESTED_GC_HANDLE_RELEASES.with(Cell::get)).collect();
+        let accepted =
+            nested_controls(|world| dispatch_controls(world, &[DispatchControlBatch::ReleaseGCHandles { handles }]));
         NESTED_STATUSES.with(|statuses| statuses.borrow_mut().push(accepted));
     }
     // SAFETY: `mock_dispatch` has this callback's packet contract and gets the very `packet_ptr`
@@ -224,5 +230,34 @@ fn fatal_root_dispatch_drops_staged_completion_and_poison_rejects_crossings() {
         &[nested_lifecycle(ScriptDispatchControl::Destroy)],
     ));
     assert!(!CONTROL_COMPLETED.with(Cell::get));
+    crate::script_fatal::clear();
+}
+
+#[test]
+fn a_gc_handle_release_during_a_dispatch_crosses_after_it() {
+    let mut world = nested_world(5);
+    NESTED_GC_HANDLE_RELEASES.with(|count| count.set(2));
+
+    assert!(root_dispatch(&mut world));
+
+    assert_eq!(NESTED_STATUSES.with(|statuses| statuses.borrow().clone()), vec![true]);
+    CAPTURE.with(|capture| assert_eq!(capture.borrow().gc_handle_releases, [vec![1, 2]]));
+}
+
+#[test]
+fn a_deferred_gc_handle_release_counts_each_handle_against_the_budget() {
+    crate::script_fatal::clear();
+    let mut world = nested_world(5);
+    NESTED_GC_HANDLE_RELEASES.with(|count| count.set(MAX_PHASE_ENTRIES as u64));
+
+    assert!(!root_dispatch(&mut world));
+
+    assert_eq!(NESTED_STATUSES.with(|statuses| statuses.borrow().clone()), vec![false]);
+    CAPTURE.with(|capture| assert!(capture.borrow().gc_handle_releases.is_empty()));
+    assert!(world.get_resource::<ManagedDispatchPoison>().is_some());
+    let fatal = catch_unwind(AssertUnwindSafe(|| {
+        bail_if_managed_dispatch_failed(&mut world);
+    }));
+    assert!(fatal.is_err());
     crate::script_fatal::clear();
 }

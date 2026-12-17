@@ -62,6 +62,14 @@ fn encode_control_payload(
                 .expect("UI dispatch encoding");
             assert_eq!(range.offset(), record.entries_offset);
         }
+        DispatchControlBatch::ReleaseGCHandles { handles } => {
+            let bytes: Vec<u8> = handles.iter().flat_map(|handle| handle.to_le_bytes()).collect();
+            let range = builder
+                .append_bytes(&bytes, "GC handle releases")
+                .expect("GC handle release encoding");
+            assert_eq!(range.offset(), record.entries_offset);
+            assert_eq!(range.length() as usize, bytes.len());
+        }
         DispatchControlBatch::Method { target, payload } => {
             use crate::script_packet::DispatchMethodEntry;
             let offset = align8(record.entries_offset as usize + DispatchMethodEntry::SIZE);

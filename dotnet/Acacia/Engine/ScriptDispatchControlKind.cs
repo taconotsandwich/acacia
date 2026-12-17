@@ -19,4 +19,5 @@ internal enum ScriptDispatchControlKind : ushort
     InputFixedStep = 18,
     InputProviders = 19,
     DispatchUIEvent = 20,
+    ReleaseGCHandles = 21,
 }

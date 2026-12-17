@@ -58,6 +58,9 @@ internal static partial class ScriptDispatchPacket
             case ScriptDispatchControlKind.RetireReferences:
                 DrainRetirements(packet, control);
                 return null;
+            case ScriptDispatchControlKind.ReleaseGCHandles:
+                ReleaseGCHandles(packet, control);
+                return null;
         }
 
         ReadOnlySpan<byte> entryBytes = ScriptPacketWire.SliceRecords(
@@ -221,6 +224,19 @@ internal static partial class ScriptDispatchPacket
     {
         BeginOverlayScope();
         return ScriptBridge.GuardForDispatchPacket(operation, gcHandle, state, callback);
+    }
+
+    private static void ReleaseGCHandles(ReadOnlySpan<byte> packet, ScriptDispatchControlRecord control)
+    {
+        ReadOnlySpan<byte> handles = ScriptPacketWire.SliceRecords(
+            packet,
+            control.EntriesOffset,
+            control.EntryCount,
+            8,
+            "GC handle releases"
+        );
+        for (int offset = 0; offset < handles.Length; offset += 8)
+            MarshalHelper.Free(BinaryPrimitives.ReadUInt64LittleEndian(handles[offset..]));
     }
 
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
