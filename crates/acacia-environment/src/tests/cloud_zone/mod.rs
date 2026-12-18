@@ -13,7 +13,7 @@ fn world(coverage: f32) -> (World, Entity) {
     let mut world = World::new();
     acacia_zone::Zones::install(&mut world);
     world.register_component::<VolumetricClouds>("VolumetricClouds");
-    crate::ZoneOverrides::register(&mut world);
+    crate::zone_overrides::ZoneOverrides::register(&mut world);
     let cloud = world.spawn();
     world.insert(
         cloud,

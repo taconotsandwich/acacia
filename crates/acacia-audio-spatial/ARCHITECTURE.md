@@ -37,7 +37,7 @@ Package: `acacia-audio`. Zone: runtime.
 | `spatial::renderers` | `PreparedSpatializers` (one history per listener slot), `prepare_renderers` |
 | `spatial::rooms` | `RoomGraph` over `Space2D` or `Space3D`, `RoomPortalInfo`; `route` (`RoomRoute`), `reflections`, `emitters`, `descriptors` (dimension features) |
 | `spatial::paths` | `VoicePath`, `VoiceTap`, `VoicePaths`, `accumulate` |
-| `reverb_send`, `reverb_snapshot`, `reverb_inspect` | `AudioReverbSend`, `AudioZoneBindings`, `ZoneOverrides`, `MAX_REVERB_BUSES`; `compile_audio_reverb_zones`, `PreparedAudioReverbZones`, `RecordedAudioReverbZones`, `ZoneMix`; `ListenerReverbInspection` |
+| `reverb_send`, `reverb_snapshot`, `reverb_inspect` | `AudioReverbSend`, `AudioZoneBindings`, `MAX_REVERB_BUSES`; `compile_audio_reverb_zones`, `PreparedAudioReverbZones`, `RecordedAudioReverbZones`, `ZoneMix`; `ListenerReverbInspection` |
 | `geometry`, `ambisonic` | `AudioGeometryOcclusion`, `GeometryOcclusionState`, `GeometryDimension`; `AmbisonicOptions`, `AmbisonicSpace` |
 | `spatial_params`, `spatial::prepared_attenuation` | `SpatialParams`, `PreparedSpatialParams`; `PreparedAttenuation`, attenuation admitted into reserved storage |
 

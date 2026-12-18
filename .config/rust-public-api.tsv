@@ -978,8 +978,6 @@ acacia-audio	Acacia.Engine	method	VoiceMonitor	route_delivery	self	script
 acacia-audio	Acacia.Engine	method	VoiceMonitor	route_voice_delivery	self	script
 acacia-audio	Acacia.Engine	method	VoiceMonitor	sustaining	self	script
 acacia-audio	Acacia.Engine	method	VoiceMonitor	take_marker_writer	self|fallible	script
-acacia-audio	Acacia.Engine	method	ZoneOverrides	register	assoc	script
-acacia-audio	Acacia.Engine	method	ZoneOverrides	register_to	assoc|fallible	script
 acacia-audio	Acacia.Engine	struct	AmbisonicOrder			script
 acacia-audio	Acacia.Engine	struct	AudioBankLease			script
 acacia-audio	Acacia.Engine	struct	AudioBankLoadOptions		pub_fields=codec,load_type,max_frames	script
@@ -1058,7 +1056,6 @@ acacia-audio	Acacia.Engine	struct	MidiSampleOptions		pub_fields=root_key,fine_tu
 acacia-audio	Acacia.Engine	struct	MidiSamplerOptions		pub_fields=max_voices,drum_channels,device_id,looping,queue,max_message_bytes	script
 acacia-audio	Acacia.Engine	struct	PreparedDecoder			script
 acacia-audio	Acacia.Engine	struct	VoiceMonitor			script
-acacia-audio	Acacia.Engine	struct	ZoneOverrides			script
 acacia-audio	Acacia.Engine	trait	AudioDecoder			script
 acacia-audio	Acacia.Engine	trait	AudioEffectProcessor			script
 acacia-audio	Acacia.Engine	variant	AudioBackend	AAudio	unit	script

@@ -254,9 +254,13 @@ impl Resource for FullscreenPipelineRes {}
 /// once after the GPU and shader plugins are installed, so the shared post
 /// effects reach their pipelines without a 3D render path in the graph.
 ///
-/// A world without a complete GPU context (headless tests) or with the resource
-/// already present is left untouched.
+/// It also registers the zone overrides of the post effects, once per world.
+/// A world without a complete GPU context (headless tests) or with the
+/// pipelines already present gets no pipelines.
 pub fn install_fullscreen_pipelines(world: &mut World) {
+    if world.get_resource::<crate::zone::PostZoneBindings>().is_none() {
+        crate::zone::ZoneOverrides::register(world);
+    }
     #[cfg(feature = "post3d")]
     crate::AtmosphereApplyPipelines::install(world);
     if world.get_resource::<FullscreenPipelineRes>().is_some() {

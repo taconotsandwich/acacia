@@ -74,7 +74,7 @@ fn a_camera3d_inside_a_zone_grades_its_view_with_the_zone_look() {
         Box::new(AcaciaColorGradingFeature::new()),
     );
     acacia_zone::Zones::install(&mut app.world);
-    acacia_post::ZoneOverrides::register(&mut app.world);
+    acacia_post::install_fullscreen_pipelines(&mut app.world);
     spawn_grey_zone(&mut app);
 
     let inside = middle(&mut app, &target, &gpu);

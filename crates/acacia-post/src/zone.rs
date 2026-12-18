@@ -71,11 +71,11 @@ impl PostZoneType for MotionBlurOverride {
     }
 }
 
-/// Register the zone overrides of the post effects in `world`, so zone
-/// profiles can hold them.
-pub struct ZoneOverrides;
+/// Registers the zone overrides of the post effects in `world`, so zone
+/// profiles can hold them. Runs when the post package installs.
+pub(crate) struct ZoneOverrides;
 impl ZoneOverrides {
-    pub fn register(world: &mut World) {
+    pub(crate) fn register(world: &mut World) {
         Zones::install(world);
         let bindings = {
             let registry = world.resource::<ZoneOverrideRegistry>();

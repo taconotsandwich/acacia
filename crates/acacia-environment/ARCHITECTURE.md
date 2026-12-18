@@ -27,7 +27,7 @@ Package: `acacia-environment3d`. Zone: runtime.
 | `atmosphere` | The CPU model: medium, phase functions, transmittance; kilometres, `r` and `mu` |
 | `atmosphere_component` | `Atmosphere`, `InvalidAtmosphere`; `medium` takes the profile shapes it leaves out from `AtmosphereMedium::EARTH` |
 | `atmosphere_zone`, `cloud_zone` | `AtmosphereOverride`, `CloudCoverageOverride` and their resolution for a view or at a point |
-| `zone_overrides` | `ZoneOverrides::register`: both schemas under the `acacia-environment` owner, kept in `EnvironmentZoneBindings` |
+| `zone_overrides` | the crate-private `ZoneOverrides::register`, run by `EnvironmentPlugin`: both schemas under the `acacia-environment` owner, kept in `EnvironmentZoneBindings` |
 | `clouds`, `fog`, `sky_cubemap` | `VolumetricClouds`, `VolumetricFog`, `SkyCubemap` with `InvalidVolumetricClouds`, `InvalidVolumetricFog`, `InvalidSkyCubemap` |
 | `node_descriptor` | `register_atmosphere_descriptor`, `register_clouds_descriptor`, `register_fog_descriptor`, `register_sky_cubemap_descriptor` |
 | `plugin` | `EnvironmentPlugin` |

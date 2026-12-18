@@ -17,7 +17,7 @@ pub use acacia_zone::ZoneLayerMask;
 pub use ambisonic::{AmbisonicOptions, AmbisonicSpace};
 pub use geometry::{AudioGeometryOcclusion, GeometryDimension, GeometryOcclusionState, GeometryOcclusionStatus};
 pub use reverb_inspect::{ListenerReverbInspection, ReverbZoneContribution};
-pub use reverb_send::{AudioReverbSend, AudioZoneBindings, MAX_LISTENER_MASK, MAX_REVERB_BUSES, ZoneOverrides};
+pub use reverb_send::{AudioReverbSend, AudioZoneBindings, MAX_LISTENER_MASK, MAX_REVERB_BUSES};
 pub use reverb_snapshot::{
     MAX_PARRY_STACK_DEPTH, PreparedAudioReverbZones, PreparedAudioReverbZonesInternal, RecordedAudioReverbZones,
     RecordedAudioReverbZonesInternal, RecordedAudioSendPayload, ZoneMix, compile_audio_reverb_zones,

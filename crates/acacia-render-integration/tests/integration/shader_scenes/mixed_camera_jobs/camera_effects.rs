@@ -352,7 +352,7 @@ fn zones_enable_and_cap_depth_of_field_for_each_camera_layer() {
         add_depth_of_field(&mut app, 0.1);
         set_lens(&mut app, camera, CameraEffects::NONE, 0.1);
         acacia_zone::Zones::install(&mut app.world);
-        acacia_post::ZoneOverrides::register(&mut app.world);
+        acacia_post::install_fullscreen_pipelines(&mut app.world);
         let binding = app
             .world
             .resource::<acacia_zone::ZoneOverrideRegistry>()

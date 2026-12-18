@@ -36,14 +36,16 @@ fn camera_jobs_carry_their_zone_position_and_layers() {
 fn camera_jobs_use_zone_anchor_and_fallback_when_anchor_is_inactive_or_missing_transform() {
     let mut world = acacia_ecs::World::new();
     Zones::install(&mut world);
-    acacia_render3d::ZoneOverrides::register(&mut world);
     world.register_component::<Camera3D>("Camera3D");
     world.register_component::<WorldTransform3D>("WorldTransform3D");
 
-    let binding = world
-        .resource::<acacia_zone::ZoneOverrideRegistry>()
-        .register::<acacia_render3d::ExposureOverride>()
-        .unwrap();
+    let binding = {
+        let registry = world.resource::<acacia_zone::ZoneOverrideRegistry>();
+        let batch = registry.begin_registration("acacia-render3d").unwrap();
+        let binding = batch.register::<acacia_render3d::ExposureOverride>().unwrap();
+        batch.commit().unwrap();
+        binding
+    };
     let handle = acacia_loader::Handle::new(acacia_core::AssetId::new());
     assert!(handle.set_loading());
     assert!(

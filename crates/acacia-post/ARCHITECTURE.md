@@ -15,7 +15,8 @@ Package: `acacia-post`. Zone: runtime.
   screen-space reflections, froxel volumetric fog and its depth-aware
   apply, depth of field, motion blur, temporal anti-aliasing and the
   exposure meter, with the per-view history they keep.
-- Owns the zone overrides of the post looks (`ZoneOverrides`).
+- Owns the zone overrides of the post looks; `install_fullscreen_pipelines`
+  registers them.
 - Decides no pipeline order and adds no features itself: `acacia-material`
   inserts the 3D chain and `acacia-runtime` the 2D-only one.
 
@@ -24,8 +25,8 @@ Package: `acacia-post`. Zone: runtime.
 | Module | Responsibility |
 |---|---|
 | `bloom`, `color_grading`, `tonemap`, `anti_aliasing`, `composite` | The shared effects: bloom chain, colour matrix, ACES tone map, FXAA-style filter, swapchain blit |
-| `fullscreen` | `FullscreenPipelineRes` (tone map and composite pipelines per target format), `install_fullscreen_pipelines`, shared fullscreen pass builders |
-| `zone` | `ZoneOverrides` and `BloomOverride`, `ColorGradingOverride`, `TonemapOverride`; `DepthOfFieldOverride`, `MotionBlurOverride` with `post3d` |
+| `fullscreen` | `FullscreenPipelineRes` (tone map and composite pipelines per target format), `install_fullscreen_pipelines` (which also registers the zone overrides), shared fullscreen pass builders |
+| `zone` | The crate-private `ZoneOverrides`, and `BloomOverride`, `ColorGradingOverride`, `TonemapOverride`; `DepthOfFieldOverride`, `MotionBlurOverride` with `post3d` |
 | `authored_features` | Constructors for `acacia::bloom`, `acacia::color_grading`, `acacia::tonemap`, `acacia::anti_aliasing`, `acacia::composite` |
 | `pipeline_cache` | `PostPipelineCell`, a build-once pipeline slot keyed by `PostPipelineKey` |
 | `uniforms`, `shader_package` | Uniform structs encoded with `encase`; baked package lookup |
@@ -126,10 +127,10 @@ Package: `acacia-post`. Zone: runtime.
 
 ## Entry points
 
-- `register_authored_feature_constructors`, `install_fullscreen_pipelines`
-  and `ZoneOverrides`, wired by `acacia-runtime` when the `acacia-post`
-  package is on; the World View of `acacia-rendering3d-editor` calls the
-  first two, and `acacia-editor-manifest` registers the overrides.
+- `register_authored_feature_constructors` and `install_fullscreen_pipelines`,
+  wired by `acacia-runtime` when the `acacia-post` package is on; the World
+  View of `acacia-rendering3d-editor` calls both, and `acacia-editor-manifest`
+  calls the second for the zone overrides.
 - The `post3d` features, `prepare_ssr_output`, `install_exposure_meter`,
   `read_back_view_luminance` and `adapt_camera_exposure`, wired by the
   `acacia-material` plugins.

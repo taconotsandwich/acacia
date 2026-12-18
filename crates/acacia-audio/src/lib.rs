@@ -487,7 +487,6 @@ pub use acacia_audio_spatial::PreparedSpatialParams;
 pub use acacia_audio_spatial::RecordedAudioReverbZones;
 pub use acacia_audio_spatial::SpatialParams;
 pub use acacia_audio_spatial::ZoneMix;
-pub use acacia_audio_spatial::ZoneOverrides;
 pub use acacia_audio_spatial::compile_audio_reverb_zones;
 pub use acacia_audio_spatial::geometry::AudioGeometryOcclusion;
 pub use acacia_audio_spatial::geometry::GeometryDimension;

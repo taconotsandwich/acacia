@@ -27,7 +27,7 @@ Package: `acacia-rendering3d`. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `plugin` | `RenderPlugin3D`: installs the render core, `LightPlugin3D`, components, resources and PreRender systems |
+| `plugin` | `RenderPlugin3D`: installs the render core, `LightPlugin3D`, components, resources, the `ExposureOverride` zone schema (crate-private `ZoneOverrides`) and PreRender systems |
 | `camera3d`, `camera_lens`, `camera_effects`, `camera_serde` | `Camera3D` and `ProjectionType`, viewports, `CameraOverlayStack`, `CameraLens`, `CameraEffects`, `CameraEffectsError`, the camera descriptor |
 | `camera_selection3d` | `main_camera_3d`, `render_camera_3d`, `ExclusiveCamera3D`, `CaptureCamera3D`, the active frustum |
 | `exposure` | `ExposureSettings`, `CameraExposure`, `AutomaticExposure`, `adapt_automatic_exposure`; `ExposureOverride` for zones |
