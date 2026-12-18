@@ -45,8 +45,8 @@ pub(super) fn prepare(workspace: &Path, destination: &Path) -> PreparedProducts 
     build_cli(workspace, &lock);
     build_product(workspace, &project, false, &lock);
     build_product(workspace, &project, true, &lock);
-    let client_build = project.join("builds/x86_64-unknown-linux-gnu/dev");
-    let server_build = client_build.join("server");
+    let client_build = project.join("builds/client/linux/dev");
+    let server_build = project.join("builds/server/linux/dev");
     assert_dependency_slices(workspace, &client_build, &server_build, &lock);
     lock.assert_unchanged();
     for (name, source) in [("client", &client_build), ("server", &server_build)] {

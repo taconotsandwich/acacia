@@ -35,19 +35,19 @@ fn runtime_settings_stage_project_and_player_but_not_user_scope() {
     step_write_runtime_manifest(&ctx).unwrap();
 
     assert!(
-        ctx.build_dir
+        ctx.paths.product_dir()
             .join("data/settings/project/render_layers.acaciadata")
             .is_file()
     );
     assert!(
-        ctx.build_dir
+        ctx.paths.product_dir()
             .join("data/settings/player/player.acaciadata")
             .is_file()
     );
-    assert!(!ctx.build_dir.join("data/settings/user").exists());
+    assert!(!ctx.paths.product_dir().join("data/settings/user").exists());
 
     let staged = std::fs::read(
-        ctx.build_dir
+        ctx.paths.product_dir()
             .join("data/settings/project/render_layers.acaciadata"),
     )
     .unwrap();
@@ -119,11 +119,11 @@ fn runtime_settings_skip_authoring_consumed_files() {
     step_copy_project_settings(&ctx).unwrap();
     step_write_runtime_manifest(&ctx).unwrap();
 
-    let staged_project = ctx.build_dir.join("data/settings/project");
+    let staged_project = ctx.paths.product_dir().join("data/settings/project");
     assert!(staged_project.join("input.acaciadata").is_file());
     assert!(staged_project.join("tags.acaciadata").is_file());
     assert!(
-        !ctx.build_dir
+        !ctx.paths.product_dir()
             .join("data/settings/player/persistence.acaciadata")
             .exists()
     );
@@ -194,7 +194,7 @@ fn runtime_settings_skip_provider_settings_for_disabled_packages() {
     step_copy_project_settings(&ctx).unwrap();
     step_write_runtime_manifest(&ctx).unwrap();
 
-    let staged_project = ctx.build_dir.join("data/settings/project");
+    let staged_project = ctx.paths.product_dir().join("data/settings/project");
     for staged in [
         "audio_mixer.acaciadata",
         "render_layers.acaciadata",
@@ -273,7 +273,7 @@ fn runtime_settings_stage_the_video_filesystem_policy_for_a_video_build() {
     step_write_runtime_manifest(&ctx).unwrap();
 
     assert!(
-        ctx.build_dir
+        ctx.paths.product_dir()
             .join("data/settings/project/video_filesystem.acaciadata")
             .is_file()
     );
@@ -314,7 +314,7 @@ fn runtime_settings_skip_client_only_provider_settings_for_server_builds() {
     step_copy_project_settings(&ctx).unwrap();
     step_write_runtime_manifest(&ctx).unwrap();
 
-    let staged_project = ctx.build_dir.join("data/settings/project");
+    let staged_project = ctx.paths.product_dir().join("data/settings/project");
     assert!(
         staged_project.join("physics3d.acaciadata").is_file(),
         "physics3d stays: acacia-physics3d registers its provider on servers"
@@ -424,7 +424,7 @@ requires = ["TouchScreen"]
     step_write_runtime_manifest(&context).unwrap();
     let bytes = std::fs::read(
         context
-            .build_dir
+            .paths.product_dir()
             .join("data/settings/project/input.acaciadata"),
     )
     .unwrap();
@@ -461,7 +461,7 @@ fn runtime_settings_stage_sort_layers_for_rendering_client_only() {
     .unwrap();
     step_copy_project_settings(&client).unwrap();
     step_write_runtime_manifest(&client).unwrap();
-    assert!(client.build_dir.join("data/settings/project/sort_layers.acaciadata").is_file());
+    assert!(client.paths.product_dir().join("data/settings/project/sort_layers.acaciadata").is_file());
     assert!(
         decode_runtime_manifest(&client)
             .project_settings
@@ -479,7 +479,7 @@ fn runtime_settings_stage_sort_layers_for_rendering_client_only() {
     .unwrap();
     step_copy_project_settings(&server).unwrap();
     step_write_runtime_manifest(&server).unwrap();
-    assert!(!server.build_dir.join("data/settings/project/sort_layers.acaciadata").exists());
+    assert!(!server.paths.product_dir().join("data/settings/project/sort_layers.acaciadata").exists());
     assert!(
         !decode_runtime_manifest(&server)
             .project_settings
@@ -548,7 +548,7 @@ fn manifest_staging_and_input_validation_share_one_settings_selection() {
     ];
     assert_eq!(selection.manifest_paths(), expected);
     assert_eq!(decode_runtime_manifest(&ctx).project_settings, expected);
-    assert_eq!(staged_settings_paths(&ctx.build_dir.join("data")), expected);
+    assert_eq!(staged_settings_paths(&ctx.paths.product_dir().join("data")), expected);
     // The input validation lookup exists only in a build with the input package.
     #[cfg(feature = "acacia-input")]
     for path in &expected {
@@ -592,7 +592,7 @@ fn input_settings_are_selected_for_every_reader_when_the_input_package_is_enable
     assert!(selection.contains_manifest_path(input));
     assert_eq!(decode_runtime_manifest(&ctx).project_settings, vec![input.to_string()]);
     assert_eq!(
-        staged_settings_paths(&ctx.build_dir.join("data")),
+        staged_settings_paths(&ctx.paths.product_dir().join("data")),
         vec![input.to_string()]
     );
 }

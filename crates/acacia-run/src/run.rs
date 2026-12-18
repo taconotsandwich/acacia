@@ -13,8 +13,8 @@ use std::process::Command;
 use std::time::Duration;
 
 use acacia_asset::RuntimeRole;
-use acacia_build::{BuildContext, BuildProfile, TargetPlatform};
 use acacia_build::{BuildOptions, EnvOverrides, cmd_build_with_options};
+use acacia_build::{BuildProfile, TargetPlatform};
 use acacia_inspection::{ENV_INSPECT_TOKEN, InspectToken, parse_inspect_arg};
 
 use crate::error::RunError;
@@ -101,10 +101,9 @@ pub fn cmd_run_server(
         overrides,
         ..Default::default()
     };
-    cmd_build_with_options(project_dir, profile, target, RuntimeRole::Server, options).map_err(RunError::from)?;
-    let ctx = BuildContext::new(project_dir, profile, target, RuntimeRole::Server, None)?;
-    let executable = ctx
-        .linked_executable_path()
+    let paths = cmd_build_with_options(project_dir, profile, target, RuntimeRole::Server, options)?;
+    let executable = paths
+        .linked_executable()
         .ok_or(RunError::ServerExecutableUnavailable { target })?;
     run_server_executable(&executable, inspect)
 }

@@ -44,8 +44,8 @@ fn ios_export_launches_and_renders_on_simulator() {
         "unexpected acacia iOS build output\n{device_build_logs}"
     );
     let device_bundle_dir = device_project
-        .join("builds")
-        .join(TargetPlatform::Ios.as_str())
+        .join("builds/client")
+        .join(TargetPlatform::Ios.package_token())
         .join(BuildProfile::Dev.cargo_profile())
         .join("bundle")
         .join(format!("{name}-ios"));
@@ -65,8 +65,8 @@ fn ios_export_launches_and_renders_on_simulator() {
         "unexpected acacia iOS Simulator build output\n{sim_build_logs}"
     );
     let sim_bundle_dir = sim_project
-        .join("builds")
-        .join(TargetPlatform::IosSimulator.as_str())
+        .join("builds/client")
+        .join(TargetPlatform::IosSimulator.package_token())
         .join(BuildProfile::Dev.cargo_profile())
         .join("bundle")
         .join(format!("{name}-ios"));

@@ -200,6 +200,17 @@ fn machine_local_roots_are_distinct_siblings() {
 }
 
 #[test]
+fn build_products_root_is_beside_the_machine_local_directory() {
+    let project_root = Path::new("/projects/hero");
+
+    assert_eq!(project_builds_dir(project_root), Path::new("/projects/hero/builds"));
+    assert_eq!(
+        editor_scripts_native_dir(project_root).strip_prefix(project_builds_dir(project_root)),
+        Ok(Path::new("editor/debug/scripts-native"))
+    );
+}
+
+#[test]
 fn editor_script_metadata_assembly_list_is_in_the_build_cache() {
     assert_eq!(
         editor_script_metadata_assembly_list(Path::new("/projects/hero")),

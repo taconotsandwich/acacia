@@ -20,8 +20,7 @@ fn context(project: &Path, testing: bool) -> BuildContext {
     )
     .unwrap();
     if testing {
-        context.test_host = Some(TestBuildHost::Player);
-        context.cache_dir = context.cache_dir.join("player-tests");
+        context.use_test_host(TestBuildHost::Player);
     }
     context
 }
@@ -38,8 +37,8 @@ fn browser_relinked_staging_and_cleanup_follow_the_selected_build_cache() {
     for testing in [false, true] {
         let directory = tempfile::tempdir().unwrap();
         let context = context(directory.path(), testing);
-        let ordinary_cache = acacia_paths::project_cache_dir(directory.path()).join("scripts");
-        let test_cache = acacia_paths::project_cache_dir(directory.path()).join("player-tests/project-tests");
+        let ordinary_cache = acacia_paths::project_cache_dir(directory.path()).join("client/web/dev/scripts");
+        let test_cache = acacia_paths::project_cache_dir(directory.path()).join("tests/web/dev/project-tests");
         let suffix = "obj/Game/Debug/net10.0/browser-wasm/wasm/for-publish";
         let ordinary_native = ordinary_cache.join(suffix);
         let test_native = test_cache.join(suffix);
@@ -81,8 +80,10 @@ fn browser_test_staging_rejects_missing_or_ambiguous_relinked_output() {
     // The error names paths under the context's canonical project directory; on
     // macOS the temporary directory sits behind the /var -> /private/var symlink.
     let cache = acacia_paths::project_cache_dir(&context.project_dir);
+    let ordinary = cache.join("client/web/dev");
+    let tests = cache.join("tests/web/dev");
     let suffix = "Debug/net10.0/browser-wasm/wasm/for-publish";
-    write_native_assets(&cache.join("scripts/obj/Game").join(suffix), "ordinary");
+    write_native_assets(&ordinary.join("scripts/obj/Game").join(suffix), "ordinary");
     let output = directory.path().join("staged");
     std::fs::create_dir(&output).unwrap();
     let error = stage_relinked_browser_native_assets(&context, &output, "Debug").unwrap_err();
@@ -102,15 +103,12 @@ fn browser_test_staging_rejects_missing_or_ambiguous_relinked_output() {
     );
 
     for project in ["OtherEntry", "Game"] {
-        write_native_assets(
-            &cache.join("player-tests/project-tests/obj").join(project).join(suffix),
-            project,
-        );
+        write_native_assets(&tests.join("project-tests/obj").join(project).join(suffix), project);
     }
     let error = stage_relinked_browser_native_assets(&context, &output, "Debug").unwrap_err();
     let expected_candidates = ["Game", "OtherEntry"].map(|project| {
-        cache
-            .join("player-tests/project-tests/obj")
+        tests
+            .join("project-tests/obj")
             .join(project)
             .join(suffix)
             .join("dotnet.native.wasm")
@@ -138,7 +136,10 @@ fn browser_test_staging_rejects_missing_or_ambiguous_relinked_output() {
 fn browser_relinked_nonthreaded_runtime_removes_stale_worker() {
     let directory = tempfile::tempdir().unwrap();
     let context = context(directory.path(), false);
-    let native = script_build_cache_dir(&context).join("obj/Game/Debug/net10.0/browser-wasm/wasm/for-publish");
+    let native = context
+        .paths
+        .msbuild_dir()
+        .join("obj/Game/Debug/net10.0/browser-wasm/wasm/for-publish");
     write_native_assets(&native, "threaded");
     let output = directory.path().join("staged");
     std::fs::create_dir(&output).unwrap();

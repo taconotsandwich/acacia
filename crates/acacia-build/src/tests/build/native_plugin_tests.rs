@@ -360,7 +360,7 @@ scale = [1.0, 1.0, 1.0]
     super::assets::step_pack_nodes_with_catalog(&ctx, &catalog)
         .expect("packing a world with an imported-model fragment instance must expand it");
 
-    let packed = ctx.build_dir.join("data").join("worlds").join("main.bin");
+    let packed = ctx.paths.product_dir().join("data").join("worlds").join("main.bin");
     let bytes = std::fs::read(&packed).expect("the world should be packed");
     let node_file = acacia_node::binary::read::read_binary(&bytes).expect("packed node file decodes");
     assert!(

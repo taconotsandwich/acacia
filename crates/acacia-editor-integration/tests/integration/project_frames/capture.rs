@@ -193,7 +193,7 @@ pub(super) fn player(project: &Path, frame: u32) -> Vec<u8> {
 
 /// The one data folder the CLI built for this host.
 fn built_data(project: &Path) -> PathBuf {
-    let data: Vec<_> = std::fs::read_dir(project.join("builds"))
+    let data: Vec<_> = std::fs::read_dir(project.join("builds/client"))
         .expect("the CLI's builds")
         .map(|entry| entry.expect("a build").path().join("dev/linked/data"))
         .filter(|data| data.join("runtime.bin").is_file())

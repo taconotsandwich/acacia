@@ -444,7 +444,7 @@ intensity = 50.0
     .unwrap();
     step_pack_nodes(&ctx).unwrap();
 
-    let bin_path = ctx.build_dir.join("data/worlds/complex.bin");
+    let bin_path = ctx.paths.product_dir().join("data/worlds/complex.bin");
     assert!(bin_path.exists());
 
     let bin_data = std::fs::read(&bin_path).unwrap();

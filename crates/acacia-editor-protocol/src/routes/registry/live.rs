@@ -3,6 +3,7 @@ pub mod api {
     pub const AUTHORING_LIGHTING_BAKE_SCENE: &str = "Acacia.Editor.Authoring.Lighting.BakeScene";
     pub const DIAGNOSTICS_JOBS_CANCEL: &str = "Acacia.Editor.Diagnostics.Jobs.Cancel";
     pub const BUILD_BUILD_PIPELINE_BUILD: &str = "Acacia.Editor.Build.BuildPipeline.Build";
+    pub const BUILD_BUILD_PIPELINE_CLEAN: &str = "Acacia.Editor.Build.BuildPipeline.Clean";
     pub const VIEWPORT_RENDER_FRAME: &str = "Acacia.Editor.Viewport.RenderFrame";
     pub const GAME_VIEW_RENDER_FRAME: &str = "Acacia.Editor.GameView.RenderFrame";
     pub const GAME_VIEW_PLAY: &str = "Acacia.Editor.GameView.Play";
@@ -93,6 +94,23 @@ pub static ROUTES: &[RouteSpec] = &[
         refresh: &[RefreshTarget::Project, RefreshTarget::Jobs, RefreshTarget::Console],
         notes: &["Exactly one of id and profile is required."],
         binding: RouteBinding::Live(LiveRoute::BuildPipelineBuild),
+    },
+    RouteSpec {
+        constant: "BUILD_BUILD_PIPELINE_CLEAN",
+        api: api::BUILD_BUILD_PIPELINE_CLEAN,
+        kind: RouteKind::Command,
+        requirements: &[RouteRequirement::VisibleEditor, RouteRequirement::OpenProject],
+        description: "Remove the products and caches of a build profile.",
+        arguments: &[RouteArgument {
+            name: "id",
+            ty: "string",
+            required: true,
+            description: "Canonical target-dev or target-release profile id, with a -server suffix for the server.",
+        }],
+        result: "command result",
+        refresh: &[RefreshTarget::Project, RefreshTarget::Console],
+        notes: &[],
+        binding: RouteBinding::Live(LiveRoute::BuildPipelineClean),
     },
     RouteSpec {
         constant: "VIEWPORT_RENDER_FRAME",

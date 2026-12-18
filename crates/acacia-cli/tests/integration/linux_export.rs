@@ -178,8 +178,8 @@ fn linux_desktop_export_launches_and_exits_cleanly() {
 
     let name = export_support::sample_project_name();
     let bundle_dir = project
-        .join("builds")
-        .join("x86_64-unknown-linux-gnu")
+        .join("builds/client")
+        .join("linux")
         .join("dev")
         .join("bundle")
         .join(name);

@@ -68,7 +68,8 @@ fn player_build_without_the_ui_package_ignores_editor_folder_documents() {
     player.shutdown().unwrap();
     build_and_pack_content_groups(&ctx).unwrap();
     step_generate_catalog(&ctx).unwrap();
-    let catalog = BinaryCatalog::from_bytes(&std::fs::read(ctx.build_dir.join("data/catalog.bin")).unwrap()).unwrap();
+    let catalog =
+        BinaryCatalog::from_bytes(&std::fs::read(ctx.paths.product_dir().join("data/catalog.bin")).unwrap()).unwrap();
     assert!(catalog.resolve_id(message).is_some());
     for id in editor_ids {
         assert!(

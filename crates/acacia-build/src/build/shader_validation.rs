@@ -165,8 +165,8 @@ fn bake_shader_library(
 
     let variant_count = library.len();
     let encoded = library.encode().map_err(ShaderBuildError::from)?;
-    std::fs::create_dir_all(&ctx.build_dir)?;
-    let path = ctx.build_dir.join("shaders.acsl");
+    std::fs::create_dir_all(ctx.paths.product_dir())?;
+    let path = ctx.paths.shader_library();
     if std::fs::read(&path).ok().as_deref() != Some(encoded.as_slice()) {
         std::fs::write(&path, &encoded)?;
     }

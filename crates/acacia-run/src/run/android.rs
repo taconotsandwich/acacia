@@ -19,20 +19,13 @@ pub(super) fn run_android(
 ) -> Result<(), RunError> {
     // 1. Build: emits the Gradle project, native `.so`, packed data, and the
     //    asset-extraction manifest. Android is a client target, so never a server build.
-    cmd_build(project_dir, profile, TargetPlatform::Android, RuntimeRole::Client).map_err(RunError::from)?;
+    let paths = cmd_build(project_dir, profile, TargetPlatform::Android, RuntimeRole::Client)?;
 
     let manifest = ProjectManifest::load(project_dir)?;
     let app_name = manifest.project.name.clone();
     let app_id = format!("com.acacia.{}", sanitize_identifier(&app_name));
 
-    // 2. Locate the emitted Gradle project. Mirrors `BuildContext::new` +
-    //    `bundle_android`: build/<target>/<profile>/bundle/<name>-android.
-    let gradle_project = project_dir
-        .join("builds")
-        .join(TargetPlatform::Android.as_str())
-        .join(profile.cargo_profile())
-        .join("bundle")
-        .join(format!("{app_name}-android"));
+    let gradle_project = paths.bundle_entry();
     if !gradle_project.join("settings.gradle").exists() {
         return Err(RunError::AndroidGradleProjectNotFound { path: gradle_project });
     }

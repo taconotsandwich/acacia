@@ -25,13 +25,13 @@ enabled = []
         None,
     )
     .unwrap();
-    let runtime_dir = ctx.build_dir.join("runtime");
-    let scripts_dir = ctx.build_dir.join("scripts-native");
+    let runtime_dir = ctx.paths.product_dir().join("runtime");
+    let scripts_dir = ctx.paths.product_dir().join("scripts-native");
     std::fs::create_dir_all(&runtime_dir).unwrap();
     std::fs::create_dir_all(&scripts_dir).unwrap();
-    std::fs::create_dir_all(ctx.build_dir.join("data")).unwrap();
+    std::fs::create_dir_all(ctx.paths.product_dir().join("data")).unwrap();
     std::fs::write(runtime_dir.join("libacacia_runtime.so"), "fake-runtime").unwrap();
-    std::fs::write(ctx.build_dir.join("data/catalog.bin"), "fake-catalog").unwrap();
+    std::fs::write(ctx.paths.product_dir().join("data/catalog.bin"), "fake-catalog").unwrap();
     std::fs::write(scripts_dir.join("field_map.bin"), "fake-field-map").unwrap();
     std::fs::write(
         scripts_dir.join("behavior_manifest.json"),
@@ -69,8 +69,8 @@ enabled = []
 
     let ctx = BuildContext::new(project_dir, BuildProfile::Release, TargetPlatform::Linux, RuntimeRole::Server, None)
         .unwrap();
-    let runtime_dir = ctx.build_dir.join("runtime");
-    let scripts_dir = ctx.build_dir.join("scripts-native");
+    let runtime_dir = ctx.paths.product_dir().join("runtime");
+    let scripts_dir = ctx.paths.product_dir().join("scripts-native");
     std::fs::create_dir_all(&runtime_dir).unwrap();
     std::fs::create_dir_all(&scripts_dir).unwrap();
     std::fs::write(runtime_dir.join("acacia-runtime"), "fake-runtime").unwrap();
@@ -79,7 +79,7 @@ enabled = []
     assert!(linked_dir.join("testServer").exists());
     assert!(!linked_dir.join("test").exists());
     assert_eq!(
-        ctx.linked_executable_path().unwrap(),
+        ctx.paths.linked_executable().unwrap(),
         linked_dir.join("testServer")
     );
 }
@@ -115,9 +115,9 @@ kind = "no-std"
         None,
     )
     .unwrap();
-    let runtime_dir = ctx.build_dir.join("runtime");
-    let scripts_dir = ctx.build_dir.join("scripts-native");
-    let data_dir = ctx.build_dir.join("data");
+    let runtime_dir = ctx.paths.product_dir().join("runtime");
+    let scripts_dir = ctx.paths.product_dir().join("scripts-native");
+    let data_dir = ctx.paths.product_dir().join("data");
     std::fs::create_dir_all(&runtime_dir).unwrap();
     std::fs::create_dir_all(&scripts_dir).unwrap();
     std::fs::create_dir_all(data_dir.join("worlds")).unwrap();
@@ -177,9 +177,9 @@ target = "aarch64-unknown-none"
         None,
     )
     .unwrap();
-    let runtime_dir = ctx.build_dir.join("runtime");
-    let scripts_dir = ctx.build_dir.join("scripts-native");
-    let data_dir = ctx.build_dir.join("data");
+    let runtime_dir = ctx.paths.product_dir().join("runtime");
+    let scripts_dir = ctx.paths.product_dir().join("scripts-native");
+    let data_dir = ctx.paths.product_dir().join("data");
     std::fs::create_dir_all(&runtime_dir).unwrap();
     std::fs::create_dir_all(&scripts_dir).unwrap();
     std::fs::create_dir_all(data_dir.join("worlds")).unwrap();
@@ -252,8 +252,8 @@ enabled = []
     .unwrap();
     let ctx = BuildContext::new(project_dir, BuildProfile::Release, TargetPlatform::Linux, RuntimeRole::Server, None)
         .unwrap();
-    let runtime_dir = ctx.build_dir.join("runtime");
-    let scripts_dir = ctx.build_dir.join("scripts-native");
+    let runtime_dir = ctx.paths.product_dir().join("runtime");
+    let scripts_dir = ctx.paths.product_dir().join("scripts-native");
     std::fs::create_dir_all(&runtime_dir).unwrap();
     std::fs::create_dir_all(&scripts_dir).unwrap();
     let runtime = runtime_dir.join("acacia-runtime");
@@ -296,8 +296,8 @@ enabled = []
         None,
     )
     .unwrap();
-    let runtime_dir = ctx.build_dir.join("runtime");
-    let scripts_dir = ctx.build_dir.join("scripts-native");
+    let runtime_dir = ctx.paths.product_dir().join("runtime");
+    let scripts_dir = ctx.paths.product_dir().join("scripts-native");
     std::fs::create_dir_all(&runtime_dir).unwrap();
     std::fs::create_dir_all(&scripts_dir).unwrap();
     std::fs::write(runtime_dir.join("libacacia_runtime.a"), "fake-runtime").unwrap();
@@ -468,7 +468,7 @@ enabled = []
         None,
     )
     .unwrap();
-    let linked_dir = ctx.build_dir.join("linked");
+    let linked_dir = ctx.paths.product_dir().join("linked");
     std::fs::create_dir_all(&linked_dir).unwrap();
     std::fs::write(linked_dir.join("my-game"), "fake-executable").unwrap();
 
@@ -495,15 +495,15 @@ fn step6_bundle_goes_where_the_build_asks() {
         None,
     )
     .unwrap();
-    ctx.bundle_dir = Some(dir.path().join("apps.noindex"));
-    let linked_dir = ctx.build_dir.join("linked");
+    ctx.paths = ctx.paths.clone().with_bundle_dir(dir.path().join("apps.noindex"));
+    let linked_dir = ctx.paths.product_dir().join("linked");
     std::fs::create_dir_all(&linked_dir).unwrap();
     std::fs::write(linked_dir.join("my-game"), "fake-executable").unwrap();
 
     let bundle_dir = step_bundle(&ctx, &linked_dir, None).unwrap();
     assert_eq!(bundle_dir, dir.path().join("apps.noindex"));
     assert!(bundle_dir.join("my-game.app/Contents/Info.plist").exists());
-    assert!(!ctx.build_dir.join("bundle").exists());
+    assert!(!ctx.paths.product_dir().join("bundle").exists());
 }
 
 #[test]
@@ -534,7 +534,7 @@ enabled = []
     )
     .unwrap();
     std::fs::write(project_dir.join("Cargo.toml"), "[workspace]\n[profile.release]\nstrip = \"none\"\n").unwrap();
-    let linked_dir = ctx.build_dir.join("linked");
+    let linked_dir = ctx.paths.product_dir().join("linked");
     std::fs::create_dir_all(&linked_dir).unwrap();
     std::fs::write(linked_dir.join("my-game"), "fake-executable").unwrap();
 
@@ -566,7 +566,7 @@ enabled = []
         BuildContext::new(project_dir, BuildProfile::Release, TargetPlatform::Linux, RuntimeRole::Server, None)
             .unwrap();
     std::fs::write(project_dir.join("Cargo.toml"), "[workspace]\n[profile.release]\nstrip = \"none\"\n").unwrap();
-    let linked_dir = ctx.build_dir.join("linked");
+    let linked_dir = ctx.paths.product_dir().join("linked");
     std::fs::create_dir_all(&linked_dir).unwrap();
     std::fs::write(linked_dir.join("my-gameServer"), "fake-executable").unwrap();
 
@@ -603,7 +603,7 @@ enabled = []
         None,
     )
     .unwrap();
-    let linked_dir = ctx.build_dir.join("linked");
+    let linked_dir = ctx.paths.product_dir().join("linked");
     std::fs::create_dir_all(&linked_dir).unwrap();
     std::fs::write(linked_dir.join("libacacia_runtime.so"), "fake-runtime").unwrap();
 
@@ -644,7 +644,7 @@ enabled = []
         None,
     )
     .unwrap();
-    let linked_dir = ctx.build_dir.join("linked");
+    let linked_dir = ctx.paths.product_dir().join("linked");
     std::fs::create_dir_all(&linked_dir).unwrap();
     std::fs::write(linked_dir.join("libacacia_runtime.a"), "fake-runtime").unwrap();
 

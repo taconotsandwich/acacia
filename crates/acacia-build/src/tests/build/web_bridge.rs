@@ -35,7 +35,7 @@ fn write_web_bridge_artifacts_writes_generated_bridge_files_under_cache_dir() {
     for testing in [false, true] {
         let directory = tempfile::tempdir().unwrap();
         let ctx = context(directory.path(), testing);
-        let bridge_dir = ctx.cache_dir.join("web-bridge");
+        let bridge_dir = ctx.paths.cache_dir().join("web-bridge");
 
         let (c_path, js_path, host_js_path, browser_exports_cs_path) = write_web_bridge_artifacts(&ctx).unwrap();
 

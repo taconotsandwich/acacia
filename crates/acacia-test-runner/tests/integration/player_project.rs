@@ -113,7 +113,7 @@ fn qualify_player(target: TestTarget, device: Option<String>) {
         TestTarget::IosSimulator => acacia_build::TargetPlatform::IosSimulator,
         TestTarget::Web => unreachable!(),
     };
-    let built = project.join("builds/tests").join(target.as_str()).join("debug");
+    let built = project.join("builds/tests").join(target.package_token()).join("dev");
     assert!(built.join("data/runtime.bin").is_file());
     assert!(built.join("data/catalog.bin").is_file());
 }

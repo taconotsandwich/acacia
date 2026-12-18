@@ -32,9 +32,10 @@ impl ImportRole {
 
 /// The runtime a player product, a native plugin build or a host process
 /// is built for: the client, or the dedicated server.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum RuntimeRole {
+    #[default]
     Client,
     Server,
 }

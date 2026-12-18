@@ -209,6 +209,7 @@ public sealed partial class EditorApiSurfaceTests
             "profile": "{{profile}}",
             "result": "{{result}}",
             "outputPath": "{{outputPath}}",
+            "executablePath": "{{outputPath}}/player",
             "durationMs": 125.0,
             "warnings": [],
             "errors": []
@@ -352,6 +353,7 @@ public sealed partial class EditorApiSurfaceTests
             "Desktop Dev",
             BuildTarget.MacOS,
             BuildConfiguration.Debug,
+            RuntimeRole.Client,
             "build/player/macos",
             "assets/node-assets/main.node",
             Development: true,

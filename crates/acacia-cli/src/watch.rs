@@ -76,8 +76,12 @@ impl Input {
 /// Hidden files and the output tools leave beside the sources, which a build
 /// writes itself and which would otherwise run it again forever.
 fn is_generated(name: &std::ffi::OsStr) -> bool {
-    name.to_str()
-        .is_some_and(|name| name.starts_with('.') || matches!(name, "bin" | "obj" | "target" | "caches"))
+    name.to_str().is_some_and(|name| {
+        name.starts_with('.')
+            || matches!(name, "bin" | "obj" | "target")
+            || name == acacia_paths::PROJECT_MACHINE_LOCAL_DIR
+            || name == acacia_paths::PROJECT_BUILDS_DIR
+    })
 }
 
 /// What a command working on the project at `project` reads.

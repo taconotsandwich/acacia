@@ -306,7 +306,7 @@ fn browser_publish_cache_cleanup_removes_project_scoped_browser_wasm_slices() {
     let browser_obj = scripts_dir.join("obj/Debug/net10.0/browser-wasm");
     let browser_relink = browser_obj.join("wasm/for-publish");
     let normal_obj = scripts_dir.join("obj/Debug/net10.0/ref");
-    let cache_dir = acacia_paths::project_cache_dir(dir.path());
+    let cache_dir = context.paths.cache_dir().to_path_buf();
     let cache_browser_bin = cache_dir.join("scripts/bin/GameAssembly/Debug/net10.0/browser-wasm");
     let cache_normal_bin = cache_dir.join("scripts/bin/GameAssembly/Debug/net10.0/native");
     let cache_browser_obj = cache_dir.join("scripts/obj/GameAssembly/Debug/net10.0/browser-wasm");

@@ -21,6 +21,8 @@ mod bundle_step;
 mod cargo_graph;
 #[path = "build/cargo_jobs.rs"]
 mod cargo_jobs;
+#[path = "build/clean.rs"]
+mod clean;
 #[path = "build/content_group_assets.rs"]
 mod content_group_assets;
 #[path = "build/content_group_format.rs"]
@@ -30,6 +32,7 @@ mod content_groups;
 #[cfg_attr(not(test), allow(dead_code))]
 #[path = "build/content_image.rs"]
 mod content_image;
+pub use clean::{CleanSelector, clean_products};
 #[path = "build/context.rs"]
 mod context;
 #[path = "build/dotnet_command.rs"]
@@ -52,8 +55,6 @@ mod managed;
 mod managed_coreclr;
 #[path = "build/managed_metadata.rs"]
 mod managed_metadata;
-#[path = "build/managed_msbuild.rs"]
-mod managed_msbuild;
 #[path = "build/managed_packages.rs"]
 mod managed_packages;
 #[path = "build/managed_source_generator.rs"]
@@ -69,6 +70,9 @@ mod native_build;
 mod native_plugins;
 #[path = "build/no_std_host.rs"]
 mod no_std_host;
+#[path = "build/paths.rs"]
+mod paths;
+pub use paths::BuildPaths;
 #[path = "build/node_capabilities.rs"]
 mod node_capabilities;
 #[path = "build/node_validation.rs"]
@@ -221,7 +225,7 @@ pub fn cmd_build(
     profile: BuildProfile,
     target: TargetPlatform,
     role: RuntimeRole,
-) -> Result<(), BuildError> {
+) -> Result<BuildPaths, BuildError> {
     cmd_build_with_options(project_dir, profile, target, role, BuildOptions::default())
 }
 
@@ -231,19 +235,19 @@ pub fn cmd_build_with_options(
     target: TargetPlatform,
     role: RuntimeRole,
     options: BuildOptions,
-) -> Result<(), BuildError> {
-    build_project(project_dir, profile, target, role, options).map(|_| ())
+) -> Result<BuildPaths, BuildError> {
+    build_project(project_dir, profile, target, role, options)
 }
 
-/// Build the normal authored project and return its bundle output directory.
+/// Build the normal authored project and return the paths of its product.
 pub fn build_project(
     project_dir: &Path,
     profile: BuildProfile,
     target: TargetPlatform,
     role: RuntimeRole,
     options: BuildOptions,
-) -> Result<PathBuf, BuildError> {
-    build_project_outcome(project_dir, profile, target, role, options).bundle_dir
+) -> Result<BuildPaths, BuildError> {
+    build_project_outcome(project_dir, profile, target, role, options).paths
 }
 
 /// Build the normal authored project and return a structured [`BuildReport`].
@@ -259,24 +263,35 @@ pub fn build_project_report(
 }
 
 /// Build the normal authored project, returning a structured [`BuildReport`]
-/// for both succeeded and failed builds alongside the bundle directory result.
+/// for both succeeded and failed builds alongside the product paths result.
 pub fn build_project_report_outcome(
     project_dir: &Path,
     profile: BuildProfile,
     target: TargetPlatform,
     role: RuntimeRole,
     options: BuildOptions,
-) -> (acacia_editor_protocol::build::BuildReport, Result<PathBuf, BuildError>) {
-    use acacia_editor_protocol::build::{BuildProfileId, BuildReport, BuildResultKind};
+) -> (
+    acacia_editor_protocol::build::BuildReport,
+    Result<BuildPaths, BuildError>,
+) {
+    use acacia_editor_protocol::build::{BuildConfiguration, BuildProfileId, BuildReport, BuildResultKind};
     let started = std::time::Instant::now();
     let execution = build_project_outcome(project_dir, profile, target, role, options);
-    let profile_id = BuildProfileId(format!("{}-{}", target.package_token(), profile.cargo_profile()));
+    let profile_id = BuildProfileId::new(
+        protocol_target(target),
+        match profile {
+            BuildProfile::Dev => BuildConfiguration::Debug,
+            BuildProfile::Release => BuildConfiguration::Release,
+        },
+        role,
+    );
     let duration = started.elapsed();
-    let report = match &execution.bundle_dir {
-        Ok(path) => BuildReport {
+    let report = match &execution.paths {
+        Ok(paths) => BuildReport {
             profile: profile_id,
             result: BuildResultKind::Succeeded,
-            output_path: path.display().to_string(),
+            output_path: paths.bundle_dir().display().to_string(),
+            executable_path: paths.bundle_executable().map(|path| path.display().to_string()),
             duration,
             warnings: Vec::new(),
             errors: Vec::new(),
@@ -287,6 +302,7 @@ pub fn build_project_report_outcome(
             profile: profile_id,
             result: BuildResultKind::Failed,
             output_path: String::new(),
+            executable_path: None,
             duration,
             warnings: Vec::new(),
             errors: vec![error.to_string()],
@@ -294,11 +310,28 @@ pub fn build_project_report_outcome(
             bundle_size: None,
         },
     };
-    (report, execution.bundle_dir)
+    (report, execution.paths)
+}
+
+fn protocol_target(target: TargetPlatform) -> acacia_editor_protocol::build::BuildTarget {
+    use acacia_editor_protocol::build::BuildTarget;
+    match target {
+        TargetPlatform::Windows => BuildTarget::Windows,
+        TargetPlatform::MacOS => BuildTarget::MacOS,
+        TargetPlatform::Linux => BuildTarget::Linux,
+        TargetPlatform::SteamOS => BuildTarget::SteamOS,
+        TargetPlatform::Fedora => BuildTarget::Fedora,
+        TargetPlatform::Ubuntu => BuildTarget::Ubuntu,
+        TargetPlatform::Web => BuildTarget::Web,
+        TargetPlatform::Ios => BuildTarget::Ios,
+        TargetPlatform::Android => BuildTarget::Android,
+        TargetPlatform::IosSimulator => BuildTarget::IosSimulator,
+        TargetPlatform::Bare => BuildTarget::Bare,
+    }
 }
 
 struct BuildExecution {
-    bundle_dir: Result<PathBuf, BuildError>,
+    paths: Result<BuildPaths, BuildError>,
     stages: Vec<acacia_editor_protocol::build::BuildStageTiming>,
     bundle_size: Option<acacia_editor_protocol::build::BundleSizeSummary>,
 }
@@ -318,7 +351,7 @@ fn build_project_outcome(
     )
     .entered();
     let empty_err = |err: BuildError| BuildExecution {
-        bundle_dir: Err(err),
+        paths: Err(err),
         stages: Vec::new(),
         bundle_size: None,
     };
@@ -341,13 +374,13 @@ fn build_project_outcome(
     }
 }
 
-fn build_context(ctx: BuildContext, options: BuildOptions) -> Result<PathBuf, BuildError> {
-    build_context_outcome(ctx, options).bundle_dir
+fn build_context(ctx: BuildContext, options: BuildOptions) -> Result<BuildPaths, BuildError> {
+    build_context_outcome(ctx, options).paths
 }
 
 fn build_context_outcome(mut ctx: BuildContext, options: BuildOptions) -> BuildExecution {
     let fail = |err: BuildError| BuildExecution {
-        bundle_dir: Err(err),
+        paths: Err(err),
         stages: Vec::new(),
         bundle_size: None,
     };
@@ -435,7 +468,7 @@ fn build_context_outcome(mut ctx: BuildContext, options: BuildOptions) -> BuildE
 
     let mut progress = BuildProgress::stderr(options.size_report.is_some());
     let mut bundle_size = None;
-    let bundle_dir = (|| -> Result<PathBuf, BuildError> {
+    let paths = (|| -> Result<BuildPaths, BuildError> {
         progress.run(BuildStage::ResolvePackages, || step_resolve_packages(&mut ctx))?;
         let import_service = progress.run(BuildStage::ImportAssets, || {
             reset_build_data_dir(&ctx)?;
@@ -487,16 +520,16 @@ fn build_context_outcome(mut ctx: BuildContext, options: BuildOptions) -> BuildE
             step_bundle(&ctx, &linked_dir, managed.host_mode)
         })?;
 
-        eprintln!("build output: {}", ctx.build_dir.display());
+        eprintln!("build output: {}", ctx.paths.product_dir().display());
         if let Some(size_options) = options.size_report.as_ref() {
             bundle_size = progress.run(BuildStage::MeasureBundle, || {
                 Ok(step_size_report(&ctx, &bundle_dir, size_options))
             })?;
         }
-        Ok(bundle_dir)
+        Ok(ctx.paths.clone())
     })();
     BuildExecution {
-        bundle_dir,
+        paths,
         stages: progress.into_stages(),
         bundle_size,
     }

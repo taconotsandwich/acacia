@@ -115,7 +115,7 @@ enabled = ["acacia-rendering3d"]
         "must report the runtime deserialization error and node: {issues:?}"
     );
     assert!(
-        !ctx.build_dir.join("data/worlds/main.bin").exists(),
+        !ctx.paths.product_dir().join("data/worlds/main.bin").exists(),
         "a world with undecodable component data must not ship"
     );
 }
@@ -152,7 +152,7 @@ enabled = ["acacia-rendering3d"]
     )
     .unwrap();
     step_pack_nodes(&ctx).expect("a current-shape DirectionalLight3D must pack cleanly");
-    assert!(ctx.build_dir.join("data/worlds/main.bin").is_file());
+    assert!(ctx.paths.product_dir().join("data/worlds/main.bin").is_file());
 }
 
 #[cfg(feature = "acacia-rendering3d")]

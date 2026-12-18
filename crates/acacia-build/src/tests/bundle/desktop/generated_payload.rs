@@ -5,8 +5,8 @@ fn resources_cannot_replace_generated_payloads_or_publish_a_broken_bundle() {
     for destination in ["data/runtime.bin", "data/catalog.bin", "scripts/GameAssembly.dll"] {
         let project = tempfile::tempdir().unwrap();
         let output = tempfile::tempdir().unwrap();
-        let executable = fake_linked_executable(project.path(), "linux", "game");
-        let generated = executable.parent().unwrap().join(destination);
+        let paths = linked_paths(project.path(), TargetPlatform::Linux, "game", output.path());
+        let generated = paths.linked_dir().join(destination);
         std::fs::create_dir_all(generated.parent().unwrap()).unwrap();
         std::fs::write(&generated, "generated payload").unwrap();
         std::fs::write(project.path().join("replacement"), "user resource").unwrap();
@@ -16,7 +16,7 @@ fn resources_cannot_replace_generated_payloads_or_publish_a_broken_bundle() {
         );
         std::fs::create_dir(output.path().join("game")).unwrap();
         std::fs::write(output.path().join("game/previous"), "published").unwrap();
-        let error = bundle_linux(output.path(), "game", &executable, None)
+        let error = bundle_linux(&paths, &project_manifest(project.path()), None)
             .unwrap_err()
             .to_string();
         assert!(error.contains("generated") && error.contains("replacement"), "{error}");

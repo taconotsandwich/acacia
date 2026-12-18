@@ -27,6 +27,7 @@ acacia-import-cli = { path = "../acacia-import-cli", default-features = false, o
 acacia-lightbake = { path = "../acacia-lightbake", features = ["scene"], optional = true }
 acacia-editor-cli = { path = "../acacia-editor-cli", default-features = false, optional = true }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "authoring"] }
+acacia-paths = { path = "../acacia-paths" }
 acacia-pkg = { path = "../acacia-pkg" }
 acacia-run = { path = "../acacia-run", default-features = false, optional = true }
 # The rendering package's product tests play each project on the linked GPU.

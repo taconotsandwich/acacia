@@ -29,6 +29,17 @@ const APPLICATION_DIRECTORY: &str = "acacia";
 /// than one per byproduct. The visible root makes generated state easy to inspect.
 pub const PROJECT_MACHINE_LOCAL_DIR: &str = "caches";
 
+/// Name of the directory inside a project that holds its build products.
+pub const PROJECT_BUILDS_DIR: &str = "builds";
+
+/// A project's build products root: `<project_root>/builds`.
+///
+/// Each product a build writes, and the editor's script output, lives in its
+/// own tree below it. Everything under it is rebuildable and never tracked.
+pub fn project_builds_dir(project_root: &Path) -> PathBuf {
+    project_root.join(PROJECT_BUILDS_DIR)
+}
+
 /// Name of the build cache inside [`PROJECT_MACHINE_LOCAL_DIR`].
 pub const PROJECT_CACHE_DIR: &str = "builds";
 

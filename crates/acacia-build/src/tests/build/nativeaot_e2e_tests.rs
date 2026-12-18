@@ -111,12 +111,9 @@ fn desktop_nativeaot_payload_is_a_single_native_library_without_runtimeconfig() 
     )
     .expect("desktop NativeAOT build should succeed");
 
-    // Staged payload lives at build/<target>/<profile>/linked/scripts (build_dir is
-    // keyed by TargetPlatform::as_str, which equals the rust target triple for
-    // desktop hosts).
-    let scripts_dir = project_dir
-        .join("builds")
-        .join(host.as_str())
+    let scripts_dir = acacia_paths::project_builds_dir(&project_dir)
+        .join("client")
+        .join(host.package_token())
         .join(BuildProfile::Release.cargo_profile())
         .join("linked")
         .join("scripts");

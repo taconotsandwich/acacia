@@ -43,14 +43,14 @@ impl PackedPlatform {
         }
     }
 
-    fn rust_target(self) -> &'static str {
+    fn target_token(self) -> &'static str {
         match self {
             #[cfg(all(target_os = "linux", target_arch = "x86_64", target_env = "gnu"))]
-            Self::Linux => "x86_64-unknown-linux-gnu",
+            Self::Linux => "linux",
             #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
-            Self::MacOs => "aarch64-apple-darwin",
+            Self::MacOs => "macos",
             #[cfg(all(target_os = "windows", target_arch = "x86_64"))]
-            Self::Windows => "x86_64-pc-windows-gnu",
+            Self::Windows => "windows",
         }
     }
 
@@ -133,7 +133,7 @@ pub(super) fn build_current_package() -> BuiltPackage {
 
     let source = project.join("assets/videos/packed.webm");
     fs::remove_file(&source).unwrap_or_else(|error| panic!("remove staged source {}: {error}", source.display()));
-    let build_dir = project.join("builds").join(platform.rust_target()).join("dev");
+    let build_dir = project.join("builds/client").join(platform.target_token()).join("dev");
     let data_dir = platform.bundle_data_dir(&build_dir);
     assert!(
         data_dir.join("catalog.bin").is_file(),

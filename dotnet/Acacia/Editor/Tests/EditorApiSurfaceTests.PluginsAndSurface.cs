@@ -283,6 +283,7 @@ public sealed partial class EditorApiSurfaceTests
 
             Assert.Equal(BuildResultKind.Succeeded, report.Result);
             Assert.Equal("/tmp/acacia-player", report.OutputPath);
+            Assert.Equal("/tmp/acacia-player/player", report.ExecutablePath);
         }
 
         var buildRequest = Assert.Single(transport.RequestJsons, requestJson =>
@@ -292,6 +293,7 @@ public sealed partial class EditorApiSurfaceTests
         var arguments = document.RootElement.GetProperty("arguments");
         Assert.Equal("desktop-dev", arguments.GetProperty("profile").GetProperty("id").GetString());
         Assert.Equal(aotJson, arguments.GetProperty("profile").GetProperty("aot").GetRawText());
+        Assert.Equal("client", arguments.GetProperty("profile").GetProperty("role").GetString());
         Assert.True(arguments.GetProperty("options").GetProperty("clean").GetBoolean());
     }
 

@@ -320,14 +320,14 @@ enabled = []
         None,
     )
     .unwrap();
-    let stale = ctx.build_dir.join("data/scenes/stale.bin");
+    let stale = ctx.paths.product_dir().join("data/scenes/stale.bin");
     std::fs::create_dir_all(stale.parent().unwrap()).unwrap();
     std::fs::write(&stale, b"stale").unwrap();
 
     reset_build_data_dir(&ctx).unwrap();
 
     assert!(!stale.exists());
-    assert!(ctx.build_dir.join("data").is_dir());
+    assert!(ctx.paths.product_dir().join("data").is_dir());
 }
 
 #[test]

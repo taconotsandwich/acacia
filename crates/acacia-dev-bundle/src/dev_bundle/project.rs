@@ -29,19 +29,18 @@ pub(super) fn build_application(
         BuildProfile::Dev
     };
     options.bundle_dir = Some(application_bundle_dir(root, name, target, profile));
-    let output = build_project(
+    let paths = build_project(
         &root.join(format!("crates/{name}-app")),
         profile,
         target,
         RuntimeRole::Client,
         options,
     )?;
-    let (executable, payload) = if target == TargetPlatform::MacOS {
-        let contents = output.join(format!("{name}.app/Contents"));
-        (contents.join("MacOS").join(name), contents.join("Resources"))
+    let executable = paths.bundle_executable().ok_or(BundleError::DesktopHostRequired)?;
+    let payload = if target == TargetPlatform::MacOS {
+        paths.bundle_entry().join("Contents/Resources")
     } else {
-        let bundle = output.join(name);
-        (bundle.join(name), bundle)
+        paths.bundle_entry()
     };
     Ok(BuiltApplication { executable, payload })
 }

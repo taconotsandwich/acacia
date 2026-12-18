@@ -23,17 +23,12 @@ pub(super) fn run_ios_simulator(
         });
     }
 
-    cmd_build(project_dir, profile, TargetPlatform::IosSimulator, RuntimeRole::Client).map_err(RunError::from)?;
+    let paths = cmd_build(project_dir, profile, TargetPlatform::IosSimulator, RuntimeRole::Client)?;
 
     let manifest = ProjectManifest::load(project_dir)?;
     let app_name = manifest.project.name.clone();
     let bundle_id = format!("com.acacia.{}", sanitize_identifier(&app_name));
-    let ios_project = project_dir
-        .join("builds")
-        .join(TargetPlatform::IosSimulator.as_str())
-        .join(profile.cargo_profile())
-        .join("bundle")
-        .join(format!("{app_name}-ios"));
+    let ios_project = paths.bundle_entry();
     if !ios_project
         .join(format!("{app_name}.xcodeproj/project.pbxproj"))
         .exists()

@@ -3,6 +3,7 @@ use crate::{
     EditorHostRequest,
     routes::{LiveArguments, RouteArgumentError, route_spec, validate_live_arguments},
 };
+use acacia_asset::RuntimeRole;
 use serde_json::json;
 
 fn request(arguments: serde_json::Value) -> EditorHostRequest {
@@ -26,10 +27,17 @@ fn build_route_accepts_both_managed_overloads_and_rejects_ambiguous_requests() {
     };
     assert_eq!(parsed.selection, BuildSelection::Id(BuildProfileId("linux-dev".into())));
     assert_eq!(parsed.options, BuildOptions::default());
-    let profile = BuildProfile::platform(BuildTarget::MacOS, BuildConfiguration::Release, "macOS".into());
+    let profile = BuildProfile::platform(
+        BuildTarget::MacOS,
+        BuildConfiguration::Release,
+        RuntimeRole::Server,
+        "macOS".into(),
+    );
     let value = serde_json::to_value(&profile).unwrap();
     assert_eq!(value["target"], "MacOS");
     assert_eq!(value["configuration"], "Release");
+    assert_eq!(value["role"], "server");
+    assert_eq!(profile.id, BuildProfileId("macos-release-server".into()));
     let full = request(json!({"profile": value, "options": {"runAfterBuild": true}}));
     let LiveArguments::BuildPipelineBuild(parsed) = resolve_live_arguments(&full).unwrap() else {
         panic!("build is not a live route");
@@ -55,6 +63,7 @@ fn build_report_uses_the_managed_millisecond_wire_contract() {
         profile: BuildProfileId("linux-dev".into()),
         result: BuildResultKind::Succeeded,
         output_path: String::new(),
+        executable_path: Some("build/MyGame/MyGame".into()),
         duration: Duration::from_millis(1250),
         warnings: vec![],
         errors: vec![],
@@ -82,6 +91,7 @@ fn build_report_uses_the_managed_millisecond_wire_contract() {
     assert_eq!(value["profile"], "linux-dev");
     assert_eq!(value["result"], "Succeeded");
     assert_eq!(value["durationMs"], 1250.0);
+    assert_eq!(value["executablePath"], "build/MyGame/MyGame");
     assert_eq!(serde_json::from_value::<BuildReport>(value.clone()).unwrap(), report);
     for bad in [json!(-1), json!("00:00:01")] {
         let mut invalid = value.clone();
@@ -98,13 +108,19 @@ fn build_report_uses_the_managed_millisecond_wire_contract() {
     });
     let decoded: BuildReport = serde_json::from_value(legacy).unwrap();
     assert!(decoded.stages.is_empty());
+    assert!(decoded.executable_path.is_none());
     assert!(decoded.bundle_size.is_none());
 }
 
 #[test]
 fn build_profiles_preserve_all_three_aot_choices() {
     crate::initialize_editor_registry();
-    let profile = BuildProfile::platform(BuildTarget::Linux, BuildConfiguration::Release, "Linux".into());
+    let profile = BuildProfile::platform(
+        BuildTarget::Linux,
+        BuildConfiguration::Release,
+        RuntimeRole::Client,
+        "Linux".into(),
+    );
     for choice in [json!(false), json!(true), json!(null)] {
         let mut value = serde_json::to_value(&profile).unwrap();
         value["aot"] = choice.clone();
@@ -151,4 +167,53 @@ fn build_result_kind_wire_names_round_trip() {
         assert_eq!(BuildResultKind::from_wire(wire), Some(kind));
     }
     assert_eq!(BuildResultKind::from_wire("unknown"), None);
+}
+
+#[test]
+fn build_profile_ids_name_the_target_configuration_and_server_role() {
+    assert_eq!(
+        BuildProfileId::new(
+            BuildTarget::IosSimulator,
+            BuildConfiguration::Debug,
+            RuntimeRole::Client
+        )
+        .0,
+        "ios-sim-dev"
+    );
+    assert_eq!(
+        BuildProfileId::new(BuildTarget::Linux, BuildConfiguration::Release, RuntimeRole::Server).0,
+        "linux-release-server"
+    );
+}
+
+#[test]
+fn build_profile_without_a_role_is_a_client_profile() {
+    crate::initialize_editor_registry();
+    let profile = BuildProfile::platform(
+        BuildTarget::Linux,
+        BuildConfiguration::Debug,
+        RuntimeRole::Client,
+        "Linux".into(),
+    );
+    let mut value = serde_json::to_value(&profile).unwrap();
+    value.as_object_mut().unwrap().remove("role");
+    assert_eq!(serde_json::from_value::<BuildProfile>(value).unwrap(), profile);
+}
+
+#[test]
+fn clean_route_is_live_and_takes_exactly_one_profile_id() {
+    crate::initialize_editor_registry();
+    let clean = |arguments: serde_json::Value| EditorHostRequest {
+        target: None,
+        api: crate::routes::api::BUILD_BUILD_PIPELINE_CLEAN.into(),
+        arguments: serde_json::from_value(arguments).unwrap(),
+    };
+    let parsed = resolve_live_arguments(&clean(json!({"id": "linux-release-server"}))).unwrap();
+    assert_eq!(
+        parsed,
+        LiveArguments::BuildPipelineClean(BuildProfileId("linux-release-server".into()))
+    );
+    for value in [json!({}), json!({"id": ""}), json!({"id": 3})] {
+        assert!(resolve_live_arguments(&clean(value)).is_err());
+    }
 }

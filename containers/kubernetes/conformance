@@ -410,10 +410,7 @@ else
     finish
 fi
 case "$host_identity" in
-    Darwin/arm64)
-        client_executable="$project_dir/builds/aarch64-apple-darwin/release/bundle/backend-conformance.app/Contents/MacOS/backend-conformance"
-        client_working_dir="$(dirname -- "$client_executable")"
-        ;;
+    Darwin/arm64) ;;
     Linux/x86_64)
         for required in xvfb-run setsid; do require_command "$required"; done
         if [[ "$failures" -ne 0 ]]; then
@@ -425,14 +422,21 @@ case "$host_identity" in
             fail client-graphics "could not configure the software adapter"
             finish
         fi
-        client_executable="$project_dir/builds/x86_64-unknown-linux-gnu/release/bundle/backend-conformance/backend-conformance"
-        client_working_dir="$(dirname -- "$client_executable")"
         ;;
     *)
         fail client-host "unsupported conformance client host: $host_identity"
         finish
         ;;
 esac
+require_command jq
+if [[ "$failures" -ne 0 ]]; then
+    finish
+fi
+if ! mkdir -p -- "$evidence_dir"; then
+    fail evidence-dir "could not create $evidence_dir"
+    finish
+fi
+client_report="$evidence_dir/client-build-report.json"
 image_cleanup_needed=1
 if "$workspace_root/containers/server/build-image" "$project_dir" "$image_tag"; then
     pass server-image "$image_tag"
@@ -443,13 +447,15 @@ fi
 if (
     cd -- "$workspace_root" || exit 1
     env -u CARGO_BUILD_TARGET cargo run --quiet --locked -p acacia-cli \
-        --features build -- build --project "$project_dir" --profile release
+        --features build -- build --project "$project_dir" --profile release --json >"$client_report"
 ); then
     pass client-build "$host_identity release product"
 else
     fail client-build "native release client build failed"
     finish
 fi
+client_executable="$(jq -r '.executablePath // empty' "$client_report")"
+client_working_dir="$(dirname -- "$client_executable")"
 if [[ ! -x "$client_executable" ]]; then
     fail client-product "executable is missing: $client_executable"
     finish

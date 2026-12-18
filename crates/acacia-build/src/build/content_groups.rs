@@ -69,7 +69,7 @@ fn zstd_level_for(profile: BuildProfile) -> i32 {
 
 pub(super) fn step_pack_content_groups(ctx: &BuildContext) -> Result<(), BuildError> {
     let _span = tracing::info_span!(target: "acacia::build", "step_pack_content_groups").entered();
-    let groups_dir = ctx.build_dir.join("data/groups");
+    let groups_dir = ctx.paths.data_dir().join("groups");
     std::fs::create_dir_all(&groups_dir)?;
 
     let content_groups = &ctx.manifest.assets.content_groups;
@@ -250,7 +250,7 @@ pub(super) fn step_pack_content_groups(ctx: &BuildContext) -> Result<(), BuildEr
     ensure_dependencies_are_packed(&all_entries, &import_target.cache_key())?;
     validate_zone_profile_dependencies(ctx, &zone_registry, &packed_zone_profiles, &packed_asset_types)?;
 
-    let catalog_staging = ctx.build_dir.join("data/.catalog_staging");
+    let catalog_staging = ctx.paths.data_dir().join(".catalog_staging");
     std::fs::create_dir_all(&catalog_staging)?;
 
     let entries_toml = toml::to_string(&CatalogStaging {
@@ -343,7 +343,7 @@ struct CatalogStaging {
 
 pub(super) fn step_generate_catalog(ctx: &BuildContext) -> Result<(), BuildError> {
     let _span = tracing::info_span!(target: "acacia::build", "step_generate_catalog").entered();
-    let data_dir = ctx.build_dir.join("data");
+    let data_dir = ctx.paths.data_dir();
     let staging_path = data_dir.join(".catalog_staging/staging.toml");
 
     if !staging_path.exists() {
@@ -376,7 +376,7 @@ pub(super) fn step_generate_catalog(ctx: &BuildContext) -> Result<(), BuildError
 }
 
 pub(super) fn content_compression_cargo_features(ctx: &BuildContext) -> Result<Vec<String>, BuildError> {
-    let path = ctx.build_dir.join("data/catalog.bin");
+    let path = ctx.paths.data_dir().join("catalog.bin");
     let bytes = std::fs::read(&path).map_err(|source| ContentGroupBuildError::ReadPackedCatalog {
         path: path.clone(),
         source,

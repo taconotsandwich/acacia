@@ -239,3 +239,16 @@ fn game_input_routes_reject_input_outside_play_and_report_idle_state() {
 
 #[path = "profiler_targets.rs"]
 mod profiler_targets;
+
+#[test]
+fn build_pipeline_clean_checks_project_state_and_the_profile_id() {
+    crate::initialize_editor_registry();
+    let services = crate::editor_services::fixture::services_for_session(EditorSession::new());
+    let response = services.build_pipeline_clean(acacia_editor_protocol::build::BuildProfileId("linux-dev".into()));
+    assert_eq!(
+        response.error.as_ref().map(|error| &error.kind),
+        Some(&EditorHostErrorKind::State),
+        "{response:?}"
+    );
+    assert!(response.error.unwrap().message.contains("No project"));
+}

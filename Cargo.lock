@@ -1277,6 +1277,7 @@ dependencies = [
  "acacia-engine-packages",
  "acacia-file-lock",
  "acacia-fs",
+ "acacia-paths",
  "cargo_metadata",
  "clap",
  "serde",
@@ -1494,6 +1495,7 @@ dependencies = [
  "acacia-light3d",
  "acacia-lightbake",
  "acacia-node",
+ "acacia-paths",
  "acacia-pkg",
  "acacia-process-supervisor",
  "acacia-project",
@@ -2412,6 +2414,7 @@ dependencies = [
 name = "acacia-editor-protocol"
 version = "0.1.0"
 dependencies = [
+ "acacia-asset",
  "acacia-core",
  "acacia-file-lock",
  "acacia-scripting-tools",
@@ -2425,6 +2428,7 @@ dependencies = [
 name = "acacia-editor-rs"
 version = "0.1.0"
 dependencies = [
+ "acacia-asset",
  "acacia-binary",
  "acacia-core",
  "acacia-dylib",

@@ -82,7 +82,7 @@ route_group! {
         arguments: [
             ("profile", "string", false, "Build profile: 'dev' (default) or 'release'."),
             ("target", "string", false, "Target platform (e.g. linux, windows, web); defaults to the host platform."),
-            ("headless", "bool", false, "Build a headless / server target (default false)."),
+            ("role", "string", false, "Player role: 'client' (default) or 'server'."),
             ("outputPath", "string", false, "Player bundle destination, relative to the project."),
             ("startupNodeAsset", "string", false, "Project-relative startup node override."),
             ("aot", "bool", false, "Requested AOT state; must agree with a fixed target runtime."),

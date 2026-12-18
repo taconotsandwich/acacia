@@ -135,14 +135,14 @@ path = "Keyboard/Space"
     build_and_pack_content_groups(&initial).unwrap();
     let staged = std::fs::read(
         initial
-            .build_dir
+            .paths.product_dir()
             .join("data/settings/project/input.acaciadata"),
     )
     .unwrap();
     write_manifest("[]");
     let current = BuildContext::new(root, BuildProfile::Dev, TargetPlatform::Linux, RuntimeRole::Client, None).unwrap();
     let stale_path = current
-        .build_dir
+        .paths.product_dir()
         .join("data/settings/project/input.acaciadata");
     std::fs::create_dir_all(stale_path.parent().unwrap()).unwrap();
     std::fs::write(&stale_path, &staged).unwrap();

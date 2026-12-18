@@ -51,26 +51,18 @@ pub fn build_packaged_project_tests(
     if context.host_kind().is_no_std() {
         return Err(crate::error::HostBuildError::PlayerTestsRequireStdHost.into());
     }
-    context.test_host = Some(TestBuildHost::Player);
+    context.use_test_host(TestBuildHost::Player);
     context.process_cancellation = Some(Arc::clone(canceled));
     context.process_deadline = Some(deadline);
-    context.build_dir = context
-        .project_dir
-        .join("builds/tests")
-        .join(target.as_str())
-        .join(match profile {
-            BuildProfile::Dev => "debug",
-            BuildProfile::Release => "release",
-        });
-    context.cache_dir = context.cache_dir.join("player-tests");
-    let _lock = lock_build(&context.cache_dir, deadline, canceled)?;
-    let product = context.product_name();
+    let _lock = lock_build(context.paths.cache_dir(), deadline, canceled)?;
+    let product = context.product_name().to_owned();
     check()?;
-    let bundle = super::build_context(context, options)?;
+    let paths = super::build_context(context, options)?;
     check()?;
+    let bundle = paths.bundle_dir();
     if target == TargetPlatform::Web {
         return Ok(TestPlayerBuild {
-            product_path: bundle.clone(),
+            product_path: paths.bundle_entry(),
             bundle_dir: bundle,
             executable: None,
             bundle_id: None,
@@ -80,14 +72,9 @@ pub fn build_packaged_project_tests(
         target,
         TargetPlatform::Android | TargetPlatform::Ios | TargetPlatform::IosSimulator
     ) {
-        let platform = if target == TargetPlatform::Android {
-            "android"
-        } else {
-            "ios"
-        };
         return Ok(TestPlayerBuild {
             product_path: crate::bundle::assemble_mobile_application(
-                &bundle.join(format!("{product}-{platform}")),
+                &paths.bundle_entry(),
                 &product,
                 target,
                 profile,
@@ -102,20 +89,14 @@ pub fn build_packaged_project_tests(
             )),
         });
     }
-    let executable = match target {
-        TargetPlatform::MacOS => bundle.join(format!("{product}.app/Contents/MacOS/{product}")),
-        TargetPlatform::Windows => bundle.join(&product).join(format!("{product}.exe")),
-        _ => bundle.join(&product).join(&product),
-    };
+    let executable = paths
+        .bundle_executable()
+        .expect("every desktop target has a bundle executable");
     if !executable.is_file() {
         return Err(crate::error::HostBuildError::MissingPlayerTestExecutable { path: executable }.into());
     }
     Ok(TestPlayerBuild {
-        product_path: if target == TargetPlatform::MacOS {
-            bundle.join(format!("{product}.app"))
-        } else {
-            bundle.join(&product)
-        },
+        product_path: paths.bundle_entry(),
         bundle_dir: bundle,
         executable: Some(executable),
         bundle_id: None,

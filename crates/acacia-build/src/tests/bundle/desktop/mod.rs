@@ -1,4 +1,6 @@
 use super::*;
+use crate::bundle_test_paths::{linked_paths, project_manifest, write_linked_executable};
+use crate::platform::TargetPlatform;
 mod generated_payload;
 
 fn write_bundle_manifest(project_dir: &Path, bundle_toml: &str) {
@@ -7,14 +9,6 @@ fn write_bundle_manifest(project_dir: &Path, bundle_toml: &str) {
         format!("{bundle_toml}\n[engine.packages]\nenabled = []\n"),
     )
     .unwrap();
-}
-
-fn fake_linked_executable(project_dir: &Path, target_dir: &str, name: &str) -> PathBuf {
-    let linked = project_dir.join("builds").join(target_dir).join("dev/linked");
-    std::fs::create_dir_all(&linked).unwrap();
-    let executable = linked.join(name);
-    std::fs::write(&executable, "fake executable").unwrap();
-    executable
 }
 
 fn relative_tree(root: &Path) -> Vec<String> {
@@ -153,12 +147,16 @@ fn nativeaot_does_not_apply_coreclr_entitlement_requirements() {
 entitlements = "App.entitlements"
 "#,
     );
-    let executable = fake_linked_executable(temp.path(), "aarch64-apple-darwin", "TestGame");
+    let paths = linked_paths(
+        temp.path(),
+        TargetPlatform::MacOS,
+        "TestGame",
+        &temp.path().join("bundle"),
+    );
 
     bundle_macos(
-        &temp.path().join("bundle"),
-        "TestGame",
-        &executable,
+        &paths,
+        &project_manifest(temp.path()),
         Some(ManagedHostMode::NativeAot),
         None,
         None,
@@ -185,10 +183,10 @@ source = "native/not-built-on-macos.dll"
 platforms = ["windows"]
 "#,
     );
-    let executable = fake_linked_executable(temp.path(), "aarch64-apple-darwin", "TestGame");
     let output = temp.path().join("bundle");
+    let paths = linked_paths(temp.path(), TargetPlatform::MacOS, "TestGame", &output);
 
-    bundle_macos(&output, "TestGame", &executable, None, None, None, &|| false).unwrap();
+    bundle_macos(&paths, &project_manifest(temp.path()), None, None, None, &|| false).unwrap();
 
     let frameworks = output.join("TestGame.app/Contents/Frameworks");
     assert_eq!(
@@ -214,10 +212,10 @@ source = "native/Models/face.mlmodelc"
 destination = "Models/yolo/face.mlmodelc"
 "#,
     );
-    let executable = fake_linked_executable(temp.path(), "aarch64-apple-darwin", "TestGame");
     let output = temp.path().join("bundle");
+    let paths = linked_paths(temp.path(), TargetPlatform::MacOS, "TestGame", &output);
 
-    bundle_macos(&output, "TestGame", &executable, None, None, None, &|| false).unwrap();
+    bundle_macos(&paths, &project_manifest(temp.path()), None, None, None, &|| false).unwrap();
 
     let staged = output.join("TestGame.app/Contents/Resources/Models/yolo/face.mlmodelc");
     assert!(staged.is_dir());
@@ -243,10 +241,10 @@ LSUIElement = true
 CFBundleExecutable = "WrongExecutable"
 "#,
     );
-    let executable = fake_linked_executable(temp.path(), "aarch64-apple-darwin", "TestGame");
     let output = temp.path().join("bundle");
+    let paths = linked_paths(temp.path(), TargetPlatform::MacOS, "TestGame", &output);
 
-    bundle_macos(&output, "TestGame", &executable, None, None, None, &|| false).unwrap();
+    bundle_macos(&paths, &project_manifest(temp.path()), None, None, None, &|| false).unwrap();
 
     let plist = std::fs::read_to_string(output.join("TestGame.app/Contents/Info.plist")).unwrap();
     assert!(plist.contains("<key>NSCameraUsageDescription</key>\n    <string>Camera access is required.</string>"));
@@ -267,10 +265,10 @@ source = "native/typo/libMissing.dylib"
 platforms = ["macos"]
 "#,
     );
-    let executable = fake_linked_executable(temp.path(), "aarch64-apple-darwin", "TestGame");
     let output = temp.path().join("bundle");
+    let paths = linked_paths(temp.path(), TargetPlatform::MacOS, "TestGame", &output);
 
-    let error = bundle_macos(&output, "TestGame", &executable, None, None, None, &|| false).unwrap_err();
+    let error = bundle_macos(&paths, &project_manifest(temp.path()), None, None, None, &|| false).unwrap_err();
 
     let crate::BuildError::IO(error) = error else {
         panic!("expected file failure");
@@ -287,10 +285,11 @@ platforms = ["macos"]
 fn zero_declarations_preserve_existing_desktop_bundle_layouts() {
     let temp = tempfile::tempdir().unwrap();
     write_bundle_manifest(temp.path(), "");
-    let executable = fake_linked_executable(temp.path(), "aarch64-apple-darwin", "TestGame");
+    let manifest = project_manifest(temp.path());
 
     let macos_output = temp.path().join("macos-bundle");
-    bundle_macos(&macos_output, "TestGame", &executable, None, None, None, &|| false).unwrap();
+    let macos = linked_paths(temp.path(), TargetPlatform::MacOS, "TestGame", &macos_output);
+    bundle_macos(&macos, &manifest, None, None, None, &|| false).unwrap();
     let app = macos_output.join("TestGame.app");
     assert_eq!(
         relative_tree(&app),
@@ -308,11 +307,13 @@ fn zero_declarations_preserve_existing_desktop_bundle_layouts() {
     );
 
     let windows_output = temp.path().join("windows-bundle");
-    bundle_windows(&windows_output, "TestGame", &executable, None, &|| false).unwrap();
+    let windows = linked_paths(temp.path(), TargetPlatform::Windows, "TestGame", &windows_output);
+    bundle_windows(&windows, &manifest, None, &|| false).unwrap();
     assert_eq!(relative_tree(&windows_output.join("TestGame")), ["TestGame.exe"]);
 
     let linux_output = temp.path().join("linux-bundle");
-    bundle_linux(&linux_output, "TestGame", &executable, None).unwrap();
+    let linux = linked_paths(temp.path(), TargetPlatform::Linux, "TestGame", &linux_output);
+    bundle_linux(&linux, &manifest, None).unwrap();
     assert_eq!(relative_tree(&linux_output.join("TestGame")), ["TestGame", "launch.sh"]);
 }
 
@@ -322,10 +323,10 @@ fn linux_launcher_preserves_project_arguments_and_exit_status() {
     let temp = tempfile::tempdir().unwrap();
     write_bundle_manifest(temp.path(), "");
     let name = "Editor's app";
-    let executable = fake_linked_executable(temp.path(), "x86_64-unknown-linux-gnu", name);
-    std::fs::write(&executable, "#!/bin/sh\nprintf '%s\\0' \"$@\"\nexit 27\n").unwrap();
     let output = temp.path().join("bundle with spaces");
-    bundle_linux(&output, name, &executable, None).unwrap();
+    let paths = linked_paths(temp.path(), TargetPlatform::Linux, name, &output);
+    write_linked_executable(&paths, "#!/bin/sh\nprintf '%s\\0' \"$@\"\nexit 27\n");
+    bundle_linux(&paths, &project_manifest(temp.path()), None).unwrap();
     let arguments = ["/projects/my project", "", "--", "literal '$HOME' `value`"];
     let result = std::process::Command::new(output.join(name).join("launch.sh"))
         .args(arguments)
@@ -369,9 +370,10 @@ destination = "Config/runtime.json"
 "#,
     );
 
-    let windows_executable = fake_linked_executable(temp.path(), "x86_64-pc-windows-msvc", "TestGame.exe");
+    let manifest = project_manifest(temp.path());
     let windows_output = temp.path().join("windows-bundle");
-    bundle_windows(&windows_output, "TestGame", &windows_executable, None, &|| false).unwrap();
+    let windows_paths = linked_paths(temp.path(), TargetPlatform::Windows, "TestGame", &windows_output);
+    bundle_windows(&windows_paths, &manifest, None, &|| false).unwrap();
     let windows = windows_output.join("TestGame");
     assert!(windows.join("libAll.bin").exists());
     assert!(windows.join("WindowsOnly.dll").exists());
@@ -382,9 +384,9 @@ destination = "Config/runtime.json"
         "configuration"
     );
 
-    let linux_executable = fake_linked_executable(temp.path(), "ubuntu", "TestGame");
     let linux_output = temp.path().join("linux-bundle");
-    bundle_linux(&linux_output, "TestGame", &linux_executable, None).unwrap();
+    let linux_paths = linked_paths(temp.path(), TargetPlatform::Ubuntu, "TestGame", &linux_output);
+    bundle_linux(&linux_paths, &manifest, None).unwrap();
     let linux = linux_output.join("TestGame");
     assert!(linux.join("libAll.bin").exists());
     assert!(!linux.join("WindowsOnly.dll").exists());
@@ -447,16 +449,16 @@ entitlements = "App.entitlements"
 "#,
     );
 
-    let linked = temp.path().join("builds/aarch64-apple-darwin/dev/linked");
+    let output = temp.path().join("bundle");
+    let paths = bundle_paths(temp.path(), TargetPlatform::MacOS, "TestGame", &output);
+    let linked = paths.linked_dir();
     std::fs::create_dir_all(linked.join("data")).unwrap();
-    std::fs::copy(&executable, linked.join("TestGame")).unwrap();
+    std::fs::copy(&executable, paths.linked_executable().unwrap()).unwrap();
     std::fs::write(linked.join("data/catalog.bin"), "catalog").unwrap();
 
-    let output = temp.path().join("bundle");
     bundle_macos(
-        &output,
-        "TestGame",
-        &linked.join("TestGame"),
+        &paths,
+        &project_manifest(temp.path()),
         Some(ManagedHostMode::CoreClr),
         None,
         None,

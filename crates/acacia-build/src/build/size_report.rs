@@ -81,7 +81,7 @@ pub(super) fn step_size_report(
     bundle_dir: &Path,
     options: &SizeReportOptions,
 ) -> Option<BundleSizeSummary> {
-    let layout = resolve_layout(bundle_dir, &ctx.product_name(), ctx.target);
+    let layout = resolve_layout(bundle_dir, ctx.product_name(), ctx.target);
     let scan = match scan_bundle(&layout) {
         Ok(scan) => scan,
         Err(error) => {

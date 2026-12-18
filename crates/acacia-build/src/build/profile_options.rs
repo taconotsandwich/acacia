@@ -7,13 +7,14 @@ pub(super) fn apply(ctx: &mut BuildContext, options: &BuildOptions) -> Result<Op
         ctx.manifest.build.startup_world = Some(startup.clone());
     }
     ctx.import_cache_retry = options.import_cache_retry;
-    ctx.bundle_dir = options.bundle_dir.as_ref().map(|path| {
-        if path.is_absolute() {
+    if let Some(path) = &options.bundle_dir {
+        let dir = if path.is_absolute() {
             path.clone()
         } else {
             ctx.project_dir.join(path)
-        }
-    });
+        };
+        ctx.paths = ctx.paths.clone().with_bundle_dir(dir);
+    }
     Ok(mode)
 }
 

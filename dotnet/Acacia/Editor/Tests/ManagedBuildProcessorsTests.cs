@@ -8,7 +8,8 @@ public sealed class ManagedBuildProcessorsTests
 {
     private const string Build =
         """{"target":"ios-sim","label":"iOS Simulator","profile":"re"""
-        + """lease","outputPath":"artifacts/player","startupNodeAsset":"assets/scenes/start.acacia","aot":true}""";
+        + """lease","role":"server","outputPath":"artifacts/player","startup"""
+        + """NodeAsset":"assets/scenes/start.acacia","aot":true}""";
 
     [Theory]
     [InlineData("false")]
@@ -85,7 +86,8 @@ public sealed class ManagedBuildProcessorsTests
             Log
         );
         var profile = Assert.IsType<BuildProfile>(StampProcessor.LastProfile);
-        Assert.Equal(new BuildProfileId("ios-sim-release"), profile.Id);
+        Assert.Equal(new BuildProfileId("ios-sim-release-server"), profile.Id);
+        Assert.Equal(RuntimeRole.Server, profile.Role);
         Assert.Equal("iOS Simulator", profile.Name);
         Assert.Equal(BuildTarget.IosSimulator, profile.Target);
         Assert.Equal(BuildConfiguration.Release, profile.Configuration);
@@ -124,6 +126,7 @@ public sealed class ManagedBuildProcessorsTests
             name,
             BuildTarget.MacOS,
             BuildConfiguration.Debug,
+            RuntimeRole.Client,
             OutputPath: string.Empty,
             StartupNodeAsset: string.Empty,
             Development: true,
@@ -135,6 +138,7 @@ public sealed class ManagedBuildProcessorsTests
             new BuildProfileId("macos-dev"),
             result,
             OutputPath: string.Empty,
+            ExecutablePath: null,
             TimeSpan.FromSeconds(1),
             Array.Empty<string>(),
             Array.Empty<string>()

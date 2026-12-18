@@ -37,7 +37,7 @@ impl Gameplay {
             &[],
             None,
         );
-        let bundle = project.join("builds/web/dev/bundle");
+        let bundle = project.join("builds/client/web/dev/bundle");
         assert!(bundle.join("index.html").is_file(), "compiled browser bundle");
         let mut wasm = Vec::new();
         collect_wasm(workspace, &bundle, &mut wasm);

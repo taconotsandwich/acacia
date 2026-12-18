@@ -5,6 +5,7 @@ public sealed record BuildProfile(
     string Name,
     BuildTarget Target,
     BuildConfiguration Configuration,
+    RuntimeRole Role,
     string OutputPath,
     string StartupNodeAsset,
     bool Development,

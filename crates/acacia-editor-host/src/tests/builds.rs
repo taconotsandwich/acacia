@@ -133,6 +133,7 @@ fn profile_payload_preserves_the_fields_of_build_profile() {
         name: "Linux".into(),
         target: BuildTarget::Linux,
         configuration: BuildConfiguration::Release,
+        role: acacia_asset::RuntimeRole::Server,
         output_path: "artifacts/player".into(),
         startup_node_asset: "assets/start.acacia".into(),
         development: false,
@@ -144,6 +145,7 @@ fn profile_payload_preserves_the_fields_of_build_profile() {
     );
     build.output_path = Some(profile.output_path.clone().into());
     build.startup_node_asset = Some(profile.startup_node_asset.clone());
+    build.role = profile.role;
     for choice in [None, Some(false), Some(true)] {
         let profile = BuildProfile {
             aot: choice,
@@ -154,6 +156,7 @@ fn profile_payload_preserves_the_fields_of_build_profile() {
         assert_eq!(json["outputPath"], profile.output_path);
         assert_eq!(json["startupNodeAsset"], profile.startup_node_asset);
         assert_eq!(json["aot"], serde_json::json!(profile.aot));
+        assert_eq!(json["role"], profile.role.as_str());
     }
 }
 

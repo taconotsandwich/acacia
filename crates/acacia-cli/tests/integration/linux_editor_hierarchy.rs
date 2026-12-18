@@ -89,8 +89,10 @@ fn ensure_editor_built() -> &'static BuiltEditor {
         )
         .expect("build acacia-editor-app binary");
         cargo_lock.assert_unchanged();
-        let app_dir = output.join("acacia-editor");
-        let executable = app_dir.join("acacia-editor");
+        let app_dir = output.bundle_entry();
+        let executable = output
+            .bundle_executable()
+            .expect("a desktop build has a bundled executable");
         assert!(
             executable.is_file(),
             "missing built editor executable at {}",

@@ -23,7 +23,7 @@ Package: none. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| crate root (`src/lib.rs`) | `AcaciaPaths` (settings, state, data, cache and logs directories), the project folders under `PROJECT_MACHINE_LOCAL_DIR` (`project_cache_dir`, `project_packages_dir`, `project_bindings_dir`, `project_shaders_dir`), `editor_scripts_native_dir`, `editor_script_metadata_assembly_list`, `project_path_key`, `find_workspace_root` |
+| crate root (`src/lib.rs`) | `AcaciaPaths` (settings, state, data, cache and logs directories), the project folders under `PROJECT_MACHINE_LOCAL_DIR` (`project_cache_dir`, `project_packages_dir`, `project_bindings_dir`, `project_shaders_dir`), `project_builds_dir`, `editor_scripts_native_dir`, `editor_script_metadata_assembly_list`, `project_path_key`, `find_workspace_root` |
 | `engine_root` | `engine_source_root` and `engine_output_root`, exported from the crate root; apart from it because the output root discovers the user's cache and the crate root names the recents file |
 | `install`, `bundle` | `InstallLayout`, `Bundle` and `Tool`: each engine executable, the managed runtime (`dotnet_dir`, `dotnet_sdk_source_dir`), the shared native libraries (`native_libs_dir`), the engine source snapshot (`engine_source_dir`, which holds the samples), with the run-path entry each tool needs to find them (`native_rpath`), and the resources of a macOS app bundle, a prefix tree or loose Cargo output; `outer_macos_contents_dir_from_helper_executable` |
 | `runtime` | The per-user runtime directory (`runtime_dir`, `ensure_runtime_dir`) and the editor control socket names (`editor_control_socket`, `editor_control_sockets`) |
@@ -60,6 +60,9 @@ Package: none. Zone: runtime.
    `editor_script_metadata_assembly_list` names the list shared by editor
    script builds, App-host test builds and managed importers.
    `editor_scripts_native_dir` names both builds' weaver output directory.
+   Build products sit beside `PROJECT_MACHINE_LOCAL_DIR`, under
+   `project_builds_dir`, so every tool that ignores or walks them names
+   one root.
 3. On Unix `ensure_runtime_dir` creates the directory mode 0700 and
    refuses one that is not a directory, belongs to another user or is
    open to others, so a directory planted by another local user cannot

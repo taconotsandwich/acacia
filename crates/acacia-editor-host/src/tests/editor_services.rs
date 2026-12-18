@@ -268,7 +268,7 @@ fn build_player_route_starts_a_job_with_processors_around_it() {
         .with_argument("outputPath", "artifacts/player".into())
         .with_argument("startupNodeAsset", "assets/start.acacia".into())
         .with_argument("aot", true.into())
-        .with_argument("headless", true.into());
+        .with_argument("role", "server".into());
     let started = services.dispatch(&host, metrics, &request);
     services.deliver_editor_events();
 
@@ -309,7 +309,7 @@ fn build_player_route_starts_a_job_with_processors_around_it() {
     assert_eq!(
         options.role,
         acacia_asset::RuntimeRole::Server,
-        "a headless request builds the server player"
+        "a server role request builds the server player"
     );
     let ended = services.session().borrow().job(job).expect("the job");
     assert_eq!(ended.status, EditorJobStatus::Failed);

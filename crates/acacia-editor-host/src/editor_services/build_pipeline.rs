@@ -1,9 +1,12 @@
 use super::EditorServices;
 use crate::builds::{PlayerBuild, PlayerBuildReport};
+use acacia_asset::RuntimeRole;
+use acacia_editor::project::PlayerBuildOptions;
 use acacia_editor_protocol::{
     EditorHostErrorKind, EditorHostResponse, EditorHostValue,
     build::{
-        BuildConfiguration, BuildProfile, BuildReport, BuildRequest, BuildResultKind, BuildSelection, BuildTarget,
+        BuildConfiguration, BuildProfile, BuildProfileId, BuildReport, BuildRequest, BuildResultKind, BuildSelection,
+        BuildTarget,
     },
 };
 use std::{cell::Cell, time::Duration};
@@ -39,6 +42,41 @@ impl EditorServices {
         };
         response.refresh_hints = ["Project", "Jobs", "Console"].map(str::to_owned).to_vec();
         response
+    }
+
+    pub(crate) fn build_pipeline_clean(&self, id: BuildProfileId) -> EditorHostResponse {
+        let mut response = match self.clean_build_products(id) {
+            Ok(()) => EditorHostResponse::success(None),
+            Err((kind, message)) => EditorHostResponse::error(kind, message),
+        };
+        response.refresh_hints = ["Project", "Console"].map(str::to_owned).to_vec();
+        response
+    }
+
+    /// Remove the products and caches of the profile `id` names, while no
+    /// build runs.
+    fn clean_build_products(&self, id: BuildProfileId) -> Result<(), (EditorHostErrorKind, String)> {
+        let Some(root) = self.project_root() else {
+            return Err((EditorHostErrorKind::State, "No project is open.".into()));
+        };
+        if self.shut_down.get() {
+            return Err((EditorHostErrorKind::State, "The editor has shut down.".into()));
+        }
+        let (build, _) = resolve_profile(BuildSelection::Id(id)).map_err(invalid)?;
+        let Some(_claim) = self.claim_player_build() else {
+            return Err((
+                EditorHostErrorKind::State,
+                "A build is running; clean after it ends.".into(),
+            ));
+        };
+        let options = PlayerBuildOptions {
+            profile: build.profile.to_owned(),
+            target: Some(build.target.token.to_owned()),
+            role: build.role,
+            ..PlayerBuildOptions::default()
+        };
+        acacia_editor::project::clean_project_player(&root.to_string_lossy(), &options)
+            .map_err(|error| (EditorHostErrorKind::State, error.to_string()))
     }
 
     fn execute_build_request(&self, request: BuildRequest) -> Result<BuildReport, (EditorHostErrorKind, String)> {
@@ -101,6 +139,7 @@ impl EditorServices {
             profile: profile.id,
             result: report.result,
             output_path: profile.output_path,
+            executable_path: None,
             duration: report.duration,
             warnings: Vec::new(),
             errors: report.errors,
@@ -118,24 +157,34 @@ fn invalid(message: impl Into<String>) -> (EditorHostErrorKind, String) {
 /// output path, startup node and AOT choice of its target's platform
 /// profile; its id, name and development flag must match that profile.
 fn resolve_profile(selection: BuildSelection) -> Result<(PlayerBuild, BuildProfile), String> {
-    let (token, configuration, supplied) = match selection {
+    let (token, configuration, role, supplied) = match selection {
         BuildSelection::Id(id) => {
-            let (token, configuration) = if let Some(token) = id.0.strip_suffix("-dev") {
+            let (id, role) = match id.0.strip_suffix("-server") {
+                Some(client_id) => (client_id, RuntimeRole::Server),
+                None => (id.0.as_str(), RuntimeRole::Client),
+            };
+            let (token, configuration) = if let Some(token) = id.strip_suffix("-dev") {
                 (token.to_owned(), BuildConfiguration::Debug)
-            } else if let Some(token) = id.0.strip_suffix("-release") {
+            } else if let Some(token) = id.strip_suffix("-release") {
                 (token.to_owned(), BuildConfiguration::Release)
             } else {
                 return Err("Build profile ids must end in -dev or -release.".into());
             };
-            (token, configuration, None)
+            (token, configuration, role, None)
         }
-        BuildSelection::Profile(profile) => (profile.target.token().to_owned(), profile.configuration, Some(profile)),
+        BuildSelection::Profile(profile) => (
+            profile.target.token().to_owned(),
+            profile.configuration,
+            profile.role,
+            Some(profile),
+        ),
     };
     let target = acacia_engine_packages::platform_build_target(&token)
         .ok_or_else(|| format!("Unknown build target '{token}'."))?;
     let kind = BuildTarget::from_token(&token).ok_or_else(|| format!("Unknown build target '{token}'."))?;
-    let platform = BuildProfile::platform(kind, configuration, target.label.to_owned());
+    let platform = BuildProfile::platform(kind, configuration, role, target.label.to_owned());
     let mut build = PlayerBuild::new(target, configuration.profile());
+    build.role = role;
     let Some(profile) = supplied else {
         return Ok((build, platform));
     };

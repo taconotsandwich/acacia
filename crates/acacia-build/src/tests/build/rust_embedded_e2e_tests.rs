@@ -79,7 +79,7 @@ fn assert_rust_embedded_product(project_dir: &Path, profile: BuildProfile, host:
     // presence would mean a managed compile crept back into the pipeline, whereas
     // the pack step no longer requires them for native scripts.
     let build_files =
-        walk_files(&ctx.build_dir, WalkOptions::default()).expect("walk the build output tree");
+        walk_files(ctx.paths.product_dir(), WalkOptions::default()).expect("walk the build output tree");
     for artifact in managed_metadata::RUNTIME_METADATA_ARTIFACTS {
         let offenders: Vec<&PathBuf> = build_files
             .iter()
@@ -93,7 +93,7 @@ fn assert_rust_embedded_product(project_dir: &Path, profile: BuildProfile, host:
 
     // (2) No dynamically loaded plugin dylib: every plugin is embedded in
     // the host cargo graph, so `data/plugins` is never populated.
-    let plugins_dir = ctx.build_dir.join("data").join("plugins");
+    let plugins_dir = ctx.paths.product_dir().join("data").join("plugins");
     let staged_plugin_dylibs = if plugins_dir.is_dir() {
         walk_files(&plugins_dir, WalkOptions::default()).expect("walk the staged plugins dir")
     } else {
@@ -108,14 +108,14 @@ fn assert_rust_embedded_product(project_dir: &Path, profile: BuildProfile, host:
 
     // (3) The linked host exists, boots, and reports what it wired.
     let exe = ctx
-        .linked_executable_path()
+        .paths.linked_executable()
         .expect("desktop host has a linked executable path");
     assert!(
         exe.is_file(),
         "linked executable was not staged at {}",
         exe.display()
     );
-    let data_dir = ctx.build_dir.join("data");
+    let data_dir = ctx.paths.product_dir().join("data");
     assert!(
         data_dir.is_dir(),
         "the build staged no data directory at {}",

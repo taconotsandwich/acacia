@@ -131,11 +131,11 @@ pub(super) fn step_compile_csharp(ctx: &BuildContext) -> Result<ManagedBuildOutp
     let project_tests = ctx.test_host.is_some();
     let editor_test_build = ctx.test_host == Some(TestBuildHost::App);
     let output_dir = if ctx.target == TargetPlatform::Web {
-        ctx.build_dir.join("scripts-web")
+        ctx.paths.scripts_dir()
     } else if editor_test_build {
         acacia_paths::editor_scripts_native_dir(&ctx.project_dir)
     } else {
-        ctx.build_dir.join(acacia_paths::SCRIPTS_NATIVE_SUBDIR)
+        ctx.paths.scripts_dir()
     };
 
     let csproj = entry_csproj_for_build(ctx)?;
@@ -150,14 +150,14 @@ pub(super) fn step_compile_csharp(ctx: &BuildContext) -> Result<ManagedBuildOutp
         if let Some(csproj) = csproj {
             ensure_weaver_dll(ctx)?;
             let (sdk_dotnet, _sdk_source) = prepare_sdk_dotnet(ctx)?;
-            let metadata_assembly_list = ctx.cache_dir.join("script-metadata/web-assemblies.txt");
+            let metadata_assembly_list = ctx.paths.script_metadata_dir().join("web-assemblies.txt");
             build_web_csharp_project(ctx, &sdk_dotnet, &csproj, &output_dir, &metadata_assembly_list)?;
             let weaver_dll = resolve_weaver_dll(ctx)?;
             emit_script_metadata(
                 ctx,
                 &weaver_dll,
                 &[metadata_assembly_list],
-                &ctx.cache_dir.join("script-metadata/web-rust"),
+                &ctx.paths.script_metadata_dir().join("web-rust"),
                 &output_dir,
             )?;
             eprintln!("  browser-wasm script build complete");
@@ -203,8 +203,8 @@ pub(super) fn step_compile_csharp(ctx: &BuildContext) -> Result<ManagedBuildOutp
         )
     } else {
         (
-            ctx.cache_dir.join("script-metadata/game-assemblies.txt"),
-            ctx.cache_dir.join("script-metadata/rust"),
+            ctx.paths.script_metadata_dir().join("game-assemblies.txt"),
+            ctx.paths.script_metadata_dir().join("rust"),
         )
     };
     let test_assemblies = if project_tests {
@@ -367,7 +367,7 @@ pub(super) fn build_managed_engine_dll(
 ) -> Result<PathBuf, BuildError> {
     let workspace = &ctx.engine_source_root;
     let project = workspace.join("dotnet/Acacia/Engine/Acacia.Engine.csproj");
-    let output_dir = ctx.build_dir.join("engine-managed");
+    let output_dir = ctx.paths.engine_managed_dir();
     if output_dir.exists() {
         std::fs::remove_dir_all(&output_dir)?;
     }

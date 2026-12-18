@@ -196,6 +196,7 @@ internal static partial class NativeEditorHostWire
                     ["name"] = EditorHostWireValue.String(typed.Name),
                     ["target"] = EditorHostWireValue.String(typed.Target.ToString()),
                     ["configuration"] = EditorHostWireValue.String(typed.Configuration.ToString()),
+                    ["role"] = EditorHostWireValue.String(typed.Role.ToString().ToLowerInvariant()),
                     ["outputPath"] = EditorHostWireValue.String(typed.OutputPath),
                     ["startupNodeAsset"] = EditorHostWireValue.String(typed.StartupNodeAsset),
                     ["development"] = EditorHostWireValue.Bool(typed.Development),

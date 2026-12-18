@@ -30,6 +30,7 @@ pub enum LightingBakeAction {
 #[derive(Clone, Debug, PartialEq)]
 pub enum LiveArguments {
     BuildPipelineBuild(crate::build::BuildRequest),
+    BuildPipelineClean(crate::build::BuildProfileId),
     ViewportRenderFrame { width: Option<u32>, height: Option<u32> },
     GameViewRenderFrame { width: Option<u32>, height: Option<u32> },
     GameViewPlay(PlayAction),
@@ -57,6 +58,9 @@ pub fn validate_live_arguments(
     match route {
         LiveRoute::BuildPipelineBuild => {
             crate::build::BuildRequest::parse(arguments).map(LiveArguments::BuildPipelineBuild)
+        }
+        LiveRoute::BuildPipelineClean => {
+            crate::build::BuildProfileId::parse_argument(arguments).map(LiveArguments::BuildPipelineClean)
         }
         LiveRoute::ViewportRenderFrame => {
             let (width, height) = render_frame_size(arguments)?;

@@ -325,6 +325,7 @@ internal static partial class NativeEditorHostWire
             new BuildProfileId(RequiredString(fields, "profile")),
             RequiredEnum<BuildResultKind>(fields, "result"),
             RequiredString(fields, "outputPath"),
+            OptionalString(fields, "executablePath"),
             TimeSpan.FromMilliseconds(RequiredF64(fields, "durationMs")),
             RequiredList(fields, "warnings").Select(item => item.AsString()).ToArray(),
             RequiredList(fields, "errors").Select(item => item.AsString()).ToArray()

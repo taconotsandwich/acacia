@@ -14,7 +14,6 @@ use serde::Deserialize;
 
 use super::BuildContext;
 use crate::error::{BuildError, ZoneBuildError};
-use crate::platform::TargetPlatform;
 
 const MANAGED_OWNER: &str = "managed:gameplay";
 const MANAGED_MANIFEST_FILE: &str = "zone_schema_manifest.json";
@@ -366,12 +365,7 @@ fn register_managed_schemas(registry: &ZoneOverrideRegistry, ctx: &BuildContext)
 }
 
 fn default_manifest_path(ctx: &BuildContext) -> PathBuf {
-    let subdir = if ctx.target == TargetPlatform::Web {
-        "scripts-web"
-    } else {
-        acacia_paths::SCRIPTS_NATIVE_SUBDIR
-    };
-    ctx.build_dir.join(subdir).join(MANAGED_MANIFEST_FILE)
+    ctx.paths.scripts_dir().join(MANAGED_MANIFEST_FILE)
 }
 
 fn build_managed_schema(path: &Path, entry: ManagedSchema) -> Result<ZoneSchema, BuildError> {

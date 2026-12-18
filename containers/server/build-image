@@ -123,6 +123,8 @@ if [[ "$(uname -s)" != Linux || "$(uname -m)" != x86_64 ]]; then
 fi
 
 printf 'building release server bundle for %s\n' "$project_name"
+build_report="$(mktemp)"
+trap 'rm -f -- "$build_report"' EXIT
 build_target_dir="${CARGO_TARGET_DIR:-$workspace_root/target}"
 if [[ "$build_target_dir" != /* ]]; then
     build_target_dir="$workspace_root/$build_target_dir"
@@ -142,7 +144,8 @@ if (
         --project "$project_dir" \
         --role server \
         --target linux \
-        --profile release
+        --profile release \
+        --json >"$build_report"
 ); then
     pass acacia-build "release server build completed"
 else
@@ -150,7 +153,16 @@ else
     finish
 fi
 
-bundle_dir="$project_dir/builds/x86_64-unknown-linux-gnu/release/server/bundle/${project_name}Server"
+if ! command -v jq >/dev/null 2>&1; then
+    fail jq "jq is required to read the build report"
+    finish
+fi
+server_executable="$(jq -r '.executablePath // empty' "$build_report")"
+if [[ -z "$server_executable" ]]; then
+    fail build-report "the build report names no server executable"
+    finish
+fi
+bundle_dir="$(dirname -- "$server_executable")"
 if [[ ! -d "$bundle_dir" ]]; then
     fail bundle "expected bundle directory does not exist: $bundle_dir"
     finish
@@ -194,7 +206,7 @@ if (
         --platform linux/amd64 \
         -f containers/server/Containerfile \
         --target server \
-        --build-arg "ACACIA_BUNDLE_BINARY=${project_name}Server" \
+        --build-arg "ACACIA_BUNDLE_BINARY=$(basename -- "$server_executable")" \
         --build-arg "ACACIA_RUNTIME_IMAGE=${ACACIA_RUNTIME_IMAGE:-$runtime_stage}" \
         --build-arg "ACACIA_REVISION=$revision" \
         -t "$image_tag" \

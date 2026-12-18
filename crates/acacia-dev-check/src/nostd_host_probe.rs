@@ -242,7 +242,7 @@ fn stage_desktop_artifacts(project: &Path, staged: &Path) -> Result<Vec<PathBuf>
 }
 
 fn desktop_linked_dir(project: &Path) -> Result<PathBuf, String> {
-    let build = project.join("builds");
+    let build = project.join("builds/client");
     let entries = fs::read_dir(&build).map_err(|error| format!("read {}: {error}", build.display()))?;
     let mut matches = Vec::new();
     for entry in entries {
@@ -263,7 +263,9 @@ fn desktop_linked_dir(project: &Path) -> Result<PathBuf, String> {
 }
 
 fn stage_bare_artifacts(project: &Path, staged: &Path) -> Result<Vec<PathBuf>, String> {
-    let bundle = project.join("builds/bare/handheld/bundle").join(PROJECT_DIR);
+    let bundle = project
+        .join("builds/client/bare-handheld/release/bundle")
+        .join(PROJECT_DIR);
     let names = [
         "acacia-runtime-linkcheck",
         "libacacia_host.a",

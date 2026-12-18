@@ -89,7 +89,7 @@ Package: none. Zone: runtime.
 
 ## Dependencies
 
-- `acacia-editor-protocol`, `acacia-ffi-abi`, `acacia-script-manifest`,
+- `acacia-asset` (`RuntimeRole` of a build profile), `acacia-editor-protocol`, `acacia-ffi-abi`, `acacia-script-manifest`,
   `acacia-scripting-tools`, `acacia-ui-api`, `acacia-value`,
   `acacia-binary`, `acacia-core`, `acacia-input-core`, `glam`,
   `schemars`; optional `acacia-script-rs`, `acacia-script-host`, `acacia-tree`, `acacia-dylib`

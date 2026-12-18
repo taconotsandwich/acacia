@@ -70,7 +70,7 @@ fn a_built_library_ships_in_dev_and_release_players() {
             "{profile:?}"
         );
         assert_eq!(
-            std::fs::read(ctx.build_dir.join("data").join(staged)).unwrap(),
+            std::fs::read(ctx.paths.product_dir().join("data").join(staged)).unwrap(),
             std::fs::read(dir.path().join(&library)).unwrap()
         );
         assert!(ctx.embedded_native_plugins.is_empty());
@@ -80,11 +80,11 @@ fn a_built_library_ships_in_dev_and_release_players() {
         // with the default `hot_reload` also reloads it: its graph links the
         // reload chain and the watcher behind it.
         std::fs::write(
-            ctx.build_dir.join("data/catalog.bin"),
+            ctx.paths.product_dir().join("data/catalog.bin"),
             BinaryCatalog::encode(&[], &[]).unwrap(),
         )
         .unwrap();
-        let host_dir = ctx.build_dir.join("runtime-host");
+        let host_dir = ctx.paths.product_dir().join("runtime-host");
         let features = embedded_host::generate_checked_host(
             &ctx,
             &host_dir,
@@ -288,5 +288,5 @@ fn dev_embedded_rust_script_project_does_not_stage_rust_scripts_manifest() {
     native_plugins::step_build_native_plugins(&mut ctx).unwrap();
 
     assert!(ctx.native_plugin_script_manifests.is_empty());
-    assert!(!ctx.build_dir.join("data/plugins/rust-scripts.json").exists());
+    assert!(!ctx.paths.product_dir().join("data/plugins/rust-scripts.json").exists());
 }

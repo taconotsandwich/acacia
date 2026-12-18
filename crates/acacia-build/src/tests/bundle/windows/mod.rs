@@ -1,4 +1,28 @@
 use super::*;
+use crate::bundle_test_paths::{bundle_paths, project_manifest, write_linked_executable};
+use crate::platform::TargetPlatform;
+
+fn game_paths(project: &std::path::Path, output: &std::path::Path) -> crate::build::BuildPaths {
+    bundle_paths(project, TargetPlatform::Windows, "game", output)
+}
+
+fn bundle_game(
+    project: &std::path::Path,
+    output: &std::path::Path,
+    deadline: Option<std::time::Instant>,
+    canceled: &(dyn Fn() -> bool + Send + Sync),
+) -> Result<(), BuildError> {
+    super::super::bundle_windows(
+        &game_paths(project, output),
+        &project_manifest(project),
+        deadline,
+        canceled,
+    )
+}
+
+fn write_game(project: &std::path::Path, output: &std::path::Path, contents: impl AsRef<[u8]>) {
+    write_linked_executable(&game_paths(project, output), contents);
+}
 
 #[test]
 #[ignore = "requires the MinGW-w64 x64 cross compiler and objdump"]
@@ -63,14 +87,11 @@ fn windows_imports_include_pe32_pe64_and_delay_loads() {
 #[test]
 fn windows_bundle_without_mingw_imports_needs_no_tools() {
     let temp = tempfile::tempdir().unwrap();
-    let binary = temp.path().join("game.exe");
-    std::fs::write(&binary, pe_fixture(true, "KERNEL32.dll", "USER32.dll")).unwrap();
     let output = temp.path().join("output");
-    super::super::bundle_windows(&output, "game", &binary, None, &|| false).unwrap();
-    assert_eq!(
-        std::fs::read(output.join("game/game.exe")).unwrap(),
-        std::fs::read(binary).unwrap()
-    );
+    let binary = pe_fixture(true, "KERNEL32.dll", "USER32.dll");
+    write_game(temp.path(), &output, &binary);
+    bundle_game(temp.path(), &output, None, &|| false).unwrap();
+    assert_eq!(std::fs::read(output.join("game/game.exe")).unwrap(), binary);
     assert_eq!(std::fs::read_dir(output.join("game")).unwrap().count(), 1);
 }
 
@@ -83,13 +104,12 @@ fn windows_bundle_failure_preserves_previous_bundle() {
     let previous = output.join("game/previous");
     std::fs::create_dir_all(previous.parent().unwrap()).unwrap();
     std::fs::write(&previous, "last-good").unwrap();
-    let binary = temp.path().join("game.exe");
-    std::fs::write(&binary, b"MZmalformed").unwrap();
-    let error = super::super::bundle_windows(&output, "game", &binary, None, &|| false).unwrap_err();
+    write_game(temp.path(), &output, b"MZmalformed");
+    let error = bundle_game(temp.path(), &output, None, &|| false).unwrap_err();
     assert!(matches!(error, BuildError::IO(_)));
 
-    std::fs::write(&binary, pe_fixture(true, "KERNEL32.dll", "USER32.dll")).unwrap();
-    let error = super::super::bundle_windows(&output, "game", &binary, None, &|| {
+    write_game(temp.path(), &output, pe_fixture(true, "KERNEL32.dll", "USER32.dll"));
+    let error = bundle_game(temp.path(), &output, None, &|| {
         // Cancel only after the transactional staging directory exists.
         std::fs::read_dir(&output).unwrap().count() > 1
     })
@@ -103,8 +123,7 @@ fn windows_bundle_failure_preserves_previous_bundle() {
 fn windows_bundle_cancellation_precedes_input_access() {
     let temp = tempfile::tempdir().unwrap();
     let output = temp.path().join("output");
-    let error =
-        super::super::bundle_windows(&output, "game", &temp.path().join("missing.exe"), None, &|| true).unwrap_err();
+    let error = bundle_game(temp.path(), &output, None, &|| true).unwrap_err();
     assert!(
         matches!(error, BuildError::Process(ref error) if error.kind == acacia_process_supervisor::ProcessRunErrorKind::Canceled)
     );
@@ -166,14 +185,13 @@ fn windows_runtime_imports_reject_paths() {
 #[test]
 fn windows_bundle_attempts_to_stage_missing_mingw_runtime_dependency() {
     let temp = tempfile::tempdir().unwrap();
-    let binary = temp.path().join("game.exe");
-    std::fs::write(
-        &binary,
-        pe_fixture(true, "libstdc++-missing-fixture.dll", "KERNEL32.dll"),
-    )
-    .unwrap();
     let output = temp.path().join("output");
-    assert!(super::super::bundle_windows(&output, "game", &binary, None, &|| false).is_err());
+    write_game(
+        temp.path(),
+        &output,
+        pe_fixture(true, "libstdc++-missing-fixture.dll", "KERNEL32.dll"),
+    );
+    assert!(bundle_game(temp.path(), &output, None, &|| false).is_err());
 }
 
 // Minimal PE image with one .idata section, one ordinary library and one

@@ -131,7 +131,7 @@ fn web_export_matches_contract_and_renders_frame_in_browser() {
         export_support::run_acacia_build(&project, &["--target", "web", "--profile", "release"], &logs_dir);
     cargo_lock.assert_unchanged();
 
-    let web_release = project.join("builds/web/release");
+    let web_release = project.join("builds/client/web/release");
     let linked_dir = web_release.join("linked");
     let bundle_dir = web_release.join("bundle");
 

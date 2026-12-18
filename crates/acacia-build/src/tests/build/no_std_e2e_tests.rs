@@ -20,7 +20,7 @@ fn no_std_desktop_shell_builds_and_runs_once() {
     let ctx = BuildContext::new(&project_dir, BuildProfile::Release, host, RuntimeRole::Client, None)
         .expect("resolve the no_std build output");
     let executable = ctx
-        .linked_executable_path()
+        .paths.linked_executable()
         .expect("desktop builds have an executable path");
     let status = std::process::Command::new(&executable)
         .args(["--ticks", "60"])

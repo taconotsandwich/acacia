@@ -485,14 +485,14 @@ fn an_expired_build_deadline_stops_both_host_stages_before_cargo_builds() {
         None,
     )
     .unwrap();
-    std::fs::create_dir_all(ctx.build_dir.join("data")).unwrap();
+    std::fs::create_dir_all(ctx.paths.product_dir().join("data")).unwrap();
     std::fs::write(
-        ctx.build_dir.join("data/catalog.bin"),
+        ctx.paths.product_dir().join("data/catalog.bin"),
         acacia_loader::BinaryCatalog::encode(&[], &[]).unwrap(),
     )
     .unwrap();
     let capabilities = PackedNodeCapabilities::default();
-    let host_dir = ctx.build_dir.join("runtime-host");
+    let host_dir = ctx.paths.product_dir().join("runtime-host");
     let features = generate_checked_host(&ctx, &host_dir, &[], &capabilities).unwrap();
     ctx.process_deadline = Some(std::time::Instant::now() - std::time::Duration::from_millis(1));
 

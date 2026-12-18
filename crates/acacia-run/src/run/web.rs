@@ -24,13 +24,7 @@ pub(super) fn run_web(
     open_browser: bool,
     inspect: Option<RunInspectConfig>,
 ) -> Result<(), RunError> {
-    cmd_build(project_dir, profile, TargetPlatform::Web, RuntimeRole::Client).map_err(RunError::from)?;
-
-    let bundle_dir = project_dir
-        .join("builds")
-        .join(TargetPlatform::Web.as_str())
-        .join(profile.cargo_profile())
-        .join("bundle");
+    let bundle_dir = cmd_build(project_dir, profile, TargetPlatform::Web, RuntimeRole::Client)?.bundle_entry();
     if !bundle_dir.join("index.html").is_file() {
         return Err(RunError::WebBundleNotFound { dir: bundle_dir });
     }

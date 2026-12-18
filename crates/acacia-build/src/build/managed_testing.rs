@@ -40,8 +40,7 @@ pub fn compile_managed_project_tests(
     )?;
     context.process_cancellation = Some(std::sync::Arc::clone(canceled));
     context.process_deadline = Some(deadline);
-    context.test_host = Some(TestBuildHost::App);
-    context.build_dir = context.project_dir.join("builds/editor/debug");
+    context.use_test_host(TestBuildHost::App);
     super::validate_scripting_package_for_build(&context)?;
     super::step_resolve_packages(&mut context)?;
     check()?;
@@ -98,7 +97,10 @@ fn build_test_api_assembly(
     let sdk_project = context
         .engine_source_root
         .join(format!("dotnet/Acacia/{name}/Acacia.{name}.csproj"));
-    let sdk_output = context.build_dir.join(format!("{}-managed", name.to_ascii_lowercase()));
+    let sdk_output = context
+        .paths
+        .product_dir()
+        .join(format!("{}-managed", name.to_ascii_lowercase()));
     std::fs::create_dir_all(&sdk_output)?;
     let dotnet = super::dotnet_sdk(context)?;
     let dotnet_output = DotnetOutput::acquire(
