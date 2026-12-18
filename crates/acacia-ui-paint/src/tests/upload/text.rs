@@ -75,10 +75,24 @@ fn caret_selection_and_underline_receive_the_glyph_lines_correction() {
             assert_eq!(rect.position[0], original.position[0]);
             assert_eq!(rect.size, original.size);
         }
-        assert_eq!(
-            scratch.resolved_rect_instances[3].position,
-            list.rect_instances[3].position
-        );
+        // The rectangle no line owns is a box: its edges go to the nearest
+        // whole pixels instead.
+        let boxed = scratch.resolved_rect_instances[3];
+        let original = list.rect_instances[3];
+        for axis in 0..2 {
+            let offset = [3.2, 5.35][axis];
+            for (moved, was) in [
+                (boxed.position[axis], original.position[axis]),
+                (
+                    boxed.position[axis] + boxed.size[axis],
+                    original.position[axis] + original.size[axis],
+                ),
+            ] {
+                let pixel = moved * scale + offset;
+                assert!((pixel - pixel.round()).abs() < 0.0001, "{scale}: {pixel}");
+                assert!(((moved - was) * scale).abs() <= 0.5 + 0.0001, "{scale}: {moved} {was}");
+            }
+        }
         resolve_text_instances_into(&World::new(), &list, &mut scratch);
         assert_eq!(
             scratch.resolved_text_instances[0].position[1],
@@ -274,4 +288,79 @@ fn sdf_text_passes_px_range_to_gpu_and_skips_baseline_pixel_snapping() {
         gpu.position, list.text_instances[0].position,
         "SDF glyphs preserve geometric placement without physical baseline snapping"
     );
+}
+
+/// A flat box batch: one solid rectangle per `[x, y, width, height]`.
+fn boxes(rects: &[[f32; 4]], scale: f32) -> (UIDrawList, UIGpuUploadScratch) {
+    let mut list = UIDrawList::new();
+    for &[x, y, width, height] in rects {
+        list.rect_instances
+            .push(UIRectInstance::solid([x, y], [width, height], [1.0; 4]));
+    }
+    list.batches.push(UIBatch {
+        kind: BatchKind::Rect,
+        instance_start: 0,
+        instance_count: rects.len() as u32,
+        clip: ClipId::ROOT,
+        image_source: None,
+        image_sampler: Default::default(),
+        transform: None,
+        view_slot: 0,
+    });
+    let scratch = UIGpuUploadScratch {
+        pixel_grids: vec![
+            UIPixelGrid {
+                scale: [scale; 2],
+                offset: [0.0; 2],
+            };
+            1
+        ],
+        ..Default::default()
+    };
+    (list, scratch)
+}
+
+/// Three flex items that share a 100px row as thirds keep 33.333.. each in
+/// layout; paint puts every edge on a whole device pixel, and each box starts
+/// on the very pixel the one before it ends on, at one and at two device
+/// pixels per layout pixel.
+#[test]
+fn flex_thirds_paint_on_whole_device_pixels_with_no_gap() {
+    let third = 100.0f32 / 3.0;
+    let row = [
+        [0.0, 0.0, third, 20.0],
+        [third, 0.0, third, 20.0],
+        [2.0 * third, 0.0, third, 20.0],
+    ];
+    for (scale, lefts, widths) in [
+        (1.0, [0.0, 33.0, 67.0], [33.0, 34.0, 33.0]),
+        (2.0, [0.0, 33.5, 66.5], [33.5, 33.0, 33.5]),
+    ] {
+        let (list, mut scratch) = boxes(&row, scale);
+        resolve_text_instances_into(&World::new(), &list, &mut scratch);
+        let painted = &scratch.resolved_rect_instances;
+        for (index, rect) in painted.iter().enumerate() {
+            assert_eq!(rect.position, [lefts[index], 0.0], "{scale}: box {index}");
+            assert_eq!(rect.size, [widths[index], 20.0], "{scale}: box {index}");
+        }
+        for pair in painted.windows(2) {
+            assert_eq!(
+                pair[0].position[0] + pair[0].size[0],
+                pair[1].position[0],
+                "{scale}: no gap and no overlap"
+            );
+        }
+        assert_eq!(painted[2].position[0] + painted[2].size[0], 100.0, "{scale}");
+    }
+}
+
+/// A box under a transform that turns it has no row of pixels to land on
+/// and keeps the edges layout gave it.
+#[test]
+fn a_turned_box_keeps_its_fractional_edges() {
+    let (mut list, mut scratch) = boxes(&[[10.4, 5.3, 20.3, 7.7]], 1.0);
+    list.batches[0].transform = Some(affine([0.0, 1.0, -1.0, 0.0, 0.0, 0.0]));
+    resolve_text_instances_into(&World::new(), &list, &mut scratch);
+    assert_eq!(scratch.resolved_rect_instances[0].position, [10.4, 5.3]);
+    assert_eq!(scratch.resolved_rect_instances[0].size, [20.3, 7.7]);
 }

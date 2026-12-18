@@ -114,3 +114,48 @@ fn a_frame_without_gradients_clears_the_scratch() {
     gradient_gpu_instances_into(&[], &mut out);
     assert!(out.is_empty(), "last frame's gradient is gone");
 }
+
+/// A gradient background lands on the whole pixels a flat one would, and
+/// its line runs across the quad it now fills.
+#[test]
+fn a_gradient_quad_lands_on_whole_pixels_with_its_line_across_the_snapped_quad() {
+    let mut list = UIDrawList::new();
+    let mut instance = draw_instance(
+        GradientGeometry::Linear {
+            angle: UIAngle {
+                radians: std::f32::consts::FRAC_PI_2,
+            },
+        },
+        0,
+        2,
+    );
+    instance.position = [10.4, 20.3];
+    instance.size = [100.2, 59.9];
+    list.gradient_instances.push(instance);
+    list.batches.push(UIBatch {
+        kind: BatchKind::Gradient,
+        instance_start: 0,
+        instance_count: 1,
+        clip: ClipId::ROOT,
+        image_source: None,
+        image_sampler: Default::default(),
+        transform: None,
+        view_slot: 0,
+    });
+    let mut out = Vec::new();
+    gradient_gpu_instances_into(&list.gradient_instances, &mut out);
+    let grid = UIPixelGrid {
+        scale: [2.0; 2],
+        offset: [0.0; 2],
+    };
+    crate::upload::gradients::snap_gradient_quads(&World::new(), &list, &[grid], &mut out);
+    assert_eq!(out[0].position, [10.5, 20.5]);
+    assert_eq!(out[0].size, [100.0, 59.5]);
+    let mut expected = instance;
+    expected.position = [10.5, 20.5];
+    expected.size = [100.0, 59.5];
+    let mut whole = Vec::new();
+    gradient_gpu_instances_into(&[expected], &mut whole);
+    assert_eq!(out[0].origin, whole[0].origin);
+    assert_eq!(out[0].extent, whole[0].extent);
+}

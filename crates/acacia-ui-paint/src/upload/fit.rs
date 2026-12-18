@@ -202,13 +202,9 @@ pub(super) fn snap_to_pixels(instance: &mut UIImageGpuInstance, to_pixels: Optio
         if instance.repeat_mode[axis] != 0 || scale == 0.0 || !scale.is_finite() {
             continue;
         }
-        // Halves round up on both edges, so a box keeps its width wherever
-        // it starts.
-        let whole = |local: f32| ((local * scale + offset + 0.5).floor() - offset) / scale;
         let start = instance.position[axis] + instance.tile_origin[axis];
-        let near = whole(start);
-        let far = whole(start + instance.tile_size[axis]);
+        let [near, size] = crate::pixel_grid::whole_pixel_span(start, instance.tile_size[axis], scale, offset);
         instance.tile_origin[axis] = near - instance.position[axis];
-        instance.tile_size[axis] = far - near;
+        instance.tile_size[axis] = size;
     }
 }

@@ -335,6 +335,12 @@ pub fn ui_gpu_upload_system(world: &mut World) {
         gpu_buffers.upload_text_instances(gpu, &upload_scratch.resolved_text_instances)?;
         gpu_buffers.upload_image_instances(gpu, image_instances)?;
         gradient_gpu_instances_into(&draw_list.gradient_instances, &mut upload_scratch.gradient_instances);
+        gradients::snap_gradient_quads(
+            world,
+            draw_list,
+            &upload_scratch.pixel_grids,
+            &mut upload_scratch.gradient_instances,
+        );
         gpu_buffers.upload_gradient_instances(gpu, &upload_scratch.gradient_instances)?;
         gpu_buffers.upload_gradient_stops(gpu, &upload_scratch.gradient_stops)?;
         gpu_buffers.upload_clip_masks(gpu, &draw_list.clips)?;
