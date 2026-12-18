@@ -16,6 +16,8 @@ Package: `acacia-core`. Zone: runtime.
 - Owns the host type tables, one dynamic ECS blob column per script type,
   the attach router, stage runners, declared parallel nodes, despawn
   teardown and the `acacia-script-manifest` JSON renderers.
+- Owns `ScriptHarness` (`test-harness`), the world a game's tests attach
+  scripts to and drive through those same passes.
 - Holds no managed lifecycle and no `unsafe` code
   (`#![forbid(unsafe_code)]`); builds without `std`.
 
@@ -34,6 +36,7 @@ Package: `acacia-core`. Zone: runtime.
 | `methods`, `rpc`, `replication` | `invoke_native_method` for timeline clips; `ScriptRpcMethods` and `invoke_native_rpc`; `script_field_metadata`, the canonical C# field metadata (`ScriptFieldReplicationError`) |
 | `ui` | Per-canvas `UIPresentation` (`ScriptCtx::ui_presentation`) and bound script methods (`UIListener`), which the listener slot on their element owns as a `UIListenerCallback` calling into the linked Rust image; teardown removes an instance's listeners, and a listener of an attached but disabled instance waits until it is enabled |
 | `manifest_json`, `editor`, `diagnostics`, `profiler`, `reference` | Manifest renderers; `EDITOR_DECLARATIONS`, `EDITOR_CALLBACKS`; `install_fault_observer`; `Profiler`; `NodeRef`, `NodePath` |
+| `test_harness` | `ScriptHarness`: a world wired as boot wires a player (hierarchy, columns, clock, teardown, activity and fault observers) that attaches a script from its captured `#[field]`s, runs the passes on a 1/60 s clock, and lends a `ScriptCtx` through `ctx` and `script`; `test-harness` with `std` |
 
 ## Key types
 
@@ -103,6 +106,11 @@ Package: `acacia-core`. Zone: runtime.
 8. A declared script reaches only what it declared, else a `Violation`
    diagnostic; declared and exclusive runs end in the same world state.
    Manifest rendering is canonical: equal manifests are equal bytes.
+9. `ScriptHarness` runs the host's own passes and adds none. It resolves no
+   access, so every script runs exclusively there (invariant 8 keeps the end
+   state). Its registry lives in its world, so `insert_resource` widens the
+   allowlist its observers read; a callback fault fails the harness call
+   that ran it, through the fault observer.
 
 ## Dependencies
 
@@ -126,6 +134,10 @@ Package: `acacia-core`. Zone: runtime.
   adds `acacia-dylib`, `linkme`. Off by default; `acacia-script-rs`
   forwards it, and editor crates and `acacia-runtime`'s `scripting-rs`
   turn it on. The unit tests turn it on through a self dev-dependency.
+- `test-harness` (adds `plugin`): `test_harness`, when `std` is on too.
+  `acacia-script-rs` forwards it for games' dev-dependencies; no engine
+  crate turns it on through a normal dependency. The self dev-dependency
+  turns it on for the unit tests.
 - `assets` (adds `acacia-loader`, `acacia-scripting-ffi`): the local
   asset seam arm, from `acacia-runtime`'s `scripting-rs`.
 - `node-components` (adds `acacia-node`): attach adds a required engine
@@ -139,6 +151,9 @@ Package: `acacia-core`. Zone: runtime.
 - `src/tests/` mirrors the modules; `equivalence` runs one program
   declared and exclusive, `soundness` holds the guard-laundering and
   provenance suites, `nostd_surface` keeps std use gated.
+  `test_harness` drives `ScriptHarness` over hand-built records through
+  its crate-private `from_registry`; the linked path `ScriptHarness::new`
+  takes is driven by `acacia-script-rs`'s `plugin` binary.
 - No breadth step (`NAMED_STEP_PACKAGES`). Steps: `fast.script-host-tests`,
   `fast.script-host-parallel-tests`,
   `fast.script-rs-node-components-tests`,
@@ -154,3 +169,4 @@ Package: `acacia-core`. Zone: runtime.
 - Boot: `register_linked_native`, `register_script_components`, `resolve_script_access`, `attach_pending_native_scripts`, runners, observers, `install_behavior_systems`.
 - Manifest: `render_manifest_from_registry`, `render_manifest_from_registries`.
 - `export`: what the derive output names, through `acacia-script-rs::__private`; `editor`: the declaration types and slices.
+- Game tests: `test_harness::ScriptHarness`, through `acacia-script-rs::test_harness`.

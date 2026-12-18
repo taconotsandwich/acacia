@@ -5282,6 +5282,7 @@ dependencies = [
  "acacia-script-fields",
  "acacia-script-host",
  "acacia-script-manifest",
+ "acacia-script-rs",
  "acacia-script-rs-derive",
  "acacia-script-time",
  "acacia-scripting-core",

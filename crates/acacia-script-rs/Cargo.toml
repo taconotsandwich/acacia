@@ -22,6 +22,10 @@ assets = ["std", "acacia-script-host/assets"]
 node-components = ["acacia-script-host/node-components"]
 dimension-2d = ["acacia-script-host/dimension-2d"]
 dimension-3d = ["acacia-script-host/dimension-3d"]
+# `test_harness`, the world a game's tests attach its scripts to and drive. A
+# game turns it on in its `[dev-dependencies]` only, so no player build
+# carries it.
+test-harness = ["std", "plugin", "acacia-script-host/test-harness"]
 
 [dependencies]
 acacia-api-desc = { path = "../acacia-api-desc", default-features = false }
@@ -30,6 +34,9 @@ acacia-script-rs-derive = { path = "../acacia-script-rs-derive", optional = true
 acacia-script-time = { path = "../acacia-script-time", default-features = false }
 
 [dev-dependencies]
+# The `plugin` test binary drives its scripts through `test_harness`; this edge
+# turns it on for test builds alone.
+acacia-script-rs = { path = ".", features = ["test-harness"] }
 acacia-core = { path = "../acacia-core", default-features = false }
 acacia-ecs = { path = "../acacia-ecs", default-features = false }
 acacia-script-manifest = { path = "../acacia-script-manifest" }

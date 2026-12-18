@@ -46,6 +46,11 @@ std = [
     "uuid/js",
 ]
 plugin = ["dep:acacia-dylib", "dep:linkme"]
+# `test_harness`, the world a game's tests attach scripts to and drive. It
+# registers the linked records, so it needs `plugin`; with `std` off it
+# compiles nothing. `acacia-script-rs` forwards it, and a game turns that on in
+# its dev-dependencies only, so no player build carries it.
+test-harness = ["plugin"]
 ui = ["std", "dep:acacia-ui-api", "dep:acacia-ui-script"]
 profiler = ["std", "dep:acacia-profiler"]
 replication = ["std", "acacia-scripting-core/managed-data", "acacia-script-fields/managed-data"]
@@ -108,8 +113,9 @@ uuid = { version = "=1.29.0", default-features = false }
 
 [dev-dependencies]
 # The unit tests register scripts through the `export` module, which only the
-# `plugin` feature compiles; this edge turns it on for test builds alone.
-acacia-script-host = { path = ".", features = ["plugin"] }
+# `plugin` feature compiles, and test `test_harness`; this edge turns both on
+# for test builds alone.
+acacia-script-host = { path = ".", features = ["plugin", "test-harness"] }
 acacia-binary = { path = "../acacia-binary" }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
 acacia-scripting-ffi = { path = "../acacia-scripting-ffi", default-features = false }

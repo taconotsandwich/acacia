@@ -187,7 +187,7 @@ pub fn install_native_script_activity_observer(world: &mut World, registry: Arc<
 /// Settle every native script on `root` and its descendants in update-pass
 /// order: script types by `(execution_order, script type id)`, then nodes by
 /// ascending entity index.
-fn settle_subtree(world: &mut World, registry: &NativeScriptRegistry, root: Entity) {
+pub(crate) fn settle_subtree(world: &mut World, registry: &NativeScriptRegistry, root: Entity) {
     let mut nodes = world.collect_descendants(root);
     nodes.push(root);
     nodes.sort_unstable_by_key(|node| node.index());

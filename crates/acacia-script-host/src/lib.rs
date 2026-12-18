@@ -75,6 +75,10 @@ pub mod runners;
 pub mod schedule;
 pub mod storage;
 pub mod teardown;
+// The world game tests attach scripts to and drive. Only test builds turn the
+// feature on; it needs `std` for the fault observer it fails a test through.
+#[cfg(all(feature = "std", feature = "test-harness"))]
+pub mod test_harness;
 #[cfg(feature = "ui")]
 pub mod ui;
 
