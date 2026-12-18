@@ -10,7 +10,6 @@ namespace Acacia.Engine.Persistence;
 public static partial class SaveSystem
 {
     private static readonly ConcurrentDictionary<int, SemaphoreSlim> SlotLocks = new();
-    private static readonly ConcurrentDictionary<ulong, NativeSaveOperation> PendingNativeOperations = new();
     private static readonly object AutoSaveGate = new();
     private static IAutoSaveRunner? _autoSaveRunner;
     private static float _autoSaveElapsed;
@@ -308,12 +307,6 @@ public static partial class SaveSystem
         }
     }
 
-    internal static void TickAsyncOperations()
-    {
-        foreach (NativeSaveOperation operation in PendingNativeOperations.Values.ToArray())
-            operation.TryComplete();
-    }
-
     internal static void ResetForPlayExit()
     {
         lock (AutoSaveGate)
@@ -322,16 +315,7 @@ public static partial class SaveSystem
             _autoSaveElapsed = 0f;
         }
 
-        foreach ((ulong handle, NativeSaveOperation operation) in PendingNativeOperations.ToArray())
-        {
-            if (
-                PendingNativeOperations.TryRemove(handle, out NativeSaveOperation? removed)
-                && ReferenceEquals(removed, operation)
-            )
-            {
-                operation.AbandonForPlayExit();
-            }
-        }
+        NativeSaveOperation.ForgetAll();
         SlotLocks.Clear();
     }
 
@@ -557,47 +541,32 @@ public static partial class SaveSystem
                 nativeMetadata.Values,
                 nativeMetadata.Count
             );
-            return TrackNativeOperation(handle, "Failed to start async save slot write", onFinished);
+            return NativeSaveOperation.Track(handle, "Failed to start async save slot write", onFinished);
         }
     }
 
     private static NativeSaveOperation StartReadNativeOperation(int slotIndex)
     {
         ulong handle = global::Acacia.Engine.NativeMethods.acacia_save_read_async((uint)slotIndex);
-        return TrackNativeOperation(handle, "Failed to start async save slot read");
+        return NativeSaveOperation.Track(handle, "Failed to start async save slot read");
     }
 
     private static NativeSaveOperation StartListNativeOperation()
     {
         ulong handle = global::Acacia.Engine.NativeMethods.acacia_save_list_slots_async();
-        return TrackNativeOperation(handle, "Failed to start async save slot listing");
+        return NativeSaveOperation.Track(handle, "Failed to start async save slot listing");
     }
 
     private static NativeSaveOperation StartExistsNativeOperation(int slotIndex)
     {
         ulong handle = global::Acacia.Engine.NativeMethods.acacia_save_exists_async((uint)slotIndex);
-        return TrackNativeOperation(handle, "Failed to start async save slot existence check");
+        return NativeSaveOperation.Track(handle, "Failed to start async save slot existence check");
     }
 
     private static NativeSaveOperation StartDeleteNativeOperation(int slotIndex)
     {
         ulong handle = global::Acacia.Engine.NativeMethods.acacia_save_delete_slot_async((uint)slotIndex);
-        return TrackNativeOperation(handle, "Failed to start async save slot deletion");
-    }
-
-    private static NativeSaveOperation TrackNativeOperation(ulong handle, string message, Action? onFinished = null)
-    {
-        if (handle == 0)
-            throw new InvalidOperationException(global::Acacia.Engine.NativeErrors.Describe(message));
-
-        var operation = new NativeSaveOperation(handle, onFinished);
-        if (!PendingNativeOperations.TryAdd(handle, operation))
-        {
-            _ = global::Acacia.Engine.NativeMethods.acacia_save_async_dispose(handle);
-            throw new InvalidOperationException("Save async operation handle collision.");
-        }
-
-        return operation;
+        return NativeSaveOperation.Track(handle, "Failed to start async save slot deletion");
     }
 
     internal static void RequireSaveSchema(long storedSchemaVersion)
@@ -611,188 +580,6 @@ public static partial class SaveSystem
     private static NativeSaveSlotInfo[] DecodeNativeSlotInfos(byte[] bytes)
     {
         return JsonSerializer.Deserialize<NativeSaveSlotInfo[]>(bytes) ?? Array.Empty<NativeSaveSlotInfo>();
-    }
-
-    private readonly record struct NativeSaveResult(bool Exists, byte[] Bytes, int SchemaVersion, bool BoolValue)
-    {
-        public static NativeSaveResult Missing { get; } = new(false, Array.Empty<byte>(), 0, false);
-    }
-
-    private sealed class NativeSaveOperation
-    {
-        private readonly object _gate = new();
-        private readonly TaskCompletionSource<NativeSaveResult> _completion = new(
-            TaskCreationOptions.RunContinuationsAsynchronously
-        );
-        private Action? _onFinished;
-        private bool _terminal;
-        private bool _abandoned;
-
-        public NativeSaveOperation(ulong handle, Action? onFinished)
-        {
-            Handle = handle;
-            _onFinished = onFinished;
-        }
-
-        public ulong Handle { get; }
-
-        public async ValueTask<NativeSaveResult> WaitAsync(CancellationToken cancellationToken)
-        {
-            try
-            {
-                return await _completion.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
-            }
-            catch
-            {
-                bool dispose;
-                lock (_gate)
-                {
-                    dispose = !_terminal;
-                    _terminal = true;
-                    _abandoned = true;
-                    _onFinished = null;
-                }
-                if (dispose)
-                {
-                    PendingNativeOperations.TryRemove(Handle, out _);
-                    _ = global::Acacia.Engine.NativeMethods.acacia_save_async_dispose(Handle);
-                }
-                throw;
-            }
-        }
-
-        public void TryComplete()
-        {
-            lock (_gate)
-            {
-                if (_terminal || _abandoned)
-                    return;
-            }
-            if (
-                !ReadNativeBoolByte(
-                    global::Acacia.Engine.NativeMethods.acacia_save_async_is_complete(Handle),
-                    "save async completion"
-                )
-            )
-            {
-                return;
-            }
-
-            lock (_gate)
-            {
-                if (_terminal || _abandoned)
-                    return;
-                _terminal = true;
-            }
-
-            try
-            {
-                _completion.TrySetResult(TakeResult());
-            }
-            catch (Exception ex)
-            {
-                _completion.TrySetException(ex);
-            }
-            finally
-            {
-                PendingNativeOperations.TryRemove(Handle, out _);
-                Action? onFinished;
-                lock (_gate)
-                {
-                    onFinished = _abandoned ? null : _onFinished;
-                    _onFinished = null;
-                }
-                onFinished?.Invoke();
-            }
-        }
-
-        public void AbandonForPlayExit()
-        {
-            lock (_gate)
-            {
-                _abandoned = true;
-                _onFinished = null;
-                _terminal = true;
-            }
-        }
-
-        public void ObserveFaults()
-        {
-            _completion.Task.ContinueWith(
-                static task => _ = task.Exception,
-                CancellationToken.None,
-                TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously,
-                TaskScheduler.Default
-            );
-        }
-
-        private unsafe NativeSaveResult TakeResult()
-        {
-            uint required = 0;
-            uint schemaVersion = 0;
-            byte boolValue = 0;
-            StatusCode status = global::Acacia.Engine.NativeMethods.acacia_save_async_take(
-                Handle,
-                IntPtr.Zero,
-                0,
-                (IntPtr)(&required),
-                (IntPtr)(&schemaVersion),
-                (IntPtr)(&boolValue)
-            );
-
-            if (status == StatusCode.ComponentNotFound)
-            {
-                global::Acacia.Engine.NativeMethods.acacia_error_clear();
-                return NativeSaveResult.Missing;
-            }
-            if (status != StatusCode.Ok)
-                throw new InvalidOperationException(
-                    global::Acacia.Engine.NativeErrors.Describe("Failed to take save async result", status)
-                );
-
-            if (required == 0)
-            {
-                return new NativeSaveResult(
-                    true,
-                    Array.Empty<byte>(),
-                    checked((int)schemaVersion),
-                    ReadNativeBoolByte(boolValue, "save async result")
-                );
-            }
-
-            var bytes = new byte[required];
-            fixed (byte* ptr = bytes)
-            {
-                status = global::Acacia.Engine.NativeMethods.acacia_save_async_take(
-                    Handle,
-                    (IntPtr)ptr,
-                    required,
-                    (IntPtr)(&required),
-                    (IntPtr)(&schemaVersion),
-                    (IntPtr)(&boolValue)
-                );
-            }
-
-            if (status == StatusCode.ComponentNotFound)
-            {
-                global::Acacia.Engine.NativeMethods.acacia_error_clear();
-                return NativeSaveResult.Missing;
-            }
-            if (status != StatusCode.Ok)
-                throw new InvalidOperationException(
-                    global::Acacia.Engine.NativeErrors.Describe("Failed to take save async result", status)
-                );
-
-            if (required < bytes.Length)
-                Array.Resize(ref bytes, checked((int)required));
-
-            return new NativeSaveResult(
-                true,
-                bytes,
-                checked((int)schemaVersion),
-                ReadNativeBoolByte(boolValue, "save async result")
-            );
-        }
     }
 
     internal const int SaveSchema = 0;
@@ -934,7 +721,7 @@ public static partial class SaveSystem
         }
     }
 
-    private static bool ReadNativeBoolByte(byte value, string name)
+    internal static bool ReadNativeBoolByte(byte value, string name)
     {
         if (value > 1)
             throw new InvalidOperationException($"{name} returned invalid boolean byte {value}.");

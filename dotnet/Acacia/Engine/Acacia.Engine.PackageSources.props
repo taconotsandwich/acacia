@@ -1585,6 +1585,8 @@
     <Compile Include="Persistence/SaveReadResult.cs" />
     <Compile Include="Persistence/SaveSlotInfo.cs" />
     <Compile Include="Persistence/SaveStorageAvailability.cs" />
+    <Compile Include="Persistence/NativeSaveOperation.cs" />
+    <Compile Include="Persistence/NativeSaveResult.cs" />
     <Compile Include="Persistence/SaveStorageStatus.cs" />
     <Compile Include="Persistence/SaveSystem.cs" />
   </ItemGroup>

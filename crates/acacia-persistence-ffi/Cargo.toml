@@ -14,6 +14,10 @@ acacia-scripting-core = { path = "../acacia-scripting-core", default-features = 
 acacia-storage = { path = "../acacia-storage" }
 serde_json.workspace = true
 
+[features]
+# Fixture exports the managed engine test suite calls. Off in shipped builds.
+test-fixtures = []
+
 [dev-dependencies]
 acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
 tempfile.workspace = true

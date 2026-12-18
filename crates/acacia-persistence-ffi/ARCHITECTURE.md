@@ -18,6 +18,7 @@ Package: `acacia-persistence`. Zone: runtime.
 | `slots` | The blocking save slot exports |
 | `async_ops` | The async save exports: the store's `SaveTask` and then its result, in an `AsyncOpTable` keyed by handle, options writes among them |
 | `options` | `acacia_options_load`, `acacia_options_save`, `acacia_options_poll_changes` |
+| `test_fixtures` | A pinned world whose store keeps its keys in memory, with `test-fixtures` |
 | crate root (`src/lib.rs`) | `SaveSystem` and `Options` lookup, async cache, error mapping, output buffers, the export table, `register` |
 
 ## Key types
@@ -60,12 +61,21 @@ Package: `acacia-persistence`. Zone: runtime.
   `acacia-scripting-ffi`, `acacia-ecs`, `acacia-core`, `serde_json`.
   Dependent: `acacia-runtime` (`acacia-persistence`).
 
+## Features
+
+- `test-fixtures`: the `acacia_test_persistence_*` exports the managed
+  test suite calls. Off in shipped builds; turned on by `test-fixtures`
+  of `acacia-runtime`.
+
 ## Testing
 
 - `src/tests/mod.rs` drives the exports against a temporary manager;
   `every_persistence_export_is_registered` holds invariant 1.
+- `dotnet/Acacia/Engine/Tests/NativePersistenceStore.cs` drives C#
+  options and saves through the fixture exports.
 - Steps: `breadth.acacia-persistence-ffi`; `fast.bindgen-consistency` for
-  the bindings from `crates/acacia-bindgen/api/persistence.toml`.
+  the bindings from `crates/acacia-bindgen/api/persistence.toml`;
+  `fast.dotnet-engine-tests` for the C# side.
 
 ## Entry points
 

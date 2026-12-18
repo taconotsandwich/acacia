@@ -564,13 +564,26 @@ fn store_worker_failures_map_to_internal_error() {
     assert_eq!(peek_last_error(), "persistence worker panicked: boom");
 }
 
+/// The fixture exports the source declares but the table lists only with the
+/// `test-fixtures` feature.
+const TEST_FIXTURE_EXPORTS: [&str; 3] = [
+    "acacia_test_persistence_flush",
+    "acacia_test_persistence_world_install",
+    "acacia_test_persistence_world_uninstall",
+];
+
 #[test]
 fn every_persistence_export_is_registered() {
     let source = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
     let missing =
         acacia_scripting_core::domain_ffi::unregistered_domain_ffi_exports(&source, &crate::DOMAIN_FFI_EXPORTS)
             .unwrap();
-    assert!(missing.is_empty(), "unregistered persistence exports: {missing:?}");
+    let expected: &[&str] = if cfg!(feature = "test-fixtures") {
+        &[]
+    } else {
+        &TEST_FIXTURE_EXPORTS
+    };
+    assert_eq!(missing, expected, "unregistered persistence exports");
 }
 
 /// Every backend write waits here until the test opens it.

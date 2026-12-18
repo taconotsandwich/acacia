@@ -147,6 +147,13 @@ pub use slots::{
     acacia_save_delete_slot, acacia_save_exists, acacia_save_list_slots, acacia_save_read, acacia_save_write,
 };
 
+#[cfg(feature = "test-fixtures")]
+mod test_fixtures;
+#[cfg(feature = "test-fixtures")]
+pub use test_fixtures::{
+    acacia_test_persistence_flush, acacia_test_persistence_world_install, acacia_test_persistence_world_uninstall,
+};
+
 #[cfg(test)]
 #[path = "tests/mod.rs"]
 mod tests;
@@ -170,6 +177,12 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_save_list_slots,
         acacia_save_delete_slot,
         acacia_save_exists,
+        #[cfg(feature = "test-fixtures")]
+        acacia_test_persistence_world_install,
+        #[cfg(feature = "test-fixtures")]
+        acacia_test_persistence_flush,
+        #[cfg(feature = "test-fixtures")]
+        acacia_test_persistence_world_uninstall,
     ],
 }
 

@@ -17,71 +17,81 @@ public static class Options
             if (OptionsSlot<T>.Instance is not null)
                 return OptionsSlot<T>.Instance;
 
-            if (TryLoad(typeId, out T loaded))
-            {
-                OptionsSlot<T>.Instance = loaded;
-                return loaded;
-            }
-
-            var defaults = new T();
-            SaveCore(typeId, defaults);
-            OptionsSlot<T>.Instance = defaults;
-            return defaults;
+            // A type never saved reads as a new T, and nothing is stored until a save.
+            _ = TryLoad(typeId, out T loaded);
+            OptionsSlot<T>.Instance = loaded;
+            return loaded;
         }
     }
 
-    public static void Save<T>()
+    /// <summary>
+    /// Save the instance <see cref="Get{T}"/> returns. Reads see it at once; the awaitable finishes
+    /// once the write that carries it reaches storage, and throws if that write fails. A save that
+    /// cannot start throws here.
+    /// </summary>
+    public static AcaciaAwaitable Save<T>()
         where T : class, new()
     {
         ulong typeId = PersistenceRegistry.GetOptionsTypeId<T>();
 
         T instance;
+        NativeSaveOperation write;
         OptionsChangedHandler<T>? changed;
         lock (OptionsSlot<T>.Gate)
         {
             instance = Get<T>();
-            SaveCore(typeId, instance);
+            write = SaveCore(typeId, instance);
             changed = OptionsSlot<T>.Changed;
         }
 
         changed?.Invoke(instance);
+        return write.Awaitable(CancellationToken.None);
     }
 
-    public static void Reset<T>()
+    /// <summary>Save a new T in place of the stored options, finishing as <see cref="Save{T}"/> does.</summary>
+    public static AcaciaAwaitable Reset<T>()
         where T : class, new()
     {
         ulong typeId = PersistenceRegistry.GetOptionsTypeId<T>();
 
         T defaults;
+        NativeSaveOperation write;
         OptionsChangedHandler<T>? changed;
         lock (OptionsSlot<T>.Gate)
         {
             defaults = new T();
-            SaveCore(typeId, defaults);
+            write = SaveCore(typeId, defaults);
             OptionsSlot<T>.Instance = defaults;
             changed = OptionsSlot<T>.Changed;
         }
 
         changed?.Invoke(defaults);
+        return write.Awaitable(CancellationToken.None);
     }
 
-    public static void Reset<T>(string fieldName)
+    /// <summary>
+    /// Set one stored field back to the value a new T starts with and save, finishing as
+    /// <see cref="Save{T}"/> does.
+    /// </summary>
+    public static AcaciaAwaitable Reset<T>(string fieldName)
         where T : class, new()
     {
         global::Acacia.Engine.RuntimeReferenceGuards.RequireName(fieldName, nameof(fieldName));
         ulong typeId = PersistenceRegistry.GetOptionsTypeId<T>();
 
         T instance;
+        NativeSaveOperation write;
         OptionsChangedHandler<T>? changed;
         lock (OptionsSlot<T>.Gate)
         {
             instance = Get<T>();
             ResetField(instance, fieldName);
-            SaveCore(typeId, instance);
+            write = SaveCore(typeId, instance);
             changed = OptionsSlot<T>.Changed;
         }
 
         changed?.Invoke(instance);
+        return write.Awaitable(CancellationToken.None);
     }
 
     public static void OnChanged<T>(OptionsChangedHandler<T> handler)
@@ -303,7 +313,7 @@ public static class Options
         }
     }
 
-    private static unsafe void SaveCore<T>(ulong typeId, T options)
+    private static unsafe NativeSaveOperation SaveCore<T>(ulong typeId, T options)
         where T : class, new()
     {
         byte[] encoded = TreeSerializer.Write(options);
@@ -314,13 +324,7 @@ public static class Options
                 encoded.Length == 0 ? IntPtr.Zero : (IntPtr)dataPtr,
                 (uint)encoded.Length
             );
-
-            if (write == 0)
-                throw new InvalidOperationException(
-                    global::Acacia.Engine.NativeErrors.Describe("Failed to save options")
-                );
-            // The write still runs on the store's worker, and the runtime logs it if it fails.
-            _ = global::Acacia.Engine.NativeMethods.acacia_save_async_dispose(write);
+            return NativeSaveOperation.Track(write, "Failed to save options");
         }
     }
 

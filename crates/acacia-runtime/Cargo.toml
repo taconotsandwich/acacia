@@ -57,6 +57,7 @@ test-fixtures = [
     "acacia-rendering3d-ffi?/test-fixtures",
     "acacia-animation3d-ffi?/test-fixtures",
     "acacia-navigation3d-ffi?/test-fixtures",
+    "acacia-persistence-ffi?/test-fixtures",
 ]
 # The test surfaces of whichever packages are on: renderer configs written back
 # out, standalone mixers, and UI documents compiled from markup. Windowed tests
