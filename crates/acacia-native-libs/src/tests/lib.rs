@@ -107,7 +107,7 @@ fn only_prefixes_with_licenses_are_searched_for_libraries() {
 }
 
 #[test]
-fn needed_libraries_skips_non_elf_and_rejects_oversized_or_truncated_elf() {
+fn needed_libraries_skips_non_elf_and_rejects_truncated_elf() {
     let temp = tempfile::tempdir().unwrap();
     let search = temp.path().join("lib");
     fs::create_dir_all(&search).unwrap();
@@ -135,20 +135,6 @@ fn needed_libraries_skips_non_elf_and_rejects_oversized_or_truncated_elf() {
     assert!(matches!(
         needed_libraries(&[truncated], std::slice::from_ref(&search)),
         Err(NativeLibraryError::Parse { .. })
-    ));
-
-    let oversized = temp.path().join("oversized.elf");
-    let mut oversized_file = OpenOptions::new()
-        .create_new(true)
-        .read(true)
-        .write(true)
-        .open(&oversized)
-        .unwrap();
-    oversized_file.write_all(&truncated_bytes).unwrap();
-    oversized_file.set_len(MAX_BINARY_BYTES + 1).unwrap();
-    assert!(matches!(
-        needed_libraries(&[oversized], std::slice::from_ref(&search)),
-        Err(NativeLibraryError::TooLarge { .. })
     ));
 }
 
@@ -456,25 +442,21 @@ fn needed_libraries_enforces_binary_byte_limit_and_boundary() {
     let search = temp.path().join("lib");
     fs::create_dir_all(&search).unwrap();
 
-    let two_mib = temp.path().join("two_mib");
-    write_sized_macho(&two_mib, 2 * 1024 * 1024, 64);
-    assert!(
-        needed_libraries(&[two_mib], std::slice::from_ref(&search))
-            .unwrap()
-            .is_empty()
-    );
+    let tool = temp.path().join("tool");
+    write_file(&tool, &minimal_macho(MH_EXECUTE, None, &["@rpath/libsized.dylib"], &[]));
+    let sized = search.join("libsized.dylib");
+    let resolve = || needed_libraries(std::slice::from_ref(&tool), std::slice::from_ref(&search));
 
-    let at_limit = temp.path().join("at_limit");
-    write_sized_macho(&at_limit, MAX_BINARY_BYTES, (MAX_BINARY_BYTES - 32) as u32);
-    assert!(
-        needed_libraries(&[at_limit], std::slice::from_ref(&search))
-            .unwrap()
-            .is_empty()
-    );
+    write_sized_macho(&sized, 2 * 1024 * 1024, 64);
+    assert_eq!(resolve().unwrap().len(), 1);
 
-    let over_limit = temp.path().join("over_limit");
-    write_sized_macho(&over_limit, MAX_BINARY_BYTES + 2, 64);
-    let err = needed_libraries(&[over_limit], &[search]).unwrap_err();
+    fs::remove_file(&sized).unwrap();
+    write_sized_macho(&sized, MAX_BINARY_BYTES, (MAX_BINARY_BYTES - 32) as u32);
+    assert_eq!(resolve().unwrap().len(), 1);
+
+    fs::remove_file(&sized).unwrap();
+    write_sized_macho(&sized, MAX_BINARY_BYTES + 2, 64);
+    let err = resolve().unwrap_err();
     assert!(matches!(
         err,
         NativeLibraryError::TooLarge {
@@ -483,6 +465,20 @@ fn needed_libraries_enforces_binary_byte_limit_and_boundary() {
             ..
         } if byte_length == MAX_BINARY_BYTES + 2 && max_byte_length == MAX_BINARY_BYTES
     ));
+}
+
+#[test]
+fn a_tool_over_the_library_limit_is_still_read() {
+    let temp = tempfile::tempdir().unwrap();
+    let search = temp.path().join("lib");
+    write_file(
+        &search.join("libsmall.dylib"),
+        &minimal_macho(MH_DYLIB, Some("@rpath/libsmall.dylib"), &[], &[]),
+    );
+    let tool = temp.path().join("tool");
+    write_sized_macho(&tool, MAX_BINARY_BYTES + 2, 64);
+
+    assert!(needed_libraries(&[tool], &[search]).unwrap().is_empty());
 }
 
 #[test]
