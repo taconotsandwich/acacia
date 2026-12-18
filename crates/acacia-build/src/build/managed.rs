@@ -113,11 +113,16 @@ pub(super) fn managed_engine_package_defines_for_build(
     packages: &acacia_engine_packages::ResolvedEnginePackages,
     headless: bool,
 ) -> String {
+    let role = if headless {
+        acacia_asset::ImportRole::Server
+    } else {
+        acacia_asset::ImportRole::Client
+    };
     std::iter::once("ACACIA_ENGINE_PACKAGE_FILTERED".to_string())
         .chain(
-            runtime_engine_package_ids_for_build(packages, headless)
-                .into_iter()
-                .map(acacia_engine_packages::managed_engine_package_define),
+            runtime_engine_package_ids_for_build(packages, role)
+                .iter()
+                .map(|package| acacia_engine_packages::managed_engine_package_define(package)),
         )
         .collect::<Vec<_>>()
         .join(";")

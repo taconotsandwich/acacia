@@ -6,6 +6,7 @@ use acacia_engine_packages::{EnginePackageDomain, package_spec};
 use acacia_loader::{GraphicsManifest, RendererManifest, RuntimeManifest};
 use acacia_project::manifest::{PersistenceSection, load_persistence_settings};
 
+use super::runtime::engine_package_runs_in_role;
 use crate::build::BuildContext;
 use crate::error::BuildError;
 
@@ -142,26 +143,25 @@ fn is_authoring_consumed_settings(scope: SettingsScope, file_name: &str) -> bool
 }
 
 /// A runtime settings key whose `SettingsProvider` is registered only by
-/// specific engine packages, listed per build role.
+/// specific engine packages.
 pub(super) struct ProviderOwnedSettings {
     /// The settings file stem, equal to the provider's `SettingsProvider::KEY`.
     pub(super) key: &'static str,
-    /// Packages that register the provider for a client build.
-    client_packages: &'static [&'static str],
-    /// Packages that register the provider for a dedicated-server build.
-    server_packages: &'static [&'static str],
+    /// Packages whose runtime plugins register the provider.
+    packages: &'static [&'static str],
 }
 
 /// Provider-owned runtime settings and the engine packages that register their
-/// `SettingsProvider` at boot, per build role.
+/// `SettingsProvider` at boot.
 ///
 /// A staged settings file is matched to its provider at boot by file stem; when
 /// a build compiles out the package that owns the provider, the runtime
 /// `SettingsRegistry` has no provider for that stem and the player hard-fails.
-/// So a provider-owned key is staged only when this build's role enables an
-/// owning package; otherwise it is skipped with a warning. An empty owner slice
-/// means no player of that role registers the provider at all, so the key is
-/// never staged for it.
+/// So a provider-owned key is staged only when an owning package is in this
+/// build's role package set (`BuildContext::runtime_includes`); otherwise it is
+/// skipped with a warning. A package whose plugin registers the provider only
+/// outside the server (`not(feature = "server")`) has no
+/// `server_runtime_features` in the catalog, so it is never in a server's set.
 ///
 /// Keys absent from this table stage unconditionally: the core player/layers
 /// settings whose providers every player registers, plus any key a project's own
@@ -169,12 +169,10 @@ pub(super) struct ProviderOwnedSettings {
 pub(super) const PROVIDER_OWNED_SETTINGS: &[ProviderOwnedSettings] = &[
     ProviderOwnedSettings {
         key: "navigation2d",
-        client_packages: &["acacia-navigation2d"],
-        server_packages: &["acacia-navigation2d"],
+        packages: &["acacia-navigation2d"],
     },
     // InputPlugin registers InputSettings and is `not(feature = "server")`
-    // gated, so only client builds carry the provider
-    // (crates/acacia-runtime/src/plugins/base/domain.rs). A player built
+    // gated (crates/acacia-runtime/src/plugins/base/domain.rs). A player built
     // without action maps (`input_maps = false`) still decodes the file and
     // parses its `[input]` table with the same strict struct as the build's
     // input validation. acacia-build links acacia-input only with the input
@@ -182,8 +180,7 @@ pub(super) const PROVIDER_OWNED_SETTINGS: &[ProviderOwnedSettings] = &[
     // `acacia_input::InputSettings::KEY` by a test.
     ProviderOwnedSettings {
         key: "input",
-        client_packages: &["acacia-input"],
-        server_packages: &[],
+        packages: &["acacia-input"],
     },
     // AudioPlugin registers AudioMixerSettings and is `not(server)` gated
     // (crates/acacia-runtime/src/plugins/base/media.rs). The key is a literal
@@ -191,8 +188,7 @@ pub(super) const PROVIDER_OWNED_SETTINGS: &[ProviderOwnedSettings] = &[
     // audio crate only with its package.
     ProviderOwnedSettings {
         key: "audio_mixer",
-        client_packages: &["acacia-audio"],
-        server_packages: &[],
+        packages: &["acacia-audio"],
     },
     // VideoPlugin registers VideoFilesystemSettings and is `not(server)` gated
     // (crates/acacia-runtime/src/plugins/base/media.rs). acacia-build does not
@@ -200,8 +196,7 @@ pub(super) const PROVIDER_OWNED_SETTINGS: &[ProviderOwnedSettings] = &[
     // value is `acacia_video::VideoFilesystemSettings::KEY`.
     ProviderOwnedSettings {
         key: "video_filesystem",
-        client_packages: &["acacia-video"],
-        server_packages: &[],
+        packages: &["acacia-video"],
     },
     // RenderCorePlugin registers AcaciaRenderPipelineAsset and is `not(server)`
     // gated (crates/acacia-runtime/src/plugins/base/render_support.rs); every
@@ -210,13 +205,11 @@ pub(super) const PROVIDER_OWNED_SETTINGS: &[ProviderOwnedSettings] = &[
     // as acacia-build links acacia-render only with its package.
     ProviderOwnedSettings {
         key: "render_pipeline",
-        client_packages: &["acacia-rendering"],
-        server_packages: &[],
+        packages: &["acacia-rendering"],
     },
     ProviderOwnedSettings {
         key: "sort_layers",
-        client_packages: &["acacia-rendering"],
-        server_packages: &[],
+        packages: &["acacia-rendering"],
     },
     // PhysicsPlugin3D registers PhysicsSettings3D with no server gate, and the
     // package carries its feature in server_runtime_features
@@ -224,8 +217,7 @@ pub(super) const PROVIDER_OWNED_SETTINGS: &[ProviderOwnedSettings] = &[
     // pinned to `acacia_physics3d::PhysicsSettings3D::KEY`.
     ProviderOwnedSettings {
         key: "physics3d",
-        client_packages: &["acacia-physics3d"],
-        server_packages: &["acacia-physics3d"],
+        packages: &["acacia-physics3d"],
     },
     // PhysicsPlugin2D registers PhysicsSettings2D with no server gate, and the
     // package carries its feature in server_runtime_features
@@ -233,8 +225,7 @@ pub(super) const PROVIDER_OWNED_SETTINGS: &[ProviderOwnedSettings] = &[
     // literal pinned to `acacia_physics2d::PhysicsSettings2D::KEY`.
     ProviderOwnedSettings {
         key: "physics2d",
-        client_packages: &["acacia-physics2d"],
-        server_packages: &["acacia-physics2d"],
+        packages: &["acacia-physics2d"],
     },
     // Both dimension plugins call install_navigation_runtime, which registers
     // NavigationSettings (crates/acacia-navigation/src/runtime.rs). Neither plugin
@@ -242,8 +233,7 @@ pub(super) const PROVIDER_OWNED_SETTINGS: &[ProviderOwnedSettings] = &[
     // The key is a literal pinned to `acacia_navigation::settings::NavigationSettings::KEY`.
     ProviderOwnedSettings {
         key: "navigation",
-        client_packages: &["acacia-navigation2d", "acacia-navigation3d"],
-        server_packages: &["acacia-navigation2d", "acacia-navigation3d"],
+        packages: &["acacia-navigation2d", "acacia-navigation3d"],
     },
     // NavigationPlugin3D registers NavigationSettings3D with no server gate, and
     // the package carries its feature in server_runtime_features
@@ -251,30 +241,26 @@ pub(super) const PROVIDER_OWNED_SETTINGS: &[ProviderOwnedSettings] = &[
     // literal pinned to `acacia_navigation3d::settings::NavigationSettings3D::KEY`.
     ProviderOwnedSettings {
         key: "navigation3d",
-        client_packages: &["acacia-navigation3d"],
-        server_packages: &["acacia-navigation3d"],
+        packages: &["acacia-navigation3d"],
     },
 ];
 
-/// Owning packages for a provider settings key under this build's role.
-fn provider_owner_packages<'a>(ctx: &BuildContext, row: &'a ProviderOwnedSettings) -> &'a [&'static str] {
-    if ctx.is_server() {
-        row.server_packages
-    } else {
-        row.client_packages
-    }
+/// The packages that would register a provider in a product of this build's
+/// role, if enabled. Empty means no player of the role registers it.
+fn provider_owner_packages(ctx: &BuildContext, row: &ProviderOwnedSettings) -> Vec<&'static str> {
+    row.packages
+        .iter()
+        .copied()
+        .filter(|package| engine_package_runs_in_role(package, ctx.role))
+        .collect()
 }
 
 /// Returns the provider-ownership row for a settings file the target player
-/// could not decode: either no owning package is enabled for this build's role,
-/// or no player registers the provider at all. `None` means the file stages
-/// normally.
+/// could not decode: no owning package is in this build's role package set.
+/// `None` means the file stages normally.
 fn skipped_settings_provider(ctx: &BuildContext, file_stem: &str) -> Option<&'static ProviderOwnedSettings> {
     let row = PROVIDER_OWNED_SETTINGS.iter().find(|row| row.key == file_stem)?;
-    if provider_owner_packages(ctx, row)
-        .iter()
-        .any(|package| ctx.engine_packages.contains(package))
-    {
+    if row.packages.iter().any(|package| ctx.runtime_includes(package)) {
         None
     } else {
         Some(row)
@@ -293,7 +279,29 @@ struct SkippedSettingsFile {
     scope: SettingsScope,
     file_name: String,
     row: &'static ProviderOwnedSettings,
-    owners: &'static [&'static str],
+    owners: Vec<&'static str>,
+}
+
+impl SkippedSettingsFile {
+    /// What staging prints for the file: the packages that would register its
+    /// provider in this role's product, or that none would.
+    fn notice(&self) -> String {
+        let scope_name = self.scope.directory_name();
+        let file = &self.file_name;
+        if self.owners.is_empty() {
+            format!(
+                "skipping settings/{scope_name}/{file}: no player registers a settings provider for '{}'",
+                self.row.key
+            )
+        } else {
+            format!(
+                "skipping settings/{scope_name}/{file}: provider '{}' requires engine package(s) {} \
+                 not enabled for this build",
+                self.row.key,
+                self.owners.join(", ")
+            )
+        }
+    }
 }
 
 /// The runtime settings files of one build: what `runtime.bin` lists, what
@@ -317,6 +325,11 @@ impl ProjectSettingsSelection {
             .collect();
         paths.sort();
         paths
+    }
+
+    /// What staging prints for each file it leaves out, in selection order.
+    pub(super) fn skipped_notices(&self) -> Vec<String> {
+        self.skipped.iter().map(SkippedSettingsFile::notice).collect()
     }
 
     /// Whether `settings/<scope>/<file>` is selected.
@@ -389,23 +402,8 @@ pub(super) fn step_copy_project_settings(ctx: &BuildContext) -> Result<(), Build
             std::fs::create_dir_all(dst_dir)?;
         }
     }
-    for skipped in &selection.skipped {
-        let scope_name = skipped.scope.directory_name();
-        let file = &skipped.file_name;
-        if skipped.owners.is_empty() {
-            eprintln!(
-                "  skipping settings/{scope_name}/{file}: no player registers a \
-                     settings provider for '{}'",
-                skipped.row.key
-            );
-        } else {
-            eprintln!(
-                "  skipping settings/{scope_name}/{file}: provider '{}' requires \
-                     engine package(s) {} not enabled for this build",
-                skipped.row.key,
-                skipped.owners.join(", ")
-            );
-        }
+    for notice in selection.skipped_notices() {
+        eprintln!("  {notice}");
     }
     for file in &selection.files {
         let (Some(src_dir), Some(dst_dir)) = (

@@ -241,6 +241,58 @@ enabled = ["acacia-lighting2d", "acacia-tilemap", "acacia-timeline", "acacia-phy
     assert!(!defines.contains("ACACIA_SERVER"));
 }
 
+#[cfg(all(
+    feature = "acacia-tilemap",
+    feature = "acacia-video",
+    feature = "acacia-physics2d"
+))]
+#[test]
+fn build_context_resolves_the_runtime_packages_of_its_role() {
+    let dir = tempfile::tempdir().unwrap();
+    write_context_manifest(
+        dir.path(),
+        r#"["acacia-tilemap", "acacia-video", "acacia-physics2d", "acacia-http-server"]"#,
+    );
+    let client = BuildContext::new(dir.path(), BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let server =
+        BuildContext::new_server(dir.path(), BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+
+    assert_eq!(server.engine_packages, client.engine_packages);
+    for ctx in [&client, &server] {
+        let enabled_order: Vec<&String> = ctx
+            .engine_packages
+            .enabled()
+            .iter()
+            .filter(|package| ctx.runtime_packages.contains(package))
+            .collect();
+        assert_eq!(enabled_order, ctx.runtime_packages.iter().collect::<Vec<_>>());
+    }
+
+    // acacia-http has runtime features for neither role, so both keep it.
+    for package in ["acacia-core", "acacia-tilemap", "acacia-physics", "acacia-physics2d", "acacia-http"] {
+        assert!(client.runtime_includes(package), "client runtime should include {package}");
+        assert!(server.runtime_includes(package), "server runtime should include {package}");
+    }
+    for package in [
+        "acacia-input",
+        "acacia-rendering",
+        "acacia-window",
+        "acacia-rendering2d",
+        "acacia-ui",
+        "acacia-audio",
+        "acacia-video",
+    ] {
+        assert!(client.runtime_includes(package), "client runtime should include {package}");
+        assert!(!server.runtime_includes(package), "server runtime should leave out {package}");
+    }
+    assert!(!client.runtime_includes("acacia-http-server"));
+    assert!(server.runtime_includes("acacia-http-server"));
+    for ctx in [&client, &server] {
+        assert!(!ctx.runtime_includes("acacia-rendering3d"));
+        assert!(!ctx.runtime_includes("acacia-unknown"));
+    }
+}
+
 #[test]
 fn server_build_rejects_non_desktop_targets_before_building() {
     let dir = tempfile::tempdir().unwrap();
@@ -355,14 +407,11 @@ fn platform_build_validation_requires_concrete_platform_package() {
     );
 
     let video_packages = acacia_engine_packages::resolve_engine_packages(["acacia-video"]).unwrap();
+    let client_video = runtime_engine_package_ids_for_build(&video_packages, ImportRole::Client);
+    let server_video = runtime_engine_package_ids_for_build(&video_packages, ImportRole::Server);
     let host = TargetPlatform::detect_native_host().unwrap();
-    validate_engine_package_target_support(host, &video_packages, ImportRole::Client).unwrap();
-    let err = validate_engine_package_target_support(
-        TargetPlatform::Web,
-        &video_packages,
-        ImportRole::Client,
-    )
-    .unwrap_err();
+    validate_engine_package_target_support(host, &client_video).unwrap();
+    let err = validate_engine_package_target_support(TargetPlatform::Web, &client_video).unwrap_err();
     // The web refusal names the engine's own limit rather than the host's: the
     // decoder does not compile for wasm32, so no runner can be added to fix it.
     assert!(
@@ -379,12 +428,8 @@ fn platform_build_validation_requires_concrete_platform_package() {
     );
 
     if host != TargetPlatform::MacOS {
-        let err = validate_engine_package_target_support(
-            TargetPlatform::MacOS,
-            &video_packages,
-            ImportRole::Client,
-        )
-        .unwrap_err();
+        let err =
+            validate_engine_package_target_support(TargetPlatform::MacOS, &client_video).unwrap_err();
         assert!(
             matches!(
                 err,
@@ -398,12 +443,7 @@ fn platform_build_validation_requires_concrete_platform_package() {
             "unexpected error: {err:?}"
         );
     }
-    validate_engine_package_target_support(
-        TargetPlatform::Web,
-        &video_packages,
-        ImportRole::Server,
-    )
-    .unwrap();
+    validate_engine_package_target_support(TargetPlatform::Web, &server_video).unwrap();
 
     if host == TargetPlatform::Linux {
         for alias in [
@@ -411,8 +451,7 @@ fn platform_build_validation_requires_concrete_platform_package() {
             TargetPlatform::Fedora,
             TargetPlatform::Ubuntu,
         ] {
-            validate_engine_package_target_support(alias, &video_packages, ImportRole::Client)
-                .unwrap();
+            validate_engine_package_target_support(alias, &client_video).unwrap();
         }
     }
 }

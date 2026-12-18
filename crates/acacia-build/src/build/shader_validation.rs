@@ -82,7 +82,7 @@ pub(super) fn step_build_shader_library(ctx: &BuildContext) -> Result<ShaderBuil
     // acacia-build links the shader compiler only with the acacia-rendering
     // package; a project that enables it fails on a build without it.
     #[cfg(feature = "acacia-rendering")]
-    if !ctx.is_server() && ctx.engine_packages.contains("acacia-rendering") {
+    if ctx.runtime_includes("acacia-rendering") {
         return bake_shader_library(ctx, &target, &output_index, &excluded, particle_effects);
     }
 

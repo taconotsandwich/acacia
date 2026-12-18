@@ -155,7 +155,7 @@ use runtime::step_compile_runtime;
 #[cfg(test)]
 use runtime::{
     DylibPluginMode, runtime_cargo_features_for_build, runtime_cargo_subcommand, runtime_cargo_target_args,
-    runtime_uses_host_target, snapshot_host_runtime_artifact,
+    runtime_engine_package_ids_for_build, runtime_uses_host_target, snapshot_host_runtime_artifact,
 };
 use runtime_manifest::{step_copy_project_settings, step_write_runtime_manifest};
 #[cfg(test)]
@@ -382,7 +382,7 @@ fn build_context_outcome(mut ctx: BuildContext, options: BuildOptions) -> BuildE
     }
     if let Err(err) = window_config::validate_window_build_config(
         ctx.target,
-        !ctx.is_server() && !ctx.host_kind().is_no_std() && ctx.engine_packages.contains("acacia-window"),
+        !ctx.host_kind().is_no_std() && ctx.runtime_includes("acacia-window"),
         &ctx.manifest.build.features,
     ) {
         return fail(err);
@@ -413,7 +413,7 @@ fn build_context_outcome(mut ctx: BuildContext, options: BuildOptions) -> BuildE
     if let Err(err) = validate_platform_build_package(ctx.target, &ctx.engine_packages) {
         return fail(err);
     }
-    if let Err(err) = validate_engine_package_target_support(ctx.target, &ctx.engine_packages, ctx.role) {
+    if let Err(err) = validate_engine_package_target_support(ctx.target, &ctx.runtime_packages) {
         return fail(err);
     }
 
