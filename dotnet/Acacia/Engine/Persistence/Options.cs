@@ -309,16 +309,18 @@ public static class Options
         byte[] encoded = TreeSerializer.Write(options);
         fixed (byte* dataPtr = encoded)
         {
-            StatusCode status = global::Acacia.Engine.NativeMethods.acacia_options_save(
+            ulong write = global::Acacia.Engine.NativeMethods.acacia_options_save(
                 typeId,
                 encoded.Length == 0 ? IntPtr.Zero : (IntPtr)dataPtr,
                 (uint)encoded.Length
             );
 
-            if (status != StatusCode.Ok)
+            if (write == 0)
                 throw new InvalidOperationException(
-                    global::Acacia.Engine.NativeErrors.Describe("Failed to save options", status)
+                    global::Acacia.Engine.NativeErrors.Describe("Failed to save options")
                 );
+            // The write still runs on the store's worker, and the runtime logs it if it fails.
+            _ = global::Acacia.Engine.NativeMethods.acacia_save_async_dispose(write);
         }
     }
 

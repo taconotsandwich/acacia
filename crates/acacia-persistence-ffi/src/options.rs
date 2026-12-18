@@ -3,6 +3,7 @@ use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::{StatusCode, report};
 
+use super::async_ops::track_options_write;
 use super::{ensure_options, map_error, write_output};
 
 /// # Safety
@@ -45,33 +46,41 @@ pub unsafe extern "C" fn acacia_options_load(
     })
 }
 
+/// Save the options of `type_id` and return the handle of the write that
+/// carries them, which completes through the `acacia_save_async_*` exports.
+/// Returns 0, with the error in the last-error buffer, when the save does not
+/// start.
+///
 /// # Safety
 ///
 /// `data` is null or points to `data_len` readable bytes.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_options_save(type_id: u64, data: *const u8, data_len: u32) -> StatusCode {
+pub unsafe extern "C" fn acacia_options_save(type_id: u64, data: *const u8, data_len: u32) -> u64 {
     acacia_ffi_abi::guard(|| {
         // SAFETY: C# passes `data` as `data_len` readable bytes.
         let data = match unsafe { slice(data, data_len) } {
             Ok(data) => data,
-            Err(err) => return report("data", err),
+            Err(err) => {
+                report("data", err);
+                return 0;
+            }
         };
         with_world_mut(|world| {
-            let options = match ensure_options(world) {
-                Ok(options) => options,
-                Err(status) => return status,
+            let Ok(options) = ensure_options(world) else {
+                return 0;
             };
-            // The write runs on the store's worker; the runtime logs it if it
-            // fails.
             match options.save_raw_from_managed(type_id, data.to_vec()) {
-                Ok(_write) => StatusCode::Ok,
-                Err(error) => map_error(error),
+                Ok(write) => track_options_write(write),
+                Err(error) => {
+                    map_error(error);
+                    0
+                }
             }
         })
         .unwrap_or_else(|| {
             set_last_error("no world pointer set");
-            StatusCode::InternalError
+            0
         })
     })
 }

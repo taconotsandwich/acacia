@@ -16,7 +16,7 @@ Package: `acacia-persistence`. Zone: runtime.
 | Module | Responsibility |
 |---|---|
 | `slots` | The blocking save slot exports |
-| `async_ops` | The async save exports: the store's `SaveTask` and then its result, in an `AsyncOpTable` keyed by handle |
+| `async_ops` | The async save exports: the store's `SaveTask` and then its result, in an `AsyncOpTable` keyed by handle, options writes among them |
 | `options` | `acacia_options_load`, `acacia_options_save`, `acacia_options_poll_changes` |
 | crate root (`src/lib.rs`) | `SaveSystem` and `Options` lookup, async cache, error mapping, output buffers, the export table, `register` |
 
@@ -47,9 +47,12 @@ Package: `acacia-persistence`. Zone: runtime.
    async operation and the cached `SaveSystem`, as an administrative reset
    hook. An operation already started still runs on its store's worker.
 6. `acacia_options_load` reads the store's options cache and never the
-   backend. `acacia_options_save` updates the cache and returns `Ok` once
-   the write is queued on the store's worker; a write that fails reaches
-   the runtime's log, not the caller.
+   backend. `acacia_options_save` updates the cache and returns the handle
+   of the write that carries the save, which completes, is taken and is
+   disposed through the `acacia_save_async_*` exports like a slot write's.
+   A save that does not start, with no `Options` resource or an options
+   document the store could not read, returns 0 with the error in the
+   last-error buffer. A write that fails also reaches the runtime's log.
 
 ## Dependencies
 

@@ -8,7 +8,7 @@ use super::{async_save_system, map_error_ref, read_metadata};
 
 /// What a finished async save operation hands back.
 enum SaveAsyncValue {
-    /// A write or a delete.
+    /// A slot write, a slot delete or an options write.
     Done,
     Document(Option<SaveDocument>),
     Slots(Vec<SaveSlotInfo>),
@@ -40,6 +40,14 @@ pub(super) fn discard_all_save_async_ops() -> Result<(), String> {
     SAVE_ASYNC_OPS.try_clear("save async operation table")
 }
 
+/// Keep a running operation behind a new handle until C# takes its result.
+fn track<T: Send + 'static>(task: SaveTask<T>, value: fn(T) -> SaveAsyncValue) -> u64 {
+    SAVE_ASYNC_OPS.insert(SaveAsyncOp {
+        task: Some(task.map(move |output| Ok(value(output)))),
+        result: None,
+    })
+}
+
 /// Keep the operation the store started behind a new handle. One the store
 /// refused to start hands its error back through the handle, as one that
 /// fails while it runs does.
@@ -47,17 +55,19 @@ fn start_save_async_op<T: Send + 'static>(
     started: Result<SaveTask<T>, PersistenceError>,
     value: fn(T) -> SaveAsyncValue,
 ) -> u64 {
-    let op = match started {
-        Ok(task) => SaveAsyncOp {
-            task: Some(task.map(move |output| Ok(value(output)))),
-            result: None,
-        },
-        Err(error) => SaveAsyncOp {
+    match started {
+        Ok(task) => track(task, value),
+        Err(error) => SAVE_ASYNC_OPS.insert(SaveAsyncOp {
             task: None,
             result: Some(Err(error)),
-        },
-    };
-    SAVE_ASYNC_OPS.insert(op)
+        }),
+    }
+}
+
+/// Keep the options write that carries a save behind a new handle, which
+/// C# completes, takes and disposes like a slot write's.
+pub(super) fn track_options_write(write: SaveTask<()>) -> u64 {
+    track(write, |()| SaveAsyncValue::Done)
 }
 
 /// # Safety
