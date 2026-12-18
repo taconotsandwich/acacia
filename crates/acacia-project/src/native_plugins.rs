@@ -219,6 +219,12 @@ pub enum NativePluginError {
         source: std::io::Error,
     },
 
+    #[error("native plugin '{plugin}': {source}")]
+    SharedBuild {
+        plugin: String,
+        source: Box<play_image::PlayImageBuildError>,
+    },
+
     #[error("native plugin '{plugin}': failed to run cargo: {source}")]
     CargoUnavailable { plugin: String, source: std::io::Error },
 

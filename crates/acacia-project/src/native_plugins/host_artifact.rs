@@ -130,7 +130,12 @@ pub(super) fn build_host_artifact(
 ) -> Result<HostPluginArtifact, NativePluginError> {
     let (plugin_cache_dir, _build_lock) = lock_plugin_cache(project_dir, &plugin.key, deadline, should_cancel)?;
     let target_dir = plugin_cache_dir.join("target");
-    let mut command = importer_command(project_dir, &plugin, host_target, &target_dir, role)?;
+    let build_dir = super::shared_build::plugin_directory(project_dir, Some(host_target), deadline, should_cancel)
+        .map_err(|source| NativePluginError::SharedBuild {
+            plugin: plugin.key.clone(),
+            source: Box::new(source),
+        })?;
+    let mut command = importer_command(project_dir, &plugin, host_target, &target_dir, &build_dir, role)?;
     let output = acacia_process_supervisor::run_captured(&mut command, "build native plugin", deadline, should_cancel)?;
     if !output.status.success() {
         let stderr = String::from_utf8_lossy(&output.stderr);
@@ -241,6 +246,7 @@ pub(super) fn importer_command(
     plugin: &DeclaredNativePlugin,
     host_target: &str,
     target_dir: &Path,
+    build_dir: &super::SharedBuildDir,
     role: HostPluginRole,
 ) -> Result<Command, NativePluginError> {
     let cargo = std::env::var_os("CARGO").unwrap_or_else(|| OsString::from("cargo"));
@@ -255,6 +261,7 @@ pub(super) fn importer_command(
         .arg(host_target)
         .arg("--target-dir")
         .arg(target_dir)
+        .env("CARGO_BUILD_BUILD_DIR", build_dir.path())
         .current_dir(&plugin.crate_dir);
     plugin.configure_build(&mut command, role == HostPluginRole::Server);
     acacia_engine_identity::toolchain::configure(&mut command, &project_dir.join("engine"))

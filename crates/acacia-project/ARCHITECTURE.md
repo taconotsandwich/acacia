@@ -104,6 +104,13 @@ uses `play/tests` (`project-tests`) and `ProjectTestImage::Editor` uses
    a Cargo build directory by engine, toolchain and target, holds a shared
    lock on it while in use, and prunes the least recently used directories
    beyond three only when no build holds one.
+   Plugin library builds (runtime plugins and the host importer and editor
+   plugins) select the directory for the engine this tool runs from and pass
+   it as `CARGO_BUILD_BUILD_DIR`, in a folder of its own for the project
+   (plugins are workspace members, which Cargo names by their path inside the
+   workspace, so projects must not share their units), so engine units are
+   never rebuilt into a project's own target directory and are pruned with
+   the directory.
 5. Publishing an image keeps the newest two of an `images/` root and
    removes the others, the image `current.json` names never among them.
    `ImageLease` holds a shared lock on a lock file beside an image

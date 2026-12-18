@@ -59,7 +59,14 @@ pub fn build_runtime_plugins(
         )
         .map_err(|error| process_failure(&plugin.declared.key, error))?;
 
-        let command = plugin_command(&project_dir, &plugin)?;
+        let build_dir =
+            super::shared_build::plugin_directory(&project_dir, None, None, should_cancel).map_err(|source| {
+                NativePluginError::SharedBuild {
+                    plugin: plugin.declared.key.clone(),
+                    source: Box::new(source),
+                }
+            })?;
+        let command = plugin_command(&project_dir, &plugin, &build_dir)?;
         let output = run_cancellable_cargo_build(&plugin.declared.key, command, should_cancel)?;
         if !output.status.success() {
             return Err(NativePluginError::BuildFailed {
@@ -178,7 +185,11 @@ fn play_image_failure(error: super::play_image::PlayImageBuildError) -> NativePl
     }
 }
 
-fn plugin_command(project_dir: &Path, plugin: &super::ResolvedNativePlugin) -> Result<Command, NativePluginError> {
+fn plugin_command(
+    project_dir: &Path,
+    plugin: &super::ResolvedNativePlugin,
+    build_dir: &super::SharedBuildDir,
+) -> Result<Command, NativePluginError> {
     let cargo = std::env::var_os("CARGO").unwrap_or_else(|| OsString::from("cargo"));
     let mut command = Command::new(cargo);
     // The target directory is the one `ResolvedNativePlugin::dylib_path`
@@ -190,6 +201,7 @@ fn plugin_command(project_dir: &Path, plugin: &super::ResolvedNativePlugin) -> R
         .arg("build")
         .arg("--target-dir")
         .arg(&plugin.target_directory)
+        .env("CARGO_BUILD_BUILD_DIR", build_dir.path())
         .env_remove("CARGO_BUILD_TARGET")
         .current_dir(&plugin.declared.crate_dir);
     // Play mode runs the client half of a project, so the plugin must be

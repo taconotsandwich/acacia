@@ -58,6 +58,43 @@ pub fn directory(
     )
 }
 
+/// The directory for the plugins of one project, built against the engine this
+/// tool runs from. Plugins are workspace members, which Cargo names by their
+/// path inside the workspace, so two projects with a plugin at the same path
+/// would share and keep rebuilding each other's units: each project gets its
+/// own folder inside the shared directory, which is pruned with it.
+pub(super) fn plugin_directory(
+    project_dir: &Path,
+    target: Option<&str>,
+    deadline: Option<Instant>,
+    should_cancel: &(dyn Fn() -> bool + Send + Sync),
+) -> Result<SharedBuildDir, PlayImageBuildError> {
+    let root = EngineSource::editor_root()?;
+    let engine = EngineSource {
+        identity: acacia_engine_identity::capture::from_source(&root)?,
+        root,
+    };
+    let shared = directory(&engine, project_dir, target, deadline, should_cancel)?;
+    shared.for_project(project_dir)
+}
+
+impl SharedBuildDir {
+    fn for_project(self, project_dir: &Path) -> Result<Self, PlayImageBuildError> {
+        let project = project_dir.canonicalize()?;
+        let path = self
+            .path
+            .join(acacia_asset::hash_bytes(project.as_os_str().as_encoded_bytes()).as_str());
+        std::fs::create_dir_all(&path).map_err(|source| PlayImageBuildError::CreateSharedBuildDir {
+            path: path.clone(),
+            source,
+        })?;
+        Ok(Self {
+            path,
+            _lock: self._lock,
+        })
+    }
+}
+
 /// Select the directory for `key` below `cache` and hold it until the result
 /// drops. Other keys beyond the newest few are removed first, but only while no
 /// build in any process holds a directory.
