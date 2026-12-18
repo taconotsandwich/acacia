@@ -481,6 +481,16 @@ fast-dotnet-weaver-tests: fast-dotnet-tool-restore
 fast-bindgen-consistency:
     cargo run -p acacia-bindgen --features ui --locked -- --check
 
+# C# analyzer tests
+[private, group("fast")]
+[metadata("id=fast.dotnet-analyzer-tests", "timeout=300", "host=any-dev-only-host", "resource=dotnet-output", "kind=dotnet", "needs=dotnet")]
+[env("DOTNET_CLI_UI_LANGUAGE", "en-US")]
+[env("MSBUILDDISABLENODEREUSE", "1")]
+[env("UseSharedCompilation", "false")]
+[env("DOTNET_CLI_USE_MSBUILD_SERVER", "0")]
+fast-dotnet-analyzer-tests:
+    dotnet test dotnet/Acacia/Analyzers/Tests/Acacia.Analyzers.Tests.csproj --nologo -p:VSTestNoBuild=false -p:VSTestTestCaseFilter= --logger 'console;verbosity=detailed'
+
 # the engine package contract, and the engine packages each step turns on
 [private, group("fast")]
 [metadata("id=fast.engine-package-sync", "timeout=1200", "host=any-dev-only-host", "resource=acacia-dev-packages-bin")]
