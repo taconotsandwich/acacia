@@ -47,13 +47,20 @@ pub struct SdkPrepareOutput {
 /// (and optional `Acacia.Editor.dll` / `Acacia.Testing.dll`) is ready, and
 /// write MSBuild state files into `options.state_dir`.
 pub fn prepare_sdk(options: &SdkPrepareOptions) -> Result<SdkPrepareOutput, BuildError> {
-    prepare_sdk_from(options, &ManagedToolSource::current())
+    let engine_source_root = acacia_paths::engine_source_root();
+    prepare_sdk_from(options, &ManagedToolSource::current(), &engine_source_root, || {
+        Ok(acacia_paths::engine_output_root(&engine_source_root)?)
+    })
 }
 
-/// [`prepare_sdk`] with the engine assemblies taken from `source`.
+/// [`prepare_sdk`] with the engine assemblies taken from `source`. An engine
+/// it builds compiles from `engine_source_root` into the root
+/// `engine_output_root` gives, which a prebuilt engine never asks for.
 pub(super) fn prepare_sdk_from(
     options: &SdkPrepareOptions,
     source: &ManagedToolSource,
+    engine_source_root: &Path,
+    engine_output_root: impl FnOnce() -> Result<PathBuf, BuildError>,
 ) -> Result<SdkPrepareOutput, BuildError> {
     let project_dir = dunce::canonicalize(&options.project_dir).unwrap_or_else(|_| options.project_dir.clone());
     let has_manifest = !options.standalone && project_dir.join("acacia.toml").is_file();
@@ -84,7 +91,13 @@ pub(super) fn prepare_sdk_from(
         (managed_build_defines(None, role), None, Vec::new())
     };
 
-    let (engine_assembly, editor_assembly, testing_assembly) = prepare_assemblies(options, &package_defines, source)?;
+    let (engine_assembly, editor_assembly, testing_assembly) = prepare_assemblies(
+        options,
+        &package_defines,
+        source,
+        engine_source_root,
+        engine_output_root,
+    )?;
 
     write_state_files(
         &options.state_dir,
@@ -106,19 +119,28 @@ pub(super) fn prepare_sdk_from(
     })
 }
 
-/// The engine assemblies `source` gives: a prebuilt directory's as they are,
-/// or a checkout's, built for `package_defines`.
+/// The engine assemblies a build compiles against. `ACACIA_ENGINE_DIR` gives
+/// its prebuilt ones, and an install gives the editor the ones it ships. A
+/// player, and an editor run from a checkout, compile the engine at
+/// `engine_source_root` with `package_defines`, the defines of the role and
+/// package set; a player's engine is the one its player build compiles.
 fn prepare_assemblies(
     options: &SdkPrepareOptions,
     package_defines: &str,
     source: &ManagedToolSource,
+    engine_source_root: &Path,
+    engine_output_root: impl FnOnce() -> Result<PathBuf, BuildError>,
 ) -> Result<(PathBuf, Option<PathBuf>, Option<PathBuf>), BuildError> {
     match source {
         ManagedToolSource::EngineDir(dir) => resolve_prebuilt_assemblies(dir, options.editor, options.test_assembly)
             .ok_or_else(|| crate::error::ManagedBuildError::EngineDirMissingEngineDll { dir: dir.clone() }.into()),
-        ManagedToolSource::Install(dir) => resolve_prebuilt_assemblies(dir, options.editor, options.test_assembly)
-            .ok_or_else(|| crate::error::ManagedBuildError::BundleMissingEngineDll { dir: dir.clone() }.into()),
-        ManagedToolSource::Checkout => build_workspace_assemblies(options, package_defines),
+        ManagedToolSource::Install(dir) if options.editor => {
+            resolve_prebuilt_assemblies(dir, options.editor, options.test_assembly)
+                .ok_or_else(|| crate::error::ManagedBuildError::BundleMissingEngineDll { dir: dir.clone() }.into())
+        }
+        ManagedToolSource::Install(_) | ManagedToolSource::Checkout => {
+            build_engine_assemblies(options, package_defines, engine_source_root, &engine_output_root()?)
+        }
     }
 }
 
@@ -137,11 +159,12 @@ fn resolve_prebuilt_assemblies(
     Some((engine, editor, testing))
 }
 
-fn build_workspace_assemblies(
+fn build_engine_assemblies(
     options: &SdkPrepareOptions,
     package_defines: &str,
+    workspace: &Path,
+    engine_output_root: &Path,
 ) -> Result<(PathBuf, Option<PathBuf>, Option<PathBuf>), BuildError> {
-    let workspace = acacia_paths::engine_source_root();
     let engine_project = workspace.join("dotnet/Acacia/Engine/Acacia.Engine.csproj");
     if !engine_project.is_file() {
         return Err(crate::error::ManagedBuildError::EngineDllNotFound.into());
@@ -155,7 +178,7 @@ fn build_workspace_assemblies(
         browser: options.browser,
         native_aot: options.native_aot,
     };
-    let output_root = settings.output_root(&acacia_paths::engine_output_root(&workspace)?);
+    let output_root = settings.output_root(engine_output_root);
     let _lock = lock_engine_output_root(&output_root, None, &|| false)?;
     let msbuild_args = settings.msbuild_arguments(&output_root);
     let configuration = if options.configuration.eq_ignore_ascii_case("Release") {
@@ -164,7 +187,7 @@ fn build_workspace_assemblies(
         "Debug"
     };
 
-    run_incremental_dotnet_build(&dotnet, &workspace, &engine_project, configuration, &msbuild_args, &[])?;
+    run_incremental_dotnet_build(&dotnet, workspace, &engine_project, configuration, &msbuild_args, &[])?;
     let engine_dll = output_root
         .join("bin/Acacia.Engine")
         .join(configuration)
@@ -179,7 +202,7 @@ fn build_workspace_assemblies(
 
     let editor_dll = if options.editor {
         let editor_project = workspace.join("dotnet/Acacia/Editor/Acacia.Editor.csproj");
-        run_incremental_dotnet_build(&dotnet, &workspace, &editor_project, configuration, &msbuild_args, &[])?;
+        run_incremental_dotnet_build(&dotnet, workspace, &editor_project, configuration, &msbuild_args, &[])?;
         let dll = output_root
             .join("bin/Acacia.Editor")
             .join(configuration)
@@ -204,7 +227,7 @@ fn build_workspace_assemblies(
         )];
         run_incremental_dotnet_build(
             &dotnet,
-            &workspace,
+            workspace,
             &testing_project,
             configuration,
             &msbuild_args,
