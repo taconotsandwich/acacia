@@ -91,7 +91,9 @@ path = "Keyboard/Space"
         std::fs::write(
             root.join("acacia.toml"),
             format!(
-                "[project]\nname = \"role-content\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = {packages}\n[assets.labels]\nall = [{labelled}]\n[assets.content_groups.core]\nlabels = [\"all\"]\ncompression = \"none\"\n"
+                "[project]\nname = \"role-content\"\n[engine]\nversion = \"0.1.0\"\n\
+                 [engine.packages]\nenabled = {packages}\n[assets.labels]\nall = [{labelled}]\n\
+                 [assets.content_groups.core]\nlabels = [\"all\"]\ncompression = \"none\"\n"
             ),
         )
         .unwrap();
@@ -119,7 +121,9 @@ path = "Keyboard/Space"
                 &asset.payload,
             );
             registry.push_str(&format!(
-                "[[assets]]\nid = \"{id}\"\npath = \"assets/{path}\"\nkey = \"project://assets/{path}\"\ntype_name = \"{type_name}\"\n[assets.importer]\nimporter_id = \"{importer}\"\n[assets.importer.settings]\n\n",
+                "[[assets]]\nid = \"{id}\"\npath = \"assets/{path}\"\nkey = \"project://assets/{path}\"\n\
+                 type_name = \"{type_name}\"\n[assets.importer]\nimporter_id = \"{importer}\"\n\
+                 [assets.importer.settings]\n\n",
                 id = asset.id,
                 path = asset.path,
                 type_name = asset.type_name,
