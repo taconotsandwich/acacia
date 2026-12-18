@@ -8,17 +8,23 @@ namespace Acacia.Engine.CompilerServices;
 public static class ZoneDeclarations
 {
     private const string GameplayOwner = "managed:gameplay";
-    private static readonly Dictionary<string, ZoneSchema[]> Declared = new(StringComparer.Ordinal);
+    private static readonly Dictionary<string, (SettingSchema Schema, ZoneResolveMode ResolveMode)[]> Declared = new(
+        StringComparer.Ordinal
+    );
     private static readonly HashSet<string> Staged = new(StringComparer.Ordinal);
     private static bool _hasHostRegistrations;
 
     [ThreadStatic]
     private static ZoneRegistration? _pending;
 
-    public static void Declare(string owner, IReadOnlyList<ZoneSchema> schemas)
+    public static void Declare(string owner, IReadOnlyList<(SettingSchema Schema, ZoneResolveMode ResolveMode)> schemas)
     {
-        foreach (var schema in schemas)
-            schema.Validate();
+        foreach (var declared in schemas)
+            ZoneError.Translate(() =>
+            {
+                declared.Schema.Validate();
+                return 0;
+            });
         Declared[owner] = schemas.ToArray();
         if (_pending != null)
             Stage(owner, Declared[owner]);
@@ -41,15 +47,15 @@ public static class ZoneDeclarations
         }
     }
 
-    private static void Stage(string owner, ZoneSchema[] schemas)
+    private static void Stage(string owner, (SettingSchema Schema, ZoneResolveMode ResolveMode)[] schemas)
     {
         if (!Staged.Add(owner))
             throw new ZoneError(
                 ZoneErrorCode.SchemaConflict,
                 "An assembly declared zone schemas twice during registration."
             );
-        foreach (var schema in schemas)
-            using (var binding = _pending!.RegisterSchema(schema)) { }
+        foreach (var (schema, resolveMode) in schemas)
+            using (var binding = _pending!.RegisterSchema(schema, resolveMode)) { }
     }
 
     internal static void Complete(bool committedByHost = false)

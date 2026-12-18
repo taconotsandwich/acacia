@@ -7,6 +7,6 @@ public partial struct CloudCoverageOverride
 {
     public CloudCoverageOverride() { }
 
-    [ZoneField(Blend = ZoneBlend.Lerp, Range = new double[] { 0.0, 1.0 })]
-    public ZoneValue<float> Coverage { get; set; } = ZoneValue<float>.Inherit(0.5f);
+    [ZoneField(Blend = SettingBlend.Lerp, Range = new double[] { 0.0, 1.0 })]
+    public SettingOverride<float> Coverage { get; set; } = SettingOverride<float>.Inherit(0.5f);
 }

@@ -1,46 +1,47 @@
 using Acacia.Engine.Serialization;
 
-namespace Acacia.Engine.Zones;
+namespace Acacia.Engine;
 
-public sealed class ZoneFieldBlock
+public sealed class SettingBlock
 {
-    private readonly Dictionary<string, ZoneValue<ZoneFieldValue>> _values;
-    public ZoneSchema Schema { get; }
+    private readonly Dictionary<string, SettingOverride<SettingValue>> _values;
+    public SettingSchema Schema { get; }
 
-    public ZoneFieldBlock(ZoneType<ZoneFieldBlock> type)
-        : this(type.Schema) { }
-
-    internal ZoneFieldBlock(ZoneSchema schema)
+    public SettingBlock(SettingSchema schema)
     {
         Schema = schema;
         _values = schema.Fields.ToDictionary(
             f => f.Name,
-            f => ZoneValue<ZoneFieldValue>.Inherit(f.DefaultValue),
+            f => SettingOverride<SettingValue>.Inherit(f.DefaultValue),
             StringComparer.Ordinal
         );
     }
 
-    public ZoneValue<ZoneFieldValue> Get(string name) =>
-        _values.TryGetValue(name, out var value)
-            ? value
-            : throw new ZoneError(ZoneErrorCode.UnknownField, "Unknown field.", typeName: Schema.TypeName, field: name);
+    public SettingOverride<SettingValue> Get(string name) => _values[Resolve(name).Name];
 
-    public void Set(string name, ZoneValue<ZoneFieldValue> value)
+    public void Set(string name, SettingOverride<SettingValue> value)
     {
-        var field = Schema.Fields.FirstOrDefault(field => field.Name == name)
-            ?? throw new ZoneError(
-                ZoneErrorCode.UnknownField,
+        var field = Resolve(name);
+        field.ValidateValue(value.Value);
+        _values[field.Name] = value;
+    }
+
+    private SettingField Resolve(string name)
+    {
+        int index = Schema.FieldIndex(name);
+        return index < 0
+            ? throw new SettingError(
+                SettingErrorCode.UnknownField,
                 "Unknown field.",
                 typeName: Schema.TypeName,
                 field: name
-            );
-        field.ValidateValue(value.Value);
-        _values[name] = value;
+            )
+            : Schema.Fields[index];
     }
 
-    public ZoneFieldBlock Clone()
+    public SettingBlock Clone()
     {
-        var clone = new ZoneFieldBlock(Schema);
+        var clone = new SettingBlock(Schema);
         foreach (var pair in _values)
             clone._values[pair.Key] = pair.Value;
         return clone;
@@ -65,17 +66,27 @@ public sealed class ZoneFieldBlock
         return BinaryValueWriter.EncodeValue(fields);
     }
 
-    internal static ZoneFieldBlock Decode(ZoneSchema schema, byte[] bytes)
+    internal static SettingBlock Decode(SettingSchema schema, byte[] bytes)
     {
         if (BinaryValueReader.DecodeValue(bytes) is not IReadOnlyList<object> fields)
-            throw new ZoneError(ZoneErrorCode.InvalidValue, "Field block must be a flat list.");
-        var block = new ZoneFieldBlock(schema);
+            throw new SettingError(SettingErrorCode.InvalidValue, "Field block must be a flat list.");
+        var block = new SettingBlock(schema);
+        var seen = new HashSet<string>(StringComparer.Ordinal);
         foreach (object item in fields)
         {
             var field = (IReadOnlyDictionary<string, object>)item;
             string name = (string)field["name"];
-            var descriptor = schema.Fields.Single(f => f.Name == name);
-            var value = ZoneFieldValue.FromWire(descriptor.ValueKind, field["value"]);
+            var descriptor = block.Resolve(name);
+            if (!seen.Add(descriptor.Name))
+            {
+                throw new SettingError(
+                    SettingErrorCode.InvalidValue,
+                    "Duplicate field.",
+                    typeName: schema.TypeName,
+                    field: descriptor.Name
+                );
+            }
+            var value = SettingValue.FromWire(descriptor.ValueKind, field["value"]);
             block.Set(name, new((bool)field["overrides"], value));
         }
         return block;

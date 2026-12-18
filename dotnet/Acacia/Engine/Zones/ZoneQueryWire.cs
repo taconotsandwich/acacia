@@ -37,7 +37,7 @@ internal static unsafe class ZoneQueryWire
     )
     {
         ArgumentNullException.ThrowIfNull(type);
-        ZoneSchema schema = type.Schema;
+        SettingSchema schema = type.Schema;
         ZoneContribution<T>[] raw = ReadContributions(queryHandle, type, schema, null, call);
         if (eligibility is null || raw.Length == 0)
             return Array.AsReadOnly(raw);
@@ -60,8 +60,8 @@ internal static unsafe class ZoneQueryWire
         if (@base is null)
             throw new ArgumentNullException(nameof(@base));
 
-        ZoneSchema schema = type.Schema;
-        byte[] baseBytes = type.Encode(@base).Encode();
+        SettingSchema schema = type.Schema;
+        byte[] baseBytes = ZoneError.Translate(() => type.Encode(@base).Encode());
         byte[]? mask = null;
         if (eligibility is not null)
         {
@@ -90,14 +90,14 @@ internal static unsafe class ZoneQueryWire
                 }
             }
         );
-        ZoneFieldBlock block = ZoneFieldBlock.Decode(schema, resolvedBytes);
+        SettingBlock block = ZoneError.Translate(() => SettingBlock.Decode(schema, resolvedBytes));
         return type.Decode(block);
     }
 
     private static ZoneContribution<T>[] ReadContributions<T>(
         ulong queryHandle,
         ZoneType<T> type,
-        ZoneSchema schema,
+        SettingSchema schema,
         byte[]? mask,
         ContributionsCall call
     )
@@ -130,7 +130,7 @@ internal static unsafe class ZoneQueryWire
         return mask;
     }
 
-    private static ZoneContribution<T>[] DecodeContributions<T>(byte[] packed, ZoneType<T> type, ZoneSchema schema)
+    private static ZoneContribution<T>[] DecodeContributions<T>(byte[] packed, ZoneType<T> type, SettingSchema schema)
     {
         if (packed.Length == 0)
             return Array.Empty<ZoneContribution<T>>();
@@ -154,7 +154,7 @@ internal static unsafe class ZoneQueryWire
                 throw new ZoneError(ZoneErrorCode.InvalidValue, "Packed zone contribution block is out of bounds.");
 
             byte[] blockBytes = packed.AsSpan(blockStart, blockLen).ToArray();
-            ZoneFieldBlock block = ZoneFieldBlock.Decode(schema, blockBytes);
+            SettingBlock block = ZoneError.Translate(() => SettingBlock.Decode(schema, blockBytes));
             T value = type.Decode(block);
             Guid profileGuid = header.ProfileId.ToGuid();
             AssetRef<ZoneProfileAsset> profile =

@@ -1,6 +1,6 @@
-namespace Acacia.Engine.Zones;
+namespace Acacia.Engine;
 
-public enum ZoneBlend
+public enum SettingBlend
 {
     Lerp,
     Step,

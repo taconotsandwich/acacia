@@ -1,3 +1,4 @@
+using Acacia.Engine;
 using Acacia.Engine.Zones;
 
 namespace ScriptTestAssembly;
@@ -6,5 +7,5 @@ namespace ScriptTestAssembly;
 public partial struct GameplayShutdownOverride
 {
     [ZoneField]
-    public ZoneValue<float> Density { get; set; }
+    public SettingOverride<float> Density { get; set; }
 }

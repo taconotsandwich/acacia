@@ -78,7 +78,7 @@ public sealed class ZoneProfileAsset : Asset, IDisposable
     public unsafe void Insert<T>(ZoneType<T> type, T value)
     {
         RequireEditable();
-        byte[] bytes = type.Encode(value).Encode();
+        byte[] bytes = ZoneError.Translate(() => type.Encode(value).Encode());
         fixed (byte* ptr = bytes)
         {
             ZoneNative.Check(
@@ -87,7 +87,7 @@ public sealed class ZoneProfileAsset : Asset, IDisposable
         }
     }
 
-    private unsafe ZoneFieldBlock? GetBlock<T>(ZoneType<T> type)
+    private unsafe SettingBlock? GetBlock<T>(ZoneType<T> type)
     {
         var schema = type.Schema;
         ulong profile = Handle;
@@ -109,7 +109,7 @@ public sealed class ZoneProfileAsset : Asset, IDisposable
                 return status;
             }
         );
-        return presence == 0 ? null : ZoneFieldBlock.Decode(schema, bytes);
+        return presence == 0 ? null : ZoneError.Translate(() => SettingBlock.Decode(schema, bytes));
     }
 
     public T? Get<T>(ZoneType<T> type)
@@ -119,7 +119,7 @@ public sealed class ZoneProfileAsset : Asset, IDisposable
         return block == null ? null : type.Decode(block);
     }
 
-    public ZoneFieldBlock? Get(ZoneType<ZoneFieldBlock> type) => GetBlock(type);
+    public SettingBlock? Get(ZoneType<SettingBlock> type) => GetBlock(type);
 
     public unsafe bool Remove<T>(ZoneType<T> type)
     {

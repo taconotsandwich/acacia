@@ -7,12 +7,12 @@ public partial struct MotionBlurOverride
 {
     public MotionBlurOverride() { }
 
-    [ZoneField(Blend = ZoneBlend.Step)]
-    public ZoneValue<bool> Enabled { get; set; } = ZoneValue<bool>.Inherit(false);
+    [ZoneField(Blend = SettingBlend.Step)]
+    public SettingOverride<bool> Enabled { get; set; } = SettingOverride<bool>.Inherit(false);
 
-    [ZoneField(Blend = ZoneBlend.Lerp, Range = new double[] { 0.0, 1.0 })]
-    public ZoneValue<float> Amount { get; set; } = ZoneValue<float>.Inherit(0.5f);
+    [ZoneField(Blend = SettingBlend.Lerp, Range = new double[] { 0.0, 1.0 })]
+    public SettingOverride<float> Amount { get; set; } = SettingOverride<float>.Inherit(0.5f);
 
-    [ZoneField(Blend = ZoneBlend.Lerp, Range = new double[] { 0.0, float.MaxValue })]
-    public ZoneValue<float> MaxBlurRadius { get; set; } = ZoneValue<float>.Inherit(0.05f);
+    [ZoneField(Blend = SettingBlend.Lerp, Range = new double[] { 0.0, float.MaxValue })]
+    public SettingOverride<float> MaxBlurRadius { get; set; } = SettingOverride<float>.Inherit(0.05f);
 }

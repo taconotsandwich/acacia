@@ -1,3 +1,3 @@
-namespace Acacia.Engine.Zones;
+namespace Acacia.Engine;
 
-public readonly record struct ZoneEnumValue(string Name, int Value);
+public readonly record struct SettingEnumValue(string Name, int Value);

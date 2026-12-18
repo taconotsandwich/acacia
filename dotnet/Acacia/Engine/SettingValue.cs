@@ -1,48 +1,48 @@
 using System.Numerics;
 using EngineColor = Acacia.Engine.Mathematics.Color;
 
-namespace Acacia.Engine.Zones;
+namespace Acacia.Engine;
 
-public abstract record ZoneFieldValue
+public abstract record SettingValue
 {
-    private ZoneFieldValue() { }
+    private SettingValue() { }
 
-    public sealed record Bool(bool Value) : ZoneFieldValue;
+    public sealed record Bool(bool Value) : SettingValue;
 
-    public sealed record I32(int Value) : ZoneFieldValue;
+    public sealed record I32(int Value) : SettingValue;
 
-    public sealed record U32(uint Value) : ZoneFieldValue;
+    public sealed record U32(uint Value) : SettingValue;
 
-    public sealed record F32(float Value) : ZoneFieldValue;
+    public sealed record F32(float Value) : SettingValue;
 
-    public sealed record Vec2(Vector2 Value) : ZoneFieldValue;
+    public sealed record Vec2(Vector2 Value) : SettingValue;
 
-    public sealed record Vec3(Vector3 Value) : ZoneFieldValue;
+    public sealed record Vec3(Vector3 Value) : SettingValue;
 
-    public sealed record Vec4(Vector4 Value) : ZoneFieldValue;
+    public sealed record Vec4(Vector4 Value) : SettingValue;
 
-    public sealed record Color(EngineColor Value) : ZoneFieldValue;
+    public sealed record Color(EngineColor Value) : SettingValue;
 
-    public sealed record Enum(int Value) : ZoneFieldValue;
+    public sealed record Enum(int Value) : SettingValue;
 
-    public sealed record AssetReference(AssetId Value) : ZoneFieldValue;
+    public sealed record AssetReference(AssetId Value) : SettingValue;
 
-    public sealed record NameReference(string Value) : ZoneFieldValue;
+    public sealed record NameReference(string Value) : SettingValue;
 
-    internal ZoneValueKind Kind =>
+    internal SettingValueKind Kind =>
         this switch
         {
-            Bool => ZoneValueKind.Bool,
-            I32 => ZoneValueKind.I32,
-            U32 => ZoneValueKind.U32,
-            F32 => ZoneValueKind.F32,
-            Vec2 => ZoneValueKind.Vec2,
-            Vec3 => ZoneValueKind.Vec3,
-            Vec4 => ZoneValueKind.Vec4,
-            Color => ZoneValueKind.Color,
-            Enum => ZoneValueKind.Enum,
-            AssetReference => ZoneValueKind.AssetReference,
-            NameReference => ZoneValueKind.NameReference,
+            Bool => SettingValueKind.Bool,
+            I32 => SettingValueKind.I32,
+            U32 => SettingValueKind.U32,
+            F32 => SettingValueKind.F32,
+            Vec2 => SettingValueKind.Vec2,
+            Vec3 => SettingValueKind.Vec3,
+            Vec4 => SettingValueKind.Vec4,
+            Color => SettingValueKind.Color,
+            Enum => SettingValueKind.Enum,
+            AssetReference => SettingValueKind.AssetReference,
+            NameReference => SettingValueKind.NameReference,
             _ => throw new InvalidOperationException(),
         };
 
@@ -69,16 +69,16 @@ public abstract record ZoneFieldValue
             _ => throw new InvalidOperationException(),
         };
 
-    internal static ZoneFieldValue FromWire(ZoneValueKind kind, object value)
+    internal static SettingValue FromWire(SettingValueKind kind, object value)
     {
         float Number(object v) =>
             v is double or float or long or int
                 ? checked((float)Convert.ToDouble(v, System.Globalization.CultureInfo.InvariantCulture))
-                : throw new ZoneError(ZoneErrorCode.InvalidValue, "Numeric field value expected.");
+                : throw new SettingError(SettingErrorCode.InvalidValue, "Numeric field value expected.");
         float[] Vector(int size)
         {
             if (value is not IReadOnlyList<object> values || values.Count != size)
-                throw new ZoneError(ZoneErrorCode.InvalidValue, "Vector length differs from its schema.");
+                throw new SettingError(SettingErrorCode.InvalidValue, "Vector length differs from its schema.");
             return values.Select(Number).ToArray();
         }
         EngineColor ParseColor()
@@ -91,30 +91,33 @@ public abstract record ZoneFieldValue
                 || !table.TryGetValue("b", out object? b)
                 || !table.TryGetValue("a", out object? a)
             )
-                throw new ZoneError(ZoneErrorCode.InvalidValue, "Color value must provide r, g, b, and a.");
+                throw new SettingError(SettingErrorCode.InvalidValue, "Color value must provide r, g, b, and a.");
             try
             {
                 return new EngineColor(Number(r), Number(g), Number(b), Number(a));
             }
             catch (Exception error) when (error is ArgumentOutOfRangeException or OverflowException)
             {
-                throw new ZoneError(ZoneErrorCode.InvalidValue, "Color channels must be finite values within 0..=1.");
+                throw new SettingError(
+                    SettingErrorCode.InvalidValue,
+                    "Color channels must be finite values within 0..=1."
+                );
             }
         }
         return kind switch
         {
-            ZoneValueKind.Bool when value is bool v => new Bool(v),
-            ZoneValueKind.I32 when value is long v => new I32(checked((int)v)),
-            ZoneValueKind.U32 when value is long v => new U32(checked((uint)v)),
-            ZoneValueKind.F32 when value is double or long => new F32(Number(value)),
-            ZoneValueKind.Vec2 => new Vec2(new Vector2(Vector(2))),
-            ZoneValueKind.Vec3 => new Vec3(new Vector3(Vector(3))),
-            ZoneValueKind.Vec4 => new Vec4(new Vector4(Vector(4))),
-            ZoneValueKind.Color => new Color(ParseColor()),
-            ZoneValueKind.Enum when value is long v => new Enum(checked((int)v)),
-            ZoneValueKind.AssetReference when value is string v => new AssetReference(new AssetId(Guid.Parse(v))),
-            ZoneValueKind.NameReference when value is string v => new NameReference(v),
-            _ => throw new ZoneError(ZoneErrorCode.InvalidValue, "Value kind differs from its schema."),
+            SettingValueKind.Bool when value is bool v => new Bool(v),
+            SettingValueKind.I32 when value is long v => new I32(checked((int)v)),
+            SettingValueKind.U32 when value is long v => new U32(checked((uint)v)),
+            SettingValueKind.F32 when value is double or long => new F32(Number(value)),
+            SettingValueKind.Vec2 => new Vec2(new Vector2(Vector(2))),
+            SettingValueKind.Vec3 => new Vec3(new Vector3(Vector(3))),
+            SettingValueKind.Vec4 => new Vec4(new Vector4(Vector(4))),
+            SettingValueKind.Color => new Color(ParseColor()),
+            SettingValueKind.Enum when value is long v => new Enum(checked((int)v)),
+            SettingValueKind.AssetReference when value is string v => new AssetReference(new AssetId(Guid.Parse(v))),
+            SettingValueKind.NameReference when value is string v => new NameReference(v),
+            _ => throw new SettingError(SettingErrorCode.InvalidValue, "Value kind differs from its schema."),
         };
     }
 

@@ -1,36 +1,30 @@
-namespace Acacia.Engine.Zones;
+namespace Acacia.Engine;
 
-public sealed class ZoneSchema
+public sealed class SettingSchema
 {
     public string TypeName { get; }
-    public ZoneResolveMode ResolveMode { get; }
-    public IReadOnlyList<ZoneFieldSchema> Fields { get; }
+    public IReadOnlyList<SettingField> Fields { get; }
 
-    public ZoneSchema(string typeName, ZoneResolveMode resolveMode, IEnumerable<ZoneFieldSchema> fields)
+    public SettingSchema(string typeName, IEnumerable<SettingField> fields)
     {
         TypeName = typeName;
-        ResolveMode = resolveMode;
         Fields = Array.AsReadOnly(fields.ToArray());
         Validate();
     }
 
     public void Validate()
     {
-        if (string.IsNullOrWhiteSpace(TypeName) || !EnumGuards.IsDefined(ResolveMode))
+        if (string.IsNullOrWhiteSpace(TypeName))
         {
-            throw new ZoneError(
-                ZoneErrorCode.InvalidSchema,
-                "Invalid type identity or resolve mode.",
-                typeName: TypeName
-            );
+            throw new SettingError(SettingErrorCode.InvalidSchema, "Invalid type identity.", typeName: TypeName);
         }
         var names = new HashSet<string>(StringComparer.Ordinal);
-        foreach (ZoneFieldSchema field in Fields)
+        foreach (SettingField field in Fields)
         {
             if (!names.Add(field.Name))
             {
-                throw new ZoneError(
-                    ZoneErrorCode.InvalidSchema,
+                throw new SettingError(
+                    SettingErrorCode.InvalidSchema,
                     "Duplicate field.",
                     typeName: TypeName,
                     field: field.Name
@@ -38,5 +32,36 @@ public sealed class ZoneSchema
             }
             field.Validate();
         }
+        var former = new HashSet<string>(StringComparer.Ordinal);
+        foreach (SettingField field in Fields)
+        {
+            foreach (string name in field.FormerNames)
+            {
+                if (names.Contains(name) || !former.Add(name))
+                {
+                    throw new SettingError(
+                        SettingErrorCode.InvalidSchema,
+                        "A former name clashes with another field name.",
+                        typeName: TypeName,
+                        field: field.Name
+                    );
+                }
+            }
+        }
+    }
+
+    internal int FieldIndex(string name)
+    {
+        for (int i = 0; i < Fields.Count; i++)
+        {
+            if (Fields[i].Name == name)
+                return i;
+        }
+        for (int i = 0; i < Fields.Count; i++)
+        {
+            if (Fields[i].FormerNames.Contains(name))
+                return i;
+        }
+        return -1;
     }
 }

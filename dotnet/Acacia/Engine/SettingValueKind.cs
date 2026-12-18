@@ -1,6 +1,6 @@
-namespace Acacia.Engine.Zones;
+namespace Acacia.Engine;
 
-public enum ZoneValueKind
+public enum SettingValueKind
 {
     Bool,
     I32,

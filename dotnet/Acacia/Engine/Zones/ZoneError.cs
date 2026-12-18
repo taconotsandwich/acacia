@@ -24,4 +24,29 @@ public sealed class ZoneError : Exception
         TypeName = typeName;
         Field = field;
     }
+
+    internal static ZoneError From(SettingError error) =>
+        new(
+            error.Code switch
+            {
+                SettingErrorCode.InvalidSchema => ZoneErrorCode.InvalidSchema,
+                SettingErrorCode.InvalidValue => ZoneErrorCode.InvalidValue,
+                _ => ZoneErrorCode.UnknownField,
+            },
+            error.Message,
+            typeName: error.TypeName,
+            field: error.Field
+        );
+
+    internal static T Translate<T>(Func<T> action)
+    {
+        try
+        {
+            return action();
+        }
+        catch (SettingError error)
+        {
+            throw From(error);
+        }
+    }
 }

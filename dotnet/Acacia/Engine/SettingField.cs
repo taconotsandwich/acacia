@@ -1,29 +1,31 @@
-namespace Acacia.Engine.Zones;
+namespace Acacia.Engine;
 
-public sealed class ZoneFieldSchema
+public sealed class SettingField
 {
     public string Name { get; }
-    public ZoneValueKind ValueKind { get; }
-    public ZoneFieldValue DefaultValue { get; }
-    public ZoneBlend Blend { get; }
+    public SettingValueKind ValueKind { get; }
+    public SettingValue DefaultValue { get; }
+    public SettingBlend Blend { get; }
     public string Label { get; }
     public string Units { get; }
-    public ZoneRange? Range { get; }
-    public IReadOnlyList<ZoneEnumValue> EnumValues { get; }
+    public SettingRange? Range { get; }
+    public IReadOnlyList<SettingEnumValue> EnumValues { get; }
     public string? AssetType { get; }
     public string? NameScope { get; }
+    public IReadOnlyList<string> FormerNames { get; }
 
-    public ZoneFieldSchema(
+    public SettingField(
         string name,
-        ZoneValueKind valueKind,
-        ZoneFieldValue defaultValue,
-        ZoneBlend blend,
+        SettingValueKind valueKind,
+        SettingValue defaultValue,
+        SettingBlend blend,
         string label,
         string units,
-        ZoneRange? range,
-        IEnumerable<ZoneEnumValue> enumValues,
+        SettingRange? range,
+        IEnumerable<SettingEnumValue> enumValues,
         string? assetType,
-        string? nameScope
+        string? nameScope,
+        IEnumerable<string>? formerNames = null
     )
     {
         Name = name;
@@ -36,44 +38,53 @@ public sealed class ZoneFieldSchema
         EnumValues = Array.AsReadOnly(enumValues.ToArray());
         AssetType = assetType;
         NameScope = nameScope;
+        FormerNames = Array.AsReadOnly((formerNames ?? []).ToArray());
         Validate();
     }
 
+    private static bool IsCanonical(string name) =>
+        !string.IsNullOrEmpty(name) && name.All(c => c is >= 'a' and <= 'z' or >= '0' and <= '9' or '_');
+
     internal void Validate()
     {
-        void Invalid(string message) => throw new ZoneError(ZoneErrorCode.InvalidSchema, message, field: Name);
-        if (string.IsNullOrEmpty(Name) || Name.Any(c => !(c is >= 'a' and <= 'z' or >= '0' and <= '9' or '_')))
+        void Invalid(string message) => throw new SettingError(SettingErrorCode.InvalidSchema, message, field: Name);
+        if (!IsCanonical(Name))
             Invalid("A field name must be canonical snake case.");
+        if (
+            FormerNames.Any(n => n == Name || !IsCanonical(n))
+            || FormerNames.Distinct(StringComparer.Ordinal).Count() != FormerNames.Count
+        )
+            Invalid("A former name must be canonical snake case, differ from the field name and be unique.");
         if (!EnumGuards.IsDefined(ValueKind) || !EnumGuards.IsDefined(Blend))
             Invalid("Unknown field kind or blend.");
         if (
-            Blend == ZoneBlend.Lerp
+            Blend == SettingBlend.Lerp
             && ValueKind
                 is not (
-                    ZoneValueKind.F32
-                    or ZoneValueKind.Vec2
-                    or ZoneValueKind.Vec3
-                    or ZoneValueKind.Vec4
-                    or ZoneValueKind.Color
+                    SettingValueKind.F32
+                    or SettingValueKind.Vec2
+                    or SettingValueKind.Vec3
+                    or SettingValueKind.Vec4
+                    or SettingValueKind.Color
                 )
         )
             Invalid("Lerp requires a floating field.");
         if (
-            (ValueKind == ZoneValueKind.NameReference) != !string.IsNullOrEmpty(NameScope)
-            || ValueKind != ZoneValueKind.NameReference && NameScope != null
+            (ValueKind == SettingValueKind.NameReference) != !string.IsNullOrEmpty(NameScope)
+            || ValueKind != SettingValueKind.NameReference && NameScope != null
         )
         {
             Invalid("NameReference requires a name scope.");
         }
         if (
-            (ValueKind == ZoneValueKind.AssetReference) != !string.IsNullOrEmpty(AssetType)
-            || ValueKind != ZoneValueKind.AssetReference && AssetType != null
+            (ValueKind == SettingValueKind.AssetReference) != !string.IsNullOrEmpty(AssetType)
+            || ValueKind != SettingValueKind.AssetReference && AssetType != null
         )
         {
             Invalid("AssetReference requires an asset type.");
         }
         if (
-            (ValueKind == ZoneValueKind.Enum) == (EnumValues.Count == 0)
+            (ValueKind == SettingValueKind.Enum) == (EnumValues.Count == 0)
             || EnumValues.Any(v => string.IsNullOrEmpty(v.Name))
             || EnumValues.Select(v => v.Name).Distinct(StringComparer.Ordinal).Count() != EnumValues.Count
             || EnumValues.Select(v => v.Value).Distinct().Count() != EnumValues.Count
@@ -85,44 +96,48 @@ public sealed class ZoneFieldSchema
         {
             ValidateValue(DefaultValue);
         }
-        catch (ZoneError error)
+        catch (SettingError error)
         {
-            throw new ZoneError(ZoneErrorCode.InvalidSchema, error.Message, field: Name);
+            throw new SettingError(SettingErrorCode.InvalidSchema, error.Message, field: Name);
         }
     }
 
-    internal void ValidateValue(ZoneFieldValue value)
+    internal void ValidateValue(SettingValue value)
     {
         if (value == null || value.Kind != ValueKind)
-            throw new ZoneError(ZoneErrorCode.InvalidValue, "Value kind differs from schema.", field: Name);
+            throw new SettingError(SettingErrorCode.InvalidValue, "Value kind differs from schema.", field: Name);
         foreach (double number in value.Components)
         {
-            if (!double.IsFinite(number) || Range is ZoneRange range && (number < range.Min || number > range.Max))
+            if (!double.IsFinite(number) || Range is SettingRange range && (number < range.Min || number > range.Max))
             {
-                throw new ZoneError(
-                    ZoneErrorCode.InvalidValue,
+                throw new SettingError(
+                    SettingErrorCode.InvalidValue,
                     "Field is nonfinite or outside its inclusive range.",
                     field: Name
                 );
             }
         }
-        if (value is ZoneFieldValue.Color color)
+        if (value is SettingValue.Color color)
         {
             foreach (double channel in value.Components)
             {
                 if (!double.IsFinite(channel) || channel < 0.0 || channel > 1.0)
                 {
-                    throw new ZoneError(
-                        ZoneErrorCode.InvalidValue,
+                    throw new SettingError(
+                        SettingErrorCode.InvalidValue,
                         "Color channels must be finite values within 0..=1.",
                         field: Name
                     );
                 }
             }
         }
-        if (value is ZoneFieldValue.Enum item && !EnumValues.Any(v => v.Value == item.Value))
-            throw new ZoneError(ZoneErrorCode.InvalidValue, "Enum value is outside its declared domain.", field: Name);
-        if (value is ZoneFieldValue.NameReference { Value: null })
-            throw new ZoneError(ZoneErrorCode.InvalidValue, "NameReference cannot be null.", field: Name);
+        if (value is SettingValue.Enum item && !EnumValues.Any(v => v.Value == item.Value))
+            throw new SettingError(
+                SettingErrorCode.InvalidValue,
+                "Enum value is outside its declared domain.",
+                field: Name
+            );
+        if (value is SettingValue.NameReference { Value: null })
+            throw new SettingError(SettingErrorCode.InvalidValue, "NameReference cannot be null.", field: Name);
     }
 }
