@@ -294,3 +294,48 @@ fn intrinsic_inline_text_sizes_auto_width_column_and_grid_owners() {
         }
     }
 }
+
+#[test]
+fn shrink_to_fit_blocks_with_text_are_as_wide_as_the_text() {
+    let html = r#"
+        <style>
+            html, body { margin: 0; width: 800px; height: 600px; }
+            div { display: block; font-size: 16px; }
+            #reference { width: max-content; }
+            #fit { width: fit-content; }
+            #floated { float: left; }
+            #absolute { position: absolute; left: 0; top: 100px; }
+            #column { display: flex; flex-direction: column; align-items: center; width: 400px; }
+            #start { display: flex; flex-direction: column; align-items: start; width: 400px; }
+            #tip { margin: 0; }
+        </style>
+        <div id="reference">No projects yet</div>
+        <div id="fit">No projects yet</div>
+        <div id="floated">No projects yet</div>
+        <div id="absolute">No projects yet</div>
+        <div id="column"><div id="centred">No projects yet</div></div>
+        <div id="start"><div id="started">No projects yet</div></div>
+        <div id="tip" popover="manual">No projects yet</div>
+    "#;
+    let (mut world, entity) = input_canvas(html, 800, 600);
+    {
+        let store = world.resource_mut::<UIDocumentStore>();
+        let state = store.get_mut(entity).unwrap();
+        let tip = state.element_handle("tip").unwrap();
+        assert!(crate::try_presentation_open_popup(state, None, entity, tip, None).unwrap());
+    }
+    ui_style_resolution_system(&mut world);
+    ui_layout_system(&mut world);
+    crate::systems::popup::ui_popup_placement_system(&mut world);
+
+    let state = canvas(&world, entity);
+    let width = |selector| {
+        let node = node_index(&world, entity, selector);
+        state.layout_rect(node).unwrap().width
+    };
+    let text = width("#reference");
+    assert!(text > 50.0 && text < 400.0, "the text has a width of its own: {text}");
+    for selector in ["#fit", "#floated", "#absolute", "#centred", "#started", "#tip"] {
+        assert_close(width(selector), text, selector);
+    }
+}

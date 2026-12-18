@@ -290,3 +290,191 @@ fn floated_children_are_skipped_when_finding_an_atomic_inlines_last_baseline() {
     let laid_out = words.laid_out.last().copied().expect("the inline-block was laid out");
     assert_eq!(laid_out.last_baseline, Some(ASCENT));
 }
+
+/// A block of `words` words of inline content under `parent`, as a label
+/// holding text is built.
+fn label(
+    tree: &mut LayoutTree,
+    delegate: &mut Words,
+    parent: taffy::NodeId,
+    style: ComputedStyle,
+    words: u32,
+) -> taffy::NodeId {
+    let node = tree.add_node(computed_to_taffy(&style), 0);
+    tree.add_child(parent, node);
+    paragraph(tree, delegate, node, words);
+    node
+}
+
+fn column_flex(align_items: acacia_ui_style::AlignItems) -> ComputedStyle {
+    ComputedStyle {
+        display: Display::Flex,
+        flex_direction: FlexDirection::Column,
+        align_items,
+        ..block_style(Some(300.0), None)
+    }
+}
+
+#[test]
+fn a_column_flex_item_with_centred_text_is_as_wide_as_the_text() {
+    let mut tree = LayoutTree::new();
+    let mut words = Words::default();
+    let root = tree.add_node(computed_to_taffy(&column_flex(acacia_ui_style::AlignItems::Center)), 0);
+    let item = label(&mut tree, &mut words, root, block_style(None, None), 2);
+    tree.compute_with_inline(800.0, 600.0, &mut words);
+
+    assert_eq!(rect(&tree, item), (110.0, 0.0, 80.0, 20.0));
+}
+
+#[test]
+fn a_column_flex_item_with_start_aligned_text_is_as_wide_as_the_text() {
+    let mut tree = LayoutTree::new();
+    let mut words = Words::default();
+    let root = tree.add_node(computed_to_taffy(&column_flex(acacia_ui_style::AlignItems::Start)), 0);
+    let item = label(&mut tree, &mut words, root, block_style(None, None), 2);
+    tree.compute_with_inline(800.0, 600.0, &mut words);
+
+    assert_eq!(rect(&tree, item), (0.0, 0.0, 80.0, 20.0));
+}
+
+#[test]
+fn a_fit_content_block_with_text_is_as_wide_as_the_text() {
+    let mut tree = LayoutTree::new();
+    let mut words = Words::default();
+    let root = tree.add_node(computed_to_taffy(&block_style(Some(300.0), None)), 0);
+    let style = ComputedStyle {
+        width: LengthPercentageAuto::FitContent,
+        ..block_style(None, None)
+    };
+    let item = label(&mut tree, &mut words, root, style, 2);
+    tree.compute_with_inline(800.0, 600.0, &mut words);
+
+    assert_eq!(rect(&tree, item), (0.0, 0.0, 80.0, 20.0));
+}
+
+#[test]
+fn an_absolute_block_with_auto_width_and_text_is_as_wide_as_the_text() {
+    let mut tree = LayoutTree::new();
+    let mut words = Words::default();
+    let root = tree.add_node(
+        computed_to_taffy(&ComputedStyle {
+            position: Position::Relative,
+            ..block_style(Some(300.0), Some(100.0))
+        }),
+        0,
+    );
+    let mut style = ComputedStyle {
+        position: Position::Absolute,
+        ..block_style(None, None)
+    };
+    style.inset.left = LengthPercentageAuto::Px(10.0);
+    style.inset.top = LengthPercentageAuto::Px(5.0);
+    let item = label(&mut tree, &mut words, root, style, 2);
+    tree.compute_with_inline(800.0, 600.0, &mut words);
+
+    assert_eq!(rect(&tree, item), (10.0, 5.0, 80.0, 20.0));
+}
+
+#[test]
+fn a_float_with_auto_width_and_text_is_as_wide_as_the_text() {
+    let mut tree = LayoutTree::new();
+    let mut words = Words::default();
+    let root = tree.add_node(computed_to_taffy(&block_style(Some(300.0), None)), 0);
+    let style = ComputedStyle {
+        float: acacia_ui_style::Float::Left,
+        ..block_style(None, None)
+    };
+    let item = label(&mut tree, &mut words, root, style, 2);
+    tree.compute_with_inline(800.0, 600.0, &mut words);
+
+    assert_eq!(rect(&tree, item), (0.0, 0.0, 80.0, 20.0));
+}
+
+#[test]
+fn a_block_of_blocks_in_a_column_flex_is_as_wide_as_its_widest_block() {
+    let mut tree = LayoutTree::new();
+    let root = tree.add_node(computed_to_taffy(&column_flex(acacia_ui_style::AlignItems::Center)), 0);
+    let item = tree.add_node(computed_to_taffy(&block_style(None, None)), 0);
+    tree.add_child(root, item);
+    let narrow = tree.add_node(computed_to_taffy(&block_style(Some(50.0), Some(10.0))), 0);
+    tree.add_child(item, narrow);
+    let wide = tree.add_node(computed_to_taffy(&block_style(Some(70.0), Some(10.0))), 0);
+    tree.add_child(item, wide);
+    tree.compute(800.0, 600.0);
+
+    assert_eq!(rect(&tree, item), (115.0, 0.0, 70.0, 20.0));
+    assert_eq!(rect(&tree, narrow).2, 50.0);
+}
+
+#[test]
+fn a_block_flex_container_with_text_fills_its_container() {
+    let mut tree = LayoutTree::new();
+    let mut words = Words::default();
+    let root = tree.add_node(computed_to_taffy(&block_style(Some(300.0), None)), 0);
+    let style = ComputedStyle {
+        display: Display::Flex,
+        ..block_style(None, None)
+    };
+    let item = label(&mut tree, &mut words, root, style, 2);
+    tree.compute_with_inline(800.0, 600.0, &mut words);
+
+    assert_eq!(rect(&tree, item).2, 300.0);
+    assert_eq!(rect(&tree, tree.children(item)[0]).2, 80.0);
+}
+
+#[test]
+fn an_inline_block_on_a_line_is_as_wide_as_its_content() {
+    let mut tree = LayoutTree::new();
+    let mut words = Words::default();
+    let root = tree.add_node(computed_to_taffy(&block_style(Some(300.0), None)), 0);
+    let lines = paragraph(&mut tree, &mut words, root, 0);
+    let inline_block = tree.add_node(
+        computed_to_taffy(&ComputedStyle {
+            display: Display::InlineBlock,
+            ..Default::default()
+        }),
+        0,
+    );
+    tree.add_child(lines, inline_block);
+    words.atomics.insert(lines, vec![inline_block]);
+    paragraph(&mut tree, &mut words, inline_block, 2);
+    tree.compute_with_inline(800.0, 600.0, &mut words);
+
+    assert_eq!(rect(&tree, inline_block).2, 80.0);
+    assert_eq!(rect(&tree, lines).2, 300.0);
+}
+
+#[test]
+fn a_grid_item_aligned_to_the_start_is_as_wide_as_its_text() {
+    let mut tree = LayoutTree::new();
+    let mut words = Words::default();
+    let root = tree.add_node(
+        computed_to_taffy(&ComputedStyle {
+            display: Display::Grid,
+            justify_items: acacia_ui_style::AlignItems::Start,
+            ..block_style(Some(300.0), None)
+        }),
+        0,
+    );
+    let item = label(&mut tree, &mut words, root, block_style(None, None), 2);
+    tree.compute_with_inline(800.0, 600.0, &mut words);
+
+    assert_eq!(rect(&tree, item).2, 80.0);
+}
+
+#[test]
+fn a_row_flex_item_with_text_is_as_wide_as_the_text() {
+    let mut tree = LayoutTree::new();
+    let mut words = Words::default();
+    let root = tree.add_node(
+        computed_to_taffy(&ComputedStyle {
+            display: Display::Flex,
+            ..block_style(Some(300.0), None)
+        }),
+        0,
+    );
+    let item = label(&mut tree, &mut words, root, block_style(None, None), 2);
+    tree.compute_with_inline(800.0, 600.0, &mut words);
+
+    assert_eq!(rect(&tree, item).2, 80.0);
+}
