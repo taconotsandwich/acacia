@@ -17,6 +17,7 @@ use acacia_gpu::{BindGroupStore, GpuDevice, TextureStore};
 use acacia_light3d::DirectionalLight3D;
 use acacia_material::{CameraUniformBuffer, MaterialStore, UnlitMaterial};
 use acacia_mesh::primitives::cube_mesh;
+use acacia_render::RenderPassEvent;
 use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot};
 use acacia_render::graph::RenderGraph;
 use acacia_render::{CameraClearMode, CameraViewport, FrameTarget, FrameTargetDescriptor, RenderTargetSettings};
@@ -250,11 +251,10 @@ impl Scene {
     fn writes_the_depth_of_its_waves(&mut self, case: &str) {
         let probe = DepthProbe::new(&self.gpu, &self.app.world, self.sample_count);
         {
-            let pipeline = self.app.world.resource_mut::<acacia_render::AcaciaRenderer>();
-            let index = pipeline
-                .feature_index("acacia::transparent")
-                .unwrap_or_else(|| pipeline.feature_count());
-            pipeline.insert_feature(index, Box::new(probe));
+            self.app
+                .world
+                .resource_mut::<acacia_render::AcaciaRenderer>()
+                .add_feature(Box::new(probe));
         }
         for (wind_speed, waves) in [(0.0, false), (8.0, true)] {
             self.set_wind(wind_speed);
@@ -550,6 +550,14 @@ impl DepthProbe {
 impl AcaciaRenderFeature for DepthProbe {
     fn id(&self) -> &'static str {
         PROBE_FEATURE
+    }
+
+    fn event(&self) -> Option<RenderPassEvent> {
+        Some(RenderPassEvent::Transparents)
+    }
+
+    fn order(&self) -> i32 {
+        250
     }
 
     fn name(&self) -> &str {

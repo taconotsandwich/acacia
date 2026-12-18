@@ -19,7 +19,7 @@
 
 use acacia_app::{App, Plugin};
 use acacia_post::{AcaciaDepthCopyFeature, AcaciaSsaoFeature, AcaciaSsrFeature, SsaoConfig, SsrConfig};
-use acacia_render::{AcaciaRenderFeature, AcaciaRenderer};
+use acacia_render::AcaciaRenderer;
 
 use crate::decal_feature::AcaciaDecalFeature;
 use crate::{AcaciaContactShadowFeature, ContactShadowConfig};
@@ -51,21 +51,13 @@ impl AdvancedRenderingConfig {
     }
 }
 
-fn insert_before_or_append(pipeline: &mut AcaciaRenderer, anchor: &str, feature: Box<dyn AcaciaRenderFeature>) {
-    if let Some(index) = pipeline.feature_index(anchor) {
-        pipeline.insert_feature(index, feature);
-    } else {
-        pipeline.add_feature(feature);
-    }
-}
-
 /// Registers the advanced rendering features selected by
 /// [`AdvancedRenderingConfig`].
 ///
 /// The plugin assumes that [`UnlitPlugin`] (or another plugin) has already
-/// created a [`AcaciaRenderer`] and the GBuffer/lighting passes. Pre-lighting
-/// features are inserted before deferred lighting, while SSR is inserted
-/// before tonemapping so its HDR composite is visible in the final output.
+/// created a [`AcaciaRenderer`] and the GBuffer/lighting passes. Each feature
+/// draws at its event: the screen-space passes after the G-buffer, before
+/// deferred lighting reads what they make.
 ///
 /// [`UnlitPlugin`]: crate::UnlitPlugin
 pub struct AdvancedRenderingPlugin {
@@ -103,39 +95,23 @@ impl Plugin for AdvancedRenderingPlugin {
 
         // depth_copy is a prerequisite for anything that samples depth_linear.
         if cfg.needs_depth_copy() {
-            insert_before_or_append(pipeline, "acacia::deferred_lighting", Box::new(AcaciaDepthCopyFeature));
+            pipeline.add_feature(Box::new(AcaciaDepthCopyFeature));
         }
 
         if cfg.decals {
-            insert_before_or_append(
-                pipeline,
-                "acacia::deferred_lighting",
-                Box::new(AcaciaDecalFeature::new()),
-            );
+            pipeline.add_feature(Box::new(AcaciaDecalFeature::new()));
         }
 
         if let Some(ssao_cfg) = cfg.ssao.clone() {
-            insert_before_or_append(
-                pipeline,
-                "acacia::deferred_lighting",
-                Box::new(AcaciaSsaoFeature::with_config(ssao_cfg)),
-            );
+            pipeline.add_feature(Box::new(AcaciaSsaoFeature::with_config(ssao_cfg)));
         }
 
         if let Some(contact) = cfg.contact_shadows {
-            insert_before_or_append(
-                pipeline,
-                "acacia::deferred_lighting",
-                Box::new(AcaciaContactShadowFeature::with_config(contact)),
-            );
+            pipeline.add_feature(Box::new(AcaciaContactShadowFeature::with_config(contact)));
         }
 
         if let Some(ssr_cfg) = cfg.ssr.clone() {
-            insert_before_or_append(
-                pipeline,
-                "acacia::deferred_lighting",
-                Box::new(AcaciaSsrFeature::with_config(ssr_cfg)),
-            );
+            pipeline.add_feature(Box::new(AcaciaSsrFeature::with_config(ssr_cfg)));
         }
 
         // Store the configs as resources so runtime systems can inspect them.

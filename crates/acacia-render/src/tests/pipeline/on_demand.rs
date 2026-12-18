@@ -36,7 +36,11 @@ fn normal() -> PipelineSlot {
 /// The prepass, a copy of the depth before the opaque pass that also makes
 /// it, and an effect reading the normals after it.
 fn pipeline() -> AcaciaRenderer {
-    let mut pipeline = AcaciaRenderer::new();
+    pipeline_after(AcaciaRenderer::new())
+}
+
+/// [`pipeline`] after the features of `pipeline`.
+fn pipeline_after(mut pipeline: AcaciaRenderer) -> AcaciaRenderer {
     pipeline.add_feature(Box::new(Prepass));
     pipeline.add_feature(test_feature(
         "depth_copy",
@@ -95,8 +99,9 @@ fn a_feature_drawn_on_demand_draws_only_on_its_paths() {
 
 #[test]
 fn a_feature_drawn_on_demand_does_not_draw_for_what_an_earlier_feature_makes() {
-    let mut pipeline = pipeline();
-    pipeline.insert_feature(0, test_feature("gbuffer", vec![], vec![depth(), normal()]));
+    let mut gbuffer = AcaciaRenderer::new();
+    gbuffer.add_feature(test_feature("gbuffer", vec![], vec![depth(), normal()]));
+    let mut pipeline = pipeline_after(gbuffer);
     pipeline.shape_for(Some(RenderingPath::Forward));
     assert_eq!(drawn(&pipeline), ["gbuffer", "depth_copy", "opaque", "effect"]);
 }

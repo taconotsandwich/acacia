@@ -27,7 +27,6 @@
 
 use acacia_app::{App, Plugin};
 use acacia_ecs::Phase;
-use acacia_render::config::insert_feature_in_canonical_order;
 use acacia_render::{AcaciaRenderer, RenderOutputPreparers};
 
 use crate::debug::{TerrainDebugSettings, TerrainRenderSettings};
@@ -48,11 +47,9 @@ pub struct TerrainRenderPlugin3D;
 impl Plugin for TerrainRenderPlugin3D {
     fn build(&self, app: &mut App) {
         if let Some(pipeline) = app.world.get_resource_mut::<AcaciaRenderer>() {
-            insert_feature_in_canonical_order(pipeline, Box::new(crate::forward::AcaciaTerrainForwardFeature));
-            // Among the passes that write the G-buffer, before the ones that
-            // read it.
-            insert_feature_in_canonical_order(pipeline, Box::new(AcaciaTerrainGBufferFeature));
-            insert_feature_in_canonical_order(pipeline, Box::new(AcaciaTerrainShadowFeature));
+            pipeline.add_feature(Box::new(crate::forward::AcaciaTerrainForwardFeature));
+            pipeline.add_feature(Box::new(AcaciaTerrainGBufferFeature));
+            pipeline.add_feature(Box::new(AcaciaTerrainShadowFeature));
             pipeline.add_feature(Box::new(AcaciaTerrainDebugLodFeature));
         } else {
             tracing::warn!(

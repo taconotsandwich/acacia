@@ -7,6 +7,7 @@ use acacia_gpu::api::{
     PipelineCompilationOptions, PipelineLayoutDescriptor, ShaderArtifactPackage, ShaderModuleDescriptor,
 };
 use acacia_gpu::{GpuDevice, GpuError, StreamedBuffer};
+use acacia_render::RenderPassEvent;
 use acacia_render::graph::RenderGraph;
 use acacia_rhi::{
     BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BufferUsages, ShaderStages, StorageTextureAccess,
@@ -158,6 +159,14 @@ impl AcaciaRenderFeature for AcaciaPhase1DepthCopyFeature {
         "acacia::phase1_depth_copy"
     }
 
+    fn event(&self) -> Option<RenderPassEvent> {
+        Some(RenderPassEvent::GBuffer)
+    }
+
+    fn order(&self) -> i32 {
+        100
+    }
+
     fn rendering_paths(&self) -> RenderingPaths {
         RenderingPaths::only(RenderingPath::Deferred)
     }
@@ -230,6 +239,14 @@ impl AcaciaRenderFeature for AcaciaGBufferPhase2Feature {
 
     fn id(&self) -> &'static str {
         "acacia::gbuffer_phase2"
+    }
+
+    fn event(&self) -> Option<RenderPassEvent> {
+        Some(RenderPassEvent::GBuffer)
+    }
+
+    fn order(&self) -> i32 {
+        300
     }
 
     fn rendering_paths(&self) -> RenderingPaths {

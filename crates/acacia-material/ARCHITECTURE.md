@@ -68,8 +68,9 @@ Package: `acacia-rendering3d`. Zone: runtime.
 ## Invariants and decisions
 
 1. Plugin order is `UnlitPlugin`, `LitPlugin`, `PbrPlugin`. The first
-   holds the stores, loaders and the feature list; `PbrPlugin` inserts
-   `AcaciaReflectionProbesFeature` before `acacia::light_clusters`.
+   holds the stores, loaders and the feature list; `PbrPlugin` adds
+   `AcaciaReflectionProbesFeature`, which draws at `PrePasses` before
+   `acacia::light_clusters`. Each feature names its event and order.
 2. `MaterialPassInfo::for_builtin_with_lobes` is the one routing table.
    Opaque PBR goes to the G-buffer unless it has lobes the slab cannot hold
    (`MATERIAL_SLAB_LOBE_FLAGS`), then forward opaque; transmission goes to

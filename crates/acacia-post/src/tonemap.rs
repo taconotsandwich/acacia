@@ -2,6 +2,7 @@
 
 use acacia_ecs::World;
 use acacia_gpu::StreamedBuffer;
+use acacia_render::RenderPassEvent;
 use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot};
 use acacia_render::{RenderGraph, RenderTargetSettings, ResourceSizing};
 use acacia_rhi::BufferUsages;
@@ -71,6 +72,14 @@ impl AcaciaRenderFeature for AcaciaTonemapFeature {
 
     fn id(&self) -> &'static str {
         "acacia::tonemap"
+    }
+
+    fn event(&self) -> Option<RenderPassEvent> {
+        Some(RenderPassEvent::PostProcessing)
+    }
+
+    fn order(&self) -> i32 {
+        500
     }
 
     fn name(&self) -> &str {

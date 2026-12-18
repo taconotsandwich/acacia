@@ -75,7 +75,7 @@ fn present_payload_without_constructor_registry_is_an_error() {
 }
 
 /// A feature that only has to be present: the merge tests check which
-/// pipeline holds it.
+/// pipeline holds it. It names an event so a renderer can place it.
 #[cfg(all(feature = "acacia-rendering", feature = "test-support"))]
 struct PresenceFeature(&'static str);
 
@@ -83,6 +83,9 @@ struct PresenceFeature(&'static str);
 impl acacia_render::AcaciaRenderFeature for PresenceFeature {
     fn id(&self) -> &'static str {
         self.0
+    }
+    fn event(&self) -> Option<acacia_render::RenderPassEvent> {
+        Some(acacia_render::RenderPassEvent::PostProcessing)
     }
     fn name(&self) -> &str {
         self.0
@@ -100,6 +103,8 @@ fn baked_renderer(name: &str, asset_type: &str, feature: &str) -> acacia_loader:
             id: feature.to_string(),
             enabled: true,
             settings: acacia_binary::Table::new(),
+            event: None,
+            order: None,
         }],
     };
     acacia_loader::BakedRenderer {

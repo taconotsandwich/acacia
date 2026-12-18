@@ -1,6 +1,6 @@
 use acacia_render::config::{
-    authored_rendering_path, carry_over_features, is_2d_renderer_config, shape_for_rendering_path,
-    validate_authored_pipeline_order, validate_renderer_asset_type,
+    add_configured_feature, authored_rendering_path, carry_over_features, is_2d_renderer_config,
+    shape_for_rendering_path, validate_authored_pipeline_order, validate_renderer_asset_type,
 };
 use acacia_render::{AcaciaRenderFeature, AcaciaRenderer, AcaciaRendererConfig, CameraSourceKind};
 
@@ -61,7 +61,8 @@ pub(super) struct BuiltPipeline {
 /// The config vocabulary only covers the built-in features; anything a plugin
 /// registered directly in `previous`, the pipeline it replaces (terrain, the
 /// depth-normal prepass, ...), would be dropped by the wholesale replace, so
-/// those features are carried over, each at its rank among the built-in ones.
+/// those features are carried over. Every feature, built or carried, draws at
+/// its event and order.
 /// The pipeline is then shaped for the rendering path the config names the
 /// way the additive merge shapes it, so a feature the path draws without stays
 /// in the pipeline turned off, and each one the config turns on is reported
@@ -99,7 +100,7 @@ pub(super) fn build_pipeline_from_config(
         }
 
         let feature = build_feature(&feature_config.id, &feature_config.settings, builtin_context)?;
-        pipeline.add_feature_enabled(feature, feature_config.enabled);
+        add_configured_feature(&mut pipeline, feature, feature_config).map_err(|error| error.to_string())?;
     }
     if let Some(previous) = previous {
         carry_over_features(&mut pipeline, previous, |id| !is_native_feature(id));

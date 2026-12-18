@@ -76,10 +76,9 @@ fn world_sprites_write_motion_with_their_coverage_and_view_history() {
             let light = app.world.spawn();
             app.world.add_component(light, acacia_light2d::AmbientLight::default());
         }
-        acacia_render::config::insert_feature_in_canonical_order(
-            app.world.resource_mut::<AcaciaRenderer>(),
-            Box::new(acacia_post::AcaciaTemporalAntiAliasingFeature::new()),
-        );
+        app.world
+            .resource_mut::<AcaciaRenderer>()
+            .add_feature(Box::new(acacia_post::AcaciaTemporalAntiAliasingFeature::new()));
         app.world
             .resource_mut::<acacia_render::RenderTargetSettings>()
             .render_scale = scale;

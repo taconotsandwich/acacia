@@ -17,6 +17,8 @@ fn game_view_applies_authored_bloom_before_tonemap_preserving_editor_routing() {
             id: "acacia::bloom".to_string(),
             enabled: true,
             settings: acacia_binary::Table::new(),
+            event: None,
+            order: None,
         }],
     };
 

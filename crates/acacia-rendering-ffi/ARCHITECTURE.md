@@ -52,6 +52,7 @@ Package: `acacia-rendering`. Zone: runtime.
    `RenderFeatureConstructorRegistry`, so a script cannot build a feature
    whose package is not in the composition. Features a plugin added to
    the replaced pipeline outside the config vocabulary are carried over.
+   Each feature lands at the event and order its entry or itself names.
 2. Every prepare hook validates before any applies; one failure leaves
    the pipeline as it was and returns `InvalidArgument`.
 3. Without `ScreenCaptureRequests` and `ReadbackRegistry`, capture calls

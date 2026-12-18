@@ -103,6 +103,21 @@ mod persistence;
 mod platform;
 mod player_composition;
 mod render2d;
+#[cfg(all(
+    feature = "test-support",
+    feature = "acacia-rendering2d",
+    feature = "acacia-rendering3d",
+    feature = "acacia-post",
+    feature = "acacia-ui",
+    feature = "acacia-particles2d",
+    feature = "acacia-particles3d",
+    feature = "acacia-terrain3d",
+    feature = "acacia-lighting2d",
+    feature = "acacia-water",
+    feature = "acacia-environment3d",
+    not(feature = "server")
+))]
+mod render_order;
 #[cfg(feature = "acacia-rendering")]
 mod render_pipeline;
 mod runtime_config_cases;

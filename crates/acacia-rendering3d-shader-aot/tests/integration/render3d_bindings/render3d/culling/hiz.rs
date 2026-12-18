@@ -8,6 +8,7 @@ use acacia_gpu::api::{Buffer, TexelCopyTextureInfo};
 use acacia_gpu::{GpuDevice, TextureStore};
 use acacia_material::{MaterialStore, PbrMaterial, PbrPlugin, UnlitPlugin};
 use acacia_post::AcaciaHiZBuildFeature;
+use acacia_render::RenderPassEvent;
 use acacia_render::camera::CameraClearMode;
 use acacia_render::feature::AcaciaRenderFeature;
 use acacia_render::{AcaciaRenderer, FrameTarget, FrameTargetDescriptor, RenderGraph, ScreenSize, hiz_mip_dims};
@@ -226,6 +227,14 @@ impl AcaciaRenderFeature for TwoPhaseProbeFeature {
         "test::two_phase_hiz_probe"
     }
 
+    fn event(&self) -> Option<RenderPassEvent> {
+        Some(RenderPassEvent::DeferredLights)
+    }
+
+    fn order(&self) -> i32 {
+        -100
+    }
+
     fn name(&self) -> &str {
         "Two-Phase HiZ Probe"
     }
@@ -336,15 +345,10 @@ pub fn two_phase_hiz_compaction_culls_occluded_and_recovers_disoccluded(gpu: &Gp
     let probe_slot = Arc::new(Mutex::new(ReadbackSlot::default()));
     {
         let pipeline = app.world.resource_mut::<AcaciaRenderer>();
-        let anchor = pipeline
-            .feature_index("acacia::deferred_lighting")
-            .expect("deferred_lighting registered");
-        pipeline.insert_feature(
-            anchor,
-            Box::new(TwoPhaseProbeFeature {
-                slot: Arc::clone(&probe_slot),
-            }),
-        );
+        assert!(pipeline.has_feature("acacia::deferred_lighting"));
+        pipeline.add_feature(Box::new(TwoPhaseProbeFeature {
+            slot: Arc::clone(&probe_slot),
+        }));
     }
 
     let target = FrameTargetDescriptor::game_view(TWO_PHASE_SIZE, TWO_PHASE_SIZE)

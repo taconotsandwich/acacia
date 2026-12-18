@@ -12,6 +12,14 @@ impl AcaciaRenderFeature for AcaciaUIScreenCameraFeature {
         "acacia::ui_screen_camera"
     }
 
+    fn event(&self) -> Option<RenderPassEvent> {
+        Some(RenderPassEvent::UI)
+    }
+
+    fn order(&self) -> i32 {
+        100
+    }
+
     fn name(&self) -> &str {
         "UI Screen Camera"
     }
@@ -62,6 +70,14 @@ impl AcaciaRenderFeature for AcaciaUIScreenCameraTargetFeature {
 
     fn id(&self) -> &'static str {
         "acacia::ui_screen_camera"
+    }
+
+    fn event(&self) -> Option<RenderPassEvent> {
+        Some(ui_event(self.target))
+    }
+
+    fn order(&self) -> i32 {
+        100
     }
 
     fn name(&self) -> &str {

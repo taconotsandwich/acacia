@@ -1,4 +1,5 @@
 use super::*;
+use acacia_render::RenderPassEvent;
 
 use acacia_light3d::shadow::{
     LocalShadowKind, MAX_CASCADES, MAX_SPOT_SHADOWS, POINT_CUBE_ARRAY_LAYERS, POINT_SHADOW_FACE_COUNT,
@@ -13,6 +14,14 @@ pub struct AcaciaTerrainShadowFeature;
 impl AcaciaRenderFeature for AcaciaTerrainShadowFeature {
     fn id(&self) -> &'static str {
         "acacia::terrain_shadow"
+    }
+
+    fn event(&self) -> Option<RenderPassEvent> {
+        Some(RenderPassEvent::Shadows)
+    }
+
+    fn order(&self) -> i32 {
+        100
     }
 
     fn name(&self) -> &str {
@@ -222,6 +231,14 @@ impl AcaciaRenderFeature for AcaciaTerrainDebugLodFeature {
 
     fn id(&self) -> &'static str {
         "acacia::terrain_debug_lod"
+    }
+
+    fn event(&self) -> Option<RenderPassEvent> {
+        Some(RenderPassEvent::AfterComposite)
+    }
+
+    fn order(&self) -> i32 {
+        200
     }
     fn name(&self) -> &str {
         "Terrain Debug LOD"

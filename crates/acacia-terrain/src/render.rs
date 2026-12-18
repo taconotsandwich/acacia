@@ -39,6 +39,7 @@ use acacia_core::{Entity, Frustum};
 use acacia_ecs::{Active, With, World};
 use acacia_gpu::{GpuDevice, StreamedBuffers};
 use acacia_render::FRAME_TARGET_GRAPH_OUTPUT;
+use acacia_render::RenderPassEvent;
 use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot, RenderingPath, RenderingPaths};
 use acacia_render::graph::RenderGraph;
 use acacia_render::target_settings::RenderTargetSettings;
@@ -91,6 +92,14 @@ pub struct AcaciaTerrainGBufferFeature;
 impl AcaciaRenderFeature for AcaciaTerrainGBufferFeature {
     fn id(&self) -> &'static str {
         "acacia::terrain_gbuffer"
+    }
+
+    fn event(&self) -> Option<RenderPassEvent> {
+        Some(RenderPassEvent::GBuffer)
+    }
+
+    fn order(&self) -> i32 {
+        500
     }
     // Terrain draws into the G-buffer, which only the deferred path writes.
     fn rendering_paths(&self) -> RenderingPaths {

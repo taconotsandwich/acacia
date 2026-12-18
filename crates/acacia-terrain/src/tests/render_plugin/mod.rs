@@ -114,6 +114,6 @@ fn terrain_shadow_feature_is_ordered_between_mesh_shadows_and_gbuffer() {
     let gbuffer = pipeline.feature_index("acacia::terrain_gbuffer").unwrap();
     assert!(
         mesh < terrain && terrain < gbuffer,
-        "terrain shadow producer must join the canonical order before receivers"
+        "terrain shadow producer must draw at its event, before receivers"
     );
 }

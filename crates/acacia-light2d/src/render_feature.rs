@@ -7,6 +7,7 @@
 
 use acacia_ecs::World;
 use acacia_gpu::StreamedBuffer;
+use acacia_render::RenderPassEvent;
 use acacia_render::RenderTargetSettings;
 use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot};
 use acacia_render::graph::RenderGraph;
@@ -58,6 +59,14 @@ impl AcaciaLightRenderFeature2D {
 impl AcaciaRenderFeature for AcaciaLightRenderFeature2D {
     fn id(&self) -> &'static str {
         "acacia::light2d"
+    }
+
+    fn event(&self) -> Option<RenderPassEvent> {
+        Some(RenderPassEvent::AfterPostProcessing)
+    }
+
+    fn order(&self) -> i32 {
+        100
     }
 
     fn name(&self) -> &str {

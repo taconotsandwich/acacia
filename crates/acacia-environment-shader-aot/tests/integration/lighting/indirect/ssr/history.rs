@@ -351,14 +351,13 @@ fn check_previous_color(gpu: &GpuDevice) {
 fn check_without_environment(fixture: &mut HitScene, gpu: &GpuDevice) {
     // Compare the source and BRDF at the current HDR stage, before TAA mixes
     // this newly enabled reflection with the preceding black fallback.
-    let observer = crate::lighting::direct::probe::PixelProbe;
+    let observer = crate::lighting::direct::probe::PixelProbe::UNRESOLVED;
     let pipeline = fixture
         .scene
         .world_mut()
         .resource_mut::<acacia_render::AcaciaRenderer>();
     assert!(pipeline.remove_feature(acacia_render::AcaciaRenderFeature::id(&observer)));
-    let temporal = pipeline.feature_index("acacia::temporal_anti_aliasing").unwrap();
-    pipeline.insert_feature(temporal, Box::new(observer));
+    pipeline.add_feature(Box::new(observer));
     enabled(&mut fixture.scene, false);
     let reference = physical_center(&fixture.frame());
     assert!(
@@ -514,13 +513,11 @@ fn check_failed_producers(gpu: &GpuDevice) {
         material.diffusion_profile = Some(profile);
         material.subsurface_mask = 1.0;
     }
-    acacia_render::config::insert_feature_in_canonical_order(
-        fixture
-            .scene
-            .world_mut()
-            .resource_mut::<acacia_render::AcaciaRenderer>(),
-        Box::new(AcaciaSubsurfaceFeature::new()),
-    );
+    fixture
+        .scene
+        .world_mut()
+        .resource_mut::<acacia_render::AcaciaRenderer>()
+        .add_feature(Box::new(AcaciaSubsurfaceFeature::new()));
     fixture.hit(2, "successful SSS producer retains the visible blue source");
     let filtered = Arc::new(
         ShaderLibrary::from_packages(

@@ -1,5 +1,6 @@
 use super::*;
 use crate::pbr::{PbrPass, PbrVariantKey};
+use acacia_render::RenderPassEvent;
 
 /// Forward transmissive PBR pass (KHR_materials_transmission / _volume /
 /// _ior). Draws opaque PBR materials whose transmission lobe is active, after
@@ -18,6 +19,14 @@ pub struct AcaciaForwardTransmissiveFeature;
 impl AcaciaRenderFeature for AcaciaForwardTransmissiveFeature {
     fn id(&self) -> &'static str {
         "acacia::forward_transmissive"
+    }
+
+    fn event(&self) -> Option<RenderPassEvent> {
+        Some(RenderPassEvent::Transparents)
+    }
+
+    fn order(&self) -> i32 {
+        100
     }
 
     fn name(&self) -> &str {

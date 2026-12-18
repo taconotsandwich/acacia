@@ -1,4 +1,5 @@
 use acacia_ecs::World;
+use acacia_render::RenderPassEvent;
 use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot};
 use acacia_render::graph::RenderGraph;
 
@@ -20,6 +21,14 @@ pub struct AcaciaSkinnedMeshDeformFeature;
 impl AcaciaRenderFeature for AcaciaSkinnedMeshDeformFeature {
     fn id(&self) -> &'static str {
         "acacia::skinned_mesh_deform"
+    }
+
+    fn event(&self) -> Option<RenderPassEvent> {
+        Some(RenderPassEvent::BeforeRendering)
+    }
+
+    fn order(&self) -> i32 {
+        0
     }
 
     fn name(&self) -> &str {

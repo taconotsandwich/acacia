@@ -29,7 +29,7 @@ Package: `acacia-rendering`. Zone: runtime.
 | `compile`, `debug` | `CompiledGraph`: topological order, dead-pass elimination, read and orphan-writer checks, lifetimes, recording schedule, depth resolves; DOT export |
 | `execute`, `allocator`, `persistent_buffer` | Allocation (`ResourceAllocations`), pass recording (`src/execute/record.rs`) via `acacia_ecs::schedule::ReadyExecutor`, ordered submission, kept textures |
 | `timestamp_frame`, `gpu_profiler` | Per-pass GPU timestamps; `GpuProfiler` with `profiler-gpu` |
-| `feature`, `pipeline` | `AcaciaRenderFeature`, `PipelineSlot`, `RenderingPath`, `PipelineWarmupError`; `AcaciaRenderer`, `CameraRenderers`, renderer warm-up |
+| `feature`, `pipeline` | `AcaciaRenderFeature`, `RenderPassEvent`, `PipelineSlot`, `RenderingPath`, `PipelineWarmupError`; `AcaciaRenderer`, `CameraRenderers`, renderer warm-up |
 | `config` | `AcaciaRendererConfig`, `RenderConfigError`, `FeatureSettingsError`, `RenderSettingError`, the authored feature catalog, `compile_authored_renderer`, merging, `RenderFeatureConstructorRegistry`, `apply_authored_pipeline`; `compile_project_renderers` and `ProjectRendererCompileError` with `authoring` |
 | `driver`, `frame_passes`, `frame_target`, `frame_views` | `render_pipeline_system`, `drive_render_pipeline`, `AcaciaRenderPipelineFrame`, `RenderGraphExecuteError`, `RenderOutputDescriptor` (`#[non_exhaustive]`, `new` plus `with_*`, `src/driver/output.rs`), `KindCameras` and the frame's camera plan (`src/driver/cameras.rs`); `FrameTarget`, `FrameTargetError`; `FrameRenderViews` |
 | `camera`, `camera_rect`, `camera_source`, `zones`, `screen`, `capabilities` | Camera viewports, targets and the current camera and view; `CameraSourceKind`; the output's zone query (`CurrentRenderZones`); `ScreenSize`; `MultiviewSupport` |
@@ -47,8 +47,9 @@ Package: `acacia-rendering`. Zone: runtime.
   (`RenderGraph::frame_scoped`) has no output and keeps every pass.
 - `AcaciaRenderFeature`: adds passes (`build`, `build_frame`), `requires` and
   `produces` slots, jitter, `reads_motion`, per-frame and on-demand flags.
-- `AcaciaRenderer`: one renderer's ordered features; `CameraRenderers` holds
-  baked and camera-kind renderers; outputs pick renderer, else kind, else live.
+- `AcaciaRenderer`: one renderer's features, each placed once, when added, by its
+  `RenderPassEvent`, then order, then id; one with no event draws where it was added.
+  `CameraRenderers` holds baked and camera-kind renderers; outputs pick renderer, else kind, else live.
 - `AcaciaRenderPipelineFrame`: one frame of a render system; `render_output`
   draws one camera output.
 - `FrameTarget`: the texture a frame draws into (`FrameTargetKind`) and
@@ -91,7 +92,8 @@ Package: `acacia-rendering`. Zone: runtime.
 3. Sampling multisampled depth inserts a nearest-sample resolve before
    it; missing `DepthResolveGpu` fails with `DepthResolveUnavailable`.
 4. Features live downstream: packages register constructors and players
-   apply baked renderers with `apply_authored_pipeline`.
+   apply baked renderers with `apply_authored_pipeline`. An entry's `event` and
+   `order` override its feature's; placing a feature with no event fails with `MissingFeatureEvent`.
 5. A failed output records its error on the `FrameTarget` and a lost
    device skips the work; neither panics.
 6. Captures render at full scale and never jitter.
@@ -103,23 +105,21 @@ Package: `acacia-rendering`. Zone: runtime.
 10. Transient resources with disjoint pass lifetimes share pooled handles
     within a frame (extended past `depth_resolves`); kept textures never
     retire for reuse and imported resources never alias.
-11. `CameraSourceKind` and `RenderingPath` are `#[non_exhaustive]`. The errors
-    `RenderConfigError`, `PipelineValidationError`, `FeatureSettingsError` are
+11. `CameraSourceKind`, `RenderingPath` and `RenderPassEvent` (saved by name) are `#[non_exhaustive]`.
+    The errors `RenderConfigError`, `PipelineValidationError`, `FeatureSettingsError` are
     engine-internal, grow by variant; the C ABI has one error-code table, C# adds codes.
 12. Cameras render by priority, the earlier `CameraSourceKind` first at a tie;
     only the first kind's are main; without one, the default output leads.
 
 ## Dependencies
 
-- `acacia-gpu` and `acacia-rhi` for devices and resources, `acacia-shader`,
-  `acacia-ecs`, `acacia-app`, `acacia-core`, `acacia-loader`, `acacia-node`,
-  `acacia-binary`, `acacia-value`, `acacia-image`, `acacia-zone`,
-  `acacia-api-desc`; optional `acacia-gizmos`, `acacia-asset`,
-  `acacia-profiler`; `acacia-wgsl-minify` in `build.rs`.
-- Dependents: render and feature crates (`acacia-render2d`, `acacia-render3d`,
-  `acacia-material`, `acacia-post`, `acacia-light2d`, `acacia-line`,
-  `acacia-ui-paint`, ...), their `-ffi`, `-editor` and `-shader-aot` crates,
-  `acacia-world-hydrate`, `acacia-winit`, `acacia-runtime`, `acacia-build`.
+- `acacia-gpu` and `acacia-rhi` for devices and resources, `acacia-shader`, `acacia-ecs`,
+  `acacia-app`, `acacia-core`, `acacia-loader`, `acacia-node`, `acacia-binary`, `acacia-value`,
+  `acacia-image`, `acacia-zone`, `acacia-api-desc`; optional `acacia-gizmos`,
+  `acacia-asset`, `acacia-profiler`; `acacia-wgsl-minify` in `build.rs`.
+- Dependents: render and feature crates (`acacia-render2d`, `acacia-render3d`, `acacia-material`,
+  `acacia-post`, `acacia-light2d`, `acacia-line`, `acacia-ui-paint`, ...), their `-ffi`, `-editor`
+  and `-shader-aot` crates, `acacia-world-hydrate`, `acacia-winit`, `acacia-runtime`, `acacia-build`.
 
 ## Features
 

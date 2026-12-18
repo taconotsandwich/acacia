@@ -1,4 +1,5 @@
 use super::*;
+use crate::RenderPassEvent;
 
 #[test]
 fn pipeline_config_roundtrip() {
@@ -11,11 +12,15 @@ fn pipeline_config_roundtrip() {
                 id: "acacia::gbuffer".into(),
                 enabled: true,
                 settings: acacia_binary::Table::new(),
+                event: None,
+                order: None,
             },
             AcaciaRenderFeatureConfig {
                 id: "acacia::tonemap".into(),
                 enabled: false,
                 settings: acacia_binary::Table::new(),
+                event: None,
+                order: None,
             },
         ],
     };
@@ -38,6 +43,8 @@ fn pipeline_config_binary_roundtrip() {
             id: "acacia::sprites".into(),
             enabled: true,
             settings: acacia_binary::Table::new(),
+            event: None,
+            order: None,
         }],
     };
     let bytes = config.to_binary().unwrap();
@@ -46,6 +53,66 @@ fn pipeline_config_binary_roundtrip() {
     assert_eq!(parsed.isometric_angle, Some(30.0));
     assert_eq!(parsed.features.len(), 1);
     assert_eq!(parsed.features[0].id, "acacia::sprites");
+}
+
+#[test]
+fn a_renderer_entry_saves_its_event_by_name_and_its_order() {
+    let config = AcaciaRendererConfig::from_toml(
+        r#"
+type = "AcaciaRenderer3DAsset"
+
+[[features]]
+id = "acacia::bloom"
+event = "AfterOpaques"
+order = -150
+
+[[features]]
+id = "acacia::tonemap"
+"#,
+    )
+    .unwrap();
+    let places = |config: &AcaciaRendererConfig| {
+        config
+            .features
+            .iter()
+            .map(|feature| (feature.event, feature.order))
+            .collect::<Vec<_>>()
+    };
+    let expected = [(Some(RenderPassEvent::AfterOpaques), Some(-150)), (None, None)];
+    assert_eq!(places(&config), expected);
+
+    let toml = config.to_toml().unwrap();
+    assert!(toml.contains("event = \"AfterOpaques\""), "{toml}");
+    assert_eq!(places(&AcaciaRendererConfig::from_toml(&toml).unwrap()), expected);
+    let baked = AcaciaRendererConfig::from_binary(&config.to_binary().unwrap()).unwrap();
+    assert_eq!(places(&baked), expected);
+}
+
+#[test]
+fn an_unknown_event_name_in_a_baked_renderer_entry_is_a_typed_error() {
+    let entry = acacia_binary::Table::from([
+        ("id".to_string(), acacia_binary::Value::String("acacia::bloom".into())),
+        (
+            "event".to_string(),
+            acacia_binary::Value::String("AfterEverything".into()),
+        ),
+    ]);
+    let renderer = acacia_binary::Table::from([
+        (
+            "type".to_string(),
+            acacia_binary::Value::String("AcaciaRenderer3DAsset".into()),
+        ),
+        (
+            "features".to_string(),
+            acacia_binary::Value::Array(vec![acacia_binary::Value::Table(entry)]),
+        ),
+    ]);
+    let bytes = acacia_binary::binary_value::encode(&acacia_binary::Value::Table(renderer)).unwrap();
+
+    let error = AcaciaRendererConfig::from_binary(&bytes).unwrap_err();
+
+    assert!(matches!(error, RenderConfigError::Value(_)), "{error}");
+    assert!(error.to_string().contains("AfterEverything"), "{error}");
 }
 
 #[test]

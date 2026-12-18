@@ -4,6 +4,7 @@ use acacia_app::App;
 use acacia_ecs::Phase;
 use acacia_ecs::world::World;
 use acacia_gpu::TextureStore;
+use acacia_render::RenderPassEvent;
 use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot};
 use acacia_render::graph::RenderGraph;
 use acacia_render::target_settings::RenderTargetSettings;
@@ -86,6 +87,14 @@ impl AcaciaVfxBillboardFeature {
 impl AcaciaRenderFeature for AcaciaVfxBillboardFeature {
     fn id(&self) -> &'static str {
         "acacia::vfx_billboard"
+    }
+
+    fn event(&self) -> Option<RenderPassEvent> {
+        Some(RenderPassEvent::AfterComposite)
+    }
+
+    fn order(&self) -> i32 {
+        300
     }
 
     fn name(&self) -> &str {

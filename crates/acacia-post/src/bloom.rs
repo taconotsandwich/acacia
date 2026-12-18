@@ -12,6 +12,7 @@ use std::sync::Arc;
 
 use acacia_ecs::World;
 use acacia_gpu::{GpuDevice, StreamedBuffer};
+use acacia_render::RenderPassEvent;
 use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot, RenderingPath};
 use acacia_render::filters::{
     BlurAxis, FilterGpu, FilterGpuCell, FilterKind, FilterUniformSlot, SeparableBlurSpec, record_separable_blur,
@@ -128,6 +129,14 @@ impl AcaciaRenderFeature for AcaciaBloomFeature {
 
     fn id(&self) -> &'static str {
         "acacia::bloom"
+    }
+
+    fn event(&self) -> Option<RenderPassEvent> {
+        Some(RenderPassEvent::PostProcessing)
+    }
+
+    fn order(&self) -> i32 {
+        200
     }
 
     fn name(&self) -> &str {

@@ -370,31 +370,75 @@ fn a_2d_renderer_refuses_world_sprites() {
     );
 }
 
-#[test]
-fn rejects_removed_order_field_on_feature_asset() {
+/// The renderer compiled from one bloom feature asset with `fields`.
+fn compile_bloom(fields: &str) -> Result<AcaciaRendererConfig, RenderConfigError> {
     let renderer = table(
         r#"
 type = "AcaciaRenderer3DAsset"
 feature_assets = ["bloom"]
 "#,
     );
-    let error = compile_authored_renderer(&renderer, |_| {
-        Ok(table("type = \"AcaciaBloomFeatureAsset\"\norder = 1"))
+    compile_authored_renderer(&renderer, |_| {
+        Ok(table(&format!("type = \"AcaciaBloomFeatureAsset\"\n{fields}")))
     })
-    .unwrap_err();
-    assert!(
-        matches!(
-            error,
-            RenderConfigError::InvalidFeatureSettings {
-                ref reference,
-                source: crate::config::FeatureSettingsError::UnknownSetting {
-                    authored_type: "AcaciaBloomFeatureAsset",
-                    ref key,
-                },
-            } if reference == "bloom" && key == "order"
-        ),
-        "{error}"
-    );
+}
+
+#[test]
+fn a_feature_asset_places_its_feature_at_the_event_and_order_it_names() {
+    let config = compile_bloom("event = \"AfterOpaques\"\norder = -150").unwrap();
+    assert_eq!(config.features[0].event, Some(RenderPassEvent::AfterOpaques));
+    assert_eq!(config.features[0].order, Some(-150));
+
+    let config = compile_bloom("order = 1").unwrap();
+    assert_eq!((config.features[0].event, config.features[0].order), (None, Some(1)));
+
+    let config = compile_bloom("").unwrap();
+    assert_eq!((config.features[0].event, config.features[0].order), (None, None));
+}
+
+#[test]
+fn an_unknown_event_name_in_a_feature_asset_is_a_typed_error() {
+    for name in ["AfterEverything", "after_opaques", "afteropaques"] {
+        let error = compile_bloom(&format!("event = \"{name}\"")).unwrap_err();
+        assert!(
+            matches!(
+                &error,
+                RenderConfigError::UnknownRenderPassEvent { reference, name: named }
+                    if reference == "bloom" && named == name
+            ),
+            "{error}"
+        );
+    }
+}
+
+#[test]
+fn an_event_must_be_a_name_and_an_order_a_32_bit_integer() {
+    for fields in ["event = 3", "event = \"\"", "event = \" \""] {
+        let error = compile_bloom(fields).unwrap_err();
+        assert!(
+            matches!(error, RenderConfigError::ExpectedNonEmptyStringField { key: "event" }),
+            "{fields}: {error}"
+        );
+    }
+    for fields in [
+        "order = \"first\"",
+        "order = 1.5",
+        "order = 2147483648",
+        "order = -2147483649",
+    ] {
+        let error = compile_bloom(fields).unwrap_err();
+        assert!(
+            matches!(error, RenderConfigError::ExpectedIntegerField { key: "order" }),
+            "{fields}: {error}"
+        );
+    }
+    for (fields, order) in [("order = 2147483647", i32::MAX), ("order = -2147483648", i32::MIN)] {
+        assert_eq!(
+            compile_bloom(fields).unwrap().features[0].order,
+            Some(order),
+            "{fields}"
+        );
+    }
 }
 
 #[test]

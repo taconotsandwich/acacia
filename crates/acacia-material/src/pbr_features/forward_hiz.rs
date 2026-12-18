@@ -1,6 +1,7 @@
 //! Forward / ForwardPlus depth copy and HiZ history build after opaque draws.
 
 use acacia_post::AcaciaHiZBuildFeature;
+use acacia_render::RenderPassEvent;
 use acacia_render::graph::RenderGraph;
 
 use crate::opaque_batches::hiz_history::record_hiz_history_copy;
@@ -22,6 +23,14 @@ impl AcaciaRenderFeature for AcaciaForwardHiZFeature {
 
     fn id(&self) -> &'static str {
         "acacia::forward_hiz_build"
+    }
+
+    fn event(&self) -> Option<RenderPassEvent> {
+        Some(RenderPassEvent::Opaques)
+    }
+
+    fn order(&self) -> i32 {
+        200
     }
 
     fn rendering_paths(&self) -> RenderingPaths {

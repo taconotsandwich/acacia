@@ -1,3 +1,4 @@
+use acacia_render::RenderPassEvent;
 use std::sync::Arc;
 
 use crate::opaque_batches::compact::{ShadowCullScope, add_shadow_compaction_pass};
@@ -24,6 +25,14 @@ pub struct AcaciaShadowFeature;
 impl AcaciaRenderFeature for AcaciaShadowFeature {
     fn id(&self) -> &'static str {
         "acacia::shadow"
+    }
+
+    fn event(&self) -> Option<RenderPassEvent> {
+        Some(RenderPassEvent::Shadows)
+    }
+
+    fn order(&self) -> i32 {
+        0
     }
 
     fn name(&self) -> &str {

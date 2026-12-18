@@ -1,4 +1,5 @@
 use super::*;
+use acacia_render::RenderPassEvent;
 
 pub(super) mod forward_draws;
 mod unlit_forward;
@@ -9,6 +10,14 @@ pub struct AcaciaOpaqueFeature;
 impl AcaciaRenderFeature for AcaciaOpaqueFeature {
     fn id(&self) -> &'static str {
         "acacia::opaque"
+    }
+
+    fn event(&self) -> Option<RenderPassEvent> {
+        Some(RenderPassEvent::Opaques)
+    }
+
+    fn order(&self) -> i32 {
+        0
     }
 
     fn name(&self) -> &str {

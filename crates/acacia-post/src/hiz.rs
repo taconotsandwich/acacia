@@ -8,6 +8,7 @@ use acacia_gpu::api::{
     PipelineLayoutDescriptor, ShaderModuleDescriptor,
 };
 use acacia_gpu::{GpuDevice, GpuError, StreamedBuffers, api::ShaderArtifactPackage};
+use acacia_render::RenderPassEvent;
 use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot, RenderingPath, RenderingPaths};
 use acacia_render::graph::RenderGraph;
 use acacia_rhi::{
@@ -118,6 +119,14 @@ impl AcaciaRenderFeature for AcaciaHiZBuildFeature {
 
     fn id(&self) -> &'static str {
         "acacia::hiz_build"
+    }
+
+    fn event(&self) -> Option<RenderPassEvent> {
+        Some(RenderPassEvent::GBuffer)
+    }
+
+    fn order(&self) -> i32 {
+        200
     }
 
     // It builds on the depth copy, which only the deferred path has.

@@ -9,6 +9,7 @@ use acacia_ecs::{Resource, World};
 use acacia_gpu::api;
 use acacia_gpu::{BindGroupStore, GpuDevice, GpuError};
 use acacia_mesh::SurfaceVertex;
+use acacia_render::RenderPassEvent;
 use acacia_render::RenderTargetSettings;
 use acacia_render::camera::CurrentRenderCameraOutput;
 use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot};
@@ -56,6 +57,14 @@ pub struct AcaciaObjectMotionFeature;
 impl AcaciaRenderFeature for AcaciaObjectMotionFeature {
     fn id(&self) -> &'static str {
         OBJECT_MOTION
+    }
+
+    fn event(&self) -> Option<RenderPassEvent> {
+        Some(RenderPassEvent::AfterOpaques)
+    }
+
+    fn order(&self) -> i32 {
+        0
     }
 
     fn name(&self) -> &str {

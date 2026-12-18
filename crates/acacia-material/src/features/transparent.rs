@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
 use acacia_gpu::GpuDevice;
+use acacia_render::RenderPassEvent;
 use acacia_render3d::{INDIRECT_ARGS_STRIDE, InstanceTable};
 use acacia_rhi::BufferUsages;
 use acacia_shader::ShaderVariantCache;
@@ -30,6 +31,14 @@ pub struct AcaciaTransparentFeature;
 impl AcaciaRenderFeature for AcaciaTransparentFeature {
     fn id(&self) -> &'static str {
         "acacia::transparent"
+    }
+
+    fn event(&self) -> Option<RenderPassEvent> {
+        Some(RenderPassEvent::Transparents)
+    }
+
+    fn order(&self) -> i32 {
+        300
     }
 
     fn name(&self) -> &str {

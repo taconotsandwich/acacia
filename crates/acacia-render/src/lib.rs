@@ -75,7 +75,9 @@ pub use driver::{
     output_render_extent, render_pipeline_system,
 };
 pub use error::RenderGraphError;
-pub use feature::{AcaciaRenderFeature, PipelineSlot, PipelineWarmupError, RenderingPath, RenderingPaths};
+pub use feature::{
+    AcaciaRenderFeature, PipelineSlot, PipelineWarmupError, RenderPassEvent, RenderingPath, RenderingPaths,
+};
 pub use filters::{
     BlurAxis, BlurBorderMode, ColorMatrixAlphaMode, ColorMatrixSpec, FilterGpu, FilterGpuCell, FilterGpuError,
     FilterKind, FilterMask, FilterMaskMode, FilterMaskResource, FilterRegion, FilterTarget, FilterUniformSlot,

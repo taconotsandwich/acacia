@@ -3,6 +3,7 @@ use acacia_gizmos::{GizmoPrimitiveBatch, GizmoRenderFrame, unpack_depth_mode_tag
 use acacia_rhi::Color;
 
 use crate::camera::{CurrentRenderCamera, CurrentRenderCameraOutput, CurrentRenderView, RenderViewSpace};
+use crate::feature::RenderPassEvent;
 use crate::feature::{AcaciaRenderFeature, PipelineSlot};
 use crate::frame_target::FRAME_TARGET_GRAPH_OUTPUT;
 use crate::graph::RenderGraph;
@@ -115,6 +116,14 @@ impl AcaciaRenderFeature for AcaciaImmediateDepthFeature {
         "acacia::immediate_depth"
     }
 
+    fn event(&self) -> Option<RenderPassEvent> {
+        Some(RenderPassEvent::AfterTransparents)
+    }
+
+    fn order(&self) -> i32 {
+        400
+    }
+
     fn name(&self) -> &str {
         "Immediate Depth"
     }
@@ -203,6 +212,14 @@ impl AcaciaRenderFeature for AcaciaImmediateOverlayFeature {
 
     fn id(&self) -> &'static str {
         "acacia::immediate_overlay"
+    }
+
+    fn event(&self) -> Option<RenderPassEvent> {
+        Some(RenderPassEvent::AfterComposite)
+    }
+
+    fn order(&self) -> i32 {
+        100
     }
 
     fn name(&self) -> &str {

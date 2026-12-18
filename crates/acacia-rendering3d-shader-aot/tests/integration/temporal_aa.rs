@@ -14,7 +14,6 @@ use acacia_material::{Material, MaterialStore, PbrMaterial, UnlitMaterial};
 use acacia_mesh::primitives::cube_mesh;
 use acacia_post::AcaciaTemporalAntiAliasingFeature;
 use acacia_render::camera::ExposureMode;
-use acacia_render::config::insert_feature_in_canonical_order;
 use acacia_render::jitter::jitter_phase_count;
 use acacia_render::{AcaciaRenderer, FrameTarget, RenderTargetSettings};
 use acacia_render3d::{Camera3D, MaterialId, MeshFilter, MeshRenderer};
@@ -122,10 +121,10 @@ impl TemporalView {
     }
 
     fn resolve_temporally(&mut self) {
-        insert_feature_in_canonical_order(
-            self.app.world.resource_mut::<AcaciaRenderer>(),
-            Box::new(AcaciaTemporalAntiAliasingFeature::new()),
-        );
+        self.app
+            .world
+            .resource_mut::<AcaciaRenderer>()
+            .add_feature(Box::new(AcaciaTemporalAntiAliasingFeature::new()));
     }
 
     /// Render a frame and read its checked row back.
@@ -511,12 +510,19 @@ fn srgb_to_linear(byte: u8) -> f32 {
 
 #[test]
 fn temporal_aa_keeps_render_resolution_when_the_output_is_larger() {
-    use acacia_render::{AcaciaRenderFeature, RenderGraph};
+    use acacia_render::{AcaciaRenderFeature, RenderGraph, RenderPassEvent};
     use std::sync::{Arc, Mutex};
+    /// Reads the size of the temporal resolve, just after it draws.
     struct ResolveSize(Arc<Mutex<Vec<(u32, u32)>>>);
     impl AcaciaRenderFeature for ResolveSize {
         fn id(&self) -> &'static str {
             "test::temporal_resolve_size"
+        }
+        fn event(&self) -> Option<RenderPassEvent> {
+            Some(RenderPassEvent::PostProcessing)
+        }
+        fn order(&self) -> i32 {
+            50
         }
         fn name(&self) -> &str {
             "Temporal resolve size"
@@ -543,8 +549,7 @@ fn temporal_aa_keeps_render_resolution_when_the_output_is_larger() {
         let sizes = Arc::new(Mutex::new(Vec::new()));
         {
             let pipeline = view.app.world.resource_mut::<AcaciaRenderer>();
-            let index = pipeline.feature_index("acacia::temporal_anti_aliasing").unwrap() + 1;
-            pipeline.insert_feature(index, Box::new(ResolveSize(Arc::clone(&sizes))));
+            pipeline.add_feature(Box::new(ResolveSize(Arc::clone(&sizes))));
         }
         for _ in 0..3 {
             assert_eq!(view.frame(&gpu).len(), SIZE as usize, "the final output stays native");

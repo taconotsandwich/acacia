@@ -8,6 +8,7 @@ use acacia_gpu::api::{
     RenderPipeline, RenderPipelineDescriptor, ShaderModuleDescriptor, VertexState,
 };
 use acacia_gpu::{GpuDevice, GpuTextureId, TextureStore};
+use acacia_render::RenderPassEvent;
 use acacia_render::feature::AcaciaRenderFeature;
 use acacia_render::{AcaciaRenderer as FeaturePipeline, RenderGraph};
 use acacia_rhi::{
@@ -114,16 +115,13 @@ pub(super) fn assert_thirty_percent(app: &mut App, gpu: &GpuDevice) {
         )
         .with_label(ID),
     );
-    let pipeline_owner = app.world.resource_mut::<FeaturePipeline>();
-    let at = pipeline_owner.feature_index("acacia::opaque").unwrap();
-    pipeline_owner.insert_feature(
-        at,
-        Box::new(Diagnostic(Arc::new(Coverage {
+    app.world
+        .resource_mut::<FeaturePipeline>()
+        .add_feature(Box::new(Diagnostic(Arc::new(Coverage {
             layout,
             pipeline,
             target,
-        }))),
-    );
+        }))));
     app.run_frame(FrameExecution::UpdateAndRender);
     gpu.poll_wait().unwrap();
     let textures = app.world.resource::<TextureStore>();
@@ -157,6 +155,15 @@ impl AcaciaRenderFeature for Diagnostic {
     fn id(&self) -> &'static str {
         ID
     }
+
+    fn event(&self) -> Option<RenderPassEvent> {
+        Some(RenderPassEvent::Opaques)
+    }
+
+    fn order(&self) -> i32 {
+        -100
+    }
+
     fn name(&self) -> &str {
         "Untimed subsurface coverage"
     }

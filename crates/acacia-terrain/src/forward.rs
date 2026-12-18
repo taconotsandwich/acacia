@@ -9,6 +9,7 @@ use acacia_gpu::api::{
 };
 use acacia_gpu::{GpuBindGroupLayoutId, GpuDevice, api::ShaderArtifactPackage};
 use acacia_material::{CameraUniformBuffer, LightingGroup, LightingInputs, LightingVariant};
+use acacia_render::RenderPassEvent;
 use acacia_render::{AcaciaRenderFeature, PipelineSlot, RenderGraph, RenderingPath, RenderingPaths};
 use acacia_rhi::{
     BlendState, ColorTargetState, ColorWrites, DepthBiasState, DepthStencilState, MultisampleState, PrimitiveState,
@@ -24,6 +25,14 @@ pub(crate) struct AcaciaTerrainForwardFeature;
 impl AcaciaRenderFeature for AcaciaTerrainForwardFeature {
     fn id(&self) -> &'static str {
         "acacia::terrain_forward"
+    }
+
+    fn event(&self) -> Option<RenderPassEvent> {
+        Some(RenderPassEvent::Opaques)
+    }
+
+    fn order(&self) -> i32 {
+        300
     }
 
     fn name(&self) -> &str {

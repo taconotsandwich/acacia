@@ -42,17 +42,15 @@ fn the_visible_scene_view_renders_to_convergence_then_idles() {
                 .resource_mut::<AcaciaRenderer>()
                 .remove_feature("acacia::temporal_anti_aliasing")
         );
-        acacia_render::config::insert_feature_in_canonical_order(
-            view.world_mut()
-                .expect("the rendering World View keeps a world")
-                .resource_mut::<AcaciaRenderer>(),
-            Box::new(AcaciaTemporalAntiAliasingFeature::with_config(
+        view.world_mut()
+            .expect("the rendering World View keeps a world")
+            .resource_mut::<AcaciaRenderer>()
+            .add_feature(Box::new(AcaciaTemporalAntiAliasingFeature::with_config(
                 TemporalAntiAliasingConfig {
                     current_frame_weight: 0.25,
                     ..Default::default()
                 },
-            )),
-        );
+            )));
     });
     for _ in 0..9 {
         assert!(

@@ -49,7 +49,7 @@ settings = { threshold = 1.0, intensity = 0.8, scatter = 0.7, max_iterations = 6
     let bloom = position(&ids, "acacia::bloom");
     let tonemap = position(&ids, "acacia::tonemap");
     let skybox = position(&ids, "acacia::sky");
-    // Inserted directly before tonemap, after skybox -- its canonical home.
+    // Placed at its event and order: after skybox, directly before tonemap.
     assert!(skybox < bloom, "bloom must follow skybox");
     assert!(bloom < tonemap, "bloom must precede tonemap");
     assert_eq!(bloom + 1, tonemap, "bloom must sit immediately before tonemap");

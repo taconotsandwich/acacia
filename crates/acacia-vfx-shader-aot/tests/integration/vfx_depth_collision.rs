@@ -7,7 +7,8 @@ use acacia_loader::AssetServer;
 use acacia_material::{MaterialStore, PbrMaterial};
 use acacia_mesh::primitives::cube_mesh;
 use acacia_particles3d::{GpuParticleSystem3D, ParticleEmitParams3D};
-use acacia_render::{AcaciaRenderer, RenderGraph};
+use acacia_render::config::{AcaciaRenderFeatureConfig, add_configured_feature};
+use acacia_render::{AcaciaRenderer, RenderGraph, RenderPassEvent};
 use acacia_render3d::{Camera3D, MaterialId, MeshFilter, MeshRenderer};
 use acacia_shader_test_support::loaded;
 use acacia_vfx::{CollisionMode, ParticleEffect, ParticleValue, SimulationSpace};
@@ -32,14 +33,21 @@ fn fixture(gpu: &GpuDevice, bounce: f32, dampen: f32) -> (App, Entity) {
             .is_ok(),
         "the fixture bakes the depth-copy shader"
     );
-    let index = app
-        .world
-        .resource::<AcaciaRenderer>()
-        .feature_index("acacia::vfx_billboard")
-        .unwrap();
-    app.world
-        .resource_mut::<AcaciaRenderer>()
-        .insert_feature(index, Box::new(acacia_post::AcaciaDepthCopyFeature));
+    // The depth copy the collisions read, of the finished scene's depth,
+    // just before the billboards draw.
+    let depth_copy = AcaciaRenderFeatureConfig {
+        id: "acacia::depth_copy".into(),
+        enabled: true,
+        settings: acacia_binary::Table::new(),
+        event: Some(RenderPassEvent::AfterComposite),
+        order: Some(250),
+    };
+    add_configured_feature(
+        app.world.resource_mut::<AcaciaRenderer>(),
+        Box::new(acacia_post::AcaciaDepthCopyFeature),
+        &depth_copy,
+    )
+    .expect("the entry names an event");
     acacia_vfx::unstable::set_gpu_particle_readback(&mut app.world, false);
 
     let material = MaterialId(AssetId::new());

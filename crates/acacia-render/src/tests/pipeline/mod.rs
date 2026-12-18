@@ -43,6 +43,48 @@ fn test_feature(
     })
 }
 
+/// A feature named `name` that draws at `event` and `order`.
+struct PlacedFeature {
+    id: &'static str,
+    name: &'static str,
+    event: Option<RenderPassEvent>,
+    order: i32,
+    produces: Vec<PipelineSlot>,
+}
+
+impl AcaciaRenderFeature for PlacedFeature {
+    fn id(&self) -> &'static str {
+        self.id
+    }
+    fn name(&self) -> &str {
+        self.name
+    }
+    fn event(&self) -> Option<RenderPassEvent> {
+        self.event
+    }
+    fn order(&self) -> i32 {
+        self.order
+    }
+    fn produces(&self) -> Vec<PipelineSlot> {
+        self.produces.clone()
+    }
+    fn build(&self, _graph: &mut RenderGraph, _world: &World) {}
+}
+
+fn placed(id: &'static str, event: RenderPassEvent, order: i32) -> Box<dyn AcaciaRenderFeature> {
+    Box::new(PlacedFeature {
+        id,
+        name: id,
+        event: Some(event),
+        order,
+        produces: vec![],
+    })
+}
+
+fn ids(pipeline: &AcaciaRenderer) -> Vec<&'static str> {
+    pipeline.feature_info().iter().map(|feature| feature.id).collect()
+}
+
 #[test]
 fn empty_pipeline_validates() {
     let pipeline = AcaciaRenderer::new();
@@ -182,16 +224,87 @@ fn a_cloned_pipeline_is_edited_apart_from_its_source() {
 }
 
 #[test]
-fn insert_feature_at_position() {
+fn a_feature_lands_between_the_features_of_the_events_around_it() {
     let mut pipeline = AcaciaRenderer::new();
-    pipeline.add_feature(test_feature("a", vec![], vec![]));
-    pipeline.add_feature(test_feature("c", vec![], vec![]));
-    pipeline.insert_feature(1, test_feature("b", vec![], vec![]));
+    pipeline.add_feature(placed("composite", RenderPassEvent::Composite, 0));
+    pipeline.add_feature(placed("opaque", RenderPassEvent::Opaques, 0));
+    pipeline.add_feature(placed("tonemap", RenderPassEvent::PostProcessing, 500));
+
+    pipeline.add_feature(placed("transparent", RenderPassEvent::Transparents, 300));
+    pipeline.add_feature(placed("color_grading", RenderPassEvent::PostProcessing, 300));
+    pipeline.add_feature(placed("first_post", RenderPassEvent::PostProcessing, -100));
+
+    assert_eq!(
+        ids(&pipeline),
+        [
+            "opaque",
+            "transparent",
+            "first_post",
+            "color_grading",
+            "tonemap",
+            "composite"
+        ]
+    );
+}
+
+#[test]
+fn equal_orders_break_by_id_whichever_was_added_first() {
+    for added in [["b", "a"], ["a", "b"]] {
+        let mut pipeline = AcaciaRenderer::new();
+        pipeline.add_feature(placed("tonemap", RenderPassEvent::PostProcessing, 500));
+        for id in added {
+            pipeline.add_feature(placed(id, RenderPassEvent::PostProcessing, 100));
+        }
+        assert_eq!(ids(&pipeline), ["a", "b", "tonemap"], "added {added:?}");
+    }
+}
+
+#[test]
+fn features_at_the_same_place_keep_the_order_they_were_added_in() {
+    let mut pipeline = AcaciaRenderer::new();
+    for name in ["first", "second"] {
+        pipeline.add_feature(Box::new(PlacedFeature {
+            id: "a",
+            name,
+            event: Some(RenderPassEvent::UI),
+            order: 0,
+            produces: vec![],
+        }));
+    }
+
+    let names: Vec<String> = pipeline
+        .feature_info()
+        .into_iter()
+        .map(|feature| feature.name)
+        .collect();
+    assert_eq!(names, ["first", "second"]);
+}
+
+#[test]
+fn a_feature_without_an_event_draws_where_it_was_added() {
+    let mut pipeline = AcaciaRenderer::new();
+    pipeline.add_feature(test_feature("z", vec![], vec![]));
+    pipeline.add_feature(placed("composite", RenderPassEvent::Composite, 0));
+    pipeline.add_feature(test_feature("y", vec![], vec![]));
+    pipeline.add_feature(placed("opaque", RenderPassEvent::Opaques, 0));
+    pipeline.add_feature(placed("after_composite", RenderPassEvent::AfterComposite, 0));
+
+    assert_eq!(ids(&pipeline), ["z", "opaque", "composite", "y", "after_composite"]);
+}
+
+#[test]
+fn the_info_reports_where_each_feature_draws() {
+    let mut pipeline = AcaciaRenderer::new();
+    pipeline.add_feature(placed("tonemap", RenderPassEvent::PostProcessing, 500));
+    pipeline.add_feature(test_feature("custom", vec![], vec![]));
 
     let info = pipeline.feature_info();
-    assert_eq!(info[0].id, "a");
-    assert_eq!(info[1].id, "b");
-    assert_eq!(info[2].id, "c");
+    assert_eq!(
+        info.iter()
+            .map(|feature| (feature.event, feature.order))
+            .collect::<Vec<_>>(),
+        [(Some(RenderPassEvent::PostProcessing), 500), (None, 0)]
+    );
 }
 
 #[test]
@@ -288,38 +401,6 @@ fn feature_id_helpers_do_not_require_full_metadata() {
     assert_eq!(pipeline.feature_index("b"), Some(1));
     assert!(!pipeline.has_feature("missing"));
     assert_eq!(pipeline.feature_index("missing"), None);
-}
-
-#[test]
-fn move_feature_reorders() {
-    let mut pipeline = AcaciaRenderer::new();
-    pipeline.add_feature(test_feature("a", vec![], vec![]));
-    pipeline.add_feature(test_feature("b", vec![], vec![]));
-    pipeline.add_feature(test_feature("c", vec![], vec![]));
-    pipeline.move_feature(0, 2);
-    let info = pipeline.feature_info();
-    assert_eq!(info[0].id, "b");
-    assert_eq!(info[1].id, "c");
-    assert_eq!(info[2].id, "a");
-}
-
-#[test]
-fn move_feature_out_of_bounds_is_noop() {
-    let mut pipeline = AcaciaRenderer::new();
-    pipeline.add_feature(test_feature("a", vec![], vec![]));
-    pipeline.move_feature(0, 5);
-    assert_eq!(pipeline.feature_count(), 1);
-}
-
-#[test]
-fn move_feature_same_position_is_noop() {
-    let mut pipeline = AcaciaRenderer::new();
-    pipeline.add_feature(test_feature("a", vec![], vec![]));
-    pipeline.add_feature(test_feature("b", vec![], vec![]));
-    pipeline.move_feature(1, 1);
-    let info = pipeline.feature_info();
-    assert_eq!(info[0].id, "a");
-    assert_eq!(info[1].id, "b");
 }
 
 #[test]

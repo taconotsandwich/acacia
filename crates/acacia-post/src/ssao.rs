@@ -14,6 +14,7 @@ use std::sync::Arc;
 use acacia_ecs::World;
 use acacia_gpu::api::{BindGroupDescriptor, BindGroupEntry, BindingResource};
 use acacia_gpu::{GpuDevice, StreamedBuffer};
+use acacia_render::RenderPassEvent;
 use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot, RenderingPath};
 use acacia_render::graph::RenderGraph;
 use acacia_rhi::{BufferUsages, TextureViewDescriptor};
@@ -74,6 +75,14 @@ impl AcaciaRenderFeature for AcaciaSsaoFeature {
 
     fn id(&self) -> &'static str {
         "acacia::ssao"
+    }
+
+    fn event(&self) -> Option<RenderPassEvent> {
+        Some(RenderPassEvent::AfterGBuffer)
+    }
+
+    fn order(&self) -> i32 {
+        200
     }
 
     fn name(&self) -> &str {

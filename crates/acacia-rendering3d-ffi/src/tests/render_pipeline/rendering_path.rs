@@ -49,6 +49,12 @@ impl AcaciaRenderFeature for DepthNormalPrepass {
     fn id(&self) -> &'static str {
         "acacia::depth_normal_prepass"
     }
+    fn event(&self) -> Option<RenderPassEvent> {
+        Some(RenderPassEvent::GBuffer)
+    }
+    fn order(&self) -> i32 {
+        400
+    }
     fn name(&self) -> &str {
         "Depth-Normal Prepass"
     }

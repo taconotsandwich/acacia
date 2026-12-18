@@ -1,10 +1,10 @@
 /// The pass the 2D render plugin draws a 3D camera's sprites in.
 const WORLD_SPRITES: &str = "acacia::world_sprites";
 
-/// A 3D pipeline in the order the material and 2D render plugins register
-/// it, the passes a config cannot name between the builtin ones
-/// `BUILTIN_RENDERER` names. The 2D render plugin inserts the world sprites
-/// at their canonical rank, before the exposure meter.
+/// A 3D pipeline in the order the material and 2D render plugins place it,
+/// the passes a config cannot name between the builtin ones
+/// `BUILTIN_RENDERER` names. The world sprites draw at their event, before
+/// the exposure meter.
 const PLUGIN_BASELINE: [&str; 21] = [
     "acacia::skinned_mesh_deform",
     "acacia::shadow",
@@ -81,22 +81,12 @@ enabled = true
 #[test]
 fn apply_config_carries_plugin_features_to_where_the_merge_places_them() {
     let mut baseline = AcaciaRenderer::new();
-    for id in PLUGIN_BASELINE
-        .into_iter()
-        .filter(|&id| id != WORLD_SPRITES)
-    {
+    for id in PLUGIN_BASELINE {
         baseline.add_feature(Box::new(TestFeature {
             id,
             display_name: id,
         }));
     }
-    acacia_render::config::insert_feature_in_canonical_order(
-        &mut baseline,
-        Box::new(TestFeature {
-            id: WORLD_SPRITES,
-            display_name: WORLD_SPRITES,
-        }),
-    );
     let registry = populated_registry();
     let registry = {
         let mut registry = registry;

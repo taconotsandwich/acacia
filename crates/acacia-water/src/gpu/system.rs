@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use acacia_core::Entity;
@@ -10,7 +11,7 @@ use acacia_render::{CurrentViewHistory, RenderResources, RenderTargetSettings};
 use acacia_shader::{ShaderError, ShaderLibrary, ShaderVariantCache};
 use glam::Vec3;
 
-use super::draw::{SurfacePipeline, place_water_feature};
+use super::draw::{SurfacePipeline, add_water_feature};
 use super::motion::WaterMotionState;
 use super::scene::{CopyIds, SceneIds, ScenePipelines};
 use super::surface::{SurfaceBinding, surface_layout};
@@ -28,6 +29,8 @@ pub(crate) struct WaterGpuFields {
     surface_pipelines: Mutex<Vec<SurfacePipeline>>,
     frame: u64,
     fields: HashMap<Entity, PlacedField>,
+    /// Whether the frame draws water, shared with the water pass.
+    drawn: Arc<AtomicBool>,
 }
 
 impl Resource for WaterGpuFields {}
@@ -53,6 +56,7 @@ impl WaterGpuFields {
         if self.device != Some(gpu.id()) {
             *self = Self {
                 device: Some(gpu.id()),
+                drawn: Arc::clone(&self.drawn),
                 ..Self::default()
             };
         }
@@ -265,8 +269,8 @@ fn view_layouts(world: &World, store: &BindGroupStore) -> Option<[BindGroupLayou
     ])
 }
 
-/// Move the world's water on the GPU to the water's clock and keep the
-/// frame drawing it.
+/// Move the world's water on the GPU to the water's clock, and draw it in
+/// the frame while there is water to draw.
 pub(crate) fn update_gpu_water(world: &mut World) {
     let time = world.get_resource::<WaterSurfaces>().map_or(0.0, |water| water.time());
     let mut surfaces = Vec::new();
@@ -297,12 +301,14 @@ pub(crate) fn update_gpu_water(world: &mut World) {
                 .collect()
         })
         .unwrap_or_default();
-    let draws_water = {
+    let drawn = {
         let fields = world.resource_mut::<WaterGpuFields>();
         if let Err(error) = fields.update(&gpu, &library, surfaces, time, &resets) {
             tracing::error!("water cascades failed: {error}");
         }
-        fields.surface_layout.is_some() && fields.scene.is_some() && !fields.fields.is_empty()
+        let draws_water = fields.surface_layout.is_some() && fields.scene.is_some() && !fields.fields.is_empty();
+        fields.drawn.store(draws_water, Ordering::Relaxed);
+        Arc::clone(&fields.drawn)
     };
-    place_water_feature(world, draws_water);
+    add_water_feature(world, &drawn);
 }

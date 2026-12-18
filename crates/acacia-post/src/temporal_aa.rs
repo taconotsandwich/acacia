@@ -26,6 +26,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use acacia_ecs::World;
 use acacia_gpu::{GpuDevice, GpuError, GpuTextureId, api::ShaderArtifactPackage};
+use acacia_render::RenderPassEvent;
 use acacia_render::camera::{CurrentRenderCameraOutput, CurrentRenderView};
 use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot, RenderingPath};
 use acacia_render::motion::MOTION;
@@ -225,6 +226,14 @@ impl AcaciaRenderFeature for AcaciaTemporalAntiAliasingFeature {
 
     fn id(&self) -> &'static str {
         TEMPORAL_ANTI_ALIASING
+    }
+
+    fn event(&self) -> Option<RenderPassEvent> {
+        Some(RenderPassEvent::PostProcessing)
+    }
+
+    fn order(&self) -> i32 {
+        0
     }
 
     fn name(&self) -> &str {

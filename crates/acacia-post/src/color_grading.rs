@@ -6,6 +6,7 @@
 
 use acacia_ecs::World;
 use acacia_gpu::GpuDevice;
+use acacia_render::RenderPassEvent;
 use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot, RenderingPath};
 use acacia_render::filters::{
     ColorMatrixSpec, FilterGpu, FilterGpuCell, FilterKind, FilterUniformSlot, record_color_matrix,
@@ -112,6 +113,14 @@ impl AcaciaRenderFeature for AcaciaColorGradingFeature {
 
     fn id(&self) -> &'static str {
         "acacia::color_grading"
+    }
+
+    fn event(&self) -> Option<RenderPassEvent> {
+        Some(RenderPassEvent::PostProcessing)
+    }
+
+    fn order(&self) -> i32 {
+        300
     }
 
     fn name(&self) -> &str {

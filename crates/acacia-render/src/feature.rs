@@ -92,6 +92,55 @@ impl RenderingPaths {
     }
 }
 
+/// A point in a renderer's frame that render features draw at. A renderer
+/// draws its features event by event, in the order the events are declared
+/// here, and within an event by each feature's order, lowest first, then by
+/// feature id. The built-in features of an event take orders 0, 100, 200 and
+/// on; a feature that draws before them takes a negative order. Saved by
+/// name, so a new event can go between two others without changing a file.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Deserialize)]
+#[cfg_attr(any(feature = "authoring", test), derive(serde::Serialize))]
+#[non_exhaustive]
+pub enum RenderPassEvent {
+    /// Work every view reads before it draws: deformed meshes, culling.
+    BeforeRendering,
+    /// The shadow maps.
+    Shadows,
+    /// What the scene's geometry passes read: probes, light clusters and
+    /// compacted batches.
+    PrePasses,
+    /// The G-buffer and the depth passes drawn with it.
+    GBuffer,
+    /// Screen-space passes that read the G-buffer before it is lit.
+    AfterGBuffer,
+    /// The lighting of the G-buffer.
+    DeferredLights,
+    /// The forward opaque passes.
+    Opaques,
+    /// Passes that read every opaque surface's depth.
+    AfterOpaques,
+    /// The sky.
+    Skybox,
+    /// The transparent passes and the water.
+    Transparents,
+    /// Passes that draw over or read the whole scene in `hdr`.
+    AfterTransparents,
+    /// The post effects, up to and including the tone map.
+    PostProcessing,
+    /// Layers drawn over the tone-mapped image.
+    AfterPostProcessing,
+    /// The UI drawn into `ldr`.
+    UI,
+    /// Passes that resolve `ldr` once the UI drew it.
+    AfterUI,
+    /// The composite of `ldr` into the frame target.
+    Composite,
+    /// Passes that draw into the composited frame.
+    AfterComposite,
+    /// The last passes of the frame, the screen-space overlay among them.
+    AfterRendering,
+}
+
 /// A self-contained unit of rendering work that adds passes to the render graph.
 pub trait AcaciaRenderFeature: Send + Sync + 'static {
     /// Stable ID for serialization (e.g. "acacia::tonemap").
@@ -118,6 +167,19 @@ pub trait AcaciaRenderFeature: Send + Sync + 'static {
     /// Whether this feature participates in scene captures.
     fn in_capture(&self) -> bool {
         true
+    }
+
+    /// The event this feature draws at in a renderer. A feature with none
+    /// draws where it was added, after the features already in the renderer,
+    /// and an authored renderer can only place it by naming an event.
+    fn event(&self) -> Option<RenderPassEvent> {
+        None
+    }
+
+    /// Where this feature draws among the features of its event, lowest
+    /// first.
+    fn order(&self) -> i32 {
+        0
     }
 
     /// Add passes to the render graph.
@@ -197,6 +259,7 @@ pub trait AcaciaRenderFeature: Send + Sync + 'static {
 }
 
 /// Read-only metadata about a feature, for editor UI.
+#[non_exhaustive]
 pub struct AcaciaRenderFeatureInfo {
     pub id: &'static str,
     pub name: String,
@@ -204,4 +267,8 @@ pub struct AcaciaRenderFeatureInfo {
     pub enabled: bool,
     pub requires: Vec<PipelineSlot>,
     pub produces: Vec<PipelineSlot>,
+    /// The event the renderer draws the feature at.
+    pub event: Option<RenderPassEvent>,
+    /// The feature's order within its event.
+    pub order: i32,
 }

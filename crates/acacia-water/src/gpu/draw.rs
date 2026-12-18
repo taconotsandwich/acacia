@@ -2,6 +2,8 @@
 //! through copies of what the scene drew before them.
 
 use std::collections::BTreeSet;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use acacia_core::CompareFunction;
 use acacia_ecs::World;
@@ -11,8 +13,8 @@ use acacia_gpu::api::{
     RenderPass, RenderPipeline, RenderPipelineDescriptor, ShaderModuleDescriptor, VertexState,
 };
 use acacia_material::PipelineTarget;
+use acacia_render::RenderPassEvent;
 use acacia_render::camera::CurrentRenderCameraOutput;
-use acacia_render::config::insert_feature_in_canonical_order;
 use acacia_render::motion::{MOTION, MOTION_FORMAT};
 use acacia_render::{
     AcaciaRenderFeature, AcaciaRenderer as FramePipeline, PipelineSlot, RenderGraph, RenderResources,
@@ -187,16 +189,31 @@ impl SurfacePipeline {
     }
 }
 
-/// Draws the world's water surfaces into the scene colour and depth.
-pub(crate) struct AcaciaWaterFeature;
+/// Draws the world's water surfaces into the scene colour and depth, while
+/// the world has water to draw.
+pub(crate) struct AcaciaWaterFeature {
+    drawn: Arc<AtomicBool>,
+}
 
 impl AcaciaRenderFeature for AcaciaWaterFeature {
     fn id(&self) -> &'static str {
         WATER_FEATURE_ID
     }
 
+    fn event(&self) -> Option<RenderPassEvent> {
+        Some(RenderPassEvent::Transparents)
+    }
+
+    fn order(&self) -> i32 {
+        200
+    }
+
     fn name(&self) -> &str {
         "Water"
+    }
+
+    fn is_active(&self) -> bool {
+        self.drawn.load(Ordering::Relaxed)
     }
 
     fn description(&self) -> &str {
@@ -294,18 +311,19 @@ fn copy_scene(
     }
 }
 
-/// Keep the water pass in a 3D frame pipeline while there is water to draw,
-/// and out of it otherwise.
-pub(crate) fn place_water_feature(world: &mut World, draws_water: bool) {
+/// Add the water pass to a 3D frame pipeline that lacks it. The pass stays
+/// where its event puts it and draws while `drawn` holds.
+pub(crate) fn add_water_feature(world: &mut World, drawn: &Arc<AtomicBool>) {
     let Some(pipeline) = world.get_resource_mut::<FramePipeline>() else {
         return;
     };
-    let wanted = draws_water && OPAQUE_FEATURE_IDS.iter().any(|id| pipeline.has_feature(id));
-    match (wanted, pipeline.has_feature(WATER_FEATURE_ID)) {
-        (true, false) => insert_feature_in_canonical_order(pipeline, Box::new(AcaciaWaterFeature)),
-        (false, true) => {
-            pipeline.remove_feature(WATER_FEATURE_ID);
-        }
-        _ => {}
+    if OPAQUE_FEATURE_IDS.iter().any(|id| pipeline.has_feature(id)) && !pipeline.has_feature(WATER_FEATURE_ID) {
+        pipeline.add_feature(Box::new(AcaciaWaterFeature {
+            drawn: Arc::clone(drawn),
+        }));
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/gpu/draw/mod.rs"]
+mod tests;

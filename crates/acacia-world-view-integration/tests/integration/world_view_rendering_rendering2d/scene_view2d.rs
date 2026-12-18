@@ -37,6 +37,8 @@ fn a_no_post_scene_view_keeps_authored_renderer_flags_in_either_setup_order() {
             id: "acacia::sprites".into(),
             enabled: false,
             settings: acacia_binary::Table::new(),
+            event: None,
+            order: None,
         }],
     };
     for config_first in [false, true] {

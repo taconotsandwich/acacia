@@ -8,7 +8,7 @@ use acacia_ecs::{Resource, World};
 
 use crate::camera_source::CameraSourceKind;
 use crate::driver::KindCameras;
-use crate::feature::{AcaciaRenderFeature, AcaciaRenderFeatureInfo, PipelineSlot, RenderingPath};
+use crate::feature::{AcaciaRenderFeature, AcaciaRenderFeatureInfo, PipelineSlot, RenderPassEvent, RenderingPath};
 use crate::graph::RenderGraph;
 
 /// Vertex buffer layout for a unit quad carrying `Float32x2` position at
@@ -65,16 +65,35 @@ impl std::error::Error for PipelineValidationError {}
 
 /// A feature is shared, not copied, between a pipeline and its clones, so a
 /// camera renderer composed from the plugin baseline keeps the plugin
-/// instances it does not reconfigure.
+/// instances it does not reconfigure. Its event and order are the feature's
+/// own unless an authored renderer set others.
 #[derive(Clone)]
 pub(crate) struct FeatureEntry {
     pub(crate) feature: Arc<dyn AcaciaRenderFeature>,
     enabled: bool,
+    pub(crate) event: Option<RenderPassEvent>,
+    pub(crate) order: i32,
 }
 
 impl FeatureEntry {
+    pub(crate) fn new(feature: Box<dyn AcaciaRenderFeature>, enabled: bool) -> Self {
+        let feature: Arc<dyn AcaciaRenderFeature> = feature.into();
+        Self {
+            event: feature.event(),
+            order: feature.order(),
+            feature,
+            enabled,
+        }
+    }
+
     pub(crate) fn id(&self) -> &'static str {
         self.feature.id()
+    }
+
+    /// Where the entry draws among the entries with an event: by event, then
+    /// order, then id. `None` for an entry with no event.
+    fn key(&self) -> Option<(RenderPassEvent, i32, &'static str)> {
+        self.event.map(|event| (event, self.order, self.id()))
     }
 }
 
@@ -113,17 +132,31 @@ impl AcaciaRenderer {
         }
     }
 
-    /// Append a feature to the end of the list.
+    /// Add a feature where it draws: at its
+    /// [event](AcaciaRenderFeature::event) and
+    /// [order](AcaciaRenderFeature::order) among the features already here.
     pub fn add_feature(&mut self, feature: Box<dyn AcaciaRenderFeature>) {
         self.add_feature_enabled(feature, true);
     }
 
-    /// Append a feature with an explicit enabled state.
+    /// [`AcaciaRenderer::add_feature`] with an explicit enabled state.
     pub fn add_feature_enabled(&mut self, feature: Box<dyn AcaciaRenderFeature>, enabled: bool) {
-        self.features.push(FeatureEntry {
-            feature: feature.into(),
-            enabled,
-        });
+        self.place(FeatureEntry::new(feature, enabled));
+    }
+
+    /// Put `entry` with an event before the first feature that draws after
+    /// it, so the features with an event stay in `(event, order, id)` order,
+    /// and `entry` without one after every feature already here.
+    pub(crate) fn place(&mut self, entry: FeatureEntry) {
+        let index = entry
+            .key()
+            .and_then(|key| {
+                self.features
+                    .iter()
+                    .position(|placed| placed.key().is_some_and(|placed| placed > key))
+            })
+            .unwrap_or(self.features.len());
+        self.features.insert(index, entry);
     }
 
     /// The features, in order, each with its enabled state.
@@ -131,30 +164,15 @@ impl AcaciaRenderer {
         self.features
     }
 
-    /// Insert a feature with its enabled state at a specific position.
-    pub(crate) fn insert_entry(&mut self, index: usize, entry: FeatureEntry) {
-        self.features.insert(index, entry);
-    }
-
-    /// Insert a feature at a specific position.
-    pub fn insert_feature(&mut self, index: usize, feature: Box<dyn AcaciaRenderFeature>) {
-        self.features.insert(
-            index,
-            FeatureEntry {
-                feature: feature.into(),
-                enabled: true,
-            },
-        );
+    /// Remove the feature `id` and return its entry.
+    pub(crate) fn take(&mut self, id: &str) -> Option<FeatureEntry> {
+        let index = self.feature_index(id)?;
+        Some(self.features.remove(index))
     }
 
     /// Remove a feature by its stable ID. Returns true if found and removed.
     pub fn remove_feature(&mut self, id: &str) -> bool {
-        if let Some(pos) = self.features.iter().position(|e| e.feature.id() == id) {
-            self.features.remove(pos);
-            true
-        } else {
-            false
-        }
+        self.take(id).is_some()
     }
 
     /// Toggle a feature on or off at runtime without removing it. A shaped
@@ -236,15 +254,6 @@ impl AcaciaRenderer {
             made.extend(entry.feature.produces());
         }
         false
-    }
-
-    /// Move a feature from one position to another (editor drag-and-drop).
-    pub fn move_feature(&mut self, from: usize, to: usize) {
-        if from >= self.features.len() || to >= self.features.len() || from == to {
-            return;
-        }
-        let entry = self.features.remove(from);
-        self.features.insert(to, entry);
     }
 
     /// Check feature dependencies against the standard imported frame target
@@ -410,6 +419,8 @@ impl AcaciaRenderer {
                 enabled: drawn,
                 requires: entry.feature.requires(),
                 produces: entry.feature.produces(),
+                event: entry.event,
+                order: entry.order,
             })
             .collect()
     }

@@ -9,6 +9,9 @@ impl AcaciaRenderFeature for DefaultTemporal {
     fn name(&self) -> &str {
         "Default temporal resolve"
     }
+    fn event(&self) -> Option<RenderPassEvent> {
+        Some(RenderPassEvent::PostProcessing)
+    }
     fn jitter(&self) -> bool {
         true
     }
@@ -27,13 +30,7 @@ fn screen_aa_enabled(pipeline: &AcaciaRenderer) -> bool {
 fn returns_to_default(screen_enabled: bool) {
     let mut pipeline = AcaciaRenderer::new();
     pipeline.add_feature(Box::new(DefaultTemporal));
-    pipeline.add_feature_enabled(
-        Box::new(TaggedFeature {
-            id: "acacia::anti_aliasing",
-            tag: "screen AA",
-        }),
-        false,
-    );
+    pipeline.add_feature_enabled(tagged("acacia::anti_aliasing", "screen AA"), false);
     let world = World::new();
     assert!(pipeline.jitters(&world));
     let authored = config(
@@ -83,10 +80,7 @@ fn an_authored_fxaa_choice_can_return_to_default_temporal_aa() {
 fn a_pipeline_without_temporal_resolve_keeps_its_screen_aa() {
     // Only the temporal resolve is a default for screen AA to give way to.
     let mut pipeline = AcaciaRenderer::new();
-    pipeline.add_feature(Box::new(TaggedFeature {
-        id: "acacia::anti_aliasing",
-        tag: "screen AA",
-    }));
+    pipeline.add_feature(tagged("acacia::anti_aliasing", "screen AA"));
     let unnamed = config("AcaciaRenderer3DAsset", Vec::new());
     merge_pipeline_config_into(&unnamed, &mut pipeline, |_, _, _| {
         panic!("existing features need no construction");

@@ -8,6 +8,7 @@ use acacia_gpu::api::{
     BindGroupDescriptor, BindGroupEntry, ComputePipelineDescriptor, PipelineCompilationOptions,
     PipelineLayoutDescriptor, ShaderModuleDescriptor,
 };
+use acacia_render::RenderPassEvent;
 use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot};
 use acacia_render::graph::RenderGraph;
 use acacia_rhi::{BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BufferBindingType};
@@ -254,6 +255,14 @@ impl AcaciaGpuCullFeature {
 impl AcaciaRenderFeature for AcaciaGpuCullFeature {
     fn id(&self) -> &'static str {
         "acacia::gpu_cull"
+    }
+
+    fn event(&self) -> Option<RenderPassEvent> {
+        Some(RenderPassEvent::BeforeRendering)
+    }
+
+    fn order(&self) -> i32 {
+        100
     }
 
     fn name(&self) -> &str {

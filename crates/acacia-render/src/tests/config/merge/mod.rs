@@ -1,4 +1,5 @@
 use super::*;
+use crate::RenderPassEvent;
 use acacia_binary::Value;
 use acacia_ecs::World;
 
@@ -8,6 +9,7 @@ use acacia_ecs::World;
 struct TaggedFeature {
     id: &'static str,
     tag: &'static str,
+    place: Option<(RenderPassEvent, i32)>,
 }
 
 impl AcaciaRenderFeature for TaggedFeature {
@@ -17,7 +19,55 @@ impl AcaciaRenderFeature for TaggedFeature {
     fn name(&self) -> &str {
         self.tag
     }
+    fn event(&self) -> Option<RenderPassEvent> {
+        self.place.map(|(event, _)| event)
+    }
+    fn order(&self) -> i32 {
+        self.place.map_or(0, |(_, order)| order)
+    }
     fn build(&self, _graph: &mut crate::RenderGraph, _world: &World) {}
+}
+
+/// Where the built-in feature `id` draws, for the ones these tests stand in
+/// for: the 3D chain's, the 2D-only chain's sprites into `hdr`, and the
+/// screen overlay into `ldr`.
+fn builtin_place(id: &str) -> Option<(RenderPassEvent, i32)> {
+    Some(match id {
+        "acacia::shadow" => (RenderPassEvent::Shadows, 0),
+        "acacia::gbuffer" => (RenderPassEvent::GBuffer, 0),
+        "acacia::ssr" => (RenderPassEvent::AfterGBuffer, 400),
+        "acacia::opaque" => (RenderPassEvent::Opaques, 0),
+        "acacia::sky" => (RenderPassEvent::Skybox, 0),
+        "acacia::transparent" => (RenderPassEvent::Transparents, 300),
+        "acacia::sprites" => (RenderPassEvent::AfterTransparents, 100),
+        "acacia::temporal_anti_aliasing" => (RenderPassEvent::PostProcessing, 0),
+        "acacia::bloom" => (RenderPassEvent::PostProcessing, 200),
+        "acacia::tonemap" => (RenderPassEvent::PostProcessing, 500),
+        "acacia::ui_world_space" => (RenderPassEvent::UI, 0),
+        "acacia::ui_screen_camera" => (RenderPassEvent::UI, 100),
+        "acacia::ui_overlay" => (RenderPassEvent::UI, 200),
+        "acacia::anti_aliasing" => (RenderPassEvent::AfterUI, 0),
+        "acacia::composite" => (RenderPassEvent::Composite, 0),
+        _ => return None,
+    })
+}
+
+/// A stand-in for the feature `id`, at the built-in's place if it is one.
+fn tagged(id: &'static str, tag: &'static str) -> Box<TaggedFeature> {
+    Box::new(TaggedFeature {
+        id,
+        tag,
+        place: builtin_place(id),
+    })
+}
+
+/// The screen overlay drawn into the graph output, over the composite.
+fn frame_overlay(tag: &'static str) -> Box<TaggedFeature> {
+    Box::new(TaggedFeature {
+        id: "acacia::ui_overlay",
+        tag,
+        place: Some((RenderPassEvent::AfterRendering, 200)),
+    })
 }
 
 fn config(asset_type: &str, features: Vec<(&str, bool, Table)>) -> AcaciaRendererConfig {
@@ -31,20 +81,32 @@ fn config(asset_type: &str, features: Vec<(&str, bool, Table)>) -> AcaciaRendere
                 id: id.to_string(),
                 enabled,
                 settings,
+                event: None,
+                order: None,
             })
             .collect(),
     }
 }
 
-#[test]
-fn keep_repositions_present_feature_after_composite_without_constructing() {
-    // 2D context: an authored ui_overlay with empty settings is kept, not
-    // rebuilt, and repositioned to its canonical home after composite --
-    // exactly where a Replace would land it. build_feature must never run.
+fn pipeline_of(ids: &[&'static str]) -> AcaciaRenderer {
     let mut pipeline = AcaciaRenderer::new();
-    for id in ["acacia::sprites", "acacia::ui_overlay", "acacia::composite"] {
-        pipeline.add_feature(Box::new(TaggedFeature { id, tag: "baseline" }));
+    for &id in ids {
+        pipeline.add_feature(tagged(id, "baseline"));
     }
+    pipeline
+}
+
+fn ids_of(pipeline: &AcaciaRenderer) -> Vec<&'static str> {
+    pipeline.feature_info().iter().map(|f| f.id).collect()
+}
+
+#[test]
+fn keep_leaves_a_present_feature_where_it_draws_without_constructing() {
+    // 2D context: an authored ui_overlay with empty settings is kept, not
+    // rebuilt, and stays after composite, where its event puts it.
+    // build_feature must never run.
+    let mut pipeline = pipeline_of(&["acacia::sprites", "acacia::composite"]);
+    pipeline.add_feature(frame_overlay("baseline"));
 
     let config = config(
         "AcaciaRenderer2DAsset",
@@ -71,21 +133,14 @@ fn non_empty_settings_reconstruct_present_feature() {
     // A present feature authored with a non-empty settings table keeps
     // today's behavior: reconstructed via build_feature, replacing the
     // baseline instance in place.
-    let mut pipeline = AcaciaRenderer::new();
-    pipeline.add_feature(Box::new(TaggedFeature {
-        id: "acacia::tonemap",
-        tag: "baseline",
-    }));
+    let mut pipeline = pipeline_of(&["acacia::tonemap"]);
 
     let mut settings = Table::new();
     settings.insert("contrast".to_string(), Value::Integer(1));
     let config = config("AcaciaRenderer3DAsset", vec![("acacia::tonemap", true, settings)]);
 
     merge_pipeline_config_into(&config, &mut pipeline, |_id, _settings, _context| {
-        Ok(Box::new(TaggedFeature {
-            id: "acacia::tonemap",
-            tag: "rebuilt",
-        }))
+        Ok(tagged("acacia::tonemap", "rebuilt"))
     })
     .expect("non-empty settings merge");
 
@@ -105,10 +160,7 @@ fn empty_settings_keep_merges_without_a_registered_constructor() {
     // A plugin-only present feature with empty authored settings must merge
     // even when build_feature would reject it: the Keep path never
     // constructs, which is intentionally more permissive than reconstruct.
-    let mut pipeline = AcaciaRenderer::new();
-    for id in ["acacia::sprites", "acacia::ui_overlay"] {
-        pipeline.add_feature(Box::new(TaggedFeature { id, tag: "baseline" }));
-    }
+    let mut pipeline = pipeline_of(&["acacia::sprites", "acacia::ui_overlay"]);
 
     let config = config(
         "AcaciaRenderer2DAsset",
@@ -128,118 +180,18 @@ fn empty_settings_keep_merges_without_a_registered_constructor() {
 }
 
 #[test]
-fn canonical_insert_index_skips_unknown_anchors() {
-    // bloom (rank 130) inserts before tonemap (150), after an unknown
-    // plugin-only id that must not pull the insertion earlier.
-    let existing = ["acacia::opaque", "acacia::lit_gpu_cull", "acacia::tonemap"];
-    let rank = canonical_feature_rank("acacia::bloom").unwrap();
-    assert_eq!(canonical_insert_index(&existing, rank), 2);
-}
-
-#[test]
-fn canonical_2d_context_prefers_2d_ranks() {
-    // In the 2D context composite (150) sorts before ui_overlay (160),
-    // the inverse of the 3D ordering.
-    let existing = ["acacia::sprites", "acacia::ui_overlay"];
-    let composite_rank = canonical_feature_rank_in_context("acacia::composite", CameraSourceKind::Camera2D).unwrap();
-    assert_eq!(
-        canonical_insert_index_in_context(&existing, composite_rank, CameraSourceKind::Camera2D,),
-        1
-    );
-}
-
-/// Every id the 3D renderer table ranks, in the order it ranks them. The 2D
-/// table numbers its ids apart, so [`CANONICAL_2D_IDS`] covers those. Sprites and
-/// `acacia::light2d` are in both: a `Camera2D` layer also draws on a 3D chain.
-const CANONICAL_3D_IDS: [&str; 36] = [
-    "acacia::shadow",
-    "acacia::terrain_shadow",
-    "acacia::reflection_probes",
-    "acacia::light_clusters",
-    "acacia::gbuffer",
-    "acacia::terrain_gbuffer",
-    "acacia::depth_copy",
-    "acacia::decal",
-    "acacia::ssao",
-    "acacia::contact_shadow",
-    "acacia::ssr",
-    "acacia::deferred_lighting",
-    "acacia::subsurface",
-    "acacia::opaque",
-    "acacia::terrain_forward",
-    "acacia::object_motion",
-    "acacia::volumetric",
-    "acacia::sky",
-    "acacia::water",
-    "acacia::transparent",
-    "acacia::depth_of_field",
-    "acacia::world_sprites",
-    "acacia::ssr_scene_history",
-    "acacia::exposure",
-    "acacia::temporal_anti_aliasing",
-    "acacia::motion_blur",
-    "acacia::bloom",
-    "acacia::color_grading",
-    "acacia::tonemap",
-    "acacia::sprites",
-    "acacia::light2d",
-    "acacia::ui_world_space",
-    "acacia::ui_screen_camera",
-    "acacia::ui_overlay",
-    "acacia::anti_aliasing",
-    "acacia::composite",
-];
-
-fn rank_3d(id: &str) -> u32 {
-    canonical_feature_rank(id).unwrap_or_else(|| panic!("{id} must have a 3D rank"))
-}
-
-#[test]
-fn canonical_3d_ranks_are_distinct_and_ordered() {
-    let ranks: Vec<u32> = CANONICAL_3D_IDS.iter().copied().map(rank_3d).collect();
-    let mut distinct = ranks.clone();
-    distinct.sort_unstable();
-    distinct.dedup();
-    assert_eq!(distinct.len(), ranks.len(), "3D ranks must not tie: {ranks:?}");
-
-    let mut sorted = ranks.clone();
-    sorted.sort_unstable();
-    assert_eq!(sorted, ranks, "3D ranks must ascend with the 3D chain order");
-    // No authored config can name the SSR history, so the validator never sees
-    // this pair and only the rank keeps subsurface light in the retained colour.
-    assert!(rank_3d("acacia::subsurface") < rank_3d("acacia::ssr_scene_history"));
-    // The UI passes write "ldr" and anti_aliasing snapshots it into
-    // "anti_aliased_ldr", which composite then prefers.
-    for ui in [
-        "acacia::ui_world_space",
-        "acacia::ui_screen_camera",
-        "acacia::ui_overlay",
-    ] {
-        assert!(
-            rank_3d(ui) < rank_3d("acacia::anti_aliasing"),
-            "{ui} must precede anti_aliasing so its ldr write survives"
-        );
-    }
-    assert!(rank_3d("acacia::anti_aliasing") < rank_3d("acacia::composite"));
-}
-
-#[test]
 fn renderer_3d_insert_places_anti_aliasing_after_the_ui_passes() {
-    // The regression: anti_aliasing ranked before the UI passes, so an absent
-    // authored anti_aliasing was inserted between tonemap and the HUD. It then
-    // snapshotted the pre-UI "ldr" into "anti_aliased_ldr", composite bound to
-    // that snapshot, and every UI pass's "ldr" write was silently dropped.
-    let mut pipeline = AcaciaRenderer::new();
-    for id in [
+    // The regression: anti_aliasing drawn before the UI passes snapshots the
+    // pre-UI "ldr" into "anti_aliased_ldr", composite binds to that snapshot,
+    // and every UI pass's "ldr" write is silently dropped.
+    let mut pipeline = pipeline_of(&[
         "acacia::opaque",
         "acacia::tonemap",
         "acacia::ui_world_space",
         "acacia::ui_screen_camera",
         "acacia::ui_overlay",
         "acacia::composite",
-    ] {
-        pipeline.add_feature(Box::new(TaggedFeature { id, tag: "baseline" }));
-    }
+    ]);
 
     let config = config(
         "AcaciaRenderer3DAsset",
@@ -247,10 +199,7 @@ fn renderer_3d_insert_places_anti_aliasing_after_the_ui_passes() {
     );
 
     merge_pipeline_config_into(&config, &mut pipeline, |_id, _settings, _context| {
-        Ok(Box::new(TaggedFeature {
-            id: "acacia::anti_aliasing",
-            tag: "rebuilt",
-        }))
+        Ok(tagged("acacia::anti_aliasing", "rebuilt"))
     })
     .expect("absent anti_aliasing merges into a 3D baseline");
 
@@ -269,52 +218,12 @@ fn renderer_3d_insert_places_anti_aliasing_after_the_ui_passes() {
     );
 }
 
-/// Every id a 2D chain can host, in the order the 2D table ranks them.
-const CANONICAL_2D_IDS: [&str; 10] = [
-    "acacia::sprites",
-    "acacia::bloom",
-    "acacia::color_grading",
-    "acacia::tonemap",
-    "acacia::light2d",
-    "acacia::ui_world_space",
-    "acacia::ui_screen_camera",
-    "acacia::anti_aliasing",
-    "acacia::composite",
-    "acacia::ui_overlay",
-];
-
-fn rank_2d(id: &str) -> u32 {
-    canonical_feature_rank_in_context(id, CameraSourceKind::Camera2D)
-        .unwrap_or_else(|| panic!("{id} must have a 2D rank"))
-}
-
-#[test]
-fn canonical_2d_ranks_are_distinct_and_ordered() {
-    // A rank the 2D table lacks falls back to the 3D table, whose numbers live
-    // in a different space: tonemap would land on composite's rank (a tie the
-    // insert path resolves by appending after it) and anti_aliasing past it.
-    let ranks: Vec<u32> = CANONICAL_2D_IDS.iter().copied().map(rank_2d).collect();
-    let mut distinct = ranks.clone();
-    distinct.sort_unstable();
-    distinct.dedup();
-    assert_eq!(distinct.len(), ranks.len(), "2D ranks must not tie: {ranks:?}");
-
-    let mut sorted = ranks.clone();
-    sorted.sort_unstable();
-    assert_eq!(sorted, ranks, "2D ranks must ascend with the 2D chain order");
-    assert!(rank_2d("acacia::tonemap") < rank_2d("acacia::composite"));
-    assert!(rank_2d("acacia::anti_aliasing") < rank_2d("acacia::composite"));
-}
-
 #[test]
 fn two_d_insert_places_anti_aliasing_before_composite() {
     // The regression: anti_aliasing writes "anti_aliased_ldr" for composite to
     // read, so an insert after composite orphans that write and the frame graph
     // refuses to execute.
-    let mut pipeline = AcaciaRenderer::new();
-    for id in ["acacia::sprites", "acacia::tonemap", "acacia::composite"] {
-        pipeline.add_feature(Box::new(TaggedFeature { id, tag: "baseline" }));
-    }
+    let mut pipeline = pipeline_of(&["acacia::sprites", "acacia::tonemap", "acacia::composite"]);
 
     let config = config(
         "AcaciaRenderer2DAsset",
@@ -322,10 +231,7 @@ fn two_d_insert_places_anti_aliasing_before_composite() {
     );
 
     merge_pipeline_config_into(&config, &mut pipeline, |_id, _settings, _context| {
-        Ok(Box::new(TaggedFeature {
-            id: "acacia::anti_aliasing",
-            tag: "rebuilt",
-        }))
+        Ok(tagged("acacia::anti_aliasing", "rebuilt"))
     })
     .expect("absent anti_aliasing merges");
 
@@ -345,15 +251,8 @@ fn two_d_insert_places_anti_aliasing_before_composite() {
 fn two_d_baseline_merges_the_full_authored_post_chain() {
     // The shape a 2D-only player boots with: the shared post chain installed
     // before the 2D package plugins, then the swapchain overlay after composite.
-    let mut pipeline = AcaciaRenderer::new();
-    for id in [
-        "acacia::sprites",
-        "acacia::tonemap",
-        "acacia::composite",
-        "acacia::ui_overlay",
-    ] {
-        pipeline.add_feature(Box::new(TaggedFeature { id, tag: "baseline" }));
-    }
+    let mut pipeline = pipeline_of(&["acacia::sprites", "acacia::tonemap", "acacia::composite"]);
+    pipeline.add_feature(frame_overlay("baseline"));
 
     let config = config(
         "AcaciaRenderer2DAsset",
@@ -372,7 +271,7 @@ fn two_d_baseline_merges_the_full_authored_post_chain() {
             "acacia::anti_aliasing" => "acacia::anti_aliasing",
             other => return Err(format!("unexpected construction of \"{other}\"").into()),
         };
-        Ok(Box::new(TaggedFeature { id, tag: "rebuilt" }))
+        Ok(tagged(id, "rebuilt"))
     })
     .expect("full authored 2D post chain merges");
 
@@ -391,33 +290,45 @@ fn two_d_baseline_merges_the_full_authored_post_chain() {
 }
 
 #[test]
-fn carried_features_land_at_their_ranks_with_their_enabled_state() {
+fn carried_features_land_at_their_places_with_their_enabled_state() {
     let mut previous = AcaciaRenderer::new();
-    for (id, enabled) in [
-        ("plugin::first", true),
-        ("acacia::shadow", true),
-        ("plugin::cull", false),
-        ("acacia::opaque", true),
-        ("acacia::ssr", true),
-        ("acacia::composite", true),
-        ("plugin::last", true),
-    ] {
-        let feature = Box::new(TaggedFeature { id, tag: "previous" });
-        previous.add_feature_enabled(feature, enabled);
+    let plugin = |id, place| {
+        Box::new(TaggedFeature {
+            id,
+            tag: "previous",
+            place,
+        })
+    };
+    previous.add_feature_enabled(
+        plugin("plugin::cull", Some((RenderPassEvent::BeforeRendering, 100))),
+        false,
+    );
+    previous.add_feature(plugin(
+        "plugin::history",
+        Some((RenderPassEvent::AfterTransparents, 200)),
+    ));
+    previous.add_feature(plugin("plugin::unplaced", None));
+    // Placed by its authored entry: it carries that place, not its own.
+    let moved = crate::AcaciaRenderFeatureConfig {
+        id: "plugin::moved".into(),
+        enabled: true,
+        settings: Table::new(),
+        event: Some(RenderPassEvent::Shadows),
+        order: Some(50),
+    };
+    add_configured_feature(&mut previous, plugin("plugin::moved", None), &moved).expect("the entry names an event");
+    for id in ["acacia::shadow", "acacia::opaque", "acacia::ssr", "acacia::composite"] {
+        previous.add_feature(tagged(id, "previous"));
     }
-    let mut pipeline = AcaciaRenderer::new();
-    for id in [
+    let mut pipeline = pipeline_of(&[
         "acacia::shadow",
         "acacia::opaque",
         "acacia::transparent",
         "acacia::tonemap",
         "acacia::composite",
-    ] {
-        pipeline.add_feature(Box::new(TaggedFeature { id, tag: "built" }));
-    }
+    ]);
 
-    // `acacia::ssr` is carried though the canonical table ranks it, so it
-    // takes its own rank rather than that of the feature before it.
+    // `acacia::ssr` is a built-in, carried at its own place like the rest.
     carry_over_features(&mut pipeline, previous, |id| {
         id.starts_with("plugin::") || id == "acacia::ssr"
     });
@@ -426,15 +337,16 @@ fn carried_features_land_at_their_ranks_with_their_enabled_state() {
     assert_eq!(
         info.iter().map(|f| (f.id, f.enabled)).collect::<Vec<_>>(),
         [
-            ("plugin::first", true),
-            ("acacia::shadow", true),
             ("plugin::cull", false),
+            ("acacia::shadow", true),
+            ("plugin::moved", true),
             ("acacia::ssr", true),
             ("acacia::opaque", true),
             ("acacia::transparent", true),
+            ("plugin::history", true),
             ("acacia::tonemap", true),
             ("acacia::composite", true),
-            ("plugin::last", true),
+            ("plugin::unplaced", true),
         ]
     );
 }

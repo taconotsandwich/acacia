@@ -218,16 +218,16 @@ enabled = true
 
         assert_eq!(status, StatusCode::Ok);
         assert_eq!(acacia_render_pipeline_get_feature_count(), 6);
-        // Carried-over plugin features land after the builtin feature they
-        // followed, with their enabled state.
+        // Carried-over plugin features land at their events, with their
+        // enabled state.
         assert_eq!(feature_id(0), "acacia::terrain_gbuffer");
         assert_eq!(feature_id(1), "acacia::opaque");
         assert_eq!(feature_id(2), "acacia::sky");
-        assert_eq!(feature_id(3), "acacia::terrain_debug_lod");
-        assert_eq!(feature_id(4), "acacia::tonemap");
-        assert_eq!(feature_id(5), "acacia::composite");
+        assert_eq!(feature_id(3), "acacia::tonemap");
+        assert_eq!(feature_id(4), "acacia::composite");
+        assert_eq!(feature_id(5), "acacia::terrain_debug_lod");
         assert_eq!(acacia_render_pipeline_get_feature_enabled(0), 1);
-        assert_eq!(acacia_render_pipeline_get_feature_enabled(3), 0);
+        assert_eq!(acacia_render_pipeline_get_feature_enabled(5), 0);
     })
     .expect("no world is bound");
 }

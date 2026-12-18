@@ -2,6 +2,7 @@ use std::sync::Arc;
 
 use acacia_ecs::{Resource, World};
 use acacia_gpu::GpuDevice;
+use acacia_render::RenderPassEvent;
 use acacia_render::RenderTargetSettings;
 use acacia_render::camera::CurrentRenderCameraOutput;
 use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot};
@@ -88,6 +89,14 @@ impl AcaciaSkyFeature {
 impl AcaciaRenderFeature for AcaciaSkyFeature {
     fn id(&self) -> &'static str {
         "acacia::sky"
+    }
+
+    fn event(&self) -> Option<RenderPassEvent> {
+        Some(RenderPassEvent::Skybox)
+    }
+
+    fn order(&self) -> i32 {
+        0
     }
 
     fn name(&self) -> &str {

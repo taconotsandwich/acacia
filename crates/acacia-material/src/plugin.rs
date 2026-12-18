@@ -125,12 +125,12 @@ impl Plugin for UnlitPlugin {
         pipeline.add_feature(Box::new(AcaciaGBufferPhase2Feature::default()));
         // The forward paths' stand-in for the G-buffer the screen-space
         // features read, drawn only while one draws. It precedes the depth
-        // copy and SSAO, which the advanced plugin inserts before deferred
-        // lighting.
+        // copy and SSAO, which the advanced plugin adds after the G-buffer,
+        // before deferred lighting.
         pipeline.add_feature(Box::new(AcaciaDepthNormalPrepassFeature));
         pipeline.add_feature(Box::new(AcaciaDeferredLightingFeature));
         pipeline.add_feature(Box::new(AcaciaOpaqueFeature));
-        // Forward-extended opaque PBR pass. Registered after deferred lighting
+        // Forward-extended opaque PBR pass. Drawn after deferred lighting
         // and the opaque forward pass so its lobe shading composites over the
         // deferred `hdr` result, and before the skybox / transparent passes so
         // its depth-written geometry occludes them. On the deferred path only
@@ -169,15 +169,7 @@ impl Plugin for UnlitPlugin {
         pipeline.add_feature(Box::new(AcaciaTonemapFeature::new()));
         pipeline.add_feature(Box::new(AcaciaCompositeFeature));
         pipeline.add_feature(Box::new(AcaciaImmediateOverlayFeature));
-        let history_index = ["acacia::exposure", "acacia::immediate_depth"]
-            .into_iter()
-            .filter_map(|id| pipeline.feature_index(id))
-            .min()
-            .expect("LitPlugin registers a scene/post boundary");
-        pipeline.insert_feature(
-            history_index,
-            Box::new(acacia_post::ssr::history::AcaciaSsrSceneHistoryFeature),
-        );
+        pipeline.add_feature(Box::new(acacia_post::ssr::history::AcaciaSsrSceneHistoryFeature));
 
         app.schedule.add_exclusive_system_to_set(
             Phase::PreRender,

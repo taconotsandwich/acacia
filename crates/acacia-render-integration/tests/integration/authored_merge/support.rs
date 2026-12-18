@@ -6,11 +6,12 @@ use acacia_binary::{Table, Value};
 use acacia_ecs::World;
 use acacia_render::CameraSourceKind;
 use acacia_render::config::RenderFeatureConstructorRegistry;
-use acacia_render::{AcaciaRenderFeature, AcaciaRenderer, AcaciaRendererConfig, RenderGraph};
+use acacia_render::{AcaciaRenderFeature, AcaciaRenderer, AcaciaRendererConfig, RenderGraph, RenderPassEvent};
 
 /// A plugin-registered feature the authored catalog does not know. It must
 /// survive an additive merge untouched, standing in for the terrain/tilemap
-/// features real plugins add directly.
+/// features real plugins add directly. It draws just before the forward
+/// opaque pass.
 struct PluginFeature {
     id: &'static str,
     name: &'static str,
@@ -22,6 +23,12 @@ impl AcaciaRenderFeature for PluginFeature {
     }
     fn name(&self) -> &str {
         self.name
+    }
+    fn event(&self) -> Option<RenderPassEvent> {
+        Some(RenderPassEvent::Opaques)
+    }
+    fn order(&self) -> i32 {
+        -100
     }
     fn build(&self, _graph: &mut RenderGraph, _world: &World) {}
 }

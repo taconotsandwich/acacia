@@ -63,9 +63,10 @@ Package: `acacia-water`. Zone: runtime.
    force through the physics force buffer.
 3. With `runtime-render`, `update_gpu_water` (`PreRender`, set
    `WaterGpu`, after `CollectDrawLists`) advances the GPU cascades to the
-   same clock and inserts `AcaciaWaterFeature` into a 3D frame pipeline that
-   has an opaque feature while there is water to draw, removing it
-   otherwise.
+   same clock and adds `AcaciaWaterFeature` once to a 3D frame pipeline
+   that has an opaque or G-buffer feature. It draws at `Transparents`,
+   order 200, and is active only while there is water to draw, so the
+   pipeline's feature list does not change from frame to frame.
 4. The water pass copies the scene's colour and depth, then draws the
    surfaces into both, with underwater fog for a view below a surface.
 
@@ -118,6 +119,8 @@ Package: `acacia-water`. Zone: runtime.
   descriptors, plugin and water motion vectors.
 - `src/tests/gpu_cascades.rs`: the GPU's physical cascades match the
   CPU field.
+- `src/tests/gpu/draw/` (`runtime-render`): the water pass stays in the
+  pipeline and draws only while there is water.
 - Steps: `breadth.acacia-water`, `gpu.water-cascades`. The drawn
   surface runs in `acacia-rendering3d-shader-aot` with its
   `acacia-water` feature (`gpu.motion-vectors`, `gpu.render3d-lights`).

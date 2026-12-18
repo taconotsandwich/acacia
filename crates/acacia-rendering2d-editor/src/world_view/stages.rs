@@ -13,7 +13,7 @@ use acacia_render2d::{AcaciaSpritesFeature, AcaciaWorldSpritesFeature};
 /// chain, until the opened project places it.
 fn add_pipeline_features(app: &mut App) {
     if let Some(pipeline) = app.world.get_resource_mut::<AcaciaRenderer>() {
-        acacia_render::config::insert_feature_in_canonical_order(pipeline, Box::new(AcaciaWorldSpritesFeature));
+        pipeline.add_feature(Box::new(AcaciaWorldSpritesFeature));
         pipeline.add_feature(Box::new(AcaciaSpritesFeature::camera_2d_layer("ldr")));
     }
 }

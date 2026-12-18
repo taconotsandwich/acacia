@@ -5,7 +5,7 @@
 //! pipeline can opt out by bundling only `SpritePlugin`.
 
 use acacia_app::{App, Plugin};
-use acacia_render::config::{RenderFeatureConstructorRegistry, insert_feature_in_canonical_order};
+use acacia_render::config::RenderFeatureConstructorRegistry;
 use acacia_render::{
     AcaciaRenderer, CameraRenderers, CameraSourceKind, FRAME_TARGET_GRAPH_OUTPUT, RenderOutputPreparers,
 };
@@ -126,7 +126,7 @@ fn insert_sprites_features(pipeline: &mut AcaciaRenderer, light2d_active: bool) 
     // meshes, and a `Camera2D`'s layer draws over the tone-mapped image.
     let has_3d = pipeline.has_feature("acacia::opaque") || pipeline.has_feature("acacia::gbuffer");
     if has_3d {
-        insert_feature_in_canonical_order(pipeline, Box::new(AcaciaWorldSpritesFeature));
+        pipeline.add_feature(Box::new(AcaciaWorldSpritesFeature));
     }
     let layer = |target: &'static str| {
         Box::new(if has_3d {
@@ -140,26 +140,16 @@ fn insert_sprites_features(pipeline: &mut AcaciaRenderer, light2d_active: bool) 
     } else {
         None
     };
-    if let (Some(target), Some(light2d_index)) = (lit_target, pipeline.feature_index("acacia::light2d")) {
-        pipeline.insert_feature(light2d_index, layer(target));
-        return;
-    }
-    // A pure-2D pipeline hosting the shared post chain has no other producer of
-    // the `hdr` slot tonemap consumes, so the painter pass fills it.
-    if lit_target.is_none()
-        && !has_3d
-        && let Some(tonemap_index) = pipeline.feature_index("acacia::tonemap")
-    {
-        pipeline.insert_feature(tonemap_index, layer("hdr"));
-        return;
-    }
-    if let Some(composite_index) = pipeline.feature_index("acacia::composite") {
-        let target = lit_target.unwrap_or("ldr");
-        pipeline.insert_feature(composite_index, layer(target));
-    } else {
-        let target = lit_target.unwrap_or(FRAME_TARGET_GRAPH_OUTPUT);
-        pipeline.add_feature(layer(target));
-    }
+    let target = match lit_target {
+        Some(target) if pipeline.has_feature("acacia::light2d") => target,
+        // A pure-2D pipeline hosting the shared post chain has no other
+        // producer of the `hdr` slot tonemap consumes, so the painter pass
+        // fills it.
+        None if !has_3d && pipeline.has_feature("acacia::tonemap") => "hdr",
+        _ if pipeline.has_feature("acacia::composite") => lit_target.unwrap_or("ldr"),
+        _ => lit_target.unwrap_or(FRAME_TARGET_GRAPH_OUTPUT),
+    };
+    pipeline.add_feature(layer(target));
 }
 
 #[cfg(test)]

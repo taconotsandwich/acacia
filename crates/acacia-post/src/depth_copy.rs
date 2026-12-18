@@ -7,6 +7,7 @@ use acacia_gpu::api::{
     PipelineCompilationOptions, PipelineLayoutDescriptor, ShaderArtifactPackage, ShaderModuleDescriptor,
 };
 use acacia_gpu::{GpuDevice, GpuError};
+use acacia_render::RenderPassEvent;
 use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot};
 use acacia_render::graph::RenderGraph;
 use acacia_rhi::{
@@ -74,6 +75,14 @@ pub struct AcaciaDepthCopyFeature;
 impl AcaciaRenderFeature for AcaciaDepthCopyFeature {
     fn id(&self) -> &'static str {
         "acacia::depth_copy"
+    }
+
+    fn event(&self) -> Option<RenderPassEvent> {
+        Some(RenderPassEvent::AfterGBuffer)
+    }
+
+    fn order(&self) -> i32 {
+        0
     }
 
     fn name(&self) -> &str {
