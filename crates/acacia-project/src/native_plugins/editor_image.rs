@@ -145,7 +145,7 @@ pub fn build(
             "}\n",
         ),
     )?;
-    std::fs::copy(engine.join("Cargo.lock"), source.join("Cargo.lock"))?;
+    seed_cargo_lock(&engine, &source)?;
     let mut metadata = command(&source, &engine)?;
     metadata.args(["metadata", "--format-version", "1"]);
     let output = run(&mut metadata, should_cancel)?;
@@ -368,9 +368,20 @@ fn reject_game_dependencies(
     Ok(())
 }
 
+/// Seeds the generated crate's lockfile with the engine source's, written as
+/// a fresh file Cargo may update even when the engine source is read-only, as
+/// in an installed engine.
+fn seed_cargo_lock(engine: &Path, source: &Path) -> Result<(), io::Error> {
+    std::fs::write(source.join("Cargo.lock"), std::fs::read(engine.join("Cargo.lock"))?)
+}
+
 #[cfg(test)]
 #[path = "../tests/native_plugins/editor_image/toolchain.rs"]
 mod toolchain_tests;
+
+#[cfg(all(test, unix))]
+#[path = "../tests/native_plugins/editor_image/lockfile.rs"]
+mod lockfile_tests;
 
 #[cfg(all(test, unix))]
 #[path = "../tests/native_plugins/editor_image/shared_build.rs"]
