@@ -250,4 +250,28 @@ path = "Keyboard/Space"
             packed.nodes.iter().map(|node| &node.components).collect::<Vec<_>>()
         );
     }
+
+    #[test]
+    fn a_server_running_only_tilemap_strips_the_camera_and_keeps_the_transform() {
+        let node = FixtureAsset::new("worlds/main.acacia", NODE_ASSET_TYPE, "node")
+            .with_payload(importer_output(&authored_camera_node(2.5)));
+        let node_id = node.id;
+        let assets = vec![node];
+        let packages = "[\"acacia-rendering2d\", \"acacia-tilemap\"]";
+
+        let dir = tempfile::tempdir().unwrap();
+        let (ctx, result) = build_project(dir.path(), RuntimeRole::Server, packages, &assets);
+        result.unwrap();
+        assert!(ctx.runtime_includes("acacia-tilemap"));
+        assert!(!ctx.runtime_includes("acacia-rendering2d"));
+
+        let group = ctx.paths.product_dir().join("data/groups/core.group");
+        let (_, payload) = read_group_asset(&group, node_id);
+        let packed = acacia_node::binary::read::read_binary(&payload).unwrap();
+        assert!(packed.nodes.iter().all(|node| node.transform_2d.is_some()));
+        assert!(
+            packed.nodes.iter().all(|node| node.components.is_empty()),
+            "Camera2D belongs to rendering2d, which the server does not run"
+        );
+    }
 }

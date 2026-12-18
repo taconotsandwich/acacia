@@ -31,8 +31,33 @@ pub struct AuthoringComponents {
     owners: HashMap<DescriptorId, &'static [&'static str]>,
 }
 
-const PACKAGES_2D: &[&str] = &["acacia-rendering2d", "acacia-physics2d", "acacia-navigation2d"];
-const PACKAGES_3D: &[&str] = &["acacia-rendering3d", "acacia-physics3d", "acacia-navigation3d"];
+/// Every package whose runtime turns on `dimension-2d`: a role running any of
+/// them has the 2D core components (transforms, zones).
+const PACKAGES_2D: &[&str] = &[
+    "acacia-rendering2d",
+    "acacia-physics2d",
+    "acacia-navigation2d",
+    "acacia-tilemap",
+    "acacia-terrain2d",
+    "acacia-particles2d",
+    "acacia-lighting2d",
+    "acacia-animation2d",
+];
+/// Every package whose runtime turns on `dimension-3d`.
+const PACKAGES_3D: &[&str] = &[
+    "acacia-rendering3d",
+    "acacia-physics3d",
+    "acacia-navigation3d",
+    "acacia-tilemap3d",
+    "acacia-terrain3d",
+    "acacia-particles3d",
+    "acacia-cloth",
+    "acacia-environment3d",
+    "acacia-water",
+    "acacia-import-fbx",
+    "acacia-import-gltf",
+    "acacia-import-obj",
+];
 
 /// Assemble the descriptors of every engine package this crate is compiled
 /// with, each attributed to its owning package(s).

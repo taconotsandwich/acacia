@@ -228,7 +228,8 @@ fn spot_check_descriptor_attributions() {
 
 /// Zone2D ships in every game whose runtime has 2D and Zone3D in every game
 /// whose runtime has 3D, so each is owned by exactly the packages that turn
-/// that dimension of the runtime on.
+/// that dimension of the runtime on, directly or through a package they
+/// require.
 #[test]
 fn zones_are_owned_by_the_packages_that_enable_their_dimension() {
     let authoring = authoring_components();
@@ -245,15 +246,20 @@ fn zones_are_owned_by_the_packages_that_enable_their_dimension() {
             .unwrap_or_else(|| panic!("'{zone}' must be attributed to a package"))
             .to_vec();
         owners.sort_unstable();
+        let turns_on = |package: &str| {
+            acacia_engine_packages::cargo_feature_entries_for_package(
+                acacia_engine_packages::CargoFeatureContext::Runtime,
+                package,
+            )
+            .contains(&dimension)
+        };
         let mut enabling: Vec<&str> = acacia_engine_packages::catalog()
             .iter()
             .map(|spec| spec.id)
             .filter(|package| {
-                acacia_engine_packages::cargo_feature_entries_for_package(
-                    acacia_engine_packages::CargoFeatureContext::Runtime,
-                    package,
-                )
-                .contains(&dimension)
+                turns_on(package)
+                    || acacia_engine_packages::package_spec(package)
+                        .is_some_and(|spec| spec.requires.iter().any(|required| turns_on(required)))
             })
             .collect();
         enabling.sort_unstable();
@@ -362,4 +368,60 @@ Priority = 0
             .validate_enabled_packages(&stripped, |package| package == "acacia-physics2d")
             .is_empty()
     );
+}
+
+#[cfg(feature = "acacia-rendering2d")]
+#[test]
+fn a_dimension_keeps_its_core_components_for_any_package_that_enables_it() {
+    use acacia_node::NODE_FILE_FORMAT as NODE_FORMAT;
+
+    let authoring = authoring_components();
+    let authored = format!(
+        r#"[node_file]
+id = "f3a214e9-4c28-4e6a-a264-2e65efaaf920"
+name = "main"
+format_version = {NODE_FORMAT}
+
+[[node]]
+id = "b2f0380c-e332-437f-b66c-6d9a77e050a3"
+name = "MainCamera"
+order = 0
+dimension = "2d"
+
+[node.components.Camera2D]
+Zoom = 1.0
+BackgroundR = 0.08
+BackgroundG = 0.10
+BackgroundB = 0.14
+BackgroundA = 1.0
+Priority = 0
+"#
+    );
+    let node_file = acacia_node::parse_node_file(&authored).unwrap();
+    let (mut canonical, issues) = acacia_node::canonicalize_node_components(&node_file, authoring.registry());
+    assert!(issues.is_empty(), "unexpected canonicalize issues: {issues:?}");
+    let camera = canonical.nodes[0].components.values().next().unwrap().clone();
+    for name in ["Transform2D", "WorldTransform2D"] {
+        let id = authoring
+            .registry()
+            .descriptors()
+            .find(|descriptor| descriptor.name == name)
+            .unwrap()
+            .descriptor
+            .id;
+        canonical.nodes[0].components.insert(id.to_string(), camera.clone());
+    }
+
+    for only in [
+        "acacia-tilemap",
+        "acacia-terrain2d",
+        "acacia-particles2d",
+        "acacia-lighting2d",
+        "acacia-animation2d",
+    ] {
+        let mut stripped = canonical.clone();
+        let removed = authoring.strip_components_outside(&mut stripped, |package| package == only);
+        assert_eq!(removed, ["Camera2D"], "{only}");
+        assert_eq!(stripped.nodes[0].components.len(), 2, "{only}");
+    }
 }
