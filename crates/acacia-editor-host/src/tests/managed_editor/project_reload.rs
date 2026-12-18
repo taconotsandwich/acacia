@@ -35,11 +35,16 @@ fn fixture() -> tempfile::TempDir {
     )
     .unwrap();
     acacia_project::cargo_workspace::write_default(project.path(), &["plugin"]).unwrap();
-    // The editor host's own tests compile the same declarations against the
-    // script crate; a game reaches that module through the facade.
-    let declarations =
-        include_str!("rust_fixture_plugin.rs").replace("acacia_script_rs::__private", "acacia::__private::script");
-    std::fs::write(plugin.join("src/lib.rs"), declarations).unwrap();
+    std::fs::copy(
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("src/tests/managed_editor/rust_fixture_plugin.rs"),
+        plugin.join("src/declarations.rs"),
+    )
+    .unwrap();
+    std::fs::write(
+        plugin.join("src/lib.rs"),
+        "use acacia::__private::script as script_api;\n\ninclude!(\"declarations.rs\");\n",
+    )
+    .unwrap();
     project
 }
 
@@ -73,7 +78,7 @@ fn project_artifact_rebuild_replaces_declarations_and_failed_rebuild_preserves_t
     rebuild(project.path()).unwrap();
     let first = load(project.path());
     assert_eq!(first, rust_fixture::declarations());
-    let source = project.path().join("plugin/src/lib.rs");
+    let source = project.path().join("plugin/src/declarations.rs");
     let changed = std::fs::read_to_string(&source)
         .unwrap()
         .replace("Fixture Notes", "Rebuilt Notes")
