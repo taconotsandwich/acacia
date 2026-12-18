@@ -291,6 +291,12 @@ impl ProjectPlayImage {
         Self::read_receipt(project_root, &plugins, None)
     }
 
+    /// Keep this image from being pruned until the lease drops.
+    pub fn lease(&self) -> Result<super::image_store::ImageLease, PlayImageError> {
+        let directory = self.executable.parent().ok_or(PlayImageError::MissingOrForeign)?;
+        Ok(super::image_store::ImageLease::acquire(directory)?)
+    }
+
     /// Fingerprint of the current host's normal editor Play inputs.
     pub fn fingerprint(manifest: &ProjectManifest) -> Result<Sha256Digest, PlayImageError> {
         editor_fingerprint(manifest, manifest.build.features.play_cargo_features())
@@ -511,8 +517,25 @@ impl ProjectImageBuild {
         Ok(command)
     }
 
-    /// Publish only after both compilation and metadata emission succeed.
+    /// Publish only after both compilation and metadata emission succeed, then
+    /// remove the older images nobody holds.
     pub fn publish(
+        &self,
+        deadline: Option<Instant>,
+        should_cancel: &(dyn Fn() -> bool + Send + Sync),
+    ) -> Result<ProjectPlayImage, PlayImageBuildError> {
+        let image = self.publish_image(deadline, should_cancel)?;
+        let current = std::fs::read(self.root.join("current.json"))
+            .ok()
+            .and_then(|bytes| serde_json::from_slice::<PlayImageReceipt>(&bytes).ok())
+            .and_then(|receipt| receipt.image.executable.parent().map(Path::to_path_buf));
+        if let Some(directory) = image.executable.parent() {
+            super::image_store::publish(directory, current.as_deref());
+        }
+        Ok(image)
+    }
+
+    fn publish_image(
         &self,
         deadline: Option<Instant>,
         should_cancel: &(dyn Fn() -> bool + Send + Sync),

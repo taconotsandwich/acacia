@@ -16,6 +16,7 @@ pub mod engine_snapshot;
 mod engine_source;
 mod host_artifact;
 mod image_manifest;
+pub mod image_store;
 pub mod play_image;
 mod runtime_build;
 mod shared_build;
@@ -216,6 +217,12 @@ pub enum NativePluginError {
         plugin: String,
         path: PathBuf,
         source: std::io::Error,
+    },
+
+    #[error("native plugin '{plugin}': {source}")]
+    SharedBuild {
+        plugin: String,
+        source: Box<play_image::PlayImageBuildError>,
     },
 
     #[error("native plugin '{plugin}': failed to run cargo: {source}")]

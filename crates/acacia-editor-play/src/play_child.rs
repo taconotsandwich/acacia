@@ -12,6 +12,7 @@ use acacia_inspection::{
 };
 use acacia_node::{NodeData, NodeFile};
 use acacia_paths::install::{InstallLayout, Tool};
+use acacia_project::native_plugins::image_store::ImageLease;
 
 use crate::ipc_backend::{CHILD_PATH_VAR, IpcPlayBackend, REQUEST_TIMEOUT};
 use crate::{
@@ -35,6 +36,8 @@ pub struct PlayChild {
     /// The executable the child is running, to compare with the project's current
     /// one when scripts reload.
     executable: Option<PathBuf>,
+    /// Keeps the running image from being pruned while the child runs it.
+    lease: Option<ImageLease>,
     /// The mode the host last set, so a session restarted under it -- a Rust
     /// script reload -- keeps running the way the host left it.
     run_mode: PlayRunMode,
@@ -57,7 +60,7 @@ impl PlayChild {
         if let Err(error) = self.stop_child() {
             tracing::warn!("previous Play session ended with an error: {error}");
         }
-        let executable = project_executable(project_root)?;
+        let (executable, lease) = project_executable(project_root)?;
         let mut child = IpcPlayBackend::spawn(&executable)?;
         if let Some(viewport) = self.viewport {
             child.set_viewport(viewport)?;
@@ -70,6 +73,7 @@ impl PlayChild {
         }
         self.child = Some(child);
         self.executable = Some(executable);
+        self.lease = lease;
         self.project_root = Some(
             project_root
                 .canonicalize()
@@ -81,6 +85,7 @@ impl PlayChild {
     fn stop_child(&mut self) -> Result<(), PlayError> {
         self.project_root = None;
         self.executable = None;
+        self.lease = None;
         match self.child.take() {
             Some(mut child) => child.exit(),
             None => Ok(()),
@@ -105,6 +110,7 @@ impl PlayModeBackend for PlayChild {
             self.child.take();
             self.project_root = None;
             self.executable = None;
+            self.lease = None;
         }
         result
     }
@@ -206,7 +212,7 @@ impl PlayModeBackend for PlayChild {
     }
 
     fn reload_scripts(&mut self, project_root: &Path) -> Result<ScriptReloadResult, PlayError> {
-        let current = project_executable(project_root)?;
+        let (current, _lease) = project_executable(project_root)?;
         if reload_needs_restart(self.executable.as_deref(), &current) {
             let world = self.proxy()?.snapshot()?;
             let run_mode = self.run_mode;
@@ -340,7 +346,7 @@ pub(crate) fn reload_needs_restart(running: Option<&Path>, current: &Path) -> bo
     running != Some(current)
 }
 
-fn project_executable(project_root: &Path) -> Result<PathBuf, PlayError> {
+fn project_executable(project_root: &Path) -> Result<(PathBuf, Option<ImageLease>), PlayError> {
     use acacia_project::native_plugins::{play_image::ProjectPlayImage, resolve_native_plugins};
 
     let manifest = acacia_project::manifest::ProjectManifest::load(project_root)
@@ -353,12 +359,16 @@ fn project_executable(project_root: &Path) -> Result<PathBuf, PlayError> {
             reason: reason.to_string(),
         }
     })? {
-        return Ok(image.executable);
+        let lease = image.lease().map_err(|reason| PlayError::NativeScriptsNotBuilt {
+            project_root: project_root.to_path_buf(),
+            reason: reason.to_string(),
+        })?;
+        return Ok((image.executable, Some(lease)));
     }
     if let Some(path) = std::env::var_os(CHILD_PATH_VAR) {
-        return Ok(PathBuf::from(path));
+        return Ok((PathBuf::from(path), None));
     }
-    installed_child()
+    installed_child().map(|child| (child, None))
 }
 
 fn clone_slots(slots: &SharedFrameSlots) -> Result<SharedFrameSlots, PlayError> {
