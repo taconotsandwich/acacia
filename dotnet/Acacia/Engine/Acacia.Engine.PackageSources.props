@@ -994,7 +994,6 @@
     <Compile Include="Audio/AudioRoom.cs" />
     <Compile Include="Enablement/AudioRoom.g.cs" />
     <Compile Include="Audio/AudioSidechain.cs" />
-    <Compile Include="Audio/ZoneOverrides.cs" />
     <Compile Include="Audio/AudioSnapshotAsset.cs" />
     <Compile Include="Audio/AudioSource2D.cs" />
     <Compile Include="Enablement/AudioSource2D.g.cs" />
@@ -1182,7 +1181,6 @@
     <Compile Include="Environments/Atmosphere.cs" />
     <Compile Include="Environments/AtmosphereOverride.cs" />
     <Compile Include="Environments/CloudCoverageOverride.cs" />
-    <Compile Include="Environments/ZoneOverrides.cs" />
     <Compile Include="Environments/AtmosphereMedium.cs" />
     <Compile Include="Environments/MediumSample.cs" />
     <Compile Include="Enablement/Atmosphere.g.cs" />
@@ -1670,7 +1668,6 @@
     <Compile Include="Post/BloomOverride.cs" />
     <Compile Include="Post/ColorGradingOverride.cs" />
     <Compile Include="Post/TonemapOverride.cs" />
-    <Compile Include="Post/ZoneOverrides.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_POST;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D;'))))">
     <Compile Include="Post/DepthOfFieldOverride.cs" />
@@ -1820,7 +1817,6 @@
     <Compile Include="Rendering3D/AcaciaContactShadowFeatureAsset.cs" />
     <Compile Include="Rendering3D/ContactShadowOverride.cs" />
     <Compile Include="Rendering3D/ExposureOverride.cs" />
-    <Compile Include="Rendering3D/ZoneOverrides.cs" />
     <Compile Include="Rendering3D/AcaciaDecalFeatureAsset.cs" />
     <Compile Include="Rendering3D/AcaciaDeferredLightingFeatureAsset.cs" />
     <Compile Include="Rendering3D/AcaciaDepthCopyFeatureAsset.cs" />

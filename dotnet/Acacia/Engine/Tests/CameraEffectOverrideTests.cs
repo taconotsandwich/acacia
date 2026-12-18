@@ -13,25 +13,11 @@ public sealed class CameraEffectOverrideTests
     {
         ZoneOverrideRuntimeTests.WithTestWorld(() =>
         {
-            using (var postBatch = ZoneOverrideRegistry.BeginRegistration("acacia-post"))
-            {
-                using var b = postBatch.Register<BloomOverride>();
-                using var g = postBatch.Register<ColorGradingOverride>();
-                using var t = postBatch.Register<TonemapOverride>();
-                using var d = postBatch.Register<DepthOfFieldOverride>();
-                using var m = postBatch.Register<MotionBlurOverride>();
-                postBatch.Commit();
-            }
-
             using (var renderBatch = ZoneOverrideRegistry.BeginRegistration("acacia-rendering3d-test"))
             {
                 using var c = renderBatch.Register<ContactShadowOverride>();
-                using var e = renderBatch.Register<ExposureOverride>();
                 renderBatch.Commit();
             }
-
-            global::Acacia.Engine.Post.ZoneOverrides.Register();
-            global::Acacia.Engine.Rendering3D.ZoneOverrides.Register();
 
             using var bloom = ZoneOverrideRegistry.Register<BloomOverride>();
             using var grading = ZoneOverrideRegistry.Register<ColorGradingOverride>();
@@ -87,10 +73,8 @@ public sealed class CameraEffectOverrideTests
     {
         ZoneOverrideRuntimeTests.WithTestWorld(() =>
         {
-            using var postBatch = ZoneOverrideRegistry.BeginRegistration("acacia-post");
-            using var dof = postBatch.Register<DepthOfFieldOverride>();
-            using var blur = postBatch.Register<MotionBlurOverride>();
-            postBatch.Commit();
+            using var dof = ZoneOverrideRegistry.Register<DepthOfFieldOverride>();
+            using var blur = ZoneOverrideRegistry.Register<MotionBlurOverride>();
 
             using var profile = new ZoneProfileAsset();
             foreach (float radius in new[] { -1f, float.NaN })

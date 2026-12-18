@@ -175,7 +175,7 @@ public sealed partial class ZoneOverrideRuntimeTests
     }
 
     [Fact]
-    public void AudioReverbSendRegistersFromZoneOverridesAndRoundTripsWithZoneProfile()
+    public void AudioReverbSendRegistersWithTheAudioPackageAndRoundTripsWithZoneProfile()
     {
         var schema = AudioReverbSend.Schema;
         Assert.Equal("acacia.audio.ReverbSend", schema.TypeName);
@@ -201,13 +201,6 @@ public sealed partial class ZoneOverrideRuntimeTests
 
         WithTestWorld(() =>
         {
-            using (var batch = ZoneOverrideRegistry.BeginRegistration("acacia-audio-spatial-test"))
-            {
-                using var s = batch.Register<AudioReverbSend>();
-                batch.Commit();
-            }
-
-            global::Acacia.Engine.Audio.ZoneOverrides.Register();
             using var reverb = ZoneOverrideRegistry.Register<AudioReverbSend>();
             var send = new AudioReverbSend
             {

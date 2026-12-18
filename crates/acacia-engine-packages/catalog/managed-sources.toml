@@ -1035,7 +1035,6 @@ files = [
   "Audio/AudioRoom.cs",
   "Enablement/AudioRoom.g.cs",
   "Audio/AudioSidechain.cs",
-  "Audio/ZoneOverrides.cs",
   "Audio/AudioSnapshotAsset.cs",
   "Audio/AudioSource2D.cs",
   "Enablement/AudioSource2D.g.cs",
@@ -1247,7 +1246,6 @@ files = [
   "Environments/Atmosphere.cs",
   "Environments/AtmosphereOverride.cs",
   "Environments/CloudCoverageOverride.cs",
-  "Environments/ZoneOverrides.cs",
   "Environments/AtmosphereMedium.cs",
   "Environments/MediumSample.cs",
   "Enablement/Atmosphere.g.cs",
@@ -1789,7 +1787,6 @@ files = [
   "Post/BloomOverride.cs",
   "Post/ColorGradingOverride.cs",
   "Post/TonemapOverride.cs",
-  "Post/ZoneOverrides.cs",
 ]
 
 [[projects.groups]]
@@ -1954,7 +1951,6 @@ files = [
   "Rendering3D/AcaciaContactShadowFeatureAsset.cs",
   "Rendering3D/ContactShadowOverride.cs",
   "Rendering3D/ExposureOverride.cs",
-  "Rendering3D/ZoneOverrides.cs",
   "Rendering3D/AcaciaDecalFeatureAsset.cs",
   "Rendering3D/AcaciaDeferredLightingFeatureAsset.cs",
   "Rendering3D/AcaciaDepthCopyFeatureAsset.cs",
