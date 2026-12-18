@@ -1,6 +1,8 @@
 //! The steps that check a change: those that build or test a member the
 //! change touches, or a member that depends on one directly, and those that
-//! build a C# project holding a changed path.
+//! build a C# project holding a changed path. A changed Cargo manifest or
+//! lockfile also selects the workspace policy tests, which read the
+//! dependency graph of every crate.
 
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -224,6 +226,16 @@ pub fn owner<'a>(members: &'a [(PathBuf, String)], path: &Path) -> Option<&'a st
         .map(|(_, name)| name.as_str())
 }
 
+/// The step that tests the workspace's dependency policy.
+const POLICY_STEP: &str = "fast.dev-tests-policy";
+
+fn is_cargo_manifest_or_lock(path: &str) -> bool {
+    matches!(
+        Path::new(path).file_name().and_then(|name| name.to_str()),
+        Some("Cargo.toml" | "Cargo.lock")
+    )
+}
+
 /// The steps that check a change to `paths`, and the paths they leave to be
 /// checked by hand.
 #[derive(Debug, Eq, PartialEq)]
@@ -239,7 +251,8 @@ pub struct Covering {
 /// The steps among `steps` that build or test a member holding one of
 /// `paths`, or the whole workspace; that build a member whose code depends
 /// on one directly; that test a member whose tests do; or that build a C#
-/// project among `projects` holding one of `paths`.
+/// project among `projects` holding one of `paths`; and the policy tests when
+/// any of `paths` is a `Cargo.toml` or `Cargo.lock`.
 pub fn covering(
     steps: &[CatalogStep],
     members: &[(PathBuf, String)],
@@ -283,6 +296,7 @@ pub fn covering(
     for name in &changed {
         reached.insert(name, Use::Code);
     }
+    let dependency_change = paths.iter().any(|path| is_cargo_manifest_or_lock(path));
     let mut ids = Vec::new();
     for step in steps {
         let builds = managed::reach(step, &by_id, projects);
@@ -293,7 +307,8 @@ pub fn covering(
                 Some(Use::Tests) => tests,
                 None => false,
             }),
-        } || !builds.is_disjoint(&changed_projects);
+        } || !builds.is_disjoint(&changed_projects)
+            || (dependency_change && step.id == POLICY_STEP);
         if covers {
             ids.push(step.id.clone());
         }
