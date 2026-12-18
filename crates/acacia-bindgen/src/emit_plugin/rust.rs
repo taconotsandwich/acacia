@@ -150,14 +150,14 @@ impl Plugin<'_> {
         writeln!(
             out,
             "\n/// This API's entries for the plugin's export table, each with its signature.\n\
-             pub const {}: &[acacia_dylib::PluginExport] = &[",
+             pub const {}: &[acacia::plugin::PluginExport] = &[",
             self.exports_table()
         )
         .unwrap();
         for function in self.functions {
             writeln!(
                 out,
-                "    acacia_dylib::PluginExport {{\n        \
+                "    acacia::plugin::PluginExport {{\n        \
                  name: c\"{name}\".as_ptr(),\n        \
                  function: {{\n            \
                  const FUNCTION: unsafe {fn_type} = {ident};\n            \

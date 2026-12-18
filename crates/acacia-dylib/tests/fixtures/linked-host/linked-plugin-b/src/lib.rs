@@ -1,4 +1,4 @@
-use acacia_dylib::export_plugin;
+use acacia::plugin::export_plugin;
 
 include!("linked_plugin_b_exports.rs");
 

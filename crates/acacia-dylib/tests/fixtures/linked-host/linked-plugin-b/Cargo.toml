@@ -4,4 +4,4 @@ version = "0.1.0"
 edition = "2021"
 
 [dependencies]
-acacia-dylib = { path = "../../../../" }
+acacia = { path = "../../../../../acacia", default-features = false, features = ["std"] }

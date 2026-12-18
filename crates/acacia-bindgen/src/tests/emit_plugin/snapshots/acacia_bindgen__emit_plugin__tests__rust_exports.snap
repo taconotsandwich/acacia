@@ -26,8 +26,8 @@ pub struct BodyInfo {
 }
 
 /// This API's entries for the plugin's export table, each with its signature.
-pub const MY_PHYSICS_EXPORTS: &[acacia_dylib::PluginExport] = &[
-    acacia_dylib::PluginExport {
+pub const MY_PHYSICS_EXPORTS: &[acacia::plugin::PluginExport] = &[
+    acacia::plugin::PluginExport {
         name: c"step".as_ptr(),
         function: {
             const FUNCTION: unsafe extern "C" fn(f32) -> i32 = step;
@@ -35,7 +35,7 @@ pub const MY_PHYSICS_EXPORTS: &[acacia_dylib::PluginExport] = &[
         },
         signature: c"i32(f32)".as_ptr(),
     },
-    acacia_dylib::PluginExport {
+    acacia::plugin::PluginExport {
         name: c"read_body".as_ptr(),
         function: {
             const FUNCTION: unsafe extern "C" fn(u32, *mut BodyInfo) -> bool = read_body;
@@ -43,7 +43,7 @@ pub const MY_PHYSICS_EXPORTS: &[acacia_dylib::PluginExport] = &[
         },
         signature: c"bool(u32,*mut {f32,u8,*const u8})".as_ptr(),
     },
-    acacia_dylib::PluginExport {
+    acacia::plugin::PluginExport {
         name: c"reset".as_ptr(),
         function: {
             const FUNCTION: unsafe extern "C" fn() = reset;

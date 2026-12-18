@@ -49,7 +49,9 @@ Package: none. Zone: tooling.
 - `FfiCallMode`: how a function crosses the boundary, from `Direct` to
   `SnapshotRead`, `CommandWrite` or `AuthoringOnly`.
 - `PluginBindings`: a plugin's C header, C#, Rust calls and Rust export
-  table, each with its file name.
+  table, each with its file name. The export table names
+  `acacia::plugin::PluginExport`, so the plugin names only the facade;
+  the Rust calls are the engine's side and name `acacia-dylib`.
 
 ## Flow
 
