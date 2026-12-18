@@ -148,19 +148,21 @@ pub fn pinned_library_dirs(library_path: Option<&OsStr>) -> Vec<PathBuf> {
 }
 
 /// Collects the transitive non-OS shared libraries that `tools` need from `search_dirs`.
-/// Libraries absent from `search_dirs` belong to the operating system.
+/// Libraries absent from `search_dirs` belong to the operating system. The `tools` are
+/// the caller's own build outputs and are read at any size; each library found in
+/// `search_dirs` is third-party input and is refused above `MAX_BINARY_BYTES`.
 pub fn needed_libraries(tools: &[PathBuf], search_dirs: &[PathBuf]) -> Result<Vec<NativeLibrary>, NativeLibraryError> {
     if search_dirs.is_empty() || tools.is_empty() {
         return Ok(Vec::new());
     }
     let mut resolved: BTreeMap<String, PathBuf> = BTreeMap::new();
     let mut visited: BTreeSet<PathBuf> = BTreeSet::new();
-    let mut pending: Vec<PathBuf> = tools.to_vec();
-    while let Some(file_path) = pending.pop() {
+    let mut pending: Vec<(PathBuf, Option<u64>)> = tools.iter().map(|tool| (tool.clone(), None)).collect();
+    while let Some((file_path, limit)) = pending.pop() {
         if !visited.insert(file_path.clone()) {
             continue;
         }
-        for dep in read_binary_dependencies(&file_path)? {
+        for dep in read_binary_dependencies(&file_path, limit)? {
             let Some(name) = dependency_file_name(&dep) else {
                 continue;
             };
@@ -173,7 +175,7 @@ pub fn needed_libraries(tools: &[PathBuf], search_dirs: &[PathBuf]) -> Result<Ve
                     source,
                 })?;
                 entry.insert(canonical.clone());
-                pending.push(canonical);
+                pending.push((canonical, Some(MAX_BINARY_BYTES)));
             }
         }
     }
@@ -214,7 +216,7 @@ pub fn stage_libraries(libs: &[NativeLibrary], lib_dir: &Path) -> Result<(), Nat
     Ok(())
 }
 
-fn read_binary_dependencies(path: &Path) -> Result<Vec<String>, NativeLibraryError> {
+fn read_binary_dependencies(path: &Path, limit: Option<u64>) -> Result<Vec<String>, NativeLibraryError> {
     let mut file = File::open(path).map_err(|source| NativeLibraryError::IO {
         path: path.to_path_buf(),
         source,
@@ -247,11 +249,13 @@ fn read_binary_dependencies(path: &Path) -> Result<Vec<String>, NativeLibraryErr
             source,
         })?
         .len();
-    if byte_length > MAX_BINARY_BYTES {
+    if let Some(max_byte_length) = limit
+        && byte_length > max_byte_length
+    {
         return Err(NativeLibraryError::TooLarge {
             path: path.to_path_buf(),
             byte_length,
-            max_byte_length: MAX_BINARY_BYTES,
+            max_byte_length,
         });
     }
     file.seek(SeekFrom::Start(0)).map_err(|source| NativeLibraryError::IO {
@@ -259,15 +263,18 @@ fn read_binary_dependencies(path: &Path) -> Result<Vec<String>, NativeLibraryErr
         source,
     })?;
     let capacity = usize::try_from(byte_length).unwrap_or(0);
-    let bytes = read_past_limit(file, MAX_BINARY_BYTES, capacity).map_err(|source| NativeLibraryError::IO {
-        path: path.to_path_buf(),
-        source,
-    })?;
-    if bytes.len() as u64 > MAX_BINARY_BYTES {
+    let bytes =
+        read_past_limit(file, limit.unwrap_or(u64::MAX - 1), capacity).map_err(|source| NativeLibraryError::IO {
+            path: path.to_path_buf(),
+            source,
+        })?;
+    if let Some(max_byte_length) = limit
+        && bytes.len() as u64 > max_byte_length
+    {
         return Err(NativeLibraryError::TooLarge {
             path: path.to_path_buf(),
             byte_length: bytes.len() as u64,
-            max_byte_length: MAX_BINARY_BYTES,
+            max_byte_length,
         });
     }
     match kind {

@@ -35,8 +35,10 @@ Package: none. Zone: dev.
 1. Only absolute `LD_LIBRARY_PATH` entries whose parent directory holds
    `share/licenses` qualify as pinned prefixes, so system library
    directories stay excluded.
-2. Reads of ELF and Mach-O files are capped at `MAX_BINARY_BYTES`, and
-   non-ELF, non-Mach-O or too-short files yield zero dependencies.
+2. Libraries found in `search_dirs` are third-party input: reads of them
+   are capped at `MAX_BINARY_BYTES`. The `tools` are the caller's own
+   build outputs and are read at any size. Non-ELF, non-Mach-O or
+   too-short files yield zero dependencies.
 3. Mach-O fat universal binaries are refused with `UniversalBinary`, and
    libraries absent from `search_dirs` are treated as operating-system
    libraries.
@@ -55,8 +57,8 @@ Package: none. Zone: dev.
 ## Testing
 
 - Unit tests in `src/tests/lib.rs` cover error formatting and sources,
-  pinned prefix filtering, non-ELF skipping, binary byte-limit
-  boundaries and truncated ELF rejection, transitive ELF library
+  pinned prefix filtering, non-ELF skipping, library byte-limit
+  boundaries, uncapped tools, truncated ELF rejection, transitive ELF library
   collection, Mach-O dependency and universal binary handling, and
   invalid-name, invalid-destination, and idempotent/symlink-safe
   staging.
