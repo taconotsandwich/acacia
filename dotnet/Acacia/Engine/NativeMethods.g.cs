@@ -34783,12 +34783,12 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PERSISTENCE
-    /// <summary>Persist options for a generated options type.</summary>
+    /// <summary>Save options for a generated options type and return an operation handle for their write.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_options_save")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_options_save_native(ulong type_id, IntPtr data, uint data_len);
+    private static partial ulong acacia_options_save_native(ulong type_id, IntPtr data, uint data_len);
 
-    internal static StatusCode acacia_options_save(ulong type_id, IntPtr data, uint data_len)
+    internal static ulong acacia_options_save(ulong type_id, IntPtr data, uint data_len)
     {
         if (!FfiCallProfiler.Enabled)
         {

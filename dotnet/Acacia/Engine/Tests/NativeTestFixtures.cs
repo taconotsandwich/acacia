@@ -190,4 +190,29 @@ internal static partial class NativeTestFixtures
         int type_name_len,
         nint out_id
     );
+
+    /// <summary>
+    /// Pin a world whose save store keeps its keys in memory, refusing every write and delete when
+    /// <paramref name="refuse_writes"/> is non-zero. Returns an opaque handle for
+    /// <see cref="acacia_test_persistence_world_uninstall"/>, or zero if a world is already pinned.
+    /// </summary>
+    [LibraryImport("acacia_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial ulong acacia_test_persistence_world_install(byte refuse_writes);
+
+    /// <summary>
+    /// Wait until the pinned store's worker has run every operation started so far. Returns zero
+    /// on failure.
+    /// </summary>
+    [LibraryImport("acacia_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial byte acacia_test_persistence_flush();
+
+    /// <summary>
+    /// Unpin and free a world from <see cref="acacia_test_persistence_world_install"/> and drop every
+    /// save operation handle. Returns zero, and frees nothing, for any other handle.
+    /// </summary>
+    [LibraryImport("acacia_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial byte acacia_test_persistence_world_uninstall(ulong handle);
 }

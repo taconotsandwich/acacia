@@ -24,7 +24,7 @@ public static partial class ScriptBridge
         NetPump.Tick();
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PERSISTENCE
-        Persistence.SaveSystem.TickAsyncOperations();
+        Persistence.NativeSaveOperation.Tick();
         Persistence.SaveSystem.TickAutoSave(Time.DeltaTime);
         Persistence.Options.PollChanges();
 #endif

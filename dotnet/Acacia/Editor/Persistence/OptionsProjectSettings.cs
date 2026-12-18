@@ -1,3 +1,4 @@
+using Acacia.Engine;
 using Acacia.Engine.CompilerServices;
 using Acacia.Engine.Persistence;
 
@@ -19,21 +20,21 @@ public static class OptionsProjectSettings
         return Options.Get<T>();
     }
 
-    public static void Save<T>()
+    public static AcaciaAwaitable Save<T>()
         where T : class, new()
     {
-        Options.Save<T>();
+        return Options.Save<T>();
     }
 
-    public static void Reset<T>()
+    public static AcaciaAwaitable Reset<T>()
         where T : class, new()
     {
-        Options.Reset<T>();
+        return Options.Reset<T>();
     }
 
-    public static void Reset<T>(string fieldName)
+    public static AcaciaAwaitable Reset<T>(string fieldName)
         where T : class, new()
     {
-        Options.Reset<T>(fieldName);
+        return Options.Reset<T>(fieldName);
     }
 }

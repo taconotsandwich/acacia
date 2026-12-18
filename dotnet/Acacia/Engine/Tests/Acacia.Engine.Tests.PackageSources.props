@@ -617,9 +617,12 @@
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_PERSISTENCE;'))))">
     <Compile Include="DroppedTargetSave.cs" />
+    <Compile Include="NativePersistenceStore.cs" />
+    <Compile Include="OptionsStoreTests.cs" />
     <Compile Include="PinnedSave.cs" />
     <Compile Include="PinnedSaveV1.cs" />
     <Compile Include="SaveReferenceOrderTests.cs" />
+    <Compile Include="SaveSlotStoreTests.cs" />
     <Compile Include="TargetSave.cs" />
     <Compile Include="TargetSaveV1.cs" />
     <Compile Include="SerializationGoldenTests.MasterSave.cs" />

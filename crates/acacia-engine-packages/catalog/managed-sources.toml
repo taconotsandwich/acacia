@@ -1692,6 +1692,8 @@ files = [
   "Persistence/SaveReadResult.cs",
   "Persistence/SaveSlotInfo.cs",
   "Persistence/SaveStorageAvailability.cs",
+  "Persistence/NativeSaveOperation.cs",
+  "Persistence/NativeSaveResult.cs",
   "Persistence/SaveStorageStatus.cs",
   "Persistence/SaveSystem.cs",
 ]
@@ -3464,9 +3466,12 @@ files = [
 requirements = [["acacia-persistence"]]
 files = [
   "DroppedTargetSave.cs",
+  "NativePersistenceStore.cs",
+  "OptionsStoreTests.cs",
   "PinnedSave.cs",
   "PinnedSaveV1.cs",
   "SaveReferenceOrderTests.cs",
+  "SaveSlotStoreTests.cs",
   "TargetSave.cs",
   "TargetSaveV1.cs",
   "SerializationGoldenTests.MasterSave.cs",

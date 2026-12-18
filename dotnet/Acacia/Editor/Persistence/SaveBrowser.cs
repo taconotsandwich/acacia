@@ -1,3 +1,4 @@
+using Acacia.Engine;
 using Acacia.Engine.CompilerServices;
 using Acacia.Engine.Persistence;
 
@@ -10,18 +11,14 @@ public static class SaveBrowser
         return PersistenceRegistry.GetSaveSchemas();
     }
 
-    public static async ValueTask<IReadOnlyList<SaveBrowserEntry>> ListSlotsAsync(
+    public static AcaciaAwaitable<IReadOnlyList<SaveBrowserEntry>> ListSlotsAsync(
         CancellationToken cancellationToken = default
     )
     {
-        IReadOnlyList<SaveSlotInfo> slots = await SaveSystem.ListSlotsAsync(cancellationToken).ConfigureAwait(false);
-        var entries = new SaveBrowserEntry[slots.Count];
-        for (int i = 0; i < slots.Count; i++)
-            entries[i] = new SaveBrowserEntry(slots[i], slots[i].CustomMetadata.Count > 0);
-        return entries;
+        return SaveSystem.ListSlotsAsync(ToEntries, cancellationToken);
     }
 
-    public static ValueTask<SaveReadResult<T>> InspectAsync<T>(
+    public static AcaciaAwaitable<SaveReadResult<T>> InspectAsync<T>(
         int slotIndex,
         CancellationToken cancellationToken = default
     )
@@ -30,8 +27,16 @@ public static class SaveBrowser
         return SaveSystem.ReadAsync<T>(slotIndex, cancellationToken);
     }
 
-    public static ValueTask DeleteSlotAsync(int slotIndex, CancellationToken cancellationToken = default)
+    public static AcaciaAwaitable DeleteSlotAsync(int slotIndex, CancellationToken cancellationToken = default)
     {
         return SaveSystem.DeleteSlotAsync(slotIndex, cancellationToken);
+    }
+
+    private static IReadOnlyList<SaveBrowserEntry> ToEntries(IReadOnlyList<SaveSlotInfo> slots)
+    {
+        var entries = new SaveBrowserEntry[slots.Count];
+        for (int i = 0; i < slots.Count; i++)
+            entries[i] = new SaveBrowserEntry(slots[i], slots[i].CustomMetadata.Count > 0);
+        return entries;
     }
 }

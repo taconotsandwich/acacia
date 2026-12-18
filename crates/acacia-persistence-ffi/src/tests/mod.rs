@@ -96,8 +96,8 @@ fn save_outputs_name_a_null_argument() {
 fn save_buffers_name_a_bad_argument() {
     with_temp_save_system(|| {
         // SAFETY: a null `data` with a non-zero length is rejected unread.
-        let status = unsafe { acacia_options_save(44, std::ptr::null(), 3) };
-        assert_eq!(status, StatusCode::InvalidArgument);
+        let handle = unsafe { acacia_options_save(44, std::ptr::null(), 3) };
+        assert_eq!(handle, 0);
         assert_eq!(peek_last_error(), "data: null pointer with length 3");
 
         let encoded = tree("score", Value::Integer(0));
@@ -225,8 +225,8 @@ fn options_ffi_round_trips_type_data() {
         let encoded = tree("master_volume", Value::Float(0.75));
 
         // SAFETY: `encoded` is a live buffer of `encoded.len()` bytes.
-        let status = unsafe { acacia_options_save(44, encoded.as_ptr(), encoded.len() as u32) };
-        assert_eq!(status, StatusCode::Ok);
+        let write = unsafe { acacia_options_save(44, encoded.as_ptr(), encoded.len() as u32) };
+        assert_ne!(write, 0);
 
         // SAFETY: `out_buf` is null, so only the size is reported.
         let status = unsafe { acacia_options_load(44, std::ptr::null_mut(), 0, Out::from(&mut required)) };
@@ -245,21 +245,96 @@ fn options_ffi_round_trips_type_data() {
         let status = unsafe { acacia_options_poll_changes(std::ptr::null_mut(), 0, Out::from(&mut polled)) };
         assert_eq!(status, StatusCode::Ok);
         assert_eq!(polled, 0);
+
+        flush_store();
+        assert_eq!(take_result(write), (StatusCode::Ok, Vec::new(), 0));
     });
 }
 
 #[test]
-fn options_save_returns_once_the_write_is_queued_and_the_store_writes_it() {
+fn options_save_hands_back_the_write_that_reaches_the_store() {
     let dir = tempfile::tempdir().unwrap();
     let encoded = tree("master_volume", Value::Float(0.75));
     with_save_system(SaveSystem::filesystem(dir.path(), 3), || {
         // SAFETY: `encoded` is a live buffer of `encoded.len()` bytes.
-        let status = unsafe { acacia_options_save(44, encoded.as_ptr(), encoded.len() as u32) };
-        assert_eq!(status, StatusCode::Ok);
+        let write = unsafe { acacia_options_save(44, encoded.as_ptr(), encoded.len() as u32) };
+        assert_ne!(write, 0);
         flush_store();
+        assert_eq!(acacia_save_async_is_complete(write), 1);
+        assert_eq!(take_result(write), (StatusCode::Ok, Vec::new(), 0));
+        assert_eq!(acacia_save_async_dispose(write), StatusCode::InvalidHandle);
     });
     let reopened = SaveSystem::filesystem(dir.path(), 3).options();
     assert_eq!(reopened.load_raw(44).unwrap(), Some(encoded));
+}
+
+#[test]
+fn options_save_is_read_back_at_once_while_its_write_waits() {
+    with_gated_save_system(|gate| {
+        let encoded = tree("master_volume", Value::Float(0.5));
+        // SAFETY: `encoded` is a live buffer of `encoded.len()` bytes.
+        let write = unsafe { acacia_options_save(7, encoded.as_ptr(), encoded.len() as u32) };
+        assert_ne!(write, 0);
+        assert_eq!(acacia_save_async_is_complete(write), 0);
+
+        let mut out = vec![0u8; encoded.len()];
+        let mut written = 0_u32;
+        // SAFETY: `out` is a live buffer of `out.len()` writable bytes.
+        let status = unsafe { acacia_options_load(7, out.as_mut_ptr(), out.len() as u32, Out::from(&mut written)) };
+        assert_eq!(status, StatusCode::Ok);
+        assert_eq!(out, encoded);
+        assert_eq!(acacia_save_async_is_complete(write), 0);
+
+        gate.open();
+        flush_store();
+        assert_eq!(take_result(write), (StatusCode::Ok, Vec::new(), 0));
+    });
+}
+
+#[test]
+fn options_save_reports_a_save_that_does_not_start() {
+    let encoded = tree("master_volume", Value::Float(0.25));
+    let mut world = World::new();
+    enter_world(&mut world, |_| {
+        // SAFETY: `encoded` is a live buffer of `encoded.len()` bytes.
+        let handle = unsafe { acacia_options_save(44, encoded.as_ptr(), encoded.len() as u32) };
+        assert_eq!(handle, 0);
+        assert!(peek_last_error().starts_with("Options not configured for this runtime"));
+    })
+    .expect("no world is bound");
+
+    // SAFETY: `encoded` is a live buffer of `encoded.len()` bytes.
+    let handle = unsafe { acacia_options_save(44, encoded.as_ptr(), encoded.len() as u32) };
+    assert_eq!(handle, 0);
+    assert_eq!(peek_last_error(), "no world pointer set");
+
+    let unreadable = ReadOnlyBackend([("options.bin".to_owned(), b"junk".to_vec())].into());
+    with_save_system(SaveSystem::new(unreadable, 3), || {
+        // SAFETY: `encoded` is a live buffer of `encoded.len()` bytes.
+        let handle = unsafe { acacia_options_save(44, encoded.as_ptr(), encoded.len() as u32) };
+        assert_eq!(handle, 0);
+        assert_eq!(
+            peek_last_error(),
+            "invalid persistence data: persistence document has invalid magic"
+        );
+    });
+}
+
+#[test]
+fn options_write_failure_arrives_through_the_handle() {
+    with_save_system(SaveSystem::new(ReadOnlyBackend::default(), 3), || {
+        let encoded = tree("master_volume", Value::Float(0.25));
+        // SAFETY: `encoded` is a live buffer of `encoded.len()` bytes.
+        let write = unsafe { acacia_options_save(44, encoded.as_ptr(), encoded.len() as u32) };
+        assert_ne!(write, 0);
+        flush_store();
+        assert_eq!(acacia_save_async_is_complete(write), 1);
+
+        let (status, bytes, _) = take_result(write);
+        assert_eq!((status, bytes), (StatusCode::InternalError, Vec::new()));
+        assert_eq!(peek_last_error(), "I/O error: the backend is read-only");
+        assert_eq!(acacia_save_async_dispose(write), StatusCode::InvalidHandle);
+    });
 }
 
 #[test]
@@ -489,13 +564,26 @@ fn store_worker_failures_map_to_internal_error() {
     assert_eq!(peek_last_error(), "persistence worker panicked: boom");
 }
 
+/// The fixture exports the source declares but the table lists only with the
+/// `test-fixtures` feature.
+const TEST_FIXTURE_EXPORTS: [&str; 3] = [
+    "acacia_test_persistence_flush",
+    "acacia_test_persistence_world_install",
+    "acacia_test_persistence_world_uninstall",
+];
+
 #[test]
 fn every_persistence_export_is_registered() {
     let source = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
     let missing =
         acacia_scripting_core::domain_ffi::unregistered_domain_ffi_exports(&source, &crate::DOMAIN_FFI_EXPORTS)
             .unwrap();
-    assert!(missing.is_empty(), "unregistered persistence exports: {missing:?}");
+    let expected: &[&str] = if cfg!(feature = "test-fixtures") {
+        &[]
+    } else {
+        &TEST_FIXTURE_EXPORTS
+    };
+    assert_eq!(missing, expected, "unregistered persistence exports");
 }
 
 /// Every backend write waits here until the test opens it.
@@ -550,6 +638,29 @@ impl acacia_storage::PersistenceBackend for GatedBackend {
             .filter(|key| key.starts_with(prefix))
             .cloned()
             .collect())
+    }
+}
+
+/// An in-memory backend that reads the keys it starts with and refuses every
+/// write and delete.
+#[derive(Default)]
+struct ReadOnlyBackend(std::collections::BTreeMap<String, Vec<u8>>);
+
+impl acacia_storage::PersistenceBackend for ReadOnlyBackend {
+    fn read(&self, key: &str) -> Result<Option<Vec<u8>>, PersistenceError> {
+        Ok(self.0.get(key).cloned())
+    }
+
+    fn write(&self, _key: &str, _data: &[u8]) -> Result<(), PersistenceError> {
+        Err(PersistenceError::IO("the backend is read-only".to_owned()))
+    }
+
+    fn delete(&self, _key: &str) -> Result<(), PersistenceError> {
+        Err(PersistenceError::IO("the backend is read-only".to_owned()))
+    }
+
+    fn list_keys(&self, prefix: &str) -> Result<Vec<String>, PersistenceError> {
+        Ok(self.0.keys().filter(|key| key.starts_with(prefix)).cloned().collect())
     }
 }
 
