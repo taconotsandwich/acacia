@@ -332,7 +332,9 @@ impl ProjectSettingsSelection {
         self.skipped.iter().map(SkippedSettingsFile::notice).collect()
     }
 
-    /// Whether `settings/<scope>/<file>` is selected.
+    /// Whether `settings/<scope>/<file>` is selected. Input validation, built
+    /// only with the input package, is the one reader that asks by path.
+    #[cfg(feature = "acacia-input")]
     pub(super) fn contains_manifest_path(&self, path: &str) -> bool {
         self.files
             .iter()

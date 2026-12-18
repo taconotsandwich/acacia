@@ -493,9 +493,12 @@ fn manifest_staging_and_input_validation_share_one_settings_selection() {
     assert_eq!(selection.manifest_paths(), expected);
     assert_eq!(decode_runtime_manifest(&ctx).project_settings, expected);
     assert_eq!(staged_settings_paths(&ctx.build_dir.join("data")), expected);
+    // The input validation lookup exists only in a build with the input package.
+    #[cfg(feature = "acacia-input")]
     for path in &expected {
         assert!(selection.contains_manifest_path(path));
     }
+    #[cfg(feature = "acacia-input")]
     assert!(!selection.contains_manifest_path("settings/project/input.acaciadata"));
 }
 
