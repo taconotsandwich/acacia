@@ -98,8 +98,6 @@ fn assemble_app(boot: AppBoot<'_>, #[cfg(feature = "project-tests")] options: Op
     app.add_plugins(acacia_app::DefaultPlugins);
     #[cfg(feature = "server")]
     app.add_plugins(acacia_app::ServerPlugins);
-    #[cfg(feature = "server")]
-    crate::world_boot::install_server_node_load_policy(&mut app);
     if let Some((data_dir, config)) = crate::project_boot::load_project(&mut app, boot.data_dir, &boot.overrides) {
         #[cfg(feature = "project-tests")]
         let config = {

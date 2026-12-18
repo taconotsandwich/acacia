@@ -311,3 +311,55 @@ Priority = 0
         "hints at the acacia.toml fix: {message}"
     );
 }
+
+#[cfg(feature = "acacia-rendering2d")]
+#[test]
+fn strip_components_outside_removes_components_no_owner_keeps() {
+    use acacia_node::NODE_FILE_FORMAT as NODE_FORMAT;
+
+    let authoring = authoring_components();
+    let authored = &*format!(
+        r#"[node_file]
+id = "f3a214e9-4c28-4e6a-a264-2e65efaaf920"
+name = "main"
+format_version = {NODE_FORMAT}
+
+[[node]]
+id = "b2f0380c-e332-437f-b66c-6d9a77e050a3"
+name = "MainCamera"
+order = 0
+dimension = "2d"
+
+[node.transform_2d]
+position = [0.0, 0.0]
+rotation = 0.0
+scale = [1.0, 1.0]
+
+[node.components.Camera2D]
+Zoom = 1.0
+BackgroundR = 0.08
+BackgroundG = 0.10
+BackgroundB = 0.14
+BackgroundA = 1.0
+Priority = 0
+"#
+    );
+    let node_file = acacia_node::parse_node_file(authored).unwrap();
+    let (canonical, issues) = acacia_node::canonicalize_node_components(&node_file, authoring.registry());
+    assert!(issues.is_empty(), "unexpected canonicalize issues: {issues:?}");
+
+    let mut kept = canonical.clone();
+    let none = authoring.strip_components_outside(&mut kept, |package| package == "acacia-rendering2d");
+    assert!(none.is_empty(), "{none:?}");
+    assert_eq!(kept, canonical);
+
+    let mut stripped = canonical.clone();
+    let removed = authoring.strip_components_outside(&mut stripped, |package| package == "acacia-physics2d");
+    assert_eq!(removed, ["Camera2D"]);
+    assert!(stripped.nodes[0].components.len() < canonical.nodes[0].components.len());
+    assert!(
+        authoring
+            .validate_enabled_packages(&stripped, |package| package == "acacia-physics2d")
+            .is_empty()
+    );
+}

@@ -293,6 +293,35 @@ impl AuthoringComponents {
         }
         issues
     }
+
+    /// Remove every component whose owning engine packages `keeps` all
+    /// refuses, from every node of `node_file`. Components with no owners
+    /// entry (script and native-plugin components) stay. Returns the removed
+    /// components' names, once each, in sorted order.
+    pub fn strip_components_outside(&self, node_file: &mut NodeFile, keeps: impl Fn(&str) -> bool) -> Vec<String> {
+        let mut stripped = std::collections::BTreeSet::new();
+        for node in &mut node_file.nodes {
+            node.components.retain(|key, _| {
+                let Ok(descriptor_id) = key.parse::<DescriptorId>() else {
+                    return true;
+                };
+                let Some(owners) = self.owners.get(&descriptor_id) else {
+                    return true;
+                };
+                if owners.iter().any(|owner| keeps(owner)) {
+                    return true;
+                }
+                let component = self
+                    .registry
+                    .get_by_descriptor_id(descriptor_id)
+                    .map(|descriptor| descriptor.name.to_owned())
+                    .unwrap_or_else(|| key.clone());
+                stripped.insert(component);
+                false
+            });
+        }
+        stripped.into_iter().collect()
+    }
 }
 
 #[cfg(test)]

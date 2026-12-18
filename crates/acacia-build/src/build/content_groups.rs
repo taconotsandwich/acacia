@@ -1,5 +1,6 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
+use acacia_asset::AssetRegistry;
 use acacia_core::{AssetId, PackCompression};
 use acacia_import::{AuthoringComponents, authoring_components};
 use acacia_loader::catalog::{CatalogEntry, GroupDescriptor, GroupId};
@@ -8,11 +9,12 @@ use acacia_project::manifest::BuildReleaseSection;
 
 use super::content_group_assets::{ImportOutputIndex, editor_only_asset_ids, validate_ui_payload};
 use super::content_group_format::{GroupAsset, STORED_GROUP_SUFFIX, StagedGroup, write_staged_group};
+use super::role_asset_types::{RoleAssetType, RoleAssetTypes, strip_components_outside_role};
 use super::zone_validation::{
     PackedZoneProfile, build_zone_registry, validate_zone_profile_dependencies, validate_zone_profile_payload,
 };
 use crate::build::BuildContext;
-use crate::error::{BuildError, ContentGroupBuildError};
+use crate::error::{AssetBuildError, BuildError, ContentGroupBuildError};
 use crate::platform::BuildProfile;
 
 #[cfg(feature = "acacia-input")]
@@ -84,8 +86,14 @@ pub(super) fn step_pack_content_groups(ctx: &BuildContext) -> Result<(), BuildEr
     // runtime content. Exclude them from every group, including any project
     // label that explicitly names them.
     let editor_only = editor_only_asset_ids(&registry, &output_index)?;
+    let role_types = RoleAssetTypes::new(ctx);
+    let role_excluded = role_excluded_asset_ids(ctx, &role_types, &registry, &output_index, &editor_only)?;
     #[cfg(feature = "acacia-input")]
-    input_validation::validate_input_assets(ctx, &output_index, &editor_only)?;
+    {
+        let mut not_packed = editor_only.clone();
+        not_packed.extend(&role_excluded);
+        input_validation::validate_input_assets(ctx, &output_index, &not_packed)?;
+    }
 
     let default_compression = default_compression_for(ctx.profile, &ctx.manifest.build.release);
     let zstd_level = zstd_level_for(ctx.profile);
@@ -145,7 +153,10 @@ pub(super) fn step_pack_content_groups(ctx: &BuildContext) -> Result<(), BuildEr
 
         let mut assets: Vec<GroupAsset> = Vec::new();
         for asset_id in &group_asset_ids {
-            if editor_only.contains(asset_id) || output_index.is_build_only(*asset_id) {
+            if editor_only.contains(asset_id)
+                || role_excluded.contains(asset_id)
+                || output_index.is_build_only(*asset_id)
+            {
                 // Consume the label reference without packing: mark assigned so
                 // the default group also skips it.
                 assigned.insert(*asset_id);
@@ -172,12 +183,20 @@ pub(super) fn step_pack_content_groups(ctx: &BuildContext) -> Result<(), BuildEr
             if let Some(profile) = validate_zone_profile_payload(&zone_registry, entry.path(), &type_name, &data)? {
                 packed_zone_profiles.push(profile);
             }
+            let dependencies = role_dependencies(
+                ctx,
+                &registry,
+                &role_excluded,
+                entry.path(),
+                &type_name,
+                output_index.dependencies(*asset_id),
+            )?;
             packed_asset_types.insert(*asset_id, type_name.clone());
             assets.push(GroupAsset {
                 asset_id: *asset_id,
                 source_path: key.to_string(),
                 type_name,
-                dependencies: output_index.dependencies(*asset_id),
+                dependencies,
                 data,
             });
             assigned.insert(*asset_id);
@@ -206,7 +225,10 @@ pub(super) fn step_pack_content_groups(ctx: &BuildContext) -> Result<(), BuildEr
 
     let mut default_assets: Vec<GroupAsset> = Vec::new();
     for entry in registry.all_entries() {
-        if assigned.contains(&entry.id()) || editor_only.contains(&entry.id()) || output_index.is_build_only(entry.id())
+        if assigned.contains(&entry.id())
+            || editor_only.contains(&entry.id())
+            || role_excluded.contains(&entry.id())
+            || output_index.is_build_only(entry.id())
         {
             continue;
         }
@@ -218,12 +240,20 @@ pub(super) fn step_pack_content_groups(ctx: &BuildContext) -> Result<(), BuildEr
             if let Some(profile) = validate_zone_profile_payload(&zone_registry, entry.path(), &type_name, &data)? {
                 packed_zone_profiles.push(profile);
             }
+            let dependencies = role_dependencies(
+                ctx,
+                &registry,
+                &role_excluded,
+                entry.path(),
+                &type_name,
+                output_index.dependencies(entry.id()),
+            )?;
             packed_asset_types.insert(entry.id(), type_name.clone());
             default_assets.push(GroupAsset {
                 asset_id: entry.id(),
                 source_path: key.to_string(),
                 type_name,
-                dependencies: output_index.dependencies(entry.id()),
+                dependencies,
                 data,
             });
         }
@@ -263,6 +293,93 @@ pub(super) fn step_pack_content_groups(ctx: &BuildContext) -> Result<(), BuildEr
 
     eprintln!("  content group packing complete");
     Ok(())
+}
+
+/// The ids of the registry entries the role's catalog leaves out because the
+/// role does not load their type, with a count of them in the build summary.
+/// A type that only disabled packages load fails the build: nothing in the
+/// project could load the asset in any role.
+fn role_excluded_asset_ids(
+    ctx: &BuildContext,
+    role_types: &RoleAssetTypes,
+    registry: &AssetRegistry,
+    output_index: &ImportOutputIndex,
+    editor_only: &HashSet<AssetId>,
+) -> Result<HashSet<AssetId>, BuildError> {
+    let mut excluded = HashSet::new();
+    let mut skipped_by_type: BTreeMap<&str, usize> = BTreeMap::new();
+    for entry in registry.all_entries() {
+        if editor_only.contains(&entry.id()) || output_index.is_build_only(entry.id()) {
+            continue;
+        }
+        match role_types.classify(entry.type_name()) {
+            RoleAssetType::Kept => {}
+            RoleAssetType::OutsideRole => {
+                excluded.insert(entry.id());
+                *skipped_by_type.entry(entry.type_name()).or_default() += 1;
+            }
+            RoleAssetType::NeedsPackage(packages) => {
+                return Err(ContentGroupBuildError::AssetTypeNeedsPackage {
+                    path: entry.path().to_owned(),
+                    type_name: entry.type_name().to_owned(),
+                    packages: packages.into_iter().map(str::to_owned).collect(),
+                }
+                .into());
+            }
+        }
+    }
+    if !excluded.is_empty() {
+        let types: Vec<String> = skipped_by_type
+            .iter()
+            .map(|(type_name, count)| format!("{type_name} x{count}"))
+            .collect();
+        eprintln!(
+            "  skipped {} assets the {} runtime does not load: {}",
+            excluded.len(),
+            ctx.role.as_str(),
+            types.join(", ")
+        );
+    }
+    Ok(excluded)
+}
+
+/// The dependencies a packed asset keeps. A node asset drops its edges to
+/// types the role leaves out: the components that carried them are stripped
+/// from a server's nodes. Any other asset's loader asks for its dependencies,
+/// so an edge to a type the role leaves out fails the build.
+fn role_dependencies(
+    ctx: &BuildContext,
+    registry: &AssetRegistry,
+    role_excluded: &HashSet<AssetId>,
+    asset_path: &str,
+    asset_type: &str,
+    dependencies: Vec<AssetId>,
+) -> Result<Vec<AssetId>, BuildError> {
+    if !dependencies.iter().any(|dependency| role_excluded.contains(dependency)) {
+        return Ok(dependencies);
+    }
+    if asset_type == NODE_TYPE_NAME {
+        return Ok(dependencies
+            .into_iter()
+            .filter(|dependency| !role_excluded.contains(dependency))
+            .collect());
+    }
+    let excluded = dependencies
+        .iter()
+        .find(|dependency| role_excluded.contains(dependency))
+        .and_then(|dependency| registry.lookup(*dependency));
+    let (dependency, dependency_type) = excluded.map_or_else(
+        || (String::new(), String::new()),
+        |entry| (entry.path().to_owned(), entry.type_name().to_owned()),
+    );
+    Err(ContentGroupBuildError::RoleExcludedDependency {
+        asset: asset_path.to_owned(),
+        asset_type: asset_type.to_owned(),
+        dependency,
+        dependency_type,
+        role: ctx.role.as_str(),
+    }
+    .into())
 }
 
 /// Every dependency a catalog entry declares must itself be an entry in the
@@ -313,6 +430,7 @@ fn staged_node_data(
             asset_path: asset_path.to_owned(),
             source,
         })?;
+    let mut node_file = node_file;
     let package_issues =
         components.validate_enabled_packages(&node_file, |package| ctx.engine_packages.contains(package));
     if !package_issues.is_empty() {
@@ -322,6 +440,7 @@ fn staged_node_data(
         }
         .into());
     }
+    let stripped = strip_components_outside_role(ctx, components, &mut node_file);
     let decode_issues =
         super::node_validation::validate_canonical_components(components, &node_file, Some(&ctx.project_dir));
     if !decode_issues.is_empty() {
@@ -331,7 +450,16 @@ fn staged_node_data(
         }
         .into());
     }
-    Ok(data)
+    if stripped.is_empty() {
+        return Ok(data);
+    }
+    acacia_node::binary::write::write_binary(&node_file).map_err(|source| {
+        AssetBuildError::PackNodeFile {
+            path: asset_path.into(),
+            source,
+        }
+        .into()
+    })
 }
 
 #[derive(serde::Serialize, serde::Deserialize)]
@@ -363,6 +491,7 @@ pub(super) fn step_generate_catalog(ctx: &BuildContext) -> Result<(), BuildError
     }
 
     let catalog_bytes = BinaryCatalog::encode(&staging.entries, &staging.groups)?;
+    ensure_catalog_types_are_loaded_by_role(ctx, &catalog_bytes)?;
     std::fs::write(data_dir.join("catalog.bin"), &catalog_bytes)?;
 
     let _ = std::fs::remove_dir_all(data_dir.join(".catalog_staging"));
@@ -372,6 +501,30 @@ pub(super) fn step_generate_catalog(ctx: &BuildContext) -> Result<(), BuildError
         staging.entries.len(),
         staging.groups.len(),
     );
+    Ok(())
+}
+
+/// No entry of the encoded catalog may have a type the role's runtime does not
+/// load: its loader would fail with `NoLoader` on first use.
+fn ensure_catalog_types_are_loaded_by_role(ctx: &BuildContext, catalog_bytes: &[u8]) -> Result<(), BuildError> {
+    let role_types = RoleAssetTypes::new(ctx);
+    let path = ctx.paths.data_dir().join("catalog.bin");
+    let catalog = BinaryCatalog::from_bytes(catalog_bytes)
+        .map_err(|source| ContentGroupBuildError::DecodePackedCatalog { path, source })?;
+    for entry in catalog.all_entries() {
+        if role_types.classify(&entry.type_name) != RoleAssetType::Kept {
+            return Err(ContentGroupBuildError::RoleExcludedTypePacked {
+                key: entry
+                    .keys
+                    .first()
+                    .cloned()
+                    .unwrap_or_else(|| entry.asset_id.to_string()),
+                type_name: entry.type_name.clone(),
+                role: ctx.role.as_str(),
+            }
+            .into());
+        }
+    }
     Ok(())
 }
 

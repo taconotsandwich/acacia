@@ -331,7 +331,7 @@ fn pack_node_file(
     ));
     // Players decode only descriptor-id component keys, so authored names
     // must leave the build in canonical form or fail here, not at boot.
-    let (tree_file, issues) = acacia_node::canonicalize_node_components(&tree_file, authoring.registry());
+    let (mut tree_file, issues) = acacia_node::canonicalize_node_components(&tree_file, authoring.registry());
     if !issues.is_empty() {
         return Err(AssetBuildError::CanonicalizeComponents {
             path: source_path.to_path_buf(),
@@ -351,6 +351,7 @@ fn pack_node_file(
         }
         .into());
     }
+    super::role_asset_types::strip_components_outside_role(ctx, authoring, &mut tree_file);
     let decode_issues =
         super::node_validation::validate_canonical_components(authoring, &tree_file, Some(&ctx.project_dir));
     if !decode_issues.is_empty() {

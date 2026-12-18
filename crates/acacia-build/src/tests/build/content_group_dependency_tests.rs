@@ -20,7 +20,7 @@ name = "test"
 version = "0.1.0"
 
 [engine.packages]
-enabled = []
+enabled = ["acacia-rendering"]
 
 [assets.labels]
 ui = ["{material_id}", "{texture_id}"]

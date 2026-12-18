@@ -62,6 +62,40 @@ pub enum ContentGroupBuildError {
         target: String,
     },
 
+    #[error(
+        "asset '{path}' has type '{type_name}', which only the engine packages {packages:?} load, and the project \
+         disables all of them. Add one to [engine.packages] enabled in acacia.toml or remove the asset"
+    )]
+    AssetTypeNeedsPackage {
+        path: String,
+        type_name: String,
+        packages: Vec<String>,
+    },
+
+    #[error(
+        "asset '{asset}' ({asset_type}) depends on '{dependency}' ({dependency_type}), a type the {role} runtime does \
+         not load, so the {role} build leaves it out and the dependency could never resolve. List \
+         '{dependency_type}' under the engine package whose loader reads '{asset_type}' in the catalog's \
+         asset_types, or stop the importer recording the dependency"
+    )]
+    RoleExcludedDependency {
+        asset: String,
+        asset_type: String,
+        dependency: String,
+        dependency_type: String,
+        role: &'static str,
+    },
+
+    #[error(
+        "the {role} content catalog holds '{key}' of type '{type_name}', which the {role} runtime does not load; \
+         the packing step must have left it out"
+    )]
+    RoleExcludedTypePacked {
+        key: String,
+        type_name: String,
+        role: &'static str,
+    },
+
     #[error("failed to read imported node {asset_path}: {source}")]
     ReadImportedNode {
         asset_path: String,

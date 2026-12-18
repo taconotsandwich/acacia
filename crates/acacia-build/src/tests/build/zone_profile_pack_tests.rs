@@ -215,7 +215,7 @@ fn pack_validates_native_and_managed_zone_schemas_and_asset_references() {
     let editor_tex_id = AssetId::new();
     write_test_project_toml(
         project_root,
-        &[],
+        &["acacia-rendering"],
         &format!(
             "[assets.labels]\ntex = [\"{tex_id}\"]\nzones = [\"{profile_id}\"]\n\
              [assets.content_groups.textures]\nlabels = [\"tex\"]\ncompression = \"none\"\n\

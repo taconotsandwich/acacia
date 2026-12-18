@@ -51,6 +51,13 @@ pub(super) fn wait_for_state(
         {
             last = response.json();
             if reached(&last) {
+                if let Some(srv) = server.as_deref_mut() {
+                    assert!(
+                        !srv.logs().contains("NoLoader"),
+                        "the server packed an asset type its runtime has no loader for\n{}",
+                        srv.logs()
+                    );
+                }
                 return last;
             }
         }

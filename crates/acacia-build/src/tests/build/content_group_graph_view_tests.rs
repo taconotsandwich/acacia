@@ -20,7 +20,7 @@ name = "graph-view-pack-boundary"
 version = "0.1.0"
 
 [engine.packages]
-enabled = []
+enabled = ["acacia-rendering"]
 
 [assets.labels]
 core = ["{assigned_runtime}", "{assigned_view}", "{assigned_css}"]

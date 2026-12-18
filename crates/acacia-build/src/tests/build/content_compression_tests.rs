@@ -16,7 +16,7 @@ name = "compression"
 [engine]
 version = "0.1.0"
 [engine.packages]
-enabled = []
+enabled = ["acacia-rendering"]
 [build.release]
 pack_compression = "{default}"
 [assets.labels]

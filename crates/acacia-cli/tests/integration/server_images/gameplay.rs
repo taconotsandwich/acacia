@@ -193,6 +193,13 @@ impl Gameplay {
             "0",
             "clean server shutdown"
         );
+        let server_logs = Command::new(engine).args(["logs", &server.name]).output().unwrap();
+        for stream in [&server_logs.stdout, &server_logs.stderr] {
+            assert!(
+                !String::from_utf8_lossy(stream).contains("NoLoader"),
+                "the server image packed an asset type its runtime has no loader for"
+            );
+        }
         json!({
             "image_id": image, "variant": variant, "passed": true, "bundle": self.bundle,
             "browser": self.browser_version, "wasm_sha256": self.wasm,
