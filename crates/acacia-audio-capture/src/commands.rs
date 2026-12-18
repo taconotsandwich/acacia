@@ -87,7 +87,10 @@ macro_rules! value_commands {
             SetVoiceSpatial { voice_id: &'a AudioVoiceId, spatial: &'a acacia_audio_spatial::PreparedSpatialParams },
             UpdateVoice { source_rotation: &'a Option<glam::Quat>, voice_id: &'a AudioVoiceId, listeners: &'a acacia_audio_spatial::ListenerSelection,
                 volume: &'a f32, playback_rate: &'a f32, pan: &'a f32, spatial: &'a Option<acacia_audio_spatial::PreparedSpatialParams> },
-            SetVoiceMixMatrix { voice_id: &'a AudioVoiceId, matrix: Option<&'a acacia_audio_core::AudioChannelMixMatrix> },
+            SetVoiceMixMatrix {
+                voice_id: &'a AudioVoiceId,
+                matrix: Option<&'a acacia_audio_core::AudioChannelMixMatrix>,
+            },
             SetVoiceEffectParam {
                 voice_id: &'a AudioVoiceId,
                 slot: &'a usize,
