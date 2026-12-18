@@ -31,6 +31,7 @@ Package: `acacia-core`. Zone: runtime.
 | `importer_dependencies`, `prebuilt_library` | Dependency checks for native importers and editor plugins; name and image checks for prebuilt libraries |
 | `native_importer` | The native importer manifest and response ABI, `LoadedNativeImporter` |
 | `watcher` | `LibWatcher` and `WatchEvent`: library file changes for hot reload |
+| `script` | The script API: `export_plugin!` and `PluginHost`, for a game crate that exports C functions beside its scripts (`acacia::plugin`) |
 
 `src/lib.rs` holds `export_plugin!`, `dylib_filename` and
 `is_engine_import_name`.

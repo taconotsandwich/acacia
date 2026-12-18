@@ -1892,6 +1892,12 @@ acacia-curve	Acacia.Engine	variant_field	Ease::Elastic	direction		script
 acacia-curve	Acacia.Engine	variant_field	Ease::Elastic	period		script
 acacia-curve	Acacia.Engine	variant_field	Ease::Steps	count		script
 acacia-curve	Acacia.Engine	variant_field	Ease::Steps	position		script
+acacia-dylib	Acacia.Engine	field	PluginHost	abi_version		script
+acacia-dylib	Acacia.Engine	field	PluginHost	get_service		script
+acacia-dylib	Acacia.Engine	field	PluginHost	set_error		script
+acacia-dylib	Acacia.Engine	field	PluginHost	struct_size		script
+acacia-dylib	Acacia.Engine	macro		export_plugin		script
+acacia-dylib	Acacia.Engine	struct	PluginHost		pub_fields=struct_size,abi_version,get_service,set_error	script
 acacia-ecs	Acacia.Engine	attribute		component	derive_helper	script
 acacia-ecs	Acacia.Engine	attribute		entities	derive_helper	script
 acacia-ecs	Acacia.Engine	const	ActivityPolicy	KIND		script
