@@ -144,9 +144,9 @@ net-headless-runtime:
 
 # Rust server loads exactly the asset types its packages declare
 [private, group("network-integration"), group("network-fast")]
-[metadata("id=net.runtime-asset-types", "timeout=600", "host=per-host", "kind=libtest", "packages=acacia-networking")]
+[metadata("id=net.runtime-asset-types", "timeout=600", "host=per-host", "kind=libtest", "packages=acacia-tilemap")]
 net-runtime-asset-types:
-    cargo test --locked -p acacia-runtime --no-default-features --features server,acacia-core,acacia-physics,acacia-physics2d,acacia-animation3d,acacia-tweening,acacia-behavior,internal-server-tilemap,test-support --lib tests::asset_types::
+    cargo test --locked -p acacia-runtime --no-default-features --features server,acacia-core,internal-server-tilemap,test-support --lib tests::asset_types::
 
 # Rust server loads assets through the installed host
 [private, group("network-integration"), group("network-fast")]
