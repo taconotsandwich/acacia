@@ -12,7 +12,9 @@ Package: none. Zone: tooling.
 - Parses and validates `acacia.toml` into `ProjectManifest`, including the
   engine package selection, resolved through `acacia-engine-packages`.
 - Creates projects by copying a sample and rewriting it for its name,
-  packages and C# project files (`Sdk="Acacia.Sdk"`, `global.json`).
+  packages and C# project files (`Sdk="Acacia.Sdk"`, `global.json`). The
+  copied files are the user's to edit even when the sample is read-only, as
+  in an installed engine; on Unix they keep the sample's executable bits.
 - Builds a project's Rust code: native plugins, the generated executable
   that links the project's script crates (the Play image), the editor image
   and editor native plugins, and host importer snapshots, each published
