@@ -931,6 +931,7 @@ acacia-core	Acacia.Engine	const	PlaybackOwner	NONE		script
 acacia-core	Acacia.Engine	const	PlaybackStatus	TARGET_LOST		script
 acacia-core	Acacia.Engine	const	PlaybackStatus	UNKNOWN		script
 acacia-core	Acacia.Engine	const	Rect	ZERO		script
+acacia-core	Acacia.Engine	data_enum	PersistenceError			script
 acacia-core	Acacia.Engine	enum	AssetState			script
 acacia-core	Acacia.Engine	enum	BodyType			script
 acacia-core	Acacia.Engine	enum	CombineMode			script
@@ -1117,6 +1118,11 @@ acacia-core	Acacia.Engine	method	SaveReadResult	missing	assoc	script
 acacia-core	Acacia.Engine	method	SaveStorageStatus	available	assoc	script
 acacia-core	Acacia.Engine	method	SaveStorageStatus	is_available	self	script
 acacia-core	Acacia.Engine	method	SaveStorageStatus	unavailable	assoc	script
+acacia-core	Acacia.Engine	method	SaveTask	from_handle	assoc	script
+acacia-core	Acacia.Engine	method	SaveTask	is_done	self	script
+acacia-core	Acacia.Engine	method	SaveTask	map	self	script
+acacia-core	Acacia.Engine	method	SaveTask	ready	assoc	script
+acacia-core	Acacia.Engine	method	SaveTask	try_take	self|fallible	script
 acacia-core	Acacia.Engine	method	SkinInfluence	new	assoc	script
 acacia-core	Acacia.Engine	method	TextureWrapMode	as_str	self	script
 acacia-core	Acacia.Engine	struct	Aabb2D		pub_fields=min,max	script
@@ -1141,6 +1147,7 @@ acacia-core	Acacia.Engine	struct	SaveMetadata		pub_fields=custom,playtime_second
 acacia-core	Acacia.Engine	struct	SaveReadResult		pub_fields=exists,data,schema_version	script
 acacia-core	Acacia.Engine	struct	SaveSlotInfo		pub_fields=slot_index,schema_version,timestamp,playtime_seconds,thumbnail_path,custom_metadata	script
 acacia-core	Acacia.Engine	struct	SaveStorageStatus		pub_fields=availability,detail	script
+acacia-core	Acacia.Engine	struct	SaveTask			script
 acacia-core	Acacia.Engine	struct	SkinInfluence		pub_fields=joint0,joint1,joint2,joint3,weight0,weight1,weight2,weight3	script
 acacia-core	Acacia.Engine	trait	Asset			script
 acacia-core	Acacia.Engine	variant	AssetState	Failed	unit	script
@@ -1160,6 +1167,19 @@ acacia-core	Acacia.Engine	variant	CursorLockMode	Locked	unit	script
 acacia-core	Acacia.Engine	variant	CursorLockMode	None	unit	script
 acacia-core	Acacia.Engine	variant	FilterMode	Linear	unit	script
 acacia-core	Acacia.Engine	variant	FilterMode	Nearest	unit	script
+acacia-core	Acacia.Engine	variant	PersistenceError	FlushTimedOut	data	script
+acacia-core	Acacia.Engine	variant	PersistenceError	IO	data	script
+acacia-core	Acacia.Engine	variant	PersistenceError	InvalidArgument	data	script
+acacia-core	Acacia.Engine	variant	PersistenceError	InvalidData	data	script
+acacia-core	Acacia.Engine	variant	PersistenceError	InvalidKey	data	script
+acacia-core	Acacia.Engine	variant	PersistenceError	InvalidSlot	data	script
+acacia-core	Acacia.Engine	variant	PersistenceError	NotConfigured	unit	script
+acacia-core	Acacia.Engine	variant	PersistenceError	NotRegistered	data	script
+acacia-core	Acacia.Engine	variant	PersistenceError	ProtectionUnsupported	unit	script
+acacia-core	Acacia.Engine	variant	PersistenceError	Serialization	data	script
+acacia-core	Acacia.Engine	variant	PersistenceError	Unavailable	unit	script
+acacia-core	Acacia.Engine	variant	PersistenceError	UnsupportedSchema	data	script
+acacia-core	Acacia.Engine	variant	PersistenceError	WorkerPanicked	data	script
 acacia-core	Acacia.Engine	variant	PhysicsEventPhase	Enter	unit	script
 acacia-core	Acacia.Engine	variant	PhysicsEventPhase	Exit	unit	script
 acacia-core	Acacia.Engine	variant	PhysicsEventPhase	Stay	unit	script
@@ -1180,6 +1200,13 @@ acacia-core	Acacia.Engine	variant	SaveStorageAvailability	Unavailable	unit	scrip
 acacia-core	Acacia.Engine	variant	TextureWrapMode	Clamp	unit	script
 acacia-core	Acacia.Engine	variant	TextureWrapMode	Mirror	unit	script
 acacia-core	Acacia.Engine	variant	TextureWrapMode	Repeat	unit	script
+acacia-core	Acacia.Engine	variant_field	PersistenceError::FlushTimedOut	pending		script
+acacia-core	Acacia.Engine	variant_field	PersistenceError::InvalidSlot	max_save_slots		script
+acacia-core	Acacia.Engine	variant_field	PersistenceError::InvalidSlot	slot_index		script
+acacia-core	Acacia.Engine	variant_field	PersistenceError::Serialization	message		script
+acacia-core	Acacia.Engine	variant_field	PersistenceError::Serialization	path		script
+acacia-core	Acacia.Engine	variant_field	PersistenceError::UnsupportedSchema	actual		script
+acacia-core	Acacia.Engine	variant_field	PersistenceError::UnsupportedSchema	expected		script
 acacia-curve	Acacia.Engine	const	Ease	BUILT_IN_ALL		script
 acacia-curve	Acacia.Engine	const	Ease	BUILT_IN_COUNT		script
 acacia-curve	Acacia.Engine	const	Ease	CSS_EASE		script
@@ -3568,6 +3595,7 @@ acacia-script-rs	Acacia.Engine	trait	OnApplicationQuit			script
 acacia-script-rs	Acacia.Engine	trait	OnDestroy			script
 acacia-script-rs	Acacia.Engine	trait	OnDisable			script
 acacia-script-rs	Acacia.Engine	trait	OnEnable			script
+acacia-script-rs	Acacia.Engine	trait	OptionsType			script
 acacia-script-rs	Acacia.Engine	trait	Start			script
 acacia-script-rs	Acacia.Engine	trait	Update			script
 acacia-script-rs	Acacia.Engine	variant	BehaviorStep	Complete	unit	script

@@ -11,7 +11,7 @@ pub use acacia_script_host::callbacks::{
     OnDisable, OnEnable, Start, Update,
 };
 pub use acacia_script_host::ctx::{
-    AssetHandle, EventStream, NodeAsset, Options, SaveMetadata, SaveSystem, ScriptCtx, SpawnOptions,
+    AssetHandle, EventStream, NodeAsset, Options, OptionsType, SaveMetadata, SaveSystem, ScriptCtx, SpawnOptions,
 };
 pub use acacia_script_host::profiler::{Profiler, ProfilerScope};
 pub use acacia_script_host::reference::{NodePath, NodeRef};

@@ -146,4 +146,5 @@ can tell an inspector how it ended. Animators report their tables as
 ## Entry points
 
 - `set_fresh_id_seed`: bare-metal boot entropy (`Host::boot` in `acacia-boot`).
-- `script`: opt-in script surface re-exporting core value, persistence and playback types.
+- `script`: opt-in script surface re-exporting core value, persistence
+  (`SaveTask` and `PersistenceError` among them) and playback types.

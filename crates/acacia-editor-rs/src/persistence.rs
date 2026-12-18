@@ -6,7 +6,7 @@ use acacia_core::{PersistenceTypeSchema, SaveSlotInfo};
 #[cfg(feature = "plugin")]
 use acacia_core::{PersistenceError, SaveReadResult, SaveTask};
 #[cfg(feature = "plugin")]
-use acacia_script_host::{ctx::Options, ctx::PersistenceRegistry, ctx::SaveSystem};
+use acacia_script_host::{ctx::Options, ctx::OptionsType, ctx::PersistenceRegistry, ctx::SaveSystem};
 #[cfg(feature = "plugin")]
 use acacia_tree::TreeObject;
 
@@ -58,24 +58,30 @@ impl OptionsProjectSettings {
             .collect())
     }
 
-    /// Read the current persisted value of options type `T`.
-    pub fn get<T: TreeObject>(options: &Options<'_>) -> Result<T, PersistenceError> {
+    /// Read the current value of options type `T`, or its default when none
+    /// is stored.
+    pub fn get<T: OptionsType>(options: &Options<'_>) -> Result<T, PersistenceError> {
         options.get::<T>()
     }
 
-    /// Persist `value` for options type `T`.
-    pub fn save<T: TreeObject>(options: &Options<'_>, value: &mut T) -> Result<(), PersistenceError> {
+    /// Persist `value` for options type `T`, returning the task of its write.
+    pub fn save<T: OptionsType>(options: &Options<'_>, value: &mut T) -> Result<SaveTask<()>, PersistenceError> {
         options.save(value)
     }
 
-    /// Reset all fields of options type `T` back to defaults and return them.
-    pub fn reset<T: TreeObject>(options: &Options<'_>) -> Result<T, PersistenceError> {
+    /// Reset all fields of options type `T` back to defaults, returning the
+    /// task of the write.
+    pub fn reset<T: OptionsType>(options: &Options<'_>) -> Result<SaveTask<()>, PersistenceError> {
         options.reset::<T>()
     }
 
-    /// Reset one stored field of options type `T` back to its default and
-    /// return the updated value (Rust twin of C# `Reset<T>(string fieldName)`).
-    pub fn reset_field<T: TreeObject>(options: &Options<'_>, field_name: &str) -> Result<T, PersistenceError> {
+    /// Reset one stored field of options type `T` back to its default,
+    /// returning the task of the write (Rust twin of C#
+    /// `Reset<T>(string fieldName)`).
+    pub fn reset_field<T: OptionsType>(
+        options: &Options<'_>,
+        field_name: &str,
+    ) -> Result<SaveTask<()>, PersistenceError> {
         options.reset_field::<T>(field_name)
     }
 }

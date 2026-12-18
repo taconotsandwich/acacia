@@ -6,11 +6,12 @@ use acacia_core::{
     SaveDocument, SaveSlotInfo, SaveStorageStatus, SaveTask,
 };
 use acacia_script_host::{ctx::PersistenceSeam, ctx::PersistenceSeamFunctions, ctx::RawOptionsChangedHandler};
-use acacia_script_rs::script::serializable;
+use acacia_script_rs::script::{options, serializable};
 use acacia_tree::TreeObject;
 
 use crate::{OptionsProjectSettings, OptionsSection, SaveBrowser, SaveBrowserEntry};
 
+#[options]
 #[serializable(name = "EditorTest.AudioOptions", rename_all = "camelCase")]
 #[derive(Clone, Debug, PartialEq)]
 struct EditorAudioOptions {
@@ -149,8 +150,8 @@ fn mock_seam() -> PersistenceSeam {
             Ok(SaveTask::ready(Ok(())))
         },
         save_options: |_, type_id, data| {
-            mock_store().lock().unwrap().options.insert(type_id, data.to_vec());
-            Ok(())
+            mock_store().lock().unwrap().options.insert(type_id, data);
+            Ok(SaveTask::ready(Ok(())))
         },
         load_options: |_, type_id, out| {
             if let Some(bytes) = mock_store().lock().unwrap().options.get(&type_id).cloned() {
@@ -215,23 +216,30 @@ fn options_project_settings_and_save_browser_mirror_managed_editor_facade() {
             master_volume: 0.35,
             quality: "low".to_owned(),
         };
-        OptionsProjectSettings::save(&options, &mut edited).unwrap();
+        assert_eq!(
+            OptionsProjectSettings::get::<EditorAudioOptions>(&options).unwrap(),
+            EditorAudioOptions::default()
+        );
+        finished(OptionsProjectSettings::save(&options, &mut edited).unwrap()).unwrap();
         assert_eq!(
             OptionsProjectSettings::get::<EditorAudioOptions>(&options).unwrap(),
             edited
         );
 
-        let after_field_reset = OptionsProjectSettings::reset_field::<EditorAudioOptions>(&options, "quality").unwrap();
+        finished(OptionsProjectSettings::reset_field::<EditorAudioOptions>(&options, "quality").unwrap()).unwrap();
         assert_eq!(
-            after_field_reset,
+            OptionsProjectSettings::get::<EditorAudioOptions>(&options).unwrap(),
             EditorAudioOptions {
                 master_volume: 0.35,
                 quality: "high".to_owned(),
             }
         );
 
-        let reset = OptionsProjectSettings::reset::<EditorAudioOptions>(&options).unwrap();
-        assert_eq!(reset, EditorAudioOptions::default());
+        finished(OptionsProjectSettings::reset::<EditorAudioOptions>(&options).unwrap()).unwrap();
+        assert_eq!(
+            OptionsProjectSettings::get::<EditorAudioOptions>(&options).unwrap(),
+            EditorAudioOptions::default()
+        );
 
         saves.register::<CampaignSave>().unwrap();
         let save_types = SaveBrowser::get_save_types(&registry).unwrap();

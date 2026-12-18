@@ -297,10 +297,8 @@ mod script_seam {
         with_save_system(world, |saves| saves.delete_slot_async(slot))
     }
 
-    /// The write runs on the store's worker; `report_failed_writes_system`
-    /// logs it if it fails.
-    fn save_options(world: &World, type_id: u64, data: &[u8]) -> Result<(), PersistenceError> {
-        with_options(world, |options| options.save_raw(type_id, data.to_vec())).map(drop)
+    fn save_options(world: &World, type_id: u64, data: Vec<u8>) -> Result<SaveTask<()>, PersistenceError> {
+        with_options(world, |options| options.save_raw(type_id, data))
     }
 
     fn load_options(world: &World, type_id: u64, out: &mut Vec<u8>) -> Result<bool, PersistenceError> {
