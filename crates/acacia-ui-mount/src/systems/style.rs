@@ -419,7 +419,7 @@ fn resolve_dirty_styles(
                 .input_picker
                 .as_ref()
                 .filter(|picker| picker.host() == idx)
-                .and_then(|picker| picker.owner())
+                .and_then(|picker| picker.styled_for())
                 .and_then(|owner| view.live_node(owner).map(|live| (owner, live.style())));
             let mut computed = if let Some((owner, owner_style)) = picker_owner {
                 // The popup an input picks in is that input's `::-acacia-picker`.
