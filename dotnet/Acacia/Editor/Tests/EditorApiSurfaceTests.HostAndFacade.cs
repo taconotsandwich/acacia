@@ -5,7 +5,6 @@ using Acacia.Editor.Assets;
 using Acacia.Editor.Build;
 using Acacia.Editor.Inspection;
 using Acacia.Editor.Reflection;
-using Acacia.Editor.Terrain3D;
 using Acacia.Editor.Viewports;
 using Acacia.Editor.Windows;
 using Acacia.Editor.World;
@@ -529,7 +528,7 @@ public sealed partial class EditorApiSurfaceTests
             || method.DeclaringType == typeof(EditorGizmos)
             // This calls the terrain FFI without the bridge; its argument and
             // edit-mode guards are covered by TerrainEditorTests.
-            || method.DeclaringType == typeof(TerrainEditor)
+            || method.DeclaringType?.Namespace == "Acacia.Editor.Terrain3D"
             || method.DeclaringType?.Namespace == "Acacia.Editor.Persistence"
             || method.Name == nameof(EditorReflection.IsInspectableComponent);
     }
