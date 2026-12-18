@@ -139,7 +139,9 @@ uses `play/tests` (`project-tests`) and `ProjectTestImage::Editor` uses
     (`NativePluginError::InternalEngineDependency`) names the facade
     modules and features to use instead, every module the crate feeds
     (one per dimension where its script module splits them), read from
-    the facade's `src/lib.rs` and the package catalog.
+    the top-level `pub use <crate>::script as <module>`,
+    `pub use <crate>::script::<module>` and `pub use <crate> as <module>`
+    lines of the facade's `src/lib.rs` and the package catalog.
 
 ## Dependencies
 

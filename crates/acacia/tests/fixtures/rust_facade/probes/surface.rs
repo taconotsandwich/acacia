@@ -11,6 +11,7 @@ use acacia::{
     environment::Atmosphere,
     gizmos::GizmoAsset3D,
     gpu::ComputeBufferType,
+    graph::GraphViewUI,
     http_server::HttpServer,
     input::InputResource,
     lighting2d::PointLight2D,
@@ -42,7 +43,7 @@ use acacia::{
     tilemap2d::Tilemap2D,
     tilemap3d::Tilemap3D,
     tweening::Tween,
-    ui::UIEvent,
+    ui::UIPlugin,
     video::VideoClip,
     water::Water,
     window::WindowId,
@@ -65,6 +66,7 @@ fn main() {
     existing_public_symbol::<Atmosphere>();
     existing_public_symbol::<GizmoAsset3D>();
     existing_public_symbol::<ComputeBufferType>();
+    existing_public_symbol::<GraphViewUI>();
     existing_public_symbol::<HttpServer>();
     existing_public_symbol::<InputResource>();
     existing_public_symbol::<PointLight2D>();
@@ -96,7 +98,7 @@ fn main() {
     existing_public_symbol::<Tilemap2D>();
     existing_public_symbol::<Tilemap3D>();
     existing_public_symbol::<Tween>();
-    existing_public_symbol::<UIEvent>();
+    existing_public_symbol::<UIPlugin>();
     existing_public_symbol::<VideoClip>();
     existing_public_symbol::<Water>();
     existing_public_symbol::<WindowId>();

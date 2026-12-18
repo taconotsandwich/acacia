@@ -27,7 +27,7 @@ Package: none. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `src/lib.rs` | The core tier modules, `script`, `plugin`, `mathematics`, `__private` and the per-feature modules, each `pub use <crate>::script as <module>` or one per-dimension submodule of a crate's `script` |
+| `src/lib.rs` | The core tier modules, `script`, `plugin`, `mathematics`, `__private` and the per-feature modules, each `pub use <crate>::script as <module>` or one per-dimension submodule of a crate's `script`, but `ui` and `graph` |
 | `src/profiler.rs` | `Profiler` and `ProfilerScope` |
 | `tests/integration/` | The integration binary: `tween_targets` and the `rust_facade` probes |
 
@@ -46,13 +46,15 @@ Package: none. Zone: runtime.
   `rendering` is `acacia-render`, `networking` `acacia-net`,
   `persistence` `acacia-storage`, `tweening` `acacia-tween`, `cloth`
   `acacia-cloth`, `lighting2d` and `lighting3d` `acacia-light2d` and
-  `acacia-light3d`, `ui` `acacia-ui-script`, `particles` `acacia-vfx`
-  (on either particle feature) beside `particles2d` and `particles3d`.
-  The 2D and 3D modules stay apart as C# keeps them: `tilemap2d` and
-  `tilemap3d`, `terrain2d` and `terrain3d` are the per-dimension
-  submodules of the `acacia-tilemap` and `acacia-terrain` script modules,
-  each on with its own package.
-- Packages whose crates declare no script API (`acacia-graph`) have a
+  `acacia-light3d`, `particles` `acacia-vfx` (on either particle feature)
+  beside `particles2d` and `particles3d`. The 2D and 3D modules stay
+  apart as C# keeps them: `tilemap2d` and `tilemap3d`, `terrain2d` and
+  `terrain3d` are the per-dimension submodules of the `acacia-tilemap`
+  and `acacia-terrain` script modules, each on with its own package.
+- `ui` and `graph` are the `acacia-ui` and `acacia-graph-view-ui` crates
+  whole, under the UI API freeze, until the UI review gives them script
+  modules; the twin check leaves them out.
+- Packages whose crates declare no script API (`acacia-compute`) have a
   feature but no module.
 - `Profiler`: zero-sized; `begin_scope`, `end_scope`, `counter`, `gauge`
   and `scope`. Blank names are ignored, and without `profiler` every call
@@ -81,9 +83,9 @@ Package: none. Zone: runtime.
    game's code names, and the runtime links the engine behind it.
 5. `tween_targets` compiles through the facade because tests of
    `acacia-tween` alone cannot see a missing feature forwarding edge.
-6. A module is a crate's `script` module and nothing else: what a game
-   needs from a crate goes into that crate's `script` module, so the twin
-   check sees it.
+6. A module is a crate's `script` module and nothing else, `ui` and
+   `graph` aside: what a game needs from a crate goes into that crate's
+   `script` module, so the twin check sees it.
 
 ## Dependencies
 

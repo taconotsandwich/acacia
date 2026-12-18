@@ -330,11 +330,24 @@ fn a_package_without_a_module_names_its_feature() {
         "runtime",
         ", importers = false",
         "",
+        &[("game", "[dependencies]\nacacia-compute-ffi = { path = \"x\" }\n")],
+    );
+    let (_, _, dependency, use_instead) = refusal(&project, &manifest);
+    assert_eq!(dependency, "acacia-compute-ffi");
+    assert_eq!(use_instead, "`acacia` with feature `acacia-compute`");
+}
+
+#[test]
+fn a_crate_the_facade_exposes_whole_names_its_module() {
+    let (project, manifest) = project(
+        "runtime",
+        ", importers = false",
+        "",
         &[("game", "[dependencies]\nacacia-graph-view-ui = { path = \"x\" }\n")],
     );
     let (_, _, dependency, use_instead) = refusal(&project, &manifest);
     assert_eq!(dependency, "acacia-graph-view-ui");
-    assert_eq!(use_instead, "`acacia` with feature `acacia-graph`");
+    assert_eq!(use_instead, "`acacia::graph` with feature `acacia-graph`");
 }
 
 #[test]
@@ -382,12 +395,12 @@ fn an_unreadable_game_crate_is_a_manifest_error() {
 }
 
 #[test]
-fn every_facade_script_module_is_read_from_the_facade_source() {
+fn every_facade_module_is_read_from_the_facade_source() {
     let root = acacia_paths::engine_source_root();
     let source = std::fs::read_to_string(root.join("crates/acacia/src/lib.rs")).unwrap();
     let declared = source
         .lines()
-        .filter(|line| line.trim_start().starts_with("pub use ") && line.contains("::script"))
+        .filter(|line| line.starts_with("pub use ") && (line.contains("::script") || !line.contains("::")))
         .count();
     let modules = super::facade_modules(&root);
     assert_eq!(modules.len(), declared);
@@ -406,4 +419,10 @@ fn every_facade_script_module_is_read_from_the_facade_source() {
             .iter()
             .any(|module| module.name == "script" && module.features.is_empty())
     );
+    assert!(
+        modules
+            .iter()
+            .any(|module| module.crate_name == "acacia-ui" && module.name == "ui")
+    );
+    assert!(modules.iter().all(|module| module.name != "net"));
 }

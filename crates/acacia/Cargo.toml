@@ -40,6 +40,7 @@ acacia-collections = { path = "../acacia-collections", optional = true }
 acacia-environment = { path = "../acacia-environment", default-features = false, optional = true }
 acacia-gizmos = { path = "../acacia-gizmos", optional = true }
 acacia-gpu = { path = "../acacia-gpu", default-features = false, optional = true }
+acacia-graph-view-ui = { path = "../acacia-graph-view-ui", optional = true }
 acacia-http-server = { path = "../acacia-http-server", optional = true }
 # default-features = false keeps the gilrs choice at the game-compile boundary;
 # native-plugin scripts consume the provider-agnostic input API.
@@ -64,7 +65,7 @@ acacia-storage = { path = "../acacia-storage", optional = true }
 acacia-terrain-runtime = { package = "acacia-terrain", path = "../acacia-terrain", default-features = false, optional = true }
 acacia-tilemap = { path = "../acacia-tilemap", default-features = false, optional = true }
 acacia-tween = { path = "../acacia-tween", optional = true }
-acacia-ui-script = { path = "../acacia-ui-script", optional = true }
+acacia-ui = { path = "../acacia-ui", optional = true }
 acacia-vfx = { path = "../acacia-vfx", default-features = false, optional = true }
 acacia-particles2d = { path = "../acacia-particles2d", default-features = false, optional = true }
 acacia-particles3d = { path = "../acacia-particles3d", default-features = false, optional = true }
@@ -121,6 +122,7 @@ dimension-2d = [
     "acacia-gizmos?/dimension-2d",
     "acacia-net?/dimension-2d",
     "acacia-tween?/dimension-2d",
+    "acacia-ui?/dimension-2d",
 ]
 dimension-3d = [
     "acacia-app/dimension-3d",
@@ -131,6 +133,7 @@ dimension-3d = [
     "acacia-gizmos?/dimension-3d",
     "acacia-net?/dimension-3d",
     "acacia-tween?/dimension-3d",
+    "acacia-ui?/dimension-3d",
 ]
 audio-analysis = ["acacia-audio?/analysis"]
 audio-flac = ["acacia-audio?/flac"]
@@ -157,8 +160,7 @@ acacia-tilemap = [
 acacia-ui = [
     "acacia-input",
     "acacia-window",
-    "dep:acacia-ui-script",
-    "acacia-script-rs/ui",
+    "dep:acacia-ui",
     "acacia-render2d?/ui-integration",
     "acacia-tween?/ui",
     "acacia-vfx?/ui",
@@ -168,7 +170,10 @@ acacia-audio = [
     "dep:acacia-audio",
     "acacia-tween?/audio",
 ]
-acacia-graph = ["acacia-ui"]
+acacia-graph = [
+    "acacia-ui",
+    "dep:acacia-graph-view-ui",
+]
 acacia-video = [
     "acacia-ui",
     "acacia-audio",

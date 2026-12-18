@@ -8,8 +8,8 @@
 
 //! Acacia engine facade: the one engine crate a game's Rust scripts and runtime
 //! plugins name. Each module is one engine crate's `script` module, the script
-//! API that crate declares; `script` is the API every script is written
-//! against. The feature lattice is generated from the engine-package catalog;
+//! API that crate declares, except `ui` and `graph`, which are the UI crates
+//! whole; `script` is the API every script is written against. The feature lattice is generated from the engine-package catalog;
 //! every feature name is an engine package id, the same vocabulary a C# game
 //! names in `acacia.toml`.
 
@@ -71,6 +71,8 @@ pub use acacia_environment::script as environment;
 pub use acacia_gizmos::script as gizmos;
 #[cfg(feature = "acacia-rendering")]
 pub use acacia_gpu::script as gpu;
+#[cfg(feature = "acacia-graph")]
+pub use acacia_graph_view_ui as graph;
 #[cfg(feature = "acacia-http-server")]
 pub use acacia_http_server::script as http_server;
 #[cfg(feature = "acacia-input")]
@@ -121,8 +123,10 @@ pub use acacia_tilemap::script::tilemap2d;
 pub use acacia_tilemap::script::tilemap3d;
 #[cfg(feature = "acacia-tweening")]
 pub use acacia_tween::script as tweening;
+// `ui` and `graph` are whole crates, not script modules, until the UI API
+// review settles what a script names there.
 #[cfg(feature = "acacia-ui")]
-pub use acacia_ui_script::script as ui;
+pub use acacia_ui as ui;
 #[cfg(any(feature = "acacia-particles2d", feature = "acacia-particles3d"))]
 pub use acacia_vfx::script as particles;
 #[cfg(feature = "acacia-video")]

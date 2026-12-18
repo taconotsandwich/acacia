@@ -292,7 +292,8 @@ fn with_features(path: String, features: &[String]) -> String {
 
 /// One `pub use <crate>::script as <module>;` of the facade, or one
 /// `pub use <crate>::script::<module>;` for a crate whose script module
-/// holds a submodule per dimension, with the features of the `#[cfg]`
+/// holds a submodule per dimension, or one `pub use <crate> as <module>;`
+/// for a crate the facade exposes whole, with the features of the `#[cfg]`
 /// before it.
 struct FacadeModule {
     /// The package the module's crate is, the facade's renames resolved.
@@ -320,7 +321,9 @@ fn facade_modules(engine_root: &Path) -> Vec<FacadeModule> {
     };
     let mut modules = Vec::new();
     let mut features = Vec::new();
-    for line in source.lines().map(str::trim) {
+    // Only the facade's top-level items are its modules: what `__private`
+    // and `mathematics` re-export inside themselves is indented.
+    for line in source.lines() {
         if line.starts_with("#[cfg(") {
             features = line
                 .split("feature = \"")
@@ -334,17 +337,22 @@ fn facade_modules(engine_root: &Path) -> Vec<FacadeModule> {
             .strip_prefix("pub use ")
             .and_then(|rest| rest.strip_suffix(';'))
             .and_then(|rest| {
-                let (crate_ident, rest) = rest.split_once("::script")?;
-                let (submodule, alias) = match rest.split_once(" as ") {
-                    Some((submodule, alias)) => (submodule, Some(alias)),
+                let (path, alias) = match rest.split_once(" as ") {
+                    Some((path, alias)) => (path, Some(alias)),
                     None => (rest, None),
                 };
-                let submodule = match submodule {
-                    "" => None,
-                    submodule => Some(submodule.strip_prefix("::")?),
+                let (crate_ident, name) = match (path.split_once("::script"), alias) {
+                    (Some((crate_ident, "")), alias) => (crate_ident, alias.unwrap_or("script")),
+                    (Some((crate_ident, submodule)), alias) => {
+                        (crate_ident, alias.unwrap_or(submodule.strip_prefix("::")?))
+                    }
+                    (None, Some(alias)) => (path, alias),
+                    (None, None) => return None,
                 };
-                let name = alias.or(submodule).unwrap_or("script");
-                Some((package(crate_ident.replace('_', "-")), name.to_owned()))
+                let is_ident =
+                    |text: &str| !text.is_empty() && text.chars().all(|c| c.is_ascii_alphanumeric() || c == '_');
+                (is_ident(crate_ident) && is_ident(name))
+                    .then(|| (package(crate_ident.replace('_', "-")), name.to_owned()))
             });
         if let Some((crate_name, name)) = module {
             modules.push(FacadeModule {
