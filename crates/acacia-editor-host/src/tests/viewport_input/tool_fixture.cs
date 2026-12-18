@@ -3,7 +3,9 @@ using Acacia.Editor.Authoring;
 using Acacia.Editor.World;
 using Acacia.Engine;
 using Acacia.Engine.Cameras3D;
+using Acacia.Engine.Input;
 using Acacia.Engine.Mathematics;
+using Acacia.Engine.Rendering3D;
 
 public static class ToolFixture
 {

@@ -1,6 +1,9 @@
 #nullable enable
 
 using System.Numerics;
+using Acacia.Engine.Physics;
+using Acacia.Engine.Physics2D;
+using Acacia.Engine.Physics3D;
 
 namespace Acacia.Engine;
 

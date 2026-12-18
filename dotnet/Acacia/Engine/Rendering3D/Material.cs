@@ -1,0 +1,206 @@
+using System.Buffers.Binary;
+using System.Numerics;
+using Acacia.Engine.Mathematics;
+using Acacia.Engine.Rendering;
+using Acacia.Engine.Serialization;
+
+namespace Acacia.Engine.Rendering3D;
+
+/// <summary>
+/// Abstract base class for materials. Wraps a material UUID stored in the
+/// Rust MaterialStore, accessed via lo/hi u64 halves across FFI.
+/// </summary>
+public abstract class Material
+{
+    internal readonly ulong IdLo;
+    internal readonly ulong IdHi;
+
+    internal Material(ulong idLo, ulong idHi)
+    {
+        IdLo = idLo;
+        IdHi = idHi;
+    }
+
+    /// <summary>Whether this material exists in the MaterialStore.</summary>
+    public bool Exists => NativeMethods.acacia_material_exists(IdLo, IdHi) != 0;
+
+    /// <summary>The material base color.</summary>
+    public Color BaseColor
+    {
+        get
+        {
+            unsafe
+            {
+                float r,
+                    g,
+                    b,
+                    a;
+                ThrowIfFailed(
+                    NativeMethods.acacia_material_get_color(IdLo, IdHi, (nint)(&r), (nint)(&g), (nint)(&b), (nint)(&a))
+                );
+                return new Color(r, g, b, a);
+            }
+        }
+        set => ThrowIfFailed(NativeMethods.acacia_material_set_color(IdLo, IdHi, value.R, value.G, value.B, value.A));
+    }
+
+    /// <summary>The shared texture asset sampled by Unlit and Lit materials.</summary>
+    public AssetRef<TextureAsset> BaseTextureAsset
+    {
+        get
+        {
+            unsafe
+            {
+                byte* assetId = stackalloc byte[16];
+                ThrowIfFailed(NativeMethods.acacia_material_get_base_texture(IdLo, IdHi, (nint)assetId));
+                return AssetRef<TextureAsset>.From(
+                    AssetId.FromUuid(UuidConvert.FromBigEndian(new ReadOnlySpan<byte>(assetId, 16)))
+                );
+            }
+        }
+        set
+        {
+            unsafe
+            {
+                byte* assetId = stackalloc byte[16];
+                UuidConvert.ToBigEndian(value.Id.Value, new Span<byte>(assetId, 16));
+                ThrowIfFailed(NativeMethods.acacia_material_set_base_texture(IdLo, IdHi, (nint)assetId));
+            }
+        }
+    }
+
+    /// <summary>The RuntimeTexture sampled by Unlit and Lit materials.</summary>
+    public RuntimeTexture? RuntimeBaseTexture
+    {
+        get
+        {
+            unsafe
+            {
+                ulong handle;
+                ThrowIfFailed(NativeMethods.acacia_material_get_base_runtime_texture(IdLo, IdHi, (nint)(&handle)));
+                return handle == 0 ? null : RuntimeTexture.WrapBorrowed(handle);
+            }
+        }
+        set => ThrowIfFailed(NativeMethods.acacia_material_set_base_runtime_texture(IdLo, IdHi, value?.Handle ?? 0));
+    }
+
+    /// <summary>The alpha blending mode of this material.</summary>
+    public AlphaMode AlphaMode
+    {
+        get
+        {
+            unsafe
+            {
+                byte mode;
+                float cutoff;
+                ThrowIfFailed(NativeMethods.acacia_material_get_alpha_mode(IdLo, IdHi, (nint)(&mode), (nint)(&cutoff)));
+                return (AlphaMode)mode;
+            }
+        }
+        set
+        {
+            EnumGuards.ThrowIfUndefined(value, nameof(value));
+            ThrowIfFailed(NativeMethods.acacia_material_set_alpha_mode(IdLo, IdHi, (byte)value, AlphaCutoff));
+        }
+    }
+
+    /// <summary>
+    /// The alpha cutoff threshold, used when <see cref="AlphaMode"/> is <see cref="AlphaMode.Cutoff"/>.
+    /// </summary>
+    public float AlphaCutoff
+    {
+        get
+        {
+            unsafe
+            {
+                byte mode;
+                float cutoff;
+                ThrowIfFailed(NativeMethods.acacia_material_get_alpha_mode(IdLo, IdHi, (nint)(&mode), (nint)(&cutoff)));
+                return cutoff;
+            }
+        }
+        set
+        {
+            unsafe
+            {
+                byte mode;
+                float cutoff;
+                ThrowIfFailed(NativeMethods.acacia_material_get_alpha_mode(IdLo, IdHi, (nint)(&mode), (nint)(&cutoff)));
+                ThrowIfFailed(NativeMethods.acacia_material_set_alpha_mode(IdLo, IdHi, mode, value));
+            }
+        }
+    }
+
+    /// <summary>UV tiling multiplier applied to material texture coordinates.</summary>
+    public Vector2 Tiling
+    {
+        get
+        {
+            unsafe
+            {
+                float x,
+                    y;
+                ThrowIfFailed(NativeMethods.acacia_material_get_tiling(IdLo, IdHi, (nint)(&x), (nint)(&y)));
+                return new Vector2(x, y);
+            }
+        }
+        set => ThrowIfFailed(NativeMethods.acacia_material_set_tiling(IdLo, IdHi, value.X, value.Y));
+    }
+
+    /// <summary>UV offset applied to material texture coordinates.</summary>
+    public Vector2 Offset
+    {
+        get
+        {
+            unsafe
+            {
+                float x,
+                    y;
+                ThrowIfFailed(NativeMethods.acacia_material_get_offset(IdLo, IdHi, (nint)(&x), (nint)(&y)));
+                return new Vector2(x, y);
+            }
+        }
+        set => ThrowIfFailed(NativeMethods.acacia_material_set_offset(IdLo, IdHi, value.X, value.Y));
+    }
+
+    /// <summary>Remove this material from the MaterialStore.</summary>
+    public void Destroy()
+    {
+        ThrowIfFailed(NativeMethods.acacia_material_destroy(IdLo, IdHi));
+    }
+
+    /// <summary>
+    /// Wrap this material's id as an <see cref="AssetRef{MaterialAsset}"/> so it can be
+    /// assigned to a renderer's material slot, e.g.
+    /// <c>renderer.Material = myUnlitMaterial.ToAssetRef();</c>.
+    /// A runtime-created material's id lives in the MaterialStore, not the asset registry,
+    /// so the returned reference is assignable to material slots but is not loadable via
+    /// <see cref="Assets.Load{T}(AssetRef{T})"/>.
+    /// </summary>
+    public AssetRef<MaterialAsset> ToAssetRef() => AssetRef<MaterialAsset>.From(LoHiToGuid(IdLo, IdHi));
+
+    /// <summary>
+    /// Convert a .NET Guid to the lo/hi u64 pair that matches
+    /// Rust's uuid::Uuid::as_u128() big-endian layout.
+    /// </summary>
+    internal static (ulong lo, ulong hi) GuidToLoHi(Guid guid)
+    {
+        Span<byte> buf = stackalloc byte[16];
+        UuidConvert.ToBigEndian(guid, buf);
+        return (BinaryPrimitives.ReadUInt64BigEndian(buf[8..]), BinaryPrimitives.ReadUInt64BigEndian(buf));
+    }
+
+    internal static System.Guid LoHiToGuid(ulong lo, ulong hi)
+    {
+        Span<byte> buf = stackalloc byte[16];
+        BinaryPrimitives.WriteUInt64BigEndian(buf, hi);
+        BinaryPrimitives.WriteUInt64BigEndian(buf[8..], lo);
+        return UuidConvert.FromBigEndian(buf);
+    }
+
+    internal static void ThrowIfFailed(StatusCode status)
+    {
+        if (status != StatusCode.Ok)
+            throw new InvalidOperationException(NativeErrors.Describe("Native material call failed", status));
+    }
+}

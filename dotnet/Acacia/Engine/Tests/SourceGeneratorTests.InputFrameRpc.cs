@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Numerics;
 using System.Reflection;
 using System.Runtime.Loader;
+using Acacia.Engine.Input;
 using Acacia.Engine.Networking;
 using Acacia.Shared;
 using Acacia.SourceGenerator;
@@ -197,7 +198,7 @@ namespace Game
             [.. TrustedPlatformReferences.Framework, MetadataReference.CreateFromFile(enginePath)],
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, allowUnsafe: true)
         );
-        Assert.Null(compilation.GetTypeByMetadataName("Acacia.Engine.InputUser"));
+        Assert.Null(compilation.GetTypeByMetadataName("Acacia.Engine.Input.InputUser"));
 
         GeneratorDriver driver = CSharpGeneratorDriver.Create(
             [new InputActionsGenerator().AsSourceGenerator(), new NetworkingGenerator().AsSourceGenerator()],

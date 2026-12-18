@@ -1,12 +1,19 @@
 using System.Numerics;
 using Acacia.Engine.Cameras;
 using Acacia.Engine.Rendering;
+using Acacia.Engine.Rendering3D;
 using Acacia.Engine.Serialization;
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW
+using Acacia.Engine.Window;
+#endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
 using Acacia.Engine.Cameras2D;
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
 using Acacia.Engine.Cameras3D;
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
+using Acacia.Engine.Rendering2D;
 #endif
 
 namespace Acacia.Engine.UI;

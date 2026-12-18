@@ -2,6 +2,7 @@
 
 [[types]]
 name = "ActionPhase"
+namespace = "Acacia.Engine.Input"
 kind = "enum"
 repr = "u8"
 generate_ffi = true
@@ -11,6 +12,7 @@ variants = ["Waiting", "Started", "Performed", "Canceled"]
 
 [[types]]
 name = "InputBlocking"
+namespace = "Acacia.Engine.Input"
 kind = "enum"
 repr = "u8"
 generate_ffi = true
@@ -20,6 +22,7 @@ variants = ["None", "BoundControls", "All"]
 
 [[types]]
 name = "GamepadStick"
+namespace = "Acacia.Engine.Input"
 kind = "enum"
 repr = "u8"
 generate_ffi = true

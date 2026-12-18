@@ -1,6 +1,7 @@
 using System.Numerics;
 using Acacia.Engine;
 using Acacia.Engine.CompilerServices;
+using Acacia.Engine.Input;
 
 namespace Acacia.Editor.Authoring;
 
@@ -101,7 +102,7 @@ internal sealed class EditorToolHost
     public ToolResponse Pointer(in ToolPointerEvent e) => _active?.Pointer(e) ?? ToolResponse.Ignored;
 
     /// <summary>
-    /// Offer the key named <paramref name="name"/>, an <see cref="Acacia.Engine.Key"/> name, to the active tool.
+    /// Offer the key named <paramref name="name"/>, an <see cref="Acacia.Engine.Input.Key"/> name, to the active tool.
     /// </summary>
     public ToolResponse Key(string name, bool pressed, ToolModifiers modifiers)
     {

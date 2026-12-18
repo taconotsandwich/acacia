@@ -91,12 +91,12 @@ pub fn emit_csharp_managed_component_kinds(model: &ApiModel) -> Vec<(String, Str
     let mut category_names = BTreeSet::new();
     for component in &components {
         for base in &component.csharp_bases {
-            category_names.insert(base.as_str());
+            category_names.insert((category_rank(category_ident(base)), base.as_str()));
         }
     }
     out.push_str("internal enum NativeComponentCategory : uint\n{\n");
     out.push_str("    Component = 0,\n");
-    for (index, category) in category_names.iter().enumerate() {
+    for (index, (_, category)) in category_names.iter().enumerate() {
         let ident = category_ident(category);
         write_package_if(&mut out, native_component_category_package(ident));
         writeln!(out, "    {} = {},", ident, index + 1).unwrap();
@@ -126,7 +126,7 @@ pub fn emit_csharp_managed_component_kinds(model: &ApiModel) -> Vec<(String, Str
         write_managed_component_package_endif(&mut out, managed_component_package(component));
     }
     out.push_str("        RegisterNativeCategory<Component>(NativeComponentCategory.Component);\n");
-    for category in &category_names {
+    for (_, category) in &category_names {
         let ident = category_ident(category);
         write_package_if(&mut out, native_component_category_package(ident));
         writeln!(
@@ -191,6 +191,27 @@ pub fn emit_csharp_managed_component_kinds(model: &ApiModel) -> Vec<(String, Str
     let mut files = vec![("Engine/ManagedComponentKinds.g.cs".to_string(), out)];
     files.extend(enablement::emit(model));
     files
+}
+
+/// The numbers the native component probe matches categories by, in
+/// order. A category outside the list follows them in name order.
+const FROZEN_CATEGORIES: [&str; 9] = [
+    "Collider2D",
+    "Collider3D",
+    "Joint2D",
+    "Joint3D",
+    "Renderer",
+    "Renderer2D",
+    "Renderer3D",
+    "ParticleSystem2D",
+    "ParticleSystem3D",
+];
+
+fn category_rank(ident: &str) -> usize {
+    FROZEN_CATEGORIES
+        .iter()
+        .position(|frozen| *frozen == ident)
+        .unwrap_or(FROZEN_CATEGORIES.len())
 }
 
 /// The `NativeComponentCategory` member a C# base type names: its last

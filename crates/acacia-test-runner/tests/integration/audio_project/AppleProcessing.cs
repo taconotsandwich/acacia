@@ -1,8 +1,9 @@
 using Acacia.Engine;
 using Acacia.Testing;
 using System.Diagnostics;
-using Mode = Acacia.Engine.AudioInputProcessingMode;
-using State = Acacia.Engine.AudioInputProcessingState;
+using Acacia.Engine.Audio;
+using Mode = Acacia.Engine.Audio.AudioInputProcessingMode;
+using State = Acacia.Engine.Audio.AudioInputProcessingState;
 
 internal static class AppleProcessing
 {

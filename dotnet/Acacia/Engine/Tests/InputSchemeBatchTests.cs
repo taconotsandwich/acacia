@@ -1,3 +1,4 @@
+using Acacia.Engine.Input;
 using Xunit;
 
 namespace Acacia.Engine.Tests;
@@ -22,24 +23,24 @@ public sealed class InputSchemeBatchTests
         first = (in ControlSchemeChanged change) =>
         {
             calls.Add("first:" + change.Current.Name);
-            SchemeChangedDispatcher.Unregister(Input.PrimaryUser, first);
+            SchemeChangedDispatcher.Unregister(Input.Input.PrimaryUser, first);
         };
         InputSchemeChangedHandler second = (in ControlSchemeChanged change) =>
             calls.Add("second:" + change.Current.Name);
-        SchemeChangedDispatcher.Register(Input.PrimaryUser, first);
-        SchemeChangedDispatcher.Register(Input.PrimaryUser, second);
+        SchemeChangedDispatcher.Register(Input.Input.PrimaryUser, first);
+        SchemeChangedDispatcher.Register(Input.Input.PrimaryUser, second);
         try
         {
             SchemeChangedDispatcher.DispatchBatch(
                 new[]
                 {
                     new ControlSchemeChanged(
-                        Input.PrimaryUser,
+                        Input.Input.PrimaryUser,
                         ControlScheme.None,
                         ControlScheme.FromName("KeyboardMouse")
                     ),
                     new ControlSchemeChanged(
-                        Input.PrimaryUser,
+                        Input.Input.PrimaryUser,
                         ControlScheme.FromName("KeyboardMouse"),
                         ControlScheme.FromName("Gamepad")
                     ),

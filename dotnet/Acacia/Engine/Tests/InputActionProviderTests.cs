@@ -1,4 +1,5 @@
 using Acacia.Engine.CompilerServices;
+using Acacia.Engine.Input;
 using Acacia.Shared;
 using Xunit;
 
@@ -47,7 +48,7 @@ public sealed class InputActionProviderTests : IDisposable
     [Fact]
     public void ActionModeProviderDrivesActionsAndBindingsAreSkipped()
     {
-        var user = Input.PrimaryUser;
+        var user = Input.Input.PrimaryUser;
         Assert.False(Fire(user).IsActuated);
         _provider.Context.Events.WriteAction(user, Fire(user).Untyped, InputValue.FromButton(true));
         Poll();
@@ -67,7 +68,7 @@ public sealed class InputActionProviderTests : IDisposable
     [Fact]
     public void PushingAContextReportsTheUsersActiveMaps()
     {
-        var user = Input.PrimaryUser;
+        var user = Input.Input.PrimaryUser;
         _provider.Context.AddDevice(new(InputLayouts.Gamepad, "Second action device"));
         Poll();
         _provider.Reports.Clear();
@@ -103,12 +104,12 @@ public sealed class InputActionProviderTests : IDisposable
             user.Pair(second.Device);
             return true;
         };
-        Assert.True(Input.PrimaryUser.OpenBindingPanel());
+        Assert.True(Input.Input.PrimaryUser.OpenBindingPanel());
         Assert.Equal(1, _provider.Panels);
         Assert.Equal(1, second.Panels);
         _provider.OnPanel = _ => false;
         second.OnPanel = _ => false;
-        Assert.False(Input.PrimaryUser.OpenBindingPanel());
+        Assert.False(Input.Input.PrimaryUser.OpenBindingPanel());
     }
 
     [Fact]
@@ -123,21 +124,21 @@ public sealed class InputActionProviderTests : IDisposable
             return false;
         };
         second.OnPanel = _ => throw new InvalidOperationException("provider survived play exit");
-        Assert.False(Input.PrimaryUser.OpenBindingPanel());
+        Assert.False(Input.Input.PrimaryUser.OpenBindingPanel());
         Assert.Equal(0, second.Panels);
         _world.PollProviders();
-        Assert.Empty(Input.Devices);
+        Assert.Empty(Input.Input.Devices);
     }
 
     [Fact]
     public void QueuedProviderActionsDoNotReachARemovedUser()
     {
-        var user = Input.AddUser();
+        var user = Input.Input.AddUser();
         user.Pair(_provider.Device);
         _provider.Context.Events.WriteAction(user, Fire(user).Untyped, InputValue.FromButton(true));
-        Input.RemoveUser(user);
+        Input.Input.RemoveUser(user);
         Poll();
-        Assert.False(Fire(Input.PrimaryUser).IsActuated);
+        Assert.False(Fire(Input.Input.PrimaryUser).IsActuated);
     }
 
     [Fact]
@@ -145,7 +146,7 @@ public sealed class InputActionProviderTests : IDisposable
     {
         _provider.Context.AddDevice(new(InputLayouts.Gamepad, "Another device"));
         Poll();
-        Assert.False(Input.PrimaryUser.OpenBindingPanel());
+        Assert.False(Input.Input.PrimaryUser.OpenBindingPanel());
         Assert.Equal(1, _provider.Panels);
     }
 
@@ -154,7 +155,7 @@ public sealed class InputActionProviderTests : IDisposable
     {
         var second = new OtherProvider(InputResolution.Actions);
         InputProviderRegistration.Register(() => second);
-        var user = Input.PrimaryUser;
+        var user = Input.Input.PrimaryUser;
         _provider.Context.Events.WriteAction(user, Fire(user).Untyped, InputValue.FromButton(true));
         Poll();
         Assert.True(Fire(user).IsActuated);
@@ -167,11 +168,11 @@ public sealed class InputActionProviderTests : IDisposable
     [Fact]
     public void RemovedUserReportsNoActiveMaps()
     {
-        var user = Input.AddUser();
+        var user = Input.Input.AddUser();
         user.Pair(_provider.Device);
         Poll();
         _provider.Reports.Clear();
-        Input.RemoveUser(user);
+        Input.Input.RemoveUser(user);
         Poll();
         Assert.Empty(Assert.Single(_provider.Reports, report => report.User == user).Maps);
     }
@@ -189,7 +190,7 @@ public sealed class InputActionProviderTests : IDisposable
             InputProviderRuntime.DispatchMaps();
             InputSession.End();
         };
-        Input.PrimaryUser.PushContext(new InputActionMap(XxHash64.HashUtf8("Menu"), "Menu"));
+        Input.Input.PrimaryUser.PushContext(new InputActionMap(XxHash64.HashUtf8("Menu"), "Menu"));
         Poll();
         Assert.Empty(second.Reports);
     }
@@ -202,7 +203,7 @@ public sealed class InputActionProviderTests : IDisposable
                 + ""","maps":{"Gameplay":{"default":true,"actions":{"Marker":{"type":"Pass"""
                 + """Through","value":"Marker"}}}}}"""
         );
-        var user = Input.PrimaryUser;
+        var user = Input.Input.PrimaryUser;
         ulong id = XxHash64.HashUtf8("Gameplay/Marker");
         ulong type = NativeMethods.acacia_input_action_value_type_id(user.Index, id);
         ulong schema = NativeMethods.acacia_input_action_value_schema_hash(user.Index, id);

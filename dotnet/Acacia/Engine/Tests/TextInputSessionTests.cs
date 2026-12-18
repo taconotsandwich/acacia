@@ -1,5 +1,7 @@
 using System.Text;
+using Acacia.Engine.Input;
 using Acacia.Engine.Mathematics;
+using Acacia.Engine.Window;
 using Acacia.SourceGenerator;
 using Xunit;
 
@@ -28,7 +30,9 @@ public sealed class TextInputSessionTests
 
         Run(world =>
         {
-            using TextInputSession session = Input.BeginTextInput(new TextInputOptions(new Rect(10f, 20f, 2f, 16f)));
+            using TextInputSession session = Input.Input.BeginTextInput(
+                new TextInputOptions(new Rect(10f, 20f, 2f, 16f))
+            );
             Assert.False(session.IsComposing);
 
             world.Text(NativeInputWorld.TextFact.CompositionEnabled);
@@ -60,20 +64,22 @@ public sealed class TextInputSessionTests
 
         Run(_ =>
         {
-            Assert.False(Window.Main.TextInputEnabled);
-            TextInputSession first = Input.BeginTextInput(new TextInputOptions(default, BlockGameplayKeys: false));
-            TextInputSession second = Input.BeginTextInput(new TextInputOptions(new Rect(4f, 8f, 1f, 12f)));
-            Assert.True(Window.Main.TextInputEnabled);
+            Assert.False(Window.Window.Main.TextInputEnabled);
+            TextInputSession first = Input.Input.BeginTextInput(
+                new TextInputOptions(default, BlockGameplayKeys: false)
+            );
+            TextInputSession second = Input.Input.BeginTextInput(new TextInputOptions(new Rect(4f, 8f, 1f, 12f)));
+            Assert.True(Window.Window.Main.TextInputEnabled);
 
             first.Dispose();
             first.Dispose();
             Assert.False(first.IsActive);
             Assert.True(second.IsActive);
-            Assert.True(Window.Main.TextInputEnabled);
+            Assert.True(Window.Window.Main.TextInputEnabled);
 
             second.SetCandidateArea(default);
             second.Dispose();
-            Assert.False(Window.Main.TextInputEnabled);
+            Assert.False(Window.Window.Main.TextInputEnabled);
             Assert.Throws<InvalidOperationException>(() => second.SetCandidateArea(new Rect(0f, 0f, 1f, 1f)));
         });
     }
@@ -86,13 +92,13 @@ public sealed class TextInputSessionTests
 
         Run(world =>
         {
-            TextInputSession session = Input.BeginTextInput(new TextInputOptions(default));
+            TextInputSession session = Input.Input.BeginTextInput(new TextInputOptions(default));
             world.Text(NativeInputWorld.TextFact.Commit, "a");
 
             InputSession.End();
 
             Assert.False(session.IsActive);
-            Assert.False(Window.Main.TextInputEnabled);
+            Assert.False(Window.Window.Main.TextInputEnabled);
             Assert.Equal(string.Empty, session.CommittedThisFrame);
             session.Dispose();
         });
@@ -109,7 +115,7 @@ public sealed class TextInputSessionTests
             world.HoldKeys("Space");
             Assert.True(JumpIsPressed());
 
-            TextInputSession session = Input.BeginTextInput(new TextInputOptions(default));
+            TextInputSession session = Input.Input.BeginTextInput(new TextInputOptions(default));
             world.HoldKeys("Space");
             Assert.False(JumpIsPressed());
             Assert.True(Keyboard.Current.IsPressed(Key.Space));
@@ -128,7 +134,7 @@ public sealed class TextInputSessionTests
 
         Run(world =>
         {
-            using TextInputSession session = Input.BeginTextInput(
+            using TextInputSession session = Input.Input.BeginTextInput(
                 new TextInputOptions(default, BlockGameplayKeys: false)
             );
             world.HoldKeys("Space");
@@ -145,9 +151,9 @@ public sealed class TextInputSessionTests
         Run(_ =>
         {
             Assert.Throws<InvalidOperationException>(() =>
-                Input.BeginTextInput(new TextInputOptions(new Rect(float.NaN, 0f, 1f, 1f)))
+                Input.Input.BeginTextInput(new TextInputOptions(new Rect(float.NaN, 0f, 1f, 1f)))
             );
-            using TextInputSession session = Input.BeginTextInput(new TextInputOptions(default));
+            using TextInputSession session = Input.Input.BeginTextInput(new TextInputOptions(default));
             Assert.Throws<InvalidOperationException>(() =>
                 session.SetCandidateArea(new Rect(0f, float.PositiveInfinity, 1f, 1f))
             );
@@ -166,7 +172,7 @@ public sealed class TextInputSessionTests
     {
         using NativeInputWorld world = NativeInputWorld.Install();
         world.LoadActions(Gameplay);
-        _ = Input.PrimaryUser.PushContext(
+        _ = Input.Input.PrimaryUser.PushContext(
             new InputActionMap(XxHash64.Hash(Encoding.UTF8.GetBytes("Gameplay")), "Gameplay")
         );
         try

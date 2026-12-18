@@ -7,6 +7,7 @@
 # alongside `HandleState` and `ProjectionType`; the schema has no say in that.
 [[types]]
 name = "VideoErrorCategory"
+namespace = "Acacia.Engine.Video"
 kind = "enum"
 repr = "u8"
 generate_ffi = true
@@ -27,6 +28,7 @@ variants = ["Unknown", "Av1Software", "Vulkan", "VideoToolbox", "WebCodecs"]
 # Mirrors `acacia_video::VideoReadiness`. Order matches `VideoReadiness::code`.
 [[types]]
 name = "VideoReadiness"
+namespace = "Acacia.Engine.Video"
 kind = "enum"
 repr = "u8"
 generate_ffi = true
@@ -37,6 +39,7 @@ variants = ["Loading", "Ready", "Failed"]
 # Mirrors `acacia_video::VideoPlaybackState`. Order matches `VideoPlaybackState::code`.
 [[types]]
 name = "VideoPlaybackState"
+namespace = "Acacia.Engine.Video"
 kind = "enum"
 repr = "u8"
 generate_ffi = true
@@ -48,6 +51,7 @@ variants = ["Stopped", "Playing", "Paused"]
 # matches `VideoFit::code`.
 [[types]]
 name = "VideoFit"
+namespace = "Acacia.Engine.Video"
 kind = "enum"
 repr = "u8"
 generate_ffi = true
@@ -119,6 +123,7 @@ fields = [
 # asserted against.
 [[types]]
 name = "VideoEventKind"
+namespace = "Acacia.Engine.Video"
 kind = "enum"
 repr = "u8"
 generate_ffi = true

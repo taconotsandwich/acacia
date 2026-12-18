@@ -1,3 +1,5 @@
+using Acacia.Engine.Audio;
+
 namespace Acacia.Engine;
 
 internal interface IAudioEffectProcessor : IAudioProcessor

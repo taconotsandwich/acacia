@@ -51,6 +51,6 @@ Package: `acacia-window`. Zone: runtime.
 
 ## Entry points
 
-- The C exports, called from `dotnet/Acacia/Engine/Window.cs` and kept
+- The C exports, called from `dotnet/Acacia/Engine/Window/Window.cs` and kept
   linked by `acacia-runtime` through `bindings/output/ffi_retain.rs`;
   `register`, called from `crates/acacia-runtime/src/package_ffi.rs`.

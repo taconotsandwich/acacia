@@ -25,7 +25,8 @@ namespace Acacia.SourceGenerator
                 .Select(static (file, ct) => (file.Path, ParseControlSchemes(file.GetText(ct)?.ToString())));
 
             IncrementalValueProvider<bool> hasControlSchemeApi = context.CompilationProvider.Select(
-                static (compilation, _) => compilation.GetTypeByMetadataName("Acacia.Engine.ControlScheme") is not null
+                static (compilation, _) =>
+                    compilation.GetTypeByMetadataName("Acacia.Engine.Input.ControlScheme") is not null
             );
             context.RegisterSourceOutput(
                 settings.Collect().Combine(namespaceProvider).Combine(hasControlSchemeApi),
@@ -110,7 +111,7 @@ namespace Acacia.SourceGenerator
                     + "UnsafeAccessorKind.Constructor)]"
             );
             sb.AppendLine(
-                "    private static extern global::Acacia.Engine.ControlScheme CreateScheme(ulong id, string name);"
+                "    private static extern global::Acacia.Engine.Input.ControlScheme CreateScheme(ulong id, string name);"
             );
             foreach (ControlSchemeInfo scheme in schemes)
             {
@@ -124,7 +125,7 @@ namespace Acacia.SourceGenerator
                             + "device picks another.</summary>"
                         : $"    /// <summary>The \"{documented}\" control scheme.</summary>"
                 );
-                sb.AppendLine($"    public static global::Acacia.Engine.ControlScheme {property} {{ get; }} =");
+                sb.AppendLine($"    public static global::Acacia.Engine.Input.ControlScheme {property} {{ get; }} =");
                 sb.AppendLine($"        CreateScheme(0x{id:X16}UL, \"{GeneratorStrings.LiteralBody(scheme.Name)}\");");
             }
             sb.AppendLine("}");

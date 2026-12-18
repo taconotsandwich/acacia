@@ -1,4 +1,5 @@
 using Acacia.Engine.CompilerServices;
+using Acacia.Engine.Rendering;
 using Acacia.Engine.Serialization;
 using Xunit;
 

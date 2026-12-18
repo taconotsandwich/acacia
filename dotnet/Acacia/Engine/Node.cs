@@ -1,3 +1,4 @@
+using Acacia.Engine.Rendering;
 using Acacia.Engine.Serialization;
 
 namespace Acacia.Engine;

@@ -1,6 +1,7 @@
 using System.Reflection;
 using System.Runtime.Loader;
 using System.Text;
+using Acacia.Engine.Input;
 using Acacia.SourceGenerator;
 using Microsoft.CodeAnalysis;
 using Xunit;

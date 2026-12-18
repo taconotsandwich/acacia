@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using Acacia.Engine.Audio;
 using Xunit;
 
 namespace Acacia.Engine.Tests;
@@ -20,7 +21,7 @@ public sealed class AudioTimeStretchTests
         {
             Assert.Throws<ArgumentOutOfRangeException>(() => instance.TimeStretch = options);
             Assert.Throws<ArgumentOutOfRangeException>(() =>
-                Audio.PlayEvent(null!, new AudioEventPlayOptions { TimeStretch = options })
+                Audio.Audio.PlayEvent(null!, new AudioEventPlayOptions { TimeStretch = options })
             );
         }
         Assert.Throws<ArgumentOutOfRangeException>(() => instance.Tempo = float.NaN);

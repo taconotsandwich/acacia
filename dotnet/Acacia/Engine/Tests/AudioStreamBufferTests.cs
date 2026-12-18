@@ -1,3 +1,4 @@
+using Acacia.Engine.Audio;
 using Xunit;
 
 namespace Acacia.Engine.Tests;
@@ -22,13 +23,13 @@ public class AudioStreamBufferTests
                 new AudioStreamBufferOptions { PrebufferPercent = uint.MaxValue },
             }
         )
-            Assert.Throws<ArgumentOutOfRangeException>(() => Audio.StreamBuffers = options);
+            Assert.Throws<ArgumentOutOfRangeException>(() => Audio.Audio.StreamBuffers = options);
     }
 
     [Fact]
     public void BufferControlsRequireAnAudioWorld()
     {
-        Assert.Throws<InvalidOperationException>(() => Audio.StreamBuffers);
-        Assert.Throws<InvalidOperationException>(() => Audio.StreamBuffers = new AudioStreamBufferOptions());
+        Assert.Throws<InvalidOperationException>(() => Audio.Audio.StreamBuffers);
+        Assert.Throws<InvalidOperationException>(() => Audio.Audio.StreamBuffers = new AudioStreamBufferOptions());
     }
 }

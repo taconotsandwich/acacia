@@ -34,9 +34,9 @@ namespace Acacia.SourceGenerator
                 context.CompilationProvider.Select(
                     static (compilation, _) =>
                         (
-                            compilation.GetTypeByMetadataName("Acacia.Engine.InputUser") is not null,
-                            compilation.GetTypeByMetadataName("Acacia.Engine.InputButtonState") is not null
-                                && compilation.GetTypeByMetadataName("Acacia.Engine.InputPose") is not null,
+                            compilation.GetTypeByMetadataName("Acacia.Engine.Input.InputUser") is not null,
+                            compilation.GetTypeByMetadataName("Acacia.Engine.Input.InputButtonState") is not null
+                                && compilation.GetTypeByMetadataName("Acacia.Engine.Input.InputPose") is not null,
                             NetworkingGenerator.HasPostcardCodec(compilation)
                         )
                 );

@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-/// Four-bone skinning influence for one vertex, matching `Acacia.Engine.SkinInfluence`.
+/// Four-bone skinning influence for one vertex, matching `Acacia.Engine.Rendering3D.SkinInfluence`.
 #[repr(C)]
 #[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
 pub struct SkinInfluence {

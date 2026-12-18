@@ -1,3 +1,4 @@
+using Acacia.Engine.Audio;
 using Acacia.Engine.CompilerServices;
 
 namespace Acacia.Engine.Timeline;

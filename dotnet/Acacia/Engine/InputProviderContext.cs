@@ -1,3 +1,7 @@
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_INPUT || ACACIA_ENGINE_PACKAGE_ACACIA_NETWORKING
+using Acacia.Engine.Input;
+#endif
+
 namespace Acacia.Engine;
 
 internal sealed partial class InputProviderContext

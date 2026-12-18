@@ -293,7 +293,7 @@ fn data_asset_engine_type_shows_engine_hint_not_build_prompt() {
     let (_temp, state, _service, asset_id, _file) = project_with_data_asset(
         Some(&data_manifest_fixture()),
         "assets/data/input.acaciadata",
-        "type = \"Acacia.Engine.InputSettingsAsset\"\n",
+        "type = \"Acacia.Engine.Input.InputSettingsAsset\"\n",
     );
     let rows = inspector_rows_for(&state, &asset_id);
     let hint = rows.iter().find(|f| f.group == DATA_HINT_GROUP).unwrap();
@@ -313,7 +313,7 @@ fn data_asset_engine_type_skips_build_prompt_even_with_empty_manifest() {
     let (_temp, state, _service, asset_id, _file) = project_with_data_asset(
         None,
         "assets/data/physics.acaciadata",
-        "type = \"Acacia.Engine.PhysicsSettings2DAsset\"\n",
+        "type = \"Acacia.Engine.Physics2D.PhysicsSettings2DAsset\"\n",
     );
     let rows = inspector_rows_for(&state, &asset_id);
     let hint = rows.iter().find(|f| f.group == DATA_HINT_GROUP).unwrap();

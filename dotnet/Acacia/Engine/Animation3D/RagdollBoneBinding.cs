@@ -1,6 +1,7 @@
 #nullable enable
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
 using System.Numerics;
+using Acacia.Engine.Physics3D;
 
 namespace Acacia.Engine.Animation3D;
 

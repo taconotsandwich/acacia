@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using Acacia.Engine.Audio;
 using Xunit;
 
 namespace Acacia.Engine.Tests;
@@ -30,16 +31,19 @@ public class AudioAutomationTests
         {
             var point = new AudioAutomationPoint(0, volume);
             Assert.Throws<ArgumentOutOfRangeException>(() => handle.AddPoint(point));
-            Assert.Throws<ArgumentOutOfRangeException>(() => Audio.ScheduleAutomation(bus, new[] { point }));
+            Assert.Throws<ArgumentOutOfRangeException>(() => Audio.Audio.ScheduleAutomation(bus, new[] { point }));
         }
         Assert.Equal(-1, pan.Resolve(new AudioAutomationPoint(0, -1)).Value);
         foreach (float value in new[] { -1.1f, 1.1f, float.NaN })
             Assert.Throws<ArgumentOutOfRangeException>(() =>
-                Audio.ScheduleAutomation(pan, new[] { new AudioAutomationPoint(0, value) })
+                Audio.Audio.ScheduleAutomation(pan, new[] { new AudioAutomationPoint(0, value) })
             );
         Assert.Throws<ArgumentOutOfRangeException>(() => handle.AddPoint(new AudioAutomationPoint(0, 1, (FadeShape)9)));
         Assert.Throws<ArgumentException>(() =>
-            Audio.ScheduleAutomation(voice, new[] { new AudioAutomationPoint(20, 1), new AudioAutomationPoint(20, 0) })
+            Audio.Audio.ScheduleAutomation(
+                voice,
+                new[] { new AudioAutomationPoint(20, 1), new AudioAutomationPoint(20, 0) }
+            )
         );
         Assert.Throws<ArgumentException>(() =>
             handle.ReplacePoints(new[] { new AudioAutomationPoint(20, 1), new AudioAutomationPoint(10, 0) })
@@ -69,7 +73,7 @@ public class AudioAutomationTests
             Assert.Equal(target, handle.Target);
             Assert.Throws<InvalidOperationException>(() => handle.Points);
             Assert.Throws<InvalidOperationException>(() =>
-                Audio.ScheduleAutomation(target, new[] { new AudioAutomationPoint(1ul << 40, 0.5f) })
+                Audio.Audio.ScheduleAutomation(target, new[] { new AudioAutomationPoint(1ul << 40, 0.5f) })
             );
             Assert.Throws<InvalidOperationException>(() => handle.ReplacePoints(Array.Empty<AudioAutomationPoint>()));
             Assert.Throws<InvalidOperationException>(() => handle.AddPoint(new AudioAutomationPoint(10, 1)));
@@ -113,7 +117,7 @@ public class AudioAutomationTests
                 Assert.Equal((byte)target.Kind, native.Kind);
                 Assert.Equal(preFader ? (byte)1 : (byte)0, native.Tap);
                 Assert.Throws<ArgumentOutOfRangeException>(() =>
-                    Audio.ScheduleAutomation(target, new[] { new AudioAutomationPoint(0, -1) })
+                    Audio.Audio.ScheduleAutomation(target, new[] { new AudioAutomationPoint(0, -1) })
                 );
             }
         }
@@ -171,7 +175,7 @@ public class AudioAutomationTests
             Assert.Equal(value, target.Resolve(new AudioAutomationPoint(1ul << 42, value)).Value);
         foreach (float value in new[] { -24.1f, 24.1f, float.NaN, float.PositiveInfinity })
             Assert.Throws<ArgumentOutOfRangeException>(() =>
-                Audio.ScheduleAutomation(target, new[] { new AudioAutomationPoint(0, value) })
+                Audio.Audio.ScheduleAutomation(target, new[] { new AudioAutomationPoint(0, value) })
             );
     }
 }

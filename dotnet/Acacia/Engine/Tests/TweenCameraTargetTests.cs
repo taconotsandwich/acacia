@@ -2,6 +2,9 @@ using Acacia.Engine.Cameras;
 using Acacia.Engine.Cameras2D;
 using Acacia.Engine.Cameras3D;
 using Acacia.Engine.Curves;
+using Acacia.Engine.Rendering;
+using Acacia.Engine.Rendering2D;
+using Acacia.Engine.Rendering3D;
 using Acacia.Engine.Tweening;
 using Xunit;
 

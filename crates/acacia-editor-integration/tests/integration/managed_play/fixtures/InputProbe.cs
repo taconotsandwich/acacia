@@ -8,6 +8,7 @@
 
 using System.Numerics;
 using Acacia.Engine;
+using Acacia.Engine.Input;
 
 public sealed partial class InputProbe : AcaciaScript3D, IUpdate
 {

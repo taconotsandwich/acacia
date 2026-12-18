@@ -1,4 +1,6 @@
 using Acacia.Engine.CompilerServices;
+using Acacia.Engine.Input;
+using Acacia.Engine.Rendering;
 using Acacia.Shared;
 using Xunit;
 
@@ -12,7 +14,7 @@ public sealed class InputProviderTests : IDisposable
         """{"maps":{"Gameplay":{"default":true"""
         + ""","actions":{"Fire":{"type":"Button","bindings":[{"path":"Gamepad/South"}]}}}}}""";
     private static InputAction<bool> Fire =>
-        new(Input.PrimaryUser, XxHash64.HashUtf8("Gameplay/Fire"), "Gameplay/Fire", InputTypes.Button);
+        new(Input.Input.PrimaryUser, XxHash64.HashUtf8("Gameplay/Fire"), "Gameplay/Fire", InputTypes.Button);
 
     public InputProviderTests()
     {
@@ -109,7 +111,7 @@ public sealed class InputProviderTests : IDisposable
         Assert.Equal(1, _provider.Stops);
         _world.PollProviders();
         Assert.False(device.IsConnected);
-        Assert.Empty(Input.Devices);
+        Assert.Empty(Input.Input.Devices);
         Assert.Throws<ObjectDisposedException>(() => context.Events.Write(device, path, true));
         InputSession.End();
         Assert.Equal(1, _provider.Stops);
@@ -122,8 +124,8 @@ public sealed class InputProviderTests : IDisposable
         Assert.Equal("Confirm", slot.DisplayName);
         Assert.Equal(TestProvider.Icon, slot.Glyph);
         Assert.Equal("Confirm", _provider.Device.DisplayName(slot.Path));
-        Input.PrimaryUser.Pair(_provider.Device);
-        Input.PrimaryUser.Rumble(0.25f, 0.5f, TimeSpan.FromSeconds(1));
+        Input.Input.PrimaryUser.Pair(_provider.Device);
+        Input.Input.PrimaryUser.Rumble(0.25f, 0.5f, TimeSpan.FromSeconds(1));
         Poll();
         Assert.Contains(_provider.Rumbles, effect => effect.LowFrequency == 0.25f && effect.HighFrequency == 0.5f);
     }
@@ -131,7 +133,7 @@ public sealed class InputProviderTests : IDisposable
     [Fact]
     public void DeviceWithAPlatformUserJoinsThatUser()
     {
-        var user = Input.AddUser();
+        var user = Input.Input.AddUser();
         user.Pair(_provider.Device);
         var other = _provider.Context.AddDevice(new(InputLayouts.Gamepad, "Second", new(7)));
         Poll();
@@ -168,7 +170,7 @@ public sealed class InputProviderTests : IDisposable
         });
         InputProviderRuntime.BeginGeneration();
         Assert.Equal(0, provider.Starts);
-        Assert.Empty(Input.Devices);
+        Assert.Empty(Input.Input.Devices);
     }
 
     [Theory]
@@ -182,7 +184,7 @@ public sealed class InputProviderTests : IDisposable
             _provider.OnPoll = InputSession.End;
         Poll();
         Assert.Equal(1, _provider.Stops);
-        Assert.Empty(Input.Devices);
+        Assert.Empty(Input.Input.Devices);
         Assert.False(Fire.IsActuated);
     }
 
@@ -191,7 +193,7 @@ public sealed class InputProviderTests : IDisposable
     {
         _provider.OnDisplay = () => _provider.Context.RemoveDevice(_provider.Device);
         Poll();
-        Assert.Empty(Input.Devices);
+        Assert.Empty(Input.Input.Devices);
     }
 
     [Fact]

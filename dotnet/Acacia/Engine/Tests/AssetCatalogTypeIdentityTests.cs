@@ -1,6 +1,7 @@
 using System.Reflection;
 using System.Text;
 using System.Text.RegularExpressions;
+using Acacia.Engine.Input;
 using Xunit;
 
 namespace Acacia.Engine.Tests;

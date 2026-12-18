@@ -1,3 +1,8 @@
+using Acacia.Engine.Audio;
+using Acacia.Engine.Input;
+using Acacia.Engine.Physics2D;
+using Acacia.Engine.Physics3D;
+
 namespace Acacia.Engine;
 
 internal static class EngineEventBlock

@@ -66,7 +66,8 @@ namespace Acacia.SourceGenerator
             );
 
             IncrementalValueProvider<bool> hasAudioApi = context.CompilationProvider.Select(
-                static (compilation, _) => compilation.GetTypeByMetadataName("Acacia.Engine.AudioMixer") is not null
+                static (compilation, _) =>
+                    compilation.GetTypeByMetadataName("Acacia.Engine.Audio.AudioMixer") is not null
             );
 
             context.RegisterSourceOutput(

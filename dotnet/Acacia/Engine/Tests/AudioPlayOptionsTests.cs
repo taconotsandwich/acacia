@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using Acacia.Engine.Audio;
 using Xunit;
 
 namespace Acacia.Engine.Tests;
@@ -79,7 +80,7 @@ public sealed class AudioPlayOptionsTests
             new AudioPlayScope(new AudioPlayOptions { LoopRegion = new(4, 3) })
         );
         Assert.Throws<ArgumentException>(() =>
-            Audio.PlayOscillator(options: new AudioPlayOptions { LoopRegion = new(4, 8) })
+            Audio.Audio.PlayOscillator(options: new AudioPlayOptions { LoopRegion = new(4, 8) })
         );
         Assert.Throws<ArgumentException>(() =>
             new AudioPlayScope(

@@ -1,5 +1,6 @@
 using System.Text;
 using Acacia.Engine.CompilerServices;
+using Acacia.Engine.Input;
 using Acacia.SourceGenerator;
 using Xunit;
 
@@ -19,13 +20,13 @@ public sealed class InputActionHandleTests
         if (!NativeInputWorld.IsAvailable)
             return;
         using NativeInputWorld world = NativeInputWorld.Install();
-        InputAction<bool> jump = Jump(Input.PrimaryUser);
+        InputAction<bool> jump = Jump(Input.Input.PrimaryUser);
         int starts = 0;
         void Count(in InputActionContext<bool> context) => starts++;
         jump.Started += Count;
         try
         {
-            world.InjectButton(Input.PrimaryUser.Index, JumpId, ActionPhase.Started);
+            world.InjectButton(Input.Input.PrimaryUser.Index, JumpId, ActionPhase.Started);
             InputCallbackDispatcher.DrainAndDispatch();
 
             Assert.True(jump.IsValid);
@@ -46,7 +47,7 @@ public sealed class InputActionHandleTests
         using NativeInputWorld world = NativeInputWorld.Install();
         int index = NativeMethods.acacia_input_add_user();
         Assert.Equal(1, index);
-        InputAction<bool> primaryJump = Jump(Input.PrimaryUser);
+        InputAction<bool> primaryJump = Jump(Input.Input.PrimaryUser);
         InputAction<bool> secondJump = Jump(new InputUser(index));
         int primaryStarts = 0;
         int secondStarts = 0;

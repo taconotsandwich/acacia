@@ -1,6 +1,7 @@
 using System.Buffers;
 using System.Runtime.InteropServices;
 using System.Text.Json;
+using Acacia.Engine.Input;
 
 namespace Acacia.Engine;
 
@@ -31,7 +32,7 @@ public static partial class PlayModeRuntime
                 using (var writer = new Utf8JsonWriter(buffer))
                 {
                     writer.WriteStartArray();
-                    foreach (InputHandlerInfo handler in Input.GetHandlers())
+                    foreach (InputHandlerInfo handler in Input.Input.GetHandlers())
                     {
                         writer.WriteStartObject();
                         writer.WriteNumber("user_index", handler.UserIndex);

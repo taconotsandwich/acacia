@@ -1,4 +1,6 @@
 using System.Runtime.InteropServices;
+using Acacia.Engine.Audio;
+using Acacia.Engine.Input;
 using PinnedHandle = System.Runtime.InteropServices.GCHandle;
 
 namespace Acacia.Engine;

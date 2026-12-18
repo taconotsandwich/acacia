@@ -1,5 +1,6 @@
 using System.Runtime.Loader;
 using Acacia.Engine.CompilerServices;
+using Acacia.Engine.Input;
 using Acacia.SourceGenerator;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
@@ -24,11 +25,11 @@ controls = [{ name = "Paddle", value = "button", usages = ["Launch"] }]
             output.GetTypeByMetadataName("Demo.SpecialPadControls")
         );
         Assert.Equal(
-            "Acacia.Engine.InputControlPath",
+            "Acacia.Engine.Input.InputControlPath",
             Assert.Single(controls.GetMembers("Paddle").OfType<IPropertySymbol>()).Type.ToDisplayString()
         );
         Assert.Equal(
-            "Acacia.Engine.InputDeviceLayout",
+            "Acacia.Engine.Input.InputDeviceLayout",
             Assert.Single(controls.GetMembers("Layout").OfType<IPropertySymbol>()).Type.ToDisplayString()
         );
         Assert.Null(output.GetTypeByMetadataName("Demo.GamepadControls"));
@@ -74,7 +75,7 @@ controls = [{ name = "Paddle", value = "button", usages = ["Launch"] }]
                     (InputControlPath)controls.GetProperty("South")!.GetValue(null)!
                 );
                 Assert.Equal("SpecialPad", ((InputDeviceLayout)controls.GetProperty("Layout")!.GetValue(null)!).Name);
-                Assert.True(Assert.Single(Input.Devices).IsConnected);
+                Assert.True(Assert.Single(Input.Input.Devices).IsConnected);
                 InputSession.End();
             }
         }
@@ -173,7 +174,7 @@ controls = [{ name = "Paddle", value = "button", usages = ["Launch"] }]
                 InputProviderRuntime.BeginGeneration();
                 ScriptBridge.InvokeInputProviders();
                 world.PollProviders();
-                Assert.Equal("SpecialPad", Assert.Single(Input.Devices).Layout.Name);
+                Assert.Equal("SpecialPad", Assert.Single(Input.Input.Devices).Layout.Name);
             }
             finally
             {

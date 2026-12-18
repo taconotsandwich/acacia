@@ -1,4 +1,5 @@
 using Acacia.Engine.Cameras3D;
+using Acacia.Engine.Rendering3D;
 using Xunit;
 
 namespace Acacia.Engine.Tests;

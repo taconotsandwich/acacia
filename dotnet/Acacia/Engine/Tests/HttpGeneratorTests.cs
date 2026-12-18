@@ -1,8 +1,10 @@
-using Acacia.Engine.Http;
 using Acacia.SourceGenerator;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Xunit;
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_HTTP || ACACIA_ENGINE_PACKAGE_ACACIA_HTTP_SERVER
+using Acacia.Engine.Http;
+#endif
 
 namespace Acacia.Engine.Tests;
 

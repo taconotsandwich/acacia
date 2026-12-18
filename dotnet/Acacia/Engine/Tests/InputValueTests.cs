@@ -1,5 +1,6 @@
 using System.Numerics;
 using Acacia.Engine.CompilerServices;
+using Acacia.Engine.Input;
 using Xunit;
 
 namespace Acacia.Engine.Tests;
@@ -305,7 +306,7 @@ public class InputValueTests
     [Fact]
     public void InputAction_RejectsNullHandler()
     {
-        InputAction<bool> action = new(Input.PrimaryUser, 1UL, "Gameplay/Jump", InputTypes.Button);
+        InputAction<bool> action = new(Input.Input.PrimaryUser, 1UL, "Gameplay/Jump", InputTypes.Button);
         Assert.Throws<ArgumentNullException>(() => action.Started += null!);
         Assert.Throws<ArgumentNullException>(() => action.Performed += null!);
         Assert.Throws<ArgumentNullException>(() => action.Actuated += null!);
@@ -317,7 +318,7 @@ public class InputValueTests
     {
         using var world = NativeInputWorld.Install();
         world.DeviceFrame("""{"devices":[{"id":1,"layout":"Mouse","name":"Mouse"}]}""");
-        var position = Assert.Single(Input.Devices[0].Controls, control => control.Name == "Position");
+        var position = Assert.Single(Input.Input.Devices[0].Controls, control => control.Name == "Position");
         Assert.Throws<InvalidOperationException>(() => position.StartedThisFrame);
         Assert.Throws<InvalidOperationException>(() => position.CanceledThisFrame);
     }
@@ -331,7 +332,7 @@ public class InputValueTests
                 + """{"id":11,"layout":"Gamepad","name":"Owned","platform_user":7}]}"""
         );
         Assert.True(default(PlatformUserId).IsNone);
-        Assert.True(Input.Devices[0].PlatformUser.IsNone);
-        Assert.Equal(new PlatformUserId(7), Input.Devices[1].PlatformUser);
+        Assert.True(Input.Input.Devices[0].PlatformUser.IsNone);
+        Assert.Equal(new PlatformUserId(7), Input.Input.Devices[1].PlatformUser);
     }
 }

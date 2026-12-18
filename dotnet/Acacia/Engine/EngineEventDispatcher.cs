@@ -1,4 +1,7 @@
 using System.Buffers;
+using Acacia.Engine.Physics;
+using Acacia.Engine.Physics2D;
+using Acacia.Engine.Physics3D;
 #if !ACACIA_BROWSER && (!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NETWORKING)
 using System.Runtime.InteropServices;
 #endif

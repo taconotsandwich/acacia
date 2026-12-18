@@ -1,6 +1,7 @@
 using Acacia.Editor;
 using Acacia.Editor.Windows;
 using Acacia.Engine;
+using Acacia.Engine.Input;
 using Acacia.Engine.UI;
 
 [EditorWindow("fixture.presentation-probe", Title = "Probe", Category = "Tools", Dock = DockArea.Right, Instances = EditorWindowInstances.Multiple)]

@@ -1,3 +1,5 @@
+using Acacia.Engine.Input;
+
 namespace Acacia.Engine.UI;
 
 public sealed record UICollectionChange

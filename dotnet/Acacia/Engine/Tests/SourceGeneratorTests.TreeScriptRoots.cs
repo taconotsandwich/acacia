@@ -50,7 +50,7 @@ public partial class SourceGeneratorTests
         Assert.Matches(@"K_\d+ = \{ ""icon"", ""spare"" \};", codec);
         Assert.Matches(@"K_\d+ = Array\.Empty<string>\(\);", codec);
         Assert.Contains(
-            "ScriptSerializer.LoadedAsset<global::Acacia.Engine.TextureAsset>(v)",
+            "ScriptSerializer.LoadedAsset<global::Acacia.Engine.Rendering.TextureAsset>(v)",
             codec,
             StringComparison.Ordinal
         );

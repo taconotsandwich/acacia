@@ -1,5 +1,6 @@
 [[types]]
 name = "StepPosition"
+namespace = "Acacia.Engine.Curves"
 kind = "enum"
 repr = "u8"
 generate_ffi = true
@@ -9,6 +10,7 @@ doc = "Where an Ease::Steps curve jumps within each step interval."
 
 [[types]]
 name = "EaseDirection"
+namespace = "Acacia.Engine.Curves"
 kind = "enum"
 repr = "u8"
 generate_ffi = true
@@ -18,6 +20,7 @@ doc = "Direction of parameterized Back or Elastic easing curves."
 
 [[types]]
 name = "CurveInterpolation"
+namespace = "Acacia.Engine.Curves"
 kind = "enum"
 repr = "u8"
 generate_ffi = true

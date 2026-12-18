@@ -1,4 +1,11 @@
+using Acacia.Engine.Audio;
+using Acacia.Engine.Rendering3D;
 using Acacia.Engine.Serialization;
+using Acacia.Engine.Video;
+using Acacia.Engine.Zones;
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_GRAPH
+using Acacia.Engine.Graph;
+#endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D
 using Acacia.Engine.Animation2D;
 #endif
@@ -9,6 +16,12 @@ using Acacia.Engine.Animation3D;
 using Acacia.Engine.Rendering;
 #elif ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
 using Acacia.Engine.Rendering;
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COMPUTE
+using Acacia.Engine.Compute;
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
+using Acacia.Engine.Rendering2D;
 #endif
 
 namespace Acacia.Engine;

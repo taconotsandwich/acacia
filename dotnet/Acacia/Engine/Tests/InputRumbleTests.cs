@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Acacia.Engine.Input;
 using Xunit;
 
 namespace Acacia.Engine.Tests;
@@ -24,13 +25,13 @@ public sealed class InputRumbleTests : IDisposable
     [Fact]
     public void RumbleReachesEveryPairedPad()
     {
-        var user = Input.PrimaryUser;
+        var user = Input.Input.PrimaryUser;
         user.Rumble(0.25f, 0.75f, TimeSpan.FromMilliseconds(500));
         Assert.Empty(Calls());
-        user.Pair(Input.Devices[0]);
-        user.Pair(Input.Devices[1]);
-        var other = Input.AddUser();
-        other.Pair(Input.Devices[2]);
+        user.Pair(Input.Input.Devices[0]);
+        user.Pair(Input.Input.Devices[1]);
+        var other = Input.Input.AddUser();
+        other.Pair(Input.Input.Devices[2]);
         user.Rumble(0.25f, 0.75f, TimeSpan.FromMilliseconds(500));
         Assert.Equal(new uint[] { 7, 9 }, Calls().Select(call => call.Device).Order().ToArray());
         Assert.All(Calls(), call =>
@@ -51,8 +52,8 @@ public sealed class InputRumbleTests : IDisposable
     [Fact]
     public void RumbleValidatesArgumentsBeforeReachingTheProvider()
     {
-        var user = Input.PrimaryUser;
-        user.Pair(Input.Devices[0]);
+        var user = Input.Input.PrimaryUser;
+        user.Pair(Input.Input.Devices[0]);
         foreach (float invalid in new[] { -0.1f, 1.1f, float.NaN, float.PositiveInfinity })
         {
             Assert.Throws<ArgumentOutOfRangeException>(() => user.Rumble(invalid, 0.5f, TimeSpan.Zero));
@@ -66,11 +67,11 @@ public sealed class InputRumbleTests : IDisposable
     [Fact]
     public void ChangingDeviceOwnershipStopsThePreviousUsersRumble()
     {
-        var user = Input.PrimaryUser;
-        var device = Input.Devices[0];
+        var user = Input.Input.PrimaryUser;
+        var device = Input.Input.Devices[0];
         user.Pair(device);
         user.Rumble(1, 1, TimeSpan.FromSeconds(10));
-        var next = Input.AddUser();
+        var next = Input.Input.AddUser();
         next.Pair(device);
         Assert.True(Calls()[^1].Stopped);
         next.Rumble(0.5f, 0.5f, TimeSpan.FromSeconds(1));
@@ -81,7 +82,7 @@ public sealed class InputRumbleTests : IDisposable
         Assert.True(Calls()[^1].Stopped);
         next.Pair(device);
         next.Rumble(0.5f, 0.5f, TimeSpan.FromSeconds(1));
-        Input.RemoveUser(next);
+        Input.Input.RemoveUser(next);
         Assert.True(Calls()[^1].Stopped);
         Assert.Throws<InvalidOperationException>(() => next.StopRumble());
     }

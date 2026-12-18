@@ -1,3 +1,5 @@
+using Acacia.Engine.Networking;
+
 // W4c end-to-end networking integration tests.
 //
 // Exercises the W4b FFI + W4c source-generator + W4c managed API pipeline

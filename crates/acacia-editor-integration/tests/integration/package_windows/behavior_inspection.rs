@@ -33,7 +33,6 @@ const CHILD_TIMEOUT: Duration = Duration::from_secs(120);
 
 const BRAIN: &str = r#"using Acacia.Engine;
 using Acacia.Engine.Behavior;
-using Acacia.Engine.Gameplay;
 
 public sealed partial class InspectedBrain : AgentBrain
 {

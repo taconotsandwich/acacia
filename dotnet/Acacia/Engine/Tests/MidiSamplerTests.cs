@@ -1,5 +1,6 @@
 using System.Numerics;
 using System.Runtime.InteropServices;
+using Acacia.Engine.Audio;
 using Xunit;
 
 namespace Acacia.Engine.Tests;
@@ -71,12 +72,12 @@ public class MidiSamplerTests
                 },
             }
         )
-            Assert.Throws<ArgumentOutOfRangeException>(() => Audio.PlayMidi(bank, sampler: invalid));
-        Assert.Throws<ArgumentException>(() => Audio.PlayMidi(bank, sampler: options));
-        Assert.Throws<ArgumentException>(() => Audio.PlayMidi(bank, options: new() { Looping = true }));
-        Assert.Throws<ArgumentException>(() => Audio.PlayMidi(bank, options: new() { StartTime = 1 }));
+            Assert.Throws<ArgumentOutOfRangeException>(() => Audio.Audio.PlayMidi(bank, sampler: invalid));
+        Assert.Throws<ArgumentException>(() => Audio.Audio.PlayMidi(bank, sampler: options));
+        Assert.Throws<ArgumentException>(() => Audio.Audio.PlayMidi(bank, options: new() { Looping = true }));
+        Assert.Throws<ArgumentException>(() => Audio.Audio.PlayMidi(bank, options: new() { StartTime = 1 }));
         Assert.Throws<ArgumentException>(() =>
-            Audio.PlayMidi(bank, options: new() { Placement = default(AudioPlacement) })
+            Audio.Audio.PlayMidi(bank, options: new() { Placement = default(AudioPlacement) })
         );
     }
 
@@ -84,18 +85,18 @@ public class MidiSamplerTests
     public void PlaybackAndControlsReachNativeBindingsAndRequireAnAudioWorld()
     {
         using var bank = Bank();
-        Assert.Throws<InvalidOperationException>(() => Audio.PlayMidi(bank));
+        Assert.Throws<InvalidOperationException>(() => Audio.Audio.PlayMidi(bank));
         Assert.Throws<InvalidOperationException>(() =>
-            Audio.PlayMidi(bank, options: new() { Placement = AudioPlacement.At2D(Vector2.One) })
+            Audio.Audio.PlayMidi(bank, options: new() { Placement = AudioPlacement.At2D(Vector2.One) })
         );
         Assert.Throws<InvalidOperationException>(() =>
-            Audio.PlayMidi(bank, options: new() { Placement = AudioPlacement.At3D(Vector3.One) })
+            Audio.Audio.PlayMidi(bank, options: new() { Placement = AudioPlacement.At3D(Vector3.One) })
         );
         Assert.Throws<InvalidOperationException>(() =>
-            Audio.PlayMidi(bank, options: new() { Placement = AudioPlacement.Attached2D(default) })
+            Audio.Audio.PlayMidi(bank, options: new() { Placement = AudioPlacement.Attached2D(default) })
         );
         Assert.Throws<InvalidOperationException>(() =>
-            Audio.PlayMidi(bank, options: new() { Placement = AudioPlacement.Attached3D(default) })
+            Audio.Audio.PlayMidi(bank, options: new() { Placement = AudioPlacement.Attached3D(default) })
         );
         var voice = new AudioVoice(42);
         var message = new MidiMessage([0x90, 60, 127]);
@@ -118,9 +119,9 @@ public class MidiSamplerTests
         using var file = MidiFile.Parse(memory, bytes);
         using var timeline = file.CreateTimeline(0, 48_000);
         timeline.Dispose();
-        Assert.Throws<ObjectDisposedException>(() => Audio.PlayMidi(bank, timeline));
+        Assert.Throws<ObjectDisposedException>(() => Audio.Audio.PlayMidi(bank, timeline));
         bank.Dispose();
-        Assert.Throws<ObjectDisposedException>(() => Audio.PlayMidi(bank));
-        Assert.Throws<ArgumentNullException>(() => Audio.PlayMidi(null!));
+        Assert.Throws<ObjectDisposedException>(() => Audio.Audio.PlayMidi(bank));
+        Assert.Throws<ArgumentNullException>(() => Audio.Audio.PlayMidi(null!));
     }
 }

@@ -1,4 +1,6 @@
 using Acacia.Engine.CompilerServices;
+using Acacia.Engine.Curves;
+using Acacia.Engine.Physics2D;
 
 namespace Acacia.Engine.Timeline;
 

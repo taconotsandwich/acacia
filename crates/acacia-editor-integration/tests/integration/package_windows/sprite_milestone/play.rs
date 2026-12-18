@@ -50,7 +50,6 @@ const CHILD_TIMEOUT: Duration = Duration::from_secs(120);
 /// the pick reached the child as the value its sparse enum declares.
 const BRAIN: &str = r#"using Acacia.Engine;
 using Acacia.Engine.Behavior;
-using Acacia.Engine.Gameplay;
 
 public enum Gait
 {

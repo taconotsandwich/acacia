@@ -235,7 +235,7 @@ const FEATURES: &[AuthoredFeatureDescriptor] = &[
 ];
 
 fn short_type(authored_type: &str) -> &str {
-    authored_type.strip_prefix("Acacia.Engine.").unwrap_or(authored_type)
+    authored_type.rsplit('.').next().unwrap_or(authored_type)
 }
 
 /// The full authored-feature catalog: every feature id a compiled renderer may

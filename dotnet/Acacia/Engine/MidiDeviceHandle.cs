@@ -1,3 +1,5 @@
+using Acacia.Engine.Audio;
+
 namespace Acacia.Engine;
 
 internal sealed class MidiDeviceHandle : IDisposable

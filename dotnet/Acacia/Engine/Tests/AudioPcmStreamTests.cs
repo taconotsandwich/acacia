@@ -1,3 +1,4 @@
+using Acacia.Engine.Audio;
 using Xunit;
 
 namespace Acacia.Engine.Tests;
@@ -19,13 +20,13 @@ public class AudioPcmStreamTests
                 new AudioPcmStreamOptions { FadeIn = new AudioFade { Shape = (FadeShape)9 } },
             }
         )
-            Assert.Throws<ArgumentOutOfRangeException>(() => Audio.PlayPcmStream(options));
+            Assert.Throws<ArgumentOutOfRangeException>(() => Audio.Audio.PlayPcmStream(options));
     }
 
     [Fact]
     public void PcmWriterNeedsAWorldAndReleasedHandlesRejectCalls()
     {
-        Assert.Throws<InvalidOperationException>(() => Audio.PlayPcmStream());
+        Assert.Throws<InvalidOperationException>(() => Audio.Audio.PlayPcmStream());
         var stream = new AudioPcmStream(999, 42, new AudioPcmStreamOptions());
         Assert.Equal(new AudioVoice(42), stream.Voice);
         Assert.Throws<InvalidOperationException>(() => stream.Status);

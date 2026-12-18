@@ -1,0 +1,237 @@
+using System.Collections.ObjectModel;
+
+namespace Acacia.Engine.Input;
+
+/// <summary>Provides the action-first input API used by generated action maps.</summary>
+public static partial class Input
+{
+    /// <summary>
+    /// Lists action event handlers by user, action and event, preserving the
+    /// dispatch order within each event. Disabled owners remain listed.
+    /// </summary>
+    internal static IReadOnlyList<InputHandlerInfo> GetHandlers() => InputSession.Current.Handlers.Snapshot();
+
+    /// <summary>The current input frame number.</summary>
+    public static ulong FrameNumber => NativeMethods.acacia_input_get_frame_number();
+
+    /// <summary>The elapsed time in the current input frame.</summary>
+    public static TimeSpan FrameTime
+    {
+        get
+        {
+            double seconds = NativeMethods.acacia_input_get_frame_delta();
+            RuntimeReferenceGuards.RequireFinite(seconds, nameof(FrameTime));
+            if (seconds < 0.0)
+                throw new InvalidOperationException("Input frame delta must be non-negative.");
+            return TimeSpan.FromSeconds(seconds);
+        }
+    }
+
+    /// <summary>The primary local user. It always exists.</summary>
+    public static InputUser PrimaryUser => new(0);
+
+    /// <summary>Current devices reported by registered native input providers.</summary>
+    public static IReadOnlyList<InputDevice> Devices
+    {
+        get
+        {
+            int count = NativeMethods.acacia_input_device_count();
+            if (count < 0)
+                throw new InvalidOperationException("Input device count read failed.");
+            if (count == 0)
+                return Array.Empty<InputDevice>();
+
+            var devices = new List<InputDevice>(count);
+            for (int i = 0; i < count; i++)
+            {
+                uint id = NativeMethods.acacia_input_device_id(i);
+                if (id == uint.MaxValue)
+                    throw new InvalidOperationException($"Input device id read failed at index {i}.");
+
+                devices.Add(ReadDevice(id));
+            }
+            return new ReadOnlyCollection<InputDevice>(devices);
+        }
+    }
+
+    /// <summary>
+    /// Begins taking text: the main window's input method stays on until the
+    /// session is disposed or the running scripts end. While a UI field has
+    /// focus, the field's caret places the candidates.
+    /// </summary>
+    public static TextInputSession BeginTextInput(in TextInputOptions options) =>
+        InputSession.Current.BeginText(options);
+
+    internal static IReadOnlyList<InputControl> ReadDeviceControls(InputDevice device)
+    {
+        int count = NativeMethods.acacia_input_device_control_count(device.Id.Value);
+        if (count < 0)
+            throw new InvalidOperationException($"Input device '{device.Name}' control count read failed.");
+        if (count == 0)
+            return Array.Empty<InputControl>();
+
+        var controls = new List<InputControl>(count);
+        for (int i = 0; i < count; i++)
+        {
+            var path = new InputControlPath(NativeMethods.acacia_input_device_control_path(device.Id.Value, i));
+            InputValueKind valueKind = ToInputValueKindStrict(
+                NativeMethods.acacia_input_device_control_value_kind(device.Id.Value, i)
+            );
+            InputControlBindingKind bindingKind = ToInputControlBindingKindStrict(
+                NativeMethods.acacia_input_device_control_binding_kind(device.Id.Value, i)
+            );
+            ulong customTypeId = NativeMethods.acacia_input_device_control_value_type_id(device.Id.Value, i);
+            ulong customSchemaHash = NativeMethods.acacia_input_device_control_value_schema_hash(device.Id.Value, i);
+            if (valueKind == InputValueKind.Custom)
+                InputGuards.RequireCustomSchema(customTypeId, customSchemaHash, nameof(device));
+            controls.Add(new InputControl(device, path, valueKind, bindingKind, customTypeId, customSchemaHash));
+        }
+        return new ReadOnlyCollection<InputControl>(controls);
+    }
+
+    private static InputValueKind ToInputValueKind(byte value)
+    {
+        return value switch
+        {
+            0 => InputValueKind.None,
+            1 => InputValueKind.Button,
+            2 => InputValueKind.Axis,
+            3 => InputValueKind.Vector2,
+            4 => InputValueKind.Vector3,
+            5 => InputValueKind.Quaternion,
+            6 => InputValueKind.Pose,
+            255 => InputValueKind.Custom,
+            _ => InputValueKind.None,
+        };
+    }
+
+    private static InputValueKind ToInputValueKindStrict(byte value)
+    {
+        var kind = ToInputValueKind(value);
+        if (kind == InputValueKind.None && value != 0)
+            throw new InvalidOperationException($"Unknown InputValueKind tag {value}.");
+        return kind;
+    }
+
+    private static InputControlBindingKind ToInputControlBindingKind(byte value)
+    {
+        return value switch
+        {
+            1 => InputControlBindingKind.Button,
+            2 => InputControlBindingKind.Axis,
+            3 => InputControlBindingKind.Vector2,
+            _ => InputControlBindingKind.None,
+        };
+    }
+
+    private static InputControlBindingKind ToInputControlBindingKindStrict(byte value)
+    {
+        var kind = ToInputControlBindingKind(value);
+        if (kind == InputControlBindingKind.None && value != 0)
+            throw new InvalidOperationException($"Unknown InputControlBindingKind tag {value}.");
+        return kind;
+    }
+
+    internal static unsafe string ReadNativeString<T>(T deviceId, Func<T, IntPtr, int, int> read)
+    {
+        int length = read(deviceId, IntPtr.Zero, 0);
+        if (length < 0)
+            throw new InvalidOperationException("Input string read failed.");
+        if (length == 0)
+            return string.Empty;
+
+        byte[] buffer = new byte[length];
+        fixed (byte* ptr = buffer)
+        {
+            int required = read(deviceId, (IntPtr)ptr, buffer.Length);
+            if (required != buffer.Length)
+                throw new InvalidOperationException("Input string read failed.");
+        }
+        return RuntimeReferenceGuards.StrictUtf8.GetString(buffer);
+    }
+
+    internal static InputDevice ReadDevice(uint id) =>
+        new(
+            id,
+            new InputDeviceLayout(NativeMethods.acacia_input_device_layout(id)),
+            ReadNativeString(id, NativeMethods.acacia_input_device_name),
+            new PlatformUserId(NativeMethods.acacia_input_device_platform_user(id))
+        );
+
+    internal static InputDevice FirstDevice(InputDeviceLayout layout)
+    {
+        foreach (var device in Devices)
+            if (device.Is(layout))
+                return device;
+        return default;
+    }
+
+    internal static unsafe InputValue ReadDeviceControlValue(InputDevice device, InputControlPath path)
+    {
+        if (!device.Layout.IsValid || path.IsNone)
+            return InputValue.None;
+        ControlValue value;
+        StatusCode status = NativeMethods.acacia_input_read_device_control(device.Id.Value, path.Id, (IntPtr)(&value));
+        if (status != StatusCode.Ok)
+            throw new InvalidOperationException(NativeErrors.Describe("Input control read failed", status));
+        return InputValue.FromNative(
+            value.ValueType,
+            value.ValueF0,
+            value.ValueF1,
+            value.ValueF2,
+            value.ValueF3,
+            value.ValueF4,
+            value.ValueF5,
+            value.ValueF6
+        );
+    }
+
+    internal static bool ReadDeviceControlEdge(InputDevice device, InputControlPath path, bool started) =>
+        device.Layout.IsValid
+        && !path.IsNone
+        && NativeMethods.acacia_input_device_control_edge(device.Id.Value, path.Id, started ? (byte)1 : (byte)0) != 0;
+
+    public static unsafe IReadOnlyList<InputUser> Users
+    {
+        get
+        {
+            int count = NativeMethods.acacia_input_user_indices(IntPtr.Zero, 0);
+            if (count <= 0)
+                return Array.Empty<InputUser>();
+            int[] indices = new int[count];
+            fixed (int* ptr = indices)
+            {
+                if (NativeMethods.acacia_input_user_indices((IntPtr)ptr, count) != count)
+                    throw new InvalidOperationException("Input users changed while reading.");
+            }
+            return Array.AsReadOnly(Array.ConvertAll(indices, index => new InputUser(index)));
+        }
+    }
+
+    public static InputUser AddUser()
+    {
+        int index = NativeMethods.acacia_input_add_user();
+        if (index < 0)
+            throw new InvalidOperationException(NativeErrors.Describe("Input user creation failed"));
+        return new InputUser(index);
+    }
+
+    public static void RemoveUser(InputUser user)
+    {
+        StatusCode status = NativeMethods.acacia_input_remove_user(user.Index);
+        if (status != StatusCode.Ok)
+            throw new InvalidOperationException(NativeErrors.Describe("Input user removal failed", status));
+    }
+
+    public static event InputDeviceChangedHandler DeviceChanged
+    {
+        add => InputEventSubscription.Add(-1, InputHandlerEvent.DeviceChanged, value);
+        remove => InputEventSubscription.Remove(-1, InputHandlerEvent.DeviceChanged, value);
+    }
+
+    public static event InputUnpairedDeviceHandler UnpairedDeviceUsed
+    {
+        add => InputEventSubscription.Add(-1, InputHandlerEvent.UnpairedDeviceUsed, value);
+        remove => InputEventSubscription.Remove(-1, InputHandlerEvent.UnpairedDeviceUsed, value);
+    }
+}

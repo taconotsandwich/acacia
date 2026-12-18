@@ -1,4 +1,5 @@
 using System.Numerics;
+using Acacia.Engine.Input;
 using Xunit;
 
 namespace Acacia.Engine.Tests;
@@ -49,7 +50,7 @@ public sealed class InputDevicesTests
     {
         using var world = NativeInputWorld.Install();
         world.DeviceFrame("""{"devices":[{"id":7,"layout":"TestPad","name":"Studio pad"}]}""");
-        var device = Assert.Single(Input.Devices);
+        var device = Assert.Single(Input.Input.Devices);
         Assert.Equal(new InputDeviceId(7), device.Id);
         Assert.Equal("TestPad", device.Layout.Name);
         Assert.Equal(InputLayouts.Gamepad, device.Layout.Base);
@@ -76,7 +77,7 @@ public sealed class InputDevicesTests
                        {"device":309,"path":"Gamepad/LeftStickX","axis":0.75}]}
             """
         );
-        Assert.True(GamepadDevice.TryOf(Input.Devices[1], out var second));
+        Assert.True(GamepadDevice.TryOf(Input.Input.Devices[1], out var second));
         Assert.True(second.IsPressed(GamepadButton.South));
         Assert.True(second.StartedThisFrame(GamepadButton.South));
         Assert.Equal(new Vector2(0.75f, 0), second.Stick(GamepadStick.Left));
@@ -105,10 +106,10 @@ public sealed class InputDevicesTests
         const string devices =
             """[{"id":7,"layout":"TestPad","name":"First"},{"id":9,"layout":"TestPad","name":"Second"}]""";
         world.DeviceFrame("{\"devices\":" + devices + "}");
-        var left = Assert.Single(Input.Devices[0].Controls, control => control.Name == "TouchpadPress");
-        var right = Assert.Single(Input.Devices[1].Controls, control => control.Name == "TouchpadPress");
-        var position = Assert.Single(Input.Devices[0].Controls, control => control.Name == "Touchpad");
-        var trigger = Assert.Single(Input.Devices[0].Controls, control => control.Name == "Trigger");
+        var left = Assert.Single(Input.Input.Devices[0].Controls, control => control.Name == "TouchpadPress");
+        var right = Assert.Single(Input.Input.Devices[1].Controls, control => control.Name == "TouchpadPress");
+        var position = Assert.Single(Input.Input.Devices[0].Controls, control => control.Name == "Touchpad");
+        var trigger = Assert.Single(Input.Input.Devices[0].Controls, control => control.Name == "Trigger");
         Assert.Equal(InputValueKind.Button, left.Value.Kind);
         Assert.False(left.Value.Button);
         Assert.Equal(Vector2.Zero, position.Value.Vector2);
@@ -116,7 +117,7 @@ public sealed class InputDevicesTests
         Assert.Contains(InputUsages.Menu, left.Usages);
         Assert.DoesNotContain(
             InputUsages.Menu,
-            Assert.Single(Input.Devices[0].Controls, control => control.Name == "Start").Usages
+            Assert.Single(Input.Input.Devices[0].Controls, control => control.Name == "Start").Usages
         );
         world.DeviceFrame(
             "{\"devices\":"

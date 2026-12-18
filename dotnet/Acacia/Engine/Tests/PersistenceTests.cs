@@ -3,6 +3,7 @@ using System.Numerics;
 using System.Text;
 using Acacia.Engine.CompilerServices;
 using Acacia.Engine.Persistence;
+using Acacia.Engine.Rendering;
 using Acacia.Engine.Serialization;
 using Xunit;
 

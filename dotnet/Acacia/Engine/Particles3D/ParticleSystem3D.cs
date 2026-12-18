@@ -1,4 +1,5 @@
 using Acacia.Engine.Particles;
+using Acacia.Engine.Rendering;
 
 namespace Acacia.Engine.Particles3D;
 

@@ -169,7 +169,7 @@ namespace Acacia.SourceGenerator
                         );
                     string target =
                         server ? "null"
-                        : method.RpcTargetExpression == null ? "global::Acacia.Engine.RpcTarget.All"
+                        : method.RpcTargetExpression == null ? "global::Acacia.Engine.Networking.RpcTarget.All"
                         : "global::" + method.RpcTargetExpression;
                     sb.AppendLine(
                         "        global::Acacia.Engine.Networking.Network.SendScriptRpc(this, "

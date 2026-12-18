@@ -1,4 +1,5 @@
 using Acacia.Engine.CompilerServices;
+using Acacia.Engine.Input;
 using Xunit;
 
 namespace Acacia.Engine.Tests;
@@ -18,7 +19,7 @@ public class InputCallbackDispatcherTests
         using NativeInputWorld world = NativeInputWorld.Install();
         int calls = 0;
         void Count(in InputActionContext<bool> context) => calls++;
-        InputAction<bool> jump = new(Input.PrimaryUser, JumpActionId, "Gameplay/Jump", InputTypes.Button);
+        InputAction<bool> jump = new(Input.Input.PrimaryUser, JumpActionId, "Gameplay/Jump", InputTypes.Button);
         jump.Started += Count;
         jump.Started += Count;
         try

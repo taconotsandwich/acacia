@@ -1,4 +1,5 @@
 using Acacia.Engine.CompilerServices;
+using Acacia.Engine.Input;
 
 namespace Acacia.Engine.Tests;
 

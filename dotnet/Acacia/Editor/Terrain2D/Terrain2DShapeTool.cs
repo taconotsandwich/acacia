@@ -207,7 +207,7 @@ internal sealed partial class Terrain2DShapeTool : EditorTool
     {
         if (!e.Pressed || _node is null)
             return ToolResponse.Ignored;
-        if (e.Key == Acacia.Engine.Key.Escape)
+        if (e.Key == Acacia.Engine.Input.Key.Escape)
         {
             if (_before is { } restore)
                 Write(restore);
@@ -217,7 +217,7 @@ internal sealed partial class Terrain2DShapeTool : EditorTool
         }
         if (_gesture != Gesture.None)
             return ToolResponse.Ignored;
-        if (e.Key is Acacia.Engine.Key.Delete or Acacia.Engine.Key.Backspace)
+        if (e.Key is Acacia.Engine.Input.Key.Delete or Acacia.Engine.Input.Key.Backspace)
         {
             if (_selected.Count > 0 && _points.Length - _selected.Count >= (_open ? 2 : 3))
             {
@@ -229,9 +229,9 @@ internal sealed partial class Terrain2DShapeTool : EditorTool
         }
         var mode = e.Key switch
         {
-            Acacia.Engine.Key.Digit1 => ShapeTangentMode.Linear,
-            Acacia.Engine.Key.Digit2 => ShapeTangentMode.Continuous,
-            Acacia.Engine.Key.Digit3 => ShapeTangentMode.Broken,
+            Acacia.Engine.Input.Key.Digit1 => ShapeTangentMode.Linear,
+            Acacia.Engine.Input.Key.Digit2 => ShapeTangentMode.Continuous,
+            Acacia.Engine.Input.Key.Digit3 => ShapeTangentMode.Broken,
             _ => (ShapeTangentMode?)null,
         };
         if (mode is null)

@@ -1,5 +1,10 @@
 using System.Reflection;
+using Acacia.Engine.Physics;
+using Acacia.Engine.Physics2D;
+using Acacia.Engine.Physics3D;
+using Acacia.Engine.Rendering;
 using Acacia.Engine.Serialization;
+using Acacia.Engine.Window;
 using Xunit;
 
 namespace Acacia.Engine.Tests;

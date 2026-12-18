@@ -7,6 +7,7 @@ using Acacia.Editor.World;
 using Acacia.Engine;
 using Acacia.Engine.Mathematics;
 using Acacia.Engine.Rendering;
+using Acacia.Engine.Rendering3D;
 using Acacia.Engine.Tilemap3D;
 
 namespace Acacia.Editor.Tilemap3D;
@@ -323,51 +324,51 @@ internal sealed partial class Tilemap3DPaintTool : EditorTool
         int turn = e.Modifiers.HasFlag(ToolModifiers.Shift) ? -1 : 1;
         switch (e.Key)
         {
-            case Acacia.Engine.Key.KeyA:
+            case Acacia.Engine.Input.Key.KeyA:
                 Brush.Orientation = Brush.Orientation.RotateX(turn);
                 break;
-            case Acacia.Engine.Key.KeyS:
+            case Acacia.Engine.Input.Key.KeyS:
                 Brush.Orientation = Brush.Orientation.RotateY(turn);
                 break;
-            case Acacia.Engine.Key.KeyD:
+            case Acacia.Engine.Input.Key.KeyD:
                 Brush.Orientation = Brush.Orientation.RotateZ(turn);
                 break;
-            case Acacia.Engine.Key.KeyW:
+            case Acacia.Engine.Input.Key.KeyW:
                 Brush.Orientation = CellOrientation.Identity;
                 break;
-            case Acacia.Engine.Key.KeyQ:
+            case Acacia.Engine.Input.Key.KeyQ:
                 if (Brush.FloorLevel > int.MinValue)
                     Brush.FloorLevel--;
                 break;
-            case Acacia.Engine.Key.KeyE:
+            case Acacia.Engine.Input.Key.KeyE:
                 if (Brush.FloorLevel < int.MaxValue - 1)
                     Brush.FloorLevel++;
                 break;
-            case Acacia.Engine.Key.KeyZ:
+            case Acacia.Engine.Input.Key.KeyZ:
                 Brush.FloorAxis = CellAxis.PositiveX;
                 break;
-            case Acacia.Engine.Key.KeyX:
+            case Acacia.Engine.Input.Key.KeyX:
                 Brush.FloorAxis = CellAxis.PositiveY;
                 break;
-            case Acacia.Engine.Key.KeyC:
+            case Acacia.Engine.Input.Key.KeyC:
                 Brush.FloorAxis = CellAxis.PositiveZ;
                 break;
-            case Acacia.Engine.Key.Digit1:
+            case Acacia.Engine.Input.Key.Digit1:
                 Brush.Mode = Tilemap3DPaintMode.Paint;
                 break;
-            case Acacia.Engine.Key.Digit2:
+            case Acacia.Engine.Input.Key.Digit2:
                 Brush.Mode = Tilemap3DPaintMode.Erase;
                 break;
-            case Acacia.Engine.Key.Digit3:
+            case Acacia.Engine.Input.Key.Digit3:
                 Brush.Mode = Tilemap3DPaintMode.Pick;
                 break;
-            case Acacia.Engine.Key.Digit4:
+            case Acacia.Engine.Input.Key.Digit4:
                 Brush.Mode = Tilemap3DPaintMode.BoxFill;
                 break;
-            case Acacia.Engine.Key.Digit5:
+            case Acacia.Engine.Input.Key.Digit5:
                 Brush.Mode = Tilemap3DPaintMode.BoxErase;
                 break;
-            case Acacia.Engine.Key.Escape:
+            case Acacia.Engine.Input.Key.Escape:
                 Cancel();
                 break;
             default:

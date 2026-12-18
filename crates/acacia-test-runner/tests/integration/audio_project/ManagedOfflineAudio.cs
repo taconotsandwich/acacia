@@ -2,6 +2,7 @@ using Acacia.Engine;
 using Acacia.Testing;
 using System.Runtime.InteropServices;
 using System.Text.Json.Serialization;
+using Acacia.Engine.Audio;
 
 public sealed class ManagedOfflineAudio
 {

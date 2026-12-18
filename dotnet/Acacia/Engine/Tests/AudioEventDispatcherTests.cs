@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.Text;
+using Acacia.Engine.Audio;
 using Xunit;
 
 namespace Acacia.Engine.Tests;
@@ -14,7 +15,7 @@ public class AudioEventDispatcherTests : IDisposable
     public void ConcurrencyDecisionsAreCopiedDispatchedAndReleasedWithSubscriptions()
     {
         var seen = new List<AudioConcurrencyDecision>();
-        using var callback = Audio.OnConcurrencyDecision(seen.Add);
+        using var callback = Audio.Audio.OnConcurrencyDecision(seen.Add);
         var payload = AudioConcurrencyTests.EncodeConcurrencyPayload(0, 1, byte.MaxValue, 0, 0, 0, "對話");
         var evt = new FfiEngineEvent
         {
@@ -29,11 +30,11 @@ public class AudioEventDispatcherTests : IDisposable
         Assert.Equal(new[] { expected }, seen);
         callback.Dispose();
         DispatchSingle(evt, Array.Empty<byte>());
-        using var next = Audio.OnConcurrencyDecision(seen.Add);
+        using var next = Audio.Audio.OnConcurrencyDecision(seen.Add);
         AudioEventDispatcher.ResetForPlayExit();
         DispatchSingle(evt, Array.Empty<byte>());
         Assert.Single(seen);
-        Assert.Throws<ArgumentNullException>(() => Audio.OnConcurrencyDecision(null!));
+        Assert.Throws<ArgumentNullException>(() => Audio.Audio.OnConcurrencyDecision(null!));
     }
 
     [Fact]
@@ -60,7 +61,7 @@ public class AudioEventDispatcherTests : IDisposable
             Assert.Equal(new AudioBarEvent(2, 2), value);
             seen.Add("bar");
         });
-        using var programmer = Audio.RegisterProgrammerCallback("audio/dialogue.acaciadata", value =>
+        using var programmer = Audio.Audio.RegisterProgrammerCallback("audio/dialogue.acaciadata", value =>
         {
             Assert.Same(instance, value);
             seen.Add("programmer");
@@ -257,8 +258,8 @@ public class AudioEventDispatcherTests : IDisposable
             Assert.Equal(AudioInputPermission.Granted, value);
             seen.Add("permission");
         });
-        using var changed = Audio.OnOutputDeviceChanged(() => seen.Add("changed"));
-        using var failed = Audio.OnOutputDeviceFailed(() => seen.Add("failed"));
+        using var changed = Audio.Audio.OnOutputDeviceChanged(() => seen.Add("changed"));
+        using var failed = Audio.Audio.OnOutputDeviceFailed(() => seen.Add("failed"));
         DispatchBatch(
             new[]
             {
@@ -411,7 +412,7 @@ public class AudioEventDispatcherTests : IDisposable
     public void SessionTransitionsPreserveOrderAndPlayExitRemovesTheSubscription()
     {
         var states = new List<AudioSessionState>();
-        using var subscription = Audio.OnSessionStateChanged(change => states.Add(change.State));
+        using var subscription = Audio.Audio.OnSessionStateChanged(change => states.Add(change.State));
         DispatchBatch(
             new[]
             {
@@ -444,7 +445,7 @@ public class AudioEventDispatcherTests : IDisposable
     public void SessionNoticesRetainCauseAndRecoveryResultUntilDispatch()
     {
         var changes = new List<AudioSessionChange>();
-        using var subscription = Audio.OnSessionStateChanged(changes.Add);
+        using var subscription = Audio.Audio.OnSessionStateChanged(changes.Add);
         DispatchBatch(
             new[]
             {

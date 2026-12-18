@@ -54,7 +54,7 @@ pub(super) fn resolve_camera_renderer_row(snapshot: &EditorPanelSnapshot, row: &
                 && asset
                     .data_type_name
                     .as_deref()
-                    .is_some_and(|name| name.strip_prefix("Acacia.Engine.").unwrap_or(name) == expected)
+                    .is_some_and(|name| name.rsplit('.').next().unwrap_or(name) == expected)
         })
     };
     match resolve_asset_reference(assigned, project, |id| asset(id).is_some()) {

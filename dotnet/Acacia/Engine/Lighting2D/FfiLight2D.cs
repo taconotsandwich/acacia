@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using Acacia.Engine.Lighting3D;
 
 namespace Acacia.Engine.Lighting2D;
 

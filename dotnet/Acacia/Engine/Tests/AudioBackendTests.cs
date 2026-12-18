@@ -1,3 +1,4 @@
+using Acacia.Engine.Audio;
 using Xunit;
 
 namespace Acacia.Engine.Tests;
@@ -44,7 +45,9 @@ public class AudioBackendTests
     [Fact]
     public void BackendSelectionRejectsUnknownValuesBeforeNativeAccess()
     {
-        Assert.Throws<ArgumentOutOfRangeException>(() => Audio.SwitchOutputDevice(null, (AudioBackend)255));
-        Assert.Throws<ArgumentOutOfRangeException>(() => Audio.SwitchOutputDevice("alsa:default", (AudioBackend)254));
+        Assert.Throws<ArgumentOutOfRangeException>(() => Audio.Audio.SwitchOutputDevice(null, (AudioBackend)255));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            Audio.Audio.SwitchOutputDevice("alsa:default", (AudioBackend)254)
+        );
     }
 }

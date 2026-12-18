@@ -1,3 +1,5 @@
+using Acacia.Engine.Input;
+
 namespace Acacia.Engine.Tests;
 
 /// Subscribes from Awake a lambda that captures a local, so the delegate

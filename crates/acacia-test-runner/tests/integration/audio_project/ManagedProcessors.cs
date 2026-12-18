@@ -1,6 +1,7 @@
 using Acacia.Engine;
 using Acacia.Testing;
 using System.Numerics;
+using Acacia.Engine.Audio;
 
 internal static class ManagedProcessors
 {

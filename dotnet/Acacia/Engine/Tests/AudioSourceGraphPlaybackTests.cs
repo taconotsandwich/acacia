@@ -1,3 +1,4 @@
+using Acacia.Engine.Audio;
 using Xunit;
 
 namespace Acacia.Engine.Tests;
@@ -52,9 +53,9 @@ public class AudioSourceGraphPlaybackTests
         Assert.Equal("gain", Assert.Single(graph.Layout.Inputs).Name);
         // No AudioState is installed by this managed fixture; preparation is
         // deliberately independent of a world and playback requires one.
-        Assert.Throws<InvalidOperationException>(() => Audio.Play(graph));
+        Assert.Throws<InvalidOperationException>(() => Audio.Audio.Play(graph));
         graph.Dispose();
-        Assert.Throws<ObjectDisposedException>(() => Audio.Play(graph));
+        Assert.Throws<ObjectDisposedException>(() => Audio.Audio.Play(graph));
         graph.Dispose();
     }
 

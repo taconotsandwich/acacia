@@ -230,7 +230,7 @@ pub(crate) fn renderer_number(table: &Table, key: &'static str, default: f32) ->
 }
 
 fn short_type(authored_type: &str) -> &str {
-    authored_type.strip_prefix("Acacia.Engine.").unwrap_or(authored_type)
+    authored_type.rsplit('.').next().unwrap_or(authored_type)
 }
 
 #[cfg(test)]
