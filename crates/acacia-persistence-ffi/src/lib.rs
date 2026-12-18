@@ -1,54 +1,72 @@
 use std::collections::BTreeMap;
 use std::fmt;
 use std::mem::MaybeUninit;
-use std::sync::{Mutex, OnceLock};
+use std::sync::{Mutex, PoisonError};
 
 use acacia_core::PersistenceError;
-use acacia_ecs::World;
 use acacia_ffi_abi::{ArgError, Out, c_str, copy_exact};
 use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::ffi::access::write_world as with_world_mut;
+use acacia_scripting_core::ffi::access::read_world;
 use acacia_scripting_core::{StatusCode, report};
 use acacia_storage::{Options, SaveSystem};
 
-fn ensure_save_system(world: &mut World) -> Result<&mut SaveSystem, StatusCode> {
-    world.get_resource_mut::<SaveSystem>().ok_or_else(|| {
-        set_last_error(
-            "SaveSystem not configured for this runtime; install an explicit persistence backend before using save APIs",
-        );
-        StatusCode::MissingRequiredComponent
-    })
+/// The store a thread with no world bound reaches, which the runtime sets
+/// through [`set_store`].
+static RUNTIME_STORE: Mutex<Option<SaveSystem>> = Mutex::new(None);
+
+/// Set the store the exports reach from a thread with no world bound, or
+/// with `None` cut those threads off. The runtime sets its store when it
+/// installs persistence and clears it in its persistence shutdown hook; an
+/// administrative reset leaves it alone. A thread with a world bound always
+/// reaches that world's store.
+pub fn set_store(store: Option<SaveSystem>) {
+    let previous = std::mem::replace(
+        &mut *RUNTIME_STORE.lock().unwrap_or_else(PoisonError::into_inner),
+        store,
+    );
+    drop(previous);
 }
 
-fn ensure_options(world: &mut World) -> Result<&mut Options, StatusCode> {
-    world.get_resource_mut::<Options>().ok_or_else(|| {
-        set_last_error(
-            "Options not configured for this runtime; \
-             install an explicit persistence backend before using options APIs",
-        );
-        StatusCode::MissingRequiredComponent
-    })
+fn runtime_store() -> Option<SaveSystem> {
+    RUNTIME_STORE.lock().unwrap_or_else(PoisonError::into_inner).clone()
 }
 
-fn clone_save_system(world: &mut World) -> Result<SaveSystem, StatusCode> {
-    ensure_save_system(world).map(|system| system.clone())
-}
-
-static SAVE_SYSTEM_CACHE: OnceLock<Mutex<Option<SaveSystem>>> = OnceLock::new();
-
-fn save_system_cache() -> &'static Mutex<Option<SaveSystem>> {
-    SAVE_SYSTEM_CACHE.get_or_init(|| Mutex::new(None))
-}
-
-fn async_save_system() -> Option<SaveSystem> {
-    if let Some(result) = with_world_mut(clone_save_system) {
-        let system = result.ok()?;
-        if let Ok(mut cache) = save_system_cache().lock() {
-            *cache = Some(system.clone());
-        }
-        return Some(system);
+/// What a lookup of the `what` resource that found nothing reports: the
+/// bound world holds none, or no world is bound and the runtime set no store.
+/// `apis` names the exports that need it.
+fn missing_store(world_bound: bool, what: &str, apis: &str) -> StatusCode {
+    if world_bound {
+        set_last_error(&format!(
+            "{what} not configured for this runtime; install an explicit persistence backend before using {apis} APIs"
+        ));
+    } else {
+        set_last_error(&format!(
+            "{what} unavailable: no world is bound on this thread and the runtime set no persistence store"
+        ));
     }
-    save_system_cache().lock().ok()?.clone()
+    StatusCode::MissingRequiredComponent
+}
+
+/// The store a call works on: the bound world's `SaveSystem`, or on a
+/// thread with no world bound, the store the runtime set.
+fn save_system() -> Result<SaveSystem, StatusCode> {
+    match read_world(|world| world.get_resource::<SaveSystem>().map(|saves| (*saves).clone())) {
+        Some(Some(saves)) => Ok(saves),
+        Some(None) => Err(missing_store(true, "SaveSystem", "save")),
+        None => runtime_store().ok_or_else(|| missing_store(false, "SaveSystem", "save")),
+    }
+}
+
+/// The options a call works on: the bound world's `Options`, or on a thread
+/// with no world bound, those of the store the runtime set.
+fn options() -> Result<Options, StatusCode> {
+    match read_world(|world| world.get_resource::<Options>().map(|options| (*options).clone())) {
+        Some(Some(options)) => Ok(options),
+        Some(None) => Err(missing_store(true, "Options", "options")),
+        None => runtime_store()
+            .map(|saves| saves.options())
+            .ok_or_else(|| missing_store(false, "Options", "options")),
+    }
 }
 
 /// Failure returned by [`reset_administrative_state`].
@@ -56,27 +74,22 @@ fn async_save_system() -> Option<SaveSystem> {
 pub enum PersistenceResetError {
     /// The save async operation table lock was poisoned.
     AsyncOpTablePoisoned { detail: String },
-    /// The cached `SaveSystem` lock was poisoned.
-    SaveSystemCachePoisoned,
 }
 
 impl fmt::Display for PersistenceResetError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::AsyncOpTablePoisoned { detail } => f.write_str(detail),
-            Self::SaveSystemCachePoisoned => f.write_str("persistence save system cache poisoned"),
         }
     }
 }
 
 impl std::error::Error for PersistenceResetError {}
 
+/// Drop every async operation handle, as leaving Play does. The store the
+/// runtime set stays: its owner is the runtime's install and shutdown.
 pub fn reset_administrative_state() -> Result<(), PersistenceResetError> {
-    async_ops::discard_all_save_async_ops().map_err(|detail| PersistenceResetError::AsyncOpTablePoisoned { detail })?;
-    *save_system_cache()
-        .lock()
-        .map_err(|_| PersistenceResetError::SaveSystemCachePoisoned)? = None;
-    Ok(())
+    async_ops::discard_all_save_async_ops().map_err(|detail| PersistenceResetError::AsyncOpTablePoisoned { detail })
 }
 
 fn map_error(error: PersistenceError) -> StatusCode {

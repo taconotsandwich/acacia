@@ -4,8 +4,8 @@ using Xunit;
 namespace Acacia.Engine.Tests;
 
 // Save slots over a native store that keeps its keys in memory: the store's worker runs async
-// operations in the order they started, and each awaitable finishes on the script thread in the
-// frame its operation does.
+// operations in the order they started, each awaitable finishes on the script thread in the
+// frame its operation does, and the blocking members reach the store from any thread.
 [Collection("ContinuationScheduler")]
 public sealed class SaveSlotStoreTests : IDisposable
 {
@@ -100,6 +100,37 @@ public sealed class SaveSlotStoreTests : IDisposable
         store.FinishFrame();
 
         Assert.IsType<InvalidOperationException>(reading.Exception?.InnerException);
+    }
+
+    [Fact]
+    public void BlockingMembers_ReachTheStoreFromAThreadWithNoWorld()
+    {
+        if (!NativePersistenceStore.IsAvailable)
+            return;
+        using var store = new NativePersistenceStore();
+        Exception? failure = null;
+        bool? existed = null;
+        string? readBack = null;
+
+        var worker = new Thread(() =>
+        {
+            try
+            {
+                SaveSystem.Write(1, new SlotSave { level = "cave" });
+                existed = SaveSystem.Exists(1);
+                readBack = SaveSystem.Read<SlotSave>(1).Data?.level;
+            }
+            catch (Exception ex)
+            {
+                failure = ex;
+            }
+        });
+        worker.Start();
+        worker.Join();
+
+        Assert.Null(failure);
+        Assert.Equal((true, "cave"), (existed, readBack));
+        Assert.Equal("cave", SaveSystem.Read<SlotSave>(1).Data?.level);
     }
 
     [Fact]

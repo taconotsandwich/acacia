@@ -127,7 +127,7 @@ pub(crate) fn install_persistence_resources(app: &mut App, save_system: acacia_s
             let _ = registry.register_options_schema(type_id, schema);
         }
     }
-    app.world.insert_resource(save_system);
+    app.world.insert_resource(save_system.clone());
     app.world.insert_resource(options);
     app.world.insert_resource(registry);
     app.add_system(acacia_ecs::Phase::LateUpdate, tick_auto_save_system);
@@ -138,6 +138,7 @@ pub(crate) fn install_persistence_resources(app: &mut App, save_system: acacia_s
         drain_on_page_hide(app.world.resource::<acacia_storage::SaveSystem>().clone());
     }
     app.add_system(acacia_ecs::Phase::LateUpdate, report_failed_writes_system);
+    acacia_persistence_ffi::set_store(Some(save_system));
     app.add_shutdown_hook("persistence", flush_persistence);
     #[cfg(feature = "scripting-rs")]
     register_script_persistence_seam();
@@ -154,8 +155,11 @@ const FOCUS_FLUSH_TIMEOUT: Duration = Duration::from_secs(2);
 
 /// Persistence installs before the script runtimes, and shutdown hooks run
 /// in reverse, so this runs after every script's `OnDestroy` and writes the
-/// saves those make.
+/// saves those make. It first takes the store from the threads with no world
+/// bound, which install gave it to, so the flush writes everything they
+/// started.
 fn flush_persistence(world: &mut acacia_ecs::World) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+    acacia_persistence_ffi::set_store(None);
     let Some(save_system) = world
         .get_resource::<acacia_storage::SaveSystem>()
         .map(|saves| (*saves).clone())

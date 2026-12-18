@@ -4,7 +4,7 @@ use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::handle_tables::AsyncOpTable;
 use acacia_scripting_core::{StatusCode, report};
 
-use super::{async_save_system, map_error_ref, read_metadata};
+use super::{map_error_ref, read_metadata, save_system};
 
 /// What a finished async save operation hands back.
 enum SaveAsyncValue {
@@ -119,12 +119,8 @@ pub unsafe extern "C" fn acacia_save_write_async(
             Err(_) => return 0,
         };
 
-        let saves = match async_save_system() {
-            Some(saves) => saves,
-            None => {
-                set_last_error("persistence save system unavailable (no cached save system and no world pointer set)");
-                return 0;
-            }
+        let Ok(saves) = save_system() else {
+            return 0;
         };
 
         start_save_async_op(saves.write_raw_async(slot_index, data.to_vec(), metadata), |()| {
@@ -137,12 +133,8 @@ pub unsafe extern "C" fn acacia_save_write_async(
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_save_read_async(slot_index: u32) -> u64 {
     acacia_ffi_abi::guard(|| {
-        let saves = match async_save_system() {
-            Some(saves) => saves,
-            None => {
-                set_last_error("persistence save system unavailable (no cached save system and no world pointer set)");
-                return 0;
-            }
+        let Ok(saves) = save_system() else {
+            return 0;
         };
 
         start_save_async_op(saves.read_raw_async(slot_index), SaveAsyncValue::Document)
@@ -153,12 +145,8 @@ pub extern "C" fn acacia_save_read_async(slot_index: u32) -> u64 {
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_save_list_slots_async() -> u64 {
     acacia_ffi_abi::guard(|| {
-        let saves = match async_save_system() {
-            Some(saves) => saves,
-            None => {
-                set_last_error("persistence save system unavailable (no cached save system and no world pointer set)");
-                return 0;
-            }
+        let Ok(saves) = save_system() else {
+            return 0;
         };
 
         start_save_async_op(saves.list_slots_async(), SaveAsyncValue::Slots)
@@ -169,12 +157,8 @@ pub extern "C" fn acacia_save_list_slots_async() -> u64 {
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_save_delete_slot_async(slot_index: u32) -> u64 {
     acacia_ffi_abi::guard(|| {
-        let saves = match async_save_system() {
-            Some(saves) => saves,
-            None => {
-                set_last_error("persistence save system unavailable (no cached save system and no world pointer set)");
-                return 0;
-            }
+        let Ok(saves) = save_system() else {
+            return 0;
         };
 
         start_save_async_op(saves.delete_slot_async(slot_index), |()| SaveAsyncValue::Done)
@@ -185,12 +169,8 @@ pub extern "C" fn acacia_save_delete_slot_async(slot_index: u32) -> u64 {
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_save_exists_async(slot_index: u32) -> u64 {
     acacia_ffi_abi::guard(|| {
-        let saves = match async_save_system() {
-            Some(saves) => saves,
-            None => {
-                set_last_error("persistence save system unavailable (no cached save system and no world pointer set)");
-                return 0;
-            }
+        let Ok(saves) = save_system() else {
+            return 0;
         };
 
         start_save_async_op(saves.exists_async(slot_index), SaveAsyncValue::Exists)

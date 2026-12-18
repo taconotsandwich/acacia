@@ -9,12 +9,16 @@ use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_storage::{SAVE_SCHEMA, SaveSystem};
 use std::ffi::CString;
 
-/// Every test that starts async operations shares the process-wide operation
-/// table, which `reset_administrative_state` empties, so they run one at a time.
-static ASYNC_TABLE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+mod runtime_store;
+
+/// Every test that starts async operations or reaches the store the runtime
+/// set shares process-wide state: the operation table, which
+/// `reset_administrative_state` empties, and that store. They run one at a
+/// time.
+static PROCESS_STATE: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 fn with_save_system<T>(save_system: SaveSystem, f: impl FnOnce() -> T) -> T {
-    let _serial = ASYNC_TABLE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let _serial = PROCESS_STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     let mut world = World::new();
     let options = save_system.options();
     world.insert_resource(save_system);
@@ -303,11 +307,6 @@ fn options_save_reports_a_save_that_does_not_start() {
     })
     .expect("no world is bound");
 
-    // SAFETY: `encoded` is a live buffer of `encoded.len()` bytes.
-    let handle = unsafe { acacia_options_save(44, encoded.as_ptr(), encoded.len() as u32) };
-    assert_eq!(handle, 0);
-    assert_eq!(peek_last_error(), "no world pointer set");
-
     let unreadable = ReadOnlyBackend([("options.bin".to_owned(), b"junk".to_vec())].into());
     with_save_system(SaveSystem::new(unreadable, 3), || {
         // SAFETY: `encoded` is a live buffer of `encoded.len()` bytes.
@@ -518,8 +517,8 @@ fn take_async(handle: u64, out: &mut [u8]) -> (StatusCode, u32, u32) {
 /// They touch the disk, so how long that takes depends on the host; the time
 /// limit only stops an operation that never finishes.
 fn flush_store() {
-    async_save_system()
-        .expect("the world holds a store")
+    save_system()
+        .expect("the thread reaches a store")
         .flush(std::time::Duration::from_secs(20))
         .expect("the store finishes its operations");
 }

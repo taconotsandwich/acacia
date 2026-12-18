@@ -1,9 +1,11 @@
 //! Rust scripts on the store the managed `SaveSystem` and options write: the
 //! registered persistence seam over real `SaveSystem`, `Options`, and
 //! `PersistenceRegistry` resources, read against the slot and options files
-//! under `testdata/serialization/`.
+//! under `testdata/serialization/`; and the installed store the C ABI reaches
+//! from a thread with no world bound.
 
 mod golden;
+mod runtime_store;
 mod scripts;
 mod seam;
 

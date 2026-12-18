@@ -4,8 +4,9 @@ using Acacia.Engine.Persistence;
 namespace Acacia.Engine.Tests;
 
 /// <summary>
-/// A native world for one test on this thread, whose store keeps its keys in memory. The exports
-/// come from the runtime's <c>test-fixtures</c> build.
+/// A native world for one test on this thread, whose store keeps its keys in memory and is also
+/// the store threads with no world reach, as the runtime's is. The exports come from the runtime's
+/// <c>test-fixtures</c> build.
 /// </summary>
 internal sealed class NativePersistenceStore : IDisposable
 {
