@@ -4,10 +4,7 @@ use crate::{
 };
 use acacia_core::Rect;
 use acacia_ui_layout::{DirtyFlags, LayoutTree};
-use acacia_ui_style::{
-    AlignItems, ComputedStyle, Display, FlexDirection, FlexWrap, LengthPercentage, LengthPercentageAuto, Overflow,
-    Visibility,
-};
+use acacia_ui_style::{LengthPercentage, LengthPercentageAuto};
 
 pub const THICKNESS: f32 = 6.0;
 
@@ -31,70 +28,44 @@ pub fn panes(view: MountedDom<'_>, owner: u32) -> Option<[u32; 2]> {
     nodes.try_into().ok()
 }
 
-pub fn style(view: MountedDom<'_>, node: u32, computed: &mut ComputedStyle) {
-    if is_split(view, node) {
-        if computed.display != Display::None {
-            computed.display = Display::Flex;
-        }
-        computed.flex_direction = if axis(view, node) == 0 {
-            FlexDirection::Row
-        } else {
-            FlexDirection::Column
-        };
-        computed.flex_wrap = FlexWrap::NoWrap;
-        computed.align_items = AlignItems::Stretch;
-        computed.row_gap = LengthPercentage::Px(THICKNESS);
-        computed.column_gap = LengthPercentage::Px(THICKNESS);
-        return;
-    }
-    let Some(owner) = view.parent(node).filter(|&parent| is_split(view, parent)) else {
-        return;
-    };
-    let Some([first, _]) = panes(view, owner) else {
-        return;
-    };
+/// The declarations a pane of `owner` keeps in its `style` attribute after
+/// the authored ones: its share of the split, in pixels once layout has
+/// settled it (`basis`), and what a collapsed first pane gives up.
+fn pane_style(view: MountedDom<'_>, owner: u32, pane: u32, basis: Option<f32>) -> Option<String> {
+    let [first, _] = panes(view, owner)?;
+    let is_first = pane == first;
     let ratio = super::control_value(view, owner);
-    let first = node == first;
-    computed.flex_grow = if first { ratio } else { 1.0 - ratio };
-    computed.flex_shrink = 1.0;
-    computed.flex_basis = LengthPercentageAuto::Px(0.0);
-    computed.margin = acacia_ui_style::Sides {
-        top: LengthPercentageAuto::Px(0.0),
-        right: LengthPercentageAuto::Px(0.0),
-        bottom: LengthPercentageAuto::Px(0.0),
-        left: LengthPercentageAuto::Px(0.0),
+    let mut css = match basis {
+        Some(basis) => format!("flex-grow: 0; flex-shrink: 0; flex-basis: {basis}px; "),
+        None => format!(
+            "flex-grow: {}; flex-shrink: 1; flex-basis: 0px; ",
+            if is_first { ratio } else { 1.0 - ratio }
+        ),
     };
-    computed.order = i32::from(!first);
-    let zero = LengthPercentageAuto::Px(0.0);
-    if axis(view, owner) == 0 {
-        computed.width = LengthPercentageAuto::Auto;
-        if computed.min_width == LengthPercentageAuto::Auto {
-            computed.min_width = zero;
-        }
-    } else {
-        computed.height = LengthPercentageAuto::Auto;
-        if computed.min_height == LengthPercentageAuto::Auto {
-            computed.min_height = zero;
-        }
-    }
-    if first && !expanded(view, owner) {
-        if axis(view, owner) == 0 {
-            computed.min_width = zero;
-            computed.max_width = zero;
+    css.push_str(&format!("margin: 0; order: {}; ", i32::from(!is_first)));
+    let vertical = axis(view, owner) == 1;
+    css.push_str(if vertical { "height: auto; " } else { "width: auto; " });
+    if is_first && !expanded(view, owner) {
+        css.push_str(if vertical {
+            "min-height: 0; max-height: 0; "
         } else {
-            computed.min_height = zero;
-            computed.max_height = zero;
+            "min-width: 0; max-width: 0; "
+        });
+        css.push_str("padding: 0; border-width: 0; visibility: hidden; overflow: hidden;");
+    }
+    Some(css)
+}
+
+/// Write each pane of the split `owner` its share, as the ratio the split
+/// holds.
+pub(crate) fn sync_panes(state: &mut MountedUIInstance, owner: u32) {
+    let Some(panes) = panes(state.view(), owner) else {
+        return;
+    };
+    for pane in panes {
+        if let Some(css) = pane_style(state.view(), owner, pane, None) {
+            state.write_engine_style(pane, &css);
         }
-        computed.padding = acacia_ui_style::Sides {
-            top: LengthPercentage::Px(0.0),
-            right: LengthPercentage::Px(0.0),
-            bottom: LengthPercentage::Px(0.0),
-            left: LengthPercentage::Px(0.0),
-        };
-        computed.border_width = computed.padding.clone();
-        computed.visibility = Visibility::Hidden;
-        computed.overflow_x = Overflow::Hidden;
-        computed.overflow_y = Overflow::Hidden;
     }
 }
 
@@ -185,6 +156,7 @@ pub(crate) fn value_changed(state: &mut MountedUIInstance, owner: u32, name: &st
     if !is_split(state.view(), owner) || !matches!(name, "value" | "open" | "aria-orientation" | "min" | "max") {
         return;
     }
+    sync_panes(state, owner);
     if let Some(mut live) = state.live_node_mut(owner) {
         live.mark_dirty(DirtyFlags::STYLE_DIRTY | DirtyFlags::SEMANTICS_DIRTY);
     }
@@ -241,31 +213,17 @@ pub fn settle(state: &mut MountedUIInstance) -> bool {
         for (index, pane) in panes.into_iter().enumerate() {
             let fraction = if index == 0 { desired } else { 1.0 - desired };
             let basis = (length * fraction - box_extra(state, owner, pane)).max(0.0);
-            let taffy_update = {
-                let Some(mut live) = state.live_node_mut(pane) else {
-                    continue;
-                };
-                let node = live.state_mut();
-                let style = &mut node.computed_style;
-                if matches!(style.flex_basis, LengthPercentageAuto::Px(held) if (held - basis).abs() < 0.0001)
-                    && style.flex_grow == 0.0
-                    && style.flex_shrink == 0.0
-                {
-                    continue;
-                }
-                style.flex_basis = LengthPercentageAuto::Px(basis);
-                style.flex_grow = 0.0;
-                style.flex_shrink = 0.0;
-                let taffy_style = node
-                    .taffy_node
-                    .map(|id| (id, acacia_ui_layout::computed_to_taffy(style)));
-                node.mark(DirtyFlags::LAYOUT_DIRTY | DirtyFlags::PAINT_DIRTY);
-                taffy_style
-            };
-            if let Some((id, taffy_style)) = taffy_update {
-                state.layout_tree.set_style(id, taffy_style);
+            let held = state.style(pane);
+            if matches!(held.flex_basis, LengthPercentageAuto::Px(held) if (held - basis).abs() < 0.0001)
+                && held.flex_grow == 0.0
+                && held.flex_shrink == 0.0
+            {
+                continue;
             }
-            changed = true;
+            let Some(css) = pane_style(state.view(), owner, pane, Some(basis)) else {
+                continue;
+            };
+            changed |= state.write_engine_style(pane, &css);
         }
     }
     changed

@@ -108,6 +108,7 @@ pub fn initialize(state: &mut MountedUIInstance) {
                     }
                 }
             }
+            "acacia-split-view" => super::split::sync_panes(state, owner),
             "acacia-tabs" => {
                 let members = tabs(state.view(), owner);
                 let initial = state
@@ -180,30 +181,46 @@ pub fn set_expanded(state: &mut MountedUIInstance, owner: u32, value: bool) -> b
     })
 }
 
-// This gate is derived independently from the caller's visibility override.
-// The cascade turns a closed gate into display:none for layout and painting.
+/// Whether `node` is a panel of an `acacia-tabs` whose tab is not selected.
+/// Such a panel reads as `hidden`, so the engine-element sheet needs no rule
+/// for it and a browser showing the same markup hides it the same way.
+pub(crate) fn is_unselected_panel(view: MountedDom<'_>, node: u32) -> bool {
+    view.node(node).is_element()
+        && view.node(node).tag != "acacia-tab"
+        && tabs_owner_of_child(view, node).is_some()
+        && !is_selected(view, node).unwrap_or(false)
+}
+
+fn tabs_owner_of_child(view: MountedDom<'_>, node: u32) -> Option<u32> {
+    view.parent(node)
+        .filter(|&parent| view.node(parent).tag == "acacia-tabs")
+}
+
+/// Whether the closed `details` or unselected tab panel above `node` hides
+/// it from focus, semantics and labels. Styles read the panel's `hidden`
+/// value and the `details` gate through [`details_shown`].
 pub fn shown(view: MountedDom<'_>, node: u32) -> bool {
+    details_shown(view, node) && !ancestors_and_self(view, node).any(|current| is_unselected_panel(view, current))
+}
+
+fn ancestors_and_self(view: MountedDom<'_>, node: u32) -> impl Iterator<Item = u32> + '_ {
+    std::iter::successors(Some(node), move |&current| view.parent(current))
+}
+
+/// The `details` gate: the cascade turns a closed one into `display: none`
+/// for layout and painting.
+pub(crate) fn details_shown(view: MountedDom<'_>, node: u32) -> bool {
     let mut current = node;
     while let Some(parent) = view.parent(current) {
-        match view.node(parent).tag.as_str() {
-            "details"
-                if details_summary(view, parent) != Some(current)
-                    && (!expanded(view, parent)
-                        || view
-                            .parts
-                            .get(parent, PseudoElement::DetailsContent)
-                            .is_some_and(|style| style.display == Display::None)) =>
-            {
-                return false;
-            }
-            "acacia-tabs"
-                if view.node(current).tag != "acacia-tab"
-                    && view.node(current).is_element()
-                    && !is_selected(view, current).unwrap_or(false) =>
-            {
-                return false;
-            }
-            _ => {}
+        if view.node(parent).tag == "details"
+            && details_summary(view, parent) != Some(current)
+            && (!expanded(view, parent)
+                || view
+                    .parts
+                    .get(parent, PseudoElement::DetailsContent)
+                    .is_some_and(|style| style.display == Display::None))
+        {
+            return false;
         }
         current = parent;
     }
