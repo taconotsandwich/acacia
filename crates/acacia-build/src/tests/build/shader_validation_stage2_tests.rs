@@ -419,7 +419,7 @@ fn server_build_relies_on_stage2_build_only_outputs_without_writing_store() {
     assert!(catalog.resolve_id(ids.shader_id).is_none());
     assert!(catalog.resolve_id(ids.material_shader_id).is_none());
     assert!(catalog.resolve_id(ids.material_instance_id).is_none());
-    assert!(catalog.resolve_id(ids.texture_id).is_some());
+    assert!(catalog.resolve_id(ids.texture_id).is_none());
 
     // Clearing Stage 2 outputs on a server target fails the build naming the target.
     let target = ctx.import_target().unwrap();
