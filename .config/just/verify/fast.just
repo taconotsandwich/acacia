@@ -501,6 +501,16 @@ fast-dotnet-analyzer-tests:
 fast-dotnet-engine-benchmarks-build:
     dotnet build dotnet/Acacia/Engine/Benchmarks/Acacia.Engine.Benchmarks.csproj --nologo -p:AcaciaEditor=true
 
+# C# Engine build at the engine profile
+[private, group("fast")]
+[metadata("id=fast.dotnet-engine-build", "timeout=600", "host=any-dev-only-host", "resource=dotnet-output", "needs=dotnet")]
+[env("DOTNET_CLI_UI_LANGUAGE", "en-US")]
+[env("MSBUILDDISABLENODEREUSE", "1")]
+[env("UseSharedCompilation", "false")]
+[env("DOTNET_CLI_USE_MSBUILD_SERVER", "0")]
+fast-dotnet-engine-build:
+    dotnet build dotnet/Acacia/Engine/Acacia.Engine.csproj --nologo -p:AcaciaEditor=true
+
 # the engine package contract, and the engine packages each step turns on
 [private, group("fast")]
 [metadata("id=fast.engine-package-sync", "timeout=1200", "host=any-dev-only-host", "resource=acacia-dev-packages-bin")]
