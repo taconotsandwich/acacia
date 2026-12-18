@@ -63,7 +63,7 @@ params = [{ name = "entity", type = "Entity" }, { name = "out", type = "*mut u8"
 
 [[types]]
 name = "AnimationUpdateMode"
-namespace = "Acacia.Engine"
+namespace = "Acacia.Engine.Animation3D"
 kind = "enum"
 repr = "u8"
 generate_ffi = true
@@ -73,7 +73,7 @@ variants = ["Frame", "Fixed"]
 
 [[types]]
 name = "AnimationLodMode"
-namespace = "Acacia.Engine"
+namespace = "Acacia.Engine.Animation3D"
 kind = "enum"
 repr = "u8"
 generate_ffi = true

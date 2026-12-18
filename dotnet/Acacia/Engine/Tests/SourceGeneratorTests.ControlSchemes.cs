@@ -1,5 +1,6 @@
 using System.Reflection;
 using System.Runtime.Loader;
+using Acacia.Engine.Input;
 using Microsoft.CodeAnalysis;
 using Xunit;
 
@@ -32,6 +33,7 @@ default = true # chosen until a device picks another
             "Demo",
             """
 using Acacia.Engine;
+using Acacia.Engine.Input;
 internal static class Consumer
 {
     internal static ControlScheme Pad => Demo.ControlSchemes.Gamepad;

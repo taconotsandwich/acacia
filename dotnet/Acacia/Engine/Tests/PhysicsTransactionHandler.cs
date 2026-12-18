@@ -1,3 +1,5 @@
+using Acacia.Engine.Physics3D;
+
 namespace Acacia.Engine.Tests;
 
 internal sealed partial class PhysicsTransactionHandler

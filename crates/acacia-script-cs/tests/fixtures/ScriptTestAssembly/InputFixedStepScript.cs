@@ -1,4 +1,5 @@
 using Acacia.Engine;
+using Acacia.Engine.Input;
 
 namespace ScriptTestAssembly;
 

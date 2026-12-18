@@ -1,6 +1,7 @@
 using System.Numerics;
 using System.Text;
 using Acacia.Engine.CompilerServices;
+using Acacia.Engine.Input;
 using Acacia.SourceGenerator;
 using Xunit;
 
@@ -22,7 +23,8 @@ public sealed class InputContextTests
 
     private static InputActionMap Map(string name) => new(Hash(name), name);
 
-    private static InputAction<bool> Button(string path) => new(Input.PrimaryUser, Hash(path), path, InputTypes.Button);
+    private static InputAction<bool> Button(string path) =>
+        new(Input.Input.PrimaryUser, Hash(path), path, InputTypes.Button);
 
     [Fact]
     public void MenuContextBlocksJumpButNotMove()
@@ -31,7 +33,7 @@ public sealed class InputContextTests
             return;
         using NativeInputWorld world = NativeInputWorld.Install();
         world.LoadActions(GameplayAndMenu);
-        InputUser user = Input.PrimaryUser;
+        InputUser user = Input.Input.PrimaryUser;
         _ = user.PushContext(Map("Gameplay"));
         InputContext menu = user.PushContext(Map("Menu"), priority: 10);
         InputAction<bool> jump = Button("Gameplay/Jump");
@@ -67,7 +69,7 @@ public sealed class InputContextTests
             return;
         using NativeInputWorld world = NativeInputWorld.Install();
         world.LoadActions(GameplayAndMenu);
-        InputContext menu = Input.PrimaryUser.PushContext(Map("Menu"), priority: 10, InputBlocking.All);
+        InputContext menu = Input.Input.PrimaryUser.PushContext(Map("Menu"), priority: 10, InputBlocking.All);
         try
         {
             Assert.True(menu.IsActive);
@@ -92,6 +94,6 @@ public sealed class InputContextTests
         Assert.False(context.IsActive);
         context.Pop();
         Assert.Throws<InvalidOperationException>(() => default(InputUser).PushContext(Map("Menu")));
-        Assert.Throws<ArgumentException>(() => Input.PrimaryUser.PushContext(default));
+        Assert.Throws<ArgumentException>(() => Input.Input.PrimaryUser.PushContext(default));
     }
 }

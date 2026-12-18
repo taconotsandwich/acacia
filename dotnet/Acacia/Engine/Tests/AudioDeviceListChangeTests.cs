@@ -1,3 +1,4 @@
+using Acacia.Engine.Audio;
 using Xunit;
 
 namespace Acacia.Engine.Tests;

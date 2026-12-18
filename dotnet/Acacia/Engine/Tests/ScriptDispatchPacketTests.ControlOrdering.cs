@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.Reflection;
+using Acacia.Engine.Physics3D;
 using Xunit;
 
 namespace Acacia.Engine.Tests;

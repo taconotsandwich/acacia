@@ -1,4 +1,8 @@
+using Acacia.Engine.Rendering;
 using Acacia.Engine.Serialization;
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW
+using Acacia.Engine.Window;
+#endif
 
 namespace Acacia.Engine;
 

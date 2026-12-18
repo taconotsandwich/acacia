@@ -1,3 +1,4 @@
+using Acacia.Engine.Audio;
 using Acacia.Engine.Curves;
 using Acacia.Engine.Tweening;
 using Xunit;

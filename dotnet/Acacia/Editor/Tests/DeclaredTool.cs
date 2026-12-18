@@ -1,5 +1,6 @@
 using Acacia.Editor.Authoring;
 using Acacia.Engine.Cameras3D;
+using Acacia.Engine.Rendering3D;
 
 namespace Acacia.Editor.Tests;
 

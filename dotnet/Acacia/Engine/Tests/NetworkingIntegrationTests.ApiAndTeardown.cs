@@ -29,7 +29,7 @@ namespace Acacia.Engine.Tests;
 public sealed partial class NetworkingIntegrationTests
 {
     /// <summary>
-    /// W8.5 fix A6: the engine ships <c>Acacia.Engine.NetMessageAttribute</c>
+    /// W8.5 fix A6: the engine ships <c>Acacia.Engine.Networking.NetMessageAttribute</c>
     /// etc. canonically. A consumer assembly should use the engine-owned
     /// attributes, and the source generator should attach to those canonical
     /// symbols.
@@ -54,8 +54,8 @@ public sealed partial class NetworkingIntegrationTests
             }
         )
         {
-            Type? t = engineAssembly.GetType("Acacia.Engine." + name);
-            Assert.True(t != null, $"engine should ship Acacia.Engine.{name}");
+            Type? t = engineAssembly.GetType("Acacia.Engine.Networking." + name);
+            Assert.True(t != null, $"engine should ship Acacia.Engine.Networking.{name}");
         }
 
         var usage = (AttributeUsageAttribute?)

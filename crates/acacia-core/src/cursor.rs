@@ -1,6 +1,6 @@
 /// How a window confines or locks the OS cursor.
 ///
-/// The discriminant values match C# `Acacia.Engine.CursorLockMode` and the C ABI
+/// The discriminant values match C# `Acacia.Engine.Window.CursorLockMode` and the C ABI
 /// encoding (`0 = None`, `1 = Locked`, `2 = Confined`).
 #[repr(u8)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]

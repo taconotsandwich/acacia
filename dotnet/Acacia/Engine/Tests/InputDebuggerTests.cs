@@ -1,3 +1,4 @@
+using Acacia.Engine.Input;
 using Xunit;
 
 namespace Acacia.Engine.Tests;
@@ -23,7 +24,7 @@ public sealed class InputDebuggerTests
             table.Add(2, 17, InputHandlerEvent.Started, new Handler(second));
             table.Add(2, 17, InputHandlerEvent.Started, new Handler(early.Handle));
             table.Add(2, 17, InputHandlerEvent.Performed, new Handler(late.Handle));
-            var snapshot = Input.GetHandlers();
+            var snapshot = Input.Input.GetHandlers();
             var started = snapshot.Where(row => row.Event == "Started").ToArray();
             Assert.Equal(new[] { -5, 0, 0, 5 }, started.Select(row => row.ExecutionOrder));
             Assert.Equal(
@@ -48,18 +49,19 @@ public sealed class InputDebuggerTests
             table.Dispatch(2, 17, InputHandlerEvent.Started, ref invoker);
             Assert.Equal(new[] { "early", "first", "second", "late" }, calls);
             table.Remove(2, 17, InputHandlerEvent.Started, first);
-            Assert.Equal(4, Input.GetHandlers().Count);
+            Assert.Equal(4, Input.Input.GetHandlers().Count);
             Assert.Equal(5, snapshot.Count);
             late.TryDeactivateLifecycle();
-            Assert.All(Input.GetHandlers().Where(row => row.Owner == typeof(InputDebuggerLateScript).FullName), row =>
-                Assert.False(row.Enabled)
+            Assert.All(
+                Input.Input.GetHandlers().Where(row => row.Owner == typeof(InputDebuggerLateScript).FullName),
+                row => Assert.False(row.Enabled)
             );
         }
         finally
         {
             InputSession.End();
         }
-        Assert.Empty(Input.GetHandlers());
+        Assert.Empty(Input.Input.GetHandlers());
     }
 
     [Fact]

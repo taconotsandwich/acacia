@@ -158,7 +158,8 @@ public sealed partial class EditorApiSurfaceTests
                 Assert.DoesNotContain(StartupPlugin.WindowId, EditorWindowRegistry.GetOpenWindows());
 
                 const string build = """
-                    {"target":"macos","label":"macOS","profile":"dev","outputPath":"","startupNodeAsset":"","aot":false}
+                    {"target":"macos","label":"macOS","profile":"dev","role":"client",
+                    "outputPath":"","startupNodeAsset":"","aot":false}
                     """;
                 Assert.Empty(session.RunBuildProcessors($$"""{"stage":"preprocess","build":{{build}}}"""));
                 Assert.Empty(

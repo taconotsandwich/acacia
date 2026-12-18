@@ -38,7 +38,7 @@ const CLIP_SECONDS: f32 = 600.0;
 pub(super) const BRAIN: &str = r#"using Acacia.Engine;
 using Acacia.Engine.Animation3D;
 using Acacia.Engine.Behavior;
-using Acacia.Engine.Gameplay;
+using Acacia.Engine.Input;
 
 public enum Gait
 {

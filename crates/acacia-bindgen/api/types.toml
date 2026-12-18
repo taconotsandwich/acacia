@@ -169,6 +169,7 @@ fields = [
 
 [[types]]
 name = "BodyType"
+namespace = "Acacia.Engine.Physics"
 kind = "enum"
 repr = "u8"
 generate_ffi = true

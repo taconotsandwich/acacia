@@ -199,7 +199,7 @@ fn a_scaffolded_audio_project_builds_bus_constants_from_its_settings() {
     let scripts = project.join("assets/scripts/csharp");
     std::fs::write(
         scripts.join("BusUse.cs"),
-        "namespace BusBuild;\n\npublic static class BusUse\n{\n    public static readonly Acacia.Engine.AudioBusId Music = ProjectAudioBuses.Music;\n}\n",
+        "namespace BusBuild;\n\npublic static class BusUse\n{\n    public static readonly Acacia.Engine.Audio.AudioBusId Music = ProjectAudioBuses.Music;\n}\n",
     )
     .unwrap();
     let generated = dir.path().join("generated");

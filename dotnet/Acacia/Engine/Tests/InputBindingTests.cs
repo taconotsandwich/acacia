@@ -1,4 +1,6 @@
 using Acacia.Engine.CompilerServices;
+using Acacia.Engine.Input;
+using Acacia.Engine.Rendering;
 using Acacia.Shared;
 using Xunit;
 
@@ -37,7 +39,7 @@ public sealed partial class InputBindingTests : IDisposable
     }
 
     private static InputAction<bool> Action(string name) =>
-        new(Input.PrimaryUser, XxHash64.HashUtf8("Gameplay/" + name), "Gameplay/" + name, InputTypes.Button);
+        new(Input.Input.PrimaryUser, XxHash64.HashUtf8("Gameplay/" + name), "Gameplay/" + name, InputTypes.Button);
 
     private void Keys(string events = "[]") =>
         _world.DeviceFrame("{\"devices\":" + Keyboard + ",\"events\":" + events + "}");
@@ -51,7 +53,7 @@ public sealed partial class InputBindingTests : IDisposable
         Assert.Equal(1, action.BindingCount(ControlScheme.None));
         var finished = new List<InputRebind>();
         void Finish(in InputRebind rebind) => finished.Add(rebind);
-        Input.PrimaryUser.RebindFinished += Finish;
+        Input.Input.PrimaryUser.RebindFinished += Finish;
         var rebind = slot.StartRebind();
         Assert.Equal(InputRebindStatus.Listening, rebind.Status);
         Keys("""[{"device":7,"path":"Keyboard/Enter","button":true}]""");
@@ -60,11 +62,11 @@ public sealed partial class InputBindingTests : IDisposable
         Assert.Equal(InputRebindStatus.Completed, Assert.Single(finished).Status);
         Assert.Equal(InputControlPath.Of(Key.Enter), rebind.Candidate);
         Assert.False(action.IsActuated);
-        var saved = Input.PrimaryUser.Bindings.Save();
+        var saved = Input.Input.PrimaryUser.Bindings.Save();
         Assert.Equal(1, saved.Count);
-        Input.PrimaryUser.Bindings.ResetAll();
+        Input.Input.PrimaryUser.Bindings.ResetAll();
         Assert.Equal(InputControlPath.Of(Key.Space), slot.Path);
-        Input.PrimaryUser.Bindings.Load(InputBindingOverrides.Parse(saved.ToToml()));
+        Input.Input.PrimaryUser.Bindings.Load(InputBindingOverrides.Parse(saved.ToToml()));
         Assert.Equal(InputControlPath.Of(Key.Enter), slot.Path);
         Keys("""[{"device":7,"path":"Keyboard/Enter","button":false}]""");
         Assert.False(action.IsActuated);
@@ -77,7 +79,7 @@ public sealed partial class InputBindingTests : IDisposable
     {
         var slot = Action("Jump").Binding(ControlScheme.None);
         slot.Override(InputControlPath.Of(Key.Enter));
-        Assert.Contains("Gameplay/Jump@#primary", Input.PrimaryUser.Bindings.Save().ToToml());
+        Assert.Contains("Gameplay/Jump@#primary", Input.Input.PrimaryUser.Bindings.Save().ToToml());
         _world.LoadActions(
             Actions.Replace(
                 "[{\"id\":\"primary\",\"path\":\"Keyboard/Space\"}]",
@@ -95,7 +97,7 @@ public sealed partial class InputBindingTests : IDisposable
         _world.DeviceFrame("{\"devices\":" + Pad + "}");
         var slot = Action("Fire").Binding(ControlScheme.None);
         Assert.Equal("Cross", slot.DisplayName);
-        Assert.Equal("Cross", Input.Devices[0].DisplayName(slot.Path));
+        Assert.Equal("Cross", Input.Input.Devices[0].DisplayName(slot.Path));
         Assert.Null(slot.Glyph);
         _world.DeviceFrame("""{"devices":[]}""");
         Assert.Equal("South", slot.DisplayName);
@@ -106,7 +108,7 @@ public sealed partial class InputBindingTests : IDisposable
     {
         Keys();
         Assert.Equal("Z", Action("Forward").Binding(ControlScheme.None).DisplayName);
-        Assert.Equal("Z", global::Acacia.Engine.Keyboard.Current.DisplayName(Key.KeyW));
+        Assert.Equal("Z", global::Acacia.Engine.Input.Keyboard.Current.DisplayName(Key.KeyW));
         _world.DeviceFrame("""{"devices":[]}""");
         Assert.Equal("KeyW", Action("Forward").Binding(ControlScheme.None).DisplayName);
     }
@@ -118,7 +120,7 @@ public sealed partial class InputBindingTests : IDisposable
         var slot = Action("Jump").Binding(ControlScheme.None);
         var changes = new List<InputRebindStatus>();
         void Finished(in InputRebind rebind) => changes.Add(rebind.Status);
-        Input.PrimaryUser.RebindFinished += Finished;
+        Input.Input.PrimaryUser.RebindFinished += Finished;
         var first = slot.StartRebind();
         var second = slot.StartRebind(new(Timeout: TimeSpan.FromMilliseconds(1)));
         Keys();
@@ -134,12 +136,12 @@ public sealed partial class InputBindingTests : IDisposable
             new[] { InputRebindStatus.Canceled, InputRebindStatus.TimedOut, InputRebindStatus.Canceled },
             changes
         );
-        var user = Input.AddUser();
+        var user = Input.Input.AddUser();
         user.RebindFinished += Finished;
         var other = new InputAction<bool>(user, XxHash64.HashUtf8("Gameplay/Jump"), "Gameplay/Jump", InputTypes.Button)
             .Binding(ControlScheme.None)
             .StartRebind();
-        Input.RemoveUser(user);
+        Input.Input.RemoveUser(user);
         InputRebindDispatcher.DrainAndDispatch();
         Assert.False(other.IsValid);
         Assert.Equal(InputRebindStatus.Canceled, changes[^1]);
@@ -156,12 +158,12 @@ public sealed partial class InputBindingTests : IDisposable
         first = (in InputRebind rebind) =>
         {
             calls.Add("first");
-            Input.PrimaryUser.RebindFinished -= first;
-            Input.PrimaryUser.RebindFinished += Later;
+            Input.Input.PrimaryUser.RebindFinished -= first;
+            Input.Input.PrimaryUser.RebindFinished += Later;
             slot.StartRebind().Cancel();
             InputRebindDispatcher.DrainAndDispatch();
         };
-        Input.PrimaryUser.RebindFinished += first;
+        Input.Input.PrimaryUser.RebindFinished += first;
         slot.StartRebind().Cancel();
         InputRebindDispatcher.DrainAndDispatch();
         InputRebindDispatcher.DrainAndDispatch();
@@ -179,9 +181,9 @@ public sealed partial class InputBindingTests : IDisposable
         {
             oldCalls++;
             InputSession.End();
-            Input.PrimaryUser.RebindFinished += New;
+            Input.Input.PrimaryUser.RebindFinished += New;
         }
-        Input.PrimaryUser.RebindFinished += End;
+        Input.Input.PrimaryUser.RebindFinished += End;
         var first = slot.StartRebind();
         var second = slot.StartRebind();
         var live = slot.StartRebind();
@@ -220,7 +222,7 @@ public sealed partial class InputBindingTests : IDisposable
         var listener = new RebindListenerScript();
         ulong handle = scripts.Add(listener);
         scripts.Enable(handle);
-        Input.PrimaryUser.RebindFinished += listener.Finished;
+        Input.Input.PrimaryUser.RebindFinished += listener.Finished;
         var slot = Action("Jump").Binding(ControlScheme.None);
         void Finish()
         {
@@ -255,7 +257,7 @@ public sealed partial class InputBindingTests : IDisposable
         Keys();
         var jump = Action("Jump").Binding(ControlScheme.None);
         var forward = Action("Forward").Binding(ControlScheme.None);
-        Assert.True(Input.PrimaryUser.Bindings.TryFindConflict(jump, forward.Path, out var conflict));
+        Assert.True(Input.Input.PrimaryUser.Bindings.TryFindConflict(jump, forward.Path, out var conflict));
         Assert.Equal(forward, conflict);
         Assert.Equal("Gameplay/Forward", conflict.Action.Path);
         var rejected = jump.StartRebind();
@@ -287,11 +289,11 @@ public sealed partial class InputBindingTests : IDisposable
         Assert.Equal("Circle", slot.DisplayName);
         var glyph = AssetRef<TextureAsset>.From(Guid.Parse("12345678-1234-5678-1234-567812345678"));
         Assert.Equal(glyph, slot.Glyph);
-        Assert.Equal(glyph, Input.Devices[0].Glyph(slot.Path));
-        var other = Input.AddUser();
-        other.Pair(Input.Devices[0]);
+        Assert.Equal(glyph, Input.Input.Devices[0].Glyph(slot.Path));
+        var other = Input.Input.AddUser();
+        other.Pair(Input.Input.Devices[0]);
         Assert.Equal(InputControlPath.None, slot.Path);
-        Input.RemoveUser(other);
+        Input.Input.RemoveUser(other);
         slot.Override(InputControlPath.Of(Key.Enter));
         Assert.True(slot.IsOverridden);
         Assert.Equal(InputControlPath.Of(Key.Enter), slot.Path);
@@ -315,9 +317,9 @@ public sealed partial class InputBindingTests : IDisposable
         );
         Assert.Equal(1, mixed.Count);
         Assert.Single(mixed.Issues);
-        Input.PrimaryUser.Bindings.Load(mixed);
-        var snapshot = Input.PrimaryUser.Bindings.Save();
-        Input.PrimaryUser.Bindings.ResetAll();
+        Input.Input.PrimaryUser.Bindings.Load(mixed);
+        var snapshot = Input.Input.PrimaryUser.Bindings.Save();
+        Input.Input.PrimaryUser.Bindings.ResetAll();
         Assert.Equal(1, snapshot.Count);
         Assert.Contains("Keyboard/Enter", snapshot.ToToml());
         Assert.False(default(InputBindingSlot).IsValid);

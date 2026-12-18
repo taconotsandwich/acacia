@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using Acacia.Engine.CompilerServices;
+using Acacia.Engine.Rendering;
 using Acacia.SourceGenerator;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
@@ -41,7 +42,7 @@ namespace Acacia.Engine
     }
     public abstract class Component3D : Component {}
     public abstract class AcaciaScript : Component {}
-    namespace Cameras3D
+    namespace Rendering3D
     {
         public sealed class Camera3D : Component3D {}
     }
@@ -114,7 +115,7 @@ namespace Acacia.Engine
 partial class RefHolder : Acacia.Engine.AcaciaScript
 {
     public Acacia.Engine.Node TargetNode;
-    public Acacia.Engine.Cameras3D.Camera3D TargetCamera;
+    public Acacia.Engine.Rendering3D.Camera3D TargetCamera;
     public Acacia.Engine.NodeAsset NodeAsset;
 }
 ";
@@ -150,7 +151,7 @@ partial class NodeHolder : Acacia.Engine.AcaciaScript
             + @"
 partial class CameraHolder : Acacia.Engine.AcaciaScript
 {
-    public Acacia.Engine.Cameras3D.Camera3D Cam;
+    public Acacia.Engine.Rendering3D.Camera3D Cam;
 }
 ";
         Assert.Empty(RunForUnsupportedFields(src));

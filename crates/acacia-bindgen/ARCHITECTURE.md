@@ -27,7 +27,7 @@ Package: none. Zone: tooling.
 | `loader` | `ApiModel` and `LoadError`: merging descriptors, checking type references, managed component enablement and Rust owners (`src/loader/rust_owner.rs`); C# namespaces |
 | `validate`, `type_size` | Alignment-gap warnings; C sizes and alignments |
 | `emit_rust`, `emit_layout_hashes`, `emit_material` | Rust FFI types, layout assertions, managed component enablement and the retain list; xxh3 layout hashes; PBR parameter and slot tables for Rust and C# |
-| `emit_csharp` | C# FFI types and native methods, engine package conditions (`src/emit_csharp/packages.rs`), managed component kinds, descriptor keys |
+| `emit_csharp` | C# FFI types (one `FfiTypes.g.cs` per declared namespace) and native methods, engine package conditions (`src/emit_csharp/packages.rs`), managed component kinds, descriptor keys |
 | `emit_c_header` | `acacia.h` |
 | `emit_web_bridge` | The browser bridge in C and JS (`emitters::emit_web_bridge_c`, `emitters::emit_web_bridge_js`), with `lowering` (`undeclared_web_length`), `types`, `audio_processors`, `runtime` and the C and JS files under `src/emit_web_bridge/` |
 | `emit_timeline`, `timeline_loader`, `timeline_validate` | Timeline track C# from `api/timeline/timeline.toml` |

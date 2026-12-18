@@ -1,5 +1,6 @@
 [[types]]
 name = "AtmosphereLight"
+namespace = "Acacia.Engine.Lighting3D"
 kind = "enum"
 repr = "u8"
 generate_ffi = true
@@ -9,6 +10,7 @@ variants = ["None", "Primary", "Secondary"]
 
 [[types]]
 name = "LightType"
+namespace = "Acacia.Engine.Lighting3D"
 kind = "enum"
 repr = "u8"
 generate_ffi = true

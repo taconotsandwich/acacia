@@ -2,6 +2,7 @@
 
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using Acacia.Engine.Input;
 
 namespace Acacia.Engine;
 

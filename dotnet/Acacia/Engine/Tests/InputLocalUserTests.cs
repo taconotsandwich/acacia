@@ -1,4 +1,5 @@
 using Acacia.Engine.CompilerServices;
+using Acacia.Engine.Input;
 using Acacia.Shared;
 using Xunit;
 
@@ -44,17 +45,17 @@ public sealed class InputLocalUserTests : IDisposable
         void Join(in InputUnpairedDeviceUse use)
         {
             uses.Add(use);
-            Input.AddUser().Pair(use.Device);
+            Input.Input.AddUser().Pair(use.Device);
         }
-        Input.UnpairedDeviceUsed += Join;
+        Input.Input.UnpairedDeviceUsed += Join;
         Frame("""[{"device":9,"path":"Gamepad/South","button":true}]""");
         InputDeviceEventDispatcher.DrainAndDispatch();
         InputDeviceEventDispatcher.DrainAndDispatch();
         var use = Assert.Single(uses);
         Assert.Equal(new InputDeviceId(9), use.Device.Id);
         Assert.Equal(InputControlPath.Of(GamepadButton.South), use.Control);
-        Assert.Equal(2, Input.Users.Count);
-        Assert.Equal(use.Device, Assert.Single(Input.Users[1].PairedDevices));
+        Assert.Equal(2, Input.Input.Users.Count);
+        Assert.Equal(use.Device, Assert.Single(Input.Input.Users[1].PairedDevices));
         Frame();
         InputDeviceEventDispatcher.DrainAndDispatch();
         Frame("""[{"device":9,"path":"Gamepad/South","button":false}]""");
@@ -69,18 +70,18 @@ public sealed class InputLocalUserTests : IDisposable
     {
         _world.LoadActions(Actions);
         Frame();
-        var second = Input.AddUser();
-        second.Pair(Input.Devices[1]);
-        var primaryJump = Jump(Input.PrimaryUser);
+        var second = Input.Input.AddUser();
+        second.Pair(Input.Input.Devices[1]);
+        var primaryJump = Jump(Input.Input.PrimaryUser);
         var secondJump = Jump(second);
         Frame("""[{"device":9,"path":"Gamepad/South","button":true}]""");
         Assert.True(secondJump.IsActuated);
         Assert.False(primaryJump.IsActuated);
-        Assert.True(Input.Devices[1].TryGetUser(out var owner));
+        Assert.True(Input.Input.Devices[1].TryGetUser(out var owner));
         Assert.Equal(second, owner);
-        second.Unpair(Input.Devices[1]);
+        second.Unpair(Input.Input.Devices[1]);
         Assert.Empty(second.PairedDevices);
-        Assert.False(Input.Devices[1].TryGetUser(out _));
+        Assert.False(Input.Input.Devices[1].TryGetUser(out _));
     }
 
     [Fact]
@@ -88,10 +89,10 @@ public sealed class InputLocalUserTests : IDisposable
     {
         _world.LoadActions(Actions);
         Frame();
-        var jump = Jump(Input.PrimaryUser);
+        var jump = Jump(Input.Input.PrimaryUser);
         Frame("""[{"device":9,"path":"Gamepad/South","button":true}]""");
         Assert.True(jump.IsActuated);
-        Input.PrimaryUser.Pair(Input.Devices[0]);
+        Input.Input.PrimaryUser.Pair(Input.Input.Devices[0]);
         Frame("""[{"device":9,"path":"Gamepad/South","button":false}]""");
         Frame("""[{"device":9,"path":"Gamepad/South","button":true}]""");
         Assert.False(jump.IsActuated);
@@ -104,12 +105,12 @@ public sealed class InputLocalUserTests : IDisposable
     {
         var changes = new List<InputDeviceChange>();
         void Changed(in InputDeviceChange change) => changes.Add(change);
-        Input.DeviceChanged += Changed;
+        Input.Input.DeviceChanged += Changed;
         _world.DeviceFrame("""{"devices":[{"id":7,"layout":"TestPad","name":"Studio","platform_user":42}]}""");
         InputDeviceEventDispatcher.DrainAndDispatch();
         Assert.True(Assert.Single(changes).Device.IsConnected);
-        Input.PrimaryUser.Pair(changes[0].Device);
-        Assert.Equal(new PlatformUserId(42), Input.PrimaryUser.PlatformUser);
+        Input.Input.PrimaryUser.Pair(changes[0].Device);
+        Assert.Equal(new PlatformUserId(42), Input.Input.PrimaryUser.PlatformUser);
         _world.DeviceFrame("""{"devices":[]}""");
         InputDeviceEventDispatcher.DrainAndDispatch();
         Assert.Equal(2, changes.Count);
@@ -120,18 +121,18 @@ public sealed class InputLocalUserTests : IDisposable
         Assert.Equal(new PlatformUserId(42), changes[1].Device.PlatformUser);
         Assert.True(changes[1].Device.Is(InputLayouts.Gamepad));
         Assert.False(changes[1].Device.IsConnected);
-        Input.DeviceChanged -= Changed;
+        Input.Input.DeviceChanged -= Changed;
     }
 
     [Fact]
     public void RemovingAUserLeavesThePrimaryAndInvalidatesTheHandle()
     {
-        var second = Input.AddUser();
+        var second = Input.Input.AddUser();
         Assert.True(second.IsValid);
-        Input.RemoveUser(second);
+        Input.Input.RemoveUser(second);
         Assert.False(second.IsValid);
-        Assert.Equal(Input.PrimaryUser, Assert.Single(Input.Users));
-        Assert.Throws<InvalidOperationException>(() => Input.RemoveUser(Input.PrimaryUser));
+        Assert.Equal(Input.Input.PrimaryUser, Assert.Single(Input.Input.Users));
+        Assert.Throws<InvalidOperationException>(() => Input.Input.RemoveUser(Input.Input.PrimaryUser));
     }
 
     [Fact]
@@ -139,20 +140,20 @@ public sealed class InputLocalUserTests : IDisposable
     {
         _world.DeclareScheme("first");
         _world.DeclareScheme("second");
-        var second = Input.AddUser();
+        var second = Input.Input.AddUser();
         var primaryChanges = new List<ControlSchemeChanged>();
         var secondChanges = new List<ControlSchemeChanged>();
         void PrimaryChanged(in ControlSchemeChanged change) => primaryChanges.Add(change);
         void SecondChanged(in ControlSchemeChanged change) => secondChanges.Add(change);
-        Input.PrimaryUser.SchemeChanged += PrimaryChanged;
+        Input.Input.PrimaryUser.SchemeChanged += PrimaryChanged;
         second.SchemeChanged += SecondChanged;
-        _world.SetScheme(Input.PrimaryUser, ControlScheme.FromName("first"));
+        _world.SetScheme(Input.Input.PrimaryUser, ControlScheme.FromName("first"));
         _world.SetScheme(second, ControlScheme.FromName("second"));
         _world.AdvanceFrame();
         SchemeChangedDispatcher.DrainAndDispatch();
-        Assert.Equal(Input.PrimaryUser, Assert.Single(primaryChanges).User);
+        Assert.Equal(Input.Input.PrimaryUser, Assert.Single(primaryChanges).User);
         Assert.Equal(second, Assert.Single(secondChanges).User);
-        Assert.Equal("first", Input.PrimaryUser.Scheme.Name);
+        Assert.Equal("first", Input.Input.PrimaryUser.Scheme.Name);
         Assert.Equal("second", second.Scheme.Name);
     }
 
@@ -165,11 +166,11 @@ public sealed class InputLocalUserTests : IDisposable
         first = (in InputDeviceChange change) =>
         {
             calls.Add("first");
-            Input.DeviceChanged -= first;
-            Input.DeviceChanged += Later;
+            Input.Input.DeviceChanged -= first;
+            Input.Input.DeviceChanged += Later;
             InputDeviceEventDispatcher.DrainAndDispatch();
         };
-        Input.DeviceChanged += first;
+        Input.Input.DeviceChanged += first;
         Frame();
         InputDeviceEventDispatcher.DrainAndDispatch();
         Assert.Equal(new[] { "first", "later" }, calls);
@@ -185,9 +186,9 @@ public sealed class InputLocalUserTests : IDisposable
         {
             oldCalls++;
             InputSession.End();
-            Input.DeviceChanged += NewHandler;
+            Input.Input.DeviceChanged += NewHandler;
         }
-        Input.DeviceChanged += End;
+        Input.Input.DeviceChanged += End;
         Frame();
         InputDeviceEventDispatcher.DrainAndDispatch();
         InputDeviceEventDispatcher.DrainAndDispatch();
@@ -202,7 +203,7 @@ public sealed class InputLocalUserTests : IDisposable
     public void EndingTheSessionInOneUsersSchemeHandlerDropsEveryUsersOldChanges()
     {
         _world.DeclareScheme("first");
-        var second = Input.AddUser();
+        var second = Input.Input.AddUser();
         int newCalls = 0;
         void NewHandler(in ControlSchemeChanged change) => newCalls++;
         void End(in ControlSchemeChanged change)
@@ -210,8 +211,8 @@ public sealed class InputLocalUserTests : IDisposable
             InputSession.End();
             second.SchemeChanged += NewHandler;
         }
-        Input.PrimaryUser.SchemeChanged += End;
-        _world.SetScheme(Input.PrimaryUser, ControlScheme.FromName("first"));
+        Input.Input.PrimaryUser.SchemeChanged += End;
+        _world.SetScheme(Input.Input.PrimaryUser, ControlScheme.FromName("first"));
         _world.SetScheme(second, ControlScheme.FromName("first"));
         _world.AdvanceFrame();
         SchemeChangedDispatcher.DrainAndDispatch();

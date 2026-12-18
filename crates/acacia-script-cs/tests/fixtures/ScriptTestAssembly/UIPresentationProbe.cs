@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using Acacia.Engine;
+using Acacia.Engine.Input;
 using Acacia.Engine.UI;
 
 namespace ScriptTestAssembly;

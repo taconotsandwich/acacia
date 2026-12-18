@@ -1,3 +1,5 @@
+using Acacia.Engine.Audio;
+
 namespace Acacia.Engine;
 
 /// <summary>A registered factory. Unregister prevents future use; existing effects

@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Acacia.Engine.Audio;
 using Xunit;
 
 namespace Acacia.Engine.Tests;
@@ -116,7 +117,7 @@ public sealed class AudioCommandCaptureTests
     public void IncompleteAndMalformedCapturesFailWithoutCreatingReplay()
     {
         using var memory = AudioMemory.Create();
-        Assert.Throws<InvalidOperationException>(() => Audio.CaptureCommands());
+        Assert.Throws<InvalidOperationException>(() => Audio.Audio.CaptureCommands());
         Assert.ThrowsAny<JsonException>(() => AudioCommandCaptureLog.FromJson("not json"u8));
         Assert.Throws<KeyNotFoundException>(() => AudioCommandCaptureLog.FromJson("{}"u8));
         Assert.Throws<ArgumentNullException>(() => AudioCommandReplay.Create(null!, memory));

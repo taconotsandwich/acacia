@@ -1,6 +1,7 @@
 using Acacia.Engine;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using Acacia.Engine.Audio;
 
 namespace ScriptTestAssembly;
 

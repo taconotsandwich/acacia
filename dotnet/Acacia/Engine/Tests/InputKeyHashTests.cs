@@ -1,4 +1,5 @@
 using System.IO.Hashing;
+using Acacia.Engine.Input;
 using Xunit;
 using SharedXxHash64 = Acacia.Shared.XxHash64;
 

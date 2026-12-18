@@ -472,7 +472,7 @@ namespace Acacia.Generated
                 found++;
                 try
                 {
-                    value.Icon = global::Acacia.Engine.CompilerServices.DataValueReader.ToAssetRef<global::Acacia.Engine.TextureAsset>(v);
+                    value.Icon = global::Acacia.Engine.CompilerServices.DataValueReader.ToAssetRef<global::Acacia.Engine.Rendering.TextureAsset>(v);
                 }
                 catch (Exception e) when (global::Acacia.Engine.CompilerServices.TreeReader.IsValueError(e))
                 {

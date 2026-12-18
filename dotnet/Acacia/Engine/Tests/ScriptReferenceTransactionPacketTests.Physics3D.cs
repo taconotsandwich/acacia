@@ -1,3 +1,4 @@
+using Acacia.Engine.Physics3D;
 using Xunit;
 
 namespace Acacia.Engine.Tests;

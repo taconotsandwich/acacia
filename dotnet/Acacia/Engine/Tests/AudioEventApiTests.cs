@@ -1,4 +1,5 @@
 using System.Numerics;
+using Acacia.Engine.Audio;
 using Xunit;
 
 namespace Acacia.Engine.Tests;
@@ -72,21 +73,21 @@ public class AudioEventApiTests
     {
         var asset = new AudioEventAsset(AssetId.New(), 1);
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            Audio.PlayEvent(asset, new AudioEventPlayOptions { Volume = float.NaN })
+            Audio.Audio.PlayEvent(asset, new AudioEventPlayOptions { Volume = float.NaN })
         );
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            Audio.PlayEvent(asset, new AudioEventPlayOptions { PlaybackRate = 0 })
+            Audio.Audio.PlayEvent(asset, new AudioEventPlayOptions { PlaybackRate = 0 })
         );
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            Audio.PlayEvent(asset, new AudioEventPlayOptions { Quantize = Quantization.NextBeatMultiple(0) })
+            Audio.Audio.PlayEvent(asset, new AudioEventPlayOptions { Quantize = Quantization.NextBeatMultiple(0) })
         );
         Assert.Throws<ArgumentException>(() =>
-            Audio.PlayEvent(asset, new AudioEventPlayOptions { Placement = default(AudioPlacement) })
+            Audio.Audio.PlayEvent(asset, new AudioEventPlayOptions { Placement = default(AudioPlacement) })
         );
         Assert.Throws<ArgumentOutOfRangeException>(() => AudioPlacement.At3D(new Vector3(float.NaN, 0, 0)));
         Assert.Throws<ArgumentOutOfRangeException>(() => AudioPlacement.At2D(new Vector2(0, float.PositiveInfinity)));
-        Assert.Throws<ArgumentNullException>(() => Audio.CreateEvent(null!));
-        Assert.Throws<ArgumentException>(() => Audio.CreateEvent(new AudioEventAsset(AssetId.Empty, 1)));
+        Assert.Throws<ArgumentNullException>(() => Audio.Audio.CreateEvent(null!));
+        Assert.Throws<ArgumentException>(() => Audio.Audio.CreateEvent(new AudioEventAsset(AssetId.Empty, 1)));
     }
 
     [Fact]
@@ -114,8 +115,8 @@ public class AudioEventApiTests
         Assert.Throws<ArgumentOutOfRangeException>(() => instance.TimelinePosition = -1);
         Assert.Throws<ArgumentOutOfRangeException>(() => instance.TimelinePosition = double.NaN);
         Assert.Throws<InvalidOperationException>(() => instance.TimelinePosition = 1);
-        Assert.Throws<ArgumentOutOfRangeException>(() => Audio.SetGlobalParameter("intensity", float.NaN));
-        Assert.Throws<InvalidOperationException>(() => Audio.GetGlobalParameter("intensity"));
+        Assert.Throws<ArgumentOutOfRangeException>(() => Audio.Audio.SetGlobalParameter("intensity", float.NaN));
+        Assert.Throws<InvalidOperationException>(() => Audio.Audio.GetGlobalParameter("intensity"));
         Assert.Throws<InvalidOperationException>(() => instance.State);
         Assert.Throws<InvalidOperationException>(() => instance.Dispose());
     }

@@ -13,7 +13,7 @@ public partial class SourceGeneratorTests
     public void A_script_starts_with_its_woven_base_in_another_assembly_and_keeps_the_defaults()
     {
         const string userCode = """
-            using Acacia.Engine.Gameplay;
+            using Acacia.Engine.Behavior;
 
             namespace Game;
 
@@ -109,7 +109,7 @@ public partial class SourceGeneratorTests
     public void A_brain_cannot_name_the_serialized_fields_of_its_base()
     {
         const string userCode = """
-            using Acacia.Engine.Gameplay;
+            using Acacia.Engine.Behavior;
 
             namespace Game;
 

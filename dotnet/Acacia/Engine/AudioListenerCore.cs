@@ -1,3 +1,6 @@
+using Acacia.Engine.Audio;
+using Acacia.Engine.Zones;
+
 namespace Acacia.Engine;
 
 internal sealed class AudioListenerCore(Entity entity, AudioListenerVtable vtable)
@@ -7,13 +10,13 @@ internal sealed class AudioListenerCore(Entity entity, AudioListenerVtable vtabl
         get
         {
             int index = vtable.GetIndex(entity);
-            if (index < 0 || index >= Audio.MaxListeners)
+            if (index < 0 || index >= Audio.Audio.MaxListeners)
                 throw new InvalidOperationException("Audio listener index read failed");
             return index;
         }
         set
         {
-            Audio.RequireListenerIndex(value);
+            Audio.Audio.RequireListenerIndex(value);
             AudioInterop.Check(vtable.SetIndex(entity, (byte)value), "Audio listener index change failed");
         }
     }

@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 using Acacia.Engine;
+using Acacia.Engine.Input;
 
 namespace Acacia.Testing;
 

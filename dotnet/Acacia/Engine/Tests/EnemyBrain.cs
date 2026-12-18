@@ -1,7 +1,6 @@
 #nullable enable
 
 using Acacia.Engine.Behavior;
-using Acacia.Engine.Gameplay;
 using static Acacia.Engine.Behavior.LayerStatus;
 
 namespace Acacia.Engine.Tests;

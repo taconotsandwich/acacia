@@ -2,6 +2,7 @@ using System.Collections.Immutable;
 using System.Numerics;
 using System.Reflection;
 using System.Runtime.Loader;
+using Acacia.Engine.Input;
 using Acacia.Engine.Serialization;
 using Acacia.Shared;
 using Microsoft.CodeAnalysis;

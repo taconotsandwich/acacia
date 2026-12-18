@@ -465,7 +465,7 @@ pub unsafe extern "C" fn acacia_net_rpc_send(
             };
             // RPCs always use ReliableOrdered. The C# generator that calls this
             // assumes RPCs preserve issue order; see `RpcTarget` in
-            // `dotnet/Acacia/Engine/RpcTarget.cs`.
+            // `dotnet/Acacia/Engine/Networking/RpcTarget.cs`.
             let channel = ChannelKind::ReliableOrdered;
             let type_id = MessageTypeId::from_raw_unchecked(type_id);
 

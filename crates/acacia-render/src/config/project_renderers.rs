@@ -193,7 +193,7 @@ fn draws(engine_packages: &[String], source: CameraSourceKind) -> bool {
 
 /// A registry type name without the managed namespace authored data may carry.
 fn short_type_name(type_name: &str) -> &str {
-    type_name.strip_prefix("Acacia.Engine.").unwrap_or(type_name)
+    type_name.rsplit('.').next().unwrap_or(type_name)
 }
 
 fn parse_asset_reference(reference: &str) -> Result<AssetId, ProjectRendererCompileError> {

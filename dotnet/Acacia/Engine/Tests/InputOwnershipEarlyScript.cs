@@ -1,3 +1,5 @@
+using Acacia.Engine.Input;
+
 namespace Acacia.Engine.Tests;
 
 [ExecutionOrder(-5)]

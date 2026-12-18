@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Text.Json;
+using Acacia.Engine.Input;
 
 namespace Acacia.Engine.CompilerServices;
 

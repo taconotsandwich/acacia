@@ -2,6 +2,7 @@ using Acacia.Engine;
 using Acacia.Testing;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
+using Acacia.Engine.Audio;
 
 public sealed class ManagedAppleAudio
 {

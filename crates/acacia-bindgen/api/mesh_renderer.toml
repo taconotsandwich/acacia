@@ -10,6 +10,7 @@ fields = [
 
 [[types]]
 name = "GlobalIllumination"
+namespace = "Acacia.Engine.Rendering3D"
 kind = "enum"
 repr = "u8"
 generate_ffi = true

@@ -240,7 +240,10 @@ pub fn rust_slots(model: &ApiModel) -> String {
 
 pub fn csharp(model: &ApiModel) -> Vec<(String, String)> {
     let mut parameters = HEADER.to_string();
-    parameters.push_str("using System.Numerics;\n\nnamespace Acacia.Engine.Rendering;\n\npublic enum ShadingPath\n{\n");
+    parameters.push_str(concat!(
+        "using System.Numerics;\nusing Acacia.Engine.Rendering;\n\n",
+        "namespace Acacia.Engine.Rendering3D;\n\npublic enum ShadingPath\n{\n",
+    ));
     for (id, name) in PATHS.iter().enumerate() {
         let _ = writeln!(parameters, "    {name} = {id},");
     }
@@ -268,9 +271,10 @@ pub fn csharp(model: &ApiModel) -> Vec<(String, String)> {
         let _ = writeln!(parameters, "    public {}() {{ }}\n}}\n", slot.name);
     }
     let mut properties = HEADER.to_string();
-    properties.push_str(
-        "using System.Numerics;\n\nnamespace Acacia.Engine.Rendering;\n\npublic sealed partial class PbrMaterial\n{\n",
-    );
+    properties.push_str(concat!(
+        "using System.Numerics;\nusing Acacia.Engine.Rendering;\n\n",
+        "namespace Acacia.Engine.Rendering3D;\n\npublic sealed partial class PbrMaterial\n{\n",
+    ));
     for slot in &model.material_slots {
         let ty = if slot.group {
             slot.name.clone()
@@ -347,8 +351,8 @@ pub fn csharp(model: &ApiModel) -> Vec<(String, String)> {
     }
     properties.push_str("}\n");
     vec![
-        ("Engine/Rendering/PbrParameters.g.cs".to_owned(), parameters),
-        ("Engine/Rendering/PbrMaterial.g.cs".to_owned(), properties),
+        ("Engine/Rendering3D/PbrParameters.g.cs".to_owned(), parameters),
+        ("Engine/Rendering3D/PbrMaterial.g.cs".to_owned(), properties),
     ]
 }
 

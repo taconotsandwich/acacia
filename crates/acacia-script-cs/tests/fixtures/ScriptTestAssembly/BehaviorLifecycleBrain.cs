@@ -1,6 +1,5 @@
 using Acacia.Engine;
 using Acacia.Engine.Behavior;
-using Acacia.Engine.Gameplay;
 using static Acacia.Engine.Behavior.Bt;
 
 namespace ScriptTestAssembly;

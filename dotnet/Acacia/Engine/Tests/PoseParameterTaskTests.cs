@@ -4,6 +4,7 @@ using System.Numerics;
 using Acacia.Engine.Animation;
 using Acacia.Engine.Animation3D;
 using Acacia.Engine.Behavior;
+using Acacia.Engine.Input;
 using Xunit;
 using static Acacia.Engine.Tests.AnimationTaskNodes;
 

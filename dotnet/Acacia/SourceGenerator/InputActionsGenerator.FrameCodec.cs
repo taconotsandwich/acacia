@@ -205,12 +205,12 @@ namespace Acacia.SourceGenerator
             {
                 "bool" => "__reader.ReadBool()",
                 "i32" => "__reader.ReadI32()",
-                "button" => "new global::Acacia.Engine.InputButtonState(__reader.ReadBool(), __reader.ReadI32(), "
+                "button" => "new global::Acacia.Engine.Input.InputButtonState(__reader.ReadBool(), __reader.ReadI32(), "
                     + "__reader.ReadBool())",
                 "vector2" => "new global::System.Numerics.Vector2(" + ReadComponents(2) + ")",
                 "vector3" => "new global::System.Numerics.Vector3(" + ReadComponents(3) + ")",
                 "quaternion" => "new global::System.Numerics.Quaternion(" + ReadComponents(4) + ")",
-                "pose" => "new global::Acacia.Engine.InputPose("
+                "pose" => "new global::Acacia.Engine.Input.InputPose("
                     + ReadWire("vector3")
                     + ", "
                     + ReadWire("quaternion")

@@ -1,7 +1,7 @@
 #nullable enable
 
 using System.Reflection;
-using Acacia.Engine.Gameplay;
+using Acacia.Engine.Behavior;
 
 namespace Acacia.Engine.Tests;
 

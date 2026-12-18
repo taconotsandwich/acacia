@@ -1,5 +1,6 @@
 [[types]]
 name = "ReflectionProbeMode"
+namespace = "Acacia.Engine.Lighting3D"
 kind = "enum"
 repr = "u8"
 generate_ffi = true
@@ -9,6 +10,7 @@ variants = ["Baked", "Realtime"]
 
 [[types]]
 name = "ReflectionProbeUpdate"
+namespace = "Acacia.Engine.Lighting3D"
 kind = "enum"
 repr = "u8"
 generate_ffi = true
@@ -18,6 +20,7 @@ variants = ["OnLoad", "EveryFrame", "OnDemand"]
 
 [[types]]
 name = "ReflectionProbeInfluence"
+namespace = "Acacia.Engine.Lighting3D"
 kind = "enum"
 repr = "u8"
 generate_ffi = true

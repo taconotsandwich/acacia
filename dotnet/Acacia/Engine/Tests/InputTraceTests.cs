@@ -1,3 +1,4 @@
+using Acacia.Engine.Input;
 using Xunit;
 
 namespace Acacia.Engine.Tests;
@@ -9,7 +10,7 @@ public sealed class InputTraceTests
     {
         Assert.True(NativeInputWorld.IsAvailable);
         using NativeInputWorld world = NativeInputWorld.Install();
-        InputUser user = Input.PrimaryUser;
+        InputUser user = Input.Input.PrimaryUser;
         world.InjectButton(user.Index, 17, ActionPhase.Started);
         world.InjectButton(user.Index, 17, ActionPhase.Performed);
         world.InjectButton(user.Index, 17, ActionPhase.Canceled);

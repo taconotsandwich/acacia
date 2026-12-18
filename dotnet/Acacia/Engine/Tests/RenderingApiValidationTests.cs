@@ -1,12 +1,16 @@
 using System.Numerics;
 using Acacia.Engine.Cameras;
 using Acacia.Engine.Cameras3D;
+using Acacia.Engine.Cloth;
+using Acacia.Engine.Compute;
 using Acacia.Engine.Lighting2D;
 using Acacia.Engine.Lighting3D;
+using Acacia.Engine.Post;
 using Acacia.Engine.Rendering;
 using Acacia.Engine.Rendering2D;
 using Acacia.Engine.Rendering3D;
 using Acacia.Engine.UI;
+using Acacia.Engine.Window;
 using Xunit;
 using Color = Acacia.Engine.Mathematics.Color;
 
@@ -181,7 +185,7 @@ public class RenderingApiValidationTests
     [Fact]
     public void Cloth_RejectsInvalidManagedInputsBeforeNativeCall()
     {
-        var cloth = new Cloth(TestEntity(124));
+        var cloth = new Cloth.Cloth(TestEntity(124));
 
         Assert.Throws<ArgumentOutOfRangeException>(() => cloth.StretchStiffness = -0.01f);
         Assert.Throws<ArgumentOutOfRangeException>(() => cloth.BendStiffness = float.NaN);
@@ -473,8 +477,8 @@ public class RenderingApiValidationTests
     [Fact]
     public void WindowAndCursor_RejectInvalidEnumsBeforeNativeCall()
     {
-        Assert.Throws<ArgumentOutOfRangeException>(() => Window.Main.Mode = (WindowMode)255);
-        Assert.Throws<ArgumentOutOfRangeException>(() => Window.Main.CursorLockMode = (CursorLockMode)255);
+        Assert.Throws<ArgumentOutOfRangeException>(() => Window.Window.Main.Mode = (WindowMode)255);
+        Assert.Throws<ArgumentOutOfRangeException>(() => Window.Window.Main.CursorLockMode = (CursorLockMode)255);
         Assert.Throws<ArgumentOutOfRangeException>(() => Cursor.SetCursor(null, Vector2.Zero, (CursorMode)255));
     }
 

@@ -1,5 +1,6 @@
 [[types]]
 name = "ProbeVolumeMode"
+namespace = "Acacia.Engine.Lighting3D"
 kind = "enum"
 repr = "u8"
 generate_ffi = true

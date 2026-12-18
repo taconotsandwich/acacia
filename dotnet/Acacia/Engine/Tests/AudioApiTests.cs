@@ -1,5 +1,6 @@
 using System.Numerics;
 using System.Runtime.InteropServices;
+using Acacia.Engine.Audio;
 using Xunit;
 
 namespace Acacia.Engine.Tests;
@@ -220,10 +221,10 @@ public class AudioApiTests
     [Fact]
     public void AudioGlobalAndMixerControls_RejectInvalidValuesBeforeNativeCall()
     {
-        Assert.Throws<ArgumentOutOfRangeException>(() => Audio.MasterVolume = -0.01f);
-        Assert.Throws<ArgumentOutOfRangeException>(() => Audio.MasterVolume = 1.01f);
-        Assert.Throws<ArgumentOutOfRangeException>(() => Audio.SpeedOfSound = 0f);
-        Assert.Throws<ArgumentOutOfRangeException>(() => Audio.SpeedOfSound = float.NaN);
+        Assert.Throws<ArgumentOutOfRangeException>(() => Audio.Audio.MasterVolume = -0.01f);
+        Assert.Throws<ArgumentOutOfRangeException>(() => Audio.Audio.MasterVolume = 1.01f);
+        Assert.Throws<ArgumentOutOfRangeException>(() => Audio.Audio.SpeedOfSound = 0f);
+        Assert.Throws<ArgumentOutOfRangeException>(() => Audio.Audio.SpeedOfSound = float.NaN);
         Assert.Throws<ArgumentOutOfRangeException>(() => AudioMixer.MasterBus.Volume = float.PositiveInfinity);
         Assert.Throws<ArgumentOutOfRangeException>(() => AudioMixer.MasterBus.Volume = -0.01f);
         Assert.Throws<ArgumentOutOfRangeException>(() => AudioMixer.MasterBus.VolumeDb = float.NaN);
@@ -235,7 +236,7 @@ public class AudioApiTests
         Assert.Throws<InvalidOperationException>(() => AudioMixer.MasterBus.Soloed);
         Assert.Throws<InvalidOperationException>(() => AudioMixer.MasterBus.Cost);
         Assert.Throws<InvalidOperationException>(() => AudioMixer.MasterBus.ResetCost());
-        Assert.Throws<InvalidOperationException>(() => Audio.ResetCosts());
+        Assert.Throws<InvalidOperationException>(() => Audio.Audio.ResetCosts());
         Assert.Throws<InvalidOperationException>(() => AudioMixer.ResetCosts());
         Assert.Throws<InvalidOperationException>(() => default(AudioEffect).ResetCost());
         Assert.Throws<InvalidOperationException>(() => AudioMixer.MusicBus.Soloed = true);
@@ -286,19 +287,19 @@ public class AudioApiTests
         var sound = new AudioClipAsset(AssetId.FromStableName("audio:test"), 1);
 
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            Audio.Play(sound, new AudioPlayOptions { Volume = float.NaN })
+            Audio.Audio.Play(sound, new AudioPlayOptions { Volume = float.NaN })
         );
         Assert.Throws<ArgumentException>(() =>
-            Audio.Play(sound, new AudioPlayOptions { Placement = default(AudioPlacement) })
+            Audio.Audio.Play(sound, new AudioPlayOptions { Placement = default(AudioPlacement) })
         );
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            Audio.Spawn3D(sound, new AudioSpawnOptions { Playback = new AudioPlayOptions { PlaybackRate = 0f } })
+            Audio.Audio.Spawn3D(sound, new AudioSpawnOptions { Playback = new AudioPlayOptions { PlaybackRate = 0f } })
         );
         Assert.Throws<ArgumentException>(() =>
-            Audio.Spawn3D(sound, new AudioSpawnOptions { Placement = AudioPlacement.At2D(Vector2.Zero) })
+            Audio.Audio.Spawn3D(sound, new AudioSpawnOptions { Placement = AudioPlacement.At2D(Vector2.Zero) })
         );
         Assert.Throws<ArgumentException>(() =>
-            Audio.Spawn3D(
+            Audio.Audio.Spawn3D(
                 sound,
                 new AudioSpawnOptions
                 {
@@ -307,13 +308,13 @@ public class AudioApiTests
             )
         );
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            Audio.Spawn2D(sound, new AudioSpawnOptions { Playback = new AudioPlayOptions { Pan = 2f } })
+            Audio.Audio.Spawn2D(sound, new AudioSpawnOptions { Playback = new AudioPlayOptions { Pan = 2f } })
         );
         Assert.Throws<ArgumentException>(() =>
-            Audio.Spawn2D(sound, new AudioSpawnOptions { Placement = AudioPlacement.At3D(Vector3.Zero) })
+            Audio.Audio.Spawn2D(sound, new AudioSpawnOptions { Placement = AudioPlacement.At3D(Vector3.Zero) })
         );
         Assert.Throws<ArgumentException>(() =>
-            Audio.Spawn2D(
+            Audio.Audio.Spawn2D(
                 sound,
                 new AudioSpawnOptions
                 {

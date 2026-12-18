@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Text.Json;
+using Acacia.Engine.Audio;
 using Acacia.Engine.Serialization;
 
 namespace Acacia.Engine.CompilerServices;

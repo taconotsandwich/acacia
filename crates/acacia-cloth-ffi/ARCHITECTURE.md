@@ -55,6 +55,6 @@ Package: `acacia-cloth`. Zone: runtime.
 
 - The C exports, kept linked by `acacia-runtime` through
   `bindings/output/ffi_retain.rs` and wrapped by
-  `dotnet/Acacia/Engine/Cloth.cs`.
+  `dotnet/Acacia/Engine/Cloth/Cloth.cs`.
 - `register` installs the component probe;
   `crates/acacia-runtime/src/package_ffi.rs` calls it.

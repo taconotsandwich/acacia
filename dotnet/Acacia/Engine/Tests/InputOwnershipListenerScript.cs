@@ -1,3 +1,5 @@
+using Acacia.Engine.Input;
+
 namespace Acacia.Engine.Tests;
 
 /// Appends its label to a log on each Jump start.

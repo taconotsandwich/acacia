@@ -51,7 +51,7 @@ public sealed partial class EditorApiSurfaceTests
         var draw = new ToolDrawContext(viewProjection, size);
         Assert.Equal(0.25f, draw.PixelsToWorld(Vector3.Zero), 5);
 
-        var mesh = new Acacia.Engine.AssetRef<Acacia.Engine.Rendering.MeshAsset>(
+        var mesh = new Acacia.Engine.AssetRef<Acacia.Engine.Rendering3D.MeshAsset>(
             Acacia.Engine.AssetId.Parse("00000000-0000-0000-0000-000000000007")
         );
         draw.Triangle(Vector3.Zero, Vector3.UnitX, Vector3.UnitY, Color.Red, overlay: false);

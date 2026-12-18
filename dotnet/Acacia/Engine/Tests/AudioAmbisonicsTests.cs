@@ -1,4 +1,5 @@
 using System.Numerics;
+using Acacia.Engine.Audio;
 using Xunit;
 
 namespace Acacia.Engine.Tests;
@@ -71,11 +72,11 @@ public class AudioAmbisonicsTests
                 new AudioPlayScope(new AudioPlayOptions { Ambisonic = invalid })
             );
             Assert.Throws<ArgumentOutOfRangeException>(() =>
-                Audio.PlayPcmStream(new AudioPcmStreamOptions { Channels = 4, Ambisonic = invalid })
+                Audio.Audio.PlayPcmStream(new AudioPcmStreamOptions { Channels = 4, Ambisonic = invalid })
             );
         }
         Assert.Throws<ArgumentException>(() =>
-            Audio.PlayPcmStream(new AudioPcmStreamOptions { Ambisonic = new AudioAmbisonicOptions() })
+            Audio.Audio.PlayPcmStream(new AudioPcmStreamOptions { Ambisonic = new AudioAmbisonicOptions() })
         );
         Assert.Throws<ArgumentException>(() =>
             new AudioPlayScope(
@@ -182,34 +183,42 @@ public class AudioAmbisonicsTests
     {
         var clip = new AudioClipAsset(AssetId.New(), 1);
         var first = new AmbisonicOrder(1);
-        Assert.Throws<ArgumentNullException>(() => Audio.PlaySoundfield(null!, first));
+        Assert.Throws<ArgumentNullException>(() => Audio.Audio.PlaySoundfield(null!, first));
         Assert.Throws<InvalidOperationException>(() =>
-            Audio.PlaySoundfield(new AudioClipAsset(AssetId.Empty, 1), first)
+            Audio.Audio.PlaySoundfield(new AudioClipAsset(AssetId.Empty, 1), first)
         );
         Assert.Throws<ArgumentException>(() => new AudioClipAsset(AssetId.New(), 0));
-        Assert.Throws<ArgumentOutOfRangeException>(() => Audio.PlaySoundfield(clip, default));
+        Assert.Throws<ArgumentOutOfRangeException>(() => Audio.Audio.PlaySoundfield(clip, default));
         Assert.Throws<ArgumentException>(() =>
-            Audio.PlaySoundfield(
+            Audio.Audio.PlaySoundfield(
                 clip,
                 first,
                 new AudioPlayOptions { MixMatrix = new AudioChannelMixMatrix(4, 2, new float[8]) }
             )
         );
         Assert.Throws<ArgumentException>(() =>
-            Audio.PlaySoundfield(clip, first, new AudioPlayOptions { Ambisonic = new AudioAmbisonicOptions() })
+            Audio.Audio.PlaySoundfield(clip, first, new AudioPlayOptions { Ambisonic = new AudioAmbisonicOptions() })
         );
         Assert.Throws<ArgumentException>(() =>
-            Audio.PlaySoundfield(clip, first, new AudioPlayOptions { Spatializer = new AudioSpatializer("custom") })
+            Audio.Audio.PlaySoundfield(
+                clip,
+                first,
+                new AudioPlayOptions { Spatializer = new AudioSpatializer("custom") }
+            )
         );
-        Assert.Throws<InvalidOperationException>(() => Audio.PlaySoundfield(clip, first));
+        Assert.Throws<InvalidOperationException>(() => Audio.Audio.PlaySoundfield(clip, first));
 
         var voice = new AudioVoice(42);
-        Assert.Throws<ArgumentOutOfRangeException>(() => Audio.RotateSoundfield(voice, default, Quaternion.Identity));
-        Assert.Throws<ArgumentOutOfRangeException>(() => Audio.RotateSoundfield(voice, first, new Quaternion()));
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            Audio.RotateSoundfield(voice, first, new Quaternion(float.NaN, 0, 0, 1))
+            Audio.Audio.RotateSoundfield(voice, default, Quaternion.Identity)
         );
-        Assert.Throws<InvalidOperationException>(() => Audio.RotateSoundfield(default, first, Quaternion.Identity));
-        Assert.Throws<InvalidOperationException>(() => Audio.RotateSoundfield(voice, first, Quaternion.Identity));
+        Assert.Throws<ArgumentOutOfRangeException>(() => Audio.Audio.RotateSoundfield(voice, first, new Quaternion()));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            Audio.Audio.RotateSoundfield(voice, first, new Quaternion(float.NaN, 0, 0, 1))
+        );
+        Assert.Throws<InvalidOperationException>(() =>
+            Audio.Audio.RotateSoundfield(default, first, Quaternion.Identity)
+        );
+        Assert.Throws<InvalidOperationException>(() => Audio.Audio.RotateSoundfield(voice, first, Quaternion.Identity));
     }
 }

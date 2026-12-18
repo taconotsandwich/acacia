@@ -1,3 +1,4 @@
+using Acacia.Engine.Audio;
 using Acacia.Engine.CompilerServices;
 using Acacia.Engine.Mathematics;
 using Acacia.Engine.Serialization;
@@ -206,7 +207,7 @@ public sealed partial class ZoneOverrideRuntimeTests
                 batch.Commit();
             }
 
-            global::Acacia.Engine.ZoneOverrides.Register();
+            global::Acacia.Engine.Audio.ZoneOverrides.Register();
             using var reverb = ZoneOverrideRegistry.Register<AudioReverbSend>();
             var send = new AudioReverbSend
             {

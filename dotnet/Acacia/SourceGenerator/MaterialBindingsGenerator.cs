@@ -44,8 +44,8 @@ namespace Acacia.SourceGenerator
 
             IncrementalValueProvider<bool> hasMaterialApi = context.CompilationProvider.Select(
                 static (compilation, _) =>
-                    compilation.GetTypeByMetadataName("Acacia.Engine.Rendering.ProjectMaterial") is not null
-                    && compilation.GetTypeByMetadataName("Acacia.Engine.Rendering.MaterialAsset") is not null
+                    compilation.GetTypeByMetadataName("Acacia.Engine.Rendering3D.ProjectMaterial") is not null
+                    && compilation.GetTypeByMetadataName("Acacia.Engine.Rendering3D.MaterialAsset") is not null
             );
             context.RegisterSourceOutput(
                 descriptors.Collect().Combine(hasMaterialApi).Combine(ServerBuild.Provider(context)),
@@ -236,6 +236,7 @@ namespace Acacia.SourceGenerator
             source.AppendLine("using Acacia.Engine;");
             source.AppendLine("using Acacia.Engine.Mathematics;");
             source.AppendLine("using Acacia.Engine.Rendering;");
+            source.AppendLine("using Acacia.Engine.Rendering3D;");
             source.AppendLine();
             source.Append("namespace ").Append(descriptor.Namespace).AppendLine(";");
             source.AppendLine();

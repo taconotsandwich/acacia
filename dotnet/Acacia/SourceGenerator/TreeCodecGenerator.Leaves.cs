@@ -145,7 +145,7 @@ namespace Acacia.SourceGenerator
                     "AudioEffectPreset" => "Effect",
                     _ => null,
                 };
-                if (value == null || !GeneratorTypes.IsExactEngineType(type, type.Name))
+                if (value == null || !GeneratorTypes.IsEngineType(type, "Acacia.Engine.Audio", type.Name))
                     return null;
                 const string values = "global::Acacia.Engine.CompilerServices.AudioSettingsDataValues.";
                 return Shape.Leaf(code, values + "Read" + value + "({0})", values + "Write" + value + "({0})");

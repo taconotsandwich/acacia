@@ -1,3 +1,4 @@
+using Acacia.Engine.Input;
 using Xunit;
 
 namespace Acacia.Engine.Tests;
@@ -40,12 +41,12 @@ public sealed class SchemeChangedDispatcherTests : IDisposable
             return;
         using NativeInputWorld world = InstallWorld("gamepad", "touch");
         var delivered = new List<string>();
-        SchemeChangedDispatcher.Register(Input.PrimaryUser, (in ControlSchemeChanged change) =>
+        SchemeChangedDispatcher.Register(Input.Input.PrimaryUser, (in ControlSchemeChanged change) =>
             delivered.Add(change.Current.Name)
         );
 
-        world.SetScheme(Input.PrimaryUser, ControlScheme.FromName("gamepad"));
-        world.SetScheme(Input.PrimaryUser, ControlScheme.FromName("touch"));
+        world.SetScheme(Input.Input.PrimaryUser, ControlScheme.FromName("gamepad"));
+        world.SetScheme(Input.Input.PrimaryUser, ControlScheme.FromName("touch"));
 
         DrainNextFrame(world);
         DrainNextFrame(world);
@@ -61,11 +62,11 @@ public sealed class SchemeChangedDispatcherTests : IDisposable
         string longName = "scheme_" + new string('界', 200);
         using NativeInputWorld world = InstallWorld(longName);
         string? delivered = null;
-        SchemeChangedDispatcher.Register(Input.PrimaryUser, (in ControlSchemeChanged change) =>
+        SchemeChangedDispatcher.Register(Input.Input.PrimaryUser, (in ControlSchemeChanged change) =>
             delivered = change.Current.Name
         );
 
-        world.SetScheme(Input.PrimaryUser, ControlScheme.FromName(longName));
+        world.SetScheme(Input.Input.PrimaryUser, ControlScheme.FromName(longName));
 
         DrainNextFrame(world);
 
@@ -84,14 +85,14 @@ public sealed class SchemeChangedDispatcherTests : IDisposable
         selfRemoving = (in ControlSchemeChanged _) =>
         {
             selfRemovingCalls++;
-            SchemeChangedDispatcher.Unregister(Input.PrimaryUser, selfRemoving!);
+            SchemeChangedDispatcher.Unregister(Input.Input.PrimaryUser, selfRemoving!);
         };
-        SchemeChangedDispatcher.Register(Input.PrimaryUser, selfRemoving);
-        SchemeChangedDispatcher.Register(Input.PrimaryUser, (in ControlSchemeChanged _) => otherCalls++);
+        SchemeChangedDispatcher.Register(Input.Input.PrimaryUser, selfRemoving);
+        SchemeChangedDispatcher.Register(Input.Input.PrimaryUser, (in ControlSchemeChanged _) => otherCalls++);
 
-        world.SetScheme(Input.PrimaryUser, ControlScheme.FromName("gamepad"));
+        world.SetScheme(Input.Input.PrimaryUser, ControlScheme.FromName("gamepad"));
         DrainNextFrame(world);
-        world.SetScheme(Input.PrimaryUser, ControlScheme.FromName("touch"));
+        world.SetScheme(Input.Input.PrimaryUser, ControlScheme.FromName("touch"));
         DrainNextFrame(world);
 
         Assert.Equal(1, selfRemovingCalls);
@@ -110,15 +111,15 @@ public sealed class SchemeChangedDispatcherTests : IDisposable
         selfRemoving = (in ControlSchemeChanged _) =>
         {
             selfRemovingCalls++;
-            SchemeChangedDispatcher.Unregister(Input.PrimaryUser, selfRemoving!);
+            SchemeChangedDispatcher.Unregister(Input.Input.PrimaryUser, selfRemoving!);
         };
-        SchemeChangedDispatcher.Register(Input.PrimaryUser, selfRemoving);
-        SchemeChangedDispatcher.Register(Input.PrimaryUser, (in ControlSchemeChanged change) =>
+        SchemeChangedDispatcher.Register(Input.Input.PrimaryUser, selfRemoving);
+        SchemeChangedDispatcher.Register(Input.Input.PrimaryUser, (in ControlSchemeChanged change) =>
             delivered.Add(change.Current.Name)
         );
 
-        world.SetScheme(Input.PrimaryUser, ControlScheme.FromName("gamepad"));
-        world.SetScheme(Input.PrimaryUser, ControlScheme.FromName("touch"));
+        world.SetScheme(Input.Input.PrimaryUser, ControlScheme.FromName("gamepad"));
+        world.SetScheme(Input.Input.PrimaryUser, ControlScheme.FromName("touch"));
 
         DrainNextFrame(world);
 
@@ -133,10 +134,10 @@ public sealed class SchemeChangedDispatcherTests : IDisposable
             return;
         using NativeInputWorld world = InstallWorld("gamepad");
         InputSession.End();
-        world.SetScheme(Input.PrimaryUser, ControlScheme.FromName("gamepad"));
+        world.SetScheme(Input.Input.PrimaryUser, ControlScheme.FromName("gamepad"));
         DrainNextFrame(world);
         int calls = 0;
-        SchemeChangedDispatcher.Register(Input.PrimaryUser, (in ControlSchemeChanged _) => calls++);
+        SchemeChangedDispatcher.Register(Input.Input.PrimaryUser, (in ControlSchemeChanged _) => calls++);
 
         DrainNextFrame(world);
 

@@ -10,7 +10,7 @@ const RENDERER_2D_ASSET_TYPE: &str = "AcaciaRenderer2DAsset";
 const ABSTRACT_RENDERER_ASSET_TYPE: &str = "AcaciaRendererAsset";
 
 fn short_asset_type(asset_type: &str) -> &str {
-    asset_type.strip_prefix("Acacia.Engine.").unwrap_or(asset_type)
+    asset_type.rsplit('.').next().unwrap_or(asset_type)
 }
 
 pub fn validate_renderer_asset_type(config: &AcaciaRendererConfig) -> Result<(), RenderConfigError> {

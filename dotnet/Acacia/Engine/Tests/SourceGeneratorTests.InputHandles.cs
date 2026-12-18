@@ -1,6 +1,7 @@
 using System.Reflection;
 using System.Runtime.Loader;
 using System.Text;
+using Acacia.Engine.Input;
 using Acacia.SourceGenerator;
 using Microsoft.CodeAnalysis;
 using Xunit;
@@ -55,14 +56,14 @@ public partial class SourceGeneratorTests
                 return Assert.IsType<InputAction<bool>>(actions.GetType().GetProperty(action)!.GetValue(actions));
             }
 
-            object primary = forUser.Invoke(null, new object[] { Input.PrimaryUser })!;
+            object primary = forUser.Invoke(null, new object[] { Input.Input.PrimaryUser })!;
             object second = forUser.Invoke(null, new object[] { new InputUser(1) })!;
-            Assert.Equal(Input.PrimaryUser, controls.GetProperty("User")!.GetValue(primary));
+            Assert.Equal(Input.Input.PrimaryUser, controls.GetProperty("User")!.GetValue(primary));
             Assert.NotEqual(primary, second);
-            Assert.Equal(primary, forUser.Invoke(null, new object[] { Input.PrimaryUser }));
+            Assert.Equal(primary, forUser.Invoke(null, new object[] { Input.Input.PrimaryUser }));
 
             InputAction<bool> jump = Read(primary);
-            Assert.Equal(Input.PrimaryUser, jump.User);
+            Assert.Equal(Input.Input.PrimaryUser, jump.User);
             Assert.Equal(XxHash64.Hash(Encoding.UTF8.GetBytes("Gameplay/Jump")), jump.Untyped.Id);
             Assert.Equal(map + "/" + action, jump.Untyped.Path);
             Assert.Equal(InputValueKind.Button, jump.Untyped.ValueKind);

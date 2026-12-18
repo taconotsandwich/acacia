@@ -3,6 +3,7 @@
 using Acacia.Engine.Animation;
 using Acacia.Engine.Animation2D;
 using Acacia.Engine.Behavior;
+using Acacia.Engine.Input;
 using Xunit;
 using static Acacia.Engine.Behavior.Bt;
 using static Acacia.Engine.Tests.AnimationTaskNodes;

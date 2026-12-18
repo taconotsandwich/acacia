@@ -5,7 +5,7 @@ repr = "u8"
 generate_ffi = true
 public = true
 rust_module = "window"
-namespace = "Acacia.Engine"
+namespace = "Acacia.Engine.Window"
 doc = "Runtime display mode for the main application window."
 variants = ["Windowed", "Borderless", "Exclusive"]
 

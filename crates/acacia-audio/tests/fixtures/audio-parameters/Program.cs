@@ -1,5 +1,6 @@
 using System.Globalization;
 using Acacia.Engine;
+using Acacia.Engine.Audio;
 
 foreach (var type in typeof(AudioEffectKind).Assembly.GetTypes()
     .Where(type => type.IsEnum)

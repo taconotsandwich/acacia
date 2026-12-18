@@ -1,5 +1,7 @@
 using System.Numerics;
 using System.Runtime.InteropServices;
+using Acacia.Engine.Audio;
+using Acacia.Engine.Zones;
 using Xunit;
 
 namespace Acacia.Engine.Tests;
@@ -150,11 +152,11 @@ public sealed class AudioListenerTests
                 new AudioListener { Weight = float.NaN },
             }
         )
-            Assert.ThrowsAny<ArgumentException>(() => Audio.SetListener(0, value));
+            Assert.ThrowsAny<ArgumentException>(() => Audio.Audio.SetListener(0, value));
         foreach (int index in new[] { -1, 8, int.MaxValue })
         {
-            Assert.Throws<ArgumentOutOfRangeException>(() => Audio.SetListener(index, null));
-            Assert.Throws<ArgumentOutOfRangeException>(() => Audio.GetListener(index));
+            Assert.Throws<ArgumentOutOfRangeException>(() => Audio.Audio.SetListener(index, null));
+            Assert.Throws<ArgumentOutOfRangeException>(() => Audio.Audio.GetListener(index));
         }
     }
 
@@ -190,7 +192,7 @@ public sealed class AudioListenerTests
         var invalid = new AudioListenerSelection(1, (AudioListenerBlend)255);
         Assert.Throws<ArgumentOutOfRangeException>(() => instance.Listeners = invalid);
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            Audio.PlayEvent(null!, new AudioEventPlayOptions { Listeners = invalid })
+            Audio.Audio.PlayEvent(null!, new AudioEventPlayOptions { Listeners = invalid })
         );
         new AudioEventPlayOptions { Listeners = new(0, AudioListenerBlend.Weighted) }.Validate();
         Assert.Throws<InvalidOperationException>(() => instance.Listeners);
@@ -202,12 +204,12 @@ public sealed class AudioListenerTests
     [Fact]
     public void ListenerOperationsRequireAnAudioWorldAndValidVoice()
     {
-        Assert.Equal(8, Audio.MaxReverbBuses);
-        Assert.Equal(8, Audio.MaxListeners);
-        Assert.Throws<InvalidOperationException>(() => Audio.GetListener(0));
-        Assert.Throws<InvalidOperationException>(() => Audio.Listeners);
-        Assert.Throws<InvalidOperationException>(() => Audio.SetListener(7, new AudioListener()));
-        Assert.Throws<InvalidOperationException>(() => Audio.SetListener(7, null));
+        Assert.Equal(8, Audio.Audio.MaxReverbBuses);
+        Assert.Equal(8, Audio.Audio.MaxListeners);
+        Assert.Throws<InvalidOperationException>(() => Audio.Audio.GetListener(0));
+        Assert.Throws<InvalidOperationException>(() => Audio.Audio.Listeners);
+        Assert.Throws<InvalidOperationException>(() => Audio.Audio.SetListener(7, new AudioListener()));
+        Assert.Throws<InvalidOperationException>(() => Audio.Audio.SetListener(7, null));
         Assert.Throws<InvalidOperationException>(() => default(AudioVoice).Listeners);
         Assert.Throws<InvalidOperationException>(() =>
         {

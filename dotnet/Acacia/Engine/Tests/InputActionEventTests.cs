@@ -1,5 +1,6 @@
 using System.Text;
 using Acacia.Engine.CompilerServices;
+using Acacia.Engine.Input;
 using Acacia.SourceGenerator;
 using Xunit;
 
@@ -15,7 +16,7 @@ public sealed class InputActionEventTests
 
     private static readonly ulong JumpId = XxHash64.Hash(Encoding.UTF8.GetBytes("Gameplay/Jump"));
 
-    private static InputAction<bool> Jump() => new(Input.PrimaryUser, JumpId, "Gameplay/Jump", InputTypes.Button);
+    private static InputAction<bool> Jump() => new(Input.Input.PrimaryUser, JumpId, "Gameplay/Jump", InputTypes.Button);
 
     [Fact]
     public void PerformedHandlerRunsOncePerPress()
@@ -152,7 +153,7 @@ public sealed class InputActionEventTests
     {
         using NativeInputWorld world = NativeInputWorld.Install();
         world.LoadActions(JumpOnSpace);
-        _ = Input.PrimaryUser.PushContext(
+        _ = Input.Input.PrimaryUser.PushContext(
             new InputActionMap(XxHash64.Hash(Encoding.UTF8.GetBytes("Gameplay")), "Gameplay")
         );
         try

@@ -1,0 +1,74 @@
+namespace Acacia.Engine.Window;
+
+/// <summary>Settings used when creating a runtime window.</summary>
+public sealed class WindowDescriptor
+{
+    private string _title = "Acacia";
+    private WindowSize _size = new(1920, 1080);
+    private WindowMode _mode = WindowMode.Windowed;
+    private CursorLockMode _cursorLockMode = CursorLockMode.None;
+
+    /// <summary>The window title shown by the operating system.</summary>
+    public string Title
+    {
+        get => _title;
+        set
+        {
+            RuntimeReferenceGuards.RequireName(value, nameof(value));
+            _title = value;
+        }
+    }
+
+    /// <summary>The requested window client-area size in physical pixels.</summary>
+    public WindowSize Size
+    {
+        get => _size;
+        set => _size = value;
+    }
+
+    /// <summary>Whether the user can resize the window.</summary>
+    public bool Resizable { get; set; } = true;
+
+    /// <summary>Whether the window composites its alpha channel over the desktop.</summary>
+    public bool Transparent { get; set; }
+
+    /// <summary>Whether the operating system draws a frame around the window.</summary>
+    public bool Decorations { get; set; } = true;
+
+    /// <summary>Whether pointer input passes through the window to applications beneath it.</summary>
+    public bool ClickThrough { get; set; }
+
+    /// <summary>Whether the window covers the primary monitor without entering fullscreen.</summary>
+    public bool FitPrimaryMonitor { get; set; }
+
+    /// <summary>Whether the window stays above normal application windows.</summary>
+    public bool AlwaysOnTop { get; set; }
+
+    /// <summary>The requested display mode.</summary>
+    public WindowMode Mode
+    {
+        get => _mode;
+        set
+        {
+            EnumGuards.ThrowIfUndefined(value, nameof(value));
+            _mode = value;
+        }
+    }
+
+    /// <summary>Whether presentation should synchronize to display refresh.</summary>
+    public bool VSync { get; set; } = true;
+
+    /// <summary>Whether the operating-system cursor starts visible over the window.</summary>
+    public bool CursorVisible { get; set; } = true;
+
+    /// <summary>How the cursor starts constrained relative to the window.</summary>
+    public CursorLockMode CursorLockMode
+    {
+        get => _cursorLockMode;
+        set
+        {
+            EnumGuards.ThrowIfUndefined(value, nameof(value));
+            _cursorLockMode = value;
+        }
+    }
+}

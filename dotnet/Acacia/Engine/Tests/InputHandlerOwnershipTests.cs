@@ -1,5 +1,6 @@
 using System.Text;
 using Acacia.Engine.CompilerServices;
+using Acacia.Engine.Input;
 using Acacia.SourceGenerator;
 using Xunit;
 
@@ -11,7 +12,8 @@ public sealed class InputHandlerOwnershipTests
 {
     private static readonly ulong JumpId = XxHash64.Hash(Encoding.UTF8.GetBytes("Gameplay/Jump"));
 
-    internal static InputAction<bool> Jump() => new(Input.PrimaryUser, JumpId, "Gameplay/Jump", InputTypes.Button);
+    internal static InputAction<bool> Jump() =>
+        new(Input.Input.PrimaryUser, JumpId, "Gameplay/Jump", InputTypes.Button);
 
     [Fact]
     public void HandlerOnADisabledScriptIsSkipped()
@@ -62,7 +64,7 @@ public sealed class InputHandlerOwnershipTests
                     scripts.Destroy(handle);
 
                     Press(world);
-                    world.InjectButton(Input.PrimaryUser.Index, JumpId, ActionPhase.Performed);
+                    world.InjectButton(Input.Input.PrimaryUser.Index, JumpId, ActionPhase.Performed);
                     InputCallbackDispatcher.DrainAndDispatch();
                     Press(world);
 
@@ -140,7 +142,7 @@ public sealed class InputHandlerOwnershipTests
 
     private static void Press(NativeInputWorld world)
     {
-        world.InjectButton(Input.PrimaryUser.Index, JumpId, ActionPhase.Started);
+        world.InjectButton(Input.Input.PrimaryUser.Index, JumpId, ActionPhase.Started);
         InputCallbackDispatcher.DrainAndDispatch();
     }
 

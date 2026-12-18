@@ -1,4 +1,5 @@
 using System.Numerics;
+using Acacia.Engine.Window;
 using Xunit;
 
 namespace Acacia.Engine.Tests;
@@ -19,7 +20,7 @@ public class WindowSizingTests
     {
         Assert.Equal(
             new Vector2(expectedWidth, expectedHeight),
-            Window.ToLogicalSize(new WindowSize(width, height), scale)
+            Window.Window.ToLogicalSize(new WindowSize(width, height), scale)
         );
     }
 
@@ -32,6 +33,6 @@ public class WindowSizingTests
     [InlineData(double.MaxValue)]
     public void LogicalSizeRejectsInvalidScale(double scale)
     {
-        Assert.Throws<ArgumentOutOfRangeException>(() => Window.ToLogicalSize(new WindowSize(800, 600), scale));
+        Assert.Throws<ArgumentOutOfRangeException>(() => Window.Window.ToLogicalSize(new WindowSize(800, 600), scale));
     }
 }

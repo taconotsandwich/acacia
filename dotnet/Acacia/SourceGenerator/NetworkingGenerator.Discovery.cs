@@ -402,7 +402,7 @@ namespace Acacia.SourceGenerator
         }
 
         private static bool IsEngineAttribute(AttributeData attr, string name) =>
-            GeneratorTypes.IsExactEngineType(attr.AttributeClass, name);
+            GeneratorTypes.IsEngineType(attr.AttributeClass, "Acacia.Engine.Networking", name);
 
         private static bool InheritsFromAcaciaScript(INamedTypeSymbol symbol) =>
             GeneratorTypes.InheritsFrom(symbol, "AcaciaScript");

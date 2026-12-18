@@ -1,4 +1,7 @@
 using System.Diagnostics;
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW
+using Acacia.Engine.Window;
+#endif
 
 namespace Acacia.Engine;
 
@@ -7,7 +10,7 @@ public static class Application
 {
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW
     /// <summary>The main runtime window.</summary>
-    public static Window MainWindow => Window.Main;
+    public static Window.Window MainWindow => Window.Window.Main;
 #endif
 
     private static int _quitRequested;

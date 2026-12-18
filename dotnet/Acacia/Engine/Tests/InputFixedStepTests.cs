@@ -1,6 +1,7 @@
 using System.Numerics;
 using System.Text;
 using Acacia.Engine.CompilerServices;
+using Acacia.Engine.Input;
 using Acacia.SourceGenerator;
 using Xunit;
 
@@ -40,10 +41,10 @@ public sealed class InputFixedStepTests
         );
 
     private static void Subscribe(StepHandler handler) =>
-        InputFixedStep.Add(Input.PrimaryUser, GameplayId, "Gameplay", handler, Invoker);
+        InputFixedStep.Add(Input.Input.PrimaryUser, GameplayId, "Gameplay", handler, Invoker);
 
     private static void Unsubscribe(StepHandler handler) =>
-        InputFixedStep.Remove(Input.PrimaryUser, GameplayId, handler);
+        InputFixedStep.Remove(Input.Input.PrimaryUser, GameplayId, handler);
 
     [Fact]
     public void TwoFixedStepsInOneFrameSeeThePressOnce()
@@ -87,7 +88,7 @@ public sealed class InputFixedStepTests
             Subscribe(OnStep);
             world.HoldKeys("Space", "KeyD");
             world.StepFixed();
-            _ = Input.PrimaryUser.PushContext(Map("Menu"), priority: 10, InputBlocking.All);
+            _ = Input.Input.PrimaryUser.PushContext(Map("Menu"), priority: 10, InputBlocking.All);
             world.HoldKeys("Space", "KeyD");
             world.StepFixed();
         });
@@ -211,14 +212,14 @@ public sealed class InputFixedStepTests
                 InputFixedStep.Add<StepHandler>(default, GameplayId, "Gameplay", OnStep, Invoker)
             );
             Assert.Throws<ArgumentNullException>(() =>
-                InputFixedStep.Add<StepHandler>(Input.PrimaryUser, GameplayId, "Gameplay", null, Invoker)
+                InputFixedStep.Add<StepHandler>(Input.Input.PrimaryUser, GameplayId, "Gameplay", null, Invoker)
             );
             InvalidOperationException missing = Assert.Throws<InvalidOperationException>(() =>
-                InputFixedStep.Add<StepHandler>(Input.PrimaryUser, Hash("Missing"), "Missing", OnStep, Invoker)
+                InputFixedStep.Add<StepHandler>(Input.Input.PrimaryUser, Hash("Missing"), "Missing", OnStep, Invoker)
             );
             Assert.Contains("'Missing'", missing.Message);
             InputFixedStep.Remove<StepHandler>(default, GameplayId, OnStep);
-            InputFixedStep.Remove<StepHandler>(Input.PrimaryUser, GameplayId, null);
+            InputFixedStep.Remove<StepHandler>(Input.Input.PrimaryUser, GameplayId, null);
         });
     }
 
@@ -242,7 +243,7 @@ public sealed class InputFixedStepTests
     {
         using NativeInputWorld world = NativeInputWorld.Install();
         world.LoadActions(GameplayAndMenu);
-        _ = Input.PrimaryUser.PushContext(Map("Gameplay"));
+        _ = Input.Input.PrimaryUser.PushContext(Map("Gameplay"));
         try
         {
             body(world);

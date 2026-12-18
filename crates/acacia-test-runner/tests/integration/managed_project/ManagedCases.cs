@@ -1,6 +1,7 @@
 using Acacia.Engine;
 using Acacia.Testing;
 using System.Text.Json.Serialization;
+using Acacia.Engine.Input;
 using EngineClock = Acacia.Engine.Acacia;
 
 public sealed class ManagedCases

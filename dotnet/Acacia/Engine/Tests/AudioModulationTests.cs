@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using Acacia.Engine.Audio;
 using Xunit;
 
 namespace Acacia.Engine.Tests;
@@ -199,7 +200,7 @@ public class AudioModulationTests
         Assert.Throws<InvalidOperationException>(() =>
             AudioModulator.FromNative(new FfiAudioModulator { Kind = 4, SourceInverted = 2 })
         );
-        Assert.Throws<InvalidOperationException>(() => Audio.ModulationLatencyFrames);
+        Assert.Throws<InvalidOperationException>(() => Audio.Audio.ModulationLatencyFrames);
     }
 
     [Fact]

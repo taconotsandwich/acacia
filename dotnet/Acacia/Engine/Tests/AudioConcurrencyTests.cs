@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using Acacia.Engine.Audio;
 using Xunit;
 
 namespace Acacia.Engine.Tests;
@@ -156,7 +157,7 @@ public class AudioConcurrencyTests
                 new AudioPlayScope(new AudioPlayOptions { Concurrency = options })
             );
             Assert.ThrowsAny<ArgumentException>(() =>
-                Audio.PlayPcmStream(new AudioPcmStreamOptions { Concurrency = options })
+                Audio.Audio.PlayPcmStream(new AudioPcmStreamOptions { Concurrency = options })
             );
         }
     }
@@ -210,17 +211,17 @@ public class AudioConcurrencyTests
                 new AudioConcurrencySettings { Ducking = new AudioConcurrencyDucking { RecoverySeconds = -1 } },
             }
         )
-            Assert.Throws<ArgumentOutOfRangeException>(() => Audio.ConfigureConcurrency("dialogue", value));
-        Assert.Throws<ArgumentException>(() => Audio.ConfigureConcurrency(" ", new()));
-        Assert.Throws<ArgumentOutOfRangeException>(() => Audio.ConfigureConcurrency(new string('界', 86), new()));
+            Assert.Throws<ArgumentOutOfRangeException>(() => Audio.Audio.ConfigureConcurrency("dialogue", value));
+        Assert.Throws<ArgumentException>(() => Audio.Audio.ConfigureConcurrency(" ", new()));
+        Assert.Throws<ArgumentOutOfRangeException>(() => Audio.Audio.ConfigureConcurrency(new string('界', 86), new()));
     }
 
     [Fact]
     public void RuntimeErrorsAreReportedThroughManagedControls()
     {
-        Assert.Throws<InvalidOperationException>(() => Audio.ConfigureConcurrency("dialogue", new()));
-        Assert.Throws<InvalidOperationException>(() => Audio.GetConcurrency("dialogue"));
-        Assert.Throws<InvalidOperationException>(() => Audio.RemoveConcurrency("dialogue"));
+        Assert.Throws<InvalidOperationException>(() => Audio.Audio.ConfigureConcurrency("dialogue", new()));
+        Assert.Throws<InvalidOperationException>(() => Audio.Audio.GetConcurrency("dialogue"));
+        Assert.Throws<InvalidOperationException>(() => Audio.Audio.RemoveConcurrency("dialogue"));
         var instance = new AudioEventInstance(1);
         Assert.Throws<InvalidOperationException>(() => instance.ConcurrencyOwner);
         Assert.Throws<InvalidOperationException>(() => instance.ConcurrencyOwner = ulong.MaxValue);

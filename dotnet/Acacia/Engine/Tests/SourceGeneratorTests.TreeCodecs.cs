@@ -20,6 +20,7 @@ public partial class SourceGeneratorTests
         using System;
         using System.Collections.Generic;
         using Acacia.Engine;
+        using Acacia.Engine.Rendering;
 
         namespace SnapshotTree;
 

@@ -253,3 +253,53 @@ fn target_library_entry_point_and_nuint_are_emitted() {
         "#if ACACIA_BROWSER\n    [LibraryImport(\"acacia_web_bridge\", EntryPoint = \"acacia_web_only_helper\")]"
     ));
 }
+
+#[test]
+fn ffi_types_are_emitted_one_file_per_declared_namespace() {
+    let model = ApiModel::load_str(
+        r#"
+            [[types]]
+            name = "u8"
+            kind = "primitive"
+
+            [[types]]
+            name = "VideoFit"
+            namespace = "Acacia.Engine.Video"
+            kind = "enum"
+            repr = "u8"
+            public = true
+            variants = ["Contain", "Cover"]
+
+            [[types]]
+            name = "VideoSnapshot"
+            csharp_name = "FfiVideoSnapshot"
+            kind = "struct"
+            fields = [{ name = "fit", type = "VideoFit" }]
+
+            [[types]]
+            name = "VideoOverlay"
+            namespace = "Acacia.Engine.Video"
+            csharp_name = "FfiVideoOverlay"
+            kind = "struct"
+            fields = [{ name = "snapshot", type = "VideoSnapshot" }]
+        "#,
+    )
+    .unwrap();
+
+    let files = emit_csharp_ffi_types(&model);
+    let paths: Vec<&str> = files.iter().map(|(path, _)| path.as_str()).collect();
+    assert_eq!(paths, ["FfiTypes.g.cs", "Video/FfiTypes.g.cs"]);
+
+    let root = &files[0].1;
+    assert!(root.contains("namespace Acacia.Engine;\n"));
+    assert!(root.contains("using Acacia.Engine.Video;\n"));
+    assert!(root.contains("internal struct FfiVideoSnapshot\n"));
+    assert!(root.contains("    public VideoFit Fit;\n"));
+    assert!(!root.contains("enum VideoFit"));
+
+    let video = &files[1].1;
+    assert!(video.contains("namespace Acacia.Engine.Video;\n"));
+    assert!(video.contains("public enum VideoFit : byte\n"));
+    assert!(video.contains("internal struct FfiVideoOverlay\n"));
+    assert!(!video.contains("using Acacia.Engine.Video;"));
+}

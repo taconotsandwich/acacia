@@ -1,3 +1,4 @@
+using Acacia.Engine.Window;
 using Xunit;
 
 namespace Acacia.Engine.Tests;
@@ -34,11 +35,11 @@ public class AppRuntimeApiValidationTests
     [Fact]
     public void Window_RejectsInvalidManagedInputsBeforeNativeCall()
     {
-        Assert.Throws<ArgumentNullException>(() => Window.Main.Title = null!);
-        Assert.Throws<ArgumentException>(() => Window.Main.Title = "");
-        Assert.Throws<ArgumentException>(() => Window.Main.Title = " ");
-        Assert.Throws<ArgumentOutOfRangeException>(() => Window.Main.Width = 0);
-        Assert.Throws<ArgumentOutOfRangeException>(() => Window.Main.Height = -1);
+        Assert.Throws<ArgumentNullException>(() => Window.Window.Main.Title = null!);
+        Assert.Throws<ArgumentException>(() => Window.Window.Main.Title = "");
+        Assert.Throws<ArgumentException>(() => Window.Window.Main.Title = " ");
+        Assert.Throws<ArgumentOutOfRangeException>(() => Window.Window.Main.Width = 0);
+        Assert.Throws<ArgumentOutOfRangeException>(() => Window.Window.Main.Height = -1);
     }
 
     [Fact]

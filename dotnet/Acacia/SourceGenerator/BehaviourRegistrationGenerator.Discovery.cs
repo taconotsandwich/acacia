@@ -294,7 +294,13 @@ namespace Acacia.SourceGenerator
             interpolate = false;
             foreach (AttributeData attribute in field.GetAttributes())
             {
-                if (!GeneratorTypes.IsExactEngineType(attribute.AttributeClass, "ReplicatedAttribute"))
+                if (
+                    !GeneratorTypes.IsEngineType(
+                        attribute.AttributeClass,
+                        "Acacia.Engine.Networking",
+                        "ReplicatedAttribute"
+                    )
+                )
                     continue;
                 if (
                     attribute.ConstructorArguments.Length >= 1

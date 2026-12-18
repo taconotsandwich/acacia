@@ -1,5 +1,6 @@
 using System.Buffers;
 using System.Buffers.Binary;
+using Acacia.Engine.Input;
 
 namespace Acacia.Engine.Serialization;
 

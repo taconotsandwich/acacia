@@ -367,7 +367,7 @@ public partial class SourceGeneratorTests
             #nullable enable
             using System.Collections.Generic;
             using Acacia.Engine;
-            using Acacia.Engine.Cameras3D;
+            using Acacia.Engine.Rendering3D;
 
             namespace MyGame
             {
