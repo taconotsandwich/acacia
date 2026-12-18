@@ -46,6 +46,7 @@ use acacia::{
     video::VideoClip,
     water::Water,
     window::WindowId,
+    zones::ZoneLayerMask,
 };
 
 fn existing_public_symbol<T: ?Sized + 'static>() {
@@ -100,4 +101,5 @@ fn main() {
     existing_public_symbol::<VideoClip>();
     existing_public_symbol::<Water>();
     existing_public_symbol::<WindowId>();
+    existing_public_symbol::<ZoneLayerMask>();
 }

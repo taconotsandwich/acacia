@@ -293,3 +293,5 @@ pub mod window {
     pub use acacia_core::script::CursorLockMode;
     pub use acacia_window::script::{WindowDescriptor, WindowId};
 }
+#[cfg(feature = "std")]
+pub use acacia_zone::script as zones;

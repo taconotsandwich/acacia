@@ -40,7 +40,8 @@ Package: none. Zone: runtime.
   curve types (`Curve`, `CurveKey`, `Ease`, `ValueCurve`, ...) are in `curves` alone, as C# keeps them in
   `Acacia.Engine.Curves`.
 - `mathematics`: the `acacia-core` bounds, `Color`, `Color32`, `Ray`, `Fnv1a64` and seeded random helpers
-  (`split_mix64`, `unit_f32_from_u32`, ...), all of `glam` and `Uuid`.
+  (`split_mix64`, `unit_f32_from_u32`, ...), all of `glam` and `Uuid`. `zones`: `acacia-zone`'s script module, on with
+  `std`, which the crate needs; C# gates Zones on the core.
 - Optional modules take the names of their C# namespaces, not of their crates: `networking` is `acacia-net`,
   `tweening` `acacia-tween`, `lighting2d` and `lighting3d` `acacia-light2d` and `acacia-light3d`, `environments`
   `acacia-environment`, `http` `acacia-http-server`, `particles` `acacia-vfx` (on either particle feature).
@@ -88,9 +89,8 @@ Package: none. Zone: runtime.
    items by name, never by glob. `editor` re-exports only items of script modules, each by name.
 7. `acacia-script-rs` is optional and only `script` turns it on; every other feature names it weakly
    (`acacia-script-rs?/...`). The native plugin build links a plugin statically when the plugin itself turns `script`
-   on, so a plugin without `script` loads as it would naming `acacia-dylib` alone. `editor` reaches
-   `acacia-script-rs` through `acacia-editor-rs`, but only a plugin that turns on `script` itself links the script
-   API.
+   on, so a plugin without `script` loads as it would naming `acacia-dylib` alone. `editor` reaches `acacia-script-rs`
+   through `acacia-editor-rs`, but only a plugin that turns on `script` links the script API.
 8. `editor-assets` turns on `acacia-asset`'s `authoring` and `acacia-dylib`'s `native-importer` and not
    `acacia-editor-rs`, so an importer plugin links no editor code; `editor` turns on `acacia-editor-rs` with its
    default `plugin` feature.
@@ -100,15 +100,15 @@ Package: none. Zone: runtime.
 - Core tier: `acacia-app`, `acacia-asset`, `acacia-core`, `acacia-curve`, `acacia-dylib`, `acacia-ecs`,
   `acacia-loader`, `acacia-node` (all with default features off), `glam`, `uuid`.
 - Optional tier: one crate per `dep:` a package's facade entries turn on; `acacia-profiler` under `profiler`;
-  `acacia-script-rs` (`plugin`) under `script`; `acacia-editor-rs` under `editor`.
+  `acacia-script-rs` (`plugin`) under `script`; `acacia-editor-rs` under `editor`; `acacia-zone` under `std`.
 - `edge-feature-purity` checks `acacia` as one of the two `GAME_LINKABLE_ROOTS`, with `acacia-runtime`.
 - Dependents: none.
 
 ## Features
 
 - `default`: the windowed 3D game, `std`, `acacia-input`, `acacia-window` and `acacia-rendering3d`.
-- `std`: the core tier's standard-library features and nothing else: a dimension on in a game's plugin and off in the
-  host would give the two images different transform types.
+- `std`: the core tier's standard-library features and `acacia-zone` for `zones`, and nothing else: a dimension on in
+  a game's plugin and off in the host would give the two images different transform types.
 - `script`: `acacia-script-rs` and the `script` module, the script API a crate needs to declare scripts. A plugin
   that turns it on links the script API: Play and player builds link it statically, and a player build needs the
   Rust Scripting package.
@@ -134,10 +134,10 @@ Package: none. Zone: runtime.
   `subsystem_packages_expose_their_tween_targets`; `rust_facade` (ignored, driving `tests/fixtures/rust_facade`)
   builds and runs isolated standalone crates against `acacia` to verify core/default/dimension/surface closures, each
   probe naming one script item per module. The core probe names no script API, and its closure must hold none of the
-  optional crates, `acacia-script-rs` among them; the surface probe turns on `script` beside every package feature.
-  The plugin API probe turns on `editor-assets` and `editor` without `script`, names an item of every `editor`
-  submodule and the plugin ABI, imports only `acacia`, and checks `script` stays off. The test harness probe turns on
-  `test-harness` alone and runs a script on `ScriptHarness`.
+  optional crates, `acacia-script-rs` among them; the surface probe turns on `std` and `script` beside every package
+  feature. The plugin API probe turns on `editor-assets` and `editor` without `script`, names an item of every
+  `editor` submodule and the plugin ABI, imports only `acacia`, and checks `script` stays off. The test harness probe
+  turns on `test-harness` alone and runs a script on `ScriptHarness`.
 - Steps: `breadth.acacia` runs with `acacia-audio`, `acacia-physics2d`, `acacia-physics3d` and `acacia-tweening`;
   `fast.rust-facade` runs `rust_facade::` with `--no-default-features` and `--ignored`;
   `isolation.engine-no-std-aarch64-check` checks it with `--no-default-features` for `aarch64-unknown-none`.

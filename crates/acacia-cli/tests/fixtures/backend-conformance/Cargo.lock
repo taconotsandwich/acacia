@@ -21,6 +21,7 @@ dependencies = [
  "acacia-script-rs",
  "acacia-tween",
  "acacia-ui",
+ "acacia-zone",
  "glam 0.34.2",
  "uuid",
 ]

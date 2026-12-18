@@ -16,6 +16,7 @@ dependencies = [
  "acacia-loader",
  "acacia-node",
  "acacia-script-rs",
+ "acacia-zone",
  "glam",
  "uuid",
 ]
@@ -400,6 +401,23 @@ dependencies = [
  "acacia-core",
  "glam",
  "serde",
+]
+
+[[package]]
+name = "acacia-zone"
+version = "0.1.0"
+dependencies = [
+ "acacia-api-desc",
+ "acacia-binary",
+ "acacia-core",
+ "acacia-ecs",
+ "acacia-loader",
+ "acacia-node",
+ "acacia-scripting-core",
+ "glam",
+ "linkme",
+ "serde",
+ "tracing",
 ]
 
 [[package]]

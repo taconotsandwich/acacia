@@ -35,6 +35,9 @@ uuid = { version = "=1.29.0", default-features = false, features = ["v5", "serde
 # The editor plugin API, behind the hand-managed `editor` feature:
 # `acacia::editor` and its submodules.
 acacia-editor-rs = { path = "../acacia-editor-rs", optional = true }
+# `acacia::zones`. Zones are in every game, but the crate needs the standard
+# library, so `std` turns it on rather than the core tier.
+acacia-zone = { path = "../acacia-zone", default-features = false, optional = true }
 
 # Optional tier: one crate per `dep:` the catalog's facade projections activate.
 # The [features] lattice gates each behind its engine package id.
@@ -102,8 +105,8 @@ profiler-tracy-gpu = ["profiler-tracy", "acacia-app/profiler-tracy-gpu", "acacia
 # `dimension-2d`, `dimension-3d` and the `audio-*` features are hand-managed,
 # under acacia-runtime's names where it has them:
 # `default` is the windowed-3D game skeleton; `std` restores the core tier's
-# standard-library features and nothing else, so a game's plugin resolves its
-# dimensions as the host does; `script` turns on the script API, so a crate
+# standard-library features and turns on `acacia-zone` and nothing else, so a
+# game's plugin resolves its dimensions as the host does; `script` turns on the script API, so a crate
 # that only exports C functions links none and loads as a library;
 # `test-harness` turns on `acacia::test_harness`, which a game names in its
 # `[dev-dependencies]` alone, so no player build carries it; `editor-assets`
@@ -123,6 +126,7 @@ std = [
     "acacia-loader/std",
     "acacia-node/std",
     "acacia-script-rs?/std",
+    "dep:acacia-zone",
     "glam/std",
     "uuid/std",
     "uuid/v4",
@@ -133,6 +137,7 @@ dimension-2d = [
     "acacia-ecs/dimension-2d",
     "acacia-node/dimension-2d",
     "acacia-script-rs?/dimension-2d",
+    "acacia-zone?/dimension-2d",
     "acacia-audio?/dimension-2d",
     "acacia-gizmos?/dimension-2d",
     "acacia-net?/dimension-2d",
@@ -144,6 +149,7 @@ dimension-3d = [
     "acacia-ecs/dimension-3d",
     "acacia-node/dimension-3d",
     "acacia-script-rs?/dimension-3d",
+    "acacia-zone?/dimension-3d",
     "acacia-audio?/dimension-3d",
     "acacia-gizmos?/dimension-3d",
     "acacia-net?/dimension-3d",
