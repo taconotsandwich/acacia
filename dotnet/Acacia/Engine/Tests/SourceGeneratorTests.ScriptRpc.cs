@@ -24,7 +24,7 @@ public partial class SourceGeneratorTests
     public void NetworkingGeneratorRejectsUncallableRpcDeclarations(string declaration, string method)
     {
         var result = RunNetworkingGenerator(
-            $"using Acacia.Engine; namespace Game {{ {declaration} {{ {method} }} }}",
+            $"using Acacia.Engine; using Acacia.Engine.Networking; namespace Game {{ {declaration} {{ {method} }} }}",
             out _,
             out _
         );
@@ -37,6 +37,7 @@ public partial class SourceGeneratorTests
         var result = RunNetworkingGenerator(
             """
             using Acacia.Engine;
+            using Acacia.Engine.Networking;
             namespace Game;
             public partial class Actor : AcaciaScript {}
             public partial class Actor
@@ -62,7 +63,8 @@ public partial class SourceGeneratorTests
     public void NetworkingGeneratorRejectsUnregisterableContractTypes(string declaration)
     {
         var result = RunNetworkingGenerator(
-            $"using Acacia.Engine; namespace Game {{ [NetworkContract(\"Game.Player\")] {declaration} {{ }} }}",
+            "using Acacia.Engine; using Acacia.Engine.Networking; "
+                + $"namespace Game {{ [NetworkContract(\"Game.Player\")] {declaration} {{ }} }}",
             out _,
             out _
         );
@@ -75,6 +77,7 @@ public partial class SourceGeneratorTests
         var result = RunNetworkingGenerator(
             """
             using Acacia.Engine;
+            using Acacia.Engine.Networking;
             namespace Client;
             [NetworkContract("Game.Player")]
             internal class PlayerView : AcaciaScript {}

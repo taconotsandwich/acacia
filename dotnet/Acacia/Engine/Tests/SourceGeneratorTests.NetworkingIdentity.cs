@@ -67,6 +67,7 @@ public partial class SourceGeneratorTests
     {
         const string userCode = """
             using Acacia.Engine;
+            using Acacia.Engine.Networking;
 
             namespace Acacia.Engine.Networking
             {

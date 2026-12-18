@@ -121,6 +121,7 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("using System.Buffers.Binary;");
             sb.AppendLine("using System.Numerics;");
             sb.AppendLine("using Acacia.Engine;");
+            sb.AppendLine("using Acacia.Engine.Input;");
             sb.AppendLine();
             sb.AppendLine($"namespace {ns}");
             sb.AppendLine("{");

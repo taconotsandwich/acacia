@@ -3,6 +3,7 @@ using System;
 using System.Buffers.Binary;
 using System.Numerics;
 using Acacia.Engine;
+using Acacia.Engine.Input;
 
 namespace Demo
 {
@@ -109,7 +110,7 @@ namespace Demo
             /// <summary>Reads a frame that WriteRpc wrote.</summary>
             [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
             internal static GameplayFrame ReadRpc(ref global::Acacia.Engine.Networking.PostcardReader __reader) =>
-                new GameplayFrame(__reader.ReadU32(), new global::Acacia.Engine.InputButtonState(__reader.ReadBool(), __reader.ReadI32(), __reader.ReadBool()), new global::Acacia.Engine.InputButtonState(__reader.ReadBool(), __reader.ReadI32(), __reader.ReadBool()), new global::System.Numerics.Vector2(__reader.ReadF32(), __reader.ReadF32()), __reader.ReadF32());
+                new GameplayFrame(__reader.ReadU32(), new global::Acacia.Engine.Input.InputButtonState(__reader.ReadBool(), __reader.ReadI32(), __reader.ReadBool()), new global::Acacia.Engine.Input.InputButtonState(__reader.ReadBool(), __reader.ReadI32(), __reader.ReadBool()), new global::System.Numerics.Vector2(__reader.ReadF32(), __reader.ReadF32()), __reader.ReadF32());
         }
 
         private static class HandleAccess<T>

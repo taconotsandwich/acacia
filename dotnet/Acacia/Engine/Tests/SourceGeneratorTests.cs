@@ -103,6 +103,7 @@ public partial class SourceGeneratorTests
         const string userCode = """
             using System.Collections.Generic;
             using Acacia.Engine;
+            using Acacia.Engine.Networking;
 
             namespace Game;
 
@@ -152,6 +153,7 @@ public partial class SourceGeneratorTests
     {
         const string userCode = """
             using Acacia.Engine;
+            using Acacia.Engine.Networking;
 
             namespace Game;
 
@@ -194,6 +196,7 @@ public partial class SourceGeneratorTests
         const string userCode = """
             using System;
             using Acacia.Engine;
+            using Acacia.Engine.Networking;
 
             namespace Game;
 

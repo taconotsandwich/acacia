@@ -54,8 +54,8 @@ public sealed partial class NetworkingIntegrationTests
             }
         )
         {
-            Type? t = engineAssembly.GetType("Acacia.Engine." + name);
-            Assert.True(t != null, $"engine should ship Acacia.Engine.{name}");
+            Type? t = engineAssembly.GetType("Acacia.Engine.Networking." + name);
+            Assert.True(t != null, $"engine should ship Acacia.Engine.Networking.{name}");
         }
 
         var usage = (AttributeUsageAttribute?)

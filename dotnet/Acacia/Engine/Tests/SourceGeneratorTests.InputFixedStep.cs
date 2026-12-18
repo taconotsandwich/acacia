@@ -33,6 +33,7 @@ type = "Button"
             """
 using System.Numerics;
 using Acacia.Engine;
+using Acacia.Engine.Input;
 using Demo;
 internal static class Consumer
 {
@@ -96,6 +97,7 @@ internal static class Consumer
                 CSharpSyntaxTree.ParseText(
                     """
                     using Acacia.Engine;
+                    using Acacia.Engine.Input;
                     using Demo;
 
                     public static class Consumer

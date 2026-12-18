@@ -133,6 +133,7 @@ type = "Button"
     {
         string script = $$"""
 using Acacia.Engine;
+using Acacia.Engine.Networking;
 using Demo;
 
 namespace Game

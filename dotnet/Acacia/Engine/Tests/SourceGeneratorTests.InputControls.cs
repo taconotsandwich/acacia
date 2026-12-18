@@ -22,6 +22,7 @@ type = "Button"
             "Demo",
             """
 using Acacia.Engine;
+using Acacia.Engine.Input;
 using Demo;
 internal static class Consumer
 {
@@ -55,6 +56,7 @@ internal static class Consumer
             "Demo",
             """
 using Acacia.Engine;
+using Acacia.Engine.Input;
 internal static class Consumer
 {
     internal static InputAction<bool> Jump(Demo.Input.PlayerControls controls) => controls.Gameplay.Jump;
