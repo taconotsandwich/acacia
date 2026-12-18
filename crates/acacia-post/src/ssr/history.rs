@@ -1,4 +1,5 @@
 use acacia_ecs::World;
+use acacia_render::RenderPassEvent;
 use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot};
 use acacia_render::graph::RenderGraph;
 use acacia_rhi::TextureFormat;
@@ -18,6 +19,14 @@ pub struct AcaciaSsrSceneHistoryFeature;
 impl AcaciaRenderFeature for AcaciaSsrSceneHistoryFeature {
     fn id(&self) -> &'static str {
         "acacia::ssr_scene_history"
+    }
+
+    fn event(&self) -> Option<RenderPassEvent> {
+        Some(RenderPassEvent::AfterTransparents)
+    }
+
+    fn order(&self) -> i32 {
+        200
     }
     fn name(&self) -> &str {
         "SSR scene history"

@@ -8,6 +8,8 @@ use super::*;
 use crate::graph::RenderGraph;
 use crate::{AcaciaRenderFeatureConfig, CameraRenderers};
 
+/// A stand-in among the post effects, where features at the same order
+/// draw by id.
 struct StubFeature {
     id: &'static str,
 }
@@ -15,6 +17,9 @@ struct StubFeature {
 impl AcaciaRenderFeature for StubFeature {
     fn id(&self) -> &'static str {
         self.id
+    }
+    fn event(&self) -> Option<crate::RenderPassEvent> {
+        Some(crate::RenderPassEvent::PostProcessing)
     }
     fn name(&self) -> &str {
         self.id
@@ -42,6 +47,8 @@ fn feature_config(id: &str) -> AcaciaRenderFeatureConfig {
         id: id.to_string(),
         enabled: true,
         settings: Table::new(),
+        event: None,
+        order: None,
     }
 }
 
@@ -161,7 +168,8 @@ fn ensure_in_is_idempotent_and_preserves_registrations() {
 type BuildLog = Arc<Mutex<Vec<(&'static str, usize)>>>;
 
 /// Records, each time it builds, its id and the serial of the instance that
-/// built, so a test can tell a shared instance from a rebuilt one.
+/// built, so a test can tell a shared instance from a rebuilt one. Draws
+/// among the post effects, by id.
 struct ProbeFeature {
     id: &'static str,
     serial: usize,
@@ -171,6 +179,9 @@ struct ProbeFeature {
 impl AcaciaRenderFeature for ProbeFeature {
     fn id(&self) -> &'static str {
         self.id
+    }
+    fn event(&self) -> Option<crate::RenderPassEvent> {
+        Some(crate::RenderPassEvent::PostProcessing)
     }
     fn name(&self) -> &str {
         self.id

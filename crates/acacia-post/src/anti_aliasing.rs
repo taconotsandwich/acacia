@@ -7,6 +7,7 @@
 use acacia_ecs::World;
 use acacia_gpu::api::{BindGroupLayout, RenderPipeline, ShaderModuleDescriptor};
 use acacia_gpu::{GpuDevice, GpuError, StreamedBuffer, api::ShaderArtifactPackage};
+use acacia_render::RenderPassEvent;
 use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot};
 use acacia_render::{RenderGraph, RenderTargetSettings};
 use acacia_rhi::{BufferUsages, TextureFormat};
@@ -93,6 +94,14 @@ impl AcaciaRenderFeature for AcaciaAntiAliasingFeature {
 
     fn id(&self) -> &'static str {
         "acacia::anti_aliasing"
+    }
+
+    fn event(&self) -> Option<RenderPassEvent> {
+        Some(RenderPassEvent::AfterUI)
+    }
+
+    fn order(&self) -> i32 {
+        0
     }
 
     fn name(&self) -> &str {

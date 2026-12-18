@@ -144,7 +144,7 @@ fn setup(app: &mut App, row: Row, state: u32) {
     let pipeline = app.world.resource_mut::<AcaciaRenderer>();
     pipeline.shape_for(Some(RenderingPath::Deferred));
     if state == 2 {
-        acacia_render::config::insert_feature_in_canonical_order(pipeline, Box::new(AcaciaSubsurfaceFeature::new()));
+        pipeline.add_feature(Box::new(AcaciaSubsurfaceFeature::new()));
     }
 }
 

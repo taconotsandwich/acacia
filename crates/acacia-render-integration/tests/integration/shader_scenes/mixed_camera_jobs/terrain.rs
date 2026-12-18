@@ -326,6 +326,8 @@ fn lit_below_middle_with(
                 id: "acacia::light_clusters".into(),
                 enabled: true,
                 settings: acacia_binary::Table::new(),
+                event: None,
+                order: None,
             }]
         } else {
             Vec::new()

@@ -1,8 +1,11 @@
 use super::*;
 use acacia_ecs::World;
+use acacia_render::RenderPassEvent;
 use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot};
 use acacia_render::graph::RenderGraph;
 
+/// A stand-in for the built-in feature `id`, drawing at its event and order.
+/// The UI overlay stands for one drawn on the frame.
 struct TestFeature {
     id: &'static str,
 }
@@ -12,11 +15,36 @@ impl AcaciaRenderFeature for TestFeature {
         self.id
     }
 
+    fn event(&self) -> Option<RenderPassEvent> {
+        Some(self.place().0)
+    }
+
+    fn order(&self) -> i32 {
+        self.place().1
+    }
+
     fn name(&self) -> &str {
         self.id
     }
 
     fn build(&self, _graph: &mut RenderGraph, _world: &World) {}
+}
+
+impl TestFeature {
+    fn place(&self) -> (RenderPassEvent, i32) {
+        match self.id {
+            "acacia::opaque" => (RenderPassEvent::Opaques, 0),
+            "acacia::ssr" => (RenderPassEvent::AfterGBuffer, 400),
+            "acacia::transparent" => (RenderPassEvent::Transparents, 300),
+            "acacia::bloom" => (RenderPassEvent::PostProcessing, 200),
+            "acacia::tonemap" => (RenderPassEvent::PostProcessing, 500),
+            "acacia::light2d::shadow" => (RenderPassEvent::AfterPostProcessing, 0),
+            "acacia::light2d" => (RenderPassEvent::AfterPostProcessing, 100),
+            "acacia::ui_overlay" => (RenderPassEvent::AfterRendering, 200),
+            "acacia::composite" => (RenderPassEvent::Composite, 0),
+            other => panic!("no stand-in for {other}"),
+        }
+    }
 }
 
 #[test]
@@ -74,9 +102,9 @@ fn a_3d_chain_draws_world_sprites_into_hdr_and_the_camera2d_layer_on_ldr() {
     assert_eq!(
         ids,
         vec![
+            "acacia::ssr",
             "acacia::opaque",
             "acacia::transparent",
-            "acacia::ssr",
             "acacia::world_sprites",
             "acacia::bloom",
             "acacia::tonemap",

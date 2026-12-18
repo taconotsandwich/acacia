@@ -5,7 +5,6 @@ use acacia_app::App;
 use acacia_ecs::WorldTransform3D;
 use acacia_gpu::GpuDevice;
 use acacia_post::{AcaciaColorGradingFeature, ColorGradingOverride};
-use acacia_render::config::insert_feature_in_canonical_order;
 use acacia_render::{AcaciaRenderer, FrameTarget};
 use acacia_render3d::Camera3D;
 use acacia_zone::{Zone3D, ZoneProfile, ZoneShape3D, ZoneValue};
@@ -69,10 +68,9 @@ fn a_camera3d_inside_a_zone_grades_its_view_with_the_zone_look() {
     };
     // The Camera3D at the origin clears red, which the grading greys.
     let (mut app, target, camera3d) = bare_mixed_app(&gpu, false);
-    insert_feature_in_canonical_order(
-        app.world.resource_mut::<AcaciaRenderer>(),
-        Box::new(AcaciaColorGradingFeature::new()),
-    );
+    app.world
+        .resource_mut::<AcaciaRenderer>()
+        .add_feature(Box::new(AcaciaColorGradingFeature::new()));
     acacia_zone::Zones::install(&mut app.world);
     acacia_post::install_fullscreen_pipelines(&mut app.world);
     spawn_grey_zone(&mut app);

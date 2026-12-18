@@ -55,9 +55,9 @@ The shader is `shaders/line/line.wgsl`, which imports the expansion in
    sample and rebuild, then `line_renderer_collect_draws` names every
    non-empty ribbon in draw lists sorted back to front from the main
    camera.
-2. `ensure_line_render_feature` inserts the feature before temporal AA
-   or tone mapping, else before composite, else at the end, when the
-   pipeline lacks it.
+2. `ensure_line_render_feature` adds the feature once the pipeline exists
+   and lacks it. It draws at `AfterTransparents`, order 500: after the
+   depth-tested gizmos, before temporal AA and tone mapping.
 3. `prepare_line_gpu_resources` rebuilds the pipeline when formats or
    sample count change, writes each drawn ribbon whose revision its GPU
    copy lacks, and drops the copies of ribbons the frame does not draw.

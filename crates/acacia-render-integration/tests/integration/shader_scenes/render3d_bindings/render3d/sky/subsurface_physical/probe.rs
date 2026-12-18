@@ -10,6 +10,7 @@ use acacia_gpu::api::{
 };
 use acacia_gpu::{GpuDevice, GpuTextureId, TextureStore};
 use acacia_material::CameraUniformBuffer;
+use acacia_render::RenderPassEvent;
 use acacia_render::feature::AcaciaRenderFeature;
 use acacia_render::{AcaciaRenderer as FeaturePipeline, RenderGraph};
 use acacia_rhi::{
@@ -196,9 +197,9 @@ impl Probe {
             size,
             source: Arc::clone(&source),
         };
-        let pipeline = app.world.resource_mut::<FeaturePipeline>();
-        let at = pipeline.feature_index("acacia::opaque").unwrap();
-        pipeline.insert_feature(at, Box::new(feature));
+        app.world
+            .resource_mut::<FeaturePipeline>()
+            .add_feature(Box::new(feature));
         Capture { target, size, source }
     }
 }
@@ -239,6 +240,14 @@ struct Diagnostic {
 impl AcaciaRenderFeature for Diagnostic {
     fn id(&self) -> &'static str {
         "test::subsurface_physical_probe"
+    }
+
+    fn event(&self) -> Option<RenderPassEvent> {
+        Some(RenderPassEvent::Opaques)
+    }
+
+    fn order(&self) -> i32 {
+        -100
     }
     fn name(&self) -> &str {
         "Subsurface physical diagnostic"

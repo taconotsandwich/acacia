@@ -44,6 +44,8 @@ fn authored_2d_post_chain() -> AcaciaRendererConfig {
             id: id.to_string(),
             enabled: true,
             settings: Table::new(),
+            event: None,
+            order: None,
         })
         .collect(),
     }

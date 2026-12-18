@@ -17,8 +17,9 @@ Package: `acacia-post`. Zone: runtime.
   exposure meter, with the per-view history they keep.
 - Owns the zone overrides of the post looks; `install_fullscreen_pipelines`
   registers them.
-- Decides no pipeline order and adds no features itself: `acacia-material`
-  inserts the 3D chain and `acacia-runtime` the 2D-only one.
+- Each feature names the render pass event and order it draws at; adds no
+  features itself: `acacia-material` adds the 3D chain and `acacia-runtime`
+  the 2D-only one.
 
 ## Layout
 

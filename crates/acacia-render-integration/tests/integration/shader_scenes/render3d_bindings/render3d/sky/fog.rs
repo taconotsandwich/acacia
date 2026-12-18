@@ -37,14 +37,10 @@ pub fn qualify(gpu: &GpuDevice) {
                             },
                         );
                         let pipeline = app.world.resource_mut::<AcaciaRenderer>();
-                        let sky = pipeline.feature_index("acacia::sky").unwrap();
-                        pipeline.insert_feature(
-                            sky,
-                            Box::new(AcaciaVolumetricFeature::with_config(VolumetricConfig {
-                                grid_size: UVec3::new(16, 16, 32),
-                                ..Default::default()
-                            })),
-                        );
+                        pipeline.add_feature(Box::new(AcaciaVolumetricFeature::with_config(VolumetricConfig {
+                            grid_size: UVec3::new(16, 16, 32),
+                            ..Default::default()
+                        })));
                         pipeline.shape_for(Some(path));
                     })
                 };
@@ -143,14 +139,12 @@ fn qualify_media(gpu: &GpuDevice, transparent: bool, transmission: f32) {
                                     },
                                 );
                                 let pipeline = app.world.resource_mut::<AcaciaRenderer>();
-                                let sky = pipeline.feature_index("acacia::sky").unwrap();
-                                pipeline.insert_feature(
-                                    sky,
-                                    Box::new(AcaciaVolumetricFeature::with_config(VolumetricConfig {
+                                pipeline.add_feature(Box::new(AcaciaVolumetricFeature::with_config(
+                                    VolumetricConfig {
                                         grid_size: UVec3::new(16, 16, 32),
                                         ..Default::default()
-                                    })),
-                                );
+                                    },
+                                )));
                                 pipeline.set_feature_enabled("acacia::sky", sky_feature);
                                 pipeline.shape_for(Some(path));
                             })

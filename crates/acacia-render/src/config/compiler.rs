@@ -98,6 +98,8 @@ where
             id: descriptor.feature_id.to_string(),
             enabled,
             settings,
+            event: None,
+            order: None,
         });
     }
 

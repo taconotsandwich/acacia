@@ -26,6 +26,7 @@
 use acacia_ecs::{Resource, World};
 use acacia_gpu::GpuDevice;
 use acacia_render::FrameTarget;
+use acacia_render::RenderPassEvent;
 use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot, RenderingPath};
 use acacia_render::graph::RenderGraph;
 use acacia_shader::{ShaderError, ShaderLibrary, ShaderVariantCache};
@@ -360,6 +361,14 @@ pub const SCENE_COLOR_READY: &str = "scene_color_ready";
 impl AcaciaRenderFeature for AcaciaSceneColorCopyFeature {
     fn id(&self) -> &'static str {
         "acacia::scene_color_copy"
+    }
+
+    fn event(&self) -> Option<RenderPassEvent> {
+        Some(RenderPassEvent::Transparents)
+    }
+
+    fn order(&self) -> i32 {
+        0
     }
 
     fn name(&self) -> &str {

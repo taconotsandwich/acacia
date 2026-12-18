@@ -15,6 +15,7 @@
 
 use acacia_ecs::{Resource, World};
 use acacia_gpu::{GpuDevice, StreamedBuffer};
+use acacia_render::RenderPassEvent;
 use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot};
 use acacia_render::graph::RenderGraph;
 use acacia_rhi::BufferUsages;
@@ -83,6 +84,14 @@ pub struct AcaciaShadowRenderFeature2D;
 impl AcaciaRenderFeature for AcaciaShadowRenderFeature2D {
     fn id(&self) -> &'static str {
         "acacia::light2d::shadow"
+    }
+
+    fn event(&self) -> Option<RenderPassEvent> {
+        Some(RenderPassEvent::AfterPostProcessing)
+    }
+
+    fn order(&self) -> i32 {
+        0
     }
 
     fn name(&self) -> &str {

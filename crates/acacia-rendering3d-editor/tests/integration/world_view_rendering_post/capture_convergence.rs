@@ -21,15 +21,16 @@ fn capture_finishes_the_temporal_frames_its_view_requests() {
             .resource_mut::<AcaciaRenderer>()
             .remove_feature("acacia::temporal_anti_aliasing")
     );
-    acacia_render::config::insert_feature_in_canonical_order(
-        renderer.app.world.resource_mut::<AcaciaRenderer>(),
-        Box::new(AcaciaTemporalAntiAliasingFeature::with_config(
+    renderer
+        .app
+        .world
+        .resource_mut::<AcaciaRenderer>()
+        .add_feature(Box::new(AcaciaTemporalAntiAliasingFeature::with_config(
             TemporalAntiAliasingConfig {
                 current_frame_weight: 0.25,
                 ..Default::default()
             },
-        )),
-    );
+        )));
     let pixels = renderer
         .capture_frame(
             ViewportSurfaceKind::EditorWorld,

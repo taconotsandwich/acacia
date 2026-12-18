@@ -215,6 +215,14 @@ impl AcaciaRenderFeature for AcaciaUIWorldSpaceFeature {
         "acacia::ui_world_space"
     }
 
+    fn event(&self) -> Option<RenderPassEvent> {
+        Some(ui_event(self.target))
+    }
+
+    fn order(&self) -> i32 {
+        0
+    }
+
     fn name(&self) -> &str {
         "UI World Space"
     }

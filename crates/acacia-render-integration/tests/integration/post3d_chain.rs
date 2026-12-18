@@ -16,7 +16,8 @@ use acacia_render::debug::compiled_pass_names;
 use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot};
 use acacia_render::graph::RenderGraph;
 use acacia_render::{
-    AcaciaRenderFeatureConfig, AcaciaRenderer, AcaciaRendererConfig, FRAME_TARGET_GRAPH_OUTPUT, RenderTargetSettings,
+    AcaciaRenderFeatureConfig, AcaciaRenderer, AcaciaRendererConfig, FRAME_TARGET_GRAPH_OUTPUT, RenderPassEvent,
+    RenderTargetSettings,
 };
 use acacia_ui_paint::{
     AcaciaUIOverlayTargetFeature, BatchKind, ClipId, UIBatch, UICanvasDrawEntry, UIDrawList, UIOverlayDrawList,
@@ -32,6 +33,10 @@ struct SceneGeometryStub;
 impl AcaciaRenderFeature for SceneGeometryStub {
     fn id(&self) -> &'static str {
         "acacia::opaque"
+    }
+
+    fn event(&self) -> Option<RenderPassEvent> {
+        Some(RenderPassEvent::Opaques)
     }
 
     fn name(&self) -> &str {
@@ -143,6 +148,8 @@ fn authored_3d_ui_chain() -> AcaciaRendererConfig {
             id: id.to_string(),
             enabled: true,
             settings: Table::new(),
+            event: None,
+            order: None,
         })
         .collect(),
     }

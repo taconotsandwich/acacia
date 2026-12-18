@@ -1,7 +1,9 @@
 use super::*;
+use acacia_render::RenderPassEvent;
 use acacia_render::feature::AcaciaRenderFeature;
 use acacia_render::graph::RenderGraph;
 
+/// A stand-in for the built-in feature `id`, drawing at its event and order.
 struct TestFeature {
     id: &'static str,
 }
@@ -9,6 +11,22 @@ struct TestFeature {
 impl AcaciaRenderFeature for TestFeature {
     fn id(&self) -> &'static str {
         self.id
+    }
+
+    fn event(&self) -> Option<RenderPassEvent> {
+        Some(match self.id {
+            "acacia::tonemap" => RenderPassEvent::PostProcessing,
+            "acacia::sprites" => RenderPassEvent::AfterPostProcessing,
+            "acacia::composite" => RenderPassEvent::Composite,
+            other => panic!("no stand-in for {other}"),
+        })
+    }
+
+    fn order(&self) -> i32 {
+        match self.id {
+            "acacia::tonemap" => 500,
+            _ => 0,
+        }
     }
 
     fn name(&self) -> &str {

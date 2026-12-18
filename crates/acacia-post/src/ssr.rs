@@ -11,6 +11,7 @@ use std::sync::Arc;
 use acacia_ecs::World;
 use acacia_gpu::api::{ComputePass, TextureView};
 use acacia_gpu::{GpuDevice, GpuError, StreamedBuffer, StreamedBuffers};
+use acacia_render::RenderPassEvent;
 use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot, RenderingPath};
 use acacia_render::graph::RenderGraph;
 use acacia_rhi::{BufferUsages, TextureFormat, TextureViewDescriptor};
@@ -65,6 +66,14 @@ impl AcaciaRenderFeature for AcaciaSsrFeature {
 
     fn id(&self) -> &'static str {
         "acacia::ssr"
+    }
+
+    fn event(&self) -> Option<RenderPassEvent> {
+        Some(RenderPassEvent::AfterGBuffer)
+    }
+
+    fn order(&self) -> i32 {
+        400
     }
 
     fn name(&self) -> &str {

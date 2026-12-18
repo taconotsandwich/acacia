@@ -143,7 +143,7 @@ fn setup(app: &mut App, distance: f32, kind: Kind) {
     }
     let pipeline = app.world.resource_mut::<AcaciaRenderer>();
     pipeline.shape_for(Some(RenderingPath::Deferred));
-    acacia_render::config::insert_feature_in_canonical_order(pipeline, Box::new(AcaciaSubsurfaceFeature::new()));
+    pipeline.add_feature(Box::new(AcaciaSubsurfaceFeature::new()));
 }
 
 pub(super) fn render(

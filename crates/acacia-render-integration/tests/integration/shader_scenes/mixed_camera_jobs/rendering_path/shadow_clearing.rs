@@ -15,6 +15,7 @@ use acacia_gpu::{
 use acacia_light3d::shadow::ShadowUniformBuffer;
 use acacia_light3d::{ShadowConfig, ShadowState};
 use acacia_material::shadow_feature::{AcaciaShadowFeature, ShadowCasters, ShadowDepthPipelineRes};
+use acacia_render::RenderPassEvent;
 use acacia_render::{AcaciaRenderFeature, CameraClearMode, MultiviewSupport, RenderGraph};
 use acacia_render3d::Camera3D;
 use acacia_rhi::{AttachmentOps, BufferDescriptor, LoadOp, StoreOp, TextureViewDescriptor, TextureViewDimension};
@@ -264,6 +265,14 @@ impl AcaciaRenderFeature for ReceiverDepthClear {
         "fixture::receiver_depth_clear"
     }
 
+    fn event(&self) -> Option<RenderPassEvent> {
+        Some(RenderPassEvent::GBuffer)
+    }
+
+    fn order(&self) -> i32 {
+        -100
+    }
+
     fn name(&self) -> &str {
         "Receiver depth clear"
     }
@@ -436,9 +445,9 @@ fn dont_clear_directional_shadows_release_a_removed_caster() {
     assert_eq!(held_albedo, lit_albedo, "ordinary albedo is retained");
 
     {
-        let pipeline = app.world.resource_mut::<acacia_render::AcaciaRenderer>();
-        let gbuffer = pipeline.feature_index("acacia::gbuffer").unwrap();
-        pipeline.insert_feature(gbuffer, Box::new(ReceiverDepthClear));
+        app.world
+            .resource_mut::<acacia_render::AcaciaRenderer>()
+            .add_feature(Box::new(ReceiverDepthClear));
     }
     let redrawn = pixel(&render(&mut app, &target, &gpu), 32);
     let (_, redrawn_albedo, clears_depth) = receiver_sample(&app, &gpu, &frames, receiver);

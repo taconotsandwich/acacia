@@ -7,6 +7,7 @@ use acacia_gpu::{GpuDevice, TextureStore};
 use acacia_image::{ImageFormat, Texture};
 use acacia_light3d::DirectionalLight3D;
 use acacia_material::{AcaciaSubsurfaceFeature, DiffusionProfile, MaterialStore, PbrMaterial};
+use acacia_render::RenderPassEvent;
 use acacia_render::camera::{CurrentRenderCameraOutput, ExposureMode};
 use acacia_render::{
     AcaciaRenderFeature, AcaciaRenderer, CurrentRenderCamera, FrameTarget, FrameTargetDescriptor, RenderGraph,
@@ -83,6 +84,14 @@ impl Trace {
 impl AcaciaRenderFeature for Trace {
     fn id(&self) -> &'static str {
         "test::subsurface_matrix_trace"
+    }
+
+    fn event(&self) -> Option<RenderPassEvent> {
+        Some(RenderPassEvent::Opaques)
+    }
+
+    fn order(&self) -> i32 {
+        -100
     }
     fn name(&self) -> &str {
         "Subsurface matrix output trace"
@@ -165,10 +174,9 @@ impl Scene {
         pipeline.shape_for(Some(RenderingPath::Deferred));
         pipeline.set_feature_enabled("acacia::anti_aliasing", false);
         pipeline.set_feature_enabled("acacia::bloom", false);
-        acacia_render::config::insert_feature_in_canonical_order(pipeline, Box::new(AcaciaSubsurfaceFeature::new()));
+        pipeline.add_feature(Box::new(AcaciaSubsurfaceFeature::new()));
         let trace = Trace::default();
-        let at = pipeline.feature_index("acacia::opaque").unwrap();
-        pipeline.insert_feature(at, Box::new(trace.clone()));
+        pipeline.add_feature(Box::new(trace.clone()));
         Self {
             app,
             camera,

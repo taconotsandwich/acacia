@@ -10,6 +10,7 @@ use acacia_ecs::World;
 use acacia_gpu::api::BindGroupLayout;
 use acacia_gpu::{BindGroupStore, BufferStore, GpuDevice, GpuError, api::ShaderArtifactPackage};
 use acacia_post::pipeline_cache::{PostPipelineCell, PostPipelineKey};
+use acacia_render::RenderPassEvent;
 use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot, RenderingPath, RenderingPaths};
 use acacia_render::{CurrentPipelineWarmTarget, RenderGraph, RenderTargetSettings};
 use acacia_shader::ShaderVariantCache;
@@ -118,6 +119,14 @@ pub(crate) fn enabled(graph: &RenderGraph, world: &World) -> bool {
 impl AcaciaRenderFeature for AcaciaSubsurfaceFeature {
     fn id(&self) -> &'static str {
         "acacia::subsurface"
+    }
+
+    fn event(&self) -> Option<RenderPassEvent> {
+        Some(RenderPassEvent::DeferredLights)
+    }
+
+    fn order(&self) -> i32 {
+        100
     }
     fn name(&self) -> &str {
         "Subsurface Scattering"

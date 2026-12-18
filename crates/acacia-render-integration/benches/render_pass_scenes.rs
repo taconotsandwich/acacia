@@ -283,6 +283,8 @@ fn author(app: &mut App, path: i64, feature: &str) {
             id: feature.to_string(),
             enabled: true,
             settings: acacia_binary::Table::new(),
+            event: None,
+            order: None,
         }],
     };
     apply_authored_pipeline(&mut app.world, &config).expect("the authored renderer applies");

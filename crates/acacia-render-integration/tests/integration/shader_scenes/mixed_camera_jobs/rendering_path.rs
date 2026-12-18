@@ -69,6 +69,8 @@ fn author(app: &mut App, path: i64, features: &[&str]) {
                 id: (*id).to_string(),
                 enabled: true,
                 settings: acacia_binary::Table::new(),
+                event: None,
+                order: None,
             })
             .collect(),
     };

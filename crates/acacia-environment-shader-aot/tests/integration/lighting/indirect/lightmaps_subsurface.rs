@@ -82,10 +82,10 @@ fn setup(gpu: &GpuDevice, shaders: &Arc<ShaderLibrary>, samples: u32) -> (LitSce
             instance_root: wall,
         },
     );
-    acacia_render::config::insert_feature_in_canonical_order(
-        scene.world_mut().resource_mut::<AcaciaRenderer>(),
-        Box::new(AcaciaSubsurfaceFeature::new()),
-    );
+    scene
+        .world_mut()
+        .resource_mut::<AcaciaRenderer>()
+        .add_feature(Box::new(AcaciaSubsurfaceFeature::new()));
     (scene, handles)
 }
 

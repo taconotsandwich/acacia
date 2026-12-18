@@ -24,6 +24,7 @@ use acacia_gpu::api::{
     BindGroupDescriptor, BindGroupEntry, BindingResource, BufferInitDescriptor, CommandEncoderDescriptor,
 };
 use acacia_gpu::{GpuDevice, GpuError};
+use acacia_render::RenderPassEvent;
 use acacia_render::camera::{CurrentRenderCamera, CurrentRenderCameraOutput, ExposureMode};
 use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot};
 use acacia_render::{CurrentViewHistory, RenderGraph, ViewHistoryStore, ViewKey};
@@ -244,6 +245,14 @@ impl AcaciaRenderFeature for AcaciaExposureMeterFeature {
 
     fn id(&self) -> &'static str {
         "acacia::exposure"
+    }
+
+    fn event(&self) -> Option<RenderPassEvent> {
+        Some(RenderPassEvent::AfterTransparents)
+    }
+
+    fn order(&self) -> i32 {
+        300
     }
 
     fn name(&self) -> &str {

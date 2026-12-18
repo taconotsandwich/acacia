@@ -11,7 +11,6 @@ use acacia_gpu::GpuDevice;
 use acacia_material::{MaterialStore, UnlitMaterial};
 use acacia_mesh::primitives::cube_mesh;
 use acacia_post::{AcaciaDepthOfFieldFeature, DepthOfFieldConfig};
-use acacia_render::config::insert_feature_in_canonical_order;
 use acacia_render::{AcaciaRenderer, CameraViewport, FrameTarget, RenderTargetSettings};
 use acacia_render3d::{Camera3D, CameraEffects, MaterialId, MeshFilter, MeshRenderer, ProjectionType};
 use glam::{Quat, Vec3};
@@ -100,12 +99,9 @@ fn add_depth_of_field(app: &mut App, max_blur_radius: f32) {
     let pipeline = app.world.resource_mut::<AcaciaRenderer>();
     pipeline.set_feature_enabled("acacia::anti_aliasing", false);
     pipeline.set_feature_enabled("acacia::bloom", false);
-    insert_feature_in_canonical_order(
-        pipeline,
-        Box::new(AcaciaDepthOfFieldFeature::with_config(DepthOfFieldConfig {
-            max_blur_radius,
-        })),
-    );
+    pipeline.add_feature(Box::new(AcaciaDepthOfFieldFeature::with_config(DepthOfFieldConfig {
+        max_blur_radius,
+    })));
 }
 
 /// Whether `got` mixes the plane's blue and the red behind it.

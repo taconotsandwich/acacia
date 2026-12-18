@@ -23,6 +23,7 @@ use std::sync::Arc;
 
 use acacia_ecs::World;
 use acacia_gpu::{GpuDevice, GpuError, api::ShaderArtifactPackage};
+use acacia_render::RenderPassEvent;
 use acacia_render::camera::CurrentRenderCamera;
 use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot, RenderingPath};
 use acacia_render::{RenderGraph, RenderResources, RenderTargetSettings, ResourceSizing, VirtualResourceId};
@@ -179,6 +180,14 @@ impl AcaciaRenderFeature for AcaciaDepthOfFieldFeature {
 
     fn id(&self) -> &'static str {
         "acacia::depth_of_field"
+    }
+
+    fn event(&self) -> Option<RenderPassEvent> {
+        Some(RenderPassEvent::AfterTransparents)
+    }
+
+    fn order(&self) -> i32 {
+        0
     }
 
     fn name(&self) -> &str {

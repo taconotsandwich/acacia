@@ -21,6 +21,7 @@ use std::sync::Arc;
 
 use acacia_ecs::World;
 use acacia_gpu::StreamedBuffer;
+use acacia_render::RenderPassEvent;
 use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot};
 use acacia_render::graph::RenderGraph;
 use acacia_rhi::BufferUsages;
@@ -79,6 +80,14 @@ impl AcaciaRenderFeature for AcaciaVolumetricFeature {
 
     fn id(&self) -> &'static str {
         "acacia::volumetric"
+    }
+
+    fn event(&self) -> Option<RenderPassEvent> {
+        Some(RenderPassEvent::AfterOpaques)
+    }
+
+    fn order(&self) -> i32 {
+        100
     }
 
     fn name(&self) -> &str {

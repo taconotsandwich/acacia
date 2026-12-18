@@ -11,7 +11,7 @@ use acacia_gpu::api::{
     ComputePipelineDescriptor, PipelineCompilationOptions, PipelineLayoutDescriptor, ShaderModuleDescriptor,
 };
 use acacia_render::camera::CurrentRenderCameraOutput;
-use acacia_render::{AcaciaRenderFeature, PipelineSlot, RenderGraph};
+use acacia_render::{AcaciaRenderFeature, PipelineSlot, RenderGraph, RenderPassEvent};
 use acacia_rhi::{BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BufferBindingType, BufferDescriptor};
 use acacia_rhi::{BufferUsages, ShaderStages, TextureSampleType, TextureViewDimension};
 use acacia_shader::{ShaderLibrary, ShaderVariantSet, VariantKey};
@@ -301,12 +301,30 @@ impl Frame {
     }
 }
 
-/// Reads back the resolved `hdr` before it is tone mapped.
-pub(in crate::lighting) struct PixelProbe;
+/// Reads back the latest `hdr` at `order` among the post effects.
+pub(in crate::lighting) struct PixelProbe {
+    order: i32,
+}
+
+impl PixelProbe {
+    /// Reads back the resolved `hdr` before it is tone mapped.
+    pub(in crate::lighting) const RESOLVED: Self = Self { order: 450 };
+    /// Reads back the `hdr` before the temporal resolve mixes in earlier
+    /// frames.
+    pub(in crate::lighting) const UNRESOLVED: Self = Self { order: -100 };
+}
 
 impl AcaciaRenderFeature for PixelProbe {
     fn id(&self) -> &'static str {
         "test::lighting_direct_probe"
+    }
+
+    fn event(&self) -> Option<RenderPassEvent> {
+        Some(RenderPassEvent::PostProcessing)
+    }
+
+    fn order(&self) -> i32 {
+        self.order
     }
 
     fn name(&self) -> &str {
@@ -366,6 +384,14 @@ pub(in crate::lighting) struct ClusterProbe;
 impl AcaciaRenderFeature for ClusterProbe {
     fn id(&self) -> &'static str {
         "test::lighting_direct_cluster_probe"
+    }
+
+    fn event(&self) -> Option<RenderPassEvent> {
+        Some(RenderPassEvent::PostProcessing)
+    }
+
+    fn order(&self) -> i32 {
+        450
     }
 
     fn name(&self) -> &str {

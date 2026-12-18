@@ -10,6 +10,7 @@ use acacia_gpu::api::{
     PipelineCompilationOptions, PipelineLayoutDescriptor, ShaderModuleDescriptor,
 };
 use acacia_gpu::{GpuDevice, GpuDeviceId, StreamedBuffer};
+use acacia_render::RenderPassEvent;
 use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot};
 use acacia_render::graph::RenderGraph;
 use acacia_render::{ComputePassContext, VirtualResourceId};
@@ -338,6 +339,14 @@ impl AcaciaOpaqueCompactionFeature {
 impl AcaciaRenderFeature for AcaciaOpaqueCompactionFeature {
     fn id(&self) -> &'static str {
         "acacia::opaque_compaction"
+    }
+
+    fn event(&self) -> Option<RenderPassEvent> {
+        Some(RenderPassEvent::PrePasses)
+    }
+
+    fn order(&self) -> i32 {
+        200
     }
 
     fn name(&self) -> &str {

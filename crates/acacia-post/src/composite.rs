@@ -2,6 +2,7 @@
 
 use acacia_ecs::World;
 use acacia_render::RenderGraph;
+use acacia_render::RenderPassEvent;
 use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot};
 
 use crate::fullscreen::FullscreenPipelineRes;
@@ -20,6 +21,14 @@ impl AcaciaRenderFeature for AcaciaCompositeFeature {
 
     fn id(&self) -> &'static str {
         "acacia::composite"
+    }
+
+    fn event(&self) -> Option<RenderPassEvent> {
+        Some(RenderPassEvent::Composite)
+    }
+
+    fn order(&self) -> i32 {
+        0
     }
 
     fn name(&self) -> &str {

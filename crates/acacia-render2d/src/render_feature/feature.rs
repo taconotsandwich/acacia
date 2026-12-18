@@ -1,4 +1,5 @@
 use acacia_ecs::world::World;
+use acacia_render::RenderPassEvent;
 use acacia_render::camera_pass_rect;
 use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot};
 use acacia_render::graph::RenderGraph;
@@ -120,6 +121,14 @@ impl AcaciaWorldSpritesFeature {
 impl AcaciaRenderFeature for AcaciaWorldSpritesFeature {
     fn id(&self) -> &'static str {
         WORLD_SPRITES_FEATURE_ID
+    }
+
+    fn event(&self) -> Option<RenderPassEvent> {
+        Some(RenderPassEvent::AfterTransparents)
+    }
+
+    fn order(&self) -> i32 {
+        100
     }
 
     fn name(&self) -> &str {
@@ -254,6 +263,14 @@ impl AcaciaRenderFeature for AcaciaSpritesFeature {
         SPRITES_FEATURE_ID
     }
 
+    fn event(&self) -> Option<RenderPassEvent> {
+        Some(self.place().0)
+    }
+
+    fn order(&self) -> i32 {
+        self.place().1
+    }
+
     fn name(&self) -> &str {
         "Sprites"
     }
@@ -283,6 +300,18 @@ impl AcaciaRenderFeature for AcaciaSpritesFeature {
 }
 
 impl AcaciaSpritesFeature {
+    /// The event and order the layer draws at. Into `hdr` a `Camera2D`'s
+    /// layer draws over the post effects, just before the tone map resolves
+    /// it, and a 2D-only chain's draws first, among the scene; into any other
+    /// target the layer draws over the tone-mapped image.
+    fn place(&self) -> (RenderPassEvent, i32) {
+        match (self.layer, self.target.as_ref()) {
+            (Render2DLayer::Camera2D, "hdr") => (RenderPassEvent::PostProcessing, 400),
+            (_, "hdr") => (RenderPassEvent::AfterTransparents, 100),
+            _ => (RenderPassEvent::AfterPostProcessing, 0),
+        }
+    }
+
     fn build_layer(&self, graph: &mut RenderGraph, world: &World) {
         let settings = world
             .get_resource::<RenderTargetSettings>()

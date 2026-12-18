@@ -1,4 +1,5 @@
 use super::*;
+use acacia_render::RenderPassEvent;
 
 mod gbuffer;
 
@@ -9,6 +10,14 @@ pub struct AcaciaDeferredLightingFeature;
 impl AcaciaRenderFeature for AcaciaDeferredLightingFeature {
     fn id(&self) -> &'static str {
         "acacia::deferred_lighting"
+    }
+
+    fn event(&self) -> Option<RenderPassEvent> {
+        Some(RenderPassEvent::DeferredLights)
+    }
+
+    fn order(&self) -> i32 {
+        0
     }
 
     // The deferred path shades its opaque geometry here, and needs it.

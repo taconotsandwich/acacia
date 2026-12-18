@@ -1,5 +1,6 @@
 use super::*;
 use crate::pbr::{PbrPass, PbrVariantKey};
+use acacia_render::RenderPassEvent;
 
 /// The depth, normals and metallic-roughness of the opaque PBR geometry, laid
 /// out as the G-buffer lays them out, for the screen-space effects of the
@@ -14,6 +15,14 @@ pub(crate) struct AcaciaDepthNormalPrepassFeature;
 impl AcaciaRenderFeature for AcaciaDepthNormalPrepassFeature {
     fn id(&self) -> &'static str {
         "acacia::depth_normal_prepass"
+    }
+
+    fn event(&self) -> Option<RenderPassEvent> {
+        Some(RenderPassEvent::GBuffer)
+    }
+
+    fn order(&self) -> i32 {
+        400
     }
 
     fn name(&self) -> &str {

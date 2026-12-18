@@ -108,14 +108,11 @@ impl Plugin for LightPlugin2D {
     }
 }
 
-/// Append the light pass to `pipeline`, lighting into `ldr` when
+/// Add the light pass to `pipeline`, lighting into `ldr` when
 /// it has a post chain and into the frame otherwise.
 pub fn add_light_2d_render_features(pipeline: &mut AcaciaRenderer) {
     let output_target = light2d_output_target(pipeline);
-    acacia_render::config::insert_feature_in_canonical_order(
-        pipeline,
-        Box::new(AcaciaLightRenderFeature2D::with_target(output_target)),
-    );
+    pipeline.add_feature(Box::new(AcaciaLightRenderFeature2D::with_target(output_target)));
 }
 
 fn light2d_output_target(pipeline: &AcaciaRenderer) -> &'static str {

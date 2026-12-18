@@ -24,6 +24,7 @@ use acacia_shader::{ShaderVariantCache, VariantKey};
 
 use crate::camera::{CurrentRenderView, RenderViewSpace};
 use crate::context::RenderResources;
+use crate::feature::RenderPassEvent;
 use crate::feature::{AcaciaRenderFeature, PipelineSlot};
 use crate::frame_target::FRAME_TARGET_GRAPH_OUTPUT;
 use crate::graph::RenderGraph;
@@ -447,6 +448,14 @@ impl AcaciaRenderFeature for AcaciaSelectionOutlineFeature {
 
     fn id(&self) -> &'static str {
         "acacia::selection_outline"
+    }
+
+    fn event(&self) -> Option<RenderPassEvent> {
+        Some(RenderPassEvent::AfterComposite)
+    }
+
+    fn order(&self) -> i32 {
+        0
     }
 
     fn name(&self) -> &str {

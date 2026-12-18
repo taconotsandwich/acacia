@@ -1,5 +1,5 @@
 use acacia_ecs::World;
-use acacia_render::{PipelineSlot, RenderGraph, RenderingPath, RenderingPaths};
+use acacia_render::{PipelineSlot, RenderGraph, RenderPassEvent, RenderingPath, RenderingPaths};
 
 use super::*;
 
@@ -43,6 +43,7 @@ id = "acacia::composite"
 enabled = true
 "#;
 
+/// A stand-in for the built-in feature `id`, drawing at its event and order.
 struct TestFeature {
     id: &'static str,
 }
@@ -50,6 +51,14 @@ struct TestFeature {
 impl AcaciaRenderFeature for TestFeature {
     fn id(&self) -> &'static str {
         self.id
+    }
+
+    fn event(&self) -> Option<RenderPassEvent> {
+        Some(self.place().0)
+    }
+
+    fn order(&self) -> i32 {
+        self.place().1
     }
 
     fn name(&self) -> &str {
@@ -68,11 +77,36 @@ impl AcaciaRenderFeature for TestFeature {
     }
 }
 
+impl TestFeature {
+    fn place(&self) -> (RenderPassEvent, i32) {
+        match self.id {
+            "acacia::light_clusters" => (RenderPassEvent::PrePasses, 100),
+            "acacia::gbuffer" => (RenderPassEvent::GBuffer, 0),
+            "acacia::depth_copy" => (RenderPassEvent::AfterGBuffer, 0),
+            "acacia::decal" => (RenderPassEvent::AfterGBuffer, 100),
+            "acacia::ssao" => (RenderPassEvent::AfterGBuffer, 200),
+            "acacia::deferred_lighting" => (RenderPassEvent::DeferredLights, 0),
+            "acacia::opaque" => (RenderPassEvent::Opaques, 0),
+            "acacia::tonemap" => (RenderPassEvent::PostProcessing, 500),
+            "acacia::composite" => (RenderPassEvent::Composite, 0),
+            other => panic!("no stand-in for {other}"),
+        }
+    }
+}
+
 struct DepthNormalPrepass;
 
 impl AcaciaRenderFeature for DepthNormalPrepass {
     fn id(&self) -> &'static str {
         "acacia::depth_normal_prepass"
+    }
+
+    fn event(&self) -> Option<RenderPassEvent> {
+        Some(RenderPassEvent::GBuffer)
+    }
+
+    fn order(&self) -> i32 {
+        400
     }
 
     fn name(&self) -> &str {

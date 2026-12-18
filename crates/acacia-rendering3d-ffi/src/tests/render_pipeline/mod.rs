@@ -1,12 +1,13 @@
 use acacia_light3d::shadow::{ShadowConfig, ShadowQuality};
 use acacia_render::config::RenderFeatureConstructorRegistry;
-use acacia_render::{AcaciaRenderFeature, AcaciaRenderer, RenderGraph};
+use acacia_render::{AcaciaRenderFeature, AcaciaRenderer, RenderGraph, RenderPassEvent};
 
 use super::*;
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 
+/// A stand-in for the plugin feature `id`, drawing where that feature does.
 struct TestFeature {
     id: &'static str,
     display_name: &'static str,
@@ -19,7 +20,44 @@ impl AcaciaRenderFeature for TestFeature {
     fn name(&self) -> &str {
         self.display_name
     }
+    fn event(&self) -> Option<RenderPassEvent> {
+        Some(plugin_place(self.id).0)
+    }
+    fn order(&self) -> i32 {
+        plugin_place(self.id).1
+    }
     fn build(&self, _graph: &mut RenderGraph, _world: &World) {}
+}
+
+/// Where the plugin feature `id` draws. `acacia::unlit_gpu_cull` stands for
+/// a pass a plugin draws just before the forward opaque pass.
+fn plugin_place(id: &str) -> (RenderPassEvent, i32) {
+    match id {
+        "acacia::skinned_mesh_deform" => (RenderPassEvent::BeforeRendering, 0),
+        "acacia::shadow" => (RenderPassEvent::Shadows, 0),
+        "acacia::light_clusters" => (RenderPassEvent::PrePasses, 100),
+        "acacia::gbuffer" => (RenderPassEvent::GBuffer, 0),
+        "acacia::depth_normal_prepass" => (RenderPassEvent::GBuffer, 400),
+        "acacia::terrain_gbuffer" => (RenderPassEvent::GBuffer, 500),
+        "acacia::deferred_lighting" => (RenderPassEvent::DeferredLights, 0),
+        "acacia::unlit_gpu_cull" => (RenderPassEvent::Opaques, -100),
+        "acacia::opaque" => (RenderPassEvent::Opaques, 0),
+        "acacia::forward_opaque_pbr" => (RenderPassEvent::Opaques, 100),
+        "acacia::object_motion" => (RenderPassEvent::AfterOpaques, 0),
+        "acacia::sky" => (RenderPassEvent::Skybox, 0),
+        "acacia::scene_color_copy" => (RenderPassEvent::Transparents, 0),
+        "acacia::forward_transmissive" => (RenderPassEvent::Transparents, 100),
+        "acacia::transparent" => (RenderPassEvent::Transparents, 300),
+        "acacia::world_sprites" => (RenderPassEvent::AfterTransparents, 100),
+        "acacia::exposure" => (RenderPassEvent::AfterTransparents, 300),
+        "acacia::immediate_depth" => (RenderPassEvent::AfterTransparents, 400),
+        "acacia::temporal_anti_aliasing" => (RenderPassEvent::PostProcessing, 0),
+        "acacia::tonemap" => (RenderPassEvent::PostProcessing, 500),
+        "acacia::composite" => (RenderPassEvent::Composite, 0),
+        "acacia::immediate_overlay" => (RenderPassEvent::AfterComposite, 100),
+        "acacia::terrain_debug_lod" => (RenderPassEvent::AfterComposite, 200),
+        other => panic!("no stand-in place for {other}"),
+    }
 }
 
 /// Populate a constructor registry from the render packages compiled into this

@@ -190,10 +190,9 @@ impl LitScene {
         app.add_resource(probe.clone());
         let pipeline = app.world.resource_mut::<AcaciaRenderer>();
         pipeline.shape_for(Some(config.path));
-        let tonemap = pipeline.feature_index("acacia::tonemap").unwrap();
-        pipeline.insert_feature(tonemap, Box::new(PixelProbe));
+        pipeline.add_feature(Box::new(PixelProbe::RESOLVED));
         if config.clustered {
-            pipeline.insert_feature(tonemap, Box::new(ClusterProbe));
+            pipeline.add_feature(Box::new(ClusterProbe));
         } else {
             assert!(pipeline.remove_feature("acacia::light_clusters"));
         }
@@ -233,7 +232,7 @@ impl LitScene {
         }
     }
 
-    /// Install the existing SSR path while keeping the pixel observer last.
+    /// Install the existing SSR path, which draws before the pixel observer.
     pub(in crate::lighting) fn add_ssr(&mut self, config: acacia_post::SsrConfig) {
         self.app
             .add_plugin(acacia_material::AdvancedRenderingPlugin::with_config(
@@ -243,10 +242,7 @@ impl LitScene {
                 },
             ));
         let pipeline = self.app.world.resource_mut::<AcaciaRenderer>();
-        let observer = acacia_render::AcaciaRenderFeature::id(&PixelProbe);
-        assert!(pipeline.remove_feature(observer));
-        let tonemap = pipeline.feature_index("acacia::tonemap").unwrap();
-        pipeline.insert_feature(tonemap, Box::new(PixelProbe));
+        let observer = acacia_render::AcaciaRenderFeature::id(&PixelProbe::RESOLVED);
         assert!(pipeline.feature_index("acacia::ssr").unwrap() < pipeline.feature_index(observer).unwrap());
     }
 

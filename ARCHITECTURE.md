@@ -271,6 +271,83 @@ into a headless build. With `server`:
 `containers/server/` packages a release server as a container image;
 `containers/kubernetes/conformance` checks its deployment lifecycle.
 
+## Render pass events
+
+A renderer's features draw in the order of the `RenderPassEvent` each one
+names (`acacia-render`), then of its order within the event, then of its
+id, so equal orders never depend on when a feature was added. A feature is
+placed once, when it is added to a renderer, never per frame: one turned
+off, or inactive for a frame (`is_active`), keeps its place. A renderer
+asset's feature entry may name an `event`, saved by name, and an `order`
+that override its feature's own. A feature that names no event draws where
+it was added, after the features already there; a renderer asset can only
+place one by naming an event. The built-in features, spaced by 100 so
+others fit between them:
+
+| Event | Order | Feature | Crate |
+|---|---|---|---|
+| `BeforeRendering` | 0 | `skinned_mesh_deform` | `acacia-render3d` |
+| `BeforeRendering` | 100 | `gpu_cull` | `acacia-render3d` |
+| `BeforeRendering` | 200 | `indirect_draw` | `acacia-render3d` |
+| `Shadows` | 0 | `shadow` | `acacia-material` |
+| `Shadows` | 100 | `terrain_shadow` | `acacia-terrain` |
+| `PrePasses` | 0 | `reflection_probes` | `acacia-material` |
+| `PrePasses` | 100 | `light_clusters` | `acacia-material` |
+| `PrePasses` | 200 | `opaque_compaction` | `acacia-material` |
+| `GBuffer` | 0 | `gbuffer` | `acacia-material` |
+| `GBuffer` | 100 | `phase1_depth_copy` | `acacia-material` |
+| `GBuffer` | 200 | `hiz_build` | `acacia-post` |
+| `GBuffer` | 300 | `gbuffer_phase2` | `acacia-material` |
+| `GBuffer` | 400 | `depth_normal_prepass` | `acacia-material` |
+| `GBuffer` | 500 | `terrain_gbuffer` | `acacia-terrain` |
+| `AfterGBuffer` | 0 | `depth_copy` | `acacia-post` |
+| `AfterGBuffer` | 100 | `decal` | `acacia-material` |
+| `AfterGBuffer` | 200 | `ssao` | `acacia-post` |
+| `AfterGBuffer` | 300 | `contact_shadow` | `acacia-material` |
+| `AfterGBuffer` | 400 | `ssr` | `acacia-post` |
+| `DeferredLights` | 0 | `deferred_lighting` | `acacia-material` |
+| `DeferredLights` | 100 | `subsurface` | `acacia-material` |
+| `Opaques` | 0 | `opaque` | `acacia-material` |
+| `Opaques` | 100 | `forward_opaque_pbr` | `acacia-material` |
+| `Opaques` | 200 | `forward_hiz_build` | `acacia-material` |
+| `Opaques` | 300 | `terrain_forward` | `acacia-terrain` |
+| `AfterOpaques` | 0 | `object_motion` | `acacia-material` |
+| `AfterOpaques` | 100 | `volumetric` | `acacia-post` |
+| `Skybox` | 0 | `sky` | `acacia-material` |
+| `Transparents` | 0 | `scene_color_copy` | `acacia-material` |
+| `Transparents` | 100 | `forward_transmissive` | `acacia-material` |
+| `Transparents` | 200 | `water` | `acacia-water` |
+| `Transparents` | 300 | `transparent` | `acacia-material` |
+| `AfterTransparents` | 0 | `depth_of_field` | `acacia-post` |
+| `AfterTransparents` | 100 | `world_sprites`; `sprites` of a 2D-only chain drawn into `hdr` | `acacia-render2d` |
+| `AfterTransparents` | 200 | `ssr_scene_history` | `acacia-post` |
+| `AfterTransparents` | 300 | `exposure` | `acacia-post` |
+| `AfterTransparents` | 400 | `immediate_depth` | `acacia-render` |
+| `AfterTransparents` | 500 | `line_ribbon` | `acacia-line` |
+| `PostProcessing` | 0 | `temporal_anti_aliasing` | `acacia-post` |
+| `PostProcessing` | 100 | `motion_blur` | `acacia-post` |
+| `PostProcessing` | 200 | `bloom` | `acacia-post` |
+| `PostProcessing` | 300 | `color_grading` | `acacia-post` |
+| `PostProcessing` | 400 | `sprites` of a `Camera2D` layer drawn into `hdr` | `acacia-render2d` |
+| `PostProcessing` | 500 | `tonemap` | `acacia-post` |
+| `AfterPostProcessing` | 0 | `light2d::shadow`; `sprites` drawn into any other target | `acacia-light2d`, `acacia-render2d` |
+| `AfterPostProcessing` | 100 | `light2d` | `acacia-light2d` |
+| `UI` | 0 | `ui_world_space` | `acacia-ui-paint` |
+| `UI` | 100 | `ui_screen_camera` | `acacia-ui-paint` |
+| `UI` | 200 | `ui_overlay` | `acacia-ui-paint` |
+| `AfterUI` | 0 | `anti_aliasing` | `acacia-post` |
+| `Composite` | 0 | `composite` | `acacia-post` |
+| `AfterComposite` | 0 | `selection_outline` | `acacia-render` |
+| `AfterComposite` | 100 | `immediate_overlay` | `acacia-render` |
+| `AfterComposite` | 200 | `terrain_debug_lod` | `acacia-terrain` |
+| `AfterComposite` | 300 | `vfx_billboard` | `acacia-vfx` |
+| `AfterRendering` | 0-200 | `ui_world_space`, `ui_screen_camera`, `ui_overlay` drawn on the frame, at 0, 100, 200 | `acacia-ui-paint` |
+
+`sprites` draws where its layer and target put it: a 2D-only chain's into
+`hdr` with the scene, a `Camera2D` layer's into `hdr` just before the tone
+map, and any other over the tone-mapped image. The UI features draw at `UI` into an intermediate target, ahead of
+the anti-aliasing and the composite, and at `AfterRendering` on the frame.
+
 ## Shaders
 
 Engine WGSL lives in `shaders/` (`common/`, `pbr/`, `light/`, `post/`,

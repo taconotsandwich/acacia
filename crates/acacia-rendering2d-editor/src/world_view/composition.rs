@@ -104,28 +104,24 @@ pub(super) fn prepare_scene_renderer(
 /// `project_root` draws it: into `hdr` just before the tone map, or into
 /// `ldr` just after it.
 fn place_camera2d_layer(pipeline: &mut AcaciaRenderer, project_root: &Path) {
-    let tone_mapped = player_tone_maps_2d_layer(project_root);
-    let (Some(layer), Some(tonemap)) = (
-        pipeline.feature_index(SPRITES_FEATURE_ID),
-        pipeline.feature_index("acacia::tonemap"),
-    ) else {
+    if !pipeline.has_feature("acacia::tonemap") {
         return;
-    };
-    let enabled = pipeline
+    }
+    let Some(enabled) = pipeline
         .feature_info()
         .into_iter()
         .find(|feature| feature.id == SPRITES_FEATURE_ID)
         .map(|feature| feature.enabled)
-        .unwrap();
-    pipeline.remove_feature(SPRITES_FEATURE_ID);
-    let tonemap = if layer < tonemap { tonemap - 1 } else { tonemap };
-    let (index, target) = if tone_mapped {
-        (tonemap, "hdr")
-    } else {
-        (tonemap + 1, "ldr")
+    else {
+        return;
     };
-    pipeline.insert_feature(index, Box::new(AcaciaSpritesFeature::camera_2d_layer(target)));
-    pipeline.set_feature_enabled(SPRITES_FEATURE_ID, enabled);
+    pipeline.remove_feature(SPRITES_FEATURE_ID);
+    let target = if player_tone_maps_2d_layer(project_root) {
+        "hdr"
+    } else {
+        "ldr"
+    };
+    pipeline.add_feature_enabled(Box::new(AcaciaSpritesFeature::camera_2d_layer(target)), enabled);
 }
 
 /// Whether the `Camera2D` layer draws into the `hdr` the tone map reads.

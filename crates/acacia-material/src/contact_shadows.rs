@@ -2,6 +2,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use acacia_ecs::World;
 use acacia_gpu::{api, api::BindingResource};
+use acacia_render::RenderPassEvent;
 use acacia_render::{AcaciaRenderFeature, PipelineSlot, RenderGraph, RenderResources, VirtualResourceId};
 
 use crate::camera_uniforms::CameraUniformBuffer;
@@ -65,6 +66,14 @@ impl AcaciaRenderFeature for AcaciaContactShadowFeature {
     }
     fn id(&self) -> &'static str {
         "acacia::contact_shadow"
+    }
+
+    fn event(&self) -> Option<RenderPassEvent> {
+        Some(RenderPassEvent::AfterGBuffer)
+    }
+
+    fn order(&self) -> i32 {
+        300
     }
     fn name(&self) -> &str {
         "Contact Shadows"

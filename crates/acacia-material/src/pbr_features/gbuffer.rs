@@ -1,5 +1,6 @@
 use super::*;
 use crate::pbr::{PbrPass, PbrVariantKey};
+use acacia_render::RenderPassEvent;
 
 /// Deferred geometry pass writing albedo, normals, and metallic/roughness to
 /// the gbuffer for later lighting.
@@ -8,6 +9,14 @@ pub struct AcaciaGBufferFeature;
 impl AcaciaRenderFeature for AcaciaGBufferFeature {
     fn id(&self) -> &'static str {
         "acacia::gbuffer"
+    }
+
+    fn event(&self) -> Option<RenderPassEvent> {
+        Some(RenderPassEvent::GBuffer)
+    }
+
+    fn order(&self) -> i32 {
+        0
     }
 
     // The deferred path shades what this pass writes, and needs it.

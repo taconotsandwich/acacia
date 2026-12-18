@@ -8,6 +8,7 @@ use bytemuck::{Pod, Zeroable};
 
 use crate::gpu_cull::MultiBatchCull;
 
+use acacia_render::RenderPassEvent;
 use acacia_render::config::settings::{setting_bool, setting_u32_at_least};
 use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot};
 use acacia_render::graph::RenderGraph;
@@ -463,6 +464,14 @@ impl Default for AcaciaIndirectDrawFeature {
 impl AcaciaRenderFeature for AcaciaIndirectDrawFeature {
     fn id(&self) -> &'static str {
         "acacia::indirect_draw"
+    }
+
+    fn event(&self) -> Option<RenderPassEvent> {
+        Some(RenderPassEvent::BeforeRendering)
+    }
+
+    fn order(&self) -> i32 {
+        200
     }
 
     fn name(&self) -> &str {

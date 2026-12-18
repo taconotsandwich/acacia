@@ -6,6 +6,7 @@ use std::sync::Arc;
 
 use acacia_ecs::World;
 use acacia_gpu::{GpuDevice, GpuError, api::ShaderArtifactPackage};
+use acacia_render::RenderPassEvent;
 use acacia_render::camera::{CurrentRenderCamera, CurrentRenderView};
 use acacia_render::feature::{PipelineSlot, RenderingPath};
 use acacia_render::motion::MOTION;
@@ -193,6 +194,14 @@ impl AcaciaRenderFeature for AcaciaMotionBlurFeature {
 
     fn id(&self) -> &'static str {
         "acacia::motion_blur"
+    }
+
+    fn event(&self) -> Option<RenderPassEvent> {
+        Some(RenderPassEvent::PostProcessing)
+    }
+
+    fn order(&self) -> i32 {
+        100
     }
     fn name(&self) -> &str {
         "Motion Blur"

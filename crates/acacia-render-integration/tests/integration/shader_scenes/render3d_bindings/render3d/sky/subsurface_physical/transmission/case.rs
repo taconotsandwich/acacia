@@ -261,7 +261,7 @@ pub(super) fn setup(app: &mut App, state: State, case: Case) {
     }));
     pipeline.set_feature_enabled("acacia::anti_aliasing", false);
     pipeline.set_feature_enabled("acacia::bloom", false);
-    acacia_render::config::insert_feature_in_canonical_order(pipeline, Box::new(AcaciaSubsurfaceFeature::new()));
+    pipeline.add_feature(Box::new(AcaciaSubsurfaceFeature::new()));
 }
 
 #[test]

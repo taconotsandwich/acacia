@@ -2,6 +2,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use acacia_ecs::{Active, Entity, RenderLayers, World, WorldTransform3D};
 use acacia_gpu::StreamedBuffers;
+use acacia_render::RenderPassEvent;
 use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot, RenderingPath, RenderingPaths};
 use acacia_render::graph::RenderGraph;
 use acacia_render::{CurrentRenderCamera, RenderTargetSettings};
@@ -90,6 +91,14 @@ struct PreparedDecal {
 impl AcaciaRenderFeature for AcaciaDecalFeature {
     fn id(&self) -> &'static str {
         "acacia::decal"
+    }
+
+    fn event(&self) -> Option<RenderPassEvent> {
+        Some(RenderPassEvent::AfterGBuffer)
+    }
+
+    fn order(&self) -> i32 {
+        100
     }
 
     // Decals draw into the G-buffer, which only the deferred path writes.

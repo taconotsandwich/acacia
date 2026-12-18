@@ -21,7 +21,7 @@ pub use catalog::{
 pub use compiler::compile_authored_renderer;
 pub(crate) use compiler::{renderer_integer, renderer_number};
 pub use error::{FeatureSettingsError, RenderConfigError};
-pub use merge::{carry_over_features, insert_feature_in_canonical_order, merge_pipeline_config_into};
+pub use merge::{add_configured_feature, carry_over_features, merge_pipeline_config_into};
 #[cfg(feature = "authoring")]
 pub use project_renderers::{ProjectRendererCompileError, compile_project_renderers};
 pub use registry::{RenderFeatureConstructorRegistry, apply_authored_pipeline, compose_camera_renderer};
@@ -198,7 +198,8 @@ pub struct RenderTargetConfig {
 ///
 /// `id` is the engine feature id (`AcaciaRenderFeature::id`). The on-disk key is `id`;
 /// the managed `ToPipelineConfigPayload` emits `["id"] = feature.Id.Value` to
-/// match.
+/// match. `event` and `order` place the feature, each defaulting to the
+/// feature's own; the event is saved by name.
 #[derive(Debug, Clone, Deserialize)]
 #[cfg_attr(any(feature = "authoring", test), derive(Serialize))]
 pub struct AcaciaRenderFeatureConfig {
@@ -207,6 +208,10 @@ pub struct AcaciaRenderFeatureConfig {
     pub enabled: bool,
     #[serde(default)]
     pub settings: acacia_binary::Table,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub event: Option<crate::RenderPassEvent>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub order: Option<i32>,
 }
 
 fn default_enabled() -> bool {

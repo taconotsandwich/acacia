@@ -378,11 +378,11 @@ fn light_clusters_build_their_pipeline_once() {
     let mut app = lit_app(&gpu, true);
     let clusters = AcaciaLightClustersFeature::new();
     let pipeline = app.world.resource_mut::<AcaciaRenderer>();
-    let index = pipeline
-        .feature_index("acacia::light_clusters")
-        .expect("the plugins add the light clusters");
-    pipeline.remove_feature("acacia::light_clusters");
-    pipeline.insert_feature(index, Box::new(clusters.clone()));
+    assert!(
+        pipeline.remove_feature("acacia::light_clusters"),
+        "the plugins add the light clusters"
+    );
+    pipeline.add_feature(Box::new(clusters.clone()));
 
     for _ in 0..3 {
         app.run_frame(FrameExecution::UpdateAndRender);

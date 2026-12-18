@@ -164,6 +164,8 @@ impl Scene {
                 id: "acacia::light_clusters".to_string(),
                 enabled: true,
                 settings: acacia_binary::Table::new(),
+                event: None,
+                order: None,
             }]
         } else {
             Vec::new()

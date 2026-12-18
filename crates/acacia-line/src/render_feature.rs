@@ -1,16 +1,15 @@
 use std::borrow::Cow;
 
 use acacia_ecs::World;
-use acacia_render::{AcaciaRenderFeature, AcaciaRenderer, PipelineSlot, RenderGraph, RenderTargetSettings};
+use acacia_render::{
+    AcaciaRenderFeature, AcaciaRenderer, PipelineSlot, RenderGraph, RenderPassEvent, RenderTargetSettings,
+};
 
 use crate::gpu::{LineGpuResources, LineRenderTarget, line_color_format};
 
 pub const LINE_RENDER_FEATURE_ID: &str = "acacia::line_ribbon";
 const LINE_COLOR_TARGET: &str = "hdr";
 const LINE_DEPTH_TARGET: &str = "depth";
-const TEMPORAL_AA_FEATURE_ID: &str = "acacia::temporal_anti_aliasing";
-const TONEMAP_FEATURE_ID: &str = "acacia::tonemap";
-const COMPOSITE_FEATURE_ID: &str = "acacia::composite";
 
 pub struct AcaciaLineRenderFeature {
     target: Cow<'static, str>,
@@ -39,6 +38,14 @@ impl AcaciaLineRenderFeature {
 impl AcaciaRenderFeature for AcaciaLineRenderFeature {
     fn id(&self) -> &'static str {
         LINE_RENDER_FEATURE_ID
+    }
+
+    fn event(&self) -> Option<RenderPassEvent> {
+        Some(RenderPassEvent::AfterTransparents)
+    }
+
+    fn order(&self) -> i32 {
+        500
     }
 
     fn name(&self) -> &str {
@@ -85,6 +92,9 @@ impl AcaciaRenderFeature for AcaciaLineRenderFeature {
     }
 }
 
+/// Add the ribbon pass to the world's renderer once it has one, at the
+/// pass's event: over the scene in `hdr`, before the first pass that reads
+/// the scene colour.
 pub(crate) fn ensure_line_render_feature(world: &mut World) {
     let target = world
         .get_resource::<LineRenderTarget>()
@@ -93,22 +103,9 @@ pub(crate) fn ensure_line_render_feature(world: &mut World) {
     let Some(pipeline) = world.get_resource_mut::<AcaciaRenderer>() else {
         return;
     };
-    if pipeline.has_feature(LINE_RENDER_FEATURE_ID) {
-        return;
+    if !pipeline.has_feature(LINE_RENDER_FEATURE_ID) {
+        pipeline.add_feature(Box::new(AcaciaLineRenderFeature::with_target(target.target)));
     }
-
-    // Before the first pass that reads the scene colour: the temporal
-    // resolve publishes its own, which tone mapping reads in its place.
-    let insertion_index = [TEMPORAL_AA_FEATURE_ID, TONEMAP_FEATURE_ID]
-        .into_iter()
-        .filter_map(|id| pipeline.feature_index(id))
-        .min()
-        .or_else(|| pipeline.feature_index(COMPOSITE_FEATURE_ID))
-        .unwrap_or_else(|| pipeline.feature_count());
-    pipeline.insert_feature(
-        insertion_index,
-        Box::new(AcaciaLineRenderFeature::with_target(target.target)),
-    );
 }
 
 #[cfg(test)]

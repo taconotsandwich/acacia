@@ -8,6 +8,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use acacia_ecs::World;
 use acacia_gpu::api::{BindGroupLayout, ComputePipeline, ShaderArtifactPackage};
 use acacia_gpu::{GpuBindGroupLayoutId, GpuDevice, GpuDeviceId};
+use acacia_render::RenderPassEvent;
 use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot, RenderingPaths};
 use acacia_render::graph::RenderGraph;
 use acacia_render3d::render_camera_3d;
@@ -139,6 +140,14 @@ impl Default for AcaciaLightClustersFeature {
 impl AcaciaRenderFeature for AcaciaLightClustersFeature {
     fn id(&self) -> &'static str {
         "acacia::light_clusters"
+    }
+
+    fn event(&self) -> Option<RenderPassEvent> {
+        Some(RenderPassEvent::PrePasses)
+    }
+
+    fn order(&self) -> i32 {
+        100
     }
 
     // Every lit pass, deferred and forward, shades the lights its pixel's

@@ -337,40 +337,20 @@ fn insert_ui_features_into(pipeline: &mut AcaciaRenderer, overlay_target: &'stat
         Box::new(AcaciaUIWorldSpaceFeature::new(target, depth)) as Box<dyn AcaciaRenderFeature>,
         Box::new(AcaciaUIScreenCameraTargetFeature::new(target, depth)),
     ] {
-        if pipeline.has_feature(feature.id()) {
-            continue;
+        if !pipeline.has_feature(feature.id()) {
+            pipeline.add_feature(feature);
         }
-        let index = pipeline
-            .feature_index("acacia::anti_aliasing")
-            .or_else(|| pipeline.feature_index("acacia::composite"))
-            .unwrap_or(pipeline.feature_count());
-        pipeline.insert_feature(index, feature);
     }
     insert_overlay_feature_into(pipeline, overlay_target);
 }
 
-/// Where the overlay belongs relative to the pass that composites the frame.
-///
-/// Drawing to the graph output means drawing after the composite; drawing to a
-/// target the composite consumes means drawing before it. With neither pass
-/// present the overlay follows the tone map, and failing that it goes last.
+/// Add the screen overlay drawing into `overlay_target`, unless the pipeline
+/// has one. Its event follows the target: before the composite into `ldr`,
+/// after it into the graph output.
 pub(crate) fn insert_overlay_feature_into(pipeline: &mut AcaciaRenderer, overlay_target: &'static str) {
-    if pipeline.has_feature("acacia::ui_overlay") {
-        return;
+    if !pipeline.has_feature("acacia::ui_overlay") {
+        pipeline.add_feature(Box::new(AcaciaUIOverlayTargetFeature::new(overlay_target)));
     }
-
-    let idx = pipeline
-        .feature_index("acacia::composite")
-        .map(|index| {
-            if overlay_target == FRAME_TARGET_GRAPH_OUTPUT {
-                index + 1
-            } else {
-                index
-            }
-        })
-        .or_else(|| pipeline.feature_index("acacia::tonemap").map(|index| index + 1))
-        .unwrap_or(pipeline.feature_count());
-    pipeline.insert_feature(idx, Box::new(AcaciaUIOverlayTargetFeature::new(overlay_target)));
 }
 
 #[cfg(test)]

@@ -17,6 +17,8 @@ pub fn aa_config(mode: Option<i64>) -> acacia_render::config::AcaciaRendererConf
                     id: "acacia::anti_aliasing".into(),
                     enabled: true,
                     settings,
+                    event: None,
+                    order: None,
                 }
             })
             .collect(),

@@ -117,11 +117,8 @@ pub enum RenderConfigError {
         #[source]
         source: Box<dyn std::error::Error + Send + Sync>,
     },
-    #[error(
-        "authored render feature \"{id}\" has no canonical pipeline position and cannot be \
-         inserted by the startup merge"
-    )]
-    NoCanonicalFeaturePosition { id: String },
+    #[error("render feature \"{id}\" names no render pass event, so a renderer cannot place it")]
+    MissingFeatureEvent { id: String },
     #[error("render pipeline validation failed after additive merge: {}", format_validation_errors(.errors))]
     PipelineValidationFailed { errors: Vec<PipelineValidationError> },
     #[error(

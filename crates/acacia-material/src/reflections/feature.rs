@@ -1,6 +1,7 @@
 use super::ReflectionLighting;
 use acacia_ecs::World;
 use acacia_light3d::{EnvironmentLighting, PREFILTER_BASE_SIZE};
+use acacia_render::RenderPassEvent;
 use acacia_render::{AcaciaRenderFeature, RenderGraph, RenderingPaths};
 use std::sync::Arc;
 
@@ -9,6 +10,14 @@ pub struct AcaciaReflectionProbesFeature;
 impl AcaciaRenderFeature for AcaciaReflectionProbesFeature {
     fn id(&self) -> &'static str {
         "acacia::reflection_probes"
+    }
+
+    fn event(&self) -> Option<RenderPassEvent> {
+        Some(RenderPassEvent::PrePasses)
+    }
+
+    fn order(&self) -> i32 {
+        0
     }
     fn name(&self) -> &str {
         "Reflection Probes"

@@ -1,9 +1,10 @@
 use super::*;
 use crate::pbr::{PbrPass, PbrVariantKey};
+use acacia_render::RenderPassEvent;
 
 /// Forward-extended opaque PBR pass. Draws opaque metallic-roughness materials
 /// whose shading-extension lobes the G-buffer cannot hold: a specular lobe,
-/// or more than one of clearcoat, sheen and anisotropy. Registered after `AcaciaDeferredLightingFeature`
+/// or more than one of clearcoat, sheen and anisotropy. Drawn after `AcaciaDeferredLightingFeature`
 /// so its output composites over the deferred lighting result in `hdr`; it reads
 /// the G-buffer `depth` (loaded, then stored) so its depth-tested, depth-writing
 /// draws interleave correctly with the deferred geometry and the later skybox /
@@ -22,6 +23,14 @@ pub struct AcaciaForwardOpaquePbrFeature;
 impl AcaciaRenderFeature for AcaciaForwardOpaquePbrFeature {
     fn id(&self) -> &'static str {
         "acacia::forward_opaque_pbr"
+    }
+
+    fn event(&self) -> Option<RenderPassEvent> {
+        Some(RenderPassEvent::Opaques)
+    }
+
+    fn order(&self) -> i32 {
+        100
     }
 
     fn name(&self) -> &str {

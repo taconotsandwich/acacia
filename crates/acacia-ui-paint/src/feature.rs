@@ -3,6 +3,7 @@ use std::sync::Arc;
 
 use acacia_ecs::Resource;
 use acacia_ecs::World;
+use acacia_render::RenderPassEvent;
 use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot};
 use acacia_render::graph::RenderGraph;
 use acacia_render::{CurrentRenderCamera, CurrentRenderView, RenderTargetSettings, RenderViewSpace};
@@ -125,6 +126,14 @@ impl AcaciaRenderFeature for AcaciaUIOverlayFeature {
         "acacia::ui_overlay"
     }
 
+    fn event(&self) -> Option<RenderPassEvent> {
+        Some(RenderPassEvent::UI)
+    }
+
+    fn order(&self) -> i32 {
+        200
+    }
+
     fn name(&self) -> &str {
         "UI Overlay"
     }
@@ -159,6 +168,14 @@ impl AcaciaRenderFeature for AcaciaUIOverlayTargetFeature {
         "acacia::ui_overlay"
     }
 
+    fn event(&self) -> Option<RenderPassEvent> {
+        Some(ui_event(self.target))
+    }
+
+    fn order(&self) -> i32 {
+        200
+    }
+
     fn name(&self) -> &str {
         "UI Overlay"
     }
@@ -181,6 +198,17 @@ impl AcaciaRenderFeature for AcaciaUIOverlayTargetFeature {
 
     fn draws_once_per_frame(&self) -> bool {
         true
+    }
+}
+
+/// The event a UI pass drawing into `target` draws at: among the UI drawn
+/// into `ldr` before the composite, or over the finished frame when it draws
+/// straight into the graph output.
+fn ui_event(target: &str) -> RenderPassEvent {
+    if target == acacia_render::FRAME_TARGET_GRAPH_OUTPUT {
+        RenderPassEvent::AfterRendering
+    } else {
+        RenderPassEvent::UI
     }
 }
 
