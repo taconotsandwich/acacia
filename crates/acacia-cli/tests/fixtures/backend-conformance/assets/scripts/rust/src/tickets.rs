@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use acacia::http_server::{HttpResponse, StatusCode};
+use acacia::http::{HttpResponse, StatusCode};
 use acacia::networking::{JoinTicketIssuer, JoinTicketSigningKey};
 use base64::{
     engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD},

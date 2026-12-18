@@ -20,8 +20,7 @@ extern crate std;
 
 pub use acacia_app::script as app;
 pub use acacia_core::script as core;
-pub use acacia_curve::script as curve;
-pub use acacia_curve::{Curve, CurveInterpolation, CurveKey, Ease, EaseDirection, StepPosition, ValueCurve};
+pub use acacia_curve::script as curves;
 pub use acacia_dylib::script as plugin;
 pub use acacia_ecs::script as ecs;
 pub use acacia_loader::script as loader;
@@ -66,7 +65,7 @@ pub use acacia_cloth_runtime::script as cloth;
 #[cfg(feature = "acacia-collections")]
 pub use acacia_collections::script as collections;
 #[cfg(feature = "acacia-environment3d")]
-pub use acacia_environment::script as environment;
+pub use acacia_environment::script as environments;
 #[cfg(feature = "acacia-rendering")]
 pub use acacia_gizmos::script as gizmos;
 #[cfg(feature = "acacia-rendering")]
@@ -74,7 +73,7 @@ pub use acacia_gpu::script as gpu;
 #[cfg(feature = "acacia-graph")]
 pub use acacia_graph_view_ui as graph;
 #[cfg(feature = "acacia-http-server")]
-pub use acacia_http_server::script as http_server;
+pub use acacia_http_server::script as http;
 #[cfg(feature = "acacia-input")]
 pub use acacia_input::script as input;
 #[cfg(feature = "acacia-lighting2d")]

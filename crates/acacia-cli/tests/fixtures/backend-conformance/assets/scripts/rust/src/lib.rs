@@ -1,6 +1,6 @@
 use std::{io::Read, net::SocketAddr, sync::Arc, time::Duration};
 
-use acacia::http_server::{ExecutionKind, HttpResponse, HttpServer, HttpServerOptions, Method, StatusCode};
+use acacia::http::{ExecutionKind, HttpResponse, HttpServer, HttpServerOptions, Method, StatusCode};
 use acacia::networking::{
     JoinTicketAuthenticator, JoinTicketSigningKey, JoinTicketValidationOptions, NetSession,
     NetworkListener, QuicLocalDevelopmentIdentity, ServerListeners, SessionRole,

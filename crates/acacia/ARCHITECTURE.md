@@ -35,10 +35,10 @@ Package: none. Zone: runtime.
 
 - `script`: the script API (`#[script]`, `ScriptCtx`, the callbacks,
   `AssetHandle`, ...).
-- Core tier modules: `app`, `core`, `curve`, `ecs`, `loader`, `node` and
-  `plugin` (`acacia-dylib`'s `export_plugin!` and `PluginHost`), plus the
-  curve types (`Curve`, `CurveKey`, `Ease`, `ValueCurve`, ...) at the
-  crate root.
+- Core tier modules: `app`, `core`, `curves`, `ecs`, `loader`, `node`
+  and `plugin` (`acacia-dylib`'s `export_plugin!` and `PluginHost`). The
+  curve types (`Curve`, `CurveKey`, `Ease`, `ValueCurve`, ...) are in
+  `curves` alone, as C# keeps them in `Acacia.Engine.Curves`.
 - `mathematics`: the `acacia-core` bounds (`Aabb2D`, `Aabb3D`,
   `BoundsInt`, `Frustum`, `Plane`, `Rect`, `RectInt`), all of `glam` and
   `Uuid`.
@@ -46,8 +46,12 @@ Package: none. Zone: runtime.
   `rendering` is `acacia-render`, `networking` `acacia-net`,
   `persistence` `acacia-storage`, `tweening` `acacia-tween`, `cloth`
   `acacia-cloth`, `lighting2d` and `lighting3d` `acacia-light2d` and
-  `acacia-light3d`, `particles` `acacia-vfx` (on either particle feature)
-  beside `particles2d` and `particles3d`. The 2D and 3D modules stay
+  `acacia-light3d`, `environments` `acacia-environment`, `http`
+  `acacia-http-server`, `particles` `acacia-vfx` (on either particle
+  feature) beside `particles2d` and `particles3d`. `curves`,
+  `environments` and `http` take the names of the C# namespaces that hold
+  the same API (`Acacia.Engine.Curves`, `.Environments`, `.Http`). The 2D
+  and 3D modules stay
   apart as C# keeps them: `tilemap2d` and `tilemap3d`, `terrain2d` and
   `terrain3d` are the per-dimension submodules of the `acacia-tilemap`
   and `acacia-terrain` script modules, each on with its own package.

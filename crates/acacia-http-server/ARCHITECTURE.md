@@ -94,8 +94,8 @@ Package: `acacia-http-server`. Zone: runtime.
 - Dependents: `acacia-http-server-ffi`; `acacia-runtime` (feature
   `acacia-http-server`), which adds `HttpPlugin` in
   `crates/acacia-runtime/src/plugins/base/domain.rs` and turns
-  `fatal_error` into a server loop error; `acacia`, which re-exports it
-  as `http_server`.
+  `fatal_error` into a server loop error; `acacia`, which re-exports its
+  script module as `http`.
 
 ## Features
 
