@@ -8,7 +8,7 @@ fn ramp_clip(frames: usize) -> Arc<[f32]> {
 fn play_ramp(mixer: &mut MixerEngine, clip: &Arc<[f32]>, start: VoiceStart) {
     mixer
         .apply_command(AudioCommand::PlayVoice {
-            voice_id: VoiceId(1),
+            voice_id: AudioVoiceId(1),
             source: VoiceSource::Buffer,
             clip_data: Arc::clone(clip),
             clip_sample_rate: 48_000,
@@ -28,7 +28,7 @@ fn render_mono(mixer: &mut MixerEngine, frames: usize) -> Vec<f32> {
 fn seek(mixer: &mut MixerEngine, frame: u64) {
     mixer
         .apply_command(AudioCommand::SeekVoice {
-            voice_id: VoiceId(1),
+            voice_id: AudioVoiceId(1),
             frame,
         })
         .unwrap();
@@ -37,7 +37,7 @@ fn seek(mixer: &mut MixerEngine, frame: u64) {
 fn set_loop(mixer: &mut MixerEngine, looping: bool, loop_region: Option<std::ops::Range<u64>>) {
     mixer
         .apply_command(AudioCommand::SetVoiceLoop {
-            voice_id: VoiceId(1),
+            voice_id: AudioVoiceId(1),
             looping,
             loop_region,
         })
@@ -45,7 +45,7 @@ fn set_loop(mixer: &mut MixerEngine, looping: bool, loop_region: Option<std::ops
 }
 
 fn playback_frame(mixer: &MixerEngine) -> u64 {
-    mixer.active_voices.get(&VoiceId(1)).unwrap().playback_position
+    mixer.active_voices.get(&AudioVoiceId(1)).unwrap().playback_position
 }
 
 fn assert_close(actual: f32, expected: f32) {
@@ -72,7 +72,7 @@ fn seek_ramps_out_jumps_and_ramps_back_in() {
         .fold(0.0, f32::max);
     assert!(max_step < 0.01, "step of {max_step} would click");
     assert_eq!(playback_frame(&mixer), 2_000 + 416);
-    assert!(mixer.active_voices.get(&VoiceId(1)).unwrap().pending_seek.is_none());
+    assert!(mixer.active_voices.get(&AudioVoiceId(1)).unwrap().pending_seek.is_none());
 }
 
 #[test]
@@ -308,7 +308,7 @@ fn an_invalid_loop_region_leaves_the_voice_unchanged() {
     set_loop(&mut mixer, false, Some(reversed));
     set_loop(&mut mixer, false, Some(0..481));
 
-    let voice = mixer.active_voices.get(&VoiceId(1)).unwrap();
+    let voice = mixer.active_voices.get(&AudioVoiceId(1)).unwrap();
     assert!(voice.looping);
     assert_eq!(voice.loop_region, Some(100..200));
 }
@@ -325,7 +325,7 @@ fn a_second_seek_while_pending_replaces_the_frame_and_keeps_the_jump_time() {
     seek(&mut mixer, 2_000);
     render_mono(&mut mixer, 46);
 
-    let pending = match &mixer.active_voices.get(&VoiceId(1)).unwrap().pending_seek {
+    let pending = match &mixer.active_voices.get(&AudioVoiceId(1)).unwrap().pending_seek {
         Some(acacia_audio_mixer::mixer::state::playhead::PendingSeek {
             target: acacia_audio_mixer::mixer::state::playhead::SeekTarget::Frame(frame),
             at,

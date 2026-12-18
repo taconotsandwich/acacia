@@ -1,4 +1,4 @@
-use acacia_audio_core::VoiceId;
+use acacia_audio_core::AudioVoiceId;
 use acacia_audio_spatial::PreparedSpatialParams;
 use acacia_audio_spatial::PreparedSpatializersInternal;
 use acacia_audio_spatial::spatial::ListenerState;
@@ -11,7 +11,7 @@ use acacia_audio_spatial::spatial::occlusion::OcclusionFilter;
 use acacia_audio_spatial::spatial::renderers::PreparedSpatializers;
 #[derive(Debug)]
 pub struct SpatialVoiceState {
-    pub voice: Option<VoiceId>,
+    pub voice: Option<AudioVoiceId>,
     pub listeners: [SpatialListenerState; MAX_LISTENERS],
     pub kind: AudioSpatializer,
 }
@@ -56,7 +56,7 @@ impl SpatialVoiceState {
             listener.reset();
         }
     }
-    pub fn bind(&mut self, voice: VoiceId) {
+    pub fn bind(&mut self, voice: AudioVoiceId) {
         if self.voice != Some(voice) {
             self.reset();
             self.voice = Some(voice);

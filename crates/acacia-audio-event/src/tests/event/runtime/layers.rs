@@ -1,7 +1,7 @@
 use super::*;
 use acacia_audio_clock::Quantization;
 use acacia_audio_core::AudioEventId;
-use acacia_audio_core::VoiceId;
+use acacia_audio_core::AudioVoiceId;
 use acacia_audio_core::clip::AudioClip;
 use acacia_audio_device::AudioNotice;
 use acacia_audio_effects::effects::AudioEffectConfig;
@@ -374,7 +374,7 @@ fn group_backpressure_leaves_every_start_pending_until_reclamation_catches_up() 
     let mut group = Some(h.receiver.recv().unwrap());
     for _ in 0..10_000 {
         let command = AudioCommand::SetVoiceEffect {
-            voice_id: VoiceId(u32::MAX),
+            voice_id: AudioVoiceId(u32::MAX),
             slot: 0,
             bypass: false,
             effect: Some(

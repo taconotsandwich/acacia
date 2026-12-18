@@ -1,7 +1,7 @@
 //! Where a playing playlist is in its tree. The storage is reserved when the
 //! playlist first ticks, so moving through the tree never allocates.
 
-use acacia_audio_clock::ScheduledTime;
+use acacia_audio_clock::AudioScheduledTime;
 use acacia_audio_core::AudioEventId;
 use acacia_audio_core::memory::buffer::DspBuffer;
 use acacia_audio_core::{AudioError, AudioMemory};
@@ -12,7 +12,7 @@ use acacia_audio_event_model::{SelectionMode, playlist::PlaylistItem};
 #[derive(Clone)]
 pub(in crate::event) struct HeldSegment {
     pub child: AudioEventId,
-    pub at: ScheduledTime,
+    pub at: AudioScheduledTime,
     /// The playing segment's voices have their stop at `at`, and the renderer
     /// has no way to take that back.
     pub stop_sent: bool,

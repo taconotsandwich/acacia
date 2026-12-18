@@ -13,7 +13,7 @@ use acacia_app::App;
 use acacia_audio::{
     AudioClip, AudioCommandCapture, AudioCommandCaptureOptions, AudioError, AudioInspection, AudioLiveCaptureHost,
     AudioLiveCaptureResource, AudioLiveEdit, AudioMixer, AudioMixerSettings, AudioPlayOptions, AudioPlugin, AudioState,
-    Fade, VoiceId,
+    AudioVoiceId, Fade,
 };
 use acacia_inspection::{InspectToken, PlaySessionId, RemoteInspectConfig, RemoteInspectionServer};
 use acacia_loader::AssetLoaderPlugin;
@@ -42,7 +42,7 @@ pub struct Game {
     pub mixer: AudioMixer,
     server: RemoteInspectionServer,
     frame_count: u64,
-    voices: Vec<VoiceId>,
+    voices: Vec<AudioVoiceId>,
     capturing: Option<CaptureState>,
     played: Vec<f32>,
 }
@@ -143,16 +143,16 @@ impl Game {
     }
 
     /// A centered, looping sine whose loop lands on a whole cycle.
-    pub fn tone(&mut self, hz: f32, level: f32) -> VoiceId {
+    pub fn tone(&mut self, hz: f32, level: f32) -> AudioVoiceId {
         self.play_looping(sine(hz, level, RATE / 5).into())
     }
 
     /// A centered, looping constant, whose readings are the level itself.
-    pub fn hold(&mut self, level: f32) -> VoiceId {
+    pub fn hold(&mut self, level: f32) -> AudioVoiceId {
         self.play_looping(vec![level; RATE / 5].into())
     }
 
-    fn play_looping(&mut self, samples: Arc<[f32]>) -> VoiceId {
+    fn play_looping(&mut self, samples: Arc<[f32]>) -> AudioVoiceId {
         let frames = samples.len();
         let clip = AudioClip::buffered(samples, RATE as u32, 1, frames as u64, frames as f64 / RATE as f64);
         let options = AudioPlayOptions {

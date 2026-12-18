@@ -3,8 +3,8 @@ use std::f32::consts::PI;
 use crate::control::AudioMixer;
 use crate::fixture::MixerFixture;
 use acacia_audio_analysis::AudioAnalyzer;
-use acacia_audio_analysis::{SpectrumOptions, SpectrumWindow};
-use acacia_audio_core::{AudioError, BusId, VoiceId};
+use acacia_audio_analysis::{AudioSpectrumOptions, AudioSpectrumWindow};
+use acacia_audio_core::{AudioError, AudioVoiceId, BusId};
 use acacia_audio_mixer::config::{AudioBusConfig, AudioMixerSettings};
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::{command::AudioCommand, command::VoiceStart};
@@ -60,7 +60,7 @@ fn the_spectrum_of_a_playing_voice_reaches_the_game() {
     let bus = mixer.find_bus("Voice").unwrap();
     assert!(mixer.spectrum(bus).is_none());
     assert!(!mixer.spectrum_running(bus));
-    mixer.start_spectrum(bus, &SpectrumOptions::default()).unwrap();
+    mixer.start_spectrum(bus, &AudioSpectrumOptions::default()).unwrap();
     assert!(mixer.spectrum_running(bus));
     assert!(mixer.spectrum(bus).is_none(), "nothing analyzed yet");
     let analyzer = take_analyzer(&receiver, bus).expect("an analyzer to install");
@@ -75,7 +75,7 @@ fn the_spectrum_of_a_playing_voice_reaches_the_game() {
         .unwrap();
     engine
         .apply_command(AudioCommand::PlayVoice {
-            voice_id: VoiceId(1),
+            voice_id: AudioVoiceId(1),
             source: VoiceSource::Buffer,
             clip_data: sine(8192).into(),
             clip_sample_rate: RATE,
@@ -120,11 +120,11 @@ fn the_spectrum_of_a_playing_voice_reaches_the_game() {
 fn bad_buses_and_options_send_nothing() {
     let (mut mixer, receiver) = controls();
     assert!(matches!(
-        mixer.start_spectrum(BusId(7), &SpectrumOptions::default()),
+        mixer.start_spectrum(BusId(7), &AudioSpectrumOptions::default()),
         Err(AudioError::InvalidBus(_))
     ));
     assert!(matches!(mixer.stop_spectrum(BusId(7)), Err(AudioError::InvalidBus(_))));
-    let options = SpectrumOptions {
+    let options = AudioSpectrumOptions {
         window_size: 1000,
         ..Default::default()
     };
@@ -142,15 +142,15 @@ fn bad_buses_and_options_send_nothing() {
 #[test]
 fn starting_again_replaces_the_tap() {
     let (mut mixer, receiver) = controls();
-    let small = SpectrumOptions {
+    let small = AudioSpectrumOptions {
         window_size: 256,
         ..Default::default()
     };
     mixer.start_spectrum(BusId(0), &small).unwrap();
     let first = take_analyzer(&receiver, BusId(0)).unwrap();
-    let wide = SpectrumOptions {
+    let wide = AudioSpectrumOptions {
         window_size: 512,
-        window: SpectrumWindow::Blackman,
+        window: AudioSpectrumWindow::Blackman,
         hop_size: 64,
         ..Default::default()
     };

@@ -1,5 +1,5 @@
 use acacia_audio_core::channels::SpeakerInternal;
-use acacia_audio_core::{VoiceId, channels::AudioSpeakerLayout, channels::Speaker, clip::AudioClip};
+use acacia_audio_core::{AudioVoiceId, channels::AudioSpeakerLayout, channels::Speaker, clip::AudioClip};
 
 use crate::AudioState;
 use acacia_audio_spatial::SpatialParams;
@@ -19,7 +19,7 @@ struct Harness {
     sender: crossbeam_channel::Sender<AudioCommand>,
     receiver: crossbeam_channel::Receiver<AudioCommand>,
     channels: usize,
-    voice: VoiceId,
+    voice: AudioVoiceId,
 }
 
 impl Harness {

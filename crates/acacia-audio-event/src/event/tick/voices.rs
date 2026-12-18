@@ -15,7 +15,7 @@ pub(in crate::event) struct VoiceControls {
     pub playback_rate: f32,
     pub layers: LayerControls,
     pub ducking: acacia_audio_mixer::command::DuckingRamp,
-    pub time_stretch: acacia_audio_voice::voice::time_stretch::TimeStretchOptions,
+    pub time_stretch: acacia_audio_voice::voice::time_stretch::AudioTimeStretchOptions,
     pub paused: bool,
     defer_transition: bool,
 }

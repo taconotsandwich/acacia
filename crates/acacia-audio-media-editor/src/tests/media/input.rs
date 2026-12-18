@@ -11,7 +11,7 @@ use acacia_audio::{
     AudioBackend, AudioDeviceInfo, AudioDeviceKind, AudioError, AudioInput, AudioInputDiagnostics,
     AudioInputMonitorOptions, AudioInputOptions, AudioInputPermission, AudioInputProcessingCapabilities,
     AudioInputProcessingMode, AudioInputProcessingState, AudioInputProcessingStatus, AudioInputSession, AudioMixer,
-    AudioPcmOptions, AudioPlaybackState, AudioState, BusId, VoiceId,
+    AudioPcmOptions, AudioPlaybackState, AudioState, AudioVoiceId, BusId,
 };
 
 use super::backend::{InputBackend, LiveInput};
@@ -108,7 +108,7 @@ fn bench_on(microphone: SyntheticMicrophone) -> Bench {
 
 impl Bench {
     /// The monitor as the rig reports it, while one is running.
-    fn monitor_voice(&self) -> Option<VoiceId> {
+    fn monitor_voice(&self) -> Option<AudioVoiceId> {
         let capture = self.rig.status().capture?;
         Some(capture.monitor?.voice)
     }

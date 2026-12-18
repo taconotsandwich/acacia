@@ -15,7 +15,7 @@ impl MixerEngine {
     /// has not rendered yet starts on the new spatializer with nothing to hide.
     fn set_voice_spatializer(
         &mut self,
-        voice_id: VoiceId,
+        voice_id: AudioVoiceId,
         mut spatializer: Option<Box<acacia_audio_spatial::PreparedSpatializers>>,
     ) {
         let ramp = playhead::seek_ramp_frames(self.output_sample_rate);

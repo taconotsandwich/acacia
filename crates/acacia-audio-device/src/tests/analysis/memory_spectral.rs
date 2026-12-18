@@ -1,14 +1,14 @@
 use crate::{AudioMixer, AudioState};
 use acacia_audio_analysis::{
-    AudioAnalyzer, ConstantQAnalyzer, ConstantQOptions, ConstantQShared, ConstantQSnapshot, SpectrumAnalyzer,
-    SpectrumOptions, SpectrumShared, SpectrumSnapshot,
+    AudioAnalyzer, AudioSpectrumOptions, AudioSpectrumSnapshot, ConstantQAnalyzer, ConstantQOptions, ConstantQShared,
+    ConstantQSnapshot, SpectrumAnalyzer, SpectrumShared,
 };
 use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory, BusId};
 use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings};
 use std::sync::Arc;
 
-fn spectrum_options() -> SpectrumOptions {
-    SpectrumOptions {
+fn spectrum_options() -> AudioSpectrumOptions {
+    AudioSpectrumOptions {
         window_size: 256,
         hop_size: 64,
         ..Default::default()
@@ -28,7 +28,7 @@ fn constant_q_options() -> ConstantQOptions {
 fn spectrum_plan_storage_covers_preparation_allocations_and_releases_with_the_analyzer() {
     for window_size in [128, 256, 2048, 16384] {
         let memory = AudioMemory::default();
-        let options = SpectrumOptions {
+        let options = AudioSpectrumOptions {
             window_size,
             hop_size: window_size / 4,
             ..Default::default()
@@ -56,7 +56,7 @@ enum Reading {
 impl Reading {
     fn ready(&self) -> bool {
         match self {
-            Self::Spectrum(value) => value.read_into(&mut SpectrumSnapshot::default()),
+            Self::Spectrum(value) => value.read_into(&mut AudioSpectrumSnapshot::default()),
             Self::ConstantQ(value) => value.read_into(&mut ConstantQSnapshot::default()),
         }
     }

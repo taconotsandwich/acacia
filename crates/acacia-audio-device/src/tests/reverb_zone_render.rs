@@ -2,7 +2,7 @@ use crate::*;
 #[cfg(feature = "dimension-3d")]
 use acacia_audio_clock::AudioSendTap;
 
-use acacia_audio_core::{AudioError, BusId, VoiceId, channels::AudioSpeakerLayout, clip::AudioClip};
+use acacia_audio_core::{AudioError, AudioVoiceId, BusId, channels::AudioSpeakerLayout, clip::AudioClip};
 #[cfg(feature = "dimension-2d")]
 use acacia_audio_spatial::reverb_snapshot::RecordedAudioRoomSend2D;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
@@ -31,7 +31,7 @@ struct Harness {
     engine: MixerEngine,
     rx: crossbeam_channel::Receiver<AudioCommand>,
     #[cfg_attr(not(feature = "dimension-3d"), allow(dead_code))]
-    voice: VoiceId,
+    voice: AudioVoiceId,
 }
 
 impl Harness {

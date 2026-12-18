@@ -15,13 +15,13 @@ mod tables;
 /// Nyquist. Noise ignores frequency.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
-pub struct OscillatorOptions {
+pub struct AudioOscillatorOptions {
     pub waveform: Waveform,
     pub frequency: f64,
     pub noise_seed: u32,
 }
 
-impl Default for OscillatorOptions {
+impl Default for AudioOscillatorOptions {
     fn default() -> Self {
         Self {
             waveform: Waveform::Sine,
@@ -31,7 +31,7 @@ impl Default for OscillatorOptions {
     }
 }
 
-impl OscillatorOptions {
+impl AudioOscillatorOptions {
     pub fn validate(self, sample_rate: u32) -> Result<(), AudioError> {
         if sample_rate == 0
             || !self.frequency.is_finite()
@@ -49,7 +49,7 @@ impl OscillatorOptions {
 
 #[derive(Debug)]
 pub struct Oscillator {
-    options: OscillatorOptions,
+    options: AudioOscillatorOptions,
     phase: f64,
     noise: u32,
     tables: &'static tables::BandlimitedTables,
@@ -57,9 +57,9 @@ pub struct Oscillator {
 #[derive(Serialize, Deserialize)]
 pub struct Snapshot {
     #[cfg(feature = "test-support")]
-    pub options: OscillatorOptions,
+    pub options: AudioOscillatorOptions,
     #[cfg(not(feature = "test-support"))]
-    options: OscillatorOptions,
+    options: AudioOscillatorOptions,
     #[cfg(feature = "test-support")]
     pub phase: f64,
     #[cfg(not(feature = "test-support"))]
@@ -75,7 +75,7 @@ impl Oscillator {
         tables::BandlimitedTables::shared();
     }
 
-    pub fn options(&self) -> OscillatorOptions {
+    pub fn options(&self) -> AudioOscillatorOptions {
         self.options
     }
     pub fn snapshot(&self) -> Snapshot {
@@ -120,7 +120,7 @@ impl Oscillator {
         }
     }
 
-    pub fn new(options: OscillatorOptions) -> Self {
+    pub fn new(options: AudioOscillatorOptions) -> Self {
         Self {
             options,
             phase: 0.0,
@@ -129,7 +129,7 @@ impl Oscillator {
         }
     }
 
-    pub fn set_options(&mut self, options: OscillatorOptions) {
+    pub fn set_options(&mut self, options: AudioOscillatorOptions) {
         if options.noise_seed != self.options.noise_seed {
             self.noise = options.noise_seed.max(1);
         }

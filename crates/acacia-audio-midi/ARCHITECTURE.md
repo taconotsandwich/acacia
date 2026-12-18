@@ -37,7 +37,7 @@ Package: `acacia-audio`. Zone: runtime.
 - `MidiFileTimeline`: the events of one sequence at sample positions for
   one sample rate, sharing the parsed file's data.
 - `Sampler`: a bank, an optional file cursor, a `MidiDecoder` for SysEx,
-  a live-input `Queue` of `Packet`s (`MidiMessage` plus `ScheduledTime`),
+  a live-input `Queue` of `Packet`s (`MidiMessage` plus `AudioScheduledTime`),
   and the `engine::Engine` that owns preallocated note slots.
   `SamplerInternal` constructs it and seeks it for the crates that own
   voices.
@@ -50,7 +50,7 @@ Package: `acacia-audio`. Zone: runtime.
 Control code parses a file or bank and builds a `Sampler` through
 `SamplerInternal::new`, which reserves its memory up front. Each render
 sample, `Sampler::sample` dispatches file events that are due, then live
-packets whose `ScheduledTime` has arrived (oldest first on a tie), then
+packets whose `AudioScheduledTime` has arrived (oldest first on a tie), then
 asks the engine for one stereo frame. A file loop resets the engine and
 decoder; the file's end turns every note off and clears the queue.
 `publish` writes the monitor after a block.
@@ -81,7 +81,7 @@ decoder; the file's end turns every note off and clears the queue.
 ## Dependencies
 
 - `acacia-audio-core` (`AudioMemory`, `AudioClip`, `AudioError`, DSP
-  buffers and resampling), `acacia-audio-clock` (`ScheduledTime`),
+  buffers and resampling), `acacia-audio-clock` (`AudioScheduledTime`),
   `acacia-audio-codec` (WAV decoding for DLS); `serde`.
 - Dependents: `acacia-audio-midi-io`, `acacia-audio-mixer`,
   `acacia-audio-capture`, `acacia-audio-event-model`,

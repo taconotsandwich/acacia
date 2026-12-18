@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::AudioEvents;
 use acacia_audio_analysis::EnvelopeOptions;
-use acacia_audio_core::{BusId, VoiceId};
+use acacia_audio_core::{AudioVoiceId, BusId};
 use acacia_audio_device::{AudioMixer, AudioState};
 use acacia_audio_spatial::spatial::hrtf::AudioSpatializer;
 
@@ -31,8 +31,8 @@ pub struct AudioObjectInspection {
     pub bus: String,
     pub max_objects: u32,
     pub fallback: AudioSpatializer,
-    pub objects: Vec<VoiceId>,
-    pub folded: Vec<VoiceId>,
+    pub objects: Vec<AudioVoiceId>,
+    pub folded: Vec<AudioVoiceId>,
     pub error: Option<String>,
 }
 

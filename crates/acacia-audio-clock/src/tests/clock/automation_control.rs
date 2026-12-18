@@ -46,7 +46,7 @@ fn assert_range(target: ClockAutomationTarget, admitted: &[f32], refused: &[f32]
 
 #[test]
 fn each_target_admits_its_own_value_range() {
-    let (voice, bus) = (VoiceId(1), BusId(2));
+    let (voice, bus) = (AudioVoiceId(1), BusId(2));
     let gains = [
         ClockAutomationTarget::VoiceGain(voice),
         ClockAutomationTarget::BusGain(bus),

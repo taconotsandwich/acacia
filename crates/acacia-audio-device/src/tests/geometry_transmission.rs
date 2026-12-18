@@ -1,5 +1,5 @@
 use crate::*;
-use acacia_audio_core::{VoiceId, clip::AudioClip};
+use acacia_audio_core::{AudioVoiceId, clip::AudioClip};
 use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings, state::options::AudioPlayOptions};
 #[cfg(feature = "dimension-2d")]
 use acacia_audio_spatial::spatial::rooms::RoomGraph2D;
@@ -30,7 +30,7 @@ struct Harness {
     audio: AudioState,
     mixer: MixerEngine,
     rx: crossbeam_channel::Receiver<AudioCommand>,
-    voice: VoiceId,
+    voice: AudioVoiceId,
 }
 
 fn options() -> AudioGeometryOcclusion {

@@ -2,7 +2,7 @@ use super::playhead::SegmentPlayhead;
 use crate::event::EventInstance;
 use acacia_audio_clock::BeatClock;
 use acacia_audio_clock::clock::beat_clock::BeatClockInternal;
-use acacia_audio_clock::{Quantization, ScheduledTime};
+use acacia_audio_clock::{AudioScheduledTime, Quantization};
 use acacia_audio_core::AudioError;
 use acacia_audio_device::AudioState;
 use acacia_audio_device::state::internal::AudioStateInternal as _;
@@ -17,7 +17,7 @@ pub(in crate::event) fn local_boundary(
     quantization: Quantization,
     audio: &AudioState,
     beat: &BeatClock,
-) -> Result<Option<ScheduledTime>, AudioError> {
+) -> Result<Option<AudioScheduledTime>, AudioError> {
     let Some(playhead) = playhead(instance, audio, beat) else {
         return Ok(None);
     };
@@ -37,7 +37,7 @@ pub(in crate::event) fn music_boundary(
     quantization: Quantization,
     audio: &AudioState,
     beat: &mut BeatClock,
-) -> Result<Option<ScheduledTime>, AudioError> {
+) -> Result<Option<AudioScheduledTime>, AudioError> {
     match sync {
         MusicSync::Immediate => grid_boundary(instance, quantization, audio, beat),
         MusicSync::NextBeat => grid_boundary(instance, Quantization::NextBeat, audio, beat),
@@ -52,7 +52,7 @@ fn grid_boundary(
     quantization: Quantization,
     audio: &AudioState,
     beat: &mut BeatClock,
-) -> Result<Option<ScheduledTime>, AudioError> {
+) -> Result<Option<AudioScheduledTime>, AudioError> {
     if quantization == Quantization::Immediate {
         return Ok(Some(beat.clock_sample().into()));
     }
@@ -68,7 +68,7 @@ fn next_cue(
     name: &str,
     audio: &AudioState,
     beat: &BeatClock,
-) -> Result<Option<ScheduledTime>, AudioError> {
+) -> Result<Option<AudioScheduledTime>, AudioError> {
     let markers = &instance.definition.timeline.markers;
     if !markers.iter().any(|marker| marker.name == name) {
         return Err(AudioError::InvalidEvent(format!("no marker named '{name}' to sync on")));
@@ -91,7 +91,7 @@ fn exit_cue(
     instance: &EventInstance,
     audio: &AudioState,
     beat: &BeatClock,
-) -> Result<Option<ScheduledTime>, AudioError> {
+) -> Result<Option<AudioScheduledTime>, AudioError> {
     let Some(clip_end) = clip_seconds(instance) else {
         return Ok(None);
     };

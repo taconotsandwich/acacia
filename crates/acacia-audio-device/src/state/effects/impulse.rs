@@ -7,7 +7,12 @@ use acacia_audio_mixer_control::control::impulse_response::{PendingImpulse, next
 use acacia_loader::Handle;
 
 impl AudioState {
-    pub(in crate::state) fn queue_voice_impulse(&mut self, voice: VoiceId, slot: usize, config: &AudioEffectConfig) {
+    pub(in crate::state) fn queue_voice_impulse(
+        &mut self,
+        voice: AudioVoiceId,
+        slot: usize,
+        config: &AudioEffectConfig,
+    ) {
         self.pending_voice_impulses.remove(&(voice.0, slot));
         if let AudioEffectConfig::ConvolutionReverb { ir, .. } = config {
             let state = if ir.is_empty() {
@@ -40,7 +45,7 @@ impl AudioState {
         while let Some(key @ (id, slot)) = next_pending(&self.pending_voice_impulses, after) {
             after = Some(key);
             let mut pending = self.pending_voice_impulses.remove(&key).expect("pending voice impulse");
-            let voice = VoiceId(id);
+            let voice = AudioVoiceId(id);
             let Some(handle) = self.effect_handle(voice, slot) else {
                 continue;
             };
@@ -118,7 +123,7 @@ impl AudioState {
             })
     }
 
-    fn set_voice_effect_load_error(&mut self, voice: VoiceId, slot: usize, error: &AudioError) {
+    fn set_voice_effect_load_error(&mut self, voice: AudioVoiceId, slot: usize, error: &AudioError) {
         if let Some(effect) = self
             .tracked_voices
             .get_mut(&voice)
@@ -128,7 +133,7 @@ impl AudioState {
         }
     }
 
-    fn set_voice_effect_load_state(&mut self, voice: VoiceId, slot: usize, state: EffectLoadState) {
+    fn set_voice_effect_load_state(&mut self, voice: AudioVoiceId, slot: usize, state: EffectLoadState) {
         if let Some(effect) = self
             .tracked_voices
             .get_mut(&voice)

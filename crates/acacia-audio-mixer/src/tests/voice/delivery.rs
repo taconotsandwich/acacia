@@ -5,7 +5,7 @@ use crate::mixer::state::delivery::MixerDeliveryInternal;
 use crate::*;
 use acacia_audio_clock::Fade;
 use acacia_audio_core::AudioRenderState;
-use acacia_audio_core::VoiceId;
+use acacia_audio_core::AudioVoiceId;
 use acacia_audio_voice::voice::monitor::VoiceMonitorInternal;
 use acacia_audio_voice::voice::{
     monitor::delivery::{DeliveryQueue, PlaybackBatch},
@@ -33,7 +33,7 @@ fn rendered_audio_does_not_publish_progress_markers_or_completion_before_consump
     .unwrap();
     mixer
         .apply_command(AudioCommand::PlayVoice {
-            voice_id: VoiceId(1),
+            voice_id: AudioVoiceId(1),
             source: VoiceSource::Buffer,
             clip_data: Arc::from([1.0; 8]),
             clip_sample_rate: 48_000,
@@ -86,7 +86,7 @@ fn a_transition_voice_built_before_its_route_delivers_each_marker_once() {
     // gives its monitor a route, so the voice takes the only marker writer.
     let voice = crate::mixer::state::ActiveVoice::from_prepared(
         AudioCommand::PlayVoice {
-            voice_id: VoiceId(1),
+            voice_id: AudioVoiceId(1),
             source: VoiceSource::Buffer,
             clip_data: Arc::from([1.0; 8]),
             clip_sample_rate: 48_000,

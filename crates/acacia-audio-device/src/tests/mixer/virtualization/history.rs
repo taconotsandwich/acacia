@@ -28,7 +28,7 @@ fn render_without_memory_operations(h: &mut Harness, output: &mut [f32]) {
     assert_eq!((operations.allocations, operations.deallocations), (0, 0));
 }
 
-fn delayed_voice(h: &mut Harness, frames: usize) -> VoiceId {
+fn delayed_voice(h: &mut Harness, frames: usize) -> AudioVoiceId {
     let voice = h
         .audio
         .play(

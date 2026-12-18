@@ -4,7 +4,7 @@ use acacia_audio_capture::RecordedStreamRoute;
 use acacia_audio_capture_api::AudioCheckpointStatus;
 use acacia_audio_capture_api::RecordedStreamEvent;
 use acacia_audio_voice::drift::AudioInputDriftOptions;
-use acacia_audio_voice::voice::time_stretch::TimeStretchOptions;
+use acacia_audio_voice::voice::time_stretch::AudioTimeStretchOptions;
 use acacia_audio_voice::voice::time_stretch::TimeStretchQuality;
 use acacia_audio_voice::{voice::stream::streaming_voice, voice::stream::streaming_voice_with_latency};
 
@@ -39,7 +39,7 @@ fn command_capture_checkpoint_preserves_stream_lookahead_flushes_underruns_and_e
             run.render(19);
             run.audio
                 .try_send(AudioCommand::SetVoicePlaybackRate {
-                    voice_id: VoiceId(41),
+                    voice_id: AudioVoiceId(41),
                     playback_rate: 1.319,
                 })
                 .unwrap();
@@ -97,7 +97,9 @@ fn command_capture_checkpoint_preserves_unprimed_scheduled_and_paused_streams() 
         run.audio.try_send(command).unwrap();
         run.render(37);
         run.audio
-            .try_send(AudioCommand::PauseVoice { voice_id: VoiceId(41) })
+            .try_send(AudioCommand::PauseVoice {
+                voice_id: AudioVoiceId(41),
+            })
             .unwrap();
         run.render(19);
         let capture = run.audio.capture_commands(Default::default()).unwrap();
@@ -106,7 +108,9 @@ fn command_capture_checkpoint_preserves_unprimed_scheduled_and_paused_streams() 
         producer.write_interleaved(&pcm(300, 2));
         producer.prime();
         run.audio
-            .try_send(AudioCommand::ResumeVoice { voice_id: VoiceId(41) })
+            .try_send(AudioCommand::ResumeVoice {
+                voice_id: AudioVoiceId(41),
+            })
             .unwrap();
         run.render(217);
         producer.finish();
@@ -125,7 +129,7 @@ fn command_capture_checkpoint_preserves_release_streams_before_key_off() {
     tail.finish();
     run.audio
         .try_send(AudioCommand::PlayStream {
-            voice_id: VoiceId(41),
+            voice_id: AudioVoiceId(41),
             stream,
             release: Some(release),
             start: VoiceStart {
@@ -140,7 +144,9 @@ fn command_capture_checkpoint_preserves_release_streams_before_key_off() {
     run.samples.clear();
     run.render(71);
     run.audio
-        .try_send(AudioCommand::KeyOffVoice { voice_id: VoiceId(41) })
+        .try_send(AudioCommand::KeyOffVoice {
+            voice_id: AudioVoiceId(41),
+        })
         .unwrap();
     run.render(1307);
     let log = finish(run, capture);
@@ -305,7 +311,7 @@ fn command_capture_checkpoint_preserves_stream_time_stretch_history_and_release_
         tail.finish();
         run.audio
             .try_send(AudioCommand::PlayStream {
-                voice_id: VoiceId(41),
+                voice_id: AudioVoiceId(41),
                 stream,
                 release: Some(release),
                 start: VoiceStart {
@@ -313,7 +319,7 @@ fn command_capture_checkpoint_preserves_stream_time_stretch_history_and_release_
                     loop_region: Some(100..2000),
                     time_stretch: Some(
                         acacia_audio_voice::voice::time_stretch::PreparedTimeStretch::new(
-                            TimeStretchOptions {
+                            AudioTimeStretchOptions {
                                 tempo: 0.713,
                                 transpose_semitones: 2.317,
                                 quality: TimeStretchQuality::LowLatency,
@@ -331,7 +337,9 @@ fn command_capture_checkpoint_preserves_stream_time_stretch_history_and_release_
         run.render(1777);
         if release_at_boundary {
             run.audio
-                .try_send(AudioCommand::KeyOffVoice { voice_id: VoiceId(41) })
+                .try_send(AudioCommand::KeyOffVoice {
+                    voice_id: AudioVoiceId(41),
+                })
                 .unwrap();
             run.render(2017);
         }
@@ -340,7 +348,9 @@ fn command_capture_checkpoint_preserves_stream_time_stretch_history_and_release_
         run.render(217);
         if !release_at_boundary {
             run.audio
-                .try_send(AudioCommand::KeyOffVoice { voice_id: VoiceId(41) })
+                .try_send(AudioCommand::KeyOffVoice {
+                    voice_id: AudioVoiceId(41),
+                })
                 .unwrap();
         }
         run.render(3731);

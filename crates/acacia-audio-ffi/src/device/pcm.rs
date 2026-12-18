@@ -66,7 +66,10 @@ pub extern "C" fn acacia_audio_mixer_subscribe_pcm(bus: u32, capacity_frames: u3
 pub extern "C" fn acacia_audio_voice_subscribe_pcm(voice: u32, capacity_frames: u32, out: Out<'_, u64>) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         subscribe_to::<acacia_audio_device::AudioState>(out, |state| {
-            state.subscribe_pcm(acacia_audio_core::VoiceId(voice), AudioPcmOptions { capacity_frames })
+            state.subscribe_pcm(
+                acacia_audio_core::AudioVoiceId(voice),
+                AudioPcmOptions { capacity_frames },
+            )
         })
     })
 }

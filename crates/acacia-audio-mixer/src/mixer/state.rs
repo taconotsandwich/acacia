@@ -21,7 +21,7 @@ use crate::mixer::voice_table::{ScheduledTable, VoiceTable};
 
 use acacia_audio_capture_api::FadeState;
 
-use acacia_audio_core::{BusId, VoiceId};
+use acacia_audio_core::{AudioVoiceId, BusId};
 use acacia_audio_voice::voice::source::AudioPlaybackState;
 use acacia_audio_voice::voice::stream::StreamingVoiceSource;
 mod checkpoint;
@@ -75,7 +75,7 @@ pub struct ActiveVoice {
     pub listeners: acacia_audio_spatial::ListenerSelection,
     pub monitor: Option<acacia_audio_voice::voice::monitor::VoiceMonitor>,
     pub(crate) marker_writer: Option<acacia_audio_voice::voice::monitor::MarkerWriter>,
-    pub id: VoiceId,
+    pub id: AudioVoiceId,
     pub sample_source: VoiceSampleSource,
     pub release_source: Option<StreamingVoiceSource>,
     pub clip_sample_rate: u32,
@@ -97,7 +97,7 @@ pub struct ActiveVoice {
     #[cfg(not(feature = "test-support"))]
     /// Lost its physical slot under a behaviour that resumes on return.
     pub virtual_away: bool,
-    pub evicted_voice: Option<VoiceId>,
+    pub evicted_voice: Option<AudioVoiceId>,
     pub volume: f32,
     pub volume_fade: FadeState,
     pub ducking_fade: FadeState,
@@ -115,7 +115,7 @@ pub struct ActiveVoice {
     pub seek_ramp: FadeState,
     pub transition_out: bool,
     pub pending_seek: Option<playhead::PendingSeek>,
-    pub start_at: Option<acacia_audio_clock::ScheduledTime>,
+    pub start_at: Option<acacia_audio_clock::AudioScheduledTime>,
     pub pending_stop: Option<stop::PendingStop>,
     pub spatial: Option<PreparedSpatialParams>,
 }

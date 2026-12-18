@@ -23,9 +23,9 @@ pub enum AudioPlacement {
 #[derive(Debug, Clone, PartialEq)]
 pub struct AudioPlayOptions {
     pub ambisonic: Option<acacia_audio_spatial::AmbisonicOptions>,
-    pub mix_matrix: Option<acacia_audio_core::ChannelMixMatrix>,
+    pub mix_matrix: Option<acacia_audio_core::AudioChannelMixMatrix>,
     pub concurrency: acacia_audio_core::ConcurrencyOptions,
-    pub time_stretch: acacia_audio_voice::voice::time_stretch::TimeStretchOptions,
+    pub time_stretch: acacia_audio_voice::voice::time_stretch::AudioTimeStretchOptions,
     pub preset: Option<acacia_audio_voice::voice::preset::AudioPreset>,
     pub spatializer: Option<String>,
     pub listeners: acacia_audio_spatial::ListenerSelection,
@@ -47,7 +47,7 @@ pub struct AudioPlayOptions {
     pub cone: Option<acacia_audio_spatial::AudioCone>,
     pub occlusion: acacia_audio_spatial::AudioOcclusion,
     pub placement: Option<AudioPlacement>,
-    pub start_at: Option<acacia_audio_clock::ScheduledTime>,
+    pub start_at: Option<acacia_audio_clock::AudioScheduledTime>,
     pub quantize: Option<acacia_audio_clock::Quantization>,
 }
 

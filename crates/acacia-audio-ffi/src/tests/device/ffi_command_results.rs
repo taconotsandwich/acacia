@@ -52,7 +52,7 @@ impl Run {
         }
     }
 
-    fn play(&mut self) -> acacia_audio_core::VoiceId {
+    fn play(&mut self) -> acacia_audio_core::AudioVoiceId {
         let samples = (0..128)
             .map(|i| 0.5 * (std::f32::consts::TAU * 1500.0 * i as f32 / 48000.0).sin())
             .collect::<Vec<_>>();

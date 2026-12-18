@@ -1,4 +1,4 @@
-use acacia_audio_core::{AudioError, ChannelMixMatrix};
+use acacia_audio_core::{AudioChannelMixMatrix, AudioError};
 use acacia_audio_spatial::AudioOcclusion;
 use acacia_audio_spatial::MAX_LISTENERS;
 use acacia_audio_spatial::spatial::occlusion::OcclusionFilter;
@@ -7,7 +7,7 @@ use acacia_audio_spatial::spatial::occlusion::OcclusionFilter;
 /// summed. All storage is prepared on the control thread.
 #[derive(Debug)]
 pub(super) struct SoundfieldPaths {
-    pub identity: ChannelMixMatrix,
+    pub identity: AudioChannelMixMatrix,
     pub enabled: bool,
     selected: u8,
     params: [Option<AudioOcclusion>; MAX_LISTENERS],
@@ -18,7 +18,7 @@ pub(super) struct SoundfieldPaths {
 impl SoundfieldPaths {
     pub fn new() -> Result<Self, AudioError> {
         Ok(Self {
-            identity: ChannelMixMatrix::new(
+            identity: AudioChannelMixMatrix::new(
                 4,
                 4,
                 vec![

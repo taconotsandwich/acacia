@@ -155,7 +155,7 @@ fn warm_callback_capacity_is_exact_for_fixed_and_capped_for_default() {
 }
 
 fn buffered_play_command(
-    voice_id: acacia_audio_core::VoiceId,
+    voice_id: acacia_audio_core::AudioVoiceId,
     samples: std::sync::Arc<[f32]>,
     start_at: Option<u64>,
 ) -> acacia_audio_mixer::command::AudioCommand {
@@ -185,13 +185,17 @@ fn retiring_a_runtime_generation_clears_active_and_scheduled_voices() {
     command_tx
         .try_send(RuntimeAudioCommand {
             generation,
-            command: buffered_play_command(acacia_audio_core::VoiceId(1), std::sync::Arc::from([0.25]), None),
+            command: buffered_play_command(acacia_audio_core::AudioVoiceId(1), std::sync::Arc::from([0.25]), None),
         })
         .unwrap();
     command_tx
         .try_send(RuntimeAudioCommand {
             generation,
-            command: buffered_play_command(acacia_audio_core::VoiceId(2), std::sync::Arc::from([0.5]), Some(10_000)),
+            command: buffered_play_command(
+                acacia_audio_core::AudioVoiceId(2),
+                std::sync::Arc::from([0.5]),
+                Some(10_000),
+            ),
         })
         .unwrap();
     let mut active_generation = 0;
@@ -264,20 +268,20 @@ fn stale_commands_are_reclaimed_while_new_generation_commands_apply() {
     command_tx
         .try_send(RuntimeAudioCommand {
             generation: old_generation,
-            command: buffered_play_command(acacia_audio_core::VoiceId(1), stale_samples, None),
+            command: buffered_play_command(acacia_audio_core::AudioVoiceId(1), stale_samples, None),
         })
         .unwrap();
     command_tx
         .try_send(RuntimeAudioCommand {
             generation: new_generation,
-            command: buffered_play_command(acacia_audio_core::VoiceId(2), std::sync::Arc::from([0.5]), None),
+            command: buffered_play_command(acacia_audio_core::AudioVoiceId(2), std::sync::Arc::from([0.5]), None),
         })
         .unwrap();
     command_tx
         .try_send(RuntimeAudioCommand {
             generation: old_generation,
             command: acacia_audio_mixer::command::AudioCommand::StopVoice {
-                voice_id: acacia_audio_core::VoiceId(2),
+                voice_id: acacia_audio_core::AudioVoiceId(2),
                 fade: acacia_audio_clock::Fade::NONE,
             },
         })
@@ -293,8 +297,8 @@ fn stale_commands_are_reclaimed_while_new_generation_commands_apply() {
         &mut pending_command,
     );
 
-    assert!(!mixer.active_voices.contains_key(&acacia_audio_core::VoiceId(1)));
-    assert!(mixer.active_voices.contains_key(&acacia_audio_core::VoiceId(2)));
+    assert!(!mixer.active_voices.contains_key(&acacia_audio_core::AudioVoiceId(1)));
+    assert!(mixer.active_voices.contains_key(&acacia_audio_core::AudioVoiceId(2)));
     assert!(stale_samples_weak.upgrade().is_some());
     mixer.drain_reclaims();
     assert!(stale_samples_weak.upgrade().is_none());
@@ -330,7 +334,7 @@ fn a_new_play_session_gets_capacity_and_retires_its_old_queue_off_callback() {
         .try_send(RuntimeAudioCommand {
             generation: active,
             command: acacia_audio_mixer::command::AudioCommand::PlayVoice {
-                voice_id: acacia_audio_core::VoiceId(1),
+                voice_id: acacia_audio_core::AudioVoiceId(1),
                 source: acacia_audio_voice::voice::source::VoiceSource::Buffer,
                 clip_data: samples,
                 clip_sample_rate: 48_000,
@@ -404,7 +408,7 @@ fn a_stalled_reclaim_worker_backpressures_commands_without_callback_frees() {
         sender
             .try_send(RuntimeAudioCommand {
                 generation,
-                command: buffered_play_command(acacia_audio_core::VoiceId(1), std::sync::Arc::from([0.5]), None),
+                command: buffered_play_command(acacia_audio_core::AudioVoiceId(1), std::sync::Arc::from([0.5]), None),
             })
             .unwrap();
     }

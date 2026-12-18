@@ -36,13 +36,13 @@ fn spatial_params_default_attenuation_model() {
 #[test]
 fn audio_command_stop_voice_fields() {
     let cmd = AudioCommand::StopVoice {
-        voice_id: VoiceId(1),
+        voice_id: AudioVoiceId(1),
         fade: Fade::linear(0.2),
     };
     let AudioCommand::StopVoice { voice_id, fade } = cmd else {
         panic!("unexpected variant");
     };
-    assert_eq!(voice_id, VoiceId(1));
+    assert_eq!(voice_id, AudioVoiceId(1));
     assert_eq!(fade, Fade::linear(0.2));
 }
 
@@ -113,16 +113,30 @@ fn audio_command_set_listener_state_fields() {
 
 #[test]
 fn audio_command_pause_resume_voice_fields() {
-    let pause = AudioCommand::PauseVoice { voice_id: VoiceId(5) };
-    let resume = AudioCommand::ResumeVoice { voice_id: VoiceId(5) };
-    assert!(matches!(pause, AudioCommand::PauseVoice { voice_id: VoiceId(5) }));
-    assert!(matches!(resume, AudioCommand::ResumeVoice { voice_id: VoiceId(5) }));
+    let pause = AudioCommand::PauseVoice {
+        voice_id: AudioVoiceId(5),
+    };
+    let resume = AudioCommand::ResumeVoice {
+        voice_id: AudioVoiceId(5),
+    };
+    assert!(matches!(
+        pause,
+        AudioCommand::PauseVoice {
+            voice_id: AudioVoiceId(5)
+        }
+    ));
+    assert!(matches!(
+        resume,
+        AudioCommand::ResumeVoice {
+            voice_id: AudioVoiceId(5)
+        }
+    ));
 }
 
 #[test]
 fn audio_command_set_voice_playback_rate_fields() {
     let cmd = AudioCommand::SetVoicePlaybackRate {
-        voice_id: VoiceId(3),
+        voice_id: AudioVoiceId(3),
         playback_rate: 1.5,
     };
     if let AudioCommand::SetVoicePlaybackRate {
@@ -130,7 +144,7 @@ fn audio_command_set_voice_playback_rate_fields() {
         playback_rate,
     } = cmd
     {
-        assert_eq!(voice_id, VoiceId(3));
+        assert_eq!(voice_id, AudioVoiceId(3));
         assert!((playback_rate - 1.5).abs() < f32::EPSILON);
     } else {
         panic!("unexpected variant");

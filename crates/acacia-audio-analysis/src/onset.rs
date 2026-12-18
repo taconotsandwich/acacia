@@ -24,7 +24,7 @@ use std::sync::Arc;
 use std::sync::atomic::Ordering;
 
 use crate::AudioAnalyzer;
-use crate::{SpectrumAnalyzer, SpectrumOptions, SpectrumWindow};
+use crate::{AudioSpectrumOptions, AudioSpectrumWindow, SpectrumAnalyzer};
 use acacia_audio_core::AudioError;
 
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -91,7 +91,7 @@ pub struct OnsetAnalyzer {
 }
 
 impl OnsetOptions {
-    pub fn validate(&self, sample_rate: u32) -> Result<(SpectrumOptions, usize), AudioError> {
+    pub fn validate(&self, sample_rate: u32) -> Result<(AudioSpectrumOptions, usize), AudioError> {
         let options = self;
         let invalid = || AudioError::InvalidParameter {
             name: "onset",
@@ -111,10 +111,10 @@ impl OnsetOptions {
         {
             return Err(invalid());
         }
-        let spectrum_options = SpectrumOptions {
+        let spectrum_options = AudioSpectrumOptions {
             window_size: options.window_size,
             hop_size: options.hop_size,
-            window: SpectrumWindow::Hann,
+            window: AudioSpectrumWindow::Hann,
             ..Default::default()
         };
         spectrum_options.validate(sample_rate)?;

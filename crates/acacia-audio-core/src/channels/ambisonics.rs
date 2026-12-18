@@ -1,6 +1,6 @@
 use super::SpeakerInternal;
 use super::SpeakerLayoutInternal;
-use crate::{AudioError, AudioSpeakerLayout, ChannelMixMatrix, Speaker};
+use crate::{AudioChannelMixMatrix, AudioError, AudioSpeakerLayout, Speaker};
 use glam::{Quat, Vec3};
 use serde::{Deserialize, Serialize};
 
@@ -28,7 +28,7 @@ impl AmbisonicFormat {
 
     /// Encode mono PCM at a finite, nonzero direction. Magnitude does not
     /// change gain; distance attenuation remains the caller's responsibility.
-    pub fn encoding_matrix(self, direction: Vec3) -> Result<ChannelMixMatrix, AudioError> {
+    pub fn encoding_matrix(self, direction: Vec3) -> Result<AudioChannelMixMatrix, AudioError> {
         if !direction.is_finite() {
             return Err(invalid("encoding direction must be finite and nonzero"));
         }
@@ -37,17 +37,17 @@ impl AmbisonicFormat {
             .try_normalize()
             .ok_or_else(|| invalid("encoding direction must be finite and nonzero"))?
             .as_vec3();
-        ChannelMixMatrix::new(1, 4, self.encode_frame(1.0, direction).to_vec())
+        AudioChannelMixMatrix::new(1, 4, self.encode_frame(1.0, direction).to_vec())
     }
 
     /// Convert channel order and normalization without changing orientation.
-    pub fn conversion_matrix(self, destination: Self) -> ChannelMixMatrix {
+    pub fn conversion_matrix(self, destination: Self) -> AudioChannelMixMatrix {
         self.transform_matrix(destination, Quat::IDENTITY)
     }
 
     /// Actively rotate the soundfield in Ambisonics axes. A finite, nonzero
     /// quaternion is normalized before constructing the matrix.
-    pub fn rotation_matrix(self, rotation: Quat) -> Result<ChannelMixMatrix, AudioError> {
+    pub fn rotation_matrix(self, rotation: Quat) -> Result<AudioChannelMixMatrix, AudioError> {
         let rotation = normalize_rotation(rotation)?;
         Ok(self.transform_matrix(self, rotation))
     }
@@ -55,7 +55,7 @@ impl AmbisonicFormat {
     /// Decode to named speakers. Mono uses W; stereo uses the RFC 8486
     /// W/Y downmix. Other layouts use first-order in-phase cardioid sampling,
     /// divided by their full-range speaker count. LFE remains silent.
-    pub fn decoding_matrix(self, layout: &AudioSpeakerLayout) -> Result<ChannelMixMatrix, AudioError> {
+    pub fn decoding_matrix(self, layout: &AudioSpeakerLayout) -> Result<AudioChannelMixMatrix, AudioError> {
         let speakers = layout
             .speakers()
             .ok_or_else(|| invalid("ambisonic decoding requires named speaker positions"))?;
@@ -89,10 +89,10 @@ impl AmbisonicFormat {
                 gains[row * 4 + column] = omni * w + direction.dot(vector);
             }
         }
-        ChannelMixMatrix::new(4, speakers.len() as u16, gains)
+        AudioChannelMixMatrix::new(4, speakers.len() as u16, gains)
     }
 
-    fn transform_matrix(self, destination: Self, rotation: Quat) -> ChannelMixMatrix {
+    fn transform_matrix(self, destination: Self, rotation: Quat) -> AudioChannelMixMatrix {
         let mut gains = vec![0.0; 16];
         gains[0] = match (self, destination) {
             (Self::Ambix, Self::Fuma) => std::f32::consts::FRAC_1_SQRT_2,
@@ -107,7 +107,7 @@ impl AmbisonicFormat {
                 gains[row * 4 + column] = gain;
             }
         }
-        ChannelMixMatrix::new(4, 4, gains).expect("finite first-order transform")
+        AudioChannelMixMatrix::new(4, 4, gains).expect("finite first-order transform")
     }
 
     fn encode_frame(self, w: f32, direction: Vec3) -> [f32; 4] {

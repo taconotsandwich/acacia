@@ -17,21 +17,21 @@ mod transport;
 pub use self::lifecycle::{HttpServer, HttpStartAdmission, install_start_admission};
 
 #[derive(Clone, Debug)]
-pub struct HttpRequest {
+pub struct ServerHttpRequest {
     pub generation: u64,
     pub request_id: u64,
     pub route_id: RouteId,
     pub execution: ExecutionKind,
     pub method: Method,
     pub target: String,
-    pub remote_addr: SocketAddr,
+    pub remote_address: SocketAddr,
     pub headers: HeaderMap,
     pub params: Vec<RouteParam>,
     pub body: Bytes,
     deadline: Instant,
 }
 
-impl HttpRequest {
+impl ServerHttpRequest {
     pub fn path(&self) -> &str {
         self.target.split_once('?').map_or(&self.target, |(path, _)| path)
     }

@@ -15,7 +15,7 @@ use std::time::Instant;
 use acacia_app::App;
 use acacia_audio::{
     AudioClip, AudioClipLoadType, AudioInspection, AudioMixer, AudioMixerSettings, AudioOutputMode, AudioPlayOptions,
-    AudioPlaybackState, AudioState, TimeStretchOptions, VoiceId,
+    AudioPlaybackState, AudioState, AudioTimeStretchOptions, AudioVoiceId,
 };
 
 /// The most frames to scan for the length of a stream that does not say.
@@ -37,7 +37,7 @@ pub enum Audition {
     /// Loop these seconds of the clip, or stop looping.
     Loop(Option<Range<f32>>),
     Rate(f32),
-    Stretch(TimeStretchOptions),
+    Stretch(AudioTimeStretchOptions),
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -89,7 +89,7 @@ pub struct AuditionSettings {
     pub start: f32,
     pub looped: Option<Range<f32>>,
     pub rate: f32,
-    pub stretch: TimeStretchOptions,
+    pub stretch: AudioTimeStretchOptions,
 }
 
 impl Default for AuditionSettings {
@@ -98,7 +98,7 @@ impl Default for AuditionSettings {
             start: 0.0,
             looped: None,
             rate: 1.0,
-            stretch: TimeStretchOptions::default(),
+            stretch: AudioTimeStretchOptions::default(),
         }
     }
 }
@@ -222,7 +222,7 @@ pub(super) struct Held {
 pub(super) struct Engine {
     pub(super) request: u64,
     app: App,
-    voice: VoiceId,
+    voice: AudioVoiceId,
     manual: bool,
     rendered_at: Instant,
 }
@@ -368,13 +368,13 @@ impl Engine {
         self.state(|state, voice| state.set_playback_rate(voice, rate))
     }
 
-    fn set_stretch(&mut self, options: TimeStretchOptions) -> Result<(), String> {
+    fn set_stretch(&mut self, options: AudioTimeStretchOptions) -> Result<(), String> {
         self.state(|state, voice| state.set_time_stretch(voice, options))
     }
 
     fn state(
         &mut self,
-        change: impl FnOnce(&mut AudioState, VoiceId) -> Result<(), acacia_audio::AudioError>,
+        change: impl FnOnce(&mut AudioState, AudioVoiceId) -> Result<(), acacia_audio::AudioError>,
     ) -> Result<(), String> {
         let voice = self.voice;
         let state = self.app.world.resource_mut::<AudioState>();

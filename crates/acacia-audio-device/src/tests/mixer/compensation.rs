@@ -5,7 +5,7 @@ use acacia_audio_clock::FadeShape;
 use acacia_audio_core::AudioRenderState;
 #[cfg(feature = "dimension-3d")]
 use acacia_audio_core::channels::Speaker;
-use acacia_audio_core::{AudioError, BusId, VoiceId, channels::AudioSpeakerLayout, clip::AudioClip};
+use acacia_audio_core::{AudioError, AudioVoiceId, BusId, channels::AudioSpeakerLayout, clip::AudioClip};
 
 use acacia_audio_clock::{AutomationPoint, ClockAutomationTarget};
 use acacia_audio_core::RenderLimits;
@@ -136,7 +136,7 @@ impl Harness {
         }
     }
 
-    fn play(&mut self, samples: &[f32], bus: u32, looping: bool) -> VoiceId {
+    fn play(&mut self, samples: &[f32], bus: u32, looping: bool) -> AudioVoiceId {
         let clip = AudioClip::buffered(
             std::sync::Arc::from(samples),
             1_000,

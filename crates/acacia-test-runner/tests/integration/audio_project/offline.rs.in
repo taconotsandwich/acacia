@@ -1,7 +1,7 @@
 use super::evidence::{cleanup, describe, failure};
 use acacia_audio::{
     AudioCaptureFormat, AudioCaptureOptions, AudioClip, AudioMixer, AudioState, BusId,
-    ChannelMixMatrix, AudioPlayOptions, VoiceId,
+    AudioChannelMixMatrix, AudioPlayOptions, AudioVoiceId,
 };
 use acacia::script::ScriptCtx;
 use acacia_test::native::{Expect, ScriptTest, TestContext, TestStep};
@@ -10,7 +10,7 @@ use serde_json::json;
 
 const BLOCKS: [usize; 6] = [1, 513, 17, 4096, 8191, 37];
 
-pub(super) fn play(cx: &mut ScriptCtx<'_>) -> Result<VoiceId, TestFailure> {
+pub(super) fn play(cx: &mut ScriptCtx<'_>) -> Result<AudioVoiceId, TestFailure> {
     let clip = AudioClip::buffered([0.125, -0.25].repeat(48000).into(), 48000, 2, 48000, 1.0);
     cx.resource_mut::<AudioState>()
         .ok_or_else(|| failure("missing AudioState"))?
@@ -19,7 +19,7 @@ pub(super) fn play(cx: &mut ScriptCtx<'_>) -> Result<VoiceId, TestFailure> {
             &AudioPlayOptions {
                 looping: true,
                 mix_matrix: Some(
-                    ChannelMixMatrix::new(2, 2, vec![1.0, 0.0, 0.0, 1.0]).map_err(failure)?,
+                    AudioChannelMixMatrix::new(2, 2, vec![1.0, 0.0, 0.0, 1.0]).map_err(failure)?,
                 ),
                 ..Default::default()
             },
@@ -38,7 +38,7 @@ pub(super) fn signal(samples: &[f32]) -> Result<(), TestFailure> {
 #[acacia_test(fixture = "assets/worlds/audio.acacia", tags = ["audio", "native", "offline"], max_frames = 30)]
 #[derive(Default)]
 struct OfflineSignal {
-    voice: Option<VoiceId>,
+    voice: Option<AudioVoiceId>,
 }
 
 impl ScriptTest for OfflineSignal {
@@ -111,7 +111,7 @@ impl ScriptTest for OfflineSignal {
 #[acacia_test(fixture = "assets/worlds/audio.acacia", tags = ["audio", "native", "offline"], max_frames = 30)]
 #[derive(Default)]
 struct OfflineRecording {
-    voice: Option<VoiceId>,
+    voice: Option<AudioVoiceId>,
     directory: Option<tempfile::TempDir>,
 }
 

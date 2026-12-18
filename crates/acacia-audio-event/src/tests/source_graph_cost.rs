@@ -1,5 +1,5 @@
+use acacia_audio_core::channels::AudioChannelMixMatrix;
 use acacia_audio_core::channels::AudioSpeakerLayout;
-use acacia_audio_core::channels::ChannelMixMatrix;
 use acacia_audio_core::clip::AudioClip;
 use acacia_audio_device::AudioState;
 use acacia_audio_device::source_graph::AudioSourceGraphDefinition;
@@ -154,14 +154,14 @@ impl Workload {
 }
 
 pub(super) struct IdentityMatrix {
-    matrix: ChannelMixMatrix,
+    matrix: AudioChannelMixMatrix,
     input: Vec<f32>,
     output: Vec<f32>,
 }
 
 pub(super) fn identity_matrix() -> IdentityMatrix {
     let layout = AudioSpeakerLayout::discrete(64).unwrap();
-    let matrix = ChannelMixMatrix::for_layouts(&layout, &layout);
+    let matrix = AudioChannelMixMatrix::for_layouts(&layout, &layout);
     let input = vec![0.01; FRAMES * 64];
     let output = vec![0.0; input.len()];
     IdentityMatrix { matrix, input, output }

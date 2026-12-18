@@ -64,7 +64,7 @@ impl OutputCursor {
 /// starts. A retired device keeps its own scratch until its owner drops it.
 pub struct FormatAdapter {
     source: AudioPcmFormat,
-    mix_matrix: Option<acacia_audio_core::ChannelMixMatrix>,
+    mix_matrix: Option<acacia_audio_core::AudioChannelMixMatrix>,
     pub(super) destination: AudioPcmFormat,
     source_pcm: Vec<f32>,
     bank_pcm: Vec<f32>,
@@ -142,7 +142,7 @@ impl FormatAdapter {
         let destination_layout = destination_layout
             .or(generated_layout.as_ref())
             .expect("destination layout is prepared");
-        let matrix = acacia_audio_core::ChannelMixMatrix::for_layouts(layout, destination_layout);
+        let matrix = acacia_audio_core::AudioChannelMixMatrix::for_layouts(layout, destination_layout);
         let identity = source.channels == destination.channels
             && matrix
                 .gains()

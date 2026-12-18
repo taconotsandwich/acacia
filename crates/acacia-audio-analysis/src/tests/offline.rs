@@ -95,7 +95,7 @@ fn all_taps_flush_partial_hops_at_the_same_source_clock() {
         1,
     );
     let options = AudioClipAnalysisOptions {
-        spectrum: Some(crate::SpectrumOptions {
+        spectrum: Some(crate::AudioSpectrumOptions {
             window_size: 256,
             hop_size: 256,
             ..Default::default()
@@ -111,7 +111,7 @@ fn all_taps_flush_partial_hops_at_the_same_source_clock() {
     };
     let mut analysis = AudioClipAnalysis::new(&source, &options, &acacia_audio_core::AudioMemory::default()).unwrap();
     analysis.step(65536).unwrap();
-    let mut spectrum = crate::SpectrumSnapshot::default();
+    let mut spectrum = crate::AudioSpectrumSnapshot::default();
     let mut constant_q = crate::ConstantQSnapshot::default();
     assert!(analysis.read_spectrum(&mut spectrum));
     assert!(analysis.read_constant_q(&mut constant_q));

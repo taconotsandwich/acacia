@@ -1,6 +1,6 @@
 use acacia_audio_clock::Fade;
 use acacia_audio_core::RenderLimits;
-use acacia_audio_core::{BusId, VoiceId};
+use acacia_audio_core::{AudioVoiceId, BusId};
 use acacia_audio_mixer::command::{AudioCommand, VoiceStart};
 use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::mixer::state::scratch::RenderScratch;

@@ -25,7 +25,7 @@ fn replay_spatial_commands_admit_curves_and_release_their_last_owner() {
             if update {
                 RecordedAudioCommand::UpdateVoice {
                     source_rotation: None,
-                    voice_id: VoiceId(7),
+                    voice_id: AudioVoiceId(7),
                     listeners: Default::default(),
                     volume: 1.0,
                     playback_rate: 1.0,
@@ -34,7 +34,7 @@ fn replay_spatial_commands_admit_curves_and_release_their_last_owner() {
                 }
             } else {
                 RecordedAudioCommand::SetVoiceSpatial {
-                    voice_id: VoiceId(7),
+                    voice_id: AudioVoiceId(7),
                     spatial: spatial(),
                 }
             }

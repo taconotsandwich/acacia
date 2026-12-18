@@ -93,7 +93,7 @@ fn invalid_analyzer_recipes_still_fail_without_preparing_resources() {
         },
         #[cfg(feature = "analysis")]
         RecordedAnalyzerDefinition::Spectrum {
-            options: acacia_audio_analysis::SpectrumOptions {
+            options: acacia_audio_analysis::AudioSpectrumOptions {
                 window_size: 129,
                 ..Default::default()
             },

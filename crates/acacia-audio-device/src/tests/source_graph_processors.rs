@@ -1,6 +1,6 @@
 use acacia_audio_core::clip::AudioClip;
 #[cfg(feature = "convolution")]
-use acacia_audio_core::{AudioCodec, AudioSpeakerLayout, ChannelMixMatrix, Speaker};
+use acacia_audio_core::{AudioChannelMixMatrix, AudioCodec, AudioSpeakerLayout, Speaker};
 
 use crate::AudioPlayable;
 use crate::source_graph::AudioSourceGraphDefinition;
@@ -184,7 +184,7 @@ fn graph_convolution_reorders_named_impulses_and_preserves_tails() {
             .play(
                 &graph,
                 &AudioPlayOptions {
-                    mix_matrix: Some(ChannelMixMatrix::for_layouts(&output_layout, &output_layout)),
+                    mix_matrix: Some(AudioChannelMixMatrix::for_layouts(&output_layout, &output_layout)),
                     ..Default::default()
                 },
             )

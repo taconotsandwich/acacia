@@ -3,15 +3,15 @@ use crate::command_capture::AudioCommandReplay;
 use crate::command_capture::RecordedAudioCommand;
 use acacia_audio_capture_api::AudioCommandCaptureOptions;
 use acacia_audio_core::clip::AudioClip;
+use acacia_audio_voice::voice::time_stretch::AudioTimeStretchOptions;
 use acacia_audio_voice::voice::time_stretch::PreparedTimeStretch;
-use acacia_audio_voice::voice::time_stretch::TimeStretchOptions;
 use acacia_audio_voice::voice::time_stretch::TimeStretchQuality;
 use acacia_audio_voice::voice::time_stretch::processor::PreparedTimeStretchInternal;
 use acacia_audio_voice::voice::time_stretch::{mapping::SourceFrame, processor::InputFrame};
 
 fn prepared(samples: &[f32]) -> Box<PreparedTimeStretch> {
     let mut processor = PreparedTimeStretch::new(
-        TimeStretchOptions {
+        AudioTimeStretchOptions {
             tempo: 0.7,
             transpose_semitones: 3.7,
             quality: TimeStretchQuality::LowLatency,
@@ -45,7 +45,7 @@ fn command_capture_restores_prepared_time_stretch_pcm_and_source_mapping() {
     let capture = run.audio.capture_commands(Default::default()).unwrap();
     run.audio
         .try_send(AudioCommand::PlayVoice {
-            voice_id: VoiceId(17),
+            voice_id: AudioVoiceId(17),
             source: acacia_audio_voice::voice::source::VoiceSource::Buffer,
             clip_data: samples.into(),
             clip_sample_rate: 48000,
@@ -133,7 +133,7 @@ fn time_stretch_admission_failure_preserves_live_playback_and_control_state() {
     let memory = run.audio.memory();
     let retained = memory.usage(None).reserved_bytes;
     memory.set_limit(None, retained).unwrap();
-    let options = TimeStretchOptions {
+    let options = AudioTimeStretchOptions {
         tempo: 0.7,
         ..Default::default()
     };
@@ -145,7 +145,10 @@ fn time_stretch_admission_failure_preserves_live_playback_and_control_state() {
     });
     assert_eq!((operations.allocations, operations.deallocations), (0, 0));
     assert_eq!(memory.usage(None).reserved_bytes, retained);
-    assert_eq!(run.audio.time_stretch(voice).unwrap(), TimeStretchOptions::default());
+    assert_eq!(
+        run.audio.time_stretch(voice).unwrap(),
+        AudioTimeStretchOptions::default()
+    );
     assert_eq!(run.audio.time_stretch_lookahead_frames(voice).unwrap(), 0);
     run.render(37);
     let active = run.mixer.active_voices.get(&voice).unwrap();

@@ -4,7 +4,7 @@ use crate::state::source_tracking::AudioSourceTrackingBoundary2Internal as _;
 use crate::state::{AudioSourceDomain, AudioSourceKey};
 #[cfg(feature = "dimension-3d")]
 use acacia_audio_bank::AudioBanksInternal as _;
-use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory, VoiceId};
+use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory, AudioVoiceId};
 #[cfg(feature = "dimension-3d")]
 use acacia_audio_voice::voice::pool::VoicePoolInternal;
 
@@ -29,8 +29,8 @@ fn source_lists_admit_growth_atomically_and_release_empty_storage() {
     memory.set_limit(None, u64::MAX).unwrap();
     let prepared = sources.prepare([key(1), key(1)].into_iter(), &memory).unwrap();
     sources.commit(prepared);
-    sources.push(&key(1), VoiceId(1));
-    sources.push(&key(1), VoiceId(2));
+    sources.push(&key(1), AudioVoiceId(1));
+    sources.push(&key(1), AudioVoiceId(2));
     let used = memory.usage(Some(AudioMemoryCategory::Dsp)).reserved_bytes;
     assert!(used > 0);
     memory.set_limit(None, used).unwrap();
@@ -39,7 +39,7 @@ fn source_lists_admit_growth_atomically_and_release_empty_storage() {
             sources.prepare(keys.into_iter(), &memory),
             Err(AudioError::MemoryBudget { .. })
         ));
-        assert_eq!(sources.get(&key(1)), Some(&[VoiceId(1), VoiceId(2)][..]));
+        assert_eq!(sources.get(&key(1)), Some(&[AudioVoiceId(1), AudioVoiceId(2)][..]));
         assert_eq!(sources.len(), 1);
         assert_eq!(memory.usage(None).reserved_bytes, used);
     }
@@ -50,12 +50,15 @@ fn source_lists_admit_growth_atomically_and_release_empty_storage() {
     assert_eq!(memory.usage(None).reserved_bytes, used);
     let prepared = sources.prepare([key(1), key(2), key(2)].into_iter(), &memory).unwrap();
     sources.commit(prepared);
-    sources.push(&key(1), VoiceId(3));
-    sources.push(&key(2), VoiceId(4));
-    sources.push(&key(2), VoiceId(5));
-    assert_eq!(sources.get(&key(1)), Some(&[VoiceId(1), VoiceId(2), VoiceId(3)][..]));
+    sources.push(&key(1), AudioVoiceId(3));
+    sources.push(&key(2), AudioVoiceId(4));
+    sources.push(&key(2), AudioVoiceId(5));
+    assert_eq!(
+        sources.get(&key(1)),
+        Some(&[AudioVoiceId(1), AudioVoiceId(2), AudioVoiceId(3)][..])
+    );
     sources.remove(&key(1));
-    assert_eq!(sources.get(&key(2)), Some(&[VoiceId(4), VoiceId(5)][..]));
+    assert_eq!(sources.get(&key(2)), Some(&[AudioVoiceId(4), AudioVoiceId(5)][..]));
     sources.remove(&key(2));
     assert!(sources.is_empty());
     assert_eq!(memory.usage(None).reserved_bytes, 0);
@@ -154,7 +157,7 @@ fn source_admission_covers_single_grouped_and_transition_starts() {
                 )
             })
             .collect();
-        let start = |state: &mut AudioState| -> Result<Vec<VoiceId>, AudioError> {
+        let start = |state: &mut AudioState| -> Result<Vec<AudioVoiceId>, AudioError> {
             match kind {
                 0 => state.play(&clip, &layers[0].1).map(|voice| vec![voice]),
                 1 => state

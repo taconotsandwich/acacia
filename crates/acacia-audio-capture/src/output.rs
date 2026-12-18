@@ -2,7 +2,7 @@ use serde::{Deserialize, Serialize};
 
 use super::super::graph_replay::ReplayContext;
 use super::super::spatializers::{BorrowedSpatializers, RecordedSpatializers};
-use acacia_audio_core::{AudioError, VoiceId};
+use acacia_audio_core::{AudioError, AudioVoiceId};
 use acacia_audio_mixer::AudioCommand;
 use acacia_audio_mixer::command::OutputCommand;
 
@@ -10,7 +10,7 @@ use acacia_audio_mixer::command::OutputCommand;
 #[serde(tag = "operation", rename_all = "snake_case")]
 pub enum Recorded<S = RecordedSpatializers> {
     SetVoiceSpatializer {
-        voice_id: VoiceId,
+        voice_id: AudioVoiceId,
         spatializer: Option<Box<S>>,
     },
 }

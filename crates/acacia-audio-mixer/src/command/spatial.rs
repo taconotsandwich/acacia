@@ -1,10 +1,10 @@
-use acacia_audio_core::VoiceId;
+use acacia_audio_core::AudioVoiceId;
 use acacia_audio_spatial::spatial::paths::VoicePaths;
 
 #[derive(Debug)]
 pub enum SpatialCommand {
     /// Replace what the room graph found for one voice.
-    SetVoicePaths { voice_id: VoiceId, paths: VoicePaths },
+    SetVoicePaths { voice_id: AudioVoiceId, paths: VoicePaths },
 }
 
 impl SpatialCommand {

@@ -16,12 +16,12 @@ use super::analysis::ffi_loudness;
 use crate::value;
 use acacia_audio_analysis::LoudnessHistogram;
 #[cfg(feature = "analysis")]
-use acacia_audio_analysis::{ConstantQSnapshot, SpectrumSnapshot};
+use acacia_audio_analysis::{AudioSpectrumSnapshot, ConstantQSnapshot};
 
 thread_local! {
     static LOUDNESS: RefCell<LoudnessHistogram> = RefCell::new(LoudnessHistogram::default());
     #[cfg(feature = "analysis")]
-    static SPECTRUM: RefCell<SpectrumSnapshot> = RefCell::new(SpectrumSnapshot::default());
+    static SPECTRUM: RefCell<AudioSpectrumSnapshot> = RefCell::new(AudioSpectrumSnapshot::default());
     #[cfg(feature = "analysis")]
     static CONSTANT_Q: RefCell<ConstantQSnapshot> = RefCell::new(ConstantQSnapshot::default());
 }
@@ -133,7 +133,7 @@ fn copy_bins(out: (Buffer<'_, f32>, Buffer<'_, f32>), magnitudes: &[f32], phases
 #[cfg(feature = "analysis")]
 pub(super) fn spectrum(
     (out, magnitudes, phases): SpectralOutputs<'_, FfiAudioSpectrumSnapshot>,
-    read: impl FnOnce(&mut SpectrumSnapshot) -> Result<bool, StatusCode>,
+    read: impl FnOnce(&mut AudioSpectrumSnapshot) -> Result<bool, StatusCode>,
 ) -> i32 {
     SPECTRUM.with_borrow_mut(|snapshot| {
         read(snapshot)

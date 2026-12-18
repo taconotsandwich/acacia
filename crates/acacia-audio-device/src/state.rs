@@ -14,7 +14,7 @@ use glam::Vec3;
 
 use acacia_audio_clock::DspClock;
 use acacia_audio_clock::transport::RuntimeSender;
-use acacia_audio_core::VoiceId;
+use acacia_audio_core::AudioVoiceId;
 use acacia_audio_io::runtime_control::AudioRuntimeControl;
 use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_mixer::config::AudioMixerSettings;
@@ -62,13 +62,13 @@ pub struct TrackedVoice {
     pub(crate) ducking: acacia_audio_mixer::event::ducking::DuckingState,
     pub(crate) ducking_sent: f32,
     pub(crate) transition_source: Option<acacia_audio_voice::voice::scoring::VirtualVoice>,
-    pub(crate) time_stretch: acacia_audio_voice::voice::time_stretch::TimeStretchOptions,
+    pub(crate) time_stretch: acacia_audio_voice::voice::time_stretch::AudioTimeStretchOptions,
     pub(crate) time_stretch_format: Option<(u32, u16)>,
     pub(crate) time_stretch_prepared: bool,
     pub(crate) transpose_automation: acacia_audio_clock::clock::automation::AutomationTrack,
     pub(crate) modulators: [Option<acacia_audio_voice::voice::modulation::control::ModulatorSlot>;
         acacia_audio_voice::voice::modulation::MAX_MODULATORS],
-    pub(crate) oscillator: Option<acacia_audio_voice::voice::oscillator::OscillatorOptions>,
+    pub(crate) oscillator: Option<acacia_audio_voice::voice::oscillator::AudioOscillatorOptions>,
     pub(crate) graph: Option<acacia_audio_source_graph::runtime::replacement_control::VoiceGraphControl>,
     pub(crate) granular: Option<granular::TrackedGranular>,
     pub(crate) midi: Option<midi::TrackedMidi>,
@@ -100,9 +100,9 @@ pub struct AudioState {
         std::collections::BTreeMap<(u32, usize), acacia_audio_mixer_control::control::impulse_response::PendingImpulse>,
     spatializers: spatializers::Spatializers,
     #[cfg(feature = "test-support")]
-    pub tracked_voices: acacia_audio_core::memory::table::Table<VoiceId, TrackedVoice>,
+    pub tracked_voices: acacia_audio_core::memory::table::Table<AudioVoiceId, TrackedVoice>,
     #[cfg(not(feature = "test-support"))]
-    tracked_voices: acacia_audio_core::memory::table::Table<VoiceId, TrackedVoice>,
+    tracked_voices: acacia_audio_core::memory::table::Table<AudioVoiceId, TrackedVoice>,
     command_tx: AudioCommandSender,
     command_capture: Arc<acacia_audio_capture::CaptureSlot>,
     /// Musical deadlines share this sink, so scheduling one never allocates.

@@ -1,7 +1,7 @@
 use crate::{AudioMixer, AudioState};
 use acacia_audio_clock::AudioSendTap;
 use acacia_audio_clock::Fade;
-use acacia_audio_core::{BusId, RenderLimits, VoiceId};
+use acacia_audio_core::{AudioVoiceId, BusId, RenderLimits};
 use acacia_audio_effects::effects::AudioEffectConfig;
 use acacia_audio_mixer::mixer::graph::BusGraph;
 use acacia_audio_mixer::mixer::state::MixerEngine;
@@ -242,7 +242,7 @@ fn paused_ancestor_freezes_voice_position_and_resume_continues() {
     let mut engine = MixerEngine::new_from_config(&config);
     engine
         .apply_command(AudioCommand::PlayVoice {
-            voice_id: VoiceId(1),
+            voice_id: AudioVoiceId(1),
             source: VoiceSource::Buffer,
             clip_data: Arc::from([1.0; 16]),
             clip_sample_rate: 1000,
@@ -262,7 +262,7 @@ fn paused_ancestor_freezes_voice_position_and_resume_continues() {
     let mut output = [0.0; 8];
     engine.render(&mut output, 4, 2, 1000);
     assert_eq!(output, [0.0; 8]);
-    assert_eq!(engine.active_voices.get(&VoiceId(1)).unwrap().playback_position, 0);
+    assert_eq!(engine.active_voices.get(&AudioVoiceId(1)).unwrap().playback_position, 0);
     engine
         .apply_command(AudioCommand::SetBusPause {
             bus_id: BusId(1),
@@ -271,7 +271,7 @@ fn paused_ancestor_freezes_voice_position_and_resume_continues() {
         .unwrap();
     engine.render(&mut output, 4, 2, 1000);
     assert!(output.iter().all(|v| *v > 0.0));
-    assert_eq!(engine.active_voices.get(&VoiceId(1)).unwrap().playback_position, 4);
+    assert_eq!(engine.active_voices.get(&AudioVoiceId(1)).unwrap().playback_position, 4);
 }
 
 #[test]
@@ -357,7 +357,7 @@ fn bus_fade_commands_reach_the_fader_at_exact_sample_positions() {
     engine.prepare_render(RenderLimits::new(4, 1), 1000).unwrap();
     engine
         .apply_command(AudioCommand::PlayVoice {
-            voice_id: VoiceId(1),
+            voice_id: AudioVoiceId(1),
             source: VoiceSource::Buffer,
             clip_data: Arc::from([1.0; 16]),
             clip_sample_rate: 1000,

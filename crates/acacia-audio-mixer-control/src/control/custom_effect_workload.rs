@@ -2,7 +2,9 @@ use super::{AudioMixer, MixerParts};
 use crate::fixture::MixerFixture;
 use acacia_audio_clock::AudioEffect;
 use acacia_audio_clock::ports::ControlHost;
-use acacia_audio_core::{AudioMemory, AudioSpeakerLayout, BusId, PreparedMixMatrix, PreparedResampleHistory, VoiceId};
+use acacia_audio_core::{
+    AudioMemory, AudioSpeakerLayout, AudioVoiceId, BusId, PreparedMixMatrix, PreparedResampleHistory,
+};
 use acacia_audio_effects::cost::CpuCost;
 use acacia_audio_effects::{
     effects::AudioEffectKind, effects::AudioEffectParameterInfo, effects::AudioEffectProcessor,
@@ -162,7 +164,7 @@ impl Harness {
         harness
             .engine
             .apply_command(AudioCommand::PlayVoice {
-                voice_id: VoiceId(1),
+                voice_id: AudioVoiceId(1),
                 source: VoiceSource::Buffer,
                 clip_data: Arc::from([1.0; 4]),
                 clip_sample_rate: 1_000,

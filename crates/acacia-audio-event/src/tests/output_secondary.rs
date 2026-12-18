@@ -8,7 +8,7 @@ use acacia_audio_mixer::{AudioOutputMode, schema::output::SecondaryOutputConfig}
 use acacia_audio_pcm::{AudioPcmOptions, AudioPcmStatus};
 
 use crate::{AudioInspection, AudioLiveContext, AudioLiveEdit, AudioPlugin};
-use acacia_audio_core::{AudioClip, AudioSpeakerLayout, ChannelMixMatrix};
+use acacia_audio_core::{AudioChannelMixMatrix, AudioClip, AudioSpeakerLayout};
 use acacia_audio_mixer::{backend::AudioBackend, state::options::AudioPlayOptions};
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
@@ -325,7 +325,7 @@ fn a_device_stream_primes_converts_channels_and_counts_underruns_without_allocat
         assert_eq!(renderer.render(&mut mono), 0);
     });
     assert_eq!((operations.allocations, operations.deallocations), (0, 0));
-    let matrix = ChannelMixMatrix::for_layouts(
+    let matrix = AudioChannelMixMatrix::for_layouts(
         &AudioSpeakerLayout::stereo(),
         &AudioSpeakerLayout::for_channels(1).unwrap(),
     );

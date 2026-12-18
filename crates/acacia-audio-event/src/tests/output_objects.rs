@@ -1,7 +1,7 @@
 use acacia_app::App;
 use acacia_audio_clock::Fade;
 
-use acacia_audio_core::{AudioError, VoiceId};
+use acacia_audio_core::{AudioError, AudioVoiceId};
 use acacia_audio_device::state::output::objects::NamedSpatializer;
 use acacia_audio_device::{AudioMixer, AudioState};
 use acacia_audio_mixer::{command::AudioCommand, schema::output::AudioObjectConfig};
@@ -87,7 +87,7 @@ impl Engine {
             .unwrap();
     }
 
-    fn play(&mut self, voice: &TestVoice, spatializer: Option<&str>) -> VoiceId {
+    fn play(&mut self, voice: &TestVoice, spatializer: Option<&str>) -> AudioVoiceId {
         self.audio
             .play(
                 &voice.clip,
@@ -227,7 +227,7 @@ fn a_voice_stays_an_object_inside_the_budget() {
 }
 
 /// The whole timeline, with a stop and a promotion in it, at two block sizes.
-fn timeline(block: usize, voices: &[TestVoice; 4]) -> (Vec<f32>, [VoiceId; 4], Vec<VoiceId>) {
+fn timeline(block: usize, voices: &[TestVoice; 4]) -> (Vec<f32>, [AudioVoiceId; 4], Vec<AudioVoiceId>) {
     let mut engine = Engine::new(Some("marked"));
     let ids = voices.each_ref().map(|voice| engine.play(voice, None));
     engine.objects(2);
@@ -454,7 +454,7 @@ fn a_fold_for_a_missing_voice_retires_its_payload_without_allocating() {
     let spatializer = engine.audio.prepare_fallback(AudioSpatializer::Panning).unwrap();
     engine
         .audio
-        .send_voice_spatializer(VoiceId(u32::MAX), spatializer)
+        .send_voice_spatializer(AudioVoiceId(u32::MAX), spatializer)
         .unwrap();
     engine.render(64, 64);
 }
@@ -467,7 +467,7 @@ fn app() -> App {
     app
 }
 
-fn place(app: &mut App, tone: f32, priority: u8) -> VoiceId {
+fn place(app: &mut App, tone: f32, priority: u8) -> AudioVoiceId {
     let clip = voice(tone, priority, Vec3::ZERO).clip;
     let bus = app.world.resource::<AudioMixer>().find_bus("Music").unwrap();
     app.world

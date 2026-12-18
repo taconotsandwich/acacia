@@ -1,7 +1,7 @@
 fn stop_at(mixer: &mut MixerEngine, dsp_sample: u64, fade: Fade) {
     mixer
         .apply_command(AudioCommand::StopVoiceAt {
-            voice_id: VoiceId(1),
+            voice_id: AudioVoiceId(1),
             at: dsp_sample.into(),
             fade,
         })
@@ -9,7 +9,7 @@ fn stop_at(mixer: &mut MixerEngine, dsp_sample: u64, fade: Fade) {
 }
 
 fn pending_stop(mixer: &MixerEngine) -> Option<u64> {
-    mixer.active_voices.get(&VoiceId(1)).and_then(|voice| {
+    mixer.active_voices.get(&AudioVoiceId(1)).and_then(|voice| {
         voice
             .pending_stop
             .as_ref()
@@ -95,7 +95,7 @@ fn a_stop_already_due_applies_at_once() {
     stop_at(&mut mixer, 100, Fade::linear(0.002));
 
     assert_eq!(pending_stop(&mixer), None);
-    let voice = mixer.active_voices.get(&VoiceId(1)).unwrap();
+    let voice = mixer.active_voices.get(&AudioVoiceId(1)).unwrap();
     assert_eq!(voice.state, AudioPlaybackState::Stopping);
     let status = monitor.read();
     assert_eq!(status.state, acacia_audio_core::AudioRenderState::Stopping);
@@ -159,7 +159,7 @@ fn a_later_stop_replaces_the_pending_one_and_an_immediate_stop_wins() {
 
     mixer
         .apply_command(AudioCommand::StopVoice {
-            voice_id: VoiceId(1),
+            voice_id: AudioVoiceId(1),
             fade: Fade::linear(0.002),
         })
         .unwrap();
@@ -179,7 +179,7 @@ fn a_pending_stop_fades_a_paused_voice_out_from_where_it_paused() {
     play_ramp(&mut mixer, &clip, VoiceStart::default());
     render_mono(&mut mixer, 256);
     mixer
-        .apply_command(AudioCommand::PauseVoice { voice_id: VoiceId(1) })
+        .apply_command(AudioCommand::PauseVoice { voice_id: AudioVoiceId(1) })
         .unwrap();
 
     stop_at(&mut mixer, 300, Fade::linear(0.002));

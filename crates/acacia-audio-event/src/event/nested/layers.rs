@@ -9,7 +9,7 @@ use acacia_core::AssetState;
 
 use super::{AudioEventId, AudioEvents, EventInstance, EventState, EventTick};
 use crate::event::tick::VoiceControls;
-use acacia_audio_clock::ScheduledTime;
+use acacia_audio_clock::AudioScheduledTime;
 use acacia_audio_core::AudioError;
 use acacia_audio_event_model::{AudioEvent, EventLayer};
 use acacia_audio_voice::voice::group::MAX_GROUP_VOICES;
@@ -66,7 +66,7 @@ impl AudioEvents {
         instance: &mut EventInstance,
         layers: &[EventLayer],
         definitions: LoadedLayers,
-        start: &ScheduledTime,
+        start: &AudioScheduledTime,
     ) -> Result<(), AudioError> {
         let mut definitions = definitions.into_iter().flatten();
         for (layer, entry) in layers.iter().enumerate() {

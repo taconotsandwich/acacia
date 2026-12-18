@@ -1,7 +1,7 @@
 use acacia_app::App;
 use acacia_audio::{
-    AudioBackend, AudioClip, AudioClock, AudioInput, AudioInputOptions, AudioInputSession, AudioMixerSettings,
-    AudioPlayOptions, AudioPlugin, AudioState, ChannelMixMatrix, VoiceMonitor,
+    AudioBackend, AudioChannelMixMatrix, AudioClip, AudioClock, AudioInput, AudioInputOptions, AudioInputSession,
+    AudioMixerSettings, AudioPlayOptions, AudioPlugin, AudioState, VoiceMonitor,
 };
 use serde_json::json;
 
@@ -33,7 +33,7 @@ pub(crate) fn duplex(
             &clip,
             &AudioPlayOptions {
                 looping: true,
-                mix_matrix: Some(ChannelMixMatrix::new(2, 2, vec![1.0, 0.0, 0.0, 1.0]).unwrap()),
+                mix_matrix: Some(AudioChannelMixMatrix::new(2, 2, vec![1.0, 0.0, 0.0, 1.0]).unwrap()),
                 ..Default::default()
             },
         )

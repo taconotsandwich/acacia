@@ -13,8 +13,8 @@ pub fn source_cone(data: FfiAudioSource) -> Option<acacia_audio_spatial::spatial
 
 pub fn source_time_stretch(
     data: FfiAudioSource,
-) -> Result<acacia_audio_voice::voice::time_stretch::TimeStretchOptions, acacia_audio_core::AudioError> {
-    let options = acacia_audio_voice::voice::time_stretch::TimeStretchOptions {
+) -> Result<acacia_audio_voice::voice::time_stretch::AudioTimeStretchOptions, acacia_audio_core::AudioError> {
+    let options = acacia_audio_voice::voice::time_stretch::AudioTimeStretchOptions {
         tempo: data.tempo,
         transpose_semitones: data.transpose_semitones,
         quality: acacia_audio_voice::voice::time_stretch::TimeStretchQuality::try_from(data.time_stretch_quality)?,

@@ -2,13 +2,13 @@ use crate::AudioState;
 use acacia_audio_core::AudioRenderState;
 use acacia_audio_core::channels::AudioSpeakerLayout;
 use acacia_audio_core::clip::AudioClip;
-use acacia_audio_core::{PreparedResampleHistory, VoiceId};
+use acacia_audio_core::{AudioVoiceId, PreparedResampleHistory};
 use acacia_audio_mixer::command::VoiceStart;
 use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_audio_pcm::push::AudioPcmStreamOptions;
 use acacia_audio_voice::voice::source::VoiceSource;
-use acacia_audio_voice::voice::time_stretch::TimeStretchOptions;
+use acacia_audio_voice::voice::time_stretch::AudioTimeStretchOptions;
 use acacia_audio_voice::voice::time_stretch::TimeStretchQuality;
 
 use super::*;
@@ -63,7 +63,7 @@ fn signal(channels: u16, frames: usize) -> Vec<f32> {
         .collect()
 }
 
-fn play_buffer(h: &mut Harness, data: Vec<f32>, rate: u32, options: &AudioPlayOptions) -> VoiceId {
+fn play_buffer(h: &mut Harness, data: Vec<f32>, rate: u32, options: &AudioPlayOptions) -> AudioVoiceId {
     let frames = data.len() / h.channels;
     let source = AudioClip::buffered(
         data.into(),
@@ -84,7 +84,7 @@ fn wide_clip_channels_match_independent_mono_resampling_and_time_stretch() {
                 looping: true,
                 loop_region: Some(37..479),
                 playback_rate: 1.137,
-                time_stretch: TimeStretchOptions {
+                time_stretch: AudioTimeStretchOptions {
                     tempo,
                     quality: TimeStretchQuality::LowLatency,
                     ..Default::default()
@@ -197,7 +197,7 @@ fn raw_wide_commands_require_prepared_storage_and_reclaim_it_off_thread() {
         ),
     ] {
         let command = AudioCommand::PlayVoice {
-            voice_id: VoiceId(id),
+            voice_id: AudioVoiceId(id),
             source: VoiceSource::Buffer,
             clip_data: vec![0.25; 64 * 16].into(),
             clip_sample_rate: 32_000,

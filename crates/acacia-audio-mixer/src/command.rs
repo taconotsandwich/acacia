@@ -3,7 +3,7 @@ use acacia_audio_voice::voice::monitor::VoiceMonitorInternal;
 use std::sync::Arc;
 
 use acacia_audio_clock::Fade;
-use acacia_audio_core::{BusId, VoiceId};
+use acacia_audio_core::{AudioVoiceId, BusId};
 use acacia_audio_voice::voice::source::VoiceSource;
 use acacia_audio_voice::voice::stream::StreamingVoiceConsumer;
 use glam::Vec3;
@@ -55,8 +55,8 @@ pub struct VoiceStart {
     pub protected: bool,
     pub virtualization: crate::event::VirtualSettings,
     /// Retire the controller-selected capacity victim when accepting this start.
-    pub evicted_voice: Option<VoiceId>,
-    pub start_at: Option<acacia_audio_clock::ScheduledTime>,
+    pub evicted_voice: Option<AudioVoiceId>,
+    pub start_at: Option<acacia_audio_clock::AudioScheduledTime>,
     pub start_frame: u64,
     pub looping: bool,
     pub loop_region: Option<std::ops::Range<u64>>,
@@ -213,75 +213,75 @@ pub enum AudioCommand {
     #[doc(hidden)]
     Captured(Box<acacia_audio_capture_api::CapturedCommand<AudioCommand, crate::mixer::MixerEngine>>),
     SetAmbisonicRotation {
-        voice_id: VoiceId,
+        voice_id: AudioVoiceId,
         rotation: glam::Quat,
     },
     SetVoiceMixMatrix {
-        voice_id: VoiceId,
+        voice_id: AudioVoiceId,
         matrix: Option<acacia_audio_core::PreparedMixMatrix>,
     },
     UpdateMusicalDeadlines(acacia_audio_clock::clock::deadline::DeadlineUpdate),
     SetVoiceTimeStretch {
-        voice_id: VoiceId,
-        options: acacia_audio_voice::voice::time_stretch::TimeStretchOptions,
+        voice_id: AudioVoiceId,
+        options: acacia_audio_voice::voice::time_stretch::AudioTimeStretchOptions,
         prepared: Option<Box<acacia_audio_voice::voice::time_stretch::PreparedTimeStretch>>,
     },
     TransitionGroup(Box<VoiceTransition>),
     PlayGroup(VoiceGroup),
     PlaySourceGraph {
-        voice_id: VoiceId,
+        voice_id: AudioVoiceId,
         graph: Box<acacia_audio_source_graph::runtime::replacement::GraphVoice>,
         start: VoiceStart,
     },
     ReplaceSourceGraph {
-        voice_id: VoiceId,
+        voice_id: AudioVoiceId,
         replacement: Box<acacia_audio_source_graph::runtime::replacement::GraphReplacement>,
     },
     PlayMidi {
-        voice_id: VoiceId,
+        voice_id: AudioVoiceId,
         sampler: Box<acacia_audio_midi::sampler::Sampler>,
         start: VoiceStart,
     },
     ReplaceMidi {
-        voice_id: VoiceId,
+        voice_id: AudioVoiceId,
         sampler: Box<acacia_audio_midi::sampler::Sampler>,
     },
     SendMidi {
-        voice_id: VoiceId,
+        voice_id: AudioVoiceId,
         packet: acacia_audio_midi::sampler::queue::Packet,
     },
     ClearMidiMessages {
-        voice_id: VoiceId,
+        voice_id: AudioVoiceId,
     },
     SetMidiLooping {
-        voice_id: VoiceId,
+        voice_id: AudioVoiceId,
         looping: bool,
     },
     PlayGranular {
-        voice_id: VoiceId,
+        voice_id: AudioVoiceId,
         granular: Box<acacia_audio_voice::voice::granular::Granulator>,
         start: VoiceStart,
     },
     SetGranular {
-        voice_id: VoiceId,
+        voice_id: AudioVoiceId,
         options: acacia_audio_voice::voice::granular::GranularOptions,
     },
     SeekGranular {
-        voice_id: VoiceId,
+        voice_id: AudioVoiceId,
         seconds: f64,
         interpolation_seconds: f32,
     },
     PlayOscillator {
-        voice_id: VoiceId,
-        oscillator: acacia_audio_voice::voice::oscillator::OscillatorOptions,
+        voice_id: AudioVoiceId,
+        oscillator: acacia_audio_voice::voice::oscillator::AudioOscillatorOptions,
         start: VoiceStart,
     },
     SetOscillator {
-        voice_id: VoiceId,
-        oscillator: acacia_audio_voice::voice::oscillator::OscillatorOptions,
+        voice_id: AudioVoiceId,
+        oscillator: acacia_audio_voice::voice::oscillator::AudioOscillatorOptions,
     },
     ResetOscillatorPhase {
-        voice_id: VoiceId,
+        voice_id: AudioVoiceId,
         phase: f64,
     },
     SetLatencyCompensation {
@@ -291,7 +291,7 @@ pub enum AudioCommand {
         graph: Box<crate::mixer::graph::BusGraph>,
     },
     PlayVoice {
-        voice_id: VoiceId,
+        voice_id: AudioVoiceId,
         source: VoiceSource,
         clip_data: Arc<[f32]>,
         clip_sample_rate: u32,
@@ -299,38 +299,38 @@ pub enum AudioCommand {
         start: VoiceStart,
     },
     PlayStream {
-        voice_id: VoiceId,
+        voice_id: AudioVoiceId,
         stream: StreamingVoiceConsumer,
         release: Option<StreamingVoiceConsumer>,
         start: VoiceStart,
     },
     KeyOffVoice {
-        voice_id: VoiceId,
+        voice_id: AudioVoiceId,
     },
     StopVoice {
-        voice_id: VoiceId,
+        voice_id: AudioVoiceId,
         fade: Fade,
     },
     /// Stop at an absolute sample or retained musical boundary. Past deadlines
     /// apply immediately; future musical positions follow accepted tempo edits.
     StopVoiceAt {
-        voice_id: VoiceId,
-        at: acacia_audio_clock::ScheduledTime,
+        voice_id: AudioVoiceId,
+        at: acacia_audio_clock::AudioScheduledTime,
         fade: Fade,
     },
     PauseVoice {
-        voice_id: VoiceId,
+        voice_id: AudioVoiceId,
     },
     ResumeVoice {
-        voice_id: VoiceId,
+        voice_id: AudioVoiceId,
     },
     SetVoiceVolume {
-        voice_id: VoiceId,
+        voice_id: AudioVoiceId,
         volume: f32,
         fade: Fade,
     },
     SetVoiceDucking {
-        voice_id: VoiceId,
+        voice_id: AudioVoiceId,
         gain: f32,
         fade: Fade,
         dsp_sample: u64,
@@ -351,59 +351,59 @@ pub enum AudioCommand {
         action: acacia_audio_voice::voice::modulation::ModulatorAction,
     },
     SetVoiceModulator {
-        voice_id: VoiceId,
+        voice_id: AudioVoiceId,
         slot: usize,
         modulator: Option<acacia_audio_voice::voice::modulation::Modulator>,
         initial_control: Option<acacia_audio_voice::voice::modulation::ModulatorAction>,
         prepared: Option<Box<acacia_audio_voice::voice::time_stretch::PreparedTimeStretch>>,
     },
     ControlVoiceModulator {
-        voice_id: VoiceId,
+        voice_id: AudioVoiceId,
         slot: usize,
         action: acacia_audio_voice::voice::modulation::ModulatorAction,
     },
     SetVoiceTapeSpeed {
-        voice_id: VoiceId,
+        voice_id: AudioVoiceId,
         speed: f32,
         ramp: Fade,
     },
     SetVoicePlaybackRate {
-        voice_id: VoiceId,
+        voice_id: AudioVoiceId,
         playback_rate: f32,
     },
     SetVoicePan {
-        voice_id: VoiceId,
+        voice_id: AudioVoiceId,
         pan: f32,
     },
     SetVoiceSpatial {
-        voice_id: VoiceId,
+        voice_id: AudioVoiceId,
         spatial: PreparedSpatialParams,
     },
     SetVoicePosition {
         source_rotation: Option<glam::Quat>,
-        voice_id: VoiceId,
+        voice_id: AudioVoiceId,
         position: Vec3,
     },
     SetVoiceCone {
-        voice_id: VoiceId,
+        voice_id: AudioVoiceId,
         cone: Option<acacia_audio_spatial::AudioCone>,
     },
     SetVoiceOcclusion {
-        voice_id: VoiceId,
+        voice_id: AudioVoiceId,
         occlusion: acacia_audio_spatial::AudioOcclusion,
     },
     SetVoiceListenerOcclusion {
-        voice_id: VoiceId,
+        voice_id: AudioVoiceId,
         listener: usize,
         occlusion: Option<acacia_audio_spatial::AudioOcclusion>,
     },
     SetVoiceListenerOcclusions {
-        voice_id: VoiceId,
+        voice_id: AudioVoiceId,
         occlusion: [Option<acacia_audio_spatial::AudioOcclusion>; acacia_audio_spatial::MAX_LISTENERS],
     },
     UpdateVoice {
         source_rotation: Option<glam::Quat>,
-        voice_id: VoiceId,
+        voice_id: AudioVoiceId,
         listeners: acacia_audio_spatial::ListenerSelection,
         volume: f32,
         playback_rate: f32,
@@ -423,18 +423,18 @@ pub enum AudioCommand {
         time_stretch: Option<Box<acacia_audio_voice::voice::time_stretch::PreparedTimeStretch>>,
         modulators: [Option<acacia_audio_voice::voice::modulation::Modulator>;
             acacia_audio_voice::voice::modulation::MAX_MODULATORS],
-        voice_id: VoiceId,
+        voice_id: AudioVoiceId,
         effects: crate::effects::chain::EffectChain,
         sends: [Option<acacia_audio_voice::voice::routing::VoiceSend>;
             acacia_audio_voice::voice::routing::MAX_VOICE_SENDS],
     },
     SetVoiceSend {
-        voice_id: VoiceId,
+        voice_id: AudioVoiceId,
         send: acacia_audio_voice::voice::routing::VoiceSend,
     },
     SetReverbSends(Box<acacia_audio_spatial::PreparedAudioReverbZones>),
     SetVoiceReverbLevel {
-        voice_id: VoiceId,
+        voice_id: AudioVoiceId,
         level: f32,
     },
     SetEffectSidechain {
@@ -448,24 +448,24 @@ pub enum AudioCommand {
         position: usize,
     },
     SetVoiceEffect {
-        voice_id: VoiceId,
+        voice_id: AudioVoiceId,
         slot: usize,
         effect: Option<crate::effects::chain::PreparedEffect>,
         bypass: bool,
     },
     SetVoiceAnalyzer {
-        voice_id: VoiceId,
+        voice_id: AudioVoiceId,
         slot: usize,
         analyzer: Option<Box<dyn acacia_audio_analysis::AudioAnalyzer>>,
     },
     SetVoiceEffectParam {
-        voice_id: VoiceId,
+        voice_id: AudioVoiceId,
         slot: usize,
         index: usize,
         value: acacia_audio_effects::PreparedAudioEffectParameterValue,
     },
     SetVoiceEffectBypass {
-        voice_id: VoiceId,
+        voice_id: AudioVoiceId,
         slot: usize,
         bypass: bool,
     },
@@ -538,7 +538,7 @@ pub enum AudioCommand {
         filter: acacia_audio_spatial::ListenerZoneFilter,
     },
     SetVoiceListeners {
-        voice_id: VoiceId,
+        voice_id: AudioVoiceId,
         selection: acacia_audio_spatial::ListenerSelection,
     },
     SetMasterVolume {
@@ -555,13 +555,13 @@ pub enum AudioCommand {
     /// active voice ramps its gain down, jumps, then ramps back up so the
     /// jump is click-free; a scheduled voice moves without a ramp.
     SeekVoice {
-        voice_id: VoiceId,
+        voice_id: AudioVoiceId,
         frame: u64,
     },
     /// Replace the loop settings. `loop_region` is in source frames; `None`
     /// with `looping` set loops the whole clip.
     SetVoiceLoop {
-        voice_id: VoiceId,
+        voice_id: AudioVoiceId,
         looping: bool,
         loop_region: Option<std::ops::Range<u64>>,
     },
@@ -569,7 +569,7 @@ pub enum AudioCommand {
     /// ramp. A stream without a loop region starts its ring at frame zero
     /// and reports `offset_seconds` as its clip position.
     ReplaceStream {
-        voice_id: VoiceId,
+        voice_id: AudioVoiceId,
         stream: StreamingVoiceConsumer,
         release: Option<StreamingVoiceConsumer>,
         start_frame: u64,

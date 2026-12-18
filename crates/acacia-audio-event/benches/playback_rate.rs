@@ -1,6 +1,6 @@
 use std::{hint::black_box, sync::Arc};
 
-use acacia_audio_core::VoiceId;
+use acacia_audio_core::AudioVoiceId;
 use acacia_audio_mixer::mixer::MixerEngine;
 use acacia_audio_mixer::{command::AudioCommand, command::VoiceStart, config::AudioMixerSettings};
 use acacia_audio_voice::{
@@ -37,7 +37,7 @@ fn fixture(voices: u32) -> (MixerEngine, [f32; FRAMES]) {
         }));
         mixer
             .apply_command(AudioCommand::PlayVoice {
-                voice_id: VoiceId(id),
+                voice_id: AudioVoiceId(id),
                 source: VoiceSource::Buffer,
                 clip_data: data.clone(),
                 clip_sample_rate: RATE,

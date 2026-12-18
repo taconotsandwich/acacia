@@ -15,7 +15,7 @@ mod pcm;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RecordedTimeStretch<S = Vec<u8>> {
-    pub options: acacia_audio_voice::voice::time_stretch::TimeStretchOptions,
+    pub options: acacia_audio_voice::voice::time_stretch::AudioTimeStretchOptions,
     pub channels: u16,
     pub sample_rate: u32,
     pub snapshot: Option<S>,
@@ -29,7 +29,7 @@ pub struct RecordedVoiceStart<
     E = super::RecordedEffectChain,
     T = RecordedTimeStretch,
     S = super::RecordedSpatializers,
-    M = acacia_audio_core::ChannelMixMatrix,
+    M = acacia_audio_core::AudioChannelMixMatrix,
     P = acacia_audio_spatial::SpatialParams,
 > {
     pub effects: E,
@@ -53,7 +53,7 @@ pub struct RecordedVoiceStart<
         skip_serializing_if = "acacia_audio_mixer::event::VirtualSettings::is_default"
     )]
     pub virtualization: acacia_audio_mixer::event::VirtualSettings,
-    pub evicted_voice: Option<acacia_audio_core::VoiceId>,
+    pub evicted_voice: Option<acacia_audio_core::AudioVoiceId>,
     pub start_at: Option<RecordedScheduledTime>,
     pub start_frame: u64,
     pub looping: bool,
@@ -71,7 +71,7 @@ impl<'a>
         super::effects::BorrowedEffectChain<'a>,
         BorrowedTimeStretch<'a>,
         super::spatializers::BorrowedSpatializers<'a>,
-        &'a acacia_audio_core::ChannelMixMatrix,
+        &'a acacia_audio_core::AudioChannelMixMatrix,
         &'a acacia_audio_spatial::PreparedSpatialParams,
     >
 {
@@ -236,7 +236,7 @@ pub struct RecordedPlayback<
         acacia_audio_source_graph::MixerHost,
     >,
 > {
-    pub voice_id: acacia_audio_core::VoiceId,
+    pub voice_id: acacia_audio_core::AudioVoiceId,
     pub source: RecordedSource<GraphDefinition>,
     pub start: RecordedVoiceStart,
 }
@@ -266,7 +266,7 @@ pub enum RecordedSource<
         channels: u16,
     },
     Oscillator {
-        options: acacia_audio_voice::voice::oscillator::OscillatorOptions,
+        options: acacia_audio_voice::voice::oscillator::AudioOscillatorOptions,
     },
     Granular {
         samples: Vec<f32>,
@@ -277,13 +277,13 @@ pub enum RecordedSource<
 }
 #[derive(Serialize)]
 pub struct BorrowedPlayback<'a> {
-    pub(super) voice_id: acacia_audio_core::VoiceId,
+    pub(super) voice_id: acacia_audio_core::AudioVoiceId,
     pub(super) source: BorrowedSource<'a>,
     pub(super) start: RecordedVoiceStart<
         super::effects::BorrowedEffectChain<'a>,
         BorrowedTimeStretch<'a>,
         super::spatializers::BorrowedSpatializers<'a>,
-        &'a acacia_audio_core::ChannelMixMatrix,
+        &'a acacia_audio_core::AudioChannelMixMatrix,
         &'a acacia_audio_spatial::PreparedSpatialParams,
     >,
 }
@@ -313,7 +313,7 @@ pub(super) enum BorrowedSource<'a> {
         channels: u16,
     },
     Oscillator {
-        options: acacia_audio_voice::voice::oscillator::OscillatorOptions,
+        options: acacia_audio_voice::voice::oscillator::AudioOscillatorOptions,
     },
     Granular {
         samples: &'a [f32],

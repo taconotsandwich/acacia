@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use acacia_audio::{
     AudioClip, AudioEvent, AudioEventId, AudioEvents, AudioInspection, AudioMixer, AudioPlayOptions, AudioPlugin,
-    AudioState, VoiceId,
+    AudioState, AudioVoiceId,
 };
 use acacia_audio_session_editor::catalog::load_mixer;
 use acacia_audio_session_editor::document::parse_document;
@@ -105,7 +105,7 @@ impl Game {
     }
 
     /// A looping voice.
-    pub(super) fn voice(&mut self) -> VoiceId {
+    pub(super) fn voice(&mut self) -> AudioVoiceId {
         let frames = RATE / 5;
         let samples: Arc<[f32]> = vec![0.25; frames].into();
         let seconds = frames as f64 / RATE as f64;

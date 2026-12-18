@@ -1,12 +1,12 @@
 use crate::*;
 use acacia_audio_clock::Fade;
 
-use acacia_audio_core::{VoiceId, clip::AudioClip};
+use acacia_audio_core::{AudioVoiceId, clip::AudioClip};
 use acacia_audio_effects::effects::AudioEffectConfig;
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings, state::options::AudioPlayOptions};
 use acacia_audio_voice::{
-    voice::monitor::VoiceMonitor, voice::oscillator::OscillatorOptions, voice::stream::StreamingVoiceProducer,
+    voice::monitor::VoiceMonitor, voice::oscillator::AudioOscillatorOptions, voice::stream::StreamingVoiceProducer,
     voice::stream::streaming_voice_with_latency,
 };
 use std::sync::Arc;
@@ -15,7 +15,7 @@ struct Harness {
     audio: AudioState,
     mixer: MixerEngine,
     rx: crossbeam_channel::Receiver<AudioCommand>,
-    voice: VoiceId,
+    voice: AudioVoiceId,
     monitor: VoiceMonitor,
     _producer: Option<StreamingVoiceProducer>,
 }
@@ -174,7 +174,7 @@ fn invalid_transport_controls_do_not_change_target_or_fill_queue() {
     assert!(h.rx.is_empty());
     let oscillator = h
         .audio
-        .play_oscillator(OscillatorOptions::default(), &AudioPlayOptions::default())
+        .play_oscillator(AudioOscillatorOptions::default(), &AudioPlayOptions::default())
         .unwrap();
     assert!(h.audio.set_tape_speed(oscillator, 0.0, Fade::NONE).is_err());
 }

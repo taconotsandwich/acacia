@@ -38,7 +38,7 @@ impl VoiceTransitionStorageInternal for super::VoiceTransition {
             size_of::<Self>(),
             [
                 (voices, size_of::<Option<crate::mixer::state::ActiveVoice>>()),
-                (old, size_of::<acacia_audio_core::VoiceId>()),
+                (old, size_of::<acacia_audio_core::AudioVoiceId>()),
             ],
         )
     }

@@ -10,7 +10,7 @@ use acacia_audio_clock::FadeShape;
 /// A stop waiting for its sample on the output clock.
 #[derive(Debug)]
 pub struct PendingStop {
-    pub at: acacia_audio_clock::ScheduledTime,
+    pub at: acacia_audio_clock::AudioScheduledTime,
     pub fade: Fade,
     pub started: bool,
 }
@@ -32,7 +32,7 @@ impl ActiveVoice {
 }
 
 impl MixerEngine {
-    pub(in crate::mixer::state) fn evict_voice(&mut self, id: VoiceId, sample: u64) {
+    pub(in crate::mixer::state) fn evict_voice(&mut self, id: AudioVoiceId, sample: u64) {
         if let Some(voice) = self.voice_mut(&id) {
             voice.report(AudioRenderState::Evicted, sample);
         }
@@ -41,7 +41,7 @@ impl MixerEngine {
 
     /// Stop `voice_id` now. A scheduled voice never starts; an active one
     /// fades out over `fade`, or leaves at once without one.
-    pub(super) fn stop_voice(&mut self, voice_id: VoiceId, fade: Fade, sample: u64) {
+    pub(super) fn stop_voice(&mut self, voice_id: AudioVoiceId, fade: Fade, sample: u64) {
         if self.stop_transition(voice_id, fade, sample) {
             return;
         }
@@ -68,16 +68,21 @@ impl MixerEngine {
     /// Stop `voice_id` when the clock reaches `at`. A sample already passed
     /// stops now. Fixed stops at/before fixed starts cancel immediately;
     /// musical deadlines remain pending because tempo can change their order.
-    pub(super) fn stop_voice_at(&mut self, voice_id: VoiceId, at: acacia_audio_clock::ScheduledTime, fade: Fade) {
+    pub(super) fn stop_voice_at(
+        &mut self,
+        voice_id: AudioVoiceId,
+        at: acacia_audio_clock::AudioScheduledTime,
+        fade: Fade,
+    ) {
         let now = self.clock.current_samples();
         let fixed_start =
             self.scheduled_voices
                 .get_mut(&voice_id)
                 .and_then(|scheduled| match scheduled.voice.start_at.as_ref() {
-                    Some(acacia_audio_clock::ScheduledTime::DspSample(sample)) => Some(*sample),
+                    Some(acacia_audio_clock::AudioScheduledTime::DspSample(sample)) => Some(*sample),
                     _ => None,
                 });
-        let fixed_cancel = matches!(&at, acacia_audio_clock::ScheduledTime::DspSample(_))
+        let fixed_cancel = matches!(&at, acacia_audio_clock::AudioScheduledTime::DspSample(_))
             && fixed_start.is_some_and(|start| at.dsp_sample() <= start);
         if at.dsp_sample() <= now || fixed_cancel {
             if self.voice_mut(&voice_id).is_some() {
@@ -100,8 +105,8 @@ impl MixerEngine {
         }
     }
 
-    fn retire_stop(&mut self, voice_id: VoiceId, at: acacia_audio_clock::ScheduledTime, fade: Fade) {
-        if matches!(&at, acacia_audio_clock::ScheduledTime::Musical(_)) {
+    fn retire_stop(&mut self, voice_id: AudioVoiceId, at: acacia_audio_clock::AudioScheduledTime, fade: Fade) {
+        if matches!(&at, acacia_audio_clock::AudioScheduledTime::Musical(_)) {
             self.reclaimer.defer(Reclaim::Command(crate::AudioCommand::StopVoiceAt {
                 voice_id,
                 at,

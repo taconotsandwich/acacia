@@ -41,7 +41,7 @@ fn buffered_stretch_preserves_pcm_markers_and_live_controls_across_callback_size
                 for engine in &mut engines {
                     engine
                         .apply_command(AudioCommand::SetVoiceTimeStretch {
-                            voice_id: VoiceId(1),
+                            voice_id: AudioVoiceId(1),
                             options: settings,
                             prepared: None,
                         })

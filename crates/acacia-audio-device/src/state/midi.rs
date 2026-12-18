@@ -1,7 +1,7 @@
 use super::{AudioState, oscillator::StartSource};
-use acacia_audio_clock::ScheduledTime;
+use acacia_audio_clock::AudioScheduledTime;
 use acacia_audio_clock::clock::deadline::ScheduledTimeInternal;
-use acacia_audio_core::{AudioError, VoiceId};
+use acacia_audio_core::{AudioError, AudioVoiceId};
 use acacia_audio_midi::{
     bank::MidiSampleBank, file::MidiFileTimeline, message::MidiMessage, sampler::MidiSamplerMonitor,
     sampler::MidiSamplerOptions, sampler::SamplerInternal, sampler::queue::PacketInternal,
@@ -26,15 +26,15 @@ impl AudioState {
         timeline: Option<&MidiFileTimeline>,
         sampler: MidiSamplerOptions,
         options: &AudioPlayOptions,
-    ) -> Result<VoiceId, AudioError> {
+    ) -> Result<AudioVoiceId, AudioError> {
         self.play_source(StartSource::Midi(bank, timeline, sampler), options)
     }
 
-    pub fn midi_sampler(&self, voice: VoiceId) -> Result<MidiSamplerOptions, AudioError> {
+    pub fn midi_sampler(&self, voice: AudioVoiceId) -> Result<MidiSamplerOptions, AudioError> {
         Ok(self.tracked_midi(voice)?.options)
     }
 
-    pub fn midi_sampler_monitor(&self, voice: VoiceId) -> Result<MidiSamplerMonitor, AudioError> {
+    pub fn midi_sampler_monitor(&self, voice: AudioVoiceId) -> Result<MidiSamplerMonitor, AudioError> {
         Ok(self.tracked_midi(voice)?.monitor.clone())
     }
 
@@ -44,23 +44,28 @@ impl AudioState {
     /// Callback queue rejection is reported by MidiSamplerMonitor.
     pub fn send_midi(
         &self,
-        voice_id: VoiceId,
+        voice_id: AudioVoiceId,
         message: MidiMessage,
-        at: impl Into<ScheduledTime>,
+        at: impl Into<AudioScheduledTime>,
     ) -> Result<(), AudioError> {
         self.send_midi_with(voice_id, message.bytes().len(), at.into(), || Ok(message))
     }
     #[cfg(feature = "script-bridge")]
-    pub fn send_midi_bytes(&self, voice_id: VoiceId, bytes: &[u8], at: ScheduledTime) -> Result<(), AudioError> {
+    pub fn send_midi_bytes(
+        &self,
+        voice_id: AudioVoiceId,
+        bytes: &[u8],
+        at: AudioScheduledTime,
+    ) -> Result<(), AudioError> {
         acacia_audio_midi::message::validate(bytes)?;
         self.send_midi_with(voice_id, bytes.len(), at, || MidiMessage::new(bytes))
     }
 
     fn send_midi_with(
         &self,
-        voice_id: VoiceId,
+        voice_id: AudioVoiceId,
         bytes: usize,
-        at: ScheduledTime,
+        at: AudioScheduledTime,
         build: impl FnOnce() -> Result<MidiMessage, AudioError>,
     ) -> Result<(), AudioError> {
         let source = self.tracked_midi(voice_id)?;
@@ -74,7 +79,7 @@ impl AudioState {
         })
     }
 
-    pub fn clear_midi_messages(&self, voice_id: VoiceId) -> Result<(), AudioError> {
+    pub fn clear_midi_messages(&self, voice_id: AudioVoiceId) -> Result<(), AudioError> {
         self.tracked_midi(voice_id)?;
         self.send_control(AudioCommand::ClearMidiMessages { voice_id })
     }
@@ -82,7 +87,7 @@ impl AudioState {
     /// Reconstruct the file's controllers, held notes, sample positions and
     /// envelopes on the calling thread, then use the normal voice seek ramp.
     /// Chasing uses the current voice playback rate; live input is cleared.
-    pub fn seek_midi(&self, voice_id: VoiceId, frame: u64) -> Result<(), AudioError> {
+    pub fn seek_midi(&self, voice_id: AudioVoiceId, frame: u64) -> Result<(), AudioError> {
         let source = self.tracked_midi(voice_id)?;
         let timeline = source
             .timeline
@@ -103,7 +108,7 @@ impl AudioState {
         self.send_control(AudioCommand::ReplaceMidi { voice_id, sampler })
     }
 
-    pub fn set_midi_looping(&mut self, voice_id: VoiceId, looping: bool) -> Result<(), AudioError> {
+    pub fn set_midi_looping(&mut self, voice_id: AudioVoiceId, looping: bool) -> Result<(), AudioError> {
         if self.tracked_midi(voice_id)?.timeline.is_none() {
             return Err(invalid("live sampler has no file timeline"));
         }
@@ -128,7 +133,7 @@ impl AudioState {
         Ok(())
     }
 
-    fn tracked_midi(&self, voice: VoiceId) -> Result<&TrackedMidi, AudioError> {
+    fn tracked_midi(&self, voice: AudioVoiceId) -> Result<&TrackedMidi, AudioError> {
         self.tracked(voice)?
             .midi
             .as_ref()

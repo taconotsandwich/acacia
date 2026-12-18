@@ -17,7 +17,7 @@ use std::time::{Duration, Instant};
 use acacia_app::App;
 use acacia_audio::{
     AudioClip, AudioClipLoadType, AudioInspection, AudioMixer, AudioMixerSettings, AudioOutputMode, AudioPlayOptions,
-    AudioPlaybackState, AudioState, Fade, VoiceId,
+    AudioPlaybackState, AudioState, AudioVoiceId, Fade,
 };
 use acacia_editor_rs::{EditorContext, EditorEventKind};
 
@@ -337,7 +337,7 @@ pub(super) struct OpenSound {
     file: PathBuf,
     app: App,
     pub(super) clip: Arc<AudioClip>,
-    voice: Option<VoiceId>,
+    voice: Option<AudioVoiceId>,
     manual: bool,
     rendered_at: Instant,
     /// When the voice's current stage is over.

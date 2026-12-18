@@ -12,7 +12,7 @@ impl AudioState {
     pub(super) fn play_command(
         &mut self,
         source: StartSource<'_>,
-        voice_id: VoiceId,
+        voice_id: AudioVoiceId,
         mut start: VoiceStart,
         replacement: bool,
     ) -> Result<AudioCommand, AudioError> {

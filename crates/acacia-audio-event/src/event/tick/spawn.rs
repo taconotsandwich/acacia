@@ -104,7 +104,7 @@ impl AudioEvents {
         controls: &VoiceControls,
         clip: &AudioClip,
         markers: bool,
-        at: acacia_audio_clock::ScheduledTime,
+        at: acacia_audio_clock::AudioScheduledTime,
     ) -> Result<(), AudioError> {
         let bus = tick
             .mixer

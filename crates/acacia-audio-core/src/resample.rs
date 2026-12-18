@@ -70,7 +70,7 @@ pub fn streaming_input_frames(output_frames: usize, source_phase: f64, src_rate:
 }
 
 pub struct ResampleSpec<'a> {
-    pub mix_matrix: Option<&'a crate::ChannelMixMatrix>,
+    pub mix_matrix: Option<&'a crate::AudioChannelMixMatrix>,
     pub render_samples: bool,
     pub history: &'a [f32],
     pub input_channels: usize,
@@ -205,7 +205,7 @@ fn convert_frame<const CAPACITY: usize>(
     direct: bool,
     ratio: f64,
     channels: usize,
-    matrix: Option<&crate::ChannelMixMatrix>,
+    matrix: Option<&crate::AudioChannelMixMatrix>,
     filter: Option<&mut filter::Filter<'_>>,
     destination: &mut [f32],
 ) {

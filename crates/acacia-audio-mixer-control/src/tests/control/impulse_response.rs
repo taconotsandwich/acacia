@@ -285,7 +285,7 @@ fn completing_an_impulse_load_preserves_live_bypass() {
     }
     engine
         .apply_command(AudioCommand::PlayVoice {
-            voice_id: acacia_audio_core::VoiceId(1),
+            voice_id: acacia_audio_core::AudioVoiceId(1),
             source: acacia_audio_voice::voice::source::VoiceSource::Buffer,
             clip_data: std::sync::Arc::from([1.0; 8]),
             clip_sample_rate: 48_000,

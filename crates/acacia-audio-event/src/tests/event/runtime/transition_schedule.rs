@@ -1,8 +1,8 @@
-use acacia_audio_core::VoiceId;
+use acacia_audio_core::AudioVoiceId;
 use acacia_audio_core::clip::AudioClip;
 use acacia_audio_mixer::event::TransitionLatePolicy;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
-use acacia_audio_voice::voice::time_stretch::TimeStretchOptions;
+use acacia_audio_voice::voice::time_stretch::AudioTimeStretchOptions;
 use acacia_audio_voice::voice::time_stretch::TimeStretchQuality;
 
 use super::layer_seek::{begin, level};
@@ -13,11 +13,11 @@ use acacia_audio_voice::voice::time_stretch::processor::PreparedTimeStretchInter
 
 fn replace(
     h: &mut Harness,
-    old: &[VoiceId],
+    old: &[AudioVoiceId],
     at: u64,
     fade: Fade,
 ) -> (
-    acacia_audio_core::memory::vector::DspVec<VoiceId>,
+    acacia_audio_core::memory::vector::DspVec<AudioVoiceId>,
     Arc<acacia_audio_voice::voice::group::GroupStart>,
 ) {
     let clip = AudioClip::buffered(vec![0.25; 4800].into(), 48_000, 1, 4800, 0.1);
@@ -42,7 +42,7 @@ fn replace(
         .unwrap()
 }
 
-fn start(h: &mut Harness) -> Vec<VoiceId> {
+fn start(h: &mut Harness) -> Vec<AudioVoiceId> {
     h.clip("short", 4800);
     h.clip("long", 4800);
     let id = begin(h);
@@ -115,7 +115,7 @@ fn pending_transition_validates_processing_format_and_quality_before_mutating() 
     let (next, gate) = replace(&mut h, &old, 2400, Fade::NONE);
     h.render(1);
     assert_eq!(gate.sample(), None);
-    let options = TimeStretchOptions {
+    let options = AudioTimeStretchOptions {
         tempo: 0.5,
         ..Default::default()
     };
@@ -139,7 +139,7 @@ fn pending_transition_validates_processing_format_and_quality_before_mutating() 
     h.engine
         .apply_command(AudioCommand::SetVoiceTimeStretch {
             voice_id: next[0],
-            options: TimeStretchOptions {
+            options: AudioTimeStretchOptions {
                 quality: TimeStretchQuality::HighQuality,
                 ..options
             },
@@ -151,7 +151,7 @@ fn pending_transition_validates_processing_format_and_quality_before_mutating() 
     h.engine
         .apply_command(AudioCommand::SetVoiceTimeStretch {
             voice_id: next[0],
-            options: TimeStretchOptions { tempo: 0.75, ..options },
+            options: AudioTimeStretchOptions { tempo: 0.75, ..options },
             prepared: None,
         })
         .unwrap();

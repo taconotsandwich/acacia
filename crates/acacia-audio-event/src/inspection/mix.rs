@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::AudioEvents;
 use acacia_audio_analysis::LoudnessSnapshot;
-use acacia_audio_core::{BusId, VoiceId};
+use acacia_audio_core::{AudioVoiceId, BusId};
 use acacia_audio_device::{AudioMixer, AudioState};
 use acacia_audio_spatial::spatial::paths::VoicePath;
 use acacia_audio_voice::voice::monitor::VoiceContribution;
@@ -114,8 +114,8 @@ impl SpectrumInspection {
 }
 
 #[cfg(feature = "analysis")]
-impl From<&acacia_audio_analysis::SpectrumSnapshot> for SpectrumInspection {
-    fn from(snapshot: &acacia_audio_analysis::SpectrumSnapshot) -> Self {
+impl From<&acacia_audio_analysis::AudioSpectrumSnapshot> for SpectrumInspection {
+    fn from(snapshot: &acacia_audio_analysis::AudioSpectrumSnapshot) -> Self {
         let bins = snapshot.magnitudes.len().div_ceil(MAX_SPECTRUM_BANDS).max(1);
         Self {
             bands: snapshot
@@ -144,7 +144,7 @@ impl From<&acacia_audio_analysis::SpectrumSnapshot> for SpectrumInspection {
 /// virtual or paused reads zero.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct VoiceContributionInspection {
-    pub voice: VoiceId,
+    pub voice: AudioVoiceId,
     /// The block's energy after the voice's gains over its energy before them,
     /// as an amplitude, so it includes the pan law.
     pub rendered_gain: f32,
@@ -199,7 +199,7 @@ pub(super) fn capture(
     })
 }
 
-fn voice_paths(audio: &AudioState, voice: VoiceId) -> Vec<VoicePathInspection> {
+fn voice_paths(audio: &AudioState, voice: AudioVoiceId) -> Vec<VoicePathInspection> {
     let paths = audio.voice_paths(voice).0;
     (0u8..)
         .zip(paths)

@@ -2,9 +2,9 @@
 //! the way a client reads it: over the session, through JSON.
 
 #[cfg(feature = "analysis")]
-use acacia_audio_analysis::{SpectrumOptions, SpectrumSnapshot, SpectrumWindow};
+use acacia_audio_analysis::{AudioSpectrumOptions, AudioSpectrumSnapshot, AudioSpectrumWindow};
 use acacia_audio_clock::Fade;
-use acacia_audio_core::{BusId, VoiceId, clip::AudioClip};
+use acacia_audio_core::{AudioVoiceId, BusId, clip::AudioClip};
 use acacia_audio_device::{AudioMixer, AudioState};
 #[cfg(test)]
 use acacia_audio_mixer::mixer::state::MixerEngine;
@@ -137,7 +137,7 @@ impl Game {
     }
 
     /// A centered, looping sine whose loop lands on a whole cycle.
-    fn tone(&mut self, hz: f32, level: f32) -> VoiceId {
+    fn tone(&mut self, hz: f32, level: f32) -> AudioVoiceId {
         let frames = RATE / 5;
         let samples: Vec<f32> = (0..frames)
             .map(|frame| level * (2.0 * PI * hz * frame as f32 / RATE as f32).sin())
@@ -257,7 +257,7 @@ fn an_edit_on_a_bus_that_is_not_there_is_refused() {
 mod spectrum {
     use super::*;
 
-    fn start(game: &mut Game, options: SpectrumOptions) {
+    fn start(game: &mut Game, options: AudioSpectrumOptions) {
         game.accept(json!({"operation": "start_spectrum", "bus": 0, "options": options}));
     }
 
@@ -266,8 +266,8 @@ mod spectrum {
         let mut game = Game::new();
         start(
             &mut game,
-            SpectrumOptions {
-                window: SpectrumWindow::Rectangular,
+            AudioSpectrumOptions {
+                window: AudioSpectrumWindow::Rectangular,
                 ..Default::default()
             },
         );
@@ -294,8 +294,8 @@ mod spectrum {
         let mut game = Game::new();
         start(
             &mut game,
-            SpectrumOptions {
-                window: SpectrumWindow::Rectangular,
+            AudioSpectrumOptions {
+                window: AudioSpectrumWindow::Rectangular,
                 min_hz: 1000.0,
                 max_hz: Some(2000.0),
                 ..Default::default()
@@ -315,9 +315,9 @@ mod spectrum {
         let mut game = Game::new();
         start(
             &mut game,
-            SpectrumOptions {
+            AudioSpectrumOptions {
                 window_size: 16_384,
-                window: SpectrumWindow::Rectangular,
+                window: AudioSpectrumWindow::Rectangular,
                 ..Default::default()
             },
         );
@@ -337,7 +337,7 @@ mod spectrum {
 
     #[test]
     fn a_broken_reading_cannot_break_the_snapshot() {
-        let snapshot = SpectrumSnapshot {
+        let snapshot = AudioSpectrumSnapshot {
             magnitudes: vec![0.25, f32::NAN, f32::INFINITY],
             rms: f32::NAN,
             window_size: 4,
@@ -352,7 +352,7 @@ mod spectrum {
     #[test]
     fn stop_removes_the_row_and_silence_removes_the_section() {
         let mut game = Game::new();
-        start(&mut game, SpectrumOptions::default());
+        start(&mut game, AudioSpectrumOptions::default());
         game.render(4096);
         assert!(game.reading(MASTER).spectrum.is_some());
         game.accept(json!({"operation": "stop_spectrum", "bus": 0}));

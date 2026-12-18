@@ -1,6 +1,6 @@
 use crate::{ReplayFailure, observations::InputCaptureBuffer};
 use acacia_audio_core::memory::{MemoryReservation, buffer::DspBuffer};
-use acacia_audio_core::{AudioError, VoiceId};
+use acacia_audio_core::{AudioError, AudioVoiceId};
 use serde::{Deserialize, Serialize};
 use std::sync::{
     Arc,
@@ -321,7 +321,7 @@ impl RecordedStream {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RecordedStreamReplacement {
-    pub voice_id: VoiceId,
+    pub voice_id: AudioVoiceId,
     pub stream: RecordedStream,
     pub release: Option<RecordedStream>,
     pub start_frame: u64,

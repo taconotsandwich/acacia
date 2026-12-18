@@ -21,7 +21,7 @@ fn play_scheduled_queues_and_dispatches() {
     // Schedule a voice to play at sample 1000
     mixer
         .apply_command(AudioCommand::PlayVoice {
-            voice_id: VoiceId(42),
+            voice_id: AudioVoiceId(42),
             source: VoiceSource::Buffer,
             clip_data: clip,
             clip_sample_rate: 48000,
@@ -46,7 +46,7 @@ fn play_scheduled_queues_and_dispatches() {
     mixer.advance_clock(1);
     mixer.dispatch_scheduled();
     assert!(mixer.scheduled_voices.is_empty());
-    assert!(mixer.active_voices.contains_key(&VoiceId(42)));
+    assert!(mixer.active_voices.contains_key(&AudioVoiceId(42)));
 }
 
 #[test]
@@ -62,7 +62,7 @@ fn play_scheduled_dispatches_by_dsp_sample() {
     for (id, sample) in [(1u32, 3000u64), (2, 1000), (3, 2000)] {
         mixer
             .apply_command(AudioCommand::PlayVoice {
-                voice_id: VoiceId(id),
+                voice_id: AudioVoiceId(id),
                 source: VoiceSource::Buffer,
                 clip_data: clip.clone(),
                 clip_sample_rate: 48000,
@@ -88,8 +88,8 @@ fn play_scheduled_dispatches_by_dsp_sample() {
     mixer.dispatch_scheduled();
     assert_eq!(mixer.scheduled_voices.len(), 1);
     assert_eq!(mixer.active_voices.len(), 2);
-    assert!(mixer.active_voices.contains_key(&VoiceId(2)));
-    assert!(mixer.active_voices.contains_key(&VoiceId(3)));
+    assert!(mixer.active_voices.contains_key(&AudioVoiceId(2)));
+    assert!(mixer.active_voices.contains_key(&AudioVoiceId(3)));
 }
 
 #[test]
@@ -103,7 +103,7 @@ fn play_scheduled_dispatches_during_render() {
 
     mixer
         .apply_command(AudioCommand::PlayVoice {
-            voice_id: VoiceId(99),
+            voice_id: AudioVoiceId(99),
             source: VoiceSource::Buffer,
             clip_data: clip,
             clip_sample_rate: 48000,
@@ -121,7 +121,7 @@ fn play_scheduled_dispatches_during_render() {
     mixer.render(&mut output, 512, 2, 48000);
 
     assert!(mixer.scheduled_voices.is_empty());
-    assert!(mixer.active_voices.contains_key(&VoiceId(99)));
+    assert!(mixer.active_voices.contains_key(&AudioVoiceId(99)));
 }
 
 #[test]
@@ -136,7 +136,7 @@ fn render_dispatches_all_due_scheduled_voices() {
     for id in 0..capacity as u32 {
         mixer
             .apply_command(AudioCommand::PlayVoice {
-                voice_id: VoiceId(id),
+                voice_id: AudioVoiceId(id),
                 source: VoiceSource::Buffer,
                 clip_data: clip.clone(),
                 clip_sample_rate: 48000,
@@ -178,7 +178,7 @@ fn render_chunks_callbacks_larger_than_prepared_buffers() {
     let clip: Arc<[f32]> = vec![1.0f32; frames].into();
     mixer
         .apply_command(AudioCommand::PlayVoice {
-            voice_id: VoiceId(7),
+            voice_id: AudioVoiceId(7),
             source: VoiceSource::Buffer,
             clip_data: clip,
             clip_sample_rate: 48000,
@@ -226,7 +226,7 @@ fn render_matches_non_stereo_callback_sample_count() {
     let clip: Arc<[f32]> = vec![0.5f32; frames].into();
     mixer
         .apply_command(AudioCommand::PlayVoice {
-            voice_id: VoiceId(17),
+            voice_id: AudioVoiceId(17),
             source: VoiceSource::Buffer,
             clip_data: clip,
             clip_sample_rate: 48000,
@@ -269,7 +269,7 @@ fn non_stereo_fade_advances_once_per_frame() {
 
     mixer
         .apply_command(AudioCommand::PlayVoice {
-            voice_id: VoiceId(23),
+            voice_id: AudioVoiceId(23),
             source: VoiceSource::Buffer,
             clip_data: clip,
             clip_sample_rate: 48000,
@@ -279,7 +279,7 @@ fn non_stereo_fade_advances_once_per_frame() {
         .unwrap();
     mixer
         .apply_command(AudioCommand::StopVoice {
-            voice_id: VoiceId(23),
+            voice_id: AudioVoiceId(23),
             fade: Fade::linear(0.001),
         })
         .unwrap();
@@ -310,7 +310,7 @@ fn warmed_render_reuses_scratch_capacity() {
 
     mixer
         .apply_command(AudioCommand::PlayVoice {
-            voice_id: VoiceId(8),
+            voice_id: AudioVoiceId(8),
             source: VoiceSource::Buffer,
             clip_data: active_clip,
             clip_sample_rate: 96000,
@@ -325,7 +325,7 @@ fn warmed_render_reuses_scratch_capacity() {
 
     mixer
         .apply_command(AudioCommand::PlayVoice {
-            voice_id: VoiceId(9),
+            voice_id: AudioVoiceId(9),
             source: VoiceSource::Buffer,
             clip_data: scheduled_clip,
             clip_sample_rate: 22050,
@@ -355,7 +355,7 @@ fn warmed_render_reuses_scratch_capacity() {
         before, after,
         "prepared render should not grow scratch, bus, or voice container capacities"
     );
-    assert!(mixer.active_voices.contains_key(&VoiceId(9)));
+    assert!(mixer.active_voices.contains_key(&AudioVoiceId(9)));
     assert!(output.iter().any(|&sample| sample != 0.0));
 }
 
@@ -372,7 +372,7 @@ fn warmed_render_has_zero_allocations_and_exact_buffer_contract() {
     let mut mixer = MixerEngine::new_from_config(&AudioMixerSettings::default());
     mixer
         .apply_command(AudioCommand::PlayVoice {
-            voice_id: VoiceId(41),
+            voice_id: AudioVoiceId(41),
             source: VoiceSource::Buffer,
             clip_data: Arc::from([0.25f32, -0.5, 0.75, -1.0]),
             clip_sample_rate: SAMPLE_RATE,

@@ -3,7 +3,7 @@ use crate::MixerEngine;
 use acacia_audio_clock::DspClock;
 use acacia_audio_clock::Fade;
 use acacia_audio_core::AudioRenderState;
-use acacia_audio_core::{AudioClip, AudioClipData, AudioError, BusId, VoiceId};
+use acacia_audio_core::{AudioClip, AudioClipData, AudioError, AudioVoiceId, BusId};
 use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_mixer::command::VoiceStart;
 use acacia_audio_mixer::config::AudioMixerSettings;
@@ -27,7 +27,7 @@ fn start_spatial_voice(mixer: &mut MixerEngine, id: u32, position: Vec3, priorit
     let monitor = VoiceMonitor::new(&[], 48_000, 0.0, 0.0, &acacia_audio_core::AudioMemory::default()).unwrap();
     mixer
         .apply_command(AudioCommand::PlayVoice {
-            voice_id: VoiceId(id),
+            voice_id: AudioVoiceId(id),
             source: VoiceSource::Buffer,
             clip_data: Arc::from([0.25; 128]),
             clip_sample_rate: 48_000,
@@ -289,7 +289,7 @@ fn command_queue_bounded_drain() {
 fn spatial_commands_emitted_on_transform_change() {
     use acacia_audio_spatial::SpatialParams;
 
-    let voice_id = VoiceId(42);
+    let voice_id = AudioVoiceId(42);
     let new_position = Vec3::new(3.0, 0.0, -5.0);
     let velocity = Vec3::new(1.0, 0.0, 0.0);
 
@@ -315,7 +315,7 @@ fn spatial_commands_emitted_on_transform_change() {
         spatial: sp,
     } = cmd
     {
-        assert_eq!(vid, VoiceId(42), "voice id should be preserved");
+        assert_eq!(vid, AudioVoiceId(42), "voice id should be preserved");
         assert_eq!(sp.position, new_position, "position should match transform");
         assert_eq!(sp.velocity, velocity, "velocity should be encoded");
     } else {
@@ -488,7 +488,7 @@ fn logarithmic_attenuation_curve_snapshot() {
 #[test]
 fn play_voice_command_snapshot() {
     let cmd = AudioCommand::PlayVoice {
-        voice_id: VoiceId(7),
+        voice_id: AudioVoiceId(7),
         source: VoiceSource::OneShot,
         clip_data: std::sync::Arc::from(vec![0.0f32; 64].as_slice()),
         clip_sample_rate: 44100,

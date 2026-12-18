@@ -3,7 +3,7 @@ use acacia_ffi_abi::{Out, SyncHandleTable};
 use acacia_scripting_core::{StatusCode, error_buffer::set_last_error, ffi::access::read_resource_optional};
 
 use crate::value;
-use acacia_audio_core::VoiceId;
+use acacia_audio_core::AudioVoiceId;
 use acacia_audio_device::AudioState;
 use acacia_audio_voice::voice::monitor::VoiceMonitor;
 
@@ -23,7 +23,8 @@ pub extern "C" fn acacia_audio_voice_monitor_acquire(voice_id: u32, out: Out<'_,
             Ok(out) => out,
             Err(status) => return status,
         };
-        let monitor = match read_resource_optional::<AudioState, _>(|state| state.voice_monitor(VoiceId(voice_id))) {
+        let monitor = match read_resource_optional::<AudioState, _>(|state| state.voice_monitor(AudioVoiceId(voice_id)))
+        {
             Some(Some(Some(monitor))) => monitor,
             Some(Some(None)) => return value::invalid("audio voice monitor is unavailable"),
             _ => {

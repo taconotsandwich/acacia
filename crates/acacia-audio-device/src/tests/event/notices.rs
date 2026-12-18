@@ -6,7 +6,7 @@ use acacia_audio_core::{AudioError, AudioMemory};
 fn decision() -> crate::ConcurrencyDecision {
     crate::ConcurrencyDecision {
         kind: crate::ConcurrencyDecisionKind::Rejected,
-        playback: crate::ConcurrencyPlayback::Voice(acacia_audio_core::VoiceId(1)),
+        playback: crate::ConcurrencyPlayback::Voice(acacia_audio_core::AudioVoiceId(1)),
         replacement: None,
         owner: 0,
         scope: crate::ConcurrencyScope::Group,

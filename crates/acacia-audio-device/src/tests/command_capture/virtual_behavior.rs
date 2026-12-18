@@ -58,7 +58,7 @@ fn config() -> AudioMixerSettings {
     }
 }
 
-fn low(run: &mut Run, settings: VirtualSettings) -> VoiceId {
+fn low(run: &mut Run, settings: VirtualSettings) -> AudioVoiceId {
     run.audio
         .play_event_voice(
             &ramp(),
@@ -75,7 +75,7 @@ fn low(run: &mut Run, settings: VirtualSettings) -> VoiceId {
         .unwrap()
 }
 
-fn high(run: &mut Run) -> VoiceId {
+fn high(run: &mut Run) -> AudioVoiceId {
     run.audio
         .play(
             &clip(),

@@ -57,13 +57,13 @@ impl TryFrom<u8> for TimeStretchQuality {
 /// pitch without changing source duration; one octave is twelve semitones.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
-pub struct TimeStretchOptions {
+pub struct AudioTimeStretchOptions {
     pub tempo: f32,
     pub transpose_semitones: f32,
     pub quality: TimeStretchQuality,
 }
 
-impl Default for TimeStretchOptions {
+impl Default for AudioTimeStretchOptions {
     fn default() -> Self {
         Self {
             tempo: 1.0,
@@ -73,7 +73,7 @@ impl Default for TimeStretchOptions {
     }
 }
 
-impl TimeStretchOptions {
+impl AudioTimeStretchOptions {
     pub fn validate(self) -> Result<(), acacia_audio_core::AudioError> {
         if !self.tempo.is_finite() || !(0.25..=4.0).contains(&self.tempo) {
             return Err(acacia_audio_core::AudioError::InvalidParameter {
@@ -107,7 +107,7 @@ pub trait TimeStretchOptionsInternal: Sized {
     fn active(self) -> bool;
 }
 
-impl TimeStretchOptionsInternal for TimeStretchOptions {
+impl TimeStretchOptionsInternal for AudioTimeStretchOptions {
     fn active(self) -> bool {
         self.tempo != 1.0 || self.transpose_semitones != 0.0
     }

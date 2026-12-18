@@ -1,4 +1,4 @@
-use acacia_audio::{AudioCommand, AudioState, VoiceId};
+use acacia_audio::{AudioCommand, AudioState, AudioVoiceId};
 use acacia_audio_ffi::ffi_types::FfiAudioOscillatorOptions;
 use acacia_audio_ffi::*;
 use acacia_ecs::{WorldTransform2D, WorldTransform3D};
@@ -112,7 +112,7 @@ fn oscillator_ffi_roundtrips_and_preserves_state_on_failed_retunes() {
         );
         assert_eq!(value.frequency, 440.0);
         assert!(
-            matches!(rx.recv().unwrap(), AudioCommand::PlayOscillator { voice_id, .. } if voice_id == VoiceId(voice))
+            matches!(rx.recv().unwrap(), AudioCommand::PlayOscillator { voice_id, .. } if voice_id == AudioVoiceId(voice))
         );
         assert_eq!(
             acacia_audio_voice_set_oscillator(voice, Some(&updated)),
@@ -167,7 +167,7 @@ fn oscillator_ffi_roundtrips_and_preserves_state_on_failed_retunes() {
     assert_eq!(
         world
             .resource::<AudioState>()
-            .oscillator(VoiceId(voice))
+            .oscillator(AudioVoiceId(voice))
             .unwrap()
             .frequency,
         880.0
@@ -255,7 +255,7 @@ fn oscillator_phase_reset_validates_voice_phase_and_command_capacity() {
             StatusCode::Ok
         );
         assert!(
-            matches!(rx.recv().unwrap(), AudioCommand::ResetOscillatorPhase { voice_id, phase: 0.25 } if voice_id == VoiceId(voice))
+            matches!(rx.recv().unwrap(), AudioCommand::ResetOscillatorPhase { voice_id, phase: 0.25 } if voice_id == AudioVoiceId(voice))
         );
         assert!(rx.is_empty());
     })

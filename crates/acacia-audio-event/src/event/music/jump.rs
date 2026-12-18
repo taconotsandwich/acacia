@@ -17,7 +17,7 @@ use super::boundary::music_boundary;
 use super::instrument::{destination_start, instrument_ready};
 use crate::event::tick::EventTick;
 use crate::{event::AudioEvents, event::EventInstance, event::EventState};
-use acacia_audio_clock::{Quantization, ScheduledTime};
+use acacia_audio_clock::{AudioScheduledTime, Quantization};
 use acacia_audio_core::AudioError;
 use acacia_audio_core::AudioEventId;
 use acacia_audio_device::AudioState;
@@ -66,7 +66,7 @@ pub(in crate::event) struct MusicEntry<'a> {
     pub event: &'a str,
     pub seconds: f64,
     pub fade: Fade,
-    pub at: ScheduledTime,
+    pub at: AudioScheduledTime,
 }
 
 /// The clip position a destination enters at: its marker, or else its entry cue,
@@ -101,7 +101,7 @@ pub(in crate::event) fn entry_seconds(
 pub(in crate::event) fn stop_event_voices_at(
     instance: &mut EventInstance,
     audio: &mut AudioState,
-    at: &ScheduledTime,
+    at: &AudioScheduledTime,
     fade: Fade,
 ) -> Result<(), AudioError> {
     for voice in instance
@@ -135,7 +135,7 @@ fn jump_boundary(
     transition: usize,
     quantization: Quantization,
     tick: &mut EventTick<'_>,
-) -> Result<Option<ScheduledTime>, AudioError> {
+) -> Result<Option<AudioScheduledTime>, AudioError> {
     let destination = &instance.definition.timeline.transitions[transition].destination;
     let TransitionDestination::Event { sync, .. } = destination else {
         unreachable!("an event jump comes from an event destination");

@@ -4,8 +4,8 @@
 use std::time::{Duration, Instant};
 
 use acacia_audio::{
-    AudioInspection, BusAnalysisInspection, BusId, LoudnessInspection, MixInspection, SpectrumInspection,
-    SpectrumOptions, SpectrumWindow,
+    AudioInspection, AudioSpectrumOptions, AudioSpectrumWindow, BusAnalysisInspection, BusId, LoudnessInspection,
+    MixInspection, SpectrumInspection,
 };
 
 use super::*;
@@ -340,7 +340,10 @@ fn stopping_stops_what_it_costs_the_game() {
 
 #[test]
 fn the_boxes_set_how_it_analyzes() {
-    assert_eq!(SpectrumFields::default().parse().unwrap(), SpectrumOptions::default());
+    assert_eq!(
+        SpectrumFields::default().parse().unwrap(),
+        AudioSpectrumOptions::default()
+    );
     let fields = SpectrumFields {
         window_size: " 4096 ".to_owned(),
         window: "Blackman".to_owned(),
@@ -350,9 +353,9 @@ fn the_boxes_set_how_it_analyzes() {
     };
     assert_eq!(
         fields.parse().unwrap(),
-        SpectrumOptions {
+        AudioSpectrumOptions {
             window_size: 4096,
-            window: SpectrumWindow::Blackman,
+            window: AudioSpectrumWindow::Blackman,
             hop_size: 512,
             min_hz: 100.0,
             max_hz: Some(2000.5),

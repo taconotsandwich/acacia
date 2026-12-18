@@ -1,7 +1,7 @@
 use crate::mixer::state::ActiveVoice;
 
 use acacia_audio_core::memory::AudioMemoryInternal;
-use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory, VoiceId, memory::MemoryReservation};
+use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory, AudioVoiceId, memory::MemoryReservation};
 pub(crate) const MAX_PHYSICAL_VOICES: usize = 256;
 
 pub const MAX_VIRTUAL_VOICES: usize = 4096;
@@ -79,20 +79,20 @@ impl VoiceTable {
         TableInsert::Evicted(evicted)
     }
 
-    pub fn get(&self, id: &VoiceId) -> Option<&ActiveVoice> {
+    pub fn get(&self, id: &AudioVoiceId) -> Option<&ActiveVoice> {
         self.slots
             .iter()
             .filter_map(Option::as_ref)
             .find(|voice| voice.id == *id)
     }
-    pub fn get_mut(&mut self, id: &VoiceId) -> Option<&mut ActiveVoice> {
+    pub fn get_mut(&mut self, id: &AudioVoiceId) -> Option<&mut ActiveVoice> {
         self.slots
             .iter_mut()
             .filter_map(Option::as_mut)
             .find(|voice| voice.id == *id)
     }
 
-    pub(crate) fn take(&mut self, id: &VoiceId) -> Option<ActiveVoice> {
+    pub(crate) fn take(&mut self, id: &AudioVoiceId) -> Option<ActiveVoice> {
         let slot = self
             .slots
             .iter_mut()
@@ -152,7 +152,7 @@ impl VoiceTable {
     }
 
     #[cfg(any(test, feature = "test-support"))]
-    pub fn contains_key(&self, id: &VoiceId) -> bool {
+    pub fn contains_key(&self, id: &AudioVoiceId) -> bool {
         self.get(id).is_some()
     }
 }
@@ -167,7 +167,7 @@ impl ScheduledVoice {
         self.voice
             .start_at
             .as_ref()
-            .map_or(0, acacia_audio_clock::ScheduledTime::dsp_sample)
+            .map_or(0, acacia_audio_clock::AudioScheduledTime::dsp_sample)
     }
 
     fn priority(&self) -> u8 {
@@ -242,7 +242,7 @@ impl ScheduledTable {
         TableInsert::Evicted(evicted)
     }
 
-    pub(crate) fn take(&mut self, id: &VoiceId) -> Option<ScheduledVoice> {
+    pub(crate) fn take(&mut self, id: &AudioVoiceId) -> Option<ScheduledVoice> {
         let slot = self
             .slots
             .iter_mut()
@@ -250,7 +250,7 @@ impl ScheduledTable {
         self.len -= 1;
         slot.take()
     }
-    pub(crate) fn get_mut(&mut self, id: &VoiceId) -> Option<&mut ScheduledVoice> {
+    pub(crate) fn get_mut(&mut self, id: &AudioVoiceId) -> Option<&mut ScheduledVoice> {
         self.slots
             .iter_mut()
             .filter_map(Option::as_mut)

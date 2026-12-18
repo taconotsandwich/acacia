@@ -1,6 +1,6 @@
 use crate::AudioState;
 use acacia_audio_core::{
-    VoiceId, channels::AudioSpeakerLayout, channels::ChannelMixMatrix, channels::Speaker, clip::AudioClip,
+    AudioVoiceId, channels::AudioChannelMixMatrix, channels::AudioSpeakerLayout, channels::Speaker, clip::AudioClip,
 };
 use acacia_audio_spatial::SpatialParams;
 
@@ -15,7 +15,7 @@ struct Harness {
     audio: AudioState,
     engine: MixerEngine,
     receiver: crossbeam_channel::Receiver<AudioCommand>,
-    voice: VoiceId,
+    voice: AudioVoiceId,
 }
 
 impl Harness {
@@ -45,7 +45,8 @@ impl Harness {
             .play(
                 &source,
                 &AudioPlayOptions {
-                    mix_matrix: explicit.then(|| ChannelMixMatrix::for_layouts(&AudioSpeakerLayout::stereo(), &layout)),
+                    mix_matrix: explicit
+                        .then(|| AudioChannelMixMatrix::for_layouts(&AudioSpeakerLayout::stereo(), &layout)),
                     ..Default::default()
                 },
             )

@@ -2,7 +2,7 @@ use super::*;
 use crate::device::options::{FfiAudioPlayOptions, resolve_play_options};
 use acacia_audio_core::AudioClip;
 use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings, state::options::AudioPlayOptions};
-use acacia_audio_voice::voice::time_stretch::TimeStretchOptions;
+use acacia_audio_voice::voice::time_stretch::AudioTimeStretchOptions;
 use acacia_audio_voice::voice::time_stretch::TimeStretchQuality;
 use acacia_ecs::world::World;
 use acacia_scripting_core::error_buffer::peek_last_error;
@@ -125,7 +125,7 @@ fn playback_time_stretch_options_have_explicit_flags_and_validate_the_quality() 
     let options = resolve(&ffi).unwrap();
     assert_eq!(
         options.time_stretch,
-        TimeStretchOptions {
+        AudioTimeStretchOptions {
             tempo: 1.5,
             transpose_semitones: -7.0,
             quality: TimeStretchQuality::HighQuality,
@@ -134,13 +134,13 @@ fn playback_time_stretch_options_have_explicit_flags_and_validate_the_quality() 
     ffi.time_stretch_quality = 255;
     assert!(resolve(&ffi).is_err());
     ffi.flags = 0;
-    assert_eq!(resolve(&ffi).unwrap().time_stretch, TimeStretchOptions::default());
+    assert_eq!(resolve(&ffi).unwrap().time_stretch, AudioTimeStretchOptions::default());
 }
 
 #[test]
 fn source_processing_defaults_can_be_overridden_with_explicit_unity_options() {
     let source = acacia_audio_mixer::components::AudioSourceSettings {
-        time_stretch: TimeStretchOptions {
+        time_stretch: AudioTimeStretchOptions {
             tempo: 0.75,
             transpose_semitones: 7.0,
             quality: TimeStretchQuality::LowLatency,
@@ -170,6 +170,6 @@ fn source_processing_defaults_can_be_overridden_with_explicit_unity_options() {
     explicit.tempo = 1.0;
     explicit.time_stretch_quality = 1;
     let override_options = resolve(Some(&explicit)).unwrap();
-    assert_eq!(override_options.time_stretch, TimeStretchOptions::default());
+    assert_eq!(override_options.time_stretch, AudioTimeStretchOptions::default());
     assert_eq!(source.time_stretch.tempo, 0.75);
 }

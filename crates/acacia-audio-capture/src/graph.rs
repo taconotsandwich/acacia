@@ -1,7 +1,7 @@
 use super::{RecordedGraphClip, RecordedGraphClipSource};
 use acacia_audio_clock::Fade;
 use acacia_audio_core::memory::AudioMemoryInternal;
-use acacia_audio_core::{AudioClipData, AudioError, VoiceId};
+use acacia_audio_core::{AudioClipData, AudioError, AudioVoiceId};
 use acacia_audio_mixer::AudioCommand;
 use acacia_audio_source_graph::SourceGraphOptions;
 use acacia_audio_source_graph::runtime::replacement::GraphReplacementInternal;
@@ -205,7 +205,7 @@ impl RecordedGraph {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RecordedGraphReplacement<G = RecordedGraph> {
-    pub voice_id: VoiceId,
+    pub voice_id: AudioVoiceId,
     pub graph: G,
     pub at: u64,
     pub fade: Fade,

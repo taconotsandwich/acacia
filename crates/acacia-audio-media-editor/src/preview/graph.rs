@@ -16,8 +16,8 @@ use std::time::{Duration, Instant};
 use acacia_app::App;
 use acacia_audio::{
     AudioClip, AudioClipLoadType, AudioMixerSettings, AudioOutputMode, AudioPlayOptions, AudioPlaybackState,
-    AudioSourceGraph, AudioSourceGraphDefinition, AudioState, Fade, GraphError, GraphReplacementState,
-    SourceGraphOptions, VoiceId, switch_audio_output_mode,
+    AudioSourceGraph, AudioSourceGraphDefinition, AudioState, AudioVoiceId, Fade, GraphError, GraphReplacementState,
+    SourceGraphOptions, switch_audio_output_mode,
 };
 use acacia_audio_source_graph::authoring::AudioGraphCompiler;
 use acacia_core::DiagnosticSeverity;
@@ -128,7 +128,7 @@ pub(crate) struct AuditionEngine {
     rendered_at: Instant,
     bank: acacia_audio::AudioBank,
     clips: HashMap<String, Arc<AudioClip>>,
-    voice: Option<VoiceId>,
+    voice: Option<AudioVoiceId>,
     replacing: bool,
     /// The newest version submitted while a replacement drained. Only one may
     /// drain at a time, and the versions in between have no one to hear them.

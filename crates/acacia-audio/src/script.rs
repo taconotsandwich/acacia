@@ -5,12 +5,19 @@ pub use acacia_audio_analysis::AudioClipAnalysis;
 pub use acacia_audio_analysis::AudioClipAnalysisOptions;
 pub use acacia_audio_analysis::AudioClipAnalysisProgress;
 pub use acacia_audio_analysis::AudioClipAnalysisState;
+#[cfg(feature = "analysis")]
+pub use acacia_audio_analysis::AudioSpectrumOptions;
+#[cfg(feature = "analysis")]
+pub use acacia_audio_analysis::AudioSpectrumSnapshot;
+#[cfg(feature = "analysis")]
+pub use acacia_audio_analysis::AudioSpectrumWindow;
 pub use acacia_audio_bank::AudioBankAssetKind;
 pub use acacia_audio_bank::AudioBankLease;
 pub use acacia_audio_bank::AudioBankLoadOptions;
 pub use acacia_audio_bank::AudioBanks;
 pub use acacia_audio_clock::AudioClock;
 pub use acacia_audio_clock::AudioEffect;
+pub use acacia_audio_clock::AudioScheduledTime;
 pub use acacia_audio_clock::AudioSessionState;
 pub use acacia_audio_clock::Fade;
 pub use acacia_audio_clock::FadeShape;
@@ -31,6 +38,8 @@ pub use acacia_audio_core::AudioMemory;
 pub use acacia_audio_core::AudioMemoryCategory;
 pub use acacia_audio_core::AudioRenderState;
 pub use acacia_audio_core::AudioSampleLoop;
+pub use acacia_audio_core::AudioVoiceId;
+pub use acacia_audio_core::channels::AudioChannelMixMatrix;
 pub use acacia_audio_core::channels::AudioSpeakerLayout;
 pub use acacia_audio_core::clip::AudioClipData;
 pub use acacia_audio_core::clip::Waveform;
@@ -117,5 +126,7 @@ pub use acacia_audio_spatial::AudioRoom;
 pub use acacia_audio_spatial::AudioSurfaceMaterial;
 pub use acacia_audio_spatial::ZoneOverrides;
 pub use acacia_audio_voice::voice::monitor::VoiceMonitor;
+pub use acacia_audio_voice::voice::oscillator::AudioOscillatorOptions;
 pub use acacia_audio_voice::voice::preset::AudioPreset;
 pub use acacia_audio_voice::voice::source::AudioPlaybackState;
+pub use acacia_audio_voice::voice::time_stretch::AudioTimeStretchOptions;

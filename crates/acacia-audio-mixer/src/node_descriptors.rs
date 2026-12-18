@@ -198,7 +198,7 @@ fn listener_selection(
 fn time_stretch_field(
     component: &str,
     table: &Table,
-) -> Result<acacia_audio_voice::voice::time_stretch::TimeStretchOptions, NodeError> {
+) -> Result<acacia_audio_voice::voice::time_stretch::AudioTimeStretchOptions, NodeError> {
     let quality = match string_field(component, table, "TimeStretchQuality", "Balanced")? {
         "LowLatency" => acacia_audio_voice::voice::time_stretch::TimeStretchQuality::LowLatency,
         "Balanced" => acacia_audio_voice::voice::time_stretch::TimeStretchQuality::Balanced,
@@ -210,7 +210,7 @@ fn time_stretch_field(
             ));
         }
     };
-    let options = acacia_audio_voice::voice::time_stretch::TimeStretchOptions {
+    let options = acacia_audio_voice::voice::time_stretch::AudioTimeStretchOptions {
         tempo: f32_field(component, table, "Tempo", 1.0)?,
         transpose_semitones: f32_field(component, table, "TransposeSemitones", 0.0)?,
         quality,

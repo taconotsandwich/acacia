@@ -2,7 +2,7 @@ use super::status_from_audio_error;
 use super::voice::with_audio_state_mut;
 use crate::ffi_types::FfiAudioCone;
 use crate::value;
-use acacia_audio_core::VoiceId;
+use acacia_audio_core::AudioVoiceId;
 use acacia_audio_device::AudioState;
 use acacia_audio_spatial::{spatial::cone::AudioCone, spatial::occlusion::AudioOcclusion};
 use acacia_ffi_abi::{ArgError, In, Out};
@@ -25,7 +25,7 @@ pub extern "C" fn acacia_audio_voice_set_listener_occlusion(
         }
         with_audio_state_mut(|audio| {
             audio.set_listener_occlusion(
-                VoiceId(voice),
+                AudioVoiceId(voice),
                 listener as usize,
                 (enabled != 0).then_some(AudioOcclusion { occlusion, obstruction }),
             )
@@ -53,8 +53,10 @@ pub extern "C" fn acacia_audio_voice_get_listener_occlusion(
         if present.is_null() {
             return report("present", ArgError::Null { len: None });
         }
-        match read_resource::<AudioState, _>(|audio| audio.voice_listener_occlusion(VoiceId(voice), listener as usize))
-            .and_then(|result| result.map_err(status_from_audio_error))
+        match read_resource::<AudioState, _>(|audio| {
+            audio.voice_listener_occlusion(AudioVoiceId(voice), listener as usize)
+        })
+        .and_then(|result| result.map_err(status_from_audio_error))
         {
             Ok(value) => {
                 let params = value.unwrap_or_default();
@@ -83,7 +85,7 @@ pub(super) fn cone(value: FfiAudioCone) -> AudioCone {
 pub extern "C" fn acacia_audio_voice_set_cone(voice: u32, value: In<'_, FfiAudioCone>) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         let value = value.copied().map(cone);
-        with_audio_state_mut(|audio| audio.set_cone(VoiceId(voice), value))
+        with_audio_state_mut(|audio| audio.set_cone(AudioVoiceId(voice), value))
     })
 }
 
@@ -91,6 +93,8 @@ pub extern "C" fn acacia_audio_voice_set_cone(voice: u32, value: In<'_, FfiAudio
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_set_occlusion(voice: u32, occlusion: f32, obstruction: f32) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        with_audio_state_mut(|audio| audio.set_occlusion(VoiceId(voice), AudioOcclusion { occlusion, obstruction }))
+        with_audio_state_mut(|audio| {
+            audio.set_occlusion(AudioVoiceId(voice), AudioOcclusion { occlusion, obstruction })
+        })
     })
 }

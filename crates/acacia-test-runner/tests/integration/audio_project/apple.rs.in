@@ -2,7 +2,7 @@ use super::{apple_capture::AppleCapture, evidence::failure};
 use acacia_audio::{
     AudioBackend, AudioClipData, AudioDevices, AudioInput, AudioInputPermission, AudioMixer,
     AudioNotice, AudioOutputMode, AudioRecording, AudioRecordingOptions, AudioState, BusId, Fade,
-    PlaybackState, VoiceId, VoiceMonitor,
+    PlaybackState, AudioVoiceId, VoiceMonitor,
 };
 use acacia::script::ScriptCtx;
 use acacia_test::native::{EventProbe, Expect, ScriptTest, TestContext, TestStep};
@@ -29,7 +29,7 @@ enum Step {
 #[derive(Default)]
 struct AppleOutputLifecycle {
     step: Step,
-    voice: Option<VoiceId>,
+    voice: Option<AudioVoiceId>,
     monitor: Option<VoiceMonitor>,
     notices: Option<EventProbe<AudioNotice>>,
     recording: Option<AudioRecording>,

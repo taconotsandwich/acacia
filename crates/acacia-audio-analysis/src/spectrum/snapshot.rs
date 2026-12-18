@@ -7,7 +7,7 @@ use acacia_audio_effects::AudioProcessorSnapshotError;
 
 use serde::{Deserialize, Serialize};
 #[derive(Serialize, Deserialize)]
-struct State<O = SpectrumOptions, R = Vec<f32>> {
+struct State<O = AudioSpectrumOptions, R = Vec<f32>> {
     options: O,
     prepared_rate: u32,
     window: WindowState<R>,
@@ -16,13 +16,13 @@ struct State<O = SpectrumOptions, R = Vec<f32>> {
 }
 
 impl SpectrumAnalyzer {
-    fn options(&self) -> (&SpectrumOptions, u32) {
+    fn options(&self) -> (&AudioSpectrumOptions, u32) {
         let RecordedAnalysisDefinition::Spectrum { options, sample_rate } = self.recording.definition() else {
             unreachable!()
         };
         (options, *sample_rate)
     }
-    fn snapshot(&self) -> State<&SpectrumOptions, &[f32]> {
+    fn snapshot(&self) -> State<&AudioSpectrumOptions, &[f32]> {
         let (options, prepared_rate) = self.options();
         State {
             options,

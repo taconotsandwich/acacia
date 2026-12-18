@@ -68,9 +68,9 @@ fn source_velocity_zero_on_first_frame_then_nonzero_when_moving() {
     let (mut state, rx) = test_audio_state();
     let mut cache = AudioSourceVelocityCache::default();
     let entity = Entity::new(1, 0);
-    acacia_audio_device::state::track_source(&mut state, source3d_key(entity), vec![VoiceId(1)]);
+    acacia_audio_device::state::track_source(&mut state, source3d_key(entity), vec![AudioVoiceId(1)]);
     let settings = AudioSourceSettings {
-        instances: vec![VoiceId(1)],
+        instances: vec![AudioVoiceId(1)],
         ..Default::default()
     };
 
@@ -104,9 +104,9 @@ fn source_velocity_zero_on_teleport() {
     let (mut state, rx) = test_audio_state();
     let mut cache = AudioSourceVelocityCache::default();
     let entity = Entity::new(2, 0);
-    acacia_audio_device::state::track_source(&mut state, source3d_key(entity), vec![VoiceId(1)]);
+    acacia_audio_device::state::track_source(&mut state, source3d_key(entity), vec![AudioVoiceId(1)]);
     let settings = AudioSourceSettings {
-        instances: vec![VoiceId(1)],
+        instances: vec![AudioVoiceId(1)],
         ..Default::default()
     };
 
@@ -139,11 +139,11 @@ fn changing_source_orientation_updates_directional_cone_without_motion() {
     let (mut state, rx) = test_audio_state();
     let mut cache = AudioSourceVelocityCache::default();
     let settings = AudioSourceSettings {
-        instances: vec![VoiceId(1)],
+        instances: vec![AudioVoiceId(1)],
         cone: Some(acacia_audio_spatial::spatial::cone::AudioCone::default()),
         ..Default::default()
     };
-    acacia_audio_device::state::track_source(&mut state, source3d_key(Entity::new(1, 0)), vec![VoiceId(1)]);
+    acacia_audio_device::state::track_source(&mut state, source3d_key(Entity::new(1, 0)), vec![AudioVoiceId(1)]);
     for forward in [glam::Vec3::Z, glam::Vec3::X] {
         update_source_spatial(
             &mut state,

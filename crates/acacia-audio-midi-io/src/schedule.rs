@@ -3,7 +3,7 @@ use acacia_audio_midi::MidiQueueOptions;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use crate::MidiHost;
-use acacia_audio_clock::ScheduledTime;
+use acacia_audio_clock::AudioScheduledTime;
 use acacia_audio_core::AudioError;
 use acacia_audio_core::memory::MemoryReservation;
 use acacia_audio_midi::message::MidiMessage;
@@ -52,7 +52,7 @@ pub struct MidiDispatch {
 
 struct Pending {
     id: MidiScheduleId,
-    at: ScheduledTime,
+    at: AudioScheduledTime,
     message: MidiMessage,
     storage: MemoryReservation,
 }
@@ -96,7 +96,7 @@ impl MidiScheduler {
 
     pub fn schedule(
         &mut self,
-        at: impl Into<ScheduledTime>,
+        at: impl Into<AudioScheduledTime>,
         message: MidiMessage,
     ) -> Result<MidiScheduleId, AudioError> {
         self.schedule_with(at.into(), message.bytes().len(), || Ok(message))
@@ -104,7 +104,7 @@ impl MidiScheduler {
 
     fn schedule_with(
         &mut self,
-        at: ScheduledTime,
+        at: AudioScheduledTime,
         length: usize,
         build: impl FnOnce() -> Result<MidiMessage, AudioError>,
     ) -> Result<MidiScheduleId, AudioError> {
@@ -117,7 +117,7 @@ impl MidiScheduler {
 
     fn admit(
         &mut self,
-        at: ScheduledTime,
+        at: AudioScheduledTime,
         length: usize,
         build: impl FnOnce() -> Result<MidiMessage, AudioError>,
     ) -> Result<MidiScheduleId, AudioError> {
@@ -174,13 +174,13 @@ impl MidiScheduler {
 
 pub trait MidiSchedulerInternal: Sized {
     #[cfg(feature = "script-bridge")]
-    fn schedule_bytes(&mut self, at: ScheduledTime, bytes: &[u8]) -> Result<MidiScheduleId, AudioError>;
+    fn schedule_bytes(&mut self, at: AudioScheduledTime, bytes: &[u8]) -> Result<MidiScheduleId, AudioError>;
     fn pop_due_if(&mut self, accept: impl FnOnce(&MidiMessage) -> bool) -> Result<Option<MidiDispatch>, AudioError>;
 }
 
 impl MidiSchedulerInternal for MidiScheduler {
     #[cfg(feature = "script-bridge")]
-    fn schedule_bytes(&mut self, at: ScheduledTime, bytes: &[u8]) -> Result<MidiScheduleId, AudioError> {
+    fn schedule_bytes(&mut self, at: AudioScheduledTime, bytes: &[u8]) -> Result<MidiScheduleId, AudioError> {
         acacia_audio_midi::message::validate(bytes)?;
         self.schedule_with(at, bytes.len(), || MidiMessage::new(bytes))
     }

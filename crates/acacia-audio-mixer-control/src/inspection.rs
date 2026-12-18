@@ -1,5 +1,5 @@
 use acacia_audio_clock::AudioEffect;
-use acacia_audio_core::{BusId, VcaId, VoiceId};
+use acacia_audio_core::{AudioVoiceId, BusId, VcaId};
 use acacia_audio_effects::cost::CpuCost;
 use acacia_audio_effects::effects::AudioEffectKind;
 use acacia_audio_effects::effects::AudioEffectParameterInfo;
@@ -13,7 +13,7 @@ use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AudioVoiceInspection {
-    pub id: VoiceId,
+    pub id: AudioVoiceId,
     pub bus: BusId,
     pub volume: f32,
     pub playback_rate: f32,

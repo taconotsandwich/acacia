@@ -4,10 +4,10 @@
 use std::f32::consts::FRAC_1_SQRT_2;
 
 use acacia_audio::{
-    AudioReflectSettings, BusHdrInspection, BusId, GeometryDimension, HdrConfig, HdrReleaseMode,
+    AudioReflectSettings, AudioVoiceId, BusHdrInspection, BusId, GeometryDimension, HdrConfig, HdrReleaseMode,
     ListenerReverbBusTarget, ListenerReverbZoneContribution, ListenerSpatialInspection, MixInspection,
     ReflectInspection, ReverbBusSlotInspection, RoomPortalInspection, RoomPortalRouteInspection, SpatialInspection,
-    VoiceContributionInspection, VoiceId, VoicePathInspection,
+    VoiceContributionInspection, VoicePathInspection,
 };
 use acacia_zone_editor::debugger::report::{ZoneDebugDimension, ZoneDebugQueryRequest};
 use serde_json::json;
@@ -88,7 +88,7 @@ fn path() -> serde_json::Value {
 
 fn a_voice(voice: u32, paths: Vec<VoicePathInspection>) -> VoiceContributionInspection {
     VoiceContributionInspection {
-        voice: VoiceId(voice),
+        voice: AudioVoiceId(voice),
         rendered_gain: 1.0,
         bus: MASTER,
         bus_path: vec!["Master".to_owned()],
@@ -270,7 +270,7 @@ fn voice_graph_and_profiler_render_listener_sends_bus_slots_fades_rooms_portals_
             active: true,
         }],
         portal_routes: vec![RoomPortalRouteInspection {
-            voice: VoiceId(7),
+            voice: AudioVoiceId(7),
             listener: 0,
             dimension: GeometryDimension::ThreeD,
             source_room: None,

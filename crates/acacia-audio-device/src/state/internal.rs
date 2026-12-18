@@ -7,7 +7,7 @@ use crate::processor::AudioProcessors;
 use acacia_audio_clock::transport::RuntimeSender;
 use acacia_audio_clock::{DspClock, Fade};
 use acacia_audio_core::memory::vector::DspVec;
-use acacia_audio_core::{AudioClip, AudioError, BusId, VoiceId};
+use acacia_audio_core::{AudioClip, AudioError, AudioVoiceId, BusId};
 use acacia_audio_io::output::AudioOutputFormat;
 use acacia_audio_io::runtime_control::AudioRuntimeControl;
 use acacia_audio_mixer::backend::AudioBackend;
@@ -74,21 +74,21 @@ pub trait AudioStateInternal: Sized {
         options: &impl acacia_audio_mixer_control::preset::PlayPresetOptions,
         key_off: bool,
         ducking: acacia_audio_mixer::command::DuckingRamp,
-    ) -> Result<VoiceId, AudioError>;
+    ) -> Result<AudioVoiceId, AudioError>;
 
     fn set_event_ducking(
         &self,
-        voice_id: VoiceId,
+        voice_id: AudioVoiceId,
         ducking: acacia_audio_mixer::command::DuckingRamp,
     ) -> Result<(), AudioError>;
 
     fn concurrency_internal(&self) -> &crate::event::concurrency::SharedConcurrency;
 
-    fn check_graph_replacement(&mut self, voice: VoiceId, identity: u64) -> Result<(), AudioError>;
+    fn check_graph_replacement(&mut self, voice: AudioVoiceId, identity: u64) -> Result<(), AudioError>;
 
     fn replace_graph_edit(
         &mut self,
-        voice: VoiceId,
+        voice: AudioVoiceId,
         identity: Option<u64>,
         graph: &acacia_audio_source_graph::AudioSourceGraph,
         at: u64,
@@ -97,14 +97,14 @@ pub trait AudioStateInternal: Sized {
 
     fn send_graph_edit(
         &mut self,
-        voice: VoiceId,
+        voice: AudioVoiceId,
         graph_id: u64,
         name: &str,
         value: Option<GraphValue>,
         at: u64,
     ) -> Result<(), AudioError>;
 
-    fn published_reflections(&self) -> impl Iterator<Item = (VoiceId, &[VoiceTap])>;
+    fn published_reflections(&self) -> impl Iterator<Item = (AudioVoiceId, &[VoiceTap])>;
 
     fn set_reflection_settings_issue(&mut self, issue: Option<String>);
 
@@ -112,7 +112,7 @@ pub trait AudioStateInternal: Sized {
     #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
     fn set_voice_emitters(
         &mut self,
-        emitters: std::collections::HashMap<VoiceId, acacia_audio_spatial::spatial::rooms::emitters::VoiceEmitter>,
+        emitters: std::collections::HashMap<AudioVoiceId, acacia_audio_spatial::spatial::rooms::emitters::VoiceEmitter>,
     );
 
     fn finish_output_mode(&mut self, mode: acacia_audio_mixer::AudioOutputMode, succeeded: bool);
@@ -134,7 +134,7 @@ pub trait AudioStateInternal: Sized {
     fn service_virtual_rewinds(&mut self);
 
     /// What each live voice last put into the mix, in voice order.
-    fn voice_contributions(&self) -> Vec<(VoiceId, BusId, VoiceContribution)>;
+    fn voice_contributions(&self) -> Vec<(AudioVoiceId, BusId, VoiceContribution)>;
 
     fn bind_processors(&self, processors: &AudioProcessors) -> Result<(), AudioError>;
 
@@ -142,7 +142,7 @@ pub trait AudioStateInternal: Sized {
 
     fn install_modulator(
         &mut self,
-        voice: VoiceId,
+        voice: AudioVoiceId,
         slot: usize,
         modulator: Option<Modulator>,
         initial_control: Option<ModulatorAction>,
@@ -224,19 +224,19 @@ pub trait AudioStateInternal: Sized {
         layers: &[(&AudioClip, impl acacia_audio_mixer_control::preset::PlayPresetOptions)],
         key_off: bool,
         ducking: acacia_audio_mixer::command::DuckingRamp,
-    ) -> Result<(DspVec<VoiceId>, Arc<acacia_audio_voice::voice::group::GroupStart>), AudioError>;
+    ) -> Result<(DspVec<AudioVoiceId>, Arc<acacia_audio_voice::voice::group::GroupStart>), AudioError>;
 
     fn cancel_event_group(
         &mut self,
-        old: impl Iterator<Item = VoiceId> + Clone,
-        replacements: impl Iterator<Item = VoiceId> + Clone,
+        old: impl Iterator<Item = AudioVoiceId> + Clone,
+        replacements: impl Iterator<Item = AudioVoiceId> + Clone,
         progress: &acacia_audio_mixer::event::transition_status::TransitionProgress,
     ) -> Result<bool, AudioError>;
 
     #[allow(clippy::too_many_arguments)]
     fn transition_event_group(
         &mut self,
-        old: &[VoiceId],
+        old: &[AudioVoiceId],
         layers: &[(&AudioClip, impl acacia_audio_mixer_control::preset::PlayPresetOptions)],
         key_off: bool,
         paused: bool,
@@ -247,7 +247,7 @@ pub trait AudioStateInternal: Sized {
         bridge_frames: Option<u64>,
     ) -> Result<
         (
-            DspVec<VoiceId>,
+            DspVec<AudioVoiceId>,
             Arc<acacia_audio_mixer::event::transition_status::TransitionProgress>,
         ),
         AudioError,
@@ -333,13 +333,13 @@ impl AudioStateInternal for AudioState {
         options: &impl acacia_audio_mixer_control::preset::PlayPresetOptions,
         key_off: bool,
         ducking: acacia_audio_mixer::command::DuckingRamp,
-    ) -> Result<VoiceId, AudioError> {
+    ) -> Result<AudioVoiceId, AudioError> {
         AudioState::play_event_voice(self, clip, options, key_off, ducking)
     }
 
     fn set_event_ducking(
         &self,
-        voice_id: VoiceId,
+        voice_id: AudioVoiceId,
         ducking: acacia_audio_mixer::command::DuckingRamp,
     ) -> Result<(), AudioError> {
         AudioState::set_event_ducking(self, voice_id, ducking)
@@ -349,13 +349,13 @@ impl AudioStateInternal for AudioState {
         AudioState::concurrency_internal(self)
     }
 
-    fn check_graph_replacement(&mut self, voice: VoiceId, identity: u64) -> Result<(), AudioError> {
+    fn check_graph_replacement(&mut self, voice: AudioVoiceId, identity: u64) -> Result<(), AudioError> {
         AudioState::check_graph_replacement(self, voice, identity)
     }
 
     fn replace_graph_edit(
         &mut self,
-        voice: VoiceId,
+        voice: AudioVoiceId,
         identity: Option<u64>,
         graph: &acacia_audio_source_graph::AudioSourceGraph,
         at: u64,
@@ -366,7 +366,7 @@ impl AudioStateInternal for AudioState {
 
     fn send_graph_edit(
         &mut self,
-        voice: VoiceId,
+        voice: AudioVoiceId,
         graph_id: u64,
         name: &str,
         value: Option<GraphValue>,
@@ -375,7 +375,7 @@ impl AudioStateInternal for AudioState {
         AudioState::send_graph_edit(self, voice, graph_id, name, value, at)
     }
 
-    fn published_reflections(&self) -> impl Iterator<Item = (VoiceId, &[VoiceTap])> {
+    fn published_reflections(&self) -> impl Iterator<Item = (AudioVoiceId, &[VoiceTap])> {
         AudioState::published_reflections(self)
     }
 
@@ -386,7 +386,7 @@ impl AudioStateInternal for AudioState {
     #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
     fn set_voice_emitters(
         &mut self,
-        emitters: std::collections::HashMap<VoiceId, acacia_audio_spatial::spatial::rooms::emitters::VoiceEmitter>,
+        emitters: std::collections::HashMap<AudioVoiceId, acacia_audio_spatial::spatial::rooms::emitters::VoiceEmitter>,
     ) {
         AudioState::set_voice_emitters(self, emitters)
     }
@@ -423,7 +423,7 @@ impl AudioStateInternal for AudioState {
         AudioState::service_virtual_rewinds(self)
     }
 
-    fn voice_contributions(&self) -> Vec<(VoiceId, BusId, VoiceContribution)> {
+    fn voice_contributions(&self) -> Vec<(AudioVoiceId, BusId, VoiceContribution)> {
         AudioState::voice_contributions(self)
     }
 
@@ -437,7 +437,7 @@ impl AudioStateInternal for AudioState {
 
     fn install_modulator(
         &mut self,
-        voice: VoiceId,
+        voice: AudioVoiceId,
         slot: usize,
         modulator: Option<Modulator>,
         initial_control: Option<ModulatorAction>,
@@ -550,14 +550,14 @@ impl AudioStateInternal for AudioState {
         layers: &[(&AudioClip, impl acacia_audio_mixer_control::preset::PlayPresetOptions)],
         key_off: bool,
         ducking: acacia_audio_mixer::command::DuckingRamp,
-    ) -> Result<(DspVec<VoiceId>, Arc<acacia_audio_voice::voice::group::GroupStart>), AudioError> {
+    ) -> Result<(DspVec<AudioVoiceId>, Arc<acacia_audio_voice::voice::group::GroupStart>), AudioError> {
         AudioState::play_event_group(self, layers, key_off, ducking)
     }
 
     fn cancel_event_group(
         &mut self,
-        old: impl Iterator<Item = VoiceId> + Clone,
-        replacements: impl Iterator<Item = VoiceId> + Clone,
+        old: impl Iterator<Item = AudioVoiceId> + Clone,
+        replacements: impl Iterator<Item = AudioVoiceId> + Clone,
         progress: &acacia_audio_mixer::event::transition_status::TransitionProgress,
     ) -> Result<bool, AudioError> {
         AudioState::cancel_event_group(self, old, replacements, progress)
@@ -565,7 +565,7 @@ impl AudioStateInternal for AudioState {
 
     fn transition_event_group(
         &mut self,
-        old: &[VoiceId],
+        old: &[AudioVoiceId],
         layers: &[(&AudioClip, impl acacia_audio_mixer_control::preset::PlayPresetOptions)],
         key_off: bool,
         paused: bool,
@@ -576,7 +576,7 @@ impl AudioStateInternal for AudioState {
         bridge_frames: Option<u64>,
     ) -> Result<
         (
-            DspVec<VoiceId>,
+            DspVec<AudioVoiceId>,
             Arc<acacia_audio_mixer::event::transition_status::TransitionProgress>,
         ),
         AudioError,

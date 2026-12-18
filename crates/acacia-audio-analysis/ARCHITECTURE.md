@@ -28,7 +28,7 @@ Package: `acacia-audio`. Zone: runtime.
 | `analyzer` | `AudioAnalyzer`, `MAX_BUS_ANALYZERS`, `AnalyzerSlots`, `empty_slots` |
 | `envelope` | `EnvelopeAnalyzer`, `EnvelopeOptions`, `EnvelopeMode` (peak or RMS), `EnvelopeShared`, `EnvelopeSnapshot` |
 | `loudness` | `LoudnessAnalyzer`, `LoudnessShared`, `LoudnessSnapshot`, `LoudnessHistogram`; `filter` (K-weighting), `integrate` (gating), `histogram` |
-| `spectrum` | `SpectrumAnalyzer`, `SpectrumOptions`, `SpectrumWindow`, `SpectrumShared`, `MIN_SPECTRUM_WINDOW`, `MAX_SPECTRUM_WINDOW` (`analysis`) |
+| `spectrum` | `SpectrumAnalyzer`, `AudioSpectrumOptions`, `AudioSpectrumWindow`, `SpectrumShared`, `MIN_SPECTRUM_WINDOW`, `MAX_SPECTRUM_WINDOW` (`analysis`) |
 | `constant_q` | `ConstantQAnalyzer` with per-band kernels built on the control thread (`analysis`) |
 | `onset` | `OnsetAnalyzer`, `OnsetOptions`, `OnsetEvent`; `shared` and `detect` hold the event queue and peak picking (`analysis`) |
 | `offline` | `AudioClipAnalysis`, `AudioClipAnalysisOptions`, `AudioClipAnalysisProgress`, `AudioClipAnalysisState`; `taps` drives the analyzers |

@@ -23,12 +23,12 @@ pub use recording::{RecordedDeadline, RecordedDeadlineUpdate, RecordedScheduledT
 
 /// An absolute sample or a retained position on a musical clock.
 #[derive(Clone, Debug, PartialEq)]
-pub enum ScheduledTime {
+pub enum AudioScheduledTime {
     DspSample(u64),
     Musical(MusicalTime),
 }
 
-impl ScheduledTime {
+impl AudioScheduledTime {
     /// Last deadline accepted by the renderer. A queued tempo edit becomes
     /// visible when the renderer consumes its command, before the next block.
     pub fn dsp_sample(&self) -> u64 {
@@ -43,7 +43,7 @@ impl ScheduledTime {
     }
 }
 
-impl From<u64> for ScheduledTime {
+impl From<u64> for AudioScheduledTime {
     fn from(sample: u64) -> Self {
         Self::DspSample(sample)
     }
@@ -151,7 +151,7 @@ impl BeatClock {
         &mut self,
         state: &(impl ScheduleHost + ?Sized),
         quantization: Quantization,
-    ) -> Result<ScheduledTime, AudioError> {
+    ) -> Result<AudioScheduledTime, AudioError> {
         let beat = self.quantized_beat(quantization)?;
         self.schedule_beat(state, beat)
     }
@@ -163,7 +163,7 @@ impl BeatClock {
         &mut self,
         state: &(impl ScheduleHost + ?Sized),
         beat: f64,
-    ) -> Result<ScheduledTime, AudioError> {
+    ) -> Result<AudioScheduledTime, AudioError> {
         self.retain_beat(
             state.clock_handle(),
             state.deadline_sink(),
@@ -189,7 +189,7 @@ pub trait ScheduledTimeInternal: Sized {
     fn validate_clock(&self, clock: &Arc<DspClock>, generation: u64) -> Result<(), AudioError>;
 }
 
-impl ScheduledTimeInternal for ScheduledTime {
+impl ScheduledTimeInternal for AudioScheduledTime {
     fn offset_frames(&self, frames: u64) -> Self {
         match self {
             Self::DspSample(sample) => Self::DspSample(sample.saturating_add(frames)),
@@ -229,7 +229,7 @@ pub trait BeatClockSchedulingInternal: Sized {
         sink: Arc<dyn DeadlineSink>,
         generation: u64,
         beat: f64,
-    ) -> Result<ScheduledTime, AudioError>;
+    ) -> Result<AudioScheduledTime, AudioError>;
 }
 
 impl SharedMusicalSchedule {
@@ -240,7 +240,7 @@ impl SharedMusicalSchedule {
         generation: u64,
         beat: f64,
         sample: u64,
-    ) -> Result<ScheduledTime, AudioError> {
+    ) -> Result<AudioScheduledTime, AudioError> {
         self.deadlines.prune();
         if self.deadlines.points.len() >= 4096 {
             return Err(invalid("at most 4096 pending musical positions are supported"));
@@ -262,7 +262,7 @@ impl SharedMusicalSchedule {
         )?;
         insertion.commit(std::iter::once(Arc::clone(&point)));
         self.deadlines.sink = Some(sink);
-        Ok(ScheduledTime::Musical(MusicalTime {
+        Ok(AudioScheduledTime::Musical(MusicalTime {
             point,
             offset_frames: 0,
         }))
@@ -288,7 +288,7 @@ impl BeatClockSchedulingInternal for BeatClock {
         sink: Arc<dyn DeadlineSink>,
         generation: u64,
         beat: f64,
-    ) -> Result<ScheduledTime, AudioError> {
+    ) -> Result<AudioScheduledTime, AudioError> {
         if !beat.is_finite() || beat < 0.0 {
             return Err(invalid("beat must be finite and nonnegative"));
         }

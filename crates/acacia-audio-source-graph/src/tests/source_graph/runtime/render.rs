@@ -5,7 +5,7 @@ use crate::{GraphPin, SourceGraphOptions};
 use acacia_audio_capture_api::ReplayFailure;
 use acacia_audio_core::AudioMemory;
 use acacia_audio_voice::voice::granular::GranularOptions;
-use acacia_audio_voice::voice::oscillator::OscillatorOptions;
+use acacia_audio_voice::voice::oscillator::AudioOscillatorOptions;
 
 const RATE: u32 = 48_000;
 
@@ -35,7 +35,7 @@ fn oscillator() -> AudioSourceGraphDefinition {
         .node(
             1,
             SourceGraphNodeKind::Oscillator {
-                options: OscillatorOptions::default(),
+                options: AudioOscillatorOptions::default(),
             },
         )
         .output("audio", GraphPin::new(1, "audio"));
@@ -49,7 +49,7 @@ fn gained(gain: SourceGraphNodeKind) -> AudioSourceGraphDefinition {
         .node(
             1,
             SourceGraphNodeKind::Oscillator {
-                options: OscillatorOptions::default(),
+                options: AudioOscillatorOptions::default(),
             },
         )
         .node(2, SourceGraphNodeKind::Gain { channels: 1, gain: 1.0 })

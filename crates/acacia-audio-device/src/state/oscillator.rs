@@ -1,9 +1,9 @@
 use super::AudioState;
-use acacia_audio_core::{AudioClip, AudioClipData, AudioError, VoiceId};
+use acacia_audio_core::{AudioClip, AudioClipData, AudioError, AudioVoiceId};
 use acacia_audio_midi::sampler::options::MidiSamplerOptionsInternal;
 use acacia_audio_mixer::{command::AudioCommand, state::options::AudioPlayOptions};
+use acacia_audio_voice::voice::oscillator::AudioOscillatorOptions;
 use acacia_audio_voice::voice::oscillator::OscillatorInternal;
-use acacia_audio_voice::voice::oscillator::OscillatorOptions;
 #[derive(Clone, Copy)]
 pub(crate) enum StartSource<'a> {
     Clip(&'a AudioClip),
@@ -13,7 +13,7 @@ pub(crate) enum StartSource<'a> {
         acacia_audio_midi::sampler::MidiSamplerOptions,
     ),
     Graph(&'a acacia_audio_source_graph::AudioSourceGraph),
-    Oscillator(OscillatorOptions),
+    Oscillator(AudioOscillatorOptions),
     Granular(&'a AudioClip, acacia_audio_voice::voice::granular::GranularOptions),
 }
 
@@ -102,7 +102,7 @@ impl<'a> StartSource<'a> {
             _ => None,
         }
     }
-    pub(super) fn oscillator(self) -> Option<OscillatorOptions> {
+    pub(super) fn oscillator(self) -> Option<AudioOscillatorOptions> {
         match self {
             Self::Oscillator(options) => Some(options),
             _ => None,
@@ -113,12 +113,12 @@ impl<'a> StartSource<'a> {
 impl AudioState {
     pub fn play_oscillator(
         &mut self,
-        oscillator: OscillatorOptions,
+        oscillator: AudioOscillatorOptions,
         options: &AudioPlayOptions,
-    ) -> Result<VoiceId, AudioError> {
+    ) -> Result<AudioVoiceId, AudioError> {
         self.play_source(StartSource::Oscillator(oscillator), options)
     }
-    pub fn oscillator(&self, voice: VoiceId) -> Result<OscillatorOptions, AudioError> {
+    pub fn oscillator(&self, voice: AudioVoiceId) -> Result<AudioOscillatorOptions, AudioError> {
         self.tracked(voice)?.oscillator.ok_or(AudioError::InvalidParameter {
             name: "voice",
             reason: "is not a live oscillator",
@@ -126,7 +126,11 @@ impl AudioState {
     }
     /// Change the waveform or frequency without restarting phase. Changing
     /// the noise seed restarts only the noise sequence.
-    pub fn set_oscillator(&mut self, voice_id: VoiceId, oscillator: OscillatorOptions) -> Result<(), AudioError> {
+    pub fn set_oscillator(
+        &mut self,
+        voice_id: AudioVoiceId,
+        oscillator: AudioOscillatorOptions,
+    ) -> Result<(), AudioError> {
         oscillator.validate(self.clock.sample_rate())?;
         self.oscillator(voice_id)?;
         self.send_control(AudioCommand::SetOscillator { voice_id, oscillator })?;
@@ -140,7 +144,7 @@ impl AudioState {
     /// Set phase to a fraction of one cycle in [0, 1) at the next command boundary.
     /// A scheduled or paused oscillator keeps this phase until it renders again.
     /// Playback position, effect state, and the noise sequence are unchanged.
-    pub fn reset_oscillator_phase(&mut self, voice_id: VoiceId, phase: f64) -> Result<(), AudioError> {
+    pub fn reset_oscillator_phase(&mut self, voice_id: AudioVoiceId, phase: f64) -> Result<(), AudioError> {
         acacia_audio_voice::voice::oscillator::Oscillator::validate_phase(phase)?;
         self.oscillator(voice_id)?;
         self.send_control(AudioCommand::ResetOscillatorPhase { voice_id, phase })

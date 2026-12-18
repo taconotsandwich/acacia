@@ -6,7 +6,7 @@ use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_audio_voice::voice::granular::GrainEnvelope;
 use acacia_audio_voice::voice::granular::GranularOptions;
-use acacia_audio_voice::voice::oscillator::OscillatorOptions;
+use acacia_audio_voice::voice::oscillator::AudioOscillatorOptions;
 
 #[test]
 fn command_capture_checkpoint_preserves_generator_phase_random_state_and_live_controls() {
@@ -19,7 +19,7 @@ fn command_capture_checkpoint_preserves_generator_phase_random_state_and_live_co
     ] {
         for scheduled in [false, true] {
             let mut run = Run::new();
-            let options = OscillatorOptions {
+            let options = AudioOscillatorOptions {
                 waveform,
                 frequency: 733.713,
                 noise_seed: 817,
@@ -46,7 +46,7 @@ fn command_capture_checkpoint_preserves_generator_phase_random_state_and_live_co
             run.audio
                 .set_oscillator(
                     id,
-                    OscillatorOptions {
+                    AudioOscillatorOptions {
                         frequency: 411.731,
                         ..options
                     },
@@ -57,7 +57,7 @@ fn command_capture_checkpoint_preserves_generator_phase_random_state_and_live_co
             run.audio
                 .set_oscillator(
                     id,
-                    OscillatorOptions {
+                    AudioOscillatorOptions {
                         waveform: Waveform::Noise,
                         noise_seed: 219,
                         ..options
@@ -85,7 +85,7 @@ fn command_capture_checkpoint_preserves_paused_and_virtual_generator_voices() {
         voices.push(
             run.audio
                 .play_oscillator(
-                    OscillatorOptions {
+                    AudioOscillatorOptions {
                         waveform: Waveform::Noise,
                         noise_seed: 919 + index,
                         ..Default::default()
@@ -200,7 +200,7 @@ fn command_capture_checkpoint_rejects_missing_mismatched_or_corrupt_generator_hi
                 .unwrap();
         } else {
             run.audio
-                .play_oscillator(OscillatorOptions::default(), &AudioPlayOptions::default())
+                .play_oscillator(AudioOscillatorOptions::default(), &AudioPlayOptions::default())
                 .unwrap();
         }
         run.render(311);

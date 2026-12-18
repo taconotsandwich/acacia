@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
 use super::AudioState;
-use acacia_audio_core::{AudioError, VoiceId};
+use acacia_audio_core::{AudioError, AudioVoiceId};
 use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_spatial::spatial::paths::VoicePaths;
 use acacia_audio_spatial::{
@@ -20,7 +20,7 @@ impl AudioState {
     /// Read the last accepted additional occlusion for one listener path.
     pub fn voice_listener_occlusion(
         &self,
-        voice_id: VoiceId,
+        voice_id: AudioVoiceId,
         listener: usize,
     ) -> Result<Option<AudioOcclusion>, AudioError> {
         super::listeners::validate_index(listener)?;
@@ -39,7 +39,7 @@ impl AudioState {
     /// spatialization; soundfields filter before decoding and speaker inserts.
     pub fn set_listener_occlusion(
         &self,
-        voice_id: VoiceId,
+        voice_id: AudioVoiceId,
         listener: usize,
         occlusion: Option<AudioOcclusion>,
     ) -> Result<(), AudioError> {
@@ -64,17 +64,17 @@ impl AudioState {
         Ok(())
     }
 
-    pub fn set_cone(&self, voice_id: VoiceId, cone: Option<AudioCone>) -> Result<(), AudioError> {
+    pub fn set_cone(&self, voice_id: AudioVoiceId, cone: Option<AudioCone>) -> Result<(), AudioError> {
         cone.map_or(Ok(()), AudioCone::validate)?;
         self.send_spatial_control(voice_id, AudioCommand::SetVoiceCone { voice_id, cone })
     }
 
-    pub fn set_occlusion(&self, voice_id: VoiceId, occlusion: AudioOcclusion) -> Result<(), AudioError> {
+    pub fn set_occlusion(&self, voice_id: AudioVoiceId, occlusion: AudioOcclusion) -> Result<(), AudioError> {
         occlusion.validate()?;
         self.send_spatial_control(voice_id, AudioCommand::SetVoiceOcclusion { voice_id, occlusion })
     }
 
-    fn send_spatial_control(&self, voice_id: VoiceId, command: AudioCommand) -> Result<(), AudioError> {
+    fn send_spatial_control(&self, voice_id: AudioVoiceId, command: AudioCommand) -> Result<(), AudioError> {
         if self.voice_state(voice_id) == AudioPlaybackState::Inactive {
             return Err(AudioError::NoVoiceSlot);
         }
@@ -83,7 +83,7 @@ impl AudioState {
 
     /// The route the room graph last published for this voice. A voice no room
     /// separates from its listeners has none.
-    pub fn voice_paths(&self, voice: VoiceId) -> VoicePaths {
+    pub fn voice_paths(&self, voice: AudioVoiceId) -> VoicePaths {
         self.lanes.spatial.paths.get(&voice).copied().unwrap_or_default()
     }
 
@@ -125,7 +125,7 @@ pub struct RoomPortalSnapshot {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct VoicePortalRouteSnapshot {
-    pub voice: VoiceId,
+    pub voice: AudioVoiceId,
     pub listener: usize,
     pub dimension: GeometryDimension,
     pub source_room: Option<String>,
@@ -153,7 +153,7 @@ impl SpatialRoomSnapshot {
 #[derive(Default)]
 pub(crate) struct SpatialState {
     /// Only voices with a route; absent means no route was published.
-    paths: HashMap<VoiceId, VoicePaths>,
+    paths: HashMap<AudioVoiceId, VoicePaths>,
     issues: Vec<String>,
     snapshot: SpatialRoomSnapshot,
     diffraction: AudioDiffractionSettings,
@@ -174,7 +174,7 @@ impl SpatialState {
 #[cfg(any(feature = "physics-2d", feature = "physics-3d"))]
 impl SpatialState {
     /// True when the room graph published a path from this voice to `listener`.
-    pub(super) fn has_route(&self, voice: VoiceId, listener: usize) -> bool {
+    pub(super) fn has_route(&self, voice: AudioVoiceId, listener: usize) -> bool {
         self.paths.get(&voice).is_some_and(|paths| paths.0[listener].is_some())
     }
 }

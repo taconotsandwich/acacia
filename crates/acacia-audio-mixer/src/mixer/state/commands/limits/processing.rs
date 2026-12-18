@@ -98,7 +98,7 @@ impl MixerEngine {
     /// takes none.
     fn transposition_preparation_exceeds_limits(
         &self,
-        id: &VoiceId,
+        id: &AudioVoiceId,
         required: bool,
         prepared: Option<&acacia_audio_voice::voice::time_stretch::PreparedTimeStretch>,
     ) -> bool {

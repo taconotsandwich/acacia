@@ -142,7 +142,7 @@ pub fn resolve_play_options(
     preset: Option<super::preset::PresetInput<'_>>,
     markers: &[f32],
     concurrency: acacia_audio_core::ConcurrencyOptions,
-    mix_matrix: Option<acacia_audio_core::ChannelMixMatrix>,
+    mix_matrix: Option<acacia_audio_core::AudioChannelMixMatrix>,
     ambisonic: In<'_, crate::ffi_types::FfiAudioAmbisonicOptions>,
     curve: &[FfiAudioAttenuationPoint],
     defaults: Option<SourceDefaults<'_>>,
@@ -175,7 +175,7 @@ pub fn resolve_play_options(
             resolved.bus = acacia_audio_core::BusId(data.bus_id);
             resolved.volume = data.volume;
             resolved.playback_rate = data.playback_rate;
-            resolved.time_stretch = acacia_audio_voice::voice::time_stretch::TimeStretchOptions {
+            resolved.time_stretch = acacia_audio_voice::voice::time_stretch::AudioTimeStretchOptions {
                 tempo: data.tempo,
                 transpose_semitones: data.transpose_semitones,
                 quality: acacia_audio_voice::voice::time_stretch::TimeStretchQuality::try_from(
@@ -219,7 +219,7 @@ pub fn resolve_play_options(
         resolved.listeners = super::listeners::selection(ffi.listener_mask, ffi.listener_blend)?;
     }
     if ffi.flags & PLAY_OPT_TIME_STRETCH != 0 {
-        resolved.time_stretch = acacia_audio_voice::voice::time_stretch::TimeStretchOptions {
+        resolved.time_stretch = acacia_audio_voice::voice::time_stretch::AudioTimeStretchOptions {
             tempo: ffi.tempo,
             transpose_semitones: ffi.transpose_semitones,
             quality: acacia_audio_voice::voice::time_stretch::TimeStretchQuality::try_from(ffi.time_stretch_quality)?,

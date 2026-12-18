@@ -4,7 +4,7 @@
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use acacia_audio::{AudioInspection, VoiceId};
+use acacia_audio::{AudioInspection, AudioVoiceId};
 
 use super::show::{
     banks_text, block_budget_micros, bus_row, buses_text, effects_text, events_text, memory_text, render_text,
@@ -223,7 +223,7 @@ fn followed_row(snapshot: &AudioInspection, typed: &str) -> Option<String> {
         return None;
     }
     let budget = block_budget_micros(&snapshot.diagnostics);
-    if let Ok(voice) = typed.parse().map(VoiceId) {
+    if let Ok(voice) = typed.parse().map(AudioVoiceId) {
         return snapshot
             .voices
             .iter()

@@ -1,4 +1,4 @@
-use acacia_audio::{AudioClip, AudioCommand, AudioPlayOptions, AudioState, VoiceId};
+use acacia_audio::{AudioClip, AudioCommand, AudioPlayOptions, AudioState, AudioVoiceId};
 use acacia_audio_ffi::device::placement::{
     PLACEMENT_AT_2D, PLACEMENT_AT_3D, PLACEMENT_ATTACHED_2D, PLACEMENT_ATTACHED_3D,
 };
@@ -242,7 +242,9 @@ fn key_off_propagates_commands_backpressure_and_missing_world() {
         assert_eq!(acacia_audio_voice_key_off(42), StatusCode::Ok);
         assert!(matches!(
             rx.recv().unwrap(),
-            AudioCommand::KeyOffVoice { voice_id: VoiceId(42) }
+            AudioCommand::KeyOffVoice {
+                voice_id: AudioVoiceId(42)
+            }
         ));
         drop(rx);
         assert_eq!(acacia_audio_voice_key_off(42), StatusCode::PoolFull);

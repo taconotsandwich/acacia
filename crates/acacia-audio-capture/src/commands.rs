@@ -3,7 +3,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
 use acacia_audio_clock::Fade;
-use acacia_audio_core::{BusId, VoiceId};
+use acacia_audio_core::{AudioVoiceId, BusId};
 use acacia_audio_mixer::AudioCommand;
 
 #[cfg(feature = "test-support")]
@@ -49,12 +49,12 @@ macro_rules! value_commands {
                 acacia_audio_source_graph::MixerHost,
             >,
         > {
-            SetVoiceSpatial { voice_id: VoiceId, spatial: acacia_audio_spatial::SpatialParams },
-            UpdateVoice { source_rotation: Option<glam::Quat>, voice_id: VoiceId, listeners: acacia_audio_spatial::ListenerSelection,
+            SetVoiceSpatial { voice_id: AudioVoiceId, spatial: acacia_audio_spatial::SpatialParams },
+            UpdateVoice { source_rotation: Option<glam::Quat>, voice_id: AudioVoiceId, listeners: acacia_audio_spatial::ListenerSelection,
                 volume: f32, playback_rate: f32, pan: f32, spatial: Option<acacia_audio_spatial::SpatialParams> },
-            SetVoiceMixMatrix { voice_id: VoiceId, matrix: Option<acacia_audio_core::ChannelMixMatrix> },
+            SetVoiceMixMatrix { voice_id: AudioVoiceId, matrix: Option<acacia_audio_core::AudioChannelMixMatrix> },
             SetVoiceEffectParam {
-                voice_id: VoiceId,
+                voice_id: AudioVoiceId,
                 slot: usize,
                 index: usize,
                 value: acacia_audio_effects::AudioEffectParameterValue<'static>,
@@ -84,12 +84,12 @@ macro_rules! value_commands {
         #[serde(tag = "operation", rename_all = "snake_case")]
         #[allow(clippy::large_enum_variant, reason = "inline borrowed recipes keep capture encoding allocation-free")]
         enum BorrowedCommand<'a> {
-            SetVoiceSpatial { voice_id: &'a VoiceId, spatial: &'a acacia_audio_spatial::PreparedSpatialParams },
-            UpdateVoice { source_rotation: &'a Option<glam::Quat>, voice_id: &'a VoiceId, listeners: &'a acacia_audio_spatial::ListenerSelection,
+            SetVoiceSpatial { voice_id: &'a AudioVoiceId, spatial: &'a acacia_audio_spatial::PreparedSpatialParams },
+            UpdateVoice { source_rotation: &'a Option<glam::Quat>, voice_id: &'a AudioVoiceId, listeners: &'a acacia_audio_spatial::ListenerSelection,
                 volume: &'a f32, playback_rate: &'a f32, pan: &'a f32, spatial: &'a Option<acacia_audio_spatial::PreparedSpatialParams> },
-            SetVoiceMixMatrix { voice_id: &'a VoiceId, matrix: Option<&'a acacia_audio_core::ChannelMixMatrix> },
+            SetVoiceMixMatrix { voice_id: &'a AudioVoiceId, matrix: Option<&'a acacia_audio_core::AudioChannelMixMatrix> },
             SetVoiceEffectParam {
-                voice_id: &'a VoiceId,
+                voice_id: &'a AudioVoiceId,
                 slot: &'a usize,
                 index: &'a usize,
                 value: acacia_audio_effects::AudioEffectParameterValue<'a>,
@@ -198,37 +198,37 @@ macro_rules! value_commands {
 
 value_commands! {
     lanes: [Mix: mix, Spatial: spatial, Reflect: reflect, Output: output],
-    ClearMidiMessages { voice_id: VoiceId },
-    SetMidiLooping { voice_id: VoiceId, looping: bool },
-    SetAmbisonicRotation { voice_id: VoiceId, rotation: glam::Quat },
-    SetGranular { voice_id: VoiceId, options: acacia_audio_voice::voice::granular::GranularOptions },
-    SeekGranular { voice_id: VoiceId, seconds: f64, interpolation_seconds: f32 },
-    SetOscillator { voice_id: VoiceId, oscillator: acacia_audio_voice::voice::oscillator::OscillatorOptions },
-    ResetOscillatorPhase { voice_id: VoiceId, phase: f64 },
-    KeyOffVoice { voice_id: VoiceId },
-    StopVoice { voice_id: VoiceId, fade: Fade },
-    PauseVoice { voice_id: VoiceId },
-    ResumeVoice { voice_id: VoiceId },
-    SetVoiceVolume { voice_id: VoiceId, volume: f32, fade: Fade },
-    SetVoiceDucking { voice_id: VoiceId, gain: f32, fade: Fade, dsp_sample: u64 },
+    ClearMidiMessages { voice_id: AudioVoiceId },
+    SetMidiLooping { voice_id: AudioVoiceId, looping: bool },
+    SetAmbisonicRotation { voice_id: AudioVoiceId, rotation: glam::Quat },
+    SetGranular { voice_id: AudioVoiceId, options: acacia_audio_voice::voice::granular::GranularOptions },
+    SeekGranular { voice_id: AudioVoiceId, seconds: f64, interpolation_seconds: f32 },
+    SetOscillator { voice_id: AudioVoiceId, oscillator: acacia_audio_voice::voice::oscillator::AudioOscillatorOptions },
+    ResetOscillatorPhase { voice_id: AudioVoiceId, phase: f64 },
+    KeyOffVoice { voice_id: AudioVoiceId },
+    StopVoice { voice_id: AudioVoiceId, fade: Fade },
+    PauseVoice { voice_id: AudioVoiceId },
+    ResumeVoice { voice_id: AudioVoiceId },
+    SetVoiceVolume { voice_id: AudioVoiceId, volume: f32, fade: Fade },
+    SetVoiceDucking { voice_id: AudioVoiceId, gain: f32, fade: Fade, dsp_sample: u64 },
     SetBusModulator { bus: BusId, slot: usize, modulator: Option<acacia_audio_voice::voice::modulation::Modulator> },
     ControlBusModulator { bus: BusId, slot: usize, action: acacia_audio_voice::voice::modulation::ModulatorAction },
-    ControlVoiceModulator { voice_id: VoiceId, slot: usize, action: acacia_audio_voice::voice::modulation::ModulatorAction },
+    ControlVoiceModulator { voice_id: AudioVoiceId, slot: usize, action: acacia_audio_voice::voice::modulation::ModulatorAction },
     SetBusSidechain { bus: BusId, sidechain: Option<acacia_audio_mixer::config::SidechainDuck> },
-    SetVoiceTapeSpeed { voice_id: VoiceId, speed: f32, ramp: Fade },
-    SetVoicePlaybackRate { voice_id: VoiceId, playback_rate: f32 },
-    SetVoicePan { voice_id: VoiceId, pan: f32 },
-    SetVoicePosition { source_rotation: Option<glam::Quat>, voice_id: VoiceId, position: glam::Vec3 },
-    SetVoiceCone { voice_id: VoiceId, cone: Option<acacia_audio_spatial::AudioCone> },
-    SetVoiceOcclusion { voice_id: VoiceId, occlusion: acacia_audio_spatial::AudioOcclusion },
-    SetVoiceListenerOcclusion { voice_id: VoiceId, listener: usize, occlusion: Option<acacia_audio_spatial::AudioOcclusion> },
-    SetVoiceListenerOcclusions { voice_id: VoiceId, occlusion: [Option<acacia_audio_spatial::AudioOcclusion>; acacia_audio_spatial::MAX_LISTENERS] },
+    SetVoiceTapeSpeed { voice_id: AudioVoiceId, speed: f32, ramp: Fade },
+    SetVoicePlaybackRate { voice_id: AudioVoiceId, playback_rate: f32 },
+    SetVoicePan { voice_id: AudioVoiceId, pan: f32 },
+    SetVoicePosition { source_rotation: Option<glam::Quat>, voice_id: AudioVoiceId, position: glam::Vec3 },
+    SetVoiceCone { voice_id: AudioVoiceId, cone: Option<acacia_audio_spatial::AudioCone> },
+    SetVoiceOcclusion { voice_id: AudioVoiceId, occlusion: acacia_audio_spatial::AudioOcclusion },
+    SetVoiceListenerOcclusion { voice_id: AudioVoiceId, listener: usize, occlusion: Option<acacia_audio_spatial::AudioOcclusion> },
+    SetVoiceListenerOcclusions { voice_id: AudioVoiceId, occlusion: [Option<acacia_audio_spatial::AudioOcclusion>; acacia_audio_spatial::MAX_LISTENERS] },
     SetBusVolume { bus: BusId, volume: f32, fade: Fade },
-    SetVoiceSend { voice_id: VoiceId, send: acacia_audio_voice::voice::routing::VoiceSend },
-    SetVoiceReverbLevel { voice_id: VoiceId, level: f32 },
+    SetVoiceSend { voice_id: AudioVoiceId, send: acacia_audio_voice::voice::routing::VoiceSend },
+    SetVoiceReverbLevel { voice_id: AudioVoiceId, level: f32 },
     SetEffectSidechain { target: acacia_audio_clock::AudioEffectTargetKind, slot: usize, key: Option<BusId> },
     MoveEffect { target: acacia_audio_clock::AudioEffectTargetKind, slot: usize, position: usize },
-    SetVoiceEffectBypass { voice_id: VoiceId, slot: usize, bypass: bool },
+    SetVoiceEffectBypass { voice_id: AudioVoiceId, slot: usize, bypass: bool },
     SetBusEffectBypass { bus: BusId, slot: usize, bypass: bool },
     SetBusSend { source: BusId, target: BusId, level: f32, tap: acacia_audio_clock::AudioSendTap },
     SetVcaVolume { vca: u32, volume: f32, fade: Fade },
@@ -237,12 +237,12 @@ value_commands! {
     SetBusPause { bus_id: BusId, paused: bool },
     SetListener { index: usize, listener: Option<acacia_audio_spatial::AudioListener> },
     SetListenerZoneFilter { index: usize, filter: acacia_audio_spatial::ListenerZoneFilter },
-    SetVoiceListeners { voice_id: VoiceId, selection: acacia_audio_spatial::ListenerSelection },
+    SetVoiceListeners { voice_id: AudioVoiceId, selection: acacia_audio_spatial::ListenerSelection },
     SetMasterVolume { volume: f32 },
     SetSpeedOfSound { speed: f32 },
     SetDspClockPause { paused: bool },
-    SeekVoice { voice_id: VoiceId, frame: u64 },
-    SetVoiceLoop { voice_id: VoiceId, looping: bool, loop_region: Option<std::ops::Range<u64>> },
+    SeekVoice { voice_id: AudioVoiceId, frame: u64 },
+    SetVoiceLoop { voice_id: AudioVoiceId, looping: bool, loop_region: Option<std::ops::Range<u64>> },
 }
 
 fn unavailable_kind(command: &AudioCommand) -> &'static str {

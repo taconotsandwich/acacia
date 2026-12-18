@@ -9,7 +9,7 @@ use acacia_audio_voice::voice::stream::StreamingVoiceProducerInternal;
 use acacia_audio_voice::voice::time_stretch::PreparedTimeStretch;
 use acacia_audio_voice::voice::time_stretch::processor::PreparedTimeStretchInternal;
 use acacia_audio_voice::{
-    voice::monitor::VoiceMonitor, voice::time_stretch::TimeStretchOptions, voice::time_stretch::TimeStretchQuality,
+    voice::monitor::VoiceMonitor, voice::time_stretch::AudioTimeStretchOptions, voice::time_stretch::TimeStretchQuality,
 };
 
 #[path = "time_stretch_cost.rs"]
@@ -18,8 +18,8 @@ mod cost;
 #[path = "time_stretch_partition.rs"]
 mod partition;
 
-fn options(tempo: f32, transpose: f32) -> TimeStretchOptions {
-    TimeStretchOptions {
+fn options(tempo: f32, transpose: f32) -> AudioTimeStretchOptions {
+    AudioTimeStretchOptions {
         tempo,
         transpose_semitones: transpose,
         quality: TimeStretchQuality::LowLatency,
@@ -33,7 +33,7 @@ fn tone(frames: usize, hz: f32) -> Arc<[f32]> {
         .into()
 }
 
-fn start(options: TimeStretchOptions, monitor: &VoiceMonitor) -> VoiceStart {
+fn start(options: AudioTimeStretchOptions, monitor: &VoiceMonitor) -> VoiceStart {
     VoiceStart {
         time_stretch: Some(
             PreparedTimeStretch::new(options, 1, 48_000, &acacia_audio_core::AudioMemory::default()).unwrap(),
@@ -154,7 +154,7 @@ fn pcm_stream_cursor_tracks_playback_while_the_processor_reads_ahead() {
     producer.finish();
     engine
         .apply_command(AudioCommand::PlayStream {
-            voice_id: VoiceId(1),
+            voice_id: AudioVoiceId(1),
             stream: consumer,
             release: None,
             start: start(options(0.5, 12.0), &monitor),
@@ -183,7 +183,7 @@ fn a_stream_flush_discards_old_processed_pcm_and_publishes_the_new_generation() 
     producer.write_interleaved(&tone(4000, 220.0));
     engine
         .apply_command(AudioCommand::PlayStream {
-            voice_id: VoiceId(1),
+            voice_id: AudioVoiceId(1),
             stream: consumer,
             release: None,
             start: start(options(0.5, 0.0), &VoiceMonitor::default()),
@@ -217,7 +217,7 @@ fn live_rates_reuse_analysis_without_allocating_or_rewinding() {
         for index in 0..100 {
             engine
                 .apply_command(AudioCommand::SetVoiceTimeStretch {
-                    voice_id: VoiceId(1),
+                    voice_id: AudioVoiceId(1),
                     options: options(if index % 2 == 0 { 0.7 } else { 1.3 }, (index % 12) as f32),
                     prepared: None,
                 })
@@ -255,7 +255,7 @@ fn device_delivery_publishes_only_consumed_processed_audio() {
     producer.finish();
     engine
         .apply_command(AudioCommand::PlayStream {
-            voice_id: VoiceId(1),
+            voice_id: AudioVoiceId(1),
             stream: consumer,
             release: None,
             start: start(options(1.25, 12.0), &monitor),
@@ -334,7 +334,7 @@ fn key_off_drains_processed_loop_audio_before_its_stream_release() {
     start.loop_region = Some(1000..2000);
     engine
         .apply_command(AudioCommand::PlayStream {
-            voice_id: VoiceId(1),
+            voice_id: AudioVoiceId(1),
             stream,
             release: Some(release),
             start,
@@ -343,7 +343,9 @@ fn key_off_drains_processed_loop_audio_before_its_stream_release() {
     render_mono(&mut engine, 64);
     assert_eq!(public_tail.cursor().unwrap().consumed_frames, 0);
     engine
-        .apply_command(AudioCommand::KeyOffVoice { voice_id: VoiceId(1) })
+        .apply_command(AudioCommand::KeyOffVoice {
+            voice_id: AudioVoiceId(1),
+        })
         .unwrap();
     render_mono(&mut engine, 10_000);
     assert_eq!(monitor.read().state, acacia_audio_core::AudioRenderState::Finished);

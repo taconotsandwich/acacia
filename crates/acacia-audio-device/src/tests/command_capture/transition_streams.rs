@@ -6,7 +6,7 @@ use acacia_audio_capture_api::RecordedStream;
 use acacia_audio_capture_api::RecordedStreamEvent;
 use acacia_audio_core::PreparedResampleHistory;
 use acacia_audio_mixer::event::TransitionLatePolicy;
-use acacia_audio_voice::voice::time_stretch::TimeStretchOptions;
+use acacia_audio_voice::voice::time_stretch::AudioTimeStretchOptions;
 use acacia_audio_voice::voice::time_stretch::TimeStretchQuality;
 use acacia_audio_voice::{
     voice::stream::StreamingVoiceConsumer, voice::stream::streaming_voice, voice::stream::streaming_voice_with_latency,
@@ -30,7 +30,7 @@ use acacia_audio_voice::voice::time_stretch::processor::PreparedTimeStretchInter
 use std::sync::Arc;
 
 pub(super) fn transition(
-    old: VoiceId,
+    old: AudioVoiceId,
     stream: StreamingVoiceConsumer,
     release: Option<StreamingVoiceConsumer>,
     mut options: VoiceStart,
@@ -48,7 +48,7 @@ pub(super) fn transition(
         PreparedResampleHistory::new(stream.monitor().channels(), &acacia_audio_core::AudioMemory::default()).unwrap();
     let voice = ActiveVoice::from_prepared(
         AudioCommand::PlayStream {
-            voice_id: VoiceId(90),
+            voice_id: AudioVoiceId(90),
             stream,
             release,
             start: options,
@@ -179,7 +179,7 @@ fn command_capture_replays_transition_loop_release_and_time_stretch_after_pause(
             playback_rate: 1.2,
             time_stretch: stretched.then(|| {
                 acacia_audio_voice::voice::time_stretch::PreparedTimeStretch::new(
-                    TimeStretchOptions {
+                    AudioTimeStretchOptions {
                         tempo: 0.8,
                         transpose_semitones: 2.0,
                         quality: TimeStretchQuality::LowLatency,
@@ -195,10 +195,10 @@ fn command_capture_replays_transition_loop_release_and_time_stretch_after_pause(
         let next = transition(old, consumer, Some(release), options);
         run.audio.try_send(AudioCommand::TransitionGroup(next)).unwrap();
         run.render(213);
-        run.audio.pause(VoiceId(90)).unwrap();
+        run.audio.pause(AudioVoiceId(90)).unwrap();
         run.render(39);
-        run.audio.resume(VoiceId(90)).unwrap();
-        run.audio.key_off(VoiceId(90)).unwrap();
+        run.audio.resume(AudioVoiceId(90)).unwrap();
+        run.audio.key_off(AudioVoiceId(90)).unwrap();
         run.render(3501);
         drop(producer);
         drop(tail);

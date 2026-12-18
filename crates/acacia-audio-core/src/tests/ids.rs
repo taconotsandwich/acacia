@@ -3,7 +3,7 @@ use std::collections::HashMap;
 
 #[test]
 fn voice_id_copy_and_eq() {
-    let a = VoiceId(42);
+    let a = AudioVoiceId(42);
     let b = a;
     assert_eq!(a, b);
 }
@@ -18,10 +18,10 @@ fn bus_id_copy_and_eq() {
 #[test]
 fn voice_id_hash_map_lookup() {
     let mut map = HashMap::new();
-    map.insert(VoiceId(1), "first");
-    map.insert(VoiceId(2), "second");
-    assert_eq!(map.get(&VoiceId(1)), Some(&"first"));
-    assert_eq!(map.get(&VoiceId(99)), None);
+    map.insert(AudioVoiceId(1), "first");
+    map.insert(AudioVoiceId(2), "second");
+    assert_eq!(map.get(&AudioVoiceId(1)), Some(&"first"));
+    assert_eq!(map.get(&AudioVoiceId(99)), None);
 }
 
 #[test]
@@ -57,5 +57,5 @@ fn audio_error_display_variants() {
 
 #[test]
 fn voice_id_display() {
-    assert_eq!(VoiceId(7).to_string(), "VoiceId(7)");
+    assert_eq!(AudioVoiceId(7).to_string(), "AudioVoiceId(7)");
 }

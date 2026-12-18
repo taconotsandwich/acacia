@@ -10,8 +10,8 @@ pub use config::{HttpLimits, HttpServerOptions};
 pub use error::HttpError;
 pub use route::{ExecutionKind, RouteId, RouteParam};
 pub use server::{
-    HttpPlugin, HttpRequest, HttpResponse, HttpServer, HttpServerState, HttpServerStatus, HttpStartAdmission,
-    HttpStartInfo, HttpStats, RequestAborted, RequestProbe, install_start_admission,
+    HttpPlugin, HttpResponse, HttpServer, HttpServerState, HttpServerStatus, HttpStartAdmission, HttpStartInfo,
+    HttpStats, RequestAborted, RequestProbe, ServerHttpRequest, install_start_admission,
 };
 pub use wire::{
     HTTP_REQUEST_FRAME_MAGIC, HTTP_REQUEST_FRAME_VERSION, HTTP_RESPONSE_HEADER_FRAME_MAGIC,

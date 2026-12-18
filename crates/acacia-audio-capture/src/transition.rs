@@ -9,20 +9,20 @@ use acacia_audio_mixer::{
 use acacia_audio_voice::voice::group::GroupStart;
 
 use acacia_audio_clock::Fade;
-use acacia_audio_core::{AudioError, VoiceId};
+use acacia_audio_core::{AudioError, AudioVoiceId};
 use serde::{Deserialize, Serialize, Serializer, ser::SerializeSeq};
 use std::sync::Arc;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RecordedTransitionBridge {
     pub slot: usize,
-    pub voice: VoiceId,
+    pub voice: AudioVoiceId,
     pub remaining: u64,
     pub readiness: RecordedDecision,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct RecordedTransition<V = Vec<RecordedPreparedVoice>, O = Vec<VoiceId>> {
+pub struct RecordedTransition<V = Vec<RecordedPreparedVoice>, O = Vec<AudioVoiceId>> {
     pub voices: V,
     pub old: O,
     pub at: u64,
@@ -43,7 +43,7 @@ pub mod checkpoint;
 pub(crate) mod checkpoint;
 pub use checkpoint::{RecordedTransitionBridgeState, RecordedTransitionCheckpoint};
 
-pub(super) type BorrowedTransition<'a> = RecordedTransition<BorrowedVoices<'a>, &'a [VoiceId]>;
+pub(super) type BorrowedTransition<'a> = RecordedTransition<BorrowedVoices<'a>, &'a [AudioVoiceId]>;
 
 pub(super) struct BorrowedVoices<'a>(&'a VoiceTransition);
 

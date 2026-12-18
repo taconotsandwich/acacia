@@ -13,7 +13,7 @@ struct Fixture {
     audio: AudioState,
     engine: acacia_audio_mixer::mixer::state::MixerEngine,
     receiver: crossbeam_channel::Receiver<AudioCommand>,
-    voice: acacia_audio_core::VoiceId,
+    voice: acacia_audio_core::AudioVoiceId,
     handle: AudioModulation,
 }
 

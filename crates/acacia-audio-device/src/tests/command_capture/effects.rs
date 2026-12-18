@@ -13,7 +13,7 @@ use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_audio_voice::voice::modulation::Modulator;
 use acacia_audio_voice::voice::modulation::ModulatorSource;
-use acacia_audio_voice::voice::oscillator::OscillatorOptions;
+use acacia_audio_voice::voice::oscillator::AudioOscillatorOptions;
 use acacia_audio_voice::{voice::preset::AudioEffectPreset, voice::preset::AudioPreset, voice::routing::VoiceSend};
 
 use super::*;
@@ -233,8 +233,8 @@ fn command_capture_replay_preserves_preset_replacement_and_sparse_chain_order() 
     chain.order.move_to(2, 0).unwrap();
     run.audio
         .try_send(AudioCommand::PlayOscillator {
-            voice_id: VoiceId(42),
-            oscillator: OscillatorOptions::default(),
+            voice_id: AudioVoiceId(42),
+            oscillator: AudioOscillatorOptions::default(),
             start: VoiceStart {
                 effects: chain,
                 ..Default::default()

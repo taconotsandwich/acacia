@@ -117,7 +117,7 @@ struct Scene {
 
 struct Playing {
     scene: Scene,
-    voice: VoiceId,
+    voice: AudioVoiceId,
 }
 
 impl Scene {

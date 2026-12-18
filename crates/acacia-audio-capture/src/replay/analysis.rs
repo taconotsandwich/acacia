@@ -111,7 +111,7 @@ impl AudioCommandReplay {
     }
 
     #[cfg(feature = "analysis")]
-    pub fn read_spectrum(&self, analyzer: u64, output: &mut SpectrumSnapshot) -> bool {
+    pub fn read_spectrum(&self, analyzer: u64, output: &mut AudioSpectrumSnapshot) -> bool {
         match self.context.analyzers.reader(analyzer) {
             Some(AnalyzerReader::Spectrum(reader)) => reader.read_into(output),
             _ => false,

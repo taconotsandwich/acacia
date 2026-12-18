@@ -1,5 +1,5 @@
 use super::support::{audio_world_with_queue_capacity, make_audio_handle, play};
-use acacia_audio::{AudioCommand, ClockAutomationTarget, VoiceId};
+use acacia_audio::{AudioCommand, AudioVoiceId, ClockAutomationTarget};
 use acacia_audio_ffi::ffi_types::{FfiAudioAutomationPoint, FfiAudioAutomationTarget};
 use acacia_audio_ffi::*;
 use acacia_ffi_abi::Out;
@@ -69,7 +69,7 @@ fn transposition_curves_cross_ffi_and_keep_the_base_independent() {
         else {
             panic!("expected transposition preparation with its curve")
         };
-        assert_eq!(resolved, ClockAutomationTarget::VoiceTransposition(VoiceId(voice)));
+        assert_eq!(resolved, ClockAutomationTarget::VoiceTransposition(AudioVoiceId(voice)));
         assert!(prepared.is_some());
         assert_eq!(curve.value_at((1 << 42) + 64), Some(0.0));
         let blank = FfiAudioAutomationPoint {

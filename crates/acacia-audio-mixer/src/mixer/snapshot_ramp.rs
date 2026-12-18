@@ -8,7 +8,7 @@ use std::sync::Arc;
 pub struct SnapshotRamp {
     pub from_weight: f32,
     pub to_weight: f32,
-    pub start_at: acacia_audio_clock::ScheduledTime,
+    pub start_at: acacia_audio_clock::AudioScheduledTime,
     pub duration_samples: u64,
     pub shape: acacia_audio_clock::FadeShape,
 }

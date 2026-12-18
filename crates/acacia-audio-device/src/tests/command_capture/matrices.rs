@@ -1,7 +1,7 @@
 use super::*;
 use crate::command_capture::RecordedAudioCommand;
+use acacia_audio_core::channels::AudioChannelMixMatrix;
 use acacia_audio_core::channels::AudioSpeakerLayout;
-use acacia_audio_core::channels::ChannelMixMatrix;
 
 #[test]
 fn command_capture_replays_live_matrix_replacements_with_unchanged_recorded_values() {
@@ -9,7 +9,7 @@ fn command_capture_replays_live_matrix_replacements_with_unchanged_recorded_valu
     let capture = run.audio.capture_commands(Default::default()).unwrap();
     let voice = run.audio.play(&clip(), &Default::default()).unwrap();
     run.render(31);
-    let matrix = ChannelMixMatrix::new(1, 2, vec![-0.5, 1.5]).unwrap();
+    let matrix = AudioChannelMixMatrix::new(1, 2, vec![-0.5, 1.5]).unwrap();
     run.audio.set_voice_mix_matrix(voice, Some(&matrix)).unwrap();
     run.render(97);
     run.audio.set_voice_mix_matrix(voice, None).unwrap();
@@ -41,8 +41,8 @@ fn replay_matrix_commands_admit_transferred_storage_and_release_on_drop() {
     let retained = memory.usage(None).reserved_bytes;
     memory.set_limit(None, retained).unwrap();
     let make = || RecordedAudioCommand::SetVoiceMixMatrix {
-        voice_id: VoiceId(7),
-        matrix: Some(ChannelMixMatrix::new(2, 2, vec![1.0, 0.0, 0.0, 1.0]).unwrap()),
+        voice_id: AudioVoiceId(7),
+        matrix: Some(AudioChannelMixMatrix::new(2, 2, vec![1.0, 0.0, 0.0, 1.0]).unwrap()),
     };
     let layout = AudioSpeakerLayout::stereo();
     assert!(matches!(

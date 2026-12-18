@@ -3,15 +3,15 @@ use acacia_audio_clock::ports::ScheduleHost as _;
 
 use super::status_from_audio_error;
 use crate::value;
+use acacia_audio_clock::AudioScheduledTime;
 use acacia_audio_clock::BeatClock;
-use acacia_audio_clock::ScheduledTime;
 use acacia_audio_core::AudioError;
 use acacia_audio_device::AudioState;
 use acacia_ffi_abi::{Out, SyncHandleTable};
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::ffi::access::{read_resource, write_resource};
 
-static SCHEDULES: SyncHandleTable<ScheduledTime> = SyncHandleTable::new();
+static SCHEDULES: SyncHandleTable<AudioScheduledTime> = SyncHandleTable::new();
 pub(crate) fn invalid(reason: &'static str) -> AudioError {
     AudioError::InvalidParameter {
         name: "musical schedule",
@@ -19,9 +19,9 @@ pub(crate) fn invalid(reason: &'static str) -> AudioError {
     }
 }
 
-pub(crate) fn resolve(kind: u8, value: u64) -> Result<ScheduledTime, AudioError> {
+pub(crate) fn resolve(kind: u8, value: u64) -> Result<AudioScheduledTime, AudioError> {
     match kind {
-        0 => Ok(ScheduledTime::DspSample(value)),
+        0 => Ok(AudioScheduledTime::DspSample(value)),
         1 => SCHEDULES
             .with(value, Clone::clone)
             .ok_or_else(|| invalid("handle is invalid or released")),

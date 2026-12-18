@@ -1,6 +1,6 @@
 use crate::*;
 use acacia_audio_clock::Fade;
-use acacia_audio_core::{VoiceId, clip::AudioClip};
+use acacia_audio_core::{AudioVoiceId, clip::AudioClip};
 use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings, state::options::AudioPlayOptions};
 use acacia_audio_spatial::{
     geometry::AudioGeometryOcclusion, geometry::GeometryDimension, geometry::GeometryOcclusionState,
@@ -13,7 +13,7 @@ struct Harness {
     audio: AudioState,
     mixer: MixerEngine,
     rx: crossbeam_channel::Receiver<AudioCommand>,
-    voice: VoiceId,
+    voice: AudioVoiceId,
 }
 
 fn options() -> AudioGeometryOcclusion {

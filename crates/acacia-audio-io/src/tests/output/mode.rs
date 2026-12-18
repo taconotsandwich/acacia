@@ -11,7 +11,7 @@ fn access() -> (Arc<OutputAccess>, convert::FormatAdapter) {
         .try_send(RuntimeAudioCommand {
             generation: control.current_generation(),
             command: AudioCommand::PlayVoice {
-                voice_id: VoiceId(1),
+                voice_id: AudioVoiceId(1),
                 source: VoiceSource::Buffer,
                 clip_data: (0..512).map(|frame| frame as f32).collect(),
                 clip_sample_rate: 48_000,

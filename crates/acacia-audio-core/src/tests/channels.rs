@@ -1,5 +1,5 @@
 use crate::channels::matrix::ChannelMixMatrixInternal;
-use crate::{AudioSpeakerLayout, ChannelMixMatrix, Speaker};
+use crate::{AudioChannelMixMatrix, AudioSpeakerLayout, Speaker};
 
 #[test]
 fn wave_masks_preserve_speaker_order_and_reject_ambiguous_counts() {
@@ -29,7 +29,7 @@ fn named_channels_are_reordered_and_lfe_is_not_folded_into_stereo() {
         Speaker::SideRight,
     ])
     .unwrap();
-    let matrix = ChannelMixMatrix::for_layouts(&input, &AudioSpeakerLayout::stereo());
+    let matrix = AudioChannelMixMatrix::for_layouts(&input, &AudioSpeakerLayout::stereo());
     let mut output = [0.0; 2];
     matrix
         .process(&[1000.0, 2.0, 4.0, 8.0, 1.0, 16.0], &mut output)
@@ -39,7 +39,7 @@ fn named_channels_are_reordered_and_lfe_is_not_folded_into_stereo() {
     assert!((output[1] - (2.0 + 20.0 * half)).abs() < 1e-5);
     let output_layout = AudioSpeakerLayout::new(vec![Speaker::FrontRight, Speaker::FrontLeft]).unwrap();
     let mut swapped = [0.0; 2];
-    ChannelMixMatrix::for_layouts(&input, &output_layout)
+    AudioChannelMixMatrix::for_layouts(&input, &output_layout)
         .process(&[1000.0, 2.0, 4.0, 8.0, 1.0, 16.0], &mut swapped)
         .unwrap();
     assert_eq!(swapped, [output[1], output[0]]);
@@ -47,11 +47,12 @@ fn named_channels_are_reordered_and_lfe_is_not_folded_into_stereo() {
 
 #[test]
 fn upmix_keeps_matching_speakers_and_does_not_create_surround_or_lfe_content() {
-    let matrix = ChannelMixMatrix::for_layouts(&AudioSpeakerLayout::stereo(), &AudioSpeakerLayout::surround_7_1_4());
+    let matrix =
+        AudioChannelMixMatrix::for_layouts(&AudioSpeakerLayout::stereo(), &AudioSpeakerLayout::surround_7_1_4());
     let mut output = [99.0; 12];
     matrix.process(&[0.25, -0.5], &mut output).unwrap();
     assert_eq!(output, [0.25, -0.5, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]);
-    let matrix = ChannelMixMatrix::for_layouts(&AudioSpeakerLayout::mono(), &AudioSpeakerLayout::surround_5_1());
+    let matrix = AudioChannelMixMatrix::for_layouts(&AudioSpeakerLayout::mono(), &AudioSpeakerLayout::surround_5_1());
     let mut output = [99.0; 6];
     matrix.process(&[0.75], &mut output).unwrap();
     assert_eq!(output, [0.0, 0.0, 0.75, 0.0, 0.0, 0.0]);
@@ -59,7 +60,7 @@ fn upmix_keeps_matching_speakers_and_does_not_create_surround_or_lfe_content() {
 
 #[test]
 fn custom_matrix_handles_inversion_amplification_and_validates_before_writing() {
-    let mut matrix = ChannelMixMatrix::new(2, 2, vec![0.0, -1.0, 2.0, 0.0]).unwrap();
+    let mut matrix = AudioChannelMixMatrix::new(2, 2, vec![0.0, -1.0, 2.0, 0.0]).unwrap();
     let mut output = [0.0; 4];
     let memory = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         matrix.process(&[1.0, 2.0, 3.0, 4.0], &mut output).unwrap();
@@ -74,21 +75,21 @@ fn custom_matrix_handles_inversion_amplification_and_validates_before_writing() 
     matrix.set_gain(0, 1, 0.5).unwrap();
     assert_eq!(matrix.gain(0, 1), Some(0.5));
     assert_eq!(matrix.gain(0, 2), None);
-    assert!(ChannelMixMatrix::new(65, 1, vec![1.0; 65]).is_err());
-    assert!(ChannelMixMatrix::new(2, 2, vec![1.0; 3]).is_err());
-    assert!(ChannelMixMatrix::new(1, 1, vec![f32::INFINITY]).is_err());
+    assert!(AudioChannelMixMatrix::new(65, 1, vec![1.0; 65]).is_err());
+    assert!(AudioChannelMixMatrix::new(2, 2, vec![1.0; 3]).is_err());
+    assert!(AudioChannelMixMatrix::new(1, 1, vec![f32::INFINITY]).is_err());
 }
 
 #[test]
 fn raw_gains_mix_every_frame_unless_they_form_a_square_identity() {
     let input = [1.0, 2.0, 3.0, 4.0];
     let mut output = [0.0; 4];
-    ChannelMixMatrix::process_gains(2, 2, &[0.0, 1.0, 1.0, 0.0], &input, &mut output).unwrap();
+    AudioChannelMixMatrix::process_gains(2, 2, &[0.0, 1.0, 1.0, 0.0], &input, &mut output).unwrap();
     assert_eq!(output, [2.0, 1.0, 4.0, 3.0]);
-    ChannelMixMatrix::process_gains(2, 2, &[1.0, 0.0, 0.0, 1.0], &input, &mut output).unwrap();
+    AudioChannelMixMatrix::process_gains(2, 2, &[1.0, 0.0, 0.0, 1.0], &input, &mut output).unwrap();
     assert_eq!(output, input);
     let mut wide = [9.0; 6];
-    ChannelMixMatrix::process_gains(2, 3, &[1.0, 0.0, 0.0, 1.0, 0.0, 0.0], &input, &mut wide).unwrap();
+    AudioChannelMixMatrix::process_gains(2, 3, &[1.0, 0.0, 0.0, 1.0, 0.0, 0.0], &input, &mut wide).unwrap();
     assert_eq!(wide, [1.0, 2.0, 0.0, 3.0, 4.0, 0.0]);
 }
 
@@ -101,20 +102,20 @@ fn raw_gains_are_validated_before_any_output_is_written() {
         (0, 2, &[][..]),
         (65, 1, &[1.0; 65][..]),
     ] {
-        assert!(ChannelMixMatrix::process_gains(inputs, outputs, gains, &[1.0, 2.0], &mut output).is_err());
+        assert!(AudioChannelMixMatrix::process_gains(inputs, outputs, gains, &[1.0, 2.0], &mut output).is_err());
     }
-    assert!(ChannelMixMatrix::process_gains(2, 2, &[1.0, 0.0, 0.0, 1.0], &[1.0; 3], &mut output).is_err());
+    assert!(AudioChannelMixMatrix::process_gains(2, 2, &[1.0, 0.0, 0.0, 1.0], &[1.0; 3], &mut output).is_err());
     assert_eq!(output, [9.0; 2]);
 }
 
 #[test]
 fn discrete_channels_copy_by_index_without_guessing_a_speaker_layout() {
     let matrix =
-        ChannelMixMatrix::for_layouts(&AudioSpeakerLayout::discrete(3).unwrap(), &AudioSpeakerLayout::stereo());
+        AudioChannelMixMatrix::for_layouts(&AudioSpeakerLayout::discrete(3).unwrap(), &AudioSpeakerLayout::stereo());
     let mut output = [0.0; 2];
     matrix.process(&[1.0, 2.0, 100.0], &mut output).unwrap();
     assert_eq!(output, [1.0, 2.0]);
-    let matrix = ChannelMixMatrix::for_layouts(
+    let matrix = AudioChannelMixMatrix::for_layouts(
         &AudioSpeakerLayout::stereo(),
         &AudioSpeakerLayout::discrete(64).unwrap(),
     );
@@ -129,7 +130,7 @@ fn identity_routing_tracks_live_gain_edits_and_survives_serialization() {
     for channels in [2, 12, 64] {
         let width = usize::from(channels);
         let layout = AudioSpeakerLayout::discrete(channels).unwrap();
-        let mut matrix = ChannelMixMatrix::for_layouts(&layout, &layout);
+        let mut matrix = AudioChannelMixMatrix::for_layouts(&layout, &layout);
         let input: Vec<_> = (0..width * 3).map(|index| (index as f32 - 15.0) * 0.125).collect();
         let mut output = vec![0.0; input.len()];
         for (diagonal, crossfeed) in [(1.0, 0.0), (0.25, -0.5), (0.25, 0.0), (1.0, 0.0)] {
@@ -146,7 +147,7 @@ fn identity_routing_tracks_live_gain_edits_and_survives_serialization() {
                 assert_eq!(destination[0], source[0] * diagonal + source[width - 1] * crossfeed);
                 assert_eq!(&destination[1..], &source[1..]);
             }
-            let restored: ChannelMixMatrix = toml::from_str(&toml::to_string(&matrix).unwrap()).unwrap();
+            let restored: AudioChannelMixMatrix = toml::from_str(&toml::to_string(&matrix).unwrap()).unwrap();
             assert_eq!(matrix, restored);
             let mut restored_output = vec![0.0; input.len()];
             restored.process(&input, &mut restored_output).unwrap();
@@ -166,29 +167,29 @@ fn serialization_revalidates_layouts_and_matrices() {
     assert!(
         toml::from_str::<AudioSpeakerLayout>("kind = 'speakers'\nspeakers = ['front_left', 'front_left']").is_err()
     );
-    let matrix = ChannelMixMatrix::for_layouts(&layout, &AudioSpeakerLayout::stereo());
+    let matrix = AudioChannelMixMatrix::for_layouts(&layout, &AudioSpeakerLayout::stereo());
     let encoded = toml::to_string(&matrix).unwrap();
-    assert_eq!(toml::from_str::<ChannelMixMatrix>(&encoded).unwrap(), matrix);
-    assert!(toml::from_str::<ChannelMixMatrix>("input_channels = 1\noutput_channels = 1\ngains = [nan]").is_err());
+    assert_eq!(toml::from_str::<AudioChannelMixMatrix>(&encoded).unwrap(), matrix);
+    assert!(toml::from_str::<AudioChannelMixMatrix>("input_channels = 1\noutput_channels = 1\ngains = [nan]").is_err());
 }
 
 #[test]
 fn height_and_rear_center_fold_into_the_nearest_available_speaker_layer() {
     use Speaker::*;
     let input = AudioSpeakerLayout::new(vec![TopFrontLeft, TopBackRight, BackCenter]).unwrap();
-    let matrix = ChannelMixMatrix::for_layouts(&input, &AudioSpeakerLayout::surround_7_1());
+    let matrix = AudioChannelMixMatrix::for_layouts(&input, &AudioSpeakerLayout::surround_7_1());
     let mut output = [0.0; 8];
     matrix.process(&[2.0, 4.0, 8.0], &mut output).unwrap();
     let half = std::f32::consts::FRAC_1_SQRT_2;
     assert_eq!(output, [2.0 * half, 0.0, 0.0, 0.0, 8.0 * half, 12.0 * half, 0.0, 0.0]);
-    let matrix = ChannelMixMatrix::for_layouts(&input, &AudioSpeakerLayout::stereo());
+    let matrix = AudioChannelMixMatrix::for_layouts(&input, &AudioSpeakerLayout::stereo());
     let mut stereo = [0.0; 2];
     matrix.process(&[2.0, 4.0, 8.0], &mut stereo).unwrap();
     assert!((stereo[0] - (2.0 * half + 4.0)).abs() < 1e-5);
     assert!((stereo[1] - 6.0).abs() < 1e-5);
     let mut identity = [0.0; 12];
     let input = std::array::from_fn::<_, 12, _>(|index| index as f32 * 0.1);
-    ChannelMixMatrix::for_layouts(
+    AudioChannelMixMatrix::for_layouts(
         &AudioSpeakerLayout::surround_7_1_4(),
         &AudioSpeakerLayout::surround_7_1_4(),
     )
@@ -200,16 +201,16 @@ fn height_and_rear_center_fold_into_the_nearest_available_speaker_layer() {
 #[test]
 fn mono_and_quad_downmix_keep_their_defined_levels() {
     let mut output = [0.0; 1];
-    ChannelMixMatrix::for_layouts(&AudioSpeakerLayout::stereo(), &AudioSpeakerLayout::mono())
+    AudioChannelMixMatrix::for_layouts(&AudioSpeakerLayout::stereo(), &AudioSpeakerLayout::mono())
         .process(&[0.5, -0.25], &mut output)
         .unwrap();
     assert_eq!(output, [0.125]);
-    ChannelMixMatrix::for_layouts(&AudioSpeakerLayout::quad(), &AudioSpeakerLayout::mono())
+    AudioChannelMixMatrix::for_layouts(&AudioSpeakerLayout::quad(), &AudioSpeakerLayout::mono())
         .process(&[1.0, 2.0, 3.0, 4.0], &mut output)
         .unwrap();
     assert_eq!(output, [2.5]);
     let mut stereo = [0.0; 2];
-    ChannelMixMatrix::for_layouts(&AudioSpeakerLayout::quad(), &AudioSpeakerLayout::stereo())
+    AudioChannelMixMatrix::for_layouts(&AudioSpeakerLayout::quad(), &AudioSpeakerLayout::stereo())
         .process(&[1.0, 2.0, 3.0, 4.0], &mut stereo)
         .unwrap();
     assert_eq!(stereo, [2.0, 3.0]);

@@ -132,7 +132,7 @@ fn spatial_controls_reject_invalid_values_and_report_backpressure() {
     );
     assert!(receiver.is_empty());
     assert!(matches!(
-        audio.set_cone(VoiceId(u32::MAX), None),
+        audio.set_cone(AudioVoiceId(u32::MAX), None),
         Err(AudioError::NoVoiceSlot)
     ));
 }

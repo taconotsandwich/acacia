@@ -1,7 +1,7 @@
 use crate::config::{AudioMasterConfig, AudioMixerSettings};
 use crate::mixer::MixerEngine;
 use crate::{AudioCommand, HdrConfig, HdrReleaseMode, VoiceStart};
-use acacia_audio_core::VoiceId;
+use acacia_audio_core::AudioVoiceId;
 use acacia_audio_voice::voice::source::VoiceSource;
 use std::sync::Arc;
 
@@ -26,7 +26,7 @@ fn render(hdr: Option<HdrConfig>, volume: f32) -> Vec<f32> {
     });
     engine
         .apply_command(AudioCommand::PlayVoice {
-            voice_id: VoiceId(1),
+            voice_id: AudioVoiceId(1),
             source: VoiceSource::Buffer,
             clip_data: Arc::from([0.125; 256]),
             clip_sample_rate: 48_000,

@@ -23,7 +23,7 @@ fn channel_identity_survives_expansion_and_atmos_reordering() {
         AudioSpeakerLayout::surround_7_1_4(),
     ] {
         let destination = output_layout(&source).unwrap();
-        let matrix = acacia_audio_core::ChannelMixMatrix::for_layouts(&source, &destination);
+        let matrix = acacia_audio_core::AudioChannelMixMatrix::for_layouts(&source, &destination);
         for (index, speaker) in source.speakers().unwrap().iter().enumerate() {
             let mut input = vec![0.0; source.channels()];
             input[index] = 1.0;

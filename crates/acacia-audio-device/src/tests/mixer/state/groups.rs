@@ -40,7 +40,7 @@ fn group(
     });
     let commands = vec![
         Some(AudioCommand::PlayVoice {
-            voice_id: VoiceId(1),
+            voice_id: AudioVoiceId(1),
             source: VoiceSource::Buffer,
             clip_data: vec![0.25; 4_800].into(),
             clip_sample_rate: 48_000,
@@ -53,7 +53,7 @@ fn group(
             },
         }),
         Some(AudioCommand::PlayStream {
-            voice_id: VoiceId(2),
+            voice_id: AudioVoiceId(2),
             stream,
             release: None,
             start: VoiceStart {
@@ -132,7 +132,7 @@ fn a_waiting_group_keeps_commands_responsive_and_cancels_on_fade_stop() {
     assert_eq!(engine.master_volume, 0.25);
     engine
         .apply_command(AudioCommand::StopVoice {
-            voice_id: VoiceId(1),
+            voice_id: AudioVoiceId(1),
             fade: Fade::linear(0.5),
         })
         .unwrap();
@@ -154,7 +154,7 @@ fn cancelling_a_scheduled_member_cancels_every_member_before_the_future_start() 
     engine.apply_command(command).unwrap();
     engine
         .apply_command(AudioCommand::StopVoice {
-            voice_id: VoiceId(1),
+            voice_id: AudioVoiceId(1),
             fade: Fade::NONE,
         })
         .unwrap();
@@ -188,7 +188,7 @@ fn stopping_one_member_after_the_group_starts_keeps_other_members_playing() {
     render(&mut engine, 32);
     engine
         .apply_command(AudioCommand::StopVoice {
-            voice_id: VoiceId(1),
+            voice_id: AudioVoiceId(1),
             fade: Fade::NONE,
         })
         .unwrap();
@@ -208,7 +208,7 @@ fn a_decoder_priming_after_boundary_selection_does_not_skip_the_outgoing_fade() 
     let mut engine = MixerEngine::new_from_config(&AudioMixerSettings::default());
     engine
         .apply_command(AudioCommand::PlayVoice {
-            voice_id: VoiceId(3),
+            voice_id: AudioVoiceId(3),
             source: VoiceSource::Buffer,
             clip_data: vec![0.25; 4_800].into(),
             clip_sample_rate: 48_000,
@@ -236,7 +236,7 @@ fn a_decoder_priming_after_boundary_selection_does_not_skip_the_outgoing_fade() 
                 )
                 .unwrap(),
                 voices,
-                old: Box::new([VoiceId(3)]),
+                old: Box::new([AudioVoiceId(3)]),
                 progress: Arc::new(
                     acacia_audio_mixer::event::transition_status::TransitionProgress::new(
                         Arc::clone(&group.start),
@@ -262,7 +262,10 @@ fn a_decoder_priming_after_boundary_selection_does_not_skip_the_outgoing_fade() 
     producer.write_interleaved(&[0.5; 1_400]);
     engine.apply_transitions_at(16);
     assert_eq!(engine.active_voices.len(), 1);
-    assert_eq!(engine.active_voices.get(&VoiceId(3)).unwrap().seek_ramp.target, 1.0);
+    assert_eq!(
+        engine.active_voices.get(&AudioVoiceId(3)).unwrap().seek_ramp.target,
+        1.0
+    );
     let output = render(&mut engine, 128);
     assert!(output[0] > 0.0);
     assert!(output[95 * 2].abs() < 1e-6);

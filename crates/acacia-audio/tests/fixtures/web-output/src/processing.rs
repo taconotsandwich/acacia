@@ -1,17 +1,17 @@
 use std::cell::Cell;
 
 use acacia_audio::{
-    AudioClip, AudioState, AudioEffectConfig, AudioEffect, Fade, AudioPlayOptions, TimeStretchOptions,
-    TimeStretchQuality, VoiceId,
+    AudioClip, AudioState, AudioEffectConfig, AudioEffect, Fade, AudioPlayOptions, AudioTimeStretchOptions,
+    TimeStretchQuality, AudioVoiceId,
 };
 use wasm_bindgen::prelude::*;
 
 thread_local! {
-    static VOICE: Cell<Option<VoiceId>> = const { Cell::new(None) };
+    static VOICE: Cell<Option<AudioVoiceId>> = const { Cell::new(None) };
     static EFFECT: Cell<Option<AudioEffect>> = const { Cell::new(None) };
 }
 
-pub(super) fn remember(voice: VoiceId) {
+pub(super) fn remember(voice: AudioVoiceId) {
     VOICE.set(Some(voice));
     EFFECT.set(None);
 }
@@ -48,9 +48,9 @@ pub fn start_processing(quality: u8, effect: bool) -> Result<u32, JsValue> {
                 &AudioPlayOptions {
                     looping: true,
                     time_stretch: if effect {
-                        TimeStretchOptions::default()
+                        AudioTimeStretchOptions::default()
                     } else {
-                        TimeStretchOptions {
+                        AudioTimeStretchOptions {
                             tempo: 0.75,
                             transpose_semitones: 12.0,
                             quality,

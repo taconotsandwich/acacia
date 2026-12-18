@@ -224,7 +224,7 @@ fn flux_is_the_mean_rise_of_the_magnitudes_above_dc() {
         .collect();
     analyzer.analyze(&pcm, 1, RATE, 0);
     // The first analysis rises from silence, so every magnitude is its rise.
-    let mut spectrum = crate::SpectrumSnapshot::default();
+    let mut spectrum = crate::AudioSpectrumSnapshot::default();
     assert!(analyzer.spectrum.shared().read_into(&mut spectrum));
     let rise: f64 = spectrum.magnitudes[1..].iter().map(|value| f64::from(*value)).sum();
     let expected = (rise / (spectrum.magnitudes.len() - 1) as f64) as f32;

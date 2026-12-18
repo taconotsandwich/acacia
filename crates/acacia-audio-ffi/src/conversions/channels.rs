@@ -5,7 +5,7 @@ use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::report;
 
 use crate::value::status_from_audio_error;
-use acacia_audio_core::{AudioSpeakerLayout, ChannelMixMatrix, Speaker};
+use acacia_audio_core::{AudioChannelMixMatrix, AudioSpeakerLayout, Speaker};
 
 /// Copies the mix matrix a script passed, or `None` for a null matrix.
 ///
@@ -15,7 +15,7 @@ use acacia_audio_core::{AudioSpeakerLayout, ChannelMixMatrix, Speaker};
 /// readable floats.
 pub unsafe fn resolve_matrix(
     matrix: In<'_, FfiAudioMixMatrix>,
-) -> Result<Option<ChannelMixMatrix>, acacia_audio_core::AudioError> {
+) -> Result<Option<AudioChannelMixMatrix>, acacia_audio_core::AudioError> {
     let Some(matrix) = matrix else {
         return Ok(None);
     };
@@ -25,7 +25,7 @@ pub unsafe fn resolve_matrix(
     // SAFETY: the caller's contract covers the gain array.
     let gains = unsafe { abi::slice(matrix.gains, matrix.gain_count) }
         .map_err(|_| acacia_audio_core::channels::invalid("matrix gain storage is null, misaligned, or too large"))?;
-    ChannelMixMatrix::new(matrix.input_channels, matrix.output_channels, gains.to_vec()).map(Some)
+    AudioChannelMixMatrix::new(matrix.input_channels, matrix.output_channels, gains.to_vec()).map(Some)
 }
 
 impl FromFfi<FfiAudioSpeakerLayout> for AudioSpeakerLayout {

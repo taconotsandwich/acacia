@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use acacia_audio::{
     AudioEffect, AudioEffectKind, AudioEffectParameterValue, AudioEffectTargetKind, AudioEvent, AudioEventInspection,
-    AudioInspection, AudioLiveEdit, AudioSendTap, BusId, Fade, HdrConfig, ParameterKind, VoiceId,
+    AudioInspection, AudioLiveEdit, AudioSendTap, AudioVoiceId, BusId, Fade, HdrConfig, ParameterKind,
 };
 use acacia_audio_mixer::config::db_to_linear;
 
@@ -193,13 +193,13 @@ fn a_handle_of_the_run_stays_on_the_game_and_says_why() {
     let mix = audio.snapshot();
     let music = bus(&mix, "Music");
     let on_voice = AudioEffect {
-        target_kind: AudioEffectTargetKind::Voice(VoiceId(1)),
+        target_kind: AudioEffectTargetKind::Voice(AudioVoiceId(1)),
         slot: 0,
         generation: 1,
     };
     let edits = [
         AudioLiveEdit::VoiceVolume {
-            voice: VoiceId(1),
+            voice: AudioVoiceId(1),
             volume: 0.5,
             fade: Fade::NONE,
         },

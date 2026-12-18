@@ -5,7 +5,7 @@ use acacia_audio_voice::voice::modulation::control::ModulatorActionInternal;
 use super::effects::{BorrowedEffect, BorrowedEffectChain};
 use super::{RecordedEffect, RecordedEffectChain, RecordedTimeStretch};
 use acacia_audio_clock::AudioEffectTargetKind;
-use acacia_audio_core::{AudioError, VoiceId};
+use acacia_audio_core::{AudioError, AudioVoiceId};
 use acacia_audio_mixer::AudioCommand;
 use serde::{Deserialize, Serialize};
 
@@ -23,7 +23,7 @@ pub enum RecordedPreparedCommand<
     >,
 > {
     ReplaceMidi {
-        voice_id: VoiceId,
+        voice_id: AudioVoiceId,
         sampler: M,
     },
     SetEffect {
@@ -41,7 +41,7 @@ pub enum RecordedPreparedCommand<
         send_capacity: usize,
     },
     SetVoicePreset {
-        voice_id: VoiceId,
+        voice_id: AudioVoiceId,
         effects: C,
         sends: [Option<acacia_audio_voice::voice::routing::VoiceSend>;
             acacia_audio_voice::voice::routing::MAX_VOICE_SENDS],
@@ -49,8 +49,8 @@ pub enum RecordedPreparedCommand<
         time_stretch: Option<T>,
     },
     SetVoiceTimeStretch {
-        voice_id: VoiceId,
-        options: acacia_audio_voice::voice::time_stretch::TimeStretchOptions,
+        voice_id: AudioVoiceId,
+        options: acacia_audio_voice::voice::time_stretch::AudioTimeStretchOptions,
         prepared: Option<T>,
     },
     SetAutomation {
@@ -59,7 +59,7 @@ pub enum RecordedPreparedCommand<
         prepared: Option<T>,
     },
     SetVoiceModulator {
-        voice_id: VoiceId,
+        voice_id: AudioVoiceId,
         slot: usize,
         modulator: Option<acacia_audio_voice::voice::modulation::Modulator>,
         initial_control: Option<acacia_audio_voice::voice::modulation::ModulatorAction>,

@@ -210,7 +210,7 @@ fn command_capture_spatializer_payload_limit_does_not_suppress_live_playback() {
             .unwrap();
         run.audio
             .try_send(AudioCommand::PlayVoice {
-                voice_id: VoiceId(77),
+                voice_id: AudioVoiceId(77),
                 source: acacia_audio_voice::voice::source::VoiceSource::Buffer,
                 clip_data: vec![0.3; 200].into(),
                 clip_sample_rate: 48000,

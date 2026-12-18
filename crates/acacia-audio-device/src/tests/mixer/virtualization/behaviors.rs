@@ -63,7 +63,7 @@ fn low_priority() -> AudioPlayOptions {
     }
 }
 
-fn play(h: &mut Harness, options: AudioPlayOptions, settings: VirtualSettings) -> VoiceId {
+fn play(h: &mut Harness, options: AudioPlayOptions, settings: VirtualSettings) -> AudioVoiceId {
     h.audio
         .play_event_voice(
             &ramp_clip(),

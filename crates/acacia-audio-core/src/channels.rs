@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 pub mod ambisonics;
 pub use ambisonics::AmbisonicFormat;
 pub(crate) mod matrix;
-pub use matrix::ChannelMixMatrix;
+pub use matrix::AudioChannelMixMatrix;
 mod prepared_matrix;
 pub use prepared_matrix::PreparedMixMatrix;
 

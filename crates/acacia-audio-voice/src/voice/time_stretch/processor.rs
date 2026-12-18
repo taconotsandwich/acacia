@@ -4,7 +4,7 @@ use acacia_audio_core::resample::{MAX_FILTER_LOOKAHEAD, snap_source_frame};
 use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory};
 use acacia_audio_effects::time_pitch::TimePitchProcessor;
 
-use super::TimeStretchOptions;
+use super::AudioTimeStretchOptions;
 use super::mapping::{SourceFrame, SourceMap};
 
 pub mod state;
@@ -23,9 +23,9 @@ pub enum InputFrame {
 /// sample-rate conversion, keeping those controls on the output clock.
 pub struct PreparedTimeStretch {
     #[cfg(feature = "test-support")]
-    pub options: TimeStretchOptions,
+    pub options: AudioTimeStretchOptions,
     #[cfg(not(feature = "test-support"))]
-    pub options: TimeStretchOptions,
+    pub options: AudioTimeStretchOptions,
     pub channels: usize,
     pub sample_rate: u32,
     pub read_frame: u64,
@@ -156,7 +156,7 @@ impl PreparedTimeStretch {
 
 pub trait PreparedTimeStretchInternal: Sized {
     fn new(
-        options: TimeStretchOptions,
+        options: AudioTimeStretchOptions,
         channels: usize,
         sample_rate: u32,
         memory: &AudioMemory,
@@ -165,7 +165,7 @@ pub trait PreparedTimeStretchInternal: Sized {
 
 impl PreparedTimeStretchInternal for PreparedTimeStretch {
     fn new(
-        options: TimeStretchOptions,
+        options: AudioTimeStretchOptions,
         channels: usize,
         sample_rate: u32,
         memory: &AudioMemory,

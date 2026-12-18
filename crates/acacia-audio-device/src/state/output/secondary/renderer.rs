@@ -2,7 +2,7 @@ use acacia_audio_core::memory::AudioMemoryInternal;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
-use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory, AudioSpeakerLayout, ChannelMixMatrix};
+use acacia_audio_core::{AudioChannelMixMatrix, AudioError, AudioMemory, AudioMemoryCategory, AudioSpeakerLayout};
 use acacia_audio_mixer::config::db_to_linear;
 use acacia_audio_pcm::AudioPcmFormat;
 use acacia_audio_pcm::AudioPcmStatus;
@@ -88,7 +88,7 @@ pub struct SecondaryRenderer {
     sample_rate: u32,
     mix_channels: usize,
     device_channels: usize,
-    matrix: Option<ChannelMixMatrix>,
+    matrix: Option<AudioChannelMixMatrix>,
     scratch: Vec<f32>,
     _scratch_reservation: Option<acacia_audio_core::memory::MemoryReservation>,
     primed: bool,
@@ -138,7 +138,7 @@ impl SecondaryRenderer {
         self._scratch_reservation =
             Some(memory.reserve(AudioMemoryCategory::Streams, (samples * size_of::<f32>()) as u64)?);
         self.scratch = vec![0.0; samples];
-        self.matrix = Some(ChannelMixMatrix::for_layouts(
+        self.matrix = Some(AudioChannelMixMatrix::for_layouts(
             mix,
             &AudioSpeakerLayout::for_channels(channels)?,
         ));

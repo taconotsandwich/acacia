@@ -10,9 +10,9 @@ use acacia_scripting_core::error_buffer::report;
 
 use super::{FFI_ERROR_BOOL, mixer};
 use crate::value;
-use acacia_audio_analysis::{LoudnessHistogram, LoudnessSnapshot};
 #[cfg(feature = "analysis")]
-use acacia_audio_analysis::{SpectrumOptions, SpectrumSnapshot, SpectrumWindow};
+use acacia_audio_analysis::{AudioSpectrumOptions, AudioSpectrumSnapshot, AudioSpectrumWindow};
+use acacia_audio_analysis::{LoudnessHistogram, LoudnessSnapshot};
 use acacia_audio_core::BusId;
 
 thread_local! {
@@ -24,18 +24,18 @@ thread_local! {
 thread_local! {
     /// The analysis a read lands in before it is copied out, kept so that
     /// polling every frame does not allocate.
-    static SCRATCH: RefCell<SpectrumSnapshot> = RefCell::new(SpectrumSnapshot::default());
+    static SCRATCH: RefCell<AudioSpectrumSnapshot> = RefCell::new(AudioSpectrumSnapshot::default());
 }
 
 #[cfg(feature = "analysis")]
-pub(super) fn window(value: u8) -> Result<SpectrumWindow, StatusCode> {
+pub(super) fn window(value: u8) -> Result<AudioSpectrumWindow, StatusCode> {
     match value {
-        0 => Ok(SpectrumWindow::Rectangular),
-        1 => Ok(SpectrumWindow::Hann),
-        2 => Ok(SpectrumWindow::Hamming),
-        3 => Ok(SpectrumWindow::Blackman),
-        4 => Ok(SpectrumWindow::Triangle),
-        5 => Ok(SpectrumWindow::BlackmanHarris),
+        0 => Ok(AudioSpectrumWindow::Rectangular),
+        1 => Ok(AudioSpectrumWindow::Hann),
+        2 => Ok(AudioSpectrumWindow::Hamming),
+        3 => Ok(AudioSpectrumWindow::Blackman),
+        4 => Ok(AudioSpectrumWindow::Triangle),
+        5 => Ok(AudioSpectrumWindow::BlackmanHarris),
         _ => Err(value::invalid("audio spectrum window must be in 0..=5")),
     }
 }
@@ -66,7 +66,7 @@ pub extern "C" fn acacia_audio_mixer_start_spectrum(
                 Ok(window) => window,
                 Err(error) => return error,
             };
-            let options = SpectrumOptions {
+            let options = AudioSpectrumOptions {
                 window_size: window_size as usize,
                 window,
                 hop_size: hop_size as usize,

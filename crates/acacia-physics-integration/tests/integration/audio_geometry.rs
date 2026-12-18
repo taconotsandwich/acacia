@@ -80,7 +80,7 @@ struct Scene {
     dimension: GeometryDimension,
     source: Entity,
     wall: Entity,
-    voice: VoiceId,
+    voice: AudioVoiceId,
 }
 
 impl Scene {

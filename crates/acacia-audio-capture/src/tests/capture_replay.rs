@@ -8,9 +8,9 @@ use acacia_audio_analysis::LoudnessAnalyzer;
 use acacia_audio_capture_api::{
     AudioCheckpointStatus, AudioCommandCaptureLog, AudioCommandCaptureOptions, CommandRecorder,
 };
-use acacia_audio_clock::{Fade, FadeShape, ScheduledTime};
+use acacia_audio_clock::{AudioScheduledTime, Fade, FadeShape};
 use acacia_audio_core::{
-    AudioError, AudioMemory, AudioSpeakerLayout, BusId, ChannelMixMatrix, PreparedMixMatrix, VoiceId,
+    AudioChannelMixMatrix, AudioError, AudioMemory, AudioSpeakerLayout, AudioVoiceId, BusId, PreparedMixMatrix,
 };
 use acacia_audio_mixer::command::VoiceStart;
 use acacia_audio_mixer::mixer::MixerEngine;
@@ -102,7 +102,7 @@ fn tone() -> Arc<[f32]> {
 
 fn play(id: u32, start: VoiceStart) -> AudioCommand {
     AudioCommand::PlayVoice {
-        voice_id: VoiceId(id),
+        voice_id: AudioVoiceId(id),
         source: VoiceSource::Buffer,
         clip_data: tone(),
         clip_sample_rate: 48_000,
@@ -176,7 +176,7 @@ fn a_stopped_capture_replays_what_the_mixer_rendered() {
 fn a_voice_start_keeps_its_channel_matrix_through_the_replay() {
     let mut live = Live::new();
     let capture = live.capture();
-    let left = ChannelMixMatrix::new(1, 2, vec![1.0, 0.0]).unwrap();
+    let left = AudioChannelMixMatrix::new(1, 2, vec![1.0, 0.0]).unwrap();
     live.send(play(
         1,
         VoiceStart {
@@ -283,8 +283,8 @@ fn a_scheduled_stop_with_a_negative_fade_is_refused_up_front() {
     live.send(play(1, looping(0.5)));
     let capture = live.capture();
     live.send(AudioCommand::StopVoiceAt {
-        voice_id: VoiceId(1),
-        at: ScheduledTime::DspSample(96),
+        voice_id: AudioVoiceId(1),
+        at: AudioScheduledTime::DspSample(96),
         fade: Fade {
             seconds: 0.001,
             shape: FadeShape::Linear,
@@ -386,7 +386,7 @@ fn a_stream_playing_at_the_checkpoint_replays_from_its_recorded_reads() {
     producer.prime();
     producer.finish();
     live.send(AudioCommand::PlayStream {
-        voice_id: VoiceId(3),
+        voice_id: AudioVoiceId(3),
         stream: consumer,
         release: None,
         start: VoiceStart {
@@ -412,7 +412,7 @@ fn a_graph_replacement_pending_at_the_checkpoint_still_takes_over() {
         GraphReplacement, GraphReplacementInternal, GraphVoice, GraphVoiceInternal,
     };
     use acacia_audio_source_graph::{AudioSourceGraph, GraphPin};
-    use acacia_audio_voice::voice::oscillator::OscillatorOptions;
+    use acacia_audio_voice::voice::oscillator::AudioOscillatorOptions;
 
     fn tone(memory: &AudioMemory, frequency: f64) -> AudioSourceGraph {
         let mut definition = AudioSourceGraphDefinition::<MixerHost>::default();
@@ -420,7 +420,7 @@ fn a_graph_replacement_pending_at_the_checkpoint_still_takes_over() {
             .node(
                 1,
                 SourceGraphNodeKind::Oscillator {
-                    options: OscillatorOptions {
+                    options: AudioOscillatorOptions {
                         frequency,
                         ..Default::default()
                     },
@@ -437,7 +437,7 @@ fn a_graph_replacement_pending_at_the_checkpoint_still_takes_over() {
         GraphVoice::new(instantiate_source_graph(&tone(&live.memory, 220.0), None, &live.memory).unwrap()).unwrap();
     let _ = old.take_control();
     live.send(AudioCommand::PlaySourceGraph {
-        voice_id: VoiceId(5),
+        voice_id: AudioVoiceId(5),
         graph: old,
         start: VoiceStart::default(),
     });
@@ -445,7 +445,7 @@ fn a_graph_replacement_pending_at_the_checkpoint_still_takes_over() {
     let mut new = instantiate_source_graph(&tone(&live.memory, 660.0), None, &live.memory).unwrap();
     let _ = new.take_control();
     live.send(AudioCommand::ReplaceSourceGraph {
-        voice_id: VoiceId(5),
+        voice_id: AudioVoiceId(5),
         replacement: GraphReplacement::new(
             new,
             200,

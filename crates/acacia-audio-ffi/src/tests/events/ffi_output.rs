@@ -21,7 +21,7 @@ use crate::device::output::{
 use crate::events::notices::drain_audio_engine_events;
 use acacia_audio_clock::DspClock;
 use acacia_audio_clock::transport::{RuntimeReceiver, runtime_channel};
-use acacia_audio_core::{AudioClip, AudioSpeakerLayout, ChannelMixMatrix};
+use acacia_audio_core::{AudioChannelMixMatrix, AudioClip, AudioSpeakerLayout};
 use acacia_audio_device::{AudioNotice, AudioState};
 use acacia_audio_event::AudioPlugin;
 use acacia_audio_event::plugin::output::audio_output_switch;
@@ -119,7 +119,7 @@ fn manual_mode_controls_and_caller_owned_pcm_cross_the_c_abi() {
     app.world
         .resource::<AudioState>()
         .try_send(acacia_audio_mixer::command::AudioCommand::PlayVoice {
-            voice_id: acacia_audio_core::VoiceId(1),
+            voice_id: acacia_audio_core::AudioVoiceId(1),
             source: acacia_audio_voice::voice::source::VoiceSource::Buffer,
             clip_data: vec![0.5; 512].into(),
             clip_sample_rate: 48_000,
@@ -297,7 +297,7 @@ fn configured_mixer_layout_renders_offline_and_crosses_the_abi() {
             .play(
                 &source,
                 &AudioPlayOptions {
-                    mix_matrix: Some(ChannelMixMatrix::new(1, layout.channels() as u16, gains).unwrap()),
+                    mix_matrix: Some(AudioChannelMixMatrix::new(1, layout.channels() as u16, gains).unwrap()),
                     ..Default::default()
                 },
             )

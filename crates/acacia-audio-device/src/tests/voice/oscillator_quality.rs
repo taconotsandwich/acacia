@@ -24,7 +24,7 @@ fn steady_tones_preserve_fundamental_gain_and_keep_aliases_below_minus_96_db() {
                 if frequency >= f64::from(sample_rate) * 0.5 {
                     continue;
                 }
-                let options = OscillatorOptions {
+                let options = AudioOscillatorOptions {
                     waveform,
                     frequency,
                     ..Default::default()
@@ -68,7 +68,7 @@ fn steady_tones_preserve_fundamental_gain_and_keep_aliases_below_minus_96_db() {
 fn mixer_block_boundaries_do_not_change_bandlimited_waveforms() {
     for waveform in [Waveform::Sawtooth, Waveform::Square, Waveform::Triangle] {
         let (mut audio, mut mixer, rx) = controls();
-        let options = OscillatorOptions {
+        let options = AudioOscillatorOptions {
             waveform,
             frequency: 9000.0,
             ..Default::default()

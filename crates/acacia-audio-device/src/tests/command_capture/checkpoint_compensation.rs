@@ -14,7 +14,7 @@ use acacia_audio_mixer::mixer::compensation::LatencyCompensationInternal;
 use acacia_audio_mixer::mixer::compensation::LatencyCompensationState;
 use acacia_audio_mixer::mixer::topology::config::GraphLayoutInternal;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
-use acacia_audio_voice::voice::oscillator::OscillatorOptions;
+use acacia_audio_voice::voice::oscillator::AudioOscillatorOptions;
 use acacia_audio_voice::voice::preset::AudioPreset;
 
 fn config() -> AudioMixerSettings {
@@ -227,8 +227,8 @@ fn command_capture_checkpoint_rejects_oversized_delay_history_without_disturbing
     mixer.set_latency_compensation(20000).unwrap();
     run.audio
         .try_send(AudioCommand::PlayOscillator {
-            voice_id: VoiceId(41),
-            oscillator: OscillatorOptions::default(),
+            voice_id: AudioVoiceId(41),
+            oscillator: AudioOscillatorOptions::default(),
             start: VoiceStart::default(),
         })
         .unwrap();

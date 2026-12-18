@@ -24,7 +24,7 @@ pub struct AudioInputSessionInspection {
     pub position: AudioInputPosition,
     pub diagnostics: AudioInputDiagnostics,
     pub processing: Option<AudioInputProcessingStatus>,
-    pub monitor_voice: Option<acacia_audio_core::VoiceId>,
+    pub monitor_voice: Option<acacia_audio_core::AudioVoiceId>,
     pub monitor_drift: Option<AudioInputDriftStatus>,
     pub error: Option<String>,
 }

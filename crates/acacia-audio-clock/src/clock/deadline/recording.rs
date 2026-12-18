@@ -48,11 +48,11 @@ pub enum RecordedScheduledTime {
     },
 }
 
-impl From<&ScheduledTime> for RecordedScheduledTime {
-    fn from(time: &ScheduledTime) -> Self {
+impl From<&AudioScheduledTime> for RecordedScheduledTime {
+    fn from(time: &AudioScheduledTime) -> Self {
         match time {
-            ScheduledTime::DspSample(sample) => Self::DspSample { sample: *sample },
-            ScheduledTime::Musical(time) => Self::Musical {
+            AudioScheduledTime::DspSample(sample) => Self::DspSample { sample: *sample },
+            AudioScheduledTime::Musical(time) => Self::Musical {
                 deadline: time.point.record(),
                 offset_frames: time.offset_frames,
             },
@@ -69,7 +69,7 @@ impl RecordedScheduledTime {
     }
 }
 
-impl Serialize for ScheduledTime {
+impl Serialize for AudioScheduledTime {
     fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         RecordedScheduledTime::from(self).serialize(serializer)
     }
@@ -127,13 +127,13 @@ impl ReplaySchedule {
         Ok(Arc::clone(&self.points[index]))
     }
 
-    pub fn time(&mut self, record: RecordedScheduledTime) -> Result<ScheduledTime, AudioError> {
+    pub fn time(&mut self, record: RecordedScheduledTime) -> Result<AudioScheduledTime, AudioError> {
         Ok(match record {
-            RecordedScheduledTime::DspSample { sample } => ScheduledTime::DspSample(sample),
+            RecordedScheduledTime::DspSample { sample } => AudioScheduledTime::DspSample(sample),
             RecordedScheduledTime::Musical {
                 deadline,
                 offset_frames,
-            } => ScheduledTime::Musical(MusicalTime {
+            } => AudioScheduledTime::Musical(MusicalTime {
                 point: self.point(deadline)?,
                 offset_frames,
             }),

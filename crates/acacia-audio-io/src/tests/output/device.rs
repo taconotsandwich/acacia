@@ -2,7 +2,7 @@ use super::*;
 use acacia_audio_clock::DspClock;
 use acacia_audio_clock::Fade;
 use acacia_audio_core::AudioRenderState;
-use acacia_audio_core::{BusId, VoiceId};
+use acacia_audio_core::{AudioVoiceId, BusId};
 use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_mixer::command::VoiceStart;
 use acacia_audio_mixer::mixer::reclaim::reclaim_channel;
@@ -180,7 +180,7 @@ fn device_handoff_preserves_queued_audio_voice_state_bus_gain_and_recording() {
             analyzer: Some(Box::new(tap)),
         },
         AudioCommand::PlayVoice {
-            voice_id: VoiceId(1),
+            voice_id: AudioVoiceId(1),
             source: VoiceSource::Buffer,
             clip_data: (0..64).map(|sample| sample as f32 / 64.0).collect(),
             clip_sample_rate: 48_000,
@@ -298,7 +298,7 @@ fn larger_device_buffers_preserve_partial_blocks_without_growing_the_dsp_block()
         .try_send(RuntimeAudioCommand {
             generation: control.current_generation(),
             command: AudioCommand::PlayVoice {
-                voice_id: VoiceId(1),
+                voice_id: AudioVoiceId(1),
                 source: VoiceSource::Buffer,
                 clip_data: (0..128).map(|value| value as f32).collect(),
                 clip_sample_rate: 48_000,
@@ -345,7 +345,7 @@ fn replacing_a_real_device_keeps_its_live_voice_and_failed_opens_keep_playing() 
         .try_send(RuntimeAudioCommand {
             generation,
             command: AudioCommand::PlayVoice {
-                voice_id: VoiceId(1),
+                voice_id: AudioVoiceId(1),
                 source: VoiceSource::Buffer,
                 clip_data: vec![0.0; 96_000].into(),
                 clip_sample_rate: 48_000,

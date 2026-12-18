@@ -1,8 +1,8 @@
 use super::*;
 use crate::mixer::state::MixerEngine;
 use crate::{AudioCommand, AudioMixerSettings, VoiceStart};
+use acacia_audio_core::AudioVoiceId;
 use acacia_audio_core::RenderLimits;
-use acacia_audio_core::VoiceId;
 use acacia_audio_voice::voice::monitor::VoiceMonitorInternal;
 
 const RATE: u32 = 1_000;
@@ -80,7 +80,7 @@ fn play(
     let (stream, release) = open(set, count, start, region.is_some(), region.clone(), 1);
     engine
         .apply_command(AudioCommand::PlayStream {
-            voice_id: VoiceId(1),
+            voice_id: AudioVoiceId(1),
             stream,
             release,
             start: VoiceStart {
@@ -104,7 +104,7 @@ fn replace(
 ) {
     engine
         .apply_command(AudioCommand::ReplaceStream {
-            voice_id: VoiceId(1),
+            voice_id: AudioVoiceId(1),
             stream: streams.0,
             release: streams.1,
             start_frame,
@@ -220,7 +220,9 @@ fn a_seek_inside_a_looping_region_reopens_it_and_still_keys_off_into_the_outro()
     assert_eq!(count.load(Ordering::Acquire), 1);
 
     engine
-        .apply_command(AudioCommand::KeyOffVoice { voice_id: VoiceId(1) })
+        .apply_command(AudioCommand::KeyOffVoice {
+            voice_id: AudioVoiceId(1),
+        })
         .unwrap();
     let output = render(&mut engine, &mut set, 64);
 

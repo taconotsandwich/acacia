@@ -2,7 +2,7 @@ use super::*;
 
 #[test]
 fn analyzer_snapshot_rejects_invalid_window_cursors_buffers_and_publications() {
-    let mut analyzer = SpectrumAnalyzer::new(&SpectrumOptions::default(), 48000, None).unwrap();
+    let mut analyzer = SpectrumAnalyzer::new(&AudioSpectrumOptions::default(), 48000, None).unwrap();
     analyzer.analyze(&[0.25; 2201], 1, 48000, 19);
     let mut original = Vec::new();
     analyzer.write_saved(&mut original).unwrap();
@@ -32,7 +32,7 @@ fn analyzer_snapshot_rejects_invalid_window_cursors_buffers_and_publications() {
 
 #[test]
 fn analyzer_snapshot_rejects_a_tap_prepared_at_another_rate() {
-    let options = SpectrumOptions::default();
+    let options = AudioSpectrumOptions::default();
     let mut source = SpectrumAnalyzer::new(&options, 48000, None).unwrap();
     source.analyze(&[0.25; 2201], 1, 48000, 19);
     let mut bytes = Vec::new();

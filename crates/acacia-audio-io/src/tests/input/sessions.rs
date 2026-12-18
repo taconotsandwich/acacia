@@ -70,23 +70,30 @@ impl crate::input::MonitorHost for StubMonitorHost {
         _play: crate::input::StreamPlay,
     ) -> Result<
         (
-            acacia_audio_core::VoiceId,
+            acacia_audio_core::AudioVoiceId,
             acacia_audio_voice::voice::monitor::VoiceMonitor,
         ),
         AudioError,
     > {
         self.consumers.push(stream);
         Ok((
-            acacia_audio_core::VoiceId(self.consumers.len() as u32),
+            acacia_audio_core::AudioVoiceId(self.consumers.len() as u32),
             Default::default(),
         ))
     }
 
-    fn voice_state(&self, _voice: acacia_audio_core::VoiceId) -> acacia_audio_voice::voice::source::AudioPlaybackState {
+    fn voice_state(
+        &self,
+        _voice: acacia_audio_core::AudioVoiceId,
+    ) -> acacia_audio_voice::voice::source::AudioPlaybackState {
         acacia_audio_voice::voice::source::AudioPlaybackState::Playing
     }
 
-    fn stop(&mut self, _voice: acacia_audio_core::VoiceId, _fade: acacia_audio_clock::Fade) -> Result<(), AudioError> {
+    fn stop(
+        &mut self,
+        _voice: acacia_audio_core::AudioVoiceId,
+        _fade: acacia_audio_clock::Fade,
+    ) -> Result<(), AudioError> {
         Ok(())
     }
 }

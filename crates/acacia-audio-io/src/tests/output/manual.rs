@@ -1,7 +1,7 @@
 use super::*;
 use crate::output::prepared::tests::{bridge, play};
 use acacia_audio_core::AudioRenderState;
-use acacia_audio_core::VoiceId;
+use acacia_audio_core::AudioVoiceId;
 use acacia_audio_mixer::state::RuntimeAudioCommand;
 use acacia_audio_mixer::{command::AudioCommand, command::VoiceStart};
 use acacia_audio_voice::voice::monitor::VoiceMonitorInternal;
@@ -149,7 +149,7 @@ fn manual_drain_resets_generation_and_reclaims_stale_commands() {
         .try_send(RuntimeAudioCommand {
             generation: control.current_generation(),
             command: AudioCommand::PlayVoice {
-                voice_id: VoiceId(41),
+                voice_id: AudioVoiceId(41),
                 source: VoiceSource::Buffer,
                 clip_data: clip_data.clone(),
                 clip_sample_rate: 48_000,
@@ -204,7 +204,12 @@ fn refused_delivery_storage_preserves_pcm_and_manual_clock_until_retry() {
     assert_eq!(consumer.clock.current_samples(), 0);
     assert_eq!(producer.mixer.clock.current_samples(), 0);
     assert_eq!(
-        producer.mixer.active_voices.get(&VoiceId(1)).unwrap().playback_position,
+        producer
+            .mixer
+            .active_voices
+            .get(&AudioVoiceId(1))
+            .unwrap()
+            .playback_position,
         0
     );
     assert_eq!(monitor.position_seconds(), 0.0);
@@ -221,7 +226,7 @@ fn delivery_admission_covers_maximum_rate_stretched_loop_boundaries() {
     let (mut producer, mut consumer, sender, control) = bridge(37);
     let monitor = VoiceMonitor::default();
     let stretch = acacia_audio_voice::voice::time_stretch::PreparedTimeStretch::new(
-        acacia_audio_voice::voice::time_stretch::TimeStretchOptions {
+        acacia_audio_voice::voice::time_stretch::AudioTimeStretchOptions {
             tempo: 4.0,
             transpose_semitones: 24.0,
             quality: acacia_audio_voice::voice::time_stretch::TimeStretchQuality::LowLatency,
@@ -286,7 +291,7 @@ fn stop_reuses_consumed_delivery_storage_without_budget_headroom() {
         .try_send(RuntimeAudioCommand {
             generation: control.current_generation(),
             command: AudioCommand::StopVoice {
-                voice_id: VoiceId(1),
+                voice_id: AudioVoiceId(1),
                 fade: acacia_audio_clock::Fade::NONE,
             },
         })

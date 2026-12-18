@@ -6,7 +6,7 @@ use cpal::traits::{DeviceTrait, HostTrait};
 use super::*;
 use crate::AudioSessionReason;
 use acacia_audio_core::AudioRenderState;
-use acacia_audio_core::VoiceId;
+use acacia_audio_core::AudioVoiceId;
 use acacia_audio_mixer::{backend::AudioBackend, command::AudioCommand, command::VoiceStart};
 use acacia_audio_voice::voice::source::VoiceSource;
 
@@ -58,7 +58,7 @@ fn phase_owner_preserves_playback_through_session_recovery_and_explicit_fallback
         .try_send(RuntimeAudioCommand {
             generation,
             command: AudioCommand::PlayVoice {
-                voice_id: VoiceId(1),
+                voice_id: AudioVoiceId(1),
                 source: VoiceSource::Buffer,
                 clip_data: vec![0.0; sample_rate as usize].into(),
                 clip_sample_rate: sample_rate,

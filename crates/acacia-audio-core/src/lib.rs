@@ -28,7 +28,7 @@ use serde::{Deserialize, Serialize};
 use std::fmt;
 
 pub use channels::{
-    AmbisonicFormat, AudioSpeakerLayout, ChannelMixMatrix, MAX_AUDIO_CHANNELS, PreparedMixMatrix, Speaker,
+    AmbisonicFormat, AudioChannelMixMatrix, AudioSpeakerLayout, MAX_AUDIO_CHANNELS, PreparedMixMatrix, Speaker,
 };
 pub use clip::generated::WaveformInternal;
 pub use clip::{
@@ -45,7 +45,7 @@ pub use snapshot_cover::SnapshotCover;
 pub use validation::{validate_clip, validate_render_format};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
-pub struct VoiceId(pub u32);
+pub struct AudioVoiceId(pub u32);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct AudioEventId(pub u32);
@@ -56,9 +56,9 @@ pub struct BusId(pub u32);
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct VcaId(pub u32);
 
-impl fmt::Display for VoiceId {
+impl fmt::Display for AudioVoiceId {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "VoiceId({})", self.0)
+        write!(f, "AudioVoiceId({})", self.0)
     }
 }
 

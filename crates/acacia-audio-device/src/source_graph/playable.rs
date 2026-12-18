@@ -1,5 +1,5 @@
 use crate::AudioState;
-use acacia_audio_core::{AudioClip, AudioError, VoiceId};
+use acacia_audio_core::{AudioClip, AudioError, AudioVoiceId};
 use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_audio_source_graph::AudioSourceGraph;
 use std::sync::Arc;
@@ -23,23 +23,23 @@ mod sealed {
 /// Sources accepted by `AudioState::play`.
 pub trait AudioPlayable: sealed::Sealed {
     #[doc(hidden)]
-    fn play_on(&self, audio: &mut AudioState, options: &AudioPlayOptions) -> Result<VoiceId, AudioError>;
+    fn play_on(&self, audio: &mut AudioState, options: &AudioPlayOptions) -> Result<AudioVoiceId, AudioError>;
 }
 
 impl AudioPlayable for AudioClip {
-    fn play_on(&self, audio: &mut AudioState, options: &AudioPlayOptions) -> Result<VoiceId, AudioError> {
+    fn play_on(&self, audio: &mut AudioState, options: &AudioPlayOptions) -> Result<AudioVoiceId, AudioError> {
         audio.play_source(crate::state::oscillator::StartSource::Clip(self), options)
     }
 }
 
 impl AudioPlayable for AudioSourceGraph {
-    fn play_on(&self, audio: &mut AudioState, options: &AudioPlayOptions) -> Result<VoiceId, AudioError> {
+    fn play_on(&self, audio: &mut AudioState, options: &AudioPlayOptions) -> Result<AudioVoiceId, AudioError> {
         audio.play_source(crate::state::oscillator::StartSource::Graph(self), options)
     }
 }
 
 impl<T: AudioPlayable + ?Sized> AudioPlayable for Arc<T> {
-    fn play_on(&self, audio: &mut AudioState, options: &AudioPlayOptions) -> Result<VoiceId, AudioError> {
+    fn play_on(&self, audio: &mut AudioState, options: &AudioPlayOptions) -> Result<AudioVoiceId, AudioError> {
         (**self).play_on(audio, options)
     }
 }

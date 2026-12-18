@@ -27,7 +27,7 @@ const MAX_READ_RETRIES: usize = 1024;
 /// exact reading of a tone centered on a bin for less leakage from tones
 /// between bins.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub enum SpectrumWindow {
+pub enum AudioSpectrumWindow {
     /// No taper: exact for tones centered on a bin, leaky otherwise.
     Rectangular,
     /// The usual choice for a live display.
@@ -42,7 +42,7 @@ pub enum SpectrumWindow {
     BlackmanHarris,
 }
 
-impl SpectrumWindow {
+impl AudioSpectrumWindow {
     pub(super) fn weight(self, index: usize, size: usize) -> f32 {
         let phase = 2.0 * PI * index as f32 / size as f32;
         match self {
@@ -60,11 +60,11 @@ impl SpectrumWindow {
 
 /// How a spectrum tap analyzes.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
-pub struct SpectrumOptions {
+pub struct AudioSpectrumOptions {
     /// Samples per analysis, a power of two in 128..=16384. A longer window
     /// tells nearby frequencies apart; a shorter one follows changes sooner.
     pub window_size: usize,
-    pub window: SpectrumWindow,
+    pub window: AudioSpectrumWindow,
     /// Samples between analyses, at most the window; 0 takes half the
     /// window.
     pub hop_size: usize,
@@ -75,11 +75,11 @@ pub struct SpectrumOptions {
     pub max_hz: Option<f32>,
 }
 
-impl Default for SpectrumOptions {
+impl Default for AudioSpectrumOptions {
     fn default() -> Self {
         Self {
             window_size: 2048,
-            window: SpectrumWindow::Hann,
+            window: AudioSpectrumWindow::Hann,
             hop_size: 0,
             min_hz: 0.0,
             max_hz: None,
@@ -87,7 +87,7 @@ impl Default for SpectrumOptions {
     }
 }
 
-impl SpectrumOptions {
+impl AudioSpectrumOptions {
     /// The hop the options mean, once they check out.
     pub fn validate(&self, sample_rate: u32) -> Result<(usize, std::ops::Range<usize>), AudioError> {
         let window_range = MIN_SPECTRUM_WINDOW..=MAX_SPECTRUM_WINDOW;
@@ -137,7 +137,7 @@ impl SpectrumOptions {
 
 /// One analysis, as the game reads it.
 #[derive(Debug, Clone, Default, PartialEq)]
-pub struct SpectrumSnapshot {
+pub struct AudioSpectrumSnapshot {
     /// Linear magnitudes for the selected bin range. A full-scale sine
     /// centered on a bin reads 1.0 there.
     pub magnitudes: Vec<f32>,
@@ -158,7 +158,7 @@ pub struct SpectrumSnapshot {
     pub rms: f32,
 }
 
-impl SpectrumSnapshot {
+impl AudioSpectrumSnapshot {
     /// Hz between neighboring bins.
     pub fn bin_width_hz(&self) -> f32 {
         if self.window_size == 0 {
@@ -268,7 +268,7 @@ impl SpectrumShared {
     /// Copy the latest analysis into `out`. False, with `out` untouched,
     /// while nothing has been published; false with `out` half written
     /// when the writer kept overtaking the read.
-    pub fn read_into(&self, out: &mut SpectrumSnapshot) -> bool {
+    pub fn read_into(&self, out: &mut AudioSpectrumSnapshot) -> bool {
         if self.sequence.load(Ordering::Acquire) == 0 {
             return false;
         }
@@ -328,7 +328,7 @@ pub struct SpectrumAnalyzer {
 
 impl SpectrumAnalyzer {
     pub fn new(
-        options: &SpectrumOptions,
+        options: &AudioSpectrumOptions,
         sample_rate: u32,
         memory: Option<&acacia_audio_core::AudioMemory>,
     ) -> Result<Self, AudioError> {

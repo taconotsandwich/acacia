@@ -25,7 +25,7 @@ use acacia_audio_codec::stream::symphonia::SymphoniaLoader;
 use acacia_audio_codec::stream::vorbis::VorbisLoader;
 #[cfg(feature = "wav")]
 use acacia_audio_codec::stream::wav::WavLoader;
-use acacia_audio_core::VoiceId;
+use acacia_audio_core::AudioVoiceId;
 use acacia_audio_device::AudioMixer;
 use acacia_audio_device::AudioState;
 use acacia_audio_event_model::event::AudioEventLoader;
@@ -515,7 +515,7 @@ pub fn stop_active_audio_voices(world: &mut acacia_ecs::World) -> usize {
     let mut stopped = HashSet::new();
 
     if let Some(state) = world.get_resource_mut::<AudioState>() {
-        let mut voice_ids: Vec<VoiceId> = state.tracked_audio_sources.values().flatten().copied().collect();
+        let mut voice_ids: Vec<AudioVoiceId> = state.tracked_audio_sources.values().flatten().copied().collect();
         voice_ids.extend(state.voice_pool.virtual_voices.iter().map(|voice| voice.id));
         for voice_id in voice_ids {
             if stop_voice_once(state, &mut attempted, voice_id) {
@@ -546,7 +546,7 @@ where
     }
 }
 
-fn stop_voice_once(state: &mut AudioState, attempted: &mut HashSet<VoiceId>, voice_id: VoiceId) -> bool {
+fn stop_voice_once(state: &mut AudioState, attempted: &mut HashSet<AudioVoiceId>, voice_id: AudioVoiceId) -> bool {
     if !attempted.insert(voice_id) {
         return false;
     }

@@ -7,7 +7,7 @@ use crate::mixer::state::{ActiveVoice, VoiceSampleSource};
 #[derive(Debug)]
 pub struct VoiceTransition {
     pub voices: Box<[Option<ActiveVoice>]>,
-    pub old: Box<[VoiceId]>,
+    pub old: Box<[AudioVoiceId]>,
     pub start: Arc<acacia_audio_voice::voice::group::GroupStart>,
     pub progress: Arc<crate::event::transition_status::TransitionProgress>,
     pub at: u64,
@@ -25,7 +25,7 @@ pub struct VoiceTransition {
 #[derive(Debug)]
 pub struct TransitionBridge {
     pub slot: usize,
-    pub voice: VoiceId,
+    pub voice: AudioVoiceId,
     pub start: Arc<acacia_audio_voice::voice::group::GroupStart>,
     pub remaining: u64,
     pub last_sample: Option<u64>,
@@ -45,7 +45,7 @@ impl VoiceTransition {
     pub(crate) fn waiting_for_data(&self) -> bool {
         self.late_policy == crate::TransitionLatePolicy::WaitForReady && !self.start.primed() && !self.start.cancelled()
     }
-    pub fn contains(&self, id: VoiceId) -> bool {
+    pub fn contains(&self, id: AudioVoiceId) -> bool {
         self.voices.iter().flatten().any(|voice| voice.id == id)
     }
 
@@ -184,7 +184,7 @@ impl ActiveVoiceInternal for ActiveVoice {
 pub trait VoiceTransitionInternal {
     fn from_parts(
         voices: Box<[Option<ActiveVoice>]>,
-        old: Box<[VoiceId]>,
+        old: Box<[AudioVoiceId]>,
         start: Arc<acacia_audio_voice::voice::group::GroupStart>,
         progress: Arc<crate::event::transition_status::TransitionProgress>,
         at: u64,
@@ -202,7 +202,7 @@ pub trait VoiceTransitionInternal {
 impl VoiceTransitionInternal for VoiceTransition {
     fn from_parts(
         voices: Box<[Option<ActiveVoice>]>,
-        old: Box<[VoiceId]>,
+        old: Box<[AudioVoiceId]>,
         start: Arc<acacia_audio_voice::voice::group::GroupStart>,
         progress: Arc<crate::event::transition_status::TransitionProgress>,
         at: u64,

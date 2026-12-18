@@ -3,13 +3,13 @@ use acacia_audio_clock::FadeShape;
 use acacia_audio_core::AudioRenderState;
 
 use acacia_audio_clock::{AutomationHandle, AutomationPoint, ClockAutomationTarget};
-use acacia_audio_core::{AudioError, VoiceId, clip::AudioClip};
+use acacia_audio_core::{AudioError, AudioVoiceId, clip::AudioClip};
 use acacia_audio_mixer::mixer::state::MixerEngineInternal;
 use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings, state::options::AudioPlayOptions};
 use acacia_audio_pcm::push::AudioPcmStreamOptions;
 use acacia_audio_voice::{
-    voice::oscillator::OscillatorOptions, voice::preset::AudioPreset, voice::time_stretch::TimeStretchOptions,
-    voice::time_stretch::TimeStretchQuality,
+    voice::oscillator::AudioOscillatorOptions, voice::preset::AudioPreset,
+    voice::time_stretch::AudioTimeStretchOptions, voice::time_stretch::TimeStretchQuality,
 };
 use std::sync::Arc;
 
@@ -20,7 +20,7 @@ struct Fixture {
     audio: AudioState,
     engine: MixerEngine,
     commands: crossbeam_channel::Receiver<AudioCommand>,
-    voice: VoiceId,
+    voice: AudioVoiceId,
 }
 
 fn point(sample: u64, value: f32) -> AutomationPoint {
@@ -63,7 +63,7 @@ impl Fixture {
                 &AudioPlayOptions {
                     preset,
                     start_at: Some((ORIGIN + start).into()),
-                    time_stretch: TimeStretchOptions {
+                    time_stretch: AudioTimeStretchOptions {
                         quality: TimeStretchQuality::LowLatency,
                         ..Default::default()
                     },
@@ -261,10 +261,10 @@ fn transpose_curves_reject_generators_and_unknown_voices_before_queueing() {
     let mut f = Fixture::new(4, 0, 1);
     let oscillator = f
         .audio
-        .play_oscillator(OscillatorOptions::default(), &AudioPlayOptions::default())
+        .play_oscillator(AudioOscillatorOptions::default(), &AudioPlayOptions::default())
         .unwrap();
     let queued = f.commands.len();
-    for voice in [oscillator, VoiceId(u32::MAX)] {
+    for voice in [oscillator, AudioVoiceId(u32::MAX)] {
         assert!(
             f.audio
                 .schedule_automation(ClockAutomationTarget::VoiceTransposition(voice), &[point(0, 12.0)])

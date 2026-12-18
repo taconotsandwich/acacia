@@ -6,7 +6,7 @@ use acacia_audio_event_model::EventLayer;
 use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::event::transition_status::TransitionPhase;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
-use acacia_audio_voice::voice::oscillator::OscillatorOptions;
+use acacia_audio_voice::voice::oscillator::AudioOscillatorOptions;
 use acacia_audio_voice::voice::source::AudioPlaybackState;
 
 #[test]
@@ -31,7 +31,7 @@ fn capacity_eviction_of_a_pending_destination_cancels_it_and_retires_its_old_sou
     let incoming = h
         .audio
         .play_oscillator(
-            OscillatorOptions::default(),
+            AudioOscillatorOptions::default(),
             &AudioPlayOptions {
                 priority: 255,
                 ..Default::default()

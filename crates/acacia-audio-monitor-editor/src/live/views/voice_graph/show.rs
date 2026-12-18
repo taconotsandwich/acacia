@@ -7,8 +7,8 @@ use std::fmt::Write;
 use acacia_audio::GeometryDimension;
 use acacia_audio::spatial::paths::VoicePath;
 use acacia_audio::{
-    AudioInspection, BusHdrInspection, ListenerSpatialInspection, MixInspection, ReverbBusSlotInspection,
-    VoiceContributionInspection, VoiceId,
+    AudioInspection, AudioVoiceId, BusHdrInspection, ListenerSpatialInspection, MixInspection, ReverbBusSlotInspection,
+    VoiceContributionInspection,
 };
 
 use crate::live::views::analysis::Units;
@@ -102,7 +102,7 @@ fn voice_rows(snapshot: &AudioInspection, mix: &MixInspection, voice: &VoiceCont
 
 /// The voices the view is after, from the first, up to the most rows. A voice
 /// comes whole or not at all.
-pub fn voices_text(snapshot: &AudioInspection, only: Option<VoiceId>) -> String {
+pub fn voices_text(snapshot: &AudioInspection, only: Option<AudioVoiceId>) -> String {
     let Some(mix) = &snapshot.mix else {
         return NOT_SOUNDING.to_owned();
     };

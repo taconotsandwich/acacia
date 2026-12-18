@@ -10,7 +10,7 @@ use std::ops::Range;
 use std::rc::Rc;
 use std::sync::Arc;
 
-use acacia_audio::{TimeStretchOptions, TimeStretchQuality};
+use acacia_audio::{AudioTimeStretchOptions, TimeStretchQuality};
 use acacia_editor_rs::{EditorContext, EditorEventKind, EditorGui, EditorWindow, WindowHandle, editor_window};
 
 use super::controls::{on_click, on_field};
@@ -271,7 +271,7 @@ impl ClipAuditionWindow {
     fn set_stretch(&mut self) {
         match (self.tempo.trim().parse(), self.transpose.trim().parse()) {
             (Ok(tempo), Ok(transpose_semitones)) => {
-                self.ask(Audition::Stretch(TimeStretchOptions {
+                self.ask(Audition::Stretch(AudioTimeStretchOptions {
                     tempo,
                     transpose_semitones,
                     quality: self.quality,

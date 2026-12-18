@@ -2,7 +2,7 @@ use super::{AudioState, TrackedVoice};
 use acacia_audio_clock::AudioEffect;
 use acacia_audio_clock::AudioEffectTargetKind;
 use acacia_audio_core::RenderLimits;
-use acacia_audio_core::{AudioError, VoiceId};
+use acacia_audio_core::{AudioError, AudioVoiceId};
 use acacia_audio_effects::MAX_EFFECTS;
 use acacia_audio_effects::cost::CpuCost;
 use acacia_audio_effects::effects::AudioEffectConfig;
@@ -17,13 +17,13 @@ use acacia_audio_mixer_control::control::effect_control::EffectControlInternal a
 use acacia_audio_voice::voice::monitor::VoiceMonitorInternal;
 
 impl AudioState {
-    fn effect_voice(&self, voice: VoiceId) -> Option<&TrackedVoice> {
+    fn effect_voice(&self, voice: AudioVoiceId) -> Option<&TrackedVoice> {
         self.tracked_voices
             .get(&voice)
             .filter(|voice| !voice.monitor.read().state.is_terminal())
     }
 
-    pub fn effect_handle(&self, voice: VoiceId, slot: usize) -> Option<AudioEffect> {
+    pub fn effect_handle(&self, voice: AudioVoiceId, slot: usize) -> Option<AudioEffect> {
         let effect = self.effect_voice(voice)?.effects.get(slot)?.as_ref()?;
         Some(AudioEffect {
             target_kind: AudioEffectTargetKind::Voice(voice),
@@ -40,7 +40,7 @@ impl AudioState {
         (effect.generation == handle.generation).then_some(effect)
     }
 
-    fn validate_effect(&self, handle: AudioEffect) -> Result<VoiceId, AudioError> {
+    fn validate_effect(&self, handle: AudioEffect) -> Result<AudioVoiceId, AudioError> {
         self.effect(handle)
             .ok_or_else(|| invalid("effect", "effect handle is stale or belongs to another target"))?;
         let AudioEffectTargetKind::Voice(voice) = handle.target_kind else {
@@ -73,7 +73,7 @@ impl AudioState {
         Ok(())
     }
 
-    pub fn effect_count(&self, voice: VoiceId) -> Result<usize, AudioError> {
+    pub fn effect_count(&self, voice: AudioVoiceId) -> Result<usize, AudioError> {
         Ok(self
             .effect_voice(voice)
             .ok_or_else(|| invalid("voice", "voice is not active"))?
@@ -128,7 +128,7 @@ impl AudioState {
         )
     }
 
-    pub fn voice_effect_latency_frames(&self, voice: VoiceId) -> Option<usize> {
+    pub fn voice_effect_latency_frames(&self, voice: AudioVoiceId) -> Option<usize> {
         let tracked = self.effect_voice(voice)?;
         Some(
             tracked
@@ -146,7 +146,7 @@ impl AudioState {
         )
     }
 
-    fn free_effect_slot(&self, voice: VoiceId) -> Result<usize, AudioError> {
+    fn free_effect_slot(&self, voice: AudioVoiceId) -> Result<usize, AudioError> {
         self.effect_voice(voice)
             .ok_or_else(|| invalid("voice", "voice is not active"))?
             .effects
@@ -170,7 +170,7 @@ impl AudioState {
         )
     }
 
-    pub fn add_effect(&mut self, voice: VoiceId, config: &AudioEffectConfig) -> Result<AudioEffect, AudioError> {
+    pub fn add_effect(&mut self, voice: AudioVoiceId, config: &AudioEffectConfig) -> Result<AudioEffect, AudioError> {
         let slot = self.free_effect_slot(voice)?;
         let (limits, rate) = self.effect_format();
         let effect =
@@ -190,7 +190,7 @@ impl AudioState {
 
     pub fn add_custom_effect(
         &mut self,
-        voice: VoiceId,
+        voice: AudioVoiceId,
         build: impl FnOnce(usize, usize, u32) -> Box<dyn AudioEffectProcessor>,
     ) -> Result<AudioEffect, AudioError> {
         self.build_custom_effect(voice, |frames, channels, rate| Ok(build(frames, channels, rate)))
@@ -198,7 +198,7 @@ impl AudioState {
 
     pub fn add_native_effect(
         &mut self,
-        voice: VoiceId,
+        voice: AudioVoiceId,
         factory: &acacia_audio_dsp::processor::NativeEffectFactory,
     ) -> Result<AudioEffect, AudioError> {
         let memory = self.memory();
@@ -209,7 +209,7 @@ impl AudioState {
 
     fn build_custom_effect(
         &mut self,
-        voice: VoiceId,
+        voice: AudioVoiceId,
         build: impl FnOnce(usize, usize, u32) -> Result<Box<dyn AudioEffectProcessor>, AudioError>,
     ) -> Result<AudioEffect, AudioError> {
         let slot = self.free_effect_slot(voice)?;
@@ -239,7 +239,7 @@ impl AudioState {
 
     fn install_voice_effect(
         &mut self,
-        voice: VoiceId,
+        voice: AudioVoiceId,
         slot: usize,
         effect: Option<acacia_audio_mixer::effects::chain::PreparedEffect>,
     ) -> Result<(), AudioError> {

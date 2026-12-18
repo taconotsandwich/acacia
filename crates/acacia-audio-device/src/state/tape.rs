@@ -1,6 +1,6 @@
 use super::AudioState;
 use acacia_audio_clock::Fade;
-use acacia_audio_core::{AudioError, VoiceId};
+use acacia_audio_core::{AudioError, AudioVoiceId};
 use acacia_audio_mixer::command::AudioCommand;
 
 impl AudioState {
@@ -8,7 +8,7 @@ impl AudioState {
     /// Zero holds the source cursor; one restores normal transport. This
     /// multiplies playback rate and source amplitude independently of voice controls.
     /// Pause and scheduled starts hold the ramp; source effects can ring out.
-    pub fn set_tape_speed(&mut self, voice_id: VoiceId, speed: f32, ramp: Fade) -> Result<(), AudioError> {
+    pub fn set_tape_speed(&mut self, voice_id: AudioVoiceId, speed: f32, ramp: Fade) -> Result<(), AudioError> {
         self.tape_speed(voice_id)?;
         if !speed.is_finite() || !(0.0..=1.0).contains(&speed) {
             return Err(AudioError::InvalidParameter {
@@ -27,7 +27,7 @@ impl AudioState {
 
     /// Last accepted target speed. Generators and externally pushed PCM do not
     /// have a clip transport and reject this operation.
-    pub fn tape_speed(&self, voice_id: VoiceId) -> Result<f32, AudioError> {
+    pub fn tape_speed(&self, voice_id: AudioVoiceId) -> Result<f32, AudioError> {
         let voice = self.tracked(voice_id)?;
         if voice.clip.is_none() {
             return Err(AudioError::InvalidParameter {

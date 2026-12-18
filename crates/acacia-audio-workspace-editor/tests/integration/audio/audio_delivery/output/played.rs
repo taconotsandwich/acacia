@@ -9,7 +9,7 @@ use std::path::Path;
 use acacia_app::App;
 use acacia_audio::{
     AmbisonicOrder, AudioClip, AudioMixer, AudioMixerSettings, AudioOutputMode, AudioPlacement, AudioPlayOptions,
-    AudioPlugin, AudioSpeakerLayout, AudioState, HapticMotors, HrtfSpatializer, VoiceId,
+    AudioPlugin, AudioSpeakerLayout, AudioState, AudioVoiceId, HapticMotors, HrtfSpatializer,
 };
 use acacia_loader::AssetLoaderPlugin;
 use glam::Vec3;
@@ -42,7 +42,7 @@ fn bus_of(app: &App, name: &str) -> acacia_audio::BusId {
         .unwrap_or_else(|| panic!("the booted mix has no bus {name}"))
 }
 
-fn play_on(app: &mut App, bus: &str, level: f32) -> VoiceId {
+fn play_on(app: &mut App, bus: &str, level: f32) -> AudioVoiceId {
     let bus = bus_of(app, bus);
     app.world
         .resource_mut::<AudioState>()
@@ -142,7 +142,7 @@ fn marked(project: &Path) -> App {
     app
 }
 
-fn place(app: &mut App, voice: usize, spatializer: Option<&str>) -> VoiceId {
+fn place(app: &mut App, voice: usize, spatializer: Option<&str>) -> AudioVoiceId {
     let (level, priority, [x, y, z]) = PLACED[voice];
     let bus = bus_of(app, "Stems");
     app.world

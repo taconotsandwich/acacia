@@ -7,7 +7,7 @@ use std::sync::Arc;
 fn start(
     audio: &mut AudioState,
     mixer: &mut AudioMixer,
-    voice: Option<acacia_audio_core::VoiceId>,
+    voice: Option<acacia_audio_core::AudioVoiceId>,
 ) -> Result<AudioPcmSubscription, AudioError> {
     match voice {
         Some(voice) => audio.subscribe_pcm(voice, AudioPcmOptions { capacity_frames: 16 }),

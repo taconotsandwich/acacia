@@ -5,7 +5,7 @@ use crate::{AudioState, source_graph::AudioSourceGraphDefinition, source_graph::
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings, state::options::AudioPlayOptions};
 use acacia_audio_source_graph::{GraphPin, GraphSignal, GraphValue, SourceGraphOptions};
-use acacia_audio_voice::voice::oscillator::OscillatorOptions;
+use acacia_audio_voice::voice::oscillator::AudioOscillatorOptions;
 use std::sync::Arc;
 
 #[path = "source_graph_registered.rs"]
@@ -212,7 +212,7 @@ fn graph_callback_partition_and_independent_instances_preserve_audio_rate_modula
         .node(
             1,
             SourceGraphNodeKind::Oscillator {
-                options: OscillatorOptions {
+                options: AudioOscillatorOptions {
                     frequency: 400.0,
                     ..Default::default()
                 },
@@ -221,7 +221,7 @@ fn graph_callback_partition_and_independent_instances_preserve_audio_rate_modula
         .node(
             2,
             SourceGraphNodeKind::Oscillator {
-                options: OscillatorOptions {
+                options: AudioOscillatorOptions {
                     frequency: 1200.0,
                     ..Default::default()
                 },
@@ -257,11 +257,11 @@ fn graph_callback_partition_and_independent_instances_preserve_audio_rate_modula
     let a = render_chunks(&[64, 64, 64]);
     let b = render_chunks(&[1, 7, 23, 33, 64, 11, 53]);
     assert_eq!(a, b);
-    let mut oscillator = acacia_audio_voice::voice::oscillator::Oscillator::new(OscillatorOptions {
+    let mut oscillator = acacia_audio_voice::voice::oscillator::Oscillator::new(AudioOscillatorOptions {
         frequency: 400.0,
         ..Default::default()
     });
-    let mut modulator = acacia_audio_voice::voice::oscillator::Oscillator::new(OscillatorOptions {
+    let mut modulator = acacia_audio_voice::voice::oscillator::Oscillator::new(AudioOscillatorOptions {
         frequency: 1200.0,
         ..Default::default()
     });

@@ -28,7 +28,7 @@ where
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RecordedVoiceTaps<T = Vec<VoiceTap>> {
-    pub voice: VoiceId,
+    pub voice: AudioVoiceId,
     pub taps: T,
 }
 
@@ -47,7 +47,7 @@ pub struct RecordedTap<H = Vec<f32>> {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RecordedReflectionLine<S = Vec<f32>, T = Vec<RecordedTap>> {
-    pub voice: Option<VoiceId>,
+    pub voice: Option<AudioVoiceId>,
     pub seen: u64,
     pub written: bool,
     pub write: usize,

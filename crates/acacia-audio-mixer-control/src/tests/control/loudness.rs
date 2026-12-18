@@ -4,7 +4,7 @@ use std::sync::Arc;
 use crate::control::AudioMixer;
 use crate::fixture::MixerFixture;
 use acacia_audio_analysis::AudioAnalyzer;
-use acacia_audio_core::{AudioError, BusId, VoiceId};
+use acacia_audio_core::{AudioError, AudioVoiceId, BusId};
 use acacia_audio_mixer::config::{AudioBusConfig, AudioMixerSettings};
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::{command::AudioCommand, command::VoiceStart};
@@ -62,7 +62,7 @@ fn clip(dbfs: f32, seconds: f32) -> Arc<[f32]> {
 fn play(engine: &mut MixerEngine, id: u32, bus: BusId, data: Arc<[f32]>) {
     engine
         .apply_command(AudioCommand::PlayVoice {
-            voice_id: VoiceId(id),
+            voice_id: AudioVoiceId(id),
             source: VoiceSource::Buffer,
             clip_data: data,
             clip_sample_rate: RATE,
@@ -202,10 +202,12 @@ fn unknown_buses_are_refused_and_send_nothing() {
 #[cfg(feature = "analysis")]
 #[test]
 fn spectrum_and_loudness_taps_share_a_bus() {
-    use acacia_audio_analysis::SpectrumOptions;
+    use acacia_audio_analysis::AudioSpectrumOptions;
 
     let (mut mixer, receiver) = controls();
-    mixer.start_spectrum(BusId(0), &SpectrumOptions::default()).unwrap();
+    mixer
+        .start_spectrum(BusId(0), &AudioSpectrumOptions::default())
+        .unwrap();
     mixer.start_loudness(BusId(0)).unwrap();
     assert!(take_analyzer(&receiver, BusId(0), 0).is_some());
     assert!(take_analyzer(&receiver, BusId(0), SLOT).is_some());

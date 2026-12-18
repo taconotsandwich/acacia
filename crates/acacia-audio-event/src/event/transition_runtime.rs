@@ -5,7 +5,7 @@ use super::{AudioEvents, EventInstance, EventState};
 use acacia_audio_clock::BeatClock;
 use acacia_audio_clock::Fade;
 use acacia_audio_clock::clock::beat_clock::BeatClockInternal;
-use acacia_audio_clock::{Quantization, ScheduledTime};
+use acacia_audio_clock::{AudioScheduledTime, Quantization};
 use acacia_audio_core::AudioError;
 use acacia_audio_core::AudioEventId;
 use acacia_audio_device::state::internal::AudioStateInternal as _;
@@ -25,7 +25,7 @@ pub(super) struct PendingTransition {
     pub quantization: Quantization,
     pub fade: Fade,
     pub late_policy: TransitionLatePolicy,
-    pub at: Option<ScheduledTime>,
+    pub at: Option<AudioScheduledTime>,
     pub start: Option<Arc<acacia_audio_voice::voice::group::GroupStart>>,
     pub old: acacia_audio_core::memory::vector::DspVec<EventVoice>,
     pub instrument: Option<Arc<PreparedLayer>>,

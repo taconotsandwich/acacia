@@ -6,7 +6,7 @@ use acacia_audio_capture_api::RecordedStreamEvent;
 use acacia_audio_capture_api::RecordedStreamReadStatus;
 use acacia_audio_core::PreparedResampleHistory;
 use acacia_audio_voice::drift::AudioInputDriftOptions;
-use acacia_audio_voice::voice::time_stretch::TimeStretchOptions;
+use acacia_audio_voice::voice::time_stretch::AudioTimeStretchOptions;
 use acacia_audio_voice::voice::time_stretch::TimeStretchQuality;
 use acacia_audio_voice::{
     voice::stream::StreamingVoiceConsumer, voice::stream::streaming_voice, voice::stream::streaming_voice_with_latency,
@@ -20,7 +20,7 @@ use acacia_audio_voice::voice::time_stretch::processor::PreparedTimeStretchInter
 pub(super) fn start(id: u32, stream: StreamingVoiceConsumer) -> AudioCommand {
     let channels = stream.monitor().channels();
     AudioCommand::PlayStream {
-        voice_id: VoiceId(id),
+        voice_id: AudioVoiceId(id),
         stream,
         release: None,
         start: VoiceStart {
@@ -64,13 +64,13 @@ fn command_capture_replays_external_pcm_readiness_underruns_flush_races_and_comp
     run.render(197);
     run.audio
         .try_send(AudioCommand::SetVoicePan {
-            voice_id: VoiceId(41),
+            voice_id: AudioVoiceId(41),
             pan: -0.7,
         })
         .unwrap();
     run.audio
         .try_send(AudioCommand::SetVoicePlaybackRate {
-            voice_id: VoiceId(41),
+            voice_id: AudioVoiceId(41),
             playback_rate: 1.2,
         })
         .unwrap();
@@ -209,7 +209,7 @@ fn command_capture_replays_stream_time_stretch_and_source_cursors() {
     };
     start.time_stretch = Some(
         acacia_audio_voice::voice::time_stretch::PreparedTimeStretch::new(
-            TimeStretchOptions {
+            AudioTimeStretchOptions {
                 tempo: 0.8,
                 transpose_semitones: 2.0,
                 quality: TimeStretchQuality::LowLatency,
@@ -223,11 +223,15 @@ fn command_capture_replays_stream_time_stretch_and_source_cursors() {
     run.audio.try_send(command).unwrap();
     run.render(777);
     run.audio
-        .try_send(AudioCommand::PauseVoice { voice_id: VoiceId(11) })
+        .try_send(AudioCommand::PauseVoice {
+            voice_id: AudioVoiceId(11),
+        })
         .unwrap();
     run.render(29);
     run.audio
-        .try_send(AudioCommand::ResumeVoice { voice_id: VoiceId(11) })
+        .try_send(AudioCommand::ResumeVoice {
+            voice_id: AudioVoiceId(11),
+        })
         .unwrap();
     producer.finish();
     run.render(2701);
@@ -251,7 +255,7 @@ fn command_capture_replays_seek_replacement_readiness_and_release_streams() {
     let (mut tail, release) = streaming_voice_with_latency(48000, 1, 20).unwrap();
     run.audio
         .try_send(AudioCommand::ReplaceStream {
-            voice_id: VoiceId(11),
+            voice_id: AudioVoiceId(11),
             stream,
             release: Some(release),
             start_frame: 100,
@@ -268,7 +272,9 @@ fn command_capture_replays_seek_replacement_readiness_and_release_streams() {
     tail.finish();
     run.render(317);
     run.audio
-        .try_send(AudioCommand::KeyOffVoice { voice_id: VoiceId(11) })
+        .try_send(AudioCommand::KeyOffVoice {
+            voice_id: AudioVoiceId(11),
+        })
         .unwrap();
     run.render(701);
     finish(run, capture);

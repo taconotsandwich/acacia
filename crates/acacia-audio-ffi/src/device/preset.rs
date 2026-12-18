@@ -1,5 +1,5 @@
 use crate::ffi_types::FfiAudioPreset;
-use acacia_audio_core::VoiceId;
+use acacia_audio_core::AudioVoiceId;
 use acacia_audio_mixer_control::control::internal::AudioMixerInternal;
 use acacia_ffi_abi::{self as abi, In};
 use acacia_scripting_core::StatusCode;
@@ -53,7 +53,7 @@ pub unsafe extern "C" fn acacia_audio_voice_apply_preset(voice: u32, preset: In<
         };
         super::voice::with_audio_state_mut(|state| {
             let (preset, _storage) = preset.resolve(&state.memory())?;
-            state.apply_preset(VoiceId(voice), &preset)
+            state.apply_preset(AudioVoiceId(voice), &preset)
         })
     })
 }
@@ -61,7 +61,7 @@ pub unsafe extern "C" fn acacia_audio_voice_apply_preset(voice: u32, preset: In<
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_get_preset_load_state(voice: u32) -> i32 {
-    acacia_ffi_abi::guard(|| load_code(acacia_audio_clock::AudioEffectTargetKind::Voice(VoiceId(voice))))
+    acacia_ffi_abi::guard(|| load_code(acacia_audio_clock::AudioEffectTargetKind::Voice(AudioVoiceId(voice))))
 }
 
 fn load_code(target: acacia_audio_clock::AudioEffectTargetKind) -> i32 {
@@ -85,7 +85,7 @@ pub unsafe extern "C" fn acacia_audio_voice_get_preset_error(voice: u32, out: *m
         // bytes, as this export's contract states.
         unsafe {
             load_error(
-                acacia_audio_clock::AudioEffectTargetKind::Voice(VoiceId(voice)),
+                acacia_audio_clock::AudioEffectTargetKind::Voice(AudioVoiceId(voice)),
                 out,
                 capacity,
             )

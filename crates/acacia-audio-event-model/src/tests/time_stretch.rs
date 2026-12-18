@@ -2,11 +2,11 @@ use super::*;
 use crate::{EventCommand, SwitchCase, SwitchContainer};
 use acacia_audio_clock::Fade;
 
-fn options(tempo: f32, quality: TimeStretchQuality) -> TimeStretchOptions {
-    TimeStretchOptions {
+fn options(tempo: f32, quality: TimeStretchQuality) -> AudioTimeStretchOptions {
+    AudioTimeStretchOptions {
         tempo,
         quality,
-        ..TimeStretchOptions::default()
+        ..AudioTimeStretchOptions::default()
     }
 }
 
@@ -79,7 +79,7 @@ fn a_nesting_instrument_leaves_quality_to_its_leaf_events() {
 #[test]
 fn an_instrument_without_audio_takes_no_stretch() {
     for instrument in [snapshot(), command()] {
-        validate(&instrument, TimeStretchOptions::default()).expect("the default stretches nothing");
+        validate(&instrument, AudioTimeStretchOptions::default()).expect("the default stretches nothing");
         let error = validate(&instrument, options(2.0, TimeStretchQuality::Balanced)).unwrap_err();
         assert!(error.to_string().contains("no audio to time stretch"), "{error}");
     }

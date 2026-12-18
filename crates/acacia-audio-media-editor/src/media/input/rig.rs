@@ -13,7 +13,7 @@ use acacia_audio::{
     AudioDeviceInfo, AudioError, AudioFileRecording, AudioFileRecordingOptions, AudioFileRecordingStatus,
     AudioInputDiagnostics, AudioInputFormat, AudioInputMonitorOptions, AudioInputOptions, AudioInputPermission,
     AudioInputPosition, AudioInputProcessingCapabilities, AudioInputProcessingStatus, AudioInputSession, AudioMixer,
-    AudioMixerSettings, AudioPlaybackState, AudioState, BusId, Fade, VoiceId,
+    AudioMixerSettings, AudioPlaybackState, AudioState, AudioVoiceId, BusId, Fade,
 };
 
 use super::backend::InputBackend;
@@ -72,7 +72,7 @@ pub struct CaptureStatus {
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct MonitorStatus {
-    pub voice: VoiceId,
+    pub voice: AudioVoiceId,
     pub bus: BusId,
     pub volume: f32,
 }

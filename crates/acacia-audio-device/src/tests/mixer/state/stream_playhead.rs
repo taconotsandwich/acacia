@@ -8,7 +8,7 @@ fn play_stream(mixer: &mut MixerEngine, clip: &Arc<[f32]>, start: VoiceStart) ->
     let (producer, stream) = ring(clip);
     mixer
         .apply_command(AudioCommand::PlayStream {
-            voice_id: VoiceId(1),
+            voice_id: AudioVoiceId(1),
             stream,
             release: None,
             start,
@@ -42,7 +42,7 @@ fn replace(
 ) {
     mixer
         .apply_command(AudioCommand::ReplaceStream {
-            voice_id: VoiceId(1),
+            voice_id: AudioVoiceId(1),
             stream,
             release,
             start_frame,
@@ -56,7 +56,7 @@ fn replace(
 fn pending_jump(mixer: &MixerEngine) -> Option<u64> {
     mixer
         .active_voices
-        .get(&VoiceId(1))
+        .get(&AudioVoiceId(1))
         .unwrap()
         .pending_seek
         .as_ref()
@@ -154,14 +154,14 @@ fn a_region_replacement_loops_on_its_ring_and_keys_off_into_its_outro() {
     assert_eq!(playback_frame(&mixer), 116);
 
     mixer
-        .apply_command(AudioCommand::KeyOffVoice { voice_id: VoiceId(1) })
+        .apply_command(AudioCommand::KeyOffVoice { voice_id: AudioVoiceId(1) })
         .unwrap();
     let output = render_mono(&mut mixer, 200);
 
     assert_close(output[83], clip[199]);
     assert_close(output[84], clip[200]);
     assert_close(output[199], clip[315]);
-    let voice = mixer.active_voices.get(&VoiceId(1)).unwrap();
+    let voice = mixer.active_voices.get(&AudioVoiceId(1)).unwrap();
     assert!(!voice.looping);
     assert_eq!(voice.loop_region, None);
     assert_eq!(mixer.drain_reclaims(), 1);
@@ -199,7 +199,7 @@ fn replacing_a_stream_never_allocates_on_the_render_thread() {
     let (_body, stream) = ring(&looped_body(&clip, 1_000..2_000, 2));
     let (_outro, release) = ring(&clip[2_000..]);
     let mut command = Some(AudioCommand::ReplaceStream {
-        voice_id: VoiceId(1),
+        voice_id: AudioVoiceId(1),
         stream,
         release: Some(release),
         start_frame: 1_000,
@@ -213,7 +213,7 @@ fn replacing_a_stream_never_allocates_on_the_render_thread() {
         mixer.apply_command(command.take().expect("sent once")).unwrap();
         mixer.render(&mut output, 256, 1, STREAM_RATE);
         mixer
-            .apply_command(AudioCommand::KeyOffVoice { voice_id: VoiceId(1) })
+            .apply_command(AudioCommand::KeyOffVoice { voice_id: AudioVoiceId(1) })
             .unwrap();
         mixer.render(&mut output, 256, 1, STREAM_RATE);
     });
@@ -295,12 +295,12 @@ fn a_key_off_while_the_replacement_is_pending_plays_its_region_once_into_the_out
     let (_outro, release) = ring(&clip[200..1_000]);
     replace(&mut mixer, stream, Some(release), 100, Some(100..200), 0.0);
     mixer
-        .apply_command(AudioCommand::KeyOffVoice { voice_id: VoiceId(1) })
+        .apply_command(AudioCommand::KeyOffVoice { voice_id: AudioVoiceId(1) })
         .unwrap();
     let output = render_mono(&mut mixer, 512);
 
     assert_close(output[195], clip[199]);
     assert_close(output[196], clip[200]);
     assert_close(output[511], clip[515]);
-    assert!(!mixer.active_voices.get(&VoiceId(1)).unwrap().looping);
+    assert!(!mixer.active_voices.get(&AudioVoiceId(1)).unwrap().looping);
 }

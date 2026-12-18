@@ -9,8 +9,8 @@ use std::sync::{Arc, Mutex};
 
 use acacia_audio::{
     AudioClip, AudioCommandCapture, AudioCommandCaptureOptions, AudioError, AudioLiveCaptureHost,
-    AudioLiveCaptureResource, AudioMixerSettings, AudioPlayOptions, AudioPlugin, AudioState, BusId, Fade, HdrConfig,
-    VoiceId,
+    AudioLiveCaptureResource, AudioMixerSettings, AudioPlayOptions, AudioPlugin, AudioState, AudioVoiceId, BusId, Fade,
+    HdrConfig,
 };
 use acacia_inspection::{InspectToken, PlaySessionId, RemoteInspectConfig, RemoteInspectionServer};
 
@@ -183,16 +183,16 @@ impl Game {
     }
 
     /// A centered, looping sine whose loop lands on a whole cycle.
-    pub(in crate::audio_authoring) fn tone(&mut self, hz: f32, level: f32) -> VoiceId {
+    pub(in crate::audio_authoring) fn tone(&mut self, hz: f32, level: f32) -> AudioVoiceId {
         self.play_looping(sine(hz, level, RATE / 5).into())
     }
 
     /// A centered, looping constant, whose readings are the level itself.
-    pub(super) fn hold(&mut self, level: f32) -> VoiceId {
+    pub(super) fn hold(&mut self, level: f32) -> AudioVoiceId {
         self.play_looping(vec![level; RATE / 5].into())
     }
 
-    fn play_looping(&mut self, samples: Arc<[f32]>) -> VoiceId {
+    fn play_looping(&mut self, samples: Arc<[f32]>) -> AudioVoiceId {
         let frames = samples.len();
         let clip = AudioClip::buffered(samples, RATE as u32, 1, frames as u64, frames as f64 / RATE as f64);
         let options = AudioPlayOptions {
@@ -202,7 +202,7 @@ impl Game {
         self.with_world(|world| world.resource_mut::<AudioState>().play(&clip, &options).unwrap())
     }
 
-    pub(in crate::audio_authoring) fn silence(&mut self, voice: VoiceId) {
+    pub(in crate::audio_authoring) fn silence(&mut self, voice: AudioVoiceId) {
         self.with_world(|world| world.resource_mut::<AudioState>().stop(voice, Fade::NONE).unwrap());
     }
 

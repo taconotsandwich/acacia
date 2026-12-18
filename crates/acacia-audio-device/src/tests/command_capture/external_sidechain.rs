@@ -2,7 +2,7 @@ use super::*;
 use crate::AudioMixer;
 use acacia_audio_clock::AudioEffect;
 use acacia_audio_clock::AudioEffectTargetKind;
-use acacia_audio_core::channels::ChannelMixMatrix;
+use acacia_audio_core::channels::AudioChannelMixMatrix;
 use acacia_audio_core::clip::AudioClip;
 use acacia_audio_effects::effects::AudioEffectConfig;
 use acacia_audio_effects::effects::AudioEffectKind;
@@ -95,7 +95,7 @@ fn setup_latencies(
                 &AudioPlayOptions {
                     bus,
                     looping: true,
-                    mix_matrix: Some(ChannelMixMatrix::new(2, 2, vec![1.0, 0.0, 0.0, 1.0]).unwrap()),
+                    mix_matrix: Some(AudioChannelMixMatrix::new(2, 2, vec![1.0, 0.0, 0.0, 1.0]).unwrap()),
                     ..Default::default()
                 },
             )

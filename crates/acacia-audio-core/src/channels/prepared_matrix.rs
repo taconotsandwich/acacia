@@ -2,11 +2,11 @@ use crate::channels::matrix::ChannelMixMatrixInternal;
 use crate::memory::AudioMemoryInternal;
 use std::{ops::Deref, sync::Arc};
 
-use crate::{AudioError, AudioMemory, AudioMemoryCategory, AudioSpeakerLayout, ChannelMixMatrix};
+use crate::{AudioChannelMixMatrix, AudioError, AudioMemory, AudioMemoryCategory, AudioSpeakerLayout};
 
 #[derive(Debug)]
 struct Shared {
-    matrix: ChannelMixMatrix,
+    matrix: AudioChannelMixMatrix,
     _storage: crate::memory::MemoryReservation,
 }
 
@@ -15,11 +15,11 @@ struct Shared {
 pub struct PreparedMixMatrix(Arc<Shared>);
 
 impl PreparedMixMatrix {
-    pub fn new(matrix: ChannelMixMatrix, memory: &AudioMemory) -> Result<Self, AudioError> {
+    pub fn new(matrix: AudioChannelMixMatrix, memory: &AudioMemory) -> Result<Self, AudioError> {
         Self::build(matrix.storage_bytes(), memory, || matrix)
     }
 
-    pub fn copy(matrix: &ChannelMixMatrix, memory: &AudioMemory) -> Result<Self, AudioError> {
+    pub fn copy(matrix: &AudioChannelMixMatrix, memory: &AudioMemory) -> Result<Self, AudioError> {
         Self::build(std::mem::size_of_val(matrix.gains()), memory, || matrix.clone())
     }
 
@@ -29,14 +29,14 @@ impl PreparedMixMatrix {
         memory: &AudioMemory,
     ) -> Result<Self, AudioError> {
         Self::build(input.channels() * output.channels() * size_of::<f32>(), memory, || {
-            ChannelMixMatrix::for_layouts(input, output)
+            AudioChannelMixMatrix::for_layouts(input, output)
         })
     }
 
     fn build(
         samples: usize,
         memory: &AudioMemory,
-        create: impl FnOnce() -> ChannelMixMatrix,
+        create: impl FnOnce() -> AudioChannelMixMatrix,
     ) -> Result<Self, AudioError> {
         let bytes = crate::memory::arc_storage_bytes::<Shared>()
             .checked_add(samples)
@@ -54,7 +54,7 @@ impl PreparedMixMatrix {
 }
 
 impl Deref for PreparedMixMatrix {
-    type Target = ChannelMixMatrix;
+    type Target = AudioChannelMixMatrix;
 
     fn deref(&self) -> &Self::Target {
         &self.0.matrix

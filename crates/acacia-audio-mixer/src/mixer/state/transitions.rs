@@ -203,7 +203,7 @@ impl MixerEngine {
         }
     }
 
-    pub(super) fn transition_reclaims(&self, id: VoiceId) -> usize {
+    pub(super) fn transition_reclaims(&self, id: AudioVoiceId) -> usize {
         self.transitions
             .iter()
             .flatten()
@@ -229,7 +229,7 @@ impl MixerEngine {
         }
     }
 
-    pub(super) fn stop_transition(&mut self, id: VoiceId, fade: Fade, sample: u64) -> bool {
+    pub(super) fn stop_transition(&mut self, id: AudioVoiceId, fade: Fade, sample: u64) -> bool {
         let Some(index) = self
             .transitions
             .iter()
@@ -271,7 +271,7 @@ impl MixerEngine {
         true
     }
 
-    pub(super) fn pause_transition_sources(&mut self, id: VoiceId, paused: bool) {
+    pub(super) fn pause_transition_sources(&mut self, id: AudioVoiceId, paused: bool) {
         let Some(group) = self.transitions.iter().flatten().find(|group| group.contains(id)) else {
             return;
         };

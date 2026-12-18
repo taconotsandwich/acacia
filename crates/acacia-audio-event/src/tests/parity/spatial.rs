@@ -10,7 +10,7 @@ use acacia_zone::{Zone3D, ZoneShape3D};
 use glam::Vec3;
 
 use crate::AudioPlugin;
-use acacia_audio_core::{AudioClip, VoiceId};
+use acacia_audio_core::{AudioClip, AudioVoiceId};
 use acacia_audio_device::{AudioBankAsset, AudioState};
 use acacia_audio_mixer::{
     config::AudioMixerSettings, state::options::AudioPlacement, state::options::AudioPlayOptions,
@@ -107,7 +107,7 @@ fn through(params: AudioOcclusion) -> f32 {
     filter.recorded().gain
 }
 
-fn radio_at(app: &mut App, position: Vec3) -> VoiceId {
+fn radio_at(app: &mut App, position: Vec3) -> AudioVoiceId {
     let clip = AudioClip::buffered(
         vec![0.5; RADIO_FRAMES].into(),
         48_000,
@@ -152,7 +152,7 @@ fn close(actual: f32, expected: f32) {
     );
 }
 
-fn route(app: &App, voice: VoiceId) -> VoicePath {
+fn route(app: &App, voice: AudioVoiceId) -> VoicePath {
     let paths = app.world.resource::<AudioState>().voice_paths(voice);
     paths.0[0].expect("a route between two rooms")
 }

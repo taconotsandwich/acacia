@@ -8,7 +8,7 @@ use acacia_audio_mixer::command::VoiceGroupStorageInternal;
 use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_audio_voice::voice::group::GroupStart;
-use acacia_audio_voice::voice::oscillator::OscillatorOptions;
+use acacia_audio_voice::voice::oscillator::AudioOscillatorOptions;
 use std::sync::{
     Arc,
     atomic::{AtomicBool, Ordering},
@@ -16,8 +16,8 @@ use std::sync::{
 
 pub(super) fn oscillator(id: u32, pan: f32) -> AudioCommand {
     AudioCommand::PlayOscillator {
-        voice_id: VoiceId(id),
-        oscillator: OscillatorOptions::default(),
+        voice_id: AudioVoiceId(id),
+        oscillator: AudioOscillatorOptions::default(),
         start: VoiceStart {
             pan,
             volume: 0.3,

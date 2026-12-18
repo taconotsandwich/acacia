@@ -1,7 +1,7 @@
 use super::AudioMixer;
 use crate::inspection::AudioBusInspection;
 use acacia_audio_clock::ports::ControlHost;
-use acacia_audio_clock::{AudioSendTap, Fade, ScheduledTime};
+use acacia_audio_clock::{AudioScheduledTime, AudioSendTap, Fade};
 use acacia_audio_core::{AudioError, AudioEventId, AudioMemory, BusId};
 use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::event::snapshot::AudioSnapshot;
@@ -24,7 +24,7 @@ pub trait AudioMixerInternal: Sized {
         &mut self,
         owner: AudioEventId,
         data: Arc<AudioSnapshot>,
-        start_at: ScheduledTime,
+        start_at: AudioScheduledTime,
         intensity: f32,
         fade: Fade,
     ) -> Result<(), AudioError>;
@@ -77,7 +77,7 @@ impl<H: ControlHost> AudioMixerInternal for AudioMixer<H> {
         &mut self,
         owner: AudioEventId,
         data: Arc<AudioSnapshot>,
-        start_at: ScheduledTime,
+        start_at: AudioScheduledTime,
         intensity: f32,
         fade: Fade,
     ) -> Result<(), AudioError> {

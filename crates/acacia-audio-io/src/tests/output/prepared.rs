@@ -1,7 +1,7 @@
 use super::*;
 use acacia_audio_clock::transport::{RuntimeSender, runtime_channel};
 use acacia_audio_core::AudioRenderState;
-use acacia_audio_core::VoiceId;
+use acacia_audio_core::AudioVoiceId;
 use acacia_audio_mixer::mixer::reclaim::reclaim_channel;
 use acacia_audio_mixer::state::RuntimeAudioCommand;
 use acacia_audio_mixer::{command::AudioCommand, command::VoiceStart, config::AudioMixerSettings};
@@ -84,7 +84,7 @@ pub(super) fn play(
         .try_send(RuntimeAudioCommand {
             generation: control.current_generation(),
             command: AudioCommand::PlayVoice {
-                voice_id: VoiceId(1),
+                voice_id: AudioVoiceId(1),
                 source: VoiceSource::Buffer,
                 clip_data: samples.into(),
                 clip_sample_rate: rate,
@@ -226,7 +226,7 @@ fn streaming_pitch_changes_publish_only_the_pcm_consumed_by_the_device() {
         .try_send(RuntimeAudioCommand {
             generation: control.current_generation(),
             command: AudioCommand::PlayStream {
-                voice_id: VoiceId(1),
+                voice_id: AudioVoiceId(1),
                 stream,
                 release: None,
                 start: VoiceStart::default(),
@@ -240,7 +240,7 @@ fn streaming_pitch_changes_publish_only_the_pcm_consumed_by_the_device() {
         .try_send(RuntimeAudioCommand {
             generation: control.current_generation(),
             command: AudioCommand::SetVoicePlaybackRate {
-                voice_id: VoiceId(1),
+                voice_id: AudioVoiceId(1),
                 playback_rate: 1.5,
             },
         })
@@ -271,7 +271,7 @@ fn stream_playback_cursor_holds_during_starvation_and_tracks_partial_blocks() {
         .try_send(RuntimeAudioCommand {
             generation: control.current_generation(),
             command: AudioCommand::PlayStream {
-                voice_id: VoiceId(1),
+                voice_id: AudioVoiceId(1),
                 stream,
                 release: None,
                 start: VoiceStart::default(),
@@ -355,7 +355,7 @@ fn stream_end_waits_until_its_last_pcm_is_consumed_and_recycled() {
         .try_send(RuntimeAudioCommand {
             generation: control.current_generation(),
             command: AudioCommand::PlayStream {
-                voice_id: VoiceId(1),
+                voice_id: AudioVoiceId(1),
                 stream,
                 release: None,
                 start: VoiceStart::default(),
@@ -386,7 +386,7 @@ fn a_discarded_resampled_tail_still_retires_its_natural_stream_end() {
             .try_send(RuntimeAudioCommand {
                 generation: control.current_generation(),
                 command: AudioCommand::PlayStream {
-                    voice_id: VoiceId(1),
+                    voice_id: AudioVoiceId(1),
                     stream,
                     release: None,
                     start: VoiceStart {

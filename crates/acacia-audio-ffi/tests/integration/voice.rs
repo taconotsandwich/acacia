@@ -2,7 +2,7 @@
 //! getters return when the voice is gone.
 
 use acacia_audio::{
-    AudioAttenuationMode, AudioCommand, AudioPlaybackState, AudioState, BusId, Fade, VirtualVoice, VoiceId,
+    AudioAttenuationMode, AudioCommand, AudioPlaybackState, AudioState, AudioVoiceId, BusId, Fade, VirtualVoice,
 };
 use acacia_audio_ffi::{
     acacia_audio_voice_get_playback_rate, acacia_audio_voice_get_volume, acacia_audio_voice_is_finished,
@@ -18,7 +18,7 @@ use super::support::voice_world;
 
 fn virtual_voice(volume: f32, playback_rate: f32) -> VirtualVoice {
     VirtualVoice {
-        id: VoiceId(0),
+        id: AudioVoiceId(0),
         position: Vec3::ZERO,
         velocity: Vec3::ZERO,
         volume,
@@ -49,7 +49,7 @@ fn voice_stop_sends_command() {
         let AudioCommand::StopVoice { voice_id, fade } = cmd else {
             panic!("expected StopVoice command");
         };
-        assert_eq!(voice_id, VoiceId(42));
+        assert_eq!(voice_id, AudioVoiceId(42));
         assert_eq!(fade, Fade::ease_out(0.1));
     })
     .expect("no world is bound");
@@ -62,7 +62,12 @@ fn voice_pause_sends_command() {
         let status = acacia_audio_voice_pause(7);
         assert_eq!(status, StatusCode::Ok);
         let cmd = rx.try_recv().unwrap();
-        assert!(matches!(cmd, AudioCommand::PauseVoice { voice_id: VoiceId(7) }));
+        assert!(matches!(
+            cmd,
+            AudioCommand::PauseVoice {
+                voice_id: AudioVoiceId(7)
+            }
+        ));
     })
     .expect("no world is bound");
 }
@@ -74,7 +79,12 @@ fn voice_resume_sends_command() {
         let status = acacia_audio_voice_resume(7);
         assert_eq!(status, StatusCode::Ok);
         let cmd = rx.try_recv().unwrap();
-        assert!(matches!(cmd, AudioCommand::ResumeVoice { voice_id: VoiceId(7) }));
+        assert!(matches!(
+            cmd,
+            AudioCommand::ResumeVoice {
+                voice_id: AudioVoiceId(7)
+            }
+        ));
     })
     .expect("no world is bound");
 }
@@ -89,7 +99,7 @@ fn voice_set_volume_sends_command() {
         let AudioCommand::SetVoiceVolume { voice_id, volume, fade } = cmd else {
             panic!("expected SetVoiceVolume command");
         };
-        assert_eq!(voice_id, VoiceId(5));
+        assert_eq!(voice_id, AudioVoiceId(5));
         assert!((volume - 0.75).abs() < f32::EPSILON);
         assert_eq!(fade, Fade::ease_in(0.2));
     })
@@ -106,7 +116,7 @@ fn voice_set_playback_rate_sends_command() {
         assert!(matches!(
             cmd,
             AudioCommand::SetVoicePlaybackRate {
-                voice_id: VoiceId(5),
+                voice_id: AudioVoiceId(5),
                 ..
             }
         ));

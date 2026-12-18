@@ -15,7 +15,7 @@ pub mod storage;
 mod storage;
 use acacia_audio_core::AudioEventId;
 use acacia_audio_core::memory::table::Table;
-use acacia_audio_core::{AudioError, VoiceId};
+use acacia_audio_core::{AudioError, AudioVoiceId};
 use acacia_audio_event_model::AudioEvent;
 use acacia_audio_voice::voice::monitor::VoiceMonitor;
 pub use decisions::{
@@ -29,7 +29,7 @@ use storage::GroupSettings;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum ConcurrencyPlayback {
     Event(AudioEventId),
-    Voice(VoiceId),
+    Voice(AudioVoiceId),
 }
 
 pub enum MemberSource {

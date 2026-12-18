@@ -41,7 +41,7 @@ pub(super) fn decode(raw: &FfiAudioClipAnalysisOptions) -> Result<AudioClipAnaly
         spectrum: if raw.flags & 4 == 0 {
             None
         } else {
-            Some(acacia_audio_analysis::SpectrumOptions {
+            Some(acacia_audio_analysis::AudioSpectrumOptions {
                 window_size: raw.spectrum_window_size as usize,
                 hop_size: raw.spectrum_hop_size as usize,
                 window: window(raw.spectrum_window)?,
@@ -83,7 +83,7 @@ pub(super) fn decode(raw: &FfiAudioClipAnalysisOptions) -> Result<AudioClipAnaly
 }
 
 #[cfg(feature = "analysis")]
-fn window(value: u32) -> Result<acacia_audio_analysis::SpectrumWindow, StatusCode> {
+fn window(value: u32) -> Result<acacia_audio_analysis::AudioSpectrumWindow, StatusCode> {
     let byte = u8::try_from(value).map_err(|_| value::invalid("invalid spectrum window"))?;
     super::super::analysis::window(byte)
 }

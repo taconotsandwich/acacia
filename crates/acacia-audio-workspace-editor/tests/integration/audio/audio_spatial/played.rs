@@ -7,7 +7,7 @@ use std::sync::Arc;
 use acacia_audio::spatial::paths::VoicePath;
 use acacia_audio::{
     AudioBank, AudioBankAsset, AudioClip, AudioListener3D, AudioPortal, AudioRoom, AudioSource3D, AudioSourceDomain,
-    AudioSourceKey, AudioSourceSettings, AudioState, AudioSurfaceMaterial, MultiPositionEmitter, VoiceId,
+    AudioSourceKey, AudioSourceSettings, AudioState, AudioSurfaceMaterial, AudioVoiceId, MultiPositionEmitter,
 };
 use acacia_audio_session_editor::document::parse_valid;
 use acacia_core::AssetId;
@@ -220,7 +220,7 @@ impl Played {
         })
     }
 
-    fn voice(&self) -> VoiceId {
+    fn voice(&self) -> AudioVoiceId {
         let entity = self.voice.expect("the scene holds a source");
         let key = AudioSourceKey {
             entity,

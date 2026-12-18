@@ -15,8 +15,8 @@ pub mod transport;
 pub use audio_effect::{AudioEffect, AudioEffectTargetKind};
 pub use audio_send_tap::AudioSendTap;
 pub use clock::{
-    AudioClock, AutomationCurve, AutomationHandle, AutomationPoint, BeatClock, BeatNotice, BeatTracker,
-    ClockAutomationTarget, DspClock, MusicalTime, Quantization, ScheduledTime, TempoMap, TempoSegment,
+    AudioClock, AudioScheduledTime, AutomationCurve, AutomationHandle, AutomationPoint, BeatClock, BeatNotice,
+    BeatTracker, ClockAutomationTarget, DspClock, MusicalTime, Quantization, TempoMap, TempoSegment,
 };
 pub use fade::{Fade, FadeInternal};
 pub use fade_shape::FadeShape;

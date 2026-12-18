@@ -4,7 +4,7 @@ use realfft::num_traits::Signed;
 
 fn apply_streaming_test_voice(
     mixer: &mut MixerEngine,
-    voice_id: VoiceId,
+    voice_id: AudioVoiceId,
     sample_rate: u32,
     channels: u16,
 ) -> StreamingVoiceProducer {
@@ -24,7 +24,7 @@ fn apply_streaming_test_voice(
 fn a_streaming_voice_plays_the_samples_the_producer_wrote_in_order_and_finishes_when_the_stream_ends() {
     const SAMPLE_RATE: u32 = 48_000;
     let mut mixer = MixerEngine::new_from_config(&AudioMixerSettings::default());
-    let voice_id = VoiceId(50);
+    let voice_id = AudioVoiceId(50);
     let mut producer = apply_streaming_test_voice(&mut mixer, voice_id, SAMPLE_RATE, 1);
 
     assert_eq!(producer.capacity_frames(), 5_760);
@@ -45,7 +45,7 @@ fn a_producer_that_stops_writing_makes_the_voice_emit_silence_and_counts_every_m
 
     const SAMPLE_RATE: u32 = 48_000;
     let mut mixer = MixerEngine::new_from_config(&AudioMixerSettings::default());
-    let voice_id = VoiceId(51);
+    let voice_id = AudioVoiceId(51);
     let (mut producer, stream) = streaming_voice(SAMPLE_RATE, 2).expect("valid stream");
     assert_eq!(
         producer.allocated_sample_bytes() + stream.allocated_sample_bytes(),
@@ -194,7 +194,7 @@ fn a_streaming_voice_monitor_shares_the_ring_without_its_own_sample_storage() {
 fn a_flush_makes_samples_written_before_it_unreachable_and_plays_the_first_new_sample_first() {
     const SAMPLE_RATE: u32 = 48_000;
     let mut mixer = MixerEngine::new_from_config(&AudioMixerSettings::default());
-    let mut producer = apply_streaming_test_voice(&mut mixer, VoiceId(52), SAMPLE_RATE, 1);
+    let mut producer = apply_streaming_test_voice(&mut mixer, AudioVoiceId(52), SAMPLE_RATE, 1);
 
     assert_eq!(producer.write_interleaved(&[9.0, 8.0, 7.0]), 3);
     let old_generation = producer.generation();
@@ -264,7 +264,7 @@ fn sample_rate_conversion_on_a_streaming_voice_matches_the_same_samples_played_f
     let mut buffer_mixer = MixerEngine::new_from_config(&AudioMixerSettings::default());
     buffer_mixer
         .apply_command(AudioCommand::PlayVoice {
-            voice_id: VoiceId(54),
+            voice_id: AudioVoiceId(54),
             source: acacia_audio_voice::voice::source::VoiceSource::Buffer,
             clip_data: Arc::from(samples),
             clip_sample_rate: SOURCE_RATE,
@@ -274,7 +274,7 @@ fn sample_rate_conversion_on_a_streaming_voice_matches_the_same_samples_played_f
         .unwrap();
 
     let mut stream_mixer = MixerEngine::new_from_config(&AudioMixerSettings::default());
-    let mut producer = apply_streaming_test_voice(&mut stream_mixer, VoiceId(55), SOURCE_RATE, 1);
+    let mut producer = apply_streaming_test_voice(&mut stream_mixer, AudioVoiceId(55), SOURCE_RATE, 1);
     assert_eq!(producer.write_interleaved(&samples), samples.len());
     producer.finish();
 
@@ -299,7 +299,7 @@ fn streaming_resampling_keeps_the_consumed_cursor_within_two_source_frames_over_
     mixer
         .prepare_render(RenderLimits::new(CALLBACK_FRAMES, 1), OUTPUT_RATE)
         .unwrap();
-    let mut producer = apply_streaming_test_voice(&mut mixer, VoiceId(56), SOURCE_RATE, 1);
+    let mut producer = apply_streaming_test_voice(&mut mixer, AudioVoiceId(56), SOURCE_RATE, 1);
     let refill = vec![0.25; producer.capacity_frames()];
     assert_eq!(producer.write_interleaved(&refill), refill.len());
     let mut output = [0.0; CALLBACK_FRAMES];
@@ -337,7 +337,7 @@ fn resampled_cursor_retains_fractional_phase_through_repeated_underruns() {
     mixer
         .prepare_render(RenderLimits::new(CALLBACK_FRAMES, 1), OUTPUT_RATE)
         .unwrap();
-    let mut producer = apply_streaming_test_voice(&mut mixer, VoiceId(58), SOURCE_RATE, 1);
+    let mut producer = apply_streaming_test_voice(&mut mixer, AudioVoiceId(58), SOURCE_RATE, 1);
     let supplied = [0.25; SUPPLIED_FRAMES];
     let mut output = [0.0; CALLBACK_FRAMES];
     let mut max_drift_frames = 0.0_f64;
@@ -375,7 +375,7 @@ fn a_paused_resampled_stream_does_not_advance_its_consumed_cursor() {
     mixer
         .prepare_render(RenderLimits::new(CALLBACK_FRAMES, 1), OUTPUT_RATE)
         .unwrap();
-    let voice_id = VoiceId(57);
+    let voice_id = AudioVoiceId(57);
     let mut producer = apply_streaming_test_voice(&mut mixer, voice_id, SOURCE_RATE, 1);
     let samples = vec![0.25; producer.capacity_frames()];
     assert_eq!(producer.write_interleaved(&samples), samples.len());
@@ -418,7 +418,7 @@ fn ring_positions_past_two_to_the_thirty_second_play_the_same_samples_as_positio
         producer.seed_position(seed);
         mixer
             .apply_command(AudioCommand::PlayStream {
-                voice_id: VoiceId(59),
+                voice_id: AudioVoiceId(59),
                 stream,
                 release: None,
                 start: VoiceStart::default(),
@@ -491,7 +491,7 @@ fn loop_regions_past_two_to_the_thirty_second_frames_loop_and_release_like_regio
         outro.finish();
         mixer
             .apply_command(AudioCommand::PlayStream {
-                voice_id: VoiceId(60),
+                voice_id: AudioVoiceId(60),
                 stream,
                 release: Some(release),
                 start: VoiceStart {
@@ -509,7 +509,7 @@ fn loop_regions_past_two_to_the_thirty_second_frames_loop_and_release_like_regio
         for callback in 0..CALLBACKS {
             if callback == KEY_OFF_CALLBACK {
                 mixer
-                    .apply_command(AudioCommand::KeyOffVoice { voice_id: VoiceId(60) })
+                    .apply_command(AudioCommand::KeyOffVoice { voice_id: AudioVoiceId(60) })
                     .unwrap();
             }
             let samples: Vec<f32> = (written..written + body.writable_frames() as u64)
@@ -525,7 +525,7 @@ fn loop_regions_past_two_to_the_thirty_second_frames_loop_and_release_like_regio
             positions.push(
                 mixer
                     .active_voices
-                    .get(&VoiceId(60))
+                    .get(&AudioVoiceId(60))
                     .map(|voice| (voice.playback_position / 2).wrapping_sub(base)),
             );
         }

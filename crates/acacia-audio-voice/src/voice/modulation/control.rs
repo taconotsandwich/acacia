@@ -1,5 +1,5 @@
 use super::{MAX_MODULATORS, Modulator};
-use acacia_audio_core::{AudioError, AudioEventId, VoiceId};
+use acacia_audio_core::{AudioError, AudioEventId, AudioVoiceId};
 use std::sync::atomic::{AtomicU64, Ordering};
 
 static NEXT_ID: AtomicU64 = AtomicU64::new(1);
@@ -28,7 +28,7 @@ struct ControlRequest {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum ModulatorOwner {
-    Voice(VoiceId),
+    Voice(AudioVoiceId),
     Event(AudioEventId),
     Bus(acacia_audio_core::BusId),
 }

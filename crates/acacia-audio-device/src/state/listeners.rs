@@ -1,5 +1,5 @@
 use super::AudioState;
-use acacia_audio_core::{AudioError, VoiceId};
+use acacia_audio_core::{AudioError, AudioVoiceId};
 use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_spatial::ListenerSelectionInternal;
 use acacia_audio_spatial::{
@@ -44,7 +44,7 @@ impl AudioState {
             .map_err(|_| AudioError::CommandQueueFull)
     }
 
-    pub fn voice_listeners(&self, voice: VoiceId) -> Result<ListenerSelection, AudioError> {
+    pub fn voice_listeners(&self, voice: AudioVoiceId) -> Result<ListenerSelection, AudioError> {
         if self.voice_state(voice) == acacia_audio_voice::voice::source::AudioPlaybackState::Inactive {
             return Err(AudioError::NoVoiceSlot);
         }
@@ -55,7 +55,7 @@ impl AudioState {
         ))
     }
 
-    pub fn set_voice_listeners(&self, voice_id: VoiceId, selection: ListenerSelection) -> Result<(), AudioError> {
+    pub fn set_voice_listeners(&self, voice_id: AudioVoiceId, selection: ListenerSelection) -> Result<(), AudioError> {
         self.voice_listeners(voice_id)?;
         self.try_send(AudioCommand::SetVoiceListeners { voice_id, selection })
             .map_err(|_| AudioError::CommandQueueFull)

@@ -1,12 +1,12 @@
 use super::outcomes::reported_outcome;
-use acacia_audio::{AudioClip, AudioCommand, AudioMixerSettings, AudioPlayOptions, AudioState, Fade, VoiceId};
+use acacia_audio::{AudioClip, AudioCommand, AudioMixerSettings, AudioPlayOptions, AudioState, AudioVoiceId, Fade};
 use acacia_ecs::World;
 use acacia_tween::{
     Tween, TweenBindings, TweenClip, TweenClock, TweenError, TweenOutcome, TweenPlugin, TweenPreview, TweenSettings,
     TweenTarget, TweenUpdatePhase, runtime,
 };
 
-fn install(world: &mut World) -> (VoiceId, crossbeam_channel::Receiver<AudioCommand>) {
+fn install(world: &mut World) -> (AudioVoiceId, crossbeam_channel::Receiver<AudioCommand>) {
     let (tx, rx) = crossbeam_channel::bounded(4096);
     let mut state = AudioState::new(tx, &AudioMixerSettings::default());
     let clip = AudioClip::buffered(vec![0.; 64].into(), 48_000, 1, 64, 64. / 48_000.);
@@ -14,10 +14,10 @@ fn install(world: &mut World) -> (VoiceId, crossbeam_channel::Receiver<AudioComm
     world.insert_resource(state);
     (voice, rx)
 }
-fn clip(voice: VoiceId, to: f32) -> TweenClip {
+fn clip(voice: AudioVoiceId, to: f32) -> TweenClip {
     TweenClip::to(TweenTarget::audio_volume(voice), to, 1., Default::default()).unwrap()
 }
-fn volume(world: &World, voice: VoiceId) -> f32 {
+fn volume(world: &World, voice: AudioVoiceId) -> f32 {
     world.get_resource::<AudioState>().unwrap().voice_volume(voice).unwrap()
 }
 fn tick(world: &mut World, delta: f64) {
@@ -197,7 +197,7 @@ fn symbolic_audio_clips_replay_and_preview_restores_both_properties() {
 fn missing_audio_state_and_stopped_voices_are_rejected_without_reservations() {
     let mut world = World::new();
     assert!(matches!(
-        clip(VoiceId(0), 0.).play(&mut world),
+        clip(AudioVoiceId(0), 0.).play(&mut world),
         Err(TweenError::MissingBinding)
     ));
     let (voice, _rx) = install(&mut world);

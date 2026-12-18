@@ -144,13 +144,13 @@ fn level(level_db: f32) -> f32 {
     10f32.powf(level_db / 20.0)
 }
 
-fn heard_at(app: &App, voice: VoiceId, level_db: f32) -> bool {
+fn heard_at(app: &App, voice: AudioVoiceId, level_db: f32) -> bool {
     let gains = tap_gains(app, voice);
     gains.len() == WALLS && gains.iter().all(|gain| (gain - level(level_db)).abs() < 1e-5)
 }
 
 /// A voice in a walled room, in a project whose settings are all still to come.
-fn scene() -> (App, VoiceId) {
+fn scene() -> (App, AudioVoiceId) {
     let mut app = offline_app();
     set_listener(&app, LISTENER);
     spawn_walled(&mut app, room("Hall"), HALL);
@@ -158,7 +158,7 @@ fn scene() -> (App, VoiceId) {
     (app, voice)
 }
 
-fn wait_heard_at(app: &mut App, voice: VoiceId, level_db: f32) {
+fn wait_heard_at(app: &mut App, voice: AudioVoiceId, level_db: f32) {
     crate::workloads::wait::wait_until(&format!("voice did not reach {level_db} dB"), None, || {
         if heard_at(app, voice, level_db) {
             return Some(());

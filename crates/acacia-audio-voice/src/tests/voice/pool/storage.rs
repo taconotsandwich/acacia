@@ -14,7 +14,7 @@ fn rejected_growth_preserves_ids_and_rollback_releases_candidate_capacity() {
     assert_eq!(memory.usage(None).reserved_bytes, 0);
     memory.set_limit(Some(AudioMemoryCategory::Dsp), u64::MAX).unwrap();
     let first = pool.allocate(make_voice_at(Vec3::ZERO, 128)).unwrap();
-    assert_eq!(first, VoiceId(0));
+    assert_eq!(first, AudioVoiceId(0));
     pool.allocate(make_voice_at(Vec3::ZERO, 128)).unwrap();
     let baseline = memory.usage(None).reserved_bytes;
     memory.set_limit(Some(AudioMemoryCategory::Dsp), baseline).unwrap();
@@ -26,12 +26,12 @@ fn rejected_growth_preserves_ids_and_rollback_releases_candidate_capacity() {
     assert_eq!(memory.usage(None).reserved_bytes, baseline);
     memory.set_limit(Some(AudioMemoryCategory::Dsp), u64::MAX).unwrap();
     let allocation = pool.allocate_reversible(make_voice_at(Vec3::ZERO, 128)).unwrap();
-    assert_eq!(allocation.id, VoiceId(2));
+    assert_eq!(allocation.id, AudioVoiceId(2));
     assert!(memory.usage(None).reserved_bytes > baseline);
     pool.rollback(allocation);
     assert_eq!(pool.virtual_count(), 2);
     assert_eq!(memory.usage(None).reserved_bytes, baseline);
-    for id in [VoiceId(0), VoiceId(1)] {
+    for id in [AudioVoiceId(0), AudioVoiceId(1)] {
         pool.free(id);
     }
     assert_eq!(memory.usage(None).reserved_bytes, baseline);
@@ -52,11 +52,11 @@ fn stealing_and_rollback_reuse_storage_and_restore_original_order() {
     let baseline = memory.usage(None).reserved_bytes;
     memory.set_limit(Some(AudioMemoryCategory::Dsp), baseline).unwrap();
     let allocation = pool.allocate_reversible(make_voice_at(Vec3::ZERO, 150)).unwrap();
-    assert_eq!(allocation.evicted_voice(), Some(VoiceId(1)));
+    assert_eq!(allocation.evicted_voice(), Some(AudioVoiceId(1)));
     assert_eq!(memory.usage(None).reserved_bytes, baseline);
     pool.rollback(allocation);
     let ids: Vec<_> = pool.virtual_voices.iter().map(|voice| voice.id).collect();
-    assert_eq!(ids, [VoiceId(0), VoiceId(1), VoiceId(2)]);
+    assert_eq!(ids, [AudioVoiceId(0), AudioVoiceId(1), AudioVoiceId(2)]);
     assert_eq!(memory.usage(None).reserved_bytes, baseline);
 }
 

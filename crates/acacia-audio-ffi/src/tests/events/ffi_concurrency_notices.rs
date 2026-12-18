@@ -1,7 +1,7 @@
 use crate::events::notices::drain_audio_engine_events;
 use acacia_audio_clock::DspClock;
 use acacia_audio_clock::clock::scheduling::MAX_PENDING_NOTICES;
-use acacia_audio_core::{AudioMemory, VoiceId};
+use acacia_audio_core::{AudioMemory, AudioVoiceId};
 use acacia_audio_device::event::concurrency::SharedConcurrency;
 use acacia_audio_device::{
     AudioNotice, AudioState, ConcurrencyDecision, ConcurrencyDecisionKind, ConcurrencyPlayback, ConcurrencyReason,
@@ -15,7 +15,7 @@ use std::sync::Arc;
 fn notice(index: usize) -> AudioNotice {
     AudioNotice::ConcurrencyDecision(ConcurrencyDecision {
         kind: ConcurrencyDecisionKind::Rejected,
-        playback: ConcurrencyPlayback::Voice(VoiceId(index as u32)),
+        playback: ConcurrencyPlayback::Voice(AudioVoiceId(index as u32)),
         replacement: None,
         owner: index as u64,
         scope: ConcurrencyScope::Group,

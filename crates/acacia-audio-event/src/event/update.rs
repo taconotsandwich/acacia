@@ -171,7 +171,7 @@ impl AudioEvents {
                 .transition
                 .as_ref()
                 .and_then(|request| request.at.as_ref())
-                .map(acacia_audio_clock::ScheduledTime::dsp_sample);
+                .map(acacia_audio_clock::AudioScheduledTime::dsp_sample);
             if observation.status.phase == acacia_audio_mixer::event::transition_status::TransitionPhase::Preparing {
                 observation.status.phase = acacia_audio_mixer::event::transition_status::TransitionPhase::Cancelled;
             }

@@ -1,5 +1,5 @@
 use crate::AudioState;
-use acacia_audio_core::{AudioError, BusId, VoiceId};
+use acacia_audio_core::{AudioError, AudioVoiceId, BusId};
 use acacia_audio_mixer::command::MixCommand;
 use acacia_audio_mixer::mixer::topology::GraphLayout;
 use acacia_audio_mixer::mixer::topology::config::GraphLayoutInternal;
@@ -44,7 +44,7 @@ impl AudioState {
     }
 
     /// What each live voice last put into the mix, in voice order.
-    pub(crate) fn voice_contributions(&self) -> Vec<(VoiceId, BusId, VoiceContribution)> {
+    pub(crate) fn voice_contributions(&self) -> Vec<(AudioVoiceId, BusId, VoiceContribution)> {
         let mut voices: Vec<_> = self
             .voice_pool
             .virtual_voices

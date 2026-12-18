@@ -3,7 +3,7 @@ use crate::AudioState;
 use acacia_audio_clock::BeatClock;
 use acacia_audio_clock::Fade;
 use acacia_audio_clock::clock::deadline::ScheduledTimeInternal;
-use acacia_audio_core::VoiceId;
+use acacia_audio_core::AudioVoiceId;
 use acacia_audio_midi::MidiQueueOptions;
 use acacia_audio_midi::bank::MidiArticulation;
 use acacia_audio_midi::bank::MidiBankOptions;
@@ -38,7 +38,7 @@ fn render(mixer: &mut MixerEngine, output: &mut [f32]) {
     mixer.advance_clock(output.len() as u64);
 }
 
-fn send(audio: &AudioState, voice: VoiceId, bytes: &[u8], sample: u64) {
+fn send(audio: &AudioState, voice: AudioVoiceId, bytes: &[u8], sample: u64) {
     audio
         .send_midi(voice, MidiMessage::new(bytes).unwrap(), sample)
         .unwrap();

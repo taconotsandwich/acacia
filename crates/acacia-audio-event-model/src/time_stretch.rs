@@ -1,9 +1,9 @@
 use super::Instrument;
 use super::parameter_value::invalid;
 use acacia_audio_core::AudioError;
-use acacia_audio_voice::{voice::time_stretch::TimeStretchOptions, voice::time_stretch::TimeStretchQuality};
+use acacia_audio_voice::{voice::time_stretch::AudioTimeStretchOptions, voice::time_stretch::TimeStretchQuality};
 
-pub fn validate(instrument: &Instrument, options: TimeStretchOptions) -> Result<(), AudioError> {
+pub fn validate(instrument: &Instrument, options: AudioTimeStretchOptions) -> Result<(), AudioError> {
     options.validate()?;
     match instrument {
         Instrument::Nested { .. }
@@ -15,7 +15,7 @@ pub fn validate(instrument: &Instrument, options: TimeStretchOptions) -> Result<
         {
             Err(invalid("nested event processing quality belongs to its leaf events"))
         }
-        Instrument::Snapshot { .. } | Instrument::Command { .. } if options != TimeStretchOptions::default() => {
+        Instrument::Snapshot { .. } | Instrument::Command { .. } if options != AudioTimeStretchOptions::default() => {
             Err(invalid("this instrument has no audio to time stretch"))
         }
         Instrument::Command { .. }

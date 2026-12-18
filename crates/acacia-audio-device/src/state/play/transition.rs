@@ -12,7 +12,7 @@ impl AudioState {
     #[allow(clippy::too_many_arguments)]
     fn prepare_transition(
         &mut self,
-        old: &[VoiceId],
+        old: &[AudioVoiceId],
         layers: &[(&AudioClip, impl acacia_audio_mixer_control::preset::PlayPresetOptions)],
         key_off: bool,
         paused: bool,
@@ -23,7 +23,7 @@ impl AudioState {
         bridge_frames: Option<u64>,
     ) -> Result<
         (
-            DspVec<VoiceId>,
+            DspVec<AudioVoiceId>,
             Arc<acacia_audio_mixer::event::transition_status::TransitionProgress>,
         ),
         AudioError,
@@ -83,7 +83,7 @@ impl AudioState {
                     .borrow()
                     .start_at
                     .as_ref()
-                    .map(acacia_audio_clock::ScheduledTime::dsp_sample)
+                    .map(acacia_audio_clock::AudioScheduledTime::dsp_sample)
             })
             .max()
             .unwrap_or(self.clock.current_samples());
@@ -145,8 +145,8 @@ impl AudioState {
 impl AudioState {
     pub(crate) fn cancel_event_group(
         &mut self,
-        old: impl Iterator<Item = VoiceId> + Clone,
-        replacements: impl Iterator<Item = VoiceId> + Clone,
+        old: impl Iterator<Item = AudioVoiceId> + Clone,
+        replacements: impl Iterator<Item = AudioVoiceId> + Clone,
         progress: &acacia_audio_mixer::event::transition_status::TransitionProgress,
     ) -> Result<bool, AudioError> {
         if !matches!(
@@ -226,7 +226,7 @@ impl AudioState {
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn transition_event_group(
         &mut self,
-        old: &[VoiceId],
+        old: &[AudioVoiceId],
         layers: &[(&AudioClip, impl acacia_audio_mixer_control::preset::PlayPresetOptions)],
         key_off: bool,
         paused: bool,
@@ -237,7 +237,7 @@ impl AudioState {
         bridge_frames: Option<u64>,
     ) -> Result<
         (
-            DspVec<VoiceId>,
+            DspVec<AudioVoiceId>,
             Arc<acacia_audio_mixer::event::transition_status::TransitionProgress>,
         ),
         AudioError,

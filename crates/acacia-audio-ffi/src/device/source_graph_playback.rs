@@ -11,7 +11,7 @@ use super::options::FfiAudioPlayOptions;
 use super::playback_common::Playback;
 use super::status_from_audio_error;
 use crate::value;
-use acacia_audio_core::VoiceId;
+use acacia_audio_core::AudioVoiceId;
 use acacia_audio_source_graph::{AudioSourceGraph, GraphValue, SourceGraphOptions};
 
 const MAX_INPUT_NAME: u32 = 128;
@@ -112,7 +112,7 @@ pub extern "C" fn acacia_audio_graph_replace(
             Ok(fade) => fade,
             Err(error) => return status_from_audio_error(error),
         };
-        super::voice::with_audio_state_mut(|audio| audio.replace_graph(VoiceId(voice), &graph, at, fade))
+        super::voice::with_audio_state_mut(|audio| audio.replace_graph(AudioVoiceId(voice), &graph, at, fade))
     })
 }
 
@@ -126,7 +126,7 @@ pub extern "C" fn acacia_audio_graph_replacement_state(voice: u32, out: Out<'_, 
             Err(status) => return status,
         };
         super::voice::with_audio_state_mut(|audio| {
-            let state = audio.graph_replacement_state(VoiceId(voice))?;
+            let state = audio.graph_replacement_state(AudioVoiceId(voice))?;
             out.write(state as u32);
             Ok(())
         })
@@ -221,8 +221,8 @@ unsafe fn control(voice: u32, name: *const u8, length: u32, value: Option<GraphV
         Err(error) => return error,
     };
     super::voice::with_audio_state_mut(|audio| match value {
-        Some(value) => audio.set_graph_value(VoiceId(voice), name, value, at),
-        None => audio.trigger_graph(VoiceId(voice), name, at),
+        Some(value) => audio.set_graph_value(AudioVoiceId(voice), name, value, at),
+        None => audio.trigger_graph(AudioVoiceId(voice), name, at),
     })
 }
 

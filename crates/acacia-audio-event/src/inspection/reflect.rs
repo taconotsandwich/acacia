@@ -3,7 +3,7 @@ use acacia_audio_device::state::internal::AudioStateInternal as _;
 use serde::{Deserialize, Serialize};
 
 use crate::AudioEvents;
-use acacia_audio_core::VoiceId;
+use acacia_audio_core::AudioVoiceId;
 use acacia_audio_device::{AudioMixer, AudioState};
 use acacia_audio_spatial::schema::AudioReflectSettings;
 use acacia_audio_spatial::spatial::paths::VoiceTap;
@@ -18,7 +18,7 @@ pub struct ReflectInspection {
 /// The taps the last update published for one voice.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct VoiceTapsInspection {
-    pub voice: VoiceId,
+    pub voice: AudioVoiceId,
     pub taps: Vec<VoiceTap>,
 }
 

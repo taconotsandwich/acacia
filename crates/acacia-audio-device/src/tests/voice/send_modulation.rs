@@ -1,6 +1,6 @@
 use crate::AudioState;
 use acacia_audio_clock::AudioSendTap;
-use acacia_audio_core::{BusId, VoiceId, clip::AudioClip};
+use acacia_audio_core::{AudioVoiceId, BusId, clip::AudioClip};
 #[cfg(test)]
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::{
@@ -16,7 +16,7 @@ struct Harness {
     audio: AudioState,
     engine: MixerEngine,
     receiver: crossbeam_channel::Receiver<AudioCommand>,
-    voice: VoiceId,
+    voice: AudioVoiceId,
 }
 
 fn saw(bus: u32, tap: AudioSendTap) -> Modulator {

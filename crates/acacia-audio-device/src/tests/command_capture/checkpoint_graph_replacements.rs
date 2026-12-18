@@ -11,7 +11,7 @@ use acacia_audio_core::clip::Waveform;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_audio_source_graph::GraphReplacementState;
 use acacia_audio_source_graph::GraphValue;
-use acacia_audio_voice::voice::oscillator::OscillatorOptions;
+use acacia_audio_voice::voice::oscillator::AudioOscillatorOptions;
 
 use super::*;
 use acacia_audio_source_graph::runtime::replacement::GraphReplacementInternal;
@@ -54,7 +54,7 @@ fn command_capture_checkpoint_preserves_pending_crossfading_and_draining_graph_r
     );
     let new = checkpoint_graphs::source(
         SourceGraphNodeKind::Oscillator {
-            options: OscillatorOptions {
+            options: AudioOscillatorOptions {
                 waveform: Waveform::Noise,
                 noise_seed: 719,
                 ..Default::default()
@@ -154,7 +154,7 @@ fn command_capture_replays_prepared_graph_replacements_including_unreclaimed_com
                 graph.sample(at, 0.731);
             }
             let command = AudioCommand::PlaySourceGraph {
-                voice_id: VoiceId(71),
+                voice_id: AudioVoiceId(71),
                 graph,
                 start: VoiceStart::default(),
             };
@@ -167,7 +167,7 @@ fn command_capture_replays_prepared_graph_replacements_including_unreclaimed_com
                 capture
             };
             run.render(37);
-            assert!(run.mixer.active_voices.get(&VoiceId(71)).is_some());
+            assert!(run.mixer.active_voices.get(&AudioVoiceId(71)).is_some());
             let mut log = checkpoint::finish(run, capture);
             if !checkpoint && before > 5 {
                 let mut broken = log.clone();

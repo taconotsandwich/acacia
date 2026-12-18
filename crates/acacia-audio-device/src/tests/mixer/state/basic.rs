@@ -11,7 +11,7 @@ fn apply_test_voice(
 ) {
     mixer
         .apply_command(AudioCommand::PlayVoice {
-            voice_id: VoiceId(voice_id),
+            voice_id: AudioVoiceId(voice_id),
             source: VoiceSource::Buffer,
             clip_data: clip,
             clip_sample_rate: 48_000,
@@ -251,7 +251,7 @@ fn spatial_voice_pan_biases_rendered_channels() {
 
     mixer
         .apply_command(AudioCommand::PlayVoice {
-            voice_id: VoiceId(31),
+            voice_id: AudioVoiceId(31),
             source: VoiceSource::Buffer,
             clip_data: clip,
             clip_sample_rate: 48000,
@@ -306,7 +306,7 @@ fn source_frames_consumed_for_velocity(velocity: Vec3) -> u64 {
 
     mixer
         .active_voices
-        .get(&VoiceId(1))
+        .get(&AudioVoiceId(1))
         .expect("test voice remains active")
         .playback_position
 }

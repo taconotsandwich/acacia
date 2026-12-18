@@ -9,7 +9,7 @@ use acacia_audio_voice::voice::monitor::VoiceMonitorInternal;
 use acacia_audio_voice::voice::stream::StreamingVoiceConsumer;
 use acacia_audio_voice::voice::stream::StreamingVoiceProducerInternal;
 
-const STREAM: VoiceId = VoiceId(9_000);
+const STREAM: AudioVoiceId = AudioVoiceId(9_000);
 
 fn ring(samples: &[f32]) -> (StreamingVoiceProducer, StreamingVoiceConsumer) {
     let (mut producer, consumer) = streaming_voice(48_000, 1).expect("valid stream");

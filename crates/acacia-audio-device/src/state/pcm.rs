@@ -1,5 +1,5 @@
 use super::AudioState;
-use acacia_audio_core::{AudioError, VoiceId};
+use acacia_audio_core::{AudioError, AudioVoiceId};
 use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_mixer::config::AudioConfigInternal;
 use acacia_audio_pcm::AudioPcmFormat;
@@ -11,7 +11,7 @@ impl AudioState {
     /// bus routing and latency compensation. Paused voices produce no frames.
     pub fn subscribe_pcm(
         &mut self,
-        voice: VoiceId,
+        voice: AudioVoiceId,
         options: AudioPcmOptions,
     ) -> Result<AudioPcmSubscription, AudioError> {
         let memory = self.memory();
@@ -23,7 +23,7 @@ impl AudioState {
     /// Record this source into bounded memory at its PCM subscription format.
     pub fn start_voice_recording(
         &mut self,
-        voice: VoiceId,
+        voice: AudioVoiceId,
         options: acacia_audio_pcm::recording::AudioRecordingOptions,
     ) -> Result<acacia_audio_pcm::recording::AudioRecording, AudioError> {
         let layout = self
@@ -37,7 +37,7 @@ impl AudioState {
 
     fn attach_pcm<T>(
         &mut self,
-        voice: VoiceId,
+        voice: AudioVoiceId,
         create: impl FnOnce(
             AudioPcmFormat,
             std::sync::Arc<acacia_audio_clock::DspClock>,

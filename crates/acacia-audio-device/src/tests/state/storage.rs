@@ -45,7 +45,7 @@ fn group_receipts_keep_their_admitted_storage_after_playback_owners_drop() {
             ids
         };
         assert_eq!(ids.len(), 2);
-        let bytes = (ids.capacity() * size_of::<VoiceId>()) as u64;
+        let bytes = (ids.capacity() * size_of::<AudioVoiceId>()) as u64;
         drop((state, receiver, clip));
         assert_eq!(memory.usage(None).reserved_bytes, bytes);
         assert_eq!(memory.samples().pcm_bytes, 0);
@@ -157,7 +157,7 @@ fn voice_storage_refusal_precedes_every_start_path() {
                     .map(drop)
             }
         };
-        let expected = 2 * size_of::<(VoiceId, TrackedVoice)>() as u64;
+        let expected = 2 * size_of::<(AudioVoiceId, TrackedVoice)>() as u64;
         assert!(
             matches!(result, Err(AudioError::MemoryBudget {
             category: Some(AudioMemoryCategory::Dsp), requested, available: 0,
@@ -321,7 +321,8 @@ fn transition_payload_budget_failure_restores_sources_and_retry_keeps_storage_un
             .unwrap();
         let bytes = (size_of::<acacia_audio_mixer::command::VoiceTransition>()
             + 2 * size_of::<Option<acacia_audio_mixer::mixer::state::ActiveVoice>>()
-            + (old.len() + usize::from(bridge_frames.is_some())) * size_of::<VoiceId>()) as u64;
+            + (old.len() + usize::from(bridge_frames.is_some())) * size_of::<AudioVoiceId>())
+            as u64;
         let transition = |state: &mut AudioState| {
             state.transition_event_group(
                 &old,

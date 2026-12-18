@@ -9,7 +9,7 @@ use acacia_audio_spatial::{
     spatial::listeners::ListenerSelection, spatial::listeners::ListenerSet, spatial::listeners::ListenerZoneFilter,
 };
 
-use acacia_audio_clock::ScheduledTime;
+use acacia_audio_clock::AudioScheduledTime;
 #[cfg(feature = "dimension-3d")]
 use acacia_audio_core::ConcurrencyOptions;
 use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings, state::options::AudioPlayOptions};
@@ -77,7 +77,7 @@ fn scheduled_voice_selection_is_transactional_and_stale_handles_are_rejected() {
             &clip(),
             &AudioPlayOptions {
                 listeners: selection,
-                start_at: Some(ScheduledTime::DspSample(100)),
+                start_at: Some(AudioScheduledTime::DspSample(100)),
                 ..Default::default()
             },
         )

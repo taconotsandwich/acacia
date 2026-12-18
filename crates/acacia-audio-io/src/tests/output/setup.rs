@@ -38,7 +38,7 @@ fn playing_output(
         .try_send(RuntimeAudioCommand {
             generation,
             command: acacia_audio_mixer::command::AudioCommand::PlayVoice {
-                voice_id: acacia_audio_core::VoiceId(1),
+                voice_id: acacia_audio_core::AudioVoiceId(1),
                 source: acacia_audio_voice::voice::source::VoiceSource::Buffer,
                 clip_data: vec![0.25; sample_rate as usize + callback_frames].into(),
                 clip_sample_rate: sample_rate,

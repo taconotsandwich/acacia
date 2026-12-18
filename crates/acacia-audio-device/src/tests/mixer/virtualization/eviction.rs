@@ -1,7 +1,7 @@
 use acacia_audio_core::AudioRenderState;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_audio_pcm::push::AudioPcmStreamOptions;
-use acacia_audio_voice::voice::oscillator::OscillatorOptions;
+use acacia_audio_voice::voice::oscillator::AudioOscillatorOptions;
 
 use super::*;
 
@@ -13,7 +13,7 @@ fn capacity_eviction_retires_the_selected_voice_across_active_and_scheduled_tabl
             let old = h
                 .audio
                 .play_oscillator(
-                    OscillatorOptions::default(),
+                    AudioOscillatorOptions::default(),
                     &AudioPlayOptions {
                         priority: 0,
                         start_at: old_scheduled.then(|| 1000.into()),
@@ -26,7 +26,7 @@ fn capacity_eviction_retires_the_selected_voice_across_active_and_scheduled_tabl
             let new = h
                 .audio
                 .play_oscillator(
-                    OscillatorOptions::default(),
+                    AudioOscillatorOptions::default(),
                     &AudioPlayOptions {
                         priority: 255,
                         start_at: new_scheduled.then(|| 2000.into()),
@@ -59,7 +59,7 @@ fn a_pcm_start_retires_its_scheduled_capacity_victim_before_the_future_start() {
     let old = h
         .audio
         .play_oscillator(
-            OscillatorOptions::default(),
+            AudioOscillatorOptions::default(),
             &AudioPlayOptions {
                 priority: 0,
                 start_at: Some(1000.into()),

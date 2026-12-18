@@ -35,7 +35,7 @@ pub struct AudioEvent {
     /// by the leaf event. Layered/scatterer scheduling stays on the DSP clock.
     #[serde(default)]
     #[doc(hidden)]
-    pub time_stretch: acacia_audio_voice::voice::time_stretch::TimeStretchOptions,
+    pub time_stretch: acacia_audio_voice::voice::time_stretch::AudioTimeStretchOptions,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     #[doc(hidden)]
     pub concurrency: Vec<String>,

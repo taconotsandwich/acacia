@@ -77,7 +77,10 @@ pub extern "C" fn acacia_audio_voice_start_recording(voice: u32, max_frames: u32
         pcm::register::<acacia_audio_device::AudioState, _>(
             out,
             |source| {
-                source.start_voice_recording(acacia_audio_core::VoiceId(voice), AudioRecordingOptions { max_frames })
+                source.start_voice_recording(
+                    acacia_audio_core::AudioVoiceId(voice),
+                    AudioRecordingOptions { max_frames },
+                )
             },
             ManagedSubscriptions::insert_recording,
         )

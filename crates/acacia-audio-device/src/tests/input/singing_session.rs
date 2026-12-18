@@ -10,11 +10,11 @@ use acacia_audio_pcm::recording::AudioRecordingOptions;
 
 use super::*;
 use crate::AudioState;
-use acacia_audio_core::{AudioClip, AudioClipData, AudioMemory, VoiceId};
+use acacia_audio_core::{AudioClip, AudioClipData, AudioMemory, AudioVoiceId};
 use acacia_audio_mixer::input::AudioInputOptionsInternal as _;
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::{config::AudioMixerSettings, state::options::AudioPlayOptions};
-use acacia_audio_voice::voice::time_stretch::TimeStretchOptions;
+use acacia_audio_voice::voice::time_stretch::AudioTimeStretchOptions;
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
 const RATE: u32 = 48_000;
@@ -63,7 +63,7 @@ impl Session {
         }
     }
 
-    fn backing(&mut self) -> (AudioClip, VoiceId) {
+    fn backing(&mut self) -> (AudioClip, AudioVoiceId) {
         let samples: Arc<[f32]> = sine(RATE as usize * 2, 220.0, RATE, 1)
             .into_iter()
             .map(|sample| sample * 0.2)
@@ -77,7 +77,7 @@ impl Session {
                     pan: -1.0,
                     looping: true,
                     loop_region: Some(12_000..84_000),
-                    time_stretch: TimeStretchOptions {
+                    time_stretch: AudioTimeStretchOptions {
                         tempo: 0.8,
                         ..Default::default()
                     },

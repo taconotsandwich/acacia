@@ -21,7 +21,7 @@ fn replay_effect_data_updates_admit_to_the_replay_owner_before_dispatch() {
             .unwrap();
         let command = if on_voice {
             AudioCommand::SetVoiceEffectParam {
-                voice_id: VoiceId(0),
+                voice_id: AudioVoiceId(0),
                 slot: 0,
                 index: 0,
                 value,

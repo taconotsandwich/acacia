@@ -111,7 +111,7 @@ impl AudioClipAnalysis {
         self.taps.envelope.as_ref()?.shared().read()
     }
     #[cfg(feature = "analysis")]
-    pub fn read_spectrum(&self, out: &mut crate::SpectrumSnapshot) -> bool {
+    pub fn read_spectrum(&self, out: &mut crate::AudioSpectrumSnapshot) -> bool {
         self.taps
             .spectrum
             .as_ref()

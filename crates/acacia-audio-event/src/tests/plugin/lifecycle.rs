@@ -2,7 +2,7 @@ use super::*;
 use acacia_audio_clock::DspClock;
 use acacia_audio_clock::Fade;
 use acacia_audio_clock::transport::runtime_channel;
-use acacia_audio_core::VoiceId;
+use acacia_audio_core::AudioVoiceId;
 use acacia_audio_device::state::AudioSourceVelocityCache;
 use acacia_audio_device::{AudioMixer, AudioState};
 use acacia_audio_mixer::components::AudioSource3D;
@@ -189,7 +189,7 @@ fn stop_active_audio_voices_retains_queue_full_voices_for_retry() {
     let (command_tx, command_rx) = crossbeam_channel::bounded(1);
     app.add_resource(AudioState::new(command_tx, &config));
     let entity = app.world.spawn();
-    let voice_id = VoiceId(23);
+    let voice_id = AudioVoiceId(23);
     app.world.add_component(entity, AudioSource3D::default());
     app.world
         .get_component_mut::<AudioSource3D>(entity)
@@ -242,7 +242,7 @@ fn cleanup_retries_a_stop_rejected_by_the_command_queue() {
     app.add_system(Phase::LateUpdate, audio_source_cleanup);
     let removed_source = app.world.spawn();
     let key = source3d_key(removed_source);
-    let voice_id = VoiceId(29);
+    let voice_id = AudioVoiceId(29);
     acacia_audio_device::state::track_source(app.world.resource_mut::<AudioState>(), key, vec![voice_id]);
     app.world
         .resource::<AudioState>()

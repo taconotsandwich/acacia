@@ -1,6 +1,6 @@
 use crate::ffi_types::{FfiAudioAmbisonicOptions, FfiAudioAttenuationPoint};
 use acacia_audio_clock::Fade;
-use acacia_audio_core::{AudioClip, VoiceId};
+use acacia_audio_core::{AudioClip, AudioVoiceId};
 use acacia_audio_device::state::internal::AudioStateInternal as _;
 use acacia_audio_device::state::source_tracking::AudioSourceTrackingBoundary2Internal as _;
 use acacia_audio_device::{AudioSourceDomain, AudioSourceKey, AudioState};
@@ -149,7 +149,7 @@ pub(super) fn audio_source_play<D: AudioSourceFfiDomain>(
     preset: Option<crate::device::preset::PresetInput<'_>>,
     markers: &[f32],
     concurrency: acacia_audio_core::ConcurrencyOptions,
-    mix_matrix: Option<acacia_audio_core::ChannelMixMatrix>,
+    mix_matrix: Option<acacia_audio_core::AudioChannelMixMatrix>,
     ambisonic: In<'_, FfiAudioAmbisonicOptions>,
     curve: &[FfiAudioAttenuationPoint],
     out_voice_id: Out<'_, u32>,
@@ -345,7 +345,7 @@ pub(super) fn audio_source_has_sound<D: AudioSourceFfiDomain>(entity: FfiEntity)
 pub(super) fn update_all_source_voices<D: AudioSourceFfiDomain>(
     entity: FfiEntity,
     should_update: impl Fn(acacia_audio_voice::voice::source::AudioPlaybackState) -> bool,
-    update: impl Fn(&mut AudioState, VoiceId) -> Result<(), acacia_audio_core::AudioError>,
+    update: impl Fn(&mut AudioState, AudioVoiceId) -> Result<(), acacia_audio_core::AudioError>,
 ) -> StatusCode {
     match with_world_mut(|world| {
         let e = acacia_core::Entity::from(entity);
@@ -354,7 +354,7 @@ pub(super) fn update_all_source_voices<D: AudioSourceFfiDomain>(
             return StatusCode::EntityDead;
         }
 
-        let voice_ids: Vec<VoiceId> = match world.get_component::<D::Component>(e) {
+        let voice_ids: Vec<AudioVoiceId> = match world.get_component::<D::Component>(e) {
             Some(component) => component.settings().instances.clone(),
             None => {
                 set_last_error(&format!("entity has no {}", D::COMPONENT_NAME));
@@ -390,7 +390,7 @@ pub(super) fn audio_source_stop_all<D: AudioSourceFfiDomain>(entity: FfiEntity, 
             return StatusCode::EntityDead;
         }
 
-        let voice_ids: Vec<VoiceId> = match world.get_component::<D::Component>(e) {
+        let voice_ids: Vec<AudioVoiceId> = match world.get_component::<D::Component>(e) {
             Some(component) => component.settings().instances.clone(),
             None => {
                 set_last_error(&format!("entity has no {}", D::COMPONENT_NAME));

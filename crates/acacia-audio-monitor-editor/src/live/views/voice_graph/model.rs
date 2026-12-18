@@ -5,7 +5,7 @@ use std::fmt;
 use std::num::ParseIntError;
 use std::sync::Arc;
 
-use acacia_audio::{GeometryDimension, VoiceId};
+use acacia_audio::{AudioVoiceId, GeometryDimension};
 use acacia_zone_editor::debugger::report::{ZoneDebugDimension, ZoneDebugQueryRequest};
 
 use super::show::{listeners_text, reverb_sends_text, voices_text, windows_text};
@@ -142,7 +142,7 @@ impl VoiceGraphView {
         let voices = if typed.is_empty() {
             voices_text(&seen.snapshot, None)
         } else if let Ok(voice) = typed.parse() {
-            voices_text(&seen.snapshot, Some(VoiceId(voice)))
+            voices_text(&seen.snapshot, Some(AudioVoiceId(voice)))
         } else {
             format!("'{typed}' is not a voice's number.")
         };

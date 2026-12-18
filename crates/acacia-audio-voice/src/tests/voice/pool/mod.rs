@@ -6,7 +6,7 @@ mod storage;
 
 fn make_voice_at(position: Vec3, priority: u8) -> VirtualVoice {
     VirtualVoice {
-        id: VoiceId(0), // will be overwritten by allocate
+        id: AudioVoiceId(0), // will be overwritten by allocate
         position,
         velocity: Vec3::ZERO,
         volume: 1.0,

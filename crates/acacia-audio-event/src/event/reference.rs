@@ -32,7 +32,7 @@ impl AudioEvents {
         definition: Arc<AudioEvent>,
         reference: &str,
         parameters: &BTreeMap<String, f32>,
-        start_at: Option<acacia_audio_clock::ScheduledTime>,
+        start_at: Option<acacia_audio_clock::AudioScheduledTime>,
     ) -> Result<AudioEventId, AudioError> {
         refuse_cycle(source, &definition)?;
         self.start_reference(source, definition, reference, parameters, start_at)
@@ -47,7 +47,7 @@ impl AudioEvents {
         definition: Arc<AudioEvent>,
         reference: &str,
         parameters: &BTreeMap<String, f32>,
-        start_at: Option<acacia_audio_clock::ScheduledTime>,
+        start_at: Option<acacia_audio_clock::AudioScheduledTime>,
     ) -> Result<AudioEventId, AudioError> {
         // The child nests below the source, which nests below its ancestors.
         if source.nested.ancestors.len() + 2 > MAX_EVENT_NESTING {

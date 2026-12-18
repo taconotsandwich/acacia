@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use crate::{AudioOutputFormat, runtime_control::AudioRuntimeControl};
-use acacia_audio_core::VoiceId;
+use acacia_audio_core::AudioVoiceId;
 use acacia_audio_mixer::{
     command::AudioCommand, command::VoiceStart, config::AudioMixerSettings, state::AudioCommandSender,
 };
@@ -77,7 +77,7 @@ fn check_device_cycles(
             None,
             generation,
             AudioCommand::PlayVoice {
-                voice_id: VoiceId(1),
+                voice_id: AudioVoiceId(1),
                 source: VoiceSource::Buffer,
                 clip_data: samples,
                 clip_sample_rate: 48_000,

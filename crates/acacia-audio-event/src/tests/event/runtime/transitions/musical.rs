@@ -8,7 +8,7 @@ use acacia_audio_device::state::internal::AudioStateInternal as _;
 use acacia_audio_mixer::event::TransitionLatePolicy;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
 
-fn boundary(h: &Harness, id: AudioEventId) -> acacia_audio_clock::ScheduledTime {
+fn boundary(h: &Harness, id: AudioEventId) -> acacia_audio_clock::AudioScheduledTime {
     h.events
         .instance(id)
         .unwrap()

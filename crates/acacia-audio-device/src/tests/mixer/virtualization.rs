@@ -1,6 +1,6 @@
 use acacia_audio_clock::Fade;
 use acacia_audio_core::AudioRenderState;
-use acacia_audio_core::{VoiceId, clip::AudioClip};
+use acacia_audio_core::{AudioVoiceId, clip::AudioClip};
 
 use crate::AudioState;
 use acacia_audio_effects::{
@@ -14,7 +14,7 @@ use acacia_audio_mixer::mixer::state::delivery::MixerDeliveryInternal;
 use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings, state::options::AudioPlayOptions};
 use acacia_audio_pcm::push::AudioPcmStreamOptions;
 use acacia_audio_voice::{
-    voice::monitor::VoiceStatus, voice::oscillator::OscillatorOptions, voice::source::AudioPlaybackState,
+    voice::monitor::VoiceStatus, voice::oscillator::AudioOscillatorOptions, voice::source::AudioPlaybackState,
 };
 #[path = "virtualization/behaviors.rs"]
 mod behaviors;
@@ -65,10 +65,10 @@ impl Harness {
         output
     }
 
-    fn tone(&mut self, priority: u8) -> VoiceId {
+    fn tone(&mut self, priority: u8) -> AudioVoiceId {
         self.audio
             .play_oscillator(
-                OscillatorOptions {
+                AudioOscillatorOptions {
                     frequency: 1_000.0,
                     ..Default::default()
                 },
@@ -249,7 +249,7 @@ fn scheduled_voice_uses_no_physical_slot_until_its_start() {
     let high = h
         .audio
         .play_oscillator(
-            OscillatorOptions::default(),
+            AudioOscillatorOptions::default(),
             &AudioPlayOptions {
                 priority: 255,
                 start_at: Some(12.into()),
