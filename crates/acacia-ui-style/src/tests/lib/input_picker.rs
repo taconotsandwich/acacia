@@ -193,7 +193,11 @@ fn a_file_input_button_layers_author_rules_over_its_user_agent_box() {
     assert!(!PseudoElement::PARTS.contains(&PseudoElement::FileSelectorButton));
 
     assert_eq!(input_style.padding.left, LengthPercentage::Px(0.0));
-    assert_eq!(input_style.padding.top, LengthPercentage::Px(2.0), "room for the button's border");
+    assert_eq!(
+        input_style.padding.top,
+        LengthPercentage::Px(0.0),
+        "a file input has no padding of its own, as in Chrome, because its button carries the border"
+    );
     assert_eq!(input_style.border_width.top, LengthPercentage::Px(0.0));
     assert_eq!(input_style.background_color.a, 0.0);
     assert_eq!(input_style.white_space, crate::WhiteSpace::Pre);
