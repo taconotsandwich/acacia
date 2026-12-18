@@ -375,7 +375,7 @@ fn editor_import_warms_disk_cache_for_client_and_tool_builds() {
     let editor_target = acacia_asset::ImportTarget::for_role("linux", ImportRole::Editor).unwrap();
     let editor_service = acacia_import::ProjectImportService::open_with_registry_validation_mode(
         project_dir,
-        acacia_import::HostPluginRole::Client,
+        acacia_asset::RuntimeRole::Client,
         &editor_target,
         acacia_import::RegistryValidationMode::Strict,
         acacia_import::ImportPreparationControl {

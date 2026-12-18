@@ -5,6 +5,8 @@ use std::{
     process::Command,
 };
 
+use acacia_asset::RuntimeRole;
+use acacia_project::native_plugins::apply_runtime_role;
 use serde::Deserialize;
 
 pub(super) struct CrateContributionMeasurement {
@@ -85,8 +87,8 @@ fn cargo_bloat_command(host_dir: &Path, target: &str, shader_library: &Path) -> 
             "--message-format",
             "json",
         ])
-        .env("ACACIA_SHADER_LIBRARY_PATH", shader_library)
-        .env_remove("ACACIA_SERVER");
+        .env("ACACIA_SHADER_LIBRARY_PATH", shader_library);
+    apply_runtime_role(&mut command, RuntimeRole::Client);
     command
 }
 

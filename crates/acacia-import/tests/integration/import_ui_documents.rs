@@ -1,5 +1,4 @@
-use acacia_asset::{ImportTarget, ProjectImportStore};
-use acacia_import::HostPluginRole;
+use acacia_asset::{ImportTarget, ProjectImportStore, RuntimeRole};
 use acacia_ui_core::{CompiledUIDocument, compiled::CompiledNodeId};
 
 use crate::support;
@@ -41,7 +40,7 @@ fn editor_folder_document_imports_without_the_ui_package() {
     let path = "assets/tools/EdItOr/palette.html";
     write_source(project.path(), path, "<html><body><button>Paint</button></body></html>");
     let target = ImportTarget::editor();
-    let service = support::project_import_service(project.path(), HostPluginRole::Client, &target);
+    let service = support::project_import_service(project.path(), RuntimeRole::Client, &target);
     service.import_all().unwrap();
     service.shutdown().unwrap();
 

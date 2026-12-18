@@ -1,4 +1,4 @@
-use acacia_asset::REGISTRY_SCHEMA as FIXTURE_REGISTRY_SCHEMA;
+use acacia_asset::{REGISTRY_SCHEMA as FIXTURE_REGISTRY_SCHEMA, RuntimeRole};
 
 use acacia_node::NODE_FILE_FORMAT as NODE_FORMAT;
 

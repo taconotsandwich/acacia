@@ -568,10 +568,7 @@ fn host_command(
         .arg("--target-dir")
         .arg(host_target_dir);
     apply_cargo_build_settings(&mut command);
-    command.env_remove("ACACIA_SERVER");
-    if ctx.is_server() {
-        command.env("ACACIA_SERVER", "1");
-    }
+    acacia_project::native_plugins::apply_runtime_role(&mut command, ctx.role.runtime_role());
     if let Some(shader_library) = shader_library {
         command.env("ACACIA_SHADER_LIBRARY_PATH", shader_library);
     }

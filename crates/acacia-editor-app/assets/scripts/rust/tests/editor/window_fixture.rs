@@ -95,7 +95,7 @@ pub(super) fn open_plugin_window(backend: Backend, plugin: &WindowPlugin<'_>, la
     );
     let imports = acacia_import::ProjectImportService::open_with_worker(
         project.path(),
-        acacia_import::HostPluginRole::Client,
+        acacia_asset::RuntimeRole::Client,
         &acacia_asset::ImportTarget::editor(),
         &worker,
     )

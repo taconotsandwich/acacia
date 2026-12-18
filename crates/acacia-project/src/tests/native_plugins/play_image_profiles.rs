@@ -1,3 +1,5 @@
+use acacia_asset::RuntimeRole;
+
 use super::{EngineSource, ProjectTestImage, ScriptImageMode, render};
 
 #[test]
@@ -13,7 +15,7 @@ fn generated_images_use_project_profiles_without_engine_overrides() {
             project.path(),
             &engine,
             &[],
-            false,
+            RuntimeRole::Client,
             mode,
             ProjectTestImage::None,
             &Default::default(),
@@ -92,16 +94,22 @@ struct Settings {
         super::super::rustc_host_target(deadline, &|| false).unwrap()
     };
     let manifest = crate::manifest::ProjectManifest::load(project.path()).unwrap();
-    let plugins =
-        super::super::resolve_native_plugins_for_target(project.path(), &manifest, &target, false, deadline, &|| false)
-            .unwrap();
+    let plugins = super::super::resolve_native_plugins_for_target(
+        project.path(),
+        &manifest,
+        &target,
+        RuntimeRole::Client,
+        deadline,
+        &|| false,
+    )
+    .unwrap();
     let build = ProjectImageBuild::generate(
         project.path(),
         &plugins,
         ProjectImageBuildOptions {
             target: Some(&target),
             release: false,
-            server: false,
+            role: RuntimeRole::Client,
             mode: ScriptImageMode::Inspection,
             tests: ProjectTestImage::App,
         },

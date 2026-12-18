@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 
 use acacia_asset::{ImportTarget, ProjectImportStore, ProjectNodeInstanceSourceResolver, ResolvedNodeInstanceSource};
 use acacia_fs::{WalkOptions, walk_files};
-use acacia_import::{HostPluginRole, ProjectImportService, RegistryValidationMode};
+use acacia_import::{ProjectImportService, RegistryValidationMode};
 use acacia_node::{NodeError, NodeFile, NodeInstanceResolver};
 use acacia_project::scaffold::{EntryProjectError, resolve_entry_csproj};
 use acacia_script_fields::{
@@ -58,15 +58,10 @@ pub(super) fn project_import_service_with_worker(
     ctx: &BuildContext,
     worker: Option<PathBuf>,
 ) -> Result<ProjectImportService, BuildError> {
-    let role = if ctx.is_server() {
-        HostPluginRole::Server
-    } else {
-        HostPluginRole::Client
-    };
     let target = ctx.import_target()?;
     Ok(ProjectImportService::open_with_registry_validation_mode(
         &ctx.project_dir,
-        role,
+        target.role().runtime_role(),
         &target,
         registry_validation_mode(ctx),
         acacia_import::ImportPreparationControl {

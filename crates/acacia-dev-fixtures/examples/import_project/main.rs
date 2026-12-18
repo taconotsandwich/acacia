@@ -7,12 +7,12 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::time::Instant;
 
-use acacia_asset::{ImportTarget, ProjectImportStore, Sha256Digest};
+use acacia_asset::{ImportTarget, ProjectImportStore, RuntimeRole, Sha256Digest};
 use acacia_benchmark_support::{record_measurement, set_case};
 use acacia_dev_fixtures::bench_project::{
     SAMPLE_CORE_REL, copy_clean_project_tree, validate_project_layout, workspace_root,
 };
-use acacia_import::{HostPluginRole, ImportOutcome, ProjectImportService};
+use acacia_import::{ImportOutcome, ProjectImportService};
 use acacia_paths::install::{InstallLayout, Tool};
 use serde::{Deserialize, Serialize};
 
@@ -162,7 +162,7 @@ fn resolve_prepared_project(destination: &Path) -> Result<PathBuf, String> {
 fn measure_project_import(project_dir: &Path) -> Result<ImportMetrics, String> {
     let target = ImportTarget::editor();
     let cold_start = Instant::now();
-    let service = ProjectImportService::open(project_dir, HostPluginRole::Client, &target)
+    let service = ProjectImportService::open(project_dir, RuntimeRole::Client, &target)
         .map_err(|err| format!("open import service for {}: {err}", project_dir.display()))?;
     let cold_outcomes = service
         .import_all()

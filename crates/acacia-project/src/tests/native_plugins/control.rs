@@ -16,14 +16,11 @@ fn importer_preparation_budget_precedes_project_access() {
         (true, None, ProcessRunErrorKind::Canceled),
         (false, Some(Instant::now()), ProcessRunErrorKind::Deadline),
     ] {
-        let error = prepare_host_importer_artifacts(
-            &absent,
-            &importer_manifest(""),
-            HostPluginRole::Client,
-            deadline,
-            &|| cancel,
-        )
-        .unwrap_err();
+        let error =
+            prepare_host_importer_artifacts(&absent, &importer_manifest(""), RuntimeRole::Client, deadline, &|| {
+                cancel
+            })
+            .unwrap_err();
         let NativePluginError::Process(error) = error else {
             panic!("lost process budget");
         };
@@ -39,7 +36,7 @@ fn canceling_an_importer_compiler_keeps_the_published_artifact_and_releases_its_
     write_importer_plugin(project.path(), "sample", "sample-importer");
     let manifest = importer_manifest("sample = { path = \"plugins/sample\", importers = true }");
     let artifacts =
-        prepare_host_importer_artifacts(project.path(), &manifest, HostPluginRole::Client, None, &|| false).unwrap();
+        prepare_host_importer_artifacts(project.path(), &manifest, RuntimeRole::Client, None, &|| false).unwrap();
     let original = std::fs::read(&artifacts[0].path).unwrap();
     let script = project.path().join("plugins/sample/build.rs");
     let started = project.path().join("plugins/sample/compiler-started");
@@ -64,7 +61,7 @@ fn canceling_an_importer_compiler_keeps_the_published_artifact_and_releases_its_
     let result = prepare_host_importer_artifacts(
         project.path(),
         &manifest,
-        HostPluginRole::Client,
+        RuntimeRole::Client,
         Some(Instant::now() + Duration::from_secs(20)),
         &|| canceled.load(Ordering::Acquire),
     );
@@ -81,7 +78,7 @@ fn canceling_an_importer_compiler_keeps_the_published_artifact_and_releases_its_
     let retry = prepare_host_importer_artifacts(
         project.path(),
         &manifest,
-        HostPluginRole::Client,
+        RuntimeRole::Client,
         Some(Instant::now() + Duration::from_secs(20)),
         &|| canceled.load(Ordering::Acquire),
     )

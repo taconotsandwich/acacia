@@ -1,3 +1,4 @@
+use acacia_asset::RuntimeRole;
 use acacia_project::native_plugins::play_image::{
     PlayImageBuildError, ProjectImageBuild, ProjectImageBuildOptions, ProjectTestImage, ScriptImageMode, image_root,
 };
@@ -22,7 +23,7 @@ pub fn build_rust_project_metadata(project: &Path) -> Result<(), NativeFixtureBu
         ProjectImageBuildOptions {
             target: None,
             release: false,
-            server: false,
+            role: RuntimeRole::Client,
             mode: ScriptImageMode::Play,
             tests: ProjectTestImage::None,
         },

@@ -3,6 +3,8 @@ use std::{ffi::OsString, process::Command};
 use camino::{Utf8Path, Utf8PathBuf};
 use cargo_metadata::Metadata;
 
+use acacia_asset::RuntimeRole;
+
 use super::{DeclaredNativePlugin, NativePluginError};
 
 /// What `cargo metadata` and `cargo tree` say about a plugin crate.
@@ -17,11 +19,11 @@ pub(super) fn resolve(
     project_dir: &std::path::Path,
     plugin: &DeclaredNativePlugin,
     target: &str,
-    server: bool,
+    role: RuntimeRole,
     deadline: Option<std::time::Instant>,
     should_cancel: &(dyn Fn() -> bool + Send + Sync),
 ) -> Result<PluginGraph, NativePluginError> {
-    resolve_with(project_dir, plugin, target, server, deadline, should_cancel, || {
+    resolve_with(project_dir, plugin, target, role, deadline, should_cancel, || {
         metadata_command(project_dir, plugin)
     })
 }
@@ -33,7 +35,7 @@ fn resolve_with(
     project_dir: &std::path::Path,
     plugin: &DeclaredNativePlugin,
     target: &str,
-    server: bool,
+    role: RuntimeRole,
     deadline: Option<std::time::Instant>,
     should_cancel: &(dyn Fn() -> bool + Send + Sync),
     metadata_command: impl FnOnce() -> Result<Command, NativePluginError>,
@@ -84,7 +86,7 @@ fn resolve_with(
     // Ask Cargo for this package's normal edges so an unrelated member cannot
     // enable its optional script dependency. Package IDs and the workspace root
     // still come from the versioned metadata format.
-    let mut command = tree_command(project_dir, plugin, &package.id, target, server)?;
+    let mut command = tree_command(project_dir, plugin, &package.id, target, role)?;
     let tree =
         String::from_utf8(run(&mut command)?).map_err(|failure| error(format!("invalid cargo tree: {failure}")))?;
     let mut packages = tree.lines().filter_map(|line| line.split_whitespace().next());
@@ -124,7 +126,7 @@ fn tree_command(
     plugin: &DeclaredNativePlugin,
     package: &cargo_metadata::PackageId,
     target: &str,
-    server: bool,
+    role: RuntimeRole,
 ) -> Result<Command, NativePluginError> {
     let mut command = Command::new(std::env::var_os("CARGO").unwrap_or_else(|| OsString::from("cargo")));
     command
@@ -149,7 +151,7 @@ fn tree_command(
         .arg("--target")
         .arg(target)
         .current_dir(&plugin.crate_dir);
-    plugin.configure_build(&mut command, server);
+    plugin.configure_build(&mut command, role);
     acacia_engine_identity::toolchain::configure(&mut command, &project_dir.join("engine"))
         .map_err(NativePluginError::Toolchain)?;
     Ok(command)

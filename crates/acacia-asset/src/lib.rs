@@ -83,7 +83,7 @@ pub use project_import_store::{
 #[cfg(any(feature = "authoring", all(test, feature = "std")))]
 pub use registry::{AssetRegistry, ImporterBinding, REGISTRY_SCHEMA, RegistryEntry};
 #[cfg(any(feature = "authoring", all(test, feature = "std")))]
-pub use target::{ImportRole, ImportTarget, TextureFormatOverride};
+pub use target::{ImportRole, ImportTarget, RuntimeRole, TextureFormatOverride};
 #[cfg(feature = "std")]
 pub use uri::resolve_assets_uri;
 pub use uri::{AssetKey, AssetUriError};

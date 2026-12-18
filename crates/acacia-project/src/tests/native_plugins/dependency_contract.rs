@@ -16,8 +16,8 @@ fn importer_with_private_search_path_is_rejected_before_publication() {
     )
     .unwrap();
     let manifest = importer_manifest("sample = { path = 'plugins/sample', importers = true }");
-    let error = prepare_host_importer_artifacts(project.path(), &manifest, HostPluginRole::Client, None, &|| false)
-        .unwrap_err();
+    let error =
+        prepare_host_importer_artifacts(project.path(), &manifest, RuntimeRole::Client, None, &|| false).unwrap_err();
     assert!(
         matches!(
             &error,
@@ -51,8 +51,8 @@ fn only_an_editor_plugin_may_link_a_system_framework() {
     let manifest = importer_manifest("sample = { path = 'plugins/sample', importers = true, editor = true }");
 
     editor_native::build(project.path(), &manifest, &|| false).unwrap();
-    let error = prepare_host_importer_artifacts(project.path(), &manifest, HostPluginRole::Client, None, &|| false)
-        .unwrap_err();
+    let error =
+        prepare_host_importer_artifacts(project.path(), &manifest, RuntimeRole::Client, None, &|| false).unwrap_err();
     assert!(
         matches!(
             &error,

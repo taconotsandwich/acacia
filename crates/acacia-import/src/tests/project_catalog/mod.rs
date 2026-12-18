@@ -1,4 +1,5 @@
 use super::*;
+use acacia_asset::ImportRole;
 use acacia_import_protocol::ImportFailureContext;
 
 #[test]
@@ -22,7 +23,7 @@ enabled = []
 
     let failure = match project_importer_registry(
         project.path(),
-        HostPluginRole::Client,
+        RuntimeRole::Client,
         &target,
         &ImportPreparationControl::default(),
         None,
@@ -59,7 +60,7 @@ fn project_registry_starts_the_named_worker() {
 
     let failure = match project_importer_registry(
         project.path(),
-        HostPluginRole::Client,
+        RuntimeRole::Client,
         &ImportTarget::default(),
         &control,
         None,
@@ -83,7 +84,7 @@ fn project_registry_rejects_native_host_role_target_mismatch() {
 
     let failure = match project_importer_registry(
         project.path(),
-        HostPluginRole::Client,
+        RuntimeRole::Client,
         &target,
         &ImportPreparationControl::default(),
         None,
@@ -122,7 +123,7 @@ fn project_preparation_retains_cancellation_before_loading_the_manifest() {
         };
         let failure = crate::ProjectImportService::open_with_registry_validation_mode(
             project.path(),
-            HostPluginRole::Client,
+            RuntimeRole::Client,
             &ImportTarget::default(),
             crate::RegistryValidationMode::Strict,
             control,
@@ -166,7 +167,7 @@ missing = { path = "assets/missing", importers = false }
 
     let initialization = project_worker_initialization(
         project.path(),
-        HostPluginRole::Client,
+        RuntimeRole::Client,
         &ImportTarget::default(),
         &ImportPreparationControl::default(),
     )
@@ -184,7 +185,29 @@ missing = { path = "assets/missing", importers = false }
 #[test]
 fn server_host_plugins_require_server_import_target() {
     let server_target = ImportTarget::standard("linux", ImportRole::Server).unwrap();
-    validate_host_role(HostPluginRole::Server, &server_target).expect("server host plugins match server targets");
-    validate_host_role(HostPluginRole::Server, &ImportTarget::default())
+    validate_host_role(RuntimeRole::Server, &server_target).expect("server host plugins match server targets");
+    validate_host_role(RuntimeRole::Server, &ImportTarget::default())
         .expect_err("server host plugins must not run on editor targets");
+}
+
+#[test]
+fn host_plugins_serve_the_import_targets_of_their_runtime() {
+    for host_role in [RuntimeRole::Client, RuntimeRole::Server] {
+        for import_role in [ImportRole::Editor, ImportRole::Client, ImportRole::Server] {
+            let target = ImportTarget::standard("linux", import_role).unwrap();
+            let result = validate_host_role(host_role, &target);
+            if import_role.runtime_role() == host_role {
+                result.unwrap();
+            } else {
+                assert_eq!(
+                    result.unwrap_err().to_string(),
+                    ProjectImporterCatalogError::PluginRoleTargetMismatch {
+                        host_role: host_role.as_str(),
+                        target_role: import_role.as_str(),
+                    }
+                    .to_string()
+                );
+            }
+        }
+    }
 }

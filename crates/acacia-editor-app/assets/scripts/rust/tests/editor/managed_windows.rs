@@ -56,7 +56,7 @@ fn palette_editor(backend: Backend) -> ([tempfile::TempDir; 2], App, SessionThre
     );
     let imports = acacia_import::ProjectImportService::open_with_worker(
         project.path(),
-        acacia_import::HostPluginRole::Client,
+        acacia_asset::RuntimeRole::Client,
         &acacia_asset::ImportTarget::editor(),
         &worker,
     )

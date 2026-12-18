@@ -8,14 +8,14 @@ use std::{
     process::Command,
 };
 
-use acacia_asset::{Sha256Digest, hash_file};
+use acacia_asset::{RuntimeRole, Sha256Digest, hash_file};
 use acacia_dylib::importer_dependencies::{ImporterDependencyError, validate_importer_dependencies};
 use acacia_file_lock::FileLock;
 
 use crate::manifest::ProjectManifest;
 
 use super::{
-    DeclaredNativePlugin, HostPluginArtifact, HostPluginRole, NativePluginError, PrebuiltNativePlugin, TARGET_TRIPLE,
+    DeclaredNativePlugin, HostPluginArtifact, NativePluginError, PrebuiltNativePlugin, TARGET_TRIPLE,
     declared_native_plugins, open_build_lock, prebuilt_native_plugins, resolve_project_dir, rustc_host_target,
     validate_host_target,
 };
@@ -23,7 +23,7 @@ use super::{
 pub fn prepare_host_importer_artifacts(
     project_dir: &Path,
     manifest: &ProjectManifest,
-    role: HostPluginRole,
+    role: RuntimeRole,
     deadline: Option<std::time::Instant>,
     should_cancel: &(dyn Fn() -> bool + Send + Sync),
 ) -> Result<Vec<HostPluginArtifact>, NativePluginError> {
@@ -123,7 +123,7 @@ pub(super) fn build_host_artifact(
     project_dir: &Path,
     plugin: DeclaredNativePlugin,
     host_target: &str,
-    role: HostPluginRole,
+    role: RuntimeRole,
     dependencies: fn(&Path) -> Result<(), ImporterDependencyError>,
     deadline: Option<std::time::Instant>,
     should_cancel: &(dyn Fn() -> bool + Send + Sync),
@@ -247,7 +247,7 @@ pub(super) fn importer_command(
     host_target: &str,
     target_dir: &Path,
     build_dir: &super::SharedBuildDir,
-    role: HostPluginRole,
+    role: RuntimeRole,
 ) -> Result<Command, NativePluginError> {
     let cargo = std::env::var_os("CARGO").unwrap_or_else(|| OsString::from("cargo"));
     let mut command = Command::new(cargo);
@@ -263,7 +263,7 @@ pub(super) fn importer_command(
         .arg(target_dir)
         .env("CARGO_BUILD_BUILD_DIR", build_dir.path())
         .current_dir(&plugin.crate_dir);
-    plugin.configure_build(&mut command, role == HostPluginRole::Server);
+    plugin.configure_build(&mut command, role);
     acacia_engine_identity::toolchain::configure(&mut command, &project_dir.join("engine"))
         .map_err(NativePluginError::Toolchain)?;
     Ok(command)

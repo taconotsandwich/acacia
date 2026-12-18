@@ -24,7 +24,7 @@ Package: none. Zone: runtime.
 | `lib.rs` | `WorkerInitialization`, `ImporterInvocation`, `CoordinatorFrame`, `WorkerReady`, `WorkerFrame`, `ImporterCompletion`, `ImporterInvocationOutcome`, `WorkerFatal`, `validate_operation_match`, `IMPORT_PROTOCOL_IDENTITY` |
 | `framing` | Length-prefixed frame readers and writers for each message, `MAX_FRAME_BYTES`, `FrameError`, and the unframed `encode_importer_request` family |
 | `session` | `SessionToken`, `WorkerHello` and `HelloError` |
-| `native` | `NativeImporterArtifact` and `NativeImporterHostRole`: a native importer library, its package, host role, absolute path and digest |
+| `native` | `NativeImporterArtifact`: a native importer library, its package, host role (a `RuntimeRole`, `client` or `server` on the wire), absolute path and digest |
 | `managed` | `ManagedImporterRuntime` and `ManagedImporterAssembly`: the .NET host and the digest-pinned assemblies a worker loads managed importers from |
 | `provenance` | `WorkerReady::validate_catalog_provenance` and `WorkerCatalogProvenanceError` |
 | `failure` | `ImportFailure` with its phase, kind, context, optional `ProcessRunError` and optional first attempt; `validate_failure_match` |
@@ -69,7 +69,8 @@ worker that cannot go on.
 4. Values with invariants deserialize through their validating
    constructors: engine identity is canonical, engine packages and
    artifacts are sorted and unique, artifact paths are absolute, and a
-   native artifact's host role must accept the target role.
+   native artifact's host role must be the runtime role of the target's
+   import role (`ImportRole::runtime_role`).
 5. `validate_catalog_provenance` ties a worker's catalog to its
    initialization: same engine identity and script crates, built-in
    importers from declared packages (the editor-only `acacia-ui`
@@ -86,7 +87,7 @@ worker that cannot go on.
 ## Dependencies
 
 - `acacia-asset` (`std`, `authoring`) for importer requests, responses,
-  catalogs and identities; `acacia-core`; `acacia-process-supervisor`
+  catalogs, identities and roles; `acacia-core`; `acacia-process-supervisor`
   for `ProcessRunError` inside failures.
 - Dependents: `acacia-import` (coordinator and worker),
   `acacia-dylib` (the importer payload codecs for native importers);

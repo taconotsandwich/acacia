@@ -85,7 +85,7 @@ pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), Bu
         &ctx.project_dir,
         &ctx.manifest,
         &target_triple,
-        ctx.is_server(),
+        ctx.role.runtime_role(),
         ctx.process_deadline,
         &|| {
             ctx.process_cancellation
@@ -128,7 +128,7 @@ pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), Bu
             &script_plugins,
             host,
             &host_triple,
-            ctx.is_server(),
+            ctx.role.runtime_role(),
         )?;
         merge_script_reference_fields(
             &mut ctx.script_reference_fields,
@@ -522,7 +522,7 @@ fn plugin_command(
         .arg(target_triple)
         .current_dir(&plugin.declared.crate_dir);
     super::cargo_jobs::apply_cargo_build_settings(&mut command);
-    plugin.declared.configure_build(&mut command, ctx.is_server());
+    plugin.declared.configure_build(&mut command, ctx.role.runtime_role());
     configure_runtime_build_env(ctx.target, target_triple, &mut command)?;
     acacia_engine_identity::toolchain::configure(&mut command, engine_root)?;
     Ok(command)

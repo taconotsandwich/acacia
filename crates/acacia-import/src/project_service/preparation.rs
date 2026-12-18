@@ -49,7 +49,7 @@ impl ProjectImportService {
         let target = ImportTarget::editor();
         Self::open_with_registry_validation_mode(
             project_root,
-            HostPluginRole::Client,
+            RuntimeRole::Client,
             &target,
             registry_validation_mode,
             control,
@@ -58,7 +58,7 @@ impl ProjectImportService {
 
     pub fn open(
         project_root: impl AsRef<Path>,
-        role: HostPluginRole,
+        role: RuntimeRole,
         target: &ImportTarget,
     ) -> Result<Self, ImportFailure> {
         Self::open_with_registry_validation_mode(
@@ -72,7 +72,7 @@ impl ProjectImportService {
 
     pub fn open_with_registry_validation_mode(
         project_root: impl AsRef<Path>,
-        role: HostPluginRole,
+        role: RuntimeRole,
         target: &ImportTarget,
         registry_validation_mode: RegistryValidationMode,
         control: ImportPreparationControl,
@@ -82,7 +82,7 @@ impl ProjectImportService {
 
     pub fn open_with_managed_importers(
         project_root: impl AsRef<Path>,
-        role: HostPluginRole,
+        role: RuntimeRole,
         target: &ImportTarget,
         registry_validation_mode: RegistryValidationMode,
         control: ImportPreparationControl,

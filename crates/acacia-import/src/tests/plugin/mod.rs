@@ -15,7 +15,9 @@ use acacia_ecs::{Phase, Resource, World};
 use acacia_loader::{AssetEvent, AssetServer, Text};
 
 #[cfg(feature = "import-worker-fixtures")]
-use crate::{HostPluginRole, ProjectImportService};
+use crate::ProjectImportService;
+#[cfg(feature = "import-worker-fixtures")]
+use acacia_asset::RuntimeRole;
 
 #[cfg(feature = "import-worker-fixtures")]
 fn copy_service(asset_dir: impl Into<std::path::PathBuf>) -> ProjectImportService {
@@ -29,7 +31,7 @@ fn copy_service(asset_dir: impl Into<std::path::PathBuf>) -> ProjectImportServic
     let executable = crate::test_support::fixture_worker_path();
     ProjectImportService::open_with_worker(
         project_root,
-        HostPluginRole::Client,
+        RuntimeRole::Client,
         &acacia_asset::ImportTarget::default(),
         &executable,
     )

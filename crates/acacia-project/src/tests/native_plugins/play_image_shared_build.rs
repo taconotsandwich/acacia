@@ -17,7 +17,7 @@ fn generate(project: &Path, mode: ScriptImageMode) -> ProjectImageBuild {
         ProjectImageBuildOptions {
             target: None,
             release: false,
-            server: false,
+            role: RuntimeRole::Client,
             mode,
             tests: ProjectTestImage::None,
         },

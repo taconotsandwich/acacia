@@ -1,3 +1,5 @@
+use acacia_asset::RuntimeRole;
+
 use super::{ProjectImageBuild, ProjectImageBuildOptions, ProjectTestImage, ScriptImageMode, render};
 use crate::manifest::{BuildFeaturesSection, BuildSection, ProjectManifest};
 
@@ -16,7 +18,7 @@ fn project_backend_flags_reach_the_generated_app_runtime() {
             ProjectImageBuildOptions {
                 target: None,
                 release: false,
-                server: false,
+                role: RuntimeRole::Client,
                 mode: ScriptImageMode::Play,
                 tests,
             },
@@ -53,13 +55,13 @@ fn backend_selection_does_not_expand_inspection_images() {
             ..Default::default()
         };
         for mode in [ScriptImageMode::Play, ScriptImageMode::Inspection] {
-            for server in [false, true] {
+            for role in [RuntimeRole::Client, RuntimeRole::Server] {
                 for tests in [ProjectTestImage::None, ProjectTestImage::App, ProjectTestImage::Editor] {
                     let (manifest, _) = render(
                         &super::EngineSource::editor_root().unwrap(),
                         &crate::native_plugins::play_image::EngineSource::editor_root().unwrap(),
                         &[],
-                        server,
+                        role,
                         mode,
                         tests,
                         &project,
@@ -70,7 +72,7 @@ fn backend_selection_does_not_expand_inspection_images() {
                     assert_eq!(runtime.is_some(), mode == ScriptImageMode::Play);
                     if let Some(runtime) = runtime {
                         let mut expected = BuildFeaturesSection::default().play_cargo_features();
-                        if audio_asio && !server {
+                        if audio_asio && !role.is_server() {
                             expected.push("audio-asio");
                             expected.sort_unstable();
                         }

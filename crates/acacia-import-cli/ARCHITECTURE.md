@@ -9,8 +9,8 @@ Package: none. Zone: tooling.
 ## Responsibilities
 
 - Turns a target platform and `ImportRole` into an exact
-  `ImportTarget` and a `HostPluginRole`, opens a
-  `ProjectImportService` and runs the import.
+  `ImportTarget` and the `RuntimeRole` its host plugins build for, opens
+  a `ProjectImportService` and runs the import.
 - Stages an external FBX, glTF, GLB or OBJ source and its dependencies
   under the project's assets folder, imports its textures and points
   the model's importer settings at them.
@@ -68,8 +68,9 @@ force-imports the model and commits.
    so a model never commits pointing at textures that failed.
 6. Model settings keep every other registry setting from an earlier
    import and replace only the `textures` table.
-7. Editor and client roles import with the client host plugin role;
-   the server role uses the server one.
+7. Host plugins build for `ImportRole::runtime_role`: the client
+   runtime for editor and client imports, the server runtime for server
+   imports.
 
 ## Dependencies
 

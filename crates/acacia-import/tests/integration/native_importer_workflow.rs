@@ -1,5 +1,5 @@
-use acacia_asset::{AssetKey, ImportTarget, ImporterImplementation};
-use acacia_import::{ArtifactChangeKind, HostPluginRole, ImportFailureKind, ImportFailurePhase, ProjectImportService};
+use acacia_asset::{AssetKey, ImportTarget, ImporterImplementation, RuntimeRole};
+use acacia_import::{ArtifactChangeKind, ImportFailureKind, ImportFailurePhase, ProjectImportService};
 
 use crate::support;
 
@@ -18,7 +18,7 @@ fn project_native_importer_runs_through_the_project_service() {
     write_project_manifest(&project_root);
     let target = ImportTarget::default();
 
-    let service = support::project_import_service(&project_root, HostPluginRole::Client, &target);
+    let service = support::project_import_service(&project_root, RuntimeRole::Client, &target);
     assert_native_workflow_is_the_extension_owner(&service, &source);
 
     let first = service.import_file(&source).unwrap();
@@ -82,7 +82,7 @@ fn native_importer_abort_terminates_the_worker_without_a_retry() {
     write_project_manifest(&project_root);
 
     let target = ImportTarget::default();
-    let service = support::project_import_service(&project_root, HostPluginRole::Client, &target);
+    let service = support::project_import_service(&project_root, RuntimeRole::Client, &target);
     let failure = service.import_file(&source).unwrap_err();
     assert_eq!(failure.phase(), ImportFailurePhase::Execution);
     assert_eq!(failure.kind(), ImportFailureKind::ImporterUnavailable);

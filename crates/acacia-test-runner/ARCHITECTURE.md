@@ -101,8 +101,8 @@ Package: none. Zone: tooling.
   `acacia-process-supervisor` (channels, containment, cancellation,
   executable writes), `acacia-file-lock`, `acacia-chrome-for-testing`,
   `acacia-download` (pinned nextest archives), `acacia-paths` (the
-  installed tools' layout); optional `acacia-build`, `acacia-import`,
-  `acacia-project`, `acacia-gpu-test-support`.
+  installed tools' layout); optional `acacia-asset`, `acacia-build`,
+  `acacia-import`, `acacia-project`, `acacia-gpu-test-support`.
 - Dependents: `acacia-cli` (`project_test`) and
   `acacia-target-device-runner`.
 

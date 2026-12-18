@@ -3,13 +3,13 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::{Duration, Instant};
 
-use acacia_asset::{Sha256Digest, hash_bytes, hash_file};
+use acacia_asset::{RuntimeRole, Sha256Digest, hash_bytes, hash_file};
 use acacia_engine_identity::{EngineBuildIdentity, capture};
 use serde::{Deserialize, Serialize};
 
 pub use super::engine_source::{EngineSource, EngineSourceError};
 use super::{
-    NativePluginError, ResolvedNativePlugin,
+    NativePluginError, ResolvedNativePlugin, apply_runtime_role,
     image_manifest::{ImageFeatures, render_selected},
 };
 use crate::manifest::{BuildFeaturesSection, ManifestError, ProjectManifest};
@@ -257,7 +257,7 @@ struct ImageInputs {
     mode: &'static str,
     tests: ProjectTestImage,
     release: bool,
-    server: bool,
+    role: RuntimeRole,
     features: ImageFeatures,
 }
 
@@ -273,8 +273,8 @@ impl ImageInputs {
             mode: options.mode.name(),
             tests: options.tests,
             release: options.release,
-            server: options.server,
-            features: ImageFeatures::resolve(project, options.mode, options.tests, runtime, options.server)?,
+            role: options.role,
+            features: ImageFeatures::resolve(project, options.mode, options.tests, runtime, options.role)?,
         })
     }
 
@@ -380,7 +380,7 @@ fn editor_fingerprint(project: &ProjectManifest, runtime: Vec<&'static str>) -> 
         ProjectImageBuildOptions {
             target: None,
             release: false,
-            server: false,
+            role: RuntimeRole::Client,
             mode: ScriptImageMode::Play,
             tests: ProjectTestImage::None,
         },
@@ -393,7 +393,7 @@ fn editor_fingerprint(project: &ProjectManifest, runtime: Vec<&'static str>) -> 
 pub struct ProjectImageBuildOptions<'a> {
     pub target: Option<&'a str>,
     pub release: bool,
-    pub server: bool,
+    pub role: RuntimeRole,
     pub mode: ScriptImageMode,
     pub tests: ProjectTestImage,
 }
@@ -410,7 +410,7 @@ pub struct ProjectImageBuild {
     binary: PathBuf,
     target: Option<String>,
     release: bool,
-    server: bool,
+    role: RuntimeRole,
     inputs: ImageInputs,
     script_crates: Vec<PathBuf>,
 }
@@ -426,7 +426,7 @@ impl ProjectImageBuild {
         let ProjectImageBuildOptions {
             target,
             release,
-            server,
+            role,
             mode,
             tests,
         } = options;
@@ -452,7 +452,7 @@ impl ProjectImageBuild {
             &project_root,
             &engine_root,
             plugins,
-            server,
+            role,
             mode,
             tests,
             &inputs.features,
@@ -477,7 +477,7 @@ impl ProjectImageBuild {
             binary,
             target: target.map(str::to_owned),
             release,
-            server,
+            role,
             inputs,
             script_crates: plugins.iter().map(|plugin| plugin.declared.crate_dir.clone()).collect(),
         })
@@ -496,16 +496,13 @@ impl ProjectImageBuild {
             .arg(self.mode.name())
             .current_dir(&self.project_root)
             .env("CARGO_BUILD_BUILD_DIR", self.build_dir.path())
-            .env_remove("CARGO_BUILD_TARGET")
-            .env_remove("ACACIA_SERVER");
+            .env_remove("CARGO_BUILD_TARGET");
+        apply_runtime_role(&mut command, self.role);
         if let Some(target) = &self.target {
             command.arg("--target").arg(target);
         }
         if self.release {
             command.arg("--release");
-        }
-        if self.server {
-            command.env("ACACIA_SERVER", "1");
         }
         if self.inputs.features.runtime.contains(&"audio-asio")
             && self.mode == ScriptImageMode::Play
@@ -593,7 +590,7 @@ impl ProjectImageBuild {
                 identity: self.engine_identity.clone(),
             },
         };
-        if self.server || self.mode == ScriptImageMode::Inspection {
+        if self.role.is_server() || self.mode == ScriptImageMode::Inspection {
             return Ok(image);
         }
         let input_fingerprint = self.inputs.fingerprint()?;
@@ -612,7 +609,7 @@ impl ProjectImageBuild {
             ProjectImageBuildOptions {
                 target: self.target.as_deref(),
                 release: self.release,
-                server: self.server,
+                role: self.role,
                 mode: self.mode,
                 tests: self.inputs.tests,
             },

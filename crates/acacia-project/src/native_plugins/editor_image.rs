@@ -5,9 +5,11 @@ use std::{
     process::Command,
 };
 
+use acacia_asset::RuntimeRole;
 use cargo_metadata::{DependencyKind, Metadata};
 use serde::{Deserialize, Serialize};
 
+use super::apply_runtime_role;
 use crate::{
     cargo_workspace::ProjectWorkspaceError,
     manifest::{ManifestError, ProjectManifest},
@@ -250,10 +252,8 @@ fn game_identities(project: &Path, manifest: &ProjectManifest) -> Result<Vec<Pat
 
 fn command(source: &Path, engine: &Path) -> Result<Command, EditorImageError> {
     let mut command = Command::new(std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into()));
-    command
-        .current_dir(source)
-        .env_remove("CARGO_BUILD_TARGET")
-        .env_remove("ACACIA_SERVER");
+    command.current_dir(source).env_remove("CARGO_BUILD_TARGET");
+    apply_runtime_role(&mut command, RuntimeRole::Client);
     acacia_engine_identity::toolchain::configure(&mut command, engine)?;
     Ok(command)
 }

@@ -2,9 +2,9 @@
 
 use std::path::{Path, PathBuf};
 
-use acacia_asset::ImportTarget;
+use acacia_asset::{ImportTarget, RuntimeRole};
 use acacia_import::{
-    HostPluginRole, ImporterRegistry, ProjectImportService, WorkerPoolConfig, start_importer_registry_fixture,
+    ImporterRegistry, ProjectImportService, WorkerPoolConfig, start_importer_registry_fixture,
     start_project_import_service_fixture,
 };
 use acacia_import_protocol::WorkerInitialization;
@@ -61,7 +61,7 @@ pub(crate) fn fixture_worker_path() -> PathBuf {
 
 pub(crate) fn project_import_service(
     project_dir: &Path,
-    role: HostPluginRole,
+    role: RuntimeRole,
     target: &ImportTarget,
 ) -> ProjectImportService {
     ProjectImportService::open_with_worker(project_dir, role, target, &fixture_worker_path())

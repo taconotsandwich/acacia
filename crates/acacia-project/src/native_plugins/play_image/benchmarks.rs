@@ -160,7 +160,7 @@ pub fn build(project: &Path, timed: bool) -> Build {
         ProjectImageBuildOptions {
             target: None,
             release: false,
-            server: false,
+            role: RuntimeRole::Client,
             mode: ScriptImageMode::Play,
             tests: ProjectTestImage::None,
         },

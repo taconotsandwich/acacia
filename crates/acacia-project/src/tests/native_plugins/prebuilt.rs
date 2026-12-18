@@ -160,7 +160,7 @@ fn a_built_importer_is_published_under_its_digest() {
     let manifest = importer_manifest(&library_entry("c_plugin", false, &[(TARGET_TRIPLE, &library)]));
 
     let artifacts =
-        prepare_host_importer_artifacts(project.path(), &manifest, HostPluginRole::Client, None, &|| false).unwrap();
+        prepare_host_importer_artifacts(project.path(), &manifest, RuntimeRole::Client, None, &|| false).unwrap();
 
     let digest = hash_file(&project.path().join(&library)).unwrap();
     let file_name = prebuilt_library_file_name("c_plugin", TARGET_TRIPLE).unwrap();

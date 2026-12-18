@@ -4,6 +4,8 @@ use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
+use acacia_asset::RuntimeRole;
+
 use crate::manifest::ProjectManifest;
 
 use super::{NativePluginError, open_build_lock, resolve_native_plugins, resolve_project_dir};
@@ -96,7 +98,7 @@ pub fn build_runtime_plugins(
             super::play_image::ProjectImageBuildOptions {
                 target: None,
                 release: false,
-                server: false,
+                role: RuntimeRole::Client,
                 mode: super::play_image::ScriptImageMode::Play,
                 tests: super::play_image::ProjectTestImage::None,
             },
@@ -206,7 +208,7 @@ fn plugin_command(
         .current_dir(&plugin.declared.crate_dir);
     // Play mode runs the client half of a project, so the plugin must be
     // compiled without the server role's environment and features.
-    plugin.declared.configure_build(&mut command, false);
+    plugin.declared.configure_build(&mut command, RuntimeRole::Client);
     acacia_engine_identity::toolchain::configure(&mut command, &project_dir.join("engine"))
         .map_err(NativePluginError::Toolchain)?;
     Ok(command)

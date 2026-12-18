@@ -12,7 +12,7 @@ fn tree_uses_engine_toolchain() {
             &plugin(root).declared,
             &cargo_metadata::PackageId { repr: "game".into() },
             "x86_64-unknown-linux-gnu",
-            false,
+            RuntimeRole::Client,
         )
         .unwrap()
     });

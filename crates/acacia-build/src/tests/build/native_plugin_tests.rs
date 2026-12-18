@@ -85,7 +85,7 @@ server = []
     .unwrap();
     let mut command = std::process::Command::new("cargo");
 
-    configure_native_plugin_build(&mut command, &manifest, &Default::default(), true);
+    configure_native_plugin_build(&mut command, &manifest, &Default::default(), RuntimeRole::Server);
 
     let args = command
         .get_args()
@@ -111,7 +111,7 @@ version = "0.1.0"
     .unwrap();
     let mut command = std::process::Command::new("cargo");
 
-    configure_native_plugin_build(&mut command, &manifest, &Default::default(), false);
+    configure_native_plugin_build(&mut command, &manifest, &Default::default(), RuntimeRole::Client);
 
     assert_eq!(command.get_args().count(), 0);
     assert!(
@@ -133,7 +133,7 @@ version = "0.1.0"
     .unwrap();
     let mut command = std::process::Command::new("cargo");
 
-    configure_native_plugin_build(&mut command, &manifest, &Default::default(), true);
+    configure_native_plugin_build(&mut command, &manifest, &Default::default(), RuntimeRole::Server);
 
     assert_eq!(command.get_args().count(), 0);
     assert!(

@@ -1,5 +1,7 @@
 use std::collections::BTreeSet;
 
+use acacia_asset::RuntimeRole;
+
 use super::{
     EngineSource, ImageInputs, ProjectImageBuildOptions, ProjectPlayImage, ProjectTestImage, ScriptImageMode, render,
 };
@@ -29,7 +31,7 @@ fn play_images_name_the_project_packages_and_their_requirements() {
                     &EngineSource::editor_root().unwrap(),
                     &EngineSource::editor_root().unwrap(),
                     &[],
-                    false,
+                    RuntimeRole::Client,
                     mode,
                     tests,
                     &project,
@@ -93,7 +95,7 @@ fn child_capability_switch_changes_update_play_and_test_image_fingerprints() {
             ProjectImageBuildOptions {
                 target: None,
                 release: false,
-                server: false,
+                role: RuntimeRole::Client,
                 mode: ScriptImageMode::Play,
                 tests,
             },

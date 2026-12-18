@@ -35,7 +35,7 @@ fn player_build_without_the_ui_package_ignores_editor_folder_documents() {
     }
     let editor = acacia_import::ProjectImportService::open_with_registry_validation_mode(
         root,
-        acacia_import::HostPluginRole::Client,
+        acacia_asset::RuntimeRole::Client,
         &acacia_asset::ImportTarget::editor(),
         acacia_import::RegistryValidationMode::Strict,
         acacia_import::ImportPreparationControl {

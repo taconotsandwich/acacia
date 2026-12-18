@@ -1,6 +1,7 @@
 use std::path::{Path, PathBuf};
 
-use acacia_import::{HostPluginRole, ProjectImportService};
+use acacia_asset::RuntimeRole;
+use acacia_import::ProjectImportService;
 
 impl super::ImportWatcher {
     pub(crate) fn queue_test_import(&mut self, path: &str) {
@@ -64,7 +65,7 @@ pub(super) fn fixture_project_import_service(project_dir: &Path) -> ProjectImpor
     );
     ProjectImportService::open_with_worker(
         project_dir,
-        HostPluginRole::Client,
+        RuntimeRole::Client,
         &acacia_asset::ImportTarget::default(),
         &executable,
     )
