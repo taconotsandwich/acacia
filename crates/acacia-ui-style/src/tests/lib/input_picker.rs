@@ -177,7 +177,7 @@ fn a_file_input_button_layers_author_rules_over_its_user_agent_box() {
         )
     };
     let default = resolve(&[]);
-    assert_eq!(default.padding.left, LengthPercentage::Px(6.0));
+    assert_eq!(default.padding.left, LengthPercentage::Px(7.0));
     assert_eq!(default.margin.right, crate::LengthPercentageAuto::Px(4.0));
     assert_eq!(default.border_width.top, LengthPercentage::Px(1.0));
     assert_eq!(default.border_radius.top_left, LengthPercentage::Px(2.0));
@@ -188,7 +188,7 @@ fn a_file_input_button_layers_author_rules_over_its_user_agent_box() {
     let authored = resolve(std::slice::from_ref(&sheet));
     assert_eq!(authored.border_radius.top_left, LengthPercentage::Px(5.0));
     assert_eq!(authored.color.r, 1.0, "a rule styles the button's own text");
-    assert_eq!(authored.padding.left, LengthPercentage::Px(6.0), "over the defaults");
+    assert_eq!(authored.padding.left, LengthPercentage::Px(7.0), "over the defaults");
     assert_eq!(PseudoElement::FileSelectorButton.css_name(), "::file-selector-button");
     assert!(!PseudoElement::PARTS.contains(&PseudoElement::FileSelectorButton));
 

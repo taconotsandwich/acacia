@@ -11,7 +11,7 @@ section, article, nav, aside, header, footer, main, figure, figcaption,
 blockquote, pre, form, fieldset, legend, hr, address, details, summary,
 optgroup, acacia-tabs, acacia-split-view, dialog,
 acacia-tab, acacia-tab-panel, path, circle, line, rect, option, menu { display: block; }
-[popover] { display: block; position-area: bottom span-right; }
+[popover] { display: block; position: fixed; position-area: bottom span-right; }
 [popover="hint"] { position-area: top; position-try-fallbacks: flip-block; }
 dialog {
     position: absolute;
@@ -32,7 +32,7 @@ dialog:modal {
     max-height: calc(100% - 6px - 2em);
 }
 li { display: list-item; }
-details > summary:first-of-type { display: list-item; list-style: disclosure-closed inside; padding-left: 1.25em; }
+details > summary:first-of-type { display: list-item; list-style: disclosure-closed inside; padding-left: 0.859375em; }
 details:open > summary:first-of-type { list-style-type: disclosure-open; }
 progress, button, input, select, textarea { display: inline-block; }
 input[type="hidden" i] { display: none; }
@@ -47,9 +47,10 @@ h3 { font-size: 1.17em; font-weight: 700; margin: 1em 0; }
 h4 { font-size: 1em; font-weight: 700; margin: 1.33em 0; }
 h5 { font-size: 0.83em; font-weight: 700; margin: 1.67em 0; }
 h6 { font-size: 0.67em; font-weight: 700; margin: 2.33em 0; }
-p, ul, ol, dl, pre, blockquote, figure { margin: 1em 0; }
+p, ul, ol, menu, dl, pre, blockquote, figure { margin: 1em 0; }
 blockquote, figure { margin-left: 40px; margin-right: 40px; }
-ul, ol { padding-left: 40px; }
+ul, ol, menu { padding-left: 40px; }
+select > menu { margin: 0; padding: 0; }
 dd { margin-left: 40px; }
 fieldset {
     margin: 0 2px;
@@ -88,6 +89,16 @@ tr, td, th { vertical-align: inherit; }
 th { font-weight: 700; text-align: center; }
 
 input { touch-action: none; }
+input, select, button, textarea { font: 13.3333px system-ui; }
+input[type="checkbox" i], input[type="radio" i] {
+    box-sizing: border-box;
+    width: 13px;
+    height: 13px;
+    margin: 3px 3px 3px 4px;
+}
+input[type="radio" i] { margin: 3px 3px 0 5px; }
+input[type="range" i] { width: 129px; height: 16px; }
+progress { box-sizing: border-box; width: 10em; height: 1em; vertical-align: -0.2em; }
 input, button, select, textarea, progress, meter, acacia-split-view { appearance: auto; }
 acacia-list-view, acacia-tree-view, table[acacia-items] { position: relative; display: block; overflow-y: auto; }
 table[acacia-items] > thead { display: block; }
@@ -106,7 +117,7 @@ button, input[type="button" i], input[type="submit" i], input[type="reset" i] {
     border-style: solid;
     border-color: #767676;
     border-radius: 2px;
-    padding: 1px 6px;
+    padding: 2px 7px;
     color: #000000;
     cursor: default;
 }
@@ -116,10 +127,11 @@ input, textarea {
     border-style: solid;
     border-color: #767676;
     border-radius: 2px;
-    padding: 1px 2px;
+    padding: 2px 3px;
     color: #000000;
     cursor: text;
 }
+textarea { padding: 2px; }
 select {
     box-sizing: border-box;
     background-color: #efefef;
@@ -151,7 +163,7 @@ input[type="datetime-local" i] {
     cursor: default;
 }
 input[type="file" i] {
-    padding: 2px 0;
+    padding: 0;
     border-width: 0;
     background-color: transparent;
     white-space: pre;
@@ -164,6 +176,14 @@ pub(super) static UA_STYLESHEET: LazyLock<Stylesheet> =
 
 pub(super) static UA_CONTROL_DEFAULTS_STYLESHEET: LazyLock<Stylesheet> = LazyLock::new(|| {
     crate::parser::parse_stylesheet(UA_CONTROL_DEFAULTS_CSS).expect("UA control defaults stylesheet must parse")
+});
+
+const UA_BASE_SELECT_CSS: &str = r#"
+select { min-width: 24px; min-height: 24px; }
+"#;
+
+pub(super) static UA_BASE_SELECT_STYLESHEET: LazyLock<Stylesheet> = LazyLock::new(|| {
+    crate::parser::parse_stylesheet(UA_BASE_SELECT_CSS).expect("UA base-select stylesheet must parse")
 });
 
 const UA_TOOLTIP_CSS: &str = r#"
@@ -224,7 +244,7 @@ pub(super) static UA_PICKER_STYLESHEET: LazyLock<Stylesheet> =
 const UA_FILE_SELECTOR_BUTTON_CSS: &str = r#"
 *::file-selector-button {
     margin-right: 4px;
-    padding: 1px 6px;
+    padding: 2px 7px;
     background-color: #efefef;
     border-width: 1px;
     border-style: solid;
@@ -291,6 +311,10 @@ pub(super) static UA_PICKER_PARTS_STYLESHEET: LazyLock<Stylesheet> = LazyLock::n
     crate::parser::parse_stylesheet(UA_PICKER_PARTS_CSS).expect("UA picker parts stylesheet must parse")
 });
 
-pub(super) fn ua_stylesheets() -> [&'static Stylesheet; 2] {
-    [&*UA_STYLESHEET, &*UA_CONTROL_DEFAULTS_STYLESHEET]
+pub(super) fn ua_stylesheets() -> [&'static Stylesheet; 3] {
+    [
+        &*UA_STYLESHEET,
+        &*UA_CONTROL_DEFAULTS_STYLESHEET,
+        &*UA_BASE_SELECT_STYLESHEET,
+    ]
 }

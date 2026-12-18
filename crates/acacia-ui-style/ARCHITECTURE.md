@@ -95,7 +95,7 @@ Package: `acacia-ui`. Zone: runtime.
 10. `appearance` is `none` initially, as on the web; the UA sheet sets
     `auto` on form controls and `acacia-split-view`. A winning `none`
     drops the replaceable UA control defaults. `base-select` keeps what
-    `auto` keeps plus `::checkmark`; `base` renders styleable parts.
+    `auto` keeps plus `::checkmark`, a 24px `select` minimum; `base` renders parts.
 11. `apply_changed` compares a row's field and writes it in place so
     unchanged or repeated declarations keep existing storage.
 12. Font-relative units follow CSS Values 4 § 6.1.1: font and line height

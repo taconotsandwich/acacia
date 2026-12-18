@@ -9,8 +9,8 @@ mod user_agent;
 pub use blockify::blockify_display;
 pub use structure::{StructuralMatches, structural_matches};
 use user_agent::{
-    UA_CONTROL_DEFAULTS_STYLESHEET, UA_FILE_SELECTOR_BUTTON_STYLESHEET, UA_PICKER_PARTS_STYLESHEET,
-    UA_PICKER_STYLESHEET, UA_STYLESHEET, UA_TOOLTIP_STYLESHEET, ua_stylesheets,
+    UA_BASE_SELECT_STYLESHEET, UA_CONTROL_DEFAULTS_STYLESHEET, UA_FILE_SELECTOR_BUTTON_STYLESHEET,
+    UA_PICKER_PARTS_STYLESHEET, UA_PICKER_STYLESHEET, UA_STYLESHEET, UA_TOOLTIP_STYLESHEET, ua_stylesheets,
 };
 
 use acacia_ui_api::UIPropertyId;
@@ -31,6 +31,17 @@ use crate::units;
 enum CascadeOrigin {
     UserAgent = 0,
     Author = 1,
+}
+
+/// Which appearances a declaration applies under.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum AppearanceGate {
+    /// Whatever the element's `appearance`.
+    Always,
+    /// The defaults of a replaceable control, dropped by `appearance: none`.
+    ReplaceableControl,
+    /// The defaults of a customizable select, kept only by `appearance: base-select`.
+    BaseSelect,
 }
 
 /// The longhand `em` measures against, by the name its registry row states.
@@ -105,7 +116,7 @@ struct MatchedDeclaration<'a> {
     specificity: Specificity,
     source_order: usize,
     origin: CascadeOrigin,
-    replaceable_ua_control: bool,
+    gate: AppearanceGate,
 }
 
 impl MatchedDeclaration<'_> {
@@ -165,7 +176,7 @@ impl StyleResolver {
         Self::collect_matches(
             &UA_STYLESHEET,
             CascadeOrigin::UserAgent,
-            false,
+            AppearanceGate::Always,
             dom,
             node_index,
             None,
@@ -176,7 +187,18 @@ impl StyleResolver {
         Self::collect_matches(
             &UA_CONTROL_DEFAULTS_STYLESHEET,
             CascadeOrigin::UserAgent,
-            true,
+            AppearanceGate::ReplaceableControl,
+            dom,
+            node_index,
+            None,
+            scope,
+            &mut matched,
+            &mut order,
+        );
+        Self::collect_matches(
+            &UA_BASE_SELECT_STYLESHEET,
+            CascadeOrigin::UserAgent,
+            AppearanceGate::BaseSelect,
             dom,
             node_index,
             None,
@@ -195,7 +217,7 @@ impl StyleResolver {
                 specificity: [0; 3],
                 source_order: order,
                 origin: CascadeOrigin::Author,
-                replaceable_ua_control: false,
+                gate: AppearanceGate::Always,
             });
             order += 1;
         }
@@ -208,7 +230,7 @@ impl StyleResolver {
             Self::collect_matches(
                 stylesheet,
                 CascadeOrigin::Author,
-                false,
+                AppearanceGate::Always,
                 dom,
                 node_index,
                 None,
@@ -220,7 +242,7 @@ impl StyleResolver {
                 Self::collect_matches(
                     stylesheet,
                     CascadeOrigin::Author,
-                    false,
+                    AppearanceGate::Always,
                     dom,
                     node_index,
                     Some((PseudoElement::Picker, PseudoState::empty())),
@@ -287,7 +309,7 @@ impl StyleResolver {
             Self::collect_matches(
                 stylesheet,
                 CascadeOrigin::Author,
-                false,
+                AppearanceGate::Always,
                 dom,
                 node_index,
                 Some((slot, part_state)),
@@ -363,7 +385,7 @@ impl StyleResolver {
             Self::collect_matches(
                 stylesheet,
                 origin,
-                false,
+                AppearanceGate::Always,
                 dom,
                 node_index,
                 Some((slot, PseudoState::empty())),
@@ -394,7 +416,7 @@ impl StyleResolver {
             Self::collect_matches(
                 stylesheet,
                 CascadeOrigin::UserAgent,
-                false,
+                AppearanceGate::Always,
                 dom,
                 node_index,
                 None,
@@ -424,7 +446,7 @@ impl StyleResolver {
     fn collect_matches<'a>(
         stylesheet: &'a Stylesheet,
         origin: CascadeOrigin,
-        replaceable_ua_control: bool,
+        gate: AppearanceGate,
         dom: &dyn DomAccess,
         node_index: u32,
         slot: Option<(PseudoElement, PseudoState)>,
@@ -460,7 +482,7 @@ impl StyleResolver {
                         specificity: spec,
                         source_order: *order,
                         origin,
-                        replaceable_ua_control,
+                        gate,
                     });
                     *order += 1;
                 }
@@ -485,7 +507,7 @@ impl StyleResolver {
                 specificity: [usize::MAX; 3],
                 source_order: *order,
                 origin,
-                replaceable_ua_control: false,
+                gate: AppearanceGate::Always,
             });
             *order += 1;
         }
@@ -576,8 +598,14 @@ fn cascade_with_container(
             &mut dependencies,
             &mut diagnostics,
         );
-        if style.appearance == Appearance::None {
-            matched.retain(|declaration| !declaration.replaceable_ua_control);
+        let appearance = style.appearance;
+        let before = matched.len();
+        matched.retain(|declaration| match declaration.gate {
+            AppearanceGate::Always => true,
+            AppearanceGate::ReplaceableControl => appearance != Appearance::None,
+            AppearanceGate::BaseSelect => appearance == Appearance::BaseSelect,
+        });
+        if matched.len() != before {
             let stripped_winners = winning_declarations(&matched, Direction::Ltr, None, None);
             (environment, reads, declares) = custom_environment(&style.custom_properties, &matched, &stripped_winners);
             winners = winning_declarations(&matched, Direction::Ltr, Some(&environment), Some(&mut reads));
