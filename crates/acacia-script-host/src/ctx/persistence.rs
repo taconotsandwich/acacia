@@ -88,7 +88,6 @@ pub struct PersistenceSeamFunctions {
     pub delete_slot_async: fn(&World, u32) -> Result<SaveTask<()>, PersistenceError>,
     pub save_options: fn(&World, u64, &[u8]) -> Result<(), PersistenceError>,
     pub load_options: fn(&World, u64, &mut Vec<u8>) -> Result<bool, PersistenceError>,
-    pub reset_options: fn(&World, u64) -> Result<(), PersistenceError>,
     pub on_options_changed: fn(&World, u64, RawOptionsChangedHandler) -> Result<OptionsChangedHandle, PersistenceError>,
     pub remove_options_changed: fn(&World, u64, OptionsChangedHandle) -> Result<bool, PersistenceError>,
     pub register_options_schema: fn(&World, u64, PersistenceTypeSchema) -> Result<(), PersistenceError>,
@@ -116,7 +115,6 @@ pub struct PersistenceSeam {
     delete_slot_async: fn(&World, u32) -> Result<SaveTask<()>, PersistenceError>,
     save_options: fn(&World, u64, &[u8]) -> Result<(), PersistenceError>,
     load_options: fn(&World, u64, &mut Vec<u8>) -> Result<bool, PersistenceError>,
-    reset_options: fn(&World, u64) -> Result<(), PersistenceError>,
     on_options_changed: fn(&World, u64, RawOptionsChangedHandler) -> Result<OptionsChangedHandle, PersistenceError>,
     remove_options_changed: fn(&World, u64, OptionsChangedHandle) -> Result<bool, PersistenceError>,
     register_options_schema: fn(&World, u64, PersistenceTypeSchema) -> Result<(), PersistenceError>,
@@ -143,7 +141,6 @@ impl PersistenceSeam {
             delete_slot_async: functions.delete_slot_async,
             save_options: functions.save_options,
             load_options: functions.load_options,
-            reset_options: functions.reset_options,
             on_options_changed: functions.on_options_changed,
             remove_options_changed: functions.remove_options_changed,
             register_options_schema: functions.register_options_schema,
@@ -173,7 +170,6 @@ impl PersistenceSeam {
             delete_slot_async: |_, _| Err(PersistenceError::Unavailable),
             save_options: |_, _, _| Err(PersistenceError::Unavailable),
             load_options: |_, _, _| Err(PersistenceError::Unavailable),
-            reset_options: |_, _| Err(PersistenceError::Unavailable),
             on_options_changed: |_, _, _| Err(PersistenceError::Unavailable),
             remove_options_changed: |_, _, _| Err(PersistenceError::Unavailable),
             register_options_schema: |_, _, _| Err(PersistenceError::Unavailable),
@@ -273,11 +269,6 @@ impl PersistenceSeam {
     /// there was one. `Ok(false)` leaves `out` untouched.
     pub fn load_options(&self, world: &World, type_id: u64, out: &mut Vec<u8>) -> Result<bool, PersistenceError> {
         (self.load_options)(world, type_id, out)
-    }
-
-    /// Delete the options document for `type_id`.
-    pub fn reset_options(&self, world: &World, type_id: u64) -> Result<(), PersistenceError> {
-        (self.reset_options)(world, type_id)
     }
 
     /// Register a raw options change listener.

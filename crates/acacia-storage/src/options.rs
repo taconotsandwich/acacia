@@ -1,15 +1,16 @@
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use acacia_binary::binary_io::{checked_u32_len, read_bytes, read_i64, read_u32, read_u64, write_i64, write_u32};
 use acacia_core::persistence::validate_persistence_name;
-use acacia_core::{OptionsChangedHandle, Resource};
+use acacia_core::{OptionsChangedHandle, Resource, SaveTask};
 use acacia_tree::{LoadMode, Table, TreeObject, VERSION_KEY};
 
 use super::{
     PersistenceBackend, PersistenceError, clock::now_unix_seconds, expect_end, expect_magic, from_binary_error, invalid,
 };
+use crate::worker::{Operation, Outcome, Worker};
 
 const OPTIONS_KEY: &str = "options.bin";
 const MAGIC: &[u8; 4] = b"ACOP";
@@ -29,29 +30,42 @@ pub struct OptionsEntry {
     pub data: Vec<u8>,
 }
 
+/// The options as the store knows them, under one lock so the cache and the
+/// writes never disagree on which save came last.
+struct Stored {
+    /// Each type's bytes: the document as read when the store was built, with
+    /// every save since laid over it. A failed read is kept, and every read
+    /// and save returns its error rather than overwrite what the file holds.
+    types: Result<BTreeMap<u64, Arc<[u8]>>, PersistenceError>,
+    /// The types whose last save no write has carried to the backend yet.
+    unwritten: BTreeMap<u64, Arc<[u8]>>,
+    /// The result of the write queued for the saves made since the last
+    /// write started, while that write waits to start.
+    waiting: Option<Outcome<()>>,
+}
+
 struct OptionsState {
-    write_gate: Mutex<()>,
-    cache: Mutex<BTreeMap<u64, Vec<u8>>>,
+    stored: Mutex<Stored>,
     listeners: Mutex<BTreeMap<u64, Vec<(OptionsChangedHandle, RawOptionsHandler)>>>,
     next_handle: AtomicU64,
     pending_managed_changes: Mutex<Vec<u64>>,
 }
 
-impl Default for OptionsState {
-    fn default() -> Self {
-        Self {
-            write_gate: Mutex::new(()),
-            cache: Mutex::new(BTreeMap::new()),
-            listeners: Mutex::new(BTreeMap::new()),
-            next_handle: AtomicU64::new(1),
-            pending_managed_changes: Mutex::new(Vec::new()),
-        }
+impl OptionsState {
+    fn lock_stored(&self) -> MutexGuard<'_, Stored> {
+        self.stored.lock().unwrap_or_else(PoisonError::into_inner)
     }
 }
 
-/// Typed and raw options store backed by a [`PersistenceBackend`].
+/// Typed and raw options, kept in one document in a [`PersistenceBackend`].
+///
+/// The document is read once, when the store is built; reads come from that
+/// cache and never touch the backend. A save updates the cache at once and
+/// writes on the store's worker: the saves made before a write starts all
+/// go in that one write.
 pub struct Options {
     backend: Arc<dyn PersistenceBackend>,
+    worker: Arc<Worker>,
     state: Arc<OptionsState>,
 }
 
@@ -59,6 +73,7 @@ impl Clone for Options {
     fn clone(&self) -> Self {
         Self {
             backend: self.backend.clone(),
+            worker: self.worker.clone(),
             state: self.state.clone(),
         }
     }
@@ -67,42 +82,56 @@ impl Clone for Options {
 impl Resource for Options {}
 
 impl Options {
-    /// Create an options store over `backend`.
-    pub fn new(backend: Arc<dyn PersistenceBackend>) -> Self {
+    /// Read the options document from `backend`; the store's writes run on
+    /// `worker`.
+    pub(crate) fn load(backend: Arc<dyn PersistenceBackend>, worker: Arc<Worker>) -> Self {
+        let types = load_document(backend.as_ref()).map(|document| {
+            document
+                .types
+                .into_iter()
+                .map(|(type_id, entry)| (type_id, Arc::from(entry.data)))
+                .collect()
+        });
         Self {
             backend,
-            state: Arc::new(OptionsState::default()),
+            worker,
+            state: Arc::new(OptionsState {
+                stored: Mutex::new(Stored {
+                    types,
+                    unwritten: BTreeMap::new(),
+                    waiting: None,
+                }),
+                listeners: Mutex::new(BTreeMap::new()),
+                next_handle: AtomicU64::new(1),
+                pending_managed_changes: Mutex::new(Vec::new()),
+            }),
         }
     }
 
-    /// Return the stored options of `T` (read Strict), persisting and returning
-    /// `T::default()` when no entry is stored yet.
+    /// The stored options of `T`, read Strict, or `T::default()` when none
+    /// are stored. Nothing is written.
     pub fn get<T: TreeObject>(&self) -> Result<T, PersistenceError> {
-        if let Some(bytes) = self.load_raw(T::TYPE_ID)? {
-            return Ok(acacia_tree::read(&bytes, LoadMode::Strict)?);
+        match self.stored_bytes(T::TYPE_ID)? {
+            Some(bytes) => Ok(acacia_tree::read(&bytes, LoadMode::Strict)?),
+            None => Ok(T::default()),
         }
-        let mut defaults = T::default();
-        let bytes = acacia_tree::write(&mut defaults)?;
-        self.write_entry(T::TYPE_ID, bytes, false)?;
-        Ok(defaults)
     }
 
-    /// Persist `options` for `T`, updating the cache and notifying listeners.
-    pub fn save<T: TreeObject>(&self, options: &mut T) -> Result<(), PersistenceError> {
+    /// Save `options` as the options of `T`, notify listeners, and return the
+    /// task of the write that carries them.
+    pub fn save<T: TreeObject>(&self, options: &mut T) -> Result<SaveTask<()>, PersistenceError> {
         let bytes = acacia_tree::write(options)?;
         self.save_raw(T::TYPE_ID, bytes)
     }
 
-    /// Reset `T` to `T::default()`, persist it, notify listeners, and return it.
-    pub fn reset<T: TreeObject>(&self) -> Result<T, PersistenceError> {
-        let mut defaults = T::default();
-        self.save(&mut defaults)?;
-        Ok(defaults)
+    /// Save `T::default()` as the options of `T`.
+    pub fn reset<T: TreeObject>(&self) -> Result<SaveTask<()>, PersistenceError> {
+        self.save(&mut T::default())
     }
 
-    /// Reset one stored field of `T` back to its `T::default()` value, persist
-    /// the updated options, notify listeners, and return the updated value.
-    pub fn reset_field<T: TreeObject>(&self, field_name: &str) -> Result<T, PersistenceError> {
+    /// Set one stored field of `T` back to its `T::default()` value and save
+    /// the updated options; [`Self::get`] returns them at once.
+    pub fn reset_field<T: TreeObject>(&self, field_name: &str) -> Result<SaveTask<()>, PersistenceError> {
         validate_persistence_name(field_name, "An options field name")?;
         let mut defaults = acacia_tree::write_table(&mut T::default())?;
         let value = defaults
@@ -115,8 +144,7 @@ impl Options {
         }
         let mut current = self.get::<T>()?;
         acacia_tree::read_table_into(&one, &mut current, LoadMode::Strict)?;
-        self.save(&mut current)?;
-        Ok(current)
+        self.save(&mut current)
     }
 
     /// Subscribe to synchronous change notifications whenever `T` is saved or reset.
@@ -140,63 +168,22 @@ impl Options {
         Ok(self.remove_on_changed_raw(T::TYPE_ID, handle))
     }
 
-    /// Read raw encoded options bytes for `type_id`, consulting the cache first.
+    /// The stored bytes of `type_id`, from the cache.
     pub fn load_raw(&self, type_id: u64) -> Result<Option<Vec<u8>>, PersistenceError> {
-        if let Ok(cache) = self.state.cache.lock()
-            && let Some(bytes) = cache.get(&type_id)
-        {
-            return Ok(Some(bytes.clone()));
-        }
-        let _turn = self
-            .state
-            .write_gate
-            .lock()
-            .map_err(|_| PersistenceError::InvalidData("options write lock poisoned".to_string()))?;
-        let document = self.load_options_document()?;
-        let data = document.types.get(&type_id).map(|entry| entry.data.clone());
-        if let Some(bytes) = &data
-            && let Ok(mut cache) = self.state.cache.lock()
-        {
-            cache.insert(type_id, bytes.clone());
-        }
-        Ok(data)
+        Ok(self.stored_bytes(type_id)?.map(|bytes| bytes.to_vec()))
     }
 
-    /// Write raw encoded options bytes for `type_id`, updating the cache,
-    /// queuing a change notification for managed C# callers, and invoking Rust
-    /// listeners synchronously after releasing all locks.
-    pub fn save_raw(&self, type_id: u64, data: Vec<u8>) -> Result<(), PersistenceError> {
-        self.write_entry(type_id, data.clone(), true)?;
-        self.notify_listeners(type_id, &data);
-        Ok(())
+    /// Save raw encoded options bytes for `type_id`: update the cache, queue a
+    /// change notification for managed C# callers, invoke Rust listeners
+    /// after releasing all locks, and return the task of the write.
+    pub fn save_raw(&self, type_id: u64, data: Vec<u8>) -> Result<SaveTask<()>, PersistenceError> {
+        self.store(type_id, data, true)
     }
 
-    /// Write raw encoded options bytes originating from managed C#: updates the
-    /// cache and notifies Rust listeners without re-queuing a managed change.
-    pub fn save_raw_from_managed(&self, type_id: u64, data: Vec<u8>) -> Result<(), PersistenceError> {
-        self.write_entry(type_id, data.clone(), false)?;
-        self.notify_listeners(type_id, &data);
-        Ok(())
-    }
-
-    /// Delete the stored options entry for `type_id` and evict it from the cache.
-    pub fn reset_raw(&self, type_id: u64) -> Result<(), PersistenceError> {
-        let _turn = self
-            .state
-            .write_gate
-            .lock()
-            .map_err(|_| PersistenceError::InvalidData("options write lock poisoned".to_string()))?;
-        let mut document = self.load_options_document()?;
-        document.types.remove(&type_id);
-        if document.types.is_empty() {
-            self.backend.delete(OPTIONS_KEY)?;
-        } else {
-            self.write_options_document(&document)?;
-        }
-        if let Ok(mut cache) = self.state.cache.lock() {
-            cache.remove(&type_id);
-        }
-        Ok(())
+    /// Save raw encoded options bytes originating from managed C#: as
+    /// [`Self::save_raw`], without queuing a managed change.
+    pub fn save_raw_from_managed(&self, type_id: u64, data: Vec<u8>) -> Result<SaveTask<()>, PersistenceError> {
+        self.store(type_id, data, false)
     }
 
     /// Register a raw byte listener for `type_id`.
@@ -241,31 +228,52 @@ impl Options {
         }
     }
 
-    fn write_entry(&self, type_id: u64, data: Vec<u8>, queue_managed_change: bool) -> Result<(), PersistenceError> {
-        let _turn = self
-            .state
-            .write_gate
-            .lock()
-            .map_err(|_| PersistenceError::InvalidData("options write lock poisoned".to_string()))?;
-        let mut document = self.load_options_document()?;
-        document.types.insert(
-            type_id,
-            OptionsEntry {
-                timestamp_unix_seconds: now_unix_seconds(),
-                data: data.clone(),
-            },
-        );
-        self.write_options_document(&document)?;
-        if let Ok(mut cache) = self.state.cache.lock() {
-            cache.insert(type_id, data);
-        }
+    fn stored_bytes(&self, type_id: u64) -> Result<Option<Arc<[u8]>>, PersistenceError> {
+        let stored = self.state.lock_stored();
+        let types = stored.types.as_ref().map_err(Clone::clone)?;
+        Ok(types.get(&type_id).cloned())
+    }
+
+    fn store(&self, type_id: u64, data: Vec<u8>, queue_managed_change: bool) -> Result<SaveTask<()>, PersistenceError> {
+        let bytes: Arc<[u8]> = Arc::from(data);
+        let (task, queued) = {
+            let mut stored = self.state.lock_stored();
+            let Stored {
+                types,
+                unwritten,
+                waiting,
+            } = &mut *stored;
+            types
+                .as_mut()
+                .map_err(|error| error.clone())?
+                .insert(type_id, bytes.clone());
+            unwritten.insert(type_id, bytes.clone());
+            match waiting {
+                Some(outcome) => (outcome.shared_task(), None),
+                None => {
+                    let outcome = Outcome::new();
+                    *waiting = Some(outcome.clone());
+                    (outcome.shared_task(), Some(outcome))
+                }
+            }
+        };
         if queue_managed_change
             && let Ok(mut pending) = self.state.pending_managed_changes.lock()
             && !pending.contains(&type_id)
         {
             pending.push(type_id);
         }
-        Ok(())
+        if let Some(outcome) = queued {
+            let backend = self.backend.clone();
+            let state = self.state.clone();
+            self.worker.queue(
+                Operation::Write,
+                move || write_unwritten(backend.as_ref(), &state),
+                move |result| outcome.complete(result),
+            );
+        }
+        self.notify_listeners(type_id, &bytes);
+        Ok(task)
     }
 
     fn notify_listeners(&self, type_id: u64, bytes: &[u8]) {
@@ -284,23 +292,48 @@ impl Options {
             handler(bytes);
         }
     }
+}
 
-    fn load_options_document(&self) -> Result<OptionsDocument, PersistenceError> {
-        let Some(bytes) = self.backend.read(OPTIONS_KEY)? else {
-            return Ok(OptionsDocument::default());
-        };
-        decode_document(&bytes)
+/// The write behind every options save. It lays the unwritten saves over the
+/// document as the backend holds it now, so a type another process saved
+/// since this store was built keeps what that process wrote. A failed write
+/// leaves its saves unwritten, for the next write to carry.
+fn write_unwritten(backend: &dyn PersistenceBackend, state: &OptionsState) -> Result<(), PersistenceError> {
+    let writing = {
+        let mut stored = state.lock_stored();
+        stored.waiting = None;
+        stored.unwritten.clone()
+    };
+    let mut document = load_document(backend)?;
+    let timestamp_unix_seconds = now_unix_seconds();
+    for (type_id, data) in &writing {
+        document.types.insert(
+            *type_id,
+            OptionsEntry {
+                timestamp_unix_seconds,
+                data: data.to_vec(),
+            },
+        );
     }
+    backend.write(OPTIONS_KEY, &encode_document(&document)?)?;
+    let mut stored = state.lock_stored();
+    for (type_id, data) in writing {
+        if stored
+            .unwritten
+            .get(&type_id)
+            .is_some_and(|latest| Arc::ptr_eq(latest, &data))
+        {
+            stored.unwritten.remove(&type_id);
+        }
+    }
+    Ok(())
+}
 
-    fn write_options_document(&self, document: &OptionsDocument) -> Result<(), PersistenceError> {
-        let encoded = encode_document(document)?;
-        self.backend.write(OPTIONS_KEY, &encoded)
-    }
-
-    #[cfg(test)]
-    fn backend(&self) -> &dyn PersistenceBackend {
-        self.backend.as_ref()
-    }
+fn load_document(backend: &dyn PersistenceBackend) -> Result<OptionsDocument, PersistenceError> {
+    let Some(bytes) = backend.read(OPTIONS_KEY)? else {
+        return Ok(OptionsDocument::default());
+    };
+    decode_document(&bytes)
 }
 
 fn encode_document(document: &OptionsDocument) -> Result<Vec<u8>, PersistenceError> {

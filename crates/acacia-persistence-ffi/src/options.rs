@@ -62,8 +62,10 @@ pub unsafe extern "C" fn acacia_options_save(type_id: u64, data: *const u8, data
                 Ok(options) => options,
                 Err(status) => return status,
             };
+            // The write runs on the store's worker; the runtime logs it if it
+            // fails.
             match options.save_raw_from_managed(type_id, data.to_vec()) {
-                Ok(()) => StatusCode::Ok,
+                Ok(_write) => StatusCode::Ok,
                 Err(error) => map_error(error),
             }
         })

@@ -160,10 +160,6 @@ fn mock_seam() -> PersistenceSeam {
                 Ok(false)
             }
         },
-        reset_options: |_, type_id| {
-            mock_store().lock().unwrap().options.remove(&type_id);
-            Ok(())
-        },
         on_options_changed: |_, _, _: RawOptionsChangedHandler| Ok(OptionsChangedHandle::new(1)),
         remove_options_changed: |_, _, _| Ok(false),
         register_options_schema: |_, _, schema| {

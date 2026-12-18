@@ -112,6 +112,7 @@ pub struct SaveSystem {
     registry: PersistenceRegistry,
     auto_save: Arc<Mutex<AutoSaveState>>,
     worker: Arc<Worker>,
+    options: Options,
 }
 
 impl Clone for SaveSystem {
@@ -122,6 +123,7 @@ impl Clone for SaveSystem {
             registry: self.registry.clone(),
             auto_save: self.auto_save.clone(),
             worker: self.worker.clone(),
+            options: self.options.clone(),
         }
     }
 }
@@ -129,13 +131,17 @@ impl Clone for SaveSystem {
 impl Resource for SaveSystem {}
 
 impl SaveSystem {
+    /// Build a store over `backend`. Its options document is read here, once.
     pub fn new(backend: impl PersistenceBackend + 'static, max_save_slots: u32) -> Self {
+        let backend: Arc<dyn PersistenceBackend> = Arc::new(backend);
+        let worker = Arc::new(Worker::new());
         Self {
-            backend: Arc::new(backend),
+            options: Options::load(backend.clone(), worker.clone()),
+            backend,
             max_save_slots,
             registry: PersistenceRegistry::new(),
             auto_save: Arc::new(Mutex::new(AutoSaveState::default())),
-            worker: Arc::new(Worker::new()),
+            worker,
         }
     }
 
@@ -167,9 +173,10 @@ impl SaveSystem {
         self.max_save_slots
     }
 
-    /// Build a sibling [`Options`] store sharing this save system's backend.
+    /// The store's [`Options`]. Every call returns a clone sharing one cache,
+    /// whose writes run on this store's worker.
     pub fn options(&self) -> Options {
-        Options::new(self.backend.clone())
+        self.options.clone()
     }
 
     /// Return a clone of this save system's shared [`PersistenceRegistry`].
@@ -333,15 +340,16 @@ impl SaveSystem {
     }
 
     /// Wait until every async operation started before this call has
-    /// finished, or until `timeout` passes. Operations run one at a time in
-    /// the order they started, so this waits for the last one.
+    /// finished, options writes among them, or until `timeout` passes.
+    /// Operations run one at a time in the order they started, so this waits
+    /// for the last one.
     pub fn flush(&self, timeout: Duration) -> Result<(), PersistenceError> {
         self.worker.flush(timeout)
     }
 
     /// Take the errors of the async writes and deletes that failed since the
-    /// last call, oldest first, whether or not anyone took their tasks. The
-    /// store keeps the latest 64.
+    /// last call, options writes among them, oldest first, whether or not
+    /// anyone took their tasks. The store keeps the latest 64.
     pub fn take_failed_writes(&self) -> Vec<PersistenceError> {
         self.worker.take_failed_writes()
     }

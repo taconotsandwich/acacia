@@ -24,7 +24,17 @@ pub struct Store {
 
 impl Store {
     pub fn new(max_slots: u32) -> Self {
+        Self::holding(max_slots, &[])
+    }
+
+    /// A store over a directory that holds `files`, each a store key and its
+    /// bytes, before the store is built: it reads its options document once,
+    /// when it is built.
+    pub fn holding(max_slots: u32, files: &[(&str, &[u8])]) -> Self {
         let dir = tempfile::tempdir().expect("temporary store directory");
+        for (key, bytes) in files {
+            place(dir.path(), key, bytes);
+        }
         let mut world = World::new();
         let save_system = SaveSystem::filesystem(dir.path(), max_slots);
         let options = save_system.options();
@@ -58,12 +68,25 @@ impl Store {
         }
     }
 
+    /// The options the store's directory holds once every write started so
+    /// far has finished, read by a store built over it afresh.
+    pub fn options_on_disk(&self) -> Options {
+        self.save_system()
+            .flush(Duration::from_secs(10))
+            .expect("the store finishes its operations");
+        SaveSystem::filesystem(self.dir.path(), 1).options()
+    }
+
     /// Put `bytes` at the store key `key`, as another writer of the same store would.
     pub fn place(&self, key: &str, bytes: &[u8]) {
-        let path = self.dir.path().join(key);
-        std::fs::create_dir_all(path.parent().expect("a parent")).expect("key directory");
-        std::fs::write(path, bytes).expect("placed file");
+        place(self.dir.path(), key, bytes);
     }
+}
+
+fn place(dir: &Path, key: &str, bytes: &[u8]) {
+    let path = dir.join(key);
+    std::fs::create_dir_all(path.parent().expect("a parent")).expect("key directory");
+    std::fs::write(path, bytes).expect("placed file");
 }
 
 /// The bytes of a C#-written fixture under `testdata/serialization/`.

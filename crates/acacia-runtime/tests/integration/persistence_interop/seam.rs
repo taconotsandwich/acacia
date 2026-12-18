@@ -60,10 +60,12 @@ fn options_are_kept_per_type_id() {
     let mut read = Vec::new();
     assert_eq!(seam.load_options(&store.world, 1, &mut read), Ok(true));
     assert_eq!(read, b"one");
-    seam.reset_options(&store.world, 1).expect("resets");
-    assert_eq!(seam.load_options(&store.world, 1, &mut read), Ok(false));
+    assert_eq!(seam.load_options(&store.world, 3, &mut read), Ok(false));
     assert_eq!(read, b"one", "a missing document leaves the buffer alone");
-    assert_eq!(store.options().load_raw(2).expect("reads"), Some(b"two".to_vec()));
+
+    let on_disk = store.options_on_disk();
+    assert_eq!(on_disk.load_raw(1).expect("reads"), Some(b"one".to_vec()));
+    assert_eq!(on_disk.load_raw(2).expect("reads"), Some(b"two".to_vec()));
 }
 
 #[test]

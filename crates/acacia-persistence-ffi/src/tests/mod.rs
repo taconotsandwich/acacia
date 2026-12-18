@@ -249,6 +249,20 @@ fn options_ffi_round_trips_type_data() {
 }
 
 #[test]
+fn options_save_returns_once_the_write_is_queued_and_the_store_writes_it() {
+    let dir = tempfile::tempdir().unwrap();
+    let encoded = tree("master_volume", Value::Float(0.75));
+    with_save_system(SaveSystem::filesystem(dir.path(), 3), || {
+        // SAFETY: `encoded` is a live buffer of `encoded.len()` bytes.
+        let status = unsafe { acacia_options_save(44, encoded.as_ptr(), encoded.len() as u32) };
+        assert_eq!(status, StatusCode::Ok);
+        flush_store();
+    });
+    let reopened = SaveSystem::filesystem(dir.path(), 3).options();
+    assert_eq!(reopened.load_raw(44).unwrap(), Some(encoded));
+}
+
+#[test]
 fn options_poll_changes_reports_and_drains_rust_writes() {
     let dir = tempfile::tempdir().unwrap();
     let mut world = World::new();

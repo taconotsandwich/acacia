@@ -26,8 +26,8 @@ Package: `acacia-persistence`. Zone: runtime.
 |---|---|
 | crate root (`src/lib.rs`) | `PersistenceBackend`, `SaveSystem` (typed, raw, async, and auto-save slot ops), re-exported `acacia-core` persistence types, key validation, shared magic and end checks |
 | `saves` | `SAVE_SCHEMA`, the save document codec, slot listing; `SaveDocument` and `SaveSlotInfo` come from `acacia-core` |
-| `worker` | `Worker`: one store's `acacia-persistence` thread, started by the first async operation, that runs the store's async operations and completes their `SaveTask<T>` handles; where no thread can start, as on wasm32, each runs on the caller |
-| `options` | `Options`, `OptionsDocument`, `OptionsEntry`: typed and raw options over `options.bin`, cache, synchronous listeners, and managed change queue |
+| `worker` | `Worker`: one store's `acacia-persistence` thread, started by the first async operation, that runs the store's async operations and completes their `SaveTask<T>` handles; where no thread can start, as on wasm32, each runs on the caller. `Outcome` hands a result to one task, or a copy to each of many |
+| `options` | `Options`, `OptionsDocument`, `OptionsEntry`: typed and raw options over `options.bin`, read once into a cache and written behind it on the store's worker, synchronous listeners, and managed change queue |
 | `registry` | `PersistenceRegistry`: registered options and save `PersistenceTypeSchema` catalog |
 | `backend_fs` | `FilesystemBackend`: one file per key under a root; `for_app` picks the platform data directory |
 | `backend_local_storage` | `LocalStorageBackend` (wasm32): base64 values under an `acacia:<app>:` key namespace |
@@ -37,13 +37,16 @@ Package: `acacia-persistence`. Zone: runtime.
 
 ## Key types
 
-- `SaveSystem`: an `Arc` over one backend plus the slot limit and the
-  store's `Worker`; cheap to clone and a `Resource`. Every slot call
-  checks the index against `max_save_slots` before touching the backend.
-  `flush` waits for the async operations started before it.
-- `Options`: a sibling `Clone + Resource` over the same backend with a
-  write gate, byte cache, synchronous change listeners, and managed
-  change-notification queue.
+- `SaveSystem`: an `Arc` over one backend plus the slot limit, the
+  store's `Worker` and its `Options`; cheap to clone and a `Resource`.
+  Every slot call checks the index against `max_save_slots` before
+  touching the backend. `flush` waits for the async operations started
+  before it.
+- `Options`: the store's options, a `Clone + Resource` that
+  `SaveSystem::options` hands out; every clone shares one cache, the
+  unwritten saves, synchronous change listeners, and the managed
+  change-notification queue. `save`, `reset` and `reset_field` return the
+  `SaveTask<()>` of the write that carries them.
 - `PersistenceRegistry`: a `Clone + Resource` holding sorted
   `PersistenceTypeSchema` records for options and save types.
 - `PersistenceBackend`: `read`, `write`, `delete` and `list_keys` over
@@ -65,9 +68,16 @@ Package: `acacia-persistence`. Zone: runtime.
 3. `FilesystemBackend::write` goes through
    `acacia_paths::durable_fs::atomic_write`, so a crash leaves either the
    prior save or the complete replacement.
-4. Options live in one document: saving or resetting one type rewrites
-   it under the per-store write gate, and removing the last type deletes
-   it. Listeners are cloned and invoked after all locks are released so
+4. Options live in one document, read once when the store is built;
+   reads come from that cache and never touch the backend or write, and a
+   type never saved reads as its default. A failed read is kept: every
+   read and save returns it, so nothing overwrites the file. A save
+   updates the cache at once and joins the write waiting to start, or
+   queues one; that write lays every unwritten save over the document as
+   the backend holds it then, so types another process saved stay as it
+   left them. A failed write fails every save it carries, keeps them
+   unwritten for the next write, and counts once in `take_failed_writes`.
+   Listeners are cloned and invoked after all locks are released so
    re-entrant calls cannot deadlock.
 5. `ProtectedBackend` frames each value with a magic tag, flags, a 12-byte
    nonce and the payload, AES-256-GCM encrypted and HMAC-SHA256 tagged as
@@ -114,5 +124,4 @@ Package: `acacia-persistence`. Zone: runtime.
 ## Entry points
 
 - `SaveSystem::new`, `filesystem`, `desktop`, `desktop_with_protection`,
-  `options`, and, on wasm32, `browser`; `Options::new`;
-  `PersistenceRegistry::new`.
+  `options`, and, on wasm32, `browser`; `PersistenceRegistry::new`.

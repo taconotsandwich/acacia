@@ -204,14 +204,13 @@ fn script_options_hold_the_tree_the_managed_options_write() {
     in_script(&store.world, script_persistence_seam(), |ctx| {
         ctx.options().save(&mut golden_options()).expect("saves");
     });
-    let stored = store.options().load_raw(GoldenOptions::TYPE_ID).expect("reads");
+    let stored = store.options_on_disk().load_raw(GoldenOptions::TYPE_ID).expect("reads");
     assert_eq!(stored, Some(fixture("persistence/options.aval")));
 }
 
 #[test]
 fn a_script_reads_the_csharp_written_options_file() {
-    let store = Store::new(4);
-    store.place("options.bin", &fixture("storage/options.acop"));
+    let store = Store::holding(4, &[("options.bin", &fixture("storage/options.acop"))]);
     in_script(&store.world, script_persistence_seam(), |ctx| {
         assert_eq!(ctx.options().get::<GoldenOptions>(), Ok(golden_options()));
     });
@@ -224,7 +223,7 @@ fn missing_options_are_stored_as_the_defaults_on_first_read() {
         assert_eq!(ctx.options().get::<GoldenOptions>(), Ok(GoldenOptions::default()));
     });
     let defaults = acacia_tree::write(&mut GoldenOptions::default()).expect("writes");
-    let stored = store.options().load_raw(GoldenOptions::TYPE_ID).expect("reads");
+    let stored = store.options_on_disk().load_raw(GoldenOptions::TYPE_ID).expect("reads");
     assert_eq!(stored, Some(defaults));
 }
 
@@ -238,7 +237,7 @@ fn reset_stores_the_defaults() {
         assert_eq!(options.get::<GoldenOptions>(), Ok(GoldenOptions::default()));
     });
     let defaults = acacia_tree::write(&mut GoldenOptions::default()).expect("writes");
-    let stored = store.options().load_raw(GoldenOptions::TYPE_ID).expect("reads");
+    let stored = store.options_on_disk().load_raw(GoldenOptions::TYPE_ID).expect("reads");
     assert_eq!(stored, Some(defaults));
 }
 
@@ -269,7 +268,7 @@ fn reset_field_takes_the_stored_key_of_a_field_the_type_stores() {
             );
         }
     });
-    let stored = store.options().load_raw(GoldenOptions::TYPE_ID).expect("reads");
+    let stored = store.options_on_disk().load_raw(GoldenOptions::TYPE_ID).expect("reads");
     assert_eq!(stored, None);
 }
 
