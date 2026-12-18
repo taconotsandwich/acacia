@@ -7,7 +7,7 @@ use acacia_core::{AssetId, MaterialPipelineKind};
 use acacia_ecs::World;
 use acacia_gpu::{BufferStore, GpuBindGroupId, GpuBufferId, GpuRenderPipelineId};
 use acacia_mesh::MeshVertexAttributes;
-use acacia_render::material::MaterialPassPhase;
+use acacia_render::material::MaterialPassTag;
 use acacia_render3d::{GpuMesh, InstanceRange, MaterialId, MeshPool};
 use acacia_rhi::Handle;
 use glam::{Mat4, Vec3};
@@ -668,7 +668,7 @@ fn push_buckets_and_batch_keys_filter_invalid_and_order_distinct_meshes() {
         material_bind_group: dummy_bg(2),
         slot: 4,
         pipelines: Arc::from([]),
-        phase: MaterialPassPhase::Opaque,
+        tag: MaterialPassTag::OPAQUE,
         sort_key: SortKey::default(),
         crossfade: false,
     }];

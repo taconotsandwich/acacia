@@ -13,7 +13,7 @@ use acacia_shader::ShaderVariantCache;
 
 use crate::draw::{DefaultMaterialBindGroups, MaterialBindGroupStore};
 use crate::retarget::PipelineTarget;
-use acacia_render::material::MaterialPassPhase;
+use acacia_render::material::MaterialPassTag;
 
 use crate::LitPipelineRes;
 
@@ -274,10 +274,10 @@ impl AuthoredMaterialGpuStore {
                     return Err(error.to_string());
                 }
             };
-            match pass.phase {
-                MaterialPassPhase::Opaque => opaque.push(pipeline),
-                MaterialPassPhase::Transparent => transparent.push(pipeline),
-                MaterialPassPhase::Shadow | MaterialPassPhase::DepthOnly | MaterialPassPhase::UI => unreachable!(),
+            if pass.tag == MaterialPassTag::OPAQUE {
+                opaque.push(pipeline);
+            } else {
+                transparent.push(pipeline);
             }
         }
         if opaque.is_empty() && transparent.is_empty() {

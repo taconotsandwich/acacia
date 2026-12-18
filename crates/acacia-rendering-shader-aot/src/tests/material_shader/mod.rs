@@ -1,7 +1,7 @@
 use super::*;
 use crate::{MaterialShaderCompileError, compile_material_shader_descriptor};
 use acacia_render::material::{
-    MaterialBlendMode, MaterialCullMode, MaterialPassPhase, MaterialPropertyDescriptor, MaterialPropertyKind,
+    MaterialBlendMode, MaterialCullMode, MaterialPassTag, MaterialPropertyDescriptor, MaterialPropertyKind,
     MaterialShaderDescriptor,
 };
 use acacia_value::Value;
@@ -139,6 +139,7 @@ fn compiler_bakes_uniform_offsets_bindings_and_ordered_passes() {
     );
     assert_eq!(compiled.passes[0].cull, MaterialCullMode::Front);
     assert!(compiled.passes.iter().all(|pass| pass.depth_write));
+    assert!(compiled.passes.iter().all(|pass| pass.tag == MaterialPassTag::OPAQUE));
     assert_ne!(compiled.abi_digest, [0; 32]);
     assert_ne!(compiled.interface_digest, [0; 32]);
     assert_ne!(compiled.descriptor_digest, [0; 32]);
@@ -190,11 +191,102 @@ fn compiler_rejects_invalid_property_binding_and_pass_contracts() {
     );
 
     let mut invalid_pass = descriptor();
-    invalid_pass.passes[0].phase = MaterialPassPhase::Transparent;
+    invalid_pass.passes[0].tag = MaterialPassTag::TRANSPARENT;
     invalid_pass.passes[0].blend = MaterialBlendMode::Opaque;
     let error = compile(&invalid_pass, shader_source()).unwrap_err();
     assert!(
         matches!(&error, MaterialShaderCompileError::TransparentPassNeedsBlend { .. }),
+        "{error:?}"
+    );
+}
+
+#[test]
+fn a_custom_tag_compiles_and_the_baked_pass_carries_its_name() {
+    let mut custom = descriptor();
+    custom.passes[0].tag = MaterialPassTag::new("outline");
+    custom.passes[0].blend = MaterialBlendMode::Alpha;
+    let compiled = compile(&custom, shader_source()).unwrap();
+
+    assert_eq!(compiled.passes[0].tag, MaterialPassTag::new("outline"));
+    assert_eq!(compiled.passes[0].tag.as_str(), "outline");
+    assert_eq!(compiled.passes[0].blend, MaterialBlendMode::Alpha);
+    assert!(compiled.passes[0].depth_write);
+    assert_eq!(compiled.passes[1].tag, MaterialPassTag::OPAQUE);
+
+    let mut vertex_only = custom.clone();
+    vertex_only.passes[0].fragment_entry = None;
+    let compiled = compile(&vertex_only, shader_source()).unwrap();
+    assert_eq!(compiled.passes[0].fragment_entry, None);
+}
+
+#[test]
+fn compiler_holds_the_built_in_tags_to_their_pass_contracts() {
+    for tag in [MaterialPassTag::OPAQUE, MaterialPassTag::TRANSPARENT] {
+        let mut vertex_only = descriptor();
+        vertex_only.passes[0].tag = tag.clone();
+        vertex_only.passes[0].blend = MaterialBlendMode::Alpha;
+        vertex_only.passes[0].fragment_entry = None;
+        let error = compile(&vertex_only, shader_source()).unwrap_err();
+        assert!(
+            matches!(&error, MaterialShaderCompileError::PassRequiresFragmentEntry { tag: found, name }
+                if *found == tag && name == "outline"),
+            "{error:?}"
+        );
+    }
+    for tag in [MaterialPassTag::SHADOW, MaterialPassTag::DEPTH_ONLY] {
+        let mut vertex_only = descriptor();
+        vertex_only.passes[0].tag = tag.clone();
+        vertex_only.passes[0].fragment_entry = None;
+        let compiled = compile(&vertex_only, shader_source()).unwrap();
+        assert_eq!(compiled.passes[0].tag, tag);
+        assert!(compiled.passes[0].depth_write);
+    }
+    for tag in [
+        MaterialPassTag::OPAQUE,
+        MaterialPassTag::SHADOW,
+        MaterialPassTag::DEPTH_ONLY,
+    ] {
+        let mut blended = descriptor();
+        blended.passes[0].tag = tag.clone();
+        blended.passes[0].blend = MaterialBlendMode::Additive;
+        let error = compile(&blended, shader_source()).unwrap_err();
+        assert!(
+            matches!(&error, MaterialShaderCompileError::PassCannotBlend { tag: found, .. } if *found == tag),
+            "{error:?}"
+        );
+        assert_eq!(
+            error.to_string(),
+            format!("{tag} material pass 'outline' cannot enable color blending")
+        );
+    }
+    let mut transparent = descriptor();
+    transparent.passes[0].tag = MaterialPassTag::TRANSPARENT;
+    transparent.passes[0].blend = MaterialBlendMode::Alpha;
+    let compiled = compile(&transparent, shader_source()).unwrap();
+    assert!(!compiled.passes[0].depth_write);
+}
+
+#[test]
+fn compiler_rejects_a_pass_tag_that_is_not_an_identifier() {
+    let mut dashed = descriptor();
+    dashed.passes[0].tag = MaterialPassTag::new("out-line");
+    let error = compile(&dashed, shader_source()).unwrap_err();
+    assert!(
+        matches!(&error, MaterialShaderCompileError::InvalidIdentifier { kind: "material pass tag", name }
+            if name == "out-line"),
+        "{error:?}"
+    );
+
+    let mut empty = descriptor();
+    empty.passes[0].tag = MaterialPassTag::new("");
+    let error = compile(&empty, shader_source()).unwrap_err();
+    assert!(
+        matches!(
+            &error,
+            MaterialShaderCompileError::EmptyName {
+                kind: "material pass tag"
+            }
+        ),
         "{error:?}"
     );
 }
@@ -303,7 +395,7 @@ fn fs_ui(input: AcaciaUIVertexOutput) -> @location(0) vec4<f32> {{
     let compiled = compile(&descriptor, source.clone()).unwrap();
     assert_eq!(compiled.uniform_size, 32);
     assert_eq!(compiled.uniform_visibility, acacia_rhi::ShaderStages::FRAGMENT);
-    assert_eq!(compiled.passes[0].phase, MaterialPassPhase::UI);
+    assert_eq!(compiled.passes[0].tag, MaterialPassTag::UI);
     assert!(!compiled.passes[0].depth_write);
     assert_eq!(compiled.properties[2].texture.unwrap().binding, 1);
     assert_eq!(compiled.properties[2].texture.unwrap().sampler_binding, 2);
@@ -363,7 +455,7 @@ fn every_public_shader_include_passes_the_reserved_binding_check() {
 
     for file in files {
         let relative = file.strip_prefix(&root).unwrap().to_str().unwrap().replace('\\', "/");
-        let phase = match relative.split('/').next().unwrap() {
+        let tag = match relative.split('/').next().unwrap() {
             "render" => "opaque",
             "ui" => "ui",
             other => panic!("public shader directory '{other}' has no material domain; classify it in this test"),
@@ -383,7 +475,7 @@ fn every_public_shader_include_passes_the_reserved_binding_check() {
             "samplers": [],
             "passes": [{
                 "name": "probe",
-                "phase": phase,
+                "phase": tag,
                 "vertex_entry": "vs_probe",
                 "fragment_entry": "fs_probe"
             }]

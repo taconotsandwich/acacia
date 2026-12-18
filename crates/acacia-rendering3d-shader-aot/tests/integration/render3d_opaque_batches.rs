@@ -16,7 +16,7 @@ use acacia_material::{
 use acacia_mesh::{Mesh, SURFACE_VERTEX_STRIDE};
 use acacia_render::camera::CameraClearMode;
 use acacia_render::feature::AcaciaRenderFeature;
-use acacia_render::material::{MaterialBlendMode, MaterialCullMode, MaterialPass, MaterialPassPhase, MaterialShader};
+use acacia_render::material::{MaterialBlendMode, MaterialCullMode, MaterialPass, MaterialPassTag, MaterialShader};
 use acacia_render::{AcaciaRenderer, FrameTarget, FrameTargetDescriptor, ScreenSize};
 use acacia_render3d::{
     Camera3D, DrawIndexedIndirectArgs, InstanceData, InstanceRange, InstanceTable, LodCrossfade, LodIndex, MaterialId,
@@ -102,7 +102,7 @@ fn authored_material_asset() -> AuthoredMaterialAsset {
     let shader_id = AssetId::new();
     let pass = MaterialPass {
         name: "opaque".to_string(),
-        phase: MaterialPassPhase::Opaque,
+        tag: MaterialPassTag::OPAQUE,
         vertex_entry: "vs_main".to_string(),
         fragment_entry: Some("fs_main".to_string()),
         cull: MaterialCullMode::Back,

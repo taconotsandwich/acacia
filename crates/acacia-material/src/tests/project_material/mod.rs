@@ -7,7 +7,8 @@ use acacia_value::Value;
 
 use super::*;
 use acacia_render::material::{
-    MaterialInstanceTexture, MaterialProperty, MaterialPropertyKind, MaterialTextureBinding, material_property_key,
+    MaterialBlendMode, MaterialCullMode, MaterialInstanceTexture, MaterialPass, MaterialPassTag, MaterialProperty,
+    MaterialPropertyKind, MaterialTextureBinding, material_property_key,
 };
 
 fn asset() -> AuthoredMaterialAsset {
@@ -251,4 +252,32 @@ fn pending_override_replaces_a_stale_shader_schema() {
         current.value(property, MaterialPropertyKind::Float),
         Some(&Value::from_f32(0.75))
     );
+}
+
+#[test]
+fn the_3d_renderer_draws_opaque_and_transparent_passes_and_skips_other_tags() {
+    let pass = |name: &str, tag: MaterialPassTag| MaterialPass {
+        name: name.to_owned(),
+        depth_write: tag.default_depth_write(),
+        tag,
+        vertex_entry: "vs_main".to_owned(),
+        fragment_entry: Some("fs_main".to_owned()),
+        cull: MaterialCullMode::Back,
+        front_face: acacia_core::FrontFace::default(),
+        depth_compare: acacia_core::CompareFunction::LessEqual,
+        blend: MaterialBlendMode::Opaque,
+    };
+    let mut asset = asset();
+    Arc::make_mut(&mut asset.shader).passes = vec![
+        pass("surface", MaterialPassTag::OPAQUE),
+        pass("outline", MaterialPassTag::new("outline")),
+        pass("caster", MaterialPassTag::SHADOW),
+        pass("prepass", MaterialPassTag::DEPTH_ONLY),
+        pass("glass", MaterialPassTag::TRANSPARENT),
+    ];
+
+    let drawn = pipeline::surface_passes(&asset.shader)
+        .map(|pass| pass.name.as_str())
+        .collect::<Vec<_>>();
+    assert_eq!(drawn, ["surface", "glass"]);
 }

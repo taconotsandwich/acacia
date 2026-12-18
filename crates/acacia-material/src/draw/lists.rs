@@ -91,11 +91,13 @@ impl DrawLists {
         }
     }
 
+    /// Route an authored draw to the list of its tag. The 3D renderer draws
+    /// opaque and transparent passes and skips every other tag.
     pub fn push_authored(&mut self, command: AuthoredDrawCommand) {
-        match command.phase {
-            MaterialPassPhase::Opaque => self.authored_opaque.push(command),
-            MaterialPassPhase::Transparent => self.authored_transparent.push(command),
-            MaterialPassPhase::Shadow | MaterialPassPhase::DepthOnly | MaterialPassPhase::UI => {}
+        if command.tag == MaterialPassTag::OPAQUE {
+            self.authored_opaque.push(command);
+        } else if command.tag == MaterialPassTag::TRANSPARENT {
+            self.authored_transparent.push(command);
         }
     }
 }

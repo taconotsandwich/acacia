@@ -44,7 +44,8 @@ Package: `acacia-rendering3d`. Zone: runtime.
 - `OpaqueBatches`, `AcaciaOpaqueCompactionFeature`: per-view opaque, shadow and
   transparent batch plans over `MeshPool`, compacted on the GPU.
 - `AuthoredMaterialStore`, `AuthoredMaterialGpuStore`: authored assets and
-  prepared GPU state.
+  prepared GPU state. The 3D renderer draws the passes tagged
+  `MaterialPassTag::OPAQUE` and `TRANSPARENT` and skips every other tag.
 
 ## Flow
 

@@ -596,6 +596,6 @@ tint = {{ color = {{ r = 0.2, g = 0.8, b = 0.4, a = 1.0 }} }}
     );
     let value = acacia_binary::binary_value::decode(&payload).unwrap();
     let material: acacia_render::material::MaterialShader = acacia_binary::from_value(value).unwrap();
-    assert_eq!(material.passes[0].phase, acacia_render::material::MaterialPassPhase::UI);
+    assert_eq!(material.passes[0].tag, acacia_render::material::MaterialPassTag::UI);
     assert!(!material.passes[0].depth_write);
 }

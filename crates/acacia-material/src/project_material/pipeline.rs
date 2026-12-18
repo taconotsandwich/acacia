@@ -14,13 +14,15 @@ use acacia_rhi::{
     MultisampleState, PrimitiveState, PrimitiveTopology, StencilState,
 };
 
-use acacia_render::material::{MaterialBlendMode, MaterialCullMode, MaterialPass, MaterialPassPhase, MaterialShader};
+use acacia_render::material::{MaterialBlendMode, MaterialCullMode, MaterialPass, MaterialPassTag, MaterialShader};
 
+/// The passes the 3D renderer draws: those tagged opaque or transparent. It
+/// skips every other tag.
 pub(super) fn surface_passes(shader: &MaterialShader) -> impl Iterator<Item = &MaterialPass> {
     shader
         .passes
         .iter()
-        .filter(|pass| matches!(pass.phase, MaterialPassPhase::Opaque | MaterialPassPhase::Transparent))
+        .filter(|pass| pass.tag == MaterialPassTag::OPAQUE || pass.tag == MaterialPassTag::TRANSPARENT)
 }
 
 pub(super) fn create_material_layout(

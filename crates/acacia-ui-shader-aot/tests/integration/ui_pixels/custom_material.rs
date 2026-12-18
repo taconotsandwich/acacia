@@ -10,7 +10,7 @@ use acacia_loader::{AssetServer, DevelopmentCatalog, MemoryProvider};
 use acacia_render::RenderTargetSettings;
 use acacia_render::material::{
     MaterialBlendMode, MaterialCullMode, MaterialInstance, MaterialInstanceLoader, MaterialInstanceTexture,
-    MaterialPass, MaterialPassPhase, MaterialProperty, MaterialPropertyKind, MaterialSampler, MaterialShader,
+    MaterialPass, MaterialPassTag, MaterialProperty, MaterialPropertyKind, MaterialSampler, MaterialShader,
     MaterialShaderLoader, MaterialTextureBinding, TextureSampler,
 };
 use acacia_rhi::{ShaderStages, TextureFormat};
@@ -151,7 +151,7 @@ fn compile_fixture(gpu: &GpuDevice) -> MaterialFixture {
         }],
         passes: vec![MaterialPass {
             name: "ui".to_string(),
-            phase: MaterialPassPhase::UI,
+            tag: MaterialPassTag::UI,
             vertex_entry: "vs_main".to_string(),
             fragment_entry: Some("fs_main".to_string()),
             cull: MaterialCullMode::None,

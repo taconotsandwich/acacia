@@ -2,16 +2,18 @@
 
 mod instance;
 mod loader;
+mod pass_tag;
 mod sampler;
 mod shader;
 
 pub use instance::{MATERIAL_INSTANCE_SCHEMA, MaterialInstance, MaterialInstanceDescriptor, MaterialInstanceTexture};
 pub use loader::{MaterialInstanceLoader, MaterialShaderLoader};
+pub use pass_tag::MaterialPassTag;
 pub use sampler::TextureSampler;
 pub use shader::{
     MATERIAL_SHADER_SCHEMA, MaterialBlendMode, MaterialCullMode, MaterialPass, MaterialPassDescriptor,
-    MaterialPassPhase, MaterialProperty, MaterialPropertyDescriptor, MaterialPropertyKind, MaterialPropertyValueError,
-    MaterialSampler, MaterialSamplerDescriptor, MaterialShader, MaterialShaderDescriptor, MaterialTextureBinding,
+    MaterialProperty, MaterialPropertyDescriptor, MaterialPropertyKind, MaterialPropertyValueError, MaterialSampler,
+    MaterialSamplerDescriptor, MaterialShader, MaterialShaderDescriptor, MaterialTextureBinding,
     material_binding_signature, material_property_key,
 };
 
