@@ -1949,9 +1949,11 @@ acacia-http-server	Acacia.Engine	struct	HttpServerStatus		pub_fields=state,gener
 acacia-http-server	Acacia.Engine	variant	HttpServerState	Running	unit	script
 acacia-http-server	Acacia.Engine	variant	HttpServerState	Stopped	unit	script
 acacia-http-server	Acacia.Engine	variant	HttpServerState	Stopping	unit	script
+acacia-input	Acacia.Engine	const	Key	ALL		script
 acacia-input	Acacia.Engine	enum	InputBlocking			script
 acacia-input	Acacia.Engine	enum	InputCompositePart			script
 acacia-input	Acacia.Engine	enum	InputConflictPolicy			script
+acacia-input	Acacia.Engine	enum	Key			script
 acacia-input	Acacia.Engine	field	ControlScheme	name		script
 acacia-input	Acacia.Engine	field	InputContext	id		script
 acacia-input	Acacia.Engine	field	InputContext	session		script
@@ -1960,6 +1962,20 @@ acacia-input	Acacia.Engine	field	InputOverrideIssue	reason		script
 acacia-input	Acacia.Engine	field	InputRebindOptions	cancel_with		script
 acacia-input	Acacia.Engine	field	InputRebindOptions	conflicts		script
 acacia-input	Acacia.Engine	field	InputRebindOptions	timeout		script
+acacia-input	Acacia.Engine	field	InputResource	action_maps		script
+acacia-input	Acacia.Engine	field	InputResource	frame		script
+acacia-input	Acacia.Engine	field	InputResource	frame_delta		script
+acacia-input	Acacia.Engine	field	InputResource	gestures		script
+acacia-input	Acacia.Engine	field	InputResource	interner		script
+acacia-input	Acacia.Engine	field	InputResource	known_devices		script
+acacia-input	Acacia.Engine	field	InputResource	pending_device_connected		script
+acacia-input	Acacia.Engine	field	InputResource	pending_device_disconnected		script
+acacia-input	Acacia.Engine	field	InputResource	pending_unpaired_device_uses		script
+acacia-input	Acacia.Engine	field	InputResource	providers		script
+acacia-input	Acacia.Engine	field	InputResource	raw_state		script
+acacia-input	Acacia.Engine	field	InputResource	rejected_events		script
+acacia-input	Acacia.Engine	field	InputResource	simulate_touch		script
+acacia-input	Acacia.Engine	field	InputResource	time		script
 acacia-input	Acacia.Engine	field	InputSettings	log_capacity		script
 acacia-input	Acacia.Engine	field	InputUnpairedDeviceUse	control		script
 acacia-input	Acacia.Engine	field	InputUnpairedDeviceUse	device		script
@@ -1975,6 +1991,77 @@ acacia-input	Acacia.Engine	method	InputBindingSlot	scheme	self	script
 acacia-input	Acacia.Engine	method	InputBindingSlot	user	self	script
 acacia-input	Acacia.Engine	method	InputRebind	id	self	script
 acacia-input	Acacia.Engine	method	InputRebind	user	self	script
+acacia-input	Acacia.Engine	method	InputResource	add_layouts	self|fallible	script
+acacia-input	Acacia.Engine	method	InputResource	add_provider	self	script
+acacia-input	Acacia.Engine	method	InputResource	add_user	self|fallible	script
+acacia-input	Acacia.Engine	method	InputResource	apply_prepared_asset_maps	self	script
+acacia-input	Acacia.Engine	method	InputResource	apply_rebind_candidate	self|fallible	script
+acacia-input	Acacia.Engine	method	InputResource	apply_ui_reports	self	script
+acacia-input	Acacia.Engine	method	InputResource	binding_count	self|fallible	script
+acacia-input	Acacia.Engine	method	InputResource	binding_default_path	self|fallible	script
+acacia-input	Acacia.Engine	method	InputResource	binding_device	self|fallible	script
+acacia-input	Acacia.Engine	method	InputResource	binding_index	self|fallible	script
+acacia-input	Acacia.Engine	method	InputResource	binding_is_overridden	self|fallible	script
+acacia-input	Acacia.Engine	method	InputResource	binding_is_valid	self	script
+acacia-input	Acacia.Engine	method	InputResource	binding_panel	self|fallible	script
+acacia-input	Acacia.Engine	method	InputResource	binding_path	self|fallible	script
+acacia-input	Acacia.Engine	method	InputResource	binding_slot	self|fallible	script
+acacia-input	Acacia.Engine	method	InputResource	binding_slot_by_id	self|fallible	script
+acacia-input	Acacia.Engine	method	InputResource	binding_usage	self|fallible	script
+acacia-input	Acacia.Engine	method	InputResource	cancel_rebind	self	script
+acacia-input	Acacia.Engine	method	InputResource	device_control_edge	self	script
+acacia-input	Acacia.Engine	method	InputResource	device_control_value	self	script
+acacia-input	Acacia.Engine	method	InputResource	device_is_eligible	self	script
+acacia-input	Acacia.Engine	method	InputResource	device_raw_state	self|fallible	script
+acacia-input	Acacia.Engine	method	InputResource	drive_keyboard_held	self	script
+acacia-input	Acacia.Engine	method	InputResource	drive_pointer	self	script
+acacia-input	Acacia.Engine	method	InputResource	enable_ui_actions	self	script
+acacia-input	Acacia.Engine	method	InputResource	gameplay_keys_blocked	self	script
+acacia-input	Acacia.Engine	method	InputResource	inject_frame_input	self|fallible	script
+acacia-input	Acacia.Engine	method	InputResource	layouts	self	script
+acacia-input	Acacia.Engine	method	InputResource	load_binding_overrides	self|fallible	script
+acacia-input	Acacia.Engine	method	InputResource	new	assoc	script
+acacia-input	Acacia.Engine	method	InputResource	override_binding	self|fallible	script
+acacia-input	Acacia.Engine	method	InputResource	pair	self|fallible	script
+acacia-input	Acacia.Engine	method	InputResource	parse_binding_overrides	self	script
+acacia-input	Acacia.Engine	method	InputResource	poll_tick	self|fallible	script
+acacia-input	Acacia.Engine	method	InputResource	prepare_asset_maps	self|fallible	script
+acacia-input	Acacia.Engine	method	InputResource	prepare_asset_removal	self|fallible	script
+acacia-input	Acacia.Engine	method	InputResource	primary	self	script
+acacia-input	Acacia.Engine	method	InputResource	primary_mut	self	script
+acacia-input	Acacia.Engine	method	InputResource	primary_user	self	script
+acacia-input	Acacia.Engine	method	InputResource	publish_pending_engine_events	self	script
+acacia-input	Acacia.Engine	method	InputResource	rebind_candidate	self|fallible	script
+acacia-input	Acacia.Engine	method	InputResource	rebind_slot	self|fallible	script
+acacia-input	Acacia.Engine	method	InputResource	rebind_status	self|fallible	script
+acacia-input	Acacia.Engine	method	InputResource	rebind_swapped_with	self|fallible	script
+acacia-input	Acacia.Engine	method	InputResource	reload_config	self|fallible	script
+acacia-input	Acacia.Engine	method	InputResource	remove_user	self|fallible	script
+acacia-input	Acacia.Engine	method	InputResource	reset_all_bindings	self|fallible	script
+acacia-input	Acacia.Engine	method	InputResource	reset_binding	self|fallible	script
+acacia-input	Acacia.Engine	method	InputResource	resolve_current_raw_state	self	script
+acacia-input	Acacia.Engine	method	InputResource	resolve_window_cursors	self	script
+acacia-input	Acacia.Engine	method	InputResource	rumble	self|fallible	script
+acacia-input	Acacia.Engine	method	InputResource	save_binding_overrides	self|fallible	script
+acacia-input	Acacia.Engine	method	InputResource	set_gameplay_keys_blocked	self	script
+acacia-input	Acacia.Engine	method	InputResource	set_provider	self	script
+acacia-input	Acacia.Engine	method	InputResource	set_scheme	self|fallible	script
+acacia-input	Acacia.Engine	method	InputResource	set_script_cursor_request	self	script
+acacia-input	Acacia.Engine	method	InputResource	set_text_input_claimed	self	script
+acacia-input	Acacia.Engine	method	InputResource	start_rebind	self|fallible	script
+acacia-input	Acacia.Engine	method	InputResource	stop_rumble	self|fallible	script
+acacia-input	Acacia.Engine	method	InputResource	sync_ui_port	self	script
+acacia-input	Acacia.Engine	method	InputResource	text_input_claimed	self	script
+acacia-input	Acacia.Engine	method	InputResource	try_find_binding_conflict	self|fallible	script
+acacia-input	Acacia.Engine	method	InputResource	unpair	self|fallible	script
+acacia-input	Acacia.Engine	method	InputResource	user	self|fallible	script
+acacia-input	Acacia.Engine	method	InputResource	user_at	self|fallible	script
+acacia-input	Acacia.Engine	method	InputResource	user_mut	self|fallible	script
+acacia-input	Acacia.Engine	method	InputResource	users	self	script
+acacia-input	Acacia.Engine	method	InputResource	with_config	assoc|fallible	script
+acacia-input	Acacia.Engine	method	Key	code	self	script
+acacia-input	Acacia.Engine	method	Key	from_code	assoc|fallible	script
+acacia-input	Acacia.Engine	method	Key	from_index	assoc|fallible	script
 acacia-input	Acacia.Engine	struct	ControlScheme		pub_fields=name,requires,default	script
 acacia-input	Acacia.Engine	struct	InputAction			script
 acacia-input	Acacia.Engine	struct	InputActionMap			script
@@ -1983,6 +2070,7 @@ acacia-input	Acacia.Engine	struct	InputContext			script
 acacia-input	Acacia.Engine	struct	InputOverrideIssue		pub_fields=key,reason	script
 acacia-input	Acacia.Engine	struct	InputRebind			script
 acacia-input	Acacia.Engine	struct	InputRebindOptions		pub_fields=cancel_with,timeout,conflicts	script
+acacia-input	Acacia.Engine	struct	InputResource			script
 acacia-input	Acacia.Engine	struct	InputSettings			script
 acacia-input	Acacia.Engine	struct	InputUnpairedDeviceUse		pub_fields=device,control	script
 acacia-input	Acacia.Engine	variant	InputBlocking	All	unit	script
@@ -2000,6 +2088,200 @@ acacia-input	Acacia.Engine	variant	InputCompositePart	Up	unit	script
 acacia-input	Acacia.Engine	variant	InputConflictPolicy	Allow	unit	script
 acacia-input	Acacia.Engine	variant	InputConflictPolicy	Reject	unit	script
 acacia-input	Acacia.Engine	variant	InputConflictPolicy	Swap	unit	script
+acacia-input	Acacia.Engine	variant	Key	Abort	unit	script
+acacia-input	Acacia.Engine	variant	Key	Again	unit	script
+acacia-input	Acacia.Engine	variant	Key	AltLeft	unit	script
+acacia-input	Acacia.Engine	variant	Key	AltRight	unit	script
+acacia-input	Acacia.Engine	variant	Key	ArrowDown	unit	script
+acacia-input	Acacia.Engine	variant	Key	ArrowLeft	unit	script
+acacia-input	Acacia.Engine	variant	Key	ArrowRight	unit	script
+acacia-input	Acacia.Engine	variant	Key	ArrowUp	unit	script
+acacia-input	Acacia.Engine	variant	Key	AudioVolumeDown	unit	script
+acacia-input	Acacia.Engine	variant	Key	AudioVolumeMute	unit	script
+acacia-input	Acacia.Engine	variant	Key	AudioVolumeUp	unit	script
+acacia-input	Acacia.Engine	variant	Key	Backquote	unit	script
+acacia-input	Acacia.Engine	variant	Key	Backslash	unit	script
+acacia-input	Acacia.Engine	variant	Key	Backspace	unit	script
+acacia-input	Acacia.Engine	variant	Key	BracketLeft	unit	script
+acacia-input	Acacia.Engine	variant	Key	BracketRight	unit	script
+acacia-input	Acacia.Engine	variant	Key	BrowserBack	unit	script
+acacia-input	Acacia.Engine	variant	Key	BrowserFavorites	unit	script
+acacia-input	Acacia.Engine	variant	Key	BrowserForward	unit	script
+acacia-input	Acacia.Engine	variant	Key	BrowserHome	unit	script
+acacia-input	Acacia.Engine	variant	Key	BrowserRefresh	unit	script
+acacia-input	Acacia.Engine	variant	Key	BrowserSearch	unit	script
+acacia-input	Acacia.Engine	variant	Key	BrowserStop	unit	script
+acacia-input	Acacia.Engine	variant	Key	CapsLock	unit	script
+acacia-input	Acacia.Engine	variant	Key	Comma	unit	script
+acacia-input	Acacia.Engine	variant	Key	ContextMenu	unit	script
+acacia-input	Acacia.Engine	variant	Key	ControlLeft	unit	script
+acacia-input	Acacia.Engine	variant	Key	ControlRight	unit	script
+acacia-input	Acacia.Engine	variant	Key	Convert	unit	script
+acacia-input	Acacia.Engine	variant	Key	Copy	unit	script
+acacia-input	Acacia.Engine	variant	Key	Cut	unit	script
+acacia-input	Acacia.Engine	variant	Key	Delete	unit	script
+acacia-input	Acacia.Engine	variant	Key	Digit0	unit	script
+acacia-input	Acacia.Engine	variant	Key	Digit1	unit	script
+acacia-input	Acacia.Engine	variant	Key	Digit2	unit	script
+acacia-input	Acacia.Engine	variant	Key	Digit3	unit	script
+acacia-input	Acacia.Engine	variant	Key	Digit4	unit	script
+acacia-input	Acacia.Engine	variant	Key	Digit5	unit	script
+acacia-input	Acacia.Engine	variant	Key	Digit6	unit	script
+acacia-input	Acacia.Engine	variant	Key	Digit7	unit	script
+acacia-input	Acacia.Engine	variant	Key	Digit8	unit	script
+acacia-input	Acacia.Engine	variant	Key	Digit9	unit	script
+acacia-input	Acacia.Engine	variant	Key	Eject	unit	script
+acacia-input	Acacia.Engine	variant	Key	End	unit	script
+acacia-input	Acacia.Engine	variant	Key	Enter	unit	script
+acacia-input	Acacia.Engine	variant	Key	Equal	unit	script
+acacia-input	Acacia.Engine	variant	Key	Escape	unit	script
+acacia-input	Acacia.Engine	variant	Key	F1	unit	script
+acacia-input	Acacia.Engine	variant	Key	F10	unit	script
+acacia-input	Acacia.Engine	variant	Key	F11	unit	script
+acacia-input	Acacia.Engine	variant	Key	F12	unit	script
+acacia-input	Acacia.Engine	variant	Key	F13	unit	script
+acacia-input	Acacia.Engine	variant	Key	F14	unit	script
+acacia-input	Acacia.Engine	variant	Key	F15	unit	script
+acacia-input	Acacia.Engine	variant	Key	F16	unit	script
+acacia-input	Acacia.Engine	variant	Key	F17	unit	script
+acacia-input	Acacia.Engine	variant	Key	F18	unit	script
+acacia-input	Acacia.Engine	variant	Key	F19	unit	script
+acacia-input	Acacia.Engine	variant	Key	F2	unit	script
+acacia-input	Acacia.Engine	variant	Key	F20	unit	script
+acacia-input	Acacia.Engine	variant	Key	F21	unit	script
+acacia-input	Acacia.Engine	variant	Key	F22	unit	script
+acacia-input	Acacia.Engine	variant	Key	F23	unit	script
+acacia-input	Acacia.Engine	variant	Key	F24	unit	script
+acacia-input	Acacia.Engine	variant	Key	F25	unit	script
+acacia-input	Acacia.Engine	variant	Key	F26	unit	script
+acacia-input	Acacia.Engine	variant	Key	F27	unit	script
+acacia-input	Acacia.Engine	variant	Key	F28	unit	script
+acacia-input	Acacia.Engine	variant	Key	F29	unit	script
+acacia-input	Acacia.Engine	variant	Key	F3	unit	script
+acacia-input	Acacia.Engine	variant	Key	F30	unit	script
+acacia-input	Acacia.Engine	variant	Key	F31	unit	script
+acacia-input	Acacia.Engine	variant	Key	F32	unit	script
+acacia-input	Acacia.Engine	variant	Key	F33	unit	script
+acacia-input	Acacia.Engine	variant	Key	F34	unit	script
+acacia-input	Acacia.Engine	variant	Key	F35	unit	script
+acacia-input	Acacia.Engine	variant	Key	F4	unit	script
+acacia-input	Acacia.Engine	variant	Key	F5	unit	script
+acacia-input	Acacia.Engine	variant	Key	F6	unit	script
+acacia-input	Acacia.Engine	variant	Key	F7	unit	script
+acacia-input	Acacia.Engine	variant	Key	F8	unit	script
+acacia-input	Acacia.Engine	variant	Key	F9	unit	script
+acacia-input	Acacia.Engine	variant	Key	Find	unit	script
+acacia-input	Acacia.Engine	variant	Key	Fn	unit	script
+acacia-input	Acacia.Engine	variant	Key	FnLock	unit	script
+acacia-input	Acacia.Engine	variant	Key	Help	unit	script
+acacia-input	Acacia.Engine	variant	Key	Hiragana	unit	script
+acacia-input	Acacia.Engine	variant	Key	Home	unit	script
+acacia-input	Acacia.Engine	variant	Key	Hyper	unit	script
+acacia-input	Acacia.Engine	variant	Key	Insert	unit	script
+acacia-input	Acacia.Engine	variant	Key	IntlBackslash	unit	script
+acacia-input	Acacia.Engine	variant	Key	IntlRo	unit	script
+acacia-input	Acacia.Engine	variant	Key	IntlYen	unit	script
+acacia-input	Acacia.Engine	variant	Key	KanaMode	unit	script
+acacia-input	Acacia.Engine	variant	Key	Katakana	unit	script
+acacia-input	Acacia.Engine	variant	Key	KeyA	unit	script
+acacia-input	Acacia.Engine	variant	Key	KeyB	unit	script
+acacia-input	Acacia.Engine	variant	Key	KeyC	unit	script
+acacia-input	Acacia.Engine	variant	Key	KeyD	unit	script
+acacia-input	Acacia.Engine	variant	Key	KeyE	unit	script
+acacia-input	Acacia.Engine	variant	Key	KeyF	unit	script
+acacia-input	Acacia.Engine	variant	Key	KeyG	unit	script
+acacia-input	Acacia.Engine	variant	Key	KeyH	unit	script
+acacia-input	Acacia.Engine	variant	Key	KeyI	unit	script
+acacia-input	Acacia.Engine	variant	Key	KeyJ	unit	script
+acacia-input	Acacia.Engine	variant	Key	KeyK	unit	script
+acacia-input	Acacia.Engine	variant	Key	KeyL	unit	script
+acacia-input	Acacia.Engine	variant	Key	KeyM	unit	script
+acacia-input	Acacia.Engine	variant	Key	KeyN	unit	script
+acacia-input	Acacia.Engine	variant	Key	KeyO	unit	script
+acacia-input	Acacia.Engine	variant	Key	KeyP	unit	script
+acacia-input	Acacia.Engine	variant	Key	KeyQ	unit	script
+acacia-input	Acacia.Engine	variant	Key	KeyR	unit	script
+acacia-input	Acacia.Engine	variant	Key	KeyS	unit	script
+acacia-input	Acacia.Engine	variant	Key	KeyT	unit	script
+acacia-input	Acacia.Engine	variant	Key	KeyU	unit	script
+acacia-input	Acacia.Engine	variant	Key	KeyV	unit	script
+acacia-input	Acacia.Engine	variant	Key	KeyW	unit	script
+acacia-input	Acacia.Engine	variant	Key	KeyX	unit	script
+acacia-input	Acacia.Engine	variant	Key	KeyY	unit	script
+acacia-input	Acacia.Engine	variant	Key	KeyZ	unit	script
+acacia-input	Acacia.Engine	variant	Key	Lang1	unit	script
+acacia-input	Acacia.Engine	variant	Key	Lang2	unit	script
+acacia-input	Acacia.Engine	variant	Key	Lang3	unit	script
+acacia-input	Acacia.Engine	variant	Key	Lang4	unit	script
+acacia-input	Acacia.Engine	variant	Key	Lang5	unit	script
+acacia-input	Acacia.Engine	variant	Key	LaunchApp1	unit	script
+acacia-input	Acacia.Engine	variant	Key	LaunchApp2	unit	script
+acacia-input	Acacia.Engine	variant	Key	LaunchMail	unit	script
+acacia-input	Acacia.Engine	variant	Key	MediaPlayPause	unit	script
+acacia-input	Acacia.Engine	variant	Key	MediaSelect	unit	script
+acacia-input	Acacia.Engine	variant	Key	MediaStop	unit	script
+acacia-input	Acacia.Engine	variant	Key	MediaTrackNext	unit	script
+acacia-input	Acacia.Engine	variant	Key	MediaTrackPrevious	unit	script
+acacia-input	Acacia.Engine	variant	Key	MetaLeft	unit	script
+acacia-input	Acacia.Engine	variant	Key	MetaRight	unit	script
+acacia-input	Acacia.Engine	variant	Key	Minus	unit	script
+acacia-input	Acacia.Engine	variant	Key	NonConvert	unit	script
+acacia-input	Acacia.Engine	variant	Key	NumLock	unit	script
+acacia-input	Acacia.Engine	variant	Key	Numpad0	unit	script
+acacia-input	Acacia.Engine	variant	Key	Numpad1	unit	script
+acacia-input	Acacia.Engine	variant	Key	Numpad2	unit	script
+acacia-input	Acacia.Engine	variant	Key	Numpad3	unit	script
+acacia-input	Acacia.Engine	variant	Key	Numpad4	unit	script
+acacia-input	Acacia.Engine	variant	Key	Numpad5	unit	script
+acacia-input	Acacia.Engine	variant	Key	Numpad6	unit	script
+acacia-input	Acacia.Engine	variant	Key	Numpad7	unit	script
+acacia-input	Acacia.Engine	variant	Key	Numpad8	unit	script
+acacia-input	Acacia.Engine	variant	Key	Numpad9	unit	script
+acacia-input	Acacia.Engine	variant	Key	NumpadAdd	unit	script
+acacia-input	Acacia.Engine	variant	Key	NumpadBackspace	unit	script
+acacia-input	Acacia.Engine	variant	Key	NumpadClear	unit	script
+acacia-input	Acacia.Engine	variant	Key	NumpadClearEntry	unit	script
+acacia-input	Acacia.Engine	variant	Key	NumpadComma	unit	script
+acacia-input	Acacia.Engine	variant	Key	NumpadDecimal	unit	script
+acacia-input	Acacia.Engine	variant	Key	NumpadDivide	unit	script
+acacia-input	Acacia.Engine	variant	Key	NumpadEnter	unit	script
+acacia-input	Acacia.Engine	variant	Key	NumpadEqual	unit	script
+acacia-input	Acacia.Engine	variant	Key	NumpadHash	unit	script
+acacia-input	Acacia.Engine	variant	Key	NumpadMemoryAdd	unit	script
+acacia-input	Acacia.Engine	variant	Key	NumpadMemoryClear	unit	script
+acacia-input	Acacia.Engine	variant	Key	NumpadMemoryRecall	unit	script
+acacia-input	Acacia.Engine	variant	Key	NumpadMemoryStore	unit	script
+acacia-input	Acacia.Engine	variant	Key	NumpadMemorySubtract	unit	script
+acacia-input	Acacia.Engine	variant	Key	NumpadMultiply	unit	script
+acacia-input	Acacia.Engine	variant	Key	NumpadParenLeft	unit	script
+acacia-input	Acacia.Engine	variant	Key	NumpadParenRight	unit	script
+acacia-input	Acacia.Engine	variant	Key	NumpadStar	unit	script
+acacia-input	Acacia.Engine	variant	Key	NumpadSubtract	unit	script
+acacia-input	Acacia.Engine	variant	Key	Open	unit	script
+acacia-input	Acacia.Engine	variant	Key	PageDown	unit	script
+acacia-input	Acacia.Engine	variant	Key	PageUp	unit	script
+acacia-input	Acacia.Engine	variant	Key	Paste	unit	script
+acacia-input	Acacia.Engine	variant	Key	Pause	unit	script
+acacia-input	Acacia.Engine	variant	Key	Period	unit	script
+acacia-input	Acacia.Engine	variant	Key	Power	unit	script
+acacia-input	Acacia.Engine	variant	Key	PrintScreen	unit	script
+acacia-input	Acacia.Engine	variant	Key	Props	unit	script
+acacia-input	Acacia.Engine	variant	Key	Quote	unit	script
+acacia-input	Acacia.Engine	variant	Key	Resume	unit	script
+acacia-input	Acacia.Engine	variant	Key	ScrollLock	unit	script
+acacia-input	Acacia.Engine	variant	Key	Select	unit	script
+acacia-input	Acacia.Engine	variant	Key	Semicolon	unit	script
+acacia-input	Acacia.Engine	variant	Key	ShiftLeft	unit	script
+acacia-input	Acacia.Engine	variant	Key	ShiftRight	unit	script
+acacia-input	Acacia.Engine	variant	Key	Slash	unit	script
+acacia-input	Acacia.Engine	variant	Key	Sleep	unit	script
+acacia-input	Acacia.Engine	variant	Key	Space	unit	script
+acacia-input	Acacia.Engine	variant	Key	Super	unit	script
+acacia-input	Acacia.Engine	variant	Key	Suspend	unit	script
+acacia-input	Acacia.Engine	variant	Key	Tab	unit	script
+acacia-input	Acacia.Engine	variant	Key	Turbo	unit	script
+acacia-input	Acacia.Engine	variant	Key	Undo	unit	script
+acacia-input	Acacia.Engine	variant	Key	WakeUp	unit	script
 acacia-light2d	Acacia.Engine	field	AmbientLight	color		script
 acacia-light2d	Acacia.Engine	field	AmbientLight	intensity		script
 acacia-light2d	Acacia.Engine	field	DirectionalLight2D	color		script
