@@ -34,7 +34,6 @@ Package: `acacia-audio`. Zone: runtime.
 | `offline` | `AudioClipAnalysis`, `AudioClipAnalysisOptions`, `AudioClipAnalysisProgress`, `AudioClipAnalysisState`; `taps` drives the analyzers |
 | `memory`, `snapshot` | The `Analysis` memory reservation split between a tap and its shared half; `postcard` snapshots of tap state |
 | `src/lib.rs` | `RecordedAnalysisDefinition` and `AnalysisRecording`, what command capture records about a tap |
-| `src/script.rs` | Explicit opt-in script API re-exports |
 
 ## Key types
 
@@ -115,4 +114,3 @@ reclaimed off the callback by the mixer.
 
 - `AudioClipAnalysis::new` for offline analysis, reached through
   `acacia-audio` and the C ABI in `acacia-audio-ffi`.
-- `script`: opt-in script surface re-exporting offline clip analysis types.

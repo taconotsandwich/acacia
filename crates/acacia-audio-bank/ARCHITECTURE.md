@@ -31,7 +31,6 @@ Package: `acacia-audio`. Zone: runtime.
 | `language` | The selected language and the switch between languages |
 | `loading` | `AudioBankLoadOptions`, `load_clip` and `load_clip_bytes` |
 | `inspection` | `AudioBankAssetInspection` |
-| `src/script.rs` | Explicit opt-in script API re-exports |
 
 ## Key types
 
@@ -126,4 +125,3 @@ first until the target residency is met.
 
 ## Entry points
 
-- `script`: opt-in script surface re-exporting audio bank registry, lease and load option types.

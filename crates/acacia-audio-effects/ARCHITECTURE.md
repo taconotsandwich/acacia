@@ -38,7 +38,6 @@ Package: `acacia-audio`. Zone: runtime.
 | `time_pitch` | `TimePitchProcessor`, `TimePitchState`, `Segment`, `SourcePosition`; `src/time_pitch/vocoder.rs` is the STFT core |
 | `cost` | `CpuCost`, `Stopwatch`, `CostGroup`, `CostMeter`, `EffectMeter`; `cost::testing` is a controlled clock (`test-support`) |
 | `curve` | `CurveShape`, the automation and crossfade curve |
-| `src/script.rs` | Explicit opt-in script API re-exports |
 
 ## Key types
 
@@ -136,4 +135,3 @@ mixer how long to keep a bus alive and how much to compensate.
 
 - `AudioEffectConfig::build`, `AudioEffectKind::params`, `validate_effect`
   and `validate_processor_name` for the mixer and the C ABI.
-- `script`: opt-in script surface re-exporting audio effect processor and parameter types.

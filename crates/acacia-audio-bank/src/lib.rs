@@ -7,8 +7,6 @@
 
 #![forbid(unsafe_code)]
 
-pub mod script;
-
 #[cfg(test)]
 #[global_allocator]
 static TEST_ALLOCATOR: acacia_benchmark_support::ThreadCountingAllocator =

@@ -605,6 +605,8 @@ pub use acacia_audio_voice::voice::stream::streaming_voice_with_latency;
 
 pub use acacia_audio_voice::voice;
 
+pub mod script;
+
 #[cfg(test)]
 #[path = "tests/api.rs"]
 mod tests;

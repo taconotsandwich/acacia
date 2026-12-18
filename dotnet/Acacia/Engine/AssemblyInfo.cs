@@ -44,11 +44,11 @@ using Acacia;
     "Rust registers a closure pointer by method name; C# subscribes with events and delegates."
 )]
 [assembly: NoCSharpTwin(
-    "acacia_audio_effects::AudioEffectProcessor",
+    "acacia_audio::AudioEffectProcessor",
     "Native effects run on the audio thread; C# configures effects and does not implement them."
 )]
 [assembly: NoCSharpTwin(
-    "acacia_audio_analysis::AudioClipAnalysisOptions::new",
+    "acacia_audio::AudioClipAnalysisOptions::new",
     "C# sets options in an object initializer; Rust needs new because three fields exist only "
         + "with the analysis feature."
 )]

@@ -91,8 +91,6 @@ pub enum RecordedAnalysisDefinition {
 
 pub type AnalysisRecording = acacia_audio_capture_api::AnalyzerRecording<RecordedAnalysisDefinition>;
 
-pub mod script;
-
 #[cfg(test)]
 #[global_allocator]
 static TEST_ALLOCATOR: acacia_benchmark_support::ThreadCountingAllocator =

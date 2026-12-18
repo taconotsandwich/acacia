@@ -15,6 +15,10 @@ Package: `acacia-audio`. Zone: runtime.
   functions of 20 audio crates, and the `analysis`, `clock`, `midi`
   (`acacia-audio-midi-io`), `source_graph`, `schema`, `config`,
   `spatial`, `voice`, `input` and `output` modules.
+- Declares the package's script API in `script`, each item by the path
+  of the sub-crate that defines it, so
+  `acacia::audio` is this module and the twin check files the items
+  under this crate.
 - Forwards every package feature to `acacia-audio-event` and to the
   sub-crates that own it.
 - Re-exports `set_android_activity` on Android, which `acacia-runtime`
@@ -31,6 +35,7 @@ Package: `acacia-audio`. Zone: runtime.
 | Module | Responsibility |
 |---|---|
 | `src/lib.rs` | The re-exports; nothing else |
+| `src/script.rs` | The script API: clips, clock, effects, events, MIDI, mixer, spatial and voice types, devices, input sessions, PCM taps, file recording (`wav`), spectrum analysis (`analysis`) and stream decoding |
 | `src/tests/api.rs` | Public signatures and unwind-safety bounds |
 | `tests/integration/` | `audio_web_output`, `audio_web_input` (browser fixtures in pinned Chrome for Testing) over the `audio_web` helpers; `midi_output` |
 | `tests/asio_driver.rs`, `tests/asio_runtime.rs`, `tests/jack_driver.rs`, `tests/jack_runtime.rs`, `tests/jack_failures.rs`, `tests/pipewire_driver.rs`, `tests/pipewire_runtime.rs`, `tests/pulseaudio_driver.rs`, `tests/pulseaudio_runtime.rs` | Backend tests, each behind its backend feature |

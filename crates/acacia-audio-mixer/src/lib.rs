@@ -53,8 +53,6 @@ pub use channels::soundfield::PreparedAmbisonic;
 mod hdr_inspection;
 pub use hdr_inspection::BusHdrInspection;
 
-pub mod script;
-
 #[cfg(test)]
 #[global_allocator]
 static TEST_ALLOCATOR: acacia_benchmark_support::ThreadCountingAllocator =

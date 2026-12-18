@@ -22,8 +22,6 @@ pub use fade::{Fade, FadeInternal};
 pub use fade_shape::FadeShape;
 pub use session::AudioSessionState;
 
-pub mod script;
-
 #[cfg(test)]
 #[global_allocator]
 static TEST_ALLOCATOR: acacia_benchmark_support::ThreadCountingAllocator =

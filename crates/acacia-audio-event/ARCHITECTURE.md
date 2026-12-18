@@ -43,7 +43,6 @@ Package: `acacia-audio`. Zone: runtime.
 | `event::systems`, `event::forward` | `audio_event_update`, `audio_snapshot_update`, `audio_concurrency_flush`; notices to the `EngineEventQueue` |
 | `inspection`, `live_update`, `session` | `AudioInspection` and its parts, `inspection::provider` (`AudioInspectionError`); `AudioLiveEdit`, `AudioLiveContext`, `AudioLiveCaptureHost`; platform session notices |
 | `workloads`, `codec_seek_workload` | Benchmark workloads (`benchmarks`, `wav`, `flac`) |
-| `src/script.rs` | Explicit opt-in script API re-exports |
 
 ## Key types
 
@@ -143,4 +142,3 @@ build `RoomGraph2D` or `RoomGraph3D`, compile reverb zones with
 ## Entry points
 
 - `AudioPlugin`, registering the `acacia.audio` inspection provider (`audio_inspection_provider`).
-- `script`: opt-in script surface re-exporting event option, spawn option and event state types.

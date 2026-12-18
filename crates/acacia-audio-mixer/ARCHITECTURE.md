@@ -46,7 +46,6 @@ Package: `acacia-audio`. Zone: runtime.
 | `backend`, `buffering`, `output_mode`, `input` | `AudioBackend`, `AudioBackendInfo`, `AudioBackendError`, `host_for`, `phase` (`PhaseLoadError` on Apple); `AudioStreamBuffering`; `AudioOutputMode`; `CaptureWriter`, `CaptureReader`, `AudioInputOptions`, input processing |
 | `channels`, `spatial`, `graph_runtime` | `PreparedAmbisonic` soundfield decoding; `SpatialVoiceState`; `instantiate_source_graph` |
 | `components`, `node_descriptors` | `AudioSourceSettings`, `AudioSource2D`, `AudioSource3D`, `AudioSourceComponent`; descriptor registration (dimension features) |
-| `src/script.rs` | Explicit opt-in script API re-exports |
 
 ## Key types
 
@@ -143,4 +142,3 @@ dropped off the audio thread.
 
 ## Entry points
 
-- `script`: opt-in script surface re-exporting audio source, backend, input and playback option types.
