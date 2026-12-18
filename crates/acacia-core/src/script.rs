@@ -24,6 +24,7 @@ pub use crate::Plane;
 pub use crate::Ray;
 pub use crate::Rect;
 pub use crate::RectInt;
+pub use crate::Resource;
 pub use crate::SaveMetadata;
 pub use crate::SaveReadResult;
 pub use crate::SaveSlotInfo;

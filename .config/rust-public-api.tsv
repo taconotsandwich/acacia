@@ -1720,6 +1720,7 @@ acacia-core	Acacia.Engine	struct	SaveStorageStatus		pub_fields=availability,deta
 acacia-core	Acacia.Engine	struct	SaveTask			script
 acacia-core	Acacia.Engine	struct	SkinInfluence		pub_fields=joint0,joint1,joint2,joint3,weight0,weight1,weight2,weight3	script
 acacia-core	Acacia.Engine	trait	Asset			script
+acacia-core	Acacia.Engine	trait	Resource			script
 acacia-core	Acacia.Engine	variant	AssetState	Failed	unit	script
 acacia-core	Acacia.Engine	variant	AssetState	Loaded	unit	script
 acacia-core	Acacia.Engine	variant	AssetState	Loading	unit	script

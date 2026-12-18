@@ -146,4 +146,4 @@ can tell an inspector how it ended. Animators report their tables as
 ## Entry points
 
 - `set_fresh_id_seed`: bare-metal boot entropy (`Host::boot` in `acacia-boot`).
-- `script`: opt-in script surface re-exporting core value, entity, persistence (`SaveTask`, `PersistenceError`) and playback types, `Fnv1a64` and the `random` mixing functions.
+- `script`: opt-in script surface re-exporting core value, entity, asset (`Asset` with its supertrait `Resource`, so a game can name an asset type its importer plugin defines), persistence (`SaveTask`, `PersistenceError`) and playback types, `Fnv1a64` and the `random` mixing functions.
