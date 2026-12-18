@@ -524,7 +524,8 @@ pub fn build_canvas_state_from_shared(
             let is_replaced = crate::systems::layout::replaced::is_replaced_node(view, idx);
             let fixed_cb = acacia_ui_layout::establishes_fixed_containing_block(live.style());
             let top_layer = state.popups.is_open(idx);
-            let style = acacia_ui_layout::computed_to_taffy_for_element(live.style(), is_replaced);
+            let mut style = acacia_ui_layout::computed_to_taffy_for_element(live.style(), is_replaced);
+            crate::systems::layout::replaced::center_button_content(&live.node().tag, &mut style);
             (style, fixed_cb, top_layer)
         };
         let taffy_id = state.layout_tree.add_node(style, idx);

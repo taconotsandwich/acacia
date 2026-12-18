@@ -536,7 +536,11 @@ fn ua_details_summary_rules_target_first_direct_summary_and_list_style_shorthand
     assert_eq!(first_closed.display, Display::ListItem);
     assert_eq!(first_closed.list_style_type, ListStyleType::DisclosureClosed);
     assert_eq!(first_closed.list_style_position, ListStylePosition::Inside);
-    assert!(matches!(first_closed.padding.left, LengthPercentage::Px(px) if px > 0.0));
+    assert_eq!(
+        first_closed.padding.left,
+        LengthPercentage::Px(0.859375 * first_closed.font_size),
+        "Chrome 156 pushes a disclosure summary's text 10.3125px at 12px"
+    );
     assert_eq!(second_closed.display, Display::Block);
     assert_eq!(second_closed.padding.left, LengthPercentage::Px(0.0));
 

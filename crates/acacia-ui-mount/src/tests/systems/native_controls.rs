@@ -360,3 +360,55 @@ fn an_input_button_is_as_wide_as_its_label() {
     let relabeled = canvas(&world, entity).layout_rect(input).unwrap();
     assert!(relabeled.width > first.width + 20.0, "{first:?} {relabeled:?}");
 }
+
+fn absolute_rect_of(world: &World, entity: acacia_core::Entity, selector: &str) -> [f32; 4] {
+    let state = canvas(world, entity);
+    let idx = node_index(world, entity, selector);
+    let rect = crate::systems::coordinates::absolute_layout_rect(
+        state.view(),
+        &state.layout_tree,
+        &state.inline_layout,
+        idx,
+    )
+    .unwrap();
+    [rect.x, rect.y, rect.width, rect.height]
+}
+
+/// Chrome 156 centres a non-flex button's content vertically (HTML § 15.5.4).
+#[test]
+fn a_tall_button_centres_its_content_vertically() {
+    let (world, entity) = input_canvas(
+        r#"<html><head><style>
+html, body { margin: 0; }
+button { display: block; width: 100px; height: 40px; margin: 0; padding: 0; border: 0; }
+#l { display: inline-block; width: 20px; height: 10px; }
+</style></head><body><button id="b"><span id="l"></span></button></body></html>"#,
+        200,
+        100,
+    );
+    let button = absolute_rect_of(&world, entity, "#b");
+    let label = absolute_rect_of(&world, entity, "#l");
+    assert_eq!(button[3], 40.0);
+    let centre = |rect: [f32; 4]| rect[1] + rect[3] / 2.0;
+    assert!((centre(label) - centre(button)).abs() < 0.5, "{label:?} in {button:?}");
+}
+
+/// An unsized text input is 20 characters wide and one line tall in its
+/// content box (HTML § 4.10.5.1.2); the default padding and border are
+/// Chrome 156's 2px 3px plus 1px.
+#[test]
+fn an_unsized_text_input_is_twenty_characters_wide() {
+    let (world, entity) = input_canvas(
+        r#"<html><head><style>
+html, body { margin: 0; }
+input { font: 16px monospace; line-height: 20px; }
+#ruler { width: 20ch; height: 1px; font: 16px monospace; }
+</style></head><body><input id="i"><div id="ruler"></div></body></html>"#,
+        400,
+        200,
+    );
+    let input = absolute_rect_of(&world, entity, "#i");
+    let ruler = absolute_rect_of(&world, entity, "#ruler");
+    assert!((input[2] - (ruler[2] + 8.0)).abs() < 0.01, "{input:?} vs {ruler:?}");
+    assert_eq!(input[3], 20.0 + 2.0 * 2.0 + 2.0);
+}

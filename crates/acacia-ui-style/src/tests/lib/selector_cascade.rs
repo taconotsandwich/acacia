@@ -912,3 +912,84 @@ fn dir_attribute_maps_to_direction_and_plaintext() {
     let overridden = resolve_style(&rtl, 0, None, &[sheet]);
     assert_eq!(overridden.direction, Direction::Ltr);
 }
+
+fn html_default_style(dom: &TestDom) -> crate::ComputedStyle {
+    resolve_style(dom, 0, None, &[])
+}
+
+#[test]
+fn controls_take_the_control_font_chrome_156() {
+    for tag in ["input", "select", "button", "textarea"] {
+        let style = html_default_style(&TestDom::single(tag));
+        assert!((style.font_size - 13.3333).abs() < 0.001, "{tag}");
+        assert_eq!(style.margin, Sides::all(crate::LengthPercentageAuto::Px(0.0)), "{tag}");
+    }
+}
+
+#[test]
+fn checkbox_and_radio_have_chrome_156_size_and_margins() {
+    use crate::LengthPercentageAuto::Px;
+    let check = html_default_style(&TestDom::single("input").with_attribute("type", "checkbox"));
+    assert_eq!((check.width, check.height), (Px(13.0), Px(13.0)));
+    assert_eq!(
+        (check.margin.top, check.margin.right, check.margin.bottom, check.margin.left),
+        (Px(3.0), Px(3.0), Px(3.0), Px(4.0))
+    );
+    let radio = html_default_style(&TestDom::single("input").with_attribute("type", "radio"));
+    assert_eq!(
+        (radio.margin.top, radio.margin.right, radio.margin.bottom, radio.margin.left),
+        (Px(3.0), Px(3.0), Px(0.0), Px(5.0))
+    );
+}
+
+#[test]
+fn menu_is_a_block_with_html_standard_margin_and_padding() {
+    use crate::LengthPercentageAuto::Px;
+    let menu = html_default_style(&TestDom::single("menu"));
+    assert_eq!(menu.display, Display::Block);
+    assert_eq!((menu.margin.top, menu.margin.bottom), (Px(16.0), Px(16.0)));
+    assert_eq!(menu.padding.left, LengthPercentage::Px(40.0));
+}
+
+#[test]
+fn a_selects_own_popup_menu_keeps_no_menu_margin_or_padding() {
+    let mut builder = TestDom::multi();
+    let select = builder.add_node("select", None, &[], None);
+    let menu = builder.add_node("menu", None, &[], Some(select));
+    let dom = builder.build();
+    let parent = resolve_style(&dom, select, None, &[]);
+    let style = resolve_style(&dom, menu, Some(&parent), &[]);
+    assert_eq!(style.margin, Sides::all(crate::LengthPercentageAuto::Px(0.0)));
+    assert_eq!(style.padding.left, LengthPercentage::Px(0.0));
+}
+
+#[test]
+fn popover_is_fixed_positioned_by_the_html_standard() {
+    let popover = html_default_style(&TestDom::single("div").with_attribute("popover", ""));
+    assert_eq!(popover.position, Position::Fixed);
+}
+
+#[test]
+fn base_select_takes_chrome_156_minimum_size_only_under_that_appearance() {
+    use crate::LengthPercentageAuto::Px;
+    let plain = html_default_style(&TestDom::single("select"));
+    assert_ne!(plain.min_width, Px(24.0));
+    let base = parse_stylesheet("select { appearance: base-select; }").unwrap();
+    let dom = TestDom::single("select");
+    let style = resolve_style(&dom, 0, None, std::slice::from_ref(&base));
+    assert_eq!((style.min_width, style.min_height), (Px(24.0), Px(24.0)));
+}
+
+#[test]
+fn unsized_controls_have_chrome_156_paddings_and_borders() {
+    let button = html_default_style(&TestDom::single("button"));
+    assert_eq!(button.padding.top, LengthPercentage::Px(2.0));
+    assert_eq!(button.padding.left, LengthPercentage::Px(7.0));
+    let input = html_default_style(&TestDom::single("input"));
+    assert_eq!(input.padding.top, LengthPercentage::Px(2.0));
+    assert_eq!(input.padding.left, LengthPercentage::Px(3.0));
+    let text = html_default_style(&TestDom::single("textarea"));
+    assert_eq!(text.padding.left, LengthPercentage::Px(2.0));
+    let progress = html_default_style(&TestDom::single("progress"));
+    assert_eq!(progress.width, crate::LengthPercentageAuto::Px(10.0 * progress.font_size));
+}

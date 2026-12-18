@@ -141,7 +141,7 @@ fn background_fitting_longhands_reach_computed_style() {
                 specificity: [0, 0, 10],
                 source_order: i,
                 origin: CascadeOrigin::Author,
-                replaceable_ua_control: false,
+                gate: AppearanceGate::Always,
             })
             .collect(),
         None,
@@ -266,7 +266,7 @@ fn important_inverts_user_agent_and_author() {
         specificity: [0, 0, specificity],
         source_order,
         origin,
-        replaceable_ua_control: false,
+        gate: AppearanceGate::Always,
     };
     let d1 = crate::parse_inline_style("opacity: 0.1");
     let d2 = crate::parse_inline_style("opacity: 0.2");
@@ -293,7 +293,7 @@ fn revert_rolls_back_to_lower_origin_or_unsets() {
         specificity: [0, 0, specificity],
         source_order,
         origin,
-        replaceable_ua_control: false,
+        gate: AppearanceGate::Always,
     };
 
     // Author revert rolls back to UA declaration, ignoring earlier Author rules.
@@ -328,7 +328,7 @@ fn currentcolor_resolves_across_color_properties_and_custom_mixes() {
                 specificity: [0, 0, 10],
                 source_order: i,
                 origin: CascadeOrigin::Author,
-                replaceable_ua_control: false,
+                gate: AppearanceGate::Always,
             })
             .collect(),
         None,
@@ -356,7 +356,7 @@ fn currentcolor_resolves_across_color_properties_and_custom_mixes() {
                 specificity: [0, 0, 10],
                 source_order: i,
                 origin: CascadeOrigin::Author,
-                replaceable_ua_control: false,
+                gate: AppearanceGate::Always,
             })
             .collect(),
         Some(&parent_style),
@@ -395,7 +395,7 @@ fn currentcolor_resolves_across_color_properties_and_custom_mixes() {
                 specificity: [0, 0, 10],
                 source_order: i,
                 origin: CascadeOrigin::Author,
-                replaceable_ua_control: false,
+                gate: AppearanceGate::Always,
             })
             .collect(),
         None,
@@ -412,7 +412,7 @@ fn currentcolor_resolves_across_color_properties_and_custom_mixes() {
                 specificity: [0, 0, 10],
                 source_order: i,
                 origin: CascadeOrigin::Author,
-                replaceable_ua_control: false,
+                gate: AppearanceGate::Always,
             })
             .collect(),
         Some(&var_parent),
@@ -453,7 +453,7 @@ fn border_and_outline_widths_default_to_medium_and_collapse_when_unstyled() {
                 specificity: [0, 0, 10],
                 source_order: i,
                 origin: CascadeOrigin::Author,
-                replaceable_ua_control: false,
+                gate: AppearanceGate::Always,
             })
             .collect();
         cascade(matched, None, StyleContext::on(MediaEnvironment::default())).0
@@ -515,7 +515,7 @@ fn var_resolving_to_css_wide_keywords_acts_as_keyword_including_revert_and_all()
                 specificity: [0, 0, 1],
                 source_order: order,
                 origin: CascadeOrigin::UserAgent,
-                replaceable_ua_control: false,
+                gate: AppearanceGate::Always,
             });
             order += 1;
         }
@@ -526,7 +526,7 @@ fn var_resolving_to_css_wide_keywords_acts_as_keyword_including_revert_and_all()
                 specificity: [0, 0, 10],
                 source_order: order,
                 origin: CascadeOrigin::Author,
-                replaceable_ua_control: false,
+                gate: AppearanceGate::Always,
             });
             order += 1;
         }

@@ -8,7 +8,7 @@ fn fixture(scale_factor: f64) -> (World, BTreeMap<String, NodeRef>) {
         scale_factor,
         r#"<html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
-input { position: absolute; left: 8px; top: 8px; width: 32px; height: 32px; }
+input { position: absolute; margin: 0; left: 8px; top: 8px; width: 32px; height: 32px; }
 </style></head><body><input id="choice" type="checkbox"></body></html>"#,
     )
 }
