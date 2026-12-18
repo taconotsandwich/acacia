@@ -21,7 +21,7 @@ pub use framing::{
     write_coordinator_frame, write_session_token, write_worker_frame, write_worker_hello,
 };
 pub use managed::{ManagedImporterAssembly, ManagedImporterRuntime, ManagedImporterRuntimeError};
-pub use native::{NativeImporterArtifact, NativeImporterHostRole};
+pub use native::NativeImporterArtifact;
 pub use provenance::WorkerCatalogProvenanceError;
 pub use session::{HelloError, SessionToken, WorkerHello};
 

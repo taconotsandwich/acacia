@@ -1,8 +1,9 @@
 use std::path::{Path, PathBuf};
 
 use super::BundleError;
+use acacia_asset::RuntimeRole;
 use acacia_build::{
-    build::{BuildOptions, ImportRole, build_project},
+    build::{BuildOptions, build_project},
     platform::{BuildProfile, TargetPlatform},
 };
 
@@ -32,7 +33,7 @@ pub(super) fn build_application(
         &root.join(format!("crates/{name}-app")),
         profile,
         target,
-        ImportRole::Client,
+        RuntimeRole::Client,
         options,
     )?;
     let (executable, payload) = if target == TargetPlatform::MacOS {

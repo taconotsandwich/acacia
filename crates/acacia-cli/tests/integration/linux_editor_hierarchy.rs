@@ -7,9 +7,10 @@ use std::{
     time::Duration,
 };
 
+use acacia_asset::RuntimeRole;
 use acacia_build::{
     EnvOverrides,
-    build::{BuildOptions, ImportRole, build_project},
+    build::{BuildOptions, build_project},
     platform::{BuildProfile, TargetPlatform},
 };
 use acacia_project::native_plugin_features::NativePluginFeatures;
@@ -83,7 +84,7 @@ fn ensure_editor_built() -> &'static BuiltEditor {
             &workspace.join("crates/acacia-editor-app"),
             BuildProfile::Dev,
             target,
-            ImportRole::Client,
+            RuntimeRole::Client,
             options,
         )
         .expect("build acacia-editor-app binary");

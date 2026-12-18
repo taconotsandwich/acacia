@@ -20,7 +20,7 @@ fn game_document_outside_an_editor_folder_stays_unimported_without_the_ui_packag
         };
         write_source(&root, path, contents);
     }
-    let service = support::project_import_service(&root, HostPluginRole::Client, &ImportTarget::editor());
+    let service = support::project_import_service(&root, RuntimeRole::Client, &ImportTarget::editor());
     for path in paths {
         assert!(
             !service.has_importer_for_file(std::path::Path::new(path)).unwrap(),
@@ -53,7 +53,7 @@ fn ui_package_round_trip_preserves_game_document_ids_and_skips_them_while_disabl
     let target = ImportTarget::editor();
     let service = acacia_import::ProjectImportService::open_with_worker_and_registry_validation_mode(
         root,
-        HostPluginRole::Client,
+        RuntimeRole::Client,
         &target,
         &support::fixture_worker_path(),
         acacia_import::RegistryValidationMode::TolerateUnbound,

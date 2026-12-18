@@ -2,8 +2,10 @@ use std::path::PathBuf;
 
 use clap::{Parser, Subcommand};
 
-#[cfg(any(feature = "build", feature = "import"))]
+#[cfg(feature = "import")]
 use acacia_asset::ImportRole;
+#[cfg(feature = "build")]
+use acacia_asset::RuntimeRole;
 #[cfg(any(feature = "build", feature = "run"))]
 use acacia_build::TargetPlatform;
 #[cfg(feature = "build")]
@@ -78,9 +80,9 @@ enum Commands {
         #[arg(long)]
         host: Option<String>,
 
-        /// Build the dedicated server instead of the normal client project.
-        #[arg(long)]
-        server: bool,
+        /// Product role: client, or server for the dedicated server.
+        #[arg(long, default_value = "client", value_parser = parse_runtime_role)]
+        role: RuntimeRole,
 
         /// Print the per-component bundle size report after the build.
         #[arg(long)]
@@ -141,9 +143,9 @@ enum Commands {
         #[arg(long)]
         target: Option<String>,
 
-        /// Run the dedicated server instead of the normal client project.
-        #[arg(long)]
-        server: bool,
+        /// Product role: client, or server for the dedicated server.
+        #[arg(long, default_value = "client", value_parser = parse_runtime_role)]
+        role: RuntimeRole,
 
         /// After launch, wait this many seconds, assert the app is still alive,
         /// then terminate it. Intended for verifier smoke runs.
@@ -286,8 +288,8 @@ enum InternalAction {
         browser: bool,
         #[arg(long, default_value_t = false)]
         native_aot: bool,
-        #[arg(long, default_value_t = false)]
-        server: bool,
+        #[arg(long, default_value = "client", value_parser = parse_runtime_role)]
+        role: RuntimeRole,
         #[arg(long, default_value_t = false)]
         test_assembly: bool,
         #[arg(long, default_value_t = false)]
@@ -319,6 +321,15 @@ fn parse_import_cache_retry(value: &str) -> Result<ImportCacheRetry, String> {
         "once" => Ok(ImportCacheRetry::Once),
         "off" => Ok(ImportCacheRetry::Off),
         _ => Err(format!("unknown import cache retry '{value}'; expected once or off")),
+    }
+}
+
+#[cfg(feature = "build")]
+fn parse_runtime_role(value: &str) -> Result<RuntimeRole, String> {
+    match value {
+        "client" => Ok(RuntimeRole::Client),
+        "server" => Ok(RuntimeRole::Server),
+        _ => Err(format!("unknown role '{value}'; expected client or server")),
     }
 }
 
@@ -514,7 +525,7 @@ fn run_cli(command: Commands) -> Result<(), CliError> {
             profile,
             target,
             host,
-            server,
+            role,
             size_report,
             size_reference,
             managed_mode,
@@ -527,10 +538,9 @@ fn run_cli(command: Commands) -> Result<(), CliError> {
             let profile = profile.parse()?;
             let target = match target {
                 Some(t) => t.parse()?,
-                None if server => default_native_target()?,
+                None if role.is_server() => default_native_target()?,
                 None => TargetPlatform::detect_host(),
             };
-            let role = if server { ImportRole::Server } else { ImportRole::Client };
             let managed_mode = managed_mode.map(|value| value.parse::<ManagedHostMode>()).transpose()?;
             let build_options = BuildOptions {
                 size_report: size_report.then_some(SizeReportOptions {
@@ -566,7 +576,7 @@ fn run_cli(command: Commands) -> Result<(), CliError> {
             project,
             profile,
             target,
-            server,
+            role,
             smoke_seconds,
             web_port,
             no_open,
@@ -595,7 +605,7 @@ fn run_cli(command: Commands) -> Result<(), CliError> {
                     }
                 },
             };
-            if server {
+            if role.is_server() {
                 if smoke_seconds.is_some() {
                     Err(CliError::ServerSmokeUnsupported)
                 } else {
@@ -649,7 +659,7 @@ fn run_cli(command: Commands) -> Result<(), CliError> {
                 editor,
                 browser,
                 native_aot,
-                server,
+                role,
                 test_assembly,
                 standalone,
             } => acacia_build::build::prepare_sdk(&acacia_build::build::SdkPrepareOptions {
@@ -659,7 +669,7 @@ fn run_cli(command: Commands) -> Result<(), CliError> {
                 editor,
                 browser,
                 native_aot,
-                server,
+                role,
                 test_assembly,
                 standalone,
             })

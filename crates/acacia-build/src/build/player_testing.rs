@@ -4,6 +4,8 @@ use std::{
     time::Instant,
 };
 
+use acacia_asset::RuntimeRole;
+
 use super::{BuildContext, BuildError, BuildOptions, context::TestBuildHost};
 use crate::platform::{BuildProfile, TargetPlatform};
 
@@ -45,7 +47,7 @@ pub fn build_packaged_project_tests(
         }
         .into());
     }
-    let mut context = BuildContext::new_with_host(project, profile, target, options.host.as_deref())?;
+    let mut context = BuildContext::new(project, profile, target, RuntimeRole::Client, options.host.as_deref())?;
     if context.host_kind().is_no_std() {
         return Err(crate::error::HostBuildError::PlayerTestsRequireStdHost.into());
     }

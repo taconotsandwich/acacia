@@ -1,5 +1,6 @@
 use std::path::{Path, PathBuf};
 
+use acacia_asset::RuntimeRole;
 use acacia_paths::install::InstallLayout;
 use acacia_scripting_build::{EngineBuildSettings, msbuild_property_arg};
 
@@ -30,7 +31,13 @@ pub fn compile_managed_project_tests(
         })
     };
     check()?;
-    let mut context = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::detect_host())?;
+    let mut context = BuildContext::new(
+        project_dir,
+        BuildProfile::Dev,
+        TargetPlatform::detect_host(),
+        RuntimeRole::Client,
+        None,
+    )?;
     context.process_cancellation = Some(std::sync::Arc::clone(canceled));
     context.process_deadline = Some(deadline);
     context.test_host = Some(TestBuildHost::App);

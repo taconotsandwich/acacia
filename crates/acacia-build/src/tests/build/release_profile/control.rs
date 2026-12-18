@@ -1,4 +1,5 @@
 use super::*;
+use acacia_asset::RuntimeRole;
 use acacia_process_supervisor::ProcessRunErrorKind;
 use std::{
     sync::{Arc, atomic::AtomicBool},
@@ -17,6 +18,8 @@ fn release_toolchain_probes_observe_build_cancellation_and_deadline() {
         directory.path(),
         crate::BuildProfile::Release,
         crate::TargetPlatform::detect_host(),
+        RuntimeRole::Client,
+        None,
     )
     .unwrap();
     let release = BuildReleaseSection {

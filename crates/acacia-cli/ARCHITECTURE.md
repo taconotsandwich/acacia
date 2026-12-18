@@ -44,7 +44,7 @@ Package: none. Zone: tooling.
    `EnvOverrides`, parses `Cli`, then calls `init_process_logging` (`warn`,
    or `info` for `internal editor-host`; `editor` adds `console_tracing_layer`).
 2. `run_cli` dispatches. `build` and `run` read the target or fall back
-   to the host (`default_native_target` for `--server` and `run`), read
+   to the host (`default_native_target` for `--role server` and `run`), read
    `acacia_build::EnvOverrides` from the environment, and call
    `cmd_build_with_options`, `build_project_report_outcome`, `cmd_run` or
    `cmd_run_server`. `build` and `import` pass `--import-cache-retry` on;

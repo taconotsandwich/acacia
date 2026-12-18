@@ -35,7 +35,7 @@ fn player_build_without_the_ui_package_ignores_editor_folder_documents() {
     }
     let editor = acacia_import::ProjectImportService::open_with_registry_validation_mode(
         root,
-        acacia_import::HostPluginRole::Client,
+        acacia_asset::RuntimeRole::Client,
         &acacia_asset::ImportTarget::editor(),
         acacia_import::RegistryValidationMode::Strict,
         acacia_import::ImportPreparationControl {
@@ -50,7 +50,14 @@ fn player_build_without_the_ui_package_ignores_editor_folder_documents() {
     let editor_ids = editor_paths.map(|path| store.registry().lookup_by_path(path).unwrap().id());
     let message = store.registry().lookup_by_path("assets/message.txt").unwrap().id();
 
-    let ctx = BuildContext::new(root, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let ctx = BuildContext::new(
+        root,
+        BuildProfile::Dev,
+        TargetPlatform::Linux,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
     step_import(&ctx).unwrap();
     let player = assets::project_import_service_with_worker(&ctx, Some(fixture_import_worker_path())).unwrap();
     let catalog = player.catalog_snapshot().unwrap();
@@ -100,7 +107,14 @@ importer_id = "ui-document"
 "#
         ),
     );
-    let ctx = BuildContext::new(root, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let ctx = BuildContext::new(
+        root,
+        BuildProfile::Dev,
+        TargetPlatform::Linux,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
     let error = step_import(&ctx).unwrap_err().to_string();
     assert!(error.contains("assets/ui/hud.html"), "{error}");
     assert!(error.contains("ui-document"), "{error}");

@@ -3,6 +3,7 @@ use crate::{
     build::context::TestBuildHost,
     platform::{BuildProfile, TargetPlatform},
 };
+use acacia_asset::RuntimeRole;
 
 fn context(project: &Path, testing: bool) -> BuildContext {
     std::fs::write(
@@ -10,7 +11,14 @@ fn context(project: &Path, testing: bool) -> BuildContext {
         "[project]\nname = \"browser-cache\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n",
     )
     .unwrap();
-    let mut context = BuildContext::new(project, BuildProfile::Dev, TargetPlatform::Web).unwrap();
+    let mut context = BuildContext::new(
+        project,
+        BuildProfile::Dev,
+        TargetPlatform::Web,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
     if testing {
         context.test_host = Some(TestBuildHost::Player);
         context.cache_dir = context.cache_dir.join("player-tests");

@@ -53,7 +53,7 @@ fn graph(
     engine: &EngineSource,
     plugin: &ResolvedNativePlugin,
     target: &str,
-    server: bool,
+    role: RuntimeRole,
     tests: ProjectTestImage,
 ) -> Metadata {
     resolve_script_graph(
@@ -64,7 +64,7 @@ fn graph(
         ProjectImageBuildOptions {
             target: Some(target),
             release: false,
-            server,
+            role,
             mode: ScriptImageMode::Play,
             tests,
         },
@@ -122,23 +122,23 @@ fn source_selection_respects_workspace_aliases_features_and_target_edges() {
         "[workspace]\nmembers = [\"game\", \"unrelated\"]\nresolver = \"2\"\n[workspace.dependencies]\nscript-api = {{ package = \"acacia-script-rs\", path = {} }}\n",
         toml::Value::String(api.display().to_string())
     )).unwrap();
-    for (server, tests) in [
-        (false, ProjectTestImage::None),
-        (true, ProjectTestImage::None),
-        (false, ProjectTestImage::App),
-        (false, ProjectTestImage::Editor),
+    for (role, tests) in [
+        (RuntimeRole::Client, ProjectTestImage::None),
+        (RuntimeRole::Server, ProjectTestImage::None),
+        (RuntimeRole::Client, ProjectTestImage::App),
+        (RuntimeRole::Client, ProjectTestImage::Editor),
     ] {
         let metadata = graph(
-            &temp.path().join(format!("probe-{server}-{tests:?}")),
+            &temp.path().join(format!("probe-{}-{tests:?}", role.as_str())),
             &editor,
             &game,
             "x86_64-unknown-linux-gnu",
-            server,
+            role,
             tests,
         );
         assert_eq!(
             select_root(&metadata, &editor.root).unwrap().canonicalize().unwrap(),
-            if server || tests != ProjectTestImage::None {
+            if role.is_server() || tests != ProjectTestImage::None {
                 &source.root
             } else {
                 &editor.root
@@ -162,7 +162,7 @@ fn source_selection_respects_workspace_aliases_features_and_target_edges() {
             &editor,
             &target_game,
             target,
-            false,
+            RuntimeRole::Client,
             ProjectTestImage::None,
         );
         assert_eq!(
@@ -190,7 +190,7 @@ fn mixed_engine_packages_are_rejected_before_host_generation() {
         &first,
         &game,
         "x86_64-unknown-linux-gnu",
-        false,
+        RuntimeRole::Client,
         ProjectTestImage::None,
     );
     let error = select_root(&metadata, &first.root).unwrap_err();
@@ -220,7 +220,7 @@ fn generated_host_preserves_the_scripts_cargo_engine_path_through_a_symlink() {
         &source,
         &game,
         "x86_64-unknown-linux-gnu",
-        false,
+        RuntimeRole::Client,
         ProjectTestImage::None,
     );
     let selected = select_root(&metadata, &source.root).unwrap();

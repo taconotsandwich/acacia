@@ -4,7 +4,14 @@ fn build_fails_naming_target_when_stage2_compilation_is_missing() {
     let project_dir = dir.path();
     write_material_source_project(project_dir, &["acacia-rendering"]);
 
-    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let ctx = BuildContext::new(
+        project_dir,
+        BuildProfile::Dev,
+        TargetPlatform::Linux,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
     step_import(&ctx).unwrap();
 
     // Clear Stage 2 compiled outputs so the store lacks a matching compilation.
@@ -50,7 +57,14 @@ fn build_fails_naming_every_failed_non_editor_only_stage2_output() {
 
     // Import cleanly so we have a real compiled object to attach as last_good
     // (proving acacia build never falls back to last_good).
-    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let ctx = BuildContext::new(
+        project_dir,
+        BuildProfile::Dev,
+        TargetPlatform::Linux,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
     step_import(&ctx).unwrap();
     let ids = resolve_material_fixture_ids(project_dir);
     let target = ctx.import_target().unwrap();
@@ -144,7 +158,14 @@ fn build_excludes_editor_only_shaders_and_materials() {
     )
     .unwrap();
 
-    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let ctx = BuildContext::new(
+        project_dir,
+        BuildProfile::Dev,
+        TargetPlatform::Linux,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
     step_import(&ctx).unwrap();
     let ids = resolve_material_fixture_ids(project_dir);
     let store = acacia_asset::ProjectImportStore::open(project_dir).unwrap();
@@ -196,7 +217,14 @@ fn build_rejects_duplicate_engine_and_project_shader_variant_on_merge() {
     let project_dir = dir.path();
     write_material_source_project(project_dir, &["acacia-rendering"]);
 
-    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let ctx = BuildContext::new(
+        project_dir,
+        BuildProfile::Dev,
+        TargetPlatform::Linux,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
     step_import(&ctx).unwrap();
     let target = ctx.import_target().unwrap();
 
@@ -265,7 +293,14 @@ fn build_enforces_acacia_compute_when_reusing_stage2_outputs() {
     std::fs::create_dir_all(project_dir.join("assets/shaders")).unwrap();
     std::fs::write(project_dir.join("assets/shaders/compute.wgsl"), CLEAN_WGSL).unwrap();
 
-    let compute_ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let compute_ctx = BuildContext::new(
+        project_dir,
+        BuildProfile::Dev,
+        TargetPlatform::Linux,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
     step_import(&compute_ctx).unwrap();
     let target = compute_ctx.import_target().unwrap();
     let id = acacia_asset::ProjectImportStore::open(project_dir)
@@ -283,7 +318,14 @@ fn build_enforces_acacia_compute_when_reusing_stage2_outputs() {
          [engine.packages]\nenabled = [\"acacia-rendering\"]\n",
     )
     .unwrap();
-    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let ctx = BuildContext::new(
+        project_dir,
+        BuildProfile::Dev,
+        TargetPlatform::Linux,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
     let stale_err = step_build_shader_library(&ctx)
         .expect_err("stale allow_compute stamp must fail the build");
     assert!(
@@ -344,7 +386,14 @@ fn server_build_relies_on_stage2_build_only_outputs_without_writing_store() {
     let project_dir = dir.path();
     write_material_source_project(project_dir, &["acacia-rendering"]);
 
-    let ctx = BuildContext::new_server(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let ctx = BuildContext::new(
+        project_dir,
+        BuildProfile::Dev,
+        TargetPlatform::Linux,
+        RuntimeRole::Server,
+        None,
+    )
+    .unwrap();
     step_import(&ctx).unwrap();
     let ids = resolve_material_fixture_ids(project_dir);
     let before_generation = acacia_asset::ProjectImportStore::open(project_dir)

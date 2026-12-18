@@ -20,8 +20,8 @@ Package: `acacia-core`. Zone: runtime.
 - With `authoring`, owns `AssetRegistry` (path, key and id of every
   source and subasset, with its importer binding), the `Importer` trait
   and `ImporterCatalog`, `ImporterSettings` and its schema, the import
-  action types, `ImportTarget`, `ImportManifest`, and
-  `ProjectImportStore` with its write transactions.
+  action types, `ImportTarget`, `ImportRole`, `RuntimeRole`,
+  `ImportManifest`, and `ProjectImportStore` with its write transactions.
 - Holds no loading or decoding of asset payloads; `acacia-loader` and the
   importer crates do that.
 
@@ -37,7 +37,7 @@ Package: `acacia-core`. Zone: runtime.
 | `importer` | `Importer`, `ImporterCatalog`, declarations; source scope, validation and progress in `src/importer_source_scope.rs`, `src/importer_validation.rs`, `src/importer_progress.rs` |
 | `importer_settings` | `ImporterSettings`, `ImporterSettingsSchema`, field types and validation |
 | `import_action` | Analyze, execute and settings requests, `ImportActionIdentity`, `invoke_importer`; `src/import_action/identity.rs`, `src/import_action/execute.rs` |
-| `target`, `manifest` | `ImportTarget`, `ImportRole`; `ImportManifest`, `ImportRecord`, `ManifestOutput`, `CompiledOutput`, `CompiledOutputState`, `CompiledArtifactRef`, `CompiledShaderLibrary` |
+| `target`, `manifest` | `ImportTarget`, `ImportRole`, `RuntimeRole`; `ImportManifest`, `ImportRecord`, `ManifestOutput`, `CompiledOutput`, `CompiledOutputState`, `CompiledArtifactRef`, `CompiledShaderLibrary` |
 | `project_import_store` | The store: layout, schema, reads (`read_output`, `read_raw_output`, `read_shader_library`), transactions, baseline publishing, the write fence, garbage collection; `FailedLoad`, the published object behind an output that did not decode (`failed_load`) |
 | `hash`, `kind`, `acaciadata` | `Sha256Digest`; model-extension classification; the `.acaciadata` type header |
 
@@ -50,6 +50,8 @@ Package: `acacia-core`. Zone: runtime.
 - `AssetRegistry`: the asset-id map, serialized as TOML. An authored or
   imported source gets a random id at first registration and keeps it
   across moves (`retarget_project_source`).
+- `RuntimeRole`: client or server, what a player, plugin build or host
+  is built for; `ImportRole::runtime_role` maps editor imports to client.
 - `ImportActionIdentity`: everything an import depends on (primary input
   content hash, other source inputs, asset dependencies, settings, target,
   and importer identity and implementation), normalized and hashed with

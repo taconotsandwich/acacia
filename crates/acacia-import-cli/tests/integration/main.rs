@@ -101,7 +101,7 @@ fn fixture_import_service(project: &Path) -> acacia_import::ProjectImportService
     let target = acacia_asset::ImportTarget::default();
     acacia_import::ProjectImportService::open_with_worker(
         project,
-        acacia_import::HostPluginRole::Client,
+        acacia_asset::RuntimeRole::Client,
         &target,
         &fixture_worker_path(),
     )

@@ -49,7 +49,7 @@ fn stats_editor(rust: bool) -> ([tempfile::TempDir; 2], App, SessionThread, acac
     );
     let imports = acacia_import::ProjectImportService::open_with_worker(
         project.path(),
-        acacia_import::HostPluginRole::Client,
+        acacia_asset::RuntimeRole::Client,
         &acacia_asset::ImportTarget::editor(),
         &worker,
     )

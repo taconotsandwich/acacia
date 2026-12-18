@@ -6,12 +6,13 @@ use std::{
     time::Instant,
 };
 
+use acacia_asset::RuntimeRole;
 use acacia_engine_identity::{EngineBuildIdentity, capture};
 use cargo_metadata::{DependencyKind, Metadata, PackageId};
 use serde::{Deserialize, Serialize};
 
 use super::{
-    ResolvedNativePlugin,
+    ResolvedNativePlugin, apply_runtime_role,
     image_manifest::script_dependencies,
     play_image::{PlayImageBuildError, ProjectImageBuildOptions, refresh_cargo_lock},
 };
@@ -183,7 +184,7 @@ fn resolve_script_graph(
         ("workspace".into(), toml::Table::new().into()),
         (
             "dependencies".into(),
-            script_dependencies(plugins, options.server, options.tests)?.into(),
+            script_dependencies(plugins, options.role, options.tests)?.into(),
         ),
     ]);
     std::fs::write(probe.join("Cargo.toml"), toml::to_string(&manifest)?)?;
@@ -196,7 +197,7 @@ fn resolve_script_graph(
         Some(target) => target.to_owned(),
         None => super::rustc_host_target(deadline, should_cancel)?,
     };
-    let mut command = metadata_command(engine_root, &probe, &target, options.server)?;
+    let mut command = metadata_command(engine_root, &probe, &target, options.role)?;
     let output = acacia_process_supervisor::run_captured(
         &mut command,
         "resolve project script engine",
@@ -287,7 +288,7 @@ fn metadata_command(
     engine_root: &Path,
     probe: &Path,
     target: &str,
-    server: bool,
+    role: RuntimeRole,
 ) -> Result<Command, PlayImageBuildError> {
     let mut command = Command::new(std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into()));
     command
@@ -295,11 +296,8 @@ fn metadata_command(
         .arg("--manifest-path")
         .arg(probe.join("Cargo.toml"))
         .current_dir(probe)
-        .env_remove("CARGO_BUILD_TARGET")
-        .env_remove("ACACIA_SERVER");
-    if server {
-        command.env("ACACIA_SERVER", "1");
-    }
+        .env_remove("CARGO_BUILD_TARGET");
+    apply_runtime_role(&mut command, role);
     acacia_engine_identity::toolchain::configure(&mut command, engine_root)?;
     Ok(command)
 }

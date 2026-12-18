@@ -1,3 +1,4 @@
+use acacia_asset::RuntimeRole;
 use acacia_editor::host::{EditorHost, command_response};
 use acacia_editor::session::{EditorCommandErrorKind, EditorCommandResult, EditorJobId, EditorRefreshHint};
 use acacia_editor::state::ConsoleEntry;
@@ -76,8 +77,8 @@ fn requested_player_build(request: &EditorHostRequest) -> Result<PlayerBuild, St
     if let Some(EditorHostValue::Bool(aot)) = request.arguments.get("aot") {
         build.aot = Some(*aot);
     }
-    if let Some(EditorHostValue::Bool(headless)) = request.arguments.get("headless") {
-        build.headless = *headless;
+    if let Some(EditorHostValue::Bool(true)) = request.arguments.get("headless") {
+        build.role = RuntimeRole::Server;
     }
     Ok(build)
 }

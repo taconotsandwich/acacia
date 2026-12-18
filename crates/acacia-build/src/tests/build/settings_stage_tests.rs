@@ -23,7 +23,14 @@ fn runtime_settings_stage_project_and_player_but_not_user_scope() {
         "grid_size = 32\n",
     );
 
-    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let ctx = BuildContext::new(
+        project_dir,
+        BuildProfile::Dev,
+        TargetPlatform::Linux,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
     step_copy_project_settings(&ctx).unwrap();
     step_write_runtime_manifest(&ctx).unwrap();
 
@@ -101,7 +108,14 @@ fn runtime_settings_skip_authoring_consumed_files() {
         "max_save_slots = 3\n",
     );
 
-    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let ctx = BuildContext::new(
+        project_dir,
+        BuildProfile::Dev,
+        TargetPlatform::Linux,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
     step_copy_project_settings(&ctx).unwrap();
     step_write_runtime_manifest(&ctx).unwrap();
 
@@ -169,7 +183,14 @@ fn runtime_settings_skip_provider_settings_for_disabled_packages() {
         "roots = \"media\"\n",
     );
 
-    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let ctx = BuildContext::new(
+        project_dir,
+        BuildProfile::Dev,
+        TargetPlatform::Linux,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
     step_copy_project_settings(&ctx).unwrap();
     step_write_runtime_manifest(&ctx).unwrap();
 
@@ -240,7 +261,14 @@ fn runtime_settings_stage_the_video_filesystem_policy_for_a_video_build() {
         "roots = \"media\"\n",
     );
 
-    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let ctx = BuildContext::new(
+        project_dir,
+        BuildProfile::Dev,
+        TargetPlatform::Linux,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
     step_copy_project_settings(&ctx).unwrap();
     step_write_runtime_manifest(&ctx).unwrap();
 
@@ -282,7 +310,7 @@ fn runtime_settings_skip_client_only_provider_settings_for_server_builds() {
     );
 
     let ctx =
-        BuildContext::new_server(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+        BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux, RuntimeRole::Server, None).unwrap();
     step_copy_project_settings(&ctx).unwrap();
     step_write_runtime_manifest(&ctx).unwrap();
 
@@ -340,7 +368,14 @@ fn skipped_settings_notices_name_the_packages_that_register_the_provider_in_the_
     let navigation = "skipping settings/project/navigation.acaciadata: provider 'navigation' requires \
                       engine package(s) acacia-navigation2d, acacia-navigation3d not enabled for this build";
 
-    let client = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let client = BuildContext::new(
+        project_dir,
+        BuildProfile::Dev,
+        TargetPlatform::Linux,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
     assert_eq!(
         sorted_notices(&client),
         [
@@ -351,7 +386,7 @@ fn skipped_settings_notices_name_the_packages_that_register_the_provider_in_the_
     );
 
     let server =
-        BuildContext::new_server(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+        BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux, RuntimeRole::Server, None).unwrap();
     assert_eq!(
         sorted_notices(&server),
         [
@@ -384,7 +419,7 @@ requires = ["Keyboard", "Mouse"]
 requires = ["TouchScreen"]
 "#,
     );
-    let context = BuildContext::new(root, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let context = BuildContext::new(root, BuildProfile::Dev, TargetPlatform::Linux, RuntimeRole::Client, None).unwrap();
     step_copy_project_settings(&context).unwrap();
     step_write_runtime_manifest(&context).unwrap();
     let bytes = std::fs::read(
@@ -416,7 +451,14 @@ fn runtime_settings_stage_sort_layers_for_rendering_client_only() {
         "type = \"SortLayerSettingsAsset\"\nlayers = [\"Default\", \"Foreground\", \"UI\"]\n",
     );
 
-    let client = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let client = BuildContext::new(
+        project_dir,
+        BuildProfile::Dev,
+        TargetPlatform::Linux,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
     step_copy_project_settings(&client).unwrap();
     step_write_runtime_manifest(&client).unwrap();
     assert!(client.build_dir.join("data/settings/project/sort_layers.acaciadata").is_file());
@@ -427,7 +469,14 @@ fn runtime_settings_stage_sort_layers_for_rendering_client_only() {
             .any(|path| path == "settings/project/sort_layers.acaciadata")
     );
 
-    let server = BuildContext::new_server(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let server = BuildContext::new(
+        project_dir,
+        BuildProfile::Dev,
+        TargetPlatform::Linux,
+        RuntimeRole::Server,
+        None,
+    )
+    .unwrap();
     step_copy_project_settings(&server).unwrap();
     step_write_runtime_manifest(&server).unwrap();
     assert!(!server.build_dir.join("data/settings/project/sort_layers.acaciadata").exists());
@@ -481,7 +530,14 @@ fn manifest_staging_and_input_validation_share_one_settings_selection() {
         write_settings_file(project_dir, path, text);
     }
 
-    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let ctx = BuildContext::new(
+        project_dir,
+        BuildProfile::Dev,
+        TargetPlatform::Linux,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
     step_copy_project_settings(&ctx).unwrap();
     step_write_runtime_manifest(&ctx).unwrap();
 
@@ -520,7 +576,14 @@ fn input_settings_are_selected_for_every_reader_when_the_input_package_is_enable
         "gamepad_deadzone = 0.25\n",
     );
 
-    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let ctx = BuildContext::new(
+        project_dir,
+        BuildProfile::Dev,
+        TargetPlatform::Linux,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
     step_copy_project_settings(&ctx).unwrap();
     step_write_runtime_manifest(&ctx).unwrap();
 

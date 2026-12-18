@@ -25,14 +25,14 @@ fn play_and_inspection_use_engine_toolchain() {
             binary: root.join("bin"),
             target: None,
             release: false,
-            server: false,
+            role: RuntimeRole::Client,
             inputs: ImageInputs::resolve(
                 &ProjectManifest::default(),
                 env!("ACACIA_PROJECT_TARGET").to_owned(),
                 ProjectImageBuildOptions {
                     target: None,
                     release: false,
-                    server: false,
+                    role: RuntimeRole::Client,
                     mode: ScriptImageMode::Play,
                     tests: ProjectTestImage::None,
                 },

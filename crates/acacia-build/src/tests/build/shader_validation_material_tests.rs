@@ -177,7 +177,14 @@ fn pack_bakes_authored_material_shader_and_instance_metadata() {
     let project_dir = dir.path();
     write_material_source_project(project_dir, &["acacia-rendering"]);
 
-    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let ctx = BuildContext::new(
+        project_dir,
+        BuildProfile::Dev,
+        TargetPlatform::Linux,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
     let report = import_for_build_report(&ctx);
     assert!(report.project_materials.compiled);
     assert_eq!(report.project_materials.shader_backend_compiles, 1);
@@ -292,7 +299,14 @@ fn build_reuses_stage2_client_outputs_without_recompiling() {
     let project_dir = dir.path();
     write_material_source_project(project_dir, &["acacia-rendering"]);
 
-    let initial_ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let initial_ctx = BuildContext::new(
+        project_dir,
+        BuildProfile::Dev,
+        TargetPlatform::Linux,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
     step_import(&initial_ctx).unwrap();
     let ids = resolve_material_fixture_ids(project_dir);
 
@@ -322,7 +336,14 @@ fn build_reuses_stage2_client_outputs_without_recompiling() {
         .generation_sha256()
         .cloned();
 
-    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let ctx = BuildContext::new(
+        project_dir,
+        BuildProfile::Dev,
+        TargetPlatform::Linux,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
     let output = build_and_pack_content_groups(&ctx).unwrap();
     assert!(
         !cache_dir.exists(),
@@ -375,7 +396,7 @@ fn editor_import_warms_disk_cache_for_client_and_tool_builds() {
     let editor_target = acacia_asset::ImportTarget::for_role("linux", ImportRole::Editor).unwrap();
     let editor_service = acacia_import::ProjectImportService::open_with_registry_validation_mode(
         project_dir,
-        acacia_import::HostPluginRole::Client,
+        acacia_asset::RuntimeRole::Client,
         &editor_target,
         acacia_import::RegistryValidationMode::Strict,
         acacia_import::ImportPreparationControl {
@@ -392,7 +413,14 @@ fn editor_import_warms_disk_cache_for_client_and_tool_builds() {
     drop(editor_service);
 
     // Client build's import step hits the warmed disk cache for Ash and both materials.
-    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let ctx = BuildContext::new(
+        project_dir,
+        BuildProfile::Dev,
+        TargetPlatform::Linux,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
     let client_report = import_for_build_report(&ctx);
     assert!(client_report.project_materials.compiled);
     assert_eq!(client_report.project_materials.shader_backend_compiles, 0);
@@ -425,7 +453,14 @@ fn editor_import_warms_disk_cache_for_client_and_tool_builds() {
          [engine.packages]\nenabled = [\"acacia-rendering\"]\n",
     )
     .unwrap();
-    let tool_ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let tool_ctx = BuildContext::new(
+        project_dir,
+        BuildProfile::Dev,
+        TargetPlatform::Linux,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
     let tool_target = tool_ctx.import_target().unwrap();
     let stale_err = step_build_shader_library(&tool_ctx)
         .expect_err("stale Stage 2 compilation after ProjectKind change must fail")
@@ -538,7 +573,14 @@ tint = {{ color = {{ r = 0.2, g = 0.8, b = 0.4, a = 1.0 }} }}
     )
     .unwrap();
 
-    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let ctx = BuildContext::new(
+        project_dir,
+        BuildProfile::Dev,
+        TargetPlatform::Linux,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
     step_import(&ctx).unwrap();
     let material_shader_id = acacia_asset::ProjectImportStore::open(project_dir)
         .unwrap()

@@ -1,7 +1,7 @@
 use super::*;
 use crate::retarget_authoring::RetargetMapEdit;
 use acacia_animation3d::retarget::{BonePath, RetargetBoneMapping, RetargetTranslation};
-use acacia_import::HostPluginRole;
+use acacia_asset::RuntimeRole;
 
 use crate::test_rig as fixture;
 
@@ -25,7 +25,7 @@ impl Fixture {
         std::fs::write(root.join("acacia.toml"), "[project]\nname = \"retarget-authoring\"\n[engine]\nversion = \"test\"\n[engine.packages]\nenabled = [\"acacia-animation3d\", \"acacia-import-gltf\"]\n").unwrap();
         let worker = acacia_editor::project::fixture_worker_executable();
         let target = ImportTarget::editor();
-        let service = ProjectImportService::open_with_worker(&root, HostPluginRole::Client, &target, &worker).unwrap();
+        let service = ProjectImportService::open_with_worker(&root, RuntimeRole::Client, &target, &worker).unwrap();
         let source_path = fixture::write_rig(&root.join("assets"), "source", 1.0);
         let target_path = fixture::write_rig(&root.join("assets"), "target", 2.0);
         let source = service.import_file(&source_path).unwrap();

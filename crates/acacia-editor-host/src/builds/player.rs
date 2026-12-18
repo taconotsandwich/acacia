@@ -3,6 +3,7 @@
 
 use std::time::Duration;
 
+use acacia_asset::RuntimeRole;
 use acacia_editor_protocol::build::BuildResultKind;
 use acacia_engine_packages::PlatformBuildTargetSpec;
 
@@ -26,8 +27,8 @@ pub struct PlayerBuild {
     pub output_path: Option<std::path::PathBuf>,
     pub startup_node_asset: Option<String>,
     pub aot: Option<bool>,
-    /// Build the headless server player (`acacia build --server`).
-    pub headless: bool,
+    /// The client player, or the dedicated server.
+    pub role: RuntimeRole,
     pub origin: PlayerBuildOrigin,
 }
 
@@ -39,7 +40,7 @@ impl PlayerBuild {
             output_path: None,
             startup_node_asset: None,
             aot: None,
-            headless: false,
+            role: RuntimeRole::Client,
             origin: PlayerBuildOrigin::Pipeline,
         }
     }

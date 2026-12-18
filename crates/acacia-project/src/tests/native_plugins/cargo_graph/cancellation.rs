@@ -92,7 +92,7 @@ fn resolver_child() {
         &project,
         &manifest(),
         "x86_64-unknown-linux-gnu",
-        false,
+        RuntimeRole::Client,
         Some(deadline),
         &|| canceled && project.join("tree-started").exists(),
     );

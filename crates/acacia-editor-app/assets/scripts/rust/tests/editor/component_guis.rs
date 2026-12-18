@@ -38,7 +38,7 @@ fn turret_editor(rust: bool, drawer: bool) -> ([tempfile::TempDir; 2], App, Sess
     );
     let imports = acacia_import::ProjectImportService::open_with_worker(
         project.path(),
-        acacia_import::HostPluginRole::Client,
+        acacia_asset::RuntimeRole::Client,
         &acacia_asset::ImportTarget::editor(),
         &worker,
     )

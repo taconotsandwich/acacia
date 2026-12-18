@@ -100,7 +100,14 @@ enabled = ["acacia-rendering2d"]
     std::fs::create_dir_all(project_dir.join("assets")).unwrap();
     ensure_import_target(project_dir, &test_target());
 
-    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let ctx = BuildContext::new(
+        project_dir,
+        BuildProfile::Dev,
+        TargetPlatform::Linux,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
     let output = step_build_shader_library(&ctx).unwrap();
     let library = acacia_shader::ShaderLibrary::decode(
         &std::fs::read(output.library_path.expect("2D player shader library")).unwrap(),
@@ -155,7 +162,14 @@ enabled = ["acacia-rendering2d"]
     std::fs::create_dir_all(project_dir.join("assets")).unwrap();
     ensure_import_target(project_dir, &test_target());
 
-    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let ctx = BuildContext::new(
+        project_dir,
+        BuildProfile::Dev,
+        TargetPlatform::Linux,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
     let output = step_build_shader_library(&ctx).unwrap();
     let library = acacia_shader::ShaderLibrary::decode(
         &std::fs::read(output.library_path.expect("2D player shader library")).unwrap(),
@@ -207,7 +221,14 @@ fn pack_replaces_project_wgsl_with_baked_shader_asset() {
     std::fs::create_dir_all(project_dir.join("assets/shaders")).unwrap();
     std::fs::write(project_dir.join("assets/shaders/tint.wgsl"), CLEAN_WGSL).unwrap();
 
-    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let ctx = BuildContext::new(
+        project_dir,
+        BuildProfile::Dev,
+        TargetPlatform::Linux,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
     step_import(&ctx).unwrap();
     let id = acacia_asset::ProjectImportStore::open(project_dir)
         .unwrap()
@@ -275,7 +296,14 @@ fn fs_main(input: AcaciaSurfaceVertexOutput) -> @location(0) vec4<f32> {{
     );
     std::fs::write(project_dir.join("assets/shaders/surface.wgsl"), source).unwrap();
 
-    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let ctx = BuildContext::new(
+        project_dir,
+        BuildProfile::Dev,
+        TargetPlatform::Linux,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
     step_import(&ctx).unwrap();
     let id = acacia_asset::ProjectImportStore::open(project_dir)
         .unwrap()
@@ -323,7 +351,14 @@ enabled = ["acacia-rendering"]
     std::fs::create_dir_all(project_dir.join("assets/shaders")).unwrap();
     std::fs::write(project_dir.join("assets/shaders/compute.wgsl"), CLEAN_WGSL).unwrap();
 
-    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let ctx = BuildContext::new(
+        project_dir,
+        BuildProfile::Dev,
+        TargetPlatform::Linux,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
     let error = step_import(&ctx)
         .expect_err("compute shaders require the compute package")
         .to_string();
@@ -346,7 +381,14 @@ fn pack_fails_on_broken_wgsl_asset() {
     )
     .unwrap();
 
-    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let ctx = BuildContext::new(
+        project_dir,
+        BuildProfile::Dev,
+        TargetPlatform::Linux,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
     let err = step_import(&ctx)
         .expect_err("broken shader must fail the build's import step")
         .to_string();
@@ -393,7 +435,14 @@ enabled = ["acacia-rendering"]
     )
     .unwrap();
 
-    let initial_ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let initial_ctx = BuildContext::new(
+        project_dir,
+        BuildProfile::Dev,
+        TargetPlatform::Linux,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
     step_import(&initial_ctx).unwrap();
     let store = acacia_asset::ProjectImportStore::open(project_dir).unwrap();
     let id_root = store
@@ -432,7 +481,14 @@ compression = "lz4"
     )
     .unwrap();
 
-    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let ctx = BuildContext::new(
+        project_dir,
+        BuildProfile::Dev,
+        TargetPlatform::Linux,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
     build_and_pack_content_groups(&ctx).unwrap();
 
     let fx_path = ctx.build_dir.join("data/groups/fx.group");
@@ -463,7 +519,14 @@ fn pack_fails_on_unresolved_wgsl_import() {
     )
     .unwrap();
 
-    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let ctx = BuildContext::new(
+        project_dir,
+        BuildProfile::Dev,
+        TargetPlatform::Linux,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
     let err = step_import(&ctx)
         .expect_err("unresolved import must fail the build's import step")
         .to_string();
@@ -504,7 +567,14 @@ fn pack_particle_effect(
         )
     );
     write_project_registry(project_dir, &registry_toml);
-    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let ctx = BuildContext::new(
+        project_dir,
+        BuildProfile::Dev,
+        TargetPlatform::Linux,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
     build_and_pack_content_groups(&ctx)
 }
 
@@ -615,7 +685,14 @@ fn pack_fails_on_invalid_particle_effect_import_output() {
     );
     write_project_registry(project_dir, &registry_toml);
 
-    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let ctx = BuildContext::new(
+        project_dir,
+        BuildProfile::Dev,
+        TargetPlatform::Linux,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
     let err = build_and_pack_content_groups(&ctx)
         .expect_err("unparseable effect must fail the pack step");
     assert!(

@@ -22,7 +22,14 @@ enabled = ["acacia-script-cs"]
     if csproj {
         std::fs::write(scripts_dir.join("SdkPin.csproj"), r#"<Project Sdk="Acacia.Sdk" />"#).unwrap();
     }
-    BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap()
+    BuildContext::new(
+        project_dir,
+        BuildProfile::Dev,
+        TargetPlatform::Linux,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap()
 }
 
 #[cfg(feature = "scripting")]

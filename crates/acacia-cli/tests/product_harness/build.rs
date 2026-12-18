@@ -87,7 +87,7 @@ pub(super) fn build_product(workspace: &Path, project: &Path, server: bool, carg
         .arg(project)
         .args(["--target", "linux"]);
     if server {
-        command.arg("--server");
+        command.args(["--role", "server"]);
     }
     let status = command
         .status()

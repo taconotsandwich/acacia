@@ -124,7 +124,7 @@ fn app_commands_resolve_asio_tools_only_for_enabled_windows_client_hosts() {
     const CHILD: &str = "ACACIA_ASIO_COMMAND_FIXTURE";
     if let Ok(scenario) = std::env::var(CHILD) {
         for enabled in [false, true] {
-            for server in [false, true] {
+            for role in [acacia_asset::RuntimeRole::Client, acacia_asset::RuntimeRole::Server] {
                 for mode in [ScriptImageMode::Play, ScriptImageMode::Inspection] {
                     for target in [Some("x86_64-pc-windows-msvc"), Some("aarch64-apple-darwin"), None] {
                         let directory = tempfile::tempdir().unwrap();
@@ -138,7 +138,7 @@ fn app_commands_resolve_asio_tools_only_for_enabled_windows_client_hosts() {
                             ProjectImageBuildOptions {
                                 target,
                                 release: false,
-                                server,
+                                role,
                                 mode,
                                 tests: ProjectTestImage::None,
                             },
@@ -147,7 +147,7 @@ fn app_commands_resolve_asio_tools_only_for_enabled_windows_client_hosts() {
                         )
                         .unwrap();
                         let required = enabled
-                            && !server
+                            && !role.is_server()
                             && mode == ScriptImageMode::Play
                             && target.map_or(cfg!(target_os = "windows"), |target| target.contains("-windows-"));
                         let command = build.command();

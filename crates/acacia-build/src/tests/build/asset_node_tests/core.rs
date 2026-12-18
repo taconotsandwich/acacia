@@ -40,7 +40,14 @@ enabled = []
     )
     .unwrap();
 
-    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let ctx = BuildContext::new(
+        project_dir,
+        BuildProfile::Dev,
+        TargetPlatform::Linux,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
     step_import(&ctx).unwrap();
 
     let target = ctx.import_target().unwrap();
@@ -97,7 +104,14 @@ enabled = []
 "#,
     )
     .unwrap();
-    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let ctx = BuildContext::new(
+        project_dir,
+        BuildProfile::Dev,
+        TargetPlatform::Linux,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
 
     // A project with no mixer settings has nothing to validate.
     step_validate_project_audio_buses(&ctx).unwrap();
@@ -420,7 +434,14 @@ intensity = 50.0
     );
     std::fs::write(project_dir.join("assets/worlds/complex.acacia"), tree_toml).unwrap();
 
-    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let ctx = BuildContext::new(
+        project_dir,
+        BuildProfile::Dev,
+        TargetPlatform::Linux,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
     step_pack_nodes(&ctx).unwrap();
 
     let bin_path = ctx.build_dir.join("data/worlds/complex.bin");
@@ -496,7 +517,14 @@ kind = "no-std"
 "#,
         )
         .unwrap();
-        let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+        let ctx = BuildContext::new(
+            project_dir,
+            BuildProfile::Dev,
+            TargetPlatform::Linux,
+            RuntimeRole::Client,
+            None,
+        )
+        .unwrap();
         step_import(&ctx).unwrap();
         return;
     }

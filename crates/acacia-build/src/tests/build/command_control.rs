@@ -16,7 +16,14 @@ fn context() -> (tempfile::TempDir, BuildContext) {
         "[project]\nname = \"command-control\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n",
     )
     .unwrap();
-    let context = BuildContext::new(directory.path(), BuildProfile::Dev, TargetPlatform::detect_host()).unwrap();
+    let context = BuildContext::new(
+        directory.path(),
+        BuildProfile::Dev,
+        TargetPlatform::detect_host(),
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
     (directory, context)
 }
 

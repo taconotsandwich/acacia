@@ -135,7 +135,7 @@ pub(super) fn import_project(root: &std::path::Path) {
     );
     let imports = acacia_import::ProjectImportService::open_with_worker(
         root,
-        acacia_import::HostPluginRole::Client,
+        acacia_asset::RuntimeRole::Client,
         &acacia_asset::ImportTarget::editor(),
         &worker,
     )

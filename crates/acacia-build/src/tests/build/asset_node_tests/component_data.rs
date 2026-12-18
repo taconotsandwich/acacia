@@ -87,7 +87,14 @@ enabled = ["acacia-rendering3d"]
     )
     .unwrap();
 
-    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let ctx = BuildContext::new(
+        project_dir,
+        BuildProfile::Dev,
+        TargetPlatform::Linux,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
     let error = step_pack_nodes(&ctx)
         .expect_err("a DirectionalLight3D missing casts_shadows must fail packing");
     let BuildError::Assets(inner) = error else {
@@ -136,7 +143,14 @@ enabled = ["acacia-rendering3d"]
     )
     .unwrap();
 
-    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let ctx = BuildContext::new(
+        project_dir,
+        BuildProfile::Dev,
+        TargetPlatform::Linux,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
     step_pack_nodes(&ctx).expect("a current-shape DirectionalLight3D must pack cleanly");
     assert!(ctx.build_dir.join("data/worlds/main.bin").is_file());
 }
@@ -165,7 +179,14 @@ enabled = ["acacia-rendering3d"]
     assert!(issues.is_empty(), "fixture canonicalizes before decoding: {issues:?}");
     acacia_node::write_node_file(&project_dir.join("assets/worlds/main.acacia"), &canonical).unwrap();
 
-    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let ctx = BuildContext::new(
+        project_dir,
+        BuildProfile::Dev,
+        TargetPlatform::Linux,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
     let error = step_pack_nodes(&ctx)
         .expect_err("canonical component payloads must also run through runtime decoding");
     let BuildError::Assets(inner) = error else {
@@ -210,7 +231,14 @@ enabled = []
     )
     .unwrap();
 
-    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let ctx = BuildContext::new(
+        project_dir,
+        BuildProfile::Dev,
+        TargetPlatform::Linux,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
     let error = step_pack_nodes(&ctx)
         .expect_err("a component from an unlinked package must fail packing");
     let BuildError::Assets(inner) = error else {

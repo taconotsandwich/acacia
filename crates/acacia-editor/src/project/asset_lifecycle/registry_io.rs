@@ -1,8 +1,8 @@
 use std::path::Path;
 
-use acacia_asset::{AssetRegistry, ImportTarget, ProjectImportStore, ProjectImportWrite};
+use acacia_asset::{AssetRegistry, ImportTarget, ProjectImportStore, ProjectImportWrite, RuntimeRole};
 use acacia_core::AssetId;
-use acacia_import::{HostPluginRole, ProjectImportService, RegistryValidationMode};
+use acacia_import::{ProjectImportService, RegistryValidationMode};
 
 use super::super::EditorProjectError;
 
@@ -11,11 +11,7 @@ pub(crate) fn project_import_service_for_project(
     import_worker: Option<&Path>,
 ) -> Result<ProjectImportService, EditorProjectError> {
     let target = ImportTarget::default();
-    // The editor target and the client host role are not in tension:
-    // `HostPluginRole` only decides whether importer plugins are built for a
-    // dedicated server, and the editor is not one. Every non-server role loads
-    // the same importer set.
-    project_import_service_for_project_target(project_dir, HostPluginRole::Client, &target, import_worker)
+    project_import_service_for_project_target(project_dir, target.role().runtime_role(), &target, import_worker)
 }
 
 /// Open the import service the editor reads a project through.
@@ -29,7 +25,7 @@ pub(crate) fn project_import_service_for_project(
 /// other registry defect still fails the open.
 pub(crate) fn project_import_service_for_project_target(
     project_dir: &Path,
-    role: HostPluginRole,
+    role: RuntimeRole,
     target: &ImportTarget,
     import_worker: Option<&Path>,
 ) -> Result<ProjectImportService, EditorProjectError> {

@@ -1,3 +1,4 @@
+use acacia_asset::RuntimeRole;
 use acacia_project::manifest::BuildHostKind;
 
 use crate::error::BuildError;
@@ -7,13 +8,13 @@ use super::context::{BuildContext, OwnedHostSelection};
 use super::no_std_host::NoStdHostShape;
 
 pub(super) fn validate_host_build_config(ctx: &BuildContext, managed_mode_override: bool) -> Result<(), BuildError> {
-    validate_host_build_config_parts(ctx.target, &ctx.host_selection, ctx.is_server(), managed_mode_override)
+    validate_host_build_config_parts(ctx.target, &ctx.host_selection, ctx.role, managed_mode_override)
 }
 
 pub(super) fn validate_host_build_config_parts(
     target: TargetPlatform,
     selection: &OwnedHostSelection,
-    server: bool,
+    role: RuntimeRole,
     managed_mode_override: bool,
 ) -> Result<(), BuildError> {
     if let Some((name, profile)) = selection.profile()
@@ -41,7 +42,7 @@ pub(super) fn validate_host_build_config_parts(
                 target: target.package_token().to_string(),
             });
         }
-        if server {
+        if role.is_server() {
             return Err(BuildError::NoStdServer);
         }
         if managed_mode_override {

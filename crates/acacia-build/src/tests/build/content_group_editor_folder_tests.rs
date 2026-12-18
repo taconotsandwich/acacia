@@ -31,7 +31,14 @@ enabled = ["acacia-ui"]
         std::fs::write(path, markup).unwrap();
     }
 
-    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let ctx = BuildContext::new(
+        project_dir,
+        BuildProfile::Dev,
+        TargetPlatform::Linux,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
     step_import(&ctx).unwrap();
     let target = ctx.import_target().unwrap();
     let store = acacia_asset::ProjectImportStore::open(project_dir).unwrap();

@@ -24,6 +24,8 @@ enabled = []
         &project_dir.canonicalize().unwrap(),
         BuildProfile::Dev,
         TargetPlatform::Linux,
+        RuntimeRole::Client,
+        None,
     )
     .unwrap();
     // BuildContext canonicalizes the project dir up front, so all derived paths
@@ -73,7 +75,14 @@ target = "aarch64-unknown-none"
     )
     .unwrap();
 
-    let ctx = BuildContext::new(dir.path(), BuildProfile::Release, TargetPlatform::Bare).unwrap();
+    let ctx = BuildContext::new(
+        dir.path(),
+        BuildProfile::Release,
+        TargetPlatform::Bare,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
     assert_eq!(ctx.rust_target(), "aarch64-unknown-none");
     assert_eq!(ctx.architecture(), "aarch64");
     assert_eq!(
@@ -94,7 +103,7 @@ target = "aarch64-unknown-none"
 fn build_context_rejects_bare_without_a_selected_profile() {
     let dir = tempfile::tempdir().unwrap();
     write_context_manifest(dir.path(), "[]");
-    let error = BuildContext::new(dir.path(), BuildProfile::Release, TargetPlatform::Bare)
+    let error = BuildContext::new(dir.path(), BuildProfile::Release, TargetPlatform::Bare, RuntimeRole::Client, None)
         .err()
         .expect("bare without a host profile must fail");
     assert!(
@@ -129,10 +138,11 @@ target = "thumbv7em-none-eabihf"
     )
     .unwrap();
 
-    let ctx = BuildContext::new_with_host(
+    let ctx = BuildContext::new(
         dir.path(),
         BuildProfile::Release,
         TargetPlatform::Bare,
+        RuntimeRole::Client,
         Some("sensor"),
     )
     .unwrap();
@@ -161,9 +171,16 @@ enabled = []
     )
     .unwrap();
 
-    let client = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let client = BuildContext::new(
+        project_dir,
+        BuildProfile::Dev,
+        TargetPlatform::Linux,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
     let server =
-        BuildContext::new_server(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+        BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux, RuntimeRole::Server, None).unwrap();
 
     let canonical = dunce::canonicalize(project_dir).unwrap();
     assert_eq!(server.build_dir, client.build_dir.join("server"));
@@ -210,16 +227,23 @@ enabled = ["acacia-lighting2d", "acacia-tilemap", "acacia-timeline", "acacia-phy
     )
     .unwrap();
 
-    let client = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let client = BuildContext::new(
+        project_dir,
+        BuildProfile::Dev,
+        TargetPlatform::Linux,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
     let server =
-        BuildContext::new_server(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+        BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux, RuntimeRole::Server, None).unwrap();
 
     assert!(client.engine_packages.contains("acacia-lighting2d"));
     assert!(client.engine_packages.contains("acacia-timeline"));
     assert_eq!(server.engine_packages, client.engine_packages);
 
     let features =
-        runtime_cargo_features_for_build(&server.engine_packages, true, TargetPlatform::Linux);
+        runtime_cargo_features_for_build(&server.engine_packages, RuntimeRole::Server, TargetPlatform::Linux);
     assert!(features.iter().any(|i| i == "internal-server-tilemap"));
     assert!(features.iter().any(|i| i == "acacia-physics2d"));
     assert!(features.iter().any(|i| i == "acacia-animation3d"));
@@ -253,9 +277,16 @@ fn build_context_resolves_the_runtime_packages_of_its_role() {
         dir.path(),
         r#"["acacia-tilemap", "acacia-video", "acacia-physics2d", "acacia-http-server"]"#,
     );
-    let client = BuildContext::new(dir.path(), BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let client = BuildContext::new(
+        dir.path(),
+        BuildProfile::Dev,
+        TargetPlatform::Linux,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
     let server =
-        BuildContext::new_server(dir.path(), BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+        BuildContext::new(dir.path(), BuildProfile::Dev, TargetPlatform::Linux, RuntimeRole::Server, None).unwrap();
 
     assert_eq!(server.engine_packages, client.engine_packages);
     for ctx in [&client, &server] {
@@ -300,7 +331,7 @@ fn server_build_rejects_non_desktop_targets_before_building() {
         dir.path(),
         BuildProfile::Dev,
         TargetPlatform::Web,
-        ImportRole::Server,
+        RuntimeRole::Server,
     )
     .unwrap_err();
 
@@ -336,8 +367,8 @@ fn build_context_adds_platform_only_for_an_unconfigured_native_host() {
     let dir = tempfile::tempdir().unwrap();
     write_context_manifest(dir.path(), "[]");
 
-    let client = BuildContext::new(dir.path(), BuildProfile::Dev, host).unwrap();
-    let server = BuildContext::new_server(dir.path(), BuildProfile::Dev, host).unwrap();
+    let client = BuildContext::new(dir.path(), BuildProfile::Dev, host, RuntimeRole::Client, None).unwrap();
+    let server = BuildContext::new(dir.path(), BuildProfile::Dev, host, RuntimeRole::Server, None).unwrap();
     let host_package = acacia_engine_packages::host_platform_package_id();
     assert!(client.engine_packages.contains(host_package));
     assert!(client.engine_packages.contains("acacia-platform-build"));
@@ -350,7 +381,14 @@ fn build_context_adds_platform_only_for_an_unconfigured_native_host() {
 fn build_context_keeps_explicit_and_cross_platforms_strict() {
     let cross = tempfile::tempdir().unwrap();
     write_context_manifest(cross.path(), "[]");
-    let cross = BuildContext::new(cross.path(), BuildProfile::Dev, TargetPlatform::Web).unwrap();
+    let cross = BuildContext::new(
+        cross.path(),
+        BuildProfile::Dev,
+        TargetPlatform::Web,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
     assert!(!cross.engine_packages.contains("acacia-platform-build"));
     assert!(validate_platform_build_package(TargetPlatform::Web, &cross.engine_packages).is_err());
 
@@ -360,7 +398,7 @@ fn build_context_keeps_explicit_and_cross_platforms_strict() {
     for enabled in ["[\"acacia-platform-build\"]", "[\"acacia-platform-web\"]"] {
         let explicit = tempfile::tempdir().unwrap();
         write_context_manifest(explicit.path(), enabled);
-        let explicit = BuildContext::new(explicit.path(), BuildProfile::Dev, host).unwrap();
+        let explicit = BuildContext::new(explicit.path(), BuildProfile::Dev, host, RuntimeRole::Client, None).unwrap();
         assert!(
             !explicit
                 .engine_packages
@@ -407,8 +445,8 @@ fn platform_build_validation_requires_concrete_platform_package() {
     );
 
     let video_packages = acacia_engine_packages::resolve_engine_packages(["acacia-video"]).unwrap();
-    let client_video = runtime_engine_package_ids_for_build(&video_packages, ImportRole::Client);
-    let server_video = runtime_engine_package_ids_for_build(&video_packages, ImportRole::Server);
+    let client_video = runtime_engine_package_ids_for_build(&video_packages, RuntimeRole::Client);
+    let server_video = runtime_engine_package_ids_for_build(&video_packages, RuntimeRole::Server);
     let host = TargetPlatform::detect_native_host().unwrap();
     validate_engine_package_target_support(host, &client_video).unwrap();
     let err = validate_engine_package_target_support(TargetPlatform::Web, &client_video).unwrap_err();
@@ -470,9 +508,16 @@ fn server_build_selects_its_startup_world_without_changing_the_client() {
     )
     .unwrap();
 
-    let client = BuildContext::new(dir.path(), BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let client = BuildContext::new(
+        dir.path(),
+        BuildProfile::Dev,
+        TargetPlatform::Linux,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
     let server =
-        BuildContext::new_server(dir.path(), BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+        BuildContext::new(dir.path(), BuildProfile::Dev, TargetPlatform::Linux, RuntimeRole::Server, None).unwrap();
     assert_eq!(
         client.manifest.build.startup_world.as_deref(),
         Some("assets/scenes/client.acacia")
@@ -502,7 +547,7 @@ fn server_build_rejects_a_startup_world_outside_the_project() {
         format!("{original}\n[build]\nserver_startup_world = \"../server.acacia\"\n"),
     )
     .unwrap();
-    let error = BuildContext::new_server(dir.path(), BuildProfile::Dev, TargetPlatform::Linux)
+    let error = BuildContext::new(dir.path(), BuildProfile::Dev, TargetPlatform::Linux, RuntimeRole::Server, None)
         .err()
         .expect("server startup must remain inside the project");
     assert!(

@@ -28,7 +28,7 @@ fn runtime_commands_select_the_target_profile_and_scope_overrides() {
             "[project]\nname = 'profile-test'\n[engine]\nversion = '0.1.0'\n[engine.packages]\nenabled = []\n",
         )
         .unwrap();
-        let ctx = BuildContext::new(dir.path(), profile, target).unwrap();
+        let ctx = BuildContext::new(dir.path(), profile, target, RuntimeRole::Client, None).unwrap();
         std::fs::create_dir_all(ctx.build_dir.join("data")).unwrap();
         std::fs::write(
             ctx.build_dir.join("data/catalog.bin"),

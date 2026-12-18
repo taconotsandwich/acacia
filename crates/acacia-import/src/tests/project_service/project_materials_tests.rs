@@ -2,12 +2,11 @@ use std::collections::HashSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use acacia_asset::{CompiledOutputState, ImportRole, ImportTarget, ProjectImportStore};
+use acacia_asset::{CompiledOutputState, ImportRole, ImportTarget, ProjectImportStore, RuntimeRole};
 use acacia_core::{AssetId, ShaderBackend};
 use acacia_shader::{Shader, ShaderLibrary, VariantKey};
 
 use super::ProjectImportService;
-use crate::project_catalog::HostPluginRole;
 use crate::test_support::fixture_worker_path;
 use crate::{
     ArtifactChangeKind, EditorTargetHeal, ImportBatchCancellation, ImportBatchCompletion, ImportOptions,
@@ -121,12 +120,7 @@ impl MaterialProjectFixture {
     }
 
     fn open_service(&self, target: &ImportTarget) -> ProjectImportService {
-        let role = if target.role() == ImportRole::Server {
-            HostPluginRole::Server
-        } else {
-            HostPluginRole::Client
-        };
-        ProjectImportService::open_with_worker(&self.root, role, target, &fixture_worker_path())
+        ProjectImportService::open_with_worker(&self.root, target.role().runtime_role(), target, &fixture_worker_path())
             .expect("open fixture import service")
     }
 
@@ -512,7 +506,7 @@ fn stage2_non_macos_macos_target_allows_include_only_and_rejects_runnable() {
 
     let macos_client = ImportTarget::for_role("macos", ImportRole::Client).expect("macos client target");
     let service =
-        ProjectImportService::open_with_worker(&root, HostPluginRole::Client, &macos_client, &fixture_worker_path())
+        ProjectImportService::open_with_worker(&root, RuntimeRole::Client, &macos_client, &fixture_worker_path())
             .expect("open macos client service");
     service
         .import_all()

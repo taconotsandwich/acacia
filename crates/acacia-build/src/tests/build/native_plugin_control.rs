@@ -63,7 +63,14 @@ fn native_plugin_build_cancels_a_blocked_build_script() {
     std::fs::write(plugin.join("src/lib.rs"), "pub fn probe() {}\n").unwrap();
     std::fs::write(plugin.join("build.rs"), "fn main() { std::fs::write(\"started\", \"ready\").unwrap(); std::thread::sleep(std::time::Duration::from_secs(30)); }\n").unwrap();
     acacia_project::cargo_workspace::write_default(dir.path(), &["plugin"]).unwrap();
-    let mut ctx = BuildContext::new(dir.path(), BuildProfile::Dev, TargetPlatform::detect_host()).unwrap();
+    let mut ctx = BuildContext::new(
+        dir.path(),
+        BuildProfile::Dev,
+        TargetPlatform::detect_host(),
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
     let canceled = Arc::new(AtomicBool::new(false));
     let finished = Arc::new(AtomicBool::new(false));
     ctx.process_cancellation = Some(canceled.clone());

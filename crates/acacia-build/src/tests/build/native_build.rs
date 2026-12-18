@@ -38,7 +38,7 @@ targets = ["{token}"]
         ),
     );
 
-    let ctx = BuildContext::new(project.path(), BuildProfile::Dev, target).unwrap();
+    let ctx = BuildContext::new(project.path(), BuildProfile::Dev, target, RuntimeRole::Client, None).unwrap();
     let mut output = Vec::new();
     let mut progress = BuildProgress::new(&mut output, 2);
     let managed = run_native_steps_then_compile_scripts(&mut progress, &ctx).unwrap();
@@ -72,7 +72,7 @@ targets = ["{token}"]
         ),
     );
 
-    let ctx = BuildContext::new(project.path(), BuildProfile::Dev, target).unwrap();
+    let ctx = BuildContext::new(project.path(), BuildProfile::Dev, target, RuntimeRole::Client, None).unwrap();
     let mut output = Vec::new();
     let mut progress = BuildProgress::new(&mut output, 2);
     let error = run_native_steps_then_compile_scripts(&mut progress, &ctx)
@@ -128,7 +128,14 @@ android = ["libVision.so"]
     );
 
     // macOS staging into Contents/Frameworks (and Mach-O signing path).
-    let macos_ctx = BuildContext::new(project.path(), BuildProfile::Release, TargetPlatform::MacOS).unwrap();
+    let macos_ctx = BuildContext::new(
+        project.path(),
+        BuildProfile::Release,
+        TargetPlatform::MacOS,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
     if cfg!(target_os = "macos") {
         step_run_native_build_steps(&macos_ctx).unwrap();
     } else {

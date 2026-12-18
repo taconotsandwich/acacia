@@ -115,7 +115,7 @@ Package: none. Zone: dev.
 
 - `acacia-build` (application builds, platforms, `EnvOverrides`),
   `acacia-engine-packages` (plans, artifacts, features),
-  `acacia-engine-identity` (capture), `acacia-project`,
+  `acacia-engine-identity` (capture), `acacia-asset`, `acacia-project`,
   `acacia-scripting-build`, `acacia-paths` (install layouts),
   `acacia-file-lock`, `acacia-fs`, `acacia-native-libs`, `acacia-dev-support`;
   `goblin` reads Mach-O load commands and ELF/Mach-O headers.

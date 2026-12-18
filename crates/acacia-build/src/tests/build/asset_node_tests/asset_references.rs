@@ -113,8 +113,22 @@ enabled = []
     .unwrap();
     let registry = registry_with_disabled_image_binding();
     let catalog = acacia_asset::ImporterCatalog::empty();
-    let no_std_ctx = BuildContext::new(&no_std_project, BuildProfile::Dev, TargetPlatform::Bare).unwrap();
-    let std_ctx = BuildContext::new(&std_project, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let no_std_ctx = BuildContext::new(
+        &no_std_project,
+        BuildProfile::Dev,
+        TargetPlatform::Bare,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
+    let std_ctx = BuildContext::new(
+        &std_project,
+        BuildProfile::Dev,
+        TargetPlatform::Linux,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
 
     assert_eq!(
         assets::validate_registry_for_build(&no_std_ctx, &catalog, &registry).unwrap(),
@@ -179,7 +193,14 @@ Projection = "Orthogonal"
     )
     .unwrap();
 
-    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let ctx = BuildContext::new(
+        project_dir,
+        BuildProfile::Dev,
+        TargetPlatform::Linux,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
     let error = assets::step_pack_nodes_with_catalog(&ctx, &catalog)
         .expect_err("a reference to an unregistered asset id must fail packing");
     let BuildError::Assets(inner) = error else {
@@ -295,7 +316,14 @@ FlipX = true
     )
     .unwrap();
 
-    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let ctx = BuildContext::new(
+        project_dir,
+        BuildProfile::Dev,
+        TargetPlatform::Linux,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
     assets::step_pack_nodes_with_catalog(&ctx, &catalog).unwrap();
 
     let packed = std::fs::read(ctx.build_dir.join("data/worlds/main.bin")).unwrap();

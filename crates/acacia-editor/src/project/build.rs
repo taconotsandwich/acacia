@@ -2,6 +2,7 @@ use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+use acacia_asset::RuntimeRole;
 use acacia_project::{manifest::ProjectManifest, scaffold};
 
 use crate::state::{ConsoleLevel, EditorState, ScriptBehaviorEntry};
@@ -53,8 +54,8 @@ pub struct PlayerBuildOptions {
     pub profile: String,
     /// Target platform (e.g. `linux`, `windows`, `web`); `None` builds for host.
     pub target: Option<String>,
-    /// Build a headless / server target.
-    pub headless: bool,
+    /// The client player, or the dedicated server.
+    pub role: RuntimeRole,
     pub output_path: Option<PathBuf>,
     pub startup_node_asset: Option<String>,
     pub aot: Option<bool>,
@@ -65,7 +66,7 @@ impl Default for PlayerBuildOptions {
         Self {
             profile: "dev".to_string(),
             target: None,
-            headless: false,
+            role: RuntimeRole::Client,
             output_path: None,
             startup_node_asset: None,
             aot: None,
@@ -88,9 +89,7 @@ pub fn player_build_args(project_dir: &str, options: &PlayerBuildOptions) -> Vec
         args.push("--target".to_string());
         args.push(target.clone());
     }
-    if options.headless {
-        args.push("--server".to_string());
-    }
+    args.extend(["--role".to_string(), options.role.as_str().to_string()]);
     if let Some(path) = &options.output_path {
         args.extend(["--output-path".into(), path.to_string_lossy().into_owned()]);
     }

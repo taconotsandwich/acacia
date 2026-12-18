@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use acacia_asset::ImportTarget;
+use acacia_asset::{ImportTarget, RuntimeRole};
 #[cfg(feature = "import-worker-fixtures")]
 use acacia_import_protocol::WorkerInitialization;
 use acacia_import_protocol::{ImportFailure, ImportFailureKind, ImportFailurePhase, ManagedImporterRuntime};
@@ -8,7 +8,7 @@ use acacia_import_protocol::{ImportFailure, ImportFailureKind, ImportFailurePhas
 use super::ImportPreparationControl;
 use super::action_cache::{CacheSettings, resolve_project_cache_settings};
 use crate::pipeline::failure::project_failure;
-use crate::project_catalog::{HostPluginRole, project_importer_registry};
+use crate::project_catalog::project_importer_registry;
 use crate::registry::ImporterRegistry;
 #[cfg(feature = "import-worker-fixtures")]
 use crate::worker::WorkerPoolConfig;
@@ -59,7 +59,7 @@ impl ImporterRegistryFactory {
     pub(super) fn create(
         &self,
         project_root: &Path,
-        role: HostPluginRole,
+        role: RuntimeRole,
         target: &ImportTarget,
     ) -> Result<ImporterRegistry, ImportFailure> {
         match self {

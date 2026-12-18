@@ -52,7 +52,7 @@ pub(super) fn build(rust: bool) -> [tempfile::TempDir; 2] {
     let worker = std::path::PathBuf::from(std::env::var_os("ACACIA_IMPORT_FIXTURE_WORKER_PATH").unwrap());
     let imports = acacia_import::ProjectImportService::open_with_worker(
         project.path(),
-        acacia_import::HostPluginRole::Client,
+        acacia_asset::RuntimeRole::Client,
         &acacia_asset::ImportTarget::editor(),
         &worker,
     )

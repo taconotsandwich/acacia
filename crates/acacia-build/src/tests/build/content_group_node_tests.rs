@@ -102,7 +102,14 @@ compression = "none"
 
     write_project_registry(project_dir, &write_registry_toml(&[(id, "worlds/main.acacia")]));
 
-    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let ctx = BuildContext::new(
+        project_dir,
+        BuildProfile::Dev,
+        TargetPlatform::Linux,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
     let err = build_and_pack_content_groups(&ctx).expect_err("a name-form component key must fail staging");
     let BuildError::ContentGroups(inner) = err else {
         panic!("expected ContentGroups error, got: {err:?}");
@@ -157,7 +164,14 @@ compression = "none"
 
     write_project_registry(project_dir, &write_registry_toml(&[(id, "worlds/main.acacia")]));
 
-    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let ctx = BuildContext::new(
+        project_dir,
+        BuildProfile::Dev,
+        TargetPlatform::Linux,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
     let err = build_and_pack_content_groups(&ctx)
         .expect_err("a component from a disabled package must fail staging");
     let BuildError::ContentGroups(inner) = err else {
@@ -206,7 +220,14 @@ enabled = ["acacia-rendering2d"]
     // exercises the second (default-group) staging site.
     write_project_registry(project_dir, &write_registry_toml(&[(id, "worlds/main.acacia")]));
 
-    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let ctx = BuildContext::new(
+        project_dir,
+        BuildProfile::Dev,
+        TargetPlatform::Linux,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
     build_and_pack_content_groups(&ctx).unwrap();
 
     let (_, payload) = read_group_asset(&ctx.build_dir.join("data/groups/default.group"), id);
@@ -294,7 +315,14 @@ shadow_resolution = 1024
 
     write_project_registry(project_dir, &write_registry_toml(&[(id, "worlds/main.acacia")]));
 
-    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let ctx = BuildContext::new(
+        project_dir,
+        BuildProfile::Dev,
+        TargetPlatform::Linux,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
     let err = build_and_pack_content_groups(&ctx)
         .expect_err("a DirectionalLight3D missing casts_shadows must fail content-group staging");
     let BuildError::ContentGroups(inner) = err else {

@@ -2,6 +2,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::{AssetRegistryError, Sha256Digest, hash_bytes};
 
+/// The role an import target serves. Editor imports keep editor-only data.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ImportRole {
@@ -16,6 +17,46 @@ impl ImportRole {
             Self::Editor => "editor",
             Self::Client => "client",
             Self::Server => "server",
+        }
+    }
+
+    /// The runtime that loads this role's imports: the editor runs the
+    /// client runtime.
+    pub const fn runtime_role(self) -> RuntimeRole {
+        match self {
+            Self::Editor | Self::Client => RuntimeRole::Client,
+            Self::Server => RuntimeRole::Server,
+        }
+    }
+}
+
+/// The runtime a player product, a native plugin build or a host process
+/// is built for: the client, or the dedicated server.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RuntimeRole {
+    Client,
+    Server,
+}
+
+impl RuntimeRole {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Client => "client",
+            Self::Server => "server",
+        }
+    }
+
+    pub const fn is_server(self) -> bool {
+        matches!(self, Self::Server)
+    }
+}
+
+impl From<RuntimeRole> for ImportRole {
+    fn from(role: RuntimeRole) -> Self {
+        match role {
+            RuntimeRole::Client => Self::Client,
+            RuntimeRole::Server => Self::Server,
         }
     }
 }

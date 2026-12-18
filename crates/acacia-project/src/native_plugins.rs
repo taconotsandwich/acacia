@@ -5,7 +5,7 @@ use std::{
     process::Command,
 };
 
-use acacia_asset::Sha256Digest;
+use acacia_asset::{RuntimeRole, Sha256Digest};
 
 use crate::manifest::{NativePluginDep, NativePluginSource, ProjectManifest};
 
@@ -49,8 +49,8 @@ pub struct DeclaredNativePlugin {
 }
 
 impl DeclaredNativePlugin {
-    pub fn configure_build(&self, command: &mut Command, server: bool) {
-        configure_native_plugin_build(command, &self.cargo_manifest, &self.features, server);
+    pub fn configure_build(&self, command: &mut Command, role: RuntimeRole) {
+        configure_native_plugin_build(command, &self.cargo_manifest, &self.features, role);
     }
 
     pub fn declares_test_feature(&self) -> bool {
@@ -113,24 +113,26 @@ pub struct PrebuiltNativePlugin {
     pub editor: bool,
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum HostPluginRole {
-    Client,
-    Server,
+/// Sets `ACACIA_SERVER` on a Cargo command that builds for the server
+/// runtime and removes it otherwise, so the caller's environment never
+/// decides the role. Every Rust build of project or engine code for a role
+/// goes through here.
+pub fn apply_runtime_role(command: &mut Command, role: RuntimeRole) {
+    command.env_remove("ACACIA_SERVER");
+    if role.is_server() {
+        command.env("ACACIA_SERVER", "1");
+    }
 }
 
 pub fn configure_native_plugin_build(
     command: &mut Command,
     cargo_manifest: &toml::Value,
     features: &crate::native_plugin_features::NativePluginFeatures,
-    server: bool,
+    role: RuntimeRole,
 ) {
-    command.env_remove("ACACIA_SERVER");
-    if server {
-        command.env("ACACIA_SERVER", "1");
-    }
+    apply_runtime_role(command, role);
 
-    let server_feature = server
+    let server_feature = role.is_server()
         && cargo_manifest
             .get("features")
             .and_then(toml::Value::as_table)
@@ -297,7 +299,7 @@ pub fn resolve_native_plugins(
         project_dir,
         manifest,
         &rustc_host_target(deadline, should_cancel)?,
-        false,
+        RuntimeRole::Client,
         deadline,
         should_cancel,
     )
@@ -307,7 +309,7 @@ pub fn resolve_native_plugins_for_target(
     project_dir: &Path,
     manifest: &ProjectManifest,
     target: &str,
-    server: bool,
+    role: RuntimeRole,
     deadline: Option<std::time::Instant>,
     should_cancel: &(dyn Fn() -> bool + Send + Sync),
 ) -> Result<Vec<ResolvedNativePlugin>, NativePluginError> {
@@ -316,7 +318,7 @@ pub fn resolve_native_plugins_for_target(
     declared_native_plugins(&project_dir, manifest, |_| true)?
         .into_iter()
         .map(|declared| {
-            let graph = cargo_graph::resolve(&project_dir, &declared, target, server, deadline, should_cancel)?;
+            let graph = cargo_graph::resolve(&project_dir, &declared, target, role, deadline, should_cancel)?;
             Ok(ResolvedNativePlugin {
                 declared,
                 workspace_root: graph.workspace_root.into_std_path_buf(),

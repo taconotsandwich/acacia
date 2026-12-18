@@ -1,3 +1,4 @@
+use acacia_asset::RuntimeRole;
 use acacia_project::manifest::{BuildHostKind, BuildHostProfile};
 
 use super::super::{TargetPlatform, context::OwnedHostSelection, host_config::validate_host_build_config_parts};
@@ -15,8 +16,13 @@ fn selected(kind: BuildHostKind, heap_bytes: Option<u64>) -> OwnedHostSelection 
 
 #[test]
 fn bare_requires_a_no_std_profile() {
-    let error =
-        validate_host_build_config_parts(TargetPlatform::Bare, &OwnedHostSelection::Std, false, false).unwrap_err();
+    let error = validate_host_build_config_parts(
+        TargetPlatform::Bare,
+        &OwnedHostSelection::Std,
+        RuntimeRole::Client,
+        false,
+    )
+    .unwrap_err();
     assert!(
         matches!(error, crate::error::BuildError::BareRequiresNoStdProfile),
         "unexpected error: {error:?}"
@@ -28,21 +34,21 @@ fn no_std_is_limited_to_desktop_and_bare_targets() {
     validate_host_build_config_parts(
         TargetPlatform::Linux,
         &selected(BuildHostKind::NoStd, None),
-        false,
+        RuntimeRole::Client,
         false,
     )
     .unwrap();
     validate_host_build_config_parts(
         TargetPlatform::MacOS,
         &selected(BuildHostKind::NoStd, None),
-        false,
+        RuntimeRole::Client,
         false,
     )
     .unwrap();
     let error = validate_host_build_config_parts(
         TargetPlatform::Windows,
         &selected(BuildHostKind::NoStd, None),
-        false,
+        RuntimeRole::Client,
         false,
     )
     .unwrap_err();
@@ -60,7 +66,7 @@ fn no_std_is_limited_to_desktop_and_bare_targets() {
     validate_host_build_config_parts(
         TargetPlatform::Bare,
         &selected(BuildHostKind::NoStd, None),
-        false,
+        RuntimeRole::Client,
         false,
     )
     .unwrap();
@@ -71,7 +77,7 @@ fn no_std_rejects_server_builds() {
     let error = validate_host_build_config_parts(
         TargetPlatform::Linux,
         &selected(BuildHostKind::NoStd, None),
-        true,
+        RuntimeRole::Server,
         false,
     )
     .unwrap_err();
@@ -86,7 +92,7 @@ fn no_std_rejects_managed_mode_override() {
     let error = validate_host_build_config_parts(
         TargetPlatform::Linux,
         &selected(BuildHostKind::NoStd, None),
-        false,
+        RuntimeRole::Client,
         true,
     )
     .unwrap_err();
@@ -101,7 +107,7 @@ fn zero_heap_bytes_is_rejected() {
     let error = validate_host_build_config_parts(
         TargetPlatform::Linux,
         &selected(BuildHostKind::NoStd, Some(0)),
-        false,
+        RuntimeRole::Client,
         false,
     )
     .unwrap_err();
@@ -119,7 +125,7 @@ fn std_heap_bytes_does_not_trip_the_build_validation() {
     validate_host_build_config_parts(
         TargetPlatform::Linux,
         &selected(BuildHostKind::Std, Some(0)),
-        false,
+        RuntimeRole::Client,
         false,
     )
     .unwrap();

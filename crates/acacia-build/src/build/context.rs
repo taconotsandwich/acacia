@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use acacia_asset::{ImportRole, ImportTarget, TextureFormatOverride};
+use acacia_asset::{ImportTarget, RuntimeRole, TextureFormatOverride};
 use acacia_engine_packages::{
     PLATFORM_BUILD_PACKAGE, ResolvedEnginePackages, host_platform_package_id, platform_build_target,
     platform_build_targets, resolve_engine_packages,
@@ -54,7 +54,7 @@ pub struct BuildContext {
     /// Selects the client or dedicated-server product. The semantic project
     /// package set stays intact; the package catalog selects a headless native
     /// feature for each package so simulation data cannot disappear silently.
-    pub role: ImportRole,
+    pub role: RuntimeRole,
     /// The enabled engine packages whose runtime code ships in this role's
     /// product, in `engine_packages` order. Every step asks whether a package
     /// is live in the product here (`runtime_includes`), so the catalog's
@@ -124,37 +124,13 @@ impl OwnedHostSelection {
 }
 
 impl BuildContext {
-    pub fn new(project_dir: &Path, profile: BuildProfile, target: TargetPlatform) -> Result<Self, BuildError> {
-        Self::new_with_host(project_dir, profile, target, None)
-    }
-
-    pub fn new_with_host(
+    /// The context of a `role` product for `target`; `host` names a
+    /// `[build.host.<name>]` profile, `None` the project's default host.
+    pub fn new(
         project_dir: &Path,
         profile: BuildProfile,
         target: TargetPlatform,
-        host: Option<&str>,
-    ) -> Result<Self, BuildError> {
-        Self::new_for_role(project_dir, profile, target, ImportRole::Client, host)
-    }
-
-    pub fn new_server(project_dir: &Path, profile: BuildProfile, target: TargetPlatform) -> Result<Self, BuildError> {
-        Self::new_server_with_host(project_dir, profile, target, None)
-    }
-
-    pub fn new_server_with_host(
-        project_dir: &Path,
-        profile: BuildProfile,
-        target: TargetPlatform,
-        host: Option<&str>,
-    ) -> Result<Self, BuildError> {
-        Self::new_for_role(project_dir, profile, target, ImportRole::Server, host)
-    }
-
-    fn new_for_role(
-        project_dir: &Path,
-        profile: BuildProfile,
-        target: TargetPlatform,
-        role: ImportRole,
+        role: RuntimeRole,
         host: Option<&str>,
     ) -> Result<Self, BuildError> {
         // Resolve the project directory to an absolute path ONCE, before any path
@@ -170,7 +146,7 @@ impl BuildContext {
                 .unwrap_or_else(|_| project_dir.to_path_buf())
         });
         let mut manifest = ProjectManifest::load(&project_dir)?;
-        if role == ImportRole::Server
+        if role.is_server()
             && let Some(startup) = manifest.build.server_startup_world.clone()
         {
             super::runtime_manifest::validated_startup_world_path(&startup)?;
@@ -207,10 +183,10 @@ impl BuildContext {
                 .join(target.as_str())
                 .join(profile.cargo_profile())
         };
-        if role == ImportRole::Server {
+        if role.is_server() {
             build_dir.push("server");
         }
-        let cache_dir = if role == ImportRole::Server {
+        let cache_dir = if role.is_server() {
             acacia_paths::project_cache_dir(&project_dir).join("server")
         } else {
             acacia_paths::project_cache_dir(&project_dir)
@@ -264,7 +240,7 @@ impl BuildContext {
     }
 
     pub fn product_name(&self) -> String {
-        if self.is_server() {
+        if self.role.is_server() {
             format!("{}Server", self.manifest.project.name)
         } else {
             self.manifest.project.name.clone()
@@ -290,10 +266,6 @@ impl BuildContext {
         self.process_cancellation
             .as_ref()
             .is_some_and(|flag| flag.load(std::sync::atomic::Ordering::Acquire))
-    }
-
-    pub fn is_server(&self) -> bool {
-        self.role == ImportRole::Server
     }
 
     /// Whether `package` is enabled and its runtime code ships in this role's
@@ -334,13 +306,13 @@ impl BuildContext {
             return ImportTarget::new(
                 "bare",
                 self.architecture(),
-                self.role,
+                self.role.into(),
                 TextureFormatOverride::Original,
                 4_096,
             )
             .map_err(Into::into);
         }
-        ImportTarget::standard(self.target.package_token(), self.role).map_err(Into::into)
+        ImportTarget::standard(self.target.package_token(), self.role.into()).map_err(Into::into)
     }
 
     pub fn linked_executable_path(&self) -> Option<PathBuf> {

@@ -272,7 +272,16 @@ fn host_profile_selection_rejects_invalid_requests_before_any_output() {
             ),
         ),
         (
-            &["--target", "macos", "--host", "a", "--profile", "release", "--server"],
+            &[
+                "--target",
+                "macos",
+                "--host",
+                "a",
+                "--profile",
+                "release",
+                "--role",
+                "server",
+            ],
             HostTweak::None,
             "error: no_std hosts cannot be servers; use --host std for a dedicated server build\n",
         ),

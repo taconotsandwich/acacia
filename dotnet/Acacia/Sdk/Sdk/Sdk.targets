@@ -143,7 +143,7 @@
       <_AcaciaPrepareArgs Condition="'$(AcaciaEditor)' == 'true'">$(_AcaciaPrepareArgs) --editor</_AcaciaPrepareArgs>
       <_AcaciaPrepareArgs Condition="'$(AcaciaBrowser)' == 'true'">$(_AcaciaPrepareArgs) --browser</_AcaciaPrepareArgs>
       <_AcaciaPrepareArgs Condition="'$(AcaciaNativeAot)' == 'true'">$(_AcaciaPrepareArgs) --native-aot</_AcaciaPrepareArgs>
-      <_AcaciaPrepareArgs Condition="'$(AcaciaServer)' == 'true'">$(_AcaciaPrepareArgs) --server</_AcaciaPrepareArgs>
+      <_AcaciaPrepareArgs Condition="'$(AcaciaServer)' == 'true'">$(_AcaciaPrepareArgs) --role server</_AcaciaPrepareArgs>
       <_AcaciaPrepareArgs Condition="'$(AcaciaTestAssembly)' == 'true'">$(_AcaciaPrepareArgs) --test-assembly</_AcaciaPrepareArgs>
     </PropertyGroup>
 

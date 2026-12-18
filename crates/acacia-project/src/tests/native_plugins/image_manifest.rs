@@ -1,3 +1,5 @@
+use acacia_asset::RuntimeRole;
+
 use super::{ProjectTestImage, ScriptImageMode, render};
 use crate::native_plugins::EngineSource;
 
@@ -7,7 +9,7 @@ fn test_play_manifest() -> toml::Table {
         &root,
         &root,
         &[],
-        false,
+        RuntimeRole::Client,
         ScriptImageMode::Play,
         ProjectTestImage::App,
         &Default::default(),
@@ -40,7 +42,7 @@ fn a_test_play_images_resolved_graph_excludes_ffmpeg_bindings() {
         &root,
         &root,
         &[],
-        false,
+        RuntimeRole::Client,
         ScriptImageMode::Play,
         ProjectTestImage::App,
         &Default::default(),
@@ -130,7 +132,8 @@ fn generated_images_use_only_the_selected_play_switches() {
         let project = crate::manifest::ProjectManifest::from_toml(project).unwrap();
         for tests in [ProjectTestImage::None, ProjectTestImage::App, ProjectTestImage::Editor] {
             for mode in [ScriptImageMode::Play, ScriptImageMode::Inspection] {
-                let (manifest, main) = render(workspace.path(), &root, &[], false, mode, tests, &project).unwrap();
+                let (manifest, main) =
+                    render(workspace.path(), &root, &[], RuntimeRole::Client, mode, tests, &project).unwrap();
                 assert!(!main.contains("extern crate project_script_"));
                 let manifest: toml::Table = toml::from_str(&manifest).unwrap();
                 let dependencies = manifest["dependencies"].as_table().unwrap();
@@ -217,7 +220,8 @@ fn child_capability_switches_cover_defaults_each_off_alone_and_all_off() {
         let project = crate::manifest::ProjectManifest::from_toml(&format!("{base}{extra}")).unwrap();
         for tests in [ProjectTestImage::None, ProjectTestImage::App, ProjectTestImage::Editor] {
             for mode in [ScriptImageMode::Play, ScriptImageMode::Inspection] {
-                let (manifest, _) = render(workspace.path(), &root, &[], false, mode, tests, &project).unwrap();
+                let (manifest, _) =
+                    render(workspace.path(), &root, &[], RuntimeRole::Client, mode, tests, &project).unwrap();
                 let manifest: toml::Table = toml::from_str(&manifest).unwrap();
                 let dependencies = manifest["dependencies"].as_table().unwrap();
                 let child: Vec<_> = dependencies["acacia-play-child"]["features"]
@@ -259,7 +263,16 @@ fn assert_all_off_runtime_graph(root: &std::path::Path, project: &str, tests: Pr
     let workspace = tempfile::tempdir().unwrap();
     let workspace = workspace.path();
     let project = crate::manifest::ProjectManifest::from_toml(project).unwrap();
-    let (manifest, main) = render(workspace, root, &[], false, ScriptImageMode::Play, tests, &project).unwrap();
+    let (manifest, main) = render(
+        workspace,
+        root,
+        &[],
+        RuntimeRole::Client,
+        ScriptImageMode::Play,
+        tests,
+        &project,
+    )
+    .unwrap();
     std::fs::create_dir(workspace.join("src")).unwrap();
     std::fs::write(workspace.join("src/main.rs"), main).unwrap();
     std::fs::write(workspace.join("Cargo.toml"), manifest).unwrap();

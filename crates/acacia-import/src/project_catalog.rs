@@ -1,9 +1,9 @@
 use std::path::{Path, PathBuf};
 
-use acacia_asset::{AssetKey, ImportRole, ImportTarget};
+use acacia_asset::{AssetKey, ImportTarget, RuntimeRole};
 use acacia_import_protocol::{
     ImportFailure, ImportFailureKind, ImportFailurePhase, ManagedImporterRuntime, NativeImporterArtifact,
-    NativeImporterHostRole, WorkerInitialization, WorkerInitializationError,
+    WorkerInitialization, WorkerInitializationError,
 };
 use acacia_project::{
     manifest::{ManifestError, ProjectManifest},
@@ -14,8 +14,6 @@ use crate::pipeline::failure::project_failure;
 use crate::project_service::ImportPreparationControl;
 use crate::registry::ImporterRegistry;
 use crate::worker::{WorkerStartupError, resolve_worker_executable, validate_worker_executable};
-
-pub use acacia_project::native_plugins::HostPluginRole;
 
 #[derive(Debug, thiserror::Error)]
 enum ProjectImporterCatalogError {
@@ -52,7 +50,7 @@ enum ProjectImporterCatalogError {
 
 pub(crate) fn project_importer_registry(
     project_dir: &Path,
-    role: HostPluginRole,
+    role: RuntimeRole,
     target: &ImportTarget,
     control: &ImportPreparationControl,
     managed_importers: Option<&ManagedImporterRuntime>,
@@ -94,7 +92,7 @@ fn project_importer_registry_result(
 
 fn build_project_importer_registry(
     project_dir: &Path,
-    role: HostPluginRole,
+    role: RuntimeRole,
     target: &ImportTarget,
     control: &ImportPreparationControl,
     managed_importers: Option<&ManagedImporterRuntime>,
@@ -114,7 +112,7 @@ fn build_project_importer_registry(
 
 fn project_worker_initialization(
     project_dir: &Path,
-    role: HostPluginRole,
+    role: RuntimeRole,
     target: &ImportTarget,
     control: &ImportPreparationControl,
 ) -> Result<WorkerInitialization, ProjectImporterCatalogError> {
@@ -125,10 +123,6 @@ fn project_worker_initialization(
     let host_artifacts = prepare_host_importer_artifacts(project_dir, &manifest, role, control.deadline, &|| {
         control.canceled.load(std::sync::atomic::Ordering::Acquire)
     })?;
-    let artifact_role = match role {
-        HostPluginRole::Client => NativeImporterHostRole::Client,
-        HostPluginRole::Server => NativeImporterHostRole::Server,
-    };
     let mut native_importers = host_artifacts
         .into_iter()
         .map(|artifact| {
@@ -143,7 +137,7 @@ fn project_worker_initialization(
             NativeImporterArtifact::new(
                 artifact.key.clone(),
                 artifact.package_name,
-                artifact_role,
+                role,
                 library_path,
                 artifact.library_sha256,
             )
@@ -189,21 +183,12 @@ fn script_crates_below_assets(project_dir: &Path, manifest: &ProjectManifest) ->
         .collect()
 }
 
-fn validate_host_role(host_role: HostPluginRole, target: &ImportTarget) -> Result<(), ProjectImporterCatalogError> {
-    let matches = match host_role {
-        HostPluginRole::Client => {
-            matches!(target.role(), ImportRole::Editor | ImportRole::Client)
-        }
-        HostPluginRole::Server => target.role() == ImportRole::Server,
-    };
-    if matches {
+fn validate_host_role(host_role: RuntimeRole, target: &ImportTarget) -> Result<(), ProjectImporterCatalogError> {
+    if target.role().runtime_role() == host_role {
         Ok(())
     } else {
         Err(ProjectImporterCatalogError::PluginRoleTargetMismatch {
-            host_role: match host_role {
-                HostPluginRole::Client => "client",
-                HostPluginRole::Server => "server",
-            },
+            host_role: host_role.as_str(),
             target_role: target.role().as_str(),
         })
     }

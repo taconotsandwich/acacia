@@ -3,6 +3,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
+use acacia_asset::RuntimeRole;
 use acacia_file_lock::FileLock;
 use acacia_project::native_plugins::{
     PrebuiltNativePlugin, prebuilt_native_plugins, resolve_native_plugins_for_target,
@@ -35,10 +36,10 @@ pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), Bu
         .iter()
         .any(|package| package == "acacia-script-rs");
     if rust_scripting_product && ctx.target == TargetPlatform::Web {
-        validate_rust_script_product(true, ctx.target, ctx.is_server(), 0)?;
+        validate_rust_script_product(true, ctx.target, ctx.role, 0)?;
     }
     if ctx.manifest.native_plugins.is_empty() {
-        validate_rust_script_product(rust_scripting_product, ctx.target, ctx.is_server(), 0)?;
+        validate_rust_script_product(rust_scripting_product, ctx.target, ctx.role, 0)?;
         eprintln!("  no native plugins declared, skipping");
         return Ok(());
     }
@@ -64,7 +65,7 @@ pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), Bu
         && crates
         && ctx.test_host != Some(super::context::TestBuildHost::Player)
         && !ctx.host_kind().is_no_std()
-        && !release_host_builds_for(ctx.target, ctx.is_server())
+        && !release_host_builds_for(ctx.target, ctx.role)
     {
         return Err(crate::error::HostBuildError::ReleaseNativePluginsRequireDesktopHost {
             target: ctx.target.package_token(),
@@ -85,7 +86,7 @@ pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), Bu
         &ctx.project_dir,
         &ctx.manifest,
         &target_triple,
-        ctx.is_server(),
+        ctx.role,
         ctx.process_deadline,
         &|| {
             ctx.process_cancellation
@@ -113,7 +114,7 @@ pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), Bu
             }
         })
         .count();
-    validate_rust_script_product(rust_scripting_product, ctx.target, ctx.is_server(), script_host_count)?;
+    validate_rust_script_product(rust_scripting_product, ctx.target, ctx.role, script_host_count)?;
 
     let script_plugins = plugins
         .iter()
@@ -122,14 +123,7 @@ pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), Bu
         .collect::<Vec<_>>();
     if !script_plugins.is_empty() {
         let (host, host_triple) = inspection_host(ctx, &target_triple)?;
-        let inspected = inspect_project_scripts(
-            ctx,
-            &ctx.project_dir,
-            &script_plugins,
-            host,
-            &host_triple,
-            ctx.is_server(),
-        )?;
+        let inspected = inspect_project_scripts(ctx, &ctx.project_dir, &script_plugins, host, &host_triple, ctx.role)?;
         merge_script_reference_fields(
             &mut ctx.script_reference_fields,
             "project scripts",
@@ -268,13 +262,13 @@ fn prebuilt_plugins(ctx: &BuildContext, target_triple: &str) -> Result<Vec<Prebu
 pub(super) fn validate_rust_script_product(
     enabled: bool,
     target: TargetPlatform,
-    server: bool,
+    role: RuntimeRole,
     script_host_count: usize,
 ) -> Result<(), BuildError> {
     if enabled && target == TargetPlatform::Web {
         return Err(crate::error::HostBuildError::WebRustScriptingUnsupported.into());
     }
-    let graph = if server { "server" } else { "client" };
+    let graph = role.as_str();
     if enabled && script_host_count == 0 {
         return Err(crate::error::HostBuildError::RustScriptingRequiresScriptPlugin {
             graph,
@@ -522,7 +516,7 @@ fn plugin_command(
         .arg(target_triple)
         .current_dir(&plugin.declared.crate_dir);
     super::cargo_jobs::apply_cargo_build_settings(&mut command);
-    plugin.declared.configure_build(&mut command, ctx.is_server());
+    plugin.declared.configure_build(&mut command, ctx.role);
     configure_runtime_build_env(ctx.target, target_triple, &mut command)?;
     acacia_engine_identity::toolchain::configure(&mut command, engine_root)?;
     Ok(command)
@@ -531,8 +525,8 @@ fn plugin_command(
 /// Whether this machine can build the embedded host a release player links its
 /// crate plugins into: it can for its own target, and for Windows, which
 /// cross-compiles with the same mingw wiring as the plain runtime.
-fn release_host_builds_for(target: TargetPlatform, server: bool) -> bool {
-    target == TargetPlatform::Windows || super::runtime::runtime_uses_host_target(target, server)
+fn release_host_builds_for(target: TargetPlatform, role: RuntimeRole) -> bool {
+    target == TargetPlatform::Windows || super::runtime::runtime_uses_host_target(target, role)
 }
 
 #[cfg(test)]

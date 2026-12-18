@@ -2,7 +2,9 @@ use std::collections::{BTreeMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, RwLock};
 
-use acacia_asset::{AssetRegistry, ImportTarget, ImporterCatalog, ImporterSettings, ProjectImportStore, Sha256Digest};
+use acacia_asset::{
+    AssetRegistry, ImportTarget, ImporterCatalog, ImporterSettings, ProjectImportStore, RuntimeRole, Sha256Digest,
+};
 use acacia_core::AssetId;
 use acacia_import_protocol::{ImportFailure, ImportFailureKind, ImportFailurePhase};
 
@@ -11,7 +13,6 @@ use crate::pipeline::{
     ImportBatchCancellation, ImportBatchCompletion, ImportBatchProgress, ImportOptions, ImportOutcome, ImportPipeline,
     ImportReport, PublishedImportGraph, RegistryValidationMode, merge_stage2_outcomes, merge_stage2_single_outcome,
 };
-use crate::project_catalog::HostPluginRole;
 #[cfg(feature = "import-worker-fixtures")]
 use crate::worker::WorkerPoolConfig;
 
@@ -54,7 +55,7 @@ struct ProjectImportServiceInner {
     project_root: PathBuf,
     asset_dir: PathBuf,
     target: ImportTarget,
-    role: HostPluginRole,
+    role: RuntimeRole,
     registry_validation_mode: RegistryValidationMode,
     factory: Mutex<ImporterRegistryFactory>,
     reload: Mutex<()>,
@@ -74,7 +75,7 @@ impl ProjectImportService {
     #[cfg(feature = "import-worker-fixtures")]
     pub fn open_with_worker(
         project_root: impl AsRef<Path>,
-        role: HostPluginRole,
+        role: RuntimeRole,
         target: &ImportTarget,
         executable: &Path,
     ) -> Result<Self, ImportFailure> {
@@ -90,7 +91,7 @@ impl ProjectImportService {
     #[cfg(feature = "import-worker-fixtures")]
     pub fn open_with_worker_and_registry_validation_mode(
         project_root: impl AsRef<Path>,
-        role: HostPluginRole,
+        role: RuntimeRole,
         target: &ImportTarget,
         executable: &Path,
         registry_validation_mode: RegistryValidationMode,
@@ -150,11 +151,7 @@ impl ProjectImportService {
         registry_validation_mode: RegistryValidationMode,
         cache_retry: acacia_project::manifest::ImportCacheRetry,
     ) -> Result<Self, ImportFailure> {
-        let role = if initialization.target().role() == acacia_asset::ImportRole::Server {
-            HostPluginRole::Server
-        } else {
-            HostPluginRole::Client
-        };
+        let role = initialization.target().role().runtime_role();
         Self::build(
             project_root.as_ref(),
             role,
@@ -171,7 +168,7 @@ impl ProjectImportService {
 
     fn build(
         project_root: &Path,
-        role: HostPluginRole,
+        role: RuntimeRole,
         target: ImportTarget,
         factory: ImporterRegistryFactory,
         registry_validation_mode: RegistryValidationMode,
@@ -215,7 +212,7 @@ impl ProjectImportService {
         &self.inner.target
     }
 
-    pub fn role(&self) -> HostPluginRole {
+    pub fn role(&self) -> RuntimeRole {
         self.inner.role
     }
 

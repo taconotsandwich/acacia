@@ -45,7 +45,7 @@ pub enum RunError {
 
     #[error(
         "cannot run server target '{}' ({target_arch}) on this {host_arch} host; \
-         use `acacia build --server --target {}` for cross-platform builds",
+         use `acacia build --role server --target {}` for cross-platform builds",
         .target.package_token(),
         .target.package_token()
     )]

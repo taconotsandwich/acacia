@@ -1,4 +1,5 @@
 use super::*;
+use acacia_asset::RuntimeRole;
 use std::{fs, process::Command, time::SystemTime};
 
 fn fixture_engine(root: &Path, output: &str) {
@@ -96,6 +97,8 @@ fn runtime_build_scripts_use_shared_intermediates_with_deep_project_artifacts() 
         &project,
         crate::platform::BuildProfile::Dev,
         crate::platform::TargetPlatform::detect_host(),
+        RuntimeRole::Client,
+        None,
     )
     .unwrap();
     let host = project.join("a-project-with-a-deep-runtime-host-output-directory");

@@ -77,8 +77,14 @@ pub(crate) fn context(root: &Path) -> crate::BuildContext {
         "[project]\nname = 'toolchain-test'\n[engine]\nversion = '0.1.0'\n[engine.packages]\nenabled = []\n",
     )
     .unwrap();
-    let ctx =
-        crate::BuildContext::new(project, crate::BuildProfile::Dev, crate::TargetPlatform::detect_host()).unwrap();
+    let ctx = crate::BuildContext::new(
+        project,
+        crate::BuildProfile::Dev,
+        crate::TargetPlatform::detect_host(),
+        acacia_asset::RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
     std::fs::create_dir_all(ctx.build_dir.join("data")).unwrap();
     std::fs::write(
         ctx.build_dir.join("data/catalog.bin"),

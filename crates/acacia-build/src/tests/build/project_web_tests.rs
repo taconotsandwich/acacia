@@ -118,7 +118,7 @@ fn context_with_script_package(project: &Path, target: TargetPlatform) -> (Build
     std::fs::write(package.join("scripts/Spin.cs"), "class Spin {}").unwrap();
     let csproj = package.join("dotnet/PixelFx/PixelFx.csproj");
     std::fs::write(&csproj, "<Project />").unwrap();
-    let mut ctx = BuildContext::new(project, BuildProfile::Dev, target).unwrap();
+    let mut ctx = BuildContext::new(project, BuildProfile::Dev, target, RuntimeRole::Client, None).unwrap();
     ctx.package_dirs.push(("pixel-fx".to_string(), package));
     (ctx, csproj.canonicalize().unwrap())
 }
@@ -277,7 +277,14 @@ enabled = []
     .unwrap();
     std::fs::write(project_dir.join("web/config/multiplayer.json"), b"{}").unwrap();
 
-    let ctx = BuildContext::new(&project_dir, BuildProfile::Dev, TargetPlatform::Web).unwrap();
+    let ctx = BuildContext::new(
+        &project_dir,
+        BuildProfile::Dev,
+        TargetPlatform::Web,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
     copy_web_public_assets(&ctx, &output_dir).unwrap();
 
     assert_eq!(
@@ -305,7 +312,14 @@ enabled = []
     )
     .unwrap();
 
-    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Web).unwrap();
+    let ctx = BuildContext::new(
+        project_dir,
+        BuildProfile::Dev,
+        TargetPlatform::Web,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
     let stale = ctx.build_dir.join("data/scenes/stale.bin");
     std::fs::create_dir_all(stale.parent().unwrap()).unwrap();
     std::fs::write(&stale, b"stale").unwrap();
@@ -335,7 +349,14 @@ enabled = []
     )
     .unwrap();
 
-    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let ctx = BuildContext::new(
+        project_dir,
+        BuildProfile::Dev,
+        TargetPlatform::Linux,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
     step_import(&ctx).unwrap();
     let target = ctx.import_target().unwrap();
     let store = acacia_asset::ProjectImportStore::open(project_dir).unwrap();

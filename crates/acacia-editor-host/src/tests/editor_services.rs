@@ -306,7 +306,11 @@ fn build_player_route_starts_a_job_with_processors_around_it() {
     );
     assert_eq!(options.startup_node_asset.as_deref(), Some("assets/start.acacia"));
     assert_eq!(options.aot, Some(true));
-    assert!(options.headless, "a headless request builds the server player");
+    assert_eq!(
+        options.role,
+        acacia_asset::RuntimeRole::Server,
+        "a headless request builds the server player"
+    );
     let ended = services.session().borrow().job(job).expect("the job");
     assert_eq!(ended.status, EditorJobStatus::Failed);
     assert_eq!(

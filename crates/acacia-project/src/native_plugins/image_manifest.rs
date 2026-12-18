@@ -1,5 +1,7 @@
 use std::path::Path;
 
+use acacia_asset::RuntimeRole;
+
 use super::{
     ResolvedNativePlugin,
     play_image::{ProjectTestImage, ScriptImageMode},
@@ -20,7 +22,7 @@ impl ImageFeatures {
         mode: ScriptImageMode,
         tests: ProjectTestImage,
         mut runtime: Vec<&'static str>,
-        server: bool,
+        role: RuntimeRole,
     ) -> Result<Self, crate::manifest::ManifestError> {
         if mode == ScriptImageMode::Inspection {
             return Ok(Self {
@@ -47,7 +49,7 @@ impl ImageFeatures {
         child.extend(package_features);
         let mut packages = packages.enabled().to_vec();
         packages.sort_unstable();
-        if server {
+        if role.is_server() {
             let backends = project.build.features.audio_backend_cargo_features();
             runtime.retain(|feature| !backends.contains(feature));
         }
@@ -63,7 +65,7 @@ pub(super) fn render_selected(
     project_root: &Path,
     engine_root: &Path,
     plugins: &[ResolvedNativePlugin],
-    server: bool,
+    role: RuntimeRole,
     mode: ScriptImageMode,
     tests: ProjectTestImage,
     features: &ImageFeatures,
@@ -122,7 +124,7 @@ pub(super) fn render_selected(
             ])),
         );
     }
-    dependencies.extend(script_dependencies(plugins, server, tests)?);
+    dependencies.extend(script_dependencies(plugins, role, tests)?);
     for index in 0..plugins.len() {
         main.push_str(&format!("extern crate project_script_{index};\n"));
     }
@@ -138,7 +140,7 @@ pub(super) fn render_selected(
 
 pub(super) fn script_dependencies(
     plugins: &[ResolvedNativePlugin],
-    server: bool,
+    role: RuntimeRole,
     tests: ProjectTestImage,
 ) -> Result<toml::Table, super::play_image::PlayImageBuildError> {
     let mut dependencies = toml::Table::new();
@@ -163,7 +165,7 @@ pub(super) fn script_dependencies(
             ("path".into(), plugin.declared.crate_dir.display().to_string().into()),
             ("package".into(), plugin.declared.package_name.clone().into()),
         ]);
-        let server_feature = server
+        let server_feature = role.is_server()
             && plugin
                 .declared
                 .cargo_manifest
@@ -190,7 +192,7 @@ pub(super) fn render(
     project_root: &Path,
     engine_root: &Path,
     plugins: &[ResolvedNativePlugin],
-    server: bool,
+    role: RuntimeRole,
     mode: ScriptImageMode,
     tests: ProjectTestImage,
     project: &crate::manifest::ProjectManifest,
@@ -199,16 +201,10 @@ pub(super) fn render(
         project_root,
         engine_root,
         plugins,
-        server,
+        role,
         mode,
         tests,
-        &ImageFeatures::resolve(
-            project,
-            mode,
-            tests,
-            project.build.features.play_cargo_features(),
-            server,
-        )?,
+        &ImageFeatures::resolve(project, mode, tests, project.build.features.play_cargo_features(), role)?,
     )
 }
 

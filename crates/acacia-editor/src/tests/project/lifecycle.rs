@@ -260,7 +260,7 @@ fn opening_a_project_imported_only_for_the_client_imports_the_editor_target() {
         acacia_asset::ImportTarget::standard("macos", acacia_asset::ImportRole::Client).unwrap();
     let client_service = crate::project::project_import_service_for_project_target(
         &project_dir,
-        acacia_import::HostPluginRole::Client,
+        acacia_asset::RuntimeRole::Client,
         &client_target, None,
     )
     .unwrap();

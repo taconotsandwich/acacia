@@ -78,7 +78,6 @@ pub use pipeline::{
 #[cfg(feature = "shader-compiler")]
 pub use pipeline::{ProjectMaterialInputs, collect_project_material_inputs};
 pub use plugin::AssetWatcherPlugin;
-pub use project_catalog::HostPluginRole;
 pub use project_service::{
     EditorTargetHeal, EditorTargetImportReason, EditorTargetPreparationProgress, FailedLoadRetry,
     ImportPreparationControl, ProjectGenerationActivation, ProjectImportService, ProjectImportTransaction,

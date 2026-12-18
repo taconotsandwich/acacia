@@ -17,7 +17,7 @@ fn both_image_modes_refresh_stale_generated_dependency_locks() {
             let options = ProjectImageBuildOptions {
                 target: None,
                 release: false,
-                server: false,
+                role: RuntimeRole::Client,
                 mode,
                 tests,
             };

@@ -1,3 +1,5 @@
+use acacia_asset::RuntimeRole;
+
 use crate::manifest::ProjectManifest;
 use crate::native_plugins::{NativePluginError, declared_native_plugins, resolve_native_plugins_for_target};
 
@@ -35,11 +37,11 @@ fn workspace(dependencies: &str) -> tempfile::TempDir {
     directory
 }
 
-fn classify(directory: &tempfile::TempDir, target: &str, server: bool) -> Result<bool, NativePluginError> {
+fn classify(directory: &tempfile::TempDir, target: &str, role: RuntimeRole) -> Result<bool, NativePluginError> {
     let manifest = ProjectManifest::from_toml(
         "[project]\nname = \"graph-test\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n[native_plugins]\ngame = { path = \"plugin\", importers = false }\n",
     ).unwrap();
-    let plugins = resolve_native_plugins_for_target(directory.path(), &manifest, target, server, None, &|| false)?;
+    let plugins = resolve_native_plugins_for_target(directory.path(), &manifest, target, role, None, &|| false)?;
     assert_eq!(
         plugins[0].workspace_root.canonicalize().unwrap(),
         directory.path().canonicalize().unwrap()
@@ -66,7 +68,7 @@ fn non_utf8_cargo_manifests_are_rejected_without_running_cargo() {
         std::path::Path::new("."),
         &plugin,
         "x86_64-unknown-linux-gnu",
-        false,
+        RuntimeRole::Client,
         None,
         &|| false,
     )
@@ -100,7 +102,7 @@ fn resolve_gameplay(
         directory.path(),
         &declared,
         "x86_64-unknown-linux-gnu",
-        false,
+        RuntimeRole::Client,
         None,
         &|| false,
         || Ok(command),
@@ -226,7 +228,7 @@ fn the_resolved_dylib_path_is_where_cargo_builds_the_library() {
 #[test]
 fn workspace_inherited_alias_resolves_to_the_script_package() {
     let directory = workspace("[dependencies]\nscript-api.workspace = true\n");
-    assert!(classify(&directory, "x86_64-unknown-linux-gnu", false).unwrap());
+    assert!(classify(&directory, "x86_64-unknown-linux-gnu", RuntimeRole::Client).unwrap());
 }
 
 #[test]
@@ -242,7 +244,7 @@ fn canonical_plugin_paths_keep_implicitly_reached_workspace_members() {
         directory.path().join("Cargo.toml"),
         "[workspace]\nmembers = [\"host\", \"scripts\"]\nresolver = \"2\"\n[workspace.dependencies]\nscript-api = { package = \"acacia-script-rs\", path = \"scripts\" }\n",
     ).unwrap();
-    assert!(classify(&directory, "x86_64-unknown-linux-gnu", false).unwrap());
+    assert!(classify(&directory, "x86_64-unknown-linux-gnu", RuntimeRole::Client).unwrap());
 }
 
 #[test]
@@ -256,7 +258,7 @@ fn declared_plugin_features_control_inspection_and_play_dependencies() {
             directory.path(),
             &manifest,
             "x86_64-unknown-linux-gnu",
-            false,
+            RuntimeRole::Client,
             None,
             &|| false,
         )
@@ -264,7 +266,7 @@ fn declared_plugin_features_control_inspection_and_play_dependencies() {
         assert_eq!(plugins[0].links_script_api, expected_scripts);
         let dependencies = crate::native_plugins::image_manifest::script_dependencies(
             &plugins,
-            false,
+            RuntimeRole::Client,
             crate::native_plugins::play_image::ProjectTestImage::None,
         )
         .unwrap();
@@ -289,8 +291,8 @@ fn declared_plugin_features_control_inspection_and_play_dependencies() {
 #[test]
 fn renamed_script_dependency_respects_the_selected_platform() {
     let directory = workspace("[target.'cfg(target_os = \"macos\")'.dependencies]\nscript-api.workspace = true\n");
-    assert!(classify(&directory, "aarch64-apple-darwin", false).unwrap());
-    assert!(!classify(&directory, "x86_64-unknown-linux-gnu", false).unwrap());
+    assert!(classify(&directory, "aarch64-apple-darwin", RuntimeRole::Client).unwrap());
+    assert!(!classify(&directory, "x86_64-unknown-linux-gnu", RuntimeRole::Client).unwrap());
 }
 
 #[test]
@@ -298,7 +300,7 @@ fn development_and_build_dependencies_do_not_register_scripts() {
     for kind in ["dev-dependencies", "build-dependencies"] {
         let directory = workspace(&format!("[{kind}]\nscript-api.workspace = true\n"));
         assert!(
-            !classify(&directory, "x86_64-unknown-linux-gnu", false).unwrap(),
+            !classify(&directory, "x86_64-unknown-linux-gnu", RuntimeRole::Client).unwrap(),
             "{kind}"
         );
     }
@@ -309,8 +311,8 @@ fn optional_script_dependency_follows_the_server_features() {
     let directory = workspace(
         "[dependencies]\nscript-api = { workspace = true, optional = true }\n[features]\nserver = [\"dep:script-api\"]\n",
     );
-    assert!(!classify(&directory, "x86_64-unknown-linux-gnu", false).unwrap());
-    assert!(classify(&directory, "x86_64-unknown-linux-gnu", true).unwrap());
+    assert!(!classify(&directory, "x86_64-unknown-linux-gnu", RuntimeRole::Client).unwrap());
+    assert!(classify(&directory, "x86_64-unknown-linux-gnu", RuntimeRole::Server).unwrap());
 }
 
 #[test]
@@ -328,8 +330,8 @@ fn unrelated_workspace_member_does_not_enable_optional_scripts() {
         directory.path().join("Cargo.toml"),
         "[workspace]\nmembers = [\"plugin\", \"scripts\", \"consumer\"]\nresolver = \"2\"\n\n[workspace.dependencies]\nscript-api = { package = \"acacia-script-rs\", path = \"scripts\" }\n",
     ).unwrap();
-    assert!(!classify(&directory, "x86_64-unknown-linux-gnu", false).unwrap());
-    assert!(classify(&directory, "x86_64-unknown-linux-gnu", true).unwrap());
+    assert!(!classify(&directory, "x86_64-unknown-linux-gnu", RuntimeRole::Client).unwrap());
+    assert!(classify(&directory, "x86_64-unknown-linux-gnu", RuntimeRole::Server).unwrap());
 }
 
 #[test]
@@ -337,7 +339,7 @@ fn broken_dependency_resolution_is_reported_instead_of_classified() {
     let directory =
         workspace("[dependencies]\nscript-api = { package = \"acacia-script-rs\", path = \"../missing\" }\n");
     assert!(matches!(
-        classify(&directory, "x86_64-unknown-linux-gnu", false),
+        classify(&directory, "x86_64-unknown-linux-gnu", RuntimeRole::Client),
         Err(NativePluginError::ScriptDependencies { .. })
     ));
 }
@@ -354,7 +356,7 @@ fn optional_test_api_is_selected_without_changing_shipping_classification() {
         directory.path(),
         &manifest,
         "x86_64-unknown-linux-gnu",
-        false,
+        RuntimeRole::Client,
         None,
         &|| false,
     )
@@ -378,5 +380,5 @@ fn optional_test_api_is_selected_without_changing_shipping_classification() {
     .unwrap();
     assert!(output.status.success(), "{output:?}");
     assert!(String::from_utf8_lossy(&output.stdout).contains("acacia-script-rs"));
-    assert!(!classify(&directory, "x86_64-unknown-linux-gnu", false).unwrap());
+    assert!(!classify(&directory, "x86_64-unknown-linux-gnu", RuntimeRole::Client).unwrap());
 }

@@ -6,7 +6,7 @@
 use std::io;
 use std::path::{Path, PathBuf};
 
-use acacia_asset::{Sha256Digest, hash_file};
+use acacia_asset::{RuntimeRole, Sha256Digest, hash_file};
 use serde::{Deserialize, Serialize};
 
 use crate::{
@@ -31,7 +31,7 @@ pub enum EditorNativeImageError {
 }
 
 use super::{
-    HostPluginRole, NativePluginError, TARGET_TRIPLE, declared_native_plugins,
+    NativePluginError, TARGET_TRIPLE, declared_native_plugins,
     host_artifact::{build_host_artifact, snapshot_prebuilt_artifact},
     prebuilt_native_plugins, resolve_project_dir, rustc_host_target, validate_host_target,
 };
@@ -133,7 +133,7 @@ pub fn build(
                 &project,
                 plugin,
                 &host_target,
-                HostPluginRole::Client,
+                RuntimeRole::Client,
                 acacia_dylib::importer_dependencies::validate_editor_plugin_dependencies,
                 None,
                 should_cancel,

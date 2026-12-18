@@ -1,5 +1,6 @@
 use std::path::{Path, PathBuf};
 
+use acacia_asset::RuntimeRole;
 use acacia_project::native_plugins::{
     ResolvedNativePlugin,
     play_image::{ProjectImageBuild, ProjectImageBuildOptions, ProjectTestImage, ScriptImageMode},
@@ -22,7 +23,7 @@ pub(super) fn inspect_project_scripts(
     plugins: &[ResolvedNativePlugin],
     target: TargetPlatform,
     target_triple: &str,
-    server: bool,
+    role: RuntimeRole,
 ) -> Result<ProjectScriptManifest, BuildError> {
     let should_cancel = || {
         ctx.process_cancellation
@@ -35,7 +36,7 @@ pub(super) fn inspect_project_scripts(
         ProjectImageBuildOptions {
             target: Some(target_triple),
             release: false,
-            server,
+            role,
             mode: ScriptImageMode::Inspection,
             tests: if ctx.test_host.is_some() {
                 ProjectTestImage::App

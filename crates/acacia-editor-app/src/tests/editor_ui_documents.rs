@@ -1,6 +1,7 @@
 use std::path::{Path, PathBuf};
 
-use acacia_import::{ArtifactChangeKind, HostPluginRole, ProjectImportService};
+use acacia_asset::RuntimeRole;
+use acacia_import::{ArtifactChangeKind, ProjectImportService};
 use acacia_ui_core::compiled::CompiledNodeId;
 
 use super::*;
@@ -127,8 +128,7 @@ fn import_service(project_root: &Path) -> ProjectImportService {
         std::env::var_os("ACACIA_IMPORT_FIXTURE_WORKER_PATH")
             .expect("ACACIA_IMPORT_FIXTURE_WORKER_PATH must name the fixture worker"),
     );
-    ProjectImportService::open_with_worker(project_root, HostPluginRole::Client, &ImportTarget::editor(), &worker)
-        .unwrap()
+    ProjectImportService::open_with_worker(project_root, RuntimeRole::Client, &ImportTarget::editor(), &worker).unwrap()
 }
 
 fn asset_id(project_root: &Path, path: &str) -> AssetId {

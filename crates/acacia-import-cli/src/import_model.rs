@@ -7,9 +7,9 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Component, Path, PathBuf};
 
-use acacia_asset::{AssetKey, AssetRegistryError, ImportTarget, ImporterSettings};
+use acacia_asset::{AssetKey, AssetRegistryError, ImportTarget, ImporterSettings, RuntimeRole};
 use acacia_core::AssetId;
-use acacia_import::{HostPluginRole, ImportOptions, ProjectImportService};
+use acacia_import::{ImportOptions, ProjectImportService};
 
 use crate::error::ImportCliError;
 
@@ -68,11 +68,7 @@ pub fn cmd_import_source(
     publish_baseline: bool,
 ) -> Result<ImportModelReport, ImportCliError> {
     let target = ImportTarget::for_role(platform, role)?;
-    let host_role = match role {
-        acacia_asset::ImportRole::Editor | acacia_asset::ImportRole::Client => HostPluginRole::Client,
-        acacia_asset::ImportRole::Server => HostPluginRole::Server,
-    };
-    let report = import_model_for_target(project_dir, source_path, &target, host_role)?;
+    let report = import_model_for_target(project_dir, source_path, &target, role.runtime_role())?;
     if publish_baseline {
         acacia_asset::ProjectImportStore::publish_baseline(project_dir)?;
     }
@@ -83,7 +79,7 @@ fn import_model_for_target(
     project_dir: &Path,
     source_path: &Path,
     target: &ImportTarget,
-    role: HostPluginRole,
+    role: RuntimeRole,
 ) -> Result<ImportModelReport, ImportCliError> {
     let staged = stage_external_model(project_dir, source_path)?;
     let import_service = ProjectImportService::open(project_dir, role, target)?;

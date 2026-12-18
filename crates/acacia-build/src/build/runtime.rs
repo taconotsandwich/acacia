@@ -3,7 +3,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use acacia_asset::ImportRole;
+use acacia_asset::RuntimeRole;
 use acacia_core::ShaderBackend;
 use acacia_engine_packages::{
     ResolvedEnginePackages, runtime_cargo_features_for_package, server_runtime_cargo_features_for_package,
@@ -93,8 +93,8 @@ pub(super) fn write_runtime_build_receipt(
     Ok(())
 }
 
-pub(super) fn runtime_uses_host_target(target: TargetPlatform, server: bool) -> bool {
-    let platform_matches = if server {
+pub(super) fn runtime_uses_host_target(target: TargetPlatform, role: RuntimeRole) -> bool {
+    let platform_matches = if role.is_server() {
         target.is_native_host()
     } else {
         target == TargetPlatform::detect_host()
@@ -135,7 +135,10 @@ pub(super) fn snapshot_host_runtime_artifact(
 
 /// The enabled engine packages whose runtime code ships in a product for
 /// `role`, in `packages` order.
-pub(super) fn runtime_engine_package_ids_for_build(packages: &ResolvedEnginePackages, role: ImportRole) -> Vec<String> {
+pub(super) fn runtime_engine_package_ids_for_build(
+    packages: &ResolvedEnginePackages,
+    role: RuntimeRole,
+) -> Vec<String> {
     packages
         .enabled()
         .iter()
@@ -148,12 +151,12 @@ pub(super) fn runtime_engine_package_ids_for_build(packages: &ResolvedEnginePack
 /// package is enabled: the catalog gives the package runtime features for
 /// that role (`server_runtime_features` for a dedicated server,
 /// `runtime_features` otherwise), or gives it none for either role.
-pub(super) fn engine_package_runs_in_role(package: &str, role: ImportRole) -> bool {
+pub(super) fn engine_package_runs_in_role(package: &str, role: RuntimeRole) -> bool {
     let client_features = runtime_cargo_features_for_package(package);
     let server_features = server_runtime_cargo_features_for_package(package);
     if client_features.is_empty() && server_features.is_empty() {
         true
-    } else if role == ImportRole::Server {
+    } else if role.is_server() {
         !server_features.is_empty()
     } else {
         !client_features.is_empty()
@@ -162,13 +165,13 @@ pub(super) fn engine_package_runs_in_role(package: &str, role: ImportRole) -> bo
 
 pub(super) fn runtime_cargo_features_for_build(
     packages: &ResolvedEnginePackages,
-    server: bool,
+    role: RuntimeRole,
     target: TargetPlatform,
 ) -> Vec<String> {
     let mut features = Vec::new();
     let mut seen_features = HashSet::new();
     for package in packages.enabled() {
-        let package_features = if server {
+        let package_features = if role.is_server() {
             server_runtime_cargo_features_for_package(package)
         } else {
             runtime_cargo_features_for_package(package)
@@ -179,7 +182,7 @@ pub(super) fn runtime_cargo_features_for_build(
             }
         }
     }
-    if server {
+    if role.is_server() {
         features.push("server".to_string());
     }
     if target == TargetPlatform::Web {

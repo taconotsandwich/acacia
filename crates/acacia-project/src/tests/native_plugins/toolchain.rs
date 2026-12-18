@@ -13,7 +13,7 @@ fn importer_uses_engine_toolchain() {
             "x86_64-unknown-linux-gnu",
             &root.join("target"),
             &build_dir,
-            HostPluginRole::Client,
+            RuntimeRole::Client,
         )
         .unwrap()
     });
@@ -30,7 +30,7 @@ fn host_plugin_builds_in_the_shared_build_directory() {
         "x86_64-unknown-linux-gnu",
         &root.path().join("target"),
         &build_dir,
-        HostPluginRole::Client,
+        RuntimeRole::Client,
     )
     .unwrap();
     let named = command

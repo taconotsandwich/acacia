@@ -266,7 +266,7 @@ impl BuildService {
                 params.options.output_path = build.output_path.clone();
                 params.options.startup_node_asset = build.startup_node_asset.clone();
                 params.options.aot = build.aot;
-                params.options.headless = build.headless;
+                params.options.role = build.role;
                 session.push_console_entry(ConsoleEntry::info(
                     format!("Using acacia CLI: {}", params.acacia_bin.display()),
                     "build",

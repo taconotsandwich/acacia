@@ -1,39 +1,16 @@
 use std::path::Path;
 
-use acacia_asset::{ImportRole, ImportTarget};
+use acacia_asset::{ImportTarget, RuntimeRole};
 use serde::{Deserialize, Serialize};
 
 use crate::{Sha256Digest, WorkerInitializationError, is_canonical_token};
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum NativeImporterHostRole {
-    Client,
-    Server,
-}
-
-impl NativeImporterHostRole {
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Client => "client",
-            Self::Server => "server",
-        }
-    }
-
-    fn accepts(self, target: &ImportTarget) -> bool {
-        match self {
-            Self::Client => matches!(target.role(), ImportRole::Editor | ImportRole::Client),
-            Self::Server => target.role() == ImportRole::Server,
-        }
-    }
-}
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(try_from = "NativeImporterArtifactFields", into = "NativeImporterArtifactFields")]
 pub struct NativeImporterArtifact {
     artifact_key: String,
     package: String,
-    host_role: NativeImporterHostRole,
+    host_role: RuntimeRole,
     library_path: String,
     sha256: Sha256Digest,
 }
@@ -43,7 +20,7 @@ pub struct NativeImporterArtifact {
 struct NativeImporterArtifactFields {
     artifact_key: String,
     package: String,
-    host_role: NativeImporterHostRole,
+    host_role: RuntimeRole,
     library_path: String,
     sha256: Sha256Digest,
 }
@@ -52,7 +29,7 @@ impl NativeImporterArtifact {
     pub fn new(
         artifact_key: impl Into<String>,
         package: impl Into<String>,
-        host_role: NativeImporterHostRole,
+        host_role: RuntimeRole,
         library_path: impl Into<String>,
         sha256: Sha256Digest,
     ) -> Result<Self, WorkerInitializationError> {
@@ -94,7 +71,9 @@ impl NativeImporterArtifact {
         &self.package
     }
 
-    pub const fn host_role(&self) -> NativeImporterHostRole {
+    /// The runtime the library was built for; it serves the import targets
+    /// whose role runs that runtime.
+    pub const fn host_role(&self) -> RuntimeRole {
         self.host_role
     }
 
@@ -174,7 +153,7 @@ pub(crate) fn validate_artifact_roles(
     artifacts: &[NativeImporterArtifact],
 ) -> Result<(), WorkerInitializationError> {
     for artifact in artifacts {
-        if !artifact.host_role().accepts(target) {
+        if target.role().runtime_role() != artifact.host_role() {
             return Err(WorkerInitializationError::ArtifactRoleTargetMismatch {
                 artifact_key: artifact.artifact_key().to_string(),
                 host_role: artifact.host_role().as_str(),

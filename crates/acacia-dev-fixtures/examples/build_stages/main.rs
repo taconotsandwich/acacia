@@ -7,7 +7,7 @@ use std::process::{Command, ExitCode, Stdio};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Instant;
 
-use acacia_asset::ProjectImportStore;
+use acacia_asset::{ProjectImportStore, RuntimeRole};
 use acacia_benchmark_support::{record_measurement, set_case};
 use acacia_build::{BuildContext, BuildProfile, TargetPlatform};
 use acacia_dev_fixtures::bench_project::{
@@ -245,7 +245,7 @@ fn measure_build_stages(
         return Err("resolved engine packages unexpectedly empty".to_string());
     }
     let target = TargetPlatform::detect_host();
-    let context = BuildContext::new(work_project, BuildProfile::Dev, target)
+    let context = BuildContext::new(work_project, BuildProfile::Dev, target, RuntimeRole::Client, None)
         .map_err(|err| format!("create build context: {err}"))?;
     let _store = ProjectImportStore::open(work_project).map_err(|err| format!("open import store: {err}"))?;
     let resolve_ns = resolve_start.elapsed().as_nanos();
@@ -370,7 +370,7 @@ mod tests {
         assert!(!packages.enabled().is_empty());
 
         let target = TargetPlatform::detect_host();
-        let context = BuildContext::new(&project, BuildProfile::Dev, target).unwrap();
+        let context = BuildContext::new(&project, BuildProfile::Dev, target, RuntimeRole::Client, None).unwrap();
         let world_src = fs::read_to_string(project.join("assets/worlds/main.acacia")).unwrap();
         let node = parse_node_file(&world_src).unwrap();
         let packed = write_binary(&node).unwrap();

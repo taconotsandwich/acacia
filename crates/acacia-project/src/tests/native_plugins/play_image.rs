@@ -22,7 +22,7 @@ fn fixture_build(project: &Path, switches: &str) -> ProjectImageBuild {
         ProjectImageBuildOptions {
             target: None,
             release: false,
-            server: false,
+            role: RuntimeRole::Client,
             mode: ScriptImageMode::Play,
             tests: ProjectTestImage::None,
         },
@@ -196,7 +196,7 @@ fn server_metadata_does_not_replace_the_client_play_image() {
     let (temp, mut build) = fixture();
     emitter(&build, &manifest_emission());
     let client = build.publish(None, &|| false).unwrap();
-    build.server = true;
+    build.role = RuntimeRole::Server;
     emitter(&build, &format!("{}\nexit 0", manifest_emission()));
     let server = build.publish(None, &|| false).unwrap();
     assert_ne!(client.executable, server.executable);
@@ -223,7 +223,7 @@ fn inspection_publishes_metadata_without_replacing_editor_play() {
             ProjectImageBuildOptions {
                 target: None,
                 release: false,
-                server: false,
+                role: RuntimeRole::Client,
                 mode: ScriptImageMode::Inspection,
                 tests,
             },
@@ -256,7 +256,7 @@ fn generated_images_share_registration_linking_and_only_play_links_the_backend()
             &EngineSource::editor_root().unwrap(),
             &EngineSource::editor_root().unwrap(),
             &[],
-            false,
+            RuntimeRole::Client,
             mode,
             ProjectTestImage::None,
             &Default::default(),
@@ -354,7 +354,7 @@ fn waiting_for_an_image_build_lock_obeys_the_original_deadline() {
         ProjectImageBuildOptions {
             target: None,
             release: false,
-            server: false,
+            role: RuntimeRole::Client,
             mode: ScriptImageMode::Play,
             tests: ProjectTestImage::None,
         },
@@ -513,7 +513,7 @@ fn a_test_image_publishes_only_the_play_executable_and_its_metadata_keyed_by_its
             ProjectImageBuildOptions {
                 target: None,
                 release: false,
-                server: false,
+                role: RuntimeRole::Client,
                 mode: ScriptImageMode::Play,
                 tests,
             },
@@ -563,14 +563,14 @@ fn test_feature_selection_respects_each_plugin_and_shipping_build() {
         target_directory: PathBuf::from("/authored/target"),
         links_script_api: true,
     };
-    for server in [false, true] {
+    for role in [RuntimeRole::Client, RuntimeRole::Server] {
         for tests in [ProjectTestImage::None, ProjectTestImage::App, ProjectTestImage::Editor] {
             for mode in [ScriptImageMode::Play, ScriptImageMode::Inspection] {
                 let (manifest, _) = render(
                     &EngineSource::editor_root().unwrap(),
                     &EngineSource::editor_root().unwrap(),
                     &[plugin.clone()],
-                    server,
+                    role,
                     mode,
                     tests,
                     &Default::default(),
@@ -584,10 +584,10 @@ fn test_feature_selection_respects_each_plugin_and_shipping_build() {
                     .cloned()
                     .unwrap_or_default();
                 assert_eq!(selected.contains(&"acacia-tests".into()), tests.is_enabled());
-                assert_eq!(selected.contains(&"server".into()), server);
+                assert_eq!(selected.contains(&"server".into()), role.is_server());
                 assert_eq!(
                     dependency.get("default-features").and_then(toml::Value::as_bool),
-                    server.then_some(false)
+                    role.is_server().then_some(false)
                 );
                 assert!(manifest["dependencies"].get("acacia-import").is_none());
                 let child_features = manifest["dependencies"]["acacia-play-child"]
@@ -614,7 +614,7 @@ fn test_feature_selection_respects_each_plugin_and_shipping_build() {
         &EngineSource::editor_root().unwrap(),
         &EngineSource::editor_root().unwrap(),
         &[plugin],
-        false,
+        RuntimeRole::Client,
         ScriptImageMode::Play,
         ProjectTestImage::App,
         &Default::default(),
@@ -650,7 +650,7 @@ fn an_optional_test_crate_is_linked_only_into_explicit_test_images() {
             &EngineSource::editor_root().unwrap(),
             &EngineSource::editor_root().unwrap(),
             &selected,
-            false,
+            RuntimeRole::Client,
             ScriptImageMode::Play,
             tests,
             &Default::default(),
@@ -748,7 +748,7 @@ fn server_publications_never_remove_the_image_the_receipt_names() {
     }
     let (temp, mut build) = fixture();
     let client = publish_distinct(&build, "client");
-    build.server = true;
+    build.role = RuntimeRole::Server;
     publish_distinct(&build, "server one");
     publish_distinct(&build, "server two");
 

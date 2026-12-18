@@ -220,7 +220,8 @@ public sealed partial class HttpServer : IDisposable, IAsyncDisposable
     {
 #if ACACIA_BROWSER
         throw new PlatformNotSupportedException(
-            "Browser builds cannot start an HTTP server. Deploy an acacia build --server binary for server HTTP routes."
+            "Browser builds cannot start an HTTP server. "
+                + "Deploy an acacia build --role server binary for server HTTP routes."
         );
 #else
         using IDisposable admission = ManagedServiceStartGate.Enter();

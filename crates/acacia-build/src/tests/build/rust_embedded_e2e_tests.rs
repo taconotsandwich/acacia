@@ -68,10 +68,10 @@ fn rust_embedded_scripts_pack_link_and_wire_into_the_booted_host() {
 
 fn assert_rust_embedded_product(project_dir: &Path, profile: BuildProfile, host: TargetPlatform) {
     eprintln!("Rust-embedded E2E: building {profile:?}");
-    cmd_build(project_dir, profile, host, ImportRole::Client)
+    cmd_build(project_dir, profile, host, RuntimeRole::Client)
         .expect("C#-free Rust-embedded build should succeed");
 
-    let ctx = BuildContext::new(project_dir, profile, host)
+    let ctx = BuildContext::new(project_dir, profile, host, RuntimeRole::Client, None)
         .expect("rebuilding the build context to resolve output paths");
 
     // (1) No managed script metadata anywhere in the build output. A C#-free

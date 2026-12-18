@@ -1,5 +1,6 @@
 use super::*;
 use crate::platform::BuildProfile;
+use acacia_asset::RuntimeRole;
 use acacia_engine_packages::resolve_engine_packages;
 use acacia_project::manifest::BuildReleaseSection;
 
@@ -305,7 +306,14 @@ fn host_command_configures_runtime_build_env_only_for_desktop_shell() {
     .unwrap();
     let engine = dir.path().join("engine");
     std::fs::create_dir_all(&engine).unwrap();
-    let ctx = BuildContext::new(dir.path(), BuildProfile::Dev, TargetPlatform::Ios).unwrap();
+    let ctx = BuildContext::new(
+        dir.path(),
+        BuildProfile::Dev,
+        TargetPlatform::Ios,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
 
     let desktop = host_command(
         &ctx,

@@ -39,7 +39,7 @@ fn audio_hosts_resolve_backend_dependencies_outside_the_engine_workspace() {
             &[],
             &["acacia-audio".into(), feature.into()],
             &default_profiles(),
-            false,
+            RuntimeRole::Client,
             target,
         );
         std::fs::write(directory.path().join("Cargo.toml"), manifest).unwrap();

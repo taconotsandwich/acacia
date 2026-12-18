@@ -231,8 +231,8 @@ dev builds.
 
 ## Server builds
 
-`acacia build --server` and `acacia run --server` build a dedicated
-server: `acacia-runtime` with the `server` feature and each enabled
+`acacia build --role server` and `acacia run --role server` build a
+dedicated server: `acacia-runtime` with the `server` feature and each enabled
 package's `server_runtime_features` in place of its `runtime_features`.
 That list is opt-in, so a package that leaves it empty (rendering, window,
 input, UI, audio, video, post, particles, ...) adds nothing to a server.

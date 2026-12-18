@@ -2,9 +2,10 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::Duration;
 
+use acacia_asset::RuntimeRole;
 use acacia_build::bundle::sanitize_identifier;
 use acacia_build::cmd_build;
-use acacia_build::{BuildProfile, ImportRole, TargetPlatform};
+use acacia_build::{BuildProfile, TargetPlatform};
 use acacia_project::manifest::ProjectManifest;
 
 use crate::error::RunError;
@@ -22,7 +23,7 @@ pub(super) fn run_ios_simulator(
         });
     }
 
-    cmd_build(project_dir, profile, TargetPlatform::IosSimulator, ImportRole::Client).map_err(RunError::from)?;
+    cmd_build(project_dir, profile, TargetPlatform::IosSimulator, RuntimeRole::Client).map_err(RunError::from)?;
 
     let manifest = ProjectManifest::load(project_dir)?;
     let app_name = manifest.project.name.clone();

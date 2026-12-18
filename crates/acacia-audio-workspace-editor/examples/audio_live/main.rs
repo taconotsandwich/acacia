@@ -66,7 +66,7 @@ enabled = ["acacia-ui", "acacia-audio"]
     assert!(worker.is_file(), "the import fixture worker is not prepared");
     let imports = acacia_import::ProjectImportService::open_with_worker(
         &project,
-        acacia_import::HostPluginRole::Client,
+        acacia_asset::RuntimeRole::Client,
         &acacia_asset::ImportTarget::editor(),
         &worker,
     )

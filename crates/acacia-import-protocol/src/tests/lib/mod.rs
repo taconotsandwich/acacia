@@ -2,6 +2,7 @@ use super::*;
 use acacia_asset::{
     ImportAnalysis, ImportAnalyzeRequest, ImportStage, ImportValidateSettingsRequest, ImporterCatalogEntry,
     ImporterDeclaration, ImporterImplementation, ImporterMetadata, ImporterSettings, ImporterSettingsSchema,
+    RuntimeRole,
 };
 
 fn token(byte: u8) -> SessionToken {
@@ -157,7 +158,7 @@ fn initialization_requires_exact_engine_identity_and_sorted_engine_packages() {
     let artifact = NativeImporterArtifact::new(
         "model-import",
         "model-package",
-        NativeImporterHostRole::Client,
+        RuntimeRole::Client,
         "/plugins/model.dylib",
         Sha256Digest::from_bytes([4; 32]),
     )
@@ -202,7 +203,7 @@ fn initialization_rejects_duplicate_artifact_identity_and_path() {
     let artifact = NativeImporterArtifact::new(
         "model-import",
         "model-package",
-        NativeImporterHostRole::Client,
+        RuntimeRole::Client,
         "/plugins/model.dylib",
         Sha256Digest::from_bytes([4; 32]),
     )
@@ -210,7 +211,7 @@ fn initialization_rejects_duplicate_artifact_identity_and_path() {
     let duplicate_key = NativeImporterArtifact::new(
         "model-import",
         "model-package",
-        NativeImporterHostRole::Client,
+        RuntimeRole::Client,
         "/plugins/model-copy.dylib",
         Sha256Digest::from_bytes([5; 32]),
     )
@@ -228,7 +229,7 @@ fn initialization_rejects_duplicate_artifact_identity_and_path() {
     let duplicate_path = NativeImporterArtifact::new(
         "other-import",
         "model-package",
-        NativeImporterHostRole::Client,
+        RuntimeRole::Client,
         "/plugins/model.dylib",
         Sha256Digest::from_bytes([6; 32]),
     )
@@ -246,7 +247,7 @@ fn initialization_rejects_duplicate_artifact_identity_and_path() {
     let duplicate_provenance = NativeImporterArtifact::new(
         "other-import",
         "model-package",
-        NativeImporterHostRole::Client,
+        RuntimeRole::Client,
         "/plugins/model-copy.dylib",
         Sha256Digest::from_bytes([4; 32]),
     )
@@ -260,7 +261,7 @@ fn initialization_rejects_duplicate_artifact_identity_and_path() {
                 NativeImporterArtifact::new(
                     "model-import",
                     "model-package",
-                    NativeImporterHostRole::Client,
+                    RuntimeRole::Client,
                     "/plugins/model.dylib",
                     Sha256Digest::from_bytes([4; 32]),
                 )
@@ -277,7 +278,7 @@ fn initialization_binds_native_artifact_role_to_the_exact_target() {
     let artifact = NativeImporterArtifact::new(
         "model-import",
         "model-package",
-        NativeImporterHostRole::Client,
+        RuntimeRole::Client,
         "/plugins/model.dylib",
         Sha256Digest::from_bytes([4; 32]),
     )
@@ -291,12 +292,63 @@ fn initialization_binds_native_artifact_role_to_the_exact_target() {
 }
 
 #[test]
+fn a_native_artifact_serves_the_import_roles_that_run_its_runtime() {
+    use acacia_asset::ImportRole;
+
+    for host_role in [RuntimeRole::Client, RuntimeRole::Server] {
+        let artifact = NativeImporterArtifact::new(
+            "model-import",
+            "model-package",
+            host_role,
+            "/plugins/model.dylib",
+            Sha256Digest::from_bytes([4; 32]),
+        )
+        .unwrap();
+        for import_role in [ImportRole::Editor, ImportRole::Client, ImportRole::Server] {
+            let target = ImportTarget::standard("linux", import_role).unwrap();
+            let initialization =
+                WorkerInitialization::new("engine-build-42", target, Vec::new(), vec![artifact.clone()]);
+            if import_role.runtime_role() == host_role {
+                initialization.unwrap();
+            } else {
+                assert_eq!(
+                    initialization.unwrap_err(),
+                    WorkerInitializationError::ArtifactRoleTargetMismatch {
+                        artifact_key: "model-import".to_string(),
+                        host_role: host_role.as_str(),
+                        target_role: import_role.as_str(),
+                    }
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn native_artifact_host_roles_keep_their_lowercase_wire_names() {
+    let digest = Sha256Digest::from_bytes([4; 32]);
+    for (host_role, name) in [(RuntimeRole::Client, "client"), (RuntimeRole::Server, "server")] {
+        let encoded = format!(
+            concat!(
+                r#"{{"artifact_key":"model-import","package":"model-package","host_role":"{name}","#,
+                r#""library_path":"/plugins/model.dylib","sha256":"{digest}"}}"#,
+            ),
+            name = name,
+            digest = digest,
+        );
+        let artifact = serde_json::from_str::<NativeImporterArtifact>(&encoded).unwrap();
+        assert_eq!(artifact.host_role(), host_role);
+        assert_eq!(serde_json::to_string(&artifact).unwrap(), encoded);
+    }
+}
+
+#[test]
 fn native_artifact_paths_are_absolute_and_control_free() {
     assert!(matches!(
         NativeImporterArtifact::new(
             "model-import",
             "model-package",
-            NativeImporterHostRole::Client,
+            RuntimeRole::Client,
             "plugins/model.dylib",
             Sha256Digest::from_bytes([4; 32]),
         ),
@@ -306,7 +358,7 @@ fn native_artifact_paths_are_absolute_and_control_free() {
         NativeImporterArtifact::new(
             "model-import",
             "model-package",
-            NativeImporterHostRole::Client,
+            RuntimeRole::Client,
             "/plugins/model\n.dylib",
             Sha256Digest::from_bytes([4; 32]),
         ),
@@ -346,7 +398,7 @@ fn ready_catalog_provenance_matches_exact_worker_initialization() {
             NativeImporterArtifact::new(
                 "model-import",
                 "model-package",
-                NativeImporterHostRole::Client,
+                RuntimeRole::Client,
                 "/plugins/model.dylib",
                 native_digest.clone(),
             )
@@ -414,7 +466,7 @@ fn ready_catalog_provenance_rejects_wrong_engine_package_and_native_artifact() {
             NativeImporterArtifact::new(
                 "model-import",
                 "model-package",
-                NativeImporterHostRole::Client,
+                RuntimeRole::Client,
                 "/plugins/model.dylib",
                 Sha256Digest::from_bytes([4; 32]),
             )

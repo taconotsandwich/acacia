@@ -4,13 +4,12 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Barrier, Mutex};
 use std::time::{Duration, Instant};
 
-use acacia_asset::{AssetRegistry, ImportTarget, ProjectImportStore, Sha256Digest};
+use acacia_asset::{AssetRegistry, ImportTarget, ProjectImportStore, RuntimeRole, Sha256Digest};
 use acacia_core::AssetId;
 use acacia_import_protocol::{ImportFailureKind, ImportFailurePhase, WorkerInitialization};
 use acacia_project::manifest::ImportCacheRetry;
 
 use super::ProjectImportService;
-use crate::project_catalog::HostPluginRole;
 use crate::test_support::fixture_worker_path;
 use crate::worker::WorkerPoolConfig;
 use crate::{
@@ -203,7 +202,7 @@ fn failed_catalog_reload_blocks_execution_until_explicit_recovery() {
 
     let target = ImportTarget::default();
     let service =
-        ProjectImportService::open_with_worker(&project_root, HostPluginRole::Client, &target, &fixture_worker_path())
+        ProjectImportService::open_with_worker(&project_root, RuntimeRole::Client, &target, &fixture_worker_path())
             .expect("start manifest-backed import service");
     let first = service.import_file(&source).expect("initial import");
     assert_eq!(std::fs::read(&first.artifacts[0].output_path).unwrap(), b"before");
@@ -249,7 +248,7 @@ fn reload_rejects_a_catalog_that_invalidates_the_persisted_registry() {
 
     let target = ImportTarget::default();
     let service =
-        ProjectImportService::open_with_worker(&project_root, HostPluginRole::Client, &target, &fixture_worker_path())
+        ProjectImportService::open_with_worker(&project_root, RuntimeRole::Client, &target, &fixture_worker_path())
             .expect("start manifest-backed import service");
     service.import_file(&source).expect("import image");
 
@@ -551,7 +550,7 @@ tint = { color = { r = 0.25, g = 0.5, b = 0.75, a = 1.0 } }
 
     let client_target = ImportTarget::for_role("linux", ImportRole::Client).expect("linux client target");
     let client_service =
-        ProjectImportService::open_with_worker(&root, HostPluginRole::Client, &client_target, &fixture_worker_path())
+        ProjectImportService::open_with_worker(&root, RuntimeRole::Client, &client_target, &fixture_worker_path())
             .expect("open non-rendering client import service");
     let (_, report) = client_service
         .import_all_report()
@@ -593,7 +592,7 @@ tint = { color = { r = 0.25, g = 0.5, b = 0.75, a = 1.0 } }
     // Editor target preparation tracks BuildOnly freshness in both feature configs.
     let editor_target = ImportTarget::for_role("linux", ImportRole::Editor).expect("linux editor target");
     let editor_service =
-        ProjectImportService::open_with_worker(&root, HostPluginRole::Client, &editor_target, &fixture_worker_path())
+        ProjectImportService::open_with_worker(&root, RuntimeRole::Client, &editor_target, &fixture_worker_path())
             .expect("open non-rendering editor import service");
     assert!(matches!(
         editor_service.prepare_editor_target().expect("first editor prepare"),

@@ -38,7 +38,14 @@ scale = [1.0, 1.0]
     );
     std::fs::write(project_dir.join("assets/worlds/main.acacia"), tree_toml).unwrap();
 
-    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let ctx = BuildContext::new(
+        project_dir,
+        BuildProfile::Dev,
+        TargetPlatform::Linux,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
     step_pack_nodes(&ctx).unwrap();
 
     let bin_path = ctx.build_dir.join("data/worlds/main.bin");
@@ -90,7 +97,14 @@ Speed = 4.0
     )
     .unwrap();
 
-    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let ctx = BuildContext::new(
+        project_dir,
+        BuildProfile::Dev,
+        TargetPlatform::Linux,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
     let error = step_pack_nodes(&ctx).expect_err("scripted worlds need selected host metadata");
     assert!(
         matches!(
@@ -146,7 +160,14 @@ speed = 9.0
     )
     .unwrap();
 
-    let mut ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let mut ctx = BuildContext::new(
+        project_dir,
+        BuildProfile::Dev,
+        TargetPlatform::Linux,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
     ctx.script_reference_fields
         .register_script("my_game::Enemy", Vec::new())
         .unwrap();
@@ -243,7 +264,14 @@ instance = "assets/node-assets/middle.acacia"
     )
     .unwrap();
 
-    let mut ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let mut ctx = BuildContext::new(
+        project_dir,
+        BuildProfile::Dev,
+        TargetPlatform::Linux,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
     ctx.script_reference_fields
         .register_script(
             "my_game::Follower",
@@ -310,7 +338,14 @@ Health = 100
     )
     .unwrap();
 
-    let mut ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let mut ctx = BuildContext::new(
+        project_dir,
+        BuildProfile::Dev,
+        TargetPlatform::Linux,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
     ctx.script_reference_fields
         .register_script("my_game::Enemy", Vec::new())
         .unwrap();
@@ -350,7 +385,14 @@ enabled = []
     .unwrap();
     std::fs::write(project_dir.join("assets/scripts/csharp/Game.csproj"), "<Project />").unwrap();
 
-    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let ctx = BuildContext::new(
+        project_dir,
+        BuildProfile::Dev,
+        TargetPlatform::Linux,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
     let output = ctx.build_dir.join("scripts-native");
     std::fs::create_dir_all(&output).unwrap();
     let mut field_map = b"ACSF".to_vec();
@@ -423,7 +465,14 @@ dimension = "general"
     )
     .unwrap();
 
-    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let ctx = BuildContext::new(
+        project_dir,
+        BuildProfile::Dev,
+        TargetPlatform::Linux,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
     let output = ctx.build_dir.join("scripts-native");
     std::fs::create_dir_all(&output).unwrap();
     let type_id = 8616584889046387480u64;
@@ -516,7 +565,14 @@ scale = [1.0, 1.0]
     );
     std::fs::write(project_dir.join("assets/worlds/main.acacia"), tree_toml).unwrap();
 
-    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let ctx = BuildContext::new(
+        project_dir,
+        BuildProfile::Dev,
+        TargetPlatform::Linux,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
     let error = step_pack_nodes(&ctx).expect_err("conflicting transforms should fail packing");
     assert!(
         matches!(

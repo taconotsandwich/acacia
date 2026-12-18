@@ -52,7 +52,7 @@ default = [
     "acacia-particles3d",
     "acacia-water",
 ]
-build = ["dep:acacia-build", "dep:acacia-import", "dep:acacia-project"]
+build = ["dep:acacia-asset", "dep:acacia-build", "dep:acacia-import", "dep:acacia-project"]
 acacia-core = ["acacia-build?/acacia-core"]
 scripting = [
     "acacia-core",
@@ -230,6 +230,7 @@ acacia-physics = [
 ]
 
 [dependencies]
+acacia-asset = { path = "../acacia-asset", features = ["authoring"], optional = true }
 acacia-build = { path = "../acacia-build", default-features = false, optional = true }
 acacia-import = { path = "../acacia-import", default-features = false, optional = true }
 acacia-project = { path = "../acacia-project", optional = true }

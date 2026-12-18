@@ -1,4 +1,5 @@
 use crate::session::EditorSession;
+use acacia_asset::RuntimeRole;
 use acacia_editor_protocol::{
     EditorHostRequest, EditorHostResponse, EditorHostValue,
     routes::{BuildRoute, job_start_value},
@@ -32,14 +33,14 @@ pub(in crate::host) fn dispatch(
 
 impl EditorSession {
     fn build_player_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
-        let headless = match request.arguments.get("headless") {
-            Some(EditorHostValue::Bool(value)) => *value,
-            _ => false,
+        let role = match request.arguments.get("headless") {
+            Some(EditorHostValue::Bool(true)) => RuntimeRole::Server,
+            _ => RuntimeRole::Client,
         };
         let options = crate::project::PlayerBuildOptions {
             profile: optional_string_arg(request, "profile").unwrap_or_else(|| "dev".to_string()),
             target: optional_string_arg(request, "target"),
-            headless,
+            role,
             output_path: optional_string_arg(request, "outputPath").map(Into::into),
             startup_node_asset: optional_string_arg(request, "startupNodeAsset"),
             aot: match request.arguments.get("aot") {

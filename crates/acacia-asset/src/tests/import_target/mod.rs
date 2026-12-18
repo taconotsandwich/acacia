@@ -83,3 +83,39 @@ fn cache_identity_is_length_delimited() {
     let second = ImportTarget::new("a", "b-c", ImportRole::Client, TextureFormatOverride::Original, 1).unwrap();
     assert_ne!(first.cache_key(), second.cache_key());
 }
+
+#[test]
+fn editor_and_client_imports_serve_the_client_runtime() {
+    assert_eq!(ImportRole::Editor.runtime_role(), RuntimeRole::Client);
+    assert_eq!(ImportRole::Client.runtime_role(), RuntimeRole::Client);
+    assert_eq!(ImportRole::Server.runtime_role(), RuntimeRole::Server);
+}
+
+#[test]
+fn a_runtime_role_maps_to_the_import_role_of_its_product() {
+    assert_eq!(ImportRole::from(RuntimeRole::Client), ImportRole::Client);
+    assert_eq!(ImportRole::from(RuntimeRole::Server), ImportRole::Server);
+    for role in [RuntimeRole::Client, RuntimeRole::Server] {
+        assert_eq!(ImportRole::from(role).runtime_role(), role);
+        assert_eq!(ImportRole::from(role).as_str(), role.as_str());
+    }
+}
+
+#[test]
+fn only_the_server_runtime_is_the_server() {
+    assert!(RuntimeRole::Server.is_server());
+    assert!(!RuntimeRole::Client.is_server());
+}
+
+#[test]
+fn runtime_roles_serialize_as_their_lowercase_names() {
+    for (role, name) in [(RuntimeRole::Client, "client"), (RuntimeRole::Server, "server")] {
+        assert_eq!(role.as_str(), name);
+        assert_eq!(serde_json::to_string(&role).unwrap(), format!("\"{name}\""));
+        assert_eq!(
+            serde_json::from_str::<RuntimeRole>(&format!("\"{name}\"")).unwrap(),
+            role
+        );
+    }
+    assert!(serde_json::from_str::<RuntimeRole>("\"editor\"").is_err());
+}

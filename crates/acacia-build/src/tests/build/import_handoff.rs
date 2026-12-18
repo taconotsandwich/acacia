@@ -11,7 +11,7 @@ fn independent_cli_build_names_the_editor_holding_the_import_store() {
         project.path(),
         BuildProfile::Dev,
         TargetPlatform::Linux,
-        ImportRole::Client,
+        RuntimeRole::Client,
     )
     .unwrap_err();
     drop(editor);

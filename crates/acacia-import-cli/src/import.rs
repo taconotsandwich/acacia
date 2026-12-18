@@ -6,9 +6,7 @@
 use std::path::Path;
 
 use acacia_asset::{ImportRole, ImportTarget, ProjectImportStore};
-use acacia_import::{
-    HostPluginRole, ImportPreparationControl, ImportReport, ProjectImportService, RegistryValidationMode,
-};
+use acacia_import::{ImportPreparationControl, ImportReport, ProjectImportService, RegistryValidationMode};
 use acacia_project::manifest::ImportCacheRetry;
 
 use crate::error::ImportCliError;
@@ -76,7 +74,7 @@ pub fn cmd_import_report(
     let target = ImportTarget::for_role(target_platform, role)?;
     let import_service = ProjectImportService::open_with_registry_validation_mode(
         project,
-        host_plugin_role(role),
+        role.runtime_role(),
         &target,
         RegistryValidationMode::Strict,
         preparation_control(cache_retry),
@@ -112,13 +110,6 @@ fn preparation_control(cache_retry: Option<ImportCacheRetry>) -> ImportPreparati
     ImportPreparationControl {
         cache_retry,
         ..ImportPreparationControl::default()
-    }
-}
-
-fn host_plugin_role(role: ImportRole) -> HostPluginRole {
-    match role {
-        ImportRole::Editor | ImportRole::Client => HostPluginRole::Client,
-        ImportRole::Server => HostPluginRole::Server,
     }
 }
 

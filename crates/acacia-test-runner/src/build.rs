@@ -7,6 +7,7 @@ use std::{
 };
 
 use crate::{TestBuildRequest, TestImage, TestRuntime, TestTarget};
+use acacia_asset::RuntimeRole;
 use acacia_project::{
     manifest::ProjectManifest,
     native_plugins::{
@@ -109,7 +110,7 @@ pub fn project_image(
         ProjectImageBuildOptions {
             target: None,
             release: false,
-            server: false,
+            role: RuntimeRole::Client,
             mode: ScriptImageMode::Play,
             tests,
         },

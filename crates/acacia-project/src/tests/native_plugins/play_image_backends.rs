@@ -1,6 +1,8 @@
 use std::collections::BTreeSet;
 use std::path::Path;
 
+use acacia_asset::RuntimeRole;
+
 use super::{EngineSource, ProjectTestImage, ScriptImageMode, render};
 use crate::manifest::ProjectManifest;
 
@@ -16,7 +18,7 @@ fn play_child_links_the_editor_graphics_backends() {
         &EngineSource::editor_root().unwrap(),
         &root,
         &[],
-        false,
+        RuntimeRole::Client,
         ScriptImageMode::Play,
         ProjectTestImage::None,
         &project,

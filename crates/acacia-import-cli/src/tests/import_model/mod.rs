@@ -16,7 +16,7 @@ fn fixture_import_service(project: &Path) -> ProjectImportService {
     let worker = std::env::var_os("ACACIA_IMPORT_FIXTURE_WORKER_PATH")
         .expect("ACACIA_IMPORT_FIXTURE_WORKER_PATH must name the exact fixture worker");
     let target = ImportTarget::default();
-    ProjectImportService::open_with_worker(project, HostPluginRole::Client, &target, Path::new(&worker))
+    ProjectImportService::open_with_worker(project, RuntimeRole::Client, &target, Path::new(&worker))
         .expect("start project fixture import worker")
 }
 
