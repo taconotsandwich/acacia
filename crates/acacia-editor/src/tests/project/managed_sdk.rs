@@ -23,6 +23,7 @@ enabled = []
             project_dir: project_dir.clone(),
         },
         &BuildCancelHandle::new(),
+        |stage| panic!("a refused build reported {stage}"),
     );
 
     assert!(matches!(

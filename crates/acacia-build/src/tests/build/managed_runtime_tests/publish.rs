@@ -289,7 +289,7 @@ fn no_engine_output_root() -> Result<PathBuf, BuildError> {
 }
 
 #[test]
-fn prepare_sdk_takes_a_prebuilt_engine_only_from_its_source() {
+fn prepare_sdk_fails_before_any_build_when_a_prebuilt_source_lacks_its_engine() {
     let dir = tempfile::tempdir().unwrap();
     let empty = dir.path().join("empty");
     let project_dir = dir.path().join("standalone");
@@ -535,7 +535,7 @@ version = "0.2.123"
 }
 
 #[test]
-fn an_installed_player_prepares_the_engine_its_role_builds() {
+fn an_install_prepares_the_engine_of_the_role_and_package_set_beside_the_assemblies_it_ships() {
     let dir = tempfile::tempdir().unwrap();
     let tree = dir.path().join("tree");
     let snapshot = fake_engine_snapshot(&tree);
@@ -543,6 +543,7 @@ fn an_installed_player_prepares_the_engine_its_role_builds() {
     std::fs::create_dir_all(&bundled).unwrap();
     std::fs::write(bundled.join("Acacia.Engine.dll"), b"the bundle's editor engine").unwrap();
     std::fs::write(bundled.join("Acacia.Editor.dll"), b"the bundle's editor").unwrap();
+    std::fs::write(bundled.join("Acacia.Testing.dll"), b"the bundle's test API").unwrap();
     let project_dir = dir.path().join("game");
     std::fs::create_dir_all(&project_dir).unwrap();
     std::fs::write(
@@ -565,7 +566,7 @@ fn an_installed_player_prepares_the_engine_its_role_builds() {
                 browser: false,
                 native_aot: false,
                 role: RuntimeRole::Server,
-                test_assembly: false,
+                test_assembly: true,
                 standalone: false,
             },
             &acacia_paths::ManagedToolSource::Install(bundled.clone()),
@@ -588,14 +589,27 @@ fn an_installed_player_prepares_the_engine_its_role_builds() {
         engine.windows(b"ServerOnlyMarker".len()).any(|window| window == b"ServerOnlyMarker"),
         "the server player's engine lacks its role's code"
     );
+    assert_eq!(player.editor_assembly, None);
+    assert_eq!(player.testing_assembly, Some(bundled.join("Acacia.Testing.dll")));
+
+    // The editor compiles against the editor engine of the same package set
+    // and role, not the bundle's.
+    let editor = prepare(true);
+    assert_eq!(
+        editor.engine_assembly,
+        acacia_scripting_build::EngineBuildSettings {
+            package_defines: &editor.package_defines,
+            ..acacia_scripting_build::WHOLE_ENGINE
+        }
+        .output_root(&engine_output_root)
+        .join("bin/Acacia.Engine/Debug/net10.0/Acacia.Engine.dll")
+    );
+    assert!(editor.engine_assembly.is_file());
+    assert_eq!(editor.editor_assembly, Some(bundled.join("Acacia.Editor.dll")));
+    assert_eq!(editor.testing_assembly, Some(bundled.join("Acacia.Testing.dll")));
     assert_eq!(
         file_inventory(&snapshot),
         snapshot_files,
         "prepare-sdk wrote into the engine snapshot"
     );
-
-    // The editor compiles against the assemblies the install ships.
-    let editor = prepare(true);
-    assert_eq!(editor.engine_assembly, bundled.join("Acacia.Engine.dll"));
-    assert_eq!(editor.editor_assembly, Some(bundled.join("Acacia.Editor.dll")));
 }

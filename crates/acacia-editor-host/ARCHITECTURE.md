@@ -56,7 +56,8 @@ Package: `acacia-editor`. Zone: tooling.
   their scheduling; clones share it.
 - `EditorServices`: the shared session and its workers, for one frontend.
 - `NewProjectDraft`: form state and preview; a relative parent uses the cwd.
-- `BuildService`: the exclusive build lease, workers, cancels and joins.
+- `BuildService`: the exclusive build lease, workers, cancels and joins;
+  each stage a script build reports becomes its job's progress.
 - Error enums per area: `WorldViewError`, `RenderCoordinatorError`,
   `ViewportPreviewError`, `ViewportSourceStampError`, `ViewportStartupError`,
   `ViewportViewModeError`, `FrameEncodeError`, `LightingBakeError`,
@@ -64,8 +65,7 @@ Package: `acacia-editor`. Zone: tooling.
   `NewProjectValidationError`, `WorldOpenPathError`, `PlayBuildGateError`,
   `ExitPlayError`, `ScriptReloadError`, `EditorServicesInitError`,
   `ExtensionServiceError`, `ExtensionLookupError`, `RustEditorCallError`,
-  `EditorCodeError`, `BuildPreprocessError`, `GizmoDrawError`,
-  `PresentationError`.
+  `EditorCodeError`, `BuildPreprocessError`, `GizmoDrawError`, `PresentationError`.
 
 ## Invariants and decisions
 

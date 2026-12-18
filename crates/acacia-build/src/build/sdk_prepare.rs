@@ -120,10 +120,13 @@ pub(super) fn prepare_sdk_from(
 }
 
 /// The engine assemblies a build compiles against. `ACACIA_ENGINE_DIR` gives
-/// its prebuilt ones, and an install gives the editor the ones it ships. A
-/// player, and an editor run from a checkout, compile the engine at
-/// `engine_source_root` with `package_defines`, the defines of the role and
-/// package set; a player's engine is the one its player build compiles.
+/// its prebuilt ones and nothing is built. Otherwise the engine at
+/// `engine_source_root` compiles with `package_defines`, the defines of the
+/// role and package set, into the root `engine_output_root` gives: for a
+/// player the engine its player build compiles, for an editor its editor
+/// flavour, as the editor's script build compiles it. An install pairs it
+/// with the editor and test assemblies it ships; a checkout builds them
+/// beside it.
 fn prepare_assemblies(
     options: &SdkPrepareOptions,
     package_defines: &str,
@@ -131,17 +134,25 @@ fn prepare_assemblies(
     engine_source_root: &Path,
     engine_output_root: impl FnOnce() -> Result<PathBuf, BuildError>,
 ) -> Result<(PathBuf, Option<PathBuf>, Option<PathBuf>), BuildError> {
-    match source {
-        ManagedToolSource::EngineDir(dir) => resolve_prebuilt_assemblies(dir, options.editor, options.test_assembly)
-            .ok_or_else(|| crate::error::ManagedBuildError::EngineDirMissingEngineDll { dir: dir.clone() }.into()),
-        ManagedToolSource::Install(dir) if options.editor => {
-            resolve_prebuilt_assemblies(dir, options.editor, options.test_assembly)
-                .ok_or_else(|| crate::error::ManagedBuildError::BundleMissingEngineDll { dir: dir.clone() }.into())
+    let shipped = match source {
+        ManagedToolSource::EngineDir(dir) => {
+            return resolve_prebuilt_assemblies(dir, options.editor, options.test_assembly)
+                .ok_or_else(|| crate::error::ManagedBuildError::EngineDirMissingEngineDll { dir: dir.clone() }.into());
         }
-        ManagedToolSource::Install(_) | ManagedToolSource::Checkout => {
-            build_engine_assemblies(options, package_defines, engine_source_root, &engine_output_root()?)
+        ManagedToolSource::Install(dir) => {
+            let (_, editor, testing) = resolve_prebuilt_assemblies(dir, options.editor, options.test_assembly)
+                .ok_or_else(|| crate::error::ManagedBuildError::BundleMissingEngineDll { dir: dir.clone() })?;
+            Some((editor, testing))
         }
-    }
+        ManagedToolSource::Checkout => None,
+    };
+    build_engine_assemblies(
+        options,
+        package_defines,
+        engine_source_root,
+        &engine_output_root()?,
+        shipped,
+    )
 }
 
 fn resolve_prebuilt_assemblies(
@@ -159,11 +170,14 @@ fn resolve_prebuilt_assemblies(
     Some((engine, editor, testing))
 }
 
+/// Build the engine, and unless `shipped` gives the editor and test
+/// assemblies prebuilt, build the ones `options` asks for beside it.
 fn build_engine_assemblies(
     options: &SdkPrepareOptions,
     package_defines: &str,
     workspace: &Path,
     engine_output_root: &Path,
+    shipped: Option<(Option<PathBuf>, Option<PathBuf>)>,
 ) -> Result<(PathBuf, Option<PathBuf>, Option<PathBuf>), BuildError> {
     let engine_project = workspace.join("dotnet/Acacia/Engine/Acacia.Engine.csproj");
     if !engine_project.is_file() {
@@ -198,6 +212,9 @@ fn build_engine_assemblies(
             path: engine_dll,
         }
         .into());
+    }
+    if let Some((editor_dll, testing_dll)) = shipped {
+        return Ok((engine_dll, editor_dll, testing_dll));
     }
 
     let editor_dll = if options.editor {

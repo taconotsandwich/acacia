@@ -292,8 +292,12 @@ public sealed partial class ManagedMover : AcaciaScript3D, IUpdate {
     )
     .unwrap();
     let params = acacia_editor::project::prepare_build_scripts_params(root.to_str().unwrap()).unwrap();
-    acacia_editor::project::run_build_scripts_blocking(&params, &acacia_editor::project::BuildCancelHandle::new())
-        .unwrap();
+    acacia_editor::project::run_build_scripts_blocking(
+        &params,
+        &acacia_editor::project::BuildCancelHandle::new(),
+        |_| {},
+    )
+    .unwrap();
     build(&root);
     let world = acacia_node::parse_node_file(&world().replace(
         "[node.scripts.\"script_first::Countdown\"]",

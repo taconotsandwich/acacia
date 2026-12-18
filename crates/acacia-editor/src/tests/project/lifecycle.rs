@@ -130,7 +130,7 @@ fn run_build_scripts_aborts_before_work_when_already_cancelled() {
     let params = BuildScriptsParams {
         project_dir: PathBuf::from("/this/path/does/not/exist"),
     };
-    let result = run_build_scripts_blocking(&params, &handle);
+    let result = run_build_scripts_blocking(&params, &handle, |stage| panic!("a canceled build reported {stage}"));
     assert!(matches!(result, Err(EditorProjectError::BuildCancelled)));
 }
 
@@ -177,7 +177,8 @@ fn ensure_source_generator_dll_aborts_when_already_cancelled() {
     // rest of run_build_scripts_blocking follows.
     let handle = BuildCancelHandle::new();
     handle.cancel();
-    let result = ensure_source_generator_dll(&handle);
+    let workspace = acacia_paths::engine_source_root();
+    let result = ensure_source_generator_dll(&handle, &workspace, &workspace.join("target"));
     assert!(matches!(result, Err(EditorProjectError::BuildCancelled)));
 }
 

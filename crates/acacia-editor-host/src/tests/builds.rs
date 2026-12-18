@@ -309,7 +309,7 @@ fn a_player_build_that_cannot_start_still_reports_a_failure() {
 mod declaration_reload;
 
 #[test]
-fn script_worker_preserves_the_complete_outcome_when_delivering_success() {
+fn script_worker_shows_each_stage_as_its_jobs_progress_and_preserves_the_complete_outcome() {
     crate::initialize_editor_registry();
     struct Builder {
         project_dir: std::path::PathBuf,
@@ -321,10 +321,13 @@ fn script_worker_preserves_the_complete_outcome_when_delivering_success() {
             params: &project::BuildScriptsParams,
             cancel: &BuildCancelHandle,
             native_changed: bool,
+            on_stage: &mut dyn FnMut(&str),
         ) -> Result<BuildOutcome, project::EditorProjectError> {
             assert_eq!(params.project_dir, self.project_dir);
             assert!(!cancel.is_cancelled());
             assert!(native_changed);
+            on_stage("Building the engine.");
+            on_stage("Compiling scripts.");
             Ok(self.outcome.clone())
         }
     }
@@ -380,6 +383,13 @@ fn script_worker_preserves_the_complete_outcome_when_delivering_success() {
     assert_eq!(outcome, &expected);
     assert!(*native_changed);
     assert!(!work.is_building());
+    let job = session.jobs().into_iter().find(|job| job.id == job_id).unwrap();
+    assert_eq!(job.status, EditorJobStatus::Running);
+    assert_eq!(
+        job.message, "Compiling scripts.",
+        "the last stage is not the job's progress"
+    );
+    assert!(update.refresh_hints.contains(&EditorRefreshHint::Jobs));
     println!(
         "completion layout: path={} outcome={} message={}",
         std::mem::size_of::<std::path::PathBuf>(),

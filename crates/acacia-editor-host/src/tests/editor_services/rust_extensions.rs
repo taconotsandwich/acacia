@@ -65,6 +65,7 @@ impl Fixture {
                 project_dir: self.project.path().to_owned(),
             },
             &BuildCancelHandle::new(),
+            |_| {},
         )
         .unwrap();
         assert!(outcome.script_assembly_path.is_none());

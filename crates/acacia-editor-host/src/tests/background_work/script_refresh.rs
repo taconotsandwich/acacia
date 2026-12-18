@@ -21,6 +21,7 @@ impl ScriptBuilder for Builder {
         _: &BuildScriptsParams,
         _: &BuildCancelHandle,
         native_changed: bool,
+        _: &mut dyn FnMut(&str),
     ) -> Result<BuildOutcome, EditorProjectError> {
         self.requests.lock().unwrap().push(native_changed);
         self.release.lock().unwrap().recv().unwrap();

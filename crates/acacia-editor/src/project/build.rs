@@ -23,7 +23,7 @@ use acacia_scripting_build::msbuild_property_arg;
 pub(in crate::project) use managed::load_metadata_assemblies;
 #[cfg(test)]
 pub(super) use managed::{
-    ensure_editor_engine_dll, ensure_source_generator_dll, lock_output_root, map_output_lock_error,
+    ENGINE_BUILD_STAGE, ensure_editor_engine_dll, ensure_source_generator_dll, lock_output_root, map_output_lock_error,
     require_script_metadata_artifacts, resolve_editor_dotnet_tools,
 };
 pub(super) use managed::{
@@ -238,6 +238,10 @@ pub fn prepare_build_scripts_params(project_path: &str) -> Result<BuildScriptsPa
     })
 }
 
+/// The build stage the script build reports while `dotnet` compiles the
+/// project's scripts.
+const SCRIPT_COMPILE_STAGE: &str = "Compiling scripts.";
+
 /// Run the blocking C# script build: scaffold/refresh build inputs, shell out to
 /// `dotnet build`, extract shipped metadata, and load the resulting behavior
 /// manifest. Takes no `EditorState`, so it is safe to call on a background
@@ -249,9 +253,13 @@ pub fn prepare_build_scripts_params(project_path: &str) -> Result<BuildScriptsPa
 /// to kill the live `dotnet` process (see [`BuildCancelHandle`]). A cancelled
 /// build returns [`EditorProjectError::BuildCancelled`], distinct from a real
 /// failure, so callers can flip the job to `Cancelled` instead of `Failed`.
+///
+/// `on_stage` receives the name of each long stage as it starts: the build of
+/// the engine the scripts compile against, then the script compile.
 pub fn run_build_scripts_blocking(
     params: &BuildScriptsParams,
     cancel: &BuildCancelHandle,
+    mut on_stage: impl FnMut(&str),
 ) -> Result<BuildOutcome, EditorProjectError> {
     let project_dir = &params.project_dir;
     if cancel.is_cancelled() {
@@ -273,11 +281,19 @@ pub fn run_build_scripts_blocking(
     scaffold::write_dotnet_global_json(project_dir)?;
     let packages = managed_packages_for_manifest(&manifest)?;
     let package_defines = acacia_engine_packages::managed_engine_package_defines(&packages);
-    // A checkout rebuilds the editor-side .NET projects before compiling user
-    // scripts. An install consumes the DLLs it ships instead; rebuilding from an
-    // app process runs into macOS document access boundaries and is not part of
-    // the packaged editor contract.
-    let tools = prepare_editor_dotnet_tools(&acacia_paths::ManagedToolSource::current(), &package_defines, cancel)?;
+    // Scripts compile against the engine of the project's package set, as the
+    // player build does, so a script that uses a disabled package's C# fails
+    // here first. An install builds it from its snapshot into the user cache
+    // and builds none of the managed tools it ships.
+    let engine_source_root = acacia_paths::engine_source_root();
+    let tools = prepare_editor_dotnet_tools(
+        &acacia_paths::ManagedToolSource::current(),
+        &engine_source_root,
+        || Ok(acacia_paths::engine_output_root(&engine_source_root)?),
+        &package_defines,
+        cancel,
+        &mut on_stage,
+    )?;
     let package_script_projects = resolve_existing_package_script_projects(project_dir, &manifest)?;
     // Resolve the entry game csproj honoring `[scripting].entry_assembly`. A
     // brand-new project has no csproj yet, so `NoCsproj` falls back to scaffolding
@@ -298,6 +314,7 @@ pub fn run_build_scripts_blocking(
     reset_metadata_assembly_list(&metadata_assembly_list)?;
 
     let dotnet = prepare_sdk_dotnet(cancel, &dotnet_sdk()?)?;
+    on_stage(SCRIPT_COMPILE_STAGE);
     let mut command = dotnet.command_in(project_dir);
     command
         .args(editor_script_build_args(
@@ -435,7 +452,7 @@ pub fn build_project_scripts(state: &mut EditorState) -> Result<(), EditorProjec
     let params = prepare_build_scripts_params(state.project_path())?;
     // The synchronous host route is not user-cancellable; hand it a fresh,
     // never-tripped handle so it behaves exactly as before.
-    let outcome = run_build_scripts_blocking(&params, &BuildCancelHandle::new())?;
+    let outcome = run_build_scripts_blocking(&params, &BuildCancelHandle::new(), |_| {})?;
     apply_build_outcome(state, outcome)
 }
 

@@ -138,8 +138,12 @@ pub(super) fn build_scripts(project: &Path) {
     let params =
         acacia_editor::project::prepare_build_scripts_params(project.to_str().expect("the project path is UTF-8"))
             .expect("the script build's parameters");
-    acacia_editor::project::run_build_scripts_blocking(&params, &acacia_editor::project::BuildCancelHandle::default())
-        .expect("build the project's scripts");
+    acacia_editor::project::run_build_scripts_blocking(
+        &params,
+        &acacia_editor::project::BuildCancelHandle::default(),
+        |_| {},
+    )
+    .expect("build the project's scripts");
 }
 
 /// Frame `frame` of the player booted from the CLI-built data.

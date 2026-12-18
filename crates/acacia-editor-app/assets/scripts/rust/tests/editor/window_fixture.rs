@@ -117,6 +117,7 @@ pub(super) fn open_plugin_window(backend: Backend, plugin: &WindowPlugin<'_>, la
                     project_dir: project.path().into(),
                 },
                 &acacia_editor::project::BuildCancelHandle::new(),
+                |_| {},
             )
             .unwrap();
             None

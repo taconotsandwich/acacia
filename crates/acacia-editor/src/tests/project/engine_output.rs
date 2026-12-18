@@ -67,10 +67,11 @@ fn the_editor_engine_build_writes_where_every_build_of_those_settings_does() {
         ..acacia_scripting_build::WHOLE_ENGINE
     };
     let workspace = acacia_paths::engine_source_root();
-    let root = settings.output_root(&acacia_paths::engine_output_root(&workspace).unwrap());
+    let output = acacia_paths::engine_output_root(&workspace).unwrap();
+    let root = settings.output_root(&output);
     assert!(root.starts_with(workspace.join("target/dotnet/filtered")));
 
-    let engine_dll = ensure_editor_engine_dll(&BuildCancelHandle::new(), Some(&defines)).unwrap();
+    let engine_dll = ensure_editor_engine_dll(&BuildCancelHandle::new(), &workspace, &output, Some(&defines)).unwrap();
 
     assert_eq!(engine_dll, root.join("bin/Acacia.Engine/Debug/net10.0/Acacia.Engine.dll"));
     let bytes = std::fs::read(&engine_dll).unwrap();
@@ -78,7 +79,7 @@ fn the_editor_engine_build_writes_where_every_build_of_those_settings_does() {
     assert!(compiled("ReloadBridge"), "the editor engine lacks the editor-only code");
     assert!(compiled("TweenClip"), "the editor engine lacks its package");
 
-    let whole = ensure_editor_engine_dll(&BuildCancelHandle::new(), None).unwrap();
+    let whole = ensure_editor_engine_dll(&BuildCancelHandle::new(), &workspace, &output, None).unwrap();
     assert_eq!(
         whole,
         workspace.join("target/dotnet/bin/Acacia.Engine/Debug/net10.0/Acacia.Engine.dll")

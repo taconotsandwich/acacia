@@ -126,8 +126,8 @@ pub use build::{
 };
 #[cfg(test)]
 use build::{
-    editor_script_build_args, ensure_editor_engine_dll, ensure_source_generator_dll, lock_output_root,
-    managed_packages_for_manifest, prepare_editor_dotnet_tools, require_script_metadata_artifacts,
+    ENGINE_BUILD_STAGE, editor_script_build_args, ensure_editor_engine_dll, ensure_source_generator_dll,
+    lock_output_root, managed_packages_for_manifest, prepare_editor_dotnet_tools, require_script_metadata_artifacts,
     resolve_editor_dotnet_tools, run_cancellable_command, run_streaming_command,
 };
 pub use curve_keys::{

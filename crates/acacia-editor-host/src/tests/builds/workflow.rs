@@ -37,14 +37,14 @@ fn successful_script_completion_reports_warning_and_play_once_but_cancelled_comp
         }
         service
             .script_tx
-            .send(BuildScriptsCompletion::Success {
+            .send(BuildScriptsMessage::Done(BuildScriptsCompletion::Success {
                 job_id,
                 outcome: Box::new(BuildOutcome {
                     descriptor_warning: Some("Missing field descriptors".into()),
                     descriptor_level: Some(acacia_editor::state::ConsoleLevel::Warn),
                     ..script_outcome()
                 }),
-            })
+            }))
             .unwrap();
         let mut update = service.poll(&mut session.borrow_mut());
         update.complete_script_builds(&session, || panic!("no Play session is active"));
@@ -147,10 +147,10 @@ fn script_rebuild_runs_stop_hooks_before_the_old_editor_code_disconnects() {
     });
     service
         .script_tx
-        .send(BuildScriptsCompletion::Success {
+        .send(BuildScriptsMessage::Done(BuildScriptsCompletion::Success {
             job_id,
             outcome: Box::new(script_outcome()),
-        })
+        }))
         .unwrap();
     let mut update = service.poll(&mut session.borrow_mut());
     update.complete_script_builds(&session, || play.exit());

@@ -215,7 +215,7 @@ impl EditorSession {
         self.set_script_reload_state(ScriptReloadState::Building);
         let cancel = crate::project::BuildCancelHandle::new();
         let result = crate::project::prepare_build_scripts_params(self.project_path())
-            .and_then(|params| crate::project::run_build_scripts_blocking(&params, &cancel));
+            .and_then(|params| crate::project::run_build_scripts_blocking(&params, &cancel, |_| {}));
         self.apply_script_build_result_with_reload(result)
     }
 
