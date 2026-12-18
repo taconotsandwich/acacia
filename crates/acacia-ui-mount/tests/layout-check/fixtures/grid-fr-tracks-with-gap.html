@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<title>grid fr tracks with gap</title>
+<style>
+body { margin: 0; }
+
+</style>
+<div style="display:grid;width:400px;grid-template-columns:100px 1fr 2fr;column-gap:10px">
+<div class=t style="height:10px" data-offset-x="0" data-expected-width="100"></div>
+<div class=t style="height:10px" data-offset-x="110" data-expected-width="93.333"></div>
+<div class=t style="height:10px" data-offset-x="213.333" data-expected-width="186.667"></div>
+</div>
+<script>checkLayout('.t')</script>

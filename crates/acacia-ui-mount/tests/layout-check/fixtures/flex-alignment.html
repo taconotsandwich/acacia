@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<title>flex alignment</title>
+<style>
+body { margin: 0; }
+
+</style>
+<div style="display:flex;width:300px;height:100px;align-items:center;justify-content:space-between">
+<div class=t style="width:50px;height:40px" data-offset-x="0" data-offset-y="30"></div>
+<div class=t style="width:50px;height:20px" data-offset-x="125" data-offset-y="40"></div>
+<div class=t style="width:50px;height:100px" data-offset-x="250" data-offset-y="0"></div>
+</div>
+<script>checkLayout('.t')</script>

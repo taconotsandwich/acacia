@@ -141,8 +141,8 @@ Package: `acacia-ui`. Zone: runtime.
 - `src/tests/`: `systems/` (one file per pass, `controls/`), `mounted/`,
   `presentation/`, `popup/`, `snapshot/`, `extension/`, `packages/`;
   `action_stream/listeners.rs` covers listener slots and listeners that change the tree during dispatch.
-- Steps: `breadth.acacia-ui-mount`; `viewport.canvas-pointer-mapping`
-  (`scaled_overlay_pointer_maps_viewport_position_to_canvas_layout`).
+- `src/tests/systems/layout_check.rs`: every page under `tests/layout-check` (`wpt/`: box-based Web Platform Tests passing at the commit in `wpt/COMMIT`, with `LICENSE.md` and `fonts/Ahem.ttf`; `fixtures/`: expected boxes worked out by hand) is mounted at 800 by 600 with Ahem; the `data-expected-*`, `data-offset-*` and `data-total-*` of what its `checkLayout(selector)` calls name are compared at one pixel with `layout_rect` and `layout_size`.
+- Steps: `breadth.acacia-ui-mount`; `fast.ui-layout-check`; `viewport.canvas-pointer-mapping` (`scaled_overlay_pointer_maps_viewport_position_to_canvas_layout`).
 
 ## Entry points
 

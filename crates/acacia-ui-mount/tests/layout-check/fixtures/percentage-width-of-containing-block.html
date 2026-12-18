@@ -1,0 +1,10 @@
+<!DOCTYPE html>
+<title>percentage width of containing block</title>
+<style>
+body { margin: 0; }
+
+</style>
+<div style="width:400px">
+<div class=t style="width:25%;padding:10%;height:10px" data-expected-width="180" data-expected-height="90"></div>
+</div>
+<script>checkLayout('.t')</script>

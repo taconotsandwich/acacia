@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<title>absolute position offsets</title>
+<style>
+body { margin: 0; }
+
+</style>
+<div style="position:relative;left:50px;top:20px;width:300px;height:200px">
+<div class=t style="position:absolute;right:10px;bottom:10px;width:40px;height:30px" data-offset-x="250" data-offset-y="160"></div>
+<div class=t style="position:absolute;left:10px;right:20px;top:5px;height:30px" data-offset-x="10" data-offset-y="5" data-expected-width="270"></div>
+</div>
+<script>checkLayout('.t')</script>
