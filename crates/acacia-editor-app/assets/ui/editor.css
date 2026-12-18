@@ -1,5 +1,7 @@
 * { box-sizing: border-box; }
 button, input, select, textarea { font: inherit; }
+input[type="checkbox"], input[type="radio"], menu { margin: 0; }
+menu { padding: 0; }
 html {
     width: 100%;
     height: 100%;
