@@ -1945,11 +1945,23 @@ acacia-curve	Acacia.Engine	variant_field	Ease::Elastic	direction		script
 acacia-curve	Acacia.Engine	variant_field	Ease::Elastic	period		script
 acacia-curve	Acacia.Engine	variant_field	Ease::Steps	count		script
 acacia-curve	Acacia.Engine	variant_field	Ease::Steps	position		script
+acacia-dylib	Acacia.Engine	const		EDITOR_SERVICE	mods=abi,dylib	script
+acacia-dylib	Acacia.Engine	const		EDITOR_SERVICE_VERSION	mods=abi,dylib	script
+acacia-dylib	Acacia.Engine	const		PLUGIN_OK	mods=abi,dylib	script
+acacia-dylib	Acacia.Engine	field	EditorService	add_command		script
+acacia-dylib	Acacia.Engine	field	EditorService	call		script
+acacia-dylib	Acacia.Engine	field	EditorService	subscribe		script
+acacia-dylib	Acacia.Engine	field	PluginExport	function		script
+acacia-dylib	Acacia.Engine	field	PluginExport	name		script
+acacia-dylib	Acacia.Engine	field	PluginExport	signature		script
 acacia-dylib	Acacia.Engine	field	PluginHost	abi_version		script
 acacia-dylib	Acacia.Engine	field	PluginHost	get_service		script
 acacia-dylib	Acacia.Engine	field	PluginHost	set_error		script
 acacia-dylib	Acacia.Engine	field	PluginHost	struct_size		script
+acacia-dylib	Acacia.Engine	fn		set_last_error	mods=dylib,last_error	script
 acacia-dylib	Acacia.Engine	macro		export_plugin		script
+acacia-dylib	Acacia.Engine	struct	EditorService		pub_fields=subscribe,add_command,call	script
+acacia-dylib	Acacia.Engine	struct	PluginExport		pub_fields=name,function,signature	script
 acacia-dylib	Acacia.Engine	struct	PluginHost		pub_fields=struct_size,abi_version,get_service,set_error	script
 acacia-ecs	Acacia.Engine	attribute		component	derive_helper	script
 acacia-ecs	Acacia.Engine	attribute		entities	derive_helper	script
