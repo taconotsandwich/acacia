@@ -1,11 +1,12 @@
 use std::collections::HashSet;
 
 use acacia_binary::{Table, Value};
+use serde::Deserialize;
 
 use super::catalog::{authored_feature_descriptor, normalize_feature_settings};
 use super::validation::{validate_authored_pipeline_order, validate_renderer_asset_type};
 use super::{AcaciaRenderFeatureConfig, AcaciaRendererConfig, AuthoredFeatureDomain, RenderConfigError};
-use crate::{CameraSourceKind, RenderingPath};
+use crate::{CameraSourceKind, RenderPassEvent, RenderingPath};
 
 pub fn compile_authored_renderer<F>(
     renderer: &Table,
@@ -98,8 +99,8 @@ where
             id: descriptor.feature_id.to_string(),
             enabled,
             settings,
-            event: None,
-            order: None,
+            event: feature_event(&feature, feature_ref)?,
+            order: feature_order(&feature)?,
         });
     }
 
@@ -112,6 +113,38 @@ where
     validate_renderer_asset_type(&config)?;
     validate_authored_pipeline_order(&config)?;
     Ok(config)
+}
+
+/// The event a feature asset places its feature at, saved by name, if it
+/// names one.
+fn feature_event(feature: &Table, reference: &str) -> Result<Option<RenderPassEvent>, RenderConfigError> {
+    let Some(value) = feature.get("event") else {
+        return Ok(None);
+    };
+    let name = value
+        .as_str()
+        .filter(|name| !name.trim().is_empty())
+        .ok_or(RenderConfigError::ExpectedNonEmptyStringField { key: "event" })?;
+    let deserializer = serde::de::value::StrDeserializer::<serde::de::value::Error>::new(name);
+    RenderPassEvent::deserialize(deserializer)
+        .map(Some)
+        .map_err(|_| RenderConfigError::UnknownRenderPassEvent {
+            reference: reference.to_owned(),
+            name: name.to_owned(),
+        })
+}
+
+/// The order a feature asset places its feature at within its event, if it
+/// names one: a 32-bit integer.
+fn feature_order(feature: &Table) -> Result<Option<i32>, RenderConfigError> {
+    let Some(value) = feature.get("order") else {
+        return Ok(None);
+    };
+    value
+        .as_integer()
+        .and_then(|order| i32::try_from(order).ok())
+        .map(Some)
+        .ok_or(RenderConfigError::ExpectedIntegerField { key: "order" })
 }
 
 fn validate_feature_domain(

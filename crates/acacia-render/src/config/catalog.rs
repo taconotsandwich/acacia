@@ -400,7 +400,7 @@ fn reject_unknown_fields(
 ) -> Result<(), super::FeatureSettingsError> {
     let allowed = allowed_fields(descriptor.authored_type);
     for key in source.keys() {
-        if matches!(key.as_str(), "type" | "enabled") || allowed.contains(&key.as_str()) {
+        if matches!(key.as_str(), "type" | "enabled" | "event" | "order") || allowed.contains(&key.as_str()) {
             continue;
         }
         return Err(super::FeatureSettingsError::UnknownSetting {
