@@ -131,4 +131,4 @@ calls `shutdown`.
 - `App::new`, `App::add_plugins`, `App::update`, `App::shutdown`.
 - `DefaultPlugins`, `MinimalPlugins`, `ServerPlugins`.
 - `load_all_settings` and `FrameDemand::take_work`.
-- `script`: opt-in script surface re-exporting application time, signal, window and settings types.
+- `script`: opt-in script surface re-exporting application time, signal, window and settings types, and `AppExit`.

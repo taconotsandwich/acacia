@@ -1,5 +1,6 @@
 //! Script-facing API re-exports.
 
+pub use crate::AppExit;
 pub use crate::CollisionSettings;
 pub use crate::ColorSpace;
 pub use crate::FrameRenderMode;

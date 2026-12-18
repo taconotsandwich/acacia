@@ -165,6 +165,10 @@ acacia-app	Acacia.Engine	field	CollisionSettings	layer_names		script
 acacia-app	Acacia.Engine	field	CollisionSettings	presets		script
 acacia-app	Acacia.Engine	field	RenderLayerSettings	layer_names		script
 acacia-app	Acacia.Engine	field	TagSettings	tags		script
+acacia-app	Acacia.Engine	method	AppExit	exit_code	self|fallible	script
+acacia-app	Acacia.Engine	method	AppExit	is_requested	self	script
+acacia-app	Acacia.Engine	method	AppExit	request	self	script
+acacia-app	Acacia.Engine	method	AppExit	request_with_code	self	script
 acacia-app	Acacia.Engine	method	Time	add_clock	self|fallible	script
 acacia-app	Acacia.Engine	method	Time	advance_before_schedule	self	script
 acacia-app	Acacia.Engine	method	Time	advance_seconds_before_schedule	self	script
@@ -190,6 +194,7 @@ acacia-app	Acacia.Engine	method	Time	unscaled_total_secs	self	script
 acacia-app	Acacia.Engine	method	Time	update	self	script
 acacia-app	Acacia.Engine	method	Time	update_before_schedule	self	script
 acacia-app	Acacia.Engine	method	Time	update_for_schedule	self	script
+acacia-app	Acacia.Engine	struct	AppExit			script
 acacia-app	Acacia.Engine	struct	ApplicationFocusEvent		pub_fields=focused	script
 acacia-app	Acacia.Engine	struct	ApplicationQuitEvent			script
 acacia-app	Acacia.Engine	struct	CollisionSettings		pub_fields=layer_names,presets	script
@@ -924,6 +929,9 @@ acacia-core	Acacia.Engine	const	Color	MAGENTA		script
 acacia-core	Acacia.Engine	const	Color	RED		script
 acacia-core	Acacia.Engine	const	Color	WHITE		script
 acacia-core	Acacia.Engine	const	Color	YELLOW		script
+acacia-core	Acacia.Engine	const	Entity	PLACEHOLDER		script
+acacia-core	Acacia.Engine	const	Fnv1a64	OFFSET_BASIS		script
+acacia-core	Acacia.Engine	const	Fnv1a64	PRIME		script
 acacia-core	Acacia.Engine	const	NodePose2D	IDENTITY		script
 acacia-core	Acacia.Engine	const	NodePose3D	IDENTITY		script
 acacia-core	Acacia.Engine	const	PlaybackHandle	INVALID		script
@@ -931,6 +939,7 @@ acacia-core	Acacia.Engine	const	PlaybackOwner	NONE		script
 acacia-core	Acacia.Engine	const	PlaybackStatus	TARGET_LOST		script
 acacia-core	Acacia.Engine	const	PlaybackStatus	UNKNOWN		script
 acacia-core	Acacia.Engine	const	Rect	ZERO		script
+acacia-core	Acacia.Engine	data_enum	PersistenceError			script
 acacia-core	Acacia.Engine	enum	AssetState			script
 acacia-core	Acacia.Engine	enum	BodyType			script
 acacia-core	Acacia.Engine	enum	CombineMode			script
@@ -997,6 +1006,10 @@ acacia-core	Acacia.Engine	field	SkinInfluence	weight0		script
 acacia-core	Acacia.Engine	field	SkinInfluence	weight1		script
 acacia-core	Acacia.Engine	field	SkinInfluence	weight2		script
 acacia-core	Acacia.Engine	field	SkinInfluence	weight3		script
+acacia-core	Acacia.Engine	fn		split_mix64	mods=core,random	script
+acacia-core	Acacia.Engine	fn		split_mix64_finalize	mods=core,random	script
+acacia-core	Acacia.Engine	fn		split_mix64_mix	mods=core,random	script
+acacia-core	Acacia.Engine	fn		unit_f32_from_u32	mods=core,random	script
 acacia-core	Acacia.Engine	method	Aabb2D	area	self	script
 acacia-core	Acacia.Engine	method	Aabb2D	center	self	script
 acacia-core	Acacia.Engine	method	Aabb2D	closest_point	self	script
@@ -1066,7 +1079,15 @@ acacia-core	Acacia.Engine	method	Color	to_linear	self	script
 acacia-core	Acacia.Engine	method	Color32	new	assoc	script
 acacia-core	Acacia.Engine	method	CombineMode	priority	self	script
 acacia-core	Acacia.Engine	method	CombineMode	resolve	assoc	script
+acacia-core	Acacia.Engine	method	Entity	generation	self	script
+acacia-core	Acacia.Engine	method	Entity	index	self	script
+acacia-core	Acacia.Engine	method	Entity	new	assoc	script
 acacia-core	Acacia.Engine	method	FilterMode	as_str	self	script
+acacia-core	Acacia.Engine	method	Fnv1a64	finish	self	script
+acacia-core	Acacia.Engine	method	Fnv1a64	new	assoc	script
+acacia-core	Acacia.Engine	method	Fnv1a64	update	self	script
+acacia-core	Acacia.Engine	method	Fnv1a64	update_u32_le	self	script
+acacia-core	Acacia.Engine	method	Fnv1a64	update_u64_le	self	script
 acacia-core	Acacia.Engine	method	Frustum	contains_sphere	self	script
 acacia-core	Acacia.Engine	method	Frustum	from_view_proj	assoc	script
 acacia-core	Acacia.Engine	method	Frustum	intersects_aabb	self	script
@@ -1117,6 +1138,11 @@ acacia-core	Acacia.Engine	method	SaveReadResult	missing	assoc	script
 acacia-core	Acacia.Engine	method	SaveStorageStatus	available	assoc	script
 acacia-core	Acacia.Engine	method	SaveStorageStatus	is_available	self	script
 acacia-core	Acacia.Engine	method	SaveStorageStatus	unavailable	assoc	script
+acacia-core	Acacia.Engine	method	SaveTask	from_handle	assoc	script
+acacia-core	Acacia.Engine	method	SaveTask	is_done	self	script
+acacia-core	Acacia.Engine	method	SaveTask	map	self	script
+acacia-core	Acacia.Engine	method	SaveTask	ready	assoc	script
+acacia-core	Acacia.Engine	method	SaveTask	try_take	self|fallible	script
 acacia-core	Acacia.Engine	method	SkinInfluence	new	assoc	script
 acacia-core	Acacia.Engine	method	TextureWrapMode	as_str	self	script
 acacia-core	Acacia.Engine	struct	Aabb2D		pub_fields=min,max	script
@@ -1127,6 +1153,8 @@ acacia-core	Acacia.Engine	struct	AutoSaveConfig		pub_fields=slot_index,interval_
 acacia-core	Acacia.Engine	struct	BoundsInt			script
 acacia-core	Acacia.Engine	struct	Color		pub_fields=r,g,b,a	script
 acacia-core	Acacia.Engine	struct	Color32		pub_fields=r,g,b,a	script
+acacia-core	Acacia.Engine	struct	Entity			script
+acacia-core	Acacia.Engine	struct	Fnv1a64			script
 acacia-core	Acacia.Engine	struct	Frustum		pub_fields=planes	script
 acacia-core	Acacia.Engine	struct	NodePose2D		pub_fields=position,rotation,scale	script
 acacia-core	Acacia.Engine	struct	NodePose3D		pub_fields=position,rotation,scale	script
@@ -1141,6 +1169,7 @@ acacia-core	Acacia.Engine	struct	SaveMetadata		pub_fields=custom,playtime_second
 acacia-core	Acacia.Engine	struct	SaveReadResult		pub_fields=exists,data,schema_version	script
 acacia-core	Acacia.Engine	struct	SaveSlotInfo		pub_fields=slot_index,schema_version,timestamp,playtime_seconds,thumbnail_path,custom_metadata	script
 acacia-core	Acacia.Engine	struct	SaveStorageStatus		pub_fields=availability,detail	script
+acacia-core	Acacia.Engine	struct	SaveTask			script
 acacia-core	Acacia.Engine	struct	SkinInfluence		pub_fields=joint0,joint1,joint2,joint3,weight0,weight1,weight2,weight3	script
 acacia-core	Acacia.Engine	trait	Asset			script
 acacia-core	Acacia.Engine	variant	AssetState	Failed	unit	script
@@ -1160,6 +1189,19 @@ acacia-core	Acacia.Engine	variant	CursorLockMode	Locked	unit	script
 acacia-core	Acacia.Engine	variant	CursorLockMode	None	unit	script
 acacia-core	Acacia.Engine	variant	FilterMode	Linear	unit	script
 acacia-core	Acacia.Engine	variant	FilterMode	Nearest	unit	script
+acacia-core	Acacia.Engine	variant	PersistenceError	FlushTimedOut	data	script
+acacia-core	Acacia.Engine	variant	PersistenceError	IO	data	script
+acacia-core	Acacia.Engine	variant	PersistenceError	InvalidArgument	data	script
+acacia-core	Acacia.Engine	variant	PersistenceError	InvalidData	data	script
+acacia-core	Acacia.Engine	variant	PersistenceError	InvalidKey	data	script
+acacia-core	Acacia.Engine	variant	PersistenceError	InvalidSlot	data	script
+acacia-core	Acacia.Engine	variant	PersistenceError	NotConfigured	unit	script
+acacia-core	Acacia.Engine	variant	PersistenceError	NotRegistered	data	script
+acacia-core	Acacia.Engine	variant	PersistenceError	ProtectionUnsupported	unit	script
+acacia-core	Acacia.Engine	variant	PersistenceError	Serialization	data	script
+acacia-core	Acacia.Engine	variant	PersistenceError	Unavailable	unit	script
+acacia-core	Acacia.Engine	variant	PersistenceError	UnsupportedSchema	data	script
+acacia-core	Acacia.Engine	variant	PersistenceError	WorkerPanicked	data	script
 acacia-core	Acacia.Engine	variant	PhysicsEventPhase	Enter	unit	script
 acacia-core	Acacia.Engine	variant	PhysicsEventPhase	Exit	unit	script
 acacia-core	Acacia.Engine	variant	PhysicsEventPhase	Stay	unit	script
@@ -1180,6 +1222,13 @@ acacia-core	Acacia.Engine	variant	SaveStorageAvailability	Unavailable	unit	scrip
 acacia-core	Acacia.Engine	variant	TextureWrapMode	Clamp	unit	script
 acacia-core	Acacia.Engine	variant	TextureWrapMode	Mirror	unit	script
 acacia-core	Acacia.Engine	variant	TextureWrapMode	Repeat	unit	script
+acacia-core	Acacia.Engine	variant_field	PersistenceError::FlushTimedOut	pending		script
+acacia-core	Acacia.Engine	variant_field	PersistenceError::InvalidSlot	max_save_slots		script
+acacia-core	Acacia.Engine	variant_field	PersistenceError::InvalidSlot	slot_index		script
+acacia-core	Acacia.Engine	variant_field	PersistenceError::Serialization	message		script
+acacia-core	Acacia.Engine	variant_field	PersistenceError::Serialization	path		script
+acacia-core	Acacia.Engine	variant_field	PersistenceError::UnsupportedSchema	actual		script
+acacia-core	Acacia.Engine	variant_field	PersistenceError::UnsupportedSchema	expected		script
 acacia-curve	Acacia.Engine	const	Ease	BUILT_IN_ALL		script
 acacia-curve	Acacia.Engine	const	Ease	BUILT_IN_COUNT		script
 acacia-curve	Acacia.Engine	const	Ease	CSS_EASE		script
