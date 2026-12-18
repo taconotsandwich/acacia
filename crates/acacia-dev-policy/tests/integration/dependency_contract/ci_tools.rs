@@ -12,10 +12,11 @@ const TOOLS: [&str; 8] = [
     "acacia-dev-policy",
     "acacia-bench",
 ];
-const UTILITIES: [&str; 9] = [
+const UTILITIES: [&str; 10] = [
     "acacia-file-lock",
     "acacia-process-supervisor",
     "acacia-fs",
+    "acacia-paths",
     "acacia-chrome-for-testing",
     "acacia-validation",
     "acacia-module-files",
@@ -71,8 +72,8 @@ fn ci_tools_do_not_link_engine_crates() {
             "{tool} links engine crates {offenders:?}:\n{tree}"
         );
     }
-    // Utilities may depend only on this utility set. The existing process
-    // supervisor uses file-lock; every other utility is a workspace leaf.
+    // Utilities may depend only on this utility set. The process supervisor
+    // and paths use file-lock; every other utility is a workspace leaf.
     for utility in UTILITIES {
         let package = workspace.packages.iter().find(|p| p.name == utility).unwrap();
         let offenders = package
@@ -81,7 +82,8 @@ fn ci_tools_do_not_link_engine_crates() {
             .filter(|dep| {
                 dep.kind != DependencyKind::Development
                     && members.contains(dep.name.as_str())
-                    && !(utility == "acacia-process-supervisor" && dep.name == "acacia-file-lock")
+                    && !(matches!(utility, "acacia-process-supervisor" | "acacia-paths")
+                        && dep.name == "acacia-file-lock")
             })
             .map(|dep| dep.name.as_str())
             .collect::<Vec<_>>();
