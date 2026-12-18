@@ -63,8 +63,8 @@ Package: `acacia-ui`. Zone: runtime.
    resolve `left` and `right` by the element's computed `direction`.
 3. The cascade follows CSS origin order (user-agent then author, reversed
    under `!important`) with bound custom properties flowing through the
-   element's inline declarations. The UA sheet hides a non-`:open`
-   `dialog` and a non-`:popover-open` `[popover]`; author `display` shows.
+   element's inline declarations. The UA sheet hides a non-`:open` `dialog`,
+   a non-`:popover-open` `[popover]`, a closed owned box; author `display` shows.
 4. The cascade picks a winner before reading any value: a losing
    declaration is never read, and one that refuses to read leaves its
    longhand inherited or initial, with a `StyleDiagnostic` from

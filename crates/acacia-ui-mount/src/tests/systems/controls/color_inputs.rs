@@ -251,6 +251,23 @@ fn the_picker_is_one_internal_popup_styled_as_its_inputs_picker_box() {
 }
 
 #[test]
+fn opening_and_closing_the_picker_shows_and_hides_its_box() {
+    use acacia_ui_style::Display;
+
+    let (mut world, canvas) = input_canvas(PAGE, 400, 400);
+    let plain = node_index(&world, canvas, "#plain");
+    let modifiers = UIActionModifiers::default();
+    assert!(picker::open(state(&mut world, canvas), None, canvas, plain, modifiers));
+    settle_documents(&mut world);
+    let mounted = state(&mut world, canvas);
+    let host = mounted.input_picker.as_ref().unwrap().host();
+    assert_eq!(mounted.view().style(host).display, Display::Flex);
+    assert!(picker::close(mounted, None, canvas, UIPopupReason::Invoke, modifiers));
+    settle_documents(&mut world);
+    assert_eq!(state(&mut world, canvas).view().style(host).display, Display::None);
+}
+
+#[test]
 fn dragging_and_stepping_in_the_picker_edit_the_value_and_a_cancel_puts_it_back() {
     let (mut world, canvas) = input_canvas(PAGE, 400, 400);
     let plain = node_index(&world, canvas, "#plain");

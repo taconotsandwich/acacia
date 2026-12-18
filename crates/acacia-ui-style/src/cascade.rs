@@ -3,6 +3,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::sync::{Arc, LazyLock};
 
 mod blockify;
+mod owner_open;
 mod structure;
 mod user_agent;
 pub use blockify::blockify_display;
@@ -327,14 +328,25 @@ impl StyleResolver {
     /// Matching author rules layer over the
     /// user-agent defaults for `slot`, and the box inherits from
     /// `element_style`, the element it belongs to.
+    ///
+    /// `open` is whether the box is up. It is what `:open` answers for the
+    /// owner while the box is resolved, so a closed box is hidden by
+    /// `:not(:open)::-acacia-tooltip` and its picker twin, and a page shows
+    /// or hides it with a rule of its own.
     pub fn resolve_owned_box(
         dom: &dyn DomAccess,
         node_index: u32,
         slot: PseudoElement,
+        open: bool,
         element_style: &ComputedStyle,
         stylesheets: &[Stylesheet],
         scope: StyleContext<'_>,
     ) -> ComputedStyle {
+        let dom = &owner_open::OwnerOpen {
+            dom,
+            owner: node_index,
+            open,
+        };
         let mut matched: Vec<MatchedDeclaration<'_>> = Vec::new();
         let mut order = 0usize;
         let defaults = match slot {
