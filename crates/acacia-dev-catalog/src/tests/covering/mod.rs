@@ -406,3 +406,37 @@ fn the_workspace_dependents_say_what_of_them_uses_the_member() {
         Some("acacia-dev-catalog")
     );
 }
+
+#[test]
+fn a_changed_cargo_manifest_or_lockfile_selects_the_policy_tests() {
+    let steps = vec![
+        catalog_step(
+            "breadth.acacia-core",
+            Some("libtest"),
+            &["cargo", "test", "-p", "acacia-core"],
+        ),
+        catalog_step(
+            "fast.dev-tests-policy",
+            Some("libtest"),
+            &["cargo", "test", "-p", "acacia-dev-policy"],
+        ),
+    ];
+    let covered = |paths: &[&str]| {
+        let paths = paths.iter().map(|path| (*path).to_owned()).collect::<Vec<_>>();
+        covering(
+            &steps,
+            &fixture_members(),
+            &fixture_dependents(),
+            &fixture_projects(),
+            &paths,
+        )
+        .unwrap()
+        .steps
+    };
+    assert_eq!(
+        covered(&["crates/acacia-tool/Cargo.toml"]),
+        ids(&["fast.dev-tests-policy"])
+    );
+    assert_eq!(covered(&["Cargo.lock"]), ids(&["fast.dev-tests-policy"]));
+    assert_eq!(covered(&["crates/acacia-tool/src/lib.rs"]), Vec::<String>::new());
+}
