@@ -33,25 +33,19 @@ impl ActiveCameraSettings {
         is_main_camera: bool,
         view: Option<acacia_render::CurrentRenderView>,
     ) -> acacia_render::RenderOutputDescriptor {
-        acacia_render::RenderOutputDescriptor {
-            camera_entity,
-            is_main_camera,
-            viewport: self.viewport,
-            clear_mode: self.clear_mode,
-            color_clear: self.color_clear,
-            clear_depth: self.clear_depth,
-            draws_sky: self.draws_sky,
-            environment_effects: self.environment_effects,
-            pre_exposure: self.pre_exposure,
-            target_texture: self.target_texture,
-            view,
-            renderer: self.renderer,
-            kind: camera_entity.map(|_| acacia_render::CameraSourceKind::Camera3D),
-            culling_mask: self.culling_mask,
-            zone_query: None,
-            zone_anchor: None,
-            capture: false,
-        }
+        acacia_render::RenderOutputDescriptor::new(camera_entity, view)
+            .with_is_main_camera(is_main_camera)
+            .with_viewport(self.viewport)
+            .with_clear_mode(self.clear_mode)
+            .with_color_clear(self.color_clear)
+            .with_clear_depth(self.clear_depth)
+            .with_draws_sky(self.draws_sky)
+            .with_environment_effects(self.environment_effects)
+            .with_pre_exposure(self.pre_exposure)
+            .with_target_texture(self.target_texture)
+            .with_renderer(self.renderer)
+            .with_kind(camera_entity.map(|_| acacia_render::CameraSourceKind::Camera3D))
+            .with_culling_mask(self.culling_mask)
     }
 }
 
@@ -217,31 +211,6 @@ pub(super) fn camera_render_jobs(world: &acacia_ecs::World) -> Vec<CameraRenderJ
     jobs
 }
 
-pub(super) enum FrameJob {
-    Camera3D(Box<CameraRenderJob>),
-    /// A camera of the kind [`acacia_render::InterleavedCameraJobs`] renders.
-    Interleaved(Entity),
-}
-
-/// Order the jobs of another camera kind, given in render order with their
-/// priorities, among the Camera3D jobs: each renders before the first base
-/// camera of higher priority, so a base camera of equal priority and its
-/// overlays render first.
-pub(super) fn frame_jobs(jobs: Vec<CameraRenderJob>, interleaved: Vec<(Entity, i32)>) -> Vec<FrameJob> {
-    let mut interleaved = interleaved.into_iter().peekable();
-    let mut frame = Vec::new();
-    for job in jobs {
-        if job.camera.render_type == CameraRenderType::Base {
-            while let Some((entity, _)) = interleaved.next_if(|(_, priority)| *priority < job.camera.priority) {
-                frame.push(FrameJob::Interleaved(entity));
-            }
-        }
-        frame.push(FrameJob::Camera3D(Box::new(job)));
-    }
-    frame.extend(interleaved.map(|(entity, _)| FrameJob::Interleaved(entity)));
-    frame
-}
-
 /// Queue `uniforms` into the camera uniform buffer, or report that the
 /// world has no buffer to queue them into.
 pub(super) fn queue_camera_uniforms(world: &mut acacia_ecs::World, uniforms: &CameraUniforms) -> bool {
@@ -296,10 +265,30 @@ impl CameraRenderJob {
         &self,
         view: Option<acacia_render::CurrentRenderView>,
     ) -> acacia_render::RenderOutputDescriptor {
-        acacia_render::RenderOutputDescriptor {
-            zone_query: self.zone_query.clone(),
-            zone_anchor: self.zone_anchor,
-            ..self.settings.render_output(Some(self.entity), self.is_main, view)
-        }
+        self.settings
+            .render_output(Some(self.entity), self.is_main, view)
+            .with_zone_query(self.zone_query.clone())
+            .with_zone_anchor(self.zone_anchor)
+    }
+
+    /// The job of the camera `output` renders, from the camera as it is now
+    /// and the settings the output planned.
+    pub(super) fn of_output(world: &acacia_ecs::World, output: &acacia_render::RenderOutputDescriptor) -> Option<Self> {
+        let entity = output.camera_entity()?;
+        let camera = world.get_component::<Camera3D>(entity)?.clone();
+        let transform = *world.get_component::<WorldTransform3D>(entity)?;
+        let settings = match camera.render_type {
+            CameraRenderType::Base => camera_settings_with_pre_exposure(&camera, output.pre_exposure()),
+            CameraRenderType::Overlay => overlay_camera_settings_with_pre_exposure(&camera, output.pre_exposure()),
+        };
+        Some(Self {
+            entity,
+            camera,
+            transform,
+            settings,
+            zone_query: output.zone_query().cloned(),
+            zone_anchor: output.zone_anchor(),
+            is_main: output.is_main_camera(),
+        })
     }
 }

@@ -106,7 +106,7 @@ pub use sky_feature::{AcaciaSkyFeature, CloudQuality, SkyFeatureSettingsError, S
 pub use skybox_load::{SkyboxLoadState, load_skybox_cubemap};
 pub use sort_key::SortKey;
 pub use stylized::{StylizedMaterial, StylizedMaterialUniforms, StylizedPipelineRes};
-pub use systems::{collect_draw_lists, prepare_camera_uniforms, render_3d_pipeline_system};
+pub use systems::{collect_draw_lists, prepare_camera_uniforms};
 pub use unlit::{UnlitMaterial, UnlitMaterialUniforms, UnlitPipelineRes, create_white_fallback_texture};
 
 mod warmup;

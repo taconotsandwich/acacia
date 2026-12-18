@@ -174,13 +174,7 @@ fn render(world: &mut World) {
         world,
         |_| Ok(()),
         |world, frame, ()| {
-            frame.render_output(
-                world,
-                RenderOutputDescriptor {
-                    viewport,
-                    ..Default::default()
-                },
-            );
+            frame.render_output(world, RenderOutputDescriptor::default().with_viewport(viewport));
         },
     );
 }

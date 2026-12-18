@@ -2,8 +2,8 @@ use super::*;
 use acacia_ecs::{Resource, World};
 use acacia_render::camera::CameraRenderType;
 use acacia_render::{
-    AcaciaRenderFeature, AcaciaRenderPipelineFrame, AcaciaRenderer, CameraSourceKind, CurrentRenderCamera,
-    CurrentRenderView, CurrentViewHistory, InterleavedCameraJobs, PlannedOutput, RenderGraph, RenderOutputDescriptor,
+    AcaciaRenderFeature, AcaciaRenderPipelineFrame, AcaciaRenderer, CameraRenderers, CameraSourceKind,
+    CurrentRenderCamera, CurrentRenderView, CurrentViewHistory, KindCameras, RenderGraph, RenderOutputDescriptor,
     ViewKey,
 };
 use acacia_render3d::{Camera3D, render_camera_3d};
@@ -62,23 +62,16 @@ impl Resource for RetainedOutput {}
 
 fn output(world: &World) -> RenderOutputDescriptor {
     let state = world.resource::<RetainedOutput>();
-    RenderOutputDescriptor {
-        kind: Some(CameraSourceKind::Camera3D),
-        view: Some(state.view),
-        pre_exposure: state.pre_exposure,
-        ..Default::default()
-    }
+    RenderOutputDescriptor::new(None, Some(state.view))
+        .with_kind(Some(CameraSourceKind::Camera3D))
+        .with_pre_exposure(state.pre_exposure)
 }
 
-fn cameras(world: &World) -> Vec<(Entity, i32)> {
-    vec![(world.resource::<RetainedOutput>().camera, 0)]
+fn cameras(world: &World) -> Vec<(i32, RenderOutputDescriptor)> {
+    vec![(0, output(world))]
 }
 
-fn plan(world: &World, _: Entity) -> Option<PlannedOutput> {
-    Some(PlannedOutput::from(&output(world)))
-}
-
-fn render(world: &mut World, frame: &mut AcaciaRenderPipelineFrame<'_>, _: Entity) {
+fn render(world: &mut World, frame: &mut AcaciaRenderPipelineFrame<'_>, _: RenderOutputDescriptor) {
     let state = *world.resource::<RetainedOutput>();
     let camera = world.get_component::<Camera3D>(state.camera).unwrap().clone();
     let pose = *world.get_component::<WorldTransform3D>(state.camera).unwrap();
@@ -111,11 +104,14 @@ fn observed(fixture: &mut HitScene) -> Observed {
 }
 
 pub(super) fn check(fixture: &mut HitScene) {
+    // The entityless output renders as the cameras of a kind of its own,
+    // in the kind slot this 3D scene leaves free.
     assert!(
         fixture
             .scene
             .world_mut()
-            .get_resource::<InterleavedCameraJobs>()
+            .resource::<CameraRenderers>()
+            .kind_cameras(CameraSourceKind::Camera2D)
             .is_none()
     );
     fixture.scene.world_mut().insert_resource(Witness::default());
@@ -166,7 +162,8 @@ pub(super) fn check(fixture: &mut HitScene) {
     fixture
         .scene
         .world_mut()
-        .insert_resource(InterleavedCameraJobs { cameras, plan, render });
+        .resource_mut::<CameraRenderers>()
+        .register_kind_cameras(CameraSourceKind::Camera2D, KindCameras::new(cameras, render));
     fixture
         .scene
         .world_mut()
@@ -219,7 +216,11 @@ pub(super) fn check(fixture: &mut HitScene) {
         fixture.hit(1, "entityless source replacement publishes green");
     }));
 
-    let _ = fixture.scene.world_mut().remove_resource::<InterleavedCameraJobs>();
+    let _ = fixture
+        .scene
+        .world_mut()
+        .resource_mut::<CameraRenderers>()
+        .remove_kind_cameras(CameraSourceKind::Camera2D);
     let _ = fixture.scene.world_mut().remove_resource::<RetainedOutput>();
     let _ = fixture.scene.world_mut().remove_resource::<Witness>();
     let removed = fixture

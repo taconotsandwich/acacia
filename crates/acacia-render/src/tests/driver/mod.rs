@@ -1,5 +1,6 @@
 use super::*;
 
+mod cameras;
 mod frame_passes;
 mod preparation;
 

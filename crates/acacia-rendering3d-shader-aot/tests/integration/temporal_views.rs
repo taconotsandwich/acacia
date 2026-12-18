@@ -240,13 +240,20 @@ const RIGHT: CameraViewport = CameraViewport { x: 0.5, ..LEFT };
 /// Camera `id`'s output into `viewport` of the frame target, or of the
 /// render texture `texture`.
 fn camera(id: u32, viewport: CameraViewport, texture: Option<u64>) -> RenderOutputDescriptor {
-    RenderOutputDescriptor {
-        camera_entity: Some(Entity::new(id, 1)),
-        viewport,
-        target_texture: texture,
-        kind: Some(CameraSourceKind::Camera3D),
-        ..RenderOutputDescriptor::default()
-    }
+    camera_seen_from(id, viewport, texture, None)
+}
+
+/// [`camera`]'s output, seen from `view`.
+fn camera_seen_from(
+    id: u32,
+    viewport: CameraViewport,
+    texture: Option<u64>,
+    view: Option<acacia_render::CurrentRenderView>,
+) -> RenderOutputDescriptor {
+    RenderOutputDescriptor::new(Some(Entity::new(id, 1)), view)
+        .with_viewport(viewport)
+        .with_target_texture(texture)
+        .with_kind(Some(CameraSourceKind::Camera3D))
 }
 
 struct TemporalApp {

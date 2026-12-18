@@ -359,7 +359,15 @@ impl AcaciaApp {
             for frame in rest {
                 self.app.world.insert_resource(frame.target.clone());
                 self.app.world.insert_resource(CurrentRenderWindow(frame.id));
-                acacia_render::render_pipeline_system(&mut self.app.world);
+                // Another window draws no camera: only the default output,
+                // with that window's own content.
+                acacia_render::drive_render_pipeline(
+                    &mut self.app.world,
+                    |_| Ok(()),
+                    |world, frame, ()| {
+                        frame.render_output(world, acacia_render::RenderOutputDescriptor::default());
+                    },
+                );
             }
         }
         self.app.world.insert_resource(CurrentRenderWindow(PRIMARY_WINDOW_ID));

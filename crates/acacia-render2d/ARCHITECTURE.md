@@ -39,8 +39,8 @@ Package: `acacia-rendering2d`. Zone: runtime.
 | `gpu_table`, `gpu_cull` | Persistent `SpriteGpuTable` (`GpuSpriteRecord`) with incremental ECS sync in `gpu_table::sync`; `SpriteGpuCuller`, indirect slice schedule and bindless draw buffers |
 | `frame_prep`, `atlas_index`, `atlas_upload`, `instance`, `view_uniform` | `SpritePreparedFrame`, `SpriteInstanceBuffer`, UUID-ordered `SpriteAtlasIndex`, `SpriteNormalIndex`, atlas textures, `SpriteInstance`, `SpriteViewBuffer` |
 | `pipeline`, `render_resources` | Sprite shaders and pipelines (`src/shaders/`), AOT variant sets in `pipeline::shader_variants`; `SpriteRenderResources` with bundle caching in `render_resources::pipelines` |
-| `camera_jobs` | `render_2d_pipeline_system`, Camera2D jobs and output preparation |
-| `plugin`, `render_plugin` | `SpritePlugin`; `RenderPlugin2D`, `SpriteRenderPrepPlugin`, `InterleavedCamera2DPlugin` |
+| `camera_jobs` | The `Camera2D` kind cameras (one job per camera) and output preparation |
+| `plugin`, `render_plugin` | `SpritePlugin`; `RenderPlugin2D`, `SpriteRenderPrepPlugin`, `Camera2DJobsPlugin`, `InterleavedCamera2DPlugin` |
 | `light2d_viewport`, `ui_integration` | `LightViewport2D` updates (`lighting-2d`); sprites as UI images (`ui-integration`) |
 | `src/script.rs` | Explicit opt-in script API re-exports |
 
@@ -69,9 +69,10 @@ Package: `acacia-rendering2d`. Zone: runtime.
    once a device exists, uploads the view uniform and atlas textures,
    and incrementally syncs changed sprites into `SpriteGpuTable`,
    uploading dirty slot ranges to the GPU.
-2. `render_2d_pipeline_system` renders each active `Camera2D` as its own
-   job, lowest priority first; output preparation updates the view's
-   table metadata without walking unchanged entities.
+2. `Camera2DJobsPlugin` (2D-only) or `InterleavedCamera2DPlugin` (among
+   `Camera3D` jobs) registers the `Camera2D` cameras with `CameraRenderers`,
+   which `acacia_render::render_pipeline_system` renders by priority; output
+   preparation updates the view's table without walking unchanged entities.
 3. `AcaciaSpritesFeature::build` schedules `sprite_cull` (`sprite_world_cull`
    for 3D views) to cull, sort, pack and slice visible sprites on the
    GPU, then draws the `K + 1` indirect slices interleaved with
@@ -143,7 +144,7 @@ Package: `acacia-rendering2d`. Zone: runtime.
 
 ## Entry points
 
-- `SpritePlugin`, `RenderPlugin2D` and `InterleavedCamera2DPlugin`, added
-  by `acacia-runtime` for the `acacia-rendering2d` package.
-- `register_authored_feature_constructors` and `render_2d_pipeline_system`.
+- `SpritePlugin`, `RenderPlugin2D`, `Camera2DJobsPlugin` and
+  `InterleavedCamera2DPlugin`, added by `acacia-runtime` for the
+  `acacia-rendering2d` package; `register_authored_feature_constructors`.
 - `script`: opt-in script surface re-exporting `Camera2D`, `Sprite`, `SpriteRenderer`, `FLAG_VISIBLE`, `PixelsPerUnit` and `TextureAtlas`.

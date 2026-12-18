@@ -197,8 +197,8 @@ fn automatic(metering: ExposureMetering) -> ExposureSettings {
 
 fn view(output: &RenderOutputDescriptor) -> ViewKey {
     ViewKey {
-        camera: output.camera_entity,
-        kind: output.kind,
+        camera: output.camera_entity(),
+        kind: output.kind(),
         target: ViewTarget::Frame(FrameTargetKind::GameView),
     }
 }
@@ -265,13 +265,10 @@ impl MeterApp {
                 ..Camera3D::default()
             },
         );
-        RenderOutputDescriptor {
-            camera_entity: Some(entity),
-            viewport,
-            kind: Some(CameraSourceKind::Camera3D),
-            pre_exposure,
-            ..RenderOutputDescriptor::default()
-        }
+        RenderOutputDescriptor::new(Some(entity), None)
+            .with_viewport(viewport)
+            .with_kind(Some(CameraSourceKind::Camera3D))
+            .with_pre_exposure(pre_exposure)
     }
 
     /// Render one frame of `outputs`.
@@ -294,7 +291,7 @@ impl MeterApp {
     /// The EV100 the camera of `output` adapted to.
     fn adapted(&self, output: &RenderOutputDescriptor) -> Option<f32> {
         let automatic = self.app.world.get_resource::<AutomaticExposure>()?;
-        automatic.ev100(output.camera_entity?)
+        automatic.ev100(output.camera_entity()?)
     }
 }
 

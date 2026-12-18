@@ -385,9 +385,9 @@ fn a_lit_camera2d_clears_in_the_format_of_the_ldr_it_lights() {
             )));
             chain.add_feature(Box::new(acacia_light2d::AcaciaLightRenderFeature2D::with_target("ldr")));
             chain.add_feature(Box::new(acacia_post::AcaciaCompositeFeature));
-            let mut renderers = acacia_render::CameraRenderers::default();
-            renderers.insert_kind(acacia_render::CameraSourceKind::Camera2D, chain);
-            app.add_resource(renderers);
+            app.world
+                .resource_mut::<acacia_render::CameraRenderers>()
+                .insert_kind(acacia_render::CameraSourceKind::Camera2D, chain);
             let grey = GREY as f32 / 255.0;
             spawn_camera(
                 &mut app,

@@ -11,9 +11,7 @@ use acacia_project::manifest::ProjectManifest;
 use acacia_render::config::{
     AcaciaRendererConfig, RenderFeatureConstructorRegistry, is_2d_renderer_config, merge_pipeline_config_into,
 };
-use acacia_render::{
-    AcaciaImmediateOverlayFeature, AcaciaRenderer, CameraRenderers, CameraSourceKind, InterleavedCameraJobs,
-};
+use acacia_render::{AcaciaImmediateOverlayFeature, AcaciaRenderer, CameraRenderers, CameraSourceKind, KindCameras};
 use acacia_render2d::{AcaciaSpritesFeature, SPRITES_FEATURE_ID};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -38,24 +36,23 @@ fn project_composition(root: &Path) -> ProjectComposition {
     }
 }
 
-struct DirectCameraJobs(InterleavedCameraJobs);
+struct DirectCameraJobs(KindCameras);
 impl Resource for DirectCameraJobs {}
 
 fn configure_project_composition(app: &mut App, root: &Path) {
     if app.world.remove_resource::<DirectCameraJobs>().is_some() {
-        app.world.remove_resource::<InterleavedCameraJobs>();
+        app.world
+            .resource_mut::<CameraRenderers>()
+            .remove_kind_cameras(CameraSourceKind::Camera2D);
     }
     if project_composition(root) != ProjectComposition::Direct {
         return;
     }
     let features = app.world.resource::<AcaciaRenderer>().feature_info();
     app.add_plugin(acacia_render2d::InterleavedCamera2DPlugin);
-    let jobs = app.world.remove_resource::<InterleavedCameraJobs>().unwrap();
-    let pipeline = app
-        .world
-        .resource_mut::<CameraRenderers>()
-        .kind_renderer_mut(CameraSourceKind::Camera2D)
-        .unwrap();
+    let mut renderers = app.world.resource_mut::<CameraRenderers>();
+    let jobs = renderers.remove_kind_cameras(CameraSourceKind::Camera2D).unwrap();
+    let pipeline = renderers.kind_renderer_mut(CameraSourceKind::Camera2D).unwrap();
     pipeline.add_feature(Box::new(AcaciaImmediateOverlayFeature));
     for feature in features {
         pipeline.set_feature_enabled(feature.id, feature.enabled);
@@ -69,11 +66,12 @@ pub(super) fn select_project_composition(world: &mut World, enabled: bool) -> bo
     let Some(jobs) = world.get_resource::<DirectCameraJobs>().map(|jobs| jobs.0) else {
         return false;
     };
+    let mut renderers = world.resource_mut::<CameraRenderers>();
     if enabled {
-        world.insert_resource(jobs);
+        renderers.register_kind_cameras(CameraSourceKind::Camera2D, jobs);
         true
     } else {
-        world.remove_resource::<InterleavedCameraJobs>();
+        renderers.remove_kind_cameras(CameraSourceKind::Camera2D);
         false
     }
 }

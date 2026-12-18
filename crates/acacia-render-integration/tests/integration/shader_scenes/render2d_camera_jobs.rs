@@ -8,7 +8,7 @@ use acacia_gpu::{
     TexturePool, TextureStore,
 };
 use acacia_render::{CameraClearMode, FrameTarget, FrameTargetKind, RenderGraph, RenderTargetSettings};
-use acacia_render2d::{Camera2D, render_2d_pipeline_system};
+use acacia_render2d::{Camera2D, Camera2DJobsPlugin};
 use acacia_rhi::TextureFormat;
 use acacia_tilemap::Tilemap2D;
 use glam::Vec2;
@@ -39,7 +39,8 @@ fn camera_app_with_format(gpu: &GpuDevice, format: TextureFormat) -> (App, GpuTe
 /// `format`.
 fn camera_app_from(gpu: &GpuDevice, app: App, format: TextureFormat) -> (App, GpuTextureId) {
     let (mut app, output) = window_app(gpu, app, format);
-    app.add_exclusive_system(Phase::Render, render_2d_pipeline_system);
+    app.add_plugin(Camera2DJobsPlugin);
+    app.add_exclusive_system(Phase::Render, acacia_render::render_pipeline_system);
     (app, output)
 }
 
@@ -460,16 +461,16 @@ fn sprite_preparation_skips_outputs_that_do_not_draw_the_sprite_feature() {
             .add_component(entity, acacia_render2d::SpriteRenderer::new(sprite));
         app.world.add_component(entity, WorldTransform2D::default());
         let id = acacia_core::AssetId::new();
-        let mut renderers = acacia_render::CameraRenderers::default();
         if mode != "missing renderer" {
             let mut pipeline = acacia_render::AcaciaRenderer::new();
             if mode == "disabled" {
                 pipeline.add_feature_enabled(Box::new(acacia_render2d::AcaciaSpritesFeature::new()), false);
             }
             assert!(pipeline.validate().is_ok());
-            renderers.insert(id, pipeline);
+            app.world
+                .resource_mut::<acacia_render::CameraRenderers>()
+                .insert(id, pipeline);
         }
-        app.add_resource(renderers);
         for priority in [0, 1] {
             let mut view = camera(
                 priority,

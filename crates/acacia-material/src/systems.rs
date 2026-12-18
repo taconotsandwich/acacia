@@ -34,6 +34,7 @@ mod collection;
 mod draw_collection;
 mod draw_preparation;
 mod frame_plan;
+pub(crate) use frame_plan::register_camera_3d_frame;
 mod material_assets;
 mod probe_capture;
 pub(crate) use probe_capture::{ProbeFace, plan_probe_face, render_probe_face, with_probe_capture_state};
@@ -77,14 +78,6 @@ pub(crate) fn warm_outputs(world: &acacia_ecs::World) -> Vec<acacia_render::Rend
         outputs.push(active_camera_settings(world).render_output(None, true, None));
     }
     outputs
-}
-
-/// `Render` system for compositions with 3D: renders each Camera3D job, and
-/// the jobs of the camera kind [`acacia_render::InterleavedCameraJobs`]
-/// renders among them, or the pipeline once with the active camera's
-/// settings when there is no Camera3D job.
-pub fn render_3d_pipeline_system(world: &mut acacia_ecs::World) {
-    acacia_render::drive_render_pipeline(world, frame_plan::prepare, frame_plan::render);
 }
 
 #[cfg(test)]

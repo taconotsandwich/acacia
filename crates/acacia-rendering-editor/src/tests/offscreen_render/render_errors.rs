@@ -130,10 +130,7 @@ fn a_successful_output_does_not_hide_another_outputs_render_error() {
             world,
             |_| Ok(()),
             |world, frame, ()| {
-                let bad = acacia_render::RenderOutputDescriptor {
-                    renderer: Some(order.invalid),
-                    ..Default::default()
-                };
+                let bad = acacia_render::RenderOutputDescriptor::default().with_renderer(Some(order.invalid));
                 if order.include_invalid && order.first {
                     frame.render_output(world, bad.clone());
                 }

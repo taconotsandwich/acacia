@@ -160,11 +160,11 @@ fn renders_only_the_exclusive_camera() {
     ));
 }
 
-/// Another camera kind's jobs render among the Camera3D jobs by priority:
-/// before a base camera of higher priority, and after one of equal priority
-/// and its overlays.
+/// Each Camera3D job renders at its priority, and an overlay right after its
+/// base camera at the base's priority, so another kind's camera of equal
+/// priority renders after both.
 #[test]
-fn other_kind_jobs_render_among_camera3d_jobs_by_priority() {
+fn camera3d_cameras_carry_each_overlay_at_its_base_priority() {
     let mut world = setup();
     let mut spawn = |priority, render_type| {
         let entity = world.spawn();
@@ -185,51 +185,15 @@ fn other_kind_jobs_render_among_camera3d_jobs_by_priority() {
     let mut stack = CameraOverlayStack::default();
     stack.add_overlay(low, overlay);
     world.insert_resource(stack);
-    let [before, tied, between, after] = [(); 4].map(|()| world.spawn());
 
-    let jobs = frame_jobs(
-        camera_render_jobs(&world),
-        vec![(before, -1), (tied, 0), (between, 1), (after, 5)],
-    );
-
-    let order: Vec<(Entity, bool)> = jobs
-        .iter()
-        .map(|job| match job {
-            FrameJob::Camera3D(job) => (job.entity, job.is_main),
-            FrameJob::Interleaved(entity) => (*entity, false),
-        })
+    let order: Vec<(i32, Option<Entity>, bool)> = frame_plan::camera_3d_cameras(&world)
+        .into_iter()
+        .map(|(priority, output)| (priority, output.camera_entity(), output.is_main_camera()))
         .collect();
     assert_eq!(
         order,
-        vec![
-            (before, false),
-            (low, false),
-            (overlay, false),
-            (tied, false),
-            (between, false),
-            (high, true),
-            (after, false),
-        ]
+        vec![(0, Some(low), false), (0, Some(overlay), false), (2, Some(high), true)]
     );
-}
-
-/// With no Camera3D job every other-kind job still renders, in its order.
-#[test]
-fn other_kind_jobs_render_without_camera3d_jobs() {
-    let mut world = setup();
-    let [first, second] = [(); 2].map(|()| world.spawn());
-
-    let jobs = frame_jobs(Vec::new(), vec![(first, 1), (second, 3)]);
-
-    let order: Vec<Entity> = jobs
-        .iter()
-        .filter_map(|job| match job {
-            FrameJob::Interleaved(entity) => Some(*entity),
-            FrameJob::Camera3D(_) => None,
-        })
-        .collect();
-    assert_eq!(jobs.len(), 2);
-    assert_eq!(order, vec![first, second]);
 }
 
 /// A Physical camera's job exposes for its shutter as cut to the frame the
@@ -298,10 +262,10 @@ fn camera_outputs_keep_their_own_environment_masks() {
         };
         let settings = camera_settings(&world, entity, &camera);
         let output = settings.render_output(None, false, None);
-        assert_eq!(output.environment_effects, camera.environment_effects);
-        assert_eq!(output.draws_sky, bits & EnvironmentEffects::SKY.bits() != 0);
+        assert_eq!(output.environment_effects(), camera.environment_effects);
+        assert_eq!(output.draws_sky(), bits & EnvironmentEffects::SKY.bits() != 0);
         let overlay = overlay_camera_settings(&world, entity, &camera).render_output(None, false, None);
-        assert_eq!(overlay.environment_effects, camera.environment_effects);
-        assert!(!overlay.draws_sky);
+        assert_eq!(overlay.environment_effects(), camera.environment_effects);
+        assert!(!overlay.draws_sky());
     }
 }

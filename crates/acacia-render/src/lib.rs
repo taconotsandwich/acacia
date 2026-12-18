@@ -70,8 +70,9 @@ pub use context::{ComputePassContext, RenderPassContext, RenderResources};
 pub use convergence::{RenderConvergence, camera_is_converged};
 pub use depth_resolve::{DepthResolveGpu, prepare_depth_resolve_gpu};
 pub use driver::{
-    AcaciaRenderPipelineFrame, InterleavedCameraJobs, PlannedOutput, PrepareRenderOutput, RenderGraphExecuteError,
-    RenderOutputDescriptor, RenderOutputPreparers, drive_render_pipeline, output_render_extent, render_pipeline_system,
+    AcaciaRenderPipelineFrame, KindCameras, PrepareRenderFrame, PrepareRenderOutput, RenderBeforeCameras,
+    RenderGraphExecuteError, RenderOutputDescriptor, RenderOutputPreparers, drive_render_pipeline,
+    output_render_extent, render_pipeline_system,
 };
 pub use error::RenderGraphError;
 pub use feature::{AcaciaRenderFeature, PipelineSlot, PipelineWarmupError, RenderingPath, RenderingPaths};

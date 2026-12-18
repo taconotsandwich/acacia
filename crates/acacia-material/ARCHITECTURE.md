@@ -26,7 +26,7 @@ Package: `acacia-rendering3d`. Zone: runtime.
 | `material`, `loader`, `unlit`, `lit`, `pbr`, `stylized` | `Material`, `MaterialStore`, `MaterialPassInfo` routing, `MaterialGpuSignature`; each kind's uniforms, pipeline resources and `.acaciadata` loader |
 | `project_material` | Authored materials over `MaterialShader` and `MaterialInstance`: stores, runtime overrides, `AuthoredMaterialError`, GPU bind groups and pipelines |
 | `draw`, `sort_key` | `DrawCommand`, `DrawLists`, `MaterialBindGroupStore`; the 64-bit `SortKey` |
-| `systems` | PreRender systems (material sync, camera uniforms, draw collection, static instance draws) and `render_3d_pipeline_system` with its frame plan and probe-face capture |
+| `systems` | PreRender systems (material sync, camera uniforms, draw collection, static instance draws); the `Camera3D` kind cameras and their frame steps (`src/systems/frame_plan.rs`), and probe-face capture |
 | `features`, `pbr_features` | `AcaciaOpaqueFeature` (unlit, lit, stylized, authored opaque), `AcaciaTransparentFeature` (GPU cull, `KeyedSort` back-to-front sort, compaction); `AcaciaGBufferFeature`, phase-1 depth copy, phase-2 G-buffer, `AcaciaDeferredLightingFeature`, depth-normal, forward opaque, forward HiZ, transmissive PBR |
 | `opaque_batches`, `bindless` | `OpaqueBatches`, `AcaciaOpaqueCompactionFeature`, transparent cull/sort planning, per-view HiZ history and two-phase HiZ culling, indirect multi-draw helpers, and the bindless texture array |
 | `light_buffer`, `light_clusters`, `lighting_group`, `shadow_feature` | `LightBuffer3D` and `GpuLight3D`, clustered light lists, bind group 1 of every lit pass, shadow maps and casters |
@@ -56,11 +56,13 @@ Package: `acacia-rendering3d`. Zone: runtime.
    `PrepareShadows`, `PrepareLights`, `PrepareBakedIndirect` and
    `BuildOpaqueBatches`. Exclusive systems size the scene-color pyramid and
    prepare reflections and the sky.
-2. Render: `render_3d_pipeline_system` hands `acacia-render` a frame plan:
-   one output per `Camera3D` job, the jobs `InterleavedCameraJobs` adds or
-   one default output, plus the realtime reflection captures; the views go
-   to `FrameRenderViews`. Each output runs its `RenderOutputPreparers`
-   (camera uniforms, shadow output, object motion, SSR), then the features.
+2. Render: `UnlitPlugin` registers the `Camera3D` cameras with
+   `CameraRenderers` (an overlay at its base's priority) and the frame steps
+   their outputs read with `RenderOutputPreparers`: receiver views, probe
+   capture plans and environment passes, then the captures before any camera.
+   `acacia_render::render_pipeline_system` renders them. Each output runs its
+   `RenderOutputPreparers` (camera uniforms, shadow output, object motion,
+   SSR), then the features.
 3. Frame end: `acacia-post` reads back luminance and adapts exposure.
 
 ## Invariants and decisions

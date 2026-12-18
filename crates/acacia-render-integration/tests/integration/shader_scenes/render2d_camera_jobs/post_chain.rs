@@ -128,13 +128,7 @@ fn render_at_exposure(world: &mut World) {
         world,
         |_| Ok(()),
         |world, frame, ()| {
-            frame.render_output(
-                world,
-                RenderOutputDescriptor {
-                    pre_exposure: EXPOSURE,
-                    ..Default::default()
-                },
-            );
+            frame.render_output(world, RenderOutputDescriptor::default().with_pre_exposure(EXPOSURE));
         },
     );
 }

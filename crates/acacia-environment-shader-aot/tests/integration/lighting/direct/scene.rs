@@ -391,7 +391,7 @@ impl LitScene {
         camera_buffer.queue_upload(&mut uploads, &self.app.world.resource::<BufferStore>(), &uploaded);
         self.app.world.insert_resource(camera_buffer);
         self.app.world.insert_resource(uploads);
-        acacia_material::render_3d_pipeline_system(&mut self.app.world);
+        acacia_render::render_pipeline_system(&mut self.app.world);
         self.gpu.poll_wait().unwrap();
         let frame = self.probe.frame(&self.gpu, self.clustered);
         self.app.world.insert(self.camera, authored);

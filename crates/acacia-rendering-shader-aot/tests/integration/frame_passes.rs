@@ -197,11 +197,10 @@ fn renderer() -> AssetId {
 /// A split screen, its right half drawn with another renderer whose
 /// pipeline has the tally feature too, and a camera into a render texture.
 fn outputs(texture: Handle<RenderTexture>) -> Vec<RenderOutputDescriptor> {
-    let camera = |id: u32, viewport: CameraViewport| RenderOutputDescriptor {
-        camera_entity: Some(Entity::new(id, 1)),
-        viewport,
-        kind: Some(CameraSourceKind::Camera3D),
-        ..RenderOutputDescriptor::default()
+    let camera = |id: u32, viewport: CameraViewport| {
+        RenderOutputDescriptor::new(Some(Entity::new(id, 1)), None)
+            .with_viewport(viewport)
+            .with_kind(Some(CameraSourceKind::Camera3D))
     };
     let half = CameraViewport {
         width: 0.5,
@@ -209,14 +208,8 @@ fn outputs(texture: Handle<RenderTexture>) -> Vec<RenderOutputDescriptor> {
     };
     vec![
         camera(1, half),
-        RenderOutputDescriptor {
-            renderer: Some(renderer()),
-            ..camera(2, CameraViewport { x: 0.5, ..half })
-        },
-        RenderOutputDescriptor {
-            target_texture: Some(texture.value()),
-            ..camera(3, CameraViewport::FULL)
-        },
+        camera(2, CameraViewport { x: 0.5, ..half }).with_renderer(Some(renderer())),
+        camera(3, CameraViewport::FULL).with_target_texture(Some(texture.value())),
     ]
 }
 

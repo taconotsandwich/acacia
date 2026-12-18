@@ -2,7 +2,7 @@ use std::cmp::Ordering;
 
 use acacia_core::Entity;
 use acacia_ecs::{Active, Resource, World, WorldTransform2D};
-use acacia_render::{CameraSourceKind, CurrentRenderCamera, CurrentRenderView, InterleavedCameraJobs, RenderViewSpace};
+use acacia_render::{CameraRenderers, CameraSourceKind, CurrentRenderCamera, CurrentRenderView, RenderViewSpace};
 use glam::Mat4;
 
 use crate::camera2d::Camera2D;
@@ -161,17 +161,17 @@ pub enum Render2DView {
 }
 
 /// The view the 2D layer draws from in the output being rendered: a
-/// `Camera2D` job's own. Unless each `Camera2D` renders its own job in this
-/// frame, every other output draws the active `Camera2D`'s layer. Otherwise,
-/// or with no active `Camera2D`, a 3D camera's output draws the sprites it
-/// sees in its world.
+/// `Camera2D` job's own. Unless each `Camera2D` renders its own job among the
+/// `Camera3D`s of this frame, every other output draws the active
+/// `Camera2D`'s layer. Otherwise, or with no active `Camera2D`, a 3D
+/// camera's output draws the sprites it sees in its world.
 pub fn render_2d_view(world: &World) -> Option<Render2DView> {
     let current = world.get_resource::<CurrentRenderCamera>().map(|c| *c);
     let kind = current.and_then(|current| current.kind);
     if kind == Some(CameraSourceKind::Camera2D) {
         return current_camera2d_job(world).map(Render2DView::Camera2D);
     }
-    if world.get_resource::<InterleavedCameraJobs>().is_none()
+    if !camera2d_jobs_among_camera3d(world)
         && let Some(camera) = active_render_camera_2d(world)
     {
         return Some(Render2DView::Camera2D(camera));
@@ -181,5 +181,14 @@ pub fn render_2d_view(world: &World) -> Option<Render2DView> {
     (view.space == RenderViewSpace::World3D).then(|| Render2DView::World3D {
         culling_mask: current.culling_mask,
         view_projection: view.view_projection,
+    })
+}
+
+/// Whether each `Camera2D` renders its own job among the `Camera3D` jobs of
+/// the frame.
+fn camera2d_jobs_among_camera3d(world: &World) -> bool {
+    world.get_resource::<CameraRenderers>().is_some_and(|renderers| {
+        renderers.kind_cameras(CameraSourceKind::Camera2D).is_some()
+            && renderers.kind_cameras(CameraSourceKind::Camera3D).is_some()
     })
 }
