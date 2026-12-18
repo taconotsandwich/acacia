@@ -36,6 +36,7 @@ pub mod random;
 mod ray;
 mod rect;
 mod rect_int;
+mod setting;
 mod skin;
 pub mod slot_map;
 
@@ -74,6 +75,10 @@ pub use physics::{BodyType, CombineMode, PhysicsEventPhase};
 pub use ray::Ray;
 pub use rect::Rect;
 pub use rect_int::RectInt;
+pub use setting::{
+    SettingBlend, SettingBlock, SettingEnumValue, SettingError, SettingErrorCode, SettingField, SettingOverride,
+    SettingRange, SettingSchema, SettingValue, SettingValueKind,
+};
 pub use skin::SkinInfluence;
 pub use slot_map::SlotTable;
 

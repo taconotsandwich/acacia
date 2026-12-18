@@ -23,8 +23,8 @@ Package: `acacia-core`. Zone: runtime.
 - Owns the playback contract every animator shares (`playback`).
 - Re-exports the component registry types of `acacia-reflect`
   (`ComponentRegistry`, `ComponentTypeId`, `ComponentInfo`, ...).
-- Builds with and without `std`; `std` is the default feature.
-- Holds no world, no systems, no plugins, no I/O and no logging.
+- Owns the setting model (`setting`): `SettingSchema` and `SettingField` (with `former_names`), `SettingValue`, `SettingBlock`, `SettingOverride` and `SettingError`, which zones and other override layers share.
+- Builds with and without `std` (default on). Holds no world, systems, plugins, I/O or logging.
 
 ## Layout
 
@@ -44,6 +44,7 @@ Package: `acacia-core`. Zone: runtime.
 | `hash`, `random` | `const fn` FNV-1a (32 and 64 bit, streaming `Fnv1a64`) and SplitMix64 with 24-bit unit floats |
 | `graphics`, `physics`, `graph`, `cursor`, `compression` | Shared enums: backend and device preferences, `ShaderBackend`, texture and gizmo modes; `BodyType`, `CombineMode`, `PhysicsEventPhase`; graph ports and `DiagnosticSeverity`; `CursorLockMode`; `PackCompression` |
 | `persistence` | `PersistenceError`, `SaveDocument`, `SaveSlotInfo`, `SaveMetadata`, `SaveReadResult`, `SaveStorageAvailability`, `SaveStorageStatus`, `AutoSaveConfig`, `SaveTask`, `OptionsChangedHandle`, `PersistenceFieldSchema`, `PersistenceTypeSchema` |
+| `setting` | `SettingSchema`, `SettingField`, `SettingValueKind`, `SettingValue`, `SettingRange`, `SettingEnumValue`, `SettingBlend`, `SettingOverride<T>`, `SettingBlock`, `SettingError`, `SettingErrorCode`; a field's `former_names` resolve to it on lookup |
 | `playback` | `PlaybackTable` and its handle, owner, result and status types; `src/playback/inspection.rs` holds `PlaybackRow` and `PlaybackHistory` |
 | `src/script.rs` | Explicit opt-in script API re-exports |
 
@@ -127,11 +128,7 @@ can tell an inspector how it ended. Animators report their tables as
   `spin` and `portable-atomic`; `parking_lot` with `std`.
 - Every other engine crate builds on this one, so it depends on none of
   them.
-- Most workspace crates depend on it directly: `acacia-ecs`, `acacia-app`,
-  `acacia-value`, `acacia-asset`, `acacia-loader`, `acacia-node`, the RHI
-  crates and the domain crates. Many take it with
-  `default-features = false`; `acacia-boot`'s `std` feature turns
-  `acacia-core/std` on.
+- Most workspace crates depend on it directly, many with `default-features = false`; `acacia-boot`'s `std` feature turns `acacia-core/std` on.
 
 ## Testing
 
