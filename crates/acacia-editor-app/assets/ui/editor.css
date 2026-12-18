@@ -399,7 +399,8 @@ input[type="checkbox"].inspector-icon-toggle:checked { background-color: var(--b
 .field-picker.assets #field-options, .field-picker.nodes #field-options { left: 8px; top: 42px; width: auto; height: auto; right: 8px; bottom: 8px; }
 #field-enum-select { position: fixed; left: 0; top: 0; width: 0; height: 0; padding: 0; border-width: 0; background-color: transparent; overflow: hidden; pointer-events: none; appearance: base-select; }
 #field-enum-select::picker-icon { content: none; }
-#field-enum-select::picker(select) { display: flex; flex-direction: column; width: calc(var(--w, 120) * 1px); height: calc(var(--h, 26) * 1px); margin-top: 4px; padding: 1px 2px; background-color: var(--bg-overlay); border-width: 0; border-radius: var(--r-lg); box-shadow: var(--shadow-3); overflow-y: auto; pointer-events: auto; }
+#field-enum-select::picker(select) { flex-direction: column; width: calc(var(--w, 120) * 1px); height: calc(var(--h, 26) * 1px); margin-top: 4px; padding: 1px 2px; background-color: var(--bg-overlay); border-width: 0; border-radius: var(--r-lg); box-shadow: var(--shadow-3); overflow-y: auto; pointer-events: auto; }
+#field-enum-select:open::picker(select) { display: flex; }
 .field-enum-option { display: flex; flex-direction: row; align-items: center; width: 100%; height: 24px; flex-shrink: 0; padding: 0 8px 0 6px; border-radius: var(--r-sm); background-color: transparent; color: var(--text-2); font-size: 11px; text-align: left; pointer-events: auto; }
 .field-enum-option::checkmark { content: none; }
 .field-enum-option:checked { background-color: var(--bg-selected); color: var(--text); font-weight: 600; box-shadow: inset 2px 0 0 var(--accent); }
@@ -540,7 +541,8 @@ input[type="checkbox"].inspector-icon-toggle:checked { background-color: var(--b
 #editor-body { position: relative; display: flex; flex-direction: column; flex-grow: 1; min-height: 0; }
 #dock-shell { display: flex; flex-direction: column; flex-grow: 1; min-height: 0; padding: 4px; background-color: var(--bg-window); }
 #editor.playing #dock-shell { box-shadow: inset 0 1px 0 rgba(224, 192, 144, 0.22); }
-.dialog { width: 580px; display: flex; flex-direction: column; padding: 20px; gap: 14px; background-color: var(--bg-overlay); border: 0; border-radius: var(--r-xl); box-shadow: var(--shadow-3); }
+.dialog { width: 580px; flex-direction: column; padding: 20px; gap: 14px; background-color: var(--bg-overlay); border: 0; border-radius: var(--r-xl); box-shadow: var(--shadow-3); }
+.dialog:open { display: flex; }
 #new-project-dialog::backdrop { background-color: rgba(6, 7, 10, 0.70); }
 .dialog .panel-title { height: auto; padding: 0; background-color: transparent; font-size: var(--fs-page); font-weight: 600; line-height: 1.32; color: var(--text); }
 .new-project-dialog > .dialog-icon { position: absolute; left: 20px; top: 21px; width: 16px; height: 16px; pointer-events: none; }
@@ -556,7 +558,8 @@ input[type="checkbox"].inspector-icon-toggle:checked { background-color: var(--b
 #new-project-cancel { background-color: transparent; color: var(--text-2); }
 #new-project-cancel:hover { background-color: var(--bg-hover); color: var(--text); }
 #new-project-error { line-height: 1.32; color: var(--danger); font-size: 11px; }
-.command-palette { top: 156px; bottom: auto; margin: 0 auto; display: flex; flex-direction: column; width: 560px; max-height: 420px; padding: 0; gap: 0; border: 0; border-radius: var(--r-xl); background-color: var(--bg-overlay); box-shadow: var(--shadow-3); overflow: hidden; }
+.command-palette { top: 156px; bottom: auto; margin: 0 auto; flex-direction: column; width: 560px; max-height: 420px; padding: 0; gap: 0; border: 0; border-radius: var(--r-xl); background-color: var(--bg-overlay); box-shadow: var(--shadow-3); overflow: hidden; }
+.command-palette:open { display: flex; }
 #command-palette-dialog::backdrop { background-color: rgba(0, 0, 0, 0.45); }
 .command-palette-header { display: flex; flex-direction: row; align-items: center; height: 36px; flex-shrink: 0; padding: 0 12px; gap: 8px; background-color: var(--bg-inset); }
 .command-palette-search { width: 14px; height: 14px; flex-shrink: 0; background-image: url(project://assets/ui/icons/magnifying-glass.png); background-size: 14px 14px; background-repeat: no-repeat; opacity: 0.72; }

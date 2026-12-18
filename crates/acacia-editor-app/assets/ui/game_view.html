@@ -30,7 +30,8 @@
 .game-option:hover { background-color: var(--bg-hover); }
 .game-option:active { background-color: var(--bg-active); }
 .game-option:disabled { color: var(--text-3); cursor: default; }
-.game-custom { width: 312px; padding: 14px; display: flex; flex-direction: column; gap: 8px; border-width: 0; border-radius: var(--r-lg); background-color: var(--bg-overlay); box-shadow: var(--shadow-3); font-size: 12px; }
+.game-custom { width: 312px; padding: 14px; flex-direction: column; gap: 8px; border-width: 0; border-radius: var(--r-lg); background-color: var(--bg-overlay); box-shadow: var(--shadow-3); font-size: 12px; }
+.game-custom:popover-open { display: flex; }
 .game-custom-title { font-size: var(--fs-title); font-weight: 600; color: var(--text); }
 .game-custom-row { display: flex; flex-direction: row; align-items: center; gap: 8px; min-height: 22px; }
 .game-custom-row > label { width: 72px; flex-shrink: 0; color: var(--text-2); }

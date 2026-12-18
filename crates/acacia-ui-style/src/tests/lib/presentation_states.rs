@@ -15,6 +15,7 @@ struct PresentationNode {
     checked: bool,
     indeterminate: bool,
     placeholder_shown: bool,
+    open: bool,
     parent: Option<u32>,
     children: Vec<u32>,
 }
@@ -27,6 +28,7 @@ impl PresentationNode {
             checked: false,
             indeterminate: false,
             placeholder_shown: false,
+            open: false,
             parent,
             children: Vec::new(),
         }
@@ -69,6 +71,11 @@ impl PresentationDom {
         self.nodes[idx as usize].placeholder_shown = true;
         self
     }
+
+    fn with_open(mut self, idx: u32) -> Self {
+        self.nodes[idx as usize].open = true;
+        self
+    }
 }
 
 impl DomAccess for PresentationDom {
@@ -101,6 +108,9 @@ impl DomAccess for PresentationDom {
     }
     fn is_placeholder_shown(&self, idx: u32) -> bool {
         self.nodes[idx as usize].placeholder_shown
+    }
+    fn is_open(&self, idx: u32) -> bool {
+        self.nodes[idx as usize].open
     }
 }
 
@@ -374,10 +384,29 @@ fn logical_combinations_after_a_pseudo_element_read_the_part_state() {
 }
 
 #[test]
+fn ua_hides_a_dialog_that_is_not_open_unless_the_author_sets_its_display() {
+    let closed = PresentationDom::one("dialog");
+    let open = PresentationDom::one("dialog").with_open(0);
+    let author = parse_stylesheet("dialog { display: flex; }").unwrap();
+    assert_eq!(resolve_style(&closed, 0, None, &[]).display, Display::None);
+    assert_eq!(resolve_style(&open, 0, None, &[]).display, Display::Block);
+    assert_eq!(
+        resolve_style(&closed, 0, None, std::slice::from_ref(&author)).display,
+        Display::Flex,
+        "an author rule beats the user-agent rule that hides a closed dialog"
+    );
+    assert_eq!(resolve_style(&open, 0, None, &[author]).display, Display::Flex);
+}
+
+#[test]
 fn ua_dialog_rules_centre_unanchored_dialogs_and_fix_modal_dialogs() {
     let dom = PresentationDom::one("dialog");
     let non_modal = resolve_style(&dom, 0, None, &[]);
-    assert_eq!(non_modal.display, Display::Block);
+    assert_eq!(
+        non_modal.display,
+        Display::None,
+        "a dialog that is not open is hidden by the user-agent sheet"
+    );
     assert_eq!(non_modal.position, Position::Absolute);
     assert_eq!(non_modal.position_area, PositionArea::None);
     assert_eq!(non_modal.inset.left, LengthPercentageAuto::Px(0.0));

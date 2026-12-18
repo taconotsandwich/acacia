@@ -63,7 +63,8 @@ Package: `acacia-ui`. Zone: runtime.
    resolve `left` and `right` by the element's computed `direction`.
 3. The cascade follows CSS origin order (user-agent then author, reversed
    under `!important`) with bound custom properties flowing through the
-   element's inline declarations.
+   element's inline declarations. The UA sheet hides a non-`:open`
+   `dialog` and a non-`:popover-open` `[popover]`; author `display` shows.
 4. The cascade picks a winner before reading any value: a losing
    declaration is never read, and one that refuses to read leaves its
    longhand inherited or initial, with a `StyleDiagnostic` from
@@ -113,8 +114,7 @@ Package: `acacia-ui`. Zone: runtime.
     cell `padding`). `border-collapse`, `border-spacing` (animating),
     `caption-side` and `empty-cells` inherit, `table-layout` does not;
     `visibility: collapse` acts as `hidden` outside table tracks.
-17. Option selectors read disabled state from the option and its parent
-    optgroup. The select's disabled state controls its own matching.
+17. An option reads disabled state from itself and its parent optgroup.
 18. Specificity compares independent ID, class and type counts in order.
 
 ## Dependencies

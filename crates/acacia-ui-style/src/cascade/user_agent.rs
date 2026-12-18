@@ -23,6 +23,7 @@ dialog {
     border: solid;
     padding: 1em;
 }
+dialog:not(:open), [popover]:not(:popover-open) { display: none; }
 dialog:modal {
     position: fixed;
     overflow: auto;

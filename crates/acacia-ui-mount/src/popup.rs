@@ -541,10 +541,7 @@ impl<'a> MountedDom<'a> {
     pub fn is_displayed(self, idx: u32) -> bool {
         let mut current = Some(idx);
         while let Some(node) = current {
-            if self.style(node).display == Display::None
-                || !self.is_visible(node)
-                || (authored::tag(self, node).is_some() && !self.popups.is_open(node))
-            {
+            if self.style(node).display == Display::None || !self.is_visible(node) {
                 return false;
             }
             current = self.parent(node);

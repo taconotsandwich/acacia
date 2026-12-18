@@ -42,6 +42,93 @@ fn the_runtime_visibility_gate_is_display_none_and_never_defeats_the_author() {
     );
 }
 
+/// A closed popover or dialog is hidden by the user-agent sheet's rules, not by
+/// a gate over the cascade: an author rule that sets its `display` shows it,
+/// and one that does not leaves it hidden.
+#[test]
+fn a_closed_popup_is_hidden_by_the_user_agent_sheet_and_an_author_display_shows_it() {
+    use acacia_ui_style::Display;
+
+    let state = resolved(
+        r#"<html><head><style>
+#shown-dialog, #shown-popover { display: flex; }
+</style></head><body>
+  <dialog id="plain-dialog"><div id="plain-dialog-child"></div></dialog>
+  <dialog id="shown-dialog"><div id="shown-dialog-child"></div></dialog>
+  <div id="plain-popover" popover="auto"></div>
+  <div id="shown-popover" popover="manual"><div id="shown-popover-child"></div></div>
+  <button id="titled" title="Hint">Go</button>
+  <select id="sel"><option>One</option></select>
+</body></html>"#,
+    );
+    let node = |state: &MountedUIInstance, selector: &str| state.dom().query_selector(selector).expect(selector);
+    for (selector, expected) in [
+        ("#plain-dialog", Display::None),
+        ("#plain-popover", Display::None),
+        ("#shown-dialog", Display::Flex),
+        ("#shown-popover", Display::Flex),
+    ] {
+        let idx = node(&state, selector);
+        assert_eq!(state.style(idx).display, expected, "{selector}");
+        assert_eq!(state.view().is_displayed(idx), expected != Display::None, "{selector}");
+    }
+    let tooltip = state.tooltip_node(node(&state, "#titled")).expect("a titled element owns a hint");
+    let picker = crate::systems::controls::select::popup(state.view(), node(&state, "#sel")).expect("picker");
+    for internal in [tooltip, picker] {
+        assert_eq!(state.style(internal).display, Display::None);
+        assert!(!state.view().is_displayed(internal));
+    }
+    let child = node(&state, "#shown-dialog-child");
+    assert!(
+        state.view().is_displayed(child),
+        "what a shown closed popup holds is shown with it"
+    );
+    assert!(!state.view().is_displayed(node(&state, "#plain-dialog-child")));
+}
+
+/// A page that shows a popup only through `:open` or `:popover-open` is shown
+/// while the popup is up and hidden again when it closes.
+#[test]
+fn opening_and_closing_toggles_a_popup_whose_page_selects_on_its_open_state() {
+    use crate::{UIPopupAnchor, UIPopupBehavior};
+    use acacia_ui_api::{UILengthPercentage, UIPopupAlignment, UIPopupPlacement, UIPopupSide};
+    use acacia_ui_style::Display;
+
+    let placement = UIPopupPlacement {
+        side: UIPopupSide::Bottom,
+        alignment: UIPopupAlignment::Start,
+        offset: UILengthPercentage::ZERO,
+    };
+    let mut state = resolved(
+        r#"<html><head><style>
+dialog:open, [popover]:popover-open { display: flex; }
+</style></head><body>
+  <dialog id="dlg"></dialog>
+  <menu id="pop" popover="auto"></menu>
+</body></html>"#,
+    );
+    let dlg = state.dom().query_selector("#dlg").unwrap();
+    let pop = state.dom().query_selector("#pop").unwrap();
+    assert_eq!(state.style(dlg).display, Display::None);
+    assert_eq!(state.style(pop).display, Display::None);
+
+    state.open_popup(dlg, UIPopupAnchor::Point([0.0, 0.0]), placement, UIPopupBehavior::menu());
+    state.open_popup(pop, UIPopupAnchor::Point([0.0, 0.0]), placement, UIPopupBehavior::menu());
+    resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
+    assert_eq!(state.style(dlg).display, Display::Flex);
+    assert_eq!(state.style(pop).display, Display::Flex);
+    assert!(state.view().is_displayed(dlg));
+    assert!(state.view().is_displayed(pop));
+
+    state.close_popup(dlg);
+    state.close_popup(pop);
+    resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
+    assert_eq!(state.style(dlg).display, Display::None);
+    assert_eq!(state.style(pop).display, Display::None);
+    assert!(!state.view().is_displayed(dlg));
+    assert!(!state.view().is_displayed(pop));
+}
+
 #[test]
 fn has_restyles_relational_subjects_when_a_descendant_or_sibling_changes_state() {
     let mut state = resolved(
