@@ -62,6 +62,9 @@ impl PickerSection {
 pub struct InputPicker {
     host: u32,
     owner: Option<u32>,
+    /// The input the popup was last opened for, kept after it closes: the
+    /// popup's box stays that input's `::-acacia-picker`, closed or not.
+    styled_for: Option<u32>,
     sections: Vec<(PickerSection, Vec<u32>)>,
     /// The value the owner held when the popup opened for it, which a
     /// cancelled pick goes back to and a committed one is compared with.
@@ -76,7 +79,12 @@ impl InputPicker {
         self.host
     }
 
-    /// The input the popup was last opened for.
+    /// The input whose `::-acacia-picker` the popup is, open or closed.
+    pub(crate) fn styled_for(&self) -> Option<u32> {
+        self.styled_for
+    }
+
+    /// The input the popup is open for.
     pub fn owner(&self) -> Option<u32> {
         self.owner
     }
@@ -227,6 +235,7 @@ pub fn open(
             state.input_picker = Some(InputPicker {
                 host,
                 owner: None,
+                styled_for: None,
                 sections: Vec::new(),
                 opened_value: String::new(),
                 color: color::ColorSession::default(),
@@ -239,6 +248,7 @@ pub fn open(
     {
         let picker = state.input_picker.as_mut().expect("the picker was just made");
         picker.owner = Some(input);
+        picker.styled_for = Some(input);
         picker.opened_value = opened_value;
     }
     let wanted: &[PickerSection] = match DateKind::of(state.view(), input) {

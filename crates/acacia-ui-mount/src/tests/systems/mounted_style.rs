@@ -428,3 +428,85 @@ fn a_type_write_restyles_default_readers() {
     resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
     assert_eq!(state.style(boxed).opacity, 1.0);
 }
+
+/// The hint a `title` owns is styled as its owner's `::-acacia-tooltip`, and
+/// the user-agent sheet hides it by that owner's `:open` like any other closed
+/// popup: a page that sets its `display` shows it, and opening and closing
+/// the hint shows and hides it.
+#[test]
+fn a_closed_title_hint_is_hidden_by_the_user_agent_sheet_and_an_author_rule_shows_it() {
+    use crate::{UIPopupAnchor, UIPopupBehavior};
+    use acacia_ui_api::{UILengthPercentage, UIPopupAlignment, UIPopupPlacement, UIPopupSide};
+    use acacia_ui_style::Display;
+
+    let placement = UIPopupPlacement {
+        side: UIPopupSide::Top,
+        alignment: UIPopupAlignment::Center,
+        offset: UILengthPercentage::ZERO,
+    };
+    let mut state = resolved(
+        r#"<html><head><style>
+#shown::-acacia-tooltip { display: flex; }
+</style></head><body>
+  <button id="plain" title="Plain">Plain</button>
+  <button id="shown" title="Shown">Shown</button>
+</body></html>"#,
+    );
+    let [plain, shown] = ["#plain", "#shown"].map(|query| state.dom().query_selector(query).unwrap());
+    let [plain_hint, shown_hint] = [plain, shown].map(|owner| state.tooltip_node(owner).expect("a title owns a hint"));
+    assert_eq!(state.style(plain_hint).display, Display::None);
+    assert_eq!(state.style(shown_hint).display, Display::Flex, "a rule of the page shows it closed");
+
+    for (owner, hint, up) in [(plain, plain_hint, Display::Block), (shown, shown_hint, Display::Flex)] {
+        assert!(state.open_popup(hint, UIPopupAnchor::Element(owner), placement, UIPopupBehavior::menu()));
+        resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
+        assert_eq!(state.style(hint).display, up);
+    }
+    assert!(state.close_popup(plain_hint));
+    assert!(state.close_popup(shown_hint));
+    resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
+    assert_eq!(state.style(plain_hint).display, Display::None);
+    assert_eq!(state.style(shown_hint).display, Display::Flex);
+}
+
+/// Opening a popup sets its `open` attribute and closing takes it away, as
+/// the document does, so a page that selects on `[open]` follows the popup
+/// and a dialog the document wrote open stays closed once it is closed.
+#[test]
+fn closing_a_popup_removes_its_open_attribute_and_opening_sets_it() {
+    use crate::{UIPopupAnchor, UIPopupBehavior};
+    use acacia_ui_api::{UILengthPercentage, UIPopupAlignment, UIPopupPlacement, UIPopupSide};
+
+    let placement = UIPopupPlacement {
+        side: UIPopupSide::Bottom,
+        alignment: UIPopupAlignment::Start,
+        offset: UILengthPercentage::ZERO,
+    };
+    let mut state = resolved(
+        r#"<html><head><style>
+dialog[open] { opacity: 0.5; }
+</style></head><body>
+  <dialog id="plain"></dialog>
+  <dialog id="written" open></dialog>
+</body></html>"#,
+    );
+    let [plain, written] = ["#plain", "#written"].map(|query| state.dom().query_selector(query).unwrap());
+    assert_eq!(state.view().value(plain, "open"), None);
+    assert_eq!(state.style(plain).opacity, 1.0);
+    assert_eq!(state.style(written).opacity, 0.5);
+
+    for dialog in [plain, written] {
+        state.open_popup(dialog, UIPopupAnchor::Point([0.0, 0.0]), placement, UIPopupBehavior::menu());
+        assert!(state.view().value(dialog, "open").is_some());
+    }
+    resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
+    assert_eq!([plain, written].map(|dialog| state.style(dialog).opacity), [0.5, 0.5]);
+
+    for dialog in [plain, written] {
+        assert!(state.close_popup(dialog));
+        assert_eq!(state.view().value(dialog, "open"), None);
+        assert!(!state.view().attributes(dialog).iter().any(|(name, _)| name == "open"));
+    }
+    resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
+    assert_eq!([plain, written].map(|dialog| state.style(dialog).opacity), [1.0, 1.0]);
+}

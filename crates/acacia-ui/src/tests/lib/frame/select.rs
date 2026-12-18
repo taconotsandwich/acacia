@@ -6,7 +6,7 @@ mod select_options {
     const PAGE: &str = r#"<html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 select, button { width: 100px; height: 20px; }
-select > menu { display: flex; flex-direction: column; width: 100px; height: 60px; }
+select > menu:popover-open { display: flex; flex-direction: column; width: 100px; height: 60px; }
 option { width: 100px; height: 20px; }
 option:active { background-color: red; }
 </style></head><body><select id="pick" acacia-bind-selected-key="pick"><option id="a" value="a">Alpha</option><option id="b" value="b" disabled>Beta</option><option id="c" value="c">Charlie</option></select><button id="after"></button></body></html>"#;

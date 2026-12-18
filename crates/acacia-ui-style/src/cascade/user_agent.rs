@@ -183,6 +183,7 @@ const UA_TOOLTIP_CSS: &str = r#"
     border-radius: 4px;
     pointer-events: none;
 }
+*:not(:open)::-acacia-tooltip { display: none; }
 "#;
 
 pub(super) static UA_TOOLTIP_STYLESHEET: LazyLock<Stylesheet> =
@@ -211,6 +212,7 @@ const UA_PICKER_CSS: &str = r#"
     cursor: default;
     user-select: none;
 }
+*:not(:open)::-acacia-picker { display: none; }
 "#;
 
 pub(super) static UA_PICKER_STYLESHEET: LazyLock<Stylesheet> =

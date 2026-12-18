@@ -204,6 +204,12 @@ impl<'a> LiveNode<'a, &'a mut MountedUIInstance> {
         self.access.set_value_slot(self.index, name, value)
     }
 
+    /// Take one attribute away from this element, reporting whether it changed.
+    /// The attribute reads as absent afterward, even where the document wrote it.
+    pub fn remove_value(&mut self, name: &str) -> bool {
+        self.access.clear_value_slot(self.index, name)
+    }
+
     /// Replace the text of this element's writable text slot, reporting whether it changed.
     pub fn write_text(&mut self, value: &str) -> Result<bool, UIHandleRefusal> {
         self.access.write_text_slot(self.index, value)

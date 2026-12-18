@@ -419,9 +419,8 @@ fn resolve_dirty_styles(
                 .input_picker
                 .as_ref()
                 .filter(|picker| picker.host() == idx)
-                .and_then(|picker| picker.owner())
+                .and_then(|picker| picker.styled_for())
                 .and_then(|owner| view.live_node(owner).map(|live| (owner, live.style())));
-            let owned_box = picker_owner.is_some() || tooltip_owner.is_some();
             let mut computed = if let Some((owner, owner_style)) = picker_owner {
                 // The popup an input picks in is that input's `::-acacia-picker`.
                 let containers = Containers::stored(view);
@@ -429,6 +428,7 @@ fn resolve_dirty_styles(
                     &view,
                     owner,
                     PseudoElement::InputPicker,
+                    state.popups.is_open(idx),
                     owner_style,
                     &state.stylesheets,
                     StyleContext {
@@ -457,6 +457,7 @@ fn resolve_dirty_styles(
                     &view,
                     owner,
                     PseudoElement::Tooltip,
+                    state.popups.is_open(idx),
                     owner_style,
                     &state.stylesheets,
                     StyleContext {
@@ -524,12 +525,9 @@ fn resolve_dirty_styles(
             // it is what the damage below costs the frame. A closed authored popup
             // is not such a gate: the user-agent sheet hides it by selector, so an
             // author rule that sets its `display` shows it. The runtime's own hint
-            // and input-picker boxes are the exception: they are styled as their
-            // owner's pseudo-elements, which that selector never reaches.
-            if !crate::systems::controls::panels::shown(view, idx)
-                || !live.state().visible
-                || (owned_box && !state.popups.is_open(idx))
-            {
+            // and input-picker boxes are no different: the sheet hides them
+            // through their owner's `:open`.
+            if !crate::systems::controls::panels::shown(view, idx) || !live.state().visible {
                 computed.display = Display::None;
             }
 
@@ -858,6 +856,7 @@ fn file_selector_button(
         &view,
         node,
         PseudoElement::FileSelectorButton,
+        true,
         view.live_node(node)?.style(),
         &state.stylesheets,
         StyleContext {

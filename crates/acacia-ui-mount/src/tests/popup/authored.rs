@@ -34,7 +34,7 @@ html, body { margin: 0; padding: 0; width: 400px; height: 400px; }
 <div id="pop-empty" popover="">Empty</div>
 <div id="pop-doc" popover="auto">Doc</div>
 <dialog id="dlg-default" open="true"></dialog>
-<dialog id="dlg-any" closedby="any" open="false"></dialog>
+<dialog id="dlg-any" closedby="any"></dialog>
 <dialog id="dlg-req" closedby="closerequest" open=""></dialog>
 <dialog id="dlg-none" closedby="none"></dialog>
 <select id="sel"><option value="a">A</option></select>
@@ -534,4 +534,39 @@ fn showing_an_auto_popover_hides_the_other_auto_popovers_but_not_its_ancestors()
 
     open(&mut world, second, None);
     assert_eq!(open_now(&world), [second, manual]);
+}
+
+#[test]
+fn a_dialog_the_document_wrote_open_stays_closed_once_it_is_closed() {
+    use crate::test_support::systems::settle_documents;
+
+    let (mut world, canvas) = navigation_world(r#"<html><body><dialog id="written" open></dialog></body></html>"#);
+    let written = world
+        .resource::<crate::UIDocumentStore>()
+        .get(canvas)
+        .unwrap()
+        .find_authored_node("written")
+        .unwrap();
+    crate::systems::popup::ui_popup_state_system(&mut world);
+    let up = |world: &acacia_ecs::World| {
+        world
+            .resource::<crate::UIDocumentStore>()
+            .get(canvas)
+            .unwrap()
+            .popups
+            .is_open(written)
+    };
+    assert!(up(&world), "the document says it is open");
+    assert!(
+        world
+            .resource_mut::<crate::UIDocumentStore>()
+            .get_mut(canvas)
+            .unwrap()
+            .close_popup(written)
+    );
+    for _ in 0..2 {
+        settle_documents(&mut world);
+        crate::systems::popup::ui_popup_state_system(&mut world);
+    }
+    assert!(!up(&world), "closing is not undone by what the document wrote");
 }

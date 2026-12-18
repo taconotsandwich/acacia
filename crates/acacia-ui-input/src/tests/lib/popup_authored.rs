@@ -245,13 +245,13 @@ crate::test_support::popup_authored::authored_dialog_submission_closes_and_resto
             .unwrap()
             .live_node_mut(dialog)
             .unwrap()
-            .set_value("open", "false");
+            .remove_value("open");
         settle(&mut world);
         let store = world.resource::<UIDocumentStore>();
         let state = store.get(canvas).unwrap();
         for node in [menu, dialog] {
             assert!(!state.popups.is_open(node));
-            assert_eq!(state.view().value(node, "open"), Some("false"));
+            assert_eq!(state.view().value(node, "open"), None);
             assert_eq!(
                 state.view().style(node).display,
                 acacia_ui_style::Display::None

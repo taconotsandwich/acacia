@@ -168,13 +168,16 @@ pub fn is_selected(view: MountedDom<'_>, node: u32) -> Option<bool> {
 }
 
 pub fn expanded(view: MountedDom<'_>, owner: u32) -> bool {
-    view.value(owner, "open").is_some_and(|value| value != "false")
+    view.value(owner, "open").is_some()
 }
 
 pub fn set_expanded(state: &mut MountedUIInstance, owner: u32, value: bool) -> bool {
-    state
-        .live_node_mut(owner)
-        .is_some_and(|mut live| live.set_value("open", if value { "true" } else { "false" }))
+    let split = super::split::is_split(state.view(), owner);
+    state.live_node_mut(owner).is_some_and(|mut live| match (value, split) {
+        (true, _) => live.set_value("open", "true"),
+        (false, true) => live.set_value("open", "false"),
+        (false, false) => live.remove_value("open"),
+    })
 }
 
 // This gate is derived independently from the caller's visibility override.

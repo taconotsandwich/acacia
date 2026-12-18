@@ -337,7 +337,7 @@ pub fn is_default_control<D: DomAccess + ?Sized>(dom: &D, idx: u32) -> bool {
 
 /// Shared static `:open` check for `details` and `dialog` from the `open` attribute.
 pub fn has_open_attribute<D: DomAccess + ?Sized>(dom: &D, idx: u32) -> bool {
-    matches!(dom.tag(idx), "details" | "dialog") && attribute_is_enabled_flag(dom.attribute(idx, "open"))
+    matches!(dom.tag(idx), "details" | "dialog") && dom.attribute(idx, "open").is_some()
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

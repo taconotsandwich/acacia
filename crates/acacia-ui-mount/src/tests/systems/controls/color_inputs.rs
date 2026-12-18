@@ -250,6 +250,36 @@ fn the_picker_is_one_internal_popup_styled_as_its_inputs_picker_box() {
     assert_eq!(picker::open_owner(state), None);
 }
 
+const SHOWN_PAGE: &str = r##"<html><head><style>
+html, body { margin: 0; padding: 0; width: 400px; height: 400px; }
+#shown::-acacia-picker { display: block; }
+</style></head><body>
+<input type="color" id="plain">
+<input type="color" id="shown">
+</body></html>"##;
+
+#[test]
+fn a_closed_picker_box_is_hidden_by_the_user_agent_sheet_and_an_author_rule_shows_it() {
+    use acacia_ui_style::Display;
+
+    let (mut world, canvas) = input_canvas(SHOWN_PAGE, 400, 400);
+    let [plain, shown] = ["#plain", "#shown"].map(|id| node_index(&world, canvas, id));
+    let modifiers = UIActionModifiers::default();
+    for (input, up, closed) in [
+        (plain, Display::Flex, Display::None),
+        (shown, Display::Block, Display::Block),
+    ] {
+        assert!(picker::open(state(&mut world, canvas), None, canvas, input, modifiers));
+        settle_documents(&mut world);
+        let mounted = state(&mut world, canvas);
+        let host = mounted.input_picker.as_ref().unwrap().host();
+        assert_eq!(mounted.view().style(host).display, up);
+        assert!(picker::close(mounted, None, canvas, UIPopupReason::Invoke, modifiers));
+        settle_documents(&mut world);
+        assert_eq!(state(&mut world, canvas).view().style(host).display, closed);
+    }
+}
+
 #[test]
 fn dragging_and_stepping_in_the_picker_edit_the_value_and_a_cancel_puts_it_back() {
     let (mut world, canvas) = input_canvas(PAGE, 400, 400);

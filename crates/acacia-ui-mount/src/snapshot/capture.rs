@@ -40,6 +40,7 @@ pub fn capture(state: &MountedUIInstance) -> Result<Snapshot, UISnapshotError> {
                     .map(|custom_states| Node {
                         address,
                         values: node.values.clone(),
+                        removed: node.removed.clone(),
                         text: node.text.clone(),
                         classes: node.classes.clone(),
                         custom_states,

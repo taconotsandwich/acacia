@@ -18,6 +18,7 @@ fn tooltip_pseudo_element_layers_author_rules_over_ua_defaults() {
         &dom,
         0,
         crate::PseudoElement::Tooltip,
+        true,
         &button_style,
         std::slice::from_ref(&sheet),
         StyleContext::on(MediaEnvironment::default()),
@@ -30,6 +31,7 @@ fn tooltip_pseudo_element_layers_author_rules_over_ua_defaults() {
         &dom,
         0,
         crate::PseudoElement::Tooltip,
+        true,
         &button_style,
         &[],
         StyleContext::on(MediaEnvironment::default()),
@@ -43,4 +45,37 @@ fn tooltip_pseudo_element_layers_author_rules_over_ua_defaults() {
             alignment: crate::PositionAlignment::Center,
         }
     );
+}
+
+#[test]
+fn a_closed_owned_box_is_hidden_by_the_user_agent_sheet_and_an_author_rule_shows_it() {
+    let dom = TestDom::single("button");
+    let button_style = StyleResolver::resolve(
+        &dom,
+        0,
+        None,
+        &[],
+        StyleContext::on(MediaEnvironment::default()),
+    );
+    let shown = parse_stylesheet("button::-acacia-tooltip { display: flex; }").unwrap();
+    let resolve = |slot: crate::PseudoElement, open: bool, sheets: &[crate::Stylesheet]| {
+        StyleResolver::resolve_owned_box(
+            &dom,
+            0,
+            slot,
+            open,
+            &button_style,
+            sheets,
+            StyleContext::on(MediaEnvironment::default()),
+        )
+        .display
+    };
+    for (slot, up) in [
+        (crate::PseudoElement::Tooltip, crate::Display::Block),
+        (crate::PseudoElement::InputPicker, crate::Display::Flex),
+    ] {
+        assert_eq!(resolve(slot, true, &[]), up);
+        assert_eq!(resolve(slot, false, &[]), crate::Display::None);
+    }
+    assert_eq!(resolve(crate::PseudoElement::Tooltip, false, std::slice::from_ref(&shown)), crate::Display::Flex);
 }
