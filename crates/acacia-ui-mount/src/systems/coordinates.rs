@@ -559,9 +559,10 @@ pub fn content_rect(layout_tree: &LayoutTree, node: taffy::NodeId, border: Rect)
 /// A field of one line stands that line in the middle of the box, as a
 /// browser's does, rather than at its top: how tall a field is drawn is the
 /// author's choice, and its text should not hang from the padding to look
-/// placed. The line lands on a whole pixel so its glyphs stay crisp whatever
-/// the box's height. A textarea's lines run from the top, and anything that is
-/// not a field keeps its content box.
+/// placed. The line keeps the fraction centring gives it, as every layout
+/// position does; paint puts its baseline on a device pixel. A textarea's
+/// lines run from the top, and anything that is not a field keeps its content
+/// box.
 pub fn field_text_rect(
     view: MountedDom<'_>,
     layout_tree: &LayoutTree,
@@ -579,7 +580,7 @@ pub fn field_text_rect(
     let style = view.style(idx);
     let line = view.line_height(style, style.font_size);
     Rect {
-        y: (content.y + (content.height - line) * 0.5).round(),
+        y: content.y + (content.height - line) * 0.5,
         height: line,
         ..content
     }

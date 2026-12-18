@@ -77,6 +77,7 @@ struct BoxKey {
 #[derive(Clone, PartialEq)]
 struct Key {
     width: u32,
+    slack: u32,
     container_height: u32,
     reads: Vec<crate::canvas_state::TextMeasureKey>,
     owners: Vec<OwnerKey>,
@@ -108,6 +109,7 @@ impl Key {
         };
         let mut key = Self {
             width: width.to_bits(),
+            slack: space.slack.to_bits(),
             container_height: space.container_height.to_bits(),
             reads: vec![read_styled(root, state.text_at(root).unwrap_or_default(), root_style)],
             owners: Vec::new(),
@@ -204,6 +206,13 @@ impl Key {
     }
 }
 
+/// How far apart a box's width and the width a measure found its lines can
+/// be and still be one width: the sixty-fourth of a pixel the web lays out
+/// in. A box sized from a measure comes back from layout's f32 arithmetic --
+/// its padding and border added, then taken off -- a few units in the last
+/// place either side of it, well inside this.
+const SAME_WIDTH: f32 = 1.0 / 64.0;
+
 impl FormatCache {
     /// What `root`'s `run_index` was last laid out into.
     pub(super) fn laid_out(&self, root: u32, run_index: usize) -> Option<&Entry> {
@@ -241,24 +250,13 @@ pub(super) fn formatted<'a>(
         let formatted = format::format_context(state, root, space, items, font_system);
         return insert(state, index, key, input_revision, true, formatted, None);
     }
-    let boxes_match = |entry: &Entry| {
-        let mut boxes = entry.key.boxes.iter();
-        items.iter().all(|item| match item {
-            InlineItem::Box {
-                node, size, baseline, ..
-            } => boxes.next().is_some_and(|key| {
-                let baseline = super::edges::box_baseline_in_border_box(state.style(*node), size[1], *baseline);
-                key.node == *node && key.size == size.map(f32::to_bits) && key.baseline == baseline.to_bits()
-            }),
-            _ => true,
-        }) && boxes.next().is_none()
-    };
     let kept = state.inline_layout.formatted.entries.get(&index).is_some_and(|entry| {
         !entry.beside_floats
             && entry.input_revision == input_revision
             && entry.key.width == space.width.to_bits()
+            && entry.key.slack == space.slack.to_bits()
             && entry.key.container_height == space.container_height.to_bits()
-            && boxes_match(entry)
+            && boxes_match(state, entry, &items)
     });
     if kept {
         return &state.inline_layout.formatted.entries[&index];
@@ -290,6 +288,52 @@ pub(super) fn formatted<'a>(
             insert(state, index, key, input_revision, false, formatted, None)
         }
     }
+}
+
+/// Whether the boxes on `entry`'s lines are `items`' boxes, at the sizes
+/// and baselines they have now.
+fn boxes_match(state: &MountedUIInstance, entry: &Entry, items: &[InlineItem]) -> bool {
+    let mut boxes = entry.key.boxes.iter();
+    items.iter().all(|item| match item {
+        InlineItem::Box {
+            node, size, baseline, ..
+        } => boxes.next().is_some_and(|key| {
+            let baseline = super::edges::box_baseline_in_border_box(state.style(*node), size[1], *baseline);
+            key.node == *node && key.size == size.map(f32::to_bits) && key.baseline == baseline.to_bits()
+        }),
+        _ => true,
+    }) && boxes.next().is_none()
+}
+
+/// The width `root`'s `run_index`, holding `items`, breaks its lines at in
+/// a box `width` wide.
+///
+/// A box as wide as a measure of the same lines found them, to within
+/// [`SAME_WIDTH`], breaks them where that measure broke them -- at the
+/// max-content measure's unbounded width, or at the width another measure
+/// was given -- so they hold every word the measure put on them, whatever
+/// the last bits of the two widths or of the shaper's own sums. Any other
+/// box breaks them at its own width.
+pub(super) fn break_width(
+    state: &MountedUIInstance,
+    root: u32,
+    run_index: usize,
+    width: f32,
+    items: &[InlineItem],
+) -> f32 {
+    let input_revision = state.inline_layout.context_at(root, run_index).input_revision;
+    [Slot::MaxContent, Slot::Measured]
+        .into_iter()
+        .filter_map(|slot| state.inline_layout.formatted.entries.get(&(root, run_index, slot)))
+        .find(|entry| {
+            !entry.beside_floats
+                && entry.input_revision == input_revision
+                && (entry.formatted.intrinsic_size[0] - width).abs() <= SAME_WIDTH
+                && boxes_match(state, entry, items)
+        })
+        .map_or(width, |entry| {
+            f32::from_bits(entry.key.width) + f32::from_bits(entry.key.slack)
+        })
 }
 
 /// Keep `formatted` as the entry at `index`, under the revision of the twin

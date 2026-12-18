@@ -279,9 +279,16 @@ impl InlineLayoutDelegate for CanvasInline<'_> {
             (InlineWidth::MaxContent, false) => cache::Slot::MaxContent,
             _ => cache::Slot::Measured,
         };
+        let slack = match width {
+            InlineWidth::Definite(_) if !context.beside_floats() => {
+                cache::break_width(self.state, root, run_index, line_width, &items) - line_width
+            }
+            _ => 0.0,
+        };
         let floats = |y: f32, height: f32| context.float_band(y, height);
         let space = format::LineSpace {
             width: line_width,
+            slack,
             container_height: context.containing_block().height.unwrap_or(f32::INFINITY),
             floats: context.beside_floats().then_some(&floats as format::FloatBands<'_>),
         };
@@ -309,15 +316,9 @@ impl InlineLayoutDelegate for CanvasInline<'_> {
                 context.place_atomic(taffy_node, [rect.x, rect.y], [rect.width, rect.height]);
             }
         }
-        // A line measured at a fractional width keeps every word it held once
-        // the layout rounds the box onto whole pixels.
         let [lines_width, lines_height] = formatted.intrinsic_size;
         InlineOutput {
-            width: if matches!(width, InlineWidth::Definite(_)) {
-                lines_width
-            } else {
-                lines_width.ceil()
-            },
+            width: lines_width,
             height: lines_height,
             first_baseline: formatted.first_baseline,
             last_baseline: formatted.last_baseline,

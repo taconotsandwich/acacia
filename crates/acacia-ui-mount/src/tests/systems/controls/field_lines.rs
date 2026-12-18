@@ -203,11 +203,7 @@ fn a_field_clips_its_text_to_its_content_box() {
     );
     let line = clip("#line").expect("a text field clips its text");
     assert_eq!((line.x, line.width), (12.0, 100.0), "across, the content box");
-    assert_eq!(
-        line.y,
-        102.0 + ((10.0f32 - 24.0) * 0.5).round(),
-        "the centred line's top"
-    );
+    assert_eq!(line.y, 102.0 + (10.0f32 - 24.0) * 0.5, "the centred line's top");
     assert_eq!(line.height, 24.0, "the line, taller than the box");
     assert_eq!(clip("#plain"), None);
 }
