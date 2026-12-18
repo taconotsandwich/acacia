@@ -4,6 +4,7 @@
 //! Attributes emit one declaration and its executable registration. Function
 //! pointers stay in the editor image; hosts consume only declaration JSON.
 
+use crate::paths::SCRIPT_API;
 use proc_macro2::TokenStream;
 use quote::quote;
 use syn::parse::Parser;
@@ -51,7 +52,7 @@ pub fn hook(label: &str, kind: &str, attr: TokenStream, item: TokenStream) -> To
             order,
         );
         let declaration = declaration(quote! {
-            Hook(::acacia_script_rs::__private::EditorHook {
+            Hook(#SCRIPT_API::EditorHook {
                 kind: #kind,
                 type_name: ::core::module_path!(),
                 method: #method,
@@ -131,7 +132,7 @@ pub fn menu_item(attr: TokenStream, item: TokenStream) -> TokenStream {
         let display_name = segments[segments.len() - 1];
         let category = segments[0];
         let command = declaration(quote! {
-            Command(::acacia_script_rs::__private::EditorCommand {
+            Command(#SCRIPT_API::EditorCommand {
                 id: #command_id,
                 display_name: #display_name,
                 category: #category,
@@ -140,7 +141,7 @@ pub fn menu_item(attr: TokenStream, item: TokenStream) -> TokenStream {
         });
         let entry = declaration(match category {
             "Assets" => quote! {
-                AssetAction(::acacia_script_rs::__private::EditorAssetAction {
+                AssetAction(#SCRIPT_API::EditorAssetAction {
                     id: #command_id,
                     menu_path: #value,
                     display_name: #display_name,
@@ -151,7 +152,7 @@ pub fn menu_item(attr: TokenStream, item: TokenStream) -> TokenStream {
                 })
             },
             "Create" => quote! {
-                NodeCreation(::acacia_script_rs::__private::EditorNodeCreation {
+                NodeCreation(#SCRIPT_API::EditorNodeCreation {
                     id: #command_id,
                     menu_path: #value,
                     display_name: #display_name,
@@ -164,7 +165,7 @@ pub fn menu_item(attr: TokenStream, item: TokenStream) -> TokenStream {
                 })
             },
             _ => quote! {
-                MenuItem(::acacia_script_rs::__private::EditorMenuItem {
+                MenuItem(#SCRIPT_API::EditorMenuItem {
                     path: #value,
                     command_id: #command_id,
                     order: #order,
@@ -173,7 +174,7 @@ pub fn menu_item(attr: TokenStream, item: TokenStream) -> TokenStream {
         });
         let shortcut = shortcut.map(|chord| {
             declaration(quote! {
-                Shortcut(::acacia_script_rs::__private::EditorShortcut {
+                Shortcut(#SCRIPT_API::EditorShortcut {
                     command_id: #command_id,
                     shortcut: #chord,
                     context: ::core::option::Option::None,
@@ -231,7 +232,7 @@ pub fn draw_gizmo(attr: TokenStream, item: TokenStream) -> TokenStream {
             |id| quote!(#id),
         );
         let declarations = declaration(quote! {
-            GizmoDrawer(::acacia_script_rs::__private::EditorGizmoDrawer {
+            GizmoDrawer(#SCRIPT_API::EditorGizmoDrawer {
                 component: #component_id,
                 type_name: ::core::module_path!(),
                 method: #method,
@@ -241,20 +242,20 @@ pub fn draw_gizmo(attr: TokenStream, item: TokenStream) -> TokenStream {
         });
         let signature = quote! {
             fn(
-                ::acacia_script_rs::__private::GizmoTarget<'_, #component>,
-                ::acacia_script_rs::__private::GizmoType,
+                #SCRIPT_API::GizmoTarget<'_, #component>,
+                #SCRIPT_API::GizmoType,
             )
         };
         let ident = &function.sig.ident;
         let callback = quote! {
             const _: () = {
-                #[::acacia_script_rs::__private::linkme::distributed_slice(::acacia_script_rs::__private::EDITOR_GIZMO_CALLBACKS)]
-                #[linkme(crate = ::acacia_script_rs::__private::linkme)]
-                static CALLBACK: ::acacia_script_rs::__private::EditorGizmoCallback = ::acacia_script_rs::__private::EditorGizmoCallback {
+                #[#SCRIPT_API::linkme::distributed_slice(#SCRIPT_API::EDITOR_GIZMO_CALLBACKS)]
+                #[linkme(crate = #SCRIPT_API::linkme)]
+                static CALLBACK: #SCRIPT_API::EditorGizmoCallback = #SCRIPT_API::EditorGizmoCallback {
                     plugin: ::core::env!("CARGO_CRATE_NAME"),
                     type_name: ::core::module_path!(),
                     method: #method,
-                    invoke: |input, kind| #ident(::acacia_script_rs::__private::GizmoTarget::from_input(input), kind),
+                    invoke: |input, kind| #ident(#SCRIPT_API::GizmoTarget::from_input(input), kind),
                 };
             };
         };
@@ -296,7 +297,7 @@ pub fn shortcut(attr: TokenStream, item: TokenStream) -> TokenStream {
         };
         let display_name = function.sig.ident.to_string();
         let command = declaration(quote! {
-            Command(::acacia_script_rs::__private::EditorCommand {
+            Command(#SCRIPT_API::EditorCommand {
                 id: #command_id,
                 display_name: #display_name,
                 category: "Shortcuts",
@@ -304,7 +305,7 @@ pub fn shortcut(attr: TokenStream, item: TokenStream) -> TokenStream {
             })
         });
         let shortcut = declaration(quote! {
-            Shortcut(::acacia_script_rs::__private::EditorShortcut {
+            Shortcut(#SCRIPT_API::EditorShortcut {
                 command_id: #command_id,
                 shortcut: #chord,
                 context: #context,
@@ -364,14 +365,14 @@ pub(crate) fn declaration(kind: TokenStream) -> TokenStream {
 pub(crate) fn declaration_with(kind: TokenStream, factory: TokenStream) -> TokenStream {
     quote! {
         const _: () = {
-            #[::acacia_script_rs::__private::linkme::distributed_slice(
-                ::acacia_script_rs::__private::EDITOR_DECLARATIONS
+            #[#SCRIPT_API::linkme::distributed_slice(
+                #SCRIPT_API::EDITOR_DECLARATIONS
             )]
-            #[linkme(crate = ::acacia_script_rs::__private::linkme)]
-            static __ACACIA_EDITOR_DECLARATION: ::acacia_script_rs::__private::EditorDeclaration =
-                ::acacia_script_rs::__private::EditorDeclaration {
+            #[linkme(crate = #SCRIPT_API::linkme)]
+            static __ACACIA_EDITOR_DECLARATION: #SCRIPT_API::EditorDeclaration =
+                #SCRIPT_API::EditorDeclaration {
                     plugin: ::core::env!("CARGO_CRATE_NAME"),
-                    kind: ::acacia_script_rs::__private::EditorDeclarationKind::#kind,
+                    kind: #SCRIPT_API::EditorDeclarationKind::#kind,
                 };
             #factory
         };
@@ -387,12 +388,12 @@ pub(crate) fn callback(
 ) -> TokenStream {
     quote! {
         const _: () = {
-            #[::acacia_script_rs::__private::linkme::distributed_slice(
-                ::acacia_script_rs::__private::EDITOR_CALLBACKS
+            #[#SCRIPT_API::linkme::distributed_slice(
+                #SCRIPT_API::EDITOR_CALLBACKS
             )]
-            #[linkme(crate = ::acacia_script_rs::__private::linkme)]
-            static __ACACIA_EDITOR_CALLBACK: ::acacia_script_rs::__private::EditorCallback =
-                ::acacia_script_rs::__private::EditorCallback {
+            #[linkme(crate = #SCRIPT_API::linkme)]
+            static __ACACIA_EDITOR_CALLBACK: #SCRIPT_API::EditorCallback =
+                #SCRIPT_API::EditorCallback {
                     plugin: ::core::env!("CARGO_CRATE_NAME"),
                     order: #order,
                     kind: #kind,

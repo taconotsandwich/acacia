@@ -2,9 +2,11 @@
 //! editor declaration attributes.
 //!
 //! This is the surface game code actually touches. It emits *no* runtime types
-//! of its own - every path it generates funnels through
-//! `::acacia_script_rs::__private::*`, so a plugin crate depends only on
-//! `acacia-script-rs` (and never directly on `linkme` or the ABI internals).
+//! of its own - every path it generates funnels through the script API's
+//! `__private` module, so a game depends only on the `acacia` facade (and never
+//! directly on `linkme` or the ABI internals). A crate that names the facade
+//! reaches the module as `::acacia::__private::script`; any other crate names
+//! `::acacia_script_rs::__private` itself (`paths`).
 //!
 //! # `#[script]`
 //!
@@ -111,6 +113,7 @@ mod emit;
 mod inspector_attribute;
 mod options;
 mod parse;
+mod paths;
 mod script_methods;
 mod serializable;
 

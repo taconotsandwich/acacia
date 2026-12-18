@@ -22,6 +22,9 @@ acacia-ecs = { path = "../acacia-ecs", default-features = false }
 # a codec on this edge unions it back in for every facade game and defeats that.
 acacia-loader = { path = "../acacia-loader", default-features = false }
 acacia-node = { path = "../acacia-node", default-features = false }
+# The script API every game plugin is written against: `acacia::script`, and
+# the support module the script macros expand through (`acacia::__private`).
+acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["plugin"] }
 glam = { version = "=0.34.2", default-features = false, features = ["all-types", "serde", "nostd-libm"] }
 uuid = { version = "=1.29.0", default-features = false, features = ["v5", "serde"] }
 
@@ -108,6 +111,7 @@ std = [
     "acacia-node/managed-scripting",
     "acacia-node/dimension-2d",
     "acacia-node/dimension-3d",
+    "acacia-script-rs/std",
     "glam/std",
     "uuid/std",
     "uuid/v4",

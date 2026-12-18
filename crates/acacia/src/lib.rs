@@ -27,6 +27,15 @@ pub use acacia_node as node;
 pub mod profiler;
 pub use acacia_value as value;
 
+/// What the engine's macros expand through in a game, which names no engine
+/// crate but this one. Not an API: its paths change with the macros.
+#[doc(hidden)]
+pub mod __private {
+    #[cfg(feature = "acacia-networking")]
+    pub use acacia_net as net;
+    pub use acacia_script_rs::__private as script;
+}
+
 /// Math primitives: glam's linear-algebra types, canonical geometry bounds, and [`Uuid`].
 pub mod mathematics {
     pub use acacia_core::{Aabb2D, Aabb3D, BoundsInt, Frustum, Plane, Rect, RectInt};

@@ -1,3 +1,4 @@
+use crate::paths::SCRIPT_API;
 use proc_macro2::TokenStream;
 use quote::quote;
 
@@ -27,7 +28,7 @@ fn registration(attr: TokenStream, item: &TokenStream, kind: Kind) -> syn::Resul
     )?;
     let key = if matches!(kind, Kind::TypedDrawer) {
         let attribute: syn::Type = syn::parse2(attr)?;
-        quote!(<#attribute as ::acacia_script_rs::__private::InspectorAttribute>::NAME)
+        quote!(<#attribute as #SCRIPT_API::InspectorAttribute>::NAME)
     } else {
         let key: syn::LitStr = syn::parse2(attr)?;
         if key.value().trim().is_empty() || key.value().trim() != key.value() {
@@ -42,7 +43,7 @@ fn registration(attr: TokenStream, item: &TokenStream, kind: Kind) -> syn::Resul
     let name = quote!(::core::concat!(::core::module_path!(), "::", ::core::stringify!(#ty)));
     let (declaration_kind, create, editor_trait) = if drawer {
         (
-            quote!(FieldDrawer(::acacia_script_rs::__private::EditorFieldDrawer {
+            quote!(FieldDrawer(#SCRIPT_API::EditorFieldDrawer {
                 attribute: #key,
                 drawer_type: #name
             })),
@@ -51,7 +52,7 @@ fn registration(attr: TokenStream, item: &TokenStream, kind: Kind) -> syn::Resul
         )
     } else {
         (
-            quote!(ComponentEditor(::acacia_script_rs::__private::EditorComponentEditor { component_type: #key, editor_type: #name })),
+            quote!(ComponentEditor(#SCRIPT_API::EditorComponentEditor { component_type: #key, editor_type: #name })),
             quote!(Component(::acacia_editor_rs::__private::create_component_editor::<#ty>)),
             quote!(::acacia_editor_rs::ComponentEditor),
         )
@@ -59,8 +60,8 @@ fn registration(attr: TokenStream, item: &TokenStream, kind: Kind) -> syn::Resul
     let guard = if drawer { unique_guard(&key, ty) } else { quote!() };
     let factory = quote! {
         #guard
-        #[::acacia_script_rs::__private::linkme::distributed_slice(::acacia_editor_rs::__private::EDITOR_INSPECTOR_FACTORIES)]
-        #[linkme(crate = ::acacia_script_rs::__private::linkme)]
+        #[#SCRIPT_API::linkme::distributed_slice(::acacia_editor_rs::__private::EDITOR_INSPECTOR_FACTORIES)]
+        #[linkme(crate = #SCRIPT_API::linkme)]
         static FACTORY: ::acacia_editor_rs::__private::InspectorFactory = ::acacia_editor_rs::__private::InspectorFactory {
             declaration: &__ACACIA_EDITOR_DECLARATION,
             create: ::acacia_editor_rs::__private::InspectorFactoryKind::#create,
@@ -77,8 +78,8 @@ fn unique_guard(key: &TokenStream, ty: &syn::Type) -> TokenStream {
     // crate's level makes that inference ambiguous, including type aliases.
     // The local drawer type satisfies the orphan rule without global macro
     // state or a link-only diagnostic that cargo check would miss.
-    let identity = quote!(::acacia_script_rs::__private::field_drawer_identity(#key));
-    let level = quote!(::acacia_script_rs::__private::field_drawer_identity(::core::concat!(
+    let identity = quote!(#SCRIPT_API::field_drawer_identity(#key));
+    let level = quote!(#SCRIPT_API::field_drawer_identity(::core::concat!(
         ::core::env!("CARGO_PKG_NAME"),
         "/",
         ::core::env!("CARGO_PKG_VERSION"),

@@ -16,6 +16,7 @@
 //! implements `NetFlags`, names itself `flags<Name=value,...>`, and an RPC
 //! sends a combination of its members as `Flags<Self>`.
 
+use crate::paths::NET;
 use proc_macro2::{Group, TokenStream, TokenTree};
 use quote::{format_ident, quote};
 use syn::{Attribute, Data, DeriveInput, Expr, ExprLit, Fields, Ident, Lit, LitStr};
@@ -105,7 +106,7 @@ pub fn expand(input: DeriveInput) -> syn::Result<TokenStream> {
 }
 
 fn expand_struct(ident: &Ident, fields: &[(Ident, String, &syn::Type)]) -> syn::Result<TokenStream> {
-    let wire = quote!(::acacia_net::rpc::wire);
+    let wire = quote!(#NET::rpc::wire);
     // The static that holds the shape cannot name `Self`, so field types
     // name the struct instead.
     let types = fields
@@ -199,7 +200,7 @@ fn expand_enum(ident: &Ident, members: &[(Ident, String, u32)], flags: bool) -> 
         let mask = values.iter().fold(0, |mask, value| mask | **value);
         let name = ident.to_string();
         return quote! {
-            impl ::acacia_net::rpc::wire::NetFlags for #ident {
+            impl #NET::rpc::wire::NetFlags for #ident {
                 const SIGNATURE: &'static str = #signature;
                 const MASK: u32 = #mask;
                 const NAME: &'static str = #name;
@@ -210,25 +211,25 @@ fn expand_enum(ident: &Ident, members: &[(Ident, String, u32)], flags: bool) -> 
             }
 
             impl ::core::ops::BitOr for #ident {
-                type Output = ::acacia_net::rpc::wire::Flags<#ident>;
+                type Output = #NET::rpc::wire::Flags<#ident>;
                 fn bitor(self, other: Self) -> Self::Output {
-                    ::acacia_net::rpc::wire::Flags::from(self) | other
+                    #NET::rpc::wire::Flags::from(self) | other
                 }
             }
         };
     }
-    let serde = quote!(::acacia_net::rpc::wire::__serde);
+    let serde = quote!(#NET::rpc::wire::__serde);
     let undefined = format!("received undefined value {{}} for enum '{ident}'");
     quote! {
-        impl ::acacia_net::rpc::wire::NetWire for #ident {
-            fn shape() -> ::acacia_net::rpc::wire::WireShape {
-                ::acacia_net::rpc::wire::WireShape::Text(#signature)
+        impl #NET::rpc::wire::NetWire for #ident {
+            fn shape() -> #NET::rpc::wire::WireShape {
+                #NET::rpc::wire::WireShape::Text(#signature)
             }
         }
 
-        impl ::acacia_net::rpc::wire::VecElement for #ident {}
+        impl #NET::rpc::wire::VecElement for #ident {}
 
-        impl ::acacia_net::rpc::wire::OptionElement for #ident {}
+        impl #NET::rpc::wire::OptionElement for #ident {}
 
         impl #serde::Serialize for #ident {
             fn serialize<__S: #serde::Serializer>(&self, serializer: __S) -> ::core::result::Result<__S::Ok, __S::Error> {

@@ -5,6 +5,7 @@
 //! names it `netserializable<Name>`: the C# type's full name from
 //! `#[net_serializable(name = "...")]`, or the Rust path.
 
+use crate::paths::NET;
 use proc_macro2::TokenStream;
 use quote::quote;
 use syn::{Attribute, Data, DeriveInput, LitStr};
@@ -36,8 +37,8 @@ pub fn expand(input: DeriveInput) -> syn::Result<TokenStream> {
             ">"
         )),
     };
-    let wire = quote!(::acacia_net::rpc::wire);
-    let codec = quote!(::acacia_net::rpc::net_serializable);
+    let wire = quote!(#NET::rpc::wire);
+    let codec = quote!(#NET::rpc::net_serializable);
     let serde = quote!(#wire::__serde);
     Ok(quote! {
         impl #wire::NetWire for #ident {

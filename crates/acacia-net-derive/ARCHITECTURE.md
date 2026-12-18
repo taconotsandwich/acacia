@@ -8,9 +8,13 @@ Package: `acacia-networking`. Zone: runtime.
 
 ## Responsibilities
 
-- Generates impls whose paths name `::acacia_net` (and
-  `::acacia_script_rs` for `network_methods`), so expansions resolve only
-  where those crates do. Emits no unsafe code (`#![forbid(unsafe_code)]`).
+- Generates impls whose paths start at `paths::NET` (and
+  `paths::SCRIPT_API` for `network_methods`):
+  `::acacia::__private::net` and `::acacia::__private::script` in a crate
+  whose `Cargo.toml` names the `acacia` facade (a game), `::acacia_net` and
+  `::acacia_script_rs::__private` in any other. `acacia-script-rs-derive`
+  picks its root by the same reading of the manifest. Emits no unsafe code
+  (`#![forbid(unsafe_code)]`).
 
 ## Layout
 
@@ -19,6 +23,7 @@ Package: `acacia-networking`. Zone: runtime.
 | `src/lib.rs` | `NetMessage`, `Replicated`, `ServerRpc`, `ClientRpc`, the shared attribute parsing |
 | `net_wire`, `net_serializable` | `NetWire` (named-field struct or fieldless enum; `#[net_wire(flags)]` gives `NetFlags`) and `NetSerializable` (a hand-written codec): serde impls and RPC signature |
 | `network_methods` | The attribute on a nongeneric inherent impl: `ScriptRpcMethods` plus a `send_<method>` per RPC |
+| `paths` | `NET` and `SCRIPT_API`, the roots every expansion names, chosen by whether the expanded crate names the facade |
 
 ## Key types
 

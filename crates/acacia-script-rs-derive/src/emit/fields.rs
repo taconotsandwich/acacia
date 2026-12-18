@@ -5,6 +5,7 @@ use proc_macro2::TokenStream;
 use quote::quote;
 
 use crate::parse::{FieldAttr, FieldSpec};
+use crate::paths::SCRIPT_API;
 
 /// Split authored fields into the parallel lists consumed by all shared field
 /// emitters.
@@ -25,14 +26,15 @@ pub(super) fn deserialize_fields(ident: &syn::Ident, fields: &[FieldSpec]) -> To
         let former = &field.former_names;
         quote!(&[ #(#former),* ])
     });
+    let script_api = SCRIPT_API;
     quote! {
-        impl ::acacia_script_rs::__private::DeserializeFields for #ident {
+        impl #SCRIPT_API::DeserializeFields for #ident {
             fn acacia_deserialize_fields(
                 &mut self,
-                __acacia_fields: &::acacia_script_rs::__private::AuthoredScriptFields,
-            ) -> ::core::result::Result<(), ::acacia_script_rs::__private::AuthoredFieldError> {
+                __acacia_fields: &#SCRIPT_API::AuthoredScriptFields,
+            ) -> ::core::result::Result<(), #SCRIPT_API::AuthoredFieldError> {
                 #(
-                    <#field_types as ::acacia_script_rs::__private::FieldValue>::read_authored_into(
+                    <#field_types as #script_api::FieldValue>::read_authored_into(
                         &mut self.#field_idents,
                         __acacia_fields,
                         #field_keys,
@@ -51,14 +53,15 @@ pub(super) fn capture_fields(
     field_keys: &[String],
     field_types: &[&syn::Type],
 ) -> TokenStream {
+    let script_api = SCRIPT_API;
     quote! {
-        impl ::acacia_script_rs::__private::CaptureScriptFields for #ident {
-            fn acacia_capture_fields(&self) -> ::acacia_script_rs::__private::ScriptFieldValues {
-                let mut __acacia_fields = ::acacia_script_rs::__private::Vec::new();
+        impl #SCRIPT_API::CaptureScriptFields for #ident {
+            fn acacia_capture_fields(&self) -> #SCRIPT_API::ScriptFieldValues {
+                let mut __acacia_fields = #SCRIPT_API::Vec::new();
                 #(
                     __acacia_fields.push((
-                        ::acacia_script_rs::__private::String::from(#field_keys),
-                        <#field_types as ::acacia_script_rs::__private::FieldValue>::to_authored(
+                        #script_api::String::from(#field_keys),
+                        <#field_types as #script_api::FieldValue>::to_authored(
                             &self.#field_idents,
                         ),
                     ));
@@ -85,7 +88,7 @@ pub(super) fn bound_assertions(ident: &syn::Ident, field_types: &[&syn::Type], r
             fn __assert_send<T: ::core::marker::Send>() {}
             fn __assert_sync<T: ::core::marker::Sync>() {}
             fn __assert_static<T: 'static>() {}
-            fn __assert_field<T: ::acacia_script_rs::__private::FieldValue>() {}
+            fn __assert_field<T: #SCRIPT_API::FieldValue>() {}
             __assert_default::<#ident>();
             #clone_call
             __assert_send::<#ident>();
@@ -114,9 +117,9 @@ pub(super) fn field_metadata(
             let policy = if field.replicated {
                 let predict = field.predict;
                 let interpolate = field.interpolate;
-                quote!(::acacia_script_rs::__private::ReplicationPolicy::replicated(#predict, #interpolate))
+                quote!(#SCRIPT_API::ReplicationPolicy::replicated(#predict, #interpolate))
             } else {
-                quote!(::acacia_script_rs::__private::ReplicationPolicy::NONE)
+                quote!(#SCRIPT_API::ReplicationPolicy::NONE)
             };
             let attributes = field.attributes.iter().map(field_attribute);
             let former = &field.former_names;
@@ -130,7 +133,7 @@ pub(super) fn field_metadata(
         });
     quote! {
         static __ACACIA_FIELDS:
-            [::acacia_script_rs::__private::FieldMeta; #field_count] = [#(#metas),*];
+            [#SCRIPT_API::FieldMeta; #field_count] = [#(#metas),*];
     }
 }
 
@@ -145,7 +148,7 @@ pub(crate) fn field_meta(
     attributes: &TokenStream,
     former_names: &TokenStream,
 ) -> TokenStream {
-    let private = quote!(::acacia_script_rs::__private);
+    let private = quote!(#SCRIPT_API);
     let value = quote!(<#ty as #private::FieldValue>);
     quote! {
         #private::FieldMeta {
@@ -164,7 +167,7 @@ pub(crate) fn field_meta(
 
 /// The `FieldAttribute` constant one `#[field(..)]` argument records.
 fn field_attribute(attribute: &FieldAttr) -> TokenStream {
-    let path = quote!(::acacia_script_rs::__private::FieldAttribute);
+    let path = quote!(#SCRIPT_API::FieldAttribute);
     match attribute {
         FieldAttr::Name(name) => quote!(#path::Name(#name)),
         FieldAttr::Order(order) => quote!(#path::Order(#order)),
@@ -210,19 +213,20 @@ pub(super) fn field_defaults(
     if field_keys.is_empty() {
         return quote!();
     }
+    let script_api = SCRIPT_API;
     quote! {
         let __acacia_d = <#ident as ::core::default::Default>::default();
-        let mut __acacia_entries = ::acacia_script_rs::__private::Vec::new();
+        let mut __acacia_entries = #SCRIPT_API::Vec::new();
         #(
             __acacia_entries.push((
-                ::acacia_script_rs::__private::String::from(#field_keys),
-                <#field_types as ::acacia_script_rs::__private::FieldValue>::to_authored(
+                #script_api::String::from(#field_keys),
+                <#field_types as #script_api::FieldValue>::to_authored(
                     &__acacia_d.#field_idents,
                 ),
             ));
         )*
         let __acacia_defaults =
-            ::acacia_script_rs::__private::leak_field_defaults(__acacia_entries);
+            #SCRIPT_API::leak_field_defaults(__acacia_entries);
         __acacia_record.field_defaults = __acacia_defaults;
     }
 }

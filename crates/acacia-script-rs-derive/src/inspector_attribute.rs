@@ -11,6 +11,7 @@ use quote::quote;
 use syn::ext::IdentExt;
 
 use crate::parse::{InspectorAttr, InspectorLit};
+use crate::paths::SCRIPT_API;
 
 /// Expand `#[inspector_attribute]` on a struct with named fields or none: the
 /// struct, unchanged, and its `InspectorAttribute` name.
@@ -54,7 +55,7 @@ pub fn expand(attr: TokenStream, item: TokenStream) -> TokenStream {
     quote! {
         #input
 
-        impl ::acacia_script_rs::__private::InspectorAttribute for #ident {
+        impl #SCRIPT_API::InspectorAttribute for #ident {
             const NAME: &'static str =
                 ::core::concat!(::core::env!("CARGO_CRATE_NAME"), "::", #name);
         }
@@ -68,7 +69,7 @@ pub fn expand(attr: TokenStream, item: TokenStream) -> TokenStream {
 /// names and types without constructing the attribute or requiring its other
 /// fields to be supplied.
 pub fn field_attribute(inspector: &InspectorAttr) -> TokenStream {
-    let private = quote!(::acacia_script_rs::__private);
+    let private = quote!(#SCRIPT_API);
     let InspectorAttr { ty, value, arguments } = inspector;
     let assignments = match value {
         syn::Expr::Struct(value) => value

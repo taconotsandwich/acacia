@@ -13,6 +13,9 @@ Package: none. Zone: runtime.
 - Uses the engine package ids as feature names, the same ids a C# game
   lists in `acacia.toml`.
 - Builds as `no_std` with `alloc` when `std` is off.
+- Carries the hidden `__private` module the engine's macros expand through
+  in a game: `script` (the script API's support module) and, with
+  `acacia-networking`, `net`.
 - Holds no engine logic and no `unsafe` code (`forbid(unsafe_code)`);
   `Profiler` is its only code.
 - Must not turn on a tooling feature on any dependency edge it reaches
@@ -22,7 +25,7 @@ Package: none. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `src/lib.rs` | The core tier aliases, `mathematics`, the per-feature aliases and the `particles`, `physics2d` and `physics3d` modules |
+| `src/lib.rs` | The core tier aliases, `mathematics`, `__private`, the per-feature aliases and the `particles`, `physics2d` and `physics3d` modules |
 | `src/profiler.rs` | `Profiler` and `ProfilerScope` |
 | `tests/integration/` | The integration binary, one module per subsystem pairing |
 
