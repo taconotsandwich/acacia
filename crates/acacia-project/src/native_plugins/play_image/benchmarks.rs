@@ -113,7 +113,7 @@ pub fn project(home: &Path, name: &str, step: u32) -> PathBuf {
         scripts.join("Cargo.toml"),
         format!(
             "[package]\nname = \"scripts-{name}\"\nversion = \"0.0.0\"\nedition = \"2021\"\n\
-             [dependencies]\nacacia = {{ path = {:?}, default-features = false, features = [\"std\"] }}\n",
+             [dependencies]\nacacia = {{ path = {:?}, default-features = false, features = [\"std\", \"script\"] }}\n",
             api.to_str().unwrap()
         ),
     )

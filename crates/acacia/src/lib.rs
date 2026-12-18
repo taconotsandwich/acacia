@@ -9,9 +9,11 @@
 //! Acacia engine facade: the one engine crate a game's Rust scripts and runtime
 //! plugins name. Each module is one engine crate's `script` module, the script
 //! API that crate declares, except `ui` and `graph`, which are the UI crates
-//! whole; `script` is the API every script is written against. The feature lattice is generated from the engine-package catalog;
-//! every feature name is an engine package id, the same vocabulary a C# game
-//! names in `acacia.toml`.
+//! whole; `script`, behind the feature of that name, is the API every script
+//! is written against. A crate that leaves the feature off links no script API
+//! and loads as a library. The feature lattice is generated from the
+//! engine-package catalog; every package feature name is an engine package id,
+//! the same vocabulary a C# game names in `acacia.toml`.
 
 extern crate alloc;
 
@@ -26,6 +28,7 @@ pub use acacia_ecs::script as ecs;
 pub use acacia_loader::script as loader;
 pub use acacia_node::script as node;
 pub mod profiler;
+#[cfg(feature = "script")]
 pub use acacia_script_rs::script;
 
 /// What the engine's macros expand through in a game, which names no engine
@@ -34,6 +37,7 @@ pub use acacia_script_rs::script;
 pub mod __private {
     #[cfg(feature = "acacia-networking")]
     pub use acacia_net as net;
+    #[cfg(feature = "script")]
     pub use acacia_script_rs::__private as script;
 }
 

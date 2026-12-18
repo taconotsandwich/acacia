@@ -162,7 +162,7 @@ startup_world = "assets/worlds/startup.acacia"
     for name in ["acacia", "acacia-ecs", "acacia-test"] {
         let path = serde_json::to_string(&root.join("crates").join(name)).unwrap();
         let options = match name {
-            "acacia" => ", default-features = false, features = [\"std\"]",
+            "acacia" => ", default-features = false, features = [\"std\", \"script\"]",
             "acacia-test" => ", optional = true, features = [\"native\"]",
             _ => ", optional = true",
         };

@@ -81,7 +81,8 @@ fn every_facade_module_exposes_an_existing_engine_api() {
         "declared facade acacia-* features diverged from reviewed set"
     );
 
-    let execution = execute_probe(false, REVIEWED_FACADE_FEATURES, "surface.rs", CargoAction::Build);
+    let features = [REVIEWED_FACADE_FEATURES, &["script"]].concat();
+    let execution = execute_probe(false, &features, "surface.rs", CargoAction::Build);
     let crates = crates_root();
     assert_imports_only_acacia(&execution.source);
     execution.metadata.assert_reviewed_surface_features();

@@ -12,10 +12,8 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use super::NativePluginError;
+use super::{FACADE, NativePluginError};
 
-/// The engine crate every plugin names.
-const FACADE: &str = "acacia";
 /// What an importer plugin also names: the importer ABI, the protocol and the
 /// asset types its requests carry.
 const IMPORTER_API: [&str; 3] = ["acacia-asset", "acacia-dylib", "acacia-import-protocol"];

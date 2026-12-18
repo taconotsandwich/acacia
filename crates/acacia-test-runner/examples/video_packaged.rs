@@ -341,7 +341,7 @@ startup_world = "assets/worlds/video.acacia"
     for name in ["acacia", "acacia-video", "acacia-audio", "acacia-test"] {
         let path = serde_json::to_string(&root.join("crates").join(name)).unwrap();
         let options = match name {
-            "acacia" => ", default-features = false, features = [\"std\", \"acacia-video\"]",
+            "acacia" => ", default-features = false, features = [\"std\", \"script\", \"acacia-video\"]",
             "acacia-test" => ", optional = true, features = [\"native\"]",
             _ => ", optional = true",
         };

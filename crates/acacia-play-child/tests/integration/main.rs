@@ -82,7 +82,7 @@ fn project(root: &Path, first: u32, second: u32) -> PathBuf {
         let crate_root = root.join(name);
         std::fs::create_dir_all(crate_root.join("src")).unwrap();
         std::fs::write(crate_root.join("Cargo.toml"), format!(
-            "[package]\nname = {name:?}\nversion = \"0.0.0\"\nedition = \"2021\"\n[dependencies]\nacacia = {{ path = {:?}, default-features = false, features = [\"std\"] }}\n",
+            "[package]\nname = {name:?}\nversion = \"0.0.0\"\nedition = \"2021\"\n[dependencies]\nacacia = {{ path = {:?}, default-features = false, features = [\"std\", \"script\"] }}\n",
             engine.join("acacia").to_str().unwrap()
         )).unwrap();
         std::fs::write(crate_root.join("src/lib.rs"), script_source(threshold)).unwrap();

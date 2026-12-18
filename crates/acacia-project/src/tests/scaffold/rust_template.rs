@@ -124,11 +124,10 @@ fn template_nostd_minimal_scaffolds_a_no_std_plugin_crate() {
         crate_manifest["dependencies"]["acacia"]["default-features"].as_bool(),
         Some(false)
     );
-    assert!(
-        crate_manifest["dependencies"]["acacia"]
-            .get("features")
-            .is_none(),
-        "the no-std plugin turns on `acacia/std` only through its own `std` feature"
+    assert_eq!(
+        manifest_string_array(&crate_manifest["dependencies"]["acacia"]["features"]),
+        ["script"],
+        "the no-std plugin names the script API and turns on `acacia/std` only through its own `std` feature"
     );
 
     let source = std::fs::read_to_string(project_path.join("assets/scripts/rust/src/lib.rs")).unwrap();
@@ -221,7 +220,7 @@ fn dimensionless_packages_leave_the_plugin_dependency_untouched() {
     let dependency = scaffold_script_dependency(&project_path);
     assert_eq!(
         scaffold_script_features(&project_path),
-        ["std"],
+        ["std", "script"],
         "a project with no dimension enabled must leave the sample's features \
          on the plugin dependency: {dependency:?}"
     );
@@ -241,7 +240,7 @@ fn rendering3d_gives_the_plugin_crate_the_3d_dimension() {
 
     assert_eq!(
         scaffold_script_features(&project_path),
-        ["std", "dimension-3d"]
+        ["std", "script", "dimension-3d"]
     );
 }
 
@@ -262,7 +261,7 @@ fn both_renderers_give_the_plugin_crate_both_dimensions() {
 
     assert_eq!(
         scaffold_script_features(&project_path),
-        ["std", "dimension-2d", "dimension-3d"],
+        ["std", "script", "dimension-2d", "dimension-3d"],
         "the written dimensions must not depend on which package contributed them"
     );
 }
@@ -280,7 +279,7 @@ fn a_non_renderer_package_still_implies_its_dimension() {
 
     assert_eq!(
         scaffold_script_features(&project_path),
-        ["std", "dimension-3d"],
+        ["std", "script", "dimension-3d"],
         "the dimensions come from the package catalog, not from a renderer \
          special case"
     );
@@ -314,7 +313,7 @@ fn reapplying_the_dimensions_replaces_the_array_instead_of_growing_it() {
 
     assert_eq!(
         scaffold_script_features(&project_path),
-        ["std", "dimension-2d", "dimension-3d"]
+        ["std", "script", "dimension-2d", "dimension-3d"]
     );
 }
 

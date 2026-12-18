@@ -235,7 +235,7 @@ fn dev_embedded_rust_script_project_does_not_stage_rust_scripts_manifest() {
         format!(
             "[package]\nname='gameplay'\nversion='0.1.0'\nedition='2024'\n\
              [lib]\ncrate-type=['cdylib', 'rlib']\n\
-             [dependencies]\nacacia = {{ path = '{}', default-features = false, features = ['std'] }}\n",
+             [dependencies]\nacacia = {{ path = '{}', default-features = false, features = ['std', 'script'] }}\n",
             facade.display()
         ),
     )

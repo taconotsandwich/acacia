@@ -59,7 +59,7 @@ edition = "2021"
 [lib]
 crate-type = ["rlib"]
 [dependencies]
-acacia = {{ path = {api_path}, default-features = false, features = ["std"] }}
+acacia = {{ path = {api_path}, default-features = false, features = ["std", "script"] }}
 "#
         ),
     )

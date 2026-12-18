@@ -5,14 +5,20 @@ use crate::native_plugins::{NativePluginError, declared_native_plugins, resolve_
 #[path = "cargo_graph/cancellation.rs"]
 mod cancellation;
 
-/// A workspace of the plugin crate `gameplay`, declared with `dependencies`,
-/// and a stub of the script API named `acacia`, which the workspace
-/// dependency `script-api` names.
+/// The workspace dependency on the facade stub with its script API on.
+const SCRIPT_API_DEPENDENCY: &str =
+    "script-api = { package = \"acacia\", path = \"scripts\", features = [\"script\"] }";
+
+/// A workspace of the plugin crate `gameplay`, declared with `dependencies`;
+/// a stub of the facade, `acacia`, whose `script` feature pulls a stub of
+/// `acacia-script-rs`; and the workspace dependency `script-api`, which names
+/// the facade with that feature.
 fn workspace(dependencies: &str) -> tempfile::TempDir {
     workspace_on("acacia", dependencies)
 }
 
-/// [`workspace`] with the script API stub named `script_api`.
+/// [`workspace`] with the stub `script-api` names called `script_api`: the
+/// facade stub, or with `acacia-script-rs` the script crate itself.
 fn workspace_on(script_api: &str, dependencies: &str) -> tempfile::TempDir {
     let directory = tempfile::Builder::new()
         .prefix(if cfg!(unix) {
@@ -26,17 +32,36 @@ fn workspace_on(script_api: &str, dependencies: &str) -> tempfile::TempDir {
         std::fs::create_dir_all(directory.path().join(package).join("src")).unwrap();
         std::fs::write(directory.path().join(package).join("src/lib.rs"), "").unwrap();
     }
+    let (dependency, script_feature) = if script_api == "acacia" {
+        std::fs::create_dir_all(directory.path().join("script-rs/src")).unwrap();
+        std::fs::write(directory.path().join("script-rs/src/lib.rs"), "").unwrap();
+        std::fs::write(
+            directory.path().join("script-rs/Cargo.toml"),
+            "[package]\nname = \"acacia-script-rs\"\nversion = \"0.0.0\"\nedition = \"2021\"\n",
+        )
+        .unwrap();
+        (
+            SCRIPT_API_DEPENDENCY.to_owned(),
+            "[dependencies]\nacacia-script-rs = { path = \"../script-rs\", optional = true }\n\
+             [features]\nscript = [\"dep:acacia-script-rs\"]\n",
+        )
+    } else {
+        (
+            format!("script-api = {{ package = \"{script_api}\", path = \"scripts\" }}"),
+            "",
+        )
+    };
     std::fs::write(
         directory.path().join("Cargo.toml"),
         format!(
-            "[workspace]\nmembers = [\"plugin\", \"scripts\"]\nresolver = \"2\"\n\n[workspace.dependencies]\n\
-             script-api = {{ package = \"{script_api}\", path = \"scripts\" }}\n"
+            "[workspace]\nmembers = [\"plugin\", \"scripts\"]\nresolver = \"2\"\n\n\
+             [workspace.dependencies]\n{dependency}\n"
         ),
     )
     .unwrap();
     std::fs::write(
         directory.path().join("scripts/Cargo.toml"),
-        format!("[package]\nname = \"{script_api}\"\nversion = \"0.0.0\"\nedition = \"2021\"\n"),
+        format!("[package]\nname = \"{script_api}\"\nversion = \"0.0.0\"\nedition = \"2021\"\n{script_feature}"),
     )
     .unwrap();
     std::fs::write(
@@ -242,6 +267,37 @@ fn workspace_inherited_alias_resolves_to_the_script_package() {
 }
 
 #[test]
+fn the_facade_links_the_script_api_only_with_its_script_feature() {
+    let without = workspace("[dependencies]\nacacia = { path = \"../scripts\" }\n");
+    assert!(!classify(&without, "x86_64-unknown-linux-gnu", false).unwrap());
+    let with = workspace("[dependencies]\nacacia = { path = \"../scripts\", features = [\"script\"] }\n");
+    assert!(classify(&with, "x86_64-unknown-linux-gnu", false).unwrap());
+}
+
+/// Cargo turns the facade's `script` on for the whole graph when any crate in
+/// it does; the plugin links the script API only when it is the one.
+#[test]
+fn only_the_plugin_turning_on_the_facade_script_feature_links_the_script_api() {
+    let through_helper =
+        workspace("[dependencies]\nacacia = { path = \"../scripts\" }\nhelper = { path = \"../helper\" }\n");
+    std::fs::create_dir_all(through_helper.path().join("helper/src")).unwrap();
+    std::fs::write(through_helper.path().join("helper/src/lib.rs"), "").unwrap();
+    std::fs::write(
+        through_helper.path().join("helper/Cargo.toml"),
+        "[package]\nname = \"helper\"\nversion = \"0.0.0\"\nedition = \"2021\"\n\
+         [dependencies]\nacacia = { path = \"../scripts\", features = [\"script\"] }\n",
+    )
+    .unwrap();
+    assert!(!classify(&through_helper, "x86_64-unknown-linux-gnu", false).unwrap());
+
+    let through_own_feature = workspace(
+        "[dependencies]\ngame-api = { package = \"acacia\", path = \"../scripts\", optional = true }\n\
+         [features]\ndefault = [\"scripts\"]\nscripts = [\"dep:game-api\", \"game-api?/script\"]\n",
+    );
+    assert!(classify(&through_own_feature, "x86_64-unknown-linux-gnu", false).unwrap());
+}
+
+#[test]
 fn canonical_plugin_paths_keep_implicitly_reached_workspace_members() {
     let directory = workspace("[dependencies]\nscript-api.workspace = true\n");
     std::fs::create_dir_all(directory.path().join("host/src")).unwrap();
@@ -252,7 +308,7 @@ fn canonical_plugin_paths_keep_implicitly_reached_workspace_members() {
     ).unwrap();
     std::fs::write(
         directory.path().join("Cargo.toml"),
-        "[workspace]\nmembers = [\"host\", \"scripts\"]\nresolver = \"2\"\n[workspace.dependencies]\nscript-api = { package = \"acacia\", path = \"scripts\" }\n",
+        format!("[workspace]\nmembers = [\"host\", \"scripts\"]\nresolver = \"2\"\n[workspace.dependencies]\n{SCRIPT_API_DEPENDENCY}\n"),
     ).unwrap();
     assert!(classify(&directory, "x86_64-unknown-linux-gnu", false).unwrap());
 }
@@ -338,7 +394,7 @@ fn unrelated_workspace_member_does_not_enable_optional_scripts() {
     ).unwrap();
     std::fs::write(
         directory.path().join("Cargo.toml"),
-        "[workspace]\nmembers = [\"plugin\", \"scripts\", \"consumer\"]\nresolver = \"2\"\n\n[workspace.dependencies]\nscript-api = { package = \"acacia\", path = \"scripts\" }\n",
+        format!("[workspace]\nmembers = [\"plugin\", \"scripts\", \"consumer\"]\nresolver = \"2\"\n\n[workspace.dependencies]\n{SCRIPT_API_DEPENDENCY}\n"),
     ).unwrap();
     assert!(!classify(&directory, "x86_64-unknown-linux-gnu", false).unwrap());
     assert!(classify(&directory, "x86_64-unknown-linux-gnu", true).unwrap());

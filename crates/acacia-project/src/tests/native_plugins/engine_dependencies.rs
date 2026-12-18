@@ -105,7 +105,7 @@ fn the_script_crate_is_refused_in_favour_of_acacia_script() {
     );
     let (_, _, dependency, use_instead) = refusal(&project, &manifest);
     assert_eq!(dependency, "acacia-script-rs");
-    assert_eq!(use_instead, "`acacia::script`");
+    assert_eq!(use_instead, "`acacia::script` with feature `script`");
 }
 
 #[test]
@@ -196,7 +196,8 @@ fn a_crate_reached_through_a_game_crate_is_refused_at_that_crate() {
         &[
             (
                 "game",
-                "[dependencies]\nacacia = { path = \"x\" }\nshared = { workspace = true }\nlocal = { path = \"../crates/local\" }\n",
+                "[dependencies]\nacacia = { path = \"x\" }\nshared = { workspace = true }\n\
+                 local = { path = \"../crates/local\" }\n",
             ),
             ("crates/local", "[dependencies]\nacacia = { path = \"x\" }\n"),
             (
@@ -417,7 +418,7 @@ fn every_facade_module_is_read_from_the_facade_source() {
     assert!(
         modules
             .iter()
-            .any(|module| module.name == "script" && module.features.is_empty())
+            .any(|module| module.name == "script" && module.features == ["script"])
     );
     assert!(
         modules

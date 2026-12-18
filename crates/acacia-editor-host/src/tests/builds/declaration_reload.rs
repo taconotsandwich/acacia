@@ -44,7 +44,7 @@ fn project() -> tempfile::TempDir {
         plugin.join("Cargo.toml"),
         format!(
             "[package]\nname = \"shell-reload-fixture\"\nversion = \"0.0.0\"\nedition = \"2021\"\n\
-             [dependencies]\nacacia = {{ path = {:?}, default-features = false, features = [\"std\"] }}\n",
+             [dependencies]\nacacia = {{ path = {:?}, default-features = false, features = [\"std\", \"script\"] }}\n",
             script_api.to_str().unwrap(),
         ),
     )

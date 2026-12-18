@@ -22,9 +22,11 @@ acacia-ecs = { path = "../acacia-ecs", default-features = false }
 # a codec on this edge unions it back in for every facade game and defeats that.
 acacia-loader = { path = "../acacia-loader", default-features = false }
 acacia-node = { path = "../acacia-node", default-features = false }
-# The script API every game plugin is written against: `acacia::script`, and
-# the support module the script macros expand through (`acacia::__private`).
-acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["plugin"] }
+# The script API, behind the hand-managed `script` feature: `acacia::script`,
+# and the support module the script macros expand through
+# (`acacia::__private::script`). Only a crate that turns it on links the
+# script API, which Play and player builds link into the engine.
+acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["plugin"], optional = true }
 glam = { version = "=0.34.2", default-features = false, features = ["all-types", "serde", "nostd-libm"] }
 uuid = { version = "=1.29.0", default-features = false, features = ["v5", "serde"] }
 
@@ -90,10 +92,12 @@ profiler = [
 ]
 profiler-tracy = ["profiler", "acacia-app/profiler-tracy", "acacia-render?/profiler-tracy"]
 profiler-tracy-gpu = ["profiler-tracy", "acacia-app/profiler-tracy-gpu", "acacia-render?/profiler-tracy-gpu"]
-# `default`, `std`, `dimension-2d`, `dimension-3d` and the `audio-*` features
-# are hand-managed, under acacia-runtime's names: `default` is the windowed-3D
-# game skeleton; `std` restores the core tier's standard-library features and
-# nothing else, so a game's plugin resolves its dimensions as the host does; a
+# `default`, `std`, `script`, `dimension-2d`, `dimension-3d` and the `audio-*`
+# features are hand-managed, under acacia-runtime's names where it has them:
+# `default` is the windowed-3D game skeleton; `std` restores the core tier's
+# standard-library features and nothing else, so a game's plugin resolves its
+# dimensions as the host does; `script` turns on the script API, so a crate
+# that only exports C functions links none and loads as a library; a
 # dimension feature turns on that dimension's script API in every crate the
 # facade links (the 2D and 3D packages' catalog entries name it); an audio
 # feature turns on a codec or analysis in `acacia-audio` when the package is
@@ -107,7 +111,7 @@ std = [
     "acacia-ecs/std",
     "acacia-loader/std",
     "acacia-node/std",
-    "acacia-script-rs/std",
+    "acacia-script-rs?/std",
     "glam/std",
     "uuid/std",
     "uuid/v4",
@@ -117,7 +121,7 @@ dimension-2d = [
     "acacia-app/dimension-2d",
     "acacia-ecs/dimension-2d",
     "acacia-node/dimension-2d",
-    "acacia-script-rs/dimension-2d",
+    "acacia-script-rs?/dimension-2d",
     "acacia-audio?/dimension-2d",
     "acacia-gizmos?/dimension-2d",
     "acacia-net?/dimension-2d",
@@ -128,13 +132,14 @@ dimension-3d = [
     "acacia-app/dimension-3d",
     "acacia-ecs/dimension-3d",
     "acacia-node/dimension-3d",
-    "acacia-script-rs/dimension-3d",
+    "acacia-script-rs?/dimension-3d",
     "acacia-audio?/dimension-3d",
     "acacia-gizmos?/dimension-3d",
     "acacia-net?/dimension-3d",
     "acacia-tween?/dimension-3d",
     "acacia-ui?/dimension-3d",
 ]
+script = ["dep:acacia-script-rs"]
 audio-analysis = ["acacia-audio?/analysis"]
 audio-flac = ["acacia-audio?/flac"]
 audio-mp3 = ["acacia-audio?/mp3"]
@@ -308,7 +313,7 @@ acacia-tweening = [
 acacia-networking = [
     "acacia-core",
     "dep:acacia-net",
-    "acacia-script-rs/replication",
+    "acacia-script-rs?/replication",
 ]
 acacia-persistence = [
     "acacia-core",

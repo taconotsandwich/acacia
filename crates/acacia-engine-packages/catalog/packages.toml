@@ -699,7 +699,7 @@ server_runtime_features = ["acacia-networking"]
 editor_features = ["editor-package-acacia-networking"]
 runtime_feature_entries = ["dep:acacia-net", "acacia-net/script-replication", "acacia-net/interest"]
 facade_features = ["acacia-networking"]
-facade_feature_entries = ["dep:acacia-net", "acacia-script-rs/replication"]
+facade_feature_entries = ["dep:acacia-net", "acacia-script-rs?/replication"]
 
 [[packages]]
 id = "acacia-http"

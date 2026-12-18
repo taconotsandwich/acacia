@@ -13,7 +13,7 @@ default = ["gameplay"]
 gameplay = []
 
 [dependencies]
-acacia = { path = "../../../../../../../acacia", default-features = false, features = ["std", "dimension-2d", "acacia-networking", "acacia-http-server"] }
+acacia = { path = "../../../../../../../acacia", default-features = false, features = ["std", "script", "dimension-2d", "acacia-networking", "acacia-http-server"] }
 base64 = "=0.23.1"
 serde_json = "=1.0.157"
 serde = { version = "=1.0.230", features = ["derive"] }

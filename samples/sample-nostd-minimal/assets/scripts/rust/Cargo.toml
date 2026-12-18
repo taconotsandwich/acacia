@@ -13,4 +13,4 @@ std = ["acacia/std"]
 crate-type = ["rlib"]
 
 [dependencies]
-acacia = { path = "../../../../../crates/acacia", default-features = false }
+acacia = { path = "../../../../../crates/acacia", default-features = false, features = ["script"] }

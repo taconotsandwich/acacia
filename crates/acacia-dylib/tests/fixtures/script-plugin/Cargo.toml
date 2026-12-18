@@ -18,4 +18,4 @@ default-members = [".", "emit"]
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-acacia = { path = "../../../../acacia", default-features = false, features = ["std", "acacia-input"] }
+acacia = { path = "../../../../acacia", default-features = false, features = ["std", "script", "acacia-input"] }

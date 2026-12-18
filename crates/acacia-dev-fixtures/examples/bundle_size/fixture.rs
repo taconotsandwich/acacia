@@ -98,7 +98,8 @@ fn install_rust_script_plugin(engine_root: &Path, project_dir: &Path) -> Result<
          crate-type = [\"rlib\"]\n\
          \n\
          [dependencies]\n\
-         acacia = {{ path = {facade_path}, default-features = false, features = [\"std\", \"acacia-rendering2d\"] }}\n",
+         acacia = {{ path = {facade_path}, default-features = false, \
+         features = [\"std\", \"script\", \"acacia-rendering2d\"] }}\n",
     );
     fs::write(plugin_dir.join("Cargo.toml"), cargo_toml)
         .map_err(|error| format!("write Rust script fixture manifest: {error}"))?;

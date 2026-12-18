@@ -334,7 +334,36 @@ fn a_crate_names_the_script_api_only_through_its_own_dependencies() {
         .unwrap();
     };
     write("direct", "[dependencies]\nacacia-script-rs = { path = \"../x\" }\n");
-    write("facade", "[dependencies]\nacacia = { path = \"../x\" }\n");
+    write(
+        "facade",
+        "[dependencies]\nacacia = { path = \"../x\", features = [\"script\"] }\n",
+    );
+    write(
+        "facade_feature",
+        "[dependencies]\ngame-api = { package = \"acacia\", path = \"../x\", optional = true }\n\
+         [features]\nscripts = [\"game-api?/script\"]\n",
+    );
+    write(
+        "facade_without_script",
+        "[dependencies]\nacacia = { path = \"../x\", features = [\"std\"] }\n",
+    );
+    std::fs::write(
+        project.path().join("Cargo.toml"),
+        "[workspace]\nmembers = []\n[workspace.dependencies]\n\
+         acacia = { path = \"x\", features = [\"script\"] }\n\
+         plain-acacia = { package = \"acacia\", path = \"x\" }\n",
+    )
+    .unwrap();
+    write("facade_inherited", "[dependencies]\nacacia = { workspace = true }\n");
+    write(
+        "facade_inherited_plain",
+        "[dependencies]\nplain-acacia = { workspace = true }\n",
+    );
+    write(
+        "facade_inherited_plain_script",
+        "[dependencies]\nplain-acacia = { workspace = true, features = [\"script\"] }\n",
+    );
+    write("inherited_undeclared", "[dependencies]\nother = { workspace = true }\n");
     write(
         "renamed",
         "[dependencies]\nscripts = { package = \"acacia-script-rs\", path = \"../x\" }\n",
@@ -348,7 +377,15 @@ fn a_crate_names_the_script_api_only_through_its_own_dependencies() {
         "[dependencies]\nacacia-dylib = { path = \"../x\" }\n[dev-dependencies]\nacacia-script-rs = { path = \"../x\" }\n",
     );
 
-    for scripted in ["direct", "facade", "renamed", "per_target"] {
+    for scripted in [
+        "direct",
+        "facade",
+        "facade_feature",
+        "facade_inherited",
+        "facade_inherited_plain_script",
+        "renamed",
+        "per_target",
+    ] {
         assert_eq!(
             crate_names_script_api(project.path(), scripted),
             Some(true),
@@ -356,5 +393,14 @@ fn a_crate_names_the_script_api_only_through_its_own_dependencies() {
         );
     }
     assert_eq!(crate_names_script_api(project.path(), "native_only"), Some(false));
+    assert_eq!(
+        crate_names_script_api(project.path(), "facade_without_script"),
+        Some(false)
+    );
+    assert_eq!(
+        crate_names_script_api(project.path(), "facade_inherited_plain"),
+        Some(false)
+    );
+    assert_eq!(crate_names_script_api(project.path(), "inherited_undeclared"), None);
     assert_eq!(crate_names_script_api(project.path(), "missing"), None);
 }

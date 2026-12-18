@@ -28,7 +28,7 @@ fn fixture() -> tempfile::TempDir {
             concat!(
                 "[package]\nname = \"declaration-fixture\"\nversion = \"0.1.0\"\nedition = \"2021\"\n",
                 "[dependencies]\n",
-                "acacia = {{ path = {:?}, default-features = false, features = [\"std\"] }}\n",
+                "acacia = {{ path = {:?}, default-features = false, features = [\"std\", \"script\"] }}\n",
             ),
             facade.canonicalize().unwrap().to_str().unwrap(),
         ),

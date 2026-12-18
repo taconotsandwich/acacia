@@ -9,15 +9,20 @@ Package: none. Zone: runtime.
 ## Responsibilities
 
 - Re-exports, as its modules, the `script` modules of the core tier every
-  game links and of the optional tier its features select, and
-  `acacia-script-rs`'s `script` as `script`; a game names one dependency
-  instead of one per crate, and reaches only the script API.
+  game links and of the optional tier its features select, and, with the
+  `script` feature, `acacia-script-rs`'s `script` as `script`; a game
+  names one dependency instead of one per crate, and reaches only the
+  script API.
+- Links the script API only for a crate that turns on `script`: a plugin
+  that names `acacia` without it, such as one that only exports C
+  functions through `plugin`, loads as a library in Play and player
+  builds.
 - Uses the engine package ids as feature names, the same ids a C# game
   lists in `acacia.toml`.
 - Builds as `no_std` with `alloc` when `std` is off.
 - Carries the hidden `__private` module the engine's macros expand through
-  in a game: `script` (the script API's support module) and, with
-  `acacia-networking`, `net`.
+  in a game: `script` (the script API's support module, with `script`)
+  and, with `acacia-networking`, `net`.
 - Holds no engine logic and no `unsafe` code (`forbid(unsafe_code)`);
   `Profiler` is its only code.
 - Must not turn on a tooling feature on any dependency edge it reaches
@@ -34,7 +39,7 @@ Package: none. Zone: runtime.
 ## Key types
 
 - `script`: the script API (`#[script]`, `ScriptCtx`, the callbacks,
-  `AssetHandle`, ...).
+  `AssetHandle`, ...), on with the feature of the same name.
 - Core tier modules: `app`, `core`, `curves`, `ecs`, `loader`, `node`
   and `plugin` (`acacia-dylib`'s `export_plugin!` and `PluginHost`). The
   curve types (`Curve`, `CurveKey`, `Ease`, `ValueCurve`, ...) are in
@@ -72,9 +77,9 @@ Package: none. Zone: runtime.
    `just packages sync --write` from each package's `facade_features` and
    `facade_feature_entries` in
    `crates/acacia-engine-packages/catalog/packages.toml`. `default`, `std`,
-   `dimension-2d`, `dimension-3d` and the `audio-*` features are
-   hand-managed under `acacia-runtime`'s names; the 2D and 3D packages'
-   entries name the dimension features.
+   `script`, `dimension-2d`, `dimension-3d` and the `audio-*` features are
+   hand-managed, under `acacia-runtime`'s names where it has them; the 2D
+   and 3D packages' entries name the dimension features.
 2. The core tier names no codec on `acacia-loader`: `acacia-runtime`'s
    `content-lz4` and `content-zstd` pick the one decoder a build packs
    with, and a codec named here would add it to every facade game.
@@ -90,14 +95,20 @@ Package: none. Zone: runtime.
 6. A module is a crate's `script` module and nothing else, `ui` and
    `graph` aside: what a game needs from a crate goes into that crate's
    `script` module, so the twin check sees it.
+7. `acacia-script-rs` is optional and only `script` turns it on; every
+   other feature names it weakly (`acacia-script-rs?/...`). The native
+   plugin build links a plugin statically when the plugin itself turns
+   `script` on, so a plugin without `script` loads as it would naming
+   `acacia-dylib` alone.
 
 ## Dependencies
 
 - Core tier: `acacia-app`, `acacia-core`, `acacia-curve`,
   `acacia-dylib`, `acacia-ecs`, `acacia-loader`, `acacia-node` (all with
-  default features off), `acacia-script-rs` (`plugin`), `glam`, `uuid`.
+  default features off), `glam`, `uuid`.
 - Optional tier: one crate per `dep:` a package's facade entries turn on;
-  `acacia-profiler` under `profiler`.
+  `acacia-profiler` under `profiler`; `acacia-script-rs` (`plugin`) under
+  `script`.
 - `edge-feature-purity` checks `acacia` as one of the two
   `GAME_LINKABLE_ROOTS`, with `acacia-runtime`.
 - Dependents: none.
@@ -109,8 +120,13 @@ Package: none. Zone: runtime.
 - `std`: the core tier's standard-library features and nothing else: a
   dimension on in a game's plugin and off in the host would give the two
   images different transform types.
+- `script`: `acacia-script-rs` and the `script` module, the script API a
+  crate needs to declare scripts. A plugin that turns it on links the
+  script API: Play and player builds link it statically, and a player
+  build needs the Rust Scripting package.
 - `dimension-2d`, `dimension-3d`: that dimension's script API in the
-  core tier, `acacia-script-rs` and every linked optional crate.
+  core tier, in `acacia-script-rs` when `script` is on, and in every
+  linked optional crate.
 - `audio-wav`, `audio-vorbis`, `audio-flac`, `audio-mp3`, `audio-opus`,
   `audio-qoa`, `audio-analysis`: the `acacia-audio` codec and analysis
   features, when `acacia-audio` is on.
@@ -131,7 +147,9 @@ Package: none. Zone: runtime.
   `rust_facade` (ignored, driving `tests/fixtures/rust_facade`) builds and
   runs isolated standalone crates against `acacia` to verify
   core/default/dimension/surface closures, each probe naming one script
-  item per module.
+  item per module. The core probe names no script API, and its closure
+  must hold none of the optional crates, `acacia-script-rs` among them;
+  the surface probe turns on `script` beside every package feature.
 - Steps: `breadth.acacia` runs with `acacia-audio`, `acacia-physics2d`,
   `acacia-physics3d` and `acacia-tweening`; `fast.rust-facade` runs
   `rust_facade::` with `--no-default-features` and `--ignored`;

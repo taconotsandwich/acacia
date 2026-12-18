@@ -135,6 +135,7 @@ fn generated_plugin_declares_its_exact_runtime_surface() {
         dependencies["acacia"]["features"].as_array().unwrap(),
         &[
             toml::Value::String("std".to_string()),
+            toml::Value::String("script".to_string()),
             toml::Value::String("acacia-rendering2d".to_string())
         ]
     );

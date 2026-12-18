@@ -120,7 +120,7 @@ fn write_project(project: &Path) {
     for name in ["acacia", "acacia-audio", "acacia-test"] {
         let path = serde_json::to_string(&root.join("crates").join(name)).unwrap();
         let options = match name {
-            "acacia" => ", default-features = false, features = [\"std\", \"acacia-audio\", \"audio-wav\"]",
+            "acacia" => ", default-features = false, features = [\"std\", \"script\", \"acacia-audio\", \"audio-wav\"]",
             "acacia-test" => ", optional = true, features = [\"native\"]",
             _ => ", optional = true, features = [\"wav\"]",
         };

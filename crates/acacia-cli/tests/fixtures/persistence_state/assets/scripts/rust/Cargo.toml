@@ -8,5 +8,5 @@ publish = false
 crate-type = ["rlib"]
 
 [dependencies]
-acacia = { path = "../../../../../../../crates/acacia", default-features = false, features = ["std"] }
+acacia = { path = "../../../../../../../crates/acacia", default-features = false, features = ["std", "script"] }
 serde_json = "=1.0.157"

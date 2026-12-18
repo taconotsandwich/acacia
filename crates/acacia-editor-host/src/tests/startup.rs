@@ -117,6 +117,13 @@ fn unavailable_extensions_leave_the_project_open_for_rebuilding() {
     let script_api = plugin.join("script-api");
     std::fs::create_dir_all(plugin.join("src")).unwrap();
     std::fs::create_dir_all(script_api.join("src")).unwrap();
+    std::fs::create_dir_all(script_api.join("script-rs/src")).unwrap();
+    std::fs::write(script_api.join("script-rs/src/lib.rs"), "").unwrap();
+    std::fs::write(
+        script_api.join("script-rs/Cargo.toml"),
+        "[package]\nname = \"acacia-script-rs\"\nversion = \"0.0.0\"\nedition = \"2021\"\n",
+    )
+    .unwrap();
     std::fs::write(plugin.join("src/lib.rs"), "").unwrap();
     std::fs::write(script_api.join("src/lib.rs"), "").unwrap();
     std::fs::write(
@@ -125,11 +132,13 @@ fn unavailable_extensions_leave_the_project_open_for_rebuilding() {
     ).unwrap();
     std::fs::write(
         plugin.join("Cargo.toml"),
-        "[package]\nname = \"fixture\"\nversion = \"0.1.0\"\nedition = \"2021\"\n[dependencies]\nacacia = { path = \"script-api\" }\n",
+        "[package]\nname = \"fixture\"\nversion = \"0.1.0\"\nedition = \"2021\"\n[dependencies]\nacacia = { path = \"script-api\", features = [\"script\"] }\n",
     ).unwrap();
     std::fs::write(
         script_api.join("Cargo.toml"),
-        "[package]\nname = \"acacia\"\nversion = \"0.1.0\"\nedition = \"2021\"\n",
+        "[package]\nname = \"acacia\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\
+         [dependencies]\nacacia-script-rs = { path = \"script-rs\", optional = true }\n\
+         [features]\nscript = [\"dep:acacia-script-rs\"]\n",
     )
     .unwrap();
     acacia_project::cargo_workspace::write_default(project.path(), &["plugin"]).unwrap();

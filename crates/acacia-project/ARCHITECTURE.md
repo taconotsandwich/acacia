@@ -29,7 +29,7 @@ Package: none. Zone: tooling.
 |---|---|
 | `manifest` | `ProjectManifest` and its sections; `load_persistence_settings`; project name and directory validation; `src/manifest/build_config.rs` holds `[build.host]` (`HostProfileSelectError`), `[build.release]`, `[build.features]`; `src/manifest/native_build.rs` holds `[build.native.<id>]` |
 | `scaffold` | `create_project` and `create_project_with_packages`; `src/scaffold/sample_templates.rs` reads the samples catalog of `acacia_paths::engine_source_root`, which gives each sample its label, description, icon name and order (`TemplatePreset`); `dotnet_project` writes `Sdk="Acacia.Sdk"` csproj, sln and `global.json` (pinning `.NET` SDK and `Acacia.Sdk`); `rust_project` anchors plugin path dependencies and gives a plugin's `acacia` dependency the dimensions the project's packages imply |
-| `native_plugins` | `resolve_native_plugins`, `prebuilt_native_plugins`, `DeclaredNativePlugin`, `ResolvedNativePlugin`, `NativePluginError`; `cargo_graph` asks `cargo metadata` for a crate's workspace root and target directory and `cargo tree` whether it links the script API (`acacia` or `acacia-script-rs`); `engine_dependencies` refuses a runtime project's plugin crate that names an engine crate other than `acacia` and its plugin API |
+| `native_plugins` | `resolve_native_plugins`, `prebuilt_native_plugins`, `DeclaredNativePlugin`, `ResolvedNativePlugin`, `NativePluginError`; `cargo_graph` asks `cargo metadata` for a crate's workspace root and target directory and `cargo tree` whether it links the script API (a direct dependency on `acacia-script-rs`, or on `acacia` with the `script` feature the crate itself turns on, which the facade's inverted feature tree shows); `crate_names_script_api` reads the same from the crate's own manifest and the project workspace's entries it inherits, without Cargo; `engine_dependencies` refuses a runtime project's plugin crate that names an engine crate other than `acacia` and its plugin API |
 | `native_plugins::play_image` | `ProjectImageBuild`, `ProjectImageBuildOptions`, `ProjectTestImage`, `ProjectPlayImage`, `PlayImageError`, `PlayImageBuildError`; `benchmarks` (`PlayImageBenchmarkError`) with `benchmarks` |
 | `native_plugins::editor_image`, `native_plugins::editor_native` | The Rust editor plugin image (`EditorImageError`); the plugins opted in to the editor process (`EditorNativeImageError`) |
 | `engine_snapshot` (in `native_plugins`) | `retain`, `inventory`, `RetainedSource`, `EngineSnapshotError`: the engine source as a copy |
@@ -62,7 +62,11 @@ Package: none. Zone: tooling.
   adds `workspace_root`, `target_directory` (where Cargo writes output;
   workspace, `CARGO_TARGET_DIR` and `build.target-dir` apply) and
   `links_script_api`, whether Play links it statically into the Play
-  image instead of loading it as a library. `dylib_path` is the one rule
+  image instead of loading it as a library: whether it depends on
+  `acacia-script-rs`, or on `acacia` with the `script` feature it turns on
+  itself. Cargo unifies features, so another crate in its graph turning the
+  feature on does not count. A crate that names `acacia` without the
+  feature links no script API and loads as a library. `dylib_path` is the one rule
   for its dev-profile library, shared by `build_runtime_plugins`, Play
   and the freshness check.
 - `EngineSource`: the engine source (a checkout or an installed

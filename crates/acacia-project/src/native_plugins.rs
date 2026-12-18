@@ -32,10 +32,17 @@ use host_artifact::importer_command;
 /// The target this process was built for, whose built plugin libraries it loads.
 pub const TARGET_TRIPLE: &str = env!("ACACIA_PROJECT_TARGET");
 
-/// The packages a crate names to reach the script API: the facade, and the
-/// script crate it re-exports. `#[script]` expands to paths through one of
-/// the two.
-const SCRIPT_API: [&str; 2] = ["acacia", "acacia-script-rs"];
+/// The crate that holds the script API. A plugin links the script API when
+/// it depends on this crate, or on [`FACADE`] with [`FACADE_SCRIPT_FEATURE`]
+/// turned on by the plugin itself.
+const SCRIPT_API: &str = "acacia-script-rs";
+
+/// The one engine crate a plugin names.
+const FACADE: &str = "acacia";
+
+/// The facade feature that turns on the script API; without it, a crate that
+/// names the facade links no script API and loads as a library.
+const FACADE_SCRIPT_FEATURE: &str = "script";
 
 /// The sources of a plugin crate whose `build.rs` compiles C, C++, Objective-C
 /// or Swift.
@@ -87,10 +94,11 @@ pub struct ResolvedNativePlugin {
     /// Where Cargo writes this crate's build output: the workspace target
     /// directory, as `CARGO_TARGET_DIR` and `build.target-dir` set it.
     pub target_directory: PathBuf,
-    /// Whether the script API, `acacia` or `acacia-script-rs`, is in this
-    /// crate's resolved graph. That makes Play link the crate statically, and
-    /// says nothing else: the crate may declare no scripts, and it may also
-    /// export C functions.
+    /// Whether this crate's resolved dependencies name the script API:
+    /// `acacia-script-rs`, or `acacia` with the `script` feature this crate
+    /// turns on itself, not one another crate in its graph turns on. That
+    /// makes Play link the crate statically, and says nothing else: the crate
+    /// may declare no scripts, and it may also export C functions.
     pub links_script_api: bool,
 }
 
@@ -338,29 +346,67 @@ pub fn resolve_native_plugins_for_target(
         .collect()
 }
 
-/// Whether the plugin crate at `crate_path` names the script API, `acacia` or
-/// `acacia-script-rs`, in its own Cargo manifest, read without running Cargo.
-/// `#[script]` expands to paths through one of the two, so a crate that names
-/// neither declares no scripts. `None` when the manifest cannot be read or
-/// parsed.
+/// Whether the plugin crate at `crate_path` names the script API in its own
+/// Cargo manifest, read without running Cargo: `acacia-script-rs`, or `acacia`
+/// with its `script` feature, on the dependency, on the project workspace's
+/// entry it inherits, or through a feature of the crate's own. `#[script]`
+/// expands to paths through the script API, so a crate that names neither
+/// declares no scripts. `None` when the manifest cannot be read or parsed, or
+/// inherits a dependency the project workspace's manifest does not declare.
 pub fn crate_names_script_api(project_dir: &Path, crate_path: &str) -> Option<bool> {
     let text = std::fs::read_to_string(project_dir.join(crate_path).join("Cargo.toml")).ok()?;
     let manifest = toml::from_str::<toml::Value>(&text).ok()?;
-    let names = |dependencies: Option<&toml::Value>| {
-        dependencies
-            .and_then(toml::Value::as_table)
-            .is_some_and(|dependencies| {
-                dependencies.iter().any(|(name, dependency)| {
-                    let package = dependency.get("package").and_then(toml::Value::as_str);
-                    SCRIPT_API.contains(&name.as_str()) || package.is_some_and(|package| SCRIPT_API.contains(&package))
-                })
-            })
-    };
     let targets = manifest.get("target").and_then(toml::Value::as_table);
-    Some(
-        names(manifest.get("dependencies"))
-            || targets.is_some_and(|targets| targets.values().any(|target| names(target.get("dependencies")))),
-    )
+    let tables = std::iter::once(manifest.get("dependencies"))
+        .chain(
+            targets
+                .into_iter()
+                .flat_map(|targets| targets.values().map(|target| target.get("dependencies"))),
+        )
+        .flatten()
+        .filter_map(toml::Value::as_table);
+    let names_script_feature = |features: Option<&toml::Value>, prefix: &str| {
+        features.and_then(toml::Value::as_array).is_some_and(|features| {
+            features
+                .iter()
+                .filter_map(toml::Value::as_str)
+                .any(|feature| feature.strip_prefix(prefix) == Some(FACADE_SCRIPT_FEATURE))
+        })
+    };
+    let mut workspace = None;
+    let mut facade_keys = Vec::new();
+    for (name, dependency) in tables.flatten() {
+        // An inherited dependency takes its package and features from the
+        // workspace's entry, and may add features of its own.
+        let declared = if dependency.get("workspace").and_then(toml::Value::as_bool) == Some(true) {
+            let workspace = workspace.get_or_insert_with(|| crate::cargo_workspace::load(project_dir).ok());
+            workspace
+                .as_ref()?
+                .get("workspace")?
+                .get("dependencies")?
+                .get(name.as_str())?
+        } else {
+            dependency
+        };
+        let package = declared.get("package").and_then(toml::Value::as_str).unwrap_or(name);
+        let script =
+            names_script_feature(declared.get("features"), "") || names_script_feature(dependency.get("features"), "");
+        if package == SCRIPT_API || (package == FACADE && script) {
+            return Some(true);
+        }
+        if package == FACADE {
+            facade_keys.push(name.as_str());
+        }
+    }
+    let features = manifest.get("features").and_then(toml::Value::as_table);
+    Some(facade_keys.into_iter().any(|key| {
+        features.is_some_and(|features| {
+            features.values().any(|entries| {
+                names_script_feature(Some(entries), &format!("{key}/"))
+                    || names_script_feature(Some(entries), &format!("{key}?/"))
+            })
+        })
+    }))
 }
 
 /// The selected plugins the engine builds from crates. Built libraries are
