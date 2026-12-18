@@ -234,8 +234,8 @@ enabled = ["acacia-lighting2d", "acacia-tilemap", "acacia-timeline", "acacia-phy
     assert!(defines.contains("ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING"));
     assert!(defines.contains("ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO"));
 
-    let client_defines = managed::managed_engine_package_defines(&client);
-    let server_defines = managed::managed_engine_package_defines(&server);
+    let client_defines = managed_build_defines(Some(&client.runtime_packages), client.role);
+    let server_defines = managed_build_defines(Some(&server.runtime_packages), server.role);
     assert!(!client_defines.contains("ACACIA_SERVER"));
     assert!(server_defines.contains("ACACIA_SERVER"));
     assert!(!defines.contains("ACACIA_SERVER"));

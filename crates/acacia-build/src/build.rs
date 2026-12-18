@@ -144,7 +144,7 @@ use host_config::validate_host_build_config;
 mod window_config;
 use import_lifetime::finish_import_service;
 #[cfg(test)]
-use managed::managed_engine_package_defines_for_build;
+use managed::managed_build_defines;
 use managed::step_compile_csharp;
 use native_build::step_run_native_build_steps;
 use native_plugins::step_build_native_plugins;

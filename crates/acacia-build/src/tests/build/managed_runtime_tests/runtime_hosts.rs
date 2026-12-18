@@ -59,15 +59,15 @@ fn http_package_keeps_native_server_code_out_of_client_builds() {
     assert!(!server_on_client.iter().any(|i| i == "acacia-http-server"));
     assert!(server.iter().any(|i| i == "acacia-http-server"));
 
-    let client_defines = managed_engine_package_defines_for_build(&client_packages, false);
+    let client_defines = player_defines(&client_packages, ImportRole::Client);
     assert!(client_defines.contains("ACACIA_ENGINE_PACKAGE_ACACIA_HTTP"));
     assert!(!client_defines.contains("ACACIA_ENGINE_PACKAGE_ACACIA_HTTP_SERVER"));
 
-    let split_client_defines = managed_engine_package_defines_for_build(&server_packages, false);
+    let split_client_defines = player_defines(&server_packages, ImportRole::Client);
     assert!(split_client_defines.contains("ACACIA_ENGINE_PACKAGE_ACACIA_HTTP"));
     assert!(!split_client_defines.contains("ACACIA_ENGINE_PACKAGE_ACACIA_HTTP_SERVER"));
 
-    let split_server_defines = managed_engine_package_defines_for_build(&server_packages, true);
+    let split_server_defines = player_defines(&server_packages, ImportRole::Server);
     assert!(split_server_defines.contains("ACACIA_ENGINE_PACKAGE_ACACIA_HTTP"));
     assert!(split_server_defines.contains("ACACIA_ENGINE_PACKAGE_ACACIA_HTTP_SERVER"));
 }
@@ -136,18 +136,25 @@ fn desktop_runtime_features_keep_client_packages() {
     assert!(features.iter().any(|i| i == "acacia-audio"));
 }
 
+/// The C# defines a player build of `packages` compiles with for `role`.
+fn player_defines(packages: &acacia_engine_packages::ResolvedEnginePackages, role: ImportRole) -> String {
+    managed_build_defines(Some(&runtime_engine_package_ids_for_build(packages, role)), role)
+}
+
 fn assert_managed_defines_match_native_runtime_packages(
     packages: &acacia_engine_packages::ResolvedEnginePackages,
-    headless: bool,
+    role: ImportRole,
 ) {
+    let headless = role == ImportRole::Server;
     let runtime_features =
         runtime_cargo_features_for_build(packages, headless, TargetPlatform::Linux);
-    let managed_defines = managed_engine_package_defines_for_build(packages, headless);
+    let managed_defines = player_defines(packages, role);
     let managed_defines = managed_defines
         .split(';')
         .collect::<std::collections::HashSet<_>>();
 
     assert!(managed_defines.contains("ACACIA_ENGINE_PACKAGE_FILTERED"));
+    assert_eq!(managed_defines.contains("ACACIA_SERVER"), headless);
     for package in packages.enabled() {
         let client_features = acacia_engine_packages::runtime_cargo_features_for_package(package);
         let server_features = acacia_engine_packages::server_runtime_cargo_features_for_package(package);
@@ -185,8 +192,8 @@ fn headless_managed_defines_match_native_runtime_package_filter() {
     ])
     .unwrap();
 
-    assert_managed_defines_match_native_runtime_packages(&packages, true);
-    let defines = managed_engine_package_defines_for_build(&packages, true);
+    assert_managed_defines_match_native_runtime_packages(&packages, ImportRole::Server);
+    let defines = player_defines(&packages, ImportRole::Server);
     assert!(defines.contains("ACACIA_ENGINE_PACKAGE_ACACIA_CORE"));
     assert!(defines.contains("ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D"));
     assert!(defines.contains("ACACIA_ENGINE_PACKAGE_ACACIA_NETWORKING"));
@@ -211,8 +218,8 @@ fn desktop_managed_defines_match_native_runtime_package_filter() {
     ])
     .unwrap();
 
-    assert_managed_defines_match_native_runtime_packages(&packages, false);
-    let defines = managed_engine_package_defines_for_build(&packages, false);
+    assert_managed_defines_match_native_runtime_packages(&packages, ImportRole::Client);
+    let defines = player_defines(&packages, ImportRole::Client);
     assert!(defines.contains("ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW"));
     assert!(defines.contains("ACACIA_ENGINE_PACKAGE_ACACIA_UI"));
 }

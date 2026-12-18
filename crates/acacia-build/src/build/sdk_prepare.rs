@@ -1,6 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
+use acacia_asset::ImportRole;
 use acacia_paths::install::InstallLayout;
 use acacia_project::{
     manifest::ProjectManifest,
@@ -12,7 +13,8 @@ use acacia_scripting_build::{
 
 use super::BuildError;
 use super::dotnet_command::build_failure;
-use super::managed::managed_engine_package_defines_for_build;
+use super::managed::managed_build_defines;
+use super::runtime::runtime_engine_package_ids_for_build;
 
 /// Inputs for `acacia internal prepare-sdk`, invoked on demand by `Acacia.Sdk`
 /// when a caller (such as plain `dotnet build` or an IDE) did not pre-supply
@@ -55,18 +57,21 @@ pub(super) fn prepare_sdk_with_engine_dir(
 ) -> Result<SdkPrepareOutput, BuildError> {
     let project_dir = dunce::canonicalize(&options.project_dir).unwrap_or_else(|_| options.project_dir.clone());
     let has_manifest = !options.standalone && project_dir.join("acacia.toml").is_file();
+    let role = if options.server {
+        ImportRole::Server
+    } else {
+        ImportRole::Client
+    };
 
     let (package_defines, entry_project, provider_layouts) = if has_manifest {
         let manifest = ProjectManifest::load(&project_dir)?;
         let packages = manifest.resolve_engine_packages()?;
-        let mut defines = if options.editor {
-            acacia_engine_packages::managed_engine_package_defines(&packages)
+        // The editor links every enabled package; a player links its role's.
+        let defines = if options.editor {
+            managed_build_defines(Some(packages.enabled()), role)
         } else {
-            managed_engine_package_defines_for_build(&packages, options.server)
+            managed_build_defines(Some(&runtime_engine_package_ids_for_build(&packages, role)), role)
         };
-        if options.server {
-            defines.push_str(";ACACIA_SERVER");
-        }
         let entry = resolve_entry_csproj(
             &project_dir.join("assets/scripts/csharp"),
             manifest.scripting.entry_assembly.as_deref(),
@@ -80,12 +85,7 @@ pub(super) fn prepare_sdk_with_engine_dir(
         };
         (defines, entry, layouts)
     } else {
-        let defines = if options.server {
-            "ACACIA_SERVER".to_string()
-        } else {
-            String::new()
-        };
-        (defines, None, Vec::new())
+        (managed_build_defines(None, role), None, Vec::new())
     };
 
     let (engine_assembly, editor_assembly, testing_assembly) =
