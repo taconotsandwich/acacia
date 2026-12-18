@@ -130,7 +130,7 @@ the attach pass.
   target to check its link directives. None runs on wasm32;
   `breadth.acacia-runtime` needs dotnet.
 - Named tests: `gpu.runtime-camera2d-jobs`, `net.headless-runtime`,
-  `net.native-host-assets`, `fast.runtime-pending-script-diagnostics`,
+  `net.runtime-asset-types` (the `asset_types.rs` pin as a server), `net.native-host-assets`, `fast.runtime-pending-script-diagnostics`,
   `fast.runtime-persistence-tests` (`tests/integration/persistence_interop/`),
   `fast.runtime-plugin-dylib-scripts`.
 - Builds and lints: `fast.{,editor-}runtime-plugin-embedded-host`,
