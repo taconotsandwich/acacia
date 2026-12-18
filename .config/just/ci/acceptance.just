@@ -164,6 +164,11 @@ _fixture directory:
     plan *args:
         #!/usr/bin/env bash
         exec .config/just/run-steps justfile plan "$@"
+    # The full engine profile a tier run names.
+    [private, metadata("engine-profile=resolve")]
+    engine-profile selector="" covering="[]":
+        @test "$1" = full
+        @printf '%s\n' '{"source":"given","selector":"full","label":"full","full":true,"requested":[],"enabled":["acacia-core"],"enabled_csv":"acacia-core","managed_defines":"","dotnet_output_root":""}'
     # Build the pilot library.
     [private, group("pilot")]
     [metadata("id=pilot.build", "timeout=120", "host=any")]

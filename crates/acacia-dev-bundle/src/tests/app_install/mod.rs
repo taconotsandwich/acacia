@@ -66,6 +66,11 @@ fn defaults_and_explicit_prefix_do_not_require_an_installation_id() {
 }
 
 #[test]
+fn the_normal_application_is_a_release_build_of_the_full_profile() {
+    assert_eq!(release_build_args(), ["full", "--release"]);
+}
+
+#[test]
 fn install_replace_and_uninstall_preserve_dev_slots_and_command_links() {
     let root = tempfile::tempdir().unwrap();
     let layout = layout(root.path(), TargetPlatform::Ubuntu);

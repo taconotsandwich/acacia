@@ -94,7 +94,9 @@ _test-android:
     ci _worker
     result=("$ACACIA_RESULTS"/*/result.json)
     check jq -e '.outcome == "passed" and .metrics[0].command[-1] == "_android-wait" and
-        .metrics[2].command[0:3] == ["just","check","android"] and .metrics[2].command[-1] == "--keep-going"' "${result[0]}"
+        .metrics[1].command == ["just","plan","android","--engine-profile","full","--json"] and
+        .metrics[2].command[0:5] == ["just","check","android","--engine-profile","full"] and
+        .metrics[2].command[-1] == "--keep-going"' "${result[0]}"
     check jq -e -L "$CI_RECIPES" --argjson spec "$(cat "$ACACIA_INPUT/spec.json")" --arg contract "$ACACIA_CONTRACT" \
         'include "evidence"; valid_attempt($spec;$contract;.attempt)' "${result[0]}"
     check grep -Fx -- --keep-going "$ACACIA_WORKSPACE/source/selection"

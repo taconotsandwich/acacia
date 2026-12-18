@@ -62,11 +62,11 @@ Package: none. Zone: dev.
 3. With `--package`, the stage is deep-copied to real files, given its
    native libraries, signed and wrapped in a DMG, or archived as
    `.tar.gz`.
-4. `install` builds a release bundle, copies it into a transaction
-   directory, bundles the native libraries into the copy, signs it on
-   macOS and commits payload, desktop entry, receipt and `acacia` link
-   together. `dev install` builds a bundle into a named slot and re-points
-   the command links only when that slot is active.
+4. `install` builds a release bundle of the named `full` profile, copies
+   it into a transaction directory, bundles the native libraries into the
+   copy, signs it on macOS and commits payload, desktop entry, receipt and
+   `acacia` link together. `dev install` builds a bundle into a named slot
+   and re-points the command links only when that slot is active.
 
 ## Invariants and decisions
 

@@ -46,7 +46,8 @@ def valid_attempt($spec; $contract; $attempt):
     (.metrics[:$boot] | all(.command[-1] == "_android-wait")) and
     (.metrics[$boot:] as $commands |
       if $spec.command != null then all($commands[]; .command == $spec.command + $suffix) else
-      ($spec.tiers + [$spec.skip_tiers[] | "--skip-tier", .] + [$spec.only[] | "--only", .]) as $selection |
+      ($spec.tiers + [$spec.skip_tiers[] | "--skip-tier", .] + [$spec.only[] | "--only", .] +
+        ["--engine-profile", "full"]) as $selection |
       $commands[0].command == (["just","plan"] + $selection + ["--json"]) and
       all($commands[1:][]; .command | .[:length - 1 - ($suffix | length)] == (["just","check"] + $selection + ["--log-dir"]) and
         .[length - ($suffix | length):] == $suffix) end) and
