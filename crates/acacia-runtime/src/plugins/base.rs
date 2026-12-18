@@ -26,7 +26,7 @@ pub(crate) fn add_platform_plugins_before_gpu(app: &mut App, config: &RuntimeCon
 }
 
 /// The plugins every world carries, the scripting host aside.
-#[cfg(all(feature = "test-fixtures", feature = "scripting", feature = "acacia-navigation3d"))]
+#[cfg(all(feature = "test-fixtures", feature = "scripting"))]
 pub(crate) fn add_world_plugins(app: &mut App) {
     core::add_world_plugins(app);
 }

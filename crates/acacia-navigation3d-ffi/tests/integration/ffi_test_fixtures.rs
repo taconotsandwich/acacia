@@ -1,17 +1,14 @@
-//! The bake/free helpers and the transient world the managed test suite uses
-//! as fixtures.
+//! The tile bake/free helpers the managed test suite uses as fixtures.
 
 use acacia_ffi_abi::{Out, out_value};
 use acacia_navigation_ffi::status::FFI_TRUE;
-use acacia_navigation3d::NavigationWorld3D;
 use acacia_navigation3d_ffi::{
     acacia_nav3d_tile_destroy, acacia_nav3d_tile_from_bytes, acacia_nav3d_tiled_bake_test_grid_tile,
     acacia_nav3d_tiled_create, acacia_nav3d_tiled_destroy, acacia_nav3d_tiled_free_test_bytes,
     acacia_nav3d_tiled_load_tile, acacia_nav3d_tiled_query_create, acacia_nav3d_tiled_query_destroy,
-    acacia_nav3d_tiled_query_find_path, acacia_test_world_install, acacia_test_world_uninstall,
+    acacia_nav3d_tiled_query_find_path,
 };
 use acacia_scripting_core::FfiVec3;
-use acacia_scripting_core::ffi::access::read_world;
 
 /// Bakes the test grid tile at `(x, z)` and returns its pointer and length.
 fn bake(x: i32, z: i32) -> (*mut u8, u32) {
@@ -104,26 +101,4 @@ fn bake_test_grid_tile_supports_cross_tile_path() {
 fn free_test_bytes_handles_null_and_zero_safely() {
     acacia_nav3d_tiled_free_test_bytes(std::ptr::null_mut(), 0);
     acacia_nav3d_tiled_free_test_bytes(std::ptr::null_mut(), 42);
-}
-
-#[test]
-fn test_world_uninstall_refuses_handles_other_than_the_pinned_world() {
-    let handle = acacia_test_world_install();
-    assert_ne!(handle, 0);
-    // A second install on the same thread is refused while one is pinned.
-    assert_eq!(acacia_test_world_install(), 0);
-
-    assert!(!acacia_test_world_uninstall(0));
-    assert!(!acacia_test_world_uninstall(handle + 1));
-    assert!(!acacia_test_world_uninstall(u64::MAX));
-    // The refused calls left the pinned world in place.
-    assert_eq!(
-        read_world(|world| world.get_resource::<NavigationWorld3D>().is_some()),
-        Some(true)
-    );
-
-    assert!(acacia_test_world_uninstall(handle));
-    // The handle is stale once its world is freed.
-    assert!(!acacia_test_world_uninstall(handle));
-    assert_eq!(read_world(|_| ()), None);
 }

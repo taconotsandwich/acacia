@@ -44,5 +44,5 @@ fn package_ffi_unmodeled_exports_skips_modeled_symbols_and_retains_fixtures() {
     parse_package_ffi_unmodeled_exports(&root, &modeled, &mut exports).expect("parse package_ffi unmodeled exports");
 
     assert!(!exports.contains_key("acacia_audio_play"));
-    assert!(exports.contains_key("acacia_test_world_install"));
+    assert!(exports.contains_key("acacia_nav3d_tiled_bake_test_grid_tile"));
 }

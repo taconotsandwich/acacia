@@ -252,7 +252,12 @@ fn ffi_export_retention_routes_through_bindgen_and_package_ffi() {
             "acacia_script_quarantine_get_name",
         ],
         #[cfg(feature = "test-fixtures")]
-        &["acacia_test_package_ffi_register"],
+        &[
+            "acacia_test_package_ffi_register",
+            "acacia_test_world_install",
+            "acacia_test_world_register_component",
+            "acacia_test_world_uninstall",
+        ],
         #[cfg(feature = "acacia-audio")]
         &["acacia_audio_play"],
         #[cfg(feature = "acacia-rendering2d")]

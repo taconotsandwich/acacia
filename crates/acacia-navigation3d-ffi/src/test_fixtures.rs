@@ -1,15 +1,12 @@
-//! Fixture exports for the managed test suites, built only with the
+//! Tile fixture exports for the managed test suites, built only with the
 //! `test-fixtures` feature.
 
 use std::collections::BTreeMap;
-use std::sync::{Mutex, OnceLock, PoisonError};
+use std::sync::{Mutex, PoisonError};
 
-use acacia_ecs::world::World;
 use acacia_ffi_abi::{HandleTable, Out};
 use acacia_scripting_core::error_buffer::set_last_error;
 use glam::Vec3;
-
-use acacia_navigation3d::NavigationWorld3D;
 
 struct TileBufferTable {
     table: HandleTable<Box<[u8]>>,
@@ -176,74 +173,4 @@ pub extern "C" fn acacia_nav3d_tiled_free_test_bytes(ptr: *mut u8, len: u32) {
             .unwrap_or_else(PoisonError::into_inner)
             .release(ptr, len as usize);
     })
-}
-
-static WORLD_PACKAGES: OnceLock<fn(&mut World)> = OnceLock::new();
-
-/// Set the install every transient test world runs once it exists, so its
-/// packages register as they do in a game world. The runtime library sets it
-/// when its test fixtures load; the first call wins.
-pub fn install_world_packages_with(installer: fn(&mut World)) {
-    let _ = WORLD_PACKAGES.set(installer);
-}
-
-/// Allocate a fresh `World`, populate it with a default `NavigationWorld3D`
-/// resource and the installed packages, install it on the script thread-local
-/// world pointer, and return an opaque handle. Returns zero if a world is
-/// already pinned on this thread.
-///
-/// Intended only for cross-process test fixtures (the C# host-process
-/// integration suite). Production callers route through
-/// [`acacia_scripting_core::ffi::world_ptr::enter_world`] instead.
-#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
-#[unsafe(no_mangle)]
-pub extern "C" fn acacia_test_world_install() -> u64 {
-    acacia_ffi_abi::guard(|| {
-        use acacia_scripting_core::ffi::world_ptr::install_owned_world;
-
-        let mut world = Box::new(World::new());
-        world.insert_resource(NavigationWorld3D::new());
-        if let Some(install) = WORLD_PACKAGES.get() {
-            install(&mut world);
-        }
-        install_owned_world(world).unwrap_or_else(|| {
-            set_last_error("script world pointer already set");
-            0
-        })
-    })
-}
-
-/// Register a bounded byte component in the installed integration-test world.
-/// Returns its process-local type ID, or zero on invalid layout/world access.
-#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
-#[unsafe(no_mangle)]
-pub extern "C" fn acacia_test_world_register_component(size: u32, alignment: u32) -> u32 {
-    acacia_ffi_abi::guard(|| {
-        use acacia_core::ComponentTypeId;
-        if size == 0 || size > 1024 * 1024 || alignment > 64 {
-            return 0;
-        }
-        let Ok(layout) = std::alloc::Layout::from_size_align(size as usize, alignment as usize) else {
-            return 0;
-        };
-        acacia_scripting_core::ffi::access::write_world(|world| {
-            let id = ComponentTypeId::next_dynamic();
-            world
-                .component_registry_mut()
-                .register_by_id(id, layout, None, None, "IntegrationTestData");
-            u32::try_from(id.value()).unwrap_or(0)
-        })
-        .unwrap_or(0)
-    })
-}
-
-/// Tear down a world previously installed via
-/// [`acacia_test_world_install`] on this thread. Clears the thread-local world
-/// pointer and frees the world. Returns `false`, and frees nothing, for any
-/// other value: zero, a handle that is not the world this thread pinned, or
-/// when no world is pinned.
-#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
-#[unsafe(no_mangle)]
-pub extern "C" fn acacia_test_world_uninstall(handle: u64) -> bool {
-    acacia_ffi_abi::guard(|| acacia_scripting_core::ffi::world_ptr::uninstall_owned_world(handle))
 }

@@ -18,7 +18,10 @@ pub(crate) fn add_platform_plugins_after_gpu(app: &mut App, config: &RuntimeConf
 
 /// Wire the `acacia-post` package into a 2D-only composition: the standard path
 /// reaches the same wiring through [`add_platform_plugins_after_gpu`].
-#[cfg(all(feature = "acacia-rendering2d", not(feature = "server")))]
+#[cfg(any(
+    all(feature = "acacia-rendering2d", not(feature = "server")),
+    all(feature = "test-fixtures", feature = "scripting")
+))]
 pub(crate) fn add_post_plugins(app: &mut App, config: &RuntimeConfig) {
     packages::add_post_plugins(app, config);
 }
