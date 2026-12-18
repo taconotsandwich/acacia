@@ -108,26 +108,37 @@ pub(in crate::project) fn managed_packages_for_manifest(
 }
 
 /// The managed engine build and tools the editor compiles scripts with,
-/// from `source`. A checkout first builds its source generator, whole engine
-/// and weaver, then compiles against its engine built for `package_defines`.
-/// `ACACIA_ENGINE_DIR` and an install are used as they are: an install never
-/// builds a managed tool and never writes into its engine snapshot.
+/// from `source`. `ACACIA_ENGINE_DIR` is used as it is and nothing is built.
+/// A checkout first builds its source generator, whole engine and weaver; an
+/// install builds none of them and uses the ones it ships. Both compile
+/// against the engine at `engine_source_root` built for `package_defines`,
+/// in the output root `engine_output_root` names: a checkout's `target`, or
+/// the user cache for an install's snapshot, which is never written.
 pub(in crate::project) fn prepare_editor_dotnet_tools(
     source: &ManagedToolSource,
+    engine_source_root: &Path,
+    engine_output_root: impl FnOnce() -> Result<PathBuf, EditorProjectError>,
     package_defines: &str,
     cancel: &BuildCancelHandle,
 ) -> Result<scaffold::EnginePaths, EditorProjectError> {
-    if *source != ManagedToolSource::Checkout {
+    if let ManagedToolSource::EngineDir(_) = source {
         return resolve_editor_dotnet_tools(source, None, None);
     }
-    ensure_source_generator_dll(cancel)?;
-    ensure_editor_engine_dll(cancel, None)?;
-    ensure_weaver_dll(cancel)?;
-    let whole_engine_root =
-        WHOLE_ENGINE.output_root(&acacia_paths::engine_output_root(&acacia_paths::engine_source_root())?);
-    let editor_dir = crate::project::resolve_editor_dotnet_dir();
-    let mut tools = resolve_editor_dotnet_tools(source, Some(&whole_engine_root), editor_dir.as_deref())?;
-    tools.engine_dll = ensure_editor_engine_dll(cancel, Some(package_defines))?;
+    let engine_output_root = engine_output_root()?;
+    let (whole_engine_root, editor_dir) = if *source == ManagedToolSource::Checkout {
+        ensure_source_generator_dll(cancel, engine_source_root, &engine_output_root)?;
+        ensure_editor_engine_dll(cancel, engine_source_root, &engine_output_root, None)?;
+        ensure_weaver_dll(cancel, engine_source_root, &engine_output_root)?;
+        (
+            Some(WHOLE_ENGINE.output_root(&engine_output_root)),
+            crate::project::resolve_editor_dotnet_dir(),
+        )
+    } else {
+        (None, None)
+    };
+    let mut tools = resolve_editor_dotnet_tools(source, whole_engine_root.as_deref(), editor_dir.as_deref())?;
+    tools.engine_dll =
+        ensure_editor_engine_dll(cancel, engine_source_root, &engine_output_root, Some(package_defines))?;
     Ok(tools)
 }
 
@@ -181,6 +192,8 @@ pub(in crate::project) fn map_output_lock_error(error: DotnetOutputError) -> Edi
 
 fn ensure_managed_tool_dll(
     cancel: &BuildCancelHandle,
+    engine_source_root: &Path,
+    engine_output_root: &Path,
     project_rel_path: &str,
     configuration: &str,
     on_failed: fn(String) -> EditorProjectError,
@@ -188,11 +201,10 @@ fn ensure_managed_tool_dll(
     if cancel.is_cancelled() {
         return Err(EditorProjectError::BuildCancelled);
     }
-    let workspace = acacia_paths::engine_source_root();
-    let project_path = workspace.join(project_rel_path);
-    let output_root = WHOLE_ENGINE.output_root(&acacia_paths::engine_output_root(&workspace)?);
+    let project_path = engine_source_root.join(project_rel_path);
+    let output_root = WHOLE_ENGINE.output_root(engine_output_root);
     let dotnet = super::dotnet_sdk()?;
-    let mut command = dotnet.command_in(&workspace);
+    let mut command = dotnet.command_in(engine_source_root);
     command
         .arg("build")
         .arg(&project_path)
@@ -202,7 +214,7 @@ fn ensure_managed_tool_dll(
         .arg("-v")
         .arg("quiet")
         .args(WHOLE_ENGINE.msbuild_arguments(&output_root))
-        .env("PWD", &workspace);
+        .env("PWD", engine_source_root);
     let _output_lock = lock_output_root(cancel, &output_root)?;
     let output = run_cancellable_command(command, cancel, |err| {
         EditorProjectError::DotnetUnavailable(err.to_string())
@@ -224,9 +236,15 @@ fn ensure_managed_tool_dll(
 /// Rebuild a checkout's Acacia source generator so the analyzer DLL the script
 /// build consumes is up to date. Built in `Release`, the output
 /// [`ManagedToolSource`] reads first and the one the player build makes.
-pub(in crate::project) fn ensure_source_generator_dll(cancel: &BuildCancelHandle) -> Result<(), EditorProjectError> {
+pub(in crate::project) fn ensure_source_generator_dll(
+    cancel: &BuildCancelHandle,
+    engine_source_root: &Path,
+    engine_output_root: &Path,
+) -> Result<(), EditorProjectError> {
     ensure_managed_tool_dll(
         cancel,
+        engine_source_root,
+        engine_output_root,
         "dotnet/Acacia/SourceGenerator/Acacia.SourceGenerator.csproj",
         "Release",
         EditorProjectError::SourceGeneratorBuildFailed,
@@ -236,24 +254,34 @@ pub(in crate::project) fn ensure_source_generator_dll(cancel: &BuildCancelHandle
 /// Build a checkout's Acacia IL weaver so metadata extraction and `Acacia.Sdk`
 /// packing have an up-to-date weaver binary. Built in `Release`, the output
 /// [`ManagedToolSource`] reads first.
-pub(in crate::project) fn ensure_weaver_dll(cancel: &BuildCancelHandle) -> Result<(), EditorProjectError> {
+pub(in crate::project) fn ensure_weaver_dll(
+    cancel: &BuildCancelHandle,
+    engine_source_root: &Path,
+    engine_output_root: &Path,
+) -> Result<(), EditorProjectError> {
     ensure_managed_tool_dll(
         cancel,
+        engine_source_root,
+        engine_output_root,
         "dotnet/Acacia/Weaver/Acacia.Weaver.csproj",
         "Release",
         EditorProjectError::WeaverBuildFailed,
     )
 }
 
+/// Build the editor flavour of the engine at `engine_source_root` for
+/// `package_defines`, the whole engine for `None`, into the root its settings
+/// name in `engine_output_root`, and return the built `Acacia.Engine.dll`.
 pub(in crate::project) fn ensure_editor_engine_dll(
     cancel: &BuildCancelHandle,
+    engine_source_root: &Path,
+    engine_output_root: &Path,
     package_defines: Option<&str>,
 ) -> Result<PathBuf, EditorProjectError> {
     if cancel.is_cancelled() {
         return Err(EditorProjectError::BuildCancelled);
     }
-    let workspace = acacia_paths::engine_source_root();
-    let engine_project = workspace.join("dotnet/Acacia/Engine/Acacia.Engine.csproj");
+    let engine_project = engine_source_root.join("dotnet/Acacia/Engine/Acacia.Engine.csproj");
     if !engine_project.exists() {
         return Err(EditorProjectError::EnginePathsUnavailable);
     }
@@ -262,9 +290,9 @@ pub(in crate::project) fn ensure_editor_engine_dll(
         package_defines: package_defines.unwrap_or_default(),
         ..WHOLE_ENGINE
     };
-    let output_root = settings.output_root(&acacia_paths::engine_output_root(&workspace)?);
+    let output_root = settings.output_root(engine_output_root);
     let dotnet = super::dotnet_sdk()?;
-    let mut command = dotnet.command_in(&workspace);
+    let mut command = dotnet.command_in(engine_source_root);
     command
         .arg("build")
         .arg(&engine_project)
@@ -274,7 +302,7 @@ pub(in crate::project) fn ensure_editor_engine_dll(
         .arg("-v")
         .arg("quiet")
         .args(settings.msbuild_arguments(&output_root))
-        .env("PWD", &workspace);
+        .env("PWD", engine_source_root);
     let engine_dll = output_root.join("bin/Acacia.Engine/Debug/net10.0/Acacia.Engine.dll");
     let _output_lock = lock_output_root(cancel, &output_root)?;
     let output = run_cancellable_command(command, cancel, |err| {

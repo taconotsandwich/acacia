@@ -47,8 +47,7 @@ Package: `acacia-editor`. Zone: tooling.
 | `recent` | `RecentProjectEntry`, `LauncherService` |
 | `data_fields`, `material_fields`, `settings_fields`, `editor_preferences` | Inspector field descriptors for data, materials, settings (`SettingsValueError`, including provider defaults resolved under authored files) and preferences |
 | `asset_tree`, `project_paths`, `authoring_source`, `file_stamp`, `project_capabilities` | Path math, node asset reading (`NodeAssetReadError`), file change stamps, per-project panel and build target availability (`ManifestError`) |
-| `play` | Re-exports `acacia-editor-play` |
-| `test_play_backend` | A play backend that runs no game (`test-support`) |
+| `play`, `test_play_backend` | Re-exports `acacia-editor-play`; a play backend that runs no game (`test-support`) |
 
 ## Key types
 
@@ -91,17 +90,19 @@ Package: `acacia-editor`. Zone: tooling.
    and refusal, and those editor code reports (`EditorState::report_failed_load`)
    reach the host's import service through `take_failed_loads`.
 9. The editor builds managed scripts through `Acacia.Sdk` (from the
-   bundled or packed local NuGet source) against the engine, source
-   generator and weaver of `acacia_paths::ManagedToolSource`, which only
-   a checkout builds, into the roots `acacia-scripting-build` names for
-   their settings (holding each root's lock; a canceled build stops
-   waiting for it). Those roots sit in the engine output root of
+   bundled or packed local NuGet source) with the source generator and
+   weaver of `acacia_paths::ManagedToolSource`, which only a checkout
+   builds, against the engine built for the project's package set, or the
+   one `ACACIA_ENGINE_DIR` names, into the roots `acacia-scripting-build`
+   names for their settings (holding each root's lock; a canceled build
+   stops waiting for it). Those roots sit in the engine output root of
    `acacia_paths::engine_source_root`, the one engine source every build,
-   tool lookup and managed importer fallback reads; a source with no
-   output root fails the build (`EditorProjectError::Paths`).
-   The script build and managed importer loader use the assembly list path
-   from `acacia-paths`. The weaver writes both kinds of metadata to
-   `editor_scripts_native_dir`, which App-host project test builds share.
+   tool lookup and managed importer fallback reads, so an install's
+   snapshot is never written; a source with no output root fails the
+   build (`EditorProjectError::Paths`). The script build and managed
+   importer loader use the assembly list path from `acacia-paths`. The
+   weaver writes both kinds of metadata to `editor_scripts_native_dir`,
+   which App-host project test builds share.
 10. Multi-node inspection (`InspectorPanel` and `Inspect(nodes)`)
     intersects shared components and scripts by descriptor identity,
     collapses differing field values to `"-"`, and commits multi-target
@@ -117,10 +118,9 @@ Package: `acacia-editor`. Zone: tooling.
   `acacia-api-desc`, `acacia-api-manifest`, `acacia-app`, `acacia-asset`,
   `acacia-node` (packed references), `acacia-ecs`, `acacia-import`
   (`acacia-rendering`, `acacia-ui`, `shader-compiler`), `acacia-project`,
-  `acacia-engine-packages`, `acacia-scripting-build`,
-  `acacia-script-fields`, `acacia-inspection`, `acacia-profiler`,
-  `acacia-render`, `acacia-ui-controls`, `acacia-pkg`, `acacia-fs`,
-  `acacia-paths`, `toml_edit`, `image`.
+  `acacia-engine-packages`, `acacia-scripting-build`, `acacia-script-fields`,
+  `acacia-inspection`, `acacia-profiler`, `acacia-render`, `acacia-ui-controls`,
+  `acacia-pkg`, `acacia-fs`, `acacia-paths`, `toml_edit`, `image`.
 - Dependents: `acacia-editor-ffi`, `acacia-editor-host`, `acacia-editor-app`,
   `acacia-editor-cli`, `acacia-editor-runtime` and the package editor crates.
 

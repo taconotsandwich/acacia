@@ -273,11 +273,18 @@ pub fn run_build_scripts_blocking(
     scaffold::write_dotnet_global_json(project_dir)?;
     let packages = managed_packages_for_manifest(&manifest)?;
     let package_defines = acacia_engine_packages::managed_engine_package_defines(&packages);
-    // A checkout rebuilds the editor-side .NET projects before compiling user
-    // scripts. An install consumes the DLLs it ships instead; rebuilding from an
-    // app process runs into macOS document access boundaries and is not part of
-    // the packaged editor contract.
-    let tools = prepare_editor_dotnet_tools(&acacia_paths::ManagedToolSource::current(), &package_defines, cancel)?;
+    // Scripts compile against the engine of the project's package set, as the
+    // player build does, so a script that uses a disabled package's C# fails
+    // here first. An install builds it from its snapshot into the user cache
+    // and builds none of the managed tools it ships.
+    let engine_source_root = acacia_paths::engine_source_root();
+    let tools = prepare_editor_dotnet_tools(
+        &acacia_paths::ManagedToolSource::current(),
+        &engine_source_root,
+        || Ok(acacia_paths::engine_output_root(&engine_source_root)?),
+        &package_defines,
+        cancel,
+    )?;
     let package_script_projects = resolve_existing_package_script_projects(project_dir, &manifest)?;
     // Resolve the entry game csproj honoring `[scripting].entry_assembly`. A
     // brand-new project has no csproj yet, so `NoCsproj` falls back to scaffolding

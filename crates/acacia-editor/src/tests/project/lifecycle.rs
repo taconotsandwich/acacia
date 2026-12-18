@@ -177,7 +177,8 @@ fn ensure_source_generator_dll_aborts_when_already_cancelled() {
     // rest of run_build_scripts_blocking follows.
     let handle = BuildCancelHandle::new();
     handle.cancel();
-    let result = ensure_source_generator_dll(&handle);
+    let workspace = acacia_paths::engine_source_root();
+    let result = ensure_source_generator_dll(&handle, &workspace, &workspace.join("target"));
     assert!(matches!(result, Err(EditorProjectError::BuildCancelled)));
 }
 
