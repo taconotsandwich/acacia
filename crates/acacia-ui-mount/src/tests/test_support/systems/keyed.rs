@@ -4,7 +4,7 @@ use acacia_ui_api::UICollectionId;
 
 pub fn markup(mode: &str) -> String {
     format!(
-        r#"<html><head><style>
+        r#"<!DOCTYPE html><html><head><style>
 html, body {{ margin: 0; padding: 0; }}
 acacia-list-view, acacia-tree-view {{ width: 200px; height: 100px; }}
 button {{ width: 40px; height: 20px; }}

@@ -36,9 +36,9 @@ compression = "none"
     let graph_ui = project_dir.join("assets/ui/graph");
     std::fs::create_dir_all(&graph_ui).unwrap();
     let assigned_markup =
-        r#"<html><head><link rel="stylesheet" href="assigned.css"></head><body></body></html>"#;
+        r#"<!DOCTYPE html><html><head><link rel="stylesheet" href="assigned.css"></head><body></body></html>"#;
     let default_markup =
-        r#"<html><head><link rel="stylesheet" href="default.css"></head><body></body></html>"#;
+        r#"<!DOCTYPE html><html><head><link rel="stylesheet" href="default.css"></head><body></body></html>"#;
     std::fs::write(graph_ui.join("assigned.html"), assigned_markup).unwrap();
     std::fs::write(graph_ui.join("assigned.css"), ".node { color: red; }").unwrap();
     std::fs::write(graph_ui.join("default.html"), default_markup).unwrap();
@@ -331,7 +331,7 @@ importer_id = "ui-document"
 /// A whole authored document whose head carries `head`, the shape a project
 /// file has.
 fn source_markup(head: &str) -> String {
-    format!("<html><head>{head}</head><body></body></html>")
+    format!("<!DOCTYPE html><html><head>{head}</head><body></body></html>")
 }
 
 /// The bytes an import writes for `markup`. A build reads graph views as the
@@ -347,7 +347,7 @@ fn compiled_ui_document(markup: &str) -> Vec<u8> {
 #[test]
 fn incompatible_runtime_ui_payload_is_rejected_before_packing() {
     use super::content_group_assets::validate_ui_payload;
-    let bytes = compiled_ui_document("<html><body><button>Save</button></body></html>");
+    let bytes = compiled_ui_document("<!DOCTYPE html><html><body><button>Save</button></body></html>");
     validate_ui_payload(
         "assets/ui/editor.html",
         "acacia.uicore.compileduidocument",

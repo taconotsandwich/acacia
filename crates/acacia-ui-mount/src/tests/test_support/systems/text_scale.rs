@@ -10,7 +10,7 @@
 // twice as many pixels.
 // -----------------------------------------------------------------------
 
-pub const SCALED_TEXT_DOC: &str = r#"<html><head><style>
+pub const SCALED_TEXT_DOC: &str = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 #label { display: flex; color: #ffffff; font-size: 16px; line-height: 20px; }
 </style></head><body><div id="label">Ag</div></body></html>"#;
@@ -60,7 +60,7 @@ pub fn atlas_region(
 }
 
 pub fn text_rendering_selects_sdf_for_geometric_precision_and_world_space() {
-    let screen_small_doc = r#"<html><head><style>
+    let screen_small_doc = r#"<!DOCTYPE html><html><head><style>
         #auto { font-size: 14px; }
         #speed { font-size: 14px; text-rendering: optimizeSpeed; }
         #legible { font-size: 14px; text-rendering: optimizeLegibility; }

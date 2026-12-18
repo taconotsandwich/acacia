@@ -5,12 +5,12 @@
 // a click names is read back from the caret the field painted, so a caret that
 // paints in one place and hits in another fails here.
 
-const SELECTION_DOC: &str = r#"<html><head><style>
+const SELECTION_DOC: &str = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 #f { width: 240px; height: 28px; color: #ff0000; }
 </style></head><body><input id="f" type="text"></input></body></html>"#;
 
-const HINT_DOC: &str = r#"<html><head><style>
+const HINT_DOC: &str = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 #f { width: 240px; height: 28px; color: #ff0000; }
 </style></head><body><input id="f" type="text" placeholder="NAME"></input></body></html>"#;

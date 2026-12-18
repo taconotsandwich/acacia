@@ -19,7 +19,7 @@ enabled = ["acacia-ui"]
 "#,
     )
     .unwrap();
-    let markup = "<html><body><button>Paint</button></body></html>";
+    let markup = "<!DOCTYPE html><html><body><button>Paint</button></body></html>";
     for path in [
         "assets/ui/hud.html",
         "assets/ui/editor.html",

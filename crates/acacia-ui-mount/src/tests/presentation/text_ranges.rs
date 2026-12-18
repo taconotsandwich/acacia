@@ -6,7 +6,7 @@
 /// one it may not, next to an element that is not a field.
 fn ranged_state() -> MountedUIInstance {
     mounted(
-        r#"<html><head><style>.kw { color: #00ff00; font-weight: 700; } .pad { color: #00ff00; padding: 2px; }</style></head><body><input id="f" type="text" value="aéb"></input><div id="plain">aéb</div></body></html>"#,
+        r#"<!DOCTYPE html><html><head><style>.kw { color: #00ff00; font-weight: 700; } .pad { color: #00ff00; padding: 2px; }</style></head><body><input id="f" type="text" value="aéb"></input><div id="plain">aéb</div></body></html>"#,
     )
 }
 

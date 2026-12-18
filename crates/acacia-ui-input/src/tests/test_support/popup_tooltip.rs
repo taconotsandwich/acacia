@@ -50,7 +50,7 @@ pub(crate) fn middle(rect: [f32; 4]) -> f32 {
 
 pub(crate) fn page() -> String {
     format!(
-        r#"<html><head><style>
+        r#"<!DOCTYPE html><html><head><style>
 html, body {{ margin: 0; padding: 0; width: 100%; height: 100%; }}
 button {{ position: absolute; top: 20px; width: 20px; height: 20px; }}
 #move {{ left: 20px; width: 40px; }}

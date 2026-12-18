@@ -10,7 +10,7 @@
 
 /// One 32px square covering the top-left corner, so any pointer driven at
 /// `[8, 8]` lands on it.
-const POINTER_TARGET_DOC: &str = r#"<html><head><style>
+const POINTER_TARGET_DOC: &str = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relative; }
 #target { position: absolute; left: 0; top: 0; width: 32px; height: 32px; }
 </style></head><body><div id="target"></div></body></html>"#;
@@ -245,7 +245,7 @@ fn a_stationary_touch_or_pen_release_keeps_its_identity_and_activates_once() {
 
 /// A button 100px wide with a label inside it, and a badge drawn over the
 /// button's right end that is no part of it.
-const PRESSED_BUTTON_DOC: &str = r#"<html><head><style>
+const PRESSED_BUTTON_DOC: &str = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relative; }
 #target { position: absolute; left: 0; top: 0; width: 100px; height: 40px; padding: 0; border-width: 0; }
 #label { position: absolute; left: 40px; top: 10px; width: 20px; height: 20px; }
@@ -312,7 +312,7 @@ fn click_is_blocked_by_an_occluding_overlay_unless_pointer_events_none() {
     press_drift_release(&mut world, entity, [10.0, 20.0], [150.0, 20.0]);
     assert_eq!(addressed(&world, (UIEventId::Click, UIEventPhase::End)), Vec::new());
 
-    let pass_through_doc = r#"<html><head><style>
+    let pass_through_doc = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relative; }
 #target { position: absolute; left: 0; top: 0; width: 100px; height: 40px; padding: 0; border-width: 0; }
 #badge { position: absolute; left: 80px; top: 0; width: 20px; height: 40px; pointer-events: none; }
@@ -352,7 +352,7 @@ fn click_lands_on_lca_when_release_leaves_the_pressed_part_for_its_control() {
 
 #[test]
 fn click_synthesizes_on_sibling_lca_and_only_for_primary_button() {
-    let sibling_doc = r#"<html><head><style>
+    let sibling_doc = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relative; }
 #card { position: absolute; left: 0; top: 0; width: 120px; height: 40px; }
 #left { position: absolute; left: 0; top: 0; width: 50px; height: 40px; }
@@ -408,7 +408,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relativ
 
 #[test]
 fn click_is_blocked_by_a_floating_popup_overlay() {
-    let doc = r#"<html><head><style>
+    let doc = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relative; }
 #target { position: absolute; left: 0; top: 0; width: 120px; height: 40px; }
 #cover { position: absolute; left: 40px; top: 0; width: 60px; height: 40px; }

@@ -261,7 +261,7 @@ crate::test_support::popup_authored::authored_dialog_submission_closes_and_resto
 
     #[test]
     fn interest_delay_end_lingers_until_elapsed_and_switches_immediately_to_another_anchor() {
-        let html = r#"<html><head><style>
+        let html = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 #a, #b { position: absolute; width: 50px; height: 20px; }
 #a { left: 0; top: 0; interest-delay-start: 125ms; interest-delay-end: 250ms; }
@@ -318,7 +318,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 
     #[test]
     fn context_menu_replaces_only_other_popovers_and_commands_drive_popovers_and_dialogs() {
-        let html = r#"<html><head><style>
+        let html = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 #t1, #t2 { position: absolute; width: 40px; height: 20px; top: 0; }
 #t1 { left: 0; } #t2 { left: 120px; }
@@ -423,7 +423,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
     #[test]
     fn a_built_in_command_fires_command_at_its_target_before_it_runs() {
         const COMMAND: (UIEventId, UIEventPhase) = (UIEventId::Command, UIEventPhase::End);
-        let html = r#"<html><head><style>
+        let html = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 [popover] { width: 50px; height: 20px; margin: 0; padding: 0; }
 </style></head><body>
@@ -481,7 +481,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
     /// neither shares the built-in's id nor toggles the popover.
     #[test]
     fn a_custom_command_named_like_a_built_in_keeps_its_own_id() {
-        let html = r#"<html><head><style>
+        let html = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 [popover] { width: 50px; height: 20px; margin: 0; padding: 0; }
 </style></head><body>
@@ -527,7 +527,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 
     #[test]
     fn modal_dialog_backdrop_targets_dialog_and_closedby_any_light_dismisses_outside_box() {
-        let html = r#"<html><head><style>
+        let html = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 200px; height: 100px; }
 #opener { position: absolute; left: 0; top: 0; width: 40px; height: 20px; }
 #any-dlg, #req-dlg { width: 60px; height: 30px; padding: 0; border: 0; }

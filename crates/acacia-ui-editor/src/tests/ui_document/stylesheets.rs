@@ -9,7 +9,7 @@ use acacia_ui_style::parse_stylesheet;
 #[test]
 fn reads_linked_stylesheet_hrefs() {
     let source = ui_source(
-        r#"<html><head>
+        r#"<!DOCTYPE html><html><head>
               <link rel="stylesheet" href="theme.css" />
               <link rel="icon" href="ignored.png" />
               <link REL="stylesheet" HREF="layout.css" />
@@ -23,7 +23,7 @@ fn reads_linked_stylesheet_hrefs() {
 #[test]
 fn style_blocks_and_linked_stylesheets_merge_in_tree_order() {
     let source = ui_source(
-        r#"<html><head>
+        r#"<!DOCTYPE html><html><head>
               <link rel="stylesheet" href="theme.css" />
               <style>#hud { width: 1px; }</style>
               <link rel="icon" href="ignored.png" />
@@ -47,7 +47,7 @@ fn style_blocks_and_linked_stylesheets_merge_in_tree_order() {
 #[test]
 fn a_style_block_after_a_link_wins_the_property_the_link_also_sets() {
     let source = ui_source(
-        r#"<html><head>
+        r#"<!DOCTYPE html><html><head>
               <link rel="stylesheet" href="theme.css" />
               <style>#hud { width: 2px; }</style>
             </head><body><div id="hud" acacia-id="hud"></div></body></html>"#,
@@ -119,7 +119,7 @@ fn edits_stylesheet_selector_and_declaration_value() {
 
 #[test]
 fn extracts_embedded_style_blocks_with_source_ranges() {
-    let markup = "<html><head><style>\n#hud { width: 320px; }\n</style></head><body></body></html>";
+    let markup = "<!DOCTYPE html><html><head><style>\n#hud { width: 320px; }\n</style></head><body></body></html>";
     let blocks = embedded_style_blocks(markup);
 
     assert_eq!(blocks.len(), 1);
@@ -130,7 +130,7 @@ fn extracts_embedded_style_blocks_with_source_ranges() {
 
 #[test]
 fn adds_a_style_block_to_a_document_without_one() {
-    let markup = "<html>\n<body>\n<div acacia-id=\"hud\"></div>\n</body>\n</html>\n";
+    let markup = "<!DOCTYPE html><html>\n<body>\n<div acacia-id=\"hud\"></div>\n</body>\n</html>\n";
 
     let edited = insert_embedded_style_block(markup, "#hud { width: 8px; }\n").unwrap();
 
@@ -141,7 +141,7 @@ fn adds_a_style_block_to_a_document_without_one() {
 #[test]
 fn resolves_selected_element_style_properties_by_specificity_and_order() {
     let source = ui_source(
-        r#"<html><body>
+        r#"<!DOCTYPE html><html><body>
               <div id="hud" class="panel" acacia-id="hud">
                 <button id="start" class="button primary" acacia-id="start">Play</button>
               </div>
@@ -179,7 +179,8 @@ fn resolves_selected_element_style_properties_by_specificity_and_order() {
 #[test]
 fn class_matching_splits_on_ascii_whitespace_only() {
     let source = ui_source(
-        "<html><body><div id=\"hud\" acacia-id=\"hud\" class=\"panel&#12;wide&nbsp;bar\"></div></body></html>",
+        "<!DOCTYPE html>\
+        <html><body><div id=\"hud\" acacia-id=\"hud\" class=\"panel&#12;wide&nbsp;bar\"></div></body></html>",
     );
     let css = ".panel { width: 10px; } .wide { width: 20px; } .bar { color: red; }";
     let stylesheet = UIStylesheetSource {
@@ -201,7 +202,7 @@ fn class_matching_splits_on_ascii_whitespace_only() {
 #[test]
 fn resolves_with_runtime_attribute_sibling_and_structural_selectors() {
     let source = ui_source(
-        r#"<html><body>
+        r#"<!DOCTYPE html><html><body>
               <div id="lead" acacia-id="lead"></div>
               <button id="target" acacia-id="target" data-role="primary-action" disabled="true">Play</button>
             </body></html>"#,
@@ -245,7 +246,7 @@ fn resolves_with_runtime_attribute_sibling_and_structural_selectors() {
 #[test]
 fn resolves_form_state_pseudo_classes_against_source_tree() {
     let source = ui_source(
-        r#"<html><body>
+        r#"<!DOCTYPE html><html><body>
               <fieldset disabled="true">
                 <legend><button id="ok" acacia-id="ok">Ok</button></legend>
                 <button id="off" acacia-id="off">Off</button>
@@ -284,7 +285,7 @@ fn resolves_form_state_pseudo_classes_against_source_tree() {
 #[test]
 fn resolves_open_pseudo_class_against_source_tree() {
     let source = ui_source(
-        r#"<html><body>
+        r#"<!DOCTYPE html><html><body>
               <details id="d1" acacia-id="d1" open=""><summary>Open</summary></details>
               <details id="d2" acacia-id="d2"><summary>Closed</summary></details>
               <dialog id="dlg" acacia-id="dlg" open="true">Hi</dialog>
@@ -316,7 +317,7 @@ fn resolves_open_pseudo_class_against_source_tree() {
 /// and setting a property rewrites that attribute in place.
 #[test]
 fn sets_an_inline_style_property_in_place() {
-    let markup = r#"<html><body><div acacia-id="hud" style="color: white;">x</div></body></html>"#;
+    let markup = r#"<!DOCTYPE html><html><body><div acacia-id="hud" style="color: white;">x</div></body></html>"#;
 
     let edited = set_inline_style_property(None, markup, "hud", "width", "12px").unwrap();
 

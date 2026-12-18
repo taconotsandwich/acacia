@@ -11,7 +11,7 @@ const BLUE: [f32; 4] = [0.0, 0.0, 1.0, 1.0];
 /// `selection`.
 fn field_doc(css: &str, selection: &str) -> String {
     format!(
-        r#"<html><head><style>
+        r#"<!DOCTYPE html><html><head><style>
 html, body {{ margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }}
 #f {{ width: 240px; height: 28px; color: #ff0000; {css} }}
 #f::selection {{ {selection} }}

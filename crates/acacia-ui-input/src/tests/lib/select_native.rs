@@ -9,7 +9,7 @@ use acacia_ui_mount::systems::controls::select as control;
 use acacia_window::{PRIMARY_WINDOW_ID, WindowMenu, WindowMenuEntry, WindowMenuItem, WindowMenus};
 
 /// A select at logical (40, 30), 120 by 28, on a window of scale 2.
-const PAGE: &str = r#"<html><head><style>
+const PAGE: &str = r#"<!DOCTYPE html><html><head><style>
     html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
     #pick { position: absolute; left: 40px; top: 30px; width: 120px; height: 28px; }
 </style></head><body><select id="pick">
@@ -149,7 +149,7 @@ fn the_authored_picker_opens_without_native_menus_or_for_appearance_none_or_mult
         (true, "", "multiple"),
     ] {
         let doc = format!(
-            r#"<html><head><style>
+            r#"<!DOCTYPE html><html><head><style>
                 html, body {{ margin: 0; padding: 0; width: 100%; height: 100%; }}
                 #pick {{ position: absolute; left: 20px; top: 20px; width: 120px; height: 28px; }}
                 {css}

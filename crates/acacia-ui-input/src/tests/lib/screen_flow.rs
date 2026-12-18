@@ -3,7 +3,7 @@ fn screen_stack_routes_cancel_back_navigation_blocks_underlying_canvas_and_resto
     use acacia_ui_api::input_port::{UIInputDeviceKind, UIInputKeyStep, UIInputPointerStep, UIInputWindowFrame};
     use acacia_ui_mount::screen_flow::{UIScreenDescriptor, UIScreenStack};
 
-    let base_doc = r#"<html><head><style>
+    let base_doc = r#"<!DOCTYPE html><html><head><style>
         html, body { margin: 0; padding: 0; width: 400px; height: 300px; display: flex; flex-direction: column; }
         #base-a, #base-b { width: 200px; height: 40px; }
     </style></head><body>
@@ -12,7 +12,7 @@ fn screen_stack_routes_cancel_back_navigation_blocks_underlying_canvas_and_resto
     </body></html>"#;
 
     let overlay_doc = acacia_ui_mount::test_support::document(
-        r#"<html><head><style>
+        r#"<!DOCTYPE html><html><head><style>
         html, body { margin: 0; padding: 0; width: 400px; height: 300px; display: flex; flex-direction: column; }
         #top-ok, #top-select { width: 200px; height: 40px; }
     </style></head><body>
@@ -110,11 +110,11 @@ fn escape_consumes_cancel_only_when_it_clears_a_search_field() {
     use acacia_ui_api::input_port::{UIInputDeviceKind, UIInputKeyStep, UIInputPointerStep, UIInputWindowFrame};
     use acacia_ui_mount::screen_flow::{UIScreenDescriptor, UIScreenStack};
 
-    let base_doc = r#"<html><head><style>
+    let base_doc = r#"<!DOCTYPE html><html><head><style>
         html, body { margin: 0; padding: 0; width: 400px; height: 300px; }
     </style></head><body><button id="base">Base</button></body></html>"#;
     let overlay_doc = acacia_ui_mount::test_support::document(
-        r#"<html><head><style>
+        r#"<!DOCTYPE html><html><head><style>
         html, body { margin: 0; padding: 0; width: 400px; height: 300px; }
         #search { width: 200px; height: 30px; }
     </style></head><body><input id="search" type="search" value="needle" autofocus></body></html>"#,

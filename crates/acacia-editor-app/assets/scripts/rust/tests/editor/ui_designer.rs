@@ -203,7 +203,7 @@ fn dragging_move_and_resize_rewrites_html_remounts_and_supports_undo_redo() {
         .unwrap()
         .clone();
     let doc_file = temp.path().join("preview").join(&asset.path);
-    let seeded_markup = r#"<html>
+    let seeded_markup = r#"<!DOCTYPE html><html>
   <head>
     <style>
       #panel-root { width: 400px; height: 300px; padding: 12px; }

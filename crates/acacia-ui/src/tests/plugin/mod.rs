@@ -71,7 +71,7 @@ struct UpdateActionProbe {
 
 impl Resource for UpdateActionProbe {}
 
-const ACTION_DOC: &str = r#"<html><head><style>
+const ACTION_DOC: &str = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 #hit { width: 40px; height: 20px; }
 </style></head><body><div id="hit" command="--play"></div></body></html>"#;

@@ -25,6 +25,7 @@ pub fn resolve_ui_source(path: &Path, markup: &str) -> Result<UISourceDocument, 
             root: 0,
             documents: Vec::new(),
             imports_resolved: true,
+            quirks: false,
             imports: Vec::new(),
         },
         active: HashSet::new(),
@@ -97,6 +98,7 @@ impl Loader {
             .imports
             .extend(imports.into_iter().map(|(link, imported)| (link + offset, imported)));
         if document == 0 {
+            self.source.quirks = parsed.quirks;
             self.source.root = parsed.root + offset;
         }
         for node in &mut parsed.nodes {

@@ -3,7 +3,7 @@ use super::*;
 #[test]
 fn keyframe_tracks_progress_fill_direction_iterations_and_play_state() {
     let mut h = UIAppHarness::new(
-        r#"<html><head><style>
+        r#"<!DOCTYPE html><html><head><style>
         @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
         @keyframes pulse { 50% { opacity: 0; } }
         #run { opacity: 1; animation: fade 1s linear; }
@@ -79,7 +79,7 @@ fn keyframe_tracks_progress_fill_direction_iterations_and_play_state() {
 #[test]
 fn restyle_preserves_running_animation_clock_and_respects_media_reduced_motion() {
     let mut h = UIAppHarness::new(
-        r#"<html><head><style>
+        r#"<!DOCTYPE html><html><head><style>
         @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
         #box { opacity: 0.25; }
         #box.anim { animation: fade 1s linear; }
@@ -131,7 +131,7 @@ fn restyle_preserves_running_animation_clock_and_respects_media_reduced_motion()
 #[test]
 fn settled_layout_animation_costs_zero_damage_on_subsequent_frames() {
     let mut h = UIAppHarness::new(
-        r#"<html><head><style>
+        r#"<!DOCTYPE html><html><head><style>
         @keyframes grow { to { width: 40px; } }
         #box { width: 10px; animation: grow 1s linear forwards; }
         </style></head><body><div id="box"></div></body></html>"#,
@@ -150,7 +150,7 @@ fn keyframes_discrete_flip_author_important_and_reduced_motion_reconcile() {
     use acacia_ui_api::motion::{UIKeyframeTrackInput, UIMotionPort};
 
     let mut h = UIAppHarness::new(
-        r#"<html><head><style>
+        r#"<!DOCTYPE html><html><head><style>
         @keyframes combo {
             0% {
                 opacity: 0.1;

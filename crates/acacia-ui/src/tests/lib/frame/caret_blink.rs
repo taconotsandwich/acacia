@@ -8,7 +8,7 @@
 use super::*;
 use acacia_window::{WindowEvent, WindowEventKind, WindowInputFrames};
 
-const FIELD_DOC: &str = r#"<html><head><style>
+const FIELD_DOC: &str = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 #f { display: block; width: 150px; height: 24px; }
 #holder { width: 150px; height: 24px; }

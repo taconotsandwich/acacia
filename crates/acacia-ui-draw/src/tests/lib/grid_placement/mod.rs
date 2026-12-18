@@ -11,7 +11,7 @@ use super::*;
 /// the left of a sibling authored before it. It is 300px wide in a 100px
 /// column, so it also overlaps that sibling and the two compete for the same
 /// pointer position.
-const DENSE_GRID: &str = r#"<html><head><style>
+const DENSE_GRID: &str = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 #grid { display: grid; width: 300px;
         grid-template-columns: 100px 100px 100px;

@@ -17,7 +17,7 @@ fn native_checked_toggle_paints_a_checkmark() {
 
 #[test]
 fn checked_descendant_style_invalidates_cached_paint_geometry() {
-    let doc = r#"<html><head><style>
+    let doc = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 #t { width: 40px; height: 20px; }
 #inner { width: 20px; height: 20px; }

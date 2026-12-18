@@ -9,7 +9,7 @@ fn an_ordinary_session_frame_presents_before_the_fixture_lays_out() {
     let document = acacia_loader::Handle::new(acacia_core::AssetId::new());
     assert!(document.set_loading());
     assert!(document.set_loaded(load_document(
-        "<html><body><label id=\"note\">authored</label></body></html>"
+        "<!DOCTYPE html><html><body><label id=\"note\">authored</label></body></html>"
     )));
     let canvas = app.world.spawn();
     app.world.add_component(

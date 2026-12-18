@@ -18,7 +18,7 @@ fn reads_the_authored_outline() {
 /// every edit names its target by that identity.
 #[test]
 fn shows_elements_without_an_authoring_identity() {
-    let rows = outline(r#"<html><body><label>Missing</label></body></html>"#);
+    let rows = outline(r#"<!DOCTYPE html><html><body><label>Missing</label></body></html>"#);
 
     assert_eq!(rows.len(), 1);
     assert_eq!(rows[0].tag, "label");
@@ -27,8 +27,8 @@ fn shows_elements_without_an_authoring_identity() {
 
 #[test]
 fn keeps_mixed_content_around_an_edited_child() {
-    let markup =
-        r#"<html><body><div acacia-id="mixed">before<span acacia-id="inner">middle</span>after</div></body></html>"#;
+    let markup = r#"<!DOCTYPE html>
+<html><body><div acacia-id="mixed">before<span acacia-id="inner">middle</span>after</div></body></html>"#;
 
     let edited = edit_ui_element_field(None, markup, "inner", "text", "MIDDLE").unwrap();
 
@@ -78,7 +78,7 @@ fn prepares_imported_html_with_explicit_authoring_ids() {
 /// compiler states the grammar and the stamp is shaped to it.
 #[test]
 fn stamps_an_identity_the_compiler_accepts() {
-    let markup = r#"<html><body><div id="2 fast"></div></body></html>"#;
+    let markup = r#"<!DOCTYPE html><html><body><div id="2 fast"></div></body></html>"#;
 
     let (prepared, count) = add_missing_authoring_ids(None, markup).unwrap();
 
@@ -99,7 +99,11 @@ fn prepare_keeps_valid_documents_unchanged() {
 /// import time.
 #[test]
 fn refuses_an_element_no_package_declares() {
-    let error = check(None, r#"<html><body><ui acacia-id="root"></ui></body></html>"#).unwrap_err();
+    let error = check(
+        None,
+        r#"<!DOCTYPE html><html><body><ui acacia-id="root"></ui></body></html>"#,
+    )
+    .unwrap_err();
 
     assert!(
         matches!(
@@ -117,7 +121,8 @@ fn refuses_an_element_no_package_declares() {
 /// Compile diagnostics reach the editor with the author's line on them.
 #[test]
 fn reports_a_duplicate_identity_against_the_authored_line() {
-    let markup = "<html>\n<body>\n<div acacia-id=\"twice\"></div>\n<div acacia-id=\"twice\"></div>\n</body>\n</html>\n";
+    let markup = "<!DOCTYPE html>\
+    <html>\n<body>\n<div acacia-id=\"twice\"></div>\n<div acacia-id=\"twice\"></div>\n</body>\n</html>\n";
 
     let error = check(None, markup).unwrap_err();
 

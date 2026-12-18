@@ -6,7 +6,7 @@
 /// second canvas would mount, and it still says what the author wrote.
 #[test]
 fn typing_into_an_input_writes_the_mount_and_not_the_document() {
-    let doc = r#"<html><head><style>
+    let doc = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 #f { width: 240px; height: 28px; }
 </style></head><body><input id="f"></input></body></html>"#;

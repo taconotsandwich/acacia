@@ -1,6 +1,6 @@
 #[test]
 fn mixed_block_and_inline_children_split_into_anonymous_block_runs() {
-    let html = r#"<html><head><style>
+    let html = r#"<!DOCTYPE html><html><head><style>
         html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
         #p { width: 240px; font-size: 14px; line-height: 20px; }
         #mid { display: block; height: 30px; margin: 10px 0; }
@@ -68,7 +68,7 @@ fn mixed_block_and_inline_children_split_into_anonymous_block_runs() {
 
 #[test]
 fn out_of_flow_element_and_floats_interact_cleanly_with_inline_runs() {
-    let html = r#"<html><head><style>
+    let html = r#"<!DOCTYPE html><html><head><style>
         html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
         #oof-host { position: relative; width: 300px; font-size: 14px; line-height: 20px; }
         #abs { position: absolute; left: 5px; top: 5px; width: 10px; height: 10px; }
@@ -110,7 +110,7 @@ fn out_of_flow_element_and_floats_interact_cleanly_with_inline_runs() {
 
 #[test]
 fn css21_9_5_only_the_lines_beside_a_float_are_shortened() {
-    let html = r#"<html><head><style>
+    let html = r#"<!DOCTYPE html><html><head><style>
         html, body { margin: 0; padding: 0; }
         #host { width: 200px; font-size: 14px; line-height: 20px; }
         #flt { float: left; width: 60px; height: 30px; }

@@ -4,7 +4,7 @@
 
 /// A writable text run, a text field, a select and a plain box.
 const CONTROLS: &str = concat!(
-    r#"<html><head><style>.kw { color: #00ff00; }</style></head><body>"#,
+    r#"<!DOCTYPE html><html><head><style>.kw { color: #00ff00; }</style></head><body>"#,
     r#"<label id="caption">old</label>"#,
     r#"<input id="field" type="text" value="let x"></input>"#,
     r#"<select id="pick"><option value="alpha">Alpha</option><option value="beta">Beta</option></select>"#,
@@ -15,7 +15,7 @@ const CONTROLS: &str = concat!(
 
 /// A list whose rows a script supplies.
 const ROWS: &str = concat!(
-    r#"<html><head>"#,
+    r#"<!DOCTYPE html><html><head>"#,
     r#"<template name="row"><div id="row" acacia-item-key="$key">"#,
     r#"<label id="label" acacia-bind-text="$item.label"></label></div></template>"#,
     r#"</head><body><div id="list" acacia-items="rows" acacia-item-template="row"></div></body></html>"#,
@@ -53,7 +53,7 @@ fn row(commands: &mut UIPresentationCommands, key: i64, label: &str) -> UICollec
 #[test]
 fn a_date_input_reads_and_takes_its_value_as_a_number_and_clearing_it_empties_it() {
     let (mut world, canvas) = world(concat!(
-        r#"<html><body><input type="date" id="day" value="1970-01-03">"#,
+        r#"<!DOCTYPE html><html><body><input type="date" id="day" value="1970-01-03">"#,
         r#"<input type="range" id="level" value="20"><div id="card"></div></body></html>"#,
     ));
     let [day, level, card] = ["day", "level", "card"].map(|id| element(&world, canvas, id));
@@ -291,7 +291,7 @@ fn a_collection_is_written_through_the_mount_that_declares_it() {
 /// A host with a panel to mount a page at, and a menu written inside the
 /// panel that it can open below `#anchor`, over the page.
 const MOUNT_HOST: &str = concat!(
-    r#"<html><head><style>"#,
+    r#"<!DOCTYPE html><html><head><style>"#,
     r#"html, body { margin: 0; padding: 0; width: 100%; height: 100%; }"#,
     r#"#anchor { position: absolute; left: 20px; top: 20px; width: 40px; height: 10px; }"#,
     r#"#panel { position: absolute; left: 20px; top: 40px; width: 100px; height: 100px; }"#,
@@ -302,7 +302,7 @@ const MOUNT_HOST: &str = concat!(
 
 /// A page filling whatever it is mounted at.
 const MOUNT_PAGE: &str = concat!(
-    r#"<html><head><style>"#,
+    r#"<!DOCTYPE html><html><head><style>"#,
     r#"html, body { margin: 0; padding: 0; width: 100%; height: 100%; }"#,
     r#"#target { width: 100%; height: 100%; }"#,
     r#"</style></head><body><div id="target"></div></body></html>"#,
@@ -379,14 +379,14 @@ fn hit_test_window_answers_for_a_mounted_canvas_and_a_host_popup_over_it() {
 
 /// A host with a button of its own and a panel to mount a page at.
 const FOCUS_HOST: &str = concat!(
-    r#"<html><head><style>"#,
+    r#"<!DOCTYPE html><html><head><style>"#,
     r#"html, body { margin: 0; padding: 0; width: 100%; height: 100%; }"#,
     r#"#panel { position: absolute; left: 20px; top: 40px; width: 100px; height: 100px; }"#,
     r#"</style></head><body><button id="back">Back</button><div id="panel"></div></body></html>"#,
 );
 
 /// A page holding one button.
-const FOCUS_PAGE: &str = r#"<html><body><button id="front">Front</button></body></html>"#;
+const FOCUS_PAGE: &str = r#"<!DOCTYPE html><html><body><button id="front">Front</button></body></html>"#;
 
 #[test]
 fn a_window_focus_command_reaches_a_mounted_canvas_before_its_host() {

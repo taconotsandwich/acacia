@@ -26,7 +26,7 @@ const ALPHA_P3: ColorWellMode = ColorWellMode {
     display_p3: true,
 };
 
-const PAGE: &str = r##"<html><head><style>
+const PAGE: &str = r##"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 400px; height: 400px; }
 #plain::color-swatch { border-radius: 3px; }
 #plain::-acacia-picker { color: #ff0000; padding: 4px; }
@@ -250,7 +250,7 @@ fn the_picker_is_one_internal_popup_styled_as_its_inputs_picker_box() {
     assert_eq!(picker::open_owner(state), None);
 }
 
-const SHOWN_PAGE: &str = r##"<html><head><style>
+const SHOWN_PAGE: &str = r##"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 400px; height: 400px; }
 #shown::-acacia-picker { display: block; }
 </style></head><body>

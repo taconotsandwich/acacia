@@ -3,19 +3,19 @@ fn screen_stack_push_replace_pop_restores_focus_and_visibility() {
     use crate::screen_flow::{UIScreenDescriptor, UIScreenStack};
 
     let base_doc = crate::test_support::document(
-        r#"<html><body>
+        r#"<!DOCTYPE html><html><body>
             <button id="play">Play</button>
             <button id="opts">Options</button>
         </body></html>"#,
     );
     let modal_doc = crate::test_support::document(
-        r#"<html><body>
+        r#"<!DOCTYPE html><html><body>
             <button id="resume" autofocus>Resume</button>
             <button id="quit">Quit</button>
         </body></html>"#,
     );
     let sub_doc = crate::test_support::document(
-        r#"<html><body>
+        r#"<!DOCTYPE html><html><body>
             <button id="apply" autofocus>Apply</button>
         </body></html>"#,
     );
@@ -88,7 +88,7 @@ fn input_prompt_sync_updates_runtime_text_and_glyph_asset_across_devices() {
     use acacia_ui_paint::UIImageSource;
 
     let doc = crate::test_support::document(
-        r#"<html><body>
+        r#"<!DOCTYPE html><html><body>
             <kbd id="active" acacia-input-action="UI/Submit"></kbd>
             <kbd id="ps" acacia-input-action="UI/Submit" acacia-input-scheme="PlayStation"></kbd>
             <p>Press <kbd id="plain">Enter</kbd></p>

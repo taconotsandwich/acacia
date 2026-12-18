@@ -32,7 +32,7 @@ fn manifest_with_package() -> UIAuthoringManifest {
 }
 
 fn describe(markup: &str) -> UIDocumentDescription {
-    describe_ui_document("ui/test.html", markup, &manifest())
+    describe_ui_document("ui/test.html", &format!("<!DOCTYPE html>{markup}"), &manifest())
 }
 
 /// The described element with tag `tag`, which the caller expects to be the
@@ -59,7 +59,7 @@ fn an_element_is_described_as_the_manifest_declares_it() {
     let manifest = manifest_with_package();
     let description = describe_ui_document(
         "ui/test.html",
-        "<html><body><div></div><gizmo></gizmo></body></html>",
+        "<!DOCTYPE html><html><body><div></div><gizmo></gizmo></body></html>",
         &manifest,
     );
 

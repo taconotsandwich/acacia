@@ -64,7 +64,7 @@ fn resolve(context: &mut UIImageResolveContext<'_>) -> Option<ResolvedUIImage> {
 
 fn mips(rendering: &str) -> String {
     format!(
-        r#"<html><head><style>
+        r#"<!DOCTYPE html><html><head><style>
 html, body {{ margin: 0; padding: 0; width: 100%; height: 100%; }}
 #image {{ position: absolute; left: 9px; top: 9px; width: 16px; height: 16px; object-fit: fill; {rendering} }}
 #tiles {{ position: absolute; left: 9px; top: 33px; width: 48px; height: 16px; background-image: url(levels.png); background-size: 16px 16px; background-repeat: repeat; {rendering} }}
@@ -185,7 +185,7 @@ fn a_centred_image_starts_and_ends_on_one_column_on_every_row() {
     let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
         return;
     };
-    let markup = r#"<html><head><style>
+    let markup = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 #image { position: absolute; left: 2px; top: 9px; width: 61px; height: 40px; object-fit: contain; }
 </style></head><body><img id="image" src="levels.png"></body></html>"#;
@@ -202,7 +202,7 @@ fn a_centred_image_at_a_fractional_scale_starts_and_ends_on_one_column_on_every_
     let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
         return;
     };
-    let markup = r#"<html><head><style>
+    let markup = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 #image { position: absolute; left: 1px; top: 9px; width: 41px; height: 32px; object-fit: contain; }
 </style></head><body><img id="image" src="levels.png"></body></html>"#;

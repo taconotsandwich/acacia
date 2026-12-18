@@ -13,7 +13,7 @@
 /// Two 16px squares that do not overlap, laid out at known canvas positions:
 /// `#near` covers `[0, 0]` to `[16, 16]` and `#far` covers `[16, 16]` to
 /// `[32, 32]`.
-pub const GEOMETRY_DOC: &str = r#"<html><head><style>
+pub const GEOMETRY_DOC: &str = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relative; }
 #near { position: absolute; left: 0; top: 0; width: 16px; height: 16px; }
 #far { position: absolute; left: 16px; top: 16px; width: 16px; height: 16px; }

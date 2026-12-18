@@ -153,7 +153,7 @@ fn a_virtual_list_of_fractional_rows_rests_exactly_at_its_end() {
 #[test]
 fn virtual_list_template_root_matches_default_pseudo_class() {
     let html = concat!(
-        r#"<html><head><style>"#,
+        r#"<!DOCTYPE html><html><head><style>"#,
         r#"acacia-list-view { width: 200px; height: 100px; }"#,
         r#"input { height: 24px; } input:default { height: 48px; }"#,
         r#"</style><template name="row"><input id="row" type="checkbox" checked acacia-item-key="$key">"#,

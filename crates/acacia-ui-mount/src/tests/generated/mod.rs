@@ -14,7 +14,8 @@ use acacia_ui_style::{Display, DomAccess, GeneratedContent};
 use super::*;
 
 /// The document these tests mount.
-const MARKUP: &str = r#"<html><body><div id="panel"><span id="label">authored</span></div></body></html>"#;
+const MARKUP: &str =
+    r#"<!DOCTYPE html><html><body><div id="panel"><span id="label">authored</span></div></body></html>"#;
 
 /// One mount of `MARKUP`, wired the way a canvas wires it: a layout node per
 /// document node, parented as the document parents them.

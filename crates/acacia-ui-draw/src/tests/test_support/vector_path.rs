@@ -1,6 +1,6 @@
 use super::*;
 pub fn authored_path_repaints_after_attribute_changes_and_keeps_canvas_state() {
-    let doc = r#"<html><head><style>
+    let doc = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; width: 100%; height: 100%; }
 #clip { width: 100px; height: 80px; overflow: hidden; }
 svg { display: block; width: 150px; height: 100px; }
@@ -49,7 +49,7 @@ acacia-bind-d="wire-data" acacia-bind-stroke-width="wire-width"></path></svg></d
 /// `fill` paints the inside of the path by `fill-rule`, and the stroke is
 /// drawn after it so it lies on top; a path with no fill is a stroke alone.
 pub fn a_filled_path_paints_its_inside_under_its_stroke() {
-    let doc = r#"<html><head><style>
+    let doc = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; width: 100%; height: 100%; }
 svg { display: block; width: 100px; height: 100px; }
 path { color: red; fill: lime; stroke: currentColor;
@@ -80,7 +80,7 @@ d="M 0 0 H 60 V 60 H 0 Z" stroke-width="2"></path></svg></body></html>"#;
 /// Without explicit paint properties, `<path>` uses SVG's initial `fill: black`
 /// and `stroke: none`.
 pub fn a_default_svg_path_fills_black_with_no_stroke() {
-    let doc = r#"<html><head><style>
+    let doc = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; width: 100%; height: 100%; }
 svg { display: block; width: 80px; height: 80px; }
 </style></head><body><svg><path id="solid"

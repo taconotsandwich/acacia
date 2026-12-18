@@ -6,7 +6,7 @@
 
 #[test]
 fn clipping_one_axis_leaves_the_other_unbounded() {
-    let document = r#"<html><head><style>
+    let document = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relative; }
 #clip { position: absolute; left: 0; top: 0; width: 50px; height: 50px;
         overflow-x: clip; overflow-y: visible; }

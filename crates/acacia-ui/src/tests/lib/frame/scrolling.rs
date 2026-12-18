@@ -1,6 +1,6 @@
 #[test]
 fn scrolling_moves_cached_paint_and_hit_targets_under_stationary_clip() {
-    let document = r#"<html><head><style>
+    let document = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relative; }
 #viewport {
   position: absolute;

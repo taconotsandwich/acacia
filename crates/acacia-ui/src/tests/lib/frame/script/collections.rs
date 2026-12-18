@@ -1,4 +1,4 @@
-const COLLECTION_MARKUP: &str = r#"<html><head>
+const COLLECTION_MARKUP: &str = r#"<!DOCTYPE html><html><head>
 <style>html, body { margin: 0; padding: 0; } #list { width: 180px; height: 40px; overflow-y: scroll; }
 .row { display: block; width: 160px; height: 20px; }</style>
 <template name="row"><div id="row" class="row" acacia-item-key="$key"><label id="label" acacia-bind-text="$item.label"></label></div></template>

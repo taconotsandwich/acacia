@@ -62,6 +62,8 @@ impl fmt::Display for UICompileError {
 /// Every way an authored document can be wrong.
 #[derive(Clone, Debug, PartialEq, thiserror::Error)]
 pub enum UICompileErrorKind {
+    #[error("the page has no <!DOCTYPE html>: start it with one, or a browser lays it out in quirks mode")]
+    MissingDoctype,
     #[error("cannot compose UI source: {reason}")]
     InvalidSourceImport { reason: String },
     #[error("virtual collection requires nonnegative integer acacia-overscan")]

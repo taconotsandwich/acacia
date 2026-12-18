@@ -25,7 +25,8 @@ fn player_build_without_the_ui_package_ignores_editor_folder_documents() {
         let full = root.join(path);
         std::fs::create_dir_all(full.parent().unwrap()).unwrap();
         let contents = if path.ends_with("html") {
-            r#"<html><head><link rel="stylesheet" href="palette.css"></head><body><button>Paint</button></body></html>"#
+            r#"<!DOCTYPE html>
+<html><head><link rel="stylesheet" href="palette.css"></head><body><button>Paint</button></body></html>"#
         } else if path.ends_with("css") {
             "button { color: red; }"
         } else {
@@ -91,7 +92,11 @@ fn player_without_ui_still_rejects_a_game_document_binding() {
     let project = project_without_ui();
     let root = project.path();
     std::fs::create_dir_all(root.join("assets/ui")).unwrap();
-    std::fs::write(root.join("assets/ui/hud.html"), "<html><body>HUD</body></html>").unwrap();
+    std::fs::write(
+        root.join("assets/ui/hud.html"),
+        "<!DOCTYPE html><html><body>HUD</body></html>",
+    )
+    .unwrap();
     let id = AssetId::new();
     write_project_registry(
         root,

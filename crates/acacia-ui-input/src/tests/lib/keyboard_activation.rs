@@ -7,7 +7,7 @@ use acacia_ui_api::UIPointerButton;
 
 const CLICK: (UIEventId, UIEventPhase) = (UIEventId::Click, UIEventPhase::End);
 
-const PAGE: &str = r#"<html><head><style>
+const PAGE: &str = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; width: 200px; height: 200px; }
 button, a, input { display: block; width: 60px; height: 20px; }
 </style></head><body>
@@ -139,7 +139,7 @@ fn releasing_another_key_does_not_fire_an_armed_space_button() {
 /// HTML's synthetic `click`.
 #[test]
 fn command_element_activates_by_keys_without_synthetic_click() {
-    const CMD_PAGE: &str = r#"<html><head><style>
+    const CMD_PAGE: &str = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; width: 200px; height: 200px; }
 #cmd { width: 60px; height: 20px; }
 </style></head><body><div id="cmd" tabindex="0" command="--run">Run</div></body></html>"#;

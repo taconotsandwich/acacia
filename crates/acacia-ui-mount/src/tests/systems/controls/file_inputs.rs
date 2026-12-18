@@ -13,7 +13,7 @@ use crate::systems::controls::{ControlKind, control_kind, form, picker};
 use crate::test_support::systems::{input_canvas, node_index, settle_documents};
 use acacia_ui_style::{LengthPercentage, PseudoElement};
 
-const PAGE: &str = r##"<html><head><style>
+const PAGE: &str = r##"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 600px; height: 200px; }
 #styled::file-selector-button { color: #ff0000; font-size: 30px; border-width: 0; }
 #styled::before { content: "never"; }

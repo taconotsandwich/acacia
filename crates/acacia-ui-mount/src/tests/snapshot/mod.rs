@@ -4,7 +4,7 @@ use crate::{
 };
 use std::sync::Arc;
 
-const MARKUP: &str = r#"<html><head><template name="row">
+const MARKUP: &str = r#"<!DOCTYPE html><html><head><template name="row">
     <div id="row" acacia-item-key="$key" style="height: 20px">
         <label id="label" acacia-bind-text="$item.label"></label>
     </div>
@@ -139,7 +139,7 @@ fn asset_remount_restores_presentation_focus_popup_and_composition() {
         TextFieldPolicy::default(),
         TextFieldOp::Compose(Some(&TextComposition::new("typed", Some((0, 5))))),
     );
-    let mut target = mount("<html><body><span id=\"field\">old asset</span></body></html>");
+    let mut target = mount("<!DOCTYPE html><html><body><span id=\"field\">old asset</span></body></html>");
     let old = target.element_handle("field").unwrap();
     restore(&mut target, &capture(&source).unwrap()).unwrap();
     assert!(target.resolve(old).is_err());
@@ -169,7 +169,7 @@ fn malformed_snapshot_leaves_the_receiving_asset_and_state_unchanged() {
     snapshot.collections[0].1.push(duplicate);
     let mut bytes = super::MAGIC.to_vec();
     bytes.extend(postcard::to_allocvec(&snapshot).unwrap());
-    let mut target = mount("<html><body><label id=\"state\">retained</label></body></html>");
+    let mut target = mount("<!DOCTYPE html><html><body><label id=\"state\">retained</label></body></html>");
     let before = capture(&target).unwrap();
     assert!(restore(&mut target, &bytes).is_err());
     assert_eq!(capture(&target).unwrap(), before);
@@ -189,7 +189,8 @@ fn malformed_snapshot_leaves_the_receiving_asset_and_state_unchanged() {
 
 #[test]
 fn tree_expansion_and_typed_parent_keys_restore_before_projected_state() {
-    let markup = r#"<html><head><template name="row"><div id="row" acacia-item-key="$key" style="height: 20px">
+    let markup = r#"<!DOCTYPE html>
+<html><head><template name="row"><div id="row" acacia-item-key="$key" style="height: 20px">
         <label id="label" acacia-bind-text="$item.label"></label></div></template></head><body>
         <acacia-tree-view id="list" acacia-items="rows"
             acacia-item-template="row" acacia-overscan="2"></acacia-tree-view>
@@ -232,7 +233,7 @@ fn tree_expansion_and_typed_parent_keys_restore_before_projected_state() {
 fn a_dialog_the_document_wrote_open_and_closed_restores_closed() {
     use acacia_ui_style::selector::DomAccess;
 
-    const OPEN_DIALOG: &str = r#"<html><body><dialog id="written" open></dialog></body></html>"#;
+    const OPEN_DIALOG: &str = r#"<!DOCTYPE html><html><body><dialog id="written" open></dialog></body></html>"#;
     let mut source = mount(OPEN_DIALOG);
     let dialog = source.resolve(source.element_handle("written").unwrap()).unwrap();
     source.open_popup(

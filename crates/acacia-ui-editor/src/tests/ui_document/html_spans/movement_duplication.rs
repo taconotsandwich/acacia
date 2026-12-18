@@ -16,12 +16,12 @@ fn move_element_reorders_siblings() {
 
 #[test]
 fn move_element_before_inline_target_reparents_without_escaping_parent() {
-    let markup = r#"<html><body><div acacia-id="left"><label acacia-id="moving">Moving</label></div><div acacia-id="right"><label acacia-id="target">Target</label><label acacia-id="last">Last</label></div></body></html>"#;
+    let markup = r#"<!DOCTYPE html><html><body><div acacia-id="left"><label acacia-id="moving">Moving</label></div><div acacia-id="right"><label acacia-id="target">Target</label><label acacia-id="last">Last</label></div></body></html>"#;
     let edited = move_element(None, markup, "moving", "target", InsertPosition::Before).unwrap();
 
     assert_eq!(
         edited,
-        r#"<html><body><div acacia-id="left"></div><div acacia-id="right"><label acacia-id="moving">Moving</label><label acacia-id="target">Target</label><label acacia-id="last">Last</label></div></body></html>"#
+        r#"<!DOCTYPE html><html><body><div acacia-id="left"></div><div acacia-id="right"><label acacia-id="moving">Moving</label><label acacia-id="target">Target</label><label acacia-id="last">Last</label></div></body></html>"#
     );
     assert!(child_ids(&edited, "left").is_empty());
     assert_eq!(child_ids(&edited, "right"), vec!["moving", "target", "last"]);
@@ -29,7 +29,7 @@ fn move_element_before_inline_target_reparents_without_escaping_parent() {
 
 #[test]
 fn move_element_reparents_into_another_element() {
-    let markup = r#"<html><body>
+    let markup = r#"<!DOCTYPE html><html><body>
     <div acacia-id="left">
       <label acacia-id="item">Item</label>
     </div>
@@ -73,7 +73,7 @@ fn duplicate_element_inserts_copy_after_original() {
 
 #[test]
 fn duplicate_subtree_restamps_every_descendant_id() {
-    let markup = r#"<html><body>
+    let markup = r#"<!DOCTYPE html><html><body>
     <div acacia-id="group" class="row">
       <label acacia-id="name">Explorer</label>
       <img acacia-id="icon" src="ui/badge.png" />

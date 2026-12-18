@@ -10,7 +10,8 @@ use super::extract_designer_elements;
 
 #[test]
 fn extract_designer_elements_walks_laid_out_dom_nodes() {
-    let html = r#"<html><body><div acacia-id="root" id="root" style="width: 120px;">ok</div></body></html>"#;
+    let html =
+        r#"<!DOCTYPE html><html><body><div acacia-id="root" id="root" style="width: 120px;">ok</div></body></html>"#;
     let document = acacia_editor_test_support::ui_documents::document(html);
     let mut world = World::new();
     let canvas = world.spawn();

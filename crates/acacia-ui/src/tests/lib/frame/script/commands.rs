@@ -5,7 +5,7 @@
 /// One of every control the presentation surface drives, plus a writable text
 /// run and the two selection modes an element can declare.
 const CONTROLS: &str = concat!(
-    r#"<html><body>"#,
+    r#"<!DOCTYPE html><html><body>"#,
     r#"<input id="switch" type="checkbox">"#,
     r#"<input id="volume" type="range" min="0" max="10" value="4">"#,
     r#"<button id="go">Go</button>"#,
@@ -19,7 +19,7 @@ const CONTROLS: &str = concat!(
 
 /// A document whose slots cover the binding kinds a script writes.
 const BOUND: &str = concat!(
-    r#"<html><body>"#,
+    r#"<!DOCTYPE html><html><body>"#,
     r#"<label id="score" acacia-bind-text="score">0</label>"#,
     r#"<input id="mute" type="checkbox" acacia-bind-checked="muted">"#,
     r#"<input id="volume" type="range" min="0" max="10" value="4" acacia-bind-value="level">"#,

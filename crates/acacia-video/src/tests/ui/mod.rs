@@ -90,7 +90,8 @@ fn build_canvas(markup: &str) -> acacia_ui_mount::MountedUIInstance {
     let manifest = acacia_ui_compiler::assemble_authoring_manifest(&[crate::video_authoring_fragment()])
         .expect("video authoring manifest");
     let doc =
-        acacia_ui_compiler::compile_ui_document("test/video.html", markup, &manifest).expect("video document compiles");
+        acacia_ui_compiler::compile_ui_document("test/video.html", &format!("<!DOCTYPE html>{markup}"), &manifest)
+            .expect("video document compiles");
     build_canvas_state_from_doc(
         &doc,
         None,

@@ -68,7 +68,7 @@ fn declaration(name: &str, value: &str) {
         _ => "",
     };
     let html = format!(
-        "<html><head><style>#sample {{ {companion}{name}: {value}; }}</style></head><body><div id=\"sample\">Ag</div></body></html>"
+        "<!DOCTYPE html><html><head><style>#sample {{ {companion}{name}: {value}; }}</style></head><body><div id=\"sample\">Ag</div></body></html>"
     );
     let state = resolved(&html);
     let node = state.dom().query_selector("#sample").unwrap();
@@ -131,7 +131,7 @@ fn settle_line_widths(style: &mut ComputedStyle) {
 
 fn generated_content(value: &str) {
     let markup = format!(
-        "<html><head><style>#sample::before {{ content: {value}; }}</style></head><body><div id=\"sample\"></div></body></html>"
+        "<!DOCTYPE html><html><head><style>#sample::before {{ content: {value}; }}</style></head><body><div id=\"sample\"></div></body></html>"
     );
     let (world, entity) = input_canvas(&markup, 200, 100);
     let state = canvas(&world, entity);

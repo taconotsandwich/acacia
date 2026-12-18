@@ -27,7 +27,7 @@ fn ui_canvas_node_appends_ui_document_rows() {
     std::fs::create_dir_all(document_path.parent().unwrap()).unwrap();
     std::fs::write(
             &document_path,
-            "<html>\n  <head><style>#panel-root { width: 320px; }</style></head>\n  <body>\n    <div acacia-id=\"panel-root\" id=\"panel-root\" class=\"root\">\n      <label acacia-id=\"title\">Title</label>\n      <button acacia-id=\"button\" class=\"primary\">Click</button>\n    </div>\n  </body>\n</html>\n",
+            "<!DOCTYPE html><html>\n  <head><style>#panel-root { width: 320px; }</style></head>\n  <body>\n    <div acacia-id=\"panel-root\" id=\"panel-root\" class=\"root\">\n      <label acacia-id=\"title\">Title</label>\n      <button acacia-id=\"button\" class=\"primary\">Click</button>\n    </div>\n  </body>\n</html>\n",
         )
         .unwrap();
 
@@ -115,7 +115,7 @@ fn ui_document_inspector_appends_linked_stylesheet_rows() {
     std::fs::create_dir_all(document_path.parent().unwrap()).unwrap();
     std::fs::write(
             &document_path,
-            "<html>\n  <head><link rel=\"stylesheet\" href=\"theme.css\" /></head>\n  <body>\n    <div acacia-id=\"panel-root\" id=\"panel-root\" class=\"root\"></div>\n  </body>\n</html>\n",
+            "<!DOCTYPE html><html>\n  <head><link rel=\"stylesheet\" href=\"theme.css\" /></head>\n  <body>\n    <div acacia-id=\"panel-root\" id=\"panel-root\" class=\"root\"></div>\n  </body>\n</html>\n",
         )
         .unwrap();
     std::fs::write(&css_path, ".root {\n  color: white;\n  width: 320px;\n}\n").unwrap();
@@ -289,7 +289,7 @@ fn ui_document_asset_without_authoring_ids_shows_guidance_rows() {
     std::fs::create_dir_all(document_path.parent().unwrap()).unwrap();
     std::fs::write(
         &document_path,
-        "<html><body><div id=\"hud\"><button>Play</button></div></body></html>\n",
+        "<!DOCTYPE html><html><body><div id=\"hud\"><button>Play</button></div></body></html>\n",
     )
     .unwrap();
 
@@ -331,7 +331,8 @@ fn asset_structure_uses_selected_html_asset_without_inspector_target() {
     std::fs::create_dir_all(document_path.parent().unwrap()).unwrap();
     std::fs::write(
         &document_path,
-        "<html><body><div acacia-id=\"menu\"><button acacia-id=\"play\">Play</button></div></body></html>\n",
+        "<!DOCTYPE html>\
+        <html><body><div acacia-id=\"menu\"><button acacia-id=\"play\">Play</button></div></body></html>\n",
     )
     .unwrap();
 
@@ -519,7 +520,7 @@ Power = 9
 #[test]
 fn asset_structure_collapses_and_filters_html_elements() {
     let source = crate::ui_document::ui_source(
-        "<html><body><div acacia-id=\"panel\"><label acacia-id=\"title\">Title</label><button acacia-id=\"button\">Play</button></div></body></html>",
+        "<!DOCTYPE html><html><body><div acacia-id=\"panel\"><label acacia-id=\"title\">Title</label><button acacia-id=\"button\">Play</button></div></body></html>",
     );
     let outline = crate::ui_document::outline_rows(&source);
     let collapsed = HashSet::from(["panel".to_string()]);

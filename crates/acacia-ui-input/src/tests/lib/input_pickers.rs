@@ -8,7 +8,7 @@ use super::*;
 use acacia_ui_api::{UIEventId, UIEventPhase};
 use acacia_ui_mount::systems::controls::picker;
 
-const PAGE: &str = r##"<html><head><style>
+const PAGE: &str = r##"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 #pick { position: absolute; left: 20px; top: 20px; }
 #away { position: absolute; left: 340px; top: 340px; width: 40px; height: 40px; }

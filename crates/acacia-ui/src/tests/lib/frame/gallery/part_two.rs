@@ -69,7 +69,7 @@ fn part_two_gallery_widget_css_classes_drive_and_revert_opacity() {
     let mut app = gallery_app();
     let entity = spawn_gallery_canvas(
         &mut app,
-        r#"<html><head><style>
+        r#"<!DOCTYPE html><html><head><style>
             #badge { width: 120px; height: 40px; opacity: 0.25; }
             #badge.dim { opacity: 0.5; }
             #badge.featured { opacity: 0.9; }
@@ -226,7 +226,7 @@ fn part_two_gallery_screen_flow_and_input_prompt() {
 
     let base = spawn_gallery_canvas(
         &mut app,
-        r#"<html><body>
+        r#"<!DOCTYPE html><html><body>
             <button id="play" autofocus>Play</button>
             <kbd id="prompt-submit" acacia-input-action="UI/Submit"></kbd>
             <kbd id="prompt-ps" acacia-input-action="UI/Submit" acacia-input-scheme="PlayStation"></kbd>
@@ -234,7 +234,7 @@ fn part_two_gallery_screen_flow_and_input_prompt() {
     );
     let modal = spawn_gallery_canvas(
         &mut app,
-        r#"<html><body>
+        r#"<!DOCTYPE html><html><body>
             <button id="resume" autofocus>Resume</button>
         </body></html>"#,
     );
@@ -308,7 +308,7 @@ fn part_two_gallery_on_screen_keyboard_and_keyboard_inset_env() {
     let mut app = gallery_app();
     let entity = spawn_gallery_canvas(
         &mut app,
-        r#"<html><head><style>
+        r#"<!DOCTYPE html><html><head><style>
             html, body { margin: 0; padding: 0; width: 960px; height: 540px; }
             #hud { width: 400px; padding-bottom: env(keyboard-inset-bottom, 0px); }
             #email { width: 240px; height: 32px; }

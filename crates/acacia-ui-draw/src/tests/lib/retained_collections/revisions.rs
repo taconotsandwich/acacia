@@ -222,7 +222,7 @@ fn chart_update_leaves_unrelated_virtual_placements_idle() {
     assert_eq!(reads, vec![]);
 }
 
-const INLINE: &str = r#"<html><head><style>
+const INLINE: &str = r#"<!DOCTYPE html><html><head><style>
 html,body { margin:0; width:100%; height:100%; }
 #line { width:100%; font-size:16px; line-height:20px; }
 #edge.wide { padding-left:20px; border-right-width:3px; }

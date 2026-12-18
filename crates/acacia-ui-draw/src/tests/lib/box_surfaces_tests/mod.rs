@@ -3,7 +3,7 @@ use crate::test_support::{hit_test_alpha, vector_image};
 
 #[test]
 fn percent_padding_resolves_all_sides_against_containing_block_width() {
-    let doc = r#"<html><head><style>
+    let doc = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 #parent { width: 200px; height: 40px; }
 #child {
@@ -30,7 +30,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 
 #[test]
 fn outset_shadows_precede_background_and_inset_shadows_sit_between_background_and_border() {
-    let doc = r#"<html><head><style>
+    let doc = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 #box {
   width: 80px;
@@ -63,7 +63,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 
 #[test]
 fn elliptical_border_radius_wires_to_img_and_stencils_background() {
-    let doc = r#"<html><head><style>
+    let doc = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 #pic {
   position: absolute;
@@ -114,7 +114,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 
 #[test]
 fn content_box_object_fit_frames_img_svg_image_position_and_hit_test_alpha() {
-    let doc = r#"<html><head><style>
+    let doc = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relative; }
 #backdrop { position: absolute; left: 0; top: 0; width: 100px; height: 100px; }
 #pic {
@@ -180,7 +180,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relativ
     assert_eq!(hit_test_canvas_at(&state, [70.0, 45.0]), Some(backdrop_node));
 
     // SVG vector image with border+padding also frames inside content-box.
-    let svg_doc = r#"<html><head><style>
+    let svg_doc = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 #svg {
   display: block;
@@ -205,7 +205,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 
 #[test]
 fn background_origin_vs_background_clip_projects_and_clips_gradients() {
-    let default_origin_doc = r#"<html><head><style>
+    let default_origin_doc = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 #box {
   box-sizing: border-box;
@@ -231,7 +231,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
     assert!(stops.iter().any(|s| (s.offset - 0.1).abs() < 1e-4));
     assert!(stops.iter().any(|s| (s.offset - 0.9).abs() < 1e-4));
 
-    let border_to_content_doc = r#"<html><head><style>
+    let border_to_content_doc = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 #box {
   box-sizing: border-box;
@@ -264,7 +264,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 /// box moved by its own offset, cut out of the border box itself.
 #[test]
 fn a_shadow_spread_shut_on_one_axis_casts_nothing() {
-    let doc = r#"<html><head><style>
+    let doc = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relative; }
 #box { position: absolute; left: 20px; top: 10px; width: 10px; height: 40px;
   box-shadow: 4px 0 0 0 #0000ff, 0 0 0 -8px #ff0000; }
@@ -289,7 +289,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relativ
 /// background, and not again among the outset shadows behind it.
 #[test]
 fn an_inset_shadow_is_drawn_once_after_the_background() {
-    let doc = r#"<html><head><style>
+    let doc = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 #box { width: 80px; height: 60px; background-color: #ff0000; box-shadow: inset 0 0 6px #00ff00; }
 </style></head><body><div id="box"></div></body></html>"#;
@@ -304,7 +304,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 
 #[test]
 fn outset_shadow_expansion_adds_spread_and_blur_falloff() {
-    let doc = r#"<html><head><style>
+    let doc = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 #box { width: 80px; height: 60px; box-shadow: 0 0 4px 2px #0000ff; }
 </style></head><body><div id="box"></div></body></html>"#;
@@ -320,7 +320,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 
 #[test]
 fn inset_shadow_extra_shifts_shape_inward_by_spread() {
-    let doc = r#"<html><head><style>
+    let doc = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relative; }
 #box { position: absolute; left: 20px; top: 10px; width: 80px; height: 60px;
   box-shadow: inset 3px 2px 6px 5px #00ff00; }
@@ -337,7 +337,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relativ
 
 #[test]
 fn multi_fragment_inline_outset_shadow_recovers_fragment_bounds_on_replay() {
-    let doc = r#"<html><head><style>
+    let doc = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 #wrap { display: block; width: 90px; font-size: 16px; line-height: 20px; }
 #tag { box-shadow: 0 0 4px #000000; }

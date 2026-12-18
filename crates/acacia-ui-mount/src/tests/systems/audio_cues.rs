@@ -73,7 +73,7 @@ fn push_event(world: &mut World, entity: acacia_core::Entity, node: u32, event: 
 
 #[test]
 fn dispatches_css_hover_click_and_inherited_volume_through_port() {
-    let html = r#"<html><head><style>
+    let html = r#"<!DOCTYPE html><html><head><style>
         #group { -acacia-audio-cue-volume: 0.5; }
         #btn { -acacia-audio-cue-click: url("sfx/click.wav") 0.4; }
         #btn:hover { -acacia-audio-cue-pointerenter: url("sfx/hover.wav") 0.8; }
@@ -152,7 +152,7 @@ impl UIListenerCallback for Quiet {
 
 #[test]
 fn an_event_a_listener_hears_plays_its_cue_once_at_dispatch() {
-    let html = r#"<html><head><style>
+    let html = r#"<!DOCTYPE html><html><head><style>
         #btn { -acacia-audio-cue-click: url("sfx/click.wav"); }
     </style></head><body><button id="btn">OK</button></body></html>"#;
     let (mut world, entity) = input_canvas(html, 200, 200);
@@ -188,7 +188,7 @@ fn an_event_a_listener_hears_plays_its_cue_once_at_dispatch() {
 
 #[test]
 fn inline_style_cues_and_no_port_noop() {
-    let html = r#"<html><body>
+    let html = r#"<!DOCTYPE html><html><body>
         <div id="wrap" acacia-on="click">
             <button id="btn" style='-acacia-audio-cue-pointerenter: url("sfx/h.wav");
                 -acacia-audio-cue-click: url("sfx/c.wav") 0.6; -acacia-audio-cue-volume: 0.5;'>OK</button>
@@ -236,7 +236,7 @@ fn transition_and_animation_cues_fire_without_data_on() {
     use acacia_ui_api::UIEventKey;
     use acacia_ui_api::motion::{UIPropertyBackend, UIPropertyPort};
 
-    let html = r#"<html><head><style>
+    let html = r#"<!DOCTYPE html><html><head><style>
         #box {
             width: 10px;
             height: 10px;

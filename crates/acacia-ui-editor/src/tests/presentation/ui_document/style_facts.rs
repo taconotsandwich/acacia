@@ -8,7 +8,7 @@ use acacia_editor::state::AssetEntry;
 /// list cannot express: a surface condition, a container condition, a custom
 /// state, a pseudo-element, and an animation.
 const RICH_STYLE_DOCUMENT: &str = concat!(
-    "<html><head><style>\n",
+    "<!DOCTYPE html><html><head><style>\n",
     "#panel { color: white; }\n",
     "#panel:state(open) { opacity: 1; }\n",
     "#panel::before { content: \"*\"; }\n",
@@ -91,7 +91,7 @@ fn the_conditions_states_and_animations_a_document_declares_are_reported() {
 #[test]
 fn a_document_of_plain_rules_shows_no_style_rule_section() {
     let pairs = style_fact_pairs(concat!(
-        "<html><head><style>#panel { color: white; }</style></head><body>",
+        "<!DOCTYPE html><html><head><style>#panel { color: white; }</style></head><body>",
         "<div acacia-id=\"panel\" id=\"panel\"></div>",
         "</body></html>"
     ));

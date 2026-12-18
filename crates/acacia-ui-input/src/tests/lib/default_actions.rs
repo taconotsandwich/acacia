@@ -9,7 +9,7 @@ const RESET: (UIEventId, UIEventPhase) = (UIEventId::Reset, UIEventPhase::End);
 const COMMAND: (UIEventId, UIEventPhase) = (UIEventId::Command, UIEventPhase::End);
 const REPORTED: [UIEventId; 3] = [UIEventId::Click, UIEventId::Input, UIEventId::Change];
 
-const PAGE: &str = r#"<html><head><style>
+const PAGE: &str = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; width: 300px; height: 400px; }
 input, button { display: block; width: 60px; height: 20px; }
 [popover] { width: 100px; height: 60px; }
@@ -428,7 +428,8 @@ fn a_canceled_click_from_assistive_technology_changes_nothing() {
 #[test]
 fn tab_then_printable_key_dispatches_at_the_new_focus_in_one_frame() {
     use acacia_window::{WindowEvent, WindowEventKind, WindowInputFrames, WindowTextEvent};
-    let (mut world, canvas) = navigation_world(r#"<html><body><input id="first"><input id="second"></body></html>"#);
+    let (mut world, canvas) =
+        navigation_world(r#"<!DOCTYPE html><html><body><input id="first"><input id="second"></body></html>"#);
     let first = super::forms::focus(&mut world, canvas, "#first");
     let second = node_index(&world, canvas, "#second");
     let from = cursor(&world);

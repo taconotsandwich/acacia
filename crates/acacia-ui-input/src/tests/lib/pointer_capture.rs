@@ -13,7 +13,7 @@ fn held_on(world: &World, window: acacia_window::WindowId) -> Vec<(acacia_core::
 
 /// Two panels stacked down the canvas, one per half, so two contacts can press
 /// one each at the same time.
-const TWO_PANELS: &str = r#"<html><head><style>
+const TWO_PANELS: &str = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; flex-direction: column; }
 #a { width: 200px; height: 50px; }
 #b { width: 200px; height: 50px; }
@@ -122,14 +122,14 @@ fn over_a_field(front: &str) -> (World, acacia_core::Entity, acacia_core::Entity
 
 /// A disabled field where [`routing_doc`] has its field, on a canvas that
 /// takes no pointer anywhere else.
-const DISABLED_FIELD: &str = r#"<html><head><style>
+const DISABLED_FIELD: &str = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; pointer-events: none; }
 #off { width: 200px; height: 40px; pointer-events: auto; }
 </style></head><body><input id="off" type="text" disabled></input></body></html>"#;
 
 /// A box whose bar is over the top of [`routing_doc`]'s field, on a canvas that
 /// takes no pointer anywhere else.
-const SCROLLER_OVER_FIELD: &str = r#"<html><head><style>
+const SCROLLER_OVER_FIELD: &str = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; pointer-events: none; }
 #view { position: absolute; left: 0; top: 0; width: 100px; height: 50px; overflow: scroll; pointer-events: auto; }
 #tall { width: 100px; height: 100px; }
@@ -295,7 +295,7 @@ fn the_element_holding_a_pointer_hears_the_travel_its_release_arrives_with() {
 
 /// A 100px slider across the top of the canvas, at half its range. Its 20px
 /// thumb's centre travels 10..90, so a value `v` sits at x = 10 + 0.8 * v.
-const HALF_SLIDER: &str = r#"<html><head><style>
+const HALF_SLIDER: &str = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 #s { width: 100px; height: 10px; }
 </style></head><body><input id="s" type="range" value="50"></body></html>"#;

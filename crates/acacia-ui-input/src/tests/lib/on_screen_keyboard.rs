@@ -3,7 +3,7 @@ fn html_input_attributes_map_to_window_text_input_purpose() {
     use acacia_ui_api::input_port::UITextInputPurpose;
     use acacia_window::{TextInputPurpose, WindowCommand, WindowCommands};
 
-    let markup = r#"<html><head><style>
+    let markup = r#"<!DOCTYPE html><html><head><style>
         html, body { margin: 0; padding: 0; width: 400px; height: 400px; display: flex; flex-direction: column; }
         input, textarea { width: 200px; height: 24px; }
     </style></head><body>
@@ -78,7 +78,7 @@ fn gamepad_modal_osk_opens_types_updates_env_inset_commits_and_respects_cancel_a
     };
     use acacia_ui_mount::screen_flow::{UIKeyboardInsets, UIScreenStack};
 
-    let markup = r#"<html><head><style>
+    let markup = r#"<!DOCTYPE html><html><head><style>
         html, body { margin: 0; padding: 0; width: 960px; height: 540px; }
         #hud { width: 400px; height: 200px; padding-bottom: env(keyboard-inset-bottom, 0px); }
         #email, #pw, #num, #url, #dec, #tel { width: 200px; height: 30px; }

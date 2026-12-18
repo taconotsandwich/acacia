@@ -57,7 +57,7 @@ pub(crate) fn open_menu(world: &mut World, entity: acacia_core::Entity, anchor: 
 /// drawn under `#cover` and takes 30 pixels of the column's flow, and it is
 /// cut off at the column's own edge. `#anchor` is what it opens against, and
 /// `#cover` is 200x150 so that it lies over where the popup opens.
-pub(crate) const POPUP_DOC: &str = r#"<html><head><style>
+pub(crate) const POPUP_DOC: &str = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 #column {
   position: absolute; left: 0; top: 0;

@@ -9,7 +9,7 @@ use super::*;
 
 /// An opener near the bottom of the mounted canvas, and a list that opens
 /// below it, taller than the room the mount box has left there.
-const OPENER_DOC: &str = r#"<html><head><style>
+const OPENER_DOC: &str = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 #opener { position: absolute; left: 0; top: 250px; width: 100px; height: 20px; }
 #list { width: 100px; height: 120px; background-color: #00ff00; }

@@ -161,7 +161,7 @@ pub(crate) fn wait(world: &mut World, seconds: f32, position: [f32; 2]) {
     settle(world);
 }
 
-pub(crate) const PAGE: &str = r#"<html><head><style>
+pub(crate) const PAGE: &str = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 #a, #b { position: absolute; width: 50px; height: 20px; }
 #a { left: 0; top: 0; } #b { left: 80px; top: 0; }

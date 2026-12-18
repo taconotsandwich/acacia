@@ -18,7 +18,7 @@ pub const INTO_VIEW_CONTENT: &str = r#"<div id="content" style="top: 0; width: 1
 /// A 100x50 box a hundred pixels down a 400px column, itself scrolling 200px
 /// of content with the target near the bottom of it. Showing `#target` is two
 /// boxes' work, and the outer one has room to be wrong with.
-pub const NESTED_SCROLL_DOC: &str = r#"<html><head><style>
+pub const NESTED_SCROLL_DOC: &str = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relative; }
 div { position: absolute; left: 0; }
 #outer { top: 0; width: 100px; height: 50px; overflow: scroll; }

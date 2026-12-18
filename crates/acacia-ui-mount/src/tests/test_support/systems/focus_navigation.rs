@@ -9,7 +9,7 @@
 /// `promoted`. `skipped` names a negative place, so a pointer reaches it and
 /// tabbing never does; `promoted` names a positive one, so it comes first
 /// however late it was written.
-pub const TAB_PAGE: &str = r#"<html><head><style>
+pub const TAB_PAGE: &str = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 #one { width: 50px; height: 40px; }
 #skipped { width: 50px; height: 40px; }
@@ -19,7 +19,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 
 /// A page with a dialog over it that is up from the start, so both walks are
 /// the dialog's for as long as it stands.
-pub const MODAL_TABS: &str = r#"<html><head><style>
+pub const MODAL_TABS: &str = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; flex-direction: column; }
 #page { width: 200px; height: 30px; }
 #dialog { width: 200px; height: 40px; display: flex; flex-direction: column; }

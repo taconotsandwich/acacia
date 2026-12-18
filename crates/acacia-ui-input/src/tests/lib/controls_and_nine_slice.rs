@@ -5,7 +5,7 @@ pub(crate) fn native_slider_click_on_track_sets_value() {
 
 #[test]
 fn native_slider_secondary_buttons_do_not_change_the_value() {
-    let doc = r#"<html><head><style>
+    let doc = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 #s { width: 100px; height: 10px; }
 </style></head><body><input id="s" type="range" value="50"></body></html>"#;
@@ -36,7 +36,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 
 #[test]
 fn native_slider_drag_clamps_to_range() {
-    let doc = r#"<html><head><style>
+    let doc = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 #s { width: 100px; height: 10px; }
 </style></head><body><input id="s" type="range" min="10" max="20"></body></html>"#;
@@ -74,7 +74,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 /// writes its value do not take turns at it every frame.
 #[test]
 fn native_slider_held_still_keeps_a_value_written_meanwhile() {
-    let doc = r#"<html><head><style>
+    let doc = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 #s { width: 100px; height: 10px; }
 </style></head><body><input id="s" type="range"></body></html>"#;
@@ -104,7 +104,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 
 #[test]
 fn native_slider_pointer_write_stays_finite_for_extreme_f32_endpoints() {
-    let doc = r#"<html><head><style>
+    let doc = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 #s { width: 100px; height: 10px; }
 </style></head><body><input id="s" type="range" min="-3.4e38" max="3.4e38"></body></html>"#;
@@ -135,7 +135,7 @@ pub(crate) fn native_slider_keys_step_the_value() {
 
 #[test]
 fn native_slider_click_focuses_and_non_focusable_click_blurs_it() {
-    let doc = r#"<html><head><style>
+    let doc = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 #s { width: 100px; height: 10px; }
 #other { width: 40px; height: 10px; }
@@ -161,7 +161,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 
 #[test]
 fn native_slider_focus_does_not_request_window_text_input() {
-    let doc = r#"<html><head><style>
+    let doc = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 #s { width: 100px; height: 10px; }
 </style></head><body><input id="s" type="range"></body></html>"#;
@@ -191,7 +191,7 @@ pub(crate) fn native_text_input_focus_type_and_edit() {
 
 #[test]
 fn focused_input_blurs_without_mutation_when_it_becomes_disabled() {
-    let doc = r#"<html><head><style>
+    let doc = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 #f { width: 160px; height: 28px; }
 </style></head><body><input id="f">seed</input></body></html>"#;
@@ -218,7 +218,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 
 #[test]
 fn focused_input_blurs_without_mutation_when_an_ancestor_turns_inert() {
-    let doc = r#"<html><head><style>
+    let doc = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 #f { width: 160px; height: 28px; }
 </style></head><body><div id="shelf"><input id="f">seed</input></div></body></html>"#;
@@ -245,7 +245,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 
 #[test]
 fn native_focus_requests_window_text_input() {
-    let doc = r#"<html><head><style>
+    let doc = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 #f { width: 160px; height: 28px; }
 </style></head><body><input id="f"></input></body></html>"#;
@@ -275,7 +275,7 @@ pub(crate) fn native_button_click_still_dispatches_click_event() {
 
 #[test]
 fn native_slider_honors_step_attribute_on_drag_and_keys() {
-    let doc = r#"<html><head><style>
+    let doc = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; flex-direction: column; }
 #quantized, #continuous { width: 100px; height: 10px; }
 </style></head><body>
@@ -313,7 +313,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; fl
 
 #[test]
 fn slider_thumb_part_tracks_hover_and_active_states_and_rtl_pointer_drag() {
-    let doc = r#"<html><head><style>
+    let doc = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 200px; height: 100px; display: flex; flex-direction: column; }
 #s { appearance: base; width: 100px; height: 22px; }
 #s::slider-track { height: 4px; background-color: #222222; }

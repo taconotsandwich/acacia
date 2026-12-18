@@ -1,5 +1,5 @@
 pub fn native_slider_click_on_track_sets_value() {
-    let doc = r#"<html><head><style>
+    let doc = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 #s { width: 100px; height: 10px; }
 </style></head><body><input id="s" type="range"></body></html>"#;
@@ -32,7 +32,7 @@ pub fn native_slider_keys_step_the_value() {
 }
 
 pub fn native_text_input_focus_type_and_edit() {
-    let doc = r#"<html><head><style>
+    let doc = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 #f { width: 160px; height: 28px; }
 #other { width: 40px; height: 28px; }
@@ -82,7 +82,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 }
 
 pub fn native_button_click_still_dispatches_click_event() {
-    let doc = r#"<html><head><style>
+    let doc = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 #b { width: 96px; height: 32px; }
 </style></head><body><button id="b">Go</button></body></html>"#;
@@ -105,7 +105,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 /// Focus a `0..100` slider by clicking the track centre (which seats the value
 /// at 50), press `key`, and return the resulting canonical `value` attribute.
 pub(crate) fn stepped_slider_value(key: &str) -> String {
-    let doc = r#"<html><head><style>
+    let doc = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 #s { width: 100px; height: 10px; }
 </style></head><body><input id="s" type="range" min="0" max="100"></body></html>"#;

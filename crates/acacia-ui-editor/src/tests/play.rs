@@ -31,7 +31,12 @@ fn published_document(project: &Path, path: &str, bytes: &[u8]) -> (AssetId, Sha
     let prepared = savepoint.prepare(&[staged]).unwrap();
     let object = prepared.outputs().next().unwrap().object_sha256().clone();
     let action = ImportActionIdentity::new(
-        ImportPrimaryInput::new(id, AssetKey::project(path).unwrap(), hash_bytes(b"<html></html>")).unwrap(),
+        ImportPrimaryInput::new(
+            id,
+            AssetKey::project(path).unwrap(),
+            hash_bytes(b"<!DOCTYPE html><html></html>"),
+        )
+        .unwrap(),
         Vec::new(),
         Vec::new(),
         ImporterSettings::empty(),

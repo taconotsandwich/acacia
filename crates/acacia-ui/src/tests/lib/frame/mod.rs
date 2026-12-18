@@ -70,7 +70,7 @@ fn world_space_ray_pointer_hits_and_clicks_through_input_port() {
     use acacia_ui_api::UIPointerType;
     use acacia_window::{PointerId, WindowInputFrames};
 
-    let doc = r#"<html><head><style>
+    let doc = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 200px; height: 100px; }
 #hit { width: 100px; height: 50px; }
 </style></head><body><button id="hit">World</button></body></html>"#;

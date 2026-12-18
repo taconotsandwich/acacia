@@ -71,7 +71,7 @@ fn a_preference_the_window_does_not_report_decides_a_condition() {
 
 #[test]
 fn the_window_says_what_resolution_a_condition_reads() {
-    let markup = r#"<html><head><style>
+    let markup = r#"<!DOCTYPE html><html><head><style>
         @media (min-resolution: 2dppx) { #dense { width: 40px; } }
         </style></head><body><div id="dense"></div></body></html>"#;
 
@@ -93,7 +93,7 @@ fn the_window_says_what_resolution_a_condition_reads() {
 
 #[test]
 fn the_pointer_the_application_reports_reaches_the_cascade() {
-    let markup = r#"<html><head><style>
+    let markup = r#"<!DOCTYPE html><html><head><style>
         @media (pointer: coarse) { #touch { width: 30px; } }
         </style></head><body><div id="touch"></div></body></html>"#;
     let (mut world, entity) = input_canvas(markup, 400, 400);
@@ -114,7 +114,7 @@ fn the_pointer_the_application_reports_reaches_the_cascade() {
 
 #[test]
 fn color_scheme_preference_reaches_the_cascade_and_restyles_on_change() {
-    let markup = r#"<html><head><style>
+    let markup = r#"<!DOCTYPE html><html><head><style>
         #panel { width: 10px; }
         @media (prefers-color-scheme: dark) { #panel { width: 50px; } }
         </style></head><body><div id="panel"></div></body></html>"#;
@@ -139,7 +139,7 @@ fn color_scheme_preference_reaches_the_cascade_and_restyles_on_change() {
 
 #[test]
 fn window_theme_drives_prefers_color_scheme_and_restyles_on_change() {
-    let markup = r#"<html><head><style>
+    let markup = r#"<!DOCTYPE html><html><head><style>
         #panel { width: 10px; }
         @media (prefers-color-scheme: dark) { #panel { width: 50px; } }
         </style></head><body><div id="panel"></div></body></html>"#;
@@ -174,7 +174,7 @@ fn window_theme_drives_prefers_color_scheme_and_restyles_on_change() {
 
 #[test]
 fn each_window_answers_prefers_color_scheme_from_its_own_theme() {
-    let markup = r#"<html><head><style>
+    let markup = r#"<!DOCTYPE html><html><head><style>
         #panel { width: 10px; }
         @media (prefers-color-scheme: dark) { #panel { width: 50px; } }
         </style></head><body><div id="panel"></div></body></html>"#;

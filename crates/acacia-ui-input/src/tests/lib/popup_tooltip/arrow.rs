@@ -17,7 +17,7 @@ fn aligned_tooltip(alignment: &str, left: f32) -> (World, acacia_core::Entity) {
         &format!("position-area: bottom {area}; position-try-fallbacks: none; margin-top: 5px;"),
     );
     let html = format!(
-        r#"<html><head><style>
+        r#"<!DOCTYPE html><html><head><style>
 html, body {{ margin:0; width:100%; height:100%; }}
 button {{ position:absolute; left:{left}px; top:20px; width:40px; height:20px; }}
 [interestfor] {{ interest-delay-start:0s; }}
@@ -70,7 +70,7 @@ fn nested_arrow(side: &str, alignment: &str, left: f32, width: f32) -> (World, a
     };
     let area = area_align(side, alignment);
     let html = format!(
-        r#"<html><head><style>
+        r#"<!DOCTYPE html><html><head><style>
 html,body {{margin:0;width:100%;height:100%;}}
 button {{position:absolute;left:{left}px;top:20px;width:{width}px;height:100px;}}
 [interestfor] {{interest-delay-start:0s;}}

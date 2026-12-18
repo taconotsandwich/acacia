@@ -8,7 +8,7 @@ use crate::systems::hit_test::hit_test_canvas_at;
 /// `inert` as `written` says.
 fn stacked(written: &str) -> String {
     format!(
-        r#"<html><head><style>
+        r#"<!DOCTYPE html><html><head><style>
 html, body {{ margin: 0; padding: 0; width: 100%; height: 100%; }}
 #under, #over, #cover {{ position: absolute; left: 0; top: 0; width: 100px; height: 30px; }}
 </style></head><body>

@@ -184,7 +184,7 @@ fn steps_between(marks: &[f32]) -> Vec<f32> {
 /// batched against whatever clipped the box, before the box states its own.
 #[test]
 fn a_box_that_clips_its_content_still_shows_its_own_outline() {
-    let html = r#"<html><head><style>
+    let html = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relative; }
 #b { position: absolute; left: 10px; top: 10px; width: 40px; height: 20px;
      overflow: hidden; outline: 2px solid #00ff00; }

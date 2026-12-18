@@ -57,7 +57,7 @@ fn a_named_move_stays_inside_an_open_dialog() {
 #[test]
 fn a_named_move_with_one_element_to_reach_is_no_move_at_all() {
     let (mut world, canvas) = navigation_world(
-        r#"<html><head><style>
+        r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 #only { width: 50px; height: 40px; }
 </style></head><body><div id="only" tabindex="0"></div><div id="plain"></div></body></html>"#,
@@ -85,7 +85,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 #[test]
 fn css_nav_targets_override_all_four_directions_in_mount() {
     let (mut world, canvas) = navigation_world(
-        r##"<html><head><style>
+        r##"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; display: flex; }
 div { width: 40px; height: 40px; }
 #a { nav-right: #d; nav-down: #c; }
@@ -123,7 +123,7 @@ div { width: 40px; height: 40px; }
 
 #[test]
 fn acacia_focusable_false_excludes_focus_and_true_does_not_grant_it() {
-    let doc = r#"<html><body>
+    let doc = r#"<!DOCTYPE html><html><body>
 <div id="yes" tabindex="0"></div>
 <div id="only_true" acacia-focusable="true"></div>
 <button id="disabled_by_attr" acacia-focusable="false">Off</button>
@@ -151,7 +151,7 @@ fn acacia_focusable_false_excludes_focus_and_true_does_not_grant_it() {
 
 #[test]
 fn sortable_header_and_item_key_parent_rules_gate_focusability() {
-    let doc = r#"<html><head>
+    let doc = r#"<!DOCTYPE html><html><head>
 <template name="row"><div id="item_outside" acacia-item-key="$key"></div></template>
 </head><body>
 <table><thead><tr><th id="th_sort" acacia-sortable="true">Name</th><th id="th_plain">Plain</th></tr></thead></table>
@@ -197,7 +197,7 @@ fn sortable_header_and_item_key_parent_rules_gate_focusability() {
 /// anything but an `a`.
 #[test]
 fn a_link_takes_focus_and_an_anchor_without_an_href_does_not() {
-    let doc = r#"<html><body>
+    let doc = r#"<!DOCTYPE html><html><body>
 <a id="link" href="next.html">Next</a>
 <a id="empty" href="">Here</a>
 <a id="plain">Plain</a>
@@ -217,7 +217,7 @@ fn a_link_takes_focus_and_an_anchor_without_an_href_does_not() {
 #[test]
 fn spatial_left_ignores_elements_to_the_right() {
     let (mut world, canvas) = navigation_world(
-        r#"<html><head><style>
+        r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; position: relative; width: 200px; height: 100px; }
 #left { position: absolute; left: 20px; top: 0; width: 40px; height: 20px; }
 #right { position: absolute; left: 80px; top: 0; width: 40px; height: 20px; }

@@ -32,7 +32,7 @@ fn table_fractional_columns_resize_with_the_viewport() {
 
 #[test]
 fn static_html_table_lays_out_sections_colspan_and_rowspan_by_table_layout() {
-    let markup = r#"<html><head><style>
+    let markup = r#"<!DOCTYPE html><html><head><style>
         html, body { margin: 0; padding: 0; }
         table { width: 200px; border-spacing: 0; }
         td, th { padding: 0; line-height: 1; }
@@ -92,7 +92,7 @@ fn static_html_table_lays_out_sections_colspan_and_rowspan_by_table_layout() {
 
 #[test]
 fn changing_table_cell_spans_replans_layout() {
-    let markup = r#"<html><head><style>
+    let markup = r#"<!DOCTYPE html><html><head><style>
         table { width:200px; border-spacing:0; }
         td { padding:0; }
         td:not(#tall) { height:30px; }
@@ -126,7 +126,7 @@ use crate::test_support::systems::table::{MARKUP, fill, key, record};
 
 #[test]
 fn static_html_table_places_captions_and_rows_only_a_rowspan_covers() {
-    let markup = r#"<html><head><style>
+    let markup = r#"<!DOCTYPE html><html><head><style>
         html, body { margin: 0; padding: 0; }
         table { border-spacing: 0; }
         caption { height: 12px; }
@@ -174,7 +174,7 @@ fn static_html_table_places_captions_and_rows_only_a_rowspan_covers() {
 
 #[test]
 fn a_static_table_tells_assistive_technology_its_caption_grid_and_each_cells_spans() {
-    let markup = r#"<html><body>
+    let markup = r#"<!DOCTYPE html><html><body>
         <table id="t">
             <caption>Results</caption>
             <tr id="r0"><td id="tall" rowspan="2">A</td><td id="b">B</td></tr>
@@ -212,7 +212,7 @@ fn a_static_table_tells_assistive_technology_its_caption_grid_and_each_cells_spa
 
 #[test]
 fn a_static_tables_headers_take_their_role_from_the_data_cells_beside_them() {
-    let markup = r#"<html><body>
+    let markup = r#"<!DOCTYPE html><html><body>
         <table>
             <tr><th id="corner"></th><th id="top">A</th><th id="top-right">B</th></tr>
             <tr><th id="side">One</th><td>1</td><td>2</td></tr>
@@ -251,7 +251,7 @@ fn a_static_tables_headers_take_their_role_from_the_data_cells_beside_them() {
 
 #[test]
 fn a_header_scope_names_its_role_and_an_unknown_one_leaves_the_header_rule() {
-    let markup = r#"<html><body>
+    let markup = r#"<!DOCTYPE html><html><body>
         <table>
             <tr><th></th><th>A</th><th>B</th><th>C</th></tr>
             <tr><th>One</th><td>1</td><td>2</td><td>3</td></tr>
@@ -292,7 +292,7 @@ fn a_header_scope_names_its_role_and_an_unknown_one_leaves_the_header_rule() {
 /// a box that becomes a cell joins the row (CSS 2.1 §17.2.1).
 #[test]
 fn css21_17_2_1_cells_outside_a_table_lay_out_in_an_anonymous_table() {
-    let markup = r#"<html><head><style>
+    let markup = r#"<!DOCTYPE html><html><head><style>
         html, body { margin: 0; padding: 0; }
         #host { padding: 5px; }
         #a, #b { width: 30px; height: 10px; }
@@ -327,7 +327,7 @@ fn css21_17_2_1_cells_outside_a_table_lay_out_in_an_anonymous_table() {
 #[test]
 fn collection_table_header_resolves_column_sorts_descendant_and_draws_indicator() {
     let html = concat!(
-        r#"<html><head><style>"#,
+        r#"<!DOCTYPE html><html><head><style>"#,
         r#"html, body { margin: 0; padding: 0; }"#,
         r#"table { width: 240px; height: 120px; }"#,
         r#"thead { height: 20px; }"#,
@@ -381,7 +381,7 @@ fn collection_table_header_resolves_column_sorts_descendant_and_draws_indicator(
 #[test]
 fn collection_backed_table_leaves_table_styled_nodes_without_table_boxes() {
     let html = concat!(
-        r#"<html><head><style>"#,
+        r#"<!DOCTYPE html><html><head><style>"#,
         r#"html, body { margin: 0; padding: 0; }"#,
         r#"table#table { display: table; border-spacing: 0; width: 240px; height: 120px; }"#,
         r#"</style><template name="row"><tr id="row" acacia-item-key="$key" style="height: 20px;">"#,

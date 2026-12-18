@@ -32,7 +32,7 @@ fn sync_designer_canvas_does_not_request_frame_when_mount_has_error() {
     app.world.insert_resource(session);
 
     let doc = acacia_editor_test_support::ui_documents::document(
-        r#"<html><body><div id="ui-designer-canvas"></div></body></html>"#,
+        r#"<!DOCTYPE html><html><body><div id="ui-designer-canvas"></div></body></html>"#,
     );
     let host = app.world.spawn();
     let mounted = MountedUIInstance::new(Arc::new(doc), None);
@@ -74,21 +74,21 @@ fn sync_designer_canvas_does_not_request_frame_when_mount_has_error() {
     assert!(!app.world.resource::<FrameDemand>().has_update_work());
 }
 
-const FIRST_PAGE: &str = r#"<html><head><link rel="stylesheet" href="first.css"></head>
+const FIRST_PAGE: &str = r#"<!DOCTYPE html><html><head><link rel="stylesheet" href="first.css"></head>
 <body><p id="first-marker">first</p></body></html>"#;
 
 /// [`FIRST_PAGE`] with its marker renamed: the same nodes, another id.
-const FIRST_PAGE_REVISED: &str = r#"<html><head><link rel="stylesheet" href="first.css"></head>
+const FIRST_PAGE_REVISED: &str = r#"<!DOCTYPE html><html><head><link rel="stylesheet" href="first.css"></head>
 <body><p id="first-revised">first</p></body></html>"#;
 
-const SECOND_PAGE: &str = r#"<html><head><link rel="stylesheet" href="second.css"></head>
+const SECOND_PAGE: &str = r#"<!DOCTYPE html><html><head><link rel="stylesheet" href="second.css"></head>
 <body><p id="second-marker">second</p></body></html>"#;
 
 const FIRST_CSS: &str = "#first-marker { width: 10px; }";
 const SECOND_CSS: &str = "#second-marker { width: 20px; }";
 
 /// The shell document the preview canvas mounts in.
-const SHELL: &str = r#"<html><body><div id="ui-designer-canvas"></div></body></html>"#;
+const SHELL: &str = r#"<!DOCTYPE html><html><body><div id="ui-designer-canvas"></div></body></html>"#;
 
 /// A canvas on the primary window showing `document`.
 fn shell_canvas(document: acacia_ui_core::CompiledUIDocument) -> UICanvas {

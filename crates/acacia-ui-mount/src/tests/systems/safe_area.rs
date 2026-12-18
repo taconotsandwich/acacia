@@ -66,7 +66,7 @@ fn a_window_that_reports_the_same_insets_reads_nothing_again() {
 
 #[test]
 fn an_inset_is_read_in_the_layout_pixels_the_document_is_measured_in() {
-    let markup = r#"<html><head><style>
+    let markup = r#"<!DOCTYPE html><html><head><style>
         #top { width: env(safe-area-inset-top); }
         </style></head><body><div id="top"></div></body></html>"#;
 
@@ -85,7 +85,7 @@ fn an_inset_is_read_in_the_layout_pixels_the_document_is_measured_in() {
 
 #[test]
 fn a_rule_under_a_safe_area_condition_reaches_the_document() {
-    let markup = r#"<html><head><style>
+    let markup = r#"<!DOCTYPE html><html><head><style>
         #notched { width: 1px; }
         @media (min-safe-area-inset-top: 20px) { #notched { width: 30px; } }
         </style></head><body><div id="notched"></div></body></html>"#;
@@ -175,7 +175,7 @@ fn only_the_canvases_on_the_window_that_moved_are_restyled() {
 #[test]
 fn keyboard_inset_restyle_only_touches_windows_whose_inset_changed() {
     let doc = crate::test_support::document(
-        r#"<html><head><style>
+        r#"<!DOCTYPE html><html><head><style>
             #kb { width: env(keyboard-inset-bottom, 12px); height: 20px; }
             #fixed { width: 50px; height: 20px; }
         </style></head><body><div id="kb"></div><div id="fixed"></div></body></html>"#,

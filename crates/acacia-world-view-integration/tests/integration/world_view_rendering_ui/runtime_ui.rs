@@ -21,7 +21,7 @@ fn runtime_snapshot_applies_transform_and_runtime_ui_document_together() {
     renderer.app.world.add_component(entity, Transform2D::identity());
 
     let authored_doc = acacia_editor_test_support::ui_documents::document(
-        r#"<html><body><div id="state">static edit document</div></body></html>"#,
+        r#"<!DOCTYPE html><html><body><div id="state">static edit document</div></body></html>"#,
     );
     let handle = Handle::<acacia_ui_core::CompiledUIDocument>::new(AssetId::new());
     handle.set_loading();
@@ -31,7 +31,7 @@ fn runtime_snapshot_applies_transform_and_runtime_ui_document_together() {
 
     let live = test_world(vec![node_2d(node_id, [12.0, 34.0])]);
     let runtime_doc = acacia_editor_test_support::ui_documents::document(
-        r#"<html><body><div id="state">runtime composed document</div></body></html>"#,
+        r#"<!DOCTYPE html><html><body><div id="state">runtime composed document</div></body></html>"#,
     );
 
     renderer

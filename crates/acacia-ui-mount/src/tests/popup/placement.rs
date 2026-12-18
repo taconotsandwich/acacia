@@ -317,7 +317,7 @@ fn a_popup_is_kept_inside_a_viewport_that_starts_before_the_canvas() {
 #[test]
 fn an_arrow_at_its_parents_vertical_midpoint_reads_the_bottom_corner_radii() {
     let html = concat!(
-        r#"<html><head><style>"#,
+        r#"<!DOCTYPE html><html><head><style>"#,
         r#"html, body { margin: 0; padding: 0; width: 200px; height: 200px; position: relative; }"#,
         r#"#anchor { position: absolute; left: 0; top: 100px; width: 20px; height: 20px; }"#,
         r#"#pop { width: 100px; height: 40px; }"#,

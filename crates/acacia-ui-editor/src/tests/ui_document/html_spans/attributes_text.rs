@@ -10,7 +10,7 @@ fn set_attribute_replaces_double_quoted_value() {
 
 #[test]
 fn set_attribute_replaces_single_quoted_value_preserving_quotes() {
-    let markup = r#"<html><body><label acacia-id="l" class='primary'>Hi</label></body></html>"#;
+    let markup = r#"<!DOCTYPE html><html><body><label acacia-id="l" class='primary'>Hi</label></body></html>"#;
     let edited = set_attribute(None, markup, "l", "class", "danger").unwrap();
     assert!(edited.contains("class='danger'"));
     let (before, after) = diff_region(markup, &edited);
@@ -95,7 +95,7 @@ fn set_text_rejects_elements_with_children() {
 
 #[test]
 fn nested_same_tag_targets_the_correct_element() {
-    let markup = r#"<html><body>
+    let markup = r#"<!DOCTYPE html><html><body>
     <div acacia-id="a" class="outer">
       <div acacia-id="b" class="middle">
         <div acacia-id="c" class="inner">Deep</div>
@@ -120,7 +120,7 @@ fn nested_same_tag_targets_the_correct_element() {
 
 #[test]
 fn void_element_set_and_remove_attribute() {
-    let markup = r#"<html><body>
+    let markup = r#"<!DOCTYPE html><html><body>
     <img acacia-id="logo" src="ui/logo.png" />
     <input acacia-id="chat" type="text"/>
   </body></html>"#;

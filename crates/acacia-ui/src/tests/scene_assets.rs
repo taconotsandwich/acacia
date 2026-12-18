@@ -48,7 +48,7 @@ fn references(app: &App, markup: &str) -> Vec<String> {
 #[test]
 fn media_attributes_name_assets_and_no_other_attribute_does() {
     let app = ui_app();
-    let markup = r##"<html><body>
+    let markup = r##"<!DOCTYPE html><html><body>
         <div id="panel" class="card" data-hint="materials/hint.mat"></div>
         <img src="images/a.png">
         <img src="$image">
@@ -62,7 +62,7 @@ fn inline_audio_cue_declarations_name_assets_only_while_an_audio_port_is_attache
     let mut app = ui_app();
     let cue = AssetId::new();
     let markup = format!(
-        r#"<html><body>
+        r#"<!DOCTYPE html><html><body>
         <button id="go" data-hint="sfx/hint.wav"
             style='-acacia-audio-cue-click: url("sfx/click.wav") 0.5;
                    -acacia-audio-cue-pointerenter: url("asset:{cue}");
@@ -83,7 +83,7 @@ fn style_declarations_name_their_urls_and_material() {
     let mat_id = AssetId::new();
     let bg_id = AssetId::new();
     let markup = format!(
-        r#"<html><head><style>
+        r#"<!DOCTYPE html><html><head><style>
         .a {{ -acacia-material: "materials/rule.mat"; }}
         .b {{ -acacia-material: none; }}
         .c {{ background-image: url("images/bg.png"); }}

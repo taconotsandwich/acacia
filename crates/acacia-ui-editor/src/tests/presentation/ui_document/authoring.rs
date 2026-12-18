@@ -8,7 +8,7 @@ use acacia_editor::state::AssetEntry;
 /// content in a default slot and a named one, used once with only the named
 /// slot filled.
 const COMPONENT_DOCUMENT: &str = concat!(
-    "<html><body>",
+    "<!DOCTYPE html><html><body>",
     "<acacia-component name=\"x-row\">",
     "<acacia-param name=\"caption\" default=\"none\"></acacia-param>",
     "<acacia-param name=\"count\" type=\"number\"></acacia-param>",
@@ -187,7 +187,7 @@ fn an_element_that_uses_no_component_offers_no_parameters() {
 /// A document whose panel declares it holds several selected records, which is
 /// what makes the multiple-keyed selection binding available on it.
 const SELECTION_DOCUMENT: &str = concat!(
-    "<html><body>",
+    "<!DOCTYPE html><html><body>",
     "<acacia-list-view acacia-id=\"records\" aria-multiselectable=\"true\">",
     "<label acacia-id=\"row\">row</label>",
     "</acacia-list-view>",

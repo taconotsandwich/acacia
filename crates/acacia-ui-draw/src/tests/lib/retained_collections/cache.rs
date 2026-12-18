@@ -112,7 +112,7 @@ fn recycled_text_with_identical_final_inputs_keeps_its_shape() {
 
 #[test]
 fn reinstalling_outer_lines_keeps_an_embedded_contexts_independent_shape() {
-    let markup = r#"<html><head><style>
+    let markup = r#"<!DOCTYPE html><html><head><style>
     html,body { margin:0; width:100%; height:100%; }
     #outer { width:500px; } #outer.narrow { width:400px; }
     #chart { width:180px; height:24px; }

@@ -6,7 +6,7 @@ use crate::action_events::UIActionQueueExt;
 
 /// `#outer` listens for layout and `#box`, inside it, for clicks alone.
 /// `#box` grows while it carries `wide`.
-pub const PAGE: &str = r#"<html><head><style>
+pub const PAGE: &str = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; }
 #box { width: 10px; height: 10px; }
 #box.wide { width: 40px; }

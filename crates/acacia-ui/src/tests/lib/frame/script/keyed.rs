@@ -1,6 +1,6 @@
 #[test]
 fn script_keyed_focus_materializes_a_template_target_and_returns_its_handle() {
-    let markup = r#"<html><head><style>acacia-list-view { width: 200px; height: 100px; }</style><template name="row"><div acacia-item-key="$key" style="height: 20px"><button id="edit">Edit</button></div></template></head><body><acacia-list-view id="list" acacia-items="rows" acacia-item-template="row"></acacia-list-view></body></html>"#;
+    let markup = r#"<!DOCTYPE html><html><head><style>acacia-list-view { width: 200px; height: 100px; }</style><template name="row"><div acacia-item-key="$key" style="height: 20px"><button id="edit">Edit</button></div></template></head><body><acacia-list-view id="list" acacia-items="rows" acacia-item-template="row"></acacia-list-view></body></html>"#;
     let (mut world, canvas) = world(markup);
     let list = element(&world, canvas, "list");
     let instance = collection_instance(&world, canvas);
@@ -37,7 +37,7 @@ fn script_keyed_focus_materializes_a_template_target_and_returns_its_handle() {
 
 #[test]
 fn keyed_focus_observes_visibility_changed_earlier_in_the_command_batch() {
-    let markup = r#"<html><head><style>acacia-list-view { width: 200px; height: 100px; }</style><template name="row"><div acacia-item-key="$key" style="height: 20px"><input id="edit" acacia-bind-hidden="!$item.editing"></div></template></head><body><acacia-list-view id="list" acacia-items="rows" acacia-item-template="row"></acacia-list-view></body></html>"#;
+    let markup = r#"<!DOCTYPE html><html><head><style>acacia-list-view { width: 200px; height: 100px; }</style><template name="row"><div acacia-item-key="$key" style="height: 20px"><input id="edit" acacia-bind-hidden="!$item.editing"></div></template></head><body><acacia-list-view id="list" acacia-items="rows" acacia-item-template="row"></acacia-list-view></body></html>"#;
     let (mut world, canvas) = world(markup);
     let list = element(&world, canvas, "list");
     let instance = collection_instance(&world, canvas);
@@ -75,7 +75,7 @@ fn keyed_focus_observes_visibility_changed_earlier_in_the_command_batch() {
 #[test]
 fn focus_observes_visibility_writes_without_bypassing_authored_display() {
     let (mut world, canvas) = world(
-        r#"<html><body><input id="edit" acacia-bind-hidden="!editing"><input id="hidden" style="display: none" acacia-bind-hidden="!editing"></body></html>"#,
+        r#"<!DOCTYPE html><html><body><input id="edit" acacia-bind-hidden="!editing"><input id="hidden" style="display: none" acacia-bind-hidden="!editing"></body></html>"#,
     );
     let edit = element(&world, canvas, "edit");
     let hidden = element(&world, canvas, "hidden");

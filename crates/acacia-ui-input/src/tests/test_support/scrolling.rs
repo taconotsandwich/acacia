@@ -22,7 +22,7 @@ pub fn wheel_at(world: &mut World, position: [f32; 2], delta: [f32; 2]) {
 
 pub(crate) fn nested_scroll_canvas(inner_css: &str) -> (World, acacia_core::Entity) {
     let doc = format!(
-        r#"<html><head><style>
+        r#"<!DOCTYPE html><html><head><style>
 html, body {{ margin: 0; padding: 0; width: 100%; height: 100%; position: relative; }}
 div {{ position: absolute; left: 0; }}
 #outer {{ top: 0; width: 100px; height: 100px; overflow-y: scroll; }}

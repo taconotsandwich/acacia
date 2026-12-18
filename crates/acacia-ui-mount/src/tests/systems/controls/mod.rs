@@ -64,7 +64,7 @@ fn an_input_button_shows_its_value_or_its_default_label() {
 #[test]
 fn a_label_labels_no_hidden_input() {
     let html = concat!(
-        r#"<html><body><label id="a" for="h">A</label><input id="h" type="hidden">"#,
+        r#"<!DOCTYPE html><html><body><label id="a" for="h">A</label><input id="h" type="hidden">"#,
         r#"<label id="b" for="s">B</label><input id="s" type="submit"></body></html>"#,
     );
     let state = crate::MountedUIInstance::new(std::sync::Arc::new(crate::test_support::document(html)), None);
@@ -244,7 +244,7 @@ fn only_a_progress_bar_has_a_progress_display() {
 #[test]
 fn label_activatable_target_skips_nested_controls_and_command_elements() {
     let html = concat!(
-        r#"<html><body>"#,
+        r#"<!DOCTYPE html><html><body>"#,
         r#"<label for="target"><span id="inside">Pick</span>"#,
         r#"<span id="cmd" command="--go">Cmd</span>"#,
         r#"<button id="nested"></button></label>"#,
@@ -262,7 +262,7 @@ fn label_activatable_target_skips_nested_controls_and_command_elements() {
 
 #[test]
 fn indeterminate_checkbox_centers_its_dash_vertically() {
-    let html = r#"<html><body><input id="mix" type="checkbox" checked="mixed"></body></html>"#;
+    let html = r#"<!DOCTYPE html><html><body><input id="mix" type="checkbox" checked="mixed"></body></html>"#;
     let (world, entity) = crate::test_support::systems::input_canvas(html, 100, 100);
     let state = crate::test_support::systems::canvas(&world, entity);
     let mix = crate::test_support::systems::node_index(&world, entity, "#mix");

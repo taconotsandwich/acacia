@@ -1,7 +1,7 @@
 mod radio_progress {
     use super::*;
 
-    const PAGE: &str = r#"<html><head><style>
+    const PAGE: &str = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 fieldset { display: flex; width: 160px; height: 20px; margin: 0; padding: 0; border-width: 0; }
 input, button { width: 40px; height: 20px; }
@@ -167,7 +167,7 @@ progress { width: 100px; height: 10px; }
 
     #[test]
     pub(super) fn radios_scope_to_form_and_nameless_radios_stay_independent() {
-        let markup = r#"<html><head><style>
+        let markup = r#"<!DOCTYPE html><html><head><style>
         html, body { margin: 0; padding: 0; width: 200px; height: 200px; }
         form { display: flex; width: 100px; height: 20px; }
         input { width: 20px; height: 20px; }

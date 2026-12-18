@@ -1,6 +1,6 @@
 #[test]
 fn display_contents_unboxes_children_into_flex_and_grid_and_toggles_dynamically() {
-    let html = r#"<html><head><style>
+    let html = r#"<!DOCTYPE html><html><head><style>
         html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
         #flex { display: flex; flex-direction: row; width: 200px; height: 40px; }
         #wrap { display: contents; background-color: #ff0000; }
@@ -78,7 +78,7 @@ fn display_contents_unboxes_children_into_flex_and_grid_and_toggles_dynamically(
 
 #[test]
 fn accent_color_drives_checked_toggle_slider_and_progress_fills() {
-    let html = r#"<html><head><style>
+    let html = r#"<!DOCTYPE html><html><head><style>
         html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
         #t { width: 20px; height: 20px; accent-color: #ff0000; }
         #t-auto { width: 20px; height: 20px; }
@@ -170,7 +170,7 @@ fn accent_color_drives_checked_toggle_slider_and_progress_fills() {
 
 #[test]
 fn slider_and_progress_parts_repaint_their_track_fill_and_thumb() {
-    let html = r#"<html><head><style>
+    let html = r#"<!DOCTYPE html><html><head><style>
         html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
         #s, #p { width: 100px; height: 10px; }
         #s::slider-track { height: 4px; background-color: #ff0000; }
@@ -222,7 +222,7 @@ fn slider_and_progress_parts_repaint_their_track_fill_and_thumb() {
 
 #[test]
 fn base_range_input_lays_out_centered_track_fill_thumb_and_rtl_direction() {
-    let html = r#"<html><head><style>
+    let html = r#"<!DOCTYPE html><html><head><style>
         html, body { margin: 0; padding: 0; width: 200px; height: 100px; display: flex; }
         #base { appearance: base; width: 100px; height: 22px; }
         #rtl { appearance: base; direction: rtl; width: 100px; height: 22px; }
@@ -267,7 +267,7 @@ fn base_range_input_lays_out_centered_track_fill_thumb_and_rtl_direction() {
 
 #[test]
 fn checkbox_and_radio_style_checkmark_and_indeterminate_across_appearances() {
-    let html = r#"<html><head><style>
+    let html = r#"<!DOCTYPE html><html><head><style>
         html, body { margin: 0; padding: 0; width: 300px; height: 100px; display: flex; }
         input { width: 16px; height: 16px; }
         #base-chk { appearance: base; background-color: #2f6fed; color: #ffffff; }
@@ -376,7 +376,7 @@ fn checkbox_and_radio_style_checkmark_and_indeterminate_across_appearances() {
 
 #[test]
 fn progress_parts_respect_appearance_rtl_and_indeterminate_state() {
-    let html = r#"<html><head><style>
+    let html = r#"<!DOCTYPE html><html><head><style>
         html, body { margin: 0; padding: 0; width: 200px; height: 100px; display: flex; }
         progress { width: 100px; height: 10px; }
         #base { appearance: base; }

@@ -4,7 +4,7 @@
 // the states that derivation has to get right, and at every one of them that
 // the hint never becomes document text, the control value, or a caret position.
 
-pub const PLACEHOLDER_DOC: &str = r#"<html><head><style>
+pub const PLACEHOLDER_DOC: &str = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 #f { width: 240px; height: 28px; color: #ff0000; }
 </style></head><body><input id="f" type="text" placeholder="NAME"></input></body></html>"#;

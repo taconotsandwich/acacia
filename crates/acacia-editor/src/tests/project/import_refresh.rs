@@ -11,7 +11,7 @@ fn opening_refreshes_an_old_ui_importer_without_changing_authored_source() {
     )
     .unwrap();
     let source = project.join("assets/ui/main.html");
-    let markup = "<html><body><label>Hello</label></body></html>";
+    let markup = "<!DOCTYPE html><html><body><label>Hello</label></body></html>";
     std::fs::write(&source, markup).unwrap();
     let mut state = EditorState::default();
     open_project_into_state(&mut state, &project, None).unwrap();

@@ -32,7 +32,8 @@ fn bindings_and_lookup_are_scoped_to_the_requested_document_instance() {
 #[test]
 fn script_class_switch_and_compound_control_payload_live_in_the_command_queue_arena() {
     let (mut world, canvas) = world(concat!(
-        r#"<html><head><style>.rotated { transform: rotate(0.5rad); } .kw { color: #00ff00; }</style></head>"#,
+        r#"<!DOCTYPE html>
+<html><head><style>.rotated { transform: rotate(0.5rad); } .kw { color: #00ff00; }</style></head>"#,
         r#"<body><div id="panel"></div><input id="field" type="text" value="let x"></input></body></html>"#,
     ));
     let panel = element(&world, canvas, "panel");
@@ -75,7 +76,7 @@ fn projected_select_popup_paints_projected_option_backgrounds() {
     use acacia_ui_paint::{
         UIDrawList, UIOverlayDrawList, UIScreenCameraDrawList, UIWorldSpaceDrawList,
     };
-    let markup = r#"<html><head><style>
+    let markup = r#"<!DOCTYPE html><html><head><style>
     select { width: 100px; height: 20px; }
     select > menu:popover-open { display: flex; flex-direction: column; width: 100px; height: 40px; }
     option { width: 100px; height: 20px; background-color: red; }

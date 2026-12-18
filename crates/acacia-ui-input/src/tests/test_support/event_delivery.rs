@@ -44,7 +44,7 @@ pub fn an_element_an_event_stops_at_hears_it_and_ends_the_way_up() {
 pub(crate) fn nested(attributes: [&str; 3]) -> (World, [u32; 3]) {
     let [outer, middle, inner] = attributes;
     let markup = format!(
-        r#"<html><head><style>
+        r#"<!DOCTYPE html><html><head><style>
 html, body {{ margin: 0; padding: 0; width: 100%; height: 100%; }}
 #outer, #middle, #inner {{ width: 200px; height: 200px; }}
 </style></head><body><div id="outer" {outer}><div id="middle" {middle}><div id="inner" {inner}></div></div></div></body></html>"#

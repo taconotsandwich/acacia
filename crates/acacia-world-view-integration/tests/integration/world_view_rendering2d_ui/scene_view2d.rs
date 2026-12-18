@@ -15,7 +15,7 @@ fn a_no_post_scene_view_draws_camera_ui_from_its_late_kind_pipeline() {
     let camera = active_runtime_camera2d(&renderer).unwrap().0;
     let canvas = renderer.app.world.spawn();
     let bytes = acacia_editor_test_support::ui_documents::compiled_bytes(
-        "<html style=\"width:100%;height:100%;\">\
+        "<!DOCTYPE html><html style=\"width:100%;height:100%;\">\
          <body style=\"margin:0;width:100%;height:100%;background-color:#ff0000;\"></body></html>",
     );
     let document = renderer

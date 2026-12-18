@@ -15,7 +15,7 @@ use crate::ui_document::{
 
 /// A component filling a named slot, and an element outside it to move things
 /// into. It compiles as written.
-const COMPONENT: &str = r#"<html>
+const COMPONENT: &str = r#"<!DOCTYPE html><html>
   <body>
     <acacia-component name="x-row">
       <div>
@@ -34,7 +34,7 @@ const COMPONENT: &str = r#"<html>
 "#;
 
 /// An image written the way HTML writes one: opened, never closed.
-const VOID: &str = r#"<html>
+const VOID: &str = r#"<!DOCTYPE html><html>
   <body>
     <div acacia-id="panel">
       <img acacia-id="avatar" src="project://assets/ui/avatar.png">
@@ -140,7 +140,7 @@ fn a_move_the_compiler_refuses_leaves_neither_half_of_its_splice() {
 
 #[test]
 fn a_rewrite_that_cannot_be_performed_hands_back_no_document() {
-    let unclosed = r#"<html><body><div acacia-id="p"></body></html>"#;
+    let unclosed = r#"<!DOCTYPE html><html><body><div acacia-id="p"></body></html>"#;
     let err = html_spans::set_attribute(None, unclosed, "p", "class", "root")
         .expect_err("a panel that never closes has no span to splice");
     assert!(matches!(err, HtmlSpanError::Scan(_)), "{err}");
@@ -154,7 +154,8 @@ fn a_rewrite_that_cannot_be_performed_hands_back_no_document() {
 #[test]
 fn the_tags_a_rewrite_closes_at_their_own_tag_are_the_ones_the_engine_names() {
     for tag in ["img", "input", "br", "link"] {
-        let markup = format!(r#"<html><body><{tag}><label acacia-id="after">After</label></body></html>"#);
+        let markup =
+            format!(r#"<!DOCTYPE html><html><body><{tag}><label acacia-id="after">After</label></body></html>"#);
         let tree = SourceTree::scan(&markup, authored_element_is_void)
             .unwrap_or_else(|err| panic!("<{tag}> closes at its own tag: {err}"));
         assert!(
@@ -163,8 +164,11 @@ fn the_tags_a_rewrite_closes_at_their_own_tag_are_the_ones_the_engine_names() {
         );
     }
 
-    let err = SourceTree::scan(r#"<html><body><div></body></html>"#, authored_element_is_void)
-        .expect_err("a panel is not closed at its own tag");
+    let err = SourceTree::scan(
+        r#"<!DOCTYPE html><html><body><div></body></html>"#,
+        authored_element_is_void,
+    )
+    .expect_err("a panel is not closed at its own tag");
     assert!(matches!(err, RewriteError::Scan(_)), "{err}");
 }
 

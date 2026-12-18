@@ -46,7 +46,7 @@ fn import(markup: &str) -> Result<(CompiledUIDocument, String), String> {
 #[test]
 fn writes_the_compiled_document_the_runtime_mounts() {
     let (document, type_name) = import(
-        "<html><body><div id=\"root\" acacia-id=\"root\" style=\"color: red\">hi</div>\
+        "<!DOCTYPE html><html><body><div id=\"root\" acacia-id=\"root\" style=\"color: red\">hi</div>\
          <style>.a { width: 8px; }</style></body></html>",
     )
     .expect("the document compiles");
@@ -69,7 +69,7 @@ fn writes_the_compiled_document_the_runtime_mounts() {
 
 #[test]
 fn an_undeclared_element_fails_the_import_on_its_authored_line() {
-    let error = import("<html><body>\n<div>ok</div>\n<marquee>no</marquee>\n</body></html>")
+    let error = import("<!DOCTYPE html><html><body>\n<div>ok</div>\n<marquee>no</marquee>\n</body></html>")
         .expect_err("no package declares <marquee>");
 
     assert!(
@@ -80,7 +80,7 @@ fn an_undeclared_element_fails_the_import_on_its_authored_line() {
 
 #[test]
 fn dropped_css_fails_the_import_on_its_authored_line() {
-    let error = import("<html><body>\n<style>\n.a { colour: red; }\n</style>\n</body></html>")
+    let error = import("<!DOCTYPE html><html><body>\n<style>\n.a { colour: red; }\n</style>\n</body></html>")
         .expect_err("a property the engine does not implement is not silently dropped");
 
     assert!(
@@ -121,7 +121,7 @@ fn component_sources_are_declared_inputs_and_reimported_into_the_document() {
     let component = root.join("badge.html");
     fs::write(
         &source,
-        "<link rel=acacia-component href=badge.html><x-badge></x-badge>",
+        "<!DOCTYPE html><link rel=acacia-component href=badge.html><x-badge></x-badge>",
     )
     .unwrap();
     let write_component = |text: &str| {
@@ -174,7 +174,7 @@ fn the_compiled_document_names_its_files_by_project_key_from_any_checkout() {
         fs::create_dir_all(&assets).unwrap();
         fs::write(
             assets.join("main.html"),
-            "<link rel=acacia-component href=badge.html>\n<x-badge></x-badge>",
+            "<!DOCTYPE html><link rel=acacia-component href=badge.html>\n<x-badge></x-badge>",
         )
         .unwrap();
         fs::write(

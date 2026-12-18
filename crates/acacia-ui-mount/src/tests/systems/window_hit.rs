@@ -18,7 +18,7 @@ use acacia_ui_api::input_port::UIInputPointerFrame;
 /// A 200 by 100 window's host: a panel to mount a page at, holding a menu it
 /// can open as a popup; a box drawn over the panel's corner; and a scroller
 /// whose second row is as wide as the scroller, under its bar.
-const HOST: &str = r#"<html><head><style>
+const HOST: &str = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 #panel { position: absolute; left: 10px; top: 10px; width: 100px; height: 60px; }
 #menu { width: 40px; height: 20px; }
@@ -30,7 +30,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 <div id="scroller"><div id="spacer"></div><div id="inner"></div></div></body></html>"#;
 
 /// A page that fills whatever it is mounted at, with a tip it can open.
-const PAGE: &str = r#"<html><head><style>
+const PAGE: &str = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 #tip { width: 30px; height: 10px; }
 #target { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
@@ -38,7 +38,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 
 /// A canvas over the whole window that takes no pointer but on the lid it can
 /// open as a modal popup.
-const FRONT: &str = r#"<html><head><style>
+const FRONT: &str = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; pointer-events: none; }
 #lid { width: 20px; height: 20px; pointer-events: auto; }
 </style></head><body><div id="lid"></div></body></html>"#;
@@ -56,7 +56,7 @@ const ON_TIP: [f32; 2] = [20.0, 75.0];
 
 /// The [`HOST`] canvas on the primary window of a world routing reads.
 fn host_world() -> (World, acacia_core::Entity) {
-    let (world, host, _) = two_window_input_world(HOST, "<html><body></body></html>");
+    let (world, host, _) = two_window_input_world(HOST, "<!DOCTYPE html><html><body></body></html>");
     (world, host)
 }
 

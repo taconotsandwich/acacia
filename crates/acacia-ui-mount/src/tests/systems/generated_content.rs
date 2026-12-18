@@ -2,7 +2,7 @@
 
 #[test]
 fn a_derived_box_holds_what_the_document_wrote_and_not_a_runtime_value() {
-    let doc = r#"<html><head><style>
+    let doc = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 #panel { display: flex; width: 200px; height: 60px; }
 #panel::before { content: attr(data-label); }
@@ -62,7 +62,7 @@ fn an_element_no_rule_names_derives_no_box() {
 
 #[test]
 fn an_element_whose_boxes_the_inline_layout_formats_derives_none() {
-    let doc = r#"<html><head><style>
+    let doc = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 #para { width: 200px; font-size: 16px; }
 #para::before, #inline::before { content: "mark"; }

@@ -1,6 +1,6 @@
 /// A field with a box under it that takes focus from a press: a press moves
 /// focus off a field only to what takes it, as in Slint.
-pub const FIELD_AND_BOX_DOC: &str = r#"<html><head><style>
+pub const FIELD_AND_BOX_DOC: &str = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 #f { width: 240px; height: 28px; color: #ff0000; }
 #away { position: absolute; left: 0; top: 40px; width: 240px; height: 40px; }

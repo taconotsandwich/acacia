@@ -5,7 +5,7 @@
 use super::*;
 
 const PAGE: &str = concat!(
-    r#"<html><head><style>
+    r#"<!DOCTYPE html><html><head><style>
 html, body { width: 100%; height: 100%; margin: 0; padding: 0; }
 acacia-split-view { width: 200px; height: 80px; }
 #first { min-width: 60px; max-width: 120px; }
@@ -43,7 +43,7 @@ fn a_press_anywhere_along_the_separator_drags_it() {
 
 #[test]
 fn non_split_containers_and_disabled_splits_do_not_start_a_separator_drag() {
-    let non_split = r#"<html><head><style>
+    let non_split = r#"<!DOCTYPE html><html><head><style>
 html, body { width: 100%; height: 100%; margin: 0; padding: 0; }
 #pair { display: flex; gap: 6px; width: 200px; height: 80px; }
 #first, #second { width: 97px; height: 80px; }

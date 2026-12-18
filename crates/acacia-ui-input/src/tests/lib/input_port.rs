@@ -47,7 +47,7 @@ fn gamepad_devices() -> Vec<InputDeviceDescription> {
 
 #[test]
 fn ui_key_event_id_14_publishes_start_end_and_focus_loss_cancel() {
-    let doc = r#"<html><head><style>
+    let doc = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 #btn { width: 80px; height: 30px; }
 </style></head><body><button id="btn">Click</button></body></html>"#;
@@ -153,7 +153,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 
 #[test]
 fn pointer_click_count_advances_on_multi_tap_and_resets_after_timeout() {
-    let doc = r#"<html><head><style>
+    let doc = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 #btn { width: 100px; height: 60px; }
 </style></head><body><button id="btn">Hit</button></body></html>"#;
@@ -191,7 +191,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 
 #[test]
 fn gamepad_ui_actions_navigate_submit_and_cancel_without_pointer_activity() {
-    let doc = r#"<html><head><style>
+    let doc = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; flex-direction: column; }
 button { width: 120px; height: 24px; }
 #popup { position: absolute; left: 20px; top: 20px; width: 100px; height: 40px; }
@@ -300,7 +300,7 @@ button { width: 120px; height: 24px; }
 
 #[test]
 fn cursor_ownership_preserves_script_cursor_over_auto_ui_and_yields_to_explicit_and_modal() {
-    let doc = r#"<html><head><style>
+    let doc = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 200px; height: 200px; position: relative; }
 #auto { position: absolute; left: 0; top: 0; width: 60px; height: 60px; }
 #link { position: absolute; left: 80px; top: 0; width: 60px; height: 60px; cursor: pointer; }
@@ -368,7 +368,7 @@ html, body { margin: 0; padding: 0; width: 200px; height: 200px; position: relat
 
 #[test]
 fn gameplay_and_ui_keyboard_arbitration_switches_with_text_input_focus() {
-    let doc = r#"<html><head><style>
+    let doc = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 200px; height: 100px; position: relative; }
 #other { position: absolute; left: 0; top: 0; width: 80px; height: 40px; }
 #field { position: absolute; left: 0; top: 50px; width: 160px; height: 30px; }

@@ -2,7 +2,7 @@ mod split_views {
     use super::*;
     use acacia_core::Rect;
     use acacia_ui_mount::{set_presentation_binding, set_presentation_number, UIBindingValue};
-    const PAGE: &str = r#"<html><head><style>
+    const PAGE: &str = r#"<!DOCTYPE html><html><head><style>
 html,body { width:100%; height:100%; margin:0; padding:0; }
 acacia-split-view {width:200px;height:80px;}
 acacia-split-view.w160 {width:160px;}
@@ -229,7 +229,7 @@ button {width:40px;height:20px;}
 
     #[test]
     fn projected_split_fraction_and_expansion_follow_the_record_fields() {
-        let markup = r#"<html><head><template name="row"><acacia-split-view id="split" acacia-item-key="$key" acacia-bind-value="$item.ratio" acacia-bind-open="$item.expanded"><div></div><div></div></acacia-split-view></template></head><body><div id="list" acacia-items="rows" acacia-item-template="row"></div></body></html>"#;
+        let markup = r#"<!DOCTYPE html><html><head><template name="row"><acacia-split-view id="split" acacia-item-key="$key" acacia-bind-value="$item.ratio" acacia-bind-open="$item.expanded"><div></div><div></div></acacia-split-view></template></head><body><div id="list" acacia-items="rows" acacia-item-template="row"></div></body></html>"#;
         let (mut world, entity) = navigation_world(markup);
         let state = world
             .resource_mut::<UIDocumentStore>()

@@ -43,7 +43,7 @@ fn draw(gpu: &GpuDevice, growth_frames: usize) -> Vec<u8> {
             let manifest = acacia_ui_compiler::assemble_authoring_manifest(&[]).unwrap();
             let compiled = acacia_ui_compiler::compile_ui_document(
                 "atlas-growth.html",
-                r#"<html><head><style>
+                r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 #panel, #label { display: flex; position: absolute; top: 4px;
          width: 28px; height: 28px; color: rgb(255, 0, 0); font-size: 18px; }

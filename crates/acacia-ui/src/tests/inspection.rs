@@ -89,7 +89,7 @@ fn ui_plugin_registers_the_ui_domain() {
 fn capture_names_the_document_asset_each_canvas_mounts() {
     let mut app = inspection_test_app();
     ui_inspection_provider().prepare(&mut app);
-    let document = loaded_document("<html><body><div>Hi</div></body></html>");
+    let document = loaded_document("<!DOCTYPE html><html><body><div>Hi</div></body></html>");
     let document_id = document.id();
     let entity = app.world.spawn();
     let uuid = app.world.assign_id(entity);
@@ -109,7 +109,7 @@ fn capture_without_prepare_returns_empty() {
     let mut app = inspection_test_app();
     let _ = spawn_canvas_with_id(
         &mut app,
-        "<html><body><div>Hi</div></body></html>",
+        "<!DOCTYPE html><html><body><div>Hi</div></body></html>",
         0,
         PRIMARY_WINDOW_ID,
         "assets/ui/a.html",
@@ -140,7 +140,7 @@ fn capture_snapshots_canvases_hierarchy_geometry_flags_and_styles() {
     let (_, canvas1_uuid) = spawn_canvas_with_id(&mut app, main_markup, 1, PRIMARY_WINDOW_ID, "assets/ui/hud.html");
     let (_, canvas2_uuid) = spawn_canvas_with_id(
         &mut app,
-        "<html><body><div id=\"minimap\">Map</div></body></html>",
+        "<!DOCTYPE html><html><body><div id=\"minimap\">Map</div></body></html>",
         2,
         WindowId(2),
         "assets/ui/minimap.html",

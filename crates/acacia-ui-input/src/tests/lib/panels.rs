@@ -116,7 +116,7 @@ crate::test_support::panels::tabs_use_only_the_authored_orientation_and_report_a
     #[test]
     fn details_toggles_fire_toggle_event_honor_exclusive_name_and_default_summary() {
         let html = concat!(
-            r#"<html><head><style>
+            r#"<!DOCTYPE html><html><head><style>
 html, body { width: 100%; height: 100%; margin: 0; padding: 0; }
 details, summary, p { width: 200px; margin: 0; }
 summary, p { height: 15px; }

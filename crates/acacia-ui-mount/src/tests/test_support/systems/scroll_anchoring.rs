@@ -9,7 +9,7 @@
 
 /// A 100x50 box scrolling a column of 20px rows under one box whose height a
 /// test changes to move everything below it.
-pub const ANCHOR_DOC: &str = r#"<html><head><style>
+pub const ANCHOR_DOC: &str = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 #viewport { width: 100px; height: 50px; overflow: scroll; }
 #grower { width: 100px; height: 20px; }

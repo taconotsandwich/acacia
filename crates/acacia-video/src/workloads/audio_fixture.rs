@@ -136,7 +136,8 @@ fn compile_document(markup: &str) -> acacia_ui_compiler::CompiledUIDocument {
     );
     let manifest = acacia_ui_compiler::assemble_authoring_manifest(&[crate::video_authoring_fragment()])
         .expect("video authoring manifest");
-    acacia_ui_compiler::compile_ui_document("test/video.html", markup, &manifest).expect("video document compiles")
+    acacia_ui_compiler::compile_ui_document("test/video.html", &format!("<!DOCTYPE html>{markup}"), &manifest)
+        .expect("video document compiles")
 }
 #[cfg(all(feature = "audio", feature = "ui"))]
 fn document_path(directory: &std::path::Path, markup: &str) -> std::path::PathBuf {

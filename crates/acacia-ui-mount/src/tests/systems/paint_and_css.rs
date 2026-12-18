@@ -201,7 +201,7 @@ pub(super) fn external_stylesheets_mount_in_authored_order_when_second_loads_fir
 
 /// A document whose `theme.css` link sits between two style blocks.
 const LINK_BETWEEN_STYLES: &str = concat!(
-    "<html><head>",
+    "<!DOCTYPE html><html><head>",
     "<style>.box { width: 10px; } @keyframes pulse { to { opacity: 0; } }</style>",
     "<link rel=\"stylesheet\" href=\"theme.css\">",
     "<style>.box { height: 30px; }</style>",
@@ -315,7 +315,7 @@ fn a_sheet_linked_twice_cascades_at_both_links() {
     use acacia_ui_style::LengthPercentageAuto::Px;
     let (mut world, entity, _) = linked_canvas(
         concat!(
-            "<html><head>",
+            "<!DOCTYPE html><html><head>",
             "<link rel=\"stylesheet\" href=\"theme.css\">",
             "<style>.box { width: 10px; height: 10px; }</style>",
             "<link rel=\"stylesheet\" href=\"theme.css\">",

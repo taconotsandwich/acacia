@@ -46,7 +46,7 @@ fn direction(state: &MountedUIInstance, selector: &str) -> Direction {
 #[test]
 fn a_lang_written_live_restyles_the_lang_readers_under_it() {
     let mut state = resolved(
-        r#"<html><head><style>
+        r#"<!DOCTYPE html><html><head><style>
           :lang(fr) { opacity: 0.5; }
           p:lang(de) { opacity: 0.25; }
           #unknown:lang("") { opacity: 0.75; }
@@ -81,7 +81,7 @@ fn a_lang_written_live_restyles_the_lang_readers_under_it() {
 #[test]
 fn a_dir_written_live_restyles_the_dir_readers_under_it() {
     let mut state = resolved(
-        r#"<html><head><style>
+        r#"<!DOCTYPE html><html><head><style>
           p:dir(rtl) { opacity: 0.5; }
         </style></head><body>
           <div id="outer"><p id="para">abc</p></div>
@@ -125,7 +125,7 @@ fn a_dir_written_live_restyles_the_dir_readers_under_it() {
 #[test]
 fn dir_auto_takes_the_direction_of_its_text() {
     let state = resolved(
-        "<html><head><style>
+        "<!DOCTYPE html><html><head><style>
           :dir(rtl) { opacity: 0.5; }
         </style></head><body dir=\"ltr\">
           <p id=\"hebrew\" dir=\"auto\">12 \u{05d0}\u{05d1} abc</p>
@@ -167,7 +167,7 @@ fn dir_auto_takes_the_direction_of_its_text() {
 #[test]
 fn a_text_edit_restyles_dir_readers_only_when_it_flips_the_direction() {
     let mut state = resolved(
-        r#"<html><head><style>
+        r#"<!DOCTYPE html><html><head><style>
           span:dir(rtl) { opacity: 0.5; }
         </style></head><body>
           <p id="auto" dir="auto"><span id="word">abc</span><span id="reader"></span><span
@@ -233,7 +233,7 @@ fn a_text_edit_restyles_dir_readers_only_when_it_flips_the_direction() {
 #[test]
 fn a_descendant_dir_and_a_field_value_flip_the_automatic_direction() {
     let mut state = resolved(
-        "<html><body>
+        "<!DOCTYPE html><html><body>
           <p id=\"auto\" dir=\"auto\"><span id=\"inner\">\u{05d0}</span>abc</p>
           <input id=\"field\" dir=\"auto\" value=\"abc\">
           <input id=\"written\" dir=\"auto\" value=\"abc\">
@@ -266,7 +266,7 @@ fn a_descendant_dir_and_a_field_value_flip_the_automatic_direction() {
 #[test]
 fn projected_records_give_a_dir_auto_list_its_direction() {
     let markup = concat!(
-        "<html><head><template name=\"row\">",
+        "<!DOCTYPE html><html><head><template name=\"row\">",
         "<div class=\"row\" acacia-item-key=\"$key\" acacia-bind-text=\"$item.label\">\u{05d0}</div>",
         "</template></head><body>",
         "<div id=\"list\" dir=\"auto\" acacia-items=\"items\" acacia-item-template=\"row\"></div>",
@@ -315,7 +315,7 @@ fn projected_records_give_a_dir_auto_list_its_direction() {
 /// one override with another that reads the other way flips its direction.
 #[test]
 fn a_runtime_text_override_flips_the_automatic_direction() {
-    let mut state = resolved(r#"<html><body><p id="auto" dir="auto"></p></body></html>"#);
+    let mut state = resolved(r#"<!DOCTYPE html><html><body><p id="auto" dir="auto"></p></body></html>"#);
     let auto = node(&state, "#auto");
     for (text, expected) in [
         ("abc", Direction::Ltr),
@@ -335,7 +335,7 @@ fn a_runtime_text_override_flips_the_automatic_direction() {
 #[test]
 fn hints_default_summaries_and_typed_values_are_not_text_around_them() {
     let mut state = resolved(
-        "<html dir=\"auto\"><body>
+        "<!DOCTYPE html><html dir=\"auto\"><body>
           <p title=\"\u{05d0}\">12</p>
           <details id=\"details\" dir=\"auto\"><p>\u{05d0}</p></details>
           <div id=\"holder\" dir=\"auto\"><input id=\"inside\"><input id=\"check\" type=\"checkbox\">abc</div>

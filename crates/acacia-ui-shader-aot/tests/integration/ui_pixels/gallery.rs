@@ -73,7 +73,7 @@ fn pump(world: &World, sink: &mut UIDynamicFrameSink<'_>) {
 
 pub(super) fn authored(css: &str, suffix: &str, dynamic: bool, width: u32) -> World {
     let markup = format!(
-        r#"<html><head><style>
+        r#"<!DOCTYPE html><html><head><style>
 html, body {{ margin: 0; padding: 0; width: 100%; height: 100%; }}
 #container {{ width: 100%; height: 64px; container-type: inline-size; }}
 #image {{ position: absolute; left: 8px; top: 8px; width: 32px; height: 32px; object-fit: fill; image-rendering: pixelated; }}

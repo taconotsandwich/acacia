@@ -4,7 +4,7 @@
 
 use super::*;
 
-const HUD_DOC: &str = r#"<html><head><style>
+const HUD_DOC: &str = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 #hud { width: 25%; height: 10px; }
 </style></head><body><div id="hud"></div></body></html>"#;

@@ -30,7 +30,7 @@ fn an_identity_this_mount_never_handed_out_is_refused_rather_than_placed() {
 #[test]
 fn a_hidden_element_has_an_empty_box_and_leaves_the_focus_order() {
     let (mut world, entity) = input_canvas_scaled(
-        r#"<html><head><style>
+        r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 input { width: 20px; height: 20px; }
 </style></head><body><input id="first" type="text"></input><input id="second" type="text"></input></body></html>"#,

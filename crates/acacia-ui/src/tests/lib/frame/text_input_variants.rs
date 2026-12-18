@@ -1,6 +1,6 @@
 fn variant_document(field: &str) -> String {
     format!(
-        r#"<html><head><style>
+        r#"<!DOCTYPE html><html><head><style>
 html, body {{ margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }}
 #f {{ width: 240px; height: 80px; color: #ff0000; }}
 </style></head><body>{field}</body></html>"#

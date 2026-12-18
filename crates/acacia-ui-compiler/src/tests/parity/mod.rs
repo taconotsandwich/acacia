@@ -34,7 +34,7 @@ const DOCUMENT_PATH: &str = "assets/ui/panel.html";
 /// component with a parameter, a named slot and a default one, identities
 /// scoped to the expansion that copied them, a writable text slot, a text and
 /// a scalar binding, and an element an engine package owns.
-const DOCUMENT: &str = r#"<html>
+const DOCUMENT: &str = r#"<!DOCTYPE html><html>
   <body>
     <acacia-component name="x-row">
       <acacia-param name="label" default="idle"></acacia-param>
@@ -54,7 +54,7 @@ const DOCUMENT: &str = r#"<html>
 
 /// A document with two mistakes on two lines: an element no package declares,
 /// and a binding on an element whose content it cannot write.
-const BROKEN: &str = r#"<html>
+const BROKEN: &str = r#"<!DOCTYPE html><html>
   <body>
     <sprocket></sprocket>
     <p acacia-bind-text="score">split <span>text</span></p>

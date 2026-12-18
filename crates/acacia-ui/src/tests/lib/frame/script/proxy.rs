@@ -5,7 +5,7 @@
 
 /// A canvas a proxy presents into: one writable text run and one button.
 const PRESENTED: &str = concat!(
-    r#"<html><body>"#,
+    r#"<!DOCTYPE html><html><body>"#,
     r#"<label id="note">old</label>"#,
     r#"<button id="go">Go</button>"#,
     r#"</body></html>"#,

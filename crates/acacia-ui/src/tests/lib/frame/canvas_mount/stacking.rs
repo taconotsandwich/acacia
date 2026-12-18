@@ -6,7 +6,7 @@ use super::input::{ON_TARGET, input_world, mount_controls, press, settle};
 use super::*;
 
 /// A list a mounted canvas opens as a popup at a point of its own.
-const LIST_DOC: &str = r#"<html><head><style>
+const LIST_DOC: &str = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 #list { width: 100px; height: 120px; }
 </style></head><body><div id="list"></div></body></html>"#;

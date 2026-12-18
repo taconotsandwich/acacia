@@ -1,7 +1,7 @@
 use crate::{MountedUIInstance, UICollectionRecord, UISelectionKey};
 use acacia_ui_api::UICollectionId;
 
-pub const MARKUP: &str = r#"<html><head><style>
+pub const MARKUP: &str = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; }
 acacia-tree-view { width: 200px; height: 100px; }
 </style><template name="row">

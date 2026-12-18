@@ -157,7 +157,7 @@ fn a_press_left_outside_a_window_that_lost_focus_is_cancelled_not_released() {
 
 #[test]
 fn a_cancelled_slider_drag_keeps_its_value_uncommitted() {
-    let doc = r#"<html><head><style>
+    let doc = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 200px; height: 100px; }
 #s { width: 160px; height: 24px; }
 </style></head><body><input id="s" type="range" min="0" max="100" value="0"></body></html>"#;
@@ -186,7 +186,7 @@ html, body { margin: 0; padding: 0; width: 200px; height: 100px; }
 #[test]
 fn a_cancelled_split_drag_commits_no_change() {
     let (mut world, entity) = navigation_world(concat!(
-        r#"<html><head><style>
+        r#"<!DOCTYPE html><html><head><style>
 html, body { width: 100%; height: 100%; margin: 0; padding: 0; }
 acacia-split-view { width: 200px; height: 80px; }
 #first { min-width: 60px; max-width: 120px; }

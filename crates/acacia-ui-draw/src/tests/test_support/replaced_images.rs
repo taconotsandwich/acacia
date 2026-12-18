@@ -104,7 +104,7 @@ pub(crate) fn object_layout(
     }
 }
 
-pub(crate) const IMG_DOC: &str = r#"<html><head><style>
+pub(crate) const IMG_DOC: &str = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 #photo {
   display: flex;

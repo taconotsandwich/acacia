@@ -391,7 +391,7 @@ fn material_instance_renders_writes_properties_applies_opacity_and_clips() {
         return;
     };
     let fixture = compile_fixture(&gpu);
-    let html = r#"<html><head><style>
+    let html = r#"<!DOCTYPE html><html><head><style>
         html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relative; }
         #clipper { position: absolute; left: 0; top: 0; width: 40px; height: 40px; overflow: hidden; }
         #fx {
@@ -496,7 +496,7 @@ fn material_coverage_masks_shader_and_css_animation_interpolates_property() {
     };
     *RECORDED.lock().unwrap() = Vec::new();
     let fixture = compile_fixture(&gpu);
-    let html = r#"<html><head><style>
+    let html = r#"<!DOCTYPE html><html><head><style>
         @keyframes blend {
             from { -acacia-material-mix_amount: 0; }
             to { -acacia-material-mix_amount: 1; }
@@ -558,7 +558,7 @@ fn material_texture_property_samples_default_and_script_override() {
         return;
     };
     let fixture = compile_fixture(&gpu);
-    let html = r#"<html><head><style>
+    let html = r#"<!DOCTYPE html><html><head><style>
         html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relative; }
         #fx {
             position: absolute; left: 0; top: 0; width: 64px; height: 64px;

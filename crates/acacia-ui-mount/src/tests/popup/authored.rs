@@ -5,7 +5,7 @@ use crate::popup::{UIPopupAnchor, UIPopupTag, authored};
 use crate::test_support::systems::navigation_world;
 use crate::{UICollectionId, UICollectionRecord, UISelectionKey, replace_presentation_collection};
 
-const AUTHORED_HTML: &str = r##"<html><head><style>
+const AUTHORED_HTML: &str = r##"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 400px; height: 400px; }
 #anchor-doc { anchor-name: --doc; width: 40px; height: 20px; }
 #other-anchor { anchor-name: --other; width: 40px; height: 20px; }
@@ -310,7 +310,7 @@ fn unanchored_dialog_centers_and_modal_backdrop_targets_dialog() {
     use crate::systems::hit_test::{hit_test_canvas_at, on_popup_box};
     use crate::test_support::systems::{canvas, input_canvas, node_index};
 
-    let html = r#"<html><head><style>
+    let html = r#"<!DOCTYPE html><html><head><style>
         html, body { margin: 0; padding: 0; width: 400px; height: 200px; }
         #anchor { position: absolute; left: 10px; top: 10px; width: 40px; height: 20px; }
         #centered { padding: 0; border: 0; }
@@ -396,7 +396,7 @@ fn unanchored_dialog_layout_matches_html_rendering_rules() {
     use crate::presentation::try_presentation_open_modal;
     use crate::test_support::systems::{canvas, input_canvas, node_index};
 
-    let html = r#"<html><head><style>
+    let html = r#"<!DOCTYPE html><html><head><style>
         html, body { margin: 0; padding: 0; width: 400px; height: 200px; }
         #before { width: 400px; height: 50px; }
         #body-small { width: 100px; height: 40px; }
@@ -495,7 +495,8 @@ fn unanchored_dialog_layout_matches_html_rendering_rules() {
 /// written inside it, keeps it open; a manual popover stays whatever opens.
 #[test]
 fn showing_an_auto_popover_hides_the_other_auto_popovers_but_not_its_ancestors() {
-    let html = r#"<html><head><style>html, body { margin: 0; width: 400px; height: 400px; }</style></head><body>
+    let html = r#"<!DOCTYPE html>
+<html><head><style>html, body { margin: 0; width: 400px; height: 400px; }</style></head><body>
 <div id="first" popover="auto"><button id="opener">Open</button><div id="inner" popover="">Inner</div></div>
 <div id="nested" popover="auto">Nested</div>
 <div id="second" popover="auto">Second</div>
@@ -540,7 +541,8 @@ fn showing_an_auto_popover_hides_the_other_auto_popovers_but_not_its_ancestors()
 fn a_dialog_the_document_wrote_open_stays_closed_once_it_is_closed() {
     use crate::test_support::systems::settle_documents;
 
-    let (mut world, canvas) = navigation_world(r#"<html><body><dialog id="written" open></dialog></body></html>"#);
+    let (mut world, canvas) = navigation_world(r#"<!DOCTYPE html>
+<html><body><dialog id="written" open></dialog></body></html>"#);
     let written = world
         .resource::<crate::UIDocumentStore>()
         .get(canvas)

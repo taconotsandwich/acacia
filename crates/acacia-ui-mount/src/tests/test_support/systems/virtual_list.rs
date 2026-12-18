@@ -8,7 +8,7 @@ pub fn key(index: i64) -> UISelectionKey {
 
 pub fn markup(row_css: &str, attrs: &str) -> String {
     format!(
-        r#"<html><head><style>
+        r#"<!DOCTYPE html><html><head><style>
     html, body {{ margin: 0; padding: 0; width: 100%; height: 100%; }}
     acacia-list-view {{ width: 200px; height: 100px; }}
     acacia-list-view.gapped {{ row-gap: 5px; }}

@@ -7,7 +7,7 @@ use acacia_core::Entity;
 use acacia_ui_api::motion::{UIPropertyBackend, UIPropertyPort};
 use acacia_ui_api::{UIActionId, UIEventKey};
 
-pub const PAGE: &str = r#"<html><head><style>
+pub const PAGE: &str = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; }
 #box, #spin { width: 10px; height: 10px; }
 </style></head><body>
@@ -189,7 +189,7 @@ pub fn an_element_that_names_a_rule_compiles_tracks_through_the_motion_port() {
 
     *RECORDED.lock().unwrap() = Default::default();
     let doc = crate::test_support::document(
-        r#"<html><head><style>
+        r#"<!DOCTYPE html><html><head><style>
         @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
         #box { opacity: 1; animation: fade 1s linear; }
         </style></head><body><div id="box"></div></body></html>"#,

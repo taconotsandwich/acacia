@@ -37,7 +37,7 @@ fn script_select_writes_and_reads_the_same_canonical_option_record() {
 #[test]
 fn collection_options_preserve_key_selection_and_handles_through_script_reorder() {
     use acacia_ui_api::UICollectionId;
-    let html = r#"<html><head><template name="choice"><option id="option" acacia-item-key="$key" acacia-bind-text="$item.label"></option></template></head><body><select id="pick" acacia-items="choices" acacia-item-template="choice"></select></body></html>"#;
+    let html = r#"<!DOCTYPE html><html><head><template name="choice"><option id="option" acacia-item-key="$key" acacia-bind-text="$item.label"></option></template></head><body><select id="pick" acacia-items="choices" acacia-item-template="choice"></select></body></html>"#;
     let (mut world, canvas) = world(html);
     let instance = collection_instance(&world, canvas);
     let collection = UICollectionId::from_name("choices");
@@ -120,7 +120,7 @@ fn collection_options_preserve_key_selection_and_handles_through_script_reorder(
 fn live_select_updates_selectedcontent_on_add_relabel_reorder_and_removal() {
     use acacia_ui_api::UICollectionId;
     let html = concat!(
-        r#"<html><head><template name="choice">"#,
+        r#"<!DOCTYPE html><html><head><template name="choice">"#,
         r#"<option id="option" acacia-item-key="$key" acacia-bind-text="$item.label"></option>"#,
         r#"</template></head><body>"#,
         r#"<select id="pick" acacia-items="choices" acacia-item-template="choice">"#,
@@ -207,7 +207,7 @@ fn live_select_updates_selectedcontent_on_add_relabel_reorder_and_removal() {
 fn select_reads_live_optgroup_options_and_respects_disabled_optgroup() {
     use acacia_ui_api::UICollectionId;
     let html = concat!(
-        r#"<html><head><template name="choice">"#,
+        r#"<!DOCTYPE html><html><head><template name="choice">"#,
         r#"<option id="option" acacia-item-key="$key" acacia-bind-text="$item.label"></option>"#,
         r#"</template></head><body>"#,
         r#"<select id="pick"><optgroup label="Locked" disabled><option value="locked">Locked</option></optgroup>"#,
@@ -265,7 +265,7 @@ fn select_reads_live_optgroup_options_and_respects_disabled_optgroup() {
 fn multiple_select_drops_removed_keys_without_fallback_and_direct_relabel_syncs_selectedcontent() {
     use acacia_ui_api::UICollectionId;
     let html = concat!(
-        r#"<html><head><template name="choice">"#,
+        r#"<!DOCTYPE html><html><head><template name="choice">"#,
         r#"<option id="option" acacia-item-key="$key" acacia-bind-text="$item.label"></option>"#,
         r#"</template></head><body>"#,
         r#"<select id="multi" multiple acacia-items="choices" acacia-item-template="choice">"#,

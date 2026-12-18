@@ -89,7 +89,7 @@ impl UIListenerCallback for Recorder {
 }
 
 const PATH: &str = concat!(
-    r#"<html><body><div id="outer" acacia-on="click" acacia-on-capture="click">"#,
+    r#"<!DOCTYPE html><html><body><div id="outer" acacia-on="click" acacia-on-capture="click">"#,
     r#"<div id="middle" acacia-on="click"><div id="inner"></div></div></div></body></html>"#,
 );
 
@@ -244,7 +244,7 @@ fn replace(world: &mut World, document: &crate::CompiledUIDocument) -> bool {
 }
 
 fn changed_document() -> crate::CompiledUIDocument {
-    crate::test_support::document(r#"<html><body><div id="replaced"></div></body></html>"#)
+    crate::test_support::document(r#"<!DOCTYPE html><html><body><div id="replaced"></div></body></html>"#)
 }
 
 #[test]

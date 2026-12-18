@@ -12,7 +12,7 @@ use crate::ui_document::{UIElementTemplateRegistry, authoring_manifest, describe
 /// A component taking one optional and one required parameter, holding content
 /// in a default slot and a named one, used twice: once filling both places and
 /// once filling neither.
-const COMPONENTS: &str = r#"<html>
+const COMPONENTS: &str = r#"<!DOCTYPE html><html>
   <body>
     <acacia-component name="x-row">
       <acacia-param name="caption" default="none"></acacia-param>
@@ -33,7 +33,7 @@ const COMPONENTS: &str = r#"<html>
 "#;
 
 /// One element of each surface a binding can drive.
-const SURFACES: &str = r#"<html>
+const SURFACES: &str = r#"<!DOCTYPE html><html>
   <body>
     <input type="range" acacia-id="volume">
     <input type="checkbox" acacia-id="mute">
@@ -133,7 +133,7 @@ fn an_element_offers_exactly_the_bindings_the_engine_lets_it_carry() {
 #[test]
 fn a_selection_offers_the_keyed_bindings_the_authored_mode_declares() {
     let description = described(
-        r#"<html><body>
+        r#"<!DOCTYPE html><html><body>
         <acacia-list-view acacia-id="one" aria-multiselectable="false"></acacia-list-view>
         <acacia-list-view acacia-id="many" aria-multiselectable="true"></acacia-list-view>
         <div acacia-id="plain"></div>

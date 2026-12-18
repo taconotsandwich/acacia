@@ -9,7 +9,7 @@
 /// the pointer.
 pub fn overlay_document(policy: &str, inside: &str) -> String {
     format!(
-        r#"<html><head><style>
+        r#"<!DOCTYPE html><html><head><style>
 html, body {{ margin: 0; padding: 0; width: 100%; height: 100%; position: relative; }}
 #under {{ position: absolute; left: 0; top: 0; width: 200px; height: 200px; }}
 #overlay {{ position: absolute; left: 0; top: 0; width: 200px; height: 200px; {policy} }}

@@ -28,7 +28,7 @@ use acacia_ui_mount::{
 use acacia_window::{PRIMARY_WINDOW_ID, WindowCommands, WindowId, WindowInputFrames, WindowState, Windows};
 
 const SECONDARY: WindowId = WindowId(27);
-const MARKUP: &str = r#"<html><head><style>
+const MARKUP: &str = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; }
 #title, #note { display: block; width: 180px; height: 24px; }
 #note.narrow { width: 137px; }

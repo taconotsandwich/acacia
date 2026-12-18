@@ -8,7 +8,7 @@ const SUBMIT: (UIEventId, UIEventPhase) = (UIEventId::Submit, UIEventPhase::End)
 const CLICK: (UIEventId, UIEventPhase) = (UIEventId::Click, UIEventPhase::End);
 const RESET: (UIEventId, UIEventPhase) = (UIEventId::Reset, UIEventPhase::End);
 
-const PAGE: &str = r#"<html><head><style>
+const PAGE: &str = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; width: 300px; height: 300px; }
 input, button { display: block; width: 60px; height: 20px; }
 [popover] { width: 100px; height: 60px; }

@@ -12,7 +12,7 @@ use acacia_rendering_editor::viewport::test_support::import_catalog::publish;
 fn a_ui_document_asset_preview_draws_at_its_own_size_before_it_is_measured() {
     crate::initialize_editor_registry();
     let project = tempfile::tempdir().unwrap();
-    let markup = "<html><body><div>ready</div></body></html>";
+    let markup = "<!DOCTYPE html><html><body><div>ready</div></body></html>";
     let document_id = AssetId::new();
     publish::<acacia_ui_core::CompiledUIDocument>(
         project.path(),

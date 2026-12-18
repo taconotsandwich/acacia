@@ -9,7 +9,7 @@
 // The partition landed before this branch (3c1ae9ec81). These are the tests
 // its three claims ask for, across all three canvas kinds.
 
-const PARTITION_DOC: &str = r#"<html><head><style>
+const PARTITION_DOC: &str = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 #root { width: 100%; height: 100%; background-color: #204080; }
 </style></head><body><div id="root"></div></body></html>"#;

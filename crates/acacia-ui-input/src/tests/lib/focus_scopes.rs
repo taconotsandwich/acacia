@@ -2,7 +2,7 @@
 
 /// The same page with a second dialog inside the first, so a test can watch
 /// focus come back one layer at a time.
-const NESTED_DIALOGS: &str = r#"<html><head><style>
+const NESTED_DIALOGS: &str = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; flex-direction: column; }
 #page { width: 200px; height: 30px; }
 #outer { width: 200px; height: 60px; display: flex; flex-direction: column; }
@@ -13,7 +13,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; fl
 
 /// The same page with a text field on it and one in the dialog, so a test can
 /// select text and watch what each field keeps as the dialog comes and goes.
-const FIELD_DIALOG_PAGE: &str = r#"<html><head><style>
+const FIELD_DIALOG_PAGE: &str = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; flex-direction: column; }
 #name { width: 200px; height: 30px; }
 #dialog { width: 200px; height: 40px; display: flex; flex-direction: column; }

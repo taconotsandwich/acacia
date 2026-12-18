@@ -79,7 +79,7 @@ fn a_mouse_click_is_never_reported_as_a_tap() {
 
 #[test]
 fn a_tap_flips_a_native_toggle_the_way_a_click_does() {
-    let doc = r#"<html><head><style>
+    let doc = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 #t { width: 20px; height: 20px; }
 </style></head><body><input id="t" type="checkbox" command="--confirm"></body></html>"#;
@@ -105,7 +105,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 
 #[test]
 fn a_tap_that_lifts_elsewhere_on_the_control_it_pressed_still_taps() {
-    let doc = r#"<html><head><style>
+    let doc = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relative; }
 #b { position: absolute; left: 0; top: 0; width: 40px; height: 20px; }
 #label { position: absolute; left: 0; top: 0; width: 10px; height: 10px; }
@@ -132,7 +132,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relativ
 
 #[test]
 fn a_tap_that_lifts_outside_the_control_it_pressed_does_not_tap() {
-    let doc = r#"<html><head><style>
+    let doc = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relative; }
 #b { position: absolute; left: 0; top: 0; width: 10px; height: 10px; }
 </style></head><body><div id="b" command="--confirm"></div></body></html>"#;
@@ -335,7 +335,7 @@ fn an_element_that_forbids_pinching_never_pinches() {
 
 #[test]
 fn a_native_slider_owns_the_drag_a_finger_starts_on_it() {
-    let doc = r#"<html><head><style>
+    let doc = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 #s { width: 100px; height: 10px; }
 </style></head><body><input id="s" type="range"></body></html>"#;

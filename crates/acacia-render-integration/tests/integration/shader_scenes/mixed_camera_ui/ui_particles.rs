@@ -83,7 +83,7 @@ fn ui_particles_authoring_requires_vfx_fragment_and_records_package() {
     assert!(
         compile_ui_document(
             "assets/ui/vfx.html",
-            "<html><body><vfx-view></vfx-view></body></html>", // legacy-rejected-in-test
+            "<!DOCTYPE html><html><body><vfx-view></vfx-view></body></html>", // legacy-rejected-in-test
             &vfx_manifest
         )
         .is_err(),

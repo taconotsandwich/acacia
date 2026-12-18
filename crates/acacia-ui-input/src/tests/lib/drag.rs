@@ -2,7 +2,7 @@
 
 /// The same canvas with the drag source inside a control, so a test can make
 /// the source stop accepting input while it is being carried.
-const HELD_DRAG_DOC: &str = r#"<html><head><style>
+const HELD_DRAG_DOC: &str = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relative; }
 #holder { position: absolute; left: 0; top: 0; width: 60px; height: 60px; }
 #source { position: absolute; left: 0; top: 0; width: 60px; height: 60px; }
@@ -339,7 +339,7 @@ fn a_canvas_follows_one_drag_at_a_time() {
 
 /// A drag source and two drop targets side by side, the near one inside a
 /// control so a test can make it stop accepting input mid-drag.
-const TARGETS_DOC: &str = r#"<html><head><style>
+const TARGETS_DOC: &str = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relative; }
 #source { position: absolute; left: 0; top: 0; width: 60px; height: 60px; }
 #holder { position: absolute; left: 100px; top: 0; width: 60px; height: 60px; }

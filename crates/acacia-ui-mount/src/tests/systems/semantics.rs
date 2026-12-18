@@ -57,7 +57,7 @@ pub(super) fn an_author_states_the_meaning_the_engine_cannot_derive() {
 
 #[test]
 fn a_role_name_the_engine_does_not_publish_leaves_the_derived_one() {
-    let doc = r#"<html><head><style>
+    let doc = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 </style></head><body><button role="unknown-role">Go</button></body></html>"#;
     let (mut world, entity) = input_canvas(doc, 200, 200);
@@ -105,7 +105,7 @@ fn the_tree_is_derived_again_only_when_a_node_says_it_moved() {
 
 #[test]
 fn headings_links_landmarks_labels_subtree_names_and_aria_states() {
-    let doc = r#"<html><head><style>
+    let doc = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 </style></head><body>
 <header id="hdr">Top</header>

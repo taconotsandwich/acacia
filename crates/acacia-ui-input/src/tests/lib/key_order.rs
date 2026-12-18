@@ -7,7 +7,7 @@ use crate::test_support::key_order::*;
 use super::*;
 
 /// Two fields side by side and a chord that is neither's.
-const TWO_FIELDS_AND_A_CHORD: &str = r#"<html><head><style>
+const TWO_FIELDS_AND_A_CHORD: &str = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 #first { width: 80px; height: 28px; }
 #second { width: 80px; height: 28px; }

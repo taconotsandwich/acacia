@@ -32,7 +32,7 @@ fn replace_preview(generation: u64) {
     let document = Handle::new(acacia_core::AssetId::NIL);
     assert!(document.set_loading());
     assert!(document.set_loaded(driver::load_document(
-        "<html><head><style>html,body { margin:0; width:100%; height:100%; } \
+        "<!DOCTYPE html><html><head><style>html,body { margin:0; width:100%; height:100%; } \
          img { display:block; width:100%; height:100%; }</style></head><body><img id=\"game\"></body></html>"
     )));
     let world = &mut renderer.app_mut().world;

@@ -31,7 +31,7 @@ fn register_video_authoring() {
 #[test]
 fn inserts_video_template_with_tag_class_and_css() {
     register_video_authoring();
-    const MARKUP: &str = r#"<html>
+    const MARKUP: &str = r#"<!DOCTYPE html><html>
   <head>
     <style>
       #panel { width: 240px; }

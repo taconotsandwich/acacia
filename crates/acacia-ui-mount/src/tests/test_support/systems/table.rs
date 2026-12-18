@@ -2,7 +2,7 @@ use super::{UIDocumentStore, input_canvas, ui_layout_system, ui_style_resolution
 use crate::{MountedUIInstance, UIBindingValue, UICollectionRecord, UISelectionKey, UISemanticRole};
 use acacia_ui_api::{UICollectionFieldId, UICollectionId};
 
-pub const MARKUP: &str = r#"<html><head><style>
+pub const MARKUP: &str = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; }
 table { width: 300px; height: 124px; }
 table.wide { width: 400px; }

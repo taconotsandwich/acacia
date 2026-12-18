@@ -13,7 +13,7 @@
 /// Two 16px squares that do not overlap: `#near` covers logical `[10, 10]` and
 /// `#far` covers logical `[20, 20]`, so a pointer landing on the wrong one is
 /// exactly the "forgot to divide by the scale factor" failure.
-const RETINA_POINTER_DOC: &str = r#"<html><head><style>
+const RETINA_POINTER_DOC: &str = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relative; }
 #near { position: absolute; left: 0; top: 0; width: 16px; height: 16px; }
 #far { position: absolute; left: 16px; top: 16px; width: 16px; height: 16px; }

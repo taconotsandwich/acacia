@@ -287,7 +287,7 @@ fn mounted_child_control_focus_belongs_to_its_host_window_without_declared_child
     let document = acacia_loader::Handle::<acacia_ui_core::CompiledUIDocument>::new(acacia_core::AssetId::new());
     assert!(document.set_loading());
     assert!(document.set_loaded(load_document(
-        r#"<html><body>
+        r#"<!DOCTYPE html><html><body>
         <div style="height: 2000px"></div><button id="deep">Focus</button>
         </body></html>"#
     )));

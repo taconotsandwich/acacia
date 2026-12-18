@@ -12,7 +12,10 @@ const HUD: &str = "assets/ui/hud.html";
 fn imported_ui_project(
     import_cache_retry: Option<ImportCacheRetry>,
 ) -> (tempfile::TempDir, BuildContext, ProjectImportService) {
-    imported_project(import_cache_retry, &[(HUD, "<html><body><p>Score</p></body></html>")])
+    imported_project(
+        import_cache_retry,
+        &[(HUD, "<!DOCTYPE html><html><body><p>Score</p></body></html>")],
+    )
 }
 
 /// A project with `sources`, each a path and its text, imported for a Linux

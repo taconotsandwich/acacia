@@ -33,7 +33,7 @@ fn rect_position(rects: &[acacia_ui_paint::UIRectInstance], color: [f32; 3]) -> 
 
 #[test]
 fn derived_boxes_draw_around_their_owners_children() {
-    let doc = r#"<html><head><style>
+    let doc = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 #panel { display: flex; width: 200px; height: 60px; background-color: rgb(0, 0, 255); }
 #child { width: 20px; height: 20px; background-color: rgb(0, 255, 0); }
@@ -90,7 +90,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 
 #[test]
 fn pseudo_elements_paint_in_z_index_order_with_oof_hoisting_and_opacity() {
-    let doc = r#"<html><head><style>
+    let doc = r#"<!DOCTYPE html><html><head><style>
         html, body { margin: 0; padding: 0; width: 200px; height: 200px; }
         #stage { position: relative; width: 200px; height: 200px; }
         #owner { width: 40px; height: 40px; margin-left: 50px; background-color: rgb(0, 0, 255); }
@@ -142,7 +142,7 @@ fn pseudo_elements_paint_in_z_index_order_with_oof_hoisting_and_opacity() {
 
 #[test]
 fn visibility_hidden_generated_box_paints_nothing() {
-    let doc = r#"<html><head><style>
+    let doc = r#"<!DOCTYPE html><html><head><style>
         html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
         #panel { width: 100px; height: 60px; }
         #panel::before {

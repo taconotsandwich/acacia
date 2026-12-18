@@ -6,7 +6,7 @@ use acacia_ui_mount::UIActionQueueExt;
 use super::*;
 
 /// A field across the top of the mounted canvas and a box filling the rest.
-pub(super) const CONTROLS_DOC: &str = r#"<html><head><style>
+pub(super) const CONTROLS_DOC: &str = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 #field { position: absolute; left: 0; top: 0; width: 120px; height: 20px; }
 #target { position: absolute; left: 0; top: 30px; width: 100%; height: 100%; }

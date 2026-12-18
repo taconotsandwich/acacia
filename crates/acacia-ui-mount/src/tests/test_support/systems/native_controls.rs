@@ -7,7 +7,7 @@ pub fn canvas(
     })
 }
 
-pub const TOGGLE_DOC: &str = r#"<html><head><style>
+pub const TOGGLE_DOC: &str = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 #t { width: 20px; height: 20px; }
 </style></head><body><input id="t" type="checkbox"></body></html>"#;

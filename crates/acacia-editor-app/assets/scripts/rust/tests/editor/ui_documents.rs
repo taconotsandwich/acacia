@@ -11,7 +11,7 @@ fn imported_html_without_authoring_ids_can_be_inspected_and_prepared() {
         .find(|asset| asset.id == snapshot.selected_asset_id)
         .unwrap();
     let source = std::path::Path::new(&snapshot.project_path).join(&asset.path);
-    let markup = "<html><body><div><label>First</label><label>Second</label></div></body></html>";
+    let markup = "<!DOCTYPE html><html><body><div><label>First</label><label>Second</label></div></body></html>";
     std::fs::write(&source, markup).unwrap();
     thread.handle().with_session(|_| ()).unwrap();
     asset_preview::show(&mut app, "world-hierarchy", "asset-structure");
@@ -147,7 +147,8 @@ fn elements_without_ids_fold_one_at_a_time() {
         .find(|asset| asset.id == snapshot.selected_asset_id)
         .unwrap();
     let source = std::path::Path::new(&snapshot.project_path).join(&asset.path);
-    let markup = "<html><body><div><div><label>A</label></div><div><label>B</label></div></div></body></html>";
+    let markup =
+        "<!DOCTYPE html><html><body><div><div><label>A</label></div><div><label>B</label></div></div></body></html>";
     std::fs::write(&source, markup).unwrap();
     thread.handle().with_session(|_| ()).unwrap();
     asset_preview::show(&mut app, "world-hierarchy", "asset-structure");

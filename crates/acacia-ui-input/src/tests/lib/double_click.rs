@@ -8,7 +8,7 @@ use acacia_ui_api::UIPointerButton;
 const DOUBLE: (UIEventId, UIEventPhase) = (UIEventId::DoubleClick, UIEventPhase::End);
 const CLICK: (UIEventId, UIEventPhase) = (UIEventId::Click, UIEventPhase::End);
 
-const DOC: &str = r#"<html><head><style>
+const DOC: &str = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 #pair { position: absolute; left: 0; top: 0; width: 8px; height: 20px; }
 #a, #b { position: absolute; top: 0; width: 4px; height: 20px; }

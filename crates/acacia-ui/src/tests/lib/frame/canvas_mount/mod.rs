@@ -15,7 +15,7 @@ use acacia_ui_mount::canvas::{RenderMode, UICanvas, UICanvasMount};
 /// and holding a menu it can open as a popup, a box drawn over part of the
 /// panel, a box that is laid out but not shown, and a scroller whose second
 /// row is a panel too.
-const HOST_DOC: &str = r#"<html><head><style>
+const HOST_DOC: &str = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 #panel { position: absolute; left: 10%; top: 10%; width: 50%; height: 50%;
   box-sizing: border-box; padding: 10px; border-width: 2px; border-style: solid; border-color: #000000; }
@@ -29,7 +29,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 </style></head><body><div id="panel"><div id="menu"></div></div><div id="cover"></div><div id="veiled"></div><div id="scroller"><div id="spacer"></div><div id="inner"></div></div><div id="hidden"></div></body></html>"#;
 
 /// A mounted document that fills its viewport, with a box half its width.
-const CHILD_DOC: &str = r#"<html><head><style>
+const CHILD_DOC: &str = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 #fill { width: 100%; height: 100%; background-color: #ff0000; }
 #half { position: absolute; left: 0; top: 0; width: 50vw; height: 10px; }

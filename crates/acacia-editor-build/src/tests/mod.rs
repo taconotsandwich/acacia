@@ -10,14 +10,14 @@ fn assets(files: &[(&str, &str)]) -> tempfile::TempDir {
     root
 }
 
-const PANEL: &str = "<html><head><link rel=\"stylesheet\" href=\"panel.css\"></head><body><div class=\"panel\">Panel</div></body></html>";
+const PANEL: &str = "<!DOCTYPE html><html><head><link rel=\"stylesheet\" href=\"panel.css\"></head><body><div class=\"panel\">Panel</div></body></html>";
 
 #[test]
 fn documents_compile_and_icons_copy_under_their_package_path() {
     let root = assets(&[
         ("ui/panel.html", PANEL),
         ("ui/panel.css", ".panel { width: 10px; }"),
-        ("ui/nested/empty.html", "<html><body></body></html>"),
+        ("ui/nested/empty.html", "<!DOCTYPE html><html><body></body></html>"),
         ("icons/tool.png", "png bytes"),
         ("ui/notes.txt", "not a document"),
     ]);
@@ -101,7 +101,7 @@ fn package_base_styles_precede_document_styles_and_support_head_variants() {
 fn package_documents_can_reference_shared_theme_tokens() {
     let root = assets(&[(
         "ui/themed.html",
-        "<html><head><style>.card { background-color: var(--bg-subpanel); }</style></head>\
+        "<!DOCTYPE html><html><head><style>.card { background-color: var(--bg-subpanel); }</style></head>\
          <body><div class=\"card\"><button>Apply</button></div></body></html>",
     )]);
     let out = tempfile::tempdir().unwrap();
@@ -115,7 +115,7 @@ fn package_documents_can_reference_shared_theme_tokens() {
 #[test]
 fn prepared_package_document_inherits_shared_audio_picker_tokens() {
     let html = concat!(
-        "<html><body>",
+        "<!DOCTYPE html><html><body>",
         "<template name=\"audio-doc-panel\">",
         "<option id=\"audio-doc-panel\" class=\"audio-doc-panel\"",
         " acacia-item-key=\"$key\" acacia-bind-text=\"$item.title\"></option>",

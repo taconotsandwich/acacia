@@ -14,10 +14,11 @@ use crate::canvas::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas
 use crate::systems::ui_canvas_sync_system;
 use crate::{UIDocumentStore, UIHandleRefusal};
 
-const FIRST_PAGE: &str = r#"<html><body><p id="first-marker">first</p><input id="query">
+const FIRST_PAGE: &str = r#"<!DOCTYPE html><html><body><p id="first-marker">first</p><input id="query">
 <div id="menu" popover="auto">menu</div></body></html>"#;
 
-const SECOND_PAGE: &str = r#"<html><body><p id="second-marker">second</p><input id="query"></body></html>"#;
+const SECOND_PAGE: &str =
+    r#"<!DOCTYPE html><html><body><p id="second-marker">second</p><input id="query"></body></html>"#;
 
 fn page_canvas(document: AssetId) -> UICanvas {
     UICanvas {

@@ -198,7 +198,7 @@ fn a_canvas_document_is_the_asset_server_handle_for_its_id() {
         .resource::<acacia_loader::AssetServer>()
         .load_from_bytes::<CompiledUIDocument>(
             document,
-            &acacia_ui_mount::test_support::compiled_bytes("<html><body><div>hi</div></body></html>"),
+            &acacia_ui_mount::test_support::compiled_bytes("<!DOCTYPE html><html><body><div>hi</div></body></html>"),
         );
     assert!(loaded.get().is_some());
     let entity = decode(

@@ -1,6 +1,6 @@
 #[test]
 fn native_control_decoration_paints_over_image_backed_box_art() {
-    let doc = r#"<html><head><style>
+    let doc = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 #t {
   width: 24px;
@@ -32,7 +32,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 
 #[test]
 fn visibility_hidden_paints_nothing_but_holds_layout_space() {
-    let doc = r#"<html><head><style>
+    let doc = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 #a { width: 30px; height: 20px; background-color: red; visibility: hidden; }
 #b { width: 40px; height: 20px; background-color: blue; }
@@ -71,7 +71,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 
 #[test]
 fn visibility_inherits_but_visible_child_reveals_and_stays_interactive() {
-    let doc = r#"<html><head><style>
+    let doc = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 #parent { width: 100px; height: 40px; display: flex; visibility: hidden; }
 #inherited { width: 40px; height: 40px; background-color: red; }
@@ -110,7 +110,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 
 #[test]
 fn styled_range_input_paints_track_gradient_fill_and_shadowed_thumb_in_order() {
-    let doc = r#"<html><head><style>
+    let doc = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 #s { appearance: base; width: 112px; height: 22px; padding: 0 6px; box-sizing: border-box; }
 #s::slider-track { height: 4px; border-radius: 999px; background-color: #13141a; }
@@ -168,7 +168,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 
 #[test]
 fn styled_progress_paints_track_and_gradient_fill_and_indeterminate_state() {
-    let doc = r#"<html><head><style>
+    let doc = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 #det, #ind { appearance: base; width: 100px; height: 8px; }
 #det::slider-track, #ind::slider-track { background-color: #13141a; border-radius: 4px; }

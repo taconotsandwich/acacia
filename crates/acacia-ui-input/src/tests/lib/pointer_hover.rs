@@ -9,7 +9,7 @@ use acacia_ui_style::PseudoState;
 
 /// A row holding a label, a second element under it, and fills that say
 /// which state the row is in.
-const ROW_DOC: &str = r#"<html><head><style>
+const ROW_DOC: &str = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 #row { width: 180px; height: 40px; padding: 10px; }
 #label { width: 60px; height: 20px; }
@@ -213,7 +213,7 @@ fn a_window_the_keyboard_is_not_in_still_hovers() {
 }
 
 /// Four 40-pixel rows in a 100-pixel box that scrolls.
-const LIST_DOC: &str = r#"<html><head><style>
+const LIST_DOC: &str = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 #list { width: 200px; height: 100px; overflow-y: scroll; }
 .row { height: 40px; }
@@ -296,7 +296,7 @@ fn content_a_key_scrolls_under_a_still_pointer_asks_for_the_frame_that_hovers_it
 }
 
 /// A box that scrolls across and not down, over content three times as wide.
-const ACROSS_DOC: &str = r#"<html><head><style>
+const ACROSS_DOC: &str = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relative; }
 #across { position: absolute; left: 0; top: 0; width: 100px; height: 50px;
           overflow-x: scroll; overflow-y: hidden; }
@@ -346,7 +346,7 @@ fn shift_turns_a_vertical_wheel_horizontal_except_on_macos() {
 /// A panel inside a frame, holding a row and an element after the row, beside
 /// an element outside both. The row fills while it is hovered, and the panel
 /// fills the element after the row while the panel is.
-const READERS_DOC: &str = r#"<html><head><style>
+const READERS_DOC: &str = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 #row { width: 180px; height: 30px; }
 #label { width: 60px; height: 20px; }
@@ -405,7 +405,7 @@ fn a_hover_change_restyles_only_what_a_rule_reads_it_for() {
 
 #[test]
 fn pointerenter_and_pointerleave_traverse_ancestor_chains_with_lca_trimming() {
-    let doc = r#"<html><head><style>
+    let doc = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 200px; height: 200px; }
 #card { width: 100px; height: 100px; display: flex; flex-direction: column; }
 #a, #b { width: 100px; height: 50px; }

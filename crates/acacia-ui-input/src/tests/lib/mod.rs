@@ -95,7 +95,7 @@ use acacia_window::{PRIMARY_WINDOW_ID, WindowState};
 fn overlapping_buttons_hit_test_highest_z_index() {
     use acacia_ui_mount::UIActionQueueExt;
 
-    let markup = r#"<html><head><style>
+    let markup = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 200px; height: 200px; position: relative; }
 #back { position: absolute; left: 10px; top: 10px; width: 80px; height: 40px; z-index: 1; }
 #front { position: absolute; left: 10px; top: 10px; width: 80px; height: 40px; z-index: 5; }

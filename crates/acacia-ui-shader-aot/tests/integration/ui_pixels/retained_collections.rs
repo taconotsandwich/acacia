@@ -41,7 +41,7 @@ impl Case {
             "<div id=\"list\" acacia-items=\"rows\" acacia-item-template=\"row\"></div>"
         };
         format!(
-            r#"<html><head><style>
+            r#"<!DOCTYPE html><html><head><style>
 html, body {{ margin: 0; padding: 0; width: 100%; height: 100%; }}
 #list {{ position: absolute; left: 4px; top: 4px; width: 56px; height: 44px;
     overflow: hidden; background-color: #102030; color: white;

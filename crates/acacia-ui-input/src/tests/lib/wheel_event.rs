@@ -7,7 +7,7 @@ use acacia_window::{WindowInputFrames, WindowWheel, WindowWheelPhase, WindowWhee
 
 const WHEEL: (UIEventId, UIEventPhase) = (UIEventId::Wheel, UIEventPhase::End);
 
-const DOC: &str = r#"<html><head><style>
+const DOC: &str = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 #scroller { position: absolute; left: 0; top: 0; width: 100px; height: 100px; overflow-y: scroll; }
 #tall { width: 80px; height: 400px; }

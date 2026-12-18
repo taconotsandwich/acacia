@@ -7,7 +7,7 @@
 // -----------------------------------------------------------------------
 
 /// A document with two boxes that could be popups and one to anchor them to.
-const MARKUP: &str = r#"<html><body>
+const MARKUP: &str = r#"<!DOCTYPE html><html><body>
   <div id="bar"><div id="menu"><span id="item">open</span></div></div>
   <div id="other"></div>
 </body></html>"#;
@@ -225,7 +225,7 @@ fn an_open_popup_is_neither_copied_nor_reparented() {
 
 #[test]
 fn place_open_popups_computes_origins_from_mounted_boxes() {
-    let html = r#"<html><head><style>
+    let html = r#"<!DOCTYPE html><html><head><style>
     html, body { margin: 0; padding: 0; width: 200px; height: 200px; }
     #bar { position: absolute; left: 20px; top: 20px; width: 40px; height: 20px; }
     #menu { width: 60px; height: 30px; }

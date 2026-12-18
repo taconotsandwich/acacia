@@ -3,7 +3,7 @@ pub fn empty_doc(css_hrefs: Vec<String>) -> crate::CompiledUIDocument {
         .into_iter()
         .map(|href| format!(r#"<link rel="stylesheet" href="{href}">"#))
         .collect::<String>();
-    crate::test_support::document(&format!("<html><head>{links}</head><body></body></html>"))
+    crate::test_support::document(&format!("<!DOCTYPE html><html><head>{links}</head><body></body></html>"))
 }
 
 pub fn build_test_state(doc: &crate::CompiledUIDocument, key: Option<&str>) -> MountedUIInstance {
@@ -37,7 +37,7 @@ pub fn changed_linked_document_replacement_reuses_key_and_requests_relative_css(
     state.pending_css_keys.clear();
 
     let changed = crate::test_support::document(
-        r#"<html><head><link rel="stylesheet" href="theme.css"></head><body>changed</body></html>"#,
+        r#"<!DOCTYPE html><html><head><link rel="stylesheet" href="theme.css"></head><body>changed</body></html>"#,
     );
     let _ = replace_canvas_state_document(&mut state, &changed);
 

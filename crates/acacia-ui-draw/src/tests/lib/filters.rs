@@ -173,7 +173,7 @@ fn an_authored_backdrop_is_a_clipped_empty_step_before_its_own_content() {
 
 #[test]
 fn a_backdrop_does_not_require_its_box_to_emit_geometry() {
-    let doc = r#"<html><head><style>
+    let doc = r#"<!DOCTYPE html><html><head><style>
         html, body { margin: 0; width: 100%; height: 100%; }
         div { width: 80px; height: 60px; backdrop-filter: contrast(0); }
         </style></head><body><div></div></body></html>"#;

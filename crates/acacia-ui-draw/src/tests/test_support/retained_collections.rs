@@ -3,7 +3,7 @@ use acacia_ui_api::{UICollectionId, UIElementId};
 use acacia_ui_mount::test_support::take;
 use acacia_ui_mount::{UICollectionChange, UICollectionRecord, UISelectionKey};
 
-pub const MARKUP: &str = r#"<html><head><style>
+pub const MARKUP: &str = r#"<!DOCTYPE html><html><head><style>
 html, body { margin:0; padding:0; width:100%; height:100%; }
 #hierarchy, #inspector { position:absolute; left:0; width:100px; height:24px; }
 #hierarchy { top:0; } #inspector { top:24px; }

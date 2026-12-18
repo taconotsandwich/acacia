@@ -52,7 +52,7 @@ fn a_reorder_restyles_only_copies_whose_structural_answers_flip() {
     assert_eq!(actual, expected, "unchanged sibling answers keep their resolved styles");
 }
 
-pub(super) const OUTSIDE: &str = r#"<html><head><style>
+pub(super) const OUTSIDE: &str = r#"<!DOCTYPE html><html><head><style>
 html,body { margin:0; width:100%; height:100%; }
 #chart { width:120px; display:flex; }
 .bar { width:20px; height:20px; }

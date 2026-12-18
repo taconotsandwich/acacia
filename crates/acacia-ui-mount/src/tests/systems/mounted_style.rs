@@ -9,7 +9,7 @@ fn the_runtime_visibility_gate_is_display_none_and_never_defeats_the_author() {
     use acacia_ui_style::Display;
 
     let mut state = resolved(
-        r#"<html><head><style>
+        r#"<!DOCTYPE html><html><head><style>
 #hidden { display: none; }
 </style></head><body><div id="panel"></div><div id="hidden"></div></body></html>"#,
     );
@@ -50,7 +50,7 @@ fn a_closed_popup_is_hidden_by_the_user_agent_sheet_and_an_author_display_shows_
     use acacia_ui_style::Display;
 
     let state = resolved(
-        r#"<html><head><style>
+        r#"<!DOCTYPE html><html><head><style>
 #shown-dialog, #shown-popover { display: flex; }
 </style></head><body>
   <dialog id="plain-dialog"><div id="plain-dialog-child"></div></dialog>
@@ -100,7 +100,7 @@ fn opening_and_closing_toggles_a_popup_whose_page_selects_on_its_open_state() {
         offset: UILengthPercentage::ZERO,
     };
     let mut state = resolved(
-        r#"<html><head><style>
+        r#"<!DOCTYPE html><html><head><style>
 dialog:open, [popover]:popover-open { display: flex; }
 </style></head><body>
   <dialog id="dlg"></dialog>
@@ -132,7 +132,7 @@ dialog:open, [popover]:popover-open { display: flex; }
 #[test]
 fn has_restyles_relational_subjects_when_a_descendant_or_sibling_changes_state() {
     let mut state = resolved(
-        r#"<html><head><style>
+        r#"<!DOCTYPE html><html><head><style>
           #subject:has(.trigger:hover) { opacity: 0.5; }
           #before:has(+ #subject .trigger:focus) { opacity: 0.25; }
         </style></head><body>
@@ -160,7 +160,7 @@ fn has_restyles_relational_subjects_when_a_descendant_or_sibling_changes_state()
 #[test]
 fn changed_attributes_restyle_subjects_siblings_descendants_and_ua_rules() {
     let mut state = resolved(
-        r#"<html><head><style>
+        r#"<!DOCTYPE html><html><head><style>
           #subject:has([data-mode=on]) { opacity: 0.5; }
           [data-mode=on][aria-selected=true] + #after { opacity: 0.25; }
           [data-mode=on] span { opacity: 0.75; }
@@ -209,7 +209,7 @@ fn an_arriving_external_stylesheet_restyles_a_node_nothing_else_would_have_marke
     world.insert_resource(UIDocumentStore::new());
     let entity = world.spawn();
     let mut state =
-        resolved(r#"<html><body><div><div><span id="deep"></span></div></div></body></html>"#);
+        resolved(r#"<!DOCTYPE html><html><body><div><div><span id="deep"></span></div></div></body></html>"#);
     let deep = state.dom().query_selector("#deep").expect("deep");
     assert_eq!(state.style(deep).opacity, 1.0);
     state.for_each_live_node_mut(|mut node| {
@@ -241,7 +241,7 @@ fn an_arriving_external_stylesheet_restyles_a_node_nothing_else_would_have_marke
 #[test]
 fn invalidation_restyles_inherited_disabled_readonly_min_max_and_preserves_default() {
     let mut state = resolved(
-        r#"<html><head><style>
+        r#"<!DOCTYPE html><html><head><style>
             button:enabled { opacity: 1; }
             button:disabled { opacity: 0.4; }
             #num:read-write { opacity: 0.9; }
@@ -306,7 +306,7 @@ fn open_popover_open_and_modal_restyle_on_state_and_popup_transitions() {
     };
 
     let mut state = resolved(
-        r#"<html><head><style>
+        r#"<!DOCTYPE html><html><head><style>
             details, dialog, div, select { z-index: 1; opacity: 1; }
             details:open { z-index: 2; }
             dialog:open { z-index: 3; }
@@ -377,7 +377,7 @@ fn picker_rules_restyle_the_picker_when_its_select_or_the_picker_changes() {
     use acacia_ui_style::ZIndex;
 
     let mut state = resolved(
-        r#"<html><head><style>
+        r#"<!DOCTYPE html><html><head><style>
             select.fancy::picker(select) { opacity: 0.5; }
             select:open::picker(select) { z-index: 2; }
             select::picker(select):hover { z-index: 3; }
@@ -417,7 +417,7 @@ fn picker_rules_restyle_the_picker_when_its_select_or_the_picker_changes() {
 #[test]
 fn a_type_write_restyles_default_readers() {
     let mut state = resolved(
-        r#"<html><head><style>
+        r#"<!DOCTYPE html><html><head><style>
             #box:has(input:default) { opacity: 0.5; }
         </style></head><body><div id="box"><input id="chk" type="checkbox" checked></div></body></html>"#,
     );
@@ -445,7 +445,7 @@ fn a_closed_title_hint_is_hidden_by_the_user_agent_sheet_and_an_author_rule_show
         offset: UILengthPercentage::ZERO,
     };
     let mut state = resolved(
-        r#"<html><head><style>
+        r#"<!DOCTYPE html><html><head><style>
 #shown::-acacia-tooltip { display: flex; }
 </style></head><body>
   <button id="plain" title="Plain">Plain</button>
@@ -483,7 +483,7 @@ fn closing_a_popup_removes_its_open_attribute_and_opening_sets_it() {
         offset: UILengthPercentage::ZERO,
     };
     let mut state = resolved(
-        r#"<html><head><style>
+        r#"<!DOCTYPE html><html><head><style>
 dialog[open] { opacity: 0.5; }
 </style></head><body>
   <dialog id="plain"></dialog>
