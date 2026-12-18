@@ -91,6 +91,7 @@ pub fn ui_layout_system(world: &mut World) {
                 mark_canvas_layout_dirty(state);
                 state.last_layout_size = Some([canvas_w, canvas_h]);
             }
+            sync_device_ratio(state, frame_context.window_scale(state.target_window));
             if !state.any_dirty(DirtyFlags::LAYOUT_DIRTY) {
                 geometry::settle(state);
                 continue;
@@ -224,6 +225,19 @@ fn compute_canvas_layout(
     };
     layout_tree.compute_with_inline(canvas_w, canvas_h, &mut delegate);
     state.layout_tree = layout_tree;
+}
+
+/// Take `device_ratio`, the device pixels per layout pixel of the window
+/// `state` is drawn on, and lay the canvas out again when it changed: its
+/// lines are built from font metrics on whole device pixels, so every shape
+/// and line placed at the old ratio is dropped.
+fn sync_device_ratio(state: &mut MountedUIInstance, device_ratio: f32) {
+    if state.device_ratio == device_ratio {
+        return;
+    }
+    state.device_ratio = device_ratio;
+    super::text::mark_text_dirty(state);
+    mark_canvas_layout_dirty(state);
 }
 
 pub(super) fn layout_size_changed(last: Option<[f32; 2]>, width: f32, height: f32) -> bool {

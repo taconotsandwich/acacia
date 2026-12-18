@@ -450,6 +450,7 @@ impl MountedUIInstance {
                 text_fields: &self.text_fields,
                 parts: &self.parts,
                 fonts: &self.font_metrics,
+                device_ratio: self.device_ratio,
             },
             layout_tree: &self.layout_tree,
             inline_layout: &self.inline_layout,
@@ -479,6 +480,7 @@ impl MountedUIInstance {
             text_fields: &self.text_fields,
             parts: &self.parts,
             fonts: &self.font_metrics,
+            device_ratio: self.device_ratio,
         };
         (view, &mut self.layout_tree, &mut self.measure_cache, &self.generated)
     }

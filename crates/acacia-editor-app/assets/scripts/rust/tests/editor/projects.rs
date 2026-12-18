@@ -53,8 +53,7 @@ fn the_scrim_cancels_the_panel_keeps_and_enter_creates() {
 }
 
 /// The error row exists only while there is an error and grows the dialog by
-/// the design's 14 px row gap and one 14.52 px line; typing clears it. Layout
-/// snaps edges to whole pixels, so the growth lands within a pixel of that.
+/// the design's 14 px row gap and one 14.52 px line; typing clears it.
 #[test]
 fn the_error_row_shows_only_with_an_error() {
     let (mut app, thread, entity) = fixture();
@@ -210,10 +209,9 @@ fn the_footer_names_the_path_the_project_will_be_created_at() {
 }
 
 /// A card shows its template's editor icon at 12 px, 6 px before the label.
-/// The footer sits 4 px further below the cards than the dialog's row gap and
-/// holds the path level with the buttons. Layout snaps edges to whole pixels,
-/// so the path's line is as tall as the buttons: a line of odd height would
-/// centre half a pixel off them.
+/// The footer sits 4 px further below the cards than the dialog's row gap,
+/// as paint draws them, and holds the path level with the buttons: the
+/// path's line is as tall as the buttons, so the two share a middle.
 #[test]
 fn template_cards_and_the_footer_keep_the_design_spacing() {
     let (mut app, thread, entity) = fixture();
@@ -240,7 +238,7 @@ fn template_cards_and_the_footer_keep_the_design_spacing() {
         rect("new-project-confirm"),
     );
     assert_eq!(
-        confirm.y - (templates.y + templates.height.get()),
+        painted_edge(&app, confirm.y) - painted_edge(&app, templates.y + templates.height.get()),
         18.0,
         "14 px row gap and 4 px footer padding"
     );

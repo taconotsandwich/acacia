@@ -272,7 +272,7 @@ fn the_slide_is_how_far_the_shift_moved_the_popup() {
 }
 
 #[test]
-fn a_popup_lands_on_whole_pixels() {
+fn a_popup_centred_against_an_odd_anchor_keeps_its_half_pixel() {
     // A 25-wide anchor centres a 60-wide popup at 62.5 across.
     let odd = [80.0, 90.0, 25.0, 20.0];
     let placed = place_popup(
@@ -282,8 +282,8 @@ fn a_popup_lands_on_whole_pixels() {
         placement(UIPopupSide::Bottom, UIPopupAlignment::Center),
     );
 
-    assert_eq!(placed.origin, [63.0, 110.0]);
-    assert_eq!(placed.slide, [0.5, 0.0], "and has moved it by the half");
+    assert_eq!(placed.origin, [62.5, 110.0]);
+    assert_eq!(placed.slide, [0.0, 0.0], "and has not moved it");
 }
 
 #[test]

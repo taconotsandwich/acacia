@@ -32,9 +32,17 @@ fn retina_window_rasterizes_glyphs_at_the_physical_size_and_paints_logical_quads
             "glyph {index} advance must stay logical"
         );
         assert_eq!(
-            (logical.layout_x, logical.x, logical.y),
-            (physical.layout_x, physical.x, physical.y),
+            (logical.layout_x, logical.x),
+            (physical.layout_x, physical.x),
             "glyph {index} keeps its logical layout position and pen"
+        );
+        // The 16px label's 16.32px ascent and 4.8px descent go to 16 and 5
+        // on 1x pixels and to 16.5 and 5 on 2x ones, so the baseline of its
+        // 20px line lies 15.5 and 15.75 below the line's top.
+        assert_eq!(
+            [logical.y, physical.y],
+            [15.5, 15.75],
+            "glyph {index} sits on its line's baseline on each display's pixels"
         );
         assert!(
             (logical.width - physical.width).abs() <= 1.0

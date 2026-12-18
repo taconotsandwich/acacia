@@ -741,6 +741,8 @@ fn collect_shape(
                 top: line_top,
                 y: line_y,
                 line_height,
+                ascent: run.max_ascent,
+                descent: run.max_descent,
             };
             let mut line_width = run.w;
             if source_line == 0 && line_idx == 0 {

@@ -23,12 +23,36 @@ pub(crate) fn uniform_pixel_grid(map: [f32; 6]) -> Option<UIPixelGrid> {
         })
 }
 
+/// The span from `start` to `start + length` along one axis of a grid that
+/// puts `local` at `local * scale + offset`, with both its ends moved onto
+/// the nearest pixel edge, as `[start, length]` again.
+///
+/// Halves round up at both ends, so a span keeps a whole-pixel length
+/// wherever it starts, and two spans that meet at one value in layout meet
+/// at one pixel edge here: no gap opens between them and neither covers the
+/// other. `scale` is finite and not zero.
+pub(crate) fn whole_pixel_span(start: f32, length: f32, scale: f32, offset: f32) -> [f32; 2] {
+    let whole = |local: f32| ((local * scale + offset + 0.5).floor() - offset) / scale;
+    let near = whole(start);
+    [near, whole(start + length) - near]
+}
+
 impl UIPixelGrid {
     /// The canvas's own units, for a canvas no attachment is known to draw.
     pub const CANVAS: Self = Self {
         scale: [1.0; 2],
         offset: [0.0; 2],
     };
+
+    /// Move a box's four edges onto the nearest pixel edges of this grid,
+    /// each axis by [`whole_pixel_span`]. The grid is one
+    /// [`uniform_pixel_grid`] gave, so its scale is finite and positive.
+    pub(crate) fn snap_box(self, position: &mut [f32; 2], size: &mut [f32; 2]) {
+        for axis in 0..2 {
+            [position[axis], size[axis]] =
+                whole_pixel_span(position[axis], size[axis], self.scale[axis], self.offset[axis]);
+        }
+    }
 
     /// The map from a batch's instances onto these pixels, through the
     /// batch's own `transform` first, or `None` when that transform tilts the

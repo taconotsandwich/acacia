@@ -188,24 +188,30 @@ fn is_font_entry(entry: &CatalogEntry) -> bool {
 /// document's text nodes, so their shape is rebuilt instead of lost.
 fn mark_all_text_dirty(store: &mut UIDocumentStore) {
     for (_entity, state) in store.iter_mut() {
-        state.shaped_text.clear();
-        state.shaped_text_keys.clear();
-        state.shaped_text_atlas_keys.clear();
-        state.measure_cache.clear();
-        state.inline_layout.formatted.clear();
-        state
-            .inline_layout
-            .relayout
-            .extend(state.inline_layout.contexts.keys().copied());
-        // A derived box holds its own shape rather than an entry in the table
-        // just cleared, so the shape and the key that would have let it be
-        // kept are dropped here instead.
-        for (_slot, derived) in state.generated.iter_mut() {
-            derived.shaped = None;
-            derived.shape_key = None;
-        }
-        mark_text_nodes_dirty(state, DirtyFlags::PAINT_DIRTY | DirtyFlags::LAYOUT_DIRTY);
+        mark_text_dirty(state);
     }
+}
+
+/// Drop every shape and formatted line of `state`, and mark what shaped them
+/// to be laid out and painted again.
+pub(super) fn mark_text_dirty(state: &mut MountedUIInstance) {
+    state.shaped_text.clear();
+    state.shaped_text_keys.clear();
+    state.shaped_text_atlas_keys.clear();
+    state.measure_cache.clear();
+    state.inline_layout.formatted.clear();
+    state
+        .inline_layout
+        .relayout
+        .extend(state.inline_layout.contexts.keys().copied());
+    // A derived box holds its own shape rather than an entry in the table
+    // just cleared, so the shape and the key that would have let it be
+    // kept are dropped here instead.
+    for (_slot, derived) in state.generated.iter_mut() {
+        derived.shaped = None;
+        derived.shape_key = None;
+    }
+    mark_text_nodes_dirty(state, DirtyFlags::PAINT_DIRTY | DirtyFlags::LAYOUT_DIRTY);
 }
 
 /// Apply `flags` to every node whose display text is shaped: the document's own
@@ -270,9 +276,9 @@ pub fn ui_text_shaping_system(world: &mut World) {
         let target_scale = frame_context.window_scale(state.target_window);
         if state.atlas_scale != target_scale {
             // The target window changed display scale, so every glyph needs a
-            // bitmap at the new physical size and a fresh placement. Authored
-            // layout is expressed in logical pixels and survives the change, so
-            // this invalidates atlas placement and paint and nothing else.
+            // bitmap at the new physical size and a fresh placement. Layout
+            // has already built the lines on the new device pixels, so this
+            // invalidates atlas placement and paint.
             state.atlas_scale = target_scale;
             state.shaped_text_atlas_keys.clear();
             mark_text_nodes_dirty(state, DirtyFlags::PAINT_DIRTY);

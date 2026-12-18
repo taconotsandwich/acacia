@@ -37,6 +37,8 @@ fn line(glyphs: Vec<ShapedGlyph>, source_line: usize, top: f32, rtl: bool) -> Sh
         top,
         y: top + 16.0,
         line_height: 20.0,
+        ascent: 16.0,
+        descent: 4.0,
     }
 }
 

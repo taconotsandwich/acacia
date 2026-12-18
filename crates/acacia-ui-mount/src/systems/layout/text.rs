@@ -252,6 +252,7 @@ pub(in crate::systems) fn measure_text_node(
             max_width,
             LineOverflow::Clip,
             &[],
+            view.device_ratio(),
         )),
     };
     ctx.measured_baseline = shaped.lines.first().map(|line| line.y);
@@ -273,7 +274,8 @@ pub(in crate::systems) fn measure_text_node(
 /// neighbouring fragments decide how white space collapses.
 ///
 /// `box_width` is the width of the box the text is laid out in; the width it
-/// shapes at is resolved from it through [`shaping_width`].
+/// shapes at is resolved from it through [`shaping_width`]. `device_ratio` is
+/// the device pixels per layout pixel a `normal` line height is rounded to.
 ///
 /// Under `text-fit` the size is searched for on whole lines, never on lines
 /// `text-overflow` has cut: a cut line always fits its box, which would pick
@@ -286,6 +288,7 @@ fn shape_node_text(
     box_width: f32,
     overflow: LineOverflow,
     ranges: &[ClassedRange],
+    device_ratio: f32,
 ) -> ShapedText {
     #[cfg(any(test, feature = "test-support"))]
     crate::test_support::record(crate::test_support::Work::Shape(u32::MAX));
@@ -300,6 +303,7 @@ fn shape_node_text(
             box_width,
             overflow,
             ranges,
+            device_ratio,
         );
     };
     let (size, whole) = fitted_size(
@@ -316,19 +320,30 @@ fn shape_node_text(
                 box_width,
                 LineOverflow::Clip,
                 ranges,
+                device_ratio,
             )
         },
     );
     match overflow {
         LineOverflow::Clip => whole,
-        LineOverflow::Ellipsis { .. } => {
-            shape_at(font_system, style, text, size, max_width, box_width, overflow, ranges)
-        }
+        LineOverflow::Ellipsis { .. } => shape_at(
+            font_system,
+            style,
+            text,
+            size,
+            max_width,
+            box_width,
+            overflow,
+            ranges,
+            device_ratio,
+        ),
     }
 }
 
 /// Shape `text` at `font_size`, with the line height resolved against that
-/// size, at `max_width`, with the runs of it `ranges` put classes on.
+/// size at `device_ratio`, at `max_width`, with the runs of it `ranges` put
+/// classes on. Each line's baseline is where the line box built on whole
+/// device pixels holds it, as in an inline formatting context.
 #[allow(clippy::too_many_arguments)]
 fn shape_at(
     font_system: &mut FontSystem,
@@ -339,8 +354,9 @@ fn shape_at(
     box_width: f32,
     overflow: LineOverflow,
     ranges: &[ClassedRange],
+    device_ratio: f32,
 ) -> ShapedText {
-    let line_height = line_height_in(&font_system.metrics_source(), style, font_size);
+    let line_height = line_height_in(&font_system.metrics_source(), style, font_size, device_ratio);
     let family = style.font_family.clone();
     let weight = style.font_weight;
     let mut shaper = TextShaper::new(font_system, font_size, line_height);
@@ -371,7 +387,9 @@ fn shape_at(
         text_underline_offset: resolve_underline_offset(style, font_size),
         ..Default::default()
     };
-    shaper.shape(font_system, &prepared, attributes, max_width)
+    let mut shaped = shaper.shape(font_system, &prepared, attributes, max_width);
+    crate::systems::inline_layout::geometry::place_baselines_on_device_pixels(&mut shaped, device_ratio);
+    shaped
 }
 
 /// After layout settles, reshape any text node whose final layout width differs
@@ -418,7 +436,15 @@ pub(super) fn reshape_text_at_final_widths(state: &mut MountedUIInstance, font_s
             }
             continue;
         }
-        let shaped = shape_node_text(font_system, state.style(idx), &text, box_width, overflow, &[]);
+        let shaped = shape_node_text(
+            font_system,
+            state.style(idx),
+            &text,
+            box_width,
+            overflow,
+            &[],
+            state.device_ratio,
+        );
         state.measure_cache.insert(key.clone(), shaped.clone());
         state.shaped_text_keys.insert(idx, key);
         state.shaped_text_atlas_keys.remove(&idx);
@@ -493,11 +519,17 @@ pub(super) fn reshape_control_display_text(state: &mut MountedUIInstance, font_s
             }
             continue;
         }
-        let mut shaped = state
-            .measure_cache
-            .get(&key)
-            .cloned()
-            .unwrap_or_else(|| shape_node_text(font_system, style, &display, box_width, overflow, &ranges));
+        let mut shaped = state.measure_cache.get(&key).cloned().unwrap_or_else(|| {
+            shape_node_text(
+                font_system,
+                style,
+                &display,
+                box_width,
+                overflow,
+                &ranges,
+                state.device_ratio,
+            )
+        });
         shaped.ranges = classes;
         state.measure_cache.insert(key.clone(), shaped.clone());
         state.shaped_text_keys.insert(control, key);
@@ -520,6 +552,7 @@ pub(super) fn reshape_control_display_text(state: &mut MountedUIInstance, font_s
 /// share one entry and two that would not never collide.
 fn generated_shape_key(
     fonts: &FontMetricsSource,
+    device_ratio: f32,
     owner: u32,
     derived: &GeneratedBox,
     box_width: f32,
@@ -531,7 +564,7 @@ fn generated_shape_key(
         width_bucket(deciding_width(style, box_width)),
         text,
         style,
-        line_height_in(fonts, style, style.font_size),
+        line_height_in(fonts, style, style.font_size, device_ratio),
         text_direction(style),
         line_overflow(style.text_overflow, style.overflow().x, box_width),
     ))
@@ -551,6 +584,7 @@ pub(super) fn reshape_generated_content(state: &mut MountedUIInstance, font_syst
         layout_tree,
         measure_cache,
         font_metrics,
+        device_ratio,
         ..
     } = state;
     for (&(owner, _slot), derived) in generated.iter_mut() {
@@ -558,7 +592,7 @@ pub(super) fn reshape_generated_content(state: &mut MountedUIInstance, font_syst
         // box: shaping at the border box would wrap at a different width than
         // the size the layout was computed from.
         let box_width = layout_tree.content_box(derived.taffy_node).0;
-        let key = generated_shape_key(font_metrics, owner, derived, box_width);
+        let key = generated_shape_key(font_metrics, *device_ratio, owner, derived, box_width);
         if derived.shape_key == key {
             continue;
         }
@@ -572,6 +606,7 @@ pub(super) fn reshape_generated_content(state: &mut MountedUIInstance, font_syst
                     box_width,
                     line_overflow(style.text_overflow, style.overflow().x, box_width),
                     &[],
+                    *device_ratio,
                 );
                 measure_cache.insert(key.clone(), shaped.clone());
                 shaped

@@ -72,13 +72,49 @@ pub use node::MountedNode;
 pub use node::{SelectionStyle, VectorImageSource};
 pub use values::{MountedSelection, UISelectionKey};
 
-/// The line height in pixels of text `font_size` tall styled `style`, with a
-/// `normal` line height measured in the first available font of `fonts`.
-pub(crate) fn line_height_in(fonts: &acacia_ui_text::FontMetricsSource, style: &ComputedStyle, font_size: f32) -> f32 {
+/// `length` layout pixels moved to the nearest whole device pixel, at
+/// `device_ratio` device pixels per layout pixel.
+///
+/// A line box is built from its fonts' ascent, descent and line gap on whole
+/// device pixels: HTML leaves those values to the browser, and Chrome rounds
+/// each of them this way before it lays a line out.
+pub(crate) fn on_device_pixels(length: f32, device_ratio: f32) -> f32 {
+    (length * device_ratio).round() / device_ratio
+}
+
+/// How far above and below its baseline a line `line_height` tall reaches
+/// around text that reaches `ascent` above it and `descent` below: the
+/// text's content area on whole device pixels, at `device_ratio` device
+/// pixels per layout pixel, with half the leading on either side (CSS 2.1
+/// §10.8.1).
+pub(crate) fn line_span(ascent: f32, descent: f32, line_height: f32, device_ratio: f32) -> [f32; 2] {
+    let [ascent, descent] = [ascent, descent].map(|length| on_device_pixels(length, device_ratio));
+    let half_leading = (line_height - (ascent + descent)) * 0.5;
+    [ascent + half_leading, descent + half_leading]
+}
+
+/// The line height in pixels of text `font_size` tall styled `style`, at
+/// `device_ratio` device pixels per layout pixel. A `normal` line height is
+/// the ascent, descent and line gap of the first available font of `fonts`,
+/// each on whole device pixels.
+pub(crate) fn line_height_in(
+    fonts: &acacia_ui_text::FontMetricsSource,
+    style: &ComputedStyle,
+    font_size: f32,
+    device_ratio: f32,
+) -> f32 {
     use acacia_ui_style::units::FontMetrics;
 
     let metrics = fonts.unit_metrics(&style.font_family, style.font_weight, style.font_style);
-    style.line_height.resolve(font_size, metrics)
+    match (style.line_height, metrics.ascent, metrics.descent) {
+        (acacia_ui_style::LineHeight::Normal, Some(ascent), Some(descent)) => {
+            [ascent, descent, metrics.line_gap.unwrap_or(0.0)]
+                .into_iter()
+                .map(|em| on_device_pixels(em * font_size, device_ratio))
+                .sum()
+        }
+        _ => style.line_height.resolve(font_size, metrics),
+    }
 }
 
 /// The width in pixels of one `ch` of text `font_size` tall styled `style`: the
@@ -118,6 +154,9 @@ pub struct MountedDom<'a> {
     pub parts: &'a parts::PartStyles,
     /// The fonts line heights and font-relative lengths are measured in.
     fonts: &'a acacia_ui_text::FontMetricsSource,
+    /// Device pixels per layout pixel, which line boxes round their fonts'
+    /// vertical metrics to.
+    device_ratio: f32,
 }
 
 impl<'a> MountedDom<'a> {
@@ -132,12 +171,24 @@ impl<'a> MountedDom<'a> {
             text_fields: &instance.text_fields,
             parts: &instance.parts,
             fonts: &instance.font_metrics,
+            device_ratio: instance.device_ratio,
         }
     }
 
     /// The line height in pixels of text `font_size` tall styled `style`.
     pub(crate) fn line_height(self, style: &ComputedStyle, font_size: f32) -> f32 {
-        line_height_in(self.fonts, style, font_size)
+        line_height_in(self.fonts, style, font_size, self.device_ratio)
+    }
+
+    /// Device pixels per layout pixel on the window the document is drawn on.
+    pub(crate) fn device_ratio(self) -> f32 {
+        self.device_ratio
+    }
+
+    /// `length` layout pixels on the nearest whole device pixel of the window
+    /// the document is drawn on.
+    pub(crate) fn on_device_pixels(self, length: f32) -> f32 {
+        on_device_pixels(length, self.device_ratio)
     }
 
     /// The width in pixels of one `ch` of text `font_size` tall styled `style`.
@@ -255,8 +306,14 @@ pub struct MountedUIInstance {
     /// Display scale the glyph placement in `shaped_text` was resolved at.
     /// Glyphs are rasterized at `font-size * atlas_scale` physical pixels, so a
     /// target window that changes scale re-resolves placement and repaints.
-    /// Authored layout is logical and is not affected.
+    /// Authored layout is logical; only its line boxes follow the scale,
+    /// through `device_ratio`.
     pub atlas_scale: f32,
+    /// Device pixels per layout pixel on the window the canvas is drawn on,
+    /// as of its last layout. Line boxes put their fonts' ascents, descents
+    /// and line gaps on whole device pixels, so a window that changes scale
+    /// lays the canvas out again.
+    pub(crate) device_ratio: f32,
     /// Atlas placement revision used by stored glyph UVs and text geometry.
     pub atlas_placement_revision: u64,
     /// Measure-time shaping cache keyed by DOM node, width bucket, and the
@@ -493,6 +550,7 @@ impl MountedUIInstance {
             shaped_text_keys: HashMap::new(),
             shaped_text_atlas_keys: HashMap::new(),
             atlas_scale: 1.0,
+            device_ratio: 1.0,
             atlas_placement_revision: 0,
             measure_cache: HashMap::new(),
             inline_layout: InlineLayoutState::default(),

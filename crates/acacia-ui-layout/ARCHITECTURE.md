@@ -2,14 +2,14 @@
 
 The box layout of the UI: turns a computed style from `acacia-ui-style`
 into a `taffy` style and runs block, flex and grid layout over a tree of
-UI boxes, rounding the result onto whole pixels.
+UI boxes, keeping the fractional positions and sizes it gives.
 
 Package: `acacia-ui`. Zone: runtime.
 
 ## Responsibilities
 
 - Owns `LayoutTree`, the tree `taffy` lays out, with its own generational
-  node storage, per-node dirty flags, baselines and rounded geometry.
+  node storage, per-node dirty flags, baselines and placed geometry.
 - Owns the conversion from `ComputedStyle` to `taffy::Style`
   (`computed_to_taffy`), with the CSS rules `taffy` does not model:
   `content-box` sizing, scrollbar gutters, `auto` overflow, inline
@@ -29,7 +29,7 @@ Package: `acacia-ui`. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `tree` | `LayoutTree`, `UINodeData`, `LayoutError`; `compute_with_measure`, rounding in root space, containing blocks and hoisted out-of-flow children |
+| `tree` | `LayoutTree`, `UINodeData`, `LayoutError`; `compute_with_measure`, placing boxes from the root, containing blocks and hoisted out-of-flow children |
 | `src/tree/inline.rs` | `InlineLayoutDelegate`, `InlineContext`, `InlineWidth`, `InlineOutput`, `AtomicLayout`; `compute_with_inline` and inline context layout |
 | `src/tree/taffy_view.rs` | `LayoutTreeView`, the `taffy` trait implementations over the tree: dispatch to inline, block, flex, grid and table layout, caching, `calc()` and top-layer deferral |
 | `src/tree/table.rs`, `src/tree/table/` | table layout: `grid` (captions, columns, row groups in display order, rows, cell slots), `sizing` (cell width bounds, automatic and fixed column widths), row heights, collapsed borders and placement |
@@ -42,8 +42,8 @@ Package: `acacia-ui`. Zone: runtime.
 ## Key types
 
 - `LayoutTree`: slots addressed by `taffy::NodeId` (slot index and
-  generation), each with its parent, children, `taffy` cache, unrounded
-  and rounded layout, and the out-of-flow boxes hoisted to it.
+  generation), each with its parent, children, `taffy` cache, layout,
+  and the out-of-flow boxes hoisted to it.
 - `LayoutStyle`: what `computed_to_taffy` returns. It derefs to
   `taffy::Style` and carries `CalcId` handles for `calc()` lengths that
   mix lengths and percentages, plus the style they were built against.
@@ -75,10 +75,10 @@ Package: `acacia-ui`. Zone: runtime.
    its container lengths against its inner size; leaves call `measure`,
    which can report a content baseline; an inline context calls
    `layout_inline` at a definite, fit-content, min- or max-content width.
-3. Rounding walks the tree from the root, snapping every box edge to
-   whole pixels of the root's space; hoisted children round against their
-   containing block, not their static parent.
-4. Boxes whose rounded geometry changed accumulate until
+3. A walk from the root places every box it reaches where layout put
+   it; hoisted children are placed against their containing block, not
+   their static parent.
+4. Boxes whose geometry changed accumulate until
    `take_layout_changes`; a box that resized bumps its `size_revision`,
    a box whose first baseline changed bumps its `baseline_revision`.
 
@@ -92,8 +92,8 @@ Package: `acacia-ui`. Zone: runtime.
    `into_parts` drops the deferred `calc()` for that field only, so an
    explicit override always wins.
 3. Using a removed node's id panics; generations skip zero on wrap.
-4. Rounding works in the root's space: each edge is rounded where it
-   lies, so boxes that meet in exact layout still meet after rounding.
+4. Layout never rounds: every position, size, border and padding keeps
+   its fractions; paint alone snaps box edges onto device pixels.
 5. `VisualOrder` sorts by `(order, source index)` on flex and grid boxes
    and accepts explicit traversals (`record_explicit`). Layout, paint and
    hit testing walk it; the document keeps its authored order.
@@ -137,7 +137,7 @@ Package: `acacia-ui`. Zone: runtime.
 
 - Unit tests in `src/tests/`: `src/tests/lib/` covers flex, grid, block
   flow, box sizing, tracks, overflow, gutters, containing blocks,
-  rounding, `calc()`, box edges (`edges.rs`), tables (`tables.rs`),
+  fractional boxes, `calc()`, box edges (`edges.rs`), tables (`tables.rs`),
   margin collapsing (`margins.rs`) and inline contexts (`inline.rs`);
   `src/tests/order/` covers `VisualOrder`; `src/tests/convert.rs` the
   style conversion.

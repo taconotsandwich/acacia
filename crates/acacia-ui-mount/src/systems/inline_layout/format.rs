@@ -89,6 +89,8 @@ pub(super) struct Formatter<'a> {
     pub(super) state: &'a MountedUIInstance,
     pub(super) root: u32,
     pub(super) width: f32,
+    /// How far past its width a line may run before it breaks.
+    slack: f32,
     /// The definite height percentages on the lines resolve against, or
     /// infinite.
     pub(super) container_height: f32,
@@ -119,12 +121,17 @@ pub(super) struct Formatter<'a> {
 /// once no float reaches that far down.
 pub(super) type FloatBands<'f> = &'f dyn Fn(f32, f32) -> Option<[f32; 2]>;
 
-/// Where a context's lines go: the width they are broken at, the definite
-/// height percentages on them resolve against (infinite when there is
-/// none), and the floats beside them.
+/// Where a context's lines go: the width they are aligned in and their
+/// percentages resolve against, how much further they may reach before they
+/// break, the definite height percentages on them resolve against (infinite
+/// when there is none), and the floats beside them.
 #[derive(Clone, Copy)]
 pub(super) struct LineSpace<'f> {
     pub(super) width: f32,
+    /// How far past `width` a line may run before it breaks: zero, but for
+    /// a box as wide as a measure of its lines found them, whose lines break
+    /// where that measure broke them (see `cache::break_width`).
+    pub(super) slack: f32,
     pub(super) container_height: f32,
     pub(super) floats: Option<FloatBands<'f>>,
 }
@@ -143,7 +150,7 @@ pub(super) fn format_context(
     let Some((min, max)) = root_style.text_fit.size_bounds(font_size, space.width) else {
         return format_scaled(state, root, space, items, bidi, 1.0, true, font_system);
     };
-    let fits = |formatted: &FormattedContext| formatted.intrinsic_size[0] <= space.width;
+    let fits = |formatted: &FormattedContext| formatted.intrinsic_size[0] <= space.width + space.slack;
     let (size, whole) = fitted_size(min, max, fits, |size| {
         let scale = size / font_size;
         format_scaled(state, root, space, items.clone(), bidi, scale, false, font_system)
@@ -203,6 +210,7 @@ fn format_scaled(
         state,
         root,
         width,
+        slack: space.slack,
         container_height: space.container_height,
         breaks: BreakPolicy::resolve(root_style.white_space, root_style.overflow_wrap, root_style.word_break),
         default_line_height,
@@ -578,8 +586,15 @@ impl Formatter<'_> {
         let min_lh = shaped_line.line_height.max(self.default_line_height);
         self.current_line_mut().min_height = self.current_line().min_height.max(min_lh);
 
-        let line_span_ascent = shaped_line.y - shaped_line.top;
-        let line_span_descent = (shaped_line.line_height - line_span_ascent).max(0.0);
+        // The text's content area on whole device pixels, as the strut's is,
+        // with the line height's leading split evenly around it.
+        let [line_span_ascent, line_span_descent] = crate::mounted::line_span(
+            shaped_line.ascent,
+            shaped_line.descent,
+            shaped_line.line_height,
+            self.state.view().device_ratio(),
+        );
+        let line_span_descent = line_span_descent.max(0.0);
         let source_line = shaped_line.source_line;
         let line_rtl = shaped_line.rtl;
         // What each item's glyphs share: where its inline boxes put its
@@ -856,12 +871,12 @@ impl Formatter<'_> {
 
     /// The width the current line is broken at.
     pub(super) fn line_width(&self) -> f32 {
-        self.current_line().avail
+        self.current_line().avail + self.slack
     }
 
     pub(super) fn remaining_width(&self) -> f32 {
         let cur = self.current_line();
-        (cur.avail - cur.rtl_indent - cur.width).max(0.0)
+        (cur.avail + self.slack - cur.rtl_indent - cur.width).max(0.0)
     }
 
     pub(super) fn current_line(&self) -> &LineBox {

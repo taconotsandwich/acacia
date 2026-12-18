@@ -380,6 +380,21 @@ fn line_baselines_sit_inside_their_line_boxes() {
     }
 }
 
+/// A line reports how far its text reaches above and below its baseline:
+/// JetBrains Mono's ascent of 1020 and descent of 300 units in its 1000-unit
+/// em, at the 16px the text is set in, whatever the line height around them.
+#[cfg(feature = "embedded-font")]
+#[test]
+fn a_line_reports_the_ascent_and_descent_of_its_font() {
+    let mut fs = FontSystem::new();
+    for line_height in [20.0, 40.0] {
+        let mut shaper = TextShaper::new(&mut fs, 16.0, line_height);
+        let shaped = shaper.shape(&mut fs, &verbatim("ab"), TextAttributes::default(), 500.0);
+        let line = &shaped.lines[0];
+        assert_eq!([line.ascent, line.descent], [16.32, 4.8], "in a {line_height}px line");
+    }
+}
+
 #[cfg(feature = "embedded-font")]
 #[test]
 fn fallback_family_chain_keeps_the_trailing_run_after_a_switch() {

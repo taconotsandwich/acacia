@@ -37,6 +37,14 @@ pub struct ShapedLine {
     /// Offset from the shaped block origin to the line baseline.
     pub y: f32,
     pub line_height: f32,
+    /// How far the line's text reaches above its baseline: the largest ascent
+    /// of the fonts its glyphs are set in, at their sizes. With `descent` it
+    /// is the content area the text needs (CSS 2.1 §10.6.1), which a line box
+    /// builder may put on whole device pixels before adding the leading.
+    pub ascent: f32,
+    /// How far the line's text reaches below its baseline, as a positive
+    /// distance: the largest descent of the fonts its glyphs are set in.
+    pub descent: f32,
 }
 
 #[derive(Debug, Clone, Copy)]

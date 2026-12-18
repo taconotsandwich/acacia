@@ -36,6 +36,8 @@ fn line(glyphs: Vec<ShapedGlyph>, rtl: bool) -> ShapedLine {
         top: 0.0,
         y: 0.0,
         line_height: 20.0,
+        ascent: 0.0,
+        descent: 20.0,
     }
 }
 

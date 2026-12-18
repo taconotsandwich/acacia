@@ -49,10 +49,9 @@ fn a_tooltip_hangs_centred_below_the_control_it_is_written_in() {
     assert_eq!(bubble[2], words[2] + 16.0, "the words and 8px either side");
     assert_eq!(bubble[3], 24.0);
     assert_eq!(bubble[1], 45.0, "5px under the control's bottom edge");
-    assert!((middle(bubble) - 40.0).abs() <= 0.5, "centred: {bubble:?}");
-    assert_eq!(bubble[0], bubble[0].round(), "on whole pixels");
+    assert_eq!(middle(bubble), 40.0, "centred: {bubble:?}");
     assert_eq!(caret[1] + caret[3], bubble[1], "on the top edge: {caret:?}");
-    assert!((middle(caret) - 40.0).abs() <= 0.5, "at the middle: {caret:?}");
+    assert_eq!(middle(caret), 40.0, "at the middle: {caret:?}");
 }
 
 /// Words longer than the widest a hint grows stop at 260px and are elided

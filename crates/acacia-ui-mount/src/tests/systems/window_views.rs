@@ -113,10 +113,10 @@ fn asymmetric_windows_lay_out_and_resolve_media_queries_independently() {
 
     let primary_panel = node_layout(&world, on_primary, node_index(&world, on_primary, "#panel"));
     let second_panel = node_layout(&world, on_second, node_index(&world, on_second, "#panel"));
-    assert!((primary_panel.width - (primary_size[0] * 0.5).round()).abs() < 0.05);
-    assert!((primary_panel.height - (primary_size[1] * 0.25).round()).abs() < 0.05);
-    assert!((second_panel.width - (second_size[0] * 0.5).round()).abs() < 0.05);
-    assert!((second_panel.height - (second_size[1] * 0.25).round()).abs() < 0.05);
+    assert!((primary_panel.width - (primary_size[0] * 0.5)).abs() < 0.05);
+    assert!((primary_panel.height - (primary_size[1] * 0.25)).abs() < 0.05);
+    assert!((second_panel.width - (second_size[0] * 0.5)).abs() < 0.05);
+    assert!((second_panel.height - (second_size[1] * 0.25)).abs() < 0.05);
 
     // Media queries evaluate per canvas's own window viewport and resolution.
     let primary_adaptive = node_layout(&world, on_primary, node_index(&world, on_primary, "#adaptive"));

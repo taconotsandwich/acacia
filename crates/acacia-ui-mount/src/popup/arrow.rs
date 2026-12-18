@@ -67,7 +67,7 @@ impl MountedUIInstance {
         };
         let aim = anchor[axis] + anchor[axis + 2] * 0.5;
         let wanted = aim - placed.origin[axis] - origin[axis] - extent * 0.5;
-        let at = (wanted - 0.5).ceil().clamp(low, high);
+        let at = wanted.clamp(low, high);
         let mut nudge = [0.0; 2];
         nudge[axis] = at - start;
         Some((arrow, nudge))

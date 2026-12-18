@@ -57,9 +57,8 @@ Package: `acacia-ui`. Zone: runtime.
   the graph handles of each isolated layer's surface, declared when the
   pass is built.
 - `UIGpuBuffers`, `UIPipelines`: device residency and pipelines.
-- `UIDynamicImageSources`, `UIDynamicFramePumps`: the contract between a
-  package that produces pixels and paint.
-- `UIImageResolvers`: packages that turn a catalog key into UVs.
+- `UIDynamicImageSources`, `UIDynamicFramePumps`, `UIImageResolvers`:
+  package pixels in, and packages that turn a catalog key into UVs.
 
 ## Flow
 
@@ -99,6 +98,10 @@ Package: `acacia-ui`. Zone: runtime.
 8. `acacia::ui_overlay` composites directly under a 3D renderer and
    targets the graph output under a 2D one; camera and world UI test
    scene depth only under a 3D renderer.
+9. Upload puts box edges on device pixels: rect, gradient and fitted
+   image edges go to the nearest pixel edge of their batch's grid
+   (`whole_pixel_span`), so fractional boxes that meet share one pixel
+   edge; glyphs stay fractional and a line's rects take its baseline offset.
 
 ## Dependencies
 
@@ -120,8 +123,7 @@ Package: `acacia-ui`. Zone: runtime.
   `WorldTransform2D` or `WorldTransform3D` placements; without the
   feature that placement resolves to none. Turned on by the matching
   `acacia-ui` features, which `acacia-runtime` and `acacia` forward.
-- `authoring`: turns on `acacia-render/authoring`; turned on by
-  `acacia-ui/authoring`.
+- `authoring`: turns on `acacia-render/authoring`; `acacia-ui/authoring` on.
 - `shader-authoring`: exposes `shader_registry` and its integration
   test; turned on by `acacia-ui-shader-aot` and the breadth row.
 
@@ -129,17 +131,15 @@ Package: `acacia-ui`. Zone: runtime.
 
 - `src/tests/<module>/`: unit tests per module, including clip nesting,
   batching, layer planning, composite scissors, gradient colour spaces,
-  dynamic admission and image fit.
+  dynamic admission, image fit and box edges on device pixels.
 - `tests/integration/layer_graph.rs`: isolated layers get a surface and
   a pass, blurs split in two passes, only blends that read the backdrop
   copy it, and the layered graph executes on a device.
-- `tests/integration/shader_registry.rs`: every variant composes and
-  validates with no device.
+- `tests/integration/shader_registry.rs`: every variant validates.
 - Device tests return early with no adapter; `gpu.ui-layer-graph` and
   `gpu.ui-view-slots` (`gpu_buffers::tests::`) set `ACACIA_REQUIRE_GPU`.
   `gpu.ui-pixels` in `acacia-ui-shader-aot` covers pixel output.
-- Steps: `breadth.acacia-ui-paint`, `gpu.ui-layer-graph`,
-  `gpu.ui-view-slots`.
+- Steps: `breadth.acacia-ui-paint`, `gpu.ui-layer-graph`, `gpu.ui-view-slots`.
 
 ## Entry points
 

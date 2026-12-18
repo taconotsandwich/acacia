@@ -46,9 +46,9 @@ Package: `acacia-ui`. Zone: runtime.
   from, joined by `PreparedRun`s. Everything that reports a position to
   authoring (caret, selection, inline fragment bounds, missing-glyph
   diagnostics) maps through it.
-- `ShapedText`: lines of glyphs in logical pixels. Each `ShapedGlyph`
-  carries its source byte range, bidi level, layout position and, once
-  placed, its fill and stroke `GlyphQuad`s in the atlas.
+- `ShapedText`: lines of glyphs in logical pixels, each with its fonts'
+  ascent and descent. A `ShapedGlyph` carries its source bytes, bidi
+  level, layout position and, once placed, its fill and stroke quads.
 - `GlyphKey`: the identity of one atlas bitmap: glyph, face, physical
   raster size, weight, rasterizer flags, stroke width and SDF mode.
 - `TextFieldState`: one field's selection, composition and history. It

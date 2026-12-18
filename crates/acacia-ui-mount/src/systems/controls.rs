@@ -600,21 +600,26 @@ pub fn append_control_parts(
 }
 
 /// The part of `rect` inside `clip`, or `None` when none of it is.
+///
+/// An edge the clip does not cut keeps the value it came with: the size
+/// taken back off a fractional position could come out a unit in the last
+/// place away from the size the rect was given.
 fn clip_rect(mut rect: UIRectInstance, clip: Option<&Rect>) -> Option<UIRectInstance> {
     let Some(clip) = clip else {
         return Some(rect);
     };
-    let [x, y] = rect.position;
-    let [width, height] = rect.size;
-    let left = x.max(clip.x);
-    let top = y.max(clip.y);
-    let right = (x + width).min(clip.x + clip.width);
-    let bottom = (y + height).min(clip.y + clip.height);
-    if right <= left || bottom <= top {
-        return None;
+    for (axis, [low, extent]) in [[clip.x, clip.width], [clip.y, clip.height]].into_iter().enumerate() {
+        let (start, length) = (rect.position[axis], rect.size[axis]);
+        let near = start.max(low);
+        let far = (start + length).min(low + extent);
+        if far <= near {
+            return None;
+        }
+        if near != start || far != start + length {
+            rect.position[axis] = near;
+            rect.size[axis] = far - near;
+        }
     }
-    rect.position = [left, top];
-    rect.size = [right - left, bottom - top];
     Some(rect)
 }
 

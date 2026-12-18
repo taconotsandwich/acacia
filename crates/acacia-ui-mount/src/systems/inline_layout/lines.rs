@@ -79,6 +79,9 @@ struct NodeShapeLine {
     baseline: f32,
     source_line: usize,
     rtl: bool,
+    /// The largest ascent and descent of the content areas its glyphs are
+    /// set in, on whole device pixels.
+    content: [f32; 2],
     glyphs: Vec<(ShapedGlyph, Option<f32>, Option<usize>)>,
 }
 
@@ -405,8 +408,13 @@ impl LineResolver<'_> {
                     baseline: placed.baseline,
                     source_line: placed.source_line,
                     rtl: placed.line_rtl,
+                    content: [0.0, 0.0],
                     glyphs: Vec::new(),
                 });
+            entry.content = [
+                entry.content[0].max(placed.content_ascent),
+                entry.content[1].max(placed.content_descent),
+            ];
             entry
                 .glyphs
                 .push((placed.glyph, placed.underline_offset, placed.visual));
@@ -447,6 +455,8 @@ impl LineResolver<'_> {
                     top: line_box.y,
                     y: shape_line.baseline,
                     line_height: line_box.height,
+                    ascent: shape_line.content[0],
+                    descent: shape_line.content[1],
                 },
             ));
         }
