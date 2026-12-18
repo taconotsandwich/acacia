@@ -1,7 +1,6 @@
 using System.Numerics;
 using System.Runtime.InteropServices;
 using Acacia.Engine.Navigation;
-using Acacia.Engine.Navigation2D;
 using Acacia.Engine.Navigation3D;
 using Xunit;
 
@@ -55,10 +54,11 @@ public class NavMeshDebugTests
         Assert.Equal(new Vector3(5, 1, 5), stats.BoundsMax);
     }
 
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D
     [Fact]
     public void NavMeshStats2D_Constructor_Roundtrip()
     {
-        var stats = new NavMeshStats2D(
+        var stats = new Navigation2D.NavMeshStats2D(
             estimatedBytes: 512,
             vertexCount: 6,
             polygonCount: 2,
@@ -71,6 +71,7 @@ public class NavMeshDebugTests
         Assert.Equal(new Vector2(-3, -4), stats.BoundsMin);
         Assert.Equal(new Vector2(3, 4), stats.BoundsMax);
     }
+#endif
 
     [Fact]
     public void FfiNavMeshStats3D_Layout_Is_48_Bytes()
@@ -90,6 +91,7 @@ public class NavMeshDebugTests
         Assert.Equal(8, Marshal.OffsetOf<FfiNavMeshStats3D>("VertexCount").ToInt32());
     }
 
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D
     [Fact]
     public void FfiNavMeshStats2D_Layout_Is_32_Bytes()
     {
@@ -100,6 +102,7 @@ public class NavMeshDebugTests
         Assert.Equal(16, Marshal.OffsetOf<FfiNavMeshStats2D>("BoundsMin").ToInt32());
         Assert.Equal(24, Marshal.OffsetOf<FfiNavMeshStats2D>("BoundsMax").ToInt32());
     }
+#endif
 
     // NOTE: tests that invoke the native runtime live in the Rust
     // `acacia-scripting-ffi::ffi::navigation_debug::tests` module. The
