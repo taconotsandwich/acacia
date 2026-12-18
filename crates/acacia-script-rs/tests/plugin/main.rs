@@ -34,6 +34,7 @@ mod fields;
 mod methods;
 mod nested;
 mod shadowing;
+mod test_harness;
 
 // --- The plugin: a spread of scripts exercising every macro responsibility. ---
 
@@ -223,10 +224,10 @@ struct Spy {
 
 /// The number of `#[script]` types in this test binary - the ones declared
 /// above, one each in [`nested`] and [`collections`], the two name-shadowing
-/// scripts in [`shadowing`] and the method-table script in [`methods`].
-/// Registration is per-binary, so every module's scripts land in the one
-/// record slice.
-const SCRIPT_COUNT: usize = 12;
+/// scripts in [`shadowing`], the method-table script in [`methods`] and the
+/// two scripts [`test_harness`] drives. Registration is per-binary, so every
+/// module's scripts land in the one record slice.
+const SCRIPT_COUNT: usize = 14;
 
 fn crate_name() -> &'static str {
     env!("CARGO_CRATE_NAME")

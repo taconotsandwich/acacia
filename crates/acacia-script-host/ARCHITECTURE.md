@@ -16,8 +16,7 @@ Package: `acacia-core`. Zone: runtime.
 - Owns the host type tables, one dynamic ECS blob column per script type,
   the attach router, stage runners, declared parallel nodes, despawn
   teardown and the `acacia-script-manifest` JSON renderers.
-- Holds no managed lifecycle and no `unsafe` code (`forbid(unsafe_code)`);
-  builds without `std`.
+- Holds no managed lifecycle and no `unsafe` code; builds without `std`.
 
 ## Layout
 
@@ -34,25 +33,24 @@ Package: `acacia-core`. Zone: runtime.
 | `methods`, `rpc`, `replication` | `invoke_native_method` for timeline clips; `ScriptRpcMethods` and `invoke_native_rpc`; `script_field_metadata`, the canonical C# field metadata (`ScriptFieldReplicationError`) |
 | `ui` | Per-canvas `UIPresentation` (`ScriptCtx::ui_presentation`) and bound script methods (`UIListener`), which the listener slot on their element owns as a `UIListenerCallback` calling into the linked Rust image; teardown removes an instance's listeners, and a listener of an attached but disabled instance waits until it is enabled |
 | `manifest_json`, `editor`, `diagnostics`, `profiler`, `reference` | Manifest renderers; `EDITOR_DECLARATIONS`, `EDITOR_CALLBACKS`; `install_fault_observer`; `Profiler`; `NodeRef`, `NodePath` |
+| `test_harness` | `ScriptHarness`: a world wired as boot wires a player (hierarchy, columns, clock, teardown, activity and fault observers) that attaches a script from its captured `#[field]`s, runs the passes on a 1/60 s clock, and lends a `ScriptCtx` through `ctx` and `script`; `test-harness` with `std` |
 
 ## Key types
 
 - `ScriptRecord`: what `#[script]` publishes per type: name, mask, size,
   alignment, thunks, declared access, layout claims and field metadata
   (`DataRecord` is the `#[data]` twin).
-- `NativeScriptRegistry`: a type table of `ScriptTypeEntry`; instances live
-  in the column `register_script_components` issues;
-  `ScriptTypeEntry::resolved_access` holds the resolved access.
+- `NativeScriptRegistry`: a table of `ScriptTypeEntry`, each holding its
+  `resolved_access`; instances live in the column its registration issues.
 - `ScriptCtx`: the callback argument; it reaches the host through one
   `ScriptSeams`, built per dispatch pass.
 
 ## Flow
 
-1. Boot (`wire_native_rust_scripts` in `acacia-runtime`,
-   `crates/acacia-boot/src/scripts.rs`): `register_linked_native` builds
-   the linked records and registers scripts and data in one transaction;
-   `register_script_components` mints columns; `resolve_script_access`
-   runs after every column exists, so a script may name a sibling script.
+1. Boot (`wire_native_rust_scripts` in `acacia-runtime` and `acacia-boot`):
+   `register_linked_native` registers the linked scripts and data in one
+   transaction, `register_script_components` mints columns, and
+   `resolve_script_access` runs once every column exists.
 2. Attach: the script router calls `attach_pending_native_scripts` before
    the managed pass. Per name in `PendingScriptFields` it meets
    requirements, constructs, deserializes fields, moves the value into its
@@ -76,18 +74,16 @@ Package: `acacia-core`. Zone: runtime.
 2. Registration is all-or-nothing through one staging core; the mask must
    agree with the thunk slots (`RegistryError::MaskThunkMismatch`); both
    come from the probes in `make_record`.
-3. `plugin` compiles `#[used]` linkme slices. Exactly one image in a
-   process may compile them, or linkme's duplicate-slice guard faults the
-   merged image. Only `acacia-script-rs`, the crate a game links, turns it
-   on (an engine image that links a plugin does so through that plugin's
-   `acacia-script-rs`); hosts leave `plugin` off.
+3. `plugin` compiles `#[used]` linkme slices; only one image in a process
+   may compile them, or linkme's duplicate-slice guard faults the merged
+   image. Only `acacia-script-rs`, the crate a game links, turns it on; an
+   engine image links a plugin through that plugin's `acacia-script-rs`.
 4. Identity never crosses an image as `ComponentTypeId::of` or `TypeId`:
    components, resources and events resolve by name through host tables.
-   `AssetSeam` has a `local` arm only with `assets`; `PersistenceSeam`
-   resolves through a host-registered seam (`register_persistence_seam`),
-   falling back to `PersistenceSeam::unavailable`. `AssetError`, the flat
-   code across `AssetSeam`, implements `Display` and `core::error::Error`
-   with one message per code, so a game logs `{error}`.
+   `AssetSeam` has a `local` arm only with `assets`; `PersistenceSeam` uses
+   the seam a host registers (`register_persistence_seam`), else
+   `PersistenceSeam::unavailable`. `AssetError` implements `Display` and
+   `core::error::Error` with one message per code, so a game logs `{error}`.
 5. A script panic is a callback fault: the plugin's thunk catches it
    (`acacia_dylib::guard_entry_point`), `invoke_callback` logs it and
    dispatch continues without disabling the script.
@@ -100,16 +96,18 @@ Package: `acacia-core`. Zone: runtime.
 8. A declared script reaches only what it declared, else a `Violation`
    diagnostic; declared and exclusive runs end in the same world state.
    Manifest rendering is canonical: equal manifests are equal bytes.
+9. `ScriptHarness` runs the host's own passes and adds none. It resolves no
+   access, so every script runs exclusively (invariant 8 keeps the end
+   state); `insert_resource` widens its world's allowlist, and a callback
+   fault fails the harness call that ran it.
 
 ## Dependencies
 
-- `acacia-scripting-core` and `acacia-script-fields` (identity, masks,
-  command queue, field storage), `acacia-script-time`,
+- `acacia-scripting-core`, `acacia-script-fields`, `acacia-script-time`,
   `acacia-script-manifest`, `acacia-core`, `acacia-ecs`, `acacia-api-desc`,
   `acacia-binary`, `acacia-curve`, `acacia-tree`; features add the rest.
 - `dependency_contract` keeps `acacia-editor-cli` from reaching this crate,
   and `acacia-editor-app` from reaching it through `acacia-editor-runtime`.
-- Never depends on `acacia-script-rs`, which depends on it.
 - Dependents: `acacia-script-rs`, `acacia-runtime`, `acacia-boot`,
   `acacia-boot-linkcheck`, `acacia-net`, `acacia-build`, `acacia-play-child`,
   `acacia-editor-rs`, `acacia-editor-runtime`, `acacia-test`,
@@ -118,14 +116,14 @@ Package: `acacia-core`. Zone: runtime.
 ## Features
 
 - `std` (default): manifest renderers, `diagnostics`, input keys.
-- `plugin` (off by default): `export` and `editor`, the record and
-  declaration slices; adds `acacia-dylib`, `linkme`. `acacia-script-rs`
-  forwards it; editor crates and `acacia-runtime`'s `scripting-rs` turn it
-  on, and the unit tests through a self dev-dependency.
+- `plugin`: `export` and `editor`, the record and declaration slices; adds
+  `acacia-dylib`, `linkme`. `acacia-script-rs` forwards it; editor crates,
+  `acacia-runtime`'s `scripting-rs` and the unit tests turn it on.
+- `test-harness` (adds `plugin`): `test_harness` with `std`, for games'
+  dev-dependencies through `acacia-script-rs` and for the unit tests.
 - `assets` (adds `acacia-loader`, `acacia-scripting-ffi`): the local asset
   seam arm, from `acacia-runtime`'s `scripting-rs`. `node-components` (adds
-  `acacia-node`): attach adds a required engine component; `acacia-boot`
-  turns it on.
+  `acacia-node`): attach adds required engine components, for `acacia-boot`.
 - `replication` (for `acacia-net`) compiles `replication`; `profiler`
   makes `Profiler` record through `acacia-profiler`; `ui`: Rust script UI
   listeners, from the player's UI package.
@@ -135,6 +133,8 @@ Package: `acacia-core`. Zone: runtime.
 - `src/tests/` mirrors the modules; `equivalence` runs one program
   declared and exclusive, `soundness` holds the guard-laundering and
   provenance suites, `nostd_surface` keeps std use gated.
+  `test_harness` drives `ScriptHarness` over hand-built records; the
+  linked path `ScriptHarness::new` takes runs in `acacia-script-rs`.
 - No breadth step (`NAMED_STEP_PACKAGES`). Steps: `fast.script-host-tests`,
   `fast.script-host-parallel-tests`, `fast.script-rs-node-components-tests`,
   `fast.coroutines-sequential`, `fast.coroutines-sequential-registration`,
@@ -147,4 +147,4 @@ Package: `acacia-core`. Zone: runtime.
 ## Entry points
 
 - Boot: `register_linked_native`, `register_script_components`, `resolve_script_access`, `attach_pending_native_scripts`, runners, observers, `install_behavior_systems`; manifest: `render_manifest_from_registry`, `render_manifest_from_registries`.
-- `export`: what the derive output names, through `acacia-script-rs::__private`; `editor`: the declaration types and slices.
+- `export`: what the derive output names, through `acacia-script-rs::__private`; `editor`: the declaration types and slices; `test_harness::ScriptHarness`, through `acacia-script-rs::test_harness`.
