@@ -1,5 +1,6 @@
 use super::EditorServices;
 use crate::builds::{PlayerBuild, PlayerBuildReport};
+use acacia_asset::RuntimeRole;
 use acacia_editor_protocol::{
     EditorHostErrorKind, EditorHostResponse, EditorHostValue,
     build::{
@@ -101,6 +102,7 @@ impl EditorServices {
             profile: profile.id,
             result: report.result,
             output_path: profile.output_path,
+            executable_path: None,
             duration: report.duration,
             warnings: Vec::new(),
             errors: report.errors,
@@ -118,24 +120,34 @@ fn invalid(message: impl Into<String>) -> (EditorHostErrorKind, String) {
 /// output path, startup node and AOT choice of its target's platform
 /// profile; its id, name and development flag must match that profile.
 fn resolve_profile(selection: BuildSelection) -> Result<(PlayerBuild, BuildProfile), String> {
-    let (token, configuration, supplied) = match selection {
+    let (token, configuration, role, supplied) = match selection {
         BuildSelection::Id(id) => {
-            let (token, configuration) = if let Some(token) = id.0.strip_suffix("-dev") {
+            let (id, role) = match id.0.strip_suffix("-server") {
+                Some(client_id) => (client_id, RuntimeRole::Server),
+                None => (id.0.as_str(), RuntimeRole::Client),
+            };
+            let (token, configuration) = if let Some(token) = id.strip_suffix("-dev") {
                 (token.to_owned(), BuildConfiguration::Debug)
-            } else if let Some(token) = id.0.strip_suffix("-release") {
+            } else if let Some(token) = id.strip_suffix("-release") {
                 (token.to_owned(), BuildConfiguration::Release)
             } else {
                 return Err("Build profile ids must end in -dev or -release.".into());
             };
-            (token, configuration, None)
+            (token, configuration, role, None)
         }
-        BuildSelection::Profile(profile) => (profile.target.token().to_owned(), profile.configuration, Some(profile)),
+        BuildSelection::Profile(profile) => (
+            profile.target.token().to_owned(),
+            profile.configuration,
+            profile.role,
+            Some(profile),
+        ),
     };
     let target = acacia_engine_packages::platform_build_target(&token)
         .ok_or_else(|| format!("Unknown build target '{token}'."))?;
     let kind = BuildTarget::from_token(&token).ok_or_else(|| format!("Unknown build target '{token}'."))?;
-    let platform = BuildProfile::platform(kind, configuration, target.label.to_owned());
+    let platform = BuildProfile::platform(kind, configuration, role, target.label.to_owned());
     let mut build = PlayerBuild::new(target, configuration.profile());
+    build.role = role;
     let Some(profile) = supplied else {
         return Ok((build, platform));
     };

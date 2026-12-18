@@ -12,7 +12,8 @@ use super::*;
 
 const PROJECT_ENV: &str = "ACACIA_EDITOR_TEST_PLAYER_BUILD_PROJECT";
 const RECORD_ENV: &str = "ACACIA_EDITOR_TEST_PLAYER_BUILD_RECORD";
-const STAND_IN_OUTPUT: &str = "stand-in cli built the player";
+const STAND_IN_OUTPUT: &str = "/stand-in/player";
+const STAND_IN_EXECUTABLE: &str = "/stand-in/player/game";
 
 /// Run this test's own binary again as the one test `test_name`, with `PATH`
 /// naming only `path_dir`, so executable lookups in the child see nothing else.
@@ -31,7 +32,15 @@ fn run_test_with_path(test_name: &str, path_dir: &Path, envs: &[(&str, &Path)]) 
 fn write_recording_cli(path: &Path) {
     use std::os::unix::fs::PermissionsExt;
 
-    let script = format!("#!/bin/sh\nprintf '%s\\n' \"$@\" > \"${RECORD_ENV}\"\necho '{STAND_IN_OUTPUT}' >&2\n");
+    let report = format!(
+        concat!(
+            r#"{{"profile":"linux-dev","result":"Succeeded","outputPath":"{output}","#,
+            r#""executablePath":"{executable}","durationMs":1.0,"warnings":[],"errors":[]}}"#
+        ),
+        output = STAND_IN_OUTPUT,
+        executable = STAND_IN_EXECUTABLE,
+    );
+    let script = format!("#!/bin/sh\nprintf '%s\\n' \"$@\" > \"${RECORD_ENV}\"\necho '{report}'\n");
     std::fs::write(path, script).unwrap();
     std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o755)).unwrap();
 }
@@ -42,8 +51,9 @@ fn player_build_spawns_the_resolved_cli_not_the_running_exe() {
     if let Some(project) = std::env::var_os(PROJECT_ENV) {
         let mut state = EditorState::default();
         state.set_project("player-build", project.to_string_lossy().into_owned(), "Ready");
-        let summary = build_project_player(&state, &PlayerBuildOptions::default()).unwrap();
-        assert_eq!(summary, STAND_IN_OUTPUT);
+        let report = build_project_player(&state, &PlayerBuildOptions::default()).unwrap();
+        assert_eq!(report.output_path, STAND_IN_OUTPUT);
+        assert_eq!(report.executable_path.as_deref(), Some(STAND_IN_EXECUTABLE));
         return;
     }
 
@@ -68,6 +78,7 @@ fn player_build_spawns_the_resolved_cli_not_the_running_exe() {
         String::from_utf8_lossy(&output.stderr)
     );
     let recorded = std::fs::read_to_string(&record).expect("the resolved CLI was not run");
-    let expected = player_build_args(&project.to_string_lossy(), &PlayerBuildOptions::default());
+    let mut expected = player_build_args(&project.to_string_lossy(), &PlayerBuildOptions::default());
+    expected.push("--json".to_string());
     assert_eq!(recorded.lines().collect::<Vec<_>>(), expected);
 }

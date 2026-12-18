@@ -17,6 +17,7 @@
     <Compile Include="Build/BuildProfileId.cs" />
     <Compile Include="Build/BuildTarget.cs" />
     <Compile Include="Build/BuildConfiguration.cs" />
+    <Compile Include="Build/RuntimeRole.cs" />
     <Compile Include="Build/BuildResultKind.cs" />
     <Compile Include="Build/BuildProfile.cs" />
     <Compile Include="Build/BuildOptions.cs" />

@@ -41,7 +41,7 @@ Package: none. Zone: tooling.
 | `src/routes/live.rs`, `src/routes/undoable.rs`, `src/routes/similar.rs`, `src/routes/route_type.rs` | Live route arguments, `UndoableRoutes`, `similar_routes`, `RouteType` |
 | `agentic` | `editor_tool_definitions`, `ListArguments`, `RunArguments`, `ObserveArguments`, `AgenticJobStatus`, `SessionRegistration`, `sessions_dir`; `src/agentic/catalog.rs` turns a `RouteSpec` into a tool descriptor |
 | `callback` | Two-phase byte exchange helpers for managed editor callbacks |
-| `assets`, `build`, `events`, `field_path`, `viewport` | Shared value types |
+| `assets`, `build`, `events`, `field_path`, `viewport` | Shared value types; `build` holds the profiles (`BuildProfileId::new` names target, configuration and role) and the `BuildReport` with its output and executable paths |
 | `launcher` | `LAUNCHER_LOCK_FILE`, `LAUNCHER_SOCKET_FILE`, `LauncherLock`, `try_acquire_lock`, `LauncherControlGuard`, `send_focus` |
 | `startup` | `STARTUP_DIR_ENV`, `StartupStep`, `StartupEvent`, `StartupProgress`, `StartupFiles`, `unix_now_ms`; `startup::report` holds `StartupReport`, `startup::snapshot` holds `StartupSnapshot`, `StartupVerdict` and `StepDuration` |
 
@@ -93,7 +93,8 @@ Package: none. Zone: tooling.
 
 ## Dependencies
 
-- `acacia-core`, `acacia-scripting-tools`, `acacia-file-lock` (the
+- `acacia-asset` (`RuntimeRole`, for build profile ids and reports),
+  `acacia-core`, `acacia-scripting-tools`, `acacia-file-lock` (the
   editor lock), `serde`, `serde_json`, `tracing`.
 - Dependents: every editor crate (`acacia-editor`, `acacia-editor-host`,
   `acacia-editor-client`, `acacia-editor-mcp`, `acacia-editor-cli`,

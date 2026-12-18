@@ -17,11 +17,13 @@ internal static class PlayerBuildJson
         var profile = build.GetProperty("profile").GetString() ?? string.Empty;
         var release = profile == "release";
         var aot = build.GetProperty("aot");
+        var role = build.GetProperty("role").GetString() == "server" ? RuntimeRole.Server : RuntimeRole.Client;
         return new BuildProfile(
-            new BuildProfileId($"{target}-{profile}"),
+            new BuildProfileId(role == RuntimeRole.Server ? $"{target}-{profile}-server" : $"{target}-{profile}"),
             build.GetProperty("label").GetString() ?? target,
             Target(target),
             release ? BuildConfiguration.Release : BuildConfiguration.Debug,
+            role,
             OutputPath: build.GetProperty("outputPath").GetString() ?? string.Empty,
             StartupNodeAsset: build.GetProperty("startupNodeAsset").GetString() ?? string.Empty,
             Development: !release,
@@ -43,6 +45,7 @@ internal static class PlayerBuildJson
             profile.Id,
             result,
             OutputPath: profile.OutputPath,
+            ExecutablePath: null,
             TimeSpan.FromMilliseconds(report.GetProperty("durationMs").GetInt64()),
             Array.Empty<string>(),
             report.GetProperty("errors").EnumerateArray().Select(error => error.GetString() ?? string.Empty).ToArray()

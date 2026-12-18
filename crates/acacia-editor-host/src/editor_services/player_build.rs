@@ -77,8 +77,14 @@ fn requested_player_build(request: &EditorHostRequest) -> Result<PlayerBuild, St
     if let Some(EditorHostValue::Bool(aot)) = request.arguments.get("aot") {
         build.aot = Some(*aot);
     }
-    if let Some(EditorHostValue::Bool(true)) = request.arguments.get("headless") {
-        build.role = RuntimeRole::Server;
-    }
+    build.role = match request.arguments.get("role") {
+        None => RuntimeRole::Client,
+        Some(EditorHostValue::String(role)) => match role.as_str() {
+            "client" => RuntimeRole::Client,
+            "server" => RuntimeRole::Server,
+            _ => return Err(format!("Unknown role '{role}'; expected 'client' or 'server'.")),
+        },
+        Some(_) => return Err("The role must be 'client' or 'server'.".into()),
+    };
     Ok(build)
 }

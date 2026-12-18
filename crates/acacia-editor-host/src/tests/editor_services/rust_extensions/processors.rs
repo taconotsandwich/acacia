@@ -3,6 +3,7 @@ use std::{
     sync::{Arc, Mutex},
 };
 
+use acacia_asset::RuntimeRole;
 use acacia_editor::project::{PlatformBuildError, PlatformBuildParams, PlatformBuildSummary, PlayerBuildOptions};
 use acacia_editor_protocol::build::{
     BuildConfiguration, BuildOptions, BuildProfile, BuildProfileId, BuildReport, BuildRequest, BuildResultKind,
@@ -181,7 +182,12 @@ fn rust_processors_build_route_and_events_share_the_real_host_pipeline() {
     let label = acacia_engine_packages::platform_build_target("linux").unwrap().label;
     let profile = BuildProfile {
         output_path: "artifacts/linux".into(),
-        ..BuildProfile::platform(BuildTarget::Linux, BuildConfiguration::Debug, label.into())
+        ..BuildProfile::platform(
+            BuildTarget::Linux,
+            BuildConfiguration::Debug,
+            RuntimeRole::Client,
+            label.into(),
+        )
     };
     let profile_request = |profile: BuildProfile| BuildRequest {
         selection: BuildSelection::Profile(profile),

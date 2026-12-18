@@ -271,16 +271,24 @@ pub fn build_project_report_outcome(
     acacia_editor_protocol::build::BuildReport,
     Result<BuildPaths, BuildError>,
 ) {
-    use acacia_editor_protocol::build::{BuildProfileId, BuildReport, BuildResultKind};
+    use acacia_editor_protocol::build::{BuildConfiguration, BuildProfileId, BuildReport, BuildResultKind};
     let started = std::time::Instant::now();
     let execution = build_project_outcome(project_dir, profile, target, role, options);
-    let profile_id = BuildProfileId(format!("{}-{}", target.package_token(), profile.cargo_profile()));
+    let profile_id = BuildProfileId::new(
+        protocol_target(target),
+        match profile {
+            BuildProfile::Dev => BuildConfiguration::Debug,
+            BuildProfile::Release => BuildConfiguration::Release,
+        },
+        role,
+    );
     let duration = started.elapsed();
     let report = match &execution.paths {
         Ok(paths) => BuildReport {
             profile: profile_id,
             result: BuildResultKind::Succeeded,
             output_path: paths.bundle_dir().display().to_string(),
+            executable_path: paths.bundle_executable().map(|path| path.display().to_string()),
             duration,
             warnings: Vec::new(),
             errors: Vec::new(),
@@ -291,6 +299,7 @@ pub fn build_project_report_outcome(
             profile: profile_id,
             result: BuildResultKind::Failed,
             output_path: String::new(),
+            executable_path: None,
             duration,
             warnings: Vec::new(),
             errors: vec![error.to_string()],
@@ -299,6 +308,23 @@ pub fn build_project_report_outcome(
         },
     };
     (report, execution.paths)
+}
+
+fn protocol_target(target: TargetPlatform) -> acacia_editor_protocol::build::BuildTarget {
+    use acacia_editor_protocol::build::BuildTarget;
+    match target {
+        TargetPlatform::Windows => BuildTarget::Windows,
+        TargetPlatform::MacOS => BuildTarget::MacOS,
+        TargetPlatform::Linux => BuildTarget::Linux,
+        TargetPlatform::SteamOS => BuildTarget::SteamOS,
+        TargetPlatform::Fedora => BuildTarget::Fedora,
+        TargetPlatform::Ubuntu => BuildTarget::Ubuntu,
+        TargetPlatform::Web => BuildTarget::Web,
+        TargetPlatform::Ios => BuildTarget::Ios,
+        TargetPlatform::Android => BuildTarget::Android,
+        TargetPlatform::IosSimulator => BuildTarget::IosSimulator,
+        TargetPlatform::Bare => BuildTarget::Bare,
+    }
 }
 
 struct BuildExecution {

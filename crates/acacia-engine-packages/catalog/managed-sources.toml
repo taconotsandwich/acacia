@@ -2327,6 +2327,7 @@ files = [
   "Build/BuildProfileId.cs",
   "Build/BuildTarget.cs",
   "Build/BuildConfiguration.cs",
+  "Build/RuntimeRole.cs",
   "Build/BuildResultKind.cs",
   "Build/BuildProfile.cs",
   "Build/BuildOptions.cs",

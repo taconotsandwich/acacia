@@ -1,3 +1,4 @@
+use acacia_asset::RuntimeRole;
 use serde::{Deserialize, Serialize};
 use std::{fmt, time::Duration};
 
@@ -6,6 +7,14 @@ use std::{fmt, time::Duration};
 pub struct BuildProfileId(pub String);
 
 impl BuildProfileId {
+    /// The id of the profile that builds `target` in `configuration` for
+    /// `role`: `<token>-<profile>` for the client and `<token>-<profile>-server`
+    /// for the server, so the two roles never share a report or a selector.
+    pub fn new(target: BuildTarget, configuration: BuildConfiguration, role: RuntimeRole) -> Self {
+        let id = format!("{}-{}", target.token(), configuration.profile());
+        Self(if role.is_server() { format!("{id}-server") } else { id })
+    }
+
     pub fn is_empty(&self) -> bool {
         self.0.trim().is_empty()
     }
@@ -115,6 +124,8 @@ pub struct BuildProfile {
     pub name: String,
     pub target: BuildTarget,
     pub configuration: BuildConfiguration,
+    #[serde(default)]
+    pub role: RuntimeRole,
     pub output_path: String,
     pub startup_node_asset: String,
     pub development: bool,
@@ -122,12 +133,13 @@ pub struct BuildProfile {
 }
 
 impl BuildProfile {
-    pub fn platform(target: BuildTarget, configuration: BuildConfiguration, name: String) -> Self {
+    pub fn platform(target: BuildTarget, configuration: BuildConfiguration, role: RuntimeRole, name: String) -> Self {
         Self {
-            id: BuildProfileId(format!("{}-{}", target.token(), configuration.profile())),
+            id: BuildProfileId::new(target, configuration, role),
             name,
             target,
             configuration,
+            role,
             output_path: String::new(),
             startup_node_asset: String::new(),
             development: configuration == BuildConfiguration::Debug,
@@ -191,6 +203,10 @@ pub struct BuildReport {
     pub profile: BuildProfileId,
     pub result: BuildResultKind,
     pub output_path: String,
+    /// The product's executable when the target has one a tool can run: the
+    /// desktop bundle's executable.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub executable_path: Option<String>,
     #[serde(rename = "durationMs", with = "duration_millis")]
     pub duration: Duration,
     pub warnings: Vec<String>,

@@ -47,6 +47,8 @@ Package: `acacia-editor`. Zone: tooling.
 
 ## Key types
 
+- `PlayerBuild` carries the `RuntimeRole`; `Build.BuildPlayer` takes it as `role`, and
+  a pipeline profile id ends in `-server` for the server.
 - `SessionHandle`: a `Send + Sync + Clone` handle of a query router and
   one channel; each mutating route is one message with a private reply.
 - `RenderCoordinator`: sole owner of the engine-backed render surfaces

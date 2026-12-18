@@ -39,7 +39,7 @@ Package: `acacia-editor`. Zone: tooling.
 | `session` | `EditorSession` (including `set_asset_import_diagnostic` and `sync_compiled_asset_diagnostics`), `EditorCommandResult`, `EditorRefreshHint`, domain errors (`SessionPlayError`, `FrameSlotExportError`, `PlayKeyError`, `ProfilerInspectionError`, `RemoteInspectionError`, `ComponentEditorHookError`, `ComponentManifestRefreshError`, `PackageReloadError`); one file or folder per domain under `src/session/` |
 | `host` | `EditorHost`, route dispatch, query answers from the snapshot, `package_routes` (`ManagedToolQueryError`), `route_args`; route areas in `src/host/routes/` |
 | `state` | `EditorState`, `EditorPanelSnapshot`, `SnapshotHandle`, `ToolActivationError` |
-| `project` | Project files: asset documents, lifecycle, registry, import settings, builds, scripts, settings tables, the edit journal |
+| `project` | Project files: asset documents, lifecycle, registry, import settings, builds (a player build reads the CLI's `--json` `BuildReport`), scripts, settings tables, the edit journal |
 | `presentation`, `panels`, `viewport` | View state (`BuildTargetError`, `GameViewError`), panel descriptors and availability, viewport surface types |
 | `dock` | Layout model, solver, minimum sizes, panel registry, persistence and controller |
 | `package` | Package seams: file facts, asset kinds, asset creation, previews, thumbnails, transforms, inspectors, viewport gestures, lifecycle hooks |

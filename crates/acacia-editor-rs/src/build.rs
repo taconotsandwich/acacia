@@ -5,6 +5,9 @@ use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
+#[cfg(feature = "plugin")]
+use acacia_asset::RuntimeRole;
+
 use crate::{EditorContext, EditorContextError};
 pub use acacia_editor_protocol::build::{
     BuildConfiguration, BuildOptions, BuildProfile, BuildProfileId, BuildReport, BuildResultKind, BuildTarget,
@@ -131,6 +134,8 @@ struct NativeBuild {
     target: String,
     profile: String,
     label: String,
+    #[serde(default)]
+    role: RuntimeRole,
     output_path: String,
     startup_node_asset: String,
     aot: Option<bool>,
@@ -152,7 +157,7 @@ impl NativeBuild {
             output_path: self.output_path,
             startup_node_asset: self.startup_node_asset,
             aot: self.aot,
-            ..BuildProfile::platform(target, configuration, self.label)
+            ..BuildProfile::platform(target, configuration, self.role, self.label)
         })
     }
 }
@@ -188,6 +193,7 @@ pub fn run_postprocessor<T: BuildProcessor + Default>(arguments: &str) -> Result
         profile: profile.id,
         result,
         output_path: profile.output_path,
+        executable_path: None,
         duration: std::time::Duration::from_millis(request.duration_ms),
         warnings: Vec::new(),
         errors: request.errors,

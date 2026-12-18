@@ -13,6 +13,7 @@ graph = ["plugin", "dep:acacia-graph"]
 host = ["dep:acacia-dylib", "acacia-dylib/library"]
 
 [dependencies]
+acacia-asset = { path = "../acacia-asset", default-features = false, features = ["authoring"] }
 acacia-core = { path = "../acacia-core", default-features = false }
 acacia-ffi-abi = { path = "../acacia-ffi-abi" }
 acacia-input-core = { path = "../acacia-input-core" }

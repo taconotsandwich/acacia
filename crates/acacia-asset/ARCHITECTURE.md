@@ -50,7 +50,7 @@ Package: `acacia-core`. Zone: runtime.
 - `AssetRegistry`: the asset-id map, serialized as TOML. An authored or
   imported source gets a random id at first registration and keeps it
   across moves (`retarget_project_source`).
-- `RuntimeRole`: client or server, what a player, plugin build or host
+- `RuntimeRole`: client (the default) or server, what a player, plugin build or host
   is built for; `ImportRole::runtime_role` maps editor imports to client.
 - `ImportActionIdentity`: everything an import depends on (primary input
   content hash, other source inputs, asset dependencies, settings, target,

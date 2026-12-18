@@ -3,6 +3,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use acacia_asset::RuntimeRole;
+use acacia_editor_protocol::build::BuildReport;
 use acacia_project::{manifest::ProjectManifest, scaffold};
 
 use crate::state::{ConsoleLevel, EditorState, ScriptBehaviorEntry};
@@ -106,30 +107,30 @@ pub fn player_build_args(project_dir: &str, options: &PlayerBuildOptions) -> Vec
 /// `acacia build` pipeline as a subprocess — the same way [`build_project_scripts`]
 /// shells out to `dotnet`. The host process is not itself the CLI — the shipped
 /// editor is `acacia-editor-app` — so the CLI is located with the same
-/// bundle-aware lookup File > Build uses. Returns the last line of the build's log
-/// (which carries `build output: <dir>`), or the captured failure output.
-pub fn build_project_player(state: &EditorState, options: &PlayerBuildOptions) -> Result<String, EditorProjectError> {
+/// bundle-aware lookup File > Build uses. Returns the [`BuildReport`] the CLI
+/// prints with `--json`, or the captured failure output.
+pub fn build_project_player(
+    state: &EditorState,
+    options: &PlayerBuildOptions,
+) -> Result<BuildReport, EditorProjectError> {
     if state.project_path().is_empty() {
         return Err(EditorProjectError::NoOpenProject);
     }
     let cli =
         platform::resolve_acacia_binary().map_err(|err| EditorProjectError::PlayerBuildUnavailable(err.to_string()))?;
-    let args = player_build_args(state.project_path(), options);
+    let mut args = player_build_args(state.project_path(), options);
+    args.push("--json".to_string());
     let output = Command::new(&cli)
         .args(&args)
         .output()
         .map_err(|err| EditorProjectError::PlayerBuildUnavailable(err.to_string()))?;
-    let stderr = String::from_utf8_lossy(&output.stderr);
     if output.status.success() {
-        let summary = stderr
-            .lines()
-            .rev()
-            .find(|line| !line.trim().is_empty())
-            .unwrap_or("player build complete")
-            .to_string();
-        Ok(summary)
+        serde_json::from_slice(&output.stdout)
+            .map_err(|err| EditorProjectError::PlayerBuildFailed(format!("the build report did not parse: {err}")))
     } else {
-        Err(EditorProjectError::PlayerBuildFailed(stderr.trim().to_string()))
+        Err(EditorProjectError::PlayerBuildFailed(
+            String::from_utf8_lossy(&output.stderr).trim().to_string(),
+        ))
     }
 }
 
