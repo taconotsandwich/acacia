@@ -522,8 +522,9 @@ enabled = []
     assert!(ctx.asset_dir.is_absolute());
 }
 
-/// The provider-owned settings keys are literals, since acacia-build links each
-/// provider only with its package; every linked provider must still own its key.
+/// The provider-owned settings keys are catalog literals, since acacia-build
+/// links each provider only with its package; every linked provider must still
+/// be declared by a catalog package under its key.
 #[test]
 fn linked_settings_providers_own_their_literal_keys() {
     let keys: &[&str] = &[
@@ -548,11 +549,67 @@ fn linked_settings_providers_own_their_literal_keys() {
     ];
     for key in keys {
         assert!(
-            super::runtime_manifest::PROVIDER_OWNED_SETTINGS
-                .iter()
-                .any(|row| row.key == *key),
-            "settings key `{key}` has no provider-owned row"
+            super::runtime_manifest::declaring_packages(key).next().is_some(),
+            "settings key `{key}` is declared by no catalog package"
         );
+    }
+}
+
+/// The provider-owned keys each package registered before the catalog declared
+/// them: the catalog must give every role the same staged settings.
+const CATALOG_SETTINGS_PROVIDER_ROWS: &[(&str, &[&str])] = &[
+    ("navigation2d", &["acacia-navigation2d"]),
+    ("input", &["acacia-input"]),
+    ("audio_mixer", &["acacia-audio"]),
+    ("video_filesystem", &["acacia-video"]),
+    ("render_pipeline", &["acacia-rendering"]),
+    ("sort_layers", &["acacia-rendering"]),
+    ("physics3d", &["acacia-physics3d"]),
+    ("physics2d", &["acacia-physics2d"]),
+    ("navigation", &["acacia-navigation2d", "acacia-navigation3d"]),
+    ("navigation3d", &["acacia-navigation3d"]),
+];
+
+#[test]
+fn catalog_settings_providers_give_each_role_the_settings_it_always_staged() {
+    let declared: std::collections::BTreeSet<&str> = acacia_engine_packages::catalog()
+        .iter()
+        .flat_map(|spec| spec.settings_providers.iter().copied())
+        .collect();
+    let expected: std::collections::BTreeSet<&str> =
+        CATALOG_SETTINGS_PROVIDER_ROWS.iter().map(|(key, _)| *key).collect();
+    assert_eq!(declared, expected);
+
+    for role in [RuntimeRole::Client, RuntimeRole::Server] {
+        for spec in acacia_engine_packages::catalog() {
+            let from_catalog: std::collections::BTreeSet<&str> = declared
+                .iter()
+                .copied()
+                .filter(|key| super::runtime_manifest::declaring_packages(key).any(|package| package == spec.id))
+                .collect();
+            let from_rows: std::collections::BTreeSet<&str> = CATALOG_SETTINGS_PROVIDER_ROWS
+                .iter()
+                .filter(|(_, packages)| packages.contains(&spec.id))
+                .map(|(key, _)| *key)
+                .collect();
+            assert_eq!(
+                from_catalog,
+                from_rows,
+                "{} keys differ for {role:?}",
+                spec.id
+            );
+        }
+        for (key, packages) in CATALOG_SETTINGS_PROVIDER_ROWS {
+            let from_catalog: Vec<&str> = super::runtime_manifest::declaring_packages(key)
+                .filter(|package| super::runtime::engine_package_runs_in_role(package, role))
+                .collect();
+            let from_rows: Vec<&str> = packages
+                .iter()
+                .copied()
+                .filter(|package| super::runtime::engine_package_runs_in_role(package, role))
+                .collect();
+            assert_eq!(from_catalog, from_rows, "owners of {key} differ for {role:?}");
+        }
     }
 }
 

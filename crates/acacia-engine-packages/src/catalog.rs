@@ -64,6 +64,10 @@ pub struct EnginePackageSpec {
     /// and opt-in so new presentation packages cannot leak into servers by
     /// inheriting their ordinary runtime features.
     pub server_runtime_features: &'static [&'static str],
+    /// The settings file stems whose `SettingsProvider` the package's runtime
+    /// plugins register. A build stages such a file only for a role whose
+    /// runtime package set includes the package.
+    pub settings_providers: &'static [&'static str],
     pub import_features: &'static [&'static str],
     pub editor_features: &'static [&'static str],
     pub editor_manifest_features: &'static [&'static str],
@@ -133,6 +137,8 @@ struct RawEnginePackageSpec {
     #[serde(default)]
     server_runtime_features: Vec<String>,
     #[serde(default)]
+    settings_providers: Vec<String>,
+    #[serde(default)]
     import_features: Vec<String>,
     #[serde(default)]
     editor_features: Vec<String>,
@@ -201,6 +207,7 @@ fn parsed_catalog() -> &'static [EnginePackageSpec] {
                     bundle_artifacts: leak_bundle_artifact_slice(raw.bundle_artifacts),
                     runtime_features: leak_string_slice(runtime_features),
                     server_runtime_features: leak_string_slice(raw.server_runtime_features),
+                    settings_providers: leak_string_slice(raw.settings_providers),
                     import_features: leak_string_slice(import_features),
                     editor_features: leak_string_slice(editor_features),
                     editor_manifest_features: leak_string_slice(editor_manifest_features),
@@ -388,6 +395,10 @@ fn catalog_hash_for(specs: &[EnginePackageSpec], managed_sources: &str) -> Strin
         feed_hash(&mut hash, "|");
         for feature in spec.server_runtime_features {
             feed_hash(&mut hash, feature);
+        }
+        feed_hash(&mut hash, "|");
+        for key in spec.settings_providers {
+            feed_hash(&mut hash, key);
         }
         feed_hash(&mut hash, "|");
         for feature in spec.import_features {

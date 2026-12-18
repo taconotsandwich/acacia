@@ -99,7 +99,8 @@ Package entries select input independently of settings authoring.
 6. Server runtime features are opt-in per package
    (`server_runtime_features`), so a presentation package does not reach
    a dedicated server; `managed-server-headlessness` checks the resolved
-   graphs.
+   graphs. `settings_providers` names the settings keys a package's
+   plugins register; a build stages one only for a role shipping it.
 7. `catalog_hash` covers the package catalog and the managed source
    catalog, so an editor build manifest goes stale with either. The catalog,
    editor build profiles and editor build manifests each check their schema.
@@ -122,8 +123,7 @@ Package entries select input independently of settings authoring.
 
 ## Dependencies
 
-- No workspace crates: `serde`, `serde_json`, `thiserror`, `toml` and
-  `toml_edit` only.
+- No workspace crates; `serde`, `serde_json`, `thiserror`, `toml`, `toml_edit`.
 - Dependents: the hosts it generates features for read it in build
   scripts or at run time (`acacia-build`, `acacia-import`,
   `acacia-editor-shaders`, `acacia-editor-runtime`, `acacia-editor`,
