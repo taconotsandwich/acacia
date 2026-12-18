@@ -48,7 +48,7 @@ game = { path = "scripts", importers = false }
     )
     .unwrap();
     std::fs::create_dir_all(project.path().join("scripts/src")).unwrap();
-    let api_path = serde_json::to_string(&engine.join("crates/acacia-script-rs")).unwrap();
+    let api_path = serde_json::to_string(&engine.join("crates/acacia")).unwrap();
     std::fs::write(
         project.path().join("scripts/Cargo.toml"),
         format!(
@@ -59,14 +59,14 @@ edition = "2021"
 [lib]
 crate-type = ["rlib"]
 [dependencies]
-acacia-script-rs = {{ path = {api_path}, default-features = false, features = ["std", "plugin"] }}
+acacia = {{ path = {api_path}, default-features = false, features = ["std"] }}
 "#
         ),
     )
     .unwrap();
     std::fs::write(
         project.path().join("scripts/src/lib.rs"),
-        r#"use acacia_script_rs::script::{data, script};
+        r#"use acacia::script::{data, script};
 
 #[script]
 #[derive(Clone, Default)]

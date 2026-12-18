@@ -29,7 +29,7 @@ Package: none. Zone: tooling.
 |---|---|
 | `manifest` | `ProjectManifest` and its sections; `load_persistence_settings`; project name and directory validation; `src/manifest/build_config.rs` holds `[build.host]` (`HostProfileSelectError`), `[build.release]`, `[build.features]`; `src/manifest/native_build.rs` holds `[build.native.<id>]` |
 | `scaffold` | `create_project` and `create_project_with_packages`; `src/scaffold/sample_templates.rs` reads the samples catalog of `acacia_paths::engine_source_root`, which gives each sample its label, description, icon name and order (`TemplatePreset`); `dotnet_project` writes `Sdk="Acacia.Sdk"` csproj, sln and `global.json` (pinning `.NET` SDK and `Acacia.Sdk`); `rust_project` anchors plugin path dependencies and gives a plugin's `acacia` dependency the dimensions the project's packages imply |
-| `native_plugins` | `resolve_native_plugins`, `prebuilt_native_plugins`, `DeclaredNativePlugin`, `ResolvedNativePlugin`, `NativePluginError`; `cargo_graph` asks `cargo metadata` for a crate's workspace root and target directory and `cargo tree` whether it links `acacia-script-rs` |
+| `native_plugins` | `resolve_native_plugins`, `prebuilt_native_plugins`, `DeclaredNativePlugin`, `ResolvedNativePlugin`, `NativePluginError`; `cargo_graph` asks `cargo metadata` for a crate's workspace root and target directory and `cargo tree` whether it links the script API (`acacia` or `acacia-script-rs`); `engine_dependencies` refuses a runtime project's plugin crate that names an engine crate other than `acacia` and its plugin API |
 | `native_plugins::play_image` | `ProjectImageBuild`, `ProjectImageBuildOptions`, `ProjectTestImage`, `ProjectPlayImage`, `PlayImageError`, `PlayImageBuildError`; `benchmarks` (`PlayImageBenchmarkError`) with `benchmarks` |
 | `native_plugins::editor_image`, `native_plugins::editor_native` | The Rust editor plugin image (`EditorImageError`); the plugins opted in to the editor process (`EditorNativeImageError`) |
 | `engine_snapshot` (in `native_plugins`) | `retain`, `inventory`, `RetainedSource`, `EngineSnapshotError`: the engine source as a copy |
@@ -55,7 +55,8 @@ Package: none. Zone: tooling.
 - `DeclaredNativePlugin`: a `[native_plugins]` crate as the project and
   its own `Cargo.toml` declare it: key, package and library names, crate
   directory, Cargo manifest and features. It has no workspace facts;
-  host importer and editor plugin builds use it as it is.
+  host importer and editor plugin builds use it as it is. In a runtime
+  project it exists only for a crate that passed `engine_dependencies`.
 - `ResolvedNativePlugin`: a `DeclaredNativePlugin` after `cargo metadata`
   and `cargo tree`, built only by `resolve_native_plugins_for_target`. It
   adds `workspace_root`, `target_directory` (where Cargo writes output;
@@ -124,6 +125,21 @@ uses `play/tests` (`project-tests`) and `ProjectTestImage::Editor` uses
    does a source or identity that changes while copying. A tree without
    `.git`, such as a copy, is every file in it. Untracked files never
    ship. The play image benchmark's retained source is the same copy.
+10. A runtime project's `[native_plugins]` crates name no engine crate
+    but `acacia`; an importer plugin also names `acacia-asset`,
+    `acacia-dylib` and `acacia-import-protocol`, and an editor plugin
+    `acacia-dylib` and `acacia-editor-rs`. `engine_dependencies::check`
+    reads the plugin's manifest and every path crate it reaches through
+    normal and build dependencies, without running Cargo, before any
+    build; an engine crate is a name with `crates/<name>/Cargo.toml`
+    under `acacia_paths::engine_source_root`. Dev-dependencies, optional
+    dependencies only the `acacia-tests` feature turns on (when neither
+    another feature nor the project's `features` turns that on), tool
+    projects and `[editor_plugins]` are not checked. The refusal
+    (`NativePluginError::InternalEngineDependency`) names the facade
+    modules and features to use instead, every module the crate feeds
+    (one per dimension where its script module splits them), read from
+    the facade's `src/lib.rs` and the package catalog.
 
 ## Dependencies
 

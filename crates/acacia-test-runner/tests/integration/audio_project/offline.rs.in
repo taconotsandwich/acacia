@@ -3,7 +3,7 @@ use acacia_audio::{
     AudioCaptureFormat, AudioCaptureOptions, AudioClip, AudioMixer, AudioState, BusId,
     ChannelMixMatrix, AudioPlayOptions, VoiceId,
 };
-use acacia_script_rs::script::ScriptCtx;
+use acacia::script::ScriptCtx;
 use acacia_test::native::{Expect, ScriptTest, TestContext, TestStep};
 use acacia_test::{acacia_test, TestFailure};
 use serde_json::json;

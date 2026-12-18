@@ -35,7 +35,7 @@ static FIXTURE_WINDOW: EditorDeclaration = EditorDeclaration {
         title: "Fixture Notes",
         category: "Fixture",
         default_dock_area: "Right",
-        instances: acacia_script_manifest::editor::EditorWindowInstances::Single,
+        instances: EditorWindowInstances::Single,
         opens: &[],
     }),
 };

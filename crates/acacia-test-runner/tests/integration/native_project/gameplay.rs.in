@@ -1,6 +1,6 @@
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use acacia_script_rs::script::{script, FixedUpdate, ScriptCtx, Update};
+use acacia::script::{script, FixedUpdate, ScriptCtx, Update};
 
 static UPDATES: AtomicU64 = AtomicU64::new(0);
 static FIXED_UPDATES: AtomicU64 = AtomicU64::new(0);

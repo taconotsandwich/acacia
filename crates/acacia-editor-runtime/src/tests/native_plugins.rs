@@ -313,6 +313,8 @@ fn native_plugin_dylib_path_uses_library_name() {
 /// A project that declares a built native plugin loads it into the live play
 /// session (the plain fixture is script-less, so it stays in the registry), logs
 /// the load, and - after Stop - loads it again on replay into the fresh session.
+/// The fixture names the importer plugin API, so the project declares it as the
+/// importer plugin it is.
 #[cfg(feature = "native-play")]
 #[test]
 fn enter_loads_built_native_plugin_and_replays() {
@@ -322,7 +324,7 @@ fn enter_loads_built_native_plugin_and_replays() {
         project.path(),
         &[],
         &format!(
-            "\n[native_plugins]\ndemo = {{ path = {:?}, importers = false }}\n",
+            "\n[native_plugins]\ndemo = {{ path = {:?}, importers = true }}\n",
             fixture_dir.to_str().unwrap()
         ),
     );

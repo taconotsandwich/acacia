@@ -228,9 +228,9 @@ fn write_unbuilt_script_plugin(project: &Path) -> std::path::PathBuf {
     std::fs::write(plugin_dir.join("src/lib.rs"), "").unwrap();
     std::fs::write(
         scripts.join("Cargo.toml"),
-        "[package]\nname = \"acacia-script-rs\"\nversion = \"0.0.0\"\nedition = \"2021\"\n",
+        "[package]\nname = \"acacia\"\nversion = \"0.0.0\"\nedition = \"2021\"\n",
     )
     .unwrap();
-    std::fs::write(plugin_dir.join("Cargo.toml"), format!("[package]\nname = {name:?}\nversion = \"0.1.0\"\nedition = \"2021\"\n[dependencies]\nacacia-script-rs = {{ path = \"script-api\" }}\n")).unwrap();
+    std::fs::write(plugin_dir.join("Cargo.toml"), format!("[package]\nname = {name:?}\nversion = \"0.1.0\"\nedition = \"2021\"\n[dependencies]\nacacia = {{ path = \"script-api\" }}\n")).unwrap();
     plugin_dir
 }

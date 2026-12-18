@@ -131,11 +131,7 @@ impl Prepared {
 
 fn set_engine_path(path: &Path, engine: &Path) {
     let mut manifest: toml::Table = toml::from_str(&fs::read_to_string(path).unwrap()).unwrap();
-    manifest["dependencies"]["acacia-script-rs"]["path"] = engine
-        .join("crates/acacia-script-rs")
-        .to_string_lossy()
-        .into_owned()
-        .into();
+    manifest["dependencies"]["acacia"]["path"] = engine.join("crates/acacia").to_string_lossy().into_owned().into();
     fs::write(path, toml::to_string(&manifest).unwrap()).unwrap();
 }
 

@@ -108,12 +108,12 @@ pub fn project(home: &Path, name: &str, step: u32) -> PathBuf {
     let scripts = root.join("scripts");
     std::fs::create_dir_all(scripts.join("src")).unwrap();
     crate::cargo_workspace::write_default(&root, &["scripts"]).unwrap();
-    let api = EngineSource::editor_root().unwrap().join("crates/acacia-script-rs");
+    let api = EngineSource::editor_root().unwrap().join("crates/acacia");
     std::fs::write(
         scripts.join("Cargo.toml"),
         format!(
             "[package]\nname = \"scripts-{name}\"\nversion = \"0.0.0\"\nedition = \"2021\"\n\
-             [dependencies]\nacacia-script-rs = {{ path = {:?} }}\n",
+             [dependencies]\nacacia = {{ path = {:?}, default-features = false, features = [\"std\"] }}\n",
             api.to_str().unwrap()
         ),
     )
@@ -121,7 +121,7 @@ pub fn project(home: &Path, name: &str, step: u32) -> PathBuf {
     std::fs::write(
         scripts.join("src/lib.rs"),
         format!(
-            "use acacia_script_rs::script::{{script, ScriptCtx, Update}};\n\
+            "use acacia::script::{{script, ScriptCtx, Update}};\n\
              #[script]\n#[derive(Clone, Default)]\npub struct Counter {{\n    \
              #[field]\n    pub ticks: u32,\n}}\n\
              impl Update for Counter {{\n    \

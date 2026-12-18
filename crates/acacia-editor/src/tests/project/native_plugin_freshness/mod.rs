@@ -91,12 +91,12 @@ fn rust_script_freshness_uses_the_published_project_image() {
         .replace("[\"cdylib\"]", "[\"rlib\"]");
     write_at(
         &manifest,
-        &format!("{contents}\n[dependencies]\nacacia-script-rs = {{ path = \"../../script-api\" }}\n"),
+        &format!("{contents}\n[dependencies]\nacacia = {{ path = \"../../script-api\" }}\n"),
         epoch(10),
     );
     write_at(
         &project.join("script-api/Cargo.toml"),
-        "[package]\nname = \"acacia-script-rs\"\nversion = \"0.0.0\"\nedition = \"2021\"\n",
+        "[package]\nname = \"acacia\"\nversion = \"0.0.0\"\nedition = \"2021\"\n",
         epoch(10),
     );
     write_at(&project.join("script-api/src/lib.rs"), "", epoch(10));

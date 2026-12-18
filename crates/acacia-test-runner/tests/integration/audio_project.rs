@@ -115,14 +115,14 @@ fn write_project(project: &Path) {
         fs::write(project.join(name), contents).unwrap();
     }
     let mut manifest = String::from(
-        "[package]\nname = \"audio-acceptance\"\nversion = \"0.1.0\"\nedition = \"2021\"\n[features]\nacacia-tests = [\"dep:acacia-test\", \"dep:serde_json\", \"dep:tempfile\", \"dep:hound\"]\n[dependencies]\nserde_json = { version = \"1\", optional = true }\ntempfile = { version = \"3\", optional = true }\nhound = { version = \"3.5\", optional = true }\n",
+        "[package]\nname = \"audio-acceptance\"\nversion = \"0.1.0\"\nedition = \"2021\"\n[features]\nacacia-tests = [\"dep:acacia-test\", \"dep:acacia-audio\", \"dep:serde_json\", \"dep:tempfile\", \"dep:hound\"]\n[dependencies]\nserde_json = { version = \"1\", optional = true }\ntempfile = { version = \"3\", optional = true }\nhound = { version = \"3.5\", optional = true }\n",
     );
-    for name in ["acacia-script-rs", "acacia-audio", "acacia-test"] {
+    for name in ["acacia", "acacia-audio", "acacia-test"] {
         let path = serde_json::to_string(&root.join("crates").join(name)).unwrap();
         let options = match name {
+            "acacia" => ", default-features = false, features = [\"std\", \"acacia-audio\", \"audio-wav\"]",
             "acacia-test" => ", optional = true, features = [\"native\"]",
-            "acacia-audio" => ", features = [\"wav\"]",
-            _ => "",
+            _ => ", optional = true, features = [\"wav\"]",
         };
         manifest.push_str(&format!("{name} = {{ path = {path}{options} }}\n"));
     }

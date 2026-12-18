@@ -5,7 +5,15 @@ use crate::native_plugins::{NativePluginError, declared_native_plugins, resolve_
 #[path = "cargo_graph/cancellation.rs"]
 mod cancellation;
 
+/// A workspace of the plugin crate `gameplay`, declared with `dependencies`,
+/// and a stub of the script API named `acacia`, which the workspace
+/// dependency `script-api` names.
 fn workspace(dependencies: &str) -> tempfile::TempDir {
+    workspace_on("acacia", dependencies)
+}
+
+/// [`workspace`] with the script API stub named `script_api`.
+fn workspace_on(script_api: &str, dependencies: &str) -> tempfile::TempDir {
     let directory = tempfile::Builder::new()
         .prefix(if cfg!(unix) {
             "遊戲\\workspace "
@@ -20,11 +28,15 @@ fn workspace(dependencies: &str) -> tempfile::TempDir {
     }
     std::fs::write(
         directory.path().join("Cargo.toml"),
-        "[workspace]\nmembers = [\"plugin\", \"scripts\"]\nresolver = \"2\"\n\n[workspace.dependencies]\nscript-api = { package = \"acacia-script-rs\", path = \"scripts\" }\n",
-    ).unwrap();
+        format!(
+            "[workspace]\nmembers = [\"plugin\", \"scripts\"]\nresolver = \"2\"\n\n[workspace.dependencies]\n\
+             script-api = {{ package = \"{script_api}\", path = \"scripts\" }}\n"
+        ),
+    )
+    .unwrap();
     std::fs::write(
         directory.path().join("scripts/Cargo.toml"),
-        "[package]\nname = \"acacia-script-rs\"\nversion = \"0.0.0\"\nedition = \"2021\"\n",
+        format!("[package]\nname = \"{script_api}\"\nversion = \"0.0.0\"\nedition = \"2021\"\n"),
     )
     .unwrap();
     std::fs::write(
@@ -240,7 +252,7 @@ fn canonical_plugin_paths_keep_implicitly_reached_workspace_members() {
     ).unwrap();
     std::fs::write(
         directory.path().join("Cargo.toml"),
-        "[workspace]\nmembers = [\"host\", \"scripts\"]\nresolver = \"2\"\n[workspace.dependencies]\nscript-api = { package = \"acacia-script-rs\", path = \"scripts\" }\n",
+        "[workspace]\nmembers = [\"host\", \"scripts\"]\nresolver = \"2\"\n[workspace.dependencies]\nscript-api = { package = \"acacia\", path = \"scripts\" }\n",
     ).unwrap();
     assert!(classify(&directory, "x86_64-unknown-linux-gnu", false).unwrap());
 }
@@ -326,7 +338,7 @@ fn unrelated_workspace_member_does_not_enable_optional_scripts() {
     ).unwrap();
     std::fs::write(
         directory.path().join("Cargo.toml"),
-        "[workspace]\nmembers = [\"plugin\", \"scripts\", \"consumer\"]\nresolver = \"2\"\n\n[workspace.dependencies]\nscript-api = { package = \"acacia-script-rs\", path = \"scripts\" }\n",
+        "[workspace]\nmembers = [\"plugin\", \"scripts\", \"consumer\"]\nresolver = \"2\"\n\n[workspace.dependencies]\nscript-api = { package = \"acacia\", path = \"scripts\" }\n",
     ).unwrap();
     assert!(!classify(&directory, "x86_64-unknown-linux-gnu", false).unwrap());
     assert!(classify(&directory, "x86_64-unknown-linux-gnu", true).unwrap());
@@ -334,8 +346,7 @@ fn unrelated_workspace_member_does_not_enable_optional_scripts() {
 
 #[test]
 fn broken_dependency_resolution_is_reported_instead_of_classified() {
-    let directory =
-        workspace("[dependencies]\nscript-api = { package = \"acacia-script-rs\", path = \"../missing\" }\n");
+    let directory = workspace("[dependencies]\nscript-api = { package = \"acacia\", path = \"../missing\" }\n");
     assert!(matches!(
         classify(&directory, "x86_64-unknown-linux-gnu", false),
         Err(NativePluginError::ScriptDependencies { .. })
@@ -377,6 +388,26 @@ fn optional_test_api_is_selected_without_changing_shipping_classification() {
     )
     .unwrap();
     assert!(output.status.success(), "{output:?}");
-    assert!(String::from_utf8_lossy(&output.stdout).contains("acacia-script-rs"));
+    assert!(String::from_utf8_lossy(&output.stdout).contains("acacia v0.0.0"));
     assert!(!classify(&directory, "x86_64-unknown-linux-gnu", false).unwrap());
+}
+
+#[test]
+fn a_tool_plugin_on_the_script_crate_links_the_script_api() {
+    let directory = workspace_on("acacia-script-rs", "[dependencies]\nscript-api.workspace = true\n");
+    let manifest = ProjectManifest::from_toml(
+        "[project]\nname = \"graph-tool\"\nkind = \"tool\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\n\
+         enabled = []\n[native_plugins]\ngame = { path = \"plugin\", importers = false }\n",
+    )
+    .unwrap();
+    let plugins = resolve_native_plugins_for_target(
+        directory.path(),
+        &manifest,
+        "x86_64-unknown-linux-gnu",
+        false,
+        None,
+        &|| false,
+    )
+    .unwrap();
+    assert!(plugins[0].links_script_api);
 }

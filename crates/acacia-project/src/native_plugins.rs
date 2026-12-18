@@ -7,11 +7,12 @@ use std::{
 
 use acacia_asset::Sha256Digest;
 
-use crate::manifest::{NativePluginDep, NativePluginSource, ProjectManifest};
+use crate::manifest::{NativePluginDep, NativePluginSource, ProjectKind, ProjectManifest};
 
 mod cargo_graph;
 pub mod editor_image;
 pub mod editor_native;
+mod engine_dependencies;
 pub mod engine_snapshot;
 mod engine_source;
 mod host_artifact;
@@ -30,6 +31,11 @@ use host_artifact::importer_command;
 
 /// The target this process was built for, whose built plugin libraries it loads.
 pub const TARGET_TRIPLE: &str = env!("ACACIA_PROJECT_TARGET");
+
+/// The packages a crate names to reach the script API: the facade, and the
+/// script crate it re-exports. `#[script]` expands to paths through one of
+/// the two.
+const SCRIPT_API: [&str; 2] = ["acacia", "acacia-script-rs"];
 
 /// The sources of a plugin crate whose `build.rs` compiles C, C++, Objective-C
 /// or Swift.
@@ -81,9 +87,10 @@ pub struct ResolvedNativePlugin {
     /// Where Cargo writes this crate's build output: the workspace target
     /// directory, as `CARGO_TARGET_DIR` and `build.target-dir` set it.
     pub target_directory: PathBuf,
-    /// Whether `acacia-script-rs` is in this crate's resolved graph. That makes
-    /// Play link the crate statically, and says nothing else: the crate may
-    /// declare no scripts, and it may also export C functions.
+    /// Whether the script API, `acacia` or `acacia-script-rs`, is in this
+    /// crate's resolved graph. That makes Play link the crate statically, and
+    /// says nothing else: the crate may declare no scripts, and it may also
+    /// export C functions.
     pub links_script_api: bool,
 }
 
@@ -270,6 +277,17 @@ pub enum NativePluginError {
         expected: Sha256Digest,
         actual: Sha256Digest,
     },
+
+    #[error(
+        "native plugin '{plugin}': {manifest} depends on engine crate '{dependency}', which is internal to the \
+         engine and can change or disappear in any engine update; depend on {use_instead} instead"
+    )]
+    InternalEngineDependency {
+        plugin: String,
+        manifest: PathBuf,
+        dependency: String,
+        use_instead: String,
+    },
 }
 
 pub fn resolve_native_plugins(
@@ -326,7 +344,6 @@ pub fn resolve_native_plugins_for_target(
 /// neither declares no scripts. `None` when the manifest cannot be read or
 /// parsed.
 pub fn crate_names_script_api(project_dir: &Path, crate_path: &str) -> Option<bool> {
-    const SCRIPT_API: [&str; 2] = ["acacia", "acacia-script-rs"];
     let text = std::fs::read_to_string(project_dir.join(crate_path).join("Cargo.toml")).ok()?;
     let manifest = toml::from_str::<toml::Value>(&text).ok()?;
     let names = |dependencies: Option<&toml::Value>| {
@@ -347,7 +364,9 @@ pub fn crate_names_script_api(project_dir: &Path, crate_path: &str) -> Option<bo
 }
 
 /// The selected plugins the engine builds from crates. Built libraries are
-/// [`prebuilt_native_plugins`].
+/// [`prebuilt_native_plugins`]. A runtime project's plugin crates name no
+/// engine crate but `acacia` and their plugin API: see
+/// [`engine_dependencies::check`].
 fn declared_native_plugins(
     project_dir: &Path,
     manifest: &ProjectManifest,
@@ -358,15 +377,16 @@ fn declared_native_plugins(
         .iter()
         .filter(|(_, dependency)| select(dependency))
         .filter_map(|(key, dependency)| match &dependency.source {
-            NativePluginSource::Crate { path, features } => Some((key, path, features)),
+            NativePluginSource::Crate { path, features } => Some((key, dependency, path, features)),
             NativePluginSource::Library(_) => None,
         })
         .collect::<Vec<_>>();
     entries.sort_by_key(|&(name, ..)| name);
+    let engine_root = acacia_paths::engine_source_root();
 
     entries
         .into_iter()
-        .map(|(key, path, features)| {
+        .map(|(key, dependency, path, features)| {
             validate_plugin_key(key)?;
             let crate_dir_path = project_dir.join(path);
             let crate_dir =
@@ -397,6 +417,19 @@ fn declared_native_plugins(
                     path: manifest_path,
                 })?
                 .to_string();
+            if manifest.project.kind != ProjectKind::Tool {
+                engine_dependencies::check(
+                    &engine_dependencies::PluginCrate {
+                        key,
+                        crate_dir: &crate_dir,
+                        cargo_manifest: &cargo_manifest,
+                        features: &features.features,
+                        importers: dependency.importers,
+                        editor: dependency.editor,
+                    },
+                    &engine_root,
+                )?;
+            }
             let library_name = cargo_manifest
                 .get("lib")
                 .and_then(|library| library.get("name"))

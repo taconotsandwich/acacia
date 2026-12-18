@@ -1,0 +1,409 @@
+use std::path::Path;
+
+use crate::manifest::ProjectManifest;
+use crate::native_plugins::{NativePluginError, declared_native_plugins};
+
+/// A project of `kind` whose workspace root manifest is `workspace` and whose
+/// crates are `crates`, each a directory and its `Cargo.toml` body after
+/// `[package]`; `game` is the plugin crate, declared with `plugin` after its
+/// path.
+fn project(kind: &str, plugin: &str, workspace: &str, crates: &[(&str, &str)]) -> (tempfile::TempDir, ProjectManifest) {
+    let project = tempfile::tempdir().unwrap();
+    let members = crates
+        .iter()
+        .map(|(directory, _)| format!("\"{directory}\""))
+        .collect::<Vec<_>>()
+        .join(", ");
+    std::fs::write(
+        project.path().join("Cargo.toml"),
+        format!("[workspace]\nresolver = \"3\"\nmembers = [{members}]\n{workspace}"),
+    )
+    .unwrap();
+    for (directory, body) in crates {
+        let crate_dir = project.path().join(directory);
+        std::fs::create_dir_all(&crate_dir).unwrap();
+        let name = Path::new(directory).file_name().unwrap().to_str().unwrap();
+        std::fs::write(
+            crate_dir.join("Cargo.toml"),
+            format!("[package]\nname = \"{name}\"\nversion = \"0.1.0\"\nedition = \"2021\"\n{body}"),
+        )
+        .unwrap();
+    }
+    let manifest = ProjectManifest::from_toml(&format!(
+        "[project]\nname = \"guarded\"\nkind = \"{kind}\"\n\n[engine]\nversion = \"0.1.0\"\n\n[engine.packages]\n\
+         enabled = []\n\n[native_plugins]\ngame = {{ path = \"game\"{plugin} }}\n"
+    ))
+    .unwrap();
+    (project, manifest)
+}
+
+fn refusal(project: &tempfile::TempDir, manifest: &ProjectManifest) -> (String, String, String, String) {
+    let error = declared_native_plugins(project.path(), manifest, |_| true).unwrap_err();
+    let message = error.to_string();
+    let NativePluginError::InternalEngineDependency {
+        plugin,
+        manifest,
+        dependency,
+        use_instead,
+    } = error
+    else {
+        panic!("expected an internal engine dependency refusal: {message}")
+    };
+    let root = std::fs::canonicalize(project.path()).unwrap();
+    let manifest = manifest.strip_prefix(&root).unwrap().to_string_lossy().into_owned();
+    assert!(message.contains(&dependency), "{message}");
+    assert!(message.contains(&use_instead), "{message}");
+    (plugin, manifest, dependency, use_instead)
+}
+
+fn accepted(project: &tempfile::TempDir, manifest: &ProjectManifest) {
+    let declared = declared_native_plugins(project.path(), manifest, |_| true).unwrap();
+    assert_eq!(declared.len(), 1);
+}
+
+#[test]
+fn a_game_that_names_only_acacia_is_accepted() {
+    let (project, manifest) = project(
+        "runtime",
+        ", importers = false",
+        "",
+        &[(
+            "game",
+            "[dependencies]\nacacia = { path = \"../engine/crates/acacia\", features = [\"acacia-audio\"] }\n\
+             serde = \"1\"\n[dev-dependencies]\nacacia-audio-core = { path = \"../engine/crates/acacia-audio-core\" }\n\
+             acacia-script-rs = { path = \"../engine/crates/acacia-script-rs\" }\n",
+        )],
+    );
+    accepted(&project, &manifest);
+}
+
+#[test]
+fn an_internal_engine_crate_is_refused_with_its_facade_module() {
+    let (project, manifest) = project(
+        "runtime",
+        ", importers = false",
+        "",
+        &[(
+            "game",
+            "[dependencies]\nacacia = { path = \"x\" }\nacacia-audio-core = { path = \"x\" }\n",
+        )],
+    );
+    let (plugin, manifest_path, dependency, use_instead) = refusal(&project, &manifest);
+    assert_eq!(plugin, "game");
+    assert_eq!(manifest_path, "game/Cargo.toml");
+    assert_eq!(dependency, "acacia-audio-core");
+    assert_eq!(use_instead, "`acacia::audio` with feature `acacia-audio`");
+}
+
+#[test]
+fn the_script_crate_is_refused_in_favour_of_acacia_script() {
+    let (project, manifest) = project(
+        "runtime",
+        ", importers = false",
+        "",
+        &[("game", "[dependencies]\nacacia-script-rs = { path = \"x\" }\n")],
+    );
+    let (_, _, dependency, use_instead) = refusal(&project, &manifest);
+    assert_eq!(dependency, "acacia-script-rs");
+    assert_eq!(use_instead, "`acacia::script`");
+}
+
+#[test]
+fn the_first_refusal_follows_table_and_name_order() {
+    let (project, manifest) = project(
+        "runtime",
+        ", importers = false",
+        "",
+        &[(
+            "game",
+            "[dependencies]\nacacia-input = { path = \"x\" }\nacacia-ecs = { path = \"x\" }\n\
+             [build-dependencies]\nacacia-core = { path = \"x\" }\n",
+        )],
+    );
+    let (_, _, dependency, use_instead) = refusal(&project, &manifest);
+    assert_eq!(dependency, "acacia-ecs");
+    assert_eq!(use_instead, "`acacia::ecs`");
+}
+
+#[test]
+fn build_and_per_target_dependencies_are_checked() {
+    let (build, build_manifest) = project(
+        "runtime",
+        ", importers = false",
+        "",
+        &[("game", "[build-dependencies]\nacacia-ui-text = { path = \"x\" }\n")],
+    );
+    let (_, _, dependency, use_instead) = refusal(&build, &build_manifest);
+    assert_eq!(dependency, "acacia-ui-text");
+    assert_eq!(use_instead, "`acacia::ui` with feature `acacia-ui`");
+
+    let (target, target_manifest) = project(
+        "runtime",
+        ", importers = false",
+        "",
+        &[(
+            "game",
+            "[target.'cfg(target_os = \"linux\")'.dependencies]\nacacia-physics2d-rapier = { path = \"x\" }\n",
+        )],
+    );
+    let (_, _, dependency, use_instead) = refusal(&target, &target_manifest);
+    assert_eq!(dependency, "acacia-physics2d-rapier");
+    assert_eq!(use_instead, "`acacia::physics2d` with feature `acacia-physics2d`");
+}
+
+#[test]
+fn a_renamed_or_inherited_dependency_is_checked_by_its_package() {
+    let (renamed, renamed_manifest) = project(
+        "runtime",
+        ", importers = false",
+        "",
+        &[(
+            "game",
+            "[dependencies]\nnet = { package = \"acacia-net\", path = \"x\" }\n",
+        )],
+    );
+    let (_, _, dependency, use_instead) = refusal(&renamed, &renamed_manifest);
+    assert_eq!(dependency, "acacia-net");
+    assert_eq!(use_instead, "`acacia::networking` with feature `acacia-networking`");
+
+    let (inherited, inherited_manifest) = project(
+        "runtime",
+        ", importers = false",
+        "[workspace.dependencies]\nstore = { package = \"acacia-storage\", path = \"x\" }\n",
+        &[("game", "[dependencies]\nstore = { workspace = true }\n")],
+    );
+    let (_, _, dependency, use_instead) = refusal(&inherited, &inherited_manifest);
+    assert_eq!(dependency, "acacia-storage");
+    assert_eq!(use_instead, "`acacia::persistence` with feature `acacia-persistence`");
+
+    let (facade_renamed, facade_renamed_manifest) = project(
+        "runtime",
+        ", importers = false",
+        "",
+        &[("game", "[dependencies]\nacacia-cloth = { path = \"x\" }\n")],
+    );
+    let (_, _, dependency, use_instead) = refusal(&facade_renamed, &facade_renamed_manifest);
+    assert_eq!(dependency, "acacia-cloth");
+    assert_eq!(use_instead, "`acacia::cloth` with feature `acacia-cloth`");
+}
+
+#[test]
+fn a_crate_reached_through_a_game_crate_is_refused_at_that_crate() {
+    let (project, manifest) = project(
+        "runtime",
+        ", importers = false",
+        "[workspace.dependencies]\nshared = { path = \"crates/shared\" }\n",
+        &[
+            (
+                "game",
+                "[dependencies]\nacacia = { path = \"x\" }\nshared = { workspace = true }\nlocal = { path = \"../crates/local\" }\n",
+            ),
+            ("crates/local", "[dependencies]\nacacia = { path = \"x\" }\n"),
+            (
+                "crates/shared",
+                "[dependencies]\nlocal = { path = \"../local\" }\n[dev-dependencies]\nacacia-ecs = { path = \"x\" }\n\
+                 [target.'cfg(unix)'.build-dependencies]\nacacia-boot = { path = \"x\" }\n",
+            ),
+        ],
+    );
+    let (_, manifest_path, dependency, use_instead) = refusal(&project, &manifest);
+    assert_eq!(manifest_path, "crates/shared/Cargo.toml");
+    assert_eq!(dependency, "acacia-boot");
+    assert!(use_instead.starts_with("`acacia"), "{use_instead}");
+}
+
+#[test]
+fn a_dependency_only_the_test_feature_turns_on_is_test_code() {
+    let (only, only_manifest) = project(
+        "runtime",
+        ", importers = false",
+        "",
+        &[(
+            "game",
+            "[features]\nacacia-tests = [\"dep:acacia-test\", \"acacia-test/fixtures\"]\nserver = []\n\
+             [dependencies]\nacacia = { path = \"x\" }\nacacia-test = { path = \"x\", optional = true }\n",
+        )],
+    );
+    accepted(&only, &only_manifest);
+
+    for other in ["dep:acacia-test", "acacia-test", "acacia-test/fixtures", "acacia-tests"] {
+        let (shared, shared_manifest) = project(
+            "runtime",
+            ", importers = false",
+            "",
+            &[(
+                "game",
+                &format!(
+                    "[features]\nacacia-tests = [\"dep:acacia-test\"]\nserver = [\"{other}\"]\n\
+                     [dependencies]\nacacia-test = {{ path = \"x\", optional = true }}\n"
+                ),
+            )],
+        );
+        let (_, _, dependency, _) = refusal(&shared, &shared_manifest);
+        assert_eq!(dependency, "acacia-test", "{other}");
+    }
+
+    let (weak, weak_manifest) = project(
+        "runtime",
+        ", importers = false",
+        "",
+        &[(
+            "game",
+            "[features]\nacacia-tests = [\"dep:acacia-test\"]\nserver = [\"acacia-test?/fixtures\"]\n\
+             [dependencies]\nacacia-test = { path = \"x\", optional = true }\n",
+        )],
+    );
+    accepted(&weak, &weak_manifest);
+
+    for project_feature in ["acacia-tests", "acacia-test", "acacia-test/fixtures"] {
+        let (selected, selected_manifest) = project(
+            "runtime",
+            &format!(", importers = false, features = [\"{project_feature}\"]"),
+            "",
+            &[(
+                "game",
+                "[features]\nacacia-tests = [\"dep:acacia-test\"]\n\
+                 [dependencies]\nacacia-test = { path = \"x\", optional = true }\n",
+            )],
+        );
+        let (_, _, dependency, _) = refusal(&selected, &selected_manifest);
+        assert_eq!(dependency, "acacia-test", "{project_feature}");
+    }
+
+    let (unnamed, unnamed_manifest) = project(
+        "runtime",
+        ", importers = false",
+        "",
+        &[(
+            "game",
+            "[features]\nacacia-tests = []\n[dependencies]\nacacia-test = { path = \"x\", optional = true }\n",
+        )],
+    );
+    let (_, _, dependency, _) = refusal(&unnamed, &unnamed_manifest);
+    assert_eq!(dependency, "acacia-test");
+}
+
+#[test]
+fn importer_and_editor_plugins_also_name_their_plugin_api() {
+    let importer = "[dependencies]\nacacia-asset = { path = \"x\" }\nacacia-dylib = { path = \"x\" }\n\
+                    acacia-import-protocol = { path = \"x\" }\n";
+    let (runtime, runtime_manifest) = project("runtime", ", importers = false", "", &[("game", importer)]);
+    let (_, _, dependency, use_instead) = refusal(&runtime, &runtime_manifest);
+    assert_eq!(dependency, "acacia-asset");
+    assert!(use_instead.starts_with("`acacia"), "{use_instead}");
+    let (importers, importers_manifest) = project("runtime", ", importers = true", "", &[("game", importer)]);
+    accepted(&importers, &importers_manifest);
+
+    let editor = "[dependencies]\nacacia-dylib = { path = \"x\" }\nacacia-editor-rs = { path = \"x\" }\n";
+    let (editor_project, editor_manifest) =
+        project("runtime", ", importers = false, editor = true", "", &[("game", editor)]);
+    accepted(&editor_project, &editor_manifest);
+    let (importer_only, importer_only_manifest) = project("runtime", ", importers = true", "", &[("game", editor)]);
+    let (_, _, dependency, _) = refusal(&importer_only, &importer_only_manifest);
+    assert_eq!(dependency, "acacia-editor-rs");
+
+    let (plugin_abi, plugin_abi_manifest) = project(
+        "runtime",
+        ", importers = false",
+        "",
+        &[("game", "[dependencies]\nacacia-dylib = { path = \"x\" }\n")],
+    );
+    let (_, _, dependency, use_instead) = refusal(&plugin_abi, &plugin_abi_manifest);
+    assert_eq!(dependency, "acacia-dylib");
+    assert_eq!(use_instead, "`acacia::plugin`");
+}
+
+#[test]
+fn a_tool_project_names_any_engine_crate() {
+    let (project, manifest) = project(
+        "tool",
+        ", importers = false",
+        "",
+        &[("game", "[dependencies]\nacacia-editor = { path = \"x\" }\n")],
+    );
+    accepted(&project, &manifest);
+}
+
+#[test]
+fn a_package_without_a_module_names_its_feature() {
+    let (project, manifest) = project(
+        "runtime",
+        ", importers = false",
+        "",
+        &[("game", "[dependencies]\nacacia-graph-view-ui = { path = \"x\" }\n")],
+    );
+    let (_, _, dependency, use_instead) = refusal(&project, &manifest);
+    assert_eq!(dependency, "acacia-graph-view-ui");
+    assert_eq!(use_instead, "`acacia` with feature `acacia-graph`");
+}
+
+#[test]
+fn a_module_behind_more_than_one_facade_feature_names_them_all() {
+    let (project, manifest) = project(
+        "runtime",
+        ", importers = false",
+        "",
+        &[("game", "[dependencies]\nacacia-vfx = { path = \"x\" }\n")],
+    );
+    let (_, _, _, use_instead) = refusal(&project, &manifest);
+    assert_eq!(
+        use_instead,
+        "`acacia::particles` with one of the features `acacia-particles2d`, `acacia-particles3d`"
+    );
+}
+
+#[test]
+fn a_crate_with_a_module_per_dimension_names_each() {
+    let (project, manifest) = project(
+        "runtime",
+        ", importers = false",
+        "",
+        &[("game", "[dependencies]\nacacia-tilemap = { path = \"x\" }\n")],
+    );
+    let (_, _, _, use_instead) = refusal(&project, &manifest);
+    assert_eq!(
+        use_instead,
+        "`acacia::tilemap2d` with feature `acacia-tilemap` or `acacia::tilemap3d` with feature `acacia-tilemap3d`"
+    );
+}
+
+#[test]
+fn an_unreadable_game_crate_is_a_manifest_error() {
+    let (project, manifest) = project(
+        "runtime",
+        ", importers = false",
+        "",
+        &[("game", "[dependencies]\nlocal = { path = \"../local\" }\n")],
+    );
+    std::fs::create_dir_all(project.path().join("local")).unwrap();
+    std::fs::write(project.path().join("local/Cargo.toml"), "[package\n").unwrap();
+    let error = declared_native_plugins(project.path(), &manifest, |_| true).unwrap_err();
+    assert!(matches!(error, NativePluginError::ParseManifest { .. }), "{error}");
+}
+
+#[test]
+fn every_facade_script_module_is_read_from_the_facade_source() {
+    let root = acacia_paths::engine_source_root();
+    let source = std::fs::read_to_string(root.join("crates/acacia/src/lib.rs")).unwrap();
+    let declared = source
+        .lines()
+        .filter(|line| line.trim_start().starts_with("pub use ") && line.contains("::script"))
+        .count();
+    let modules = super::facade_modules(&root);
+    assert_eq!(modules.len(), declared);
+    for module in &modules {
+        assert!(
+            root.join("crates")
+                .join(&module.crate_name)
+                .join("Cargo.toml")
+                .is_file(),
+            "{} is not an engine crate",
+            module.crate_name
+        );
+    }
+    assert!(
+        modules
+            .iter()
+            .any(|module| module.name == "script" && module.features.is_empty())
+    );
+}

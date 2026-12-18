@@ -3,7 +3,13 @@ name = "script-plugin"
 version = "0.1.0"
 edition = "2021"
 
+# The plugin is a game crate and names only the facade, as a game's runtime
+# plugin must. Its publisher stands in for the engine's inspection image and is
+# a package of its own, so the engine crate it links stays out of the plugin's
+# graph. Both build by default.
 [workspace]
+members = ["emit"]
+default-members = [".", "emit"]
 
 # `rlib` alongside the plugin artifact: the image that publishes this crate's
 # script manifest links the library rather than loading it, which is how a real
@@ -11,22 +17,5 @@ edition = "2021"
 [lib]
 crate-type = ["cdylib", "rlib"]
 
-# The publishing image itself; it adds no dependency the library does not
-# already have.
-[[bin]]
-name = "script-plugin-emit"
-path = "src/emit.rs"
-
 [dependencies]
-acacia-core = { path = "../../../../acacia-core" }
-acacia-dylib = { path = "../../../" }
-# `default-features = false` drops the `gilrs` gamepad backend, which pulls in a
-# native input stack this fixture never uses. It also drops `action-maps`, which
-# this fixture does need: that feature gates most of `InputResource`'s fields,
-# and the layout has to match the host's for the declared resource-read claim to
-# resolve. So `action-maps` is named back explicitly.
-acacia-input = { path = "../../../../acacia-input", default-features = false, features = [
-    "action-maps",
-] }
-acacia-script-rs = { path = "../../../../acacia-script-rs" }
-acacia-script-host = { path = "../../../../acacia-script-host" }
+acacia = { path = "../../../../acacia", default-features = false, features = ["std", "acacia-input"] }

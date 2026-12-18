@@ -1,4 +1,4 @@
-use acacia_script_rs::script::{script, ScriptCtx, Update};
+use acacia::script::{script, ScriptCtx, Update};
 
 #[script]
 #[derive(Clone, Default)]

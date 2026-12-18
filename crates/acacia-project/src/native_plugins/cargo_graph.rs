@@ -91,7 +91,7 @@ fn resolve_with(
     if packages.next() != Some(plugin.package_name.as_str()) {
         return Err(error(format!("Cargo returned no tree for {}", package.name)));
     }
-    let scripts = packages.any(|name| name == "acacia-script-rs");
+    let scripts = packages.any(|name| super::SCRIPT_API.contains(&name));
     Ok(PluginGraph {
         scripts,
         workspace_root: metadata.workspace_root,

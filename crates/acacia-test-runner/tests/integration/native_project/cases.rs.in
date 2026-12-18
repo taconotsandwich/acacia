@@ -1,6 +1,7 @@
 use super::*;
-use acacia_ecs::{Entity, Name};
-use acacia_input::{control_path::ControlId, InputResource};
+use acacia::core::Entity;
+use acacia::input::{ControlId, InputResource};
+use acacia_ecs::Name;
 use acacia_test::native::{Expect, ScriptTest, TestContext, TestPhase, TestStep};
 use acacia_test::{acacia_test, FailureKind, TestFailure};
 

@@ -4,7 +4,7 @@ use acacia_audio::{
     AudioNotice, AudioOutputMode, AudioRecording, AudioRecordingOptions, AudioState, BusId, Fade,
     PlaybackState, VoiceId, VoiceMonitor,
 };
-use acacia_script_rs::script::ScriptCtx;
+use acacia::script::ScriptCtx;
 use acacia_test::native::{EventProbe, Expect, ScriptTest, TestContext, TestStep};
 use acacia_test::{acacia_test, TestFailure};
 use serde_json::json;
