@@ -51,6 +51,11 @@ hold the detail; the index at the end says when to read each one.
 
 ## Hard rules
 
+- Never write your own wheel: always reuse what the project has. Before
+  adding a mechanism, find the engine system that already does it (events,
+  input, audio, rendering, the ECS and node model, and every crate in
+  `crates/`) and build on it. A gap in that system is fixed in that
+  system, never by a parallel one in your crate.
 - No forwarding modules, `pub use` of an old path, glob re-exports or
   `#[allow(unused_imports)]`. A move rewrites every caller to the path
   that now defines the item. Tests move with the code they test, into the
