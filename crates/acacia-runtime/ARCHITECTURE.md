@@ -124,11 +124,11 @@ the attach pass.
 
 ## Testing
 
-- Lib tests under `src/tests/` cover Rust script UI listeners on mounted
-  canvases; `source_layout.rs` pins web boot order, `web_boot/` tests the
-  browser-free web boot steps on the host, and `build_script.rs` runs
-  `build.rs` per target to check its link directives. Nothing runs tests on
-  wasm32; `breadth.acacia-runtime` needs dotnet.
+- Lib tests under `src/tests/` cover Rust script UI listeners on mounted canvases; `asset_types.rs` pins each package closure's loaders to the
+  catalog's `asset_types`; `source_layout.rs` pins web boot order, `web_boot/`
+  tests browser-free web boot steps, `build_script.rs` runs `build.rs` per
+  target to check its link directives. None runs on wasm32;
+  `breadth.acacia-runtime` needs dotnet.
 - Named tests: `gpu.runtime-camera2d-jobs`, `net.headless-runtime`,
   `net.native-host-assets`, `fast.runtime-pending-script-diagnostics`,
   `fast.runtime-persistence-tests` (`tests/integration/persistence_interop/`),

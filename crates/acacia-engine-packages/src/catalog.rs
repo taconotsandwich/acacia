@@ -68,6 +68,10 @@ pub struct EnginePackageSpec {
     /// plugins register. A build stages such a file only for a role whose
     /// runtime package set includes the package.
     pub settings_providers: &'static [&'static str],
+    /// The catalog asset type names the package's runtime registers a loader
+    /// or data-asset hook for. A type some package lists is packed only for a
+    /// role whose runtime package set includes a package that lists it.
+    pub asset_types: &'static [&'static str],
     pub import_features: &'static [&'static str],
     pub editor_features: &'static [&'static str],
     pub editor_manifest_features: &'static [&'static str],
@@ -139,6 +143,8 @@ struct RawEnginePackageSpec {
     #[serde(default)]
     settings_providers: Vec<String>,
     #[serde(default)]
+    asset_types: Vec<String>,
+    #[serde(default)]
     import_features: Vec<String>,
     #[serde(default)]
     editor_features: Vec<String>,
@@ -208,6 +214,7 @@ fn parsed_catalog() -> &'static [EnginePackageSpec] {
                     runtime_features: leak_string_slice(runtime_features),
                     server_runtime_features: leak_string_slice(raw.server_runtime_features),
                     settings_providers: leak_string_slice(raw.settings_providers),
+                    asset_types: leak_string_slice(raw.asset_types),
                     import_features: leak_string_slice(import_features),
                     editor_features: leak_string_slice(editor_features),
                     editor_manifest_features: leak_string_slice(editor_manifest_features),
@@ -399,6 +406,10 @@ fn catalog_hash_for(specs: &[EnginePackageSpec], managed_sources: &str) -> Strin
         feed_hash(&mut hash, "|");
         for key in spec.settings_providers {
             feed_hash(&mut hash, key);
+        }
+        feed_hash(&mut hash, "|");
+        for type_name in spec.asset_types {
+            feed_hash(&mut hash, type_name);
         }
         feed_hash(&mut hash, "|");
         for feature in spec.import_features {

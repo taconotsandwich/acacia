@@ -17,7 +17,7 @@ use base64::Engine;
 
 use super::keys::key_ref;
 use super::{
-    BEHAVIOR_GRAPH_DOMAIN_VERSION, BEHAVIOR_TASK_MANIFEST_FILE, BehaviorGraphCompiler,
+    BEHAVIOR_GRAPH_ASSET_TYPE, BEHAVIOR_GRAPH_DOMAIN_VERSION, BEHAVIOR_TASK_MANIFEST_FILE, BehaviorGraphCompiler,
     BehaviorGraphDescriptorKeys as Keys, BehaviorGraphSchema, BehaviorTaskCatalog, behavior_graph_domain,
 };
 
@@ -233,10 +233,10 @@ fn runtime_bytes(output: &GraphCompileOutput) -> Vec<u8> {
     let Value::Table(fields) = binary_value::decode(&output.bytes).expect("a binary value") else {
         panic!("the asset payload is a table");
     };
-    assert_eq!(output.type_name, "BehaviorGraphAsset");
+    assert_eq!(output.type_name, BEHAVIOR_GRAPH_ASSET_TYPE);
     assert_eq!(
         fields.get("type"),
-        Some(&Value::String("BehaviorGraphAsset".to_string()))
+        Some(&Value::String(BEHAVIOR_GRAPH_ASSET_TYPE.to_string()))
     );
     let Some(Value::String(encoded)) = fields.get("runtime_bytes_base64") else {
         panic!("the asset carries its runtime bytes");
@@ -281,4 +281,11 @@ fn assert_on_edge(errors: &[GraphDiagnostic], code: &str, edge: EdgeId) {
             .any(|error| error.code == code && error.element == Some(GraphElementId::Edge(edge))),
         "expected {code} on {edge:?}, got {errors:#?}"
     );
+}
+
+#[test]
+fn the_catalog_lists_the_behavior_graph_asset_type_under_the_behavior_package() {
+    let behavior = acacia_engine_packages::package_spec("acacia-behavior").unwrap();
+
+    assert!(behavior.asset_types.contains(&BEHAVIOR_GRAPH_ASSET_TYPE));
 }

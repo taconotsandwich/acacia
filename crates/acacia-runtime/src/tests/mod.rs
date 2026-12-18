@@ -79,6 +79,7 @@ fn runtime_2d_config() -> RuntimeConfig {
     feature = "acacia-physics3d"
 ))]
 mod activity_oracle;
+mod asset_types;
 #[cfg(feature = "scripting")]
 mod attach_batch;
 mod build_script;

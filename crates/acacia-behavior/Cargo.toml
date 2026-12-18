@@ -37,6 +37,7 @@ thiserror.workspace = true
 uuid = { workspace = true, optional = true }
 
 [dev-dependencies]
+acacia-engine-packages = { path = "../acacia-engine-packages" }
 acacia-scripting-core = { path = "../acacia-scripting-core", features = ["managed"] }
 tempfile.workspace = true
 

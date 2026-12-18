@@ -22,7 +22,7 @@ Package: `acacia-behavior`. Zone: runtime.
 |---|---|
 | `model` | The shared `#[repr(u8)]` enums: `LayerStatus`, `BehaviorClock`, `PausePolicy`, `ExitCause`, `RootCompletion`, `BtNodeKind`, `LeafKind`, policies |
 | `graph` | `BehaviorGraph` and its regions; `src/graph/binary.rs` reads `ACBG` bytes, `src/graph/compile.rs` validates names, references and cycles; `GraphSource` maps runtime ids to authored UUIDs |
-| `graph::authoring` | `BehaviorGraphSchema`, `BehaviorTaskCatalog` (read from `behavior_task_manifest.json`), `BehaviorGraphCompiler` (`lower`, then `encode`), `authored_revision`; `src/graph/authoring/schema/claims.rs` checks what parallel tasks claim |
+| `graph::authoring` | `BehaviorGraphSchema`, `BehaviorTaskCatalog` (read from `behavior_task_manifest.json`), `BehaviorGraphCompiler` (`lower`, then `encode`), `authored_revision`, `BEHAVIOR_GRAPH_ASSET_TYPE`; `src/graph/authoring/schema/claims.rs` checks what parallel tasks claim |
 | `fsm`, `bt` | `FsmRuntime` and `BtRegionRuntime`: one region each, as step machines that issue requests and resume on responses |
 | `vm` | `BehaviorVm`: the `RuntimeArena` of region runtimes, the `drive` loop, clock, feedback queue, lifecycle, history, `inspect` and `capture_snapshot` |
 | `snapshot` | `BehaviorSnapshot`, `BtNodeStatus`, `ActiveDelayTimer`, `StateChange` |

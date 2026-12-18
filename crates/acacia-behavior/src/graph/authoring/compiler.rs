@@ -15,9 +15,10 @@ use super::keys::{
 use super::lower::lower;
 use crate::BehaviorGraph;
 
-/// The data type a compiled graph loads as, and its one payload field, as the
-/// managed `BehaviorGraphAsset` names them.
-const ASSET_TYPE_NAME: &str = "BehaviorGraphAsset";
+/// The data type a compiled graph loads as, as the managed `BehaviorGraphAsset`
+/// names it.
+pub const BEHAVIOR_GRAPH_ASSET_TYPE: &str = "BehaviorGraphAsset";
+/// The one payload field of a compiled graph asset.
 const RUNTIME_BYTES_FIELD: &str = "runtime_bytes_base64";
 
 /// Lowers an authored behavior graph to the asset `AgentBrain` loads.
@@ -98,7 +99,7 @@ impl GraphCompiler for BehaviorGraphCompiler {
         })?;
 
         let mut fields = Table::new();
-        fields.insert("type".to_string(), Value::String(ASSET_TYPE_NAME.to_string()));
+        fields.insert("type".to_string(), Value::String(BEHAVIOR_GRAPH_ASSET_TYPE.to_string()));
         fields.insert(
             RUNTIME_BYTES_FIELD.to_string(),
             Value::String(base64::engine::general_purpose::STANDARD.encode(bytes)),
@@ -109,7 +110,7 @@ impl GraphCompiler for BehaviorGraphCompiler {
                 format!("the compiled graph asset does not encode: {error}"),
             ))
         })?;
-        Ok(GraphCompileOutput::new(ASSET_TYPE_NAME, payload))
+        Ok(GraphCompileOutput::new(BEHAVIOR_GRAPH_ASSET_TYPE, payload))
     }
 }
 

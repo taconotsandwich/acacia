@@ -88,6 +88,14 @@ pub use ui_port_sync::{sync_world_ui_context_and_cursor, sync_world_ui_input_por
 
 pub mod script;
 
+/// The catalog type name of an input action map asset: the `type` header of an
+/// `.acaciadata` file whose maps `InputResource::prepare_asset_maps` merges.
+pub const INPUT_ACTION_MAP_ASSET_TYPE: &str = "InputActionMapAsset";
+
+#[cfg(test)]
+#[path = "tests/asset_type.rs"]
+mod asset_type_tests;
+
 #[cfg(all(test, feature = "action-maps"))]
 #[path = "tests/provider/mod.rs"]
 mod provider_tests;

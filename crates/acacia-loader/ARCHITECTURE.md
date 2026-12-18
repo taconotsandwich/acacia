@@ -9,7 +9,7 @@ Package: `acacia-core`. Zone: runtime.
 
 ## Responsibilities
 
-- Owns `AssetServer`: loader registration, catalogs, providers, handle
+- Owns `AssetServer`: loader registration and the type names it holds, catalogs, providers, handle
   issue, loading, reloading, release, eviction and `AssetEvent`s.
 - Owns `Handle<T>` and `UntypedHandle`, which carry the `AssetState` from
   `acacia-core` and a logical reference count, and `GroupHandle` for the
@@ -142,5 +142,5 @@ runs `enforce_memory_budget` every 30 frames.
 
 ## Entry points
 
-- `AssetLoaderPlugin`; `AssetServer::{add_catalog,add_provider,register_loader,load,load_key}`; `Handle::{get,state}`; `AssetEvent`.
+- `AssetLoaderPlugin`; `AssetServer::{add_catalog,add_provider,register_loader,loader_type_names,load,load_key}`; `Handle::{get,state}`; `AssetEvent`.
 - `script`: opt-in script surface re-exporting `Bytes` and `Text` asset types.

@@ -2,11 +2,11 @@
 //! tracks, clips, keys and markers, its inspector rows and its scene preview.
 
 use acacia_editor::project::{
-    AssetFilesystemOperation, EditorProjectError, TIMELINE_DATA_TYPE, import_project_asset, normalize_asset_stem,
+    AssetFilesystemOperation, EditorProjectError, import_project_asset, normalize_asset_stem,
     open_project_dir_from_state,
 };
 use acacia_editor::state::EditorState;
-use acacia_import::ProjectImportService;
+use acacia_import::{ProjectImportService, TIMELINE_ASSET_TYPE};
 
 /// The timeline document schema id the C# `TimelineTomlLoader` requires
 /// (`schema = "acacia.timeline"`); mirrors `TimelineDefinition.SchemaId`. Written
@@ -75,7 +75,7 @@ pub fn create_timeline_asset(
     }
     let duration = duration.max(0.0);
     let content = format!(
-        "type = \"{TIMELINE_DATA_TYPE}\"\n\
+        "type = \"{TIMELINE_ASSET_TYPE}\"\n\
          schema = \"{TIMELINE_SCHEMA}\"\n\
          duration = {duration}\n\
          bindings = []\n\

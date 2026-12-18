@@ -805,6 +805,7 @@ web-sys = { workspace = true, features = [
 ] }
 
 [dev-dependencies]
+acacia-engine-packages = { path = "../acacia-engine-packages" }
 acacia-ui-api = { path = "../acacia-ui-api" }
 crossbeam-channel.workspace = true
 glam.workspace = true
