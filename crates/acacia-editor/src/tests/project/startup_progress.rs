@@ -16,7 +16,7 @@ fn two_source_project(root: &Path) -> PathBuf {
     for name in ["first", "second"] {
         std::fs::write(
             project.join(format!("assets/ui/{name}.html")),
-            "<html><body><label>Hello</label></body></html>",
+            "<!DOCTYPE html><html><body><label>Hello</label></body></html>",
         )
         .unwrap();
     }

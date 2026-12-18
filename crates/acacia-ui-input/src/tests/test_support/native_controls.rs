@@ -59,7 +59,7 @@ pub fn native_toggle_click_flips_checked_state() {
 }
 
 pub fn native_disabled_toggle_ignores_click() {
-    let doc = r#"<html><head><style>
+    let doc = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 #t { width: 20px; height: 20px; }
 </style></head><body><input id="t" type="checkbox" disabled="true"></body></html>"#;
@@ -86,7 +86,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 }
 
 pub fn native_checked_toggle_restyles_with_checked_rule() {
-    let doc = r#"<html><head><style>
+    let doc = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 #t { width: 20px; height: 20px; }
 #t:checked { background-color: red; }

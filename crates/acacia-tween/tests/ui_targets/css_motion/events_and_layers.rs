@@ -4,7 +4,7 @@ use acacia_value::Value;
 #[test]
 fn transition_and_animation_events_reach_engine_event_queue_respecting_listeners_and_immediate_suppression() {
     let mut h = UIAppHarness::new(
-        r#"<html><head><style>
+        r#"<!DOCTYPE html><html><head><style>
         #box { width: 10px; height: 10px; opacity: 1; transition: opacity 1s linear 0.5s; }
         #box.dim { opacity: 0; }
         #box.faint { opacity: 0.5; }
@@ -94,7 +94,7 @@ fn screen_space_ui_keeps_animating_while_world_space_ui_freezes_at_game_scale_ze
     app.add_plugin(TweenPlugin::default());
 
     let doc_bytes = acacia_ui_mount::test_support::compiled_bytes(
-        r#"<html><head><style>
+        r#"<!DOCTYPE html><html><head><style>
         @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
         #box { opacity: 0; animation: fade 1s linear; }
         </style></head><body><div id="box">hi</div></body></html>"#,
@@ -174,7 +174,7 @@ fn screen_space_ui_keeps_animating_while_world_space_ui_freezes_at_game_scale_ze
 #[test]
 fn on_demand_frame_demand_tracks_running_ui_tracks_and_stops_when_settled() {
     let mut h = UIAppHarness::new(
-        r#"<html><head><style>
+        r#"<!DOCTYPE html><html><head><style>
         @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
         #anim { opacity: 1; animation: fade 1s linear 0.5s; }
         </style></head><body><div id="anim"></div></body></html>"#,
@@ -206,7 +206,7 @@ fn post_input_checked_transition_paints_start_value_before_advancing() {
     app.add_plugin(TweenPlugin::default());
 
     let doc = acacia_ui_mount::test_support::compile(
-        r#"<html><head><style>
+        r#"<!DOCTYPE html><html><head><style>
         html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
         #t { width: 20px; height: 20px; background-color: transparent; transition: background-color 1s linear; }
         #t:checked { background-color: red; }
@@ -299,7 +299,7 @@ fn post_input_checked_transition_paints_start_value_before_advancing() {
 #[test]
 fn delay_interruption_emits_transition_cancel_and_animation_iteration_emits_update() {
     let mut h = UIAppHarness::new(
-        r#"<html><head><style>
+        r#"<!DOCTYPE html><html><head><style>
         #tr { opacity: 1; transition: opacity 1s linear 0.5s; }
         #tr.dim { opacity: 0; }
         @keyframes pulse { from { opacity: 0; } to { opacity: 1; } }
@@ -394,7 +394,7 @@ fn delay_interruption_emits_transition_cancel_and_animation_iteration_emits_upda
 #[test]
 fn css_material_transitions_and_keyframes_restore() {
     let mut h = UIAppHarness::new(
-        r#"<html><head><style>
+        r#"<!DOCTYPE html><html><head><style>
         #box { width: 10px; height: 10px; -acacia-material-mix: 1; transition: -acacia-material-mix 1s linear; }
         #box.off { -acacia-material-mix: 0; }
         @keyframes pulse_mix { 0% { -acacia-material-mix: 0.2; } 100% { -acacia-material-mix: 0.8; } }
@@ -453,7 +453,7 @@ fn css_transition_and_animation_audio_cues_fire_without_data_on() {
     }
 
     let mut h = UIAppHarness::new(
-        r#"<html><head><style>
+        r#"<!DOCTYPE html><html><head><style>
         #box {
             width: 10px;
             height: 10px;

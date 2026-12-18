@@ -9,7 +9,7 @@ pub(crate) fn fading_strip_rgba8() -> Vec<u8> {
 
 pub(crate) fn strip_doc(picture: &str) -> String {
     format!(
-        r#"<html><head><style>
+        r#"<!DOCTYPE html><html><head><style>
 html, body {{ margin: 0; padding: 0; width: 100%; height: 100%; position: relative; }}
 #backdrop {{ position: absolute; left: 0; top: 0; width: 100px; height: 100px; }}
 #picture {{ position: absolute; left: 20px; top: 20px; width: 40px; height: 40px; {picture} }}

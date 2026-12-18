@@ -146,7 +146,13 @@ pub fn ui_css_restyle_system(world: &mut World) {
                     if (state.external_stylesheets[order].is_none() || reloaded_assets.contains(&id))
                         && let Some(sheet) = state.css_handles[i].get()
                     {
-                        state.external_stylesheets[order] = Some(sheet.stylesheet.clone());
+                        let base = crate::mounted::resolve_urls::base_of(
+                            state.external_css_keys.get(order).map(String::as_str),
+                        );
+                        state.external_stylesheets[order] = Some(match base {
+                            Some(base) => crate::mounted::resolve_urls::resolve_stylesheet(&sheet.stylesheet, base),
+                            None => sheet.stylesheet.clone(),
+                        });
                         restyled = true;
                     }
                     // Keep the handle: its shared asset slot is updated by hot

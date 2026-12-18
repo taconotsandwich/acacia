@@ -71,7 +71,7 @@ fn a_box_is_stated_in_the_pixels_the_platform_measures_in() {
 #[test]
 fn recycled_collection_rows_issue_fresh_opaque_ids_and_retire_old_ones() {
     let markup = concat!(
-        "<html><head><style>",
+        "<!DOCTYPE html><html><head><style>",
         "html, body { margin: 0; width: 300px; height: 200px; }",
         ".row { width: 200px; height: 24px; }",
         "</style><template name=\"row\">",
@@ -187,7 +187,7 @@ fn only_what_a_node_offers_is_advertised_to_the_platform() {
 #[test]
 fn text_input_and_textarea_publish_text_runs_character_positions_and_selection() {
     let markup = concat!(
-        "<html><head><style>",
+        "<!DOCTYPE html><html><head><style>",
         "html, body { margin: 0; padding: 0; width: 300px; height: 200px; }",
         "input, textarea { width: 200px; height: 40px; font-size: 16px; }",
         "</style></head><body>",

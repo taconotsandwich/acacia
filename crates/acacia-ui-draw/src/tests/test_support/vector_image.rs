@@ -78,7 +78,7 @@ pub(crate) fn square(color: [f32; 4]) -> UIVectorImage {
 /// An `<img>` 40 by 20 pixels at the canvas's top left, fitted by `fit`.
 pub(crate) fn document(fit: &str, src: &str) -> String {
     format!(
-        r#"<html><head><style>
+        r#"<!DOCTYPE html><html><head><style>
 html, body {{ margin: 0; width: 100%; height: 100%; }}
 img {{ display: block; width: 40px; height: 20px; object-fit: {fit}; }}
 </style></head><body><img id="icon" src="{src}"></body></html>"#

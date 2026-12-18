@@ -49,7 +49,7 @@ pub fn bound_key_claims_update_the_gameplay_report() {
     }
 }
 
-pub(crate) const PAGE: &str = r#"<html><head><style>
+pub(crate) const PAGE: &str = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; width: 200px; height: 100px; }
 #scroll { width: 200px; height: 100px; overflow-y: scroll; }
 button { position: absolute; width: 30px; height: 20px; }

@@ -1,4 +1,4 @@
-const TITLE_HTML: &str = r##"<html><head><style>
+const TITLE_HTML: &str = r##"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 400px; height: 400px; }
 #save::-acacia-tooltip { color: #ff0000; }
 </style></head><body>

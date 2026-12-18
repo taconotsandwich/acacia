@@ -393,7 +393,7 @@ fn replace_canvas_state_document_skips_identical_runtime_snapshot() {
     let mut changed_dom = crate::test_support::fixture_dom(&same_document);
     changed_dom.nodes[text_child_idx() as usize].kind =
         acacia_ui_core::DomNodeKind::Text("changed text".to_string());
-    let sheets = crate::mounted::compiled::MountSeed::from_compiled(&same_document).stylesheets;
+    let sheets = crate::mounted::compiled::MountSeed::from_compiled(&same_document, None).stylesheets;
     let changed_document = crate::test_support::from_dom(changed_dom, sheets);
     {
         let store = world.get_resource_mut::<UIDocumentStore>().unwrap();

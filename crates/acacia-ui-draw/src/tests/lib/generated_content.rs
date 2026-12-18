@@ -47,7 +47,7 @@ fn an_authored_rule_derives_a_box_that_is_measured_shaped_and_drawn() {
 
 #[test]
 fn a_derived_box_draws_its_text_inside_its_own_padding() {
-    let doc = r#"<html><head><style>
+    let doc = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 #panel { display: flex; width: 200px; height: 60px; font-size: 16px; }
 #panel::before { content: "A"; padding-left: 30px; color: rgb(0, 0, 255); }

@@ -644,11 +644,16 @@ fn resolve_document_css_keys(
     (keys, slots)
 }
 
-/// Resolve an external stylesheet `href` against the document's own catalog
-/// key. Hrefs that are already absolute (`assets://`, `project://`, `asset:`,
-/// or a leading `/`) are used as-is; otherwise the href is joined onto the
-/// directory portion of the document key.
+/// Resolve a relative URL against the catalog key of the file it was written
+/// in: a stylesheet link or `src`, a `url()`, an image `src`. Hrefs that are
+/// already absolute (`assets://`, `project://`, `asset:`, or a leading `/`) are
+/// used as-is; otherwise the href is joined onto the directory portion of the
+/// key. An empty href, a fragment and a binding name name no file and stay as
+/// written.
 pub fn resolve_css_href(document_key: &str, href: &str) -> Option<String> {
+    if href.is_empty() || href.starts_with(['#', '$']) {
+        return Some(href.to_owned());
+    }
     if href.contains("://")
         || href.starts_with('/')
         || href.split_once(':').is_some_and(|(scheme, _)| !scheme.contains('/'))

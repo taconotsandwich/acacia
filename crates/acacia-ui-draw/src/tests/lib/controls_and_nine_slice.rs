@@ -118,7 +118,7 @@ fn build_nine_slice_propagates_opacity_to_quads() {
 
 #[test]
 fn border_image_emits_nine_slice_quads_for_positive_width_box() {
-    let doc = r#"<html><head><style>
+    let doc = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 #box {
   width: 100px;

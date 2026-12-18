@@ -174,7 +174,7 @@ fn duplicate_window_titles_and_occluded_canvases_fail_instead_of_clicking_anothe
 
 #[test]
 fn keyed_locators_follow_reorder_and_reject_removed_items() {
-    let markup = r#"<html><head><style>
+    let markup = r#"<!DOCTYPE html><html><head><style>
 html, body {margin: 0; padding: 0;} acacia-list-view {width: 200px; height: 100px;} input {width: 24px; height: 24px;}
 </style><template name="row">
   <div acacia-item-key="$key" style="height: 30px"><input id="choice" type="checkbox"></div>
@@ -256,7 +256,7 @@ fn input_before_and_after_focus_change_keeps_its_order_in_one_frame() {
 
 #[test]
 fn text_and_key_actions_edit_only_the_focused_field() {
-    let markup = r#"<html><head><style>html,body {margin:0;padding:0;}
+    let markup = r#"<!DOCTYPE html><html><head><style>html,body {margin:0;padding:0;}
 input {width:100px;height:30px;}</style></head><body><input id="name"></input></body></html>"#;
     let (mut world, aliases) = fixture_markup(1.0, markup);
     let target = UITestTarget::fixture("Hud", "name");
@@ -329,20 +329,20 @@ input {width:100px;height:30px;}</style></head><body><input id="name"></input></
 
 /// A browser chrome drawn above its page: the chrome's `#browser-content`
 /// holds the page canvas, which states the lower sort order.
-const CHROME: &str = r#"<html><head><style>
+const CHROME: &str = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 #address { position: absolute; left: 0; top: 0; width: 200px; height: 20px; }
 #browser-content { position: absolute; left: 0; top: 40px; width: 200px; height: 160px; }
 </style></head><body><input id="address"><div id="browser-content"></div></body></html>"#;
 
-const PAGE: &str = r#"<html><head><style>
+const PAGE: &str = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 #site-search { position: absolute; left: 8px; top: 8px; width: 120px; height: 24px; }
 </style></head><body><input id="site-search"></body></html>"#;
 
 /// [`CHROME`] with a menu written inside `#browser-content` that it can open
 /// below `#address`, over the page, holding a checkbox.
-const CHROME_WITH_MENU: &str = r#"<html><head><style>
+const CHROME_WITH_MENU: &str = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 #address { position: absolute; left: 0; top: 0; width: 200px; height: 20px; }
 #browser-content { position: absolute; left: 0; top: 40px; width: 200px; height: 160px; }

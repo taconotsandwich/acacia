@@ -40,7 +40,7 @@ pub fn a_release_over_a_compatible_target_drops_on_it_and_then_ends() {
 
 /// A canvas holding one drag source, one drop target that accepts the kind it
 /// carries, and one that accepts a different kind.
-pub(crate) const DRAG_DOC: &str = r#"<html><head><style>
+pub(crate) const DRAG_DOC: &str = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relative; }
 #source { position: absolute; left: 0; top: 0; width: 60px; height: 60px; }
 #target { position: absolute; left: 100px; top: 0; width: 60px; height: 60px; }

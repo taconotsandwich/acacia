@@ -4,7 +4,7 @@
 
 /// What the element state rows are held by.
 const STATEFUL: &str = concat!(
-    r#"<html><head><style>"#,
+    r#"<!DOCTYPE html><html><head><style>"#,
     r#"html, body { margin: 0; padding: 0; width: 100%; height: 100%; }"#,
     r#"#view { width: 40px; height: 40px; overflow: scroll; }"#,
     r#"#tall { width: 40px; height: 200px; }"#,
@@ -210,7 +210,7 @@ fn the_box_and_focus_are_read_by_typed_commands() {
 #[test]
 fn text_ranges_are_written_through_typed_commands_and_never_read() {
     let (mut world, canvas) = world(concat!(
-        r#"<html><head><style>.kw { color: #00ff00; }</style></head><body>"#,
+        r#"<!DOCTYPE html><html><head><style>.kw { color: #00ff00; }</style></head><body>"#,
         r#"<input id="field" type="text" value="let x"></input>"#,
         r#"<label id="caption">old</label>"#,
         r#"</body></html>"#,
@@ -488,7 +488,7 @@ fn custom_material_properties_resolve_defaults_and_authored_class_parameters() {
 
     let html = format!(
         concat!(
-            r#"<html><head><style>"#,
+            r#"<!DOCTYPE html><html><head><style>"#,
             r#"#card {{ -acacia-material: url("{key}"); width: 40px; height: 40px; "#,
             r#"-acacia-material-tint: rgb(255, 0, 0); }}"#,
             r#"#card.boosted {{ -acacia-material-mix: 0.75; }}"#,

@@ -13,7 +13,7 @@ pub(crate) fn native_disabled_toggle_ignores_click() {
 
 #[test]
 fn disabled_control_descendant_is_inert_and_does_not_steal_focus() {
-    let doc = r#"<html><head><style>
+    let doc = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 #f { width: 80px; height: 24px; }
 #b { width: 80px; height: 24px; }
@@ -52,7 +52,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 
 #[test]
 fn pressing_a_search_fields_clear_button_empties_it() {
-    let doc = r#"<html><head><style>
+    let doc = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 #f { width: 240px; height: 28px; }
 </style></head><body><input id="f" type="search"></input></body></html>"#;

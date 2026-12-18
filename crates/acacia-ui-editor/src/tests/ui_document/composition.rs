@@ -7,7 +7,7 @@ const LIBRARY: &str = concat!(
 );
 const ENTRY: &str = concat!(
     "<!doctype html>\n<!-- keep the authored entry -->\n",
-    "<html><head><link rel='acacia-component' href='controls/card.html'></head><body>\n",
+    "<!DOCTYPE html><html><head><link rel='acacia-component' href='controls/card.html'></head><body>\n",
     "<div acacia-id='panel'>\n",
     "  <x-card acacia-id='instance' count='3'></x-card>\n",
     "</div>\n</body></html>\n"
@@ -92,7 +92,7 @@ fn html_attribute_forms_survive_component_edits_and_id_preparation() {
     let unquoted = ENTRY.replace("acacia-id='instance'", "acacia-id=instance");
     let edited = edit_ui_element_field(Some(&entry), &unquoted, "instance", "attr:count", "9").unwrap();
     assert_eq!(edited, unquoted.replace("count='3'", "count='9'"));
-    let markup = "<html><body><input disabled><label acacia-id=input>Existing</label></body></html>";
+    let markup = "<!DOCTYPE html><html><body><input disabled><label acacia-id=input>Existing</label></body></html>";
     let (prepared, count) = add_missing_authoring_ids(None, markup).unwrap();
     assert_eq!(count, 1);
     assert_eq!(

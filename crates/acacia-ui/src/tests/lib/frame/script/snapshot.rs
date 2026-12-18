@@ -5,7 +5,7 @@
 /// A scrolling box with more content than fits, so an element has an extent to
 /// publish as well as a box.
 const SCROLLER: &str = concat!(
-    r#"<html><head><style>"#,
+    r#"<!DOCTYPE html><html><head><style>"#,
     r#"html, body { margin: 0; padding: 0; width: 100%; height: 100%; }"#,
     r#"#view { width: 40px; height: 40px; overflow: scroll; }"#,
     r#"#tall { width: 40px; height: 200px; }"#,
@@ -431,7 +431,7 @@ fn a_frame_that_changed_nothing_keeps_the_published_documents() {
 
 /// One box as wide as the window, so resizing the window moves it.
 const WIDE: &str = concat!(
-    r#"<html><head><style>"#,
+    r#"<!DOCTYPE html><html><head><style>"#,
     r#"html, body { margin: 0; padding: 0; width: 100%; height: 100%; }"#,
     r#"#wide { width: 100%; height: 10px; }"#,
     r#"</style></head><body><div id="wide"></div></body></html>"#,
@@ -495,7 +495,7 @@ fn a_scroll_no_command_asked_for_is_republished() {
 #[test]
 fn a_selection_and_a_binding_the_host_wrote_are_republished_without_a_command() {
     let (mut world, canvas) = world(concat!(
-        r#"<html><body>"#,
+        r#"<!DOCTYPE html><html><body>"#,
         r#"<acacia-list-view id="tags" aria-multiselectable="true"></acacia-list-view>"#,
         r#"<label id="score" acacia-bind-text="score">0</label>"#,
         r#"</body></html>"#,

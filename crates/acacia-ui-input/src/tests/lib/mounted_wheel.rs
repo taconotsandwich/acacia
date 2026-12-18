@@ -10,7 +10,7 @@ use acacia_ui_mount::canvas::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode
 
 /// A host whose scroller holds `#inner`, the element the canvas is mounted
 /// at, above 200 more pixels of content.
-const HOST_DOC: &str = r#"<html><head><style>
+const HOST_DOC: &str = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 #scroller { position: absolute; left: 0; top: 0; width: 100px; height: 100px; overflow-y: scroll; }
 #inner { width: 80px; height: 60px; }
@@ -18,7 +18,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 </style></head><body><div id="scroller"><div id="inner"></div><div id="rest"></div></div></body></html>"#;
 
 /// A mounted document with one box filling it and nothing that scrolls.
-const FLAT_DOC: &str = r#"<html><head><style>
+const FLAT_DOC: &str = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 #fill { width: 100%; height: 100%; }
 </style></head><body><div id="fill"></div></body></html>"#;

@@ -5,7 +5,7 @@
 // markup wrote and not what a runtime surface wrote over it.
 
 /// A document whose panel derives a box before its authored child.
-pub const DERIVED_DOC: &str = r#"<html><head><style>
+pub const DERIVED_DOC: &str = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 #panel { display: flex; width: 200px; height: 60px; font-size: 16px; }
 #panel::before { content: "AB"; color: rgb(255, 0, 0); }

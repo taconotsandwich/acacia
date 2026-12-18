@@ -192,7 +192,7 @@ fn raising_a_menu_puts_the_tooltip_away() {
 
 /// A control with nothing but a `title`, which the runtime shows in a hint of
 /// its own.
-const TITLE_PAGE: &str = r#"<html><head><style>
+const TITLE_PAGE: &str = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 #save { position: absolute; left: 100px; top: 80px; width: 40px; height: 20px; interest-delay-start: 0s; }
 </style></head><body><button id="save" title="Save the scene"></button></body></html>"#;

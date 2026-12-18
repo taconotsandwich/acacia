@@ -53,7 +53,7 @@ fn a_wheel_line_and_a_trackpad_pixel_each_carry_slints_distance_the_platforms_wa
     // A trackpad reports physical pixels: on a window drawn at twice the
     // density, 90 of them carry the content 45 logical pixels.
     let doc = format!(
-        r#"<html><head><style>
+        r#"<!DOCTYPE html><html><head><style>
 html, body {{ margin: 0; padding: 0; width: 100%; height: 100%; position: relative; }}
 #viewport {{ position: absolute; left: 0; top: 0; width: 100px; height: 50px;
              overflow: scroll; }}
@@ -159,7 +159,7 @@ fn an_axis_a_box_contains_leaves_the_other_axis_alone() {
 
 #[test]
 fn the_box_that_takes_a_wheel_takes_all_of_it_and_reports_what_it_moved() {
-    let document = r#"<html><head><style>
+    let document = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relative; }
 div { position: absolute; left: 0; top: 0; }
 #outer { width: 100px; height: 100px; overflow-y: scroll; }
@@ -191,7 +191,7 @@ div { position: absolute; left: 0; top: 0; }
 fn a_box_governs_only_the_axis_it_actually_scrolls() {
     // `#inner` scrolls across and not down, so what it says about scrolling
     // down is not its to say and the wheel passes it by.
-    let document = r#"<html><head><style>
+    let document = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relative; }
 div { position: absolute; left: 0; top: 0; }
 #outer { width: 100px; height: 100px; overflow-y: scroll; }
@@ -212,7 +212,7 @@ div { position: absolute; left: 0; top: 0; }
 
 #[test]
 fn a_pan_scrolls_the_box_it_travels_over_against_the_travel() {
-    let document = r#"<html><head><style>
+    let document = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relative; }
 div { position: absolute; left: 0; top: 0; }
 #viewport { width: 100px; height: 100px; overflow: auto; }

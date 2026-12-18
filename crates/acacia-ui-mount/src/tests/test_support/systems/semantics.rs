@@ -19,7 +19,7 @@ pub fn named<'a>(tree: &'a UISemanticTree, name: &str) -> &'a UISemanticNode {
         .unwrap_or_else(|| panic!("no semantic node is named {name}"))
 }
 
-pub const ROLE_DOC: &str = r#"<html><head><style>
+pub const ROLE_DOC: &str = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 #greeting { width: 80px; height: 20px; }
 </style></head><body>
@@ -30,7 +30,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 </body></html>"#;
 
 pub fn an_author_states_the_meaning_the_engine_cannot_derive() {
-    let doc = r#"<html><head><style>
+    let doc = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 #play { width: 40px; height: 20px; }
 </style></head><body><div id="play"
@@ -49,7 +49,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
     assert!(stated.actions.invoke);
 }
 
-pub const CONTROL_DOC: &str = r#"<html><head><style>
+pub const CONTROL_DOC: &str = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 #mute { width: 20px; height: 20px; }
 #volume { width: 100px; height: 20px; }
@@ -82,7 +82,7 @@ pub fn only_what_the_runtime_can_carry_out_is_offered() {
 }
 
 pub fn hidden_elements_are_not_announced_and_a_visible_descendant_returns() {
-    let doc = r#"<html><head><style>
+    let doc = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 #gone { display: none; }
 #covered { visibility: hidden; }

@@ -13,7 +13,7 @@ fn insert_element_before_sibling_matches_indentation() {
 #[test]
 fn insert_element_before_inline_target_stays_in_parent_and_order() {
     let markup = concat!(
-        r#"<html><body><div acacia-id="parent">"#,
+        r#"<!DOCTYPE html><html><body><div acacia-id="parent">"#,
         r#"<label acacia-id="first">First</label>"#,
         r#"<button acacia-id="target">Target</button></div></body></html>"#,
     );
@@ -23,7 +23,7 @@ fn insert_element_before_inline_target_stays_in_parent_and_order() {
     assert_eq!(
         edited,
         concat!(
-            r#"<html><body><div acacia-id="parent">"#,
+            r#"<!DOCTYPE html><html><body><div acacia-id="parent">"#,
             r#"<label acacia-id="first">First</label>"#,
             r#"<label acacia-id="inserted">Inserted</label>"#,
             r#"<button acacia-id="target">Target</button></div></body></html>"#,
@@ -55,7 +55,7 @@ fn insert_element_into_parent_appends_child() {
 
 #[test]
 fn insert_element_into_empty_element_breaks_it_open() {
-    let markup = r#"<html><body>
+    let markup = r#"<!DOCTYPE html><html><body>
     <div acacia-id="p"></div>
   </body></html>"#;
     let fragment = r#"<label acacia-id="child">Child</label>"#;
@@ -90,7 +90,7 @@ fn insert_into_body_appends_top_level_element() {
 
 #[test]
 fn insert_into_empty_body_breaks_it_open() {
-    let markup = r#"<html><body></body></html>"#;
+    let markup = r#"<!DOCTYPE html><html><body></body></html>"#;
     let fragment = r#"<div acacia-id="root"></div>"#;
     let edited = insert_into_body(None, markup, fragment).unwrap();
     let ids = document_ids(&edited);

@@ -226,7 +226,7 @@ fn a_popup_inside_a_subtree_the_document_took_away_is_not_shown() {
 
 #[test]
 fn modal_dialog_draws_backdrop_behind_dialog_and_above_document() {
-    let html = r#"<html><head><style>
+    let html = r#"<!DOCTYPE html><html><head><style>
         html, body { margin: 0; padding: 0; width: 200px; height: 100px; }
         #page { width: 120px; height: 50px; background-color: #008000; }
         #dlg { width: 60px; height: 30px; padding: 0; border: 0; background-color: #0000ff; }

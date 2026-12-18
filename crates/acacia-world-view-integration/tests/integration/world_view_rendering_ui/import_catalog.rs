@@ -34,7 +34,9 @@ fn viewport_import_catalog_requires_ui_documents_before_capturing_a_ui_only_worl
     assert_eq!((status.ui_documents, status.failed), (1, 1), "{error}");
     assert_eq!(renderer.completed_readbacks, 0);
 
-    let bytes = acacia_editor_test_support::ui_documents::compiled_bytes("<html><body><div>ready</div></body></html>");
+    let bytes = acacia_editor_test_support::ui_documents::compiled_bytes(
+        "<!DOCTYPE html><html><body><div>ready</div></body></html>",
+    );
     publish::<acacia_ui_core::CompiledUIDocument>(project.path(), document_id, &bytes);
     acacia_editor_host::viewport_startup::configure_viewport_project_assets(&mut renderer, project.path()).unwrap();
     let pixels = renderer

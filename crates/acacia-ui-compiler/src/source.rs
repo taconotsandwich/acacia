@@ -30,6 +30,8 @@ pub struct UISourceDocument {
     root: u32,
     documents: Vec<String>,
     pub(crate) imports_resolved: bool,
+    /// Whether the entry document is in quirks mode.
+    pub(crate) quirks: bool,
     /// Each `<link rel="acacia-component">` that loaded a file, as the link's
     /// node and the loaded file's document index. A file imported twice is
     /// loaded at its first import only, so only that link is here.
@@ -275,12 +277,13 @@ impl UISourceElement {
 
 /// Parse `markup` into its authored source tree.
 pub fn parse_ui_source(markup: &str) -> UISourceDocument {
-    let (nodes, root) = parse_source(markup);
+    let parsed = parse_source(markup);
     UISourceDocument {
-        nodes,
-        root,
+        nodes: parsed.nodes,
+        root: parsed.root,
         documents: vec![String::new()],
         imports_resolved: false,
+        quirks: parsed.quirks,
         imports: Vec::new(),
     }
 }

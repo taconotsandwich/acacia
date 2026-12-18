@@ -3,7 +3,7 @@
 
 /// The same chord written twice, once around the other, with somewhere else to
 /// put focus so neither is near it.
-const NESTED_COMMANDS: &str = r#"<html><head><style>
+const NESTED_COMMANDS: &str = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; flex-direction: column; }
 #outer { width: 200px; height: 40px; }
 #inner { width: 200px; height: 40px; }
@@ -12,7 +12,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; fl
 
 /// A dialog that is up from the start over a page that still has chords of its
 /// own: one the dialog also names, and one only the page names.
-const MODAL_COMMANDS: &str = r#"<html><head><style>
+const MODAL_COMMANDS: &str = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; flex-direction: column; }
 #page { width: 200px; height: 30px; }
 #alone { width: 200px; height: 30px; }
@@ -22,7 +22,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; fl
 
 /// A field beside a bare-letter chord, so the same key is both something typed
 /// and something asked for.
-const TYPED_KEYS: &str = r#"<html><head><style>
+const TYPED_KEYS: &str = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 #entry { width: 70px; height: 40px; }
 #letter { width: 70px; height: 40px; }
@@ -30,14 +30,14 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 
 /// A slider beside an arrow-key chord, so the same key is both a step and
 /// something asked for.
-const STEPPED_KEYS: &str = r#"<html><head><style>
+const STEPPED_KEYS: &str = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 #dial { width: 70px; height: 40px; }
 #stepper { width: 70px; height: 40px; }
 </style></head><body><input id="dial" type="range" min="0" max="10" value="5"><div id="stepper" command="--stepper" aria-keyshortcuts="ArrowRight"></div></body></html>"#;
 
 /// A button turned off next to one that is not, and a toggle a chord flips.
-const OFF_COMMANDS: &str = r#"<html><head><style>
+const OFF_COMMANDS: &str = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 #off { width: 60px; height: 40px; }
 #on { width: 60px; height: 40px; }
@@ -341,7 +341,7 @@ fn meta_shortcuts_preserve_the_modifier_and_field_selection_owns_its_accelerator
         "Control+A"
     };
     let doc = format!(
-        r#"<html><head><style>html, body {{ margin: 0; }} input, button {{ width: 100px; height: 40px; }}</style></head><body><input id="f" value="text"><button id="select" aria-keyshortcuts="{select_chord}" command="--unexpected"></button><button id="save" aria-keyshortcuts="Meta+S" command="--save"></button></body></html>"#
+        r#"<!DOCTYPE html><html><head><style>html, body {{ margin: 0; }} input, button {{ width: 100px; height: 40px; }}</style></head><body><input id="f" value="text"><button id="select" aria-keyshortcuts="{select_chord}" command="--unexpected"></button><button id="save" aria-keyshortcuts="Meta+S" command="--save"></button></body></html>"#
     );
     let (mut world, entity) = navigation_world(&doc);
     let field = node_index(&world, entity, "#f");
@@ -407,7 +407,7 @@ fn a_released_chord_publishes_the_modifiers_held_at_its_key_press() {
 
 #[test]
 fn aria_keyshortcuts_on_text_input_focuses_with_keyboard_modality_and_selects_all() {
-    let doc = r#"<html><head><style>
+    let doc = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 #other { position: absolute; left: 0; top: 0; width: 100px; height: 24px; }
 #search { position: absolute; left: 0; top: 30px; width: 120px; height: 24px; }
@@ -447,7 +447,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 
 #[test]
 fn space_separated_aria_chords_digits_and_punctuation_fire_with_matched_modifiers() {
-    let doc = r#"<html><head><style>
+    let doc = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; display: flex; }
 button { width: 40px; height: 24px; }
 </style></head><body>
@@ -494,7 +494,7 @@ button { width: 40px; height: 24px; }
 fn legacy_shortcut_attribute_and_non_aria_syntax_do_not_fire() {
     let legacy = concat!("data", "-shortcut=\"Control+S\"");
     let doc = format!(
-        r#"<html><body>
+        r#"<!DOCTYPE html><html><body>
 <button id="legacy" command="--legacy" {legacy}></button>
 <button id="oldmod" command="--oldmod" aria-keyshortcuts="ctrl+KeyD"></button>
 <button id="trailing" command="--trailing" aria-keyshortcuts="Control+"></button>
@@ -519,7 +519,7 @@ fn legacy_shortcut_attribute_and_non_aria_syntax_do_not_fire() {
 
 #[test]
 fn equal_rank_shortcuts_keep_earlier_element_in_document_order() {
-    let doc = r#"<html><body>
+    let doc = r#"<!DOCTYPE html><html><body>
 <button id="first" command="--first" aria-keyshortcuts="Control+S"></button>
 <button id="second" command="--second" aria-keyshortcuts="Control+S"></button>
 </body></html>"#;

@@ -3,12 +3,12 @@
 // frame's work: these tests drive the request and the answer separately, and
 // check that a field which cannot hand its text over does not lose it either.
 
-const READONLY_DOC: &str = r#"<html><head><style>
+const READONLY_DOC: &str = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 #f { width: 240px; height: 28px; color: #ff0000; }
 </style></head><body><input id="f" type="text" readonly="true"></input></body></html>"#;
 
-const SECRET_DOC: &str = r#"<html><head><style>
+const SECRET_DOC: &str = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 #f { width: 240px; height: 28px; color: #ff0000; }
 </style></head><body><input id="f" type="password"></input></body></html>"#;
@@ -191,7 +191,7 @@ fn a_paste_replaces_what_is_selected() {
 
 #[test]
 fn an_answer_that_arrives_after_focus_moved_on_is_dropped() {
-    let doc = r#"<html><head><style>
+    let doc = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 #f { width: 120px; height: 28px; }
 #g { width: 120px; height: 28px; }

@@ -344,7 +344,7 @@ fn a_modal_popup_takes_focus_and_gives_it_back_where_it_found_it() {
     );
 }
 
-const DIALOG_FIELD_DOC: &str = r#"<html><head><style>
+const DIALOG_FIELD_DOC: &str = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 #opener { position: absolute; left: 0; top: 0; width: 80px; height: 24px; }
 #outside { position: absolute; left: 0; top: 30px; width: 120px; height: 24px; }

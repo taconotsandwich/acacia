@@ -17,7 +17,7 @@ pub(crate) fn a_default_svg_path_fills_black_with_no_stroke() {
 
 #[test]
 fn svg_viewbox_scales_and_centers_shapes_with_xmid_ymid_meet() {
-    let doc = r##"<html><head><style>
+    let doc = r##"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; width: 100%; height: 100%; }
 svg { display: block; width: 100px; height: 100px; }
 </style></head><body>
@@ -43,7 +43,7 @@ svg { display: block; width: 100px; height: 100px; }
 
 #[test]
 fn svg_circle_line_and_rect_convert_to_paths_at_mount() {
-    let doc = r##"<html><head><style>
+    let doc = r##"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; width: 100%; height: 100%; }
 svg { display: block; width: 48px; height: 48px; }
 </style></head><body>
@@ -90,7 +90,7 @@ svg { display: block; width: 48px; height: 48px; }
 
 #[test]
 fn svg_presentation_attributes_are_beaten_by_any_css_rule() {
-    let doc = r##"<html><head><style>
+    let doc = r##"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; width: 100%; height: 100%; }
 svg { display: block; width: 40px; height: 40px; }
 * { fill: #0000ff; }
@@ -112,7 +112,7 @@ svg { display: block; width: 40px; height: 40px; }
 
 #[test]
 fn svg_viewbox_centers_narrow_content_horizontally_when_height_constrained() {
-    let doc = r##"<html><head><style>
+    let doc = r##"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; width: 100%; height: 100%; }
 svg { display: block; width: 100px; height: 100px; }
 </style></head><body>

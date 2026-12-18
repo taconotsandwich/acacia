@@ -7,7 +7,7 @@ use crate::{
     apply_presentation_collection_diff, presentation_collection, replace_presentation_collection,
 };
 
-const MARKUP: &str = r#"<html><head><template name="row">
+const MARKUP: &str = r#"<!DOCTYPE html><html><head><template name="row">
     <div id="row" acacia-item-key="$key" class="authored">
         <label id="label" acacia-bind-text="$item.label">placeholder</label>
         <input id="field" type="text" acacia-bind-value="$item.label"></input>
@@ -290,7 +290,7 @@ fn growing_a_collection_row_by_row_keeps_its_slot_ranges_few() {
 
 #[test]
 fn releasing_item_with_hovered_tooltip_invoker_or_popup_clears_tooltip_hover() {
-    let html = r#"<html><head>
+    let html = r#"<!DOCTYPE html><html><head>
     <template name="inv_row"><button id="inv_btn" acacia-item-key="$key" interestfor="doc_tip"></button></template>
     <template name="tip_row"><div id="tip_box" acacia-item-key="$key" popover="hint">Hint</div></template>
     </head><body>
@@ -348,7 +348,7 @@ fn releasing_item_with_hovered_tooltip_invoker_or_popup_clears_tooltip_hover() {
 
 #[test]
 fn collection_focus_step_moves_between_list_view_rows() {
-    let html = r#"<html><head>
+    let html = r#"<!DOCTYPE html><html><head>
     <template name="item"><button id="btn" acacia-item-key="$key"></button></template>
     </head><body>
     <acacia-list-view id="rows" acacia-items="rows" acacia-item-template="item"></acacia-list-view>

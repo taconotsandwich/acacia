@@ -8,7 +8,7 @@ pub const RED: Color = Color::new(1.0, 0.0, 0.0, 1.0);
 pub const WHITE: Color = Color::WHITE;
 
 /// A `<canvas>` element 100 pixels square, its top left at (10, 20).
-pub const DOC: &str = r#"<html><head><style>
+pub const DOC: &str = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; width: 100%; height: 100%; }
 canvas { display: block; margin-left: 10px; margin-top: 20px; width: 100px; height: 100px; }
 .bold { font-weight: 700; }

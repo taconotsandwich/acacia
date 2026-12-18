@@ -1,7 +1,8 @@
 #[test]
 fn a_script_draw_list_reaches_its_element_through_the_command_arena() {
     use acacia_ui_api::{UIDrawKind, UIDrawRecord, UIFillRule};
-    let (mut world, canvas) = world(r#"<html><body><canvas id="draw"></canvas><div id="box"></div></body></html>"#);
+    let (mut world, canvas) = world(r#"<!DOCTYPE html>
+<html><body><canvas id="draw"></canvas><div id="box"></div></body></html>"#);
     let draw = element(&world, canvas, "draw");
     let other = element(&world, canvas, "box");
     let (replace, not_drawable) = queue(&mut world, |commands| {

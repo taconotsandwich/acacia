@@ -21,7 +21,7 @@ pub(crate) fn object_fit_and_position_reach_paint_as_the_replaced_placement() {
 /// before fitting existed.
 #[test]
 fn an_img_with_no_fitting_declared_still_fills_its_box() {
-    let doc = r#"<html><head><style>
+    let doc = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 #photo { display: flex; width: 100px; height: 60px; }
 </style></head><body><img id="photo" src="photos/hero.png"></body></html>"#;
@@ -37,7 +37,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 /// element's own pixels paint over it and are fitted by `object-fit`.
 #[test]
 fn a_background_paints_under_replaced_content_and_they_are_fitted_apart() {
-    let doc = r#"<html><head><style>
+    let doc = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 #photo {
   display: flex;
@@ -87,7 +87,7 @@ pub(crate) fn an_attached_surface_is_replaced_content_and_outranks_an_authored_s
 /// for no image quad however tall it is.
 #[test]
 fn an_img_with_no_content_width_paints_nothing() {
-    let doc = r#"<html><head><style>
+    let doc = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 #photo { display: flex; flex-shrink: 0; width: 0; height: 60px; }
 </style></head><body><img id="photo" src="photos/hero.png"></body></html>"#;

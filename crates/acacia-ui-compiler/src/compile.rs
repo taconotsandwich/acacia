@@ -53,6 +53,9 @@ pub fn compile_ui_source(
     manifest: &UIAuthoringManifest,
 ) -> Result<CompiledUIDocument, UICompileErrors> {
     let mut pending = Vec::new();
+    if source.quirks {
+        pending.push((UISourceRange::default(), UICompileErrorKind::MissingDoctype));
+    }
     let components = collect_definitions(source, &mut pending);
     let templates = collect_item_templates(source, &mut pending);
     let mut builder = DocumentBuilder::new(document, manifest);

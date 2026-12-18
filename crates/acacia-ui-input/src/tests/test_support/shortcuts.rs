@@ -24,7 +24,7 @@ pub fn a_chord_stands_for_the_command_the_element_named() {
 
 /// Three chords on a row of boxes: one accelerated, one bare, and one naming a
 /// modifier this build has no key for, which is therefore no chord at all.
-pub(crate) const COMMAND_PAGE: &str = r#"<html><head><style>
+pub(crate) const COMMAND_PAGE: &str = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 #save { width: 60px; height: 40px; }
 #quit { width: 60px; height: 40px; }

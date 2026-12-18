@@ -212,7 +212,7 @@ fn identical_document_reload_preserves_canvas_caches() {
 #[test]
 fn disabling_a_canvas_unmounts_it_and_enabling_mounts_it_again() {
     let (mut world, entity, _handle) =
-        world_with_mounted_canvas(r#"<html><body><div id="a">hi</div></body></html>"#);
+        world_with_mounted_canvas(r#"<!DOCTYPE html><html><body><div id="a">hi</div></body></html>"#);
     assert!(world.resource::<UIDocumentStore>().get(entity).is_some());
 
     world.set_active(entity, false);

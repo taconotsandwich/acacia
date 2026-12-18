@@ -4,23 +4,23 @@
 // policies directly -- an accepted value that no route consults would pass a
 // parser test and fail here.
 
-const NO_SELECT_DOC: &str = r#"<html><head><style>
+const NO_SELECT_DOC: &str = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 #f { width: 240px; height: 28px; color: #ff0000; user-select: none; }
 </style></head><body><input id="f" type="text"></input></body></html>"#;
 
-const PANEL_DOC: &str = r#"<html><head><style>
+const PANEL_DOC: &str = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 #panel { width: 260px; height: 40px; display: flex; user-select: none; }
 #f { width: 240px; height: 28px; color: #ff0000; }
 </style></head><body><div id="panel"><input id="f" type="text"></input></div></body></html>"#;
 
-const SELECT_ALL_DOC: &str = r#"<html><head><style>
+const SELECT_ALL_DOC: &str = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 #f { width: 240px; height: 28px; color: #ff0000; user-select: all; }
 </style></head><body><input id="f" type="text"></input></body></html>"#;
 
-const SELECT_TEXT_DOC: &str = r#"<html><head><style>
+const SELECT_TEXT_DOC: &str = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 #f { width: 240px; height: 28px; color: #ff0000; user-select: text; }
 </style></head><body><input id="f" type="text"></input></body></html>"#;

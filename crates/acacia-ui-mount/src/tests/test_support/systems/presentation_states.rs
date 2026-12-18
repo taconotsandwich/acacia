@@ -19,7 +19,7 @@ pub fn is_green(style: &acacia_ui_style::ComputedStyle) -> bool {
 
 pub fn a_placeholder_shown_rule_lasts_exactly_as_long_as_the_hint_does() {
     let mut state = resolved(
-        r#"<html><head><style>
+        r#"<!DOCTYPE html><html><head><style>
 #f { color: #ff0000; }
 #f:placeholder-shown { color: #00ff00; }
 </style></head><body><input id="f" type="text" placeholder="NAME"></input></body></html>"#,
@@ -47,7 +47,7 @@ pub fn a_placeholder_shown_rule_lasts_exactly_as_long_as_the_hint_does() {
 
 pub fn an_indeterminate_control_is_neither_checked_nor_unchecked() {
     let mut state = resolved(
-        r#"<html><head><style>
+        r#"<!DOCTYPE html><html><head><style>
 #t { color: #ff0000; }
 #t:indeterminate { color: #00ff00; }
 #t:checked { color: #0000ff; }
@@ -73,7 +73,7 @@ pub fn an_indeterminate_control_is_neither_checked_nor_unchecked() {
 
 pub fn a_selected_rule_follows_the_selection_the_parent_holds() {
     let mut state = resolved(
-        r#"<html><head><style>
+        r#"<!DOCTYPE html><html><head><style>
 .row { color: #ff0000; }
 .row[aria-selected="true"] { color: #00ff00; }
 </style></head><body><div id="list"><div id="a" class="row" value="a"></div>
@@ -111,7 +111,7 @@ pub fn a_selected_rule_follows_the_selection_the_parent_holds() {
 
 pub fn selection_reflects_onto_option_checked_and_aria_selected_items() {
     let mut state = resolved(
-        r#"<html><head><style>
+        r#"<!DOCTYPE html><html><head><style>
 option { color: #ff0000; }
 option:checked { color: #00ff00; }
 acacia-tab { color: #ff0000; }
@@ -153,7 +153,7 @@ acacia-tab[aria-selected="true"] { color: #00ff00; }
     assert!(is_red(state.style(tab1)) && is_green(state.style(tab2)));
 
     // Keyed collection views (acacia-list-view, acacia-tree-view, table) also reflect aria-selected.
-    let col_doc = r#"<html><head><style>
+    let col_doc = r#"<!DOCTYPE html><html><head><style>
 .item { color: #ff0000; }
 .item[aria-selected="true"] { color: #00ff00; }
 </style><template name="row"><tr id="row" class="item" acacia-item-key="$key" style="height: 20px">

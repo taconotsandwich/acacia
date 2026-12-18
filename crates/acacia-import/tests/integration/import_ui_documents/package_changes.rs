@@ -14,7 +14,7 @@ fn game_document_outside_an_editor_folder_stays_unimported_without_the_ui_packag
     ];
     for path in paths {
         let contents = if path.ends_with("html") {
-            "<html><body><p>Game</p></body></html>"
+            "<!DOCTYPE html><html><body><p>Game</p></body></html>"
         } else {
             "p { color: red; }"
         };
@@ -47,7 +47,11 @@ fn ui_package_round_trip_preserves_game_document_ids_and_skips_them_while_disabl
     let game = "assets/ui/hud.html";
     let css = "assets/ui/hud.css";
     for path in [editor, game] {
-        write_source(root, path, "<html><body><button>Paint</button></body></html>");
+        write_source(
+            root,
+            path,
+            "<!DOCTYPE html><html><body><button>Paint</button></body></html>",
+        );
     }
     write_source(root, css, "button { color: red; }");
     let target = ImportTarget::editor();
@@ -84,7 +88,11 @@ fn ui_package_round_trip_preserves_game_document_ids_and_skips_them_while_disabl
 
     write_manifest(root, false);
     service.reload_importers().unwrap();
-    write_source(root, game, "<html><body><button>Updated</button></body></html>");
+    write_source(
+        root,
+        game,
+        "<!DOCTYPE html><html><body><button>Updated</button></body></html>",
+    );
     write_source(root, css, "button { color: blue; }");
     let imported = service.import_all().unwrap();
     assert!(

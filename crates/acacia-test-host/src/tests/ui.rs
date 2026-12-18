@@ -6,7 +6,7 @@ use acacia_window::{PRIMARY_WINDOW_ID, WindowInputFrames, WindowState};
 fn fixture(scale_factor: f64) -> (World, BTreeMap<String, NodeRef>) {
     fixture_markup(
         scale_factor,
-        r#"<html><head><style>
+        r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 input { position: absolute; margin: 0; left: 8px; top: 8px; width: 32px; height: 32px; }
 </style></head><body><input id="choice" type="checkbox"></body></html>"#,

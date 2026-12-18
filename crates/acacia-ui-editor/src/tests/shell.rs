@@ -30,7 +30,7 @@ fn handle_preview_with_surfaces_returns_none_for_unhandled_event() {
     app.world.register_event::<UIActionEvent>();
 
     let doc = acacia_editor_test_support::ui_documents::document(
-        r#"<html><body><div id="box" acacia-on="layout"></div></body></html>"#,
+        r#"<!DOCTYPE html><html><body><div id="box" acacia-on="layout"></div></body></html>"#,
     );
     let canvas = app.world.spawn();
     app.world
@@ -71,7 +71,7 @@ fn publish_stage_geometry_places_frame_with_one_pixel_border() {
     app.world.insert_resource(UIScriptCommandResults::default());
 
     let doc = acacia_editor_test_support::ui_documents::document(concat!(
-        "<html><head><style>",
+        "<!DOCTYPE html><html><head><style>",
         ".ui-designer-canvas-frame { position: absolute; ",
         "left: calc(var(--x, 0) * 1px); top: calc(var(--y, 0) * 1px); ",
         "width: calc(var(--w, 0) * 1px); height: calc(var(--h, 0) * 1px); }",

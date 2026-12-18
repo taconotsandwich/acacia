@@ -240,7 +240,8 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
         .expect("AssetServer should be registered")
         .load_from_bytes::<CompiledUIDocument>(
             document,
-            &acacia_ui_mount::test_support::compiled_bytes(r#"<html><body><div id="loaded">hi</div></body></html>"#),
+            &acacia_ui_mount::test_support::compiled_bytes(r#"<!DOCTYPE html>
+<html><body><div id="loaded">hi</div></body></html>"#),
         );
     assert!(
         loaded_doc.get().is_some(),

@@ -6,7 +6,7 @@
 /// that is not a field.
 fn selection_state() -> MountedUIInstance {
     mounted(
-        r#"<html><body><input id="f" type="text" value="aéb"></input><input id="ro" type="text" value="aéb" readonly></input><input id="digits" type="number" value="12"></input><div id="plain">aéb</div></body></html>"#,
+        r#"<!DOCTYPE html><html><body><input id="f" type="text" value="aéb"></input><input id="ro" type="text" value="aéb" readonly></input><input id="digits" type="number" value="12"></input><div id="plain">aéb</div></body></html>"#,
     )
 }
 
@@ -165,7 +165,7 @@ fn replacing_the_selection_keeps_the_field_rules() {
 #[test]
 fn replacing_the_selection_fills_a_field_only_to_its_maxlength() {
     let mut state = mounted(
-        r#"<html><body><input id="short" type="text" value="ab" maxlength="3"></input></body></html>"#,
+        r#"<!DOCTYPE html><html><body><input id="short" type="text" value="ab" maxlength="3"></input></body></html>"#,
     );
     let short = handle(&state, "short");
     let canvas = acacia_core::Entity::new(1, 0);

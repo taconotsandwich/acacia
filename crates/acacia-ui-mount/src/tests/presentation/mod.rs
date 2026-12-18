@@ -34,7 +34,7 @@ fn mounted(html: &str) -> MountedUIInstance {
 
 fn state() -> MountedUIInstance {
     mounted(
-        r#"<html><body><div id="panel" acacia-id="panel"><span id="label">old</span><div command="--play"><span id="child">go</span></div></div></body></html>"#,
+        r#"<!DOCTYPE html><html><body><div id="panel" acacia-id="panel"><span id="label">old</span><div command="--play"><span id="child">go</span></div></div></body></html>"#,
     )
 }
 
@@ -42,7 +42,7 @@ fn state() -> MountedUIInstance {
 /// selection modes an element can declare.
 fn controls_state() -> MountedUIInstance {
     mounted(
-        r#"<html><body><input id="switch" type="checkbox"><input id="volume" type="range" min="0" max="10" value="4"><button id="go" disabled="true">Go</button><acacia-list-view id="menu" aria-multiselectable="false"></acacia-list-view><acacia-list-view id="tags" aria-multiselectable="true"></acacia-list-view><div id="plain"></div></body></html>"#,
+        r#"<!DOCTYPE html><html><body><input id="switch" type="checkbox"><input id="volume" type="range" min="0" max="10" value="4"><button id="go" disabled="true">Go</button><acacia-list-view id="menu" aria-multiselectable="false"></acacia-list-view><acacia-list-view id="tags" aria-multiselectable="true"></acacia-list-view><div id="plain"></div></body></html>"#,
     )
 }
 
@@ -230,7 +230,7 @@ fn semantic_actions_resolve_from_descendants() {
     assert!(UIActionId::from_name("").is_none());
 
     let unprefixed = mounted(concat!(
-        r#"<html><body><div command="show-modal"><span id="builtin"></span></div>"#,
+        r#"<!DOCTYPE html><html><body><div command="show-modal"><span id="builtin"></span></div>"#,
         r#"<div data"#,
         r#"-action="play"><span id="legacy"></span></div>"#,
         r#"<div command="--outer"><button id="plain-btn"><span id="in-plain"></span></button>"#,
@@ -254,7 +254,7 @@ fn semantic_actions_resolve_from_descendants() {
 #[test]
 fn presentation_open_popup_and_open_modal_distinguish_modal_and_idempotence() {
     let mut state = mounted(concat!(
-        r#"<html><body>"#,
+        r#"<!DOCTYPE html><html><body>"#,
         r#"<button id="anchor"></button>"#,
         r#"<dialog id="nonmodal"><span id="inner"></span></dialog>"#,
         r#"<dialog id="modal"></dialog>"#,

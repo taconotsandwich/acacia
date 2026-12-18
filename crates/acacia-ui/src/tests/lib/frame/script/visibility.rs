@@ -1,4 +1,4 @@
-const BOUND_VISIBILITY: &str = r#"<html><head><style>
+const BOUND_VISIBILITY: &str = r#"<!DOCTYPE html><html><head><style>
     #screen { width: 80px; height: 60px; background-color: red; }
     </style></head><body><div id="screen" acacia-bind-hidden="!shown"></div>
     <div id="plain"></div></body></html>"#;

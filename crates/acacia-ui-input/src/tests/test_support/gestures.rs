@@ -7,7 +7,7 @@ pub fn route_frame(world: &mut World) {
 
 pub(crate) fn gesture_canvas(surface_css: &str, inner_css: &str) -> (World, acacia_core::Entity) {
     let doc = format!(
-        r#"<html><head><style>
+        r#"<!DOCTYPE html><html><head><style>
 html, body {{ margin: 0; padding: 0; width: 100%; height: 100%; position: relative; }}
 #surface {{ position: absolute; left: 0; top: 0; width: 160px; height: 160px; {surface_css} }}
 #inner {{ position: absolute; left: 0; top: 0; width: 80px; height: 80px; {inner_css} }}

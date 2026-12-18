@@ -95,7 +95,7 @@ fn mount_test_document(world: &mut World) -> (acacia_core::Entity, u32, acacia_u
     let loader = acacia_ui_core::CompiledUIDocumentLoader;
     let mut context = LoadContext::new(acacia_core::AssetId::new());
     let bytes = compiled_document(
-        r#"<html><body><div id="panel" acacia-id="panel"><span id="label">old</span><div command="--play"><span id="child">go</span></div></div></body></html>"#,
+        r#"<!DOCTYPE html><html><body><div id="panel" acacia-id="panel"><span id="label">old</span><div command="--play"><span id="child">go</span></div></div></body></html>"#,
     );
     let document = loader.load(&bytes, &mut context).unwrap();
     let state =
@@ -116,7 +116,7 @@ fn canvas_add_loads_document_through_asset_server() {
     let document_id = acacia_core::AssetId::new();
     let loaded = server.load_from_bytes::<acacia_ui_core::CompiledUIDocument>(
         document_id,
-        &compiled_document(r#"<html><body><div id="loaded">hi</div></body></html>"#),
+        &compiled_document(r#"<!DOCTYPE html><html><body><div id="loaded">hi</div></body></html>"#),
     );
     assert!(loaded.get().is_some());
     world.insert_resource(server);
@@ -289,7 +289,7 @@ fn presentation_action_read_reports_the_length_it_needs_before_writing() {
 
 /// Markup whose only interactive element carries an authored action name, laid
 /// out at a known place so a pointer at (10, 10) lands on it.
-const ACTION_DOC: &str = r#"<html><head><style>
+const ACTION_DOC: &str = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 #hit { width: 40px; height: 20px; }
 </style></head><body><div id="hit" command="--play"></div></body></html>"#;

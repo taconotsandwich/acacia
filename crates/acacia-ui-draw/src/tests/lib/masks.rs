@@ -111,7 +111,7 @@ fn a_gradient_mask_is_recorded_as_an_image_of_the_box() {
 
 #[test]
 fn mask_origin_clip_size_position_and_repeat_record_placement() {
-    let doc = r#"<html><head><style>
+    let doc = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relative; }
 #box {
   position: absolute;

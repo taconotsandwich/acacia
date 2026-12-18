@@ -103,7 +103,7 @@ fn basic() {
     ] {
         let markup = format!(
             concat!(
-                r#"<html><head><style>"#,
+                r#"<!DOCTYPE html><html><head><style>"#,
                 r#"button {{ width: 40px; height: 20px; }} {selector} {{ width: 73px !important; }}"#,
                 r#"</style></head><body><div>"#,
                 r#"<button id="target" class="target" command="--accept"></button>"#,
@@ -125,7 +125,8 @@ fn basic() {
 /// text for `dir=auto`, and `:lang()` the language its nearest `lang` states.
 fn direction_and_language() {
     let state = resolved(concat!(
-        "<html><head><style>p:dir(rtl) { opacity: 0.5; } span:lang(fr) { opacity: 0.25; }</style></head><body>",
+        "<!DOCTYPE html>\
+        <html><head><style>p:dir(rtl) { opacity: 0.5; } span:lang(fr) { opacity: 0.25; }</style></head><body>",
         "<p id=\"auto\" dir=\"auto\">\u{05d0}\u{05d1}</p><p id=\"latin\" dir=\"auto\">abc</p>",
         "<div lang=\"fr-CA\"><span id=\"french\">bonjour</span></div><span id=\"english\" lang=\"en\"></span>",
         "</body></html>",
@@ -140,7 +141,7 @@ fn direction_and_language() {
 
 fn states() {
     let markup = concat!(
-        r#"<html><head><style>html, body { margin: 0; } "#,
+        r#"<!DOCTYPE html><html><head><style>html, body { margin: 0; } "#,
         r#"button { width: 80px; height: 24px; color: red; } "#,
         r#"button:hover { color: green; } button:active { color: blue; } "#,
         r#"button:state(alert) { opacity: 0.25; }</style></head>"#,
@@ -168,7 +169,7 @@ fn states() {
     a_selected_rule_follows_the_selection_the_parent_holds();
     a_placeholder_shown_rule_lasts_exactly_as_long_as_the_hint_does();
     let state = resolved(
-        r#"<html><head><style>
+        r#"<!DOCTYPE html><html><head><style>
             button:disabled { opacity: 0.25; }
             button:enabled { z-index: 2; }
             input:read-write { z-index: 3; }
@@ -212,7 +213,7 @@ fn states() {
         acacia_ui_style::ZIndex::Integer(6)
     );
     let open_state = resolved(
-        r#"<html><head><style>
+        r#"<!DOCTYPE html><html><head><style>
             details:open { opacity: 0.7; }
         </style></head><body>
             <details id="det" open><summary>One</summary><div>Body</div></details>
@@ -224,7 +225,7 @@ fn states() {
             .opacity,
         0.7
     );
-    let popover_markup = r#"<html><head><style>
+    let popover_markup = r#"<!DOCTYPE html><html><head><style>
         html, body { margin: 0; }
         #pop { width: 40px; height: 20px; }
         #pop:popover-open { z-index: 8; }
@@ -272,7 +273,7 @@ fn generated() {
     ] {
         let markup = format!(
             concat!(
-                r#"<html><head><style>#box {{ display: flex; width: 100px; height: 32px; }} "#,
+                r#"<!DOCTYPE html><html><head><style>#box {{ display: flex; width: 100px; height: 32px; }} "#,
                 r#"#box::{name} {{ content: "AB"; color: red; }}</style></head>"#,
                 r#"<body><div id="box"></div></body></html>"#
             ),
@@ -298,7 +299,7 @@ fn generated() {
     }
     a_selection_rule_replaces_the_fill_the_runtime_would_have_drawn();
     a_disclosure_draws_its_marker_and_body_from_their_parts();
-    let placeholder_markup = r#"<html><head><style>
+    let placeholder_markup = r#"<!DOCTYPE html><html><head><style>
         html, body { margin: 0; display: flex; }
         #f { width: 120px; height: 24px; color: red; }
         #f::placeholder { color: #00ff00; }
@@ -333,7 +334,7 @@ fn generated() {
 /// down while its `details` is open and at its content once closed, and the
 /// open body paints the background `::details-content` gives it.
 fn a_disclosure_draws_its_marker_and_body_from_their_parts() {
-    let markup = r#"<html><head><style>
+    let markup = r#"<!DOCTYPE html><html><head><style>
         html, body { margin: 0; }
         #d { width: 120px; }
         #d::details-content { background-color: #00ff00; }
@@ -388,7 +389,7 @@ fn a_disclosure_draws_its_marker_and_body_from_their_parts() {
 /// selection.
 fn a_select_draws_its_parts_and_mirrors_its_selection() {
     let markup = concat!(
-        r#"<html><head><style>
+        r#"<!DOCTYPE html><html><head><style>
         html, body { margin: 0; }
         #s { appearance: base-select; width: 120px; height: 24px; }
         #s::picker(select) { z-index: 9; }
@@ -439,7 +440,7 @@ fn an_anchor_with_an_href_matches_link_and_any_link() {
     for pseudo in ["link", "any-link"] {
         let markup = format!(
             concat!(
-                r#"<html><head><style>a {{ display: inline-block; width: 40px; height: 20px; }} "#,
+                r#"<!DOCTYPE html><html><head><style>a {{ display: inline-block; width: 40px; height: 20px; }} "#,
                 r#"a:{pseudo} {{ width: 73px; }}</style></head><body>"#,
                 r#"<a id="link" href="next.html">Next</a><a id="plain">Plain</a></body></html>"#
             ),
@@ -457,7 +458,7 @@ fn an_anchor_with_an_href_matches_link_and_any_link() {
 /// `::slider-fill` and `::slider-thumb`, and a progress bar its track and fill
 /// from the first two.
 fn a_slider_and_a_progress_bar_draw_their_parts() {
-    let markup = r#"<html><head><style>
+    let markup = r#"<!DOCTYPE html><html><head><style>
         html, body { margin: 0; display: flex; }
         #s, #p { width: 100px; height: 10px; }
         input::slider-track, progress::slider-track { background-color: #ff0000; }
@@ -508,7 +509,7 @@ fn a_slider_and_a_progress_bar_draw_their_parts() {
 /// the hint.
 fn a_title_shows_its_text_in_a_hint_styled_as_its_tooltip() {
     let (mut world, entity) = input_canvas(
-        r##"<html><head><style>
+        r##"<!DOCTYPE html><html><head><style>
 #save::-acacia-tooltip { color: #ff0000; }
 </style></head>
 <body><button id="save" title="Save the scene">Save</button><button id="plain">Plain</button></body></html>"##,

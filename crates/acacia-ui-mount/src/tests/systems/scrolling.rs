@@ -1,6 +1,6 @@
 #[test]
 fn nested_scroll_offsets_accumulate_independently_on_both_axes() {
-    let document = r#"<html><head><style>
+    let document = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relative; }
 #outer { position: absolute; left: 10px; top: 20px; width: 160px; height: 140px; }
 #inner { position: absolute; left: 30px; top: 40px; width: 100px; height: 80px; }
@@ -42,7 +42,7 @@ fn relayout_refreshes_the_scroll_extent() {
 
 #[test]
 fn changing_descendant_clipping_refreshes_the_scroll_extent() {
-    let document = r#"<html><head><style>
+    let document = r#"<!DOCTYPE html><html><head><style>
 html, body { margin:0; padding:0; width:100%; height:100%; }
 #viewport { width:100px; height:50px; overflow:scroll; }
 #clip { width:100px; height:20px; overflow:clip; }
@@ -67,7 +67,7 @@ html, body { margin:0; padding:0; width:100%; height:100%; }
 
 #[test]
 fn tall_document_scrolls_root_viewport_without_height_100_or_overflow_auto() {
-    let document = r#"<html><head><style>
+    let document = r#"<!DOCTYPE html><html><head><style>
 body { margin: 0; }
 #tall { width: 100px; height: 420px; }
 </style></head><body><div id="tall"></div></body></html>"#;
@@ -84,7 +84,7 @@ body { margin: 0; }
 
 #[test]
 fn viewport_overflow_propagates_from_body_when_html_is_visible() {
-    let propagated_hidden = r#"<html><head><style>
+    let propagated_hidden = r#"<!DOCTYPE html><html><head><style>
 body { margin: 0; overflow: hidden; }
 #tall { width: 100px; height: 420px; }
 </style></head><body><div id="tall"></div></body></html>"#;
@@ -104,7 +104,7 @@ body { margin: 0; overflow: hidden; }
         [0.0, 0.0]
     );
 
-    let html_blocks_propagation = r#"<html><head><style>
+    let html_blocks_propagation = r#"<!DOCTYPE html><html><head><style>
 html { overflow: hidden; }
 body { margin: 0; height: 80px; overflow: auto; }
 #tall { width: 100px; height: 280px; }
@@ -128,7 +128,7 @@ body { margin: 0; height: 80px; overflow: auto; }
 
 #[test]
 fn trailing_padding_extends_scroll_extent_only_when_overflowing() {
-    let fitting_doc = r#"<html><head><style>
+    let fitting_doc = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; }
 #viewport {
   box-sizing: border-box;
@@ -142,7 +142,7 @@ html, body { margin: 0; padding: 0; }
     let (world, entity) = input_canvas(fitting_doc, 200, 200);
     assert_eq!(viewport_scroll_area(&world, entity).limit(), [0.0, 0.0]);
 
-    let overflowing_doc = r#"<html><head><style>
+    let overflowing_doc = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; }
 #viewport {
   box-sizing: border-box;
@@ -161,7 +161,7 @@ html, body { margin: 0; padding: 0; }
 fn overflow_anchor_none_disables_anchoring_and_anchor_adjustment_emits_scroll_event() {
     use crate::action_events::UIActionQueueExt;
 
-    let auto_doc = r#"<html><head><style>
+    let auto_doc = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; }
 #viewport { width: 100px; height: 60px; overflow: auto; }
 #grower { height: 20px; }
@@ -200,7 +200,7 @@ html, body { margin: 0; padding: 0; }
         "scroll anchoring adjustment must emit Scroll(Update), got {scroll_updates:?}"
     );
 
-    let none_container_doc = r#"<html><head><style>
+    let none_container_doc = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; }
 #viewport { width: 100px; height: 60px; overflow: auto; overflow-anchor: none; }
 #grower { height: 20px; }
@@ -226,7 +226,7 @@ html, body { margin: 0; padding: 0; }
     restyle_class(&mut world, entity, "grower", "tall", true);
     assert_eq!(offset_of(&world, entity, "#viewport"), [0.0, 40.0]);
 
-    let none_child_doc = r#"<html><head><style>
+    let none_child_doc = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; }
 #viewport { width: 100px; height: 60px; overflow: auto; }
 #grower { height: 20px; overflow-anchor: none; }
@@ -326,7 +326,7 @@ fn smooth_programmatic_scroll_animates_across_motion_frames_and_settles() {
 
 #[test]
 fn scroll_snap_align_captures_mandatory_and_proximity_targets() {
-    let mandatory_doc = r#"<html><head><style>
+    let mandatory_doc = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; }
 #viewport { width: 100px; height: 100px; overflow-y: scroll; scroll-snap-type: y mandatory; }
 #a { width: 80px; height: 80px; }
@@ -359,7 +359,7 @@ html, body { margin: 0; padding: 0; }
     // #d spans y=280..430; start sits at 280.
     assert_eq!(set_y(&mut world, 260.0), 280.0);
 
-    let proximity_doc = r#"<html><head><style>
+    let proximity_doc = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; }
 #viewport { width: 100px; height: 100px; overflow-y: scroll; scroll-snap-type: y proximity; }
 #s0 { width: 80px; height: 100px; scroll-snap-align: start; }
@@ -390,7 +390,7 @@ html, body { margin: 0; padding: 0; }
 
 #[test]
 fn scroll_padding_and_scroll_margin_shift_snap_targets_and_into_view() {
-    let doc = r#"<html><head><style>
+    let doc = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; }
 #viewport {
     width: 100px; height: 100px; overflow-y: scroll;
@@ -429,7 +429,7 @@ html, body { margin: 0; padding: 0; }
     assert_eq!(set_y(&mut world, 195.0), 200.0);
 
     // scroll_into_view honours scroll-padding and scroll-margin without snap interference.
-    let iv_doc = r#"<html><head><style>
+    let iv_doc = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; }
 #viewport {
     width: 100px; height: 100px; overflow-y: scroll;
@@ -461,7 +461,7 @@ html, body { margin: 0; padding: 0; }
 
 #[test]
 fn scroll_snap_stop_always_blocks_directional_scroll_from_skipping_target() {
-    let doc = r#"<html><head><style>
+    let doc = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; }
 #viewport { width: 100px; height: 100px; overflow-y: scroll; scroll-snap-type: y mandatory; }
 .card { width: 80px; height: 100px; scroll-snap-align: start; }
@@ -510,7 +510,7 @@ html, body { margin: 0; padding: 0; }
 
 #[test]
 fn a_page_key_stops_at_a_snap_stop_always_position_but_end_passes_it() {
-    let doc = r#"<html><head><style>
+    let doc = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; }
 #viewport { width: 100px; height: 100px; overflow-y: scroll; scroll-snap-type: y mandatory; }
 .card { width: 80px; height: 30px; scroll-snap-align: start; }

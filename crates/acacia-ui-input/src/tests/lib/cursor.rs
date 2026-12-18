@@ -8,7 +8,7 @@
 
 /// A canvas whose left half asks for the hand and whose right half says
 /// nothing, with a nested element that overrides what it inherits.
-const CURSOR_DOC: &str = r#"<html><head><style>
+const CURSOR_DOC: &str = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relative; }
 #link { position: absolute; left: 0; top: 0; width: 80px; height: 80px; cursor: pointer; }
 #inside { position: absolute; left: 0; top: 40px; width: 40px; height: 40px; }
@@ -135,7 +135,7 @@ fn a_held_pointer_keeps_the_shape_of_what_it_pressed() {
 
 #[test]
 fn an_authored_cursor_of_none_hides_the_pointer() {
-    let doc = r#"<html><head><style>
+    let doc = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relative; }
 #hidden { position: absolute; left: 0; top: 0; width: 80px; height: 80px; cursor: none; }
 </style></head><body><div id="hidden"></div></body></html>"#;
@@ -174,7 +174,7 @@ fn every_authored_shape_reaches_the_window_as_its_own() {
     ];
     for (authored, expected) in shapes {
         let doc = format!(
-            r#"<html><head><style>
+            r#"<!DOCTYPE html><html><head><style>
 html, body {{ margin: 0; padding: 0; width: 100%; height: 100%; position: relative; }}
 #shape {{ position: absolute; left: 0; top: 0; width: 80px; height: 80px; cursor: {authored}; }}
 </style></head><body><div id="shape"></div></body></html>"#
@@ -198,7 +198,7 @@ html, body {{ margin: 0; padding: 0; width: 100%; height: 100%; position: relati
 
 #[test]
 fn a_focused_input_and_a_hovered_shape_are_asked_for_together() {
-    let doc = r#"<html><head><style>
+    let doc = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relative; }
 #f { position: absolute; left: 0; top: 0; width: 160px; height: 28px; cursor: text; }
 </style></head><body><input id="f"></input></body></html>"#;

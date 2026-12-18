@@ -129,7 +129,7 @@ fn world_text_atlas_growth_refreshes_cached_dom_and_generated_glyphs_before_pain
 #[test]
 fn later_dom_glyphs_refresh_earlier_shapes_when_the_atlas_grows() {
     let html = format!(
-        r#"<html><head><style>
+        r#"<!DOCTYPE html><html><head><style>
 html, body {{ display: flex; flex-direction: column; }}
 #label {{ font-size: 16px; }}
 #large {{ font-size: 384px; }}

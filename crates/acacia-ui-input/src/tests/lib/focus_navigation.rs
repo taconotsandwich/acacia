@@ -9,7 +9,7 @@
 /// middle and nowhere to go from a corner. `a` sends right where the geometry
 /// would not, `b` sends down at something that cannot hold focus, and `c` sends
 /// up at its own row -- an element that exists and still holds nothing.
-const GRID_PAGE: &str = r##"<html><head><style>
+const GRID_PAGE: &str = r##"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; flex-direction: column; }
 #top { width: 200px; height: 40px; display: flex; }
 #bottom { width: 200px; height: 40px; display: flex; }
@@ -21,7 +21,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; fl
 
 /// A field, a slider and a plain box in a row: the first two answer the arrow
 /// keys themselves, the third does not.
-const SHARED_KEYS: &str = r#"<html><head><style>
+const SHARED_KEYS: &str = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 #field { width: 70px; height: 40px; }
 #level { width: 70px; height: 40px; }

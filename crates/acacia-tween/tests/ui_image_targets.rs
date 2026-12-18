@@ -123,7 +123,7 @@ impl ImageMotionHarness {
 #[test]
 fn css_transitions_interpolate_image_and_background_positions_and_restore_percentages() {
     let mut h = ImageMotionHarness::new(
-        r#"<html><head><style>
+        r#"<!DOCTYPE html><html><head><style>
         #panel {
             width: 100px;
             height: 40px;
@@ -202,7 +202,7 @@ fn css_transitions_interpolate_image_and_background_positions_and_restore_percen
 #[test]
 fn css_keyframes_pan_image_position_and_restore_authored_percentage_units() {
     let mut h = ImageMotionHarness::new(
-        r#"<html><head><style>
+        r#"<!DOCTYPE html><html><head><style>
         @keyframes pan {
             from { object-position: 0% 50%; }
             to { object-position: 100% 50%; }

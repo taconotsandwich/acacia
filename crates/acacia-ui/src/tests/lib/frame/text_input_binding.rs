@@ -4,7 +4,7 @@
 // it, so a committed value comes back formatted then rather than under the
 // caret.
 
-const BOUND_DOC: &str = r#"<html><head><style>
+const BOUND_DOC: &str = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; flex-direction: column; }
 #f, #g { width: 240px; height: 28px; color: #ff0000; }
 </style></head><body><input id="f" type="text" acacia-bind-value="amount"></input><input id="g" type="text"></input></body></html>"#;

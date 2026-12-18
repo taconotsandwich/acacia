@@ -81,6 +81,9 @@ Package: `acacia-ui`. Zone: runtime.
    each `<link rel="stylesheet">` records its place among the inline
    styles. The loader keeps which link loaded which file for this.
    Each member of a selector list retains its own specificity.
+   A page without `<!DOCTYPE html>` is refused as `MissingDoctype`, so
+   every page lays out in standards mode; html5ever's quirks verdict on
+   the entry document decides, so a legacy quirks doctype is refused too.
 7. `class`, `acacia-on` and `acacia-on-stop` split on ASCII whitespace
    only, as HTML splits a set of space-separated tokens.
 8. Every text node compiles, whitespace-only runs included, so the

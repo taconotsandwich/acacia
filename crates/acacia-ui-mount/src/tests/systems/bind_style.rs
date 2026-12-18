@@ -44,7 +44,7 @@ fn settle(world: &mut World) {
 #[test]
 fn independent_rows_equal_writes_and_restyle_locality() {
     let markup = concat!(
-        "<html><head><style>",
+        "<!DOCTYPE html><html><head><style>",
         "html, body { margin: 0; width: 400px; height: 200px; }",
         ".row { height: 20px; }",
         ".indent { margin-left: calc(var(--depth, 0) * 12px); }",
@@ -143,7 +143,7 @@ fn independent_rows_equal_writes_and_restyle_locality() {
 #[test]
 fn invalid_writes_are_atomic_for_slots_and_collections() {
     let markup = concat!(
-        "<html><head><style>",
+        "<!DOCTYPE html><html><head><style>",
         ".bar { height: calc(var(--bar-height, 0) * 1px); }",
         ".row { width: calc(var(--w, 0) * 1px); }",
         "</style><template name=\"row\">",
@@ -235,7 +235,7 @@ fn invalid_writes_are_atomic_for_slots_and_collections() {
 #[test]
 fn released_rebound_and_snapshot_restored_rows_rebuild_inline_custom_properties() {
     let markup = concat!(
-        "<html><head><style>",
+        "<!DOCTYPE html><html><head><style>",
         ".slot-box { height: calc(var(--h, 0) * 1px); }",
         ".row { width: calc(var(--w, 0) * 1px); }",
         "</style><template name=\"row\">",
@@ -315,7 +315,7 @@ fn released_rebound_and_snapshot_restored_rows_rebuild_inline_custom_properties(
 #[test]
 fn style_attribute_selector_reach_restyles_ancestors_descendants_and_siblings() {
     let markup = concat!(
-        "<html><head><style>",
+        "<!DOCTYPE html><html><head><style>",
         ".wrap { background-color: #000000; }",
         ".wrap:has(.row[style*=\"--depth: 2\"]) { background-color: #ff0000; }",
         ".row { color: #000000; }",
@@ -376,7 +376,7 @@ fn style_attribute_selector_reach_restyles_ancestors_descendants_and_siblings() 
 #[test]
 fn tooltip_reader_restyles_when_bound_custom_property_changes() {
     let markup = concat!(
-        "<html><head><style>",
+        "<!DOCTYPE html><html><head><style>",
         "div::-acacia-tooltip { padding-left: calc(10px + var(--depth, 0) * 12px); }",
         "span::-acacia-tooltip { padding-left: calc(4px + var(--depth, 0) * 10px); }",
         "</style></head><body>",
@@ -428,7 +428,7 @@ fn tooltip_reader_restyles_when_bound_custom_property_changes() {
 #[test]
 fn virtual_row_uses_variable_measurement_when_row_size_reads_bound_property() {
     let markup = concat!(
-        "<html><head><style>",
+        "<!DOCTYPE html><html><head><style>",
         "html, body { margin: 0; width: 300px; height: 200px; }",
         "#var-list, #fix-list { width: 300px; height: 200px; }",
         ".var-row { height: calc(var(--row-h, 24) * 1px); }",
@@ -552,7 +552,7 @@ fn transition_candidate_fires_only_after_first_projection_and_not_on_rebind_or_r
     }
 
     let markup = concat!(
-        "<html><head><style>",
+        "<!DOCTYPE html><html><head><style>",
         ".bar { height: calc(var(--bar-height, 0) * 1px); transition: height 0.2s linear; }",
         "</style><template name=\"bar\">",
         "<div id=\"bar\" class=\"bar\" acacia-item-key=\"$key\" ",

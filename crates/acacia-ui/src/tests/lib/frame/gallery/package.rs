@@ -11,7 +11,7 @@ fn package_gallery_checks_compile_ownership_and_schema_without_claiming_behavior
             .package_entry(UIAuthoringEntryKind::Element, "video", "package_video")
             .unwrap()
     };
-    let markup = "<html><body><video id=\"screen\"></video></body></html>";
+    let markup = "<!DOCTYPE html><html><body><video id=\"screen\"></video></body></html>";
     let core = assemble_authoring_manifest(&[]).unwrap();
     assert!(compile_ui_document("gallery.html", markup, &core).is_err());
     let manifest = assemble_authoring_manifest(&[package(3)]).unwrap();

@@ -130,7 +130,7 @@ fn structural_selectors_ignore_text_nodes_but_empty_observes_them() {
 fn empty_selector_respects_runtime_text_slots() {
     let mut state = acacia_ui_mount::mounted::MountedUIInstance::new(
         std::sync::Arc::new(acacia_ui_mount::test_support::document(
-            r#"<html><body><div id="slot"></div></body></html>"#,
+            r#"<!DOCTYPE html><html><body><div id="slot"></div></body></html>"#,
         )),
         None,
     );
@@ -198,7 +198,8 @@ fn css_extraction_from_style_tag() {
     use acacia_loader::loader::{AssetLoader, LoadContext};
 
     let bytes = acacia_ui_mount::test_support::compiled_bytes(
-        r#"<html><head><style>.x { color: red; }</style></head><body><div class="x">test</div></body></html>"#,
+        r#"<!DOCTYPE html>
+<html><head><style>.x { color: red; }</style></head><body><div class="x">test</div></body></html>"#,
     );
     let loader = CompiledUIDocumentLoader;
     let mut ctx = LoadContext::new(AssetId::new());
@@ -266,7 +267,8 @@ fn plugin_registers_ui_document_loader() {
         .get_resource::<AssetServer>()
         .expect("AssetServer should be inserted by UIPlugin");
 
-    let bytes = acacia_ui_mount::test_support::compiled_bytes(r#"<html><body><div id="a">hi</div></body></html>"#);
+    let bytes = acacia_ui_mount::test_support::compiled_bytes(r#"<!DOCTYPE html>
+<html><body><div id="a">hi</div></body></html>"#);
     let id = AssetId::new();
     let handle = server.load_from_bytes::<CompiledUIDocument>(id, &bytes);
 

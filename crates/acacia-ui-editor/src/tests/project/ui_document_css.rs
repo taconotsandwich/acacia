@@ -12,7 +12,7 @@ fn create_ui_document_writes_stable_element_ids() {
     let markup = std::fs::read_to_string(&file).unwrap();
 
     assert_eq!(path, "assets/ui/hud.html");
-    assert!(markup.contains("<html>"));
+    assert!(markup.contains("<!DOCTYPE html><html>"));
     assert!(markup.contains("<body>"));
     assert!(markup.contains("acacia-id=\"panel-root\""));
     assert!(markup.contains("acacia-id=\"button\""));

@@ -67,7 +67,7 @@ pub fn platform_id_for(world: &World, handle: acacia_ui_api::UIElementId) -> Win
         .unwrap_or_else(|| panic!("the platform was never told about {handle:?}"))
 }
 
-pub const CANVAS_DOC: &str = r#"<html><head><style>
+pub const CANVAS_DOC: &str = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 #greeting { width: 80px; height: 20px; }
 </style></head><body>
@@ -81,7 +81,7 @@ pub fn stated_root_size(update: &WindowAccessibilityUpdate) -> [f32; 2] {
     [bounds[2], bounds[3]]
 }
 
-pub const PLATFORM_DOC: &str = r#"<html><head><style>
+pub const PLATFORM_DOC: &str = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 #mute { width: 20px; height: 20px; }
 #volume { width: 100px; height: 20px; }

@@ -36,12 +36,14 @@ pub(crate) fn collect(
             .and_then(|handle| handle.get())
         {
             uses_fonts = true;
+            let base = server.id_to_path(id);
+            let base = base.as_deref().filter(|key| !key.starts_with("asset:"));
             if let Some(key) = server.id_to_path(id) {
                 for link in document.stylesheet_links() {
                     let href = document.string(link.href);
                     let resolved = acacia_ui_mount::systems::canvas_sync::resolve_css_href(&key, href)
                         .unwrap_or_else(|| format!("invalid stylesheet link '{href}' from '{key}'"));
-                    push_ref(&mut references, &resolved);
+                    push_ref(&mut references, &resolved, None);
                 }
             }
             for node in document.nodes() {
@@ -53,25 +55,25 @@ pub(crate) fn collect(
                         if matches!(document.string(attribute.name), "src" | "poster") {
                             let value = document.string(attribute.value);
                             if !value.starts_with('$') {
-                                push_ref(&mut references, value);
+                                push_ref(&mut references, value, base);
                             }
                         }
                     }
                 }
-                declarations(&element.inline_style, collect_audio_cues, &mut references);
+                declarations(&element.inline_style, collect_audio_cues, base, &mut references);
             }
             for rule in document.rules() {
-                declarations(&rule.declarations, collect_audio_cues, &mut references);
+                declarations(&rule.declarations, collect_audio_cues, base, &mut references);
             }
             for keyframes in document.keyframes() {
                 for block in &keyframes.blocks {
-                    declarations(&block.declarations, collect_audio_cues, &mut references);
+                    declarations(&block.declarations, collect_audio_cues, base, &mut references);
                 }
             }
             for face in document.font_faces() {
                 let src = document.string(face.src);
                 if !src.is_empty() {
-                    push_ref(&mut references, src);
+                    push_ref(&mut references, src, None);
                 }
             }
         }
@@ -79,23 +81,23 @@ pub(crate) fn collect(
             .get_handle::<CascadingStyleSheets>(id)
             .and_then(|handle| handle.get())
         {
+            let base = server.id_to_path(id);
+            let base = base.as_deref().filter(|key| !key.starts_with("asset:"));
             for rule in &sheet.stylesheet.rules {
-                declarations(&rule.declarations, collect_audio_cues, &mut references);
+                declarations(&rule.declarations, collect_audio_cues, base, &mut references);
             }
             for keyframes in &sheet.stylesheet.keyframes {
                 for block in &keyframes.blocks {
-                    declarations(&block.declarations, collect_audio_cues, &mut references);
+                    declarations(&block.declarations, collect_audio_cues, base, &mut references);
                 }
             }
-            let base = server.id_to_path(id);
             for face in &sheet.stylesheet.font_faces {
-                if let Some(resolved) = base
-                    .as_deref()
-                    .and_then(|key| acacia_ui_mount::systems::canvas_sync::resolve_css_href(key, &face.src))
+                if let Some(resolved) =
+                    base.and_then(|key| acacia_ui_mount::systems::canvas_sync::resolve_css_href(key, &face.src))
                 {
-                    push_ref(&mut references, &resolved);
+                    push_ref(&mut references, &resolved, None);
                 } else if !face.src.is_empty() {
-                    push_ref(&mut references, &face.src);
+                    push_ref(&mut references, &face.src, None);
                 }
             }
         }
@@ -114,62 +116,78 @@ pub(crate) fn collect(
     references
 }
 
-fn push_audio_cue_css_ref(raw: &str, references: &mut Vec<String>) {
+fn push_audio_cue_css_ref(raw: &str, base: Option<&str>, references: &mut Vec<String>) {
     let Some(cue) = acacia_ui_style::AudioCue::parse_css(raw) else {
         return;
     };
     match cue.source {
         acacia_ui_api::audio_cue::AudioCueSource::None => {}
-        acacia_ui_api::audio_cue::AudioCueSource::Url(url) => references.push(url),
+        acacia_ui_api::audio_cue::AudioCueSource::Url(url) => references.push(resolved(url, base)),
         acacia_ui_api::audio_cue::AudioCueSource::Asset(id) => references.push(id.to_string()),
     }
 }
 
-fn push_ref(references: &mut Vec<String>, raw: &str) {
+/// `raw` as the mount resolves it: a relative URL joins onto the directory of
+/// `base`, the file it was written in.
+fn resolved(raw: String, base: Option<&str>) -> String {
+    match base {
+        Some(base) => acacia_ui_mount::systems::canvas_sync::resolve_css_href(base, &raw).unwrap_or(raw),
+        None => raw,
+    }
+}
+
+fn push_ref(references: &mut Vec<String>, raw: &str, base: Option<&str>) {
+    let raw = resolved(raw.to_owned(), base);
     let target = raw
+        .as_str()
         .split_once(':')
         .and_then(|(scheme, rest)| scheme.eq_ignore_ascii_case("asset").then_some(rest))
-        .unwrap_or(raw);
+        .unwrap_or(raw.as_str());
     references.push(target.to_owned());
 }
 
-fn declarations(values: &[acacia_ui_style::Declaration], collect_audio_cues: bool, references: &mut Vec<String>) {
+fn declarations(
+    values: &[acacia_ui_style::Declaration],
+    collect_audio_cues: bool,
+    base: Option<&str>,
+    references: &mut Vec<String>,
+) {
     for declaration in values {
         let written_as = declaration.value.written_as();
         if acacia_ui_style::AudioCueSlot::is_cue_source_name(written_as) {
             if collect_audio_cues {
-                push_audio_cue_css_ref(declaration.value.css(), references);
+                push_audio_cue_css_ref(declaration.value.css(), base, references);
             }
             continue;
         }
         let mut parser = Parser::new(declaration.value.css());
-        urls(&mut parser, references);
+        urls(&mut parser, base, references);
         if written_as == "-acacia-material" {
             let mut string_parser = Parser::new(declaration.value.css());
             if let Ok(url) = string_parser.expect_string() {
                 let value = url.as_ref().trim();
                 if !value.is_empty() && !value.eq_ignore_ascii_case("none") {
-                    push_ref(references, value);
+                    push_ref(references, value, None);
                 }
             }
         }
     }
 }
 
-fn urls(parser: &mut Parser<'_>, references: &mut Vec<String>) {
+fn urls(parser: &mut Parser<'_>, base: Option<&str>, references: &mut Vec<String>) {
     while let Ok(token) = parser.next().cloned() {
         match token {
-            Token::UnquotedUrl(url) => push_ref(references, &url),
+            Token::UnquotedUrl(url) => push_ref(references, &url, base),
             Token::Function(name) if name.eq_ignore_ascii_case("url") => {
                 let _: Result<(), cssparser::ParseError<()>> = parser.parse_nested_block(|parser| {
                     let url = parser.expect_string()?;
-                    push_ref(references, url);
+                    push_ref(references, url, base);
                     Ok(())
                 });
             }
             Token::Function(_) | Token::ParenthesisBlock | Token::SquareBracketBlock | Token::CurlyBracketBlock => {
                 let _: Result<(), cssparser::ParseError<()>> = parser.parse_nested_block(|parser| {
-                    urls(parser, references);
+                    urls(parser, base, references);
                     Ok(())
                 });
             }

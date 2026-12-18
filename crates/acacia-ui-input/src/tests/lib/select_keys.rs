@@ -6,7 +6,7 @@ use super::*;
 
 /// A closed select of four options, three of them starting with "a".
 const PAGE: &str = concat!(
-    r#"<html><head><style>
+    r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 select { width: 100px; height: 20px; }
 </style></head><body><select id="pick">"#,

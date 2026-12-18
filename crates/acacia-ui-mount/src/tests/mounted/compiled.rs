@@ -313,7 +313,7 @@ fn compiled_rules_rebuild_the_stylesheet_the_author_wrote() {
 #[test]
 fn inline_styles_split_into_runs_at_each_stylesheet_link() {
     let compiled = crate::test_support::compile(concat!(
-        "<html><head>",
+        "<!DOCTYPE html><html><head>",
         "<style>.a { width: 1px; } @keyframes one { to { opacity: 0; } }</style>",
         "<link rel=\"stylesheet\" href=\"theme.css\">",
         "<style>.b { width: 2px; } .c { width: 3px; } @font-face { font-family: Body; src: url(body.ttf); }</style>",
@@ -444,7 +444,8 @@ fn bytes_that_will_not_read_are_reported_with_the_reason_the_caller_gets() {
 
     let mut server = acacia_loader::AssetServer::new();
     server.register_loader(CompiledUIDocumentLoader);
-    let handle = server.load_from_bytes::<CompiledUIDocument>(id, b"<html><body><div>hi</div></body></html>");
+    let handle =
+        server.load_from_bytes::<CompiledUIDocument>(id, b"<!DOCTYPE html><html><body><div>hi</div></body></html>");
     let error = handle.error().expect("the runtime reads compiled bytes, not markup");
     server.drain_events();
 
@@ -480,7 +481,7 @@ fn bytes_an_import_wrote_are_read_without_a_word() {
 
 #[test]
 fn authored_markup_is_not_a_document() {
-    let Err(error) = load(b"<html><body><div>hi</div></body></html>") else {
+    let Err(error) = load(b"<!DOCTYPE html><html><body><div>hi</div></body></html>") else {
         panic!("the runtime reads compiled bytes, not markup");
     };
     assert!(

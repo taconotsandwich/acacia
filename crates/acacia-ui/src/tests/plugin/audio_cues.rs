@@ -25,7 +25,7 @@ impl PluginCueProbe {
     }
 }
 
-const CUE_DOC: &str = r#"<html><head><style>
+const CUE_DOC: &str = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 div { -acacia-audio-cue-volume: 0.5; -acacia-audio-cue-mount: url("sfx/mount.wav"); }
 #btn {

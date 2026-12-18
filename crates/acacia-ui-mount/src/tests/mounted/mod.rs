@@ -20,9 +20,11 @@ mod collection;
 mod liveness;
 mod parts;
 mod select;
+mod urls;
 
 /// The document both mounts of these tests share.
-const MARKUP: &str = r#"<html><body><div id="panel"><span id="label">authored</span></div></body></html>"#;
+const MARKUP: &str =
+    r#"<!DOCTYPE html><html><body><div id="panel"><span id="label">authored</span></div></body></html>"#;
 
 /// The node an authored id names.
 fn node(state: &MountedUIInstance, authored_id: &str) -> u32 {
@@ -139,7 +141,7 @@ fn a_handle_from_another_canvas_is_refused_as_foreign() {
 #[test]
 fn a_text_write_changes_the_mount_and_leaves_the_document_untouched() {
     let document = Arc::new(crate::test_support::document(
-        r#"<html><body><span id="label">authored</span><div id="empty"></div></body></html>"#,
+        r#"<!DOCTYPE html><html><body><span id="label">authored</span><div id="empty"></div></body></html>"#,
     ));
     let mut state = MountedUIInstance::new(Arc::clone(&document), None);
     let label = node(&state, "label");
@@ -337,7 +339,7 @@ fn a_state_write_through_a_handle_is_refused_when_the_handle_names_nothing() {
 #[test]
 fn mounted_dom_attributes_merges_authored_and_written_values() {
     let document = Arc::new(crate::test_support::document(
-        r#"<html><body><div id="panel" data-a="one"></div></body></html>"#,
+        r#"<!DOCTYPE html><html><body><div id="panel" data-a="one"></div></body></html>"#,
     ));
     let mut state = MountedUIInstance::new(document, None);
     let panel = node(&state, "panel");

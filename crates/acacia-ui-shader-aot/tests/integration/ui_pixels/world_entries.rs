@@ -65,7 +65,7 @@ fn draw(gpu: &GpuDevice, shared_entity: bool, empty_canvas: bool, text_first: bo
                 "background-color: rgba(255, 0, 0, 0.5); filter: opacity(50%);"
             };
             let html = format!(
-                r#"<html><head><style>
+                r#"<!DOCTYPE html><html><head><style>
 html, body {{ margin: 0; padding: 0; width: 100%; height: 100%; }}
 div {{ position: absolute; left: 8px; top: 8px; width: 48px; height: 48px; {effect} }}
 </style></head><body><div></div></body></html>"#
@@ -165,7 +165,7 @@ fn sort_layers_and_sort_orders_interleave_world_canvases() {
     let manifest = acacia_ui_compiler::assemble_authoring_manifest(&[]).unwrap();
     let doc_with = |color: &str| {
         let html = format!(
-            r#"<html><head><style>
+            r#"<!DOCTYPE html><html><head><style>
 html, body {{ margin: 0; padding: 0; width: 100%; height: 100%; }}
 div {{ width: 100%; height: 100%; background-color: {color}; }}
 </style></head><body><div></div></body></html>"#

@@ -3,7 +3,7 @@
 // layout, paint and hit testing share, and moves nothing in the document.
 // -----------------------------------------------------------------------
 
-pub const ORDERED_ROW: &str = r#"<html><head><style>
+pub const ORDERED_ROW: &str = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 body { display: flex; }
 div { width: 60px; height: 60px; }

@@ -306,7 +306,7 @@ fn compiled_ui_document(markup: &str) -> Vec<u8> {
 fn write_ui_fixture(project: &std::path::Path) {
     let ui_dir = project.join("assets/ui");
     std::fs::create_dir_all(&ui_dir).expect("create UI dir");
-    let hud_html = r##"
+    let hud_html = r##"<!DOCTYPE html>
         <html>
           <head>
             <style>

@@ -37,7 +37,7 @@ pub fn escape_closes_the_topmost_popup_that_asked_for_it() {
 /// popup is an ordinary box: where they sit closed must not be where a test
 /// presses. Opened against their anchors they land at 0,20 and 0,80.
 /// `#context` is the context menu of `#opener`.
-pub(crate) const MODAL_DOC: &str = r#"<html><head><style>
+pub(crate) const MODAL_DOC: &str = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 #opener { position: absolute; left: 0; top: 0; width: 60px; height: 20px; }
 #field { position: absolute; left: 0; top: 60px; width: 60px; height: 20px; }

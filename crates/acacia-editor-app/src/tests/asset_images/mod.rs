@@ -22,7 +22,7 @@ use acacia_window::PRIMARY_WINDOW_ID;
 use super::{ThumbnailFrames, tick};
 
 /// Two asset tiles, each an image in a container.
-const TILES: &str = r#"<html><body>
+const TILES: &str = r#"<!DOCTYPE html><html><body>
 <div id="tile-first"><img id="image-first"></div>
 <div id="tile-second"><img id="image-second"></div>
 </body></html>"#;

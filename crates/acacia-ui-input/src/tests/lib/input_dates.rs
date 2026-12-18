@@ -8,7 +8,7 @@ use acacia_ui_api::{UIEventId, UIEventPhase};
 use acacia_ui_mount::systems::controls::picker;
 use acacia_window::PRIMARY_WINDOW_ID;
 
-const PAGE: &str = r##"<html><head><style>
+const PAGE: &str = r##"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 #day { position: absolute; left: 20px; top: 20px; width: 140px; }
 #clock { position: absolute; left: 20px; top: 300px; width: 140px; }

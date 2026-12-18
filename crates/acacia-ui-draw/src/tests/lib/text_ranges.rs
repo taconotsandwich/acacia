@@ -8,7 +8,7 @@ use acacia_ui_api::UICommandError;
 use super::*;
 use acacia_ui_mount::test_support::take_counters;
 
-const DOC: &str = r#"<html><head><style>
+const DOC: &str = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 #f { width: 300px; height: 40px; font-size: 24px; color: #ff0000; }
 .green { color: #00ff00; }

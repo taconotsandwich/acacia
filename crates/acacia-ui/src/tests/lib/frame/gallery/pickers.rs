@@ -57,7 +57,7 @@ fn lay_out_popups(world: &mut World) {
 /// value carry alpha. An arrow picks with an `input`, keeping the alpha and
 /// the colour space, and Escape puts back the colour it opened with.
 fn a_color_input_shows_its_colour_as_a_swatch_and_picks_it_in_its_picker() {
-    let markup = r##"<html><head><style>
+    let markup = r##"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 #wide { position: absolute; left: 20px; top: 20px; }
 #plain { position: absolute; left: 20px; top: 300px; }
@@ -146,7 +146,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 /// the way its type reads one: milliseconds since 1970 as a date, a number
 /// as a number. The number read back follows what the user then edits.
 fn a_bound_number_is_an_inputs_value_as_a_number() {
-    let markup = r#"<html><head><style>
+    let markup = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 </style></head><body>
 <input type="date" id="day" acacia-bind-value-as-number="when">
@@ -187,7 +187,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 /// files it holds, in the user-agent grey, whose label is drawn in the
 /// colour its rule gives it.
 fn a_file_input_asks_for_what_it_accepts_and_draws_its_button() {
-    let markup = r##"<html><head><style>
+    let markup = r##"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 #f { position: absolute; left: 20px; top: 20px; color: #0000ff; }
 #f::file-selector-button { color: #ff0000; border-radius: 5px; }

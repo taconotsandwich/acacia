@@ -44,7 +44,7 @@ pub fn a_modal_scope_takes_focus_to_the_element_it_starts_on() {
 /// open the dialog and watch where focus goes. Everything fits the canvas, so
 /// nothing shifts when the dialog appears, and the canvas below it all is bare
 /// body -- a place to press that focuses nothing.
-pub(crate) const DIALOG_PAGE: &str = r#"<html><head><style>
+pub(crate) const DIALOG_PAGE: &str = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; flex-direction: column; }
 #page { width: 200px; height: 30px; }
 #dialog { width: 200px; height: 40px; display: flex; flex-direction: column; }

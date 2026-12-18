@@ -7,7 +7,7 @@ pub(crate) fn empty_input_paints_its_placeholder_without_entering_the_document()
 
 #[test]
 fn a_placeholder_derives_the_authored_text_exactly() {
-    let doc = r#"<html><head><style>
+    let doc = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 #text-dogfood { width: 240px; height: 28px; }
 </style></head><body><input id="text-dogfood" type="text" placeholder="姓名 / NAME / 🎸"></input></body></html>"#;
@@ -160,7 +160,7 @@ fn settled_unsuccessful_fonts_invalidate_the_pending_placeholder_shape() {
 
 #[test]
 fn authored_placeholder_pseudo_element_paints_the_hint_as_authored() {
-    let doc = r#"<html><head><style>
+    let doc = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 #f::placeholder { color: #00ff00; }
 #f { width: 240px; height: 28px; color: #ff0000; }

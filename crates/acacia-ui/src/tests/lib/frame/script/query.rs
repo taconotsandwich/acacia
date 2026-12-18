@@ -4,7 +4,7 @@
 
 /// Three rows, two of them labels, inside one authored list.
 const ROWS: &str = concat!(
-    r#"<html><body><div id="list">"#,
+    r#"<!DOCTYPE html><html><body><div id="list">"#,
     r#"<label id="first" class="row">one</label>"#,
     r#"<label id="second" class="row muted">two</label>"#,
     r#"<div id="third" class="row">three</div>"#,

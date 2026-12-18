@@ -93,7 +93,7 @@ fn settles(handle: &SessionHandle) -> bool {
 
 /// An editor window's document: one writable text run and one button.
 const PANEL: &str = concat!(
-    r#"<html><body>"#,
+    r#"<!DOCTYPE html><html><body>"#,
     r#"<label id="note">authored</label>"#,
     r#"<button id="go">Go</button>"#,
     r#"</body></html>"#,

@@ -4,7 +4,7 @@ use super::*;
 
 #[test]
 fn z_index_controls_paint_and_hit_test_order() {
-    let doc = r#"<html><head><style>
+    let doc = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relative; }
 #high { position: absolute; left: 0; top: 0; width: 80px; height: 80px; background-color: red; z-index: 10; }
 #low { position: absolute; left: 0; top: 0; width: 80px; height: 80px; background-color: blue; z-index: 0; }
@@ -33,7 +33,7 @@ fn appendix_e_seven_step_paint_and_hit_test_order() {
     // in-flow block (Step 3), float (Step 4), inline-block (Step 5),
     // positioned z-index: auto (Step 6), positive z-index (Step 7),
     // and outline (on top).
-    let doc = r#"<html><head><style>
+    let doc = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 #sc {
   position: relative; width: 200px; height: 200px; z-index: 0;
@@ -107,7 +107,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 
 #[test]
 fn static_ignores_z_index_while_flex_and_grid_items_honor_it() {
-    let doc = r#"<html><head><style>
+    let doc = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 #static_parent { position: relative; width: 120px; height: 40px; }
 #s_first { position: static; width: 60px; height: 20px; z-index: 50; background-color: rgb(255, 0, 0); }
@@ -149,7 +149,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 
 #[test]
 fn positioned_descendant_pierces_non_stacking_parent_and_isolates_under_stacking_parent() {
-    let doc = r#"<html><head><style>
+    let doc = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relative; }
 #plain_parent { position: relative; left: 0; top: 0; width: 80px; height: 80px; }
 #piercer { position: absolute; left: 0; top: 0; width: 80px; height: 80px; z-index: 20;
@@ -181,7 +181,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relativ
 
 #[test]
 fn group_opacity_isolates_parent_and_children_into_one_layer_and_leaves_leaf_unisolated() {
-    let doc = r#"<html><head><style>
+    let doc = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relative; }
 #group { position: absolute; left: 0; top: 0; width: 80px; height: 80px; opacity: 0.5;
          background-color: rgb(255, 0, 0); }
@@ -214,7 +214,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relativ
 
 #[test]
 fn backdrop_root_isolates_when_descendant_reads_backdrop() {
-    let doc = r#"<html><head><style>
+    let doc = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relative; }
 #isolator { position: absolute; left: 0; top: 0; width: 80px; height: 80px; isolation: isolate; }
 #reader { position: absolute; left: 10px; top: 10px; width: 40px; height: 40px;
@@ -240,7 +240,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relativ
 /// counts its shadow among what overlaps.
 #[test]
 fn a_translucent_box_with_a_shadow_and_a_border_fades_as_one_group() {
-    let doc = r#"<html><head><style>
+    let doc = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 #box { width: 40px; height: 40px; opacity: 0.5;
   border: 2px solid #ff0000; box-shadow: 4px 4px 0 #000000; }
@@ -265,7 +265,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 fn a_translucent_struck_through_field_fades_as_one_group() {
     let doc = |decoration: &str| {
         format!(
-            r#"<html><head><style>
+            r#"<!DOCTYPE html><html><head><style>
 html, body {{ margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }}
 #f {{ opacity: 0.5; width: 100px; height: 30px; padding: 0; border: none;
   background-color: transparent; color: #ff0000; font-size: 24px; text-decoration: {decoration}; }}

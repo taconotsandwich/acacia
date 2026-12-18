@@ -3,7 +3,7 @@ mod select_options {
     use acacia_ui_mount::{presentation_selected_index, presentation_selected_key, set_presentation_binding, set_presentation_selected_index, set_presentation_selected_key, UIBindingValue, UISelectionKey};
     use acacia_ui_api::{UIBindingId, UICommandError};
 
-    const PAGE: &str = r#"<html><head><style>
+    const PAGE: &str = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 select, button { width: 100px; height: 20px; }
 select > menu:popover-open { display: flex; flex-direction: column; width: 100px; height: 60px; }

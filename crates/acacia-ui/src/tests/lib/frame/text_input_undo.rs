@@ -167,7 +167,7 @@ fn a_cut_steps_back_in_one_press() {
 
 #[test]
 fn each_field_steps_back_through_its_own_edits() {
-    let doc = r#"<html><head><style>
+    let doc = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 #f { width: 120px; height: 28px; }
 #g { width: 120px; height: 28px; }
@@ -196,7 +196,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 
 #[test]
 fn focus_leaving_a_field_ends_the_run_it_had_open() {
-    let doc = r#"<html><head><style>
+    let doc = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 #f { width: 120px; height: 28px; }
 #g { width: 120px; height: 28px; }

@@ -37,7 +37,7 @@ pub fn filled_quarters(draw_list: &UIDrawList) -> Vec<&'static str> {
 
 /// A masked box with a child hanging below it, so the subtree the mask covers
 /// is not the box that carries the mask.
-pub(crate) const MASKED_DOC: &str = r#"<html><head><style>
+pub(crate) const MASKED_DOC: &str = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relative; }
 div { position: absolute; background-color: rgb(255, 0, 0); }
 #outer { left: 40px; top: 20px; width: 100px; height: 60px;

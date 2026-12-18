@@ -152,7 +152,7 @@ fn the_declared_mode_decides_which_selection_facets_exist() {
 #[test]
 fn single_select_selection_accepts_valid_positions_and_rejects_past_end() {
     let mut state = mounted(concat!(
-        r#"<html><body><select id="pick">"#,
+        r#"<!DOCTYPE html><html><body><select id="pick">"#,
         r#"<option value="a">A</option><option value="b">B</option>"#,
         r#"</select></body></html>"#,
     ));

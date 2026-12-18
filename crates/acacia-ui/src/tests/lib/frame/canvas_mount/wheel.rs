@@ -10,7 +10,7 @@ use super::*;
 use acacia_window::{WindowInputFrames, WindowWheel, WindowWheelPhase, WindowWheelUnit};
 
 /// A mounted document that is one box scrolling 300 pixels of content.
-const SCROLL_DOC: &str = r#"<html><head><style>
+const SCROLL_DOC: &str = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 #scroll { width: 100%; height: 100%; overflow: auto; }
 #tall { width: 100%; height: 300px; }

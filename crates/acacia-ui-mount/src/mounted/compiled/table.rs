@@ -28,7 +28,7 @@ pub fn tables(compiled: &CompiledUIDocument, mounted: &[Option<u32>]) -> Vec<UIT
                 .expect("validated table");
             let root = compiled.item_templates()[view.template as usize].root;
             let mut cells = vec![None; compiled.nodes().len()];
-            super::push_compiled_node(compiled, root, None, &mut Vec::new(), &mut cells);
+            super::push_compiled_node(compiled, root, None, &mut Vec::new(), &mut cells, None);
             UITable {
                 view: mounted[table.view.value() as usize].expect("mounted table"),
                 header: mounted[table.header.value() as usize].expect("mounted header"),

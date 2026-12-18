@@ -5,6 +5,13 @@ use std::path::Path;
 fn write(root: &Path, name: &str, text: &str) {
     let path = root.join(name);
     std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    let page;
+    let text = if name == "main.html" {
+        page = format!("<!DOCTYPE html>{text}");
+        page.as_str()
+    } else {
+        text
+    };
     std::fs::write(path, text).unwrap();
 }
 

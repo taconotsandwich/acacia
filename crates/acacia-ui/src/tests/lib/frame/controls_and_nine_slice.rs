@@ -3,7 +3,7 @@
 /// proves the value it holds reaches the glyphs.
 #[test]
 fn native_text_input_paints_the_value_it_holds() {
-    let doc = r#"<html><head><style>
+    let doc = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 #f { width: 200px; height: 28px; }
 </style></head><body><input id="f"></input></body></html>"#;

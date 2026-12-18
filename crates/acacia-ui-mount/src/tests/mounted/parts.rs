@@ -3,7 +3,7 @@ use crate::systems::style::resolve_styles_for_canvas;
 
 #[test]
 fn part_styles_resolve_with_part_state_and_no_taffy_node() {
-    let html = r#"<html><head><style>
+    let html = r#"<!DOCTYPE html><html><head><style>
         dialog::backdrop { opacity: 0.25; }
         dialog::backdrop:hover { opacity: 0.5; }
         dialog::backdrop:active { opacity: 0.75; }

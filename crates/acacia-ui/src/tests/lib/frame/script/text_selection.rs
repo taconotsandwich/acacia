@@ -3,7 +3,7 @@
 // -----------------------------------------------------------------------
 
 const SELECTABLE: &str = concat!(
-    r#"<html><body>"#,
+    r#"<!DOCTYPE html><html><body>"#,
     r#"<input id="field" type="text" value="let x"></input>"#,
     r#"<label id="caption">old</label>"#,
     r#"</body></html>"#,

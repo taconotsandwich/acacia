@@ -19,7 +19,7 @@ fn canvas_span(world: &World, entity: acacia_core::Entity) -> std::ops::Range<us
 
 /// A box outside the isolated subtree on either side of it, so what the layer
 /// holds is a run in the middle of the canvas rather than the whole of it.
-const NESTED_DOC: &str = r#"<html><head><style>
+const NESTED_DOC: &str = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relative; }
 div { position: absolute; background-color: rgb(255, 0, 0); }
 #before { left: 0; top: 0; width: 10px; height: 10px; }
@@ -123,7 +123,7 @@ fn a_promotion_inside_a_promotion_is_a_layer_inside_a_layer() {
     assert_layer_rect(draw_list.layers.content(inner), [40.0, 120.0, 30.0, 30.0]);
 }
 
-const CLIPPED_DOC: &str = r#"<html><head><style>
+const CLIPPED_DOC: &str = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relative; }
 div { position: absolute; background-color: rgb(255, 0, 0); }
 #outer { left: 20px; top: 20px; width: 100px; height: 100px; overflow: hidden; }
@@ -177,7 +177,7 @@ fn a_batch_inside_a_layer_keeps_the_clip_and_the_transform_it_had() {
 
 #[test]
 fn material_element_isolates_shader_layer_with_opacity_neutral_geometry() {
-    let html = r#"<html><head><style>
+    let html = r#"<!DOCTYPE html><html><head><style>
         html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
         #box {
             position: absolute;

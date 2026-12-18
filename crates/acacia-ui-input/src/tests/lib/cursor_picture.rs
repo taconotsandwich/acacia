@@ -9,7 +9,7 @@
 /// A canvas with an element that asks for the picture keyed `cursor.png`,
 /// pointing at (1, 1) with the hand behind it, one that states nothing, and
 /// one that asks for the hand alone.
-const PICTURE_DOC: &str = r#"<html><head><style>
+const PICTURE_DOC: &str = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relative; }
 #picture { position: absolute; left: 0; top: 0; width: 80px; height: 80px; cursor: url("cursor.png") 1 1, pointer; }
 #plain { position: absolute; left: 100px; top: 0; width: 80px; height: 80px; }

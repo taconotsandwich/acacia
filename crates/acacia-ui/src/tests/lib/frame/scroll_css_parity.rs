@@ -42,7 +42,7 @@ fn scrollbar_color_paints_custom_thumb_and_track_colors() {
 
 #[test]
 fn scrollbar_gutter_reserves_space_even_without_overflow() {
-    let doc_stable = r#"<html><head><style>
+    let doc_stable = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; }
 #viewport {
   width: 100px;
@@ -59,7 +59,7 @@ html, body { margin: 0; padding: 0; }
         [0.0, 0.0, 88.0, 20.0],
     );
 
-    let doc_both = r#"<html><head><style>
+    let doc_both = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; }
 #viewport {
   width: 100px;
@@ -77,7 +77,7 @@ html, body { margin: 0; padding: 0; }
         [6.0, 0.0, 88.0, 20.0],
     );
 
-    let doc_custom = r#"<html><head><style>
+    let doc_custom = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; }
 #viewport {
   width: 100px;

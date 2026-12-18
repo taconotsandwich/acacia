@@ -6,7 +6,7 @@
 /// name bound by two elements and one element bound through two names.
 fn bound_state() -> MountedUIInstance {
     mounted(concat!(
-        r#"<html><body>"#,
+        r#"<!DOCTYPE html><html><body>"#,
         r#"<label id="score" acacia-bind-text="score">0</label>"#,
         r#"<label id="mirror" acacia-bind-text="score">0</label>"#,
         r#"<input id="mute" type="checkbox" acacia-bind-checked="muted" acacia-bind-disabled="!ready">"#,
@@ -298,7 +298,7 @@ fn driving_key_claims_writes_the_acacia_key_claims_attribute() {
 #[test]
 fn bound_class_splits_whitespace_tokens_and_diffs_updates() {
     let mut state = mounted(concat!(
-        r#"<html><body>"#,
+        r#"<!DOCTYPE html><html><body>"#,
         r#"<div id="frame" class="base" acacia-bind-class="state"></div>"#,
         r#"</body></html>"#,
     ));
@@ -348,7 +348,7 @@ fn a_bound_write_to_the_focused_field_is_its_committed_value() {
             .count()
     }
     let mut state = mounted(concat!(
-        r#"<html><body>"#,
+        r#"<!DOCTYPE html><html><body>"#,
         r#"<input id="who" acacia-bind-value="name">"#,
         r#"<input id="count" type="number" min="0" max="100" value="5" acacia-bind-value="quantity">"#,
         r#"<button id="away">Away</button>"#,

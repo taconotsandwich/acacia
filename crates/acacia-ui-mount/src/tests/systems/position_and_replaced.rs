@@ -352,7 +352,7 @@ fn video_poster_reports_intrinsic_size_and_updates_layout() {
     let manifest = acacia_ui_compiler::assemble_authoring_manifest(&[fragment]).unwrap();
     let doc = acacia_ui_compiler::compile_ui_document(
         "tests/video.html",
-        r#"<html><head><style>
+        r#"<!DOCTYPE html><html><head><style>
             html, body { margin: 0; padding: 0; }
             #vid { display: block; }
         </style></head><body><video id="vid" poster="poster.png"></video></body></html>"#,

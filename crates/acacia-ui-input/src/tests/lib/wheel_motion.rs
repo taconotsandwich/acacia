@@ -223,7 +223,7 @@ fn a_gesture_that_opens_with_a_movement_moves_at_once_and_is_followed() {
 
 /// An outer box holding an inner one with 30 pixels of its own to scroll,
 /// under the pointer at the top.
-const NESTED: &str = r#"<html><head><style>
+const NESTED: &str = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relative; }
 div { position: absolute; left: 0; }
 #outer { top: 0; width: 100px; height: 100px; overflow-x: hidden; overflow-y: scroll; }
@@ -258,7 +258,7 @@ fn a_box_at_its_end_keeps_the_wheel_for_400_ms_after_it_last_moved() {
 
 /// An outer box with an inner one lower down its content, which the outer box
 /// scrolling 60 pixels brings under a pointer at y 60.
-const OUTER_FIRST: &str = r#"<html><head><style>
+const OUTER_FIRST: &str = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relative; }
 div { position: absolute; left: 0; }
 #outer { top: 0; width: 100px; height: 100px; overflow-x: hidden; overflow-y: scroll; }
@@ -361,7 +361,7 @@ fn a_wheel_over_a_bar_moves_its_box_along_the_bar_at_once() {
 }
 
 /// A list of 40-pixel rows in a 100-pixel box.
-const ROWS: &str = r#"<html><head><style>
+const ROWS: &str = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 #list { width: 200px; height: 100px; overflow-y: scroll; }
 .row { height: 40px; }

@@ -4,8 +4,9 @@ fn runtime_ui_snapshots_remount_the_compiled_asset_and_restore_presentation() {
     let mut renderer = ContributionView::new(160, 90);
     let node_id = Uuid::new_v4();
     let entity = renderer.app.world.spawn();
-    let authored =
-        acacia_editor_test_support::ui_documents::document(r#"<html><body><div id="play">old</div></body></html>"#);
+    let authored = acacia_editor_test_support::ui_documents::document(
+        r#"<!DOCTYPE html><html><body><div id="play">old</div></body></html>"#,
+    );
     let handle = Handle::<acacia_ui_core::CompiledUIDocument>::new(AssetId::new());
     handle.set_loading();
     handle.set_loaded(authored);
@@ -14,7 +15,7 @@ fn runtime_ui_snapshots_remount_the_compiled_asset_and_restore_presentation() {
     acacia_ui_mount::systems::canvas_sync::ui_canvas_sync_system(&mut renderer.app.world);
 
     let document = acacia_editor_test_support::ui_documents::document(
-        r#"<html><body><section><div id="play">new asset</div></section></body></html>"#,
+        r#"<!DOCTYPE html><html><body><section><div id="play">new asset</div></section></body></html>"#,
     );
     let mut live = acacia_ui_mount::MountedUIInstance::new(std::sync::Arc::new(document), None);
     let play = live.element_handle("play").unwrap();

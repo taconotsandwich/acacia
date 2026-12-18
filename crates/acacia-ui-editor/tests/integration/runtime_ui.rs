@@ -101,8 +101,10 @@ fn shown(backend: &RuntimePlayBackend, elements: &[&str]) -> Vec<String> {
     };
     let mut mirrored = acacia_ui_mount::MountedUIInstance::new(
         Arc::new(
-            acacia_ui_core::CompiledUIDocument::from_bytes(&compiled_ui_document("<html><body></body></html>"))
-                .unwrap(),
+            acacia_ui_core::CompiledUIDocument::from_bytes(&compiled_ui_document(
+                "<!DOCTYPE html><html><body></body></html>",
+            ))
+            .unwrap(),
         ),
         None,
     );
@@ -221,8 +223,10 @@ fn enter_hydrates_ui_documents_for_live_play_snapshots() {
     assert_eq!(snapshots.len(), 1);
     let mut mirrored = acacia_ui_mount::MountedUIInstance::new(
         std::sync::Arc::new(
-            acacia_ui_core::CompiledUIDocument::from_bytes(&compiled_ui_document("<html><body></body></html>"))
-                .unwrap(),
+            acacia_ui_core::CompiledUIDocument::from_bytes(&compiled_ui_document(
+                "<!DOCTYPE html><html><body></body></html>",
+            ))
+            .unwrap(),
         ),
         None,
     );

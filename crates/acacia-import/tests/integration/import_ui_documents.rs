@@ -38,7 +38,11 @@ fn write_source(root: &std::path::Path, path: &str, contents: &str) {
 fn editor_folder_document_imports_without_the_ui_package() {
     let project = project(false);
     let path = "assets/tools/EdItOr/palette.html";
-    write_source(project.path(), path, "<html><body><button>Paint</button></body></html>");
+    write_source(
+        project.path(),
+        path,
+        "<!DOCTYPE html><html><body><button>Paint</button></body></html>",
+    );
     let target = ImportTarget::editor();
     let service = support::project_import_service(project.path(), RuntimeRole::Client, &target);
     service.import_all().unwrap();

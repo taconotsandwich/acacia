@@ -126,5 +126,5 @@ pub fn from_dom(dom: DomTree, sheets: Vec<Stylesheet>) -> CompiledUIDocument {
 }
 
 pub fn dom(document: &CompiledUIDocument) -> DomTree {
-    crate::mounted::compiled::MountSeed::from_compiled(document).dom
+    crate::mounted::compiled::MountSeed::from_compiled(document, None).dom
 }

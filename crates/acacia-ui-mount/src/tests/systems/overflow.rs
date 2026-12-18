@@ -6,7 +6,7 @@
 
 #[test]
 fn a_visible_axis_beside_a_scrolling_one_is_clipped_too() {
-    let document = r#"<html><head><style>
+    let document = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relative; }
 #viewport { position: absolute; left: 0; top: 0; width: 100px; height: 100px;
             overflow-y: scroll; }
@@ -26,7 +26,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relativ
 
 #[test]
 fn a_positioned_box_escapes_the_clip_of_a_box_between_it_and_its_containing_block() {
-    let document = r#"<html><head><style>
+    let document = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 #scope { position: relative; width: 200px; height: 200px; }
 #clipper { width: 50px; height: 50px; overflow: hidden; }

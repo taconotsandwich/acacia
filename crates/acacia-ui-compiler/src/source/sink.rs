@@ -21,6 +21,7 @@ struct SinkData {
 struct SourceSink {
     data: RefCell<SinkData>,
     line: Cell<u32>,
+    quirks: Cell<bool>,
 }
 
 impl SourceSink {
@@ -33,6 +34,7 @@ impl SourceSink {
                 qual_names: vec![Some(root_name)],
             }),
             line: Cell::new(1),
+            quirks: Cell::new(false),
         }
     }
 }
@@ -117,11 +119,15 @@ fn detach(data: &mut SinkData, node: usize) {
 
 impl TreeSink for SourceSink {
     type Handle = usize;
-    type Output = (Vec<UISourceNode>, u32);
+    type Output = ParsedSource;
     type ElemName<'a> = Ref<'a, QualName>;
 
-    fn finish(self) -> (Vec<UISourceNode>, u32) {
-        (self.data.into_inner().nodes, 0)
+    fn finish(self) -> ParsedSource {
+        ParsedSource {
+            nodes: self.data.into_inner().nodes,
+            root: 0,
+            quirks: self.quirks.get(),
+        }
     }
 
     fn parse_error(&self, _msg: Cow<'static, str>) {}
@@ -200,7 +206,9 @@ impl TreeSink for SourceSink {
         *x == *y
     }
 
-    fn set_quirks_mode(&self, _mode: QuirksMode) {}
+    fn set_quirks_mode(&self, mode: QuirksMode) {
+        self.quirks.set(mode == QuirksMode::Quirks);
+    }
 
     fn append_before_sibling(&self, sibling: &usize, new_node: NodeOrText<usize>) {
         let mut data = self.data.borrow_mut();
@@ -287,12 +295,22 @@ fn close_ranges(nodes: &mut [UISourceNode], root: u32) {
     }
 }
 
-/// Parse `markup` into source nodes and the index of the document element.
-pub(crate) fn parse_source(markup: &str) -> (Vec<UISourceNode>, u32) {
+/// What one parse produced.
+pub(crate) struct ParsedSource {
+    pub(crate) nodes: Vec<UISourceNode>,
+    /// The index of the document element.
+    pub(crate) root: u32,
+    /// Whether the HTML parser put the document in quirks mode: it has no
+    /// doctype, or one that asks for quirks.
+    pub(crate) quirks: bool,
+}
+
+/// Parse `markup` into source nodes.
+pub(crate) fn parse_source(markup: &str) -> ParsedSource {
     let sink = SourceSink::new();
-    let (mut nodes, root) = html5ever::parse_document(sink, html5ever::ParseOpts::default())
+    let mut parsed = html5ever::parse_document(sink, html5ever::ParseOpts::default())
         .from_utf8()
         .one(markup.as_bytes());
-    close_ranges(&mut nodes, root);
-    (nodes, root)
+    close_ranges(&mut parsed.nodes, parsed.root);
+    parsed
 }

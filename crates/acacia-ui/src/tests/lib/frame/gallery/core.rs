@@ -32,7 +32,7 @@ pub(super) fn document_structure() {
         "figcaption",
     ] {
         let markup = format!(
-            r#"<html><head><style>.box {{ width: 81px; height: 24px; padding: 0; border-width: 0; margin: 0; }}</style></head><body><{tag} id="box" acacia-id="identity" class="box" style="height: 32px"></{tag}></body></html>"#
+            r#"<!DOCTYPE html><html><head><style>.box {{ width: 81px; height: 24px; padding: 0; border-width: 0; margin: 0; }}</style></head><body><{tag} id="box" acacia-id="identity" class="box" style="height: 32px"></{tag}></body></html>"#
         );
         let (world, entity) = input_canvas(&markup, 200, 100);
         let node = node_index(&world, entity, "#box");
@@ -45,7 +45,7 @@ pub(super) fn document_structure() {
         // A span is inline: CSS 2.1 §10.3.1 and §10.6.1 leave width and height
         // without effect on it, and an inline-block span takes both.
         let markup = concat!(
-            r#"<html><head><style>.box { width: 81px; height: 32px; }</style></head><body>"#,
+            r#"<!DOCTYPE html><html><head><style>.box { width: 81px; height: 32px; }</style></head><body>"#,
             r#"<span id="inline" class="box"></span>"#,
             r#"<span id="atomic" class="box" style="display: inline-block"></span>"#,
             r#"</body></html>"#,
@@ -60,7 +60,7 @@ pub(super) fn document_structure() {
     }
     {
         let markup = concat!(
-            r#"<html><head><style>"#,
+            r#"<!DOCTYPE html><html><head><style>"#,
             r#".box { width: 81px; border-width: 0; margin: 0; }"#,
             r#"</style></head><body>"#,
             r#"<hr id="box" class="box" style="height: 4px">"#,
@@ -74,7 +74,7 @@ pub(super) fn document_structure() {
     }
     {
         let markup = concat!(
-            r#"<html><body>"#,
+            r#"<!DOCTYPE html><html><body>"#,
             r#"<div id="hid" hidden style="width: 40px; height: 20px;"></div>"#,
             r#"<div id="rtl" dir="rtl"></div><div id="auto" dir="auto"></div>"#,
             r#"</body></html>"#,
@@ -89,7 +89,7 @@ pub(super) fn document_structure() {
         assert_eq!(state.style(auto).unicode_bidi, acacia_ui_style::UnicodeBidi::Plaintext);
     }
     let (mut mat_world, mat_entity) = input_canvas(
-        r#"<html><body><div id="fx"
+        r#"<!DOCTYPE html><html><body><div id="fx"
             style='-acacia-material: url("fx.mat"); width: 32px; height: 24px;'></div></body></html>"#,
         100,
         100,
@@ -123,7 +123,7 @@ pub(super) fn audio_cues() {
     }
     let markup = format!(
         concat!(
-            r#"<html><head><style>#cue-btn {{ {decls} }}</style></head>"#,
+            r#"<!DOCTYPE html><html><head><style>#cue-btn {{ {decls} }}</style></head>"#,
             r#"<body><button id="cue-btn">Cue</button></body></html>"#,
         ),
         decls = decls
@@ -140,7 +140,7 @@ pub(super) fn audio_cues() {
     }
 
     // Verify inline style cues & runtime UIAudioCuePlayer integration.
-    let inline_markup = r#"<html><head><style>
+    let inline_markup = r#"<!DOCTYPE html><html><head><style>
         button { width: 80px; height: 32px; -acacia-audio-cue-volume: 0.75; }
     </style></head><body>
         <button id="sh" style='-acacia-audio-cue-pointerenter: url("sfx/sh_hover.wav");
@@ -167,7 +167,7 @@ pub(super) fn document_text() {
         "label", "p", "h1", "h2", "h3", "a", "b", "strong", "i", "em", "u", "s", "small", "code", "sub", "sup",
     ] {
         let markup = format!(
-            r#"<html><body><{tag} id="text" style="width: 160px; height: 32px; font-size: 16px">Ab</{tag}></body></html>"#
+            r#"<!DOCTYPE html><html><body><{tag} id="text" style="width: 160px; height: 32px; font-size: 16px">Ab</{tag}></body></html>"#
         );
         let (mut world, entity) = input_canvas(&markup, 200, 100);
         let node = node_index(&world, entity, "#text");
@@ -180,7 +180,7 @@ pub(super) fn document_text() {
     }
     let (world, entity) = input_canvas(
         concat!(
-            r#"<html><body>"#,
+            r#"<!DOCTYPE html><html><body>"#,
             r#"<div id="br-box" style="width: 200px; font-size: 16px; line-height: 20px;">"#,
             r#"A<br>B</div>"#,
             r#"<div id="wbr-box" style="width: 70px; font-size: 16px; line-height: 20px;">"#,
@@ -208,7 +208,7 @@ pub(super) fn document_text() {
 pub(super) fn content_language() {
     let (world, entity) = input_canvas(
         concat!(
-            "<html><head><style>",
+            "<!DOCTYPE html><html><head><style>",
             "html, body { display: flex; width: 100%; height: 100%; margin: 0; }",
             "body { flex-direction: column; }",
             "div { display: flex; width: 320px; font-size: 16px; line-height: 20px; text-transform: uppercase; }",
@@ -249,7 +249,7 @@ pub(super) fn document_images() {
     vector_image::an_img_naming_a_vector_image_fills_its_drawing_over_its_box();
     vector_image::cover_cuts_the_drawing_off_at_its_box();
     let (mut world, entity) = input_canvas(
-        r#"<html><body><img src="photo.png" alt="Mountain"></body></html>"#,
+        r#"<!DOCTYPE html><html><body><img src="photo.png" alt="Mountain"></body></html>"#,
         100,
         100,
     );
@@ -269,7 +269,7 @@ pub(super) fn vector_paths() {
 /// join.
 pub(super) fn svg_shapes() {
     let (mut world, entity) = input_canvas(
-        r##"<html><head><style>
+        r##"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; }
 svg { display: block; width: 48px; height: 48px; }
 </style></head><body><svg viewBox="0 0 24 24">
@@ -342,7 +342,11 @@ pub(super) fn draw_lists() {
     acacia_ui_draw::test_support::draw_list::draw_list_text_follows_the_element_font();
     acacia_ui_draw::test_support::draw_list::an_empty_list_clears_what_the_element_drew();
     acacia_ui_mount::test_support::systems::draw_list::only_a_canvas_element_takes_a_list_it_can_draw();
-    let (world, entity) = input_canvas(r#"<html><body><canvas id="c"></canvas></body></html>"#, 400, 200);
+    let (world, entity) = input_canvas(
+        r#"<!DOCTYPE html><html><body><canvas id="c"></canvas></body></html>"#,
+        400,
+        200,
+    );
     let node = node_index(&world, entity, "#c");
     let state = canvas(&world, entity);
     // HTML §15.4.1 leaves a canvas at the initial `display: inline`, and an
@@ -373,7 +377,7 @@ pub(super) fn controls() {
     {
         let (world, entity) = input_canvas(
             concat!(
-                r#"<html><body>"#,
+                r#"<!DOCTYPE html><html><body>"#,
                 r#"<input id="pin" type="text" inputmode="numeric">"#,
                 r#"<input id="dec" inputmode="decimal">"#,
                 r#"</body></html>"#,
@@ -405,7 +409,7 @@ pub(super) fn controls() {
 
 pub(super) fn actions() {
     let markup = concat!(
-        r#"<html><body><div id="scope" acacia-on-capture="focus" "#,
+        r#"<!DOCTYPE html><html><body><div id="scope" acacia-on-capture="focus" "#,
         r#"acacia-on-stop-capture="scroll"><input></div></body></html>"#,
     );
     let (world, entity) = input_canvas(markup, 200, 100);
@@ -437,7 +441,7 @@ pub(super) fn focus() {
         ("down", "ArrowDown"),
     ] {
         let markup = format!(
-            r##"<html><head><style>html, body {{ margin: 0; }} button {{ width: 80px; height: 24px; }}</style></head><body><button id="a" style="nav-{direction}: #b;"></button><button id="b"></button></body></html>"##
+            r##"<!DOCTYPE html><html><head><style>html, body {{ margin: 0; }} button {{ width: 80px; height: 24px; }}</style></head><body><button id="a" style="nav-{direction}: #b;"></button><button id="b"></button></body></html>"##
         );
         let (mut world, entity) = navigation_world(&markup);
         // A press takes no focus to a button, as in Slint; Tab brings it to #a.
@@ -473,7 +477,7 @@ pub(super) fn collections() {
     {
         let (world, entity) = input_canvas(
             concat!(
-                r#"<html><body><table id="t">"#,
+                r#"<!DOCTYPE html><html><body><table id="t">"#,
                 r#"<caption id="cap">C</caption>"#,
                 r#"<colgroup id="cg" span="2"><col id="col" span="3"></colgroup>"#,
                 r#"<thead id="thg"><tr id="hr"><th id="hc">H</th></tr></thead>"#,
@@ -536,7 +540,7 @@ pub(super) fn inert() {
 pub(super) fn table_header_scope() {
     let (mut world, entity) = input_canvas(
         concat!(
-            r#"<html><body><table>"#,
+            r#"<!DOCTYPE html><html><body><table>"#,
             r#"<tr><th></th><th>A</th></tr>"#,
             r#"<tr><th>Column</th><td>1</td></tr>"#,
             r#"<tr><td>2</td><th scope="ROW">Row</th></tr>"#,
@@ -559,7 +563,7 @@ pub(super) fn table_header_scope() {
 }
 
 pub(super) fn components() {
-    let markup = r#"<html><head><acacia-component name="x-card"><acacia-param name="title" default="Fallback"></acacia-param><label class="title">$title</label></acacia-component></head><body><div id="one"><x-card></x-card></div><div id="two"><x-card title="Ready"></x-card></div></body></html>"#;
+    let markup = r#"<!DOCTYPE html><html><head><acacia-component name="x-card"><acacia-param name="title" default="Fallback"></acacia-param><label class="title">$title</label></acacia-component></head><body><div id="one"><x-card></x-card></div><div id="two"><x-card title="Ready"></x-card></div></body></html>"#;
     let (mut world, entity) = input_canvas(markup, 200, 100);
     let state = canvas(&world, entity);
     let titles = [
@@ -574,7 +578,7 @@ pub(super) fn components() {
 }
 
 pub(super) fn slots() {
-    let markup = r#"<html><head><acacia-component name="x-card"><header><slot name="heading"><label>Fallback</label></slot></header><section><slot></slot></section></acacia-component></head><body><x-card><p id="body">Body</p><h1 slot="heading" id="heading">Heading</h1></x-card></body></html>"#;
+    let markup = r#"<!DOCTYPE html><html><head><acacia-component name="x-card"><header><slot name="heading"><label>Fallback</label></slot></header><section><slot></slot></section></acacia-component></head><body><x-card><p id="body">Body</p><h1 slot="heading" id="heading">Heading</h1></x-card></body></html>"#;
     let (world, entity) = input_canvas(markup, 200, 100);
     let state = canvas(&world, entity);
     let heading = state.dom().query_selector("header > h1").unwrap();
@@ -586,7 +590,7 @@ pub(super) fn slots() {
 
 pub(super) fn bindings() {
     let mut state = resolved(
-        r#"<html><body>
+        r#"<!DOCTYPE html><html><body>
 <label id="text" acacia-bind-text="text"></label>
 <input id="input" acacia-bind-value="input" acacia-bind-readonly="readonly">
 <input id="toggle" type="checkbox" acacia-bind-checked="checked" acacia-bind-disabled="!enabled">
@@ -632,7 +636,7 @@ pub(super) fn bindings() {
     // Verify both directions of `!` and `disabled`/`hidden` inversion, while
     // direct presentation setters stay uninverted (`ENABLED` / `VISIBLE`).
     let mut inv = resolved(
-        r#"<html><body>
+        r#"<!DOCTYPE html><html><body>
 <button id="busy-btn" acacia-bind-disabled="busy"></button>
 <div id="hid-box" acacia-bind-hidden="hid"></div>
 <input id="chk" type="checkbox" acacia-bind-checked="!off">
@@ -666,7 +670,7 @@ fn bind_style_drives_layout_geometry() {
     use acacia_ui_mount::{UICollectionRecord, replace_presentation_collection, set_presentation_binding};
 
     let markup = concat!(
-        "<html><head><style>",
+        "<!DOCTYPE html><html><head><style>",
         "html, body { margin: 0; padding: 0; width: 400px; height: 200px; }",
         "#bar { width: calc(var(--w, 0) * 1px); height: calc(var(--h, 0) * 1px); }",
         ".row { width: calc(var(--item-w, 0) * 1px); height: 20px; }",
@@ -730,7 +734,7 @@ pub(super) fn input_prompts() {
     use acacia_ui_paint::UIImageSource;
 
     let (mut world, entity) = input_canvas(
-        r#"<html><body>
+        r#"<!DOCTYPE html><html><body>
             <kbd id="active" acacia-input-action="UI/Submit"></kbd>
             <kbd id="ps" acacia-input-action="UI/Submit" acacia-input-scheme="PlayStation"></kbd>
             <p>Press <kbd id="plain">Enter</kbd></p>
@@ -799,7 +803,7 @@ pub(super) fn widgets() {
 fn a_form_attribute_names_the_form_a_control_belongs_to() {
     let (world, entity) = input_canvas(
         concat!(
-            r#"<html><body><form id="a"><input id="inside" form="b"></form>"#,
+            r#"<!DOCTYPE html><html><body><form id="a"><input id="inside" form="b"></form>"#,
             r#"<form id="b"></form><input id="outside" form="a"></body></html>"#,
         ),
         200,

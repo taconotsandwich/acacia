@@ -6,7 +6,7 @@ use super::input::{input_world_of, press, settle};
 use super::*;
 
 /// A box before a panel, a box inside the panel, and a box after it.
-const TAB_HOST: &str = r#"<html><head><style>
+const TAB_HOST: &str = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 #before { position: absolute; left: 0; top: 0; width: 40px; height: 20px; }
 #panel { position: absolute; left: 100px; top: 100px; width: 300px; height: 200px; }
@@ -15,7 +15,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 </style></head><body><div id="before" tabindex="0"></div><div id="panel"><div id="inside" tabindex="0"></div></div><div id="after" tabindex="0"></div></body></html>"#;
 
 /// Two boxes the mounted canvas holds, below where the host's `#inside` is.
-const TAB_CHILD: &str = r#"<html><head><style>
+const TAB_CHILD: &str = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 #first { position: absolute; left: 0; top: 50px; width: 40px; height: 20px; }
 #second { position: absolute; left: 50px; top: 50px; width: 40px; height: 20px; }

@@ -2,7 +2,7 @@
 
 #[test]
 fn a_bar_behind_a_modal_popup_is_out_of_reach_like_everything_behind_it() {
-    let doc = r#"<html><head><style>
+    let doc = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relative; }
 #viewport { position: absolute; left: 0; top: 0; width: 100px; height: 50px; overflow: scroll; }
 #content { position: absolute; left: 0; top: 0; width: 100px; height: 100px; }
@@ -49,7 +49,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relativ
 
 #[test]
 fn a_menu_open_over_a_bar_takes_the_pointer_from_it() {
-    let doc = r#"<html><head><style>
+    let doc = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relative; }
 #viewport { position: absolute; left: 0; top: 0; width: 100px; height: 50px; overflow: scroll; }
 #content { position: absolute; left: 0; top: 0; width: 100px; height: 100px; }

@@ -5,7 +5,7 @@ use crate::UIDocumentStore;
 use crate::systems::controls::form::{self, ImplicitSubmission};
 use crate::test_support::systems::navigation_world;
 
-const PAGE: &str = r#"<html><body>
+const PAGE: &str = r#"<!DOCTYPE html><html><body>
 <form id="signin">
   <input id="name" value="ada">
   <input id="secret" type="password">
@@ -120,7 +120,7 @@ fn a_reset_restores_what_each_control_was_written_with() {
 /// default button, radio groups and reset follow the owner it gives.
 #[test]
 fn a_form_attribute_names_the_form_a_control_belongs_to() {
-    let page = r#"<html><body>
+    let page = r#"<!DOCTYPE html><html><body>
 <form id="left">
   <input id="inside" value="i"><input id="away" form="right" value="a">
   <input id="lost" form="nowhere"><input id="not-a-form" form="note">
@@ -196,7 +196,7 @@ fn a_form_attribute_names_the_form_a_control_belongs_to() {
 #[test]
 fn a_reset_restores_each_select_to_its_default_selection() {
     use crate::systems::controls::select;
-    let page = r#"<html><body><form id="f">
+    let page = r#"<!DOCTYPE html><html><body><form id="f">
 <select id="size"><option id="s">S</option><option id="m" selected>M</option><option id="l">L</option></select>
 <select id="plain">
   <option id="off" disabled>Off</option><option id="first">First</option><option id="second">Second</option>

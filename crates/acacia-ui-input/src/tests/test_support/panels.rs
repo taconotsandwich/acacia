@@ -79,7 +79,7 @@ pub fn tabs_use_only_the_authored_orientation_and_report_accessibility_selection
     assert!(semantic.state.selected);
 }
 
-pub(crate) const PAGE: &str = r#"<html><head><style>
+pub(crate) const PAGE: &str = r#"<!DOCTYPE html><html><head><style>
 html, body { width:100%; height:100%; margin:0; padding:0; }
 acacia-tabs { display:flex; flex-wrap:wrap; width:180px; }
 acacia-tab { width:60px; height:20px; }

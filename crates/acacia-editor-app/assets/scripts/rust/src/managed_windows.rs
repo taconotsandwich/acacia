@@ -405,12 +405,12 @@ mod tests {
 
     use super::present_document;
 
-    const PALETTE: &str = r#"<html><body><p id="palette-status">idle</p></body></html>"#;
+    const PALETTE: &str = r#"<!DOCTYPE html><html><body><p id="palette-status">idle</p></body></html>"#;
 
     /// [`PALETTE`] with its status renamed: the same nodes, another id.
-    const PALETTE_REVISED: &str = r#"<html><body><p id="palette-applied">idle</p></body></html>"#;
+    const PALETTE_REVISED: &str = r#"<!DOCTYPE html><html><body><p id="palette-applied">idle</p></body></html>"#;
 
-    const SWATCH: &str = r#"<html><body><p id="swatch-status">idle</p></body></html>"#;
+    const SWATCH: &str = r#"<!DOCTYPE html><html><body><p id="swatch-status">idle</p></body></html>"#;
 
     /// A world presenting [`PALETTE`] on a window canvas that has mounted it,
     /// with the canvas and the document's asset.

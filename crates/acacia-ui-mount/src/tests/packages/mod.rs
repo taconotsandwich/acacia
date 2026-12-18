@@ -123,7 +123,7 @@ fn required_by_compiled_document(manifest_fragment: &UIAuthoringFragment) -> Com
         .expect("one package merges with the engine");
     acacia_ui_compiler::compile_ui_document(
         "tests/document.html",
-        "<html><body><video acacia-id=\"clip\"></video></body></html>",
+        "<!DOCTYPE html><html><body><video acacia-id=\"clip\"></video></body></html>",
         &manifest,
     )
     .expect("the document compiles")

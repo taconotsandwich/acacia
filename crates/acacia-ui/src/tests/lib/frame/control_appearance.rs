@@ -1,6 +1,6 @@
 #[test]
 fn authored_control_appearance_keeps_toggle_input_and_checked_children() {
-    let doc = r#"<html><head><style>
+    let doc = r#"<!DOCTYPE html><html><head><style>
 html, body { width: 100%; height: 100%; margin: 0; padding: 0; }
 #wrap { position: relative; width: 24px; height: 24px; }
 #custom { appearance: none; position: absolute; left: 0; top: 0; width: 24px; height: 24px; }
@@ -28,7 +28,7 @@ html, body { width: 100%; height: 100%; margin: 0; padding: 0; }
 
 #[test]
 fn authored_control_appearance_keeps_slider_drag_and_keys_inside_its_content_track() {
-    let doc = r#"<html><head><style>
+    let doc = r#"<!DOCTYPE html><html><head><style>
 html, body { width: 100%; height: 100%; margin: 0; padding: 0; }
 #custom { appearance: none; box-sizing: border-box; width: 100px; height: 22px; padding: 0 6px; }
 </style></head><body><input id="custom" type="range" min="0" max="100"></body></html>"#;
@@ -58,7 +58,7 @@ html, body { width: 100%; height: 100%; margin: 0; padding: 0; }
 
 #[test]
 fn authored_control_appearance_preserves_text_caret_and_selection() {
-    let doc = r#"<html><head><style>
+    let doc = r#"<!DOCTYPE html><html><head><style>
 html, body { width: 100%; height: 100%; margin: 0; padding: 0; }
 input { appearance: none; width: 150px; height: 24px; }
 </style></head><body><input id="text"></body></html>"#;
@@ -87,7 +87,7 @@ input { appearance: none; width: 150px; height: 24px; }
 
 #[test]
 fn restoring_native_appearance_repaints_control_decoration() {
-    let doc = r#"<html><head><style>
+    let doc = r#"<!DOCTYPE html><html><head><style>
 html, body { width: 100%; height: 100%; margin: 0; padding: 0; }
 #custom { appearance: none; width: 24px; height: 24px; }
 #custom:checked { appearance: auto; }

@@ -178,7 +178,7 @@ fn physical_size_square(gpu: &GpuDevice, pixels_per_inch: Option<f32>) -> Vec<u8
     let manifest = acacia_ui_compiler::assemble_authoring_manifest(&[]).unwrap();
     let compiled = acacia_ui_compiler::compile_ui_document(
         "physical-size.html",
-        r#"<html><head><style>
+        r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 #square { position: absolute; left: 8px; top: 8px; width: 16px; height: 16px; background-color: rgb(255, 0, 0); }
 </style></head><body><div id="square"></div></body></html>"#,

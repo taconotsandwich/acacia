@@ -12,8 +12,9 @@ fn legacy_video_attributes_are_rejected() {
         "<video object-position=\"left top\"/>", // legacy-rejected-in-test
         "<video playback-speed=\"1.5\"/>",       // legacy-rejected-in-test
     ] {
+        let page = format!("<!DOCTYPE html>{bad}");
         assert!(
-            acacia_ui_compiler::compile_ui_document("test/video.html", bad, &manifest).is_err(),
+            acacia_ui_compiler::compile_ui_document("test/video.html", &page, &manifest).is_err(),
             "{bad}"
         );
     }

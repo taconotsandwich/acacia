@@ -11,7 +11,7 @@ use {
     acacia_ui_mount::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas, UISelectionKey},
 };
 
-const MARKUP: &str = r#"<html><head><style>
+const MARKUP: &str = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; }
 #title, #input { display: block; width: 180px; height: 24px; }
 #view { width: 180px; height: 60px; overflow-y: scroll; }

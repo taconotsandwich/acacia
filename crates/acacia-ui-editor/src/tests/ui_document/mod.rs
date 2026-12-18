@@ -8,7 +8,7 @@ mod templates;
 
 /// A small authored document with an embedded stylesheet, three identified
 /// elements, and nothing else to distract an assertion.
-pub(super) const MARKUP: &str = r#"<html>
+pub(super) const MARKUP: &str = r#"<!DOCTYPE html><html>
   <head>
     <style>
       #panel { width: 240px; }

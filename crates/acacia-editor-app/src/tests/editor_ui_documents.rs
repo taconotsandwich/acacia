@@ -153,7 +153,7 @@ fn editor_folder_document_loads_by_its_asset_id() {
         let project = imported_project(
             &[(
                 "assets/editor/palette.html",
-                "<html><body><button>Paint</button></body></html>",
+                "<!DOCTYPE html><html><body><button>Paint</button></body></html>",
             )],
             ui_package,
         );
@@ -194,7 +194,7 @@ fn a_document_that_does_not_decode_names_its_output_for_an_import_from_source() 
     let project = imported_project(
         &[(
             "assets/editor/palette.html",
-            "<html><body><button>Paint</button></body></html>",
+            "<!DOCTYPE html><html><body><button>Paint</button></body></html>",
         )],
         true,
     );
@@ -227,7 +227,7 @@ fn a_linked_stylesheet_that_does_not_decode_names_its_output_for_an_import_from_
             ("assets/editor/palette.css", "button { color: red; }"),
             (
                 "assets/editor/palette.html",
-                r#"<html><head><link rel="stylesheet" href="palette.css"></head><body></body></html>"#,
+                r#"<!DOCTYPE html><html><head><link rel="stylesheet" href="palette.css"></head><body></body></html>"#,
             ),
         ],
         true,
@@ -283,9 +283,12 @@ fn a_changed_document_moves_on_and_loads_its_new_content() {
         &[
             (
                 "assets/editor/palette.html",
-                "<html><body><button>Paint</button></body></html>",
+                "<!DOCTYPE html><html><body><button>Paint</button></body></html>",
             ),
-            ("assets/ui/hud.html", "<html><body><p>Score</p></body></html>"),
+            (
+                "assets/ui/hud.html",
+                "<!DOCTYPE html><html><body><p>Score</p></body></html>",
+            ),
         ],
         true,
     );
@@ -296,7 +299,11 @@ fn a_changed_document_moves_on_and_loads_its_new_content() {
     assert_eq!(text_of(&loaded.document), "Paint");
 
     let source = project.path().join("assets/editor/palette.html");
-    std::fs::write(&source, "<html><body><button>Erase</button></body></html>").unwrap();
+    std::fs::write(
+        &source,
+        "<!DOCTYPE html><html><body><button>Erase</button></body></html>",
+    )
+    .unwrap();
     let service = import_service(project.path());
     service.import_file(&source).unwrap();
     service.shutdown().unwrap();
@@ -335,15 +342,15 @@ fn edited_stylesheet_moves_on_linked_documents(ui_package: bool) {
             ("assets/editor/palette.css", "button { color: red; }"),
             (
                 "assets/editor/palette.html",
-                r#"<html><head><link rel="stylesheet" href="palette.css"></head><body><button>Paint</button></body></html>"#,
+                r#"<!DOCTYPE html><html><head><link rel="stylesheet" href="palette.css"></head><body><button>Paint</button></body></html>"#,
             ),
             (
                 "assets/editor/tools/brushes.html",
-                r#"<html><head><link rel="stylesheet" href="../palette.css"></head><body><button>Brush</button></body></html>"#,
+                r#"<!DOCTYPE html><html><head><link rel="stylesheet" href="../palette.css"></head><body><button>Brush</button></body></html>"#,
             ),
             (
                 "assets/editor/layers.html",
-                "<html><body><button>Layer</button></body></html>",
+                "<!DOCTYPE html><html><body><button>Layer</button></body></html>",
             ),
         ],
         ui_package,

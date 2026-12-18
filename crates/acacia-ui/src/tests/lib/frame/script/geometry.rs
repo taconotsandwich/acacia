@@ -4,7 +4,7 @@
 
 /// Two boxes at known places, for the queries that ask where something is.
 const GEOMETRY: &str = concat!(
-    r#"<html><head><style>"#,
+    r#"<!DOCTYPE html><html><head><style>"#,
     r#"html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relative; }"#,
     r#"#near { position: absolute; left: 0; top: 0; width: 16px; height: 16px; }"#,
     r#"#near.wide { width: 48px; }"#,
@@ -14,7 +14,7 @@ const GEOMETRY: &str = concat!(
 
 #[test]
 fn focus_within_queries_and_snapshots_follow_focus_ancestry() {
-    let (mut world, canvas) = world(r#"<html><body>
+    let (mut world, canvas) = world(r#"<!DOCTYPE html><html><body>
         <div id="pane"><button id="inside">Inside</button></div>
         <button id="outside">Outside</button>
         </body></html>"#);

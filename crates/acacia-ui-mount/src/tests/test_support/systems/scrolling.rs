@@ -18,7 +18,7 @@ pub fn scroll_canvas(viewport_css: &str, content: &str) -> (World, acacia_core::
         (viewport_css, "")
     };
     let doc = format!(
-        r#"<html><head><style>
+        r#"<!DOCTYPE html><html><head><style>
 html, body {{ margin: 0; padding: 0; width: 100%; height: 100%; position: relative; }}
 #viewport {{ position: absolute; left: 0; top: 0; width: 100px; height: 50px;
              overflow: auto; {decls} }}

@@ -22,7 +22,7 @@ fn painted_gradients(world: &World) -> Vec<acacia_ui_paint::UIGradientDrawInstan
 /// one paint pass can be asked what two elements did differently.
 fn panels_doc(panels: &str) -> String {
     format!(
-        r#"<html><head><style>
+        r#"<!DOCTYPE html><html><head><style>
 html, body {{ margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }}
 div {{ display: flex; box-sizing: border-box; height: 40px; flex-shrink: 0; }}
 </style></head><body>{panels}</body></html>"#

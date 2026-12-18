@@ -43,8 +43,9 @@ fn viewport_import_catalog_loads_refreshes_and_removes_sprites_and_ui_without_a_
         &acacia_binary::binary_value::encode(&acacia_binary::to_value(atlas).unwrap()).unwrap(),
     );
     publish::<acacia_render2d::Sprite>(project.path(), sprite_id, &sprite_bytes(atlas_id, 1.0));
-    let original =
-        acacia_editor_test_support::ui_documents::compiled_bytes("<html><body><div>first</div></body></html>");
+    let original = acacia_editor_test_support::ui_documents::compiled_bytes(
+        "<!DOCTYPE html><html><body><div>first</div></body></html>",
+    );
     publish::<acacia_ui_core::CompiledUIDocument>(project.path(), document_id, &original);
 
     let mut sprite = node_2d(Uuid::new_v4(), [0.0; 2]);
@@ -119,8 +120,9 @@ FaceCamera = false
             .is_none()
     );
 
-    let revised =
-        acacia_editor_test_support::ui_documents::compiled_bytes("<html><body><div>second</div></body></html>");
+    let revised = acacia_editor_test_support::ui_documents::compiled_bytes(
+        "<!DOCTYPE html><html><body><div>second</div></body></html>",
+    );
     publish::<acacia_ui_core::CompiledUIDocument>(project.path(), document_id, &revised);
     publish::<acacia_render2d::Sprite>(project.path(), sprite_id, &sprite_bytes(atlas_id, 2.0));
     renderer

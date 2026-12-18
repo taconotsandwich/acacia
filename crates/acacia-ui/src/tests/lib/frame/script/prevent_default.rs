@@ -2,7 +2,7 @@ use acacia_ui_api::{
     UIDispatchOutcome, UIListenerCall, UIListenerCallback, UIListenerHostKind, UIListenerOptions,
 };
 
-const CHECKBOX: &str = r#"<html><head><style>
+const CHECKBOX: &str = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; }
 #box { display: block; width: 40px; height: 20px; }
 </style></head><body><input id="box" type="checkbox" acacia-on="click"></body></html>"#;

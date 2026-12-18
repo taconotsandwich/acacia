@@ -14,7 +14,7 @@ fn frame_events(world: &World) -> Vec<(u32, (UIEventId, UIEventPhase), Option<UI
 
 #[test]
 fn text_input_emits_input_while_typing_and_change_on_enter_or_blur_before_blur() {
-    let doc = r#"<html><head><style>
+    let doc = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 200px; height: 200px; display: flex; flex-direction: column; }
 #a, #b { width: 160px; height: 28px; }
 </style></head><body><input id="a" type="text" value="seed"><input id="b" type="text"></body></html>"#;
@@ -101,7 +101,7 @@ html, body { margin: 0; padding: 0; width: 200px; height: 200px; display: flex; 
 /// it in `change` (HTML §4.10.5.5: the value is committed, never reverted).
 #[test]
 fn blurring_a_typed_field_keeps_its_value() {
-    let doc = r#"<html><head><style>
+    let doc = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 200px; height: 200px; display: flex; flex-direction: column; }
 #a, #b { width: 160px; height: 28px; }
 </style></head><body><input id="a" type="text" value="seed"><input id="b" type="text"></body></html>"#;
@@ -125,7 +125,7 @@ html, body { margin: 0; padding: 0; width: 200px; height: 200px; display: flex; 
 
 #[test]
 fn range_slider_emits_input_during_drag_and_change_on_release() {
-    let doc = r#"<html><head><style>
+    let doc = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 200px; height: 100px; }
 #s { width: 160px; height: 24px; }
 </style></head><body><input id="s" type="range" min="0" max="100" value="0"></body></html>"#;
@@ -173,7 +173,7 @@ html, body { margin: 0; padding: 0; width: 200px; height: 100px; }
 
 #[test]
 fn a_slider_disabled_mid_drag_commits_on_no_release() {
-    let doc = r#"<html><head><style>
+    let doc = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 200px; height: 100px; display: flex; flex-direction: column; }
 #s, #b { width: 160px; height: 24px; }
 </style></head><body><input id="s" type="range" min="0" max="100" value="0"><button id="b">Go</button></body></html>"#;
@@ -211,7 +211,7 @@ html, body { margin: 0; padding: 0; width: 200px; height: 100px; display: flex; 
 
 #[test]
 fn a_checkbox_emits_input_then_change() {
-    let doc = r#"<html><head><style>
+    let doc = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 200px; height: 100px; }
 #chk { width: 24px; height: 24px; }
 </style></head><body><input id="chk" type="checkbox"></body></html>"#;
@@ -238,7 +238,7 @@ html, body { margin: 0; padding: 0; width: 200px; height: 100px; }
 #[test]
 fn a_select_emits_input_then_change_for_each_property_it_changed() {
     let (mut world, canvas) = navigation_world(concat!(
-        r#"<html><head><style>
+        r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 select { width: 100px; height: 20px; }
 </style></head><body><select id="pick">"#,
@@ -279,7 +279,7 @@ select { width: 100px; height: 20px; }
 
 #[test]
 fn a_number_spin_step_emits_input_then_change() {
-    let doc = r#"<html><head><style>
+    let doc = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 200px; height: 100px; }
 #n { width: 160px; height: 28px; }
 </style></head><body><input id="n" type="number" value="2"></body></html>"#;
@@ -308,7 +308,7 @@ html, body { margin: 0; padding: 0; width: 200px; height: 100px; }
 
 #[test]
 fn escape_clearing_a_search_field_emits_input_then_change() {
-    let doc = r#"<html><head><style>
+    let doc = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 200px; height: 100px; }
 #s { width: 160px; height: 28px; }
 </style></head><body><input id="s" type="search" value="needle"></body></html>"#;
@@ -335,7 +335,7 @@ html, body { margin: 0; padding: 0; width: 200px; height: 100px; }
 
 #[test]
 fn a_programmatic_write_to_the_focused_field_is_no_change_on_blur() {
-    let doc = r#"<html><head><style>
+    let doc = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 200px; height: 200px; display: flex; flex-direction: column; }
 #a, #b { width: 160px; height: 28px; }
 </style></head><body><input id="a" type="text" value="seed"><input id="b" type="text"></body></html>"#;
@@ -362,7 +362,7 @@ html, body { margin: 0; padding: 0; width: 200px; height: 200px; display: flex; 
 #[test]
 fn a_split_view_drag_emits_input_and_its_release_emits_change() {
     let (mut world, entity) = navigation_world(concat!(
-        r#"<html><head><style>
+        r#"<!DOCTYPE html><html><head><style>
 html, body { width: 100%; height: 100%; margin: 0; padding: 0; }
 acacia-split-view { width: 200px; height: 80px; }
 #first { min-width: 60px; max-width: 120px; }

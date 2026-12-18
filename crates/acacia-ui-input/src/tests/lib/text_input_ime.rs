@@ -104,7 +104,7 @@ fn told_candidate_area(world: &World) -> Option<Rect> {
 /// field shows, measured in the window's physical pixels.
 #[test]
 fn the_candidate_area_is_the_fields_caret_in_physical_pixels() {
-    let doc = r#"<html><head><style>
+    let doc = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 #f { position: absolute; left: 40px; top: 30px; width: 200px; height: 28px; }
 </style></head><body><input id="f" type="text"></input></body></html>"#;

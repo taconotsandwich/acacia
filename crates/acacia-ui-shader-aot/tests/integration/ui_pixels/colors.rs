@@ -63,7 +63,7 @@ fn authored(color: usize, effect: &str) -> World {
     let [r, g, b, _] = COLORS[color];
     let image = ["dark.png", "gray.png", "gold.png"][color];
     let markup = format!(
-        r#"<html><head><style>
+        r#"<!DOCTYPE html><html><head><style>
 html, body {{ margin: 0; padding: 0; width: 100%; height: 100%; }}
 .swatch {{ position: absolute; top: 8px; width: 12px; height: 16px; {effect} }}
 #solid {{ left: 4px; background-color: rgb({r}, {g}, {b}); }}

@@ -1,7 +1,7 @@
 #[test]
 fn script_scroll_offset_clamps_and_keeps_keyboard_focus() {
     let (mut world, canvas) = world(
-        r#"<html><head><style>
+        r#"<!DOCTYPE html><html><head><style>
         #viewport { position:relative; width:100px; height:50px; overflow:scroll; }
         #content { position:absolute; width:100px; height:250px; }
         </style></head><body><input id="command"><div id="viewport"><div id="content"></div></div></body></html>"#,
@@ -43,7 +43,7 @@ fn script_scroll_offset_clamps_and_keeps_keyboard_focus() {
 fn script_scroll_into_view_uses_canonical_scroll_offsets_and_events() {
     use acacia_ui_api::UIScrollAlignment::{Nearest, Start};
     let (mut world, canvas) = world(
-        r#"<html><head><style>
+        r#"<!DOCTYPE html><html><head><style>
         html, body { margin:0; padding:0; width:100%; height:100%; }
         #viewport { position:relative; width:100px; height:50px; overflow:scroll; }
         #content { position:absolute; top:0; width:100px; height:250px; }

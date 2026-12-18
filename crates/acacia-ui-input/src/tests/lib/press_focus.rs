@@ -12,7 +12,7 @@ use acacia_ui_style::PseudoState;
 /// a plain box at the top right and bare body under it. `#menu` is written
 /// inside `#holder`, parked where no test presses until it opens as a popup,
 /// and `#quiet` beside `#part` is written to take no focus.
-const PRESS_DOC: &str = r#"<html><head><style>
+const PRESS_DOC: &str = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 #field { position: absolute; left: 0; top: 0; width: 90px; height: 15px; }
 #button { position: absolute; left: 0; top: 20px; width: 90px; height: 15px; }
@@ -244,12 +244,12 @@ fn canvas_text(world: &World, canvas: acacia_core::Entity, node: u32) -> Option<
 
 #[test]
 fn a_primary_press_on_empty_space_blurs_another_canvas_while_focusable_false_preserves_it() {
-    let front_doc = r#"<html><head><style>
+    let front_doc = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; visibility: hidden; }
 #empty { position: absolute; left: 0; top: 0; width: 100px; height: 40px; visibility: visible; }
 #quiet { position: absolute; left: 100px; top: 0; width: 100px; height: 40px; visibility: visible; }
 </style></head><body><div id="empty"></div><button id="quiet" acacia-focusable="false"></button></body></html>"#;
-    let back_doc = r#"<html><head><style>
+    let back_doc = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 #field { position: absolute; left: 0; top: 60px; width: 120px; height: 20px; }
 </style></head><body><input id="field" value="abc"></input></body></html>"#;
@@ -284,7 +284,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 
 #[test]
 fn clicking_label_focuses_and_activates_associated_control_without_double_toggling() {
-    let doc = r#"<html><head><style>
+    let doc = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 #for-lbl { position: absolute; left: 0; top: 0; width: 100px; height: 20px; }
 #chk { position: absolute; left: 120px; top: 0; width: 20px; height: 20px; }
@@ -336,7 +336,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 #[test]
 fn clicking_a_label_clicks_its_control_before_the_control_changes() {
     const CLICK: (UIEventId, UIEventPhase) = (UIEventId::Click, UIEventPhase::End);
-    let doc = r#"<html><head><style>
+    let doc = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 #for-lbl { position: absolute; left: 0; top: 0; width: 100px; height: 20px; }
 #chk { position: absolute; left: 120px; top: 0; width: 20px; height: 20px; }
@@ -374,7 +374,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 
 #[test]
 fn label_propagates_hover_active_and_checks_radios_and_indeterminate_checkboxes() {
-    let doc = r#"<html><head><style>
+    let doc = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 300px; height: 200px; }
 #r1-lbl { position: absolute; left: 0; top: 0; width: 100px; height: 20px; display: flex; }
 #r2-lbl { position: absolute; left: 0; top: 30px; width: 100px; height: 20px; display: flex; }
@@ -426,7 +426,7 @@ input { width: 16px; height: 16px; }
 
 #[test]
 fn clicking_children_of_buttons_and_command_invokers_activates_nearest_ancestor() {
-    let doc = r#"<html><head><style>
+    let doc = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 400px; height: 300px; }
 #outer { position: absolute; left: 0; top: 0; width: 400px; height: 200px; }
 #go { position: absolute; left: 0; top: 0; width: 100px; height: 30px; display: flex; }

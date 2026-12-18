@@ -4,13 +4,13 @@
 // the colour of the glyphs inside it, both taken from the rule when an author
 // wrote one and from the runtime's own when nobody did.
 
-const FRAGMENT_DOC: &str = r#"<html><head><style>
+const FRAGMENT_DOC: &str = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 #f { width: 240px; height: 28px; color: #ff0000; }
 #f::selection { background-color: #00ff00; color: #0000ff; }
 </style></head><body><input id="f" type="text"></input></body></html>"#;
 
-const UNSTYLED_DOC: &str = r#"<html><head><style>
+const UNSTYLED_DOC: &str = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 #f { width: 240px; height: 28px; color: #ff0000; }
 </style></head><body><input id="f" type="text"></input></body></html>"#;

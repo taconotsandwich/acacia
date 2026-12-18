@@ -1,4 +1,4 @@
-pub const MARKUP: &str = r#"<html><head><style>
+pub const MARKUP: &str = r#"<!DOCTYPE html><html><head><style>
     html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
     acacia-list-view { width: 200px; height: 100px; }
     .row { min-height: 40px; contain-intrinsic-block-size: auto 20px; }

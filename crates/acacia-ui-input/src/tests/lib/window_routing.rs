@@ -8,7 +8,7 @@
 /// over it, with the rest of the canvas left empty.
 fn routing_doc(shape: &str) -> String {
     format!(
-        r#"<html><head><style>
+        r#"<!DOCTYPE html><html><head><style>
 html, body {{ margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }}
 #f {{ width: 200px; height: 40px; cursor: {shape}; }}
 </style></head><body><input id="f" type="text"></input></body></html>"#
@@ -320,7 +320,7 @@ fn modal_and_menu_popups_stay_isolated_to_their_own_window() {
 
 #[test]
 fn wheel_scroll_remains_isolated_per_window() {
-    let scroll_doc = r#"<html><head><style>
+    let scroll_doc = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 #v { width: 100px; height: 50px; overflow-y: scroll; }
 #c { width: 100px; height: 400px; }

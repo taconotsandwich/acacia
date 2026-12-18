@@ -69,7 +69,7 @@ fn a_turned_box_is_pointed_at_inside_its_turned_edges_and_not_its_bounds() {
 
 #[test]
 fn a_transform_carries_the_whole_subtree_with_it() {
-    let document = r#"<html><head><style>
+    let document = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relative; }
 #outer { position: absolute; left: 0; top: 0; width: 100px; height: 100px;
          transform: translate(50px, 50px); }

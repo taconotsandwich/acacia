@@ -14,7 +14,7 @@ struct PaintedLabel {
 
 /// Paint a frame holding one 24px world label reading `text`.
 fn painted_label(text: &str) -> PaintedLabel {
-    let (mut world, _) = input_canvas("<html><body></body></html>", 200, 100);
+    let (mut world, _) = input_canvas("<!DOCTYPE html><html><body></body></html>", 200, 100);
     world.register_component::<TextRenderer>("TextRenderer");
     let label = world.spawn();
     world.add_component(

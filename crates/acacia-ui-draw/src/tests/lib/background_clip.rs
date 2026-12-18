@@ -57,7 +57,7 @@ fn painted_image_quads(world: &World) -> Vec<([f32; 4], acacia_ui_api::UIImageSa
 /// contour: `[0, 0, 100, 60]`, `[10, 10, 80, 40]` and `[15, 15, 70, 30]`.
 fn clipped_doc(clip: &str, extra: &str) -> String {
     format!(
-        r#"<html><head><style>
+        r#"<!DOCTYPE html><html><head><style>
 html, body {{ margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }}
 #panel {{
   display: flex;
@@ -161,7 +161,7 @@ fn background_origin_positions_independently_of_background_clip() {
 /// neither an empty colour fill nor a zero-sized image quad.
 #[test]
 fn a_background_clipped_away_to_nothing_paints_nothing() {
-    let doc = r#"<html><head><style>
+    let doc = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 #panel {
   display: flex;
@@ -238,7 +238,7 @@ fn an_undeclared_image_rendering_keeps_smooth_filtering() {
 /// change of policy.
 #[test]
 fn one_source_sampled_two_ways_does_not_coalesce() {
-    let doc = r#"<html><head><style>
+    let doc = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 div {
   display: flex;

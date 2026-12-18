@@ -4,7 +4,7 @@
 
 /// A label holding text and a multi-select list holding keyed items.
 const DIRECT_DOC: &str = concat!(
-    r#"<html><head>"#,
+    r#"<!DOCTYPE html><html><head>"#,
     r#"<template name="row"><div id="row" acacia-item-key="$key"></div></template>"#,
     r#"</head><body>"#,
     r#"<label id="note">old</label>"#,
@@ -122,7 +122,8 @@ fn control_property_commands_refuse_css_longhands_and_bind_only_state() {
 
 #[test]
 fn a_color_input_reads_and_takes_its_value_as_a_colour_string() {
-    let (world, canvas) = world(r##"<html><body><input type="color" id="tint" value="#00FF00"></body></html>"##);
+    let (world, canvas) = world(r##"<!DOCTYPE html>
+<html><body><input type="color" id="tint" value="#00FF00"></body></html>"##);
     let tint = element(&world, canvas, "tint");
     let read = |world: &World| {
         let (answer, value) = direct_read(world, tint, UIPropertyId::VALUE);
@@ -163,7 +164,7 @@ fn a_color_input_reads_and_takes_its_value_as_a_colour_string() {
 #[test]
 fn a_file_input_reads_its_files_as_path_keys_and_takes_only_an_empty_value() {
     let (mut world, canvas) = world(concat!(
-        r#"<html><body><input type="file" id="upload" multiple>"#,
+        r#"<!DOCTYPE html><html><body><input type="file" id="upload" multiple>"#,
         r#"<div id="card"></div></body></html>"#,
     ));
     let [upload, card] = ["upload", "card"].map(|id| element(&world, canvas, id));
@@ -238,7 +239,7 @@ fn a_file_input_reads_its_files_as_path_keys_and_takes_only_an_empty_value() {
 #[test]
 fn a_direct_find_all_answer_owns_the_matched_element_list() {
     let (world, canvas) = world(concat!(
-        r#"<html><body>"#,
+        r#"<!DOCTYPE html><html><body>"#,
         r#"<label id="first" class="tag">one</label>"#,
         r#"<label id="second" class="tag">two</label>"#,
         r#"</body></html>"#,
@@ -270,7 +271,7 @@ fn a_direct_find_all_answer_owns_the_matched_element_list() {
 #[test]
 fn a_text_input_writes_its_value_as_a_string_while_a_non_text_control_refuses_it() {
     let (world, canvas) = world(concat!(
-        r#"<html><body><input type="text" id="field" value="old">"#,
+        r#"<!DOCTYPE html><html><body><input type="text" id="field" value="old">"#,
         r#"<div id="card"></div></body></html>"#,
     ));
     let [field, card] = ["field", "card"].map(|id| element(&world, canvas, id));

@@ -22,7 +22,7 @@ const TABLE_GREEN: [f32; 4] = [0.0, 1.0, 0.0, 1.0];
 /// starts below it.
 #[test]
 fn a_table_paints_its_background_on_its_grid_box_not_its_caption() {
-    let markup = r#"<html><head><style>
+    let markup = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; }
 table { border-spacing: 0; background-color: rgba(255, 0, 0, 1); }
 caption { height: 12px; }
@@ -39,7 +39,7 @@ td { width: 40px; height: 20px; padding: 0; }
 /// its grid line, and no cell paints a ring of its own.
 #[test]
 fn collapsed_borders_paint_each_segment_once_in_the_winning_colour() {
-    let markup = r#"<html><head><style>
+    let markup = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; }
 table { border-collapse: collapse; border: 4px solid rgba(0, 0, 255, 1); }
 td { width: 20px; height: 10px; padding: 0; border: 2px solid rgba(0, 255, 0, 1); }
@@ -69,7 +69,7 @@ td { width: 20px; height: 10px; padding: 0; border: 2px solid rgba(0, 255, 0, 1)
 /// §17.6.2.1).
 #[test]
 fn css21_17_6_2_1_a_collapsed_segment_paints_in_its_winning_border_style() {
-    let markup = r#"<html><head><style>
+    let markup = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; }
 table { border-collapse: collapse; }
 td { width: 20px; height: 10px; padding: 0; border: 2px dashed rgba(0, 255, 0, 1); }
@@ -107,7 +107,7 @@ td { width: 20px; height: 10px; padding: 0; border: 2px dashed rgba(0, 255, 0, 1
 /// row repaints the cells under it.
 #[test]
 fn css21_17_6_2_a_collapsed_segment_repaints_when_its_winning_border_changes_colour() {
-    let markup = r#"<html><head><style>
+    let markup = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; }
 table { border-collapse: collapse; }
 td { width: 20px; height: 10px; padding: 0; }
@@ -137,7 +137,7 @@ tr.blue { border-color: rgba(0, 0, 255, 1); }
 /// (CSS 2.1 §17.6.1.1).
 #[test]
 fn css21_17_6_1_1_empty_cells_hide_paints_nothing_around_an_empty_cell() {
-    let markup = r#"<html><head><style>
+    let markup = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; }
 table { border-spacing: 0; empty-cells: hide; }
 td {
@@ -163,7 +163,7 @@ td {
 /// §17.5.1).
 #[test]
 fn css21_17_5_1_a_spanning_cell_paints_over_the_rows_it_spans() {
-    let markup = r#"<html><head><style>
+    let markup = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; }
 table { border-spacing: 0; }
 td { width: 20px; height: 10px; padding: 0; }

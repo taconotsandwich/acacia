@@ -10,7 +10,7 @@
 pub fn focus_from_the_pointer_is_advertised_only_by_a_control_that_takes_typing() {
     // The advertised rule is written after the plain one and weighs the same,
     // so whichever colour shows says which of the two states the control is in.
-    let doc = r#"<html><head><style>
+    let doc = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 #f { width: 80px; height: 24px; color: #ff0000; }
 #s { width: 80px; height: 24px; color: #ff0000; }
@@ -44,7 +44,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 }
 
 pub fn focus_within_is_answered_by_every_element_the_focus_is_inside() {
-    let doc = r#"<html><head><style>
+    let doc = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 #wrap { width: 100px; height: 24px; color: #ff0000; }
 #f { width: 80px; height: 24px; }

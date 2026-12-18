@@ -5,7 +5,7 @@ use acacia_benchmark_support::allocations_during;
 use super::*;
 use crate::mounted::select::SELECTOR_CACHE_CAPACITY;
 
-const LIST: &str = r#"<html><body><div id="list">
+const LIST: &str = r#"<!DOCTYPE html><html><body><div id="list">
     <span id="first" class="row">one</span>
     <label class="row note">two</label>
     <span id="last" class="row">three</span>

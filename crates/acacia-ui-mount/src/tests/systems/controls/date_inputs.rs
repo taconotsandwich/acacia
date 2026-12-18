@@ -14,7 +14,7 @@ use crate::test_support::systems::{input_canvas, node_index, settle_documents};
 
 const DAY: f64 = 86_400_000.0;
 
-const PAGE: &str = r##"<html><head><style>
+const PAGE: &str = r##"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 600px; height: 600px; }
 </style></head><body>
 <input type="date" id="date" value="2024-05-17" min="2024-05-10">
@@ -500,7 +500,7 @@ fn value_as_number_reads_and_writes_the_number_an_input_holds() {
 
 #[test]
 fn a_focused_face_fills_its_focused_segment_and_every_face_draws_its_calendar_icon() {
-    let page = r#"<html><head><style>
+    let page = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 300px; height: 100px; }
 #plain::picker-icon { color: #ff0000; }
 #bare::picker-icon { content: none; }
@@ -563,7 +563,7 @@ html, body { margin: 0; padding: 0; width: 300px; height: 100px; }
 #[test]
 fn clock_picker_enables_hours_inside_min_max_range() {
     let html = concat!(
-        r#"<html><body>"#,
+        r#"<!DOCTYPE html><html><body>"#,
         r#"<input type="time" id="bounded" value="10:00" min="10:00" max="12:00">"#,
         r#"</body></html>"#,
     );
@@ -587,7 +587,7 @@ fn clock_picker_enables_hours_inside_min_max_range() {
 #[test]
 fn clock_picker_enables_minutes_inside_min_max_range_of_the_held_hour() {
     let html = concat!(
-        r#"<html><body>"#,
+        r#"<!DOCTYPE html><html><body>"#,
         r#"<input type="time" id="bounded" value="10:30" min="10:20" max="10:40">"#,
         r#"</body></html>"#,
     );

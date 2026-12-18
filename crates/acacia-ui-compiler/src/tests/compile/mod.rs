@@ -36,7 +36,13 @@ fn manifest_with_package() -> UIAuthoringManifest {
 }
 
 pub(super) fn compile(markup: &str) -> Result<CompiledUIDocument, UICompileErrors> {
-    compile_ui_document("ui/test.html", markup, &manifest())
+    compile_ui_document("ui/test.html", &with_doctype(markup), &manifest())
+}
+
+/// `markup` as a page: the doctype shares the first line, so authored line
+/// numbers stay what a test wrote.
+pub(super) fn with_doctype(markup: &str) -> String {
+    format!("<!DOCTYPE html>{markup}")
 }
 
 pub(super) fn kinds(errors: &UICompileErrors) -> Vec<UICompileErrorKind> {
@@ -152,10 +158,43 @@ fn rejects_removed_panel_and_scroll_view_elements() {
 }
 
 #[test]
+fn a_page_without_a_doctype_is_refused() {
+    let errors = compile_ui_document("ui/test.html", "<html><body><div></div></body></html>", &manifest())
+        .expect_err("a page without a doctype lays out in quirks mode");
+
+    assert_eq!(kinds(&errors), [UICompileErrorKind::MissingDoctype]);
+    assert!(errors.errors()[0].range.is_document());
+}
+
+#[test]
+fn a_page_whose_doctype_asks_for_quirks_is_refused() {
+    let errors = compile_ui_document(
+        "ui/test.html",
+        "<!DOCTYPE HTML PUBLIC \"-//W3C//DTD HTML 4.01 Transitional//EN\"><html><body></body></html>",
+        &manifest(),
+    )
+    .expect_err("a transitional doctype without a system identifier asks for quirks");
+
+    assert_eq!(kinds(&errors), [UICompileErrorKind::MissingDoctype]);
+}
+
+#[test]
+fn a_page_with_a_doctype_compiles() {
+    compile_ui_document(
+        "ui/test.html",
+        "<!DOCTYPE html><html><body><div></div></body></html>",
+        &manifest(),
+    )
+    .expect("a page with a doctype compiles");
+    compile_ui_document("ui/test.html", "<!doctype html><div></div>", &manifest())
+        .expect("the doctype is read in any case, and the page needs no html element");
+}
+
+#[test]
 fn a_selected_package_declares_its_element_and_its_runtime_extension() {
     let document = compile_ui_document(
         "ui/test.html",
-        "<html><body><gizmo></gizmo></body></html>",
+        "<!DOCTYPE html><html><body><gizmo></gizmo></body></html>",
         &manifest_with_package(),
     )
     .expect("the package's element compiles");
@@ -413,7 +452,7 @@ fn the_document_digest_follows_the_selected_packages() {
     let core = compile("<html><body><div></div></body></html>").expect("the document compiles");
     let with_package = compile_ui_document(
         "ui/test.html",
-        "<html><body><div></div></body></html>",
+        "<!DOCTYPE html><html><body><div></div></body></html>",
         &manifest_with_package(),
     )
     .expect("the same markup compiles against a larger manifest");

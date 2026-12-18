@@ -72,7 +72,7 @@ fn semantic_locator_checks_real_state_and_click_uses_production_pointer_routing(
     let manifest = acacia_ui_compiler::assemble_authoring_manifest(&[]).unwrap();
     let document = acacia_ui_compiler::compile_ui_document(
         "test.html",
-        r#"<html><head><style>
+        r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 input { position: absolute; left: 8px; top: 8px; width: 32px; height: 32px; }
 </style></head><body><input id="choice" type="checkbox"></body></html>"#,

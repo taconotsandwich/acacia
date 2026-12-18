@@ -114,7 +114,7 @@ fn parked_work(work: &[Work], parked: &[u32]) -> Vec<Work> {
 #[test]
 fn themed_collection_shrink_stay_grow_isolates_parked_slots_and_applies_new_theme() {
     let markup = concat!(
-        "<html><head><style>",
+        "<!DOCTYPE html><html><head><style>",
         "html { --row-width: 80px; --row-color: #112233; }",
         "@media (prefers-color-scheme: dark) { html { --row-width: 140px; --row-color: #ddeeff; } }",
         "html, body { margin: 0; width: 400px; height: 300px; }",
@@ -263,7 +263,7 @@ fn themed_collection_shrink_stay_grow_isolates_parked_slots_and_applies_new_them
 #[test]
 fn parked_slots_are_isolated_from_resize_popups_tooltips_fonts_and_stylesheet_reload() {
     let markup = concat!(
-        "<html><head><style>",
+        "<!DOCTYPE html><html><head><style>",
         "html, body { margin: 0; width: 100%; height: 100%; }",
         "#list { container-type: inline-size; width: 100%; height: 100%; }",
         ".row { display: flex; width: 10vw; height: 24px; }",
@@ -387,7 +387,7 @@ fn parked_slots_are_isolated_from_resize_popups_tooltips_fonts_and_stylesheet_re
 #[test]
 fn direct_rebind_within_reconcile_advances_identity_and_keeps_matching_shapes() {
     let markup = concat!(
-        "<html><head><style>",
+        "<!DOCTYPE html><html><head><style>",
         "html, body { margin: 0; width: 400px; height: 200px; }",
         ".row { width: 180px; height: 24px; }",
         "</style><template name=\"row\">",
@@ -459,7 +459,7 @@ fn direct_rebind_within_reconcile_advances_identity_and_keeps_matching_shapes() 
 #[test]
 fn generation_high_water_mark_survives_pool_drop_on_document_reload() {
     let markup = concat!(
-        "<html><head><style>.row { width: 40px; height: 20px; }</style>",
+        "<!DOCTYPE html><html><head><style>.row { width: 40px; height: 20px; }</style>",
         "<template name=\"row\"><div id=\"row\" class=\"row\" acacia-item-key=\"$key\"></div></template>",
         "</head><body><div id=\"list\" acacia-items=\"items\" acacia-item-template=\"row\"></div></body></html>",
     );
@@ -500,7 +500,7 @@ fn generation_high_water_mark_survives_pool_drop_on_document_reload() {
 #[test]
 fn scaffold_rebuild_skips_parked_slots_and_reuse_rebuilds_cleanly() {
     let markup = concat!(
-        "<html><head><style>",
+        "<!DOCTYPE html><html><head><style>",
         "html, body { margin: 0; width: 300px; height: 200px; }",
         ".row { width: 100px; height: 25px; }",
         "</style><template name=\"row\"><div id=\"row\" class=\"row\" acacia-item-key=\"$key\"></div></template>",
@@ -606,7 +606,7 @@ fn reused_and_rebound_rows_suppress_transitions_and_start_keyframes_fresh() {
     }
 
     let markup = concat!(
-        "<html><head><style>",
+        "<!DOCTYPE html><html><head><style>",
         "@keyframes pulse { from { opacity: 0.2; } to { opacity: 1; } }",
         ".row { width: 40px; height: 20px; opacity: 1; transition: opacity 1s linear; }",
         ".row.dim { opacity: 0.25; }",
@@ -698,7 +698,7 @@ fn reused_and_rebound_rows_suppress_transitions_and_start_keyframes_fresh() {
 #[test]
 fn slot_order_child_order_and_css_order_stay_independent() {
     let markup = concat!(
-        "<html><head><style>",
+        "<!DOCTYPE html><html><head><style>",
         "html, body { margin: 0; width: 400px; height: 100px; }",
         "#list { display: flex; flex-direction: row; width: 300px; height: 40px; }",
         ".row { width: 100px; height: 40px; flex-shrink: 0; }",

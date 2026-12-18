@@ -18,7 +18,8 @@ Package: `acacia-ui`. Zone: runtime.
 - Provides the `"acacia.ui"` inspection provider for live Play
   inspection.
 - Lists the stylesheets, images, fonts and audio cues a scene's UI
-  documents refer to, for the node asset barrier.
+  documents refer to, for the node asset barrier, resolving relative URLs
+  as the mount does.
 
 ## Layout
 

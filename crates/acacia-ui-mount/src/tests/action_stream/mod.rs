@@ -405,7 +405,9 @@ fn canvas_mount_and_unmount_target_body_authored_id_for_html_documents() {
     crate::canvas::register_canvas_components(&mut world);
     world.insert_resource(acacia_events::EngineEventQueue::new());
     world.insert_resource(crate::UIDocumentStore::new());
-    let doc = crate::test_support::document(r#"<html><body acacia-id="point-overlay"><div>hello</div></body></html>"#);
+    let doc = crate::test_support::document(
+        r#"<!DOCTYPE html><html><body acacia-id="point-overlay"><div>hello</div></body></html>"#,
+    );
     let doc_id = acacia_core::AssetId::new();
     let mut assets = crate::UIDocumentAssets::new();
     assets.insert(doc_id, doc);
@@ -494,7 +496,7 @@ fn mounted(html: &str) -> crate::MountedUIInstance {
 #[test]
 fn push_node_enforces_capture_target_bubble_and_non_bubbling_rules() {
     let html = concat!(
-        r#"<html><body>"#,
+        r#"<!DOCTYPE html><html><body>"#,
         r#"<div id="outer" acacia-on-capture="click scroll" acacia-on="click scroll">"#,
         r#"<div id="middle" acacia-on-capture="click scroll" acacia-on="click scroll">"#,
         r#"<div id="inner"></div></div></div></body></html>"#,
@@ -569,7 +571,7 @@ fn push_node_enforces_capture_target_bubble_and_non_bubbling_rules() {
 
     // Capture stop at outer halts before middle, target, and bubble.
     let stopped_html = concat!(
-        r#"<html><body>"#,
+        r#"<!DOCTYPE html><html><body>"#,
         r#"<div id="outer" acacia-on-capture="click" acacia-on-stop-capture="click">"#,
         r#"<div id="middle" acacia-on-capture="click" acacia-on="click">"#,
         r#"<div id="inner"></div></div></div></body></html>"#,
@@ -605,7 +607,7 @@ fn push_node_enforces_capture_target_bubble_and_non_bubbling_rules() {
 #[test]
 fn focus_change_emits_blur_focusout_focus_focusin_in_web_order_and_bubbles_only_in_out() {
     let html = concat!(
-        r#"<html><body>"#,
+        r#"<!DOCTYPE html><html><body>"#,
         r#"<div id="form" acacia-on="focus blur focusin focusout">"#,
         r#"<input id="a"><input id="b">"#,
         r#"</div></body></html>"#,
@@ -663,7 +665,7 @@ fn focus_change_emits_blur_focusout_focus_focusin_in_web_order_and_bubbles_only_
 #[test]
 fn a_listener_on_the_path_is_what_hears_an_event() {
     let html = concat!(
-        r#"<html><body><div id="outer" acacia-on="click focus" acacia-on-capture="keydown">"#,
+        r#"<!DOCTYPE html><html><body><div id="outer" acacia-on="click focus" acacia-on-capture="keydown">"#,
         r#"<div id="middle"><button id="inner"><span id="child" acacia-on="submit"></span></button></div></div>"#,
         r#"<div id="aside" acacia-on="reset"><p id="note"></p></div><p id="loose"></p>"#,
         r#"<div id="walled" acacia-on="click" acacia-on-capture="keyup">"#,

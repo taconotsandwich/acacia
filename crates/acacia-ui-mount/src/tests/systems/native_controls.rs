@@ -2,7 +2,7 @@
 
 #[test]
 fn visibility_hidden_element_is_not_hit_testable() {
-    let base = r#"<html><head><style>
+    let base = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 #a { width: 100px; height: 100px; __VIS__ }
 </style></head><body><div id="a"></div></body></html>"#;
@@ -38,7 +38,7 @@ fn a_disclosure_marker_and_body_paint_from_their_parts() {
     use crate::geometry_cache::NodeGeometry;
     use crate::systems::controls::panels;
 
-    let html = r#"<html><head><style>
+    let html = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; }
 #d { width: 120px; }
 #d::details-content { background-color: #00ff00; }
@@ -132,7 +132,7 @@ fn select_parts_style_the_picker_icon_checkmark_and_selected_content() {
     use crate::systems::controls::{self, select};
 
     let html = concat!(
-        r#"<html><head><style>
+        r#"<!DOCTYPE html><html><head><style>
 #fancy { appearance: base-select; }
 #fancy::picker(select) { z-index: 7; }
 #fancy::picker-icon { color: #ff0000; }
@@ -233,7 +233,7 @@ fn details_default_summary_ordering_extra_summary_parts_and_accordion_name() {
     use crate::systems::controls::{self, ControlKind, panels};
 
     let html = concat!(
-        r#"<html><head><style>
+        r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; }
 #no-sum > p:first-child { color: #00ff00; }
 #flex-sum { display: flex; }
@@ -325,7 +325,7 @@ html, body { margin: 0; }
 #[test]
 fn an_input_button_is_as_wide_as_its_label() {
     let html = concat!(
-        r#"<html><head><style>body { margin: 0; }</style></head><body>"#,
+        r#"<!DOCTYPE html><html><head><style>body { margin: 0; }</style></head><body>"#,
         r#"<div><input id="i" type="submit" value="Send it"></div><div><button id="b">Send it</button></div>"#,
         r#"<input id="h" type="hidden" value="secret"></body></html>"#,
     );
@@ -378,7 +378,7 @@ fn absolute_rect_of(world: &World, entity: acacia_core::Entity, selector: &str) 
 #[test]
 fn a_tall_button_centres_its_content_vertically() {
     let (world, entity) = input_canvas(
-        r#"<html><head><style>
+        r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; }
 button { display: block; width: 100px; height: 40px; margin: 0; padding: 0; border: 0; }
 #l { display: inline-block; width: 20px; height: 10px; }
@@ -399,7 +399,7 @@ button { display: block; width: 100px; height: 40px; margin: 0; padding: 0; bord
 #[test]
 fn an_unsized_text_input_is_twenty_characters_wide() {
     let (world, entity) = input_canvas(
-        r#"<html><head><style>
+        r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; }
 input { font: 16px monospace; line-height: 20px; }
 #ruler { width: 20ch; height: 1px; font: 16px monospace; }

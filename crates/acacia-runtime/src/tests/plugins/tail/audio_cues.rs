@@ -113,7 +113,7 @@ fn ui_hover_and_click_cues_play_through_acacia_audio_and_render_pcm_samples() {
     };
 
     let markup = format!(
-        r#"<html><head><style>
+        r#"<!DOCTYPE html><html><head><style>
             html, body {{ margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }}
             #btn {{
                 width: 80px;

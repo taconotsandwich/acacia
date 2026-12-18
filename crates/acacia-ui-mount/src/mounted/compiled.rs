@@ -71,8 +71,9 @@ pub struct UIBinding {
 
 impl MountSeed {
     /// Derive the initial mounted fields from validated compiled tables.
-    pub(crate) fn from_compiled(compiled: &CompiledUIDocument) -> Self {
-        let (dom, mounted) = compiled_dom(compiled);
+    pub(crate) fn from_compiled(compiled: &CompiledUIDocument, document_key: Option<&str>) -> Self {
+        let base = super::resolve_urls::base_of(document_key);
+        let (dom, mounted) = compiled_dom(compiled, base);
         let mounted_index = |id: CompiledNodeId| mounted.get(id.value() as usize).copied();
         Self {
             compiled_nodes: compiled_identities(&mounted, dom.nodes.len()),
@@ -110,7 +111,7 @@ impl MountSeed {
                     })
                 })
                 .collect(),
-            item_templates: collection::item_templates(compiled),
+            item_templates: collection::item_templates(compiled, base),
             tables: table::tables(compiled, &mounted),
             collection_views: compiled
                 .collection_views()
@@ -135,7 +136,7 @@ impl MountSeed {
                 })
                 .collect(),
             dom,
-            stylesheets: compiled_stylesheets(compiled),
+            stylesheets: compiled_stylesheets(compiled, base),
         }
     }
 }
@@ -210,10 +211,10 @@ pub(crate) fn derived_text_slots(dom: &DomTree) -> Vec<UITextSlot> {
 
 /// The compiled node table as runtime DOM nodes, in document order from the
 /// compiled root, and where each compiled node landed.
-fn compiled_dom(compiled: &CompiledUIDocument) -> (DomTree, Vec<Option<u32>>) {
+fn compiled_dom(compiled: &CompiledUIDocument, base: Option<&str>) -> (DomTree, Vec<Option<u32>>) {
     let mut nodes = Vec::with_capacity(compiled.nodes().len());
     let mut mounted = vec![None; compiled.nodes().len()];
-    push_compiled_node(compiled, compiled.root(), None, &mut nodes, &mut mounted);
+    push_compiled_node(compiled, compiled.root(), None, &mut nodes, &mut mounted, base);
     (DomTree::from_nodes(nodes, 0), mounted)
 }
 
@@ -223,6 +224,7 @@ pub(crate) fn push_compiled_node(
     parent: Option<u32>,
     nodes: &mut Vec<DomNode>,
     mounted: &mut [Option<u32>],
+    base: Option<&str>,
 ) -> u32 {
     let root = nodes.len() as u32;
     let mut pending = vec![(id, parent)];
@@ -252,8 +254,17 @@ pub(crate) fn push_compiled_node(
                     })
                     .collect();
                 // A compiled declaration is the specified declaration the style
-                // parser produced, so the runtime takes it as it is.
+                // parser produced, so the runtime takes it as it is, with its
+                // relative URLs resolved against the page.
                 dom.inline_style = element.inline_style.clone();
+                if let Some(base) = base {
+                    super::resolve_urls::resolve_declarations(&mut dom.inline_style, base);
+                    for (name, value) in &mut dom.attributes {
+                        if super::resolve_urls::is_resource_attribute(&dom.tag, name) {
+                            *value = super::resolve_urls::resolve(base, value);
+                        }
+                    }
+                }
                 dom.on_events = element.on_events;
                 dom.stop_events = element.stop_events;
                 dom.capture_events = element.capture_events;
@@ -293,7 +304,7 @@ fn empty_stylesheet() -> Stylesheet {
 /// the run before each link, an empty sheet at the link's place, and the run
 /// after the last link. A linked sheet that loads takes its link's place, so
 /// it outranks the styles above its link and not the ones below it.
-fn compiled_stylesheets(compiled: &CompiledUIDocument) -> Vec<Stylesheet> {
+fn compiled_stylesheets(compiled: &CompiledUIDocument, base: Option<&str>) -> Vec<Stylesheet> {
     let links = compiled.stylesheet_links();
     let mut rules = compiled_rules(compiled).into_iter();
     let mut keyframes = compiled_keyframes(compiled).into_iter();
@@ -315,7 +326,13 @@ fn compiled_stylesheets(compiled: &CompiledUIDocument) -> Vec<Stylesheet> {
         keyframes: keyframes.collect(),
         font_faces: font_faces.collect(),
     });
-    sheets
+    match base {
+        Some(base) => sheets
+            .iter()
+            .map(|sheet| super::resolve_urls::resolve_stylesheet(sheet, base))
+            .collect(),
+        None => sheets,
+    }
 }
 
 /// The document's authored rules, in the order they were authored in.

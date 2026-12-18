@@ -18,7 +18,7 @@ fn ctrl_key<'a>(action: &'a str, label: &'a str) -> KeySpec<'a> {
 
 fn render_markup(rows: &[Vec<(String, String)>]) -> String {
     let mut html = String::from(
-        r#"<html><head><style>
+        r#"<!DOCTYPE html><html><head><style>
 #osk-backdrop { width: 100%; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; }
 #osk-panel {
     width: 100%; height: 220px; display: flex; flex-direction: column;

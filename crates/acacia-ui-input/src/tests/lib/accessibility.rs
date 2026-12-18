@@ -22,7 +22,7 @@ fn ask(world: &mut World, target: WindowAccessibilityNodeId, request: WindowAcce
 #[test]
 fn read_only_bindings_update_platform_state_and_refuse_accessibility_edits() {
     let (mut world, entity) = accessible_canvas(
-        "<html><body><input id='field' value='node-id' acacia-bind-readonly='locked'></body></html>",
+        "<!DOCTYPE html><html><body><input id='field' value='node-id' acacia-bind-readonly='locked'></body></html>",
         200,
         100,
         1.0,
@@ -152,7 +152,7 @@ fn what_the_platform_asks_is_what_an_ordinary_interaction_does() {
 #[test]
 fn a_value_the_platform_sets_reaches_a_number_field_and_no_control_without_one() {
     let (mut world, entity) = accessible_canvas(
-        "<html><body><input id='count' type='number' aria-label='count' min='0' max='10' value='4'>\
+        "<!DOCTYPE html><html><body><input id='count' type='number' aria-label='count' min='0' max='10' value='4'>\
          <input id='mute' type='checkbox' aria-label='mute'></body></html>",
         200,
         100,
@@ -224,7 +224,7 @@ fn a_client_may_only_act_on_what_it_was_told() {
 #[test]
 fn invoking_a_text_input_through_accessibility_focuses_and_selects_all() {
     let (mut world, entity) = accessible_canvas(
-        "<html><body><input id='field' value='alpha'></body></html>",
+        "<!DOCTYPE html><html><body><input id='field' value='alpha'></body></html>",
         200,
         100,
         1.0,
@@ -243,7 +243,7 @@ fn invoking_a_text_input_through_accessibility_focuses_and_selects_all() {
 #[test]
 fn action_on_recycled_collection_row_reaches_it_and_stale_id_is_refused() {
     let markup = concat!(
-        "<html><head><style>",
+        "<!DOCTYPE html><html><head><style>",
         "html, body { margin: 0; width: 300px; height: 200px; }",
         ".row { width: 200px; height: 24px; }",
         "</style><template name=\"row\">",
@@ -334,7 +334,7 @@ fn action_on_recycled_collection_row_reaches_it_and_stale_id_is_refused() {
 #[test]
 fn set_text_selection_and_replace_selected_text_use_keyboard_edit_path() {
     let markup = concat!(
-        "<html><body>",
+        "<!DOCTYPE html><html><body>",
         "<input id='field' value='hello world' maxlength='12'>",
         "<input id='locked' value='fixed' readonly='true'>",
         "<input id='num' type='number' min='0' max='100' value='12'>",

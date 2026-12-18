@@ -333,7 +333,7 @@ mod ui_listeners {
         let manifest = acacia_ui_compiler::assemble_authoring_manifest(&[]).unwrap();
         let bytes = acacia_ui_compiler::compile_ui_document(
             "reset.html",
-            r#"<html><body><button id="go">Go</button></body></html>"#,
+            r#"<!DOCTYPE html><html><body><button id="go">Go</button></body></html>"#,
             &manifest,
         )
         .unwrap()
