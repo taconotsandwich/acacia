@@ -459,8 +459,8 @@ impl Gate {
                 hosts_label(&hosts)
             )),
             PackageGate::OutsideProfile(reasons) => Err(format!(
-                "package {name} is left out by engine profile {} ({}); name a profile with its packages in \
-                 --engine-profile",
+                "package {name} is left out by engine profile {} ({}); name the comma list of its packages \
+                 in --engine-profile",
                 self.profile.describe(),
                 reasons.join(", ")
             )),

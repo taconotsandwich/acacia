@@ -72,6 +72,7 @@ pub(super) fn print_build_bundle_help() {
     println!("Usage: just bundle build [profile-or-packages] [options]");
     println!();
     println!("Default: {DEFAULT_ENGINE_PROFILE} profile, development artifacts, detected host platform.");
+    println!("During development name core or the packages a change is in; full is for the release install.");
     println!();
     println!("Accepts a profile name, a profile TOML path, or a comma-separated package list.");
     println!("Package selectors must use their canonical acacia- prefix.");
@@ -82,7 +83,7 @@ pub(super) fn print_build_bundle_help() {
     println!("Other bundles stage target/dev-bundle/acacia-<platform>.");
     println!();
     println!("Profiles:");
-    println!("  full        Full editor plus every optional package (headed bundle).");
+    println!("  full        Full editor plus every optional package (headed bundle); the release install's.");
     println!("  headless    Full engine toolchain without the editor: CLI-only bundle for servers/CI.");
     println!("  core        Minimal engine core (CLI-only).");
     println!("  2d, 3d      Dimension-focused editor bundles.");

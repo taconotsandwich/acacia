@@ -157,7 +157,7 @@ fn a_step_the_engine_profile_leaves_out_is_no_test_of_its_package() {
     assert_eq!(
         error,
         "package wide is left out by engine profile custom (given, 3 packages) (full only, outside profile); \
-         name a profile with its packages in --engine-profile"
+         name the comma list of its packages in --engine-profile"
     );
 }
 

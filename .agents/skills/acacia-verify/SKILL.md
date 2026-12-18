@@ -12,8 +12,8 @@ run each check and how to read the result.
 
 While iterating on one crate, compile and lint just that crate with the
 single-crate clippy. Every build of something a profile scopes goes
-through the narrowest engine profile or package selector that covers the
-change (`.agents/skills/acacia-packages/SKILL.md`): a composition root
+through `core` or the comma list of the engine packages the change is in
+(`.agents/skills/acacia-packages/SKILL.md`): a composition root
 (`acacia-runtime`, `acacia-editor-app`, `acacia-editor-cli`, `acacia-cli`,
 `acacia-import`, `acacia-play-child`), a staged bundle or the managed
 `Acacia.Engine`/`Acacia.Editor` assembly. Their defaults build every

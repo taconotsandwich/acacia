@@ -182,9 +182,9 @@ build video by default then fail with nasm or C header errors. The same
 wrapper applies to any bare cargo test or build outside a recipe.
 
 A composition root whose `default` turns on every engine package is linted
-at the change's engine profile instead, with `--no-default-features` and
-the profile's feature list (`.agents/skills/acacia-packages/SKILL.md`,
-section 2).
+at `core` or the comma list of the engine packages the change is in
+instead, with `--no-default-features` and the profile's feature list
+(`.agents/skills/acacia-packages/SKILL.md`, section 2).
 
 ## Repo checks
 
