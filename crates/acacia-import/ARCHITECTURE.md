@@ -40,9 +40,8 @@ Package: none. Zone: tooling.
 
 - `ProjectImportService`: a cloneable handle and ECS resource holding the
   importer catalog, the pipeline and what it needs to reload importers.
-- `ProjectImportTransaction`: one batch over the pipeline's registry and
-  manifest; `commit` writes one generation, dropping it restores the
-  baseline.
+- `ProjectImportTransaction`: one batch over the registry and manifest;
+  `commit` writes one generation, dropping it restores the baseline.
 
 ## Flow
 
@@ -111,7 +110,8 @@ Commit writes one generation and morph bindings.
   (`hot-reload`), `acacia-ecs`, `acacia-app`, `acacia-node`, `acacia-binary`,
   `acacia-api-desc`, `acacia-zone` (`authoring`), `ureq`.
 - Engine package features add format and domain import crates and the
-  package crates `authoring_registry` registers descriptors from;
+  package crates `authoring_registry` registers descriptors from; 2D and
+  3D packages enable that `acacia-audio` dimension and its descriptors;
   `import-worker` adds `acacia-dylib`, `acacia-engine-packages`,
   `acacia-script-cs`, `acacia-node/node-references`; `shader-compiler` adds
   `acacia-rendering-shader-aot`, `acacia-shader`, `acacia-shader-aot`.
