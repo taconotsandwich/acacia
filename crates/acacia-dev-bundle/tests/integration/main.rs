@@ -1,5 +1,8 @@
 use std::process::Command;
 
+#[cfg(unix)]
+mod installed_engine;
+
 fn bundle(directory: &std::path::Path) -> Command {
     let mut command = Command::new(env!("CARGO_BIN_EXE_acacia-dev-bundle"));
     command.current_dir(directory).env("PATH", directory);

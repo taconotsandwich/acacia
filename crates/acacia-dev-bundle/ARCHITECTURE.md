@@ -151,6 +151,15 @@ Package: none. Zone: dev.
   `release.real-macos-signing-dmg` and `release.real-unix-tarball` run
   `ad_hoc_packaging_deep_signs_real_files_and_builds_a_verifiable_dmg` and
   `tarball_has_versioned_dir_real_exec_files_and_no_symlinks` by exact name.
+- `tests/integration/installed_engine.rs` (Unix, ignored; run by
+  `release.installed-engine-isolation` by exact name): exports the checkout
+  without `.git`, dev-installs a CLI-only bundle of `acacia-script-cs` and
+  `acacia-script-rs` built from the export into a read-only prefix, deletes
+  the export, and has the installed CLI, in a cleared environment, build a
+  C# sample and a native-plugin sample for client and server. The payload's
+  inventory must be unchanged, and nothing may appear outside the user's
+  ACACIA_HOME, CARGO_HOME, rustup home, `~/.nuget`, temporary directory and
+  projects.
 
 ## Entry points
 

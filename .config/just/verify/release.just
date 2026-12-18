@@ -26,6 +26,12 @@ release-real-macos-signing-dmg:
 release-real-unix-tarball:
     cargo test -p acacia-dev-bundle --lib dev_bundle::package::tests::tarball_has_versioned_dir_real_exec_files_and_no_symlinks --locked -- --exact
 
+# installed engine builds C# and native-plugin samples with no checkout and no stray writes
+[private, group("release")]
+[metadata("id=release.installed-engine-isolation", "timeout=3600", "host=dev-only-host", "resource=acacia-import-worker-bin", "kind=libtest", "needs=dotnet", "packages=acacia-script-cs,acacia-script-rs")]
+release-installed-engine-isolation:
+    cargo test -p acacia-dev-bundle --test integration installed_engine::an_installed_engine_builds_samples_without_a_checkout_or_stray_writes --locked -- --exact --ignored
+
 # editor build route streaming tests
 [private, group("release")]
 [metadata("id=release.editor-build-streaming", "timeout=450", "host=dev-only-host", "kind=libtest")]
