@@ -119,6 +119,24 @@ pub(super) fn generate_checked_host(
     plugins: &[EmbeddedNativePlugin],
     node_capabilities: &PackedNodeCapabilities,
 ) -> Result<Vec<String>, BuildError> {
+    let features = write_host_crate(ctx, host_dir, plugins, node_capabilities)?;
+    // The generated host is the one graph that carries this CLI's engine crates
+    // and the plugin's side by side, so a plugin anchored to another acacia
+    // checkout collides here rather than in the plugin's own build.
+    super::cargo_graph::validate_generated_host_graph(ctx, &host_dir.join("Cargo.toml"))
+        .map_err(|error| explain_host_error(&ctx.engine_source_root, plugins, error))?;
+    Ok(features)
+}
+
+/// Write the host crate of `ctx`'s build into `host_dir`, on the
+/// `acacia-runtime` crate and `Cargo.lock` of the build's engine source;
+/// returns the host's runtime features.
+fn write_host_crate(
+    ctx: &BuildContext,
+    host_dir: &Path,
+    plugins: &[EmbeddedNativePlugin],
+    node_capabilities: &PackedNodeCapabilities,
+) -> Result<Vec<String>, BuildError> {
     let mut features = runtime_cargo_features_for_build(&ctx.engine_packages, ctx.role, ctx.target);
     if !plugins.is_empty() {
         features.push("native-plugin-embedded".to_string());
@@ -161,11 +179,6 @@ pub(super) fn generate_checked_host(
         },
         host_dir,
     )?;
-    // The generated host is the one graph that carries this CLI's engine crates
-    // and the plugin's side by side, so a plugin anchored to another acacia
-    // checkout collides here rather than in the plugin's own build.
-    super::cargo_graph::validate_generated_host_graph(ctx, &host_dir.join("Cargo.toml"))
-        .map_err(|error| explain_host_error(&ctx.engine_source_root, plugins, error))?;
     Ok(features)
 }
 
