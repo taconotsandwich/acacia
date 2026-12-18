@@ -196,6 +196,14 @@ pub(in crate::systems) fn measure_text_node(
     }) else {
         ctx.measured_baseline = None;
         if derived.is_none()
+            && let Some(size) = super::replaced::text_field_size(view, idx)
+        {
+            return taffy::Size {
+                width: known.width.unwrap_or(size.width),
+                height: known.height.unwrap_or(size.height),
+            };
+        }
+        if derived.is_none()
             && let Some(intrinsic) = view.live_node(idx).and_then(|live| live.state().last_replaced_size)
         {
             return super::replaced::measure_replaced_size(view.style(idx), intrinsic, known, available);

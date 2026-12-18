@@ -477,7 +477,7 @@ fn resolve_dirty_styles(
                 } else {
                     acacia_ui_style::ListStyleType::DisclosureClosed
                 };
-                s.padding.left = acacia_ui_style::LengthPercentage::Px(s.font_size * 1.25);
+                s.padding.left = acacia_ui_style::LengthPercentage::Px(s.font_size * 0.859375);
                 s
             } else if live.node().is_text() {
                 if let Some(parent) = parent_style {

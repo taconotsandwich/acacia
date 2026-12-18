@@ -47,6 +47,7 @@ pub(crate) fn sync_node_taffy_style(state: &mut MountedUIInstance, idx: u32) {
             .parts
             .get_in_state(idx, PseudoElement::Scrollbar, PseudoState::empty());
         let mut taffy_style = computed_to_taffy_with_scrollbar(style, is_replaced, scrollbar_style);
+        center_button_content(&live.node().tag, &mut taffy_style);
         if live.node().tag == "svg"
             && let Some([iw, ih]) = live.state().last_replaced_size
             && iw > 0.0
@@ -251,6 +252,34 @@ fn element_image_size(
             Some([texture.width as f32, texture.height as f32])
         }
     }
+}
+
+/// A non-flex, non-grid `<button>` centres its content vertically, as the web
+/// does (HTML § 15.5.4): its box lays out as a column whose one item, the
+/// anonymous content box, sits in the middle of whatever height the button has
+/// and never above its top edge.
+pub(crate) fn center_button_content(tag: &str, style: &mut taffy::Style) {
+    if tag == "button" && style.display == taffy::Display::Block {
+        style.display = taffy::Display::Flex;
+        style.flex_direction = taffy::FlexDirection::Column;
+        style.justify_content = taffy::AlignContent::SAFE_CENTER;
+    }
+}
+
+/// The content size of a text `<input>`: 20 characters wide, the HTML default
+/// `size` (§ 4.10.5.1.2), and one line tall. No package declares the `size`
+/// attribute, so the default is the only size an input has.
+pub(crate) fn text_field_size(view: MountedDom<'_>, idx: u32) -> Option<taffy::Size<f32>> {
+    use crate::systems::controls::{ControlKind, control_kind};
+
+    if view.node(idx).tag != "input" || control_kind(view, idx) != Some(ControlKind::TextInput) {
+        return None;
+    }
+    let style = view.style(idx);
+    Some(taffy::Size {
+        width: 20.0 * view.character_width(style, style.font_size),
+        height: view.line_height(style, style.font_size),
+    })
 }
 
 pub(crate) fn measure_replaced_size(

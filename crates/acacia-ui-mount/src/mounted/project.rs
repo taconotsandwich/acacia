@@ -466,7 +466,9 @@ impl MountedUIInstance {
             let is_replaced = crate::systems::layout::replaced::is_replaced_node(self.view(), idx);
             let fixed_cb = acacia_ui_layout::establishes_fixed_containing_block(&self.nodes[index].computed_style);
             let top_layer = self.popups.is_open(idx);
-            let style = acacia_ui_layout::computed_to_taffy_for_element(&self.nodes[index].computed_style, is_replaced);
+            let mut style =
+                acacia_ui_layout::computed_to_taffy_for_element(&self.nodes[index].computed_style, is_replaced);
+            crate::systems::layout::replaced::center_button_content(&self.view().node(idx).tag, &mut style);
             #[cfg(any(test, feature = "test-support"))]
             crate::test_support::record(crate::test_support::Work::LayoutNode(idx));
             let node = self.layout_tree.add_node(style, idx);
