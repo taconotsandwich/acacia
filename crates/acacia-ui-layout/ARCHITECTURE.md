@@ -20,8 +20,8 @@ Package: `acacia-ui`. Zone: runtime.
   and row sizing, the collapsing border model and the placement of
   captions, row groups, rows, columns and cells.
 - Owns where inline formatting contexts (CSS 2.1 §9.4.2) sit in the pass:
-  sized at the width their container offers, their atomic inline boxes
-  shrunk to fit, the floats beside each line.
+  their container's width, or their content width while a shrink-wrapping
+  parent measures them; atomic inlines shrunk to fit, floats beside lines.
 - Holds no document, no ECS, no text shaping and no painting. Leaf sizes
   and line breaking come from the caller (`acacia-ui-mount`).
 

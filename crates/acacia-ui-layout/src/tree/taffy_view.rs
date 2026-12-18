@@ -547,9 +547,14 @@ pub(super) fn compute_node_inner_size(style: &taffy::Style, inputs: LayoutInput)
         .width
         .or(min_max_definite(min_size.width, max_size.width))
         .or(clamped_style.width);
+    // A parent that shrink-wraps its content asks each child for its width
+    // alone; only a layout at a definite stretch width fills the available one.
+    let measures_content_width =
+        inputs.run_mode == taffy::RunMode::ComputeSize && inputs.axis == taffy::RequestedAxis::Horizontal;
     if outer_width.is_none()
         && is_block_kind
         && style.float == taffy::Float::None
+        && !measures_content_width
         && inputs.sizing_mode == taffy::SizingMode::InherentSize
         && let AvailableSpace::Definite(avail_w) = inputs.available_space.width
     {
