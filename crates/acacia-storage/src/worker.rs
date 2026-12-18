@@ -104,8 +104,20 @@ impl Worker {
         operation: Operation,
         work: impl FnOnce() -> Result<T, PersistenceError> + Send + 'static,
     ) -> SaveTask<T> {
-        let outcome = Outcome::default();
-        let job_outcome = outcome.clone();
+        let outcome = Outcome::new();
+        let task = outcome.task();
+        self.queue(operation, work, move |result| outcome.complete(result));
+        task
+    }
+
+    /// Queue `work` behind every operation already started, and hand its
+    /// result, or the panic it ended in, to `deliver`.
+    pub(crate) fn queue<T>(
+        &self,
+        operation: Operation,
+        work: impl FnOnce() -> Result<T, PersistenceError> + Send + 'static,
+        deliver: impl FnOnce(Result<T, PersistenceError>) + Send + 'static,
+    ) {
         let shared = self.shared.clone();
         self.start(Box::new(move || {
             let result = catch_unwind(AssertUnwindSafe(work))
@@ -115,9 +127,8 @@ impl Worker {
             {
                 shared.record_failed_write(error.clone());
             }
-            *lock(&job_outcome) = Some(result);
+            deliver(result);
         }));
-        SaveTask::from_handle(WorkerTask(outcome))
     }
 
     /// The failed writes kept since the last call, oldest first.
@@ -220,24 +231,68 @@ fn panic_message(payload: &(dyn Any + Send)) -> String {
     }
 }
 
-/// Where a job leaves its operation's result for the task to take.
-type Outcome<T> = Arc<Mutex<Option<Result<T, PersistenceError>>>>;
+/// Where a job leaves its operation's result for the tasks that wait on it.
+pub(crate) struct Outcome<T>(Arc<Mutex<Option<Result<T, PersistenceError>>>>);
 
-fn lock<T>(outcome: &Outcome<T>) -> MutexGuard<'_, Option<Result<T, PersistenceError>>> {
-    outcome.lock().unwrap_or_else(PoisonError::into_inner)
+impl<T> Clone for Outcome<T> {
+    fn clone(&self) -> Self {
+        Self(self.0.clone())
+    }
 }
 
-/// The task a job completes. Dropping it detaches the task: the operation
-/// still runs.
-struct WorkerTask<T>(Outcome<T>);
+impl<T> Outcome<T> {
+    pub(crate) fn new() -> Self {
+        Self(Arc::new(Mutex::new(None)))
+    }
 
-impl<T: Send + 'static> SaveTaskHandle<T> for WorkerTask<T> {
+    pub(crate) fn complete(&self, result: Result<T, PersistenceError>) {
+        *self.lock() = Some(result);
+    }
+
+    fn lock(&self) -> MutexGuard<'_, Option<Result<T, PersistenceError>>> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
+impl<T: Send + 'static> Outcome<T> {
+    /// The one task that takes this result.
+    fn task(&self) -> SaveTask<T> {
+        SaveTask::from_handle(TakenOutcome(self.clone()))
+    }
+}
+
+impl<T: Clone + Send + 'static> Outcome<T> {
+    /// One of the tasks that each take a copy of this result, as every save
+    /// one write carries does.
+    pub(crate) fn shared_task(&self) -> SaveTask<T> {
+        SaveTask::from_handle(CopiedOutcome(self.clone()))
+    }
+}
+
+/// A task that takes its job's result. Dropping it detaches the task: the
+/// operation still runs.
+struct TakenOutcome<T>(Outcome<T>);
+
+impl<T: Send + 'static> SaveTaskHandle<T> for TakenOutcome<T> {
     fn is_done(&self) -> bool {
-        lock(&self.0).is_some()
+        self.0.lock().is_some()
     }
 
     fn try_take(&mut self) -> Option<Result<T, PersistenceError>> {
-        lock(&self.0).take()
+        self.0.lock().take()
+    }
+}
+
+/// A task that takes a copy of a result other tasks share.
+struct CopiedOutcome<T>(Outcome<T>);
+
+impl<T: Clone + Send + 'static> SaveTaskHandle<T> for CopiedOutcome<T> {
+    fn is_done(&self) -> bool {
+        self.0.lock().is_some()
+    }
+
+    fn try_take(&mut self) -> Option<Result<T, PersistenceError>> {
+        self.0.lock().clone()
     }
 }
 

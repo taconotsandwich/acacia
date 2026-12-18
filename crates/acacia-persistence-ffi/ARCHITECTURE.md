@@ -46,6 +46,10 @@ Package: `acacia-persistence`. Zone: runtime.
 5. `register` installs `reset_administrative_state`, which drops every
    async operation and the cached `SaveSystem`, as an administrative reset
    hook. An operation already started still runs on its store's worker.
+6. `acacia_options_load` reads the store's options cache and never the
+   backend. `acacia_options_save` updates the cache and returns `Ok` once
+   the write is queued on the store's worker; a write that fails reaches
+   the runtime's log, not the caller.
 
 ## Dependencies
 

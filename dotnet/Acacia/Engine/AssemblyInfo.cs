@@ -40,6 +40,16 @@ using Acacia;
     "The Rust NetMessage derive fills in this method; C# uses INetSerializable."
 )]
 [assembly: NoCSharpTwin(
+    "acacia_script_rs::OptionsType",
+    "C# marks options types with [Options] and checks registration at run time; Rust needs a trait "
+        + "bound for generic code."
+)]
+[assembly: NoCSharpTwin("acacia_core::SaveTask", "C# awaits a persistence operation; Rust polls its task.")]
+[assembly: NoCSharpTwin(
+    "acacia_core::PersistenceError",
+    "C# throws InvalidOperationException with the native message."
+)]
+[assembly: NoCSharpTwin(
     "acacia_script_rs::UIListener::method",
     "Rust registers a closure pointer by method name; C# subscribes with events and delegates."
 )]

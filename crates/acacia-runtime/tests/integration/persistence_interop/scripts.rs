@@ -202,30 +202,30 @@ fn a_slot_outside_the_store_names_the_range() {
 fn script_options_hold_the_tree_the_managed_options_write() {
     let store = Store::new(4);
     in_script(&store.world, script_persistence_seam(), |ctx| {
-        ctx.options().save(&mut golden_options()).expect("saves");
+        let write = ctx.options().save(&mut golden_options()).expect("starts the write");
+        store.finish(write).expect("writes");
     });
-    let stored = store.options().load_raw(GoldenOptions::TYPE_ID).expect("reads");
+    let stored = store.options_on_disk().load_raw(GoldenOptions::TYPE_ID).expect("reads");
     assert_eq!(stored, Some(fixture("persistence/options.aval")));
 }
 
 #[test]
 fn a_script_reads_the_csharp_written_options_file() {
-    let store = Store::new(4);
-    store.place("options.bin", &fixture("storage/options.acop"));
+    let store = Store::holding(4, &[("options.bin", &fixture("storage/options.acop"))]);
     in_script(&store.world, script_persistence_seam(), |ctx| {
         assert_eq!(ctx.options().get::<GoldenOptions>(), Ok(golden_options()));
     });
 }
 
 #[test]
-fn missing_options_are_stored_as_the_defaults_on_first_read() {
+fn reading_options_never_saved_returns_the_defaults_and_stores_nothing() {
     let store = Store::new(4);
     in_script(&store.world, script_persistence_seam(), |ctx| {
         assert_eq!(ctx.options().get::<GoldenOptions>(), Ok(GoldenOptions::default()));
     });
-    let defaults = acacia_tree::write(&mut GoldenOptions::default()).expect("writes");
-    let stored = store.options().load_raw(GoldenOptions::TYPE_ID).expect("reads");
-    assert_eq!(stored, Some(defaults));
+    let stored = store.options_on_disk().load_raw(GoldenOptions::TYPE_ID).expect("reads");
+    assert_eq!(stored, None);
+    assert!(!store.dir.path().join("options.bin").exists());
 }
 
 #[test]
@@ -234,11 +234,12 @@ fn reset_stores_the_defaults() {
     in_script(&store.world, script_persistence_seam(), |ctx| {
         let options = ctx.options();
         options.save(&mut golden_options()).expect("saves");
-        assert_eq!(options.reset::<GoldenOptions>(), Ok(GoldenOptions::default()));
+        let write = options.reset::<GoldenOptions>().expect("resets");
         assert_eq!(options.get::<GoldenOptions>(), Ok(GoldenOptions::default()));
+        store.finish(write).expect("writes");
     });
     let defaults = acacia_tree::write(&mut GoldenOptions::default()).expect("writes");
-    let stored = store.options().load_raw(GoldenOptions::TYPE_ID).expect("reads");
+    let stored = store.options_on_disk().load_raw(GoldenOptions::TYPE_ID).expect("reads");
     assert_eq!(stored, Some(defaults));
 }
 
@@ -247,14 +248,21 @@ fn reset_field_sets_one_stored_field_back_and_saves() {
     let store = Store::new(4);
     in_script(&store.world, script_persistence_seam(), |ctx| {
         ctx.options().save(&mut golden_options()).expect("saves");
-        let updated = ctx.options().reset_field::<GoldenOptions>("quality").expect("resets");
-        let expected = GoldenOptions {
-            master_volume: 0.5,
-            quality: String::from("high"),
-        };
-        assert_eq!(updated, expected);
-        assert_eq!(ctx.options().get::<GoldenOptions>(), Ok(expected));
+        let write = ctx.options().reset_field::<GoldenOptions>("quality").expect("resets");
+        assert_eq!(ctx.options().get::<GoldenOptions>(), Ok(expected_after_field_reset()));
+        store.finish(write).expect("writes");
     });
+    let mut expected = expected_after_field_reset();
+    let stored = store.options_on_disk().load_raw(GoldenOptions::TYPE_ID).expect("reads");
+    assert_eq!(stored, Some(acacia_tree::write(&mut expected).expect("writes")));
+}
+
+/// The golden options with `quality` set back to its default.
+fn expected_after_field_reset() -> GoldenOptions {
+    GoldenOptions {
+        master_volume: 0.5,
+        quality: String::from("high"),
+    }
 }
 
 #[test]
@@ -262,14 +270,14 @@ fn reset_field_takes_the_stored_key_of_a_field_the_type_stores() {
     let store = Store::new(4);
     in_script(&store.world, script_persistence_seam(), |ctx| {
         for field in ["masterVolume", "volume", "  "] {
-            let result = ctx.options().reset_field::<GoldenOptions>(field);
+            let error = ctx.options().reset_field::<GoldenOptions>(field).err();
             assert!(
-                matches!(result, Err(PersistenceError::InvalidArgument(_))),
-                "{field}: {result:?}"
+                matches!(error, Some(PersistenceError::InvalidArgument(_))),
+                "{field}: {error:?}"
             );
         }
     });
-    let stored = store.options().load_raw(GoldenOptions::TYPE_ID).expect("reads");
+    let stored = store.options_on_disk().load_raw(GoldenOptions::TYPE_ID).expect("reads");
     assert_eq!(stored, None);
 }
 

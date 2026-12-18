@@ -53,6 +53,20 @@ fn shutdown_waits_for_the_writes_scripts_started() {
 }
 
 #[test]
+fn shutdown_waits_for_the_options_writes_scripts_started() {
+    let backend = SlowBackend::default();
+    let written = backend.written.clone();
+    let save_system = SaveSystem::new(backend, 2);
+    let mut app = App::new();
+    install_persistence_resources(&mut app, save_system.clone());
+
+    drop(save_system.options().save_raw(7, vec![1]).unwrap());
+    app.shutdown().unwrap();
+
+    assert_eq!(*written.lock().unwrap(), vec!["options.bin".to_owned()]);
+}
+
+#[test]
 fn failed_writes_are_taken_from_the_store_each_frame_and_at_shutdown() {
     let save_system = SaveSystem::new(SlowBackend::default(), 2);
     let mut app = App::new();
