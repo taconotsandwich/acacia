@@ -66,7 +66,8 @@ Package: `acacia-ui`. Zone: runtime.
    `UIElementId` handles issue once per mount, earlier-mount ones refused.
 4. Popups project node indices without copying or reparenting subgraphs.
    Unanchored `<dialog>` keeps CSS top-layer positioning; modal `<dialog>`
-   adds a viewport `::backdrop`.
+   adds a viewport `::backdrop`. A closed authored popup is hidden by the
+   UA sheet's rules; the runtime's own hint and picker boxes by the style pass.
 5. Focus is one element per window; a `modal` scope traps focus inside it,
    and `UIFocusModality` is kept apart from which element holds focus.
 6. `src/systems/scroll.rs` owns all scroll offsets, clamped to content
