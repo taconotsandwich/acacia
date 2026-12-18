@@ -82,3 +82,28 @@ fn player_build_spawns_the_resolved_cli_not_the_running_exe() {
     expected.push("--json".to_string());
     assert_eq!(recorded.lines().collect::<Vec<_>>(), expected);
 }
+
+#[test]
+fn clean_args_name_the_role_profile_and_target_of_the_products() {
+    let options = PlayerBuildOptions {
+        profile: "release".into(),
+        target: Some("web".into()),
+        role: acacia_asset::RuntimeRole::Server,
+        ..PlayerBuildOptions::default()
+    };
+    assert_eq!(
+        player_clean_args("/projects/game", &options),
+        [
+            "clean",
+            "--project",
+            "/projects/game",
+            "--role",
+            "server",
+            "--profile",
+            "release",
+            "--target",
+            "web"
+        ]
+    );
+    assert!(clean_project_player("", &options).is_err());
+}

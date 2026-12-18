@@ -152,6 +152,7 @@ fn dispatch_live(
 ) -> EditorHostResponse {
     match arguments {
         LiveArguments::BuildPipelineBuild(request) => services.build_pipeline_build(request),
+        LiveArguments::BuildPipelineClean(id) => services.build_pipeline_clean(id),
         LiveArguments::ViewportRenderFrame { width, height } => {
             capture(services, metrics, LiveSurface::Viewport, width, height)
         }

@@ -103,6 +103,45 @@ pub fn player_build_args(project_dir: &str, options: &PlayerBuildOptions) -> Vec
     args
 }
 
+/// Build the `acacia clean` argument vector that removes the products
+/// `options` names: its role, target and profile.
+pub fn player_clean_args(project_dir: &str, options: &PlayerBuildOptions) -> Vec<String> {
+    let mut args = vec![
+        "clean".to_string(),
+        "--project".to_string(),
+        project_dir.to_string(),
+        "--role".to_string(),
+        options.role.as_str().to_string(),
+        "--profile".to_string(),
+        options.profile.clone(),
+    ];
+    if let Some(target) = &options.target {
+        args.extend(["--target".to_string(), target.clone()]);
+    }
+    args
+}
+
+/// Remove the products and caches of the player build `options` names for
+/// the project at `project_dir`, through the `acacia clean` command.
+pub fn clean_project_player(project_dir: &str, options: &PlayerBuildOptions) -> Result<(), EditorProjectError> {
+    if project_dir.is_empty() {
+        return Err(EditorProjectError::NoOpenProject);
+    }
+    let cli =
+        platform::resolve_acacia_binary().map_err(|err| EditorProjectError::PlayerBuildUnavailable(err.to_string()))?;
+    let output = Command::new(&cli)
+        .args(player_clean_args(project_dir, options))
+        .output()
+        .map_err(|err| EditorProjectError::PlayerBuildUnavailable(err.to_string()))?;
+    if output.status.success() {
+        Ok(())
+    } else {
+        Err(EditorProjectError::PlayerBuildFailed(
+            String::from_utf8_lossy(&output.stderr).trim().to_string(),
+        ))
+    }
+}
+
 /// Build a runnable player (game) for the open project by invoking the existing
 /// `acacia build` pipeline as a subprocess — the same way [`build_project_scripts`]
 /// shells out to `dotnet`. The host process is not itself the CLI — the shipped

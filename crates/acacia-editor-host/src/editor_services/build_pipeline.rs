@@ -1,10 +1,12 @@
 use super::EditorServices;
 use crate::builds::{PlayerBuild, PlayerBuildReport};
 use acacia_asset::RuntimeRole;
+use acacia_editor::project::PlayerBuildOptions;
 use acacia_editor_protocol::{
     EditorHostErrorKind, EditorHostResponse, EditorHostValue,
     build::{
-        BuildConfiguration, BuildProfile, BuildReport, BuildRequest, BuildResultKind, BuildSelection, BuildTarget,
+        BuildConfiguration, BuildProfile, BuildProfileId, BuildReport, BuildRequest, BuildResultKind, BuildSelection,
+        BuildTarget,
     },
 };
 use std::{cell::Cell, time::Duration};
@@ -40,6 +42,41 @@ impl EditorServices {
         };
         response.refresh_hints = ["Project", "Jobs", "Console"].map(str::to_owned).to_vec();
         response
+    }
+
+    pub(crate) fn build_pipeline_clean(&self, id: BuildProfileId) -> EditorHostResponse {
+        let mut response = match self.clean_build_products(id) {
+            Ok(()) => EditorHostResponse::success(None),
+            Err((kind, message)) => EditorHostResponse::error(kind, message),
+        };
+        response.refresh_hints = ["Project", "Console"].map(str::to_owned).to_vec();
+        response
+    }
+
+    /// Remove the products and caches of the profile `id` names, while no
+    /// build runs.
+    fn clean_build_products(&self, id: BuildProfileId) -> Result<(), (EditorHostErrorKind, String)> {
+        let Some(root) = self.project_root() else {
+            return Err((EditorHostErrorKind::State, "No project is open.".into()));
+        };
+        if self.shut_down.get() {
+            return Err((EditorHostErrorKind::State, "The editor has shut down.".into()));
+        }
+        let (build, _) = resolve_profile(BuildSelection::Id(id)).map_err(invalid)?;
+        let Some(_claim) = self.claim_player_build() else {
+            return Err((
+                EditorHostErrorKind::State,
+                "A build is running; clean after it ends.".into(),
+            ));
+        };
+        let options = PlayerBuildOptions {
+            profile: build.profile.to_owned(),
+            target: Some(build.target.token.to_owned()),
+            role: build.role,
+            ..PlayerBuildOptions::default()
+        };
+        acacia_editor::project::clean_project_player(&root.to_string_lossy(), &options)
+            .map_err(|error| (EditorHostErrorKind::State, error.to_string()))
     }
 
     fn execute_build_request(&self, request: BuildRequest) -> Result<BuildReport, (EditorHostErrorKind, String)> {

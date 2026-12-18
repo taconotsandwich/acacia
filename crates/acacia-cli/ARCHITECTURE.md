@@ -49,6 +49,8 @@ Package: none. Zone: tooling.
    `cmd_build_with_options`, `build_project_report_outcome`, `cmd_run` or
    `cmd_run_server`. `build` and `import` pass `--import-cache-retry` on;
    without it the project's `[assets] import_cache_retry` decides.
+   `clean` parses its role, target and profile the same way and calls
+   `acacia_build::clean_products`.
 3. `pkg install` reads `packages.lock`, or resolves `[packages]` against
    `DEFAULT_REGISTRY_URL` and writes it, then checks out each entry not
    under a local override. `add`, `remove` and `update` edit `acacia.toml`
@@ -145,7 +147,7 @@ Package: none. Zone: tooling.
 
 - The `acacia` binary: `doctor`, `new`, `check`, `pkg` (`add`, `remove`,
   `update`, `install`, `list`, `override-path`, `new`, `publish`),
-  `build` (and `build lighting`), `run`, `test` (`list`, `run`, hidden
+  `build` (and `build lighting`), `clean`, `run`, `test` (`list`, `run`, hidden
   `build`), `import`, `editor`.
 - Hidden `internal` commands: `merge-driver`, `prepare-sdk` (`build`, for
   `Acacia.Sdk`), `editor` and `editor-host` (`acacia-editor-cli`).

@@ -26,6 +26,7 @@ use acacia_project::{
 use std::path::{Path, PathBuf};
 use std::str::FromStr;
 
+mod clean;
 #[cfg(unix)]
 mod command_control;
 mod dotnet_output;

@@ -241,14 +241,24 @@ pub struct BuildRequest {
     pub options: BuildOptions,
 }
 
+impl BuildProfileId {
+    /// The profile id a route names in its `id` argument.
+    pub(crate) fn parse_argument(
+        arguments: &std::collections::BTreeMap<String, crate::EditorHostValue>,
+    ) -> Result<Self, crate::routes::RouteArgumentError> {
+        match arguments.get("id") {
+            Some(crate::EditorHostValue::String(id)) if !id.trim().is_empty() => Ok(Self(id.clone())),
+            _ => Err(crate::routes::RouteArgumentError::InvalidBuildSelection),
+        }
+    }
+}
+
 impl BuildRequest {
     pub(crate) fn parse(
         arguments: &std::collections::BTreeMap<String, crate::EditorHostValue>,
     ) -> Result<Self, crate::routes::RouteArgumentError> {
         let selection = match (arguments.get("id"), arguments.get("profile")) {
-            (Some(crate::EditorHostValue::String(id)), None) if !id.trim().is_empty() => {
-                BuildSelection::Id(BuildProfileId(id.clone()))
-            }
+            (Some(_), None) => BuildSelection::Id(BuildProfileId::parse_argument(arguments)?),
             (None, Some(profile)) => {
                 let value =
                     serde_json::to_value(profile).map_err(crate::routes::RouteArgumentError::InvalidBuildProfile)?;

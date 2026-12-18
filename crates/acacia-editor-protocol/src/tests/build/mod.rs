@@ -199,3 +199,21 @@ fn build_profile_without_a_role_is_a_client_profile() {
     value.as_object_mut().unwrap().remove("role");
     assert_eq!(serde_json::from_value::<BuildProfile>(value).unwrap(), profile);
 }
+
+#[test]
+fn clean_route_is_live_and_takes_exactly_one_profile_id() {
+    crate::initialize_editor_registry();
+    let clean = |arguments: serde_json::Value| EditorHostRequest {
+        target: None,
+        api: crate::routes::api::BUILD_BUILD_PIPELINE_CLEAN.into(),
+        arguments: serde_json::from_value(arguments).unwrap(),
+    };
+    let parsed = resolve_live_arguments(&clean(json!({"id": "linux-release-server"}))).unwrap();
+    assert_eq!(
+        parsed,
+        LiveArguments::BuildPipelineClean(BuildProfileId("linux-release-server".into()))
+    );
+    for value in [json!({}), json!({"id": ""}), json!({"id": 3})] {
+        assert!(resolve_live_arguments(&clean(value)).is_err());
+    }
+}

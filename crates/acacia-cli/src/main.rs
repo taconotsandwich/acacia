@@ -123,6 +123,29 @@ enum Commands {
         json: bool,
     },
 
+    /// Remove the build products of an Acacia project and their caches.
+    ///
+    /// Without a selector every product is removed. Other folders of builds, the
+    /// import and package caches and the caches shared by products stay.
+    #[cfg(feature = "build")]
+    Clean {
+        /// Path to the project directory.
+        #[arg(long, default_value = ".")]
+        project: PathBuf,
+
+        /// Remove only the products of this role: client or server.
+        #[arg(long, value_parser = parse_runtime_role)]
+        role: Option<RuntimeRole>,
+
+        /// Remove only the products of this target platform (e.g. linux, web).
+        #[arg(long)]
+        target: Option<String>,
+
+        /// Remove only the products of this build profile: dev or release.
+        #[arg(long)]
+        profile: Option<String>,
+    },
+
     /// Build and run an Acacia project.
     ///
     /// Desktop launches the packaged application. Android installs an APK
@@ -565,6 +588,24 @@ fn run_cli(command: Commands) -> Result<(), CliError> {
                     .map(|_| ())
                     .map_err(Into::into)
             }
+        }
+
+        #[cfg(feature = "build")]
+        Commands::Clean {
+            project,
+            role,
+            target,
+            profile,
+        } => {
+            let selector = acacia_build::CleanSelector {
+                role,
+                target: target.map(|target| target.parse()).transpose()?,
+                profile: profile.map(|profile| profile.parse()).transpose()?,
+            };
+            for path in acacia_build::clean_products(&project, &selector).map_err(acacia_build::BuildError::from)? {
+                println!("removed {}", path.display());
+            }
+            Ok(())
         }
 
         #[cfg(feature = "run")]

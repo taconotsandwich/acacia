@@ -8,8 +8,9 @@ mod package_shaders;
 pub mod platform;
 
 pub use build::{
-    BuildContext, BuildOptions, BuildPaths, NodeComponentValidator, OwnedHostSelection, SizeReportOptions,
-    build_project, build_project_report, build_project_report_outcome, cmd_build, cmd_build_with_options,
+    BuildContext, BuildOptions, BuildPaths, CleanSelector, NodeComponentValidator, OwnedHostSelection,
+    SizeReportOptions, build_project, build_project_report, build_project_report_outcome, clean_products, cmd_build,
+    cmd_build_with_options,
 };
 pub use dlc::{ValidationError, validate_dlc};
 pub use env_overrides::EnvOverrides;

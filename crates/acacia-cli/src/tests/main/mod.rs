@@ -1,6 +1,8 @@
 use super::*;
 
 #[cfg(feature = "build")]
+mod clean;
+#[cfg(feature = "build")]
 mod profile_options;
 
 #[cfg(feature = "build")]

@@ -29,7 +29,6 @@ managed_routes! {
     BUILD_BUILD_PIPELINE_GET_ACTIVE_PROFILE => "Acacia.Editor.Build.BuildPipeline.GetActiveProfile";
     BUILD_BUILD_PIPELINE_SET_ACTIVE_PROFILE => "Acacia.Editor.Build.BuildPipeline.SetActiveProfile";
     BUILD_BUILD_PIPELINE_BUILD_AND_RUN => "Acacia.Editor.Build.BuildPipeline.BuildAndRun";
-    BUILD_BUILD_PIPELINE_CLEAN => "Acacia.Editor.Build.BuildPipeline.Clean";
     EDITOR_EVENTS_SUBSCRIBE => "Acacia.Editor.EditorEvents.Subscribe";
     EDITOR_EVENTS_UNSUBSCRIBE => "Acacia.Editor.EditorEvents.Unsubscribe";
     REFLECTION_EDITOR_REFLECTION_GET_INSPECTABLE_TYPES => "Acacia.Editor.Reflection.EditorReflection.GetInspectableTypes";

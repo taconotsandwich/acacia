@@ -21,6 +21,8 @@ mod bundle_step;
 mod cargo_graph;
 #[path = "build/cargo_jobs.rs"]
 mod cargo_jobs;
+#[path = "build/clean.rs"]
+mod clean;
 #[path = "build/content_group_assets.rs"]
 mod content_group_assets;
 #[path = "build/content_group_format.rs"]
@@ -30,6 +32,7 @@ mod content_groups;
 #[cfg_attr(not(test), allow(dead_code))]
 #[path = "build/content_image.rs"]
 mod content_image;
+pub use clean::{CleanSelector, clean_products};
 #[path = "build/context.rs"]
 mod context;
 #[path = "build/dotnet_command.rs"]

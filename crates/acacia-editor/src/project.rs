@@ -120,8 +120,9 @@ pub(super) use asset_lifecycle::{
 pub use asset_lifecycle::{load_asset_registry, project_import_dependency_index, project_importable_extensions};
 pub use build::{
     BuildCancelHandle, BuildOutcome, BuildScriptsParams, PlatformBuildError, PlatformBuildParams, PlatformBuildSummary,
-    PlayerBuildOptions, build_project_player, build_project_scripts, player_build_args, prepare_build_scripts_params,
-    prepare_platform_build_params, run_build_scripts_blocking, run_platform_build_blocking,
+    PlayerBuildOptions, build_project_player, build_project_scripts, clean_project_player, player_build_args,
+    player_clean_args, prepare_build_scripts_params, prepare_platform_build_params, run_build_scripts_blocking,
+    run_platform_build_blocking,
 };
 #[cfg(test)]
 use build::{
