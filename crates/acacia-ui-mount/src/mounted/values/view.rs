@@ -33,6 +33,9 @@ impl<'a> MountedDom<'a> {
         {
             return Some(value);
         }
+        if self.nodes[idx as usize].removed.iter().any(|removed| removed == name) {
+            return None;
+        }
         if name.eq_ignore_ascii_case("style") {
             return self.style_attribute(idx);
         }
@@ -62,6 +65,7 @@ impl<'a> MountedDom<'a> {
     /// that mirrors the whole element, such as the editor's Game View.
     pub fn attributes(self, idx: u32) -> Vec<(String, String)> {
         let mut attributes = self.dom.nodes[idx as usize].attributes.clone();
+        attributes.retain(|(name, _)| !self.nodes[idx as usize].removed.contains(name));
         for (name, value) in &self.nodes[idx as usize].values {
             match attributes.iter_mut().find(|(slot, _)| slot == name) {
                 Some(slot) => slot.1.clone_from(value),

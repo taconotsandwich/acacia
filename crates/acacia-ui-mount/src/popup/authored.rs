@@ -307,5 +307,5 @@ pub fn tooltip_end_delay(view: MountedDom<'_>, invoker: u32) -> f64 {
 
 /// Whether `node` states that it is up.
 pub fn is_open(view: MountedDom<'_>, node: u32) -> bool {
-    view.value(node, OPEN).is_some_and(|value| value.trim() != "false")
+    view.value(node, OPEN).is_some()
 }

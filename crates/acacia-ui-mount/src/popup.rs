@@ -367,7 +367,7 @@ impl MountedUIInstance {
         };
         self.popups.open.remove(index);
         if let Some(mut live) = self.live_node_mut(node) {
-            live.set_value(authored::OPEN, "false");
+            live.remove_value(authored::OPEN);
         }
         self.structural_readers.input_changed(node);
         if let Some(hover) = self.tooltip_hover.as_mut().filter(|hover| hover.tooltip == node) {

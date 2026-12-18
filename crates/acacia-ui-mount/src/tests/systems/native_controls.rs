@@ -94,7 +94,7 @@ html, body { margin: 0; }
                 .unwrap()
                 .clear_dirty(acacia_ui_layout::DirtyFlags::all());
         }
-        assert!(state.live_node_mut(details).unwrap().set_value("open", "false"));
+        assert!(state.live_node_mut(details).unwrap().remove_value("open"));
         assert!(
             state
                 .view()

@@ -50,6 +50,7 @@ pub struct Projection {
 pub struct Node {
     pub address: Address,
     pub values: Vec<(String, String)>,
+    pub removed: Vec<String>,
     pub text: Option<String>,
     pub classes: Option<Vec<String>>,
     pub custom_states: Vec<String>,

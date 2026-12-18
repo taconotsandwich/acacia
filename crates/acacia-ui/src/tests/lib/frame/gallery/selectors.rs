@@ -366,7 +366,7 @@ fn a_disclosure_draws_its_marker_and_body_from_their_parts() {
         .unwrap()
         .live_node_mut(details)
         .unwrap()
-        .set_value("open", "false");
+        .remove_value("open");
     ui_style_resolution_system(&mut world);
     ui_layout_system(&mut world);
     ui_text_shaping_system(&mut world);

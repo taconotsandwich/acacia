@@ -468,3 +468,45 @@ fn a_closed_title_hint_is_hidden_by_the_user_agent_sheet_and_an_author_rule_show
     assert_eq!(state.style(plain_hint).display, Display::None);
     assert_eq!(state.style(shown_hint).display, Display::Flex);
 }
+
+/// Opening a popup sets its `open` attribute and closing takes it away, as
+/// the document does, so a page that selects on `[open]` follows the popup
+/// and a dialog the document wrote open stays closed once it is closed.
+#[test]
+fn closing_a_popup_removes_its_open_attribute_and_opening_sets_it() {
+    use crate::{UIPopupAnchor, UIPopupBehavior};
+    use acacia_ui_api::{UILengthPercentage, UIPopupAlignment, UIPopupPlacement, UIPopupSide};
+
+    let placement = UIPopupPlacement {
+        side: UIPopupSide::Bottom,
+        alignment: UIPopupAlignment::Start,
+        offset: UILengthPercentage::ZERO,
+    };
+    let mut state = resolved(
+        r#"<html><head><style>
+dialog[open] { opacity: 0.5; }
+</style></head><body>
+  <dialog id="plain"></dialog>
+  <dialog id="written" open></dialog>
+</body></html>"#,
+    );
+    let [plain, written] = ["#plain", "#written"].map(|query| state.dom().query_selector(query).unwrap());
+    assert_eq!(state.view().value(plain, "open"), None);
+    assert_eq!(state.style(plain).opacity, 1.0);
+    assert_eq!(state.style(written).opacity, 0.5);
+
+    for dialog in [plain, written] {
+        state.open_popup(dialog, UIPopupAnchor::Point([0.0, 0.0]), placement, UIPopupBehavior::menu());
+        assert!(state.view().value(dialog, "open").is_some());
+    }
+    resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
+    assert_eq!([plain, written].map(|dialog| state.style(dialog).opacity), [0.5, 0.5]);
+
+    for dialog in [plain, written] {
+        assert!(state.close_popup(dialog));
+        assert_eq!(state.view().value(dialog, "open"), None);
+        assert!(!state.view().attributes(dialog).iter().any(|(name, _)| name == "open"));
+    }
+    resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
+    assert_eq!([plain, written].map(|dialog| state.style(dialog).opacity), [1.0, 1.0]);
+}

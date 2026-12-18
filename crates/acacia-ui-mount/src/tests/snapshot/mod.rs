@@ -227,3 +227,36 @@ fn tree_expansion_and_typed_parent_keys_restore_before_projected_state() {
         Some(UISelectionKey::Integer(0))
     );
 }
+
+#[test]
+fn a_dialog_the_document_wrote_open_and_closed_restores_closed() {
+    use acacia_ui_style::selector::DomAccess;
+
+    const OPEN_DIALOG: &str = r#"<html><body><dialog id="written" open></dialog></body></html>"#;
+    let mut source = mount(OPEN_DIALOG);
+    let dialog = source.resolve(source.element_handle("written").unwrap()).unwrap();
+    source.open_popup(
+        dialog,
+        crate::UIPopupAnchor::Point([0.0, 0.0]),
+        acacia_ui_api::UIPopupPlacement {
+            side: acacia_ui_api::UIPopupSide::Bottom,
+            alignment: acacia_ui_api::UIPopupAlignment::Start,
+            offset: acacia_ui_api::UILengthPercentage::ZERO,
+        },
+        crate::UIPopupBehavior::menu(),
+    );
+    assert!(source.close_popup(dialog));
+
+    let mut target = mount(OPEN_DIALOG);
+    let written = target.resolve(target.element_handle("written").unwrap()).unwrap();
+    assert_eq!(
+        target.view().value(written, "open"),
+        Some(""),
+        "the document wrote it open"
+    );
+    restore(&mut target, &capture(&source).unwrap()).unwrap();
+    let written = target.resolve(target.element_handle("written").unwrap()).unwrap();
+    assert_eq!(target.view().value(written, "open"), None);
+    assert!(!target.view().is_open(written));
+    assert!(!target.popups.is_open(written));
+}

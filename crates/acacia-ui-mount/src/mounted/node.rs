@@ -50,6 +50,9 @@ pub struct MountedNode {
     pub container: Option<acacia_ui_style::ContainerBox>,
     /// Attribute values written at runtime, shadowing the authored ones.
     pub values: Vec<(String, String)>,
+    /// Attributes taken away at runtime, which read as absent even where the
+    /// document wrote them. A name is never in both this and `values`.
+    pub removed: Vec<String>,
     /// Text written at runtime. On a text node it replaces that node's authored
     /// text; on an element it is the text of a writable slot the document holds
     /// no text node for.
@@ -183,6 +186,7 @@ impl MountedNode {
             virtual_extent: None,
             container: None,
             values: Vec::new(),
+            removed: Vec::new(),
             text: None,
             classes: None,
             custom_states: Vec::new(),

@@ -144,6 +144,12 @@ fn open_popover_open_and_modal_match_their_elements() {
     assert_eq!(resolve_style(&details_open, 0, None, std::slice::from_ref(&sheet)).opacity, 0.8);
     let details_closed = TestDom::single("details");
     assert_eq!(resolve_style(&details_closed, 0, None, std::slice::from_ref(&sheet)).opacity, 1.0);
+    let details_false = TestDom::single("details").with_attribute("open", "false");
+    assert_eq!(
+        resolve_style(&details_false, 0, None, std::slice::from_ref(&sheet)).opacity,
+        0.8,
+        "the attribute's presence opens it, whatever it says"
+    );
 
     let modal_dialog = TestDom::single("dialog")
         .with_attribute("open", "true")

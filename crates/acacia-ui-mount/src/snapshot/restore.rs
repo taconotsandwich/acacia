@@ -241,6 +241,11 @@ fn validate_node(node: &Node) -> Result<(), UISnapshotError> {
         || node.custom_states.iter().any(String::is_empty)
         || node.custom_states.iter().collect::<HashSet<_>>().len() != node.custom_states.len()
         || node.values.iter().map(|(key, _)| key).collect::<HashSet<_>>().len() != node.values.len()
+        || node.removed.iter().collect::<HashSet<_>>().len() != node.removed.len()
+        || node
+            .removed
+            .iter()
+            .any(|name| node.values.iter().any(|(key, _)| key == name))
     {
         return Err(invalid("invalid mounted presentation state"));
     }
@@ -254,6 +259,7 @@ fn apply_node(state: &mut MountedUIInstance, snapshot: &Node) -> Result<(), UISn
         .ok_or_else(|| invalid("snapshot node is not live"))?;
     let node = live.state_mut();
     node.values.clone_from(&snapshot.values);
+    node.removed.clone_from(&snapshot.removed);
     node.text.clone_from(&snapshot.text);
     node.classes.clone_from(&snapshot.classes);
     node.custom_states = snapshot

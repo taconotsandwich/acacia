@@ -253,6 +253,7 @@ impl MountedUIInstance {
         let was_details_open = self.dom().nodes[idx as usize].tag == "details"
             && name == "open"
             && crate::systems::controls::panels::expanded(self.view(), idx);
+        self.nodes[idx as usize].removed.retain(|removed| removed != name);
         let values = &mut self.nodes[idx as usize].values;
         match values.iter_mut().find(|(slot, _)| slot == name) {
             Some(slot) => slot.1 = value.to_owned(),
@@ -312,12 +313,24 @@ impl MountedUIInstance {
         let had_enabled = select_owner
             .map(|select| crate::systems::controls::select::has_enabled_option(self.view(), select))
             .unwrap_or(false);
-        let values = &mut self.nodes[idx as usize].values;
-        let Some(pos) = values.iter().position(|(slot, _)| slot == name) else {
+        let was_details_open = self.dom().nodes[idx as usize].tag == "details"
+            && name == "open"
+            && crate::systems::controls::panels::expanded(self.view(), idx);
+        let authored = self.dom().nodes[idx as usize].attribute(name).is_some();
+        let node = &mut self.nodes[idx as usize];
+        let written = node.values.iter().position(|(slot, _)| slot == name);
+        let hides_authored = authored && !node.removed.iter().any(|removed| removed == name);
+        if written.is_none() && !hides_authored {
             return false;
-        };
-        values.remove(pos);
+        }
+        if let Some(pos) = written {
+            node.values.remove(pos);
+        }
+        if authored {
+            node.removed.push(name.to_owned());
+        }
         self.invalidate_attribute(idx, name);
+        crate::systems::controls::panels::value_changed(self, idx, name, was_details_open);
         self.nodes[idx as usize].dirty.insert(DirtyFlags::SEMANTICS_DIRTY);
         if self.dom().nodes[idx as usize].tag == "progress" && matches!(name, "value" | "max") {
             self.mark_dirty_slot(idx, DirtyFlags::PAINT_DIRTY);
