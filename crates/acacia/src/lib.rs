@@ -6,14 +6,16 @@
     clippy::alloc_instead_of_core
 )]
 
-//! Acacia engine facade: the one engine crate a game's Rust scripts and runtime
-//! plugins name. Each module is one engine crate's `script` module, the script
-//! API that crate declares, except `ui` and `graph`, which are the UI crates
-//! whole; `script`, behind the feature of that name, is the API every script
-//! is written against. A crate that leaves the feature off links no script API
-//! and loads as a library. The feature lattice is generated from the
-//! engine-package catalog; every package feature name is an engine package id,
-//! the same vocabulary a C# game names in `acacia.toml`.
+//! Acacia engine facade: the one engine crate a game's Rust scripts and native
+//! plugins of every kind name. Each module is one engine crate's `script`
+//! module, the script API that crate declares, except `ui` and `graph`, which
+//! are the UI crates whole, and `editor`, the API of editor and importer
+//! plugins, one submodule per `Acacia.Editor` namespace taken from the script
+//! modules that hold it. `script`, behind the feature of that name, is the API
+//! every script is written against. A crate that leaves the feature off links
+//! no script API and loads as a library. The feature lattice is generated from
+//! the engine-package catalog; every package feature name is an engine package
+//! id, the same vocabulary a C# game names in `acacia.toml`.
 
 extern crate alloc;
 
@@ -68,6 +70,77 @@ pub use acacia_behavior::script as behavior;
 pub use acacia_cloth_runtime::script as cloth;
 #[cfg(feature = "acacia-collections")]
 pub use acacia_collections::script as collections;
+
+/// `Acacia.Editor`: the API of editor plugins, with `editor`, and of importer
+/// plugins, with `editor-assets`, one submodule per `Acacia.Editor` namespace.
+#[cfg(any(feature = "editor", feature = "editor-assets"))]
+pub mod editor {
+    #[cfg(feature = "editor")]
+    pub use acacia_editor_rs::script::{EditorEvents, EditorGui, EditorLighting};
+
+    /// `Acacia.Editor.Assets`: the importer API, with `editor-assets`, and asset
+    /// postprocessors, with `editor`.
+    pub mod assets {
+        #[cfg(feature = "editor-assets")]
+        pub use acacia_asset::script::{
+            AssetKey, AssetRegistryError, ImportAnalysis, ImportAnalysisError, ImportAnalyzeRequest,
+            ImportAssetDependency, ImportExecuteRequest, ImportOutput, ImportPrimaryInput, ImportProgressSink,
+            ImportProgressUpdate, ImportResult, ImportSourceInput, ImportStage, ImportTarget,
+            ImportValidateSettingsRequest, Importer, ImporterMetadata, ImporterRequest, ImporterResponse,
+            ImporterSettingField, ImporterSettingType, ImporterSettings, ImporterSettingsSchema, invoke_importer,
+        };
+        #[cfg(feature = "editor")]
+        pub use acacia_editor_rs::script::AssetPostprocessor;
+    }
+
+    /// `Acacia.Editor.Authoring`: editor tools and asset previews.
+    #[cfg(feature = "editor")]
+    pub mod authoring {
+        pub use acacia_editor_rs::script::{
+            AssetPreviewProvider, EditorTool, EditorTools, ToolDrawContext, ToolKeyEvent,
+        };
+    }
+
+    /// `Acacia.Editor.Build`: build processors.
+    #[cfg(feature = "editor")]
+    pub mod build {
+        pub use acacia_editor_rs::script::{BuildPipeline, BuildProcessor};
+    }
+
+    /// `Acacia.Editor.Inspection`: component editors and field drawers.
+    #[cfg(feature = "editor")]
+    pub mod inspection {
+        pub use acacia_editor_rs::script::{
+            ComponentEditor, FieldDrawer, FieldHandle, InspectorGui, InspectorTarget, PropertyValue, ValidationResult,
+        };
+    }
+
+    /// `Acacia.Editor.Persistence`: options sections and the save browser.
+    #[cfg(feature = "editor")]
+    pub mod persistence {
+        pub use acacia_editor_rs::script::{OptionsSection, SaveBrowser, SaveBrowserEntry};
+    }
+
+    /// `Acacia.Editor.Settings`: settings pages.
+    #[cfg(feature = "editor")]
+    pub mod settings {
+        pub use acacia_editor_rs::script::SettingsPage;
+    }
+
+    /// `Acacia.Editor.Viewports`: gizmos, handles and overlays.
+    #[cfg(feature = "editor")]
+    pub mod viewports {
+        pub use acacia_editor_rs::script::{
+            EditorGizmos, EditorHandles, EditorOverlay, HandleChange, HandleInteraction,
+        };
+    }
+
+    /// `Acacia.Editor.Windows`: editor windows.
+    #[cfg(feature = "editor")]
+    pub mod windows {
+        pub use acacia_editor_rs::script::{EditorWindow, EditorWindows};
+    }
+}
 #[cfg(feature = "acacia-environment3d")]
 pub use acacia_environment::script as environments;
 #[cfg(feature = "acacia-rendering")]

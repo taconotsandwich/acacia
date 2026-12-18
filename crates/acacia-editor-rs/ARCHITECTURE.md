@@ -94,7 +94,7 @@ Package: none. Zone: tooling.
   `acacia-binary`, `acacia-core`, `acacia-input-core`, `glam`,
   `schemars`; optional `acacia-script-rs`, `acacia-script-host`, `acacia-tree`, `acacia-dylib`
   and `acacia-graph`.
-- Dependents: `acacia-editor-host` (feature `host`), `acacia-editor-app`,
+- Dependents: `acacia` (feature `editor`), `acacia-editor-host` (feature `host`), `acacia-editor-app`,
   `acacia-editor-ui`, the package editor crates and
   `acacia-package-editor-fixture`.
 
@@ -121,4 +121,4 @@ Package: none. Zone: tooling.
   as `editor_window`, `editor_tool` and `component_editor`.
 - `export_editor_plugin!` in an editor image crate.
 - `LoadedEditorImage::load` in the host.
-- `script`: opt-in script surface re-exporting editor extension traits, GUI and handle types.
+- `script`: opt-in script surface re-exporting editor extension traits, GUI and handle types; the facade's `editor` feature composes it into `acacia::editor` and its submodules, one per `Acacia.Editor` namespace.

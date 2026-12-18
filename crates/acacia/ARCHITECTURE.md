@@ -1,8 +1,9 @@
 # acacia
 
-The one engine crate a game's Rust scripts and runtime plugins name: each
-module is one engine crate's `script` module, with every optional
-subsystem behind a feature named by its engine package id.
+The one engine crate a game's Rust scripts and native plugins of every
+kind name: each module is one engine crate's `script` module, with every
+optional subsystem behind a feature named by its engine package id, and
+`editor` the API of importer and editor plugins.
 
 Package: none. Zone: runtime.
 
@@ -15,8 +16,11 @@ Package: none. Zone: runtime.
   script API.
 - Links the script API only for a crate that turns on `script`: a plugin
   that names `acacia` without it, such as one that only exports C
-  functions through `plugin`, loads as a library in Play and player
-  builds.
+  functions through `plugin` or an importer or editor plugin, loads as a
+  library in Play and player builds.
+- Gives importer and editor plugins their API in `editor`, one submodule
+  per `Acacia.Editor` namespace, so no plugin kind names an engine crate
+  but `acacia`.
 - Uses the engine package ids as feature names, the same ids a C# game
   lists in `acacia.toml`.
 - Builds as `no_std` with `alloc` when `std` is off.
@@ -32,7 +36,7 @@ Package: none. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `src/lib.rs` | The core tier modules, `script`, `plugin`, `mathematics`, `__private` and the per-feature modules, each `pub use <crate>::script as <module>` or one per-dimension submodule of a crate's `script`, but `ui` and `graph` |
+| `src/lib.rs` | The core tier modules, `script`, `plugin`, `mathematics`, `__private`, `editor` and the per-feature modules, each `pub use <crate>::script as <module>` or one per-dimension submodule of a crate's `script`, but `ui`, `graph` and `editor` |
 | `src/profiler.rs` | `Profiler` and `ProfilerScope` |
 | `tests/integration/` | The integration binary: `tween_targets` and the `rust_facade` probes |
 
@@ -41,7 +45,9 @@ Package: none. Zone: runtime.
 - `script`: the script API (`#[script]`, `ScriptCtx`, the callbacks,
   `AssetHandle`, ...), on with the feature of the same name.
 - Core tier modules: `app`, `core`, `curves`, `ecs`, `loader`, `node`
-  and `plugin` (`acacia-dylib`'s `export_plugin!` and `PluginHost`). The
+  and `plugin` (`acacia-dylib`'s `export_plugin!`, `PluginHost`, the
+  editor service and, with `editor-assets`, the native importer ABI and the
+  request codec). The
   curve types (`Curve`, `CurveKey`, `Ease`, `ValueCurve`, ...) are in
   `curves` alone, as C# keeps them in `Acacia.Engine.Curves`.
 - `mathematics`: the `acacia-core` bounds (`Aabb2D`, `Aabb3D`,
@@ -63,6 +69,15 @@ Package: none. Zone: runtime.
 - `ui` and `graph` are the `acacia-ui` and `acacia-graph-view-ui` crates
   whole, under the UI API freeze, until the UI review gives them script
   modules; the twin check leaves them out.
+- `editor`, on with `editor-assets` or `editor`: the `Acacia.Editor` API
+  composed from the script modules that hold it, one submodule per C#
+  namespace with twins. `editor` itself holds `EditorEvents`, `EditorGui`
+  and `EditorLighting`; `assets` the importer API of `acacia-asset`'s
+  script module (`Importer`, `ImporterMetadata`, the requests and
+  results, `invoke_importer`, ...) with `editor-assets` and
+  `AssetPostprocessor` with `editor`; `authoring`, `build`,
+  `inspection`, `persistence`, `settings`, `viewports` and `windows` the
+  rest of `acacia-editor-rs`'s script module, each with `editor`.
 - Packages whose crates declare no script API (`acacia-compute`) have a
   feature but no module.
 - `Profiler`: zero-sized; `begin_scope`, `end_scope`, `counter`, `gauge`
@@ -77,8 +92,8 @@ Package: none. Zone: runtime.
    `just packages sync --write` from each package's `facade_features` and
    `facade_feature_entries` in
    `crates/acacia-engine-packages/catalog/packages.toml`. `default`, `std`,
-   `script`, `dimension-2d`, `dimension-3d` and the `audio-*` features are
-   hand-managed, under `acacia-runtime`'s names where it has them; the 2D
+   `script`, `editor-assets`, `editor`, `dimension-2d`, `dimension-3d` and the
+   `audio-*` features are hand-managed, under `acacia-runtime`'s names where it has them; the 2D
    and 3D packages' entries name the dimension features.
 2. The core tier names no codec on `acacia-loader`: `acacia-runtime`'s
    `content-lz4` and `content-zstd` pick the one decoder a build packs
@@ -90,25 +105,38 @@ Package: none. Zone: runtime.
    re-exports; `package.metadata.cargo-machete` ignores it for that.
    No other crate is linked without a module: the facade links what a
    game's code names, and the runtime links the engine behind it.
+   `acacia-asset` is a core tier dependency for `editor::assets` alone,
+   which only `editor-assets` turns on: `acacia-loader` links it into every
+   game, so naming it adds nothing to a game's closure, where an
+   optional dependency would make the core closure hold an optional
+   facade package.
 5. `tween_targets` compiles through the facade because tests of
    `acacia-tween` alone cannot see a missing feature forwarding edge.
-6. A module is a crate's `script` module and nothing else, `ui` and
-   `graph` aside: what a game needs from a crate goes into that crate's
-   `script` module, so the twin check sees it.
+6. A module is a crate's `script` module and nothing else, `ui`,
+   `graph` and `editor` aside: what a game needs from a crate goes into
+   that crate's `script` module, so the twin check sees it. `editor`
+   re-exports only items of script modules, each by name, so it adds no
+   API the twin check cannot see.
 7. `acacia-script-rs` is optional and only `script` turns it on; every
    other feature names it weakly (`acacia-script-rs?/...`). The native
    plugin build links a plugin statically when the plugin itself turns
    `script` on, so a plugin without `script` loads as it would naming
-   `acacia-dylib` alone.
+   `acacia-dylib` alone. `editor` reaches `acacia-script-rs` through
+   `acacia-editor-rs`, but only a plugin that turns on `script` itself
+   links the script API.
+8. `editor-assets` turns on `acacia-asset`'s `authoring` and
+   `acacia-dylib`'s `native-importer` and not `acacia-editor-rs`, so an importer plugin links no editor
+   code; `editor` turns on `acacia-editor-rs` with its default `plugin`
+   feature.
 
 ## Dependencies
 
-- Core tier: `acacia-app`, `acacia-core`, `acacia-curve`,
-  `acacia-dylib`, `acacia-ecs`, `acacia-loader`, `acacia-node` (all with
-  default features off), `glam`, `uuid`.
+- Core tier: `acacia-app`, `acacia-asset`, `acacia-core`,
+  `acacia-curve`, `acacia-dylib`, `acacia-ecs`, `acacia-loader`,
+  `acacia-node` (all with default features off), `glam`, `uuid`.
 - Optional tier: one crate per `dep:` a package's facade entries turn on;
   `acacia-profiler` under `profiler`; `acacia-script-rs` (`plugin`) under
-  `script`.
+  `script`; `acacia-editor-rs` under `editor`.
 - `edge-feature-purity` checks `acacia` as one of the two
   `GAME_LINKABLE_ROOTS`, with `acacia-runtime`.
 - Dependents: none.
@@ -124,6 +152,10 @@ Package: none. Zone: runtime.
   crate needs to declare scripts. A plugin that turns it on links the
   script API: Play and player builds link it statically, and a player
   build needs the Rust Scripting package.
+- `editor-assets`: `std`, `acacia-asset`'s `authoring` for the importer API
+  in `editor::assets`, and `acacia-dylib`'s `native-importer` for the
+  native importer ABI and request codec in `plugin`.
+- `editor`: `std` and the editor API in `editor` and its submodules.
 - `dimension-2d`, `dimension-3d`: that dimension's script API in the
   core tier, in `acacia-script-rs` when `script` is on, and in every
   linked optional crate.
@@ -149,7 +181,10 @@ Package: none. Zone: runtime.
   core/default/dimension/surface closures, each probe naming one script
   item per module. The core probe names no script API, and its closure
   must hold none of the optional crates, `acacia-script-rs` among them;
-  the surface probe turns on `script` beside every package feature.
+  the surface probe turns on `script` beside every package feature. The
+  plugin API probe turns on `editor-assets` and `editor` without `script`,
+  names an item of every `editor` submodule and the plugin ABI, imports
+  only `acacia`, and checks `script` stays off.
 - Steps: `breadth.acacia` runs with `acacia-audio`, `acacia-physics2d`,
   `acacia-physics3d` and `acacia-tweening`; `fast.rust-facade` runs
   `rust_facade::` with `--no-default-features` and `--ignored`;
@@ -159,6 +194,8 @@ Package: none. Zone: runtime.
 ## Entry points
 
 - The module tree of `src/lib.rs`; a game reaches the engine through it,
-  for example `acacia::script::ScriptCtx` and `acacia::physics3d::Rigidbody3D`.
+  for example `acacia::script::ScriptCtx` and `acacia::physics3d::Rigidbody3D`,
+  and an importer or editor plugin through `acacia::editor::assets::Importer`
+  or `acacia::editor::windows::EditorWindow`.
 - `Profiler` and `ProfilerScope` for gameplay profiling scopes, counters
   and gauges.

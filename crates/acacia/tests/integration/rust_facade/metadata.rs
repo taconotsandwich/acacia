@@ -289,6 +289,14 @@ impl CargoMetadata {
         self.assert_exact_facade_features(REVIEWED_FACADE_FEATURES);
     }
 
+    pub(super) fn assert_facade_feature_off(&self, feature: &str) {
+        let active = &self.node(&self.facade_package().id).features;
+        assert!(
+            !active.iter().any(|active| active == feature),
+            "facade feature `{feature}` was on: {active:?}"
+        );
+    }
+
     pub(super) fn assert_dimension_closure(&self, required: &[&str], forbidden: &[&str]) {
         let active = self.active_facade_features();
         let closure = self.normal_closure_package_names_with(None);

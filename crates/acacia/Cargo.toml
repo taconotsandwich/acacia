@@ -12,6 +12,9 @@ ignored = ["acacia-winit"]
 # names below are engine package ids; the lattice is generated from the catalog.
 [dependencies]
 acacia-app = { path = "../acacia-app", default-features = false }
+# `acacia::editor::assets`: the importer API, which `editor-assets` turns on through
+# `authoring`. `acacia-loader` links the crate into every game anyway.
+acacia-asset = { path = "../acacia-asset", default-features = false }
 acacia-core = { path = "../acacia-core", default-features = false }
 acacia-curve = { path = "../acacia-curve", default-features = false }
 # `acacia::plugin`: `export_plugin!` for a game crate that exports C functions.
@@ -29,6 +32,9 @@ acacia-node = { path = "../acacia-node", default-features = false }
 acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["plugin"], optional = true }
 glam = { version = "=0.34.2", default-features = false, features = ["all-types", "serde", "nostd-libm"] }
 uuid = { version = "=1.29.0", default-features = false, features = ["v5", "serde"] }
+# The editor plugin API, behind the hand-managed `editor` feature:
+# `acacia::editor` and its submodules.
+acacia-editor-rs = { path = "../acacia-editor-rs", optional = true }
 
 # Optional tier: one crate per `dep:` the catalog's facade projections activate.
 # The [features] lattice gates each behind its engine package id.
@@ -97,9 +103,11 @@ profiler-tracy-gpu = ["profiler-tracy", "acacia-app/profiler-tracy-gpu", "acacia
 # `default` is the windowed-3D game skeleton; `std` restores the core tier's
 # standard-library features and nothing else, so a game's plugin resolves its
 # dimensions as the host does; `script` turns on the script API, so a crate
-# that only exports C functions links none and loads as a library; a
-# dimension feature turns on that dimension's script API in every crate the
-# facade links (the 2D and 3D packages' catalog entries name it); an audio
+# that only exports C functions links none and loads as a library; `editor-assets`
+# turns on the importer API in `acacia::editor::assets` and the native
+# importer ABI in `acacia::plugin`, and `editor` the editor API in
+# `acacia::editor`, neither of them the script API; a dimension feature turns
+# on that dimension's script API in every crate the facade links (the 2D and 3D packages' catalog entries name it); an audio
 # feature turns on a codec or analysis in `acacia-audio` when the package is
 # on. Everything below is generated from the catalog.
 default = ["std", "acacia-input", "acacia-window", "acacia-rendering3d"]
@@ -140,6 +148,8 @@ dimension-3d = [
     "acacia-ui?/dimension-3d",
 ]
 script = ["dep:acacia-script-rs"]
+editor-assets = ["std", "acacia-asset/authoring", "acacia-dylib/native-importer"]
+editor = ["std", "dep:acacia-editor-rs"]
 audio-analysis = ["acacia-audio?/analysis"]
 audio-flac = ["acacia-audio?/flac"]
 audio-mp3 = ["acacia-audio?/mp3"]
