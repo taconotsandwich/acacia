@@ -21,7 +21,7 @@ Package: `acacia-core`. Zone: runtime.
 | `src/lib.rs`, `src/main.rs`, `src/boot.rs`, `src/boot/native.rs`, `src/project_boot.rs`, `src/config.rs`, `src/asset_data.rs`, `src/env_overrides.rs`, `src/project_time.rs`, `src/plugins/` | Run functions, error types, C exports, `android_main`; the binary picks server, windowed or headless by feature; `AppBoot`, `build_app`, `build_test_app`; project loading and the boot sequence; `RuntimeConfig` from the manifest; data discovery and mounting; `EnvOverrides`; fixed timestep and controlled clock; Plugin assembly: `pipeline` (2D-only or standard path), `base` (core, domain, media, render support), `render`, `packages`, `tail` (UI, graph view, window output) |
 | `src/player_composition.rs`, `src/graphics.rs`, `src/graphics_backend_override.rs`, `src/offscreen_screen.rs`, `src/world_boot.rs`, `src/scene_assets.rs`, `src/server_loop.rs` | `PlayerComposition`, `PlayerGraphics`, `PlayerOutput`; backend selection; the `ACACIA_GRAPHICS_BACKEND` override, built in every feature set; the screen a host presents offscreen frames on; Startup node, server node load policy, baked renderer merge; script asset references of scenes, data assets left out; the server's fixed-tick loop |
 | `src/managed_scripts/`, `src/coreclr_host.rs`, `src/ffi_exports.rs`, `src/package_ffi.rs`, `src/pending_scripts/`, `src/pending_script_diagnostics.rs`, `src/rust_scripts.rs` | C# hosting, native plugin loading, play sessions and reload; the shared CoreCLR host; keeping P/Invoke exports linked; generated `-ffi` package registration; Attaching authored scripts, the per-frame attach pass, native Rust scripts |
-| `src/web.rs`, `src/web/`, `src/web_boot.rs`, `src/web_settings.rs`, `src/android.rs`, `src/application.rs`, `src/persistence.rs`, `src/inspect_remote.rs`, `src/logging.rs` | Web entry, boot data fetch, managed bridge; the browser-free web boot steps (app ownership hand-off, scripting-off metadata check, canvas id check) that the host test build also compiles; Android asset extraction; `APPLICATION_PLUGINS`; `PlayerPersistence`, the store's shutdown flush and its failed-write log each `LateUpdate`; `RemoteInspectionPlugin`, serving the providers plugins registered before it; `init_logging` |
+| `src/web.rs`, `src/web/`, `src/web_boot.rs`, `src/web_settings.rs`, `src/android.rs`, `src/application.rs`, `src/persistence.rs`, `src/inspect_remote.rs`, `src/logging.rs` | Web entry, boot data fetch, managed bridge; the browser-free web boot steps (app ownership hand-off, scripting-off metadata check, canvas id check) that the host test build also compiles; Android asset extraction; `APPLICATION_PLUGINS`; `PlayerPersistence`, the store's shutdown flush, its flush when the application loses focus, and its failed-write log each `LateUpdate`; `RemoteInspectionPlugin`, serving the providers plugins registered before it; `init_logging` |
 
 ## Key types
 
@@ -81,7 +81,11 @@ the attach pass.
     `acacia_*` on Linux so managed `DllImport` finds it in the program, and
     keeps all sections on Windows GNU for `linkme`.
 11. Persistence installs before scripts, and hooks run in reverse, so its
-    shutdown flush waits up to 10 s for every save the scripts started.
+    shutdown flush waits up to 10 s for every save the scripts started. The
+    same flush runs, bounded to 2 s, in the `LateUpdate` after
+    `ApplicationFocusEvent` reports focus lost, since the OS may kill a
+    backgrounded app without running shutdown; with nothing queued it
+    returns at once.
 12. Managed play's administrative reset, on every exit and reload path,
     first removes every managed UI listener slot (under `acacia-ui`), then
     runs the package resets, and only then does C#'s play exit free the GC

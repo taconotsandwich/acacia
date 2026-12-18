@@ -131,6 +131,7 @@ pub(crate) fn install_persistence_resources(app: &mut App, save_system: acacia_s
     app.world.insert_resource(options);
     app.world.insert_resource(registry);
     app.add_system(acacia_ecs::Phase::LateUpdate, tick_auto_save_system);
+    app.add_system(acacia_ecs::Phase::LateUpdate, flush_on_focus_loss_system);
     app.add_system(acacia_ecs::Phase::LateUpdate, report_failed_writes_system);
     app.add_shutdown_hook("persistence", flush_persistence);
     #[cfg(feature = "scripting-rs")]
@@ -140,6 +141,11 @@ pub(crate) fn install_persistence_resources(app: &mut App, save_system: acacia_s
 /// How long exit waits for the store to finish the save operations already
 /// started; a disk that takes longer fails the hook instead of holding exit.
 const SHUTDOWN_FLUSH_TIMEOUT: Duration = Duration::from_secs(10);
+
+/// How long losing focus waits for the store: the platform may suspend or
+/// kill a backgrounded app soon after, but a frame must not stall long on
+/// a slow disk.
+const FOCUS_FLUSH_TIMEOUT: Duration = Duration::from_secs(2);
 
 /// Persistence installs before the script runtimes, and shutdown hooks run
 /// in reverse, so this runs after every script's `OnDestroy` and writes the
@@ -168,6 +174,25 @@ fn report_failed_writes_system(save_system: Option<acacia_ecs::Res<'_, acacia_st
     if let Some(save_system) = save_system {
         report_failed_writes(&save_system);
     }
+}
+
+/// When the application loses focus, write what the store still holds: the
+/// OS may kill a backgrounded app without running the shutdown hooks. With
+/// nothing queued the flush returns at once.
+fn flush_on_focus_loss_system(
+    focus: acacia_ecs::EventReader<'_, acacia_app::app::ApplicationFocusEvent>,
+    save_system: Option<acacia_ecs::Res<'_, acacia_storage::SaveSystem>>,
+) {
+    let Some(save_system) = save_system else {
+        return;
+    };
+    if !focus.read().iter().any(|event| !event.focused) {
+        return;
+    }
+    if let Err(error) = save_system.flush(FOCUS_FLUSH_TIMEOUT) {
+        tracing::warn!("flushing saves on focus loss failed: {error}");
+    }
+    report_failed_writes(&save_system);
 }
 
 fn tick_auto_save_system(
