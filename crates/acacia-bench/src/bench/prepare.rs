@@ -60,7 +60,7 @@ pub(super) fn build_at(
             root,
             &selected,
             &format!("target-{}", target.id),
-            selected_profile.as_ref(),
+            &selected_profile,
             home,
         ) {
             Ok(prepared) => {
@@ -99,7 +99,7 @@ fn build_target(
     root: &Path,
     selection: &BenchmarkSelection,
     name: &str,
-    selected_profile: Option<&profile::SelectedEngineProfile>,
+    selected_profile: &profile::SelectedEngineProfile,
     home: &Path,
 ) -> Result<Artifact, String> {
     let mut target_profiles = BTreeMap::new();

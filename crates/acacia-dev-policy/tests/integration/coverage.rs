@@ -166,13 +166,13 @@ const GIVEN_2D_PLAN: &str = r#"{
     "left_out": []
 }"#;
 
-const DERIVED_PLAN: &str = r#"{
+const DEFAULT_PLAN: &str = r#"{
     "engine_profile": {
-        "source": "derived",
-        "label": "derived",
+        "source": "default",
+        "label": "core",
         "full": false,
-        "requested": ["acacia-physics2d"],
-        "enabled": ["acacia-core", "acacia-physics", "acacia-physics2d"]
+        "requested": [],
+        "enabled": ["acacia-core"]
     },
     "steps": [{"id": "fast.sample", "recipe": "verify::sample"}],
     "left_out": []
@@ -218,9 +218,9 @@ fn coverage_accepts_and_forwards_engine_profile_and_names_it_in_report() {
 }
 
 #[test]
-fn coverage_without_flag_uses_run_steps_derived_default_and_names_it() {
+fn coverage_without_flag_uses_run_steps_core_default_and_names_it() {
     let harness = CoverageHarness::new();
-    let output = harness.run(&["rust"], DERIVED_PLAN, 0);
+    let output = harness.run(&["rust"], DEFAULT_PLAN, 0);
     let stdout = String::from_utf8_lossy(&output.stdout);
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(output.status.success(), "stdout:\n{stdout}\nstderr:\n{stderr}");
@@ -232,11 +232,11 @@ fn coverage_without_flag_uses_run_steps_derived_default_and_names_it() {
 
     let summary = harness.summary();
     assert!(
-        summary.contains("coverage: engine profile derived (3 packages)\n"),
+        summary.contains("coverage: engine profile core (default, 1 package)\n"),
         "{summary}"
     );
     assert!(
-        stdout.contains("coverage: engine profile derived (3 packages)\n"),
+        stdout.contains("coverage: engine profile core (default, 1 package)\n"),
         "{stdout}"
     );
 }
@@ -259,18 +259,18 @@ fn coverage_check_names_engine_profile_in_floor_message_on_pass_and_fail() {
     );
 
     let failing = CoverageHarness::new();
-    let output = failing.run(&["check"], DERIVED_PLAN, 1);
+    let output = failing.run(&["check"], DEFAULT_PLAN, 1);
     let stdout = String::from_utf8_lossy(&output.stdout);
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert_eq!(output.status.code(), Some(1), "stdout:\n{stdout}\nstderr:\n{stderr}");
     assert!(
-        stderr.contains("coverage: line floor 66% failed for engine profile derived (3 packages)\n"),
+        stderr.contains("coverage: line floor 66% failed for engine profile core (default, 1 package)\n"),
         "{stderr}"
     );
     assert!(
         failing
             .summary()
-            .contains("coverage: engine profile derived (3 packages)\n")
+            .contains("coverage: engine profile core (default, 1 package)\n")
     );
 }
 
@@ -285,10 +285,10 @@ fn coverage_dotnet_forwards_engine_profile_and_defaults_when_omitted() {
     assert!(calls[0].contains("--kind dotnet"), "{calls:?}");
     assert!(calls[0].contains("--engine-profile core"), "{calls:?}");
 
-    let derived = CoverageHarness::new();
-    let output = derived.run(&["dotnet"], DERIVED_PLAN, 0);
+    let default = CoverageHarness::new();
+    let output = default.run(&["dotnet"], DEFAULT_PLAN, 0);
     assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
-    let calls = derived.calls();
+    let calls = default.calls();
     assert_eq!(calls.len(), 1, "{calls:?}");
     assert!(calls[0].contains("--kind dotnet"), "{calls:?}");
     assert!(!calls[0].contains("--engine-profile"), "{calls:?}");

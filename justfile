@@ -65,7 +65,7 @@ default:
     @just --list
     @printf '\nRecipe details: just --show <task>\n'
 
-# Check tiers, actions, complexity, toolchain, bindgen or external-texture; defaults to fast checks.
+# Check tiers, actions, complexity, toolchain, bindgen or external-texture; defaults to fast checks at core.
 [group("quality")]
 check *args: vendor-ready (local-ready "dotnet" "chrome-for-testing" "node" "jq" "mold" "pkgconf" "ffmpeg" "valgrind"
     "libclang" "clang" "nasm" "qemu" "android-sdk-root" "temurin" "gradle" "android-gradle-plugin")
@@ -96,7 +96,7 @@ check *args: vendor-ready (local-ready "dotnet" "chrome-for-testing" "node" "jq"
     esac
     exec {{ quote(justfile_directory() / ".config/just/run-steps") }} {{ quote(justfile()) }} "$@"
 
-# Preview fast checks; optionally select tiers (any any-dev-only-host dev-only-host host macos linux web no-std).
+# Preview fast checks at core; or select tiers (any any-dev-only-host dev-only-host host macos linux web no-std).
 [group("quality")]
 plan *args: (local-ready "jq" "mold")
     #!/usr/bin/env bash
@@ -121,7 +121,7 @@ inspect *args:
     *) exec cargo run --quiet -p acacia-dev-inspect --features editor-package-acacia-rendering2d,editor-package-acacia-rendering3d --locked -- "$@" ;;
     esac
 
-# Benchmark with list, check, build, run and compare; measurements use the shared registry and result store.
+# Benchmark with list, check, build, run and compare at core; measurements use the shared registry and result store.
 [group("performance")]
 [env("ACACIA_GPU_TEST_ADAPTER", "hardware")]
 bench *args: (local-ready "valgrind" "libclang" "nasm")
@@ -132,7 +132,7 @@ bench *args: (local-ready "valgrind" "libclang" "nasm")
     acacia_local_env {{ quote(justfile_directory()) }}
     exec cargo run --quiet -p acacia-bench --locked -- "$@"
 
-# Build the full development bundle; install/reinstall/uninstall manage the normal app, dev manages slots.
+# Build a development bundle, core unless one is named; install/reinstall/uninstall manage the app, dev the slots.
 [group("build")]
 bundle *args: vendor-ready (local-ready "pkgconf" "ffmpeg" "libclang" "nasm")
     #!/bin/sh
@@ -142,7 +142,7 @@ bundle *args: vendor-ready (local-ready "pkgconf" "ffmpeg" "libclang" "nasm")
     acacia_local_env {{ quote(justfile_directory()) }}
     exec cargo run --quiet -p acacia-dev-bundle --locked --features acacia-ui,scripting-rs -- "$@"
 
-# Check package contracts; `sync` checks generated features, `plan` prints the editor plan.
+# Check package contracts; `sync` checks generated features, `plan` prints the editor plan of core unless one is named.
 [group("build")]
 packages *args:
     #!/bin/sh

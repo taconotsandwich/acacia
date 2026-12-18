@@ -1,15 +1,19 @@
 use super::super::registry::BenchmarkTarget;
+use acacia_dev_support::DEFAULT_ENGINE_PROFILE;
 use acacia_engine_packages::{
     CargoFeatureContext, EnginePackageKind, ResolvedEnginePackages, cargo_feature_context_for_crate,
     cargo_features_for_package, catalog, editor_build_profile_root, generated_default_cargo_features_for_context,
-    resolve_editor_build_plan, resolve_engine_packages, scoped_cargo_features,
+    resolve_bundled_editor_build_profile, resolve_editor_build_plan, resolve_engine_packages, scoped_cargo_features,
 };
 use std::{collections::BTreeSet, path::Path};
 
-/// Engine package selection requested via `--engine-profile`.
+/// The engine package selection a build runs at: `--engine-profile`, or the
+/// default when none is given.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(in crate::bench) struct SelectedEngineProfile {
     pub selector: String,
+    /// No `--engine-profile` was given.
+    pub default: bool,
     pub packages: ResolvedEnginePackages,
 }
 
@@ -27,54 +31,60 @@ pub(in crate::bench) struct CargoFeatureArgs {
     pub features: Vec<String>,
 }
 
-/// Resolves an explicit `--engine-profile` selector using the editor build-plan resolver.
+/// Resolves `--engine-profile` with the editor build-plan resolver, or the
+/// bundled [`DEFAULT_ENGINE_PROFILE`] when none is given.
 pub(in crate::bench) fn resolve_requested(
     root: &Path,
     selector: Option<&str>,
-) -> Result<Option<SelectedEngineProfile>, String> {
+) -> Result<SelectedEngineProfile, String> {
     let Some(selector) = selector else {
-        return Ok(None);
+        let profile =
+            resolve_bundled_editor_build_profile(DEFAULT_ENGINE_PROFILE).map_err(|error| error.to_string())?;
+        return Ok(SelectedEngineProfile {
+            selector: DEFAULT_ENGINE_PROFILE.to_owned(),
+            default: true,
+            packages: profile.packages,
+        });
     };
     let profile_root = editor_build_profile_root(root);
     let plan = resolve_editor_build_plan(&profile_root, selector).map_err(|error| error.to_string())?;
-    Ok(Some(SelectedEngineProfile {
+    Ok(SelectedEngineProfile {
         selector: selector.to_owned(),
+        default: false,
         packages: plan.packages,
-    }))
+    })
 }
 
-/// Resolves the scoped host context and enabled packages for `target`.
+/// Resolves the scoped host context and enabled packages for `target`: the
+/// selected packages, which must hold every package `target` requires.
 ///
 /// Returns `None` when `target`'s package has no engine-package-scoped `default` feature.
 pub(in crate::bench) fn resolve_target(
     target: &BenchmarkTarget,
-    selected: Option<&SelectedEngineProfile>,
+    selected: &SelectedEngineProfile,
 ) -> Result<Option<TargetCargoProfile>, String> {
     let Some(context) = scoped_host_context(target) else {
         return Ok(None);
     };
-    let required = target_required_packages(target, context)?;
-    let packages = match selected {
-        Some(profile) => {
-            let missing = required
-                .enabled()
-                .iter()
-                .filter(|id| !profile.packages.contains(id))
-                .cloned()
-                .collect::<Vec<_>>();
-            if !missing.is_empty() {
-                return Err(format!(
-                    "{}: engine profile '{}' lacks required packages: {}",
-                    target.id,
-                    profile.selector,
-                    missing.join(", ")
-                ));
-            }
-            profile.packages.clone()
-        }
-        None => required,
-    };
-    Ok(Some(TargetCargoProfile { context, packages }))
+    let missing = target_required_packages(target, context)?
+        .enabled()
+        .iter()
+        .filter(|id| !selected.packages.contains(id))
+        .cloned()
+        .collect::<Vec<_>>();
+    if !missing.is_empty() {
+        return Err(format!(
+            "{}: engine profile '{}'{} lacks required packages: {}; name them in --engine-profile",
+            target.id,
+            selected.selector,
+            if selected.default { " (default)" } else { "" },
+            missing.join(", ")
+        ));
+    }
+    Ok(Some(TargetCargoProfile {
+        context,
+        packages: selected.packages.clone(),
+    }))
 }
 
 /// Builds `--no-default-features` and `--features` arguments for a Cargo benchmark target.

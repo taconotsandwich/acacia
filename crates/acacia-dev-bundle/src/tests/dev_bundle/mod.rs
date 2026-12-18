@@ -541,7 +541,7 @@ fn linux_bundle_stages_no_editor_dispatcher_binary() {
 /// CLI-staging invariant, plan layer: the named `headless` engine profile
 /// deterministically resolves to a CLI-only bundle plan — no editor,
 /// launcher, or managed-editor artifacts, so it routes to the headless
-/// `stage_cli_bundle` path rather than a headed app. The default `full`
+/// `stage_cli_bundle` path rather than a headed app. The named `full`
 /// profile keeps its editor and launcher artifacts. Both flavors stage the
 /// CLI: staging the full CLI toolchain is a core-package invariant every
 /// bundle flavor upholds.

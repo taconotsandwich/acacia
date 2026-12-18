@@ -18,8 +18,11 @@ fn parses_editor_build_plan_options() {
     assert!(EditorBuildPlanOptions::parse(vec!["--shell".into()]).is_err());
 
     let defaults = EditorBuildPlanOptions::parse(Vec::new()).unwrap();
-    assert_eq!(defaults.engine_profile, "full");
+    assert_eq!(defaults.engine_profile, "core");
     assert_eq!(defaults.format, EditorBuildPlanFormat::Json);
+    // `full` is a plan only when named.
+    let full = EditorBuildPlanOptions::parse(vec!["--engine-profile=full".into()]).unwrap();
+    assert_eq!(full.engine_profile, "full");
 
     let trimmed = EditorBuildPlanOptions::parse(vec![
         "--engine-profile".into(),

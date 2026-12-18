@@ -2,14 +2,17 @@
 
 What the repository's development tool crates share: finding the
 workspace, running helper processes safely, reading tool pins, sampling
-the host, and the shape of a Just task binary.
+the host, the default engine profile, and the shape of a Just task
+binary.
 
 Package: none. Zone: dev.
 
 ## Responsibilities
 
 - Owns the conventions every task binary follows: how it starts, how it
-  parses arguments, how it prints help and how it reports failure.
+  parses arguments, how it prints help, how it reports failure, and the
+  engine profile it resolves when no selector is given
+  (`DEFAULT_ENGINE_PROFILE`).
 - Owns contained helper processes (`run_captured_command`), workspace
   path resolution, `git ls-files` enumeration, Cargo metadata and target
   directories, and host telemetry.
@@ -22,7 +25,7 @@ Package: none. Zone: dev.
 
 | Module | Responsibility |
 |---|---|
-| `src/lib.rs`, `arguments` | `workspace_root` (`WorkspaceRootError`), `task_exit`, `print_task_help`, `simple_task` (`SimpleTaskError`), `SelectionOptions`, `require_tool_in_path` (`ToolRequirementError`); `prepare_clap_args`, `parse_clap` (`ParseArgsError`) |
+| `src/lib.rs`, `arguments` | `DEFAULT_ENGINE_PROFILE`, `workspace_root` (`WorkspaceRootError`), `task_exit`, `print_task_help`, `simple_task` (`SimpleTaskError`), `SelectionOptions`, `require_tool_in_path` (`ToolRequirementError`); `prepare_clap_args`, `parse_clap` (`ParseArgsError`) |
 | `environment` | `drop_cargo_run_environment` and `positive_env_usize` (`EnvVarError`) |
 | `process`, `process_unix`, `process_helpers` | `run_captured_command` and `VERIFIER_HELPER_TIMEOUT`; Unix termination-signal handling; `exit_status_label` |
 | `workspace_metadata`, `cargo_target` | `cargo metadata --no-deps` through a contained helper (`WorkspaceMetadataError`); `cargo_target_dir`, `current_host_triple`, `CargoTestTarget` |
@@ -67,6 +70,10 @@ Package: none. Zone: dev.
    the root, reached without symlinks and executable when declared so.
 6. Every task reports failure one way: `just task: <message>` on stderr
    and a failing exit code, through `task_exit`.
+7. `DEFAULT_ENGINE_PROFILE` is the one default of every task that takes
+   `--engine-profile`: `core`. The verifier, lint, coverage, proofs,
+   package plans, bundles and benchmarks resolve it when no selector is
+   given, so a wider profile runs only when it is named.
 
 ## Dependencies
 

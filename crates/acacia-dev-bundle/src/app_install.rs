@@ -80,7 +80,7 @@ pub(crate) fn install(
     if let Some(signing) = &signing {
         package::check_signing_identity(&root, signing)?;
     }
-    let output = build_bundle(vec!["--release".to_string()], overrides.clone())?;
+    let output = build_bundle(release_build_args(), overrides.clone())?;
     let command = transaction::install(&output.bundle_path, &layout, |staged| {
         crate::dev_bundle::finish_native_libs(&root, &layout.bundle_at(staged))?;
         if let Some(signing) = &signing {
@@ -96,6 +96,12 @@ pub(crate) fn install(
         eprintln!("warning: {warning}");
     }
     Ok(())
+}
+
+/// The `bundle build` arguments of the normal application: a release build
+/// of the full profile, named so it never takes the development default.
+fn release_build_args() -> Vec<String> {
+    ["full", "--release"].map(str::to_string).to_vec()
 }
 
 pub(crate) fn uninstall(args: Vec<String>) -> Result<(), BundleError> {

@@ -43,22 +43,22 @@ Package: none. Zone: dev.
 
 ## Flow
 
-1. `build_bundle` takes the staging lock, resolves the plan, captures the
-   engine identity, builds .NET and the cargo binaries, then checks the
-   identity is unchanged. The CLI and play child use `scoped_cargo_features`
-   from `acacia-engine-packages`; the CLI also enables `import`, and
-   `editor` when the selection has `acacia-editor`.
+1. `build_bundle` takes the staging lock, resolves the plan (`core` unless
+   named), captures the engine identity, builds .NET and the cargo binaries,
+   then checks the identity is unchanged. The CLI and play child use
+   `scoped_cargo_features` from `acacia-engine-packages`; the CLI also
+   enables `import`, and `editor` when the selection has `acacia-editor`.
 2. A plan with the editor or launcher artifact builds both applications and
    stages a headed bundle (target/dev-app.noindex/acacia.app on macOS,
    target/dev-bundle/acacia-<platform> on Linux); otherwise a CLI-only tree
    is staged under target/dev-bundle, with the engine source snapshot.
 3. With `--package`, the stage is deep-copied to real files, given its
    native libraries, signed and wrapped in a DMG, or archived as `.tar.gz`.
-4. `install` builds a release bundle, copies it into a transaction
-   directory, bundles the native libraries into the copy, signs it on macOS
-   and commits payload, desktop entry, receipt and `acacia` link together.
-   `dev install` builds into a named slot, re-pointing the command links
-   only when that slot is active.
+4. `install` builds a release bundle of the named `full` profile, copies it
+   into a transaction directory, bundles the native libraries into the copy,
+   signs it on macOS and commits payload, desktop entry, receipt and
+   `acacia` link together. `dev install` builds into a named slot,
+   re-pointing the command links only when that slot is active.
 
 ## Invariants and decisions
 

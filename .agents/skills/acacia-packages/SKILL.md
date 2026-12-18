@@ -14,8 +14,8 @@ builds and stages runnable development bundles from the same selector.
 ## 1. Selectors: profiles and package closures
 
 Both `just packages plan --engine-profile <selector>` and
-`just bundle build [<selector>]` take one selector (defaulting to `full`
-when omitted):
+`just bundle build [<selector>]` take one selector (defaulting to `core`
+when omitted, like every entry point that takes one):
 
 | Selector | Resolves to |
 |---|---|
@@ -23,19 +23,20 @@ when omitted):
 | `editor-core` | `acacia-editor` closure (`acacia-core,acacia-editor,acacia-input,acacia-rendering,acacia-ui,acacia-window`; adds `managed-editor,editor-app,launcher`) |
 | `2d`, `3d` | dimension-focused editor bundles |
 | `headless` | `*` excluding `acacia-editor` (`cli,managed-engine`) |
-| `full` | `acacia-editor` plus every optional package (full headed bundle) |
+| `full` | `acacia-editor` plus every optional package (full headed bundle); the release install's and CI tier runs' profile, never a development one |
 | `<path>.toml` | custom editor build profile TOML |
 | `<pkg>` or `<pkg1>,<pkg2>` | canonical `acacia-*` ids resolved to `acacia-core` plus their transitive `requires` closure |
 
 Bundled profile files sit under
 `crates/acacia-engine-packages/profiles/editor/<id>.toml`.
 
-Every build you run of something a profile scopes goes through the
-narrowest profile or package list that covers your change (`core`,
-`editor-core`, `2d`, `3d`, or explicit `acacia-*` ids): the composition
-roots, the managed assemblies and the bundles. Their `default` features
-turn on every package, so a build without the profile is a `full` build. Never default to `full` or loop over every bundled
-profile outside final integration or bundle verification.
+Every build you run of something a profile scopes goes through `core`
+or the comma list of the engine packages your change is in: the
+composition roots, the managed assemblies and the bundles. Their
+`default` features turn on every package, so a bare cargo build of one
+without the profile's feature list is a `full` build. `full` belongs only
+to the release install and the CI recipes that name it; never build at
+it, at a derived profile or at every bundled profile for development.
 
 ## 2. `just packages plan` and narrow inner-loop builds
 
@@ -87,13 +88,13 @@ AcaciaEditor=true AcaciaEnginePackageDefines="$managed_defines" dotnet build dot
 Each crate with a feature list above builds with `--no-default-features`
 and that list, for `check`, `clippy`, `test`, `bench` and `run` alike.
 
-`just check` and `just plan` take `--engine-profile <selector>` (defaulting
-to the minimum profile derived from the change, or `full` with no change;
-see `.agents/skills/acacia-check/SKILL.md`). `just prove mutants` and
-`just coverage` take the same option and default and pass it to every plan
-and check they run (see the acacia-prove and acacia-coverage skills).
-`just bench build` and `just bench run` accept `--engine-profile <selector>`
-(defaulting to each target's own required packages when omitted).
+`just check`, `just plan` and `just lint` take `--engine-profile <selector>`
+(defaulting to `core`; see `.agents/skills/acacia-check/SKILL.md`).
+`just prove` (mutants, Kani and Miri) and `just coverage` take the same
+option and default and pass it to every plan and check they run (see the
+acacia-prove and acacia-coverage skills). `just bench build` and
+`just bench run` accept `--engine-profile <selector>` with the same
+default, and refuse a target whose required packages the profile lacks.
 
 Notice why `AcaciaEnginePackageDefines` is set in the environment: MSBuild
 splits unescaped `;` on `-p:Name=a;b`, so `-p:` without `%3B` escaping

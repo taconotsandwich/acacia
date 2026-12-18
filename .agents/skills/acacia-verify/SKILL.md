@@ -12,8 +12,8 @@ run each check and how to read the result.
 
 While iterating on one crate, compile and lint just that crate with the
 single-crate clippy. Every build of something a profile scopes goes
-through the narrowest engine profile or package selector that covers the
-change (`.agents/skills/acacia-packages/SKILL.md`): a composition root
+through `core` or the comma list of the engine packages the change is in
+(`.agents/skills/acacia-packages/SKILL.md`): a composition root
 (`acacia-runtime`, `acacia-editor-app`, `acacia-editor-cli`, `acacia-cli`,
 `acacia-import`, `acacia-play-child`), a staged bundle or the managed
 `Acacia.Engine`/`Acacia.Editor` assembly. Their defaults build every
@@ -23,11 +23,10 @@ package.
 
 When the change is ready, run the covering script once.
 
-`just check` and `just plan` default to the minimum engine profile derived
-from the change (`--covering` paths when given, or else the branch's diff
-against `main`); with no changed paths, or when asked explicitly with
-`--engine-profile full`, the profile is `full`. Pass
-`--engine-profile <selector>` to override the derived profile. Steps that
+`just check` and `just plan` default to the `core` engine profile, whatever
+the change. Pass `--engine-profile` with the comma list of the engine
+packages the change is in when it reaches past `core`; `full` belongs only
+to the release install and the CI recipes that name it. Steps that
 require packages outside the profile or carry `profile=full` are reported
 as left out (`outside profile` or `full only`) in `plan`, `plan --json` and
 the summary alongside host and producer reasons.

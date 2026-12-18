@@ -22,9 +22,9 @@ fn main() -> ExitCode {
         [command, paths] if command == "covering" => {
             acacia_dev_support::task_exit(acacia_dev_catalog::covering::print(paths))
         }
-        [command, selector, covering] if command == "engine-profile" => acacia_dev_support::task_exit(
-            acacia_dev_catalog::engine_profile::print_engine_profile(selector, covering),
-        ),
+        [command, selector] if command == "engine-profile" => {
+            acacia_dev_support::task_exit(acacia_dev_catalog::engine_profile::print_engine_profile(selector))
+        }
         _ => acacia_dev_support::task_exit(acacia_dev_catalog::rows::rows(args)),
     }
 }

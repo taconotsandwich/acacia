@@ -62,7 +62,7 @@ pub(crate) fn mutants(args: Vec<String>) -> Result<(), String> {
         println!("  render  Test render configuration; every counted mutant must be caught.");
         println!("  sweep   Run the full workspace sweep; manual/overnight only.");
         println!("  --engine-profile <selector>  Scope every just plan and just check of the run to this");
-        println!("          engine profile; defaults to the profile derived from the files the scope mutates.");
+        println!("          engine profile; defaults to core. Name the changed packages for a wider run.");
         println!("  -h, --help  Show this help.");
         return Ok(());
     }
@@ -124,21 +124,17 @@ struct MutationOptions {
     #[arg(long)]
     shard: Option<String>,
     /// The engine profile every `just plan` and `just check` of the run is
-    /// scoped to; else the one derived from what the scope mutates.
+    /// scoped to; else the default, `core`.
     #[arg(long)]
     engine_profile: Option<String>,
     #[arg(long)]
     help: bool,
 }
 
-/// The run's one engine profile, given or derived from `scope`, announced
-/// before the gate plans with it.
-fn engine_profile(
-    root: &Path,
-    options: &MutationOptions,
-    scope: profile::Scope<'_>,
-) -> Result<profile::EngineProfile, String> {
-    let profile = profile::resolve(root, options.engine_profile.as_deref(), scope)?;
+/// The run's one engine profile, given or the default, announced before the
+/// gate plans with it.
+fn engine_profile(root: &Path, options: &MutationOptions) -> Result<profile::EngineProfile, String> {
+    let profile = profile::resolve(root, options.engine_profile.as_deref())?;
     println!("{}", profile.announce());
     Ok(profile)
 }
@@ -200,7 +196,7 @@ fn run_diff(root: &Path, base: &str, options: &MutationOptions, ledger: &[ledger
         println!("No Rust source changes to test.");
         return Ok(());
     }
-    let profile = engine_profile(root, options, profile::Scope::Diff { base })?;
+    let profile = engine_profile(root, options)?;
     let gate = gate::Gate::load(root, &options.host_tiers, &options.cross_tiers, profile)?;
     let packages = scoped_packages(root, &gate, Some(&changed))?;
     if packages.is_empty() {
@@ -223,7 +219,7 @@ fn run_diff(root: &Path, base: &str, options: &MutationOptions, ledger: &[ledger
 }
 
 fn run_sweep(root: &Path, options: &MutationOptions, ledger: &[ledger::Entry]) -> Result<(), String> {
-    let profile = engine_profile(root, options, profile::Scope::Everything)?;
+    let profile = engine_profile(root, options)?;
     let gate = gate::Gate::load(root, &options.host_tiers, &options.cross_tiers, profile)?;
     let packages = scoped_packages(root, &gate, None)?;
     if packages.is_empty() {
@@ -259,7 +255,7 @@ fn run_package(
         println!("==> The sample of {package}: shard {shard}, from {}", samples::SAMPLES);
     }
     let output = gate::package_output(root, package, shard.as_deref())?;
-    let profile = engine_profile(root, options, profile::Scope::Package(package))?;
+    let profile = engine_profile(root, options)?;
     let gate = gate::Gate::load(root, &options.host_tiers, &options.cross_tiers, profile)?;
     gate.require_package(package)?;
     for test_package in &options.test_package {
@@ -302,7 +298,7 @@ fn run_package(
 }
 
 fn run_render(root: &Path, options: &MutationOptions, ledger: &[ledger::Entry]) -> Result<(), String> {
-    let profile = engine_profile(root, options, profile::Scope::Files(&RENDER_FILES))?;
+    let profile = engine_profile(root, options)?;
     let gate = gate::Gate::load(root, &options.host_tiers, &options.cross_tiers, profile)?;
     gate.require_package("acacia-render")?;
     let render_packages = ["acacia-render".to_string()];

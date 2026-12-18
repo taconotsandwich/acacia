@@ -99,6 +99,12 @@ generates what they say about packages from the two catalogs:
 
 The editor engine profiles (`core`, `editor-core`, `2d`, `3d`, `headless`,
 `full`) are TOML files in `crates/acacia-engine-packages/profiles/editor/`.
+Every task that takes `--engine-profile` (`just check`, `plan`, `lint`,
+`coverage`, `prove`, `packages plan`, `bundle` and `bench`) runs at `core`
+when none is given: `DEFAULT_ENGINE_PROFILE` in `acacia-dev-support`,
+which the verifier resolves in `acacia-dev-catalog`'s `resolve_profile`.
+A wider profile runs only where it is named; the release install and the
+shared CI tier runs name `full`.
 The acacia-packages skill covers selectors, scoped builds and contracts.
 
 ## Layers and dependency rules

@@ -2,7 +2,7 @@
 # checkout under a test/ directory would otherwise ignore every file.
 coverage-ignore := '^' + replace_regex(justfile_directory(), '[\\.+*?()|\[\]{}^$]', '\$0') + '(/.*)?(bindings/output/|crates/acacia-bindgen/|-derive/|/tests?/)'
 
-# Collect Rust or dotnet coverage; check enforces the floor, html and open render reports.
+# Collect Rust or dotnet coverage at core unless a profile is named; check enforces the floor, html and open render reports.
 [group("quality")]
 coverage *args: (local-ready "jq")
     #!/usr/bin/env bash

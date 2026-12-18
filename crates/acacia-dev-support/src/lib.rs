@@ -1,5 +1,6 @@
 //! What the workspace's development tool crates share: finding the workspace,
-//! running helpers, reading tool pins, and the shape of a Just task's binary.
+//! running helpers, reading tool pins, the default engine profile, and the
+//! shape of a Just task's binary.
 
 use std::{
     env, fmt, io,
@@ -24,6 +25,11 @@ mod workspace_metadata;
 pub use arguments::{ParseArgsError, parse_clap, prepare_clap_args};
 pub use environment::{EnvVarError, drop_cargo_run_environment, positive_env_usize};
 pub use workspace_metadata::{WorkspaceMetadataError, workspace_metadata};
+
+/// The engine profile selector every task that takes `--engine-profile`
+/// resolves when none is given: the core package alone. A wider profile runs
+/// only when a selector names it.
+pub const DEFAULT_ENGINE_PROFILE: &str = "core";
 
 #[derive(Debug)]
 pub enum SimpleTaskError {

@@ -306,7 +306,9 @@ _worker-attempt:
     fi
     mapfile -d '' -t command < <(jq -j '(.command // [])[] | ., "\u0000"' <<<"$spec")
     selection=()
-    mapfile -d '' -t selection < <(jq -j '.tiers[], (.skip_tiers[] | "--skip-tier", .), (.only[] | "--only", .) | ., "\u0000"' <<<"$spec")
+    # A tier run checks the full engine profile: the push gate covers every package.
+    mapfile -d '' -t selection < <(jq -j '.tiers[], (.skip_tiers[] | "--skip-tier", .), (.only[] | "--only", .),
+        "--engine-profile", "full" | ., "\u0000"' <<<"$spec")
     if ((${#command[@]} == 0)); then
         plan_started=$(now)
         execute "$directory/plan.json" "$directory/plan.log" just plan "${selection[@]}" --json

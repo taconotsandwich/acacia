@@ -6,6 +6,7 @@ use std::{
     path::{Component, Path, PathBuf},
 };
 
+use acacia_dev_support::DEFAULT_ENGINE_PROFILE;
 use acacia_paths::install::Bundle;
 
 use crate::{
@@ -322,7 +323,7 @@ fn print_bundle_help() {
     println!("Manage named development slots and their command links.");
     println!();
     println!("Commands:");
-    println!("  install <id> [selector]          Install a named slot; defaults to full.");
+    println!("  install <id> [selector]          Install a named slot; defaults to {DEFAULT_ENGINE_PROFILE}.");
     println!("  use <id>                         Activate one installed slot.");
     println!("  list                             List installed slots.");
     println!("  uninstall <id>                   Remove one installed slot.");

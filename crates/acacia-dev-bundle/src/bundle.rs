@@ -1,3 +1,5 @@
+use acacia_dev_support::DEFAULT_ENGINE_PROFILE;
+
 use crate::BundleError;
 
 /// Run a bundle command; the player builds take `overrides`, the user
@@ -32,9 +34,9 @@ pub fn cmd_bundle(mut args: Vec<String>, overrides: acacia_build::EnvOverrides) 
 fn print_help() {
     println!("Usage: just bundle [command] [arguments]");
     println!();
-    println!("Default: build the full development bundle for this host.");
+    println!("Default: build the {DEFAULT_ENGINE_PROFILE} development bundle for this host.");
     println!();
-    println!("  build [profile-or-package]  Build and stage a bundle; defaults to full.");
+    println!("  build [profile-or-package]  Build and stage a bundle; defaults to {DEFAULT_ENGINE_PROFILE}.");
     println!("  install                     Build and install the full release application.");
     println!("  reinstall                   Rebuild and replace the installed application.");
     println!("  uninstall                   Remove the normal application installation.");
