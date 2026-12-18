@@ -15,7 +15,7 @@ use acacia_render::camera::CurrentRenderCameraOutput;
 use acacia_render::config::insert_feature_in_canonical_order;
 use acacia_render::motion::{MOTION, MOTION_FORMAT};
 use acacia_render::{
-    AcaciaRenderFeature, AcaciaRenderPipeline as FramePipeline, PipelineSlot, RenderGraph, RenderResources,
+    AcaciaRenderFeature, AcaciaRenderer as FramePipeline, PipelineSlot, RenderGraph, RenderResources,
     RenderTargetSettings, ResourceSizing,
 };
 use acacia_rhi::{

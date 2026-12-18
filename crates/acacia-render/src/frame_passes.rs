@@ -7,7 +7,7 @@ use crate::camera::CameraViewport;
 use crate::driver::{configure_graph_extents, execute_graph};
 use crate::frame_target::FrameTarget;
 use crate::graph::RenderGraph;
-use crate::pipeline::{AcaciaRenderPipeline, CameraRenderers};
+use crate::pipeline::{AcaciaRenderer, CameraRenderers};
 use crate::target_settings::RenderTargetSettings;
 
 /// The frame graph, kept from one frame to the next so its compiled form
@@ -29,10 +29,10 @@ impl FrameRenderGraph {
     }
 }
 
-fn for_each_frame_pipeline(world: &World, live: &AcaciaRenderPipeline, mut visit: impl FnMut(&AcaciaRenderPipeline)) {
+fn for_each_frame_pipeline(world: &World, live: &AcaciaRenderer, mut visit: impl FnMut(&AcaciaRenderer)) {
     visit(live);
     if let Some(renderers) = world.get_resource::<CameraRenderers>() {
-        for pipeline in renderers.pipelines() {
+        for pipeline in renderers.renderers() {
             visit(pipeline);
         }
     }
@@ -41,7 +41,7 @@ fn for_each_frame_pipeline(world: &World, live: &AcaciaRenderPipeline, mut visit
 /// Whether the same live, authored or camera-kind traversal will build this
 /// frame feature. Capture/output filters do not suppress shared frame work.
 pub fn frame_schedules_feature(world: &World, id: &str) -> bool {
-    let Some(live) = world.get_resource::<AcaciaRenderPipeline>() else {
+    let Some(live) = world.get_resource::<AcaciaRenderer>() else {
         return false;
     };
     let mut scheduled = false;
@@ -67,7 +67,7 @@ pub(crate) fn run_frame_passes(world: &mut World, frame_target: &FrameTarget, ta
     {
         let world: &World = world;
         let mut built = Vec::new();
-        let live = world.resource::<AcaciaRenderPipeline>();
+        let live = world.resource::<AcaciaRenderer>();
         for_each_frame_pipeline(world, &live, |pipeline| {
             pipeline.build_frame_graph(graph, world, &mut built);
         });

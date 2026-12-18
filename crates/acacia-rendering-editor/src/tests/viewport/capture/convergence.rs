@@ -247,12 +247,12 @@ mod tests {
         if renderer
             .app
             .world
-            .get_resource::<acacia_render::AcaciaRenderPipeline>()
+            .get_resource::<acacia_render::AcaciaRenderer>()
             .is_none()
         {
             renderer.app.add_plugin(acacia_render::RenderCorePlugin);
             renderer.app.add_resource(acacia_render::RenderGraph::new(16, 16));
-            renderer.app.add_resource(acacia_render::AcaciaRenderPipeline::new());
+            renderer.app.add_resource(acacia_render::AcaciaRenderer::new());
             renderer
                 .app
                 .add_exclusive_system(acacia_ecs::Phase::Render, acacia_render::render_pipeline_system);

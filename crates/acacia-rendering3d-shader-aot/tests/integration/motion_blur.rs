@@ -3,7 +3,7 @@ use acacia_ecs::{Entity, WorldTransform3D};
 use acacia_gpu::GpuDevice;
 use acacia_post::{AcaciaMotionBlurFeature, MotionBlurConfig};
 use acacia_render::config::insert_feature_in_canonical_order;
-use acacia_render::{AcaciaRenderPipeline, FrameTarget};
+use acacia_render::{AcaciaRenderer, FrameTarget};
 use acacia_render3d::{Camera3D, CameraEffects, MeshFilter, MeshRenderer};
 use glam::Vec2;
 
@@ -26,7 +26,7 @@ impl BlurView {
         app.world.get_component_mut::<Camera3D>(camera).unwrap().effects = CameraEffects::MOTION_BLUR;
         let cube = spawn_cube(&mut app, unlit_blue(), Vec2::new(8.0, 24.0));
         spawn_cube(&mut app, unlit_blue(), Vec2::new(44.0, 24.0));
-        let pipeline = app.world.resource_mut::<AcaciaRenderPipeline>();
+        let pipeline = app.world.resource_mut::<AcaciaRenderer>();
         pipeline.set_feature_enabled("acacia::anti_aliasing", false);
         pipeline.set_feature_enabled("acacia::bloom", false);
         insert_feature_in_canonical_order(

@@ -35,8 +35,8 @@ fn normal() -> PipelineSlot {
 
 /// The prepass, a copy of the depth before the opaque pass that also makes
 /// it, and an effect reading the normals after it.
-fn pipeline() -> AcaciaRenderPipeline {
-    let mut pipeline = AcaciaRenderPipeline::new();
+fn pipeline() -> AcaciaRenderer {
+    let mut pipeline = AcaciaRenderer::new();
     pipeline.add_feature(Box::new(Prepass));
     pipeline.add_feature(test_feature(
         "depth_copy",
@@ -48,7 +48,7 @@ fn pipeline() -> AcaciaRenderPipeline {
     pipeline
 }
 
-fn drawn(pipeline: &AcaciaRenderPipeline) -> Vec<&'static str> {
+fn drawn(pipeline: &AcaciaRenderer) -> Vec<&'static str> {
     pipeline
         .feature_info()
         .iter()

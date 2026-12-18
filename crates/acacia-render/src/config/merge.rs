@@ -1,11 +1,11 @@
 use acacia_binary::Table;
 
-use crate::feature::AcaciaRenderPipelineFeatureInfo;
-use crate::{AcaciaRenderFeature, AcaciaRenderPipeline};
+use crate::feature::AcaciaRenderFeatureInfo;
+use crate::{AcaciaRenderFeature, AcaciaRenderer, CameraSourceKind};
 
 use super::rendering_path::{authored_rendering_path, shape_for_rendering_path};
 use super::validation::{is_2d_renderer_config, validate_renderer_asset_type};
-use super::{AcaciaRendererConfig, AcaciaRendererContext, RenderConfigError};
+use super::{AcaciaRendererConfig, RenderConfigError};
 
 /// Canonical pipeline ordering rank for a builtin feature id. Lower ranks sort
 /// earlier. Derived from the same ordering knowledge `validate_authored_pipeline_order`
@@ -125,10 +125,10 @@ fn canonical_2d_feature_rank(id: &str) -> Option<u32> {
     Some(rank)
 }
 
-fn canonical_feature_rank_in_context(id: &str, context: AcaciaRendererContext) -> Option<u32> {
+fn canonical_feature_rank_in_context(id: &str, context: CameraSourceKind) -> Option<u32> {
     match context {
-        AcaciaRendererContext::Renderer3D => canonical_feature_rank(id),
-        AcaciaRendererContext::Renderer2D => canonical_2d_feature_rank(id).or_else(|| canonical_feature_rank(id)),
+        CameraSourceKind::Camera3D => canonical_feature_rank(id),
+        CameraSourceKind::Camera2D => canonical_2d_feature_rank(id).or_else(|| canonical_feature_rank(id)),
     }
 }
 
@@ -144,10 +144,10 @@ fn canonical_feature_rank_in_context(id: &str, context: AcaciaRendererContext) -
 /// thus skipped), the feature appends at the end.
 #[cfg(test)]
 pub(crate) fn canonical_insert_index(existing_ids: &[&str], new_rank: u32) -> usize {
-    canonical_insert_index_in_context(existing_ids, new_rank, AcaciaRendererContext::Renderer3D)
+    canonical_insert_index_in_context(existing_ids, new_rank, CameraSourceKind::Camera3D)
 }
 
-fn canonical_insert_index_in_context(existing_ids: &[&str], new_rank: u32, context: AcaciaRendererContext) -> usize {
+fn canonical_insert_index_in_context(existing_ids: &[&str], new_rank: u32, context: CameraSourceKind) -> usize {
     for (index, id) in existing_ids.iter().enumerate() {
         if let Some(rank) = canonical_feature_rank_in_context(id, context)
             && rank > new_rank
@@ -160,12 +160,12 @@ fn canonical_insert_index_in_context(existing_ids: &[&str], new_rank: u32, conte
 
 /// Insert a plugin's `feature` into a 3D `pipeline` at its canonical position
 /// among the features already there, or at the end when it has none.
-pub fn insert_feature_in_canonical_order(pipeline: &mut AcaciaRenderPipeline, feature: Box<dyn AcaciaRenderFeature>) {
+pub fn insert_feature_in_canonical_order(pipeline: &mut AcaciaRenderer, feature: Box<dyn AcaciaRenderFeature>) {
     let index = match canonical_feature_rank(feature.id()) {
         Some(rank) => {
             let info = pipeline.feature_info();
             let ids: Vec<&str> = info.iter().map(|f| f.id).collect();
-            canonical_insert_index_in_context(&ids, rank, AcaciaRendererContext::Renderer3D)
+            canonical_insert_index_in_context(&ids, rank, CameraSourceKind::Camera3D)
         }
         None => pipeline.feature_count(),
     };
@@ -176,7 +176,7 @@ fn canonical_replacement_index_in_context(
     existing_ids: &[&str],
     previous_index: usize,
     new_rank: u32,
-    context: AcaciaRendererContext,
+    context: CameraSourceKind,
 ) -> usize {
     let anchor = previous_index.min(existing_ids.len());
     let start = existing_ids[..anchor]
@@ -198,7 +198,7 @@ fn canonical_replacement_index_in_context(
 /// construction context from this predicate (a pure-2D baseline builds
 /// swapchain-targeting variants; any other baseline builds the mid-chain "ldr"
 /// variants).
-fn baseline_is_pure_2d(info: &[AcaciaRenderPipelineFeatureInfo]) -> bool {
+fn baseline_is_pure_2d(info: &[AcaciaRenderFeatureInfo]) -> bool {
     info.iter().any(|f| f.id == "acacia::sprites")
         && !info.iter().any(|f| f.id == "acacia::opaque")
         && !info.iter().any(|f| f.id == "acacia::gbuffer")
@@ -211,10 +211,7 @@ fn baseline_is_pure_2d(info: &[AcaciaRenderPipelineFeatureInfo]) -> bool {
 /// shape, because a combined editor viewport pipeline is a legitimate host. A
 /// 3D renderer has no such check: the merge shapes the pipeline for the
 /// rendering path it names.
-fn validate_sprites_host(
-    config: &AcaciaRendererConfig,
-    pipeline: &AcaciaRenderPipeline,
-) -> Result<(), RenderConfigError> {
+fn validate_sprites_host(config: &AcaciaRendererConfig, pipeline: &AcaciaRenderer) -> Result<(), RenderConfigError> {
     if !is_2d_renderer_config(config) || pipeline.has_feature("acacia::sprites") {
         return Ok(());
     }
@@ -233,7 +230,7 @@ enum MergeOp {
         id: String,
         enabled: bool,
         rank: Option<u32>,
-        context: AcaciaRendererContext,
+        context: CameraSourceKind,
     },
     /// Replace the feature already present at `id` (authored config wins).
     Replace {
@@ -241,7 +238,7 @@ enum MergeOp {
         feature: Box<dyn AcaciaRenderFeature>,
         enabled: bool,
         rank: Option<u32>,
-        context: AcaciaRendererContext,
+        context: CameraSourceKind,
     },
     /// Insert an absent feature; its index is recomputed at apply time against
     /// the by-then-current pipeline so earlier inserts shift it correctly.
@@ -250,7 +247,7 @@ enum MergeOp {
         feature: Box<dyn AcaciaRenderFeature>,
         enabled: bool,
         rank: u32,
-        context: AcaciaRendererContext,
+        context: CameraSourceKind,
     },
 }
 
@@ -277,14 +274,14 @@ enum MergeOp {
 ///     home: loud error.
 fn plan_authored_merge<F>(
     config: &AcaciaRendererConfig,
-    pipeline: &AcaciaRenderPipeline,
+    pipeline: &AcaciaRenderer,
     mut build_feature: F,
 ) -> Result<Vec<MergeOp>, RenderConfigError>
 where
     F: FnMut(
         &str,
         &Table,
-        AcaciaRendererContext,
+        CameraSourceKind,
     ) -> Result<Box<dyn AcaciaRenderFeature>, Box<dyn std::error::Error + Send + Sync>>,
 {
     validate_renderer_asset_type(config)?;
@@ -302,9 +299,9 @@ where
     // In real players the config dimension and pipeline shape always coincide, so
     // this matches `renderer_context(config)` there.
     let context = if baseline_is_pure_2d(&pipeline.feature_info()) {
-        AcaciaRendererContext::Renderer2D
+        CameraSourceKind::Camera2D
     } else {
-        AcaciaRendererContext::Renderer3D
+        CameraSourceKind::Camera3D
     };
     for feature_config in &config.features {
         let id = feature_config.id.as_str();
@@ -357,7 +354,7 @@ where
 
 /// Apply pre-validated merge operations to the live pipeline. Infallible by
 /// construction: every operation was resolved by [`plan_authored_merge`].
-fn apply_authored_merge(ops: Vec<MergeOp>, pipeline: &mut AcaciaRenderPipeline) {
+fn apply_authored_merge(ops: Vec<MergeOp>, pipeline: &mut AcaciaRenderer) {
     for op in ops {
         match op {
             MergeOp::Keep {
@@ -430,7 +427,7 @@ fn apply_authored_merge(ops: Vec<MergeOp>, pipeline: &mut AcaciaRenderPipeline) 
 /// GPU-cull/terrain passes a full replace cannot rebuild are carried through
 /// untouched. The pipeline is then shaped for the rendering path the renderer
 /// names, or for none when it is a 2D renderer or names none (see
-/// [`AcaciaRenderPipeline::shape_for`]), whatever path it was shaped for before:
+/// [`AcaciaRenderer::shape_for`]), whatever path it was shaped for before:
 /// each feature the renderer turns on that the path draws without comes back
 /// as one message, and the pipeline draws without it.
 ///
@@ -441,14 +438,14 @@ fn apply_authored_merge(ops: Vec<MergeOp>, pipeline: &mut AcaciaRenderPipeline) 
 /// so an error leaves the pipeline untouched.
 pub fn merge_pipeline_config_into<F>(
     config: &AcaciaRendererConfig,
-    pipeline: &mut AcaciaRenderPipeline,
+    pipeline: &mut AcaciaRenderer,
     build_feature: F,
 ) -> Result<Vec<String>, RenderConfigError>
 where
     F: FnMut(
         &str,
         &Table,
-        AcaciaRendererContext,
+        CameraSourceKind,
     ) -> Result<Box<dyn AcaciaRenderFeature>, Box<dyn std::error::Error + Send + Sync>>,
 {
     let path = authored_rendering_path(config)?;
@@ -491,14 +488,14 @@ where
 /// read for `pipeline`'s shape, as the merge reads them for the pipeline it
 /// merges into.
 pub fn carry_over_features(
-    pipeline: &mut AcaciaRenderPipeline,
-    previous: AcaciaRenderPipeline,
+    pipeline: &mut AcaciaRenderer,
+    previous: AcaciaRenderer,
     mut carry: impl FnMut(&str) -> bool,
 ) {
     let context = if baseline_is_pure_2d(&pipeline.feature_info()) {
-        AcaciaRendererContext::Renderer2D
+        CameraSourceKind::Camera2D
     } else {
-        AcaciaRendererContext::Renderer3D
+        CameraSourceKind::Camera3D
     };
     // Below every canonical rank, for the features before all of them.
     let mut rank = 0;

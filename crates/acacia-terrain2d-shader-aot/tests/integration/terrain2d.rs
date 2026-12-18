@@ -10,7 +10,7 @@ use acacia_image::{ImageFormat, ImageLoader, Texture};
 use acacia_light2d::{AcaciaLightRenderFeature2D, LightActive2D, LightPlugin2D};
 use acacia_loader::AssetServer;
 use acacia_render::{
-    AcaciaRenderPipeline, FRAME_TARGET_GRAPH_OUTPUT, FrameTarget, FrameTargetKind, RenderGraph, RenderTargetSettings,
+    AcaciaRenderer, FRAME_TARGET_GRAPH_OUTPUT, FrameTarget, FrameTargetKind, RenderGraph, RenderTargetSettings,
     ScreenSize, feature::AcaciaRenderFeature,
 };
 use acacia_render2d::{
@@ -55,7 +55,7 @@ fn fixture(gpu: &GpuDevice, lit: bool, normal_rgba: [u8; 4], reflected: bool) ->
     app.add_resource(TextureStore::new());
     app.add_resource(ShaderVariantCache::new(Arc::new(shaders)));
     app.add_resource(RenderTargetSettings::default());
-    app.add_resource(AcaciaRenderPipeline::new());
+    app.add_resource(AcaciaRenderer::new());
     app.add_resource(ScreenSize {
         width: SIZE,
         height: SIZE,

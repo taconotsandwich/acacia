@@ -250,7 +250,7 @@ impl Scene {
     fn writes_the_depth_of_its_waves(&mut self, case: &str) {
         let probe = DepthProbe::new(&self.gpu, &self.app.world, self.sample_count);
         {
-            let pipeline = self.app.world.resource_mut::<acacia_render::AcaciaRenderPipeline>();
+            let pipeline = self.app.world.resource_mut::<acacia_render::AcaciaRenderer>();
             let index = pipeline
                 .feature_index("acacia::transparent")
                 .unwrap_or_else(|| pipeline.feature_count());
@@ -275,7 +275,7 @@ impl Scene {
         }
         self.app
             .world
-            .resource_mut::<acacia_render::AcaciaRenderPipeline>()
+            .resource_mut::<acacia_render::AcaciaRenderer>()
             .remove_feature(PROBE_FEATURE);
     }
 

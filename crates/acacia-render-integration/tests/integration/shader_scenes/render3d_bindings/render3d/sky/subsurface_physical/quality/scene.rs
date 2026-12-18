@@ -4,7 +4,7 @@ use acacia_gpu::{GpuDevice, TextureStore};
 use acacia_light3d::PointLight3D;
 use acacia_material::{DiffusionProfile, DiffusionProfileTable, PbrMaterial};
 use acacia_render::camera::ExposureMode;
-use acacia_render::{AcaciaRenderPipeline, FrameTargetDescriptor, RenderTargetSettings, ScreenSize};
+use acacia_render::{AcaciaRenderer, FrameTargetDescriptor, RenderTargetSettings, ScreenSize};
 use acacia_render3d::{Camera3D, MeshRenderer, ProjectionType};
 use glam::Vec3;
 
@@ -94,7 +94,7 @@ impl Scene {
                 ..Default::default()
             },
         );
-        let pipeline = app.world.resource_mut::<AcaciaRenderPipeline>();
+        let pipeline = app.world.resource_mut::<AcaciaRenderer>();
         pipeline.shape_for(Some(acacia_render::RenderingPath::Deferred));
         acacia_render::config::insert_feature_in_canonical_order(
             pipeline,

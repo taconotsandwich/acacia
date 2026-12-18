@@ -12,7 +12,7 @@ use acacia_material::{MaterialStore, UnlitMaterial};
 use acacia_mesh::primitives::cube_mesh;
 use acacia_post::{AcaciaDepthOfFieldFeature, DepthOfFieldConfig};
 use acacia_render::config::insert_feature_in_canonical_order;
-use acacia_render::{AcaciaRenderPipeline, CameraViewport, FrameTarget, RenderTargetSettings};
+use acacia_render::{AcaciaRenderer, CameraViewport, FrameTarget, RenderTargetSettings};
 use acacia_render3d::{Camera3D, CameraEffects, MaterialId, MeshFilter, MeshRenderer, ProjectionType};
 use glam::{Quat, Vec3};
 
@@ -97,7 +97,7 @@ fn set_lens(app: &mut App, camera3d: Entity, effects: CameraEffects, focus_dista
 /// blur what these tests read, and blur by at most `max_blur_radius` of the
 /// view height.
 fn add_depth_of_field(app: &mut App, max_blur_radius: f32) {
-    let pipeline = app.world.resource_mut::<AcaciaRenderPipeline>();
+    let pipeline = app.world.resource_mut::<AcaciaRenderer>();
     pipeline.set_feature_enabled("acacia::anti_aliasing", false);
     pipeline.set_feature_enabled("acacia::bloom", false);
     insert_feature_in_canonical_order(
@@ -219,7 +219,7 @@ fn check_split_screen(app: &mut App, target: &FrameTarget, gpu: &GpuDevice, came
     set_lens(app, right, blur, 0.1);
     let features = app
         .world
-        .resource::<AcaciaRenderPipeline>()
+        .resource::<AcaciaRenderer>()
         .feature_info()
         .into_iter()
         .map(|feature| (feature.id, feature.enabled))
@@ -242,7 +242,7 @@ fn check_split_screen(app: &mut App, target: &FrameTarget, gpu: &GpuDevice, came
     app.world.remove_resource::<acacia_post::CameraEffectAvailability>();
     assert_eq!(
         app.world
-            .resource::<AcaciaRenderPipeline>()
+            .resource::<AcaciaRenderer>()
             .feature_info()
             .into_iter()
             .map(|feature| (feature.id, feature.enabled))

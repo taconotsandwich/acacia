@@ -151,7 +151,7 @@ fn render_graph_pass_order_snapshot() {
 fn media_composition_follows_the_scene_color_snapshot() {
     use acacia_material::{AcaciaForwardTransmissiveFeature, AcaciaSceneColorCopyFeature, AcaciaSkyFeature};
     use acacia_render::camera::CurrentRenderCameraOutput;
-    use acacia_render::{AcaciaRenderPipeline, CameraClearMode, EnvironmentEffects};
+    use acacia_render::{AcaciaRenderer, CameraClearMode, EnvironmentEffects};
 
     for sky in [true, false] {
         for snapshot in [true, false] {
@@ -167,7 +167,7 @@ fn media_composition_follows_the_scene_color_snapshot() {
                 motion_vectors: false,
                 jitters: false,
             });
-            let mut pipeline = AcaciaRenderPipeline::new();
+            let mut pipeline = AcaciaRenderer::new();
             pipeline.add_feature(Box::new(AcaciaGBufferFeature));
             pipeline.add_feature(Box::new(AcaciaDepthCopyFeature));
             pipeline.add_feature(Box::new(AcaciaDeferredLightingFeature));

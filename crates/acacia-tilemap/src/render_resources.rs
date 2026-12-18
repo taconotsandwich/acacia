@@ -15,7 +15,7 @@ use acacia_app::App;
 use acacia_ecs::{Phase, Resource};
 use acacia_gpu::{GpuDevice, GpuError};
 use acacia_render::target_settings::RenderTargetSettings;
-use acacia_render::{AcaciaRenderPipeline, FRAME_TARGET_GRAPH_OUTPUT, FrameTarget, PipelineSlot};
+use acacia_render::{AcaciaRenderer, FRAME_TARGET_GRAPH_OUTPUT, FrameTarget, PipelineSlot};
 use acacia_render2d::{
     RenderPassTarget2D, SPRITES_FEATURE_ID, SpriteRenderResources, SpriteTargetSpace, atlas_bind_group_layout,
 };
@@ -264,7 +264,7 @@ fn tilemap_target_format(
     world: &acacia_ecs::world::World,
     settings: &RenderTargetSettings,
 ) -> acacia_rhi::TextureFormat {
-    if let Some(pipeline) = world.get_resource::<AcaciaRenderPipeline>()
+    if let Some(pipeline) = world.get_resource::<AcaciaRenderer>()
         && let Some(feature) = pipeline
             .feature_info()
             .into_iter()

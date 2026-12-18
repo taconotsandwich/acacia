@@ -1,5 +1,5 @@
 //! `TerrainRenderPlugin3D` — registers the three terrain render
-//! features into the active `AcaciaRenderPipeline` and installs the lazy
+//! features into the active `AcaciaRenderer` and installs the lazy
 //! `TerrainRenderResources` init system.
 //!
 //! Mirrors `acacia-tilemap::TilemapRenderPlugin2D`: lives in the same
@@ -11,7 +11,7 @@
 //! # Ordering
 //!
 //! Add this plugin **after** `acacia_material::UnlitPlugin`
-//! (which creates the `AcaciaRenderPipeline` resource) and `acacia_gpu::GpuPlugin`
+//! (which creates the `AcaciaRenderer` resource) and `acacia_gpu::GpuPlugin`
 //! (which creates `GpuDevice`). If either resource is missing the
 //! plugin logs a warning and proceeds without crashing — the
 //! lazy-init system will still run but produce no work.
@@ -28,7 +28,7 @@
 use acacia_app::{App, Plugin};
 use acacia_ecs::Phase;
 use acacia_render::config::insert_feature_in_canonical_order;
-use acacia_render::{AcaciaRenderPipeline, RenderOutputPreparers};
+use acacia_render::{AcaciaRenderer, RenderOutputPreparers};
 
 use crate::debug::{TerrainDebugSettings, TerrainRenderSettings};
 use crate::gpu_storage::{
@@ -47,7 +47,7 @@ pub struct TerrainRenderPlugin3D;
 
 impl Plugin for TerrainRenderPlugin3D {
     fn build(&self, app: &mut App) {
-        if let Some(pipeline) = app.world.get_resource_mut::<AcaciaRenderPipeline>() {
+        if let Some(pipeline) = app.world.get_resource_mut::<AcaciaRenderer>() {
             insert_feature_in_canonical_order(pipeline, Box::new(crate::forward::AcaciaTerrainForwardFeature));
             // Among the passes that write the G-buffer, before the ones that
             // read it.
@@ -56,7 +56,7 @@ impl Plugin for TerrainRenderPlugin3D {
             pipeline.add_feature(Box::new(AcaciaTerrainDebugLodFeature));
         } else {
             tracing::warn!(
-                "TerrainRenderPlugin3D: AcaciaRenderPipeline resource missing; terrain render features \
+                "TerrainRenderPlugin3D: AcaciaRenderer resource missing; terrain render features \
                  not registered. Add `UnlitPlugin` before `TerrainRenderPlugin3D`."
             );
         }

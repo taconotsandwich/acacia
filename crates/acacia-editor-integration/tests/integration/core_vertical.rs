@@ -13,7 +13,7 @@ use acacia_node::{
 };
 use acacia_physics3d::{Collider3D, ColliderProps3D, PhysicsWorld3D, Rigidbody3D};
 use acacia_physics3d_rapier::PhysicsPlugin3D;
-use acacia_render::{AcaciaRenderPipeline, RenderGraph};
+use acacia_render::{AcaciaRenderer, RenderGraph};
 use acacia_render3d::{Camera3D, MaterialId, MeshFilter, MeshRenderer, RenderPlugin3D};
 use uuid::Uuid;
 
@@ -93,14 +93,14 @@ fn core_plugins_bootstrap_headless_scene_and_run_frame() {
     assert!(app.world.get_resource::<AssetServer>().is_some());
     assert!(app.world.get_resource::<NodeComponentRegistry>().is_some());
     assert!(app.world.get_resource::<RenderGraph>().is_some());
-    assert!(app.world.get_resource::<AcaciaRenderPipeline>().is_some());
+    assert!(app.world.get_resource::<AcaciaRenderer>().is_some());
     assert!(app.world.get_resource::<DrawLists>().is_some());
     assert!(app.world.get_resource::<PhysicsWorld3D>().is_some());
     assert!(app.world.get_resource::<InputResource>().is_some());
     assert!(app.world.get_resource::<AudioState>().is_some());
 
     app.world
-        .resource::<AcaciaRenderPipeline>()
+        .resource::<AcaciaRenderer>()
         .validate()
         .expect("default ARP feature graph should validate");
     assert!(app.world.is_alive(renderable));

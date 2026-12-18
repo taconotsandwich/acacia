@@ -1,6 +1,6 @@
 use acacia_light3d::shadow::{ShadowConfig, ShadowQuality};
 use acacia_render::config::RenderFeatureConstructorRegistry;
-use acacia_render::{AcaciaRenderFeature, AcaciaRenderPipeline, RenderGraph};
+use acacia_render::{AcaciaRenderFeature, AcaciaRenderer, RenderGraph};
 
 use super::*;
 use acacia_scripting_core::StatusCode;
@@ -35,14 +35,14 @@ fn populated_registry() -> RenderFeatureConstructorRegistry {
 
 fn setup_empty() -> World {
     let mut world = World::new();
-    world.insert_resource(AcaciaRenderPipeline::new());
+    world.insert_resource(AcaciaRenderer::new());
     world.insert_resource(populated_registry());
     world
 }
 
 fn setup_populated() -> World {
     let mut world = World::new();
-    let mut pipeline = AcaciaRenderPipeline::new();
+    let mut pipeline = AcaciaRenderer::new();
     pipeline.add_feature(Box::new(TestFeature {
         id: "acacia::opaque",
         display_name: "Opaque Pass",

@@ -124,7 +124,7 @@ fn each_camera_evaluates_its_own_zones_before_preparation_and_building() {
     );
 
     acacia_zone::Zones::prepare(&mut world);
-    let mut pipeline = AcaciaRenderPipeline::new();
+    let mut pipeline = AcaciaRenderer::new();
     pipeline.add_feature(Box::new(ZoneFeature));
     world.insert_resource(pipeline);
     world.insert_resource(Observed::default());
@@ -134,7 +134,7 @@ fn each_camera_evaluates_its_own_zones_before_preparation_and_building() {
     let mut graph = RenderGraph::new(64, 64);
     let target = frame_target();
     let settings = RenderTargetSettings::default();
-    let mut frame = RenderPipelineFrame::begin(&mut world, &mut graph, &target, &settings);
+    let mut frame = AcaciaRenderPipelineFrame::begin(&mut world, &mut graph, &target, &settings);
     let outputs = [
         Some(acacia_zone::ZoneQuery::Query3D(
             acacia_zone::Zones::query_3d(&world, Vec3::ZERO, acacia_zone::ZoneLayerMask::new(1)).unwrap(),
@@ -173,7 +173,7 @@ fn each_camera_evaluates_its_own_zones_before_preparation_and_building() {
     );
     assert_eq!(*world.resource::<Observed>().built.lock().unwrap(), expected);
 
-    let _next = RenderPipelineFrame::begin(&mut world, &mut graph, &target, &settings);
+    let _next = AcaciaRenderPipelineFrame::begin(&mut world, &mut graph, &target, &settings);
     assert_eq!(
         *world.resource::<Observed>().frame_had_zones.lock().unwrap(),
         [false, false],

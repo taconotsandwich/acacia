@@ -27,7 +27,7 @@ fn particle_app(gpu: &GpuDevice, mixed: bool, samples: u32) -> (App, GpuTextureI
             .chain([sort])
             .collect();
         let mut app =
-            super::super::render2d_frame::render2d_app(gpu, &registries, acacia_render::AcaciaRenderPipeline::new());
+            super::super::render2d_frame::render2d_app(gpu, &registries, acacia_render::AcaciaRenderer::new());
         app.world.register_component::<RenderLayers>("RenderLayers");
         camera_app_from(gpu, app, TextureFormat::Rgba8UnormSrgb)
     }

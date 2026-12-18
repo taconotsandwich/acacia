@@ -15,8 +15,8 @@ pub mod settings;
 mod validation;
 
 pub use catalog::{
-    AcaciaRendererContext, AuthoredFeatureDescriptor, AuthoredFeatureDomain, authored_feature_catalog,
-    authored_feature_descriptor, authored_feature_required_package,
+    AuthoredFeatureDescriptor, AuthoredFeatureDomain, authored_feature_catalog, authored_feature_descriptor,
+    authored_feature_required_package,
 };
 pub use compiler::compile_authored_renderer;
 pub(crate) use compiler::{renderer_integer, renderer_number};

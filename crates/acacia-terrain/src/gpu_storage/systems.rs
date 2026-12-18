@@ -1,6 +1,6 @@
 use super::*;
 
-use acacia_render::AcaciaRenderPipeline;
+use acacia_render::AcaciaRenderer;
 use acacia_render::feature::AcaciaRenderFeature;
 
 use crate::render::AcaciaTerrainGBufferFeature;
@@ -90,7 +90,7 @@ pub fn allocate_terrain_gpu_storage_system(world: &mut World) {
 /// G-buffer pass: no rendering path but the deferred one draws terrain yet.
 fn warn_if_terrain_is_not_drawn(world: &World) {
     let id = AcaciaTerrainGBufferFeature.id();
-    let drawn = world.get_resource::<AcaciaRenderPipeline>().is_none_or(|pipeline| {
+    let drawn = world.get_resource::<AcaciaRenderer>().is_none_or(|pipeline| {
         pipeline
             .feature_info()
             .iter()

@@ -9,7 +9,7 @@ use acacia_gpu::api::{
 };
 use acacia_gpu::{GpuDevice, GpuTextureId, TextureStore};
 use acacia_render::feature::AcaciaRenderFeature;
-use acacia_render::{AcaciaRenderPipeline as FeaturePipeline, RenderGraph};
+use acacia_render::{AcaciaRenderer as FeaturePipeline, RenderGraph};
 use acacia_rhi::{
     BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, ColorTargetState, ColorWrites, Extent3d,
     MultisampleState, PrimitiveState, ShaderStages, TextureDimension, TextureFormat, TextureSampleType, TextureUsages,

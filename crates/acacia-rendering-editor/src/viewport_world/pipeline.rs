@@ -1,12 +1,12 @@
 use acacia_app::App;
-use acacia_render::{AcaciaRenderFeature, AcaciaRenderPipeline};
+use acacia_render::{AcaciaRenderFeature, AcaciaRenderer};
 
 pub struct EditorViewportPipeline<'a> {
-    pipeline: &'a mut AcaciaRenderPipeline,
+    pipeline: &'a mut AcaciaRenderer,
 }
 
 impl<'a> EditorViewportPipeline<'a> {
-    pub fn new(pipeline: &'a mut AcaciaRenderPipeline) -> Self {
+    pub fn new(pipeline: &'a mut AcaciaRenderer) -> Self {
         Self { pipeline }
     }
 

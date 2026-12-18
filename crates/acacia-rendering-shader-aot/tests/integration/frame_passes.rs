@@ -16,9 +16,9 @@ use acacia_gpu::{
     GpuDevice, GpuTextureId, RenderTexture, RenderTextureRegistry, TextureFormat as GpuTextureFormat, TextureStore,
 };
 use acacia_render::{
-    AcaciaRenderFeature, AcaciaRenderPipeline, CameraRenderers, CameraSourceKind, CameraViewport,
-    FRAME_TARGET_GRAPH_OUTPUT, FrameTarget, FrameTargetDescriptor, FrameTargetKind, PipelineSlot, RenderCorePlugin,
-    RenderGraph, RenderOutputDescriptor, RenderTargetSettings, drive_render_pipeline,
+    AcaciaRenderFeature, AcaciaRenderer, CameraRenderers, CameraSourceKind, CameraViewport, FRAME_TARGET_GRAPH_OUTPUT,
+    FrameTarget, FrameTargetDescriptor, FrameTargetKind, PipelineSlot, RenderCorePlugin, RenderGraph,
+    RenderOutputDescriptor, RenderTargetSettings, drive_render_pipeline,
 };
 use acacia_rhi::{
     BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BlendComponent, BlendFactor, BlendOperation,
@@ -240,11 +240,11 @@ impl FrameApp {
         });
         let tally = tally(gpu, shaders, app.world.resource_mut::<TextureStore>());
         app.add_resource(tally);
-        let mut live = AcaciaRenderPipeline::new();
+        let mut live = AcaciaRenderer::new();
         live.add_feature(Box::new(TallyFeature));
         app.add_resource(live);
         let mut renderers = CameraRenderers::default();
-        let mut other = AcaciaRenderPipeline::new();
+        let mut other = AcaciaRenderer::new();
         other.add_feature(Box::new(TallyFeature));
         renderers.insert(renderer(), other);
         app.add_resource(renderers);

@@ -50,7 +50,7 @@ fn feature_builds_color_and_depth_attachments() {
 fn registration_inserts_before_tonemap() {
     let mut world = World::new();
     world.insert_resource(LineRenderTarget::default());
-    let mut pipeline = AcaciaRenderPipeline::new();
+    let mut pipeline = AcaciaRenderer::new();
     pipeline.add_feature(Box::new(TestFeature { id: "opaque" }));
     pipeline.add_feature(Box::new(TestFeature { id: TONEMAP_FEATURE_ID }));
     pipeline.add_feature(Box::new(TestFeature {
@@ -60,7 +60,7 @@ fn registration_inserts_before_tonemap() {
 
     ensure_line_render_feature(&mut world);
 
-    let info = world.resource::<AcaciaRenderPipeline>().feature_info();
+    let info = world.resource::<AcaciaRenderer>().feature_info();
     let ids: Vec<_> = info.iter().map(|feature| feature.id).collect();
     assert_eq!(
         ids,
@@ -77,7 +77,7 @@ fn registration_inserts_before_tonemap() {
 fn registration_inserts_before_temporal_aa() {
     let mut world = World::new();
     world.insert_resource(LineRenderTarget::default());
-    let mut pipeline = AcaciaRenderPipeline::new();
+    let mut pipeline = AcaciaRenderer::new();
     for id in [
         "opaque",
         TEMPORAL_AA_FEATURE_ID,
@@ -92,7 +92,7 @@ fn registration_inserts_before_temporal_aa() {
 
     // The resolve publishes the scene colour tone mapping reads: lines
     // drawn into `hdr` after it would not reach the screen.
-    let info = world.resource::<AcaciaRenderPipeline>().feature_info();
+    let info = world.resource::<AcaciaRenderer>().feature_info();
     let ids: Vec<_> = info.iter().map(|feature| feature.id).collect();
     assert_eq!(
         ids,
@@ -110,17 +110,17 @@ fn registration_inserts_before_temporal_aa() {
 fn registration_is_idempotent() {
     let mut world = World::new();
     world.insert_resource(LineRenderTarget::default());
-    world.insert_resource(AcaciaRenderPipeline::new());
+    world.insert_resource(AcaciaRenderer::new());
 
     ensure_line_render_feature(&mut world);
     ensure_line_render_feature(&mut world);
 
-    assert_eq!(world.resource::<AcaciaRenderPipeline>().feature_count(), 1);
+    assert_eq!(world.resource::<AcaciaRenderer>().feature_count(), 1);
 }
 
 #[test]
 fn standalone_line_pipeline_validates() {
-    let mut pipeline = AcaciaRenderPipeline::new();
+    let mut pipeline = AcaciaRenderer::new();
     pipeline.add_feature(Box::new(AcaciaLineRenderFeature::new()));
 
     assert!(pipeline.validate().is_ok());

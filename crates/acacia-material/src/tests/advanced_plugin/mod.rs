@@ -2,8 +2,8 @@ use super::*;
 use crate::{AcaciaDeferredLightingFeature, AcaciaGBufferFeature};
 use acacia_post::{AcaciaCompositeFeature, AcaciaTonemapFeature};
 
-fn base_pipeline() -> AcaciaRenderPipeline {
-    let mut pipeline = AcaciaRenderPipeline::new();
+fn base_pipeline() -> AcaciaRenderer {
+    let mut pipeline = AcaciaRenderer::new();
     pipeline.add_feature(Box::new(AcaciaGBufferFeature));
     pipeline.add_feature(Box::new(AcaciaDeferredLightingFeature));
     pipeline.add_feature(Box::new(AcaciaTonemapFeature::new()));
@@ -16,7 +16,7 @@ fn empty_config_adds_no_features() {
     let mut app = App::new();
     app.add_plugin(AdvancedRenderingPlugin::new());
 
-    let pipeline = app.world.resource::<AcaciaRenderPipeline>();
+    let pipeline = app.world.resource::<AcaciaRenderer>();
     assert_eq!(pipeline.feature_count(), 0);
 }
 
@@ -28,7 +28,7 @@ fn enabling_ssao_adds_depth_copy_and_ssao() {
         ..Default::default()
     }));
 
-    let pipeline = app.world.resource::<AcaciaRenderPipeline>();
+    let pipeline = app.world.resource::<AcaciaRenderer>();
     assert_eq!(pipeline.feature_count(), 2);
     assert!(app.world.get_resource::<SsaoConfig>().is_some());
 }
@@ -41,7 +41,7 @@ fn enabling_decals_alone_adds_depth_copy() {
         ..Default::default()
     }));
 
-    let pipeline = app.world.resource::<AcaciaRenderPipeline>();
+    let pipeline = app.world.resource::<AcaciaRenderer>();
     assert_eq!(pipeline.feature_count(), 2);
 }
 
@@ -57,7 +57,7 @@ fn all_features_enabled_registers_full_set() {
     }));
 
     // Four base features plus depth_copy, ssao, decals, and SSR.
-    let pipeline = app.world.resource::<AcaciaRenderPipeline>();
+    let pipeline = app.world.resource::<AcaciaRenderer>();
     assert_eq!(pipeline.feature_count(), 8);
 
     let ids: Vec<&str> = pipeline.feature_info().into_iter().map(|info| info.id).collect();

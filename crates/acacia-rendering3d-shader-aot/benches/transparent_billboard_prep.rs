@@ -13,7 +13,7 @@ use acacia_gpu::{GpuDevice, TextureStore};
 use acacia_loader::Handle;
 use acacia_material::{AlphaMode, DrawLists, LitPlugin, MaterialStore, PbrPlugin, UnlitMaterial, UnlitPlugin};
 use acacia_mesh::primitives::cube_mesh;
-use acacia_render::{AcaciaRenderPipeline, CameraClearMode, FrameTargetDescriptor, RenderTargetSettings};
+use acacia_render::{AcaciaRenderer, CameraClearMode, FrameTargetDescriptor, RenderTargetSettings};
 use acacia_render3d::{
     BillboardRenderer, Camera3D, MaterialId, MeshFilter, MeshRenderer, ProjectionType, RenderPlugin3D,
 };
@@ -50,7 +50,7 @@ fn setup_app(gpu: &GpuDevice, shaders: Arc<ShaderLibrary>, billboards: bool, cou
     app.add_plugin(PbrPlugin);
     assert!(
         app.world
-            .resource_mut::<AcaciaRenderPipeline>()
+            .resource_mut::<AcaciaRenderer>()
             .remove_feature("acacia::temporal_anti_aliasing")
     );
     app.world.register_component::<WorldTransform3D>("WorldTransform3D");

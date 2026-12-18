@@ -4,8 +4,9 @@
 
 use acacia_binary::{Table, Value};
 use acacia_ecs::World;
-use acacia_render::config::{AcaciaRendererContext, RenderFeatureConstructorRegistry};
-use acacia_render::{AcaciaRenderFeature, AcaciaRenderPipeline, AcaciaRendererConfig, RenderGraph};
+use acacia_render::CameraSourceKind;
+use acacia_render::config::RenderFeatureConstructorRegistry;
+use acacia_render::{AcaciaRenderFeature, AcaciaRenderer, AcaciaRendererConfig, RenderGraph};
 
 /// A plugin-registered feature the authored catalog does not know. It must
 /// survive an additive merge untouched, standing in for the terrain/tilemap
@@ -49,8 +50,8 @@ pub(super) fn config_from_toml(source: &str) -> AcaciaRendererConfig {
 /// preserves it untouched. Mirrors the runtime order: shadow, light clusters,
 /// gbuffer, deferred_lighting, <plugin-only cull>, opaque, skybox, tonemap,
 /// ui_overlay, composite.
-fn baseline_deferred_pipeline(registry: &RenderFeatureConstructorRegistry) -> AcaciaRenderPipeline {
-    let mut pipeline = AcaciaRenderPipeline::new();
+fn baseline_deferred_pipeline(registry: &RenderFeatureConstructorRegistry) -> AcaciaRenderer {
+    let mut pipeline = AcaciaRenderer::new();
     for id in [
         "acacia::shadow",
         "acacia::light_clusters",
@@ -80,8 +81,8 @@ fn baseline_deferred_pipeline(registry: &RenderFeatureConstructorRegistry) -> Ac
 /// a real `sprites` pass targeting that same ldr intermediate, and a `composite`
 /// last. It is a legitimate host for a 2D-only renderer without being a pure 2D
 /// player shape.
-pub(super) fn baseline_combined_pipeline(registry: &RenderFeatureConstructorRegistry) -> AcaciaRenderPipeline {
-    let mut pipeline = AcaciaRenderPipeline::new();
+pub(super) fn baseline_combined_pipeline(registry: &RenderFeatureConstructorRegistry) -> AcaciaRenderer {
+    let mut pipeline = AcaciaRenderer::new();
     for id in ["acacia::opaque", "acacia::tonemap"] {
         pipeline.add_feature(construct(registry, id));
     }
@@ -92,7 +93,7 @@ pub(super) fn baseline_combined_pipeline(registry: &RenderFeatureConstructorRegi
 
 pub(super) fn construct(registry: &RenderFeatureConstructorRegistry, id: &str) -> Box<dyn AcaciaRenderFeature> {
     registry
-        .construct(id, &Table::new(), AcaciaRendererContext::Renderer3D)
+        .construct(id, &Table::new(), CameraSourceKind::Camera3D)
         .unwrap_or_else(|err| panic!("baseline feature {id} constructs: {err}"))
 }
 
@@ -106,7 +107,7 @@ pub(super) fn world_with_baseline() -> World {
 
 pub(super) fn pipeline_ids(world: &World) -> Vec<&'static str> {
     world
-        .get_resource::<AcaciaRenderPipeline>()
+        .get_resource::<AcaciaRenderer>()
         .expect("pipeline present")
         .feature_info()
         .iter()

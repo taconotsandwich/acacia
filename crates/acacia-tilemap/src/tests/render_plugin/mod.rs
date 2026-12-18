@@ -1,16 +1,16 @@
 use super::*;
-use acacia_render::AcaciaRenderPipeline;
+use acacia_render::AcaciaRenderer;
 
 #[test]
 fn plugin_registers_one_tilemap_contributor_and_no_render_feature() {
     let mut app = App::new();
-    app.add_resource(AcaciaRenderPipeline::new());
+    app.add_resource(AcaciaRenderer::new());
     app.add_plugin(TilemapRenderPlugin2D);
     app.add_plugin(TilemapRenderPlugin2D);
 
     let registry = app.world.resource::<RenderDrawRegistry2D>();
     assert!(registry.contains("acacia::tilemap"));
-    let pipeline = app.world.resource::<AcaciaRenderPipeline>();
+    let pipeline = app.world.resource::<AcaciaRenderer>();
     assert_eq!(pipeline.feature_count(), 0);
 }
 

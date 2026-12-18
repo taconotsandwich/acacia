@@ -10,8 +10,7 @@ use acacia_gpu::{
 };
 use acacia_image::{ATEX_MAGIC, ATEX_VERSION, ImageFormat};
 use acacia_render::{
-    AcaciaRenderPipeline, FrameTargetDescriptor, FrameTargetKind, RenderGraph, ScreenCaptureRequests,
-    render_pipeline_system,
+    AcaciaRenderer, FrameTargetDescriptor, FrameTargetKind, RenderGraph, ScreenCaptureRequests, render_pipeline_system,
 };
 use acacia_rendering_ffi::screen_capture::{
     acacia_screen_capture_get_data, acacia_screen_capture_poll, acacia_screen_capture_release,
@@ -74,7 +73,7 @@ fn rendered_frame_reads_back_through_screen_capture_calls() {
     world.insert_resource(BufferPool::new());
     world.insert_resource(TexturePool::new());
     world.insert_resource(RenderGraph::new(width, height));
-    world.insert_resource(AcaciaRenderPipeline::new());
+    world.insert_resource(AcaciaRenderer::new());
     world.insert_resource(gpu);
 
     {

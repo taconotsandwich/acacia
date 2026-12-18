@@ -48,7 +48,7 @@ pub(crate) fn load_startup_node_bytes(app: &mut App, path_display: &str, bytes: 
 /// renderer assets plus their feature assets and bakes each `AcaciaRendererConfig`
 /// into the runtime manifest; this decodes the default renderer of the camera
 /// kind the build draws through (Camera2D in a 2D-only build, Camera3D
-/// otherwise) and merges its features onto the live `AcaciaRenderPipeline` through the
+/// otherwise) and merges its features onto the live `AcaciaRenderer` through the
 /// render crate's constructor registry, which each render package populated
 /// during its plugin build. Every other baked renderer of that camera kind is
 /// first composed onto the plugin baseline into `CameraRenderers`, for the
@@ -88,7 +88,7 @@ pub(crate) fn apply_project_renderer_merge(
         if acacia_render::config::is_2d_renderer_config(&pipeline) != draws_2d
             && !world
                 .get_resource::<acacia_render::CameraRenderers>()
-                .is_some_and(|renderers| renderers.kind_pipeline(kind).is_some())
+                .is_some_and(|renderers| renderers.kind_renderer(kind).is_some())
         {
             continue;
         }
@@ -114,7 +114,7 @@ pub(crate) fn apply_project_renderer_merge(
         if Some(renderer) != default
             && !world
                 .get_resource::<acacia_render::CameraRenderers>()
-                .is_some_and(|renderers| renderers.pipeline(renderer).is_some())
+                .is_some_and(|renderers| renderers.renderer(renderer).is_some())
         {
             continue;
         }

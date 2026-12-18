@@ -40,8 +40,8 @@ impl crate::feature::AcaciaRenderFeature for FramePassFeature {
     }
 }
 
-fn pipeline_with(ids: &[&'static str]) -> AcaciaRenderPipeline {
-    let mut pipeline = AcaciaRenderPipeline::new();
+fn pipeline_with(ids: &[&'static str]) -> AcaciaRenderer {
+    let mut pipeline = AcaciaRenderer::new();
     for &id in ids {
         pipeline.add_feature(Box::new(FramePassFeature(id)));
     }
@@ -67,7 +67,7 @@ fn a_frame_runs_the_frame_passes_of_every_pipeline_once_before_its_outputs() {
     };
 
     for _ in 0..2 {
-        let mut frame = RenderPipelineFrame::begin(&mut world, &mut graph, &target, &settings);
+        let mut frame = AcaciaRenderPipelineFrame::begin(&mut world, &mut graph, &target, &settings);
         assert_eq!(
             take_builds(&world),
             ["frame shadows", "frame live", "frame probes", "frame lut"],
@@ -137,10 +137,10 @@ fn frame_feature_availability_matches_live_authored_and_kind_traversal_before_be
     assert!(
         world
             .resource_mut::<CameraRenderers>()
-            .kind_pipeline_mut(CameraSourceKind::Camera3D)
+            .kind_renderer_mut(CameraSourceKind::Camera3D)
             .unwrap()
             .set_feature_enabled("acacia::sky", false)
     );
     assert!(!crate::frame_schedules_feature(&world, "acacia::sky"));
-    assert!(world.get_resource::<AcaciaRenderPipeline>().is_some());
+    assert!(world.get_resource::<AcaciaRenderer>().is_some());
 }

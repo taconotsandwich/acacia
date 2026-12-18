@@ -54,7 +54,7 @@ fn the_outline_rings_the_selected_cube_and_the_hovered_one_only() {
     assert!(
         r.app
             .world
-            .resource_mut::<acacia_render::AcaciaRenderPipeline>()
+            .resource_mut::<acacia_render::AcaciaRenderer>()
             .remove_feature("acacia::temporal_anti_aliasing")
     );
     r.set_gizmo_visible(false);

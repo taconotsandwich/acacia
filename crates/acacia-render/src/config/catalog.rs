@@ -1,14 +1,5 @@
 use acacia_binary::{Table, Value};
 
-/// Which renderer shape a compiled config targets. Chooses the canonical feature
-/// ranks the additive merge positions absent features by, and gates the concrete
-/// feature built for context-sensitive ids (e.g. `acacia::ui_overlay`).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum AcaciaRendererContext {
-    Renderer3D,
-    Renderer2D,
-}
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum AuthoredFeatureDomain {
     Shared,

@@ -1,4 +1,5 @@
 use super::*;
+use crate::config::authored_rendering_path;
 
 fn table(source: &str) -> Table {
     toml::from_str(source).unwrap()
@@ -394,4 +395,48 @@ feature_assets = ["bloom"]
         ),
         "{error}"
     );
+}
+
+#[test]
+fn every_rendering_path_round_trips_through_its_authored_value() {
+    for (value, path) in [
+        (0, RenderingPath::Forward),
+        (1, RenderingPath::ForwardPlus),
+        (2, RenderingPath::Deferred),
+    ] {
+        let renderer = table(&format!("type = \"AcaciaRenderer3DAsset\"\nrendering_path = {value}\n"));
+        let config = compile_authored_renderer(&renderer, |_| unreachable!()).unwrap();
+        assert_eq!(authored_rendering_path(&config).unwrap(), Some(path));
+        assert_eq!(path.authored(), value);
+    }
+}
+
+#[test]
+fn an_unknown_rendering_path_value_is_a_typed_error() {
+    let renderer = table("type = \"AcaciaRenderer3DAsset\"\nrendering_path = 3\n");
+    let error = compile_authored_renderer(&renderer, |_| unreachable!()).unwrap_err();
+    assert!(matches!(error, RenderConfigError::InvalidCompilerRenderingPath));
+
+    let config = AcaciaRendererConfig {
+        asset_type: Some("AcaciaRenderer3DAsset".into()),
+        rendering_path: Some(3),
+        isometric_angle: None,
+        features: Vec::new(),
+    };
+    assert!(matches!(
+        authored_rendering_path(&config),
+        Err(RenderConfigError::InvalidRenderingPath { value: 3 })
+    ));
+}
+
+#[test]
+fn an_unknown_renderer_asset_type_is_a_typed_error() {
+    for asset_type in ["AcaciaRendererXRAsset", "Acacia.Engine.Rendering.AcaciaRendererXRAsset"] {
+        let renderer = table(&format!("type = \"{asset_type}\"\n"));
+        let error = compile_authored_renderer(&renderer, |_| unreachable!()).unwrap_err();
+        let RenderConfigError::UnsupportedRendererAssetType { asset_type } = error else {
+            panic!("expected an unsupported asset type, got {error:?}");
+        };
+        assert_eq!(asset_type, "AcaciaRendererXRAsset");
+    }
 }

@@ -94,7 +94,7 @@ Package: `acacia-rendering`. Zone: runtime.
    storage buffers, the downlevel `maxStorageBuffersPerShaderStage`.
 5. Pipelines come from the baked `ShaderLibrary`; shader sources compile
    in only with `shader-authoring` or in tests, from the copies `build.rs`
-   minifies out of `shaders/`. Without a `GpuDevice`, a `AcaciaRenderPipeline`
+   minifies out of `shaders/`. Without a `GpuDevice`, an `AcaciaRenderer`
    or the baked kernels the render and GPU systems do nothing, so
    `VfxRenderPlugin` is safe in headless builds.
 6. Components serialize only authored fields, through the `...Authored`

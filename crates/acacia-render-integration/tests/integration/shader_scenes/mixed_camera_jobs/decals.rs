@@ -9,7 +9,7 @@ use acacia_ecs::WorldTransform3D;
 use acacia_gpu::GpuDevice;
 use acacia_image::{ImageFormat, Texture};
 use acacia_material::{AdvancedRenderingConfig, AdvancedRenderingPlugin, MaterialStore, PbrMaterial};
-use acacia_render::AcaciaRenderPipeline;
+use acacia_render::AcaciaRenderer;
 use acacia_render3d::{Camera3D, Decal, DecalChannels, ExposureSettings, MaterialId};
 use glam::{Quat, Vec3};
 
@@ -64,7 +64,7 @@ fn box_pixel_authored(gpu: &GpuDevice, box_material: PbrMaterial, decal: bool, a
     let (mut app, target, camera3d, _) = world_space_app(gpu, 1, box_material, DECALS);
     app.world.insert_resource(crate::uniform_sky::uniform_sky(gpu, 0.03));
     app.world
-        .resource_mut::<AcaciaRenderPipeline>()
+        .resource_mut::<AcaciaRenderer>()
         .set_feature_enabled("acacia::world_sprites", false);
     app.world.get_component_mut::<Camera3D>(camera3d).unwrap().exposure = ExposureSettings {
         mode: Some(acacia_render::camera::ExposureMode::Fixed),

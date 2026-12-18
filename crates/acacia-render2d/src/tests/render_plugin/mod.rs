@@ -28,13 +28,13 @@ fn plugin_no_op_without_render_pipeline() {
 #[test]
 fn plugin_registers_feature_when_pipeline_present() {
     let mut app = App::new();
-    app.add_resource(AcaciaRenderPipeline::new());
+    app.add_resource(AcaciaRenderer::new());
     app.add_plugin(RenderPlugin2D);
-    let pipeline = app.world.get_resource::<AcaciaRenderPipeline>().unwrap();
+    let pipeline = app.world.get_resource::<AcaciaRenderer>().unwrap();
     let ids: Vec<&'static str> = pipeline.feature_info().iter().map(|i| i.id).collect();
     assert!(
         ids.contains(&"acacia::sprites"),
-        "RenderPlugin2D failed to register acacia::sprites into AcaciaRenderPipeline; \
+        "RenderPlugin2D failed to register acacia::sprites into AcaciaRenderer; \
          features: {ids:?}"
     );
     assert_eq!(pipeline.feature_count(), 1);
@@ -43,9 +43,9 @@ fn plugin_registers_feature_when_pipeline_present() {
 #[test]
 fn prep_plugin_does_not_register_feature() {
     let mut app = App::new();
-    app.add_resource(AcaciaRenderPipeline::new());
+    app.add_resource(AcaciaRenderer::new());
     app.add_plugin(SpriteRenderPrepPlugin);
-    let pipeline = app.world.get_resource::<AcaciaRenderPipeline>().unwrap();
+    let pipeline = app.world.get_resource::<AcaciaRenderer>().unwrap();
     assert_eq!(pipeline.feature_count(), 0);
 }
 
@@ -54,7 +54,7 @@ fn prep_plugin_does_not_register_feature() {
 /// over the tone-mapped image.
 #[test]
 fn a_3d_chain_draws_world_sprites_into_hdr_and_the_camera2d_layer_on_ldr() {
-    let mut pipeline = AcaciaRenderPipeline::new();
+    let mut pipeline = AcaciaRenderer::new();
     for id in [
         "acacia::opaque",
         "acacia::transparent",
@@ -100,7 +100,7 @@ fn a_3d_chain_draws_world_sprites_into_hdr_and_the_camera2d_layer_on_ldr() {
 
 #[test]
 fn plugin_targets_sprite_color_when_light2d_active() {
-    let mut pipeline = AcaciaRenderPipeline::new();
+    let mut pipeline = AcaciaRenderer::new();
 
     insert_sprites_features(&mut pipeline, true);
 
@@ -118,7 +118,7 @@ fn plugin_targets_sprite_color_when_light2d_active() {
 
 #[test]
 fn plugin_inserts_before_light2d_when_lighting_feature_present() {
-    let mut pipeline = AcaciaRenderPipeline::new();
+    let mut pipeline = AcaciaRenderer::new();
     pipeline.add_feature(Box::new(TestFeature {
         id: "acacia::light2d::shadow",
     }));
@@ -135,7 +135,7 @@ fn plugin_inserts_before_light2d_when_lighting_feature_present() {
 
 #[test]
 fn constructs_world_sprites_feature_from_empty_settings() {
-    use acacia_render::config::AcaciaRendererContext;
+    use acacia_render::CameraSourceKind;
 
     let mut registry = RenderFeatureConstructorRegistry::new();
     register_authored_feature_constructors(&mut registry);
@@ -143,7 +143,7 @@ fn constructs_world_sprites_feature_from_empty_settings() {
         .construct(
             "acacia::world_sprites",
             &acacia_binary::Table::new(),
-            AcaciaRendererContext::Renderer3D,
+            CameraSourceKind::Camera3D,
         )
         .expect("world sprites construct from empty settings");
     assert_eq!(feature.id(), "acacia::world_sprites");
@@ -153,7 +153,7 @@ fn constructs_world_sprites_feature_from_empty_settings() {
             .construct(
                 "acacia::world_sprites",
                 &acacia_binary::Table::new(),
-                AcaciaRendererContext::Renderer2D,
+                CameraSourceKind::Camera2D,
             )
             .is_err()
     );
@@ -178,7 +178,7 @@ fn registers_exactly_the_rendering2d_catalog_features() {
 
 #[test]
 fn constructs_sprites_feature_from_empty_settings() {
-    use acacia_render::config::AcaciaRendererContext;
+    use acacia_render::CameraSourceKind;
 
     let mut registry = RenderFeatureConstructorRegistry::new();
     register_authored_feature_constructors(&mut registry);
@@ -186,7 +186,7 @@ fn constructs_sprites_feature_from_empty_settings() {
         .construct(
             "acacia::sprites",
             &acacia_binary::Table::new(),
-            AcaciaRendererContext::Renderer3D,
+            CameraSourceKind::Camera3D,
         )
         .expect("sprites constructs from empty settings");
     assert_eq!(feature.id(), "acacia::sprites");
@@ -228,7 +228,7 @@ fn the_interleaved_plugin_draws_camera2d_jobs_straight_into_the_frame() {
     use acacia_render::{CameraRenderers, CameraSourceKind, FRAME_TARGET_GRAPH_OUTPUT};
 
     let mut app = App::new();
-    let mut pipeline = AcaciaRenderPipeline::new();
+    let mut pipeline = AcaciaRenderer::new();
     for id in ["acacia::opaque", "acacia::tonemap", "acacia::composite"] {
         pipeline.add_feature(Box::new(TestFeature { id }));
     }
@@ -237,7 +237,7 @@ fn the_interleaved_plugin_draws_camera2d_jobs_straight_into_the_frame() {
 
     let renderers = app.world.resource::<CameraRenderers>();
     let info = renderers
-        .kind_pipeline(CameraSourceKind::Camera2D)
+        .kind_renderer(CameraSourceKind::Camera2D)
         .expect("a Camera2D chain")
         .feature_info();
     let ids: Vec<&'static str> = info.iter().map(|feature| feature.id).collect();
@@ -260,7 +260,7 @@ fn a_lit_camera2d_chain_lights_its_sprites_into_the_frame() {
 
     let renderers = app.world.resource::<CameraRenderers>();
     let info = renderers
-        .kind_pipeline(CameraSourceKind::Camera2D)
+        .kind_renderer(CameraSourceKind::Camera2D)
         .expect("a Camera2D chain")
         .feature_info();
     let ids: Vec<&'static str> = info.iter().map(|feature| feature.id).collect();
@@ -279,7 +279,7 @@ fn a_lit_camera2d_chain_lights_its_sprites_into_the_frame() {
         info[1].produces,
         vec![PipelineSlot::Color(FRAME_TARGET_GRAPH_OUTPUT.to_string())]
     );
-    let pipeline = renderers.kind_pipeline(CameraSourceKind::Camera2D).unwrap();
+    let pipeline = renderers.kind_renderer(CameraSourceKind::Camera2D).unwrap();
     assert!(pipeline.validate().is_ok());
     let mut graph = acacia_render::RenderGraph::new(64, 64);
     pipeline.build_graph(&mut graph, &app.world);

@@ -13,7 +13,7 @@ use acacia_gpu::{BufferStore, FrameUploadBatch, GpuDevice, TextureStore};
 use acacia_material::{CameraUniformBuffer, CameraUniforms, DrawLists, MaterialStore, PbrMaterial};
 use acacia_mesh::primitives::cube_mesh;
 use acacia_render::camera::ExposureMode;
-use acacia_render::{AcaciaRenderPipeline, FrameTargetDescriptor, RenderTargetSettings, RenderingPath, ScreenSize};
+use acacia_render::{AcaciaRenderer, FrameTargetDescriptor, RenderTargetSettings, RenderingPath, ScreenSize};
 use acacia_render3d::{Camera3D, ExposureSettings, MaterialId, MeshFilter, MeshRenderer, ProjectionType};
 use acacia_shader::{ShaderLibrary, ShaderVariantCache};
 use acacia_shader_aot::build_shader_library;
@@ -188,7 +188,7 @@ impl LitScene {
         app.add_resource(target);
         let probe = Probe::new(gpu, shaders);
         app.add_resource(probe.clone());
-        let pipeline = app.world.resource_mut::<AcaciaRenderPipeline>();
+        let pipeline = app.world.resource_mut::<AcaciaRenderer>();
         pipeline.shape_for(Some(config.path));
         let tonemap = pipeline.feature_index("acacia::tonemap").unwrap();
         pipeline.insert_feature(tonemap, Box::new(PixelProbe));
@@ -242,7 +242,7 @@ impl LitScene {
                     ..Default::default()
                 },
             ));
-        let pipeline = self.app.world.resource_mut::<AcaciaRenderPipeline>();
+        let pipeline = self.app.world.resource_mut::<AcaciaRenderer>();
         let observer = acacia_render::AcaciaRenderFeature::id(&PixelProbe);
         assert!(pipeline.remove_feature(observer));
         let tonemap = pipeline.feature_index("acacia::tonemap").unwrap();
@@ -257,7 +257,7 @@ impl LitScene {
     pub(in crate::lighting) fn without_temporal_accumulation(&mut self) {
         self.app
             .world
-            .resource_mut::<AcaciaRenderPipeline>()
+            .resource_mut::<AcaciaRenderer>()
             .remove_feature("acacia::temporal_anti_aliasing");
     }
 

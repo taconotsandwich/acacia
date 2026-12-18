@@ -4,7 +4,7 @@ use acacia_image::{ImageFormat, Texture};
 use acacia_light3d::{DirectionalLight3D, DiscLight, PointLight3D, RectLight, SpotLight};
 use acacia_material::{AcaciaSubsurfaceFeature, DiffusionProfile, MaterialStore, PbrMaterial};
 use acacia_render::camera::ExposureMode;
-use acacia_render::{AcaciaRenderPipeline, RenderingPath};
+use acacia_render::{AcaciaRenderer, RenderingPath};
 use acacia_render3d::{Camera3D, MeshRenderer, ProjectionType};
 use glam::{DVec3, Quat, Vec2, Vec3};
 
@@ -253,7 +253,7 @@ pub(super) fn setup(app: &mut App, state: State, case: Case) {
             );
         }
     }
-    let pipeline = app.world.resource_mut::<AcaciaRenderPipeline>();
+    let pipeline = app.world.resource_mut::<AcaciaRenderer>();
     pipeline.shape_for(Some(if case.forward {
         RenderingPath::Forward
     } else {

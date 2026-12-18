@@ -24,7 +24,7 @@ use acacia_particles3d::{CpuParticleSystem3D, ParticlePlugin3D, ParticleRenderPl
 use acacia_render::camera::ExposureMode;
 use acacia_render::config::{AcaciaRenderFeatureConfig, AcaciaRendererConfig, apply_authored_pipeline};
 use acacia_render::{
-    AcaciaRenderPipeline, CameraClearMode, FrameTargetDescriptor, GpuProfiler, RenderTargetSettings, ScreenSize,
+    AcaciaRenderer, CameraClearMode, FrameTargetDescriptor, GpuProfiler, RenderTargetSettings, ScreenSize,
 };
 use acacia_render2d::{
     Camera2D, InterleavedCamera2DPlugin, PixelsPerUnit, RenderPlugin2D, Sprite, SpritePlugin, SpriteRenderer,
@@ -192,7 +192,7 @@ fn base_app(gpu: &GpuDevice, target: FrameTargetDescriptor) -> (App, Entity) {
     // A temporal resolve would add a pass no case times.
     assert!(
         app.world
-            .resource_mut::<AcaciaRenderPipeline>()
+            .resource_mut::<AcaciaRenderer>()
             .remove_feature("acacia::temporal_anti_aliasing")
     );
     app.add_plugin(InterleavedCamera2DPlugin);
@@ -573,7 +573,7 @@ pub(crate) fn billboard_scene(gpu: &GpuDevice, count: usize) -> App {
 pub(crate) fn set_subsurface(app: &mut App, enabled: bool) {
     assert!(
         app.world
-            .resource_mut::<AcaciaRenderPipeline>()
+            .resource_mut::<AcaciaRenderer>()
             .set_feature_enabled("acacia::subsurface", enabled)
     );
 }

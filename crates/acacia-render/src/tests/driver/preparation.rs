@@ -27,7 +27,7 @@ impl crate::AcaciaRenderFeature for BeginWitness {
 
 fn prepared_world() -> World {
     let mut world = World::new();
-    let mut pipeline = AcaciaRenderPipeline::new();
+    let mut pipeline = AcaciaRenderer::new();
     pipeline.add_feature(Box::new(BeginWitness));
     world.insert_resource(pipeline);
     world.insert_resource(RenderGraph::new(1, 1));

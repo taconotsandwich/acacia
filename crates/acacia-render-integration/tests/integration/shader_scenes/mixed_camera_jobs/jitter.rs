@@ -9,7 +9,7 @@ use acacia_ecs::{Entity, WorldTransform3D};
 use acacia_gpu::GpuDevice;
 use acacia_material::{MaterialStore, UnlitMaterial};
 use acacia_mesh::primitives::cube_mesh;
-use acacia_render::AcaciaRenderPipeline;
+use acacia_render::AcaciaRenderer;
 use acacia_render::jitter::{jitter_phase_count, jitter_pixels};
 use acacia_render3d::{Camera3D, MaterialId, MeshFilter, MeshRenderer, ProjectionType};
 use acacia_shader_test_support::ResolveFeature;
@@ -104,7 +104,7 @@ fn a_camera3d_moves_its_image_by_the_jitter_of_each_frame_of_its_history() {
     {
         // Filters that blend a pixel with its neighbours would blur the
         // edges this test reads.
-        let pipeline = app.world.resource_mut::<AcaciaRenderPipeline>();
+        let pipeline = app.world.resource_mut::<AcaciaRenderer>();
         pipeline.set_feature_enabled("acacia::anti_aliasing", false);
         pipeline.set_feature_enabled("acacia::bloom", false);
     }
@@ -134,7 +134,7 @@ fn a_camera3d_moves_its_image_by_the_jitter_of_each_frame_of_its_history() {
     // that frame's jitter, through each of its phases. Five of the eight
     // move an edge across a pixel centre.
     app.world
-        .resource_mut::<AcaciaRenderPipeline>()
+        .resource_mut::<AcaciaRenderer>()
         .add_feature(Box::new(ResolveFeature));
     let phases = jitter_phase_count((SIZE, SIZE), (SIZE, SIZE));
     for frame in 3..=3 + u64::from(phases) {

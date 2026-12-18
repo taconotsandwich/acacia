@@ -5,7 +5,7 @@ use acacia_rhi::Color;
 
 use super::*;
 use crate::frame_target::{FrameTargetDescriptor, FrameTargetKind};
-use crate::{AcaciaRenderPipeline, RenderGraph, RenderOutputDescriptor, drive_render_pipeline};
+use crate::{AcaciaRenderer, RenderGraph, RenderOutputDescriptor, drive_render_pipeline};
 
 const WIDTH: u32 = 5;
 const HEIGHT: u32 = 3;
@@ -140,7 +140,7 @@ fn render_world(gpu: GpuDevice, descriptor: &FrameTargetDescriptor) -> World {
     world.insert_resource(BufferPool::new());
     world.insert_resource(TexturePool::new());
     world.insert_resource(RenderGraph::new(WIDTH, HEIGHT));
-    world.insert_resource(AcaciaRenderPipeline::new());
+    world.insert_resource(AcaciaRenderer::new());
     world.insert_resource(gpu);
     world
 }

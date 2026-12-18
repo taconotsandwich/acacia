@@ -355,7 +355,7 @@ fn check_without_environment(fixture: &mut HitScene, gpu: &GpuDevice) {
     let pipeline = fixture
         .scene
         .world_mut()
-        .resource_mut::<acacia_render::AcaciaRenderPipeline>();
+        .resource_mut::<acacia_render::AcaciaRenderer>();
     assert!(pipeline.remove_feature(acacia_render::AcaciaRenderFeature::id(&observer)));
     let temporal = pipeline.feature_index("acacia::temporal_anti_aliasing").unwrap();
     pipeline.insert_feature(temporal, Box::new(observer));
@@ -518,7 +518,7 @@ fn check_failed_producers(gpu: &GpuDevice) {
         fixture
             .scene
             .world_mut()
-            .resource_mut::<acacia_render::AcaciaRenderPipeline>(),
+            .resource_mut::<acacia_render::AcaciaRenderer>(),
         Box::new(AcaciaSubsurfaceFeature::new()),
     );
     fixture.hit(2, "successful SSS producer retains the visible blue source");

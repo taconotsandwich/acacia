@@ -1,7 +1,7 @@
 use super::*;
 use acacia_render::{
-    FrameRenderViews, InterleavedCameraJobs, PlannedOutput, PlannedRenderView, RenderOutputDescriptor,
-    RenderPipelineFrame,
+    AcaciaRenderPipelineFrame, FrameRenderViews, InterleavedCameraJobs, PlannedOutput, PlannedRenderView,
+    RenderOutputDescriptor,
 };
 
 pub(super) struct FramePlan {
@@ -99,7 +99,7 @@ pub(super) fn prepare(world: &mut acacia_ecs::World) -> Result<FramePlan, Box<dy
     })
 }
 
-pub(super) fn render(world: &mut acacia_ecs::World, frame: &mut RenderPipelineFrame<'_>, plan: FramePlan) {
+pub(super) fn render(world: &mut acacia_ecs::World, frame: &mut AcaciaRenderPipelineFrame<'_>, plan: FramePlan) {
     frame.plan(world, plan.outputs);
     crate::reflections::realtime::capture(world, frame, plan.captures);
     if let Some(output) = plan.default_output {

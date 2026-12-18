@@ -1,11 +1,11 @@
-use acacia_render::AcaciaRenderPipeline;
+use acacia_render::AcaciaRenderer;
 use acacia_rendering_editor::viewport_world::app::build_editor_viewport_app;
 
 #[test]
 fn editor_viewport_renders_ui_after_2d_world_before_composite() {
     crate::initialize_editor_registry();
     let app = build_editor_viewport_app();
-    let pipeline = app.world.get_resource::<AcaciaRenderPipeline>().unwrap();
+    let pipeline = app.world.get_resource::<AcaciaRenderer>().unwrap();
     let ids: Vec<&'static str> = pipeline.feature_info().iter().map(|info| info.id).collect();
     let pos = |id: &str| {
         ids.iter()
@@ -67,7 +67,7 @@ fn editor_viewport_orders_ui_over_2d_world() {
     crate::initialize_editor_registry();
     let app = build_editor_viewport_app();
 
-    let pipeline = app.world.get_resource::<AcaciaRenderPipeline>().unwrap();
+    let pipeline = app.world.get_resource::<AcaciaRenderer>().unwrap();
     let ids: Vec<&'static str> = pipeline.feature_info().iter().map(|info| info.id).collect();
     let pos = |id: &str| {
         ids.iter()

@@ -1,6 +1,6 @@
 use acacia_gpu::GpuDevice;
 use acacia_node::NodeComponentRegistry;
-use acacia_render::AcaciaRenderPipeline;
+use acacia_render::AcaciaRenderer;
 use acacia_rendering_editor::viewport_world::app::{build_editor_viewport_app, build_editor_viewport_app_with_gpu};
 
 #[test]
@@ -22,7 +22,7 @@ fn game_view_applies_authored_bloom_before_tonemap_preserving_editor_routing() {
 
     apply_authored_pipeline(&mut app.world, &config).expect("authored bloom merges into the editor pipeline");
 
-    let pipeline = app.world.get_resource::<AcaciaRenderPipeline>().unwrap();
+    let pipeline = app.world.get_resource::<AcaciaRenderer>().unwrap();
     let ids: Vec<&'static str> = pipeline.feature_info().iter().map(|info| info.id).collect();
     let pos = |id: &str| {
         ids.iter()
@@ -54,7 +54,7 @@ fn an_unavailable_gpu_preserves_the_headless_authoring_world() {
     let mut app = build_editor_viewport_app_with_gpu(None);
     assert!(app.world.get_resource::<GpuDevice>().is_none());
     assert!(app.world.get_resource::<NodeComponentRegistry>().is_some());
-    assert!(app.world.get_resource::<AcaciaRenderPipeline>().is_some());
+    assert!(app.world.get_resource::<AcaciaRenderer>().is_some());
     app.update();
     assert!(app.world.get_resource::<GpuDevice>().is_none());
 }

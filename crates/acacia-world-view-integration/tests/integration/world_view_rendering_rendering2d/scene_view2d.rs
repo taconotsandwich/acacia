@@ -50,7 +50,7 @@ fn a_no_post_scene_view_keeps_authored_renderer_flags_in_either_setup_order() {
         }
         let renderers = renderer.app.world.resource::<acacia_render::CameraRenderers>();
         let pipeline = renderers
-            .kind_pipeline(acacia_render::CameraSourceKind::Camera2D)
+            .kind_renderer(acacia_render::CameraSourceKind::Camera2D)
             .unwrap();
         let sprites = pipeline
             .feature_info()

@@ -317,7 +317,7 @@ fn static_batch_fills_the_gbuffer() {
         scene
             .app
             .world
-            .resource::<acacia_render::AcaciaRenderPipeline>()
+            .resource::<acacia_render::AcaciaRenderer>()
             .feature_info()
             .iter()
             .any(|feature| feature.id == "acacia::gbuffer" && feature.enabled)

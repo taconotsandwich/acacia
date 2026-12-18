@@ -46,9 +46,9 @@ impl AcaciaRenderFeature for ObservedFeature {
     }
 }
 
-fn pipeline(declarations: &[(&'static str, Declaration)]) -> (AcaciaRenderPipeline, Observations) {
+fn pipeline(declarations: &[(&'static str, Declaration)]) -> (AcaciaRenderer, Observations) {
     let observations = Observations::default();
-    let mut pipeline = AcaciaRenderPipeline::new();
+    let mut pipeline = AcaciaRenderer::new();
     for &(id, declare) in declarations {
         pipeline.add_feature(Box::new(ObservedFeature {
             id,

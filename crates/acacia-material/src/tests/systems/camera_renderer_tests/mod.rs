@@ -6,7 +6,7 @@ use std::sync::{Arc, Mutex};
 use acacia_core::AssetId;
 use acacia_ecs::World;
 use acacia_render::{
-    AcaciaRenderFeature, AcaciaRenderPipeline, AcaciaRenderer3DId, CameraRenderers, FrameTargetDescriptor, RenderGraph,
+    AcaciaRenderFeature, AcaciaRenderer, AcaciaRenderer3DId, CameraRenderers, FrameTargetDescriptor, RenderGraph,
 };
 use acacia_render3d::ProjectionType;
 
@@ -100,8 +100,8 @@ impl AcaciaRenderFeature for LabelFeature {
     }
 }
 
-fn labelled_pipeline(label: &'static str, log: &Arc<Mutex<Vec<&'static str>>>) -> AcaciaRenderPipeline {
-    let mut pipeline = AcaciaRenderPipeline::new();
+fn labelled_pipeline(label: &'static str, log: &Arc<Mutex<Vec<&'static str>>>) -> AcaciaRenderer {
+    let mut pipeline = AcaciaRenderer::new();
     pipeline.add_feature(Box::new(LabelFeature {
         label,
         log: Arc::clone(log),

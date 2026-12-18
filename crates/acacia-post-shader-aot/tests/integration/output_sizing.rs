@@ -10,7 +10,7 @@ use acacia_gpu::api::{
 };
 use acacia_gpu::{GpuDevice, GpuTextureId, TexturePool, TextureStore};
 use acacia_render::{
-    AcaciaRenderFeature, AcaciaRenderPipeline, CameraViewport, FrameTarget, FrameTargetDescriptor, FrameTargetKind,
+    AcaciaRenderFeature, AcaciaRenderer, CameraViewport, FrameTarget, FrameTargetDescriptor, FrameTargetKind,
     PipelineSlot, RenderCorePlugin, RenderGraph, RenderOutputDescriptor, RenderResources, RenderTargetSettings,
     ResourceSizing, drive_render_pipeline,
 };
@@ -211,7 +211,7 @@ fn app(gpu: &GpuDevice, shaders: &Arc<ShaderLibrary>, samples: u32, scale: f32, 
         .with_label("output_sizing_reference"),
     );
     app.add_resource(pipeline(gpu, shaders, reference, viewport));
-    let mut pipeline = AcaciaRenderPipeline::new();
+    let mut pipeline = AcaciaRenderer::new();
     pipeline.add_feature(Box::new(NativeFeature));
     pipeline.add_feature(Box::new(acacia_post::AcaciaBloomFeature::new()));
     pipeline.add_feature(Box::new(acacia_post::AcaciaColorGradingFeature::new()));

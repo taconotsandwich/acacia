@@ -5,14 +5,14 @@ use acacia_app::App;
 use acacia_ecs::World;
 use acacia_editor_host::world_view::stages::{WorldViewAppStage, WorldViewRendererStage, WorldViewStage};
 use acacia_render::config::{AcaciaRendererConfig, RenderFeatureConstructorRegistry};
-use acacia_render::{AcaciaRenderPipeline, CameraRenderers, CameraSourceKind};
+use acacia_render::{AcaciaRenderer, CameraRenderers, CameraSourceKind};
 use acacia_render2d::{AcaciaSpritesFeature, AcaciaWorldSpritesFeature};
 
 /// The sprites the scene camera sees draw into `hdr` among its meshes, and a
 /// `Camera2D`'s layer draws over the tone-mapped image, as in a player's 3D
 /// chain, until the opened project places it.
 fn add_pipeline_features(app: &mut App) {
-    if let Some(pipeline) = app.world.get_resource_mut::<AcaciaRenderPipeline>() {
+    if let Some(pipeline) = app.world.get_resource_mut::<AcaciaRenderer>() {
         acacia_render::config::insert_feature_in_canonical_order(pipeline, Box::new(AcaciaWorldSpritesFeature));
         pipeline.add_feature(Box::new(AcaciaSpritesFeature::camera_2d_layer("ldr")));
     }
@@ -20,7 +20,7 @@ fn add_pipeline_features(app: &mut App) {
 
 /// Draw a 2D-only project's 2D cameras with the pipeline prepared for its
 /// authored renderer, and sort its sprites as it says.
-fn finish_scene_renderer(world: &mut World, config: &AcaciaRendererConfig, prepared: Option<AcaciaRenderPipeline>) {
+fn finish_scene_renderer(world: &mut World, config: &AcaciaRendererConfig, prepared: Option<AcaciaRenderer>) {
     if let Some(pipeline) = prepared {
         world
             .resource_mut::<CameraRenderers>()

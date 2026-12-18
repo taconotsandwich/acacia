@@ -44,7 +44,7 @@ fn render_history_frame(
         acacia_rhi::TextureFormat::Rgba8UnormSrgb,
     );
     let settings = RenderTargetSettings::default();
-    let mut frame = RenderPipelineFrame {
+    let mut frame = AcaciaRenderPipelineFrame {
         graph: &mut graph,
         frame_target: &target,
         target_settings: &settings,
@@ -200,7 +200,7 @@ impl crate::feature::AcaciaRenderFeature for JitterFeature {
     }
 }
 
-fn jitter_world(pipeline: AcaciaRenderPipeline) -> World {
+fn jitter_world(pipeline: AcaciaRenderer) -> World {
     let mut world = World::new();
     world.insert_resource(pipeline);
     world.insert_resource(crate::ViewHistoryStore::default());

@@ -7,7 +7,7 @@ use acacia_core::Aabb2D;
 use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_gpu::{BindGroupStore, BufferStore, GpuDevice, GpuTextureId};
 use acacia_light2d::{AmbientLight, DirectionalLight2D, LightPlugin2D, PointLight2D};
-use acacia_render::{AcaciaRenderPipeline, CameraClearMode};
+use acacia_render::{AcaciaRenderer, CameraClearMode};
 use acacia_render2d::{Sprite, SpriteRenderer};
 use acacia_rhi::TextureFormat;
 use acacia_shader_groups::CrateRegistry;
@@ -72,7 +72,7 @@ fn lit_scene(gpu: &GpuDevice, format: TextureFormat) -> (App, GpuTextureId) {
         .copied()
         .chain([("acacia-light2d", acacia_light2d::shader_registry::VARIANT_SETS)])
         .collect();
-    let mut app = render2d_resources(gpu, &registries, AcaciaRenderPipeline::new());
+    let mut app = render2d_resources(gpu, &registries, AcaciaRenderer::new());
     // The lighting plugin creates its light buffer in these stores, and goes
     // before the 2D plugins so they feed it the sprites.
     app.add_resource(BufferStore::new());
@@ -365,7 +365,7 @@ fn a_lit_camera2d_clears_in_the_format_of_the_ldr_it_lights() {
                     ("acacia-post", acacia_post::shader_registry::SHARED_VARIANT_SETS),
                 ])
                 .collect();
-            let mut pipeline = AcaciaRenderPipeline::new();
+            let mut pipeline = AcaciaRenderer::new();
             pipeline.add_feature(Box::new(acacia_post::AcaciaCompositeFeature));
             let mut app = render2d_resources(&gpu, &registries, pipeline);
             app.world
@@ -378,7 +378,7 @@ fn a_lit_camera2d_clears_in_the_format_of_the_ldr_it_lights() {
             acacia_post::install_fullscreen_pipelines(&mut app.world);
             let (mut app, output) = camera_app_from(&gpu, app, format);
             let ldr = texture(&gpu, app.world.resource_mut::<acacia_gpu::TextureStore>(), ldr_format);
-            let mut chain = AcaciaRenderPipeline::new();
+            let mut chain = AcaciaRenderer::new();
             chain.add_feature(Box::new(super::post_chain::CompositeLdrInput(ldr)));
             chain.add_feature(Box::new(acacia_render2d::AcaciaSpritesFeature::camera_2d_layer(
                 "sprite_color",

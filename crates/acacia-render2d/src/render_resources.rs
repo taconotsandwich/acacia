@@ -15,7 +15,7 @@ use acacia_app::App;
 use acacia_ecs::Resource;
 use acacia_gpu::{GpuDevice, GpuError, GpuTextureId, TextureStore};
 use acacia_render::target_settings::RenderTargetSettings;
-use acacia_render::{AcaciaRenderPipeline, FRAME_TARGET_GRAPH_OUTPUT, FrameTarget, PipelineSlot};
+use acacia_render::{AcaciaRenderer, FRAME_TARGET_GRAPH_OUTPUT, FrameTarget, PipelineSlot};
 use acacia_rhi::{GraphicsFeatures, TextureDescriptor, TextureDimension};
 use acacia_shader::{ShaderError, ShaderLibrary, ShaderVariantCache};
 use bytemuck::cast_slice;
@@ -405,7 +405,7 @@ fn sprite_target_format(
     world: &acacia_ecs::world::World,
     settings: &RenderTargetSettings,
 ) -> acacia_rhi::TextureFormat {
-    if let Some(pipeline) = world.get_resource::<AcaciaRenderPipeline>()
+    if let Some(pipeline) = world.get_resource::<AcaciaRenderer>()
         && let Some(feature) = pipeline
             .feature_info()
             .into_iter()

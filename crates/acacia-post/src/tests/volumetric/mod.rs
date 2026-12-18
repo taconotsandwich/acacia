@@ -1,5 +1,5 @@
 use acacia_gpu::GpuTextureId;
-use acacia_render::AcaciaRenderPipeline;
+use acacia_render::AcaciaRenderer;
 use acacia_render::debug::{compiled_pass_names, pass_names};
 use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot, RenderingPaths};
 use acacia_rhi::{BufferUsages, TextureFormat};
@@ -275,7 +275,7 @@ fn volumetric_skips_atmosphere_apply_when_sky_or_scene_color_copy_is_scheduled()
         ("acacia::scene_color_copy", false),
         ("acacia::other", true),
     ] {
-        let mut pipeline = AcaciaRenderPipeline::new();
+        let mut pipeline = AcaciaRenderer::new();
         pipeline.add_feature(Box::new(ScheduledStub("scene", |graph| {
             graph.add_compute_pass("light_cull", |b| {
                 b.write_buffer("light_buffer", BufferUsages::STORAGE, 65536);

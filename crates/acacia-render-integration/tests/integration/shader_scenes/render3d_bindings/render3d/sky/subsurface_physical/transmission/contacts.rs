@@ -7,7 +7,7 @@ use acacia_light3d::{AtmosphereLight, DirectionalLight3D};
 use acacia_material::{
     AdvancedRenderingConfig, AdvancedRenderingPlugin, ContactShadowConfig, MaterialStore, PbrMaterial, ShadingModel,
 };
-use acacia_render::{AcaciaRenderFeature, AcaciaRenderPipeline, RenderGraph};
+use acacia_render::{AcaciaRenderFeature, AcaciaRenderer, RenderGraph};
 use acacia_render3d::{Camera3D, MeshRenderer, ProjectionType};
 use acacia_rhi::TextureFormat;
 use glam::{Mat4, Quat, Vec3};
@@ -235,7 +235,7 @@ fn render(gpu: &GpuDevice, shaders: &Arc<acacia_shader::ShaderLibrary>, row: Row
                     },
                 ));
                 app.world
-                    .resource_mut::<AcaciaRenderPipeline>()
+                    .resource_mut::<AcaciaRenderer>()
                     .add_feature(Box::new(Witness(Arc::clone(&witness))));
             }
             (witness, region, view_proj.inverse(), blocker, receiver_inverse)

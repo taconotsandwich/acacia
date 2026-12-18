@@ -18,8 +18,8 @@ use acacia_gpu::RenderTextureRegistry;
 use acacia_render::config::RenderFeatureConstructorRegistry;
 use acacia_render::feature::AcaciaRenderFeature;
 use acacia_render::{
-    AcaciaRenderPipeline, CameraRenderers, CameraSourceKind, CameraViewport, CameraViewportProviders,
-    CurrentRenderView, FRAME_TARGET_GRAPH_OUTPUT, RenderViewSpace,
+    AcaciaRenderer, CameraRenderers, CameraSourceKind, CameraViewport, CameraViewportProviders, CurrentRenderView,
+    FRAME_TARGET_GRAPH_OUTPUT, RenderViewSpace,
 };
 use acacia_rhi::Handle;
 use glam::{Mat4, Quat, Vec3};
@@ -311,7 +311,7 @@ pub fn install_authored_feature_constructors(world: &mut World) {
 /// A world assembled without a renderer simply has no pipeline, and the UI
 /// still mounts, lays out and paints into its draw lists.
 pub fn insert_ui_features(world: &mut World, overlay_target: &'static str) {
-    if let Some(pipeline) = world.get_resource_mut::<AcaciaRenderPipeline>() {
+    if let Some(pipeline) = world.get_resource_mut::<AcaciaRenderer>() {
         insert_ui_features_into(pipeline, overlay_target);
     }
     if world.get_resource::<CameraRenderers>().is_none() {
@@ -322,11 +322,11 @@ pub fn insert_ui_features(world: &mut World, overlay_target: &'static str) {
         .register_kind_initializer(CameraSourceKind::Camera2D, insert_camera2d_ui_features);
 }
 
-fn insert_camera2d_ui_features(pipeline: &mut AcaciaRenderPipeline) {
+fn insert_camera2d_ui_features(pipeline: &mut AcaciaRenderer) {
     insert_ui_features_into(pipeline, FRAME_TARGET_GRAPH_OUTPUT);
 }
 
-fn insert_ui_features_into(pipeline: &mut AcaciaRenderPipeline, overlay_target: &'static str) {
+fn insert_ui_features_into(pipeline: &mut AcaciaRenderer, overlay_target: &'static str) {
     let depth = pipeline.has_feature("acacia::opaque") || pipeline.has_feature("acacia::gbuffer");
     let target = if pipeline.has_feature("acacia::composite") {
         "ldr"
@@ -354,7 +354,7 @@ fn insert_ui_features_into(pipeline: &mut AcaciaRenderPipeline, overlay_target: 
 /// Drawing to the graph output means drawing after the composite; drawing to a
 /// target the composite consumes means drawing before it. With neither pass
 /// present the overlay follows the tone map, and failing that it goes last.
-pub(crate) fn insert_overlay_feature_into(pipeline: &mut AcaciaRenderPipeline, overlay_target: &'static str) {
+pub(crate) fn insert_overlay_feature_into(pipeline: &mut AcaciaRenderer, overlay_target: &'static str) {
     if pipeline.has_feature("acacia::ui_overlay") {
         return;
     }

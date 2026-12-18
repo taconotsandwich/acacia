@@ -70,8 +70,8 @@ impl AcaciaRenderFeature for DepthNormalPrepass {
 
 /// The pipeline the material plugin registers, as far as a forward renderer
 /// replacing it reads it: the G-buffer, and the prepass after it.
-fn plugin_pipeline() -> AcaciaRenderPipeline {
-    let mut pipeline = AcaciaRenderPipeline::new();
+fn plugin_pipeline() -> AcaciaRenderer {
+    let mut pipeline = AcaciaRenderer::new();
     pipeline.add_feature(Box::new(TestFeature {
         id: "acacia::gbuffer",
         display_name: "G-Buffer",

@@ -15,7 +15,7 @@ use acacia_gpu::api::{
 };
 use acacia_gpu::{GpuDevice, TextureStore};
 use acacia_render::{
-    AcaciaRenderFeature, AcaciaRenderPipeline, CameraSourceKind, CameraViewport, CurrentViewHistory,
+    AcaciaRenderFeature, AcaciaRenderer, CameraSourceKind, CameraViewport, CurrentViewHistory,
     FRAME_TARGET_GRAPH_OUTPUT, FrameTarget, FrameTargetDescriptor, FrameTargetKind, PipelineSlot, RenderCorePlugin,
     RenderGraph, RenderOutputDescriptor, RenderTargetSettings, drive_render_pipeline,
 };
@@ -225,7 +225,7 @@ impl KeptApp {
             ..RenderTargetSettings::default()
         });
         app.add_resource(kept(gpu, shaders));
-        let mut pipeline = AcaciaRenderPipeline::new();
+        let mut pipeline = AcaciaRenderer::new();
         pipeline.add_feature(Box::new(KeptFeature));
         app.add_resource(pipeline);
         app.add_exclusive_system(Phase::Render, render_camera);

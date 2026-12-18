@@ -22,9 +22,9 @@ use acacia_post::{
 };
 use acacia_render::camera::{CurrentRenderCameraOutput, ExposureMode};
 use acacia_render::{
-    AcaciaRenderFeature, AcaciaRenderPipeline, CameraSourceKind, CameraViewport, FRAME_TARGET_GRAPH_OUTPUT,
-    FrameTarget, FrameTargetDescriptor, FrameTargetKind, PipelineSlot, RenderCorePlugin, RenderGraph,
-    RenderOutputDescriptor, RenderTargetSettings, ViewKey, ViewTarget, drive_render_pipeline,
+    AcaciaRenderFeature, AcaciaRenderer, CameraSourceKind, CameraViewport, FRAME_TARGET_GRAPH_OUTPUT, FrameTarget,
+    FrameTargetDescriptor, FrameTargetKind, PipelineSlot, RenderCorePlugin, RenderGraph, RenderOutputDescriptor,
+    RenderTargetSettings, ViewKey, ViewTarget, drive_render_pipeline,
 };
 use acacia_render3d::{AutomaticExposure, Camera3D, ExposureMetering, ExposureSettings};
 use acacia_rhi::{
@@ -221,7 +221,7 @@ impl MeterApp {
         });
         app.add_resource(scene_pipeline(gpu, shaders, sample_count));
         install_exposure_meter(&mut app.world);
-        let mut pipeline = AcaciaRenderPipeline::new();
+        let mut pipeline = AcaciaRenderer::new();
         pipeline.add_feature(Box::new(SceneFeature));
         pipeline.add_feature(Box::new(AcaciaExposureMeterFeature));
         app.add_resource(pipeline);
