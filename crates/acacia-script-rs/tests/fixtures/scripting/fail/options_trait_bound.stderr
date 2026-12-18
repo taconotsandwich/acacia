@@ -16,9 +16,9 @@ help: the trait `OptionsType` is implemented for `AudioOptions`
    |
  3 | #[options]
    | ^^^^^^^^^^
-note: required by a bound in `Options::<'a>::get`
+note: required by a bound in `Options::get`
   --> $WORKSPACE/crates/acacia-script-host/src/ctx/persistence/options.rs
    |
    |     pub fn get<T: OptionsType>(&self) -> Result<T, PersistenceError> {
-   |                   ^^^^^^^^^^^ required by this bound in `Options::<'a>::get`
+   |                   ^^^^^^^^^^^ required by this bound in `Options::get`
    = note: this error originates in the attribute macro `options` (in Nightly builds, run with -Z macro-backtrace for more info)

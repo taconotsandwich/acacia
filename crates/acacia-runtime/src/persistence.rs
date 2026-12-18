@@ -256,190 +256,134 @@ fn tick_auto_save_system(
 
 #[cfg(feature = "scripting-rs")]
 mod script_seam {
-    use std::collections::BTreeMap;
+    use std::sync::Arc;
 
     use acacia_core::{
         OptionsChangedHandle, PersistenceError, PersistenceTypeSchema, RawAutoSaveConfig, SaveDocument, SaveSlotInfo,
         SaveStorageStatus, SaveTask,
     };
     use acacia_ecs::World;
-    use acacia_script_host::{ctx::PersistenceSeam, ctx::PersistenceSeamFunctions, ctx::RawOptionsChangedHandler};
+    use acacia_script_host::ctx::{MetadataPairs, PersistenceSeam, PersistenceStore, RawOptionsChangedHandler};
     use acacia_storage::{Options, PersistenceRegistry, SaveSystem};
 
-    fn with_save_system<R>(
-        world: &World,
-        operation: impl FnOnce(&SaveSystem) -> Result<R, PersistenceError>,
-    ) -> Result<R, PersistenceError> {
-        let saves = world
-            .get_resource::<SaveSystem>()
-            .map(|saves| (*saves).clone())
-            .ok_or(PersistenceError::NotConfigured)?;
-        operation(&saves)
+    /// The world's store as Rust scripts reach it: its saves, the options and
+    /// registry it hands out, all shared with the world's resources.
+    struct ScriptStore {
+        saves: SaveSystem,
+        options: Options,
+        registry: PersistenceRegistry,
     }
 
-    fn with_options<R>(
-        world: &World,
-        operation: impl FnOnce(&Options) -> Result<R, PersistenceError>,
-    ) -> Result<R, PersistenceError> {
-        let options = world
-            .get_resource::<Options>()
-            .map(|options| (*options).clone())
-            .ok_or(PersistenceError::NotConfigured)?;
-        operation(&options)
-    }
+    impl PersistenceStore for ScriptStore {
+        fn write_save(&self, slot: u32, data: Vec<u8>, metadata: MetadataPairs) -> Result<(), PersistenceError> {
+            self.saves.write_raw(slot, data, metadata).map(drop)
+        }
 
-    fn with_registry<R>(
-        world: &World,
-        operation: impl FnOnce(&PersistenceRegistry) -> Result<R, PersistenceError>,
-    ) -> Result<R, PersistenceError> {
-        let registry = world
-            .get_resource::<PersistenceRegistry>()
-            .map(|registry| (*registry).clone())
-            .ok_or(PersistenceError::NotConfigured)?;
-        operation(&registry)
-    }
+        fn read_save(&self, slot: u32) -> Result<Option<SaveDocument>, PersistenceError> {
+            self.saves.read_raw(slot)
+        }
 
-    fn write_save(
-        world: &World,
-        slot: u32,
-        data: &[u8],
-        metadata: &BTreeMap<String, String>,
-    ) -> Result<(), PersistenceError> {
-        with_save_system(world, |saves| saves.write_raw(slot, data.to_vec(), metadata.clone())).map(drop)
-    }
+        fn save_exists(&self, slot: u32) -> Result<bool, PersistenceError> {
+            self.saves.exists(slot)
+        }
 
-    fn read_save(world: &World, slot: u32, out: &mut SaveDocument) -> Result<bool, PersistenceError> {
-        let Some(document) = with_save_system(world, |saves| saves.read_raw(slot))? else {
-            return Ok(false);
-        };
-        *out = document;
-        Ok(true)
-    }
+        fn delete_slot(&self, slot: u32) -> Result<(), PersistenceError> {
+            self.saves.delete_slot(slot)
+        }
 
-    fn save_exists(world: &World, slot: u32) -> Result<bool, PersistenceError> {
-        with_save_system(world, |saves| saves.exists(slot))
-    }
+        fn list_slots(&self) -> Result<Vec<SaveSlotInfo>, PersistenceError> {
+            self.saves.list_slots()
+        }
 
-    fn delete_slot(world: &World, slot: u32) -> Result<(), PersistenceError> {
-        with_save_system(world, |saves| saves.delete_slot(slot))
-    }
+        fn get_storage_status(&self) -> SaveStorageStatus {
+            self.saves.get_storage_status()
+        }
 
-    fn list_slots(world: &World, out: &mut Vec<SaveSlotInfo>) -> Result<(), PersistenceError> {
-        *out = with_save_system(world, SaveSystem::list_slots)?;
-        Ok(())
-    }
+        fn configure_auto_save(&self, config: Option<RawAutoSaveConfig>) -> Result<(), PersistenceError> {
+            self.saves.configure_auto_save_raw(config)
+        }
 
-    fn get_storage_status(world: &World) -> SaveStorageStatus {
-        match world.get_resource::<SaveSystem>() {
-            Some(saves) => saves.get_storage_status(),
-            None => SaveStorageStatus::unavailable(PersistenceError::NotConfigured.to_string()),
+        fn write_save_async(
+            &self,
+            slot: u32,
+            data: Vec<u8>,
+            metadata: MetadataPairs,
+        ) -> Result<SaveTask<()>, PersistenceError> {
+            self.saves.write_raw_async(slot, data, metadata)
+        }
+
+        fn read_save_async(&self, slot: u32) -> Result<SaveTask<Option<SaveDocument>>, PersistenceError> {
+            self.saves.read_raw_async(slot)
+        }
+
+        fn list_slots_async(&self) -> Result<SaveTask<Vec<SaveSlotInfo>>, PersistenceError> {
+            self.saves.list_slots_async()
+        }
+
+        fn exists_async(&self, slot: u32) -> Result<SaveTask<bool>, PersistenceError> {
+            self.saves.exists_async(slot)
+        }
+
+        fn delete_slot_async(&self, slot: u32) -> Result<SaveTask<()>, PersistenceError> {
+            self.saves.delete_slot_async(slot)
+        }
+
+        fn save_options(&self, type_id: u64, data: Vec<u8>) -> Result<SaveTask<()>, PersistenceError> {
+            self.options.save_raw(type_id, data)
+        }
+
+        fn load_options(&self, type_id: u64) -> Result<Option<Vec<u8>>, PersistenceError> {
+            self.options.load_raw(type_id)
+        }
+
+        fn on_options_changed(&self, type_id: u64, handler: RawOptionsChangedHandler) -> OptionsChangedHandle {
+            self.options.on_changed_raw(type_id, handler)
+        }
+
+        fn remove_options_changed(&self, type_id: u64, handle: OptionsChangedHandle) -> bool {
+            self.options.remove_on_changed_raw(type_id, handle)
+        }
+
+        fn register_options_schema(&self, type_id: u64, schema: PersistenceTypeSchema) -> Result<(), PersistenceError> {
+            self.registry.register_options_schema(type_id, schema)
+        }
+
+        fn register_save_schema(&self, schema: PersistenceTypeSchema) -> Result<(), PersistenceError> {
+            self.registry.register_save_schema(schema)
+        }
+
+        fn get_options_schemas(&self) -> Vec<PersistenceTypeSchema> {
+            self.registry.get_options_schemas()
+        }
+
+        fn get_save_schemas(&self) -> Vec<PersistenceTypeSchema> {
+            self.registry.get_save_schemas()
         }
     }
 
-    fn configure_auto_save(world: &World, config: Option<RawAutoSaveConfig>) -> Result<(), PersistenceError> {
-        with_save_system(world, |saves| saves.configure_auto_save_raw(config))
+    /// The store `world` holds: its `SaveSystem`, `Options` and
+    /// `PersistenceRegistry` resources, or `NotConfigured` without them.
+    fn world_store(world: &World) -> Result<Arc<dyn PersistenceStore>, PersistenceError> {
+        let saves = world.get_resource::<SaveSystem>().map(|saves| (*saves).clone());
+        let options = world.get_resource::<Options>().map(|options| (*options).clone());
+        let registry = world
+            .get_resource::<PersistenceRegistry>()
+            .map(|registry| (*registry).clone());
+        match (saves, options, registry) {
+            (Some(saves), Some(options), Some(registry)) => Ok(Arc::new(ScriptStore {
+                saves,
+                options,
+                registry,
+            })),
+            _ => Err(PersistenceError::NotConfigured),
+        }
     }
 
-    fn write_save_async(
-        world: &World,
-        slot: u32,
-        data: Vec<u8>,
-        metadata: BTreeMap<String, String>,
-    ) -> Result<SaveTask<()>, PersistenceError> {
-        with_save_system(world, |saves| saves.write_raw_async(slot, data, metadata))
-    }
-
-    fn read_save_async(world: &World, slot: u32) -> Result<SaveTask<Option<SaveDocument>>, PersistenceError> {
-        with_save_system(world, |saves| saves.read_raw_async(slot))
-    }
-
-    fn list_slots_async(world: &World) -> Result<SaveTask<Vec<SaveSlotInfo>>, PersistenceError> {
-        with_save_system(world, SaveSystem::list_slots_async)
-    }
-
-    fn exists_async(world: &World, slot: u32) -> Result<SaveTask<bool>, PersistenceError> {
-        with_save_system(world, |saves| saves.exists_async(slot))
-    }
-
-    fn delete_slot_async(world: &World, slot: u32) -> Result<SaveTask<()>, PersistenceError> {
-        with_save_system(world, |saves| saves.delete_slot_async(slot))
-    }
-
-    fn save_options(world: &World, type_id: u64, data: Vec<u8>) -> Result<SaveTask<()>, PersistenceError> {
-        with_options(world, |options| options.save_raw(type_id, data))
-    }
-
-    fn load_options(world: &World, type_id: u64, out: &mut Vec<u8>) -> Result<bool, PersistenceError> {
-        let Some(data) = with_options(world, |options| options.load_raw(type_id))? else {
-            return Ok(false);
-        };
-        *out = data;
-        Ok(true)
-    }
-
-    fn on_options_changed(
-        world: &World,
-        type_id: u64,
-        handler: RawOptionsChangedHandler,
-    ) -> Result<OptionsChangedHandle, PersistenceError> {
-        with_options(world, |options| Ok(options.on_changed_raw(type_id, handler)))
-    }
-
-    fn remove_options_changed(
-        world: &World,
-        type_id: u64,
-        handle: OptionsChangedHandle,
-    ) -> Result<bool, PersistenceError> {
-        with_options(world, |options| Ok(options.remove_on_changed_raw(type_id, handle)))
-    }
-
-    fn register_options_schema(
-        world: &World,
-        type_id: u64,
-        schema: PersistenceTypeSchema,
-    ) -> Result<(), PersistenceError> {
-        with_registry(world, |registry| registry.register_options_schema(type_id, schema))
-    }
-
-    fn register_save_schema(world: &World, schema: PersistenceTypeSchema) -> Result<(), PersistenceError> {
-        with_registry(world, |registry| registry.register_save_schema(schema))
-    }
-
-    fn get_options_schemas(world: &World, out: &mut Vec<PersistenceTypeSchema>) -> Result<(), PersistenceError> {
-        *out = with_registry(world, |registry| Ok(registry.get_options_schemas()))?;
-        Ok(())
-    }
-
-    fn get_save_schemas(world: &World, out: &mut Vec<PersistenceTypeSchema>) -> Result<(), PersistenceError> {
-        *out = with_registry(world, |registry| Ok(registry.get_save_schemas()))?;
-        Ok(())
-    }
-
-    /// Build the runtime's [`PersistenceSeam`] backed by the world's
-    /// `SaveSystem`, `Options`, and `PersistenceRegistry` resources.
+    /// Build the runtime's [`PersistenceSeam`], which hands scripts the store
+    /// a world's `SaveSystem`, `Options`, and `PersistenceRegistry` resources
+    /// make up.
     pub fn script_persistence_seam() -> PersistenceSeam {
-        PersistenceSeam::new(PersistenceSeamFunctions {
-            write_save,
-            read_save,
-            save_exists,
-            delete_slot,
-            list_slots,
-            get_storage_status,
-            configure_auto_save,
-            write_save_async,
-            read_save_async,
-            list_slots_async,
-            exists_async,
-            delete_slot_async,
-            save_options,
-            load_options,
-            on_options_changed,
-            remove_options_changed,
-            register_options_schema,
-            register_save_schema,
-            get_options_schemas,
-            get_save_schemas,
-        })
+        PersistenceSeam::new(world_store)
     }
 
     /// Register the runtime's [`PersistenceSeam`] with `acacia-script-rs`.

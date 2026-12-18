@@ -50,7 +50,7 @@ pub struct OptionsProjectSettings;
 #[cfg(feature = "plugin")]
 impl OptionsProjectSettings {
     /// List every registered options type as a Project Settings section.
-    pub fn get_sections(registry: &PersistenceRegistry<'_>) -> Result<Vec<OptionsSection>, PersistenceError> {
+    pub fn get_sections(registry: &PersistenceRegistry) -> Result<Vec<OptionsSection>, PersistenceError> {
         let schemas = registry.get_options_schemas()?;
         Ok(schemas
             .into_iter()
@@ -60,28 +60,25 @@ impl OptionsProjectSettings {
 
     /// Read the current value of options type `T`, or its default when none
     /// is stored.
-    pub fn get<T: OptionsType>(options: &Options<'_>) -> Result<T, PersistenceError> {
+    pub fn get<T: OptionsType>(options: &Options) -> Result<T, PersistenceError> {
         options.get::<T>()
     }
 
     /// Persist `value` for options type `T`, returning the task of its write.
-    pub fn save<T: OptionsType>(options: &Options<'_>, value: &mut T) -> Result<SaveTask<()>, PersistenceError> {
+    pub fn save<T: OptionsType>(options: &Options, value: &mut T) -> Result<SaveTask<()>, PersistenceError> {
         options.save(value)
     }
 
     /// Reset all fields of options type `T` back to defaults, returning the
     /// task of the write.
-    pub fn reset<T: OptionsType>(options: &Options<'_>) -> Result<SaveTask<()>, PersistenceError> {
+    pub fn reset<T: OptionsType>(options: &Options) -> Result<SaveTask<()>, PersistenceError> {
         options.reset::<T>()
     }
 
     /// Reset one stored field of options type `T` back to its default,
     /// returning the task of the write (Rust twin of C#
     /// `Reset<T>(string fieldName)`).
-    pub fn reset_field<T: OptionsType>(
-        options: &Options<'_>,
-        field_name: &str,
-    ) -> Result<SaveTask<()>, PersistenceError> {
+    pub fn reset_field<T: OptionsType>(options: &Options, field_name: &str) -> Result<SaveTask<()>, PersistenceError> {
         options.reset_field::<T>(field_name)
     }
 }
@@ -94,12 +91,12 @@ pub struct SaveBrowser;
 #[cfg(feature = "plugin")]
 impl SaveBrowser {
     /// List every registered save type schema.
-    pub fn get_save_types(registry: &PersistenceRegistry<'_>) -> Result<Vec<PersistenceTypeSchema>, PersistenceError> {
+    pub fn get_save_types(registry: &PersistenceRegistry) -> Result<Vec<PersistenceTypeSchema>, PersistenceError> {
         registry.get_save_schemas()
     }
 
     /// Asynchronously list occupied save slots as [`SaveBrowserEntry`] records.
-    pub fn list_slots_async(save_system: &SaveSystem<'_>) -> Result<SaveTask<Vec<SaveBrowserEntry>>, PersistenceError> {
+    pub fn list_slots_async(save_system: &SaveSystem) -> Result<SaveTask<Vec<SaveBrowserEntry>>, PersistenceError> {
         Ok(save_system.list_slots_async()?.map(|slots| {
             Ok(slots
                 .into_iter()
@@ -113,14 +110,14 @@ impl SaveBrowser {
 
     /// Asynchronously read and decode save slot `slot_index` as `T`.
     pub fn inspect_async<T: TreeObject + Send + 'static>(
-        save_system: &SaveSystem<'_>,
+        save_system: &SaveSystem,
         slot_index: u32,
     ) -> Result<SaveTask<SaveReadResult<T>>, PersistenceError> {
         save_system.read_async::<T>(slot_index)
     }
 
     /// Asynchronously delete save slot `slot_index`.
-    pub fn delete_slot_async(save_system: &SaveSystem<'_>, slot_index: u32) -> Result<SaveTask<()>, PersistenceError> {
+    pub fn delete_slot_async(save_system: &SaveSystem, slot_index: u32) -> Result<SaveTask<()>, PersistenceError> {
         save_system.delete_slot_async(slot_index)
     }
 }

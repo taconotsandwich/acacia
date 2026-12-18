@@ -1,11 +1,11 @@
 use std::collections::BTreeMap;
-use std::sync::{Mutex, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock};
 
 use acacia_core::{
     OptionsChangedHandle, PersistenceError, PersistenceFieldSchema, PersistenceTypeSchema, RawAutoSaveConfig,
     SaveDocument, SaveSlotInfo, SaveStorageStatus, SaveTask,
 };
-use acacia_script_host::{ctx::PersistenceSeam, ctx::PersistenceSeamFunctions, ctx::RawOptionsChangedHandler};
+use acacia_script_host::{ctx::PersistenceSeam, ctx::PersistenceStore, ctx::RawOptionsChangedHandler};
 use acacia_script_rs::script::{options, serializable};
 use acacia_tree::TreeObject;
 
@@ -56,138 +56,138 @@ fn mock_store() -> &'static Mutex<MockStore> {
     STORE.get_or_init(|| Mutex::new(MockStore::default()))
 }
 
-fn mock_seam() -> PersistenceSeam {
-    fn write_save(
-        _: &impl std::any::Any,
-        slot: u32,
-        data: &[u8],
-        metadata: &BTreeMap<String, String>,
-    ) -> Result<(), PersistenceError> {
-        mock_store().lock().unwrap().slots.insert(
-            slot,
-            SaveDocument {
-                schema_version: 0,
-                timestamp_unix_seconds: 1_700_000_000,
-                metadata: metadata.clone(),
-                data: data.to_vec(),
-            },
-        );
+/// The persistence store scripts reach in these tests: every call goes to
+/// the one [`MockStore`] and finishes as it starts.
+struct MockHandle;
+
+fn document(data: Vec<u8>, metadata: BTreeMap<String, String>) -> SaveDocument {
+    SaveDocument {
+        schema_version: 0,
+        timestamp_unix_seconds: 1_700_000_000,
+        metadata,
+        data,
+    }
+}
+
+impl PersistenceStore for MockHandle {
+    fn write_save(&self, slot: u32, data: Vec<u8>, metadata: BTreeMap<String, String>) -> Result<(), PersistenceError> {
+        mock_store()
+            .lock()
+            .unwrap()
+            .slots
+            .insert(slot, document(data, metadata));
         Ok(())
     }
 
-    PersistenceSeam::new(PersistenceSeamFunctions {
-        write_save: |world, slot, data, metadata| write_save(world, slot, data, metadata),
-        read_save: |_, slot, out| {
-            if let Some(doc) = mock_store().lock().unwrap().slots.get(&slot).cloned() {
-                *out = doc;
-                Ok(true)
-            } else {
-                Ok(false)
-            }
-        },
-        save_exists: |_, slot| Ok(mock_store().lock().unwrap().slots.contains_key(&slot)),
-        delete_slot: |_, slot| {
-            mock_store().lock().unwrap().slots.remove(&slot);
-            Ok(())
-        },
-        list_slots: |_, out| {
-            let store = mock_store().lock().unwrap();
-            *out = store
-                .slots
-                .iter()
-                .map(|(&slot_index, doc)| SaveSlotInfo {
-                    slot_index,
-                    schema_version: doc.schema_version,
-                    timestamp: doc.timestamp_unix_seconds,
-                    playtime_seconds: None,
-                    thumbnail_path: None,
-                    custom_metadata: doc.metadata.clone(),
-                })
-                .collect();
-            Ok(())
-        },
-        get_storage_status: |_| SaveStorageStatus::available(),
-        configure_auto_save: |_, _: Option<RawAutoSaveConfig>| Ok(()),
-        write_save_async: |_, slot, data, metadata| {
-            mock_store().lock().unwrap().slots.insert(
-                slot,
-                SaveDocument {
-                    schema_version: 0,
-                    timestamp_unix_seconds: 1_700_000_000,
-                    metadata,
-                    data,
-                },
-            );
-            Ok(SaveTask::ready(Ok(())))
-        },
-        read_save_async: |_, slot| {
-            let doc = mock_store().lock().unwrap().slots.get(&slot).cloned();
-            Ok(SaveTask::ready(Ok(doc)))
-        },
-        list_slots_async: |_| {
-            let slots: Vec<SaveSlotInfo> = mock_store()
-                .lock()
-                .unwrap()
-                .slots
-                .iter()
-                .map(|(&slot_index, doc)| SaveSlotInfo {
-                    slot_index,
-                    schema_version: doc.schema_version,
-                    timestamp: doc.timestamp_unix_seconds,
-                    playtime_seconds: None,
-                    thumbnail_path: None,
-                    custom_metadata: doc.metadata.clone(),
-                })
-                .collect();
-            Ok(SaveTask::ready(Ok(slots)))
-        },
-        exists_async: |_, slot| {
-            let exists = mock_store().lock().unwrap().slots.contains_key(&slot);
-            Ok(SaveTask::ready(Ok(exists)))
-        },
-        delete_slot_async: |_, slot| {
-            mock_store().lock().unwrap().slots.remove(&slot);
-            Ok(SaveTask::ready(Ok(())))
-        },
-        save_options: |_, type_id, data| {
-            mock_store().lock().unwrap().options.insert(type_id, data);
-            Ok(SaveTask::ready(Ok(())))
-        },
-        load_options: |_, type_id, out| {
-            if let Some(bytes) = mock_store().lock().unwrap().options.get(&type_id).cloned() {
-                *out = bytes;
-                Ok(true)
-            } else {
-                Ok(false)
-            }
-        },
-        on_options_changed: |_, _, _: RawOptionsChangedHandler| Ok(OptionsChangedHandle::new(1)),
-        remove_options_changed: |_, _, _| Ok(false),
-        register_options_schema: |_, _, schema| {
-            mock_store()
-                .lock()
-                .unwrap()
-                .options_schemas
-                .insert(schema.name.clone(), schema);
-            Ok(())
-        },
-        register_save_schema: |_, schema| {
-            mock_store()
-                .lock()
-                .unwrap()
-                .save_schemas
-                .insert(schema.name.clone(), schema);
-            Ok(())
-        },
-        get_options_schemas: |_, out| {
-            *out = mock_store().lock().unwrap().options_schemas.values().cloned().collect();
-            Ok(())
-        },
-        get_save_schemas: |_, out| {
-            *out = mock_store().lock().unwrap().save_schemas.values().cloned().collect();
-            Ok(())
-        },
-    })
+    fn read_save(&self, slot: u32) -> Result<Option<SaveDocument>, PersistenceError> {
+        Ok(mock_store().lock().unwrap().slots.get(&slot).cloned())
+    }
+
+    fn save_exists(&self, slot: u32) -> Result<bool, PersistenceError> {
+        Ok(mock_store().lock().unwrap().slots.contains_key(&slot))
+    }
+
+    fn delete_slot(&self, slot: u32) -> Result<(), PersistenceError> {
+        mock_store().lock().unwrap().slots.remove(&slot);
+        Ok(())
+    }
+
+    fn list_slots(&self) -> Result<Vec<SaveSlotInfo>, PersistenceError> {
+        Ok(mock_store()
+            .lock()
+            .unwrap()
+            .slots
+            .iter()
+            .map(|(&slot_index, doc)| SaveSlotInfo {
+                slot_index,
+                schema_version: doc.schema_version,
+                timestamp: doc.timestamp_unix_seconds,
+                playtime_seconds: None,
+                thumbnail_path: None,
+                custom_metadata: doc.metadata.clone(),
+            })
+            .collect())
+    }
+
+    fn get_storage_status(&self) -> SaveStorageStatus {
+        SaveStorageStatus::available()
+    }
+
+    fn configure_auto_save(&self, _: Option<RawAutoSaveConfig>) -> Result<(), PersistenceError> {
+        Ok(())
+    }
+
+    fn write_save_async(
+        &self,
+        slot: u32,
+        data: Vec<u8>,
+        metadata: BTreeMap<String, String>,
+    ) -> Result<SaveTask<()>, PersistenceError> {
+        Ok(SaveTask::ready(self.write_save(slot, data, metadata)))
+    }
+
+    fn read_save_async(&self, slot: u32) -> Result<SaveTask<Option<SaveDocument>>, PersistenceError> {
+        Ok(SaveTask::ready(self.read_save(slot)))
+    }
+
+    fn list_slots_async(&self) -> Result<SaveTask<Vec<SaveSlotInfo>>, PersistenceError> {
+        Ok(SaveTask::ready(self.list_slots()))
+    }
+
+    fn exists_async(&self, slot: u32) -> Result<SaveTask<bool>, PersistenceError> {
+        Ok(SaveTask::ready(self.save_exists(slot)))
+    }
+
+    fn delete_slot_async(&self, slot: u32) -> Result<SaveTask<()>, PersistenceError> {
+        Ok(SaveTask::ready(self.delete_slot(slot)))
+    }
+
+    fn save_options(&self, type_id: u64, data: Vec<u8>) -> Result<SaveTask<()>, PersistenceError> {
+        mock_store().lock().unwrap().options.insert(type_id, data);
+        Ok(SaveTask::ready(Ok(())))
+    }
+
+    fn load_options(&self, type_id: u64) -> Result<Option<Vec<u8>>, PersistenceError> {
+        Ok(mock_store().lock().unwrap().options.get(&type_id).cloned())
+    }
+
+    fn on_options_changed(&self, _: u64, _: RawOptionsChangedHandler) -> OptionsChangedHandle {
+        OptionsChangedHandle::new(1)
+    }
+
+    fn remove_options_changed(&self, _: u64, _: OptionsChangedHandle) -> bool {
+        false
+    }
+
+    fn register_options_schema(&self, _: u64, schema: PersistenceTypeSchema) -> Result<(), PersistenceError> {
+        mock_store()
+            .lock()
+            .unwrap()
+            .options_schemas
+            .insert(schema.name.clone(), schema);
+        Ok(())
+    }
+
+    fn register_save_schema(&self, schema: PersistenceTypeSchema) -> Result<(), PersistenceError> {
+        mock_store()
+            .lock()
+            .unwrap()
+            .save_schemas
+            .insert(schema.name.clone(), schema);
+        Ok(())
+    }
+
+    fn get_options_schemas(&self) -> Vec<PersistenceTypeSchema> {
+        mock_store().lock().unwrap().options_schemas.values().cloned().collect()
+    }
+
+    fn get_save_schemas(&self) -> Vec<PersistenceTypeSchema> {
+        mock_store().lock().unwrap().save_schemas.values().cloned().collect()
+    }
+}
+
+fn mock_seam() -> PersistenceSeam {
+    PersistenceSeam::new(|_| Ok(Arc::new(MockHandle)))
 }
 
 #[test]
