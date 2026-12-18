@@ -105,7 +105,10 @@ fn the_script_crate_is_refused_in_favour_of_acacia_script() {
     );
     let (_, _, dependency, use_instead) = refusal(&project, &manifest);
     assert_eq!(dependency, "acacia-script-rs");
-    assert_eq!(use_instead, "`acacia::script` with feature `script`");
+    assert_eq!(
+        use_instead,
+        "`acacia::script` with feature `script` or `acacia::persistence` with feature `script`"
+    );
 }
 
 #[test]
@@ -122,7 +125,10 @@ fn the_first_refusal_follows_table_and_name_order() {
     );
     let (_, _, dependency, use_instead) = refusal(&project, &manifest);
     assert_eq!(dependency, "acacia-ecs");
-    assert_eq!(use_instead, "`acacia::ecs`");
+    assert_eq!(
+        use_instead,
+        "`acacia::ecs` or `acacia::physics` with one of the features `acacia-physics2d`, `acacia-physics3d`"
+    );
 }
 
 #[test]

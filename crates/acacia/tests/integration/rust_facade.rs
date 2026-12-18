@@ -10,6 +10,7 @@ use fixture::{
 use metadata::REVIEWED_FACADE_FEATURES;
 
 const CORE_SENTINEL: &str = "acacia-rust-facade-core-ok";
+const TEST_HARNESS_SENTINEL: &str = "acacia-rust-facade-test-harness-ok 2";
 
 #[test]
 #[ignore = "compiles a standalone core-only facade probe crate offline; run by fast.rust-facade"]
@@ -81,6 +82,24 @@ fn importer_and_editor_plugins_reach_their_api_through_the_facade() {
     execution.metadata.assert_facade_feature_off("script");
 }
 
+/// A game's tests drive its scripts through `acacia::test_harness`, which
+/// `test-harness` turns on with the script API it runs.
+#[test]
+#[ignore = "compiles and runs a test harness probe crate offline; run by fast.rust-facade"]
+fn game_tests_drive_their_scripts_through_the_facade_test_harness() {
+    let execution = execute_probe(false, &["test-harness"], "test_harness.rs", CargoAction::Run);
+    assert_eq!(
+        execution.stdout,
+        format!("{TEST_HARNESS_SENTINEL}\n").as_bytes(),
+        "unexpected test harness probe stdout: {:?}",
+        String::from_utf8_lossy(&execution.stdout)
+    );
+    assert_imports_only_acacia(&execution.source);
+    execution
+        .metadata
+        .assert_only_direct_first_party_dependency(&crates_root());
+}
+
 #[test]
 #[ignore = "compiles the full facade surface probe crate offline; run by fast.rust-facade"]
 fn every_facade_module_exposes_an_existing_engine_api() {
@@ -94,7 +113,7 @@ fn every_facade_module_exposes_an_existing_engine_api() {
         "declared facade acacia-* features diverged from reviewed set"
     );
 
-    let features = [REVIEWED_FACADE_FEATURES, &["script"]].concat();
+    let features = [REVIEWED_FACADE_FEATURES, &["std", "script"]].concat();
     let execution = execute_probe(false, &features, "surface.rs", CargoAction::Build);
     let crates = crates_root();
     assert_imports_only_acacia(&execution.source);
