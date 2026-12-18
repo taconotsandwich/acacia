@@ -30,6 +30,7 @@ pub mod parts;
 pub(crate) mod picker;
 pub mod project;
 mod recycle;
+pub(crate) mod resolve_urls;
 mod select;
 mod selection;
 pub(crate) mod svg_shape;
@@ -514,7 +515,7 @@ pub struct MountedUIInstance {
 impl MountedUIInstance {
     /// Mount `document`, with everything derived from it left to be computed.
     pub fn new(document: Arc<CompiledUIDocument>, document_key: Option<&str>) -> Self {
-        let seed = MountSeed::from_compiled(&document);
+        let seed = MountSeed::from_compiled(&document, document_key);
         let stylesheet_links = document.stylesheet_links().len();
         let node_count = seed.dom.nodes.len();
         let (slot_base, slot_capacity) = identity::allocate(node_count);

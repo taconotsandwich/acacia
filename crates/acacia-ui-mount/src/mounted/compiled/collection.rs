@@ -72,7 +72,7 @@ pub struct UICollectionField {
 }
 
 /// Every item template `compiled` declares, as trees of their own.
-pub fn item_templates(compiled: &CompiledUIDocument) -> Vec<UIItemTemplate> {
+pub fn item_templates(compiled: &CompiledUIDocument, base: Option<&str>) -> Vec<UIItemTemplate> {
     compiled
         .item_templates()
         .iter()
@@ -80,7 +80,7 @@ pub fn item_templates(compiled: &CompiledUIDocument) -> Vec<UIItemTemplate> {
         .map(|(index, template)| {
             let mut nodes: Vec<DomNode> = Vec::new();
             let mut mounted = vec![None; compiled.nodes().len()];
-            push_compiled_node(compiled, template.root, None, &mut nodes, &mut mounted);
+            push_compiled_node(compiled, template.root, None, &mut nodes, &mut mounted, base);
             let dom = DomTree::from_nodes(nodes, 0);
             let bindings = compiled
                 .item_bindings()
