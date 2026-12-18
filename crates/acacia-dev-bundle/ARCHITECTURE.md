@@ -101,7 +101,9 @@ Package: none. Zone: dev.
    dependency that is neither bundled nor an operating system library, has
    an absolute or bundle-leaving run path or a dylib id other than
    `@rpath/<file>`, when the play child loads a bundled library, or when the
-   license folder lacks `SOURCES.txt` or a source archive it names.
+   copy carries a library file and the license folder lacks `SOURCES.txt` or
+   a source archive it names; the managed assemblies a prefix keeps in
+   `lib/dotnet` are no library.
 7. Every bundle carries the engine source it was built from at
    `Bundle::engine_source_dir`, the samples inside it, because every game
    build compiles engine source: the files Git tracks, with their
