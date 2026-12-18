@@ -1,8 +1,8 @@
 //! Copies the shared libraries the engine's executables load into a real-file
 //! copy of a bundle, with the licenses and sources that must travel with them.
 //!
-//! A staged bundle links its tools into `target/`, where they find the pinned
-//! libraries through the development environment. A bundle copy, which a
+//! A staged bundle links its tools into the cargo output, where they find the
+//! pinned libraries through the development environment. A bundle copy, which a
 //! package, an install or a slot makes, holds real files and runs on its own:
 //! the libraries sit in [`Bundle::native_libs_dir`] and every tool finds them
 //! by a run path inside the bundle. On macOS the copy's install names and run

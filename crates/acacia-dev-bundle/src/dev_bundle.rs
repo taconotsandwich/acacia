@@ -41,7 +41,7 @@ use crate::target_platform::{BundleTargetPlatform, TargetPlatform};
 
 #[cfg(test)]
 use cargo::bundle_cargo_args;
-use cargo::{build_bundle_bins, cargo_target_dir};
+use cargo::{build_bundle_bins, cargo_target_dir, run_engine_cargo_clean};
 use dotnet::{ManagedBuild, build_dotnet, clean_dotnet, pinned_dotnet};
 pub use error::BundleError;
 use file_ops::remove_dir_if_exists;
@@ -54,7 +54,6 @@ use plan::prepare_bundle_plan;
 pub(crate) use plan::selector_is_current;
 use platform::HostPlatform;
 pub use platform::{HostPlatformError, host_target_platform};
-use process::run_status;
 pub(crate) use sign::seal_dev_app;
 use sign::{dev_identifier, sign_dev_binaries};
 use stage::{AcaciaBundleStage, stage_cli_bundle, stage_linux_acacia_bundle, stage_macos_acacia_bundle};
@@ -93,13 +92,12 @@ struct BundleStageLock {
 }
 
 impl BundleStageLock {
-    fn acquire(root: &Path) -> Result<Self, BundleError> {
-        let target_dir = root.join("target");
-        fs::create_dir_all(&target_dir).map_err(|source| BundleError::CreateStageLockDir {
-            path: target_dir.clone(),
+    fn acquire(output: &Path) -> Result<Self, BundleError> {
+        fs::create_dir_all(output).map_err(|source| BundleError::CreateStageLockDir {
+            path: output.to_path_buf(),
             source,
         })?;
-        let lock_path = target_dir.join(".acacia-dev-bundle.lock");
+        let lock_path = output.join(".acacia-dev-bundle.lock");
         let create_lock = match fs::symlink_metadata(&lock_path) {
             Ok(metadata) if metadata.is_file() && !metadata.file_type().is_symlink() => false,
             Ok(_) => {
@@ -170,9 +168,10 @@ fn build_bundle_with_options(
     report_plan: bool,
 ) -> Result<BuildBundleOutput, BundleError> {
     let root = acacia_dev_support::workspace_root()?;
-    let stage_lock = BundleStageLock::acquire(&root)?;
+    let output = acacia_paths::engine_output_root(&root)?;
+    let stage_lock = BundleStageLock::acquire(&output)?;
     let profile = if options.release { "release" } else { "debug" };
-    let plan = prepare_bundle_plan(&root, profile, &options.selector)?;
+    let plan = prepare_bundle_plan(&root, &output, profile, &options.selector)?;
     let managed = ManagedBuild {
         config: if options.release { "Release" } else { "Debug" },
         defines: &plan.managed_defines,
@@ -195,49 +194,37 @@ fn build_bundle_with_options(
     let headed = requires_headed_app(&plan.artifacts);
     require_headed_app_packages(headed)?;
     let package_options = validate_packaging_options(&options, platform, headed, &overrides)?;
-    let app_dir = macos_app_dir(&root);
+    let app_dir = macos_app_dir(&output);
 
     if options.clean {
         remove_dir_if_exists(&app_dir)?;
-        remove_dir_if_exists(&root.join("target/dev-app/acacia-launcher-app.app"))?;
+        remove_dir_if_exists(&output.join("dev-app/acacia-launcher-app.app"))?;
         for target in [
             TargetPlatform::Fedora,
             TargetPlatform::MacOS,
             TargetPlatform::SteamOS,
             TargetPlatform::Ubuntu,
         ] {
-            remove_dir_if_exists(&target_bundle_dir(&root, target))?;
+            remove_dir_if_exists(&target_bundle_dir(&output, target))?;
         }
         if requires_dotnet(&plan.artifacts) {
             clean_dotnet(&pinned_dotnet, &root, managed, &plan.artifacts)?;
         }
         for package in cargo_packages_for_artifacts(&plan.artifacts) {
-            run_status(
-                &root,
-                "cargo",
-                &["clean".to_string(), "-p".to_string(), (*package).to_string()],
-            )?;
+            run_engine_cargo_clean(&root, &output, package)?;
         }
     }
 
     let engine_identity = acacia_engine_identity::capture::from_source(&root)?;
     println!("engine: {engine_identity}");
     build_dotnet(&pinned_dotnet, &root, managed, &plan.artifacts)?;
-    build_bundle_bins(
-        &root,
-        options.release,
-        &plan.cli_features,
-        &plan.play_child_features,
-        &plan.import_features,
-        &plan.artifacts,
-        &engine_identity,
-    )?;
+    build_bundle_bins(&root, &output, options.release, &plan, &engine_identity)?;
     acacia_engine_identity::capture::require_unchanged(&root, &engine_identity)?;
 
-    let cargo_output = InstallLayout::Flat(cargo_target_dir(&root).join(profile));
+    let cargo_output = InstallLayout::Flat(cargo_target_dir(&root, &output).join(profile));
     let cli_bin = cargo_output.tool(Tool::Cli);
     let import_worker_bin = cargo_output.tool(Tool::ImportWorker);
-    remove_alternate_macos_stage(&root, &app_dir, target, headed)?;
+    remove_alternate_macos_stage(&output, &app_dir, target, headed)?;
     let staged = if headed {
         let editor_options = acacia_build::build::BuildOptions {
             native_plugin_features: [(
@@ -253,6 +240,7 @@ fn build_bundle_with_options(
         };
         let editor = project::build_application(
             &root,
+            &output,
             "acacia-editor",
             options.release,
             &import_worker_bin,
@@ -260,6 +248,7 @@ fn build_bundle_with_options(
         )?;
         let launcher = project::build_application(
             &root,
+            &output,
             "acacia-launcher",
             options.release,
             &import_worker_bin,
@@ -295,7 +284,7 @@ fn build_bundle_with_options(
                 // identity; stable identifiers then preserve each app's grants
                 // across rebuilds.
                 sign_dev_binaries(
-                    &root,
+                    &output,
                     &[
                         (
                             &Bundle::macos(app_dir.join("Contents")).tool(Tool::Launcher),
@@ -313,14 +302,14 @@ fn build_bundle_with_options(
                 StagedBundle::MacosApp(app_dir)
             }
             target if target.is_linux() => {
-                let bundle_dir = target_bundle_dir(&root, target);
+                let bundle_dir = target_bundle_dir(&output, target);
                 stage_linux_acacia_bundle(&bundle_dir, stage)?;
                 StagedBundle::Tree(bundle_dir)
             }
             _ => unreachable!("target was validated before staging"),
         }
     } else {
-        let bundle_dir = target_bundle_dir(&root, target);
+        let bundle_dir = target_bundle_dir(&output, target);
         stage_cli_bundle(
             &root,
             &bundle_dir,
@@ -334,7 +323,7 @@ fn build_bundle_with_options(
             // Same stable-identity signing for the headless macOS CLI bundle so
             // its TCC grants survive rebuilds.
             sign_dev_binaries(
-                &root,
+                &output,
                 &[
                     (cli_bin.as_path(), dev_identifier(Tool::Cli)),
                     (import_worker_bin.as_path(), dev_identifier(Tool::ImportWorker)),
@@ -346,11 +335,11 @@ fn build_bundle_with_options(
     let package_path = if options.package {
         let artifact = match &staged {
             StagedBundle::MacosApp(app) => package_macos_app(
-                &root,
+                &output,
                 app,
                 &package_options.expect("headed macOS package options were validated"),
             )?,
-            StagedBundle::Tree(bundle_dir) => package_tarball(&root, bundle_dir, target)?,
+            StagedBundle::Tree(bundle_dir) => package_tarball(&output, bundle_dir, target)?,
         };
         Some(artifact)
     } else {
@@ -368,19 +357,19 @@ fn build_bundle_with_options(
     })
 }
 
-/// Headed macOS staging and the tool applications' builds. Spotlight skips a
-/// `.noindex` directory, so the app bundles in it are never offered as
-/// another Acacia to launch.
-fn app_stage_dir(root: &std::path::Path) -> PathBuf {
-    root.join("target/dev-app.noindex")
+/// Headed macOS staging and the tool applications' builds, under the engine
+/// output root `output`. Spotlight skips a `.noindex` directory, so the app
+/// bundles in it are never offered as another Acacia to launch.
+fn app_stage_dir(output: &Path) -> PathBuf {
+    output.join("dev-app.noindex")
 }
 
-fn macos_app_dir(root: &std::path::Path) -> PathBuf {
-    app_stage_dir(root).join("acacia.app")
+fn macos_app_dir(output: &Path) -> PathBuf {
+    app_stage_dir(output).join("acacia.app")
 }
 
-fn target_bundle_dir(root: &std::path::Path, target: TargetPlatform) -> PathBuf {
-    root.join("target/dev-bundle").join(format!("acacia-{}", target.id()))
+fn target_bundle_dir(output: &Path, target: TargetPlatform) -> PathBuf {
+    output.join("dev-bundle").join(format!("acacia-{}", target.id()))
 }
 
 fn signs_headless_tools(target: TargetPlatform) -> bool {
@@ -388,8 +377,8 @@ fn signs_headless_tools(target: TargetPlatform) -> bool {
 }
 
 fn remove_alternate_macos_stage(
-    root: &std::path::Path,
-    app_dir: &std::path::Path,
+    output: &Path,
+    app_dir: &Path,
     target: TargetPlatform,
     headed: bool,
 ) -> Result<(), BundleError> {
@@ -397,7 +386,7 @@ fn remove_alternate_macos_stage(
         return Ok(());
     }
     if headed {
-        remove_dir_if_exists(&target_bundle_dir(root, target))
+        remove_dir_if_exists(&target_bundle_dir(output, target))
     } else {
         remove_dir_if_exists(app_dir)
     }

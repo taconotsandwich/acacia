@@ -10,8 +10,9 @@ Package: none. Zone: dev.
 
 - Resolves a profile or package selector into an editor build plan, runs the
   .NET and cargo builds it needs, builds the editor and launcher through
-  `acacia-build`, and stages the result under the workspace target
-  directory.
+  `acacia-build`, and stages the result under the engine output root of the
+  source it builds: a checkout's `target`, or the cache directory of an
+  exported source.
 - Signs macOS development binaries with a fixed identity, and signs, wraps
   and optionally notarizes a packaged `.app`.
 - Installs, reinstalls and uninstalls the normal application; installs,
@@ -49,9 +50,9 @@ Package: none. Zone: dev.
    `scoped_cargo_features` from `acacia-engine-packages`; the CLI also
    enables `import`, and `editor` when the selection has `acacia-editor`.
 2. A plan with the editor or launcher artifact builds both applications and
-   stages a headed bundle (target/dev-app.noindex/acacia.app on macOS,
-   target/dev-bundle/acacia-<platform> on Linux); otherwise a CLI-only tree
-   is staged under target/dev-bundle, with the engine source snapshot.
+   stages a headed bundle (dev-app.noindex/acacia.app on macOS,
+   dev-bundle/acacia-<platform> on Linux, in the output root); otherwise a
+   CLI-only tree is staged under dev-bundle, with the engine source snapshot.
 3. With `--package`, the stage is deep-copied to real files, given its
    native libraries, signed and wrapped in a DMG, or archived as `.tar.gz`.
 4. `install` builds a release bundle of the named `full` profile, copies it
@@ -62,8 +63,8 @@ Package: none. Zone: dev.
 
 ## Invariants and decisions
 
-1. One bundle build at a time per checkout: the staging lock is a regular
-   file in the target directory, never a symlink. The engine identity is
+1. One bundle build at a time per source: the staging lock is a regular
+   file in the output root, never a symlink. The engine identity is
    captured before the builds and must be unchanged after them, so a bundle
    never mixes two sources.
 2. A headed bundle needs the `acacia-ui` and `scripting-rs` features, else
@@ -84,8 +85,8 @@ Package: none. Zone: dev.
    before `dotnet` runs). The whole engine's plain editor build owns its
    `dotnet`, where the source generator, weaver and `Acacia.Sdk` build.
 6. Native libraries are bundled into real-file copies only: a staged bundle
-   links its tools into `target/` and finds the pinned libraries through the
-   development environment (absolute install names on macOS,
+   links its tools into the cargo output and finds the pinned libraries
+   through the development environment (absolute install names on macOS,
    `LD_LIBRARY_PATH` on Linux), and `finish_native_libs` refuses a linked
    tool, so it never edits build output. A library comes from a native
    prefix, a lib folder whose sibling `share/licenses` holds the license
@@ -110,6 +111,15 @@ Package: none. Zone: dev.
    when a tracked file or `vendor/` is missing, the source changes during
    the copy, or its identity is not the captured one. Installs, slots and
    packages carry it in the payload.
+8. A bundle build places what it writes for its source under the source's
+   `acacia_paths::engine_output_root`: the staging lock, the editor package
+   build manifest, the stages, the application bundles, the packages and,
+   unless `CARGO_TARGET_DIR` names another, the cargo output; every cargo
+   call of the bundle is given that target directory. For a checkout the
+   root is its `target`; for an exported source, with `engine-build.json`
+   and no `.git`, a directory of the user cache. So a CLI-only bundle
+   builds from an export it leaves as exported, and the snapshot of a tree
+   without `.git`, which is every file in it, holds only the export.
 
 ## Dependencies
 

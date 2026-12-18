@@ -47,7 +47,11 @@ fn import_worker_build_is_exact_and_feature_scoped() {
 fn build_bundle_bins_fails_without_a_manifest() {
     let temp = tempfile::tempdir().unwrap();
     let identity = acacia_engine_identity::compiled();
-    let error = build_bundle_bins(temp.path(), false, &[], &[], &[], &[BundleArtifact::Cli], &identity).unwrap_err();
+    let output = temp.path().join("target");
+    let workspace = acacia_dev_support::workspace_root().unwrap();
+    let plan = super::super::plan::prepare_bundle_plan(&workspace, &output, "test-core", "core").unwrap();
+    assert!(plan.artifacts.contains(&BundleArtifact::Cli));
+    let error = build_bundle_bins(temp.path(), &output, false, &plan, &identity).unwrap_err();
     assert!(
         matches!(
             error,
@@ -59,4 +63,52 @@ fn build_bundle_bins_fails_without_a_manifest() {
         ),
         "{error}"
     );
+}
+
+#[test]
+fn cargo_clean_fails_without_a_manifest() {
+    let temp = tempfile::tempdir().unwrap();
+    let error = run_engine_cargo_clean(temp.path(), &temp.path().join("target"), "acacia-cli").unwrap_err();
+    assert!(
+        matches!(
+            error,
+            BundleError::NonZeroExit {
+                ref program,
+                ref args,
+                ..
+            } if program == "cargo" && args == &["clean", "-p", "acacia-cli"]
+        ),
+        "{error}"
+    );
+}
+
+#[test]
+fn target_dir_is_the_output_root_unless_cargo_target_dir_names_one() {
+    let root = Path::new("/engine");
+    let output = Path::new("/cache/engine/0123456789abcdef");
+
+    assert_eq!(target_dir_from(root, output, None), output);
+    assert_eq!(
+        target_dir_from(root, output, Some("/builds/target".into())),
+        Path::new("/builds/target")
+    );
+    assert_eq!(
+        target_dir_from(root, output, Some("out/target".into())),
+        root.join("out/target")
+    );
+}
+
+#[test]
+fn engine_cargo_runs_in_the_source_and_writes_to_the_target_dir() {
+    let root = Path::new("/engine");
+    let output = Path::new("/cache/engine/0123456789abcdef");
+    let command = engine_cargo(root, output);
+
+    assert_eq!(command.get_program(), "cargo");
+    assert_eq!(command.get_current_dir(), Some(root));
+    let target_dir = command
+        .get_envs()
+        .find_map(|(key, value)| (key == "CARGO_TARGET_DIR").then_some(value))
+        .flatten();
+    assert_eq!(target_dir, Some(cargo_target_dir(root, output).as_os_str()));
 }

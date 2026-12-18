@@ -75,41 +75,41 @@ fn packaging_options_accept_supported_targets() {
 #[test]
 fn macos_profile_transition_removes_the_alternate_stage_shape() {
     let temp = tempfile::tempdir().unwrap();
-    let root = temp.path();
-    let app_dir = macos_app_dir(root);
-    let tree_dir = target_bundle_dir(root, TargetPlatform::MacOS);
+    let output = temp.path();
+    let app_dir = macos_app_dir(output);
+    let tree_dir = target_bundle_dir(output, TargetPlatform::MacOS);
     std::fs::create_dir_all(&app_dir).unwrap();
     std::fs::create_dir_all(&tree_dir).unwrap();
 
-    remove_alternate_macos_stage(root, &app_dir, TargetPlatform::MacOS, true).unwrap();
+    remove_alternate_macos_stage(output, &app_dir, TargetPlatform::MacOS, true).unwrap();
     assert!(app_dir.is_dir());
     assert!(!tree_dir.exists());
 
     std::fs::create_dir_all(&tree_dir).unwrap();
-    remove_alternate_macos_stage(root, &app_dir, TargetPlatform::MacOS, false).unwrap();
+    remove_alternate_macos_stage(output, &app_dir, TargetPlatform::MacOS, false).unwrap();
     assert!(!app_dir.exists());
     assert!(tree_dir.is_dir());
 }
 
 #[test]
-fn target_bundle_dir_is_target_specific() {
-    let root = std::path::Path::new("/repo");
+fn target_bundle_dir_is_target_specific_under_the_output_root() {
+    let output = std::path::Path::new("/cache/engine/0123456789abcdef");
 
     assert_eq!(
-        target_bundle_dir(root, TargetPlatform::Fedora),
-        root.join("target/dev-bundle/acacia-fedora")
+        target_bundle_dir(output, TargetPlatform::Fedora),
+        output.join("dev-bundle/acacia-fedora")
     );
     assert_eq!(
-        target_bundle_dir(root, TargetPlatform::MacOS),
-        root.join("target/dev-bundle/acacia-macos")
+        target_bundle_dir(output, TargetPlatform::MacOS),
+        output.join("dev-bundle/acacia-macos")
     );
     assert_eq!(
-        target_bundle_dir(root, TargetPlatform::SteamOS),
-        root.join("target/dev-bundle/acacia-steamos")
+        target_bundle_dir(output, TargetPlatform::SteamOS),
+        output.join("dev-bundle/acacia-steamos")
     );
     assert_eq!(
-        target_bundle_dir(root, TargetPlatform::Ubuntu),
-        root.join("target/dev-bundle/acacia-ubuntu")
+        target_bundle_dir(output, TargetPlatform::Ubuntu),
+        output.join("dev-bundle/acacia-ubuntu")
     );
 }
 
@@ -118,16 +118,21 @@ fn staged_and_intermediate_apps_sit_under_a_noindex_directory() {
     use acacia_build::platform::{BuildProfile, TargetPlatform as BuildTarget};
 
     // Spotlight registers every app bundle it indexes as a launchable Acacia.
-    let root = std::path::Path::new("/repo");
-    let mut paths = vec![macos_app_dir(root), package::dmg_source_dir(root)];
+    let output = std::path::Path::new("/cache/engine/0123456789abcdef");
+    let mut paths = vec![macos_app_dir(output), package::dmg_source_dir(output)];
     for name in ["acacia-editor", "acacia-launcher"] {
         for profile in [BuildProfile::Dev, BuildProfile::Release] {
-            paths.push(project::application_bundle_dir(root, name, BuildTarget::MacOS, profile));
+            paths.push(project::application_bundle_dir(
+                output,
+                name,
+                BuildTarget::MacOS,
+                profile,
+            ));
         }
     }
     for path in paths {
         let skipped = path
-            .strip_prefix(root.join("target"))
+            .strip_prefix(output)
             .is_ok_and(|inner| inner.ancestors().any(|dir| dir.extension() == Some("noindex".as_ref())));
         assert!(skipped, "{} would be indexed", path.display());
     }
@@ -136,8 +141,16 @@ fn staged_and_intermediate_apps_sit_under_a_noindex_directory() {
 #[test]
 fn bundle_plan_custom_editor_package_uses_headed_editor_artifacts() {
     let root = acacia_dev_support::workspace_root().unwrap();
+    let output = tempfile::tempdir().unwrap();
 
-    let plan = prepare_bundle_plan(&root, "test-custom-acacia-editor", "acacia-editor").unwrap();
+    let plan = prepare_bundle_plan(&root, output.path(), "test-custom-acacia-editor", "acacia-editor").unwrap();
+
+    assert_eq!(
+        plan.manifest_path,
+        output
+            .path()
+            .join("editor-build-plan/test-custom-acacia-editor/editor-package-build.json")
+    );
 
     assert!(plan.artifacts.contains(&BundleArtifact::Cli));
     assert!(plan.artifacts.contains(&BundleArtifact::ManagedEngine));
@@ -231,6 +244,7 @@ fn headed_artifacts_build_tools_before_authored_applications() {
 #[test]
 fn bundle_plans_scope_every_binary_across_all_bundled_profiles() {
     let root = acacia_dev_support::workspace_root().unwrap();
+    let output = tempfile::tempdir().unwrap();
     for (selector, must_have_cli, must_omit_cli, must_have_play_child, must_omit_play_child) in [
         (
             "core",
@@ -329,7 +343,7 @@ fn bundle_plans_scope_every_binary_across_all_bundled_profiles() {
             vec![],
         ),
     ] {
-        let plan = prepare_bundle_plan(&root, &format!("test-{selector}"), selector).unwrap();
+        let plan = prepare_bundle_plan(&root, output.path(), &format!("test-{selector}"), selector).unwrap();
         for feature in must_have_cli {
             assert!(
                 plan.cli_features.iter().any(|f| f == feature),
@@ -387,7 +401,7 @@ fn macos_bundle_entry_is_the_launcher_binary_not_a_wrapper_script() {
     let identity = engine_checkout(root);
     let manifest_path = root.join("editor-package-build.json");
     std::fs::write(&manifest_path, b"{}").unwrap();
-    let app_dir = macos_app_dir(root);
+    let app_dir = macos_app_dir(&root.join("target"));
     let stale_macos_dir = app_dir.join("Contents/MacOS");
     std::fs::create_dir_all(&stale_macos_dir).unwrap();
     std::fs::write(stale_macos_dir.join("stale-executable"), b"STALE").unwrap();
@@ -548,8 +562,9 @@ fn linux_bundle_stages_no_editor_dispatcher_binary() {
 #[test]
 fn headless_and_full_engine_profiles_both_stage_the_cli() {
     let root = acacia_dev_support::workspace_root().unwrap();
+    let output = tempfile::tempdir().unwrap();
 
-    let headless = prepare_bundle_plan(&root, "test-cli-headless", "headless").unwrap();
+    let headless = prepare_bundle_plan(&root, output.path(), "test-cli-headless", "headless").unwrap();
     assert!(
         headless.artifacts.contains(&BundleArtifact::Cli),
         "the headless bundle must stage the CLI"
@@ -562,7 +577,7 @@ fn headless_and_full_engine_profiles_both_stage_the_cli() {
     assert!(!headless.artifacts.contains(&BundleArtifact::Launcher));
     assert!(!headless.artifacts.contains(&BundleArtifact::ManagedEditor));
 
-    let full = prepare_bundle_plan(&root, "test-cli-full", "full").unwrap();
+    let full = prepare_bundle_plan(&root, output.path(), "test-cli-full", "full").unwrap();
     assert!(
         full.artifacts.contains(&BundleArtifact::Cli),
         "the full bundle must also stage the CLI"
@@ -612,7 +627,7 @@ fn full_profile_macos_bundle_always_stages_the_full_cli() {
     let identity = engine_checkout(root);
     let manifest_path = root.join("editor-package-build.json");
     std::fs::write(&manifest_path, b"{}").unwrap();
-    let app_dir = macos_app_dir(root);
+    let app_dir = macos_app_dir(&root.join("target"));
 
     stage_macos_acacia_bundle(
         &app_dir,
@@ -703,7 +718,7 @@ fn full_profile_linux_bundle_always_stages_the_full_cli() {
 #[test]
 fn bundle_stage_lock_rejects_non_regular_lock_entries() {
     let temp = tempfile::tempdir().unwrap();
-    let lock_path = temp.path().join("target/.acacia-dev-bundle.lock");
+    let lock_path = temp.path().join(".acacia-dev-bundle.lock");
     std::fs::create_dir_all(&lock_path).unwrap();
 
     let error = BundleStageLock::acquire(temp.path()).unwrap_err();

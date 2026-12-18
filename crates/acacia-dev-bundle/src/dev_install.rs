@@ -122,7 +122,7 @@ fn cmd_bundle_install(args: Vec<String>, overrides: acacia_build::EnvOverrides) 
             match shape {
                 BundleShape::App => {
                     crate::dev_bundle::finish_native_libs(&root, &Bundle::macos(staged.join("Contents")))?;
-                    crate::dev_bundle::seal_dev_app(&root, staged)
+                    crate::dev_bundle::seal_dev_app(&acacia_paths::engine_output_root(&root)?, staged)
                 }
                 BundleShape::Tree => {
                     crate::dev_bundle::finish_native_libs(&root, &Bundle::prefix(staged.to_path_buf()))?;

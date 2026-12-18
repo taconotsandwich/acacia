@@ -49,11 +49,18 @@ struct ResolvedBundleSelector {
     plan: EditorBuildPlan,
 }
 
-pub(super) fn prepare_bundle_plan(root: &Path, profile: &str, selector: &str) -> Result<BundleBuildPlan, BundleError> {
+/// Resolves `selector` against the engine source at `root` and writes the
+/// editor package manifest under the engine output root `output`.
+pub(super) fn prepare_bundle_plan(
+    root: &Path,
+    output: &Path,
+    profile: &str,
+    selector: &str,
+) -> Result<BundleBuildPlan, BundleError> {
     let editor_profile_root = editor_build_profile_root(root);
     let selection = resolve_bundle_selector(&editor_profile_root, selector)?;
     let plan = selection.plan;
-    let plan_dir = root.join("target/editor-build-plan").join(profile);
+    let plan_dir = output.join("editor-build-plan").join(profile);
     let manifest_path = plan_dir.join("editor-package-build.json");
     let manifest = EditorPackageBuildManifest::new(plan.mode.clone(), &plan.packages);
     let manifest_text =

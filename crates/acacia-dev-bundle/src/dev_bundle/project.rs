@@ -14,6 +14,7 @@ pub(super) struct BuiltApplication {
 
 pub(super) fn build_application(
     root: &Path,
+    output: &Path,
     name: &str,
     release: bool,
     import_worker: &Path,
@@ -28,7 +29,7 @@ pub(super) fn build_application(
     } else {
         BuildProfile::Dev
     };
-    options.bundle_dir = Some(application_bundle_dir(root, name, target, profile));
+    options.bundle_dir = Some(application_bundle_dir(output, name, target, profile));
     let paths = build_project(
         &root.join(format!("crates/{name}-app")),
         profile,
@@ -46,14 +47,15 @@ pub(super) fn build_application(
 }
 
 /// Where a tool application's app bundle is made: beside the staged bundle
-/// rather than in its project's `builds/`.
+/// under the engine output root `output`, rather than in its project's
+/// `builds/`.
 pub(super) fn application_bundle_dir(
-    root: &Path,
+    output: &Path,
     name: &str,
     target: TargetPlatform,
     profile: BuildProfile,
 ) -> PathBuf {
-    super::app_stage_dir(root)
+    super::app_stage_dir(output)
         .join(format!("{name}-app"))
         .join(target.as_str())
         .join(profile.cargo_profile())
