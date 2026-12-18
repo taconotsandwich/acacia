@@ -57,6 +57,11 @@ using Acacia;
     "C# makes the audience a required init property, set in an object initializer."
 )]
 [assembly: NoCSharpTwin(
+    "acacia_net::WebSocketServerConfig",
+    "C# passes the path, the WebSocketServerSecurity and the allowed origins to NetworkListener.WebSocket; "
+        + "Rust holds them in one config."
+)]
+[assembly: NoCSharpTwin(
     "acacia_tween::TweenBindings::new",
     "C# builds the same empty bindings with its parameterless constructor."
 )]
