@@ -7,15 +7,20 @@
 )]
 
 //! Acacia engine facade: the one engine crate a game's Rust scripts and native
-//! plugins of every kind name. Each module is one engine crate's `script`
-//! module, the script API that crate declares, except `ui` and `graph`, which
-//! are the UI crates whole, and `editor`, the API of editor and importer
-//! plugins, one submodule per `Acacia.Editor` namespace taken from the script
-//! modules that hold it. `script`, behind the feature of that name, is the API
-//! every script is written against. A crate that leaves the feature off links
-//! no script API and loads as a library. The feature lattice is generated from
-//! the engine-package catalog; every package feature name is an engine package
-//! id, the same vocabulary a C# game names in `acacia.toml`.
+//! plugins of every kind name. Each module is made of engine crates' `script`
+//! modules, the script API those crates declare. The core tier modules (`app`,
+//! `core`, `ecs`, `loader`, `node`, `plugin`) and `script` are one crate's
+//! `script` module each. Every other module is one `Acacia.Engine` namespace:
+//! a crate's whole `script` module when it holds that namespace alone, or the
+//! items of several crates' `script` modules that C# keeps in the namespace,
+//! listed by name. `ui` and `graph` are the UI crates whole, and `editor` is
+//! the API of editor and importer plugins, one submodule per `Acacia.Editor`
+//! namespace taken from the script modules that hold it. `script`, behind the
+//! feature of that name, is the API every script is written against. A crate
+//! that leaves the feature off links no script API and loads as a library.
+//! The feature lattice is generated from the engine-package catalog; every
+//! package feature name is an engine package id, the same vocabulary a C# game
+//! names in `acacia.toml`.
 
 extern crate alloc;
 
@@ -43,9 +48,13 @@ pub mod __private {
     pub use acacia_script_rs::__private as script;
 }
 
-/// Math primitives: glam's linear-algebra types, canonical geometry bounds, and [`Uuid`].
+/// `Acacia.Engine.Mathematics`: glam's linear-algebra types, the geometry
+/// bounds, colors, rays, hashing and seeded random helpers, and [`Uuid`].
 pub mod mathematics {
-    pub use acacia_core::{Aabb2D, Aabb3D, BoundsInt, Frustum, Plane, Rect, RectInt};
+    pub use acacia_core::script::{
+        Aabb2D, Aabb3D, BoundsInt, Color, Color32, Fnv1a64, Frustum, Plane, Ray, Rect, RectInt, split_mix64,
+        split_mix64_finalize, split_mix64_mix, unit_f32_from_u32,
+    };
     pub use glam::{
         Affine2, Affine3A, BVec2, BVec3, BVec3A, BVec4, BVec4A, DAffine2, DAffine3, DMat2, DMat3, DMat4, DQuat, DVec2,
         DVec3, DVec4, EulerRot, I8Vec2, I8Vec3, I8Vec4, I16Vec2, I16Vec3, I16Vec4, I64Vec2, I64Vec3, I64Vec4, IVec2,
@@ -58,6 +67,14 @@ pub mod mathematics {
     pub use uuid::Uuid;
 }
 
+/// `Acacia.Engine.Animation`: the playback handles the 2D and 3D animation
+/// packages share.
+#[cfg(any(feature = "acacia-animation2d", feature = "acacia-animation3d"))]
+pub mod animation {
+    pub use acacia_core::script::{
+        PlaybackContribution, PlaybackHandle, PlaybackOwner, PlaybackResult, PlaybackStatus, PlaybackStop,
+    };
+}
 #[cfg(feature = "acacia-animation2d")]
 pub use acacia_animation2d::script as animation2d;
 #[cfg(feature = "acacia-animation3d")]
@@ -70,6 +87,12 @@ pub use acacia_behavior::script as behavior;
 pub use acacia_cloth_runtime::script as cloth;
 #[cfg(feature = "acacia-collections")]
 pub use acacia_collections::script as collections;
+
+/// `Acacia.Engine.Compute`: compute buffers.
+#[cfg(feature = "acacia-compute")]
+pub mod compute {
+    pub use acacia_gpu::script::ComputeBufferType;
+}
 
 /// `Acacia.Editor`: the API of editor plugins, with `editor`, and of importer
 /// plugins, with `editor-assets`, one submodule per `Acacia.Editor` namespace.
@@ -145,8 +168,6 @@ pub mod editor {
 pub use acacia_environment::script as environments;
 #[cfg(feature = "acacia-rendering")]
 pub use acacia_gizmos::script as gizmos;
-#[cfg(feature = "acacia-rendering")]
-pub use acacia_gpu::script as gpu;
 #[cfg(feature = "acacia-graph")]
 pub use acacia_graph_view_ui as graph;
 #[cfg(feature = "acacia-http-server")]
@@ -157,12 +178,6 @@ pub use acacia_input::script as input;
 pub use acacia_light2d::script as lighting2d;
 #[cfg(feature = "acacia-rendering3d")]
 pub use acacia_light3d::script as lighting3d;
-#[cfg(feature = "acacia-rendering3d")]
-pub use acacia_line::script as line;
-#[cfg(feature = "acacia-rendering3d")]
-pub use acacia_material::script as material;
-#[cfg(feature = "acacia-rendering3d")]
-pub use acacia_mesh::script as mesh;
 #[cfg(feature = "acacia-navigation")]
 pub use acacia_navigation::script as navigation;
 #[cfg(feature = "acacia-navigation2d")]
@@ -175,20 +190,77 @@ pub use acacia_net::script as networking;
 pub use acacia_particles2d::script as particles2d;
 #[cfg(feature = "acacia-particles3d")]
 pub use acacia_particles3d::script as particles3d;
+
+/// `Acacia.Engine.Physics`: the body types, contact combining and collision
+/// layers the 2D and 3D physics packages share.
+#[cfg(any(feature = "acacia-physics2d", feature = "acacia-physics3d"))]
+pub mod physics {
+    pub use acacia_app::script::CollisionSettings;
+    pub use acacia_core::script::{BodyType, CombineMode, PhysicsEventPhase};
+    pub use acacia_ecs::script::CollisionFilter;
+}
 #[cfg(feature = "acacia-physics2d")]
 pub use acacia_physics2d::script as physics2d;
 #[cfg(feature = "acacia-physics3d")]
 pub use acacia_physics3d::script as physics3d;
+
+/// `Acacia.Engine.Post`: post-processing overrides and modes.
 #[cfg(feature = "acacia-post")]
-pub use acacia_post::script as post;
+pub mod post {
+    pub use acacia_post::script::{
+        AntiAliasingMode, BloomOverride, ColorGradingMode, ColorGradingOverride, TonemapOverride,
+    };
+    #[cfg(feature = "acacia-rendering3d")]
+    pub use acacia_post::script::{DepthOfFieldOverride, MotionBlurOverride};
+}
+
+/// `Acacia.Engine.Rendering`: cameras' clear and viewport settings, textures,
+/// color space and the render and sort layer settings.
 #[cfg(feature = "acacia-rendering")]
-pub use acacia_render::script as rendering;
+pub mod rendering {
+    pub use acacia_app::script::{ColorSpace, RenderLayerSettings};
+    pub use acacia_core::script::TextureWrapMode;
+    pub use acacia_gpu::script::{RenderTexture, RuntimeTexture, Texture, TextureFilterMode, TextureFormat};
+    pub use acacia_render::script::{CameraClearMode, CameraSourceKind, CameraViewport, ScreenSize, SortLayerSettings};
+}
 #[cfg(feature = "acacia-rendering2d")]
 pub use acacia_render2d::script as rendering2d;
+
+/// `Acacia.Engine.Rendering3D`: 3D cameras, materials, meshes, lines and
+/// trails, decals, skinning and the 3D render settings.
 #[cfg(feature = "acacia-rendering3d")]
-pub use acacia_render3d::script as rendering3d;
+pub mod rendering3d {
+    pub use acacia_core::script::{FilterMode, SkinInfluence};
+    pub use acacia_line::script::{LineAlignment, LineRenderer, TextureMode, TrailRenderer};
+    pub use acacia_material::script::{
+        AlphaMode, Anisotropy, Clearcoat, ContactShadowOverride, DiffusionProfile, Eye, Hair, LitMaterial, Material,
+        PbrMaterial, ShadingModel, ShadingPath, Sheen, Specular, StylizedMaterial, Subsurface, Transmission,
+        UnlitMaterial,
+    };
+    pub use acacia_mesh::script::Mesh;
+    pub use acacia_post::script::TemporalAntiAliasingQuality;
+    pub use acacia_render::script::{
+        CameraRenderType, EnvironmentEffects, ExposureMode, RenderingPath, TextureSampler,
+    };
+    pub use acacia_render3d::script::{
+        BillboardRenderer, Camera3D, CameraEffects, CameraLens, CloudQuality, Decal, DecalChannels, ExposureMetering,
+        ExposureOverride, ExposureSettings, GlobalIllumination, MeshFilter, MeshRenderer, SkinnedMeshRenderer,
+        SkyEnvironmentUpdate,
+    };
+}
+
+/// `Acacia.Engine.Persistence`: save slots, options and their storage
+/// backends.
 #[cfg(feature = "acacia-persistence")]
-pub use acacia_storage::script as persistence;
+pub mod persistence {
+    pub use acacia_core::script::{
+        AutoSaveConfig, PersistenceError, SaveMetadata, SaveReadResult, SaveSlotInfo, SaveStorageAvailability,
+        SaveStorageStatus, SaveTask,
+    };
+    #[cfg(feature = "script")]
+    pub use acacia_script_rs::script::{Options, OptionsType, SaveSystem};
+    pub use acacia_storage::script::{FilesystemBackend, PersistenceBackend};
+}
 #[cfg(feature = "acacia-terrain2d")]
 pub use acacia_terrain_runtime::script::terrain2d;
 #[cfg(feature = "acacia-terrain3d")]
@@ -209,5 +281,11 @@ pub use acacia_vfx::script as particles;
 pub use acacia_video::script as video;
 #[cfg(feature = "acacia-water")]
 pub use acacia_water::script as water;
+
+/// `Acacia.Engine.Window`: windows, their modes and the cursor lock.
 #[cfg(feature = "acacia-window")]
-pub use acacia_window::script as window;
+pub mod window {
+    pub use acacia_app::script::WindowMode;
+    pub use acacia_core::script::CursorLockMode;
+    pub use acacia_window::script::{WindowDescriptor, WindowId};
+}

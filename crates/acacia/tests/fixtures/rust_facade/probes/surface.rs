@@ -1,4 +1,5 @@
 use acacia::{
+    animation::PlaybackHandle,
     animation2d::Animator2D,
     animation3d::Animator3D,
     app::Time,
@@ -6,21 +7,18 @@ use acacia::{
     behavior::BehaviorGraph,
     cloth::ClothSkinningCoefficient,
     collections::SpatialHandle,
+    compute::ComputeBufferType,
     core::AssetId,
     ecs::Transform3D,
     environments::Atmosphere,
     gizmos::GizmoAsset3D,
-    gpu::ComputeBufferType,
     graph::GraphViewUI,
     http::HttpServer,
     input::InputResource,
     lighting2d::PointLight2D,
     lighting3d::DirectionalLight3D,
-    line::LineRenderer,
     loader::Text,
-    material::AlphaMode,
     mathematics::Aabb3D,
-    mesh::Mesh,
     navigation::NavAreaCosts,
     navigation2d::NavMeshAgent2D,
     navigation3d::BakeObstacle,
@@ -30,6 +28,7 @@ use acacia::{
     particles2d::CpuParticleSystem2D,
     particles3d::CpuParticleSystem3D,
     persistence::FilesystemBackend,
+    physics::BodyType,
     physics2d::Rigidbody2D,
     physics3d::Rigidbody3D,
     plugin::PluginHost,
@@ -54,6 +53,7 @@ fn existing_public_symbol<T: ?Sized + 'static>() {
 }
 
 fn main() {
+    existing_public_symbol::<PlaybackHandle>();
     existing_public_symbol::<Animator2D>();
     existing_public_symbol::<Animator3D>();
     existing_public_symbol::<Time>();
@@ -71,11 +71,8 @@ fn main() {
     existing_public_symbol::<InputResource>();
     existing_public_symbol::<PointLight2D>();
     existing_public_symbol::<DirectionalLight3D>();
-    existing_public_symbol::<LineRenderer>();
     existing_public_symbol::<Text>();
-    existing_public_symbol::<AlphaMode>();
     existing_public_symbol::<Aabb3D>();
-    existing_public_symbol::<Mesh>();
     existing_public_symbol::<NavAreaCosts>();
     existing_public_symbol::<NavMeshAgent2D>();
     existing_public_symbol::<BakeObstacle>();
@@ -85,6 +82,7 @@ fn main() {
     existing_public_symbol::<CpuParticleSystem2D>();
     existing_public_symbol::<CpuParticleSystem3D>();
     existing_public_symbol::<FilesystemBackend>();
+    existing_public_symbol::<BodyType>();
     existing_public_symbol::<Rigidbody2D>();
     existing_public_symbol::<Rigidbody3D>();
     existing_public_symbol::<PluginHost>();
