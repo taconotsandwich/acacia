@@ -211,9 +211,9 @@ fn hoisted_absolute_child_is_placed_against_containing_block_not_static_parent()
     let abs_box = tree.layout(abs);
     // cb starts at 10.4 and abs 0.4 into it, at 10.8, not 0.4 into its static
     // parent at 60.7; it keeps its 20.3 width.
-    assert_edges(&[cb_box.x], &[10.4], "the containing block's left");
-    assert_edges(&[abs_box.x], &[0.4], "abs against its containing block");
-    assert_edges(&[abs_box.width], &[20.3], "abs width");
+    assert_eq!(cb_box.x, 10.4, "the containing block's left");
+    assert_eq!(abs_box.x, 0.4, "abs against its containing block");
+    assert_eq!(abs_box.width, 20.3, "abs width");
 }
 
 #[test]

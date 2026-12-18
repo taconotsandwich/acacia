@@ -305,7 +305,7 @@ fn a_clip_keeps_every_edge_it_does_not_cut() {
     let cut = clip_rect(rect, Some(&narrow)).expect("partly inside the clip");
     assert_eq!(cut.position, [20.0, 20.7], "cut on the left only");
     assert_eq!(cut.size[1], rect.size[1], "its height untouched");
-    assert!((cut.size[0] - (10.3 + 33.9 - 20.0)).abs() < 1.0e-4, "{cut:?}");
+    assert_eq!(cut.size[0], 10.3 + 33.9 - 20.0, "its right edge kept: {cut:?}");
 
     let beside = Rect::new(50.0, 0.0, 10.0, 100.0);
     assert!(clip_rect(rect, Some(&beside)).is_none());

@@ -63,7 +63,15 @@ fn label_quads_have_whole_physical_baselines_at_every_window_scale() {
 
 #[test]
 fn caret_selection_and_underline_receive_the_glyph_lines_correction() {
-    for scale in [1.0, 1.25, 1.5, 2.0] {
+    // The device pixel edges the fourth rectangle, 1px wide at 4.25 and 40px
+    // tall at 0, lands on: its left, right, top and bottom, each the nearest
+    // to where the grid puts it, halves up.
+    for (scale, pixels) in [
+        (1.0, [7.0, 8.0, 5.0, 45.0]),
+        (1.25, [9.0, 10.0, 5.0, 55.0]),
+        (1.5, [10.0, 11.0, 5.0, 65.0]),
+        (2.0, [12.0, 14.0, 5.0, 85.0]),
+    ] {
         let (list, mut scratch) = label(scale, None);
         resolve_text_instances_into(&World::new(), &list, &mut scratch);
         let delta = scratch.resolved_text_instances[0].position[1] - list.text_instances[0].position[1];
@@ -76,23 +84,14 @@ fn caret_selection_and_underline_receive_the_glyph_lines_correction() {
             assert_eq!(rect.size, original.size);
         }
         // The rectangle no line owns is a box: its edges go to the nearest
-        // whole pixels instead.
+        // pixel edges of the grid instead, which puts `local` at
+        // `local * scale + offset`.
         let boxed = scratch.resolved_rect_instances[3];
-        let original = list.rect_instances[3];
-        for axis in 0..2 {
-            let offset = [3.2, 5.35][axis];
-            for (moved, was) in [
-                (boxed.position[axis], original.position[axis]),
-                (
-                    boxed.position[axis] + boxed.size[axis],
-                    original.position[axis] + original.size[axis],
-                ),
-            ] {
-                let pixel = moved * scale + offset;
-                assert!((pixel - pixel.round()).abs() < 0.0001, "{scale}: {pixel}");
-                assert!(((moved - was) * scale).abs() <= 0.5 + 0.0001, "{scale}: {moved} {was}");
-            }
-        }
+        let [left, right, top, bottom] = pixels;
+        let x = |pixel: f32| (pixel - 3.2) / scale;
+        let y = |pixel: f32| (pixel - 5.35) / scale;
+        assert_eq!(boxed.position, [x(left), y(top)], "{scale}");
+        assert_eq!(boxed.size, [x(right) - x(left), y(bottom) - y(top)], "{scale}");
         resolve_text_instances_into(&World::new(), &list, &mut scratch);
         assert_eq!(
             scratch.resolved_text_instances[0].position[1],

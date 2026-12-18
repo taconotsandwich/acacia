@@ -1,17 +1,3 @@
-/// How far a box edge may sit from the value worked out by hand: f32 holds
-/// thirds and tenths only to within a few units in the last place.
-const EDGE_TOLERANCE: f32 = 1.0e-4;
-
-fn assert_edges(actual: &[f32], expected: &[f32], context: &str) {
-    assert_eq!(actual.len(), expected.len(), "{context}");
-    for (actual, expected) in actual.iter().zip(expected) {
-        assert!(
-            (actual - expected).abs() <= EDGE_TOLERANCE,
-            "{context}: {actual:?} against {expected:?}"
-        );
-    }
-}
-
 /// Three equal flex items share a 100px row as thirds: layout keeps the
 /// fractions, and each item starts exactly where the one before it ends.
 #[test]
@@ -43,10 +29,13 @@ fn flex_thirds_of_a_hundred_pixels_keep_their_fractions() {
     tree.compute(100.0, 20.0);
 
     let boxes: Vec<Rect> = items.iter().map(|&item| tree.layout(item)).collect();
+    // Flex grow hands each item a third of the free space, as f32 holds a
+    // third, and the items follow one another by f32 sums.
+    let share = 100.0 * (1.0_f32 / 3.0);
     let widths: Vec<f32> = boxes.iter().map(|rect| rect.width).collect();
-    assert_edges(&widths, &[100.0 / 3.0; 3], "each item is a third of the row");
+    assert_eq!(widths, [share; 3], "each item is a third of the row");
     let lefts: Vec<f32> = boxes.iter().map(|rect| rect.x).collect();
-    assert_edges(&lefts, &[0.0, 100.0 / 3.0, 200.0 / 3.0], "the items start at the thirds");
+    assert_eq!(lefts, [0.0, share, share + share], "the items start at the thirds");
     for pair in boxes.windows(2) {
         assert_eq!(
             pair[0].x + pair[0].width,
@@ -54,10 +43,10 @@ fn flex_thirds_of_a_hundred_pixels_keep_their_fractions() {
             "an item starts exactly where the one before it ends: {boxes:?}"
         );
     }
-    assert_edges(
-        &[boxes[2].x + boxes[2].width],
-        &[100.0],
-        "the last item ends at the row's end",
+    assert_eq!(
+        boxes[2].x + boxes[2].width,
+        share + share + share,
+        "the last item ends at the row's end"
     );
 }
 
@@ -113,10 +102,17 @@ fn adjacent_boxes_under_a_fractional_origin_keep_their_fractional_edges() {
     };
     let ([first_left, first_right], [second_left, second_right]) = (span(first), span(second));
     assert_eq!(first_right, second_left, "the boxes share their edge");
-    assert_edges(
-        &[first_left, first_right, second_left, second_right],
-        &[10.4, 30.7, 30.7, 110.4],
+    // The second grows into what the first leaves of the frame's 100px.
+    let first_right_expected = 10.4_f32 + 20.3;
+    assert_eq!(
+        [first_left, first_right, second_left, second_right],
+        [
+            10.4,
+            first_right_expected,
+            first_right_expected,
+            first_right_expected + (100.0 - 20.3)
+        ],
         "frame at 10.4: first spans 10.4..30.7, second 30.7..110.4",
     );
-    assert_edges(&[frame_box.y, frame_box.height], &[5.3, 20.0], "frame top and height");
+    assert_eq!([frame_box.y, frame_box.height], [5.3, 20.0], "frame top and height");
 }

@@ -65,6 +65,20 @@ fn click_at(app: &mut App, position: [f32; 2]) {
     run_until_idle(app);
 }
 
+/// Where paint draws an edge `x` layout pixels into the primary window: on
+/// the nearest edge of the window's device pixels, halves up. Layout keeps
+/// fractions, and the f32 sums that place two boxes in the window can leave
+/// edges that meet a few bits apart; paint puts them on one pixel edge.
+fn painted_edge(app: &App, x: f32) -> f32 {
+    let scale = app
+        .world
+        .resource::<Windows>()
+        .get(PRIMARY_WINDOW_ID)
+        .unwrap()
+        .scale_factor as f32;
+    (x * scale + 0.5).floor() / scale
+}
+
 /// Give the window focus or take it away, as the platform reports either.
 fn window_focus(app: &mut App, focused: bool) {
     app.world

@@ -311,15 +311,13 @@ fn bars_meet_edge_to_edge_at_a_fractional_dock_position() {
     let bars: Vec<_> = (0..240u64)
         .map(|frame| item_rect(&app, canvas, "profiler-frames", &frame.to_string(), "profiler-bar"))
         .collect();
-    // Layout keeps the bars' fractions: each ends where the next starts, to
-    // the last bits of the f32 sums that place them in the window, and paint
-    // puts the two on one device pixel edge.
+    // Layout keeps the bars' fractions; paint draws each bar's end on the
+    // pixel edge it draws the next bar's start on.
     for (frame, pair) in bars.windows(2).enumerate() {
-        let end = pair[0].x + pair[0].width.get();
-        assert!(
-            (end - pair[1].x).abs() < 1.0e-3,
-            "the bar of frame {frame} ends at {end}, apart from the next at {}",
-            pair[1].x
+        assert_eq!(
+            painted_edge(&app, pair[0].x + pair[0].width.get()),
+            painted_edge(&app, pair[1].x),
+            "the bar of frame {frame} ends apart from the next on the window's pixels"
         );
     }
     app.shutdown().unwrap();

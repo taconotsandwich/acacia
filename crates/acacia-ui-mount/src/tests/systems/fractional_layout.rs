@@ -9,6 +9,12 @@ use crate::test_support::systems::input_canvas_scaled;
 /// One em of the test font's glyphs: every glyph advances 0.6em.
 const ADVANCE: f32 = 0.6;
 
+/// How wide `glyphs` glyphs of the test font set `font_size` pixels tall lay
+/// out: the shaper adds their advances up one after another.
+fn advances(glyphs: usize, font_size: f32) -> f32 {
+    (0..glyphs).fold(0.0, |width, _| width + font_size * ADVANCE)
+}
+
 /// A shrink-to-fit box is as wide as its text, fractions and all, and holds
 /// it on one line.
 #[test]
@@ -22,10 +28,10 @@ fn shrink_to_fit_text_keeps_its_fractional_width_on_one_line() {
     let fit = state
         .layout_rect(node_index(&world, entity, "#fit"))
         .expect("the box is laid out");
-    let text_width = 8.0 * ADVANCE * 12.0;
-    assert!(
-        (fit.width - text_width).abs() < 1.0e-3,
-        "the box is as wide as its eight glyphs, {text_width}, not a whole pixel more: {fit:?}"
+    let text_width = advances(8, 12.0);
+    assert_eq!(
+        fit.width, text_width,
+        "the box is as wide as its eight glyphs, not a whole pixel more: {fit:?}"
     );
     assert_eq!(fit.height, 20.0, "one line: {fit:?}");
 }
@@ -58,13 +64,10 @@ fn a_line_laid_out_a_hair_narrower_than_it_measured_keeps_every_word() {
             .expect("the box is laid out")
     };
     let free = rect("#free");
-    assert!(
-        (free.width - text_width).abs() < 1.0e-3,
-        "the text measures {text_width}: {free:?}"
-    );
+    assert_eq!(free.width, advances(11, 12.3), "the text's eleven glyphs: {free:?}");
     assert_eq!(free.height, 20.0, "{free:?}");
     let hair = rect("#hair");
-    assert!((hair.width - (text_width - 0.01)).abs() < 1.0e-3, "{hair:?}");
+    assert_eq!(hair.width, text_width - 0.01, "as wide as it may grow: {hair:?}");
     assert_eq!(hair.height, 20.0, "one line, at the measured width: {hair:?}");
     let tenth = rect("#tenth");
     assert_eq!(tenth.height, 40.0, "the last word on a line of its own: {tenth:?}");
@@ -85,12 +88,12 @@ fn a_pointer_hits_the_third_paint_shows_under_it() {
         let (world, entity) = input_canvas_scaled(html, (200.0 * scale) as u32, (100.0 * scale) as u32, scale.into());
         let state = canvas(&world, entity);
         let items = ["#a", "#b", "#c"].map(|selector| node_index(&world, entity, selector));
-        for (index, &item) in items.iter().enumerate() {
+        // Flex grow hands each item a third of the row, as f32 holds a third,
+        // and the items follow one another by f32 sums.
+        let third = 100.0 * (1.0_f32 / 3.0);
+        for (&item, left) in items.iter().zip([0.0, third, third + third]) {
             let rect = state.layout_rect(item).expect("the item is laid out");
-            assert!(
-                (rect.x - index as f32 * 100.0 / 3.0).abs() < 1.0e-4 && (rect.width - 100.0 / 3.0).abs() < 1.0e-4,
-                "{scale}: item {index} keeps its third: {rect:?}"
-            );
+            assert_eq!([rect.x, rect.width], [left, third], "{scale}: the item keeps its third");
         }
         for pixel in 0..(100.0 * scale) as u32 {
             let centre = (pixel as f32 + 0.5) / scale;
