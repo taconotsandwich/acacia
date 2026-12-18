@@ -107,6 +107,7 @@ import service shuts down after node packing.
 8. App-host test builds compile project scripts with the editor-flavor
    settings and reference `Acacia.Editor.dll`. Their assembly list and weaver
    outputs use the editor paths from `acacia-paths`.
+9. A key in a package's `settings_providers` stages only if it ships.
 
 ## Dependencies
 
@@ -119,8 +120,7 @@ import service shuts down after node packing.
 - Scripting: `acacia-scripting-build`, `acacia-script-manifest`,
   `acacia-script-fields`, `acacia-script-host`, `acacia-bindgen`;
   `acacia-editor-protocol` for `BuildReport` and stage timings.
-- Dependents: `acacia-cli`, `acacia-run`, `acacia-test-runner`,
-  `acacia-dev-bundle`, `acacia-dev-fixtures`.
+- Dependents: `acacia-cli`, `acacia-run`, `acacia-test-runner`, `acacia-dev-bundle`, `acacia-dev-fixtures`.
 
 ## Features
 
