@@ -174,24 +174,19 @@ fn run_paths_resolve_against_the_loading_file_or_the_tool() {
 fn an_elf_tool_may_load_only_the_system_and_what_the_bundle_holds() {
     let temp = tempfile::tempdir().unwrap();
     let bundle = Bundle::prefix(temp.path().join("tree"));
-    let exe = std::env::current_exe().unwrap();
-    let needed = read_loads(&exe).unwrap().unwrap().needed;
-    fs::create_dir_all(bundle.tool(Tool::Cli).parent().unwrap()).unwrap();
-    fs::copy(&exe, bundle.tool(Tool::Cli)).unwrap();
+    write(
+        &bundle.tool(Tool::Cli),
+        &elf64_with_needed(&["libc.so.6", "libm.so.6", "libunbundled_fixture.so.1"]),
+    );
 
     let found = problems(&bundle);
 
-    let unknown: Vec<&String> = needed
+    let unbundled: Vec<&String> = found
         .iter()
-        .filter(|name| !LINUX_OS_LIBRARIES.contains(&name.as_str()))
+        .filter(|line| line.contains("neither in the bundle"))
         .collect();
-    assert_eq!(
-        found
-            .iter()
-            .filter(|line| line.contains("neither in the bundle"))
-            .count(),
-        unknown.len()
-    );
+    assert_eq!(unbundled.len(), 1, "{found:?}");
+    assert!(unbundled[0].contains("libunbundled_fixture.so.1"), "{found:?}");
 }
 
 #[test]
