@@ -1,12 +1,18 @@
 //! End-to-end C# script execution in headless editor play mode.
 //!
-//! Requires the dotnet toolchain and a built `Acacia.Engine` (set
-//! `ACACIA_ENGINE_DIR`, or build `dotnet/Acacia/Engine`). The CoreCLR runtime is
-//! process-global, so this is `#[ignore]`d and must be run alone:
+//! Requires the dotnet toolchain. The CoreCLR runtime is process-global, so
+//! this is `#[ignore]`d and must be run alone:
 //!
 //! ```text
 //! cargo test -p acacia-editor-runtime --test scripted_play -- --ignored --test-threads=1
 //! ```
+//!
+//! Leave `ACACIA_ENGINE_DIR` unset and the editor builds the checkout's
+//! engine, source generator and weaver. Set, it is the only source of them,
+//! so it names a folder that holds the engine and the weaver: the managed
+//! folder of a headed bundle `just bundle build` staged,
+//! `target/dev-bundle/acacia-<platform>/lib/dotnet`
+//! (`target/dev-app.noindex/acacia.app/Contents/lib/dotnet` on macOS).
 //!
 //! The crate's `build.rs` exports the `acacia_*` FFI symbols into this test
 //! binary's dynamic symbol table so managed `[DllImport("acacia_ffi")]` resolves.
@@ -45,17 +51,15 @@ fn copy_scaffold_project(dst: &Path) {
     std::fs::write(path, toml::to_string_pretty(&manifest).unwrap()).unwrap();
 }
 
-/// Engine output dir, from `ACACIA_ENGINE_DIR` or the workspace debug build.
-fn engine_dir() -> Option<PathBuf> {
-    if let Ok(dir) = std::env::var("ACACIA_ENGINE_DIR") {
-        let dir = PathBuf::from(dir);
-        if dir.join("Acacia.Engine.dll").exists() {
-            return Some(dir);
-        }
-    }
-    let workspace = Path::new(env!("CARGO_MANIFEST_DIR")).parent()?.parent()?;
-    let dir = workspace.join("target/dotnet/bin/Acacia.Engine/Debug/net10.0");
-    dir.join("Acacia.Engine.dll").exists().then_some(dir)
+/// Why `ACACIA_ENGINE_DIR` cannot run the test, if it is set: it is then the
+/// only source of the engine and the weaver the editor's script build reads,
+/// so it must hold both. Unset, the editor builds the checkout's.
+fn engine_dir_problem() -> Option<String> {
+    let dir = PathBuf::from(std::env::var_os("ACACIA_ENGINE_DIR").filter(|dir| !dir.is_empty())?);
+    ["Acacia.Engine.dll", "Acacia.Weaver.dll"]
+        .into_iter()
+        .find(|file| !dir.join(file).is_file())
+        .map(|file| format!("ACACIA_ENGINE_DIR names {}, which holds no {file}", dir.display()))
 }
 
 fn strict_coreclr_verification() -> bool {
@@ -75,13 +79,11 @@ fn initialize_editor_registry() {
 }
 
 #[test]
-#[ignore = "requires dotnet + built Acacia.Engine; CoreCLR is process-global (run with --ignored --test-threads=1)"]
+#[ignore = "requires dotnet; CoreCLR is process-global (run with --ignored --test-threads=1)"]
 fn coreclr_script_executes_and_mutates_transform() {
     initialize_editor_registry();
-    // The build finds the engine where engine_dir does: ACACIA_ENGINE_DIR first,
-    // then the workspace's Debug output.
-    if engine_dir().is_none() {
-        skip_or_fail("Acacia.Engine not built and ACACIA_ENGINE_DIR unset".to_string());
+    if let Some(problem) = engine_dir_problem() {
+        skip_or_fail(problem);
         return;
     }
 
