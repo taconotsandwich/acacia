@@ -117,4 +117,4 @@ Package: `acacia-http-server`. Zone: runtime.
 
 - `HttpPlugin`, and `HttpServer` taken from the World.
 - `install_start_admission`, called by `acacia-http-server-ffi`.
-- `script`: opt-in script surface re-exporting `HttpServer`, `HttpServerState` and `HttpServerStatus`.
+- `script`: opt-in script surface re-exporting `HttpServer`, `HttpServerOptions`, `HttpServerState`, `HttpServerStatus`, `HttpResponse`, `ExecutionKind`, and `http`'s `Method` and `StatusCode`.

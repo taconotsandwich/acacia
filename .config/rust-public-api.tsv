@@ -2473,10 +2473,19 @@ acacia-gpu	Acacia.Engine	variant	TextureFormat	Rgba16Float	unit	script
 acacia-gpu	Acacia.Engine	variant	TextureFormat	Rgba32Float	unit	script
 acacia-gpu	Acacia.Engine	variant	TextureFormat	Rgba8Unorm	unit	script
 acacia-gpu	Acacia.Engine	variant	TextureFormat	Rgba8UnormSrgb	unit	script
+acacia-http-server	Acacia.Engine	enum	ExecutionKind			script
 acacia-http-server	Acacia.Engine	enum	HttpServerState			script
+acacia-http-server	Acacia.Engine	field	HttpResponse	body		script
+acacia-http-server	Acacia.Engine	field	HttpResponse	headers		script
+acacia-http-server	Acacia.Engine	field	HttpResponse	status		script
+acacia-http-server	Acacia.Engine	field	HttpServerOptions	bind_addr		script
+acacia-http-server	Acacia.Engine	field	HttpServerOptions	limits		script
+acacia-http-server	Acacia.Engine	field	HttpServerOptions	shutdown_grace		script
 acacia-http-server	Acacia.Engine	field	HttpServerStatus	generation		script
 acacia-http-server	Acacia.Engine	field	HttpServerStatus	ready		script
 acacia-http-server	Acacia.Engine	field	HttpServerStatus	state		script
+acacia-http-server	Acacia.Engine	method	HttpResponse	json	assoc	script
+acacia-http-server	Acacia.Engine	method	HttpResponse	new	assoc	script
 acacia-http-server	Acacia.Engine	method	HttpServer	begin_stop	self|fallible	script
 acacia-http-server	Acacia.Engine	method	HttpServer	clear_routes	self|fallible	script
 acacia-http-server	Acacia.Engine	method	HttpServer	complete	self|fallible	script
@@ -2492,8 +2501,13 @@ acacia-http-server	Acacia.Engine	method	HttpServer	stats	self	script
 acacia-http-server	Acacia.Engine	method	HttpServer	status	self	script
 acacia-http-server	Acacia.Engine	method	HttpServer	stop	self|fallible	script
 acacia-http-server	Acacia.Engine	method	HttpServer	try_next_request	self|fallible	script
+acacia-http-server	Acacia.Engine	method	HttpServerOptions	localhost	assoc	script
+acacia-http-server	Acacia.Engine	struct	HttpResponse		pub_fields=status,headers,body	script
 acacia-http-server	Acacia.Engine	struct	HttpServer			script
+acacia-http-server	Acacia.Engine	struct	HttpServerOptions		pub_fields=bind_addr,limits,shutdown_grace	script
 acacia-http-server	Acacia.Engine	struct	HttpServerStatus		pub_fields=state,generation,bound_addr,ready	script
+acacia-http-server	Acacia.Engine	variant	ExecutionKind	Service	unit	script
+acacia-http-server	Acacia.Engine	variant	ExecutionKind	World	unit	script
 acacia-http-server	Acacia.Engine	variant	HttpServerState	Running	unit	script
 acacia-http-server	Acacia.Engine	variant	HttpServerState	Stopped	unit	script
 acacia-http-server	Acacia.Engine	variant	HttpServerState	Stopping	unit	script
