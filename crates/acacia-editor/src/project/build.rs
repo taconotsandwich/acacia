@@ -23,17 +23,13 @@ use acacia_scripting_build::msbuild_property_arg;
 pub(in crate::project) use managed::load_metadata_assemblies;
 #[cfg(test)]
 pub(super) use managed::{
-    EditorDotnetToolSource, lock_output_root, map_output_lock_error, require_script_metadata_artifacts,
-    resolve_editor_dotnet_tools_from_candidates, resolve_editor_dotnet_tools_in,
-};
-use managed::{
-    EditorDotnetTools, bundled_dotnet_dir, ensure_weaver_dll, prepare_sdk_dotnet, reset_metadata_assembly_list,
-    resolve_editor_dotnet_tools, run_script_metadata_extraction,
+    ensure_editor_engine_dll, ensure_source_generator_dll, lock_output_root, map_output_lock_error,
+    require_script_metadata_artifacts, resolve_editor_dotnet_tools,
 };
 pub(super) use managed::{
-    ensure_editor_engine_dll, ensure_source_generator_dll, managed_packages_for_manifest,
-    resolve_existing_package_script_projects,
+    managed_packages_for_manifest, prepare_editor_dotnet_tools, resolve_existing_package_script_projects,
 };
+use managed::{prepare_sdk_dotnet, reset_metadata_assembly_list, run_script_metadata_extraction};
 #[cfg(test)]
 pub(super) use platform::run_streaming_command;
 pub use platform::{
@@ -277,31 +273,11 @@ pub fn run_build_scripts_blocking(
     scaffold::write_dotnet_global_json(project_dir)?;
     let packages = managed_packages_for_manifest(&manifest)?;
     let package_defines = acacia_engine_packages::managed_engine_package_defines(&packages);
-    // Raw workspace runs rebuild the editor-side .NET projects before compiling
-    // user scripts. Bundled app runs consume the bundled DLLs instead; rebuilding
-    // repo-hosted helper projects from an app process runs into macOS document
-    // access boundaries and is not part of the packaged editor contract.
-    let mut editor_dotnet_tools = resolve_editor_dotnet_tools();
-    if editor_dotnet_tools.is_none()
-        && let Some(dir) = bundled_dotnet_dir()
-    {
-        return Err(EditorProjectError::BundledEngineMissing(dir.display().to_string()));
-    }
-    if editor_dotnet_tools
-        .as_ref()
-        .is_none_or(EditorDotnetTools::can_rebuild_workspace_projects)
-    {
-        ensure_source_generator_dll(cancel)?;
-        ensure_editor_engine_dll(cancel, None)?;
-        ensure_weaver_dll(cancel)?;
-        editor_dotnet_tools = resolve_editor_dotnet_tools();
-        if let Some(tools) = editor_dotnet_tools.as_mut() {
-            tools.engine_paths.engine_dll = ensure_editor_engine_dll(cancel, Some(&package_defines))?;
-        }
-    }
-    let Some(tools) = editor_dotnet_tools else {
-        return Err(EditorProjectError::EnginePathsUnavailable);
-    };
+    // A checkout rebuilds the editor-side .NET projects before compiling user
+    // scripts. An install consumes the DLLs it ships instead; rebuilding from an
+    // app process runs into macOS document access boundaries and is not part of
+    // the packaged editor contract.
+    let tools = prepare_editor_dotnet_tools(&acacia_paths::ManagedToolSource::current(), &package_defines, cancel)?;
     let package_script_projects = resolve_existing_package_script_projects(project_dir, &manifest)?;
     // Resolve the entry game csproj honoring `[scripting].entry_assembly`. A
     // brand-new project has no csproj yet, so `NoCsproj` falls back to scaffolding
@@ -327,8 +303,8 @@ pub fn run_build_scripts_blocking(
         .args(editor_script_build_args(
             &csproj,
             &output_dir,
-            &tools.engine_paths.engine_dll,
-            tools.engine_paths.editor_dll.as_deref(),
+            &tools.engine_dll,
+            tools.editor_dll.as_deref(),
             &package_defines,
             &package_script_projects,
             &metadata_assembly_list,
@@ -356,7 +332,7 @@ pub fn run_build_scripts_blocking(
         .map_err(|error| EditorProjectError::DotnetUnavailable(error.to_string()))?;
 
     let script_assembly_path =
-        run_script_metadata_extraction(&csproj, &output_dir, &metadata_assembly_list, Some(&tools), cancel)?;
+        run_script_metadata_extraction(&csproj, &output_dir, &metadata_assembly_list, &tools, cancel)?;
 
     build_editor_plugins(project_dir, &manifest, cancel)?;
     script_build_outcome(project_dir, output_dir, Some(script_assembly_path), "C# scripts")

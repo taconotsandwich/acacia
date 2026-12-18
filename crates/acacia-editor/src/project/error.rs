@@ -174,6 +174,9 @@ pub enum EditorProjectError {
     #[error("this install has no managed engine at {0}; rebuild the bundle")]
     BundledEngineMissing(String),
 
+    #[error("ACACIA_ENGINE_DIR names {0}, which holds no editor build of Acacia.Engine.dll")]
+    EngineDirMissingEngine(String),
+
     #[error(transparent)]
     Paths(#[from] acacia_paths::AcaciaPathError),
 

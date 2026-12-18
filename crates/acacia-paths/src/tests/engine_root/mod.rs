@@ -1,11 +1,14 @@
-//! Which engine source a tool builds against, and where those builds write.
+//! Which engine source a tool builds against, where those builds write, and
+//! where the tool takes its managed engine build and tools from.
 
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
 use sha2::{Digest, Sha256};
 
-use super::{engine_output_root, engine_output_root_with, engine_source_root, engine_source_root_in};
+use super::{
+    ManagedToolSource, engine_output_root, engine_output_root_with, engine_source_root, engine_source_root_in,
+};
 use crate::AcaciaPathError;
 use crate::install::{Bundle, INSTALL_IDENTITY_FILE, InstallLayout};
 
@@ -142,4 +145,89 @@ fn a_snapshot_writes_in_the_cache_the_user_directories_name() {
         .unwrap();
     assert!(output.status.success(), "{output:?}");
     assert!(String::from_utf8_lossy(&output.stdout).contains("1 passed"));
+}
+
+fn write_file(path: &Path) -> PathBuf {
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    std::fs::write(path, b"assembly").unwrap();
+    path.to_path_buf()
+}
+
+#[test]
+fn managed_tools_come_from_the_engine_dir_else_the_install_else_the_checkout() {
+    let bundle = Bundle::prefix(PathBuf::from("/A/tree"));
+    let installed = InstallLayout::Bundle(bundle.clone());
+    let flat = InstallLayout::Flat(PathBuf::from("/A/target/debug"));
+
+    assert_eq!(
+        ManagedToolSource::select(Some("/A/engine".into()), Some(&installed)),
+        ManagedToolSource::EngineDir(PathBuf::from("/A/engine"))
+    );
+    assert_eq!(
+        ManagedToolSource::select(Some("".into()), Some(&installed)),
+        ManagedToolSource::Install(bundle.dotnet_dir()),
+        "an empty ACACIA_ENGINE_DIR is unset"
+    );
+    assert_eq!(
+        ManagedToolSource::select(None, Some(&installed)),
+        ManagedToolSource::Install(PathBuf::from("/A/tree/lib/dotnet"))
+    );
+    assert_eq!(
+        ManagedToolSource::select(None, Some(&flat)),
+        ManagedToolSource::Checkout
+    );
+    assert_eq!(ManagedToolSource::select(None, None), ManagedToolSource::Checkout);
+}
+
+#[test]
+fn a_prebuilt_source_never_reads_the_checkouts_build() {
+    let temp = tempfile::tempdir().unwrap();
+    let whole = temp.path().join("target/dotnet");
+    write_file(&whole.join("bin/Acacia.Weaver/Release/net10.0/Acacia.Weaver.dll"));
+    write_file(&whole.join("bin/Acacia.Engine/Debug/net10.0/Acacia.Engine.dll"));
+    let installed = temp.path().join("tree/lib/dotnet");
+    let installed_weaver = write_file(&installed.join("Acacia.Weaver.dll"));
+    let engine_dir = temp.path().join("engine");
+    std::fs::create_dir_all(&engine_dir).unwrap();
+
+    let install = ManagedToolSource::Install(installed.clone());
+    assert_eq!(install.dirs(None), std::slice::from_ref(&installed));
+    assert_eq!(install.dirs(Some(&whole)), [installed]);
+    assert_eq!(install.find(Some(&whole), "Acacia.Weaver.dll"), Some(installed_weaver));
+    assert_eq!(install.find(Some(&whole), "Acacia.Engine.dll"), None);
+
+    let explicit = ManagedToolSource::EngineDir(engine_dir.clone());
+    assert_eq!(explicit.dirs(Some(&whole)), [engine_dir]);
+    assert_eq!(explicit.find(Some(&whole), "Acacia.Weaver.dll"), None);
+    assert_eq!(explicit.find(Some(&whole), "Acacia.Engine.dll"), None);
+}
+
+#[test]
+fn a_checkout_reads_each_tools_release_build_before_its_debug_build() {
+    let temp = tempfile::tempdir().unwrap();
+    let whole = temp.path().join("target/dotnet");
+    let checkout = ManagedToolSource::Checkout;
+    let engine = write_file(&whole.join("bin/Acacia.Engine/Debug/net10.0/Acacia.Engine.dll"));
+    let debug_weaver = write_file(&whole.join("bin/Acacia.Weaver/Debug/net10.0/Acacia.Weaver.dll"));
+    let debug_generator =
+        write_file(&whole.join("bin/Acacia.SourceGenerator/Debug/netstandard2.0/Acacia.SourceGenerator.dll"));
+
+    assert_eq!(checkout.find(Some(&whole), "Acacia.Engine.dll"), Some(engine));
+    assert_eq!(checkout.find(Some(&whole), "Acacia.Weaver.dll"), Some(debug_weaver));
+    assert_eq!(
+        checkout.find(Some(&whole), "Acacia.SourceGenerator.dll"),
+        Some(debug_generator)
+    );
+
+    let release_weaver = write_file(&whole.join("bin/Acacia.Weaver/Release/net10.0/Acacia.Weaver.dll"));
+    let release_generator =
+        write_file(&whole.join("bin/Acacia.SourceGenerator/Release/netstandard2.0/Acacia.SourceGenerator.dll"));
+    assert_eq!(checkout.find(Some(&whole), "Acacia.Weaver.dll"), Some(release_weaver));
+    assert_eq!(
+        checkout.find(Some(&whole), "Acacia.SourceGenerator.dll"),
+        Some(release_generator)
+    );
+    assert!(checkout.dirs(Some(&whole)).iter().all(|dir| dir.starts_with(&whole)));
+    assert_eq!(checkout.dirs(None), Vec::<std::path::PathBuf>::new());
+    assert_eq!(checkout.find(None, "Acacia.Engine.dll"), None);
 }

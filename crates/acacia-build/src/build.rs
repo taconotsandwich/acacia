@@ -41,8 +41,6 @@ mod dotnet_command;
 mod dotnet_output;
 #[path = "build/embedded_host.rs"]
 mod embedded_host;
-#[path = "build/engine_paths.rs"]
-mod engine_paths;
 #[path = "build/gamepad.rs"]
 mod gamepad;
 #[path = "build/host_config.rs"]
@@ -145,7 +143,6 @@ use bundle_step::step_bundle;
 use content_groups::{step_generate_catalog, step_pack_content_groups, step_validate_input_maps};
 pub use context::{BuildContext, OwnedHostSelection};
 use context::{validate_engine_package_target_support, validate_platform_build_package};
-use engine_paths::resolve_engine_paths;
 use host_config::validate_host_build_config;
 mod window_config;
 use import_lifetime::finish_import_service;

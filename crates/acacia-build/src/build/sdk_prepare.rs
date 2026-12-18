@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 use acacia_asset::RuntimeRole;
-use acacia_paths::install::InstallLayout;
+use acacia_paths::ManagedToolSource;
 use acacia_project::{
     manifest::ProjectManifest,
     scaffold::{editor_dll_beside, resolve_entry_csproj},
@@ -47,13 +47,13 @@ pub struct SdkPrepareOutput {
 /// (and optional `Acacia.Editor.dll` / `Acacia.Testing.dll`) is ready, and
 /// write MSBuild state files into `options.state_dir`.
 pub fn prepare_sdk(options: &SdkPrepareOptions) -> Result<SdkPrepareOutput, BuildError> {
-    let explicit_dir = std::env::var_os("ACACIA_ENGINE_DIR").map(PathBuf::from);
-    prepare_sdk_with_engine_dir(options, explicit_dir.as_deref())
+    prepare_sdk_from(options, &ManagedToolSource::current())
 }
 
-pub(super) fn prepare_sdk_with_engine_dir(
+/// [`prepare_sdk`] with the engine assemblies taken from `source`.
+pub(super) fn prepare_sdk_from(
     options: &SdkPrepareOptions,
-    explicit_engine_dir: Option<&Path>,
+    source: &ManagedToolSource,
 ) -> Result<SdkPrepareOutput, BuildError> {
     let project_dir = dunce::canonicalize(&options.project_dir).unwrap_or_else(|_| options.project_dir.clone());
     let has_manifest = !options.standalone && project_dir.join("acacia.toml").is_file();
@@ -84,8 +84,7 @@ pub(super) fn prepare_sdk_with_engine_dir(
         (managed_build_defines(None, role), None, Vec::new())
     };
 
-    let (engine_assembly, editor_assembly, testing_assembly) =
-        prepare_assemblies(options, &package_defines, explicit_engine_dir)?;
+    let (engine_assembly, editor_assembly, testing_assembly) = prepare_assemblies(options, &package_defines, source)?;
 
     write_state_files(
         &options.state_dir,
@@ -107,26 +106,20 @@ pub(super) fn prepare_sdk_with_engine_dir(
     })
 }
 
+/// The engine assemblies `source` gives: a prebuilt directory's as they are,
+/// or a checkout's, built for `package_defines`.
 fn prepare_assemblies(
     options: &SdkPrepareOptions,
     package_defines: &str,
-    explicit_engine_dir: Option<&Path>,
+    source: &ManagedToolSource,
 ) -> Result<(PathBuf, Option<PathBuf>, Option<PathBuf>), BuildError> {
-    if let Some(dir) = explicit_engine_dir
-        && let Some(resolved) = resolve_prebuilt_assemblies(dir, options.editor, options.test_assembly)
-    {
-        return Ok(resolved);
+    match source {
+        ManagedToolSource::EngineDir(dir) => resolve_prebuilt_assemblies(dir, options.editor, options.test_assembly)
+            .ok_or_else(|| crate::error::ManagedBuildError::EngineDirMissingEngineDll { dir: dir.clone() }.into()),
+        ManagedToolSource::Install(dir) => resolve_prebuilt_assemblies(dir, options.editor, options.test_assembly)
+            .ok_or_else(|| crate::error::ManagedBuildError::BundleMissingEngineDll { dir: dir.clone() }.into()),
+        ManagedToolSource::Checkout => build_workspace_assemblies(options, package_defines),
     }
-
-    if let Some(bundle) = InstallLayout::current().as_ref().and_then(InstallLayout::bundle) {
-        let dir = bundle.dotnet_dir();
-        if let Some(resolved) = resolve_prebuilt_assemblies(&dir, options.editor, options.test_assembly) {
-            return Ok(resolved);
-        }
-        return Err(crate::error::ManagedBuildError::BundleMissingEngineDll { dir }.into());
-    }
-
-    build_workspace_assemblies(options, package_defines)
 }
 
 fn resolve_prebuilt_assemblies(

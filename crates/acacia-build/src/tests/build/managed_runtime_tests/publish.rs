@@ -125,7 +125,7 @@ fn prepare_sdk_writes_state_files_for_project_and_standalone_modes() {
     std::fs::write(&entry_csproj, "<Project Sdk=\"Acacia.Sdk\" />").unwrap();
     let state_dir = dir.path().join("state-project");
 
-    let output = sdk_prepare::prepare_sdk_with_engine_dir(
+    let output = sdk_prepare::prepare_sdk_from(
         &SdkPrepareOptions {
             project_dir: project_dir.clone(),
             configuration: "Debug".to_string(),
@@ -137,7 +137,7 @@ fn prepare_sdk_writes_state_files_for_project_and_standalone_modes() {
             test_assembly: true,
             standalone: false,
         },
-        Some(&engine_dir),
+        &acacia_paths::ManagedToolSource::EngineDir(engine_dir.clone()),
     )
     .unwrap();
     assert_eq!(output.engine_assembly, engine_dll);
@@ -168,7 +168,7 @@ fn prepare_sdk_writes_state_files_for_project_and_standalone_modes() {
     let standalone_dir = dir.path().join("standalone");
     std::fs::create_dir_all(&standalone_dir).unwrap();
     let standalone_state = dir.path().join("state-standalone");
-    let standalone_out = sdk_prepare::prepare_sdk_with_engine_dir(
+    let standalone_out = sdk_prepare::prepare_sdk_from(
         &SdkPrepareOptions {
             project_dir: standalone_dir,
             configuration: "Debug".to_string(),
@@ -180,7 +180,7 @@ fn prepare_sdk_writes_state_files_for_project_and_standalone_modes() {
             test_assembly: false,
             standalone: true,
         },
-        Some(&engine_dir),
+        &acacia_paths::ManagedToolSource::EngineDir(engine_dir.clone()),
     )
     .unwrap();
     assert_eq!(standalone_out.engine_assembly, engine_dll);
@@ -212,7 +212,7 @@ fn prepare_sdk_writes_the_player_build_defines_of_each_role() {
     )
     .unwrap();
     let prepare = |editor: bool, role: RuntimeRole, standalone: bool| {
-        sdk_prepare::prepare_sdk_with_engine_dir(
+        sdk_prepare::prepare_sdk_from(
             &SdkPrepareOptions {
                 project_dir: project_dir.clone(),
                 configuration: "Debug".to_string(),
@@ -224,7 +224,7 @@ fn prepare_sdk_writes_the_player_build_defines_of_each_role() {
                 test_assembly: false,
                 standalone,
             },
-            Some(&engine_dir),
+            &acacia_paths::ManagedToolSource::EngineDir(engine_dir.clone()),
         )
         .unwrap()
         .package_defines
@@ -274,6 +274,39 @@ fn prepare_sdk_writes_the_player_build_defines_of_each_role() {
     // Without a manifest no package filter applies.
     assert_eq!(prepare(false, RuntimeRole::Client, true), "");
     assert_eq!(prepare(false, RuntimeRole::Server, true), "ACACIA_SERVER");
+}
+
+#[test]
+fn prepare_sdk_takes_a_prebuilt_engine_only_from_its_source() {
+    let dir = tempfile::tempdir().unwrap();
+    let empty = dir.path().join("empty");
+    let project_dir = dir.path().join("standalone");
+    std::fs::create_dir_all(&empty).unwrap();
+    std::fs::create_dir_all(&project_dir).unwrap();
+    let options = SdkPrepareOptions {
+        project_dir,
+        configuration: "Debug".to_string(),
+        state_dir: dir.path().join("state"),
+        editor: true,
+        browser: false,
+        native_aot: false,
+        role: RuntimeRole::Client,
+        test_assembly: false,
+        standalone: true,
+    };
+    let missing = |source: acacia_paths::ManagedToolSource| match sdk_prepare::prepare_sdk_from(&options, &source) {
+        Err(BuildError::ManagedBuild(error)) => *error,
+        other => panic!("a prebuilt source without an engine must fail, not build: {other:?}"),
+    };
+
+    assert!(matches!(
+        missing(acacia_paths::ManagedToolSource::EngineDir(empty.clone())),
+        crate::error::ManagedBuildError::EngineDirMissingEngineDll { dir } if dir == empty
+    ));
+    assert!(matches!(
+        missing(acacia_paths::ManagedToolSource::Install(empty.clone())),
+        crate::error::ManagedBuildError::BundleMissingEngineDll { dir } if dir == empty
+    ));
 }
 
 #[test]

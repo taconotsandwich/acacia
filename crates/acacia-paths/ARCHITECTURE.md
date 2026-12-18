@@ -24,7 +24,7 @@ Package: none. Zone: runtime.
 | Module | Responsibility |
 |---|---|
 | crate root (`src/lib.rs`) | `AcaciaPaths` (settings, state, data, cache and logs directories), the project folders under `PROJECT_MACHINE_LOCAL_DIR` (`project_cache_dir`, `project_packages_dir`, `project_bindings_dir`, `project_shaders_dir`), `project_builds_dir`, `editor_scripts_native_dir`, `editor_script_metadata_assembly_list`, `project_path_key`, `find_workspace_root` |
-| `engine_root` | `engine_source_root` and `engine_output_root`, exported from the crate root; apart from it because the output root discovers the user's cache and the crate root names the recents file |
+| `engine_root` | `engine_source_root`, `engine_output_root` and `ManagedToolSource`, exported from the crate root; apart from it because the output root discovers the user's cache and the crate root names the recents file |
 | `install`, `bundle` | `InstallLayout`, `Bundle` and `Tool`: each engine executable, the managed runtime (`dotnet_dir`, `dotnet_sdk_source_dir`), the shared native libraries (`native_libs_dir`), the engine source snapshot (`engine_source_dir`, which holds the samples), with the run-path entry each tool needs to find them (`native_rpath`), and the resources of a macOS app bundle, a prefix tree or loose Cargo output; `outer_macos_contents_dir_from_helper_executable` |
 | `runtime` | The per-user runtime directory (`runtime_dir`, `ensure_runtime_dir`) and the editor control socket names (`editor_control_socket`, `editor_control_sockets`) |
 | `durable_fs` | `atomic_write`, `write_exclusive_synced`, `rename`, `replace`, `sync_directory` |
@@ -98,6 +98,12 @@ Package: none. Zone: runtime.
    written and two snapshots of one commit with different content never
    share outputs. A source with neither `.git` nor a readable stamp is an
    error, never a fallback.
+9. `ManagedToolSource` is the one rule for where a tool takes the managed
+   engine assembly, source generator and weaver: `ACACIA_ENGINE_DIR` when
+   set and not empty, else an install's `Bundle::dotnet_dir` only, else
+   the checkout's whole-engine .NET build, which the caller builds first.
+   A prebuilt directory is read as it is and never mixed with a
+   checkout's build. acacia-build and acacia-editor read it.
 
 ## Dependencies
 
@@ -119,7 +125,8 @@ Package: none. Zone: runtime.
   `ACACIA_HOME` discovery and `find_workspace_root`, which read the
   process environment and working directory.
 - `src/tests/engine_root/mod.rs` holds the engine source and output
-  roots, with a child process for the cache `ACACIA_HOME` names.
+  roots, with a child process for the cache `ACACIA_HOME` names, and the
+  managed tool sources.
 - `src/tests/lib/user_files.rs` holds the files named under an explicit
   root, apart from discovery: acacia-editor's source scan
   (`only_the_editor_startup_reaches_the_user_recents_file`) refuses any
@@ -128,5 +135,6 @@ Package: none. Zone: runtime.
 
 ## Entry points
 
-- Environment: `ACACIA_HOME` (an absolute root for every user directory)
-  and `ACACIA_PIPELINE_CACHE_DIR` (the pipeline cache directory).
+- Environment: `ACACIA_HOME` (an absolute root for every user directory),
+  `ACACIA_PIPELINE_CACHE_DIR` (the pipeline cache directory) and
+  `ACACIA_ENGINE_DIR` (prebuilt managed engine assemblies and tools).

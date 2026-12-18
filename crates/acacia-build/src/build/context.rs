@@ -38,6 +38,9 @@ pub struct BuildContext {
     pub(super) engine_source_root: PathBuf,
     /// Where builds of that source write (`acacia_paths::engine_output_root`).
     pub(super) engine_output_root: PathBuf,
+    /// Where the build takes the managed IL weaver from, and whether it
+    /// builds it first (`acacia_paths::ManagedToolSource::current`).
+    pub(super) managed_tool_source: acacia_paths::ManagedToolSource,
     pub project_dir: PathBuf,
     pub manifest: ProjectManifest,
     pub engine_packages: ResolvedEnginePackages,
@@ -198,6 +201,7 @@ impl BuildContext {
             engine_identity,
             engine_source_root,
             engine_output_root,
+            managed_tool_source: acacia_paths::ManagedToolSource::current(),
             project_dir: project_dir.to_path_buf(),
             manifest,
             engine_packages,

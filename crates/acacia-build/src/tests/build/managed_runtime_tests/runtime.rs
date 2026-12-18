@@ -402,10 +402,84 @@ fn ensure_weaver_dll_honors_cancellation() {
         None,
     )
     .unwrap();
+    ctx.managed_tool_source = acacia_paths::ManagedToolSource::Checkout;
     ctx.process_cancellation = Some(std::sync::Arc::new(std::sync::atomic::AtomicBool::new(true)));
     let err = super::managed_weaver::ensure_weaver_dll(&ctx).unwrap_err();
     assert!(matches!(
         err,
         BuildError::Process(ref proc_err) if proc_err.kind == acacia_process_supervisor::ProcessRunErrorKind::Canceled
     ));
+}
+
+/// A build whose managed tools come from `source`, with a checkout weaver in
+/// its own engine output root and every `dotnet` run canceled.
+fn weaver_context(project: &Path, source: acacia_paths::ManagedToolSource) -> (BuildContext, PathBuf) {
+    std::fs::write(
+        project.join("acacia.toml"),
+        "[project]\nname = \"weaver-source\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n",
+    )
+    .unwrap();
+    let mut ctx = BuildContext::new(
+        project,
+        BuildProfile::Dev,
+        TargetPlatform::detect_host(),
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
+    ctx.engine_output_root = project.join("engine-output");
+    let checkout_weaver = acacia_scripting_build::WHOLE_ENGINE
+        .output_root(&ctx.engine_output_root)
+        .join("bin/Acacia.Weaver/Release/net10.0/Acacia.Weaver.dll");
+    std::fs::create_dir_all(checkout_weaver.parent().unwrap()).unwrap();
+    std::fs::write(&checkout_weaver, b"checkout weaver").unwrap();
+    ctx.managed_tool_source = source;
+    ctx.process_cancellation = Some(std::sync::Arc::new(std::sync::atomic::AtomicBool::new(true)));
+    (ctx, checkout_weaver)
+}
+
+#[test]
+fn a_prebuilt_weaver_is_used_as_it_is_and_never_built() {
+    let dir = tempfile::tempdir().unwrap();
+    let installed = dir.path().join("tree/lib/dotnet");
+    let explicit = dir.path().join("engine-dir");
+    for prebuilt in [&installed, &explicit] {
+        std::fs::create_dir_all(prebuilt).unwrap();
+        std::fs::write(prebuilt.join("Acacia.Weaver.dll"), b"prebuilt weaver").unwrap();
+    }
+    for (source, prebuilt) in [
+        (acacia_paths::ManagedToolSource::Install(installed.clone()), &installed),
+        (acacia_paths::ManagedToolSource::EngineDir(explicit.clone()), &explicit),
+    ] {
+        let (ctx, _) = weaver_context(dir.path(), source);
+        super::managed_weaver::ensure_weaver_dll(&ctx).expect("a prebuilt weaver source runs no dotnet build");
+        assert_eq!(
+            super::managed::resolve_weaver_dll(&ctx).unwrap(),
+            prebuilt.join("Acacia.Weaver.dll")
+        );
+    }
+}
+
+#[test]
+fn an_install_without_a_weaver_never_reads_the_checkouts() {
+    let dir = tempfile::tempdir().unwrap();
+    let installed = dir.path().join("tree/lib/dotnet");
+    std::fs::create_dir_all(&installed).unwrap();
+    let (ctx, _) = weaver_context(dir.path(), acacia_paths::ManagedToolSource::Install(installed));
+
+    let Err(BuildError::ManagedBuild(error)) = super::managed::resolve_weaver_dll(&ctx) else {
+        panic!("an install without a weaver resolved one");
+    };
+    assert!(
+        matches!(*error, crate::error::ManagedBuildError::WeaverRequired),
+        "{error}"
+    );
+}
+
+#[test]
+fn a_checkout_weaves_with_its_whole_engine_build() {
+    let dir = tempfile::tempdir().unwrap();
+    let (ctx, checkout_weaver) = weaver_context(dir.path(), acacia_paths::ManagedToolSource::Checkout);
+
+    assert_eq!(super::managed::resolve_weaver_dll(&ctx).unwrap(), checkout_weaver);
 }

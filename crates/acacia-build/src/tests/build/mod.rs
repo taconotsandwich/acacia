@@ -31,7 +31,6 @@ mod clean;
 mod command_control;
 mod dotnet_output;
 mod editor_folder_documents;
-mod engine_paths_tests;
 mod host_config_tests;
 mod import_cache_retry;
 mod import_handoff;

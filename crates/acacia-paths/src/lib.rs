@@ -7,6 +7,7 @@ pub mod pipeline_cache;
 mod private_file;
 pub mod runtime;
 
+pub use engine_root::ManagedToolSource;
 #[cfg(not(target_arch = "wasm32"))]
 pub use engine_root::engine_output_root;
 pub use engine_root::engine_source_root;
