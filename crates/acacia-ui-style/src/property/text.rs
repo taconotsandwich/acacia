@@ -5,6 +5,8 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::units::FontUnitMetrics;
+
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum TextAlign {
     #[default]
@@ -97,9 +99,12 @@ pub enum LineHeight {
 }
 
 impl LineHeight {
-    pub fn resolve(self, font_size: f32) -> f32 {
+    /// The line height in pixels of text `font_size` tall in the font whose
+    /// metrics are `font`. `normal` is the font's ascent, descent and line gap
+    /// (CSS Inline 3 § 2.1), or 1.2em when the font states none.
+    pub fn resolve(self, font_size: f32, font: FontUnitMetrics) -> f32 {
         match self {
-            Self::Normal => font_size * 1.2,
+            Self::Normal => font_size * font.normal_line_height(),
             Self::Number(value) => font_size * value,
             Self::Px(value) => value,
             Self::Percent(value) => font_size * value / 100.0,

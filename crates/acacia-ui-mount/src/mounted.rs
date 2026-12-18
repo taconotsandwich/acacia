@@ -72,6 +72,15 @@ pub use node::MountedNode;
 pub use node::{SelectionStyle, VectorImageSource};
 pub use values::{MountedSelection, UISelectionKey};
 
+/// The line height in pixels of text `font_size` tall styled `style`, with a
+/// `normal` line height measured in the first available font of `fonts`.
+pub(crate) fn line_height_in(fonts: &acacia_ui_text::FontMetricsSource, style: &ComputedStyle, font_size: f32) -> f32 {
+    use acacia_ui_style::units::FontMetrics;
+
+    let metrics = fonts.unit_metrics(&style.font_family, style.font_weight, style.font_style);
+    style.line_height.resolve(font_size, metrics)
+}
+
 /// A borrowed read view of one mounted document: the shared authored tree and
 /// the mounted column beside it.
 ///
@@ -94,6 +103,8 @@ pub struct MountedDom<'a> {
     pub text_fields: &'a HashMap<u32, TextFieldState>,
     /// Resolved styles and states for pseudo-element parts without layout nodes.
     pub parts: &'a parts::PartStyles,
+    /// The fonts line heights and font-relative lengths are measured in.
+    fonts: &'a acacia_ui_text::FontMetricsSource,
 }
 
 impl<'a> MountedDom<'a> {
@@ -107,7 +118,13 @@ impl<'a> MountedDom<'a> {
             popups: &instance.popups,
             text_fields: &instance.text_fields,
             parts: &instance.parts,
+            fonts: &instance.font_metrics,
         }
+    }
+
+    /// The line height in pixels of text `font_size` tall styled `style`.
+    pub(crate) fn line_height(self, style: &ComputedStyle, font_size: f32) -> f32 {
+        line_height_in(self.fonts, style, font_size)
     }
 
     pub fn root(self) -> u32 {

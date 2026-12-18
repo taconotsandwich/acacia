@@ -507,7 +507,7 @@ pub fn append_control_parts(
             let layout = text_layout;
             let shaped = text_input.shaped;
             let baseline_shaped = shaped.or(text_input.display_shaped);
-            let line_height = style.line_height.resolve(style.font_size);
+            let line_height = view.line_height(style, style.font_size);
             let line = text_input_line(layout, style.text_align, line_height, shaped);
             let mut push_text_rect = |rect: UIRectInstance, top: f32, clip: Option<&Rect>| {
                 let Some(rect) = clip_rect(rect, clip) else {

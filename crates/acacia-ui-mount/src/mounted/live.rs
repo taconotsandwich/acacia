@@ -449,6 +449,7 @@ impl MountedUIInstance {
                 popups: &self.popups,
                 text_fields: &self.text_fields,
                 parts: &self.parts,
+                fonts: &self.font_metrics,
             },
             layout_tree: &self.layout_tree,
             inline_layout: &self.inline_layout,
@@ -477,6 +478,7 @@ impl MountedUIInstance {
             popups: &self.popups,
             text_fields: &self.text_fields,
             parts: &self.parts,
+            fonts: &self.font_metrics,
         };
         (view, &mut self.layout_tree, &mut self.measure_cache, &self.generated)
     }

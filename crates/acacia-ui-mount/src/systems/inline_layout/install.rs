@@ -206,11 +206,13 @@ pub(super) fn install_context(
         shape.width = global_box.width;
         shape.height = global_box.height;
         let text = state.text_at(node).unwrap_or_default();
+        let style = state.style(node);
         let key = super::super::layout::text_measure_key(
             node,
             super::super::layout::width_bucket(context_layout.width),
             text,
-            state.style(node),
+            style,
+            state.view().line_height(style, style.font_size),
             direction,
             overflow,
         );

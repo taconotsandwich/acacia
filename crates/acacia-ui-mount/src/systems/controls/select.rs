@@ -496,7 +496,7 @@ pub(crate) fn append_checkmark(
         return;
     }
     let size = (style.font_size * CHECKMARK_SIZE).round().max(6.0);
-    let line = own.line_height.resolve(own.font_size);
+    let line = view.line_height(own, own.font_size);
     let left = content.x - style.font_size * CHECKMARK_GAP - size;
     let top = content.y + ((line - size) * 0.5).round();
     let color = crate::systems::geometry::linear_rgba(style.color, opacity);

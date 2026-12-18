@@ -96,7 +96,15 @@ impl Key {
         let dir = super::super::layout::text_direction(root_style);
         let overflow = super::super::layout::line_overflow(root_style.text_overflow, root_style.overflow().x, width);
         let read_styled = |node: u32, text: &str, style: &acacia_ui_style::ComputedStyle| {
-            super::super::layout::text_measure_key(node, 0, text, style, style.direction, overflow)
+            super::super::layout::text_measure_key(
+                node,
+                0,
+                text,
+                style,
+                state.view().line_height(style, style.font_size),
+                style.direction,
+                overflow,
+            )
         };
         let mut key = Self {
             width: width.to_bits(),

@@ -147,7 +147,7 @@ pub fn text_input_caret_rect(state: &MountedUIInstance, control: u32) -> Option<
     let line = text_input_line(
         &layout,
         style.text_align,
-        style.line_height.resolve(style.font_size),
+        state.view().line_height(style, style.font_size),
         shaped,
     );
     let caret = text_input_caret(&line, shaped, text, display_caret(state, control));

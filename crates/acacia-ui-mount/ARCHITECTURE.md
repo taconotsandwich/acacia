@@ -102,9 +102,9 @@ Package: `acacia-ui`. Zone: runtime.
     copy `inline_style` on first write. Released copies rebind or park in
     `PooledCopy` (fresh generation, derived state dropped); a high-water
     mark keeps adopted ids unique.
-16. Cascades measure `ch` and `ex` in the instance's `FontMetricsSource`;
-    a new `FontSystem` snapshot restyles only font-measuring elements, a
-    changed root font size or line height only `rem` and `rlh` readers.
+16. Cascade and `MountedDom::line_height` measure `ch`, `ex`, `normal` in the
+    instance's `FontMetricsSource`; a new snapshot restyles font-measuring
+    elements only, a root font size or line height change `rem`/`rlh` ones.
 17. Interaction, select, text, `value`, `dir` and child edits notify the
     selector and automatic-direction readers they affect; only elements
     whose matches flip restyle. Cell span writes invalidate layout.

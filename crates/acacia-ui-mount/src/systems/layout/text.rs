@@ -1,13 +1,13 @@
 use crate::canvas_state::TextMeasureKey;
 use crate::mounted::generated::{GeneratedBox, GeneratedBoxes};
-use crate::mounted::{MountedDom, MountedUIInstance};
+use crate::mounted::{MountedDom, MountedUIInstance, line_height_in};
 use acacia_ui_layout::DirtyFlags;
 use acacia_ui_style::{
     ComputedStyle, Direction, Display, FontStyle, LengthPercentage, Overflow, RangeClass, TextFit, TextOverflow,
 };
 use acacia_ui_text::{
-    BreakPolicy, ClassedRange, FontSystem, InlineFragment, InlinePreparation, LineOverflow, ShapedText, TextAttributes,
-    TextShaper, fitted_size, prepare_inline_fragments,
+    BreakPolicy, ClassedRange, FontMetricsSource, FontSystem, InlineFragment, InlinePreparation, LineOverflow,
+    ShapedText, TextAttributes, TextShaper, fitted_size, prepare_inline_fragments,
 };
 use std::collections::{HashMap, hash_map::Entry};
 
@@ -22,12 +22,14 @@ pub fn width_bucket(width: f32) -> u32 {
 ///
 /// `direction` and `overflow` are the block container's, not this node's: both
 /// are decided by the box the lines are laid out in, which for an inline
-/// formatting context is not the node the text sits on.
+/// formatting context is not the node the text sits on. `line_height` is the
+/// style's, in pixels, measured in the font the text is shaped in.
 pub fn text_measure_key(
     node_index: u32,
     width_bucket: u32,
     text: &str,
     style: &ComputedStyle,
+    line_height: f32,
     direction: Direction,
     overflow: LineOverflow,
 ) -> TextMeasureKey {
@@ -39,7 +41,7 @@ pub fn text_measure_key(
         font_size_bits: style.font_size.to_bits(),
         font_weight: style.font_weight,
         font_style: font_style(style),
-        line_height_bits: style.line_height.resolve(style.font_size).to_bits(),
+        line_height_bits: line_height.to_bits(),
         letter_spacing_bits: style.letter_spacing.resolve().to_bits(),
         word_spacing_bits: style.word_spacing.resolve().to_bits(),
         white_space: style.white_space,
@@ -202,7 +204,7 @@ pub(in crate::systems) fn measure_text_node(
     };
 
     let font_size = style.font_size;
-    let line_height = style.line_height.resolve(font_size);
+    let line_height = view.line_height(style, font_size);
 
     // Resolve the width taffy wants us to wrap at.
     let max_width = known.width.unwrap_or(match available.width {
@@ -229,6 +231,7 @@ pub(in crate::systems) fn measure_text_node(
         width_bucket(deciding_width(style, max_width)),
         text,
         style,
+        line_height,
         text_direction(style),
         LineOverflow::Clip,
     );
@@ -329,7 +332,7 @@ fn shape_at(
     overflow: LineOverflow,
     ranges: &[ClassedRange],
 ) -> ShapedText {
-    let line_height = style.line_height.resolve(font_size);
+    let line_height = line_height_in(&font_system.metrics_source(), style, font_size);
     let family = style.font_family.clone();
     let weight = style.font_weight;
     let mut shaper = TextShaper::new(font_system, font_size, line_height);
@@ -389,6 +392,7 @@ pub(super) fn reshape_text_at_final_widths(state: &mut MountedUIInstance, font_s
                 width_bucket(deciding_width(style, box_width)),
                 &text,
                 style,
+                state.view().line_height(style, style.font_size),
                 text_direction(style),
                 overflow,
             )
@@ -459,6 +463,7 @@ pub(super) fn reshape_control_display_text(state: &mut MountedUIInstance, font_s
             width_bucket(deciding_width(style, box_width)),
             &display,
             style,
+            state.view().line_height(style, style.font_size),
             text_direction(style),
             overflow,
         );
@@ -505,7 +510,12 @@ pub(super) fn reshape_control_display_text(state: &mut MountedUIInstance, font_s
 /// box has no index of its own, and the key already carries the text and every
 /// other thing that decides the shape, so two boxes that would shape alike
 /// share one entry and two that would not never collide.
-fn generated_shape_key(owner: u32, derived: &GeneratedBox, box_width: f32) -> Option<TextMeasureKey> {
+fn generated_shape_key(
+    fonts: &FontMetricsSource,
+    owner: u32,
+    derived: &GeneratedBox,
+    box_width: f32,
+) -> Option<TextMeasureKey> {
     let style = &derived.computed_style;
     let text = style.content.text()?;
     Some(text_measure_key(
@@ -513,6 +523,7 @@ fn generated_shape_key(owner: u32, derived: &GeneratedBox, box_width: f32) -> Op
         width_bucket(deciding_width(style, box_width)),
         text,
         style,
+        line_height_in(fonts, style, style.font_size),
         text_direction(style),
         line_overflow(style.text_overflow, style.overflow().x, box_width),
     ))
@@ -531,6 +542,7 @@ pub(super) fn reshape_generated_content(state: &mut MountedUIInstance, font_syst
         generated,
         layout_tree,
         measure_cache,
+        font_metrics,
         ..
     } = state;
     for (&(owner, _slot), derived) in generated.iter_mut() {
@@ -538,7 +550,7 @@ pub(super) fn reshape_generated_content(state: &mut MountedUIInstance, font_syst
         // box: shaping at the border box would wrap at a different width than
         // the size the layout was computed from.
         let box_width = layout_tree.content_box(derived.taffy_node).0;
-        let key = generated_shape_key(owner, derived, box_width);
+        let key = generated_shape_key(font_metrics, owner, derived, box_width);
         if derived.shape_key == key {
             continue;
         }

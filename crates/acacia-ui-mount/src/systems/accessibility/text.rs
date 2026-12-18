@@ -86,7 +86,7 @@ pub(super) fn build_field_text_runs(
 
     let style = state.style(control);
     let align = style.text_align;
-    let default_line_height = style.line_height.resolve(style.font_size).max(1.0);
+    let default_line_height = state.view().line_height(style, style.font_size).max(1.0);
     let default_direction = match style.direction {
         Direction::Rtl => WindowAccessibilityTextDirection::RightToLeft,
         Direction::Ltr => WindowAccessibilityTextDirection::LeftToRight,

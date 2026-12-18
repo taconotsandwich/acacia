@@ -252,6 +252,52 @@ fn flex_baseline_and_inline_vertical_align_position_items_accurately() {
 }
 
 #[test]
+fn a_normal_line_height_is_the_first_fonts_ascent_descent_and_line_gap() {
+    use acacia_ui_style::units::FontMetrics;
+
+    let html = r#"
+        <style>
+            html, body { margin: 0; width: 500px; }
+            div { width: 400px; font-size: 20px; }
+            #explicit { line-height: 30px; }
+            #number { line-height: 2; }
+            #percent { line-height: 150%; }
+        </style>
+        <body>
+            <div id="normal">a</div>
+            <div id="explicit">a</div>
+            <div id="number">a</div>
+            <div id="percent">a</div>
+        </body>
+    "#;
+    let (world, entity) = input_canvas(html, 500, 400);
+    let state = canvas(&world, entity);
+    let height = |selector| {
+        let node = node_index(&world, entity, selector);
+        state.layout_rect(node).unwrap().height
+    };
+
+    let style = state.style(node_index(&world, entity, "#normal"));
+    let font = state
+        .font_metrics
+        .unit_metrics(&style.font_family, style.font_weight, style.font_style);
+    let (Some(ascent), Some(descent), Some(line_gap)) = (font.ascent, font.descent, font.line_gap) else {
+        panic!("the test font states its vertical metrics: {font:?}");
+    };
+
+    let normal = height("#normal");
+    assert_eq!(
+        normal,
+        ((ascent + descent + line_gap) * 20.0).round(),
+        "layout rounds the box height to whole pixels; font={font:?}"
+    );
+    assert_ne!(normal, 24.0, "not the fixed 1.2em");
+    assert_eq!(height("#explicit"), 30.0);
+    assert_eq!(height("#number"), 40.0);
+    assert_eq!(height("#percent"), 30.0);
+}
+
+#[test]
 fn css21_10_8_1_inline_boxes_align_against_the_box_they_are_in_by_its_font() {
     use acacia_ui_style::units::FontMetrics;
 

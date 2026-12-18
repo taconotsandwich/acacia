@@ -98,10 +98,10 @@ Package: `acacia-ui`. Zone: runtime.
     `auto` keeps plus `::checkmark`; `base` renders styleable parts.
 11. `apply_changed` compares a row's field and writes it in place so
     unchanged or repeated declarations keep existing storage.
-12. Font-relative units follow CSS Values 4 § 6.1.1: font properties and
-    line height resolve first, so `em`, `ch`, `ex` and `lh` measure the
-    element's own (the parent's in `font-size`, `lh` in `line-height`).
-    `ch`/`ex` come from `StyleContext::fonts` (else half an em).
+12. Font-relative units follow CSS Values 4 § 6.1.1: font and line height
+    resolve first, so `em`, `ch`, `ex`, `lh` measure the element's own
+    (the parent's in `font-size`, `lh` in `line-height`). `StyleContext::fonts`
+    gives `ch`/`ex` (else half an em) and `normal` (else 1.2em).
 13. Math functions are typed per CSS Values 4 § 10.9. A
     `<length-percentage>` tree that needs its basis stays an interned
     `LengthCalc`; the rest folds where it is parsed.

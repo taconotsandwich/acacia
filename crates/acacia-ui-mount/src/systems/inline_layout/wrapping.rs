@@ -244,7 +244,7 @@ pub(super) fn max_item_line_height(state: &MountedUIInstance, items: &[InlineIte
         .filter_map(|item| match item {
             InlineItem::Text { node, pseudo, .. } => {
                 let style = item_style(state, *node, *pseudo);
-                Some(style.line_height.resolve(style.font_size * scale))
+                Some(state.view().line_height(style, style.font_size * scale))
             }
             _ => None,
         })

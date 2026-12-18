@@ -155,6 +155,7 @@ fn measure_cache_reuses_shape_for_same_width() {
             bucket,
             text_live.node().text().unwrap(),
             text_live.style(),
+            state.view().line_height(text_live.style(), text_live.style().font_size),
             text_live.style().direction,
             acacia_ui_text::LineOverflow::Clip,
         );

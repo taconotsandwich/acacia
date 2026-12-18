@@ -35,7 +35,7 @@ fn static_html_table_lays_out_sections_colspan_and_rowspan_by_table_layout() {
     let markup = r#"<html><head><style>
         html, body { margin: 0; padding: 0; }
         table { width: 200px; border-spacing: 0; }
-        td, th { padding: 0; }
+        td, th { padding: 0; line-height: 1; }
         #side { width: 80px; }
         #banner, #f1, #f2 { height: 20px; }
         #a, #b { height: 30px; }

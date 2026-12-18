@@ -26,7 +26,7 @@ pub const INITIAL_FONT_SIZE: f32 = 16.0;
 /// The line height in pixels an element has before any declaration sets its
 /// font size or line height: `normal` at the initial font size.
 pub(crate) fn initial_line_height() -> f32 {
-    crate::property::LineHeight::Normal.resolve(INITIAL_FONT_SIZE)
+    crate::property::LineHeight::Normal.resolve(INITIAL_FONT_SIZE, FontUnitMetrics::default())
 }
 
 /// The box `vw`, `vh`, `vmin` and `vmax` are hundredths of: what the document
@@ -156,6 +156,10 @@ pub struct FontUnitMetrics {
 /// The fraction of an em `ch` and `ex` stand for when the font gives none.
 const FONT_UNIT_FALLBACK: f32 = 0.5;
 
+/// The line height in ems `normal` stands for when the font states no
+/// vertical metrics.
+const NORMAL_LINE_HEIGHT_FALLBACK: f32 = 1.2;
+
 impl FontUnitMetrics {
     /// One `ch`, in ems.
     fn ch(self) -> f32 {
@@ -165,6 +169,15 @@ impl FontUnitMetrics {
     /// One `ex`, in ems.
     fn ex(self) -> f32 {
         self.x_height.unwrap_or(FONT_UNIT_FALLBACK)
+    }
+
+    /// What `line-height: normal` is worth, in ems: the font's ascent, descent
+    /// and line gap, or 1.2 when it states no ascent and descent.
+    pub(crate) fn normal_line_height(self) -> f32 {
+        match (self.ascent, self.descent) {
+            (Some(ascent), Some(descent)) => ascent + descent + self.line_gap.unwrap_or(0.0),
+            _ => NORMAL_LINE_HEIGHT_FALLBACK,
+        }
     }
 }
 
@@ -289,7 +302,7 @@ impl UnitDependencies {
     }
 
     /// Whether it measured in the element's first available font (`ch`,
-    /// `ex`), whose metrics change when the fonts that can be used do.
+    /// `ex`, and `lh` when the line height is `normal`), whose metrics change when the fonts that can be used do.
     pub fn font_metrics(self) -> bool {
         self.font_metrics
     }
@@ -357,8 +370,8 @@ impl UnitDependencies {
 
     fn with(self, unit: Unit) -> Self {
         match unit {
-            Unit::Em | Unit::Lh => Self { font: true, ..self },
-            Unit::Ch | Unit::Ex => Self {
+            Unit::Em => Self { font: true, ..self },
+            Unit::Ch | Unit::Ex | Unit::Lh => Self {
                 font: true,
                 font_metrics: true,
                 ..self

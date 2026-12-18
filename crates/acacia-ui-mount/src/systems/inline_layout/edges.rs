@@ -305,7 +305,7 @@ pub(super) fn chain_baseline_shift(
     let mut shift = 0.0;
     for style in owners.iter().map(|&owner| state.style(owner)).chain(generated) {
         let font = font_box(state, style, scale);
-        let line_height = style.line_height.resolve(font.font_size);
+        let line_height = state.view().line_height(style, font.font_size);
         let [ascent, descent] = font.half_leading_split(line_height);
         let top = baseline_relative_top(style.vertical_align, ascent + descent, ascent, line_height, parent)
             .ok_or(style.vertical_align)?;

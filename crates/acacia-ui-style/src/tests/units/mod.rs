@@ -234,7 +234,7 @@ fn a_reading_says_which_font_measurements_it_used() {
         assert!(!read.root_font());
     }
     let lh = dependencies("1lh");
-    assert!(lh.font() && !lh.font_metrics() && !lh.root_font());
+    assert!(lh.font() && lh.font_metrics() && !lh.root_font());
     let rlh = dependencies("1rlh");
     assert!(rlh.root_font() && !rlh.font() && !rlh.font_metrics());
     assert!(dependencies("1ch").union(dependencies("1px")).font_metrics());
@@ -246,7 +246,7 @@ fn an_element_whose_line_height_is_the_initial_one_measures_lh_at_normal() {
     let context = Context::default();
     assert_eq!(
         context.line_height,
-        crate::property::LineHeight::Normal.resolve(INITIAL_FONT_SIZE)
+        crate::property::LineHeight::Normal.resolve(INITIAL_FONT_SIZE, FontUnitMetrics::default())
     );
     assert_eq!(context.root_line_height, context.line_height);
     assert_eq!(context.font_metrics, FontUnitMetrics::default());
