@@ -4,7 +4,7 @@ use crate::{
     MidiMessage, MidiQueueOptions, MidiRegion, MidiSampleOptions,
 };
 use acacia_audio_clock::clock::deadline::ReplaySchedule;
-use acacia_audio_clock::{DspClock, ScheduledTime};
+use acacia_audio_clock::{AudioScheduledTime, DspClock};
 use acacia_audio_core::{AudioClip, AudioMemory};
 use acacia_benchmark_support::midi_file_fixture::smf;
 use envelope::{Envelope, EnvelopeKind};
@@ -145,7 +145,7 @@ fn restoring_keeps_live_input_that_fills_the_queue_byte_budget() {
     );
     for key in [60, 64] {
         let message = MidiMessage::new(&[0x90, key, 127]).unwrap();
-        let packet = queue::Packet::new(message, ScheduledTime::DspSample(10), &AudioMemory::default()).unwrap();
+        let packet = queue::Packet::new(message, AudioScheduledTime::DspSample(10), &AudioMemory::default()).unwrap();
         assert!(sampler.enqueue(packet).is_ok());
     }
     let mut restored = restore(&sampler).unwrap();

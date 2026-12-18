@@ -14,7 +14,7 @@ use acacia_audio_mixer::state::options::AudioPlacement;
 use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings, state::options::AudioPlayOptions};
 use acacia_audio_pcm::push::AudioPcmStreamOptions;
 use acacia_audio_spatial::AmbisonicOptions;
-use acacia_audio_voice::{voice::stream::streaming_voice_with_latency, voice::time_stretch::TimeStretchOptions};
+use acacia_audio_voice::{voice::stream::streaming_voice_with_latency, voice::time_stretch::AudioTimeStretchOptions};
 use crossbeam_channel::Receiver;
 use glam::Vec3;
 
@@ -207,7 +207,7 @@ fn ambisonic_listener_occlusion_filters_before_combining_orientations() {
                         format,
                         ..Default::default()
                     }),
-                    time_stretch: TimeStretchOptions {
+                    time_stretch: AudioTimeStretchOptions {
                         tempo,
                         ..Default::default()
                     },

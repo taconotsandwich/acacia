@@ -58,8 +58,8 @@ fn component_spatial_params_with_velocity_carries_velocity() {
 #[test]
 fn component_clone() {
     let mut e = AudioSource3D::default();
-    e.instances.push(VoiceId(1));
-    e.instances.push(VoiceId(2));
+    e.instances.push(AudioVoiceId(1));
+    e.instances.push(AudioVoiceId(2));
     let e2 = e.clone();
     assert_eq!(e2.instances.len(), 2);
 }

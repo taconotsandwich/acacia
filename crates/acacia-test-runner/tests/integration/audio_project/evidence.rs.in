@@ -1,5 +1,5 @@
-use acacia_audio::{AudioMixerSettings, AudioMixer, AudioOutputMode, AudioState, BusId, Fade, VoiceId};
-use acacia_script_rs::script::ScriptCtx;
+use acacia_audio::{AudioMixerSettings, AudioMixer, AudioOutputMode, AudioState, BusId, Fade, AudioVoiceId};
+use acacia::script::ScriptCtx;
 use acacia_test::native::{Expect, TestContext};
 use acacia_test::TestFailure;
 use serde_json::json;
@@ -40,7 +40,7 @@ pub fn describe(cx: &ScriptCtx<'_>, test: &mut TestContext) -> Result<(), TestFa
 pub fn cleanup(
     cx: &mut ScriptCtx<'_>,
     test: &mut TestContext,
-    voice: &mut Option<VoiceId>,
+    voice: &mut Option<AudioVoiceId>,
 ) -> Result<(), TestFailure> {
     let capture = cx
         .resource_mut::<AudioMixer>()

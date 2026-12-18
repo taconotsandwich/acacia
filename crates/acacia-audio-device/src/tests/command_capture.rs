@@ -3,7 +3,7 @@ use crate::{command_capture::AudioCommandCaptureLog, command_capture::RecordedAu
 use acacia_audio_capture::host::Rehost;
 use acacia_audio_capture_api::{AudioCommandCaptureOptions, AudioCommandDisposition};
 use acacia_audio_core::AudioError;
-use acacia_audio_core::VoiceId;
+use acacia_audio_core::AudioVoiceId;
 #[cfg(test)]
 use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_mixer::{config::AudioMixerSettings, mixer::state::MixerEngine};
@@ -125,7 +125,7 @@ fn command_capture_bounds_storage_without_changing_playback_or_hiding_missing_re
         })
         .unwrap();
     let oversized = AudioCommand::SetVoiceEffectParam {
-        voice_id: VoiceId(0),
+        voice_id: AudioVoiceId(0),
         slot: 0,
         index: 0,
         value: acacia_audio_effects::effects::AudioEffectParameterValue::from(&[7; 1024][..])
@@ -137,7 +137,7 @@ fn command_capture_bounds_storage_without_changing_playback_or_hiding_missing_re
     assert!(matches!(rx.recv().unwrap(), AudioCommand::SetVoiceEffectParam { .. }));
     audio
         .try_send(AudioCommand::SetVoicePan {
-            voice_id: VoiceId(0),
+            voice_id: AudioVoiceId(0),
             pan: f32::NAN,
         })
         .unwrap();

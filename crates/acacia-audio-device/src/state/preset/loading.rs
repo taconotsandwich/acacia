@@ -1,7 +1,7 @@
 use super::PresetApplication;
 use crate::AudioState;
 use crate::state::TrackedVoice;
-use acacia_audio_core::{AudioClip, AudioError, AudioMemory, VoiceId};
+use acacia_audio_core::{AudioClip, AudioError, AudioMemory, AudioVoiceId};
 use acacia_audio_effects::MAX_EFFECTS;
 use acacia_audio_mixer::config::AudioConfigInternal;
 use acacia_audio_mixer::effects::chain::EffectOrder;
@@ -21,7 +21,7 @@ pub(crate) struct PendingPreset {
     assets: PendingAssets,
     generations: [Option<u64>; MAX_EFFECTS],
     order: EffectOrder,
-    time_stretch: acacia_audio_voice::voice::time_stretch::TimeStretchOptions,
+    time_stretch: acacia_audio_voice::voice::time_stretch::AudioTimeStretchOptions,
 }
 
 impl PresetLoad {
@@ -58,7 +58,7 @@ impl PendingPreset {
 }
 
 impl AudioState {
-    pub fn preset_load_state(&self, voice: VoiceId) -> Option<&EffectLoadState> {
+    pub fn preset_load_state(&self, voice: AudioVoiceId) -> Option<&EffectLoadState> {
         self.tracked_voices
             .get(&voice)
             .map(|voice| &voice.preset_load.load.state)

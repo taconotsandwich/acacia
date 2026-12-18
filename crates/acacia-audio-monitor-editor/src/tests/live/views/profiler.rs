@@ -5,7 +5,7 @@ use std::time::{Duration, Instant};
 
 use acacia_audio::{
     AudioBank, AudioBankInfo, AudioEffectConfig, AudioEventId, AudioEventInspection, AudioEventsInspection,
-    AudioInspection, BusId, CpuCost, EventState, VoiceId,
+    AudioInspection, AudioVoiceId, BusId, CpuCost, EventState,
 };
 
 use super::*;
@@ -33,7 +33,7 @@ fn snapshot_with_voice(voice: u32) -> AudioInspection {
     game.tone(1000.0, 0.5);
     game.frame();
     let mut snapshot = AudioInspection::capture(&game.state, &game.mixer, None, None);
-    snapshot.voices[0].id = VoiceId(voice);
+    snapshot.voices[0].id = AudioVoiceId(voice);
     snapshot
 }
 
@@ -165,7 +165,7 @@ fn figures_set_by_hand_read_as_set() {
             paused: false,
             released: false,
             timeline_position: 1.5,
-            voices: vec![VoiceId(7)],
+            voices: vec![AudioVoiceId(7)],
             retiring_voices: Vec::new(),
             parameters: Vec::new(),
             builtins: Vec::new(),
@@ -342,7 +342,7 @@ fn a_list_shows_its_most_and_says_how_many_it_left_out() {
     snapshot.voices = (0..1000)
         .map(|id| {
             let mut row = voice.clone();
-            row.id = VoiceId(id);
+            row.id = AudioVoiceId(id);
             row
         })
         .collect();
@@ -364,7 +364,7 @@ fn the_costliest_voices_come_first() {
     game.frame();
     let look = AudioInspection::capture(&game.state, &game.mixer, None, None);
     let mut costly = look.voices[0].clone();
-    costly.id = VoiceId(2);
+    costly.id = AudioVoiceId(2);
     costly.effects[0].cost.avg_micros = 300;
     snapshot.voices.push(costly);
     let (view, _, now) = watching(snapshot);

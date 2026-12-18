@@ -11,9 +11,10 @@ use proc_macro2::TokenStream;
 use quote::quote;
 
 use super::StoredField;
+use crate::paths::SCRIPT_API;
 
 fn private() -> TokenStream {
-    quote!(::acacia_script_rs::__private)
+    quote!(#SCRIPT_API)
 }
 
 /// `FieldValue`, `FieldElement` and `FieldTable` for a struct, members in declaration

@@ -1,7 +1,7 @@
 use crate::*;
 use acacia_audio_clock::Fade;
 use acacia_audio_core::AudioRenderState;
-use acacia_audio_core::VoiceId;
+use acacia_audio_core::AudioVoiceId;
 use acacia_audio_spatial::AudioListener;
 use acacia_audio_spatial::HrtfSpatializer;
 use acacia_audio_spatial::ListenerBlend;
@@ -59,7 +59,7 @@ fn play(engine: &mut MixerEngine, id: u32, samples: &[f32], mut start: VoiceStar
     });
     engine
         .apply_command(AudioCommand::PlayVoice {
-            voice_id: VoiceId(id),
+            voice_id: AudioVoiceId(id),
             source: VoiceSource::Buffer,
             clip_data: Arc::from(samples),
             clip_sample_rate: 48_000,
@@ -98,7 +98,7 @@ fn batched_source_controls_switch_the_rendered_listener_without_resetting_time()
         engine
             .apply_command(AudioCommand::UpdateVoice {
                 source_rotation: None,
-                voice_id: VoiceId(1),
+                voice_id: AudioVoiceId(1),
                 listeners: selection(mask, ListenerBlend::Nearest),
                 volume: 0.5,
                 playback_rate: 1.0,
@@ -130,7 +130,7 @@ fn weighted_output_keeps_listener_orientation_and_advances_the_voice_once() {
         &[0.25, 0.75, 0.25, 0.75, 0.25, 0.75, 0.25, 0.75],
     );
     assert_eq!(monitor.position_seconds(), 4.0 / 48_000.0);
-    assert_eq!(engine.active_voices.get(&VoiceId(1)).unwrap().playback_position, 4);
+    assert_eq!(engine.active_voices.get(&AudioVoiceId(1)).unwrap().playback_position, 4);
     let mut quiet = listener(1.0, 3.0);
     quiet.volume = 0.5;
     set_listener(&mut engine, 7, Some(quiet));
@@ -147,7 +147,7 @@ fn nearest_masks_and_empty_selections_change_output_without_stopping_playback() 
     for (mask, expected) in [(2, [0.0, 1.0]), (0, [0.0; 2]), (1, [1.0, 0.0])] {
         engine
             .apply_command(AudioCommand::SetVoiceListeners {
-                voice_id: VoiceId(1),
+                voice_id: AudioVoiceId(1),
                 selection: selection(mask, ListenerBlend::Nearest),
             })
             .unwrap();
@@ -258,7 +258,7 @@ fn excluding_a_listener_does_not_replay_its_old_history_when_reselected() {
     for mask in [2, 1] {
         engine
             .apply_command(AudioCommand::SetVoiceListeners {
-                voice_id: VoiceId(1),
+                voice_id: AudioVoiceId(1),
                 selection: selection(mask, ListenerBlend::Nearest),
             })
             .unwrap();
@@ -421,7 +421,7 @@ fn finite_extreme_positions_preserve_pitch_and_playback_progress() {
     engine
         .apply_command(AudioCommand::SetVoicePosition {
             source_rotation: None,
-            voice_id: VoiceId(1),
+            voice_id: AudioVoiceId(1),
             position: Vec3::X * f32::MAX,
         })
         .unwrap();
@@ -447,7 +447,7 @@ fn returning_from_nonspatial_playback_does_not_replay_spatializer_history() {
         .apply_command(AudioCommand::UpdateVoice {
             source_rotation: None,
             listeners: Default::default(),
-            voice_id: VoiceId(1),
+            voice_id: AudioVoiceId(1),
             volume: 1.0,
             playback_rate: 1.0,
             pan: 0.0,
@@ -457,7 +457,7 @@ fn returning_from_nonspatial_playback_does_not_replay_spatializer_history() {
     close(&render::<2>(&mut engine), &[0.0; 2]);
     engine
         .apply_command(AudioCommand::SetVoiceSpatial {
-            voice_id: VoiceId(1),
+            voice_id: AudioVoiceId(1),
             spatial: SpatialParams::default(),
         })
         .unwrap();

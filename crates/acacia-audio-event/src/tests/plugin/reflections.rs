@@ -35,7 +35,7 @@ fn reflecting_app() -> App {
     app
 }
 
-fn tap_gains(app: &App, voice: VoiceId) -> Vec<f32> {
+fn tap_gains(app: &App, voice: AudioVoiceId) -> Vec<f32> {
     let audio = app.world.resource::<AudioState>();
     let taps = audio.voice_reflections(voice);
     taps.iter().map(|tap| tap.path.gain).collect()

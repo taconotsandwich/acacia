@@ -11,7 +11,7 @@
 
 use crate::AudioOutputFormat;
 use acacia_audio_clock::Fade;
-use acacia_audio_core::{AudioError, AudioMemory, BusId, ConcurrencyOptions, VoiceId};
+use acacia_audio_core::{AudioError, AudioMemory, AudioVoiceId, BusId, ConcurrencyOptions};
 use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_voice::drift::AudioInputDriftOptionsInternal;
 use acacia_audio_voice::drift::{AudioInputDriftOptions, AudioInputDriftStatus};
@@ -29,7 +29,7 @@ const RING_LATENCY_FACTOR: u32 = 4;
 /// How a live stream starts.
 pub struct StreamPlay {
     pub ambisonic: Option<acacia_audio_spatial::AmbisonicOptions>,
-    pub retiring: Option<VoiceId>,
+    pub retiring: Option<AudioVoiceId>,
     pub concurrency: ConcurrencyOptions,
     pub bus: BusId,
     pub volume: f32,
@@ -47,9 +47,9 @@ pub trait MonitorHost {
         &mut self,
         stream: StreamingVoiceConsumer,
         play: StreamPlay,
-    ) -> Result<(VoiceId, VoiceMonitor), AudioError>;
-    fn voice_state(&self, voice: VoiceId) -> AudioPlaybackState;
-    fn stop(&mut self, voice: VoiceId, fade: Fade) -> Result<(), AudioError>;
+    ) -> Result<(AudioVoiceId, VoiceMonitor), AudioError>;
+    fn voice_state(&self, voice: AudioVoiceId) -> AudioPlaybackState;
+    fn stop(&mut self, voice: AudioVoiceId, fade: Fade) -> Result<(), AudioError>;
 }
 
 /// How to play the microphone back.
@@ -85,7 +85,7 @@ impl Default for AudioInputMonitorOptions {
 }
 /// The monitor voice as the game sees it.
 pub(super) struct Monitor {
-    voice: VoiceId,
+    voice: AudioVoiceId,
     status: VoiceMonitor,
 }
 
@@ -98,7 +98,7 @@ impl SessionState {
         &mut self,
         audio: &mut impl MonitorHost,
         options: &AudioInputMonitorOptions,
-    ) -> Result<VoiceId, AudioError> {
+    ) -> Result<AudioVoiceId, AudioError> {
         if options.latency_ms == 0 {
             return Err(AudioError::InvalidParameter {
                 name: "latency_ms",
@@ -170,7 +170,7 @@ impl SessionState {
     }
 
     /// The voice playing the microphone, while one is.
-    pub fn monitor_voice(&self) -> Option<VoiceId> {
+    pub fn monitor_voice(&self) -> Option<AudioVoiceId> {
         self.capture
             .as_ref()
             .and_then(|capture| capture.monitor.as_ref())

@@ -1,8 +1,8 @@
 use super::*;
 use acacia_audio_clock::Quantization;
 use acacia_audio_core::AudioRenderState;
+use acacia_audio_core::AudioVoiceId;
 use acacia_audio_core::ConcurrencyOptions;
-use acacia_audio_core::VoiceId;
 use acacia_audio_event_model::Instrument;
 use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::event::concurrency::ConcurrencyRule;
@@ -25,7 +25,7 @@ fn options() -> AudioPlayOptions {
     }
 }
 
-fn play(h: &mut Harness, options: AudioPlayOptions) -> Result<VoiceId, AudioError> {
+fn play(h: &mut Harness, options: AudioPlayOptions) -> Result<AudioVoiceId, AudioError> {
     let clip = h.clips["tone"].get().unwrap();
     h.audio.play(&*clip, &options)
 }

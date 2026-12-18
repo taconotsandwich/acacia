@@ -7,8 +7,8 @@ use acacia_loader::Handle;
 use serde::{Deserialize, Serialize};
 
 use crate::event::runtime::AudioEvents;
+use acacia_audio_clock::AudioScheduledTime;
 use acacia_audio_clock::Fade;
-use acacia_audio_clock::ScheduledTime;
 use acacia_audio_core::AudioError;
 use acacia_audio_core::AudioEventId;
 use acacia_audio_device::AudioMixer;
@@ -85,7 +85,7 @@ impl StateGroupRow {
                 mixer.acquire_snapshot_event(
                     self.claim,
                     Arc::clone(data),
-                    ScheduledTime::DspSample(sample),
+                    AudioScheduledTime::DspSample(sample),
                     1.0,
                     fade,
                 )?;

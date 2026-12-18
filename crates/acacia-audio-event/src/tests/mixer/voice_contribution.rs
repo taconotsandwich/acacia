@@ -2,7 +2,7 @@ use super::bus_path;
 use crate::*;
 use acacia_audio_clock::Fade;
 
-use acacia_audio_core::{BusId, VoiceId, clip::AudioClip};
+use acacia_audio_core::{AudioVoiceId, BusId, clip::AudioClip};
 use acacia_audio_device::{AudioMixer, AudioState};
 use acacia_audio_spatial::SpatialParams;
 
@@ -17,7 +17,7 @@ use acacia_audio_mixer::{
 use acacia_audio_spatial::spatial::listeners::AudioListener;
 use acacia_audio_voice::voice::monitor::VoiceMonitorInternal;
 use acacia_audio_voice::{
-    voice::monitor::VoiceMonitor, voice::oscillator::OscillatorOptions, voice::source::VoiceSource,
+    voice::monitor::VoiceMonitor, voice::oscillator::AudioOscillatorOptions, voice::source::VoiceSource,
 };
 use glam::Vec3;
 use std::f32::consts::FRAC_1_SQRT_2;
@@ -73,7 +73,7 @@ impl Mix {
         output
     }
 
-    fn hold(&mut self, level: f32, options: AudioPlayOptions) -> VoiceId {
+    fn hold(&mut self, level: f32, options: AudioPlayOptions) -> AudioVoiceId {
         let clip = AudioClip::buffered(
             Arc::from([level; BLOCK]),
             48_000,
@@ -96,7 +96,7 @@ impl Mix {
         AudioInspection::capture(&self.audio, &self.mixer, None, None).mix
     }
 
-    fn reading(&self, voice: VoiceId) -> VoiceContributionInspection {
+    fn reading(&self, voice: AudioVoiceId) -> VoiceContributionInspection {
         self.section()
             .expect("a voice is sounding")
             .voices
@@ -148,7 +148,7 @@ fn a_sine_reads_its_peak_and_rms() {
     let voice = mix
         .audio
         .play_oscillator(
-            OscillatorOptions {
+            AudioOscillatorOptions {
                 frequency: 1_000.0,
                 ..Default::default()
             },
@@ -321,7 +321,7 @@ fn a_spatial_voice_reads_what_the_listener_path_rendered() {
         };
         mix.engine
             .apply_command(AudioCommand::PlayVoice {
-                voice_id: VoiceId(1),
+                voice_id: AudioVoiceId(1),
                 source: VoiceSource::Buffer,
                 clip_data: Arc::from([0.5; 4_800]),
                 clip_sample_rate: 48_000,

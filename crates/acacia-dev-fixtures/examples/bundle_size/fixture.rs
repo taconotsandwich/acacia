@@ -86,8 +86,7 @@ fn install_rust_script_plugin(engine_root: &Path, project_dir: &Path) -> Result<
     let plugin_dir = project_dir.join(PLUGIN_RELATIVE_PATH);
     fs::create_dir_all(plugin_dir.join("src"))
         .map_err(|error| format!("create Rust script fixture {}: {error}", plugin_dir.display()))?;
-    let render2d_path = dependency_path(engine_root, "acacia-render2d")?;
-    let script_path = dependency_path(engine_root, "acacia-script-rs")?;
+    let facade_path = dependency_path(engine_root, "acacia")?;
     let cargo_toml = format!(
         "[package]\n\
          name = \"acacia-bundle-probe\"\n\
@@ -99,8 +98,8 @@ fn install_rust_script_plugin(engine_root: &Path, project_dir: &Path) -> Result<
          crate-type = [\"rlib\"]\n\
          \n\
          [dependencies]\n\
-         acacia-render2d = {{ path = {render2d_path}, default-features = false, features = [\"render\"] }}\n\
-         acacia-script-rs = {{ path = {script_path}, features = [\"dimension-2d\"] }}\n",
+         acacia = {{ path = {facade_path}, default-features = false, \
+         features = [\"std\", \"script\", \"acacia-rendering2d\"] }}\n",
     );
     fs::write(plugin_dir.join("Cargo.toml"), cargo_toml)
         .map_err(|error| format!("write Rust script fixture manifest: {error}"))?;
@@ -172,8 +171,8 @@ fn world_with_script(text: &str) -> Result<String, String> {
 }
 
 const PLUGIN_SOURCE: &str = "\
-use acacia_render2d::Camera2D;\n\
-use acacia_script_rs::script::{script, ScriptCtx, Update};\n\
+use acacia::rendering2d::Camera2D;\n\
+use acacia::script::{script, ScriptCtx, Update};\n\
 \n\
 #[script(access(write(Camera2D)))]\n\
 #[derive(Clone, Default)]\n\

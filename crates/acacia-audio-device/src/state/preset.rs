@@ -11,7 +11,7 @@ pub mod loading;
 #[cfg(feature = "convolution")]
 #[cfg(not(feature = "test-support"))]
 pub(super) mod loading;
-use acacia_audio_core::{AudioError, VoiceId};
+use acacia_audio_core::{AudioError, AudioVoiceId};
 use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_mixer_control::preset::PreparedPreset;
 #[cfg(feature = "convolution")]
@@ -53,7 +53,7 @@ impl AudioState {
         )
     }
 
-    pub fn apply_preset(&mut self, voice: VoiceId, preset: &AudioPreset) -> Result<(), AudioError> {
+    pub fn apply_preset(&mut self, voice: AudioVoiceId, preset: &AudioPreset) -> Result<(), AudioError> {
         if self
             .tracked_voices
             .get(&voice)
@@ -99,7 +99,10 @@ impl AudioState {
     }
 
     #[cfg(not(feature = "convolution"))]
-    pub fn preset_load_state(&self, voice: VoiceId) -> Option<&acacia_audio_mixer_control::control::EffectLoadState> {
+    pub fn preset_load_state(
+        &self,
+        voice: AudioVoiceId,
+    ) -> Option<&acacia_audio_mixer_control::control::EffectLoadState> {
         self.tracked_voices
             .get(&voice)
             .map(|_| &acacia_audio_mixer_control::control::EffectLoadState::Ready)
@@ -113,7 +116,7 @@ pub(in crate::state) struct PresetApplication {
 impl PresetApplication {
     fn submit(
         &mut self,
-        voice: VoiceId,
+        voice: AudioVoiceId,
         tracked: &mut TrackedVoice,
         sender: &acacia_audio_mixer::state::command_sink::CommandSink,
     ) -> Result<(), AudioError> {

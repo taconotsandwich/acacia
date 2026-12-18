@@ -1,8 +1,8 @@
 use super::*;
 use crate::mixer::state::MixerEngine;
 use crate::{AudioCommand, AudioMixerSettings, VoiceStart};
+use acacia_audio_core::AudioVoiceId;
 use acacia_audio_core::RenderLimits;
-use acacia_audio_core::VoiceId;
 use acacia_audio_voice::voice::source::VoiceSource;
 
 fn paired_voice(
@@ -43,7 +43,7 @@ fn paired_voice(
         .unwrap(),
     );
     AudioCommand::PlayStream {
-        voice_id: VoiceId(1),
+        voice_id: AudioVoiceId(1),
         stream,
         release: consumer,
         start: VoiceStart {
@@ -79,7 +79,9 @@ fn prefetched_loops_key_off_into_the_outro_without_allocating_or_using_an_extra_
     let operations = measure_memory_operations(|| {
         engine.render(&mut before, 35, 1, 1_000);
         engine
-            .apply_command(AudioCommand::KeyOffVoice { voice_id: VoiceId(1) })
+            .apply_command(AudioCommand::KeyOffVoice {
+                voice_id: AudioVoiceId(1),
+            })
             .unwrap();
         engine.render(&mut after, 30, 1, 1_000);
     });
@@ -124,7 +126,7 @@ fn loop_and_release_resampling_match_buffered_playback_at_fractional_pitch_and_r
                 options.playback_rate = playback_rate;
                 buffer
                     .apply_command(AudioCommand::PlayVoice {
-                        voice_id: VoiceId(1),
+                        voice_id: AudioVoiceId(1),
                         source: VoiceSource::Buffer,
                         clip_data: (0..32).map(|i| i as f32 / 32.0).collect::<Vec<_>>().into(),
                         clip_sample_rate: source_rate,
@@ -146,7 +148,9 @@ fn loop_and_release_resampling_match_buffered_playback_at_fractional_pitch_and_r
                     if callback == 11 {
                         for engine in [&mut stream, &mut buffer] {
                             engine
-                                .apply_command(AudioCommand::KeyOffVoice { voice_id: VoiceId(1) })
+                                .apply_command(AudioCommand::KeyOffVoice {
+                                    voice_id: AudioVoiceId(1),
+                                })
                                 .unwrap();
                         }
                     }

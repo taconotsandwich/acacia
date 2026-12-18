@@ -12,8 +12,7 @@ Package: `acacia-core`. Zone: runtime.
 - Owns `AssetKey`, the readable source identity (`project://`, `pkg://`,
   `builtin://`, with `#` fragments for subassets), beside the runtime
   `AssetId` from `acacia-core`.
-- Owns the asset group format: `AssetGroup` decoding in every build,
-  `encode_asset_group` with `authoring`.
+- Owns the asset group format: `AssetGroup` decoding always, `encode_asset_group` with `authoring`.
 - Owns `resolve_node_instance_source` and `ResolvedNodeInstanceSource`,
   so every consumer resolves node `instance` paths alike without a
   dependency on `acacia-node`.
@@ -40,6 +39,7 @@ Package: `acacia-core`. Zone: runtime.
 | `target`, `manifest` | `ImportTarget`, `ImportRole`, `RuntimeRole`; `ImportManifest`, `ImportRecord`, `ManifestOutput`, `CompiledOutput`, `CompiledOutputState`, `CompiledArtifactRef`, `CompiledShaderLibrary` |
 | `project_import_store` | The store: layout, schema, reads (`read_output`, `read_raw_output`, `read_shader_library`), transactions, baseline publishing, the write fence, garbage collection; `FailedLoad`, the published object behind an output that did not decode (`failed_load`) |
 | `hash`, `kind`, `acaciadata` | `Sha256Digest`; model-extension classification; the `.acaciadata` type header |
+| `script` | The importer API an importer plugin implements and answers its requests with (`Importer`, `ImporterMetadata`, the requests, results and settings types, `invoke_importer`), `acacia::editor::assets` in the facade; with `authoring` |
 
 ## Key types
 

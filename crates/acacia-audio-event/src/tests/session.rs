@@ -66,7 +66,7 @@ fn manual_render_continues_through_a_physical_output_interruption() {
         app.world
             .resource::<AudioState>()
             .try_send(acacia_audio_mixer::command::AudioCommand::PlayVoice {
-                voice_id: acacia_audio_core::VoiceId(1),
+                voice_id: acacia_audio_core::AudioVoiceId(1),
                 source: acacia_audio_voice::voice::source::VoiceSource::Buffer,
                 clip_data: (0..4800).map(|frame| (frame % 83) as f32 / 100.0).collect(),
                 clip_sample_rate: 48_000,

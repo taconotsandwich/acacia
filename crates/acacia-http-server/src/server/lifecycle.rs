@@ -15,8 +15,8 @@ use crate::{HttpError, HttpServerOptions};
 use super::bridge::{Admission, BridgeState, IngressBudget, RunShared, StatsAtomic};
 use super::transport::server_thread_main;
 use super::{
-    HttpRequest, HttpResponse, HttpServerState, HttpServerStatus, HttpStartInfo, HttpStats, RequestAborted,
-    RequestProbe, lock,
+    HttpResponse, HttpServerState, HttpServerStatus, HttpStartInfo, HttpStats, RequestAborted, RequestProbe,
+    ServerHttpRequest, lock,
 };
 
 /// Admits every `HttpServer::start` in the process. The returned guard is held
@@ -264,7 +264,7 @@ impl HttpServer {
         lock(&self.inner.fatal_error).clone()
     }
 
-    pub fn try_next_request(&self) -> Result<Option<HttpRequest>, HttpError> {
+    pub fn try_next_request(&self) -> Result<Option<ServerHttpRequest>, HttpError> {
         let shared = self.active_shared()?;
         shared.try_next()
     }

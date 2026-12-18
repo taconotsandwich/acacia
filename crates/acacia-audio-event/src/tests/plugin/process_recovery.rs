@@ -5,7 +5,7 @@ use cpal::traits::{DeviceTrait, HostTrait};
 
 use super::*;
 use acacia_audio_core::AudioRenderState;
-use acacia_audio_core::VoiceId;
+use acacia_audio_core::AudioVoiceId;
 use acacia_audio_device::AudioNotice;
 use acacia_audio_mixer::{AudioOutputMode, backend::AudioBackend, command::AudioCommand, command::VoiceStart};
 use acacia_audio_voice::voice::source::VoiceSource;
@@ -48,7 +48,7 @@ fn a_live_fallback_policy_change_reaches_process_recovery_and_reports_the_effect
     let monitor = acacia_audio_voice::voice::monitor::VoiceMonitor::default();
     state
         .try_send(AudioCommand::PlayVoice {
-            voice_id: VoiceId(1),
+            voice_id: AudioVoiceId(1),
             source: VoiceSource::Buffer,
             clip_data: vec![0.0; sample_rate as usize].into(),
             clip_sample_rate: sample_rate,

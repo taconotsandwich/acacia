@@ -9,7 +9,7 @@ Package: `acacia-audio`. Zone: runtime.
 
 ## Responsibilities
 
-- Owns the value types every audio crate agrees on: `VoiceId`,
+- Owns the value types every audio crate agrees on: `AudioVoiceId`,
   `AudioEventId`, `BusId`, `VcaId`, `AudioClip`, `AudioCodec`,
   `AudioSpeakerLayout`, `AudioRenderState`, `RenderLimits`,
   `ConcurrencyOptions`, `AudioError` and `GraphError`.
@@ -27,12 +27,11 @@ Package: `acacia-audio`. Zone: runtime.
 | `src/lib.rs` | The id newtypes and the re-exported surface |
 | `error` | `AudioError`, `GraphError`, `AudioInputPermission` (its `code` matches C#) |
 | `memory` | `AudioMemory`, `AudioMemoryCategory`, `AudioMemoryUsage`, `MemoryReservation` and `AudioMemoryInternal`; `buffer`, `vector` and `table` hold `DspBuffer`, `DspVec` and `Table`; `fft` sizes FFT plans; `samples` is the shared sample registry (`AudioSampleMemory`, path and clip admission, the KEMAR HRTF cache under `hrtf`) |
-| `channels` | `Speaker`, `AudioSpeakerLayout`, `MAX_AUDIO_CHANNELS`, `ChannelMixMatrix`, the admitted `PreparedMixMatrix`, first-order `AmbisonicFormat` |
+| `channels` | `Speaker`, `AudioSpeakerLayout`, `MAX_AUDIO_CHANNELS`, `AudioChannelMixMatrix`, the admitted `PreparedMixMatrix`, first-order `AmbisonicFormat` |
 | `clip` | `AudioClip`, `AudioClipData` (buffered PCM or a streaming path), `AudioClipMetadata` with cues and loops, generated `Waveform` |
 | `resample` | The windowed-sinc filter bank (`PreparedBank`), per-voice `ResampleHistory`, `SourceRates`, `convert_source_format_into`, `remix_frame`; NEON and x86 kernels in `src/resample/filter/` |
 | `render_limits`, `render_state`, `concurrency`, `snapshot_cover`, `units`, `validation` | Render block bounds; voice and stream lifecycle; concurrency groups; layered snapshot mixing (`SnapshotCover`); dB helpers; `validate_clip` and `validate_render_format` |
 | `wav_format`, `wav_metadata` | `WavFormat` header parsing; with `wav`, `AudioClipMetadata::from_wav` reads cue, label and `smpl` loop chunks |
-| `src/script.rs` | Explicit opt-in script API re-exports |
 
 ## Key types
 
@@ -100,4 +99,3 @@ Package: `acacia-audio`. Zone: runtime.
 
 ## Entry points
 
-- `script`: opt-in script surface re-exporting core audio clip, codec and input permission types.

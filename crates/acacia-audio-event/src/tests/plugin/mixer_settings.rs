@@ -330,7 +330,7 @@ fn grouped(groups: Vec<ConcurrencyGroupConfig>) -> AudioMixerSettings {
 
 impl Mix {
     /// Start a voice in the group `name`, as a game does.
-    fn join(&mut self, name: &str) -> Result<acacia_audio_core::VoiceId, acacia_audio_core::AudioError> {
+    fn join(&mut self, name: &str) -> Result<acacia_audio_core::AudioVoiceId, acacia_audio_core::AudioError> {
         let clip = AudioClip::buffered(vec![0.5; 480].into(), 48_000, 1, 480, 0.01);
         let options = AudioPlayOptions {
             concurrency: ConcurrencyOptions {

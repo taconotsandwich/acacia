@@ -7,7 +7,7 @@ use crate::mixer::MixerEngine;
 use crate::{AudioCommand, VoiceStart};
 use acacia_audio_analysis::{AudioAnalyzer, MAX_BUS_ANALYZERS};
 use acacia_audio_clock::Fade;
-use acacia_audio_core::{BusId, RenderLimits, VoiceId};
+use acacia_audio_core::{AudioVoiceId, BusId, RenderLimits};
 use acacia_audio_voice::voice::source::VoiceSource;
 use acacia_benchmark_support::counting_alloc::{MemoryOperations, measure_memory_operations};
 
@@ -88,7 +88,7 @@ fn install(engine: &mut MixerEngine, bus: BusId, slot: usize) -> Arc<Seen> {
 fn play_ones(engine: &mut MixerEngine, bus: BusId) {
     engine
         .apply_command(AudioCommand::PlayVoice {
-            voice_id: VoiceId(1),
+            voice_id: AudioVoiceId(1),
             source: VoiceSource::Buffer,
             clip_data: Arc::from([1.0; 16]),
             clip_sample_rate: 1000,

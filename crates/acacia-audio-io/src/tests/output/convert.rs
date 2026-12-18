@@ -2,7 +2,7 @@ use super::*;
 use crate::output::prepared::RenderProducer;
 use crate::runtime_control::AudioRuntimeControl;
 use acacia_audio_clock::DspClock;
-use acacia_audio_core::VoiceId;
+use acacia_audio_core::AudioVoiceId;
 use acacia_audio_mixer::mixer::state::MixerEngineInternal;
 use acacia_audio_mixer::state::RuntimeAudioCommand;
 use acacia_audio_mixer::{command::AudioCommand, command::VoiceStart, config::AudioMixerSettings};
@@ -14,7 +14,7 @@ use std::sync::Arc;
 
 #[test]
 fn speaker_layouts_route_reordered_channels_and_fold_surround_on_device_conversion() {
-    use acacia_audio_core::{AudioSpeakerLayout, ChannelMixMatrix, Speaker};
+    use acacia_audio_core::{AudioChannelMixMatrix, AudioSpeakerLayout, Speaker};
     let half = std::f32::consts::FRAC_1_SQRT_2;
     let mut discrete = vec![0.0; 64];
     discrete[0] = 0.1;
@@ -74,7 +74,7 @@ fn speaker_layouts_route_reordered_channels_and_fold_surround_on_device_conversi
                 .try_send(RuntimeAudioCommand {
                     generation,
                     command: AudioCommand::PlayVoice {
-                        voice_id: VoiceId(1),
+                        voice_id: AudioVoiceId(1),
                         source: VoiceSource::Buffer,
                         clip_data: vec![1.0; 8192].into(),
                         clip_sample_rate: 48_000,
@@ -82,7 +82,7 @@ fn speaker_layouts_route_reordered_channels_and_fold_surround_on_device_conversi
                         start: VoiceStart {
                             mix_matrix: Some(
                                 acacia_audio_core::PreparedMixMatrix::new(
-                                    ChannelMixMatrix::new(1, layout.channels() as u16, gains.clone()).unwrap(),
+                                    AudioChannelMixMatrix::new(1, layout.channels() as u16, gains.clone()).unwrap(),
                                     &acacia_audio_core::AudioMemory::default(),
                                 )
                                 .unwrap(),
@@ -177,7 +177,7 @@ fn bridge(
         .try_send(RuntimeAudioCommand {
             generation,
             command: AudioCommand::PlayVoice {
-                voice_id: VoiceId(1),
+                voice_id: AudioVoiceId(1),
                 source: VoiceSource::Buffer,
                 clip_data: (0..32_768)
                     .map(|frame| (std::f64::consts::TAU * frequency * frame as f64 / rate as f64).sin() as f32)

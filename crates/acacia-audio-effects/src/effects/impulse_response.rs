@@ -54,7 +54,7 @@ pub fn prepare_impulse_response<T>(
             AudioMemoryCategory::Dsp,
             (source.channels() * layout.channels() * size_of::<f32>()) as u64,
         )?);
-        Some(acacia_audio_core::ChannelMixMatrix::for_layouts(&source, layout))
+        Some(acacia_audio_core::AudioChannelMixMatrix::for_layouts(&source, layout))
     } else {
         _matrix_storage = None;
         None

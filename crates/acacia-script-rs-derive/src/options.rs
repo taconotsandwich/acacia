@@ -2,6 +2,7 @@
 //! registers its [`PersistenceTypeSchema`] into `OPTIONS_SCHEMA_BUILDERS`,
 //! mirroring C#'s `[Options]` attribute.
 
+use crate::paths::SCRIPT_API;
 use proc_macro2::TokenStream;
 use quote::quote;
 use syn::spanned::Spanned;
@@ -29,14 +30,14 @@ fn expand_inner(attr: TokenStream, item: TokenStream) -> syn::Result<TokenStream
         #parsed
 
         const _: () = {
-            impl ::acacia_script_rs::__private::OptionsType for #ident {}
+            impl #SCRIPT_API::OptionsType for #ident {}
 
-            #[::acacia_script_rs::__private::linkme::distributed_slice(
-                ::acacia_script_rs::__private::OPTIONS_SCHEMA_BUILDERS
+            #[#SCRIPT_API::linkme::distributed_slice(
+                #SCRIPT_API::OPTIONS_SCHEMA_BUILDERS
             )]
-            #[linkme(crate = ::acacia_script_rs::__private::linkme)]
-            static __ACACIA_OPTIONS_SCHEMA: fn() -> ::acacia_script_rs::__private::PersistenceTypeSchema =
-                ::acacia_script_rs::__private::build_options_schema::<#ident>;
+            #[linkme(crate = #SCRIPT_API::linkme)]
+            static __ACACIA_OPTIONS_SCHEMA: fn() -> #SCRIPT_API::PersistenceTypeSchema =
+                #SCRIPT_API::build_options_schema::<#ident>;
         };
     })
 }

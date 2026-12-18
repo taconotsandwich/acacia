@@ -7,7 +7,7 @@ use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 #[test]
 fn time_stretch_preparation_admits_mapping_and_releases_partial_preparation() {
     let memory = AudioMemory::default();
-    let options = crate::voice::time_stretch::TimeStretchOptions::default();
+    let options = crate::voice::time_stretch::AudioTimeStretchOptions::default();
     memory.set_limit(None, 0).unwrap();
     let operations = measure_memory_operations(|| {
         assert!(matches!(

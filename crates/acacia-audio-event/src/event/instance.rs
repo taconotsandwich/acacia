@@ -5,7 +5,7 @@ use acacia_audio_event_model::event::AudioEventInternal as _;
 use std::sync::Arc;
 
 use acacia_audio_clock::Quantization;
-use acacia_audio_core::{AudioClip, AudioError, VoiceId};
+use acacia_audio_core::{AudioClip, AudioError, AudioVoiceId};
 use acacia_audio_event_model::AudioEvent;
 use acacia_audio_event_model::parameter_value::ParameterValue;
 use acacia_audio_mixer::state::options::AudioPlacement;
@@ -24,7 +24,7 @@ pub enum EventState {
 
 pub(super) struct EventVoice {
     pub listeners: acacia_audio_spatial::spatial::listeners::ListenerSelection,
-    pub time_stretch: acacia_audio_voice::voice::time_stretch::TimeStretchOptions,
+    pub time_stretch: acacia_audio_voice::voice::time_stretch::AudioTimeStretchOptions,
     pub ducking_gain: f32,
     pub layer_volume: f32,
     pub layer_playback_rate: f32,
@@ -34,7 +34,7 @@ pub(super) struct EventVoice {
         [Option<acacia_audio_voice::voice::routing::VoiceSend>; acacia_audio_voice::voice::routing::MAX_VOICE_SENDS],
     pub modulators: [Option<acacia_audio_voice::voice::modulation::control::ModulatorSlot>;
         acacia_audio_voice::voice::modulation::MAX_MODULATORS],
-    pub id: VoiceId,
+    pub id: AudioVoiceId,
     pub monitor: VoiceMonitor,
     pub volume: f32,
     pub playback_rate: f32,
@@ -50,7 +50,7 @@ pub struct EventInstance {
     pub(super) bank_leases: acacia_audio_core::memory::buffer::DspBuffer<Arc<acacia_audio_device::AudioBankLease>>,
     pub(super) listeners: Option<acacia_audio_spatial::spatial::listeners::ListenerSelection>,
     pub(super) timeline_actions: super::timeline_actions::TimelineActions,
-    pub(super) time_stretch: acacia_audio_voice::voice::time_stretch::TimeStretchOptions,
+    pub(super) time_stretch: acacia_audio_voice::voice::time_stretch::AudioTimeStretchOptions,
     pub(super) ducking: acacia_audio_mixer::event::ducking::DuckingState,
     pub(super) concurrency_owner: u64,
     pub(super) transition: Option<super::transition_runtime::PendingTransition>,
@@ -80,7 +80,7 @@ pub struct EventInstance {
     pub(super) released: bool,
     pub(super) key_off: bool,
     pub(super) requested_start: Option<Quantization>,
-    pub(super) start_at: Option<acacia_audio_clock::ScheduledTime>,
+    pub(super) start_at: Option<acacia_audio_clock::AudioScheduledTime>,
     pub(super) last_sample: Option<u64>,
     pub(super) timeline: f64,
     /// A timeline position the game asked for, applied to the voices on the
@@ -111,7 +111,7 @@ impl EventInstance {
         &self,
         audio: &acacia_audio_device::AudioState,
         beat: &mut acacia_audio_clock::BeatClock,
-    ) -> Result<acacia_audio_clock::ScheduledTime, AudioError> {
+    ) -> Result<acacia_audio_clock::AudioScheduledTime, AudioError> {
         if let Some(at) = &self.start_at {
             return Ok(at.clone());
         }

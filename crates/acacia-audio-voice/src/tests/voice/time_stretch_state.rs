@@ -55,7 +55,7 @@ fn time_stretch_snapshots_keep_stream_gaps_loops_mapping_wrap_and_pcm_queues() {
     ] {
         for channels in [1, 2, 8] {
             for warmup in [0, 1, 300] {
-                let options = TimeStretchOptions {
+                let options = AudioTimeStretchOptions {
                     tempo: 1.3,
                     transpose_semitones: 7.13,
                     quality,
@@ -110,7 +110,7 @@ fn time_stretch_snapshots_keep_stream_gaps_loops_mapping_wrap_and_pcm_queues() {
 
 #[test]
 fn time_stretch_snapshots_keep_end_draining_and_reset_positions() {
-    let options = TimeStretchOptions {
+    let options = AudioTimeStretchOptions {
         tempo: 0.7,
         ..Default::default()
     };
@@ -197,7 +197,7 @@ fn invalid_time_stretch_snapshot_preserves_live_processor_and_mapping() {
 
 #[test]
 fn time_stretch_snapshot_rejects_queued_positions_older_than_the_retained_mapping() {
-    let options = TimeStretchOptions {
+    let options = AudioTimeStretchOptions {
         quality: TimeStretchQuality::LowLatency,
         ..Default::default()
     };
@@ -233,7 +233,7 @@ fn restore(source: &mut PreparedTimeStretch, bytes: &[u8]) -> Result<(), AudioPr
 #[test]
 fn a_source_that_ends_before_its_first_frame_still_needs_a_snapshot() {
     let mut source = PreparedTimeStretch::new(
-        TimeStretchOptions::default(),
+        AudioTimeStretchOptions::default(),
         1,
         48_000,
         &acacia_audio_core::AudioMemory::default(),

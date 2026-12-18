@@ -128,7 +128,7 @@ fn spectral_snapshots_and_onset_events_use_original_asset_positions() {
             .collect(),
     );
     let mut configuration = options(777, Some(2777));
-    configuration.spectrum = Some(crate::SpectrumOptions {
+    configuration.spectrum = Some(crate::AudioSpectrumOptions {
         window_size: 256,
         hop_size: 256,
         ..Default::default()
@@ -143,7 +143,7 @@ fn spectral_snapshots_and_onset_events_use_original_asset_positions() {
     let mut analysis =
         AudioClipAnalysis::new(&source, &configuration, &acacia_audio_core::AudioMemory::default()).unwrap();
     analysis.step(65_536).unwrap();
-    let mut spectrum = crate::SpectrumSnapshot::default();
+    let mut spectrum = crate::AudioSpectrumSnapshot::default();
     let mut constant_q = crate::ConstantQSnapshot::default();
     assert!(analysis.read_spectrum(&mut spectrum));
     assert!(analysis.read_constant_q(&mut constant_q));

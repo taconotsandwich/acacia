@@ -12,7 +12,7 @@ use crate::route::{ExecutionKind, RouteId, RouteParam, RouteTable};
 use crate::{HttpError, HttpLimits};
 
 use super::response::{service_unavailable_response, validate_response};
-use super::{HttpRequest, HttpResponse, HttpStats, RequestAborted, RequestProbe, lock};
+use super::{HttpResponse, HttpStats, RequestAborted, RequestProbe, ServerHttpRequest, lock};
 
 #[derive(Default)]
 pub(super) struct StatsAtomic {
@@ -172,7 +172,7 @@ impl Drop for IngressReservation {
 }
 
 struct PendingRequest {
-    request: HttpRequest,
+    request: ServerHttpRequest,
     cost: usize,
 }
 
@@ -194,7 +194,7 @@ pub(super) struct HttpRequestDraft {
     pub(super) execution: ExecutionKind,
     pub(super) method: Method,
     pub(super) target: String,
-    pub(super) remote_addr: SocketAddr,
+    pub(super) remote_address: SocketAddr,
     pub(super) headers: HeaderMap,
     pub(super) params: Vec<RouteParam>,
     pub(super) body: Bytes,
@@ -254,14 +254,14 @@ impl RunShared {
         if request_id == u64::MAX {
             return Err(HttpError::Runtime("request identifier space exhausted".to_owned()));
         }
-        let request = HttpRequest {
+        let request = ServerHttpRequest {
             generation: self.generation,
             request_id,
             route_id: draft.route_id,
             execution: draft.execution,
             method: draft.method,
             target: draft.target,
-            remote_addr: draft.remote_addr,
+            remote_address: draft.remote_address,
             headers: draft.headers,
             params: draft.params,
             body: draft.body,
@@ -368,7 +368,7 @@ impl RunShared {
         Ok(())
     }
 
-    pub(super) fn try_next(&self) -> Result<Option<HttpRequest>, HttpError> {
+    pub(super) fn try_next(&self) -> Result<Option<ServerHttpRequest>, HttpError> {
         let mut bridge = lock(&self.bridge);
         let Some(request_id) = bridge.queue.front().map(|pending| pending.request.request_id) else {
             return Ok(None);

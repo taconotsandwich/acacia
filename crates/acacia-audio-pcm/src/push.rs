@@ -1,7 +1,7 @@
 use crate::AudioPcmFormat;
 use acacia_audio_capture_api::AudioStreamCursor;
 use acacia_audio_clock::Fade;
-use acacia_audio_core::{AudioError, AudioRenderState, BusId, ConcurrencyOptions, VoiceId};
+use acacia_audio_core::{AudioError, AudioRenderState, AudioVoiceId, BusId, ConcurrencyOptions};
 use acacia_audio_spatial::AmbisonicOptions;
 
 #[derive(Debug, Clone)]
@@ -116,7 +116,7 @@ impl AudioPcmStreamCompletion {
 }
 
 pub trait AudioPcmStreamBackend: std::fmt::Debug + Send {
-    fn voice(&self) -> VoiceId;
+    fn voice(&self) -> AudioVoiceId;
 
     fn format(&self) -> AudioPcmFormat;
 
@@ -161,7 +161,7 @@ impl AudioPcmStream {
         }
     }
 
-    pub fn voice(&self) -> VoiceId {
+    pub fn voice(&self) -> AudioVoiceId {
         self.backend.voice()
     }
     pub fn format(&self) -> AudioPcmFormat {

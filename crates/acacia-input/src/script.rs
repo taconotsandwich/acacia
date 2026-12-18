@@ -1,5 +1,6 @@
 //! Script-facing API re-exports.
 
+pub use crate::ControlId;
 #[cfg(feature = "action-maps")]
 pub use crate::InputAction;
 #[cfg(feature = "action-maps")]
@@ -20,8 +21,10 @@ pub use crate::InputOverrideIssue;
 pub use crate::InputRebind;
 #[cfg(feature = "action-maps")]
 pub use crate::InputRebindOptions;
+pub use crate::InputResource;
 pub use crate::InputSettings;
 #[cfg(feature = "action-maps")]
 pub use crate::InputUnpairedDeviceUse;
 #[cfg(feature = "action-maps")]
 pub use crate::mapping::ControlScheme;
+pub use acacia_input_core::Key;

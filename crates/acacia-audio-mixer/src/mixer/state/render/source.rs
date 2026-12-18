@@ -318,7 +318,7 @@ pub(super) fn render_source(
 fn mix_generated_frame(
     source: &[f32],
     channels: usize,
-    matrix: Option<&acacia_audio_core::ChannelMixMatrix>,
+    matrix: Option<&acacia_audio_core::AudioChannelMixMatrix>,
     output: &mut Vec<f32>,
 ) {
     let start = output.len();

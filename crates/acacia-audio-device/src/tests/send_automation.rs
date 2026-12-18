@@ -4,7 +4,7 @@ use acacia_audio_clock::Fade;
 use acacia_audio_clock::FadeShape;
 
 use acacia_audio_clock::{AutomationHandle, AutomationPoint, ClockAutomationTarget};
-use acacia_audio_core::{AudioError, BusId, VoiceId, clip::AudioClip};
+use acacia_audio_core::{AudioError, AudioVoiceId, BusId, clip::AudioClip};
 use acacia_audio_mixer::{
     command::AudioCommand, config::AudioBusConfig, config::AudioMixerSettings, state::options::AudioPlayOptions,
 };
@@ -20,7 +20,7 @@ struct Harness {
     mixer: AudioMixer,
     engine: MixerEngine,
     rx: crossbeam_channel::Receiver<AudioCommand>,
-    voice: VoiceId,
+    voice: AudioVoiceId,
 }
 
 impl Harness {

@@ -3,7 +3,7 @@ use acacia_audio_core::AudioError;
 use acacia_audio_core::AudioEventId;
 use acacia_audio_event_model::parameter_value::invalid;
 use acacia_audio_event_model::time_stretch::validate;
-use acacia_audio_voice::voice::time_stretch::TimeStretchOptions;
+use acacia_audio_voice::voice::time_stretch::AudioTimeStretchOptions;
 
 impl EventInstance {
     /// Desired local controls. Nested parent tempo multiplies this tempo and
@@ -11,13 +11,13 @@ impl EventInstance {
     /// Parameter-driven transposition curves add to these controls during
     /// event updates without changing the returned base values.
     /// Processing quality always belongs to the leaf event.
-    pub fn time_stretch(&self) -> TimeStretchOptions {
+    pub fn time_stretch(&self) -> AudioTimeStretchOptions {
         self.time_stretch
     }
 }
 
 impl AudioEvents {
-    pub(super) fn effective_time_stretch(&self, instance: &EventInstance) -> TimeStretchOptions {
+    pub(super) fn effective_time_stretch(&self, instance: &EventInstance) -> AudioTimeStretchOptions {
         let transpose = f64::from(instance.time_stretch.transpose_semitones)
             + f64::from(instance.inherited.transpose_semitones)
             + instance
@@ -27,7 +27,7 @@ impl AudioEvents {
                 .filter(|curve| curve.target == acacia_audio_mixer::event::automation::AutomationTarget::Transposition)
                 .map(|curve| f64::from(self.evaluate_automation(instance, curve)))
                 .sum::<f64>();
-        TimeStretchOptions {
+        AudioTimeStretchOptions {
             tempo: (instance.time_stretch.tempo * instance.inherited.tempo).clamp(0.25, 4.0),
             transpose_semitones: transpose.clamp(-24.0, 24.0) as f32,
             quality: instance.time_stretch.quality,
@@ -37,7 +37,7 @@ impl AudioEvents {
     /// Update independent tempo and musical transposition for current and
     /// future voices. Updates retry when the render command queue is full.
     /// Choose quality before starting; it cannot change while an event runs.
-    pub fn set_time_stretch(&mut self, id: AudioEventId, options: TimeStretchOptions) -> Result<(), AudioError> {
+    pub fn set_time_stretch(&mut self, id: AudioEventId, options: AudioTimeStretchOptions) -> Result<(), AudioError> {
         let instance = self.instance_mut(id)?;
         validate(&instance.definition.instrument, options)?;
         if options.quality != instance.time_stretch.quality
@@ -51,14 +51,14 @@ impl AudioEvents {
 
     pub fn set_tempo(&mut self, id: AudioEventId, tempo: f32) -> Result<(), AudioError> {
         let options = self.instance_mut(id)?.time_stretch;
-        self.set_time_stretch(id, TimeStretchOptions { tempo, ..options })
+        self.set_time_stretch(id, AudioTimeStretchOptions { tempo, ..options })
     }
 
     pub fn set_transpose_semitones(&mut self, id: AudioEventId, transpose_semitones: f32) -> Result<(), AudioError> {
         let options = self.instance_mut(id)?.time_stretch;
         self.set_time_stretch(
             id,
-            TimeStretchOptions {
+            AudioTimeStretchOptions {
                 transpose_semitones,
                 ..options
             },

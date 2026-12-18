@@ -361,7 +361,7 @@ fn command_capture_graph_stream_queue_failure_detaches_before_retry() {
     let _control = renderer.control.take();
     run.audio.set_master_volume(0.7).unwrap();
     let command = AudioCommand::PlaySourceGraph {
-        voice_id: VoiceId(91),
+        voice_id: AudioVoiceId(91),
         start: VoiceStart::default(),
         graph: acacia_audio_source_graph::runtime::replacement::GraphVoice::new(renderer).unwrap(),
     };

@@ -10,28 +10,28 @@ use super::EventTick;
 use super::voices::VoiceControls;
 use crate::event::nested::ChildRequest;
 use crate::{event::AudioEvents, event::EventInstance, event::EventState};
+use acacia_audio_clock::AudioScheduledTime;
 use acacia_audio_clock::Fade;
-use acacia_audio_clock::ScheduledTime;
 use acacia_audio_core::AudioEventId;
-use acacia_audio_core::{AudioError, VoiceId};
+use acacia_audio_core::{AudioError, AudioVoiceId};
 use acacia_audio_event_model::sequence::SequenceSettings;
 
 impl EventInstance {
     /// When the entry due next starts. Before the event's start, the timeline has
     /// not moved. After it, the timeline stops while the event is paused, so an
     /// entry is placed from where the timeline is now.
-    fn entry_time(&self, start: &ScheduledTime, now: u64, rate: f64) -> ScheduledTime {
+    fn entry_time(&self, start: &AudioScheduledTime, now: u64, rate: f64) -> AudioScheduledTime {
         let ahead = ((self.next_spawn - self.timeline) * rate).round().max(0.0) as u64;
         if start.dsp_sample() >= now {
             start.offset_frames(ahead)
         } else {
-            ScheduledTime::from(now).offset_frames(ahead)
+            AudioScheduledTime::from(now).offset_frames(ahead)
         }
     }
 
     /// Fade the entry due next in over the overlap the clip before it left, and
     /// return that clip's voice and fade out. A first entry keeps its own fade in.
-    fn join_previous_entry(&mut self, settings: SequenceSettings) -> Option<(VoiceId, Fade)> {
+    fn join_previous_entry(&mut self, settings: SequenceSettings) -> Option<(AudioVoiceId, Fade)> {
         if self.spawned == 0 {
             return None;
         }
@@ -105,7 +105,7 @@ impl AudioEvents {
         controls: &VoiceControls,
         settings: SequenceSettings,
         path: &str,
-        at: ScheduledTime,
+        at: AudioScheduledTime,
     ) -> Result<bool, AudioError> {
         if instance.pending_clip.is_none() {
             instance.pending_clip = Some((tick.resolve_clip)(path)?);
@@ -131,7 +131,7 @@ impl AudioEvents {
         instance: &mut EventInstance,
         tick: &mut EventTick<'_>,
         event: &str,
-        at: ScheduledTime,
+        at: AudioScheduledTime,
     ) -> Result<bool, AudioError> {
         let spawned = instance.spawned;
         let request = ChildRequest {

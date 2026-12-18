@@ -23,7 +23,7 @@ fn streaming_starvation_freezes_playhead_and_markers_until_the_callback_resumes(
     let (mut producer, stream) = acacia_audio_voice::voice::stream::streaming_voice(48_000, 1).unwrap();
     engine
         .apply_command(AudioCommand::PlayStream {
-            voice_id: VoiceId(1),
+            voice_id: AudioVoiceId(1),
             stream,
             release: None,
             start: VoiceStart {
@@ -83,7 +83,7 @@ fn marker_backpressure_is_bounded_without_callback_allocations() {
     let monitor = VoiceMonitor::new(&[0.0], 48_000, 0.0, 0.0, &acacia_audio_core::AudioMemory::default()).unwrap();
     engine
         .apply_command(AudioCommand::PlayVoice {
-            voice_id: VoiceId(1),
+            voice_id: AudioVoiceId(1),
             source: acacia_audio_voice::voice::source::VoiceSource::Buffer,
             clip_data: Arc::from([0.5]),
             clip_sample_rate: 48_000,
@@ -120,7 +120,7 @@ fn markers_crossed_on_the_last_pitched_stride_arrive_at_the_callback_boundary_on
     .unwrap();
     engine
         .apply_command(AudioCommand::PlayVoice {
-            voice_id: VoiceId(1),
+            voice_id: AudioVoiceId(1),
             source: acacia_audio_voice::voice::source::VoiceSource::Buffer,
             clip_data: Arc::from([0.5; 8]),
             clip_sample_rate: 48_000,

@@ -1,22 +1,22 @@
 use super::AdapterTarget;
 use crate::{TweenError, TweenOutcome, TweenTarget};
-use acacia_audio::{AudioPlaybackState, AudioState, Fade, VoiceId, VoiceMonitor};
+use acacia_audio::{AudioPlaybackState, AudioState, AudioVoiceId, Fade, VoiceMonitor};
 use acacia_ecs::World;
 use acacia_value::{Value, ValueShape};
 
 impl TweenTarget<f32> {
-    pub fn audio_volume(voice: VoiceId) -> Self {
+    pub fn audio_volume(voice: AudioVoiceId) -> Self {
         Self::adapter(AdapterTarget::AudioVolume { voice: voice.0 })
     }
 
-    pub fn audio_pitch(voice: VoiceId) -> Self {
+    pub fn audio_pitch(voice: AudioVoiceId) -> Self {
         Self::adapter(AdapterTarget::AudioPitch { voice: voice.0 })
     }
 }
 
 #[derive(Debug)]
 pub(crate) struct AudioTarget {
-    voice: VoiceId,
+    voice: AudioVoiceId,
     pitch: bool,
     monitor: VoiceMonitor,
 }
@@ -27,8 +27,8 @@ impl AudioTarget {
             return Err(TweenError::TypeMismatch);
         }
         let (voice, pitch) = match *target {
-            AdapterTarget::AudioVolume { voice } => (VoiceId(voice), false),
-            AdapterTarget::AudioPitch { voice } => (VoiceId(voice), true),
+            AdapterTarget::AudioVolume { voice } => (AudioVoiceId(voice), false),
+            AdapterTarget::AudioPitch { voice } => (AudioVoiceId(voice), true),
             _ => return Err(TweenError::TypeMismatch),
         };
         let state = world.get_resource::<AudioState>().ok_or(TweenError::MissingBinding)?;

@@ -10,7 +10,7 @@ use acacia_audio_mixer::command::SpatialCommand;
 use acacia_audio_spatial::spatial::paths::{VoicePath, VoicePaths};
 use glam::Vec3;
 
-fn spatial_voice(run: &mut Run) -> VoiceId {
+fn spatial_voice(run: &mut Run) -> AudioVoiceId {
     let voice = run
         .audio
         .play(
@@ -54,11 +54,11 @@ fn bent() -> VoicePaths {
     paths
 }
 
-fn set_paths(voice_id: VoiceId, paths: VoicePaths) -> AudioCommand {
+fn set_paths(voice_id: AudioVoiceId, paths: VoicePaths) -> AudioCommand {
     AudioCommand::Spatial(SpatialCommand::SetVoicePaths { voice_id, paths })
 }
 
-fn route(run: &Run, voice: VoiceId, paths: VoicePaths) {
+fn route(run: &Run, voice: AudioVoiceId, paths: VoicePaths) {
     run.audio.try_send(set_paths(voice, paths)).unwrap();
 }
 

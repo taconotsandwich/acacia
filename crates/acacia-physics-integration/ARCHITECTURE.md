@@ -1,7 +1,8 @@
 # acacia-physics-integration
 
 Cross-package CPU integration tests for Acacia physics, navigation,
-terrain, tilemaps, 3D animation ragdolls, and water buoyancy.
+terrain, tilemaps, 3D animation ragdolls, water buoyancy, and audio
+geometry.
 
 Package: none. Zone: dev.
 
@@ -17,8 +18,11 @@ Package: none. Zone: dev.
 | `src/lib.rs` | Empty library target keeping Cargo library checks active |
 | `tests/integration/main.rs` | Integration harness gating each suite by package features |
 | `tests/integration/animation_physics3d` | Ragdoll activation, transitions, and 3D animation-physics coupling (root, `activity`, `transitions`) |
+| `tests/integration/audio_geometry.rs` | Audio occlusion from 2D and 3D physics colliders: layer filters, triggers and occlusion state |
+| `tests/integration/audio_surfaces.rs` | Audio surface parameters read from 2D and 3D physics colliders |
 | `tests/integration/navigation2d_physics2d.rs` | 2D tilemap colliders blocking a static-parent XY navmesh |
 | `tests/integration/navigation_dimensions.rs` | Coexistence and isolated agent cleanup across 2D and 3D navigation |
+| `tests/integration/physics2d3d_parallel.rs` | 2D and 3D physics plugins stepping independently in one `App`, each world holding only its own bodies |
 | `tests/integration/terrain2d_physics2d.rs` | 2D terrain collider generation and child-terrain edit sync |
 | `tests/integration/tilemap3d_physics3d.rs` | 3D tilemap chunk trimesh colliders and runtime cell erasure |
 | `tests/integration/tilemap_physics2d.rs` | 2D tilemap greedy collider merging, edits, and compound bodies |
@@ -44,7 +48,7 @@ None.
 - Unconditional (`acacia-core` package): `acacia-app`, `acacia-core`,
   `acacia-ecs`, `acacia-loader`, `acacia-node`, `glam`.
 - Optional domain crates enabled by feature: `acacia-animation3d`,
-  `acacia-navigation`, `acacia-navigation2d`, `acacia-navigation3d`,
+  `acacia-audio`, `acacia-navigation`, `acacia-navigation2d`, `acacia-navigation3d`,
   `acacia-physics2d`, `acacia-physics2d-rapier`, `acacia-physics3d`,
   `acacia-physics3d-rapier`, `acacia-render2d`, `acacia-terrain`,
   `acacia-tilemap`, `acacia-water`.
@@ -53,6 +57,8 @@ None.
 ## Features
 
 - `acacia-animation3d`: enables `acacia-animation3d` (`runtime`).
+- `acacia-audio`: enables `acacia-audio`; the physics features weakly
+  forward their dimension and `physics-2d` or `physics-3d` to it.
 - `acacia-navigation2d`, `acacia-navigation3d`: enable `acacia-navigation`
   and the dimension's navigation crate (`acacia-navigation2d` forwards
   `acacia-tilemap?/navigation-2d`).
@@ -71,9 +77,10 @@ None.
 
 ## Testing
 
-- One integration test target, `tests/integration/main.rs`, hosting seven
-  feature-gated suites: `animation_physics3d`, `navigation2d_physics2d`,
-  `navigation_dimensions`, `terrain2d_physics2d`, `tilemap3d_physics3d`,
+- One integration test target, `tests/integration/main.rs`, hosting ten
+  feature-gated suites: `animation_physics3d`, `audio_geometry`,
+  `audio_surfaces`, `navigation2d_physics2d`, `navigation_dimensions`,
+  `physics2d3d_parallel`, `terrain2d_physics2d`, `tilemap3d_physics3d`,
   `tilemap_physics2d`, and `water_physics3d`.
 - `src/lib.rs` sets `doctest = false`.
 - Step: `breadth.acacia-physics-integration`.

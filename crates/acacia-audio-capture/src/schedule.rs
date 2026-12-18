@@ -3,7 +3,7 @@ use acacia_audio_clock::FadeShape;
 use acacia_audio_clock::clock::deadline::{
     DeadlineUpdate, RecordedDeadlineUpdate, RecordedScheduledTime, ReplaySchedule,
 };
-use acacia_audio_core::{AudioError, BusId, VoiceId};
+use acacia_audio_core::{AudioError, AudioVoiceId, BusId};
 use acacia_audio_mixer::AudioCommand;
 use acacia_audio_mixer::mixer::snapshot_ramp::{SnapshotLayer, SnapshotMix, SnapshotRamp};
 use serde::{Deserialize, Serialize};
@@ -85,12 +85,12 @@ pub enum RecordedTimedCommand<
     P = acacia_audio_midi::MidiMessage,
 > {
     SendMidi {
-        voice_id: VoiceId,
+        voice_id: AudioVoiceId,
         message: P,
         at: RecordedScheduledTime,
     },
     StopVoiceAt {
-        voice_id: VoiceId,
+        voice_id: AudioVoiceId,
         at: RecordedScheduledTime,
         fade: Fade,
     },

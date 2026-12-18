@@ -1,11 +1,13 @@
-use acacia::app::App;
-use acacia::audio::*;
-use acacia::core::{BodyType, Entity};
-use acacia::ecs::{Transform2D, Transform3D, WorldTransform2D, WorldTransform3D};
-use acacia::mathematics::{Vec2, Vec3};
-use acacia::node::{NodeDimension, NodePlugin, create_node};
-use acacia::physics2d::{Collider2D, ColliderProps2D, PhysicsPlugin2D, Rigidbody2D};
-use acacia::physics3d::{Collider3D, ColliderProps3D, PhysicsPlugin3D, Rigidbody3D};
+use acacia_app::App;
+use acacia_audio::*;
+use acacia_core::{BodyType, Entity};
+use acacia_ecs::{Transform2D, Transform3D, WorldTransform2D, WorldTransform3D};
+use acacia_node::{NodeDimension, NodePlugin, create_node};
+use acacia_physics2d::{Collider2D, ColliderProps2D, Rigidbody2D};
+use acacia_physics2d_rapier::PhysicsPlugin2D;
+use acacia_physics3d::{Collider3D, ColliderProps3D, Rigidbody3D};
+use acacia_physics3d_rapier::PhysicsPlugin3D;
+use glam::{Vec2, Vec3};
 
 fn body(app: &mut App, dimension: GeometryDimension, position: Vec3, layer: u8, trigger: bool) -> Entity {
     let entity = create_node(
@@ -35,7 +37,7 @@ fn body(app: &mut App, dimension: GeometryDimension, position: Vec3, layer: u8, 
                 entity,
                 ColliderProps2D {
                     is_trigger: trigger,
-                    filter: acacia::ecs::CollisionFilter {
+                    filter: acacia_ecs::CollisionFilter {
                         membership: 1 << layer,
                         ..Default::default()
                     },
@@ -61,7 +63,7 @@ fn body(app: &mut App, dimension: GeometryDimension, position: Vec3, layer: u8, 
                 entity,
                 ColliderProps3D {
                     is_trigger: trigger,
-                    filter: acacia::ecs::CollisionFilter {
+                    filter: acacia_ecs::CollisionFilter {
                         membership: 1 << layer,
                         ..Default::default()
                     },
@@ -78,7 +80,7 @@ struct Scene {
     dimension: GeometryDimension,
     source: Entity,
     wall: Entity,
-    voice: VoiceId,
+    voice: AudioVoiceId,
 }
 
 impl Scene {

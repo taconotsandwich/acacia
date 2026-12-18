@@ -4,7 +4,7 @@ use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 #[test]
 fn prepared_matrix_refuses_before_copying_and_shares_one_reservation_until_final_release() {
     let memory = AudioMemory::default();
-    let matrix = ChannelMixMatrix::new(2, 2, vec![0.0, -0.5, 2.0, 0.0]).unwrap();
+    let matrix = AudioChannelMixMatrix::new(2, 2, vec![0.0, -0.5, 2.0, 0.0]).unwrap();
     memory.set_limit(None, 0).unwrap();
     let operations = measure_memory_operations(|| {
         assert!(matches!(
@@ -56,7 +56,7 @@ fn prepared_default_matrix_admits_before_building_gains_and_transfers_retained_c
     memory.set_limit(None, u64::MAX).unwrap();
     let mut gains = Vec::with_capacity(1024);
     gains.extend([1.0, 0.0, 0.0, 1.0]);
-    let matrix = ChannelMixMatrix::new(2, 2, gains).unwrap();
+    let matrix = AudioChannelMixMatrix::new(2, 2, gains).unwrap();
     let prepared = PreparedMixMatrix::new(matrix, &memory).unwrap();
     assert_eq!(
         memory.usage(None).reserved_bytes,

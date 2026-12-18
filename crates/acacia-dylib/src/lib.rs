@@ -40,6 +40,7 @@ pub mod prebuilt_library;
 pub mod profiler;
 #[cfg(feature = "loader")]
 pub mod registry;
+pub mod script;
 #[cfg(feature = "hot-reload")]
 pub mod watcher;
 

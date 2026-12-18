@@ -135,4 +135,4 @@ sends action, scheme, unpaired-use and rebind events.
 - `InputPlugin`, which `acacia-runtime` installs, and `input_poll`.
 - `sync_world_ui_input_port`, `sync_world_ui_context_and_cursor`.
 - `InputQueue::install` for injection; the `controls` attribute macro.
-- `script`: opt-in script surface re-exporting input action, map, context, rebind and settings types.
+- `script`: opt-in script surface re-exporting input action, map, context, rebind and settings types, `InputResource`, `ControlId` and `Key` (from `acacia-input-core`).

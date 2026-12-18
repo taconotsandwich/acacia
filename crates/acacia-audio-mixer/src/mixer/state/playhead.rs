@@ -304,7 +304,7 @@ impl ActiveVoice {
 impl MixerEngine {
     pub(super) fn queue_midi_replacement(
         &mut self,
-        voice_id: VoiceId,
+        voice_id: AudioVoiceId,
         sampler: Box<acacia_audio_midi::sampler::Sampler>,
     ) {
         if self
@@ -317,7 +317,7 @@ impl MixerEngine {
         }
     }
     /// Seek a buffered voice. Streams move through `queue_stream_replacement`.
-    pub(super) fn queue_seek(&mut self, voice_id: VoiceId, frame: u64) {
+    pub(super) fn queue_seek(&mut self, voice_id: AudioVoiceId, frame: u64) {
         if self.voice_mut(&voice_id).is_some_and(|voice| voice.is_streamed()) {
             return;
         }
@@ -329,7 +329,7 @@ impl MixerEngine {
     /// worker.
     pub(super) fn queue_stream_replacement(
         &mut self,
-        voice_id: VoiceId,
+        voice_id: AudioVoiceId,
         stream: StreamingVoiceConsumer,
         release: Option<StreamingVoiceConsumer>,
         replacement: impl FnOnce(StreamingVoiceSource, Option<StreamingVoiceSource>) -> StreamReplacement,
@@ -341,7 +341,7 @@ impl MixerEngine {
 
     /// Start the ramp down now and jump once it reaches silence. A second
     /// target before the jump replaces the first and keeps its time.
-    fn queue_transport(&mut self, voice_id: VoiceId, target: SeekTarget) {
+    fn queue_transport(&mut self, voice_id: AudioVoiceId, target: SeekTarget) {
         let ramp = seek_ramp_frames(self.output_sample_rate);
         let now = self.clock.current_samples();
         if let Some(scheduled) = self.scheduled_voices.get_mut(&voice_id) {

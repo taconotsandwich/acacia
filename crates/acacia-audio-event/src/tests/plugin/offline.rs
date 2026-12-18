@@ -3,7 +3,7 @@ use acacia_loader::AssetLoaderPlugin;
 
 use crate::AudioPlugin;
 use acacia_audio_clock::{AudioClock, Fade};
-use acacia_audio_core::{AudioClip, AudioRenderState, VoiceId};
+use acacia_audio_core::{AudioClip, AudioRenderState, AudioVoiceId};
 use acacia_audio_device::AudioState;
 use acacia_audio_mixer::{
     command::AudioCommand, command::VoiceStart, config::AudioMixerSettings, state::options::AudioPlayOptions,
@@ -31,7 +31,7 @@ fn play_ramp(app: &App) {
     app.world
         .resource::<AudioState>()
         .try_send(AudioCommand::PlayVoice {
-            voice_id: VoiceId(1),
+            voice_id: AudioVoiceId(1),
             source: VoiceSource::Buffer,
             clip_data: (0..4800).map(|frame| (frame % 50) as f32 / 100.0).collect(),
             clip_sample_rate: 48_000,

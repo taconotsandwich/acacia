@@ -12,12 +12,12 @@ use super::options::FfiAudioPlayOptions;
 use super::playback_common::Playback;
 use super::status_from_audio_error;
 use crate::value;
-use acacia_audio_core::VoiceId;
+use acacia_audio_core::AudioVoiceId;
 use acacia_audio_device::AudioState;
-use acacia_audio_voice::voice::oscillator::OscillatorOptions;
-pub(crate) fn resolve(options: In<'_, FfiAudioOscillatorOptions>) -> Result<OscillatorOptions, StatusCode> {
+use acacia_audio_voice::voice::oscillator::AudioOscillatorOptions;
+pub(crate) fn resolve(options: In<'_, FfiAudioOscillatorOptions>) -> Result<AudioOscillatorOptions, StatusCode> {
     let options = abi::required(options).map_err(|err| report("oscillator", err))?;
-    Ok(OscillatorOptions {
+    Ok(AudioOscillatorOptions {
         waveform: super::clip::resolve_waveform(options.waveform)?,
         frequency: options.frequency,
         noise_seed: options.noise_seed,
@@ -106,7 +106,7 @@ pub extern "C" fn acacia_audio_voice_set_oscillator(
     options: In<'_, FfiAudioOscillatorOptions>,
 ) -> StatusCode {
     acacia_ffi_abi::guard(|| match resolve(options) {
-        Ok(options) => super::voice::with_audio_state_mut(|audio| audio.set_oscillator(VoiceId(voice), options)),
+        Ok(options) => super::voice::with_audio_state_mut(|audio| audio.set_oscillator(AudioVoiceId(voice), options)),
         Err(error) => error,
     })
 }
@@ -115,7 +115,7 @@ pub extern "C" fn acacia_audio_voice_set_oscillator(
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_reset_oscillator_phase(voice: u32, phase: f64) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        super::voice::with_audio_state_mut(|audio| audio.reset_oscillator_phase(VoiceId(voice), phase))
+        super::voice::with_audio_state_mut(|audio| audio.reset_oscillator_phase(AudioVoiceId(voice), phase))
     })
 }
 
@@ -127,7 +127,7 @@ pub extern "C" fn acacia_audio_voice_get_oscillator(voice: u32, out: Out<'_, Ffi
             Ok(out) => out,
             Err(status) => return status,
         };
-        let result = read_resource_optional::<AudioState, _>(|audio| audio.oscillator(VoiceId(voice)))
+        let result = read_resource_optional::<AudioState, _>(|audio| audio.oscillator(AudioVoiceId(voice)))
             .flatten()
             .ok_or_else(|| {
                 set_last_error("AudioState resource or world not found");

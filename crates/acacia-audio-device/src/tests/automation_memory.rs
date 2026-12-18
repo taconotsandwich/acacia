@@ -134,7 +134,7 @@ fn replay_automation_validation_reads_borrowed_points_without_allocations() {
             .validate_points(&points)
             .unwrap();
         assert!(
-            ClockAutomationTarget::VoicePan(acacia_audio_core::VoiceId(0))
+            ClockAutomationTarget::VoicePan(acacia_audio_core::AudioVoiceId(0))
                 .validate_points(&[point(0, 2.0)])
                 .is_err()
         );

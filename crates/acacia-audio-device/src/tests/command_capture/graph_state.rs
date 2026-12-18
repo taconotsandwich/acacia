@@ -18,7 +18,7 @@ use acacia_audio_source_graph::GraphSignal;
 use acacia_audio_source_graph::GraphValue;
 use acacia_audio_source_graph::SourceGraphOptions;
 use acacia_audio_voice::voice::granular::GranularOptions;
-use acacia_audio_voice::voice::oscillator::OscillatorOptions;
+use acacia_audio_voice::voice::oscillator::AudioOscillatorOptions;
 
 use super::*;
 use acacia_audio_source_graph::runtime::GraphRenderer;
@@ -59,7 +59,7 @@ fn oscillator(waveform: Waveform) -> AudioSourceGraphDefinition {
         .node(
             1,
             SourceGraphNodeKind::Oscillator {
-                options: OscillatorOptions {
+                options: AudioOscillatorOptions {
                     waveform,
                     ..Default::default()
                 },
@@ -308,7 +308,7 @@ fn command_capture_replays_already_processed_graph_commands_and_subsequent_contr
     let capture = run.audio.capture_commands(Default::default()).unwrap();
     run.audio
         .try_send(AudioCommand::PlaySourceGraph {
-            voice_id: VoiceId(41),
+            voice_id: AudioVoiceId(41),
             graph: GraphVoice::new(renderer).unwrap(),
             start: VoiceStart::default(),
         })
@@ -412,7 +412,7 @@ fn command_capture_graph_history_preserves_already_read_stream_nodes() {
     let capture = run.audio.capture_commands(Default::default()).unwrap();
     run.audio
         .try_send(AudioCommand::PlaySourceGraph {
-            voice_id: VoiceId(41),
+            voice_id: AudioVoiceId(41),
             graph: GraphVoice::new(renderer).unwrap(),
             start: VoiceStart::default(),
         })

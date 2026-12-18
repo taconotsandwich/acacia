@@ -1,5 +1,5 @@
 use super::AudioState;
-use acacia_audio_core::{AudioError, VoiceId};
+use acacia_audio_core::{AudioError, AudioVoiceId};
 use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_mixer::mixer::topology::config::GraphLayoutInternal;
 use acacia_audio_spatial::{PreparedAudioReverbZones, PreparedAudioReverbZonesInternal};
@@ -83,14 +83,14 @@ impl AudioState {
         self.publish_reverb_sends(prepared, revision)
     }
 
-    pub fn voice_reverb_level(&self, voice: VoiceId) -> Result<f32, AudioError> {
+    pub fn voice_reverb_level(&self, voice: AudioVoiceId) -> Result<f32, AudioError> {
         if self.voice_state(voice) == AudioPlaybackState::Inactive {
             return Err(AudioError::NoVoiceSlot);
         }
         Ok(self.tracked(voice)?.reverb_level)
     }
 
-    pub fn set_reverb_level(&mut self, voice: VoiceId, level: f32) -> Result<(), AudioError> {
+    pub fn set_reverb_level(&mut self, voice: AudioVoiceId, level: f32) -> Result<(), AudioError> {
         self.voice_reverb_level(voice)?;
         if !level.is_finite() || level < 0.0 {
             return Err(AudioError::InvalidParameter {

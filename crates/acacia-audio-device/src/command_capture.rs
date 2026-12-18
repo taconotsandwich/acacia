@@ -4,7 +4,7 @@ use acacia_audio_capture::{
 };
 use acacia_audio_clock::AutomationPoint;
 use acacia_audio_core::AudioSpeakerLayout;
-use acacia_audio_core::VoiceId;
+use acacia_audio_core::AudioVoiceId;
 use acacia_audio_spatial::RecordedAudioReverbZones;
 
 use acacia_audio_mixer::mixer::state::RecordedReflections;
@@ -37,7 +37,7 @@ pub type RecordedPlayback = acacia_audio_capture::RecordedPlayback<crate::AudioS
 
 pub type RecordedSource = acacia_audio_capture::RecordedSource<crate::AudioSourceGraphDefinition>;
 
-pub type RecordedTransition<V = Vec<RecordedPreparedVoice>, O = Vec<VoiceId>> =
+pub type RecordedTransition<V = Vec<RecordedPreparedVoice>, O = Vec<AudioVoiceId>> =
     acacia_audio_capture::RecordedTransition<V, O>;
 
 pub type RecordedPreparedVoice<

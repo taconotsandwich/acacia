@@ -69,14 +69,14 @@ fn command_capture_checkpoint_preserves_both_streaming_graphs_across_repeated_ca
         let (new, mut new_input) = renderer(32000);
         run.audio
             .try_send(AudioCommand::PlaySourceGraph {
-                voice_id: VoiceId(71),
+                voice_id: AudioVoiceId(71),
                 graph: GraphVoice::new(old).unwrap(),
                 start: VoiceStart::default(),
             })
             .unwrap();
         run.audio
             .try_send(AudioCommand::ReplaceSourceGraph {
-                voice_id: VoiceId(71),
+                voice_id: AudioVoiceId(71),
                 replacement: GraphReplacement::new(new, 1000, Fade::ease_in(601.0 / 48000.0)).unwrap(),
             })
             .unwrap();

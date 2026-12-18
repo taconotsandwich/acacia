@@ -21,7 +21,7 @@ pub struct AudioEventPlayOptions {
     pub listeners: Option<acacia_audio_spatial::ListenerSelection>,
     pub volume: Option<f32>,
     pub playback_rate: Option<f32>,
-    pub time_stretch: Option<acacia_audio_voice::voice::time_stretch::TimeStretchOptions>,
+    pub time_stretch: Option<acacia_audio_voice::voice::time_stretch::AudioTimeStretchOptions>,
     pub concurrency_owner: u64,
     pub quantize: Quantization,
     pub placement: Option<AudioPlacement>,

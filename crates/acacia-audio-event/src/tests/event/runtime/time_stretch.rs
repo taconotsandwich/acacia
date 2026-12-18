@@ -5,7 +5,7 @@ use acacia_audio_event_model::AudioEvent;
 use acacia_audio_event_model::EventLayer;
 use acacia_audio_event_model::Instrument;
 use acacia_audio_event_model::Marker;
-use acacia_audio_voice::voice::time_stretch::TimeStretchOptions;
+use acacia_audio_voice::voice::time_stretch::AudioTimeStretchOptions;
 use acacia_audio_voice::voice::time_stretch::TimeStretchQuality;
 
 fn single() -> AudioEvent {
@@ -17,7 +17,7 @@ fn authored_processing_round_trips_and_drives_source_time_and_markers() {
     let mut h = Harness::new(16);
     h.clip("tone", 48_000);
     let mut data = single();
-    data.time_stretch = TimeStretchOptions {
+    data.time_stretch = AudioTimeStretchOptions {
         tempo: 0.5,
         transpose_semitones: 7.0,
         quality: TimeStretchQuality::LowLatency,
@@ -67,10 +67,10 @@ fn live_processing_retries_without_advancing_voice_cache_on_queue_failure() {
     h.events.set_tempo(id, 0.75).unwrap();
     h.events.set_transpose_semitones(id, -5.0).unwrap();
     h.tick();
-    assert_eq!(h.audio.time_stretch(voice).unwrap(), TimeStretchOptions::default());
+    assert_eq!(h.audio.time_stretch(voice).unwrap(), AudioTimeStretchOptions::default());
     assert_eq!(
         h.events.instance(id).unwrap().voices[0].time_stretch,
-        TimeStretchOptions::default()
+        AudioTimeStretchOptions::default()
     );
     h.render(64);
     h.tick();
@@ -93,7 +93,7 @@ fn nested_processing_composes_before_start_and_live_without_changing_leaf_qualit
     let mut h = Harness::new(16);
     h.clip("tone", 48_000);
     let mut leaf = single();
-    leaf.time_stretch = TimeStretchOptions {
+    leaf.time_stretch = AudioTimeStretchOptions {
         tempo: 0.5,
         transpose_semitones: 5.0,
         quality: TimeStretchQuality::LowLatency,
@@ -117,7 +117,7 @@ fn nested_processing_composes_before_start_and_live_without_changing_leaf_qualit
     let voice = h.events.instance(child).unwrap().voices[0].id;
     assert_eq!(
         h.audio.time_stretch(voice).unwrap(),
-        TimeStretchOptions {
+        AudioTimeStretchOptions {
             tempo: 0.75,
             transpose_semitones: 3.0,
             quality: TimeStretchQuality::LowLatency,
@@ -129,7 +129,7 @@ fn nested_processing_composes_before_start_and_live_without_changing_leaf_qualit
     h.tick();
     assert_eq!(
         h.audio.time_stretch(voice).unwrap(),
-        TimeStretchOptions {
+        AudioTimeStretchOptions {
             tempo: 0.25,
             transpose_semitones: 24.0,
             quality: TimeStretchQuality::LowLatency,
@@ -181,14 +181,18 @@ fn invalid_processing_and_live_quality_changes_preserve_event_controls() {
     h.events
         .set_time_stretch(
             id,
-            TimeStretchOptions {
+            AudioTimeStretchOptions {
                 quality: TimeStretchQuality::LowLatency,
                 ..Default::default()
             },
         )
         .unwrap();
     h.events.start(id, Quantization::Immediate).unwrap();
-    assert!(h.events.set_time_stretch(id, TimeStretchOptions::default()).is_err());
+    assert!(
+        h.events
+            .set_time_stretch(id, AudioTimeStretchOptions::default())
+            .is_err()
+    );
     for tempo in [0.0, 4.1, f32::NAN, f32::INFINITY] {
         assert!(h.events.set_tempo(id, tempo).is_err());
     }
@@ -200,7 +204,9 @@ fn invalid_processing_and_live_quality_changes_preserve_event_controls() {
     assert_eq!(h.events.instance(id).unwrap().time_stretch().tempo, 1.0);
     h.events.stop(id, Fade::NONE).unwrap();
     h.tick();
-    h.events.set_time_stretch(id, TimeStretchOptions::default()).unwrap();
+    h.events
+        .set_time_stretch(id, AudioTimeStretchOptions::default())
+        .unwrap();
     h.events.release(id).unwrap();
     assert!(h.events.set_tempo(id, 2.0).is_err());
     for instrument in [

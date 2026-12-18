@@ -11,7 +11,7 @@ fn program() -> crate::AudioSourceGraph {
         .node(
             1,
             SourceGraphNodeKind::Oscillator {
-                options: acacia_audio_voice::voice::oscillator::OscillatorOptions::default(),
+                options: acacia_audio_voice::voice::oscillator::AudioOscillatorOptions::default(),
             },
         )
         .node(

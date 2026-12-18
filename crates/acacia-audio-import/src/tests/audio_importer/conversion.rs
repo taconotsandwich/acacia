@@ -9,7 +9,7 @@ use acacia_asset::{ImportRole, ImportTarget};
 use acacia_audio_codec::stream::decoder::open_bytes;
 use acacia_audio_codec::stream::wav::WavLoader;
 use acacia_audio_core::clip::AudioClipData;
-use acacia_audio_core::{channels::AudioSpeakerLayout, channels::ChannelMixMatrix};
+use acacia_audio_core::{channels::AudioChannelMixMatrix, channels::AudioSpeakerLayout};
 use acacia_audio_event_model::schema::{AudioConversionProfile, AudioConversionSettings, AudioConversionTarget};
 use acacia_core::Asset;
 use acacia_loader::{AssetLoader, LoadContext};
@@ -165,7 +165,7 @@ fn decode_to_end(decoder: &mut dyn acacia_audio_codec::AudioDecoder) -> Vec<f32>
 /// The tone as `frames` frames of `channels` at `rate`, folded from the source's
 /// channels by the mixer's own matrix.
 fn expected_tone(frames: usize, rate: u32, source_channels: u16, channels: u16) -> Vec<f32> {
-    let matrix = ChannelMixMatrix::for_layouts(
+    let matrix = AudioChannelMixMatrix::for_layouts(
         &AudioSpeakerLayout::for_channels(source_channels).unwrap(),
         &AudioSpeakerLayout::for_channels(channels).unwrap(),
     );

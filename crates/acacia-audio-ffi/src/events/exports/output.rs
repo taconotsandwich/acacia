@@ -8,7 +8,7 @@ use crate::device::voice::with_audio_state_mut;
 use crate::events::status_from_audio_error;
 use crate::{conversions::channels, value};
 use acacia_audio_analysis::EnvelopeOptions;
-use acacia_audio_core::{AudioError, ChannelMixMatrix};
+use acacia_audio_core::{AudioChannelMixMatrix, AudioError};
 use acacia_audio_device::{AudioMixer, AudioState};
 use acacia_audio_mixer::{
     backend::AudioBackend, schema::output::AmbisonicOrder, schema::output::AudioObjectConfig,
@@ -270,7 +270,7 @@ pub unsafe extern "C" fn acacia_audio_output_stop_haptic(bus: *const u8, bus_len
 ///
 /// `gains` is null or points to `count` writable floats.
 unsafe fn write_soundfield_matrix(
-    result: Result<ChannelMixMatrix, AudioError>,
+    result: Result<AudioChannelMixMatrix, AudioError>,
     gains: *mut f32,
     count: u32,
 ) -> StatusCode {

@@ -9,8 +9,8 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use acacia_audio::{
-    AudioBusInspection, BusAnalysisInspection, BusId, LoudnessInspection, SpectrumInspection, SpectrumOptions,
-    SpectrumWindow,
+    AudioBusInspection, AudioSpectrumOptions, AudioSpectrumWindow, BusAnalysisInspection, BusId, LoudnessInspection,
+    SpectrumInspection,
 };
 use serde_json::json;
 
@@ -71,9 +71,9 @@ pub struct SpectrumFields {
 impl SpectrumFields {
     /// The options as the analyzer takes them. Their ranges are the analyzer's
     /// to refuse; this only reads the words.
-    pub fn parse(&self) -> Result<SpectrumOptions, SpectrumAnalysisError> {
-        let defaults = SpectrumOptions::default();
-        Ok(SpectrumOptions {
+    pub fn parse(&self) -> Result<AudioSpectrumOptions, SpectrumAnalysisError> {
+        let defaults = AudioSpectrumOptions::default();
+        Ok(AudioSpectrumOptions {
             window_size: number("Window size", &self.window_size)?.unwrap_or(defaults.window_size),
             window: window(&self.window)?.unwrap_or(defaults.window),
             hop_size: number("Hop", &self.hop_size)?.unwrap_or(defaults.hop_size),
@@ -96,13 +96,13 @@ fn number<T: std::str::FromStr>(field: &'static str, text: &str) -> Result<Optio
         })
 }
 
-fn window(text: &str) -> Result<Option<SpectrumWindow>, SpectrumAnalysisError> {
+fn window(text: &str) -> Result<Option<AudioSpectrumWindow>, SpectrumAnalysisError> {
     match text.trim().to_ascii_lowercase().as_str() {
         "" => Ok(None),
-        "rectangular" => Ok(Some(SpectrumWindow::Rectangular)),
-        "hann" => Ok(Some(SpectrumWindow::Hann)),
-        "hamming" => Ok(Some(SpectrumWindow::Hamming)),
-        "blackman" => Ok(Some(SpectrumWindow::Blackman)),
+        "rectangular" => Ok(Some(AudioSpectrumWindow::Rectangular)),
+        "hann" => Ok(Some(AudioSpectrumWindow::Hann)),
+        "hamming" => Ok(Some(AudioSpectrumWindow::Hamming)),
+        "blackman" => Ok(Some(AudioSpectrumWindow::Blackman)),
         other => Err(SpectrumAnalysisError::InvalidWindow {
             value: other.to_owned(),
         }),
@@ -223,7 +223,7 @@ impl<Id: Copy> Gate<Id> {
 struct BusWatch<Id> {
     bus: BusId,
     path: String,
-    options: SpectrumOptions,
+    options: AudioSpectrumOptions,
     spectrum: Held<SpectrumInspection>,
     loudness: Held<LoudnessInspection>,
     spectrum_gate: Gate<Id>,
@@ -240,7 +240,7 @@ enum Target<Id> {
     Bus(Box<BusWatch<Id>>),
     Clip {
         path: PathBuf,
-        options: SpectrumOptions,
+        options: AudioSpectrumOptions,
         run: ClipRun,
         reading: Option<Box<ClipReading>>,
     },
@@ -343,7 +343,7 @@ impl<Id: Copy> AnalysisView<Id> {
         self.start_clip(path, options)
     }
 
-    fn start_clip(&mut self, path: PathBuf, options: SpectrumOptions) -> Result<(), String> {
+    fn start_clip(&mut self, path: PathBuf, options: AudioSpectrumOptions) -> Result<(), String> {
         let run = ClipRun::start(path.clone(), options.clone()).map_err(|error| error.to_string())?;
         self.target = Target::Clip {
             path,

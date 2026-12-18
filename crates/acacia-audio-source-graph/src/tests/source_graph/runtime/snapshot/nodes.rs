@@ -1,7 +1,7 @@
 use super::*;
 use acacia_audio_core::{AudioClip, AudioMemory};
 use acacia_audio_voice::voice::granular::{GranularOptions, Granulator};
-use acacia_audio_voice::voice::oscillator::{Oscillator, OscillatorOptions};
+use acacia_audio_voice::voice::oscillator::{AudioOscillatorOptions, Oscillator};
 
 fn written(write: impl FnOnce(&mut Vec<u8>) -> Result<usize, AudioProcessorSnapshotError>) -> Vec<u8> {
     let mut bytes = Vec::new();
@@ -11,10 +11,10 @@ fn written(write: impl FnOnce(&mut Vec<u8>) -> Result<usize, AudioProcessorSnaps
 
 #[test]
 fn an_oscillator_restores_a_finite_nonnegative_frequency_only() {
-    let options = OscillatorOptions::default();
+    let options = AudioOscillatorOptions::default();
     for (frequency, accepted) in [(0.0, true), (220.0, true), (-1.0, false), (f64::NAN, false)] {
         // The history carries the options it was written under.
-        let saved_options = OscillatorOptions { frequency, ..options };
+        let saved_options = AudioOscillatorOptions { frequency, ..options };
         let history = written(|bytes| Oscillator::new(saved_options).write_snapshot(bytes));
         let mut node = NodeState::Oscillator {
             source: Oscillator::new(options),

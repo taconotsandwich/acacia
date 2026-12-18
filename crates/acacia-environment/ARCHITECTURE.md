@@ -110,7 +110,7 @@ With `runtime-render`, in `PreRender`:
   `acacia-light3d`, `acacia-material`, `acacia-gpu`, `acacia-rhi`,
   `acacia-shader`, `acacia-image`, `acacia-loader`, `bytemuck`,
   `tracing`. Build: `acacia-wgsl-minify`.
-- Dependents: `acacia` (re-exported as `environment`), `acacia-runtime`,
+- Dependents: `acacia` (its script module re-exported as `environments`), `acacia-runtime`,
   `acacia-editor-manifest`, `acacia-build`, `acacia-environment-ffi`,
   `acacia-environment-editor`, `acacia-environment-shader-aot`,
   `acacia-rendering-editor`.

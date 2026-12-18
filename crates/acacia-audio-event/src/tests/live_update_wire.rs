@@ -1,7 +1,7 @@
 use crate::*;
 use acacia_audio_clock::AudioSendTap;
 use acacia_audio_clock::Fade;
-use acacia_audio_core::{BusId, VcaId, VoiceId};
+use acacia_audio_core::{AudioVoiceId, BusId, VcaId};
 
 use acacia_audio_clock::{AudioEffect, AudioEffectTargetKind, Quantization};
 use acacia_audio_core::AudioEventId;
@@ -16,7 +16,7 @@ use acacia_audio_source_graph::{GraphPin, SourceGraphOptions};
 fn live_update_wire_fixture_covers_edits_and_responses_for_managed_clients() {
     use AudioLiveEdit::*;
     let effect = AudioEffect {
-        target_kind: AudioEffectTargetKind::Voice(VoiceId(7)),
+        target_kind: AudioEffectTargetKind::Voice(AudioVoiceId(7)),
         slot: 1,
         generation: u64::MAX,
     };
@@ -37,35 +37,35 @@ fn live_update_wire_fixture_covers_edits_and_responses_for_managed_clients() {
         MasterVolume { volume: 0.5 },
         ClockPause { paused: true },
         VoiceVolume {
-            voice: VoiceId(7),
+            voice: AudioVoiceId(7),
             volume: 0.5,
             fade,
         },
         VoiceRate {
-            voice: VoiceId(7),
+            voice: AudioVoiceId(7),
             playback_rate: 2.0,
         },
         VoicePan {
-            voice: VoiceId(7),
+            voice: AudioVoiceId(7),
             pan: -0.5,
         },
         VoicePause {
-            voice: VoiceId(7),
+            voice: AudioVoiceId(7),
             paused: true,
         },
         VoiceStop {
-            voice: VoiceId(7),
+            voice: AudioVoiceId(7),
             fade,
         },
         VoiceSeek {
-            voice: VoiceId(7),
+            voice: AudioVoiceId(7),
             seconds: 0.5,
         },
         VoiceLoop {
-            voice: VoiceId(7),
+            voice: AudioVoiceId(7),
             looping: true,
         },
-        VoiceKeyOff { voice: VoiceId(7) },
+        VoiceKeyOff { voice: AudioVoiceId(7) },
         BusVolume {
             bus: BusId(0),
             volume: 0.5,
@@ -162,34 +162,34 @@ fn live_update_wire_fixture_covers_edits_and_responses_for_managed_clients() {
         },
         Tempo { bpm: 120.0 },
         GraphValue {
-            voice: VoiceId(7),
+            voice: AudioVoiceId(7),
             graph_id: u64::MAX - 2,
             name: "value".into(),
             value: acacia_audio_source_graph::GraphValue::Float(0.5),
             at: u64::MAX,
         },
         GraphValue {
-            voice: VoiceId(7),
+            voice: AudioVoiceId(7),
             graph_id: u64::MAX - 2,
             name: "value".into(),
             value: acacia_audio_source_graph::GraphValue::Integer(3),
             at: u64::MAX,
         },
         GraphValue {
-            voice: VoiceId(7),
+            voice: AudioVoiceId(7),
             graph_id: u64::MAX - 2,
             name: "value".into(),
             value: acacia_audio_source_graph::GraphValue::Boolean(true),
             at: u64::MAX,
         },
         GraphTrigger {
-            voice: VoiceId(7),
+            voice: AudioVoiceId(7),
             graph_id: u64::MAX - 2,
             name: "trigger".into(),
             at: u64::MAX,
         },
         GraphDefinition {
-            voice: VoiceId(7),
+            voice: AudioVoiceId(7),
             graph_id: u64::MAX - 2,
             definition: Box::new(graph),
             options: SourceGraphOptions::default(),

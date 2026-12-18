@@ -46,7 +46,7 @@ fn fixture() -> AudioCommandCaptureLog<MixerCaptureDocument> {
             application: None,
             command: RecordedAudioCommand::GraphReplacement {
                 replacement: Box::new(RecordedGraphReplacement {
-                    voice_id: acacia_audio_core::VoiceId(0),
+                    voice_id: acacia_audio_core::AudioVoiceId(0),
                     at: 0,
                     fade: Default::default(),
                     graph: RecordedGraph {

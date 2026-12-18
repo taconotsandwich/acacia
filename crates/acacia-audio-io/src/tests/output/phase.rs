@@ -29,7 +29,7 @@ fn planar_callbacks_account_for_the_whole_quantum_without_allocating() {
         .try_send(RuntimeAudioCommand {
             generation: control.current_generation(),
             command: AudioCommand::PlayVoice {
-                voice_id: VoiceId(1),
+                voice_id: AudioVoiceId(1),
                 source: VoiceSource::Buffer,
                 clip_data: (0..16_000).map(|frame| frame as f32 / 16_000.0).collect(),
                 clip_sample_rate: 48_000,
@@ -195,7 +195,7 @@ fn phase_output_preserves_a_voice_through_manual_and_coreaudio_switches() {
         .try_send(RuntimeAudioCommand {
             generation: control.current_generation(),
             command: AudioCommand::PlayVoice {
-                voice_id: VoiceId(1),
+                voice_id: AudioVoiceId(1),
                 source: VoiceSource::Buffer,
                 clip_data: vec![0.0; 88_200].into(),
                 clip_sample_rate: sample_rate,

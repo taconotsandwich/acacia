@@ -61,7 +61,7 @@ fn larger_storage_keeps_the_newest_samples_behind_its_write_point() {
     let memory = AudioMemory::default();
     let mut small = ReflectionStorage::new(limits(), &memory).unwrap();
     let line = &mut small.lines[0];
-    line.voice = Some(VoiceId(9));
+    line.voice = Some(AudioVoiceId(9));
     line.written = true;
     line.load(&[tap(1, 3)], 7);
     let frames = line.samples.len();
@@ -81,7 +81,7 @@ fn larger_storage_keeps_the_newest_samples_behind_its_write_point() {
     assert!(large.covers(&small));
     large.take_over(&mut small);
     let line = &large.lines[0];
-    assert_eq!(line.voice, Some(VoiceId(9)));
+    assert_eq!(line.voice, Some(AudioVoiceId(9)));
     assert_eq!(line.taps.len(), 1);
     assert_eq!(line.write, 0);
     let last = line.samples.len() - 1;
@@ -96,27 +96,27 @@ fn a_full_table_gives_up_only_a_voice_that_has_gone() {
     let memory = AudioMemory::default();
     let mut storage = ReflectionStorage::new(limits(), &memory).unwrap();
     let taps = || vec![tap(1, 0)].into_boxed_slice();
-    for voice in [VoiceId(1), VoiceId(2)] {
+    for voice in [AudioVoiceId(1), AudioVoiceId(2)] {
         assert_eq!(storage.set_voice_taps(voice, taps(), true, None), (None, None));
     }
     assert!(storage.is_full());
 
-    let (retired, refused) = storage.set_voice_taps(VoiceId(3), taps(), true, None);
+    let (retired, refused) = storage.set_voice_taps(AudioVoiceId(3), taps(), true, None);
     assert!(retired.is_none());
     assert!(refused.is_some());
 
-    let (retired, refused) = storage.set_voice_taps(VoiceId(3), taps(), true, Some(VoiceId(1)));
-    assert_eq!(retired.map(|(voice, _)| voice), Some(VoiceId(1)));
+    let (retired, refused) = storage.set_voice_taps(AudioVoiceId(3), taps(), true, Some(AudioVoiceId(1)));
+    assert_eq!(retired.map(|(voice, _)| voice), Some(AudioVoiceId(1)));
     assert!(refused.is_none());
-    assert!(storage.voices().any(|voice| *voice == VoiceId(3)));
-    assert!(!storage.voices().any(|voice| *voice == VoiceId(1)));
+    assert!(storage.voices().any(|voice| *voice == AudioVoiceId(3)));
+    assert!(!storage.voices().any(|voice| *voice == AudioVoiceId(1)));
 
-    let (retired, refused) = storage.set_voice_taps(VoiceId(3), Box::default(), true, None);
-    assert_eq!(retired.map(|(voice, _)| voice), Some(VoiceId(3)));
+    let (retired, refused) = storage.set_voice_taps(AudioVoiceId(3), Box::default(), true, None);
+    assert_eq!(retired.map(|(voice, _)| voice), Some(AudioVoiceId(3)));
     assert!(refused.is_some());
     assert!(!storage.is_full());
 
-    let (retired, refused) = storage.set_voice_taps(VoiceId(4), taps(), false, None);
+    let (retired, refused) = storage.set_voice_taps(AudioVoiceId(4), taps(), false, None);
     assert!(retired.is_none());
     assert!(refused.is_some(), "a voice the mixer does not hold stays out");
 }

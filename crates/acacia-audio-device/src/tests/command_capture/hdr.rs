@@ -15,7 +15,7 @@ const WINDOW: HdrConfig = HdrConfig {
 };
 const MASTER: BusId = BusId(0);
 
-fn voice(run: &mut Run, volume: f32) -> VoiceId {
+fn voice(run: &mut Run, volume: f32) -> AudioVoiceId {
     run.audio
         .play(
             &clip(),

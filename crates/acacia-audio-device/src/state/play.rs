@@ -9,7 +9,7 @@ use super::AudioSourceDomain;
 use super::oscillator::StartSource;
 use super::{AudioSourceKey, AudioState, TrackedVoice};
 use acacia_audio_clock::Fade;
-use acacia_audio_core::{AudioClip, AudioClipData, AudioError, VoiceId};
+use acacia_audio_core::{AudioClip, AudioClipData, AudioError, AudioVoiceId};
 use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_mixer::command::VoiceStart;
 use acacia_audio_mixer::{state::options::AudioPlacement, state::options::AudioPlayOptions};
@@ -41,7 +41,7 @@ impl AudioState {
         &mut self,
         source: &(impl crate::AudioPlayable + ?Sized),
         options: &AudioPlayOptions,
-    ) -> Result<VoiceId, AudioError> {
+    ) -> Result<AudioVoiceId, AudioError> {
         source.play_on(self, options)
     }
 
@@ -49,7 +49,7 @@ impl AudioState {
         &mut self,
         source: StartSource<'_>,
         options: &AudioPlayOptions,
-    ) -> Result<VoiceId, AudioError> {
+    ) -> Result<AudioVoiceId, AudioError> {
         options.concurrency.validate()?;
         self.reconcile_voices();
         let storage = self.tracked_voices.prepare_growth(1, &self.memory())?;
@@ -85,7 +85,7 @@ impl AudioState {
         options: &impl acacia_audio_mixer_control::preset::PlayPresetOptions,
         key_off: bool,
         ducking: acacia_audio_mixer::command::DuckingRamp,
-    ) -> Result<VoiceId, AudioError> {
+    ) -> Result<AudioVoiceId, AudioError> {
         self.reconcile_voices();
         let storage = self.tracked_voices.prepare_growth(1, &self.memory())?;
         let sources = self.tracked_audio_sources.prepare(
@@ -103,7 +103,7 @@ impl AudioState {
         Ok(self.accept_voice(prepared))
     }
 
-    fn accept_voice(&mut self, prepared: prepare::PreparedVoice) -> VoiceId {
+    fn accept_voice(&mut self, prepared: prepare::PreparedVoice) -> AudioVoiceId {
         let voice_id = prepared.allocation.id;
         self.tracked_voices.insert_reserved(voice_id, prepared.tracked);
         if let Some(source) = prepared.tracked_source {
@@ -112,11 +112,11 @@ impl AudioState {
         voice_id
     }
 
-    pub fn key_off(&self, voice_id: VoiceId) -> Result<(), AudioError> {
+    pub fn key_off(&self, voice_id: AudioVoiceId) -> Result<(), AudioError> {
         self.send_control(AudioCommand::KeyOffVoice { voice_id })
     }
 
-    pub fn stop(&mut self, voice_id: VoiceId, fade: Fade) -> Result<(), AudioError> {
+    pub fn stop(&mut self, voice_id: AudioVoiceId, fade: Fade) -> Result<(), AudioError> {
         fade.validate()?;
         self.send_control(AudioCommand::StopVoice { voice_id, fade })?;
         if let Some(voice) = self.find_voice_mut(voice_id) {
@@ -134,8 +134,8 @@ impl AudioState {
     /// until due, allowing tempo edits to change their order before playback.
     pub fn stop_at(
         &self,
-        voice_id: VoiceId,
-        at: acacia_audio_clock::ScheduledTime,
+        voice_id: AudioVoiceId,
+        at: acacia_audio_clock::AudioScheduledTime,
         fade: Fade,
     ) -> Result<(), AudioError> {
         at.validate(self)?;
@@ -143,7 +143,7 @@ impl AudioState {
         self.send_control(AudioCommand::StopVoiceAt { voice_id, at, fade })
     }
 
-    pub fn pause(&mut self, voice_id: VoiceId) -> Result<(), AudioError> {
+    pub fn pause(&mut self, voice_id: AudioVoiceId) -> Result<(), AudioError> {
         self.send_control(AudioCommand::PauseVoice { voice_id })?;
         if let Some(voice) = self.find_voice_mut(voice_id) {
             voice.state = AudioPlaybackState::Paused;
@@ -151,7 +151,7 @@ impl AudioState {
         Ok(())
     }
 
-    pub fn resume(&mut self, voice_id: VoiceId) -> Result<(), AudioError> {
+    pub fn resume(&mut self, voice_id: AudioVoiceId) -> Result<(), AudioError> {
         self.send_control(AudioCommand::ResumeVoice { voice_id })?;
         if let Some(voice) = self.find_voice_mut(voice_id)
             && voice.state == AudioPlaybackState::Paused
@@ -161,7 +161,7 @@ impl AudioState {
         Ok(())
     }
 
-    pub fn set_volume(&mut self, voice_id: VoiceId, volume: f32, fade: Fade) -> Result<(), AudioError> {
+    pub fn set_volume(&mut self, voice_id: AudioVoiceId, volume: f32, fade: Fade) -> Result<(), AudioError> {
         validate_non_negative(volume, "volume")?;
         self.send_control(AudioCommand::SetVoiceVolume { voice_id, volume, fade })?;
         if let Some(voice) = self.find_voice_mut(voice_id) {
@@ -172,7 +172,7 @@ impl AudioState {
 
     /// Change source speed and pitch together, clamped to 1/16..=4.
     /// Independent tempo and transposition are controlled by `set_time_stretch`.
-    pub fn set_playback_rate(&mut self, voice_id: VoiceId, playback_rate: f32) -> Result<(), AudioError> {
+    pub fn set_playback_rate(&mut self, voice_id: AudioVoiceId, playback_rate: f32) -> Result<(), AudioError> {
         validate_positive(playback_rate, "playback_rate")?;
         let playback_rate = playback_rate.clamp(MIN_PLAYBACK_RATE, MAX_PLAYBACK_RATE);
         self.send_control(AudioCommand::SetVoicePlaybackRate {
@@ -185,7 +185,7 @@ impl AudioState {
         Ok(())
     }
 
-    pub fn set_pan(&mut self, voice_id: VoiceId, pan: f32) -> Result<(), AudioError> {
+    pub fn set_pan(&mut self, voice_id: AudioVoiceId, pan: f32) -> Result<(), AudioError> {
         if !pan.is_finite() || !(-1.0..=1.0).contains(&pan) {
             return Err(AudioError::InvalidParameter {
                 name: "pan",
@@ -199,7 +199,7 @@ impl AudioState {
         Ok(())
     }
 
-    pub fn voice_state(&self, voice_id: VoiceId) -> AudioPlaybackState {
+    pub fn voice_state(&self, voice_id: AudioVoiceId) -> AudioPlaybackState {
         if let Some(tracked) = self.tracked_voices.get(&voice_id) {
             let state = tracked.monitor.read().state;
             if state.is_terminal() {
@@ -217,7 +217,7 @@ impl AudioState {
             .map_or(AudioPlaybackState::Inactive, |voice| voice.state)
     }
 
-    pub fn set_placement(&mut self, voice_id: VoiceId, placement: AudioPlacement) -> Result<(), AudioError> {
+    pub fn set_placement(&mut self, voice_id: AudioVoiceId, placement: AudioPlacement) -> Result<(), AudioError> {
         let (position, source) = placement_details(Some(placement));
         if self.find_voice(voice_id).is_none()
             && self
@@ -267,19 +267,19 @@ impl AudioState {
     }
 
     #[cfg(feature = "script-bridge")]
-    pub fn has_voice(&self, voice_id: VoiceId) -> bool {
+    pub fn has_voice(&self, voice_id: AudioVoiceId) -> bool {
         self.voice_state(voice_id) != AudioPlaybackState::Inactive
     }
 
-    pub fn voice_volume(&self, voice_id: VoiceId) -> Option<f32> {
+    pub fn voice_volume(&self, voice_id: AudioVoiceId) -> Option<f32> {
         self.find_voice(voice_id).map(|voice| voice.volume)
     }
 
-    pub fn voice_playback_rate(&self, voice_id: VoiceId) -> Option<f32> {
+    pub fn voice_playback_rate(&self, voice_id: AudioVoiceId) -> Option<f32> {
         self.find_voice(voice_id).map(|voice| voice.playback_rate)
     }
 
-    pub fn voice_pan(&self, voice_id: VoiceId) -> Option<f32> {
+    pub fn voice_pan(&self, voice_id: AudioVoiceId) -> Option<f32> {
         self.find_voice(voice_id).map(|voice| voice.pan)
     }
 
@@ -324,7 +324,7 @@ impl AudioState {
         self.try_send(command).map_err(|_| AudioError::CommandQueueFull)
     }
 
-    fn find_voice(&self, voice_id: VoiceId) -> Option<&VirtualVoice> {
+    fn find_voice(&self, voice_id: AudioVoiceId) -> Option<&VirtualVoice> {
         self.voice_pool
             .virtual_voices
             .iter()
@@ -332,7 +332,7 @@ impl AudioState {
             .or_else(|| self.tracked_voices.get(&voice_id)?.transition_source.as_ref())
     }
 
-    pub(super) fn find_voice_mut(&mut self, voice_id: VoiceId) -> Option<&mut VirtualVoice> {
+    pub(super) fn find_voice_mut(&mut self, voice_id: AudioVoiceId) -> Option<&mut VirtualVoice> {
         self.voice_pool
             .virtual_voices
             .iter_mut()
@@ -441,13 +441,13 @@ impl AudioState {
         options: &impl acacia_audio_mixer_control::preset::PlayPresetOptions,
         key_off: bool,
         ducking: acacia_audio_mixer::command::DuckingRamp,
-    ) -> Result<VoiceId, AudioError> {
+    ) -> Result<AudioVoiceId, AudioError> {
         self.play_source_with_gate(StartSource::Clip(clip), options, key_off, ducking)
     }
 
     pub(crate) fn set_event_ducking(
         &self,
-        voice_id: VoiceId,
+        voice_id: AudioVoiceId,
         ducking: acacia_audio_mixer::command::DuckingRamp,
     ) -> Result<(), AudioError> {
         self.send_control(AudioCommand::SetVoiceDucking {

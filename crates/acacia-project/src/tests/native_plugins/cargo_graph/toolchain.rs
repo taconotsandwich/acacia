@@ -13,6 +13,7 @@ fn tree_uses_engine_toolchain() {
             &cargo_metadata::PackageId { repr: "game".into() },
             "x86_64-unknown-linux-gnu",
             RuntimeRole::Client,
+            &DIRECT_DEPENDENCIES,
         )
         .unwrap()
     });

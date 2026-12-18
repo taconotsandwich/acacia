@@ -1,5 +1,5 @@
 use super::AudioState;
-use acacia_audio_core::{AudioError, VoiceId};
+use acacia_audio_core::{AudioError, AudioVoiceId};
 use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_spatial::GeometryOcclusionOptionsInternal;
 #[cfg(any(feature = "physics-2d", feature = "physics-3d"))]
@@ -25,7 +25,7 @@ pub struct GeometryRay {
     pub options: AudioGeometryOcclusion,
 }
 
-pub(super) fn position_update(command: &AudioCommand) -> Option<(VoiceId, Option<Vec3>)> {
+pub(super) fn position_update(command: &AudioCommand) -> Option<(AudioVoiceId, Option<Vec3>)> {
     let (voice, position, rotation) = match command {
         AudioCommand::SetVoicePosition {
             voice_id,
@@ -54,7 +54,7 @@ pub(super) fn position_update(command: &AudioCommand) -> Option<(VoiceId, Option
 }
 
 impl AudioState {
-    pub fn voice_geometry_occlusion(&self, voice: VoiceId) -> Result<Option<GeometryOcclusionState>, AudioError> {
+    pub fn voice_geometry_occlusion(&self, voice: AudioVoiceId) -> Result<Option<GeometryOcclusionState>, AudioError> {
         if self.voice_state(voice) == AudioPlaybackState::Inactive {
             return Err(AudioError::NoVoiceSlot);
         }
@@ -67,7 +67,7 @@ impl AudioState {
     /// A missing physics world clears path filters and reports WorldUnavailable.
     pub fn set_geometry_occlusion(
         &mut self,
-        voice: VoiceId,
+        voice: AudioVoiceId,
         options: Option<AudioGeometryOcclusion>,
     ) -> Result<(), AudioError> {
         self.voice_geometry_occlusion(voice)?;
@@ -93,7 +93,7 @@ impl AudioState {
 
     fn set_listener_occlusions(
         &self,
-        voice_id: VoiceId,
+        voice_id: AudioVoiceId,
         occlusion: [Option<AudioOcclusion>; MAX_LISTENERS],
     ) -> Result<(), AudioError> {
         let mut current = self

@@ -1,10 +1,10 @@
 use super::voice_history::{context, playing, record};
 use super::*;
 use acacia_audio_capture_api::FadeState;
+use acacia_audio_clock::AudioScheduledTime;
 use acacia_audio_clock::AudioSendTap;
-use acacia_audio_clock::ScheduledTime;
+use acacia_audio_core::channels::AudioChannelMixMatrix;
 use acacia_audio_core::channels::AudioSpeakerLayout;
-use acacia_audio_core::channels::ChannelMixMatrix;
 use acacia_audio_mixer::mixer::state::reverb_zones::ReverbSends;
 use acacia_audio_spatial::spatial::PreparedAttenuation;
 use acacia_audio_spatial::{
@@ -30,8 +30,8 @@ fn compare(mut original: Run, mut restored: Run) {
         original.render(frames);
         restored.render(frames);
         assert_eq!(original.samples, restored.samples, "chunk {frames}");
-        let a = original.mixer.active_voices.get(&VoiceId(77));
-        let b = restored.mixer.active_voices.get(&VoiceId(77));
+        let a = original.mixer.active_voices.get(&AudioVoiceId(77));
+        let b = restored.mixer.active_voices.get(&AudioVoiceId(77));
         assert_eq!(a.map(|v| v.state), b.map(|v| v.state));
         assert_eq!(a.map(|v| v.playback_position), b.map(|v| v.playback_position));
         assert_eq!(a.map(|v| v.tail_remaining), b.map(|v| v.tail_remaining));
@@ -47,15 +47,15 @@ fn command_capture_voice_transport_keeps_pending_seeks_scheduled_stops_and_activ
             original
                 .audio
                 .try_send(AudioCommand::SeekVoice {
-                    voice_id: VoiceId(77),
+                    voice_id: AudioVoiceId(77),
                     frame: 113,
                 })
                 .unwrap();
             original
                 .audio
                 .try_send(AudioCommand::StopVoiceAt {
-                    voice_id: VoiceId(77),
-                    at: ScheduledTime::DspSample(if stopping { 119 } else { 291 }),
+                    voice_id: AudioVoiceId(77),
+                    at: AudioScheduledTime::DspSample(if stopping { 119 } else { 291 }),
                     fade: Fade::s_curve(0.004),
                 })
                 .unwrap();
@@ -76,12 +76,14 @@ fn command_capture_voice_transport_continues_release_tails() {
     original.render(13);
     original
         .audio
-        .try_send(AudioCommand::KeyOffVoice { voice_id: VoiceId(77) })
+        .try_send(AudioCommand::KeyOffVoice {
+            voice_id: AudioVoiceId(77),
+        })
         .unwrap();
     let mut found_tail = false;
     for _ in 0..1000 {
         original.render(1);
-        let voice = original.mixer.active_voices.get(&VoiceId(77)).unwrap();
+        let voice = original.mixer.active_voices.get(&AudioVoiceId(77)).unwrap();
         if voice.tail_remaining.is_some() {
             found_tail = true;
             break;
@@ -96,7 +98,7 @@ fn command_capture_voice_transport_continues_release_tails() {
 fn command_capture_voice_routing_keeps_reverb_fades_and_listener_occlusion() {
     let mut original = playing(2, false);
     original.render(17);
-    let voice = original.mixer.active_voices.get_mut(&VoiceId(77)).unwrap();
+    let voice = original.mixer.active_voices.get_mut(&AudioVoiceId(77)).unwrap();
     voice.listener_occlusion[3] = Some(AudioOcclusion {
         occlusion: 0.31,
         obstruction: 0.79,
@@ -126,13 +128,13 @@ fn command_capture_voice_routing_keeps_reverb_fades_and_listener_occlusion() {
         original
             .mixer
             .active_voices
-            .get(&VoiceId(77))
+            .get(&AudioVoiceId(77))
             .unwrap()
             .listener_occlusion,
         restored
             .mixer
             .active_voices
-            .get(&VoiceId(77))
+            .get(&AudioVoiceId(77))
             .unwrap()
             .listener_occlusion
     );
@@ -143,17 +145,17 @@ fn command_capture_voice_routing_keeps_reverb_fades_and_listener_occlusion() {
 fn command_capture_voice_capture_borrows_matrices_and_custom_attenuation() {
     let mut original = playing(2, false);
     original.render(37);
-    let voice = original.mixer.active_voices.get_mut(&VoiceId(77)).unwrap();
+    let voice = original.mixer.active_voices.get_mut(&AudioVoiceId(77)).unwrap();
     voice.mix_matrix = Some(
         acacia_audio_core::PreparedMixMatrix::new(
-            ChannelMixMatrix::new(2, 2, vec![0.3, 0.13, 0.91, 0.71]).unwrap(),
+            AudioChannelMixMatrix::new(2, 2, vec![0.3, 0.13, 0.91, 0.71]).unwrap(),
             &original.audio.memory(),
         )
         .unwrap(),
     );
     voice.default_mix_matrix = Some(
         acacia_audio_core::PreparedMixMatrix::new(
-            ChannelMixMatrix::new(2, 2, vec![0.5, 0.2, 0.7, 0.3]).unwrap(),
+            AudioChannelMixMatrix::new(2, 2, vec![0.5, 0.2, 0.7, 0.3]).unwrap(),
             &original.audio.memory(),
         )
         .unwrap(),
@@ -169,7 +171,7 @@ fn command_capture_voice_capture_borrows_matrices_and_custom_attenuation() {
         ..Default::default()
     });
     let recorded = record(&original);
-    let voice = original.mixer.active_voices.get(&VoiceId(77)).unwrap();
+    let voice = original.mixer.active_voices.get(&AudioVoiceId(77)).unwrap();
     assert_eq!(recorded.playback.start.mix_matrix.as_ref(), voice.mix_matrix.as_deref());
     assert_eq!(
         recorded.playback.start.default_mix_matrix.as_ref(),
@@ -189,8 +191,8 @@ fn command_capture_voice_transport_rejects_invalid_stops_occlusion_and_reverb() 
     run.render(17);
     run.audio
         .try_send(AudioCommand::StopVoiceAt {
-            voice_id: VoiceId(77),
-            at: ScheduledTime::DspSample(313),
+            voice_id: AudioVoiceId(77),
+            at: AudioScheduledTime::DspSample(313),
             fade: Fade::linear(0.003),
         })
         .unwrap();

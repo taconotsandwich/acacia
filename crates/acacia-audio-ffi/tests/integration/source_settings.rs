@@ -2,7 +2,7 @@
 //! refused, the processing defaults round trip, and the deferred writes read
 //! through before they flush.
 
-use acacia_audio::{AudioSource2D, AudioSource3D, AudioSourceSettings, VoiceId};
+use acacia_audio::{AudioSource2D, AudioSource3D, AudioSourceSettings, AudioVoiceId};
 use acacia_audio_ffi::ffi_types::FfiAudioSource;
 use acacia_audio_ffi::{
     acacia_audio_source2d_get, acacia_audio_source2d_set, acacia_audio_source3d_get, acacia_audio_source3d_set,
@@ -137,7 +137,7 @@ fn deferred_source3d_set_reads_through_and_flushes() {
         let source = AudioSource3D {
             settings: AudioSourceSettings {
                 volume: 0.2,
-                instances: vec![VoiceId(3)],
+                instances: vec![AudioVoiceId(3)],
                 ..AudioSourceSettings::default()
             },
         };
@@ -169,7 +169,7 @@ fn deferred_source3d_set_reads_through_and_flushes() {
                     blend: acacia_audio::ListenerBlend::Weighted
                 }
             );
-            assert_eq!(flushed.instances, vec![VoiceId(3)]);
+            assert_eq!(flushed.instances, vec![AudioVoiceId(3)]);
         });
 
         reset_dispatch_state();
@@ -187,7 +187,7 @@ fn deferred_source2d_set_reads_through_and_flushes() {
         let source = AudioSource2D {
             settings: AudioSourceSettings {
                 volume: 0.25,
-                instances: vec![VoiceId(4)],
+                instances: vec![AudioVoiceId(4)],
                 ..AudioSourceSettings::default()
             },
         };
@@ -213,7 +213,7 @@ fn deferred_source2d_set_reads_through_and_flushes() {
         scope.with_mut(|world| {
             let flushed = world.get_component::<AudioSource2D>(e).unwrap();
             assert_eq!(flushed.volume, 0.8);
-            assert_eq!(flushed.instances, vec![VoiceId(4)]);
+            assert_eq!(flushed.instances, vec![AudioVoiceId(4)]);
         });
 
         reset_dispatch_state();

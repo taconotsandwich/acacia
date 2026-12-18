@@ -46,9 +46,9 @@ pub(super) struct EventVoiceOptions {
     pub bus: BusId,
     pub volume: f32,
     pub playback_rate: f32,
-    pub time_stretch: acacia_audio_voice::voice::time_stretch::TimeStretchOptions,
+    pub time_stretch: acacia_audio_voice::voice::time_stretch::AudioTimeStretchOptions,
     pub seconds: f64,
-    pub at: acacia_audio_clock::ScheduledTime,
+    pub at: acacia_audio_clock::AudioScheduledTime,
     pub fade: Fade,
 }
 

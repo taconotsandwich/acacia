@@ -47,7 +47,7 @@ fn config() -> AudioMixerSettings {
     }
 }
 
-fn play(run: &mut Run) -> VoiceId {
+fn play(run: &mut Run) -> AudioVoiceId {
     run.audio
         .play(
             &clip(),

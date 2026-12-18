@@ -4,7 +4,7 @@ expression: round_tripped
 ---
 AudioEvent {
     listeners: None,
-    time_stretch: TimeStretchOptions {
+    time_stretch: AudioTimeStretchOptions {
         tempo: 1.0,
         transpose_semitones: 0.0,
         quality: Balanced,

@@ -25,13 +25,7 @@ fn facade_projection_matches_expected_entries_for_sampled_packages() {
             &[
                 "acacia-rendering",
                 "dep:acacia-render2d",
-                "acacia-gizmos?/dimension-2d",
-                "acacia-app/dimension-2d",
-                "acacia-ecs/dimension-2d",
-                "acacia-node/dimension-2d",
-                "acacia-audio?/dimension-2d",
-                "acacia-tween?/dimension-2d",
-                "acacia-ui?/dimension-2d",
+                "dimension-2d",
                 "acacia-tween?/camera-2d",
             ],
         ),
@@ -50,14 +44,7 @@ fn facade_projection_matches_expected_entries_for_sampled_packages() {
                 "dep:acacia-mesh",
                 "acacia-post/post3d",
                 "dep:acacia-render3d",
-                "acacia-gizmos?/dimension-3d",
-                "acacia-app/dimension-3d",
-                "acacia-ecs/dimension-3d",
-                "acacia-node/dimension-3d",
-                "acacia-audio?/dimension-3d",
-                "acacia-net?/dimension-3d",
-                "acacia-tween?/dimension-3d",
-                "acacia-ui?/dimension-3d",
+                "dimension-3d",
                 "acacia-animation3d?/runtime-render",
                 "acacia-tween?/camera-3d",
                 "acacia-tween?/material",
@@ -70,12 +57,7 @@ fn facade_projection_matches_expected_entries_for_sampled_packages() {
             &[
                 "acacia-navigation",
                 "dep:acacia-navigation2d",
-                "acacia-app/dimension-2d",
-                "acacia-ecs/dimension-2d",
-                "acacia-node/dimension-2d",
-                "acacia-audio?/dimension-2d",
-                "acacia-tween?/dimension-2d",
-                "acacia-ui?/dimension-2d",
+                "dimension-2d",
                 "acacia-tilemap?/navigation-2d",
             ],
         ),
@@ -207,10 +189,13 @@ fn facade_feature_entries_reference_real_crates_and_features() {
                 );
                 continue;
             }
-            // A bare token is a local facade feature; it must be one the
-            // catalog actually projects into the facade manifest.
+            // A bare token is a local facade feature: one the catalog
+            // projects into the facade manifest, or a hand-managed one the
+            // manifest declares (`dimension-2d`, `dimension-3d`).
+            let facade_manifest = root.join("crates/acacia/Cargo.toml");
+            let declared = read_target_feature_names(&facade_manifest, &mut feature_cache).unwrap();
             assert!(
-                facade_feature_names.contains(entry),
+                facade_feature_names.contains(entry) || declared.contains(entry),
                 "facade feature {} includes local feature {entry}, but it is not a projected facade feature",
                 feature.name
             );

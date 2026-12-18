@@ -1,5 +1,5 @@
 use super::AudioState;
-use acacia_audio_core::{AudioError, VoiceId};
+use acacia_audio_core::{AudioError, AudioVoiceId};
 use acacia_audio_source_graph::GraphValue;
 use acacia_audio_source_graph::runtime::GraphRendererControlInternal;
 use acacia_audio_source_graph::runtime::replacement::GraphReplacementInternal;
@@ -12,7 +12,7 @@ impl AudioState {
     /// restores access to the old graph. One replacement may drain at a time.
     pub fn replace_graph(
         &mut self,
-        voice: VoiceId,
+        voice: AudioVoiceId,
         graph: &acacia_audio_source_graph::AudioSourceGraph,
         at: u64,
         fade: acacia_audio_clock::Fade,
@@ -22,7 +22,7 @@ impl AudioState {
 
     pub fn graph_replacement_state(
         &self,
-        voice: VoiceId,
+        voice: AudioVoiceId,
     ) -> Result<acacia_audio_source_graph::GraphReplacementState, AudioError> {
         self.tracked(voice)?
             .graph
@@ -40,7 +40,7 @@ impl AudioState {
     /// same sample coalesce. Equal timestamps retain submission order.
     pub fn set_graph_value(
         &mut self,
-        voice: VoiceId,
+        voice: AudioVoiceId,
         name: &str,
         value: GraphValue,
         at: u64,
@@ -50,13 +50,13 @@ impl AudioState {
 
     /// Pulse a trigger input at an output-clock sample. At most one pulse per
     /// input per sample is represented; same-sample pulses coalesce.
-    pub fn trigger_graph(&mut self, voice: VoiceId, name: &str, at: u64) -> Result<(), AudioError> {
+    pub fn trigger_graph(&mut self, voice: AudioVoiceId, name: &str, at: u64) -> Result<(), AudioError> {
         self.graph_control(voice)?.send(None, name, None, at)
     }
 
     fn graph_control(
         &mut self,
-        voice: VoiceId,
+        voice: AudioVoiceId,
     ) -> Result<&mut acacia_audio_source_graph::runtime::replacement_control::VoiceGraphControl, AudioError> {
         if self.tracked(voice)?.monitor.read().state.is_terminal() {
             return Err(AudioError::NoVoiceSlot);
@@ -72,13 +72,13 @@ impl AudioState {
 }
 
 impl AudioState {
-    pub(crate) fn check_graph_replacement(&mut self, voice: VoiceId, identity: u64) -> Result<(), AudioError> {
+    pub(crate) fn check_graph_replacement(&mut self, voice: AudioVoiceId, identity: u64) -> Result<(), AudioError> {
         self.graph_control(voice)?.can_replace(Some(identity))
     }
 
     pub(crate) fn replace_graph_edit(
         &mut self,
-        voice: VoiceId,
+        voice: AudioVoiceId,
         identity: Option<u64>,
         graph: &acacia_audio_source_graph::AudioSourceGraph,
         at: u64,
@@ -128,7 +128,7 @@ impl AudioState {
 
     pub(crate) fn send_graph_edit(
         &mut self,
-        voice: VoiceId,
+        voice: AudioVoiceId,
         graph_id: u64,
         name: &str,
         value: Option<GraphValue>,

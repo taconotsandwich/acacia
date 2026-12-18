@@ -14,8 +14,8 @@ use acacia_audio_mixer::state::options::AudioPlayOptions;
 
 use super::*;
 use acacia_audio_analysis::{
-    AudioAnalyzer, ConstantQOptions, ConstantQSnapshot, EnvelopeAnalyzer, EnvelopeMode, EnvelopeOptions,
-    LoudnessHistogram, SpectrumAnalyzer, SpectrumOptions, SpectrumSnapshot, SpectrumWindow,
+    AudioAnalyzer, AudioSpectrumOptions, AudioSpectrumSnapshot, AudioSpectrumWindow, ConstantQOptions,
+    ConstantQSnapshot, EnvelopeAnalyzer, EnvelopeMode, EnvelopeOptions, LoudnessHistogram, SpectrumAnalyzer,
 };
 
 fn block(observation: &mut RecordedAnalyzerObservation) -> &mut RecordedAnalyzerBlock {
@@ -77,12 +77,12 @@ fn command_capture_replays_analyzer_measurements_resets_pauses_and_retirement() 
     mixer
         .start_spectrum(
             BusId(0),
-            &SpectrumOptions {
+            &AudioSpectrumOptions {
                 window_size: 128,
                 hop_size: 31,
                 min_hz: 100.0,
                 max_hz: Some(12000.0),
-                window: SpectrumWindow::BlackmanHarris,
+                window: AudioSpectrumWindow::BlackmanHarris,
             },
         )
         .unwrap();
@@ -94,7 +94,7 @@ fn command_capture_replays_analyzer_measurements_resets_pauses_and_retirement() 
                 bands: 5,
                 bands_per_octave: 3,
                 hop_size: 47,
-                window: SpectrumWindow::Triangle,
+                window: AudioSpectrumWindow::Triangle,
             },
         )
         .unwrap();
@@ -155,7 +155,7 @@ fn command_capture_replays_analyzer_measurements_resets_pauses_and_retirement() 
     let mut actual_histogram = LoudnessHistogram::default();
     assert!(replay.read_loudness_histogram(ids[1], &mut actual_histogram));
     assert_eq!(actual_histogram, histogram);
-    let mut actual_spectrum = SpectrumSnapshot::default();
+    let mut actual_spectrum = AudioSpectrumSnapshot::default();
     assert!(replay.read_spectrum(ids[2], &mut actual_spectrum));
     assert_eq!(actual_spectrum, spectrum);
     let mut actual_q = ConstantQSnapshot::default();
@@ -238,7 +238,7 @@ fn command_capture_replays_analyzers_embedded_in_graphs_and_transition_voices() 
     let (mut transition, ready, _) = transitions::waiting(old, 81, true, TransitionLatePolicy::WaitForReady);
     ready.store(true, std::sync::atomic::Ordering::Release);
     let analyzer = SpectrumAnalyzer::new(
-        &SpectrumOptions {
+        &AudioSpectrumOptions {
             window_size: 128,
             hop_size: 16,
             ..Default::default()
@@ -269,9 +269,9 @@ fn command_capture_replays_analyzers_embedded_in_graphs_and_transition_voices() 
     let voice_id = transition.voices[0].analyzers[2].as_ref().unwrap().id;
     let replay = replay_finished(log.clone(), &run.samples);
     assert_eq!(replay.envelope(bus_id), bus_read.read());
-    let mut expected = SpectrumSnapshot::default();
+    let mut expected = AudioSpectrumSnapshot::default();
     assert!(voice_read.read_into(&mut expected));
-    let mut actual = SpectrumSnapshot::default();
+    let mut actual = AudioSpectrumSnapshot::default();
     assert!(replay.read_spectrum(voice_id, &mut actual));
     assert_eq!(actual, expected);
     for count in [0, log.analyzer_observations.len() + 1] {

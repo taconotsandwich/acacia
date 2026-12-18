@@ -338,7 +338,7 @@ impl MixerEngine {
         }
     }
 
-    pub(super) fn voice_mut(&mut self, voice_id: &VoiceId) -> Option<&mut ActiveVoice> {
+    pub(super) fn voice_mut(&mut self, voice_id: &AudioVoiceId) -> Option<&mut ActiveVoice> {
         if let Some(voice) = self.active_voices.get_mut(voice_id) {
             return Some(voice);
         }

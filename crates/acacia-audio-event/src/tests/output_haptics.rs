@@ -108,7 +108,7 @@ fn start(app: &mut App, name: &str, device: u32, low: f32, high: f32, envelope: 
         .unwrap();
 }
 
-fn play(app: &mut App, name: &str, level: f32, volume: f32) -> acacia_audio_core::VoiceId {
+fn play(app: &mut App, name: &str, level: f32, volume: f32) -> acacia_audio_core::AudioVoiceId {
     let bus = bus(app, name);
     app.world
         .resource_mut::<AudioState>()

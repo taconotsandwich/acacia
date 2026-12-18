@@ -68,7 +68,7 @@ impl<'a> BorrowedNodeSnapshot<'a> {
 pub(super) enum SavedNode<A = Vec<u32>, M = Vec<ModeState>> {
     Stateless,
     Oscillator {
-        options: acacia_audio_voice::voice::oscillator::OscillatorOptions,
+        options: acacia_audio_voice::voice::oscillator::AudioOscillatorOptions,
         history: usize,
     },
     Granular {

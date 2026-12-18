@@ -19,7 +19,7 @@ use acacia_audio_mixer::mixer::graph::BusGraph;
 use acacia_audio_mixer::mixer::topology::GraphRoutingInternal;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_audio_voice::voice::routing::VoiceSend;
-use acacia_audio_voice::voice::time_stretch::TimeStretchOptions;
+use acacia_audio_voice::voice::time_stretch::AudioTimeStretchOptions;
 use acacia_audio_voice::voice::time_stretch::TimeStretchQuality;
 use acacia_audio_voice::voice::time_stretch::processor::PreparedTimeStretchInternal;
 
@@ -82,7 +82,7 @@ fn effects() -> EffectChain {
 fn command_capture_replays_embedded_effect_curves_and_the_base_revealed_by_cancellation() {
     let mut run = Run::new();
     let capture = run.audio.capture_commands(Default::default()).unwrap();
-    let voice_id = VoiceId(72);
+    let voice_id = AudioVoiceId(72);
     run.audio
         .try_send(AudioCommand::PlayOscillator {
             voice_id,
@@ -290,7 +290,7 @@ fn command_capture_replays_prepared_transition_curves_ramps_and_independent_cloc
     voice.transpose_automation = curve(-4.0, 7.0);
     voice.time_stretch = Some(
         acacia_audio_voice::voice::time_stretch::PreparedTimeStretch::new(
-            TimeStretchOptions {
+            AudioTimeStretchOptions {
                 quality: TimeStretchQuality::LowLatency,
                 ..Default::default()
             },
@@ -309,23 +309,27 @@ fn command_capture_replays_prepared_transition_curves_ramps_and_independent_cloc
     run.audio.try_send(AudioCommand::TransitionGroup(transition)).unwrap();
     run.render(111);
     run.audio
-        .try_send(AudioCommand::PauseVoice { voice_id: VoiceId(90) })
+        .try_send(AudioCommand::PauseVoice {
+            voice_id: AudioVoiceId(90),
+        })
         .unwrap();
     run.render(67);
     run.audio
-        .try_send(AudioCommand::ResumeVoice { voice_id: VoiceId(90) })
+        .try_send(AudioCommand::ResumeVoice {
+            voice_id: AudioVoiceId(90),
+        })
         .unwrap();
     run.render(3073);
     for target in [
-        ClockAutomationTarget::VoiceGain(VoiceId(90)),
-        ClockAutomationTarget::VoicePan(VoiceId(90)),
-        ClockAutomationTarget::VoiceTransposition(VoiceId(90)),
+        ClockAutomationTarget::VoiceGain(AudioVoiceId(90)),
+        ClockAutomationTarget::VoicePan(AudioVoiceId(90)),
+        ClockAutomationTarget::VoiceTransposition(AudioVoiceId(90)),
         ClockAutomationTarget::VoiceSend {
-            voice: VoiceId(90),
+            voice: AudioVoiceId(90),
             bus: BusId(9),
             tap: AudioSendTap::PostFader,
         },
-        effect_target(AudioEffectTargetKind::Voice(VoiceId(90))),
+        effect_target(AudioEffectTargetKind::Voice(AudioVoiceId(90))),
     ] {
         clear(&run, target);
     }

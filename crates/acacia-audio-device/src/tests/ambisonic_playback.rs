@@ -2,7 +2,7 @@ use crate::AudioState;
 use crate::source_graph::AudioSourceGraphDefinition;
 use crate::source_graph::SourceGraphNodeKind;
 use acacia_audio_core::AudioRenderState;
-use acacia_audio_core::VoiceId;
+use acacia_audio_core::AudioVoiceId;
 use acacia_audio_core::channels::AmbisonicFormat;
 use acacia_audio_core::channels::AudioSpeakerLayout;
 use acacia_audio_core::clip::AudioClip;
@@ -18,7 +18,7 @@ use acacia_audio_spatial::AmbisonicOptions;
 use acacia_audio_spatial::spatial::ListenerState;
 use acacia_audio_spatial::{spatial::listeners::AudioListener, spatial::listeners::ListenerSelection};
 use acacia_audio_voice::voice::source::VoiceSource;
-use acacia_audio_voice::voice::time_stretch::TimeStretchOptions;
+use acacia_audio_voice::voice::time_stretch::AudioTimeStretchOptions;
 
 use super::*;
 #[cfg(test)]
@@ -215,7 +215,7 @@ fn ambisonic_pcm_buffered_and_stretched_sources_match_explicit_decoding() {
                         });
                         let matrix =
                             (!soundfield).then(|| format.decoding_matrix(&AudioSpeakerLayout::stereo()).unwrap());
-                        let stretch = TimeStretchOptions {
+                        let stretch = AudioTimeStretchOptions {
                             tempo,
                             ..Default::default()
                         };
@@ -334,7 +334,7 @@ fn raw_ambisonic_commands_validate_source_and_output_width_without_realtime_drop
     for (channels, layout) in [(3, AudioSpeakerLayout::stereo()), (4, AudioSpeakerLayout::mono())] {
         let (_, mut mixer, _) = engine(8);
         let command = AudioCommand::PlayVoice {
-            voice_id: VoiceId(1),
+            voice_id: AudioVoiceId(1),
             source: VoiceSource::Buffer,
             clip_data: vec![0.25; usize::from(channels) * 128].into(),
             clip_sample_rate: 48_000,

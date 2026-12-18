@@ -129,7 +129,7 @@ async fn serve(
         tokio::select! {
             _ = &mut shutdown => break,
             accepted = listener.accept() => {
-                let Ok((stream, remote_addr)) = accepted else {
+                let Ok((stream, remote_address)) = accepted else {
                     if shared.accepting.load(Ordering::Acquire) {
                         tokio::time::sleep(Duration::from_millis(10)).await;
                         continue;
@@ -145,7 +145,7 @@ async fn serve(
                 shared.stats.active_connections.fetch_add(1, Ordering::Relaxed);
                 let request_shared = shared.clone();
                 let service = service_fn(move |request| {
-                    handle_request(request, remote_addr, request_shared.clone())
+                    handle_request(request, remote_address, request_shared.clone())
                 });
                 let connection = builder
                     .serve_connection_with_upgrades(TokioIo::new(stream), service)
@@ -158,7 +158,7 @@ async fn serve(
                     let _active_connection = active_connection;
                     let _connection_permit = connection_permit;
                     if let Err(error) = connection.await {
-                        tracing::debug!(%remote_addr, %error, "HTTP connection closed with an error");
+                        tracing::debug!(%remote_address, %error, "HTTP connection closed with an error");
                     }
                 });
             }
@@ -176,7 +176,7 @@ async fn serve(
 
 async fn handle_request(
     request: Request<Incoming>,
-    remote_addr: SocketAddr,
+    remote_address: SocketAddr,
     shared: Arc<RunShared>,
 ) -> Result<HttpResult, Infallible> {
     shared.stats.received_requests.fetch_add(1, Ordering::Relaxed);
@@ -202,13 +202,13 @@ async fn handle_request(
     }
     let _active_request = ActiveRequestGuard { shared: shared.clone() };
 
-    let response = handle_admitted_request(request, remote_addr, canonical_path, &shared).await;
+    let response = handle_admitted_request(request, remote_address, canonical_path, &shared).await;
     Ok(response)
 }
 
 async fn handle_admitted_request(
     request: Request<Incoming>,
-    remote_addr: SocketAddr,
+    remote_address: SocketAddr,
     canonical_path: CanonicalPath,
     shared: &Arc<RunShared>,
 ) -> HttpResult {
@@ -251,7 +251,7 @@ async fn handle_admitted_request(
         }
     };
 
-    let metadata_cost = request_metadata_cost(&method, &target, remote_addr, &headers, &params);
+    let metadata_cost = request_metadata_cost(&method, &target, remote_address, &headers, &params);
     let mut ingress = shared.ingress.reservation();
     if !ingress.try_grow(metadata_cost) || declared_body_bytes.is_some_and(|bytes| !ingress.try_grow(bytes)) {
         return reject(
@@ -302,7 +302,7 @@ async fn handle_admitted_request(
             execution,
             method,
             target,
-            remote_addr,
+            remote_address,
             headers,
             params,
             body,
@@ -394,7 +394,7 @@ fn declared_content_length(headers: &HeaderMap) -> Option<usize> {
 fn request_metadata_cost(
     method: &Method,
     target: &str,
-    remote_addr: SocketAddr,
+    remote_address: SocketAddr,
     headers: &HeaderMap,
     params: &[RouteParam],
 ) -> usize {
@@ -402,7 +402,7 @@ fn request_metadata_cost(
         .as_str()
         .len()
         .saturating_add(target.len())
-        .saturating_add(remote_addr.to_string().len())
+        .saturating_add(remote_address.to_string().len())
         .saturating_add(header_bytes(headers))
         .saturating_add(
             params

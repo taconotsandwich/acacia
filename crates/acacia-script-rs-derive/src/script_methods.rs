@@ -1,6 +1,7 @@
 //! `#[script_methods]`: list a script's inherent methods for timeline
 //! method-call clips and generate their name dispatch.
 
+use crate::paths::SCRIPT_API;
 use proc_macro2::TokenStream;
 use quote::quote;
 use syn::ext::IdentExt;
@@ -66,13 +67,13 @@ fn expand_impl(attr: TokenStream, item: TokenStream) -> syn::Result<TokenStream>
     Ok(quote! {
         #block
 
-        impl ::acacia_script_rs::__private::ScriptMethods for #ty {
+        impl #SCRIPT_API::ScriptMethods for #ty {
             const METHODS: &'static [&'static str] = &[#(#names),*];
 
             #[allow(unused_variables)]
             fn invoke_method(
                 &mut self,
-                ctx: &mut ::acacia_script_rs::__private::ScriptCtx<'_>,
+                ctx: &mut #SCRIPT_API::ScriptCtx<'_>,
                 method: &str,
             ) -> bool {
                 match method {

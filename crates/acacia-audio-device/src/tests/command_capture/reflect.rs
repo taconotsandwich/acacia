@@ -114,7 +114,7 @@ impl Scene {
         assert!(issues.is_empty(), "{issues:?}");
     }
 
-    fn play(&mut self, clip: &AudioClip, position: Vec3, looping: bool) -> VoiceId {
+    fn play(&mut self, clip: &AudioClip, position: Vec3, looping: bool) -> AudioVoiceId {
         self.run
             .audio
             .play(
@@ -338,7 +338,7 @@ fn bits(samples: &[f32]) -> Vec<u32> {
 }
 
 /// A looping voice the listener hears with nothing but `prepare` done to it.
-fn plain_render(prepare: impl FnOnce(&mut Scene, VoiceId)) -> Vec<f32> {
+fn plain_render(prepare: impl FnOnce(&mut Scene, AudioVoiceId)) -> Vec<f32> {
     let mut scene = Scene::new(AudioReflectSettings::default(), 0.0);
     let voice = scene.play(&clip(), SOURCE, true);
     prepare(&mut scene, voice);
@@ -424,7 +424,7 @@ fn prepare(run: &Run, storage: ReflectionStorage) {
         .unwrap();
 }
 
-fn set_taps(run: &Run, voice_id: VoiceId, taps: &[VoiceTap]) {
+fn set_taps(run: &Run, voice_id: AudioVoiceId, taps: &[VoiceTap]) {
     run.audio
         .try_send(AudioCommand::Reflect(ReflectCommand::SetVoiceTaps {
             voice_id,

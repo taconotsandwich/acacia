@@ -1,7 +1,7 @@
 use crate::AudioState;
 use acacia_audio_clock::AudioSendTap;
 use acacia_audio_core::AudioRenderState;
-use acacia_audio_core::{BusId, VoiceId, clip::AudioClip};
+use acacia_audio_core::{AudioVoiceId, BusId, clip::AudioClip};
 use acacia_audio_effects::{effects::AudioEffectConfig, effects::AudioEffectKind};
 #[cfg(test)]
 use acacia_audio_mixer::mixer::state::MixerEngine;
@@ -19,7 +19,7 @@ struct Harness {
     audio: AudioState,
     engine: MixerEngine,
     receiver: crossbeam_channel::Receiver<AudioCommand>,
-    voice: VoiceId,
+    voice: AudioVoiceId,
 }
 
 fn constant(value: f32) -> ModulatorSource {

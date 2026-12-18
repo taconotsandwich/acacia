@@ -197,7 +197,7 @@ impl AudioState {
             }
         }
         let voice = VirtualVoice {
-            id: VoiceId(0),
+            id: AudioVoiceId(0),
             position: voice_position,
             velocity: Vec3::ZERO,
             volume: options.volume,

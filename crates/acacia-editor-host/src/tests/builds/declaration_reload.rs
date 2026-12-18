@@ -37,14 +37,14 @@ fn project() -> tempfile::TempDir {
     let plugin = project.path().join("plugin");
     std::fs::create_dir_all(plugin.join("src")).unwrap();
     let script_api = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../acacia-script-rs")
+        .join("../acacia")
         .canonicalize()
         .unwrap();
     std::fs::write(
         plugin.join("Cargo.toml"),
         format!(
             "[package]\nname = \"shell-reload-fixture\"\nversion = \"0.0.0\"\nedition = \"2021\"\n\
-             [dependencies]\nacacia-script-rs = {{ path = {:?}, features = [\"plugin\"] }}\n",
+             [dependencies]\nacacia = {{ path = {:?}, default-features = false, features = [\"std\", \"script\"] }}\n",
             script_api.to_str().unwrap(),
         ),
     )

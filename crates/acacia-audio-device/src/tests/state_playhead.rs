@@ -1,11 +1,11 @@
 use std::sync::Arc;
 
 use crate::AudioState;
-use acacia_audio_core::{AudioClip, AudioError, VoiceId};
+use acacia_audio_core::{AudioClip, AudioError, AudioVoiceId};
 use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_mixer::{config::AudioMixerSettings, state::options::AudioPlayOptions};
 
-fn playing_voice() -> (AudioState, crossbeam_channel::Receiver<AudioCommand>, VoiceId) {
+fn playing_voice() -> (AudioState, crossbeam_channel::Receiver<AudioCommand>, AudioVoiceId) {
     let config = AudioMixerSettings::default();
     let (sender, receiver) = crossbeam_channel::bounded(8);
     let mut audio = AudioState::new(sender, &config);
@@ -54,11 +54,11 @@ fn seek_rejects_bad_positions_and_unknown_voices() {
         })
     ));
     assert!(matches!(
-        audio.seek(VoiceId(999), 0.0),
+        audio.seek(AudioVoiceId(999), 0.0),
         Err(AudioError::InvalidParameter { name: "voice", .. })
     ));
     assert!(matches!(
-        audio.set_loop_region(VoiceId(999), None),
+        audio.set_loop_region(AudioVoiceId(999), None),
         Err(AudioError::InvalidParameter { name: "voice", .. })
     ));
 }
@@ -153,7 +153,7 @@ mod streamed {
 
     /// The play command comes back as well: dropping it releases its stream
     /// handle, which hands the stream slot back to the worker.
-    fn streaming_voice(config: AudioMixerSettings) -> (AudioState, Receiver<AudioCommand>, VoiceId, AudioCommand) {
+    fn streaming_voice(config: AudioMixerSettings) -> (AudioState, Receiver<AudioCommand>, AudioVoiceId, AudioCommand) {
         let (sender, receiver) = crossbeam_channel::bounded(8);
         let mut audio = AudioState::new(sender, &config);
         let voice = audio.play(&streamed_clip(), &AudioPlayOptions::default()).unwrap();

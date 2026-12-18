@@ -5,7 +5,7 @@ use acacia_audio_clock::BeatClock;
 use acacia_audio_clock::Quantization;
 use acacia_audio_core::AudioEventId;
 use acacia_audio_core::AudioRenderState;
-use acacia_audio_core::{AudioError, VoiceId, clip::AudioClip};
+use acacia_audio_core::{AudioError, AudioVoiceId, clip::AudioClip};
 use acacia_audio_device::{AudioMixer, AudioState};
 use acacia_audio_event_model::Timeline;
 use acacia_audio_event_model::{
@@ -17,7 +17,7 @@ use acacia_audio_mixer::{
     command::AudioCommand, config::AudioMixerSettings, event::TransitionLatePolicy, state::options::AudioPlayOptions,
 };
 use acacia_audio_mixer::{event::virtual_behavior::VirtualBehavior, event::virtual_behavior::VirtualSettings};
-use acacia_audio_voice::voice::oscillator::OscillatorOptions;
+use acacia_audio_voice::voice::oscillator::AudioOscillatorOptions;
 use acacia_core::AssetId;
 use acacia_loader::Handle;
 use std::{collections::HashMap, sync::Arc};
@@ -108,7 +108,7 @@ impl Harness {
         id
     }
 
-    fn carried(&self, voice: VoiceId) -> VirtualSettings {
+    fn carried(&self, voice: AudioVoiceId) -> VirtualSettings {
         self.engine
             .active_voices
             .get(&voice)
@@ -279,7 +279,7 @@ fn kill_ends_the_event_when_its_only_voice_loses_its_slot() {
     let monitor = h.events.instance(id).unwrap().voices[0].monitor.clone();
     h.audio
         .play_oscillator(
-            OscillatorOptions::default(),
+            AudioOscillatorOptions::default(),
             &AudioPlayOptions {
                 priority: 255,
                 ..Default::default()

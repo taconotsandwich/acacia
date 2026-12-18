@@ -22,7 +22,7 @@ fn commands() -> Vec<AudioCommandRecord<MixerCaptureDocument>> {
         application: None,
         command: RecordedAudioCommand::StreamReplacement {
             replacement: Box::new(acacia_audio_capture_api::RecordedStreamReplacement {
-                voice_id: acacia_audio_core::VoiceId(0),
+                voice_id: acacia_audio_core::AudioVoiceId(0),
                 stream: format(),
                 release: None,
                 start_frame: 0,

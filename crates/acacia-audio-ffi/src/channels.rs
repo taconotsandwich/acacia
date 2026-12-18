@@ -2,7 +2,7 @@ use crate::conversions::IntoFfi;
 use crate::conversions::channels::layout;
 use crate::ffi_types::{FfiAudioMixMatrix, FfiAudioSpeakerLayout};
 use crate::value::{invalid, status_from_audio_error};
-use acacia_audio_core::{AudioSpeakerLayout, ChannelMixMatrix, ChannelMixMatrixInternal, MAX_AUDIO_CHANNELS};
+use acacia_audio_core::{AudioChannelMixMatrix, AudioSpeakerLayout, ChannelMixMatrixInternal, MAX_AUDIO_CHANNELS};
 use acacia_ffi_abi::{self as abi, ArgError, In, Out};
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::report;
@@ -105,7 +105,7 @@ pub unsafe extern "C" fn acacia_audio_mix_matrix_default(
         if gains.len() != input.channels() * output.channels() {
             return invalid("default matrix requires exactly input channels times output channels writable gains");
         }
-        let matrix = ChannelMixMatrix::for_layouts(&input, &output);
+        let matrix = AudioChannelMixMatrix::for_layouts(&input, &output);
         let _ = abi::copy_exact(gains, matrix.gains());
         StatusCode::Ok
     })
@@ -155,7 +155,8 @@ pub unsafe extern "C" fn acacia_audio_mix_matrix_process(
             Ok(output) => output,
             Err(err) => return report("output", err),
         };
-        match ChannelMixMatrix::process_gains(matrix.input_channels, matrix.output_channels, gains, input, output) {
+        match AudioChannelMixMatrix::process_gains(matrix.input_channels, matrix.output_channels, gains, input, output)
+        {
             Ok(()) => StatusCode::Ok,
             Err(error) => status_from_audio_error(error),
         }

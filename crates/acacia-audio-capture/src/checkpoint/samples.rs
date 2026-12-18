@@ -5,7 +5,7 @@ use crate::RecordedSource;
 
 use acacia_audio_mixer::mixer::state::{ActiveVoice, VoiceSampleSource};
 
-use acacia_audio_core::VoiceId;
+use acacia_audio_core::AudioVoiceId;
 #[derive(Debug)]
 enum Data {
     Pcm(Arc<[f32]>),
@@ -19,7 +19,7 @@ enum Data {
     },
 }
 
-type Captured = (VoiceId, Data);
+type Captured = (AudioVoiceId, Data);
 #[derive(Debug)]
 pub(crate) struct Samples {
     captured: CapturedQueue<Captured>,

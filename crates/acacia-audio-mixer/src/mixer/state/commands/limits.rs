@@ -121,7 +121,7 @@ impl MixerEngine {
     }
 
     /// The voice `voice_id` names, playing or scheduled.
-    fn voice_or_scheduled(&self, voice_id: &VoiceId) -> Option<&ActiveVoice> {
+    fn voice_or_scheduled(&self, voice_id: &AudioVoiceId) -> Option<&ActiveVoice> {
         self.active_voices.get(voice_id).or_else(|| {
             self.scheduled_voices
                 .slots()
@@ -134,7 +134,7 @@ impl MixerEngine {
 
     /// The voice `voice_id` names, playing, scheduled or held by a pending
     /// transition.
-    fn pending_voice(&self, voice_id: &VoiceId) -> Option<&ActiveVoice> {
+    fn pending_voice(&self, voice_id: &AudioVoiceId) -> Option<&ActiveVoice> {
         self.voice_or_scheduled(voice_id).or_else(|| {
             self.transitions
                 .iter()

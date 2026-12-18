@@ -1,6 +1,6 @@
 use acacia_audio_core::AmbisonicFormatInternal;
 use acacia_audio_core::memory::AudioMemoryInternal;
-use acacia_audio_core::{AmbisonicFormat, AudioError, AudioSpeakerLayout, ChannelMixMatrix};
+use acacia_audio_core::{AmbisonicFormat, AudioChannelMixMatrix, AudioError, AudioSpeakerLayout};
 use acacia_audio_spatial::{AmbisonicOptions, AmbisonicSpace, ListenerSelection, ListenerSet, PreparedSpatialParams};
 use glam::{Mat3, Quat, Vec3};
 
@@ -15,8 +15,8 @@ mod paths;
 pub struct PreparedAmbisonic {
     pub options: AmbisonicOptions,
     pub source_rotation: Quat,
-    decoder: ChannelMixMatrix,
-    matrix: ChannelMixMatrix,
+    decoder: AudioChannelMixMatrix,
+    matrix: AudioChannelMixMatrix,
     pub gain: f32,
     filter: acacia_audio_spatial::spatial::occlusion::OcclusionFilter,
     paths: paths::SoundfieldPaths,
@@ -39,7 +39,7 @@ impl PreparedAmbisonic {
             options,
             source_rotation: Quat::IDENTITY,
             decoder: AmbisonicFormat::Ambix.decoding_matrix(output)?,
-            matrix: ChannelMixMatrix::new(4, output.channels() as u16, vec![0.0; output.channels() * 4])?,
+            matrix: AudioChannelMixMatrix::new(4, output.channels() as u16, vec![0.0; output.channels() * 4])?,
             gain: 0.0,
             filter: Default::default(),
             paths: paths::SoundfieldPaths::new()?,
@@ -50,7 +50,7 @@ impl PreparedAmbisonic {
     pub(crate) fn output_channels(&self) -> usize {
         self.decoder.output_channels()
     }
-    pub(crate) fn matrix(&self) -> &ChannelMixMatrix {
+    pub(crate) fn matrix(&self) -> &AudioChannelMixMatrix {
         if self.paths.enabled {
             &self.paths.identity
         } else {

@@ -1,20 +1,20 @@
 use super::AudioSourceKey;
 use super::AudioState;
 use acacia_audio_core::memory::{table::Table, vector::DspVec, vector::Growth};
-use acacia_audio_core::{AudioError, AudioMemory, VoiceId};
-type Entry = (AudioSourceKey, DspVec<VoiceId>);
+use acacia_audio_core::{AudioError, AudioMemory, AudioVoiceId};
+type Entry = (AudioSourceKey, DspVec<AudioVoiceId>);
 
 const MAX_STARTS: usize = acacia_audio_voice::voice::group::MAX_GROUP_VOICES + 1;
 
 #[derive(Default)]
-pub struct AudioSourceTracking(Table<AudioSourceKey, DspVec<VoiceId>>);
+pub struct AudioSourceTracking(Table<AudioSourceKey, DspVec<AudioVoiceId>>);
 pub(super) struct PreparedSources {
     entries: Growth<Entry>,
-    lists: [Option<(AudioSourceKey, Growth<VoiceId>)>; MAX_STARTS],
+    lists: [Option<(AudioSourceKey, Growth<AudioVoiceId>)>; MAX_STARTS],
 }
 
 impl AudioSourceTracking {
-    pub fn get(&self, key: &AudioSourceKey) -> Option<&[VoiceId]> {
+    pub fn get(&self, key: &AudioSourceKey) -> Option<&[AudioVoiceId]> {
         self.0.get(key).map(|voices| &**voices)
     }
 
@@ -34,11 +34,11 @@ impl AudioSourceTracking {
         self.0.keys()
     }
 
-    pub fn values(&self) -> impl Iterator<Item = &[VoiceId]> {
+    pub fn values(&self) -> impl Iterator<Item = &[AudioVoiceId]> {
         self.0.values().map(|voices| &**voices)
     }
 
-    pub fn iter(&self) -> impl Iterator<Item = (&AudioSourceKey, &[VoiceId])> {
+    pub fn iter(&self) -> impl Iterator<Item = (&AudioSourceKey, &[AudioVoiceId])> {
         self.0.iter().map(|(key, voices)| (key, &**voices))
     }
     pub(super) fn prepare(
@@ -84,7 +84,7 @@ impl AudioSourceTracking {
             }
         }
     }
-    pub(super) fn push(&mut self, key: &AudioSourceKey, voice: VoiceId) {
+    pub(super) fn push(&mut self, key: &AudioSourceKey, voice: AudioVoiceId) {
         self.0.get_mut(key).expect("prepared source list").push_reserved(voice);
     }
 
@@ -94,7 +94,7 @@ impl AudioSourceTracking {
 }
 
 impl std::ops::Index<&AudioSourceKey> for AudioSourceTracking {
-    type Output = [VoiceId];
+    type Output = [AudioVoiceId];
     fn index(&self, key: &AudioSourceKey) -> &Self::Output {
         self.get(key).expect("tracked source")
     }
@@ -105,18 +105,18 @@ impl std::ops::Index<&AudioSourceKey> for AudioSourceTracking {
 pub(crate) mod tests;
 
 pub trait AudioSourceTrackingInternal: Sized {
-    fn retain(&mut self, keep: impl FnMut(&AudioSourceKey, &mut DspVec<VoiceId>) -> bool);
+    fn retain(&mut self, keep: impl FnMut(&AudioSourceKey, &mut DspVec<AudioVoiceId>) -> bool);
 }
 
 impl AudioSourceTrackingInternal for AudioSourceTracking {
-    fn retain(&mut self, keep: impl FnMut(&AudioSourceKey, &mut DspVec<VoiceId>) -> bool) {
+    fn retain(&mut self, keep: impl FnMut(&AudioSourceKey, &mut DspVec<AudioVoiceId>) -> bool) {
         self.0.retain(keep);
     }
 }
 
 pub trait AudioSourceTrackingBoundary2Internal: Sized {
     #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
-    fn get_mut(&mut self, key: &AudioSourceKey) -> Option<&mut DspVec<VoiceId>>;
+    fn get_mut(&mut self, key: &AudioSourceKey) -> Option<&mut DspVec<AudioVoiceId>>;
 
     #[cfg(any(
         any(test, feature = "test-support"),
@@ -128,7 +128,7 @@ pub trait AudioSourceTrackingBoundary2Internal: Sized {
 
 impl AudioSourceTrackingBoundary2Internal for AudioSourceTracking {
     #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
-    fn get_mut(&mut self, key: &AudioSourceKey) -> Option<&mut DspVec<VoiceId>> {
+    fn get_mut(&mut self, key: &AudioSourceKey) -> Option<&mut DspVec<AudioVoiceId>> {
         self.0.get_mut(key)
     }
 

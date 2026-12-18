@@ -1,5 +1,8 @@
-#[path = "rust_fixture_plugin.rs"]
-mod plugin;
+mod plugin {
+    use acacia_script_rs::__private as script_api;
+
+    include!("rust_fixture_plugin.rs");
+}
 
 /// The fixture plugin's declaration document, as its play image emits it.
 /// This test binary also links a package editor fixture, so the document

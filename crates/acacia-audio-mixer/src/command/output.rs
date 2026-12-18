@@ -4,7 +4,7 @@ use acacia_audio_spatial::PreparedSpatializers;
 pub enum OutputCommand {
     /// Replace a voice's spatializer. `None` selects the mixer's own renderer.
     SetVoiceSpatializer {
-        voice_id: acacia_audio_core::VoiceId,
+        voice_id: acacia_audio_core::AudioVoiceId,
         spatializer: Option<Box<PreparedSpatializers>>,
     },
 }

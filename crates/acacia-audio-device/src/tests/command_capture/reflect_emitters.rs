@@ -32,7 +32,7 @@ fn refresh(scene: &mut Scene) {
     scene.update();
 }
 
-fn emit(scene: &mut Scene, voice: VoiceId, positions: &[Vec3], mode: MultiPositionMode) {
+fn emit(scene: &mut Scene, voice: AudioVoiceId, positions: &[Vec3], mode: MultiPositionMode) {
     let emitter = MultiPositionEmitter {
         positions: positions.to_vec(),
         mode,

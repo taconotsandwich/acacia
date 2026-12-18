@@ -21,7 +21,7 @@ fn configure(mixer: &mut MixerEngine, spatial: bool, modulated: bool) {
         mixer
             .apply_command(AudioCommand::SetVoicePosition {
                 source_rotation: None,
-                voice_id: VoiceId(1),
+                voice_id: AudioVoiceId(1),
                 position: glam::Vec3::NEG_Z,
             })
             .unwrap();
@@ -32,7 +32,7 @@ fn configure(mixer: &mut MixerEngine, spatial: bool, modulated: bool) {
     mixer
         .apply_command(AudioCommand::SetAutomation {
             prepared: None,
-            target: ClockAutomationTarget::VoicePan(VoiceId(1)),
+            target: ClockAutomationTarget::VoicePan(AudioVoiceId(1)),
             curve: AutomationCurve::new(&[point(0, 0.25)], &acacia_audio_core::AudioMemory::default()).unwrap(),
         })
         .unwrap();
@@ -53,7 +53,7 @@ fn configure(mixer: &mut MixerEngine, spatial: bool, modulated: bool) {
             .apply_command(AudioCommand::SetVoiceModulator {
                 initial_control: None,
                 prepared: None,
-                voice_id: VoiceId(1),
+                voice_id: AudioVoiceId(1),
                 slot,
                 modulator: Some(modulator),
             })
@@ -124,12 +124,16 @@ fn pan_modulation_advances_without_stereo_and_freezes_on_pause() {
         let mut prefix = vec![0.0; 32 * channels];
         render(&mut mixer, &mut prefix, channels);
         mixer
-            .apply_command(AudioCommand::PauseVoice { voice_id: VoiceId(1) })
+            .apply_command(AudioCommand::PauseVoice {
+                voice_id: AudioVoiceId(1),
+            })
             .unwrap();
         render(&mut mixer, &mut prefix, channels);
         assert!(prefix.iter().all(|value| *value == 0.0));
         mixer
-            .apply_command(AudioCommand::ResumeVoice { voice_id: VoiceId(1) })
+            .apply_command(AudioCommand::ResumeVoice {
+                voice_id: AudioVoiceId(1),
+            })
             .unwrap();
         mixer
             .prepare_render(acacia_audio_core::RenderLimits::new(8, 2), 48_000)
@@ -150,14 +154,14 @@ fn pan_replacement_and_removal_reveal_automation_then_latest_base() {
         .apply_command(AudioCommand::SetVoiceModulator {
             initial_control: None,
             prepared: None,
-            voice_id: VoiceId(1),
+            voice_id: AudioVoiceId(1),
             slot: 2,
             modulator: Some(Modulator::pan(constant(-1.0)).with_combination(ModulationCombination::Replace)),
         })
         .unwrap();
     mixer
         .apply_command(AudioCommand::SetVoicePan {
-            voice_id: VoiceId(1),
+            voice_id: AudioVoiceId(1),
             pan: 1.0,
         })
         .unwrap();
@@ -170,7 +174,7 @@ fn pan_replacement_and_removal_reveal_automation_then_latest_base() {
             .apply_command(AudioCommand::SetVoiceModulator {
                 initial_control: None,
                 prepared: None,
-                voice_id: VoiceId(1),
+                voice_id: AudioVoiceId(1),
                 slot,
                 modulator: None,
             })
@@ -183,7 +187,7 @@ fn pan_replacement_and_removal_reveal_automation_then_latest_base() {
     mixer
         .apply_command(AudioCommand::SetAutomation {
             prepared: None,
-            target: ClockAutomationTarget::VoicePan(VoiceId(1)),
+            target: ClockAutomationTarget::VoicePan(AudioVoiceId(1)),
             curve: AutomationCurve::default(),
         })
         .unwrap();

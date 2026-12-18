@@ -36,7 +36,7 @@ Package: `acacia-audio`. Zone: runtime.
   `AudioMemory` and runtime lifecycle. `acacia-audio-device` implements
   it for its `AudioState`.
 - `MidiScheduler`: a bounded queue of `MidiMessage`s, each with a
-  `ScheduledTime`; `pop_due` returns the due message with the earliest
+  `AudioScheduledTime`; `pop_due` returns the due message with the earliest
   deadline, ties in admission order, with its scheduled and actual
   samples.
 - `MidiOutput`: a device connection, a `MidiScheduler` under a mutex and
@@ -75,7 +75,7 @@ seek and looping.
 ## Dependencies
 
 - `acacia-audio-midi` (messages, decoder, file timelines),
-  `acacia-audio-clock` (`DspClock`, `ScheduledTime`, `ScheduleHost`),
+  `acacia-audio-clock` (`DspClock`, `AudioScheduledTime`, `ScheduleHost`),
   `acacia-audio-io` (`AudioRuntimeControl`, Android JNI helpers),
   `acacia-audio-core`; `rtrb`, `midir`, `jni`, `web-sys`.
 - Dependents: `acacia-audio-device` (implements `MidiHost`),

@@ -9,7 +9,7 @@ use acacia_scripting_core::ffi::access::{read_resource, write_resource};
 use super::status_from_audio_error;
 use crate::device::modulation;
 use crate::value;
-use acacia_audio_core::{AudioError, BusId, VoiceId};
+use acacia_audio_core::{AudioError, AudioVoiceId, BusId};
 use acacia_audio_device::AudioState;
 use acacia_audio_voice::voice::modulation::ModulatorOwner;
 
@@ -52,7 +52,7 @@ pub extern "C" fn acacia_audio_voice_set_modulator(
         };
         value::write(
             out,
-            change(|audio| audio.set_modulator(VoiceId(voice), slot as usize, modulator)).map(encode),
+            change(|audio| audio.set_modulator(AudioVoiceId(voice), slot as usize, modulator)).map(encode),
         )
     })
 }
@@ -69,7 +69,7 @@ pub extern "C" fn acacia_audio_voice_get_modulator(
     acacia_ffi_abi::guard(|| {
         value::write(
             out,
-            read(|audio| audio.modulator_handle(VoiceId(voice), slot as usize)).map(encode),
+            read(|audio| audio.modulator_handle(AudioVoiceId(voice), slot as usize)).map(encode),
         )
     })
 }

@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 use crate::AudioEvents;
 use acacia_audio_clock::{AudioEffect, AudioEffectTargetKind, Quantization};
 use acacia_audio_core::AudioEventId;
-use acacia_audio_core::{AudioError, BusId, VcaId, VoiceId};
+use acacia_audio_core::{AudioError, AudioVoiceId, BusId, VcaId};
 use acacia_audio_device::{AudioMixer, AudioState};
 use acacia_audio_effects::{effects::AudioEffectConfig, effects::AudioEffectParameterValue};
 use acacia_audio_source_graph::GraphValue;
@@ -25,7 +25,7 @@ pub enum AudioLiveEdit {
     /// Prepare and replace a graph through the normal source graph path.
     /// Clip and impulse references resolve against the runtime's loaded banks.
     GraphDefinition {
-        voice: VoiceId,
+        voice: AudioVoiceId,
         graph_id: u64,
         definition: Box<acacia_audio_device::source_graph::AudioSourceGraphDefinition>,
         options: acacia_audio_source_graph::SourceGraphOptions,
@@ -39,36 +39,36 @@ pub enum AudioLiveEdit {
         paused: bool,
     },
     VoiceVolume {
-        voice: VoiceId,
+        voice: AudioVoiceId,
         volume: f32,
         fade: Fade,
     },
     VoiceRate {
-        voice: VoiceId,
+        voice: AudioVoiceId,
         playback_rate: f32,
     },
     VoicePan {
-        voice: VoiceId,
+        voice: AudioVoiceId,
         pan: f32,
     },
     VoicePause {
-        voice: VoiceId,
+        voice: AudioVoiceId,
         paused: bool,
     },
     VoiceStop {
-        voice: VoiceId,
+        voice: AudioVoiceId,
         fade: Fade,
     },
     VoiceSeek {
-        voice: VoiceId,
+        voice: AudioVoiceId,
         seconds: f32,
     },
     VoiceLoop {
-        voice: VoiceId,
+        voice: AudioVoiceId,
         looping: bool,
     },
     VoiceKeyOff {
-        voice: VoiceId,
+        voice: AudioVoiceId,
     },
     BusVolume {
         bus: BusId,
@@ -163,14 +163,14 @@ pub enum AudioLiveEdit {
         bpm: f64,
     },
     GraphValue {
-        voice: VoiceId,
+        voice: AudioVoiceId,
         graph_id: u64,
         name: String,
         value: GraphValue,
         at: u64,
     },
     GraphTrigger {
-        voice: VoiceId,
+        voice: AudioVoiceId,
         graph_id: u64,
         name: String,
         at: u64,
@@ -228,7 +228,7 @@ impl AudioLiveContext<'_> {
             .ok_or_else(|| unavailable("event controller is unavailable"))
     }
 
-    fn check_voice(&self, id: VoiceId) -> Result<(), AudioError> {
+    fn check_voice(&self, id: AudioVoiceId) -> Result<(), AudioError> {
         if self
             .audio
             .voice_monitor(id)

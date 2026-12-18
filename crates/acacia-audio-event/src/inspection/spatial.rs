@@ -2,7 +2,7 @@
 //! fades, retiring slots, winning room membership, and active portal routes.
 
 use acacia_audio_clock::BeatClock;
-use acacia_audio_core::{BusId, VoiceId};
+use acacia_audio_core::{AudioVoiceId, BusId};
 use acacia_audio_device::state::internal::AudioStateInternal as _;
 use acacia_audio_device::{AudioMixer, AudioState};
 use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
@@ -87,7 +87,7 @@ pub struct RoomPortalInspection {
 /// One active acoustic route crossing portals between a voice and listener.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct RoomPortalRouteInspection {
-    pub voice: VoiceId,
+    pub voice: AudioVoiceId,
     pub listener: usize,
     pub dimension: GeometryDimension,
     pub source_room: Option<String>,

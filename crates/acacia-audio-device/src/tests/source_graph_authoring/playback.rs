@@ -35,7 +35,7 @@ fn tone_clip() -> Arc<AudioClip> {
 fn render(
     graph: &AudioSourceGraphDefinition,
     frames: usize,
-    control: impl Fn(&mut AudioState, acacia_audio_core::VoiceId),
+    control: impl Fn(&mut AudioState, acacia_audio_core::AudioVoiceId),
 ) -> Vec<f32> {
     let prepared = graph
         .prepare(

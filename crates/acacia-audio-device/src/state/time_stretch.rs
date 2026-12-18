@@ -1,13 +1,16 @@
 use super::AudioState;
-use acacia_audio_core::{AudioError, VoiceId};
+use acacia_audio_core::{AudioError, AudioVoiceId};
 use acacia_audio_mixer::command::AudioCommand;
+use acacia_audio_voice::voice::time_stretch::AudioTimeStretchOptions;
 use acacia_audio_voice::voice::time_stretch::PreparedTimeStretch;
-use acacia_audio_voice::voice::time_stretch::TimeStretchOptions;
 use acacia_audio_voice::voice::time_stretch::TimeStretchOptionsInternal;
 use acacia_audio_voice::voice::time_stretch::processor::PreparedTimeStretchInternal;
 
 impl AudioState {
-    pub(super) fn prepare_transposition(&self, voice: VoiceId) -> Result<Option<Box<PreparedTimeStretch>>, AudioError> {
+    pub(super) fn prepare_transposition(
+        &self,
+        voice: AudioVoiceId,
+    ) -> Result<Option<Box<PreparedTimeStretch>>, AudioError> {
         let tracked = self.tracked(voice)?;
         let (rate, channels) = require_format(tracked)?;
         (!tracked.time_stretch_prepared)
@@ -15,20 +18,20 @@ impl AudioState {
             .transpose()
     }
 
-    pub fn set_tempo(&mut self, voice: VoiceId, tempo: f32) -> Result<(), AudioError> {
+    pub fn set_tempo(&mut self, voice: AudioVoiceId, tempo: f32) -> Result<(), AudioError> {
         self.set_time_stretch(
             voice,
-            TimeStretchOptions {
+            AudioTimeStretchOptions {
                 tempo,
                 ..self.time_stretch(voice)?
             },
         )
     }
 
-    pub fn set_transpose_semitones(&mut self, voice: VoiceId, transpose_semitones: f32) -> Result<(), AudioError> {
+    pub fn set_transpose_semitones(&mut self, voice: AudioVoiceId, transpose_semitones: f32) -> Result<(), AudioError> {
         self.set_time_stretch(
             voice,
-            TimeStretchOptions {
+            AudioTimeStretchOptions {
                 transpose_semitones,
                 ..self.time_stretch(voice)?
             },
@@ -38,7 +41,7 @@ impl AudioState {
     /// Maximum native source frames read ahead of audible playback, including
     /// pitch and device-rate filtering. This is an input requirement, not an
     /// added delay for buffered clips whose PCM is already available.
-    pub fn time_stretch_lookahead_frames(&self, voice: VoiceId) -> Result<u32, AudioError> {
+    pub fn time_stretch_lookahead_frames(&self, voice: AudioVoiceId) -> Result<u32, AudioError> {
         let tracked = self.tracked(voice)?;
         Ok(if tracked.time_stretch_prepared {
             tracked.time_stretch.quality.max_lookahead_frames()
@@ -47,14 +50,18 @@ impl AudioState {
         })
     }
 
-    pub fn time_stretch(&self, voice: VoiceId) -> Result<TimeStretchOptions, AudioError> {
+    pub fn time_stretch(&self, voice: AudioVoiceId) -> Result<AudioTimeStretchOptions, AudioError> {
         Ok(self.tracked(voice)?.time_stretch)
     }
 
     /// Update independent tempo and transposition. Processor storage is
     /// prepared on this thread when enabling processing. The quality window
     /// is fixed while processing is active; rate changes retain the analysis.
-    pub fn set_time_stretch(&mut self, voice_id: VoiceId, options: TimeStretchOptions) -> Result<(), AudioError> {
+    pub fn set_time_stretch(
+        &mut self,
+        voice_id: AudioVoiceId,
+        options: AudioTimeStretchOptions,
+    ) -> Result<(), AudioError> {
         options.validate()?;
         let tracked = self.tracked(voice_id)?;
         if tracked.time_stretch_prepared && options.quality != tracked.time_stretch.quality {
@@ -89,7 +96,7 @@ impl AudioState {
 
     pub(super) fn prepare_time_stretch(
         &self,
-        options: TimeStretchOptions,
+        options: AudioTimeStretchOptions,
         format: Option<(u32, u16)>,
         required: bool,
     ) -> Result<Option<Box<PreparedTimeStretch>>, AudioError> {

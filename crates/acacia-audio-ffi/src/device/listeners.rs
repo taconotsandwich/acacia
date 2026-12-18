@@ -7,7 +7,7 @@ use acacia_scripting_core::ffi::access::read_resource;
 
 use super::{status_from_audio_error, voice::with_audio_state_mut};
 use crate::value::invalid;
-use acacia_audio_core::{AudioError, VoiceId};
+use acacia_audio_core::{AudioError, AudioVoiceId};
 use acacia_audio_device::AudioState;
 use acacia_audio_spatial::{
     spatial::listeners::AudioListener, spatial::listeners::ListenerBlend, spatial::listeners::ListenerSelection,
@@ -131,7 +131,7 @@ pub unsafe extern "C" fn acacia_audio_get_listeners(
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_set_listeners(voice: u32, mask: u8, blend: u8) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        with_audio_state_mut(|audio| audio.set_voice_listeners(VoiceId(voice), selection(mask, blend)?))
+        with_audio_state_mut(|audio| audio.set_voice_listeners(AudioVoiceId(voice), selection(mask, blend)?))
     })
 }
 
@@ -145,7 +145,7 @@ pub extern "C" fn acacia_audio_voice_get_listeners(voice: u32, mask: Out<'_, u8>
         if blend.is_null() {
             return report("blend", ArgError::Null { len: None });
         }
-        match read_resource::<AudioState, _>(|audio| audio.voice_listeners(VoiceId(voice)))
+        match read_resource::<AudioState, _>(|audio| audio.voice_listeners(AudioVoiceId(voice)))
             .and_then(|result| result.map_err(status_from_audio_error))
         {
             Ok(selection) => {

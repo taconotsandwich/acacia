@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use crate::*;
 use acacia_audio_core::AudioClip;
-use acacia_audio_voice::voice::oscillator::OscillatorOptions;
+use acacia_audio_voice::voice::oscillator::AudioOscillatorOptions;
 
 fn oscillator() -> AudioSourceGraphDefinition {
     let mut graph = AudioSourceGraphDefinition::default();
@@ -18,7 +18,7 @@ fn oscillator() -> AudioSourceGraphDefinition {
         .node(
             12,
             SourceGraphNodeKind::Oscillator {
-                options: OscillatorOptions::default(),
+                options: AudioOscillatorOptions::default(),
             },
         )
         .connect(GraphPin::new(7, "out"), GraphPin::new(12, "frequency"))

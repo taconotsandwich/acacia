@@ -13,14 +13,14 @@ fn public_clock_types_keep_their_unwind_safety_bounds() {
 
 #[test]
 fn public_control_signatures_use_audio_state() {
-    use crate::{AudioError, AudioState, BeatClock, Quantization, ScheduledTime};
+    use crate::{AudioError, AudioScheduledTime, AudioState, BeatClock, Quantization};
     use acacia_audio_device::processor::AudioProcessorRegistry;
     use acacia_audio_mixer::{
         processor::plugin::AudioPluginId, processor::registry::AudioProcessor, processor::registry::AudioProcessorId,
     };
     use acacia_audio_plugin_api as sdk;
-    let _: fn(&mut BeatClock, &AudioState, f64) -> Result<ScheduledTime, AudioError> = BeatClock::schedule_beat;
-    let _: fn(&mut BeatClock, &AudioState, Quantization) -> Result<ScheduledTime, AudioError> =
+    let _: fn(&mut BeatClock, &AudioState, f64) -> Result<AudioScheduledTime, AudioError> = BeatClock::schedule_beat;
+    let _: fn(&mut BeatClock, &AudioState, Quantization) -> Result<AudioScheduledTime, AudioError> =
         BeatClock::schedule_quantized;
     let _: unsafe fn(
         &mut AudioProcessorRegistry,

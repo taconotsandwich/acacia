@@ -40,7 +40,7 @@ fn speaker_energy(order: AmbisonicOrder, layout: &AudioSpeakerLayout, direction:
     decoded_energy(&encoded, &decoder)
 }
 
-fn decoded_energy(encoded: &ChannelMixMatrix, decoder: &ChannelMixMatrix) -> Vec<f32> {
+fn decoded_energy(encoded: &AudioChannelMixMatrix, decoder: &AudioChannelMixMatrix) -> Vec<f32> {
     (0..decoder.output_channels())
         .map(|row| {
             let gain: f32 = (0..decoder.input_channels())

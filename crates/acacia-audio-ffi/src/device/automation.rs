@@ -8,7 +8,7 @@ use acacia_scripting_core::ffi::access::{read_resource_optional, write_resource}
 use super::status_from_audio_error;
 use crate::value::{self, invalid};
 use acacia_audio_clock::{AutomationCurve, AutomationHandle, AutomationPoint, ClockAutomationTarget};
-use acacia_audio_core::{AudioError, BusId, VoiceId};
+use acacia_audio_core::{AudioError, AudioVoiceId, BusId};
 use acacia_audio_device::{AudioMixer, AudioState};
 
 pub(crate) fn resolve(point: FfiAudioAutomationPoint) -> Result<AutomationPoint, StatusCode> {
@@ -41,12 +41,12 @@ fn resolve_target(target: In<'_, FfiAudioAutomationTarget>) -> Result<ClockAutom
         return Err(invalid("voice controls and bus gain do not accept send routing fields"));
     }
     match target.kind {
-        0 => Ok(ClockAutomationTarget::VoiceGain(VoiceId(owner))),
-        1 => Ok(ClockAutomationTarget::VoicePan(VoiceId(owner))),
+        0 => Ok(ClockAutomationTarget::VoiceGain(AudioVoiceId(owner))),
+        1 => Ok(ClockAutomationTarget::VoicePan(AudioVoiceId(owner))),
         2 => Ok(ClockAutomationTarget::BusGain(BusId(owner))),
-        7 => Ok(ClockAutomationTarget::VoiceTransposition(VoiceId(owner))),
+        7 => Ok(ClockAutomationTarget::VoiceTransposition(AudioVoiceId(owner))),
         3 => Ok(ClockAutomationTarget::VoiceSend {
-            voice: VoiceId(owner),
+            voice: AudioVoiceId(owner),
             bus: BusId(target.destination),
             tap: super::routing::tap(target.tap).map_err(status_from_audio_error)?,
         }),
@@ -67,7 +67,7 @@ fn resolve_target(target: In<'_, FfiAudioAutomationTarget>) -> Result<ClockAutom
             Ok(ClockAutomationTarget::EffectParameter {
                 effect: acacia_audio_clock::AudioEffect {
                     target_kind: if target.kind == 5 {
-                        acacia_audio_clock::AudioEffectTargetKind::Voice(VoiceId(owner))
+                        acacia_audio_clock::AudioEffectTargetKind::Voice(AudioVoiceId(owner))
                     } else {
                         acacia_audio_clock::AudioEffectTargetKind::Bus(BusId(owner))
                     },

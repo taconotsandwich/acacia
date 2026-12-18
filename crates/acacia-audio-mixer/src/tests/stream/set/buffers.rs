@@ -1,8 +1,8 @@
 use super::*;
 use crate::mixer::state::MixerEngine;
 use crate::{AudioCommand, AudioMixerSettings, VoiceStart};
+use acacia_audio_core::AudioVoiceId;
 use acacia_audio_core::RenderLimits;
-use acacia_audio_core::VoiceId;
 use acacia_audio_voice::voice::source::VoiceSource;
 
 pub(super) fn configured_stream(
@@ -181,7 +181,7 @@ fn small_and_large_refills_match_buffered_duration_and_pcm() {
             }
             stream
                 .apply_command(AudioCommand::PlayStream {
-                    voice_id: VoiceId(1),
+                    voice_id: AudioVoiceId(1),
                     stream: consumer,
                     release: None,
                     start: VoiceStart::default(),
@@ -189,7 +189,7 @@ fn small_and_large_refills_match_buffered_duration_and_pcm() {
                 .unwrap();
             buffer
                 .apply_command(AudioCommand::PlayVoice {
-                    voice_id: VoiceId(1),
+                    voice_id: AudioVoiceId(1),
                     source: VoiceSource::Buffer,
                     clip_data: (0..48_000)
                         .map(|frame| frame as f32 / 48_000.0)

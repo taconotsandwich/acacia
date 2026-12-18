@@ -3,6 +3,23 @@
 version = 4
 
 [[package]]
+name = "acacia"
+version = "0.1.0"
+dependencies = [
+ "acacia-app",
+ "acacia-asset",
+ "acacia-core",
+ "acacia-curve",
+ "acacia-dylib",
+ "acacia-ecs",
+ "acacia-loader",
+ "acacia-node",
+ "acacia-script-rs",
+ "glam",
+ "uuid",
+]
+
+[[package]]
 name = "acacia-api-desc"
 version = "0.1.0"
 dependencies = [
@@ -47,28 +64,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "acacia-boot"
-version = "0.1.0"
-dependencies = [
- "acacia-app",
- "acacia-binary",
- "acacia-core",
- "acacia-ecs",
- "acacia-engine-identity",
- "acacia-events",
- "acacia-ffi-abi",
- "acacia-loader",
- "acacia-node",
- "acacia-script-fields",
- "acacia-script-host",
- "acacia-script-time",
- "acacia-scripting-core",
- "spin",
- "talc",
- "tracing",
-]
-
-[[package]]
 name = "acacia-core"
 version = "0.1.0"
 dependencies = [
@@ -76,7 +71,7 @@ dependencies = [
  "glam",
  "hashbrown",
  "libm",
- "lock_api 0.5.0",
+ "lock_api",
  "parking_lot",
  "portable-atomic",
  "serde",
@@ -275,7 +270,6 @@ dependencies = [
  "acacia-ecs",
  "acacia-input-core",
  "acacia-loader",
- "acacia-node",
  "acacia-script-fields",
  "acacia-script-manifest",
  "acacia-script-time",
@@ -379,12 +373,6 @@ name = "allocator-api2"
 version = "0.2.22"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "57b212daf2e827b1ccdd778b7eb48ba433e58cb0e4f27b43cd6b7a608425a014"
-
-[[package]]
-name = "allocator-api2"
-version = "0.4.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c880a97d28a3681c0267bd29cff89621202715b065127cd445fa0f0fe0aa2880"
 
 [[package]]
 name = "bitflags"
@@ -581,8 +569,7 @@ dependencies = [
 name = "game-scripts"
 version = "0.1.0"
 dependencies = [
- "acacia-boot",
- "acacia-script-rs",
+ "acacia",
 ]
 
 [[package]]
@@ -612,7 +599,7 @@ version = "0.17.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ed5909b6e89a2db4456e54cd5f673791d7eca6732202bbf2a9cc504fe2f9b84a"
 dependencies = [
- "allocator-api2 0.2.22",
+ "allocator-api2",
  "equivalent",
  "foldhash",
  "serde",
@@ -719,15 +706,6 @@ checksum = "32a66949e030da00e8c7d4434b251670a91556f4144941d37452769c25d58a53"
 
 [[package]]
 name = "lock_api"
-version = "0.4.14"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "224399e74b87b5f3557511d98dff8b14089b3dadafcab6bb93eab67d3aace965"
-dependencies = [
- "scopeguard",
-]
-
-[[package]]
-name = "lock_api"
 version = "0.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "65d91b22da179613dcf4d6ec8349563f52a363f6849e03b00dd0a185ec4a59af"
@@ -759,7 +737,7 @@ version = "0.13.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a9cf937ca4e1d0b7578784559063422fc39ae7c5a00f02471f2614d5486fd226"
 dependencies = [
- "lock_api 0.5.0",
+ "lock_api",
  "parking_lot_core",
 ]
 
@@ -980,16 +958,6 @@ dependencies = [
  "proc-macro2",
  "quote",
  "unicode-ident",
-]
-
-[[package]]
-name = "talc"
-version = "5.1.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "53f8ad14fa1c1b8635114abf9721076fe1e869572a5f26a52690f407292c80dc"
-dependencies = [
- "allocator-api2 0.4.0",
- "lock_api 0.4.14",
 ]
 
 [[package]]

@@ -13,7 +13,7 @@ use super::options::FfiAudioPlayOptions;
 use super::playback_common::Playback;
 use super::status_from_audio_error;
 use crate::value;
-use acacia_audio_core::VoiceId;
+use acacia_audio_core::AudioVoiceId;
 use acacia_audio_device::AudioState;
 use acacia_audio_voice::{voice::granular::GrainEnvelope, voice::granular::GranularOptions};
 /// The grain configuration a script passed as `arg`, refused when null or
@@ -140,7 +140,7 @@ pub unsafe extern "C" fn acacia_audio_play_granular(
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_set_granular(voice: u32, options: In<'_, FfiAudioGranularOptions>) -> StatusCode {
     acacia_ffi_abi::guard(|| match resolve("options", options) {
-        Ok(options) => super::voice::with_audio_state_mut(|audio| audio.set_granular(VoiceId(voice), options)),
+        Ok(options) => super::voice::with_audio_state_mut(|audio| audio.set_granular(AudioVoiceId(voice), options)),
         Err(error) => error,
     })
 }
@@ -159,14 +159,21 @@ fn read<T>(f: impl FnOnce(&AudioState) -> Result<T, acacia_audio_core::AudioErro
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_get_granular(voice: u32, out: Out<'_, FfiAudioGranularOptions>) -> StatusCode {
-    acacia_ffi_abi::guard(|| value::write(out, read(|audio| audio.granular(VoiceId(voice))).map(IntoFfi::into_ffi)))
+    acacia_ffi_abi::guard(|| {
+        value::write(
+            out,
+            read(|audio| audio.granular(AudioVoiceId(voice))).map(IntoFfi::into_ffi),
+        )
+    })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_seek_granular(voice: u32, seconds: f64, interpolation_seconds: f32) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        super::voice::with_audio_state_mut(|audio| audio.seek_granular(VoiceId(voice), seconds, interpolation_seconds))
+        super::voice::with_audio_state_mut(|audio| {
+            audio.seek_granular(AudioVoiceId(voice), seconds, interpolation_seconds)
+        })
     })
 }
 
@@ -179,7 +186,7 @@ pub extern "C" fn acacia_audio_voice_get_granular_status(
     out: Out<'_, FfiAudioGranularStatus>,
 ) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        let result = read(|audio| audio.granular_monitor(VoiceId(voice))).map(|monitor| {
+        let result = read(|audio| audio.granular_monitor(AudioVoiceId(voice))).map(|monitor| {
             let status = monitor.read();
             FfiAudioGranularStatus {
                 playhead_seconds: status.playhead_seconds,

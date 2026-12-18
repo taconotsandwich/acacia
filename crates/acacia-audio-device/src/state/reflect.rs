@@ -7,7 +7,7 @@ use acacia_audio_mixer::mixer::state::{ReflectionLimits, ReflectionStorage};
 use std::collections::HashMap;
 
 use super::AudioState;
-use acacia_audio_core::{AudioError, VoiceId};
+use acacia_audio_core::{AudioError, AudioVoiceId};
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use acacia_audio_mixer::command::AudioCommand;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
@@ -24,9 +24,9 @@ pub(crate) struct ReflectState {
     document_issue: Option<String>,
     /// Where multi-position emitters place the voices their entities play.
     #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
-    emitters: HashMap<VoiceId, VoiceEmitter>,
+    emitters: HashMap<AudioVoiceId, VoiceEmitter>,
     /// What the mixer last accepted for each voice.
-    published: HashMap<VoiceId, Box<[VoiceTap]>>,
+    published: HashMap<AudioVoiceId, Box<[VoiceTap]>>,
     /// What the mixer's storage was last built to hold.
     #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
     limits: Option<ReflectionLimits>,
@@ -56,14 +56,14 @@ impl AudioState {
 
     /// The taps the last update published for this voice, each with where it
     /// seems to come from relative to the voice.
-    pub fn voice_reflections(&self, voice: VoiceId) -> &[VoiceTap] {
+    pub fn voice_reflections(&self, voice: AudioVoiceId) -> &[VoiceTap] {
         self.lanes.reflect.published.get(&voice).map_or(&[], |taps| taps)
     }
 }
 
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 impl AudioState {
-    pub(crate) fn voice_emitter(&self, voice: VoiceId) -> Option<&VoiceEmitter> {
+    pub(crate) fn voice_emitter(&self, voice: AudioVoiceId) -> Option<&VoiceEmitter> {
         self.lanes.reflect.emitters.get(&voice)
     }
 
@@ -86,7 +86,11 @@ impl AudioState {
     /// taps to render. Storage is built here and sent ahead of the taps that
     /// need it, so the mixer never sizes anything. What a full queue refuses is
     /// still different next update, and goes again then.
-    pub(crate) fn publish_voice_taps(&mut self, desired: HashMap<VoiceId, Box<[VoiceTap]>>, issues: &mut Vec<String>) {
+    pub(crate) fn publish_voice_taps(
+        &mut self,
+        desired: HashMap<AudioVoiceId, Box<[VoiceTap]>>,
+        issues: &mut Vec<String>,
+    ) {
         if !desired.is_empty() && !self.prepare_reflection_storage(&desired, issues) {
             return;
         }
@@ -126,7 +130,7 @@ impl AudioState {
     /// twice what they ask for.
     fn prepare_reflection_storage(
         &mut self,
-        desired: &HashMap<VoiceId, Box<[VoiceTap]>>,
+        desired: &HashMap<AudioVoiceId, Box<[VoiceTap]>>,
         issues: &mut Vec<String>,
     ) -> bool {
         let settings = self.lanes.reflect.settings;
@@ -177,7 +181,7 @@ impl AudioState {
 }
 
 impl AudioState {
-    pub(crate) fn published_reflections(&self) -> impl Iterator<Item = (VoiceId, &[VoiceTap])> {
+    pub(crate) fn published_reflections(&self) -> impl Iterator<Item = (AudioVoiceId, &[VoiceTap])> {
         self.lanes
             .reflect
             .published
@@ -193,7 +197,7 @@ impl AudioState {
 impl AudioState {
     #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
     /// Takes effect on the next room update.
-    pub(crate) fn set_voice_emitters(&mut self, emitters: HashMap<VoiceId, VoiceEmitter>) {
+    pub(crate) fn set_voice_emitters(&mut self, emitters: HashMap<AudioVoiceId, VoiceEmitter>) {
         self.lanes.reflect.emitters = emitters;
     }
 }

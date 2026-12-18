@@ -1,24 +1,24 @@
 use crate::{AudioEffect, AudioEffectTargetKind, AudioSendTap, clock::automation::AutomationCurveInternal};
 
 use super::AutomationCurve;
-use acacia_audio_core::{AudioError, BusId, VoiceId};
+use acacia_audio_core::{AudioError, AudioVoiceId, BusId};
 use std::sync::atomic::{AtomicU64, Ordering};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum ClockAutomationTarget {
     /// Multiplies the voice's base gain and volume fades before modulation.
-    VoiceGain(VoiceId),
+    VoiceGain(AudioVoiceId),
     /// Overrides base pan in -1..=1 before modulation; cancellation reveals the current base pan.
-    VoicePan(VoiceId),
+    VoicePan(AudioVoiceId),
     /// Overrides independent transposition in -24..=24 semitones. The curve
     /// is evaluated on the output clock; the pitch processor retains its
     /// analysis window and bounded lookahead, like live transposition edits.
-    VoiceTransposition(VoiceId),
+    VoiceTransposition(AudioVoiceId),
     /// Multiplies bus gain, fades, snapshots and VCA gain.
     BusGain(BusId),
     /// Multiplies an existing voice send's base level before modulation.
     VoiceSend {
-        voice: VoiceId,
+        voice: AudioVoiceId,
         bus: BusId,
         tap: AudioSendTap,
     },
@@ -111,7 +111,7 @@ impl AutomationHandleInternal for AutomationHandle {
     }
 }
 pub trait ClockAutomationTargetInternal: Sized + Copy {
-    fn voice(self) -> Result<VoiceId, AudioError>;
+    fn voice(self) -> Result<AudioVoiceId, AudioError>;
 
     fn voice_slot(self, send_slot: impl FnOnce(BusId, AudioSendTap) -> Option<usize>) -> Result<usize, AudioError>;
 
@@ -120,7 +120,7 @@ pub trait ClockAutomationTargetInternal: Sized + Copy {
 }
 
 impl ClockAutomationTargetInternal for ClockAutomationTarget {
-    fn voice(self) -> Result<VoiceId, AudioError> {
+    fn voice(self) -> Result<AudioVoiceId, AudioError> {
         match self {
             Self::VoiceGain(voice)
             | Self::VoicePan(voice)

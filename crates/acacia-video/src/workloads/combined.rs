@@ -1,7 +1,7 @@
 use crate::{AudioRoute, PlaybackSession, SessionUpdate, VideoClip, VideoEventKind, VideoReadiness};
 use acacia_app::App;
 use acacia_audio::{
-    AudioClip, AudioClock, AudioPlayOptions, AudioPlugin, AudioState, Fade, TimeStretchOptions, Waveform,
+    AudioClip, AudioClock, AudioPlayOptions, AudioPlugin, AudioState, AudioTimeStretchOptions, Fade, Waveform,
 };
 use acacia_core::AssetId;
 use acacia_loader::AssetLoaderPlugin;
@@ -78,7 +78,7 @@ fn run_checked(media: &[Vec<u8>], cycles: usize, paced: bool) {
                     &AudioPlayOptions {
                         looping: true,
                         volume: 0.02,
-                        time_stretch: TimeStretchOptions {
+                        time_stretch: AudioTimeStretchOptions {
                             tempo: 0.75 + index as f32 * 0.125,
                             transpose_semitones: index as f32 + 1.0,
                             ..Default::default()

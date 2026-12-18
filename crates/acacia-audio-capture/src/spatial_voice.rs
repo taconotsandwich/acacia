@@ -1,6 +1,6 @@
 use crate::RecordedSpatializers;
 use crate::spatializers::BorrowedSpatializers;
-use acacia_audio_core::{AudioError, VoiceId};
+use acacia_audio_core::{AudioError, AudioVoiceId};
 use acacia_audio_mixer::processor_snapshot::BorrowedSnapshot;
 use acacia_audio_mixer::spatial::voice::{SpatialListenerState, SpatialVoiceState};
 use acacia_audio_spatial::PreparedSpatializersInternal;
@@ -21,7 +21,7 @@ pub struct RecordedSpatialListener<H = Vec<f32>> {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RecordedSpatialVoice<R = [Vec<u8>; MAX_LISTENERS], H = Vec<f32>> {
-    pub voice: VoiceId,
+    pub voice: AudioVoiceId,
     pub renderers: RecordedSpatializers<R>,
     pub listeners: [RecordedSpatialListener<H>; MAX_LISTENERS],
 }

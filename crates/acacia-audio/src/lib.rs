@@ -4,6 +4,12 @@ pub use acacia_audio_analysis::AudioClipAnalysisOptions;
 pub use acacia_audio_analysis::AudioClipAnalysisProgress;
 pub use acacia_audio_analysis::AudioClipAnalysisState;
 #[cfg(feature = "analysis")]
+pub use acacia_audio_analysis::AudioSpectrumOptions;
+#[cfg(feature = "analysis")]
+pub use acacia_audio_analysis::AudioSpectrumSnapshot;
+#[cfg(feature = "analysis")]
+pub use acacia_audio_analysis::AudioSpectrumWindow;
+#[cfg(feature = "analysis")]
 pub use acacia_audio_analysis::ConstantQOptions;
 #[cfg(feature = "analysis")]
 pub use acacia_audio_analysis::ConstantQSnapshot;
@@ -18,12 +24,6 @@ pub use acacia_audio_analysis::OnsetEvent;
 pub use acacia_audio_analysis::OnsetOptions;
 #[cfg(feature = "analysis")]
 pub use acacia_audio_analysis::OnsetSnapshot;
-#[cfg(feature = "analysis")]
-pub use acacia_audio_analysis::SpectrumOptions;
-#[cfg(feature = "analysis")]
-pub use acacia_audio_analysis::SpectrumSnapshot;
-#[cfg(feature = "analysis")]
-pub use acacia_audio_analysis::SpectrumWindow;
 pub use acacia_audio_bank::AudioBank;
 pub use acacia_audio_bank::AudioBankAssetInspection;
 pub use acacia_audio_bank::AudioBankAssetKind;
@@ -81,6 +81,7 @@ pub use acacia_audio_capture_api::{
 pub use acacia_audio_clock::AudioClock;
 pub use acacia_audio_clock::AudioEffect;
 pub use acacia_audio_clock::AudioEffectTargetKind;
+pub use acacia_audio_clock::AudioScheduledTime;
 pub use acacia_audio_clock::AudioSendTap;
 pub use acacia_audio_clock::AudioSessionState;
 pub use acacia_audio_clock::AutomationCurve;
@@ -93,7 +94,6 @@ pub use acacia_audio_clock::Fade;
 pub use acacia_audio_clock::FadeShape;
 pub use acacia_audio_clock::MusicalTime;
 pub use acacia_audio_clock::Quantization;
-pub use acacia_audio_clock::ScheduledTime;
 pub use acacia_audio_clock::clock::deadline::RecordedDeadline;
 pub use acacia_audio_clock::clock::deadline::RecordedDeadlineUpdate;
 pub use acacia_audio_clock::clock::deadline::RecordedScheduledTime;
@@ -108,16 +108,16 @@ pub use acacia_audio_core::AudioMemoryCategory;
 pub use acacia_audio_core::AudioMemoryUsage;
 pub use acacia_audio_core::AudioRenderState;
 pub use acacia_audio_core::AudioSampleMemory;
+pub use acacia_audio_core::AudioVoiceId;
 pub use acacia_audio_core::BusId;
 pub use acacia_audio_core::ConcurrencyOptions;
 pub use acacia_audio_core::GraphError;
 pub use acacia_audio_core::PreparedResampleHistory;
 pub use acacia_audio_core::RenderLimits;
 pub use acacia_audio_core::VcaId;
-pub use acacia_audio_core::VoiceId;
 pub use acacia_audio_core::channels::AmbisonicFormat;
+pub use acacia_audio_core::channels::AudioChannelMixMatrix;
 pub use acacia_audio_core::channels::AudioSpeakerLayout;
-pub use acacia_audio_core::channels::ChannelMixMatrix;
 pub use acacia_audio_core::channels::MAX_AUDIO_CHANNELS;
 pub use acacia_audio_core::channels::PreparedMixMatrix;
 pub use acacia_audio_core::channels::Speaker;
@@ -543,7 +543,7 @@ pub use acacia_audio_voice::voice::modulation::RecordedModulator;
 pub use acacia_audio_voice::voice::monitor::VoiceMarker;
 pub use acacia_audio_voice::voice::monitor::VoiceMonitor;
 pub use acacia_audio_voice::voice::monitor::VoiceStatus;
-pub use acacia_audio_voice::voice::oscillator::OscillatorOptions;
+pub use acacia_audio_voice::voice::oscillator::AudioOscillatorOptions;
 pub use acacia_audio_voice::voice::pool::VoicePool;
 pub use acacia_audio_voice::voice::preset::AudioEffectPreset;
 pub use acacia_audio_voice::voice::preset::AudioPreset;
@@ -556,7 +556,7 @@ pub use acacia_audio_voice::voice::stream::STREAMING_VOICE_LATENCY_MS;
 pub use acacia_audio_voice::voice::stream::StreamingVoiceConsumer;
 pub use acacia_audio_voice::voice::stream::StreamingVoiceMonitor;
 pub use acacia_audio_voice::voice::stream::StreamingVoiceProducer;
-pub use acacia_audio_voice::voice::time_stretch::TimeStretchOptions;
+pub use acacia_audio_voice::voice::time_stretch::AudioTimeStretchOptions;
 pub use acacia_audio_voice::voice::time_stretch::TimeStretchQuality;
 
 pub use acacia_audio_clock as clock;
@@ -604,6 +604,8 @@ pub use acacia_audio_voice::voice::stream::streaming_voice;
 pub use acacia_audio_voice::voice::stream::streaming_voice_with_latency;
 
 pub use acacia_audio_voice::voice;
+
+pub mod script;
 
 #[cfg(test)]
 #[path = "tests/api.rs"]

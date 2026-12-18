@@ -6,7 +6,7 @@ use std::sync::{
 
 use super::beat_clock::{BeatClock, SharedMusicalSchedule, TempoMap};
 use super::deadline::BeatClockSchedulingInternal;
-use super::{Quantization, ScheduledTime};
+use super::{AudioScheduledTime, Quantization};
 
 pub struct DspClock {
     samples: AtomicU64,
@@ -153,7 +153,7 @@ pub trait DspClockInternal: Sized {
         sink: Arc<dyn crate::ports::DeadlineSink>,
         generation: u64,
         quantization: Quantization,
-    ) -> Result<ScheduledTime, acacia_audio_core::AudioError>;
+    ) -> Result<AudioScheduledTime, acacia_audio_core::AudioError>;
 }
 
 impl DspClockInternal for DspClock {
@@ -209,7 +209,7 @@ impl DspClockInternal for DspClock {
         sink: Arc<dyn crate::ports::DeadlineSink>,
         generation: u64,
         quantization: Quantization,
-    ) -> Result<ScheduledTime, acacia_audio_core::AudioError> {
+    ) -> Result<AudioScheduledTime, acacia_audio_core::AudioError> {
         let linked = self
             .musical_schedule
             .lock()
@@ -234,7 +234,7 @@ impl DspClockInternal for DspClock {
             Vec::new(),
         );
         let beat = fallback.quantized_beat(quantization)?;
-        Ok(ScheduledTime::DspSample(fallback.sample_for_beat(beat)))
+        Ok(AudioScheduledTime::DspSample(fallback.sample_for_beat(beat)))
     }
 }
 

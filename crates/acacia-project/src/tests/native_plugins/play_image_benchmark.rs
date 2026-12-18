@@ -8,7 +8,8 @@ fn fixture(destination: &Path) {
             let path = destination.join("projects").join(&relative);
             fs::create_dir_all(path.parent().unwrap()).unwrap();
             let text = if relative.ends_with("scripts/Cargo.toml") {
-                "[dependencies]\nacacia-script-rs = { path = '../../../engine/crates/acacia-script-rs' }"
+                "[dependencies]\nacacia = { path = '../../../engine/crates/acacia', default-features = false, \
+                 features = ['std'] }"
             } else {
                 "prepared project input"
             };
@@ -45,8 +46,8 @@ fn retained_projects_load_and_copy_without_the_preparation_build_directory() {
                 let manifest: toml::Value =
                     toml::from_str(&fs::read_to_string(project.join(relative)).unwrap()).unwrap();
                 assert_eq!(
-                    manifest["dependencies"]["acacia-script-rs"]["path"].as_str().unwrap(),
-                    prepared.engine.root.join("crates/acacia-script-rs").to_str().unwrap()
+                    manifest["dependencies"]["acacia"]["path"].as_str().unwrap(),
+                    prepared.engine.root.join("crates/acacia").to_str().unwrap()
                 );
             } else {
                 assert_eq!(
@@ -123,8 +124,8 @@ fn prepared_fixture_relocates_without_its_original_directory() {
         let manifest: toml::Value =
             toml::from_str(&fs::read_to_string(project.join("scripts/Cargo.toml")).unwrap()).unwrap();
         assert_eq!(
-            manifest["dependencies"]["acacia-script-rs"]["path"].as_str().unwrap(),
-            relocated.engine.root.join("crates/acacia-script-rs").to_str().unwrap()
+            manifest["dependencies"]["acacia"]["path"].as_str().unwrap(),
+            relocated.engine.root.join("crates/acacia").to_str().unwrap()
         );
     }
 }

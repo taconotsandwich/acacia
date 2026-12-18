@@ -1,6 +1,6 @@
 use acacia_audio_capture_api::AudioCommandCaptureOptions;
 use acacia_audio_clock::{Fade, FadeShape};
-use acacia_audio_core::{AudioError, AudioEventId, BusId, VoiceId};
+use acacia_audio_core::{AudioError, AudioEventId, AudioVoiceId, BusId};
 use acacia_audio_device::{AudioMixer, AudioState};
 use acacia_audio_effects::effects::AudioEffectParameterValue;
 use acacia_audio_event_model::{AudioEvent, Instrument, StealingMode, Timeline};
@@ -207,7 +207,7 @@ fn live_update_uses_typed_effect_validation_and_rejects_stale_handles() {
     );
     assert!(
         AudioLiveEdit::VoiceVolume {
-            voice: VoiceId(999),
+            voice: AudioVoiceId(999),
             volume: 0.5,
             fade: Fade::NONE
         }

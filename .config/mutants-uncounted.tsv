@@ -15,7 +15,7 @@
 #   audio-device  only tests that need an audio device reach it
 acacia-asset	crates/acacia-asset/src/project_import_store/transaction.rs:372:31: replace match guard error.kind() == std::io::ErrorKind::AlreadyExists with true in ProjectImportWrite::publish_object	production	needs a filesystem error other than AlreadyExists at publish
 acacia-asset	crates/acacia-asset/src/registry.rs:289:81: replace != with == in AssetRegistry::register_entry	production	dead guard: validate_path_for_key and the by_path match run first
-acacia-audio-analysis	crates/acacia-audio-analysis/src/spectrum.rs:122:80: replace / with * in SpectrumOptions::validate	equivalent	no output can differ
+acacia-audio-analysis	crates/acacia-audio-analysis/src/spectrum.rs:122:80: replace / with * in AudioSpectrumOptions::validate	equivalent	no output can differ
 acacia-audio-codec	crates/acacia-audio-codec/src/stream/vorbis.rs:67:50: replace > with == in <impl AudioDecoder for VorbisDecoder>::decode	production	dead guard: lewton caps a block at 4096 frames per channel
 acacia-audio-event	crates/acacia-audio-event/src/plugin/process.rs:347:65: delete ! in refresh_output_route	production	acacia-audio-mixer's stream_route returns None under cpal 0.18.2, so the function never gets past current_route()?
 acacia-audio-io	crates/acacia-audio-io/src/output/device/build.rs:49:32: replace > with == in build_stream	audio-device	runs only inside a live cpal output stream callback, timed by a stopwatch it cannot inject

@@ -1,7 +1,7 @@
 use super::AudioEvents;
 use acacia_audio_core::AudioEventId;
 use acacia_audio_core::memory::buffer::DspBuffer;
-use acacia_audio_core::{AudioError, AudioMemory, VoiceId};
+use acacia_audio_core::{AudioError, AudioMemory, AudioVoiceId};
 use acacia_audio_device::AudioState;
 use acacia_audio_effects::{
     effects::AudioEffectKind, effects::AudioEffectParameterInfo, effects::AudioEffectParameterValue,
@@ -139,7 +139,11 @@ impl AudioEvents {
     }
 }
 
-pub(super) fn sync_effects(voice: VoiceId, desired: &[EventEffect], audio: &mut AudioState) -> Result<(), AudioError> {
+pub(super) fn sync_effects(
+    voice: AudioVoiceId,
+    desired: &[EventEffect],
+    audio: &mut AudioState,
+) -> Result<(), AudioError> {
     for (slot, effect) in desired.iter().enumerate() {
         let handle = audio.effect_handle(voice, slot).ok_or_else(invalid)?;
         if audio.effect_kind(handle) != Some(effect.schema.kind()) {

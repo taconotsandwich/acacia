@@ -5,8 +5,8 @@
 // function has the type the API file gives it.
 
 /// This API's entries for the plugin's export table, each with its signature.
-pub const LINKED_PLUGIN_B_EXPORTS: &[acacia_dylib::PluginExport] = &[
-    acacia_dylib::PluginExport {
+pub const LINKED_PLUGIN_B_EXPORTS: &[acacia::plugin::PluginExport] = &[
+    acacia::plugin::PluginExport {
         name: c"linked_plugin_b_value".as_ptr(),
         function: {
             const FUNCTION: unsafe extern "C" fn() -> i32 = linked_plugin_b_value;
@@ -14,7 +14,7 @@ pub const LINKED_PLUGIN_B_EXPORTS: &[acacia_dylib::PluginExport] = &[
         },
         signature: c"i32()".as_ptr(),
     },
-    acacia_dylib::PluginExport {
+    acacia::plugin::PluginExport {
         name: c"linked_plugin_b_add".as_ptr(),
         function: {
             const FUNCTION: unsafe extern "C" fn(i32, i32) -> i32 = linked_plugin_b_add;

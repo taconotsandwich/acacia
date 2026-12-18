@@ -8,20 +8,30 @@ use acacia_audio_mixer::command::ReflectCommand;
 
 use acacia_audio_mixer::mixer::state::{ReflectionLimits, ReflectionStorage};
 
-use acacia_audio_core::{AudioError, VoiceId};
+use acacia_audio_core::{AudioError, AudioVoiceId};
 use acacia_audio_spatial::spatial::paths::VoiceTap;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "operation", rename_all = "snake_case")]
 pub enum Recorded {
-    Prepare { limits: ReflectionLimits },
-    SetVoiceTaps { voice_id: VoiceId, taps: Vec<VoiceTap> },
+    Prepare {
+        limits: ReflectionLimits,
+    },
+    SetVoiceTaps {
+        voice_id: AudioVoiceId,
+        taps: Vec<VoiceTap>,
+    },
 }
 #[derive(Debug, Serialize)]
 #[serde(tag = "operation", rename_all = "snake_case")]
 pub(super) enum Borrowed<'a> {
-    Prepare { limits: ReflectionLimits },
-    SetVoiceTaps { voice_id: VoiceId, taps: &'a [VoiceTap] },
+    Prepare {
+        limits: ReflectionLimits,
+    },
+    SetVoiceTaps {
+        voice_id: AudioVoiceId,
+        taps: &'a [VoiceTap],
+    },
 }
 
 pub(super) fn capture(command: &ReflectCommand) -> Option<Borrowed<'_>> {

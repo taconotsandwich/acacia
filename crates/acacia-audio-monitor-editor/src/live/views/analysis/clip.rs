@@ -10,7 +10,7 @@ use std::time::{Duration, Instant};
 use acacia_app::App;
 use acacia_audio::{
     AudioClip, AudioClipAnalysis, AudioClipAnalysisOptions, AudioClipAnalysisState, AudioClipLoadType, AudioPlugin,
-    AudioState, LoudnessInspection, SpectrumInspection, SpectrumOptions, SpectrumSnapshot,
+    AudioSpectrumOptions, AudioSpectrumSnapshot, AudioState, LoudnessInspection, SpectrumInspection,
 };
 use acacia_loader::AssetLoaderPlugin;
 
@@ -50,7 +50,7 @@ pub struct ClipRun {
 }
 
 impl ClipRun {
-    pub fn start(path: PathBuf, options: SpectrumOptions) -> Result<Self, SpectrumAnalysisError> {
+    pub fn start(path: PathBuf, options: AudioSpectrumOptions) -> Result<Self, SpectrumAnalysisError> {
         let mailbox = Arc::new(Mailbox::default());
         let stop = Arc::new(AtomicBool::new(false));
         let (worker_mailbox, worker_stop) = (Arc::clone(&mailbox), Arc::clone(&stop));
@@ -82,7 +82,7 @@ impl Drop for ClipRun {
 
 fn read(
     path: &Path,
-    options: SpectrumOptions,
+    options: AudioSpectrumOptions,
     mailbox: &Mailbox<ClipReading>,
     stop: &AtomicBool,
 ) -> Result<(), String> {
@@ -101,7 +101,7 @@ fn read(
         &app.world.resource::<AudioState>().memory(),
     )
     .map_err(|error| error.to_string())?;
-    let mut snapshot = SpectrumSnapshot::default();
+    let mut snapshot = AudioSpectrumSnapshot::default();
     let mut most: Option<SpectrumInspection> = None;
     let mut published = Instant::now();
     while !stop.load(Ordering::Acquire) {

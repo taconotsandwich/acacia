@@ -1,7 +1,7 @@
 use crate::config::{AudioBusConfig, AudioMixerSettings};
 use crate::mixer::MixerEngine;
 use crate::{AudioCommand, VoiceStart};
-use acacia_audio_core::{AudioSpeakerLayout, BusId, VoiceId};
+use acacia_audio_core::{AudioSpeakerLayout, AudioVoiceId, BusId};
 use acacia_audio_spatial::reverb_snapshot::{RecordedAudioRoomSend3D, RecordedAudioSendPayload};
 use acacia_audio_spatial::{MAX_REVERB_BUSES, RecordedAudioReverbZones, SpatialParams};
 use acacia_audio_voice::voice::source::VoiceSource;
@@ -35,7 +35,7 @@ fn a_room_send_fades_in_on_the_dsp_clock() {
     });
     engine
         .apply_command(AudioCommand::PlayVoice {
-            voice_id: VoiceId(1),
+            voice_id: AudioVoiceId(1),
             source: VoiceSource::Buffer,
             clip_data: Arc::from([1.0; 512]),
             clip_sample_rate: 1_000,

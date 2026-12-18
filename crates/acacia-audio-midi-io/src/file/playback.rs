@@ -1,7 +1,7 @@
 use acacia_audio_midi::{file::MidiFileTimedEvent, file::MidiFileTimeline};
 
 use crate::MidiHost;
-use acacia_audio_clock::ScheduledTime;
+use acacia_audio_clock::AudioScheduledTime;
 use acacia_audio_core::AudioError;
 use acacia_audio_midi::file::cursor::Cursor;
 use acacia_audio_midi::file::invalid;
@@ -33,7 +33,7 @@ pub struct MidiFilePlaybackStatus {
 pub struct MidiFilePlayback {
     runtime: super::super::runtime::Runtime,
     cursor: Cursor,
-    at: ScheduledTime,
+    at: AudioScheduledTime,
     fixed_start: Option<u64>,
     shift: u64,
     paused_at: Option<u64>,
@@ -46,7 +46,7 @@ impl MidiFilePlayback {
     pub fn new(
         audio: &impl MidiHost,
         timeline: MidiFileTimeline,
-        at: impl Into<ScheduledTime>,
+        at: impl Into<AudioScheduledTime>,
     ) -> Result<Self, AudioError> {
         let runtime = super::super::runtime::Runtime::new(audio)?;
         let at = at.into();

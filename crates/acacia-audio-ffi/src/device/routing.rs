@@ -23,7 +23,12 @@ pub fn tap(value: u8) -> Result<AudioSendTap, AudioError> {
 pub extern "C" fn acacia_audio_voice_set_send(voice: u32, target: u32, level: f32, pre_fader: u8) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         super::voice::with_audio_state_mut(|state| {
-            state.set_send(acacia_audio_core::VoiceId(voice), BusId(target), level, tap(pre_fader)?)
+            state.set_send(
+                acacia_audio_core::AudioVoiceId(voice),
+                BusId(target),
+                level,
+                tap(pre_fader)?,
+            )
         })
     })
 }
@@ -34,7 +39,7 @@ pub extern "C" fn acacia_audio_voice_get_send(voice: u32, target: u32, pre_fader
     acacia_ffi_abi::guard(|| {
         let result =
             acacia_scripting_core::ffi::access::read_resource_optional::<acacia_audio_device::AudioState, _>(|state| {
-                state.send_level(acacia_audio_core::VoiceId(voice), BusId(target), tap(pre_fader)?)
+                state.send_level(acacia_audio_core::AudioVoiceId(voice), BusId(target), tap(pre_fader)?)
             });
         match result {
             Some(Some(Ok(level))) => level,
@@ -55,7 +60,7 @@ pub extern "C" fn acacia_audio_voice_get_send(voice: u32, target: u32, pre_fader
 pub extern "C" fn acacia_audio_voice_remove_send(voice: u32, target: u32, pre_fader: u8) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         super::voice::with_audio_state_mut(|state| {
-            state.remove_send(acacia_audio_core::VoiceId(voice), BusId(target), tap(pre_fader)?)
+            state.remove_send(acacia_audio_core::AudioVoiceId(voice), BusId(target), tap(pre_fader)?)
         })
     })
 }
@@ -128,7 +133,9 @@ pub extern "C" fn acacia_audio_bus_clear_sidechain(bus: u32) -> StatusCode {
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_set_reverb_level(voice: u32, level: f32) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        super::voice::with_audio_state_mut(|audio| audio.set_reverb_level(acacia_audio_core::VoiceId(voice), level))
+        super::voice::with_audio_state_mut(|audio| {
+            audio.set_reverb_level(acacia_audio_core::AudioVoiceId(voice), level)
+        })
     })
 }
 
@@ -142,7 +149,7 @@ pub extern "C" fn acacia_audio_voice_get_reverb_level(voice: u32, level: acacia_
         crate::value::write(
             level,
             acacia_scripting_core::ffi::access::read_resource::<acacia_audio_device::AudioState, _>(|audio| {
-                audio.voice_reverb_level(acacia_audio_core::VoiceId(voice))
+                audio.voice_reverb_level(acacia_audio_core::AudioVoiceId(voice))
             })
             .and_then(|result| result.map_err(super::status_from_audio_error)),
         )

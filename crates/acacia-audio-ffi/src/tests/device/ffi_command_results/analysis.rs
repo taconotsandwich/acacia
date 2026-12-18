@@ -51,7 +51,7 @@ fn command_replay_analysis_matches_live_taps_and_checks_buffers_before_consuming
     run.control
         .start_spectrum(
             BusId(0),
-            &SpectrumOptions {
+            &AudioSpectrumOptions {
                 window_size: 256,
                 hop_size: 31,
                 min_hz: 1125.0,

@@ -2,7 +2,7 @@
 use super::MidiSchedulerInternal as _;
 use super::{MidiPortInfo, MidiQueueStatus, MidiScheduleId, MidiScheduler};
 use crate::MidiHost;
-use acacia_audio_clock::ScheduledTime;
+use acacia_audio_clock::AudioScheduledTime;
 use acacia_audio_core::AudioError;
 use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_midi::{MidiQueueOptions, message::MidiMessage};
@@ -140,7 +140,11 @@ impl MidiOutput {
         &self.port
     }
 
-    pub fn schedule(&self, at: impl Into<ScheduledTime>, message: MidiMessage) -> Result<MidiScheduleId, AudioError> {
+    pub fn schedule(
+        &self,
+        at: impl Into<AudioScheduledTime>,
+        message: MidiMessage,
+    ) -> Result<MidiScheduleId, AudioError> {
         self.with_scheduler(|scheduler| scheduler.schedule(at, message))
     }
 
@@ -204,13 +208,13 @@ impl MidiOutput {
 
 #[cfg(feature = "script-bridge")]
 pub trait MidiOutputInternal: Sized {
-    fn schedule_bytes(&self, at: ScheduledTime, bytes: &[u8]) -> Result<MidiScheduleId, AudioError>;
+    fn schedule_bytes(&self, at: AudioScheduledTime, bytes: &[u8]) -> Result<MidiScheduleId, AudioError>;
     fn send_bytes(&self, bytes: &[u8]) -> Result<MidiScheduleId, AudioError>;
 }
 
 #[cfg(feature = "script-bridge")]
 impl MidiOutputInternal for MidiOutput {
-    fn schedule_bytes(&self, at: ScheduledTime, bytes: &[u8]) -> Result<MidiScheduleId, AudioError> {
+    fn schedule_bytes(&self, at: AudioScheduledTime, bytes: &[u8]) -> Result<MidiScheduleId, AudioError> {
         self.with_scheduler(|scheduler| scheduler.schedule_bytes(at, bytes))
     }
 

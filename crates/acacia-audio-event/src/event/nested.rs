@@ -7,7 +7,7 @@ use acacia_loader::Handle;
 
 use super::tick::EventTick;
 use super::{AudioEvents, EventInstance, EventState};
-use acacia_audio_clock::ScheduledTime;
+use acacia_audio_clock::AudioScheduledTime;
 use acacia_audio_core::AudioError;
 use acacia_audio_core::AudioEventId;
 use acacia_audio_event_model::parameter_value::invalid;
@@ -146,7 +146,7 @@ impl AudioEvents {
         definition: Arc<AudioEvent>,
         event: &str,
         parameters: &BTreeMap<String, f32>,
-        at: Option<ScheduledTime>,
+        at: Option<AudioScheduledTime>,
     ) -> Result<AudioEventId, AudioError> {
         let child = self.start_referenced(instance, definition, event, parameters, at)?;
         let child_instance = self.instances.get_mut(&child).expect("created child");

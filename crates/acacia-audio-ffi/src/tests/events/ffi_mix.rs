@@ -3,7 +3,7 @@ use acacia_audio_device::AudioState;
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::mixer::state::delivery::MixerDeliveryInternal;
 use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings, state::options::AudioPlayOptions};
-use acacia_audio_voice::voice::oscillator::OscillatorOptions;
+use acacia_audio_voice::voice::oscillator::AudioOscillatorOptions;
 use acacia_ecs::world::World;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 
@@ -37,7 +37,7 @@ impl Session {
         mixer.clock = audio.clock_handle();
         audio
             .play_oscillator(
-                OscillatorOptions {
+                AudioOscillatorOptions {
                     frequency: 300.0,
                     ..Default::default()
                 },

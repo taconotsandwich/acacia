@@ -7,9 +7,10 @@
 //! slices, and the canonical text is what a consumer reads instead of loading
 //! the plugin.
 //!
-//! Carrying it here keeps a test that needs the document off generating and
-//! compiling a crate of its own, and it takes no dependency the library does not
-//! already have.
+//! Carrying it beside the plugin keeps a test that needs the document off
+//! generating and compiling a crate of its own. It links the script host the
+//! plugin reaches through the facade, which is the engine's side of the
+//! boundary, so it is a package of its own and the plugin names only `acacia`.
 
 extern crate script_plugin;
 

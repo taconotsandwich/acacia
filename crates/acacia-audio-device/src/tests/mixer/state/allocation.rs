@@ -18,7 +18,7 @@ fn matrix_voice_command(
     playback_rate: f32,
 ) -> AudioCommand {
     AudioCommand::PlayVoice {
-        voice_id: VoiceId(id),
+        voice_id: AudioVoiceId(id),
         source: VoiceSource::Buffer,
         clip_data,
         clip_sample_rate: source_rate,

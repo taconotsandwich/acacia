@@ -1,7 +1,7 @@
 use super::evidence::failure;
 use acacia_audio::{
-    AudioClip, AudioState, ChannelMixMatrix, AudioEffectConfig, Fade, AudioPlayOptions,
-    TimeStretchOptions, TimeStretchQuality, VoiceId,
+    AudioClip, AudioState, AudioChannelMixMatrix, AudioEffectConfig, Fade, AudioPlayOptions,
+    AudioTimeStretchOptions, TimeStretchQuality, AudioVoiceId,
 };
 use acacia_test::native::{Expect, TestContext};
 use acacia_test::TestFailure;
@@ -13,7 +13,7 @@ const FRAMES: usize = 8192;
 pub(super) fn check(
     audio: &mut AudioState,
     test: &mut TestContext,
-    baseline: VoiceId,
+    baseline: AudioVoiceId,
 ) -> Result<(), TestFailure> {
     audio.pause(baseline).map_err(failure)?;
     audio.render(256).map_err(failure)?;
@@ -35,7 +35,7 @@ fn qualify(audio: &mut AudioState, test: &mut TestContext) -> Result<(), TestFai
     let clip = AudioClip::buffered(samples.into(), RATE, 2, u64::from(RATE) * 2, 1.0);
     let options = AudioPlayOptions {
         looping: true,
-        mix_matrix: Some(ChannelMixMatrix::new(2, 2, vec![1.0, 0.0, 0.0, 1.0]).map_err(failure)?),
+        mix_matrix: Some(AudioChannelMixMatrix::new(2, 2, vec![1.0, 0.0, 0.0, 1.0]).map_err(failure)?),
         ..Default::default()
     };
     let mut lookaheads = Vec::new();
@@ -48,7 +48,7 @@ fn qualify(audio: &mut AudioState, test: &mut TestContext) -> Result<(), TestFai
             .play(
                 &clip,
                 &AudioPlayOptions {
-                    time_stretch: TimeStretchOptions {
+                    time_stretch: AudioTimeStretchOptions {
                         tempo: 0.75,
                         transpose_semitones: 12.0,
                         quality,
@@ -120,7 +120,7 @@ fn qualify(audio: &mut AudioState, test: &mut TestContext) -> Result<(), TestFai
 
 fn measure(
     audio: &AudioState,
-    voice: VoiceId,
+    voice: AudioVoiceId,
     tempo: f64,
     frequency: f64,
 ) -> Result<(), TestFailure> {

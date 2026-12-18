@@ -179,10 +179,10 @@ fn transpose_modulation_and_presets_prepare_atomically_and_reject_generators() {
     assert_frequency(&mut f, 750.0);
     let oscillator = f
         .audio
-        .play_oscillator(OscillatorOptions::default(), &AudioPlayOptions::default())
+        .play_oscillator(AudioOscillatorOptions::default(), &AudioPlayOptions::default())
         .unwrap();
     let queued = f.commands.len();
-    for voice in [oscillator, VoiceId(u32::MAX)] {
+    for voice in [oscillator, AudioVoiceId(u32::MAX)] {
         assert!(f.audio.set_modulator(voice, 0, Some(modulator)).is_err());
         assert!(f.audio.apply_preset(voice, &preset).is_err());
         assert_eq!(f.commands.len(), queued);
@@ -190,7 +190,7 @@ fn transpose_modulation_and_presets_prepare_atomically_and_reject_generators() {
     assert!(
         f.audio
             .play_oscillator(
-                OscillatorOptions::default(),
+                AudioOscillatorOptions::default(),
                 &AudioPlayOptions {
                     preset: Some(preset),
                     ..Default::default()
@@ -322,7 +322,7 @@ fn unprepared_and_mismatched_transposition_commands_are_rejected_without_callbac
         None,
         Some(
             acacia_audio_voice::voice::time_stretch::PreparedTimeStretch::new(
-                TimeStretchOptions::default(),
+                AudioTimeStretchOptions::default(),
                 2,
                 RATE,
                 &acacia_audio_core::AudioMemory::default(),
@@ -331,7 +331,7 @@ fn unprepared_and_mismatched_transposition_commands_are_rejected_without_callbac
         ),
         Some(
             acacia_audio_voice::voice::time_stretch::PreparedTimeStretch::new(
-                TimeStretchOptions::default(),
+                AudioTimeStretchOptions::default(),
                 1,
                 RATE / 2,
                 &acacia_audio_core::AudioMemory::default(),

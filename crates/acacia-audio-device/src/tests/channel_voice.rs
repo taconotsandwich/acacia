@@ -1,4 +1,4 @@
-use acacia_audio_core::{AudioError, BusId, channels::ChannelMixMatrix, clip::AudioClip, clip::AudioClipData};
+use acacia_audio_core::{AudioError, BusId, channels::AudioChannelMixMatrix, clip::AudioClip, clip::AudioClipData};
 
 use crate::{AudioState, source_graph::AudioSourceGraphDefinition, source_graph::SourceGraphNodeKind};
 use acacia_audio_clock::Fade;
@@ -8,8 +8,8 @@ use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings, stat
 use acacia_audio_pcm::push::AudioPcmStreamOptions;
 use acacia_audio_source_graph::{GraphPin, SourceGraphOptions};
 use acacia_audio_voice::{
-    voice::granular::GranularOptions, voice::oscillator::OscillatorOptions, voice::source::AudioPlaybackState,
-    voice::time_stretch::TimeStretchOptions,
+    voice::granular::GranularOptions, voice::oscillator::AudioOscillatorOptions, voice::source::AudioPlaybackState,
+    voice::time_stretch::AudioTimeStretchOptions,
 };
 use crossbeam_channel::Receiver;
 
@@ -54,8 +54,8 @@ fn render(mixer: &mut MixerEngine, rx: &Receiver<AudioCommand>, output: &mut [f3
     assert_eq!((memory.allocations, memory.deallocations), (0, 0));
 }
 
-fn stereo(gains: [f32; 4]) -> ChannelMixMatrix {
-    ChannelMixMatrix::new(2, 2, gains.to_vec()).unwrap()
+fn stereo(gains: [f32; 4]) -> AudioChannelMixMatrix {
+    AudioChannelMixMatrix::new(2, 2, gains.to_vec()).unwrap()
 }
 
 #[test]
@@ -63,7 +63,7 @@ fn eight_channel_sources_use_every_column_of_a_stereo_matrix() {
     let (mut audio, mut mixer, rx) = engine(8);
     let frame = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8];
     let source = AudioClip::buffered(frame.repeat(128).into(), 48_000, 8, 128, 0.0);
-    let matrix = ChannelMixMatrix::new(
+    let matrix = AudioChannelMixMatrix::new(
         8,
         2,
         vec![
@@ -93,8 +93,8 @@ fn matrix_validation_and_backpressure_preserve_the_last_accepted_routing() {
     let (mut audio, _, rx) = engine(1);
     let source = clip(2, 48_000);
     for invalid in [
-        ChannelMixMatrix::new(1, 2, vec![1.0; 2]).unwrap(),
-        ChannelMixMatrix::new(2, 1, vec![1.0; 2]).unwrap(),
+        AudioChannelMixMatrix::new(1, 2, vec![1.0; 2]).unwrap(),
+        AudioChannelMixMatrix::new(2, 1, vec![1.0; 2]).unwrap(),
     ] {
         assert!(
             audio
@@ -125,7 +125,7 @@ fn matrix_validation_and_backpressure_preserve_the_last_accepted_routing() {
     ));
     assert_eq!(audio.voice_mix_matrix(voice).unwrap(), Some(&original));
     rx.recv().unwrap();
-    let invalid = ChannelMixMatrix::new(1, 2, vec![1.0; 2]).unwrap();
+    let invalid = AudioChannelMixMatrix::new(1, 2, vec![1.0; 2]).unwrap();
     assert!(audio.set_voice_mix_matrix(voice, Some(&invalid)).is_err());
     assert!(rx.is_empty());
     let mut next = stereo([0.0, 1.0, -1.0, 0.0]);
@@ -197,11 +197,11 @@ fn buffered_and_pcm_sources_apply_matrices_after_resampling_and_time_stretch() {
     for stream in [false, true] {
         for rate in [48_000, 32_000] {
             for stretched in [false, true] {
-                let run = |matrix: ChannelMixMatrix| {
+                let run = |matrix: AudioChannelMixMatrix| {
                     let (mut audio, mut mixer, rx) = engine(16);
                     let source = clip(2, rate);
                     let mut writer = None;
-                    let options = TimeStretchOptions {
+                    let options = AudioTimeStretchOptions {
                         tempo: if stretched { 1.25 } else { 1.0 },
                         ..Default::default()
                     };
@@ -270,7 +270,7 @@ fn mismatched_raw_matrix_commands_are_rejected_without_callback_deallocation() {
         voice_id: voice,
         matrix: Some(
             acacia_audio_core::PreparedMixMatrix::new(
-                ChannelMixMatrix::new(1, 2, vec![1.0; 2]).unwrap(),
+                AudioChannelMixMatrix::new(1, 2, vec![1.0; 2]).unwrap(),
                 &audio.memory(),
             )
             .unwrap(),
@@ -301,12 +301,16 @@ fn oscillator_graph_and_granular_voices_route_their_generated_channels() {
                 vec![1.0, 1.0]
             };
             let options = AudioPlayOptions {
-                mix_matrix: Some(ChannelMixMatrix::new(channels, 2, if custom { gains } else { identity }).unwrap()),
+                mix_matrix: Some(
+                    AudioChannelMixMatrix::new(channels, 2, if custom { gains } else { identity }).unwrap(),
+                ),
                 ..Default::default()
             };
             match source_kind {
                 0 => {
-                    audio.play_oscillator(OscillatorOptions::default(), &options).unwrap();
+                    audio
+                        .play_oscillator(AudioOscillatorOptions::default(), &options)
+                        .unwrap();
                 }
                 1 => {
                     let mut graph = AudioSourceGraphDefinition::default();
@@ -314,7 +318,7 @@ fn oscillator_graph_and_granular_voices_route_their_generated_channels() {
                         .node(
                             1,
                             SourceGraphNodeKind::Oscillator {
-                                options: OscillatorOptions::default(),
+                                options: AudioOscillatorOptions::default(),
                             },
                         )
                         .output("audio", GraphPin::new(1, "audio"));

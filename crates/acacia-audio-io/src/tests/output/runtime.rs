@@ -46,7 +46,7 @@ fn refused_output_replacement_preserves_published_resources_and_playback() {
         .try_send(RuntimeAudioCommand {
             generation,
             command: AudioCommand::PlayVoice {
-                voice_id: VoiceId(1),
+                voice_id: AudioVoiceId(1),
                 source: VoiceSource::Buffer,
                 clip_data: (0..64).map(|frame| frame as f32).collect(),
                 clip_sample_rate: 48_000,

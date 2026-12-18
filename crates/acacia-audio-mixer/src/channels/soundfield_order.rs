@@ -5,7 +5,7 @@ use glam::{DVec3, Quat, Vec3};
 
 use crate::AmbisonicOrder;
 use acacia_audio_core::channels::ambisonics::normalize_rotation;
-use acacia_audio_core::{AmbisonicFormat, AudioError, AudioMemory, AudioSpeakerLayout, ChannelMixMatrix, Speaker};
+use acacia_audio_core::{AmbisonicFormat, AudioChannelMixMatrix, AudioError, AudioMemory, AudioSpeakerLayout, Speaker};
 use acacia_audio_spatial::spatial::speakers::SpeakerPanner;
 
 /// Virtual speakers of the all-round decoder, enough to resolve fifth order.
@@ -17,7 +17,7 @@ const MAX_ENERGY_ANGLE: f64 = 137.9;
 impl AmbisonicOrder {
     /// Encode mono PCM at a finite, nonzero direction in the Ambisonics axes:
     /// X forward, Y left, Z up. Channels are ACN with SN3D normalization.
-    pub fn encoding_matrix(self, direction: Vec3) -> Result<ChannelMixMatrix, AudioError> {
+    pub fn encoding_matrix(self, direction: Vec3) -> Result<AudioChannelMixMatrix, AudioError> {
         self.validate()?;
         if self.0 == 1 {
             return AmbisonicFormat::Ambix.encoding_matrix(direction);
@@ -29,7 +29,7 @@ impl AmbisonicOrder {
             .ok_or_else(|| invalid("encoding direction must be finite and nonzero"))?;
         let mut basis = vec![0.0; usize::from(self.channel_count())];
         harmonics(usize::from(self.0), direction, &mut basis);
-        ChannelMixMatrix::new(
+        AudioChannelMixMatrix::new(
             1,
             self.channel_count(),
             basis.into_iter().map(|gain| gain as f32).collect(),
@@ -41,7 +41,7 @@ impl AmbisonicOrder {
     /// virtual speakers with max-rE weights and pan those over the layout, at
     /// the mean energy of the first-order decoder, so raising the order keeps
     /// the level. A single full-range speaker uses W. LFE remains silent.
-    pub fn decoding_matrix(self, layout: &AudioSpeakerLayout) -> Result<ChannelMixMatrix, AudioError> {
+    pub fn decoding_matrix(self, layout: &AudioSpeakerLayout) -> Result<AudioChannelMixMatrix, AudioError> {
         self.rotated_decoding_matrix(layout, Quat::IDENTITY)
     }
 
@@ -50,7 +50,7 @@ impl AmbisonicOrder {
         self,
         layout: &AudioSpeakerLayout,
         rotation: Quat,
-    ) -> Result<ChannelMixMatrix, AudioError> {
+    ) -> Result<AudioChannelMixMatrix, AudioError> {
         self.validate()?;
         let rotation = normalize_rotation(rotation)?;
         let first = AmbisonicFormat::Ambix.decoding_matrix(layout)?;
@@ -70,7 +70,7 @@ impl AmbisonicOrder {
         } else {
             all_round(usize::from(self.0), layout, rotation, first.gains())?
         };
-        ChannelMixMatrix::new(self.channel_count(), speakers.len() as u16, gains)
+        AudioChannelMixMatrix::new(self.channel_count(), speakers.len() as u16, gains)
     }
 }
 
@@ -182,7 +182,7 @@ fn mean_energy(gains: impl Iterator<Item = f64>, channels: usize) -> f64 {
 }
 
 /// A single full-range speaker has no direction to keep.
-fn omnidirectional(first: &ChannelMixMatrix, channels: usize) -> Vec<f32> {
+fn omnidirectional(first: &AudioChannelMixMatrix, channels: usize) -> Vec<f32> {
     let mut gains = vec![0.0; first.output_channels() * channels];
     for (row, frame) in gains.chunks_exact_mut(channels).enumerate() {
         frame[0] = first.gains()[row * first.input_channels()];
@@ -190,7 +190,7 @@ fn omnidirectional(first: &ChannelMixMatrix, channels: usize) -> Vec<f32> {
     gains
 }
 
-fn rotate_first_order(decoder: &ChannelMixMatrix, rotation: Quat) -> Result<ChannelMixMatrix, AudioError> {
+fn rotate_first_order(decoder: &AudioChannelMixMatrix, rotation: Quat) -> Result<AudioChannelMixMatrix, AudioError> {
     let turn = AmbisonicFormat::Ambix.rotation_matrix(rotation)?;
     let mut gains = vec![0.0; decoder.gains().len()];
     for (speaker, row) in decoder
@@ -206,7 +206,7 @@ fn rotate_first_order(decoder: &ChannelMixMatrix, rotation: Quat) -> Result<Chan
                 .sum();
         }
     }
-    ChannelMixMatrix::new(4, decoder.output_channels() as u16, gains)
+    AudioChannelMixMatrix::new(4, decoder.output_channels() as u16, gains)
 }
 
 #[cfg(test)]

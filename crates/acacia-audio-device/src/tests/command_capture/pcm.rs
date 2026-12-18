@@ -57,7 +57,7 @@ fn finished(log: AudioCommandCaptureLog, expected: &[f32], chunk: usize) -> (Aud
     (replay, ids)
 }
 
-fn voice(run: &mut Run, capacity: u32) -> (VoiceId, AudioPcmSubscription) {
+fn voice(run: &mut Run, capacity: u32) -> (AudioVoiceId, AudioPcmSubscription) {
     let voice = run
         .audio
         .play(

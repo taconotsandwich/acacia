@@ -4,7 +4,7 @@ use crate::command_capture::AudioCommandCaptureLog;
 use crate::command_capture::AudioCommandReplay;
 use acacia_audio_capture_api::AudioCheckpointStatus;
 use acacia_audio_capture_api::AudioCommandCaptureOptions;
-use acacia_audio_clock::ScheduledTime;
+use acacia_audio_clock::AudioScheduledTime;
 use acacia_audio_effects::effects::AudioEffectConfig;
 use acacia_audio_mixer::config::AudioBusConfig;
 use acacia_audio_mixer::config::AudioMixerSettings;
@@ -22,7 +22,7 @@ use acacia_zone::{PlacedZone3D, ZoneLayerMask};
 
 use acacia_audio_mixer::state::options::AudioPlayOptions;
 
-fn voice(run: &mut Run, volume: f32, at: Option<ScheduledTime>) -> VoiceId {
+fn voice(run: &mut Run, volume: f32, at: Option<AudioScheduledTime>) -> AudioVoiceId {
     run.audio
         .play(
             &clip(),

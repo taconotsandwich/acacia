@@ -4,7 +4,7 @@
 
 use acacia_audio::{
     AudioEffect, AudioEffectConfig, AudioEffectInspection, AudioEffectTargetKind, AudioInspection, AudioLiveEdit,
-    AudioProcessorsInspection, VoiceId,
+    AudioProcessorsInspection, AudioVoiceId,
 };
 use acacia_audio_mixer::event::automation::MASTER_BUS;
 use acacia_audio_mixer_control::control::EffectLoadState;
@@ -17,7 +17,7 @@ use super::rack::{effect_kind, parameter_value};
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum LiveTarget {
     Bus(String),
-    Voice(VoiceId),
+    Voice(AudioVoiceId),
 }
 
 impl LiveTarget {
@@ -31,7 +31,7 @@ impl LiveTarget {
             Some(voice) => voice
                 .trim()
                 .parse()
-                .map(|voice| Self::Voice(VoiceId(voice)))
+                .map(|voice| Self::Voice(AudioVoiceId(voice)))
                 .map_err(|source| LiveMixError::InvalidVoiceNumber {
                     value: voice.to_owned(),
                     source,

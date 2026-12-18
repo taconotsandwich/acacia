@@ -9,7 +9,7 @@ use glam::Vec3;
 use super::play::validate_non_negative;
 use super::{AudioState, TrackedVoice};
 use acacia_audio_clock::Fade;
-use acacia_audio_core::{AudioError, AudioRenderState, VoiceId, validate_render_format};
+use acacia_audio_core::{AudioError, AudioRenderState, AudioVoiceId, validate_render_format};
 use acacia_audio_io::input::{MonitorHost, StreamPlay};
 use acacia_audio_io::output::AudioOutputFormat;
 use acacia_audio_mixer::command::{AudioCommand, VoiceStart};
@@ -24,7 +24,7 @@ use acacia_audio_voice::voice::stream::StreamingVoiceProducer;
 #[derive(Debug)]
 struct PcmStreamBackend {
     producer: StreamingVoiceProducer,
-    voice: VoiceId,
+    voice: AudioVoiceId,
     completion: AudioPcmStreamCompletion,
 }
 
@@ -50,7 +50,7 @@ impl AudioPcmStreamCompletionState for VoicePcmStreamCompletion {
 }
 
 impl AudioPcmStreamBackend for PcmStreamBackend {
-    fn voice(&self) -> VoiceId {
+    fn voice(&self) -> AudioVoiceId {
         self.voice
     }
 
@@ -182,7 +182,7 @@ impl AudioState {
         &mut self,
         stream: StreamingVoiceConsumer,
         play: StreamPlay,
-    ) -> Result<(VoiceId, VoiceMonitor), AudioError> {
+    ) -> Result<(AudioVoiceId, VoiceMonitor), AudioError> {
         play.concurrency.validate()?;
         self.reconcile_voices();
         let storage = self.tracked_voices.prepare_growth(1, &self.memory())?;
@@ -198,7 +198,7 @@ impl AudioState {
                 .expect("validated stream channels"),
         )?;
         let voice = VirtualVoice {
-            id: VoiceId(0),
+            id: AudioVoiceId(0),
             position: Vec3::ZERO,
             velocity: Vec3::ZERO,
             volume: play.volume,
@@ -329,15 +329,15 @@ impl MonitorHost for AudioState {
         &mut self,
         stream: StreamingVoiceConsumer,
         play: StreamPlay,
-    ) -> Result<(VoiceId, VoiceMonitor), AudioError> {
+    ) -> Result<(AudioVoiceId, VoiceMonitor), AudioError> {
         AudioState::play_stream(self, stream, play)
     }
 
-    fn voice_state(&self, voice: VoiceId) -> AudioPlaybackState {
+    fn voice_state(&self, voice: AudioVoiceId) -> AudioPlaybackState {
         AudioState::voice_state(self, voice)
     }
 
-    fn stop(&mut self, voice: VoiceId, fade: Fade) -> Result<(), AudioError> {
+    fn stop(&mut self, voice: AudioVoiceId, fade: Fade) -> Result<(), AudioError> {
         AudioState::stop(self, voice, fade)
     }
 }

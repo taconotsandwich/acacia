@@ -86,14 +86,34 @@ fn resolve_with(
     // Ask Cargo for this package's normal edges so an unrelated member cannot
     // enable its optional script dependency. Package IDs and the workspace root
     // still come from the versioned metadata format.
-    let mut command = tree_command(project_dir, plugin, &package.id, target, role)?;
-    let tree =
-        String::from_utf8(run(&mut command)?).map_err(|failure| error(format!("invalid cargo tree: {failure}")))?;
-    let mut packages = tree.lines().filter_map(|line| line.split_whitespace().next());
-    if packages.next() != Some(plugin.package_name.as_str()) {
+    let tree = |query: &[&str]| {
+        let mut command = tree_command(project_dir, plugin, &package.id, target, role, query)?;
+        String::from_utf8(run(&mut command)?).map_err(|failure| error(format!("invalid cargo tree: {failure}")))
+    };
+    let dependencies = tree(&DIRECT_DEPENDENCIES)?;
+    // Each line is `{p}|{f}`: the package, then the features Cargo turned on
+    // for it. A feature name holds no `|`, so the last one splits the two.
+    let mut packages = dependencies.lines().filter_map(|line| {
+        let (package, features) = line.rsplit_once('|')?;
+        Some((package.split_whitespace().next()?, features))
+    });
+    if packages.next().map(|(name, _)| name) != Some(plugin.package_name.as_str()) {
         return Err(error(format!("Cargo returned no tree for {}", package.name)));
     }
-    let scripts = packages.any(|name| name == "acacia-script-rs");
+    let (mut script_crate, mut facade_script) = (false, false);
+    for (name, features) in packages {
+        script_crate |= name == super::SCRIPT_API;
+        facade_script |= name == super::FACADE
+            && features
+                .split(',')
+                .any(|feature| feature == super::FACADE_SCRIPT_FEATURE);
+    }
+    // Cargo unifies a dependency's features across the graph, so another crate
+    // the plugin depends on may be what turned the facade's `script` on. Only
+    // the plugin's own turning it on counts, as only its own dependency on
+    // `acacia-script-rs` does.
+    let scripts =
+        script_crate || (facade_script && turns_on_facade_script(&tree(&FACADE_FEATURES)?, &plugin.package_name));
     Ok(PluginGraph {
         scripts,
         workspace_root: metadata.workspace_root,
@@ -121,29 +141,61 @@ fn metadata_command(
     Ok(command)
 }
 
+/// The `cargo tree` query for a plugin's direct normal dependencies, one per
+/// line as `{p}|{f}`, after the plugin itself.
+const DIRECT_DEPENDENCIES: [&str; 8] = [
+    "--depth", "1", "--edges", "normal", "--prefix", "none", "--format", "{p}|{f}",
+];
+
+/// The `cargo tree` query for what turns each of the facade's features on: the
+/// inverted feature tree of `acacia`, two levels deep, each line prefixed with
+/// its depth.
+const FACADE_FEATURES: [&str; 10] = [
+    "--depth",
+    "2",
+    "--edges",
+    "normal,features",
+    "--invert",
+    super::FACADE,
+    "--prefix",
+    "depth",
+    "--format",
+    "{p}",
+];
+
+/// Whether `package` itself turns on the facade's `script` feature in `tree`,
+/// the output of the [`FACADE_FEATURES`] query: under the `script` feature node
+/// at depth 1, the package, through its dependency, or one of its own features
+/// at depth 2.
+fn turns_on_facade_script(tree: &str, package: &str) -> bool {
+    let script = format!("{} feature \"{}\"", super::FACADE, super::FACADE_SCRIPT_FEATURE);
+    let mut under_script = false;
+    for line in tree.lines() {
+        let (depth, node) = line.split_at(line.bytes().take_while(u8::is_ascii_digit).count());
+        match depth {
+            "1" => under_script = node == script,
+            "2" if under_script && node.split_whitespace().next() == Some(package) => return true,
+            _ => {}
+        }
+    }
+    false
+}
+
+/// `cargo tree` for `package` on `target` with the plugin's build features,
+/// asking `query`.
 fn tree_command(
     project_dir: &std::path::Path,
     plugin: &DeclaredNativePlugin,
     package: &cargo_metadata::PackageId,
     target: &str,
     role: RuntimeRole,
+    query: &[&str],
 ) -> Result<Command, NativePluginError> {
     let mut command = Command::new(std::env::var_os("CARGO").unwrap_or_else(|| OsString::from("cargo")));
     command
-        .args([
-            "tree",
-            "--depth",
-            "1",
-            "--edges",
-            "normal",
-            "--prefix",
-            "none",
-            "--format",
-            "{p}",
-            "--no-dedupe",
-            "--color",
-            "never",
-        ])
+        .arg("tree")
+        .args(query)
+        .args(["--no-dedupe", "--color", "never"])
         .arg("--manifest-path")
         .arg("Cargo.toml")
         .arg("--package")

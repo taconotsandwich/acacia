@@ -6,7 +6,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, AtomicU64, Ordering, fence};
 
 use crate::AudioAnalyzer;
-use crate::SpectrumWindow;
+use crate::AudioSpectrumWindow;
 use acacia_audio_core::AudioError;
 #[cfg(feature = "test-support")]
 pub mod snapshot;
@@ -24,7 +24,7 @@ pub struct ConstantQOptions {
     pub bands_per_octave: usize,
     /// Frames between publications. The first hop uses zero-padded history.
     pub hop_size: usize,
-    pub window: SpectrumWindow,
+    pub window: AudioSpectrumWindow,
 }
 
 impl Default for ConstantQOptions {
@@ -34,7 +34,7 @@ impl Default for ConstantQOptions {
             bands: 84,
             bands_per_octave: 12,
             hop_size: 1024,
-            window: SpectrumWindow::Hann,
+            window: AudioSpectrumWindow::Hann,
         }
     }
 }

@@ -157,14 +157,14 @@ startup_world = "assets/worlds/startup.acacia"
     )
     .unwrap();
     let mut manifest = String::from(
-        "[package]\nname = \"player-conformance\"\nversion = \"0.1.0\"\nedition = \"2021\"\n[features]\nacacia-tests = [\"dep:acacia-test\"]\n[dependencies]\n",
+        "[package]\nname = \"player-conformance\"\nversion = \"0.1.0\"\nedition = \"2021\"\n[features]\nacacia-tests = [\"dep:acacia-test\", \"dep:acacia-ecs\"]\n[dependencies]\n",
     );
-    for name in ["acacia-script-rs", "acacia-ecs", "acacia-test"] {
+    for name in ["acacia", "acacia-ecs", "acacia-test"] {
         let path = serde_json::to_string(&root.join("crates").join(name)).unwrap();
-        let options = if name == "acacia-test" {
-            ", optional = true, features = [\"native\"]"
-        } else {
-            ""
+        let options = match name {
+            "acacia" => ", default-features = false, features = [\"std\", \"script\"]",
+            "acacia-test" => ", optional = true, features = [\"native\"]",
+            _ => ", optional = true",
         };
         manifest.push_str(&format!("{name} = {{ path = {path}{options} }}\n"));
     }

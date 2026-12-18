@@ -8,18 +8,31 @@ fn prompt_preserves_the_reason_for_an_image_built_by_another_engine() {
     let plugin = project.join("plugin");
     let api = project.join("script-api");
     let engine = project.join("engine");
-    for directory in [plugin.join("src"), api.join("src"), engine.clone()] {
+    for directory in [
+        plugin.join("src"),
+        api.join("src"),
+        api.join("script-rs/src"),
+        engine.clone(),
+    ] {
         std::fs::create_dir_all(directory).unwrap();
     }
     std::fs::write(project.join("acacia.toml"), "[project]\nname = \"prompt-test\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n[native_plugins]\nsample = { path = \"plugin\", importers = false }\n").unwrap();
-    std::fs::write(plugin.join("Cargo.toml"), "[package]\nname = \"sample-plugin\"\nversion = \"0.1.0\"\nedition = \"2021\"\n[lib]\ncrate-type = [\"rlib\"]\n[dependencies]\nacacia-script-rs = { path = \"../script-api\" }\n").unwrap();
+    std::fs::write(plugin.join("Cargo.toml"), "[package]\nname = \"sample-plugin\"\nversion = \"0.1.0\"\nedition = \"2021\"\n[lib]\ncrate-type = [\"rlib\"]\n[dependencies]\nacacia = { path = \"../script-api\", features = [\"script\"] }\n").unwrap();
     std::fs::write(plugin.join("src/lib.rs"), "").unwrap();
     std::fs::write(
         api.join("Cargo.toml"),
-        "[package]\nname = \"acacia-script-rs\"\nversion = \"0.0.0\"\nedition = \"2021\"\n",
+        "[package]\nname = \"acacia\"\nversion = \"0.0.0\"\nedition = \"2021\"\n\
+         [dependencies]\nacacia-script-rs = { path = \"script-rs\", optional = true }\n\
+         [features]\nscript = [\"dep:acacia-script-rs\"]\n",
     )
     .unwrap();
     std::fs::write(api.join("src/lib.rs"), "").unwrap();
+    std::fs::write(
+        api.join("script-rs/Cargo.toml"),
+        "[package]\nname = \"acacia-script-rs\"\nversion = \"0.0.0\"\nedition = \"2021\"\n",
+    )
+    .unwrap();
+    std::fs::write(api.join("script-rs/src/lib.rs"), "").unwrap();
     acacia_project::cargo_workspace::write_default(&project, &["plugin", "script-api"]).unwrap();
     let identity = |commit: char| {
         serde_json::json!({

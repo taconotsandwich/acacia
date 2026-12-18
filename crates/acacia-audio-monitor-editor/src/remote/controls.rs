@@ -4,7 +4,7 @@
 
 use acacia_audio::{
     AudioEffect, AudioEffectParameterShape, AudioEffectParameterValue, AudioEventId, AudioInspection, AudioLiveEdit,
-    AudioSendTap, BusId, Fade, HdrConfig, VcaId, VoiceId,
+    AudioSendTap, AudioVoiceId, BusId, Fade, HdrConfig, VcaId,
 };
 use acacia_audio_mixer::config::db_to_linear;
 
@@ -51,7 +51,7 @@ enum What {
         name: String,
     },
     Global(String),
-    Voice(VoiceId),
+    Voice(AudioVoiceId),
 }
 
 /// Every control the snapshot `mix` offers.

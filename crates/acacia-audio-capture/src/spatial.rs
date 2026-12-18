@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 
 use super::super::graph_replay::ReplayContext;
-use acacia_audio_core::{AudioError, VoiceId};
+use acacia_audio_core::{AudioError, AudioVoiceId};
 use acacia_audio_mixer::AudioCommand;
 use acacia_audio_mixer::command::SpatialCommand;
 use acacia_audio_spatial::spatial::paths::VoicePaths;
@@ -9,7 +9,7 @@ use acacia_audio_spatial::spatial::paths::VoicePaths;
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "operation", rename_all = "snake_case")]
 pub enum Recorded {
-    SetVoicePaths { voice_id: VoiceId, paths: VoicePaths },
+    SetVoicePaths { voice_id: AudioVoiceId, paths: VoicePaths },
 }
 pub(super) type Borrowed<'a> = Recorded;
 

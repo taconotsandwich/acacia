@@ -69,7 +69,7 @@ impl AudioEvents {
         instance: &mut EventInstance,
         command: &EventCommand,
         definition: Option<Arc<AudioEvent>>,
-        start_at: Option<acacia_audio_clock::ScheduledTime>,
+        start_at: Option<acacia_audio_clock::AudioScheduledTime>,
     ) -> Result<(), AudioError> {
         if let EventCommand::StartEvent { event, parameters } = command {
             let launched = self.start_referenced(

@@ -4,7 +4,7 @@ use crate::command_capture::AudioCommandCaptureLog;
 use crate::command_capture::AudioCommandReplay;
 use acacia_audio_capture::RecordedPendingSeek;
 use acacia_audio_capture_api::AudioCheckpointStatus;
-use acacia_audio_voice::voice::time_stretch::TimeStretchOptions;
+use acacia_audio_voice::voice::time_stretch::AudioTimeStretchOptions;
 use acacia_audio_voice::voice::time_stretch::TimeStretchQuality;
 use acacia_audio_voice::voice::time_stretch::processor::PreparedTimeStretchInternal;
 use acacia_audio_voice::{
@@ -13,7 +13,7 @@ use acacia_audio_voice::{
 
 fn replacement(stream: StreamingVoiceConsumer, release: Option<StreamingVoiceConsumer>) -> AudioCommand {
     AudioCommand::ReplaceStream {
-        voice_id: VoiceId(41),
+        voice_id: AudioVoiceId(41),
         stream,
         release,
         start_frame: 173,
@@ -53,7 +53,7 @@ fn command_capture_checkpoint_replays_pending_stream_seek_readiness_and_release(
                 {
                     start.time_stretch = Some(
                         acacia_audio_voice::voice::time_stretch::PreparedTimeStretch::new(
-                            TimeStretchOptions {
+                            AudioTimeStretchOptions {
                                 tempo: 0.79,
                                 transpose_semitones: 2.1,
                                 quality: TimeStretchQuality::LowLatency,
@@ -78,14 +78,16 @@ fn command_capture_checkpoint_replays_pending_stream_seek_readiness_and_release(
                 run.audio.try_send(replacement(stream, Some(release))).unwrap();
                 if paused {
                     run.audio
-                        .try_send(AudioCommand::PauseVoice { voice_id: VoiceId(41) })
+                        .try_send(AudioCommand::PauseVoice {
+                            voice_id: AudioVoiceId(41),
+                        })
                         .unwrap();
                 }
                 run.render(if ready { 37 } else { 173 });
                 assert!(
                     run.mixer
                         .active_voices
-                        .get(&VoiceId(41))
+                        .get(&AudioVoiceId(41))
                         .unwrap()
                         .pending_seek
                         .is_some(),
@@ -96,7 +98,9 @@ fn command_capture_checkpoint_replays_pending_stream_seek_readiness_and_release(
                 run.render(23);
                 if paused {
                     run.audio
-                        .try_send(AudioCommand::ResumeVoice { voice_id: VoiceId(41) })
+                        .try_send(AudioCommand::ResumeVoice {
+                            voice_id: AudioVoiceId(41),
+                        })
                         .unwrap();
                 }
                 run.render(117);
@@ -106,7 +110,9 @@ fn command_capture_checkpoint_replays_pending_stream_seek_readiness_and_release(
                 }
                 run.render(313);
                 run.audio
-                    .try_send(AudioCommand::KeyOffVoice { voice_id: VoiceId(41) })
+                    .try_send(AudioCommand::KeyOffVoice {
+                        voice_id: AudioVoiceId(41),
+                    })
                     .unwrap();
                 next.finish();
                 run.render(5711);
@@ -161,7 +167,9 @@ fn command_capture_checkpoint_retires_pending_stream_traces_across_repeated_capt
     next.finish();
     run.render(731);
     run.audio
-        .try_send(AudioCommand::KeyOffVoice { voice_id: VoiceId(41) })
+        .try_send(AudioCommand::KeyOffVoice {
+            voice_id: AudioVoiceId(41),
+        })
         .unwrap();
     run.render(2117);
     finish(run, capture);

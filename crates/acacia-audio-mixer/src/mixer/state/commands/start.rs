@@ -8,7 +8,7 @@ use acacia_audio_clock::FadeInternal;
 impl MixerEngine {
     pub(super) fn new_active_voice(
         &self,
-        id: VoiceId,
+        id: AudioVoiceId,
         sample_source: VoiceSampleSource,
         clip_sample_rate: u32,
         clip_channels: u16,
@@ -34,7 +34,7 @@ impl ActiveVoice {
     }
 
     pub(crate) fn new(
-        id: VoiceId,
+        id: AudioVoiceId,
         sample_source: VoiceSampleSource,
         clip_sample_rate: u32,
         clip_channels: u16,

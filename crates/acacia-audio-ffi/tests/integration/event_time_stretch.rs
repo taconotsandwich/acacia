@@ -119,7 +119,7 @@ fn event_processing_ffi_validates_preserves_and_reaches_prepared_voices() {
     .expect("no world is bound");
     assert_eq!(
         world.resource::<AudioState>().time_stretch(voice_id).unwrap(),
-        TimeStretchOptions {
+        AudioTimeStretchOptions {
             tempo: 0.5,
             transpose_semitones: -3.0,
             quality: TimeStretchQuality::LowLatency,

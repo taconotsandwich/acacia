@@ -2,9 +2,9 @@ use crate::AudioState;
 use acacia_audio_clock::BeatClock;
 use acacia_audio_clock::Fade;
 use acacia_audio_clock::clock::deadline::ScheduledTimeInternal;
-use acacia_audio_clock::{Quantization, ScheduledTime};
+use acacia_audio_clock::{AudioScheduledTime, Quantization};
 use acacia_audio_core::AudioRenderState;
-use acacia_audio_core::{AudioError, AudioMemoryCategory, VoiceId, clip::AudioClip};
+use acacia_audio_core::{AudioError, AudioMemoryCategory, AudioVoiceId, clip::AudioClip};
 #[cfg(test)]
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings, state::options::AudioPlayOptions};
@@ -39,11 +39,11 @@ impl Harness {
         }
     }
 
-    fn at(&mut self, beat: f64) -> ScheduledTime {
+    fn at(&mut self, beat: f64) -> AudioScheduledTime {
         self.clock.schedule_beat(&self.audio, beat).unwrap()
     }
 
-    fn play(&mut self, at: ScheduledTime, volume: f32) -> VoiceId {
+    fn play(&mut self, at: AudioScheduledTime, volume: f32) -> AudioVoiceId {
         let clip = AudioClip::buffered(Arc::from([1.0; 64]), 1_000, 1, 64, 0.064);
         self.audio
             .play(
@@ -78,7 +78,7 @@ fn tempo_edits_move_musical_starts_while_absolute_starts_stay_fixed() {
     let mut h = Harness::new(16);
     let at = h.at(0.02);
     h.play(at.clone(), 1.0);
-    h.play(ScheduledTime::DspSample(10), 2.0);
+    h.play(AudioScheduledTime::DspSample(10), 2.0);
     assert_eq!(h.render::<5>(), [0.0; 5]);
     h.clock.set_bpm(60.0).unwrap();
     assert_eq!(
@@ -100,8 +100,8 @@ fn tempo_edits_move_musical_starts_while_absolute_starts_stay_fixed() {
 fn musical_stops_follow_tempo_and_can_cross_a_pending_absolute_start() {
     let mut h = Harness::new(16);
     let stop = h.at(0.04);
-    let playing = h.play(ScheduledTime::DspSample(0), 1.0);
-    let waiting = h.play(ScheduledTime::DspSample(15), 2.0);
+    let playing = h.play(AudioScheduledTime::DspSample(0), 1.0);
+    let waiting = h.play(AudioScheduledTime::DspSample(15), 2.0);
     h.audio.stop_at(playing, stop.clone(), Fade::NONE).unwrap();
     h.audio.stop_at(waiting, stop.clone(), Fade::NONE).unwrap();
     h.drain();
@@ -213,14 +213,16 @@ fn future_stop_before_musical_start_waits_for_tempo_edits_before_cancelling() {
     let mut h = Harness::new(16);
     let start = h.at(0.02);
     let voice = h.play(start, 1.0);
-    h.audio.stop_at(voice, ScheduledTime::DspSample(8), Fade::NONE).unwrap();
+    h.audio
+        .stop_at(voice, AudioScheduledTime::DspSample(8), Fade::NONE)
+        .unwrap();
     h.drain();
     h.clock.set_bpm(240.0).unwrap();
     assert_eq!(h.render::<10>(), [0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 0.0, 0.0]);
 
     let mut h = Harness::new(16);
     let stop = h.at(0.01);
-    let voice = h.play(ScheduledTime::DspSample(8), 1.0);
+    let voice = h.play(AudioScheduledTime::DspSample(8), 1.0);
     h.audio.stop_at(voice, stop, Fade::NONE).unwrap();
     h.drain();
     h.clock.set_bpm(60.0).unwrap();
@@ -233,11 +235,13 @@ fn future_stop_before_musical_start_waits_for_tempo_edits_before_cancelling() {
 #[test]
 fn several_absolute_starts_and_stops_keep_every_boundary_inside_one_block() {
     let mut h = Harness::new(16);
-    let first = h.play(ScheduledTime::DspSample(2), 1.0);
-    let second = h.play(ScheduledTime::DspSample(4), 2.0);
-    h.audio.stop_at(first, ScheduledTime::DspSample(6), Fade::NONE).unwrap();
+    let first = h.play(AudioScheduledTime::DspSample(2), 1.0);
+    let second = h.play(AudioScheduledTime::DspSample(4), 2.0);
     h.audio
-        .stop_at(second, ScheduledTime::DspSample(8), Fade::NONE)
+        .stop_at(first, AudioScheduledTime::DspSample(6), Fade::NONE)
+        .unwrap();
+    h.audio
+        .stop_at(second, AudioScheduledTime::DspSample(8), Fade::NONE)
         .unwrap();
     assert_eq!(h.render::<10>(), [0.0, 0.0, 1.0, 1.0, 3.0, 3.0, 2.0, 2.0, 0.0, 0.0]);
 }
@@ -245,8 +249,8 @@ fn several_absolute_starts_and_stops_keep_every_boundary_inside_one_block() {
 #[test]
 fn staggered_seeks_apply_at_their_own_ramp_boundaries_within_one_block() {
     let mut h = Harness::new(16);
-    let first = h.play(ScheduledTime::DspSample(0), 1.0);
-    let second = h.play(ScheduledTime::DspSample(0), 1.0);
+    let first = h.play(AudioScheduledTime::DspSample(0), 1.0);
+    let second = h.play(AudioScheduledTime::DspSample(0), 1.0);
     h.audio
         .try_send(AudioCommand::SeekVoice {
             voice_id: first,
@@ -420,7 +424,7 @@ fn play_options_quantize_follows_live_beat_clock_and_validates_conflicts() {
         h.audio.play(
             &clip,
             &AudioPlayOptions {
-                start_at: Some(ScheduledTime::DspSample(10)),
+                start_at: Some(AudioScheduledTime::DspSample(10)),
                 quantize: Some(Quantization::NextBeat),
                 ..Default::default()
             },

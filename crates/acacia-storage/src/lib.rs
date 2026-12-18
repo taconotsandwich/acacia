@@ -12,6 +12,8 @@ mod backend_fs;
 mod backend_local_storage;
 mod backend_protected;
 
+pub mod script;
+
 use acacia_binary::{BinaryError, binary_io::read_bytes};
 use acacia_core::{PersistenceError, RawAutoSaveConfig, Resource};
 use acacia_tree::{LoadMode, TreeObject};

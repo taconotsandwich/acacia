@@ -1,5 +1,5 @@
 #[cfg(feature = "analysis")]
-use acacia_audio_analysis::{ConstantQSnapshot, OnsetEvent, OnsetSnapshot, SpectrumSnapshot};
+use acacia_audio_analysis::{AudioSpectrumSnapshot, ConstantQSnapshot, OnsetEvent, OnsetSnapshot};
 use acacia_audio_analysis::{EnvelopeSnapshot, LoudnessHistogram, LoudnessSnapshot};
 
 use super::AudioCommandCaptureLog;
@@ -116,7 +116,7 @@ impl AudioCommandReplay {
         self.inner.read_loudness_histogram(analyzer, output)
     }
     #[cfg(feature = "analysis")]
-    pub fn read_spectrum(&self, analyzer: u64, output: &mut SpectrumSnapshot) -> bool {
+    pub fn read_spectrum(&self, analyzer: u64, output: &mut AudioSpectrumSnapshot) -> bool {
         self.inner.read_spectrum(analyzer, output)
     }
     #[cfg(feature = "analysis")]

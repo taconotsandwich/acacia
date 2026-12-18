@@ -5,6 +5,7 @@ use proc_macro2::TokenStream;
 use quote::{format_ident, quote};
 
 use crate::parse::ScriptInput;
+use crate::paths::SCRIPT_API;
 
 /// The eleven probe callsites, in `Callback::ALL` order, one per lifecycle
 /// trait.
@@ -35,8 +36,9 @@ pub(super) fn callback_slots(ident: &syn::Ident) -> (TokenStream, TokenStream) {
         .iter()
         .flat_map(|(callback, _)| [format_ident!("{callback}Slot"), format_ident!("{callback}SlotFallback")])
         .collect();
+    let script_api = SCRIPT_API;
     let imports = quote! {
-        #( use ::acacia_script_rs::__private::#probe_traits as _; )*
+        #( use #script_api::#probe_traits as _; )*
     };
     // The receiver is a `&Probe<_>`, not a value: the by-`&self` impl on
     // `Probe<T>` (gated on the trait) is then one autoref away and the
@@ -45,7 +47,7 @@ pub(super) fn callback_slots(ident: &syn::Ident) -> (TokenStream, TokenStream) {
     // than erroring on the unmet bound) when it is not - leaving the fallback.
     let slots = quote! {
         #(
-            (&::acacia_script_rs::__private::Probe::<#ident>(
+            (&#script_api::Probe::<#ident>(
                 ::core::marker::PhantomData,
             ))
             .#methods()
@@ -58,17 +60,15 @@ pub(super) fn callback_slots(ident: &syn::Ident) -> (TokenStream, TokenStream) {
 /// axes emit no static) and the `AccessList` expression the builder passes in.
 pub(super) fn access_axis(name: &str, names: &[String]) -> (TokenStream, TokenStream) {
     if names.is_empty() {
-        return (quote!(), quote!(::acacia_script_rs::__private::EMPTY_ACCESS));
+        return (quote!(), quote!(#SCRIPT_API::EMPTY_ACCESS));
     }
     let array = format_ident!("{name}");
     let count = names.len();
-    let entries = names
-        .iter()
-        .map(|n| quote!(::acacia_script_rs::__private::access_name(#n)));
+    let entries = names.iter().map(|n| quote!(#SCRIPT_API::access_name(#n)));
     let decl = quote! {
-        static #array: [::acacia_script_rs::__private::AccessName; #count] = [ #(#entries),* ];
+        static #array: [#SCRIPT_API::AccessName; #count] = [ #(#entries),* ];
     };
-    let expr = quote!(::acacia_script_rs::__private::access_list(&#array));
+    let expr = quote!(#SCRIPT_API::access_list(&#array));
     (decl, expr)
 }
 
@@ -92,9 +92,9 @@ pub(super) fn layout_claims(input: &ScriptInput) -> (TokenStream, TokenStream) {
                 let name = &claimed.name;
                 let path = &claimed.path;
                 quote! {
-                    ::acacia_script_rs::__private::layout_claim::<#path>(
+                    #SCRIPT_API::layout_claim::<#path>(
                         #name,
-                        ::acacia_script_rs::__private::#axis,
+                        #SCRIPT_API::#axis,
                     )
                 }
             })
@@ -105,7 +105,7 @@ pub(super) fn layout_claims(input: &ScriptInput) -> (TokenStream, TokenStream) {
     }
     let count = entries.len();
     let decl = quote! {
-        static __ACACIA_CLAIMS: [::acacia_script_rs::__private::LayoutClaim; #count] =
+        static __ACACIA_CLAIMS: [#SCRIPT_API::LayoutClaim; #count] =
             [ #(#entries),* ];
     };
     let assign = quote! {

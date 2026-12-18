@@ -289,6 +289,14 @@ impl CargoMetadata {
         self.assert_exact_facade_features(REVIEWED_FACADE_FEATURES);
     }
 
+    pub(super) fn assert_facade_feature_off(&self, feature: &str) {
+        let active = &self.node(&self.facade_package().id).features;
+        assert!(
+            !active.iter().any(|active| active == feature),
+            "facade feature `{feature}` was on: {active:?}"
+        );
+    }
+
     pub(super) fn assert_dimension_closure(&self, required: &[&str], forbidden: &[&str]) {
         let active = self.active_facade_features();
         let closure = self.normal_closure_package_names_with(None);
@@ -665,70 +673,4 @@ fn forbidden_feature(feature: &str) -> bool {
         || feature == "internal"
         || feature.starts_with("internal-")
         || matches!(feature, "csharp" | "script-cs" | "scripting-cs")
-}
-
-pub(super) struct DualDimensionOutput {
-    y_2d: f64,
-    y_3d: f64,
-    cross_2d_has_3d: bool,
-    cross_3d_has_2d: bool,
-}
-
-impl DualDimensionOutput {
-    pub(super) fn parse(bytes: &[u8]) -> Self {
-        let text = std::str::from_utf8(bytes).expect("dual-dimension stdout must be UTF-8");
-        let line = text
-            .strip_suffix('\n')
-            .expect("dual-dimension stdout must end with a newline");
-        assert!(
-            !line.contains('\n') && !line.contains('\r'),
-            "dual-dimension emitted unexpected lines: {text:?}"
-        );
-        let fields: BTreeMap<&str, &str> = line
-            .split(';')
-            .map(|field| field.split_once('=').expect("field=value format"))
-            .collect();
-        assert_eq!(fields.len(), 4, "expected 4 distinct fields in {line:?}");
-        Self {
-            y_2d: parse_finite(fields.get("y2d").copied(), "y2d"),
-            y_3d: parse_finite(fields.get("y3d").copied(), "y3d"),
-            cross_2d_has_3d: parse_bool(fields.get("cross2d3d").copied(), "cross2d3d"),
-            cross_3d_has_2d: parse_bool(fields.get("cross3d2d").copied(), "cross3d2d"),
-        }
-    }
-
-    pub(super) fn assert_isolated_equal_fall(&self) {
-        assert!(
-            self.y_2d < 10.0 && self.y_3d < 10.0,
-            "expected both bodies to fall below y=10.0, got y2d={} y3d={}",
-            self.y_2d,
-            self.y_3d
-        );
-        let difference = ((10.0 - self.y_2d) - (10.0 - self.y_3d)).abs();
-        assert!(
-            difference <= 0.1,
-            "2D and 3D fall distances differed by {difference}, exceeding 0.1"
-        );
-        assert!(
-            !self.cross_2d_has_3d && !self.cross_3d_has_2d,
-            "expected isolated worlds, got cross2d3d={} cross3d2d={}",
-            self.cross_2d_has_3d,
-            self.cross_3d_has_2d
-        );
-    }
-}
-
-fn parse_finite(value: Option<&str>, name: &str) -> f64 {
-    let raw = value.unwrap_or_else(|| panic!("missing `{name}`"));
-    let parsed: f64 = raw.parse().unwrap_or_else(|e| panic!("invalid `{name}` `{raw}`: {e}"));
-    assert!(parsed.is_finite(), "`{name}` was not finite");
-    parsed
-}
-
-fn parse_bool(value: Option<&str>, name: &str) -> bool {
-    match value {
-        Some("true") => true,
-        Some("false") => false,
-        other => panic!("invalid boolean `{name}`: {other:?}"),
-    }
 }

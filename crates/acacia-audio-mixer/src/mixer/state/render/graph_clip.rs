@@ -67,7 +67,7 @@ impl MixerGraphClip {
         let source = source()?;
         let looping = looping && matches!(source, VoiceSampleSource::Buffer(_));
         let voice = ActiveVoice::new(
-            VoiceId(0),
+            AudioVoiceId(0),
             source,
             clip.sample_rate,
             clip.channels,

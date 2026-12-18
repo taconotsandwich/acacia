@@ -103,12 +103,12 @@ fn prepared_server() -> &'static PreparedServer {
         support::copy_dir_recursive(&support::fixture_root("persistence_state"), &project);
 
         let script_manifest_path = project.join("assets/scripts/rust/Cargo.toml");
-        let script_rs_path = workspace.join("crates/acacia-script-rs");
+        let facade_path = workspace.join("crates/acacia");
         let original = fs::read_to_string(&script_manifest_path)
             .unwrap_or_else(|error| panic!("read {}: {error}", script_manifest_path.display()));
         let rewritten = original.replace(
-            "../../../../../../../crates/acacia-script-rs",
-            &script_rs_path.to_string_lossy().replace('\\', "/"),
+            "../../../../../../../crates/acacia",
+            &facade_path.to_string_lossy().replace('\\', "/"),
         );
         fs::write(&script_manifest_path, rewritten)
             .unwrap_or_else(|error| panic!("write {}: {error}", script_manifest_path.display()));

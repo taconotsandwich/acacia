@@ -31,6 +31,7 @@ Package: `acacia-core`. Zone: runtime.
 | `importer_dependencies`, `prebuilt_library` | Dependency checks for native importers and editor plugins; name and image checks for prebuilt libraries |
 | `native_importer` | The native importer manifest and response ABI, `LoadedNativeImporter` |
 | `watcher` | `LibWatcher` and `WatchEvent`: library file changes for hot reload |
+| `script` | The script API (`acacia::plugin`): `export_plugin!`, `PluginExport`, `PluginHost`, `PLUGIN_OK` and `set_last_error` for a game crate that exports C functions beside its scripts, the editor service an editor plugin asks its host for, and, with `native-importer`, the native importer ABI and the request codec of `acacia-import-protocol` an importer plugin answers through |
 
 `src/lib.rs` holds `export_plugin!`, `dylib_filename` and
 `is_engine_import_name`.
@@ -126,24 +127,23 @@ and only then unloads the old image.
 ## Testing
 
 - `src/tests/`: unit tests per module.
-- `tests/integration/` (needs `loader`): `plugin_description`,
-  `plugin_lifecycle`, `linked_plugins`, `native_importer_provenance` and
-  the reload tests in `main.rs`; `support` builds each fixture with cargo
-  and the C fixture against `include/`.
-- `tests/fixtures/`: one plugin per case. The `script-*` fixtures are
-  built by `acacia-editor-runtime` tests, and acacia-bindgen's
-  `generated_fixtures_match_their_api_files` checks the committed
-  bindings of `c-plugin` and `linked-host`.
-- Steps: `breadth.acacia-dylib`, `breadth.acacia-dylib.native-importer`,
-  `breadth.acacia-dylib.hot-reload` (runs `test_reload` by name),
-  `isolation.engine-no-std-aarch64-check`.
+- `tests/integration/` (needs `loader`): `plugin_description`, `plugin_lifecycle`, `linked_plugins`,
+  `native_importer_provenance` and the reload tests in `main.rs`; `support` builds each fixture with cargo and the C
+  fixture against `include/`.
+- `tests/fixtures/`: one plugin per case. The `script-*` fixtures are built by `acacia-editor-runtime` tests.
+  `script-plugin` is a game's runtime plugin, so it names only the `acacia` facade; the image that publishes its
+  script manifest is the `emit` package beside it. `test-plugin`, an importer plugin, and `linked-plugin-b` name only
+  the facade too, without `script`, so they load as libraries (`test-plugin` with `editor-assets`; the export table
+  acacia-bindgen generates for `linked-plugin-b` names `acacia::plugin`). acacia-bindgen's
+  `generated_fixtures_match_their_api_files` checks the committed bindings of `c-plugin`, `linked-host` and
+  `test-plugin`.
+- Steps: `breadth.acacia-dylib`, `breadth.acacia-dylib.native-importer`, `breadth.acacia-dylib.hot-reload` (runs
+  `test_reload` by name), `isolation.engine-no-std-aarch64-check`.
 
 ## Entry points
 
 - For plugin authors: `export_plugin!` and `include/acacia_plugin.h`.
 - For hosts: `FunctionRegistry`, `LinkedPlugins::load`, `LibWatcher`,
   `register_service`.
-- C exports `acacia_plugin_last_error` and `acacia_plugin_check_export`,
-  read by `dotnet/Acacia/Engine/PluginError.cs` and
-  `dotnet/Acacia/Engine/NativePluginSignatures.cs` and kept linked by
-  `crates/acacia-runtime/src/ffi_exports.rs`.
+- C exports `acacia_plugin_last_error` and `acacia_plugin_check_export`, read by `dotnet/Acacia/Engine/PluginError.cs`
+  and `dotnet/Acacia/Engine/NativePluginSignatures.cs` and kept linked by `crates/acacia-runtime/src/ffi_exports.rs`.

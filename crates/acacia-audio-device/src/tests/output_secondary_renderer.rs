@@ -1,6 +1,6 @@
 use super::*;
 use crate::{AudioMixer, AudioState};
-use acacia_audio_core::{BusId, RenderLimits, VoiceId};
+use acacia_audio_core::{AudioVoiceId, BusId, RenderLimits};
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::{AudioCommand, AudioMixerSettings, VoiceStart};
 use acacia_audio_pcm::AudioPcmOptions;
@@ -26,7 +26,7 @@ fn a_stereo_device_keeps_the_frames_it_got_and_counts_the_rest_as_underrun() {
     engine.apply_command(receiver.try_recv().unwrap()).unwrap();
     engine
         .apply_command(AudioCommand::PlayVoice {
-            voice_id: VoiceId(1),
+            voice_id: AudioVoiceId(1),
             source: VoiceSource::Buffer,
             clip_data: Arc::from([1.0; 2 * 2000]),
             clip_sample_rate: 1000,

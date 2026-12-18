@@ -1,5 +1,5 @@
 use super::*;
-use acacia_audio_core::VoiceId;
+use acacia_audio_core::AudioVoiceId;
 use acacia_audio_device::AudioNotice;
 use acacia_audio_device::AudioState;
 use acacia_audio_mixer::AudioOutputMode;
@@ -24,7 +24,7 @@ fn app() -> App {
     app.world
         .resource::<AudioState>()
         .try_send(AudioCommand::PlayVoice {
-            voice_id: VoiceId(1),
+            voice_id: AudioVoiceId(1),
             source: VoiceSource::Buffer,
             clip_data: vec![0.5; 512].into(),
             clip_sample_rate: 48_000,
@@ -130,7 +130,7 @@ fn runtime_modes_preserve_a_live_voice_through_repeated_hardware_round_trips() {
     let (control, generation) = state.runtime_lifecycle().unwrap();
     state
         .try_send(AudioCommand::PlayVoice {
-            voice_id: VoiceId(1),
+            voice_id: AudioVoiceId(1),
             source: VoiceSource::Buffer,
             clip_data: vec![0.0; 480_000].into(),
             clip_sample_rate: 48_000,

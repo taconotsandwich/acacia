@@ -26,7 +26,7 @@ pub(super) struct AudioCleanupScratch {
     pub(super) alive_entities: HashSet<Entity>,
     pub(super) alive_sources: HashSet<AudioSourceKey>,
     pub(super) dead_entries: Vec<AudioSourceKey>,
-    pub(super) alive_voices: HashSet<acacia_audio_core::VoiceId>,
+    pub(super) alive_voices: HashSet<acacia_audio_core::AudioVoiceId>,
 }
 
 impl acacia_ecs::Resource for AudioCleanupScratch {}
@@ -51,7 +51,10 @@ pub(super) fn install_systems(app: &mut App) {
     app.add_system(Phase::LateUpdate, audio_source_cleanup);
 }
 
-pub(super) fn remove_source_instances(world: &mut acacia_ecs::World, stopped: &HashSet<acacia_audio_core::VoiceId>) {
+pub(super) fn remove_source_instances(
+    world: &mut acacia_ecs::World,
+    stopped: &HashSet<acacia_audio_core::AudioVoiceId>,
+) {
     #[cfg(feature = "dimension-3d")]
     retain_component_instances::<AudioSource3D>(world, |voice_id| !stopped.contains(voice_id));
     #[cfg(feature = "dimension-2d")]
@@ -67,7 +70,7 @@ pub(super) fn clear_source_instances(world: &mut acacia_ecs::World) {
 
 fn retain_component_instances<T>(
     world: &mut acacia_ecs::World,
-    mut should_retain: impl FnMut(&acacia_audio_core::VoiceId) -> bool,
+    mut should_retain: impl FnMut(&acacia_audio_core::AudioVoiceId) -> bool,
 ) where
     T: AudioSourceComponent,
 {
@@ -276,7 +279,7 @@ pub(super) fn update_source_spatial(
 fn send_voice_update(
     state: &AudioState,
     velocity_cache: &mut AudioSourceVelocityCache,
-    voice_id: acacia_audio_core::VoiceId,
+    voice_id: acacia_audio_core::AudioVoiceId,
     desired: &CachedVoiceUpdate,
 ) {
     if velocity_cache.voice_updates_internal().get(&voice_id) == Some(desired) {

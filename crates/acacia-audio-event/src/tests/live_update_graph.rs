@@ -71,7 +71,7 @@ fn graph(memory: &AudioMemory, sample: f32) -> AudioSourceGraph {
         .unwrap()
 }
 
-fn identity(context: &AudioLiveContext<'_>, voice: VoiceId) -> u64 {
+fn identity(context: &AudioLiveContext<'_>, voice: AudioVoiceId) -> u64 {
     AudioInspection::capture(context.audio, context.mixer, None, None)
         .voices
         .into_iter()
@@ -83,7 +83,7 @@ fn identity(context: &AudioLiveContext<'_>, voice: VoiceId) -> u64 {
 
 fn set_gain(
     context: &mut AudioLiveContext<'_>,
-    voice: VoiceId,
+    voice: AudioVoiceId,
     graph_id: u64,
     gain: f32,
 ) -> Result<AudioLiveEditResult, AudioError> {

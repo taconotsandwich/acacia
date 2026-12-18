@@ -14,7 +14,7 @@ impl AudioState {
         layers: &[(&AudioClip, impl acacia_audio_mixer_control::preset::PlayPresetOptions)],
         key_off: bool,
         ducking: acacia_audio_mixer::command::DuckingRamp,
-    ) -> Result<(DspVec<VoiceId>, Arc<acacia_audio_voice::voice::group::GroupStart>), AudioError> {
+    ) -> Result<(DspVec<AudioVoiceId>, Arc<acacia_audio_voice::voice::group::GroupStart>), AudioError> {
         if layers.is_empty() || layers.len() > acacia_audio_voice::voice::group::MAX_GROUP_VOICES {
             return Err(AudioError::InvalidEvent("a group needs one to sixteen voices".into()));
         }

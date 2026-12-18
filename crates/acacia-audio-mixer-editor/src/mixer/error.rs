@@ -5,7 +5,7 @@ use std::fmt;
 use std::num::{ParseFloatError, ParseIntError};
 
 use acacia_app::{SettingsDecodeError, SettingsError};
-use acacia_audio::{AudioError, VoiceId};
+use acacia_audio::{AudioError, AudioVoiceId};
 use acacia_bindgen::audio_bus_gen::AudioBusGenError;
 
 use acacia_audio_session_editor::catalog::CatalogError;
@@ -578,7 +578,7 @@ pub enum LiveMixError {
         bus: String,
     },
     MissingVoice {
-        voice: VoiceId,
+        voice: AudioVoiceId,
     },
     MissingEffect {
         index: usize,

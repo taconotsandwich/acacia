@@ -43,7 +43,7 @@ impl MixerEngine {
             })));
     }
 
-    fn retire_voice_taps(&mut self, voice_id: VoiceId, taps: Box<[VoiceTap]>) {
+    fn retire_voice_taps(&mut self, voice_id: AudioVoiceId, taps: Box<[VoiceTap]>) {
         self.reclaimer
             .defer(Reclaim::Command(AudioCommand::Reflect(ReflectCommand::SetVoiceTaps {
                 voice_id,
@@ -53,7 +53,7 @@ impl MixerEngine {
 
     /// Retires at most what this command brought and one older table, which is
     /// what admitting a command allows for.
-    fn set_voice_taps(&mut self, voice_id: VoiceId, taps: Box<[VoiceTap]>) {
+    fn set_voice_taps(&mut self, voice_id: AudioVoiceId, taps: Box<[VoiceTap]>) {
         let Some(mut reflections) = self.reflections.take() else {
             self.retire_voice_taps(voice_id, taps);
             return;

@@ -75,7 +75,7 @@ fn offline_spectral_taps_share_the_job_budget_and_release_after_analysis() {
     let memory = AudioMemory::default();
     let options = AudioClipAnalysisOptions {
         envelope: Some(Default::default()),
-        spectrum: Some(crate::SpectrumOptions {
+        spectrum: Some(crate::AudioSpectrumOptions {
             window_size: 128,
             ..Default::default()
         }),

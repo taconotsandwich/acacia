@@ -1,7 +1,7 @@
 use crate::AudioState;
 use acacia_audio_clock::AudioSendTap;
 use acacia_audio_clock::Fade;
-use acacia_audio_core::{AudioError, BusId, VoiceId};
+use acacia_audio_core::{AudioError, AudioVoiceId, BusId};
 use acacia_audio_mixer::config::AudioSendConfig;
 #[cfg(test)]
 use acacia_audio_mixer::mixer::state::MixerEngine;
@@ -10,7 +10,7 @@ use acacia_audio_mixer::{
     command::AudioCommand, config::AudioMixerSettings, schema::hdr::HdrConfig, schema::hdr::HdrReleaseMode,
     state::options::AudioPlayOptions,
 };
-use acacia_audio_voice::voice::oscillator::OscillatorOptions;
+use acacia_audio_voice::voice::oscillator::AudioOscillatorOptions;
 
 /// A full-scale voice sits 12 dB over this window, so it holds 9 dB.
 const WINDOW: HdrConfig = HdrConfig {
@@ -48,10 +48,10 @@ impl Mix {
         Self { audio, mixer, receiver }
     }
 
-    fn tone(&mut self, frequency: f64, volume: f32, bus: BusId) -> VoiceId {
+    fn tone(&mut self, frequency: f64, volume: f32, bus: BusId) -> AudioVoiceId {
         self.audio
             .play_oscillator(
-                OscillatorOptions {
+                AudioOscillatorOptions {
                     frequency,
                     ..Default::default()
                 },

@@ -3,7 +3,7 @@ source: crates/acacia-audio-event/src/tests/integration/part1.rs
 expression: cmd
 ---
 PlayVoice {
-    voice_id: VoiceId(
+    voice_id: AudioVoiceId(
         7,
     ),
     source: OneShot,

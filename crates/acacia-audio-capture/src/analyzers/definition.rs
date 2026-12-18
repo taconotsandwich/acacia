@@ -29,7 +29,7 @@ pub enum RecordedAnalyzerDefinition<L = acacia_audio_core::AudioSpeakerLayout> {
     },
     #[cfg(feature = "analysis")]
     Spectrum {
-        options: SpectrumOptions,
+        options: AudioSpectrumOptions,
         sample_rate: u32,
     },
     #[cfg(feature = "analysis")]

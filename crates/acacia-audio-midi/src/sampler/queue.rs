@@ -1,5 +1,5 @@
 use crate::{MidiMessage, MidiQueueOptions};
-use acacia_audio_clock::ScheduledTime;
+use acacia_audio_clock::AudioScheduledTime;
 use acacia_audio_clock::clock::deadline::ScheduledTimeInternal;
 use acacia_audio_core::memory::AudioMemoryInternal;
 #[cfg(feature = "test-support")]
@@ -10,14 +10,14 @@ pub(super) mod recording;
 #[derive(Debug)]
 pub struct Packet {
     pub message: MidiMessage,
-    pub at: ScheduledTime,
+    pub at: AudioScheduledTime,
     _storage: acacia_audio_core::memory::MemoryReservation,
 }
 
 impl Packet {
     pub fn new(
         message: MidiMessage,
-        at: ScheduledTime,
+        at: AudioScheduledTime,
         memory: &acacia_audio_core::AudioMemory,
     ) -> Result<Self, acacia_audio_core::AudioError> {
         Self::prepare(message.bytes().len(), at, memory, || Ok(message))
@@ -128,7 +128,7 @@ impl Queue {
 pub trait PacketInternal: Sized {
     fn prepare(
         length: usize,
-        at: ScheduledTime,
+        at: AudioScheduledTime,
         memory: &acacia_audio_core::AudioMemory,
         build: impl FnOnce() -> Result<MidiMessage, acacia_audio_core::AudioError>,
     ) -> Result<Self, acacia_audio_core::AudioError>;
@@ -137,7 +137,7 @@ pub trait PacketInternal: Sized {
 impl PacketInternal for Packet {
     fn prepare(
         length: usize,
-        at: ScheduledTime,
+        at: AudioScheduledTime,
         memory: &acacia_audio_core::AudioMemory,
         build: impl FnOnce() -> Result<MidiMessage, acacia_audio_core::AudioError>,
     ) -> Result<Self, acacia_audio_core::AudioError> {

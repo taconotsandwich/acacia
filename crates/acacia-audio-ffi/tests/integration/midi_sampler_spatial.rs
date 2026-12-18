@@ -1,5 +1,5 @@
 use super::*;
-use acacia_audio::VoiceId;
+use acacia_audio::AudioVoiceId;
 use acacia_audio_ffi::device::placement::{PLACEMENT_AT_2D, PLACEMENT_AT_3D, PLACEMENT_ATTACHED_3D};
 use acacia_audio_ffi::ffi_types::FfiAudioPlacement;
 use acacia_scripting_core::FfiEntity;
@@ -100,6 +100,6 @@ fn midi_sampler_spatial_creation_and_attachment_reject_invalid_placement() {
             .values()
             .next()
             .unwrap(),
-        &[VoiceId(voice)]
+        &[AudioVoiceId(voice)]
     );
 }

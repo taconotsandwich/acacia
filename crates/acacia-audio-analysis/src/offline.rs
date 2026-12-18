@@ -22,7 +22,7 @@ pub struct AudioClipAnalysisOptions {
     pub loudness: bool,
     pub envelope: Option<EnvelopeOptions>,
     #[cfg(feature = "analysis")]
-    pub spectrum: Option<crate::SpectrumOptions>,
+    pub spectrum: Option<crate::AudioSpectrumOptions>,
     #[cfg(feature = "analysis")]
     pub constant_q: Option<crate::ConstantQOptions>,
     #[cfg(feature = "analysis")]

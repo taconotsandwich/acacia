@@ -1,3 +1,4 @@
+use crate::paths::SCRIPT_API;
 use proc_macro2::TokenStream;
 use quote::{format_ident, quote};
 use syn::{FnArg, ItemFn, Pat, ReturnType, Type, parse::Parser};
@@ -95,18 +96,18 @@ pub fn tool(attr: TokenStream, item: TokenStream) -> syn::Result<TokenStream> {
             #[serde(crate = "__agentic::serde", deny_unknown_fields)]
             #[schemars(crate = "__agentic::schemars", inline)]
             struct Arguments { #(#fields,)* }
-            #[::acacia_script_rs::__private::linkme::distributed_slice(
-                ::acacia_script_rs::__private::EDITOR_DECLARATIONS
+            #[#SCRIPT_API::linkme::distributed_slice(
+                #SCRIPT_API::EDITOR_DECLARATIONS
             )]
-            #[linkme(crate = ::acacia_script_rs::__private::linkme)]
-            static DECLARATION: ::acacia_script_rs::__private::EditorDeclaration = ::acacia_script_rs::__private::EditorDeclaration {
+            #[linkme(crate = #SCRIPT_API::linkme)]
+            static DECLARATION: #SCRIPT_API::EditorDeclaration = #SCRIPT_API::EditorDeclaration {
                 plugin: env!("CARGO_CRATE_NAME"),
-                kind: ::acacia_script_rs::__private::EditorDeclarationKind::AgenticTool(::acacia_script_rs::__private::EditorAgenticTool {
+                kind: #SCRIPT_API::EditorDeclarationKind::AgenticTool(#SCRIPT_API::EditorAgenticTool {
                     name: #name, description: #description, query: #query,
                 }),
             };
-            #[::acacia_script_rs::__private::linkme::distributed_slice(__agentic::TOOLS)]
-            #[linkme(crate = ::acacia_script_rs::__private::linkme)]
+            #[#SCRIPT_API::linkme::distributed_slice(__agentic::TOOLS)]
+            #[linkme(crate = #SCRIPT_API::linkme)]
             static TOOL: __agentic::Registration = __agentic::Registration {
                 plugin: env!("CARGO_CRATE_NAME"), name: #name,
                 describe: || __agentic::AgenticToolDescriptor {

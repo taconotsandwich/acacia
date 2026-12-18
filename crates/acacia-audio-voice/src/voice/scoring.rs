@@ -1,12 +1,12 @@
 use crate::voice::source::AudioPlaybackState;
+use acacia_audio_core::AudioVoiceId;
 use acacia_audio_core::BusId;
-use acacia_audio_core::VoiceId;
 use acacia_audio_spatial::PreparedAttenuation;
 use glam::Vec3;
 
 #[derive(Debug, Clone)]
 pub struct VirtualVoice {
-    pub id: VoiceId,
+    pub id: AudioVoiceId,
     pub position: Vec3,
     pub velocity: Vec3,
     pub volume: f32,

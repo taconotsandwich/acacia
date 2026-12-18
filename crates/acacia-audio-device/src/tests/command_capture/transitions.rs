@@ -3,8 +3,8 @@ use crate::command_capture::AudioCommandCaptureLog;
 use crate::command_capture::AudioCommandReplay;
 use crate::command_capture::RecordedAudioCommand;
 use crate::command_capture::RecordedTransition;
+use acacia_audio_clock::AudioScheduledTime;
 use acacia_audio_clock::BeatClock;
-use acacia_audio_clock::ScheduledTime;
 use acacia_audio_core::clip::AudioClip;
 use acacia_audio_effects::effects::AudioEffectConfig;
 use acacia_audio_mixer::command::VoiceTransitionStorageInternal;
@@ -20,7 +20,7 @@ use acacia_audio_voice::voice::group::GroupStart;
 use acacia_audio_voice::voice::modulation::Modulator;
 use acacia_audio_voice::voice::modulation::ModulatorSource;
 use acacia_audio_voice::voice::preset::AudioPreset;
-use acacia_audio_voice::voice::time_stretch::TimeStretchOptions;
+use acacia_audio_voice::voice::time_stretch::AudioTimeStretchOptions;
 use acacia_audio_voice::voice::time_stretch::TimeStretchQuality;
 use std::sync::{
     Arc,
@@ -30,7 +30,7 @@ use std::sync::{
 pub(super) fn prepared(id: u32, value: f32, at: u64) -> ActiveVoice {
     ActiveVoice::from_prepared(
         AudioCommand::PlayVoice {
-            voice_id: VoiceId(id),
+            voice_id: AudioVoiceId(id),
             source: acacia_audio_voice::voice::source::VoiceSource::Buffer,
             clip_data: vec![value; 1024].into(),
             clip_sample_rate: 48000,
@@ -47,7 +47,7 @@ pub(super) fn prepared(id: u32, value: f32, at: u64) -> ActiveVoice {
 }
 
 pub(super) fn waiting(
-    old: VoiceId,
+    old: AudioVoiceId,
     at: u64,
     overlap: bool,
     policy: TransitionLatePolicy,
@@ -87,7 +87,7 @@ pub(super) fn waiting(
     )
 }
 
-pub(super) fn old_voice(run: &mut Run) -> VoiceId {
+pub(super) fn old_voice(run: &mut Run) -> AudioVoiceId {
     let source = AudioClip::buffered(vec![0.25; 1024].into(), 48000, 1, 1024, 1024.0 / 48000.0);
     run.audio
         .play(
@@ -126,7 +126,7 @@ fn command_capture_replay_preserves_prepared_transition_effects_modulation_fades
             volume: 0.35,
             pan: 0.3,
             playback_rate: 1.2,
-            time_stretch: TimeStretchOptions {
+            time_stretch: AudioTimeStretchOptions {
                 tempo: 0.8,
                 transpose_semitones: 1.5,
                 quality: TimeStretchQuality::LowLatency,
@@ -246,10 +246,10 @@ fn command_capture_replay_keeps_transition_instrument_readiness_and_pauses_indep
     );
     transition._storage = VoiceTransition::reserve(2, 2, &run.audio.memory()).unwrap();
     transition.voices = vec![Some(prepared(90, 0.75, 11)), Some(prepared(91, 0.5, 11))].into_boxed_slice();
-    transition.old = vec![old, VoiceId(91)].into_boxed_slice();
+    transition.old = vec![old, AudioVoiceId(91)].into_boxed_slice();
     transition.bridge = Some(TransitionBridge {
         slot: 1,
-        voice: VoiceId(91),
+        voice: AudioVoiceId(91),
         start: instrument,
         remaining: 47,
         last_sample: None,
@@ -262,11 +262,15 @@ fn command_capture_replay_keeps_transition_instrument_readiness_and_pauses_indep
     ready.store(true, Ordering::Release);
     run.render(23);
     run.audio
-        .try_send(AudioCommand::PauseVoice { voice_id: VoiceId(90) })
+        .try_send(AudioCommand::PauseVoice {
+            voice_id: AudioVoiceId(90),
+        })
         .unwrap();
     run.render(71);
     run.audio
-        .try_send(AudioCommand::ResumeVoice { voice_id: VoiceId(90) })
+        .try_send(AudioCommand::ResumeVoice {
+            voice_id: AudioVoiceId(90),
+        })
         .unwrap();
     run.render(193);
     capture.stop();
@@ -407,7 +411,7 @@ fn command_capture_replay_supersedes_pending_transition_without_replacing_its_or
     let old = old_voice(&mut run);
     let source = clip();
     let options = |at| AudioPlayOptions {
-        start_at: Some(ScheduledTime::from(at)),
+        start_at: Some(AudioScheduledTime::from(at)),
         looping: true,
         ..Default::default()
     };

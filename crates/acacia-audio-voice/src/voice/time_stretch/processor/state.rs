@@ -15,7 +15,7 @@ type ReadState<'a> = State<
 >;
 #[derive(Serialize, Deserialize)]
 struct State<C = TimePitchState, M = SourceMapState, F = Vec<f32>, P = Vec<f64>> {
-    options: TimeStretchOptions,
+    options: AudioTimeStretchOptions,
     channels: usize,
     sample_rate: u32,
     read_frame: u64,

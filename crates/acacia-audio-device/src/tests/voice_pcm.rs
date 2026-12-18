@@ -1,7 +1,7 @@
 use crate::*;
 use acacia_audio_clock::Fade;
 use acacia_audio_core::{
-    BusId, VoiceId, channels::AudioSpeakerLayout, channels::Speaker, clip::AudioClip, clip::AudioClipData,
+    AudioVoiceId, BusId, channels::AudioSpeakerLayout, channels::Speaker, clip::AudioClip, clip::AudioClipData,
 };
 
 use acacia_audio_effects::effects::AudioEffectConfig;
@@ -80,7 +80,7 @@ impl Harness {
             receiver,
         }
     }
-    fn play(&mut self, frames: usize, options: AudioPlayOptions) -> VoiceId {
+    fn play(&mut self, frames: usize, options: AudioPlayOptions) -> AudioVoiceId {
         self.audio
             .play(
                 &AudioClip::buffered(
@@ -257,7 +257,7 @@ fn voice_subscriber_capacity_and_failed_installations_do_not_replace_live_reader
     let voice = h.play(16, AudioPlayOptions::default());
     assert!(
         h.audio
-            .subscribe_pcm(VoiceId(u32::MAX), AudioPcmOptions::default())
+            .subscribe_pcm(AudioVoiceId(u32::MAX), AudioPcmOptions::default())
             .is_err()
     );
     assert!(

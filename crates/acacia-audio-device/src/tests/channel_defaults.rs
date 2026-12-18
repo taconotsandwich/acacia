@@ -1,9 +1,9 @@
 use crate::AudioState;
 use crate::source_graph::AudioSourceGraphDefinition;
 use crate::source_graph::SourceGraphNodeKind;
-use acacia_audio_core::VoiceId;
+use acacia_audio_core::AudioVoiceId;
+use acacia_audio_core::channels::AudioChannelMixMatrix;
 use acacia_audio_core::channels::AudioSpeakerLayout;
-use acacia_audio_core::channels::ChannelMixMatrix;
 use acacia_audio_core::channels::Speaker;
 use acacia_audio_core::clip::AudioClip;
 use acacia_audio_mixer::command::VoiceStart;
@@ -12,9 +12,9 @@ use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_audio_pcm::push::AudioPcmStreamOptions;
 use acacia_audio_source_graph::GraphPin;
 use acacia_audio_source_graph::SourceGraphOptions;
-use acacia_audio_voice::voice::oscillator::OscillatorOptions;
+use acacia_audio_voice::voice::oscillator::AudioOscillatorOptions;
 use acacia_audio_voice::voice::source::VoiceSource;
-use acacia_audio_voice::voice::time_stretch::TimeStretchOptions;
+use acacia_audio_voice::voice::time_stretch::AudioTimeStretchOptions;
 
 use super::*;
 #[cfg(test)]
@@ -83,7 +83,7 @@ fn clearing_a_custom_matrix_restores_the_layout_captured_at_start() {
     assert!(audio.voice_mix_matrix(voice).unwrap().is_none());
     let mut gains = vec![0.0; 12];
     gains[3] = 0.25;
-    let custom = ChannelMixMatrix::new(6, 2, gains).unwrap();
+    let custom = AudioChannelMixMatrix::new(6, 2, gains).unwrap();
     audio.set_voice_mix_matrix(voice, Some(&custom)).unwrap();
     render(&mut mixer, &rx, &mut output);
     assert_eq!(output.as_slice(), [0.2, 0.0].repeat(8));
@@ -115,7 +115,7 @@ fn reordered_clip_layouts_survive_resampling_and_time_stretch() {
                     .play(
                         &source,
                         &AudioPlayOptions {
-                            time_stretch: TimeStretchOptions {
+                            time_stretch: AudioTimeStretchOptions {
                                 tempo,
                                 ..Default::default()
                             },
@@ -173,7 +173,7 @@ fn mono_clip_pcm_and_generators_route_to_the_configured_center_speaker() {
             }
             2 => {
                 audio
-                    .play_oscillator(OscillatorOptions::default(), &AudioPlayOptions::default())
+                    .play_oscillator(AudioOscillatorOptions::default(), &AudioPlayOptions::default())
                     .unwrap();
             }
             _ => {
@@ -182,7 +182,7 @@ fn mono_clip_pcm_and_generators_route_to_the_configured_center_speaker() {
                     .node(
                         1,
                         SourceGraphNodeKind::Oscillator {
-                            options: OscillatorOptions::default(),
+                            options: AudioOscillatorOptions::default(),
                         },
                     )
                     .output("audio", GraphPin::new(1, "audio"));
@@ -222,7 +222,7 @@ fn mono_clip_pcm_and_generators_route_to_the_configured_center_speaker() {
 fn invalid_default_layout_matrices_are_rejected_even_with_a_valid_override() {
     let (_, mut mixer, _) = engine(8);
     let command = AudioCommand::PlayVoice {
-        voice_id: VoiceId(1),
+        voice_id: AudioVoiceId(1),
         source: VoiceSource::Buffer,
         clip_data: vec![0.25; 64].into(),
         clip_sample_rate: 48_000,
@@ -237,7 +237,7 @@ fn invalid_default_layout_matrices_are_rejected_even_with_a_valid_override() {
             ),
             default_mix_matrix: Some(
                 acacia_audio_core::PreparedMixMatrix::new(
-                    ChannelMixMatrix::new(1, 2, vec![1.0; 2]).unwrap(),
+                    AudioChannelMixMatrix::new(1, 2, vec![1.0; 2]).unwrap(),
                     &acacia_audio_core::AudioMemory::default(),
                 )
                 .unwrap(),

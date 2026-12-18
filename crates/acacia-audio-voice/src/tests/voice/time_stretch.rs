@@ -34,7 +34,7 @@ fn native_processing_and_playback_rate_preserve_finite_clip_duration_and_source_
         (1.0, -12.0, 1.5, TimeStretchQuality::HighQuality),
         (4.0, 24.0, 0.75, TimeStretchQuality::Balanced),
     ] {
-        let options = TimeStretchOptions {
+        let options = AudioTimeStretchOptions {
             tempo,
             transpose_semitones: transpose,
             quality,
@@ -105,7 +105,7 @@ fn native_processing_and_playback_rate_preserve_finite_clip_duration_and_source_
 #[test]
 fn a_temporary_input_gap_retains_analysis_until_more_pcm_arrives() {
     let mut source = PreparedTimeStretch::new(
-        TimeStretchOptions::default(),
+        AudioTimeStretchOptions::default(),
         1,
         48_000,
         &acacia_audio_core::AudioMemory::default(),
@@ -130,7 +130,7 @@ fn a_temporary_input_gap_retains_analysis_until_more_pcm_arrives() {
 #[test]
 fn reset_rebases_source_mapping_without_reallocating() {
     let mut source = PreparedTimeStretch::new(
-        TimeStretchOptions {
+        AudioTimeStretchOptions {
             tempo: 0.7,
             ..Default::default()
         },

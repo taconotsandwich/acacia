@@ -111,9 +111,9 @@ fn template_rust_minimal_scaffolds_a_buildable_plugin_crate() {
         &std::fs::read_to_string(project_name.join("assets/scripts/rust/Cargo.toml")).unwrap(),
     )
     .unwrap();
-    let dependency_path = crate_manifest["dependencies"]["acacia-script-rs"]["path"]
+    let dependency_path = crate_manifest["dependencies"]["acacia"]["path"]
         .as_str()
-        .expect("the scripting dependency must keep a path");
+        .expect("the `acacia` dependency must keep a path");
     assert!(
         Path::new(dependency_path).is_absolute(),
         "a scaffolded plugin crate must reach the engine by absolute path: {dependency_path}"

@@ -3,7 +3,7 @@
 //! A script is a plain struct marked `#[script]`. Every node that names one
 //! gets its own instance, and the engine calls whichever lifecycle traits the
 //! struct implements: `Update` below, plus `Awake`, `Start`, `OnDestroy` and
-//! the rest of `acacia_script_rs`.
+//! the rest of `acacia::script`.
 //!
 //! Members marked `#[field]` are the script's authored settings: the editor
 //! shows them in the inspector and the node file stores them per node, so two
@@ -13,7 +13,7 @@
 //! `acacia.toml`'s `[native_plugins]` section is what points the engine at this
 //! crate. Every `#[script]` registers itself into the executable's record slice.
 
-use acacia_script_rs::script::{script, ScriptCtx, Update};
+use acacia::script::{script, ScriptCtx, Update};
 
 /// Prints a line every `interval` seconds.
 ///

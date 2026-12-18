@@ -6,7 +6,7 @@
 use std::ffi::{c_char, c_void, CStr, CString};
 use std::sync::atomic::{AtomicPtr, Ordering};
 
-use acacia_dylib::{
+use acacia::plugin::{
     export_plugin, set_last_error, EditorService, PluginHost, EDITOR_SERVICE, EDITOR_SERVICE_VERSION, PLUGIN_OK,
 };
 
@@ -163,12 +163,12 @@ export_plugin! {
     name: "native_editor_plugin",
     version: "0.1.0",
     exports: &[
-        acacia_dylib::PluginExport {
+        acacia::plugin::PluginExport {
             name: c"native_editor_plugin_value".as_ptr(),
             function: native_editor_plugin_value as *const (),
             signature: c"i32()".as_ptr(),
         },
-        acacia_dylib::PluginExport {
+        acacia::plugin::PluginExport {
             name: c"native_editor_plugin_fail".as_ptr(),
             function: native_editor_plugin_fail as *const (),
             signature: c"i32()".as_ptr(),

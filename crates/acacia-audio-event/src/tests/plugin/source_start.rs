@@ -113,7 +113,7 @@ fn delayed_source_starts_once_with_component_settings_and_tracks_its_voice() {
                 bus: BusId(1),
                 volume: 0.3,
                 playback_rate: 1.5,
-                time_stretch: acacia_audio_voice::voice::time_stretch::TimeStretchOptions {
+                time_stretch: acacia_audio_voice::voice::time_stretch::AudioTimeStretchOptions {
                     tempo: 0.75,
                     transpose_semitones: 7.0,
                     quality: acacia_audio_voice::voice::time_stretch::TimeStretchQuality::LowLatency,
@@ -146,7 +146,7 @@ fn delayed_source_starts_once_with_component_settings_and_tracks_its_voice() {
     );
     assert_eq!(
         start.time_stretch.as_ref().unwrap().options,
-        acacia_audio_voice::voice::time_stretch::TimeStretchOptions {
+        acacia_audio_voice::voice::time_stretch::AudioTimeStretchOptions {
             tempo: 0.75,
             transpose_semitones: 7.0,
             quality: acacia_audio_voice::voice::time_stretch::TimeStretchQuality::LowLatency,

@@ -32,8 +32,8 @@ impl AudioPcmStreamCompletionState for Arc<Voice> {
 struct Backend(Arc<Voice>);
 
 impl AudioPcmStreamBackend for Backend {
-    fn voice(&self) -> VoiceId {
-        VoiceId(7)
+    fn voice(&self) -> AudioVoiceId {
+        AudioVoiceId(7)
     }
 
     fn format(&self) -> AudioPcmFormat {

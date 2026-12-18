@@ -8,8 +8,8 @@ use acacia_audio_capture::RecordedPendingSeek;
 use acacia_audio_capture::RecordedPreparedCommand;
 use acacia_audio_capture_api::AudioCheckpointStatus;
 use acacia_audio_capture_api::AudioCommandCaptureOptions;
+use acacia_audio_clock::AudioScheduledTime;
 use acacia_audio_clock::BeatClock;
-use acacia_audio_clock::ScheduledTime;
 use acacia_audio_clock::clock::deadline::ScheduledTimeInternal;
 use acacia_audio_core::channels::AudioSpeakerLayout;
 use acacia_audio_core::clip::AudioClip;
@@ -97,7 +97,7 @@ fn file() -> MidiFileTimeline {
         .unwrap()
 }
 
-fn play(run: &mut Run, at: Option<ScheduledTime>) -> VoiceId {
+fn play(run: &mut Run, at: Option<AudioScheduledTime>) -> AudioVoiceId {
     run.audio
         .play_midi(
             &bank(),
@@ -116,7 +116,7 @@ fn play(run: &mut Run, at: Option<ScheduledTime>) -> VoiceId {
         .unwrap()
 }
 
-fn send(run: &Run, id: VoiceId, bytes: &[u8], at: impl Into<ScheduledTime>) {
+fn send(run: &Run, id: AudioVoiceId, bytes: &[u8], at: impl Into<AudioScheduledTime>) {
     run.audio.send_midi(id, MidiMessage::new(bytes).unwrap(), at).unwrap();
 }
 

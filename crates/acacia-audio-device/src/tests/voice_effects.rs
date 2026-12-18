@@ -3,7 +3,7 @@ use acacia_audio_clock::Fade;
 use acacia_audio_core::AudioRenderState;
 
 use acacia_audio_clock::AudioEffectTargetKind;
-use acacia_audio_core::{AudioError, BusId, VoiceId, channels::AudioSpeakerLayout, clip::AudioClip};
+use acacia_audio_core::{AudioError, AudioVoiceId, BusId, channels::AudioSpeakerLayout, clip::AudioClip};
 use acacia_audio_effects::cost::CpuCost;
 use acacia_audio_effects::effects::AudioEffectConfig;
 use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings, state::options::AudioPlayOptions};
@@ -57,7 +57,7 @@ impl Harness {
         }
     }
 
-    fn play(&mut self, samples: &[f32], looping: bool) -> VoiceId {
+    fn play(&mut self, samples: &[f32], looping: bool) -> AudioVoiceId {
         self.audio
             .play(
                 &clip(samples),

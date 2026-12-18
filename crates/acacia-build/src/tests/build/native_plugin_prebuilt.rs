@@ -257,14 +257,14 @@ fn dev_embedded_rust_script_project_does_not_stage_rust_scripts_manifest() {
     let dir = tempfile::tempdir().unwrap();
     let plugin = dir.path().join("gameplay");
     std::fs::create_dir_all(plugin.join("src")).unwrap();
-    let script_rs = acacia_paths::engine_source_root().join("crates/acacia-script-rs");
+    let facade = acacia_paths::engine_source_root().join("crates/acacia");
     std::fs::write(
         plugin.join("Cargo.toml"),
         format!(
             "[package]\nname='gameplay'\nversion='0.1.0'\nedition='2024'\n\
              [lib]\ncrate-type=['cdylib', 'rlib']\n\
-             [dependencies]\nacacia-script-rs = {{ path = '{}' }}\n",
-            script_rs.display()
+             [dependencies]\nacacia = {{ path = '{}', default-features = false, features = ['std', 'script'] }}\n",
+            facade.display()
         ),
     )
     .unwrap();

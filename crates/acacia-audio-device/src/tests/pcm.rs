@@ -1,6 +1,6 @@
 use crate::{AudioMixer, AudioState};
 use acacia_audio_clock::Fade;
-use acacia_audio_core::{AudioError, BusId, RenderLimits, VoiceId};
+use acacia_audio_core::{AudioError, AudioVoiceId, BusId, RenderLimits};
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::{AudioCommand, AudioMixerSettings, VoiceStart};
 use acacia_audio_pcm::AudioPcmOptions;
@@ -37,7 +37,7 @@ fn bus_subscribers_observe_post_fader_pcm_independently_without_callback_allocat
     engine.prepare_render(RenderLimits::new(4, 2), 1000).unwrap();
     engine
         .apply_command(AudioCommand::PlayVoice {
-            voice_id: VoiceId(1),
+            voice_id: AudioVoiceId(1),
             source: VoiceSource::Buffer,
             clip_data: Arc::from([1.0; 32]),
             clip_sample_rate: 1000,

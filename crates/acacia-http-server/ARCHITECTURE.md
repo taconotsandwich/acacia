@@ -22,7 +22,7 @@ Package: `acacia-http-server`. Zone: runtime.
 | `config` | `HttpLimits`, `HttpServerOptions` and their validation |
 | `error` | `HttpError` |
 | `route` | `RouteId`, `ExecutionKind`, `RouteParam`; the route table, templates, specificity order, percent-decoding, reserved paths |
-| `server` | `HttpRequest`, `HttpResponse`, status and stats types, `HttpPlugin` |
+| `server` | `ServerHttpRequest`, `HttpResponse`, status and stats types, `HttpPlugin` |
 | `src/server/lifecycle.rs` | `HttpServer`: routes, start, stop, readiness, fatal error, the request cycle; `install_start_admission` |
 | `src/server/bridge.rs` | `RunShared`: per-run queue, responders, abort queue, admission counters, ingress byte budget |
 | `src/server/transport.rs` | The tokio runtime and hyper service: limits, routing, enqueue, deadline, graceful shutdown |
@@ -35,7 +35,7 @@ Package: `acacia-http-server`. Zone: runtime.
 - `HttpServer`: a cloneable handle and ECS resource. Routes change only
   while it is `Stopped`; each `start` snapshots them into a `RunShared`
   tagged with a fresh generation.
-- `HttpRequest`: one queued request with its generation, request id,
+- `ServerHttpRequest`: one queued request with its generation, request id,
   route, `ExecutionKind`, method, target, headers, params and body.
   `remaining_time` is what is left of its deadline.
 - `HttpResponse`: status, headers and body, checked against the limits
@@ -94,8 +94,8 @@ Package: `acacia-http-server`. Zone: runtime.
 - Dependents: `acacia-http-server-ffi`; `acacia-runtime` (feature
   `acacia-http-server`), which adds `HttpPlugin` in
   `crates/acacia-runtime/src/plugins/base/domain.rs` and turns
-  `fatal_error` into a server loop error; `acacia`, which re-exports it
-  as `http_server`.
+  `fatal_error` into a server loop error; `acacia`, which re-exports its
+  script module as `http`.
 
 ## Features
 
@@ -117,4 +117,4 @@ Package: `acacia-http-server`. Zone: runtime.
 
 - `HttpPlugin`, and `HttpServer` taken from the World.
 - `install_start_admission`, called by `acacia-http-server-ffi`.
-- `script`: opt-in script surface re-exporting `HttpServer`, `HttpServerState` and `HttpServerStatus`.
+- `script`: opt-in script surface re-exporting `HttpServer`, `HttpServerOptions`, `HttpServerState`, `HttpServerStatus`, `ServerHttpRequest`, `HttpResponse`, `ExecutionKind`, and `http`'s `Method` and `StatusCode`.

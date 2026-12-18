@@ -249,14 +249,14 @@ fn selected_spectrum_bins_and_phases_cross_the_abi_together() {
 #[cfg(feature = "analysis")]
 #[test]
 fn each_window_code_names_the_window_the_start_documents() {
-    use acacia_audio_analysis::SpectrumWindow;
+    use acacia_audio_analysis::AudioSpectrumWindow;
     let windows = [
-        SpectrumWindow::Rectangular,
-        SpectrumWindow::Hann,
-        SpectrumWindow::Hamming,
-        SpectrumWindow::Blackman,
-        SpectrumWindow::Triangle,
-        SpectrumWindow::BlackmanHarris,
+        AudioSpectrumWindow::Rectangular,
+        AudioSpectrumWindow::Hann,
+        AudioSpectrumWindow::Hamming,
+        AudioSpectrumWindow::Blackman,
+        AudioSpectrumWindow::Triangle,
+        AudioSpectrumWindow::BlackmanHarris,
     ];
     for (code, window) in (0_u8..).zip(windows) {
         assert_eq!(super::window(code), Ok(window));

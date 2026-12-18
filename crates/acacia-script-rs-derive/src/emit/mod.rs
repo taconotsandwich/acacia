@@ -1,6 +1,6 @@
 //! Code generation for `#[script]` and `#[data]`.
 //!
-//! All generated paths go through `::acacia_script_rs::__private::*`. The record
+//! All generated paths go through `paths::SCRIPT_API`. The record
 //! is assembled by a runtime *builder* function (not a `const`) because the
 //! callback slots are resolved by autoref-specialization probes, which `const`
 //! evaluation cannot run; the builder is registered into a `linkme` distributed
@@ -15,6 +15,7 @@ use quote::quote;
 use crate::parse::{DataInput, Presentation, ScriptInput};
 use crate::serializable::{ObjectCodec, StoredField, object_codec};
 
+use crate::paths::SCRIPT_API;
 pub(crate) use fields::field_meta;
 use fields::{bound_assertions, capture_fields, deserialize_fields, field_defaults, field_metadata, field_parts};
 use record::{access_axis, callback_slots, layout_claims};
@@ -71,21 +72,21 @@ pub fn script(input: &ScriptInput) -> TokenStream {
         // The name is identical to the one the host registers the column under.
         // Every script can be disabled; the host gives its column the enable
         // track through dynamic enablement.
-        impl ::acacia_script_rs::__private::Component for #ident {
+        impl #SCRIPT_API::Component for #ident {
             const ENABLEABLE: bool = true;
 
             // A script is `Clone` (its bound assertions require it), so a clone
             // copies it.
-            const CLONE: ::acacia_script_rs::__private::ComponentClone<Self> =
-                ::acacia_script_rs::__private::ComponentClone::copy();
+            const CLONE: #SCRIPT_API::ComponentClone<Self> =
+                #SCRIPT_API::ComponentClone::copy();
 
             fn name() -> &'static ::core::primitive::str {
                 #name
             }
         }
 
-        impl ::acacia_script_rs::__private::EnableableComponent for #ident {}
-        impl ::acacia_script_rs::__private::ScriptNetworkContract for #ident {
+        impl #SCRIPT_API::EnableableComponent for #ident {}
+        impl #SCRIPT_API::ScriptNetworkContract for #ident {
             const NETWORK_CONTRACT: &'static str = #network_name;
         }
 
@@ -115,46 +116,46 @@ pub fn script(input: &ScriptInput) -> TokenStream {
             // Assemble the record at runtime: the probes below only resolve at a
             // concrete type, which `const` context cannot express - and the
             // concrete type, which `const` context cannot express.
-            fn __acacia_build() -> ::acacia_script_rs::__private::ScriptRecord {
+            fn __acacia_build() -> #SCRIPT_API::ScriptRecord {
                 #probe_traits
-                use ::acacia_script_rs::__private::{RpcSlot as _, RpcSlotFallback as _};
-                let mut __acacia_record = ::acacia_script_rs::__private::make_record::<#ident>(
+                use #SCRIPT_API::{RpcSlot as _, RpcSlotFallback as _};
+                let mut __acacia_record = #SCRIPT_API::make_record::<#ident>(
                     __ACACIA_SCRIPT_NAME,
-                    ::acacia_script_rs::__private::field_deserialize_thunk::<#ident>,
+                    #SCRIPT_API::field_deserialize_thunk::<#ident>,
                     [ #slots ],
                     [ #cr_expr, #cw_expr, #rr_expr, #rw_expr, #er_expr ],
                     &__ACACIA_FIELDS,
                 );
                 #[allow(unused_imports)]
-                use ::acacia_script_rs::__private::{BehaviorSlot, BehaviorSlotFallback};
-                __acacia_record.behavior = (&::acacia_script_rs::__private::Probe::<#ident>(
+                use #SCRIPT_API::{BehaviorSlot, BehaviorSlotFallback};
+                __acacia_record.behavior = (&#SCRIPT_API::Probe::<#ident>(
                     ::core::marker::PhantomData)).behavior_slot();
                 __acacia_record.execution_order = #execution_order;
                 __acacia_record.presentation = #presentation;
                 #requires_assign
                 __acacia_record.former_names = &[#(#former_names),*];
                 __acacia_record.network_type_id =
-                    ::acacia_script_rs::__private::ScriptTypeId::from_name(#network_name).value();
+                    #SCRIPT_API::ScriptTypeId::from_name(#network_name).value();
                 let (__acacia_rpc_methods, __acacia_rpc_thunk) =
-                    (&::acacia_script_rs::__private::Probe::<#ident>(::core::marker::PhantomData)).rpc_slot();
+                    (&#SCRIPT_API::Probe::<#ident>(::core::marker::PhantomData)).rpc_slot();
                 __acacia_record.rpc_methods = __acacia_rpc_methods;
                 __acacia_record.invoke_rpc = __acacia_rpc_thunk;
-                use ::acacia_script_rs::__private::{MethodSlot as _, MethodSlotFallback as _};
+                use #SCRIPT_API::{MethodSlot as _, MethodSlotFallback as _};
                 (__acacia_record.methods, __acacia_record.invoke_method) =
-                    (&::acacia_script_rs::__private::Probe::<#ident>(::core::marker::PhantomData)).method_slot();
+                    (&#SCRIPT_API::Probe::<#ident>(::core::marker::PhantomData)).method_slot();
                 __acacia_record.field_access = ::core::option::Option::Some(
-                    ::acacia_script_rs::__private::field_access::<#ident>(),
+                    #SCRIPT_API::field_access::<#ident>(),
                 );
                 #defaults_build
                 #claims_assign
                 __acacia_record
             }
 
-            #[::acacia_script_rs::__private::linkme::distributed_slice(
-                ::acacia_script_rs::__private::SCRIPT_RECORD_BUILDERS
+            #[#SCRIPT_API::linkme::distributed_slice(
+                #SCRIPT_API::SCRIPT_RECORD_BUILDERS
             )]
-            #[linkme(crate = ::acacia_script_rs::__private::linkme)]
-            static __ACACIA_REGISTER: fn() -> ::acacia_script_rs::__private::ScriptRecord =
+            #[linkme(crate = #SCRIPT_API::linkme)]
+            static __ACACIA_REGISTER: fn() -> #SCRIPT_API::ScriptRecord =
                 __acacia_build;
         };
     }
@@ -177,11 +178,11 @@ pub fn data(input: &DataInput) -> TokenStream {
     quote! {
         #item
 
-        impl ::acacia_script_rs::__private::Resource for #ident {}
+        impl #SCRIPT_API::Resource for #ident {}
 
-        impl ::acacia_script_rs::__private::Asset for #ident {
+        impl #SCRIPT_API::Asset for #ident {
             const TYPE_NAME: &'static ::core::primitive::str =
-                <Self as ::acacia_script_rs::__private::acacia_tree::TreeObject>::SIMPLE_NAME;
+                <Self as #SCRIPT_API::acacia_tree::TreeObject>::SIMPLE_NAME;
         }
 
         #codec
@@ -192,26 +193,26 @@ pub fn data(input: &DataInput) -> TokenStream {
             #bound_assertions
 
             const __ACACIA_DATA_NAME: &::core::primitive::str =
-                <#ident as ::acacia_script_rs::__private::acacia_tree::TreeObject>::NAME;
+                <#ident as #SCRIPT_API::acacia_tree::TreeObject>::NAME;
 
             #fields_static
 
-            fn __acacia_build() -> ::acacia_script_rs::__private::DataRecord {
+            fn __acacia_build() -> #SCRIPT_API::DataRecord {
                 let mut __acacia_record =
-                    ::acacia_script_rs::__private::make_data_record::<#ident>(
+                    #SCRIPT_API::make_data_record::<#ident>(
                         __ACACIA_DATA_NAME,
-                        ::acacia_script_rs::__private::field_deserialize_thunk::<#ident>,
+                        #SCRIPT_API::field_deserialize_thunk::<#ident>,
                         &__ACACIA_FIELDS,
                     );
                 #defaults_build
                 __acacia_record
             }
 
-            #[::acacia_script_rs::__private::linkme::distributed_slice(
-                ::acacia_script_rs::__private::DATA_RECORD_BUILDERS
+            #[#SCRIPT_API::linkme::distributed_slice(
+                #SCRIPT_API::DATA_RECORD_BUILDERS
             )]
-            #[linkme(crate = ::acacia_script_rs::__private::linkme)]
-            static __ACACIA_REGISTER: fn() -> ::acacia_script_rs::__private::DataRecord =
+            #[linkme(crate = #SCRIPT_API::linkme)]
+            static __ACACIA_REGISTER: fn() -> #SCRIPT_API::DataRecord =
                 __acacia_build;
         };
     }
@@ -231,14 +232,14 @@ fn presentation(presentation: &Presentation) -> TokenStream {
     let icon = match &presentation.icon {
         Some(icon) => quote!(::core::option::Option::Some(#icon)),
         None => quote!(::core::option::Option::Some(
-            ::acacia_script_rs::__private::EditorIcons::SCRIPT
+            #SCRIPT_API::EditorIcons::SCRIPT
         )),
     };
     let order = presentation.menu_order;
     let hidden = presentation.hide_in_menu;
     let selection_base = presentation.selection_base;
     quote! {
-        ::acacia_script_rs::__private::ScriptPresentation {
+        #SCRIPT_API::ScriptPresentation {
             menu: #menu,
             menu_order: #order,
             hide_in_menu: #hidden,
@@ -258,9 +259,10 @@ fn requires(required: &[syn::Path]) -> (TokenStream, TokenStream) {
         return (TokenStream::new(), TokenStream::new());
     }
     let count = required.len();
+    let script_api = SCRIPT_API;
     let statics = quote! {
         static __ACACIA_REQUIRES: [fn() -> &'static ::core::primitive::str; #count] = [
-            #( <#required as ::acacia_script_rs::__private::Component>::name, )*
+            #( <#required as #script_api::Component>::name, )*
         ];
     };
     let assign = quote! {

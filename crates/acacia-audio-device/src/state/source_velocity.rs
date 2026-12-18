@@ -24,12 +24,12 @@ pub struct AudioSourceVelocityCache {
     pub positions: HashMap<Entity, Vec3>,
     #[cfg(feature = "test-support")]
     #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
-    pub voice_updates: HashMap<VoiceId, CachedVoiceUpdate>,
+    pub voice_updates: HashMap<AudioVoiceId, CachedVoiceUpdate>,
     #[cfg(not(feature = "test-support"))]
     #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
-    pub(crate) voice_updates: HashMap<VoiceId, CachedVoiceUpdate>,
+    pub(crate) voice_updates: HashMap<AudioVoiceId, CachedVoiceUpdate>,
     #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
-    pub(crate) attached_poses: HashMap<VoiceId, CachedAttachedPose>,
+    pub(crate) attached_poses: HashMap<AudioVoiceId, CachedAttachedPose>,
 }
 
 impl acacia_ecs::Resource for AudioSourceVelocityCache {}
@@ -50,17 +50,17 @@ pub fn velocity_from_delta(prev: Option<Vec3>, current: Vec3, dt: f32) -> Vec3 {
 
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 pub trait AudioSourceVelocityCacheAccessInternal {
-    fn voice_updates_internal(&mut self) -> &mut HashMap<VoiceId, CachedVoiceUpdate>;
-    fn attached_poses_internal(&mut self) -> &mut HashMap<VoiceId, CachedAttachedPose>;
+    fn voice_updates_internal(&mut self) -> &mut HashMap<AudioVoiceId, CachedVoiceUpdate>;
+    fn attached_poses_internal(&mut self) -> &mut HashMap<AudioVoiceId, CachedAttachedPose>;
 }
 
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 impl AudioSourceVelocityCacheAccessInternal for AudioSourceVelocityCache {
-    fn voice_updates_internal(&mut self) -> &mut HashMap<VoiceId, CachedVoiceUpdate> {
+    fn voice_updates_internal(&mut self) -> &mut HashMap<AudioVoiceId, CachedVoiceUpdate> {
         &mut self.voice_updates
     }
 
-    fn attached_poses_internal(&mut self) -> &mut HashMap<VoiceId, CachedAttachedPose> {
+    fn attached_poses_internal(&mut self) -> &mut HashMap<AudioVoiceId, CachedAttachedPose> {
         &mut self.attached_poses
     }
 }

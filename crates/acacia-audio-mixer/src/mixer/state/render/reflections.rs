@@ -77,7 +77,7 @@ impl ReflectionLimits {
 
 #[derive(Debug)]
 struct VoiceEntry {
-    voice: VoiceId,
+    voice: AudioVoiceId,
     taps: Box<[VoiceTap]>,
 }
 #[derive(Debug)]
@@ -114,7 +114,7 @@ fn step_towards(value: f32, target: f32, step: f32) -> f32 {
 /// One physical voice's delay line and the taps reading it.
 #[derive(Debug)]
 struct ReflectionLine {
-    voice: Option<VoiceId>,
+    voice: Option<AudioVoiceId>,
     /// The storage generation these taps were loaded from.
     seen: u64,
     /// Whether anything was written since the line was bound.
@@ -139,7 +139,7 @@ impl ReflectionLine {
         })
     }
 
-    fn rebind(&mut self, voice: Option<VoiceId>) {
+    fn rebind(&mut self, voice: Option<AudioVoiceId>) {
         if self.written {
             self.samples.fill(0.0);
             self.written = false;
@@ -346,7 +346,7 @@ impl ReflectionStorage {
         self.entries.len() >= self.entries.capacity()
     }
 
-    pub(in crate::mixer::state) fn voices(&self) -> impl Iterator<Item = &VoiceId> {
+    pub(in crate::mixer::state) fn voices(&self) -> impl Iterator<Item = &AudioVoiceId> {
         self.entries.iter().map(|entry| &entry.voice)
     }
 
@@ -356,11 +356,11 @@ impl ReflectionStorage {
     #[allow(clippy::type_complexity)]
     pub(in crate::mixer::state) fn set_voice_taps(
         &mut self,
-        voice: VoiceId,
+        voice: AudioVoiceId,
         taps: Box<[VoiceTap]>,
         live: bool,
-        spare: Option<VoiceId>,
-    ) -> (Option<(VoiceId, Box<[VoiceTap]>)>, Option<Box<[VoiceTap]>>) {
+        spare: Option<AudioVoiceId>,
+    ) -> (Option<(AudioVoiceId, Box<[VoiceTap]>)>, Option<Box<[VoiceTap]>>) {
         self.generation += 1;
         let existing = self.entries.iter().position(|entry| entry.voice == voice);
         match existing {

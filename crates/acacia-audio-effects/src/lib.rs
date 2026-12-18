@@ -30,8 +30,6 @@ pub fn validate_processor_name(name: &str) -> Result<(), acacia_audio_core::Audi
     }
 }
 
-pub mod script;
-
 #[cfg(test)]
 #[path = "tests/processor_name.rs"]
 mod processor_name_tests;

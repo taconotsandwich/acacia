@@ -141,7 +141,7 @@ impl AudioInputSession {
         &mut self,
         audio: &mut impl MonitorHost,
         options: &AudioInputMonitorOptions,
-    ) -> Result<acacia_audio_core::VoiceId, AudioError> {
+    ) -> Result<acacia_audio_core::AudioVoiceId, AudioError> {
         self.lock().monitor(audio, options)
     }
     pub fn stop_monitor(
@@ -151,7 +151,7 @@ impl AudioInputSession {
     ) -> Result<(), AudioError> {
         self.lock().stop_monitor(audio, fade)
     }
-    pub fn monitor_voice(&self) -> Option<acacia_audio_core::VoiceId> {
+    pub fn monitor_voice(&self) -> Option<acacia_audio_core::AudioVoiceId> {
         self.lock().monitor_voice()
     }
 

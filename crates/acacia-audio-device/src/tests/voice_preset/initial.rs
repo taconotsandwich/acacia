@@ -1,7 +1,7 @@
 use crate::*;
+use acacia_audio_clock::AudioScheduledTime;
 use acacia_audio_clock::Fade;
 use acacia_audio_clock::FadeShape;
-use acacia_audio_clock::ScheduledTime;
 use acacia_audio_core::AudioRenderState;
 use acacia_audio_core::{AudioError, channels::AudioSpeakerLayout, clip::AudioClip};
 use acacia_audio_effects::effects::AudioEffectConfig;
@@ -152,7 +152,7 @@ fn scheduled_stop_retires_an_initial_preset_while_its_source_is_still_waiting() 
     audio
         .stop_at(
             voice,
-            ScheduledTime::DspSample(32),
+            AudioScheduledTime::DspSample(32),
             Fade {
                 seconds: 1.0,
                 shape: FadeShape::Linear,

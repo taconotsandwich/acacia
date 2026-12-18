@@ -1,6 +1,6 @@
 use super::*;
 use acacia_audio_clock::Fade;
-use acacia_audio_core::VoiceId;
+use acacia_audio_core::AudioVoiceId;
 use acacia_audio_device::AudioState;
 use acacia_audio_device::{AudioSourceDomain, AudioSourceKey, state::AudioSourceVelocityCache};
 use acacia_audio_mixer::components::{AudioSource3D, AudioSourceSettings};
@@ -103,7 +103,7 @@ fn plugin_without_output_drains_its_bounded_command_queue() {
     app.world
         .resource::<AudioState>()
         .try_send(AudioCommand::PlayVoice {
-            voice_id: VoiceId(1),
+            voice_id: AudioVoiceId(1),
             source: acacia_audio_voice::voice::source::VoiceSource::Buffer,
             clip_data: vec![1.0; 16].into(),
             clip_sample_rate: 48_000,
@@ -136,7 +136,7 @@ fn plugin_without_output_shares_mixer_diagnostics_with_audio_state() {
     });
     app.add_plugin(AudioPlugin::without_output());
 
-    for voice_id in [VoiceId(1), VoiceId(2)] {
+    for voice_id in [AudioVoiceId(1), AudioVoiceId(2)] {
         app.world
             .resource::<AudioState>()
             .try_send(AudioCommand::PlayVoice {
@@ -172,7 +172,7 @@ fn reinstall_preserves_existing_audio_state() {
     app.add_plugin(AudioPlugin::without_output());
 
     let entity = app.world.spawn();
-    let voice_id = VoiceId(7);
+    let voice_id = AudioVoiceId(7);
     {
         let state = app.world.resource_mut::<AudioState>();
         acacia_audio_device::state::track_source(state, source3d_key(entity), vec![voice_id]);
@@ -219,7 +219,7 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
                 listeners: Default::default(),
                 sound_id: Some(sound),
                 sound: Some(acacia_loader::Handle::new(sound)),
-                instances: vec![VoiceId(7)],
+                instances: vec![AudioVoiceId(7)],
                 bus: acacia_audio_core::BusId(2),
                 volume: 0.7,
                 playback_rate: 1.25,
@@ -324,8 +324,8 @@ fn cleanup_reuses_scratch_buffers() {
 
     {
         let state = app.world.resource_mut::<AudioState>();
-        acacia_audio_device::state::track_source(state, source3d_key(live), vec![VoiceId(10)]);
-        acacia_audio_device::state::track_source(state, source3d_key(dead), vec![VoiceId(11)]);
+        acacia_audio_device::state::track_source(state, source3d_key(live), vec![AudioVoiceId(10)]);
+        acacia_audio_device::state::track_source(state, source3d_key(dead), vec![AudioVoiceId(11)]);
     }
 
     {
@@ -360,8 +360,8 @@ fn stop_active_audio_voices_stops_and_resets_playback_state() {
     let entity = app.world.spawn();
     app.world.add_component(entity, AudioSource3D::default());
 
-    let tracked_voice = VoiceId(10);
-    let pooled_voice = VoiceId(11);
+    let tracked_voice = AudioVoiceId(10);
+    let pooled_voice = AudioVoiceId(11);
     {
         let state = app.world.resource_mut::<AudioState>();
         acacia_audio_device::state::track_source(state, source3d_key(entity), vec![tracked_voice]);
@@ -423,7 +423,7 @@ fn cleanup_noop_for_live_entities() {
     let entity = app.world.spawn();
     app.world.add_component(entity, AudioSource3D::default());
 
-    let vid = VoiceId(42);
+    let vid = AudioVoiceId(42);
     {
         let state = app.world.resource_mut::<AudioState>();
         acacia_audio_device::state::track_source(state, source3d_key(entity), vec![vid]);

@@ -6,7 +6,7 @@
 //! its version is above 1, reads a missing key as "keep the value", and runs the
 //! `SerializationCallbacks` and `Upgradable` hooks it implements. A unit enum stores member
 //! names; a reference contract delegates to the implementation a variant holds. Every
-//! generated path goes through `::acacia_script_rs::__private::acacia_tree`.
+//! generated path goes through `acacia_tree` in `paths::SCRIPT_API`.
 
 mod args;
 mod field;
@@ -17,6 +17,7 @@ use proc_macro2::TokenStream;
 use quote::{quote, quote_spanned};
 use syn::spanned::Spanned;
 
+use crate::paths::SCRIPT_API;
 pub(crate) use args::StoredField;
 use args::{Member, Serializable, Shape};
 
@@ -32,7 +33,7 @@ pub(crate) fn expand(attr: TokenStream, item: TokenStream) -> TokenStream {
 }
 
 fn tree() -> TokenStream {
-    quote!(::acacia_script_rs::__private::acacia_tree)
+    quote!(#SCRIPT_API::acacia_tree)
 }
 
 /// The canonical name: the one given, or `<crate>::<Ident>`.

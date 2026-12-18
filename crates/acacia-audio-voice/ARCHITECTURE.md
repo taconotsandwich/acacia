@@ -35,11 +35,10 @@ Package: `acacia-audio`. Zone: runtime.
 | `stream::prefetch`, `stream::restart`, `stream::refill`, `stream::reclaim` | `AudioStreamPrefetch`, a resident first block; `RestartSignal`, `GraphStream`; refill budgets; `ReclaimDrainer` |
 | `stream::diagnostics` | `AudioDiagnostics`, `AudioDiagnosticsSnapshot` (rejected voices, dropped commands, deadline misses, render time) |
 | `voice::modulation`, `voice::effect_modulation`, `voice::sidechain` | `Modulator`, `ModulatorSource` (sidechain, LFO, AHDSR, random), `ModulationTarget`, `MAX_MODULATORS`; effect-bound modulators; `SidechainInputs`, `SidechainBus` |
-| `voice::oscillator`, `voice::granular`, `voice::time_stretch` | `OscillatorOptions`, `Oscillator`; `GranularOptions`, `GrainEnvelope` and the grain engine; `TimeStretchOptions`, `TimeStretchQuality`, `PreparedTimeStretch` |
+| `voice::oscillator`, `voice::granular`, `voice::time_stretch` | `AudioOscillatorOptions`, `Oscillator`; `GranularOptions`, `GrainEnvelope` and the grain engine; `AudioTimeStretchOptions`, `TimeStretchQuality`, `PreparedTimeStretch` |
 | `voice::routing`, `voice::preset`, `voice::group` | `VoiceSend`, `update_send`; `AudioPreset`, `AudioEffectPreset`, `EffectDefinition`; `GroupStart`, `MAX_GROUP_VOICES` |
 | `voice::monitor` | `VoiceMonitor`, `VoiceStatus`, `VoiceContribution`; `delivery` (`DeliveryQueue`) and `timeline` |
 | `drift` | `AudioInputDriftOptions`, `AudioInputDriftStatus`, `DriftMeter` |
-| `src/script.rs` | Explicit opt-in script API re-exports |
 
 ## Key types
 
@@ -81,7 +80,7 @@ and sends, and meters the result into the `VoiceMonitor`.
    enters it before playback-rate and device rate conversion, so those
    controls stay on the output clock.
 5. Oscillator frequencies stay below the mixer Nyquist frequency;
-   `OscillatorOptions::validate` refuses others.
+   `AudioOscillatorOptions::validate` refuses others.
 
 ## Dependencies
 
@@ -128,4 +127,3 @@ and sends, and meters the result into the `VoiceMonitor`.
 
 ## Entry points
 
-- `script`: opt-in script surface re-exporting `AudioPreset`.

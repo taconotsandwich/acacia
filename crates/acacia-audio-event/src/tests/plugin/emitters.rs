@@ -52,7 +52,7 @@ fn emitter(positions: &[Vec3], mode: MultiPositionMode) -> MultiPositionEmitter 
     }
 }
 
-fn voice_of(app: &App, entity: Entity, domain: AudioSourceDomain) -> VoiceId {
+fn voice_of(app: &App, entity: Entity, domain: AudioSourceDomain) -> AudioVoiceId {
     let audio = app.world.resource::<AudioState>();
     let voices = audio
         .tracked_audio_sources
@@ -62,12 +62,12 @@ fn voice_of(app: &App, entity: Entity, domain: AudioSourceDomain) -> VoiceId {
 }
 
 /// Where the voice sounds from for listener slot 0, if not from its own place.
-fn offset(app: &App, voice: VoiceId) -> Option<Vec3> {
+fn offset(app: &App, voice: AudioVoiceId) -> Option<Vec3> {
     let audio = app.world.resource::<AudioState>();
     audio.voice_paths(voice).0[0].map(|path| path.offset)
 }
 
-fn taps(app: &App, voice: VoiceId) -> usize {
+fn taps(app: &App, voice: AudioVoiceId) -> usize {
     let audio = app.world.resource::<AudioState>();
     audio.voice_reflections(voice).len()
 }

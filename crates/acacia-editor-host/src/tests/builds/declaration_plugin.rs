@@ -1,9 +1,9 @@
-use acacia_script_rs::__private::*;
+use acacia::__private::script::*;
 
 macro_rules! declaration {
     ($name:ident, $kind:expr) => {
-        #[acacia_script_rs::__private::linkme::distributed_slice(EDITOR_DECLARATIONS)]
-        #[linkme(crate = acacia_script_rs::__private::linkme)]
+        #[acacia::__private::script::linkme::distributed_slice(EDITOR_DECLARATIONS)]
+        #[linkme(crate = acacia::__private::script::linkme)]
         static $name: EditorDeclaration = EditorDeclaration {
             plugin: "shell.reload",
             kind: $kind,

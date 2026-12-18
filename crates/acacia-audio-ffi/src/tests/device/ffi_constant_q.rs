@@ -36,7 +36,7 @@ fn read(out: &mut FfiAudioConstantQSnapshot, magnitudes: &mut [f32; 26], phases:
 #[cfg(feature = "analysis")]
 #[test]
 fn constant_q_preserves_bands_phase_and_existing_taps_through_the_abi() {
-    use acacia_audio_analysis::SpectrumOptions;
+    use acacia_audio_analysis::AudioSpectrumOptions;
     use acacia_audio_core::BusId;
     use acacia_audio_device::{AudioMixer, AudioState};
     use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings};
@@ -44,7 +44,9 @@ fn constant_q_preserves_bands_phase_and_existing_taps_through_the_abi() {
     let config = AudioMixerSettings::default();
     let state = AudioState::new(sender, &config);
     let mut mixer = AudioMixer::new(state.mixer_parts(), &config).unwrap();
-    mixer.start_spectrum(BusId(0), &SpectrumOptions::default()).unwrap();
+    mixer
+        .start_spectrum(BusId(0), &AudioSpectrumOptions::default())
+        .unwrap();
     receiver.try_recv().unwrap();
     let mut world = acacia_ecs::world::World::new();
     world.insert_resource(mixer);

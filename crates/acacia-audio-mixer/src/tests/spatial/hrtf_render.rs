@@ -4,7 +4,7 @@ use crate::AudioCommand;
 use crate::AudioMixerSettings;
 use crate::MixerEngine;
 use crate::VoiceStart;
-use acacia_audio_core::VoiceId;
+use acacia_audio_core::AudioVoiceId;
 use acacia_audio_spatial::AudioSpatializer;
 use acacia_audio_spatial::SpatialParams;
 use acacia_audio_voice::voice::source::VoiceSource;
@@ -22,7 +22,7 @@ fn hrtf_tail_survives_callback_boundaries_without_allocating() {
     let mut engine = MixerEngine::new_from_config(&config);
     engine
         .apply_command(AudioCommand::PlayVoice {
-            voice_id: VoiceId(1),
+            voice_id: AudioVoiceId(1),
             source: VoiceSource::Buffer,
             clip_data: Arc::from([1.0]),
             clip_sample_rate: 48000,

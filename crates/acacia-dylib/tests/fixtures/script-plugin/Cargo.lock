@@ -3,6 +3,24 @@
 version = 4
 
 [[package]]
+name = "acacia"
+version = "0.1.0"
+dependencies = [
+ "acacia-app",
+ "acacia-asset",
+ "acacia-core",
+ "acacia-curve",
+ "acacia-dylib",
+ "acacia-ecs",
+ "acacia-input",
+ "acacia-loader",
+ "acacia-node",
+ "acacia-script-rs",
+ "glam",
+ "uuid",
+]
+
+[[package]]
 name = "acacia-api-desc"
 version = "0.1.0"
 dependencies = [
@@ -154,12 +172,10 @@ dependencies = [
  "acacia-ecs",
  "acacia-events",
  "acacia-input-core",
- "acacia-input-macros",
  "acacia-ui-api",
  "serde",
  "smallvec",
  "thiserror",
- "toml",
  "tracing",
 ]
 
@@ -172,18 +188,6 @@ dependencies = [
  "foldhash",
  "hashbrown",
  "serde",
- "toml",
- "xxhash-rust",
-]
-
-[[package]]
-name = "acacia-input-macros"
-version = "0.1.0"
-dependencies = [
- "proc-macro2",
- "quote",
- "syn 3.0.9",
- "toml",
  "xxhash-rust",
 ]
 
@@ -216,6 +220,26 @@ dependencies = [
  "thiserror",
  "tracing",
  "uuid",
+]
+
+[[package]]
+name = "acacia-node"
+version = "0.1.0"
+dependencies = [
+ "acacia-api-desc",
+ "acacia-app",
+ "acacia-binary",
+ "acacia-core",
+ "acacia-derive",
+ "acacia-ecs",
+ "acacia-loader",
+ "acacia-script-fields",
+ "glam",
+ "serde",
+ "thiserror",
+ "tracing",
+ "uuid",
+ "xxhash-rust",
 ]
 
 [[package]]
@@ -852,11 +876,15 @@ checksum = "94143f37725109f92c262ed2cf5e59bce7498c01bcc1502d7b9afe439a4e9f49"
 name = "script-plugin"
 version = "0.1.0"
 dependencies = [
- "acacia-core",
- "acacia-dylib",
- "acacia-input",
+ "acacia",
+]
+
+[[package]]
+name = "script-plugin-emit"
+version = "0.1.0"
+dependencies = [
  "acacia-script-host",
- "acacia-script-rs",
+ "script-plugin",
 ]
 
 [[package]]

@@ -1,7 +1,7 @@
 use acacia_app::App;
 use acacia_audio::{
     AudioBackend, AudioClip, AudioClock, AudioInput, AudioInputOptions, AudioInputSession, AudioMixerSettings,
-    AudioPlayOptions, AudioPlugin, AudioState, VoiceId,
+    AudioPlayOptions, AudioPlugin, AudioState, AudioVoiceId,
 };
 use acacia_loader::AssetLoaderPlugin;
 
@@ -12,7 +12,7 @@ mod devices;
 pub struct Probe {
     app: App,
     backend: AudioBackend,
-    voice: VoiceId,
+    voice: AudioVoiceId,
     input: AudioInputSession,
     secondary: Option<AudioInputSession>,
     read_source_frame: u64,

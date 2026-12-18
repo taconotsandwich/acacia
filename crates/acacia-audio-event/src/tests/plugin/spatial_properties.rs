@@ -1,6 +1,6 @@
 use super::*;
 use acacia_audio_clock::Fade;
-use acacia_audio_core::VoiceId;
+use acacia_audio_core::AudioVoiceId;
 use acacia_audio_device::AudioState;
 use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_mixer::components::{AudioSource3D, AudioSourceSettings};
@@ -19,13 +19,13 @@ fn spatial_update_sends_component_runtime_properties() {
     acacia_audio_device::state::track_source(
         app.world.resource_mut::<AudioState>(),
         source3d_key(entity),
-        vec![VoiceId(17)],
+        vec![AudioVoiceId(17)],
     );
     app.world.add_component(
         entity,
         AudioSource3D {
             settings: AudioSourceSettings {
-                instances: vec![VoiceId(17)],
+                instances: vec![AudioVoiceId(17)],
                 volume: 0.45,
                 playback_rate: 1.35,
                 pan: -0.25,
@@ -58,7 +58,7 @@ fn spatial_update_sends_component_runtime_properties() {
     else {
         panic!("expected one coalesced UpdateVoice command");
     };
-    assert_eq!(voice_id, VoiceId(17));
+    assert_eq!(voice_id, AudioVoiceId(17));
     assert_eq!(volume, 0.45);
     assert_eq!(playback_rate, 1.35);
     assert_eq!(pan, -0.25);
@@ -89,7 +89,7 @@ fn spatial_update_sends_component_runtime_properties() {
     else {
         panic!("expected one coalesced UpdateVoice command");
     };
-    assert_eq!(voice_id, VoiceId(17));
+    assert_eq!(voice_id, AudioVoiceId(17));
     assert_eq!(spatial.position, glam::Vec3::new(6.0, 6.0, 7.0));
     assert!(rx.try_recv().is_err(), "changed source must emit one command");
 }
@@ -99,14 +99,14 @@ fn component_cleanup_frees_voices() {
     let (mut app, rx) = setup_app();
     let entity = app.world.spawn();
 
-    let v1 = VoiceId(10);
-    let v2 = VoiceId(11);
+    let v1 = AudioVoiceId(10);
+    let v2 = AudioVoiceId(11);
     {
         let state = app.world.resource_mut::<AudioState>();
         acacia_audio_device::state::track_source(state, source3d_key(entity), vec![v1, v2]);
 
         let voice = acacia_audio_voice::voice::scoring::VirtualVoice {
-            id: VoiceId(0),
+            id: AudioVoiceId(0),
             position: glam::Vec3::ZERO,
             velocity: glam::Vec3::ZERO,
             volume: 1.0,

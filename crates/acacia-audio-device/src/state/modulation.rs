@@ -1,5 +1,5 @@
 use super::AudioState;
-use acacia_audio_core::{AudioError, VoiceId};
+use acacia_audio_core::{AudioError, AudioVoiceId};
 use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_voice::voice::modulation::ModulatorInternal;
 use acacia_audio_voice::voice::modulation::control::ModulatorActionInternal;
@@ -11,7 +11,7 @@ use acacia_audio_voice::{
 };
 
 impl AudioState {
-    fn modulator_voice(&self, voice: VoiceId) -> Result<&super::TrackedVoice, AudioError> {
+    fn modulator_voice(&self, voice: AudioVoiceId) -> Result<&super::TrackedVoice, AudioError> {
         let tracked = self.tracked(voice)?;
         if tracked.monitor.read().state.is_terminal() {
             return Err(invalid_handle());
@@ -25,7 +25,7 @@ impl AudioState {
     }
 
     /// Find the accepted installation in a slot, or None when it is empty.
-    pub fn modulator_handle(&self, voice: VoiceId, slot: usize) -> Result<Option<AudioModulation>, AudioError> {
+    pub fn modulator_handle(&self, voice: AudioVoiceId, slot: usize) -> Result<Option<AudioModulation>, AudioError> {
         validate_slot(slot)?;
         Ok(self.modulator_voice(voice)?.modulators[slot].map(|value| value.handle(ModulatorOwner::Voice(voice), slot)))
     }
@@ -64,7 +64,7 @@ impl AudioState {
     /// Schedule the voice in the future to install slots before its first sample.
     pub fn set_modulator(
         &mut self,
-        voice: VoiceId,
+        voice: AudioVoiceId,
         slot: usize,
         modulator: Option<Modulator>,
     ) -> Result<Option<AudioModulation>, AudioError> {
@@ -91,7 +91,7 @@ impl AudioState {
 
     pub(crate) fn install_modulator(
         &mut self,
-        voice: VoiceId,
+        voice: AudioVoiceId,
         slot: usize,
         modulator: Option<Modulator>,
         initial_control: Option<ModulatorAction>,

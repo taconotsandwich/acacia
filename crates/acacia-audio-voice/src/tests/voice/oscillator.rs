@@ -4,7 +4,7 @@ use std::f64::consts::{PI, TAU};
 #[test]
 fn a_sine_advances_its_phase_by_frequency_over_the_mixer_rate() {
     for (frequency, playback_rate) in [(12_000.0, 1.0), (6_000.0, 2.0)] {
-        let mut sine = Oscillator::new(OscillatorOptions {
+        let mut sine = Oscillator::new(AudioOscillatorOptions {
             waveform: Waveform::Sine,
             frequency,
             ..Default::default()

@@ -17,7 +17,7 @@ fn fixed_capacity_voice(
 ) -> AudioCommand {
     let sample_count = usize::from(channels).max(1) * 16;
     AudioCommand::PlayVoice {
-        voice_id: VoiceId(id),
+        voice_id: AudioVoiceId(id),
         source: VoiceSource::Buffer,
         clip_data: vec![0.25; sample_count].into(),
         clip_sample_rate: sample_rate,
@@ -43,8 +43,8 @@ fn voice_table_rejects_equal_priority_and_counts_it() {
         .unwrap();
 
     assert_eq!(mixer.active_voices.len(), 1);
-    assert!(mixer.active_voices.contains_key(&VoiceId(1)));
-    assert!(!mixer.active_voices.contains_key(&VoiceId(2)));
+    assert!(mixer.active_voices.contains_key(&AudioVoiceId(1)));
+    assert!(!mixer.active_voices.contains_key(&AudioVoiceId(2)));
     assert_eq!(mixer.diagnostics().voices_rejected, 1);
     assert_eq!(mixer.drain_reclaims(), 1);
 }
@@ -61,8 +61,8 @@ fn voice_table_evicts_only_for_strictly_higher_priority() {
         .unwrap();
 
     assert_eq!(mixer.active_voices.len(), 1);
-    assert!(!mixer.active_voices.contains_key(&VoiceId(1)));
-    assert!(mixer.active_voices.contains_key(&VoiceId(2)));
+    assert!(!mixer.active_voices.contains_key(&AudioVoiceId(1)));
+    assert!(mixer.active_voices.contains_key(&AudioVoiceId(2)));
     assert_eq!(mixer.diagnostics().voices_rejected, 0);
     assert_eq!(mixer.drain_reclaims(), 1);
 }
@@ -87,7 +87,7 @@ fn scheduled_table_rejects_equal_priority_and_counts_it() {
             .expect("one scheduled voice remains")
             .voice
             .id,
-        VoiceId(1)
+        AudioVoiceId(1)
     );
     assert_eq!(mixer.diagnostics().scheduled_rejected, 1);
     assert_eq!(mixer.drain_reclaims(), 1);
@@ -129,7 +129,7 @@ fn play_preflight_rejects_unsupported_or_misaligned_sources() {
 #[test]
 fn voice_playback_rate_is_clamped_for_start_and_update_commands() {
     let mut mixer = MixerEngine::new_from_config(&fixed_capacity_config(1));
-    let voice_id = VoiceId(7);
+    let voice_id = AudioVoiceId(7);
 
     mixer
         .apply_command(fixed_capacity_voice(voice_id.0, 128, None, 48_000, 1, 0.001))
@@ -162,7 +162,7 @@ fn update_voice_defers_replaced_spatial_storage() {
 
     let curve_memory = acacia_audio_core::AudioMemory::default();
     let mut mixer = MixerEngine::new_from_config(&fixed_capacity_config(1));
-    let voice_id = VoiceId(8);
+    let voice_id = AudioVoiceId(8);
     let mut command = fixed_capacity_voice(voice_id.0, 128, None, 48_000, 1, 1.0);
     let AudioCommand::PlayVoice { start, .. } = &mut command else {
         unreachable!();
@@ -210,7 +210,7 @@ fn update_voice_defers_replaced_spatial_storage() {
 #[test]
 fn update_voice_changes_a_voice_waiting_for_its_scheduled_start() {
     let mut mixer = MixerEngine::new_from_config(&fixed_capacity_config(1));
-    let voice_id = VoiceId(9);
+    let voice_id = AudioVoiceId(9);
     mixer
         .apply_command(fixed_capacity_voice(voice_id.0, 128, Some(1_000), 48_000, 1, 1.0))
         .unwrap();
@@ -250,7 +250,7 @@ fn finished_voice_is_reclaimed_only_when_the_game_thread_drains() {
     mixer.prepare_render(RenderLimits::new(8, 1), 48_000).unwrap();
     mixer
         .apply_command(AudioCommand::PlayVoice {
-            voice_id: VoiceId(11),
+            voice_id: AudioVoiceId(11),
             source: VoiceSource::Buffer,
             clip_data: vec![0.25; 8].into(),
             clip_sample_rate: 48_000,
@@ -351,7 +351,7 @@ fn scheduled_voice_starts_at_its_exact_sample_inside_a_callback() {
     mixer.prepare_render(RenderLimits::new(512, 1), 48_000).unwrap();
     mixer
         .apply_command(AudioCommand::PlayVoice {
-            voice_id: VoiceId(21),
+            voice_id: AudioVoiceId(21),
             source: VoiceSource::Buffer,
             clip_data: vec![1.0; 512].into(),
             clip_sample_rate: 48_000,
@@ -378,7 +378,7 @@ fn buffered_resampling_is_independent_of_render_chunk_size() {
         .collect::<Vec<_>>()
         .into();
     let command = |voice_id| AudioCommand::PlayVoice {
-        voice_id: VoiceId(voice_id),
+        voice_id: AudioVoiceId(voice_id),
         source: VoiceSource::Buffer,
         clip_data: Arc::clone(&clip_data),
         clip_sample_rate: 44_100,
@@ -416,7 +416,7 @@ fn rejected_stream_reclaims_custom_spatial_data_off_the_callback() {
     let mut mixer = MixerEngine::new_from_config(&fixed_capacity_config(2));
     // An outro stream without a loop region to leave is rejected.
     let rejected = AudioCommand::PlayStream {
-        voice_id: VoiceId(32),
+        voice_id: AudioVoiceId(32),
         stream: consumer,
         release: Some(release),
         start: VoiceStart {

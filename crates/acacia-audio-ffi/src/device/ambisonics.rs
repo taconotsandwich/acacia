@@ -6,7 +6,7 @@ use acacia_scripting_core::ffi::access::read_resource;
 
 use super::status_from_audio_error;
 use crate::{conversions::channels, value::invalid};
-use acacia_audio_core::{AmbisonicFormat, AudioError, ChannelMixMatrix, VoiceId};
+use acacia_audio_core::{AmbisonicFormat, AudioChannelMixMatrix, AudioError, AudioVoiceId};
 use acacia_audio_device::AudioState;
 use acacia_audio_spatial::{AmbisonicOptions, AmbisonicSpace};
 
@@ -15,7 +15,7 @@ use acacia_audio_spatial::{AmbisonicOptions, AmbisonicSpace};
 /// # Safety
 ///
 /// `gains` is null or points to `count` writable floats.
-unsafe fn write_matrix(result: Result<ChannelMixMatrix, AudioError>, gains: *mut f32, count: u32) -> StatusCode {
+unsafe fn write_matrix(result: Result<AudioChannelMixMatrix, AudioError>, gains: *mut f32, count: u32) -> StatusCode {
     let matrix = match result {
         Ok(matrix) => matrix,
         Err(error) => return status_from_audio_error(error),
@@ -163,7 +163,7 @@ pub extern "C" fn acacia_audio_voice_get_ambisonic_options(
         if present.is_null() {
             return report("present", ArgError::Null { len: None });
         }
-        let result = read_resource::<AudioState, _>(|audio| audio.voice_ambisonic_options(VoiceId(voice)))
+        let result = read_resource::<AudioState, _>(|audio| audio.voice_ambisonic_options(AudioVoiceId(voice)))
             .and_then(|result| result.map_err(status_from_audio_error));
         match result {
             Ok(value) => {
@@ -190,7 +190,7 @@ pub extern "C" fn acacia_audio_voice_get_ambisonic_options(
 pub extern "C" fn acacia_audio_voice_set_ambisonic_rotation(voice: u32, x: f32, y: f32, z: f32, w: f32) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         super::voice::with_audio_state_mut(|audio| {
-            audio.set_ambisonic_rotation(VoiceId(voice), glam::Quat::from_xyzw(x, y, z, w))
+            audio.set_ambisonic_rotation(AudioVoiceId(voice), glam::Quat::from_xyzw(x, y, z, w))
         })
     })
 }

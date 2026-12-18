@@ -12,7 +12,7 @@ use crate::event::music::jump::{MusicEntry, stop_event_voices_at};
 use crate::event::tick::EventTick;
 use crate::{event::AudioEvents, event::EventInstance};
 use acacia_audio_clock::Fade;
-use acacia_audio_clock::{Quantization, ScheduledTime};
+use acacia_audio_clock::{AudioScheduledTime, Quantization};
 use acacia_audio_core::AudioError;
 use acacia_audio_core::AudioEventId;
 use acacia_audio_device::AudioState;
@@ -24,10 +24,10 @@ pub(super) struct Handover {
     pub(super) slot: usize,
     pub(super) case: Option<usize>,
     /// Where the playing segment leaves.
-    pub(super) at: ScheduledTime,
+    pub(super) at: AudioScheduledTime,
     /// Where the destination comes in: `at`, or the exit cue of the bridge once
     /// that is known.
-    pub(super) arrival: Option<ScheduledTime>,
+    pub(super) arrival: Option<AudioScheduledTime>,
     pub(super) bridge: Option<AudioEventId>,
     pub(super) destination: Option<AudioEventId>,
     /// The clip position the destination enters at.
@@ -179,7 +179,7 @@ impl AudioEvents {
         tick: &mut EventTick<'_>,
         on: &SwitchTick<'_>,
         handover: &Handover,
-    ) -> Result<ScheduledTime, AudioError> {
+    ) -> Result<AudioScheduledTime, AudioError> {
         let at = match instance.nested.children.current {
             Some(_) => music_boundary(
                 self.playing_segment(instance),
@@ -194,7 +194,11 @@ impl AudioEvents {
     }
 
     /// Where a started bridge leaves. None until its segment has loaded.
-    fn bridge_exit(&self, bridge: AudioEventId, tick: &mut EventTick<'_>) -> Result<Option<ScheduledTime>, AudioError> {
+    fn bridge_exit(
+        &self,
+        bridge: AudioEventId,
+        tick: &mut EventTick<'_>,
+    ) -> Result<Option<AudioScheduledTime>, AudioError> {
         let held = self.instances.get(&bridge).expect("held segment");
         let segment = self.playing_segment(held);
         if !segment.definition.instrument.has_clip_timeline() {
@@ -223,7 +227,7 @@ impl AudioEvents {
         &mut self,
         mut next: Option<AudioEventId>,
         audio: &mut AudioState,
-        at: &ScheduledTime,
+        at: &AudioScheduledTime,
         fade: Fade,
     ) -> Result<(), AudioError> {
         while let Some(member) = next.and_then(|id| self.instances.get_mut(&id)) {

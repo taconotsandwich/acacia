@@ -136,7 +136,7 @@ fn consumed_audio_drives_video_while_device_clock_gaps_do_not_and_seek_flushes_t
 
 #[test]
 fn seeking_after_the_mixer_reaches_eos_starts_a_fresh_stream() {
-    use acacia_audio::{RenderLimits, VoiceId};
+    use acacia_audio::{RenderLimits, AudioVoiceId};
 
     const RENDER_FRAMES: usize = 1_024;
     const SAMPLE_RATE: u32 = 48_000;
@@ -159,7 +159,7 @@ fn seeking_after_the_mixer_reaches_eos_starts_a_fresh_stream() {
             .lock()
             .unwrap()
             .active_voices
-            .contains_key(&VoiceId(voice_id))
+            .contains_key(&AudioVoiceId(voice_id))
     );
 
     let duration = app
@@ -198,7 +198,7 @@ fn seeking_after_the_mixer_reaches_eos_starts_a_fresh_stream() {
         .prepare_render(RenderLimits::new(RENDER_FRAMES, 1), SAMPLE_RATE)
         .unwrap();
     mixer.render(&mut output, RENDER_FRAMES, 1, SAMPLE_RATE);
-    assert!(!mixer.active_voices.contains_key(&VoiceId(voice_id)));
+    assert!(!mixer.active_voices.contains_key(&AudioVoiceId(voice_id)));
     assert_eq!(mixer.drain_reclaims(), 1);
     assert!(
         !app.world
@@ -368,7 +368,7 @@ fn the_audio_settings_outlive_the_source_they_were_set_on() {
 
 #[test]
 fn a_full_audio_queue_defers_the_stream_seek_until_pause_is_queued() {
-    use acacia_audio::{AudioCommand, VoiceId};
+    use acacia_audio::{AudioCommand, AudioVoiceId};
 
     let (video, mut app, entity) = playing_with_audio("audio-seek-queue-full");
     let started_voice = voice(&app.world).expect("voice").0;
@@ -403,7 +403,7 @@ fn a_full_audio_queue_defers_the_stream_seek_until_pause_is_queued() {
     acacia_ui_mount::ui_extension_system(&mut app.world);
     assert!(matches!(
         command_rx.try_recv(),
-        Ok(AudioCommand::PauseVoice { voice_id }) if voice_id == VoiceId(started_voice)
+        Ok(AudioCommand::PauseVoice { voice_id }) if voice_id == AudioVoiceId(started_voice)
     ));
     assert!(
         app.world
@@ -422,7 +422,7 @@ fn a_full_audio_queue_defers_the_stream_seek_until_pause_is_queued() {
 
 #[test]
 fn source_replacement_waits_for_the_old_voice_stop_queue_slot() {
-    use acacia_audio::{AudioCommand, VoiceId};
+    use acacia_audio::{AudioCommand, AudioVoiceId};
 
     let (first, mut app, entity) = playing_with_audio("audio-replace-queue-first");
     let old_src = first.to_string_lossy().to_string();
@@ -446,7 +446,7 @@ fn source_replacement_waits_for_the_old_voice_stop_queue_slot() {
     acacia_ui_mount::ui_extension_system(&mut app.world);
     assert!(matches!(
         command_rx.try_recv(),
-        Ok(AudioCommand::StopVoice { voice_id, .. }) if voice_id == VoiceId(old_voice)
+        Ok(AudioCommand::StopVoice { voice_id, .. }) if voice_id == AudioVoiceId(old_voice)
     ));
     assert_eq!(
         app.world

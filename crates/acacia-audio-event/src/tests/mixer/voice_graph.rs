@@ -3,7 +3,7 @@
 //! as it does in a running game.
 
 use acacia_audio_clock::Fade;
-use acacia_audio_core::{BusId, VoiceId, clip::AudioClip};
+use acacia_audio_core::{AudioVoiceId, BusId, clip::AudioClip};
 use acacia_audio_device::state::internal::AudioStateInternal as _;
 use acacia_audio_device::{AudioMixer, AudioState};
 #[cfg(test)]
@@ -85,7 +85,7 @@ impl Mix {
         self.engine.advance_clock(BLOCK as u64);
     }
 
-    fn hold(&mut self, options: AudioPlayOptions) -> VoiceId {
+    fn hold(&mut self, options: AudioPlayOptions) -> AudioVoiceId {
         let clip = AudioClip::buffered(
             Arc::from([0.5; BLOCK]),
             48_000,

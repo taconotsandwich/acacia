@@ -28,13 +28,12 @@ Package: `acacia-audio`. Zone: runtime.
 | `analyzer` | `AudioAnalyzer`, `MAX_BUS_ANALYZERS`, `AnalyzerSlots`, `empty_slots` |
 | `envelope` | `EnvelopeAnalyzer`, `EnvelopeOptions`, `EnvelopeMode` (peak or RMS), `EnvelopeShared`, `EnvelopeSnapshot` |
 | `loudness` | `LoudnessAnalyzer`, `LoudnessShared`, `LoudnessSnapshot`, `LoudnessHistogram`; `filter` (K-weighting), `integrate` (gating), `histogram` |
-| `spectrum` | `SpectrumAnalyzer`, `SpectrumOptions`, `SpectrumWindow`, `SpectrumShared`, `MIN_SPECTRUM_WINDOW`, `MAX_SPECTRUM_WINDOW` (`analysis`) |
+| `spectrum` | `SpectrumAnalyzer`, `AudioSpectrumOptions`, `AudioSpectrumWindow`, `SpectrumShared`, `MIN_SPECTRUM_WINDOW`, `MAX_SPECTRUM_WINDOW` (`analysis`) |
 | `constant_q` | `ConstantQAnalyzer` with per-band kernels built on the control thread (`analysis`) |
 | `onset` | `OnsetAnalyzer`, `OnsetOptions`, `OnsetEvent`; `shared` and `detect` hold the event queue and peak picking (`analysis`) |
 | `offline` | `AudioClipAnalysis`, `AudioClipAnalysisOptions`, `AudioClipAnalysisProgress`, `AudioClipAnalysisState`; `taps` drives the analyzers |
 | `memory`, `snapshot` | The `Analysis` memory reservation split between a tap and its shared half; `postcard` snapshots of tap state |
 | `src/lib.rs` | `RecordedAnalysisDefinition` and `AnalysisRecording`, what command capture records about a tap |
-| `src/script.rs` | Explicit opt-in script API re-exports |
 
 ## Key types
 
@@ -115,4 +114,3 @@ reclaimed off the callback by the mixer.
 
 - `AudioClipAnalysis::new` for offline analysis, reached through
   `acacia-audio` and the C ABI in `acacia-audio-ffi`.
-- `script`: opt-in script surface re-exporting offline clip analysis types.

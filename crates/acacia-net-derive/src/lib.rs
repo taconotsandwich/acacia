@@ -19,6 +19,7 @@
 
 #![forbid(unsafe_code)]
 
+use crate::paths::NET;
 use proc_macro::TokenStream;
 use quote::{format_ident, quote};
 use syn::{Data, DeriveInput, Fields, parse_macro_input};
@@ -26,6 +27,7 @@ use syn::{Data, DeriveInput, Fields, parse_macro_input};
 mod net_serializable;
 mod net_wire;
 mod network_methods;
+mod paths;
 
 /// Derive `NetWire` for a struct with named fields or a fieldless enum, so
 /// RPCs can exchange it with C# peers. The derive writes the serde impls;
@@ -97,11 +99,11 @@ pub fn derive_net_message(input: TokenStream) -> TokenStream {
     let type_id = attributes.message_type_id(&type_name);
 
     let expanded = quote! {
-        impl ::acacia_net::core::message::NetMessage for #ident {
+        impl #NET::core::message::NetMessage for #ident {
             const COMPRESS: bool = #compress;
 
-            fn type_id() -> ::acacia_net::core::message::MessageTypeId {
-                static CELL: ::std::sync::OnceLock<::acacia_net::core::message::MessageTypeId> =
+            fn type_id() -> #NET::core::message::MessageTypeId {
+                static CELL: ::std::sync::OnceLock<#NET::core::message::MessageTypeId> =
                     ::std::sync::OnceLock::new();
                 *CELL.get_or_init(|| #type_id)
             }
@@ -128,10 +130,10 @@ impl WireAttributes {
         match &self.namespace {
             Some(namespace) => {
                 let name = syn::LitStr::new(&format!("{}.{}", namespace.value(), type_name), namespace.span());
-                quote! { ::acacia_net::core::message::MessageTypeId::from_type_name(#name) }
+                quote! { #NET::core::message::MessageTypeId::from_type_name(#name) }
             }
             None => quote! {
-                ::acacia_net::core::message::MessageTypeId::from_path(module_path!(), #type_name)
+                #NET::core::message::MessageTypeId::from_path(module_path!(), #type_name)
             },
         }
     }
@@ -265,8 +267,8 @@ pub fn derive_replicated(input: TokenStream) -> TokenStream {
         .map(|((name, byte), bit)| {
             quote! {
                 if mask[#byte] & (1u8 << #bit) != 0 {
-                    let value: _ = ::acacia_net::core::codec::take_bounded_value(&mut cursor)
-                        .map_err(|source| ::acacia_net::core::codec::ReplicationCodecError::DeltaField {
+                    let value: _ = #NET::core::codec::take_bounded_value(&mut cursor)
+                        .map_err(|source| #NET::core::codec::ReplicationCodecError::DeltaField {
                             field: stringify!(#name),
                             source: ::std::boxed::Box::new(source),
                         })?;
@@ -279,13 +281,14 @@ pub fn derive_replicated(input: TokenStream) -> TokenStream {
     // Helper variables.
     let field_name_strs: Vec<String> = field_names.iter().map(|n| n.to_string()).collect();
 
+    let net_root = NET;
     let expanded = quote! {
-        impl ::acacia_net::replication::Replicated for #ident {
-            fn wire_id() -> ::acacia_net::replication::ReplicatedTypeId {
-                static CELL: ::std::sync::OnceLock<::acacia_net::replication::ReplicatedTypeId> =
+        impl #NET::replication::Replicated for #ident {
+            fn wire_id() -> #NET::replication::ReplicatedTypeId {
+                static CELL: ::std::sync::OnceLock<#NET::replication::ReplicatedTypeId> =
                     ::std::sync::OnceLock::new();
                 *CELL.get_or_init(|| {
-                    ::acacia_net::replication::ReplicatedTypeId::from_path(
+                    #NET::replication::ReplicatedTypeId::from_path(
                         module_path!(),
                         #ident_str,
                     )
@@ -305,18 +308,18 @@ pub fn derive_replicated(input: TokenStream) -> TokenStream {
             }
 
             fn encode_full_into(&self, out: &mut ::std::vec::Vec<u8>) {
-                ::acacia_net::core::codec::encode_bounded_value_into(self, out)
+                #NET::core::codec::encode_bounded_value_into(self, out)
                     .expect("Replicated::encode_full_into: postcard");
             }
 
             fn decode_full(
                 bytes: &[u8],
-            ) -> ::std::result::Result<Self, ::acacia_net::core::codec::ReplicationCodecError> {
+            ) -> ::std::result::Result<Self, #NET::core::codec::ReplicationCodecError> {
                 // W10 M4: route through `decode_bounded_value` so a crafted
                 // `Vec<_>` length header in the full snapshot cannot drive
                 // a large pre-allocation. Trailing bytes remain accepted for
                 // the replication framing contract.
-                ::acacia_net::core::codec::decode_bounded_value::<Self>(bytes)
+                #NET::core::codec::decode_bounded_value::<Self>(bytes)
             }
 
             fn encode_delta(&self, baseline: &Self) -> ::std::option::Option<::std::vec::Vec<u8>> {
@@ -326,7 +329,7 @@ pub fn derive_replicated(input: TokenStream) -> TokenStream {
                 #(
                     if self.#field_names != baseline.#field_names {
                         mask[#field_byte_idx] |= 1u8 << #field_bit_idx;
-                        ::acacia_net::core::codec::encode_bounded_value_into(
+                        #net_root::core::codec::encode_bounded_value_into(
                             &self.#field_names,
                             &mut payload,
                         )
@@ -346,10 +349,10 @@ pub fn derive_replicated(input: TokenStream) -> TokenStream {
             fn apply_delta(
                 &mut self,
                 bytes: &[u8],
-            ) -> ::std::result::Result<(), ::acacia_net::core::codec::ReplicationCodecError> {
+            ) -> ::std::result::Result<(), #NET::core::codec::ReplicationCodecError> {
                 if bytes.len() < #n_mask_bytes {
                     return ::std::result::Result::Err(
-                        ::acacia_net::core::codec::ReplicationCodecError::ShortDeltaBuffer {
+                        #NET::core::codec::ReplicationCodecError::ShortDeltaBuffer {
                             length: bytes.len(),
                             mask_bytes: #n_mask_bytes,
                         },
@@ -380,7 +383,7 @@ pub fn derive_replicated(input: TokenStream) -> TokenStream {
 /// A `ServerRpc` is a typed event sent **from a client to the server**. The
 /// derive emits:
 /// - `impl NetMessage for T` (identical to `#[derive(NetMessage)]`).
-/// - `impl ::acacia_net::rpc::ServerRpcMarker for T` (zero-method tag).
+/// - `impl acacia_net::rpc::ServerRpcMarker for T` (zero-method tag).
 ///
 /// The marker trait is used by `RpcPlugin::register_server_rpc::<T>()` so
 /// the API can refuse non-RPC types at compile time; the wire format is the
@@ -404,7 +407,7 @@ pub fn derive_server_rpc(input: TokenStream) -> TokenStream {
 /// A `ClientRpc` is a typed event sent **from the server to client(s)** via
 /// an `RpcTarget`. The derive emits:
 /// - `impl NetMessage for T`.
-/// - `impl ::acacia_net::rpc::ClientRpcMarker for T`.
+/// - `impl acacia_net::rpc::ClientRpcMarker for T`.
 ///
 /// Same attribute knobs as [`ServerRpc`].
 #[proc_macro_derive(ClientRpc, attributes(client_rpc))]
@@ -438,16 +441,16 @@ fn derive_rpc(input: TokenStream, kind: RpcKind) -> TokenStream {
     let type_id = attributes.message_type_id(&type_name);
 
     let marker_path = match kind {
-        RpcKind::Server => quote! { ::acacia_net::rpc::ServerRpcMarker },
-        RpcKind::Client => quote! { ::acacia_net::rpc::ClientRpcMarker },
+        RpcKind::Server => quote! { #NET::rpc::ServerRpcMarker },
+        RpcKind::Client => quote! { #NET::rpc::ClientRpcMarker },
     };
 
     let expanded = quote! {
-        impl ::acacia_net::core::message::NetMessage for #ident {
+        impl #NET::core::message::NetMessage for #ident {
             const COMPRESS: bool = #compress;
 
-            fn type_id() -> ::acacia_net::core::message::MessageTypeId {
-                static CELL: ::std::sync::OnceLock<::acacia_net::core::message::MessageTypeId> =
+            fn type_id() -> #NET::core::message::MessageTypeId {
+                static CELL: ::std::sync::OnceLock<#NET::core::message::MessageTypeId> =
                     ::std::sync::OnceLock::new();
                 *CELL.get_or_init(|| #type_id)
             }

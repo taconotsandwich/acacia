@@ -1,7 +1,7 @@
 use crate::voice::scoring::VirtualVoice;
 use crate::voice::source::AudioPlaybackState;
 use acacia_audio_core::memory::vector::DspVec;
-use acacia_audio_core::{AudioError, AudioMemory, VoiceId};
+use acacia_audio_core::{AudioError, AudioMemory, AudioVoiceId};
 
 /// Default upper bound on the total number of virtual voices in the pool.
 pub const DEFAULT_MAX_VIRTUAL_VOICES: usize = 512;
@@ -24,13 +24,13 @@ impl std::fmt::Debug for VoicePool {
 }
 
 pub struct VoiceAllocation {
-    pub id: VoiceId,
+    pub id: AudioVoiceId,
     evicted: Option<EvictedVoice>,
     previous: Option<DspVec<VirtualVoice>>,
 }
 
 impl VoiceAllocation {
-    pub fn evicted_voice(&self) -> Option<VoiceId> {
+    pub fn evicted_voice(&self) -> Option<AudioVoiceId> {
         self.evicted.as_ref().map(|evicted| evicted.voice.id)
     }
 }
@@ -57,12 +57,12 @@ impl VoicePool {
     /// the lowest-priority voice is evicted to make room -- but only if the incoming
     /// voice has higher priority than the weakest existing voice. Returns `AudioError::NoVoiceSlot` if
     /// the pool is full and the incoming voice would not outrank any existing voice.
-    pub fn allocate(&mut self, voice: VirtualVoice) -> Result<VoiceId, AudioError> {
+    pub fn allocate(&mut self, voice: VirtualVoice) -> Result<AudioVoiceId, AudioError> {
         self.allocate_reversible(voice).map(|allocation| allocation.id)
     }
 
     /// Free a voice by ID, removing it from the pool.
-    pub fn free(&mut self, id: VoiceId) {
+    pub fn free(&mut self, id: AudioVoiceId) {
         self.virtual_voices.retain(|v| v.id != id);
     }
 
@@ -120,7 +120,7 @@ impl VoicePoolInternal for VoicePool {
         } else {
             None
         };
-        let id = VoiceId(self.next_id);
+        let id = AudioVoiceId(self.next_id);
         self.next_id += 1;
         voice.id = id;
         self.virtual_voices.push_reserved(voice);

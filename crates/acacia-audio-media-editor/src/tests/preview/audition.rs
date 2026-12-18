@@ -5,7 +5,7 @@
 use std::thread::sleep;
 use std::time::{Duration, Instant};
 
-use acacia_audio::{TimeStretchOptions, TimeStretchQuality};
+use acacia_audio::{AudioTimeStretchOptions, TimeStretchQuality};
 
 use super::{Audition, AuditionStatus, Engine, Selected, Started, Transport};
 use crate::preview::tests::{LONG, PATIENCE, Preview, wav};
@@ -120,7 +120,7 @@ fn rate_and_stretch_reach_the_voice_and_a_refusal_says_why() {
     preview.clip("assets/long.wav");
     preview.ready();
 
-    let stretch = TimeStretchOptions {
+    let stretch = AudioTimeStretchOptions {
         tempo: 1.5,
         transpose_semitones: -2.0,
         quality: TimeStretchQuality::HighQuality,
@@ -140,7 +140,7 @@ fn rate_and_stretch_reach_the_voice_and_a_refusal_says_why() {
     });
 
     // Quality is fixed once the voice has prepared it.
-    preview.ask(Audition::Stretch(TimeStretchOptions {
+    preview.ask(Audition::Stretch(AudioTimeStretchOptions {
         quality: TimeStretchQuality::LowLatency,
         ..stretch
     }));
@@ -150,7 +150,7 @@ fn rate_and_stretch_reach_the_voice_and_a_refusal_says_why() {
     preview.ask(Audition::Rate(0.0));
     let refused = preview.settle_status("the rate refused", |status| status.message.contains("rate"));
     assert_eq!(refused.settings.rate, 2.0);
-    preview.ask(Audition::Stretch(TimeStretchOptions {
+    preview.ask(Audition::Stretch(AudioTimeStretchOptions {
         tempo: 100.0,
         ..stretch
     }));
@@ -199,7 +199,7 @@ fn a_voice_changed_while_it_plays_can_still_pause() {
     });
     preview.ask(Audition::Loop(None));
     preview.ask(Audition::Rate(2.0));
-    preview.ask(Audition::Stretch(TimeStretchOptions {
+    preview.ask(Audition::Stretch(AudioTimeStretchOptions {
         tempo: 1.5,
         transpose_semitones: -2.0,
         quality: TimeStretchQuality::HighQuality,

@@ -147,4 +147,4 @@ Package: `acacia-networking`. Zone: runtime.
 ## Entry points
 
 - `NetPlugin`, `AllPlugins`, module plugins, `NetSession`; `acacia_net_*` exports in `api/net.toml`.
-- `script`: opt-in script surface re-exporting net errors, auth/QUIC, replication, RPC and derive macros.
+- `script`: opt-in script surface re-exporting the session (`NetSession`, `ConnectionId`, `SessionRole`), messages (`NetInbox`, `Sender`), transports and server listeners, net errors, auth/QUIC, interest, replication, RPC and the derive macros with `network_methods`.

@@ -1,5 +1,5 @@
 use crate::AudioInspection;
-use acacia_audio_core::VoiceId;
+use acacia_audio_core::AudioVoiceId;
 use acacia_audio_core::clip::AudioClip;
 use acacia_audio_device::{AudioMixer, AudioState};
 use acacia_audio_mixer::command::AudioCommand;
@@ -154,7 +154,7 @@ impl Scene {
         assert!(issues.is_empty(), "{issues:?}");
     }
 
-    fn play(&mut self, clip: &AudioClip, position: Vec3, looping: bool) -> VoiceId {
+    fn play(&mut self, clip: &AudioClip, position: Vec3, looping: bool) -> AudioVoiceId {
         self.run
             .audio
             .play(

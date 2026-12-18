@@ -2,12 +2,12 @@ use crate::config::AudioMixerSettings;
 use crate::mixer::MixerEngine;
 use crate::mixer::state::MixerEngineInternal;
 use crate::{AudioCommand, VoiceStart};
-use acacia_audio_core::{AudioMemory, VoiceId};
+use acacia_audio_core::{AudioMemory, AudioVoiceId};
 use acacia_audio_voice::voice::monitor::delivery::{DeliveryQueue, PlaybackBatch};
 use acacia_audio_voice::voice::monitor::{VoiceMonitor, VoiceMonitorInternal};
 use acacia_audio_voice::voice::source::VoiceSource;
 use acacia_audio_voice::voice::time_stretch::processor::PreparedTimeStretchInternal;
-use acacia_audio_voice::voice::time_stretch::{PreparedTimeStretch, TimeStretchOptions, TimeStretchQuality};
+use acacia_audio_voice::voice::time_stretch::{AudioTimeStretchOptions, PreparedTimeStretch, TimeStretchQuality};
 use std::sync::Arc;
 
 const FRAMES: usize = 256;
@@ -24,14 +24,14 @@ fn a_steady_stretched_block_publishes_its_progress_as_one_span() {
     let delivery = DeliveryQueue::default();
     engine.defer_publications(delivery.clone());
     let monitor = VoiceMonitor::new(&[], 48_000, 0.0, 0.0, &memory).unwrap();
-    let options = TimeStretchOptions {
+    let options = AudioTimeStretchOptions {
         tempo: 1.0,
         transpose_semitones: 0.0,
         quality: TimeStretchQuality::LowLatency,
     };
     engine
         .apply_command(AudioCommand::PlayVoice {
-            voice_id: VoiceId(1),
+            voice_id: AudioVoiceId(1),
             source: VoiceSource::Buffer,
             clip_data: Arc::from(vec![0.25; 4_800]),
             clip_sample_rate: 48_000,

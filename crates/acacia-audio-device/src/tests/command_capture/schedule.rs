@@ -2,8 +2,8 @@ use super::*;
 use crate::command_capture::AudioCommandReplay;
 use crate::command_capture::RecordedAudioCommand;
 use acacia_audio_capture::RecordedTimedCommand;
+use acacia_audio_clock::AudioScheduledTime;
 use acacia_audio_clock::BeatClock;
-use acacia_audio_clock::ScheduledTime;
 use acacia_audio_clock::clock::deadline::RecordedScheduledTime;
 use acacia_audio_clock::clock::deadline::ScheduledTimeInternal;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
@@ -20,7 +20,7 @@ fn midi_capture_preserves_message_bytes_and_shared_musical_deadline_retiming() {
     let mut recorded = Vec::new();
     for bytes in [&[0x90, 60, 127][..], &[0xf0, 0x7f, 127, 4, 1, 0, 64, 0xf7]] {
         let command = AudioCommand::SendMidi {
-            voice_id: VoiceId(3),
+            voice_id: AudioVoiceId(3),
             packet: acacia_audio_midi::sampler::queue::Packet::new(
                 acacia_audio_midi::message::MidiMessage::new(bytes).unwrap(),
                 at.clone(),
@@ -36,7 +36,7 @@ fn midi_capture_preserves_message_bytes_and_shared_musical_deadline_retiming() {
         else {
             panic!("MIDI command")
         };
-        assert_eq!(voice_id, VoiceId(3));
+        assert_eq!(voice_id, AudioVoiceId(3));
         assert_eq!(packet.message.bytes(), bytes);
         assert_eq!(packet.at.dsp_sample(), 24000);
         recorded.push(packet.at);
@@ -59,7 +59,7 @@ fn midi_capture_preserves_message_bytes_and_shared_musical_deadline_retiming() {
     }
 }
 
-fn play_at(run: &mut Run, at: ScheduledTime, volume: f32) -> VoiceId {
+fn play_at(run: &mut Run, at: AudioScheduledTime, volume: f32) -> AudioVoiceId {
     run.audio
         .play(
             &clip(),

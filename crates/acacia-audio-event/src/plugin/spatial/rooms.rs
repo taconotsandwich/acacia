@@ -7,7 +7,7 @@ use std::collections::{HashMap, HashSet};
 use acacia_app::App;
 use acacia_audio_clock::Fade;
 use acacia_audio_clock::Quantization;
-use acacia_audio_core::{AudioError, AudioEventId, VoiceId};
+use acacia_audio_core::{AudioError, AudioEventId, AudioVoiceId};
 use acacia_audio_device::state::internal::AudioStateInternal as _;
 use acacia_audio_device::{AudioMixer, AudioSourceDomain, AudioSourceKey, AudioState};
 use acacia_audio_event_model::AudioEvent;
@@ -545,7 +545,7 @@ fn collect_voice_emitters(
     world: &World,
     audio: &AudioState,
     issues: &mut Vec<String>,
-) -> HashMap<VoiceId, VoiceEmitter> {
+) -> HashMap<AudioVoiceId, VoiceEmitter> {
     let mut voices = HashMap::new();
     world.query_each::<(Entity, &MultiPositionEmitter), Active, ()>(|(entity, emitter)| {
         let (translation, rotation) = emitter_pose(world, entity);

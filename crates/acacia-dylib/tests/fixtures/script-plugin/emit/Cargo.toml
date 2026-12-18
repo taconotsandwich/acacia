@@ -1,0 +1,8 @@
+[package]
+name = "script-plugin-emit"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+acacia-script-host = { path = "../../../../../acacia-script-host" }
+script-plugin = { path = ".." }

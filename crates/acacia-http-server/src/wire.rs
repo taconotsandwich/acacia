@@ -1,4 +1,4 @@
-use crate::HttpRequest;
+use crate::ServerHttpRequest;
 
 pub const HTTP_REQUEST_FRAME_MAGIC: [u8; 4] = *b"AHRQ";
 pub const HTTP_REQUEST_FRAME_VERSION: u16 = 0;
@@ -6,11 +6,11 @@ pub const HTTP_RESPONSE_HEADER_FRAME_MAGIC: [u8; 4] = *b"AHRS";
 pub const HTTP_RESPONSE_HEADER_FRAME_VERSION: u16 = 0;
 const FIXED_HEADER_LEN: usize = 64;
 
-pub(crate) fn encoded_request_len(request: &HttpRequest) -> usize {
+pub(crate) fn encoded_request_len(request: &ServerHttpRequest) -> usize {
     FIXED_HEADER_LEN
         .saturating_add(request.method.as_str().len())
         .saturating_add(request.target.len())
-        .saturating_add(request.remote_addr.to_string().len())
+        .saturating_add(request.remote_address.to_string().len())
         .saturating_add(
             request
                 .headers
@@ -36,10 +36,10 @@ pub(crate) fn encoded_request_len(request: &HttpRequest) -> usize {
         .saturating_add(request.body.len())
 }
 
-pub(crate) fn encode_request(request: &HttpRequest, output: &mut [u8]) -> usize {
+pub(crate) fn encode_request(request: &ServerHttpRequest, output: &mut [u8]) -> usize {
     let required = encoded_request_len(request);
     debug_assert!(output.len() >= required);
-    let remote = request.remote_addr.to_string();
+    let remote = request.remote_address.to_string();
     let mut writer = Writer::new(output);
     writer.bytes(&HTTP_REQUEST_FRAME_MAGIC);
     writer.u16(HTTP_REQUEST_FRAME_VERSION);
@@ -74,7 +74,7 @@ pub(crate) fn encode_request(request: &HttpRequest, output: &mut [u8]) -> usize 
     required
 }
 
-fn remaining_timeout_millis(request: &HttpRequest) -> u64 {
+fn remaining_timeout_millis(request: &ServerHttpRequest) -> u64 {
     let remaining = request.remaining_time();
     if remaining.is_zero() {
         return 0;

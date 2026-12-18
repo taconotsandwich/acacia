@@ -1,6 +1,8 @@
 use super::speakers::SpeakerPanner;
 use acacia_audio_core::memory::AudioMemoryInternal;
-use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory, AudioSpeakerLayout, ChannelMixMatrix, Speaker};
+use acacia_audio_core::{
+    AudioChannelMixMatrix, AudioError, AudioMemory, AudioMemoryCategory, AudioSpeakerLayout, Speaker,
+};
 
 #[derive(Debug)]
 pub struct SpeakerOutput {
@@ -21,7 +23,7 @@ impl SpeakerOutput {
         // before the next is built. Layouts have at most eighteen speakers.
         let bytes = 4 * layout.channels() * size_of::<f32>() + 2 * size_of::<Speaker>();
         let _temporary = memory.reserve(AudioMemoryCategory::Dsp, bytes as u64)?;
-        let to_stereo = ChannelMixMatrix::for_layouts(layout, &AudioSpeakerLayout::stereo());
+        let to_stereo = AudioChannelMixMatrix::for_layouts(layout, &AudioSpeakerLayout::stereo());
         let panner = SpeakerPanner::new(layout, memory)?;
         let from_stereo = stereo_output(layout, &panner);
         Ok(Some(Self {
@@ -71,7 +73,7 @@ impl SpeakerOutput {
 
     // Recover the level of a mono source after its default upmix. Explicit
     // matrix gains remain authoritative, and multichannel sources fold down.
-    pub fn mono_normalizer(&self, default: Option<&ChannelMixMatrix>, channels: usize) -> f32 {
+    pub fn mono_normalizer(&self, default: Option<&AudioChannelMixMatrix>, channels: usize) -> f32 {
         let mut routed = [0.0; 18];
         for (index, gain) in routed.iter_mut().enumerate().take(channels) {
             *gain = default.map_or(1.0, |matrix| matrix.gain(index, 0).unwrap_or(0.0));
@@ -96,7 +98,7 @@ impl SpeakerOutput {
 }
 
 fn stereo_output(layout: &AudioSpeakerLayout, panner: &SpeakerPanner) -> [[f32; 2]; 18] {
-    let matrix = ChannelMixMatrix::for_layouts(&AudioSpeakerLayout::stereo(), layout);
+    let matrix = AudioChannelMixMatrix::for_layouts(&AudioSpeakerLayout::stereo(), layout);
     let mut output: [[f32; 2]; 18] =
         std::array::from_fn(|channel| std::array::from_fn(|ear| matrix.gain(channel, ear).unwrap_or(0.0)));
     let mut full_range = layout

@@ -16,7 +16,7 @@ use std::time::Duration;
 fn voice(engine: &mut MixerEngine, id: u32, bus: u32) {
     engine
         .apply_command(AudioCommand::PlayVoice {
-            voice_id: VoiceId(id),
+            voice_id: AudioVoiceId(id),
             source: VoiceSource::Buffer,
             clip_data: Arc::from([0.1; 128]),
             clip_sample_rate: 1000,
@@ -54,7 +54,7 @@ fn inclusive_cost_counts_shared_audio_and_sidechain_dependencies_once_without_al
     voice(&mut engine, 2, 3);
     engine
         .apply_command(AudioCommand::SetVoiceSend {
-            voice_id: VoiceId(1),
+            voice_id: AudioVoiceId(1),
             send: VoiceSend {
                 bus: BusId(2),
                 level: 1.0,
@@ -68,7 +68,7 @@ fn inclusive_cost_counts_shared_audio_and_sidechain_dependencies_once_without_al
         graph.profile.begin(&graph.layout, &graph.buses);
         for (id, micros) in [(1, 10), (2, 5)] {
             graph.profile.voice(
-                engine.active_voices.get(&VoiceId(id)).unwrap(),
+                engine.active_voices.get(&AudioVoiceId(id)).unwrap(),
                 &graph.layout,
                 Duration::from_micros(micros),
             );
@@ -111,7 +111,7 @@ fn sparse_bus_ids_and_the_last_bus_use_layout_indices_for_costs() {
     let graph = &mut engine.graph;
     graph.profile.begin(&graph.layout, &graph.buses);
     graph.profile.voice(
-        engine.active_voices.get(&VoiceId(1)).unwrap(),
+        engine.active_voices.get(&AudioVoiceId(1)).unwrap(),
         &graph.layout,
         Duration::from_micros(17),
     );

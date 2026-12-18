@@ -9,7 +9,7 @@ use super::{Keys, choice, count, flag, float, key_ref, node_kind, optional, port
 use crate::{GraphMath, ModalOptions, WindOptions};
 use acacia_audio_core::Waveform;
 use acacia_audio_voice::voice::granular::GranularOptions;
-use acacia_audio_voice::voice::oscillator::OscillatorOptions;
+use acacia_audio_voice::voice::oscillator::AudioOscillatorOptions;
 
 const SIGNALS: [(&str, &str); 5] = [
     (Keys::SIGNAL_FLOAT, "Float"),
@@ -56,7 +56,7 @@ fn signal_properties() -> Vec<PropertyDescriptor> {
 }
 
 fn oscillator_properties() -> Vec<PropertyDescriptor> {
-    let defaults = OscillatorOptions::default();
+    let defaults = AudioOscillatorOptions::default();
     let waveform = match defaults.waveform {
         Waveform::Sine => WAVEFORMS[0].0,
         Waveform::Square => WAVEFORMS[1].0,

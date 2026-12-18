@@ -2,9 +2,9 @@ use super::*;
 use crate::AudioMixer;
 use crate::command_capture::AudioCommandReplay;
 use acacia_audio_analysis::{
-    AudioAnalyzer, ConstantQOptions, ConstantQSnapshot, EnvelopeAnalyzer, EnvelopeMode, EnvelopeOptions,
-    EnvelopeSnapshot, LoudnessHistogram, LoudnessSnapshot, SpectrumAnalyzer, SpectrumOptions, SpectrumSnapshot,
-    SpectrumWindow,
+    AudioAnalyzer, AudioSpectrumOptions, AudioSpectrumSnapshot, AudioSpectrumWindow, ConstantQOptions,
+    ConstantQSnapshot, EnvelopeAnalyzer, EnvelopeMode, EnvelopeOptions, EnvelopeSnapshot, LoudnessHistogram,
+    LoudnessSnapshot, SpectrumAnalyzer,
 };
 use acacia_audio_capture_api::AudioCheckpointStatus;
 use acacia_audio_capture_api::AudioCommandCaptureOptions;
@@ -16,7 +16,7 @@ struct Measurements {
     envelope: Option<EnvelopeSnapshot>,
     loudness: Option<LoudnessSnapshot>,
     histogram: Option<LoudnessHistogram>,
-    spectrum: Option<SpectrumSnapshot>,
+    spectrum: Option<AudioSpectrumSnapshot>,
     constant_q: Option<ConstantQSnapshot>,
 }
 
@@ -33,7 +33,7 @@ impl Measurements {
 
     fn assert_replay(&self, replay: &AudioCommandReplay, ids: &[u64]) {
         // The mixer slots are spectrum, loudness, constant-Q, then envelope.
-        let mut spectrum = SpectrumSnapshot::default();
+        let mut spectrum = AudioSpectrumSnapshot::default();
         let spectrum = replay.read_spectrum(ids[0], &mut spectrum).then_some(spectrum);
         assert_eq!(spectrum, self.spectrum);
         assert_eq!(replay.loudness(ids[1]), self.loudness);
@@ -71,10 +71,10 @@ fn install(run: &Run) -> AudioMixer {
     mixer
         .start_spectrum(
             BusId(0),
-            &SpectrumOptions {
+            &AudioSpectrumOptions {
                 window_size: 128,
                 hop_size: 31,
-                window: SpectrumWindow::BlackmanHarris,
+                window: AudioSpectrumWindow::BlackmanHarris,
                 ..Default::default()
             },
         )
@@ -87,7 +87,7 @@ fn install(run: &Run) -> AudioMixer {
                 bands: 5,
                 bands_per_octave: 3,
                 hop_size: 47,
-                window: SpectrumWindow::Triangle,
+                window: AudioSpectrumWindow::Triangle,
             },
         )
         .unwrap();
@@ -193,7 +193,7 @@ fn command_capture_checkpoint_requires_valid_analyzer_history_and_unique_identit
 fn command_capture_checkpoint_accounts_for_analyzer_history_before_writing() {
     let mut run = Run::new();
     let mut analyzer = SpectrumAnalyzer::new(
-        &SpectrumOptions {
+        &AudioSpectrumOptions {
             window_size: 4096,
             hop_size: 1,
             ..Default::default()
@@ -225,7 +225,7 @@ fn command_capture_checkpoint_accounts_for_analyzer_history_before_writing() {
     assert_eq!(log.status.checkpoint, AudioCheckpointStatus::CapacityExceeded);
     assert_eq!(log.status.checkpoint_bytes, 4096);
     assert!(log.checkpoint.is_none());
-    let mut reading = SpectrumSnapshot::default();
+    let mut reading = AudioSpectrumSnapshot::default();
     assert!(shared.read_into(&mut reading));
     assert!(reading.sequence > 0);
 }

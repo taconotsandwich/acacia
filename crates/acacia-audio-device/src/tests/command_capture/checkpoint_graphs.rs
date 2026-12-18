@@ -15,7 +15,7 @@ use acacia_audio_source_graph::GraphSignal;
 use acacia_audio_source_graph::GraphValue;
 use acacia_audio_source_graph::SourceGraphOptions;
 use acacia_audio_voice::voice::granular::GranularOptions;
-use acacia_audio_voice::voice::oscillator::OscillatorOptions;
+use acacia_audio_voice::voice::oscillator::AudioOscillatorOptions;
 #[cfg(feature = "wav")]
 use acacia_audio_voice::voice::stream::streaming_voice_with_latency;
 
@@ -91,7 +91,7 @@ fn command_capture_checkpoint_preserves_running_scheduled_and_paused_graphs() {
         (clip_node(), 1),
         (
             SourceGraphNodeKind::Oscillator {
-                options: OscillatorOptions {
+                options: AudioOscillatorOptions {
                     waveform: Waveform::Noise,
                     noise_seed: 931,
                     ..Default::default()
@@ -212,7 +212,7 @@ fn command_capture_checkpoint_retains_graph_assets_after_live_owners_are_release
         let mut run = Run::new();
         run.audio
             .try_send(AudioCommand::PlaySourceGraph {
-                voice_id: VoiceId(71),
+                voice_id: AudioVoiceId(71),
                 graph: GraphVoice::new(renderer).unwrap(),
                 start: VoiceStart {
                     playback_rate: 0.719,
@@ -221,7 +221,7 @@ fn command_capture_checkpoint_retains_graph_assets_after_live_owners_are_release
             })
             .unwrap();
         run.render(211);
-        assert!(run.mixer.active_voices.get(&VoiceId(71)).is_some());
+        assert!(run.mixer.active_voices.get(&AudioVoiceId(71)).is_some());
         let capture = run
             .audio
             .capture_commands(AudioCommandCaptureOptions {
@@ -232,7 +232,7 @@ fn command_capture_checkpoint_retains_graph_assets_after_live_owners_are_release
         run.samples.clear();
         run.render(313);
         assert!(run.samples.iter().any(|sample| sample.abs() > 0.01));
-        run.audio.stop(VoiceId(71), Fade::NONE).unwrap();
+        run.audio.stop(AudioVoiceId(71), Fade::NONE).unwrap();
         run.render(17);
         capture.stop();
         let expected = std::mem::take(&mut run.samples);
@@ -299,7 +299,7 @@ fn command_capture_checkpoint_preserves_graph_streams_across_repeated_recordings
     let mut run = Run::new();
     run.audio
         .try_send(AudioCommand::PlaySourceGraph {
-            voice_id: VoiceId(71),
+            voice_id: AudioVoiceId(71),
             graph: GraphVoice::new(renderer).unwrap(),
             start: VoiceStart {
                 playback_rate: 0.719,
@@ -308,7 +308,7 @@ fn command_capture_checkpoint_preserves_graph_streams_across_repeated_recordings
         })
         .unwrap();
     run.render(211);
-    assert!(run.mixer.active_voices.get(&VoiceId(71)).is_some());
+    assert!(run.mixer.active_voices.get(&AudioVoiceId(71)).is_some());
     for _ in 0..3 {
         let capture = run.audio.capture_commands(Default::default()).unwrap();
         run.samples.clear();

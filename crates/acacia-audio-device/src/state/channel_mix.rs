@@ -1,5 +1,5 @@
 use super::AudioState;
-use acacia_audio_core::{AudioError, ChannelMixMatrix, VoiceId};
+use acacia_audio_core::{AudioChannelMixMatrix, AudioError, AudioVoiceId};
 use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_mixer::config::AudioConfigInternal;
 use acacia_audio_voice::voice::source::AudioPlaybackState;
@@ -18,7 +18,7 @@ impl AudioState {
     pub(crate) fn validate_mix_matrix(
         &self,
         channels: u16,
-        matrix: Option<&ChannelMixMatrix>,
+        matrix: Option<&AudioChannelMixMatrix>,
     ) -> Result<(), AudioError> {
         let Some(matrix) = matrix else {
             return Ok(());
@@ -35,7 +35,7 @@ impl AudioState {
         Ok(())
     }
 
-    pub fn voice_mix_matrix(&self, voice: VoiceId) -> Result<Option<&ChannelMixMatrix>, AudioError> {
+    pub fn voice_mix_matrix(&self, voice: AudioVoiceId) -> Result<Option<&AudioChannelMixMatrix>, AudioError> {
         if self.voice_state(voice) == AudioPlaybackState::Inactive {
             return Err(AudioError::InvalidParameter {
                 name: "voice",
@@ -49,8 +49,8 @@ impl AudioState {
     /// the matrix output, with unity gain at center. None restores default mixing.
     pub fn set_voice_mix_matrix(
         &mut self,
-        voice_id: VoiceId,
-        matrix: Option<&ChannelMixMatrix>,
+        voice_id: AudioVoiceId,
+        matrix: Option<&AudioChannelMixMatrix>,
     ) -> Result<(), AudioError> {
         self.voice_mix_matrix(voice_id)?;
         if self.tracked(voice_id)?.ambisonic.is_some() {

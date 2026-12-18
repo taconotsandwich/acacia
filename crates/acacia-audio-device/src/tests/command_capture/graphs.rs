@@ -17,7 +17,7 @@ use acacia_audio_source_graph::GraphSignal;
 use acacia_audio_source_graph::GraphValue;
 use acacia_audio_source_graph::SourceGraphOptions;
 use acacia_audio_voice::voice::granular::GranularOptions;
-use acacia_audio_voice::voice::oscillator::OscillatorOptions;
+use acacia_audio_voice::voice::oscillator::AudioOscillatorOptions;
 
 use super::*;
 use acacia_audio_mixer::command::VoiceGroupStorageInternal;
@@ -218,7 +218,7 @@ fn command_capture_graph_receipts_measure_mid_callback_admission_and_retire_off_
     let mut control = renderer.control.take().unwrap();
     run.audio
         .try_send(AudioCommand::PlaySourceGraph {
-            voice_id: VoiceId(99),
+            voice_id: AudioVoiceId(99),
             start: VoiceStart::default(),
             graph: acacia_audio_source_graph::runtime::replacement::GraphVoice::new(renderer).unwrap(),
         })
@@ -378,7 +378,7 @@ fn command_capture_replay_preserves_seeded_graph_generators_dsp_and_ir_channel_m
         .node(
             2,
             SourceGraphNodeKind::Oscillator {
-                options: OscillatorOptions {
+                options: AudioOscillatorOptions {
                     waveform: Waveform::Noise,
                     noise_seed: 43,
                     ..Default::default()

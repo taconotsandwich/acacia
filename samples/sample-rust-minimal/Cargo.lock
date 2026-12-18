@@ -3,6 +3,23 @@
 version = 4
 
 [[package]]
+name = "acacia"
+version = "0.1.0"
+dependencies = [
+ "acacia-app",
+ "acacia-asset",
+ "acacia-core",
+ "acacia-curve",
+ "acacia-dylib",
+ "acacia-ecs",
+ "acacia-loader",
+ "acacia-node",
+ "acacia-script-rs",
+ "glam",
+ "uuid",
+]
+
+[[package]]
 name = "acacia-api-desc"
 version = "0.1.0"
 dependencies = [
@@ -185,6 +202,26 @@ dependencies = [
  "thiserror",
  "tracing",
  "uuid",
+]
+
+[[package]]
+name = "acacia-node"
+version = "0.1.0"
+dependencies = [
+ "acacia-api-desc",
+ "acacia-app",
+ "acacia-binary",
+ "acacia-core",
+ "acacia-derive",
+ "acacia-ecs",
+ "acacia-loader",
+ "acacia-script-fields",
+ "glam",
+ "serde",
+ "thiserror",
+ "tracing",
+ "uuid",
+ "xxhash-rust",
 ]
 
 [[package]]
@@ -532,7 +569,7 @@ dependencies = [
 name = "game-scripts"
 version = "0.1.0"
 dependencies = [
- "acacia-script-rs",
+ "acacia",
 ]
 
 [[package]]

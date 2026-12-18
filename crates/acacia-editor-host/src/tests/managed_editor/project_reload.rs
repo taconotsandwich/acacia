@@ -21,26 +21,28 @@ fn fixture() -> tempfile::TempDir {
     let plugin = project.path().join("plugin");
     std::fs::create_dir_all(plugin.join("src")).unwrap();
     std::fs::write(project.path().join("acacia.toml"), project_manifest(true)).unwrap();
-    let script_api = Path::new(env!("CARGO_MANIFEST_DIR")).join("../acacia-script-rs");
-    let script_manifest = Path::new(env!("CARGO_MANIFEST_DIR")).join("../acacia-script-manifest");
+    let facade = Path::new(env!("CARGO_MANIFEST_DIR")).join("../acacia");
     std::fs::write(
         plugin.join("Cargo.toml"),
         format!(
             concat!(
                 "[package]\nname = \"declaration-fixture\"\nversion = \"0.1.0\"\nedition = \"2021\"\n",
                 "[dependencies]\n",
-                "acacia-script-manifest = {{ path = {:?}, default-features = false }}\n",
-                "acacia-script-rs = {{ path = {:?}, default-features = false, features = [\"std\", \"plugin\"] }}\n",
+                "acacia = {{ path = {:?}, default-features = false, features = [\"std\", \"script\"] }}\n",
             ),
-            script_manifest.canonicalize().unwrap().to_str().unwrap(),
-            script_api.canonicalize().unwrap().to_str().unwrap(),
+            facade.canonicalize().unwrap().to_str().unwrap(),
         ),
     )
     .unwrap();
     acacia_project::cargo_workspace::write_default(project.path(), &["plugin"]).unwrap();
     std::fs::copy(
         Path::new(env!("CARGO_MANIFEST_DIR")).join("src/tests/managed_editor/rust_fixture_plugin.rs"),
+        plugin.join("src/declarations.rs"),
+    )
+    .unwrap();
+    std::fs::write(
         plugin.join("src/lib.rs"),
+        "use acacia::__private::script as script_api;\n\ninclude!(\"declarations.rs\");\n",
     )
     .unwrap();
     project
@@ -76,7 +78,7 @@ fn project_artifact_rebuild_replaces_declarations_and_failed_rebuild_preserves_t
     rebuild(project.path()).unwrap();
     let first = load(project.path());
     assert_eq!(first, rust_fixture::declarations());
-    let source = project.path().join("plugin/src/lib.rs");
+    let source = project.path().join("plugin/src/declarations.rs");
     let changed = std::fs::read_to_string(&source)
         .unwrap()
         .replace("Fixture Notes", "Rebuilt Notes")

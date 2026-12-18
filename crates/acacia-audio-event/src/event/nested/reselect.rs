@@ -7,8 +7,8 @@ use std::collections::BTreeMap;
 use acacia_core::AssetState;
 
 use super::{AudioEventId, AudioEvents, EventInstance, EventTick};
+use acacia_audio_clock::AudioScheduledTime;
 use acacia_audio_clock::Fade;
-use acacia_audio_clock::ScheduledTime;
 use acacia_audio_core::AudioError;
 
 /// The child a container wants next.
@@ -20,7 +20,7 @@ pub(in crate::event) struct ChildRequest<'a> {
     pub fade: Fade,
     /// When the new child starts. None replaces now, or follows the parent's
     /// start when there is no child to replace.
-    pub at: Option<ScheduledTime>,
+    pub at: Option<AudioScheduledTime>,
 }
 
 impl AudioEvents {

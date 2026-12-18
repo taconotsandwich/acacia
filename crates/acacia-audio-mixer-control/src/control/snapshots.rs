@@ -140,7 +140,7 @@ impl<H: ControlHost> AudioMixer<H> {
         &mut self,
         owner: acacia_audio_core::AudioEventId,
         data: std::sync::Arc<AudioSnapshot>,
-        start_at: acacia_audio_clock::ScheduledTime,
+        start_at: acacia_audio_clock::AudioScheduledTime,
         intensity: f32,
         fade: Fade,
     ) -> Result<(), AudioError> {

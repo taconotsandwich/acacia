@@ -1,6 +1,6 @@
 use crate::MidiHost;
 use acacia_audio_clock::clock::deadline::ScheduledTimeInternal;
-use acacia_audio_clock::{DspClock, ScheduledTime};
+use acacia_audio_clock::{AudioScheduledTime, DspClock};
 use acacia_audio_core::AudioError;
 
 use std::sync::Arc;
@@ -36,7 +36,7 @@ impl Runtime {
         }
     }
 
-    pub fn validate_time(&self, at: &ScheduledTime) -> Result<(), AudioError> {
+    pub fn validate_time(&self, at: &AudioScheduledTime) -> Result<(), AudioError> {
         self.require_active()?;
         at.validate_clock(&self.clock, self.generation)
     }

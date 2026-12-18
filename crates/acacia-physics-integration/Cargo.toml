@@ -18,6 +18,7 @@ acacia-animation3d = [
     "dep:acacia-animation3d",
     "acacia-animation3d/runtime",
 ]
+acacia-audio = ["dep:acacia-audio"]
 acacia-navigation2d = [
     "dep:acacia-navigation",
     "dep:acacia-navigation2d",
@@ -30,6 +31,7 @@ acacia-navigation3d = [
 acacia-physics2d = [
     "dep:acacia-physics2d",
     "dep:acacia-physics2d-rapier",
+    "acacia-audio?/physics-2d",
     "acacia-navigation2d?/physics-2d",
     "acacia-terrain?/physics-2d",
     "acacia-tilemap?/physics-2d",
@@ -38,6 +40,7 @@ acacia-physics3d = [
     "dep:acacia-physics3d",
     "dep:acacia-physics3d-rapier",
     "acacia-animation3d?/physics",
+    "acacia-audio?/physics-3d",
     "acacia-tilemap?/physics-3d",
     "acacia-water?/physics-3d",
 ]
@@ -68,6 +71,7 @@ acacia-node = { path = "../acacia-node", default-features = false, features = ["
 glam.workspace = true
 
 acacia-animation3d = { path = "../acacia-animation3d", default-features = false, optional = true }
+acacia-audio = { path = "../acacia-audio", optional = true }
 acacia-navigation = { path = "../acacia-navigation", optional = true }
 acacia-navigation2d = { path = "../acacia-navigation2d", optional = true }
 acacia-navigation3d = { path = "../acacia-navigation3d", optional = true }

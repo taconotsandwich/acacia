@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 /// Row-major gains: output channel is the row, input channel is the column.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(try_from = "MatrixData")]
-pub struct ChannelMixMatrix {
+pub struct AudioChannelMixMatrix {
     input_channels: u16,
     output_channels: u16,
     gains: Vec<f32>,
@@ -19,14 +19,14 @@ struct MatrixData<G = Vec<f32>> {
     gains: G,
 }
 
-impl TryFrom<MatrixData> for ChannelMixMatrix {
+impl TryFrom<MatrixData> for AudioChannelMixMatrix {
     type Error = AudioError;
     fn try_from(data: MatrixData) -> Result<Self, Self::Error> {
         Self::new(data.input_channels, data.output_channels, data.gains)
     }
 }
 
-impl Serialize for ChannelMixMatrix {
+impl Serialize for AudioChannelMixMatrix {
     fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         MatrixData {
             input_channels: self.input_channels,
@@ -37,7 +37,7 @@ impl Serialize for ChannelMixMatrix {
     }
 }
 
-impl ChannelMixMatrix {
+impl AudioChannelMixMatrix {
     pub fn new(input_channels: u16, output_channels: u16, gains: Vec<f32>) -> Result<Self, AudioError> {
         validate(input_channels, output_channels, &gains)?;
         Ok(Self {
@@ -292,7 +292,7 @@ pub trait ChannelMixMatrixInternal {
     ) -> Result<(), AudioError>;
 }
 
-impl ChannelMixMatrixInternal for ChannelMixMatrix {
+impl ChannelMixMatrixInternal for AudioChannelMixMatrix {
     fn process_gains(
         input_channels: u16,
         output_channels: u16,

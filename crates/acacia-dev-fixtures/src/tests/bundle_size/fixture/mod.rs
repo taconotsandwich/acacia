@@ -117,15 +117,9 @@ fn fixture_source_declares_the_measured_script_behavior() {
 #[test]
 fn generated_plugin_declares_its_exact_runtime_surface() {
     let engine = tempfile::tempdir().unwrap();
-    for crate_name in ["acacia-render2d", "acacia-script-rs"] {
-        let crate_dir = engine.path().join("crates").join(crate_name);
-        fs::create_dir_all(&crate_dir).unwrap();
-        fs::write(
-            crate_dir.join("Cargo.toml"),
-            format!("[package]\nname = \"{crate_name}\"\n"),
-        )
-        .unwrap();
-    }
+    let crate_dir = engine.path().join("crates/acacia");
+    fs::create_dir_all(&crate_dir).unwrap();
+    fs::write(crate_dir.join("Cargo.toml"), "[package]\nname = \"acacia\"\n").unwrap();
     let project = tempfile::tempdir().unwrap();
     install_rust_script_plugin(engine.path(), project.path()).unwrap();
     let plugin = project.path().join(PLUGIN_RELATIVE_PATH);
@@ -134,18 +128,16 @@ fn generated_plugin_declares_its_exact_runtime_surface() {
         .parse::<toml::Table>()
         .unwrap();
     let dependencies = manifest["dependencies"].as_table().unwrap();
-    assert_eq!(dependencies.len(), 2);
+    assert_eq!(dependencies.len(), 1);
+    assert_eq!(dependencies["acacia"]["path"].as_str(), crate_dir.to_str());
+    assert_eq!(dependencies["acacia"]["default-features"].as_bool(), Some(false));
     assert_eq!(
-        dependencies["acacia-render2d"]["default-features"].as_bool(),
-        Some(false)
-    );
-    assert_eq!(
-        dependencies["acacia-render2d"]["features"].as_array().unwrap(),
-        &[toml::Value::String("render".to_string())]
-    );
-    assert_eq!(
-        dependencies["acacia-script-rs"]["features"].as_array().unwrap(),
-        &[toml::Value::String("dimension-2d".to_string())]
+        dependencies["acacia"]["features"].as_array().unwrap(),
+        &[
+            toml::Value::String("std".to_string()),
+            toml::Value::String("script".to_string()),
+            toml::Value::String("acacia-rendering2d".to_string())
+        ]
     );
     assert_eq!(fs::read_to_string(plugin.join("src/lib.rs")).unwrap(), PLUGIN_SOURCE);
 }

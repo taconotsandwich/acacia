@@ -3,6 +3,7 @@ use quote::quote;
 use syn::{Expr, ItemImpl, parse::Parser};
 
 use crate::editor::{Args, declaration, named_argument, string_value};
+use crate::paths::SCRIPT_API;
 use crate::syn_ext::{expand_keeping_item, non_empty_trimmed_str_lit, order_value, parse_concrete_impl};
 
 pub fn tool(attr: TokenStream, item: TokenStream) -> TokenStream {
@@ -90,7 +91,7 @@ fn tool_registration(attr: TokenStream, item: &TokenStream) -> syn::Result<Token
         None => quote!(::core::option::Option::None),
     };
     let data = declaration(quote! {
-        Tool(::acacia_script_rs::__private::EditorToolDescriptor {
+        Tool(#SCRIPT_API::EditorToolDescriptor {
             id: #id, display_name: #name, dimensions: &[#(#dimensions),*],
             icon: #icon, order: #order, component_target: #component,
         })
@@ -99,8 +100,8 @@ fn tool_registration(attr: TokenStream, item: &TokenStream) -> syn::Result<Token
         #data
         impl ::acacia_editor_rs::DeclaredEditorTool for #ty { const ID: &'static str = #id; }
         const _: () = {
-            #[::acacia_script_rs::__private::linkme::distributed_slice(::acacia_editor_rs::__private::EDITOR_TOOL_FACTORIES)]
-            #[linkme(crate = ::acacia_script_rs::__private::linkme)]
+            #[#SCRIPT_API::linkme::distributed_slice(::acacia_editor_rs::__private::EDITOR_TOOL_FACTORIES)]
+            #[linkme(crate = #SCRIPT_API::linkme)]
             static FACTORY: ::acacia_editor_rs::__private::ToolFactory = ::acacia_editor_rs::__private::ToolFactory {
                 id: #id, plugin: ::core::env!("CARGO_CRATE_NAME"),
                 type_name: ::core::concat!(::core::module_path!(), "::", ::core::stringify!(#ty)),
@@ -131,13 +132,13 @@ fn graph_schema_registration(attr: TokenStream, item: &TokenStream) -> syn::Resu
         }
     };
     let data = declaration(quote! {
-        GraphSchema(::acacia_script_rs::__private::EditorGraphSchema { domain: #domain })
+        GraphSchema(#SCRIPT_API::EditorGraphSchema { domain: #domain })
     });
     Ok(quote! {
         #data
         const _: () = {
-            #[::acacia_script_rs::__private::linkme::distributed_slice(::acacia_editor_rs::__private::EDITOR_GRAPH_SCHEMAS)]
-            #[linkme(crate = ::acacia_script_rs::__private::linkme)]
+            #[#SCRIPT_API::linkme::distributed_slice(::acacia_editor_rs::__private::EDITOR_GRAPH_SCHEMAS)]
+            #[linkme(crate = #SCRIPT_API::linkme)]
             static FACTORY: ::acacia_editor_rs::__private::GraphSchemaFactory = ::acacia_editor_rs::__private::GraphSchemaFactory {
                 domain: #domain, plugin: ::core::env!("CARGO_CRATE_NAME"),
                 create: || ::std::boxed::Box::new(<#ty as ::core::default::Default>::default()),
@@ -221,7 +222,7 @@ fn preview_provider_registration(attr: TokenStream, item: &TokenStream) -> syn::
     });
     let order = order.unwrap_or(0);
     let data = declaration(quote! {
-        AssetPreviewProvider(::acacia_script_rs::__private::EditorAssetPreviewProvider {
+        AssetPreviewProvider(#SCRIPT_API::EditorAssetPreviewProvider {
             id: #id, display_name: #name, extensions: &[#(#extensions),*],
             data_types: &[#(#data_types),*], order: #order,
         })
@@ -229,8 +230,8 @@ fn preview_provider_registration(attr: TokenStream, item: &TokenStream) -> syn::
     Ok(quote! {
         #data
         const _: () = {
-            #[::acacia_script_rs::__private::linkme::distributed_slice(::acacia_editor_rs::__private::EDITOR_ASSET_PREVIEW_FACTORIES)]
-            #[linkme(crate = ::acacia_script_rs::__private::linkme)]
+            #[#SCRIPT_API::linkme::distributed_slice(::acacia_editor_rs::__private::EDITOR_ASSET_PREVIEW_FACTORIES)]
+            #[linkme(crate = #SCRIPT_API::linkme)]
             static FACTORY: ::acacia_editor_rs::__private::AssetPreviewFactory = ::acacia_editor_rs::__private::AssetPreviewFactory {
                 id: #id, plugin: ::core::env!("CARGO_CRATE_NAME"),
                 create: || ::std::boxed::Box::new(<#ty as ::core::default::Default>::default()),
@@ -278,9 +279,9 @@ pub fn processor(trait_name: &str, attr: TokenStream, item: TokenStream) -> Toke
             })
             .collect();
         let data = declaration(if trait_name == "BuildProcessor" {
-            quote!(BuildProcessor(::acacia_script_rs::__private::EditorBuildProcessor { type_name: #type_name }))
+            quote!(BuildProcessor(#SCRIPT_API::EditorBuildProcessor { type_name: #type_name }))
         } else {
-            quote!(AssetPostprocessor(::acacia_script_rs::__private::EditorAssetPostprocessor {
+            quote!(AssetPostprocessor(#SCRIPT_API::EditorAssetPostprocessor {
                 type_name: #type_name
             }))
         });

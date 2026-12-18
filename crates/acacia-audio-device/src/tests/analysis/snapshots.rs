@@ -3,8 +3,8 @@ use acacia_audio_analysis::{
 };
 #[cfg(feature = "analysis")]
 use acacia_audio_analysis::{
-    ConstantQAnalyzer, ConstantQOptions, ConstantQSnapshot, OnsetAnalyzer, OnsetOptions, SpectrumAnalyzer,
-    SpectrumOptions, SpectrumSnapshot, SpectrumWindow,
+    AudioSpectrumOptions, AudioSpectrumSnapshot, AudioSpectrumWindow, ConstantQAnalyzer, ConstantQOptions,
+    ConstantQSnapshot, OnsetAnalyzer, OnsetOptions, SpectrumAnalyzer,
 };
 use acacia_audio_core::AudioSpeakerLayout;
 use acacia_audio_effects::effects::AudioProcessorSnapshotError;
@@ -155,8 +155,8 @@ fn analyzer_snapshots_preserve_loudness_windows_histograms_filters_and_true_peak
 #[cfg(feature = "analysis")]
 #[test]
 fn analyzer_snapshots_preserve_spectrum_windows_phases_and_partial_hops() {
-    for window in [SpectrumWindow::Hann, SpectrumWindow::BlackmanHarris] {
-        let options = SpectrumOptions {
+    for window in [AudioSpectrumWindow::Hann, AudioSpectrumWindow::BlackmanHarris] {
+        let options = AudioSpectrumOptions {
             window_size: 256,
             hop_size: 73,
             window,
@@ -177,8 +177,8 @@ fn analyzer_snapshots_preserve_spectrum_windows_phases_and_partial_hops() {
                 let input = signal(frames, 2, 4001);
                 original.analyze(&input, 2, 48000, 4001);
                 restored.analyze(&input, 2, 48000, 4001);
-                let mut actual = SpectrumSnapshot::default();
-                let mut expected = SpectrumSnapshot::default();
+                let mut actual = AudioSpectrumSnapshot::default();
+                let mut expected = AudioSpectrumSnapshot::default();
                 assert_eq!(
                     restored.shared().read_into(&mut actual),
                     original.shared().read_into(&mut expected)
@@ -188,8 +188,8 @@ fn analyzer_snapshots_preserve_spectrum_windows_phases_and_partial_hops() {
             }
             reject_corrupt(&mut restored);
             let mut wrong = SpectrumAnalyzer::new(
-                &SpectrumOptions {
-                    window: SpectrumWindow::Triangle,
+                &AudioSpectrumOptions {
+                    window: AudioSpectrumWindow::Triangle,
                     ..options.clone()
                 },
                 48000,
@@ -239,7 +239,7 @@ fn analyzer_snapshots_preserve_constant_q_windows_phases_and_partial_hops() {
         reject_corrupt(&mut restored);
         let mut wrong = ConstantQAnalyzer::new(
             &ConstantQOptions {
-                window: SpectrumWindow::Hamming,
+                window: AudioSpectrumWindow::Hamming,
                 ..options.clone()
             },
             48000,

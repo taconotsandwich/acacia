@@ -3,7 +3,7 @@ use std::sync::Arc;
 
 use crate::{AudioMixer, AudioState};
 use acacia_audio_analysis::AudioAnalyzer;
-use acacia_audio_core::{AudioError, BusId, VoiceId};
+use acacia_audio_core::{AudioError, AudioVoiceId, BusId};
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::{command::AudioCommand, command::VoiceStart};
 use acacia_audio_mixer::{config::AudioBusConfig, config::AudioMixerSettings};
@@ -168,7 +168,7 @@ fn clip(frames: usize) -> Arc<[f32]> {
 fn play(engine: &mut MixerEngine, bus: BusId, data: Arc<[f32]>) {
     engine
         .apply_command(AudioCommand::PlayVoice {
-            voice_id: VoiceId(1),
+            voice_id: AudioVoiceId(1),
             source: VoiceSource::Buffer,
             clip_data: data,
             clip_sample_rate: RATE,

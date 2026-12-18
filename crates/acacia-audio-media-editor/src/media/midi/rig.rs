@@ -16,9 +16,9 @@ use std::time::{Duration, Instant};
 use acacia_app::App;
 use acacia_audio::{
     AudioBankLoadOptions, AudioClip, AudioClipLoadType, AudioMixer, AudioMixerSettings, AudioPlayOptions,
-    AudioPlaybackState, AudioState, MidiBankOptions, MidiDevices, MidiFile, MidiFileOptions, MidiFileTimeline,
-    MidiInput, MidiInputOptions, MidiMessage, MidiPortInfo, MidiSampleBank, MidiSamplerMonitor, MidiSamplerStatus,
-    VoiceId,
+    AudioPlaybackState, AudioState, AudioVoiceId, MidiBankOptions, MidiDevices, MidiFile, MidiFileOptions,
+    MidiFileTimeline, MidiInput, MidiInputOptions, MidiMessage, MidiPortInfo, MidiSampleBank, MidiSamplerMonitor,
+    MidiSamplerStatus,
 };
 use acacia_audio_codec::stream::source::StreamSource;
 
@@ -111,7 +111,7 @@ pub struct MidiRender {
 /// A sampler playing on an engine of its own.
 struct Audition {
     app: App,
-    voice: VoiceId,
+    voice: AudioVoiceId,
     monitor: MidiSamplerMonitor,
     manual: bool,
     rendered_at: Instant,

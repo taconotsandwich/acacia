@@ -4,7 +4,7 @@ use crate::conversions::{FromFfi, IntoFfi};
 use crate::ffi_types::{FfiAudioCpuCost, FfiAudioEffectHandle};
 use crate::value;
 use acacia_audio_clock::AudioEffect;
-use acacia_audio_core::{AudioError, BusId, VoiceId};
+use acacia_audio_core::{AudioError, AudioVoiceId, BusId};
 use acacia_audio_effects::{effects::AudioEffectConfig, effects::AudioEffectKind};
 use acacia_ffi_abi::{self as abi, Out};
 use acacia_scripting_core::StatusCode;
@@ -300,7 +300,7 @@ pub extern "C" fn acacia_audio_voice_get_effect_latency_frames(voice: u32, out: 
     acacia_ffi_abi::guard(|| {
         let result = voice::read(|state| {
             state
-                .voice_effect_latency_frames(VoiceId(voice))
+                .voice_effect_latency_frames(AudioVoiceId(voice))
                 .map(|frames| frames as u64)
                 .ok_or_else(missing_effect)
         });

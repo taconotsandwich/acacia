@@ -34,6 +34,7 @@ Package: `acacia-persistence`. Zone: runtime.
 | `backend_console` | `ConsolePersistenceProvider` and `ConsoleSdkBackend`, the seam a console SDK implements |
 | `backend_protected` | `ProtectedBackend`, `PersistenceProtection`, `PersistenceEncryption`, `PersistenceIntegrity` |
 | `clock` | Save and options timestamps, from `js_sys` on wasm32 |
+| `script` | The script API: `FilesystemBackend` and `PersistenceBackend`, for a game that keeps its own files beside its saves |
 
 ## Key types
 

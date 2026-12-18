@@ -1,11 +1,13 @@
 //! Integration test verifying `PhysicsPlugin3D` and `PhysicsPlugin2D` can
-//! coexist in the same `App` with disjoint archetypes.
+//! coexist in the same `App` with disjoint archetypes and physics worlds.
 
-use acacia::app::App;
-use acacia::ecs::{Transform2D, Transform3D, WorldTransform2D, WorldTransform3D};
-use acacia::mathematics::{Quat, Vec2, Vec3};
-use acacia::physics2d::{Collider2D, PhysicsPlugin2D, Rigidbody2D};
-use acacia::physics3d::{Collider3D, PhysicsPlugin3D, Rigidbody3D};
+use acacia_app::App;
+use acacia_ecs::{Transform2D, Transform3D, WorldTransform2D, WorldTransform3D};
+use acacia_physics2d::{Collider2D, PhysicsWorlds2D, Rigidbody2D, WorldId2D};
+use acacia_physics2d_rapier::PhysicsPlugin2D;
+use acacia_physics3d::{Collider3D, PhysicsWorld3D, Rigidbody3D};
+use acacia_physics3d_rapier::PhysicsPlugin3D;
+use glam::{Quat, Vec2, Vec3};
 
 #[test]
 fn physics_2d_and_3d_step_independently_in_one_app() {
@@ -72,4 +74,13 @@ fn physics_2d_and_3d_step_independently_in_one_app() {
         y_3d,
         y_2d
     );
+    let worlds_2d = app.world.resource::<PhysicsWorlds2D>();
+    let world_2d = worlds_2d
+        .get(WorldId2D::default())
+        .expect("the default 2D physics world exists");
+    assert!(world_2d.has_body(e2d), "the 2D world simulates the 2D body");
+    assert!(!world_2d.has_body(e3d), "the 2D world must not hold the 3D body");
+    let world_3d = app.world.resource::<PhysicsWorld3D>();
+    assert!(world_3d.has_body(e3d), "the 3D world simulates the 3D body");
+    assert!(!world_3d.has_body(e2d), "the 3D world must not hold the 2D body");
 }

@@ -1,8 +1,9 @@
-use acacia_ecs::Name;
-use acacia_script_rs::script::{script, ScriptCtx, Update};
-use std::sync::atomic::{AtomicU64, Ordering};
+use acacia::script::{script, ScriptCtx, Update};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
 static UPDATES: AtomicU64 = AtomicU64::new(0);
+/// Set by the `GameplayFault` test: the next gameplay update panics.
+static PANIC_NEXT_UPDATE: AtomicBool = AtomicBool::new(false);
 
 fn marker(name: &str) {
     if cfg!(any(target_os = "android", target_os = "ios")) {
@@ -19,10 +20,10 @@ fn marker(name: &str) {
 struct Gameplay;
 
 impl Update for Gameplay {
-    fn update(&mut self, cx: &mut ScriptCtx<'_>) {
+    fn update(&mut self, _: &mut ScriptCtx<'_>) {
         marker("gameplay-updated");
         UPDATES.fetch_add(1, Ordering::Relaxed);
-        if cx.get::<Name>().unwrap().0 == "panic next update" {
+        if PANIC_NEXT_UPDATE.swap(false, Ordering::Relaxed) {
             panic!("packaged gameplay panic");
         }
     }
@@ -31,6 +32,7 @@ impl Update for Gameplay {
 #[cfg(feature = "acacia-tests")]
 mod tests {
     use super::*;
+    use acacia_ecs::Name;
     use acacia_test::native::{Expect, ScriptTest, TestContext, TestStep};
     use acacia_test::{acacia_test, TestFailure, TestHost};
 
@@ -86,10 +88,9 @@ mod tests {
             cx: &mut ScriptCtx<'_>,
             test: &mut TestContext,
         ) -> Result<(), TestFailure> {
-            let entity = cx
-                .resolve_node(test.fixture.node("packed startup")?)
-                .unwrap();
-            cx.get_on_mut::<Name>(entity).unwrap().0 = "panic next update".to_owned();
+            cx.resolve_node(test.fixture.node("packed startup")?)
+                .ok_or_else(|| TestFailure::assertion("packed node absent"))?;
+            PANIC_NEXT_UPDATE.store(true, Ordering::Relaxed);
             Ok(())
         }
         fn resume(

@@ -87,7 +87,7 @@ fn command_capture_replays_processed_effects_on_buses_and_voices_with_live_contr
         effects.install(3, Some(processed(&config)));
         run.audio
             .try_send(AudioCommand::PlayOscillator {
-                voice_id: VoiceId(19),
+                voice_id: AudioVoiceId(19),
                 oscillator: Default::default(),
                 start: VoiceStart {
                     effects,
@@ -105,7 +105,7 @@ fn command_capture_replays_processed_effects_on_buses_and_voices_with_live_contr
             .unwrap();
         run.render(371);
         for target in [
-            AudioEffectTargetKind::Voice(VoiceId(19)),
+            AudioEffectTargetKind::Voice(AudioVoiceId(19)),
             AudioEffectTargetKind::Bus(BusId(0)),
         ] {
             let slot = if matches!(target, AudioEffectTargetKind::Voice(_)) {

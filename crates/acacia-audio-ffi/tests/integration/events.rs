@@ -192,7 +192,7 @@ fn event_creation_owns_definition_and_programmer_clip_until_released_playback_fi
         };
         assert_eq!(start.volume, 0.4);
         assert_eq!(start.playback_rate, 1.5);
-        assert_eq!(start.start_at.as_ref().map(ScheduledTime::dsp_sample), Some(0));
+        assert_eq!(start.start_at.as_ref().map(AudioScheduledTime::dsp_sample), Some(0));
         assert_eq!(clip_data.len(), 4);
         assert_eq!(acacia_audio_event_key_off(id), StatusCode::Ok);
         scope.with_mut(tick);

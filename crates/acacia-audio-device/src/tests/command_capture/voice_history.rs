@@ -8,7 +8,7 @@ use acacia_audio_voice::voice::modulation::LfoWaveform;
 use acacia_audio_voice::voice::modulation::MAX_MODULATORS;
 use acacia_audio_voice::voice::modulation::Modulator;
 use acacia_audio_voice::voice::modulation::ModulatorSource;
-use acacia_audio_voice::voice::time_stretch::TimeStretchOptions;
+use acacia_audio_voice::voice::time_stretch::AudioTimeStretchOptions;
 use acacia_audio_voice::voice::time_stretch::TimeStretchQuality;
 
 use super::*;
@@ -69,7 +69,7 @@ pub(super) fn playing(channels: u16, stretch: bool) -> Run {
     }));
     run.audio
         .try_send(AudioCommand::PlayVoice {
-            voice_id: VoiceId(77),
+            voice_id: AudioVoiceId(77),
             source: acacia_audio_voice::voice::source::VoiceSource::Buffer,
             clip_data: samples.into(),
             clip_sample_rate: 44100,
@@ -95,7 +95,7 @@ pub(super) fn playing(channels: u16, stretch: bool) -> Run {
                 .unwrap(),
                 time_stretch: stretch.then(|| {
                     acacia_audio_voice::voice::time_stretch::PreparedTimeStretch::new(
-                        TimeStretchOptions {
+                        AudioTimeStretchOptions {
                             tempo: 0.73,
                             transpose_semitones: 3.7,
                             quality: TimeStretchQuality::LowLatency,
@@ -114,7 +114,7 @@ pub(super) fn playing(channels: u16, stretch: bool) -> Run {
 }
 
 pub(super) fn record(run: &Run) -> RecordedPreparedVoice {
-    let voice = run.mixer.active_voices.get(&VoiceId(77)).unwrap();
+    let voice = run.mixer.active_voices.get(&AudioVoiceId(77)).unwrap();
     let mut bytes = vec![0; 8 * 1024 * 1024];
     let mut length = 0;
     let memory = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
@@ -165,8 +165,8 @@ fn compare(channels: u16, history: usize, stretch: bool) {
             original.samples, restored.samples,
             "channels {channels}, history {history}, stretch {stretch}, chunk {frames}"
         );
-        let original = original.mixer.active_voices.get(&VoiceId(77)).unwrap();
-        let restored = restored.mixer.active_voices.get(&VoiceId(77)).unwrap();
+        let original = original.mixer.active_voices.get(&AudioVoiceId(77)).unwrap();
+        let restored = restored.mixer.active_voices.get(&AudioVoiceId(77)).unwrap();
         assert_eq!(original.playback_position, restored.playback_position);
         assert_eq!(original.resample_phase.to_bits(), restored.resample_phase.to_bits());
     }

@@ -7,7 +7,7 @@ use fixture::{
     CargoAction, assert_imports_only_acacia, crates_root, declared_facade_features, execute_probe,
     facade_owned_declaration_count,
 };
-use metadata::{DualDimensionOutput, REVIEWED_FACADE_FEATURES};
+use metadata::REVIEWED_FACADE_FEATURES;
 
 const CORE_SENTINEL: &str = "acacia-rust-facade-core-ok";
 
@@ -68,6 +68,19 @@ fn dimension_3d_facade_selection_stays_isolated() {
     );
 }
 
+/// An importer and editor plugin names `acacia` alone for its API, and its
+/// features leave the script API off, so the plugin loads as a library.
+#[test]
+#[ignore = "compiles an importer and editor plugin API probe crate offline; run by fast.rust-facade"]
+fn importer_and_editor_plugins_reach_their_api_through_the_facade() {
+    let execution = execute_probe(false, &["editor-assets", "editor"], "plugin_api.rs", CargoAction::Build);
+    assert_imports_only_acacia(&execution.source);
+    execution
+        .metadata
+        .assert_only_direct_first_party_dependency(&crates_root());
+    execution.metadata.assert_facade_feature_off("script");
+}
+
 #[test]
 #[ignore = "compiles the full facade surface probe crate offline; run by fast.rust-facade"]
 fn every_facade_module_exposes_an_existing_engine_api() {
@@ -81,7 +94,8 @@ fn every_facade_module_exposes_an_existing_engine_api() {
         "declared facade acacia-* features diverged from reviewed set"
     );
 
-    let execution = execute_probe(false, REVIEWED_FACADE_FEATURES, "surface.rs", CargoAction::Build);
+    let features = [REVIEWED_FACADE_FEATURES, &["script"]].concat();
+    let execution = execute_probe(false, &features, "surface.rs", CargoAction::Build);
     let crates = crates_root();
     assert_imports_only_acacia(&execution.source);
     execution.metadata.assert_reviewed_surface_features();
@@ -92,17 +106,4 @@ fn every_facade_module_exposes_an_existing_engine_api() {
         "facade src/lib.rs must contain no implementation declarations"
     );
     execution.metadata.assert_feature_and_package_purity(&crates);
-}
-
-#[test]
-#[ignore = "runs a standalone dual-dimension facade physics probe offline; run by fast.rust-facade"]
-fn one_facade_only_application_runs_2d_and_3d_physics_independently() {
-    let execution = execute_probe(
-        false,
-        &["acacia-physics2d", "acacia-physics3d"],
-        "dual_dimension.rs",
-        CargoAction::Run,
-    );
-    let output = DualDimensionOutput::parse(&execution.stdout);
-    output.assert_isolated_equal_fall();
 }

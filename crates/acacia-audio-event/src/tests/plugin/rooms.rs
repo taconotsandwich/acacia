@@ -15,7 +15,7 @@ use glam::{Quat, Vec2, Vec3};
 
 use super::*;
 use crate::AudioPlugin;
-use acacia_audio_core::{AudioClip, BusId, VoiceId};
+use acacia_audio_core::{AudioClip, AudioVoiceId, BusId};
 use acacia_audio_device::AudioBankAsset;
 use acacia_audio_event_model::Timeline;
 use acacia_audio_event_model::{Instrument, StealingMode};
@@ -216,7 +216,7 @@ fn constant_clip(amplitude: f32) -> AudioClip {
     )
 }
 
-fn play_at(app: &mut App, position: Vec3) -> VoiceId {
+fn play_at(app: &mut App, position: Vec3) -> AudioVoiceId {
     let clip = constant_clip(0.5);
     app.world
         .resource_mut::<AudioState>()

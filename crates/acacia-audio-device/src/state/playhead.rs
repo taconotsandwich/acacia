@@ -4,7 +4,7 @@ use std::sync::Arc;
 use super::play::validate_non_negative;
 use super::{AudioState, TrackedVoice};
 use acacia_audio_codec::stream::source::StreamSource;
-use acacia_audio_core::{AudioClip, AudioClipData, AudioError, VoiceId};
+use acacia_audio_core::{AudioClip, AudioClipData, AudioError, AudioVoiceId};
 use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_voice::stream::worker::StreamOpen;
 
@@ -45,7 +45,7 @@ impl AudioState {
     /// Move a playing voice to `seconds` from the start of its clip. The mixer
     /// applies the jump behind a short gain ramp so it does not click. A
     /// streamed voice decodes again from the new position first.
-    pub fn seek(&mut self, voice_id: VoiceId, seconds: f32) -> Result<(), AudioError> {
+    pub fn seek(&mut self, voice_id: AudioVoiceId, seconds: f32) -> Result<(), AudioError> {
         validate_non_negative(seconds, "seconds")?;
         let tracked = self.tracked(voice_id)?;
         let clip = tracked.clip()?;
@@ -70,7 +70,7 @@ impl AudioState {
 
     /// Loop `region` (source frames) from now on, or stop looping with `None`.
     /// A voice before the region plays into it and loops once it arrives.
-    pub fn set_loop_region(&mut self, voice_id: VoiceId, region: Option<Range<u64>>) -> Result<(), AudioError> {
+    pub fn set_loop_region(&mut self, voice_id: AudioVoiceId, region: Option<Range<u64>>) -> Result<(), AudioError> {
         let clip_frames = self.tracked(voice_id)?.clip()?.frames;
         if region
             .as_ref()
@@ -85,24 +85,29 @@ impl AudioState {
     }
 
     /// Turn looping on or off while keeping the current region.
-    pub fn set_looping(&mut self, voice_id: VoiceId, looping: bool) -> Result<(), AudioError> {
+    pub fn set_looping(&mut self, voice_id: AudioVoiceId, looping: bool) -> Result<(), AudioError> {
         let region = self.tracked(voice_id)?.loop_region.clone();
         self.apply_loop(voice_id, looping, region)
     }
 
-    pub fn voice_looping(&self, voice_id: VoiceId) -> bool {
+    pub fn voice_looping(&self, voice_id: AudioVoiceId) -> bool {
         self.tracked_voices
             .get(&voice_id)
             .is_some_and(|tracked| tracked.looping)
     }
 
-    pub fn voice_loop_region(&self, voice_id: VoiceId) -> Option<Range<u64>> {
+    pub fn voice_loop_region(&self, voice_id: AudioVoiceId) -> Option<Range<u64>> {
         self.tracked_voices
             .get(&voice_id)
             .and_then(|tracked| tracked.loop_region.clone())
     }
 
-    fn apply_loop(&mut self, voice_id: VoiceId, looping: bool, region: Option<Range<u64>>) -> Result<(), AudioError> {
+    fn apply_loop(
+        &mut self,
+        voice_id: AudioVoiceId,
+        looping: bool,
+        region: Option<Range<u64>>,
+    ) -> Result<(), AudioError> {
         let tracked = self.tracked(voice_id)?;
         let clip = tracked.clip()?;
         let mut region = region;
@@ -131,7 +136,7 @@ impl AudioState {
     /// new stream to the mixer, which swaps it in behind the seek ramp.
     fn reopen_stream(
         &self,
-        voice_id: VoiceId,
+        voice_id: AudioVoiceId,
         frame: u64,
         looping: bool,
         region: Option<Range<u64>>,
@@ -189,7 +194,7 @@ impl AudioState {
         })
     }
 
-    pub(super) fn tracked(&self, voice_id: VoiceId) -> Result<&TrackedVoice, AudioError> {
+    pub(super) fn tracked(&self, voice_id: AudioVoiceId) -> Result<&TrackedVoice, AudioError> {
         self.tracked_voices.get(&voice_id).ok_or(AudioError::InvalidParameter {
             name: "voice",
             reason: "is not playing",

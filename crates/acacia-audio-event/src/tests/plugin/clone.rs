@@ -1,4 +1,4 @@
-use acacia_audio_core::VoiceId;
+use acacia_audio_core::AudioVoiceId;
 use acacia_audio_mixer::components::{AudioSource2D, AudioSource3D, AudioSourceSettings};
 use acacia_core::Entity;
 
@@ -6,7 +6,7 @@ use super::*;
 
 fn playing(voices: &[u32]) -> AudioSourceSettings {
     AudioSourceSettings {
-        instances: voices.iter().copied().map(VoiceId).collect(),
+        instances: voices.iter().copied().map(AudioVoiceId).collect(),
         volume: 0.4,
         ..Default::default()
     }
@@ -45,7 +45,7 @@ fn a_cloned_3d_audio_source_starts_without_the_original_voices() {
     assert_eq!(copied.volume, 0.4);
     drop(copied);
     let original = app.world.get_component::<AudioSource3D>(source).unwrap();
-    assert_eq!(original.instances, [VoiceId(3), VoiceId(9)]);
+    assert_eq!(original.instances, [AudioVoiceId(3), AudioVoiceId(9)]);
 }
 
 #[test]
@@ -66,5 +66,5 @@ fn a_cloned_2d_audio_source_starts_without_the_original_voices() {
     assert_eq!(copied.volume, 0.4);
     drop(copied);
     let original = app.world.get_component::<AudioSource2D>(source).unwrap();
-    assert_eq!(original.instances, [VoiceId(4)]);
+    assert_eq!(original.instances, [AudioVoiceId(4)]);
 }

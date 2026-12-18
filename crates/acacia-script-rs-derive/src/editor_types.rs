@@ -2,7 +2,7 @@
 //! `#[settings_page]`.
 //!
 //! Like the function attributes, each leaves its item untouched and appends a
-//! `'static` declaration to `::acacia_script_rs::__private::EDITOR_DECLARATIONS`.
+//! `'static` declaration to `acacia_script_rs::__private::EDITOR_DECLARATIONS`.
 //! The type names what the C# twin's class attribute names; the editor reads
 //! the declaration and never constructs the Rust type.
 
@@ -12,6 +12,7 @@ use syn::parse::Parser;
 use syn::{DeriveInput, Expr, ExprArray, ExprLit, Lit, LitStr};
 
 use crate::editor::{Args, declaration};
+use crate::paths::SCRIPT_API;
 
 /// Declare a window's identity, dock defaults and instance policy.
 pub fn editor_window(attr: TokenStream, item: TokenStream) -> TokenStream {
@@ -79,12 +80,12 @@ pub(crate) fn window_declaration(args: Args, name: &syn::Ident, call_site: &Toke
     };
     let opens = opens.unwrap_or_default();
     Ok(declaration(quote! {
-        Window(::acacia_script_rs::__private::EditorWindowDescriptor {
+        Window(#SCRIPT_API::EditorWindowDescriptor {
             id: #id,
             title: #title,
             category: #category,
             default_dock_area: #dock,
-            instances: ::acacia_script_rs::__private::EditorWindowInstances::#policy,
+            instances: #SCRIPT_API::EditorWindowInstances::#policy,
             opens: &[#(#opens),*],
         })
     }))
@@ -119,7 +120,7 @@ fn window_opens(entries: &ExprArray, usage: &str) -> syn::Result<Vec<TokenStream
                 return Err(syn::Error::new_spanned(entry, error));
             }
             Ok(quote! {
-                ::acacia_script_rs::__private::EditorWindowOpens {
+                #SCRIPT_API::EditorWindowOpens {
                     data_type: #data_type,
                     extension: #extension,
                     order: #order,
@@ -176,7 +177,7 @@ pub(crate) fn overlay_declaration(
     let default_display = default_display.unwrap_or(false);
     Ok(crate::editor::declaration_with(
         quote! {
-            Overlay(::acacia_script_rs::__private::EditorOverlayDescriptor {
+            Overlay(#SCRIPT_API::EditorOverlayDescriptor {
                 id: #value,
                 title: #title,
                 default_display: #default_display,
@@ -250,7 +251,7 @@ pub(crate) fn settings_declaration(
     }
     Ok(crate::editor::declaration_with(
         quote! {
-            SettingsPage(::acacia_script_rs::__private::EditorSettingsPage {
+            SettingsPage(#SCRIPT_API::EditorSettingsPage {
                 path: #value,
                 scope: #scope,
                 keywords: &[#(#keywords),*],

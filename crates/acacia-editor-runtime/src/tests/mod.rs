@@ -223,14 +223,23 @@ fn write_unbuilt_script_plugin(project: &Path) -> std::path::PathBuf {
     let name = plugin_dir.file_name().unwrap().to_str().unwrap();
     let scripts = plugin_dir.join("script-api");
     std::fs::create_dir_all(scripts.join("src")).unwrap();
+    std::fs::create_dir_all(scripts.join("script-rs/src")).unwrap();
+    std::fs::write(scripts.join("script-rs/src/lib.rs"), "").unwrap();
+    std::fs::write(
+        scripts.join("script-rs/Cargo.toml"),
+        "[package]\nname = \"acacia-script-rs\"\nversion = \"0.0.0\"\nedition = \"2021\"\n",
+    )
+    .unwrap();
     std::fs::create_dir_all(plugin_dir.join("src")).unwrap();
     std::fs::write(scripts.join("src/lib.rs"), "").unwrap();
     std::fs::write(plugin_dir.join("src/lib.rs"), "").unwrap();
     std::fs::write(
         scripts.join("Cargo.toml"),
-        "[package]\nname = \"acacia-script-rs\"\nversion = \"0.0.0\"\nedition = \"2021\"\n",
+        "[package]\nname = \"acacia\"\nversion = \"0.0.0\"\nedition = \"2021\"\n\
+         [dependencies]\nacacia-script-rs = { path = \"script-rs\", optional = true }\n\
+         [features]\nscript = [\"dep:acacia-script-rs\"]\n",
     )
     .unwrap();
-    std::fs::write(plugin_dir.join("Cargo.toml"), format!("[package]\nname = {name:?}\nversion = \"0.1.0\"\nedition = \"2021\"\n[dependencies]\nacacia-script-rs = {{ path = \"script-api\" }}\n")).unwrap();
+    std::fs::write(plugin_dir.join("Cargo.toml"), format!("[package]\nname = {name:?}\nversion = \"0.1.0\"\nedition = \"2021\"\n[dependencies]\nacacia = {{ path = \"script-api\", features = [\"script\"] }}\n")).unwrap();
     plugin_dir
 }

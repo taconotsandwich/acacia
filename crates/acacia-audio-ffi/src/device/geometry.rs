@@ -1,7 +1,7 @@
 use super::{status_from_audio_error, voice::with_audio_state_mut};
 use crate::conversions::{FromFfi, IntoFfi};
 use crate::ffi_types::FfiAudioGeometryOcclusionOptions;
-use acacia_audio_core::VoiceId;
+use acacia_audio_core::AudioVoiceId;
 use acacia_audio_device::AudioState;
 use acacia_audio_spatial::geometry::AudioGeometryOcclusion;
 use acacia_ffi_abi::{ArgError, In, Out};
@@ -18,7 +18,7 @@ pub extern "C" fn acacia_audio_voice_set_geometry_occlusion(
     acacia_ffi_abi::guard(|| {
         with_audio_state_mut(|audio| {
             let options = options.copied().map(AudioGeometryOcclusion::from_ffi).transpose()?;
-            audio.set_geometry_occlusion(VoiceId(voice), options)
+            audio.set_geometry_occlusion(AudioVoiceId(voice), options)
         })
     })
 }
@@ -46,7 +46,7 @@ pub extern "C" fn acacia_audio_voice_get_geometry_occlusion(
                 return report(name, ArgError::Null { len: None });
             }
         }
-        match read_resource::<AudioState, _>(|audio| audio.voice_geometry_occlusion(VoiceId(voice)))
+        match read_resource::<AudioState, _>(|audio| audio.voice_geometry_occlusion(AudioVoiceId(voice)))
             .and_then(|result| result.map_err(status_from_audio_error))
         {
             Ok(result) => {

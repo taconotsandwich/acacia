@@ -22,7 +22,7 @@ fn refused_spatial_command_keeps_its_curve_until_the_caller_releases_it() {
     assert!(retained > before);
     let rejected = audio
         .try_send(acacia_audio_mixer::command::AudioCommand::SetVoiceSpatial {
-            voice_id: acacia_audio_core::VoiceId(7),
+            voice_id: acacia_audio_core::AudioVoiceId(7),
             spatial,
         })
         .unwrap_err();

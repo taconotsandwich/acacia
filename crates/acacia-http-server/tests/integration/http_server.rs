@@ -18,7 +18,7 @@ async fn raw_request(
         .unwrap()
 }
 
-async fn wait_for_request(server: &HttpServer) -> acacia_http_server::HttpRequest {
+async fn wait_for_request(server: &HttpServer) -> acacia_http_server::ServerHttpRequest {
     let deadline = Instant::now() + Duration::from_secs(2);
     loop {
         if let Some(request) = server.try_next_request().unwrap() {

@@ -1,5 +1,5 @@
 use crate::AudioState;
-use acacia_audio_core::{AudioClip, AudioError, AudioSpeakerLayout, ChannelMixMatrix, VoiceId};
+use acacia_audio_core::{AudioChannelMixMatrix, AudioClip, AudioError, AudioSpeakerLayout, AudioVoiceId};
 use acacia_audio_mixer::channels::soundfield_order::invalid;
 use acacia_audio_mixer::config::AudioConfigInternal;
 use acacia_audio_mixer::{schema::output::AmbisonicOrder, state::options::AudioPlayOptions};
@@ -15,7 +15,7 @@ impl AudioState {
         clip: &AudioClip,
         order: AmbisonicOrder,
         options: &AudioPlayOptions,
-    ) -> Result<VoiceId, AudioError> {
+    ) -> Result<AudioVoiceId, AudioError> {
         order.validate()?;
         if clip.channels != order.channel_count() {
             return Err(invalid("clip channels must match the ambisonic order"));
@@ -40,7 +40,7 @@ impl AudioState {
     /// current cap, which is the only way a playing voice meets a changed one.
     pub fn rotate_soundfield(
         &mut self,
-        voice: VoiceId,
+        voice: AudioVoiceId,
         order: AmbisonicOrder,
         rotation: Quat,
     ) -> Result<(), AudioError> {
@@ -51,7 +51,7 @@ impl AudioState {
     /// The decoder of a field of `order` under the mix-wide cap. ACN puts lower
     /// orders first, so a capped field takes its leading channels and the rest
     /// stay as zero columns, which keeps the matrix as wide as the clip.
-    fn soundfield_decoder(&self, order: AmbisonicOrder, rotation: Quat) -> Result<ChannelMixMatrix, AudioError> {
+    fn soundfield_decoder(&self, order: AmbisonicOrder, rotation: Quat) -> Result<AudioChannelMixMatrix, AudioError> {
         order.validate()?;
         let decoded = AmbisonicOrder(order.0.min(self.runtime_config.ambisonic_order.0));
         let decoder = decoded.rotated_decoding_matrix(&self.soundfield_layout(), rotation)?;
@@ -65,7 +65,7 @@ impl AudioState {
             gains.extend_from_slice(row);
             gains.resize(gains.len() + channels - inputs, 0.0);
         }
-        ChannelMixMatrix::new(order.channel_count(), decoder.output_channels() as u16, gains)
+        AudioChannelMixMatrix::new(order.channel_count(), decoder.output_channels() as u16, gains)
     }
 
     fn soundfield_layout(&self) -> AudioSpeakerLayout {

@@ -1,14 +1,14 @@
 use crate::AudioState;
 use acacia_audio_clock::Fade;
-use acacia_audio_core::VoiceId;
+use acacia_audio_core::AudioVoiceId;
 use acacia_audio_core::{AudioError, Waveform};
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings, state::options::AudioPlayOptions};
-use acacia_audio_voice::{voice::oscillator::Oscillator, voice::oscillator::OscillatorOptions};
+use acacia_audio_voice::{voice::oscillator::AudioOscillatorOptions, voice::oscillator::Oscillator};
 
 #[test]
 fn live_retuning_preserves_phase_and_every_waveform_stays_finite() {
-    let mut oscillator = Oscillator::new(OscillatorOptions {
+    let mut oscillator = Oscillator::new(AudioOscillatorOptions {
         frequency: 1000.0,
         ..Default::default()
     });
@@ -16,7 +16,7 @@ fn live_retuning_preserves_phase_and_every_waveform_stays_finite() {
         let expected = (std::f64::consts::TAU * f64::from(index) / 48.0).sin() * 0.5;
         assert!((f64::from(oscillator.sample(48_000, 1.0)) - expected).abs() < 1e-6);
     }
-    oscillator.set_options(OscillatorOptions {
+    oscillator.set_options(AudioOscillatorOptions {
         frequency: 2000.0,
         ..Default::default()
     });
@@ -29,7 +29,7 @@ fn live_retuning_preserves_phase_and_every_waveform_stays_finite() {
         Waveform::Noise,
     ] {
         for frequency in [0.01, 440.0, 23_999.0] {
-            let mut oscillator = Oscillator::new(OscillatorOptions {
+            let mut oscillator = Oscillator::new(AudioOscillatorOptions {
                 waveform,
                 frequency,
                 noise_seed: 0,
@@ -49,7 +49,7 @@ mod quality;
 #[test]
 fn retuning_across_harmonic_boundaries_preserves_the_waveform() {
     for waveform in [Waveform::Sawtooth, Waveform::Square, Waveform::Triangle] {
-        let mut oscillator = Oscillator::new(OscillatorOptions {
+        let mut oscillator = Oscillator::new(AudioOscillatorOptions {
             waveform,
             ..Default::default()
         });
@@ -57,7 +57,7 @@ fn retuning_across_harmonic_boundaries_preserves_the_waveform() {
             let boundary = 24_000.0 / f64::from(1 << level);
             for phase in [0.0, 0.0001, 0.13, 0.25, 0.4999, 0.5, 0.731, 0.9999] {
                 let mut sample = |frequency| {
-                    oscillator.set_options(OscillatorOptions {
+                    oscillator.set_options(AudioOscillatorOptions {
                         waveform,
                         frequency,
                         ..Default::default()
@@ -81,7 +81,7 @@ fn starting_and_changing_bandlimited_shapes_do_not_allocate_on_the_callback() {
     let (mut audio, mut mixer, rx) = controls();
     let voice = audio
         .play_oscillator(
-            OscillatorOptions {
+            AudioOscillatorOptions {
                 waveform: Waveform::Sawtooth,
                 ..Default::default()
             },
@@ -98,7 +98,7 @@ fn starting_and_changing_bandlimited_shapes_do_not_allocate_on_the_callback() {
         audio
             .set_oscillator(
                 voice,
-                OscillatorOptions {
+                AudioOscillatorOptions {
                     waveform,
                     frequency: 9375.0,
                     ..Default::default()
@@ -142,7 +142,7 @@ fn oscillator_voice_supports_scheduling_pause_retune_and_stop() {
     let (mut audio, mut mixer, rx) = controls();
     let voice = audio
         .play_oscillator(
-            OscillatorOptions {
+            AudioOscillatorOptions {
                 frequency: 1000.0,
                 ..Default::default()
             },
@@ -164,7 +164,7 @@ fn oscillator_voice_supports_scheduling_pause_retune_and_stop() {
     audio
         .set_oscillator(
             voice,
-            OscillatorOptions {
+            AudioOscillatorOptions {
                 frequency: 2000.0,
                 ..Default::default()
             },
@@ -184,7 +184,7 @@ fn oscillator_render_has_no_callback_allocation_and_playback_rate_keeps_elapsed_
     let (mut audio, mut mixer, rx) = controls();
     let voice = audio
         .play_oscillator(
-            OscillatorOptions {
+            AudioOscillatorOptions {
                 frequency: 500.0,
                 ..Default::default()
             },
@@ -214,7 +214,7 @@ fn invalid_oscillator_options_never_start_a_voice() {
         assert!(
             audio
                 .play_oscillator(
-                    OscillatorOptions {
+                    AudioOscillatorOptions {
                         frequency,
                         ..Default::default()
                     },
@@ -226,7 +226,7 @@ fn invalid_oscillator_options_never_start_a_voice() {
     assert!(
         audio
             .play_oscillator(
-                OscillatorOptions::default(),
+                AudioOscillatorOptions::default(),
                 &AudioPlayOptions {
                     looping: true,
                     ..Default::default()
@@ -236,7 +236,7 @@ fn invalid_oscillator_options_never_start_a_voice() {
     );
     assert!(
         audio
-            .set_oscillator(VoiceId(999), OscillatorOptions::default())
+            .set_oscillator(AudioVoiceId(999), AudioOscillatorOptions::default())
             .is_err()
     );
     assert!(rx.is_empty());
@@ -247,7 +247,7 @@ fn phase_reset_applies_to_scheduled_paused_and_playing_voices_without_seeking() 
     let (mut audio, mut mixer, rx) = controls();
     let voice = audio
         .play_oscillator(
-            OscillatorOptions {
+            AudioOscillatorOptions {
                 frequency: 1000.0,
                 ..Default::default()
             },
@@ -286,7 +286,7 @@ fn phase_reset_applies_to_scheduled_paused_and_playing_voices_without_seeking() 
 
 #[test]
 fn phase_reset_preserves_noise_sequence_and_rejects_invalid_values_without_commands() {
-    let options = OscillatorOptions {
+    let options = AudioOscillatorOptions {
         waveform: Waveform::Noise,
         noise_seed: 123,
         ..Default::default()
@@ -301,7 +301,7 @@ fn phase_reset_preserves_noise_sequence_and_rejects_invalid_values_without_comma
     }
     let (mut audio, mut mixer, rx) = controls();
     let voice = audio
-        .play_oscillator(OscillatorOptions::default(), &AudioPlayOptions::default())
+        .play_oscillator(AudioOscillatorOptions::default(), &AudioPlayOptions::default())
         .unwrap();
     apply(&mut mixer, &rx);
     for phase in [-0.1, 1.0, f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
@@ -314,13 +314,13 @@ fn phase_reset_preserves_noise_sequence_and_rejects_invalid_values_without_comma
     let buffered = audio.play(&clip, &AudioPlayOptions::default()).unwrap();
     apply(&mut mixer, &rx);
     assert!(audio.reset_oscillator_phase(buffered, 0.0).is_err());
-    assert!(audio.reset_oscillator_phase(VoiceId(999), 0.0).is_err());
+    assert!(audio.reset_oscillator_phase(AudioVoiceId(999), 0.0).is_err());
     assert!(rx.is_empty());
 }
 
 #[test]
 fn oscillator_snapshot_rejects_invalid_state_without_changing_playback() {
-    let options = OscillatorOptions {
+    let options = AudioOscillatorOptions {
         waveform: Waveform::Noise,
         ..Default::default()
     };

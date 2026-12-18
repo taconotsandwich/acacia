@@ -12,7 +12,7 @@ Package: `acacia-audio`. Zone: runtime.
 - Owns `DspClock`, the sample counter the output advances, with pause,
   manual output, output latency and the platform session it consults.
 - Owns musical time: `BeatClock` over a `TempoMap`, `Quantization`
-  grids, `BeatTracker` notices, and `ScheduledTime`, an absolute sample
+  grids, `BeatTracker` notices, and `AudioScheduledTime`, an absolute sample
   or a retained `MusicalTime` that tempo edits move until first use.
 - Owns `AutomationCurve` and `ClockAutomationTarget`, `Fade` and
   `FadeShape`, `AudioEffect`, `AudioSendTap` and `AudioSessionState`.
@@ -29,12 +29,11 @@ Package: `acacia-audio`. Zone: runtime.
 | `clock::dsp_clock` | `DspClock`, the `AudioClock` resource, `SessionRuntime` and `DspClockInternal` (render clock, manual output, latency) |
 | `clock::beat_clock` | `BeatClock`, `TempoMap`, `TempoSegment`; beat and sample conversion, meter, tick resolution, subscribed subdivisions |
 | `clock::scheduling` | `Quantization`, `BeatNotice`, `quantize`; `src/clock/scheduling/tracker.rs` holds `BeatTracker` |
-| `clock::deadline` | `ScheduledTime`, `MusicalTime`, `DeadlineUpdate`, `schedule_beat` and `schedule_quantized`; `src/clock/deadline/recording.rs` holds the serde records and `ReplaySchedule` |
+| `clock::deadline` | `AudioScheduledTime`, `MusicalTime`, `DeadlineUpdate`, `schedule_beat` and `schedule_quantized`; `src/clock/deadline/recording.rs` holds the serde records and `ReplaySchedule` |
 | `clock::automation` | `AutomationPoint`, `AutomationCurve`; `src/clock/automation/control.rs` holds `ClockAutomationTarget` and `AutomationHandle` |
 | `transport` | `RuntimeSender`, `RuntimeReceiver`, `runtime_channel` over `rtrb`; `Mailbox` |
 | `ports` | `DeadlineSink`, `ScheduleHost`, `SpatializerHost`, `SpatializerInsertion`; `src/ports/host.rs` holds `ControlHost` and the uninhabited `NoState` |
 | `fade`, `fade_shape`, `audio_effect`, `audio_send_tap`, `session` | `Fade` and `FadeInternal`; `FadeShape` over `acacia-curve` easing; `AudioEffect`, `AudioEffectTargetKind`; `AudioSendTap`; `AudioSessionState` |
-| `src/script.rs` | Explicit opt-in script API re-exports |
 
 ## Key types
 
@@ -57,7 +56,7 @@ Package: `acacia-audio`. Zone: runtime.
 
 The control thread schedules a beat with `BeatClock::schedule_beat` or
 `schedule_quantized`, which retains a deadline and returns a
-`ScheduledTime`. A tempo edit recomputes every retained deadline and
+`AudioScheduledTime`. A tempo edit recomputes every retained deadline and
 sends a `DeadlineUpdate` through the host's `DeadlineSink`; the render
 thread applies it before its next block. On first rendered use a
 deadline triggers and stops moving. `BeatTracker::poll` reports beats,
@@ -116,4 +115,3 @@ bars, ticks and subscribed subdivisions since the last poll.
 
 ## Entry points
 
-- `script`: opt-in script surface re-exporting audio clock, quantization, fade and session types.

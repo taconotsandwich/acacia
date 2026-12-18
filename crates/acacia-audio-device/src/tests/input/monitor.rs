@@ -7,7 +7,7 @@ use crossbeam_channel::Receiver;
 use super::*;
 use crate::AudioState;
 use acacia_audio_clock::Fade;
-use acacia_audio_core::VoiceId;
+use acacia_audio_core::AudioVoiceId;
 use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::mixer::state::MixerEngine;
@@ -102,7 +102,7 @@ pub(super) fn rig(device_sample_rate: u32, device_channels: u16) -> Rig {
 }
 
 impl Rig {
-    fn monitor(&mut self, latency_ms: u32) -> VoiceId {
+    fn monitor(&mut self, latency_ms: u32) -> AudioVoiceId {
         let options = AudioInputMonitorOptions {
             latency_ms,
             ..AudioInputMonitorOptions::default()

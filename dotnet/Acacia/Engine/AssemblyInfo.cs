@@ -54,17 +54,22 @@ using Acacia;
     "Rust registers a closure pointer by method name; C# subscribes with events and delegates."
 )]
 [assembly: NoCSharpTwin(
-    "acacia_audio_effects::AudioEffectProcessor",
+    "acacia_audio::AudioEffectProcessor",
     "Native effects run on the audio thread; C# configures effects and does not implement them."
 )]
 [assembly: NoCSharpTwin(
-    "acacia_audio_analysis::AudioClipAnalysisOptions::new",
+    "acacia_audio::AudioClipAnalysisOptions::new",
     "C# sets options in an object initializer; Rust needs new because three fields exist only "
         + "with the analysis feature."
 )]
 [assembly: NoCSharpTwin(
     "acacia_net::JoinTicketValidationOptions::new",
     "C# makes the audience a required init property, set in an object initializer."
+)]
+[assembly: NoCSharpTwin(
+    "acacia_net::WebSocketServerConfig",
+    "C# passes the path, the WebSocketServerSecurity and the allowed origins to NetworkListener.WebSocket; "
+        + "Rust holds them in one config."
 )]
 [assembly: NoCSharpTwin(
     "acacia_tween::TweenBindings::new",

@@ -58,8 +58,8 @@ pub use loudness::{LoudnessAnalyzer, LoudnessHistogram, LoudnessShared, Loudness
 pub use onset::{OnsetAnalyzer, OnsetEvent, OnsetOptions, OnsetShared, OnsetSnapshot};
 #[cfg(feature = "analysis")]
 pub use spectrum::{
-    MAX_SPECTRUM_WINDOW, MIN_SPECTRUM_WINDOW, SpectrumAnalyzer, SpectrumOptions, SpectrumShared, SpectrumSnapshot,
-    SpectrumWindow,
+    AudioSpectrumOptions, AudioSpectrumSnapshot, AudioSpectrumWindow, MAX_SPECTRUM_WINDOW, MIN_SPECTRUM_WINDOW,
+    SpectrumAnalyzer, SpectrumShared,
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -74,7 +74,7 @@ pub enum RecordedAnalysisDefinition {
     },
     #[cfg(feature = "analysis")]
     Spectrum {
-        options: SpectrumOptions,
+        options: AudioSpectrumOptions,
         sample_rate: u32,
     },
     #[cfg(feature = "analysis")]
@@ -90,8 +90,6 @@ pub enum RecordedAnalysisDefinition {
 }
 
 pub type AnalysisRecording = acacia_audio_capture_api::AnalyzerRecording<RecordedAnalysisDefinition>;
-
-pub mod script;
 
 #[cfg(test)]
 #[global_allocator]

@@ -13,7 +13,7 @@ use super::boundary::music_boundary;
 use crate::event::tick::EventTick;
 use crate::{event::AudioEvents, event::EventInstance, event::EventState};
 use acacia_audio_clock::Fade;
-use acacia_audio_clock::{Quantization, ScheduledTime};
+use acacia_audio_clock::{AudioScheduledTime, Quantization};
 use acacia_audio_core::AudioError;
 use acacia_audio_core::AudioEventId;
 use acacia_audio_core::memory::vector::DspVec;
@@ -201,7 +201,7 @@ impl AudioEvents {
         instance: &EventInstance,
         sync: &MusicSync,
         tick: &mut EventTick<'_>,
-    ) -> Result<Option<ScheduledTime>, AudioError> {
+    ) -> Result<Option<AudioScheduledTime>, AudioError> {
         let segment = self.playing_segment(instance);
         let instrument = &segment.definition.instrument;
         if matches!(sync, MusicSync::NextCue { .. } | MusicSync::ExitCue) && !instrument.has_clip_timeline() {
