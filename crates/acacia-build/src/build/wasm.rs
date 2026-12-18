@@ -157,7 +157,7 @@ fn wasm_bindgen_profile_args(profile: BuildProfile) -> &'static [&'static str] {
 
 fn resolve_wasm_bindgen_cli(ctx: &BuildContext) -> Result<PathBuf, BuildError> {
     let version = locked_wasm_bindgen_version(&ctx.engine_source_root)?;
-    let root = ctx.cache_dir.join("tools").join("wasm-bindgen").join(&version);
+    let root = ctx.paths.wasm_bindgen_tool_dir(&version);
     let binary = root.join("bin").join(wasm_bindgen_binary_name());
     let _lock = lock_wasm_bindgen_install(ctx, &root)?;
     if wasm_bindgen_binary_matches(ctx, &binary, &version)? {

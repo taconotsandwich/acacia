@@ -143,14 +143,18 @@ android = ["libVision.so"]
         std::fs::create_dir_all(&out).unwrap();
         std::fs::write(out.join("libVision.dylib"), "lib-data").unwrap();
     }
-    let linked_macos = macos_ctx.project_dir.join("builds/aarch64-apple-darwin/release/linked");
-    std::fs::create_dir_all(&linked_macos).unwrap();
-    let exe_macos = linked_macos.join("TestGame");
-    std::fs::write(&exe_macos, "fake executable").unwrap();
     let macos_bundle_out = project.path().join("bundle-macos");
-    crate::bundle::bundle_macos(&macos_bundle_out, "TestGame", &exe_macos, None, None, None, &|| false).unwrap();
+    let macos_paths = macos_ctx.paths.clone().with_bundle_dir(macos_bundle_out.clone());
+    let exe_macos = macos_paths.linked_executable().unwrap();
+    std::fs::create_dir_all(exe_macos.parent().unwrap()).unwrap();
+    std::fs::write(&exe_macos, "fake executable").unwrap();
+    crate::bundle::bundle_macos(&macos_paths, &macos_ctx.manifest, None, None, None, &|| false).unwrap();
     assert_eq!(
-        std::fs::read_to_string(macos_bundle_out.join("TestGame.app/Contents/Frameworks/libVision.dylib")).unwrap(),
+        std::fs::read_to_string(macos_bundle_out.join(format!(
+            "{}.app/Contents/Frameworks/libVision.dylib",
+            macos_paths.product_name()
+        )))
+        .unwrap(),
         "lib-data"
     );
 

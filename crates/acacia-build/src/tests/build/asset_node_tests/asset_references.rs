@@ -232,7 +232,7 @@ Projection = "Orthogonal"
         "does not report the resolvable sibling field: {unresolved:?}"
     );
     assert!(
-        !ctx.build_dir.join("data/worlds/main.bin").exists(),
+        !ctx.paths.product_dir().join("data/worlds/main.bin").exists(),
         "a world with an unresolved reference must not ship"
     );
 }
@@ -326,7 +326,7 @@ FlipX = true
     .unwrap();
     assets::step_pack_nodes_with_catalog(&ctx, &catalog).unwrap();
 
-    let packed = std::fs::read(ctx.build_dir.join("data/worlds/main.bin")).unwrap();
+    let packed = std::fs::read(ctx.paths.product_dir().join("data/worlds/main.bin")).unwrap();
     let node_file = acacia_node::binary::read::read_binary(&packed).unwrap();
     let shipped: Vec<String> = node_file
         .nodes

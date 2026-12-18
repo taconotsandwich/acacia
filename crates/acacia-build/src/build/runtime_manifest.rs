@@ -11,7 +11,7 @@ use crate::build::BuildContext;
 use crate::error::BuildError;
 
 pub(super) fn step_write_runtime_manifest(ctx: &BuildContext) -> Result<(), BuildError> {
-    let data_dir = ctx.build_dir.join("data");
+    let data_dir = ctx.paths.data_dir();
     std::fs::create_dir_all(&data_dir)?;
     let startup_world = ctx.manifest.build.startup_world.clone();
     let startup_node_bin = startup_world
@@ -403,7 +403,7 @@ pub(super) fn project_settings_selection(ctx: &BuildContext) -> Result<&ProjectS
 pub(super) fn step_copy_project_settings(ctx: &BuildContext) -> Result<(), BuildError> {
     let selection = project_settings_selection(ctx)?;
     for scope in &selection.scopes {
-        if let Some(dst_dir) = scope.directory(&ctx.build_dir.join("data"), None) {
+        if let Some(dst_dir) = scope.directory(&ctx.paths.data_dir(), None) {
             std::fs::create_dir_all(dst_dir)?;
         }
     }
@@ -413,7 +413,7 @@ pub(super) fn step_copy_project_settings(ctx: &BuildContext) -> Result<(), Build
     for file in &selection.files {
         let (Some(src_dir), Some(dst_dir)) = (
             file.scope.directory(&ctx.project_dir, None),
-            file.scope.directory(&ctx.build_dir.join("data"), None),
+            file.scope.directory(&ctx.paths.data_dir(), None),
         ) else {
             continue;
         };

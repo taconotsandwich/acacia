@@ -22,7 +22,7 @@ fn profile_paths_and_aot_reach_the_build_without_rewriting_the_project() {
     };
     assert_eq!(apply(&mut ctx, &options).unwrap(), Some(ManagedHostMode::NativeAot));
     let expected_bundle = dunce::canonicalize(root.path()).unwrap().join("artifacts/player");
-    assert_eq!(ctx.bundle_dir, Some(expected_bundle));
+    assert_eq!(ctx.paths.bundle_dir(), expected_bundle);
     assert_eq!(ctx.manifest.build.startup_world.as_deref(), Some("assets/start.acacia"));
     assert_eq!(
         std::fs::read_to_string(root.path().join("acacia.toml")).unwrap(),

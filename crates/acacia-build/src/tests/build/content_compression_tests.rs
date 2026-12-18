@@ -80,10 +80,10 @@ fn packed_content_decoders_follow_defaults_and_group_overrides() {
             "{profile:?}: default={default}, group={group}, unassigned={unassigned}"
         );
         let catalog = BinaryCatalog::from_bytes(
-            &std::fs::read(ctx.build_dir.join("data/catalog.bin")).unwrap(),
+            &std::fs::read(ctx.paths.product_dir().join("data/catalog.bin")).unwrap(),
         )
         .unwrap();
-        let provider = acacia_loader::LocalProvider::new(ctx.build_dir.join("data"));
+        let provider = acacia_loader::LocalProvider::new(ctx.paths.product_dir().join("data"));
         for entry in catalog.all_entries() {
             let group = catalog.group_descriptor(entry.content_group).unwrap();
             let bytes = acacia_loader::AssetProvider::fetch(&provider, group, entry).unwrap();
@@ -95,7 +95,7 @@ fn packed_content_decoders_follow_defaults_and_group_overrides() {
 #[test]
 fn decoder_selection_requires_a_valid_packed_catalog() {
     let (_dir, ctx) = compression_project(BuildProfile::Release, "zstd", "", false);
-    let catalog_path = ctx.build_dir.join("data/catalog.bin");
+    let catalog_path = ctx.paths.product_dir().join("data/catalog.bin");
     let error = content_compression_cargo_features(&ctx).unwrap_err();
     assert!(
         matches!(
@@ -109,7 +109,7 @@ fn decoder_selection_requires_a_valid_packed_catalog() {
         ),
         "unexpected error: {error:?}"
     );
-    std::fs::create_dir_all(ctx.build_dir.join("data")).unwrap();
+    std::fs::create_dir_all(ctx.paths.product_dir().join("data")).unwrap();
     std::fs::write(&catalog_path, b"truncated").unwrap();
     let error = content_compression_cargo_features(&ctx).unwrap_err();
     assert!(

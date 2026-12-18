@@ -16,16 +16,12 @@ pub(super) fn step_bundle(
     .entered();
     eprintln!("  target: {}", ctx.target.as_str());
 
-    let output_dir = ctx.bundle_dir.clone().unwrap_or_else(|| ctx.build_dir.join("bundle"));
+    let output_dir = ctx.paths.bundle_dir();
     std::fs::create_dir_all(&output_dir)?;
 
     let product_name = ctx.product_name();
     let project_tests = ctx.test_host == Some(super::context::TestBuildHost::Player);
 
-    let executable = match ctx.target {
-        TargetPlatform::Windows => linked_dir.join(format!("{product_name}.exe")),
-        _ => linked_dir.join(&product_name),
-    };
     let canceled = || {
         ctx.process_cancellation
             .as_ref()
@@ -35,9 +31,8 @@ pub(super) fn step_bundle(
     match ctx.target {
         TargetPlatform::MacOS => {
             crate::bundle::bundle_macos(
-                &output_dir,
-                &product_name,
-                &executable,
+                &ctx.paths,
+                &ctx.manifest,
                 managed_host_mode,
                 ctx.codesign_identity.as_deref(),
                 ctx.process_deadline,
@@ -46,7 +41,7 @@ pub(super) fn step_bundle(
             eprintln!("  bundled macOS .app to {}", output_dir.display());
         }
         TargetPlatform::Windows => {
-            crate::bundle::bundle_windows(&output_dir, &product_name, &executable, ctx.process_deadline, &canceled)?;
+            crate::bundle::bundle_windows(&ctx.paths, &ctx.manifest, ctx.process_deadline, &canceled)?;
             eprintln!("  bundled Windows package to {}", output_dir.display());
         }
         TargetPlatform::Linux | TargetPlatform::SteamOS | TargetPlatform::Fedora | TargetPlatform::Ubuntu => {
@@ -60,9 +55,8 @@ pub(super) fn step_bundle(
                     value != toml::Value::String("none".into()) && value != toml::Value::Boolean(false)
                 });
             crate::bundle::bundle_linux(
-                &output_dir,
-                &product_name,
-                &executable,
+                &ctx.paths,
+                &ctx.manifest,
                 strip_annotations.then_some(ctx.resolved_target.triple.as_str()),
             )?;
             eprintln!("  bundled Linux package to {}", output_dir.display());
@@ -76,7 +70,7 @@ pub(super) fn step_bundle(
             );
             crate::bundle::bundle_android(
                 &output_dir,
-                &product_name,
+                product_name,
                 linked_dir,
                 &ctx.project_dir,
                 &bundle,
@@ -93,7 +87,7 @@ pub(super) fn step_bundle(
             );
             crate::bundle::bundle_ios(
                 &output_dir,
-                &product_name,
+                product_name,
                 linked_dir,
                 &ctx.project_dir,
                 &bundle,
@@ -107,11 +101,11 @@ pub(super) fn step_bundle(
             );
         }
         TargetPlatform::Web => {
-            web_bundle::bundle_web(ctx, linked_dir, &output_dir, &product_name)?;
+            web_bundle::bundle_web(ctx, linked_dir, &output_dir, product_name)?;
             eprintln!("  bundled web app to {}", output_dir.display());
         }
         TargetPlatform::Bare => {
-            crate::bundle::bundle_bare(&output_dir, &product_name, linked_dir)?;
+            crate::bundle::bundle_bare(&output_dir, product_name, linked_dir)?;
             eprintln!("  bundled bare host to {}", output_dir.display());
         }
     }

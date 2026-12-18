@@ -30,17 +30,17 @@ pub(super) fn step_link(
     .entered();
     eprintln!("  target: {}", ctx.target.as_str());
 
-    let output_dir = ctx.build_dir.join("linked");
+    let output_dir = ctx.paths.linked_dir();
     let product_name = ctx.product_name();
     replace_linked_dir(&output_dir, |staging_dir| {
         if ctx.host_kind().is_no_std() {
             match NoStdHostShape::for_target(ctx.target) {
                 Some(NoStdHostShape::DesktopShell) => {
                     let runtime = find_runtime_artifact(ctx.target, runtime_dir)?;
-                    let exe_path = staging_dir.join(&product_name);
+                    let exe_path = staging_dir.join(product_name);
                     std::fs::copy(runtime, &exe_path)?;
                     make_executable(&exe_path)?;
-                    eprintln!("  staged executable: {}", output_dir.join(&product_name).display());
+                    eprintln!("  staged executable: {}", output_dir.join(product_name).display());
                 }
                 Some(NoStdHostShape::BareStaticlib) => {
                     stage_bare_host(&ctx.engine_source_root, runtime_dir, staging_dir)?;
@@ -55,7 +55,7 @@ pub(super) fn step_link(
             }
 
             let staged_data = staging_dir.join("data");
-            copy_payload_dir(&ctx.build_dir.join("data"), &staged_data)?;
+            copy_payload_dir(&ctx.paths.data_dir(), &staged_data)?;
             let temporary_image = staging_dir.join("content.image");
             let summary = write_content_image(&staged_data, &temporary_image)?;
             std::fs::remove_dir_all(&staged_data)?;
@@ -65,7 +65,7 @@ pub(super) fn step_link(
             return Ok(());
         }
 
-        copy_payload_dir(&ctx.build_dir.join("data"), &staging_dir.join("data"))?;
+        copy_payload_dir(&ctx.paths.data_dir(), &staging_dir.join("data"))?;
         copy_payload_dir(scripts_dir, &staging_dir.join("scripts"))?;
         prune_non_runtime_script_artifacts(&staging_dir.join("scripts"), coreclr_entry_assembly)?;
 
@@ -85,10 +85,10 @@ pub(super) fn step_link(
             | TargetPlatform::Ubuntu
             | TargetPlatform::MacOS => {
                 let runtime = find_runtime_artifact(ctx.target, runtime_dir)?;
-                let exe_path = staging_dir.join(&product_name);
+                let exe_path = staging_dir.join(product_name);
                 std::fs::copy(runtime, &exe_path)?;
                 make_executable(&exe_path)?;
-                eprintln!("  staged executable: {}", output_dir.join(&product_name).display());
+                eprintln!("  staged executable: {}", output_dir.join(product_name).display());
             }
             TargetPlatform::Android => {
                 let runtime = find_runtime_artifact(ctx.target, runtime_dir)?;

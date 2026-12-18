@@ -73,7 +73,7 @@ pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), Bu
         .into());
     }
 
-    let plugins_out = ctx.build_dir.join("data").join("plugins");
+    let plugins_out = ctx.paths.data_dir().join("plugins");
     if !release {
         std::fs::create_dir_all(&plugins_out)?;
     }
@@ -203,11 +203,12 @@ pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), Bu
             profile_subdir,
         )?;
         let filename = dylib_filename_for_target(library_name, ctx.target)?;
-        let relative = stage_native_plugin_artifact(src.as_std_path(), &ctx.build_dir.join("data"), key, &filename)
-            .map_err(|source| crate::error::HostBuildError::StageNativePlugin {
+        let relative = stage_native_plugin_artifact(src.as_std_path(), &ctx.paths.data_dir(), key, &filename).map_err(
+            |source| crate::error::HostBuildError::StageNativePlugin {
                 key: key.clone(),
                 source: Box::new(source),
-            })?;
+            },
+        )?;
         eprintln!("  built native plugin '{key}' -> {relative}");
         outputs.insert(key.clone(), relative);
         drop(artifact_lock);
@@ -218,10 +219,12 @@ pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), Bu
     for plugin in prebuilt {
         let key = &plugin.key;
         let filename = plugin.path.file_name().unwrap_or_default().to_string_lossy();
-        let relative = stage_native_plugin_artifact(&plugin.path, &ctx.build_dir.join("data"), key, &filename)
-            .map_err(|source| crate::error::HostBuildError::StageNativePlugin {
-                key: key.clone(),
-                source: Box::new(source),
+        let relative =
+            stage_native_plugin_artifact(&plugin.path, &ctx.paths.data_dir(), key, &filename).map_err(|source| {
+                crate::error::HostBuildError::StageNativePlugin {
+                    key: key.clone(),
+                    source: Box::new(source),
+                }
             })?;
         eprintln!("  staged native plugin library '{key}' -> {relative}");
         outputs.insert(key.clone(), relative);

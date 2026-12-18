@@ -561,7 +561,9 @@ fn run_cli(command: Commands) -> Result<(), CliError> {
                 println!("{rendered}");
                 outcome.map(|_| ()).map_err(Into::into)
             } else {
-                cmd_build_with_options(&project, profile, target, role, build_options).map_err(Into::into)
+                cmd_build_with_options(&project, profile, target, role, build_options)
+                    .map(|_| ())
+                    .map_err(Into::into)
             }
         }
 

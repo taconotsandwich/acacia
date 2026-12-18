@@ -34,10 +34,10 @@ enabled = []
     assert_eq!(ctx.project_dir, canonical);
     assert_eq!(ctx.manifest.project.name, "test-game");
     assert_eq!(
-        ctx.build_dir,
+        ctx.paths.product_dir(),
         canonical.join("builds/x86_64-unknown-linux-gnu/dev")
     );
-    assert_eq!(ctx.cache_dir, acacia_paths::project_cache_dir(&canonical));
+    assert_eq!(ctx.paths.cache_dir(), acacia_paths::project_cache_dir(&canonical));
     assert_eq!(ctx.asset_dir, canonical.join("assets"));
     assert_eq!(
         ctx.host_kind(),
@@ -90,13 +90,13 @@ target = "aarch64-unknown-none"
         acacia_project::manifest::BuildHostKind::NoStd
     );
     assert_eq!(
-        ctx.build_dir,
+        ctx.paths.product_dir(),
         dunce::canonicalize(dir.path())
             .unwrap()
             .join("builds/bare/handheld")
     );
     assert_eq!(ctx.import_target().unwrap().platform(), "bare");
-    assert_eq!(ctx.linked_executable_path(), None);
+    assert_eq!(ctx.paths.linked_executable(), None);
 }
 
 #[test]
@@ -148,7 +148,7 @@ target = "thumbv7em-none-eabihf"
     .unwrap();
     assert_eq!(ctx.rust_target(), "thumbv7em-none-eabihf");
     assert_eq!(ctx.architecture(), "thumbv7em");
-    assert!(ctx.build_dir.ends_with("builds/bare/sensor"));
+    assert!(ctx.paths.product_dir().ends_with("builds/bare/sensor"));
 }
 
 #[test]
@@ -183,20 +183,20 @@ enabled = []
         BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux, RuntimeRole::Server, None).unwrap();
 
     let canonical = dunce::canonicalize(project_dir).unwrap();
-    assert_eq!(server.build_dir, client.build_dir.join("server"));
+    assert_eq!(server.paths.product_dir(), client.paths.product_dir().join("server"));
     assert_eq!(
-        client.cache_dir,
+        client.paths.cache_dir(),
         acacia_paths::project_cache_dir(&canonical)
     );
     assert_eq!(
-        server.cache_dir,
+        server.paths.cache_dir(),
         acacia_paths::project_cache_dir(&canonical).join("server")
     );
     assert_eq!(client.product_name(), "test-game");
     assert_eq!(server.product_name(), "test-gameServer");
     assert_eq!(
-        server.linked_executable_path().unwrap(),
-        server.build_dir.join("linked/test-gameServer")
+        server.paths.linked_executable().unwrap(),
+        server.paths.product_dir().join("linked/test-gameServer")
     );
 }
 

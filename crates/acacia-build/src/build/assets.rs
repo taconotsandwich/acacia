@@ -18,7 +18,7 @@ use super::runtime_manifest::validated_startup_world_path;
 use super::{BuildContext, BuildError};
 
 pub(super) fn reset_build_data_dir(ctx: &BuildContext) -> Result<(), BuildError> {
-    let data_dir = ctx.build_dir.join("data");
+    let data_dir = ctx.paths.data_dir();
     if data_dir.exists() {
         std::fs::remove_dir_all(&data_dir)?;
     }
@@ -195,7 +195,7 @@ pub(super) fn step_merge_package_assets_with_catalog(
     // Write the merged registry to the staging area for downstream steps.
     if total_merged > 0 {
         validate_registry_for_build(ctx, importer_catalog, &project_registry)?;
-        let staging_dir = ctx.build_dir.join("data");
+        let staging_dir = ctx.paths.data_dir();
         std::fs::create_dir_all(&staging_dir)?;
         let merged_toml = project_registry
             .to_toml()
@@ -361,7 +361,7 @@ fn pack_node_file(
         .into());
     }
     validate_node_asset_references(source_path, &tree_file, authoring, registered_assets)?;
-    let mut out_path = ctx.build_dir.join("data").join(asset_relative_path(ctx, source_path)?);
+    let mut out_path = ctx.paths.data_dir().join(asset_relative_path(ctx, source_path)?);
     out_path.set_extension("bin");
     if let Some(parent) = out_path.parent() {
         std::fs::create_dir_all(parent)?;
@@ -425,11 +425,7 @@ fn validate_node_asset_references(
 }
 
 fn load_build_field_map(ctx: &BuildContext) -> Result<Option<FieldMapResource>, BuildError> {
-    let output_dir = if ctx.target == crate::platform::TargetPlatform::Web {
-        ctx.build_dir.join("scripts-web")
-    } else {
-        ctx.build_dir.join(acacia_paths::SCRIPTS_NATIVE_SUBDIR)
-    };
+    let output_dir = ctx.paths.scripts_dir();
     let field_map_path = output_dir.join("field_map.bin");
     let behavior_path = output_dir.join("behavior_manifest.json");
     let has_entry_project = match resolve_entry_csproj(

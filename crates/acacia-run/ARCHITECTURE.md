@@ -15,9 +15,8 @@ Package: none. Zone: tooling.
 - Owns the `--smoke-seconds` check (the app must still be alive when the
   time is up) and the `--inspect` plumbing for each target.
 - Builds nothing itself: every run starts with `cmd_build` or
-  `cmd_build_with_options` and finds its output through `BuildContext` or
-  the bundle layout `acacia-build` writes in the project's builds
-  directory.
+  `cmd_build_with_options` and finds its output through the `BuildPaths`
+  they return, never by rebuilding a path.
 - Holds no unsafe code (`#![forbid(unsafe_code)]`).
 
 ## Layout
@@ -60,8 +59,8 @@ Each runner builds with `RuntimeRole::Client`, locates its artifact,
 deploys and launches. With a smoke duration it waits, checks the app is
 still alive and stops it; Android and iOS print the device log tail, and
 the Web server simply stops serving. `cmd_run_server` builds with
-`RuntimeRole::Server`, opens its `BuildContext` and runs the
-`linked_executable_path` to completion.
+`RuntimeRole::Server` and runs the returned `BuildPaths`'
+`linked_executable` to completion.
 
 ## Invariants and decisions
 

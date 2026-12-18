@@ -28,7 +28,8 @@ Package: none. Zone: tooling.
 
 | Module | Responsibility |
 |---|---|
-| `build` | `BuildOptions`, `cmd_build`, `cmd_build_with_options`, `build_project`, `build_project_report_outcome` (an editor-protocol `BuildReport`), and the step order |
+| `build` | `BuildOptions`, `cmd_build`, `cmd_build_with_options`, `build_project` (each returns the product's `BuildPaths`), `build_project_report_outcome` (an editor-protocol `BuildReport` and the paths), and the step order |
+| `paths` | `BuildPaths`: the one owner of every product, cache, bundle and staging path of a build (product and cache directories, the `linked` directory and executable, the bundle directory, entry and executable, MSBuild roots, runtime and managed staging directories); steps, bundlers, `acacia-run` and tools ask it and never build or parse a product path themselves |
 | `context`, `profile_options`, `host_config`, `window_config`, `release_profile`, `scripting_package`, `engine_paths` | `BuildContext`, with its role's runtime package set computed once (`runtime_engine_package_ids_for_build`, from the catalog's per-role runtime features), which every step asks through `runtime_includes` whether a package ships in the product; the checks that run before any work: host profile, window features, release `build-std` settings, the C# scripting package against the sources present |
 | `assets`, `import_lifetime`, `stale_outputs`, `authoring_registry`, `node_validation`, `node_capabilities`, `zone_validation`, `packages`, `package_dependencies`, `shader_validation`, `particle_validation`, `package_shaders` | Project packages through `acacia-pkg` (install, `packages.lock`, local overrides); import through the project import service, with each UI document and particle effect it wrote decoded and, where that fails, imported once more from source; package asset merge, node packing with descriptor-id component keys against `acacia_import::authoring_components`, the ECS registration of every package component (`authoring_registry`) and runtime-equivalent component decoding (`NodeComponentValidator`), capabilities derived from packed nodes, zone profile validation; `shaders.acsl` merged from engine registries and Stage 2 compiled project shaders (`collect_project_material_inputs`, read-only on the import store and failing when Stage 2 outputs are missing or stale); particle effects and the emitters that play them |
 | `managed`, `managed_*`, `sdk_prepare`, `dotnet_command`, `dotnet_output`, `web_managed`, `web_bridge`, `web_boot`, `browser_wasm` | C#: IL weaver, `Acacia.Sdk` on-demand engine preparation, the package and `ACACIA_SERVER` defines of every managed build and of `prepare_sdk` from one function (`managed_build_defines`), CoreCLR or NativeAOT, browser-wasm with a shared cache for relinking and staging, script metadata, project test assemblies, output roots |
@@ -43,8 +44,8 @@ Package: none. Zone: tooling.
 ## Key types
 
 - `BuildContext`: one build's state: the loaded `ProjectManifest`,
-  resolved engine packages, target, profile, role, host selection, build,
-  cache and asset directories, the engine source and output roots
+  resolved engine packages, target, profile, role, host selection, the
+  `BuildPaths` of the product and the asset directories, the engine source and output roots
   (`acacia-paths`, resolved once beside the engine identity) every step
   reads, and what earlier steps hand to later ones (plugin outputs, script
   reference fields, zone schemas, the one `ProjectSettingsSelection` that
@@ -54,6 +55,10 @@ Package: none. Zone: tooling.
 - `BuildOptions`: what a caller may change without editing the project:
   host profile, managed mode, AOT, startup node, bundle directory, import
   worker and cache retry, size report, runtime-only plugin features.
+- `BuildPaths`: the paths of one build. Bundlers take it with the
+  `ProjectManifest` instead of loose directories and names; a test-host
+  build (`player_testing`, `managed_testing`) swaps it through
+  `BuildContext::use_test_host`.
 - `TargetPlatform`: the build targets, from `windows` to `bare`, with
   each target's Rust triple, package token and server support.
 

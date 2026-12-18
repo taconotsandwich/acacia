@@ -205,7 +205,7 @@ fn build_excludes_editor_only_shaders_and_materials() {
 
     step_generate_catalog(&ctx).unwrap();
     let catalog =
-        BinaryCatalog::from_bytes(&std::fs::read(ctx.build_dir.join("data/catalog.bin")).unwrap()).unwrap();
+        BinaryCatalog::from_bytes(&std::fs::read(ctx.paths.product_dir().join("data/catalog.bin")).unwrap()).unwrap();
     assert!(catalog.resolve_id(ids.shader_id).is_some());
     assert!(catalog.resolve_id(editor_shader_id).is_none());
     assert!(catalog.resolve_id(editor_material_id).is_none());
@@ -414,7 +414,7 @@ fn server_build_relies_on_stage2_build_only_outputs_without_writing_store() {
 
     step_generate_catalog(&ctx).unwrap();
     let catalog =
-        BinaryCatalog::from_bytes(&std::fs::read(ctx.build_dir.join("data/catalog.bin")).unwrap()).unwrap();
+        BinaryCatalog::from_bytes(&std::fs::read(ctx.paths.product_dir().join("data/catalog.bin")).unwrap()).unwrap();
     assert!(catalog.resolve_id(ids.include_id).is_none());
     assert!(catalog.resolve_id(ids.shader_id).is_none());
     assert!(catalog.resolve_id(ids.material_shader_id).is_none());

@@ -7,6 +7,7 @@ use acacia_engine_packages::{
 };
 use acacia_project::manifest::{BuildHostKind, BuildHostProfile, HostSelection, ImportCacheRetry, ProjectManifest};
 
+use super::paths::BuildPaths;
 use super::runtime::runtime_engine_package_ids_for_build;
 use crate::error::BuildError;
 use crate::platform::{BuildProfile, ManagedHostMode, ResolvedBuildTarget, TargetPlatform};
@@ -44,11 +45,8 @@ pub struct BuildContext {
     pub target: TargetPlatform,
     pub host_selection: OwnedHostSelection,
     pub resolved_target: ResolvedBuildTarget,
-    pub build_dir: PathBuf,
-    /// Where the finished bundle goes; `None` is the build directory's
-    /// `bundle/`.
-    pub bundle_dir: Option<PathBuf>,
-    pub cache_dir: PathBuf,
+    /// Every path this build reads or writes.
+    pub paths: BuildPaths,
     pub asset_dir: PathBuf,
     pub package_dirs: Vec<(String, PathBuf)>,
     /// Selects the client or dedicated-server product. The semantic project
@@ -172,25 +170,19 @@ impl BuildContext {
         };
         super::node_validation::validate_compiled_build_packages(engine_packages.enabled().iter().map(String::as_str))?;
         let runtime_packages = runtime_engine_package_ids_for_build(&engine_packages, role);
-        let mut build_dir = if target == TargetPlatform::Bare {
-            let (profile_name, _) = host_selection
-                .profile()
-                .expect("a resolved bare target always has a selected host profile");
-            project_dir.join("builds").join("bare").join(profile_name)
+        let product_name = if role.is_server() {
+            format!("{}Server", manifest.project.name)
         } else {
-            project_dir
-                .join("builds")
-                .join(target.as_str())
-                .join(profile.cargo_profile())
+            manifest.project.name.clone()
         };
-        if role.is_server() {
-            build_dir.push("server");
-        }
-        let cache_dir = if role.is_server() {
-            acacia_paths::project_cache_dir(&project_dir).join("server")
-        } else {
-            acacia_paths::project_cache_dir(&project_dir)
-        };
+        let paths = BuildPaths::new(
+            &project_dir,
+            role,
+            target,
+            profile,
+            host_selection.profile().map(|(name, _)| name),
+            product_name,
+        );
         let asset_dir = project_dir.join("assets");
         let engine_source_root = acacia_paths::engine_source_root();
         let engine_identity = acacia_engine_identity::capture::from_source(&engine_source_root)?;
@@ -213,9 +205,7 @@ impl BuildContext {
             target,
             host_selection,
             resolved_target,
-            build_dir,
-            bundle_dir: None,
-            cache_dir,
+            paths,
             asset_dir,
             package_dirs: Vec::new(),
             role,
@@ -239,12 +229,15 @@ impl BuildContext {
         }
     }
 
-    pub fn product_name(&self) -> String {
-        if self.role.is_server() {
-            format!("{}Server", self.manifest.project.name)
-        } else {
-            self.manifest.project.name.clone()
-        }
+    pub fn product_name(&self) -> &str {
+        self.paths.product_name()
+    }
+
+    /// Builds the project's tests for `host` instead of the product, which
+    /// moves the build into the paths of that host.
+    pub(super) fn use_test_host(&mut self, host: TestBuildHost) {
+        self.test_host = Some(host);
+        self.paths = self.paths.clone().for_test_host(host);
     }
 
     pub(super) fn run_command(
@@ -313,24 +306,6 @@ impl BuildContext {
             .map_err(Into::into);
         }
         ImportTarget::standard(self.target.package_token(), self.role.into()).map_err(Into::into)
-    }
-
-    pub fn linked_executable_path(&self) -> Option<PathBuf> {
-        let product_name = self.product_name();
-        let filename = match self.target {
-            TargetPlatform::Windows => format!("{product_name}.exe"),
-            TargetPlatform::Linux
-            | TargetPlatform::SteamOS
-            | TargetPlatform::Fedora
-            | TargetPlatform::Ubuntu
-            | TargetPlatform::MacOS => product_name,
-            TargetPlatform::Android
-            | TargetPlatform::Ios
-            | TargetPlatform::IosSimulator
-            | TargetPlatform::Web
-            | TargetPlatform::Bare => return None,
-        };
-        Some(self.build_dir.join("linked").join(filename))
     }
 }
 

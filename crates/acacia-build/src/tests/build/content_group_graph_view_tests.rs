@@ -143,12 +143,12 @@ type_name = "acacia.loader.text"
     step_generate_catalog(&ctx).unwrap();
 
     for group in ["core.group", "default.group"] {
-        let bytes = std::fs::read(ctx.build_dir.join("data/groups").join(group)).unwrap();
+        let bytes = std::fs::read(ctx.paths.product_dir().join("data/groups").join(group)).unwrap();
         assert_eq!(u32::from_le_bytes(bytes[8..12].try_into().unwrap()), 1);
     }
 
     let catalog =
-        BinaryCatalog::from_bytes(&std::fs::read(ctx.build_dir.join("data/catalog.bin")).unwrap())
+        BinaryCatalog::from_bytes(&std::fs::read(ctx.paths.product_dir().join("data/catalog.bin")).unwrap())
             .unwrap();
     assert!(catalog.resolve_id(assigned_runtime).is_some());
     assert!(catalog.resolve_id(default_runtime).is_some());

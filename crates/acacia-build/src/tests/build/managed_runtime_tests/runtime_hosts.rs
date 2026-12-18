@@ -249,7 +249,7 @@ enabled = []
         None,
     )
     .unwrap();
-    let runtime_base = ctx.build_dir.join("runtime");
+    let runtime_base = ctx.paths.product_dir().join("runtime");
     let expected_artifact = runtime_base.join("x86_64-unknown-linux-gnu").join("debug");
     assert_eq!(
         expected_artifact,
@@ -264,7 +264,7 @@ enabled = []
         None,
     )
     .unwrap();
-    let runtime_base = ctx.build_dir.join("runtime");
+    let runtime_base = ctx.paths.product_dir().join("runtime");
     let expected_artifact = runtime_base.join("aarch64-apple-darwin").join("release");
     assert_eq!(
         expected_artifact,

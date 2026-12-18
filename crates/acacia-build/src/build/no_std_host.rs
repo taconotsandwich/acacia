@@ -149,7 +149,7 @@ pub(super) fn compile_no_std_host(ctx: &mut BuildContext) -> Result<PathBuf, Bui
     };
 
     eprintln!("  target: {triple} (no_std)");
-    let host_dir = ctx.build_dir.join("runtime-host");
+    let host_dir = ctx.paths.runtime_host_dir();
     generate_no_std_host_crate(&ctx.engine_source_root, &spec, &host_dir)?;
     super::cargo_graph::validate_generated_host_graph(ctx, &host_dir.join("Cargo.toml")).map_err(|error| match spec
         .plugins
@@ -177,7 +177,7 @@ pub(super) fn compile_no_std_host(ctx: &mut BuildContext) -> Result<PathBuf, Bui
         cargo_uses_host_default_layout(pinned_triple.is_none(), ctx.profile, &ctx.manifest.build.release),
     );
 
-    remove_runtime_build_receipt(&ctx.build_dir)?;
+    remove_runtime_build_receipt(ctx.paths.product_dir())?;
     let mut command = host_command(
         ctx,
         &ctx.engine_source_root,
@@ -207,7 +207,7 @@ pub(super) fn compile_no_std_host(ctx: &mut BuildContext) -> Result<PathBuf, Bui
         });
     }
 
-    let snapshot_dir = ctx.build_dir.join("runtime");
+    let snapshot_dir = ctx.paths.runtime_dir();
     match shape {
         NoStdHostShape::DesktopShell => {
             snapshot_host_runtime_artifact(ctx.target, &cargo_artifact_dir, &snapshot_dir)?;

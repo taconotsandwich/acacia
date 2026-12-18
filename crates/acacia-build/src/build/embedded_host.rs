@@ -105,7 +105,7 @@ pub(super) fn compile_embedded_host_runtime(
             .join(", ")
     );
 
-    let host_dir = ctx.build_dir.join("runtime-host");
+    let host_dir = ctx.paths.runtime_host_dir();
     let features = generate_checked_host(ctx, &host_dir, plugins, node_capabilities)?;
     compile_checked_host(ctx, &host_dir, &features, plugins, shader_library)
 }
@@ -195,7 +195,7 @@ fn compile_checked_host(
         target_args: _,
     } = embedded_host_cargo_layout(&host_target_dir, target_triple, profile_dir, uses_host_default_layout);
 
-    remove_runtime_build_receipt(&ctx.build_dir)?;
+    remove_runtime_build_receipt(ctx.paths.product_dir())?;
 
     let mut command = host_command(
         ctx,
@@ -228,7 +228,7 @@ fn compile_checked_host(
         ));
     }
 
-    let snapshot_dir = ctx.build_dir.join("runtime");
+    let snapshot_dir = ctx.paths.runtime_dir();
     snapshot_host_runtime_artifact(ctx.target, &cargo_artifact_dir, &snapshot_dir)?;
     let cargo_features = (!features.is_empty()).then(|| features.join(","));
     write_runtime_build_receipt(

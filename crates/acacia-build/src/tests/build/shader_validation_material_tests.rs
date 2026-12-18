@@ -207,7 +207,7 @@ fn pack_bakes_authored_material_shader_and_instance_metadata() {
     );
 
     let (_, payload) = read_group_asset(
-        &ctx.build_dir.join("data/groups/default.group"),
+        &ctx.paths.product_dir().join("data/groups/default.group"),
         ids.material_shader_id,
     );
     let value = acacia_binary::binary_value::decode(&payload).unwrap();
@@ -246,7 +246,7 @@ fn pack_bakes_authored_material_shader_and_instance_metadata() {
     assert_ne!(material.descriptor_digest, [0; 32]);
 
     let (_, payload) = read_group_asset(
-        &ctx.build_dir.join("data/groups/default.group"),
+        &ctx.paths.product_dir().join("data/groups/default.group"),
         ids.material_instance_id,
     );
     let value = acacia_binary::binary_value::decode(&payload).unwrap();
@@ -286,7 +286,7 @@ fn pack_bakes_authored_material_shader_and_instance_metadata() {
     // Include-only WGSL is marked BuildOnly and excluded from catalog.bin.
     step_generate_catalog(&ctx).unwrap();
     let catalog =
-        BinaryCatalog::from_bytes(&std::fs::read(ctx.build_dir.join("data/catalog.bin")).unwrap()).unwrap();
+        BinaryCatalog::from_bytes(&std::fs::read(ctx.paths.product_dir().join("data/catalog.bin")).unwrap()).unwrap();
     assert!(catalog.resolve_id(ids.shader_id).is_some());
     assert!(catalog.resolve_id(ids.material_shader_id).is_some());
     assert!(catalog.resolve_id(ids.material_instance_id).is_some());
@@ -373,13 +373,13 @@ fn build_reuses_stage2_client_outputs_without_recompiling() {
     assert!(library.iter().any(|(key, _)| !key.shader.starts_with("project://")));
 
     let (group_ids, shader_payload) =
-        read_group_asset(&ctx.build_dir.join("data/groups/shaders.group"), ids.shader_id);
+        read_group_asset(&ctx.paths.product_dir().join("data/groups/shaders.group"), ids.shader_id);
     assert_eq!(group_ids, vec![ids.shader_id]);
     assert_eq!(&shader_payload[..4], b"ACSA");
 
     step_generate_catalog(&ctx).unwrap();
     let catalog =
-        BinaryCatalog::from_bytes(&std::fs::read(ctx.build_dir.join("data/catalog.bin")).unwrap()).unwrap();
+        BinaryCatalog::from_bytes(&std::fs::read(ctx.paths.product_dir().join("data/catalog.bin")).unwrap()).unwrap();
     assert!(catalog.resolve_id(ids.shader_id).is_some());
     assert!(catalog.resolve_id(ids.include_id).is_none());
     assert!(catalog.resolve_id(ids.material_shader_id).is_some());
@@ -591,7 +591,7 @@ tint = {{ color = {{ r = 0.2, g = 0.8, b = 0.4, a = 1.0 }} }}
 
     let _output = build_and_pack_content_groups(&ctx).unwrap();
     let (_, payload) = read_group_asset(
-        &ctx.build_dir.join("data/groups/default.group"),
+        &ctx.paths.product_dir().join("data/groups/default.group"),
         material_shader_id,
     );
     let value = acacia_binary::binary_value::decode(&payload).unwrap();

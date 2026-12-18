@@ -4,7 +4,7 @@ use std::path::{MAIN_SEPARATOR, Path};
 use acacia_fs::{WalkOptions, walk_files};
 use acacia_scripting_build::msbuild_property_arg;
 
-use super::{BuildContext, BuildError, managed_msbuild::script_build_cache_dir};
+use super::{BuildContext, BuildError};
 
 const RELEASE_RUNTIME_FILES: [&str; 4] = [
     "dotnet.js",
@@ -18,7 +18,7 @@ pub(super) fn prepare_browser_wasm_publish_cache(
     csproj: &Path,
     configuration: &str,
 ) -> Result<String, BuildError> {
-    let cache_dir = script_build_cache_dir(ctx);
+    let cache_dir = ctx.paths.msbuild_dir();
     for directory in ["bin", "obj"] {
         if ctx.test_host.is_none()
             && let Some(script_project_dir) = csproj.parent()
@@ -29,7 +29,7 @@ pub(super) fn prepare_browser_wasm_publish_cache(
     }
 
     // Acacia.Sdk appends the scripts or project-tests subdirectory to this root.
-    let cache_root = format!("{}{MAIN_SEPARATOR}", ctx.cache_dir.display());
+    let cache_root = format!("{}{MAIN_SEPARATOR}", ctx.paths.msbuild_root().display());
     Ok(msbuild_property_arg("AcaciaCacheDir", &cache_root))
 }
 
@@ -82,7 +82,7 @@ pub(super) fn stage_relinked_browser_native_assets(
     output_dir: &Path,
     configuration: &str,
 ) -> Result<(), BuildError> {
-    let obj_root = script_build_cache_dir(ctx).join("obj");
+    let obj_root = ctx.paths.msbuild_dir().join("obj");
     let mut wasm_candidates = Vec::new();
     if obj_root.exists() {
         for path in walk_files(&obj_root, WalkOptions::default())? {

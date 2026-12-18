@@ -230,7 +230,7 @@ enabled = ["acacia-rendering2d"]
     .unwrap();
     build_and_pack_content_groups(&ctx).unwrap();
 
-    let (_, payload) = read_group_asset(&ctx.build_dir.join("data/groups/default.group"), id);
+    let (_, payload) = read_group_asset(&ctx.paths.product_dir().join("data/groups/default.group"), id);
     assert_eq!(payload, imported, "the importer output stages byte for byte");
 
     let staged = acacia_node::binary::read::read_binary(&payload).unwrap();

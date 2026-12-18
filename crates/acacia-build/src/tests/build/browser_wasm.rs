@@ -20,8 +20,7 @@ fn context(project: &Path, testing: bool) -> BuildContext {
     )
     .unwrap();
     if testing {
-        context.test_host = Some(TestBuildHost::Player);
-        context.cache_dir = context.cache_dir.join("player-tests");
+        context.use_test_host(TestBuildHost::Player);
     }
     context
 }
@@ -138,7 +137,10 @@ fn browser_test_staging_rejects_missing_or_ambiguous_relinked_output() {
 fn browser_relinked_nonthreaded_runtime_removes_stale_worker() {
     let directory = tempfile::tempdir().unwrap();
     let context = context(directory.path(), false);
-    let native = script_build_cache_dir(&context).join("obj/Game/Debug/net10.0/browser-wasm/wasm/for-publish");
+    let native = context
+        .paths
+        .msbuild_dir()
+        .join("obj/Game/Debug/net10.0/browser-wasm/wasm/for-publish");
     write_native_assets(&native, "threaded");
     let output = directory.path().join("staged");
     std::fs::create_dir(&output).unwrap();

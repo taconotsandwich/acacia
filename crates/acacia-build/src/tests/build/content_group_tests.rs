@@ -66,7 +66,7 @@ compression = "lz4"
     .unwrap();
     build_and_pack_content_groups(&ctx).unwrap();
 
-    let group_file = ctx.build_dir.join("data/groups/core.group");
+    let group_file = ctx.paths.product_dir().join("data/groups/core.group");
     assert!(group_file.exists(), "group file should exist");
 
     let group_data = std::fs::read(&group_file).unwrap();
@@ -146,11 +146,11 @@ compression = ""
     build_and_pack_content_groups(&ctx).unwrap();
 
     assert!(
-        ctx.build_dir.join("data/groups/core.group").exists(),
+        ctx.paths.product_dir().join("data/groups/core.group").exists(),
         "core group should exist"
     );
     assert!(
-        ctx.build_dir.join("data/groups/default.group").exists(),
+        ctx.paths.product_dir().join("data/groups/default.group").exists(),
         "default group should exist for unassigned assets"
     );
 }
@@ -219,7 +219,7 @@ compression = ""
     build_and_pack_content_groups(&ctx).unwrap();
     step_generate_catalog(&ctx).unwrap();
 
-    let catalog_path = ctx.build_dir.join("data/catalog.bin");
+    let catalog_path = ctx.paths.product_dir().join("data/catalog.bin");
     assert!(catalog_path.exists(), "catalog.bin should exist");
 
     let catalog_bytes = std::fs::read(&catalog_path).unwrap();
@@ -234,7 +234,7 @@ compression = ""
     assert_eq!(entry_b.type_name, "acacia.audio.audioclip");
     assert_eq!(entry_b.keys, vec!["project://assets/audio/click.wav"]);
 
-    let toml_path = ctx.build_dir.join("data/catalog.toml");
+    let toml_path = ctx.paths.product_dir().join("data/catalog.toml");
     assert!(
         !toml_path.exists(),
         "catalog.toml must not be emitted into Dev player data"
@@ -289,9 +289,9 @@ compression = ""
     build_and_pack_content_groups(&ctx).unwrap();
     step_generate_catalog(&ctx).unwrap();
 
-    assert!(ctx.build_dir.join("data/catalog.bin").exists());
+    assert!(ctx.paths.product_dir().join("data/catalog.bin").exists());
     assert!(
-        !ctx.build_dir.join("data/catalog.toml").exists(),
+        !ctx.paths.product_dir().join("data/catalog.toml").exists(),
         "catalog.toml should NOT exist for Release builds"
     );
 }
@@ -350,7 +350,7 @@ compression = ""
     build_and_pack_content_groups(&ctx).unwrap();
     step_generate_catalog(&ctx).unwrap();
 
-    let catalog_path = ctx.build_dir.join("data/catalog.bin");
+    let catalog_path = ctx.paths.product_dir().join("data/catalog.bin");
     let catalog_bytes = std::fs::read(&catalog_path).expect("catalog.bin should exist");
     let catalog = BinaryCatalog::from_bytes(&catalog_bytes).expect("catalog.bin should decode");
 
@@ -364,7 +364,7 @@ compression = ""
         group.file
     );
     assert!(
-        ctx.build_dir.join("data").join(&group.file).exists(),
+        ctx.paths.product_dir().join("data").join(&group.file).exists(),
         "group blob {} should exist on disk for the loader to fetch",
         group.file
     );
@@ -402,7 +402,7 @@ enabled = []
     build_and_pack_content_groups(&ctx).unwrap();
     step_generate_catalog(&ctx).unwrap();
 
-    let staging_path = ctx.build_dir.join("data/.catalog_staging/staging.toml");
+    let staging_path = ctx.paths.product_dir().join("data/.catalog_staging/staging.toml");
     assert!(
         !staging_path.exists(),
         "staging should be cleaned up after catalog generation"

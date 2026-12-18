@@ -7,7 +7,7 @@ pub(super) fn write_web_bridge_artifacts(
 ) -> Result<(PathBuf, PathBuf, PathBuf, PathBuf), BuildError> {
     let model = acacia_bindgen::ApiModel::load_workspace(&ctx.engine_source_root)?;
 
-    let bridge_dir = ctx.cache_dir.join("web-bridge");
+    let bridge_dir = ctx.paths.web_bridge_dir();
     std::fs::create_dir_all(&bridge_dir)?;
     let c_path = bridge_dir.join("acacia_web_bridge.c");
     let js_path = bridge_dir.join("acacia_web_bridge.js");

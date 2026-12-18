@@ -28,11 +28,11 @@ pub(super) fn build_web_csharp_project(
     }
     std::fs::create_dir_all(output_dir)?;
     let release_publish_dir = if ctx.profile == BuildProfile::Release {
-        std::fs::create_dir_all(&ctx.cache_dir)?;
+        std::fs::create_dir_all(ctx.paths.cache_dir())?;
         Some(
             tempfile::Builder::new()
                 .prefix("browser-wasm-release-publish-")
-                .tempdir_in(&ctx.cache_dir)?,
+                .tempdir_in(ctx.paths.cache_dir())?,
         )
     } else {
         None
@@ -138,7 +138,7 @@ pub(super) fn build_web_csharp_project(
 pub(super) fn build_browser_engine_dll(ctx: &BuildContext, configuration: &str) -> Result<PathBuf, BuildError> {
     let workspace = &ctx.engine_source_root;
     let csproj = workspace.join("dotnet/Acacia/Engine/Acacia.Engine.csproj");
-    let output_dir = ctx.build_dir.join("engine-browser");
+    let output_dir = ctx.paths.engine_browser_dir();
     if output_dir.exists() {
         std::fs::remove_dir_all(&output_dir)?;
     }

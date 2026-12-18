@@ -73,7 +73,7 @@ pub(super) fn write_runtime_build_receipt(
     cargo_features: Option<&str>,
 ) -> Result<(), BuildError> {
     acacia_engine_identity::capture::require_unchanged(&ctx.engine_source_root, &ctx.engine_identity)?;
-    let build_dir = &ctx.build_dir;
+    let build_dir = ctx.paths.product_dir();
     let receipt = RuntimeBuildReceipt {
         engine_identity: ctx.engine_identity.clone(),
         version: RUNTIME_BUILD_RECEIPT_VERSION,

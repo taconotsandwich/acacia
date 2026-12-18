@@ -1,4 +1,6 @@
 use super::*;
+use crate::bundle_test_paths::{bundle_paths, linked_paths, project_manifest, write_linked_executable};
+use crate::platform::TargetPlatform;
 use acacia_process_supervisor::ProcessRunErrorKind;
 use std::{
     os::unix::fs::PermissionsExt,
@@ -10,16 +12,8 @@ use std::{
 fn macos_bundle_cancellation_stops_before_reading_inputs() {
     let directory = tempfile::tempdir().unwrap();
     let output = directory.path().join("not-created");
-    let error = bundle_macos(
-        &output,
-        "Canceled",
-        &directory.path().join("absent"),
-        None,
-        None,
-        None,
-        &|| true,
-    )
-    .unwrap_err();
+    let paths = bundle_paths(directory.path(), TargetPlatform::MacOS, "Canceled", &output);
+    let error = bundle_macos(&paths, &project_manifest(directory.path()), None, None, None, &|| true).unwrap_err();
     let crate::BuildError::Process(error) = error else {
         panic!("bundle cancellation was lost");
     };
@@ -82,9 +76,10 @@ fn signing_control_child() {
     // The parent owns this directory and put its tools folder first on PATH.
     let directory = std::path::PathBuf::from(std::env::var_os("ACACIA_SIGNING_CONTROL_DIR").unwrap());
     write_bundle_manifest(&directory, "");
-    let executable = fake_linked_executable(&directory, "aarch64-apple-darwin", "TestGame");
+    let output = directory.join("bundle");
+    let paths = linked_paths(&directory, TargetPlatform::MacOS, "TestGame", &output);
     // Enough to enter the signing path; the isolated fake signer never parses it.
-    std::fs::write(&executable, [0xCF, 0xFA, 0xED, 0xFE]).unwrap();
+    write_linked_executable(&paths, [0xCF, 0xFA, 0xED, 0xFE]);
     let tools = directory.join("tools");
     std::fs::create_dir(&tools).unwrap();
     let binary = tools.join(&tool);
@@ -98,15 +93,13 @@ fn signing_control_child() {
     )
     .unwrap();
     std::fs::set_permissions(&binary, std::fs::Permissions::from_mode(0o755)).unwrap();
-    let output = directory.join("bundle");
     let previous = output.join("TestGame.app/previous.txt");
     std::fs::create_dir_all(previous.parent().unwrap()).unwrap();
     std::fs::write(&previous, "last good bundle").unwrap();
     let deadline = Instant::now() + Duration::from_secs(2);
     let error = bundle_macos(
-        &output,
-        "TestGame",
-        &executable,
+        &paths,
+        &project_manifest(&directory),
         None,
         // An identity skips the keychain lookup, so the stalled tool is codesign.
         (tool == "codesign").then_some("-"),

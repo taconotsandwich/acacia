@@ -12,7 +12,7 @@ pub(super) fn validate_input_assets(
     outputs: &ImportOutputIndex,
     excluded: &HashSet<AssetId>,
 ) -> Result<(), BuildError> {
-    let path = context.build_dir.join("data/settings/project/input.acaciadata");
+    let path = context.paths.data_dir().join("settings/project/input.acaciadata");
     let selected = crate::build::runtime_manifest::project_settings_selection(context)?;
     let mut input = if selected.contains_manifest_path("settings/project/input.acaciadata") {
         let bytes = std::fs::read(&path)?;

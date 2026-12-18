@@ -255,13 +255,15 @@ fn measure_build_stages(
     let compile_ns = compile_start.elapsed().as_nanos();
 
     let stage_start = Instant::now();
-    let staged_dir = context.build_dir.join("staged");
+    let staged_dir = context.paths.linked_dir();
     let staged_data = staged_dir.join("data");
     let staged_worlds = staged_data.join("worlds");
     fs::create_dir_all(&staged_worlds)
         .map_err(|err| format!("create staged worlds dir {}: {err}", staged_worlds.display()))?;
-    let app_name = &manifest.project.name;
-    let staged_exe = staged_dir.join(format!("{app_name}{}", std::env::consts::EXE_SUFFIX));
+    let staged_exe = context
+        .paths
+        .linked_executable()
+        .ok_or_else(|| format!("target {target:?} has no linked executable"))?;
     fs::copy(&built_exe, &staged_exe).map_err(|err| format!("copy staged executable: {err}"))?;
     #[cfg(unix)]
     {
@@ -299,8 +301,7 @@ fn measure_build_stages(
     let stage_ns = stage_start.elapsed().as_nanos();
 
     let bundle_start = Instant::now();
-    let bundle_dir = context.build_dir.join("bundle");
-    let bundled = run_platform_bundle(&bundle_dir, app_name, &staged_exe)?;
+    let bundled = run_platform_bundle(&context)?;
     if !bundled.exists() {
         return Err(format!("expected bundled output at {}", bundled.display()));
     }
@@ -317,24 +318,24 @@ fn measure_build_stages(
 }
 
 #[cfg(target_os = "macos")]
-fn run_platform_bundle(bundle_dir: &Path, app_name: &str, staged_exe: &Path) -> Result<PathBuf, String> {
-    acacia_build::bundle::bundle_macos(bundle_dir, app_name, staged_exe, None, None, None, &|| false)
+fn run_platform_bundle(context: &BuildContext) -> Result<PathBuf, String> {
+    acacia_build::bundle::bundle_macos(&context.paths, &context.manifest, None, None, None, &|| false)
         .map_err(|err| format!("bundle macOS app: {err}"))?;
-    Ok(bundle_dir.join(format!("{app_name}.app")))
+    Ok(context.paths.bundle_entry())
 }
 
 #[cfg(target_os = "linux")]
-fn run_platform_bundle(bundle_dir: &Path, app_name: &str, staged_exe: &Path) -> Result<PathBuf, String> {
-    acacia_build::bundle::bundle_linux(bundle_dir, app_name, staged_exe, None)
+fn run_platform_bundle(context: &BuildContext) -> Result<PathBuf, String> {
+    acacia_build::bundle::bundle_linux(&context.paths, &context.manifest, None)
         .map_err(|err| format!("bundle Linux app: {err}"))?;
-    Ok(bundle_dir.join(app_name))
+    Ok(context.paths.bundle_entry())
 }
 
 #[cfg(target_os = "windows")]
-fn run_platform_bundle(bundle_dir: &Path, app_name: &str, staged_exe: &Path) -> Result<PathBuf, String> {
-    acacia_build::bundle::bundle_windows(bundle_dir, app_name, staged_exe, None, &|| false)
+fn run_platform_bundle(context: &BuildContext) -> Result<PathBuf, String> {
+    acacia_build::bundle::bundle_windows(&context.paths, &context.manifest, None, &|| false)
         .map_err(|err| format!("bundle Windows app: {err}"))?;
-    Ok(bundle_dir.join(app_name))
+    Ok(context.paths.bundle_entry())
 }
 
 #[cfg(test)]
@@ -376,11 +377,10 @@ mod tests {
         let packed = write_binary(&node).unwrap();
         assert!(!packed.is_empty());
 
-        let staged_exe = context.build_dir.join("staged").join("sample-core");
+        let staged_exe = context.paths.linked_executable().unwrap();
         fs::create_dir_all(staged_exe.parent().unwrap()).unwrap();
         fs::write(&staged_exe, b"#!/bin/sh\n").unwrap();
-        let bundle_dir = context.build_dir.join("bundle");
-        let bundled = run_platform_bundle(&bundle_dir, &manifest.project.name, &staged_exe).unwrap();
+        let bundled = run_platform_bundle(&context).unwrap();
         assert!(bundled.exists());
     }
 }

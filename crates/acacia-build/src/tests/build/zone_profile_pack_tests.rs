@@ -538,7 +538,7 @@ fn build_zone_registry_loads_default_managed_manifest_for_native_and_web() {
         let project_root = dir.path();
         write_test_project_toml(project_root, &[], "");
         let ctx = BuildContext::new(project_root, BuildProfile::Dev, target, RuntimeRole::Client, None).unwrap();
-        let manifest_path = ctx.build_dir.join(subdir).join("zone_schema_manifest.json");
+        let manifest_path = ctx.paths.product_dir().join(subdir).join("zone_schema_manifest.json");
         std::fs::create_dir_all(manifest_path.parent().unwrap()).unwrap();
         std::fs::write(
             &manifest_path,

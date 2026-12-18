@@ -5,7 +5,7 @@ fn write_settings_file(project_dir: &std::path::Path, relative: &str, content: &
 }
 
 fn decode_runtime_manifest(ctx: &BuildContext) -> RuntimeManifest {
-    let bytes = std::fs::read(ctx.build_dir.join("data/runtime.bin")).expect("runtime manifest should exist");
+    let bytes = std::fs::read(ctx.paths.product_dir().join("data/runtime.bin")).expect("runtime manifest should exist");
     acacia_loader::binary_manifest::from_bytes(&bytes).expect("runtime manifest should decode")
 }
 
@@ -29,7 +29,7 @@ fn game_outputs_preserve_engine_identity() {
     write_runtime_build_receipt(&ctx, "acacia-runtime", "build", None).unwrap();
     let manifest = decode_runtime_manifest(&ctx);
     let receipt: RuntimeBuildReceipt =
-        toml::from_str(&std::fs::read_to_string(ctx.build_dir.join(RUNTIME_BUILD_RECEIPT)).unwrap()).unwrap();
+        toml::from_str(&std::fs::read_to_string(ctx.paths.product_dir().join(RUNTIME_BUILD_RECEIPT)).unwrap()).unwrap();
     assert_eq!(manifest.engine_identity, ctx.engine_identity);
     assert_eq!(receipt.engine_identity, manifest.engine_identity);
     assert_ne!(manifest.engine_identity.version(), "99.0.0");
@@ -83,7 +83,7 @@ format_version = {NODE_FORMAT}
     step_pack_nodes(&ctx).unwrap();
     step_write_runtime_manifest(&ctx).unwrap();
 
-    assert!(ctx.build_dir.join("data/worlds/levels/start.bin").exists());
+    assert!(ctx.paths.product_dir().join("data/worlds/levels/start.bin").exists());
     let manifest = decode_runtime_manifest(&ctx);
     assert_eq!(manifest.startup_node_bin.as_deref(), Some("worlds/levels/start.bin"));
     assert_eq!(manifest.max_save_slots, 10);
@@ -173,7 +173,7 @@ format_version = {NODE_FORMAT}
     step_pack_nodes(&ctx).unwrap();
     step_write_runtime_manifest(&ctx).unwrap();
 
-    assert!(ctx.build_dir.join("data/scenes/main.runtime.bin").exists());
+    assert!(ctx.paths.product_dir().join("data/scenes/main.runtime.bin").exists());
     let manifest = decode_runtime_manifest(&ctx);
     assert_eq!(manifest.startup_node_bin.as_deref(), Some("scenes/main.runtime.bin"));
     assert_eq!(manifest.graphics.device_preference, DevicePreference::Auto);
@@ -468,7 +468,7 @@ enabled = []
         None,
     )
     .unwrap();
-    let stale_dir = ctx.build_dir.join("scripts-native");
+    let stale_dir = ctx.paths.product_dir().join("scripts-native");
     std::fs::create_dir_all(&stale_dir).unwrap();
     std::fs::write(stale_dir.join("field_map.bin"), b"stale").unwrap();
     let scripts_dir = step_compile_csharp(&ctx).unwrap().scripts_dir;
@@ -517,8 +517,8 @@ enabled = []
 
     assert!(ctx.project_dir.is_absolute());
     assert_eq!(ctx.project_dir, dunce::canonicalize(dir.path()).unwrap());
-    assert!(ctx.build_dir.is_absolute());
-    assert!(ctx.cache_dir.is_absolute());
+    assert!(ctx.paths.product_dir().is_absolute());
+    assert!(ctx.paths.cache_dir().is_absolute());
     assert!(ctx.asset_dir.is_absolute());
 }
 
@@ -579,7 +579,7 @@ fn runtime_manifest_navigation_settings_follow_dimension_packages_for_both_roles
             step_copy_project_settings(&ctx).unwrap();
             step_write_runtime_manifest(&ctx).unwrap();
             let expected = package != "acacia-navigation";
-            assert_eq!(ctx.build_dir.join("data").join(settings_path).is_file(), expected);
+            assert_eq!(ctx.paths.product_dir().join("data").join(settings_path).is_file(), expected);
             assert_eq!(
                 decode_runtime_manifest(&ctx)
                     .project_settings

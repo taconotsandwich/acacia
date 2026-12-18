@@ -48,7 +48,7 @@ scale = [1.0, 1.0]
     .unwrap();
     step_pack_nodes(&ctx).unwrap();
 
-    let bin_path = ctx.build_dir.join("data/worlds/main.bin");
+    let bin_path = ctx.paths.product_dir().join("data/worlds/main.bin");
     let bin_data = std::fs::read(&bin_path).unwrap();
     assert_eq!(&bin_data[0..4], b"ACND");
     let roundtrip = acacia_node::binary::read::read_binary(&bin_data).unwrap();
@@ -173,7 +173,7 @@ speed = 9.0
         .unwrap();
     step_pack_nodes(&ctx).expect("selected native script metadata owns the authored fields");
 
-    let packed = std::fs::read(ctx.build_dir.join("data/worlds/main.bin")).unwrap();
+    let packed = std::fs::read(ctx.paths.product_dir().join("data/worlds/main.bin")).unwrap();
     let roundtrip = acacia_node::binary::read::read_binary(&packed).unwrap();
     let script = roundtrip.nodes[0].scripts["my_game::Enemy"].as_table().unwrap();
     assert_eq!(script["speed"].as_float(), Some(9.0));
@@ -281,7 +281,7 @@ instance = "assets/node-assets/middle.acacia"
 
     step_pack_nodes(&ctx).unwrap();
 
-    let packed = std::fs::read(ctx.build_dir.join("data/worlds/main.bin")).unwrap();
+    let packed = std::fs::read(ctx.paths.product_dir().join("data/worlds/main.bin")).unwrap();
     let roundtrip = acacia_node::binary::read::read_binary(&packed).unwrap();
     let root = roundtrip.nodes.iter().find(|node| node.id == world_instance).unwrap();
     let fields = root.scripts["my_game::Follower"].as_table().unwrap();
@@ -393,7 +393,7 @@ enabled = []
         None,
     )
     .unwrap();
-    let output = ctx.build_dir.join("scripts-native");
+    let output = ctx.paths.product_dir().join("scripts-native");
     std::fs::create_dir_all(&output).unwrap();
     let mut field_map = b"ACSF".to_vec();
     field_map.extend_from_slice(&UNSUPPORTED_VERSION.to_le_bytes());
@@ -473,7 +473,7 @@ dimension = "general"
         None,
     )
     .unwrap();
-    let output = ctx.build_dir.join("scripts-native");
+    let output = ctx.paths.product_dir().join("scripts-native");
     std::fs::create_dir_all(&output).unwrap();
     let type_id = 8616584889046387480u64;
     let field_entry = acacia_script_fields::field_map::reflection::seal_script_layout_fingerprint(
@@ -516,7 +516,7 @@ dimension = "general"
     .unwrap();
 
     step_pack_nodes(&ctx).unwrap();
-    let packed = std::fs::read(ctx.build_dir.join("data/worlds/main.bin")).unwrap();
+    let packed = std::fs::read(ctx.paths.product_dir().join("data/worlds/main.bin")).unwrap();
     let roundtrip = acacia_node::binary::read::read_binary(&packed).unwrap();
     assert!(roundtrip.nodes[0].scripts.contains_key("Game.Marker"));
 }

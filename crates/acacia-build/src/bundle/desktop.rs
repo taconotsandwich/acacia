@@ -10,6 +10,7 @@ use acacia_project::manifest::{BundleSection, ProjectManifest};
 use acacia_project::native_build::bundle_with_native_build_outputs;
 
 use super::{executable_parent_payload, replace_bundle_dir};
+use crate::build::BuildPaths;
 use crate::platform::ManagedHostMode;
 
 mod linux;
@@ -19,32 +20,28 @@ mod windows;
 use macos::is_macho_magic;
 use macos::{build_info_plist, sign_macos_bundle};
 
-struct ProjectBundleDeclarations {
-    project_dir: PathBuf,
-    manifest: ProjectManifest,
-}
-
 /// Bundle a game build into a macOS .app bundle, signed with
 /// `codesign_identity`; `None` or a blank identity signs with the first
 /// keychain identity, or ad hoc when there is none.
 pub fn bundle_macos(
-    output_dir: &Path,
-    app_name: &str,
-    executable: &Path,
+    paths: &BuildPaths,
+    manifest: &ProjectManifest,
     managed_host_mode: Option<ManagedHostMode>,
     codesign_identity: Option<&str>,
     deadline: Option<std::time::Instant>,
     canceled: &(dyn Fn() -> bool + Send + Sync),
 ) -> Result<(), crate::BuildError> {
     acacia_process_supervisor::check_cancellation("bundle macOS application", deadline, canceled)?;
-    let declarations = load_project_bundle_declarations(executable)?;
-    let project_dir = declarations.project_dir.as_path();
-    let profile = build_profile_for_executable(project_dir, executable);
+    let project_dir = paths.project_dir();
+    let output_dir = paths.bundle_dir();
+    let app_name = paths.product_name();
+    let executable = linked_executable(paths)?;
+    let executable = executable.as_path();
     let bundle = bundle_with_native_build_outputs(
-        &declarations.manifest.bundle,
-        &declarations.manifest.build.native,
-        "macos",
-        profile,
+        &manifest.bundle,
+        &manifest.build.native,
+        paths.target().package_token(),
+        paths.profile().cargo_profile(),
     );
     let declared_entitlements = declared_entitlements(project_dir, &bundle)?;
     let merged_entitlements = (managed_host_mode == Some(ManagedHostMode::CoreClr))
@@ -56,7 +53,7 @@ pub fn bundle_macos(
         .or(declared_entitlements.as_deref());
     let bundle_name = format!("{}.app", app_name);
 
-    replace_bundle_dir(output_dir, &bundle_name, |app_dir| {
+    replace_bundle_dir(&output_dir, &bundle_name, |app_dir| {
         let contents = app_dir.join("Contents");
         let macos_dir = contents.join("MacOS");
         let resources = contents.join("Resources");
@@ -109,24 +106,25 @@ pub fn bundle_macos(
 
 /// Bundle a game build for Windows.
 pub fn bundle_windows(
-    output_dir: &Path,
-    app_name: &str,
-    executable: &Path,
+    paths: &BuildPaths,
+    manifest: &ProjectManifest,
     deadline: Option<std::time::Instant>,
     canceled: &(dyn Fn() -> bool + Send + Sync),
 ) -> Result<(), crate::BuildError> {
     acacia_process_supervisor::check_cancellation("bundle Windows application", deadline, canceled)?;
-    let declarations = load_project_bundle_declarations(executable)?;
-    let project_dir = declarations.project_dir.as_path();
-    let profile = build_profile_for_executable(project_dir, executable);
+    let project_dir = paths.project_dir();
+    let output_dir = paths.bundle_dir();
+    let app_name = paths.product_name();
+    let executable = linked_executable(paths)?;
+    let executable = executable.as_path();
     let bundle = bundle_with_native_build_outputs(
-        &declarations.manifest.bundle,
-        &declarations.manifest.build.native,
-        "windows",
-        profile,
+        &manifest.bundle,
+        &manifest.build.native,
+        paths.target().package_token(),
+        paths.profile().cargo_profile(),
     );
 
-    replace_bundle_dir(output_dir, app_name, |bundle_dir| {
+    replace_bundle_dir(&output_dir, app_name, |bundle_dir| {
         let executable_destination = bundle_dir.join(format!("{}.exe", app_name));
         std::fs::copy(executable, &executable_destination)?;
         let mut destinations = StagedDestinations::new("windows");
@@ -155,23 +153,24 @@ pub fn bundle_windows(
 
 /// Bundle a game build for Linux.
 pub fn bundle_linux(
-    output_dir: &Path,
-    app_name: &str,
-    executable: &Path,
+    paths: &BuildPaths,
+    manifest: &ProjectManifest,
     strip_annotations_target: Option<&str>,
 ) -> Result<(), std::io::Error> {
-    let declarations = load_project_bundle_declarations(executable)?;
-    let project_dir = declarations.project_dir.as_path();
-    let platform = linux_platform_token(project_dir, executable);
-    let profile = build_profile_for_executable(project_dir, executable);
+    let project_dir = paths.project_dir();
+    let output_dir = paths.bundle_dir();
+    let app_name = paths.product_name();
+    let executable = linked_executable(paths)?;
+    let executable = executable.as_path();
+    let platform = paths.target().package_token();
     let bundle = bundle_with_native_build_outputs(
-        &declarations.manifest.bundle,
-        &declarations.manifest.build.native,
+        &manifest.bundle,
+        &manifest.build.native,
         platform,
-        profile,
+        paths.profile().cargo_profile(),
     );
 
-    replace_bundle_dir(output_dir, app_name, |bundle_dir| {
+    replace_bundle_dir(&output_dir, app_name, |bundle_dir| {
         let executable_destination = bundle_dir.join(app_name);
         let script_path = bundle_dir.join("launch.sh");
         std::fs::copy(executable, &executable_destination)?;
@@ -214,69 +213,13 @@ pub fn bundle_linux(
     })
 }
 
-fn load_project_bundle_declarations(executable: &Path) -> Result<ProjectBundleDeclarations, std::io::Error> {
-    let search_root = executable.parent().unwrap_or(executable);
-    for project_dir in search_root.ancestors() {
-        let manifest_path = project_dir.join("acacia.toml");
-        if !manifest_path.is_file() {
-            continue;
-        }
-        let manifest = ProjectManifest::load(project_dir).map_err(|error| {
-            Error::new(
-                ErrorKind::InvalidData,
-                format!(
-                    "failed to load bundle declarations from {}: {error}",
-                    manifest_path.display()
-                ),
-            )
-        })?;
-        return Ok(ProjectBundleDeclarations {
-            project_dir: project_dir.to_path_buf(),
-            manifest,
-        });
-    }
-    Ok(ProjectBundleDeclarations {
-        project_dir: PathBuf::new(),
-        manifest: ProjectManifest::default(),
+fn linked_executable(paths: &BuildPaths) -> Result<PathBuf, std::io::Error> {
+    paths.linked_executable().ok_or_else(|| {
+        Error::new(
+            ErrorKind::InvalidInput,
+            format!("the {} target has no linked executable", paths.target().package_token()),
+        )
     })
-}
-
-fn linux_platform_token(project_dir: &Path, executable: &Path) -> &'static str {
-    let build_dir = project_dir.join("builds");
-    let target_dir = executable
-        .strip_prefix(build_dir)
-        .ok()
-        .and_then(|relative| relative.components().next())
-        .and_then(|component| component.as_os_str().to_str());
-    match target_dir {
-        Some("steamos") => "steamos",
-        Some("fedora") => "fedora",
-        Some("ubuntu") => "ubuntu",
-        _ => "linux",
-    }
-}
-
-fn build_profile_for_executable(project_dir: &Path, executable: &Path) -> &'static str {
-    let build_dir = project_dir.join("builds");
-    let Ok(relative) = executable.strip_prefix(build_dir) else {
-        return "dev";
-    };
-    let mut components = relative
-        .components()
-        .filter_map(|component| component.as_os_str().to_str());
-    let first = components.next();
-    let profile_component = if first == Some("tests") {
-        // builds/tests/<target>/<debug|release>/linked/<exe>
-        let _target = components.next();
-        components.next()
-    } else {
-        // builds/<target>/<dev|release>/[server/]linked/<exe>
-        components.next()
-    };
-    match profile_component {
-        Some("release") => "release",
-        _ => "dev",
-    }
 }
 
 fn declared_entitlements(project_dir: &Path, bundle: &BundleSection) -> Result<Option<PathBuf>, std::io::Error> {

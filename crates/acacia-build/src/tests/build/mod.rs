@@ -454,7 +454,8 @@ tint = { color = { r = 0.5, g = 0.5, b = 0.5, a = 1.0 } }
     );
 
     step_generate_catalog(&ctx).unwrap();
-    let catalog = BinaryCatalog::from_bytes(&std::fs::read(ctx.build_dir.join("data/catalog.bin")).unwrap()).unwrap();
+    let catalog =
+        BinaryCatalog::from_bytes(&std::fs::read(ctx.paths.product_dir().join("data/catalog.bin")).unwrap()).unwrap();
     assert!(catalog.resolve_id(note_id).is_some());
     assert!(catalog.resolve_id(ms_id).is_none());
     assert!(catalog.resolve_id(mi_id).is_none());

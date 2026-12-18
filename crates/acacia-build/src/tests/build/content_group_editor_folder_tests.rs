@@ -67,7 +67,7 @@ enabled = ["acacia-ui"]
     step_generate_catalog(&ctx).unwrap();
 
     let catalog =
-        BinaryCatalog::from_bytes(&std::fs::read(ctx.build_dir.join("data/catalog.bin")).unwrap())
+        BinaryCatalog::from_bytes(&std::fs::read(ctx.paths.product_dir().join("data/catalog.bin")).unwrap())
             .unwrap();
     for id in shipped {
         assert!(catalog.resolve_id(id).is_some(), "game document {id} left out");

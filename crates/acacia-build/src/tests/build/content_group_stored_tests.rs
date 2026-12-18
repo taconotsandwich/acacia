@@ -59,7 +59,7 @@ compression = "{setting}"
 /// A group file's bytes. Returned rather than decoded, because
 /// `AssetGroup` borrows them and a helper cannot hand out both.
 fn group_bytes(ctx: &BuildContext, file_name: &str) -> Vec<u8> {
-    std::fs::read(ctx.build_dir.join("data/groups").join(file_name))
+    std::fs::read(ctx.paths.product_dir().join("data/groups").join(file_name))
         .unwrap_or_else(|error| panic!("{file_name} should exist: {error}"))
 }
 
@@ -127,7 +127,7 @@ fn a_stored_sibling_keeps_the_catalog_whole() {
     build_and_pack_content_groups(&ctx).unwrap();
     step_generate_catalog(&ctx).unwrap();
 
-    let catalog_bytes = std::fs::read(ctx.build_dir.join("data/catalog.bin")).unwrap();
+    let catalog_bytes = std::fs::read(ctx.paths.product_dir().join("data/catalog.bin")).unwrap();
     let catalog = BinaryCatalog::from_bytes(&catalog_bytes).expect("catalog should decode");
 
     let entry = catalog.resolve_id(video).expect("the video is cataloged");
@@ -147,7 +147,7 @@ fn a_stored_sibling_keeps_the_catalog_whole() {
         "the sibling inherits what the project said about the group"
     );
     assert!(
-        ctx.build_dir.join("data").join(&group.file).exists(),
+        ctx.paths.product_dir().join("data").join(&group.file).exists(),
         "the loader can fetch {}",
         group.file
     );
@@ -179,7 +179,7 @@ fn an_uncompressed_group_grows_no_sibling() {
     build_and_pack_content_groups(&ctx).unwrap();
 
     assert!(
-        !ctx.build_dir.join("data/groups/core.stored.group").exists(),
+        !ctx.paths.product_dir().join("data/groups/core.stored.group").exists(),
         "nothing to store separately"
     );
     let core_bytes = group_bytes(&ctx, "core.group");

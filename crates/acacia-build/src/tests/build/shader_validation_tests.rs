@@ -239,7 +239,7 @@ fn pack_replaces_project_wgsl_with_baked_shader_asset() {
 
     let output = build_and_pack_content_groups(&ctx).unwrap();
 
-    let (_, payload) = read_group_asset(&ctx.build_dir.join("data/groups/default.group"), id);
+    let (_, payload) = read_group_asset(&ctx.paths.product_dir().join("data/groups/default.group"), id);
     assert_eq!(&payload[..4], b"ACSA");
     assert!(!payload
         .windows(b"@compute".len())
@@ -313,7 +313,7 @@ fn fs_main(input: AcaciaSurfaceVertexOutput) -> @location(0) vec4<f32> {{
         .id();
 
     let output = build_and_pack_content_groups(&ctx).unwrap();
-    let (_, payload) = read_group_asset(&ctx.build_dir.join("data/groups/default.group"), id);
+    let (_, payload) = read_group_asset(&ctx.paths.product_dir().join("data/groups/default.group"), id);
     let asset = acacia_shader::Shader::decode(&payload).unwrap();
     let library = acacia_shader::ShaderLibrary::decode(
         &std::fs::read(output.library_path.expect("client shader library")).unwrap(),
@@ -491,15 +491,15 @@ compression = "lz4"
     .unwrap();
     build_and_pack_content_groups(&ctx).unwrap();
 
-    let fx_path = ctx.build_dir.join("data/groups/fx.group");
+    let fx_path = ctx.paths.product_dir().join("data/groups/fx.group");
     let (ids, payload) = read_group_asset(&fx_path, id_root);
     assert_eq!(ids, vec![id_root]);
     assert_eq!(&payload[..4], b"ACSA");
-    assert!(!ctx.build_dir.join("data/groups/default.group").exists());
+    assert!(!ctx.paths.product_dir().join("data/groups/default.group").exists());
 
     step_generate_catalog(&ctx).unwrap();
     let catalog =
-        BinaryCatalog::from_bytes(&std::fs::read(ctx.build_dir.join("data/catalog.bin")).unwrap())
+        BinaryCatalog::from_bytes(&std::fs::read(ctx.paths.product_dir().join("data/catalog.bin")).unwrap())
             .unwrap();
     assert!(catalog.resolve_id(id_root).is_some());
     assert!(catalog.resolve_id(id_common).is_none());

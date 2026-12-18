@@ -107,7 +107,7 @@ enabled = ["acacia-rendering2d"]
     .unwrap();
     step_pack_nodes(&ctx).expect("enabling the owning package lets the component pack");
 
-    let packed = std::fs::read(ctx.build_dir.join("data/worlds/main.bin")).unwrap();
+    let packed = std::fs::read(ctx.paths.product_dir().join("data/worlds/main.bin")).unwrap();
     let roundtrip = acacia_node::binary::read::read_binary(&packed).unwrap();
     let camera = roundtrip
         .nodes

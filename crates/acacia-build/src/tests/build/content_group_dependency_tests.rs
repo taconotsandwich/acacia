@@ -69,7 +69,7 @@ compression = ""
     build_and_pack_content_groups(&ctx).unwrap();
     step_generate_catalog(&ctx).unwrap();
 
-    let catalog_bytes = std::fs::read(ctx.build_dir.join("data/catalog.bin")).unwrap();
+    let catalog_bytes = std::fs::read(ctx.paths.product_dir().join("data/catalog.bin")).unwrap();
     let catalog = BinaryCatalog::from_bytes(&catalog_bytes).expect("catalog.bin should decode");
 
     let depending = catalog
@@ -164,7 +164,7 @@ compression = ""
         "expected UnpackedDependency for {material_id} -> {missing_id}, got: {err:?}"
     );
     assert!(
-        !ctx.build_dir
+        !ctx.paths.product_dir()
             .join("data/.catalog_staging/staging.toml")
             .exists(),
         "a catalog with a dangling dependency must not be staged"

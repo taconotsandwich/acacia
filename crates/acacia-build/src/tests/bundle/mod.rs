@@ -1,3 +1,4 @@
+use crate::bundle_test_paths::{linked_paths, project_manifest};
 use crate::platform::TargetPlatform;
 use acacia_project::manifest::{
     BundleAndroidSection, BundleIosSection, BundleNativeLibrary, BundleResource, BundleSection,
@@ -69,9 +70,8 @@ fn test_bundle_bare_requires_the_staticlib() {
 #[test]
 fn test_bundle_macos() {
     let dir = tempfile::tempdir().unwrap();
-    let exe = dir.path().join("test_exe");
-    std::fs::write(&exe, "fake").unwrap();
-    bundle_macos(dir.path(), "TestGame", &exe, None, None, None, &|| false).unwrap();
+    let paths = linked_paths(dir.path(), TargetPlatform::MacOS, "TestGame", dir.path());
+    bundle_macos(&paths, &project_manifest(dir.path()), None, None, None, &|| false).unwrap();
     assert!(dir.path().join("TestGame.app/Contents/MacOS/TestGame").exists());
     assert!(dir.path().join("TestGame.app/Contents/Info.plist").exists());
     assert!(dir.path().join("TestGame.app/Contents/Resources").exists());
@@ -84,11 +84,10 @@ fn test_bundle_macos() {
 #[test]
 fn test_bundle_windows() {
     let dir = tempfile::tempdir().unwrap();
-    let exe = dir.path().join("test_exe");
-    std::fs::write(&exe, "fake").unwrap();
+    let paths = linked_paths(dir.path(), TargetPlatform::Windows, "TestGame", dir.path());
     std::fs::create_dir_all(dir.path().join("TestGame/data")).unwrap();
     std::fs::write(dir.path().join("TestGame/data/stale.bin"), "stale").unwrap();
-    bundle_windows(dir.path(), "TestGame", &exe, None, &|| false).unwrap();
+    bundle_windows(&paths, &project_manifest(dir.path()), None, &|| false).unwrap();
     assert!(dir.path().join("TestGame/TestGame.exe").exists());
     assert!(!dir.path().join("TestGame/data/stale.bin").exists());
 }
@@ -96,11 +95,10 @@ fn test_bundle_windows() {
 #[test]
 fn test_bundle_linux() {
     let dir = tempfile::tempdir().unwrap();
-    let exe = dir.path().join("test_exe");
-    std::fs::write(&exe, "fake").unwrap();
+    let paths = linked_paths(dir.path(), TargetPlatform::Linux, "TestGame", dir.path());
     std::fs::create_dir_all(dir.path().join("TestGame/data")).unwrap();
     std::fs::write(dir.path().join("TestGame/data/stale.bin"), "stale").unwrap();
-    bundle_linux(dir.path(), "TestGame", &exe, None).unwrap();
+    bundle_linux(&paths, &project_manifest(dir.path()), None).unwrap();
     assert!(dir.path().join("TestGame/TestGame").exists());
     assert!(dir.path().join("TestGame/launch.sh").exists());
     assert!(!dir.path().join("TestGame/data/stale.bin").exists());

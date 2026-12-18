@@ -71,7 +71,7 @@ fn runtime_build_receipt_records_exact_locked_cargo_input() {
     )
         .unwrap();
 
-    let encoded = std::fs::read_to_string(ctx.build_dir.join(RUNTIME_BUILD_RECEIPT)).unwrap();
+    let encoded = std::fs::read_to_string(ctx.paths.product_dir().join(RUNTIME_BUILD_RECEIPT)).unwrap();
     let receipt: RuntimeBuildReceipt = toml::from_str(&encoded).unwrap();
     assert_eq!(
         receipt,
@@ -86,8 +86,8 @@ fn runtime_build_receipt_records_exact_locked_cargo_input() {
         }
     );
 
-    remove_runtime_build_receipt(&ctx.build_dir).unwrap();
-    assert!(!ctx.build_dir.join(RUNTIME_BUILD_RECEIPT).exists());
+    remove_runtime_build_receipt(ctx.paths.product_dir()).unwrap();
+    assert!(!ctx.paths.product_dir().join(RUNTIME_BUILD_RECEIPT).exists());
 }
 
 #[test]
@@ -107,7 +107,7 @@ fn runtime_build_receipt_refuses_an_unsupported_version() {
     )
     .unwrap();
     write_runtime_build_receipt(&ctx, "acacia-runtime", "build", None).unwrap();
-    let encoded = std::fs::read_to_string(ctx.build_dir.join(RUNTIME_BUILD_RECEIPT)).unwrap();
+    let encoded = std::fs::read_to_string(ctx.paths.product_dir().join(RUNTIME_BUILD_RECEIPT)).unwrap();
     let mut receipt: toml::Table = toml::from_str(&encoded).unwrap();
     let unsupported = RUNTIME_BUILD_RECEIPT_VERSION + 1;
     receipt.insert("version".to_string(), i64::from(unsupported).into());

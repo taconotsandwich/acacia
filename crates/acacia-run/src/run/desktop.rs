@@ -1,5 +1,5 @@
 use std::{
-    path::{Path, PathBuf},
+    path::Path,
     process::{Child, Command},
     sync::{
         Arc,
@@ -9,7 +9,7 @@ use std::{
 };
 
 use acacia_asset::RuntimeRole;
-use acacia_build::{BuildContext, BuildProfile, TargetPlatform, cmd_build};
+use acacia_build::{BuildProfile, TargetPlatform, cmd_build};
 use acacia_process_supervisor::ProcessContainment;
 use wait_timeout::ChildExt;
 
@@ -30,24 +30,15 @@ pub(super) fn run_desktop(
             host_arch: std::env::consts::ARCH,
         });
     }
-    cmd_build(project, profile, target, RuntimeRole::Client)?;
-    let context = BuildContext::new(project, profile, target, RuntimeRole::Client, None)?;
-    let executable = packaged_executable(&context);
+    let paths = cmd_build(project, profile, target, RuntimeRole::Client)?;
+    let executable = paths
+        .bundle_executable()
+        .ok_or(RunError::UnsupportedTarget { target })?;
     let canceled = Arc::new(AtomicBool::new(false));
     let signal = Arc::clone(&canceled);
     ctrlc::set_handler(move || signal.store(true, Ordering::Relaxed))
         .map_err(|source| RunError::InterruptHandler { source })?;
     run_executable(&executable, smoke, inspect, &|| canceled.load(Ordering::Relaxed))
-}
-
-fn packaged_executable(context: &BuildContext) -> PathBuf {
-    let bundle = context.build_dir.join("bundle");
-    let product = context.product_name();
-    match context.target {
-        TargetPlatform::MacOS => bundle.join(format!("{product}.app/Contents/MacOS/{product}")),
-        TargetPlatform::Windows => bundle.join(&product).join(format!("{product}.exe")),
-        _ => bundle.join(&product).join(&product),
-    }
 }
 
 struct RunningPlayer {
