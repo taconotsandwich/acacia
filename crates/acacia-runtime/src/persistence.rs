@@ -131,6 +131,12 @@ pub(crate) fn install_persistence_resources(app: &mut App, save_system: acacia_s
     app.world.insert_resource(options);
     app.world.insert_resource(registry);
     app.add_system(acacia_ecs::Phase::LateUpdate, tick_auto_save_system);
+    app.add_system(acacia_ecs::Phase::LateUpdate, flush_on_focus_loss_system);
+    #[cfg(target_arch = "wasm32")]
+    {
+        app.add_system(acacia_ecs::Phase::LateUpdate, drain_persistence_system);
+        drain_on_page_hide(app.world.resource::<acacia_storage::SaveSystem>().clone());
+    }
     app.add_system(acacia_ecs::Phase::LateUpdate, report_failed_writes_system);
     app.add_shutdown_hook("persistence", flush_persistence);
     #[cfg(feature = "scripting-rs")]
@@ -140,6 +146,11 @@ pub(crate) fn install_persistence_resources(app: &mut App, save_system: acacia_s
 /// How long exit waits for the store to finish the save operations already
 /// started; a disk that takes longer fails the hook instead of holding exit.
 const SHUTDOWN_FLUSH_TIMEOUT: Duration = Duration::from_secs(10);
+
+/// How long losing focus waits for the store: the platform may suspend or
+/// kill a backgrounded app soon after, but a frame must not stall long on
+/// a slow disk.
+const FOCUS_FLUSH_TIMEOUT: Duration = Duration::from_secs(2);
 
 /// Persistence installs before the script runtimes, and shutdown hooks run
 /// in reverse, so this runs after every script's `OnDestroy` and writes the
@@ -167,6 +178,63 @@ fn report_failed_writes(save_system: &acacia_storage::SaveSystem) {
 fn report_failed_writes_system(save_system: Option<acacia_ecs::Res<'_, acacia_storage::SaveSystem>>) {
     if let Some(save_system) = save_system {
         report_failed_writes(&save_system);
+    }
+}
+
+/// When the application loses focus, write what the store still holds: the
+/// OS may kill a backgrounded app without running the shutdown hooks. With
+/// nothing queued the flush returns at once.
+fn flush_on_focus_loss_system(
+    focus: acacia_ecs::EventReader<'_, acacia_app::app::ApplicationFocusEvent>,
+    save_system: Option<acacia_ecs::Res<'_, acacia_storage::SaveSystem>>,
+) {
+    let Some(save_system) = save_system else {
+        return;
+    };
+    if !focus.read().iter().any(|event| !event.focused) {
+        return;
+    }
+    if let Err(error) = save_system.flush(FOCUS_FLUSH_TIMEOUT) {
+        tracing::warn!("flushing saves on focus loss failed: {error}");
+    }
+    report_failed_writes(&save_system);
+}
+
+/// How long the end of a web frame spends on the store's queued writes;
+/// what is left runs at the next frame's end.
+#[cfg(target_arch = "wasm32")]
+const WEB_DRAIN_TIMEOUT: Duration = Duration::from_millis(4);
+
+/// The web has no worker thread: the store keeps its operations queued, so
+/// the saves of one frame merge into one write, and this runs them at the
+/// end of the frame.
+#[cfg(target_arch = "wasm32")]
+fn drain_persistence_system(save_system: Option<acacia_ecs::Res<'_, acacia_storage::SaveSystem>>) {
+    let Some(save_system) = save_system else {
+        return;
+    };
+    let _ = save_system.flush(WEB_DRAIN_TIMEOUT);
+}
+
+/// A page that is being hidden or closed may not run another frame, so the
+/// queue is drained once more then, with the focus bound.
+#[cfg(target_arch = "wasm32")]
+fn drain_on_page_hide(save_system: acacia_storage::SaveSystem) {
+    use wasm_bindgen::JsCast;
+
+    let Some(window) = web_sys::window() else {
+        return;
+    };
+    let on_page_hide = wasm_bindgen::closure::Closure::<dyn FnMut()>::new(move || {
+        if let Err(error) = save_system.flush(FOCUS_FLUSH_TIMEOUT) {
+            tracing::warn!("draining saves on page hide failed: {error}");
+        }
+    });
+    if window
+        .add_event_listener_with_callback("pagehide", on_page_hide.as_ref().unchecked_ref())
+        .is_ok()
+    {
+        on_page_hide.forget();
     }
 }
 

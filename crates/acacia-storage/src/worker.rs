@@ -25,13 +25,27 @@ pub(crate) enum Operation {
 
 /// Where a store's operations run.
 #[derive(Clone, Copy, PartialEq, Eq)]
-enum Runner {
+pub(crate) enum Runner {
     /// No operation has started yet, so no thread is running.
     Idle,
     /// The worker thread runs them.
     Thread,
-    /// No thread can start, as on wasm32: each runs on the caller.
+    /// The thread could not start: each runs on the caller.
     Caller,
+    /// There is no thread, as on wasm32: they wait in the queue, so that
+    /// writes made in one frame merge, until a flush runs them on its caller.
+    Deferred,
+}
+
+impl Runner {
+    /// Where a store's operations run before its first one starts.
+    pub(crate) const fn platform() -> Self {
+        if cfg!(target_arch = "wasm32") {
+            Self::Deferred
+        } else {
+            Self::Idle
+        }
+    }
 }
 
 struct State {
@@ -80,12 +94,12 @@ pub(crate) struct Worker {
 }
 
 impl Worker {
-    pub(crate) fn new() -> Self {
+    pub(crate) fn new(runner: Runner) -> Self {
         Self {
             shared: Arc::new(Shared {
                 state: Mutex::new(State {
                     queue: VecDeque::new(),
-                    runner: Runner::Idle,
+                    runner,
                     started: 0,
                     finished: 0,
                     store_dropped: false,
@@ -146,6 +160,8 @@ impl Worker {
             state.queue.push_back(job);
             drop(state);
             self.shared.queued.notify_one();
+        } else if state.runner == Runner::Deferred {
+            state.queue.push_back(job);
         } else {
             drop(state);
             job();
@@ -154,7 +170,9 @@ impl Worker {
     }
 
     /// Wait until every operation started before this call has finished, or
-    /// until `timeout` passes.
+    /// until `timeout` passes. Where operations wait for a flush, this runs
+    /// them, in order, and stops before the one that would start past the
+    /// timeout.
     pub(crate) fn flush(&self, timeout: Duration) -> Result<(), PersistenceError> {
         let mut state = self.shared.lock();
         let target = state.started;
@@ -162,6 +180,9 @@ impl Worker {
             return Ok(());
         }
         let deadline = Instant::now().checked_add(timeout);
+        if state.runner == Runner::Deferred {
+            return self.run_deferred(state, target, deadline);
+        }
         loop {
             let remaining = match deadline {
                 Some(deadline) => deadline.saturating_duration_since(Instant::now()),
@@ -184,6 +205,30 @@ impl Worker {
     }
 }
 
+impl Worker {
+    fn run_deferred<'a>(
+        &'a self,
+        mut state: MutexGuard<'a, State>,
+        target: u64,
+        deadline: Option<Instant>,
+    ) -> Result<(), PersistenceError> {
+        while state.finished < target {
+            if deadline.is_some_and(|deadline| Instant::now() >= deadline) {
+                let pending = usize::try_from(target - state.finished).unwrap_or(usize::MAX);
+                return Err(PersistenceError::FlushTimedOut { pending });
+            }
+            let Some(job) = state.queue.pop_front() else {
+                break;
+            };
+            drop(state);
+            job();
+            self.shared.finish_one();
+            state = self.shared.lock();
+        }
+        Ok(())
+    }
+}
+
 impl Drop for Worker {
     fn drop(&mut self) {
         self.shared.lock().store_dropped = true;
@@ -192,9 +237,6 @@ impl Drop for Worker {
 }
 
 fn spawn_thread(shared: &Arc<Shared>) -> Runner {
-    if cfg!(target_arch = "wasm32") {
-        return Runner::Caller;
-    }
     let thread_shared = shared.clone();
     match std::thread::Builder::new()
         .name("acacia-persistence".to_owned())

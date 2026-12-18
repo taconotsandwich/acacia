@@ -19,7 +19,7 @@ use std::collections::BTreeMap;
 use std::path::{Component, Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
-use worker::{Operation, Worker};
+use worker::{Operation, Runner, Worker};
 
 pub use acacia_core::{
     AutoSaveConfig, OptionsChangedHandle, PersistenceFieldSchema, PersistenceTypeSchema, SaveDocument, SaveMetadata,
@@ -133,8 +133,12 @@ impl Resource for SaveSystem {}
 impl SaveSystem {
     /// Build a store over `backend`. Its options document is read here, once.
     pub fn new(backend: impl PersistenceBackend + 'static, max_save_slots: u32) -> Self {
+        Self::with_worker(backend, max_save_slots, Worker::new(Runner::platform()))
+    }
+
+    fn with_worker(backend: impl PersistenceBackend + 'static, max_save_slots: u32, worker: Worker) -> Self {
         let backend: Arc<dyn PersistenceBackend> = Arc::new(backend);
-        let worker = Arc::new(Worker::new());
+        let worker = Arc::new(worker);
         Self {
             options: Options::load(backend.clone(), worker.clone()),
             backend,

@@ -81,3 +81,53 @@ fn failed_writes_are_taken_from_the_store_each_frame_and_at_shutdown() {
     app.shutdown().unwrap();
     assert_eq!(save_system.take_failed_writes(), Vec::new());
 }
+
+fn app_that_loses_focus(save_system: &SaveSystem) -> App {
+    let mut app = App::new();
+    install_persistence_resources(&mut app, save_system.clone());
+    app.world.insert_resource(acacia_app::ApplicationFocus::default());
+    app.world
+        .resource_mut::<acacia_app::ApplicationFocus>()
+        .set_focused(true);
+    app.run_once();
+    app.run_once();
+    app.world
+        .resource_mut::<acacia_app::ApplicationFocus>()
+        .set_focused(false);
+    app.run_once();
+    app
+}
+
+#[test]
+fn losing_focus_flushes_the_writes_still_queued() {
+    let backend = SlowBackend::default();
+    let written = backend.written.clone();
+    let save_system = SaveSystem::new(backend, 2);
+    let mut app = app_that_loses_focus(&save_system);
+
+    drop(save_system.write_raw_async(0, vec![1], BTreeMap::new()).unwrap());
+    app.world
+        .resource_mut::<acacia_app::ApplicationFocus>()
+        .set_focused(true);
+    app.run_once();
+    app.world
+        .resource_mut::<acacia_app::ApplicationFocus>()
+        .set_focused(false);
+    app.run_once();
+    app.run_once();
+
+    assert_eq!(*written.lock().unwrap(), vec!["saves/slot_0.bin".to_owned()]);
+}
+
+#[test]
+fn losing_focus_with_nothing_queued_writes_nothing() {
+    let backend = SlowBackend::default();
+    let written = backend.written.clone();
+    let save_system = SaveSystem::new(backend, 2);
+    let mut app = app_that_loses_focus(&save_system);
+
+    app.run_once();
+
+    assert_eq!(save_system.flush(Duration::ZERO), Ok(()));
+    assert!(written.lock().unwrap().is_empty());
+}

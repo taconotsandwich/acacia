@@ -26,7 +26,7 @@ Package: `acacia-persistence`. Zone: runtime.
 |---|---|
 | crate root (`src/lib.rs`) | `PersistenceBackend`, `SaveSystem` (typed, raw, async, and auto-save slot ops), re-exported `acacia-core` persistence types, key validation, shared magic and end checks |
 | `saves` | `SAVE_SCHEMA`, the save document codec, slot listing; `SaveDocument` and `SaveSlotInfo` come from `acacia-core` |
-| `worker` | `Worker`: one store's `acacia-persistence` thread, started by the first async operation, that runs the store's async operations and completes their `SaveTask<T>` handles; where no thread can start, as on wasm32, each runs on the caller. `Outcome` hands a result to one task, or a copy to each of many |
+| `worker` | `Worker`: one store's `acacia-persistence` thread, started by the first async operation, that runs the store's async operations and completes their `SaveTask<T>` handles; where the thread cannot start each runs on the caller, and on wasm32 they wait in the queue until `flush` runs them on its caller. `Outcome` hands a result to one task, or a copy to each of many |
 | `options` | `Options`, `OptionsDocument`, `OptionsEntry`: typed and raw options over `options.bin`, read once into a cache and written behind it on the store's worker, synchronous listeners, and managed change queue |
 | `registry` | `PersistenceRegistry`: registered options and save `PersistenceTypeSchema` catalog |
 | `backend_fs` | `FilesystemBackend`: one file per key under a root; `for_app` picks the platform data directory |
@@ -92,7 +92,10 @@ Package: `acacia-persistence`. Zone: runtime.
    operation still runs. An operation that panics fails its task with
    `WorkerPanicked` and the worker goes on. `flush` gives up after its
    timeout with `FlushTimedOut`, naming the operations left. The thread
-   ends once the store is dropped and its queue is empty.
+   ends once the store is dropped and its queue is empty. On wasm32 there
+   is no thread: operations stay queued, so the options saves of one frame
+   merge into one write, and `flush` runs them in order on its caller,
+   stopping before the one that would start past its timeout.
 8. The worker also keeps the error of every failed async write and
    delete, the latest `MAX_FAILED_WRITES`, until `take_failed_writes`, so
    a failure whose task was dropped still reaches the owner's log.
