@@ -13,9 +13,16 @@ use crate::plugins::base::{add_package_plugins_before_gpu, add_world_plugins};
 /// The packages' install up to the point a game world opens its graphics
 /// device, which a test world has none of, plus the package wiring that needs
 /// no device. The scripting host is the managed test process itself.
+///
+/// The tween package stays out: its install fixes the capacity for the life
+/// of the world, and the managed tween suites choose a capacity per test, so
+/// they initialize the runtime themselves.
 fn install_packages(app: &mut App) {
     let config = RuntimeConfig {
-        engine_packages: crate::package_ffi::enabled_packages(),
+        engine_packages: crate::package_ffi::enabled_packages()
+            .into_iter()
+            .filter(|package| package != "acacia-tweening")
+            .collect(),
         ..RuntimeConfig::default()
     };
     app.add_plugins(MinimalPlugins);
