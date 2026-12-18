@@ -19,7 +19,7 @@ Package: `acacia-navigation3d`. Zone: runtime.
 | `navigation_builder`, `bake_tiled` | `acacia_nav3d_builder_*` staging surfaces, obstacles, area modifiers, links and progress callbacks, single-mesh sync/async bakes (`acacia_nav3d_bake_handle_*`), incremental region rebake, and tiled bake results read tile by tile; `FfiNavMeshBakeSettings3D` |
 | `handle`, `registry`, `streaming`, `world` | `FfiTileCoord`, `acacia_nav3d_tile_*`, `acacia_nav3d_tiled_*`, and `acacia_nav3d_tiled_query_*` over handle tables of decoded tiles, tiled navmeshes and independent queries; streaming policies, filesystem sources and ticks; `acacia_nav3d_world_register_tiled` |
 | `navigation_debug`, `component_probe` | Loaded-navmesh stats (`FfiNavMeshStats3D`, `acacia_nav3d_loaded_agent_types`, `acacia_nav3d_get_stats`); kinds 56 to 58 for the agent, surface and obstacle components |
-| `test_fixtures` | Test grid tiles and transient worlds, with `test-fixtures` |
+| `test_fixtures` | Test grid tiles and transient worlds, with `test-fixtures`; `install_world_packages_with` sets the package install each transient world runs |
 
 ## Key types
 

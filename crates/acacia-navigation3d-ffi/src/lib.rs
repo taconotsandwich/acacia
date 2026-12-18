@@ -63,7 +63,7 @@ mod test_fixtures;
 #[cfg(feature = "test-fixtures")]
 pub use test_fixtures::{
     acacia_nav3d_tiled_bake_test_grid_tile, acacia_nav3d_tiled_free_test_bytes, acacia_test_world_install,
-    acacia_test_world_register_component, acacia_test_world_uninstall,
+    acacia_test_world_register_component, acacia_test_world_uninstall, install_world_packages_with,
 };
 
 pub fn register() {

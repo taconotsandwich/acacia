@@ -1,6 +1,16 @@
 use acacia_app::App;
 
 pub(super) fn add_core_plugins(app: &mut App) {
+    add_world_plugins(app);
+    #[cfg(feature = "scripting")]
+    {
+        crate::package_ffi::register();
+        app.add_plugin(acacia_script_cs::ScriptingPlugin);
+    }
+}
+
+/// The plugins every world carries, the scripting host aside.
+pub(super) fn add_world_plugins(app: &mut App) {
     app.add_plugin(acacia_node::NodePlugin);
     app.add_plugin(acacia_loader::AssetLoaderPlugin);
     #[cfg(feature = "profiler")]
@@ -10,11 +20,6 @@ pub(super) fn add_core_plugins(app: &mut App) {
     // Zones belong to every 2D and 3D game, whichever packages consume them.
     #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
     acacia_zone::Zones::install(&mut app.world);
-    #[cfg(feature = "scripting")]
-    {
-        crate::package_ffi::register();
-        app.add_plugin(acacia_script_cs::ScriptingPlugin);
-    }
 }
 
 #[cfg(all(test, any(feature = "dimension-2d", feature = "dimension-3d")))]

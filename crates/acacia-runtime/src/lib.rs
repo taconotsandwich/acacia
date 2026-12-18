@@ -108,6 +108,8 @@ pub use boot::{AppBoot, build_app};
 mod project_boot;
 #[cfg(feature = "project-tests")]
 mod test_boot;
+#[cfg(all(feature = "test-fixtures", feature = "scripting", feature = "acacia-navigation3d"))]
+mod test_world;
 #[cfg(feature = "project-tests")]
 pub use test_boot::{TestAppMode, TestAppOptions};
 mod project_time;

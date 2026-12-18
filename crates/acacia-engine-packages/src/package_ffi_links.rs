@@ -80,12 +80,17 @@ fn package_ffi_links_for(specs: &[EnginePackageSpec]) -> String {
          }\n\n\
          /// Run the package FFI registration an engine host runs when it builds\n\
          /// its scripting stack. The managed engine tests load the runtime\n\
-         /// library without building an app, so they call this once on load.\n\
+         /// library without building an app, so they call this once on load. It also\n\
+         /// sets the package install each of their transient test worlds runs.\n\
          #[cfg(feature = \"test-fixtures\")]\n\
          #[cfg_attr(all(windows, target_env = \"msvc\"), acacia_ffi_abi::native_export)]\n\
          #[unsafe(no_mangle)]\n\
          pub extern \"C\" fn acacia_test_package_ffi_register() {\n    \
-         acacia_ffi_abi::guard(register);\n\
+         acacia_ffi_abi::guard(|| {\n        \
+         register();\n        \
+         #[cfg(feature = \"acacia-navigation3d\")]\n        \
+         crate::test_world::install_packages_in_test_worlds();\n    \
+         });\n\
          }\n",
     );
     source

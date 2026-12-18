@@ -2,8 +2,9 @@
 //! `test-fixtures` feature.
 
 use std::collections::BTreeMap;
-use std::sync::{Mutex, PoisonError};
+use std::sync::{Mutex, OnceLock, PoisonError};
 
+use acacia_ecs::world::World;
 use acacia_ffi_abi::{HandleTable, Out};
 use acacia_scripting_core::error_buffer::set_last_error;
 use glam::Vec3;
@@ -177,9 +178,19 @@ pub extern "C" fn acacia_nav3d_tiled_free_test_bytes(ptr: *mut u8, len: u32) {
     })
 }
 
+static WORLD_PACKAGES: OnceLock<fn(&mut World)> = OnceLock::new();
+
+/// Set the install every transient test world runs once it exists, so its
+/// packages register as they do in a game world. The runtime library sets it
+/// when its test fixtures load; the first call wins.
+pub fn install_world_packages_with(installer: fn(&mut World)) {
+    let _ = WORLD_PACKAGES.set(installer);
+}
+
 /// Allocate a fresh `World`, populate it with a default `NavigationWorld3D`
-/// resource, install it on the script thread-local world pointer, and return
-/// an opaque handle. Returns zero if a world is already pinned on this thread.
+/// resource and the installed packages, install it on the script thread-local
+/// world pointer, and return an opaque handle. Returns zero if a world is
+/// already pinned on this thread.
 ///
 /// Intended only for cross-process test fixtures (the C# host-process
 /// integration suite). Production callers route through
@@ -188,11 +199,13 @@ pub extern "C" fn acacia_nav3d_tiled_free_test_bytes(ptr: *mut u8, len: u32) {
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_test_world_install() -> u64 {
     acacia_ffi_abi::guard(|| {
-        use acacia_ecs::world::World;
         use acacia_scripting_core::ffi::world_ptr::install_owned_world;
 
         let mut world = Box::new(World::new());
         world.insert_resource(NavigationWorld3D::new());
+        if let Some(install) = WORLD_PACKAGES.get() {
+            install(&mut world);
+        }
         install_owned_world(world).unwrap_or_else(|| {
             set_last_error("script world pointer already set");
             0
