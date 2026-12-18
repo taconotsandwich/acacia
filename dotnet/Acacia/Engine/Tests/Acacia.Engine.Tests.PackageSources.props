@@ -622,6 +622,7 @@
     <Compile Include="PinnedSave.cs" />
     <Compile Include="PinnedSaveV1.cs" />
     <Compile Include="SaveReferenceOrderTests.cs" />
+    <Compile Include="SaveSlotStoreTests.cs" />
     <Compile Include="TargetSave.cs" />
     <Compile Include="TargetSaveV1.cs" />
     <Compile Include="SerializationGoldenTests.MasterSave.cs" />

@@ -14,20 +14,12 @@ internal sealed class NativeSaveOperation : IContinuation, IExceptionContinuatio
     private static readonly ConcurrentDictionary<ulong, NativeSaveOperation> Running = new();
 
     private readonly ulong _handle;
-    private readonly TaskCompletionSource<NativeSaveResult> _completion = new(
-        TaskCreationOptions.RunContinuationsAsynchronously
-    );
-    private Action? _onFinished;
     private NativeSaveResult _result;
     private Exception? _error;
     private volatile bool _finished;
     private PendingContinuation? _pending;
 
-    private NativeSaveOperation(ulong handle, Action? onFinished)
-    {
-        _handle = handle;
-        _onFinished = onFinished;
-    }
+    private NativeSaveOperation(ulong handle) => _handle = handle;
 
     public bool IsCompleted => _finished;
 
@@ -35,12 +27,12 @@ internal sealed class NativeSaveOperation : IContinuation, IExceptionContinuatio
     /// Track the operation a native call started behind <paramref name="handle"/>. A zero handle
     /// means it did not start, and throws with <paramref name="message"/> and the native error.
     /// </summary>
-    internal static NativeSaveOperation Track(ulong handle, string message, Action? onFinished = null)
+    internal static NativeSaveOperation Track(ulong handle, string message)
     {
         if (handle == 0)
             throw new InvalidOperationException(global::Acacia.Engine.NativeErrors.Describe(message));
 
-        var operation = new NativeSaveOperation(handle, onFinished);
+        var operation = new NativeSaveOperation(handle);
         if (!Running.TryAdd(handle, operation))
         {
             _ = global::Acacia.Engine.NativeMethods.acacia_save_async_dispose(handle);
@@ -58,8 +50,8 @@ internal sealed class NativeSaveOperation : IContinuation, IExceptionContinuatio
     }
 
     /// <summary>
-    /// Stop tracking every operation. Leaving Play discards their native handles, and their
-    /// awaiting code with the pending continuations.
+    /// Stop tracking every operation, for leaving Play: the native administrative reset discards
+    /// their handles, and clearing the scheduler drops the code awaiting them.
     /// </summary>
     internal static void ForgetAll() => Running.Clear();
 
@@ -80,19 +72,6 @@ internal sealed class NativeSaveOperation : IContinuation, IExceptionContinuatio
         var continuation = new PredicateValueContinuation<T>(() => _finished, () => read(Result()));
         ContinuationScheduler.Add(continuation.CreatePending(cancellationToken));
         return new AcaciaAwaitable<T>(continuation);
-    }
-
-    internal Task<NativeSaveResult> WaitAsync(CancellationToken cancellationToken) =>
-        _completion.Task.WaitAsync(cancellationToken);
-
-    internal void ObserveFaults()
-    {
-        _completion.Task.ContinueWith(
-            static task => _ = task.Exception,
-            CancellationToken.None,
-            TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously,
-            TaskScheduler.Default
-        );
     }
 
     public void Register(Action continuation) => _pending?.Register(continuation);
@@ -131,14 +110,6 @@ internal sealed class NativeSaveOperation : IContinuation, IExceptionContinuatio
             _error = ex;
         }
         _finished = true;
-
-        if (_error is null)
-            _completion.TrySetResult(_result);
-        else
-            _completion.TrySetException(_error);
-        Action? onFinished = _onFinished;
-        _onFinished = null;
-        onFinished?.Invoke();
     }
 
     private unsafe NativeSaveResult TakeResult()

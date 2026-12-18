@@ -3471,6 +3471,7 @@ files = [
   "PinnedSave.cs",
   "PinnedSaveV1.cs",
   "SaveReferenceOrderTests.cs",
+  "SaveSlotStoreTests.cs",
   "TargetSave.cs",
   "TargetSaveV1.cs",
   "SerializationGoldenTests.MasterSave.cs",
