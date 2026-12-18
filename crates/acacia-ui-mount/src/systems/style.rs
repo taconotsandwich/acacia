@@ -515,8 +515,6 @@ fn resolve_dirty_styles(
                 computed
             };
 
-            crate::systems::controls::split::style(view, idx, &mut computed);
-
             // A closed runtime gate is not a style anyone wrote: it is the
             // instance's own answer to whether the element is showing, and it wins
             // over what the cascade resolved. Saying it as `display: none` is what
@@ -527,7 +525,7 @@ fn resolve_dirty_styles(
             // author rule that sets its `display` shows it. The runtime's own hint
             // and input-picker boxes are no different: the sheet hides them
             // through their owner's `:open`.
-            if !crate::systems::controls::panels::shown(view, idx) || !live.state().visible {
+            if !crate::systems::controls::panels::details_shown(view, idx) || !live.state().visible {
                 computed.display = Display::None;
             }
 

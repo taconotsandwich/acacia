@@ -540,6 +540,37 @@ impl MountedUIInstance {
         changed
     }
 
+    /// Write the declarations the engine keeps in an element's `style`
+    /// attribute after the ones the document authored, replacing what it wrote
+    /// there before, and report whether the attribute changed. The element
+    /// restyles and keeps the authored declarations, bound ones included, where
+    /// they were.
+    pub(crate) fn write_engine_style(&mut self, element: u32, css: &str) -> bool {
+        if !self.is_live(element) {
+            return false;
+        }
+        let authored = self.dom.nodes[element as usize].inline_style.len();
+        let mut declarations = self.nodes[element as usize]
+            .inline_style
+            .clone()
+            .unwrap_or_else(|| self.dom.nodes[element as usize].inline_style.clone());
+        declarations.truncate(authored);
+        declarations.extend(acacia_ui_style::parse_inline_style(css));
+        if declarations.as_slice()
+            == self.nodes[element as usize]
+                .inline_style
+                .as_deref()
+                .unwrap_or(&self.dom.nodes[element as usize].inline_style)
+        {
+            return false;
+        }
+        self.nodes[element as usize].inline_style = Some(declarations);
+        self.nodes[element as usize].style_attribute = std::sync::OnceLock::new();
+        self.structural_readers.input_changed(element);
+        self.mark_dirty_slot(element, DirtyFlags::STYLE_DIRTY);
+        true
+    }
+
     /// One value of the element `handle` names.
     pub fn value(&self, handle: UIElementId, name: &str) -> Result<Option<&str>, UIHandleRefusal> {
         let element = self.resolve(handle)?;

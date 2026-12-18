@@ -39,7 +39,14 @@ impl<'a> MountedDom<'a> {
         if name.eq_ignore_ascii_case("style") {
             return self.style_attribute(idx);
         }
-        self.dom.nodes[idx as usize].attribute(name)
+        let authored = self.dom.nodes[idx as usize].attribute(name);
+        if authored.is_none()
+            && name.eq_ignore_ascii_case("hidden")
+            && crate::systems::controls::panels::is_unselected_panel(self, idx)
+        {
+            return Some("");
+        }
+        authored
     }
 
     fn style_attribute(self, idx: u32) -> Option<&'a str> {
@@ -66,6 +73,9 @@ impl<'a> MountedDom<'a> {
     pub fn attributes(self, idx: u32) -> Vec<(String, String)> {
         let mut attributes = self.dom.nodes[idx as usize].attributes.clone();
         attributes.retain(|(name, _)| !self.nodes[idx as usize].removed.contains(name));
+        if self.value(idx, "hidden").is_some() && !attributes.iter().any(|(name, _)| name == "hidden") {
+            attributes.push(("hidden".to_owned(), String::new()));
+        }
         for (name, value) in &self.nodes[idx as usize].values {
             match attributes.iter_mut().find(|(slot, _)| slot == name) {
                 Some(slot) => slot.1.clone_from(value),
