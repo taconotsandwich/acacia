@@ -4458,6 +4458,15 @@ acacia-script-rs	Acacia.Engine	variant	BehaviorStep	Complete	unit	script
 acacia-script-rs	Acacia.Engine	variant	BehaviorStep	Continue	unit	script
 acacia-script-rs	Acacia.Engine	variant	BehaviorStep	Instantiate	data	script
 acacia-script-rs	Acacia.Engine	variant	BehaviorStep	Wait	data	script
+acacia-storage	Acacia.Engine	method	FilesystemBackend	for_app	assoc|fallible	script
+acacia-storage	Acacia.Engine	method	FilesystemBackend	new	assoc	script
+acacia-storage	Acacia.Engine	method	FilesystemBackend	root	self	script
+acacia-storage	Acacia.Engine	method	PersistenceBackend	delete	trait|fallible	script
+acacia-storage	Acacia.Engine	method	PersistenceBackend	list_keys	trait|fallible	script
+acacia-storage	Acacia.Engine	method	PersistenceBackend	read	trait|fallible	script
+acacia-storage	Acacia.Engine	method	PersistenceBackend	write	trait|fallible	script
+acacia-storage	Acacia.Engine	struct	FilesystemBackend			script
+acacia-storage	Acacia.Engine	trait	PersistenceBackend			script
 acacia-terrain	Acacia.Engine	enum	ShapeCornerKind			script
 acacia-terrain	Acacia.Engine	enum	ShapeTangentMode			script
 acacia-terrain	Acacia.Engine	field	ShapePoint	corner		script
