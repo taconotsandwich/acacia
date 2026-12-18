@@ -1,4 +1,5 @@
 * { box-sizing: border-box; }
+button, input, select, textarea { font: inherit; }
 html { width: 100%; height: 100%; overflow: hidden; }
 body { width: 100%; height: 100%; margin: 0; overflow: hidden; background-color: var(--bg-window); color: var(--text); accent-color: var(--accent); font-family: "JetBrains Mono"; font-size: 11px; }
 ::placeholder { color: var(--text-3); }

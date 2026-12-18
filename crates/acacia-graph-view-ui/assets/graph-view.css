@@ -1,4 +1,5 @@
 
+button, input, select, textarea { font: inherit; }
 html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; }
 body { background-color: var(--bg-graph, #111218); color: var(--text, #ececf2); font-family: "JetBrains Mono"; }
 .acacia-graph-view { position: relative; width: 100%; height: 100%; overflow: hidden; background-color: var(--bg-graph, #111218); color: var(--text, #ececf2); }
