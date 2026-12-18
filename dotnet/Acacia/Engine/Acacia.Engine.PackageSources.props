@@ -59,7 +59,6 @@
     <Compile Include="AssetServerAssetInterop.cs" />
     <Compile Include="AssetServerAssetState.cs" />
     <Compile Include="AssetTextReader.cs" />
-    <Compile Include="Audio/AudioClipAsset.AssetServerAssets.cs" />
     <Compile Include="BytesAsset.cs" />
     <Compile Include="TextAsset.cs" />
     <Compile Include="Rendering/TextureAsset.cs" />
@@ -98,16 +97,11 @@
     <Compile Include="EngineEventPhase.cs" />
     <Compile Include="ApplicationFocusEvent.cs" />
     <Compile Include="ApplicationQuitEvent.cs" />
-    <Compile Include="Physics2D/CollisionEvent2D.cs" />
     <Compile Include="Physics3D/CollisionEvent3D.cs" />
     <Compile Include="Physics/CombineMode.cs" />
     <Compile Include="Physics2D/ContactPoint2D.cs" />
     <Compile Include="Physics3D/ContactPoint3D.cs" />
-    <Compile Include="Physics2D/JointBrokenEvent2D.cs" />
-    <Compile Include="Physics3D/JointBrokenEvent3D.cs" />
     <Compile Include="Physics/PhysicsEventPhase.cs" />
-    <Compile Include="Physics2D/TriggerEvent2D.cs" />
-    <Compile Include="Physics3D/TriggerEvent3D.cs" />
     <Compile Include="EntityFrameCache.cs" />
     <Compile Include="EntityGuards.cs" />
     <Compile Include="EntityRef.cs" />
@@ -126,7 +120,6 @@
     <Compile Include="Rendering/FfiTypes.g.cs" />
     <Compile Include="Rendering3D/FfiTypes.g.cs" />
     <Compile Include="Video/FfiTypes.g.cs" />
-    <Compile Include="Window/FfiTypes.g.cs" />
     <Compile Include="FilePathAttribute.cs" />
     <Compile Include="FormerlyNamedAttribute.cs" />
     <Compile Include="GameplayAssemblyLoader.cs" />
@@ -638,6 +631,7 @@
     <Compile Include="CompilerServices/ImportedMorphBinding.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO;'))))">
+    <Compile Include="Audio/AudioClipAsset.AssetServerAssets.cs" />
     <Compile Include="Audio/Audio.cs" />
     <Compile Include="AudioAnalysisRead.cs" />
     <Compile Include="Audio/AudioConstantQOptions.cs" />
@@ -1600,6 +1594,9 @@
     <Compile Include="Persistence/SaveSystem.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D;'))))">
+    <Compile Include="Physics2D/TriggerEvent2D.cs" />
+    <Compile Include="Physics2D/JointBrokenEvent2D.cs" />
+    <Compile Include="Physics2D/CollisionEvent2D.cs" />
     <Compile Include="Physics2D/CharacterController2D.cs" />
     <Compile Include="Enablement/CharacterController2D.g.cs" />
     <Compile Include="Physics2D/BoxCollider2D.cs" />
@@ -1629,6 +1626,8 @@
     <Compile Include="Physics2D/SpringJoint2D.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D;'))))">
+    <Compile Include="Physics3D/TriggerEvent3D.cs" />
+    <Compile Include="Physics3D/JointBrokenEvent3D.cs" />
     <Compile Include="Physics3D/BoxCollider3D.cs" />
     <Compile Include="Physics3D/CapsuleCollider3D.cs" />
     <Compile Include="Physics3D/CharacterController3D.cs" />
@@ -2143,6 +2142,7 @@
     <Compile Include="Enablement/Buoyancy.g.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW;'))))">
+    <Compile Include="Window/FfiTypes.g.cs" />
     <Compile Include="Window/Cursor.cs" />
     <Compile Include="Window/CursorLockMode.cs" />
     <Compile Include="Window/CursorMode.cs" />

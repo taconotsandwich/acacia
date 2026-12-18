@@ -1,8 +1,10 @@
-using Acacia.Engine.Audio;
 using Acacia.Engine.Rendering3D;
 using Acacia.Engine.Serialization;
 using Acacia.Engine.Video;
 using Acacia.Engine.Zones;
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+using Acacia.Engine.Audio;
+#endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_GRAPH
 using Acacia.Engine.Graph;
 #endif

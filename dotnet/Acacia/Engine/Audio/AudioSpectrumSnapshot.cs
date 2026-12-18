@@ -1,5 +1,3 @@
-using Acacia.Engine.Window;
-
 namespace Acacia.Engine.Audio;
 
 /// <summary>One analysis, as the game reads it.</summary>

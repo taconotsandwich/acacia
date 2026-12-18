@@ -2,7 +2,6 @@
 using System.Numerics;
 using System.Text.Json;
 using Acacia.Engine.Mathematics;
-using Acacia.Engine.Physics2D;
 
 namespace Acacia.Engine.Curves;
 

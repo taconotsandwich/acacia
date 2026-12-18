@@ -1,7 +1,5 @@
 using System.Buffers;
 using Acacia.Engine.Physics;
-using Acacia.Engine.Physics2D;
-using Acacia.Engine.Physics3D;
 #if !ACACIA_BROWSER && (!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NETWORKING)
 using System.Runtime.InteropServices;
 #endif
@@ -395,17 +393,39 @@ internal static class EngineEventDispatcher
             case EngineEventId.Physics2DCollision:
             {
                 var contacts =
-                    evt.U321 == 0 ? Array.Empty<ContactPoint2D>() : DecodeContacts2D(payload, checked((int)evt.U321));
+                    evt.U321 == 0
+                        ? Array.Empty<global::Acacia.Engine.Physics2D.ContactPoint2D>()
+                        : DecodeContacts2D(payload, checked((int)evt.U321));
                 var phase = (PhysicsEventPhase)checked((byte)evt.U320);
                 Node? nodeA = TryLiveNode(evt.SourceEntity);
                 Node? nodeB = TryLiveNode(evt.TargetEntity);
                 if (nodeA is not null)
                 {
-                    Events.SendTo(nodeA, new CollisionEvent2D(nodeA, nodeB, contacts, evt.F320, evt.F321, phase));
+                    Events.SendTo(
+                        nodeA,
+                        new global::Acacia.Engine.Physics2D.CollisionEvent2D(
+                            nodeA,
+                            nodeB,
+                            contacts,
+                            evt.F320,
+                            evt.F321,
+                            phase
+                        )
+                    );
                 }
                 if (nodeB is not null)
                 {
-                    Events.SendTo(nodeB, new CollisionEvent2D(nodeB, nodeA, contacts, evt.F320, evt.F321, phase));
+                    Events.SendTo(
+                        nodeB,
+                        new global::Acacia.Engine.Physics2D.CollisionEvent2D(
+                            nodeB,
+                            nodeA,
+                            contacts,
+                            evt.F320,
+                            evt.F321,
+                            phase
+                        )
+                    );
                 }
                 break;
             }
@@ -416,18 +436,18 @@ internal static class EngineEventDispatcher
                 Node? nodeB = TryLiveNode(evt.TargetEntity);
                 if (nodeA is not null)
                 {
-                    Events.SendTo(nodeA, new TriggerEvent2D(nodeA, nodeB, phase));
+                    Events.SendTo(nodeA, new global::Acacia.Engine.Physics2D.TriggerEvent2D(nodeA, nodeB, phase));
                 }
                 if (nodeB is not null)
                 {
-                    Events.SendTo(nodeB, new TriggerEvent2D(nodeB, nodeA, phase));
+                    Events.SendTo(nodeB, new global::Acacia.Engine.Physics2D.TriggerEvent2D(nodeB, nodeA, phase));
                 }
                 break;
             }
             case EngineEventId.Physics2DJointBroken:
             {
                 Events.Send(
-                    new JointBrokenEvent2D(
+                    new global::Acacia.Engine.Physics2D.JointBrokenEvent2D(
                         TryLiveNode(evt.SourceEntity),
                         TryLiveNode(evt.TargetEntity),
                         TryLiveNode(evt.U64Aux),
@@ -449,17 +469,25 @@ internal static class EngineEventDispatcher
             case EngineEventId.Physics3DCollision:
             {
                 var contacts =
-                    evt.U321 == 0 ? Array.Empty<ContactPoint3D>() : DecodeContacts3D(payload, checked((int)evt.U321));
+                    evt.U321 == 0
+                        ? Array.Empty<global::Acacia.Engine.Physics3D.ContactPoint3D>()
+                        : DecodeContacts3D(payload, checked((int)evt.U321));
                 var phase = (PhysicsEventPhase)checked((byte)evt.U320);
                 Node? nodeA = TryLiveNode(evt.SourceEntity);
                 Node? nodeB = TryLiveNode(evt.TargetEntity);
                 if (nodeA is not null)
                 {
-                    Events.SendTo(nodeA, new CollisionEvent3D(nodeA, nodeB, contacts, evt.F320, phase));
+                    Events.SendTo(
+                        nodeA,
+                        new global::Acacia.Engine.Physics3D.CollisionEvent3D(nodeA, nodeB, contacts, evt.F320, phase)
+                    );
                 }
                 if (nodeB is not null)
                 {
-                    Events.SendTo(nodeB, new CollisionEvent3D(nodeB, nodeA, contacts, evt.F320, phase));
+                    Events.SendTo(
+                        nodeB,
+                        new global::Acacia.Engine.Physics3D.CollisionEvent3D(nodeB, nodeA, contacts, evt.F320, phase)
+                    );
                 }
                 break;
             }
@@ -470,18 +498,18 @@ internal static class EngineEventDispatcher
                 Node? nodeB = TryLiveNode(evt.TargetEntity);
                 if (nodeA is not null)
                 {
-                    Events.SendTo(nodeA, new TriggerEvent3D(nodeA, nodeB, phase));
+                    Events.SendTo(nodeA, new global::Acacia.Engine.Physics3D.TriggerEvent3D(nodeA, nodeB, phase));
                 }
                 if (nodeB is not null)
                 {
-                    Events.SendTo(nodeB, new TriggerEvent3D(nodeB, nodeA, phase));
+                    Events.SendTo(nodeB, new global::Acacia.Engine.Physics3D.TriggerEvent3D(nodeB, nodeA, phase));
                 }
                 break;
             }
             case EngineEventId.Physics3DJointBroken:
             {
                 Events.Send(
-                    new JointBrokenEvent3D(
+                    new global::Acacia.Engine.Physics3D.JointBrokenEvent3D(
                         TryLiveNode(evt.SourceEntity),
                         TryLiveNode(evt.TargetEntity),
                         TryLiveNode(evt.U64Aux),
@@ -770,34 +798,40 @@ internal static class EngineEventDispatcher
     }
 
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
-    private static ContactPoint2D[] DecodeContacts2D(ReadOnlySpan<byte> payload, int count)
+    private static global::Acacia.Engine.Physics2D.ContactPoint2D[] DecodeContacts2D(
+        ReadOnlySpan<byte> payload,
+        int count
+    )
     {
         var reader = new ArenaSpanReader(payload);
-        var contacts = new ContactPoint2D[count];
+        var contacts = new global::Acacia.Engine.Physics2D.ContactPoint2D[count];
         for (int i = 0; i < count; i++)
         {
             var pos = new System.Numerics.Vector2(reader.ReadF32(), reader.ReadF32());
             var normal = new System.Numerics.Vector2(reader.ReadF32(), reader.ReadF32());
             float penetration = reader.ReadF32();
             float impulse = reader.ReadF32();
-            contacts[i] = new ContactPoint2D(pos, normal, penetration, impulse);
+            contacts[i] = new global::Acacia.Engine.Physics2D.ContactPoint2D(pos, normal, penetration, impulse);
         }
         return contacts;
     }
 #endif
 
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
-    private static ContactPoint3D[] DecodeContacts3D(ReadOnlySpan<byte> payload, int count)
+    private static global::Acacia.Engine.Physics3D.ContactPoint3D[] DecodeContacts3D(
+        ReadOnlySpan<byte> payload,
+        int count
+    )
     {
         var reader = new ArenaSpanReader(payload);
-        var contacts = new ContactPoint3D[count];
+        var contacts = new global::Acacia.Engine.Physics3D.ContactPoint3D[count];
         for (int i = 0; i < count; i++)
         {
             var pos = new System.Numerics.Vector3(reader.ReadF32(), reader.ReadF32(), reader.ReadF32());
             var normal = new System.Numerics.Vector3(reader.ReadF32(), reader.ReadF32(), reader.ReadF32());
             float penetration = reader.ReadF32();
             float impulse = reader.ReadF32();
-            contacts[i] = new ContactPoint3D(pos, normal, penetration, impulse);
+            contacts[i] = new global::Acacia.Engine.Physics3D.ContactPoint3D(pos, normal, penetration, impulse);
         }
         return contacts;
     }

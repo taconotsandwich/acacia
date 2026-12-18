@@ -1,5 +1,4 @@
 #nullable enable
-using Acacia.Engine.Window;
 
 namespace Acacia.Engine.Animation3D;
 

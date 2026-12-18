@@ -2,8 +2,6 @@
 
 using System.Numerics;
 using Acacia.Engine.Physics;
-using Acacia.Engine.Physics2D;
-using Acacia.Engine.Physics3D;
 
 namespace Acacia.Engine;
 
@@ -103,16 +101,22 @@ internal static class PhysicsGuards
 #endif
 
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
-    internal static QueryTriggerMode3D RequireQueryTriggerMode3D(QueryTriggerMode3D value, string name) =>
-        EnumGuards.RequireDefined(value, name);
+    internal static global::Acacia.Engine.Physics3D.QueryTriggerMode3D RequireQueryTriggerMode3D(
+        global::Acacia.Engine.Physics3D.QueryTriggerMode3D value,
+        string name
+    ) => EnumGuards.RequireDefined(value, name);
 #endif
 
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
-    internal static QueryTriggerMode2D RequireQueryTriggerMode2D(QueryTriggerMode2D value, string name) =>
-        EnumGuards.RequireDefined(value, name);
+    internal static global::Acacia.Engine.Physics2D.QueryTriggerMode2D RequireQueryTriggerMode2D(
+        global::Acacia.Engine.Physics2D.QueryTriggerMode2D value,
+        string name
+    ) => EnumGuards.RequireDefined(value, name);
 
-    internal static Interpolation RequireInterpolation(Interpolation value, string name) =>
-        EnumGuards.RequireDefined(value, name);
+    internal static global::Acacia.Engine.Physics2D.Interpolation RequireInterpolation(
+        global::Acacia.Engine.Physics2D.Interpolation value,
+        string name
+    ) => EnumGuards.RequireDefined(value, name);
 #endif
 
     internal static unsafe T ReadNativeStruct<T>(Entity entity, Func<Entity, IntPtr, StatusCode> reader, string context)

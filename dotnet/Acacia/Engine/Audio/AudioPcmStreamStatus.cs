@@ -1,5 +1,3 @@
-using Acacia.Engine.Window;
-
 namespace Acacia.Engine.Audio;
 
 public readonly record struct AudioPcmStreamStatus(

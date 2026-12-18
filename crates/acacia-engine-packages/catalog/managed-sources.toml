@@ -76,7 +76,6 @@ files = [
   "AssetServerAssetInterop.cs",
   "AssetServerAssetState.cs",
   "AssetTextReader.cs",
-  "Audio/AudioClipAsset.AssetServerAssets.cs",
   "BytesAsset.cs",
   "TextAsset.cs",
   "Rendering/TextureAsset.cs",
@@ -115,16 +114,11 @@ files = [
   "EngineEventPhase.cs",
   "ApplicationFocusEvent.cs",
   "ApplicationQuitEvent.cs",
-  "Physics2D/CollisionEvent2D.cs",
   "Physics3D/CollisionEvent3D.cs",
   "Physics/CombineMode.cs",
   "Physics2D/ContactPoint2D.cs",
   "Physics3D/ContactPoint3D.cs",
-  "Physics2D/JointBrokenEvent2D.cs",
-  "Physics3D/JointBrokenEvent3D.cs",
   "Physics/PhysicsEventPhase.cs",
-  "Physics2D/TriggerEvent2D.cs",
-  "Physics3D/TriggerEvent3D.cs",
   "EntityFrameCache.cs",
   "EntityGuards.cs",
   "EntityRef.cs",
@@ -143,7 +137,6 @@ files = [
   "Rendering/FfiTypes.g.cs",
   "Rendering3D/FfiTypes.g.cs",
   "Video/FfiTypes.g.cs",
-  "Window/FfiTypes.g.cs",
   "FilePathAttribute.cs",
   "FormerlyNamedAttribute.cs",
   "GameplayAssemblyLoader.cs",
@@ -679,6 +672,7 @@ files = [
 [[projects.groups]]
 requirements = [["acacia-audio"]]
 files = [
+  "Audio/AudioClipAsset.AssetServerAssets.cs",
   "Audio/Audio.cs",
   "AudioAnalysisRead.cs",
   "Audio/AudioConstantQOptions.cs",
@@ -1710,6 +1704,9 @@ files = [
 [[projects.groups]]
 requirements = [["acacia-physics2d"]]
 files = [
+  "Physics2D/TriggerEvent2D.cs",
+  "Physics2D/JointBrokenEvent2D.cs",
+  "Physics2D/CollisionEvent2D.cs",
   "Physics2D/CharacterController2D.cs",
   "Enablement/CharacterController2D.g.cs",
   "Physics2D/BoxCollider2D.cs",
@@ -1742,6 +1739,8 @@ files = [
 [[projects.groups]]
 requirements = [["acacia-physics3d"]]
 files = [
+  "Physics3D/TriggerEvent3D.cs",
+  "Physics3D/JointBrokenEvent3D.cs",
   "Physics3D/BoxCollider3D.cs",
   "Physics3D/CapsuleCollider3D.cs",
   "Physics3D/CharacterController3D.cs",
@@ -2310,6 +2309,7 @@ files = [
 [[projects.groups]]
 requirements = [["acacia-window"]]
 files = [
+  "Window/FfiTypes.g.cs",
   "Window/Cursor.cs",
   "Window/CursorLockMode.cs",
   "Window/CursorMode.cs",

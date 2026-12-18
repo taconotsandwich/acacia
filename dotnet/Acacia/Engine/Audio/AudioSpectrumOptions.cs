@@ -1,5 +1,3 @@
-using Acacia.Engine.Window;
-
 namespace Acacia.Engine.Audio;
 
 /// <summary>How a spectrum tap analyzes.</summary>
