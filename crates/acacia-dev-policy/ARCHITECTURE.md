@@ -51,7 +51,7 @@ Package: none. Zone: dev.
   over normal and build edges, with the path to each member for failure
   messages. Development edges are left out, so a test-only dependency
   never counts against a boundary.
-- `DIMENSION_HUBS`: the three crates (`acacia`, `acacia-build`,
+- `DIMENSION_HUBS`: the two crates (`acacia-build`,
   `acacia-editor-manifest`) allowed to enable both dimensions of one
   dependency outside a gate, each with its reason.
 - `TOOLS` and `UTILITIES` (`ci_tools.rs`): the dev tool crates and the
