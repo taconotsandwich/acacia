@@ -388,3 +388,95 @@ fn runtime_settings_stage_sort_layers_for_rendering_client_only() {
             .any(|path| path == "settings/project/sort_layers.acaciadata")
     );
 }
+
+fn staged_settings_paths(data_dir: &std::path::Path) -> Vec<String> {
+    let mut staged = Vec::new();
+    for scope in ["project", "player", "user"] {
+        let Ok(entries) = std::fs::read_dir(data_dir.join("settings").join(scope)) else {
+            continue;
+        };
+        for entry in entries {
+            staged.push(format!(
+                "settings/{scope}/{}",
+                entry.unwrap().file_name().to_str().unwrap()
+            ));
+        }
+    }
+    staged.sort();
+    staged
+}
+
+/// The runtime manifest, the staged directory and the input validation lookup
+/// read one selection, skip rules included: the authoring-consumed persistence
+/// file, user scope, files that are not `.acaciadata` and settings whose
+/// provider package is not enabled are in none of them.
+#[test]
+fn manifest_staging_and_input_validation_share_one_settings_selection() {
+    let dir = tempfile::tempdir().unwrap();
+    let project_dir = dir.path();
+    std::fs::write(
+        project_dir.join("acacia.toml"),
+        "[project]\nname = \"selection\"\n[engine.packages]\nenabled = []\n",
+    )
+    .unwrap();
+    for (path, text) in [
+        ("settings/project/render_layers.acaciadata", "layer_names = \"Default\"\n"),
+        ("settings/project/input.acaciadata", "gamepad_deadzone = 0.25\n"),
+        ("settings/project/audio_mixer.acaciadata", "master_volume = 1.0\n"),
+        ("settings/project/notes.txt", "not settings\n"),
+        ("settings/player/player.acaciadata", "default_width = 1280\n"),
+        ("settings/player/persistence.acaciadata", "max_save_slots = 4\n"),
+        ("settings/user/editor.acaciadata", "grid_size = 32\n"),
+    ] {
+        write_settings_file(project_dir, path, text);
+    }
+
+    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    step_copy_project_settings(&ctx).unwrap();
+    step_write_runtime_manifest(&ctx).unwrap();
+
+    let selection = super::runtime_manifest::project_settings_selection(&ctx).unwrap();
+    let expected = vec![
+        "settings/player/player.acaciadata".to_string(),
+        "settings/project/render_layers.acaciadata".to_string(),
+    ];
+    assert_eq!(selection.manifest_paths(), expected);
+    assert_eq!(decode_runtime_manifest(&ctx).project_settings, expected);
+    assert_eq!(staged_settings_paths(&ctx.build_dir.join("data")), expected);
+    for path in &expected {
+        assert!(selection.contains_manifest_path(path));
+    }
+    assert!(!selection.contains_manifest_path("settings/project/input.acaciadata"));
+}
+
+/// With the owning package enabled, the input settings are selected, staged,
+/// listed in the manifest and found by the input validation lookup.
+#[cfg(feature = "acacia-input")]
+#[test]
+fn input_settings_are_selected_for_every_reader_when_the_input_package_is_enabled() {
+    let dir = tempfile::tempdir().unwrap();
+    let project_dir = dir.path();
+    std::fs::write(
+        project_dir.join("acacia.toml"),
+        "[project]\nname = \"selection\"\n[engine.packages]\nenabled = [\"acacia-input\"]\n",
+    )
+    .unwrap();
+    write_settings_file(
+        project_dir,
+        "settings/project/input.acaciadata",
+        "gamepad_deadzone = 0.25\n",
+    );
+
+    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    step_copy_project_settings(&ctx).unwrap();
+    step_write_runtime_manifest(&ctx).unwrap();
+
+    let input = "settings/project/input.acaciadata";
+    let selection = super::runtime_manifest::project_settings_selection(&ctx).unwrap();
+    assert!(selection.contains_manifest_path(input));
+    assert_eq!(decode_runtime_manifest(&ctx).project_settings, vec![input.to_string()]);
+    assert_eq!(
+        staged_settings_paths(&ctx.build_dir.join("data")),
+        vec![input.to_string()]
+    );
+}

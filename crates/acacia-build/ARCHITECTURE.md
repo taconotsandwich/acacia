@@ -47,7 +47,9 @@ Package: none. Zone: tooling.
   cache and asset directories, the engine source and output roots
   (`acacia-paths`, resolved once beside the engine identity) every step
   reads, and what earlier steps hand to later ones (plugin outputs,
-  script reference fields, zone schemas). A build
+  script reference fields, zone schemas) and the one runtime settings
+  selection (`ProjectSettingsSelection`, taken on first use) that
+  `runtime.bin`, staging and input validation all read. A build
   writes under the project's `builds` directory, by target and profile
   (by host profile for `bare`); a server build adds a `server` level.
 - `BuildOptions`: what a caller may change without editing the project:

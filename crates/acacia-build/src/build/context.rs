@@ -84,6 +84,9 @@ pub struct BuildContext {
     /// release builds — it is validated at build entry against the target and
     /// profile before it reaches the C# compile step.
     pub managed_mode_override: Option<ManagedHostMode>,
+    /// The runtime settings files this build lists, stages and validates,
+    /// selected on first use.
+    pub(super) project_settings: std::sync::OnceLock<super::runtime_manifest::ProjectSettingsSelection>,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -241,6 +244,7 @@ impl BuildContext {
             native_zone_schemas: Vec::new(),
             managed_zone_schema_manifest: None,
             managed_mode_override: None,
+            project_settings: std::sync::OnceLock::new(),
         })
     }
 
