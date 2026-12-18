@@ -31,7 +31,6 @@ acacia-navigation3d = [
 acacia-physics2d = [
     "dep:acacia-physics2d",
     "dep:acacia-physics2d-rapier",
-    "acacia-audio?/dimension-2d",
     "acacia-audio?/physics-2d",
     "acacia-navigation2d?/physics-2d",
     "acacia-terrain?/physics-2d",
@@ -41,7 +40,6 @@ acacia-physics3d = [
     "dep:acacia-physics3d",
     "dep:acacia-physics3d-rapier",
     "acacia-animation3d?/physics",
-    "acacia-audio?/dimension-3d",
     "acacia-audio?/physics-3d",
     "acacia-tilemap?/physics-3d",
     "acacia-water?/physics-3d",
