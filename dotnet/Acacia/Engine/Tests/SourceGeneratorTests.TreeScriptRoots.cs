@@ -16,6 +16,7 @@ public partial class SourceGeneratorTests
         const string source = """
             using System.Collections.Generic;
             using Acacia.Engine;
+            using Acacia.Engine.Rendering;
 
             namespace Game
             {

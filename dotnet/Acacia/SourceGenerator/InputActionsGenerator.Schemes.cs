@@ -111,7 +111,8 @@ namespace Acacia.SourceGenerator
                     + "UnsafeAccessorKind.Constructor)]"
             );
             sb.AppendLine(
-                "    private static extern global::Acacia.Engine.Input.ControlScheme CreateScheme(ulong id, string name);"
+                "    private static extern global::Acacia.Engine.Input.ControlScheme "
+                    + "CreateScheme(ulong id, string name);"
             );
             foreach (ControlSchemeInfo scheme in schemes)
             {

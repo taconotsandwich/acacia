@@ -1,6 +1,5 @@
 using System.Runtime.InteropServices;
 using Acacia.Engine.Audio;
-using Acacia.Engine.Window;
 using Xunit;
 
 namespace Acacia.Engine.Tests;

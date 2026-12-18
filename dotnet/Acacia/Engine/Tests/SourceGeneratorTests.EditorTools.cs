@@ -33,7 +33,7 @@ public partial class SourceGeneratorTests
     {
         const string source = """
             using Acacia.Editor.Authoring;
-            using Acacia.Engine.Cameras3D;
+            using Acacia.Engine.Rendering3D;
 
             namespace Studio
             {

@@ -42,7 +42,7 @@ namespace Acacia.Engine
     }
     public abstract class Component3D : Component {}
     public abstract class AcaciaScript : Component {}
-    namespace Cameras3D
+    namespace Rendering3D
     {
         public sealed class Camera3D : Component3D {}
     }

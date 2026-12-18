@@ -236,6 +236,7 @@ namespace Acacia.SourceGenerator
             source.AppendLine("using Acacia.Engine;");
             source.AppendLine("using Acacia.Engine.Mathematics;");
             source.AppendLine("using Acacia.Engine.Rendering;");
+            source.AppendLine("using Acacia.Engine.Rendering3D;");
             source.AppendLine();
             source.Append("namespace ").Append(descriptor.Namespace).AppendLine(";");
             source.AppendLine();
