@@ -1,6 +1,6 @@
 use acacia_core::Rect;
 use acacia_ui_style::{ComputedStyle, LengthPercentage, LengthPercentageAuto};
-use acacia_ui_text::ShapedText;
+use acacia_ui_text::{ShapedLine, ShapedText};
 use std::collections::HashMap;
 
 use crate::mounted::MountedUIInstance;
@@ -98,19 +98,37 @@ pub(super) fn inline_parent_origin(
 pub(super) fn translate_shape(shape: &mut ShapedText, x: f32, y: f32) {
     for line in &mut shape.lines {
         line.top += y;
-        line.y += y;
-        for glyph in &mut line.glyphs {
-            glyph.layout_x += x;
-            glyph.x += x;
-            glyph.y += y;
-        }
-        // The rules are placed against the same origin as the glyphs they
-        // mark, so a shape that moves takes them with it.
-        for rule in &mut line.decorations {
-            rule.x += x;
-            rule.underline_top += y;
-            rule.line_through_top += y;
-            rule.overline_top += y;
-        }
+        move_line_content(line, x, y);
+    }
+}
+
+/// Put the baseline of every line of `shape` where a line box built on whole
+/// device pixels, at `device_ratio` device pixels per layout pixel, holds
+/// it: as far below the line's top as [`crate::mounted::line_span`] reaches
+/// above it, the place an inline formatting context gives the same text.
+pub(in crate::systems) fn place_baselines_on_device_pixels(shape: &mut ShapedText, device_ratio: f32) {
+    for line in &mut shape.lines {
+        let [above, _] = crate::mounted::line_span(line.ascent, line.descent, line.line_height, device_ratio);
+        let shift = line.top + above - line.y;
+        move_line_content(line, 0.0, shift);
+    }
+}
+
+/// Move what `line` draws -- its baseline, its glyphs and its rules -- by `x`
+/// and `y`, leaving its top where it is.
+fn move_line_content(line: &mut ShapedLine, x: f32, y: f32) {
+    line.y += y;
+    for glyph in &mut line.glyphs {
+        glyph.layout_x += x;
+        glyph.x += x;
+        glyph.y += y;
+    }
+    // The rules are placed against the same origin as the glyphs they mark,
+    // so a line that moves takes them with it.
+    for rule in &mut line.decorations {
+        rule.x += x;
+        rule.underline_top += y;
+        rule.line_through_top += y;
+        rule.overline_top += y;
     }
 }

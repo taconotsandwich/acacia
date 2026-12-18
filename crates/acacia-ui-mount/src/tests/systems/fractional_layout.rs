@@ -1,6 +1,8 @@
 //! Boxes keep the fractions layout gives them: text is as wide as its glyphs,
 //! a box as wide as its measured lines breaks them where the measure did, and
 //! a pointer reads the same fractional boxes paint snaps onto device pixels.
+//! Lines are built from font metrics on whole device pixels, so a canvas
+//! whose window changes scale is laid out again.
 
 use super::*;
 use crate::systems::hit_test::hit_test_canvas_from_window;
@@ -106,5 +108,98 @@ fn a_pointer_hits_the_third_paint_shows_under_it() {
                 "{scale}: the pointer on device pixel {pixel}, at {centre}"
             );
         }
+    }
+}
+
+/// Text sits in its line with its content area on whole device pixels: the
+/// baseline is the font's ascent on device pixels below the line's top, past
+/// half of what the line height leaves around that content area. JetBrains
+/// Mono's 20.4px ascent and 6px descent at 20px make a 26px `normal` line
+/// with the baseline 20px down at one device pixel per layout pixel, and a
+/// 26.5px one with it 20.5px down at two; a 31px line puts it 22.5px and
+/// 22.75px down. A paragraph and a flex item's text place it alike, every
+/// glyph sits on it, and the content area stays inside the line.
+#[test]
+fn text_sits_in_its_line_with_its_content_area_on_device_pixels() {
+    let html = r#"<style>
+        html, body { margin: 0; }
+        div { font-size: 20px; }
+        .tall { line-height: 31px; }
+        .flex { display: flex; }
+    </style><div id="normal">ab</div><div id="tall" class="tall">ab</div>
+    <div id="flex" class="flex">ab</div><div id="tall-flex" class="tall flex">ab</div>"#;
+    for (scale, content, normal, tall) in [
+        (1.0_f32, [20.0, 6.0], [26.0, 20.0], [31.0, 22.5]),
+        (2.0, [20.5, 6.0], [26.5, 20.5], [31.0, 22.75]),
+    ] {
+        let (world, entity) = input_canvas_scaled(html, (200.0 * scale) as u32, (200.0 * scale) as u32, scale.into());
+        let state = canvas(&world, entity);
+        let on_device_pixels = |length: f32| (length * scale).round() / scale;
+        for (selector, [line_height, baseline]) in [
+            ("#normal", normal),
+            ("#tall", tall),
+            ("#flex", normal),
+            ("#tall-flex", tall),
+        ] {
+            let text = state
+                .dom()
+                .direct_text_nodes(node_index(&world, entity, selector))
+                .next()
+                .expect("the box holds its text");
+            let line = &state.shaped_text[&text].lines[0];
+            assert_eq!(
+                [line.line_height, line.y - line.top],
+                [line_height, baseline],
+                "{scale}: {selector}"
+            );
+            for glyph in &line.glyphs {
+                assert_eq!(glyph.y, line.y, "{scale}: {selector}: a glyph off the baseline");
+            }
+            let [above, below] = [line.ascent, line.descent].map(on_device_pixels);
+            assert_eq!([above, below], content, "{scale}: {selector}: the content area");
+            assert!(
+                line.y - above >= line.top && line.y + below <= line.top + line.line_height,
+                "{scale}: {selector}: the content area leaves the line: {line:?}"
+            );
+        }
+    }
+}
+
+/// A window that moves to a display of another scale lays its canvas out
+/// again, though the canvas keeps its size, and its lines are built on the
+/// new display's device pixels; a frame that changes nothing lays nothing
+/// out.
+#[test]
+fn a_new_device_ratio_lays_the_canvas_out_again() {
+    let html = r#"<style>
+        html, body { margin: 0; }
+        div { font-size: 20px; }
+    </style><div id="normal">ab</div>"#;
+    let (mut world, entity) = input_canvas_scaled(html, 200, 200, 1.0);
+    let normal = node_index(&world, entity, "#normal");
+    let height = |world: &acacia_ecs::World| canvas(world, entity).layout_rect(normal).unwrap().height;
+    assert_eq!(height(&world), 26.0);
+    for (scale, expected) in [(2.0_f32, 26.5), (1.0, 26.0)] {
+        {
+            let window = world.resource_mut::<acacia_window::WindowState>();
+            window.width = (200.0 * scale) as u32;
+            window.height = (200.0 * scale) as u32;
+            window.scale_factor = scale.into();
+        }
+        crate::test_support::take();
+        crate::systems::ui_frame_context_system(&mut world);
+        crate::systems::ui_layout_system(&mut world);
+        assert!(
+            crate::test_support::take().contains(&crate::test_support::Work::Layout(normal)),
+            "{scale}: the scale change lays the box out again"
+        );
+        assert_eq!(height(&world), expected, "{scale}: the line on the new device pixels");
+
+        crate::systems::ui_frame_context_system(&mut world);
+        crate::systems::ui_layout_system(&mut world);
+        assert!(
+            !crate::test_support::take().contains(&crate::test_support::Work::Layout(normal)),
+            "{scale}: the same scale again lays nothing out"
+        );
     }
 }

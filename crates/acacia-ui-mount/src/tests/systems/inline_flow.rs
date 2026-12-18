@@ -251,6 +251,10 @@ fn flex_baseline_and_inline_vertical_align_position_items_accurately() {
     );
 }
 
+/// A `normal` line height is the first available font's ascent, descent and
+/// line gap, each on whole device pixels as Chrome puts them: JetBrains
+/// Mono's 20.4px ascent and 6px descent at 20px make a 26px line at one
+/// device pixel per layout pixel and a 26.5px one at two.
 #[test]
 fn a_normal_line_height_is_the_first_fonts_ascent_descent_and_line_gap() {
     use acacia_ui_style::units::FontMetrics;
@@ -270,31 +274,44 @@ fn a_normal_line_height_is_the_first_fonts_ascent_descent_and_line_gap() {
             <div id="percent">a</div>
         </body>
     "#;
-    let (world, entity) = input_canvas(html, 500, 400);
-    let state = canvas(&world, entity);
-    let height = |selector| {
-        let node = node_index(&world, entity, selector);
-        state.layout_rect(node).unwrap().height
-    };
+    for (scale, expected) in [(1.0_f32, 26.0), (2.0, 26.5)] {
+        let (world, entity) = crate::test_support::systems::input_canvas_scaled(
+            html,
+            (500.0 * scale) as u32,
+            (400.0 * scale) as u32,
+            scale.into(),
+        );
+        let state = canvas(&world, entity);
+        let height = |selector| {
+            let node = node_index(&world, entity, selector);
+            state.layout_rect(node).unwrap().height
+        };
 
-    let style = state.style(node_index(&world, entity, "#normal"));
-    let font = state
-        .font_metrics
-        .unit_metrics(&style.font_family, style.font_weight, style.font_style);
-    let (Some(ascent), Some(descent), Some(line_gap)) = (font.ascent, font.descent, font.line_gap) else {
-        panic!("the test font states its vertical metrics: {font:?}");
-    };
+        let style = state.style(node_index(&world, entity, "#normal"));
+        let font = state
+            .font_metrics
+            .unit_metrics(&style.font_family, style.font_weight, style.font_style);
+        let (Some(ascent), Some(descent), Some(line_gap)) = (font.ascent, font.descent, font.line_gap) else {
+            panic!("the test font states its vertical metrics: {font:?}");
+        };
+        let on_device_pixels = |em: f32| (em * 20.0 * scale).round() / scale;
 
-    let normal = height("#normal");
-    assert_eq!(
-        normal,
-        (ascent + descent + line_gap) * 20.0,
-        "the box keeps the fractional height of its line; font={font:?}"
-    );
-    assert_ne!(normal, 24.0, "not the fixed 1.2em");
-    assert_eq!(height("#explicit"), 30.0);
-    assert_eq!(height("#number"), 40.0);
-    assert_eq!(height("#percent"), 30.0);
+        let normal = height("#normal");
+        assert_eq!(
+            normal,
+            on_device_pixels(ascent) + on_device_pixels(descent) + on_device_pixels(line_gap),
+            "{scale}: each metric on whole device pixels; font={font:?}"
+        );
+        assert_eq!(normal, expected, "{scale}: font={font:?}");
+        assert_ne!(
+            normal,
+            (ascent + descent + line_gap) * 20.0,
+            "{scale}: not the font's own fractional sum"
+        );
+        assert_eq!(height("#explicit"), 30.0, "{scale}");
+        assert_eq!(height("#number"), 40.0, "{scale}");
+        assert_eq!(height("#percent"), 30.0, "{scale}");
+    }
 }
 
 #[test]

@@ -586,8 +586,15 @@ impl Formatter<'_> {
         let min_lh = shaped_line.line_height.max(self.default_line_height);
         self.current_line_mut().min_height = self.current_line().min_height.max(min_lh);
 
-        let line_span_ascent = shaped_line.y - shaped_line.top;
-        let line_span_descent = (shaped_line.line_height - line_span_ascent).max(0.0);
+        // The text's content area on whole device pixels, as the strut's is,
+        // with the line height's leading split evenly around it.
+        let [line_span_ascent, line_span_descent] = crate::mounted::line_span(
+            shaped_line.ascent,
+            shaped_line.descent,
+            shaped_line.line_height,
+            self.state.view().device_ratio(),
+        );
+        let line_span_descent = line_span_descent.max(0.0);
         let source_line = shaped_line.source_line;
         let line_rtl = shaped_line.rtl;
         // What each item's glyphs share: where its inline boxes put its

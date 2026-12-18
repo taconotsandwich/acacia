@@ -491,6 +491,7 @@ impl MountedUIInstance {
                 text_fields: &self.text_fields,
                 parts: &self.parts,
                 fonts: &self.font_metrics,
+                device_ratio: self.device_ratio,
             },
             &mut self.layout_tree,
         );

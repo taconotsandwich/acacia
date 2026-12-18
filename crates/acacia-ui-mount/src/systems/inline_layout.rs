@@ -10,7 +10,7 @@ pub(crate) mod cache;
 mod collect;
 mod edges;
 mod format;
-mod geometry;
+pub(in crate::systems) mod geometry;
 mod inputs;
 mod install;
 mod lines;

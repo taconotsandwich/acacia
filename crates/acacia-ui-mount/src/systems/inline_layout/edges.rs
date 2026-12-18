@@ -248,7 +248,8 @@ impl FontBox {
 }
 
 /// The [`FontBox`] of a box styled `style`, with its text drawn `scale`
-/// times its computed size.
+/// times its computed size. Its ascent and descent are on whole device
+/// pixels, as the `normal` line height built from them is.
 pub(super) fn font_box(state: &MountedUIInstance, style: &ComputedStyle, scale: f32) -> FontBox {
     use acacia_ui_style::units::FontMetrics;
 
@@ -256,10 +257,11 @@ pub(super) fn font_box(state: &MountedUIInstance, style: &ComputedStyle, scale: 
         .font_metrics
         .unit_metrics(&style.font_family, style.font_weight, style.font_style);
     let font_size = style.font_size * scale;
+    let view = state.view();
     FontBox {
         font_size,
-        ascent: metrics.ascent.unwrap_or(FALLBACK_ASCENT) * font_size,
-        descent: metrics.descent.unwrap_or(FALLBACK_DESCENT) * font_size,
+        ascent: view.on_device_pixels(metrics.ascent.unwrap_or(FALLBACK_ASCENT) * font_size),
+        descent: view.on_device_pixels(metrics.descent.unwrap_or(FALLBACK_DESCENT) * font_size),
         x_height: metrics.x_height.unwrap_or(FALLBACK_X_HEIGHT) * font_size,
     }
 }

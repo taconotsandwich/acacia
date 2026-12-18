@@ -105,6 +105,8 @@ Package: `acacia-ui`. Zone: runtime.
 16. Cascade and `MountedDom::line_height` measure `ch`, `ex`, `normal` in the
     instance's `FontMetricsSource`; a new snapshot restyles font-measuring
     elements only, a root font size or line height change `rem`/`rlh` ones.
+    Line boxes put fonts' ascent, descent and gap on the window's device
+    pixels, as Chrome does (`mounted::line_span`); a new scale relays out.
 17. Interaction, select, text, `value`, `dir` and child edits notify the
     selector and automatic-direction readers they affect; only elements
     whose matches flip restyle. Cell span writes invalidate layout.
@@ -132,15 +134,13 @@ Package: `acacia-ui`. Zone: runtime.
 ## Features
 
 - `authoring`: `authoring` in `acacia-api-desc`, `acacia-binary`, `acacia-node`.
-- `test-support`: `test_support`, `acacia-ui-compiler` and
-  `acacia-ui-style/test-support`; for UI/editor dev-dependencies.
+- `test-support`: `test_support`, `acacia-ui-compiler` and `acacia-ui-style/test-support`; for UI/editor dev-dependencies.
 
 ## Testing
 
 - `src/tests/`: `systems/` (one file per pass, `controls/`), `mounted/`,
   `presentation/`, `popup/`, `snapshot/`, `extension/`, `packages/`;
-  `action_stream/listeners.rs` covers listener slots and listeners that
-  change the tree during dispatch.
+  `action_stream/listeners.rs` covers listener slots and listeners that change the tree during dispatch.
 - Steps: `breadth.acacia-ui-mount`; `viewport.canvas-pointer-mapping`
   (`scaled_overlay_pointer_maps_viewport_position_to_canvas_layout`).
 
