@@ -24,7 +24,7 @@ use acacia_audio_spatial::spatial::rooms::{RoomGraph2D, Space2D};
 use acacia_audio_spatial::spatial::rooms::{RoomGraph3D, Space3D};
 use acacia_audio_spatial::{
     AudioPortal, AudioRoom, AudioSurface, AudioZoneBindings, GeometryDimension, MultiPositionEmitter,
-    PreparedAudioReverbZonesInternal, ZoneOverrides, compile_audio_reverb_zones,
+    PreparedAudioReverbZonesInternal, compile_audio_reverb_zones,
 };
 use acacia_core::{AssetId, AssetState, Entity};
 #[cfg(feature = "dimension-2d")]
@@ -63,7 +63,6 @@ pub(in crate::plugin) fn install_rooms(app: &mut App) {
     app.world.register_component::<AudioSurface>("AudioSurface");
     app.world
         .register_component::<MultiPositionEmitter>("MultiPositionEmitter");
-    ZoneOverrides::register(&mut app.world);
     let registry = app.world.resource_mut::<NodeComponentRegistry>();
     register_audio_room_descriptor(registry);
     register_audio_portal_descriptor(registry);

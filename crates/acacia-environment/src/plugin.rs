@@ -18,7 +18,7 @@ pub struct EnvironmentPlugin;
 impl Plugin for EnvironmentPlugin {
     fn build(&self, app: &mut App) {
         app.world.register_component::<Atmosphere>("Atmosphere");
-        crate::ZoneOverrides::register(&mut app.world);
+        crate::zone_overrides::ZoneOverrides::register(&mut app.world);
         app.world.register_component::<VolumetricFog>("VolumetricFog");
         app.world.register_component::<SkyCubemap>("SkyCubemap");
         app.world.register_component::<VolumetricClouds>("VolumetricClouds");

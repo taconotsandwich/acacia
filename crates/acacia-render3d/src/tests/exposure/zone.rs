@@ -18,7 +18,7 @@ fn zoned_world() -> World {
     let mut world = World::new();
     world.register_component::<Camera3D>("Camera3D");
     acacia_zone::Zones::install(&mut world);
-    crate::ZoneOverrides::register(&mut world);
+    crate::zone_overrides::ZoneOverrides::register(&mut world);
     world
 }
 

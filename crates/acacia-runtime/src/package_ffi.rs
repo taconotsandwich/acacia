@@ -83,3 +83,92 @@ pub fn register() {
 pub extern "C" fn acacia_test_package_ffi_register() {
     acacia_ffi_abi::guard(register);
 }
+
+/// The engine packages this build enables: those whose runtime features
+/// are all on.
+#[cfg(feature = "test-fixtures")]
+pub(crate) fn enabled_packages() -> Vec<String> {
+    [
+        #[cfg(feature = "acacia-core")]
+        "acacia-core",
+        #[cfg(feature = "scripting")]
+        "acacia-script-cs",
+        #[cfg(feature = "scripting-rs")]
+        "acacia-script-rs",
+        #[cfg(feature = "acacia-input")]
+        "acacia-input",
+        #[cfg(feature = "acacia-rendering")]
+        "acacia-rendering",
+        #[cfg(feature = "acacia-compute")]
+        "acacia-compute",
+        #[cfg(feature = "acacia-window")]
+        "acacia-window",
+        #[cfg(feature = "acacia-rendering2d")]
+        "acacia-rendering2d",
+        #[cfg(feature = "acacia-animation2d")]
+        "acacia-animation2d",
+        #[cfg(feature = "acacia-tilemap")]
+        "acacia-tilemap",
+        #[cfg(feature = "acacia-lighting2d")]
+        "acacia-lighting2d",
+        #[cfg(feature = "acacia-post")]
+        "acacia-post",
+        #[cfg(feature = "acacia-rendering3d")]
+        "acacia-rendering3d",
+        #[cfg(feature = "acacia-terrain2d")]
+        "acacia-terrain2d",
+        #[cfg(feature = "acacia-terrain3d")]
+        "acacia-terrain3d",
+        #[cfg(feature = "acacia-tilemap3d")]
+        "acacia-tilemap3d",
+        #[cfg(feature = "acacia-ui")]
+        "acacia-ui",
+        #[cfg(feature = "acacia-audio")]
+        "acacia-audio",
+        #[cfg(feature = "acacia-graph")]
+        "acacia-graph",
+        #[cfg(feature = "acacia-video")]
+        "acacia-video",
+        #[cfg(feature = "acacia-physics")]
+        "acacia-physics",
+        #[cfg(feature = "acacia-physics2d")]
+        "acacia-physics2d",
+        #[cfg(feature = "acacia-physics3d")]
+        "acacia-physics3d",
+        #[cfg(feature = "acacia-cloth")]
+        "acacia-cloth",
+        #[cfg(feature = "acacia-environment3d")]
+        "acacia-environment3d",
+        #[cfg(feature = "acacia-animation3d")]
+        "acacia-animation3d",
+        #[cfg(feature = "acacia-timeline")]
+        "acacia-timeline",
+        #[cfg(feature = "acacia-tweening")]
+        "acacia-tweening",
+        #[cfg(feature = "acacia-cameras")]
+        "acacia-cameras",
+        #[cfg(feature = "acacia-navigation")]
+        "acacia-navigation",
+        #[cfg(feature = "acacia-navigation2d")]
+        "acacia-navigation2d",
+        #[cfg(feature = "acacia-navigation3d")]
+        "acacia-navigation3d",
+        #[cfg(feature = "acacia-networking")]
+        "acacia-networking",
+        #[cfg(feature = "acacia-persistence")]
+        "acacia-persistence",
+        #[cfg(feature = "acacia-behavior")]
+        "acacia-behavior",
+        #[cfg(feature = "acacia-collections")]
+        "acacia-collections",
+        #[cfg(feature = "acacia-particles2d")]
+        "acacia-particles2d",
+        #[cfg(feature = "acacia-particles3d")]
+        "acacia-particles3d",
+        #[cfg(feature = "acacia-water")]
+        "acacia-water",
+    ]
+    .into_iter()
+    .map(str::to_owned)
+    .collect()
+}

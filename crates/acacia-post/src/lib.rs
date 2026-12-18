@@ -97,7 +97,7 @@ pub use tonemap::{AcaciaTonemapFeature, TonemapConfig};
 pub use volumetric::AcaciaVolumetricFeature;
 #[cfg(feature = "post3d")]
 pub use volumetric_config::VolumetricConfig;
-pub use zone::{BloomOverride, ColorGradingOverride, TonemapOverride, ZoneOverrides};
+pub use zone::{BloomOverride, ColorGradingOverride, TonemapOverride};
 #[cfg(feature = "post3d")]
 pub use zone::{DepthOfFieldOverride, MotionBlurOverride};
 

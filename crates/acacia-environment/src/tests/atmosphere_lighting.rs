@@ -80,7 +80,7 @@ fn zones_change_each_outputs_atmosphere_without_changing_the_scene() {
     use acacia_zone::{Zone3D, ZoneLayerMask, ZoneProfile, ZoneQuery, ZoneShape3D, ZoneValue, Zones};
     let (mut world, _, _) = scene();
     acacia_zone::Zones::install(&mut world);
-    crate::ZoneOverrides::register(&mut world);
+    crate::zone_overrides::ZoneOverrides::register(&mut world);
     let clear = primary(&mut world);
     let profile = Handle::new(AssetId::new());
     assert!(profile.set_loading());

@@ -22,6 +22,18 @@ mod render_support;
 
 pub(crate) fn add_platform_plugins_before_gpu(app: &mut App, config: &RuntimeConfig) {
     core::add_core_plugins(app);
+    add_package_plugins_before_gpu(app, config);
+}
+
+/// The plugins every world carries, the scripting host aside.
+#[cfg(all(feature = "test-fixtures", feature = "scripting"))]
+pub(crate) fn add_world_plugins(app: &mut App) {
+    core::add_world_plugins(app);
+}
+
+/// The packages' plugins that build without a graphics device, on top of the
+/// core plugins.
+pub(crate) fn add_package_plugins_before_gpu(app: &mut App, config: &RuntimeConfig) {
     render_support::add_render_asset_plugins(app, config);
     domain::add_domain_plugins(app, config);
     media::add_media_plugins(app, config);

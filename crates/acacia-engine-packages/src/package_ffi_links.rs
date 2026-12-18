@@ -86,8 +86,31 @@ fn package_ffi_links_for(specs: &[EnginePackageSpec]) -> String {
          #[unsafe(no_mangle)]\n\
          pub extern \"C\" fn acacia_test_package_ffi_register() {\n    \
          acacia_ffi_abi::guard(register);\n\
-         }\n",
+         }\n\n\
+         /// The engine packages this build enables: those whose runtime features\n\
+         /// are all on.\n\
+         #[cfg(feature = \"test-fixtures\")]\n\
+         pub(crate) fn enabled_packages() -> Vec<String> {\n    \
+         [\n",
     );
+    for spec in specs {
+        let features = spec.runtime_features;
+        if features.is_empty() {
+            continue;
+        }
+        let clauses = features
+            .iter()
+            .map(|feature| format!("feature = \"{feature}\""))
+            .collect::<Vec<_>>()
+            .join(", ");
+        let condition = if features.len() == 1 {
+            clauses
+        } else {
+            format!("all({clauses})")
+        };
+        source.push_str(&format!("        #[cfg({condition})]\n        \"{}\",\n", spec.id));
+    }
+    source.push_str("    ]\n    .into_iter()\n    .map(str::to_owned)\n    .collect()\n}\n");
     source
 }
 

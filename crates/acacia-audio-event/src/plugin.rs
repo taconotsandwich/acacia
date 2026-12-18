@@ -72,6 +72,7 @@ mod reflect;
 mod spatial;
 pub mod spawn;
 mod sync;
+mod zone_overrides;
 pub(crate) use mixer_settings::apply_event_settings;
 pub use output_mode::switch_audio_output_mode;
 pub use spawn::AudioSpawnOptions;
@@ -182,7 +183,7 @@ fn build_audio_plugin(app: &mut App, output_mode: RuntimeOwnership) {
     app.world.register_component::<AudioListener2D>("AudioListener2D");
     #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
     register_audio_node_components(app);
-    acacia_audio_spatial::ZoneOverrides::register(&mut app.world);
+    zone_overrides::ZoneOverrides::register(&mut app.world);
 
     if app.world.get_resource::<AudioMixerSettings>().is_none() {
         app.register_settings::<AudioMixerSettings>();

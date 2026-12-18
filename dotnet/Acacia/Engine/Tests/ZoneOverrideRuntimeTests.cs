@@ -108,8 +108,9 @@ public sealed partial class ZoneOverrideRuntimeTests
             Assert.Equal(before.Get("mode"), block.Get("mode"));
 
             Assert.Equal(AssetId.Empty, ZoneProfileAsset.Load(AssetId.Empty).Id);
-            var noServer = Assert.Throws<ZoneError>(() => profile.Publish(AssetId.Empty));
-            Assert.Equal(ZoneErrorCode.UnavailableContent, noServer.Code);
+            var published = profile.Publish(AssetId.Empty);
+            Assert.NotEqual(AssetId.Empty, published.Id);
+            Assert.Equal(published.Id, profile.Publish(published.Id).Id);
             byte[] encoded = profile.Encode();
             using var redecoded = ZoneProfileAsset.Decode(encoded);
             Assert.Equal(profile.Get(parity), redecoded.Get(parity));
@@ -175,7 +176,7 @@ public sealed partial class ZoneOverrideRuntimeTests
     }
 
     [Fact]
-    public void AudioReverbSendRegistersFromZoneOverridesAndRoundTripsWithZoneProfile()
+    public void AudioReverbSendRegistersWithTheAudioPackageAndRoundTripsWithZoneProfile()
     {
         var schema = AudioReverbSend.Schema;
         Assert.Equal("acacia.audio.ReverbSend", schema.TypeName);
@@ -201,13 +202,6 @@ public sealed partial class ZoneOverrideRuntimeTests
 
         WithTestWorld(() =>
         {
-            using (var batch = ZoneOverrideRegistry.BeginRegistration("acacia-audio-spatial-test"))
-            {
-                using var s = batch.Register<AudioReverbSend>();
-                batch.Commit();
-            }
-
-            global::Acacia.Engine.Audio.ZoneOverrides.Register();
             using var reverb = ZoneOverrideRegistry.Register<AudioReverbSend>();
             var send = new AudioReverbSend
             {

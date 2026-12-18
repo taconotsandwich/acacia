@@ -194,6 +194,26 @@ fn a_reloaded_profile_reaches_the_next_evaluation() {
     assert_eq!(density_at(&mut world, Vec3::ZERO), 0.75);
 }
 
+#[test]
+fn publishing_a_profile_needs_the_world_asset_server() {
+    let profile = profile(partial_fog());
+    let error = profile
+        .publish(&node_world(false), AssetId::NIL)
+        .map(|_| ())
+        .unwrap_err();
+    assert_eq!(error.code, crate::ZoneErrorCode::UnavailableContent);
+}
+
+#[test]
+fn a_published_profile_loads_and_republishing_under_its_id_replaces_it() {
+    let world = node_world(true);
+    let first = profile(partial_fog()).publish(&world, AssetId::NIL).unwrap();
+    assert!(first.get().is_some());
+    let again = ZoneProfile::new().publish(&world, first.id()).unwrap();
+    assert_eq!(again.id(), first.id());
+    assert!(again.get().is_some());
+}
+
 fn hydrate<Z: NodeComponent>(world: &mut World, zone: &Z) -> Entity {
     let deserialize = world
         .resource::<NodeComponentRegistry>()

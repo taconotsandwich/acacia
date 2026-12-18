@@ -247,7 +247,7 @@ public sealed class ZoneQueryRuntimeTests
                 Assert.Equal(-0.5f, fallback.Compensation);
             }
 
-            using var batch = ZoneOverrideRegistry.BeginRegistration("acacia-rendering3d-query-test");
+            using var batch = ZoneOverrideRegistry.BeginRegistration("acacia-render3d");
             using var exp = batch.Register<ExposureOverride>();
             batch.Commit();
 

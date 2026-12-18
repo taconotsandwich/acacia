@@ -124,7 +124,6 @@ pub use acacia_audio_spatial::AudioReflectSettings;
 pub use acacia_audio_spatial::AudioReverbSend;
 pub use acacia_audio_spatial::AudioRoom;
 pub use acacia_audio_spatial::AudioSurfaceMaterial;
-pub use acacia_audio_spatial::ZoneOverrides;
 pub use acacia_audio_voice::voice::monitor::VoiceMonitor;
 pub use acacia_audio_voice::voice::oscillator::AudioOscillatorOptions;
 pub use acacia_audio_voice::voice::preset::AudioPreset;

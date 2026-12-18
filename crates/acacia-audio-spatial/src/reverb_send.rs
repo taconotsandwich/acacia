@@ -1,7 +1,7 @@
 use acacia_audio_core::AudioError;
 use acacia_derive::ZoneOverride;
-use acacia_ecs::{Resource, World};
-use acacia_zone::{ZoneError, ZoneOverrideRegistry, ZoneRange, ZoneType, ZoneValue, Zones};
+use acacia_ecs::Resource;
+use acacia_zone::{ZoneRange, ZoneType, ZoneValue};
 
 /// Maximum distinct reverb buses mixed concurrently across active audio send zones.
 pub const MAX_REVERB_BUSES: usize = 8;
@@ -67,33 +67,10 @@ impl AudioReverbSend {
     }
 }
 
-/// Cached typed binding for audio zone overrides registered on a [`World`].
+/// Cached typed binding for audio zone overrides registered on a world.
 #[derive(Clone)]
 pub struct AudioZoneBindings {
     pub reverb_send: ZoneType<AudioReverbSend>,
 }
 
 impl Resource for AudioZoneBindings {}
-
-/// Registers `acacia-audio-spatial` zone override schemas into a zone registry.
-pub struct ZoneOverrides;
-
-impl ZoneOverrides {
-    /// Ensure zone resources are installed and register audio zone override schemas on `world`.
-    pub fn register(world: &mut World) {
-        Zones::install(world);
-        let binding = {
-            let registry = world.resource::<ZoneOverrideRegistry>();
-            Self::register_to(&registry).expect("acacia-audio-spatial zone schema")
-        };
-        world.insert_resource(AudioZoneBindings { reverb_send: binding });
-    }
-
-    /// Register audio zone override schemas directly on `registry`, returning the typed binding.
-    pub fn register_to(registry: &ZoneOverrideRegistry) -> Result<ZoneType<AudioReverbSend>, ZoneError> {
-        let batch = registry.begin_registration("acacia-audio-spatial")?;
-        let binding = batch.register::<AudioReverbSend>()?;
-        batch.commit()?;
-        Ok(binding)
-    }
-}

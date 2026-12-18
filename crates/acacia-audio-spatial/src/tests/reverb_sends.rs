@@ -47,7 +47,7 @@ use crate::reverb_snapshot::{RecordedAudioRoomSend3D, RecordedAudioSoftSend3D};
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use crate::{
     AudioListener, AudioRoom, AudioZoneBindings, GeometryDimension, ListenerSet, ListenerState, ListenerZoneFilter,
-    ZoneLayerMask, ZoneMix, ZoneOverrides, compile_audio_reverb_zones,
+    ZoneLayerMask, ZoneMix, compile_audio_reverb_zones,
 };
 use crate::{AudioReverbSend, PreparedAudioReverbZones, RecordedAudioReverbZones};
 
@@ -86,6 +86,19 @@ fn listener_at(position: Vec3, dimension: GeometryDimension, layers: u32) -> Lis
         .set_zone_filter(0, ListenerZoneFilter { dimension, layers })
         .unwrap();
     listeners
+}
+
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+fn register_zone_overrides(world: &mut World) {
+    Zones::install(world);
+    let reverb_send = {
+        let registry = world.resource::<acacia_zone::ZoneOverrideRegistry>();
+        let batch = registry.begin_registration("acacia-audio-spatial").unwrap();
+        let reverb_send = batch.register::<AudioReverbSend>().unwrap();
+        batch.commit().unwrap();
+        reverb_send
+    };
+    world.insert_resource(AudioZoneBindings { reverb_send });
 }
 
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
@@ -199,7 +212,7 @@ fn reverb_send_schema_validates_bounds_and_playback_requirements() {
 #[test]
 fn normalized_send_scales_above_one_and_preserves_priority_occlusion() {
     let mut world = World::new();
-    ZoneOverrides::register(&mut world);
+    register_zone_overrides(&mut world);
     let bindings = world.resource::<AudioZoneBindings>().clone();
 
     let mut add_sphere = |radius: f32, priority: i32, send_value: AudioReverbSend| {
@@ -265,7 +278,7 @@ fn normalized_send_scales_above_one_and_preserves_priority_occlusion() {
 #[test]
 fn zone_weight_scales_its_send_inside_and_across_the_blend() {
     let mut world = World::new();
-    ZoneOverrides::register(&mut world);
+    register_zone_overrides(&mut world);
     let bindings = world.resource::<AudioZoneBindings>().clone();
     let zone = world.spawn();
     world.add_component(zone, WorldTransform3D::default());
@@ -298,7 +311,7 @@ fn zone_weight_scales_its_send_inside_and_across_the_blend() {
 #[test]
 fn eligibility_filters_out_high_priority_zones_before_group_coverage() {
     let mut world = World::new();
-    ZoneOverrides::register(&mut world);
+    register_zone_overrides(&mut world);
     let bindings = world.resource::<AudioZoneBindings>().clone();
 
     let e_masked = world.spawn();
@@ -364,7 +377,7 @@ fn eligibility_filters_out_high_priority_zones_before_group_coverage() {
 #[test]
 fn rotated_boxes_listener_masks_and_disabled_zones_work() {
     let mut world = World::new();
-    ZoneOverrides::register(&mut world);
+    register_zone_overrides(&mut world);
     let bindings = world.resource::<AudioZoneBindings>().clone();
 
     let entity = world.spawn();
@@ -427,7 +440,7 @@ fn rotated_boxes_listener_masks_and_disabled_zones_work() {
 #[test]
 fn more_than_64_regions_compile_and_rejects_9th_bus_empty_bus_or_unknown_bus() {
     let mut world = World::new();
-    ZoneOverrides::register(&mut world);
+    register_zone_overrides(&mut world);
     let bindings = world.resource::<AudioZoneBindings>().clone();
 
     for i in 0..80 {
@@ -463,7 +476,7 @@ fn more_than_64_regions_compile_and_rejects_9th_bus_empty_bus_or_unknown_bus() {
     );
 
     let mut world8 = World::new();
-    ZoneOverrides::register(&mut world8);
+    register_zone_overrides(&mut world8);
     let bindings8 = world8.resource::<AudioZoneBindings>().clone();
     let mut entities = Vec::new();
     for bus in 0..8u32 {
@@ -524,7 +537,7 @@ fn more_than_64_regions_compile_and_rejects_9th_bus_empty_bus_or_unknown_bus() {
     assert!(compile_world(&mut world8, &replacement, &HashMap::new(), |_| None).is_err());
 
     let mut empty_world = World::new();
-    ZoneOverrides::register(&mut empty_world);
+    register_zone_overrides(&mut empty_world);
     let empty_bindings = empty_world.resource::<AudioZoneBindings>().clone();
     let e_empty = empty_world.spawn();
     empty_world.add_component(e_empty, WorldTransform3D::default());
@@ -551,7 +564,7 @@ fn more_than_64_regions_compile_and_rejects_9th_bus_empty_bus_or_unknown_bus() {
 #[test]
 fn room_entity_evaluates_once_via_hard_membership_alongside_soft_zones() {
     let mut world = World::new();
-    ZoneOverrides::register(&mut world);
+    register_zone_overrides(&mut world);
     let bindings = world.resource::<AudioZoneBindings>().clone();
 
     let hall = AudioRoom {
@@ -639,7 +652,7 @@ fn room_entity_evaluates_once_via_hard_membership_alongside_soft_zones() {
 #[test]
 fn polygon_stack_depth_and_zero_alloc_for_complex_2d_and_3d_shapes() {
     let mut world = World::new();
-    ZoneOverrides::register(&mut world);
+    register_zone_overrides(&mut world);
     let bindings = world.resource::<AudioZoneBindings>().clone();
 
     let n = 512usize;

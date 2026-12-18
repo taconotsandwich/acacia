@@ -15,10 +15,10 @@ pub(crate) struct EnvironmentZoneBindings {
 #[cfg(feature = "runtime-render")]
 impl Resource for EnvironmentZoneBindings {}
 
-pub struct ZoneOverrides;
+pub(crate) struct ZoneOverrides;
 
 impl ZoneOverrides {
-    pub fn register(world: &mut World) {
+    pub(crate) fn register(world: &mut World) {
         Zones::install(world);
         let (atmosphere, cloud_coverage) = {
             let registry = world.resource::<ZoneOverrideRegistry>();

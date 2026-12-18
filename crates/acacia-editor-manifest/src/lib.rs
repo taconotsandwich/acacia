@@ -78,7 +78,7 @@ pub fn build_builtin_manifest() -> Result<DescriptorManifest, acacia_node::NodeE
     // their descriptors when the registry already exists.
     app.add_plugin(NodePlugin);
     #[cfg(feature = "editor-package-acacia-post")]
-    acacia_post::ZoneOverrides::register(&mut app.world);
+    acacia_post::install_fullscreen_pipelines(&mut app.world);
     #[cfg(feature = "editor-package-acacia-rendering3d")]
     {
         app.add_plugin(RenderPlugin3D);

@@ -165,7 +165,7 @@ fn zones_enable_motion_blur_and_control_amount_and_radius() {
             .unwrap()
             .effects = CameraEffects::NONE;
         acacia_zone::Zones::install(&mut view.app.world);
-        acacia_post::ZoneOverrides::register(&mut view.app.world);
+        acacia_post::install_fullscreen_pipelines(&mut view.app.world);
         let binding = view
             .app
             .world
