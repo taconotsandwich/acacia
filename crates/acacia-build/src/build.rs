@@ -142,7 +142,7 @@ use assets::{
 #[cfg(test)]
 use browser_wasm::{prepare_browser_wasm_publish_cache, stage_browser_wasm_release_runtime};
 use bundle_step::step_bundle;
-use content_groups::{step_generate_catalog, step_pack_content_groups};
+use content_groups::{step_generate_catalog, step_pack_content_groups, step_validate_input_maps};
 pub use context::{BuildContext, OwnedHostSelection};
 use context::{validate_engine_package_target_support, validate_platform_build_package};
 use engine_paths::resolve_engine_paths;
@@ -486,9 +486,7 @@ fn build_context_outcome(mut ctx: BuildContext, options: BuildOptions) -> BuildE
             progress.run(BuildStage::MergePackageAssets, || {
                 step_merge_package_assets(&ctx, &import_service)
             })?;
-            progress.run(BuildStage::ValidateAudioBuses, || {
-                step_validate_project_audio_buses(&ctx)
-            })?;
+            validate_project_data(&mut progress, &ctx)?;
             let managed = run_native_steps_then_compile_scripts(&mut progress, &ctx)?;
             let shaders = progress.run(BuildStage::CompileShaders, || step_build_shader_library(&ctx))?;
             progress.run(BuildStage::BuildNativePlugins, || step_build_native_plugins(&mut ctx))?;
@@ -535,6 +533,16 @@ fn build_context_outcome(mut ctx: BuildContext, options: BuildOptions) -> BuildE
         stages: progress.into_stages(),
         bundle_size,
     }
+}
+
+fn validate_project_data<W: std::io::Write>(
+    progress: &mut BuildProgress<W>,
+    ctx: &BuildContext,
+) -> Result<(), BuildError> {
+    progress.run(BuildStage::ValidateProjectData, || {
+        step_validate_project_audio_buses(ctx)?;
+        step_validate_input_maps(ctx)
+    })
 }
 
 fn run_native_steps_then_compile_scripts<W: std::io::Write>(

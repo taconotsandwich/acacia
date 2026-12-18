@@ -7,17 +7,20 @@ use acacia_core::AssetId;
 use acacia_input::{INPUT_ACTION_MAP_ASSET_TYPE, InputResource, InputSettings, config::InputConfig};
 use std::collections::HashSet;
 
+/// Checks the project's input schemes and every packed input action map asset
+/// against them. The schemes come from the authored settings file the build's
+/// one settings selection lists, so this runs before anything is staged.
 pub(super) fn validate_input_assets(
     context: &BuildContext,
     outputs: &ImportOutputIndex,
     excluded: &HashSet<AssetId>,
 ) -> Result<(), BuildError> {
-    let path = context.paths.data_dir().join("settings/project/input.acaciadata");
     let selected = crate::build::runtime_manifest::project_settings_selection(context)?;
     let mut input = if selected.contains_manifest_path("settings/project/input.acaciadata") {
-        let bytes = std::fs::read(&path)?;
-        let mut table =
-            acacia_app::settings::decode_settings_table(&bytes).map_err(ContentGroupBuildError::DecodeInputSettings)?;
+        let path = context.project_dir.join("settings/project/input.acaciadata");
+        let text = std::fs::read_to_string(&path)?;
+        let mut table = acacia_app::settings::decode_authored_settings_table(text.as_bytes())
+            .map_err(ContentGroupBuildError::DecodeInputSettings)?;
         InputSettings::from_settings_table(&table).map_err(ContentGroupBuildError::LoadInputSettings)?;
         table
             .entry("input".to_string())

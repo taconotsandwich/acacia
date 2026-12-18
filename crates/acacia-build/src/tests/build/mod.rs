@@ -79,6 +79,7 @@ fn build_and_pack_content_groups(ctx: &BuildContext) -> Result<shader_validation
     if store.manifest(&target).is_none() {
         ensure_import_target(&ctx.project_dir, &target);
     }
+    step_validate_input_maps(ctx)?;
     let shaders = step_build_shader_library(ctx)?;
     step_pack_content_groups(ctx)?;
     Ok(shaders)

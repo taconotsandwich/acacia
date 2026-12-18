@@ -69,9 +69,9 @@ support, opens the import store, and creates the `BuildContext`.
 `build_context_outcome` then validates host, window, release and managed-mode
 settings, the platform package and the scripting package, and runs
 `BuildStage` in order, timing each: resolve packages, import assets, merge
-package assets, validate audio buses, run native build steps, compile scripts,
-compile shaders, build native plugins, write `runtime.bin`, stage project
-settings, pack nodes (and check emitters), pack content groups, write
+package assets, validate project data (audio buses and input maps, read from
+the one settings selection), run native build steps, compile scripts, compile
+shaders, build native plugins, write `runtime.bin`, stage project settings, pack nodes (and check emitters), pack content groups, write
 `catalog.bin`, compile the runtime, stage the player (`step_link`), bundle
 (with native build step outputs), and optionally measure the bundle. The
 import service shuts down after node packing.
