@@ -6,6 +6,7 @@ pub use crate::CameraSourceKind;
 pub use crate::CameraViewport;
 pub use crate::EnvironmentEffects;
 pub use crate::RenderingPath;
+pub use crate::ScreenSize;
 pub use crate::SortLayerSettings;
 pub use crate::camera::ExposureMode;
 pub use crate::material::TextureSampler;
