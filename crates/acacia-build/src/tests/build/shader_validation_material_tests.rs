@@ -294,6 +294,59 @@ fn pack_bakes_authored_material_shader_and_instance_metadata() {
 }
 
 #[test]
+fn build_warns_that_no_renderer_draws_a_custom_material_pass_tag() {
+    let dir = tempfile::tempdir().unwrap();
+    let project_dir = dir.path();
+    write_material_source_project(project_dir, &["acacia-rendering"]);
+    let descriptor = stylized_material_shader_toml("project://assets/shaders/stylized.wgsl")
+        + r#"
+[[passes]]
+name = "outline"
+phase = "outline"
+vertex_entry = "vs_main"
+fragment_entry = "fs_main"
+"#;
+    std::fs::write(project_dir.join("assets/materials/stylized.acaciadata"), descriptor).unwrap();
+
+    let ctx = BuildContext::new(
+        project_dir,
+        BuildProfile::Dev,
+        TargetPlatform::Linux,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
+    let report = import_for_build_report(&ctx);
+    assert_eq!(report.project_materials.material_shader_compiles, 1);
+
+    let shaders = build_and_pack_content_groups(&ctx).unwrap();
+    let material = "assets/materials/stylized.acaciadata";
+    let outline = acacia_render::material::MaterialPassTag::new("outline");
+    assert_eq!(
+        shaders.material_pass_tags,
+        std::collections::BTreeMap::from([
+            (
+                acacia_render::material::MaterialPassTag::OPAQUE,
+                std::collections::BTreeSet::from([material.to_owned()]),
+            ),
+            (outline, std::collections::BTreeSet::from([material.to_owned()])),
+        ])
+    );
+
+    let renderers = step_write_runtime_manifest(&ctx).unwrap();
+    assert_eq!(
+        material_pass_tag_warnings(&ctx, &renderers, &shaders),
+        [
+            format!(
+                "the default Camera3D renderer skips the material passes tagged 'outline': \
+                 it draws only the built-in tags (in {material})"
+            ),
+            format!("no renderer in the project draws the material passes tagged 'outline' (in {material})"),
+        ]
+    );
+}
+
+#[test]
 fn build_reuses_stage2_client_outputs_without_recompiling() {
     let dir = tempfile::tempdir().unwrap();
     let project_dir = dir.path();

@@ -43,6 +43,14 @@ pub enum ShaderBuildError {
         source: acacia_shader::ShaderCodecError,
     },
 
+    #[cfg(feature = "acacia-rendering")]
+    #[error("compiled material shader {asset_id} failed to decode: {source}")]
+    DecodeCompiledMaterialShader {
+        asset_id: AssetId,
+        #[source]
+        source: acacia_binary::ValueError,
+    },
+
     #[error(
         "project shader '{shader}' ('{path}') contains compute entry points \
          but the project does not enable the 'acacia-compute' engine package"

@@ -9,6 +9,8 @@ mod shader;
 pub use instance::{MATERIAL_INSTANCE_SCHEMA, MaterialInstance, MaterialInstanceDescriptor, MaterialInstanceTexture};
 pub use loader::{MaterialInstanceLoader, MaterialShaderLoader};
 pub use pass_tag::MaterialPassTag;
+#[cfg(any(feature = "authoring", test))]
+pub use pass_tag::{MaterialPassTagDiagnostic, material_pass_tag_diagnostics};
 pub use sampler::TextureSampler;
 pub use shader::{
     MATERIAL_SHADER_SCHEMA, MaterialBlendMode, MaterialCullMode, MaterialPass, MaterialPassDescriptor,
