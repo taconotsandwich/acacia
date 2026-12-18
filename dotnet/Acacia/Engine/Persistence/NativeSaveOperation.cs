@@ -6,8 +6,8 @@ namespace Acacia.Engine.Persistence;
 /// <summary>
 /// A save slot or options operation that runs on the store's worker behind a native handle, which
 /// the <c>acacia_save_async_*</c> exports complete. <see cref="Tick"/> takes the result of every
-/// finished operation on the script thread, and code awaiting one resumes in the same frame's
-/// <see cref="ContinuationScheduler.Tick"/>.
+/// finished operation on the script thread, and code awaiting one, on any thread, resumes on the
+/// script thread in the same frame's <see cref="ContinuationScheduler.Tick"/>.
 /// </summary>
 internal sealed class NativeSaveOperation : IContinuation, IExceptionContinuation
 {

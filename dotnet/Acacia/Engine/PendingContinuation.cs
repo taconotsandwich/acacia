@@ -2,6 +2,11 @@ namespace Acacia.Engine;
 
 internal sealed class PendingContinuation
 {
+    // Marks a continuation the scheduler found ready and retired. An awaiter on
+    // another thread can register after that tick; its callback is then handed
+    // back to the scheduler so it still runs on the script thread.
+    private static readonly Action Retired = static () => { };
+
     private readonly Func<bool> _predicate;
     private Action? _callback;
 
@@ -21,7 +26,11 @@ internal sealed class PendingContinuation
 
     public bool IsReady() => _predicate();
 
-    public void Register(Action callback) => _callback = callback;
+    public void Register(Action callback)
+    {
+        if (ReferenceEquals(Interlocked.Exchange(ref _callback, callback), Retired))
+            ContinuationScheduler.Add(this);
+    }
 
-    public void Invoke() => _callback?.Invoke();
+    public void Invoke() => Interlocked.Exchange(ref _callback, Retired)?.Invoke();
 }

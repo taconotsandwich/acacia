@@ -5,7 +5,8 @@ namespace Acacia.Engine.Tests;
 
 // Save slots over a native store that keeps its keys in memory: the store's worker runs async
 // operations in the order they started, each awaitable finishes on the script thread in the
-// frame its operation does, and the blocking members reach the store from any thread.
+// frame its operation does, whichever thread awaits it, and the blocking members reach the
+// store from any thread.
 [Collection("ContinuationScheduler")]
 public sealed class SaveSlotStoreTests : IDisposable
 {
@@ -131,6 +132,46 @@ public sealed class SaveSlotStoreTests : IDisposable
         Assert.Null(failure);
         Assert.Equal((true, "cave"), (existed, readBack));
         Assert.Equal("cave", SaveSystem.Read<SlotSave>(1).Data?.level);
+    }
+
+    [Fact]
+    public void AsyncMembers_AwaitedOnAThreadWithNoWorld_ResumeOnTheScriptThread()
+    {
+        if (!NativePersistenceStore.IsAvailable)
+            return;
+        using var store = new NativePersistenceStore();
+        CancellationToken token = TestToken;
+        int scriptThread = Environment.CurrentManagedThreadId;
+        int? writeResumedOn = null;
+        int? readResumedOn = null;
+        string? readBack = null;
+        Task? written = null;
+        Task? reading = null;
+
+        var worker = new Thread(() =>
+        {
+            written = Run(async () =>
+            {
+                await SaveSystem.WriteAsync(3, new SlotSave { level = "tower" }, null, token);
+                writeResumedOn = Environment.CurrentManagedThreadId;
+            });
+            reading = Run(async () =>
+            {
+                readBack = (await SaveSystem.ReadAsync<SlotSave>(3, token)).Data?.level;
+                readResumedOn = Environment.CurrentManagedThreadId;
+            });
+        });
+        worker.Start();
+        worker.Join();
+        Assert.False(written!.IsCompleted || reading!.IsCompleted);
+
+        store.FinishFrame();
+
+        Assert.True(written.IsCompletedSuccessfully);
+        Assert.True(reading!.IsCompletedSuccessfully);
+        Assert.Equal(scriptThread, writeResumedOn);
+        Assert.Equal(scriptThread, readResumedOn);
+        Assert.Equal("tower", readBack);
     }
 
     [Fact]

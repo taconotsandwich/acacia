@@ -79,9 +79,9 @@ public static partial class SaveSystem
 
     // The async members run on the store's worker in the order they start, after every earlier
     // async operation on the same slot, from C# or Rust. Each awaitable finishes on the script
-    // thread in the frame its operation does; a call that cannot start throws here, and one
-    // that fails throws from the await. A cancelled token stops the awaiting code from resuming
-    // and leaves the operation running.
+    // thread in the frame its operation does, whichever thread awaits it; a call that cannot
+    // start throws here, and one that fails throws from the await. A cancelled token stops the
+    // awaiting code from resuming and leaves the operation running.
 
     public static AcaciaAwaitable WriteAsync<T>(
         int slotIndex,

@@ -224,6 +224,62 @@ public class AsyncTests : IDisposable
     }
 
     [Fact]
+    public void Add_From_Other_Threads_Resumes_On_The_Ticking_Thread()
+    {
+        const int Workers = 4;
+        const int PerWorker = 256;
+        int tickingThread = Environment.CurrentManagedThreadId;
+        int resumed = 0;
+        int resumedElsewhere = 0;
+        var workers = new Thread[Workers];
+        for (int worker = 0; worker < Workers; worker++)
+        {
+            workers[worker] = new Thread(() =>
+            {
+                for (int index = 0; index < PerWorker; index++)
+                {
+                    var pending = new PendingContinuation(() => true);
+                    ContinuationScheduler.Add(pending);
+                    pending.Register(() =>
+                    {
+                        resumed++;
+                        if (Environment.CurrentManagedThreadId != tickingThread)
+                            resumedElsewhere++;
+                    });
+                }
+            });
+        }
+
+        foreach (Thread worker in workers)
+            worker.Start();
+        while (Array.Exists(workers, thread => thread.IsAlive))
+            ContinuationScheduler.Tick();
+        foreach (Thread worker in workers)
+            worker.Join();
+        ContinuationScheduler.Tick();
+
+        Assert.Equal(Workers * PerWorker, resumed);
+        Assert.Equal(0, resumedElsewhere);
+    }
+
+    [Fact]
+    public void Register_After_The_Tick_That_Found_It_Ready_Resumes_On_The_Next_Tick()
+    {
+        int invoked = 0;
+        var pending = new PendingContinuation(() => true);
+        ContinuationScheduler.Add(pending);
+        ContinuationScheduler.Tick();
+
+        pending.Register(() => invoked++);
+        Assert.Equal(0, invoked);
+
+        ContinuationScheduler.Tick();
+        Assert.Equal(1, invoked);
+        ContinuationScheduler.Tick();
+        Assert.Equal(1, invoked);
+    }
+
+    [Fact]
     public void Runtime_Timing_State_Rejects_Invalid_Internal_Values()
     {
         Assert.Throws<ArgumentOutOfRangeException>(() => Time.DeltaTime = float.NaN);
