@@ -7,6 +7,7 @@ use acacia_engine_packages::{
 };
 use acacia_project::manifest::{BuildHostKind, BuildHostProfile, HostSelection, ImportCacheRetry, ProjectManifest};
 
+use super::runtime::runtime_engine_package_ids_for_build;
 use crate::error::BuildError;
 use crate::platform::{BuildProfile, ManagedHostMode, ResolvedBuildTarget, TargetPlatform};
 
@@ -54,6 +55,11 @@ pub struct BuildContext {
     /// package set stays intact; the package catalog selects a headless native
     /// feature for each package so simulation data cannot disappear silently.
     pub role: ImportRole,
+    /// The enabled engine packages whose runtime code ships in this role's
+    /// product, in `engine_packages` order. Every step asks whether a package
+    /// is live in the product here (`runtime_includes`), so the catalog's
+    /// per-role features answer it in one place.
+    pub(super) runtime_packages: Vec<String>,
     /// Output paths (data-dir-relative) for native plugin dylibs produced
     /// by `step_build_native_plugins`, keyed by manifest plugin name. Copied
     /// into `RuntimeManifest::native_plugins` by `step_write_runtime_manifest`.
@@ -189,6 +195,7 @@ impl BuildContext {
             engine_packages
         };
         super::node_validation::validate_compiled_build_packages(engine_packages.enabled().iter().map(String::as_str))?;
+        let runtime_packages = runtime_engine_package_ids_for_build(&engine_packages, role);
         let mut build_dir = if target == TargetPlatform::Bare {
             let (profile_name, _) = host_selection
                 .profile()
@@ -236,6 +243,7 @@ impl BuildContext {
             asset_dir,
             package_dirs: Vec::new(),
             role,
+            runtime_packages,
             native_plugin_outputs: std::collections::HashMap::new(),
             native_plugin_script_manifests: std::collections::HashMap::new(),
             embedded_native_plugins: Vec::new(),
@@ -288,11 +296,16 @@ impl BuildContext {
         self.role == ImportRole::Server
     }
 
+    /// Whether `package` is enabled and its runtime code ships in this role's
+    /// product.
+    pub(super) fn runtime_includes(&self, package: &str) -> bool {
+        self.runtime_packages.iter().any(|included| included == package)
+    }
+
     pub(super) fn uses_audio_worklet(&self) -> bool {
         self.target == TargetPlatform::Web
-            && !self.is_server()
             && self.manifest.build.features.audio_web_worklet
-            && self.engine_packages.contains("acacia-audio")
+            && self.runtime_includes("acacia-audio")
     }
 
     pub(super) fn runtime_cargo_profile(&self) -> &'static str {
@@ -373,12 +386,13 @@ pub(super) fn validate_platform_build_package(
     Ok(())
 }
 
+/// Refuses a target the product's runtime packages cannot compile for;
+/// `runtime_packages` is the role's set (`BuildContext::runtime_packages`).
 pub(super) fn validate_engine_package_target_support(
     target: TargetPlatform,
-    packages: &ResolvedEnginePackages,
-    role: ImportRole,
+    runtime_packages: &[String],
 ) -> Result<(), BuildError> {
-    if role == ImportRole::Server || !packages.contains("acacia-video") || target.is_native_host() {
+    if !runtime_packages.iter().any(|package| package == "acacia-video") || target.is_native_host() {
         return Ok(());
     }
     // Measured rather than assumed, and the two cases have different fixes.

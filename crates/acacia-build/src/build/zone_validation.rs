@@ -62,9 +62,7 @@ struct ManagedField {
 
 pub(super) fn build_zone_registry(ctx: &BuildContext) -> Result<ZoneOverrideRegistry, BuildError> {
     let registry = ZoneOverrideRegistry::new_runtime();
-    if !ctx.is_server() {
-        register_engine_schemas(&registry, ctx)?;
-    }
+    register_engine_schemas(&registry, ctx)?;
     register_native_schemas(&registry, ctx)?;
     register_managed_schemas(&registry, ctx)?;
     Ok(registry)
@@ -230,7 +228,7 @@ fn zone_err(context: &str, source: acacia_zone::ZoneError) -> BuildError {
 
 fn register_engine_schemas(registry: &ZoneOverrideRegistry, ctx: &BuildContext) -> Result<(), BuildError> {
     #[cfg(feature = "acacia-post")]
-    if ctx.engine_packages.contains("acacia-post") {
+    if ctx.runtime_includes("acacia-post") {
         let batch = registry
             .begin_registration("acacia-post")
             .map_err(|e| zone_err("register acacia-post zone schemas", e))?;
@@ -244,7 +242,7 @@ fn register_engine_schemas(registry: &ZoneOverrideRegistry, ctx: &BuildContext) 
             .register::<acacia_post::TonemapOverride>()
             .map_err(|e| zone_err("register acacia-post tonemap schema", e))?;
         #[cfg(feature = "acacia-rendering3d")]
-        if ctx.engine_packages.contains("acacia-rendering3d") {
+        if ctx.runtime_includes("acacia-rendering3d") {
             batch
                 .register::<acacia_post::DepthOfFieldOverride>()
                 .map_err(|e| zone_err("register acacia-post depth of field schema", e))?;
@@ -258,13 +256,13 @@ fn register_engine_schemas(registry: &ZoneOverrideRegistry, ctx: &BuildContext) 
     }
 
     #[cfg(feature = "acacia-rendering3d")]
-    if ctx.engine_packages.contains("acacia-rendering3d") {
+    if ctx.runtime_includes("acacia-rendering3d") {
         register_pair::<acacia_material::ContactShadowOverride>(registry, "acacia-material")?;
         register_pair::<acacia_render3d::ExposureOverride>(registry, "acacia-render3d")?;
     }
 
     #[cfg(feature = "acacia-environment3d")]
-    if ctx.engine_packages.contains("acacia-environment3d") {
+    if ctx.runtime_includes("acacia-environment3d") {
         let batch = registry
             .begin_registration("acacia-environment")
             .map_err(|e| zone_err("register acacia-environment zone schemas", e))?;
@@ -280,7 +278,7 @@ fn register_engine_schemas(registry: &ZoneOverrideRegistry, ctx: &BuildContext) 
     }
 
     #[cfg(feature = "acacia-audio")]
-    if ctx.engine_packages.contains("acacia-audio") {
+    if ctx.runtime_includes("acacia-audio") {
         register_pair::<acacia_audio::AudioReverbSend>(registry, "acacia-audio-spatial")?;
     }
 

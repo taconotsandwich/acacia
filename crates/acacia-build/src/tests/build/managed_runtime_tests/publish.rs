@@ -193,6 +193,76 @@ fn prepare_sdk_writes_state_files_for_project_and_standalone_modes() {
 }
 
 #[test]
+fn prepare_sdk_writes_the_player_build_defines_of_each_role() {
+    let dir = tempfile::tempdir().unwrap();
+    let engine_dir = dir.path().join("engine");
+    std::fs::create_dir_all(&engine_dir).unwrap();
+    std::fs::write(engine_dir.join("Acacia.Engine.dll"), b"engine").unwrap();
+    std::fs::write(engine_dir.join("Acacia.Editor.dll"), b"editor").unwrap();
+    let project_dir = dir.path().join("game");
+    std::fs::create_dir_all(&project_dir).unwrap();
+    // acacia-http-server ships only in a dedicated server; the packages need
+    // no build-tool feature, so every build of this crate runs the test.
+    std::fs::write(
+        project_dir.join("acacia.toml"),
+        concat!(
+            "[project]\nname = \"roles\"\n",
+            "[engine.packages]\nenabled = [\"acacia-http-server\", \"acacia-platform-linux\"]\n",
+        ),
+    )
+    .unwrap();
+    let prepare = |editor: bool, server: bool, standalone: bool| {
+        sdk_prepare::prepare_sdk_with_engine_dir(
+            &SdkPrepareOptions {
+                project_dir: project_dir.clone(),
+                configuration: "Debug".to_string(),
+                state_dir: dir.path().join(format!("state-{editor}-{server}-{standalone}")),
+                editor,
+                browser: false,
+                native_aot: false,
+                server,
+                test_assembly: false,
+                standalone,
+            },
+            Some(&engine_dir),
+        )
+        .unwrap()
+        .package_defines
+    };
+    let player_defines = |ctx: &BuildContext| managed_build_defines(Some(&ctx.runtime_packages), ctx.role);
+    let client = BuildContext::new(&project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let server = BuildContext::new_server(&project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+
+    let client_defines = prepare(false, false, false);
+    assert_eq!(client_defines, player_defines(&client));
+    assert_eq!(
+        client_defines,
+        "ACACIA_ENGINE_PACKAGE_FILTERED;ACACIA_ENGINE_PACKAGE_ACACIA_CORE;ACACIA_ENGINE_PACKAGE_ACACIA_HTTP;\
+         ACACIA_ENGINE_PACKAGE_ACACIA_PLATFORM_BUILD;ACACIA_ENGINE_PACKAGE_ACACIA_PLATFORM_LINUX"
+    );
+    let server_defines = prepare(false, true, false);
+    assert_eq!(server_defines, player_defines(&server));
+    assert_eq!(
+        server_defines,
+        "ACACIA_ENGINE_PACKAGE_FILTERED;ACACIA_ENGINE_PACKAGE_ACACIA_CORE;ACACIA_ENGINE_PACKAGE_ACACIA_HTTP;\
+         ACACIA_ENGINE_PACKAGE_ACACIA_HTTP_SERVER;ACACIA_ENGINE_PACKAGE_ACACIA_PLATFORM_BUILD;\
+         ACACIA_ENGINE_PACKAGE_ACACIA_PLATFORM_LINUX;ACACIA_SERVER"
+    );
+
+    // The editor compiles every enabled package's C#; the server flag still
+    // adds its define.
+    let every_package = "ACACIA_ENGINE_PACKAGE_FILTERED;ACACIA_ENGINE_PACKAGE_ACACIA_CORE;\
+                         ACACIA_ENGINE_PACKAGE_ACACIA_HTTP;ACACIA_ENGINE_PACKAGE_ACACIA_HTTP_SERVER;\
+                         ACACIA_ENGINE_PACKAGE_ACACIA_PLATFORM_BUILD;ACACIA_ENGINE_PACKAGE_ACACIA_PLATFORM_LINUX";
+    assert_eq!(prepare(true, false, false), every_package);
+    assert_eq!(prepare(true, true, false), format!("{every_package};ACACIA_SERVER"));
+
+    // Without a manifest no package filter applies.
+    assert_eq!(prepare(false, false, true), "");
+    assert_eq!(prepare(false, true, true), "ACACIA_SERVER");
+}
+
+#[test]
 fn browser_publish_cache_cleanup_removes_project_scoped_browser_wasm_slices() {
     let dir = tempfile::tempdir().unwrap();
     std::fs::write(

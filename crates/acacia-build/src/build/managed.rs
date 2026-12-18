@@ -1,5 +1,6 @@
 use std::path::{Path, PathBuf};
 
+use acacia_asset::ImportRole;
 use acacia_project::scaffold::{EntryProjectError, resolve_entry_csproj};
 use acacia_scripting_build::{DotnetSdk, ensure_acacia_sdk_source, msbuild_property_arg};
 
@@ -12,7 +13,6 @@ use super::managed_packages::{ensure_web_has_no_package_script_exports, resolve_
 use super::managed_source_generator::msbuild_absolute_path;
 use super::managed_testing::{TestAssemblies, prepare_test_assemblies};
 use super::managed_weaver::ensure_weaver_dll;
-use super::runtime::runtime_engine_package_ids_for_build;
 use super::runtime_toolchain::nativeaot_toolchain_path_prepends;
 use super::web_managed::build_web_csharp_project;
 use super::{BuildContext, BuildError, resolve_engine_paths};
@@ -101,26 +101,24 @@ impl ManagedSdkBuildProps<'_> {
     }
 }
 
-pub(super) fn managed_engine_package_defines(ctx: &BuildContext) -> String {
-    let mut defines = managed_engine_package_defines_for_build(&ctx.engine_packages, ctx.is_server());
-    if ctx.is_server() {
-        defines.push_str(";ACACIA_SERVER");
+/// The `AcaciaEnginePackageDefines` of a managed build for `role`, for player
+/// builds and `prepare_sdk` alike. `packages` lists the engine packages whose
+/// C# compiles in, behind `ACACIA_ENGINE_PACKAGE_FILTERED`; `None` leaves
+/// every package's C# in. A dedicated server adds `ACACIA_SERVER`.
+pub(super) fn managed_build_defines(packages: Option<&[String]>, role: ImportRole) -> String {
+    let mut defines = Vec::new();
+    if let Some(packages) = packages {
+        defines.push("ACACIA_ENGINE_PACKAGE_FILTERED".to_string());
+        defines.extend(
+            packages
+                .iter()
+                .map(|package| acacia_engine_packages::managed_engine_package_define(package)),
+        );
     }
-    defines
-}
-
-pub(super) fn managed_engine_package_defines_for_build(
-    packages: &acacia_engine_packages::ResolvedEnginePackages,
-    headless: bool,
-) -> String {
-    std::iter::once("ACACIA_ENGINE_PACKAGE_FILTERED".to_string())
-        .chain(
-            runtime_engine_package_ids_for_build(packages, headless)
-                .into_iter()
-                .map(acacia_engine_packages::managed_engine_package_define),
-        )
-        .collect::<Vec<_>>()
-        .join(";")
+    if role == ImportRole::Server {
+        defines.push("ACACIA_SERVER".to_string());
+    }
+    defines.join(";")
 }
 
 pub(super) fn step_compile_csharp(ctx: &BuildContext) -> Result<ManagedBuildOutput, BuildError> {
@@ -190,7 +188,7 @@ pub(super) fn step_compile_csharp(ctx: &BuildContext) -> Result<ManagedBuildOutp
     reset_empty_script_output(&output_dir)?;
     ensure_weaver_dll(ctx)?;
     let (sdk_dotnet, sdk_source) = prepare_sdk_dotnet(ctx)?;
-    let package_defines = managed_engine_package_defines(ctx);
+    let package_defines = managed_build_defines(Some(&ctx.runtime_packages), ctx.role);
     let configuration = match ctx.profile {
         BuildProfile::Dev => "Debug",
         BuildProfile::Release => "Release",

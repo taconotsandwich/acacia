@@ -183,6 +183,68 @@ enabled = ["acacia-rendering2d", "acacia-import-gltf", "acacia-platform-macos"]
     assert!(!manifest.engine_packages.iter().any(|i| i == "acacia-import-gltf"));
 }
 
+/// A server's `runtime.bin` lists its role's packages: the server-only HTTP
+/// server joins the shared ones. Neither package needs a build-tool feature.
+#[test]
+fn runtime_manifest_lists_the_runtime_packages_of_the_role() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(
+        dir.path().join("acacia.toml"),
+        concat!(
+            "[project]\nname = \"roles\"\n",
+            "[engine.packages]\nenabled = [\"acacia-http-server\", \"acacia-platform-linux\"]\n",
+        ),
+    )
+    .unwrap();
+
+    let client = BuildContext::new(dir.path(), BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    step_write_runtime_manifest(&client).unwrap();
+    assert_eq!(decode_runtime_manifest(&client).engine_packages, ["acacia-core", "acacia-http"]);
+
+    let server = BuildContext::new_server(dir.path(), BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    step_write_runtime_manifest(&server).unwrap();
+    assert_eq!(
+        decode_runtime_manifest(&server).engine_packages,
+        ["acacia-core", "acacia-http", "acacia-http-server"]
+    );
+}
+
+/// A client-only package is listed for the client and left out of the server,
+/// whose host compiles none of its code.
+#[cfg(all(feature = "acacia-rendering2d", feature = "acacia-physics2d"))]
+#[test]
+fn server_runtime_manifest_leaves_out_client_only_packages() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(
+        dir.path().join("acacia.toml"),
+        concat!(
+            "[project]\nname = \"roles\"\n",
+            "[engine.packages]\nenabled = [\"acacia-rendering2d\", \"acacia-physics2d\"]\n",
+        ),
+    )
+    .unwrap();
+
+    let client = BuildContext::new(dir.path(), BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    step_write_runtime_manifest(&client).unwrap();
+    assert_eq!(
+        decode_runtime_manifest(&client).engine_packages,
+        [
+            "acacia-core",
+            "acacia-physics",
+            "acacia-physics2d",
+            "acacia-rendering",
+            "acacia-rendering2d"
+        ]
+    );
+
+    let server = BuildContext::new_server(dir.path(), BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    step_write_runtime_manifest(&server).unwrap();
+    assert_eq!(
+        decode_runtime_manifest(&server).engine_packages,
+        ["acacia-core", "acacia-physics", "acacia-physics2d"]
+    );
+}
+
 #[cfg(feature = "acacia-persistence")]
 #[test]
 fn runtime_manifest_serialises_persistence_protection() {

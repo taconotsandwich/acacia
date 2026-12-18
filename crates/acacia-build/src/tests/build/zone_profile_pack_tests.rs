@@ -546,3 +546,27 @@ fn build_zone_registry_loads_default_managed_manifest_for_native_and_web() {
         );
     }
 }
+
+#[cfg(all(feature = "acacia-post", feature = "acacia-audio"))]
+#[test]
+fn build_zone_registry_registers_engine_schemas_only_for_packages_in_the_role_runtime() {
+    let dir = tempfile::tempdir().unwrap();
+    let project_root = dir.path();
+    write_test_project_toml(project_root, &["acacia-post", "acacia-audio"], "");
+    let type_names = |ctx: &BuildContext| {
+        super::zone_validation::build_zone_registry(ctx)
+            .unwrap()
+            .schemas()
+            .iter()
+            .map(|schema| schema.type_name.clone())
+            .collect::<Vec<_>>()
+    };
+
+    let client = BuildContext::new(project_root, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let client_types = type_names(&client);
+    assert!(client_types.iter().any(|name| name == "acacia.post.Bloom"), "{client_types:?}");
+    assert!(client_types.iter().any(|name| name == "acacia.audio.ReverbSend"), "{client_types:?}");
+
+    let server = BuildContext::new_server(project_root, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    assert_eq!(type_names(&server), Vec::<String>::new());
+}

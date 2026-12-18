@@ -311,6 +311,56 @@ fn runtime_settings_skip_client_only_provider_settings_for_server_builds() {
     );
 }
 
+#[test]
+fn skipped_settings_notices_name_the_packages_that_register_the_provider_in_the_role() {
+    let dir = tempfile::tempdir().unwrap();
+    let project_dir = dir.path();
+    std::fs::write(
+        project_dir.join("acacia.toml"),
+        "[project]\nname = \"skipped\"\n[engine.packages]\nenabled = []\n",
+    )
+    .unwrap();
+    write_settings_file(
+        project_dir,
+        "settings/project/input.acaciadata",
+        "gamepad_deadzone = 0.25\n",
+    );
+    write_settings_file(
+        project_dir,
+        "settings/project/navigation.acaciadata",
+        "areas = []\n",
+    );
+    let sorted_notices = |ctx: &BuildContext| {
+        let mut notices = super::runtime_manifest::project_settings_selection(ctx)
+            .unwrap()
+            .skipped_notices();
+        notices.sort();
+        notices
+    };
+    let navigation = "skipping settings/project/navigation.acaciadata: provider 'navigation' requires \
+                      engine package(s) acacia-navigation2d, acacia-navigation3d not enabled for this build";
+
+    let client = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    assert_eq!(
+        sorted_notices(&client),
+        [
+            "skipping settings/project/input.acaciadata: provider 'input' requires engine package(s) \
+             acacia-input not enabled for this build",
+            navigation,
+        ]
+    );
+
+    let server =
+        BuildContext::new_server(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    assert_eq!(
+        sorted_notices(&server),
+        [
+            "skipping settings/project/input.acaciadata: no player registers a settings provider for 'input'",
+            navigation,
+        ]
+    );
+}
+
 #[cfg(feature = "acacia-input")]
 #[test]
 fn runtime_settings_stage_preserves_input_scheme_declaration_order() {
@@ -443,9 +493,12 @@ fn manifest_staging_and_input_validation_share_one_settings_selection() {
     assert_eq!(selection.manifest_paths(), expected);
     assert_eq!(decode_runtime_manifest(&ctx).project_settings, expected);
     assert_eq!(staged_settings_paths(&ctx.build_dir.join("data")), expected);
+    // The input validation lookup exists only in a build with the input package.
+    #[cfg(feature = "acacia-input")]
     for path in &expected {
         assert!(selection.contains_manifest_path(path));
     }
+    #[cfg(feature = "acacia-input")]
     assert!(!selection.contains_manifest_path("settings/project/input.acaciadata"));
 }
 

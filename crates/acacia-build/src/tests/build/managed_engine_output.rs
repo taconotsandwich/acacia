@@ -1,4 +1,4 @@
-use super::managed::{build_managed_engine_dll, managed_engine_package_defines};
+use super::managed::build_managed_engine_dll;
 use super::*;
 use crate::build::dotnet_output::DotnetOutput;
 use acacia_scripting_build::EngineBuildSettings;
@@ -98,7 +98,7 @@ fn project(packages: &[&str]) -> tempfile::TempDir {
 fn build_engine(project_dir: &Path, editor: bool) -> Result<Built, BuildError> {
     let mut ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::detect_host())?;
     step_resolve_packages(&mut ctx)?;
-    let defines = managed_engine_package_defines(&ctx);
+    let defines = managed_build_defines(Some(&ctx.runtime_packages), ctx.role);
     let mut built = Built {
         defines,
         editor,
