@@ -132,7 +132,7 @@ bench *args: (local-ready "valgrind" "libclang" "nasm")
     acacia_local_env {{ quote(justfile_directory()) }}
     exec cargo run --quiet -p acacia-bench --locked -- "$@"
 
-# Build the full development bundle; install/reinstall/uninstall manage the normal app, dev manages slots.
+# Build a development bundle, core unless one is named; install/reinstall/uninstall manage the app, dev the slots.
 [group("build")]
 bundle *args: vendor-ready (local-ready "pkgconf" "ffmpeg" "libclang" "nasm")
     #!/bin/sh

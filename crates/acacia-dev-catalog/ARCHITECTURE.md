@@ -31,7 +31,7 @@ Package: none. Zone: dev.
 | `cargo_inventory`, `cargo_selection` | `CargoInventory`, `CargoInventoryError`, `ManifestTargetSettingError`, `SourceModelError`, `ItemMacroRuleError`, `InventoryTarget`, `FeaturePredicate`, item macros that may add tests; `CommandSelection`, `CargoSelectionError` and which targets and tests a cargo command runs |
 | `source_modules`, `platform_cfgs`, `gpu_sources` | `ModuleTree` (`SourceModulesError`) of every member target; packages whose sources test a host-distinguishing cfg (`PlatformCfgsError`); GPU test sources (`GpuSourcesError`) and their host gates |
 | `package_steps`, `covering` | `package_steps`, `PackageStepsError`, `check_step`: which engine packages a step's cargo command turns on; `covering`, `Covering`, `CoveringError`, `reach`, `dependents`: the steps that check a change to some paths; `src/covering/managed.rs`: `Project`, `ManagedProjectError`, `projects`, `holders` and `reach` of the C# projects outside the workspace |
-| `engine_profile` | `EngineProfilePlan`, `EngineProfileError`, `scoped_host_context`, `resolve_given_profile`, `derive_profile_from_paths`, `apply_to_steps`, `rewrite_step`, `rewrite_row_command`, `split_lint_command`: engine-profile resolution, change derivation, and scoped host command rewriting; `src/engine_profile/managed.rs`: `Reach`, `reach`, `define_packages`: the packages a C# path reaches through the managed source catalog |
+| `engine_profile` | `EngineProfilePlan`, `EngineProfileError`, `scoped_host_context`, `resolve_profile`, `apply_to_steps`, `rewrite_step`, `rewrite_row_command`, `split_lint_command`: engine-profile resolution (a given selector, else the `core` default) and scoped host command rewriting |
 | `test_support` | Fixture inventories and steps for tests here and in dependents |
 
 ## Key types
@@ -53,9 +53,9 @@ JSON line per generated row for the `rows-breadth` and
 step's build group, `package-steps` checks the step package rule and writes
 its violations, `covering` prints the steps that check a change to a JSON
 array of paths for the step runner's `--covering` filter, `engine-profile`
-resolves a selector or derives the minimum engine profile from changed
-paths, and `with-benchmark-features` runs a cargo command with the benchmark
-features and active engine profile of the packages it names.
+resolves a selector, or `core` when it is empty, and `with-benchmark-features`
+runs a cargo command with the benchmark features and active engine profile
+of the packages it names.
 
 ## Invariants and decisions
 
@@ -114,10 +114,10 @@ features and active engine profile of the packages it names.
     `--no-default-features --features` for the profile's packages. A row
     naming the features its tests need is left out of a profile without
     them.
-14. A C# path no member owns derives the packages its managed source
-    group requires and those its `ACACIA_ENGINE_PACKAGE_<ID>` guards name,
-    plus `acacia-editor` for an editor test file; an engine or editor
-    common file or an unmapped path derives `full`.
+14. `resolve_profile` alone applies the verifier's default profile: no
+    selector resolves the bundled `DEFAULT_ENGINE_PROFILE` (`core`) as
+    `default`, a given selector wins as `given`, and `full` runs only when
+    named. No profile is derived from the paths a change touches.
 
 ## Dependencies
 

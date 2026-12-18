@@ -1,10 +1,10 @@
 use super::*;
 
 #[test]
-fn defaults_to_full_development_bundle() {
+fn defaults_to_core_development_bundle() {
     let options = BuildBundleOptions::parse(Vec::new()).unwrap();
 
-    assert_eq!(options.selector, "full");
+    assert_eq!(options.selector, "core");
     assert!(!options.clean);
     assert!(!options.release);
     assert!(!options.package);
@@ -12,8 +12,12 @@ fn defaults_to_full_development_bundle() {
     assert_eq!(options.target_platform, None);
 
     let release = BuildBundleOptions::parse(vec!["--release".to_string()]).unwrap();
-    assert_eq!(release.selector, "full");
+    assert_eq!(release.selector, "core");
     assert!(release.release);
+
+    let full = BuildBundleOptions::parse(vec!["full".to_string(), "--release".to_string()]).unwrap();
+    assert_eq!(full.selector, "full");
+    assert!(full.release);
 }
 
 #[test]

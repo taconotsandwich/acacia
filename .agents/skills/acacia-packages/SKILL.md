@@ -14,8 +14,8 @@ builds and stages runnable development bundles from the same selector.
 ## 1. Selectors: profiles and package closures
 
 Both `just packages plan --engine-profile <selector>` and
-`just bundle build [<selector>]` take one selector (defaulting to `full`
-when omitted):
+`just bundle build [<selector>]` take one selector (defaulting to `core`
+when omitted, like every entry point that takes one):
 
 | Selector | Resolves to |
 |---|---|
@@ -87,13 +87,13 @@ AcaciaEditor=true AcaciaEnginePackageDefines="$managed_defines" dotnet build dot
 Each crate with a feature list above builds with `--no-default-features`
 and that list, for `check`, `clippy`, `test`, `bench` and `run` alike.
 
-`just check` and `just plan` take `--engine-profile <selector>` (defaulting
-to the minimum profile derived from the change, or `full` with no change;
-see `.agents/skills/acacia-check/SKILL.md`). `just prove mutants` and
-`just coverage` take the same option and default and pass it to every plan
-and check they run (see the acacia-prove and acacia-coverage skills).
-`just bench build` and `just bench run` accept `--engine-profile <selector>`
-(defaulting to each target's own required packages when omitted).
+`just check`, `just plan` and `just lint` take `--engine-profile <selector>`
+(defaulting to `core`; see `.agents/skills/acacia-check/SKILL.md`).
+`just prove` (mutants, Kani and Miri) and `just coverage` take the same
+option and default and pass it to every plan and check they run (see the
+acacia-prove and acacia-coverage skills). `just bench build` and
+`just bench run` accept `--engine-profile <selector>` with the same
+default, and refuse a target whose required packages the profile lacks.
 
 Notice why `AcaciaEnginePackageDefines` is set in the environment: MSBuild
 splits unescaped `;` on `-p:Name=a;b`, so `-p:` without `%3B` escaping

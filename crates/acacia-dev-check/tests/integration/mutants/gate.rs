@@ -219,7 +219,8 @@ fn a_package_without_a_breadth_step_runs_its_own_test_steps_as_the_baseline() {
     assert!(args.contains("--no-default-features\n"), "{args}");
     assert!(!args.contains("--features"), "{args}");
 
-    // A sweep plans every step of the host tiers, not only breadth ones.
+    // A sweep plans every step of the host tiers, not only breadth ones, at
+    // the core default.
     let root = repository();
     let output = fake_cargo_run_with_plan(root.path(), &["sweep"], plan, 0);
     assert_failed_with("recorded named sweep", &output, "cargo mutants failed");
@@ -232,7 +233,7 @@ fn a_package_without_a_breadth_step_runs_its_own_test_steps_as_the_baseline() {
             "--skip-tier",
             "web",
             "--engine-profile",
-            "full",
+            "core",
             "--json"
         ]
     );

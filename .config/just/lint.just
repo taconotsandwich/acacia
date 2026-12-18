@@ -1,4 +1,4 @@
-# Lint runtime, editor, dev or cli; fmt, caps, unsafe, taffy, dotnet and dotnet-naming check source policies; --quick skips dependencies.
+# Lint runtime, editor, dev or cli at the core engine profile unless --engine-profile names one; fmt, caps, unsafe, taffy, dotnet and dotnet-naming check source policies; --quick skips dependencies.
 [group("quality")]
 lint *args: (local-ready "jq" "pkgconf" "ffmpeg" "libclang" "nasm")
     #!/bin/sh
@@ -35,9 +35,6 @@ lint *args: (local-ready "jq" "pkgconf" "ffmpeg" "libclang" "nasm")
     esac
     if [ "$engine_profile_given" = true ]; then
         [ -n "$engine_profile" ] || { echo '--engine-profile must not be empty' >&2; exit 2; }
-        plan=$(cargo run --target host-tuple --locked --quiet -p acacia-dev-catalog -- engine-profile "$engine_profile" '[]')
-        ACACIA_ENGINE_PROFILE=$(printf '%s\n' "$plan" | jq --binary -r '.enabled_csv')
-        export ACACIA_ENGINE_PROFILE
     fi
     if [ "$quick" = true ]; then
         set -- --no-deps
@@ -45,6 +42,18 @@ lint *args: (local-ready "jq" "pkgconf" "ffmpeg" "libclang" "nasm")
             exec cargo clippy --no-deps -p acacia-editor -p acacia-editor-ffi -p acacia-editor-host -p acacia-editor-runtime -p acacia-editor-mcp --all-targets --locked -- -D warnings
         fi
     fi
+    # The clippy runs below take the given profile, else the one a verifier
+    # run exported, else the resolver's default.
+    case "$scope" in
+    all|runtime|editor|dev|cli)
+        if [ "$engine_profile_given" = true ] || [ -z "${ACACIA_ENGINE_PROFILE-}" ]; then
+            plan=$(cargo run --target host-tuple --locked --quiet -p acacia-dev-catalog -- engine-profile "$engine_profile")
+            ACACIA_ENGINE_PROFILE=$(printf '%s\n' "$plan" | jq --binary -r '.enabled_csv')
+            export ACACIA_ENGINE_PROFILE
+            printf '%s\n' "$plan" | jq --binary -r '(.enabled | length) as $n
+                | "lint: engine profile \(.label) (\(.source), \($n) package\(if $n == 1 then "" else "s" end))"' >&2
+        fi ;;
+    esac
     editor=false
     if [ "$scope" = all ]; then
         case "$(rustc -vV)" in *"host: aarch64-apple-darwin"*|*"host: x86_64-unknown-linux-gnu"*) editor=true ;; esac

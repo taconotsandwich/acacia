@@ -1,9 +1,4 @@
-use std::{
-    collections::{BTreeMap, BTreeSet},
-    fs,
-    path::Path,
-    process::Command,
-};
+use std::{collections::BTreeMap, path::Path};
 
 use acacia_engine_packages::{
     CargoFeatureContext, resolve_bundled_editor_build_profile, resolve_editor_engine_packages, scoped_cargo_features,
@@ -16,7 +11,6 @@ use crate::{
     test_support::{catalog_step, owned},
 };
 
-mod managed;
 mod scoped_hosts;
 
 fn workspace_inventory() -> CargoInventory {
@@ -95,31 +89,9 @@ fn parse_enabled_profile_validates_and_expands_requires() {
 }
 
 #[test]
-fn feature_gate_packages_reads_package_and_editor_package_gates_only() {
-    let source = r#"
-        #[cfg(feature = "acacia-cloth")]
-        fn a() {}
-        #[cfg(all(feature="editor-package-acacia-rendering2d", feature = "benchmarks"))]
-        fn b() {}
-        const X: bool = cfg!(feature  =  "acacia-audio");
-        #[cfg(feature = "acacia-core")]
-        fn c() {}
-        let my_feature = "acacia-water";
-        let features = "acacia-video";
-        let broken = "feature = \"acacia-tilemap\n\"";
-        let not_quoted = feature = acacia-physics2d;
-    "#;
-    assert_eq!(
-        feature_gate_packages(source),
-        BTreeSet::from(["acacia-audio", "acacia-cloth", "acacia-core", "acacia-rendering2d"])
-    );
-    assert!(feature_gate_packages("fn plain() {}").is_empty());
-}
-
-#[test]
-fn resolve_given_profile_handles_bundled_custom_and_file_selectors() {
+fn resolve_profile_handles_bundled_custom_and_file_selectors() {
     let root = acacia_dev_support::workspace_root().unwrap();
-    let two_d = resolve_given_profile(&root, "2d").unwrap();
+    let two_d = resolve_profile(&root, Some("2d")).unwrap();
     assert_eq!(two_d.source, "given");
     assert_eq!(two_d.label, "2d");
     assert!(!two_d.full);
@@ -133,14 +105,14 @@ fn resolve_given_profile_handles_bundled_custom_and_file_selectors() {
     );
     assert!(two_d.dotnet_output_root.contains("target/dotnet/filtered/profile-"));
 
-    let full = resolve_given_profile(&root, "full").unwrap();
+    let full = resolve_profile(&root, Some("full")).unwrap();
     assert_eq!(full.source, "given");
     assert_eq!(full.label, "full");
     assert!(full.full);
     assert!(full.managed_defines.is_empty());
     assert!(full.dotnet_output_root.is_empty());
 
-    let custom = resolve_given_profile(&root, "acacia-physics2d,acacia-ui").unwrap();
+    let custom = resolve_profile(&root, Some("acacia-physics2d,acacia-ui")).unwrap();
     assert_eq!(custom.source, "given");
     assert_eq!(custom.label, "custom");
     assert!(!custom.full);
@@ -157,132 +129,63 @@ fn resolve_given_profile_handles_bundled_custom_and_file_selectors() {
     }
 
     let file = root.join("crates/acacia-engine-packages/profiles/editor/core.toml");
-    let from_file = resolve_given_profile(&root, file.to_str().unwrap()).unwrap();
+    let from_file = resolve_profile(&root, Some(file.to_str().unwrap())).unwrap();
     assert_eq!(from_file.source, "given");
     assert_eq!(from_file.label, "core");
     assert_eq!(from_file.enabled, ["acacia-core"]);
     assert!(!from_file.managed_defines.is_empty());
     assert_ne!(from_file.dotnet_output_root, two_d.dotnet_output_root);
 
-    assert!(resolve_given_profile(&root, "nonexistent-profile").is_err());
+    assert!(resolve_profile(&root, Some("nonexistent-profile")).is_err());
 }
 
 #[test]
-fn derive_profile_from_paths_computes_minimum_scope_and_defaults_empty_to_full() {
+fn resolve_profile_without_a_selector_is_the_core_default() {
     let root = acacia_dev_support::workspace_root().unwrap();
-    let metadata = acacia_dev_support::workspace_metadata(&root).unwrap();
+    let default = resolve_profile(&root, None).unwrap();
+    assert_eq!(default.source, "default");
+    assert_eq!(default.selector, "core");
+    assert_eq!(default.label, "core");
+    assert!(!default.full);
+    assert!(default.requested.is_empty());
+    assert_eq!(default.enabled, ["acacia-core"]);
+    assert_eq!(default.enabled_csv, "acacia-core");
+    assert!(default.managed_defines.contains("ACACIA_ENGINE_PACKAGE_ACACIA_CORE"));
+    assert!(default.dotnet_output_root.contains("target/dotnet/filtered/profile-"));
 
-    let empty = derive_profile_from_paths(&root, &metadata, &[]).unwrap();
-    assert_eq!(empty.source, "derived");
-    assert_eq!(empty.label, "full");
-    assert!(empty.full);
-    assert!(empty.managed_defines.is_empty());
-    assert!(empty.dotnet_output_root.is_empty());
+    // The default is the core profile itself, so naming it selects the same packages.
+    let named = resolve_profile(&root, Some("core")).unwrap();
+    assert_eq!(named.source, "given");
+    assert_eq!(named.enabled, default.enabled);
+    assert_eq!(named.dotnet_output_root, default.dotnet_output_root);
 
-    let cloth = derive_profile_from_paths(&root, &metadata, &["crates/acacia-cloth/src/lib.rs".to_owned()]).unwrap();
-    assert_eq!(cloth.source, "derived");
-    assert_eq!(cloth.label, "derived");
-    assert!(!cloth.full);
-    assert_eq!(
-        cloth.enabled,
-        [
-            "acacia-cloth",
-            "acacia-core",
-            "acacia-physics",
-            "acacia-physics3d",
-            "acacia-post",
-            "acacia-rendering",
-            "acacia-rendering3d",
-        ]
-    );
-
-    let phys2d =
-        derive_profile_from_paths(&root, &metadata, &["crates/acacia-physics2d/src/lib.rs".to_owned()]).unwrap();
-    assert_eq!(phys2d.enabled, ["acacia-core", "acacia-physics", "acacia-physics2d"]);
-
-    let phys2d_editor = derive_profile_from_paths(
-        &root,
-        &metadata,
-        &["crates/acacia-physics2d-editor/src/lib.rs".to_owned()],
-    )
-    .unwrap();
-    assert!(phys2d_editor.enabled.contains(&"acacia-editor".to_owned()));
-    assert!(phys2d_editor.enabled.contains(&"acacia-physics2d".to_owned()));
-    assert!(phys2d_editor.enabled.contains(&"acacia-ui".to_owned()));
-
-    let dev_only =
-        derive_profile_from_paths(&root, &metadata, &["crates/acacia-dev-catalog/src/lib.rs".to_owned()]).unwrap();
-    assert_eq!(dev_only.label, "core");
-    assert_eq!(dev_only.enabled, ["acacia-core"]);
-
-    let shared_dev =
-        derive_profile_from_paths(&root, &metadata, &["crates/acacia-dev-support/src/lib.rs".to_owned()]).unwrap();
-    assert_eq!(shared_dev.label, "derived");
-    assert!(shared_dev.enabled.contains(&"acacia-editor".to_owned()));
-    assert!(shared_dev.enabled.contains(&"acacia-ui".to_owned()));
+    // The default is compiled in: a checkout without profile files has it,
+    // while a named profile is read from the checkout.
+    let bare = tempfile::tempdir().unwrap();
+    let bare_default = resolve_profile(bare.path(), None).unwrap();
+    assert_eq!(bare_default.enabled, default.enabled);
+    assert_eq!(bare_default.label, "core");
+    assert!(resolve_profile(bare.path(), Some("core")).is_err());
 }
 
 #[test]
-fn derive_profile_from_paths_includes_feature_gates_in_changed_files() {
+fn a_given_selector_wins_and_full_resolves_only_when_named() {
     let root = acacia_dev_support::workspace_root().unwrap();
-    let metadata = acacia_dev_support::workspace_metadata(&root).unwrap();
-    let probe = root.join("target/acacia-dev/test-derive-gate-probe.rs");
-    fs::create_dir_all(probe.parent().unwrap()).unwrap();
-    fs::write(
-        &probe,
-        "#[cfg(feature = \"acacia-water\")]\n#[cfg(feature = \"editor-package-acacia-audio\")]\nfn f() {}\n",
-    )
-    .unwrap();
-    let relative = "target/acacia-dev/test-derive-gate-probe.rs".to_owned();
-    let derived = derive_profile_from_paths(&root, &metadata, &[relative]).unwrap();
-    let _ = fs::remove_file(&probe);
-    assert_eq!(derived.source, "derived");
-    assert_eq!(derived.label, "derived");
-    assert!(derived.enabled.contains(&"acacia-water".to_owned()));
-    assert!(derived.enabled.contains(&"acacia-audio".to_owned()));
-    assert!(derived.enabled.contains(&"acacia-rendering3d".to_owned()));
-    assert!(!derived.enabled.contains(&"acacia-cloth".to_owned()));
-}
+    let full = resolve_profile(&root, Some(" full ")).unwrap();
+    assert_eq!((full.source.as_str(), full.selector.as_str()), ("given", "full"));
+    assert!(full.full);
+    assert!(is_full_profile(&parse_enabled_profile(&full.enabled_csv).unwrap()));
 
-#[test]
-fn git_changed_paths_collects_branch_uncommitted_and_untracked_files() {
-    let dir = tempfile::tempdir().unwrap();
-    let root = dir.path();
-    let git = |args: &[&str]| {
-        let output = Command::new("git")
-            .current_dir(root)
-            .env("GIT_AUTHOR_NAME", "test")
-            .env("GIT_AUTHOR_EMAIL", "test@example.invalid")
-            .env("GIT_COMMITTER_NAME", "test")
-            .env("GIT_COMMITTER_EMAIL", "test@example.invalid")
-            .args(args)
-            .output()
-            .unwrap();
-        assert!(
-            output.status.success(),
-            "git {:?}: {}",
-            args,
-            String::from_utf8_lossy(&output.stderr)
-        );
-    };
-    git(&["init", "-b", "main"]);
-    fs::write(root.join("base.txt"), "base\n").unwrap();
-    git(&["add", "base.txt"]);
-    git(&["commit", "-m", "init"]);
-    assert!(git_changed_paths(root, "main").unwrap().is_empty());
+    let custom = resolve_profile(&root, Some("acacia-cloth")).unwrap();
+    assert_eq!((custom.source.as_str(), custom.label.as_str()), ("given", "custom"));
+    assert_eq!(custom.selector, "acacia-cloth");
+    assert!(custom.enabled.contains(&"acacia-cloth".to_owned()));
+    assert!(!custom.full);
 
-    git(&["checkout", "-b", "feature"]);
-    fs::write(root.join("committed.txt"), "one\n").unwrap();
-    git(&["add", "committed.txt"]);
-    git(&["commit", "-m", "branch edit"]);
-    fs::write(root.join("base.txt"), "modified\n").unwrap();
-    fs::write(root.join("untracked.txt"), "new\n").unwrap();
-
-    assert_eq!(
-        git_changed_paths(root, "main").unwrap(),
-        ["base.txt", "committed.txt", "untracked.txt"]
-    );
-    assert!(git_changed_paths(root, "missing-branch").is_err());
+    assert!(!resolve_profile(&root, None).unwrap().full);
+    for blank in ["", "   "] {
+        assert!(resolve_profile(&root, Some(blank)).is_err(), "{blank:?}");
+    }
 }
 
 #[test]

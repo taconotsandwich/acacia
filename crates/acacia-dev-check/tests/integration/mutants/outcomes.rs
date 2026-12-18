@@ -22,7 +22,7 @@ fn a_run_fails_on_a_missed_mutant_but_not_on_a_timed_out_one() {
     assert!(
         stdout.contains(
             "==> Mutation outcomes: 3 caught, 0 missed, 1 timeout, 0 unviable, 0 not compiled, 0 uncounted (0 \
-             equivalent, 0 production, 0 gpu, 0 audio-device), score 100.00%; engine profile core (derived, 1 \
+             equivalent, 0 production, 0 gpu, 0 audio-device), score 100.00%; engine profile core (default, 1 \
              package); gpu tests off (no usable GPU); "
         ),
         "{stdout}"

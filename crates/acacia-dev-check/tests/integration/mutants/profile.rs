@@ -1,4 +1,4 @@
-use acacia_dev_catalog::engine_profile::parse_enabled_profile;
+use acacia_dev_catalog::engine_profile::{parse_enabled_profile, resolve_profile};
 
 use super::*;
 
@@ -47,8 +47,10 @@ fn commit_all(root: &Path) {
 }
 
 #[test]
-fn every_plan_and_check_of_a_diff_run_gets_the_profile_its_change_derives() {
+fn every_plan_and_check_of_a_diff_run_gets_the_core_default() {
     let root = repository();
+    // A change gated on a package still runs at the default: no profile is
+    // derived from what changed.
     fs::write(
         root.path().join("source file.rs"),
         "#[cfg(feature = \"acacia-physics2d\")]\nfn changed() {}\nfn original() {}\n",
@@ -63,12 +65,11 @@ fn every_plan_and_check_of_a_diff_run_gets_the_profile_its_change_derives() {
         "{stdout}\n{}",
         String::from_utf8_lossy(&output.stderr)
     );
-    let count = package_count("acacia-physics2d");
     assert!(
-        stdout.contains(&format!(
-            "==> Engine profile derived ({count} packages); every just plan and just check gets \
-             --engine-profile acacia-physics2d\n"
-        )),
+        stdout.contains(
+            "==> Engine profile core (default, 1 package); every just plan and just check gets \
+             --engine-profile core\n"
+        ),
         "{stdout}"
     );
     // The gate's plan, the baseline's plan and its check: one profile.
@@ -76,13 +77,13 @@ fn every_plan_and_check_of_a_diff_run_gets_the_profile_its_change_derives() {
     assert_eq!(
         calls,
         [
-            ("plan".to_string(), Some("acacia-physics2d".to_string())),
-            ("plan".to_string(), Some("acacia-physics2d".to_string())),
-            ("check".to_string(), Some("acacia-physics2d".to_string())),
+            ("plan".to_string(), Some("core".to_string())),
+            ("plan".to_string(), Some("core".to_string())),
+            ("check".to_string(), Some("core".to_string())),
         ]
     );
     assert!(
-        stdout.contains(&format!("score 100.00%; engine profile derived ({count} packages); ")),
+        stdout.contains("score 100.00%; engine profile core (default, 1 package); "),
         "{stdout}"
     );
 }
@@ -139,8 +140,7 @@ fn a_diff_across_multiple_packages_passes_one_profile_to_every_plan_and_check() 
         "{stdout}\n{}",
         String::from_utf8_lossy(&output.stderr)
     );
-    let selector = "acacia-audio,acacia-physics2d";
-    let count = package_count(selector);
+    let selector = "core";
     let calls = just_calls(path);
     assert_eq!(
         calls,
@@ -153,18 +153,17 @@ fn a_diff_across_multiple_packages_passes_one_profile_to_every_plan_and_check() 
         ]
     );
     assert_eq!(
-        stdout
-            .matches(&format!("; engine profile derived ({count} packages); "))
-            .count(),
+        stdout.matches("; engine profile core (default, 1 package); ").count(),
         2,
         "{stdout}"
     );
 }
 
 #[test]
-fn the_package_scope_derives_its_profile_from_every_file_of_the_package() {
+fn the_package_scope_runs_at_the_core_default() {
     let root = repository();
-    // An unchanged file of the package names a package in a gate.
+    // A file of the package names a package in a gate; the run still takes
+    // the default.
     fs::write(
         root.path().join("unused.rs"),
         "#[cfg(feature = \"acacia-ui\")]\npub fn unused() {}\n",
@@ -180,21 +179,20 @@ fn the_package_scope_derives_its_profile_from_every_file_of_the_package() {
         "{stdout}\n{}",
         String::from_utf8_lossy(&output.stderr)
     );
-    let count = package_count("acacia-ui");
     let calls = just_calls(root.path());
     assert_eq!(calls.len(), 3, "{calls:?}");
     assert!(
-        calls.iter().all(|(_, profile)| profile.as_deref() == Some("acacia-ui")),
+        calls.iter().all(|(_, profile)| profile.as_deref() == Some("core")),
         "{calls:?}"
     );
     assert!(
-        stdout.contains(&format!("; engine profile derived ({count} packages); ")),
+        stdout.contains("; engine profile core (default, 1 package); "),
         "{stdout}"
     );
 }
 
 #[test]
-fn a_given_engine_profile_overrides_the_derived_one_in_every_call() {
+fn a_given_engine_profile_overrides_the_default_in_every_call() {
     // Override in `diff` scope.
     let root = repository();
     fs::write(
@@ -281,13 +279,39 @@ fn a_given_engine_profile_overrides_the_derived_one_in_every_call() {
 }
 
 #[test]
-fn a_sweep_is_scoped_to_the_full_profile() {
+fn a_sweep_runs_at_the_core_default_and_at_full_only_when_named() {
     let root = repository();
     let output = fake_cargo_run(root.path(), &["sweep"]);
     assert_failed_with("recorded sweep", &output, "cargo mutants failed");
     assert_eq!(
         just_calls(root.path()),
+        [("plan".to_string(), Some("core".to_string()))]
+    );
+
+    // A named bundled profile is read from the checkout, as in the workspace.
+    let workspace = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let root = repository();
+    let profiles = root.path().join("crates/acacia-engine-packages/profiles/editor");
+    fs::create_dir_all(&profiles).unwrap();
+    fs::copy(
+        workspace.join("crates/acacia-engine-packages/profiles/editor/full.toml"),
+        profiles.join("full.toml"),
+    )
+    .unwrap();
+    let output = fake_cargo_run(root.path(), &["sweep", "--engine-profile", "full"]);
+    assert_failed_with("recorded sweep", &output, "cargo mutants failed");
+    assert_eq!(
+        just_calls(root.path()),
         [("plan".to_string(), Some("full".to_string()))]
+    );
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(
+        stdout.contains(&format!(
+            "==> Engine profile full (given, {} packages); every just plan and just check gets \
+             --engine-profile full\n",
+            resolve_profile(&workspace, Some("full")).unwrap().enabled.len()
+        )),
+        "{stdout}"
     );
 }
 
@@ -318,7 +342,7 @@ fn a_package_the_engine_profile_leaves_out_is_not_mutated() {
     assert_failed_with(
         "a package outside the profile",
         &output,
-        "package mutation-diff-fixture is left out by engine profile core (derived, 1 package) (full only)",
+        "package mutation-diff-fixture is left out by engine profile core (default, 1 package) (full only)",
     );
     assert!(!root.path().join("check-args").exists());
 }

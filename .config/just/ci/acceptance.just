@@ -166,7 +166,7 @@ _fixture directory:
         exec .config/just/run-steps justfile plan "$@"
     # The full engine profile a tier run names.
     [private, metadata("engine-profile=resolve")]
-    engine-profile selector="" covering="[]":
+    engine-profile selector="":
         @test "$1" = full
         @printf '%s\n' '{"source":"given","selector":"full","label":"full","full":true,"requested":[],"enabled":["acacia-core"],"enabled_csv":"acacia-core","managed_defines":"","dotnet_output_root":""}'
     # Build the pilot library.

@@ -23,9 +23,10 @@ same way (`.agents/skills/acacia-check/SKILL.md`):
 - Host gates leave out the steps this machine can't run.
 - `--only` and `--step` filter as in `just check`.
 - `--engine-profile <selector>` forwards the engine profile to every `just
-  plan` and `just check` call. Without it, coverage uses run-steps'
-  minimum-scope default derived from the branch's changed paths against
-  `main` (`full` when the checkout has no changes).
+  plan` and `just check` call. Without it, coverage runs at run-steps'
+  default, `core`, and names it (`core (default, 1 package)`). During
+  development name `core` or the comma list of the engine packages the
+  change is in.
 - `rust` and the report actions keep the `libtest` and `nextest` steps;
   `dotnet` keeps the `dotnet` steps. Their producers still run first.
 - The run always uses `--keep-going`: a failed step doesn't stop the rest.
@@ -67,9 +68,9 @@ and no summary.
 `check` applies the 66% line floor to the engine profile and selection that
 ran, printing `coverage: line floor 66% met for engine profile <label>
 ([<source>, ]<n> packages)` on pass or `coverage: line floor 66% failed for
-engine profile ...` on failure. The full-repository floor verdict comes from
-the default selection at `full`; for an ad-hoc scoped check without a floor
-gate use `rust`.
+engine profile ...` on failure. The full-repository floor verdict needs
+`--engine-profile full`, named, and is raised with the integrator before it
+runs; for an ad-hoc scoped check without a floor gate use `rust`.
 
 ## What a report leaves out
 

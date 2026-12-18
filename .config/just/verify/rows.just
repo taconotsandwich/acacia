@@ -20,7 +20,7 @@ rows-feature-coverage:
 covering-steps paths:
     @cargo run --quiet -p acacia-dev-catalog --locked -- covering {{ quote(paths) }}
 
-# The engine profile for run-steps: resolved from a selector, or derived from the change.
+# The engine profile for run-steps: the given selector, or core when it is empty.
 [private, metadata("engine-profile=resolve")]
-engine-profile selector="" covering="[]":
-    @cargo run --quiet -p acacia-dev-catalog --locked -- engine-profile {{ quote(selector) }} {{ quote(covering) }}
+engine-profile selector="":
+    @cargo run --quiet -p acacia-dev-catalog --locked -- engine-profile {{ quote(selector) }}

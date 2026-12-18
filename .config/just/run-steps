@@ -35,6 +35,10 @@
 # group, and each build folder, once all its steps have ended, see
 # run-steps-exec; the test executables of a step given --env are the caller's
 # and stay.
+# The justfile's recipe marked engine-profile=resolve gets the --engine-profile
+# selector, or an empty one when none is given, and prints the profile every
+# step runs under: the given one, or the recipe's default. A justfile without
+# that recipe takes no --engine-profile and runs its steps unscoped.
 #
 # A step is a marked recipe with
 # [metadata("id=<id>", "timeout=<seconds>", "host=<gate>[,<gate>]")]. A timeout
@@ -793,6 +797,7 @@ just --justfile "$justfile" --dump --dump-format json >"$tmp/dump.json" || die "
 
 # Resolve the engine profile once before running generators and export the
 # enabled id list as ACACIA_ENGINE_PROFILE so generators and steps share it.
+# The recipe resolves the given selector, or its default when none is given.
 printf 'null\n' >"$tmp/engine-profile.json"
 dotnet_env='{}'
 if [ "$mode" != tiers ]; then
@@ -806,7 +811,7 @@ if [ "$mode" != tiers ]; then
         die "--engine-profile needs exactly one recipe marked engine-profile=resolve in $justfile"
     fi
     if [ "$profile_recipe_count" -eq 1 ]; then
-        just --justfile "$justfile" "$profile_recipes" "$engine_profile_selector" "$covering_paths" \
+        just --justfile "$justfile" "$profile_recipes" "$engine_profile_selector" \
             >"$tmp/engine-profile.json" || die "recipe \`$profile_recipes\` failed"
         jq --binary -e 'type == "object" and (.source | type == "string") and (.label | type == "string") and (.full | type == "boolean") and (.enabled | type == "array") and (.enabled_csv | type == "string")' \
             "$tmp/engine-profile.json" >/dev/null || die "recipe \`$profile_recipes\` did not print a valid engine profile"

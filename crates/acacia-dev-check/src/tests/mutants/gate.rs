@@ -1,12 +1,12 @@
 use super::*;
 
-/// A derived profile, as `profile::resolve` returns it for a change to
-/// `acacia-physics2d`.
+/// A custom profile, as `profile::resolve` returns it for
+/// `--engine-profile acacia-physics2d`.
 fn profile() -> EngineProfile {
     EngineProfile {
         selector: "acacia-physics2d".to_string(),
-        label: "derived".to_string(),
-        source: "derived".to_string(),
+        label: "custom".to_string(),
+        source: "given".to_string(),
         enabled: ["acacia-core", "acacia-physics", "acacia-physics2d"]
             .map(str::to_string)
             .to_vec(),
@@ -156,7 +156,7 @@ fn a_step_the_engine_profile_leaves_out_is_no_test_of_its_package() {
     let error = gate.require_package("wide").unwrap_err();
     assert_eq!(
         error,
-        "package wide is left out by engine profile derived (3 packages) (full only, outside profile); \
+        "package wide is left out by engine profile custom (given, 3 packages) (full only, outside profile); \
          name a profile with its packages in --engine-profile"
     );
 }

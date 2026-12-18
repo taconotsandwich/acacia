@@ -21,8 +21,8 @@ just prove mutants --help
 Each runs its verifier step through `just check`, with the justfile's
 `host-tiers` and every cross tier skipped, so the step's host gate,
 timeout, engine profile and log apply (`.agents/skills/acacia-check/SKILL.md`).
-Both accept `--engine-profile <selector>`, defaulting to run-steps'
-minimum-scope derived profile; any other argument prints the usage and exits 2.
+Both accept `--engine-profile <selector>`, defaulting to run-steps' `core`;
+any other argument prints the usage and exits 2.
 
 | Command | Step | Host tier | Timeout |
 |---|---|---|---|
@@ -110,16 +110,13 @@ never their dependents', on purpose: a crate's own tests judge its code.
    packages); every just plan and just check gets --engine-profile
    <selector>` (leaving `<source>` out when it equals `<label>`). With
    `--engine-profile <selector>`, it uses that bundled profile, comma list
-   of `acacia-*` package ids, or profile `.toml` path. Without it, the run
-   derives the minimum scope from what it mutates, using the same derivation
-   as `just check`:
-   - `diff`: paths changed since the merge base with `--base` (default
-     `main`), uncommitted and untracked files included (`full` on an empty
-     change);
-   - `package <name>`: every git-visible file owned by `<name>` (outside
-     nested members), as if all of them had changed;
-   - `render`: its two configuration files;
-   - `sweep`: `full`.
+   of `acacia-*` package ids, or profile `.toml` path. Without it, every
+   scope runs at the default, `core`, as `just check` does (`==> Engine
+   profile core (default, 1 package); ...`); nothing is derived from what
+   the scope mutates. A package outside `core` is refused by the gate
+   below, so name the packages it needs: `render` needs
+   `--engine-profile acacia-rendering`, as the `quality.mutation-score`
+   step passes, and `sweep` reaches every package only at a named `full`.
 
    Before planning, the gate runs `just probe::gpu-adapter-any` once and
    prints `==> GPU tests: on (<adapter>)` when the probe exits 0 with a

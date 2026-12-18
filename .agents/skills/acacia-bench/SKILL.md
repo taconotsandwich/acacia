@@ -51,7 +51,7 @@ Options:
 | `--baseline <name>` | `run` | Runs the baseline's retained programs beside the candidate, for paired timing |
 | `--baseline <name>` | `compare` | Required: the baseline to compare with |
 | `--set-baseline --reason '<text>'` | `compare` | Saves the latest run as the baseline `<name>` |
-| `--engine-profile <selector>` | `build`, `run` | Engine package profile selector (`core`, `2d`, `3d`, comma list, or `.toml` path) for crates whose `default` enables every package; defaults to the target's own `required-features` |
+| `--engine-profile <selector>` | `build`, `run` | Engine package profile selector (`core`, `2d`, `3d`, comma list, or `.toml` path) for crates whose `default` enables every package; defaults to `core` |
 
 Baseline names start with an ASCII letter or digit, then letters, digits,
 `-`, `_` or single dots.
@@ -89,9 +89,10 @@ Compare only accepts a run of the current source: after an edit, run again.
 A baseline is a reference for one machine and environment, not a portable
 score; compare on the machine that recorded it. Targets in crates whose
 `default` enables every engine package build without `default` features—at
-`--engine-profile <selector>` when passed, or at the target's own
-`required-features` closed over package dependencies by default (targets whose
-required packages are missing from `--engine-profile` are refused). Those
+`--engine-profile <selector>` when passed, or at `core` by default. A target
+whose `required-features`, closed over package dependencies, need a package
+the profile lacks is refused and names the missing packages; pass a comma
+list of `acacia-*` ids that holds them. Those
 targets fingerprint their enabled engine packages, so baselines are per
 profile and `compare` refuses comparing runs across profiles.
 

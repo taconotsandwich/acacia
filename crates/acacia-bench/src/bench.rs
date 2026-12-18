@@ -1,5 +1,6 @@
 #[path = "bench/capabilities.rs"]
 mod capabilities;
+use acacia_dev_support::DEFAULT_ENGINE_PROFILE;
 use std::env;
 #[path = "bench/command_status.rs"]
 pub(super) mod command_status;
@@ -117,7 +118,7 @@ fn print_help() {
     println!();
     println!("Build and run options:");
     println!("  --engine-profile SEL Scope host crates to a bundled profile, package list, or .toml file;");
-    println!("                       defaults to each target's own required-features.");
+    println!("                       defaults to {DEFAULT_ENGINE_PROFILE}; name the packages a target needs.");
     println!();
     println!("Run options:");
     println!("  --repeat N           Independent repeats, 1..30 (default 5).");

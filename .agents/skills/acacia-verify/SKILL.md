@@ -23,11 +23,10 @@ package.
 
 When the change is ready, run the covering script once.
 
-`just check` and `just plan` default to the minimum engine profile derived
-from the change (`--covering` paths when given, or else the branch's diff
-against `main`); with no changed paths, or when asked explicitly with
-`--engine-profile full`, the profile is `full`. Pass
-`--engine-profile <selector>` to override the derived profile. Steps that
+`just check` and `just plan` default to the `core` engine profile, whatever
+the change. Pass `--engine-profile` with the comma list of the engine
+packages the change is in when it reaches past `core`; `full` belongs only
+to the release install and the CI recipes that name it. Steps that
 require packages outside the profile or carry `profile=full` are reported
 as left out (`outside profile` or `full only`) in `plan`, `plan --json` and
 the summary alongside host and producer reasons.

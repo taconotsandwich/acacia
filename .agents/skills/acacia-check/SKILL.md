@@ -81,20 +81,14 @@ their fixture producers, `just lint` and dotnet steps to an engine profile:
   `editor-core`, `2d`, `3d`, `headless`, `full`), a comma list of `acacia-*`
   package ids, or a profile `.toml` path (the same selectors as
   `just packages plan`).
-- With no `--engine-profile`, the profile is derived from the change to the
-  minimum scope it needs: the `--covering` paths when given, or else the
-  branch's changed paths against `main` (merge base plus uncommitted and
-  untracked files). The derivation takes the workspace members owning those
-  paths and their transitive non-optional dependents, their owning catalog
-  packages, any package named by a `feature = "<id>"` or
-  `feature = "editor-package-<id>"` gate in a changed file, and the
-  `requires` closure. A C# path no member owns adds the packages its
-  `managed-sources.toml` group requires and those its
-  `ACACIA_ENGINE_PACKAGE_<ID>` guards name; an engine or editor common
-  file, or an unmapped path, derives `full`. With no changed paths, or
-  when asked with `--engine-profile full`, the profile is `full`.
-- `just plan` prints the resolved profile, whether it was given or derived,
-  and the enabled packages behind it.
+- With no `--engine-profile`, the profile is `core`: the one default every
+  entry point resolves, whatever the change or `--covering` paths. A wider
+  profile runs only when named. During development name `core` or the
+  comma list of the engine packages the change is in; `full` belongs only
+  to the release install and the CI recipes that name it.
+- `just plan` prints the resolved profile, whether it was given or the
+  default (`engine profile: core (default; 1 package: acacia-core)`), and
+  the enabled packages behind it.
 - Steps at default features on a scoped host are rewritten to
   `--no-default-features --features <scoped>,<extra>`; narrow steps whose
   packages lie outside the profile are left out with reason
@@ -146,7 +140,7 @@ the user asks. `--timeout` is for diagnosing one step.
   dir is `target/acacia-dev/run-steps/<date>-<time>-<pid>`, named in the
   run's first line.
 - The last line is the summary:
-  `run-steps: engine profile <label> (<given|derived>), <n> passed, <n> failed, <n> timed out, <n> unavailable, <n> not run, <n> left out (<reasons>)`.
+  `run-steps: engine profile <label> (<given|default>), <n> passed, <n> failed, <n> timed out, <n> unavailable, <n> not run, <n> left out (<reasons>)`.
 - A step exits 0 to pass and 77 when it cannot run here (unavailable).
   Unavailable fails the run, except for a step marked optional.
 - Without `--keep-going` the run stops at the first failed step; the rest
@@ -196,7 +190,7 @@ section 2).
 
 | Command | Checks |
 |---|---|
-| `just lint runtime\|editor\|dev\|cli [--quick] [--engine-profile <selector>]` | clippy with `-D warnings` over that scope; `--quick` skips dependencies; `--engine-profile` (or `ACACIA_ENGINE_PROFILE`) scopes host crates |
+| `just lint runtime\|editor\|dev\|cli [--quick] [--engine-profile <selector>]` | clippy with `-D warnings` over that scope; `--quick` skips dependencies; `--engine-profile`, else `ACACIA_ENGINE_PROFILE`, else `core` scopes host crates |
 | `just lint fmt` | `cargo fmt --check` |
 | `just lint caps` | 1024 lines per file and 120 Unicode code points per line (trailing CR excluded) for `.rs`, `.cs`, `.slint`, `.wgsl`, `.h` and `.sh`; counts frozen in `.config/source-caps.tsv` must match exactly |
 | `just deps lockfiles` | the root lock and the standalone fixture and sample workspaces' own locks |

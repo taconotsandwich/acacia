@@ -7,7 +7,7 @@ use acacia_engine_packages::{
 };
 use serde_json::json;
 
-use acacia_dev_support::workspace_root;
+use acacia_dev_support::{DEFAULT_ENGINE_PROFILE, workspace_root};
 
 pub(crate) fn engine_package_report(args: Vec<String>) -> Result<(), String> {
     let clap_args = acacia_dev_support::prepare_clap_args(&args, &[]);
@@ -21,7 +21,7 @@ pub(crate) fn engine_package_report(args: Vec<String>) -> Result<(), String> {
         println!();
         println!("Default: check engine package compile contracts.");
         println!("sync checks generated Cargo features; --write updates them.");
-        println!("plan prints the full editor build plan as JSON.");
+        println!("plan prints an engine profile's editor build plan as JSON; defaults to {DEFAULT_ENGINE_PROFILE}.");
         println!("managed checks source reference availability for every valid package selection.");
         println!();
         println!("  --json      output machine-readable report");
@@ -293,9 +293,9 @@ pub(crate) fn shell_quote(value: &str) -> String {
 fn print_editor_build_plan_help() {
     println!("Usage: just packages plan [options]");
     println!();
-    println!("Default: full editor profile, JSON output.");
+    println!("Default: the {DEFAULT_ENGINE_PROFILE} engine profile, JSON output.");
     println!();
-    println!("  --engine-profile <profile|path>           bundled profile id or TOML profile path");
+    println!("  --engine-profile <profile|path>           bundled profile id, package list or TOML profile path");
     println!("  --manifest-out <path>                     write editor-package-build.json");
     println!("  --format json|shell                       output format; defaults to json");
     println!("  --help                                    show this help");
@@ -311,7 +311,7 @@ const EDITOR_BUILD_PLAN_VALUE_OPTIONS: &[&str] = &["--engine-profile", "--manife
     color = clap::ColorChoice::Never
 )]
 pub(crate) struct EditorBuildPlanOptions {
-    #[arg(long, default_value = "full", value_parser = parse_engine_profile)]
+    #[arg(long, default_value = DEFAULT_ENGINE_PROFILE, value_parser = parse_engine_profile)]
     pub(crate) engine_profile: String,
     #[arg(long, value_parser = parse_manifest_out)]
     pub(crate) manifest_out: Option<PathBuf>,

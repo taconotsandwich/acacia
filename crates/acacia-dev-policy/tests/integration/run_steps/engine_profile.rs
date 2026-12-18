@@ -6,9 +6,9 @@ fn profile_catalog() -> Catalog {
     fs::write(
         root.join("justfile"),
         r#"[metadata("engine-profile=resolve")]
-engine-profile selector="" covering="[]":
-    @printf '%s\n%s\n' {{ quote(selector) }} {{ quote(covering) }} >"$RUN_STEPS_STATE/profile-args"
-    @sh resolve-profile.sh {{ quote(selector) }} {{ quote(covering) }}
+engine-profile selector="":
+    @printf '%s\n' {{ quote(selector) }} >"$RUN_STEPS_STATE/profile-args"
+    @sh resolve-profile.sh {{ quote(selector) }}
 
 [group("demo")]
 [metadata("id=demo.rewritten", "timeout=30", "host=any")]
@@ -71,6 +71,7 @@ build-groups:
     .unwrap();
     let full_json = json!({
         "source": "given",
+        "selector": "full",
         "label": "full",
         "full": true,
         "requested": ["acacia-editor"],
@@ -81,6 +82,7 @@ build-groups:
     });
     let two_d_json = json!({
         "source": "given",
+        "selector": "2d",
         "label": "2d",
         "full": false,
         "requested": ["acacia-editor", "acacia-rendering2d"],
@@ -89,15 +91,16 @@ build-groups:
         "managed_defines": "ACACIA_ENGINE_PACKAGE_FILTERED;ACACIA_ENGINE_PACKAGE_ACACIA_CORE",
         "dotnet_output_root": "/tmp/acacia-dotnet-2d",
     });
-    let derived_json = json!({
-        "source": "derived",
-        "label": "derived",
+    let default_json = json!({
+        "source": "default",
+        "selector": "core",
+        "label": "core",
         "full": false,
-        "requested": ["acacia-physics2d"],
-        "enabled": ["acacia-core", "acacia-physics", "acacia-physics2d"],
-        "enabled_csv": "acacia-core,acacia-physics,acacia-physics2d",
-        "managed_defines": "ACACIA_ENGINE_PACKAGE_FILTERED;ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D",
-        "dotnet_output_root": "/tmp/acacia-dotnet-derived",
+        "requested": [],
+        "enabled": ["acacia-core"],
+        "enabled_csv": "acacia-core",
+        "managed_defines": "ACACIA_ENGINE_PACKAGE_FILTERED;ACACIA_ENGINE_PACKAGE_ACACIA_CORE",
+        "dotnet_output_root": "/tmp/acacia-dotnet-core",
     });
     fs::write(
         root.join("resolve-profile.sh"),
@@ -105,7 +108,7 @@ build-groups:
             "#!/bin/sh\nset -eu\nselector=$1\n\
              if [ \"$selector\" = full ]; then\n  printf '%s\\n' '{full_json}'\n\
              elif [ \"$selector\" = 2d ]; then\n  printf '%s\\n' '{two_d_json}'\n\
-             elif [ -z \"$selector\" ]; then\n  printf '%s\\n' '{derived_json}'\n\
+             elif [ -z \"$selector\" ]; then\n  printf '%s\\n' '{default_json}'\n\
              else\n  echo \"unknown profile $selector\" >&2\n  exit 1\nfi\n"
         ),
     )
@@ -278,18 +281,28 @@ fn narrow_engine_profile_rewrites_steps_leaves_out_with_reasons_and_scopes_dotne
 }
 
 #[test]
-fn derived_default_and_full_engine_profile_behave_as_specified() {
+fn core_default_and_full_engine_profile_behave_as_specified() {
     let catalog = profile_catalog();
 
-    // No --engine-profile: uses derived default and reports derived packages.
-    let derived = catalog.run(&["plan", "demo"]);
-    assert_exit(&derived, 0);
-    let text = stdout(&derived);
+    // No --engine-profile: the recipe gets an empty selector and its core
+    // default is named as the default.
+    let default = catalog.run(&["plan", "demo"]);
+    assert_exit(&default, 0);
+    let text = stdout(&default);
     assert!(
-        text.contains("engine profile: derived (3 packages: acacia-core, acacia-physics, acacia-physics2d)\n"),
+        text.contains("engine profile: core (default; 1 package: acacia-core)\n"),
         "{text}"
     );
-    assert_eq!(catalog.state("profile-args").as_deref(), Some("\n[]\n"));
+    assert_eq!(catalog.state("profile-args").as_deref(), Some("\n"));
+    let default_check = catalog.run(&["check", "demo"]);
+    assert_exit(&default_check, 0);
+    assert_eq!(catalog.state("plain").as_deref(), Some("acacia-core|unset|unset\n"));
+    assert_eq!(catalog.state("full-only"), None);
+    assert!(
+        stdout(&default_check).contains("run-steps: engine profile core (default), 4 passed"),
+        "{}",
+        stdout(&default_check)
+    );
 
     // Explicit `full` runs profile=full steps, leaves dotnet vars unset, and runs original recipe.
     let full_check = catalog.run(&["check", "demo", "--engine-profile", "full"]);

@@ -1,4 +1,4 @@
-use acacia_dev_support::{parse_clap, prepare_clap_args};
+use acacia_dev_support::{DEFAULT_ENGINE_PROFILE, parse_clap, prepare_clap_args};
 use clap::Parser;
 
 use crate::target_platform::{BundleTargetPlatform, TargetPlatform};
@@ -54,7 +54,7 @@ impl BuildBundleOptions {
         if let Some(unexpected) = selectors.next() {
             return Err(BundleError::UnexpectedSelector { selector: unexpected });
         }
-        let selector = selector.unwrap_or_else(|| "full".to_string());
+        let selector = selector.unwrap_or_else(|| DEFAULT_ENGINE_PROFILE.to_string());
         Ok(Self {
             clean: parsed.clean,
             release: parsed.release || parsed.package,
@@ -71,7 +71,7 @@ impl BuildBundleOptions {
 pub(super) fn print_build_bundle_help() {
     println!("Usage: just bundle build [profile-or-packages] [options]");
     println!();
-    println!("Default: full profile, development artifacts, detected host platform.");
+    println!("Default: {DEFAULT_ENGINE_PROFILE} profile, development artifacts, detected host platform.");
     println!();
     println!("Accepts a profile name, a profile TOML path, or a comma-separated package list.");
     println!("Package selectors must use their canonical acacia- prefix.");

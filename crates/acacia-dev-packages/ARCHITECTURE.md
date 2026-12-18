@@ -27,7 +27,8 @@ Package: none. Zone: dev.
 
 - `EnginePackageSyncOptions`: `--check` (default) or `--write`, and
   `--json`.
-- `EditorBuildPlanOptions`: `--engine-profile` (default `full`),
+- `EditorBuildPlanOptions`: `--engine-profile` (default `core`, from
+  `DEFAULT_ENGINE_PROFILE`),
   `--manifest-out`, and `--format` (`EditorBuildPlanFormat`: JSON or
   shell assignments).
 - `ContractInput`: every catalog package with its define and

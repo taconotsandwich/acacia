@@ -74,10 +74,12 @@ the latest current-source run against a named baseline and, with
    removed, so a measurement never reaches a debuginfod server.
 8. Cargo targets in crates whose `CargoFeatureContext` generates a
    `default` build with `--no-default-features` and `scoped_cargo_features`
-   (defaulting to the target's own `required-features` closure when no
-   `--engine-profile` is passed), and record their enabled package list in
+   of the `--engine-profile` packages, or of `DEFAULT_ENGINE_PROFILE`
+   (`core`) when none is passed, and record their enabled package list in
    the artifact fingerprint so `compare` rejects cross-profile baselines.
-   Custom profiles use the schema owned by `acacia-engine-packages`.
+   A target whose `required-features` closure needs a package the profile
+   lacks is refused and names it. Custom profiles use the schema owned by
+   `acacia-engine-packages`.
 
 ## Dependencies
 

@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use acacia_dev_support::{parse_clap, prepare_clap_args};
+use acacia_dev_support::{DEFAULT_ENGINE_PROFILE, parse_clap, prepare_clap_args};
 use clap::Parser;
 
 use crate::{
@@ -212,7 +212,7 @@ pub(super) fn print_bundle_install_help() {
     println!("Usage: just bundle dev install <id> [profile-or-package] [options]");
     println!();
     println!("Build and install a named Acacia development bundle for the host platform.");
-    println!("The profile defaults to full; only the installation id is required.");
+    println!("The profile defaults to {DEFAULT_ENGINE_PROFILE}; only the installation id is required.");
     println!("Installing an inactive id does not activate it; reinstalling an id upgrades that slot.");
     println!();
     println!("Options:");
