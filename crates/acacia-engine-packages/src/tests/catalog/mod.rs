@@ -9,6 +9,27 @@ fn catalog_hash_includes_server_runtime_features() {
     assert_ne!(catalog_hash_for(&[original], ""), catalog_hash_for(&[changed], ""));
 }
 
+#[test]
+fn catalog_hash_includes_settings_providers() {
+    let original = *package_spec("acacia-core").unwrap();
+    let mut changed = original;
+    changed.settings_providers = &["different_provider"];
+
+    assert_ne!(catalog_hash_for(&[original], ""), catalog_hash_for(&[changed], ""));
+}
+
+#[test]
+fn catalog_parses_settings_providers_from_the_catalog_source() {
+    let providers = |id: &str| package_spec(id).unwrap().settings_providers;
+
+    assert_eq!(providers("acacia-input"), ["input"]);
+    assert_eq!(providers("acacia-rendering"), ["render_pipeline", "sort_layers"]);
+    assert_eq!(providers("acacia-navigation2d"), ["navigation", "navigation2d"]);
+    assert_eq!(providers("acacia-navigation3d"), ["navigation", "navigation3d"]);
+    assert!(providers("acacia-navigation").is_empty());
+    assert!(providers("acacia-core").is_empty());
+}
+
 /// A catalog-independent spec: the facade hash contracts below prove the
 /// hash function covers their field for any spec, without inspecting the
 /// authored catalog source.
@@ -26,6 +47,7 @@ fn facade_probe_spec() -> EnginePackageSpec {
         bundle_artifacts: &[],
         runtime_features: &[],
         server_runtime_features: &[],
+        settings_providers: &[],
         import_features: &[],
         editor_features: &[],
         editor_manifest_features: &[],
