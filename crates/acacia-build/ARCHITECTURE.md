@@ -47,9 +47,10 @@ Package: none. Zone: tooling.
   cache and asset directories, the engine source and output roots
   (`acacia-paths`, resolved once beside the engine identity) every step
   reads, and what earlier steps hand to later ones (plugin outputs, script
-  reference fields, zone schemas). A build writes under the project's
-  `builds` directory, by target and profile (by host profile for `bare`);
-  a server build adds a `server` level.
+  reference fields, zone schemas, the one `ProjectSettingsSelection` that
+  `runtime.bin`, staging and input validation read). A build writes under
+  the project's `builds` directory, by target and profile (by host profile
+  for `bare`); a server build adds a `server` level.
 - `BuildOptions`: what a caller may change without editing the project:
   host profile, managed mode, AOT, startup node, bundle directory, import
   worker and cache retry, size report, runtime-only plugin features.
@@ -143,8 +144,7 @@ measure the bundle. The import service shuts down after node packing.
 
 ## Entry points
 
-- `cmd_build`, `cmd_build_with_options`, `build_project`,
-  `NodeComponentValidator`, `build_project_report_outcome` (`acacia-cli`,
-  `acacia-run`); `build_packaged_project_tests`,
-  `compile_managed_project_tests` (`acacia-test-runner`); `prepare_sdk`,
-  `validate_dlc`.
+- `cmd_build`, `cmd_build_with_options`, `build_project`, `prepare_sdk`,
+  `validate_dlc`, `NodeComponentValidator`, `build_project_report_outcome`
+  (`acacia-cli`, `acacia-run`); `build_packaged_project_tests` and
+  `compile_managed_project_tests` (`acacia-test-runner`).

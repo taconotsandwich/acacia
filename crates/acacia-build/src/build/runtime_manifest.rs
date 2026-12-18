@@ -30,7 +30,7 @@ pub(super) fn step_write_runtime_manifest(ctx: &BuildContext) -> Result<(), Buil
         startup_world,
         startup_node_bin,
         engine_packages: runtime_manifest_engine_packages(ctx),
-        project_settings: collect_project_settings_manifest_paths(ctx)?,
+        project_settings: project_settings_selection(ctx)?.manifest_paths(),
         graphics: GraphicsManifest {
             device_preference: ctx.manifest.graphics.device_preference,
             software_adapter: validate_manifest_software_adapter(ctx.manifest.graphics.software_adapter)?,
@@ -165,11 +165,7 @@ pub(super) struct ProviderOwnedSettings {
 ///
 /// Keys absent from this table stage unconditionally: the core player/layers
 /// settings whose providers every player registers, plus any key a project's own
-/// native plugin registers (the build cannot know those package names). The
-/// table and the staged directory MUST stay in lockstep with the manifest's
-/// `project_settings` list, because web boot fetches exactly the files the
-/// manifest names (crates/acacia-runtime/src/web/boot_data.rs), so a file staged
-/// but unlisted -- or listed but unstaged -- breaks the web player.
+/// native plugin registers (the build cannot know those package names).
 pub(super) const PROVIDER_OWNED_SETTINGS: &[ProviderOwnedSettings] = &[
     ProviderOwnedSettings {
         key: "navigation2d",
@@ -285,105 +281,152 @@ fn skipped_settings_provider(ctx: &BuildContext, file_stem: &str) -> Option<&'st
     }
 }
 
-pub(super) fn collect_project_settings_manifest_paths(ctx: &BuildContext) -> Result<Vec<String>, BuildError> {
-    let mut paths = Vec::new();
+/// One runtime settings file the build stages and lists in `runtime.bin`.
+pub(super) struct SelectedSettingsFile {
+    scope: SettingsScope,
+    file_name: String,
+}
+
+/// A runtime settings file left out because no package of this build's role
+/// registers its provider.
+struct SkippedSettingsFile {
+    scope: SettingsScope,
+    file_name: String,
+    row: &'static ProviderOwnedSettings,
+    owners: &'static [&'static str],
+}
+
+/// The runtime settings files of one build: what `runtime.bin` lists, what
+/// staging writes and what input validation reads are all this one selection,
+/// so a file is never listed but unstaged, or staged but unlisted. Web boot
+/// fetches exactly the files the manifest names
+/// (crates/acacia-runtime/src/web/boot_data.rs).
+pub(super) struct ProjectSettingsSelection {
+    scopes: Vec<SettingsScope>,
+    files: Vec<SelectedSettingsFile>,
+    skipped: Vec<SkippedSettingsFile>,
+}
+
+impl ProjectSettingsSelection {
+    /// The selected files as `settings/<scope>/<file>` paths, sorted.
+    pub(super) fn manifest_paths(&self) -> Vec<String> {
+        let mut paths: Vec<String> = self
+            .files
+            .iter()
+            .map(|file| settings_manifest_path(file.scope, &file.file_name))
+            .collect();
+        paths.sort();
+        paths
+    }
+
+    /// Whether `settings/<scope>/<file>` is selected.
+    pub(super) fn contains_manifest_path(&self, path: &str) -> bool {
+        self.files
+            .iter()
+            .any(|file| settings_manifest_path(file.scope, &file.file_name) == path)
+    }
+}
+
+fn settings_manifest_path(scope: SettingsScope, file_name: &str) -> String {
+    format!("settings/{}/{file_name}", scope.directory_name())
+}
+
+fn select_project_settings(ctx: &BuildContext) -> Result<ProjectSettingsSelection, BuildError> {
+    let mut selection = ProjectSettingsSelection {
+        scopes: Vec::new(),
+        files: Vec::new(),
+        skipped: Vec::new(),
+    };
     for scope in SettingsScope::RUNTIME {
         let Some(src_dir) = scope.directory(&ctx.project_dir, None).filter(|dir| dir.is_dir()) else {
             continue;
         };
+        selection.scopes.push(scope);
         for entry in std::fs::read_dir(&src_dir)? {
-            let entry = entry?;
-            let path = entry.path();
-            if !path.is_file() {
+            let path = entry?.path();
+            if !path.is_file() || path.extension().and_then(|e| e.to_str()) != Some("acaciadata") {
                 continue;
             }
-            if path.extension().and_then(|e| e.to_str()) != Some("acaciadata") {
+            let Some(file_name) = path.file_name().and_then(|name| name.to_str()) else {
+                continue;
+            };
+            if is_authoring_consumed_settings(scope, file_name) {
                 continue;
             }
-            if let Some(file_name) = path.file_name().and_then(|name| name.to_str()) {
-                if is_authoring_consumed_settings(scope, file_name) {
-                    continue;
-                }
-                if let Some(stem) = path.file_stem().and_then(|stem| stem.to_str())
-                    && skipped_settings_provider(ctx, stem).is_some()
-                {
-                    continue;
-                }
-                paths.push(format!("settings/{}/{file_name}", scope.directory_name()));
+            let file_name = file_name.to_string();
+            if let Some(stem) = path.file_stem().and_then(|stem| stem.to_str())
+                && let Some(row) = skipped_settings_provider(ctx, stem)
+            {
+                selection.skipped.push(SkippedSettingsFile {
+                    scope,
+                    file_name,
+                    row,
+                    owners: provider_owner_packages(ctx, row),
+                });
+                continue;
             }
+            selection.files.push(SelectedSettingsFile { scope, file_name });
         }
     }
-    paths.sort();
-    Ok(paths)
+    Ok(selection)
+}
+
+/// The build's runtime settings selection, computed on first use.
+pub(super) fn project_settings_selection(ctx: &BuildContext) -> Result<&ProjectSettingsSelection, BuildError> {
+    if let Some(selection) = ctx.project_settings.get() {
+        return Ok(selection);
+    }
+    let selection = select_project_settings(ctx)?;
+    Ok(ctx.project_settings.get_or_init(|| selection))
 }
 
 /// Stage runtime-authoritative project and player settings into the build data
 /// directory so the runtime can apply them at boot. User scope is editor-only.
 pub(super) fn step_copy_project_settings(ctx: &BuildContext) -> Result<(), BuildError> {
-    let mut count = 0;
-    for scope in SettingsScope::RUNTIME {
+    let selection = project_settings_selection(ctx)?;
+    for scope in &selection.scopes {
+        if let Some(dst_dir) = scope.directory(&ctx.build_dir.join("data"), None) {
+            std::fs::create_dir_all(dst_dir)?;
+        }
+    }
+    for skipped in &selection.skipped {
+        let scope_name = skipped.scope.directory_name();
+        let file = &skipped.file_name;
+        if skipped.owners.is_empty() {
+            eprintln!(
+                "  skipping settings/{scope_name}/{file}: no player registers a \
+                     settings provider for '{}'",
+                skipped.row.key
+            );
+        } else {
+            eprintln!(
+                "  skipping settings/{scope_name}/{file}: provider '{}' requires \
+                     engine package(s) {} not enabled for this build",
+                skipped.row.key,
+                skipped.owners.join(", ")
+            );
+        }
+    }
+    for file in &selection.files {
         let (Some(src_dir), Some(dst_dir)) = (
-            scope.directory(&ctx.project_dir, None),
-            scope.directory(&ctx.build_dir.join("data"), None),
+            file.scope.directory(&ctx.project_dir, None),
+            file.scope.directory(&ctx.build_dir.join("data"), None),
         ) else {
             continue;
         };
-        if !src_dir.is_dir() {
-            continue;
-        }
-        std::fs::create_dir_all(&dst_dir)?;
-        for entry in std::fs::read_dir(&src_dir)? {
-            let entry = entry?;
-            let path = entry.path();
-            if !path.is_file() {
-                continue;
+        let path = src_dir.join(&file.file_name);
+        let text = std::fs::read_to_string(&path)?;
+        let table = acacia_app::settings::decode_authored_settings_table(text.as_bytes()).map_err(|source| {
+            crate::error::HostBuildError::ParseAuthoredSettings {
+                path: path.clone(),
+                source,
             }
-            if path.extension().and_then(|e| e.to_str()) != Some("acaciadata") {
-                continue;
-            }
-            if let Some(file_name) = path.file_name() {
-                let name_str = file_name.to_str();
-                if name_str.is_some_and(|name| is_authoring_consumed_settings(scope, name)) {
-                    continue;
-                }
-                if let Some(stem) = path.file_stem().and_then(|stem| stem.to_str())
-                    && let Some(row) = skipped_settings_provider(ctx, stem)
-                {
-                    let scope_name = scope.directory_name();
-                    let file = name_str.unwrap_or(stem);
-                    let owners = provider_owner_packages(ctx, row);
-                    if owners.is_empty() {
-                        eprintln!(
-                            "  skipping settings/{scope_name}/{file}: no player registers a \
-                                 settings provider for '{}'",
-                            row.key
-                        );
-                    } else {
-                        eprintln!(
-                            "  skipping settings/{scope_name}/{file}: provider '{}' requires \
-                                 engine package(s) {} not enabled for this build",
-                            row.key,
-                            owners.join(", ")
-                        );
-                    }
-                    continue;
-                }
-                let text = std::fs::read_to_string(&path)?;
-                let table =
-                    acacia_app::settings::decode_authored_settings_table(text.as_bytes()).map_err(|source| {
-                        crate::error::HostBuildError::ParseAuthoredSettings {
-                            path: path.clone(),
-                            source,
-                        }
-                    })?;
-                let bytes = acacia_binary::binary_value::encode(&acacia_binary::Value::Table(table))?;
-                std::fs::write(dst_dir.join(file_name), bytes)?;
-                count += 1;
-            }
-        }
+        })?;
+        let bytes = acacia_binary::binary_value::encode(&acacia_binary::Value::Table(table))?;
+        std::fs::write(dst_dir.join(&file.file_name), bytes)?;
     }
 
-    eprintln!("  staged {count} project settings files");
+    eprintln!("  staged {} project settings files", selection.files.len());
     Ok(())
 }
 

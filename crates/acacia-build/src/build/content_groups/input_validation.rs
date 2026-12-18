@@ -13,8 +13,8 @@ pub(super) fn validate_input_assets(
     excluded: &HashSet<AssetId>,
 ) -> Result<(), BuildError> {
     let path = context.build_dir.join("data/settings/project/input.acaciadata");
-    let selected = crate::build::runtime_manifest::collect_project_settings_manifest_paths(context)?;
-    let mut input = if selected.iter().any(|name| name == "settings/project/input.acaciadata") {
+    let selected = crate::build::runtime_manifest::project_settings_selection(context)?;
+    let mut input = if selected.contains_manifest_path("settings/project/input.acaciadata") {
         let bytes = std::fs::read(&path)?;
         let mut table =
             acacia_app::settings::decode_settings_table(&bytes).map_err(ContentGroupBuildError::DecodeInputSettings)?;
