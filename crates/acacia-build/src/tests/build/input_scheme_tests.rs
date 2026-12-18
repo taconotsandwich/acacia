@@ -139,6 +139,32 @@ path = "Keyboard/Space"
             .join("data/settings/project/input.acaciadata"),
     )
     .unwrap();
+    // Project data validation reads the authored settings file the selection
+    // lists, never the staged copy: a changed scheme fails without restaging.
+    write_settings_file(
+        root,
+        "settings/project/input.acaciadata",
+        "[input.schemes.Touch]\nrequires=[\"TouchScreen\"]\ndefault=true\n",
+    );
+    let Err(authored) = step_validate_input_maps(&initial) else {
+        panic!("the authored schemes must be validated, not the staged copy");
+    };
+    assert!(
+        matches!(
+            authored,
+            BuildError::ContentGroups(ref inner)
+                if matches!(
+                    inner.as_ref(),
+                    crate::error::ContentGroupBuildError::InputAssetConfig { .. }
+                )
+        ),
+        "unexpected error: {authored:?}"
+    );
+    write_settings_file(
+        root,
+        "settings/project/input.acaciadata",
+        "[input.schemes.KeyboardMouse]\nrequires=[\"Keyboard\",\"Mouse\"]\ndefault=true\n",
+    );
     write_manifest("[]");
     let current = BuildContext::new(root, BuildProfile::Dev, TargetPlatform::Linux, RuntimeRole::Client, None).unwrap();
     let stale_path = current
@@ -169,4 +195,80 @@ path = "Keyboard/Space"
         ),
         "unexpected error: {error:?}"
     );
+}
+
+#[cfg(feature = "acacia-input")]
+#[test]
+fn a_bad_input_map_fails_the_project_data_stage_before_scripts_compile() {
+    for declare_scheme in [false, true] {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        let id = AssetId::new();
+        std::fs::write(
+            root.join("acacia.toml"),
+            "[project]\nname=\"early-input\"\n[engine.packages]\nenabled=[\"acacia-input\"]\n",
+        )
+        .unwrap();
+        let table: acacia_binary::Table = toml::from_str(
+            r#"
+type = "InputActionMapAsset"
+[maps.Gameplay.actions.Jump]
+type = "Button"
+[[maps.Gameplay.actions.Jump.bindings]]
+scheme = "KeyboardMouse"
+path = "Keyboard/Space"
+"#,
+        )
+        .unwrap();
+        let payload = acacia_binary::binary_value::encode(&acacia_binary::Value::Table(table)).unwrap();
+        publish_import_output(
+            root,
+            &test_target(),
+            PublishedOutput {
+                primary_asset_id: id,
+                asset_id: id,
+                subasset: None,
+                type_name: "InputActionMapAsset",
+                dependencies: &[],
+            },
+            "controls.bin",
+            &payload,
+        );
+        let registry = format!(
+            "schema = {FIXTURE_REGISTRY_SCHEMA}\n[[assets]]\nid=\"{id}\"\npath=\"assets/controls.acaciadata\"\n\
+             key=\"project://assets/controls.acaciadata\"\ntype_name=\"InputActionMapAsset\"\n\
+             [assets.importer]\nimporter_id=\"acaciadata\"\n[assets.importer.settings]\n"
+        );
+        write_project_registry(root, &registry);
+        if declare_scheme {
+            write_settings_file(
+                root,
+                "settings/project/input.acaciadata",
+                "[input.schemes.KeyboardMouse]\nrequires=[\"Keyboard\",\"Mouse\"]\ndefault=true\n",
+            );
+        }
+        let context =
+            BuildContext::new(root, BuildProfile::Dev, TargetPlatform::Linux, RuntimeRole::Client, None).unwrap();
+        let mut output = Vec::new();
+        let mut progress = BuildProgress::new(&mut output, 2);
+        let result = validate_project_data(&mut progress, &context);
+        let stage_ids: Vec<String> = progress.into_stages().into_iter().map(|stage| stage.stage).collect();
+        assert_eq!(stage_ids, vec!["validate_project_data"]);
+        if declare_scheme {
+            result.unwrap();
+        } else {
+            assert!(
+                matches!(
+                    result,
+                    Err(BuildError::ContentGroups(ref inner))
+                        if matches!(
+                            inner.as_ref(),
+                            crate::error::ContentGroupBuildError::InputAssetConfig { path, .. }
+                                if path == "assets/controls.acaciadata"
+                        )
+                ),
+                "unexpected result: {result:?}"
+            );
+        }
+    }
 }

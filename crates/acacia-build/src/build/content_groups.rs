@@ -69,6 +69,26 @@ fn zstd_level_for(profile: BuildProfile) -> i32 {
     }
 }
 
+/// Fails the build on a bad input scheme or input action map asset. Runs with
+/// the project-data checks, before scripts compile, on the assets a group
+/// would pack for this role.
+#[cfg(feature = "acacia-input")]
+pub(super) fn step_validate_input_maps(ctx: &BuildContext) -> Result<(), BuildError> {
+    let import_target = ctx.import_target()?;
+    let output_index = ImportOutputIndex::load(&ctx.project_dir, &import_target)?;
+    let registry = output_index.registry().clone();
+    let editor_only = editor_only_asset_ids(&registry, &output_index)?;
+    let role_types = RoleAssetTypes::new(ctx);
+    let mut not_packed = role_excluded_asset_ids(&role_types, &registry, &output_index, &editor_only)?;
+    not_packed.extend(&editor_only);
+    input_validation::validate_input_assets(ctx, &output_index, &not_packed)
+}
+
+#[cfg(not(feature = "acacia-input"))]
+pub(super) fn step_validate_input_maps(_ctx: &BuildContext) -> Result<(), BuildError> {
+    Ok(())
+}
+
 pub(super) fn step_pack_content_groups(ctx: &BuildContext) -> Result<(), BuildError> {
     let _span = tracing::info_span!(target: "acacia::build", "step_pack_content_groups").entered();
     let groups_dir = ctx.paths.data_dir().join("groups");
@@ -87,13 +107,8 @@ pub(super) fn step_pack_content_groups(ctx: &BuildContext) -> Result<(), BuildEr
     // label that explicitly names them.
     let editor_only = editor_only_asset_ids(&registry, &output_index)?;
     let role_types = RoleAssetTypes::new(ctx);
-    let role_excluded = role_excluded_asset_ids(ctx, &role_types, &registry, &output_index, &editor_only)?;
-    #[cfg(feature = "acacia-input")]
-    {
-        let mut not_packed = editor_only.clone();
-        not_packed.extend(&role_excluded);
-        input_validation::validate_input_assets(ctx, &output_index, &not_packed)?;
-    }
+    let role_excluded = role_excluded_asset_ids(&role_types, &registry, &output_index, &editor_only)?;
+    report_role_excluded(ctx, &registry, &role_excluded);
 
     let default_compression = default_compression_for(ctx.profile, &ctx.manifest.build.release);
     let zstd_level = zstd_level_for(ctx.profile);
@@ -300,14 +315,12 @@ pub(super) fn step_pack_content_groups(ctx: &BuildContext) -> Result<(), BuildEr
 /// A type that only disabled packages load fails the build: nothing in the
 /// project could load the asset in any role.
 fn role_excluded_asset_ids(
-    ctx: &BuildContext,
     role_types: &RoleAssetTypes,
     registry: &AssetRegistry,
     output_index: &ImportOutputIndex,
     editor_only: &HashSet<AssetId>,
 ) -> Result<HashSet<AssetId>, BuildError> {
     let mut excluded = HashSet::new();
-    let mut skipped_by_type: BTreeMap<&str, usize> = BTreeMap::new();
     for entry in registry.all_entries() {
         if editor_only.contains(&entry.id()) || output_index.is_build_only(entry.id()) {
             continue;
@@ -316,7 +329,6 @@ fn role_excluded_asset_ids(
             RoleAssetType::Kept => {}
             RoleAssetType::OutsideRole => {
                 excluded.insert(entry.id());
-                *skipped_by_type.entry(entry.type_name()).or_default() += 1;
             }
             RoleAssetType::NeedsPackage(packages) => {
                 return Err(ContentGroupBuildError::AssetTypeNeedsPackage {
@@ -328,19 +340,27 @@ fn role_excluded_asset_ids(
             }
         }
     }
-    if !excluded.is_empty() {
-        let types: Vec<String> = skipped_by_type
-            .iter()
-            .map(|(type_name, count)| format!("{type_name} x{count}"))
-            .collect();
-        eprintln!(
-            "  skipped {} assets the {} runtime does not load: {}",
-            excluded.len(),
-            ctx.role.as_str(),
-            types.join(", ")
-        );
-    }
     Ok(excluded)
+}
+
+fn report_role_excluded(ctx: &BuildContext, registry: &AssetRegistry, excluded: &HashSet<AssetId>) {
+    if excluded.is_empty() {
+        return;
+    }
+    let mut skipped_by_type: BTreeMap<&str, usize> = BTreeMap::new();
+    for entry in excluded.iter().filter_map(|id| registry.lookup(*id)) {
+        *skipped_by_type.entry(entry.type_name()).or_default() += 1;
+    }
+    let types: Vec<String> = skipped_by_type
+        .iter()
+        .map(|(type_name, count)| format!("{type_name} x{count}"))
+        .collect();
+    eprintln!(
+        "  skipped {} assets the {} runtime does not load: {}",
+        excluded.len(),
+        ctx.role.as_str(),
+        types.join(", ")
+    );
 }
 
 /// The dependencies a packed asset keeps. A node asset drops its edges to
