@@ -346,6 +346,7 @@ _lint-runtime *args:
         --features acacia-node/scripting \
         --features acacia-node/std \
         --features acacia-physics-integration/acacia-animation3d \
+        --features acacia-physics-integration/acacia-audio \
         --features acacia-physics-integration/acacia-navigation2d \
         --features acacia-physics-integration/acacia-navigation3d \
         --features acacia-physics-integration/acacia-physics2d \

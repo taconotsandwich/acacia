@@ -320,12 +320,13 @@ pub fn resolve_native_plugins_for_target(
         .collect()
 }
 
-/// Whether the plugin crate at `crate_path` names `acacia-script-rs` in its own
-/// Cargo manifest, read without running Cargo. `#[script]` expands to paths
-/// through `::acacia_script_rs`, so a crate that does not name it declares no
-/// scripts. `None` when the manifest cannot be read or parsed.
+/// Whether the plugin crate at `crate_path` names the script API, `acacia` or
+/// `acacia-script-rs`, in its own Cargo manifest, read without running Cargo.
+/// `#[script]` expands to paths through one of the two, so a crate that names
+/// neither declares no scripts. `None` when the manifest cannot be read or
+/// parsed.
 pub fn crate_names_script_api(project_dir: &Path, crate_path: &str) -> Option<bool> {
-    const SCRIPT_API: &str = "acacia-script-rs";
+    const SCRIPT_API: [&str; 2] = ["acacia", "acacia-script-rs"];
     let text = std::fs::read_to_string(project_dir.join(crate_path).join("Cargo.toml")).ok()?;
     let manifest = toml::from_str::<toml::Value>(&text).ok()?;
     let names = |dependencies: Option<&toml::Value>| {
@@ -333,7 +334,8 @@ pub fn crate_names_script_api(project_dir: &Path, crate_path: &str) -> Option<bo
             .and_then(toml::Value::as_table)
             .is_some_and(|dependencies| {
                 dependencies.iter().any(|(name, dependency)| {
-                    name == SCRIPT_API || dependency.get("package").and_then(toml::Value::as_str) == Some(SCRIPT_API)
+                    let package = dependency.get("package").and_then(toml::Value::as_str);
+                    SCRIPT_API.contains(&name.as_str()) || package.is_some_and(|package| SCRIPT_API.contains(&package))
                 })
             })
     };

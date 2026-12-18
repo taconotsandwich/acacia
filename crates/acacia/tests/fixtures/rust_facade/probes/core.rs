@@ -1,13 +1,16 @@
 use acacia::{
-    app::App, asset::AssetKey, core::AssetId, ecs::World, mathematics::Vec3, node::NodePlugin,
+    app::{AppExit, Time}, core::AssetId, ecs::CollisionFilter, mathematics::Vec3, node::NodeAsset,
+    plugin::PluginHost, script::ScriptCtx,
 };
 
 fn main() {
-    let _ = App::new();
-    let _ = std::any::TypeId::of::<AssetKey>();
+    let _ = std::any::TypeId::of::<AppExit>();
+    let _ = std::any::TypeId::of::<Time>();
     let _ = std::any::TypeId::of::<AssetId>();
-    let _ = std::any::TypeId::of::<World>();
+    let _ = std::any::TypeId::of::<CollisionFilter>();
     let _ = std::any::TypeId::of::<Vec3>();
-    let _ = std::any::TypeId::of::<NodePlugin>();
+    let _ = std::any::TypeId::of::<NodeAsset>();
+    let _ = std::any::TypeId::of::<PluginHost>();
+    let _ = std::any::TypeId::of::<ScriptCtx>();
     println!("acacia-rust-facade-core-ok");
 }

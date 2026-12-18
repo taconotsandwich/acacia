@@ -6,8 +6,9 @@ use acacia_engine_packages::{CargoFeatureContext, ResolvedEnginePackages, cargo_
 
 use super::ProjectError;
 
-/// The dependency whose features a script crate has to agree with the host on.
-const SCRIPT_DEPENDENCY: &str = "acacia-script-rs";
+/// The engine dependency a script crate names, whose features it has to agree
+/// with the host on.
+const SCRIPT_DEPENDENCY: &str = "acacia";
 
 /// The features a plugin must resolve exactly as the host does. A plugin is a
 /// separate image with its own feature resolution, so a dimension the host
@@ -104,8 +105,8 @@ fn rewrite_crate_manifest(crate_dir: &Path, source_crate_dir: &Path) -> Result<V
 /// Give every native-plugin crate the dimension features the project's enabled
 /// engine packages imply.
 ///
-/// A scaffolded plugin depends on `acacia-script-rs` with no features, and that
-/// crate's defaults carry neither dimension, so without this step the plugin
+/// A scaffolded plugin depends on `acacia` with its defaults off and no
+/// dimension feature, so without this step the plugin
 /// builds against a different `acacia-ecs` configuration than the host it loads
 /// into whatever the project enabled.
 ///
@@ -147,10 +148,10 @@ fn dimension_features(packages: &ResolvedEnginePackages) -> Vec<&'static str> {
         .collect()
 }
 
-/// Replace the dimension entries on one plugin crate's scripting dependency.
+/// Replace the dimension entries on one plugin crate's `acacia` dependency.
 ///
-/// A plugin crate that does not depend on the scripting crate is skipped: not
-/// every native plugin hosts scripts. Non-dimension features belong to the
+/// A plugin crate that does not depend on `acacia` is skipped: not every
+/// native plugin hosts scripts. Non-dimension features belong to the
 /// crate itself and are preserved, while the dimensions are replaced so
 /// scaffolding twice writes the same manifest.
 pub(super) fn apply_crate_features(crate_dir: &Path, features: &[&str]) -> Result<(), ProjectError> {

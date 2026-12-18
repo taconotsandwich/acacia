@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use acacia_net::{ChannelKind, NetInbox, NetMessage, NetSession, Sender};
+use acacia::networking::{ChannelKind, NetInbox, NetMessage, NetSession, Sender};
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Serialize, Deserialize, NetMessage)]

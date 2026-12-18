@@ -1,7 +1,7 @@
 use std::time::Duration;
 
-use acacia_http_server::{HttpResponse, StatusCode};
-use acacia_net::{JoinTicketIssuer, JoinTicketSigningKey};
+use acacia::http_server::{HttpResponse, StatusCode};
+use acacia::networking::{JoinTicketIssuer, JoinTicketSigningKey};
 use base64::{
     engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD},
     Engine,
@@ -57,12 +57,8 @@ impl Tickets {
     }
 }
 
-pub fn with_cors(mut response: HttpResponse, request: &acacia_http_server::HttpRequest) -> HttpResponse {
-    let Some(origin) = request
-        .headers
-        .get("origin")
-        .and_then(|value| value.to_str().ok())
-    else {
+pub fn with_cors(mut response: HttpResponse, origin: Option<&str>) -> HttpResponse {
+    let Some(origin) = origin else {
         return response;
     };
     let allowed = std::env::var("ACACIA_CONFORMANCE_BROWSER_ORIGINS").unwrap_or_default();
@@ -84,7 +80,7 @@ pub fn with_cors(mut response: HttpResponse, request: &acacia_http_server::HttpR
 #[cfg(test)]
 mod tests {
     use super::*;
-    use acacia_net::{JoinTicketAuthenticator, JoinTicketValidationOptions};
+    use acacia::networking::{JoinTicketAuthenticator, JoinTicketValidationOptions};
 
     #[test]
     fn http_ticket_preserves_full_width_claims_and_authenticates_once() {

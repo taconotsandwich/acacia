@@ -1,16 +1,12 @@
 use std::{io::Read, net::SocketAddr, sync::Arc, time::Duration};
 
-use acacia_http_server::{ExecutionKind, HttpResponse, HttpServer, HttpServerOptions, Method, StatusCode};
-use acacia_net::{
-    core::transport::{
-        listeners::{NetworkListener, ServerListeners},
-        quic::QuicLocalDevelopmentIdentity,
-        websocket::WebSocketServerConfig,
-    },
+use acacia::http_server::{ExecutionKind, HttpResponse, HttpServer, HttpServerOptions, Method, StatusCode};
+use acacia::networking::{
     JoinTicketAuthenticator, JoinTicketSigningKey, JoinTicketValidationOptions, NetSession,
-    SessionRole,
+    NetworkListener, QuicLocalDevelopmentIdentity, ServerListeners, SessionRole,
+    WebSocketServerConfig,
 };
-use acacia_script_rs::script::{script, ScriptCtx, Start, Update};
+use acacia::script::{script, ScriptCtx, Start, Update};
 
 #[cfg(feature = "gameplay")]
 mod gameplay;
@@ -129,7 +125,7 @@ impl Update for NativeServerProbe {
         if let Some(client) = &mut self.client {
             let session = cx.resource::<NetSession>().expect("networking package");
             if client.update(&session) {
-                cx.resource::<acacia_app::AppExit>()
+                cx.resource::<acacia::app::AppExit>()
                     .expect("application exit resource")
                     .request();
             }
@@ -180,7 +176,11 @@ impl Update for NativeServerProbe {
                 _ => HttpResponse::new(StatusCode::NOT_FOUND, ""),
             };
             let response = if request.path() == "/ticket" {
-                tickets::with_cors(response, &request)
+                let origin = request
+                    .headers
+                    .get("origin")
+                    .and_then(|value| value.to_str().ok());
+                tickets::with_cors(response, origin)
             } else {
                 response
             };

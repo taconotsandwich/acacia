@@ -1,20 +1,21 @@
-//! Script-facing API re-exports.
+//! Script-facing API re-exports, one module per dimension as the C# API
+//! splits them into `Terrain2D` and `Terrain3D`.
 
+/// The 2D shape terrain: its node and the points and profile of its outline.
+#[cfg(feature = "terrain2d")]
+pub mod terrain2d {
+    pub use crate::terrain2d::ShapeCornerKind;
+    pub use crate::terrain2d::ShapePoint;
+    pub use crate::terrain2d::ShapeProfile;
+    pub use crate::terrain2d::ShapeTangentMode;
+    pub use crate::terrain2d::Terrain2D;
+}
+
+/// The 3D heightmap terrain: its node, data assets and streaming source.
 #[cfg(feature = "terrain3d")]
-pub use crate::Terrain3D;
-#[cfg(feature = "terrain3d")]
-pub use crate::TerrainData;
-#[cfg(feature = "terrain3d")]
-pub use crate::TerrainStreamingSource;
-#[cfg(feature = "terrain3d")]
-pub use crate::TerrainTileData;
-#[cfg(feature = "terrain2d")]
-pub use crate::terrain2d::ShapeCornerKind;
-#[cfg(feature = "terrain2d")]
-pub use crate::terrain2d::ShapePoint;
-#[cfg(feature = "terrain2d")]
-pub use crate::terrain2d::ShapeProfile;
-#[cfg(feature = "terrain2d")]
-pub use crate::terrain2d::ShapeTangentMode;
-#[cfg(feature = "terrain2d")]
-pub use crate::terrain2d::Terrain2D;
+pub mod terrain3d {
+    pub use crate::Terrain3D;
+    pub use crate::TerrainData;
+    pub use crate::TerrainStreamingSource;
+    pub use crate::TerrainTileData;
+}

@@ -1,14 +1,11 @@
 use std::collections::HashMap;
 
-use acacia_ecs::Entity;
-use acacia_net::{
-    interest::{NetworkInterest, NetworkVisibility},
-    network_methods,
-    replication::NetworkScriptExt,
-    rpc::{RpcContext, RpcPhase},
-    ConnectionId, NetSession,
+use acacia::core::Entity;
+use acacia::networking::{
+    network_methods, ConnectionId, NetSession, NetworkInterest, NetworkScriptExt,
+    NetworkVisibility, RpcContext, RpcPhase,
 };
-use acacia_script_rs::script::{script, AssetHandle, NodeAsset, ScriptCtx, SpawnOptions};
+use acacia::script::{script, AssetHandle, NodeAsset, ScriptCtx, SpawnOptions};
 
 #[script(network_contract = "Acacia.Conformance.Actor")]
 #[derive(Clone, Default)]

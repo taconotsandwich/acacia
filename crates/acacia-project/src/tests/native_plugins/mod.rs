@@ -334,6 +334,7 @@ fn a_crate_names_the_script_api_only_through_its_own_dependencies() {
         .unwrap();
     };
     write("direct", "[dependencies]\nacacia-script-rs = { path = \"../x\" }\n");
+    write("facade", "[dependencies]\nacacia = { path = \"../x\" }\n");
     write(
         "renamed",
         "[dependencies]\nscripts = { package = \"acacia-script-rs\", path = \"../x\" }\n",
@@ -347,7 +348,7 @@ fn a_crate_names_the_script_api_only_through_its_own_dependencies() {
         "[dependencies]\nacacia-dylib = { path = \"../x\" }\n[dev-dependencies]\nacacia-script-rs = { path = \"../x\" }\n",
     );
 
-    for scripted in ["direct", "renamed", "per_target"] {
+    for scripted in ["direct", "facade", "renamed", "per_target"] {
         assert_eq!(
             crate_names_script_api(project.path(), scripted),
             Some(true),

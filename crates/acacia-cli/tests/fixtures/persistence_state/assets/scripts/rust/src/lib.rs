@@ -5,7 +5,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use acacia_script_rs::script::{script, serializable, SaveMetadata, ScriptCtx, Start, Update};
+use acacia::script::{script, serializable, SaveMetadata, ScriptCtx, Start, Update};
 use serde_json::{json, Value};
 
 #[serializable]

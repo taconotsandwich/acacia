@@ -3,12 +3,9 @@ use std::{
     time::{Duration, Instant},
 };
 
-use acacia_net::{
-    core::transport::{
-        quic::{QuicClientTrust, QuicEndpointConfig},
-        TransportConfig,
-    },
-    ChannelKind, ConnectionId, NetInbox, NetworkCredentials, NetSession, Sender, SessionRole,
+use acacia::networking::{
+    ChannelKind, ConnectionId, NetInbox, NetSession, NetworkCredentials, QuicClientTrust,
+    QuicEndpointConfig, Sender, SessionRole, TransportConfig,
 };
 use base64::{
     engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD},

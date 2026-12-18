@@ -7,7 +7,7 @@ use fixture::{
     CargoAction, assert_imports_only_acacia, crates_root, declared_facade_features, execute_probe,
     facade_owned_declaration_count,
 };
-use metadata::{DualDimensionOutput, REVIEWED_FACADE_FEATURES};
+use metadata::REVIEWED_FACADE_FEATURES;
 
 const CORE_SENTINEL: &str = "acacia-rust-facade-core-ok";
 
@@ -92,17 +92,4 @@ fn every_facade_module_exposes_an_existing_engine_api() {
         "facade src/lib.rs must contain no implementation declarations"
     );
     execution.metadata.assert_feature_and_package_purity(&crates);
-}
-
-#[test]
-#[ignore = "runs a standalone dual-dimension facade physics probe offline; run by fast.rust-facade"]
-fn one_facade_only_application_runs_2d_and_3d_physics_independently() {
-    let execution = execute_probe(
-        false,
-        &["acacia-physics2d", "acacia-physics3d"],
-        "dual_dimension.rs",
-        CargoAction::Run,
-    );
-    let output = DualDimensionOutput::parse(&execution.stdout);
-    output.assert_isolated_equal_fall();
 }

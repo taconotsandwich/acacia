@@ -6,26 +6,28 @@
     clippy::alloc_instead_of_core
 )]
 
-//! Acacia engine facade: the Rust-library distribution surface for games. The
-//! feature lattice below is generated from the engine-package catalog; every
-//! feature name is an engine package id — the same vocabulary a C# game names
-//! in `acacia.toml`.
+//! Acacia engine facade: the one engine crate a game's Rust scripts and runtime
+//! plugins name. Each module is one engine crate's `script` module, the script
+//! API that crate declares; `script` is the API every script is written
+//! against. The feature lattice is generated from the engine-package catalog;
+//! every feature name is an engine package id, the same vocabulary a C# game
+//! names in `acacia.toml`.
 
 extern crate alloc;
 
 #[cfg(all(test, not(feature = "std")))]
 extern crate std;
 
-pub use acacia_app as app;
-pub use acacia_asset as asset;
-pub use acacia_core as core;
-pub use acacia_curve as curve;
+pub use acacia_app::script as app;
+pub use acacia_core::script as core;
+pub use acacia_curve::script as curve;
 pub use acacia_curve::{Curve, CurveInterpolation, CurveKey, Ease, EaseDirection, StepPosition, ValueCurve};
-pub use acacia_ecs as ecs;
-pub use acacia_loader as loader;
-pub use acacia_node as node;
+pub use acacia_dylib::script as plugin;
+pub use acacia_ecs::script as ecs;
+pub use acacia_loader::script as loader;
+pub use acacia_node::script as node;
 pub mod profiler;
-pub use acacia_value as value;
+pub use acacia_script_rs::script;
 
 /// What the engine's macros expand through in a game, which names no engine
 /// crate but this one. Not an API: its paths change with the macros.
@@ -52,141 +54,80 @@ pub mod mathematics {
 }
 
 #[cfg(feature = "acacia-animation2d")]
-pub use acacia_animation2d as animation2d;
-#[cfg(feature = "acacia-audio")]
-pub use acacia_audio as audio;
-#[cfg(feature = "acacia-rendering")]
-pub use acacia_gizmos as gizmos;
-#[cfg(feature = "acacia-rendering")]
-pub use acacia_gpu as gpu;
-#[cfg(feature = "acacia-graph")]
-pub use acacia_graph_view_ui as graph;
-#[cfg(feature = "acacia-rendering")]
-pub use acacia_image as image;
-#[cfg(feature = "acacia-input")]
-pub use acacia_input as input;
-#[cfg(feature = "acacia-lighting2d")]
-pub use acacia_light2d as lighting2d;
-#[cfg(feature = "acacia-rendering3d")]
-pub use acacia_light3d as lighting3d;
-#[cfg(feature = "acacia-rendering3d")]
-pub use acacia_line as line;
-#[cfg(feature = "acacia-rendering3d")]
-pub use acacia_material as material;
-#[cfg(feature = "acacia-rendering3d")]
-pub use acacia_mesh as mesh;
-#[cfg(feature = "acacia-post")]
-pub use acacia_post as post;
-#[cfg(feature = "acacia-rendering")]
-pub use acacia_render as rendering;
-#[cfg(feature = "acacia-rendering2d")]
-pub use acacia_render2d as rendering2d;
-#[cfg(feature = "acacia-rendering3d")]
-pub use acacia_render3d as rendering3d;
-#[cfg(feature = "acacia-rendering")]
-pub use acacia_shader as shader;
-#[cfg(feature = "acacia-tilemap")]
-pub use acacia_tilemap as tilemap2d;
-#[cfg(feature = "acacia-tilemap3d")]
-pub use acacia_tilemap::tilemap3d;
-#[cfg(feature = "acacia-ui")]
-pub use acacia_ui as ui;
-#[cfg(any(feature = "acacia-particles2d", feature = "acacia-particles3d"))]
-pub mod particles {
-    #[cfg(feature = "acacia-particles2d")]
-    pub use acacia_particles2d::{
-        CpuParticleSystem2D, GpuParticleSystem2D, Particle2D, ParticleCollisionEvent2D, ParticleDeathEvent2D,
-        ParticleEmitParams2D, ParticlePlugin2D, ParticleRenderPlugin2D, ParticleSystemFinishedEvent2D,
-    };
-    #[cfg(feature = "acacia-particles3d")]
-    pub use acacia_particles3d::{
-        CpuParticleSystem3D, GpuParticleSystem3D, Particle3D, ParticleCollisionEvent3D, ParticleDeathEvent3D,
-        ParticleEmitParams3D, ParticlePlugin3D, ParticleRenderPlugin3D, ParticleSystemFinishedEvent3D,
-    };
-    pub use acacia_vfx::{
-        BlendMode, Burst, CAPABILITIES, CURRENT_SCHEMA, Capability, CollisionConfig, CollisionMode, ColorModifier,
-        CullingConfig, Curve, CurveKey, DEFAULT_CPU_BUDGET_BYTES, DEFAULT_GLOBAL_PARTICLE_BUDGET,
-        DEFAULT_GPU_BUDGET_BYTES, Diagnostic, DragModifier, EffectDecodeError, EffectReport, EmissionConfig, EmitFrom,
-        EmitterShapeDesc, EventConfig, ForceModifier, GravityModifier, InheritModeDesc, InheritVelocityModifier,
-        InitialValues, LifecycleConfig, LimitVelocityModifier, LodConfig, MeshRef, ModifierDesc, NoiseModifier,
-        PARTICLE_SIMULATE_SET, ParameterDecl, Particle, ParticleBackend, ParticleColor, ParticleDimension,
-        ParticleEffect, ParticleEmitParams, ParticleFinishedAction, ParticleParameter, ParticleParameterOverrides,
-        ParticleParameters, ParticleParametersMut, ParticleSeedMode, ParticleStopBehavior, ParticleSystemState,
-        ParticleValue, RandomMode, RenderConfig, RenderMode, RotationModifier, Severity, ShapeOptions, SimulationSpace,
-        SizeModifier, SortMode, StretchConfig, SubEmitterDesc, SubEmitterEventDesc, TextureSheetModifier, TrailConfig,
-        ValidationTarget, ValueType, VelocityModifier, VfxBudget, VfxPlugin, VfxRenderPlugin, decode_effect, unstable,
-        validate_effect, validate_effect_for,
-    };
-}
-#[cfg(feature = "acacia-video")]
-pub use acacia_video as video;
-#[cfg(feature = "acacia-water")]
-pub use acacia_water as water;
-#[cfg(feature = "acacia-window")]
-pub use acacia_window as window;
-/// 3D physics: the backend-agnostic API from `acacia-physics3d`, plus the
-/// rapier-backed [`PhysicsPlugin3D`] from `acacia-physics3d-rapier`.
-#[cfg(feature = "acacia-physics3d")]
-pub mod physics3d {
-    pub use acacia_physics3d::{
-        CharacterController3D, CharacterMotionBuffer3D, CharacterShape3D, Collider3D, ColliderProps3D,
-        CollisionEvent3D, ContactPoint3D, DebugDrawBuffer, DebugDrawCommand, ForceBuffer3D, ForceEntry3D, Joint3D,
-        JointAxesMask, JointBrokenEvent3D, JointType3D, PhysicsBackend3D, PhysicsDebugConfig, PhysicsDebugFlags,
-        PhysicsHit3D, PhysicsLayerMask, PhysicsOverlap3D, PhysicsQueryFilter3D, PhysicsSettings3D, PhysicsWorld3D,
-        QueryShape3D, QueryTriggerMode3D, Rigidbody3D, TriggerEvent3D, backend, character_clear_deactivated_3d,
-        character_move_3d, components, events, joint_break_check_3d, joint_sync_3d, node_descriptors,
-        physics_cleanup_3d, physics_debug_draw, physics_publish_events_3d, physics_step_3d, physics_sync_3d,
-        physics_writeback_3d, queries, register_character_controller_descriptor_3d, register_collider_descriptor_3d,
-        register_collider_props_descriptor_3d, register_physics_3d_inspection, register_rigidbody_descriptor_3d,
-        resources, systems,
-    };
-    pub use acacia_physics3d_rapier::PhysicsPlugin3D;
-}
-/// 2D physics: the backend-agnostic API from `acacia-physics2d`, plus the
-/// rapier-backed [`PhysicsPlugin2D`] from `acacia-physics2d-rapier`.
-#[cfg(feature = "acacia-physics2d")]
-pub mod physics2d {
-    pub use acacia_physics2d::{
-        AppPhysicsExt2D, CharacterController2D, CharacterMotionBuffer2D, CharacterShape2D, Collider2D, ColliderProps2D,
-        CollisionEvent2D, ContactPoint2D, ForceBuffer2D, ForceEntry2D, Interpolation, Joint2D, JointBrokenEvent2D,
-        JointType2D, PhysicsBackend2D, PhysicsBackendFactory2D, PhysicsHit2D, PhysicsLayerMask, PhysicsOverlap2D,
-        PhysicsQueryFilter2D, PhysicsSettings2D, PhysicsSyncScratch2D, PhysicsWorld2D, PhysicsWorlds2D,
-        PrevWorldTransform2D, QueryShape2D, QueryTriggerMode2D, Rigidbody2D, SimulationMode2D, TriggerEvent2D,
-        WorldId2D, app_ext, backend, character_clear_deactivated_2d, character_move_2d, components, events,
-        joint_break_check_2d, joint_sync_2d, node_descriptors, physics_cleanup_2d, physics_publish_events_2d,
-        physics_step_2d, physics_sync_2d, physics_writeback_2d, queries, register_character_controller_descriptor_2d,
-        register_collider_descriptor_2d, register_collider_props_descriptor_2d, register_physics_2d_inspection,
-        register_rigidbody_descriptor_2d, resources, systems,
-    };
-    pub use acacia_physics2d_rapier::PhysicsPlugin2D;
-}
+pub use acacia_animation2d::script as animation2d;
 #[cfg(feature = "acacia-animation3d")]
-pub use acacia_animation3d as animation3d;
+pub use acacia_animation3d::script as animation3d;
+#[cfg(feature = "acacia-audio")]
+pub use acacia_audio::script as audio;
 #[cfg(feature = "acacia-behavior")]
-pub use acacia_behavior as behavior;
+pub use acacia_behavior::script as behavior;
 #[cfg(feature = "acacia-cloth")]
-pub use acacia_cloth_runtime as cloth;
+pub use acacia_cloth_runtime::script as cloth;
 #[cfg(feature = "acacia-collections")]
-pub use acacia_collections as collections;
+pub use acacia_collections::script as collections;
 #[cfg(feature = "acacia-environment3d")]
-pub use acacia_environment as environment;
+pub use acacia_environment::script as environment;
+#[cfg(feature = "acacia-rendering")]
+pub use acacia_gizmos::script as gizmos;
+#[cfg(feature = "acacia-rendering")]
+pub use acacia_gpu::script as gpu;
 #[cfg(feature = "acacia-http-server")]
-pub use acacia_http_server as http_server;
+pub use acacia_http_server::script as http_server;
+#[cfg(feature = "acacia-input")]
+pub use acacia_input::script as input;
+#[cfg(feature = "acacia-lighting2d")]
+pub use acacia_light2d::script as lighting2d;
+#[cfg(feature = "acacia-rendering3d")]
+pub use acacia_light3d::script as lighting3d;
+#[cfg(feature = "acacia-rendering3d")]
+pub use acacia_line::script as line;
+#[cfg(feature = "acacia-rendering3d")]
+pub use acacia_material::script as material;
+#[cfg(feature = "acacia-rendering3d")]
+pub use acacia_mesh::script as mesh;
 #[cfg(feature = "acacia-navigation")]
-pub use acacia_navigation as navigation;
-
+pub use acacia_navigation::script as navigation;
 #[cfg(feature = "acacia-navigation2d")]
-pub use acacia_navigation2d as navigation2d;
+pub use acacia_navigation2d::script as navigation2d;
 #[cfg(feature = "acacia-navigation3d")]
-pub use acacia_navigation3d as navigation3d;
+pub use acacia_navigation3d::script as navigation3d;
 #[cfg(feature = "acacia-networking")]
-pub use acacia_net as networking;
+pub use acacia_net::script as networking;
+#[cfg(feature = "acacia-particles2d")]
+pub use acacia_particles2d::script as particles2d;
+#[cfg(feature = "acacia-particles3d")]
+pub use acacia_particles3d::script as particles3d;
+#[cfg(feature = "acacia-physics2d")]
+pub use acacia_physics2d::script as physics2d;
+#[cfg(feature = "acacia-physics3d")]
+pub use acacia_physics3d::script as physics3d;
+#[cfg(feature = "acacia-post")]
+pub use acacia_post::script as post;
+#[cfg(feature = "acacia-rendering")]
+pub use acacia_render::script as rendering;
+#[cfg(feature = "acacia-rendering2d")]
+pub use acacia_render2d::script as rendering2d;
+#[cfg(feature = "acacia-rendering3d")]
+pub use acacia_render3d::script as rendering3d;
 #[cfg(feature = "acacia-persistence")]
-pub use acacia_storage as persistence;
-#[cfg(feature = "acacia-terrain3d")]
-pub use acacia_terrain_runtime as terrain3d;
-#[cfg(feature = "acacia-tweening")]
-pub use acacia_tween as tweening;
-
+pub use acacia_storage::script as persistence;
 #[cfg(feature = "acacia-terrain2d")]
-pub use acacia_terrain_runtime::terrain2d;
+pub use acacia_terrain_runtime::script::terrain2d;
+#[cfg(feature = "acacia-terrain3d")]
+pub use acacia_terrain_runtime::script::terrain3d;
+#[cfg(feature = "acacia-tilemap")]
+pub use acacia_tilemap::script::tilemap2d;
+#[cfg(feature = "acacia-tilemap3d")]
+pub use acacia_tilemap::script::tilemap3d;
+#[cfg(feature = "acacia-tweening")]
+pub use acacia_tween::script as tweening;
+#[cfg(feature = "acacia-ui")]
+pub use acacia_ui_script::script as ui;
+#[cfg(any(feature = "acacia-particles2d", feature = "acacia-particles3d"))]
+pub use acacia_vfx::script as particles;
+#[cfg(feature = "acacia-video")]
+pub use acacia_video::script as video;
+#[cfg(feature = "acacia-water")]
+pub use acacia_water::script as water;
+#[cfg(feature = "acacia-window")]
+pub use acacia_window::script as window;

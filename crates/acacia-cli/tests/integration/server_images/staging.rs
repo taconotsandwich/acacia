@@ -37,16 +37,8 @@ pub(super) fn stage_project(workspace: &Path, project: &Path, variant: &str) {
         );
         let cargo_path = project.join("assets/scripts/rust/Cargo.toml");
         let mut cargo = read_toml(&cargo_path);
-        for dependency in [
-            "acacia-ecs",
-            "acacia-app",
-            "acacia-script-rs",
-            "acacia-net",
-            "acacia-http-server",
-        ] {
-            cargo["dependencies"][dependency]["path"] =
-                Value::String(workspace.join("crates").join(dependency).to_string_lossy().into_owned());
-        }
+        cargo["dependencies"]["acacia"]["path"] =
+            Value::String(workspace.join("crates/acacia").to_string_lossy().into_owned());
         if variant == "mixed" {
             cargo["features"]["default"] = Value::Array(vec![]);
         }

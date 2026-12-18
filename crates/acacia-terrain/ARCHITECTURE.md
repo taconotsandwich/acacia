@@ -31,7 +31,7 @@ Package: `acacia-terrain2d`, `acacia-terrain3d`. Zone: runtime.
 | `gpu_storage`, `upload`, `upload_system`, `layer_upload`, `render`, `forward`, `pipeline`, `render_resources`, `grid_mesh`, `view_buffer`, `debug`, `render_plugin` | `TerrainGpuStorage` (texture arrays and slot map per terrain), tile and layer uploads; forward, G-buffer, shadow and debug LOD features and pipelines, `ClipmapGridMesh`, per-view uniforms, `TerrainRenderSettings`, `TerrainRenderPlugin3D` |
 | `terrain2d` | `Terrain2D`, `ShapePoint`, `outline`, `ShapeProfile` and `ShapeProfileLoader`, `ShapeMesh` (fill, edges, corners), `ShapeMeshCache`, the collider sync, `TerrainRenderPlugin2D`, `SHAPE_SHADER_VARIANTS` |
 | `src/shaders/` | `terrain/*.wgsl` (3D) and `terrain2d.wgsl`; `build.rs` minifies them and the shared `shaders/` modules they include into `OUT_DIR` |
-| `src/script.rs` | Explicit opt-in script API re-exports |
+| `src/script.rs` | The script API, one submodule per dimension: `terrain2d` and `terrain3d` |
 
 ## Key types
 
@@ -147,4 +147,4 @@ Package: `acacia-terrain2d`, `acacia-terrain3d`. Zone: runtime.
 
 - `TerrainPlugin3D`, `TerrainRenderPlugin3D`, `terrain2d::{TerrainPlugin2D,TerrainRenderPlugin2D}` (`acacia-runtime`, editor manifest).
 - `register_terrain_descriptor`, `terrain2d::register_terrain_2d_descriptor` (`acacia-build`); `TERRAIN_SHADER_VARIANTS`, `terrain2d::SHAPE_SHADER_VARIANTS`.
-- `script`: opt-in script surface re-exporting 2D and 3D terrain components, assets and streaming types.
+- `script`: the script API, split as C# splits `Terrain2D` and `Terrain3D`: `script::terrain2d` (`terrain2d`) holds the shape terrain node and its outline types, `script::terrain3d` (`terrain3d`) the heightmap terrain node, data assets and streaming source.

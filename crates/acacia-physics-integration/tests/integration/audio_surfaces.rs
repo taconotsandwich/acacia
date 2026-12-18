@@ -1,14 +1,16 @@
 use std::sync::Arc;
 
-use acacia::app::App;
-use acacia::audio::*;
-use acacia::core::{AssetId, BodyType, Entity};
-use acacia::ecs::{CollisionFilter, Transform2D, Transform3D, WorldTransform2D, WorldTransform3D};
-use acacia::loader::{AssetError, AssetLoader, AssetLoaderPlugin, AssetServer, LoadContext};
-use acacia::mathematics::Vec3;
-use acacia::node::{NodeDimension, NodePlugin, create_node};
-use acacia::physics2d::{Collider2D, ColliderProps2D, PhysicsPlugin2D, Rigidbody2D};
-use acacia::physics3d::{Collider3D, ColliderProps3D, PhysicsPlugin3D, Rigidbody3D};
+use acacia_app::App;
+use acacia_audio::*;
+use acacia_core::{AssetId, BodyType, Entity};
+use acacia_ecs::{CollisionFilter, Transform2D, Transform3D, WorldTransform2D, WorldTransform3D};
+use acacia_loader::{AssetError, AssetLoader, AssetLoaderPlugin, AssetServer, LoadContext};
+use acacia_node::{NodeDimension, NodePlugin, create_node};
+use acacia_physics2d::{Collider2D, ColliderProps2D, Rigidbody2D};
+use acacia_physics2d_rapier::PhysicsPlugin2D;
+use acacia_physics3d::{Collider3D, ColliderProps3D, Rigidbody3D};
+use acacia_physics3d_rapier::PhysicsPlugin3D;
+use glam::Vec3;
 
 // Off every axis, so the listener hears no exact hard pan.
 const LISTENER: Vec3 = Vec3::new(-4.0, 0.0, 1.0);

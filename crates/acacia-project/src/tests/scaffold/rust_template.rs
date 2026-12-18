@@ -22,9 +22,9 @@ fn template_rust_minimal_absolutizes_plugin_dependency_paths() {
     let crate_manifest =
         toml::from_str::<toml::Value>(&std::fs::read_to_string(&crate_manifest_path).unwrap())
             .unwrap();
-    let dependency_path = crate_manifest["dependencies"]["acacia-script-rs"]["path"]
+    let dependency_path = crate_manifest["dependencies"]["acacia"]["path"]
         .as_str()
-        .expect("the scripting dependency must keep a path");
+        .expect("the `acacia` dependency must keep a path");
     let dependency_path = std::path::Path::new(dependency_path);
     assert!(
         dependency_path.is_absolute(),
@@ -118,15 +118,17 @@ fn template_nostd_minimal_scaffolds_a_no_std_plugin_crate() {
     );
     assert_eq!(
         manifest_string_array(&crate_manifest["features"]["std"]),
-        ["acacia-script-rs/std"]
+        ["acacia/std"]
     );
     assert_eq!(
-        crate_manifest["dependencies"]["acacia-script-rs"]["default-features"].as_bool(),
+        crate_manifest["dependencies"]["acacia"]["default-features"].as_bool(),
         Some(false)
     );
-    assert_eq!(
-        manifest_string_array(&crate_manifest["dependencies"]["acacia-script-rs"]["features"],),
-        ["plugin"]
+    assert!(
+        crate_manifest["dependencies"]["acacia"]
+            .get("features")
+            .is_none(),
+        "the no-std plugin turns on `acacia/std` only through its own `std` feature"
     );
 
     let source = std::fs::read_to_string(project_path.join("assets/scripts/rust/src/lib.rs")).unwrap();
@@ -177,7 +179,7 @@ fn scaffold_script_dependency(project_path: &Path) -> toml::Value {
         &std::fs::read_to_string(project_path.join("assets/scripts/rust/Cargo.toml")).unwrap(),
     )
     .unwrap();
-    crate_manifest["dependencies"]["acacia-script-rs"].clone()
+    crate_manifest["dependencies"]["acacia"].clone()
 }
 
 fn manifest_string_array(value: &toml::Value) -> Vec<&str> {
@@ -196,14 +198,14 @@ fn manifest_string_array(value: &toml::Value) -> Vec<&str> {
 fn scaffold_script_features(project_path: &Path) -> Vec<String> {
     scaffold_script_dependency(project_path)
         .get("features")
-        .expect("the scripting dependency must carry the project's dimensions")
+        .expect("the `acacia` dependency must carry its features")
         .as_array()
-        .expect("the dimension features must be an array")
+        .expect("the features must be an array")
         .iter()
         .map(|feature| {
             feature
                 .as_str()
-                .expect("a dimension feature must be a string")
+                .expect("a feature must be a string")
                 .to_string()
         })
         .collect()
@@ -217,10 +219,11 @@ fn dimensionless_packages_leave_the_plugin_dependency_untouched() {
     create_package_project(&project_path, "script-rs-only", &["acacia-script-rs"]);
 
     let dependency = scaffold_script_dependency(&project_path);
-    assert!(
-        dependency.get("features").is_none(),
-        "a project with no dimension enabled must not write an empty feature \
-         array onto the plugin dependency: {dependency:?}"
+    assert_eq!(
+        scaffold_script_features(&project_path),
+        ["std"],
+        "a project with no dimension enabled must leave the sample's features \
+         on the plugin dependency: {dependency:?}"
     );
     assert!(dependency.get("path").is_some());
 }
@@ -236,7 +239,10 @@ fn rendering3d_gives_the_plugin_crate_the_3d_dimension() {
         &["acacia-script-rs", "acacia-rendering3d"],
     );
 
-    assert_eq!(scaffold_script_features(&project_path), ["dimension-3d"]);
+    assert_eq!(
+        scaffold_script_features(&project_path),
+        ["std", "dimension-3d"]
+    );
 }
 
 #[test]
@@ -256,7 +262,7 @@ fn both_renderers_give_the_plugin_crate_both_dimensions() {
 
     assert_eq!(
         scaffold_script_features(&project_path),
-        ["dimension-2d", "dimension-3d"],
+        ["std", "dimension-2d", "dimension-3d"],
         "the written dimensions must not depend on which package contributed them"
     );
 }
@@ -274,7 +280,7 @@ fn a_non_renderer_package_still_implies_its_dimension() {
 
     assert_eq!(
         scaffold_script_features(&project_path),
-        ["dimension-3d"],
+        ["std", "dimension-3d"],
         "the dimensions come from the package catalog, not from a renderer \
          special case"
     );
@@ -308,19 +314,19 @@ fn reapplying_the_dimensions_replaces_the_array_instead_of_growing_it() {
 
     assert_eq!(
         scaffold_script_features(&project_path),
-        ["dimension-2d", "dimension-3d"]
+        ["std", "dimension-2d", "dimension-3d"]
     );
 }
 
 #[test]
-fn dimension_features_preserve_the_plugin_feature() {
+fn dimension_features_preserve_the_other_features() {
     let dir = tempfile::tempdir().unwrap();
     let crate_dir = dir.path().join("assets/scripts/rust");
     std::fs::create_dir_all(&crate_dir).unwrap();
     std::fs::write(
         crate_dir.join("Cargo.toml"),
         r#"[dependencies]
-acacia-script-rs = { path = "engine", default-features = false, features = ["plugin", "dimension-2d"] }
+acacia = { path = "engine", default-features = false, features = ["std", "dimension-2d"] }
 "#,
     )
     .unwrap();
@@ -332,7 +338,7 @@ acacia-script-rs = { path = "engine", default-features = false, features = ["plu
     )
     .unwrap();
     assert_eq!(
-        manifest_string_array(&manifest["dependencies"]["acacia-script-rs"]["features"]),
-        ["plugin", "dimension-3d"]
+        manifest_string_array(&manifest["dependencies"]["acacia"]["features"]),
+        ["std", "dimension-3d"]
     );
 }
