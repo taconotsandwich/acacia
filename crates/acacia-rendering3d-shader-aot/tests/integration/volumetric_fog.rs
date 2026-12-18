@@ -13,7 +13,7 @@ use acacia_material::{GpuLight3D, MAX_LIGHTS_3D};
 use acacia_post::{AcaciaVolumetricFeature, VolumetricConfig};
 use acacia_render::camera::CurrentRenderCameraOutput;
 use acacia_render::{
-    AcaciaRenderFeature, AcaciaRenderPipeline, CameraSourceKind, FRAME_TARGET_GRAPH_OUTPUT, FrameTargetDescriptor,
+    AcaciaRenderFeature, AcaciaRenderer, CameraSourceKind, FRAME_TARGET_GRAPH_OUTPUT, FrameTargetDescriptor,
     FrameTargetKind, PipelineSlot, RenderCorePlugin, RenderGraph, RenderOutputDescriptor, RenderTargetSettings,
     drive_render_pipeline,
 };
@@ -337,7 +337,7 @@ fn fog_app(
         absorption: ABSORPTION,
         anisotropy: 0.0,
     });
-    let mut pipeline = AcaciaRenderPipeline::new();
+    let mut pipeline = AcaciaRenderer::new();
     pipeline.add_feature(Box::new(SceneFeature));
     pipeline.add_feature(Box::new(AcaciaVolumetricFeature::with_config(config)));
     pipeline.add_feature(Box::new(ProbeFeature));

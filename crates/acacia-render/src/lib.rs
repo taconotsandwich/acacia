@@ -70,8 +70,8 @@ pub use context::{ComputePassContext, RenderPassContext, RenderResources};
 pub use convergence::{RenderConvergence, camera_is_converged};
 pub use depth_resolve::{DepthResolveGpu, prepare_depth_resolve_gpu};
 pub use driver::{
-    InterleavedCameraJobs, PlannedOutput, PrepareRenderOutput, RenderGraphExecuteError, RenderOutputDescriptor,
-    RenderOutputPreparers, RenderPipelineFrame, drive_render_pipeline, output_render_extent, render_pipeline_system,
+    AcaciaRenderPipelineFrame, InterleavedCameraJobs, PlannedOutput, PrepareRenderOutput, RenderGraphExecuteError,
+    RenderOutputDescriptor, RenderOutputPreparers, drive_render_pipeline, output_render_extent, render_pipeline_system,
 };
 pub use error::RenderGraphError;
 pub use feature::{AcaciaRenderFeature, PipelineSlot, PipelineWarmupError, RenderingPath, RenderingPaths};
@@ -99,7 +99,7 @@ pub use immediate::{
 };
 pub use pass::{MultiviewConfig, PassId, PassKind, StencilPassConfig};
 pub use pipeline::{
-    AcaciaRenderPipeline, CameraRenderers, CurrentPipelineWarmTarget, PipelineWarmPass, unit_quad_vertex_buffer_layout,
+    AcaciaRenderer, CameraRenderers, CurrentPipelineWarmTarget, PipelineWarmPass, unit_quad_vertex_buffer_layout,
 };
 pub use plugin::RenderCorePlugin;
 pub use resource::{ResourceSizing, VirtualResourceDesc, VirtualResourceId};

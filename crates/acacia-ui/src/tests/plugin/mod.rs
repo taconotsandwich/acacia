@@ -42,11 +42,11 @@ fn plugin_installs_the_image_seam_paint_owns() {
 #[test]
 fn plugin_with_overlay_target_targets_the_named_slot() {
     let mut app = App::new();
-    app.add_resource(acacia_render::AcaciaRenderPipeline::new());
+    app.add_resource(acacia_render::AcaciaRenderer::new());
     app.add_plugin(UIPlugin::with_overlay_target("custom_overlay"));
 
     assert!(app.world.get_resource::<UIFrameContext>().is_some());
-    let pipeline = app.world.resource::<acacia_render::AcaciaRenderPipeline>();
+    let pipeline = app.world.resource::<acacia_render::AcaciaRenderer>();
     let overlay = pipeline
         .feature_info()
         .into_iter()

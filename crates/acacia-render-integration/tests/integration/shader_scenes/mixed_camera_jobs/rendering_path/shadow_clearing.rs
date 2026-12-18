@@ -414,7 +414,7 @@ fn dont_clear_directional_shadows_release_a_removed_caster() {
     let receiver = receivers[0];
     let frames = Arc::new(Mutex::new(Vec::new()));
     app.world
-        .resource_mut::<acacia_render::AcaciaRenderPipeline>()
+        .resource_mut::<acacia_render::AcaciaRenderer>()
         .add_feature(Box::new(ReceiverObserver(frames.clone())));
     let lit = pixel(&render(&mut app, &target, &gpu), 32);
     assert!(lit[1] >= 128 && lit[3] == 255, "positive lit receiver: {lit:?}");
@@ -436,7 +436,7 @@ fn dont_clear_directional_shadows_release_a_removed_caster() {
     assert_eq!(held_albedo, lit_albedo, "ordinary albedo is retained");
 
     {
-        let pipeline = app.world.resource_mut::<acacia_render::AcaciaRenderPipeline>();
+        let pipeline = app.world.resource_mut::<acacia_render::AcaciaRenderer>();
         let gbuffer = pipeline.feature_index("acacia::gbuffer").unwrap();
         pipeline.insert_feature(gbuffer, Box::new(ReceiverDepthClear));
     }

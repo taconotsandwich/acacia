@@ -1,7 +1,7 @@
 use super::*;
 use acacia_ecs::{Active, World};
 use acacia_render::camera::{CameraRenderType, CurrentRenderCameraOutput};
-use acacia_render::{AcaciaRenderFeature, AcaciaRenderPipeline, FrameTarget, RenderGraph, RenderingPath};
+use acacia_render::{AcaciaRenderFeature, AcaciaRenderer, FrameTarget, RenderGraph, RenderingPath};
 use acacia_render3d::{Camera3D, DrawIndexedIndirectArgs};
 use acacia_rhi::{TextureFormat, TextureFormatFeatures, TextureUsages};
 
@@ -211,7 +211,7 @@ fn check_default_restoration(gpu: &GpuDevice, check_indirect: bool) {
 
         scene
             .world_mut()
-            .resource_mut::<AcaciaRenderPipeline>()
+            .resource_mut::<AcaciaRenderer>()
             .add_feature(Box::new(CaptureError));
         assert!(ReflectionProbe::request_capture(scene.world_mut(), entity));
         let failed_capture = center(&mut scene);
@@ -241,7 +241,7 @@ fn check_default_restoration(gpu: &GpuDevice, check_indirect: bool) {
         assert!(
             scene
                 .world_mut()
-                .resource_mut::<AcaciaRenderPipeline>()
+                .resource_mut::<AcaciaRenderer>()
                 .remove_feature("test::li26_capture_error")
         );
         camera_type(&mut scene, camera, CameraRenderType::Overlay);

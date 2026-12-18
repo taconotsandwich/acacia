@@ -60,7 +60,7 @@ pub(crate) type WarmPlans = Vec<(
     std::ops::Range<usize>,
 )>;
 
-impl AcaciaRenderPipeline {
+impl AcaciaRenderer {
     pub fn warm(&self, world: &mut World) -> Result<(), crate::PipelineWarmupError> {
         crate::depth_resolve::prepare_depth_resolve_gpu(world);
         crate::filters::prepare_filter_gpu(world);

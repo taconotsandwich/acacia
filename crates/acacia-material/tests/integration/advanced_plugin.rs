@@ -8,11 +8,11 @@ use acacia_material::{
     AcaciaDeferredLightingFeature, AcaciaGBufferFeature, AdvancedRenderingConfig, AdvancedRenderingPlugin,
 };
 use acacia_post::{AcaciaCompositeFeature, AcaciaTonemapFeature, SsaoConfig, SsrConfig};
-use acacia_render::AcaciaRenderPipeline;
+use acacia_render::AcaciaRenderer;
 use acacia_render::graph::RenderGraph;
 
-fn base_pipeline() -> AcaciaRenderPipeline {
-    let mut pipeline = AcaciaRenderPipeline::new();
+fn base_pipeline() -> AcaciaRenderer {
+    let mut pipeline = AcaciaRenderer::new();
     pipeline.add_feature(Box::new(AcaciaGBufferFeature));
     pipeline.add_feature(Box::new(AcaciaDeferredLightingFeature));
     pipeline.add_feature(Box::new(AcaciaTonemapFeature::new()));
@@ -24,7 +24,7 @@ fn build_graph(app: &App) -> RenderGraph {
     let mut graph = RenderGraph::new(1920, 1080);
     graph.import_texture("swapchain", GpuTextureId::PLACEHOLDER);
     app.world
-        .resource::<AcaciaRenderPipeline>()
+        .resource::<AcaciaRenderer>()
         .build_graph(&mut graph, &app.world);
     graph.set_output("swapchain");
     graph
@@ -86,7 +86,7 @@ fn plugin_registers_expected_feature_count() {
     }));
 
     // Four base features plus depth_copy, ssao, decals, and SSR.
-    let advanced = app.world.resource::<AcaciaRenderPipeline>();
+    let advanced = app.world.resource::<AcaciaRenderer>();
     assert_eq!(advanced.feature_count(), 8);
 
     let ids: Vec<&'static str> = advanced.feature_info().into_iter().map(|info| info.id).collect();

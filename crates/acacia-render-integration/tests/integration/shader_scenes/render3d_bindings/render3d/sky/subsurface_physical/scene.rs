@@ -8,7 +8,7 @@ use acacia_image::{ImageFormat, Texture};
 use acacia_light3d::AtmosphereLight;
 use acacia_material::{AcaciaSubsurfaceFeature, DiffusionProfile, MaterialStore, PbrMaterial};
 use acacia_mesh::primitives::cube_mesh;
-use acacia_render::{AcaciaRenderPipeline, RenderingPath};
+use acacia_render::{AcaciaRenderer, RenderingPath};
 use acacia_render3d::{Camera3D, MaterialId, MeshFilter, MeshRenderer, ProjectionType};
 use acacia_shader::ShaderLibrary;
 use glam::Vec3;
@@ -141,7 +141,7 @@ fn setup(app: &mut App, distance: f32, kind: Kind) {
             spawn(app, right, 0.5, if kind == Kind::DepthEdge { 4.6 } else { 4.0 }, 1.0);
         }
     }
-    let pipeline = app.world.resource_mut::<AcaciaRenderPipeline>();
+    let pipeline = app.world.resource_mut::<AcaciaRenderer>();
     pipeline.shape_for(Some(RenderingPath::Deferred));
     acacia_render::config::insert_feature_in_canonical_order(pipeline, Box::new(AcaciaSubsurfaceFeature::new()));
 }

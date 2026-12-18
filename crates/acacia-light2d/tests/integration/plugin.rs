@@ -6,7 +6,7 @@ use acacia_light2d::{
     ShadowCaster,
 };
 use acacia_node::{NodeComponentRegistry, NodePlugin};
-use acacia_render::AcaciaRenderPipeline;
+use acacia_render::AcaciaRenderer;
 use glam::{Vec2, Vec3};
 
 #[test]
@@ -179,20 +179,20 @@ fn light2d_active_absent_without_plugin() {
 // -- Phase 2 tests ---------------------------------------------------------
 
 /// `LightBuffer2D` requires real GPU access to initialise, so we verify the
-/// feature registration path instead: when `AcaciaRenderPipeline` is present the
+/// feature registration path instead: when `AcaciaRenderer` is present the
 /// plugin must register `AcaciaLightRenderFeature2D` under id `"acacia::light2d"`.
 #[test]
 fn light2d_render_feature_registers_when_pipeline_present() {
     let mut app = App::new();
-    app.add_resource(AcaciaRenderPipeline::new());
+    app.add_resource(AcaciaRenderer::new());
     app.add_plugin(NodePlugin);
     app.add_plugin(LightPlugin2D);
 
-    let pipeline = app.world.get_resource::<AcaciaRenderPipeline>().unwrap();
+    let pipeline = app.world.get_resource::<AcaciaRenderer>().unwrap();
     let ids: Vec<&'static str> = pipeline.feature_info().iter().map(|i| i.id).collect();
     assert!(
         ids.contains(&"acacia::light2d"),
-        "LightPlugin2D failed to register acacia::light2d into AcaciaRenderPipeline; features: {ids:?}"
+        "LightPlugin2D failed to register acacia::light2d into AcaciaRenderer; features: {ids:?}"
     );
 }
 
@@ -215,13 +215,13 @@ fn light2d_render_feature_requires_sprite_color_and_normal() {
     );
 }
 
-/// Without a `AcaciaRenderPipeline` the plugin must not panic — headless builds skip GPU setup.
+/// Without a `AcaciaRenderer` the plugin must not panic — headless builds skip GPU setup.
 #[test]
 fn light2d_no_panic_without_render_pipeline() {
     let mut app = App::new();
     app.add_plugin(NodePlugin);
     app.add_plugin(LightPlugin2D);
-    // No AcaciaRenderPipeline — should be a silent no-op for render feature registration.
+    // No AcaciaRenderer — should be a silent no-op for render feature registration.
 }
 
 /// `GpuLight2D` must be exactly 64 bytes so the WGSL storage buffer layout matches.

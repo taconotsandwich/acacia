@@ -66,7 +66,7 @@ impl tracing::Subscriber for Logs {
     fn exit(&self, _: &tracing::span::Id) {}
 }
 
-fn world_with(pipeline: AcaciaRenderPipeline) -> World {
+fn world_with(pipeline: AcaciaRenderer) -> World {
     let mut world = World::new();
     world.insert_resource(pipeline);
     world
@@ -74,9 +74,9 @@ fn world_with(pipeline: AcaciaRenderPipeline) -> World {
 
 #[test]
 fn a_pipeline_without_the_enabled_gbuffer_pass_warns() {
-    let mut disabled = AcaciaRenderPipeline::new();
+    let mut disabled = AcaciaRenderer::new();
     disabled.add_feature_enabled(Box::new(AcaciaTerrainGBufferFeature), false);
-    for world in [world_with(AcaciaRenderPipeline::new()), world_with(disabled)] {
+    for world in [world_with(AcaciaRenderer::new()), world_with(disabled)] {
         let logged = warnings(|| warn_if_terrain_is_not_drawn(&world));
         assert_eq!(logged.len(), 1, "{logged:?}");
         assert!(
@@ -88,7 +88,7 @@ fn a_pipeline_without_the_enabled_gbuffer_pass_warns() {
 
 #[test]
 fn a_pipeline_drawing_terrain_or_none_at_all_stays_quiet() {
-    let mut drawn = AcaciaRenderPipeline::new();
+    let mut drawn = AcaciaRenderer::new();
     drawn.add_feature_enabled(Box::new(AcaciaTerrainGBufferFeature), true);
     for world in [world_with(drawn), World::new()] {
         let logged = warnings(|| warn_if_terrain_is_not_drawn(&world));

@@ -23,7 +23,7 @@ fn sprite_color_target_uses_hdr_format() {
         ldr_format: acacia_rhi::TextureFormat::Bgra8UnormSrgb,
         ..RenderTargetSettings::default()
     };
-    let mut pipeline = AcaciaRenderPipeline::new();
+    let mut pipeline = AcaciaRenderer::new();
     pipeline.add_feature(Box::new(AcaciaSpritesFeature::with_target(SPRITE_COLOR_TARGET)));
     world.insert_resource(pipeline);
 
@@ -60,7 +60,7 @@ fn lazy_initialization_queries_the_sprite_target_only_during_rendering() {
     }
 
     let queried = Arc::new(AtomicBool::new(false));
-    let mut pipeline = AcaciaRenderPipeline::new();
+    let mut pipeline = AcaciaRenderer::new();
     pipeline.add_feature(Box::new(ObservedSpriteTarget(Arc::clone(&queried))));
     let mut app = App::new();
     app.world.insert_resource(pipeline);

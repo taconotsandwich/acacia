@@ -37,7 +37,7 @@ fn renderer_domain_follows_project_packages() {
 fn ui_only_projects_have_a_render_pipeline_without_3d_components() {
     let mut app = App::new();
     add_renderer_plugin(&mut app, &config_with(&["acacia-rendering", "acacia-ui"]));
-    let pipeline = app.world.resource::<acacia_render::AcaciaRenderPipeline>();
+    let pipeline = app.world.resource::<acacia_render::AcaciaRenderer>();
     assert!(pipeline.validate().is_ok());
     assert!(
         app.world

@@ -13,7 +13,7 @@ use acacia_gpu::{GpuDevice, RenderTextureRegistry, TextureFormat as GpuTextureFo
 use acacia_light3d::DirectionalLight3D;
 use acacia_material::{MaterialStore, PbrMaterial};
 use acacia_mesh::primitives::cube_mesh;
-use acacia_render::{AcaciaRenderPipeline, FrameTargetDescriptor, FrameTargetKind};
+use acacia_render::{AcaciaRenderer, FrameTargetDescriptor, FrameTargetKind};
 use acacia_render3d::{Camera3D, MaterialId, MeshFilter, MeshRenderer};
 use acacia_rhi::TextureFormat;
 use acacia_shader::ShaderVariantSet;
@@ -131,7 +131,7 @@ fn overlay_image(gpu: &GpuDevice, terrain: Extra) -> Vec<u8> {
 fn show_lod_overlay_only(app: &mut App) {
     app.world.resource_mut::<TerrainDebugSettings>().lod_overlay = true;
     app.world
-        .resource_mut::<AcaciaRenderPipeline>()
+        .resource_mut::<AcaciaRenderer>()
         .set_feature_enabled("acacia::terrain_gbuffer", false);
 }
 

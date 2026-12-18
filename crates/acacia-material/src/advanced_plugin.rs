@@ -19,7 +19,7 @@
 
 use acacia_app::{App, Plugin};
 use acacia_post::{AcaciaDepthCopyFeature, AcaciaSsaoFeature, AcaciaSsrFeature, SsaoConfig, SsrConfig};
-use acacia_render::{AcaciaRenderFeature, AcaciaRenderPipeline};
+use acacia_render::{AcaciaRenderFeature, AcaciaRenderer};
 
 use crate::decal_feature::AcaciaDecalFeature;
 use crate::{AcaciaContactShadowFeature, ContactShadowConfig};
@@ -51,7 +51,7 @@ impl AdvancedRenderingConfig {
     }
 }
 
-fn insert_before_or_append(pipeline: &mut AcaciaRenderPipeline, anchor: &str, feature: Box<dyn AcaciaRenderFeature>) {
+fn insert_before_or_append(pipeline: &mut AcaciaRenderer, anchor: &str, feature: Box<dyn AcaciaRenderFeature>) {
     if let Some(index) = pipeline.feature_index(anchor) {
         pipeline.insert_feature(index, feature);
     } else {
@@ -63,7 +63,7 @@ fn insert_before_or_append(pipeline: &mut AcaciaRenderPipeline, anchor: &str, fe
 /// [`AdvancedRenderingConfig`].
 ///
 /// The plugin assumes that [`UnlitPlugin`] (or another plugin) has already
-/// created a [`AcaciaRenderPipeline`] and the GBuffer/lighting passes. Pre-lighting
+/// created a [`AcaciaRenderer`] and the GBuffer/lighting passes. Pre-lighting
 /// features are inserted before deferred lighting, while SSR is inserted
 /// before tonemapping so its HDR composite is visible in the final output.
 ///
@@ -94,12 +94,12 @@ impl Default for AdvancedRenderingPlugin {
 
 impl Plugin for AdvancedRenderingPlugin {
     fn build(&self, app: &mut App) {
-        if app.world.get_resource::<AcaciaRenderPipeline>().is_none() {
-            app.add_resource(AcaciaRenderPipeline::new());
+        if app.world.get_resource::<AcaciaRenderer>().is_none() {
+            app.add_resource(AcaciaRenderer::new());
         }
 
         let cfg = &self.config;
-        let pipeline = app.world.resource_mut::<AcaciaRenderPipeline>();
+        let pipeline = app.world.resource_mut::<AcaciaRenderer>();
 
         // depth_copy is a prerequisite for anything that samples depth_linear.
         if cfg.needs_depth_copy() {

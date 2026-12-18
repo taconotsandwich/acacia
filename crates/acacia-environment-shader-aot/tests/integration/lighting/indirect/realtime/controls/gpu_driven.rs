@@ -84,7 +84,7 @@ fn check_gpu_driven_default(gpu: &GpuDevice) {
         scene.world_mut().insert_resource(instances.clone());
         scene
             .world_mut()
-            .resource_mut::<AcaciaRenderPipeline>()
+            .resource_mut::<AcaciaRenderer>()
             .add_feature(Box::new(InstanceProbeFeature));
         let material = MaterialId(AssetId::new());
         foreground_color(&mut scene, material, Vec3::Y);
@@ -202,7 +202,7 @@ fn check_gpu_driven_default(gpu: &GpuDevice) {
         generic_color(&mut scene, generic_material, Vec3::X);
         scene
             .world_mut()
-            .resource_mut::<AcaciaRenderPipeline>()
+            .resource_mut::<AcaciaRenderer>()
             .add_feature(Box::new(CaptureError));
         assert!(ReflectionProbe::request_capture(scene.world_mut(), entity));
         let (failed_default, failed_generic, failed_records) = default_samples(&mut scene, gpu, &instances);
@@ -226,7 +226,7 @@ fn check_gpu_driven_default(gpu: &GpuDevice) {
         assert!(
             scene
                 .world_mut()
-                .resource_mut::<AcaciaRenderPipeline>()
+                .resource_mut::<AcaciaRenderer>()
                 .remove_feature("test::li26_capture_error")
         );
         foreground_color(&mut scene, material, Vec3::new(0.0, 1.0, 1.0));

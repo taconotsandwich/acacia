@@ -9,7 +9,7 @@ use acacia_light3d::DirectionalLight3D;
 use acacia_material::{AcaciaSubsurfaceFeature, DiffusionProfile, MaterialStore, PbrMaterial};
 use acacia_render::camera::{CurrentRenderCameraOutput, ExposureMode};
 use acacia_render::{
-    AcaciaRenderFeature, AcaciaRenderPipeline, CurrentRenderCamera, FrameTarget, FrameTargetDescriptor, RenderGraph,
+    AcaciaRenderFeature, AcaciaRenderer, CurrentRenderCamera, FrameTarget, FrameTargetDescriptor, RenderGraph,
     RenderTargetSettings, RenderingPath, ScreenSize,
 };
 use acacia_render3d::{Camera3D, MaterialId, MeshFilter, MeshRenderer, ProjectionType};
@@ -161,7 +161,7 @@ impl Scene {
             },
         );
         app.world.add_component(light, WorldTransform3D::default());
-        let pipeline = app.world.resource_mut::<AcaciaRenderPipeline>();
+        let pipeline = app.world.resource_mut::<AcaciaRenderer>();
         pipeline.shape_for(Some(RenderingPath::Deferred));
         pipeline.set_feature_enabled("acacia::anti_aliasing", false);
         pipeline.set_feature_enabled("acacia::bloom", false);
@@ -184,7 +184,7 @@ impl Scene {
         assert!(
             self.app
                 .world
-                .resource_mut::<AcaciaRenderPipeline>()
+                .resource_mut::<AcaciaRenderer>()
                 .set_feature_enabled("acacia::subsurface", enabled)
         );
     }

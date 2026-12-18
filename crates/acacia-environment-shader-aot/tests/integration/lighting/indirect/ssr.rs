@@ -9,7 +9,7 @@ use acacia_gpu::GpuDevice;
 use acacia_light3d::{PointLight3D, ReflectionProbe};
 use acacia_material::PbrMaterial;
 use acacia_post::{SsrConfig, SsrTemporalState};
-use acacia_render::{AcaciaRenderPipeline, FrameTarget, ViewHistoryStore};
+use acacia_render::{AcaciaRenderer, FrameTarget, ViewHistoryStore};
 use glam::Vec3;
 
 fn measured(scene: &mut LitScene) -> Vec3 {
@@ -30,13 +30,13 @@ fn enabled(scene: &mut LitScene, value: bool) {
     assert!(
         scene
             .world_mut()
-            .resource_mut::<AcaciaRenderPipeline>()
+            .resource_mut::<AcaciaRenderer>()
             .set_feature_enabled("acacia::depth_copy", value)
     );
     assert!(
         scene
             .world_mut()
-            .resource_mut::<AcaciaRenderPipeline>()
+            .resource_mut::<AcaciaRenderer>()
             .set_feature_enabled("acacia::ssr", value)
     );
 }

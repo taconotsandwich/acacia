@@ -4,10 +4,8 @@ use acacia_binary::{Table, Value};
 
 use super::catalog::{authored_feature_descriptor, normalize_feature_settings};
 use super::validation::{validate_authored_pipeline_order, validate_renderer_asset_type};
-use super::{
-    AcaciaRenderFeatureConfig, AcaciaRendererConfig, AcaciaRendererContext, AuthoredFeatureDomain, RenderConfigError,
-};
-use crate::RenderingPath;
+use super::{AcaciaRenderFeatureConfig, AcaciaRendererConfig, AuthoredFeatureDomain, RenderConfigError};
+use crate::{CameraSourceKind, RenderingPath};
 
 pub fn compile_authored_renderer<F>(
     renderer: &Table,
@@ -19,8 +17,8 @@ where
     let asset_type = required_string(renderer, "type")?;
     let asset_type = short_type(asset_type);
     let context = match asset_type {
-        "AcaciaRenderer3DAsset" => AcaciaRendererContext::Renderer3D,
-        "AcaciaRenderer2DAsset" => AcaciaRendererContext::Renderer2D,
+        "AcaciaRenderer3DAsset" => CameraSourceKind::Camera3D,
+        "AcaciaRenderer2DAsset" => CameraSourceKind::Camera2D,
         "AcaciaRendererAsset" => {
             return Err(RenderConfigError::AbstractRendererAssetType);
         }
@@ -32,7 +30,7 @@ where
     };
     reject_unknown_renderer_fields(renderer, context)?;
 
-    let rendering_path = if context == AcaciaRendererContext::Renderer3D {
+    let rendering_path = if context == CameraSourceKind::Camera3D {
         Some(renderer_integer(
             renderer,
             "rendering_path",
@@ -44,7 +42,7 @@ where
     if rendering_path.is_some_and(|path| RenderingPath::from_authored(path).is_none()) {
         return Err(RenderConfigError::InvalidCompilerRenderingPath);
     }
-    let isometric_angle = if context == AcaciaRendererContext::Renderer2D {
+    let isometric_angle = if context == CameraSourceKind::Camera2D {
         Some(renderer_number(renderer, "isometric_angle", 45.0)?)
     } else {
         None
@@ -115,7 +113,7 @@ where
 }
 
 fn validate_feature_domain(
-    context: AcaciaRendererContext,
+    context: CameraSourceKind,
     domain: AuthoredFeatureDomain,
     feature_ref: &str,
     authored_type: &str,
@@ -123,15 +121,15 @@ fn validate_feature_domain(
     let valid = matches!(domain, AuthoredFeatureDomain::Shared)
         || matches!(
             (context, domain),
-            (AcaciaRendererContext::Renderer3D, AuthoredFeatureDomain::Renderer3D)
-                | (AcaciaRendererContext::Renderer2D, AuthoredFeatureDomain::Renderer2D)
+            (CameraSourceKind::Camera3D, AuthoredFeatureDomain::Renderer3D)
+                | (CameraSourceKind::Camera2D, AuthoredFeatureDomain::Renderer2D)
         );
     if valid {
         return Ok(());
     }
     let renderer = match context {
-        AcaciaRendererContext::Renderer3D => "AcaciaRenderer3DAsset",
-        AcaciaRendererContext::Renderer2D => "AcaciaRenderer2DAsset",
+        CameraSourceKind::Camera3D => "AcaciaRenderer3DAsset",
+        CameraSourceKind::Camera2D => "AcaciaRenderer2DAsset",
     };
     Err(RenderConfigError::IncompatibleFeatureDomain {
         reference: feature_ref.to_owned(),
@@ -162,7 +160,7 @@ fn feature_references(renderer: &Table) -> Result<Vec<&str>, RenderConfigError> 
         .collect()
 }
 
-fn reject_unknown_renderer_fields(renderer: &Table, context: AcaciaRendererContext) -> Result<(), RenderConfigError> {
+fn reject_unknown_renderer_fields(renderer: &Table, context: CameraSourceKind) -> Result<(), RenderConfigError> {
     const SHARED: &[&str] = &["type", "feature_assets"];
     const RENDERER_3D_ONLY: &[&str] = &["rendering_path"];
     const RENDERER_2D_ONLY: &[&str] = &["isometric_angle"];
@@ -172,7 +170,7 @@ fn reject_unknown_renderer_fields(renderer: &Table, context: AcaciaRendererConte
             continue;
         }
         if RENDERER_3D_ONLY.contains(&key.as_str()) {
-            if context == AcaciaRendererContext::Renderer3D {
+            if context == CameraSourceKind::Camera3D {
                 continue;
             }
             return Err(RenderConfigError::RendererFieldWrongType {
@@ -181,7 +179,7 @@ fn reject_unknown_renderer_fields(renderer: &Table, context: AcaciaRendererConte
             });
         }
         if RENDERER_2D_ONLY.contains(&key.as_str()) {
-            if context == AcaciaRendererContext::Renderer2D {
+            if context == CameraSourceKind::Camera2D {
                 continue;
             }
             return Err(RenderConfigError::RendererFieldWrongType {

@@ -40,6 +40,7 @@ impl std::fmt::Display for PipelineSlot {
 /// How a 3D renderer shades its opaque geometry. The values are the ones an
 /// authored renderer stores, those of the managed `RenderingPath`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[non_exhaustive]
 pub enum RenderingPath {
     Forward = 0,
     ForwardPlus = 1,
@@ -169,7 +170,7 @@ pub trait AcaciaRenderFeature: Send + Sync + 'static {
 
     /// Whether this feature draws in only the outputs a planned frame picks
     /// for it, rather than in every output. See
-    /// [`RenderPipelineFrame::plan`](crate::RenderPipelineFrame::plan).
+    /// [`AcaciaRenderPipelineFrame::plan`](crate::AcaciaRenderPipelineFrame::plan).
     fn draws_once_per_frame(&self) -> bool {
         false
     }
@@ -196,7 +197,7 @@ pub trait AcaciaRenderFeature: Send + Sync + 'static {
 }
 
 /// Read-only metadata about a feature, for editor UI.
-pub struct AcaciaRenderPipelineFeatureInfo {
+pub struct AcaciaRenderFeatureInfo {
     pub id: &'static str,
     pub name: String,
     pub description: String,

@@ -13,7 +13,7 @@ use acacia_gpu::{
     TextureStore,
 };
 use acacia_render::{
-    AcaciaRenderFeature, AcaciaRenderPipeline, CameraViewport, FrameTarget, FrameTargetDescriptor, FrameTargetKind,
+    AcaciaRenderFeature, AcaciaRenderer, CameraViewport, FrameTarget, FrameTargetDescriptor, FrameTargetKind,
     PipelineSlot, RenderCorePlugin, RenderGraph, RenderOutputDescriptor, RenderTargetSettings,
     SCENE_COLOR_GRAPH_TEXTURE, drive_render_pipeline,
 };
@@ -143,7 +143,7 @@ fn app(
     });
     acacia_post::install_fullscreen_pipelines(&mut app.world);
     app.add_resource(ScenePipeline(Arc::new(scene_pipeline(gpu, shaders, sample_count))));
-    let mut pipeline = AcaciaRenderPipeline::new();
+    let mut pipeline = AcaciaRenderer::new();
     pipeline.add_feature(Box::new(SceneFeature));
     pipeline.add_feature(Box::new(acacia_post::AcaciaTonemapFeature::new()));
     pipeline.add_feature(Box::new(acacia_post::AcaciaCompositeFeature));

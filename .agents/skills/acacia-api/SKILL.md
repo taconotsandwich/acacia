@@ -33,7 +33,10 @@ keep the two languages, and the C ABI under them, saying the same thing.
    name is that type's name with `Asset` added last, after any dimension
    suffix: Rust `TerrainData` and C# `TerrainDataAsset`, Rust `Tileset3D`
    and C# `Tileset3DAsset`. The suffix keeps an asset apart from a runtime
-   object of the same kind, such as a texture a script creates.
+   object of the same kind, such as a texture a script creates. One stated
+   exception: Rust `AcaciaRenderPipelineAsset` is the asset's data and keeps
+   the C# name, since `AcaciaRenderPipeline` names the pipeline itself, in Rust
+   and in C#, not its asset.
 6. C# keeps its overloads. Rust has none, so each C# overload that does more
    than fill in a default gets a Rust twin of its own: the C# name followed
    by the words that tell it apart. `Options.Reset<T>(fieldName)` is

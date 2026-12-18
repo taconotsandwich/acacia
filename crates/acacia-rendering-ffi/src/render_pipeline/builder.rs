@@ -1,8 +1,8 @@
 use acacia_render::config::{
-    AcaciaRendererContext, authored_rendering_path, carry_over_features, is_2d_renderer_config,
-    shape_for_rendering_path, validate_authored_pipeline_order, validate_renderer_asset_type,
+    authored_rendering_path, carry_over_features, is_2d_renderer_config, shape_for_rendering_path,
+    validate_authored_pipeline_order, validate_renderer_asset_type,
 };
-use acacia_render::{AcaciaRenderFeature, AcaciaRenderPipeline, AcaciaRendererConfig};
+use acacia_render::{AcaciaRenderFeature, AcaciaRenderer, AcaciaRendererConfig, CameraSourceKind};
 
 fn is_native_feature(id: &str) -> bool {
     matches!(
@@ -45,7 +45,7 @@ fn is_unsupported_feature(id: &str) -> bool {
 }
 
 pub(super) struct BuiltPipeline {
-    pub(super) pipeline: AcaciaRenderPipeline,
+    pub(super) pipeline: AcaciaRenderer,
     /// One message for each feature the config turns on that its rendering
     /// path draws without.
     pub(super) dropped: Vec<String>,
@@ -68,21 +68,21 @@ pub(super) struct BuiltPipeline {
 /// once, and validated as it draws, carried features included.
 pub(super) fn build_pipeline_from_config(
     config: &AcaciaRendererConfig,
-    previous: Option<AcaciaRenderPipeline>,
+    previous: Option<AcaciaRenderer>,
     mut build_feature: impl FnMut(
         &str,
         &acacia_binary::Table,
-        AcaciaRendererContext,
+        CameraSourceKind,
     ) -> Result<Box<dyn AcaciaRenderFeature>, String>,
 ) -> Result<BuiltPipeline, String> {
-    let mut pipeline = AcaciaRenderPipeline::new();
+    let mut pipeline = AcaciaRenderer::new();
     validate_renderer_asset_type(config).map_err(|error| error.to_string())?;
     validate_authored_pipeline_order(config).map_err(|error| error.to_string())?;
     let path = authored_rendering_path(config).map_err(|error| error.to_string())?;
     let builtin_context = if is_2d_renderer_config(config) {
-        AcaciaRendererContext::Renderer2D
+        CameraSourceKind::Camera2D
     } else {
-        AcaciaRendererContext::Renderer3D
+        CameraSourceKind::Camera3D
     };
     for feature_config in &config.features {
         if !is_native_feature(&feature_config.id) {

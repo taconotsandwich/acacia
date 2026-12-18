@@ -18,7 +18,7 @@ pub struct RenderOutputDescriptor {
     pub view: Option<CurrentRenderView>,
     /// The renderer the camera names. `None`, or a renderer with no pipeline in
     /// [`crate::CameraRenderers`], draws with the pipeline of the camera's `kind`
-    /// there, else with the live [`crate::AcaciaRenderPipeline`].
+    /// there, else with the live [`crate::AcaciaRenderer`].
     pub renderer: Option<AssetId>,
     /// The kind of camera the output renders, `None` for an output with no
     /// camera.

@@ -10,7 +10,7 @@ use acacia_material::{MaterialStore, PbrMaterial, PbrPlugin, UnlitPlugin};
 use acacia_post::AcaciaHiZBuildFeature;
 use acacia_render::camera::CameraClearMode;
 use acacia_render::feature::AcaciaRenderFeature;
-use acacia_render::{AcaciaRenderPipeline, FrameTarget, FrameTargetDescriptor, RenderGraph, ScreenSize, hiz_mip_dims};
+use acacia_render::{AcaciaRenderer, FrameTarget, FrameTargetDescriptor, RenderGraph, ScreenSize, hiz_mip_dims};
 use acacia_render3d::{
     Camera3D, DrawIndexedIndirectArgs, MaterialId, MeshFilter, MeshRenderer, ProjectionType, RenderPlugin3D,
 };
@@ -328,14 +328,14 @@ pub fn two_phase_hiz_compaction_culls_occluded_and_recovers_disoccluded(gpu: &Gp
     });
     assert!(
         app.world
-            .resource_mut::<AcaciaRenderPipeline>()
+            .resource_mut::<AcaciaRenderer>()
             .remove_feature("acacia::temporal_anti_aliasing")
     );
     app.world.register_component::<WorldTransform3D>("WorldTransform3D");
 
     let probe_slot = Arc::new(Mutex::new(ReadbackSlot::default()));
     {
-        let pipeline = app.world.resource_mut::<AcaciaRenderPipeline>();
+        let pipeline = app.world.resource_mut::<AcaciaRenderer>();
         let anchor = pipeline
             .feature_index("acacia::deferred_lighting")
             .expect("deferred_lighting registered");

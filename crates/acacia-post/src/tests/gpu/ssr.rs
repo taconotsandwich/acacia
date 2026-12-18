@@ -7,8 +7,8 @@ use acacia_gpu::{GpuDevice, GpuTextureId};
 use acacia_render::camera::{CameraClearMode, CurrentRenderCameraOutput};
 use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot};
 use acacia_render::{
-    AcaciaRenderPipeline, CameraSourceKind, EnvironmentEffects, FrameTargetKind, RenderGraph, ViewHistoryStore,
-    ViewKey, ViewShape, ViewTarget,
+    AcaciaRenderer, CameraSourceKind, EnvironmentEffects, FrameTargetKind, RenderGraph, ViewHistoryStore, ViewKey,
+    ViewShape, ViewTarget,
 };
 use acacia_render3d::{Camera3D, ProjectionType, current_render_view_from_camera_3d};
 use acacia_rhi::{
@@ -341,7 +341,7 @@ fn run_ssr_frame(
     world.insert_resource(ssr_camera_output(pre_exposure));
     prepare_ssr_output(world);
 
-    let mut pipeline = AcaciaRenderPipeline::new();
+    let mut pipeline = AcaciaRenderer::new();
     pipeline.add_feature(Box::new(SeedSsrInputsFeature));
     pipeline.add_feature(Box::new(AcaciaSsrFeature::with_config(ssr_test_config())));
     pipeline.add_feature(Box::new(AcaciaSsrSceneHistoryFeature));
@@ -429,7 +429,7 @@ fn ssr_hiz_pyramid_propagates_minimum_depth_across_every_mip() {
     world.insert_resource(ssr_camera_output(1.0));
     prepare_ssr_output(&mut world);
 
-    let mut pipeline = AcaciaRenderPipeline::new();
+    let mut pipeline = AcaciaRenderer::new();
     pipeline.add_feature(Box::new(SeedSsrInputsFeature));
     pipeline.add_feature(Box::new(AcaciaSsrFeature::with_config(ssr_test_config())));
 

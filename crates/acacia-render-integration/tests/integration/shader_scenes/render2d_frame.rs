@@ -8,7 +8,7 @@ use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_gpu::{GpuDevice, TextureStore};
 use acacia_loader::Handle;
 use acacia_render::{
-    AcaciaRenderPipeline, FRAME_TARGET_GRAPH_OUTPUT, FrameTarget, FrameTargetKind, RenderGraph, RenderTargetSettings,
+    AcaciaRenderer, FRAME_TARGET_GRAPH_OUTPUT, FrameTarget, FrameTargetKind, RenderGraph, RenderTargetSettings,
     ScreenSize, feature::AcaciaRenderFeature,
 };
 use acacia_render2d::{
@@ -40,7 +40,7 @@ pub(super) const RENDER2D_REGISTRIES: &[(&str, &[ShaderVariantSet])] = &[
 /// A 64x64 2D app with one white 64x64 tile covering world [-32, 32] on both
 /// axes, one world unit to a pixel, and no camera.
 pub(super) fn tilemap_app(gpu: &GpuDevice) -> App {
-    let mut app = render2d_app(gpu, RENDER2D_REGISTRIES, AcaciaRenderPipeline::new());
+    let mut app = render2d_app(gpu, RENDER2D_REGISTRIES, AcaciaRenderer::new());
     spawn_white_tile(&mut app, gpu);
     app
 }
@@ -48,14 +48,14 @@ pub(super) fn tilemap_app(gpu: &GpuDevice) -> App {
 /// A 64x64 2D app drawing through `pipeline` with the shaders of
 /// `registries`, one world unit to a pixel, with nothing to draw and no
 /// camera.
-pub(super) fn render2d_app(gpu: &GpuDevice, registries: &[CrateRegistry], pipeline: AcaciaRenderPipeline) -> App {
+pub(super) fn render2d_app(gpu: &GpuDevice, registries: &[CrateRegistry], pipeline: AcaciaRenderer) -> App {
     let mut app = render2d_resources(gpu, registries, pipeline);
     add_render2d_plugins(&mut app);
     app
 }
 
 /// The app [`render2d_app`] builds, without its plugins.
-pub(super) fn render2d_resources(gpu: &GpuDevice, registries: &[CrateRegistry], pipeline: AcaciaRenderPipeline) -> App {
+pub(super) fn render2d_resources(gpu: &GpuDevice, registries: &[CrateRegistry], pipeline: AcaciaRenderer) -> App {
     let mut all_registries = registries.to_vec();
     if !all_registries.iter().any(|(_, sets)| {
         sets.iter()

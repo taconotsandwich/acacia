@@ -33,7 +33,7 @@ fn authored_2d_runtime_config() -> RuntimeConfig {
 fn app_with_runtime_2d_plugins(config: &RuntimeConfig) -> App {
     let mut app = App::new();
     app.add_plugins(MinimalPlugins);
-    app.add_resource(acacia_render::AcaciaRenderPipeline::new());
+    app.add_resource(acacia_render::AcaciaRenderer::new());
     plugins::packages::apply_runtime_config(&mut app, config);
     app
 }
@@ -70,10 +70,10 @@ fn runtime_2d_group_registers_unified_sprites_feature() {
 
     let mut app = App::new();
     app.add_plugins(MinimalPlugins);
-    app.add_resource(acacia_render::AcaciaRenderPipeline::new());
+    app.add_resource(acacia_render::AcaciaRenderer::new());
     plugins::packages::apply_runtime_config(&mut app, &config);
 
-    let pipeline = app.world.resource::<acacia_render::AcaciaRenderPipeline>();
+    let pipeline = app.world.resource::<acacia_render::AcaciaRenderer>();
     let features: Vec<&'static str> = pipeline.feature_info().iter().map(|info| info.id).collect();
     let sprites_count = features.iter().filter(|id| **id == "acacia::sprites").count();
 
@@ -102,10 +102,10 @@ fn tilemap_package_installs_the_integrated_2d_feature() {
 
     let mut app = App::new();
     app.add_plugins(MinimalPlugins);
-    app.add_resource(acacia_render::AcaciaRenderPipeline::new());
+    app.add_resource(acacia_render::AcaciaRenderer::new());
     plugins::packages::apply_runtime_config(&mut app, &config);
 
-    let pipeline = app.world.resource::<acacia_render::AcaciaRenderPipeline>();
+    let pipeline = app.world.resource::<acacia_render::AcaciaRenderer>();
     let features: Vec<&'static str> = pipeline.feature_info().iter().map(|info| info.id).collect();
     assert_eq!(features.iter().filter(|id| **id == "acacia::sprites").count(), 1);
     assert!(!features.contains(&"acacia::tilemap"));
@@ -133,7 +133,7 @@ fn runtime_2d_only_tail_targets_graph_output() {
     plugins::packages::apply_runtime_config(&mut app, &config);
     plugins::tail::add_2d_tail_plugins(&mut app, &config);
 
-    let pipeline = app.world.resource::<acacia_render::AcaciaRenderPipeline>();
+    let pipeline = app.world.resource::<acacia_render::AcaciaRenderer>();
     let ids: Vec<&'static str> = pipeline.feature_info().iter().map(|info| info.id).collect();
     assert!(
         ids.contains(&"acacia::ui_overlay"),
@@ -221,7 +221,7 @@ fn a_mixed_composition_renders_camera2d_jobs_among_camera3d_jobs() {
         let chain = app
             .world
             .get_resource::<CameraRenderers>()
-            .is_some_and(|renderers| renderers.kind_pipeline(CameraSourceKind::Camera2D).is_some());
+            .is_some_and(|renderers| renderers.kind_renderer(CameraSourceKind::Camera2D).is_some());
         let jobs = app.world.get_resource::<InterleavedCameraJobs>().is_some();
         (jobs, chain)
     };

@@ -16,8 +16,7 @@ use acacia_render::debug::compiled_pass_names;
 use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot};
 use acacia_render::graph::RenderGraph;
 use acacia_render::{
-    AcaciaRenderFeatureConfig, AcaciaRenderPipeline, AcaciaRendererConfig, FRAME_TARGET_GRAPH_OUTPUT,
-    RenderTargetSettings,
+    AcaciaRenderFeatureConfig, AcaciaRenderer, AcaciaRendererConfig, FRAME_TARGET_GRAPH_OUTPUT, RenderTargetSettings,
 };
 use acacia_ui_paint::{
     AcaciaUIOverlayTargetFeature, BatchKind, ClipId, UIBatch, UICanvasDrawEntry, UIDrawList, UIOverlayDrawList,
@@ -62,7 +61,7 @@ impl AcaciaRenderFeature for SceneGeometryStub {
 fn baseline_3d_world() -> World {
     let mut world = World::new();
 
-    let mut pipeline = AcaciaRenderPipeline::new();
+    let mut pipeline = AcaciaRenderer::new();
     pipeline.add_feature(Box::new(SceneGeometryStub));
     pipeline.add_feature(Box::new(AcaciaTonemapFeature::new()));
     pipeline.add_feature(Box::new(AcaciaUIOverlayTargetFeature::new("ldr")));
@@ -151,7 +150,7 @@ fn authored_3d_ui_chain() -> AcaciaRendererConfig {
 
 fn merged_pipeline_ids(world: &World) -> Vec<&'static str> {
     world
-        .get_resource::<AcaciaRenderPipeline>()
+        .get_resource::<AcaciaRenderer>()
         .expect("3D baseline keeps its render pipeline")
         .feature_info()
         .iter()
@@ -190,7 +189,7 @@ fn renderer_3d_chain_schedules_the_ui_passes_before_anti_aliasing() {
         .expect("the authored 3D UI chain merges into the plugin-assembled baseline");
 
     let pipeline = world
-        .get_resource::<AcaciaRenderPipeline>()
+        .get_resource::<AcaciaRenderer>()
         .expect("3D baseline keeps its render pipeline");
     let mut graph = RenderGraph::new(64, 64);
     graph.import_texture(FRAME_TARGET_GRAPH_OUTPUT, GpuTextureId::PLACEHOLDER);

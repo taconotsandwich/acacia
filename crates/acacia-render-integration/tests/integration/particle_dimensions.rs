@@ -216,7 +216,7 @@ fn both_components_on_one_node_draw_in_the_existing_dimension_and_sorting_order(
     let mut app = app();
     install_gpu(&mut app, &gpu);
     app.add_plugin(acacia_render::RenderCorePlugin);
-    app.add_resource(acacia_render::AcaciaRenderPipeline::new());
+    app.add_resource(acacia_render::AcaciaRenderer::new());
     app.add_plugin(ParticleRenderPlugin3D);
     app.add_plugin(ParticleRenderPlugin2D);
     app.add_resource(acacia_render::ScreenSize { width: 64, height: 64 });

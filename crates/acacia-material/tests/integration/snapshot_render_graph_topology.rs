@@ -22,12 +22,12 @@ use acacia_material::{
     AcaciaDeferredLightingFeature, AcaciaGBufferFeature, AdvancedRenderingConfig, AdvancedRenderingPlugin,
 };
 use acacia_post::{AcaciaCompositeFeature, AcaciaTonemapFeature, SsaoConfig, SsrConfig};
-use acacia_render::AcaciaRenderPipeline;
+use acacia_render::AcaciaRenderer;
 use acacia_render::debug::compiled_pass_names;
 use acacia_render::graph::RenderGraph;
 
-fn base_pipeline() -> AcaciaRenderPipeline {
-    let mut pipeline = AcaciaRenderPipeline::new();
+fn base_pipeline() -> AcaciaRenderer {
+    let mut pipeline = AcaciaRenderer::new();
     pipeline.add_feature(Box::new(AcaciaGBufferFeature));
     pipeline.add_feature(Box::new(AcaciaDeferredLightingFeature));
     pipeline.add_feature(Box::new(AcaciaTonemapFeature::new()));
@@ -46,7 +46,7 @@ fn build_full_advanced_graph(app: &App) -> RenderGraph {
     let mut graph = RenderGraph::new(1920, 1080);
 
     graph.import_texture("swapchain", GpuTextureId::PLACEHOLDER);
-    let pipeline = app.world.resource::<AcaciaRenderPipeline>();
+    let pipeline = app.world.resource::<AcaciaRenderer>();
     pipeline.build_graph(&mut graph, &app.world);
     graph.set_output("swapchain");
     graph

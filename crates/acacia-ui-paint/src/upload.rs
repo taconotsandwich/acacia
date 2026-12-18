@@ -95,13 +95,13 @@ fn ui_pipeline_target_formats(
     world: &World,
     ldr_format: acacia_rhi::TextureFormat,
 ) -> Option<Vec<acacia_rhi::TextureFormat>> {
-    let live = world.get_resource::<acacia_render::AcaciaRenderPipeline>();
+    let live = world.get_resource::<acacia_render::AcaciaRenderer>();
     let renderers = world.get_resource::<acacia_render::CameraRenderers>();
     let pipelines = live.as_deref().into_iter().chain(
         renderers
             .as_deref()
             .into_iter()
-            .flat_map(|renderers| renderers.pipelines()),
+            .flat_map(|renderers| renderers.renderers()),
     );
     let has_frame_target = world.get_resource::<acacia_render::FrameTarget>().is_some();
     let mut formats = Vec::new();

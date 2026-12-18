@@ -11,7 +11,7 @@ fn camera_effects_stay_in_their_own_jobs(gpu: &GpuDevice) {
 fn check_camera_effects(gpu: &GpuDevice, path: Option<RenderingPath>) {
     let (mut app, target, left, _) = world_space_app(gpu, 1, unlit_blue(), RED_SKY);
     if let Some(path) = path {
-        app.world.resource_mut::<AcaciaRenderPipeline>().shape_for(Some(path));
+        app.world.resource_mut::<AcaciaRenderer>().shape_for(Some(path));
     }
     let mut right_camera = {
         let camera = app.world.get_component_mut::<Camera3D>(left).unwrap();

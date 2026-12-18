@@ -74,7 +74,7 @@ fn add_2d_post_chain(app: &mut App, config: &RuntimeConfig) {
     if !config.is_2d_only() || config.has_package("acacia-lighting2d") {
         return;
     }
-    let Some(pipeline) = app.world.get_resource_mut::<acacia_render::AcaciaRenderPipeline>() else {
+    let Some(pipeline) = app.world.get_resource_mut::<acacia_render::AcaciaRenderer>() else {
         return;
     };
     pipeline.add_feature(Box::new(acacia_post::AcaciaTonemapFeature::new()));

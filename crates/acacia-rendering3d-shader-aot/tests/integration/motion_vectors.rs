@@ -17,7 +17,7 @@ use acacia_light3d::DirectionalLight3D;
 use acacia_material::{LitMaterial, Material, MaterialStore, PbrMaterial, UnlitMaterial};
 use acacia_mesh::primitives::cube_mesh;
 use acacia_render::motion::MOTION;
-use acacia_render::{AcaciaRenderFeature, AcaciaRenderPipeline, FrameTarget, RenderGraph};
+use acacia_render::{AcaciaRenderFeature, AcaciaRenderer, FrameTarget, RenderGraph};
 use acacia_render3d::{Camera3D, MaterialId, MeshFilter, MeshRenderer};
 use acacia_rhi::{
     BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BufferDataLayout, ColorTargetState, Origin3d,
@@ -301,7 +301,7 @@ fn install_probe(app: &mut App, gpu: &GpuDevice) {
         layout: Arc::new(layout),
     });
     app.world
-        .resource_mut::<AcaciaRenderPipeline>()
+        .resource_mut::<AcaciaRenderer>()
         .add_feature(Box::new(MotionProbeFeature));
 }
 

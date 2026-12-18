@@ -80,7 +80,7 @@ enabled = true
 
 #[test]
 fn apply_config_carries_plugin_features_to_where_the_merge_places_them() {
-    let mut baseline = AcaciaRenderPipeline::new();
+    let mut baseline = AcaciaRenderer::new();
     for id in PLUGIN_BASELINE
         .into_iter()
         .filter(|&id| id != WORLD_SPRITES)

@@ -6,7 +6,7 @@ use acacia_core::Aabb2D;
 use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_ecs::{Phase, World};
 use acacia_gpu::GpuDevice;
-use acacia_render::{AcaciaRenderPipeline, CameraClearMode, RenderOutputDescriptor, drive_render_pipeline};
+use acacia_render::{AcaciaRenderer, CameraClearMode, RenderOutputDescriptor, drive_render_pipeline};
 use acacia_render2d::{Sprite, SpriteRenderer};
 use acacia_rhi::TextureFormat;
 use acacia_shader_groups::CrateRegistry;
@@ -35,7 +35,7 @@ fn post_chain_app(gpu: &GpuDevice) -> App {
         .collect();
     // The 2D-only runtime installs the chain before the 2D plugins, which
     // place the layer ahead of the tone map.
-    let mut pipeline = AcaciaRenderPipeline::new();
+    let mut pipeline = AcaciaRenderer::new();
     pipeline.add_feature(Box::new(acacia_post::AcaciaTonemapFeature::new()));
     pipeline.add_feature(Box::new(acacia_post::AcaciaCompositeFeature));
     let mut app = render2d_app(gpu, &registries, pipeline);
@@ -196,10 +196,10 @@ fn composite_keeps_the_ldr_colour_in_every_frame_output_format() {
         TextureFormat::Rgba8Unorm,
         TextureFormat::Bgra8Unorm,
     ] {
-        let mut app = super::super::render2d_frame::render2d_resources(&gpu, &registries, AcaciaRenderPipeline::new());
+        let mut app = super::super::render2d_frame::render2d_resources(&gpu, &registries, AcaciaRenderer::new());
         let image = atlas(&mut app, &gpu, [GREY, GREY, GREY, 255]);
         let ldr = image.get().unwrap().gpu_texture.unwrap();
-        let mut pipeline = AcaciaRenderPipeline::new();
+        let mut pipeline = AcaciaRenderer::new();
         pipeline.add_feature(Box::new(CompositeLdrInput(ldr)));
         pipeline.add_feature(Box::new(acacia_post::AcaciaCompositeFeature));
         app.add_resource(pipeline);

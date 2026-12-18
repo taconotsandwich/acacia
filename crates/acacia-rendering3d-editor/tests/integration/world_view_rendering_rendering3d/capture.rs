@@ -151,7 +151,7 @@ fn capture_and_target_rendering_report_graph_errors_and_recover() {
         renderer.app.add_resource(acacia_render::CameraRenderers::default());
     }
     for graph_failure in [false, true] {
-        let mut pipeline = acacia_render::AcaciaRenderPipeline::new();
+        let mut pipeline = acacia_render::AcaciaRenderer::new();
         pipeline.add_feature(Box::new(FailedRenderFeature { graph_failure }));
         renderer
             .app

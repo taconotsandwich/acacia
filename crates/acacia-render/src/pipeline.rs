@@ -7,7 +7,7 @@ use acacia_core::AssetId;
 use acacia_ecs::{Resource, World};
 
 use crate::camera_source::CameraSourceKind;
-use crate::feature::{AcaciaRenderFeature, AcaciaRenderPipelineFeatureInfo, PipelineSlot, RenderingPath};
+use crate::feature::{AcaciaRenderFeature, AcaciaRenderFeatureInfo, PipelineSlot, RenderingPath};
 use crate::graph::RenderGraph;
 
 /// Vertex buffer layout for a unit quad carrying `Float32x2` position at
@@ -79,21 +79,21 @@ impl FeatureEntry {
 
 /// Ordered list of rendering features. ECS Resource.
 #[derive(Clone)]
-pub struct AcaciaRenderPipeline {
+pub struct AcaciaRenderer {
     features: Vec<FeatureEntry>,
     /// The rendering path the pipeline is shaped for, if any.
     path: Option<RenderingPath>,
 }
 
-impl std::fmt::Debug for AcaciaRenderPipeline {
+impl std::fmt::Debug for AcaciaRenderer {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("AcaciaRenderPipeline")
+        f.debug_struct("AcaciaRenderer")
             .field("feature_count", &self.features.len())
             .finish()
     }
 }
 
-impl Resource for AcaciaRenderPipeline {}
+impl Resource for AcaciaRenderer {}
 
 /// What the features of an output that draw once per frame draw over.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -104,7 +104,7 @@ pub(crate) enum OncePerFrameCover {
     FrameTarget,
 }
 
-impl AcaciaRenderPipeline {
+impl AcaciaRenderer {
     pub fn new() -> Self {
         Self {
             features: Vec::new(),
@@ -158,7 +158,7 @@ impl AcaciaRenderPipeline {
 
     /// Toggle a feature on or off at runtime without removing it. A shaped
     /// pipeline draws it as its path says, whatever its state (see
-    /// [`AcaciaRenderPipeline::shape_for`]). Returns true when a matching feature
+    /// [`AcaciaRenderer::shape_for`]). Returns true when a matching feature
     /// was found.
     pub fn set_feature_enabled(&mut self, id: &str, enabled: bool) -> bool {
         if let Some(entry) = self.features.iter_mut().find(|e| e.feature.id() == id) {
@@ -398,11 +398,11 @@ impl AcaciaRenderPipeline {
     }
 
     /// Returns read-only metadata about all features for the editor UI.
-    pub fn feature_info(&self) -> Vec<AcaciaRenderPipelineFeatureInfo> {
+    pub fn feature_info(&self) -> Vec<AcaciaRenderFeatureInfo> {
         self.features
             .iter()
             .zip(self.drawn())
-            .map(|(entry, drawn)| AcaciaRenderPipelineFeatureInfo {
+            .map(|(entry, drawn)| AcaciaRenderFeatureInfo {
                 id: entry.feature.id(),
                 name: entry.feature.name().to_string(),
                 description: entry.feature.description().to_string(),
@@ -432,24 +432,24 @@ impl AcaciaRenderPipeline {
     }
 }
 
-impl Default for AcaciaRenderPipeline {
+impl Default for AcaciaRenderer {
     fn default() -> Self {
         Self::new()
     }
 }
 
-type KindPipelineInitializer = fn(&mut AcaciaRenderPipeline);
+type KindRendererInitializer = fn(&mut AcaciaRenderer);
 
-/// The pipeline of every baked renderer a camera may name, other than the one
-/// the live [`AcaciaRenderPipeline`] was composed from, and of every camera kind
-/// that cannot draw through the live pipeline. A camera whose renderer has no
-/// pipeline here draws with its kind's, else with the live pipeline, so script
-/// edits to the default renderer reach it. ECS Resource.
+/// Every baked renderer a camera may name, other than the one the live
+/// [`AcaciaRenderer`] was composed from, and every camera kind that cannot
+/// draw through the live renderer. A camera whose renderer is not here draws
+/// with its kind's, else with the live renderer, so script edits to the
+/// default renderer reach it. ECS Resource.
 #[derive(Default)]
 pub struct CameraRenderers {
-    pipelines: HashMap<AssetId, AcaciaRenderPipeline>,
-    kinds: HashMap<CameraSourceKind, AcaciaRenderPipeline>,
-    initializers: HashMap<CameraSourceKind, Vec<KindPipelineInitializer>>,
+    renderers: HashMap<AssetId, AcaciaRenderer>,
+    kinds: HashMap<CameraSourceKind, AcaciaRenderer>,
+    initializers: HashMap<CameraSourceKind, Vec<KindRendererInitializer>>,
     defaults: HashMap<CameraSourceKind, AssetId>,
 }
 
@@ -467,19 +467,19 @@ impl CameraRenderers {
     ) -> acacia_core::AssetReferenceResolution {
         let default = kind.and_then(|kind| self.defaults.get(&kind).copied());
         acacia_core::resolve_asset_reference(renderer, default, |id| {
-            self.pipelines.contains_key(&id) || Some(id) == default
+            self.renderers.contains_key(&id) || Some(id) == default
         })
     }
 
-    pub fn insert(&mut self, renderer: AssetId, pipeline: AcaciaRenderPipeline) {
-        self.pipelines.insert(renderer, pipeline);
+    pub fn insert(&mut self, renderer: AssetId, pipeline: AcaciaRenderer) {
+        self.renderers.insert(renderer, pipeline);
     }
 
-    pub fn pipeline(&self, renderer: AssetId) -> Option<&AcaciaRenderPipeline> {
-        self.pipelines.get(&renderer)
+    pub fn renderer(&self, renderer: AssetId) -> Option<&AcaciaRenderer> {
+        self.renderers.get(&renderer)
     }
 
-    pub fn register_kind_initializer(&mut self, kind: CameraSourceKind, initialize: fn(&mut AcaciaRenderPipeline)) {
+    pub fn register_kind_initializer(&mut self, kind: CameraSourceKind, initialize: fn(&mut AcaciaRenderer)) {
         let initializers = self.initializers.entry(kind).or_default();
         if !initializers
             .iter()
@@ -492,7 +492,7 @@ impl CameraRenderers {
         }
     }
 
-    pub fn insert_kind(&mut self, kind: CameraSourceKind, mut pipeline: AcaciaRenderPipeline) {
+    pub fn insert_kind(&mut self, kind: CameraSourceKind, mut pipeline: AcaciaRenderer) {
         if let Some(initializers) = self.initializers.get(&kind) {
             for initialize in initializers {
                 initialize(&mut pipeline);
@@ -501,18 +501,17 @@ impl CameraRenderers {
         self.kinds.insert(kind, pipeline);
     }
 
-    pub fn kind_pipeline(&self, kind: CameraSourceKind) -> Option<&AcaciaRenderPipeline> {
+    pub fn kind_renderer(&self, kind: CameraSourceKind) -> Option<&AcaciaRenderer> {
         self.kinds.get(&kind)
     }
 
-    pub fn kind_pipeline_mut(&mut self, kind: CameraSourceKind) -> Option<&mut AcaciaRenderPipeline> {
+    pub fn kind_renderer_mut(&mut self, kind: CameraSourceKind) -> Option<&mut AcaciaRenderer> {
         self.kinds.get_mut(&kind)
     }
 
-    /// Every renderer's and every kind's pipeline, in no particular order.
-    /// Every renderer's pipeline, by renderer id, then every kind's.
-    pub fn pipelines(&self) -> impl Iterator<Item = &AcaciaRenderPipeline> {
-        let mut renderers: Vec<_> = self.pipelines.iter().collect();
+    /// Every baked renderer by renderer id, then every kind's.
+    pub fn renderers(&self) -> impl Iterator<Item = &AcaciaRenderer> {
+        let mut renderers: Vec<_> = self.renderers.iter().collect();
         renderers.sort_unstable_by_key(|(renderer, _)| renderer.value());
         let mut kinds: Vec<_> = self.kinds.iter().collect();
         kinds.sort_unstable_by_key(|(kind, _)| **kind);

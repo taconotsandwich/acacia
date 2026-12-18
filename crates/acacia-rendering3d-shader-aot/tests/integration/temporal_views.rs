@@ -18,7 +18,7 @@ use acacia_gpu::{
     GpuDevice, RenderTexture, RenderTextureRegistry, TextureFormat as GpuTextureFormat, TexturePool, TextureStore,
 };
 use acacia_render::{
-    AcaciaRenderFeature, AcaciaRenderPipeline, CameraSourceKind, CameraViewport, CurrentViewHistory,
+    AcaciaRenderFeature, AcaciaRenderer, CameraSourceKind, CameraViewport, CurrentViewHistory,
     FRAME_TARGET_GRAPH_OUTPUT, FrameTarget, FrameTargetDescriptor, FrameTargetKind, PipelineSlot, RenderCorePlugin,
     RenderGraph, RenderOutputDescriptor, RenderTargetSettings, drive_render_pipeline,
 };
@@ -268,7 +268,7 @@ impl TemporalApp {
             ..RenderTargetSettings::default()
         });
         app.add_resource(counter_pipelines(gpu, shaders, sample_count));
-        let mut pipeline = AcaciaRenderPipeline::new();
+        let mut pipeline = AcaciaRenderer::new();
         pipeline.add_feature(Box::new(CounterFeature));
         app.add_resource(pipeline);
         app.add_resource(FrameOutputs::default());

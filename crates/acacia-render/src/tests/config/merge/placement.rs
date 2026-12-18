@@ -12,15 +12,15 @@ fn every_2d_chain_id_has_its_own_2d_rank() {
     }
 }
 
-fn pipeline_of(ids: &[&'static str]) -> AcaciaRenderPipeline {
-    let mut pipeline = AcaciaRenderPipeline::new();
+fn pipeline_of(ids: &[&'static str]) -> AcaciaRenderer {
+    let mut pipeline = AcaciaRenderer::new();
     for &id in ids {
         pipeline.add_feature(Box::new(TaggedFeature { id, tag: "baseline" }));
     }
     pipeline
 }
 
-fn ids_of(pipeline: &AcaciaRenderPipeline) -> Vec<&'static str> {
+fn ids_of(pipeline: &AcaciaRenderer) -> Vec<&'static str> {
     pipeline.feature_info().iter().map(|f| f.id).collect()
 }
 
@@ -103,15 +103,15 @@ fn keep_repositions_only_up_to_the_plugin_features_around_it() {
 
 #[test]
 fn the_construction_context_follows_the_live_pipeline_shape() {
-    use AcaciaRendererContext::{Renderer2D, Renderer3D};
+    use CameraSourceKind::{Camera2D, Camera3D};
     for (baseline, expected) in [
-        (&["acacia::sprites"][..], Renderer2D),
-        (&["acacia::sprites", "acacia::tonemap"][..], Renderer2D),
+        (&["acacia::sprites"][..], Camera2D),
+        (&["acacia::sprites", "acacia::tonemap"][..], Camera2D),
         // No sprites, so nothing makes this a 2D player shape.
-        (&["acacia::tonemap", "acacia::composite"][..], Renderer3D),
+        (&["acacia::tonemap", "acacia::composite"][..], Camera3D),
         // The editor's combined viewport hosts sprites beside a 3D chain.
-        (&["acacia::opaque", "acacia::sprites"][..], Renderer3D),
-        (&["acacia::gbuffer", "acacia::sprites"][..], Renderer3D),
+        (&["acacia::opaque", "acacia::sprites"][..], Camera3D),
+        (&["acacia::gbuffer", "acacia::sprites"][..], Camera3D),
     ] {
         let mut pipeline = pipeline_of(baseline);
         let authored = config("AcaciaRenderer3DAsset", vec![("acacia::bloom", true, Table::new())]);

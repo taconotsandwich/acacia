@@ -16,7 +16,7 @@
 //!   build never executes the debug pipeline by accident.
 //!
 //! Each feature's `build()` is invoked once per frame by the render
-//! pipeline orchestrator (`acacia_render::pipeline::AcaciaRenderPipeline`).
+//! pipeline orchestrator (`acacia_render::pipeline::AcaciaRenderer`).
 //! `set_execute_with_world` stores the per-frame draw closure that
 //! the graph runs after every pass's resource layout is finalised.
 //!

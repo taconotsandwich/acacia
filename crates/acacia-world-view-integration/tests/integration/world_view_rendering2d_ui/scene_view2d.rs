@@ -7,7 +7,7 @@ use acacia_rendering_editor::viewport::test_support::scene_view2d::no_post_scene
 use acacia_rendering_editor::viewport::test_support::scene_view2d::scene_pixel;
 
 #[test]
-fn a_no_post_scene_view_draws_camera_ui_from_its_late_kind_pipeline() {
+fn a_no_post_scene_view_draws_camera_ui_from_its_late_kind_renderer() {
     crate::initialize_editor_registry();
     let Some((_project, mut renderer, _)) = no_post_scene() else {
         return;

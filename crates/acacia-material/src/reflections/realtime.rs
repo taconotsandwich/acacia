@@ -2,7 +2,7 @@ use super::bake::{self, PendingBake, Readback, ReflectionBakeError, ReflectionBa
 use super::*;
 use acacia_gpu::{RenderTexture, RenderTextureRegistry, TextureFormat, TextureStore};
 use acacia_light3d::{IblFilter, IblPrefilteredEnv, PREFILTER_BASE_SIZE, ReflectionProbeRequests};
-use acacia_render::RenderPipelineFrame;
+use acacia_render::AcaciaRenderPipelineFrame;
 use acacia_rhi::Handle as GpuHandle;
 use std::collections::HashMap;
 use std::task::Poll;
@@ -247,7 +247,7 @@ pub(crate) fn plan_capture(world: &mut World) -> Option<CapturePlan> {
     Some(CapturePlan { gpu, shaders, jobs })
 }
 
-pub(crate) fn capture(world: &mut World, frame: &mut RenderPipelineFrame<'_>, plan: Option<CapturePlan>) {
+pub(crate) fn capture(world: &mut World, frame: &mut AcaciaRenderPipelineFrame<'_>, plan: Option<CapturePlan>) {
     let Some(CapturePlan { gpu, shaders, jobs }) = plan else {
         return;
     };
@@ -357,7 +357,7 @@ fn ensure_gpu(
 
 fn capture_probe(
     world: &mut World,
-    frame: &mut RenderPipelineFrame<'_>,
+    frame: &mut AcaciaRenderPipelineFrame<'_>,
     gpu: &GpuDevice,
     state: &mut ReflectionState,
     entity: Entity,

@@ -134,7 +134,7 @@ pub enum RenderConfigError {
         #[source]
         source: Box<dyn std::error::Error + Send + Sync>,
     },
-    #[error("no AcaciaRenderPipeline resource present to merge into")]
+    #[error("no AcaciaRenderer resource present to merge into")]
     MissingPipeline,
     #[error(
         "no RenderFeatureConstructorRegistry resource present; render packages populate it \

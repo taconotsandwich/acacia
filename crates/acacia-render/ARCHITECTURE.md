@@ -11,7 +11,7 @@ Package: `acacia-rendering`. Zone: runtime.
 
 - Owns `RenderGraph`: passes declared by the resources they read and
   write, compiled, allocated from the `acacia-gpu` pools and submitted.
-- Owns `AcaciaRenderFeature`, `AcaciaRenderPipeline`, `CameraRenderers`, authored
+- Owns `AcaciaRenderFeature`, `AcaciaRenderer`, `CameraRenderers`, authored
   `AcaciaRendererConfig` and the constructor registry packages build through.
 - Owns the frame driver (`drive_render_pipeline`): frame passes, one graph
   per camera output, view history, screen captures and render failures.
@@ -29,9 +29,9 @@ Package: `acacia-rendering`. Zone: runtime.
 | `compile`, `debug` | `CompiledGraph`: topological order, dead-pass elimination, read and orphan-writer checks, lifetimes, recording schedule, depth resolves; DOT export |
 | `execute`, `allocator`, `persistent_buffer` | Allocation (`ResourceAllocations`), pass recording (`src/execute/record.rs`) via `acacia_ecs::schedule::ReadyExecutor`, ordered submission, kept textures |
 | `timestamp_frame`, `gpu_profiler` | Per-pass GPU timestamps; `GpuProfiler` with `profiler-gpu` |
-| `feature`, `pipeline` | `AcaciaRenderFeature`, `PipelineSlot`, `RenderingPath`, `PipelineWarmupError`; `AcaciaRenderPipeline`, `CameraRenderers`, pipeline warm-up |
+| `feature`, `pipeline` | `AcaciaRenderFeature`, `PipelineSlot`, `RenderingPath`, `PipelineWarmupError`; `AcaciaRenderer`, `CameraRenderers`, renderer warm-up |
 | `config` | `AcaciaRendererConfig`, `RenderConfigError`, `FeatureSettingsError`, `RenderSettingError`, the authored feature catalog, `compile_authored_renderer`, merging, `RenderFeatureConstructorRegistry`, `apply_authored_pipeline`; `compile_project_renderers` and `ProjectRendererCompileError` with `authoring` |
-| `driver`, `frame_passes`, `frame_target`, `frame_views` | `drive_render_pipeline`, `RenderPipelineFrame`, `RenderGraphExecuteError`, `RenderOutputDescriptor`, `PlannedOutput`; `FrameTarget`, `FrameTargetError`; `FrameRenderViews` |
+| `driver`, `frame_passes`, `frame_target`, `frame_views` | `drive_render_pipeline`, `AcaciaRenderPipelineFrame`, `RenderGraphExecuteError`, `RenderOutputDescriptor`, `PlannedOutput`; `FrameTarget`, `FrameTargetError`; `FrameRenderViews` |
 | `camera`, `camera_rect`, `camera_source`, `zones`, `screen`, `capabilities` | Camera viewports, targets and the current camera and view; `CameraSourceKind`; the output's zone query (`CurrentRenderZones`); `ScreenSize`; `MultiviewSupport` |
 | `view_history`, `jitter`, `motion`, `reactive`, `convergence` | What a view carries between frames; projection jitter; the motion and reactive textures; `RenderConvergence` |
 | `capture`, `scene_color`, `screen_capture` | `SCENE_COLOR_GRAPH_TEXTURE`, capture outputs, `ScreenCaptureRequests` |
@@ -47,9 +47,9 @@ Package: `acacia-rendering`. Zone: runtime.
   (`RenderGraph::frame_scoped`) has no output and keeps every pass.
 - `AcaciaRenderFeature`: adds passes (`build`, `build_frame`), `requires` and
   `produces` slots, jitter, `reads_motion`, per-frame and on-demand flags.
-- `AcaciaRenderPipeline`: live ordered features; `CameraRenderers` holds baked
-  and camera-kind pipelines; outputs pick renderer, else kind, else live.
-- `RenderPipelineFrame`: one frame of a render system; `render_output`
+- `AcaciaRenderer`: one renderer's ordered features; `CameraRenderers` holds
+  baked and camera-kind renderers; outputs pick renderer, else kind, else live.
+- `AcaciaRenderPipelineFrame`: one frame of a render system; `render_output`
   draws one camera output.
 - `FrameTarget`: the texture a frame draws into (`FrameTargetKind`) and
   the record of whether it rendered or why it failed.
@@ -64,13 +64,13 @@ Package: `acacia-rendering`. Zone: runtime.
    frame target and prepares zones after `PropagateTransforms`.
 2. A render system (`render_pipeline_system`, `render_2d_pipeline_system`
    in `acacia-render2d`, `render_3d_pipeline_system` in `acacia-material`)
-   calls `drive_render_pipeline` (skips without `FrameTarget`; records if
-   missing device/graph/pipeline), runs the prepare step, then calls
-   `RenderPipelineFrame::begin` to run every pipeline's frame passes once.
-3. Per output, `render_output` validates the pipeline against the target,
+   calls `drive_render_pipeline` (skips without `FrameTarget`; records a
+   missing device, graph or renderer), runs the prepare step, then calls
+   `AcaciaRenderPipelineFrame::begin` to run every renderer's frame passes once.
+3. Per output, `render_output` validates the renderer against the target,
    sets extents, sample count and clears, begins the view history (with
    jitter), installs the zones, runs the `RenderOutputPreparers` of the
-   features drawn, builds the graph, warms pipelines and executes it.
+   features drawn, builds the graph, warms the renderer and executes it.
 4. Execution compiles (or reuses) the plan, allocates via `TexturePool`
    and `BufferPool` alias scopes, records every live pass with depth
    resolves, and submits packets in topological order. Kept textures
@@ -99,9 +99,12 @@ Package: `acacia-rendering`. Zone: runtime.
 8. The compiled-plan cache keeps up to 8 graph shapes, evicting LRU.
 9. `PassBuilder` declaring methods return `VirtualResourceId` handles
    captured at build time; `RenderResources` offers no lookup by name.
-10. Transient textures and buffers with disjoint pass lifetimes share
-    pooled handles within a frame (extended past `depth_resolves`); kept
-    textures never retire for reuse, and imported resources never alias.
+10. Transient resources with disjoint pass lifetimes share pooled handles
+    within a frame (extended past `depth_resolves`); kept textures never
+    retire for reuse and imported resources never alias.
+11. `CameraSourceKind` and `RenderingPath` are `#[non_exhaustive]`. The errors
+    `RenderConfigError`, `PipelineValidationError`, `FeatureSettingsError` are
+    engine-internal, grow by variant; the C ABI has one error-code table, C# adds codes.
 
 ## Dependencies
 

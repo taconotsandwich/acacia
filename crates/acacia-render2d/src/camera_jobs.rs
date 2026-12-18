@@ -4,8 +4,8 @@
 use acacia_core::Entity;
 use acacia_ecs::{Active, World, WorldTransform2D};
 use acacia_render::{
-    CameraClearMode, CameraSourceKind, CameraViewport, CurrentRenderView, PlannedOutput, RenderOutputDescriptor,
-    RenderPipelineFrame, drive_render_pipeline,
+    AcaciaRenderPipelineFrame, CameraClearMode, CameraSourceKind, CameraViewport, CurrentRenderView, PlannedOutput,
+    RenderOutputDescriptor, drive_render_pipeline,
 };
 
 use crate::camera_selection::{
@@ -237,7 +237,11 @@ pub(crate) fn plan_interleaved_camera2d(world: &World, entity: Entity) -> Option
 }
 
 /// Render `entity`'s job in another kind's frame.
-pub(crate) fn render_interleaved_camera2d(world: &mut World, frame: &mut RenderPipelineFrame<'_>, entity: Entity) {
+pub(crate) fn render_interleaved_camera2d(
+    world: &mut World,
+    frame: &mut AcaciaRenderPipelineFrame<'_>,
+    entity: Entity,
+) {
     if let Some(job) = camera2d_job(world, entity) {
         render_camera2d_job(world, frame, &job, false);
     }
@@ -245,7 +249,12 @@ pub(crate) fn render_interleaved_camera2d(world: &mut World, frame: &mut RenderP
 
 /// Render `job`, clearing all of its target when it is the first output
 /// there.
-fn render_camera2d_job(world: &mut World, frame: &mut RenderPipelineFrame<'_>, job: &RenderCamera2D, is_main: bool) {
+fn render_camera2d_job(
+    world: &mut World,
+    frame: &mut AcaciaRenderPipelineFrame<'_>,
+    job: &RenderCamera2D,
+    is_main: bool,
+) {
     let target = (job.camera.target_texture != 0).then_some(job.camera.target_texture);
     let first_on_target = !frame.has_drawn(target);
     let ppu = world

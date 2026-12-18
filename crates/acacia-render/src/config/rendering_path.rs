@@ -1,7 +1,7 @@
 //! The rendering path an authored 3D renderer draws with, and the pipeline
 //! shaped for it.
 
-use crate::{AcaciaRenderPipeline, RenderingPath};
+use crate::{AcaciaRenderer, RenderingPath};
 
 use super::validation::is_2d_renderer_config;
 use super::{AcaciaRendererConfig, RenderConfigError};
@@ -28,7 +28,7 @@ pub fn authored_rendering_path(config: &AcaciaRendererConfig) -> Result<Option<R
 pub fn shape_for_rendering_path(
     config: &AcaciaRendererConfig,
     path: Option<RenderingPath>,
-    pipeline: &mut AcaciaRenderPipeline,
+    pipeline: &mut AcaciaRenderer,
 ) -> Vec<String> {
     let turned_off = pipeline.shape_for(path);
     let Some(path) = path else {

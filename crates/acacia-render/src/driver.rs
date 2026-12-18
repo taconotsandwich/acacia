@@ -17,7 +17,7 @@ use crate::camera_source::CameraSourceKind;
 use crate::frame_passes::run_frame_passes;
 use crate::frame_target::FrameTarget;
 use crate::graph::{ColorStart, RenderGraph};
-use crate::pipeline::{AcaciaRenderPipeline, CameraRenderers, OncePerFrameCover};
+use crate::pipeline::{AcaciaRenderer, CameraRenderers, OncePerFrameCover};
 use crate::target_settings::RenderTargetSettings;
 use crate::view_history::{ViewKey, ViewShape, ViewTarget, begin_view_history, keep_view_history};
 
@@ -26,7 +26,7 @@ mod warmup;
 pub use output::RenderOutputDescriptor;
 pub use warmup::warm_output_pipeline;
 
-/// Error executing a [`RenderGraph`] through [`RenderPipelineFrame::execute_graph`].
+/// Error executing a [`RenderGraph`] through [`AcaciaRenderPipelineFrame::execute_graph`].
 #[derive(Debug, Clone, thiserror::Error)]
 pub enum RenderGraphExecuteError {
     #[error("rendering requires TextureStore, BufferStore, BufferPool and TexturePool")]
@@ -92,7 +92,7 @@ pub struct InterleavedCameraJobs {
     /// The kind's cameras and their priorities, in render order.
     pub cameras: fn(&World) -> Vec<(Entity, i32)>,
     /// Render one of the cameras `cameras` returned.
-    pub render: fn(&mut World, &mut RenderPipelineFrame<'_>, Entity),
+    pub render: fn(&mut World, &mut AcaciaRenderPipelineFrame<'_>, Entity),
     /// The output `render` would render for one of the cameras, if any.
     pub plan: fn(&World, Entity) -> Option<PlannedOutput>,
 }
@@ -141,7 +141,7 @@ enum OncePerFrame {
     Planned(Vec<PlannedOutput>),
 }
 
-pub struct RenderPipelineFrame<'a> {
+pub struct AcaciaRenderPipelineFrame<'a> {
     graph: &'a mut RenderGraph,
     frame_target: &'a FrameTarget,
     target_settings: &'a RenderTargetSettings,
@@ -149,7 +149,7 @@ pub struct RenderPipelineFrame<'a> {
     once_per_frame: OncePerFrame,
 }
 
-impl<'a> RenderPipelineFrame<'a> {
+impl<'a> AcaciaRenderPipelineFrame<'a> {
     /// Begin a frame into `frame_target`: run the frame passes of every
     /// pipeline, which come before any of the frame's outputs.
     pub(crate) fn begin(
@@ -171,7 +171,7 @@ impl<'a> RenderPipelineFrame<'a> {
     }
 }
 
-impl RenderPipelineFrame<'_> {
+impl AcaciaRenderPipelineFrame<'_> {
     /// Plan the outputs the frame will render, given in render order, so the
     /// features that draw once per frame draw over the frame target once where
     /// they can. Of the outputs into the frame target whose pipeline has such
@@ -189,7 +189,7 @@ impl RenderPipelineFrame<'_> {
                     world,
                     output.renderer,
                     output.kind,
-                    AcaciaRenderPipeline::once_per_frame_cover,
+                    AcaciaRenderer::once_per_frame_cover,
                 )?;
                 let viewport = output.viewport.pixel_rect(width.max(1), height.max(1));
                 let covers = cover == OncePerFrameCover::FrameTarget || viewport_covers_target(viewport, width, height);
@@ -394,7 +394,7 @@ impl RenderPipelineFrame<'_> {
 
 /// Run `f` with the pipeline an output of `renderer` and `kind` draws with:
 /// the renderer's in [`CameraRenderers`], else the kind's there, else the live
-/// [`AcaciaRenderPipeline`].
+/// [`AcaciaRenderer`].
 fn selected_renderer(world: &World, renderer: Option<AssetId>, kind: Option<CameraSourceKind>) -> Option<AssetId> {
     let renderers = world.get_resource::<CameraRenderers>()?;
     let selected = match renderers.resolve(renderer, kind) {
@@ -402,25 +402,25 @@ fn selected_renderer(world: &World, renderer: Option<AssetId>, kind: Option<Came
         | acacia_core::AssetReferenceResolution::ProjectDefault(id) => id,
         acacia_core::AssetReferenceResolution::BuiltIn => return None,
     };
-    renderers.pipeline(selected).map(|_| selected)
+    renderers.renderer(selected).map(|_| selected)
 }
 
 fn with_output_pipeline<R>(
     world: &World,
     renderer: Option<AssetId>,
     kind: Option<CameraSourceKind>,
-    f: impl FnOnce(&AcaciaRenderPipeline) -> R,
+    f: impl FnOnce(&AcaciaRenderer) -> R,
 ) -> R {
     let renderers = world.get_resource::<CameraRenderers>();
     let pipeline = renderers.as_deref().and_then(|renderers| {
         let selected = selected_renderer(world, renderer, kind);
         selected
-            .and_then(|renderer| renderers.pipeline(renderer))
-            .or_else(|| kind.and_then(|kind| renderers.kind_pipeline(kind)))
+            .and_then(|renderer| renderers.renderer(renderer))
+            .or_else(|| kind.and_then(|kind| renderers.kind_renderer(kind)))
     });
     match pipeline {
         Some(pipeline) => f(pipeline),
-        None => f(&world.resource::<AcaciaRenderPipeline>()),
+        None => f(&world.resource::<AcaciaRenderer>()),
     }
 }
 
@@ -461,7 +461,7 @@ pub(crate) fn configure_graph_extents(
 pub fn drive_render_pipeline<P>(
     world: &mut World,
     prepare: impl FnOnce(&mut World) -> Result<P, Box<dyn std::error::Error + Send + Sync>>,
-    render: impl FnOnce(&mut World, &mut RenderPipelineFrame<'_>, P),
+    render: impl FnOnce(&mut World, &mut AcaciaRenderPipelineFrame<'_>, P),
 ) {
     let Some(frame_target) = world.get_resource::<FrameTarget>().map(|target| target.clone()) else {
         return;
@@ -469,10 +469,7 @@ pub fn drive_render_pipeline<P>(
     for (name, missing) in [
         ("GpuDevice", world.get_resource::<GpuDevice>().is_none()),
         ("RenderGraph", world.get_resource::<RenderGraph>().is_none()),
-        (
-            "AcaciaRenderPipeline",
-            world.get_resource::<AcaciaRenderPipeline>().is_none(),
-        ),
+        ("AcaciaRenderer", world.get_resource::<AcaciaRenderer>().is_none()),
     ] {
         if missing {
             frame_target.record_render_failure(Box::new(RenderDriverError::MissingResource(name)));
@@ -494,7 +491,7 @@ fn render_admitted_frame<P>(
     frame_target: &FrameTarget,
     target_settings: &RenderTargetSettings,
     prepare: impl FnOnce(&mut World) -> Result<P, Box<dyn std::error::Error + Send + Sync>>,
-    render: impl FnOnce(&mut World, &mut RenderPipelineFrame<'_>, P),
+    render: impl FnOnce(&mut World, &mut AcaciaRenderPipelineFrame<'_>, P),
 ) {
     world.remove_resource::<crate::FrameRenderViews>();
     let plan = match prepare(world) {
@@ -506,7 +503,7 @@ fn render_admitted_frame<P>(
     };
     let mut graph = world.remove_resource::<RenderGraph>().unwrap();
     {
-        let mut frame = RenderPipelineFrame::begin(world, &mut graph, frame_target, target_settings);
+        let mut frame = AcaciaRenderPipelineFrame::begin(world, &mut graph, frame_target, target_settings);
         render(world, &mut frame, plan);
     }
     world.insert_resource(graph);

@@ -32,7 +32,7 @@ impl AcaciaRenderFeature for TestFeature {
 
 #[test]
 fn viewport_pipeline_removes_and_appends_features() {
-    let mut pipeline = AcaciaRenderPipeline::new();
+    let mut pipeline = AcaciaRenderer::new();
     pipeline.add_feature(Box::new(TestFeature { id: "old" }));
 
     {

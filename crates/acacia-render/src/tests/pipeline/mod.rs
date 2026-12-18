@@ -45,13 +45,13 @@ fn test_feature(
 
 #[test]
 fn empty_pipeline_validates() {
-    let pipeline = AcaciaRenderPipeline::new();
+    let pipeline = AcaciaRenderer::new();
     assert!(pipeline.validate().is_ok());
 }
 
 #[test]
 fn valid_pipeline_validates() {
-    let mut pipeline = AcaciaRenderPipeline::new();
+    let mut pipeline = AcaciaRenderer::new();
     pipeline.add_feature(test_feature(
         "opaque",
         vec![],
@@ -72,7 +72,7 @@ fn valid_pipeline_validates() {
 
 #[test]
 fn unsatisfied_requirement_fails_validation() {
-    let mut pipeline = AcaciaRenderPipeline::new();
+    let mut pipeline = AcaciaRenderer::new();
     pipeline.add_feature(test_feature(
         "tonemap",
         vec![PipelineSlot::Color("hdr".into())],
@@ -91,7 +91,7 @@ fn unsatisfied_requirement_fails_validation() {
 
 #[test]
 fn external_light_buffer_is_available_to_pipeline_validation() {
-    let mut pipeline = AcaciaRenderPipeline::new();
+    let mut pipeline = AcaciaRenderer::new();
     pipeline.add_feature(test_feature(
         "lighting",
         vec![PipelineSlot::Buffer("light_buffer".into())],
@@ -103,7 +103,7 @@ fn external_light_buffer_is_available_to_pipeline_validation() {
 
 #[test]
 fn validation_uses_the_selected_frame_output() {
-    let mut pipeline = AcaciaRenderPipeline::new();
+    let mut pipeline = AcaciaRenderer::new();
     pipeline.add_feature(test_feature(
         "overlay",
         vec![PipelineSlot::Color("preview".into())],
@@ -116,7 +116,7 @@ fn validation_uses_the_selected_frame_output() {
 
 #[test]
 fn duplicate_feature_id_fails_validation() {
-    let mut pipeline = AcaciaRenderPipeline::new();
+    let mut pipeline = AcaciaRenderer::new();
     pipeline.add_feature(test_feature("opaque", vec![], vec![]));
     pipeline.add_feature(test_feature("opaque", vec![], vec![]));
 
@@ -132,7 +132,7 @@ fn duplicate_feature_id_fails_validation() {
 
 #[test]
 fn disabled_feature_skipped_in_validation() {
-    let mut pipeline = AcaciaRenderPipeline::new();
+    let mut pipeline = AcaciaRenderer::new();
     pipeline.add_feature(test_feature(
         "tonemap",
         vec![PipelineSlot::Color("hdr".into())],
@@ -144,7 +144,7 @@ fn disabled_feature_skipped_in_validation() {
 
 #[test]
 fn inactive_feature_skipped_in_validation() {
-    let mut pipeline = AcaciaRenderPipeline::new();
+    let mut pipeline = AcaciaRenderer::new();
     pipeline.add_feature(Box::new(TestFeature {
         id: "tonemap",
         requires: vec![PipelineSlot::Color("hdr".into())],
@@ -156,7 +156,7 @@ fn inactive_feature_skipped_in_validation() {
 
 #[test]
 fn remove_feature_works() {
-    let mut pipeline = AcaciaRenderPipeline::new();
+    let mut pipeline = AcaciaRenderer::new();
     pipeline.add_feature(test_feature("a", vec![], vec![]));
     pipeline.add_feature(test_feature("b", vec![], vec![]));
     assert_eq!(pipeline.feature_count(), 2);
@@ -167,7 +167,7 @@ fn remove_feature_works() {
 
 #[test]
 fn a_cloned_pipeline_is_edited_apart_from_its_source() {
-    let mut pipeline = AcaciaRenderPipeline::new();
+    let mut pipeline = AcaciaRenderer::new();
     pipeline.add_feature(test_feature("a", vec![], vec![]));
     pipeline.add_feature(test_feature("b", vec![], vec![]));
 
@@ -183,7 +183,7 @@ fn a_cloned_pipeline_is_edited_apart_from_its_source() {
 
 #[test]
 fn insert_feature_at_position() {
-    let mut pipeline = AcaciaRenderPipeline::new();
+    let mut pipeline = AcaciaRenderer::new();
     pipeline.add_feature(test_feature("a", vec![], vec![]));
     pipeline.add_feature(test_feature("c", vec![], vec![]));
     pipeline.insert_feature(1, test_feature("b", vec![], vec![]));
@@ -214,7 +214,7 @@ fn build_graph_calls_active_features() {
         }
     }
 
-    let mut pipeline = AcaciaRenderPipeline::new();
+    let mut pipeline = AcaciaRenderer::new();
     pipeline.add_feature(Box::new(CountingFeature(counter.clone())));
     pipeline.add_feature(Box::new(CountingFeature(counter.clone())));
 
@@ -248,7 +248,7 @@ fn build_graph_skips_disabled_features() {
         }
     }
 
-    let mut pipeline = AcaciaRenderPipeline::new();
+    let mut pipeline = AcaciaRenderer::new();
     pipeline.add_feature(Box::new(CountingFeature {
         id: "a",
         counter: counter.clone(),
@@ -268,7 +268,7 @@ fn build_graph_skips_disabled_features() {
 
 #[test]
 fn feature_info_reflects_state() {
-    let mut pipeline = AcaciaRenderPipeline::new();
+    let mut pipeline = AcaciaRenderer::new();
     pipeline.add_feature(test_feature("opaque", vec![], vec![PipelineSlot::Color("hdr".into())]));
     pipeline.set_feature_enabled("opaque", false);
 
@@ -280,7 +280,7 @@ fn feature_info_reflects_state() {
 
 #[test]
 fn feature_id_helpers_do_not_require_full_metadata() {
-    let mut pipeline = AcaciaRenderPipeline::new();
+    let mut pipeline = AcaciaRenderer::new();
     pipeline.add_feature(test_feature("a", vec![], vec![]));
     pipeline.add_feature(test_feature("b", vec![], vec![]));
 
@@ -292,7 +292,7 @@ fn feature_id_helpers_do_not_require_full_metadata() {
 
 #[test]
 fn move_feature_reorders() {
-    let mut pipeline = AcaciaRenderPipeline::new();
+    let mut pipeline = AcaciaRenderer::new();
     pipeline.add_feature(test_feature("a", vec![], vec![]));
     pipeline.add_feature(test_feature("b", vec![], vec![]));
     pipeline.add_feature(test_feature("c", vec![], vec![]));
@@ -305,7 +305,7 @@ fn move_feature_reorders() {
 
 #[test]
 fn move_feature_out_of_bounds_is_noop() {
-    let mut pipeline = AcaciaRenderPipeline::new();
+    let mut pipeline = AcaciaRenderer::new();
     pipeline.add_feature(test_feature("a", vec![], vec![]));
     pipeline.move_feature(0, 5);
     assert_eq!(pipeline.feature_count(), 1);
@@ -313,7 +313,7 @@ fn move_feature_out_of_bounds_is_noop() {
 
 #[test]
 fn move_feature_same_position_is_noop() {
-    let mut pipeline = AcaciaRenderPipeline::new();
+    let mut pipeline = AcaciaRenderer::new();
     pipeline.add_feature(test_feature("a", vec![], vec![]));
     pipeline.add_feature(test_feature("b", vec![], vec![]));
     pipeline.move_feature(1, 1);
@@ -326,17 +326,17 @@ fn move_feature_same_position_is_noop() {
 fn kind_initializers_apply_to_existing_and_later_pipelines_once_per_registration() {
     use std::sync::atomic::{AtomicUsize, Ordering};
     static CALLS: AtomicUsize = AtomicUsize::new(0);
-    fn initialize(_pipeline: &mut AcaciaRenderPipeline) {
+    fn initialize(_pipeline: &mut AcaciaRenderer) {
         CALLS.fetch_add(1, Ordering::SeqCst);
     }
     let mut renderers = CameraRenderers::default();
-    renderers.insert_kind(CameraSourceKind::Camera2D, AcaciaRenderPipeline::new());
+    renderers.insert_kind(CameraSourceKind::Camera2D, AcaciaRenderer::new());
     renderers.register_kind_initializer(CameraSourceKind::Camera2D, initialize);
     assert_eq!(CALLS.load(Ordering::SeqCst), 1);
     renderers.register_kind_initializer(CameraSourceKind::Camera2D, initialize);
     assert_eq!(CALLS.load(Ordering::SeqCst), 2);
-    renderers.insert_kind(CameraSourceKind::Camera3D, AcaciaRenderPipeline::new());
+    renderers.insert_kind(CameraSourceKind::Camera3D, AcaciaRenderer::new());
     assert_eq!(CALLS.load(Ordering::SeqCst), 2);
-    renderers.insert_kind(CameraSourceKind::Camera2D, AcaciaRenderPipeline::new());
+    renderers.insert_kind(CameraSourceKind::Camera2D, AcaciaRenderer::new());
     assert_eq!(CALLS.load(Ordering::SeqCst), 3);
 }

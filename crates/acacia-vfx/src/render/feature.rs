@@ -26,7 +26,7 @@ use super::view::VfxViewBuffer;
 // Render feature
 // ---------------------------------------------------------------------------
 
-/// The particle render feature. Registered into the active `AcaciaRenderPipeline`
+/// The particle render feature. Registered into the active `AcaciaRenderer`
 /// by `VfxRenderPlugin`. Adds the `vfx_billboard` pass which composites every
 /// emitter's billboards, ribbons and meshes, CPU and GPU, into the configured
 /// color target, each with its effect's blend mode, depth-tested against the

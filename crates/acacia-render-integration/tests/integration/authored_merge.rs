@@ -4,12 +4,12 @@
 //! The registry spans the 2D, 3D and UI render packages, which no single
 //! crate's package reaches. The merge authority and the per-package
 //! constructors are the real subjects, so the tests build a `World` +
-//! `AcaciaRenderPipeline` + registry directly and assert through
-//! `AcaciaRenderPipeline::feature_info`.
+//! `AcaciaRenderer` + registry directly and assert through
+//! `AcaciaRenderer::feature_info`.
 
 use acacia_ecs::World;
 use acacia_render::config::apply_authored_pipeline;
-use acacia_render::{AcaciaRenderPipeline, FRAME_TARGET_GRAPH_OUTPUT, PipelineSlot};
+use acacia_render::{AcaciaRenderer, FRAME_TARGET_GRAPH_OUTPUT, PipelineSlot};
 
 mod rendering_path;
 mod support;
@@ -105,7 +105,7 @@ settings = { atlas_size = 4096, cascade_count = 3, quality = 2 }
     apply_authored_pipeline(&mut world, &config).expect("apply succeeds");
 
     let info = world
-        .get_resource::<AcaciaRenderPipeline>()
+        .get_resource::<AcaciaRenderer>()
         .expect("pipeline present")
         .feature_info();
     let after: Vec<&'static str> = info.iter().map(|feature| feature.id).collect();
@@ -241,7 +241,7 @@ rendering_path = 2
 #[test]
 fn additive_2d_renderer_places_composite_before_swapchain_overlay() {
     let mut world = World::new();
-    let mut pipeline = AcaciaRenderPipeline::new();
+    let mut pipeline = AcaciaRenderer::new();
     pipeline.add_feature(Box::new(acacia_render2d::AcaciaSpritesFeature::with_target("ldr")));
     pipeline.add_feature(Box::new(acacia_ui_paint::AcaciaUIOverlayTargetFeature::new(
         FRAME_TARGET_GRAPH_OUTPUT,
@@ -268,7 +268,7 @@ enabled = true
     apply_authored_pipeline(&mut world, &config).expect("apply succeeds");
 
     let info = world
-        .get_resource::<AcaciaRenderPipeline>()
+        .get_resource::<AcaciaRenderer>()
         .expect("pipeline present")
         .feature_info();
     let ids: Vec<&'static str> = info.iter().map(|feature| feature.id).collect();
@@ -283,7 +283,7 @@ enabled = true
 #[test]
 fn additive_2d_renderer_reorders_present_composite_before_swapchain_overlay() {
     let mut world = World::new();
-    let mut pipeline = AcaciaRenderPipeline::new();
+    let mut pipeline = AcaciaRenderer::new();
     pipeline.add_feature(Box::new(acacia_render2d::AcaciaSpritesFeature::with_target("ldr")));
     pipeline.add_feature(Box::new(acacia_ui_paint::AcaciaUIOverlayTargetFeature::new(
         FRAME_TARGET_GRAPH_OUTPUT,
@@ -326,7 +326,7 @@ fn additive_2d_only_keeps_swapchain_sprites_for_settingsless_authored_entries() 
     // The settings-less entries must keep the plugin-built instances, so sprites
     // stays on the swapchain and the merged pipeline validates.
     let mut world = World::new();
-    let mut pipeline = AcaciaRenderPipeline::new();
+    let mut pipeline = AcaciaRenderer::new();
     pipeline.add_feature(Box::new(acacia_render2d::AcaciaSpritesFeature::default()));
     pipeline.add_feature(Box::new(acacia_ui_paint::AcaciaUIOverlayTargetFeature::new(
         FRAME_TARGET_GRAPH_OUTPUT,
@@ -349,7 +349,7 @@ enabled = true
     apply_authored_pipeline(&mut world, &config).expect("2D-only settings-less merge succeeds");
 
     let info = world
-        .get_resource::<AcaciaRenderPipeline>()
+        .get_resource::<AcaciaRenderer>()
         .expect("pipeline present")
         .feature_info();
     let ids: Vec<&'static str> = info.iter().map(|feature| feature.id).collect();
@@ -396,7 +396,7 @@ enabled = true
     apply_authored_pipeline(&mut world, &config).expect("2D config merges onto a combined viewport pipeline");
 
     let info = world
-        .get_resource::<AcaciaRenderPipeline>()
+        .get_resource::<AcaciaRenderer>()
         .expect("pipeline present")
         .feature_info();
     let ids: Vec<&'static str> = info.iter().map(|feature| feature.id).collect();
@@ -437,7 +437,7 @@ enabled = true
     );
 
     world
-        .get_resource::<AcaciaRenderPipeline>()
+        .get_resource::<AcaciaRenderer>()
         .expect("pipeline present")
         .validate()
         .expect("merged combined pipeline validates");
@@ -450,7 +450,7 @@ fn additive_2d_config_without_sprites_baseline_is_loud_error() {
     // mutation, and the error names the missing host feature.
     let registry = full_registry();
     let mut world = World::new();
-    let mut pipeline = AcaciaRenderPipeline::new();
+    let mut pipeline = AcaciaRenderer::new();
     for id in ["acacia::opaque", "acacia::tonemap"] {
         pipeline.add_feature(construct(&registry, id));
     }

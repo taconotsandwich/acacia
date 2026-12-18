@@ -40,7 +40,7 @@ fn deferred_lighting_produces_hdr() {
 
 #[test]
 fn pipeline_validates_with_pbr_features() {
-    let mut pipeline = acacia_render::AcaciaRenderPipeline::new();
+    let mut pipeline = acacia_render::AcaciaRenderer::new();
     pipeline.add_feature(Box::new(AcaciaGBufferFeature));
     pipeline.add_feature(Box::new(AcaciaDeferredLightingFeature));
     pipeline.add_feature(Box::new(AcaciaTonemapFeature::new()));

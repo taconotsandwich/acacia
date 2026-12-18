@@ -1,6 +1,7 @@
 use super::*;
 use acacia_binary::Table;
-use acacia_render::config::{AcaciaRendererContext, authored_feature_catalog};
+use acacia_render::CameraSourceKind;
+use acacia_render::config::authored_feature_catalog;
 
 #[test]
 fn registers_exactly_the_render3d_catalog_features() {
@@ -35,7 +36,7 @@ fn constructs_a_feature_from_empty_settings() {
     register_authored_feature_constructors(&mut registry);
 
     let feature = registry
-        .construct("acacia::opaque", &Table::new(), AcaciaRendererContext::Renderer3D)
+        .construct("acacia::opaque", &Table::new(), CameraSourceKind::Camera3D)
         .expect("opaque_unlit constructs from empty settings");
     assert_eq!(feature.id(), "acacia::opaque");
 }
@@ -57,7 +58,7 @@ fn sky_capability_rejects_scene_content_in_baked_settings() {
         let settings = Table::from([(key.into(), acacia_binary::Value::Float(1.0))]);
         assert!(
             registry
-                .construct("acacia::sky", &settings, AcaciaRendererContext::Renderer3D)
+                .construct("acacia::sky", &settings, CameraSourceKind::Camera3D)
                 .is_err(),
             "accepted {key}"
         );
@@ -70,18 +71,14 @@ fn temporal_aa_takes_its_authored_settings_in_range() {
     register_authored_feature_constructors(&mut registry);
     let construct = |key: &str, value: acacia_binary::Value| {
         let settings = Table::from([(key.into(), value)]);
-        registry.construct(
-            "acacia::temporal_anti_aliasing",
-            &settings,
-            AcaciaRendererContext::Renderer3D,
-        )
+        registry.construct("acacia::temporal_anti_aliasing", &settings, CameraSourceKind::Camera3D)
     };
 
     let feature = registry
         .construct(
             "acacia::temporal_anti_aliasing",
             &Table::new(),
-            AcaciaRendererContext::Renderer3D,
+            CameraSourceKind::Camera3D,
         )
         .expect("temporal_aa constructs from empty settings");
     assert_eq!(feature.id(), "acacia::temporal_anti_aliasing");
@@ -99,7 +96,7 @@ fn volumetric_constructor_accepts_quality_and_rejects_scene_content() {
     let settings = Table::from([("depth_slices".into(), acacia_binary::Value::Integer(40))]);
     assert!(
         registry
-            .construct("acacia::volumetric", &settings, AcaciaRendererContext::Renderer3D)
+            .construct("acacia::volumetric", &settings, CameraSourceKind::Camera3D)
             .is_ok()
     );
     for (field, value) in [
@@ -111,7 +108,7 @@ fn volumetric_constructor_accepts_quality_and_rejects_scene_content() {
         let settings = Table::from([(field.into(), acacia_binary::Value::Integer(value))]);
         assert!(
             registry
-                .construct("acacia::volumetric", &settings, AcaciaRendererContext::Renderer3D)
+                .construct("acacia::volumetric", &settings, CameraSourceKind::Camera3D)
                 .is_err()
         );
     }

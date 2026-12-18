@@ -98,8 +98,8 @@ impl AcaciaRenderFeature for DepthNormalPrepass {
     }
 }
 
-fn plugin_pipeline() -> AcaciaRenderPipeline {
-    let mut pipeline = AcaciaRenderPipeline::new();
+fn plugin_pipeline() -> AcaciaRenderer {
+    let mut pipeline = AcaciaRenderer::new();
     pipeline.add_feature(Box::new(TestFeature { id: "acacia::gbuffer" }));
     pipeline.add_feature(Box::new(DepthNormalPrepass));
     pipeline
