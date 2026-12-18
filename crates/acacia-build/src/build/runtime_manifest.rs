@@ -112,9 +112,12 @@ fn project_renderers(_ctx: &BuildContext) -> Result<RendererManifest, BuildError
     Ok(RendererManifest::default())
 }
 
+/// The engine packages `runtime.bin` lists, which the player installs the
+/// plugins of: the role's runtime package set, so a dedicated server lists no
+/// client-only package, without the tooling, build-foundation and platform
+/// packages no player runs.
 fn runtime_manifest_engine_packages(ctx: &BuildContext) -> Vec<String> {
-    ctx.engine_packages
-        .enabled()
+    ctx.runtime_packages
         .iter()
         .filter(|package| match package_spec(package.as_str()) {
             Some(spec) => !matches!(
