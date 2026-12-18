@@ -32,6 +32,8 @@ pub mod node_instance;
 pub mod project_import_store;
 #[cfg(any(feature = "authoring", all(test, feature = "std")))]
 pub mod registry;
+#[cfg(feature = "authoring")]
+pub mod script;
 #[cfg(any(feature = "authoring", all(test, feature = "std")))]
 pub mod target;
 pub mod uri;

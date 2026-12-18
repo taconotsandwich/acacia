@@ -22,6 +22,9 @@ Package: `acacia-core`. Zone: runtime.
   and `ImporterCatalog`, `ImporterSettings` and its schema, the import
   action types, `ImportTarget`, `ImportManifest`, and
   `ProjectImportStore` with its write transactions.
+- With `authoring`, gives importer plugins their API through its
+  `script` module, which the facade re-exports as
+  `acacia::editor::assets` under its `editor-assets` feature.
 - Holds no loading or decoding of asset payloads; `acacia-loader` and the
   importer crates do that.
 
@@ -40,6 +43,7 @@ Package: `acacia-core`. Zone: runtime.
 | `target`, `manifest` | `ImportTarget`, `ImportRole`; `ImportManifest`, `ImportRecord`, `ManifestOutput`, `CompiledOutput`, `CompiledOutputState`, `CompiledArtifactRef`, `CompiledShaderLibrary` |
 | `project_import_store` | The store: layout, schema, reads (`read_output`, `read_raw_output`, `read_shader_library`), transactions, baseline publishing, the write fence, garbage collection; `FailedLoad`, the published object behind an output that did not decode (`failed_load`) |
 | `hash`, `kind`, `acaciadata` | `Sha256Digest`; model-extension classification; the `.acaciadata` type header |
+| `script` | The importer API an importer plugin implements and answers its requests with (`Importer`, `ImporterMetadata`, the requests, results and settings types, `invoke_importer`), `acacia::editor::assets` in the facade; with `authoring` |
 
 ## Key types
 
