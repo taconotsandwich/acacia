@@ -1,3 +1,5 @@
+use crate::units::FontUnitMetrics;
+
 // -----------------------------------------------------------------------
 // Font-relative units reaching computed values through the cascade
 // -----------------------------------------------------------------------
@@ -43,12 +45,83 @@ impl crate::units::FontMetrics for WideFonts {
             crate::units::FontUnitMetrics {
                 zero_advance: Some(0.625),
                 x_height: Some(0.375),
-                ..crate::units::FontUnitMetrics::default()
+                ..FontUnitMetrics::default()
             }
         } else {
-            crate::units::FontUnitMetrics::default()
+            FontUnitMetrics::default()
         }
     }
+}
+
+/// Fonts in which only the family `Spaced` states its vertical metrics: an
+/// ascent of `0.75em`, a descent of `0.25em` and a line gap of `0.375em`.
+struct SpacedFonts;
+
+impl crate::units::FontMetrics for SpacedFonts {
+    fn unit_metrics(&self, family: &str, _weight: u16, _style: FontStyle) -> crate::units::FontUnitMetrics {
+        if family == "Spaced" {
+            crate::units::FontUnitMetrics {
+                ascent: Some(0.75),
+                descent: Some(0.25),
+                line_gap: Some(0.375),
+                ..FontUnitMetrics::default()
+            }
+        } else {
+            FontUnitMetrics::default()
+        }
+    }
+}
+
+#[test]
+fn a_normal_line_height_is_the_fonts_ascent_descent_and_line_gap() {
+    let (_, spaced) = root_and_child_in(
+        ".root { font-size: 16px; } .child { font-family: Spaced; width: 1lh; }",
+        &SpacedFonts,
+    );
+    assert_eq!(spaced.width, LengthPercentageAuto::Px(22.0));
+    assert_eq!(spaced.line_height, crate::property::LineHeight::Normal);
+
+    let (root, _) = root_and_child_in(".root { font-family: Spaced; font-size: 20px; }", &SpacedFonts);
+    assert_eq!(root.root_line_height, 27.5);
+}
+
+#[test]
+fn a_normal_line_height_inherited_is_measured_in_the_childs_own_font() {
+    let (_, child) = root_and_child_in(
+        ".root { font-family: Spaced; font-size: 16px; } .child { font-family: Other; width: 1lh; }",
+        &SpacedFonts,
+    );
+    assert_eq!(child.width, LengthPercentageAuto::Px(19.2));
+}
+
+#[test]
+fn a_font_without_vertical_metrics_leaves_a_normal_line_height_at_1_2_em() {
+    let (_, child) = root_and_child_in(
+        ".root { font-size: 10px; } .child { font-family: Wide; width: 1lh; }",
+        &WideFonts,
+    );
+    assert_eq!(child.width, LengthPercentageAuto::Px(12.0));
+}
+
+#[test]
+fn a_line_height_that_is_not_normal_ignores_the_fonts_metrics() {
+    let (_, child) = root_and_child_in(
+        ".root { font-size: 10px; } .child { font-family: Spaced; line-height: 2; width: 1lh; height: 3em; }",
+        &SpacedFonts,
+    );
+    assert_eq!(child.width, LengthPercentageAuto::Px(20.0));
+
+    let (_, child) = root_and_child_in(
+        ".root { font-size: 10px; } .child { font-family: Spaced; line-height: 30px; width: 1lh; }",
+        &SpacedFonts,
+    );
+    assert_eq!(child.width, LengthPercentageAuto::Px(30.0));
+
+    let (_, child) = root_and_child_in(
+        ".root { font-size: 10px; } .child { font-family: Spaced; line-height: 150%; width: 1lh; }",
+        &SpacedFonts,
+    );
+    assert_eq!(child.width, LengthPercentageAuto::Px(15.0));
 }
 
 #[test]
@@ -100,7 +173,7 @@ fn an_lh_length_is_the_elements_own_computed_line_height() {
     let normal = one_element(".x { font-size: 10px; width: 1lh; }");
     assert_eq!(
         normal.width,
-        LengthPercentageAuto::Px(crate::property::LineHeight::Normal.resolve(10.0))
+        LengthPercentageAuto::Px(crate::property::LineHeight::Normal.resolve(10.0, FontUnitMetrics::default()))
     );
     assert!(normal.unit_dependencies.font());
 }
@@ -116,7 +189,7 @@ fn an_lh_on_font_size_or_line_height_is_the_parents_line_height() {
 
 #[test]
 fn an_rlh_is_the_roots_line_height_and_the_initial_one_on_the_roots_own() {
-    let initial = crate::property::LineHeight::Normal.resolve(INITIAL_FONT_SIZE);
+    let initial = crate::property::LineHeight::Normal.resolve(INITIAL_FONT_SIZE, FontUnitMetrics::default());
     let (root, child) = root_and_child(".root { font-size: 10px; line-height: 2rlh; } .child { width: 1rlh; }");
 
     assert_eq!(root.line_height, crate::property::LineHeight::Px(initial * 2.0));

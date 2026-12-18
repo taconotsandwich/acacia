@@ -147,7 +147,10 @@ pub(super) fn compile_animation_inputs(
     let context = acacia_ui_style::units::Context {
         font_size: style.font_size,
         root_font_size: style.root_font_size,
-        line_height: style.line_height.resolve(style.font_size),
+        line_height: style.line_height.resolve(
+            style.font_size,
+            fonts.unit_metrics(&style.font_family, style.font_weight, style.font_style),
+        ),
         root_line_height: style.root_line_height,
         font_metrics: fonts.unit_metrics(&style.font_family, style.font_weight, style.font_style),
         viewport: media.viewport,

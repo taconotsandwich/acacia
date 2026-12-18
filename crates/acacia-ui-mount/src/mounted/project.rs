@@ -488,6 +488,7 @@ impl MountedUIInstance {
                 popups: &self.popups,
                 text_fields: &self.text_fields,
                 parts: &self.parts,
+                fonts: &self.font_metrics,
             },
             &mut self.layout_tree,
         );

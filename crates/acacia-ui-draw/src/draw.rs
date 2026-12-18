@@ -13,6 +13,7 @@ use acacia_ui_api::UIDrawKind;
 use acacia_ui_layout::DirtyFlags;
 use acacia_ui_paint::UITextInstance;
 use acacia_ui_style::ComputedStyle;
+use acacia_ui_style::units::FontMetrics;
 use acacia_ui_text::{FontSystem, GlyphAtlas, PreparedText, ShapedText, TextAttributes, TextShaper};
 
 use super::path::{fill_path, stroke_path};
@@ -107,7 +108,10 @@ pub(super) fn shape_draw_lists(store: &mut UIDocumentStore, fonts: &mut FontSyst
 /// item's width when it has one.
 fn shape(fonts: &mut FontSystem, style: &ComputedStyle, item: &UIDrawItem) -> ShapedText {
     let size = item.font_size;
-    let mut shaper = TextShaper::new(fonts, size, style.line_height.resolve(size));
+    let metrics = fonts
+        .metrics_source()
+        .unit_metrics(&style.font_family, style.font_weight, style.font_style);
+    let mut shaper = TextShaper::new(fonts, size, style.line_height.resolve(size, metrics));
     let attributes = TextAttributes {
         family: (style.font_family != "sans-serif").then_some(style.font_family.as_str()),
         weight: Some(style.font_weight),

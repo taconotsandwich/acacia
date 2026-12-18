@@ -14,7 +14,12 @@ fn browserquest_layout_and_stacking_properties_reach_computed_style() {
     registry::apply(&mut style, &CssProperty::FlexBasis(LengthPercentageAuto::Percent(0.0)));
     registry::apply(&mut style, &CssProperty::ZIndex(crate::ZIndex::Integer(20)));
 
-    assert_eq!(style.line_height.resolve(style.font_size), 24.0);
+    assert_eq!(
+        style
+            .line_height
+            .resolve(style.font_size, units::FontUnitMetrics::default()),
+        24.0
+    );
     assert_eq!(style.align_self, Some(crate::AlignItems::Center));
     assert_eq!(style.flex_grow, 1.0);
     assert_eq!(style.flex_shrink, 1.0);

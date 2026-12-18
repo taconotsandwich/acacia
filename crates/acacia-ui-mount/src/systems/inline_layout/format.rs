@@ -186,7 +186,7 @@ fn format_scaled(
 ) -> FormattedContext {
     let width = space.width;
     let root_style = state.style(root);
-    let default_line_height = root_style.line_height.resolve(root_style.font_size * scale);
+    let default_line_height = state.view().line_height(root_style, root_style.font_size * scale);
     let owner_spans = compute_owner_spans(state, root, &items);
     let root_indent = super::super::layout::resolve_text_indent(root_style, width) * scale;
     let root_rtl = super::super::layout::text_direction(root_style) == Direction::Rtl;
@@ -396,10 +396,10 @@ impl Formatter<'_> {
     pub(super) fn place_break(&mut self, node: u32, owners: &[u32]) {
         let p_style = parent_style(self.state, self.root, owners, node, None);
         let style = self.state.style(node);
-        let br_lh = style
-            .line_height
-            .resolve(style.font_size * self.scale)
-            .max(p_style.line_height.resolve(p_style.font_size * self.scale));
+        let view = self.state.view();
+        let br_lh = view
+            .line_height(style, style.font_size * self.scale)
+            .max(view.line_height(p_style, p_style.font_size * self.scale));
         let line = self.current_line_mut();
         line.min_height = line.min_height.max(br_lh);
         line.has_content = true;
@@ -441,7 +441,7 @@ impl Formatter<'_> {
 
         let style = self.state.style(node);
         let p_style = parent_style(self.state, self.root, owners, node, None);
-        let self_lh = style.line_height.resolve(style.font_size * self.scale);
+        let self_lh = self.state.view().line_height(style, style.font_size * self.scale);
         // The box aligns against the inline box it is in, which itself
         // sits where its own alignment puts it.
         let top_rel = chain_baseline_shift(self.state, self.root, owners, None, self.scale)
@@ -711,7 +711,7 @@ impl Formatter<'_> {
                                 text,
                                 family: Some(style.font_family.as_str()),
                                 font_size,
-                                line_height: style.line_height.resolve(font_size),
+                                line_height: self.state.view().line_height(style, font_size),
                                 weight: style.font_weight,
                                 style: font_style(style),
                                 letter_spacing: style.letter_spacing.resolve(),
@@ -741,7 +741,7 @@ impl Formatter<'_> {
                             text: &wbr_text,
                             family: None,
                             font_size,
-                            line_height: style.line_height.resolve(font_size),
+                            line_height: self.state.view().line_height(style, font_size),
                             weight: style.font_weight,
                             style: font_style(style),
                             letter_spacing: 0.0,
@@ -762,7 +762,11 @@ impl Formatter<'_> {
         }
         let root_style = self.state.style(self.root);
         let root_size = root_style.font_size * self.scale;
-        let mut shaper = TextShaper::new(font_system, root_size, root_style.line_height.resolve(root_size));
+        let mut shaper = TextShaper::new(
+            font_system,
+            root_size,
+            self.state.view().line_height(root_style, root_size),
+        );
         let overflow = self.line_overflow(width);
         let all_no_wrap = self.breaks.breaks == LineBreaks::None
             || items

@@ -412,7 +412,7 @@ pub(crate) fn append_marker(geo: &mut NodeGeometry, view: MountedDom<'_>, summar
         return;
     }
     let size = (style.font_size * MARKER_SIZE).round().max(4.0);
-    let line = own.line_height.resolve(own.font_size);
+    let line = view.line_height(own, own.font_size);
     let left = content.x - style.font_size * MARKER_GAP - size;
     let top = content.y + ((line - size) * 0.5).round();
     let color = paint_color(

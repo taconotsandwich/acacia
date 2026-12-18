@@ -577,7 +577,7 @@ pub fn field_text_rect(
         return content;
     }
     let style = view.style(idx);
-    let line = style.line_height.resolve(style.font_size);
+    let line = view.line_height(style, style.font_size);
     Rect {
         y: (content.y + (content.height - line) * 0.5).round(),
         height: line,

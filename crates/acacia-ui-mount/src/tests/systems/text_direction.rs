@@ -38,6 +38,7 @@ fn the_measure_key_tells_two_directions_apart() {
             100,
             "abc",
             style,
+            style.font_size,
             text_direction(style),
             acacia_ui_text::LineOverflow::Clip,
         )

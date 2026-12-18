@@ -548,10 +548,11 @@ fn cascade_with_container(
 
     // Until the element settles its own font, its units stand for its
     // parent's: what it inherited is the parent's font and line height.
+    let inherited_metrics = font_unit_metrics(scope.fonts, &style);
     let mut context = units::Context {
         font_size: style.font_size,
         root_font_size: style.root_font_size,
-        line_height: style.line_height.resolve(style.font_size),
+        line_height: style.line_height.resolve(style.font_size, inherited_metrics),
         root_line_height: style.root_line_height,
         font_metrics: units::FontUnitMetrics::default(),
         viewport: scope.media.viewport,
@@ -661,7 +662,7 @@ fn cascade_with_container(
             &mut diagnostics,
         );
     }
-    context.line_height = style.line_height.resolve(style.font_size);
+    context.line_height = style.line_height.resolve(style.font_size, context.font_metrics);
     if parent_style.is_none() {
         style.root_line_height = context.line_height;
     }
