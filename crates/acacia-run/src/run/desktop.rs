@@ -8,7 +8,8 @@ use std::{
     time::{Duration, Instant},
 };
 
-use acacia_build::{BuildContext, BuildProfile, ImportRole, TargetPlatform, cmd_build};
+use acacia_asset::RuntimeRole;
+use acacia_build::{BuildContext, BuildProfile, TargetPlatform, cmd_build};
 use acacia_process_supervisor::ProcessContainment;
 use wait_timeout::ChildExt;
 
@@ -29,8 +30,8 @@ pub(super) fn run_desktop(
             host_arch: std::env::consts::ARCH,
         });
     }
-    cmd_build(project, profile, target, ImportRole::Client)?;
-    let context = BuildContext::new(project, profile, target)?;
+    cmd_build(project, profile, target, RuntimeRole::Client)?;
+    let context = BuildContext::new(project, profile, target, RuntimeRole::Client, None)?;
     let executable = packaged_executable(&context);
     let canceled = Arc::new(AtomicBool::new(false));
     let signal = Arc::clone(&canceled);

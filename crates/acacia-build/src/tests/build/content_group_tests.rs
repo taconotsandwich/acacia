@@ -56,7 +56,14 @@ compression = "lz4"
         write_registry_toml(&[(id_a, "textures/ui_button.png"), (id_b, "audio/click.wav")]);
     write_project_registry(project_dir, &registry_toml);
 
-    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let ctx = BuildContext::new(
+        project_dir,
+        BuildProfile::Dev,
+        TargetPlatform::Linux,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
     build_and_pack_content_groups(&ctx).unwrap();
 
     let group_file = ctx.build_dir.join("data/groups/core.group");
@@ -128,7 +135,14 @@ compression = ""
     ]);
     write_project_registry(project_dir, &registry_toml);
 
-    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let ctx = BuildContext::new(
+        project_dir,
+        BuildProfile::Dev,
+        TargetPlatform::Linux,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
     build_and_pack_content_groups(&ctx).unwrap();
 
     assert!(
@@ -194,7 +208,14 @@ compression = ""
         write_registry_toml(&[(id_a, "textures/button.png"), (id_b, "audio/click.wav")]);
     write_project_registry(project_dir, &registry_toml);
 
-    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let ctx = BuildContext::new(
+        project_dir,
+        BuildProfile::Dev,
+        TargetPlatform::Linux,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
     build_and_pack_content_groups(&ctx).unwrap();
     step_generate_catalog(&ctx).unwrap();
 
@@ -257,7 +278,14 @@ compression = ""
     let registry_toml = write_registry_toml(&[(id, "models/hero.glb")]);
     write_project_registry(project_dir, &registry_toml);
 
-    let ctx = BuildContext::new(project_dir, BuildProfile::Release, TargetPlatform::Linux).unwrap();
+    let ctx = BuildContext::new(
+        project_dir,
+        BuildProfile::Release,
+        TargetPlatform::Linux,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
     build_and_pack_content_groups(&ctx).unwrap();
     step_generate_catalog(&ctx).unwrap();
 
@@ -311,7 +339,14 @@ compression = ""
     let registry_toml = write_registry_toml(&[(id, "models/hero.glb")]);
     write_project_registry(project_dir, &registry_toml);
 
-    let ctx = BuildContext::new(project_dir, BuildProfile::Release, TargetPlatform::Linux).unwrap();
+    let ctx = BuildContext::new(
+        project_dir,
+        BuildProfile::Release,
+        TargetPlatform::Linux,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
     build_and_pack_content_groups(&ctx).unwrap();
     step_generate_catalog(&ctx).unwrap();
 
@@ -356,7 +391,14 @@ enabled = []
 
     std::fs::create_dir_all(project_dir.join("assets")).unwrap();
 
-    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let ctx = BuildContext::new(
+        project_dir,
+        BuildProfile::Dev,
+        TargetPlatform::Linux,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
     build_and_pack_content_groups(&ctx).unwrap();
     step_generate_catalog(&ctx).unwrap();
 
@@ -509,7 +551,14 @@ compression = "brotli"
     )
     .unwrap();
 
-    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let ctx = BuildContext::new(
+        project_dir,
+        BuildProfile::Dev,
+        TargetPlatform::Linux,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
     let err = build_and_pack_content_groups(&ctx).unwrap_err();
     assert!(
         matches!(
@@ -555,7 +604,14 @@ compression = "lz4"
     .unwrap();
     write_import_output(project_dir, &test_target(), id, "labeled.asset", b"data");
 
-    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let ctx = BuildContext::new(
+        project_dir,
+        BuildProfile::Dev,
+        TargetPlatform::Linux,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
     let err = build_and_pack_content_groups(&ctx).unwrap_err();
     assert!(
         matches!(
@@ -606,7 +662,7 @@ assets = ["assets/**"]
     .unwrap();
 
     let mut ctx =
-        BuildContext::new(&project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+        BuildContext::new(&project_dir, BuildProfile::Dev, TargetPlatform::Linux, RuntimeRole::Client, None).unwrap();
     ctx.package_dirs
         .push(("pixel-fx".to_string(), package_dir.clone()));
 

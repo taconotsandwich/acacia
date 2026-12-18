@@ -65,7 +65,14 @@ audio_web_worklet = {audio_web_worklet}
     )
     .unwrap();
 
-    let ctx = BuildContext::new(&project_dir, BuildProfile::Dev, TargetPlatform::Web).unwrap();
+    let ctx = BuildContext::new(
+        &project_dir,
+        BuildProfile::Dev,
+        TargetPlatform::Web,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
     let bundle_dir = dir.path().join("bundle");
     super::web_bundle::bundle_web(&ctx, &dir.path().join("linked"), &bundle_dir, "web-worklet")
         .unwrap();
@@ -90,7 +97,7 @@ enabled = ["acacia-audio"]
 "#,
         )
         .unwrap();
-        let mut ctx = BuildContext::new(dir.path(), profile, TargetPlatform::Web).unwrap();
+        let mut ctx = BuildContext::new(dir.path(), profile, TargetPlatform::Web, RuntimeRole::Client, None).unwrap();
         assert!(ctx.uses_audio_worklet());
         let config = runtime_build_config(&ctx);
         assert!(config.build_std);
@@ -143,7 +150,7 @@ enabled = []
 "#,
     )
     .unwrap();
-    let ctx = BuildContext::new(dir.path(), BuildProfile::Dev, TargetPlatform::Web).unwrap();
+    let ctx = BuildContext::new(dir.path(), BuildProfile::Dev, TargetPlatform::Web, RuntimeRole::Client, None).unwrap();
     assert!(!ctx.uses_audio_worklet());
     assert!(super::release_profile::runtime_build_config(&ctx)
         .toolchain

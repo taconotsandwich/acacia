@@ -169,7 +169,14 @@ fn renderer_pipeline_bakes_for_2d_build_with_ui_and_scripting() {
         &test_target(),
     );
 
-    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let ctx = BuildContext::new(
+        project_dir,
+        BuildProfile::Dev,
+        TargetPlatform::Linux,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
     step_write_runtime_manifest(&ctx).unwrap();
 
     let manifest = decode_runtime_manifest(&ctx);
@@ -195,7 +202,14 @@ fn renderer_pipeline_rejects_feature_whose_package_is_absent() {
         &test_target(),
     );
 
-    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let ctx = BuildContext::new(
+        project_dir,
+        BuildProfile::Dev,
+        TargetPlatform::Linux,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
     let err = step_write_runtime_manifest(&ctx).unwrap_err();
     assert!(
         matches!(
@@ -236,7 +250,14 @@ fn renderer_pipeline_bakes_shared_post_effects_without_the_3d_package() {
         &test_target(),
     );
 
-    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let ctx = BuildContext::new(
+        project_dir,
+        BuildProfile::Dev,
+        TargetPlatform::Linux,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
     assert!(
         !ctx.engine_packages.contains("acacia-rendering3d"),
         "the fixture must stay 2D-only: {:?}",
@@ -263,7 +284,14 @@ fn renderer_pipeline_bakes_without_scripting_package() {
         &test_target(),
     );
 
-    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let ctx = BuildContext::new(
+        project_dir,
+        BuildProfile::Dev,
+        TargetPlatform::Linux,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
     step_write_runtime_manifest(&ctx).unwrap();
 
     let manifest = decode_runtime_manifest(&ctx);
@@ -286,7 +314,14 @@ fn renderer_pipeline_requires_the_exact_import_target() {
         &web_target,
     );
 
-    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let ctx = BuildContext::new(
+        project_dir,
+        BuildProfile::Dev,
+        TargetPlatform::Linux,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
     let error = step_write_runtime_manifest(&ctx).unwrap_err();
     assert!(
         matches!(
@@ -321,7 +356,14 @@ enabled = ["acacia-rendering2d", "acacia-script-cs"]
     )
     .unwrap();
 
-    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let ctx = BuildContext::new(
+        project_dir,
+        BuildProfile::Dev,
+        TargetPlatform::Linux,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
     step_write_runtime_manifest(&ctx).unwrap();
 
     let manifest = decode_runtime_manifest(&ctx);
@@ -399,7 +441,14 @@ fn renderers_bake_every_registered_renderer_of_each_drawn_camera_kind() {
         "\"acacia-rendering2d\", \"acacia-rendering3d\"",
     );
 
-    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let ctx = BuildContext::new(
+        project_dir,
+        BuildProfile::Dev,
+        TargetPlatform::Linux,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
     step_write_runtime_manifest(&ctx).unwrap();
 
     let manifest = decode_runtime_manifest(&ctx);
@@ -437,7 +486,14 @@ fn a_2d_only_build_bakes_no_3d_renderer() {
     let project_dir = dir.path();
     write_two_family_renderer_project(project_dir, "\"acacia-rendering2d\"");
 
-    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let ctx = BuildContext::new(
+        project_dir,
+        BuildProfile::Dev,
+        TargetPlatform::Linux,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
     step_write_runtime_manifest(&ctx).unwrap();
 
     let manifest = decode_runtime_manifest(&ctx);

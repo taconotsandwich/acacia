@@ -61,7 +61,7 @@ pub(super) fn project_import_service_with_worker(
     let target = ctx.import_target()?;
     Ok(ProjectImportService::open_with_registry_validation_mode(
         &ctx.project_dir,
-        target.role().runtime_role(),
+        ctx.role,
         &target,
         registry_validation_mode(ctx),
         acacia_import::ImportPreparationControl {

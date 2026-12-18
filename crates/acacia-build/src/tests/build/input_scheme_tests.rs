@@ -42,7 +42,14 @@ path = "Keyboard/Space"
             "settings/project/input.acaciadata",
             "[input.schemes.KeyboardMouse]\nrequires=[\"Keyboard\",\"Mouse\"]\ndefault=true\n",
         );
-        let context = BuildContext::new(root, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+        let context = BuildContext::new(
+            root,
+            BuildProfile::Dev,
+            TargetPlatform::Linux,
+            RuntimeRole::Client,
+            None,
+        )
+        .unwrap();
         step_copy_project_settings(&context).unwrap();
         step_write_runtime_manifest(&context).unwrap();
         build_and_pack_content_groups(&context).unwrap();
@@ -122,7 +129,7 @@ path = "Keyboard/Space"
         "settings/project/input.acaciadata",
         "[input.schemes.KeyboardMouse]\nrequires=[\"Keyboard\",\"Mouse\"]\ndefault=true\n",
     );
-    let initial = BuildContext::new(root, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let initial = BuildContext::new(root, BuildProfile::Dev, TargetPlatform::Linux, RuntimeRole::Client, None).unwrap();
     step_copy_project_settings(&initial).unwrap();
     step_write_runtime_manifest(&initial).unwrap();
     build_and_pack_content_groups(&initial).unwrap();
@@ -133,7 +140,7 @@ path = "Keyboard/Space"
     )
     .unwrap();
     write_manifest("[]");
-    let current = BuildContext::new(root, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let current = BuildContext::new(root, BuildProfile::Dev, TargetPlatform::Linux, RuntimeRole::Client, None).unwrap();
     let stale_path = current
         .build_dir
         .join("data/settings/project/input.acaciadata");

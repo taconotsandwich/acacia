@@ -33,7 +33,14 @@ fn imported_project(
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
         std::fs::write(path, text).unwrap();
     }
-    let mut ctx = BuildContext::new(project.path(), BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let mut ctx = BuildContext::new(
+        project.path(),
+        BuildProfile::Dev,
+        TargetPlatform::Linux,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
     ctx.import_cache_retry = import_cache_retry;
     let service = assets::project_import_service_with_worker(&ctx, Some(fixture_import_worker_path())).unwrap();
     assets::step_import(&ctx, &service).unwrap();

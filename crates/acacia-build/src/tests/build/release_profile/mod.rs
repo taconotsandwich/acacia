@@ -1,4 +1,5 @@
 use super::*;
+use acacia_asset::RuntimeRole;
 
 #[test]
 fn build_std_emits_only_the_unstable_cargo_env() {
@@ -355,7 +356,14 @@ fn no_std_panic_strategy_is_owned_by_the_project_profile() {
     )
     .unwrap();
     acacia_project::cargo_workspace::write_default(project.path(), &[]).unwrap();
-    let context = BuildContext::new(project.path(), BuildProfile::Release, TargetPlatform::detect_host()).unwrap();
+    let context = BuildContext::new(
+        project.path(),
+        BuildProfile::Release,
+        TargetPlatform::detect_host(),
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
     let error = validate_project_panic(&context, BuildHostKind::NoStd, "bare").unwrap_err();
     assert!(
         matches!(

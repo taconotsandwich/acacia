@@ -51,7 +51,14 @@ enabled = []
     .unwrap();
     std::fs::write(project_dir.join("assets/worlds/main.acacia"), camera2d_world()).unwrap();
 
-    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let ctx = BuildContext::new(
+        project_dir,
+        BuildProfile::Dev,
+        TargetPlatform::Linux,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
     let error = step_pack_nodes(&ctx).expect_err("a component from a disabled engine package must fail packing");
     let BuildError::Assets(inner) = error else {
         panic!("expected Assets error, got: {error:?}");
@@ -90,7 +97,14 @@ enabled = ["acacia-rendering2d"]
     .unwrap();
     std::fs::write(project_dir.join("assets/worlds/main.acacia"), camera2d_world()).unwrap();
 
-    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let ctx = BuildContext::new(
+        project_dir,
+        BuildProfile::Dev,
+        TargetPlatform::Linux,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
     step_pack_nodes(&ctx).expect("enabling the owning package lets the component pack");
 
     let packed = std::fs::read(ctx.build_dir.join("data/worlds/main.bin")).unwrap();

@@ -57,7 +57,7 @@ enabled = []
     )
     .unwrap();
     std::fs::write(project_dir.join("assets/worlds/main.acacia"), world).unwrap();
-    let ctx = BuildContext::new(project_dir, profile, TargetPlatform::Linux).unwrap();
+    let ctx = BuildContext::new(project_dir, profile, TargetPlatform::Linux, RuntimeRole::Client, None).unwrap();
     step_pack_nodes(&ctx).unwrap()
 }
 

@@ -2,8 +2,10 @@ use std::path::PathBuf;
 
 use clap::{Parser, Subcommand};
 
-#[cfg(any(feature = "build", feature = "import"))]
+#[cfg(feature = "import")]
 use acacia_asset::ImportRole;
+#[cfg(feature = "build")]
+use acacia_asset::RuntimeRole;
 #[cfg(any(feature = "build", feature = "run"))]
 use acacia_build::TargetPlatform;
 #[cfg(feature = "build")]
@@ -530,7 +532,11 @@ fn run_cli(command: Commands) -> Result<(), CliError> {
                 None if server => default_native_target()?,
                 None => TargetPlatform::detect_host(),
             };
-            let role = if server { ImportRole::Server } else { ImportRole::Client };
+            let role = if server {
+                RuntimeRole::Server
+            } else {
+                RuntimeRole::Client
+            };
             let managed_mode = managed_mode.map(|value| value.parse::<ManagedHostMode>()).transpose()?;
             let build_options = BuildOptions {
                 size_report: size_report.then_some(SizeReportOptions {
@@ -659,7 +665,11 @@ fn run_cli(command: Commands) -> Result<(), CliError> {
                 editor,
                 browser,
                 native_aot,
-                server,
+                role: if server {
+                    RuntimeRole::Server
+                } else {
+                    RuntimeRole::Client
+                },
                 test_assembly,
                 standalone,
             })

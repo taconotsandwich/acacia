@@ -58,7 +58,14 @@ compression = ""
     ]);
     write_project_registry(project_dir, &registry_toml);
 
-    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let ctx = BuildContext::new(
+        project_dir,
+        BuildProfile::Dev,
+        TargetPlatform::Linux,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
     build_and_pack_content_groups(&ctx).unwrap();
     step_generate_catalog(&ctx).unwrap();
 
@@ -132,7 +139,14 @@ compression = ""
     let registry_toml = write_registry_toml(&[(material_id, "models/hero.glb")]);
     write_project_registry(project_dir, &registry_toml);
 
-    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let ctx = BuildContext::new(
+        project_dir,
+        BuildProfile::Dev,
+        TargetPlatform::Linux,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
     let err = build_and_pack_content_groups(&ctx).unwrap_err();
     assert!(
         matches!(

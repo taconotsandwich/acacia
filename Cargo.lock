@@ -1658,6 +1658,7 @@ dependencies = [
 name = "acacia-dev-bundle"
 version = "0.1.0"
 dependencies = [
+ "acacia-asset",
  "acacia-build",
  "acacia-dev-support",
  "acacia-engine-identity",
@@ -5029,6 +5030,7 @@ dependencies = [
 name = "acacia-run"
 version = "0.1.0"
 dependencies = [
+ "acacia-asset",
  "acacia-build",
  "acacia-fs",
  "acacia-inspection",

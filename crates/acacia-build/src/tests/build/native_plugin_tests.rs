@@ -238,11 +238,11 @@ fn native_plugin_build_lock_covers_shared_target_artifact() {
 
 #[test]
 fn rust_scripting_requires_one_native_script_host() {
-    validate_rust_script_product(true, TargetPlatform::MacOS, false, 1).unwrap();
-    assert!(validate_rust_script_product(true, TargetPlatform::MacOS, false, 0).is_err());
-    validate_rust_script_product(true, TargetPlatform::MacOS, false, 2).unwrap();
-    assert!(validate_rust_script_product(false, TargetPlatform::MacOS, false, 1).is_err());
-    assert!(validate_rust_script_product(true, TargetPlatform::Web, false, 1).is_err());
+    validate_rust_script_product(true, TargetPlatform::MacOS, RuntimeRole::Client, 1).unwrap();
+    assert!(validate_rust_script_product(true, TargetPlatform::MacOS, RuntimeRole::Client, 0).is_err());
+    validate_rust_script_product(true, TargetPlatform::MacOS, RuntimeRole::Client, 2).unwrap();
+    assert!(validate_rust_script_product(false, TargetPlatform::MacOS, RuntimeRole::Client, 1).is_err());
+    assert!(validate_rust_script_product(true, TargetPlatform::Web, RuntimeRole::Client, 1).is_err());
 }
 
 /// A packed world that instances an imported model by its `#`-fragment path must
@@ -267,7 +267,14 @@ enabled = ["acacia-import-gltf"]
 "#,
     )
     .unwrap();
-    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let ctx = BuildContext::new(
+        project_dir,
+        BuildProfile::Dev,
+        TargetPlatform::Linux,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
     let catalog = acacia_asset::ImporterCatalog::new(vec![
         acacia_asset::ImporterCatalogEntry::new(
             acacia_asset::ImporterDeclaration::new(

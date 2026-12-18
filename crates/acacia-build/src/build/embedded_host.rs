@@ -13,6 +13,8 @@
 
 use std::path::{Path, PathBuf};
 
+use acacia_asset::RuntimeRole;
+
 use crate::platform::{BuildProfile, TargetPlatform};
 
 use super::{
@@ -117,7 +119,7 @@ pub(super) fn generate_checked_host(
     plugins: &[EmbeddedNativePlugin],
     node_capabilities: &PackedNodeCapabilities,
 ) -> Result<Vec<String>, BuildError> {
-    let mut features = runtime_cargo_features_for_build(&ctx.engine_packages, ctx.is_server(), ctx.target);
+    let mut features = runtime_cargo_features_for_build(&ctx.engine_packages, ctx.role, ctx.target);
     if !plugins.is_empty() {
         features.push("native-plugin-embedded".to_string());
     }
@@ -153,7 +155,7 @@ pub(super) fn generate_checked_host(
             plugins,
             features: &features,
             profiles: &acacia_project::cargo_workspace::profiles_toml(&ctx.project_dir)?,
-            server: ctx.is_server(),
+            role: ctx.role,
             target: ctx.target,
             project_kind: ctx.manifest.project.kind,
         },
@@ -183,7 +185,7 @@ fn compile_checked_host(
         ctx.runtime_cargo_profile()
     };
     let uses_host_default_layout = cargo_uses_host_default_layout(
-        runtime_uses_host_target(ctx.target, ctx.is_server()),
+        runtime_uses_host_target(ctx.target, ctx.role),
         ctx.profile,
         &ctx.manifest.build.release,
     );
@@ -276,7 +278,7 @@ struct HostCrate<'a> {
     plugins: &'a [EmbeddedNativePlugin],
     features: &'a [String],
     profiles: &'a str,
-    server: bool,
+    role: RuntimeRole,
     target: TargetPlatform,
     project_kind: acacia_project::manifest::ProjectKind,
 }
@@ -287,7 +289,7 @@ fn generate_embedded_host_crate(host: &HostCrate<'_>, host_dir: &Path) -> Result
         plugins,
         features,
         profiles,
-        server,
+        role,
         target,
         project_kind,
     } = *host;
@@ -299,11 +301,11 @@ fn generate_embedded_host_crate(host: &HostCrate<'_>, host_dir: &Path) -> Result
     let acacia_runtime_dir = engine_root.join("crates").join("acacia-runtime");
     std::fs::write(
         host_dir.join("Cargo.toml"),
-        render_host_cargo_toml(&acacia_runtime_dir, plugins, features, profiles, server, target),
+        render_host_cargo_toml(&acacia_runtime_dir, plugins, features, profiles, role, target),
     )?;
     std::fs::write(
         src_dir.join(entry::source_name(target)),
-        render_host_main_rs(plugins, features, server, target),
+        render_host_main_rs(plugins, features, role, target),
     )?;
     std::fs::write(host_dir.join("build.rs"), render_host_build_rs(features, project_kind))?;
     std::fs::write(cargo_config_dir.join("config.toml"), HOST_CARGO_CONFIG)?;
@@ -323,7 +325,7 @@ fn render_host_cargo_toml(
     plugins: &[EmbeddedNativePlugin],
     features: &[String],
     profiles: &str,
-    server: bool,
+    role: RuntimeRole,
     target: TargetPlatform,
 ) -> String {
     let tests = features.iter().any(|feature| feature == "project-tests");
@@ -340,7 +342,7 @@ fn render_host_cargo_toml(
         .map(|(index, plugin)| {
             let mut dependency = plugin
                 .features
-                .selected(server && plugin.server_feature, tests && plugin.tests_feature)
+                .selected(role.is_server() && plugin.server_feature, tests && plugin.tests_feature)
                 .dependency_fields();
             dependency.insert("path".into(), plugin.crate_dir.display().to_string().into());
             dependency.insert("package".into(), plugin.package_name.clone().into());
@@ -378,7 +380,7 @@ fn render_host_cargo_toml(
 fn render_host_main_rs(
     plugins: &[EmbeddedNativePlugin],
     features: &[String],
-    server: bool,
+    role: RuntimeRole,
     target: TargetPlatform,
 ) -> String {
     let plugin_links = (0..plugins.len())
@@ -397,7 +399,7 @@ fn render_host_main_rs(
         entry::test_main(target)
     } else if entry::is_library(target) {
         "pub use acacia_runtime::*;\n"
-    } else if server {
+    } else if role.is_server() {
         SERVER_MAIN
     } else if windowed {
         WINDOWED_MAIN
@@ -568,7 +570,7 @@ fn host_command(
         .arg("--target-dir")
         .arg(host_target_dir);
     apply_cargo_build_settings(&mut command);
-    acacia_project::native_plugins::apply_runtime_role(&mut command, ctx.role.runtime_role());
+    acacia_project::native_plugins::apply_runtime_role(&mut command, ctx.role);
     if let Some(shader_library) = shader_library {
         command.env("ACACIA_SHADER_LIBRARY_PATH", shader_library);
     }

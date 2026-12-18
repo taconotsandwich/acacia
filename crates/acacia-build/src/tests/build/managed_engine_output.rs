@@ -96,7 +96,13 @@ fn project(packages: &[&str]) -> tempfile::TempDir {
 /// build wrote, holding the root's lock across the clean, the build, and the
 /// intermediate-assembly read.
 fn build_engine(project_dir: &Path, editor: bool) -> Result<Built, BuildError> {
-    let mut ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::detect_host())?;
+    let mut ctx = BuildContext::new(
+        project_dir,
+        BuildProfile::Dev,
+        TargetPlatform::detect_host(),
+        RuntimeRole::Client,
+        None,
+    )?;
     step_resolve_packages(&mut ctx)?;
     let defines = managed_build_defines(Some(&ctx.runtime_packages), ctx.role);
     let mut built = Built {

@@ -51,7 +51,14 @@ fn a_built_library_ships_in_dev_and_release_players() {
         let dir = tempfile::tempdir().unwrap();
         let library = build_c_plugin(dir.path());
         write_project(dir.path(), &library_entry(&format!("{TARGET_TRIPLE} = '{library}'")));
-        let mut ctx = BuildContext::new(dir.path(), profile, TargetPlatform::detect_host()).unwrap();
+        let mut ctx = BuildContext::new(
+            dir.path(),
+            profile,
+            TargetPlatform::detect_host(),
+            RuntimeRole::Client,
+            None,
+        )
+        .unwrap();
 
         native_plugins::step_build_native_plugins(&mut ctx).unwrap();
 
@@ -134,7 +141,14 @@ fn a_player_target_without_a_library_refuses_the_build() {
         dir.path(),
         &library_entry("x86_64-pc-windows-msvc = 'plugins/c_plugin.dll'"),
     );
-    let mut ctx = BuildContext::new(dir.path(), BuildProfile::Release, TargetPlatform::detect_host()).unwrap();
+    let mut ctx = BuildContext::new(
+        dir.path(),
+        BuildProfile::Release,
+        TargetPlatform::detect_host(),
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
 
     let error = native_plugins::step_build_native_plugins(&mut ctx).unwrap_err();
 
@@ -164,7 +178,14 @@ fn a_player_that_links_its_plugins_refuses_a_built_library() {
         dir.path(),
         &library_entry("aarch64-apple-darwin = 'plugins/libc_plugin.dylib'"),
     );
-    let mut ctx = BuildContext::new(dir.path(), BuildProfile::Dev, TargetPlatform::Ios).unwrap();
+    let mut ctx = BuildContext::new(
+        dir.path(),
+        BuildProfile::Dev,
+        TargetPlatform::Ios,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
 
     let error = native_plugins::step_build_native_plugins(&mut ctx).unwrap_err();
 
@@ -204,7 +225,14 @@ fn a_release_player_links_crates_and_ships_built_libraries() {
             library_entry(&format!("{TARGET_TRIPLE} = '{library}'"))
         ),
     );
-    let mut ctx = BuildContext::new(dir.path(), BuildProfile::Release, TargetPlatform::detect_host()).unwrap();
+    let mut ctx = BuildContext::new(
+        dir.path(),
+        BuildProfile::Release,
+        TargetPlatform::detect_host(),
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
 
     native_plugins::step_build_native_plugins(&mut ctx).unwrap();
 
@@ -248,7 +276,14 @@ fn dev_embedded_rust_script_project_does_not_stage_rust_scripts_manifest() {
          [native_plugins]\ngameplay = { path = 'gameplay', importers = false }\n",
     )
     .unwrap();
-    let mut ctx = BuildContext::new(dir.path(), BuildProfile::Dev, TargetPlatform::detect_host()).unwrap();
+    let mut ctx = BuildContext::new(
+        dir.path(),
+        BuildProfile::Dev,
+        TargetPlatform::detect_host(),
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
 
     native_plugins::step_build_native_plugins(&mut ctx).unwrap();
 

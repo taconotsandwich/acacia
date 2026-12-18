@@ -48,7 +48,7 @@ fn portable_test_hosts_generate_the_platform_library_and_runtime_services() {
             &[],
             &["project-tests".into()],
             &default_profiles(),
-            false,
+            RuntimeRole::Client,
             target,
         );
         let manifest: toml::Value = toml::from_str(&text).unwrap();
@@ -104,7 +104,7 @@ fn embedded_host_preserves_selected_plugin_features() {
         &[selected],
         &[],
         &default_profiles(),
-        false,
+        RuntimeRole::Client,
         TargetPlatform::Linux,
     );
     let manifest: toml::Value = toml::from_str(&text).unwrap();
@@ -128,7 +128,7 @@ fn player_test_graph_selects_only_available_services_and_declared_cases() {
             &[plugin()],
             &features,
             &default_profiles(),
-            false,
+            RuntimeRole::Client,
             TargetPlatform::MacOS,
         );
         let document: toml::Value = toml::from_str(&document).unwrap();
@@ -148,7 +148,7 @@ fn player_test_graph_selects_only_available_services_and_declared_cases() {
         &[plugin()],
         &["scripting-rs".into()],
         &default_profiles(),
-        false,
+        RuntimeRole::Client,
         TargetPlatform::MacOS,
     );
     let shipping: toml::Value = toml::from_str(&shipping).unwrap();
@@ -195,7 +195,7 @@ fn windowed_main_calls_run_native() {
     let rs = render_host_main_rs(
         &[plugin()],
         &["acacia-window".to_string()],
-        false,
+        RuntimeRole::Client,
         TargetPlatform::MacOS,
     );
     assert!(rs.contains("extern crate project_plugin_0;"));
@@ -207,14 +207,24 @@ fn windowed_main_calls_run_native() {
 
 #[test]
 fn headless_main_calls_run_headless_once() {
-    let rs = render_host_main_rs(&[plugin()], &["acacia-core".to_string()], false, TargetPlatform::MacOS);
+    let rs = render_host_main_rs(
+        &[plugin()],
+        &["acacia-core".to_string()],
+        RuntimeRole::Client,
+        TargetPlatform::MacOS,
+    );
     assert!(rs.contains("run_headless_once(boot)"));
     assert!(!rs.contains("run_native("));
 }
 
 #[test]
 fn server_main_runs_the_dedicated_server_loop() {
-    let rs = render_host_main_rs(&[plugin()], &["server".to_string()], true, TargetPlatform::MacOS);
+    let rs = render_host_main_rs(
+        &[plugin()],
+        &["server".to_string()],
+        RuntimeRole::Server,
+        TargetPlatform::MacOS,
+    );
     assert!(rs.contains("run_server(boot)"));
     assert!(!rs.contains("run_headless_once("));
     assert!(!rs.contains("run_native("));
@@ -227,7 +237,7 @@ fn cargo_toml_pins_plugin_and_runtime_paths() {
         &[plugin()],
         &["acacia-core".to_string(), "scripting-rs".to_string()],
         &default_profiles(),
-        false,
+        RuntimeRole::Client,
         TargetPlatform::MacOS,
     );
     assert!(toml.contains("name = \"acacia-runtime\""));
@@ -249,7 +259,7 @@ fn host_profiles_preserve_project_customizations() {
         &[plugin()],
         &[],
         profiles,
-        false,
+        RuntimeRole::Client,
         TargetPlatform::MacOS,
     );
     assert!(host.ends_with(profiles));
@@ -262,7 +272,7 @@ fn server_plugin_dependency_is_exact() {
         &[plugin()],
         &["server".to_string()],
         &default_profiles(),
-        true,
+        RuntimeRole::Server,
         TargetPlatform::MacOS,
     );
     let parsed: toml::Value = toml::from_str(&toml).unwrap();
@@ -282,7 +292,7 @@ fn multiple_plugins_are_linked_into_the_same_host_graph() {
     second.package_name = "other-scripts".to_owned();
     second.crate_dir = PathBuf::from("/tmp/other");
     let plugins = [first, second];
-    let source = render_host_main_rs(&plugins, &[], false, TargetPlatform::MacOS);
+    let source = render_host_main_rs(&plugins, &[], RuntimeRole::Client, TargetPlatform::MacOS);
     assert!(source.contains("extern crate project_plugin_0;"));
     assert!(source.contains("extern crate project_plugin_1;"));
     let manifest = render_host_cargo_toml(
@@ -290,7 +300,7 @@ fn multiple_plugins_are_linked_into_the_same_host_graph() {
         &plugins,
         &[],
         &default_profiles(),
-        false,
+        RuntimeRole::Client,
         TargetPlatform::MacOS,
     );
     let manifest: toml::Value = toml::from_str(&manifest).unwrap();
@@ -324,7 +334,7 @@ fn windows_host_exports_only_for_managed_scripting() {
                 plugins: &plugins,
                 features: &features,
                 profiles: &default_profiles(),
-                server: false,
+                role: RuntimeRole::Client,
                 target: TargetPlatform::Windows,
                 project_kind: acacia_project::manifest::ProjectKind::Runtime,
             },
@@ -384,7 +394,7 @@ fn linux_tool_host_adds_bundle_native_rpath_and_runtime_host_omits_it() {
                 plugins: &[],
                 features: &["scripting-rs".to_string()],
                 profiles: &default_profiles(),
-                server: false,
+                role: RuntimeRole::Client,
                 target: TargetPlatform::Linux,
                 project_kind: kind,
             },
@@ -467,7 +477,14 @@ fn an_expired_build_deadline_stops_both_host_stages_before_cargo_builds() {
         "[project]\nname = 'deadline'\n[engine]\nversion = '0.1.0'\n[engine.packages]\nenabled = []\n",
     )
     .unwrap();
-    let mut ctx = BuildContext::new(dir.path(), BuildProfile::Dev, TargetPlatform::detect_host()).unwrap();
+    let mut ctx = BuildContext::new(
+        dir.path(),
+        BuildProfile::Dev,
+        TargetPlatform::detect_host(),
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
     std::fs::create_dir_all(ctx.build_dir.join("data")).unwrap();
     std::fs::write(
         ctx.build_dir.join("data/catalog.bin"),

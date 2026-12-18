@@ -1,4 +1,5 @@
 use super::*;
+use acacia_asset::RuntimeRole;
 
 #[cfg(unix)]
 mod cancellation;
@@ -14,6 +15,8 @@ fn build_context(project: &Path) -> BuildContext {
         project,
         crate::platform::BuildProfile::Dev,
         TargetPlatform::detect_host(),
+        RuntimeRole::Client,
+        None,
     )
     .unwrap()
 }

@@ -12,14 +12,14 @@ Package: none. Zone: tooling.
 - Owns the build from an authored project to a bundle: package
   resolution, import, node and content-group packing, the shader library,
   C# and native script compilation, the runtime host compile, staging and
-  per-platform bundling, client or dedicated server (`ImportRole`).
+  per-platform bundling, client or dedicated server (`RuntimeRole`).
 - Owns the target vocabulary its callers share (`TargetPlatform`,
   `BuildProfile`, `ManagedHostMode`, `ResolvedBuildTarget`) and the bundle
   formats: a signed macOS `.app`, Windows and Linux folders, an Android
   Gradle project, an iOS Xcode project, a Web bundle, a bare-metal host.
-- Owns `validate_dlc`, which checks a DLC catalog against its base, and
-  refuses `ImportRole::Editor` for player builds. App-host project tests
-  compile scripts into the editor's script output directory.
+- Owns `validate_dlc`, which checks a DLC catalog against its base.
+  App-host project tests compile scripts into the editor's script output
+  directory.
 - Reads no user override from the environment: the binary entry point
   reads `EnvOverrides` (`ACACIA_CODESIGN_IDENTITY`,
   `ACACIA_NOTARIZE_PROFILE`) and passes the values in.
@@ -59,8 +59,8 @@ Package: none. Zone: tooling.
 
 ## Flow
 
-`build_project_outcome` rejects the editor role and server builds for
-targets without server support, opens the import store, and creates the
+`build_project_outcome` rejects server builds for targets without server
+support, opens the import store, and creates the
 `BuildContext`. `build_context_outcome` then validates host, window, release
 and managed-mode settings, the platform package and the scripting package,
 and runs `BuildStage` in order, timing each: resolve packages, import

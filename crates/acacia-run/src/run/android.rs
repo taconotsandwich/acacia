@@ -2,9 +2,10 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::Duration;
 
+use acacia_asset::RuntimeRole;
 use acacia_build::bundle::{GRADLE_WRAPPER, resolve_android_sdk, sanitize_identifier};
 use acacia_build::cmd_build;
-use acacia_build::{BuildProfile, ImportRole, TargetPlatform};
+use acacia_build::{BuildProfile, TargetPlatform};
 use acacia_project::manifest::ProjectManifest;
 
 use crate::error::RunError;
@@ -18,7 +19,7 @@ pub(super) fn run_android(
 ) -> Result<(), RunError> {
     // 1. Build: emits the Gradle project, native `.so`, packed data, and the
     //    asset-extraction manifest. Android is a client target, so never a server build.
-    cmd_build(project_dir, profile, TargetPlatform::Android, ImportRole::Client).map_err(RunError::from)?;
+    cmd_build(project_dir, profile, TargetPlatform::Android, RuntimeRole::Client).map_err(RunError::from)?;
 
     let manifest = ProjectManifest::load(project_dir)?;
     let app_name = manifest.project.name.clone();

@@ -17,8 +17,14 @@ enabled = []
     )
     .unwrap();
 
-    let ctx =
-        BuildContext::new(project_dir, BuildProfile::Release, TargetPlatform::Android).unwrap();
+    let ctx = BuildContext::new(
+        project_dir,
+        BuildProfile::Release,
+        TargetPlatform::Android,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
     let runtime_dir = ctx.build_dir.join("runtime");
     let scripts_dir = ctx.build_dir.join("scripts-native");
     std::fs::create_dir_all(&runtime_dir).unwrap();
@@ -61,7 +67,7 @@ enabled = []
     )
     .unwrap();
 
-    let ctx = BuildContext::new_server(project_dir, BuildProfile::Release, TargetPlatform::Linux)
+    let ctx = BuildContext::new(project_dir, BuildProfile::Release, TargetPlatform::Linux, RuntimeRole::Server, None)
         .unwrap();
     let runtime_dir = ctx.build_dir.join("runtime");
     let scripts_dir = ctx.build_dir.join("scripts-native");
@@ -101,7 +107,14 @@ kind = "no-std"
 "#,
     )
     .unwrap();
-    let ctx = BuildContext::new(project_dir, BuildProfile::Release, TargetPlatform::Linux).unwrap();
+    let ctx = BuildContext::new(
+        project_dir,
+        BuildProfile::Release,
+        TargetPlatform::Linux,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
     let runtime_dir = ctx.build_dir.join("runtime");
     let scripts_dir = ctx.build_dir.join("scripts-native");
     let data_dir = ctx.build_dir.join("data");
@@ -156,7 +169,14 @@ target = "aarch64-unknown-none"
 "#,
     )
     .unwrap();
-    let ctx = BuildContext::new(project_dir, BuildProfile::Release, TargetPlatform::Bare).unwrap();
+    let ctx = BuildContext::new(
+        project_dir,
+        BuildProfile::Release,
+        TargetPlatform::Bare,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
     let runtime_dir = ctx.build_dir.join("runtime");
     let scripts_dir = ctx.build_dir.join("scripts-native");
     let data_dir = ctx.build_dir.join("data");
@@ -230,7 +250,7 @@ enabled = []
 "#,
     )
     .unwrap();
-    let ctx = BuildContext::new_server(project_dir, BuildProfile::Release, TargetPlatform::Linux)
+    let ctx = BuildContext::new(project_dir, BuildProfile::Release, TargetPlatform::Linux, RuntimeRole::Server, None)
         .unwrap();
     let runtime_dir = ctx.build_dir.join("runtime");
     let scripts_dir = ctx.build_dir.join("scripts-native");
@@ -268,7 +288,14 @@ enabled = []
     )
     .unwrap();
 
-    let ctx = BuildContext::new(project_dir, BuildProfile::Release, TargetPlatform::Ios).unwrap();
+    let ctx = BuildContext::new(
+        project_dir,
+        BuildProfile::Release,
+        TargetPlatform::Ios,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
     let runtime_dir = ctx.build_dir.join("runtime");
     let scripts_dir = ctx.build_dir.join("scripts-native");
     std::fs::create_dir_all(&runtime_dir).unwrap();
@@ -433,7 +460,14 @@ enabled = []
     )
     .unwrap();
 
-    let ctx = BuildContext::new(project_dir, BuildProfile::Release, TargetPlatform::MacOS).unwrap();
+    let ctx = BuildContext::new(
+        project_dir,
+        BuildProfile::Release,
+        TargetPlatform::MacOS,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
     let linked_dir = ctx.build_dir.join("linked");
     std::fs::create_dir_all(&linked_dir).unwrap();
     std::fs::write(linked_dir.join("my-game"), "fake-executable").unwrap();
@@ -453,8 +487,14 @@ fn step6_bundle_goes_where_the_build_asks() {
     std::fs::create_dir(&project_dir).unwrap();
     let manifest = "[project]\nname = \"my-game\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n";
     std::fs::write(project_dir.join("acacia.toml"), manifest).unwrap();
-    let mut ctx =
-        BuildContext::new(&project_dir, BuildProfile::Release, TargetPlatform::MacOS).unwrap();
+    let mut ctx = BuildContext::new(
+        &project_dir,
+        BuildProfile::Release,
+        TargetPlatform::MacOS,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
     ctx.bundle_dir = Some(dir.path().join("apps.noindex"));
     let linked_dir = ctx.build_dir.join("linked");
     std::fs::create_dir_all(&linked_dir).unwrap();
@@ -485,8 +525,14 @@ enabled = []
     )
     .unwrap();
 
-    let ctx =
-        BuildContext::new(project_dir, BuildProfile::Release, TargetPlatform::Linux).unwrap();
+    let ctx = BuildContext::new(
+        project_dir,
+        BuildProfile::Release,
+        TargetPlatform::Linux,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
     std::fs::write(project_dir.join("Cargo.toml"), "[workspace]\n[profile.release]\nstrip = \"none\"\n").unwrap();
     let linked_dir = ctx.build_dir.join("linked");
     std::fs::create_dir_all(&linked_dir).unwrap();
@@ -517,7 +563,7 @@ enabled = []
     .unwrap();
 
     let ctx =
-        BuildContext::new_server(project_dir, BuildProfile::Release, TargetPlatform::Linux)
+        BuildContext::new(project_dir, BuildProfile::Release, TargetPlatform::Linux, RuntimeRole::Server, None)
             .unwrap();
     std::fs::write(project_dir.join("Cargo.toml"), "[workspace]\n[profile.release]\nstrip = \"none\"\n").unwrap();
     let linked_dir = ctx.build_dir.join("linked");
@@ -549,8 +595,14 @@ enabled = []
     )
     .unwrap();
 
-    let ctx =
-        BuildContext::new(project_dir, BuildProfile::Release, TargetPlatform::Android).unwrap();
+    let ctx = BuildContext::new(
+        project_dir,
+        BuildProfile::Release,
+        TargetPlatform::Android,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
     let linked_dir = ctx.build_dir.join("linked");
     std::fs::create_dir_all(&linked_dir).unwrap();
     std::fs::write(linked_dir.join("libacacia_runtime.so"), "fake-runtime").unwrap();
@@ -584,7 +636,14 @@ enabled = []
     )
     .unwrap();
 
-    let ctx = BuildContext::new(project_dir, BuildProfile::Release, TargetPlatform::Ios).unwrap();
+    let ctx = BuildContext::new(
+        project_dir,
+        BuildProfile::Release,
+        TargetPlatform::Ios,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
     let linked_dir = ctx.build_dir.join("linked");
     std::fs::create_dir_all(&linked_dir).unwrap();
     std::fs::write(linked_dir.join("libacacia_runtime.a"), "fake-runtime").unwrap();

@@ -1,11 +1,19 @@
 use super::*;
+use acacia_asset::RuntimeRole;
 
 #[test]
 fn profile_paths_and_aot_reach_the_build_without_rewriting_the_project() {
     let root = tempfile::tempdir().unwrap();
     let manifest = "[project]\nname = \"profile\"\n[engine.packages]\nenabled = []\n[build]\nstartup_world = \"assets/old.acacia\"\n";
     std::fs::write(root.path().join("acacia.toml"), manifest).unwrap();
-    let mut ctx = BuildContext::new(root.path(), BuildProfile::Release, TargetPlatform::Linux).unwrap();
+    let mut ctx = BuildContext::new(
+        root.path(),
+        BuildProfile::Release,
+        TargetPlatform::Linux,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
     let options = BuildOptions {
         bundle_dir: Some("artifacts/player".into()),
         startup_node_asset: Some("assets/start.acacia".into()),
@@ -85,7 +93,14 @@ fn import_cache_retry_reaches_the_build_import() {
     let root = tempfile::tempdir().unwrap();
     let manifest = "[project]\nname = \"retry\"\n[engine.packages]\nenabled = []\n";
     std::fs::write(root.path().join("acacia.toml"), manifest).unwrap();
-    let mut ctx = BuildContext::new(root.path(), BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let mut ctx = BuildContext::new(
+        root.path(),
+        BuildProfile::Dev,
+        TargetPlatform::Linux,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
     assert_eq!(ctx.import_cache_retry, None, "the project manifest decides");
     let options = BuildOptions {
         import_cache_retry: Some(ImportCacheRetry::Off),

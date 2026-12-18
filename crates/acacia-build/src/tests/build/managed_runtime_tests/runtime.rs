@@ -55,7 +55,14 @@ fn runtime_build_receipt_records_exact_locked_cargo_input() {
         dir.path().join("acacia.toml"),
         "[project]\nname = \"receipt\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n",
     ).unwrap();
-    let ctx = BuildContext::new(dir.path(), BuildProfile::Dev, TargetPlatform::detect_host()).unwrap();
+    let ctx = BuildContext::new(
+        dir.path(),
+        BuildProfile::Dev,
+        TargetPlatform::detect_host(),
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
     write_runtime_build_receipt(
         &ctx,
         "acacia-runtime",
@@ -91,8 +98,14 @@ fn runtime_build_receipt_refuses_an_unsupported_version() {
         "[project]\nname = \"receipt\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n",
     )
     .unwrap();
-    let ctx =
-        BuildContext::new(dir.path(), BuildProfile::Dev, TargetPlatform::detect_host()).unwrap();
+    let ctx = BuildContext::new(
+        dir.path(),
+        BuildProfile::Dev,
+        TargetPlatform::detect_host(),
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
     write_runtime_build_receipt(&ctx, "acacia-runtime", "build", None).unwrap();
     let encoded = std::fs::read_to_string(ctx.build_dir.join(RUNTIME_BUILD_RECEIPT)).unwrap();
     let mut receipt: toml::Table = toml::from_str(&encoded).unwrap();
@@ -354,7 +367,7 @@ fn dev_csharp_build_uses_coreclr_and_builds_source_generator() {
     )
     .unwrap();
 
-    let ctx = BuildContext::new(&project_dir, BuildProfile::Dev, host).unwrap();
+    let ctx = BuildContext::new(&project_dir, BuildProfile::Dev, host, RuntimeRole::Client, None).unwrap();
     let output = step_compile_csharp(&ctx).unwrap();
 
     assert_eq!(output.host_mode, Some(ManagedHostMode::CoreClr));
@@ -381,7 +394,14 @@ fn ensure_weaver_dll_honors_cancellation() {
         "[project]\nname = \"weaver-cancel\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n",
     )
     .unwrap();
-    let mut ctx = BuildContext::new(dir.path(), BuildProfile::Dev, TargetPlatform::detect_host()).unwrap();
+    let mut ctx = BuildContext::new(
+        dir.path(),
+        BuildProfile::Dev,
+        TargetPlatform::detect_host(),
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
     ctx.process_cancellation = Some(std::sync::Arc::new(std::sync::atomic::AtomicBool::new(true)));
     let err = super::managed_weaver::ensure_weaver_dll(&ctx).unwrap_err();
     assert!(matches!(

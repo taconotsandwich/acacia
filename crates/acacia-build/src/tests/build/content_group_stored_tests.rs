@@ -72,7 +72,14 @@ fn a_compressed_group_stores_its_video_in_a_sibling() {
     let project_dir = dir.path();
     let (texture, video) = project_with_a_video(project_dir, "zstd");
 
-    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let ctx = BuildContext::new(
+        project_dir,
+        BuildProfile::Dev,
+        TargetPlatform::Linux,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
     build_and_pack_content_groups(&ctx).unwrap();
     step_generate_catalog(&ctx).unwrap();
 
@@ -109,7 +116,14 @@ fn a_stored_sibling_keeps_the_catalog_whole() {
     let project_dir = dir.path();
     let (texture, video) = project_with_a_video(project_dir, "lz4");
 
-    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let ctx = BuildContext::new(
+        project_dir,
+        BuildProfile::Dev,
+        TargetPlatform::Linux,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
     build_and_pack_content_groups(&ctx).unwrap();
     step_generate_catalog(&ctx).unwrap();
 
@@ -154,7 +168,14 @@ fn an_uncompressed_group_grows_no_sibling() {
     let project_dir = dir.path();
     let (texture, video) = project_with_a_video(project_dir, "none");
 
-    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let ctx = BuildContext::new(
+        project_dir,
+        BuildProfile::Dev,
+        TargetPlatform::Linux,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
     build_and_pack_content_groups(&ctx).unwrap();
 
     assert!(
@@ -210,7 +231,14 @@ labels = ["level"]
         &write_registry_toml(&[(texture, "textures/wall.png")]),
     );
 
-    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let ctx = BuildContext::new(
+        project_dir,
+        BuildProfile::Dev,
+        TargetPlatform::Linux,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
     let error = build_and_pack_content_groups(&ctx).unwrap_err();
     assert!(
         matches!(

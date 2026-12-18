@@ -13,7 +13,14 @@ fn failed_load_answer(import_cache_retry: Option<ImportCacheRetry>) -> FailedLoa
         "[project]\nname = \"import-cache-retry\"\n[engine.packages]\nenabled = []\n",
     )
     .unwrap();
-    let mut ctx = BuildContext::new(project.path(), BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let mut ctx = BuildContext::new(
+        project.path(),
+        BuildProfile::Dev,
+        TargetPlatform::Linux,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
     ctx.import_cache_retry = import_cache_retry;
     let service = assets::project_import_service_with_worker(&ctx, Some(fixture_import_worker_path())).unwrap();
     let answer = service

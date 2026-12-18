@@ -1,4 +1,4 @@
-use acacia_asset::{REGISTRY_SCHEMA as FIXTURE_REGISTRY_SCHEMA, RuntimeRole};
+use acacia_asset::{ImportRole, REGISTRY_SCHEMA as FIXTURE_REGISTRY_SCHEMA, RuntimeRole};
 
 use acacia_node::NODE_FILE_FORMAT as NODE_FORMAT;
 
@@ -355,7 +355,7 @@ fn build_project_report_outcome_returns_structured_failure_report() {
         dir.path(),
         BuildProfile::Dev,
         TargetPlatform::Linux,
-        ImportRole::Client,
+        RuntimeRole::Client,
         BuildOptions::default(),
     );
     assert!(outcome.is_err());
@@ -413,7 +413,14 @@ tint = { color = { r = 0.5, g = 0.5, b = 0.5, a = 1.0 } }
     )
     .unwrap();
 
-    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let ctx = BuildContext::new(
+        project_dir,
+        BuildProfile::Dev,
+        TargetPlatform::Linux,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
     step_import(&ctx).unwrap();
 
     let before_store = acacia_asset::ProjectImportStore::open(project_dir).unwrap();

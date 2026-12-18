@@ -1,7 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
-use acacia_asset::ImportRole;
+use acacia_asset::RuntimeRole;
 use acacia_paths::install::InstallLayout;
 use acacia_project::{
     manifest::ProjectManifest,
@@ -27,7 +27,7 @@ pub struct SdkPrepareOptions {
     pub editor: bool,
     pub browser: bool,
     pub native_aot: bool,
-    pub server: bool,
+    pub role: RuntimeRole,
     pub test_assembly: bool,
     pub standalone: bool,
 }
@@ -57,11 +57,7 @@ pub(super) fn prepare_sdk_with_engine_dir(
 ) -> Result<SdkPrepareOutput, BuildError> {
     let project_dir = dunce::canonicalize(&options.project_dir).unwrap_or_else(|_| options.project_dir.clone());
     let has_manifest = !options.standalone && project_dir.join("acacia.toml").is_file();
-    let role = if options.server {
-        ImportRole::Server
-    } else {
-        ImportRole::Client
-    };
+    let role = options.role;
 
     let (package_defines, entry_project, provider_layouts) = if has_manifest {
         let manifest = ProjectManifest::load(&project_dir)?;

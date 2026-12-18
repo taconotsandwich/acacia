@@ -1,4 +1,5 @@
 use super::*;
+use acacia_asset::RuntimeRole;
 use acacia_process_supervisor::ProcessRunErrorKind;
 use std::{
     os::unix::fs::PermissionsExt,
@@ -17,6 +18,8 @@ fn fixture() -> (tempfile::TempDir, BuildContext, PathBuf) {
         directory.path(),
         BuildProfile::Dev,
         crate::platform::TargetPlatform::Web,
+        RuntimeRole::Client,
+        None,
     )
     .unwrap();
     context.process_deadline = Some(Instant::now() + Duration::from_secs(15));

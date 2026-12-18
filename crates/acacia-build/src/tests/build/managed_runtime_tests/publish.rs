@@ -133,7 +133,7 @@ fn prepare_sdk_writes_state_files_for_project_and_standalone_modes() {
             editor: true,
             browser: false,
             native_aot: false,
-            server: false,
+            role: RuntimeRole::Client,
             test_assembly: true,
             standalone: false,
         },
@@ -176,7 +176,7 @@ fn prepare_sdk_writes_state_files_for_project_and_standalone_modes() {
             editor: false,
             browser: false,
             native_aot: false,
-            server: false,
+            role: RuntimeRole::Client,
             test_assembly: false,
             standalone: true,
         },
@@ -211,16 +211,16 @@ fn prepare_sdk_writes_the_player_build_defines_of_each_role() {
         ),
     )
     .unwrap();
-    let prepare = |editor: bool, server: bool, standalone: bool| {
+    let prepare = |editor: bool, role: RuntimeRole, standalone: bool| {
         sdk_prepare::prepare_sdk_with_engine_dir(
             &SdkPrepareOptions {
                 project_dir: project_dir.clone(),
                 configuration: "Debug".to_string(),
-                state_dir: dir.path().join(format!("state-{editor}-{server}-{standalone}")),
+                state_dir: dir.path().join(format!("state-{editor}-{}-{standalone}", role.as_str())),
                 editor,
                 browser: false,
                 native_aot: false,
-                server,
+                role,
                 test_assembly: false,
                 standalone,
             },
@@ -230,17 +230,31 @@ fn prepare_sdk_writes_the_player_build_defines_of_each_role() {
         .package_defines
     };
     let player_defines = |ctx: &BuildContext| managed_build_defines(Some(&ctx.runtime_packages), ctx.role);
-    let client = BuildContext::new(&project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
-    let server = BuildContext::new_server(&project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let client = BuildContext::new(
+        &project_dir,
+        BuildProfile::Dev,
+        TargetPlatform::Linux,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
+    let server = BuildContext::new(
+        &project_dir,
+        BuildProfile::Dev,
+        TargetPlatform::Linux,
+        RuntimeRole::Server,
+        None,
+    )
+    .unwrap();
 
-    let client_defines = prepare(false, false, false);
+    let client_defines = prepare(false, RuntimeRole::Client, false);
     assert_eq!(client_defines, player_defines(&client));
     assert_eq!(
         client_defines,
         "ACACIA_ENGINE_PACKAGE_FILTERED;ACACIA_ENGINE_PACKAGE_ACACIA_CORE;ACACIA_ENGINE_PACKAGE_ACACIA_HTTP;\
          ACACIA_ENGINE_PACKAGE_ACACIA_PLATFORM_BUILD;ACACIA_ENGINE_PACKAGE_ACACIA_PLATFORM_LINUX"
     );
-    let server_defines = prepare(false, true, false);
+    let server_defines = prepare(false, RuntimeRole::Server, false);
     assert_eq!(server_defines, player_defines(&server));
     assert_eq!(
         server_defines,
@@ -249,17 +263,17 @@ fn prepare_sdk_writes_the_player_build_defines_of_each_role() {
          ACACIA_ENGINE_PACKAGE_ACACIA_PLATFORM_LINUX;ACACIA_SERVER"
     );
 
-    // The editor compiles every enabled package's C#; the server flag still
+    // The editor compiles every enabled package's C#; the server role still
     // adds its define.
     let every_package = "ACACIA_ENGINE_PACKAGE_FILTERED;ACACIA_ENGINE_PACKAGE_ACACIA_CORE;\
                          ACACIA_ENGINE_PACKAGE_ACACIA_HTTP;ACACIA_ENGINE_PACKAGE_ACACIA_HTTP_SERVER;\
                          ACACIA_ENGINE_PACKAGE_ACACIA_PLATFORM_BUILD;ACACIA_ENGINE_PACKAGE_ACACIA_PLATFORM_LINUX";
-    assert_eq!(prepare(true, false, false), every_package);
-    assert_eq!(prepare(true, true, false), format!("{every_package};ACACIA_SERVER"));
+    assert_eq!(prepare(true, RuntimeRole::Client, false), every_package);
+    assert_eq!(prepare(true, RuntimeRole::Server, false), format!("{every_package};ACACIA_SERVER"));
 
     // Without a manifest no package filter applies.
-    assert_eq!(prepare(false, false, true), "");
-    assert_eq!(prepare(false, true, true), "ACACIA_SERVER");
+    assert_eq!(prepare(false, RuntimeRole::Client, true), "");
+    assert_eq!(prepare(false, RuntimeRole::Server, true), "ACACIA_SERVER");
 }
 
 #[test]
@@ -274,7 +288,14 @@ fn browser_publish_cache_cleanup_removes_project_scoped_browser_wasm_slices() {
         ),
     )
     .unwrap();
-    let context = BuildContext::new(dir.path(), BuildProfile::Dev, TargetPlatform::Web).unwrap();
+    let context = BuildContext::new(
+        dir.path(),
+        BuildProfile::Dev,
+        TargetPlatform::Web,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
     let scripts_dir = dir.path().join("assets/scripts/csharp");
     std::fs::create_dir_all(&scripts_dir).unwrap();
     let csproj = scripts_dir.join("GameAssembly.csproj");

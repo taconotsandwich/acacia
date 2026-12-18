@@ -227,6 +227,7 @@ acacia-physics = [
 ]
 
 [dependencies]
+acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
 acacia-build = { path = "../acacia-build", default-features = false }
 acacia-fs = { path = "../acacia-fs" }
 acacia-inspection = { path = "../acacia-inspection", features = ["remote"] }

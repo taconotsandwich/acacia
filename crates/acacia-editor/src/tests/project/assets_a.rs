@@ -1,6 +1,6 @@
 #[test]
 fn player_build_args_maps_options_to_cli_flags() {
-    // Defaults: dev profile, host target, not headless.
+    // Defaults: dev profile, host target, client role.
     assert_eq!(
         player_build_args("/proj", &PlayerBuildOptions::default()),
         vec!["build", "--project", "/proj", "--profile", "dev"],
@@ -12,7 +12,7 @@ fn player_build_args_maps_options_to_cli_flags() {
         &PlayerBuildOptions {
             profile: "release".to_string(),
             target: Some("linux".to_string()),
-            headless: true,
+            role: acacia_asset::RuntimeRole::Server,
             output_path: Some("artifacts/player".into()),
             startup_node_asset: Some("assets/start.acacia".into()),
             aot: Some(true),

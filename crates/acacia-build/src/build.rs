@@ -126,7 +126,7 @@ pub use web_bundle::WEB_ASSET_MANIFEST_VERSION;
 mod web_managed;
 #[path = "build/zone_validation.rs"]
 mod zone_validation;
-pub use acacia_asset::ImportRole;
+use acacia_asset::RuntimeRole;
 #[cfg(test)]
 use acacia_fs::{WalkOptions, copy_dir_recursive, walk_files};
 use assets::{
@@ -220,7 +220,7 @@ pub fn cmd_build(
     project_dir: &Path,
     profile: BuildProfile,
     target: TargetPlatform,
-    role: ImportRole,
+    role: RuntimeRole,
 ) -> Result<(), BuildError> {
     cmd_build_with_options(project_dir, profile, target, role, BuildOptions::default())
 }
@@ -229,7 +229,7 @@ pub fn cmd_build_with_options(
     project_dir: &Path,
     profile: BuildProfile,
     target: TargetPlatform,
-    role: ImportRole,
+    role: RuntimeRole,
     options: BuildOptions,
 ) -> Result<(), BuildError> {
     build_project(project_dir, profile, target, role, options).map(|_| ())
@@ -240,7 +240,7 @@ pub fn build_project(
     project_dir: &Path,
     profile: BuildProfile,
     target: TargetPlatform,
-    role: ImportRole,
+    role: RuntimeRole,
     options: BuildOptions,
 ) -> Result<PathBuf, BuildError> {
     build_project_outcome(project_dir, profile, target, role, options).bundle_dir
@@ -251,7 +251,7 @@ pub fn build_project_report(
     project_dir: &Path,
     profile: BuildProfile,
     target: TargetPlatform,
-    role: ImportRole,
+    role: RuntimeRole,
     options: BuildOptions,
 ) -> Result<acacia_editor_protocol::build::BuildReport, BuildError> {
     let (report, result) = build_project_report_outcome(project_dir, profile, target, role, options);
@@ -264,7 +264,7 @@ pub fn build_project_report_outcome(
     project_dir: &Path,
     profile: BuildProfile,
     target: TargetPlatform,
-    role: ImportRole,
+    role: RuntimeRole,
     options: BuildOptions,
 ) -> (acacia_editor_protocol::build::BuildReport, Result<PathBuf, BuildError>) {
     use acacia_editor_protocol::build::{BuildProfileId, BuildReport, BuildResultKind};
@@ -307,7 +307,7 @@ fn build_project_outcome(
     project_dir: &Path,
     profile: BuildProfile,
     target: TargetPlatform,
-    role: ImportRole,
+    role: RuntimeRole,
     options: BuildOptions,
 ) -> BuildExecution {
     let _span = tracing::info_span!(
@@ -322,10 +322,7 @@ fn build_project_outcome(
         stages: Vec::new(),
         bundle_size: None,
     };
-    if role == ImportRole::Editor {
-        return empty_err(crate::error::HostBuildError::EditorRoleCannotBuildPlayer.into());
-    }
-    if role == ImportRole::Server && !target.supports_server_build() {
+    if role.is_server() && !target.supports_server_build() {
         return empty_err(
             crate::error::HostBuildError::ServerBuildUnsupported {
                 target: target.package_token(),
@@ -338,12 +335,7 @@ fn build_project_outcome(
         return empty_err(err);
     }
 
-    let ctx = match role {
-        ImportRole::Client => BuildContext::new_with_host(project_dir, profile, target, options.host.as_deref()),
-        ImportRole::Server => BuildContext::new_server_with_host(project_dir, profile, target, options.host.as_deref()),
-        ImportRole::Editor => unreachable!("editor role was rejected above"),
-    };
-    match ctx {
+    match BuildContext::new(project_dir, profile, target, role, options.host.as_deref()) {
         Ok(ctx) => build_context_outcome(ctx, options),
         Err(err) => empty_err(err),
     }
@@ -421,7 +413,7 @@ fn build_context_outcome(mut ctx: BuildContext, options: BuildOptions) -> BuildE
         "building {} for {} ({})",
         ctx.manifest.project.name,
         ctx.target.as_str(),
-        if ctx.is_server() {
+        if ctx.role.is_server() {
             format!("{}, server", ctx.profile.cargo_profile())
         } else {
             ctx.profile.cargo_profile().to_string()

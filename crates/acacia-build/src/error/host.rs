@@ -48,9 +48,6 @@ pub enum HostBuildError {
     #[error("generated host graph for a {profile} build contains forbidden runtime widening: {forbidden}")]
     ForbiddenRuntimeWidening { profile: &'static str, forbidden: String },
 
-    #[error("editor import role cannot produce a player build")]
-    EditorRoleCannotBuildPlayer,
-
     #[error("target '{target}' does not support dedicated server builds")]
     ServerBuildUnsupported { target: &'static str },
 

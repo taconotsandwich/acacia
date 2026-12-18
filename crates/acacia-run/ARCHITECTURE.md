@@ -56,11 +56,11 @@ with `--server`. `cmd_run` resolves the smoke duration and inspect
 config, rejects `--web-port` and `--no-open` off the Web target, and
 dispatches: Android, iOS Simulator and Web by name, any target that
 `supports_server_build` to the desktop runner, anything else is an error.
-Each runner builds with `ImportRole::Client`, locates its artifact,
+Each runner builds with `RuntimeRole::Client`, locates its artifact,
 deploys and launches. With a smoke duration it waits, checks the app is
 still alive and stops it; Android and iOS print the device log tail, and
 the Web server simply stops serving. `cmd_run_server` builds with
-`ImportRole::Server`, opens `BuildContext::new_server` and runs the
+`RuntimeRole::Server`, opens its `BuildContext` and runs the
 `linked_executable_path` to completion.
 
 ## Invariants and decisions
@@ -77,9 +77,10 @@ the Web server simply stops serving. `cmd_run_server` builds with
 
 ## Dependencies
 
-- `acacia-build` (builds, `BuildContext`, `TargetPlatform`,
-  `resolve_android_sdk`, `sanitize_identifier`), `acacia-project`
-  (`ProjectManifest`), `acacia-inspection` (`remote` wire format, tokens),
+- `acacia-asset` (`RuntimeRole`), `acacia-build` (builds,
+  `BuildContext`, `TargetPlatform`, `resolve_android_sdk`,
+  `sanitize_identifier`), `acacia-project` (`ProjectManifest`),
+  `acacia-inspection` (`remote` wire format, tokens),
   `acacia-process-supervisor` (`ProcessContainment`), `acacia-fs`
   (`find_executable` for `adb`, `xcrun`, `xcodebuild`; `test-support` in
   dev-dependencies for desktop player test fixtures).

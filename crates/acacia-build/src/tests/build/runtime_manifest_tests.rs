@@ -17,7 +17,14 @@ fn game_outputs_preserve_engine_identity() {
         "[project]\nname = \"identity\"\n[engine]\nversion = \"99.0.0\"\n[engine.packages]\nenabled = []\n",
     )
     .unwrap();
-    let ctx = BuildContext::new(dir.path(), BuildProfile::Dev, TargetPlatform::detect_host()).unwrap();
+    let ctx = BuildContext::new(
+        dir.path(),
+        BuildProfile::Dev,
+        TargetPlatform::detect_host(),
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
     step_write_runtime_manifest(&ctx).unwrap();
     write_runtime_build_receipt(&ctx, "acacia-runtime", "build", None).unwrap();
     let manifest = decode_runtime_manifest(&ctx);
@@ -65,7 +72,14 @@ format_version = {NODE_FORMAT}
     )
     .unwrap();
 
-    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::MacOS).unwrap();
+    let ctx = BuildContext::new(
+        project_dir,
+        BuildProfile::Dev,
+        TargetPlatform::MacOS,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
     step_pack_nodes(&ctx).unwrap();
     step_write_runtime_manifest(&ctx).unwrap();
 
@@ -100,7 +114,14 @@ software_adapter = "require"
     )
     .unwrap();
 
-    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::MacOS).unwrap();
+    let ctx = BuildContext::new(
+        project_dir,
+        BuildProfile::Dev,
+        TargetPlatform::MacOS,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
     step_write_runtime_manifest(&ctx).unwrap();
 
     let manifest = decode_runtime_manifest(&ctx);
@@ -141,7 +162,14 @@ format_version = {NODE_FORMAT}
     )
     .unwrap();
 
-    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Web).unwrap();
+    let ctx = BuildContext::new(
+        project_dir,
+        BuildProfile::Dev,
+        TargetPlatform::Web,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
     step_pack_nodes(&ctx).unwrap();
     step_write_runtime_manifest(&ctx).unwrap();
 
@@ -172,7 +200,14 @@ enabled = ["acacia-rendering2d", "acacia-import-gltf", "acacia-platform-macos"]
     )
     .unwrap();
 
-    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Web).unwrap();
+    let ctx = BuildContext::new(
+        project_dir,
+        BuildProfile::Dev,
+        TargetPlatform::Web,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
     step_write_runtime_manifest(&ctx).unwrap();
 
     let manifest = decode_runtime_manifest(&ctx);
@@ -197,11 +232,25 @@ fn runtime_manifest_lists_the_runtime_packages_of_the_role() {
     )
     .unwrap();
 
-    let client = BuildContext::new(dir.path(), BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let client = BuildContext::new(
+        dir.path(),
+        BuildProfile::Dev,
+        TargetPlatform::Linux,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
     step_write_runtime_manifest(&client).unwrap();
     assert_eq!(decode_runtime_manifest(&client).engine_packages, ["acacia-core", "acacia-http"]);
 
-    let server = BuildContext::new_server(dir.path(), BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let server = BuildContext::new(
+        dir.path(),
+        BuildProfile::Dev,
+        TargetPlatform::Linux,
+        RuntimeRole::Server,
+        None,
+    )
+    .unwrap();
     step_write_runtime_manifest(&server).unwrap();
     assert_eq!(
         decode_runtime_manifest(&server).engine_packages,
@@ -224,7 +273,14 @@ fn server_runtime_manifest_leaves_out_client_only_packages() {
     )
     .unwrap();
 
-    let client = BuildContext::new(dir.path(), BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let client = BuildContext::new(
+        dir.path(),
+        BuildProfile::Dev,
+        TargetPlatform::Linux,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
     step_write_runtime_manifest(&client).unwrap();
     assert_eq!(
         decode_runtime_manifest(&client).engine_packages,
@@ -237,7 +293,14 @@ fn server_runtime_manifest_leaves_out_client_only_packages() {
         ]
     );
 
-    let server = BuildContext::new_server(dir.path(), BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let server = BuildContext::new(
+        dir.path(),
+        BuildProfile::Dev,
+        TargetPlatform::Linux,
+        RuntimeRole::Server,
+        None,
+    )
+    .unwrap();
     step_write_runtime_manifest(&server).unwrap();
     assert_eq!(
         decode_runtime_manifest(&server).engine_packages,
@@ -270,7 +333,14 @@ enabled = []
         "max_save_slots = 5\nencryption = \"aes-256-gcm\"\nintegrity = \"hmac-sha256\"\nsecret_key_env = \"ACACIA_SAVE_KEY\"\n",
     );
 
-    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let ctx = BuildContext::new(
+        project_dir,
+        BuildProfile::Dev,
+        TargetPlatform::Linux,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
     step_write_runtime_manifest(&ctx).unwrap();
 
     let manifest = decode_runtime_manifest(&ctx);
@@ -305,7 +375,14 @@ enabled = []
         "encryption = \"rot13\"\n",
     );
 
-    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let ctx = BuildContext::new(
+        project_dir,
+        BuildProfile::Dev,
+        TargetPlatform::Linux,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
     let err = step_write_runtime_manifest(&ctx).unwrap_err();
     assert!(
         matches!(
@@ -342,7 +419,14 @@ enabled = []
         "integrity = \"hmac-sha256\"\n",
     );
 
-    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let ctx = BuildContext::new(
+        project_dir,
+        BuildProfile::Dev,
+        TargetPlatform::Linux,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
     let err = step_write_runtime_manifest(&ctx).unwrap_err();
     assert!(
         matches!(
@@ -376,7 +460,14 @@ enabled = []
     )
     .unwrap();
 
-    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let ctx = BuildContext::new(
+        project_dir,
+        BuildProfile::Dev,
+        TargetPlatform::Linux,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
     let stale_dir = ctx.build_dir.join("scripts-native");
     std::fs::create_dir_all(&stale_dir).unwrap();
     std::fs::write(stale_dir.join("field_map.bin"), b"stale").unwrap();
@@ -391,7 +482,7 @@ enabled = []
 #[test]
 fn missing_manifest_fails() {
     let dir = tempfile::tempdir().unwrap();
-    let result = BuildContext::new(dir.path(), BuildProfile::Dev, TargetPlatform::Linux);
+    let result = BuildContext::new(dir.path(), BuildProfile::Dev, TargetPlatform::Linux, RuntimeRole::Client, None);
     assert!(result.is_err());
 }
 
@@ -415,7 +506,14 @@ enabled = []
     // An absolute path with a trailing `.` component must be canonicalized so
     // every derived MSBuild and native build path stays anchored to the project.
     let noncanonical = dir.path().join(".");
-    let ctx = BuildContext::new(&noncanonical, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let ctx = BuildContext::new(
+        &noncanonical,
+        BuildProfile::Dev,
+        TargetPlatform::Linux,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
 
     assert!(ctx.project_dir.is_absolute());
     assert_eq!(ctx.project_dir, dunce::canonicalize(dir.path()).unwrap());
@@ -475,8 +573,8 @@ fn runtime_manifest_navigation_settings_follow_dimension_packages_for_both_roles
             "areas = [{ index = 2, name = \"Jump\", cost = 4.0 }]\n",
         );
         for ctx in [
-            BuildContext::new(dir.path(), BuildProfile::Dev, TargetPlatform::Linux).unwrap(),
-            BuildContext::new_server(dir.path(), BuildProfile::Dev, TargetPlatform::Linux).unwrap(),
+            BuildContext::new(dir.path(), BuildProfile::Dev, TargetPlatform::Linux, RuntimeRole::Client, None).unwrap(),
+            BuildContext::new(dir.path(), BuildProfile::Dev, TargetPlatform::Linux, RuntimeRole::Server, None).unwrap(),
         ] {
             step_copy_project_settings(&ctx).unwrap();
             step_write_runtime_manifest(&ctx).unwrap();

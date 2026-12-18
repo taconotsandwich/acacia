@@ -37,7 +37,7 @@ compression = "{group}"
         write_import_output(dir.path(), &test_target(), *id, name, &[42; 512]);
     }
     write_project_registry(dir.path(), &write_registry_toml(&assets));
-    let ctx = BuildContext::new(dir.path(), profile, TargetPlatform::Linux).unwrap();
+    let ctx = BuildContext::new(dir.path(), profile, TargetPlatform::Linux, RuntimeRole::Client, None).unwrap();
     (dir, ctx)
 }
 

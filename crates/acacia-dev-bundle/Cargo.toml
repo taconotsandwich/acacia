@@ -15,6 +15,7 @@ scripting-rs = ["acacia-build/scripting-rs"]
 
 [dependencies]
 acacia-dev-support = { path = "../acacia-dev-support" }
+acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
 acacia-build = { path = "../acacia-build", default-features = false }
 acacia-project = { path = "../acacia-project" }
 acacia-engine-identity = { path = "../acacia-engine-identity", features = ["capture"] }

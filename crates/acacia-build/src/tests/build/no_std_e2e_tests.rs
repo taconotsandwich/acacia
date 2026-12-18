@@ -14,10 +14,10 @@ fn no_std_desktop_shell_builds_and_runs_once() {
         &project_dir,
         BuildProfile::Release,
         host,
-        ImportRole::Client,
+        RuntimeRole::Client,
     )
     .expect("desktop no_std build should succeed");
-    let ctx = BuildContext::new(&project_dir, BuildProfile::Release, host)
+    let ctx = BuildContext::new(&project_dir, BuildProfile::Release, host, RuntimeRole::Client, None)
         .expect("resolve the no_std build output");
     let executable = ctx
         .linked_executable_path()

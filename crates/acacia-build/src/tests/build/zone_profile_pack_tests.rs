@@ -137,7 +137,14 @@ fields = [{ name = "enabled", overrides = true, value = true }]
         &bytes,
     );
 
-    let ctx = BuildContext::new(project_root, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let ctx = BuildContext::new(
+        project_root,
+        BuildProfile::Dev,
+        TargetPlatform::Linux,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
     let err = step_pack_content_groups(&ctx).unwrap_err();
     assert!(
         matches!(
@@ -187,7 +194,14 @@ fields = [{ name = "enabled", overrides = true, value = true }]
         &bytes,
     );
 
-    let ctx = BuildContext::new(project_root, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let ctx = BuildContext::new(
+        project_root,
+        BuildProfile::Dev,
+        TargetPlatform::Linux,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
     step_pack_content_groups(&ctx).unwrap();
 }
 
@@ -289,7 +303,14 @@ fields = [
         &valid_bytes,
     );
 
-    let mut ctx = BuildContext::new(project_root, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let mut ctx = BuildContext::new(
+        project_root,
+        BuildProfile::Dev,
+        TargetPlatform::Linux,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
     ctx.native_zone_schemas = vec![native_schema.clone()];
     ctx.managed_zone_schema_manifest = Some(managed_manifest.clone());
     step_pack_content_groups(&ctx).unwrap();
@@ -434,7 +455,14 @@ fields = [
         );
     };
 
-    let ctx = BuildContext::new(project_root, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let ctx = BuildContext::new(
+        project_root,
+        BuildProfile::Dev,
+        TargetPlatform::Linux,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
 
     // Empty audio.bus is rejected at pack time.
     publish_reverb("");
@@ -509,7 +537,7 @@ fn build_zone_registry_loads_default_managed_manifest_for_native_and_web() {
         let dir = tempfile::tempdir().unwrap();
         let project_root = dir.path();
         write_test_project_toml(project_root, &[], "");
-        let ctx = BuildContext::new(project_root, BuildProfile::Dev, target).unwrap();
+        let ctx = BuildContext::new(project_root, BuildProfile::Dev, target, RuntimeRole::Client, None).unwrap();
         let manifest_path = ctx.build_dir.join(subdir).join("zone_schema_manifest.json");
         std::fs::create_dir_all(manifest_path.parent().unwrap()).unwrap();
         std::fs::write(
@@ -562,11 +590,25 @@ fn build_zone_registry_registers_engine_schemas_only_for_packages_in_the_role_ru
             .collect::<Vec<_>>()
     };
 
-    let client = BuildContext::new(project_root, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let client = BuildContext::new(
+        project_root,
+        BuildProfile::Dev,
+        TargetPlatform::Linux,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
     let client_types = type_names(&client);
     assert!(client_types.iter().any(|name| name == "acacia.post.Bloom"), "{client_types:?}");
     assert!(client_types.iter().any(|name| name == "acacia.audio.ReverbSend"), "{client_types:?}");
 
-    let server = BuildContext::new_server(project_root, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let server = BuildContext::new(
+        project_root,
+        BuildProfile::Dev,
+        TargetPlatform::Linux,
+        RuntimeRole::Server,
+        None,
+    )
+    .unwrap();
     assert_eq!(type_names(&server), Vec::<String>::new());
 }

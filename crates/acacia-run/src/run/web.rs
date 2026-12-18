@@ -6,8 +6,9 @@ use std::process::Command;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+use acacia_asset::RuntimeRole;
 use acacia_build::cmd_build;
-use acacia_build::{BuildProfile, ImportRole, TargetPlatform};
+use acacia_build::{BuildProfile, TargetPlatform};
 
 use super::web_relay::{PrefixedStream, WebInspectRelay};
 use crate::error::RunError;
@@ -23,7 +24,7 @@ pub(super) fn run_web(
     open_browser: bool,
     inspect: Option<RunInspectConfig>,
 ) -> Result<(), RunError> {
-    cmd_build(project_dir, profile, TargetPlatform::Web, ImportRole::Client).map_err(RunError::from)?;
+    cmd_build(project_dir, profile, TargetPlatform::Web, RuntimeRole::Client).map_err(RunError::from)?;
 
     let bundle_dir = project_dir
         .join("builds")

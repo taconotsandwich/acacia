@@ -3,6 +3,7 @@ use crate::{
     build::context::TestBuildHost,
     platform::{BuildProfile, TargetPlatform},
 };
+use acacia_asset::RuntimeRole;
 use std::path::Path;
 
 fn context(project: &Path, testing: bool) -> BuildContext {
@@ -11,7 +12,14 @@ fn context(project: &Path, testing: bool) -> BuildContext {
         "[project]\nname = \"web-bridge\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n",
     )
     .unwrap();
-    let mut ctx = BuildContext::new(project, BuildProfile::Dev, TargetPlatform::Web).unwrap();
+    let mut ctx = BuildContext::new(
+        project,
+        BuildProfile::Dev,
+        TargetPlatform::Web,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
     if testing {
         ctx.test_host = Some(TestBuildHost::Player);
     }
