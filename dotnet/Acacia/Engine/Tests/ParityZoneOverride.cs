@@ -8,18 +8,19 @@ public partial struct ParityZoneOverride
 {
     public ParityZoneOverride() { }
 
-    [ZoneField(Blend = ZoneBlend.Lerp, Range = new double[] { 0.0, 10.0 }, Units = "m")]
-    public ZoneValue<float> Distance { get; set; } = ZoneValue<float>.Inherit(2.0f);
+    [ZoneField(Blend = SettingBlend.Lerp, Range = new double[] { 0.0, 10.0 }, Units = "m")]
+    public SettingOverride<float> Distance { get; set; } = SettingOverride<float>.Inherit(2.0f);
 
-    [ZoneField(Blend = ZoneBlend.Lerp, Label = "Tint Color")]
-    public ZoneValue<Color> Tint { get; set; } = ZoneValue<Color>.Inherit(Color.Black);
+    [ZoneField(Blend = SettingBlend.Lerp, Label = "Tint Color")]
+    public SettingOverride<Color> Tint { get; set; } = SettingOverride<Color>.Inherit(Color.Black);
 
-    [ZoneField(Blend = ZoneBlend.Step)]
-    public ZoneValue<ParitySampleMode> Mode { get; set; } = ZoneValue<ParitySampleMode>.Inherit(ParitySampleMode.Off);
+    [ZoneField(Blend = SettingBlend.Step)]
+    public SettingOverride<ParitySampleMode> Mode { get; set; } =
+        SettingOverride<ParitySampleMode>.Inherit(ParitySampleMode.Off);
 
-    [ZoneField(Blend = ZoneBlend.Step, AssetType = "acacia.image.texture")]
-    public ZoneValue<AssetId> Lut { get; set; } = ZoneValue<AssetId>.Inherit(AssetId.Empty);
+    [ZoneField(Blend = SettingBlend.Step, AssetType = "acacia.image.texture")]
+    public SettingOverride<AssetId> Lut { get; set; } = SettingOverride<AssetId>.Inherit(AssetId.Empty);
 
-    [ZoneField(Blend = ZoneBlend.Step, NameScope = "anchor")]
-    public ZoneValue<string> Anchor { get; set; } = ZoneValue<string>.Inherit(string.Empty);
+    [ZoneField(Blend = SettingBlend.Step, NameScope = "anchor")]
+    public SettingOverride<string> Anchor { get; set; } = SettingOverride<string>.Inherit(string.Empty);
 }

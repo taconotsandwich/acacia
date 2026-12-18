@@ -117,7 +117,7 @@ public sealed class ZoneQueryRuntimeTests
                 Assert.Empty(q2d.Contributions(parity));
                 Assert.Empty(q2d.Contributions(dynamicParity, _ => true));
 
-                var baseOverride = new ParityZoneOverride { Distance = ZoneValue<float>.Set(9.5f) };
+                var baseOverride = new ParityZoneOverride { Distance = SettingOverride<float>.Set(9.5f) };
                 Assert.Equal(9.5f, q2d.Resolve(parity, baseOverride).Distance.Value);
 
                 var reserveErr = Assert.Throws<ZoneError>(() => buffer.Reserve(16));
@@ -142,10 +142,10 @@ public sealed class ZoneQueryRuntimeTests
                 Assert.Equal(ZoneLayerMask.Default, q3d.Layers);
                 Assert.Empty(shared.Contributions(parity));
 
-                var block = new ZoneFieldBlock(dynamicParity);
-                block.Set("distance", ZoneValue<ZoneFieldValue>.Set(new ZoneFieldValue.F32(6.25f)));
+                var block = new SettingBlock(dynamicParity.Schema);
+                block.Set("distance", SettingOverride<SettingValue>.Set(new SettingValue.F32(6.25f)));
                 var resolvedBlock = shared.Resolve(dynamicParity, block, _ => true);
-                Assert.Equal(new ZoneFieldValue.F32(6.25f), resolvedBlock.Get("distance").Value);
+                Assert.Equal(new SettingValue.F32(6.25f), resolvedBlock.Get("distance").Value);
             }
 
             Assert.Equal(
@@ -155,7 +155,7 @@ public sealed class ZoneQueryRuntimeTests
                         Vector2.Zero,
                         ZoneLayerMask.All,
                         parity,
-                        new ParityZoneOverride { Distance = ZoneValue<float>.Set(4.25f) }
+                        new ParityZoneOverride { Distance = SettingOverride<float>.Set(4.25f) }
                     )
                     .Distance.Value
             );
@@ -166,7 +166,7 @@ public sealed class ZoneQueryRuntimeTests
                         Vector3.Zero,
                         ZoneLayerMask.All,
                         parity,
-                        new ParityZoneOverride { Distance = ZoneValue<float>.Set(7.75f) }
+                        new ParityZoneOverride { Distance = SettingOverride<float>.Set(7.75f) }
                     )
                     .Distance.Value
             );

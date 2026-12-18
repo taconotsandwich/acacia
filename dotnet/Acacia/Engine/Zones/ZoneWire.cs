@@ -4,17 +4,18 @@ namespace Acacia.Engine.Zones;
 
 internal static class ZoneWire
 {
-    internal static byte[] EncodeSchema(ZoneSchema schema) => BinaryValueWriter.EncodeTable(SchemaValue(schema));
+    internal static byte[] EncodeSchema(SettingSchema schema, ZoneResolveMode resolveMode) =>
+        BinaryValueWriter.EncodeTable(SchemaValue(schema, resolveMode));
 
-    internal static Dictionary<string, object> SchemaValue(ZoneSchema schema) =>
+    internal static Dictionary<string, object> SchemaValue(SettingSchema schema, ZoneResolveMode resolveMode) =>
         new(StringComparer.Ordinal)
         {
             ["type_name"] = schema.TypeName,
-            ["resolve_mode"] = schema.ResolveMode.ToString(),
+            ["resolve_mode"] = resolveMode.ToString(),
             ["fields"] = schema.Fields.Select(field => (object)FieldValue(field)).ToArray(),
         };
 
-    private static Dictionary<string, object> FieldValue(ZoneFieldSchema field)
+    private static Dictionary<string, object> FieldValue(SettingField field)
     {
         var value = new Dictionary<string, object>(StringComparer.Ordinal)
         {
@@ -38,7 +39,7 @@ internal static class ZoneWire
                 )
                 .ToArray(),
         };
-        if (field.Range is ZoneRange range)
+        if (field.Range is SettingRange range)
         {
             var bounds = new Dictionary<string, object>(StringComparer.Ordinal);
             if (range.Min is double min)
@@ -51,24 +52,29 @@ internal static class ZoneWire
             value["asset_type"] = field.AssetType;
         if (field.NameScope != null)
             value["name_scope"] = field.NameScope;
+        if (field.FormerNames.Count > 0)
+            value["former_names"] = field.FormerNames.Select(name => (object)name).ToArray();
         return value;
     }
 
-    internal static ZoneSchema DecodeSchema(byte[] bytes) => Schema(BinaryValueReader.DecodeTable(bytes));
+    internal static (SettingSchema Schema, ZoneResolveMode ResolveMode) DecodeSchema(byte[] bytes) =>
+        Schema(BinaryValueReader.DecodeTable(bytes));
 
-    internal static ZoneSchema Schema(IReadOnlyDictionary<string, object> value)
+    internal static (SettingSchema Schema, ZoneResolveMode ResolveMode) Schema(
+        IReadOnlyDictionary<string, object> value
+    )
     {
         var fields = ((IReadOnlyList<object>)value["fields"]).Select(item =>
         {
             var field = (IReadOnlyDictionary<string, object>)item;
-            var kind = Enum.Parse<ZoneValueKind>((string)field["value_kind"]);
+            var kind = Enum.Parse<SettingValueKind>((string)field["value_kind"]);
             var tagged = (IReadOnlyDictionary<string, object>)field["default_value"];
-            var @default = ZoneFieldValue.FromWire(kind, tagged[kind.ToString()]);
-            ZoneRange? range = null;
+            var @default = SettingValue.FromWire(kind, tagged[kind.ToString()]);
+            SettingRange? range = null;
             if (field.TryGetValue("range", out var bounds))
             {
                 var table = (IReadOnlyDictionary<string, object>)bounds;
-                range = new ZoneRange(
+                range = new SettingRange(
                     table.TryGetValue("min", out var min) ? Convert.ToDouble(min) : null,
                     table.TryGetValue("max", out var max) ? Convert.ToDouble(max) : null
                 );
@@ -76,25 +82,27 @@ internal static class ZoneWire
             var enums = ((IReadOnlyList<object>)field["enum_values"]).Select(item =>
             {
                 var entry = (IReadOnlyDictionary<string, object>)item;
-                return new ZoneEnumValue((string)entry["name"], checked((int)(long)entry["value"]));
+                return new SettingEnumValue((string)entry["name"], checked((int)(long)entry["value"]));
             });
-            return new ZoneFieldSchema(
+            return new SettingField(
                 (string)field["name"],
                 kind,
                 @default,
-                Enum.Parse<ZoneBlend>((string)field["blend"]),
+                Enum.Parse<SettingBlend>((string)field["blend"]),
                 (string)field["label"],
                 (string)field["units"],
                 range,
                 enums,
                 field.TryGetValue("asset_type", out var assetType) ? (string)assetType : null,
-                field.TryGetValue("name_scope", out var scope) ? (string)scope : null
+                field.TryGetValue("name_scope", out var scope) ? (string)scope : null,
+                field.TryGetValue("former_names", out var former)
+                    ? ((IReadOnlyList<object>)former).Select(name => (string)name)
+                    : null
             );
         });
-        return new ZoneSchema(
-            (string)value["type_name"],
-            Enum.Parse<ZoneResolveMode>((string)value["resolve_mode"]),
-            fields
+        return (
+            new SettingSchema((string)value["type_name"], fields),
+            Enum.Parse<ZoneResolveMode>((string)value["resolve_mode"])
         );
     }
 }

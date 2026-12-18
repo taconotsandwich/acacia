@@ -7,6 +7,6 @@ public partial struct TonemapOverride
 {
     public TonemapOverride() { }
 
-    [ZoneField(Blend = ZoneBlend.Lerp)]
-    public ZoneValue<float> Contrast { get; set; } = ZoneValue<float>.Inherit(1.0f);
+    [ZoneField(Blend = SettingBlend.Lerp)]
+    public SettingOverride<float> Contrast { get; set; } = SettingOverride<float>.Inherit(1.0f);
 }

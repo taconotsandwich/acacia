@@ -1,10 +1,9 @@
 use acacia_core::AssetId;
+use acacia_core::SettingBlend;
 use acacia_ecs::WorldTransform3D;
 use acacia_loader::Handle;
 use acacia_render::{AcaciaRenderFeature, RenderGraph};
-use acacia_zone::{
-    Zone2D, Zone3D, ZoneBlend, ZoneLayerMask, ZoneOverrideRegistry, ZoneProfile, ZoneQuery, ZoneShape3D, Zones,
-};
+use acacia_zone::{Zone2D, Zone3D, ZoneLayerMask, ZoneOverrideRegistry, ZoneProfile, ZoneQuery, ZoneShape3D, Zones};
 use glam::{Quat, Vec2, Vec3};
 
 #[derive(Clone, Copy)]
@@ -74,8 +73,8 @@ fn dim_grey_look(world: &World) -> ZoneProfile {
         .with(
             &registry.register().unwrap(),
             BloomOverride {
-                threshold: ZoneValue::set(2.0),
-                intensity: ZoneValue::set(0.0),
+                threshold: SettingOverride::set(2.0),
+                intensity: SettingOverride::set(0.0),
                 ..BloomOverride::default()
             },
         )
@@ -83,7 +82,7 @@ fn dim_grey_look(world: &World) -> ZoneProfile {
         .with(
             &registry.register().unwrap(),
             ColorGradingOverride {
-                saturation: ZoneValue::set(0.0),
+                saturation: SettingOverride::set(0.0),
                 ..ColorGradingOverride::default()
             },
         )
@@ -91,7 +90,7 @@ fn dim_grey_look(world: &World) -> ZoneProfile {
         .with(
             &registry.register().unwrap(),
             TonemapOverride {
-                contrast: ZoneValue::set(2.0),
+                contrast: SettingOverride::set(2.0),
             },
         )
         .unwrap()
@@ -144,7 +143,7 @@ fn a_global_2d_zone_tunes_the_views_of_2d_cameras_only() {
             .with(
                 &binding,
                 TonemapOverride {
-                    contrast: ZoneValue::set(0.5),
+                    contrast: SettingOverride::set(0.5),
                 },
             )
             .unwrap()
@@ -196,7 +195,7 @@ fn plain_look(world: &World) -> ZoneProfile {
         .with(
             &registry.register().unwrap(),
             BloomOverride {
-                enabled: ZoneValue::set(false),
+                enabled: SettingOverride::set(false),
                 ..BloomOverride::default()
             },
         )
@@ -204,7 +203,7 @@ fn plain_look(world: &World) -> ZoneProfile {
         .with(
             &registry.register().unwrap(),
             ColorGradingOverride {
-                enabled: ZoneValue::set(false),
+                enabled: SettingOverride::set(false),
                 ..ColorGradingOverride::default()
             },
         )
@@ -262,7 +261,7 @@ fn a_zone_cannot_add_an_effect_the_renderer_switches_off() {
                 .register()
                 .unwrap(),
             BloomOverride {
-                enabled: ZoneValue::set(true),
+                enabled: SettingOverride::set(true),
                 ..BloomOverride::default()
             },
         )
@@ -273,7 +272,7 @@ fn a_zone_cannot_add_an_effect_the_renderer_switches_off() {
                 .register()
                 .unwrap(),
             ColorGradingOverride {
-                enabled: ZoneValue::set(true),
+                enabled: SettingOverride::set(true),
                 ..ColorGradingOverride::default()
             },
         )
@@ -306,10 +305,10 @@ fn the_post_effects_register_their_zone_overrides() {
             .map(|f| (f.name.as_str(), f.blend))
             .collect::<Vec<_>>(),
         [
-            ("enabled", ZoneBlend::Step),
-            ("threshold", ZoneBlend::Lerp),
-            ("intensity", ZoneBlend::Lerp),
-            ("scatter", ZoneBlend::Lerp),
+            ("enabled", SettingBlend::Step),
+            ("threshold", SettingBlend::Lerp),
+            ("intensity", SettingBlend::Lerp),
+            ("scatter", SettingBlend::Lerp),
         ]
     );
     let grading = registry
@@ -325,12 +324,12 @@ fn the_post_effects_register_their_zone_overrides() {
             .map(|f| (f.name.as_str(), f.blend))
             .collect::<Vec<_>>(),
         [
-            ("enabled", ZoneBlend::Step),
-            ("post_exposure", ZoneBlend::Lerp),
-            ("contrast", ZoneBlend::Lerp),
-            ("saturation", ZoneBlend::Lerp),
-            ("temperature", ZoneBlend::Lerp),
-            ("tint", ZoneBlend::Lerp),
+            ("enabled", SettingBlend::Step),
+            ("post_exposure", SettingBlend::Lerp),
+            ("contrast", SettingBlend::Lerp),
+            ("saturation", SettingBlend::Lerp),
+            ("temperature", SettingBlend::Lerp),
+            ("tint", SettingBlend::Lerp),
         ]
     );
     let tonemap = registry
@@ -345,7 +344,7 @@ fn the_post_effects_register_their_zone_overrides() {
             .iter()
             .map(|f| (f.name.as_str(), f.blend))
             .collect::<Vec<_>>(),
-        [("contrast", ZoneBlend::Lerp)]
+        [("contrast", SettingBlend::Lerp)]
     );
 
     assert_eq!(BloomOverride::schema().type_name, "acacia.post.Bloom");

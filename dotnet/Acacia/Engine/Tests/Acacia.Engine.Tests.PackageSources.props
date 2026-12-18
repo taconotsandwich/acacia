@@ -252,6 +252,7 @@
     <Compile Include="UnifiedComponentLookupTests.cs" />
     <Compile Include="Vector3IntTests.cs" />
     <Compile Include="VideoFfiAvailability.cs" />
+    <Compile Include="SettingSchemaTests.cs" />
     <Compile Include="Zone2DTests.cs" />
     <Compile Include="Zone3DTests.cs" />
     <Compile Include="ZoneGeometryTests.cs" />

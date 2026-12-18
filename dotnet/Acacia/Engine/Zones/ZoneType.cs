@@ -3,61 +3,75 @@ namespace Acacia.Engine.Zones;
 public sealed class ZoneType<T> : IDisposable
 {
     internal ulong Handle { get; private set; }
-    private Func<T, ZoneFieldBlock>? _encode;
-    private Func<ZoneFieldBlock, T>? _decode;
-    private readonly ZoneSchema? _expected;
+    private Func<T, SettingBlock>? _encode;
+    private Func<SettingBlock, T>? _decode;
+    private readonly SettingSchema? _expected;
+    private readonly ZoneResolveMode _expectedMode;
 
     internal ZoneType(
         ulong handle,
-        Func<T, ZoneFieldBlock> encode,
-        Func<ZoneFieldBlock, T> decode,
-        ZoneSchema? expected = null
+        Func<T, SettingBlock> encode,
+        Func<SettingBlock, T> decode,
+        SettingSchema? expected = null,
+        ZoneResolveMode expectedMode = default
     )
     {
         Handle = handle;
         _encode = encode;
         _decode = decode;
         _expected = expected;
+        _expectedMode = expectedMode;
     }
 
-    public ZoneSchema Schema
+    public SettingSchema Schema => Describe().Schema;
+
+    public ZoneResolveMode ResolveMode => Describe().ResolveMode;
+
+    private (SettingSchema Schema, ZoneResolveMode ResolveMode) Describe()
     {
-        get
-        {
-            RequireLive();
-            var schema = ZoneWire.DecodeSchema(
+        RequireLive();
+        var described = ZoneError.Translate(() =>
+            ZoneWire.DecodeSchema(
                 ZoneNative.Read(
                     (buffer, size, needed) => NativeMethods.acacia_zone_type_schema(Handle, buffer, size, needed)
                 )
-            );
-            if (
-                _expected != null
-                && !ZoneWire.EncodeSchema(schema).AsSpan().SequenceEqual(ZoneWire.EncodeSchema(_expected))
             )
-            {
-                throw new ZoneError(
-                    ZoneErrorCode.SchemaConflict,
-                    "Managed codec differs from the registered schema.",
-                    typeName: schema.TypeName
-                );
-            }
-            return schema;
+        );
+        if (
+            _expected != null
+            && !ZoneWire
+                .EncodeSchema(described.Schema, described.ResolveMode)
+                .AsSpan()
+                .SequenceEqual(ZoneWire.EncodeSchema(_expected, _expectedMode))
+        )
+        {
+            throw new ZoneError(
+                ZoneErrorCode.SchemaConflict,
+                "Managed codec differs from the registered schema.",
+                typeName: described.Schema.TypeName
+            );
         }
+        return described;
     }
 
-    internal ZoneFieldBlock Encode(T value)
+    internal SettingBlock Encode(T value)
     {
-        var schema = Schema;
-        var block = _encode!(value);
-        if (!ZoneWire.EncodeSchema(schema).AsSpan().SequenceEqual(ZoneWire.EncodeSchema(block.Schema)))
+        var (schema, resolveMode) = Describe();
+        var block = ZoneError.Translate(() => _encode!(value));
+        if (
+            !ZoneWire
+                .EncodeSchema(schema, resolveMode)
+                .AsSpan()
+                .SequenceEqual(ZoneWire.EncodeSchema(block.Schema, resolveMode))
+        )
             throw new ZoneError(ZoneErrorCode.SchemaConflict, "Field block differs from its binding.");
         return block;
     }
 
-    internal T Decode(ZoneFieldBlock block)
+    internal T Decode(SettingBlock block)
     {
         _ = Schema;
-        return _decode!(block);
+        return ZoneError.Translate(() => _decode!(block));
     }
 
     private void RequireLive()

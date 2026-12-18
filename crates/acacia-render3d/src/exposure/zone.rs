@@ -1,8 +1,9 @@
 //! The exposure a zone overrides for the 3D cameras it reaches.
 
 use acacia_core::Entity;
+use acacia_core::SettingOverride;
 use acacia_ecs::{World, WorldTransform3D};
-use acacia_zone::{ZoneValue, Zones};
+use acacia_zone::Zones;
 
 use super::ExposureSettings;
 use crate::camera3d::Camera3D;
@@ -16,34 +17,34 @@ use crate::camera3d::Camera3D;
 pub struct ExposureOverride {
     /// The EV100 a Fixed camera exposes at, and an Automatic one starts from.
     #[zone_field(blend = Lerp, units = "EV100")]
-    pub ev100: ZoneValue<f32>,
+    pub ev100: SettingOverride<f32>,
     /// Stops added to the exposure in every mode.
     #[zone_field(blend = Lerp, units = "stops")]
-    pub compensation: ZoneValue<f32>,
+    pub compensation: SettingOverride<f32>,
     /// The darkest EV100 automatic exposure goes to.
     #[zone_field(blend = Lerp, units = "EV100")]
-    pub min_ev100: ZoneValue<f32>,
+    pub min_ev100: SettingOverride<f32>,
     /// The brightest EV100 automatic exposure goes to.
     #[zone_field(blend = Lerp, units = "EV100")]
-    pub max_ev100: ZoneValue<f32>,
+    pub max_ev100: SettingOverride<f32>,
 }
 
 impl ExposureOverride {
     pub fn inherit(ev100: f32, compensation: f32, min_ev100: f32, max_ev100: f32) -> Self {
         Self {
-            ev100: ZoneValue::inherit(ev100),
-            compensation: ZoneValue::inherit(compensation),
-            min_ev100: ZoneValue::inherit(min_ev100),
-            max_ev100: ZoneValue::inherit(max_ev100),
+            ev100: SettingOverride::inherit(ev100),
+            compensation: SettingOverride::inherit(compensation),
+            min_ev100: SettingOverride::inherit(min_ev100),
+            max_ev100: SettingOverride::inherit(max_ev100),
         }
     }
     /// The override that sets nothing and holds `settings`' values.
     pub(crate) fn from_base(settings: &ExposureSettings) -> Self {
         Self {
-            ev100: ZoneValue::inherit(settings.ev100),
-            compensation: ZoneValue::inherit(settings.compensation),
-            min_ev100: ZoneValue::inherit(settings.min_ev100),
-            max_ev100: ZoneValue::inherit(settings.max_ev100),
+            ev100: SettingOverride::inherit(settings.ev100),
+            compensation: SettingOverride::inherit(settings.compensation),
+            min_ev100: SettingOverride::inherit(settings.min_ev100),
+            max_ev100: SettingOverride::inherit(settings.max_ev100),
         }
     }
 

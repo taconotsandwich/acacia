@@ -6,9 +6,10 @@ use glam::{Vec2, Vec3};
 
 use crate as zone_api;
 use crate::{
-    Zone2D, Zone3D, ZoneFieldBlock, ZoneGeometry2D, ZoneGeometry3D, ZoneLayerMask, ZoneOverride, ZoneOverrideRegistry,
-    ZoneQueryBuffer, Zones,
+    Zone2D, Zone3D, ZoneGeometry2D, ZoneGeometry3D, ZoneLayerMask, ZoneOverride, ZoneOverrideRegistry, ZoneQueryBuffer,
+    Zones,
 };
+use acacia_core::SettingBlock;
 
 #[allow(dead_code, reason = "benchmark functions share the untimed correctness fixtures")]
 #[path = "../../benches/support/zone.rs"]
@@ -530,7 +531,7 @@ fn ordered_and_normalized_resolve_allocations_are_bounded() {
         .bind(&workload::Fog::schema().type_name)
         .unwrap();
     let dyn_bases: Vec<_> = (0..POINTS_3D.len())
-        .map(|_| ZoneFieldBlock::new(&dyn_fog).unwrap())
+        .map(|_| SettingBlock::try_from(&dyn_fog).unwrap())
         .collect();
     let ((), dyn_3d_allocs) = allocations_during(|| {
         for (point, dyn_base) in POINTS_3D.into_iter().zip(dyn_bases) {

@@ -3,6 +3,7 @@
 use std::path::Path;
 
 use acacia_asset::ProjectImportStore;
+use acacia_core::SettingValueKind;
 use acacia_core::{Asset, AssetId};
 use acacia_editor::package::{AssetKindClaim, AssetKindProvider, InspectorActionProvider, NewAssetProvider};
 use acacia_editor::presentation::inspector::InspectorRow;
@@ -14,7 +15,7 @@ use acacia_editor::project::{
 use acacia_editor::session::{EditorCommandResult, EditorRefreshHint, EditorSession};
 use acacia_editor::state::{EditorState, FieldHints, FieldRange, InspectorField};
 use acacia_import::ProjectImportService;
-use acacia_zone::{ZoneProfile, ZoneValueKind};
+use acacia_zone::ZoneProfile;
 
 use crate::name_scope::{ZoneNameScopeProvider, diagnose_target, registered_providers, resolve_choices};
 
@@ -207,15 +208,15 @@ fn push_known_field_rows(
 
     let value_key = format!("{VALUE_PREFIX}{type_name}:{}", field.name);
     let editor_kind = match schema.value_kind {
-        ZoneValueKind::Bool => "bool",
-        ZoneValueKind::I32 | ZoneValueKind::U32 | ZoneValueKind::F32 => "text",
-        ZoneValueKind::Vec2 => "vec2",
-        ZoneValueKind::Vec3 => "vec3",
-        ZoneValueKind::Vec4 => "vec4",
-        ZoneValueKind::Color => "color",
-        ZoneValueKind::Enum => "enum",
-        ZoneValueKind::AssetReference => "asset",
-        ZoneValueKind::NameReference => {
+        SettingValueKind::Bool => "bool",
+        SettingValueKind::I32 | SettingValueKind::U32 | SettingValueKind::F32 => "text",
+        SettingValueKind::Vec2 => "vec2",
+        SettingValueKind::Vec3 => "vec3",
+        SettingValueKind::Vec4 => "vec4",
+        SettingValueKind::Color => "color",
+        SettingValueKind::Enum => "enum",
+        SettingValueKind::AssetReference => "asset",
+        SettingValueKind::NameReference => {
             if let Some(scope) = schema.name_scope.as_deref() {
                 let (has_provider, _) = resolve_choices(providers, project_dir, scope);
                 if has_provider { "enum" } else { "text" }
@@ -237,23 +238,23 @@ fn push_known_field_rows(
             range: Some(FieldRange {
                 min,
                 max,
-                whole: matches!(schema.value_kind, ZoneValueKind::I32 | ZoneValueKind::U32),
+                whole: matches!(schema.value_kind, SettingValueKind::I32 | SettingValueKind::U32),
             }),
             ..FieldHints::default()
         };
     }
 
     match schema.value_kind {
-        ZoneValueKind::Enum => {
+        SettingValueKind::Enum => {
             value_row.enum_variants = schema.enum_values.iter().map(|c| c.name.clone()).collect();
             value_row.option_values = schema.enum_values.iter().map(|c| c.name.clone()).collect();
             rows.push(value_row);
         }
-        ZoneValueKind::AssetReference => {
+        SettingValueKind::AssetReference => {
             value_row.asset_type = schema.asset_type.clone();
             rows.push(value_row);
         }
-        ZoneValueKind::NameReference => {
+        SettingValueKind::NameReference => {
             if editor_kind == "enum"
                 && let Some(scope) = schema.name_scope.as_deref()
             {

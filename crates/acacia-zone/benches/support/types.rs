@@ -1,148 +1,149 @@
 use acacia_ecs::World;
 use glam::Vec3;
 
-use super::zone_api::{ZoneOverride, ZoneOverrideRegistry, ZoneRange, ZoneType, ZoneValue, Zones};
+use super::zone_api::{ZoneOverride, ZoneOverrideRegistry, ZoneType, Zones};
+use acacia_core::{SettingOverride, SettingRange};
 
 #[derive(Debug, Clone, PartialEq, Default, acacia_derive::ZoneOverride)]
 #[zone_override(type_name = "acacia.zone.tests.Fog", resolve_mode = Ordered)]
 pub struct Fog {
     #[zone_field(blend = Lerp)]
-    pub density: ZoneValue<f32>,
+    pub density: SettingOverride<f32>,
     #[zone_field(blend = Lerp)]
-    pub color: ZoneValue<Vec3>,
+    pub color: SettingOverride<Vec3>,
     #[zone_field(blend = Step)]
-    pub enabled: ZoneValue<bool>,
+    pub enabled: SettingOverride<bool>,
 }
 
 #[derive(Debug, Clone, PartialEq, Default, acacia_derive::ZoneOverride)]
 #[zone_override(type_name = "acacia.zone.tests.Wind", resolve_mode = Ordered)]
 pub struct Wind {
     #[zone_field(blend = Lerp)]
-    pub speed: ZoneValue<f32>,
+    pub speed: SettingOverride<f32>,
 }
 
 #[derive(Debug, Clone, PartialEq, Default, acacia_derive::ZoneOverride)]
 #[zone_override(type_name = "acacia.zone.bench.Bloom", resolve_mode = Ordered)]
 pub struct RenderBloom {
     #[zone_field(blend = Step)]
-    pub enabled: ZoneValue<bool>,
-    #[zone_field(blend = Lerp, range = ZoneRange { min: Some(0.0), max: Some(1000.0) })]
-    pub threshold: ZoneValue<f32>,
-    #[zone_field(blend = Lerp, range = ZoneRange { min: Some(0.0), max: Some(1000.0) })]
-    pub intensity: ZoneValue<f32>,
-    #[zone_field(blend = Lerp, range = ZoneRange { min: Some(0.0), max: Some(1.0) })]
-    pub scatter: ZoneValue<f32>,
+    pub enabled: SettingOverride<bool>,
+    #[zone_field(blend = Lerp, range = SettingRange { min: Some(0.0), max: Some(1000.0) })]
+    pub threshold: SettingOverride<f32>,
+    #[zone_field(blend = Lerp, range = SettingRange { min: Some(0.0), max: Some(1000.0) })]
+    pub intensity: SettingOverride<f32>,
+    #[zone_field(blend = Lerp, range = SettingRange { min: Some(0.0), max: Some(1.0) })]
+    pub scatter: SettingOverride<f32>,
 }
 
 #[derive(Debug, Clone, PartialEq, Default, acacia_derive::ZoneOverride)]
 #[zone_override(type_name = "acacia.zone.bench.ColorGrading", resolve_mode = Ordered)]
 pub struct RenderColorGrading {
     #[zone_field(blend = Step)]
-    pub enabled: ZoneValue<bool>,
-    #[zone_field(blend = Lerp, units = "stops", range = ZoneRange { min: Some(-10.0), max: Some(10.0) })]
-    pub post_exposure: ZoneValue<f32>,
-    #[zone_field(blend = Lerp, range = ZoneRange { min: Some(0.0), max: Some(4.0) })]
-    pub contrast: ZoneValue<f32>,
-    #[zone_field(blend = Lerp, range = ZoneRange { min: Some(0.0), max: Some(4.0) })]
-    pub saturation: ZoneValue<f32>,
-    #[zone_field(blend = Lerp, range = ZoneRange { min: Some(-1.0), max: Some(1.0) })]
-    pub temperature: ZoneValue<f32>,
-    #[zone_field(blend = Lerp, range = ZoneRange { min: Some(-1.0), max: Some(1.0) })]
-    pub tint: ZoneValue<f32>,
+    pub enabled: SettingOverride<bool>,
+    #[zone_field(blend = Lerp, units = "stops", range = SettingRange { min: Some(-10.0), max: Some(10.0) })]
+    pub post_exposure: SettingOverride<f32>,
+    #[zone_field(blend = Lerp, range = SettingRange { min: Some(0.0), max: Some(4.0) })]
+    pub contrast: SettingOverride<f32>,
+    #[zone_field(blend = Lerp, range = SettingRange { min: Some(0.0), max: Some(4.0) })]
+    pub saturation: SettingOverride<f32>,
+    #[zone_field(blend = Lerp, range = SettingRange { min: Some(-1.0), max: Some(1.0) })]
+    pub temperature: SettingOverride<f32>,
+    #[zone_field(blend = Lerp, range = SettingRange { min: Some(-1.0), max: Some(1.0) })]
+    pub tint: SettingOverride<f32>,
 }
 
 #[derive(Debug, Clone, PartialEq, Default, acacia_derive::ZoneOverride)]
 #[zone_override(type_name = "acacia.zone.bench.Tonemap", resolve_mode = Ordered)]
 pub struct RenderTonemap {
     #[zone_field(blend = Lerp)]
-    pub contrast: ZoneValue<f32>,
+    pub contrast: SettingOverride<f32>,
 }
 
 #[derive(Debug, Clone, PartialEq, Default, acacia_derive::ZoneOverride)]
 #[zone_override(type_name = "acacia.zone.bench.DepthOfField", resolve_mode = Ordered)]
 pub struct RenderDepthOfField {
     #[zone_field(blend = Step)]
-    pub enabled: ZoneValue<bool>,
-    #[zone_field(blend = Lerp, range = ZoneRange { min: Some(0.0), max: Some(1000.0) })]
-    pub max_blur_radius: ZoneValue<f32>,
+    pub enabled: SettingOverride<bool>,
+    #[zone_field(blend = Lerp, range = SettingRange { min: Some(0.0), max: Some(1000.0) })]
+    pub max_blur_radius: SettingOverride<f32>,
 }
 
 #[derive(Debug, Clone, PartialEq, Default, acacia_derive::ZoneOverride)]
 #[zone_override(type_name = "acacia.zone.bench.MotionBlur", resolve_mode = Ordered)]
 pub struct RenderMotionBlur {
     #[zone_field(blend = Step)]
-    pub enabled: ZoneValue<bool>,
-    #[zone_field(blend = Lerp, range = ZoneRange { min: Some(0.0), max: Some(1.0) })]
-    pub amount: ZoneValue<f32>,
-    #[zone_field(blend = Lerp, range = ZoneRange { min: Some(0.0), max: Some(1000.0) })]
-    pub max_blur_radius: ZoneValue<f32>,
+    pub enabled: SettingOverride<bool>,
+    #[zone_field(blend = Lerp, range = SettingRange { min: Some(0.0), max: Some(1.0) })]
+    pub amount: SettingOverride<f32>,
+    #[zone_field(blend = Lerp, range = SettingRange { min: Some(0.0), max: Some(1000.0) })]
+    pub max_blur_radius: SettingOverride<f32>,
 }
 
 #[derive(Debug, Clone, PartialEq, Default, acacia_derive::ZoneOverride)]
 #[zone_override(type_name = "acacia.zone.bench.ContactShadow", resolve_mode = Ordered)]
 pub struct RenderContactShadow {
-    #[zone_field(blend = Lerp, units = "world units", range = ZoneRange { min: Some(0.0), max: Some(1000.0) })]
-    pub length: ZoneValue<f32>,
-    #[zone_field(blend = Lerp, units = "world units", range = ZoneRange { min: Some(0.0), max: Some(1000.0) })]
-    pub max_distance: ZoneValue<f32>,
-    #[zone_field(blend = Lerp, units = "world units", range = ZoneRange { min: Some(0.0), max: Some(1000.0) })]
-    pub thickness: ZoneValue<f32>,
+    #[zone_field(blend = Lerp, units = "world units", range = SettingRange { min: Some(0.0), max: Some(1000.0) })]
+    pub length: SettingOverride<f32>,
+    #[zone_field(blend = Lerp, units = "world units", range = SettingRange { min: Some(0.0), max: Some(1000.0) })]
+    pub max_distance: SettingOverride<f32>,
+    #[zone_field(blend = Lerp, units = "world units", range = SettingRange { min: Some(0.0), max: Some(1000.0) })]
+    pub thickness: SettingOverride<f32>,
 }
 
 #[derive(Debug, Clone, PartialEq, Default, acacia_derive::ZoneOverride)]
 #[zone_override(type_name = "acacia.zone.bench.Exposure", resolve_mode = Ordered)]
 pub struct RenderExposure {
     #[zone_field(blend = Lerp, units = "EV100")]
-    pub ev100: ZoneValue<f32>,
+    pub ev100: SettingOverride<f32>,
     #[zone_field(blend = Lerp, units = "stops")]
-    pub compensation: ZoneValue<f32>,
+    pub compensation: SettingOverride<f32>,
     #[zone_field(blend = Lerp, units = "EV100")]
-    pub min_ev100: ZoneValue<f32>,
+    pub min_ev100: SettingOverride<f32>,
     #[zone_field(blend = Lerp, units = "EV100")]
-    pub max_ev100: ZoneValue<f32>,
+    pub max_ev100: SettingOverride<f32>,
 }
 
 #[derive(Debug, Clone, PartialEq, Default, acacia_derive::ZoneOverride)]
 #[zone_override(type_name = "acacia.zone.bench.Atmosphere", resolve_mode = Ordered)]
 pub struct RenderAtmosphere {
     #[zone_field(blend = Step)]
-    pub enabled: ZoneValue<bool>,
+    pub enabled: SettingOverride<bool>,
     #[zone_field(blend = Lerp, units = "m")]
-    pub sea_level: ZoneValue<f32>,
-    #[zone_field(blend = Lerp, units = "km", range = ZoneRange { min: Some(0.0), max: Some(1.0e6) })]
-    pub planet_radius: ZoneValue<f32>,
-    #[zone_field(blend = Lerp, units = "km", range = ZoneRange { min: Some(0.0), max: Some(1.0e5) })]
-    pub thickness: ZoneValue<f32>,
-    #[zone_field(blend = Lerp, range = ZoneRange { min: Some(0.0), max: Some(100.0) })]
-    pub haze: ZoneValue<f32>,
+    pub sea_level: SettingOverride<f32>,
+    #[zone_field(blend = Lerp, units = "km", range = SettingRange { min: Some(0.0), max: Some(1.0e6) })]
+    pub planet_radius: SettingOverride<f32>,
+    #[zone_field(blend = Lerp, units = "km", range = SettingRange { min: Some(0.0), max: Some(1.0e5) })]
+    pub thickness: SettingOverride<f32>,
+    #[zone_field(blend = Lerp, range = SettingRange { min: Some(0.0), max: Some(100.0) })]
+    pub haze: SettingOverride<f32>,
     #[zone_field(blend = Lerp)]
-    pub rayleigh: ZoneValue<Vec3>,
+    pub rayleigh: SettingOverride<Vec3>,
     #[zone_field(blend = Lerp)]
-    pub mie: ZoneValue<Vec3>,
+    pub mie: SettingOverride<Vec3>,
     #[zone_field(blend = Lerp)]
-    pub ozone: ZoneValue<Vec3>,
+    pub ozone: SettingOverride<Vec3>,
     #[zone_field(blend = Lerp)]
-    pub ground_albedo: ZoneValue<Vec3>,
+    pub ground_albedo: SettingOverride<Vec3>,
 }
 
 #[derive(Debug, Clone, PartialEq, Default, acacia_derive::ZoneOverride)]
 #[zone_override(type_name = "acacia.zone.bench.VolumetricClouds", resolve_mode = Ordered)]
 pub struct RenderCloudCoverage {
-    #[zone_field(blend = Lerp, range = ZoneRange { min: Some(0.0), max: Some(1.0) })]
-    pub coverage: ZoneValue<f32>,
+    #[zone_field(blend = Lerp, range = SettingRange { min: Some(0.0), max: Some(1.0) })]
+    pub coverage: SettingOverride<f32>,
 }
 
 #[derive(Debug, Clone, PartialEq, Default, acacia_derive::ZoneOverride)]
 #[zone_override(type_name = "acacia.zone.bench.AudioSend", resolve_mode = Normalized)]
 pub struct AudioSend {
     #[zone_field(blend = Step, name_scope = "audio.bus")]
-    pub bus: ZoneValue<String>,
-    #[zone_field(blend = Lerp, range = ZoneRange { min: Some(0.0), max: Some(1.0) })]
-    pub level: ZoneValue<f32>,
+    pub bus: SettingOverride<String>,
+    #[zone_field(blend = Lerp, range = SettingRange { min: Some(0.0), max: Some(1.0) })]
+    pub level: SettingOverride<f32>,
     #[zone_field(blend = Step)]
-    pub listener_mask: ZoneValue<u32>,
-    #[zone_field(blend = Lerp, units = "s", range = ZoneRange { min: Some(0.0), max: Some(10.0) })]
-    pub fade_seconds: ZoneValue<f32>,
+    pub listener_mask: SettingOverride<u32>,
+    #[zone_field(blend = Lerp, units = "s", range = SettingRange { min: Some(0.0), max: Some(10.0) })]
+    pub fade_seconds: SettingOverride<f32>,
 }
 
 #[derive(Clone)]
@@ -162,26 +163,26 @@ pub struct BenchBindings {
 
 pub fn base() -> Fog {
     Fog {
-        density: ZoneValue::inherit(0.0),
-        color: ZoneValue::inherit(Vec3::ZERO),
-        enabled: ZoneValue::inherit(false),
+        density: SettingOverride::inherit(0.0),
+        color: SettingOverride::inherit(Vec3::ZERO),
+        enabled: SettingOverride::inherit(false),
     }
 }
 
 pub fn fog(density: f32) -> Fog {
     Fog {
-        density: ZoneValue::set(density),
-        color: ZoneValue::set(Vec3::splat(density)),
-        enabled: ZoneValue::set(true),
+        density: SettingOverride::set(density),
+        color: SettingOverride::set(Vec3::splat(density)),
+        enabled: SettingOverride::set(true),
     }
 }
 
 pub fn audio_base() -> AudioSend {
     AudioSend {
-        bus: ZoneValue::inherit("master".to_owned()),
-        level: ZoneValue::inherit(0.0),
-        listener_mask: ZoneValue::inherit(1),
-        fade_seconds: ZoneValue::inherit(0.1),
+        bus: SettingOverride::inherit("master".to_owned()),
+        level: SettingOverride::inherit(0.0),
+        listener_mask: SettingOverride::inherit(1),
+        fade_seconds: SettingOverride::inherit(0.1),
     }
 }
 

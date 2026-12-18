@@ -3,12 +3,14 @@ use std::mem::size_of;
 
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use acacia_core::AssetId;
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+use acacia_core::SettingSchema;
 use acacia_ecs::world::World;
 use acacia_ffi_abi::Out;
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
-use acacia_zone::{ZoneOverrideRegistry, ZoneSchema};
+use acacia_zone::ZoneOverrideRegistry;
 
 use super::*;
 
@@ -29,40 +31,41 @@ fn read_bytes(mut call: impl FnMut(*mut u8, u32, Out<'_, u32>) -> StatusCode) ->
 
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 fn scalar_schema(type_name: &str, mode: acacia_zone::ZoneResolveMode) -> Vec<u8> {
-    let schema = ZoneSchema::new(
+    let schema = SettingSchema::new(
         type_name.into(),
-        mode,
         vec![
-            acacia_zone::ZoneFieldSchema::new(
+            acacia_core::SettingField::new(
                 "gain".into(),
-                acacia_zone::ZoneValueKind::F32,
-                acacia_zone::ZoneFieldValue::F32(1.0),
-                acacia_zone::ZoneBlend::Lerp,
+                acacia_core::SettingValueKind::F32,
+                acacia_core::SettingValue::F32(1.0),
+                acacia_core::SettingBlend::Lerp,
                 "Gain".into(),
                 String::new(),
                 None,
                 Vec::new(),
                 None,
                 None,
+                Vec::new(),
             )
             .unwrap(),
-            acacia_zone::ZoneFieldSchema::new(
+            acacia_core::SettingField::new(
                 "tag".into(),
-                acacia_zone::ZoneValueKind::I32,
-                acacia_zone::ZoneFieldValue::I32(0),
-                acacia_zone::ZoneBlend::Step,
+                acacia_core::SettingValueKind::I32,
+                acacia_core::SettingValue::I32(0),
+                acacia_core::SettingBlend::Step,
                 "Tag".into(),
                 String::new(),
                 None,
                 Vec::new(),
                 None,
                 None,
+                Vec::new(),
             )
             .unwrap(),
         ],
     )
     .unwrap();
-    let val = acacia_binary::to_value(&schema).unwrap();
+    let val = acacia_binary::to_value(acacia_zone::__private::SchemaBody::new(&schema, mode)).unwrap();
     acacia_binary::binary_value::encode(&val).unwrap()
 }
 
@@ -154,8 +157,9 @@ fn snapshot2d_buffer_lease_and_snapshot_isolation_work_across_ffi() {
         scope.with_mut(|world| {
             let reg = world.resource::<ZoneOverrideRegistry>();
             let rust_binding = reg.bind("ffi.test.Gain2D").unwrap();
-            let block =
-                acacia_zone::ZoneFieldBlock::try_from((&rust_binding, scalar_block_bytes(4.0, 7).as_slice())).unwrap();
+            let block = rust_binding
+                .decode_block(scalar_block_bytes(4.0, 7).as_slice())
+                .unwrap();
             drop(reg);
             let profile = Handle::new(AssetId::new());
             assert!(profile.set_loading());
@@ -259,15 +263,15 @@ fn snapshot2d_buffer_lease_and_snapshot_isolation_work_across_ffi() {
         let resolved_val = scope.with_mut(|world| {
             let reg = world.resource::<ZoneOverrideRegistry>();
             let rust_binding = reg.bind("ffi.test.Gain2D").unwrap();
-            acacia_zone::ZoneFieldBlock::try_from((&rust_binding, resolved_bytes.as_slice())).unwrap()
+            rust_binding.decode_block(resolved_bytes.as_slice()).unwrap()
         });
         assert_eq!(
             resolved_val.get("gain").unwrap().value,
-            acacia_zone::ZoneFieldValue::F32(4.0)
+            acacia_core::SettingValue::F32(4.0)
         );
         assert_eq!(
             resolved_val.get("tag").unwrap().value,
-            acacia_zone::ZoneFieldValue::I32(7)
+            acacia_core::SettingValue::I32(7)
         );
 
         assert_eq!(acacia_zone_query2d_release(leased_q), StatusCode::Ok);
@@ -324,9 +328,9 @@ fn query3d_normalized_contributions_and_eligibility_mask_match_rust_core() {
             let rust_binding = reg.bind("ffi.test.GainNorm3D").unwrap();
             drop(reg);
             for (priority, weight, gain, tag) in [(10, 0.5_f32, 10.0_f32, 1_i32), (0, 1.0, 2.0, 2)] {
-                let block =
-                    acacia_zone::ZoneFieldBlock::try_from((&rust_binding, scalar_block_bytes(gain, tag).as_slice()))
-                        .unwrap();
+                let block = rust_binding
+                    .decode_block(scalar_block_bytes(gain, tag).as_slice())
+                    .unwrap();
                 let profile = Handle::new(AssetId::new());
                 assert!(profile.set_loading());
                 assert!(profile.set_loaded(ZoneProfile::new().with(&rust_binding, block).unwrap()));
@@ -410,13 +414,10 @@ fn query3d_normalized_contributions_and_eligibility_mask_match_rust_core() {
         let filtered = scope.with_mut(|world| {
             let reg = world.resource::<ZoneOverrideRegistry>();
             let rust_binding = reg.bind("ffi.test.GainNorm3D").unwrap();
-            acacia_zone::ZoneFieldBlock::try_from((&rust_binding, filtered_bytes.as_slice())).unwrap()
+            rust_binding.decode_block(filtered_bytes.as_slice()).unwrap()
         });
-        assert_eq!(
-            filtered.get("gain").unwrap().value,
-            acacia_zone::ZoneFieldValue::F32(2.0)
-        );
-        assert_eq!(filtered.get("tag").unwrap().value, acacia_zone::ZoneFieldValue::I32(2));
+        assert_eq!(filtered.get("gain").unwrap().value, acacia_core::SettingValue::F32(2.0));
+        assert_eq!(filtered.get("tag").unwrap().value, acacia_core::SettingValue::I32(2));
 
         assert_eq!(acacia_zone_query3d_release(query), StatusCode::Ok);
         assert_eq!(acacia_zone_snapshot3d_release(snap), StatusCode::Ok);

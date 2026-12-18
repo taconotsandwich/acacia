@@ -274,9 +274,10 @@ pub(super) fn check_sky_view(gpu: &GpuDevice) {
 pub(super) fn check_zoned_views(gpu: &GpuDevice) {
     use crate::atmosphere_zone::AtmosphereOverride;
     use acacia_core::AssetId;
+    use acacia_core::SettingOverride;
     use acacia_loader::Handle;
     use acacia_render::CurrentRenderZones;
-    use acacia_zone::{Zone3D, ZoneLayerMask, ZoneProfile, ZoneQuery, ZoneShape3D, ZoneValue, Zones};
+    use acacia_zone::{Zone3D, ZoneLayerMask, ZoneProfile, ZoneQuery, ZoneShape3D, Zones};
     let make = |haze| {
         let mut app = super::app(gpu);
         acacia_zone::Zones::install(&mut app.world);
@@ -320,7 +321,7 @@ pub(super) fn check_zoned_views(gpu: &GpuDevice) {
                         .register()
                         .unwrap(),
                     AtmosphereOverride {
-                        haze: ZoneValue::set(4.0),
+                        haze: SettingOverride::set(4.0),
                         ..Default::default()
                     },
                 )

@@ -1,6 +1,7 @@
 use super::*;
 use crate::profile::schema::DiscoveredZoneSchema;
-use acacia_zone::{ZoneOverrideRegistry, ZoneResolveMode, ZoneSchema};
+use acacia_core::SettingSchema;
+use acacia_zone::{ZoneOverrideRegistry, ZoneResolveMode};
 
 #[test]
 fn build_fields_counts_builtin_native_and_managed_schemas() {
@@ -14,11 +15,11 @@ fn build_fields_counts_builtin_native_and_managed_schemas() {
         DiscoveredZoneSchema {
             owner: "acacia-core".to_string(),
             origin: ZoneSchemaOrigin::Builtin,
-            schema: ZoneSchema {
+            schema: SettingSchema {
                 type_name: "Core.Sample".to_string(),
-                resolve_mode: ZoneResolveMode::Ordered,
                 fields: Vec::new(),
             },
+            resolve_mode: ZoneResolveMode::Ordered,
         },
     );
     let doc = ZoneProfileDocument::parse("type = \"acacia.zone.zoneprofile\"\n", &catalog).unwrap();

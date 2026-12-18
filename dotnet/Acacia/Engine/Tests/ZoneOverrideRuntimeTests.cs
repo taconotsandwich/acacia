@@ -15,15 +15,15 @@ public sealed partial class ZoneOverrideRuntimeTests
     {
         var schema = ParityZoneOverride.Schema;
         Assert.Equal("acacia.tests.ParityOverride", schema.TypeName);
-        Assert.Equal(ZoneResolveMode.Normalized, schema.ResolveMode);
+        Assert.Equal(ZoneResolveMode.Normalized, ParityZoneOverride.ResolveMode);
         Assert.Equal(5, schema.Fields.Count);
-        Assert.Equal(ZoneValueKind.F32, schema.Fields[0].ValueKind);
-        Assert.Equal(ZoneValueKind.Color, schema.Fields[1].ValueKind);
-        Assert.Equal(ZoneValueKind.Enum, schema.Fields[2].ValueKind);
+        Assert.Equal(SettingValueKind.F32, schema.Fields[0].ValueKind);
+        Assert.Equal(SettingValueKind.Color, schema.Fields[1].ValueKind);
+        Assert.Equal(SettingValueKind.Enum, schema.Fields[2].ValueKind);
         Assert.Equal(2, schema.Fields[2].EnumValues.Count);
-        Assert.Equal(ZoneValueKind.AssetReference, schema.Fields[3].ValueKind);
+        Assert.Equal(SettingValueKind.AssetReference, schema.Fields[3].ValueKind);
         Assert.Equal("acacia.image.texture", schema.Fields[3].AssetType);
-        Assert.Equal(ZoneValueKind.NameReference, schema.Fields[4].ValueKind);
+        Assert.Equal(SettingValueKind.NameReference, schema.Fields[4].ValueKind);
         Assert.Equal("anchor", schema.Fields[4].NameScope);
     }
 
@@ -39,11 +39,11 @@ public sealed partial class ZoneOverrideRuntimeTests
             var texId = new AssetId(Guid.NewGuid());
             var input = new ParityZoneOverride
             {
-                Distance = ZoneValue<float>.Set(4.5f),
-                Tint = ZoneValue<Color>.Set(new Color(0.25f, 0.5f, 0.75f, 0.9f)),
-                Mode = ZoneValue<ParitySampleMode>.Set(ParitySampleMode.Soft),
-                Lut = ZoneValue<AssetId>.Set(texId),
-                Anchor = ZoneValue<string>.Set("hero"),
+                Distance = SettingOverride<float>.Set(4.5f),
+                Tint = SettingOverride<Color>.Set(new Color(0.25f, 0.5f, 0.75f, 0.9f)),
+                Mode = SettingOverride<ParitySampleMode>.Set(ParitySampleMode.Soft),
+                Lut = SettingOverride<AssetId>.Set(texId),
+                Anchor = SettingOverride<string>.Set("hero"),
             };
 
             using var profile = new ZoneProfileAsset().With(parity, input);
@@ -99,12 +99,12 @@ public sealed partial class ZoneOverrideRuntimeTests
             Assert.Equal(ParitySampleMode.Soft, got.Mode.Value);
 
             using var dynamicBinding = ZoneOverrideRegistry.Bind("acacia.tests.ParityOverride");
-            var block = new ZoneFieldBlock(dynamicBinding);
+            var block = new SettingBlock(dynamicBinding.Schema);
             var before = block.Clone();
-            var badEnum = Assert.Throws<ZoneError>(() =>
-                block.Set("mode", ZoneValue<ZoneFieldValue>.Set(new ZoneFieldValue.Enum(99)))
+            var badEnum = Assert.Throws<SettingError>(() =>
+                block.Set("mode", SettingOverride<SettingValue>.Set(new SettingValue.Enum(99)))
             );
-            Assert.Equal(ZoneErrorCode.InvalidValue, badEnum.Code);
+            Assert.Equal(SettingErrorCode.InvalidValue, badEnum.Code);
             Assert.Equal(before.Get("mode"), block.Get("mode"));
 
             Assert.Equal(AssetId.Empty, ZoneProfileAsset.Load(AssetId.Empty).Id);
@@ -145,33 +145,35 @@ public sealed partial class ZoneOverrideRuntimeTests
                 "test:managed-asm",
                 new[]
                 {
-                    new ZoneSchema(
-                        "acacia.tests.DeclaredOnly",
-                        ZoneResolveMode.Ordered,
-                        new[]
-                        {
-                            new ZoneFieldSchema(
-                                "intensity",
-                                ZoneValueKind.F32,
-                                new ZoneFieldValue.F32(1.0f),
-                                ZoneBlend.Lerp,
-                                "Intensity",
-                                "",
-                                null,
-                                Array.Empty<ZoneEnumValue>(),
-                                null,
-                                null
-                            ),
-                        }
+                    (
+                        new SettingSchema(
+                            "acacia.tests.DeclaredOnly",
+                            new[]
+                            {
+                                new SettingField(
+                                    "intensity",
+                                    SettingValueKind.F32,
+                                    new SettingValue.F32(1.0f),
+                                    SettingBlend.Lerp,
+                                    "Intensity",
+                                    "",
+                                    null,
+                                    Array.Empty<SettingEnumValue>(),
+                                    null,
+                                    null
+                                ),
+                            }
+                        ),
+                        ZoneResolveMode.Ordered
                     ),
                 }
             );
             ZoneDeclarations.Begin();
             ZoneDeclarations.Complete();
-            Assert.Contains(ZoneOverrideRegistry.Schemas, s => s.TypeName == "acacia.tests.DeclaredOnly");
+            Assert.Contains(ZoneOverrideRegistry.Schemas, s => s.Schema.TypeName == "acacia.tests.DeclaredOnly");
 
             ZoneDeclarations.Unload();
-            Assert.DoesNotContain(ZoneOverrideRegistry.Schemas, s => s.TypeName == "acacia.tests.DeclaredOnly");
+            Assert.DoesNotContain(ZoneOverrideRegistry.Schemas, s => s.Schema.TypeName == "acacia.tests.DeclaredOnly");
         });
     }
 
@@ -180,23 +182,23 @@ public sealed partial class ZoneOverrideRuntimeTests
     {
         var schema = AudioReverbSend.Schema;
         Assert.Equal("acacia.audio.ReverbSend", schema.TypeName);
-        Assert.Equal(ZoneResolveMode.Normalized, schema.ResolveMode);
+        Assert.Equal(ZoneResolveMode.Normalized, AudioReverbSend.ResolveMode);
         Assert.Equal(4, schema.Fields.Count);
         Assert.Equal("bus", schema.Fields[0].Name);
-        Assert.Equal(ZoneValueKind.NameReference, schema.Fields[0].ValueKind);
+        Assert.Equal(SettingValueKind.NameReference, schema.Fields[0].ValueKind);
         Assert.Equal("audio.bus", schema.Fields[0].NameScope);
-        Assert.Equal(ZoneBlend.Step, schema.Fields[0].Blend);
+        Assert.Equal(SettingBlend.Step, schema.Fields[0].Blend);
         Assert.Equal("level", schema.Fields[1].Name);
-        Assert.Equal(ZoneValueKind.F32, schema.Fields[1].ValueKind);
-        Assert.Equal(ZoneBlend.Lerp, schema.Fields[1].Blend);
+        Assert.Equal(SettingValueKind.F32, schema.Fields[1].ValueKind);
+        Assert.Equal(SettingBlend.Lerp, schema.Fields[1].Blend);
         Assert.Equal(0.0, schema.Fields[1].Range!.Value.Min);
         Assert.Null(schema.Fields[1].Range!.Value.Max);
         Assert.Equal("listener_mask", schema.Fields[2].Name);
-        Assert.Equal(ZoneValueKind.U32, schema.Fields[2].ValueKind);
+        Assert.Equal(SettingValueKind.U32, schema.Fields[2].ValueKind);
         Assert.Equal(0.0, schema.Fields[2].Range!.Value.Min);
         Assert.Equal(255.0, schema.Fields[2].Range!.Value.Max);
         Assert.Equal("fade_seconds", schema.Fields[3].Name);
-        Assert.Equal(ZoneValueKind.F32, schema.Fields[3].ValueKind);
+        Assert.Equal(SettingValueKind.F32, schema.Fields[3].ValueKind);
         Assert.Equal(0.0, schema.Fields[3].Range!.Value.Min);
         Assert.Equal(60.0, schema.Fields[3].Range!.Value.Max);
 
@@ -205,10 +207,10 @@ public sealed partial class ZoneOverrideRuntimeTests
             using var reverb = ZoneOverrideRegistry.Register<AudioReverbSend>();
             var send = new AudioReverbSend
             {
-                Bus = ZoneValue<string>.Set("HallVerb"),
-                Level = ZoneValue<float>.Set(2.5f),
-                ListenerMask = ZoneValue<uint>.Set(0x0Fu),
-                FadeSeconds = ZoneValue<float>.Set(0.25f),
+                Bus = SettingOverride<string>.Set("HallVerb"),
+                Level = SettingOverride<float>.Set(2.5f),
+                ListenerMask = SettingOverride<uint>.Set(0x0Fu),
+                FadeSeconds = SettingOverride<float>.Set(0.25f),
             };
             using var profile = new ZoneProfileAsset().With(reverb, send);
             profile.Validate();

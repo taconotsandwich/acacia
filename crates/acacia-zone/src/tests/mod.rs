@@ -3,9 +3,8 @@ use acacia_ecs::{Entity, World, WorldTransform3D};
 use acacia_loader::Handle;
 use glam::{Quat, Vec3};
 
-use crate::{
-    Zone3D, ZoneLayerMask, ZoneOverride, ZoneOverrideRegistry, ZoneProfile, ZoneShape3D, ZoneType, ZoneValue, Zones,
-};
+use crate::{Zone3D, ZoneLayerMask, ZoneOverride, ZoneOverrideRegistry, ZoneProfile, ZoneShape3D, ZoneType, Zones};
+use acacia_core::SettingOverride;
 
 mod asset;
 mod budget;
@@ -21,11 +20,11 @@ mod zone2d;
 #[zone_override(type_name = "acacia.zone.tests.Fog", resolve_mode = Ordered)]
 struct Fog {
     #[zone_field(blend = Lerp)]
-    density: ZoneValue<f32>,
+    density: SettingOverride<f32>,
     #[zone_field(blend = Lerp)]
-    color: ZoneValue<Vec3>,
+    color: SettingOverride<Vec3>,
     #[zone_field(blend = Step)]
-    enabled: ZoneValue<bool>,
+    enabled: SettingOverride<bool>,
 }
 
 /// A second override type, which no zone in most tests carries.
@@ -33,24 +32,24 @@ struct Fog {
 #[zone_override(type_name = "acacia.zone.tests.Wind", resolve_mode = Ordered)]
 struct Wind {
     #[zone_field(blend = Lerp)]
-    speed: ZoneValue<f32>,
+    speed: SettingOverride<f32>,
 }
 
 /// The value a system starts from before any zone applies.
 fn base() -> Fog {
     Fog {
-        density: ZoneValue::inherit(0.0),
-        color: ZoneValue::inherit(Vec3::ZERO),
-        enabled: ZoneValue::inherit(false),
+        density: SettingOverride::inherit(0.0),
+        color: SettingOverride::inherit(Vec3::ZERO),
+        enabled: SettingOverride::inherit(false),
     }
 }
 
 /// A fog override that sets every parameter.
 fn fog(density: f32) -> Fog {
     Fog {
-        density: ZoneValue::set(density),
-        color: ZoneValue::set(Vec3::splat(density)),
-        enabled: ZoneValue::set(true),
+        density: SettingOverride::set(density),
+        color: SettingOverride::set(Vec3::splat(density)),
+        enabled: SettingOverride::set(true),
     }
 }
 

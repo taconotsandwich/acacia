@@ -7,17 +7,18 @@ use tracing_subscriber::Layer;
 use tracing_subscriber::layer::SubscriberExt;
 
 use super::*;
-use crate::{ZoneDimension, ZoneErrorCode, ZoneFieldValue, ZoneQuery, ZoneQueryBuffer, ZoneValue, Zones};
+use crate::{ZoneDimension, ZoneErrorCode, ZoneQuery, ZoneQueryBuffer, Zones};
+use acacia_core::{SettingOverride, SettingValue};
 
 #[derive(Debug, Clone, PartialEq, Default, acacia_derive::ZoneOverride)]
 #[zone_override(type_name = "acacia.zone.tests.AudioMix", resolve_mode = Normalized)]
 struct AudioMix {
     #[zone_field(blend = Lerp)]
-    wet: ZoneValue<f32>,
+    wet: SettingOverride<f32>,
     #[zone_field(blend = Step)]
-    bus: ZoneValue<i32>,
+    bus: SettingOverride<i32>,
     #[zone_field(blend = Lerp)]
-    tint: ZoneValue<Color>,
+    tint: SettingOverride<Color>,
 }
 
 #[derive(Default)]
@@ -95,9 +96,9 @@ fn snapshot_revision_stays_constant_when_clean_and_advances_on_invalidation() {
         .with(
             &mix,
             AudioMix {
-                wet: ZoneValue::set(0.4),
-                bus: ZoneValue::set(2),
-                tint: ZoneValue::set(Color::WHITE),
+                wet: SettingOverride::set(0.4),
+                bus: SettingOverride::set(2),
+                tint: SettingOverride::set(Color::WHITE),
             },
         )
         .unwrap();
@@ -184,9 +185,9 @@ fn snapshot_revision_stays_constant_when_clean_and_advances_on_invalidation() {
         .with(
             &mix,
             AudioMix {
-                wet: ZoneValue::set(0.8),
-                bus: ZoneValue::set(7),
-                tint: ZoneValue::set(Color::BLACK),
+                wet: SettingOverride::set(0.8),
+                bus: SettingOverride::set(7),
+                tint: SettingOverride::set(Color::BLACK),
             },
         )
         .unwrap();
@@ -278,10 +279,10 @@ fn stale_bindings_and_schema_conflicts_fail_loudly() {
         ZoneErrorCode::StaleBinding
     );
 
-    // Schema mismatch on a live ZoneFieldBlock base fails with SchemaConflict.
+    // Schema mismatch on a live SettingBlock base fails with SchemaConflict.
     let fresh_mix = reg.register::<AudioMix>().unwrap();
     let dyn_wind = reg.bind(&Wind::schema().type_name).unwrap();
-    let wrong_block = crate::ZoneFieldBlock::new(&dyn_wind).unwrap();
+    let wrong_block = acacia_core::SettingBlock::try_from(&dyn_wind).unwrap();
     let dyn_mix = reg.bind(&AudioMix::schema().type_name).unwrap();
     assert_eq!(
         query.resolve(&dyn_mix, wrong_block, None).unwrap_err().code,
@@ -353,9 +354,9 @@ fn normalized_resolution_priority_coverage_eligibility_step_and_linear_color() {
         10,
         0.25,
         AudioMix {
-            wet: ZoneValue::set(1.0),
-            bus: ZoneValue::set(10),
-            tint: ZoneValue::set(Color::WHITE),
+            wet: SettingOverride::set(1.0),
+            bus: SettingOverride::set(10),
+            tint: SettingOverride::set(Color::WHITE),
         },
     );
     // Ineligible source at same priority 10 must be excluded before coverage calculation.
@@ -364,9 +365,9 @@ fn normalized_resolution_priority_coverage_eligibility_step_and_linear_color() {
         10,
         1.0,
         AudioMix {
-            wet: ZoneValue::set(0.0),
-            bus: ZoneValue::set(99),
-            tint: ZoneValue::set(Color::BLACK),
+            wet: SettingOverride::set(0.0),
+            bus: SettingOverride::set(99),
+            tint: SettingOverride::set(Color::BLACK),
         },
     );
     // Two full lower-priority sources tie at priority 1 (0.75 * 0.5 = 0.375 each).
@@ -375,9 +376,9 @@ fn normalized_resolution_priority_coverage_eligibility_step_and_linear_color() {
         1,
         1.0,
         AudioMix {
-            wet: ZoneValue::set(0.5),
-            bus: ZoneValue::set(1),
-            tint: ZoneValue::inherit(Color::BLACK),
+            wet: SettingOverride::set(0.5),
+            bus: SettingOverride::set(1),
+            tint: SettingOverride::inherit(Color::BLACK),
         },
     );
     let low2 = spawn_mix(
@@ -385,9 +386,9 @@ fn normalized_resolution_priority_coverage_eligibility_step_and_linear_color() {
         1,
         1.0,
         AudioMix {
-            wet: ZoneValue::inherit(0.0),
-            bus: ZoneValue::set(2),
-            tint: ZoneValue::set(Color::WHITE),
+            wet: SettingOverride::inherit(0.0),
+            bus: SettingOverride::set(2),
+            tint: SettingOverride::set(Color::WHITE),
         },
     );
     assert!(low1 < low2);
@@ -404,9 +405,9 @@ fn normalized_resolution_priority_coverage_eligibility_step_and_linear_color() {
     assert!((contributions[2].resolved_weight - 0.25).abs() < 1e-12);
 
     let base = AudioMix {
-        wet: ZoneValue::inherit(0.0),
-        bus: ZoneValue::inherit(0),
-        tint: ZoneValue::inherit(Color::BLACK),
+        wet: SettingOverride::inherit(0.0),
+        bus: SettingOverride::inherit(0),
+        tint: SettingOverride::inherit(Color::BLACK),
     };
     let resolved = query.resolve(&mix, base, Some(&pred)).unwrap();
     // wet overridden by high(0.25 * 1.0) and low1(0.375 * 0.5); low2 unset leaves residual base share (0.375 * 0.0)
@@ -422,9 +423,9 @@ fn normalized_resolution_priority_coverage_eligibility_step_and_linear_color() {
         .with(
             &mix2,
             AudioMix {
-                wet: ZoneValue::set(1.0),
-                bus: ZoneValue::set(42),
-                tint: ZoneValue::set(Color::WHITE),
+                wet: SettingOverride::set(1.0),
+                bus: SettingOverride::set(42),
+                tint: SettingOverride::set(Color::WHITE),
             },
         )
         .unwrap();
@@ -450,7 +451,7 @@ fn normalized_resolution_priority_coverage_eligibility_step_and_linear_color() {
     let block_out = q2
         .resolve(&dyn_mix2, AudioMix::default().encode_fields().unwrap(), None)
         .unwrap();
-    assert_eq!(block_out.get("bus").unwrap().value, ZoneFieldValue::I32(42));
+    assert_eq!(block_out.get("bus").unwrap().value, SettingValue::I32(42));
     assert_eq!(q2.resolve(&mix2, AudioMix::default(), None).unwrap().bus.value, 42);
 
     let r_tint = q2.resolve(&mix2, AudioMix::default(), None).unwrap().tint.value;
@@ -470,9 +471,9 @@ fn defensive_preparation_clamps_negative_blend_and_omits_nonfinite_with_diagnost
                 .with(
                     &mix,
                     AudioMix {
-                        wet: ZoneValue::set(1.0),
-                        bus: ZoneValue::set(5),
-                        tint: ZoneValue::set(Color::WHITE),
+                        wet: SettingOverride::set(1.0),
+                        bus: SettingOverride::set(5),
+                        tint: SettingOverride::set(Color::WHITE),
                     },
                 )
                 .unwrap(),

@@ -69,7 +69,7 @@ fn profile(world: &World, enabled: bool) -> ZoneProfile {
                 .register()
                 .unwrap(),
             DepthOfFieldOverride {
-                enabled: ZoneValue::set(enabled),
+                enabled: SettingOverride::set(enabled),
                 ..Default::default()
             },
         )
@@ -80,7 +80,7 @@ fn profile(world: &World, enabled: bool) -> ZoneProfile {
                 .register()
                 .unwrap(),
             MotionBlurOverride {
-                enabled: ZoneValue::set(enabled),
+                enabled: SettingOverride::set(enabled),
                 ..Default::default()
             },
         )
@@ -122,7 +122,7 @@ fn camera_effect_settings_blend_and_never_exceed_the_renderers_radius_budget() {
             .with(
                 &dof,
                 DepthOfFieldOverride {
-                    max_blur_radius: ZoneValue::set(0.005),
+                    max_blur_radius: SettingOverride::set(0.005),
                     ..Default::default()
                 },
             )
@@ -130,8 +130,8 @@ fn camera_effect_settings_blend_and_never_exceed_the_renderers_radius_budget() {
             .with(
                 &blur,
                 MotionBlurOverride {
-                    amount: ZoneValue::set(0.1),
-                    max_blur_radius: ZoneValue::set(0.01),
+                    amount: SettingOverride::set(0.1),
+                    max_blur_radius: SettingOverride::set(0.01),
                     ..Default::default()
                 },
             )
@@ -176,7 +176,7 @@ fn a_zone_that_sets_no_blur_radius_turns_motion_blur_off() {
     let config = crate::MotionBlurConfig::default();
     let blur = |radius: f32| {
         MotionBlurOverride {
-            max_blur_radius: ZoneValue::set(radius),
+            max_blur_radius: SettingOverride::set(radius),
             ..MotionBlurOverride::from_base(true, config)
         }
         .applied_to(config)

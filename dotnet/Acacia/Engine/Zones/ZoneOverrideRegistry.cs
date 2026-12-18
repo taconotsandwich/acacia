@@ -45,12 +45,19 @@ public static class ZoneOverrideRegistry
     internal static ZoneType<T> BindTyped<T>()
         where T : struct, IZoneOverride
     {
-        ulong handle = BindHandle(T.Schema.TypeName);
-        return new ZoneType<T>(handle, value => value.EncodeFields(), block => (T)T.DecodeFields(block), T.Schema);
+        var schema = ZoneError.Translate(() => T.Schema);
+        ulong handle = BindHandle(schema.TypeName);
+        return new ZoneType<T>(
+            handle,
+            value => value.EncodeFields(),
+            block => (T)T.DecodeFields(block),
+            schema,
+            T.ResolveMode
+        );
     }
 
     [EditorBrowsable(EditorBrowsableState.Never)]
-    public static ZoneType<ZoneFieldBlock> Bind(string typeName) =>
+    public static ZoneType<SettingBlock> Bind(string typeName) =>
         new(BindHandle(typeName), block => block.Clone(), block => block.Clone());
 
     private static unsafe ulong BindHandle(string name)
@@ -67,14 +74,16 @@ public static class ZoneOverrideRegistry
         return handle;
     }
 
-    public static IReadOnlyList<ZoneSchema> Schemas
+    public static IReadOnlyList<(SettingSchema Schema, ZoneResolveMode ResolveMode)> Schemas
     {
         get
         {
             Zones.Install();
             byte[] bytes = ZoneNative.Read(NativeMethods.acacia_zone_registry_schemas);
             var schemas = (IReadOnlyList<object>)BinaryValueReader.DecodeValue(bytes);
-            var decoded = schemas.Select(value => ZoneWire.Schema((IReadOnlyDictionary<string, object>)value));
+            var decoded = schemas.Select(value =>
+                ZoneError.Translate(() => ZoneWire.Schema((IReadOnlyDictionary<string, object>)value))
+            );
             return Array.AsReadOnly(decoded.ToArray());
         }
     }

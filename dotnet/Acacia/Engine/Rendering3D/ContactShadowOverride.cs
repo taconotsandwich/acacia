@@ -7,12 +7,12 @@ public partial struct ContactShadowOverride
 {
     public ContactShadowOverride() { }
 
-    [ZoneField(Blend = ZoneBlend.Lerp, Units = "world units", Range = new double[] { 0.0, float.MaxValue })]
-    public ZoneValue<float> Length { get; set; } = ZoneValue<float>.Inherit(0.5f);
+    [ZoneField(Blend = SettingBlend.Lerp, Units = "world units", Range = new double[] { 0.0, float.MaxValue })]
+    public SettingOverride<float> Length { get; set; } = SettingOverride<float>.Inherit(0.5f);
 
-    [ZoneField(Blend = ZoneBlend.Lerp, Units = "world units", Range = new double[] { 0.0, float.MaxValue })]
-    public ZoneValue<float> MaxDistance { get; set; } = ZoneValue<float>.Inherit(50.0f);
+    [ZoneField(Blend = SettingBlend.Lerp, Units = "world units", Range = new double[] { 0.0, float.MaxValue })]
+    public SettingOverride<float> MaxDistance { get; set; } = SettingOverride<float>.Inherit(50.0f);
 
-    [ZoneField(Blend = ZoneBlend.Lerp, Units = "world units", Range = new double[] { 0.0, float.MaxValue })]
-    public ZoneValue<float> Thickness { get; set; } = ZoneValue<float>.Inherit(0.1f);
+    [ZoneField(Blend = SettingBlend.Lerp, Units = "world units", Range = new double[] { 0.0, float.MaxValue })]
+    public SettingOverride<float> Thickness { get; set; } = SettingOverride<float>.Inherit(0.1f);
 }

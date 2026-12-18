@@ -50,12 +50,12 @@ public partial class SourceGeneratorTests
                 {
                     public ZuluLook() { }
 
-                    [ZoneField(Blend = ZoneBlend.Lerp, Label = "Tint", Units = "sRGB")]
-                    public ZoneValue<Color> Tint { get; set; } = ZoneValue<Color>.Inherit(Color.White);
+                    [ZoneField(Blend = SettingBlend.Lerp, Label = "Tint", Units = "sRGB")]
+                    public SettingOverride<Color> Tint { get; set; } = SettingOverride<Color>.Inherit(Color.White);
 
-                    [ZoneField(Blend = ZoneBlend.Step)]
-                    public ZoneValue<QualityTier> Quality { get; set; } =
-                        ZoneValue<QualityTier>.Inherit(QualityTier.Low);
+                    [ZoneField(Blend = SettingBlend.Step)]
+                    public SettingOverride<QualityTier> Quality { get; set; } =
+                        SettingOverride<QualityTier>.Inherit(QualityTier.Low);
                 }
 
                 [ZoneOverride(TypeName = "game.zones.AlphaLook", ResolveMode = ZoneResolveMode.Ordered)]
@@ -63,14 +63,14 @@ public partial class SourceGeneratorTests
                 {
                     public AlphaLook() { }
 
-                    [ZoneField(Blend = ZoneBlend.Lerp, Range = new double[] { 0.0, 4.0 })]
-                    public ZoneValue<float> Density { get; set; } = ZoneValue<float>.Inherit(0.5f);
+                    [ZoneField(Blend = SettingBlend.Lerp, Range = new double[] { 0.0, 4.0 })]
+                    public SettingOverride<float> Density { get; set; } = SettingOverride<float>.Inherit(0.5f);
 
-                    [ZoneField(Blend = ZoneBlend.Step, AssetType = "acacia.image.texture")]
-                    public ZoneValue<AssetId> Lut { get; set; } = ZoneValue<AssetId>.Inherit(AssetId.Empty);
+                    [ZoneField(Blend = SettingBlend.Step, AssetType = "acacia.image.texture")]
+                    public SettingOverride<AssetId> Lut { get; set; } = SettingOverride<AssetId>.Inherit(AssetId.Empty);
 
-                    [ZoneField(Blend = ZoneBlend.Step, NameScope = "rig")]
-                    public ZoneValue<string> Rig { get; set; } = ZoneValue<string>.Inherit(string.Empty);
+                    [ZoneField(Blend = SettingBlend.Step, NameScope = "rig")]
+                    public SettingOverride<string> Rig { get; set; } = SettingOverride<string>.Inherit(string.Empty);
                 }
             }
             """;
@@ -106,6 +106,7 @@ public partial class SourceGeneratorTests
     public void ZoneOverride_RejectsValueKindSelectorAndInvalidMetadata()
     {
         const string valueKindAttempt = """
+            using Acacia.Engine;
             using Acacia.Engine.Mathematics;
             using Acacia.Engine.Zones;
 
@@ -114,8 +115,8 @@ public partial class SourceGeneratorTests
                 [ZoneOverride(TypeName = "game.bad.LegacySelector", ResolveMode = ZoneResolveMode.Ordered)]
                 public partial struct LegacySelector
                 {
-                    [ZoneField(Blend = ZoneBlend.Lerp, ValueKind = ZoneValueKind.Color)]
-                    public ZoneValue<Color> Tint;
+                    [ZoneField(Blend = SettingBlend.Lerp, ValueKind = SettingValueKind.Color)]
+                    public SettingOverride<Color> Tint;
                 }
             }
             """;
@@ -127,6 +128,7 @@ public partial class SourceGeneratorTests
         );
 
         const string invalidDecls = """
+            using Acacia.Engine;
             using Acacia.Engine.Zones;
 
             namespace Game.Invalid
@@ -136,15 +138,15 @@ public partial class SourceGeneratorTests
                 [ZoneOverride(TypeName = "game.invalid.Duplicate", ResolveMode = ZoneResolveMode.Ordered)]
                 public partial struct FirstDup
                 {
-                    [ZoneField(Blend = ZoneBlend.Lerp)]
-                    public ZoneValue<bool> Flag;
+                    [ZoneField(Blend = SettingBlend.Lerp)]
+                    public SettingOverride<bool> Flag;
                 }
 
                 [ZoneOverride(TypeName = "game.invalid.Duplicate", ResolveMode = ZoneResolveMode.Ordered)]
                 public partial struct SecondDup
                 {
-                    [ZoneField(Blend = ZoneBlend.Step)]
-                    public ZoneValue<SmallMode> Mode;
+                    [ZoneField(Blend = SettingBlend.Step)]
+                    public SettingOverride<SmallMode> Mode;
                 }
             }
             """;

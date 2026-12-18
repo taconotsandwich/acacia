@@ -27,11 +27,10 @@ mod query;
 mod registry;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 mod resolve;
-mod schema;
+mod resolve_mode;
 mod snapshot;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 mod validation;
-mod value;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 mod zone;
 #[cfg(feature = "dimension-2d")]
@@ -40,7 +39,6 @@ mod zone2d;
 mod zone3d;
 
 pub use error::{ZoneError, ZoneErrorCode};
-pub use field_block::ZoneFieldBlock;
 #[cfg(feature = "dimension-2d")]
 #[doc(hidden)]
 pub use geometry2d::PlacedZone2D;
@@ -62,10 +60,7 @@ pub use query::{ZoneQuery2D, ZoneSnapshot2D};
 #[cfg(feature = "dimension-3d")]
 pub use query::{ZoneQuery3D, ZoneSnapshot3D};
 pub use registry::{ZoneOverride, ZoneOverrideRegistry, ZoneRegistration, ZoneType};
-pub use schema::{
-    ZoneEnumValue, ZoneFieldSchema, ZoneFieldValue, ZoneRange, ZoneResolveMode, ZoneSchema, ZoneValueKind,
-};
-pub use value::{ZoneBlend, ZoneValue};
+pub use resolve_mode::ZoneResolveMode;
 #[cfg(feature = "dimension-2d")]
 pub use zone2d::Zone2D;
 #[cfg(feature = "dimension-3d")]

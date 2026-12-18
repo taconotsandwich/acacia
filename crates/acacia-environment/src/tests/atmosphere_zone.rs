@@ -41,7 +41,7 @@ fn world(value: AtmosphereOverride, weight: f32) -> World {
 fn disabled_and_invalid_overrides_preserve_valid_medium_semantics() {
     let base = Atmosphere::default();
     let disabled = AtmosphereOverride {
-        enabled: ZoneValue::set(false),
+        enabled: SettingOverride::set(false),
         ..Default::default()
     };
     assert_eq!(
@@ -50,7 +50,7 @@ fn disabled_and_invalid_overrides_preserve_valid_medium_semantics() {
     );
     assert_eq!(at_point(&world(disabled, 0.5), &base, Vec3::ZERO, u32::MAX), None);
     let invalid = AtmosphereOverride {
-        haze: ZoneValue::set(-1.0),
+        haze: SettingOverride::set(-1.0),
         ..Default::default()
     };
     assert_eq!(invalid.apply(&base), Some(base));
@@ -74,14 +74,14 @@ fn registered_profile_roundtrips_and_blends_authored_atmosphere_fields() {
     let mut app = acacia_app::App::new();
     app.add_plugin(crate::EnvironmentPlugin);
     let value = AtmosphereOverride {
-        sea_level: ZoneValue::set(80.0),
-        planet_radius: ZoneValue::set(7000.0),
-        thickness: ZoneValue::set(80.0),
-        rayleigh: ZoneValue::set(Vec3::splat(0.03)),
-        mie: ZoneValue::set(Vec3::splat(0.004)),
-        ozone: ZoneValue::set(Vec3::splat(0.002)),
-        haze: ZoneValue::set(3.0),
-        ground_albedo: ZoneValue::set(Vec3::splat(0.4)),
+        sea_level: SettingOverride::set(80.0),
+        planet_radius: SettingOverride::set(7000.0),
+        thickness: SettingOverride::set(80.0),
+        rayleigh: SettingOverride::set(Vec3::splat(0.03)),
+        mie: SettingOverride::set(Vec3::splat(0.004)),
+        ozone: SettingOverride::set(Vec3::splat(0.002)),
+        haze: SettingOverride::set(3.0),
+        ground_albedo: SettingOverride::set(Vec3::splat(0.4)),
         ..Default::default()
     };
     let document = ZoneProfile::new()

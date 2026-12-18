@@ -4,13 +4,13 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, RwLock};
 
 use acacia_binary::Value;
-use acacia_core::{Asset, AssetId, Resource};
+use acacia_core::{Asset, AssetId, Resource, SettingBlock};
 use acacia_ecs::World;
 use acacia_loader::{AssetServer, Handle};
 
 use crate::profile_document::{decode_document, encode_document};
 use crate::registry::{Inventory, RegistryState};
-use crate::{ZoneError, ZoneErrorCode, ZoneFieldBlock, ZoneOverrideRegistry, ZoneType};
+use crate::{ZoneError, ZoneErrorCode, ZoneOverrideRegistry, ZoneType};
 
 static NEXT_PROFILE_REVISION: AtomicU64 = AtomicU64::new(1);
 
@@ -19,13 +19,13 @@ fn next_profile_revision() -> u64 {
 }
 
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
-pub(crate) type CompiledBlocks = Arc<Vec<Option<ZoneFieldBlock>>>;
+pub(crate) type CompiledBlocks = Arc<Vec<Option<SettingBlock>>>;
 
 #[derive(Clone)]
 pub(crate) struct ProfileData {
     pub raw: BTreeMap<String, Vec<Value>>,
     pub inventory: Arc<Inventory>,
-    pub blocks: Arc<Vec<Option<ZoneFieldBlock>>>,
+    pub blocks: Arc<Vec<Option<SettingBlock>>>,
     pub allow_unknown_types: bool,
     pub revision: u64,
 }
@@ -115,7 +115,7 @@ impl ZoneProfile {
 
     pub fn insert<T>(&mut self, binding: &ZoneType<T>, value: T) -> Result<(), ZoneError> {
         self.check_world(&binding.registry)?;
-        let mut block = (binding.encode)(&value)?;
+        let block = (binding.encode)(&value)?;
         if self.registry.is_none() {
             let mut state = binding.registry.write().expect("zone registry poisoned");
             let slot = binding.checked_slot_with(&state)?;
@@ -125,7 +125,7 @@ impl ZoneProfile {
                     "field block does not match the binding",
                 ));
             }
-            block.schema = binding.schema_arc().clone();
+            let block = SettingBlock::with_values(binding.schema_arc().clone(), block.values().to_vec())?;
             let fields = crate::profile_document::encode_fields(&block)?;
             let mut data = self.data.write().expect("zone profile poisoned");
             let mut compiled = data.recompile(state.inventory.clone(), state.allow_unknown_types)?;
@@ -145,7 +145,7 @@ impl ZoneProfile {
                 "field block does not match the binding",
             ));
         }
-        block.schema = binding.schema_arc().clone();
+        let block = SettingBlock::with_values(binding.schema_arc().clone(), block.values().to_vec())?;
         let fields = crate::profile_document::encode_fields(&block)?;
         let mut data = self.data.write().expect("zone profile poisoned");
         data.raw.insert(block.schema().type_name.clone(), fields);

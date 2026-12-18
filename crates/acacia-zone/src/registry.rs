@@ -3,21 +3,24 @@ use std::marker::PhantomData;
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, RwLock, Weak};
 
+use acacia_core::{SettingBlock, SettingSchema};
 use acacia_ecs::Resource;
 
 use crate::profile::ProfileData;
-use crate::{ZoneError, ZoneErrorCode, ZoneFieldBlock, ZoneSchema};
+use crate::{ZoneError, ZoneErrorCode, ZoneResolveMode};
 
 pub trait ZoneOverride: Clone + Default + Send + Sync + 'static {
-    fn schema() -> ZoneSchema;
-    fn encode_fields(&self) -> Result<ZoneFieldBlock, ZoneError>;
-    fn decode_fields(block: &ZoneFieldBlock) -> Result<Self, ZoneError>;
+    fn schema() -> SettingSchema;
+    fn resolve_mode() -> ZoneResolveMode;
+    fn encode_fields(&self) -> Result<SettingBlock, ZoneError>;
+    fn decode_fields(block: &SettingBlock) -> Result<Self, ZoneError>;
 }
 
 #[derive(Clone, Default)]
 pub(crate) struct Inventory {
     pub epoch: u64,
-    pub schemas: Vec<Arc<ZoneSchema>>,
+    pub schemas: Vec<Arc<SettingSchema>>,
+    pub modes: Vec<ZoneResolveMode>,
     pub owners: BTreeMap<String, String>,
 }
 
@@ -58,7 +61,7 @@ impl Default for RegistryState {
 struct Pending {
     id: u64,
     owner: String,
-    schemas: BTreeMap<String, Arc<ZoneSchema>>,
+    schemas: BTreeMap<String, (Arc<SettingSchema>, ZoneResolveMode)>,
     bindings: Vec<(String, Arc<BindingState>)>,
 }
 
@@ -71,12 +74,13 @@ struct BindingState {
 pub struct ZoneType<T> {
     pub(crate) registry: Arc<RwLock<RegistryState>>,
     published_epoch: Arc<AtomicU64>,
-    schema: Arc<ZoneSchema>,
+    schema: Arc<SettingSchema>,
+    resolve_mode: ZoneResolveMode,
     state: Arc<BindingState>,
     marker: PhantomData<fn() -> T>,
-    pub(crate) encode: fn(&T) -> Result<ZoneFieldBlock, ZoneError>,
-    pub(crate) decode: fn(ZoneFieldBlock) -> Result<T, ZoneError>,
-    pub(crate) decode_ref: fn(&ZoneFieldBlock) -> Result<T, ZoneError>,
+    pub(crate) encode: fn(&T) -> Result<SettingBlock, ZoneError>,
+    pub(crate) decode: fn(SettingBlock) -> Result<T, ZoneError>,
+    pub(crate) decode_ref: fn(&SettingBlock) -> Result<T, ZoneError>,
 }
 
 impl<T> Clone for ZoneType<T> {
@@ -85,6 +89,7 @@ impl<T> Clone for ZoneType<T> {
             registry: self.registry.clone(),
             published_epoch: self.published_epoch.clone(),
             schema: self.schema.clone(),
+            resolve_mode: self.resolve_mode,
             state: self.state.clone(),
             marker: PhantomData,
             encode: self.encode,
@@ -95,16 +100,20 @@ impl<T> Clone for ZoneType<T> {
 }
 
 impl<T> ZoneType<T> {
-    pub fn schema(&self) -> Result<&ZoneSchema, ZoneError> {
+    pub fn schema(&self) -> Result<&SettingSchema, ZoneError> {
         self.checked_slot()?;
         Ok(&self.schema)
     }
 
-    pub(crate) fn schema_unchecked(&self) -> &ZoneSchema {
+    pub fn resolve_mode(&self) -> ZoneResolveMode {
+        self.resolve_mode
+    }
+
+    pub(crate) fn schema_unchecked(&self) -> &SettingSchema {
         &self.schema
     }
 
-    pub(crate) fn schema_arc(&self) -> &Arc<ZoneSchema> {
+    pub(crate) fn schema_arc(&self) -> &Arc<SettingSchema> {
         &self.schema
     }
 
@@ -136,17 +145,17 @@ impl<T> ZoneType<T> {
     }
 
     #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
-    pub(crate) fn encode_value(&self, value: &T) -> Result<ZoneFieldBlock, ZoneError> {
+    pub(crate) fn encode_value(&self, value: &T) -> Result<SettingBlock, ZoneError> {
         (self.encode)(value)
     }
 
     #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
-    pub(crate) fn decode_value(&self, block: ZoneFieldBlock) -> Result<T, ZoneError> {
+    pub(crate) fn decode_value(&self, block: SettingBlock) -> Result<T, ZoneError> {
         (self.decode)(block)
     }
 
     #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
-    pub(crate) fn decode_block_ref(&self, block: &ZoneFieldBlock) -> Result<T, ZoneError> {
+    pub(crate) fn decode_block_ref(&self, block: &SettingBlock) -> Result<T, ZoneError> {
         (self.decode_ref)(block)
     }
 
@@ -155,6 +164,7 @@ impl<T> ZoneType<T> {
             registry: self.registry,
             published_epoch: self.published_epoch,
             schema: self.schema,
+            resolve_mode: self.resolve_mode,
             state: self.state,
             marker: PhantomData,
             encode: U::encode_fields,
@@ -223,12 +233,12 @@ impl ZoneOverrideRegistry {
             .as_ref()
             .map(|p| p.id);
         match id {
-            Some(id) => self.stage(id, T::schema()).map(ZoneType::typed),
+            Some(id) => self.stage(id, T::schema(), T::resolve_mode()).map(ZoneType::typed),
             None => self.bind_typed::<T>(),
         }
     }
 
-    pub fn bind(&self, type_name: &str) -> Result<ZoneType<ZoneFieldBlock>, ZoneError> {
+    pub fn bind(&self, type_name: &str) -> Result<ZoneType<SettingBlock>, ZoneError> {
         let state = self.state.read().expect("zone registry poisoned");
         let inventory = &state.inventory;
         let slot = inventory.slot(type_name).ok_or_else(|| {
@@ -238,6 +248,7 @@ impl ZoneOverrideRegistry {
             registry: self.state.clone(),
             published_epoch: state.published_epoch.clone(),
             schema: inventory.schemas[slot].clone(),
+            resolve_mode: inventory.modes[slot],
             state: Arc::new(BindingState {
                 epoch: AtomicU64::new(inventory.epoch),
                 slot: AtomicUsize::new(slot),
@@ -249,14 +260,14 @@ impl ZoneOverrideRegistry {
         })
     }
 
-    pub fn schemas(&self) -> Vec<ZoneSchema> {
-        self.state
-            .read()
-            .expect("zone registry poisoned")
-            .inventory
+    pub fn schemas(&self) -> Vec<(SettingSchema, ZoneResolveMode)> {
+        let state = self.state.read().expect("zone registry poisoned");
+        let inventory = &state.inventory;
+        inventory
             .schemas
             .iter()
-            .map(|s| (**s).clone())
+            .zip(&inventory.modes)
+            .map(|(schema, mode)| ((**schema).clone(), *mode))
             .collect()
     }
 
@@ -267,7 +278,7 @@ impl ZoneOverrideRegistry {
     pub(crate) fn bind_typed<T: ZoneOverride>(&self) -> Result<ZoneType<T>, ZoneError> {
         let schema = T::schema();
         let binding = self.bind(&schema.type_name)?;
-        if binding.schema.as_ref() != &schema {
+        if binding.schema.as_ref() != &schema || binding.resolve_mode != T::resolve_mode() {
             return Err(ZoneError::new(
                 ZoneErrorCode::SchemaConflict,
                 "codec does not match the registered schema",
@@ -277,7 +288,12 @@ impl ZoneOverrideRegistry {
         Ok(binding.typed())
     }
 
-    fn stage(&self, id: u64, schema: ZoneSchema) -> Result<ZoneType<ZoneFieldBlock>, ZoneError> {
+    fn stage(
+        &self,
+        id: u64,
+        schema: SettingSchema,
+        resolve_mode: ZoneResolveMode,
+    ) -> Result<ZoneType<SettingBlock>, ZoneError> {
         schema.validate()?;
         let mut state = self.state.write().expect("zone registry poisoned");
         let pending = state
@@ -294,11 +310,14 @@ impl ZoneOverrideRegistry {
         let schema = Arc::new(schema);
         let binding = Arc::new(BindingState::default());
         pending.bindings.push((schema.type_name.clone(), binding.clone()));
-        pending.schemas.insert(schema.type_name.clone(), schema.clone());
+        pending
+            .schemas
+            .insert(schema.type_name.clone(), (schema.clone(), resolve_mode));
         Ok(ZoneType {
             registry: self.state.clone(),
             published_epoch: state.published_epoch.clone(),
             schema,
+            resolve_mode,
             state: binding,
             marker: PhantomData,
             encode: |block| Ok(block.clone()),
@@ -316,11 +335,17 @@ pub struct ZoneRegistration {
 
 impl ZoneRegistration {
     pub fn register<T: ZoneOverride>(&self) -> Result<ZoneType<T>, ZoneError> {
-        self.registry.stage(self.id, T::schema()).map(ZoneType::typed)
+        self.registry
+            .stage(self.id, T::schema(), T::resolve_mode())
+            .map(ZoneType::typed)
     }
 
-    pub fn register_schema(&self, schema: ZoneSchema) -> Result<ZoneType<ZoneFieldBlock>, ZoneError> {
-        self.registry.stage(self.id, schema)
+    pub fn register_schema(
+        &self,
+        schema: SettingSchema,
+        resolve_mode: ZoneResolveMode,
+    ) -> Result<ZoneType<SettingBlock>, ZoneError> {
+        self.registry.stage(self.id, schema, resolve_mode)
     }
 
     pub fn commit(mut self) -> Result<(), ZoneError> {
@@ -334,12 +359,13 @@ impl ZoneRegistration {
             .inventory
             .schemas
             .iter()
-            .filter(|schema| state.inventory.owners[&schema.type_name] != pending.owner)
-            .map(|schema| (schema.type_name.clone(), schema.clone()))
+            .zip(&state.inventory.modes)
+            .filter(|(schema, _)| state.inventory.owners[&schema.type_name] != pending.owner)
+            .map(|(schema, mode)| (schema.type_name.clone(), (schema.clone(), *mode)))
             .collect();
         let mut owners = state.inventory.owners.clone();
         owners.retain(|_, owner| owner != &pending.owner);
-        for (name, schema) in &pending.schemas {
+        for (name, entry) in &pending.schemas {
             if schemas.contains_key(name) {
                 return Err(ZoneError::new(
                     ZoneErrorCode::SchemaConflict,
@@ -347,18 +373,25 @@ impl ZoneRegistration {
                 )
                 .context(name, None));
             }
-            schemas.insert(name.clone(), schema.clone());
+            schemas.insert(name.clone(), entry.clone());
             owners.insert(name.clone(), pending.owner.clone());
         }
-        let schemas: Vec<_> = schemas.into_values().collect();
-        let changed =
-            schemas != state.inventory.schemas || owners != state.inventory.owners || !pending.bindings.is_empty();
+        let (schemas, modes): (Vec<_>, Vec<_>) = schemas.into_values().unzip();
+        let changed = schemas != state.inventory.schemas
+            || modes != state.inventory.modes
+            || owners != state.inventory.owners
+            || !pending.bindings.is_empty();
         let epoch = if changed {
             state.inventory.epoch.checked_add(1).expect("zone epoch exhausted")
         } else {
             state.inventory.epoch
         };
-        let inventory = Arc::new(Inventory { epoch, schemas, owners });
+        let inventory = Arc::new(Inventory {
+            epoch,
+            schemas,
+            modes,
+            owners,
+        });
         state.profiles.retain(|profile| profile.strong_count() > 0);
         let allow_unknown_types = state.allow_unknown_types;
         let mut replacements = Vec::new();
@@ -404,10 +437,10 @@ impl Drop for ZoneRegistration {
     }
 }
 
-impl<T: ZoneOverride> TryFrom<ZoneType<ZoneFieldBlock>> for ZoneType<T> {
+impl<T: ZoneOverride> TryFrom<ZoneType<SettingBlock>> for ZoneType<T> {
     type Error = ZoneError;
-    fn try_from(binding: ZoneType<ZoneFieldBlock>) -> Result<Self, Self::Error> {
-        if binding.schema()? != &T::schema() {
+    fn try_from(binding: ZoneType<SettingBlock>) -> Result<Self, Self::Error> {
+        if binding.schema()? != &T::schema() || binding.resolve_mode != T::resolve_mode() {
             return Err(ZoneError::new(
                 ZoneErrorCode::SchemaConflict,
                 "codec does not match the registered schema",

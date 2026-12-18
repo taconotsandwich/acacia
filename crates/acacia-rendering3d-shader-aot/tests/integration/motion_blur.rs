@@ -151,9 +151,10 @@ fn physical_shutter_setting_does_not_control_blur_amount() {
 
 #[test]
 fn zones_enable_motion_blur_and_control_amount_and_radius() {
+    use acacia_core::SettingOverride;
     use acacia_post::MotionBlurOverride;
     use acacia_shader_test_support::loaded;
-    use acacia_zone::{Zone3D, ZoneProfile, ZoneValue};
+    use acacia_zone::{Zone3D, ZoneProfile};
     let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
         return;
     };
@@ -178,9 +179,9 @@ fn zones_enable_motion_blur_and_control_amount_and_radius() {
                 .with(
                     &binding,
                     MotionBlurOverride {
-                        enabled: ZoneValue::set(true),
-                        amount: ZoneValue::set(amount),
-                        max_blur_radius: ZoneValue::set(radius),
+                        enabled: SettingOverride::set(true),
+                        amount: SettingOverride::set(amount),
+                        max_blur_radius: SettingOverride::set(radius),
                     },
                 )
                 .unwrap()

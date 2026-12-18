@@ -66,7 +66,7 @@ pub unsafe extern "C" fn acacia_zone_profile_insert(
         };
         run(|_, host| {
             let binding = host.binding(binding)?.clone();
-            let block = ZoneFieldBlock::try_from((&binding, bytes))?;
+            let block = binding.decode_block(bytes)?;
             host.profile_mut(profile)?.insert(&binding, block)
         })
     })
@@ -89,8 +89,13 @@ pub unsafe extern "C" fn acacia_zone_profile_get(
             return status(Err(invalid("presence output is null")));
         }
         run(|_, host| {
-            let block = host.profile(profile)?.get(host.binding(binding)?)?;
-            let bytes = block.as_ref().map(Vec::<u8>::try_from).transpose()?.unwrap_or_default();
+            let binding = host.binding(binding)?;
+            let block = host.profile(profile)?.get(binding)?;
+            let bytes = block
+                .as_ref()
+                .map(|block| binding.encode_block(block))
+                .transpose()?
+                .unwrap_or_default();
             // SAFETY: caller supplies capacity writable bytes and the required-length slot.
             unsafe { output(out_ptr, capacity, required, &bytes) }?;
             present.write(u8::from(block.is_some()));

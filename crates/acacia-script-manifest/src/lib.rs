@@ -42,7 +42,7 @@ pub const SCRIPT_ABI_REVISION: u32 = 0;
 pub struct ZoneSchemaJson {
     /// The Cargo package name declaring the zone override.
     pub owner: String,
-    /// Encoded `ZoneSchema` bytes in Acacia's binary-value format.
+    /// Encoded `SettingSchema` bytes in Acacia's binary-value format.
     pub schema: Vec<u8>,
 }
 

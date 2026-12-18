@@ -1,6 +1,6 @@
 use std::fmt;
 
-use acacia_core::{AssetId, Entity};
+use acacia_core::{AssetId, Entity, SettingError, SettingErrorCode};
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -67,3 +67,20 @@ impl fmt::Display for ZoneError {
 }
 
 impl std::error::Error for ZoneError {}
+
+impl From<SettingError> for ZoneError {
+    fn from(error: SettingError) -> Self {
+        Self {
+            code: match error.code {
+                SettingErrorCode::InvalidSchema => ZoneErrorCode::InvalidSchema,
+                SettingErrorCode::InvalidValue => ZoneErrorCode::InvalidValue,
+                SettingErrorCode::UnknownField => ZoneErrorCode::UnknownField,
+            },
+            message: error.message,
+            source: None,
+            profile: None,
+            type_name: error.type_name,
+            field: error.field,
+        }
+    }
+}

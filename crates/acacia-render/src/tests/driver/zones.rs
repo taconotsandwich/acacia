@@ -1,10 +1,11 @@
 use std::sync::Mutex;
 
 use super::*;
+use acacia_core::SettingOverride;
 use acacia_ecs::{WorldTransform2D, WorldTransform3D};
 use acacia_loader::Handle;
 use acacia_zone::{
-    Zone2D, Zone3D, ZoneOverride, ZoneOverrideRegistry, ZoneProfile, ZoneShape2D, ZoneShape3D, ZoneType, ZoneValue,
+    Zone2D, Zone3D, ZoneOverride, ZoneOverrideRegistry, ZoneProfile, ZoneShape2D, ZoneShape3D, ZoneType,
 };
 use glam::{Vec2, Vec3};
 
@@ -12,7 +13,7 @@ use glam::{Vec2, Vec3};
 #[zone_override(type_name = "render.tests.Look", resolve_mode = Ordered)]
 struct Look {
     #[zone_field(blend = Lerp)]
-    amount: ZoneValue<f32>,
+    amount: SettingOverride<f32>,
 }
 
 #[derive(Default)]
@@ -72,7 +73,7 @@ fn profile(world: &World, amount: f32) -> Handle<ZoneProfile> {
                 .with(
                     &binding(world),
                     Look {
-                        amount: ZoneValue::set(amount),
+                        amount: SettingOverride::set(amount),
                     }
                 )
                 .unwrap()

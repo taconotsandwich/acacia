@@ -4,11 +4,9 @@ use std::collections::HashSet;
 use std::path::Path;
 
 use acacia_core::Asset;
+use acacia_core::{SettingBlock, SettingError, SettingField, SettingOverride, SettingValue};
 use acacia_ecs::World;
-use acacia_zone::{
-    ZoneError, ZoneFieldBlock, ZoneFieldSchema, ZoneFieldValue, ZoneOverrideRegistry, ZoneProfile, ZoneResolveMode,
-    ZoneValue,
-};
+use acacia_zone::{ZoneError, ZoneOverrideRegistry, ZoneProfile, ZoneResolveMode};
 use thiserror::Error;
 
 use super::schema::{ZoneSchemaCatalog, ZoneSchemaOrigin};
@@ -34,6 +32,8 @@ pub enum ZoneProfileError {
     Validation(#[from] ZoneFieldValueError),
     #[error(transparent)]
     Zone(#[from] ZoneError),
+    #[error(transparent)]
+    Setting(#[from] SettingError),
 }
 
 /// Authoring view of one field inside a [`ProfileBlockView`].
@@ -43,10 +43,10 @@ pub struct ProfileFieldView {
     pub label: String,
     pub units: String,
     pub overrides: bool,
-    pub value: ZoneFieldValue,
+    pub value: SettingValue,
     pub display_value: String,
     pub raw_value: String,
-    pub schema: Option<ZoneFieldSchema>,
+    pub schema: Option<SettingField>,
     pub diagnostic: Option<String>,
 }
 
@@ -315,7 +315,7 @@ fn require_known_field<'a>(
     catalog: &'a ZoneSchemaCatalog,
     type_name: &str,
     field_name: &str,
-) -> Result<&'a ZoneFieldSchema, ZoneProfileError> {
+) -> Result<&'a SettingField, ZoneProfileError> {
     let Some(discovered) = catalog.get(type_name) else {
         return Err(ZoneProfileError::UnknownOverrideType(type_name.to_string()));
     };
@@ -359,7 +359,7 @@ fn build_block_view(
 
     let schema = &discovered.schema;
     let binding = catalog.registry.bind(&type_name)?;
-    let block: ZoneFieldBlock = profile
+    let block: SettingBlock = profile
         .get(&binding)?
         .ok_or_else(|| ZoneProfileError::InvalidDocument(format!("missing decoded block '{type_name}'")))?;
 
@@ -388,7 +388,7 @@ fn build_block_view(
 
     let mut fields = Vec::with_capacity(schema.fields.len());
     for field_schema in &schema.fields {
-        let ZoneValue { overrides, value } = block.get(&field_schema.name)?;
+        let SettingOverride { overrides, value } = block.get(&field_schema.name)?;
         let diagnostic = validate_field_value(field_schema, &value, None)
             .err()
             .map(|error| error.to_string());
@@ -414,7 +414,7 @@ fn build_block_view(
         known: true,
         owner: Some(discovered.owner.clone()),
         origin: Some(discovered.origin),
-        resolve_mode: Some(schema.resolve_mode),
+        resolve_mode: Some(discovered.resolve_mode),
         fields,
         unknown_fields,
         diagnostics,
@@ -443,7 +443,7 @@ fn read_opaque_fields(block_table: &acacia_binary::Table) -> Vec<ProfileFieldVie
             label: name.to_string(),
             units: String::new(),
             overrides,
-            value: ZoneFieldValue::NameReference(raw_display.clone()),
+            value: SettingValue::NameReference(raw_display.clone()),
             display_value: raw_display.clone(),
             raw_value: raw_display,
             schema: None,

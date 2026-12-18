@@ -1,13 +1,13 @@
 use std::sync::Arc;
 
-use acacia_core::{AssetId, AssetRef, Color, Entity};
+use acacia_core::{
+    AssetId, AssetRef, Color, Entity, SettingBlend, SettingBlock, SettingField, SettingOverride, SettingSchema,
+    SettingValue,
+};
 use glam::{DVec4, Vec2, Vec3, Vec4};
 
 use crate::registry::Inventory;
-use crate::{
-    ZoneBlend, ZoneContribution, ZoneError, ZoneErrorCode, ZoneFieldBlock, ZoneFieldSchema, ZoneFieldValue,
-    ZoneResolveMode, ZoneSchema, ZoneType, ZoneValue,
-};
+use crate::{ZoneContribution, ZoneError, ZoneErrorCode, ZoneResolveMode, ZoneType};
 
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct RawZoneHit {
@@ -23,12 +23,12 @@ pub(crate) struct RawZoneHit {
 pub(crate) struct CompiledProfile {
     pub profile_id: AssetId,
     pub inventory_epoch: u64,
-    pub blocks: Arc<Vec<Option<ZoneFieldBlock>>>,
+    pub blocks: Arc<Vec<Option<SettingBlock>>>,
 }
 
 struct MatchedBlock<'p> {
     hit: &'p RawZoneHit,
-    block: &'p ZoneFieldBlock,
+    block: &'p SettingBlock,
     resolved_weight: f64,
 }
 
@@ -65,7 +65,7 @@ impl<T> WeightedItem for ZoneContribution<T> {
 fn check_binding_epoch<T>(
     snap_registry: Option<&Arc<std::sync::RwLock<crate::registry::RegistryState>>>,
     binding: &ZoneType<T>,
-    schema: &ZoneSchema,
+    schema: &SettingSchema,
 ) -> Result<(u64, usize), ZoneError> {
     if let Some(expected_reg) = snap_registry
         && !Arc::ptr_eq(&binding.registry, expected_reg)
@@ -86,7 +86,7 @@ fn lookup_block<'p, T>(
     binding: &ZoneType<T>,
     current_epoch: u64,
     current_slot: usize,
-) -> Result<Option<&'p ZoneFieldBlock>, ZoneError> {
+) -> Result<Option<&'p SettingBlock>, ZoneError> {
     let schema = binding.schema_unchecked();
     let Some(profile) = profiles.get(profile_slot) else {
         return Ok(None);
@@ -99,7 +99,7 @@ fn lookup_block<'p, T>(
     let Some(block) = slot.and_then(|s| profile.blocks.get(s)).and_then(Option::as_ref) else {
         return Ok(None);
     };
-    if !Arc::ptr_eq(&block.schema, binding.schema_arc()) && block.schema() != schema {
+    if !Arc::ptr_eq(block.schema_arc(), binding.schema_arc()) && block.schema() != schema {
         return Err(ZoneError::new(
             ZoneErrorCode::SchemaConflict,
             "snapshot profile block schema differs from binding",
@@ -171,7 +171,7 @@ pub(crate) fn collect_contributions<T>(
             value,
         });
     }
-    if schema.resolve_mode == ZoneResolveMode::Normalized {
+    if binding.resolve_mode() == ZoneResolveMode::Normalized {
         assign_normalized_weights(&mut contributions);
     }
     Ok(contributions)
@@ -198,9 +198,9 @@ fn assign_normalized_weights<W: WeightedItem>(items: &mut [W]) {
 }
 
 fn apply_ordered_block(
-    schema: &ZoneSchema,
-    out_values: &mut [ZoneValue<ZoneFieldValue>],
-    src_values: &[ZoneValue<ZoneFieldValue>],
+    schema: &SettingSchema,
+    out_values: &mut [SettingOverride<SettingValue>],
+    src_values: &[SettingOverride<SettingValue>],
     factor: f32,
 ) {
     for (field_idx, field_schema) in schema.fields.iter().enumerate() {
@@ -209,10 +209,10 @@ fn apply_ordered_block(
             continue;
         }
         match field_schema.blend {
-            ZoneBlend::Lerp => {
+            SettingBlend::Lerp => {
                 out_values[field_idx].value.lerp_in_place(&src.value, factor);
             }
-            ZoneBlend::Step => {
+            SettingBlend::Step => {
                 if factor >= 0.5 {
                     out_values[field_idx].value.clone_from(&src.value);
                 }
@@ -233,7 +233,7 @@ pub(crate) fn resolve_contributions<T>(
     let schema = binding.schema_unchecked();
     let (current_epoch, current_slot) = check_binding_epoch(snap_registry, binding, schema)?;
     let mut base_block = binding.encode_value(&base)?;
-    if !Arc::ptr_eq(&base_block.schema, binding.schema_arc()) && base_block.schema() != schema {
+    if !Arc::ptr_eq(base_block.schema_arc(), binding.schema_arc()) && base_block.schema() != schema {
         return Err(ZoneError::new(
             ZoneErrorCode::SchemaConflict,
             "base field block schema differs from binding",
@@ -244,7 +244,7 @@ pub(crate) fn resolve_contributions<T>(
         return Ok(base);
     }
 
-    if schema.resolve_mode == ZoneResolveMode::Ordered && eligibility.is_none() {
+    if binding.resolve_mode() == ZoneResolveMode::Ordered && eligibility.is_none() {
         let mut any_hit = false;
         for hit in hits {
             let Some(block) = lookup_block(
@@ -259,7 +259,7 @@ pub(crate) fn resolve_contributions<T>(
                 continue;
             };
             any_hit = true;
-            apply_ordered_block(schema, &mut base_block.values, &block.values, hit.factor);
+            apply_ordered_block(schema, base_block.values_mut(), block.values(), hit.factor);
         }
         if !any_hit {
             return Ok(base);
@@ -296,25 +296,25 @@ pub(crate) fn resolve_contributions<T>(
         return Ok(base);
     }
 
-    match schema.resolve_mode {
+    match binding.resolve_mode() {
         ZoneResolveMode::Ordered => {
             for item in &matched {
-                apply_ordered_block(schema, &mut base_block.values, &item.block.values, item.hit.factor);
+                apply_ordered_block(schema, base_block.values_mut(), item.block.values(), item.hit.factor);
             }
         }
         ZoneResolveMode::Normalized => {
             assign_normalized_weights(&mut matched);
             for (field_idx, field_schema) in schema.fields.iter().enumerate() {
                 match field_schema.blend {
-                    ZoneBlend::Lerp => {
+                    SettingBlend::Lerp => {
                         if let Some(next) =
-                            normalized_lerp(&base_block.values[field_idx].value, &matched, field_idx, field_schema)
+                            normalized_lerp(&base_block.values()[field_idx].value, &matched, field_idx, field_schema)
                         {
-                            base_block.values[field_idx].value = next;
+                            base_block.values_mut()[field_idx].value = next;
                         }
                     }
-                    ZoneBlend::Step => {
-                        normalized_step(&mut base_block.values[field_idx].value, &matched, field_idx);
+                    SettingBlend::Step => {
+                        normalized_step(&mut base_block.values_mut()[field_idx].value, &matched, field_idx);
                     }
                 }
             }
@@ -324,7 +324,7 @@ pub(crate) fn resolve_contributions<T>(
     binding.decode_value(base_block)
 }
 
-fn clamp_scalar_to_range(value: f64, schema: &ZoneFieldSchema) -> f32 {
+fn clamp_scalar_to_range(value: f64, schema: &SettingField) -> f32 {
     let mut v = value;
     if let Some(range) = schema.range {
         if let Some(min) = range.min {
@@ -349,109 +349,109 @@ fn clamp_scalar_to_range(value: f64, schema: &ZoneFieldSchema) -> f32 {
 }
 
 fn normalized_lerp(
-    base: &ZoneFieldValue,
+    base: &SettingValue,
     matched: &[MatchedBlock<'_>],
     field_idx: usize,
-    schema: &ZoneFieldSchema,
-) -> Option<ZoneFieldValue> {
+    schema: &SettingField,
+) -> Option<SettingValue> {
     let mut weight_sum = 0.0_f64;
     for item in matched {
-        if item.block.values[field_idx].overrides {
+        if item.block.values()[field_idx].overrides {
             weight_sum += item.resolved_weight;
         }
     }
-    if weight_sum == 0.0 && !matched.iter().any(|item| item.block.values[field_idx].overrides) {
+    if weight_sum == 0.0 && !matched.iter().any(|item| item.block.values()[field_idx].overrides) {
         return None;
     }
     let base_weight = (1.0 - weight_sum).max(0.0);
     match base {
-        ZoneFieldValue::F32(b) => {
+        SettingValue::F32(b) => {
             let mut acc = f64::from(*b) * base_weight;
             for item in matched {
-                let src = &item.block.values[field_idx];
+                let src = &item.block.values()[field_idx];
                 if src.overrides
-                    && let ZoneFieldValue::F32(v) = src.value
+                    && let SettingValue::F32(v) = src.value
                 {
                     acc += f64::from(v) * item.resolved_weight;
                 }
             }
-            Some(ZoneFieldValue::F32(clamp_scalar_to_range(acc, schema)))
+            Some(SettingValue::F32(clamp_scalar_to_range(acc, schema)))
         }
-        ZoneFieldValue::Vec2(b) => {
+        SettingValue::Vec2(b) => {
             let mut acc = b.as_dvec2() * base_weight;
             for item in matched {
-                let src = &item.block.values[field_idx];
+                let src = &item.block.values()[field_idx];
                 if src.overrides
-                    && let ZoneFieldValue::Vec2(v) = src.value
+                    && let SettingValue::Vec2(v) = src.value
                 {
                     acc += v.as_dvec2() * item.resolved_weight;
                 }
             }
-            Some(ZoneFieldValue::Vec2(Vec2::new(
+            Some(SettingValue::Vec2(Vec2::new(
                 clamp_scalar_to_range(acc.x, schema),
                 clamp_scalar_to_range(acc.y, schema),
             )))
         }
-        ZoneFieldValue::Vec3(b) => {
+        SettingValue::Vec3(b) => {
             let mut acc = b.as_dvec3() * base_weight;
             for item in matched {
-                let src = &item.block.values[field_idx];
+                let src = &item.block.values()[field_idx];
                 if src.overrides
-                    && let ZoneFieldValue::Vec3(v) = src.value
+                    && let SettingValue::Vec3(v) = src.value
                 {
                     acc += v.as_dvec3() * item.resolved_weight;
                 }
             }
-            Some(ZoneFieldValue::Vec3(Vec3::new(
+            Some(SettingValue::Vec3(Vec3::new(
                 clamp_scalar_to_range(acc.x, schema),
                 clamp_scalar_to_range(acc.y, schema),
                 clamp_scalar_to_range(acc.z, schema),
             )))
         }
-        ZoneFieldValue::Vec4(b) => {
+        SettingValue::Vec4(b) => {
             let mut acc = b.as_dvec4() * base_weight;
             for item in matched {
-                let src = &item.block.values[field_idx];
+                let src = &item.block.values()[field_idx];
                 if src.overrides
-                    && let ZoneFieldValue::Vec4(v) = src.value
+                    && let SettingValue::Vec4(v) = src.value
                 {
                     acc += v.as_dvec4() * item.resolved_weight;
                 }
             }
-            Some(ZoneFieldValue::Vec4(Vec4::new(
+            Some(SettingValue::Vec4(Vec4::new(
                 clamp_scalar_to_range(acc.x, schema),
                 clamp_scalar_to_range(acc.y, schema),
                 clamp_scalar_to_range(acc.z, schema),
                 clamp_scalar_to_range(acc.w, schema),
             )))
         }
-        ZoneFieldValue::Color(b) => {
+        SettingValue::Color(b) => {
             let mut acc: DVec4 = b.to_linear().as_dvec4() * base_weight;
             for item in matched {
-                let src = &item.block.values[field_idx];
+                let src = &item.block.values()[field_idx];
                 if src.overrides
-                    && let ZoneFieldValue::Color(v) = src.value
+                    && let SettingValue::Color(v) = src.value
                 {
                     acc += v.to_linear().as_dvec4() * item.resolved_weight;
                 }
             }
-            Some(ZoneFieldValue::Color(Color::from_linear(acc.as_vec4())))
+            Some(SettingValue::Color(Color::from_linear(acc.as_vec4())))
         }
         _ => None,
     }
 }
 
-fn normalized_step(base: &mut ZoneFieldValue, matched: &[MatchedBlock<'_>], field_idx: usize) {
+fn normalized_step(base: &mut SettingValue, matched: &[MatchedBlock<'_>], field_idx: usize) {
     let mut sum_s = 0.0_f64;
     for item in matched {
-        if item.block.values[field_idx].overrides {
+        if item.block.values()[field_idx].overrides {
             sum_s += item.resolved_weight;
         }
     }
     let base_weight = (1.0 - sum_s).max(0.0);
     let mut winner: Option<(usize, f64)> = None;
     for (idx, item) in matched.iter().enumerate() {
-        if !item.block.values[field_idx].overrides {
+        if !item.block.values()[field_idx].overrides {
             continue;
         }
         let w = item.resolved_weight;
@@ -460,6 +460,6 @@ fn normalized_step(base: &mut ZoneFieldValue, matched: &[MatchedBlock<'_>], fiel
         }
     }
     if let Some((idx, _)) = winner {
-        base.clone_from(&matched[idx].block.values[field_idx].value);
+        base.clone_from(&matched[idx].block.values()[field_idx].value);
     }
 }

@@ -1,23 +1,23 @@
-use acacia_zone::ZoneValue;
+use acacia_core::SettingOverride;
 
 use crate::VolumetricClouds;
 
 #[derive(Clone, Debug, PartialEq, acacia_derive::ZoneOverride)]
 #[zone_override(type_name = "acacia.environment.VolumetricClouds", resolve_mode = Ordered)]
 pub struct CloudCoverageOverride {
-    #[zone_field(blend = Lerp, range = acacia_zone::ZoneRange { min: Some(0.0), max: Some(1.0) })]
-    pub coverage: ZoneValue<f32>,
+    #[zone_field(blend = Lerp, range = acacia_core::SettingRange { min: Some(0.0), max: Some(1.0) })]
+    pub coverage: SettingOverride<f32>,
 }
 
 impl CloudCoverageOverride {
     pub fn inherit(coverage: f32) -> Self {
         Self {
-            coverage: ZoneValue::inherit(coverage),
+            coverage: SettingOverride::inherit(coverage),
         }
     }
     fn from_base(base: &VolumetricClouds) -> Self {
         Self {
-            coverage: ZoneValue::inherit(base.coverage),
+            coverage: SettingOverride::inherit(base.coverage),
         }
     }
 

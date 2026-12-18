@@ -1,5 +1,6 @@
 use super::*;
-use crate::{ZoneBlend, ZoneErrorCode, ZoneFieldBlock, ZoneFieldValue, ZoneResolveMode, ZoneValueKind};
+use crate::{ZoneErrorCode, ZoneResolveMode};
+use acacia_core::{SettingBlend, SettingBlock, SettingErrorCode, SettingSchema, SettingValue, SettingValueKind};
 
 #[test]
 fn registry_lists_fields_in_declaration_order_with_their_blend() {
@@ -15,12 +16,12 @@ fn registry_lists_fields_in_declaration_order_with_their_blend() {
     assert_eq!(
         fields,
         [
-            ("density", ZoneBlend::Lerp),
-            ("color", ZoneBlend::Lerp),
-            ("enabled", ZoneBlend::Step)
+            ("density", SettingBlend::Lerp),
+            ("color", SettingBlend::Lerp),
+            ("enabled", SettingBlend::Step)
         ]
     );
-    assert_eq!(binding.schema().unwrap().resolve_mode, ZoneResolveMode::Ordered);
+    assert_eq!(binding.resolve_mode(), ZoneResolveMode::Ordered);
 }
 
 #[test]
@@ -55,24 +56,43 @@ fn two_owners_cannot_share_a_type_name() {
 }
 
 #[test]
-fn schema_rejects_duplicate_fields_invalid_blends_and_missing_name_scopes() {
+fn registration_rejects_an_invalid_schema_and_registers_nothing() {
     let registry = ZoneOverrideRegistry::default();
     let mut schema = Fog::schema();
-    schema.fields.push(schema.fields[0].clone());
-    assert_eq!(schema.validate().unwrap_err().code, ZoneErrorCode::InvalidSchema);
-    let mut schema = Fog::schema();
-    schema.fields[2].blend = ZoneBlend::Lerp;
-    assert_eq!(schema.validate().unwrap_err().code, ZoneErrorCode::InvalidSchema);
-    let mut schema = Fog::schema();
-    schema.fields[0].value_kind = ZoneValueKind::NameReference;
-    schema.fields[0].blend = ZoneBlend::Step;
-    schema.fields[0].default_value = ZoneFieldValue::NameReference(String::new());
+    schema.fields[0].value_kind = SettingValueKind::NameReference;
+    schema.fields[0].blend = SettingBlend::Step;
+    schema.fields[0].default_value = SettingValue::NameReference(String::new());
     let batch = registry.begin_registration("invalid").unwrap();
     assert_eq!(
-        batch.register_schema(schema).err().unwrap().code,
+        batch
+            .register_schema(schema, ZoneResolveMode::Ordered)
+            .err()
+            .unwrap()
+            .code,
         ZoneErrorCode::InvalidSchema
     );
     assert!(registry.schemas().is_empty());
+}
+
+#[test]
+fn a_registered_type_carries_its_resolve_mode_beside_its_schema() {
+    let registry = ZoneOverrideRegistry::default();
+    let batch = registry.begin_registration("modes").unwrap();
+    let ordered = batch.register::<Fog>().unwrap();
+    let swapped = batch
+        .register_schema(
+            SettingSchema {
+                type_name: "acacia.zone.tests.Swapped".into(),
+                fields: Wind::schema().fields,
+            },
+            ZoneResolveMode::Normalized,
+        )
+        .unwrap();
+    batch.commit().unwrap();
+    assert_eq!(ordered.resolve_mode(), ZoneResolveMode::Ordered);
+    assert_eq!(swapped.resolve_mode(), ZoneResolveMode::Normalized);
+    let listed: Vec<_> = registry.schemas().into_iter().map(|(s, m)| (s.type_name, m)).collect();
+    assert!(listed.contains(&("acacia.zone.tests.Swapped".to_owned(), ZoneResolveMode::Normalized)));
 }
 
 #[test]
@@ -93,14 +113,14 @@ fn profile_replacement_copy_and_atomic_field_edits() {
     assert_eq!(profile.get(&fog_type).unwrap(), Some(fog(0.75)));
     assert_eq!(clone.get(&fog_type).unwrap(), None);
     let dynamic = registry.bind(&Fog::schema().type_name).unwrap();
-    let mut block = ZoneFieldBlock::new(&dynamic).unwrap();
+    let mut block = SettingBlock::try_from(&dynamic).unwrap();
     let before = block.clone();
     assert_eq!(
         block
-            .set("density", ZoneValue::set(ZoneFieldValue::F32(f32::NAN)))
+            .set("density", SettingOverride::set(SettingValue::F32(f32::NAN)))
             .unwrap_err()
             .code,
-        ZoneErrorCode::InvalidValue
+        SettingErrorCode::InvalidValue
     );
     assert_eq!(block, before);
 }
@@ -114,10 +134,10 @@ fn failed_reload_retains_every_profile_and_the_committed_epoch() {
     let before = registry.schemas();
     let batch = registry.begin_registration("zone-tests").unwrap();
     let mut changed = Fog::schema();
-    changed.fields[0].value_kind = ZoneValueKind::Bool;
-    changed.fields[0].blend = ZoneBlend::Step;
-    changed.fields[0].default_value = ZoneFieldValue::Bool(false);
-    batch.register_schema(changed).unwrap();
+    changed.fields[0].value_kind = SettingValueKind::Bool;
+    changed.fields[0].blend = SettingBlend::Step;
+    changed.fields[0].default_value = SettingValue::Bool(false);
+    batch.register_schema(changed, ZoneResolveMode::Ordered).unwrap();
     batch.register::<Wind>().unwrap();
     assert_eq!(batch.commit().unwrap_err().code, ZoneErrorCode::InvalidValue);
     assert_eq!(registry.schemas(), before);
@@ -149,10 +169,10 @@ impl TryFrom<i32> for SampleEnum {
     }
 }
 
-fn sample_enum_values() -> Vec<crate::ZoneEnumValue> {
+fn sample_enum_values() -> Vec<acacia_core::SettingEnumValue> {
     vec![
-        crate::ZoneEnumValue::new("Off", 0),
-        crate::ZoneEnumValue::new("High", 2),
+        acacia_core::SettingEnumValue::new("Off", 0),
+        acacia_core::SettingEnumValue::new("High", 2),
     ]
 }
 
@@ -160,15 +180,15 @@ fn sample_enum_values() -> Vec<crate::ZoneEnumValue> {
 #[zone_override(type_name = "acacia.zone.tests.DerivedKinds", resolve_mode = Ordered)]
 struct DerivedKinds {
     #[zone_field(blend = Lerp)]
-    tint: ZoneValue<acacia_core::Color>,
+    tint: SettingOverride<acacia_core::Color>,
     #[zone_field(blend = Step, enum_values = sample_enum_values())]
-    mode_i32: ZoneValue<i32>,
+    mode_i32: SettingOverride<i32>,
     #[zone_field(blend = Step, enum_values = sample_enum_values())]
-    mode_custom: ZoneValue<SampleEnum>,
+    mode_custom: SettingOverride<SampleEnum>,
     #[zone_field(blend = Step, asset_type = "acacia.test.Asset")]
-    target_asset: ZoneValue<AssetId>,
+    target_asset: SettingOverride<AssetId>,
     #[zone_field(blend = Step, name_scope = "anchor")]
-    target_name: ZoneValue<String>,
+    target_name: SettingOverride<String>,
 }
 
 #[test]
@@ -178,11 +198,11 @@ fn derive_infers_color_enum_and_reference_kinds_without_kind_selector() {
     assert_eq!(
         kinds,
         [
-            ("tint", ZoneValueKind::Color),
-            ("mode_i32", ZoneValueKind::Enum),
-            ("mode_custom", ZoneValueKind::Enum),
-            ("target_asset", ZoneValueKind::AssetReference),
-            ("target_name", ZoneValueKind::NameReference),
+            ("tint", SettingValueKind::Color),
+            ("mode_i32", SettingValueKind::Enum),
+            ("mode_custom", SettingValueKind::Enum),
+            ("target_asset", SettingValueKind::AssetReference),
+            ("target_name", SettingValueKind::NameReference),
         ]
     );
     let registry = ZoneOverrideRegistry::new_runtime();
@@ -192,18 +212,18 @@ fn derive_infers_color_enum_and_reference_kinds_without_kind_selector() {
 
     let asset = AssetId::new();
     let value = DerivedKinds {
-        tint: ZoneValue::set(acacia_core::Color::new(0.25, 0.5, 0.75, 0.8)),
-        mode_i32: ZoneValue::set(2),
-        mode_custom: ZoneValue::set(SampleEnum::High),
-        target_asset: ZoneValue::set(asset),
-        target_name: ZoneValue::set("spawn".to_owned()),
+        tint: SettingOverride::set(acacia_core::Color::new(0.25, 0.5, 0.75, 0.8)),
+        mode_i32: SettingOverride::set(2),
+        mode_custom: SettingOverride::set(SampleEnum::High),
+        target_asset: SettingOverride::set(asset),
+        target_name: SettingOverride::set("spawn".to_owned()),
     };
     let profile = ZoneProfile::new().with(&binding, value.clone()).unwrap();
     let decoded = ZoneProfile::decode(&profile.encode().unwrap(), &registry).unwrap();
     assert_eq!(decoded.get(&binding).unwrap(), Some(value));
 
     let bad = DerivedKinds {
-        tint: ZoneValue::set(acacia_core::Color::new(1.2, 0.0, 0.0, 1.0)),
+        tint: SettingOverride::set(acacia_core::Color::new(1.2, 0.0, 0.0, 1.0)),
         ..Default::default()
     };
     assert_eq!(
@@ -212,22 +232,22 @@ fn derive_infers_color_enum_and_reference_kinds_without_kind_selector() {
     );
 
     let dynamic = registry.bind(&DerivedKinds::schema().type_name).unwrap();
-    let mut block = ZoneFieldBlock::new(&dynamic).unwrap();
+    let mut block = SettingBlock::try_from(&dynamic).unwrap();
     assert_eq!(
         block
             .set(
                 "tint",
-                ZoneValue::set(ZoneFieldValue::Color(acacia_core::Color::new(f32::NAN, 0.0, 0.0, 1.0)))
+                SettingOverride::set(SettingValue::Color(acacia_core::Color::new(f32::NAN, 0.0, 0.0, 1.0)))
             )
             .unwrap_err()
             .code,
-        ZoneErrorCode::InvalidValue
+        SettingErrorCode::InvalidValue
     );
     assert_eq!(
         block
-            .set("mode_custom", ZoneValue::set(ZoneFieldValue::Enum(99)))
+            .set("mode_custom", SettingOverride::set(SettingValue::Enum(99)))
             .unwrap_err()
             .code,
-        ZoneErrorCode::InvalidValue
+        SettingErrorCode::InvalidValue
     );
 }

@@ -8,15 +8,15 @@ public partial struct AudioReverbSend
 {
     public AudioReverbSend() { }
 
-    [ZoneField(Blend = ZoneBlend.Step, NameScope = "audio.bus")]
-    public ZoneValue<string> Bus { get; set; } = ZoneValue<string>.Inherit(string.Empty);
+    [ZoneField(Blend = SettingBlend.Step, NameScope = "audio.bus")]
+    public SettingOverride<string> Bus { get; set; } = SettingOverride<string>.Inherit(string.Empty);
 
-    [ZoneField(Blend = ZoneBlend.Lerp, Range = new double[] { 0.0 })]
-    public ZoneValue<float> Level { get; set; } = ZoneValue<float>.Inherit(1.0f);
+    [ZoneField(Blend = SettingBlend.Lerp, Range = new double[] { 0.0 })]
+    public SettingOverride<float> Level { get; set; } = SettingOverride<float>.Inherit(1.0f);
 
-    [ZoneField(Blend = ZoneBlend.Step, Range = new double[] { 0.0, 255.0 })]
-    public ZoneValue<uint> ListenerMask { get; set; } = ZoneValue<uint>.Inherit(0xFFu);
+    [ZoneField(Blend = SettingBlend.Step, Range = new double[] { 0.0, 255.0 })]
+    public SettingOverride<uint> ListenerMask { get; set; } = SettingOverride<uint>.Inherit(0xFFu);
 
-    [ZoneField(Blend = ZoneBlend.Lerp, Units = "seconds", Range = new double[] { 0.0, 60.0 })]
-    public ZoneValue<float> FadeSeconds { get; set; } = ZoneValue<float>.Inherit(0.05f);
+    [ZoneField(Blend = SettingBlend.Lerp, Units = "seconds", Range = new double[] { 0.0, 60.0 })]
+    public SettingOverride<float> FadeSeconds { get; set; } = SettingOverride<float>.Inherit(0.05f);
 }

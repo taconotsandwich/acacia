@@ -7,9 +7,9 @@ public partial struct DepthOfFieldOverride
 {
     public DepthOfFieldOverride() { }
 
-    [ZoneField(Blend = ZoneBlend.Step)]
-    public ZoneValue<bool> Enabled { get; set; } = ZoneValue<bool>.Inherit(false);
+    [ZoneField(Blend = SettingBlend.Step)]
+    public SettingOverride<bool> Enabled { get; set; } = SettingOverride<bool>.Inherit(false);
 
-    [ZoneField(Blend = ZoneBlend.Lerp, Range = new double[] { 0.0, float.MaxValue })]
-    public ZoneValue<float> MaxBlurRadius { get; set; } = ZoneValue<float>.Inherit(0.015f);
+    [ZoneField(Blend = SettingBlend.Lerp, Range = new double[] { 0.0, float.MaxValue })]
+    public SettingOverride<float> MaxBlurRadius { get; set; } = SettingOverride<float>.Inherit(0.015f);
 }

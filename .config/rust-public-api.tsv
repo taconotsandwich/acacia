@@ -1537,6 +1537,7 @@ acacia-core	Acacia.Engine	const	PlaybackStatus	TARGET_LOST		script
 acacia-core	Acacia.Engine	const	PlaybackStatus	UNKNOWN		script
 acacia-core	Acacia.Engine	const	Rect	ZERO		script
 acacia-core	Acacia.Engine	data_enum	PersistenceError			script
+acacia-core	Acacia.Engine	data_enum	SettingValue			script
 acacia-core	Acacia.Engine	enum	AssetState			script
 acacia-core	Acacia.Engine	enum	BodyType			script
 acacia-core	Acacia.Engine	enum	CombineMode			script
@@ -1547,6 +1548,9 @@ acacia-core	Acacia.Engine	enum	PlaybackContribution			script
 acacia-core	Acacia.Engine	enum	PlaybackResult			script
 acacia-core	Acacia.Engine	enum	PlaybackStop			script
 acacia-core	Acacia.Engine	enum	SaveStorageAvailability			script
+acacia-core	Acacia.Engine	enum	SettingBlend			script
+acacia-core	Acacia.Engine	enum	SettingErrorCode			script
+acacia-core	Acacia.Engine	enum	SettingValueKind			script
 acacia-core	Acacia.Engine	enum	TextureWrapMode			script
 acacia-core	Acacia.Engine	field	Aabb2D	max		script
 acacia-core	Acacia.Engine	field	Aabb2D	min		script
@@ -1595,6 +1599,29 @@ acacia-core	Acacia.Engine	field	SaveSlotInfo	thumbnail_path		script
 acacia-core	Acacia.Engine	field	SaveSlotInfo	timestamp		script
 acacia-core	Acacia.Engine	field	SaveStorageStatus	availability		script
 acacia-core	Acacia.Engine	field	SaveStorageStatus	detail		script
+acacia-core	Acacia.Engine	field	SettingEnumValue	name		script
+acacia-core	Acacia.Engine	field	SettingEnumValue	value		script
+acacia-core	Acacia.Engine	field	SettingError	code		script
+acacia-core	Acacia.Engine	field	SettingError	field		script
+acacia-core	Acacia.Engine	field	SettingError	message		script
+acacia-core	Acacia.Engine	field	SettingError	type_name		script
+acacia-core	Acacia.Engine	field	SettingField	asset_type		script
+acacia-core	Acacia.Engine	field	SettingField	blend		script
+acacia-core	Acacia.Engine	field	SettingField	default_value		script
+acacia-core	Acacia.Engine	field	SettingField	enum_values		script
+acacia-core	Acacia.Engine	field	SettingField	former_names		script
+acacia-core	Acacia.Engine	field	SettingField	label		script
+acacia-core	Acacia.Engine	field	SettingField	name		script
+acacia-core	Acacia.Engine	field	SettingField	name_scope		script
+acacia-core	Acacia.Engine	field	SettingField	range		script
+acacia-core	Acacia.Engine	field	SettingField	units		script
+acacia-core	Acacia.Engine	field	SettingField	value_kind		script
+acacia-core	Acacia.Engine	field	SettingOverride	overrides		script
+acacia-core	Acacia.Engine	field	SettingOverride	value		script
+acacia-core	Acacia.Engine	field	SettingRange	max		script
+acacia-core	Acacia.Engine	field	SettingRange	min		script
+acacia-core	Acacia.Engine	field	SettingSchema	fields		script
+acacia-core	Acacia.Engine	field	SettingSchema	type_name		script
 acacia-core	Acacia.Engine	field	SkinInfluence	joint0		script
 acacia-core	Acacia.Engine	field	SkinInfluence	joint1		script
 acacia-core	Acacia.Engine	field	SkinInfluence	joint2		script
@@ -1740,6 +1767,25 @@ acacia-core	Acacia.Engine	method	SaveTask	is_done	self	script
 acacia-core	Acacia.Engine	method	SaveTask	map	self	script
 acacia-core	Acacia.Engine	method	SaveTask	ready	assoc	script
 acacia-core	Acacia.Engine	method	SaveTask	try_take	self|fallible	script
+acacia-core	Acacia.Engine	method	SettingBlock	get	self|fallible	script
+acacia-core	Acacia.Engine	method	SettingBlock	new	assoc|fallible	script
+acacia-core	Acacia.Engine	method	SettingBlock	schema	self	script
+acacia-core	Acacia.Engine	method	SettingBlock	schema_arc	self	script
+acacia-core	Acacia.Engine	method	SettingBlock	set	self|fallible	script
+acacia-core	Acacia.Engine	method	SettingBlock	values	self	script
+acacia-core	Acacia.Engine	method	SettingBlock	values_mut	self	script
+acacia-core	Acacia.Engine	method	SettingBlock	with_values	assoc|fallible	script
+acacia-core	Acacia.Engine	method	SettingEnumValue	new	assoc	script
+acacia-core	Acacia.Engine	method	SettingField	new	assoc|fallible	script
+acacia-core	Acacia.Engine	method	SettingField	validate_value	self|fallible	script
+acacia-core	Acacia.Engine	method	SettingOverride	inherit	assoc	script
+acacia-core	Acacia.Engine	method	SettingOverride	set	assoc	script
+acacia-core	Acacia.Engine	method	SettingRange	new	assoc|fallible	script
+acacia-core	Acacia.Engine	method	SettingSchema	field_index	self|fallible	script
+acacia-core	Acacia.Engine	method	SettingSchema	new	assoc|fallible	script
+acacia-core	Acacia.Engine	method	SettingSchema	validate	self|fallible	script
+acacia-core	Acacia.Engine	method	SettingValue	kind	self	script
+acacia-core	Acacia.Engine	method	SettingValue	lerp_in_place	self	script
 acacia-core	Acacia.Engine	method	SkinInfluence	new	assoc	script
 acacia-core	Acacia.Engine	method	TextureWrapMode	as_str	self	script
 acacia-core	Acacia.Engine	struct	Aabb2D		pub_fields=min,max	script
@@ -1767,6 +1813,13 @@ acacia-core	Acacia.Engine	struct	SaveReadResult		pub_fields=exists,data,schema_v
 acacia-core	Acacia.Engine	struct	SaveSlotInfo		pub_fields=slot_index,schema_version,timestamp,playtime_seconds,thumbnail_path,custom_metadata	script
 acacia-core	Acacia.Engine	struct	SaveStorageStatus		pub_fields=availability,detail	script
 acacia-core	Acacia.Engine	struct	SaveTask			script
+acacia-core	Acacia.Engine	struct	SettingBlock			script
+acacia-core	Acacia.Engine	struct	SettingEnumValue		pub_fields=name,value	script
+acacia-core	Acacia.Engine	struct	SettingError		pub_fields=code,message,type_name,field	script
+acacia-core	Acacia.Engine	struct	SettingField		pub_fields=name,value_kind,default_value,blend,label,units,range,enum_values,asset_type,name_scope,former_names	script
+acacia-core	Acacia.Engine	struct	SettingOverride		pub_fields=overrides,value	script
+acacia-core	Acacia.Engine	struct	SettingRange		pub_fields=min,max	script
+acacia-core	Acacia.Engine	struct	SettingSchema		pub_fields=type_name,fields	script
 acacia-core	Acacia.Engine	struct	SkinInfluence		pub_fields=joint0,joint1,joint2,joint3,weight0,weight1,weight2,weight3	script
 acacia-core	Acacia.Engine	trait	Asset			script
 acacia-core	Acacia.Engine	trait	Resource			script
@@ -1817,6 +1870,33 @@ acacia-core	Acacia.Engine	variant	PlaybackStop	BlendOut	unit	script
 acacia-core	Acacia.Engine	variant	PlaybackStop	Immediate	unit	script
 acacia-core	Acacia.Engine	variant	SaveStorageAvailability	Available	unit	script
 acacia-core	Acacia.Engine	variant	SaveStorageAvailability	Unavailable	unit	script
+acacia-core	Acacia.Engine	variant	SettingBlend	Lerp	unit	script
+acacia-core	Acacia.Engine	variant	SettingBlend	Step	unit	script
+acacia-core	Acacia.Engine	variant	SettingErrorCode	InvalidSchema	unit	script
+acacia-core	Acacia.Engine	variant	SettingErrorCode	InvalidValue	unit	script
+acacia-core	Acacia.Engine	variant	SettingErrorCode	UnknownField	unit	script
+acacia-core	Acacia.Engine	variant	SettingValue	AssetReference	data	script
+acacia-core	Acacia.Engine	variant	SettingValue	Bool	data	script
+acacia-core	Acacia.Engine	variant	SettingValue	Color	data	script
+acacia-core	Acacia.Engine	variant	SettingValue	Enum	data	script
+acacia-core	Acacia.Engine	variant	SettingValue	F32	data	script
+acacia-core	Acacia.Engine	variant	SettingValue	I32	data	script
+acacia-core	Acacia.Engine	variant	SettingValue	NameReference	data	script
+acacia-core	Acacia.Engine	variant	SettingValue	U32	data	script
+acacia-core	Acacia.Engine	variant	SettingValue	Vec2	data	script
+acacia-core	Acacia.Engine	variant	SettingValue	Vec3	data	script
+acacia-core	Acacia.Engine	variant	SettingValue	Vec4	data	script
+acacia-core	Acacia.Engine	variant	SettingValueKind	AssetReference	unit	script
+acacia-core	Acacia.Engine	variant	SettingValueKind	Bool	unit	script
+acacia-core	Acacia.Engine	variant	SettingValueKind	Color	unit	script
+acacia-core	Acacia.Engine	variant	SettingValueKind	Enum	unit	script
+acacia-core	Acacia.Engine	variant	SettingValueKind	F32	unit	script
+acacia-core	Acacia.Engine	variant	SettingValueKind	I32	unit	script
+acacia-core	Acacia.Engine	variant	SettingValueKind	NameReference	unit	script
+acacia-core	Acacia.Engine	variant	SettingValueKind	U32	unit	script
+acacia-core	Acacia.Engine	variant	SettingValueKind	Vec2	unit	script
+acacia-core	Acacia.Engine	variant	SettingValueKind	Vec3	unit	script
+acacia-core	Acacia.Engine	variant	SettingValueKind	Vec4	unit	script
 acacia-core	Acacia.Engine	variant	TextureWrapMode	Clamp	unit	script
 acacia-core	Acacia.Engine	variant	TextureWrapMode	Mirror	unit	script
 acacia-core	Acacia.Engine	variant	TextureWrapMode	Repeat	unit	script
@@ -5757,11 +5837,9 @@ acacia-zone	Acacia.Engine	const	ZoneLayerMask	NONE		script
 acacia-zone	Acacia.Engine	data_enum	ZoneQuery			script
 acacia-zone	Acacia.Engine	data_enum	ZoneShape2D			script
 acacia-zone	Acacia.Engine	data_enum	ZoneShape3D			script
-acacia-zone	Acacia.Engine	enum	ZoneBlend			script
 acacia-zone	Acacia.Engine	enum	ZoneDimension			script
 acacia-zone	Acacia.Engine	enum	ZoneErrorCode			script
 acacia-zone	Acacia.Engine	enum	ZoneResolveMode			script
-acacia-zone	Acacia.Engine	enum	ZoneValueKind			script
 acacia-zone	Acacia.Engine	field	Zone2D	blend_distance		script
 acacia-zone	Acacia.Engine	field	Zone2D	layers		script
 acacia-zone	Acacia.Engine	field	Zone2D	priority		script
@@ -5787,8 +5865,6 @@ acacia-zone	Acacia.Engine	field	ZoneError	message		script
 acacia-zone	Acacia.Engine	field	ZoneError	profile		script
 acacia-zone	Acacia.Engine	field	ZoneError	source		script
 acacia-zone	Acacia.Engine	field	ZoneError	type_name		script
-acacia-zone	Acacia.Engine	field	ZoneValue	overrides		script
-acacia-zone	Acacia.Engine	field	ZoneValue	value		script
 acacia-zone	Acacia.Engine	method	Zone2D	validate	self|fallible	script
 acacia-zone	Acacia.Engine	method	Zone3D	validate	self|fallible	script
 acacia-zone	Acacia.Engine	method	ZoneLayerMask	get_mask	assoc|fallible	script
@@ -5799,6 +5875,7 @@ acacia-zone	Acacia.Engine	method	ZoneLayerMask	new	assoc	script
 acacia-zone	Acacia.Engine	method	ZoneLayerMask	value	self	script
 acacia-zone	Acacia.Engine	method	ZoneOverride	decode_fields	trait|fallible	script
 acacia-zone	Acacia.Engine	method	ZoneOverride	encode_fields	trait|fallible	script
+acacia-zone	Acacia.Engine	method	ZoneOverride	resolve_mode	trait	script
 acacia-zone	Acacia.Engine	method	ZoneOverride	schema	trait	script
 acacia-zone	Acacia.Engine	method	ZoneProfile	decode	assoc|fallible	script
 acacia-zone	Acacia.Engine	method	ZoneProfile	get	self|fallible	script
@@ -5825,9 +5902,10 @@ acacia-zone	Acacia.Engine	method	ZoneQuery3D	resolve	self|fallible	script
 acacia-zone	Acacia.Engine	method	ZoneQuery3D	snapshot_revision	self	script
 acacia-zone	Acacia.Engine	method	ZoneShape2D	validate	self|fallible	script
 acacia-zone	Acacia.Engine	method	ZoneShape3D	validate	self|fallible	script
+acacia-zone	Acacia.Engine	method	ZoneType	decode_block	self|fallible	script
+acacia-zone	Acacia.Engine	method	ZoneType	encode_block	self|fallible	script
+acacia-zone	Acacia.Engine	method	ZoneType	resolve_mode	self	script
 acacia-zone	Acacia.Engine	method	ZoneType	schema	self|fallible	script
-acacia-zone	Acacia.Engine	method	ZoneValue	inherit	assoc	script
-acacia-zone	Acacia.Engine	method	ZoneValue	set	assoc	script
 acacia-zone	Acacia.Engine	method	Zones	evaluate_2d	assoc|fallible	script
 acacia-zone	Acacia.Engine	method	Zones	evaluate_3d	assoc|fallible	script
 acacia-zone	Acacia.Engine	method	Zones	install	assoc	script
@@ -5843,11 +5921,8 @@ acacia-zone	Acacia.Engine	struct	ZoneProfile			script
 acacia-zone	Acacia.Engine	struct	ZoneQuery2D			script
 acacia-zone	Acacia.Engine	struct	ZoneQuery3D			script
 acacia-zone	Acacia.Engine	struct	ZoneType			script
-acacia-zone	Acacia.Engine	struct	ZoneValue		pub_fields=overrides,value	script
 acacia-zone	Acacia.Engine	struct	Zones			script
 acacia-zone	Acacia.Engine	trait	ZoneOverride			script
-acacia-zone	Acacia.Engine	variant	ZoneBlend	Lerp	unit	script
-acacia-zone	Acacia.Engine	variant	ZoneBlend	Step	unit	script
 acacia-zone	Acacia.Engine	variant	ZoneDimension	ThreeD	unit	script
 acacia-zone	Acacia.Engine	variant	ZoneDimension	TwoD	unit	script
 acacia-zone	Acacia.Engine	variant	ZoneErrorCode	InsufficientCapacity	unit	script
@@ -5877,17 +5952,6 @@ acacia-zone	Acacia.Engine	variant	ZoneShape3D	ConvexHull	data	script
 acacia-zone	Acacia.Engine	variant	ZoneShape3D	Cylinder	data	script
 acacia-zone	Acacia.Engine	variant	ZoneShape3D	Global	unit	script
 acacia-zone	Acacia.Engine	variant	ZoneShape3D	Sphere	data	script
-acacia-zone	Acacia.Engine	variant	ZoneValueKind	AssetReference	unit	script
-acacia-zone	Acacia.Engine	variant	ZoneValueKind	Bool	unit	script
-acacia-zone	Acacia.Engine	variant	ZoneValueKind	Color	unit	script
-acacia-zone	Acacia.Engine	variant	ZoneValueKind	Enum	unit	script
-acacia-zone	Acacia.Engine	variant	ZoneValueKind	F32	unit	script
-acacia-zone	Acacia.Engine	variant	ZoneValueKind	I32	unit	script
-acacia-zone	Acacia.Engine	variant	ZoneValueKind	NameReference	unit	script
-acacia-zone	Acacia.Engine	variant	ZoneValueKind	U32	unit	script
-acacia-zone	Acacia.Engine	variant	ZoneValueKind	Vec2	unit	script
-acacia-zone	Acacia.Engine	variant	ZoneValueKind	Vec3	unit	script
-acacia-zone	Acacia.Engine	variant	ZoneValueKind	Vec4	unit	script
 acacia-zone	Acacia.Engine	variant_field	ZoneShape2D::Capsule	half_height		script
 acacia-zone	Acacia.Engine	variant_field	ZoneShape2D::Capsule	radius		script
 acacia-zone	Acacia.Engine	variant_field	ZoneShape2D::Circle	radius		script

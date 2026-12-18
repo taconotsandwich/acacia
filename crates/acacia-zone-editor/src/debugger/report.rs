@@ -3,12 +3,10 @@
 use std::collections::hash_map::DefaultHasher;
 use std::hash::{Hash, Hasher};
 
+use acacia_core::{SettingBlock, SettingSchema, SettingValue};
 use acacia_ecs::{Entity, Name, World, WorldTransform2D, WorldTransform3D};
 use acacia_node::NodeComponentRegistry;
-use acacia_zone::{
-    ZoneFieldBlock, ZoneFieldValue, ZoneLayerMask, ZoneOverrideRegistry, ZoneQuery2D, ZoneQuery3D, ZoneResolveMode,
-    ZoneSchema, Zones,
-};
+use acacia_zone::{ZoneLayerMask, ZoneOverrideRegistry, ZoneQuery2D, ZoneQuery3D, ZoneResolveMode, Zones};
 use glam::{Vec2, Vec3};
 use serde::{Deserialize, Serialize};
 
@@ -204,7 +202,7 @@ pub fn build_zone_debug_report_with_anchors(
     let (schemas, schema_revision, registry) = match world.get_resource::<ZoneOverrideRegistry>() {
         Some(reg) => {
             let mut list = reg.schemas();
-            list.sort_by(|a, b| a.type_name.cmp(&b.type_name));
+            list.sort_by(|a, b| a.0.type_name.cmp(&b.0.type_name));
             let revision = compute_schema_revision(&list);
             (list, revision, Some(reg))
         }
@@ -224,7 +222,7 @@ pub fn build_zone_debug_report_with_anchors(
         match dimension {
             ZoneDebugDimension::TwoD => match snap_2d.query(Vec2::new(point[0], point[1]), mask) {
                 Ok(query) => {
-                    for schema in &schemas {
+                    for (schema, _) in &schemas {
                         if let Some(filter) = &request.type_filter
                             && &schema.type_name != filter
                         {
@@ -248,7 +246,7 @@ pub fn build_zone_debug_report_with_anchors(
             },
             ZoneDebugDimension::ThreeD => match snap_3d.query(Vec3::from_array(point), mask) {
                 Ok(query) => {
-                    for schema in &schemas {
+                    for (schema, _) in &schemas {
                         if let Some(filter) = &request.type_filter
                             && &schema.type_name != filter
                         {
@@ -289,17 +287,17 @@ fn evaluate_type_2d(
     snapshot: &acacia_zone::ZoneSnapshot2D,
     query: &ZoneQuery2D<'_>,
     registry: &ZoneOverrideRegistry,
-    schema: &ZoneSchema,
+    schema: &SettingSchema,
     point: Vec2,
     mask: ZoneLayerMask,
 ) -> Result<ZoneTypeResolutionReport, String> {
     let binding = registry.bind(&schema.type_name).map_err(|e| e.to_string())?;
-    let base = ZoneFieldBlock::new(&binding).map_err(|e| e.to_string())?;
+    let base = SettingBlock::try_from(&binding).map_err(|e| e.to_string())?;
     let active_contribs = query
-        .contributions::<ZoneFieldBlock>(&binding, None)
+        .contributions::<SettingBlock>(&binding, None)
         .map_err(|e| e.to_string())?;
     let resolved = query
-        .resolve::<ZoneFieldBlock>(&binding, base.clone(), None)
+        .resolve::<SettingBlock>(&binding, base.clone(), None)
         .map_err(|e| e.to_string())?;
 
     let mut raw_rows: Vec<_> = snapshot.raw_rows().collect();
@@ -346,7 +344,13 @@ fn evaluate_type_2d(
         });
     }
 
-    Ok(finalize_type_report(schema, &base, &resolved, contributions))
+    Ok(finalize_type_report(
+        schema,
+        binding.resolve_mode(),
+        &base,
+        &resolved,
+        contributions,
+    ))
 }
 
 fn evaluate_type_3d(
@@ -354,17 +358,17 @@ fn evaluate_type_3d(
     snapshot: &acacia_zone::ZoneSnapshot3D,
     query: &ZoneQuery3D<'_>,
     registry: &ZoneOverrideRegistry,
-    schema: &ZoneSchema,
+    schema: &SettingSchema,
     point: Vec3,
     mask: ZoneLayerMask,
 ) -> Result<ZoneTypeResolutionReport, String> {
     let binding = registry.bind(&schema.type_name).map_err(|e| e.to_string())?;
-    let base = ZoneFieldBlock::new(&binding).map_err(|e| e.to_string())?;
+    let base = SettingBlock::try_from(&binding).map_err(|e| e.to_string())?;
     let active_contribs = query
-        .contributions::<ZoneFieldBlock>(&binding, None)
+        .contributions::<SettingBlock>(&binding, None)
         .map_err(|e| e.to_string())?;
     let resolved = query
-        .resolve::<ZoneFieldBlock>(&binding, base.clone(), None)
+        .resolve::<SettingBlock>(&binding, base.clone(), None)
         .map_err(|e| e.to_string())?;
 
     let mut raw_rows: Vec<_> = snapshot.raw_rows().collect();
@@ -411,13 +415,20 @@ fn evaluate_type_3d(
         });
     }
 
-    Ok(finalize_type_report(schema, &base, &resolved, contributions))
+    Ok(finalize_type_report(
+        schema,
+        binding.resolve_mode(),
+        &base,
+        &resolved,
+        contributions,
+    ))
 }
 
 fn finalize_type_report(
-    schema: &ZoneSchema,
-    base: &ZoneFieldBlock,
-    resolved: &ZoneFieldBlock,
+    schema: &SettingSchema,
+    resolve_mode: ZoneResolveMode,
+    base: &SettingBlock,
+    resolved: &SettingBlock,
     contributions: Vec<ZoneContributionReport>,
 ) -> ZoneTypeResolutionReport {
     let mut resolved_fields = extract_block_fields(resolved, schema);
@@ -433,7 +444,7 @@ fn finalize_type_report(
     }
     ZoneTypeResolutionReport {
         type_name: schema.type_name.clone(),
-        resolve_mode: schema.resolve_mode,
+        resolve_mode,
         base_fields: extract_block_fields(base, schema),
         resolved_fields,
         contributions,
@@ -442,8 +453,8 @@ fn finalize_type_report(
 
 fn build_active_contributions(
     world: &World,
-    contribs: &[acacia_zone::ZoneContribution<ZoneFieldBlock>],
-    schema: &ZoneSchema,
+    contribs: &[acacia_zone::ZoneContribution<SettingBlock>],
+    schema: &SettingSchema,
 ) -> Vec<ZoneContributionReport> {
     contribs
         .iter()
@@ -462,7 +473,7 @@ fn build_active_contributions(
         .collect()
 }
 
-fn extract_block_fields(block: &ZoneFieldBlock, schema: &ZoneSchema) -> Vec<ZoneDebugFieldReport> {
+fn extract_block_fields(block: &SettingBlock, schema: &SettingSchema) -> Vec<ZoneDebugFieldReport> {
     schema
         .fields
         .iter()
@@ -484,24 +495,24 @@ fn extract_block_fields(block: &ZoneFieldBlock, schema: &ZoneSchema) -> Vec<Zone
         .collect()
 }
 
-fn format_debug_value(value: &ZoneFieldValue, field: &acacia_zone::ZoneFieldSchema) -> String {
+fn format_debug_value(value: &SettingValue, field: &acacia_core::SettingField) -> String {
     match value {
-        ZoneFieldValue::Bool(v) => v.to_string(),
-        ZoneFieldValue::I32(v) => v.to_string(),
-        ZoneFieldValue::U32(v) => v.to_string(),
-        ZoneFieldValue::F32(v) => format!("{v:.3}"),
-        ZoneFieldValue::Vec2(v) => format!("[{:.3}, {:.3}]", v.x, v.y),
-        ZoneFieldValue::Vec3(v) => format!("[{:.3}, {:.3}, {:.3}]", v.x, v.y, v.z),
-        ZoneFieldValue::Vec4(v) => format!("[{:.3}, {:.3}, {:.3}, {:.3}]", v.x, v.y, v.z, v.w),
-        ZoneFieldValue::Color(c) => format!("[{:.3}, {:.3}, {:.3}, {:.3}]", c.r, c.g, c.b, c.a),
-        ZoneFieldValue::Enum(raw) => field
+        SettingValue::Bool(v) => v.to_string(),
+        SettingValue::I32(v) => v.to_string(),
+        SettingValue::U32(v) => v.to_string(),
+        SettingValue::F32(v) => format!("{v:.3}"),
+        SettingValue::Vec2(v) => format!("[{:.3}, {:.3}]", v.x, v.y),
+        SettingValue::Vec3(v) => format!("[{:.3}, {:.3}, {:.3}]", v.x, v.y, v.z),
+        SettingValue::Vec4(v) => format!("[{:.3}, {:.3}, {:.3}, {:.3}]", v.x, v.y, v.z, v.w),
+        SettingValue::Color(c) => format!("[{:.3}, {:.3}, {:.3}, {:.3}]", c.r, c.g, c.b, c.a),
+        SettingValue::Enum(raw) => field
             .enum_values
             .iter()
             .find(|c| c.value == *raw)
             .map(|c| c.name.clone())
             .unwrap_or_else(|| raw.to_string()),
-        ZoneFieldValue::AssetReference(id) => id.to_string(),
-        ZoneFieldValue::NameReference(name) => name.clone(),
+        SettingValue::AssetReference(id) => id.to_string(),
+        SettingValue::NameReference(name) => name.clone(),
     }
 }
 
@@ -608,12 +619,12 @@ fn entity_label(world: &World, entity: Entity) -> String {
         .unwrap_or_else(|| format!("Entity({})", entity.index()))
 }
 
-fn compute_schema_revision(schemas: &[ZoneSchema]) -> u64 {
+fn compute_schema_revision(schemas: &[(SettingSchema, ZoneResolveMode)]) -> u64 {
     let mut hasher = DefaultHasher::new();
     schemas.len().hash(&mut hasher);
-    for schema in schemas {
+    for (schema, resolve_mode) in schemas {
         schema.type_name.hash(&mut hasher);
-        format!("{:?}", schema.resolve_mode).hash(&mut hasher);
+        format!("{resolve_mode:?}").hash(&mut hasher);
         schema.fields.len().hash(&mut hasher);
         for field in &schema.fields {
             field.name.hash(&mut hasher);

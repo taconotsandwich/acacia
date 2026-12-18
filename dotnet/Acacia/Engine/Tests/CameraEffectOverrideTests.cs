@@ -28,18 +28,22 @@ public sealed class CameraEffectOverrideTests
             using var exposure = ZoneOverrideRegistry.Register<ExposureOverride>();
 
             using var empty = new ZoneProfileAsset();
-            using var p1 = empty.With(contact, new ContactShadowOverride { Length = ZoneValue<float>.Set(1.0f) });
+            using var p1 = empty.With(contact, new ContactShadowOverride { Length = SettingOverride<float>.Set(1.0f) });
             using var p2 = p1.With(
                 dof,
                 new DepthOfFieldOverride
                 {
-                    Enabled = ZoneValue<bool>.Set(true),
-                    MaxBlurRadius = ZoneValue<float>.Set(0.01f),
+                    Enabled = SettingOverride<bool>.Set(true),
+                    MaxBlurRadius = SettingOverride<float>.Set(0.01f),
                 }
             );
             using var p3 = p2.With(
                 blur,
-                new MotionBlurOverride { Enabled = ZoneValue<bool>.Set(false), Amount = ZoneValue<float>.Set(0.25f) }
+                new MotionBlurOverride
+                {
+                    Enabled = SettingOverride<bool>.Set(false),
+                    Amount = SettingOverride<float>.Set(0.25f),
+                }
             );
 
             Assert.Equal(3, p3.TypeNames.Count);
@@ -80,7 +84,7 @@ public sealed class CameraEffectOverrideTests
             foreach (float radius in new[] { -1f, float.NaN })
             {
                 var err = Assert.Throws<ZoneError>(() =>
-                    profile.Insert(dof, new DepthOfFieldOverride { MaxBlurRadius = ZoneValue<float>.Set(radius) })
+                    profile.Insert(dof, new DepthOfFieldOverride { MaxBlurRadius = SettingOverride<float>.Set(radius) })
                 );
                 Assert.Equal(ZoneErrorCode.InvalidValue, err.Code);
             }
@@ -88,13 +92,13 @@ public sealed class CameraEffectOverrideTests
             foreach (float amount in new[] { 1.01f, float.PositiveInfinity, float.NaN })
             {
                 var err = Assert.Throws<ZoneError>(() =>
-                    profile.Insert(blur, new MotionBlurOverride { Amount = ZoneValue<float>.Set(amount) })
+                    profile.Insert(blur, new MotionBlurOverride { Amount = SettingOverride<float>.Set(amount) })
                 );
                 Assert.Equal(ZoneErrorCode.InvalidValue, err.Code);
             }
 
             var negErr = Assert.Throws<ZoneError>(() =>
-                profile.Insert(blur, new MotionBlurOverride { MaxBlurRadius = ZoneValue<float>.Set(-1f) })
+                profile.Insert(blur, new MotionBlurOverride { MaxBlurRadius = SettingOverride<float>.Set(-1f) })
             );
             Assert.Equal(ZoneErrorCode.InvalidValue, negErr.Code);
         });

@@ -1,9 +1,10 @@
 use super::*;
+use acacia_core::SettingOverride;
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::{World, WorldTransform3D};
 use acacia_loader::Handle;
 use acacia_render::CurrentRenderZones;
-use acacia_zone::{Zone3D, ZoneLayerMask, ZoneProfile, ZoneQuery, ZoneShape3D, ZoneValue, Zones};
+use acacia_zone::{Zone3D, ZoneLayerMask, ZoneProfile, ZoneQuery, ZoneShape3D, Zones};
 use glam::Vec3;
 
 use crate::VolumetricClouds;
@@ -55,7 +56,7 @@ fn zone(world: &mut World, value: CloudCoverageOverride, mut zone: Zone3D, cente
 
 fn coverage(value: f32) -> CloudCoverageOverride {
     CloudCoverageOverride {
-        coverage: ZoneValue::set(value),
+        coverage: SettingOverride::set(value),
     }
 }
 

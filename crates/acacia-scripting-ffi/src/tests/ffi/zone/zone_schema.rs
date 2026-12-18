@@ -3,53 +3,53 @@ use std::thread;
 
 use acacia_binary::{Table, Value};
 use acacia_core::{AssetId, Color};
+use acacia_core::{SettingBlend, SettingEnumValue, SettingField, SettingSchema, SettingValue, SettingValueKind};
 use acacia_ecs::world::World;
 use acacia_ffi_abi::Out;
 use acacia_loader::AssetServer;
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
-use acacia_zone::{
-    ZoneBlend, ZoneEnumValue, ZoneErrorCode, ZoneFieldSchema, ZoneFieldValue, ZoneOverrideRegistry, ZoneProfile,
-    ZoneResolveMode, ZoneSchema, ZoneValueKind,
-};
+use acacia_zone::__private::SchemaBody;
+use acacia_zone::{ZoneErrorCode, ZoneOverrideRegistry, ZoneProfile, ZoneResolveMode};
 
 use super::*;
 
-fn zone_schema_bytes(schema: &ZoneSchema) -> Vec<u8> {
-    let value = acacia_binary::to_value(schema).unwrap();
+fn zone_schema_bytes(schema: &SettingSchema) -> Vec<u8> {
+    let value = acacia_binary::to_value(SchemaBody::new(schema, ZoneResolveMode::Ordered)).unwrap();
     acacia_binary::binary_value::encode(&value).unwrap()
 }
 
-fn custom_schema(type_name: &str) -> ZoneSchema {
-    ZoneSchema::new(
+fn custom_schema(type_name: &str) -> SettingSchema {
+    SettingSchema::new(
         type_name.into(),
-        ZoneResolveMode::Ordered,
         vec![
-            ZoneFieldSchema::new(
+            SettingField::new(
                 "tint".into(),
-                ZoneValueKind::Color,
-                ZoneFieldValue::Color(Color::WHITE),
-                ZoneBlend::Lerp,
+                SettingValueKind::Color,
+                SettingValue::Color(Color::WHITE),
+                SettingBlend::Lerp,
                 "Tint".into(),
                 String::new(),
                 None,
                 Vec::new(),
                 None,
                 None,
+                Vec::new(),
             )
             .unwrap(),
-            ZoneFieldSchema::new(
+            SettingField::new(
                 "mode".into(),
-                ZoneValueKind::Enum,
-                ZoneFieldValue::Enum(1),
-                ZoneBlend::Step,
+                SettingValueKind::Enum,
+                SettingValue::Enum(1),
+                SettingBlend::Step,
                 "Mode".into(),
                 String::new(),
                 None,
-                vec![ZoneEnumValue::new("One", 1), ZoneEnumValue::new("Two", 2)],
+                vec![SettingEnumValue::new("One", 1), SettingEnumValue::new("Two", 2)],
                 None,
                 None,
+                Vec::new(),
             )
             .unwrap(),
         ],
@@ -260,13 +260,16 @@ fn zone_registry_and_profile_lock_ordering_holds_under_concurrency() {
     let schema = custom_schema("ffi.zone.Concurrent");
     let binding = {
         let batch = registry.begin_registration("concurrent-tests").unwrap();
-        let b = batch.register_schema(schema.clone()).unwrap();
+        let b = batch.register_schema(schema.clone(), ZoneResolveMode::Ordered).unwrap();
         batch.commit().unwrap();
         b
     };
 
-    let mut block = ZoneFieldBlock::new(&binding).unwrap();
-    let fields = BTreeMap::from([("mode".to_owned(), acacia_zone::ZoneValue::set(ZoneFieldValue::Enum(2)))]);
+    let mut block = SettingBlock::try_from(&binding).unwrap();
+    let fields = BTreeMap::from([(
+        "mode".to_owned(),
+        acacia_core::SettingOverride::set(SettingValue::Enum(2)),
+    )]);
     for (name, val) in fields {
         block.set(&name, val).unwrap();
     }
@@ -285,9 +288,9 @@ fn zone_registry_and_profile_lock_ordering_holds_under_concurrency() {
                     if (i + step) % 3 == 0 {
                         let _ = prof.remove(&b);
                     }
-                    match ZoneFieldBlock::new(&b) {
+                    match SettingBlock::try_from(&b) {
                         Ok(mut blk) => {
-                            blk.set("mode", acacia_zone::ZoneValue::set(ZoneFieldValue::Enum(1)))
+                            blk.set("mode", acacia_core::SettingOverride::set(SettingValue::Enum(1)))
                                 .unwrap();
                             if let Err(err) = prof.insert(&b, blk) {
                                 assert_eq!(err.code, ZoneErrorCode::StaleBinding);
@@ -300,7 +303,7 @@ fn zone_registry_and_profile_lock_ordering_holds_under_concurrency() {
         }
         for _ in 0..20 {
             let batch = registry.begin_registration("concurrent-tests").unwrap();
-            let _ = batch.register_schema(schema.clone()).unwrap();
+            let _ = batch.register_schema(schema.clone(), ZoneResolveMode::Ordered).unwrap();
             if let Err(err) = batch.commit() {
                 assert_ne!(err.code, ZoneErrorCode::WrongThread);
             }

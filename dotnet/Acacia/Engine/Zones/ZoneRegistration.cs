@@ -9,9 +9,9 @@ internal sealed class ZoneRegistration : IDisposable
         _handle = handle;
     }
 
-    internal unsafe ZoneType<ZoneFieldBlock> RegisterSchema(ZoneSchema schema)
+    internal unsafe ZoneType<SettingBlock> RegisterSchema(SettingSchema schema, ZoneResolveMode resolveMode)
     {
-        byte[] bytes = ZoneWire.EncodeSchema(schema);
+        byte[] bytes = ZoneWire.EncodeSchema(schema, resolveMode);
         ulong handle;
         fixed (byte* ptr = bytes)
         {
@@ -24,7 +24,7 @@ internal sealed class ZoneRegistration : IDisposable
                 )
             );
         }
-        return new ZoneType<ZoneFieldBlock>(handle, block => block.Clone(), block => block.Clone(), schema);
+        return new ZoneType<SettingBlock>(handle, block => block.Clone(), block => block.Clone(), schema, resolveMode);
     }
 
     internal void CompletedByHost()
@@ -38,8 +38,9 @@ internal sealed class ZoneRegistration : IDisposable
     {
         if (_handle == 0)
             throw new ZoneError(ZoneErrorCode.StaleHandle, "Registration has ended.");
-        var schema = T.Schema;
-        byte[] bytes = ZoneWire.EncodeSchema(schema);
+        var schema = ZoneError.Translate(() => T.Schema);
+        var resolveMode = T.ResolveMode;
+        byte[] bytes = ZoneWire.EncodeSchema(schema, resolveMode);
         ulong handle;
         fixed (byte* ptr = bytes)
         {
@@ -52,7 +53,13 @@ internal sealed class ZoneRegistration : IDisposable
                 )
             );
         }
-        return new ZoneType<T>(handle, value => value.EncodeFields(), block => (T)T.DecodeFields(block), schema);
+        return new ZoneType<T>(
+            handle,
+            value => value.EncodeFields(),
+            block => (T)T.DecodeFields(block),
+            schema,
+            resolveMode
+        );
     }
 
     public void Commit()

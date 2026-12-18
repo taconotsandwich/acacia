@@ -21,8 +21,8 @@ public sealed class ContactShadowOverrideTests
                 contact,
                 new ContactShadowOverride
                 {
-                    Length = ZoneValue<float>.Set(2.5f),
-                    Thickness = ZoneValue<float>.Set(0.3f),
+                    Length = SettingOverride<float>.Set(2.5f),
+                    Thickness = SettingOverride<float>.Set(0.3f),
                 }
             );
 
@@ -80,9 +80,9 @@ public sealed class ContactShadowOverrideTests
             foreach (
                 var bad in new[]
                 {
-                    new ContactShadowOverride { Length = ZoneValue<float>.Set(-1f) },
-                    new ContactShadowOverride { MaxDistance = ZoneValue<float>.Set(float.NaN) },
-                    new ContactShadowOverride { Thickness = ZoneValue<float>.Set(float.PositiveInfinity) },
+                    new ContactShadowOverride { Length = SettingOverride<float>.Set(-1f) },
+                    new ContactShadowOverride { MaxDistance = SettingOverride<float>.Set(float.NaN) },
+                    new ContactShadowOverride { Thickness = SettingOverride<float>.Set(float.PositiveInfinity) },
                 }
             )
             {

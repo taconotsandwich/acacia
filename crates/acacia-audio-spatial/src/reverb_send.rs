@@ -1,7 +1,8 @@
 use acacia_audio_core::AudioError;
+use acacia_core::{SettingOverride, SettingRange};
 use acacia_derive::ZoneOverride;
 use acacia_ecs::Resource;
-use acacia_zone::{ZoneRange, ZoneType, ZoneValue};
+use acacia_zone::ZoneType;
 
 /// Maximum distinct reverb buses mixed concurrently across active audio send zones.
 pub const MAX_REVERB_BUSES: usize = 8;
@@ -14,22 +15,22 @@ pub const MAX_LISTENER_MASK: u32 = (1 << crate::MAX_LISTENERS) - 1;
 #[zone_override(type_name = "acacia.audio.ReverbSend", resolve_mode = Normalized)]
 pub struct AudioReverbSend {
     #[zone_field(blend = Step, name_scope = "audio.bus")]
-    pub bus: ZoneValue<String>,
-    #[zone_field(blend = Lerp, range = ZoneRange { min: Some(0.0), max: None })]
-    pub level: ZoneValue<f32>,
-    #[zone_field(blend = Step, range = ZoneRange { min: Some(0.0), max: Some(255.0) })]
-    pub listener_mask: ZoneValue<u32>,
-    #[zone_field(blend = Lerp, units = "seconds", range = ZoneRange { min: Some(0.0), max: Some(60.0) })]
-    pub fade_seconds: ZoneValue<f32>,
+    pub bus: SettingOverride<String>,
+    #[zone_field(blend = Lerp, range = SettingRange { min: Some(0.0), max: None })]
+    pub level: SettingOverride<f32>,
+    #[zone_field(blend = Step, range = SettingRange { min: Some(0.0), max: Some(255.0) })]
+    pub listener_mask: SettingOverride<u32>,
+    #[zone_field(blend = Lerp, units = "seconds", range = SettingRange { min: Some(0.0), max: Some(60.0) })]
+    pub fade_seconds: SettingOverride<f32>,
 }
 
 impl Default for AudioReverbSend {
     fn default() -> Self {
         Self {
-            bus: ZoneValue::inherit(String::new()),
-            level: ZoneValue::inherit(1.0),
-            listener_mask: ZoneValue::inherit(MAX_LISTENER_MASK),
-            fade_seconds: ZoneValue::inherit(0.05),
+            bus: SettingOverride::inherit(String::new()),
+            level: SettingOverride::inherit(1.0),
+            listener_mask: SettingOverride::inherit(MAX_LISTENER_MASK),
+            fade_seconds: SettingOverride::inherit(0.05),
         }
     }
 }

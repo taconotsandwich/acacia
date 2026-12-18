@@ -14,9 +14,10 @@ mod camera;
 #[cfg(feature = "post3d")]
 pub use camera::{DepthOfFieldOverride, MotionBlurOverride};
 
+use acacia_core::SettingOverride;
 use acacia_ecs::{Resource, World};
 use acacia_render::CurrentRenderZones;
-use acacia_zone::{ZoneOverride, ZoneOverrideRegistry, ZoneType, ZoneValue, Zones};
+use acacia_zone::{ZoneOverride, ZoneOverrideRegistry, ZoneType, Zones};
 
 use crate::bloom::BloomConfig;
 use crate::color_grading::{ColorGradingConfig, ColorGradingMode};
@@ -134,34 +135,34 @@ pub(crate) fn in_view<T: PostZoneType>(world: &World, base: T) -> T {
 pub struct BloomOverride {
     /// Whether the view blooms.
     #[zone_field(blend = Step)]
-    pub enabled: ZoneValue<bool>,
+    pub enabled: SettingOverride<bool>,
     /// The brightness above which light blooms.
-    #[zone_field(blend = Lerp, range = acacia_zone::ZoneRange { min: Some(0.0), max: Some(f64::from(f32::MAX)) })]
-    pub threshold: ZoneValue<f32>,
+    #[zone_field(blend = Lerp, range = acacia_core::SettingRange { min: Some(0.0), max: Some(f64::from(f32::MAX)) })]
+    pub threshold: SettingOverride<f32>,
     /// How much of the bloom is added to the image.
-    #[zone_field(blend = Lerp, range = acacia_zone::ZoneRange { min: Some(0.0), max: Some(f64::from(f32::MAX)) })]
-    pub intensity: ZoneValue<f32>,
+    #[zone_field(blend = Lerp, range = acacia_core::SettingRange { min: Some(0.0), max: Some(f64::from(f32::MAX)) })]
+    pub intensity: SettingOverride<f32>,
     /// A second scale on the bloom added, from 0 to 1.
-    #[zone_field(blend = Lerp, range = acacia_zone::ZoneRange { min: Some(0.0), max: Some(1.0) })]
-    pub scatter: ZoneValue<f32>,
+    #[zone_field(blend = Lerp, range = acacia_core::SettingRange { min: Some(0.0), max: Some(1.0) })]
+    pub scatter: SettingOverride<f32>,
 }
 
 impl BloomOverride {
     pub fn inherit(enabled: bool, threshold: f32, intensity: f32, scatter: f32) -> Self {
         Self {
-            enabled: ZoneValue::inherit(enabled),
-            threshold: ZoneValue::inherit(threshold),
-            intensity: ZoneValue::inherit(intensity),
-            scatter: ZoneValue::inherit(scatter),
+            enabled: SettingOverride::inherit(enabled),
+            threshold: SettingOverride::inherit(threshold),
+            intensity: SettingOverride::inherit(intensity),
+            scatter: SettingOverride::inherit(scatter),
         }
     }
     /// The override that sets nothing and holds `config`'s values.
     pub(crate) fn from_base(config: &BloomConfig) -> Self {
         Self {
-            enabled: ZoneValue::inherit(config.enabled),
-            threshold: ZoneValue::inherit(config.threshold),
-            intensity: ZoneValue::inherit(config.intensity),
-            scatter: ZoneValue::inherit(config.scatter),
+            enabled: SettingOverride::inherit(config.enabled),
+            threshold: SettingOverride::inherit(config.threshold),
+            intensity: SettingOverride::inherit(config.intensity),
+            scatter: SettingOverride::inherit(config.scatter),
         }
     }
 
@@ -191,22 +192,26 @@ impl Default for BloomOverride {
 pub struct ColorGradingOverride {
     /// Whether the view is graded.
     #[zone_field(blend = Step)]
-    pub enabled: ZoneValue<bool>,
+    pub enabled: SettingOverride<bool>,
     /// Stops of exposure added before grading.
-    #[zone_field(blend = Lerp, units = "stops", range = acacia_zone::ZoneRange { min: Some(-10.0), max: Some(10.0) })]
-    pub post_exposure: ZoneValue<f32>,
+    #[zone_field(
+        blend = Lerp,
+        units = "stops",
+        range = acacia_core::SettingRange { min: Some(-10.0), max: Some(10.0) }
+    )]
+    pub post_exposure: SettingOverride<f32>,
     /// Contrast around middle grey; 1 leaves it as it is.
-    #[zone_field(blend = Lerp, range = acacia_zone::ZoneRange { min: Some(0.0), max: Some(4.0) })]
-    pub contrast: ZoneValue<f32>,
+    #[zone_field(blend = Lerp, range = acacia_core::SettingRange { min: Some(0.0), max: Some(4.0) })]
+    pub contrast: SettingOverride<f32>,
     /// Colour saturation; 0 is grey and 1 leaves it as it is.
-    #[zone_field(blend = Lerp, range = acacia_zone::ZoneRange { min: Some(0.0), max: Some(4.0) })]
-    pub saturation: ZoneValue<f32>,
+    #[zone_field(blend = Lerp, range = acacia_core::SettingRange { min: Some(0.0), max: Some(4.0) })]
+    pub saturation: SettingOverride<f32>,
     /// White balance from cool (-1) to warm (1).
-    #[zone_field(blend = Lerp, range = acacia_zone::ZoneRange { min: Some(-1.0), max: Some(1.0) })]
-    pub temperature: ZoneValue<f32>,
+    #[zone_field(blend = Lerp, range = acacia_core::SettingRange { min: Some(-1.0), max: Some(1.0) })]
+    pub temperature: SettingOverride<f32>,
     /// White balance from magenta (-1) to green (1).
-    #[zone_field(blend = Lerp, range = acacia_zone::ZoneRange { min: Some(-1.0), max: Some(1.0) })]
-    pub tint: ZoneValue<f32>,
+    #[zone_field(blend = Lerp, range = acacia_core::SettingRange { min: Some(-1.0), max: Some(1.0) })]
+    pub tint: SettingOverride<f32>,
 }
 
 impl ColorGradingOverride {
@@ -219,23 +224,23 @@ impl ColorGradingOverride {
         tint: f32,
     ) -> Self {
         Self {
-            enabled: ZoneValue::inherit(enabled),
-            post_exposure: ZoneValue::inherit(post_exposure),
-            contrast: ZoneValue::inherit(contrast),
-            saturation: ZoneValue::inherit(saturation),
-            temperature: ZoneValue::inherit(temperature),
-            tint: ZoneValue::inherit(tint),
+            enabled: SettingOverride::inherit(enabled),
+            post_exposure: SettingOverride::inherit(post_exposure),
+            contrast: SettingOverride::inherit(contrast),
+            saturation: SettingOverride::inherit(saturation),
+            temperature: SettingOverride::inherit(temperature),
+            tint: SettingOverride::inherit(tint),
         }
     }
     /// The override that sets nothing and holds `config`'s values.
     pub(crate) fn from_base(config: &ColorGradingConfig) -> Self {
         Self {
-            enabled: ZoneValue::inherit(config.mode != ColorGradingMode::Off),
-            post_exposure: ZoneValue::inherit(config.post_exposure),
-            contrast: ZoneValue::inherit(config.contrast),
-            saturation: ZoneValue::inherit(config.saturation),
-            temperature: ZoneValue::inherit(config.temperature),
-            tint: ZoneValue::inherit(config.tint),
+            enabled: SettingOverride::inherit(config.mode != ColorGradingMode::Off),
+            post_exposure: SettingOverride::inherit(config.post_exposure),
+            contrast: SettingOverride::inherit(config.contrast),
+            saturation: SettingOverride::inherit(config.saturation),
+            temperature: SettingOverride::inherit(config.temperature),
+            tint: SettingOverride::inherit(config.tint),
         }
     }
 
@@ -272,19 +277,19 @@ impl Default for ColorGradingOverride {
 pub struct TonemapOverride {
     /// Contrast around 0.5 before the tone curve; 1 leaves it as it is.
     #[zone_field(blend = Lerp)]
-    pub contrast: ZoneValue<f32>,
+    pub contrast: SettingOverride<f32>,
 }
 
 impl TonemapOverride {
     pub fn inherit(contrast: f32) -> Self {
         Self {
-            contrast: ZoneValue::inherit(contrast),
+            contrast: SettingOverride::inherit(contrast),
         }
     }
     /// The override that sets nothing and holds `config`'s values.
     pub(crate) fn from_base(config: &TonemapConfig) -> Self {
         Self {
-            contrast: ZoneValue::inherit(config.contrast),
+            contrast: SettingOverride::inherit(config.contrast),
         }
     }
 
