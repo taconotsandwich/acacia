@@ -4,24 +4,34 @@ namespace Acacia.Engine;
 /// Manages pending async continuations. Ticked once per frame from ScriptBridge
 /// to evaluate predicates and resume waiting coroutines.
 /// </summary>
+/// <remarks>
+/// <see cref="Add"/> is safe from any thread: it queues into <c>ToAdd</c> under
+/// <c>Gate</c>, and each <see cref="Tick"/> starts by moving that queue into
+/// <c>Pending</c>. A continuation added on any thread, the script thread mid-tick
+/// among them, is therefore first evaluated and resumed by the script thread's
+/// next tick. Only the script thread touches <c>Pending</c>.
+/// </remarks>
 internal static class ContinuationScheduler
 {
+    private static readonly object Gate = new();
     private static readonly ContinuationSet Pending = new();
     private static readonly ContinuationSet ToAdd = new();
-    private static bool _ticking;
 
     internal static void Add(PendingContinuation cont)
     {
         cont.ScopeCancellationToken = ScriptContinuationScope.Token;
-        if (_ticking)
+        lock (Gate)
+        {
             ToAdd.Add(cont);
-        else
-            Pending.Add(cont);
+        }
     }
 
     internal static void Tick()
     {
-        _ticking = true;
+        lock (Gate)
+        {
+            ToAdd.MoveTo(Pending);
+        }
         try
         {
             for (int index = Pending.SlotCount - 1; index >= 0; index--)
@@ -46,9 +56,7 @@ internal static class ContinuationScheduler
         }
         finally
         {
-            _ticking = false;
             Pending.Compact();
-            ToAdd.MoveTo(Pending);
         }
     }
 
@@ -59,14 +67,19 @@ internal static class ContinuationScheduler
     internal static void PurgeEntity(ulong entityBits)
     {
         Pending.RemoveEntity(entityBits);
-        ToAdd.RemoveEntity(entityBits);
+        lock (Gate)
+        {
+            ToAdd.RemoveEntity(entityBits);
+        }
     }
 
     internal static void Clear()
     {
         Pending.Clear();
-        ToAdd.Clear();
-        _ticking = false;
+        lock (Gate)
+        {
+            ToAdd.Clear();
+        }
     }
 
     private sealed class ContinuationSet

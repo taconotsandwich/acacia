@@ -10,11 +10,10 @@ use std::time::Duration;
 use acacia_core::PersistenceError;
 use acacia_ecs::World;
 use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::ffi::world_ptr::{install_owned_world, uninstall_owned_world};
 use acacia_storage::{PersistenceBackend, SaveSystem};
 
-use super::{clone_save_system, reset_administrative_state};
+use super::{reset_administrative_state, save_system, set_store};
 
 /// The slot limit of the fixture store.
 const FIXTURE_SLOTS: u32 = 4;
@@ -70,8 +69,10 @@ impl PersistenceBackend for FixtureBackend {
 
 /// Pin a world on this thread whose `SaveSystem` and `Options` keep their keys
 /// in memory and refuse every write and delete when `refuse_writes` is
-/// non-zero. Returns the handle [`acacia_test_persistence_world_uninstall`]
-/// takes, or 0 when a world is already pinned.
+/// non-zero, and set its store for threads with no world bound, as the
+/// runtime's install does. Returns the handle
+/// [`acacia_test_persistence_world_uninstall`] takes, or 0 when a world is
+/// already pinned.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_test_persistence_world_install(refuse_writes: u8) -> u64 {
@@ -83,27 +84,29 @@ pub extern "C" fn acacia_test_persistence_world_install(refuse_writes: u8) -> u6
         let save_system = SaveSystem::new(backend, FIXTURE_SLOTS);
         let mut world = Box::new(World::new());
         world.insert_resource(save_system.options());
-        world.insert_resource(save_system);
-        install_owned_world(world).unwrap_or_else(|| {
-            set_last_error("script world pointer already set");
-            0
-        })
+        world.insert_resource(save_system.clone());
+        match install_owned_world(world) {
+            Some(handle) => {
+                set_store(Some(save_system));
+                handle
+            }
+            None => {
+                set_last_error("script world pointer already set");
+                0
+            }
+        }
     })
 }
 
-/// Wait until every operation the pinned world's store started has finished.
-/// Returns 1 once they have, or 0 with the error in the last-error buffer.
+/// Wait until every operation the store this thread reaches started has
+/// finished. Returns 1 once they have, or 0 with the error in the last-error
+/// buffer.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_test_persistence_flush() -> u8 {
     acacia_ffi_abi::guard(|| {
-        let save_system = match with_world_mut(clone_save_system) {
-            Some(Ok(save_system)) => save_system,
-            Some(Err(_)) => return 0,
-            None => {
-                set_last_error("no world pointer set");
-                return 0;
-            }
+        let Ok(save_system) = save_system() else {
+            return 0;
         };
         match save_system.flush(FLUSH_TIMEOUT) {
             Ok(()) => 1,
@@ -116,9 +119,9 @@ pub extern "C" fn acacia_test_persistence_flush() -> u8 {
 }
 
 /// Unpin and free the world [`acacia_test_persistence_world_install`]
-/// returned `handle` for, then drop every save operation handle and the
-/// cached store, as leaving Play does. Returns 0, and frees nothing, for any
-/// other handle.
+/// returned `handle` for and clear the store it set, as the runtime's
+/// shutdown does, then drop every save operation handle, as leaving Play
+/// does. Returns 0, and frees nothing, for any other handle.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_test_persistence_world_uninstall(handle: u64) -> u8 {
@@ -126,6 +129,7 @@ pub extern "C" fn acacia_test_persistence_world_uninstall(handle: u64) -> u8 {
         if !uninstall_owned_world(handle) {
             return 0;
         }
+        set_store(None);
         match reset_administrative_state() {
             Ok(()) => 1,
             Err(error) => {

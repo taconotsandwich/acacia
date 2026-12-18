@@ -1,10 +1,9 @@
 use acacia_ffi_abi::{ArgError, Out, query_out_slice, slice};
 use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::{StatusCode, report};
 
 use super::async_ops::track_options_write;
-use super::{ensure_options, map_error, write_output};
+use super::{map_error, options, write_output};
 
 /// # Safety
 ///
@@ -24,25 +23,19 @@ pub unsafe extern "C" fn acacia_options_load(
             Ok(out) => out,
             Err(err) => return report("out_buf", err),
         };
-        with_world_mut(|world| {
-            let options = match ensure_options(world) {
-                Ok(options) => options,
-                Err(status) => return status,
-            };
-            let data = match options.load_raw(type_id) {
-                Ok(Some(data)) => data,
-                Ok(None) => {
-                    set_last_error("options type is not persisted");
-                    return StatusCode::ComponentNotFound;
-                }
-                Err(error) => return map_error(error),
-            };
-            write_output(&data, out, out_written)
-        })
-        .unwrap_or_else(|| {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        })
+        let options = match options() {
+            Ok(options) => options,
+            Err(status) => return status,
+        };
+        let data = match options.load_raw(type_id) {
+            Ok(Some(data)) => data,
+            Ok(None) => {
+                set_last_error("options type is not persisted");
+                return StatusCode::ComponentNotFound;
+            }
+            Err(error) => return map_error(error),
+        };
+        write_output(&data, out, out_written)
     })
 }
 
@@ -66,22 +59,16 @@ pub unsafe extern "C" fn acacia_options_save(type_id: u64, data: *const u8, data
                 return 0;
             }
         };
-        with_world_mut(|world| {
-            let Ok(options) = ensure_options(world) else {
-                return 0;
-            };
-            match options.save_raw_from_managed(type_id, data.to_vec()) {
-                Ok(write) => track_options_write(write),
-                Err(error) => {
-                    map_error(error);
-                    0
-                }
+        let Ok(options) = options() else {
+            return 0;
+        };
+        match options.save_raw_from_managed(type_id, data.to_vec()) {
+            Ok(write) => track_options_write(write),
+            Err(error) => {
+                map_error(error);
+                0
             }
-        })
-        .unwrap_or_else(|| {
-            set_last_error("no world pointer set");
-            0
-        })
+        }
     })
 }
 
@@ -105,23 +92,17 @@ pub unsafe extern "C" fn acacia_options_poll_changes(
         if out_count.is_null() {
             return report("out_count", ArgError::Null { len: None });
         }
-        with_world_mut(|world| {
-            let options = match ensure_options(world) {
-                Ok(options) => options,
-                Err(status) => return status,
-            };
-            let (pending, drained) = options.drain_managed_changes(out.len());
-            out_count.write(pending.len() as u32);
-            if drained {
-                for (slot, id) in out.iter_mut().zip(pending) {
-                    slot.write(id);
-                }
+        let options = match options() {
+            Ok(options) => options,
+            Err(status) => return status,
+        };
+        let (pending, drained) = options.drain_managed_changes(out.len());
+        out_count.write(pending.len() as u32);
+        if drained {
+            for (slot, id) in out.iter_mut().zip(pending) {
+                slot.write(id);
             }
-            StatusCode::Ok
-        })
-        .unwrap_or_else(|| {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        })
+        }
+        StatusCode::Ok
     })
 }

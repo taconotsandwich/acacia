@@ -1,9 +1,8 @@
 use acacia_ffi_abi::{ArgError, Out, query_out_slice, slice};
 use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::{StatusCode, report};
 
-use super::{ensure_save_system, map_error, read_metadata, write_output};
+use super::{map_error, read_metadata, save_system, write_output};
 
 /// # Safety
 ///
@@ -45,20 +44,14 @@ pub unsafe extern "C" fn acacia_save_write(
             Err(status) => return status,
         };
 
-        with_world_mut(|world| {
-            let saves = match ensure_save_system(world) {
-                Ok(saves) => saves,
-                Err(status) => return status,
-            };
-            match saves.write_raw(slot_index, data.to_vec(), metadata) {
-                Ok(_) => StatusCode::Ok,
-                Err(error) => map_error(error),
-            }
-        })
-        .unwrap_or_else(|| {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        })
+        let saves = match save_system() {
+            Ok(saves) => saves,
+            Err(status) => return status,
+        };
+        match saves.write_raw(slot_index, data.to_vec(), metadata) {
+            Ok(_) => StatusCode::Ok,
+            Err(error) => map_error(error),
+        }
     })
 }
 
@@ -85,27 +78,21 @@ pub unsafe extern "C" fn acacia_save_read(
             return report("out_schema_version", ArgError::Null { len: None });
         }
 
-        with_world_mut(|world| {
-            let saves = match ensure_save_system(world) {
-                Ok(saves) => saves,
-                Err(status) => return status,
-            };
-            let document = match saves.read_raw(slot_index) {
-                Ok(Some(document)) => document,
-                Ok(None) => {
-                    set_last_error("save slot is empty");
-                    return StatusCode::ComponentNotFound;
-                }
-                Err(error) => return map_error(error),
-            };
+        let saves = match save_system() {
+            Ok(saves) => saves,
+            Err(status) => return status,
+        };
+        let document = match saves.read_raw(slot_index) {
+            Ok(Some(document)) => document,
+            Ok(None) => {
+                set_last_error("save slot is empty");
+                return StatusCode::ComponentNotFound;
+            }
+            Err(error) => return map_error(error),
+        };
 
-            out_schema_version.write(document.schema_version);
-            write_output(&document.data, out, out_written)
-        })
-        .unwrap_or_else(|| {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        })
+        out_schema_version.write(document.schema_version);
+        write_output(&document.data, out, out_written)
     })
 }
 
@@ -126,28 +113,22 @@ pub unsafe extern "C" fn acacia_save_list_slots(
             Ok(out) => out,
             Err(err) => return report("out_buf", err),
         };
-        with_world_mut(|world| {
-            let saves = match ensure_save_system(world) {
-                Ok(saves) => saves,
-                Err(status) => return status,
-            };
-            let slots = match saves.list_slots() {
-                Ok(slots) => slots,
-                Err(error) => return map_error(error),
-            };
-            let encoded = match serde_json::to_vec(&slots) {
-                Ok(encoded) => encoded,
-                Err(error) => {
-                    set_last_error(&format!("failed to serialize save slot list: {error}"));
-                    return StatusCode::InternalError;
-                }
-            };
-            write_output(&encoded, out, out_written)
-        })
-        .unwrap_or_else(|| {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        })
+        let saves = match save_system() {
+            Ok(saves) => saves,
+            Err(status) => return status,
+        };
+        let slots = match saves.list_slots() {
+            Ok(slots) => slots,
+            Err(error) => return map_error(error),
+        };
+        let encoded = match serde_json::to_vec(&slots) {
+            Ok(encoded) => encoded,
+            Err(error) => {
+                set_last_error(&format!("failed to serialize save slot list: {error}"));
+                return StatusCode::InternalError;
+            }
+        };
+        write_output(&encoded, out, out_written)
     })
 }
 
@@ -155,20 +136,14 @@ pub unsafe extern "C" fn acacia_save_list_slots(
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_save_delete_slot(slot_index: u32) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        with_world_mut(|world| {
-            let saves = match ensure_save_system(world) {
-                Ok(saves) => saves,
-                Err(status) => return status,
-            };
-            match saves.delete_slot(slot_index) {
-                Ok(()) => StatusCode::Ok,
-                Err(error) => map_error(error),
-            }
-        })
-        .unwrap_or_else(|| {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        })
+        let saves = match save_system() {
+            Ok(saves) => saves,
+            Err(status) => return status,
+        };
+        match saves.delete_slot(slot_index) {
+            Ok(()) => StatusCode::Ok,
+            Err(error) => map_error(error),
+        }
     })
 }
 
@@ -180,21 +155,15 @@ pub extern "C" fn acacia_save_exists(slot_index: u32, out_exists: Out<'_, u8>) -
             return report("out_exists", ArgError::Null { len: None });
         }
 
-        with_world_mut(|world| {
-            let saves = match ensure_save_system(world) {
-                Ok(saves) => saves,
-                Err(status) => return status,
-            };
-            let exists = match saves.exists(slot_index) {
-                Ok(exists) => exists,
-                Err(error) => return map_error(error),
-            };
-            out_exists.write(u8::from(exists));
-            StatusCode::Ok
-        })
-        .unwrap_or_else(|| {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        })
+        let saves = match save_system() {
+            Ok(saves) => saves,
+            Err(status) => return status,
+        };
+        let exists = match saves.exists(slot_index) {
+            Ok(exists) => exists,
+            Err(error) => return map_error(error),
+        };
+        out_exists.write(u8::from(exists));
+        StatusCode::Ok
     })
 }
