@@ -1,4 +1,4 @@
-//! Editor-only `ZoneValueKind::NameReference` scope registry and target diagnostics.
+//! Editor-only `SettingValueKind::NameReference` scope registry and target diagnostics.
 
 use std::collections::BTreeSet;
 use std::path::Path;

@@ -1,7 +1,8 @@
 use acacia_core::AssetId;
+use acacia_core::{SettingBlend, SettingOverride};
 use acacia_ecs::WorldTransform3D;
 use acacia_loader::Handle;
-use acacia_zone::{Zone3D, ZoneBlend, ZoneOverride, ZoneOverrideRegistry, ZoneProfile, ZoneShape3D, ZoneValue};
+use acacia_zone::{Zone3D, ZoneOverride, ZoneOverrideRegistry, ZoneProfile, ZoneShape3D};
 use glam::{Quat, Vec3};
 
 use super::*;
@@ -74,8 +75,8 @@ fn exposure_of(world: &mut World, entity: Entity) -> CameraExposure {
 fn zones_blend_the_exposure_of_the_cameras_in_them_by_weight() {
     let mut world = zoned_world();
     let interior = ExposureOverride {
-        ev100: ZoneValue::set(6.0),
-        compensation: ZoneValue::set(1.0),
+        ev100: SettingOverride::set(6.0),
+        compensation: SettingOverride::set(1.0),
         ..ExposureOverride::default()
     };
     spawn_zone(&mut world, interior, 0.5);
@@ -108,7 +109,7 @@ fn zones_blend_the_exposure_of_the_cameras_in_them_by_weight() {
 fn zones_bound_how_far_automatic_exposure_goes() {
     let mut world = zoned_world();
     let dim = ExposureOverride {
-        max_ev100: ZoneValue::set(8.0),
+        max_ev100: SettingOverride::set(8.0),
         ..ExposureOverride::default()
     };
     spawn_zone(&mut world, dim, 1.0);
@@ -128,7 +129,7 @@ fn zones_bound_how_far_automatic_exposure_goes() {
 fn camera3d_exposure_settings_and_zone_anchor_follow_prepared_queries() {
     let mut world = zoned_world();
     let zone_override = ExposureOverride {
-        ev100: ZoneValue::set(4.0),
+        ev100: SettingOverride::set(4.0),
         ..ExposureOverride::default()
     };
     spawn_zone(&mut world, zone_override, 1.0);
@@ -172,10 +173,10 @@ fn the_3d_render_plugin_registers_the_exposure_override() {
     assert_eq!(
         parameters,
         [
-            ("ev100", ZoneBlend::Lerp),
-            ("compensation", ZoneBlend::Lerp),
-            ("min_ev100", ZoneBlend::Lerp),
-            ("max_ev100", ZoneBlend::Lerp),
+            ("ev100", SettingBlend::Lerp),
+            ("compensation", SettingBlend::Lerp),
+            ("min_ev100", SettingBlend::Lerp),
+            ("max_ev100", SettingBlend::Lerp),
         ]
     );
     assert_eq!(ExposureOverride::schema().type_name, "acacia.render3d.Exposure");

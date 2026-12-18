@@ -23,9 +23,9 @@ fn baked(density: f32) -> Vec<u8> {
 }
 fn partial_fog() -> Fog {
     Fog {
-        density: ZoneValue::set(0.25),
-        color: ZoneValue::inherit(Vec3::new(0.5, 0.25, 1.0)),
-        enabled: ZoneValue::set(false),
+        density: SettingOverride::set(0.25),
+        color: SettingOverride::inherit(Vec3::new(0.5, 0.25, 1.0)),
+        enabled: SettingOverride::set(false),
     }
 }
 
@@ -51,7 +51,7 @@ fn a_saved_profile_loads_back() {
     let fog_type = binding::<Fog>(&registry);
     let wind_type = binding::<Wind>(&registry);
     let wind = Wind {
-        speed: ZoneValue::set(3.5),
+        speed: SettingOverride::set(3.5),
     };
     let profile = ZoneProfile::new()
         .with(&fog_type, partial_fog())
@@ -77,7 +77,7 @@ fields = [{ name = "density", overrides = true, value = 2 }]
     );
     let loaded = load(&document, &registry).unwrap();
     let expected = Fog {
-        density: ZoneValue::set(2.0),
+        density: SettingOverride::set(2.0),
         ..Fog::default()
     };
     assert_eq!(loaded.get(&binding::<Fog>(&registry)).unwrap(), Some(expected));

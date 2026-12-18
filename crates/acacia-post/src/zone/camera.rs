@@ -1,4 +1,4 @@
-use acacia_zone::ZoneValue;
+use acacia_core::SettingOverride;
 
 use crate::{DepthOfFieldConfig, MotionBlurConfig};
 
@@ -7,22 +7,22 @@ use crate::{DepthOfFieldConfig, MotionBlurConfig};
 #[zone_override(type_name = "acacia.post.DepthOfField", resolve_mode = Ordered)]
 pub struct DepthOfFieldOverride {
     #[zone_field(blend = Step)]
-    pub enabled: ZoneValue<bool>,
-    #[zone_field(blend = Lerp, range = acacia_zone::ZoneRange { min: Some(0.0), max: Some(f64::from(f32::MAX)) })]
-    pub max_blur_radius: ZoneValue<f32>,
+    pub enabled: SettingOverride<bool>,
+    #[zone_field(blend = Lerp, range = acacia_core::SettingRange { min: Some(0.0), max: Some(f64::from(f32::MAX)) })]
+    pub max_blur_radius: SettingOverride<f32>,
 }
 
 impl DepthOfFieldOverride {
     pub fn inherit(enabled: bool, max_blur_radius: f32) -> Self {
         Self {
-            enabled: ZoneValue::inherit(enabled),
-            max_blur_radius: ZoneValue::inherit(max_blur_radius),
+            enabled: SettingOverride::inherit(enabled),
+            max_blur_radius: SettingOverride::inherit(max_blur_radius),
         }
     }
     pub(crate) fn from_base(enabled: bool, config: DepthOfFieldConfig) -> Self {
         Self {
-            enabled: ZoneValue::inherit(enabled),
-            max_blur_radius: ZoneValue::inherit(config.max_blur_radius),
+            enabled: SettingOverride::inherit(enabled),
+            max_blur_radius: SettingOverride::inherit(config.max_blur_radius),
         }
     }
 }
@@ -52,26 +52,26 @@ impl Default for DepthOfFieldOverride {
 #[zone_override(type_name = "acacia.post.MotionBlur", resolve_mode = Ordered)]
 pub struct MotionBlurOverride {
     #[zone_field(blend = Step)]
-    pub enabled: ZoneValue<bool>,
-    #[zone_field(blend = Lerp, range = acacia_zone::ZoneRange { min: Some(0.0), max: Some(1.0) })]
-    pub amount: ZoneValue<f32>,
-    #[zone_field(blend = Lerp, range = acacia_zone::ZoneRange { min: Some(0.0), max: Some(f64::from(f32::MAX)) })]
-    pub max_blur_radius: ZoneValue<f32>,
+    pub enabled: SettingOverride<bool>,
+    #[zone_field(blend = Lerp, range = acacia_core::SettingRange { min: Some(0.0), max: Some(1.0) })]
+    pub amount: SettingOverride<f32>,
+    #[zone_field(blend = Lerp, range = acacia_core::SettingRange { min: Some(0.0), max: Some(f64::from(f32::MAX)) })]
+    pub max_blur_radius: SettingOverride<f32>,
 }
 
 impl MotionBlurOverride {
     pub fn inherit(enabled: bool, amount: f32, max_blur_radius: f32) -> Self {
         Self {
-            enabled: ZoneValue::inherit(enabled),
-            amount: ZoneValue::inherit(amount),
-            max_blur_radius: ZoneValue::inherit(max_blur_radius),
+            enabled: SettingOverride::inherit(enabled),
+            amount: SettingOverride::inherit(amount),
+            max_blur_radius: SettingOverride::inherit(max_blur_radius),
         }
     }
     pub(crate) fn from_base(enabled: bool, config: MotionBlurConfig) -> Self {
         Self {
-            enabled: ZoneValue::inherit(enabled),
-            amount: ZoneValue::inherit(config.amount),
-            max_blur_radius: ZoneValue::inherit(config.max_blur_radius),
+            enabled: SettingOverride::inherit(enabled),
+            amount: SettingOverride::inherit(config.amount),
+            max_blur_radius: SettingOverride::inherit(config.max_blur_radius),
         }
     }
 }

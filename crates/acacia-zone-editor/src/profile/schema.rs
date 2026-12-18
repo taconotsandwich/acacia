@@ -4,6 +4,9 @@ use std::collections::{BTreeMap, HashSet};
 use std::path::{Path, PathBuf};
 
 use acacia_core::{AssetId, Color};
+use acacia_core::{
+    SettingBlend, SettingEnumValue, SettingField, SettingRange, SettingSchema, SettingValue, SettingValueKind,
+};
 use acacia_engine_packages::package_spec;
 use acacia_project::manifest::{ManifestError, ProjectManifest};
 use acacia_project::native_plugins::play_image::ProjectPlayImage;
@@ -11,17 +14,15 @@ use acacia_script_manifest::ScriptManifestJson;
 use acacia_scripting_core::zone_schema_records::{
     MANAGED_ZONE_MANIFEST_SCHEMA, ZoneSchemaDeclaration, collect_zone_schemas,
 };
-use acacia_zone::{
-    ZoneBlend, ZoneEnumValue, ZoneFieldSchema, ZoneFieldValue, ZoneOverrideRegistry, ZoneRange, ZoneResolveMode,
-    ZoneSchema, ZoneValueKind,
-};
+use acacia_zone::__private::SchemaBody;
+use acacia_zone::{ZoneOverrideRegistry, ZoneResolveMode};
 use glam::{Vec2, Vec3, Vec4};
 use serde::Deserialize;
 
 const MANAGED_MANIFEST_FILE: &str = "zone_schema_manifest.json";
 const BUILTIN_OWNER_PREFIX: &str = "acacia-";
 
-/// Where a discovered [`ZoneSchema`] originated.
+/// Where a discovered [`SettingSchema`] originated.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ZoneSchemaOrigin {
     Builtin,
@@ -34,7 +35,8 @@ pub enum ZoneSchemaOrigin {
 pub struct DiscoveredZoneSchema {
     pub owner: String,
     pub origin: ZoneSchemaOrigin,
-    pub schema: ZoneSchema,
+    pub schema: SettingSchema,
+    pub resolve_mode: ZoneResolveMode,
 }
 
 /// Collection of zone override schemas available to a project's profile editor.
@@ -63,12 +65,12 @@ struct ManagedSchema {
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct ManagedField {
     name: String,
-    value_kind: ZoneValueKind,
-    blend: ZoneBlend,
+    value_kind: SettingValueKind,
+    blend: SettingBlend,
     label: String,
     units: String,
-    range: Option<ZoneRange>,
-    enum_values: Vec<ZoneEnumValue>,
+    range: Option<SettingRange>,
+    enum_values: Vec<SettingEnumValue>,
     asset_type: Option<String>,
     name_scope: Option<String>,
 }
@@ -154,18 +156,19 @@ impl ZoneSchemaCatalog {
         for (source_label, json_text) in managed_json_docs {
             match parse_managed_schemas(source_label, json_text) {
                 Ok(schemas) => {
-                    for schema in schemas {
+                    for (schema, resolve_mode) in schemas {
                         if entries.contains_key(&schema.type_name) {
                             continue;
                         }
                         let owner = "managed:gameplay".to_string();
-                        if register_one_schema(&registry, &owner, &schema, &mut diagnostics) {
+                        if register_one_schema(&registry, &owner, &schema, resolve_mode, &mut diagnostics) {
                             entries.insert(
                                 schema.type_name.clone(),
                                 DiscoveredZoneSchema {
                                     owner,
                                     origin: ZoneSchemaOrigin::ManagedProject,
                                     schema,
+                                    resolve_mode,
                                 },
                             );
                         }
@@ -273,11 +276,12 @@ fn load_managed_manifest_texts(project_dir: &Path, diagnostics: &mut Vec<String>
     loaded
 }
 
-fn decode_schema_declaration(decl: &ZoneSchemaDeclaration) -> Result<ZoneSchema, String> {
+fn decode_schema_declaration(decl: &ZoneSchemaDeclaration) -> Result<(SettingSchema, ZoneResolveMode), String> {
     let value = acacia_binary::binary_value::decode(&decl.schema).map_err(|err| err.to_string())?;
-    let schema: ZoneSchema = acacia_binary::from_value(value).map_err(|err| err.to_string())?;
+    let body: SchemaBody = acacia_binary::from_value(value).map_err(|err| err.to_string())?;
+    let (schema, resolve_mode) = body.into_parts();
     schema.validate().map_err(|err| err.to_string())?;
-    Ok(schema)
+    Ok((schema, resolve_mode))
 }
 
 fn register_declaration(
@@ -287,15 +291,15 @@ fn register_declaration(
     decl: &ZoneSchemaDeclaration,
     origin: ZoneSchemaOrigin,
 ) {
-    let schema = match decode_schema_declaration(decl) {
-        Ok(schema) => schema,
+    let (schema, resolve_mode) = match decode_schema_declaration(decl) {
+        Ok(decoded) => decoded,
         Err(error) => {
             diagnostics.push(format!("invalid zone schema from '{}': {error}", decl.owner));
             return;
         }
     };
     if let Some(existing) = entries.get(&schema.type_name) {
-        if existing.schema != schema {
+        if existing.schema != schema || existing.resolve_mode != resolve_mode {
             diagnostics.push(format!(
                 "duplicate zone schema '{}' from '{}' ignored (already provided by '{}')",
                 schema.type_name, decl.owner, existing.owner
@@ -303,13 +307,14 @@ fn register_declaration(
         }
         return;
     }
-    if register_one_schema(registry, &decl.owner, &schema, diagnostics) {
+    if register_one_schema(registry, &decl.owner, &schema, resolve_mode, diagnostics) {
         entries.insert(
             schema.type_name.clone(),
             DiscoveredZoneSchema {
                 owner: decl.owner.clone(),
                 origin,
                 schema,
+                resolve_mode,
             },
         );
     }
@@ -318,7 +323,8 @@ fn register_declaration(
 fn register_one_schema(
     registry: &ZoneOverrideRegistry,
     owner: &str,
-    schema: &ZoneSchema,
+    schema: &SettingSchema,
+    resolve_mode: ZoneResolveMode,
     diagnostics: &mut Vec<String>,
 ) -> bool {
     let batch = match registry.begin_registration(owner) {
@@ -330,7 +336,7 @@ fn register_one_schema(
             return false;
         }
     };
-    if let Err(error) = batch.register_schema(schema.clone()) {
+    if let Err(error) = batch.register_schema(schema.clone(), resolve_mode) {
         diagnostics.push(format!("failed to stage zone schema '{}': {error}", schema.type_name));
         batch.abort();
         return false;
@@ -342,7 +348,7 @@ fn register_one_schema(
     true
 }
 
-fn parse_managed_schemas(source_label: &str, json_text: &str) -> Result<Vec<ZoneSchema>, String> {
+fn parse_managed_schemas(source_label: &str, json_text: &str) -> Result<Vec<(SettingSchema, ZoneResolveMode)>, String> {
     let manifest: ManagedManifest = serde_json::from_str(json_text)
         .map_err(|error| format!("invalid managed zone schema manifest {source_label}: {error}"))?;
     if manifest.schema_version != MANAGED_ZONE_MANIFEST_SCHEMA {
@@ -359,11 +365,11 @@ fn parse_managed_schemas(source_label: &str, json_text: &str) -> Result<Vec<Zone
         .collect()
 }
 
-fn build_managed_schema(source_label: &str, entry: ManagedSchema) -> Result<ZoneSchema, String> {
+fn build_managed_schema(source_label: &str, entry: ManagedSchema) -> Result<(SettingSchema, ZoneResolveMode), String> {
     let mut fields = Vec::with_capacity(entry.fields.len());
     for field in entry.fields {
         let default_value = synthetic_default(field.value_kind, field.range, &field.enum_values);
-        let built = ZoneFieldSchema::new(
+        let built = SettingField::new(
             field.name,
             field.value_kind,
             default_value,
@@ -374,6 +380,7 @@ fn build_managed_schema(source_label: &str, entry: ManagedSchema) -> Result<Zone
             field.enum_values,
             field.asset_type,
             field.name_scope,
+            Vec::new(),
         )
         .map_err(|err| {
             format!(
@@ -383,35 +390,42 @@ fn build_managed_schema(source_label: &str, entry: ManagedSchema) -> Result<Zone
         })?;
         fields.push(built);
     }
-    ZoneSchema::new(entry.type_name.clone(), entry.resolve_mode, fields).map_err(|err| {
-        format!(
-            "invalid managed zone schema '{}' in {source_label}: {err}",
-            entry.type_name
-        )
-    })
+    let resolve_mode = entry.resolve_mode;
+    SettingSchema::new(entry.type_name.clone(), fields)
+        .map(|schema| (schema, resolve_mode))
+        .map_err(|err| {
+            format!(
+                "invalid managed zone schema '{}' in {source_label}: {err}",
+                entry.type_name
+            )
+        })
 }
 
-fn synthetic_default(kind: ZoneValueKind, range: Option<ZoneRange>, enum_values: &[ZoneEnumValue]) -> ZoneFieldValue {
+fn synthetic_default(
+    kind: SettingValueKind,
+    range: Option<SettingRange>,
+    enum_values: &[SettingEnumValue],
+) -> SettingValue {
     let bounded = |fallback: f64| -> f64 {
         let low = range.and_then(|r| r.min).unwrap_or(fallback);
         let high = range.and_then(|r| r.max).unwrap_or(fallback);
         fallback.max(low).min(high)
     };
     match kind {
-        ZoneValueKind::Bool => ZoneFieldValue::Bool(false),
-        ZoneValueKind::I32 => ZoneFieldValue::I32(bounded(0.0).round() as i32),
-        ZoneValueKind::U32 => ZoneFieldValue::U32(bounded(0.0).max(0.0).round() as u32),
-        ZoneValueKind::F32 => ZoneFieldValue::F32(bounded(0.0) as f32),
-        ZoneValueKind::Vec2 => ZoneFieldValue::Vec2(Vec2::splat(bounded(0.0) as f32)),
-        ZoneValueKind::Vec3 => ZoneFieldValue::Vec3(Vec3::splat(bounded(0.0) as f32)),
-        ZoneValueKind::Vec4 => ZoneFieldValue::Vec4(Vec4::splat(bounded(0.0) as f32)),
-        ZoneValueKind::Color => {
+        SettingValueKind::Bool => SettingValue::Bool(false),
+        SettingValueKind::I32 => SettingValue::I32(bounded(0.0).round() as i32),
+        SettingValueKind::U32 => SettingValue::U32(bounded(0.0).max(0.0).round() as u32),
+        SettingValueKind::F32 => SettingValue::F32(bounded(0.0) as f32),
+        SettingValueKind::Vec2 => SettingValue::Vec2(Vec2::splat(bounded(0.0) as f32)),
+        SettingValueKind::Vec3 => SettingValue::Vec3(Vec3::splat(bounded(0.0) as f32)),
+        SettingValueKind::Vec4 => SettingValue::Vec4(Vec4::splat(bounded(0.0) as f32)),
+        SettingValueKind::Color => {
             let c = bounded(0.0).clamp(0.0, 1.0) as f32;
-            ZoneFieldValue::Color(Color::new(c, c, c, c))
+            SettingValue::Color(Color::new(c, c, c, c))
         }
-        ZoneValueKind::Enum => ZoneFieldValue::Enum(enum_values.first().map(|v| v.value).unwrap_or(0)),
-        ZoneValueKind::AssetReference => ZoneFieldValue::AssetReference(AssetId::NIL),
-        ZoneValueKind::NameReference => ZoneFieldValue::NameReference(String::new()),
+        SettingValueKind::Enum => SettingValue::Enum(enum_values.first().map(|v| v.value).unwrap_or(0)),
+        SettingValueKind::AssetReference => SettingValue::AssetReference(AssetId::NIL),
+        SettingValueKind::NameReference => SettingValue::NameReference(String::new()),
     }
 }
 

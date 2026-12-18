@@ -2,12 +2,9 @@ use std::collections::{BTreeMap, HashSet};
 use std::sync::Arc;
 
 use acacia_binary::{Table, Value};
-use acacia_core::Asset;
+use acacia_core::{Asset, SettingBlock, SettingOverride, SettingSchema, SettingValue, SettingValueKind};
 
-use crate::{
-    ZoneError, ZoneErrorCode, ZoneFieldBlock, ZoneFieldValue, ZoneProfile, ZoneSchema, ZoneType, ZoneValue,
-    ZoneValueKind,
-};
+use crate::{ZoneError, ZoneErrorCode, ZoneProfile, ZoneType};
 
 fn invalid(message: impl Into<String>) -> ZoneError {
     ZoneError::new(ZoneErrorCode::InvalidValue, message)
@@ -93,71 +90,77 @@ fn validate_fields(fields: &[Value]) -> Result<(), ZoneError> {
     Ok(())
 }
 
-pub(crate) fn decode_fields(schema: Arc<ZoneSchema>, fields: &[Value]) -> Result<ZoneFieldBlock, ZoneError> {
+pub(crate) fn decode_fields(schema: Arc<SettingSchema>, fields: &[Value]) -> Result<SettingBlock, ZoneError> {
     validate_fields(fields)?;
-    let mut block = ZoneFieldBlock::defaults(schema.clone());
+    let mut block = SettingBlock::new(schema.clone())?;
+    let mut seen = vec![false; schema.fields.len()];
     for value in fields {
         let field = value.as_table().expect("field validated");
         let name = field["name"].as_str().expect("field name validated");
-        let index = schema.fields.iter().position(|f| f.name == name).ok_or_else(|| {
+        let index = schema.field_index(name).ok_or_else(|| {
             ZoneError::new(ZoneErrorCode::UnknownField, "unknown field").context(&schema.type_name, Some(name))
         })?;
+        if std::mem::replace(&mut seen[index], true) {
+            return Err(invalid("duplicate field").context(&schema.type_name, Some(name)));
+        }
         let value = decode_value(schema.fields[index].value_kind, field["value"].clone())
             .map_err(|e| e.context(&schema.type_name, Some(name)))?;
-        block.set(
-            name,
-            ZoneValue {
-                overrides: field["overrides"].as_bool().expect("flag validated"),
-                value,
-            },
-        )?;
+        block
+            .set(
+                name,
+                SettingOverride {
+                    overrides: field["overrides"].as_bool().expect("flag validated"),
+                    value,
+                },
+            )
+            .map_err(ZoneError::from)?;
     }
     Ok(block)
 }
 
-fn decode_value(kind: ZoneValueKind, value: Value) -> Result<ZoneFieldValue, ZoneError> {
+fn decode_value(kind: SettingValueKind, value: Value) -> Result<SettingValue, ZoneError> {
     macro_rules! decode {
         ($ty:ty, $variant:ident) => {
             acacia_binary::from_value::<$ty>(value)
-                .map(ZoneFieldValue::$variant)
+                .map(SettingValue::$variant)
                 .map_err(|e| invalid(e.to_string()))
         };
     }
     match kind {
-        ZoneValueKind::Bool => decode!(bool, Bool),
-        ZoneValueKind::I32 => decode!(i32, I32),
-        ZoneValueKind::U32 => decode!(u32, U32),
-        ZoneValueKind::F32 => decode!(f32, F32),
-        ZoneValueKind::Vec2 => decode!(glam::Vec2, Vec2),
-        ZoneValueKind::Vec3 => decode!(glam::Vec3, Vec3),
-        ZoneValueKind::Vec4 => decode!(glam::Vec4, Vec4),
-        ZoneValueKind::Color => decode!(acacia_core::Color, Color),
-        ZoneValueKind::Enum => decode!(i32, Enum),
-        ZoneValueKind::AssetReference => decode!(acacia_core::AssetId, AssetReference),
-        ZoneValueKind::NameReference => decode!(String, NameReference),
+        SettingValueKind::Bool => decode!(bool, Bool),
+        SettingValueKind::I32 => decode!(i32, I32),
+        SettingValueKind::U32 => decode!(u32, U32),
+        SettingValueKind::F32 => decode!(f32, F32),
+        SettingValueKind::Vec2 => decode!(glam::Vec2, Vec2),
+        SettingValueKind::Vec3 => decode!(glam::Vec3, Vec3),
+        SettingValueKind::Vec4 => decode!(glam::Vec4, Vec4),
+        SettingValueKind::Color => decode!(acacia_core::Color, Color),
+        SettingValueKind::Enum => decode!(i32, Enum),
+        SettingValueKind::AssetReference => decode!(acacia_core::AssetId, AssetReference),
+        SettingValueKind::NameReference => decode!(String, NameReference),
     }
 }
 
-pub(crate) fn encode_fields(block: &ZoneFieldBlock) -> Result<Vec<Value>, ZoneError> {
+pub(crate) fn encode_fields(block: &SettingBlock) -> Result<Vec<Value>, ZoneError> {
     block
-        .schema
+        .schema()
         .fields
         .iter()
-        .zip(&block.values)
+        .zip(block.values())
         .map(|(field, value)| {
             let value_data = match &value.value {
-                ZoneFieldValue::Bool(v) => acacia_binary::to_value(v),
-                ZoneFieldValue::I32(v) | ZoneFieldValue::Enum(v) => acacia_binary::to_value(v),
-                ZoneFieldValue::U32(v) => acacia_binary::to_value(v),
-                ZoneFieldValue::F32(v) => acacia_binary::to_value(v),
-                ZoneFieldValue::Vec2(v) => acacia_binary::to_value(v),
-                ZoneFieldValue::Vec3(v) => acacia_binary::to_value(v),
-                ZoneFieldValue::Vec4(v) => acacia_binary::to_value(v),
-                ZoneFieldValue::Color(v) => acacia_binary::to_value(v),
-                ZoneFieldValue::AssetReference(v) => acacia_binary::to_value(v),
-                ZoneFieldValue::NameReference(v) => acacia_binary::to_value(v),
+                SettingValue::Bool(v) => acacia_binary::to_value(v),
+                SettingValue::I32(v) | SettingValue::Enum(v) => acacia_binary::to_value(v),
+                SettingValue::U32(v) => acacia_binary::to_value(v),
+                SettingValue::F32(v) => acacia_binary::to_value(v),
+                SettingValue::Vec2(v) => acacia_binary::to_value(v),
+                SettingValue::Vec3(v) => acacia_binary::to_value(v),
+                SettingValue::Vec4(v) => acacia_binary::to_value(v),
+                SettingValue::Color(v) => acacia_binary::to_value(v),
+                SettingValue::AssetReference(v) => acacia_binary::to_value(v),
+                SettingValue::NameReference(v) => acacia_binary::to_value(v),
             }
-            .map_err(|e| invalid(e.to_string()).context(&block.schema.type_name, Some(&field.name)))?;
+            .map_err(|e| invalid(e.to_string()).context(&block.schema().type_name, Some(&field.name)))?;
             Ok(Value::Table(Table::from([
                 ("name".into(), Value::String(field.name.clone())),
                 ("overrides".into(), Value::Boolean(value.overrides)),
@@ -167,21 +170,19 @@ pub(crate) fn encode_fields(block: &ZoneFieldBlock) -> Result<Vec<Value>, ZoneEr
         .collect()
 }
 
-impl TryFrom<&ZoneFieldBlock> for Vec<u8> {
-    type Error = ZoneError;
-    fn try_from(block: &ZoneFieldBlock) -> Result<Self, Self::Error> {
+impl ZoneType<SettingBlock> {
+    /// The flat field-list encoding of `block`.
+    pub fn encode_block(&self, block: &SettingBlock) -> Result<Vec<u8>, ZoneError> {
         acacia_binary::binary_value::encode(&Value::Array(encode_fields(block)?)).map_err(|e| invalid(e.to_string()))
     }
-}
 
-impl TryFrom<(&ZoneType<ZoneFieldBlock>, &[u8])> for ZoneFieldBlock {
-    type Error = ZoneError;
-    fn try_from((binding, bytes): (&ZoneType<ZoneFieldBlock>, &[u8])) -> Result<Self, Self::Error> {
+    /// The block `bytes` encode, read against this binding's schema.
+    pub fn decode_block(&self, bytes: &[u8]) -> Result<SettingBlock, ZoneError> {
         let value = acacia_binary::binary_value::decode(bytes).map_err(|e| invalid(e.to_string()))?;
         let fields = value
             .as_array()
             .ok_or_else(|| invalid("field block must be a flat list"))?;
-        binding.checked_slot()?;
-        decode_fields(binding.schema_arc().clone(), fields)
+        self.checked_slot()?;
+        decode_fields(self.schema_arc().clone(), fields)
     }
 }

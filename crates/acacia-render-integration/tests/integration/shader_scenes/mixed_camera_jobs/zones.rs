@@ -2,13 +2,14 @@
 //! or off its layers, with its renderer's.
 
 use acacia_app::App;
+use acacia_core::SettingOverride;
 use acacia_ecs::WorldTransform3D;
 use acacia_gpu::GpuDevice;
 use acacia_post::{AcaciaColorGradingFeature, ColorGradingOverride};
 use acacia_render::config::insert_feature_in_canonical_order;
 use acacia_render::{AcaciaRenderer, FrameTarget};
 use acacia_render3d::Camera3D;
-use acacia_zone::{Zone3D, ZoneProfile, ZoneShape3D, ZoneValue};
+use acacia_zone::{Zone3D, ZoneProfile, ZoneShape3D};
 use glam::{Quat, Vec3};
 
 use super::{Pixel, bare_mixed_app, loaded, pixel, render};
@@ -25,7 +26,7 @@ fn spawn_grey_zone(app: &mut App) {
         .with(
             &binding,
             ColorGradingOverride {
-                saturation: ZoneValue::set(0.0),
+                saturation: SettingOverride::set(0.0),
                 ..ColorGradingOverride::default()
             },
         )

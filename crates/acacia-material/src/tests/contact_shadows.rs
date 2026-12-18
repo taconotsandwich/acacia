@@ -2,10 +2,11 @@ use super::*;
 use crate::ContactShadowOverride;
 use acacia_app::App;
 use acacia_core::AssetId;
+use acacia_core::SettingOverride;
 use acacia_ecs::WorldTransform3D;
 use acacia_loader::AssetServer;
 use acacia_render::CurrentRenderZones;
-use acacia_zone::{Zone3D, ZoneLayerMask, ZoneOverrideRegistry, ZoneProfile, ZoneQuery, ZoneShape3D, ZoneValue, Zones};
+use acacia_zone::{Zone3D, ZoneLayerMask, ZoneOverrideRegistry, ZoneProfile, ZoneQuery, ZoneShape3D, Zones};
 use glam::Vec3;
 
 #[test]
@@ -20,9 +21,9 @@ fn each_view_blends_contact_lengths_without_changing_renderer_sampling() {
             .is_ok()
     );
     let values = ContactShadowOverride {
-        length: ZoneValue::set(2.5),
-        max_distance: ZoneValue::set(10.0),
-        thickness: ZoneValue::set(0.3),
+        length: SettingOverride::set(2.5),
+        max_distance: SettingOverride::set(10.0),
+        thickness: SettingOverride::set(0.3),
     };
     let document = ZoneProfile::new()
         .with(
@@ -106,7 +107,7 @@ fn inherited_contact_parameters_keep_the_renderer_value() {
                 .register()
                 .unwrap(),
             ContactShadowOverride {
-                length: ZoneValue::set(0.0),
+                length: SettingOverride::set(0.0),
                 ..Default::default()
             },
         )

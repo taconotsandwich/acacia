@@ -1,9 +1,12 @@
-//! Tests for dynamic schema discovery, all 11 `ZoneValueKind`s, validation, lossless
+//! Tests for dynamic schema discovery, all 11 `SettingValueKind`s, validation, lossless
 //! unknown blocks, undoable `ZoneProfile` editing, and explicit runtime cloning.
 
 use std::collections::HashSet;
 
 use acacia_core::{AssetId, Color};
+use acacia_core::{
+    SettingBlend, SettingEnumValue, SettingField, SettingRange, SettingSchema, SettingValue, SettingValueKind,
+};
 use acacia_ecs::World;
 use acacia_editor::project::{
     create_material_asset, create_project_into_state, set_project_asset_field_journaled, write_node_asset,
@@ -13,10 +16,7 @@ use acacia_editor::state::EditorState;
 use acacia_editor_protocol::ensure_editor_registry_with;
 use acacia_node::{NodeData, NodeFile, NodeHeader, NodeSettings};
 use acacia_scripting_core::zone_schema_records::{ZoneSchemaDeclaration, collect_zone_schemas};
-use acacia_zone::{
-    ZoneBlend, ZoneEnumValue, ZoneFieldSchema, ZoneFieldValue, ZoneProfile, ZoneRange, ZoneResolveMode, ZoneSchema,
-    ZoneValueKind,
-};
+use acacia_zone::{ZoneProfile, ZoneResolveMode};
 use acacia_zone_editor::profile::document::{
     ZoneProfileDocument, ZoneProfileError, clone_profile, clone_profile_document_bytes, clone_runtime_profile,
 };
@@ -27,165 +27,175 @@ use acacia_zone_editor::profile::schema::{ZoneSchemaCatalog, ZoneSchemaOrigin};
 
 const ZONE_PROFILE_TYPE_NAME: &str = "acacia.zone.zoneprofile";
 
-fn all_kinds_schema() -> ZoneSchema {
+fn all_kinds_schema() -> SettingSchema {
     let default_asset: AssetId = "11111111-1111-1111-1111-111111111111".parse().unwrap();
-    ZoneSchema {
+    SettingSchema {
         type_name: "Test.AllKinds".to_string(),
-        resolve_mode: ZoneResolveMode::Normalized,
         fields: vec![
-            ZoneFieldSchema::new(
+            SettingField::new(
                 "enabled".into(),
-                ZoneValueKind::Bool,
-                ZoneFieldValue::Bool(false),
-                ZoneBlend::Step,
+                SettingValueKind::Bool,
+                SettingValue::Bool(false),
+                SettingBlend::Step,
                 "Enabled".into(),
                 String::new(),
                 None,
                 Vec::new(),
                 None,
                 None,
+                Vec::new(),
             )
             .unwrap(),
-            ZoneFieldSchema::new(
+            SettingField::new(
                 "priority_bias".into(),
-                ZoneValueKind::I32,
-                ZoneFieldValue::I32(0),
-                ZoneBlend::Step,
+                SettingValueKind::I32,
+                SettingValue::I32(0),
+                SettingBlend::Step,
                 "Priority Bias".into(),
                 "steps".into(),
-                Some(ZoneRange::new(Some(-10.0), Some(10.0)).unwrap()),
+                Some(SettingRange::new(Some(-10.0), Some(10.0)).unwrap()),
                 Vec::new(),
                 None,
                 None,
+                Vec::new(),
             )
             .unwrap(),
-            ZoneFieldSchema::new(
+            SettingField::new(
                 "sample_count".into(),
-                ZoneValueKind::U32,
-                ZoneFieldValue::U32(4),
-                ZoneBlend::Step,
+                SettingValueKind::U32,
+                SettingValue::U32(4),
+                SettingBlend::Step,
                 "Sample Count".into(),
                 "samples".into(),
-                Some(ZoneRange::new(Some(1.0), Some(64.0)).unwrap()),
+                Some(SettingRange::new(Some(1.0), Some(64.0)).unwrap()),
                 Vec::new(),
                 None,
                 None,
+                Vec::new(),
             )
             .unwrap(),
-            ZoneFieldSchema::new(
+            SettingField::new(
                 "exposure".into(),
-                ZoneValueKind::F32,
-                ZoneFieldValue::F32(1.0),
-                ZoneBlend::Lerp,
+                SettingValueKind::F32,
+                SettingValue::F32(1.0),
+                SettingBlend::Lerp,
                 "Exposure".into(),
                 "EV".into(),
-                Some(ZoneRange::new(Some(-4.0), Some(8.0)).unwrap()),
+                Some(SettingRange::new(Some(-4.0), Some(8.0)).unwrap()),
                 Vec::new(),
                 None,
                 None,
+                Vec::new(),
             )
             .unwrap(),
-            ZoneFieldSchema::new(
+            SettingField::new(
                 "wind_2d".into(),
-                ZoneValueKind::Vec2,
-                ZoneFieldValue::Vec2(glam::Vec2::new(1.0, 0.0)),
-                ZoneBlend::Lerp,
+                SettingValueKind::Vec2,
+                SettingValue::Vec2(glam::Vec2::new(1.0, 0.0)),
+                SettingBlend::Lerp,
                 "Wind 2D".into(),
                 "m/s".into(),
                 None,
                 Vec::new(),
                 None,
                 None,
+                Vec::new(),
             )
             .unwrap(),
-            ZoneFieldSchema::new(
+            SettingField::new(
                 "gravity".into(),
-                ZoneValueKind::Vec3,
-                ZoneFieldValue::Vec3(glam::Vec3::new(0.0, -9.8, 0.0)),
-                ZoneBlend::Lerp,
+                SettingValueKind::Vec3,
+                SettingValue::Vec3(glam::Vec3::new(0.0, -9.8, 0.0)),
+                SettingBlend::Lerp,
                 "Gravity".into(),
                 "m/s^2".into(),
                 None,
                 Vec::new(),
                 None,
                 None,
+                Vec::new(),
             )
             .unwrap(),
-            ZoneFieldSchema::new(
+            SettingField::new(
                 "vignette".into(),
-                ZoneValueKind::Vec4,
-                ZoneFieldValue::Vec4(glam::Vec4::new(0.5, 0.5, 0.25, 1.0)),
-                ZoneBlend::Lerp,
+                SettingValueKind::Vec4,
+                SettingValue::Vec4(glam::Vec4::new(0.5, 0.5, 0.25, 1.0)),
+                SettingBlend::Lerp,
                 "Vignette".into(),
                 String::new(),
                 None,
                 Vec::new(),
                 None,
                 None,
+                Vec::new(),
             )
             .unwrap(),
-            ZoneFieldSchema::new(
+            SettingField::new(
                 "tint".into(),
-                ZoneValueKind::Color,
-                ZoneFieldValue::Color(Color::new(0.8, 0.6, 0.4, 1.0)),
-                ZoneBlend::Lerp,
+                SettingValueKind::Color,
+                SettingValue::Color(Color::new(0.8, 0.6, 0.4, 1.0)),
+                SettingBlend::Lerp,
                 "Tint".into(),
                 "sRGB".into(),
                 None,
                 Vec::new(),
                 None,
                 None,
+                Vec::new(),
             )
             .unwrap(),
-            ZoneFieldSchema::new(
+            SettingField::new(
                 "mode".into(),
-                ZoneValueKind::Enum,
-                ZoneFieldValue::Enum(0),
-                ZoneBlend::Step,
+                SettingValueKind::Enum,
+                SettingValue::Enum(0),
+                SettingBlend::Step,
                 "Blend Mode".into(),
                 String::new(),
                 None,
-                vec![ZoneEnumValue::new("Soft", 0), ZoneEnumValue::new("Hard", 1)],
+                vec![SettingEnumValue::new("Soft", 0), SettingEnumValue::new("Hard", 1)],
                 None,
                 None,
+                Vec::new(),
             )
             .unwrap(),
-            ZoneFieldSchema::new(
+            SettingField::new(
                 "curve_ref".into(),
-                ZoneValueKind::AssetReference,
-                ZoneFieldValue::AssetReference(default_asset),
-                ZoneBlend::Step,
+                SettingValueKind::AssetReference,
+                SettingValue::AssetReference(default_asset),
+                SettingBlend::Step,
                 "Curve Asset".into(),
                 String::new(),
                 None,
                 Vec::new(),
                 Some("acacia.node.nodeasset".into()),
                 None,
+                Vec::new(),
             )
             .unwrap(),
-            ZoneFieldSchema::new(
+            SettingField::new(
                 "channel".into(),
-                ZoneValueKind::NameReference,
-                ZoneFieldValue::NameReference("default".into()),
-                ZoneBlend::Step,
+                SettingValueKind::NameReference,
+                SettingValue::NameReference("default".into()),
+                SettingBlend::Step,
                 "Channel".into(),
                 String::new(),
                 None,
                 Vec::new(),
                 None,
                 Some("zone.channel".into()),
+                Vec::new(),
             )
             .unwrap(),
         ],
     }
 }
 
-fn managed_manifest_json(schema: &ZoneSchema) -> String {
+fn managed_manifest_json(schema: &SettingSchema) -> String {
     serde_json::to_string_pretty(&serde_json::json!({
         "schemaVersion": acacia_scripting_core::zone_schema_records::MANAGED_ZONE_MANIFEST_SCHEMA,
         "schemas": [{
             "typeName": schema.type_name,
-            "resolveMode": schema.resolve_mode,
+            "resolveMode": ZoneResolveMode::Normalized,
             "fields": schema.fields.iter().map(|f| serde_json::json!({
                 "name": f.name,
                 "valueKind": f.value_kind,
@@ -245,28 +255,35 @@ fn schema_discovery_filters_builtins_by_enabled_packages_and_loads_native_plus_m
     let _linked_builtin = collect_zone_schemas().expect("collect linked engine schemas");
 
     let mk_decl = |owner: &str, type_name: &str| -> ZoneSchemaDeclaration {
-        let schema = ZoneSchema {
+        let schema = SettingSchema {
             type_name: type_name.to_string(),
-            resolve_mode: ZoneResolveMode::Ordered,
             fields: vec![
-                ZoneFieldSchema::new(
+                SettingField::new(
                     "strength".into(),
-                    ZoneValueKind::F32,
-                    ZoneFieldValue::F32(1.0),
-                    ZoneBlend::Lerp,
+                    SettingValueKind::F32,
+                    SettingValue::F32(1.0),
+                    SettingBlend::Lerp,
                     "Strength".into(),
                     String::new(),
                     None,
                     Vec::new(),
                     None,
                     None,
+                    Vec::new(),
                 )
                 .unwrap(),
             ],
         };
         ZoneSchemaDeclaration {
             owner: owner.to_string(),
-            schema: acacia_binary::binary_value::encode(&acacia_binary::to_value(&schema).unwrap()).unwrap(),
+            schema: acacia_binary::binary_value::encode(
+                &acacia_binary::to_value(acacia_zone::__private::SchemaBody::new(
+                    &schema,
+                    ZoneResolveMode::Ordered,
+                ))
+                .unwrap(),
+            )
+            .unwrap(),
         }
     };
     let builtin = vec![
@@ -305,27 +322,33 @@ fn schema_discovery_filters_builtins_by_enabled_packages_and_loads_native_plus_m
     assert!(with_post.get("Material.SampleTint").is_none());
 
     // Verify native + managed discovery together, including diagnostic surfacing on corrupt managed JSON.
-    let native_schema = ZoneSchema {
+    let native_schema = SettingSchema {
         type_name: "Game.NativeWeather".to_string(),
-        resolve_mode: ZoneResolveMode::Ordered,
         fields: vec![
-            ZoneFieldSchema::new(
+            SettingField::new(
                 "rain".into(),
-                ZoneValueKind::F32,
-                ZoneFieldValue::F32(0.0),
-                ZoneBlend::Lerp,
+                SettingValueKind::F32,
+                SettingValue::F32(0.0),
+                SettingBlend::Lerp,
                 "Rain".into(),
                 "%".into(),
-                Some(ZoneRange::new(Some(0.0), Some(1.0)).unwrap()),
+                Some(SettingRange::new(Some(0.0), Some(1.0)).unwrap()),
                 Vec::new(),
                 None,
                 None,
+                Vec::new(),
             )
             .unwrap(),
         ],
     };
-    let encoded_native =
-        acacia_binary::binary_value::encode(&acacia_binary::to_value(&native_schema).unwrap()).unwrap();
+    let encoded_native = acacia_binary::binary_value::encode(
+        &acacia_binary::to_value(acacia_zone::__private::SchemaBody::new(
+            &native_schema,
+            ZoneResolveMode::Ordered,
+        ))
+        .unwrap(),
+    )
+    .unwrap();
     let native_decl = ZoneSchemaDeclaration {
         owner: "game-native".to_string(),
         schema: encoded_native,
@@ -474,7 +497,7 @@ fields = [{ name = "secret", overrides = true, value = [1, 2, 3] }]
             .find(|f| f.name == "curve_ref")
             .unwrap()
             .value,
-        ZoneFieldValue::AssetReference(AssetId::NIL)
+        SettingValue::AssetReference(AssetId::NIL)
     );
 
     // Unknown block & comments survive known-block edits losslessly.

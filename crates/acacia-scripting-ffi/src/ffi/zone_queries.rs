@@ -3,6 +3,8 @@
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use std::cell::Cell;
 
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+use acacia_core::SettingBlock;
 use acacia_ecs::{Resource, World};
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use acacia_ffi_abi::slice;
@@ -18,7 +20,7 @@ use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::ffi::access::ffi_entity;
 use acacia_scripting_core::ffi::access::write_world;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
-use acacia_zone::{ZoneContribution, ZoneFieldBlock, ZoneLayerMask, ZoneType};
+use acacia_zone::{ZoneContribution, ZoneLayerMask, ZoneType};
 use acacia_zone::{ZoneError, ZoneErrorCode, ZoneQueryBuffer, Zones};
 #[cfg(feature = "dimension-2d")]
 use acacia_zone::{ZoneQuery2D, ZoneSnapshot2D};
@@ -154,34 +156,34 @@ fn snapshot_info(revision: u64, zone_count: usize) -> Result<FfiZoneSnapshotInfo
 trait FfiZoneQueryOps {
     fn contributions(
         &self,
-        binding: &ZoneType<ZoneFieldBlock>,
-        eligibility: Option<&dyn Fn(&ZoneFieldBlock) -> bool>,
-    ) -> Result<Vec<ZoneContribution<ZoneFieldBlock>>, ZoneError>;
+        binding: &ZoneType<SettingBlock>,
+        eligibility: Option<&dyn Fn(&SettingBlock) -> bool>,
+    ) -> Result<Vec<ZoneContribution<SettingBlock>>, ZoneError>;
 
     fn resolve(
         &self,
-        binding: &ZoneType<ZoneFieldBlock>,
-        base: ZoneFieldBlock,
-        eligibility: Option<&dyn Fn(&ZoneFieldBlock) -> bool>,
-    ) -> Result<ZoneFieldBlock, ZoneError>;
+        binding: &ZoneType<SettingBlock>,
+        base: SettingBlock,
+        eligibility: Option<&dyn Fn(&SettingBlock) -> bool>,
+    ) -> Result<SettingBlock, ZoneError>;
 }
 
 #[cfg(feature = "dimension-2d")]
 impl FfiZoneQueryOps for ZoneQuery2D<'_> {
     fn contributions(
         &self,
-        binding: &ZoneType<ZoneFieldBlock>,
-        eligibility: Option<&dyn Fn(&ZoneFieldBlock) -> bool>,
-    ) -> Result<Vec<ZoneContribution<ZoneFieldBlock>>, ZoneError> {
+        binding: &ZoneType<SettingBlock>,
+        eligibility: Option<&dyn Fn(&SettingBlock) -> bool>,
+    ) -> Result<Vec<ZoneContribution<SettingBlock>>, ZoneError> {
         ZoneQuery2D::contributions(self, binding, eligibility)
     }
 
     fn resolve(
         &self,
-        binding: &ZoneType<ZoneFieldBlock>,
-        base: ZoneFieldBlock,
-        eligibility: Option<&dyn Fn(&ZoneFieldBlock) -> bool>,
-    ) -> Result<ZoneFieldBlock, ZoneError> {
+        binding: &ZoneType<SettingBlock>,
+        base: SettingBlock,
+        eligibility: Option<&dyn Fn(&SettingBlock) -> bool>,
+    ) -> Result<SettingBlock, ZoneError> {
         ZoneQuery2D::resolve(self, binding, base, eligibility)
     }
 }
@@ -190,18 +192,18 @@ impl FfiZoneQueryOps for ZoneQuery2D<'_> {
 impl FfiZoneQueryOps for ZoneQuery3D<'_> {
     fn contributions(
         &self,
-        binding: &ZoneType<ZoneFieldBlock>,
-        eligibility: Option<&dyn Fn(&ZoneFieldBlock) -> bool>,
-    ) -> Result<Vec<ZoneContribution<ZoneFieldBlock>>, ZoneError> {
+        binding: &ZoneType<SettingBlock>,
+        eligibility: Option<&dyn Fn(&SettingBlock) -> bool>,
+    ) -> Result<Vec<ZoneContribution<SettingBlock>>, ZoneError> {
         ZoneQuery3D::contributions(self, binding, eligibility)
     }
 
     fn resolve(
         &self,
-        binding: &ZoneType<ZoneFieldBlock>,
-        base: ZoneFieldBlock,
-        eligibility: Option<&dyn Fn(&ZoneFieldBlock) -> bool>,
-    ) -> Result<ZoneFieldBlock, ZoneError> {
+        binding: &ZoneType<SettingBlock>,
+        base: SettingBlock,
+        eligibility: Option<&dyn Fn(&SettingBlock) -> bool>,
+    ) -> Result<SettingBlock, ZoneError> {
         ZoneQuery3D::resolve(self, binding, base, eligibility)
     }
 }
@@ -223,7 +225,7 @@ unsafe fn parse_eligibility<'a>(ptr: *const u8, len: u32) -> Result<Option<&'a [
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 fn validate_eligibility_mask<'a, Q: FfiZoneQueryOps>(
     query: &Q,
-    binding: &ZoneType<ZoneFieldBlock>,
+    binding: &ZoneType<SettingBlock>,
     mask: Option<&'a [u8]>,
 ) -> Result<Option<&'a [u8]>, ZoneError> {
     let Some(mask) = mask else {
@@ -241,13 +243,16 @@ fn validate_eligibility_mask<'a, Q: FfiZoneQueryOps>(
 }
 
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
-fn encode_contributions(rows: &[ZoneContribution<ZoneFieldBlock>]) -> Result<Vec<u8>, ZoneError> {
+fn encode_contributions(
+    binding: &ZoneType<SettingBlock>,
+    rows: &[ZoneContribution<SettingBlock>],
+) -> Result<Vec<u8>, ZoneError> {
     const HEADER_SIZE: usize = 56;
     let count = u32::try_from(rows.len()).map_err(|_| invalid("contribution count overflow"))?;
     let mut blocks = Vec::new();
     let mut headers = Vec::with_capacity(rows.len() * HEADER_SIZE);
     for row in rows {
-        let block = Vec::<u8>::try_from(&row.value)?;
+        let block = binding.encode_block(&row.value)?;
         let offset = u32::try_from(blocks.len()).map_err(|_| invalid("contribution payload overflow"))?;
         let block_len = u32::try_from(block.len()).map_err(|_| invalid("contribution block overflow"))?;
         let source = ffi_entity(row.source).0;
@@ -274,7 +279,7 @@ fn encode_contributions(rows: &[ZoneContribution<ZoneFieldBlock>]) -> Result<Vec
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 unsafe fn write_contributions<Q: FfiZoneQueryOps>(
     query: &Q,
-    binding: &ZoneType<ZoneFieldBlock>,
+    binding: &ZoneType<SettingBlock>,
     mask: Option<&[u8]>,
     out_ptr: *mut u8,
     capacity: u32,
@@ -282,16 +287,16 @@ unsafe fn write_contributions<Q: FfiZoneQueryOps>(
 ) -> Result<(), ZoneError> {
     let bytes = if let Some(mask) = validate_eligibility_mask(query, binding, mask)? {
         let idx = Cell::new(0_usize);
-        let pred = |_: &ZoneFieldBlock| {
+        let pred = |_: &SettingBlock| {
             let keep = mask[idx.get()] != 0;
             idx.set(idx.get() + 1);
             keep
         };
         let rows = query.contributions(binding, Some(&pred))?;
-        encode_contributions(&rows)?
+        encode_contributions(binding, &rows)?
     } else {
         let rows = query.contributions(binding, None)?;
-        encode_contributions(&rows)?
+        encode_contributions(binding, &rows)?
     };
     // SAFETY: caller provides writable output buffer and required length slot.
     unsafe { output(out_ptr, capacity, required, &bytes) }
@@ -300,17 +305,17 @@ unsafe fn write_contributions<Q: FfiZoneQueryOps>(
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 unsafe fn write_resolved<Q: FfiZoneQueryOps>(
     query: &Q,
-    binding: &ZoneType<ZoneFieldBlock>,
+    binding: &ZoneType<SettingBlock>,
     base_bytes: &[u8],
     mask: Option<&[u8]>,
     out_ptr: *mut u8,
     capacity: u32,
     required: Out<'_, u32>,
 ) -> Result<(), ZoneError> {
-    let base = ZoneFieldBlock::try_from((binding, base_bytes))?;
+    let base = binding.decode_block(base_bytes)?;
     let resolved = if let Some(mask) = validate_eligibility_mask(query, binding, mask)? {
         let idx = Cell::new(0_usize);
-        let pred = |_: &ZoneFieldBlock| {
+        let pred = |_: &SettingBlock| {
             let keep = mask[idx.get()] != 0;
             idx.set(idx.get() + 1);
             keep
@@ -319,7 +324,7 @@ unsafe fn write_resolved<Q: FfiZoneQueryOps>(
     } else {
         query.resolve(binding, base, None)?
     };
-    let bytes = Vec::<u8>::try_from(&resolved)?;
+    let bytes = binding.encode_block(&resolved)?;
     // SAFETY: caller provides writable output buffer and required length slot.
     unsafe { output(out_ptr, capacity, required, &bytes) }
 }

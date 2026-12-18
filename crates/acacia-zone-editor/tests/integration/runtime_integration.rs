@@ -1,12 +1,12 @@
 //! Integration tests exercising `acacia-zone-editor/runtime` (`InspectionProvider`).
 
 use acacia_core::AssetId;
+use acacia_core::{
+    SettingBlend, SettingBlock, SettingField, SettingOverride, SettingSchema, SettingValue, SettingValueKind,
+};
 use acacia_ecs::{Name, World, WorldTransform3D};
 use acacia_inspection::InspectionProvider;
-use acacia_zone::{
-    Zone3D, ZoneBlend, ZoneFieldBlock, ZoneFieldSchema, ZoneFieldValue, ZoneLayerMask, ZoneOverrideRegistry,
-    ZoneProfile, ZoneResolveMode, ZoneSchema, ZoneShape3D, ZoneValue, ZoneValueKind, Zones,
-};
+use acacia_zone::{Zone3D, ZoneLayerMask, ZoneOverrideRegistry, ZoneProfile, ZoneResolveMode, ZoneShape3D, Zones};
 use acacia_zone_editor::debugger::report::{ZONE_INSPECTION_DOMAIN, ZoneDebugQueryRequest, ZoneDebugSourceKind};
 use acacia_zone_editor::runtime::ZoneInspectionProvider;
 use glam::{Quat, Vec3};
@@ -19,21 +19,22 @@ fn the_zone_provider_serves_the_zone_domain() {
 #[test]
 fn runtime_inspection_provider_captures_zone_debug_report_payload() {
     let registry = ZoneOverrideRegistry::new_authoring();
-    let schema = ZoneSchema {
+    let schema = SettingSchema {
         type_name: "Test.RuntimeInspect".to_string(),
         resolve_mode: ZoneResolveMode::Normalized,
         fields: vec![
-            ZoneFieldSchema::new(
+            SettingField::new(
                 "weight".into(),
-                ZoneValueKind::F32,
-                ZoneFieldValue::F32(0.0),
-                ZoneBlend::Lerp,
+                SettingValueKind::F32,
+                SettingValue::F32(0.0),
+                SettingBlend::Lerp,
                 "Weight".into(),
                 String::new(),
                 None,
                 Vec::new(),
                 None,
                 None,
+                Vec::new(),
             )
             .unwrap(),
         ],
@@ -50,8 +51,10 @@ fn runtime_inspection_provider_captures_zone_debug_report_payload() {
     Zones::install(&mut world);
 
     let profile_id: AssetId = "cccccccc-cccc-cccc-cccc-cccccccccccc".parse().unwrap();
-    let mut block = ZoneFieldBlock::new(&binding).unwrap();
-    block.set("weight", ZoneValue::set(ZoneFieldValue::F32(0.75))).unwrap();
+    let mut block = SettingBlock::try_from(&binding).unwrap();
+    block
+        .set("weight", SettingOverride::set(SettingValue::F32(0.75)))
+        .unwrap();
     let handle = ZoneProfile::new()
         .with(&binding, block)
         .unwrap()

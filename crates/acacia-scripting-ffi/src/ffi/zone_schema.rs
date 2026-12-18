@@ -1,18 +1,19 @@
+use acacia_core::{SettingBlock, SettingSchema};
 use acacia_ecs::{Resource, World};
 use acacia_ffi_abi::{Out, copy_exact, query_out_slice, slice};
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world;
+use acacia_zone::__private::SchemaBody;
 use acacia_zone::{
-    ZoneError, ZoneErrorCode, ZoneFieldBlock, ZoneOverrideRegistry, ZoneProfile, ZoneRegistration, ZoneSchema,
-    ZoneType, Zones,
+    ZoneError, ZoneErrorCode, ZoneOverrideRegistry, ZoneProfile, ZoneRegistration, ZoneResolveMode, ZoneType, Zones,
 };
 use std::collections::BTreeMap;
 
 pub mod profiles;
 
 enum HandleData {
-    Type(ZoneType<ZoneFieldBlock>),
+    Type(ZoneType<SettingBlock>),
     Registration(ZoneRegistration),
     Profile(ZoneProfile),
 }
@@ -30,7 +31,7 @@ impl ZoneHost {
         self.handles.insert(id, data);
         Ok(id)
     }
-    fn binding(&self, id: u64) -> Result<&ZoneType<ZoneFieldBlock>, ZoneError> {
+    fn binding(&self, id: u64) -> Result<&ZoneType<SettingBlock>, ZoneError> {
         match self.handles.get(&id) {
             Some(HandleData::Type(value)) => Ok(value),
             _ => Err(stale()),
@@ -51,7 +52,7 @@ impl ZoneHost {
 }
 
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
-pub(crate) fn clone_binding_in_world(world: &World, id: u64) -> Result<ZoneType<ZoneFieldBlock>, ZoneError> {
+pub(crate) fn clone_binding_in_world(world: &World, id: u64) -> Result<ZoneType<SettingBlock>, ZoneError> {
     world.get_resource::<ZoneHost>().ok_or_else(stale)?.binding(id).cloned()
 }
 
@@ -151,9 +152,10 @@ fn encode<T: serde::Serialize>(value: &T) -> Result<Vec<u8>, ZoneError> {
     let value = acacia_binary::to_value(value).map_err(|e| invalid(e.to_string()))?;
     acacia_binary::binary_value::encode(&value).map_err(|e| invalid(e.to_string()))
 }
-fn decode_schema(bytes: &[u8]) -> Result<ZoneSchema, ZoneError> {
+fn decode_schema(bytes: &[u8]) -> Result<(SettingSchema, ZoneResolveMode), ZoneError> {
     let value = acacia_binary::binary_value::decode(bytes).map_err(|e| invalid(e.to_string()))?;
-    acacia_binary::from_value(value).map_err(|e| invalid(e.to_string()))
+    let body: SchemaBody = acacia_binary::from_value(value).map_err(|e| invalid(e.to_string()))?;
+    Ok(body.into_parts())
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -226,13 +228,13 @@ pub unsafe extern "C" fn acacia_zone_registry_register(
             return status(Err(invalid("type output is null")));
         }
         // SAFETY: caller supplies schema_len readable bytes.
-        let schema = match unsafe { input(schema_ptr, schema_len) }.and_then(decode_schema) {
+        let (schema, resolve_mode) = match unsafe { input(schema_ptr, schema_len) }.and_then(decode_schema) {
             Ok(value) => value,
             Err(e) => return status(Err(e)),
         };
         run(|_, host| {
             let binding = match host.handles.get(&batch) {
-                Some(HandleData::Registration(batch)) => batch.register_schema(schema)?,
+                Some(HandleData::Registration(batch)) => batch.register_schema(schema, resolve_mode)?,
                 _ => return Err(stale()),
             };
             out.write(host.insert(HandleData::Type(binding))?);
@@ -332,7 +334,12 @@ pub unsafe extern "C" fn acacia_zone_registry_schemas(
 ) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         run(|world, _| {
-            let bytes = encode(&registry(world)?.schemas())?;
+            let bodies: Vec<_> = registry(world)?
+                .schemas()
+                .iter()
+                .map(|(schema, mode)| SchemaBody::new(schema, *mode))
+                .collect();
+            let bytes = encode(&bodies)?;
             // SAFETY: caller supplies capacity writable bytes and the required-length slot.
             unsafe { output(out_ptr, capacity, required, &bytes) }
         })
@@ -351,7 +358,8 @@ pub unsafe extern "C" fn acacia_zone_type_schema(
 ) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         run(|_, host| {
-            let bytes = encode(host.binding(binding)?.schema()?)?;
+            let binding = host.binding(binding)?;
+            let bytes = encode(&SchemaBody::new(binding.schema()?, binding.resolve_mode()))?;
             // SAFETY: caller supplies capacity writable bytes and the required-length slot.
             unsafe { output(out_ptr, capacity, required, &bytes) }
         })

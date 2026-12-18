@@ -9,13 +9,12 @@ use acacia_api_manifest::DescriptorManifest;
 use acacia_app::{
     SettingsFieldDef, SettingsFieldType, SettingsSchema, SettingsScope, SettingsSection, ZoneLayerSettings,
 };
+use acacia_core::{SettingBlend, SettingField, SettingSchema, SettingValue, SettingValueKind};
 use acacia_editor::project::{create_project_into_state, set_project_setting_journaled};
 use acacia_editor::session::EditorSession;
 use acacia_editor::settings_fields::SettingsCategory;
 use acacia_editor::state::{EditorState, Node};
-use acacia_zone::{
-    ZoneBlend, ZoneFieldSchema, ZoneFieldValue, ZoneLayerMask, ZoneResolveMode, ZoneSchema, ZoneValueKind,
-};
+use acacia_zone::{ZoneLayerMask, ZoneResolveMode};
 use acacia_zone_editor::layers::{ZONE_LAYERS_CATEGORY, ZONE_LAYERS_SETTINGS_PATH, ZoneLayerCatalog};
 use acacia_zone_editor::name_scope::{
     ZoneNameChoice, ZoneNameDiagnostic, ZoneNameScopeProvider, diagnose_target, resolve_choices,
@@ -35,33 +34,33 @@ const BUS_PROVIDER: ZoneNameScopeProvider = ZoneNameScopeProvider {
     choices: bus_choices,
 };
 
-fn schema_with_name_scope(scope: &str) -> ZoneSchema {
-    let field = ZoneFieldSchema::new(
+fn schema_with_name_scope(scope: &str) -> SettingSchema {
+    let field = SettingField::new(
         "bus".to_string(),
-        ZoneValueKind::NameReference,
-        ZoneFieldValue::NameReference("bus.sfx".to_string()),
-        ZoneBlend::Step,
+        SettingValueKind::NameReference,
+        SettingValue::NameReference("bus.sfx".to_string()),
+        SettingBlend::Step,
         "Output Bus".to_string(),
         String::new(),
         None,
         Vec::new(),
         None,
         Some(scope.to_string()),
+        Vec::new(),
     )
     .expect("valid NameReference field schema");
-    ZoneSchema {
+    SettingSchema {
         type_name: "Test.ScopedAudio".to_string(),
-        resolve_mode: ZoneResolveMode::Ordered,
         fields: vec![field],
     }
 }
 
-fn write_managed_schema(project_dir: &Path, schema: &ZoneSchema) {
+fn write_managed_schema(project_dir: &Path, schema: &SettingSchema) {
     let json = serde_json::json!({
         "schemaVersion": acacia_scripting_core::zone_schema_records::MANAGED_ZONE_MANIFEST_SCHEMA,
         "schemas": [{
             "typeName": schema.type_name,
-            "resolveMode": schema.resolve_mode,
+            "resolveMode": ZoneResolveMode::Ordered,
             "fields": schema.fields.iter().map(|f| {
                 serde_json::json!({
                     "name": f.name,

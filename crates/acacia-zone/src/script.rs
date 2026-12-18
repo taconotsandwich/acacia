@@ -4,7 +4,6 @@
 pub use crate::Zone2D;
 #[cfg(feature = "dimension-3d")]
 pub use crate::Zone3D;
-pub use crate::ZoneBlend;
 pub use crate::ZoneContribution;
 pub use crate::ZoneDimension;
 pub use crate::ZoneError;
@@ -23,6 +22,4 @@ pub use crate::ZoneShape2D;
 #[cfg(feature = "dimension-3d")]
 pub use crate::ZoneShape3D;
 pub use crate::ZoneType;
-pub use crate::ZoneValue;
-pub use crate::ZoneValueKind;
 pub use crate::Zones;

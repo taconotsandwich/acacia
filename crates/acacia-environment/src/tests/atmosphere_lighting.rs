@@ -75,9 +75,10 @@ fn missing_atmosphere_or_camera_clears_the_previous_outputs_tint() {
 fn zones_change_each_outputs_atmosphere_without_changing_the_scene() {
     use crate::atmosphere_zone::AtmosphereOverride;
     use acacia_core::AssetId;
+    use acacia_core::SettingOverride;
     use acacia_loader::Handle;
     use acacia_render::CurrentRenderZones;
-    use acacia_zone::{Zone3D, ZoneLayerMask, ZoneProfile, ZoneQuery, ZoneShape3D, ZoneValue, Zones};
+    use acacia_zone::{Zone3D, ZoneLayerMask, ZoneProfile, ZoneQuery, ZoneShape3D, Zones};
     let (mut world, _, _) = scene();
     acacia_zone::Zones::install(&mut world);
     crate::zone_overrides::ZoneOverrides::register(&mut world);
@@ -93,7 +94,7 @@ fn zones_change_each_outputs_atmosphere_without_changing_the_scene() {
                         .register()
                         .unwrap(),
                     AtmosphereOverride {
-                        haze: ZoneValue::set(7.0),
+                        haze: SettingOverride::set(7.0),
                         ..Default::default()
                     },
                 )

@@ -1,5 +1,6 @@
 use super::*;
-use acacia_zone::{Zone3D, ZoneLayerMask, ZoneProfile, ZoneQuery, ZoneShape3D, ZoneValue, Zones};
+use acacia_core::SettingOverride;
+use acacia_zone::{Zone3D, ZoneLayerMask, ZoneProfile, ZoneQuery, ZoneShape3D, Zones};
 
 #[test]
 fn camera_jobs_carry_their_zone_position_and_layers() {
@@ -54,7 +55,7 @@ fn camera_jobs_use_zone_anchor_and_fallback_when_anchor_is_inactive_or_missing_t
                 .with(
                     &binding,
                     acacia_render3d::ExposureOverride {
-                        ev100: ZoneValue::set(7.5),
+                        ev100: SettingOverride::set(7.5),
                         ..Default::default()
                     },
                 )

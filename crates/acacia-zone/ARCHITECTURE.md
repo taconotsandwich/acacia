@@ -12,9 +12,10 @@ Package: `acacia-core`. Zone: runtime.
 - Owns the `Zone2D` and `Zone3D` node components, their shapes, and
   `ZoneGeometry2D` and `ZoneGeometry3D` with projection and bounds.
 - Owns `ZoneOverrideRegistry`, the `ZoneOverride` trait, `ZoneType`
-  bindings and `ZoneRegistration` batches, and the schema model
-  (`ZoneSchema`, `ZoneFieldSchema`, `ZoneFieldValue`, `ZoneFieldBlock`,
-  `ZoneValue`, `ZoneBlend`, `ZoneResolveMode`).
+  bindings and `ZoneRegistration` batches. A zone type registers a
+  `SettingSchema` from `acacia-core` with a `ZoneResolveMode`; the
+  setting model itself (`SettingSchema`, `SettingField`, `SettingValue`,
+  `SettingBlock`, `SettingOverride`, `SettingBlend`) lives in `acacia-core`.
 - Owns the `ZoneProfile` asset, its binary document and its loader.
 - Owns snapshots, point queries (`ZoneQueryBuffer`, `ZoneContribution`)
   with resolution, and `ZoneLayerMask`.
@@ -29,7 +30,7 @@ Package: `acacia-core`. Zone: runtime.
 | `zone`, `zone2d`, `zone3d` | The components, their node descriptors and shape field groups |
 | `geometry2d`, `geometry3d` | Shapes, shape validation, `parry` geometry, `PlacedZone2D`, `PlacedZone3D` |
 | `registry`, `native_schemas` | Registry, bindings, batches; `register_schema_records` and the `__private` items the derive uses |
-| `schema`, `field_block`, `value` | Schemas and field values; field blocks; `ZoneValue`, `ZoneBlend` |
+| `resolve_mode`, `field_block` | `ZoneResolveMode`; building a `SettingBlock` from a `ZoneType` |
 | `profile`, `profile_document`, `loader` | `ZoneProfile`; the document codec; `ZoneProfileLoader` for `.acaciadata` |
 | `snapshot` | Per-dimension change tracking and the committed snapshots |
 | `query`, `resolve`, `evaluate` | Hits and falloff; ordered and normalized resolution; `Zones::query_3d`, `Zones::evaluate_3d` and the 2D pair |
@@ -41,12 +42,13 @@ Package: `acacia-core`. Zone: runtime.
 - `ZoneOverrideRegistry`: a world resource holding the inventory, every
   schema sorted by type name with its owner, at an epoch.
 - `ZoneType<T>`: a binding of one override type to its inventory slot,
-  with the codec of `T`; `bind` gives the untyped `ZoneFieldBlock` form.
+  with the codec of `T` and the type's `ZoneResolveMode`; `bind` gives the
+  untyped `SettingBlock` form.
 - `ZoneProfile`: the asset (`TYPE_NAME` `acacia.zone.zoneprofile`). It
   keeps the stored field tables by type name, the blocks compiled
   against the inventory, and a revision that advances on each edit.
-- `ZoneFieldBlock`: one type's values, each a `ZoneValue` whose
-  `overrides` flag says whether the zone sets that field.
+- `SettingBlock` (core): one type's values, each a `SettingOverride`
+  whose `overrides` flag says whether the zone sets that field.
 - `ZoneSnapshot3D` (and 2D): the prepared zones at a revision, global
   rows and rows with bounds grown by the blend distance. `ZoneQuery3D`
   holds one point's hits; `ZoneQuery` carries either dimension.
@@ -89,12 +91,11 @@ field takes the heaviest source of at least 0.5 that outweighs the base.
    registered and resolves them once one does. A runtime registry fails
    such a profile with `UnavailableContent`, and a commit that would
    leave a live profile so fails and keeps the inventory unchanged.
-5. Field names are snake case; Lerp needs an `F32`, vector or `Color`
-   kind; name references need a scope, asset references a type, enums
-   a unique domain. Values are finite and in range, colours within 0
-   to 1 and blended in linear light; normalized results clamp to range.
+5. Schema and value rules belong to `acacia-core`'s `SettingSchema`.
+   Colours blend in linear light; normalized results clamp to range.
 6. The profile document refuses unknown keys, a duplicate type block or
-   field, and an unknown field of a registered type.
+   field, and an unknown field of a registered type; a former field name
+   resolves to its field.
 7. Preparation bakes scale and refuses a zero axis a shape needs;
    circles and spheres scale by the largest axis. Polygons need three
    distinct, non-collinear vertices, hulls four points with volume.

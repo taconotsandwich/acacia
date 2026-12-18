@@ -8,9 +8,10 @@ use acacia_audio_spatial::{
     PreparedAudioReverbZonesInternal, ZoneLayerMask,
     schema::{AudioPortal, AudioRoom},
 };
+use acacia_core::SettingOverride;
 use acacia_ecs::{WorldTransform2D, WorldTransform3D};
 use acacia_loader::AssetLoaderPlugin;
-use acacia_zone::{Zone2D, Zone3D, ZoneGeometry3D, ZoneProfile, ZoneShape2D, ZoneShape3D, ZoneValue};
+use acacia_zone::{Zone2D, Zone3D, ZoneGeometry3D, ZoneProfile, ZoneShape2D, ZoneShape3D};
 use glam::{Quat, Vec2, Vec3};
 
 use super::*;
@@ -196,10 +197,10 @@ fn reverb_profile(
         .with(
             &bindings.reverb_send,
             AudioReverbSend {
-                bus: ZoneValue::set(bus.to_string()),
-                level: ZoneValue::set(level),
-                listener_mask: ZoneValue::set(listener_mask),
-                fade_seconds: ZoneValue::set(fade_seconds),
+                bus: SettingOverride::set(bus.to_string()),
+                level: SettingOverride::set(level),
+                listener_mask: SettingOverride::set(listener_mask),
+                fade_seconds: SettingOverride::set(fade_seconds),
             },
         )
         .unwrap();

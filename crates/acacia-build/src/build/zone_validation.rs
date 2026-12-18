@@ -2,13 +2,13 @@ use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
 use acacia_core::{Asset, AssetId, Color};
+use acacia_core::{
+    SettingBlend, SettingEnumValue, SettingField, SettingRange, SettingSchema, SettingValue, SettingValueKind,
+};
 use acacia_scripting_core::zone_schema_records::{MANAGED_ZONE_MANIFEST_SCHEMA, ZoneSchemaDeclaration};
 #[cfg(any(feature = "acacia-rendering3d", feature = "acacia-audio"))]
 use acacia_zone::ZoneOverride;
-use acacia_zone::{
-    ZoneBlend, ZoneEnumValue, ZoneFieldSchema, ZoneFieldValue, ZoneOverrideRegistry, ZoneProfile, ZoneRange,
-    ZoneResolveMode, ZoneSchema, ZoneValueKind,
-};
+use acacia_zone::{ZoneOverrideRegistry, ZoneProfile, ZoneResolveMode};
 use glam::{Vec2, Vec3, Vec4};
 use serde::Deserialize;
 
@@ -49,12 +49,12 @@ struct ManagedSchema {
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct ManagedField {
     name: String,
-    value_kind: ZoneValueKind,
-    blend: ZoneBlend,
+    value_kind: SettingValueKind,
+    blend: SettingBlend,
     label: String,
     units: String,
-    range: Option<ZoneRange>,
-    enum_values: Vec<ZoneEnumValue>,
+    range: Option<SettingRange>,
+    enum_values: Vec<SettingEnumValue>,
     asset_type: Option<String>,
     name_scope: Option<String>,
 }
@@ -109,17 +109,18 @@ pub(super) fn validate_zone_profile_dependencies(
     let schemas = registry.schemas();
     let mut audio_bus_names: Option<HashSet<String>> = None;
     for entry in profiles {
-        for schema in &schemas {
+        for (schema, _) in &schemas {
             let asset_fields: Vec<_> = schema
                 .fields
                 .iter()
-                .filter(|field| field.value_kind == ZoneValueKind::AssetReference)
+                .filter(|field| field.value_kind == SettingValueKind::AssetReference)
                 .collect();
             let bus_fields: Vec<_> = schema
                 .fields
                 .iter()
                 .filter(|field| {
-                    field.value_kind == ZoneValueKind::NameReference && field.name_scope.as_deref() == Some("audio.bus")
+                    field.value_kind == SettingValueKind::NameReference
+                        && field.name_scope.as_deref() == Some("audio.bus")
                 })
                 .collect();
             if asset_fields.is_empty() && bus_fields.is_empty() {
@@ -146,9 +147,9 @@ pub(super) fn validate_zone_profile_dependencies(
                     .get(&field.name)
                     .map_err(|source| ZoneBuildError::ReadProfileField {
                         path: entry.path.clone(),
-                        source,
+                        source: source.into(),
                     })?;
-                let ZoneFieldValue::AssetReference(target_id) = value.value else {
+                let SettingValue::AssetReference(target_id) = value.value else {
                     continue;
                 };
                 if target_id == AssetId::NIL {
@@ -181,9 +182,9 @@ pub(super) fn validate_zone_profile_dependencies(
                     .get(&field.name)
                     .map_err(|source| ZoneBuildError::ReadProfileField {
                         path: entry.path.clone(),
-                        source,
+                        source: source.into(),
                     })?;
-                let ZoneFieldValue::NameReference(bus_name) = value.value else {
+                let SettingValue::NameReference(bus_name) = value.value else {
                     continue;
                 };
                 let trimmed = bus_name.trim();
@@ -356,9 +357,10 @@ fn register_managed_schemas(registry: &ZoneOverrideRegistry, ctx: &BuildContext)
         .begin_registration(MANAGED_OWNER)
         .map_err(|e| zone_err("register managed zone schemas", e))?;
     for entry in manifest.schemas {
+        let resolve_mode = entry.resolve_mode;
         let schema = build_managed_schema(&path, entry)?;
         batch
-            .register_schema(schema)
+            .register_schema(schema, resolve_mode)
             .map_err(|e| zone_err("stage managed zone schema", e))?;
     }
     batch.commit().map_err(|e| zone_err("commit managed zone schemas", e))
@@ -368,11 +370,11 @@ fn default_manifest_path(ctx: &BuildContext) -> PathBuf {
     ctx.paths.scripts_dir().join(MANAGED_MANIFEST_FILE)
 }
 
-fn build_managed_schema(path: &Path, entry: ManagedSchema) -> Result<ZoneSchema, BuildError> {
+fn build_managed_schema(path: &Path, entry: ManagedSchema) -> Result<SettingSchema, BuildError> {
     let mut fields = Vec::with_capacity(entry.fields.len());
     for field in entry.fields {
         let default_value = synthetic_default(field.value_kind, field.range, &field.enum_values);
-        let built = ZoneFieldSchema::new(
+        let built = SettingField::new(
             field.name,
             field.value_kind,
             default_value,
@@ -383,44 +385,49 @@ fn build_managed_schema(path: &Path, entry: ManagedSchema) -> Result<ZoneSchema,
             field.enum_values,
             field.asset_type,
             field.name_scope,
+            Vec::new(),
         )
         .map_err(|source| ZoneBuildError::InvalidManagedSchema {
             type_name: entry.type_name.clone(),
             path: path.to_path_buf(),
-            source,
+            source: source.into(),
         })?;
         fields.push(built);
     }
-    ZoneSchema::new(entry.type_name.clone(), entry.resolve_mode, fields).map_err(|source| {
+    SettingSchema::new(entry.type_name.clone(), fields).map_err(|source| {
         ZoneBuildError::InvalidManagedSchema {
             type_name: entry.type_name,
             path: path.to_path_buf(),
-            source,
+            source: source.into(),
         }
         .into()
     })
 }
 
-fn synthetic_default(kind: ZoneValueKind, range: Option<ZoneRange>, enum_values: &[ZoneEnumValue]) -> ZoneFieldValue {
+fn synthetic_default(
+    kind: SettingValueKind,
+    range: Option<SettingRange>,
+    enum_values: &[SettingEnumValue],
+) -> SettingValue {
     let bounded = |fallback: f64| -> f64 {
         let low = range.and_then(|r| r.min).unwrap_or(fallback);
         let high = range.and_then(|r| r.max).unwrap_or(fallback);
         fallback.max(low).min(high)
     };
     match kind {
-        ZoneValueKind::Bool => ZoneFieldValue::Bool(false),
-        ZoneValueKind::I32 => ZoneFieldValue::I32(bounded(0.0).round() as i32),
-        ZoneValueKind::U32 => ZoneFieldValue::U32(bounded(0.0).max(0.0).round() as u32),
-        ZoneValueKind::F32 => ZoneFieldValue::F32(bounded(0.0) as f32),
-        ZoneValueKind::Vec2 => ZoneFieldValue::Vec2(Vec2::splat(bounded(0.0) as f32)),
-        ZoneValueKind::Vec3 => ZoneFieldValue::Vec3(Vec3::splat(bounded(0.0) as f32)),
-        ZoneValueKind::Vec4 => ZoneFieldValue::Vec4(Vec4::splat(bounded(0.0) as f32)),
-        ZoneValueKind::Color => {
+        SettingValueKind::Bool => SettingValue::Bool(false),
+        SettingValueKind::I32 => SettingValue::I32(bounded(0.0).round() as i32),
+        SettingValueKind::U32 => SettingValue::U32(bounded(0.0).max(0.0).round() as u32),
+        SettingValueKind::F32 => SettingValue::F32(bounded(0.0) as f32),
+        SettingValueKind::Vec2 => SettingValue::Vec2(Vec2::splat(bounded(0.0) as f32)),
+        SettingValueKind::Vec3 => SettingValue::Vec3(Vec3::splat(bounded(0.0) as f32)),
+        SettingValueKind::Vec4 => SettingValue::Vec4(Vec4::splat(bounded(0.0) as f32)),
+        SettingValueKind::Color => {
             let c = bounded(0.0).clamp(0.0, 1.0) as f32;
-            ZoneFieldValue::Color(Color::new(c, c, c, c))
+            SettingValue::Color(Color::new(c, c, c, c))
         }
-        ZoneValueKind::Enum => ZoneFieldValue::Enum(enum_values.first().map(|v| v.value).unwrap_or(0)),
-        ZoneValueKind::AssetReference => ZoneFieldValue::AssetReference(AssetId::NIL),
-        ZoneValueKind::NameReference => ZoneFieldValue::NameReference(String::new()),
+        SettingValueKind::Enum => SettingValue::Enum(enum_values.first().map(|v| v.value).unwrap_or(0)),
+        SettingValueKind::AssetReference => SettingValue::AssetReference(AssetId::NIL),
+        SettingValueKind::NameReference => SettingValue::NameReference(String::new()),
     }
 }

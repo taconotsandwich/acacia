@@ -280,11 +280,11 @@ fn lerp_parameters_interpolate_and_step_parameters_switch_at_half() {
 
     // A stepped bool also switches an effect off.
     let on = Fog {
-        enabled: ZoneValue::inherit(true),
+        enabled: SettingOverride::inherit(true),
         ..base()
     };
     let off = Fog {
-        enabled: ZoneValue::set(false),
+        enabled: SettingOverride::set(false),
         ..fog(1.0)
     };
     set_zone(&mut world, entity, zone(ZoneShape3D::Global, profile(off)));
@@ -304,9 +304,9 @@ fn parameters_a_zone_does_not_override_keep_the_running_value() {
     let mut world = world();
     spawn(&mut world, global(0.7), None);
     let partial = Fog {
-        density: ZoneValue::inherit(5.0),
-        color: ZoneValue::set(Vec3::X),
-        enabled: ZoneValue::inherit(false),
+        density: SettingOverride::inherit(5.0),
+        color: SettingOverride::set(Vec3::X),
+        enabled: SettingOverride::inherit(false),
     };
     spawn(
         &mut world,
@@ -358,7 +358,7 @@ fn zones_without_the_override_a_loaded_profile_or_a_placement_are_skipped() {
     let mut world = world();
     spawn(&mut world, global(0.3), None);
     let wind_only = profile(Wind {
-        speed: ZoneValue::set(2.0),
+        speed: SettingOverride::set(2.0),
     });
     spawn(
         &mut world,
@@ -407,9 +407,9 @@ fn an_unregistered_override_type_cannot_be_bound() {
 
 fn fog_result(density: f32, color: Vec3, enabled: bool) -> Fog {
     Fog {
-        density: ZoneValue::inherit(density),
-        color: ZoneValue::inherit(color),
-        enabled: ZoneValue::inherit(enabled),
+        density: SettingOverride::inherit(density),
+        color: SettingOverride::inherit(color),
+        enabled: SettingOverride::inherit(enabled),
     }
 }
 
@@ -417,7 +417,7 @@ fn fog_result(density: f32, color: Vec3, enabled: bool) -> Fog {
 #[zone_override(type_name = "acacia.zone.tests.ColorTint", resolve_mode = Ordered)]
 struct ColorTint {
     #[zone_field(blend = Lerp)]
-    tint: ZoneValue<acacia_core::Color>,
+    tint: SettingOverride<acacia_core::Color>,
 }
 
 #[test]
@@ -434,7 +434,7 @@ fn color_fields_blend_in_linear_light() {
         .with(
             &binding,
             ColorTint {
-                tint: ZoneValue::set(acacia_core::Color::WHITE),
+                tint: SettingOverride::set(acacia_core::Color::WHITE),
             },
         )
         .unwrap();
@@ -449,7 +449,7 @@ fn color_fields_blend_in_linear_light() {
         },
     );
     let base = ColorTint {
-        tint: ZoneValue::inherit(acacia_core::Color::BLACK),
+        tint: SettingOverride::inherit(acacia_core::Color::BLACK),
     };
     Zones::prepare(&mut world);
     let result = Zones::evaluate_3d(&world, Vec3::ZERO, ZoneLayerMask::ALL, &binding, base).unwrap();

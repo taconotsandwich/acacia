@@ -2,14 +2,17 @@
 //! parity, anchor resolution, and `SessionFallback` evaluation from authored `EditorState`.
 
 use acacia_core::AssetId;
+use acacia_core::{
+    SettingBlend, SettingBlock, SettingField, SettingOverride, SettingSchema, SettingValue, SettingValueKind,
+};
 use acacia_ecs::{Name, World, WorldTransform2D, WorldTransform3D};
 use acacia_editor::project::open_project_into_state;
 use acacia_editor::session::EditorSession;
 use acacia_editor::state::{EditorState, Node, NodeDimension};
 use acacia_node::TransformData2D;
 use acacia_zone::{
-    Zone2D, Zone3D, ZoneBlend, ZoneFieldBlock, ZoneFieldSchema, ZoneFieldValue, ZoneLayerMask, ZoneOverrideRegistry,
-    ZoneProfile, ZoneResolveMode, ZoneSchema, ZoneShape2D, ZoneShape3D, ZoneType, ZoneValue, ZoneValueKind, Zones,
+    Zone2D, Zone3D, ZoneLayerMask, ZoneOverrideRegistry, ZoneProfile, ZoneResolveMode, ZoneShape2D, ZoneShape3D,
+    ZoneType, Zones,
 };
 use acacia_zone_editor::debugger::report::{
     ZONE_INSPECTION_DOMAIN, ZoneAnchorReport, ZoneDebugDimension, ZoneDebugQueryRequest, ZoneDebugSourceKind,
@@ -18,41 +21,42 @@ use acacia_zone_editor::debugger::report::{
 use acacia_zone_editor::debugger::session::evaluate_session_state;
 use glam::{Quat, Vec2, Vec3};
 
-fn register_weather_schema(registry: &ZoneOverrideRegistry) -> ZoneType<ZoneFieldBlock> {
-    let schema = ZoneSchema {
+fn register_weather_schema(registry: &ZoneOverrideRegistry) -> ZoneType<SettingBlock> {
+    let schema = SettingSchema {
         type_name: "Test.Weather".to_string(),
-        resolve_mode: ZoneResolveMode::Normalized,
         fields: vec![
-            ZoneFieldSchema::new(
+            SettingField::new(
                 "density".into(),
-                ZoneValueKind::F32,
-                ZoneFieldValue::F32(0.1),
-                ZoneBlend::Lerp,
+                SettingValueKind::F32,
+                SettingValue::F32(0.1),
+                SettingBlend::Lerp,
                 "Fog Density".into(),
                 "1/m".into(),
                 None,
                 Vec::new(),
                 None,
                 None,
+                Vec::new(),
             )
             .unwrap(),
-            ZoneFieldSchema::new(
+            SettingField::new(
                 "sky_tint".into(),
-                ZoneValueKind::Vec3,
-                ZoneFieldValue::Vec3(Vec3::new(0.2, 0.2, 0.2)),
-                ZoneBlend::Lerp,
+                SettingValueKind::Vec3,
+                SettingValue::Vec3(Vec3::new(0.2, 0.2, 0.2)),
+                SettingBlend::Lerp,
                 "Sky Tint".into(),
                 String::new(),
                 None,
                 Vec::new(),
                 None,
                 None,
+                Vec::new(),
             )
             .unwrap(),
         ],
     };
     let reg = registry.begin_registration("test-weather").unwrap();
-    let binding = reg.register_schema(schema).unwrap();
+    let binding = reg.register_schema(schema, ZoneResolveMode::Normalized).unwrap();
     reg.commit().unwrap();
     binding
 }
@@ -72,14 +76,14 @@ fn runtime_zone_debug_report_matches_exact_zone_query_and_layer_filtering() {
 
     // Publish two ZoneProfiles: global base override and local high-weight override on layer 1.
     let global_id: AssetId = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa".parse().unwrap();
-    let mut global_block = ZoneFieldBlock::new(&binding).unwrap();
+    let mut global_block = SettingBlock::try_from(&binding).unwrap();
     global_block
-        .set("density", ZoneValue::set(ZoneFieldValue::F32(0.3)))
+        .set("density", SettingOverride::set(SettingValue::F32(0.3)))
         .unwrap();
     global_block
         .set(
             "sky_tint",
-            ZoneValue::set(ZoneFieldValue::Vec3(Vec3::new(0.4, 0.5, 0.6))),
+            SettingOverride::set(SettingValue::Vec3(Vec3::new(0.4, 0.5, 0.6))),
         )
         .unwrap();
     let global_handle = ZoneProfile::new()
@@ -89,9 +93,9 @@ fn runtime_zone_debug_report_matches_exact_zone_query_and_layer_filtering() {
         .unwrap();
 
     let local_id: AssetId = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb".parse().unwrap();
-    let mut local_block = ZoneFieldBlock::new(&binding).unwrap();
+    let mut local_block = SettingBlock::try_from(&binding).unwrap();
     local_block
-        .set("density", ZoneValue::set(ZoneFieldValue::F32(0.9)))
+        .set("density", SettingOverride::set(SettingValue::F32(0.9)))
         .unwrap();
     let local_handle = ZoneProfile::new()
         .with(&binding, local_block)
@@ -182,13 +186,13 @@ fn runtime_zone_debug_report_matches_exact_zone_query_and_layer_filtering() {
             .any(|c| c.source_name == "GlobalWeather" && c.is_global)
     );
 
-    // Compare directly against Zones::query_3d + resolve::<ZoneFieldBlock>.
+    // Compare directly against Zones::query_3d + resolve::<SettingBlock>.
     let direct_query = Zones::query_3d(&world, Vec3::ZERO, ZoneLayerMask::new(1 << 1)).unwrap();
     let resolved_direct = direct_query
-        .resolve(&binding, ZoneFieldBlock::new(&binding).unwrap(), None)
+        .resolve(&binding, SettingBlock::try_from(&binding).unwrap(), None)
         .unwrap();
     let expected_density = match resolved_direct.get("density").unwrap().value {
-        ZoneFieldValue::F32(v) => v,
+        SettingValue::F32(v) => v,
         other => panic!("expected f32 density, got {other:?}"),
     };
     let reported_density = weather.resolved_fields.iter().find(|f| f.name == "density").unwrap();

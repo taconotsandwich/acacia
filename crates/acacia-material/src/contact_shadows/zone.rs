@@ -1,6 +1,6 @@
+use acacia_core::SettingOverride;
 use acacia_ecs::World;
 use acacia_render::CurrentRenderZones;
-use acacia_zone::ZoneValue;
 
 use super::{AcaciaContactShadowFeature, ContactShadowConfig};
 
@@ -11,37 +11,37 @@ pub struct ContactShadowOverride {
     #[zone_field(
         blend = Lerp,
         units = "world units",
-        range = acacia_zone::ZoneRange { min: Some(0.0), max: Some(f64::from(f32::MAX)) }
+        range = acacia_core::SettingRange { min: Some(0.0), max: Some(f64::from(f32::MAX)) }
     )]
-    pub length: ZoneValue<f32>,
+    pub length: SettingOverride<f32>,
     #[zone_field(
         blend = Lerp,
         units = "world units",
-        range = acacia_zone::ZoneRange { min: Some(0.0), max: Some(f64::from(f32::MAX)) }
+        range = acacia_core::SettingRange { min: Some(0.0), max: Some(f64::from(f32::MAX)) }
     )]
-    pub max_distance: ZoneValue<f32>,
+    pub max_distance: SettingOverride<f32>,
     #[zone_field(
         blend = Lerp,
         units = "world units",
-        range = acacia_zone::ZoneRange { min: Some(0.0), max: Some(f64::from(f32::MAX)) }
+        range = acacia_core::SettingRange { min: Some(0.0), max: Some(f64::from(f32::MAX)) }
     )]
-    pub thickness: ZoneValue<f32>,
+    pub thickness: SettingOverride<f32>,
 }
 
 impl ContactShadowOverride {
     pub fn inherit(length: f32, max_distance: f32, thickness: f32) -> Self {
         Self {
-            length: ZoneValue::inherit(length),
-            max_distance: ZoneValue::inherit(max_distance),
-            thickness: ZoneValue::inherit(thickness),
+            length: SettingOverride::inherit(length),
+            max_distance: SettingOverride::inherit(max_distance),
+            thickness: SettingOverride::inherit(thickness),
         }
     }
 
     fn from_base(config: ContactShadowConfig) -> Self {
         Self {
-            length: ZoneValue::inherit(config.length),
-            max_distance: ZoneValue::inherit(config.max_distance),
-            thickness: ZoneValue::inherit(config.thickness),
+            length: SettingOverride::inherit(config.length),
+            max_distance: SettingOverride::inherit(config.max_distance),
+            thickness: SettingOverride::inherit(config.thickness),
         }
     }
 }

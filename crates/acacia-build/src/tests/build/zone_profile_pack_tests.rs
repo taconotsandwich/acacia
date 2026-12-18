@@ -48,42 +48,48 @@ fn zone_profile_bytes(toml_source: &str) -> Vec<u8> {
     acacia_binary::binary_value::encode(&value).unwrap()
 }
 
-fn zone_test_schema(type_name: &str, asset_type: Option<&str>) -> acacia_zone::ZoneSchema {
-    let mut fields = vec![acacia_zone::ZoneFieldSchema::new(
+fn zone_test_schema(type_name: &str, asset_type: Option<&str>) -> acacia_core::SettingSchema {
+    let mut fields = vec![acacia_core::SettingField::new(
         "density".into(),
-        acacia_zone::ZoneValueKind::F32,
-        acacia_zone::ZoneFieldValue::F32(0.0),
-        acacia_zone::ZoneBlend::Lerp,
+        acacia_core::SettingValueKind::F32,
+        acacia_core::SettingValue::F32(0.0),
+        acacia_core::SettingBlend::Lerp,
         "Density".into(),
         String::new(),
-        Some(acacia_zone::ZoneRange::new(Some(0.0), Some(10.0)).unwrap()),
+        Some(acacia_core::SettingRange::new(Some(0.0), Some(10.0)).unwrap()),
         Vec::new(),
         None,
         None,
+        Vec::new(),
     )
     .unwrap()];
     if let Some(asset_type) = asset_type {
         fields.push(
-            acacia_zone::ZoneFieldSchema::new(
+            acacia_core::SettingField::new(
                 "lut".into(),
-                acacia_zone::ZoneValueKind::AssetReference,
-                acacia_zone::ZoneFieldValue::AssetReference(AssetId::NIL),
-                acacia_zone::ZoneBlend::Step,
+                acacia_core::SettingValueKind::AssetReference,
+                acacia_core::SettingValue::AssetReference(AssetId::NIL),
+                acacia_core::SettingBlend::Step,
                 "LUT".into(),
                 String::new(),
                 None,
                 Vec::new(),
                 Some(asset_type.into()),
                 None,
+                Vec::new(),
             )
             .unwrap(),
         );
     }
-    acacia_zone::ZoneSchema::new(type_name.into(), acacia_zone::ZoneResolveMode::Ordered, fields).unwrap()
+    acacia_core::SettingSchema::new(type_name.into(), fields).unwrap()
 }
 
-fn encode_schema_declaration(owner: &str, schema: &acacia_zone::ZoneSchema) -> acacia_script_manifest::ZoneSchemaJson {
-    let value = acacia_binary::to_value(schema).unwrap();
+fn encode_schema_declaration(
+    owner: &str,
+    schema: &acacia_core::SettingSchema,
+) -> acacia_script_manifest::ZoneSchemaJson {
+    let body = acacia_zone::__private::SchemaBody::new(schema, acacia_zone::ZoneResolveMode::Ordered);
+    let value = acacia_binary::to_value(body).unwrap();
     acacia_script_manifest::ZoneSchemaJson {
         owner: owner.into(),
         schema: acacia_binary::binary_value::encode(&value).unwrap(),
@@ -569,7 +575,7 @@ fn build_zone_registry_loads_default_managed_manifest_for_native_and_web() {
             registry
                 .schemas()
                 .iter()
-                .any(|schema| schema.type_name == "game.cs.DefaultManifestZone"),
+                .any(|schema| schema.0.type_name == "game.cs.DefaultManifestZone"),
             "missing schema for {target:?}"
         );
     }
@@ -586,7 +592,7 @@ fn build_zone_registry_registers_engine_schemas_only_for_packages_in_the_role_ru
             .unwrap()
             .schemas()
             .iter()
-            .map(|schema| schema.type_name.clone())
+            .map(|schema| schema.0.type_name.clone())
             .collect::<Vec<_>>()
     };
 

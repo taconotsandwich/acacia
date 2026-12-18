@@ -109,7 +109,7 @@ fn contact_pixel(gpu: &GpuDevice, scene: Scene, enabled: bool, blocker: bool, tr
                         .with(
                             &binding,
                             acacia_material::ContactShadowOverride {
-                                length: acacia_zone::ZoneValue::set(length),
+                                length: acacia_core::SettingOverride::set(length),
                                 ..Default::default()
                             },
                         )

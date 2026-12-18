@@ -1,10 +1,10 @@
-//! Parsing, formatting, TOML conversion, and validation across all 11 `ZoneValueKind`s.
+//! Parsing, formatting, TOML conversion, and validation across all 11 `SettingValueKind`s.
 
 use std::path::Path;
 
 use acacia_asset::ProjectImportStore;
 use acacia_core::{AssetId, Color};
-use acacia_zone::{ZoneFieldSchema, ZoneFieldValue, ZoneRange, ZoneValueKind};
+use acacia_core::{SettingField, SettingRange, SettingValue, SettingValueKind};
 use glam::{Vec2, Vec3, Vec4};
 
 /// Converts an [`acacia_binary::Value`] into a [`toml_edit::Value`] matching
@@ -83,8 +83,8 @@ pub enum ZoneFieldValueError {
     #[error("field '{field}' expected {expected:?} value, got {actual:?}")]
     TypeMismatch {
         field: String,
-        expected: ZoneValueKind,
-        actual: ZoneValueKind,
+        expected: SettingValueKind,
+        actual: SettingValueKind,
     },
     #[error("field '{field}' must be finite")]
     NonFiniteField { field: String },
@@ -107,67 +107,67 @@ pub enum ZoneFieldValueError {
     AssetNotFound { id: AssetId, expected_type: String },
 }
 
-/// Encodes a [`ZoneFieldValue`] via `acacia_binary::to_value` into `toml_edit::Value`.
-pub fn zone_field_value_to_toml_edit(value: &ZoneFieldValue) -> Result<toml_edit::Value, ZoneFieldValueError> {
+/// Encodes a [`SettingValue`] via `acacia_binary::to_value` into `toml_edit::Value`.
+pub fn zone_field_value_to_toml_edit(value: &SettingValue) -> Result<toml_edit::Value, ZoneFieldValueError> {
     let encoded = match value {
-        ZoneFieldValue::Bool(v) => acacia_binary::to_value(v),
-        ZoneFieldValue::I32(v) | ZoneFieldValue::Enum(v) => acacia_binary::to_value(v),
-        ZoneFieldValue::U32(v) => acacia_binary::to_value(v),
-        ZoneFieldValue::F32(v) => acacia_binary::to_value(v),
-        ZoneFieldValue::Vec2(v) => acacia_binary::to_value(v),
-        ZoneFieldValue::Vec3(v) => acacia_binary::to_value(v),
-        ZoneFieldValue::Vec4(v) => acacia_binary::to_value(v),
-        ZoneFieldValue::Color(v) => acacia_binary::to_value(v),
-        ZoneFieldValue::AssetReference(v) => acacia_binary::to_value(v),
-        ZoneFieldValue::NameReference(v) => acacia_binary::to_value(v),
+        SettingValue::Bool(v) => acacia_binary::to_value(v),
+        SettingValue::I32(v) | SettingValue::Enum(v) => acacia_binary::to_value(v),
+        SettingValue::U32(v) => acacia_binary::to_value(v),
+        SettingValue::F32(v) => acacia_binary::to_value(v),
+        SettingValue::Vec2(v) => acacia_binary::to_value(v),
+        SettingValue::Vec3(v) => acacia_binary::to_value(v),
+        SettingValue::Vec4(v) => acacia_binary::to_value(v),
+        SettingValue::Color(v) => acacia_binary::to_value(v),
+        SettingValue::AssetReference(v) => acacia_binary::to_value(v),
+        SettingValue::NameReference(v) => acacia_binary::to_value(v),
     }?;
     Ok(binary_value_to_toml_edit(&encoded))
 }
 
-/// Formats a [`ZoneFieldValue`] for inspector display and editable row inputs.
-pub fn format_field_display(schema: &ZoneFieldSchema, value: &ZoneFieldValue) -> String {
+/// Formats a [`SettingValue`] for inspector display and editable row inputs.
+pub fn format_field_display(schema: &SettingField, value: &SettingValue) -> String {
     match value {
-        ZoneFieldValue::Bool(v) => v.to_string(),
-        ZoneFieldValue::I32(v) => v.to_string(),
-        ZoneFieldValue::U32(v) => v.to_string(),
-        ZoneFieldValue::F32(v) => format_scalar(*v),
-        ZoneFieldValue::Vec2(v) => format!("{}, {}", format_scalar(v.x), format_scalar(v.y)),
-        ZoneFieldValue::Vec3(v) => {
+        SettingValue::Bool(v) => v.to_string(),
+        SettingValue::I32(v) => v.to_string(),
+        SettingValue::U32(v) => v.to_string(),
+        SettingValue::F32(v) => format_scalar(*v),
+        SettingValue::Vec2(v) => format!("{}, {}", format_scalar(v.x), format_scalar(v.y)),
+        SettingValue::Vec3(v) => {
             format!("{}, {}, {}", format_scalar(v.x), format_scalar(v.y), format_scalar(v.z))
         }
-        ZoneFieldValue::Vec4(v) => format!(
+        SettingValue::Vec4(v) => format!(
             "{}, {}, {}, {}",
             format_scalar(v.x),
             format_scalar(v.y),
             format_scalar(v.z),
             format_scalar(v.w)
         ),
-        ZoneFieldValue::Color(c) => format!(
+        SettingValue::Color(c) => format!(
             "{}, {}, {}, {}",
             format_scalar(c.r),
             format_scalar(c.g),
             format_scalar(c.b),
             format_scalar(c.a)
         ),
-        ZoneFieldValue::Enum(raw) => schema
+        SettingValue::Enum(raw) => schema
             .enum_values
             .iter()
             .find(|choice| choice.value == *raw)
             .map(|choice| choice.name.clone())
             .unwrap_or_else(|| raw.to_string()),
-        ZoneFieldValue::AssetReference(id) => {
+        SettingValue::AssetReference(id) => {
             if *id == AssetId::NIL {
                 String::new()
             } else {
                 id.to_string()
             }
         }
-        ZoneFieldValue::NameReference(name) => name.clone(),
+        SettingValue::NameReference(name) => name.clone(),
     }
 }
 
 /// Formats a field label paired with its optional `units` suffix.
-pub fn field_display_label(schema: &ZoneFieldSchema) -> String {
+pub fn field_display_label(schema: &SettingField) -> String {
     if schema.units.is_empty() {
         schema.label.clone()
     } else {
@@ -177,14 +177,14 @@ pub fn field_display_label(schema: &ZoneFieldSchema) -> String {
 
 /// Parses `raw` according to `schema` (`value_kind`, `range`, `enum_values`, `asset_type`, and finiteness).
 pub fn parse_and_validate_field_value(
-    schema: &ZoneFieldSchema,
+    schema: &SettingField,
     raw: &str,
     project_dir: Option<&Path>,
-) -> Result<ZoneFieldValue, ZoneFieldValueError> {
+) -> Result<SettingValue, ZoneFieldValueError> {
     let trimmed = raw.trim();
     match schema.value_kind {
-        ZoneValueKind::Bool => parse_bool(trimmed).map(ZoneFieldValue::Bool),
-        ZoneValueKind::I32 => {
+        SettingValueKind::Bool => parse_bool(trimmed).map(SettingValue::Bool),
+        SettingValueKind::I32 => {
             let value = trimmed
                 .parse::<i32>()
                 .map_err(|source| ZoneFieldValueError::InvalidInteger {
@@ -193,9 +193,9 @@ pub fn parse_and_validate_field_value(
                     source,
                 })?;
             check_range(schema, f64::from(value))?;
-            Ok(ZoneFieldValue::I32(value))
+            Ok(SettingValue::I32(value))
         }
-        ZoneValueKind::U32 => {
+        SettingValueKind::U32 => {
             let value = trimmed
                 .parse::<u32>()
                 .map_err(|source| ZoneFieldValueError::InvalidUnsignedInteger {
@@ -204,59 +204,59 @@ pub fn parse_and_validate_field_value(
                     source,
                 })?;
             check_range(schema, f64::from(value))?;
-            Ok(ZoneFieldValue::U32(value))
+            Ok(SettingValue::U32(value))
         }
-        ZoneValueKind::F32 => {
+        SettingValueKind::F32 => {
             let value = parse_finite_f32(trimmed, &schema.name)?;
             check_range(schema, f64::from(value))?;
-            Ok(ZoneFieldValue::F32(value))
+            Ok(SettingValue::F32(value))
         }
-        ZoneValueKind::Vec2 => {
+        SettingValueKind::Vec2 => {
             let [x, y] = parse_float_tuple::<2>(trimmed, &schema.name)?;
             check_range(schema, f64::from(x))?;
             check_range(schema, f64::from(y))?;
-            Ok(ZoneFieldValue::Vec2(Vec2::new(x, y)))
+            Ok(SettingValue::Vec2(Vec2::new(x, y)))
         }
-        ZoneValueKind::Vec3 => {
+        SettingValueKind::Vec3 => {
             let [x, y, z] = parse_float_tuple::<3>(trimmed, &schema.name)?;
             for component in [x, y, z] {
                 check_range(schema, f64::from(component))?;
             }
-            Ok(ZoneFieldValue::Vec3(Vec3::new(x, y, z)))
+            Ok(SettingValue::Vec3(Vec3::new(x, y, z)))
         }
-        ZoneValueKind::Vec4 => {
+        SettingValueKind::Vec4 => {
             let [x, y, z, w] = parse_float_tuple::<4>(trimmed, &schema.name)?;
             for component in [x, y, z, w] {
                 check_range(schema, f64::from(component))?;
             }
-            Ok(ZoneFieldValue::Vec4(Vec4::new(x, y, z, w)))
+            Ok(SettingValue::Vec4(Vec4::new(x, y, z, w)))
         }
-        ZoneValueKind::Color => {
+        SettingValueKind::Color => {
             let color = parse_color(trimmed, &schema.name)?;
             for channel in [color.r, color.g, color.b, color.a] {
                 check_range(schema, f64::from(channel))?;
             }
-            Ok(ZoneFieldValue::Color(color))
+            Ok(SettingValue::Color(color))
         }
-        ZoneValueKind::Enum => parse_enum(schema, trimmed).map(ZoneFieldValue::Enum),
-        ZoneValueKind::AssetReference => {
-            parse_asset_ref(schema, trimmed, project_dir).map(ZoneFieldValue::AssetReference)
+        SettingValueKind::Enum => parse_enum(schema, trimmed).map(SettingValue::Enum),
+        SettingValueKind::AssetReference => {
+            parse_asset_ref(schema, trimmed, project_dir).map(SettingValue::AssetReference)
         }
-        ZoneValueKind::NameReference => {
+        SettingValueKind::NameReference => {
             if raw.chars().any(char::is_control) {
                 return Err(ZoneFieldValueError::ControlCharacters {
                     field: schema.name.clone(),
                 });
             }
-            Ok(ZoneFieldValue::NameReference(raw.to_string()))
+            Ok(SettingValue::NameReference(raw.to_string()))
         }
     }
 }
 
-/// Validates an already-decoded [`ZoneFieldValue`] against `schema` and `project_dir`.
+/// Validates an already-decoded [`SettingValue`] against `schema` and `project_dir`.
 pub fn validate_field_value(
-    schema: &ZoneFieldSchema,
-    value: &ZoneFieldValue,
+    schema: &SettingField,
+    value: &SettingValue,
     project_dir: Option<&Path>,
 ) -> Result<(), ZoneFieldValueError> {
     let actual_kind = value_kind_of(value);
@@ -268,10 +268,10 @@ pub fn validate_field_value(
         });
     }
     match value {
-        ZoneFieldValue::Bool(_) | ZoneFieldValue::NameReference(_) => Ok(()),
-        ZoneFieldValue::I32(v) => check_range(schema, f64::from(*v)),
-        ZoneFieldValue::U32(v) => check_range(schema, f64::from(*v)),
-        ZoneFieldValue::F32(v) => {
+        SettingValue::Bool(_) | SettingValue::NameReference(_) => Ok(()),
+        SettingValue::I32(v) => check_range(schema, f64::from(*v)),
+        SettingValue::U32(v) => check_range(schema, f64::from(*v)),
+        SettingValue::F32(v) => {
             if !v.is_finite() {
                 return Err(ZoneFieldValueError::NonFiniteField {
                     field: schema.name.clone(),
@@ -279,11 +279,11 @@ pub fn validate_field_value(
             }
             check_range(schema, f64::from(*v))
         }
-        ZoneFieldValue::Vec2(v) => validate_floats(schema, &[v.x, v.y]),
-        ZoneFieldValue::Vec3(v) => validate_floats(schema, &[v.x, v.y, v.z]),
-        ZoneFieldValue::Vec4(v) => validate_floats(schema, &[v.x, v.y, v.z, v.w]),
-        ZoneFieldValue::Color(c) => validate_floats(schema, &[c.r, c.g, c.b, c.a]),
-        ZoneFieldValue::Enum(discriminant) => {
+        SettingValue::Vec2(v) => validate_floats(schema, &[v.x, v.y]),
+        SettingValue::Vec3(v) => validate_floats(schema, &[v.x, v.y, v.z]),
+        SettingValue::Vec4(v) => validate_floats(schema, &[v.x, v.y, v.z, v.w]),
+        SettingValue::Color(c) => validate_floats(schema, &[c.r, c.g, c.b, c.a]),
+        SettingValue::Enum(discriminant) => {
             if schema.enum_values.iter().any(|choice| choice.value == *discriminant) {
                 Ok(())
             } else {
@@ -293,27 +293,27 @@ pub fn validate_field_value(
                 })
             }
         }
-        ZoneFieldValue::AssetReference(id) => validate_asset_ref(schema, *id, project_dir),
+        SettingValue::AssetReference(id) => validate_asset_ref(schema, *id, project_dir),
     }
 }
 
-fn value_kind_of(value: &ZoneFieldValue) -> ZoneValueKind {
+fn value_kind_of(value: &SettingValue) -> SettingValueKind {
     match value {
-        ZoneFieldValue::Bool(_) => ZoneValueKind::Bool,
-        ZoneFieldValue::I32(_) => ZoneValueKind::I32,
-        ZoneFieldValue::U32(_) => ZoneValueKind::U32,
-        ZoneFieldValue::F32(_) => ZoneValueKind::F32,
-        ZoneFieldValue::Vec2(_) => ZoneValueKind::Vec2,
-        ZoneFieldValue::Vec3(_) => ZoneValueKind::Vec3,
-        ZoneFieldValue::Vec4(_) => ZoneValueKind::Vec4,
-        ZoneFieldValue::Color(_) => ZoneValueKind::Color,
-        ZoneFieldValue::Enum(_) => ZoneValueKind::Enum,
-        ZoneFieldValue::AssetReference(_) => ZoneValueKind::AssetReference,
-        ZoneFieldValue::NameReference(_) => ZoneValueKind::NameReference,
+        SettingValue::Bool(_) => SettingValueKind::Bool,
+        SettingValue::I32(_) => SettingValueKind::I32,
+        SettingValue::U32(_) => SettingValueKind::U32,
+        SettingValue::F32(_) => SettingValueKind::F32,
+        SettingValue::Vec2(_) => SettingValueKind::Vec2,
+        SettingValue::Vec3(_) => SettingValueKind::Vec3,
+        SettingValue::Vec4(_) => SettingValueKind::Vec4,
+        SettingValue::Color(_) => SettingValueKind::Color,
+        SettingValue::Enum(_) => SettingValueKind::Enum,
+        SettingValue::AssetReference(_) => SettingValueKind::AssetReference,
+        SettingValue::NameReference(_) => SettingValueKind::NameReference,
     }
 }
 
-fn validate_floats(schema: &ZoneFieldSchema, values: &[f32]) -> Result<(), ZoneFieldValueError> {
+fn validate_floats(schema: &SettingField, values: &[f32]) -> Result<(), ZoneFieldValueError> {
     for &value in values {
         if !value.is_finite() {
             return Err(ZoneFieldValueError::NonFiniteComponents {
@@ -325,8 +325,8 @@ fn validate_floats(schema: &ZoneFieldSchema, values: &[f32]) -> Result<(), ZoneF
     Ok(())
 }
 
-fn check_range(schema: &ZoneFieldSchema, value: f64) -> Result<(), ZoneFieldValueError> {
-    let Some(ZoneRange { min, max }) = schema.range else {
+fn check_range(schema: &SettingField, value: f64) -> Result<(), ZoneFieldValueError> {
+    let Some(SettingRange { min, max }) = schema.range else {
         return Ok(());
     };
     if let Some(low) = min
@@ -425,7 +425,7 @@ fn parse_color(raw: &str, field: &str) -> Result<Color, ZoneFieldValueError> {
     Ok(Color::new(r, g, b, a))
 }
 
-fn parse_enum(schema: &ZoneFieldSchema, raw: &str) -> Result<i32, ZoneFieldValueError> {
+fn parse_enum(schema: &SettingField, raw: &str) -> Result<i32, ZoneFieldValueError> {
     if let Some(choice) = schema
         .enum_values
         .iter()
@@ -447,7 +447,7 @@ fn parse_enum(schema: &ZoneFieldSchema, raw: &str) -> Result<i32, ZoneFieldValue
 }
 
 fn parse_asset_ref(
-    schema: &ZoneFieldSchema,
+    schema: &SettingField,
     raw: &str,
     project_dir: Option<&Path>,
 ) -> Result<AssetId, ZoneFieldValueError> {
@@ -475,7 +475,7 @@ fn parse_asset_ref(
 }
 
 fn validate_asset_ref(
-    schema: &ZoneFieldSchema,
+    schema: &SettingField,
     id: AssetId,
     project_dir: Option<&Path>,
 ) -> Result<(), ZoneFieldValueError> {

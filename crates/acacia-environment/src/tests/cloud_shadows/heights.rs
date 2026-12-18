@@ -1,10 +1,11 @@
 use super::*;
 use acacia_core::AssetId;
+use acacia_core::SettingOverride;
 use acacia_ecs::WorldTransform3D;
 use acacia_gpu::TexturePool;
 use acacia_loader::Handle;
 use acacia_render::PlannedRenderView;
-use acacia_zone::{Zone3D, ZoneLayerMask, ZoneProfile, ZoneQuery, ZoneShape3D, ZoneValue, Zones};
+use acacia_zone::{Zone3D, ZoneLayerMask, ZoneProfile, ZoneQuery, ZoneShape3D, Zones};
 use glam::{Mat4, Quat, Vec2};
 
 fn qualify(gpu: &GpuDevice) {
@@ -27,7 +28,7 @@ fn qualify(gpu: &GpuDevice) {
                         .register()
                         .unwrap(),
                     crate::atmosphere_zone::AtmosphereOverride {
-                        sea_level: ZoneValue::set(500.0),
+                        sea_level: SettingOverride::set(500.0),
                         ..Default::default()
                     },
                 )

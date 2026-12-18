@@ -1,5 +1,6 @@
 use acacia_audio_core::BusId;
-use acacia_zone::{ZoneOverride, ZoneValue};
+use acacia_core::SettingOverride;
+use acacia_zone::ZoneOverride;
 
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use glam::Vec3;
@@ -113,10 +114,10 @@ fn profile_handle(bindings: &AudioZoneBindings, send: AudioReverbSend) -> Handle
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 fn send(bus: &str, level: f32, listener_mask: u32, fade_seconds: f32) -> AudioReverbSend {
     AudioReverbSend {
-        bus: ZoneValue::set(bus.to_string()),
-        level: ZoneValue::set(level),
-        listener_mask: ZoneValue::set(listener_mask),
-        fade_seconds: ZoneValue::set(fade_seconds),
+        bus: SettingOverride::set(bus.to_string()),
+        level: SettingOverride::set(level),
+        listener_mask: SettingOverride::set(listener_mask),
+        fade_seconds: SettingOverride::set(fade_seconds),
     }
 }
 
@@ -153,28 +154,28 @@ fn reverb_send_schema_validates_bounds_and_playback_requirements() {
 
     for invalid in [
         AudioReverbSend {
-            bus: ZoneValue::set("reverb".to_string()),
-            listener_mask: ZoneValue::set(0x100),
+            bus: SettingOverride::set("reverb".to_string()),
+            listener_mask: SettingOverride::set(0x100),
             ..Default::default()
         },
         AudioReverbSend {
-            bus: ZoneValue::set("reverb".to_string()),
-            level: ZoneValue::set(-0.1),
+            bus: SettingOverride::set("reverb".to_string()),
+            level: SettingOverride::set(-0.1),
             ..Default::default()
         },
         AudioReverbSend {
-            bus: ZoneValue::set("reverb".to_string()),
-            level: ZoneValue::set(f32::NAN),
+            bus: SettingOverride::set("reverb".to_string()),
+            level: SettingOverride::set(f32::NAN),
             ..Default::default()
         },
         AudioReverbSend {
-            bus: ZoneValue::set("reverb".to_string()),
-            fade_seconds: ZoneValue::set(-0.01),
+            bus: SettingOverride::set("reverb".to_string()),
+            fade_seconds: SettingOverride::set(-0.01),
             ..Default::default()
         },
         AudioReverbSend {
-            bus: ZoneValue::set("reverb".to_string()),
-            fade_seconds: ZoneValue::set(61.0),
+            bus: SettingOverride::set("reverb".to_string()),
+            fade_seconds: SettingOverride::set(61.0),
             ..Default::default()
         },
     ] {
@@ -182,10 +183,10 @@ fn reverb_send_schema_validates_bounds_and_playback_requirements() {
     }
 
     let valid_high_level = AudioReverbSend {
-        bus: ZoneValue::set("reverb".to_string()),
-        level: ZoneValue::set(2.75),
-        listener_mask: ZoneValue::set(0xFF),
-        fade_seconds: ZoneValue::set(60.0),
+        bus: SettingOverride::set("reverb".to_string()),
+        level: SettingOverride::set(2.75),
+        listener_mask: SettingOverride::set(0xFF),
+        fade_seconds: SettingOverride::set(60.0),
     };
     assert!(valid_high_level.validate_for_playback().is_ok());
 

@@ -1,4 +1,4 @@
-use acacia_zone::ZoneValue;
+use acacia_core::SettingOverride;
 use glam::Vec3;
 
 use crate::Atmosphere;
@@ -9,43 +9,43 @@ use crate::Atmosphere;
 #[zone_override(type_name = "acacia.environment.Atmosphere", resolve_mode = Ordered)]
 pub struct AtmosphereOverride {
     #[zone_field(blend = Step)]
-    pub enabled: ZoneValue<bool>,
+    pub enabled: SettingOverride<bool>,
     #[zone_field(blend = Lerp, units = "m")]
-    pub sea_level: ZoneValue<f32>,
+    pub sea_level: SettingOverride<f32>,
     #[zone_field(
         blend = Lerp,
         units = "km",
-        range = acacia_zone::ZoneRange { min: Some(0.0), max: Some(f64::from(f32::MAX)) }
+        range = acacia_core::SettingRange { min: Some(0.0), max: Some(f64::from(f32::MAX)) }
     )]
-    pub planet_radius: ZoneValue<f32>,
+    pub planet_radius: SettingOverride<f32>,
     #[zone_field(
         blend = Lerp,
         units = "km",
-        range = acacia_zone::ZoneRange { min: Some(0.0), max: Some(f64::from(f32::MAX)) }
+        range = acacia_core::SettingRange { min: Some(0.0), max: Some(f64::from(f32::MAX)) }
     )]
-    pub thickness: ZoneValue<f32>,
+    pub thickness: SettingOverride<f32>,
     #[zone_field(
         blend = Lerp,
         units = "1/km",
-        range = acacia_zone::ZoneRange { min: Some(0.0), max: Some(f64::from(f32::MAX)) }
+        range = acacia_core::SettingRange { min: Some(0.0), max: Some(f64::from(f32::MAX)) }
     )]
-    pub rayleigh: ZoneValue<Vec3>,
+    pub rayleigh: SettingOverride<Vec3>,
     #[zone_field(
         blend = Lerp,
         units = "1/km",
-        range = acacia_zone::ZoneRange { min: Some(0.0), max: Some(f64::from(f32::MAX)) }
+        range = acacia_core::SettingRange { min: Some(0.0), max: Some(f64::from(f32::MAX)) }
     )]
-    pub mie: ZoneValue<Vec3>,
+    pub mie: SettingOverride<Vec3>,
     #[zone_field(
         blend = Lerp,
         units = "1/km",
-        range = acacia_zone::ZoneRange { min: Some(0.0), max: Some(f64::from(f32::MAX)) }
+        range = acacia_core::SettingRange { min: Some(0.0), max: Some(f64::from(f32::MAX)) }
     )]
-    pub ozone: ZoneValue<Vec3>,
-    #[zone_field(blend = Lerp, range = acacia_zone::ZoneRange { min: Some(0.0), max: Some(f64::from(f32::MAX)) })]
-    pub haze: ZoneValue<f32>,
-    #[zone_field(blend = Lerp, range = acacia_zone::ZoneRange { min: Some(0.0), max: Some(1.0) })]
-    pub ground_albedo: ZoneValue<Vec3>,
+    pub ozone: SettingOverride<Vec3>,
+    #[zone_field(blend = Lerp, range = acacia_core::SettingRange { min: Some(0.0), max: Some(f64::from(f32::MAX)) })]
+    pub haze: SettingOverride<f32>,
+    #[zone_field(blend = Lerp, range = acacia_core::SettingRange { min: Some(0.0), max: Some(1.0) })]
+    pub ground_albedo: SettingOverride<Vec3>,
 }
 
 impl AtmosphereOverride {
@@ -65,15 +65,15 @@ impl AtmosphereOverride {
         ground_albedo: Vec3,
     ) -> Self {
         Self {
-            enabled: ZoneValue::inherit(enabled),
-            sea_level: ZoneValue::inherit(sea_level),
-            planet_radius: ZoneValue::inherit(planet_radius),
-            thickness: ZoneValue::inherit(thickness),
-            rayleigh: ZoneValue::inherit(rayleigh),
-            mie: ZoneValue::inherit(mie),
-            ozone: ZoneValue::inherit(ozone),
-            haze: ZoneValue::inherit(haze),
-            ground_albedo: ZoneValue::inherit(ground_albedo),
+            enabled: SettingOverride::inherit(enabled),
+            sea_level: SettingOverride::inherit(sea_level),
+            planet_radius: SettingOverride::inherit(planet_radius),
+            thickness: SettingOverride::inherit(thickness),
+            rayleigh: SettingOverride::inherit(rayleigh),
+            mie: SettingOverride::inherit(mie),
+            ozone: SettingOverride::inherit(ozone),
+            haze: SettingOverride::inherit(haze),
+            ground_albedo: SettingOverride::inherit(ground_albedo),
         }
     }
 

@@ -1,7 +1,8 @@
 use super::*;
 use acacia_core::AssetId;
+use acacia_core::SettingOverride;
 use acacia_loader::Handle;
-use acacia_zone::{Zone3D, ZoneProfile, ZoneShape3D, ZoneValue};
+use acacia_zone::{Zone3D, ZoneProfile, ZoneShape3D};
 
 fn zone(fixture: &mut Fixture, center: Vec3, radius: f32, coverage: f32, weight: f32) -> Entity {
     let profile = Handle::new(AssetId::new());
@@ -18,7 +19,7 @@ fn zone(fixture: &mut Fixture, center: Vec3, radius: f32, coverage: f32, weight:
                         .register()
                         .unwrap(),
                     crate::cloud_zone::CloudCoverageOverride {
-                        coverage: ZoneValue::set(coverage),
+                        coverage: SettingOverride::set(coverage),
                     },
                 )
                 .unwrap()

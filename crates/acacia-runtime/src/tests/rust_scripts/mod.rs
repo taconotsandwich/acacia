@@ -292,33 +292,36 @@ fn authored_fields_reach_a_script() {
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 #[test]
 fn native_zone_declarations_install_zones_and_skip_engine_owners() {
+    use acacia_core::{SettingBlend, SettingField, SettingSchema, SettingValue, SettingValueKind};
     use acacia_scripting_core::zone_schema_records::ZoneSchemaDeclaration;
-    use acacia_zone::{
-        ZoneBlend, ZoneFieldSchema, ZoneFieldValue, ZoneOverrideRegistry, ZoneResolveMode, ZoneSchema, ZoneValueKind,
-    };
+    use acacia_zone::{ZoneOverrideRegistry, ZoneResolveMode};
 
     let encode = |name: &str| -> Vec<u8> {
-        let schema = ZoneSchema::new(
+        let schema = SettingSchema::new(
             name.into(),
-            ZoneResolveMode::Ordered,
             vec![
-                ZoneFieldSchema::new(
+                SettingField::new(
                     "density".into(),
-                    ZoneValueKind::F32,
-                    ZoneFieldValue::F32(0.5),
-                    ZoneBlend::Lerp,
+                    SettingValueKind::F32,
+                    SettingValue::F32(0.5),
+                    SettingBlend::Lerp,
                     "Density".into(),
                     String::new(),
                     None,
                     Vec::new(),
                     None,
                     None,
+                    Vec::new(),
                 )
                 .unwrap(),
             ],
         )
         .unwrap();
-        let value = acacia_binary::to_value(&schema).unwrap();
+        let value = acacia_binary::to_value(acacia_zone::__private::SchemaBody::new(
+            &schema,
+            ZoneResolveMode::Ordered,
+        ))
+        .unwrap();
         acacia_binary::binary_value::encode(&value).unwrap()
     };
 
@@ -343,7 +346,7 @@ fn native_zone_declarations_install_zones_and_skip_engine_owners() {
         .resource::<ZoneOverrideRegistry>()
         .schemas()
         .into_iter()
-        .map(|s| s.type_name)
+        .map(|(schema, _)| schema.type_name)
         .collect();
     assert_eq!(registered, ["game.rs.Fog"]);
 }
