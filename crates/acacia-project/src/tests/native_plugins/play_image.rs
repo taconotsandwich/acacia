@@ -678,3 +678,83 @@ fn an_optional_test_crate_is_linked_only_into_explicit_test_images() {
 
 #[path = "play_image/locks.rs"]
 mod locks;
+
+fn publish_distinct(build: &ProjectImageBuild, body: &str) -> ProjectPlayImage {
+    emitter(build, &format!("{}\n# {body}", manifest_emission()));
+    build.publish(None, &|| false).unwrap()
+}
+
+fn image_directory(image: &ProjectPlayImage) -> &Path {
+    image.executable.parent().unwrap()
+}
+
+#[test]
+fn publishing_a_third_image_removes_the_oldest() {
+    if run_in_subprocess() {
+        return;
+    }
+    let (_temp, build) = fixture();
+    let first = publish_distinct(&build, "first");
+    let second = publish_distinct(&build, "second");
+    assert!(image_directory(&first).is_dir());
+    let third = publish_distinct(&build, "third");
+
+    assert!(!image_directory(&first).exists());
+    assert!(image_directory(&second).is_dir());
+    assert!(image_directory(&third).is_dir());
+}
+
+#[test]
+fn a_leased_image_survives_pruning_until_its_lease_drops() {
+    if run_in_subprocess() {
+        return;
+    }
+    let (_temp, build) = fixture();
+    let first = publish_distinct(&build, "first");
+    let lease = first.lease().unwrap();
+    publish_distinct(&build, "second");
+    publish_distinct(&build, "third");
+    assert!(first.executable.is_file());
+    drop(lease);
+
+    let fourth = publish_distinct(&build, "fourth");
+
+    assert!(!image_directory(&first).exists());
+    assert!(fourth.executable.is_file());
+    assert!(first.lease().is_err());
+}
+
+#[test]
+fn the_image_just_published_is_never_removed_even_when_it_is_the_oldest() {
+    if run_in_subprocess() {
+        return;
+    }
+    let (_temp, build) = fixture();
+    let first = publish_distinct(&build, "first");
+    publish_distinct(&build, "second");
+    publish_distinct(&build, "third");
+    assert!(!image_directory(&first).exists());
+
+    let again = publish_distinct(&build, "first");
+
+    assert_eq!(again.executable, first.executable);
+    assert!(again.executable.is_file());
+}
+
+#[test]
+fn server_publications_never_remove_the_image_the_receipt_names() {
+    if run_in_subprocess() {
+        return;
+    }
+    let (temp, mut build) = fixture();
+    let client = publish_distinct(&build, "client");
+    build.server = true;
+    publish_distinct(&build, "server one");
+    publish_distinct(&build, "server two");
+
+    assert!(client.executable.is_file());
+    assert_eq!(
+        ProjectPlayImage::load(temp.path()).unwrap().executable,
+        client.executable
+    );
+}

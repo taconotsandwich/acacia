@@ -16,6 +16,7 @@ pub mod engine_snapshot;
 mod engine_source;
 mod host_artifact;
 mod image_manifest;
+pub mod image_store;
 pub mod play_image;
 mod runtime_build;
 mod shared_build;

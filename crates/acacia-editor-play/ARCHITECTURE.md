@@ -53,7 +53,9 @@ Package: `acacia-editor`. Zone: tooling.
   child process, with request ids counting up.
 - `PlayChild`: a backend that starts a fresh child per entry, keeps the
   viewport, present target, frame slots and run mode the host set, and
-  applies them to each child it starts.
+  applies them to each child it starts. It holds a lease on the project's
+  Play image while the child runs it, so publishing newer images never
+  prunes it.
 
 `PlayInput::KeyText` carries a press and its text together across IPC.
 

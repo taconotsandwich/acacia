@@ -33,6 +33,7 @@ Package: none. Zone: tooling.
 | `native_plugins::play_image` | `ProjectImageBuild`, `ProjectImageBuildOptions`, `ProjectTestImage`, `ProjectPlayImage`, `PlayImageError`, `PlayImageBuildError`; `benchmarks` (`PlayImageBenchmarkError`) with `benchmarks` |
 | `native_plugins::editor_image`, `native_plugins::editor_native` | The Rust editor plugin image (`EditorImageError`); the plugins opted in to the editor process (`EditorNativeImageError`) |
 | `engine_snapshot` (in `native_plugins`) | `retain`, `inventory`, `RetainedSource`, `EngineSnapshotError`: the engine source as a copy |
+| `native_plugins::image_store` | `ImageLease` |
 | `engine_source`, `shared_build`, `host_artifact`, `runtime_build` (in `native_plugins`) | `EngineSource` pinning (`EngineSourceError`); `SharedBuildDir`; `prepare_host_importer_artifacts`; `build_runtime_plugins` |
 | `native_build` | `run_native_build_steps`, `run_host_dev_native_build_steps`, `bundle_with_native_build_outputs`, `NativeBuildContext`, `AndroidNativeToolchain` |
 | `platform` | Minimum OS versions shared across builds, bundles and native build steps (`MACOS_MIN_OS_VERSION`, `IOS_MIN_OS_VERSION`, `ANDROID_MIN_OS_VERSION`, `default_min_os_version`) |
@@ -103,14 +104,21 @@ uses `play/tests` (`project-tests`) and `ProjectTestImage::Editor` uses
    a Cargo build directory by engine, toolchain and target, holds a shared
    lock on it while in use, and prunes the least recently used directories
    beyond three only when no build holds one.
-5. Loading an image or editor image checks that it belongs to this
+5. Publishing an image keeps the newest two of an `images/` root and
+   removes the others, the image `current.json` names never among them.
+   `ImageLease` holds a shared lock on a lock file beside an image
+   directory (`ProjectPlayImage::lease`); pruning removes an image only
+   while it holds that lock exclusively, so a leased image survives, and
+   on Windows nothing deletes an executable that is still loaded. The Play
+   child holds a lease while it runs its image.
+6. Loading an image or editor image checks that it belongs to this
    project, its plugin set, its cache directory and an unchanged engine
    (`PlayImageError::EngineChanged`); a mismatch asks for a rebuild
    instead of loading stale code. Project open never compiles a Play image.
-6. Importer and editor plugin libraries are published as immutable
+7. Importer and editor plugin libraries are published as immutable
    snapshots under their digest, and refused before publication when they
    link dependencies the loader cannot use.
-7. `apply_changes` checks every file still holds the expected bytes
+8. `apply_changes` checks every file still holds the expected bytes
    before writing, writes atomically and rolls back written files on an
    error; the same changes applied in reverse undo it.
 8. Bundle and Play staging share the platform filters and the
