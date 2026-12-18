@@ -285,33 +285,42 @@ fn a_dependency_only_the_test_feature_turns_on_is_test_code() {
 }
 
 #[test]
-fn importer_and_editor_plugins_also_name_their_plugin_api() {
-    let importer = "[dependencies]\nacacia-asset = { path = \"x\" }\nacacia-dylib = { path = \"x\" }\n\
-                    acacia-import-protocol = { path = \"x\" }\n";
-    let (runtime, runtime_manifest) = project("runtime", ", importers = false", "", &[("game", importer)]);
-    let (_, _, dependency, use_instead) = refusal(&runtime, &runtime_manifest);
-    assert_eq!(dependency, "acacia-asset");
-    assert!(use_instead.starts_with("`acacia"), "{use_instead}");
-    let (importers, importers_manifest) = project("runtime", ", importers = true", "", &[("game", importer)]);
-    accepted(&importers, &importers_manifest);
+fn importer_and_editor_plugins_name_only_acacia_too() {
+    for (kind, dependency, use_instead) in [
+        (
+            ", importers = true",
+            "acacia-asset",
+            "`acacia::editor::assets` with feature `editor-assets`",
+        ),
+        (", importers = true", "acacia-dylib", "`acacia::plugin`"),
+        (
+            ", importers = false, editor = true",
+            "acacia-editor-rs",
+            "`acacia::editor` with feature `editor`",
+        ),
+        (", importers = false, editor = true", "acacia-dylib", "`acacia::plugin`"),
+        (", importers = false", "acacia-dylib", "`acacia::plugin`"),
+    ] {
+        let body = format!("[dependencies]\n{dependency} = {{ path = \"x\" }}\n");
+        let (project, manifest) = project("runtime", kind, "", &[("game", &body)]);
+        let (_, _, refused, instead) = refusal(&project, &manifest);
+        assert_eq!(
+            (refused.as_str(), instead.as_str()),
+            (dependency, use_instead),
+            "{kind}"
+        );
+    }
 
-    let editor = "[dependencies]\nacacia-dylib = { path = \"x\" }\nacacia-editor-rs = { path = \"x\" }\n";
-    let (editor_project, editor_manifest) =
-        project("runtime", ", importers = false, editor = true", "", &[("game", editor)]);
-    accepted(&editor_project, &editor_manifest);
-    let (importer_only, importer_only_manifest) = project("runtime", ", importers = true", "", &[("game", editor)]);
-    let (_, _, dependency, _) = refusal(&importer_only, &importer_only_manifest);
-    assert_eq!(dependency, "acacia-editor-rs");
-
-    let (plugin_abi, plugin_abi_manifest) = project(
+    let (project, manifest) = project(
         "runtime",
-        ", importers = false",
+        ", importers = true, editor = true",
         "",
-        &[("game", "[dependencies]\nacacia-dylib = { path = \"x\" }\n")],
+        &[(
+            "game",
+            "[dependencies]\nacacia = { path = \"x\", features = [\"importer\", \"editor\"] }\n",
+        )],
     );
-    let (_, _, dependency, use_instead) = refusal(&plugin_abi, &plugin_abi_manifest);
-    assert_eq!(dependency, "acacia-dylib");
-    assert_eq!(use_instead, "`acacia::plugin`");
+    accepted(&project, &manifest);
 }
 
 #[test]
@@ -401,7 +410,10 @@ fn every_facade_module_is_read_from_the_facade_source() {
     let source = std::fs::read_to_string(root.join("crates/acacia/src/lib.rs")).unwrap();
     let declared = source
         .lines()
-        .filter(|line| line.starts_with("pub use ") && (line.contains("::script") || !line.contains("::")))
+        .filter(|line| {
+            let text = line.trim_start();
+            text.starts_with("pub use ") && (text.contains("::script") || *line == text && !text.contains("::"))
+        })
         .count();
     let modules = super::facade_modules(&root);
     assert_eq!(modules.len(), declared);
@@ -426,4 +438,10 @@ fn every_facade_module_is_read_from_the_facade_source() {
             .any(|module| module.crate_name == "acacia-ui" && module.name == "ui")
     );
     assert!(modules.iter().all(|module| module.name != "net"));
+    assert!(modules.iter().any(|module| module.crate_name == "acacia-asset"
+        && module.name == "editor::assets"
+        && module.features == ["editor-assets"]));
+    assert!(modules.iter().any(|module| module.crate_name == "acacia-editor-rs"
+        && module.name == "editor::authoring"
+        && module.features == ["editor"]));
 }

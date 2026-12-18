@@ -2,10 +2,11 @@
 //!
 //! A game reaches the engine through `acacia`, the facade, and nothing else:
 //! every other engine crate is internal and can change or disappear in any
-//! engine update. Importer and editor plugins also name the crates their
-//! plugin API lives in. The check reads the plugin's `Cargo.toml` and that
-//! of every path crate it reaches, without running Cargo, so it fails
-//! before any build starts.
+//! engine update. That holds for every plugin kind: an importer plugin finds
+//! its API in `acacia::editor::assets` and an editor plugin in
+//! `acacia::editor`, both beside the plugin ABI in `acacia::plugin`. The
+//! check reads the plugin's `Cargo.toml` and that of every path crate it
+//! reaches, without running Cargo, so it fails before any build starts.
 
 use std::{
     collections::{BTreeSet, VecDeque},
@@ -14,11 +15,6 @@ use std::{
 
 use super::{FACADE, NativePluginError};
 
-/// What an importer plugin also names: the importer ABI, the protocol and the
-/// asset types its requests carry.
-const IMPORTER_API: [&str; 3] = ["acacia-asset", "acacia-dylib", "acacia-import-protocol"];
-/// What an editor plugin also names: the plugin ABI and the editor API.
-const EDITOR_API: [&str; 2] = ["acacia-dylib", "acacia-editor-rs"];
 /// The plugin feature whose optional dependencies only test builds link.
 const TEST_FEATURE: &str = "acacia-tests";
 /// The tables whose crates a build compiles into the plugin. Cargo compiles
@@ -33,19 +29,15 @@ pub(super) struct PluginCrate<'a> {
     /// The plugin features the project's `acacia.toml` turns on in every
     /// build.
     pub features: &'a [String],
-    pub importers: bool,
-    pub editor: bool,
 }
 
-/// Refuse the first engine crate other than `acacia` (and the plugin API
-/// crates of an importer or editor plugin) that the plugin, or a path crate
-/// it reaches through its normal and build dependencies, names.
+/// Refuse the first engine crate other than `acacia` that the plugin, or a
+/// path crate it reaches through its normal and build dependencies, names.
 ///
 /// An engine crate is a name with `crates/<name>/Cargo.toml` under
 /// `engine_root`; it is never read further. Manifests and names are visited
 /// in order, so the reported crate is the same on every run.
 pub(super) fn check(plugin: &PluginCrate<'_>, engine_root: &Path) -> Result<(), NativePluginError> {
-    let allowed = allowed(plugin);
     let workspace = workspace_dependencies(plugin.key, plugin.crate_dir)?;
     let mut visited = BTreeSet::from([plugin.crate_dir.to_path_buf()]);
     let mut pending = VecDeque::from([(plugin.crate_dir.to_path_buf(), plugin.cargo_manifest.clone(), true)]);
@@ -60,7 +52,7 @@ pub(super) fn check(plugin: &PluginCrate<'_>, engine_root: &Path) -> Result<(), 
                 .join("Cargo.toml")
                 .is_file()
             {
-                if !allowed.contains(dependency.package.as_str()) {
+                if dependency.package != FACADE {
                     return Err(NativePluginError::InternalEngineDependency {
                         plugin: plugin.key.to_owned(),
                         manifest: crate_dir.join("Cargo.toml"),
@@ -88,17 +80,6 @@ pub(super) fn check(plugin: &PluginCrate<'_>, engine_root: &Path) -> Result<(), 
         }
     }
     Ok(())
-}
-
-fn allowed(plugin: &PluginCrate<'_>) -> BTreeSet<&'static str> {
-    let mut allowed = BTreeSet::from([FACADE]);
-    if plugin.importers {
-        allowed.extend(IMPORTER_API);
-    }
-    if plugin.editor {
-        allowed.extend(EDITOR_API);
-    }
-    allowed
 }
 
 /// One dependency a manifest declares, with `workspace = true` resolved.
@@ -229,14 +210,24 @@ fn read_manifest(plugin: &str, path: &Path) -> Result<toml::Value, NativePluginE
 }
 
 /// Where `acacia` exposes what a game wanted from `dependency`: every facade
-/// module of the crate, or of its package's crate, and the features that turn
-/// each on, read from the facade's `src/lib.rs` and the package catalog.
+/// module of the crate, or of its package's crate, but those inside another of
+/// them, and the features that turn each on, read from the facade's
+/// `src/lib.rs` and the package catalog.
 fn use_instead(engine_root: &Path, dependency: &str) -> String {
     let modules = facade_modules(engine_root);
     let of = |name: &str| {
-        modules
+        let found = modules
             .iter()
             .filter(|module| module.crate_name == name)
+            .collect::<Vec<_>>();
+        found
+            .iter()
+            .filter(|module| {
+                !found
+                    .iter()
+                    .any(|outer| module.name.starts_with(&format!("{}::", outer.name)))
+            })
+            .copied()
             .collect::<Vec<_>>()
     };
     let package = acacia_engine_packages::catalog()
@@ -288,14 +279,18 @@ fn with_features(path: String, features: &[String]) -> String {
     }
 }
 
-/// One `pub use <crate>::script as <module>;` of the facade, or one
-/// `pub use <crate>::script::<module>;` for a crate whose script module
-/// holds a submodule per dimension, or one `pub use <crate> as <module>;`
-/// for a crate the facade exposes whole, with the features of the `#[cfg]`
-/// before it.
+/// One facade module that holds a crate's script API, with the features of
+/// the `#[cfg]` that turns it on. At the top level that is one
+/// `pub use <crate>::script as <module>;`, one `pub use <crate>::script::<module>;`
+/// for a crate whose script module holds a submodule per dimension, or one
+/// `pub use <crate> as <module>;` for a crate the facade exposes whole. Inside
+/// a module the facade declares, each `pub use <crate>::script::...` puts the
+/// crate in that module, under its own `#[cfg]` or that of the innermost
+/// module with one.
 struct FacadeModule {
     /// The package the module's crate is, the facade's renames resolved.
     crate_name: String,
+    /// Its path under `acacia`, such as `audio` or `editor::assets`.
     name: String,
     features: Vec<String>,
 }
@@ -317,13 +312,24 @@ fn facade_modules(engine_root: &Path) -> Vec<FacadeModule> {
             .and_then(toml::Value::as_str)
             .map_or(key, str::to_owned)
     };
+    let is_ident = |text: &str| !text.is_empty() && text.chars().all(|c| c.is_ascii_alphanumeric() || c == '_');
     let mut modules = Vec::new();
     let mut features = Vec::new();
-    // Only the facade's top-level items are its modules: what `__private`
-    // and `mathematics` re-export inside themselves is indented.
+    // The modules the facade declares around the current line, innermost
+    // last: the indentation of each `pub mod <name> {`, its name and the
+    // features of its `#[cfg]`. Only a `<crate>::script` path inside one puts
+    // a crate there, so what `__private` and `mathematics` re-export is not
+    // a module.
+    let mut declared: Vec<(usize, String, Vec<String>)> = Vec::new();
     for line in source.lines() {
-        if line.starts_with("#[cfg(") {
-            features = line
+        let text = line.trim_start();
+        let indent = line.len() - text.len();
+        if text == "}" && declared.last().is_some_and(|(open, ..)| *open == indent) {
+            declared.pop();
+            continue;
+        }
+        if text.starts_with("#[cfg(") {
+            features = text
                 .split("feature = \"")
                 .skip(1)
                 .filter_map(|rest| rest.split('"').next())
@@ -331,38 +337,64 @@ fn facade_modules(engine_root: &Path) -> Vec<FacadeModule> {
                 .collect();
             continue;
         }
-        let module = line
-            .strip_prefix("pub use ")
-            .and_then(|rest| rest.strip_suffix(';'))
-            .and_then(|rest| {
-                let (path, alias) = match rest.split_once(" as ") {
-                    Some((path, alias)) => (path, Some(alias)),
-                    None => (rest, None),
-                };
-                let (crate_ident, name) = match (path.split_once("::script"), alias) {
-                    (Some((crate_ident, "")), alias) => (crate_ident, alias.unwrap_or("script")),
-                    (Some((crate_ident, submodule)), alias) => {
-                        (crate_ident, alias.unwrap_or(submodule.strip_prefix("::")?))
-                    }
-                    (None, Some(alias)) => (path, alias),
-                    (None, None) => return None,
-                };
-                let is_ident =
-                    |text: &str| !text.is_empty() && text.chars().all(|c| c.is_ascii_alphanumeric() || c == '_');
-                (is_ident(crate_ident) && is_ident(name))
-                    .then(|| (package(crate_ident.replace('_', "-")), name.to_owned()))
-            });
-        if let Some((crate_name, name)) = module {
+        if let Some(name) = text.strip_prefix("pub mod ").and_then(|rest| rest.strip_suffix(" {")) {
+            declared.push((indent, name.to_owned(), std::mem::take(&mut features)));
+            continue;
+        }
+        let module = if declared.is_empty() {
+            top_level_module(text, is_ident)
+        } else {
+            text.strip_prefix("pub use ")
+                .and_then(|rest| rest.split_once("::script::"))
+                .filter(|(crate_ident, _)| is_ident(crate_ident))
+                .map(|(crate_ident, _)| {
+                    let path = declared.iter().map(|(_, name, _)| name.as_str()).collect::<Vec<_>>();
+                    (crate_ident, path.join("::"))
+                })
+        };
+        if let Some((crate_ident, name)) = module {
+            let features = if features.is_empty() {
+                declared
+                    .iter()
+                    .rev()
+                    .find(|(_, _, features)| !features.is_empty())
+                    .map(|(_, _, features)| features.clone())
+                    .unwrap_or_default()
+            } else {
+                std::mem::take(&mut features)
+            };
             modules.push(FacadeModule {
-                crate_name,
+                crate_name: package(crate_ident.replace('_', "-")),
                 name,
-                features: std::mem::take(&mut features),
+                features,
             });
-        } else if !line.starts_with("#[") {
+        } else if !text.starts_with("#[") {
             features.clear();
         }
     }
     modules
+}
+
+/// The crate and module name of one top-level `pub use` of the facade that
+/// re-exports a crate's script module or a crate whole.
+fn top_level_module(line: &str, is_ident: impl Fn(&str) -> bool) -> Option<(&str, String)> {
+    line.strip_prefix("pub use ")
+        .and_then(|rest| rest.strip_suffix(';'))
+        .and_then(|rest| {
+            let (path, alias) = match rest.split_once(" as ") {
+                Some((path, alias)) => (path, Some(alias)),
+                None => (rest, None),
+            };
+            let (crate_ident, name) = match (path.split_once("::script"), alias) {
+                (Some((crate_ident, "")), alias) => (crate_ident, alias.unwrap_or("script")),
+                (Some((crate_ident, submodule)), alias) => {
+                    (crate_ident, alias.unwrap_or(submodule.strip_prefix("::")?))
+                }
+                (None, Some(alias)) => (path, alias),
+                (None, None) => return None,
+            };
+            (is_ident(crate_ident) && is_ident(name)).then(|| (crate_ident, name.to_owned()))
+        })
 }
 
 #[cfg(test)]

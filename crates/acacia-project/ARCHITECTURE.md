@@ -29,7 +29,7 @@ Package: none. Zone: tooling.
 |---|---|
 | `manifest` | `ProjectManifest` and its sections; `load_persistence_settings`; project name and directory validation; `src/manifest/build_config.rs` holds `[build.host]` (`HostProfileSelectError`), `[build.release]`, `[build.features]`; `src/manifest/native_build.rs` holds `[build.native.<id>]` |
 | `scaffold` | `create_project` and `create_project_with_packages`; `src/scaffold/sample_templates.rs` reads the samples catalog of `acacia_paths::engine_source_root`, which gives each sample its label, description, icon name and order (`TemplatePreset`); `dotnet_project` writes `Sdk="Acacia.Sdk"` csproj, sln and `global.json` (pinning `.NET` SDK and `Acacia.Sdk`); `rust_project` anchors plugin path dependencies and gives a plugin's `acacia` dependency the dimensions the project's packages imply |
-| `native_plugins` | `resolve_native_plugins`, `prebuilt_native_plugins`, `DeclaredNativePlugin`, `ResolvedNativePlugin`, `NativePluginError`; `cargo_graph` asks `cargo metadata` for a crate's workspace root and target directory and `cargo tree` whether it links the script API (a direct dependency on `acacia-script-rs`, or on `acacia` with the `script` feature the crate itself turns on, which the facade's inverted feature tree shows); `crate_names_script_api` reads the same from the crate's own manifest and the project workspace's entries it inherits, without Cargo; `engine_dependencies` refuses a runtime project's plugin crate that names an engine crate other than `acacia` and its plugin API |
+| `native_plugins` | `resolve_native_plugins`, `prebuilt_native_plugins`, `DeclaredNativePlugin`, `ResolvedNativePlugin`, `NativePluginError`; `cargo_graph` asks `cargo metadata` for a crate's workspace root and target directory and `cargo tree` whether it links the script API (a direct dependency on `acacia-script-rs`, or on `acacia` with the `script` feature the crate itself turns on, which the facade's inverted feature tree shows); `crate_names_script_api` reads the same from the crate's own manifest and the project workspace's entries it inherits, without Cargo; `engine_dependencies` refuses a runtime project's plugin crate of any kind that names an engine crate other than `acacia` |
 | `native_plugins::play_image` | `ProjectImageBuild`, `ProjectImageBuildOptions`, `ProjectTestImage`, `ProjectPlayImage`, `PlayImageError`, `PlayImageBuildError`; `benchmarks` (`PlayImageBenchmarkError`) with `benchmarks` |
 | `native_plugins::editor_image`, `native_plugins::editor_native` | The Rust editor plugin image (`EditorImageError`); the plugins opted in to the editor process (`EditorNativeImageError`) |
 | `engine_snapshot` (in `native_plugins`) | `retain`, `inventory`, `RetainedSource`, `EngineSnapshotError`: the engine source as a copy |
@@ -130,9 +130,9 @@ uses `play/tests` (`project-tests`) and `ProjectTestImage::Editor` uses
    `.git`, such as a copy, is every file in it. Untracked files never
    ship. The play image benchmark's retained source is the same copy.
 10. A runtime project's `[native_plugins]` crates name no engine crate
-    but `acacia`; an importer plugin also names `acacia-asset`,
-    `acacia-dylib` and `acacia-import-protocol`, and an editor plugin
-    `acacia-dylib` and `acacia-editor-rs`. `engine_dependencies::check`
+    but `acacia`, whatever their kind: an importer plugin finds its API in
+    `acacia::editor::assets` and an editor plugin in `acacia::editor`,
+    beside the plugin ABI in `acacia::plugin`. `engine_dependencies::check`
     reads the plugin's manifest and every path crate it reaches through
     normal and build dependencies, without running Cargo, before any
     build; an engine crate is a name with `crates/<name>/Cargo.toml`
@@ -145,7 +145,11 @@ uses `play/tests` (`project-tests`) and `ProjectTestImage::Editor` uses
     (one per dimension where its script module splits them), read from
     the top-level `pub use <crate>::script as <module>`,
     `pub use <crate>::script::<module>` and `pub use <crate> as <module>`
-    lines of the facade's `src/lib.rs` and the package catalog.
+    lines of the facade's `src/lib.rs`, the `pub use <crate>::script::...`
+    lines inside a module it declares, such as `editor::assets`, with the
+    `#[cfg]` of the line or of the innermost module with one, and the
+    package catalog. A crate fed into a module and its submodules is
+    named by the outermost.
 
 ## Dependencies
 

@@ -8,7 +8,7 @@
 const PROBE_PLUGIN_SOURCE: &str = r#"use std::ffi::c_void;
 use std::io::Write;
 
-use acacia_dylib::{export_plugin, EditorService, PluginHost, EDITOR_SERVICE, EDITOR_SERVICE_VERSION, PLUGIN_OK};
+use acacia::plugin::{export_plugin, EditorService, PluginHost, EDITOR_SERVICE, EDITOR_SERVICE_VERSION, PLUGIN_OK};
 
 const GENERATION: i32 = GENERATION_VALUE;
 const EVENTS: &str = EVENTS_PATH;
@@ -263,18 +263,19 @@ fn stage_probe_project(root: &Path, project: &Path, editor_dll: &Path, events: &
 
     let plugin = project.join("plugins/probe");
     std::fs::create_dir_all(plugin.join("src")).expect("create plugin crate");
-    let dylib = serde_json::to_string(root.join("crates/acacia-dylib").to_str().unwrap()).unwrap();
+    let facade = serde_json::to_string(root.join("crates/acacia").to_str().unwrap()).unwrap();
     std::fs::write(
         plugin.join("Cargo.toml"),
         format!(
             "[package]\nname = \"probe\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\n\
-             [lib]\ncrate-type = [\"cdylib\"]\n\n[dependencies]\nacacia-dylib = {{ path = {dylib} }}\n"
+             [lib]\ncrate-type = [\"cdylib\"]\n\n[dependencies]\n\
+             acacia = {{ path = {facade}, default-features = false, features = [\"std\"] }}\n"
         ),
     )
     .expect("write plugin manifest");
     acacia_project::cargo_workspace::write_default(project, &["plugins/probe"])
         .expect("write project workspace");
-    // The workspace lock pins every crate acacia-dylib needs, so the plugin
+    // The workspace lock pins every crate acacia needs, so the plugin
     // resolves from the local registry cache.
     std::fs::copy(root.join("Cargo.lock"), project.join("Cargo.lock")).expect("copy lockfile");
     write_probe_plugin(project, 1, events);

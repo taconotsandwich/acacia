@@ -3,6 +3,47 @@
 version = 4
 
 [[package]]
+name = "acacia"
+version = "0.1.0"
+dependencies = [
+ "acacia-app",
+ "acacia-asset",
+ "acacia-core",
+ "acacia-curve",
+ "acacia-dylib",
+ "acacia-ecs",
+ "acacia-loader",
+ "acacia-node",
+ "acacia-script-rs",
+ "glam",
+ "uuid",
+]
+
+[[package]]
+name = "acacia-api-desc"
+version = "0.1.0"
+dependencies = [
+ "thiserror",
+ "uuid",
+ "xxhash-rust",
+]
+
+[[package]]
+name = "acacia-app"
+version = "0.1.0"
+dependencies = [
+ "acacia-binary",
+ "acacia-core",
+ "acacia-ecs",
+ "acacia-events",
+ "acacia-paths",
+ "serde",
+ "thiserror",
+ "tracing",
+ "web-sys",
+]
+
+[[package]]
 name = "acacia-asset"
 version = "0.1.0"
 dependencies = [
@@ -50,6 +91,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-curve"
+version = "0.1.0"
+dependencies = [
+ "acacia-core",
+ "acacia-value",
+ "glam",
+ "libm",
+ "serde",
+]
+
+[[package]]
 name = "acacia-derive"
 version = "0.1.0"
 dependencies = [
@@ -77,6 +129,45 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-ecs"
+version = "0.1.0"
+dependencies = [
+ "acacia-binary",
+ "acacia-core",
+ "acacia-derive",
+ "glam",
+ "hashbrown",
+ "serde",
+ "smallvec",
+ "tracing",
+ "uuid",
+ "web-time",
+]
+
+[[package]]
+name = "acacia-engine-identity"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "toml",
+ "tracing",
+]
+
+[[package]]
+name = "acacia-events"
+version = "0.1.0"
+dependencies = [
+ "acacia-core",
+ "acacia-ecs",
+ "acacia-value",
+ "glam",
+ "hashbrown",
+ "serde",
+ "uuid",
+]
+
+[[package]]
 name = "acacia-ffi-abi"
 version = "0.1.0"
 dependencies = [
@@ -97,6 +188,69 @@ dependencies = [
  "serde",
  "serde_json",
  "thiserror",
+]
+
+[[package]]
+name = "acacia-input-core"
+version = "0.1.0"
+dependencies = [
+ "acacia-core",
+ "acacia-ecs",
+ "foldhash",
+ "hashbrown",
+ "serde",
+ "xxhash-rust",
+]
+
+[[package]]
+name = "acacia-inspection"
+version = "0.1.0"
+dependencies = [
+ "acacia-app",
+ "acacia-binary",
+ "acacia-core",
+ "acacia-ecs",
+ "serde",
+ "thiserror",
+ "uuid",
+]
+
+[[package]]
+name = "acacia-loader"
+version = "0.1.0"
+dependencies = [
+ "acacia-app",
+ "acacia-asset",
+ "acacia-binary",
+ "acacia-core",
+ "acacia-ecs",
+ "acacia-engine-identity",
+ "acacia-inspection",
+ "hashlink",
+ "serde",
+ "thiserror",
+ "tracing",
+ "uuid",
+]
+
+[[package]]
+name = "acacia-node"
+version = "0.1.0"
+dependencies = [
+ "acacia-api-desc",
+ "acacia-app",
+ "acacia-binary",
+ "acacia-core",
+ "acacia-derive",
+ "acacia-ecs",
+ "acacia-loader",
+ "acacia-script-fields",
+ "glam",
+ "serde",
+ "thiserror",
+ "tracing",
+ "uuid",
+ "xxhash-rust",
 ]
 
 [[package]]
@@ -129,6 +283,128 @@ version = "0.1.0"
 dependencies = [
  "hashbrown",
  "spin",
+]
+
+[[package]]
+name = "acacia-script-fields"
+version = "0.1.0"
+dependencies = [
+ "acacia-api-desc",
+ "acacia-binary",
+ "acacia-core",
+ "acacia-ecs",
+ "glam",
+ "xxhash-rust",
+]
+
+[[package]]
+name = "acacia-script-host"
+version = "0.1.0"
+dependencies = [
+ "acacia-api-desc",
+ "acacia-binary",
+ "acacia-core",
+ "acacia-curve",
+ "acacia-dylib",
+ "acacia-ecs",
+ "acacia-input-core",
+ "acacia-loader",
+ "acacia-script-fields",
+ "acacia-script-manifest",
+ "acacia-script-time",
+ "acacia-scripting-core",
+ "acacia-tree",
+ "glam",
+ "linkme",
+ "serde_json",
+ "uuid",
+]
+
+[[package]]
+name = "acacia-script-manifest"
+version = "0.1.0"
+dependencies = [
+ "acacia-scripting-tools",
+ "serde",
+ "serde_json",
+ "thiserror",
+]
+
+[[package]]
+name = "acacia-script-rs"
+version = "0.1.0"
+dependencies = [
+ "acacia-api-desc",
+ "acacia-script-host",
+ "acacia-script-rs-derive",
+ "acacia-script-time",
+]
+
+[[package]]
+name = "acacia-script-rs-derive"
+version = "0.1.0"
+dependencies = [
+ "acacia-api-desc",
+ "acacia-script-manifest",
+ "acacia-scripting-tools",
+ "proc-macro2",
+ "quote",
+ "syn 3.0.9",
+]
+
+[[package]]
+name = "acacia-script-time"
+version = "0.1.0"
+dependencies = [
+ "acacia-app",
+ "acacia-ecs",
+]
+
+[[package]]
+name = "acacia-scripting-core"
+version = "0.1.0"
+dependencies = [
+ "acacia-binary",
+ "acacia-core",
+ "acacia-ecs",
+ "acacia-events",
+ "acacia-ffi-abi",
+ "acacia-script-fields",
+ "acacia-script-time",
+ "glam",
+ "linkme",
+ "serde",
+ "xxhash-rust",
+]
+
+[[package]]
+name = "acacia-scripting-tools"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "acacia-tree"
+version = "0.1.0"
+dependencies = [
+ "acacia-binary",
+ "acacia-core",
+ "glam",
+ "libm",
+ "serde",
+ "uuid",
+ "xxhash-rust",
+]
+
+[[package]]
+name = "acacia-value"
+version = "0.1.0"
+dependencies = [
+ "acacia-core",
+ "glam",
+ "serde",
 ]
 
 [[package]]
@@ -401,6 +677,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "hashlink"
+version = "0.12.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a596f1b20ed2cc5ecac41a164aaebc7258057060f06c0cf7a2ba3991ee7990fb"
+dependencies = [
+ "hashbrown",
+]
+
+[[package]]
 name = "hex"
 version = "0.4.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -564,9 +849,7 @@ checksum = "cf8baf1c55e62ffcace7a9f06f4bd9cd3f0c4beb022d3b367256b91b87513d98"
 name = "native-importer-workflow"
 version = "0.1.0"
 dependencies = [
- "acacia-asset",
- "acacia-dylib",
- "acacia-import-protocol",
+ "acacia",
 ]
 
 [[package]]
@@ -855,9 +1138,9 @@ checksum = "0c790de23124f9ab44544d7ac05d60440adc586479ce501c1d6d7da3cd8c9cf5"
 
 [[package]]
 name = "smallvec"
-version = "1.16.6"
+version = "1.16.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3244542535d5de959d90ec55d1b5ff0fd2bb7b1310223907d5f11932847f7b59"
+checksum = "d0d5d4b1981b8bbbb7aed204cae5726d683d5d6ac7e74ec54122ea28f315e7c8"
 
 [[package]]
 name = "spin"
@@ -1091,6 +1374,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "web-sys"
+version = "0.3.107"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d7d179596ff5ec0f6de4db64d54011bde6289cc49603d3a6e4ce3f329207ab88"
+dependencies = [
+ "js-sys",
+ "wasm-bindgen",
+]
+
+[[package]]
+name = "web-time"
+version = "1.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5a6580f308b1fad9207618087a65c04e7a10bc77e02c8e84e9b00dd4b12fa0bb"
+dependencies = [
+ "js-sys",
+ "wasm-bindgen",
+]
+
+[[package]]
 name = "winapi-util"
 version = "0.1.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1119,6 +1422,12 @@ name = "winnow"
 version = "1.0.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8c3b93199df0ab874cdf0c6a94f0a0dc3423fe41f1cafb62b8bd7b1deb277aef"
+
+[[package]]
+name = "xxhash-rust"
+version = "0.8.19"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "550a2b930b62486a393c52d5c3b84bff264b28aa437ed64694d31e93b1757af7"
 
 [[package]]
 name = "zeroize"

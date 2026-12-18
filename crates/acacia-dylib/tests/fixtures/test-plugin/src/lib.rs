@@ -1,15 +1,15 @@
 use std::path::PathBuf;
 
-use acacia_asset::{
+use acacia::editor::assets::{
     invoke_importer, AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest,
-    ImportExecuteRequest, ImportResult, ImportStage, Importer, ImporterMetadata,
-    ImporterSettingsSchema,
+    ImportExecuteRequest, ImportProgressSink, ImportResult, ImportStage, Importer,
+    ImporterMetadata, ImporterSettingsSchema,
 };
-use acacia_dylib::{
-    export_plugin, release_owned_native_importer_response, set_last_error, NativeBytes,
-    NativeImporterDeclaration, NativeImporterManifest, NativeImporterResponse, NATIVE_IMPORTER_ABI,
+use acacia::plugin::{
+    decode_importer_request, encode_importer_response, export_plugin,
+    release_owned_native_importer_response, set_last_error, NativeBytes, NativeImporterDeclaration,
+    NativeImporterManifest, NativeImporterResponse, NATIVE_IMPORTER_ABI,
 };
-use acacia_import_protocol::{decode_importer_request, encode_importer_response};
 
 include!("test_plugin_exports.rs");
 
@@ -79,7 +79,7 @@ impl Importer for FixtureImporter {
     fn execute(
         &self,
         request: &ImportExecuteRequest,
-        _progress: &mut dyn acacia_asset::ImportProgressSink,
+        _progress: &mut dyn ImportProgressSink,
     ) -> Result<ImportResult, AssetRegistryError> {
         let output_path = request.output_path(request.asset_id());
         let source = std::fs::read(request.source_path())?;

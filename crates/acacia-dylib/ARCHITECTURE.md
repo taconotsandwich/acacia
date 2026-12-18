@@ -134,9 +134,13 @@ and only then unloads the old image.
 - `tests/fixtures/`: one plugin per case. The `script-*` fixtures are
   built by `acacia-editor-runtime` tests. `script-plugin` is a game's
   runtime plugin, so it names only the `acacia` facade; the image that
-  publishes its script manifest is the `emit` package beside it. acacia-bindgen's
+  publishes its script manifest is the `emit` package beside it.
+  `test-plugin`, an importer plugin, names only the facade too, with
+  `editor-assets` and without `script`, so it loads as a library, and so does
+  `linked-plugin-b`, as the export table acacia-bindgen generates for it
+  names `acacia::plugin`. acacia-bindgen's
   `generated_fixtures_match_their_api_files` checks the committed
-  bindings of `c-plugin` and `linked-host`.
+  bindings of `c-plugin`, `linked-host` and `test-plugin`.
 - Steps: `breadth.acacia-dylib`, `breadth.acacia-dylib.native-importer`,
   `breadth.acacia-dylib.hot-reload` (runs `test_reload` by name),
   `isolation.engine-no-std-aarch64-check`.

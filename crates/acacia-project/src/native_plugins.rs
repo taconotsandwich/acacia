@@ -411,7 +411,7 @@ pub fn crate_names_script_api(project_dir: &Path, crate_path: &str) -> Option<bo
 
 /// The selected plugins the engine builds from crates. Built libraries are
 /// [`prebuilt_native_plugins`]. A runtime project's plugin crates name no
-/// engine crate but `acacia` and their plugin API: see
+/// engine crate but `acacia`, whatever their kind: see
 /// [`engine_dependencies::check`].
 fn declared_native_plugins(
     project_dir: &Path,
@@ -423,7 +423,7 @@ fn declared_native_plugins(
         .iter()
         .filter(|(_, dependency)| select(dependency))
         .filter_map(|(key, dependency)| match &dependency.source {
-            NativePluginSource::Crate { path, features } => Some((key, dependency, path, features)),
+            NativePluginSource::Crate { path, features } => Some((key, path, features)),
             NativePluginSource::Library(_) => None,
         })
         .collect::<Vec<_>>();
@@ -432,7 +432,7 @@ fn declared_native_plugins(
 
     entries
         .into_iter()
-        .map(|(key, dependency, path, features)| {
+        .map(|(key, path, features)| {
             validate_plugin_key(key)?;
             let crate_dir_path = project_dir.join(path);
             let crate_dir =
@@ -470,8 +470,6 @@ fn declared_native_plugins(
                         crate_dir: &crate_dir,
                         cargo_manifest: &cargo_manifest,
                         features: &features.features,
-                        importers: dependency.importers,
-                        editor: dependency.editor,
                     },
                     &engine_root,
                 )?;
