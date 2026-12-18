@@ -1,9 +1,9 @@
 # acacia-ui-script
 
-The presentation surface a Rust script reads and writes: a command queue,
-a published snapshot and an action event stream over mounted UI
-documents, plus a proxy that offers the same surface on a thread that
-holds no UI world.
+The presentation surface a Rust script reads and writes: a command queue, a
+published snapshot and an action event stream over mounted UI documents,
+plus a proxy that offers the same surface on a thread that holds no UI
+world.
 
 Package: `acacia-ui`. Zone: runtime.
 
@@ -14,12 +14,12 @@ Package: `acacia-ui`. Zone: runtime.
   (a resource it reads) and `UIActionEvent` (an ECS event), and the three
   systems that move them through the frame.
 - Routes each canonical `UIPresentationCommand` of `acacia-ui-api` to the
-  mounted instance that owns its target and calls the presentation
-  functions of `acacia-ui-mount`; it decides no facet's meaning itself.
-- Runs canonical command batches directly
-  (`execute_presentation_message`) and applies batches recorded on
-  another thread (`apply_presentation_messages`).
-- Never hands a script a document, node, style or layout box.
+  mounted instance that owns its target and calls the presentation functions
+  of `acacia-ui-mount`; it decides no facet's meaning itself.
+- Runs canonical command batches directly (`execute_presentation_message`)
+  and applies batches recorded on another thread
+  (`apply_presentation_messages`).
+- Never hands a script a document, node, style or layout box; no `unsafe`.
 
 ## Layout
 
@@ -40,61 +40,61 @@ Package: `acacia-ui`. Zone: runtime.
 ## Key types
 
 - `UIPresentationCommands`: the queue. Each builder returns the
-  `UICommandId` the next snapshot answers; text keys and values are
-  interned in its arena. `declare_access` chooses which elements the
-  snapshot carries, kept in slot order.
+  `UICommandId` the next snapshot answers; text keys and values are interned
+  in its arena. `declare_access` chooses which elements the snapshot
+  carries, kept in slot order.
 - `UIPresentationSnapshot`: one frame's documents (identity, mount
   generation, focus, declared element records) and the results of the
   commands it retired, read through accessors over its arena.
-- `UIActionEvent`: the canonical `acacia-ui-api` action record wrapped as
-  an `Event`, with the producing canvas and a copy of every byte its
-  payload names. Scripts can read the dispatch phase, the property
-  edited by input and change actions, and whether the action is
-  cancelable. Authored event attributes deliver passive records. A synchronous `UIEvent` controls the default during dispatch.
+- `UIActionEvent`: the canonical `acacia-ui-api` action record wrapped as an
+  `Event`, with the producing canvas and a copy of every byte its payload
+  names. Scripts can read the dispatch phase, the property edited by input
+  and change actions, and whether the action is cancelable. Authored event
+  attributes deliver passive records. A synchronous `UIEvent` controls the
+  default during dispatch.
 - `UIPresentationProxy`: thread-confined; answers what it can without the
-  world and records writes for the owning thread.
+  world, records writes for the owner.
 
 ## Flow
 
-1. `EarlyUpdate`: `ui_script_action_publish_system` copies the actions
-   past `UIScriptActionCursor` out of the engine event queue and swaps
-   the `UIActionEvent` queue, so scripts see this frame's actions.
-2. Scripts write commands during `Update`.
-3. `LateUpdate`, before style: `ui_script_command_system` forwards a
-   frame request to `FrameDemand`, takes the queue, applies every command
-   except geometry reads (a `RECT` get, a window hit test), which wait,
-   and holds the results in `UIScriptCommandResults`.
-4. `LateUpdate`, after layout, semantics and cursor:
+1. `EarlyUpdate`: `ui_script_action_publish_system` copies the actions past
+   `UIScriptActionCursor` out of the engine event queue and swaps the
+   `UIActionEvent` queue, so scripts see this frame's actions.
+2. Scripts write commands during `Update`. `LateUpdate`, before style:
+   `ui_script_command_system` forwards a frame request to `FrameDemand`,
+   takes the queue, applies every command except geometry reads (a `RECT`
+   get, a window hit test), which wait, and holds the results in
+   `UIScriptCommandResults`.
+3. `LateUpdate`, after layout, semantics and cursor:
    `ui_script_snapshot_system` answers the held reads in their written
    positions, projects the declared elements and publishes the snapshot,
    then asks for another frame when it or the action stream holds news.
-5. Across threads: the owning world keeps a `UIPresentationForwarder`
-   and sends a `UIPresentationForward` each frame, which the proxy takes
-   with `receive`. The proxy's thread hands back the batches it recorded
+4. Across threads: the owning world keeps a `UIPresentationForwarder` and
+   sends a `UIPresentationForward` each frame, which the proxy takes with
+   `receive`. The proxy's thread hands back the batches it recorded
    (`take_recorded`), and the owner applies them with
    `apply_presentation_messages` before its next layout.
 
 ## Invariants and decisions
 
 1. Every command with a readable identity gets exactly one result, in
-   written order; a command naming nothing mounted is refused, never
-   dropped.
-2. Commands apply before style, layout and paint, so a write shows in
-   the same frame; geometry reads are answered after layout, so they
-   report the box this frame lays out.
-3. Publishing replaces the whole snapshot, so a reader never sees half
-   of two frames. A frame that retired no command and changed no mount
-   keeps its documents instead of projecting them again.
+   written order; a command naming nothing mounted is refused.
+2. Commands apply before style, layout and paint, so a write shows in the
+   same frame; geometry reads are answered after layout, so they report the
+   box this frame lays out.
+3. Publishing replaces the whole snapshot, so a reader never sees half of
+   two frames. A frame that retired no command and changed no mount keeps
+   its documents instead of projecting them again.
 4. A `UIActionEvent` owns copies of its bytes, because the stream's
-   retention is bounded. The cursor reports an overrun and restarts at
-   the oldest retained action rather than dropping actions silently.
+   retention is bounded. The cursor reports an overrun and restarts at the
+   oldest retained action rather than dropping actions silently.
 5. The proxy refuses a whole batch that reads live presentation
-   (`UIProxyError::NeedsWorld`) instead of guessing; a write the owner
-   later refuses is logged where it is decided.
+   (`UIProxyError::NeedsWorld`) instead of guessing; a write the owner later
+   refuses is logged where it is decided.
 6. A window command meets the window's canvases in the order
    `acacia-ui-mount`'s `routing_order` gives, topmost first and a mounted
-   canvas just ahead of its host: focus clears and moves, and a hit test
-   lands, on the canvas a click there would reach.
+   canvas just ahead of its host: focus and hit tests land on the canvas a
+   click there would reach.
 7. Listener registration requires a world and is refused by the proxy.
    `execute_presentation_message` takes the caller's resolver, which turns
    an `AddEventListener`'s `callback` value into the `UIListenerCallback`
@@ -107,7 +107,6 @@ Package: `acacia-ui`. Zone: runtime.
    teardown calls `remove_listeners_of` to drop a Rust script instance's,
    and managed play's administrative reset in `acacia-runtime` calls it to
    drop every managed one.
-8. The crate forbids `unsafe` code.
 
 ## Dependencies
 
@@ -120,33 +119,32 @@ Package: `acacia-ui`. Zone: runtime.
   `dependency_contract`).
 - Dependents: `acacia-ui` (registers the systems and resources),
   `acacia-ui-ffi` (direct execution and the bound proxy),
-  `acacia-editor-app`, `acacia-editor-ui`, `acacia-launcher-ui`, the
-  editor shells of `acacia-graph-editor`, `acacia-timeline-editor` and
+  `acacia-editor-app`, `acacia-editor-ui`, `acacia-launcher-ui`, the editor
+  shells of `acacia-graph-editor`, `acacia-timeline-editor` and
   `acacia-animation3d-editor`, `acacia-ui-editor` and `acacia-runtime`.
 
 ## Features
 
-- `test-support`: exposes `test_support`, canonical batch and pointer
-  helpers; `acacia-ui` turns it on for its tests.
+- `test-support`: exposes `test_support` (canonical batch and pointer
+  helpers); `acacia-ui` turns it on for its tests.
 
 ## Testing
 
 - `src/tests/` drives the surface by hand, without input or paint:
-  `world.rs` mounts canvases and runs the script passes between the
-  mount crate's style, layout and semantics passes. The queue and the
-  arena (`queue.rs`, `arena.rs`), the command and snapshot passes
-  (`commands.rs`, `snapshot.rs`), the action stream (`actions.rs`),
-  direct execution (`direct.rs`) and the proxy (`proxy.rs`) each have a
-  file. Tests that run a whole frame, input and paint included, live in
+  `world.rs` mounts canvases and runs the script passes between the mount
+  crate's style, layout and semantics passes. Each of the queue and arena
+  (`queue.rs`, `arena.rs`), the command and snapshot passes (`commands.rs`,
+  `snapshot.rs`), the action stream (`actions.rs`), direct execution
+  (`direct.rs`) and the proxy (`proxy.rs`) has a file. Tests that run a
+  whole frame, input and paint included, live in
   `crates/acacia-ui/src/tests/lib/frame/script/`.
 - Steps: `breadth.acacia-ui-script`; `breadth.acacia-ui` runs the frame
-  tests; `breadth.acacia-ui-ffi` runs cross-thread presentation through
-  the proxy.
+  tests; `breadth.acacia-ui-ffi` runs cross-thread proxy presentation.
 
 ## Entry points
 
 - The three systems, which `acacia-ui`'s plugin schedules in
-  `UI_EARLY_INPUT_SET`, `UI_PRE_STYLE_SET` and `UI_POST_CURSOR_SET`.
-- `execute_presentation_message`, `apply_presentation_messages`,
+  `UI_EARLY_INPUT_SET`, `UI_PRE_STYLE_SET` and `UI_POST_CURSOR_SET`;
+  `execute_presentation_message`, `apply_presentation_messages`,
   `remove_listeners_of` and `UIPresentationProxy::bind`.
 - `script`: opt-in script surface re-exporting `UIEvent`.

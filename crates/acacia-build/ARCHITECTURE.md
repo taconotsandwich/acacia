@@ -17,8 +17,8 @@ Package: none. Zone: tooling.
   `BuildProfile`, `ManagedHostMode`, `ResolvedBuildTarget`) and the bundle
   formats: a signed macOS `.app`, Windows and Linux folders, an Android
   Gradle project, an iOS Xcode project, a Web bundle, a bare-metal host.
-- Owns `validate_dlc`, which checks a DLC catalog against its base.
-- Refuses `ImportRole::Editor` for player builds. App-host project tests
+- Owns `validate_dlc`, which checks a DLC catalog against its base, and
+  refuses `ImportRole::Editor` for player builds. App-host project tests
   compile scripts into the editor's script output directory.
 - Reads no user override from the environment: the binary entry point
   reads `EnvOverrides` (`ACACIA_CODESIGN_IDENTITY`,
@@ -46,10 +46,10 @@ Package: none. Zone: tooling.
   resolved engine packages, target, profile, role, host selection, build,
   cache and asset directories, the engine source and output roots
   (`acacia-paths`, resolved once beside the engine identity) every step
-  reads, and what earlier steps hand to later ones (plugin outputs,
-  script reference fields, zone schemas). A build
-  writes under the project's `builds` directory, by target and profile
-  (by host profile for `bare`); a server build adds a `server` level.
+  reads, and what earlier steps hand to later ones (plugin outputs, script
+  reference fields, zone schemas). A build writes under the project's
+  `builds` directory, by target and profile (by host profile for `bare`);
+  a server build adds a `server` level.
 - `BuildOptions`: what a caller may change without editing the project:
   host profile, managed mode, AOT, startup node, bundle directory, import
   worker and cache retry, size report, runtime-only plugin features.
@@ -82,10 +82,10 @@ measure the bundle. The import service shuts down after node packing.
    another engine checkout fails `validate_generated_host_graph`. Host
    graphs are judged without proc-macros against `GeneratedHostPolicy`:
    only a dev build that reloads plugin libraries admits `hot-reload`.
-3. Dev and release share the `BuildFeaturesSection` mapping. The build
-   checks or derives `node_references` from `PackedNodeCapabilities`.
-   The package set and `catalog.bin` select package features and decoders.
-   Dev adds tooling and can reload plugins. Release applies the log ceiling.
+3. Dev and release share the `BuildFeaturesSection` mapping, checking or
+   deriving `node_references` from `PackedNodeCapabilities`; the package set
+   and `catalog.bin` select features and decoders. Dev adds tooling and can
+   reload plugins; release applies the log ceiling.
 4. Packed nodes store descriptor-id component keys. World packing
    rewrites authored names through `acacia_import::authoring_components`;
    imported nodes arrive in that form from the node importer and are not
@@ -94,14 +94,13 @@ measure the bundle. The import service shuts down after node packing.
 5. The runtime build receipt is written only if the engine identity is
    unchanged since the build started (`require_unchanged`).
 6. Release builds remap home, cargo, engine and project paths
-   (`release_paths`). `wasm-bindgen` runs at the version in the
-   engine source's `Cargo.lock`.
-7. The size report is read-only and best-effort: it never fails a build.
-8. A managed engine build passes the `EngineBuildSettings` root inside
+   (`release_paths`). `wasm-bindgen` runs at the version in the engine
+   source's `Cargo.lock`. The size report never fails a build.
+7. A managed engine build passes the `EngineBuildSettings` root inside
    the context's engine output root as `AcaciaDotnetOutputRoot` and holds
    its `.lock` (`DotnetOutput`); the whole engine's plain editor build
    owns its `dotnet`. No output root fails the build (`BuildError::Paths`).
-9. App-host test builds compile project scripts with the editor-flavor
+8. App-host test builds compile project scripts with the editor-flavor
    settings and reference `Acacia.Editor.dll`. Their assembly list and
    weaver outputs use the editor paths from `acacia-paths`.
 
@@ -112,31 +111,29 @@ measure the bundle. The import service shuts down after node packing.
   `acacia-fs`, `acacia-file-lock`, `acacia-process-supervisor`,
   `acacia-engine-identity`.
 - Content: `acacia-import`, `acacia-asset`, `acacia-loader`, `acacia-node`,
-  `acacia-binary`, `acacia-zone`; package crates (rendering, physics,
-  audio, UI, particles, ...) behind their package features, for
-  descriptor schemas and validation; `-shader-aot` crates for shaders.
+  `acacia-binary`, `acacia-zone`; package crates (rendering, physics, audio,
+  UI, particles, ...) behind their package features, for descriptor schemas
+  and validation; `-shader-aot` crates for shaders.
 - Scripting: `acacia-scripting-build`, `acacia-script-manifest`,
-  `acacia-script-fields`, `acacia-script-host`, `acacia-bindgen`.
-- `acacia-editor-protocol` for `BuildReport` and stage timings.
+  `acacia-script-fields`, `acacia-script-host`, `acacia-bindgen`;
+  `acacia-editor-protocol` for `BuildReport` and stage timings.
 - Dependents: `acacia-cli`, `acacia-run`, `acacia-test-runner`,
   `acacia-dev-bundle`, `acacia-dev-fixtures`.
 
 ## Features
 
 - One feature per engine package, all on by default, generated by
-  `just packages sync --write`. Each forwards to `acacia-import` and
-  turns on the crates that package needs at build time: `acacia-rendering`
-  adds the shader library and `package_shaders`, the particle features
-  the emitter check, `acacia-input` the input asset check. `acacia-cli`,
-  `acacia-run` and `acacia-test-runner` forward their package features.
+  `just packages sync --write`. Each forwards to `acacia-import` and turns
+  on the crates that package needs at build time: `acacia-rendering` adds
+  the shader library and `package_shaders`, the particle features the
+  emitter check, `acacia-input` the input asset check.
 
 ## Testing
 
 - `src/tests/` mirrors the modules; `src/tests/build` builds fixture
   projects end to end (NativeAOT, no-std, embedded Rust, Web) through the
   import worker staged beside the test (`fixture_import_worker_path`).
-- Package tests follow their feature gates. Particle pack tests take the
-  effect schema from `acacia-vfx`.
+  Package tests follow their feature gates.
 - Steps: `breadth.acacia-build` (needs node and the sibling import
   worker); `breadth.acacia-build.nativeaot`, which runs
   `desktop_nativeaot_payload_is_a_single_native_library_without_runtimeconfig`
@@ -146,7 +143,8 @@ measure the bundle. The import service shuts down after node packing.
 
 ## Entry points
 
-- `cmd_build`, `cmd_build_with_options`, `build_project`, `NodeComponentValidator`
-  and `build_project_report_outcome` (`acacia-cli`, `acacia-run`);
-  `build_packaged_project_tests`, `compile_managed_project_tests`
-  (`acacia-test-runner`); `prepare_sdk` and `validate_dlc`.
+- `cmd_build`, `cmd_build_with_options`, `build_project`,
+  `NodeComponentValidator`, `build_project_report_outcome` (`acacia-cli`,
+  `acacia-run`); `build_packaged_project_tests`,
+  `compile_managed_project_tests` (`acacia-test-runner`); `prepare_sdk`,
+  `validate_dlc`.

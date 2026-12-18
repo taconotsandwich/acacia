@@ -19,12 +19,12 @@ Package: `acacia-core`. Zone: runtime.
   `DescriptorId` and descriptor key, with component groups.
 - Owns loading and instancing (`load_node_file`, `instantiate_node_file`),
   `NodeLoadPolicy`, `NodeDimension` and the dimension edge rule.
-- Owns node instance expansion: `expand_all_instances`, overrides and
-  the script references inside expanded subtrees.
-- Owns `NodePlugin`, `LoadedNodeRegistry`, `load_registered_node_file`,
-  `NodeLoadOperation`, `load_node_async`, `unload_node`, `ScenePreparers`.
+- Owns node instance expansion (`expand_all_instances`, overrides, script
+  references inside expanded subtrees), `NodePlugin`, `LoadedNodeRegistry`,
+  `load_registered_node_file`, `NodeLoadOperation`, `load_node_async`,
+  `unload_node` and `ScenePreparers`.
 - With `authoring`: `parse_node_file`, `save_node`, `three_way_merge`,
-  `canonicalize_node_components` and `LazyNodeFile`.
+  `canonicalize_node_components`, `LazyNodeFile`.
 
 ## Layout
 
@@ -51,8 +51,8 @@ Package: `acacia-core`. Zone: runtime.
   ids and field schema, a decoder, an optional asset dependency collector, and
   with `authoring` the encoder and default factory.
 - `NodeDimension`: a marker stamped on every node at creation and load,
-  never inferred from which transform is present.
-- `NodeAssetLoader`: the `acacia-loader` loader for packed `.acacia`
+  never inferred from the transform present.
+- `NodeAssetLoader`: the `acacia-loader` loader of packed `.acacia`
   assets, producing `NodeAsset`.
 - `NodeLoadOperation`: an asynchronous load over an asset group; states
   Loading, Ready, Queued, Complete, Failed and Cancelled; progress up to
@@ -89,8 +89,7 @@ decodes each component through the registry, and runs the
 6. The packed reader rejects a bad magic and checks every offset and
    count, so a corrupt file is a `NodeError`. Without `node-references`
    or `scripting`, a file carrying those tables is refused.
-7. No `unsafe` code (`forbid(unsafe_code)`); `no_std` with `alloc`
-   without `std`.
+7. `forbid(unsafe_code)`; `no_std` with `alloc` without `std`.
 8. `load_registered_node_file`, which the player, Play, scripts,
    asynchronous loads and the console use, tags each spawned entity
    with the file's `LoadedNodeOwner` and records its roots. Ownership
@@ -125,7 +124,7 @@ decodes each component through the registry, and runs the
 ## Features
 
 - `std` (default): `load_node_async`, scene readiness, the asset server.
-- `console` (default): the `node.load` console command.
+  `console` (default): the `node.load` console command.
 - `scripting`: script table decoding; off, files with script tables are
   refused. `managed-scripting` (default) adds C# script fields.
 - `node-references` (default): the packed reference table codec.
@@ -135,8 +134,8 @@ decodes each component through the registry, and runs the
 
 ## Testing
 
-- `src/tests/`: per-module tests, including `proptest` load tests and
-  dimension-gated save, load and instance expansion fixtures.
+- `src/tests/`: per-module tests, with `proptest` load tests and
+  dimension-gated save, load and instance fixtures.
 - `tests/integration/main.rs`: dimension boundaries; phase gating and 2D
   nodes with `authoring`; `rust_scripting_boundary` with `scripting` and
   `dimension-2d`.

@@ -14,8 +14,8 @@ Package: `acacia-core`. Zone: runtime.
 - Is the meeting point of the languages: Rust script claims and methods
   are published here so the managed side never depends on
   `acacia-script-host`.
-- Defines no domain behavior. Domain crates reach the queue through
-  `push_world_command` and export through `domain_ffi_exports!`.
+- Defines no domain behavior; domain crates use `push_world_command` and
+  `domain_ffi_exports!`.
 
 ## Layout
 
@@ -42,10 +42,9 @@ Package: `acacia-core`. Zone: runtime.
 - `CoreCommand`: a structural world change (despawn, parent, component
   insert or remove, active, recursive clone) queued during dispatch.
   `WorldCommand` carries a domain closure.
-- `DeferredCommandScope`: a nested slice of the queue that keeps its
-  commands only after `commit`.
+- `DeferredCommandScope`: a nested queue slice kept only after `commit`.
 - `ScriptDispatcher`: holds the one reverse packet crossing,
-  `ManagedScriptDispatchPacketFn`, used for every phase and control event.
+  `ManagedScriptDispatchPacketFn`, for every phase and control event.
 - `ManagedScriptStore`: managed instances keyed by entity and
   `ScriptTypeId`; each `ManagedScriptEntry` holds a `ScriptSlot` and a
   `FixedFieldAllocation`. `ScriptMutationJournal` records their changes
@@ -66,9 +65,9 @@ Package: `acacia-core`. Zone: runtime.
    `bail_if_managed_dispatch_failed` turns engine-access fatals into
    poison and a native panic.
 4. Control events go through `dispatch_controls`, or
-   `dispatch_or_defer_controls` while a dispatch is running.
-5. Despawns run `fire_entity_script_teardown` via
-   `install_script_teardown_observer` in `acacia-scripting-ffi`.
+   `dispatch_or_defer_controls` while a dispatch is running. Despawns run
+   `fire_entity_script_teardown` via `install_script_teardown_observer` in
+   `acacia-scripting-ffi`.
 
 ## Invariants and decisions
 
@@ -84,10 +83,10 @@ Package: `acacia-core`. Zone: runtime.
 4. Queued commands apply in order and skip dead targets. A parent change
    checks `edge_allowed` from `acacia-script-fields` first.
 5. A managed exception never unwinds across the boundary. The host
-   reports engine-access fatals to the native side, where `bail_if_fatal` panics.
-   A UI control carries a listener batch and returns its outcome word;
-   `ReleaseGCHandles` carries GC handles the native side dropped, which C#
-   frees.
+   reports engine-access fatals to the native side, where `bail_if_fatal`
+   panics. A UI control carries a listener batch and returns its outcome
+   word; `ReleaseGCHandles` carries GC handles the native side dropped,
+   which C# frees.
 6. A failed dispatch poisons the world (`is_managed_dispatch_poisoned`)
    until `reset_managed_dispatch_after_play_exit`. `ReverseDispatchGate`
    asserts that reverse dispatch cannot re-enter.
@@ -122,19 +121,19 @@ Package: `acacia-core`. Zone: runtime.
   enables `handle_tables`.
 - `managed-data`: `script_packet` and `script_type_map`, without a host;
   the `replication` feature of `acacia-script-host` turns it on.
-- `assets`: the `assets` module without `managed`, for games that
-  script only in Rust; `acacia-script-host` and `acacia-runtime` turn it on.
+- `assets`: the `assets` module without `managed`, for games that script
+  only in Rust; `acacia-script-host` and `acacia-runtime` turn it on.
 - `managed`: everything that talks to the C# host. Every domain `-ffi`
   crate and `acacia-scripting-ffi` turn it on.
 - `dimension-2d` and `dimension-3d`: the 2D and 3D transform exports.
-- `authoring`: `managed` for editor crates (`edge-feature-purity` tooling feature).
+- `authoring`: `managed` for editor crates (`edge-feature-purity` tooling
+  feature).
 
 ## Testing
 
-- `src/tests/` mirrors the modules; `src/tests/node_guard.rs` supplies
-  test `NodeGuardHooks`. `benches/script_command_queue.rs` measures
-  queue allocation.
-- Steps: `breadth.acacia-scripting-core` (with `managed`, `dimension-2d`,
+- `src/tests/` mirrors the modules (`node_guard.rs` supplies test
+  `NodeGuardHooks`); `benches/script_command_queue.rs` measures queue
+  allocation. Steps: `breadth.acacia-scripting-core` (with `managed`, `dimension-2d`,
   `dimension-3d`), `isolation.engine-no-std-aarch64-check`,
   `isolation.scripting-core-default-lint`,
   `net.script-commands-native`, `net.script-commands-managed`,
@@ -145,7 +144,7 @@ Package: `acacia-core`. Zone: runtime.
 
 - C exports under `ffi`, plus `acacia_error_get_last`,
   `acacia_error_clear`, `acacia_ffi_main_program_marker`,
-  `acacia_managed_report_bootstrap_error`,
+  `acacia_managed_report_bootstrap_error` and
   `acacia_managed_report_play_load_error`.
 - `domain_ffi_exports!`, `push_world_command`, `register_activity_observer`
   and `install_managed_play_hooks`.
