@@ -1,18 +1,18 @@
+use acacia_paths::ManagedToolSource;
+
 use super::BuildError;
 use super::dotnet_command::build_project;
 
 /// Build the Acacia IL weaver host tool so engine weaving has a binary to invoke.
 ///
-/// The weaver is a standalone `dotnet` tool compiled in `Release` so the tool
-/// binary is deterministic and matches the path `resolve_engine_paths` probes
-/// first. A missing weaver csproj (e.g. an installed engine without the managed
-/// source tree) is not an error here; `resolve_engine_paths` falls back to a
-/// bundled `Acacia.Weaver.dll`.
+/// Only a checkout builds it, in `Release`, the output the build's
+/// [`ManagedToolSource`] reads first. `ACACIA_ENGINE_DIR` and an install
+/// ship a prebuilt weaver, so nothing is built and nothing is written into
+/// the install, its engine snapshot or a checkout.
 pub(super) fn ensure_weaver_dll(ctx: &super::BuildContext) -> Result<(), BuildError> {
-    let csproj = ctx.engine_source_root.join("dotnet/Acacia/Weaver/Acacia.Weaver.csproj");
-    if !csproj.exists() {
+    if ctx.managed_tool_source != ManagedToolSource::Checkout {
         return Ok(());
     }
-
+    let csproj = ctx.engine_source_root.join("dotnet/Acacia/Weaver/Acacia.Weaver.csproj");
     build_project(ctx, &csproj, "Release", "the Acacia IL weaver", "Acacia IL weaver")
 }

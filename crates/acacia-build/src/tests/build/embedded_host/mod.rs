@@ -505,3 +505,55 @@ fn an_expired_build_deadline_stops_both_host_stages_before_cargo_builds() {
     expired(compile_checked_host(&ctx, &host_dir, &features, &[], None));
     expired(compile_embedded_host_runtime(&mut ctx, &[], None, &capabilities));
 }
+
+#[test]
+fn an_installed_build_hosts_the_runtime_and_lockfile_of_its_engine_snapshot() {
+    let dir = tempfile::tempdir().unwrap();
+    let bundle = acacia_paths::install::Bundle::prefix(dir.path().join("tree"));
+    std::fs::create_dir_all(bundle.resources_dir()).unwrap();
+    std::fs::write(
+        bundle
+            .resources_dir()
+            .join(acacia_paths::install::INSTALL_IDENTITY_FILE),
+        b"{}",
+    )
+    .unwrap();
+    let snapshot = bundle.engine_source_dir();
+    std::fs::create_dir_all(&snapshot).unwrap();
+    std::fs::write(snapshot.join(acacia_paths::install::INSTALL_IDENTITY_FILE), b"{}").unwrap();
+    let snapshot_lock = b"# the snapshot's lockfile\nversion = 4\n";
+    std::fs::write(snapshot.join("Cargo.lock"), snapshot_lock).unwrap();
+    let project = dir.path().join("game");
+    std::fs::create_dir_all(&project).unwrap();
+    acacia_project::cargo_workspace::write_default(&project, &[]).unwrap();
+    std::fs::write(
+        project.join("acacia.toml"),
+        "[project]\nname = 'installed'\n[engine]\nversion = '0.1.0'\n[engine.packages]\nenabled = []\n",
+    )
+    .unwrap();
+    let mut ctx = BuildContext::new(
+        &project,
+        BuildProfile::Dev,
+        TargetPlatform::detect_host(),
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
+    ctx.engine_source_root = snapshot.clone();
+    std::fs::create_dir_all(ctx.paths.data_dir()).unwrap();
+    std::fs::write(
+        ctx.paths.data_dir().join("catalog.bin"),
+        acacia_loader::BinaryCatalog::encode(&[], &[]).unwrap(),
+    )
+    .unwrap();
+    let host_dir = ctx.paths.runtime_host_dir();
+
+    write_host_crate(&ctx, &host_dir, &[], &PackedNodeCapabilities::default()).unwrap();
+
+    let manifest: toml::Value = toml::from_str(&std::fs::read_to_string(host_dir.join("Cargo.toml")).unwrap()).unwrap();
+    assert_eq!(
+        manifest["dependencies"]["acacia-runtime"]["path"].as_str(),
+        Some(snapshot.join("crates").join("acacia-runtime").to_str().unwrap())
+    );
+    assert_eq!(std::fs::read(host_dir.join("Cargo.lock")).unwrap(), snapshot_lock);
+}

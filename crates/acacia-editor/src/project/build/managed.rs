@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use acacia_paths::install::{Bundle, InstallLayout};
+use acacia_paths::ManagedToolSource;
 use acacia_process_supervisor::ProcessRunErrorKind;
 use acacia_project::{manifest::ProjectManifest, scaffold};
 use acacia_scripting_build::{DotnetOutputError, EngineBuildSettings, WHOLE_ENGINE, lock_engine_output_root};
@@ -8,24 +8,6 @@ use acacia_scripting_build::{DotnetOutputError, EngineBuildSettings, WHOLE_ENGIN
 use crate::project::EditorProjectError;
 
 use super::process::{BuildCancelHandle, run_cancellable_command};
-
-pub(in crate::project) struct EditorDotnetTools {
-    pub(in crate::project) engine_paths: scaffold::EnginePaths,
-    pub(in crate::project) source: EditorDotnetToolSource,
-}
-
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(in crate::project) enum EditorDotnetToolSource {
-    ExplicitEngineDir,
-    AppBundle,
-    Workspace,
-}
-
-impl EditorDotnetTools {
-    pub(in crate::project) fn can_rebuild_workspace_projects(&self) -> bool {
-        self.source == EditorDotnetToolSource::Workspace
-    }
-}
 
 pub(super) fn prepare_sdk_dotnet(
     cancel: &BuildCancelHandle,
@@ -125,108 +107,57 @@ pub(in crate::project) fn managed_packages_for_manifest(
     Ok(manifest.resolve_engine_packages()?)
 }
 
-pub(super) fn resolve_editor_dotnet_tools() -> Option<EditorDotnetTools> {
-    let bundled = bundled_dotnet_dir();
-    let (workspace, editor_dir) = match bundled {
-        Some(_) => (Vec::new(), None),
-        None => (
-            workspace_dotnet_tool_candidates(),
-            crate::project::resolve_editor_dotnet_dir(),
-        ),
-    };
-    resolve_editor_dotnet_tools_in(
-        std::env::var_os("ACACIA_ENGINE_DIR").map(PathBuf::from),
-        bundled,
-        &workspace,
-        editor_dir.as_deref(),
-    )
+/// The managed engine build and tools the editor compiles scripts with,
+/// from `source`. A checkout first builds its source generator, whole engine
+/// and weaver, then compiles against its engine built for `package_defines`.
+/// `ACACIA_ENGINE_DIR` and an install are used as they are: an install never
+/// builds a managed tool and never writes into its engine snapshot.
+pub(in crate::project) fn prepare_editor_dotnet_tools(
+    source: &ManagedToolSource,
+    package_defines: &str,
+    cancel: &BuildCancelHandle,
+) -> Result<scaffold::EnginePaths, EditorProjectError> {
+    if *source != ManagedToolSource::Checkout {
+        return resolve_editor_dotnet_tools(source, None, None);
+    }
+    ensure_source_generator_dll(cancel)?;
+    ensure_editor_engine_dll(cancel, None)?;
+    ensure_weaver_dll(cancel)?;
+    let whole_engine_root =
+        WHOLE_ENGINE.output_root(&acacia_paths::engine_output_root(&acacia_paths::engine_source_root())?);
+    let editor_dir = crate::project::resolve_editor_dotnet_dir();
+    let mut tools = resolve_editor_dotnet_tools(source, Some(&whole_engine_root), editor_dir.as_deref())?;
+    tools.engine_dll = ensure_editor_engine_dll(cancel, Some(package_defines))?;
+    Ok(tools)
 }
 
-/// The managed assemblies the running editor's install ships, or `None` when
-/// the editor runs out of cargo output.
-pub(super) fn bundled_dotnet_dir() -> Option<PathBuf> {
-    InstallLayout::current()?.bundle().map(Bundle::dotnet_dir)
-}
-
-/// An install consumes only the assemblies it ships. Only an editor run out
-/// of cargo output falls back to the repository's own `target/dotnet`, the
-/// output the build rebuilds before it compiles scripts. That engine output
-/// holds no `Acacia.Editor.dll`, so such an editor references the one in
-/// `editor_dir`, the managed editor build it loads the scripts beside.
-pub(in crate::project) fn resolve_editor_dotnet_tools_in(
-    engine_dir: Option<PathBuf>,
-    bundled: Option<PathBuf>,
-    workspace: &[PathBuf],
+/// The managed engine build and tools in `source`'s directories
+/// ([`ManagedToolSource::dirs`], a checkout's under `whole_engine_root`): the
+/// first editor build of `Acacia.Engine.dll`, the `Acacia.Editor.dll` beside
+/// it, and the first source generator and weaver. A checkout's engine output holds no
+/// `Acacia.Editor.dll`, so a checkout passes `editor_dir`, the managed editor
+/// build the scripts load beside, whose `Acacia.Editor.dll` it references.
+pub(in crate::project) fn resolve_editor_dotnet_tools(
+    source: &ManagedToolSource,
+    whole_engine_root: Option<&Path>,
     editor_dir: Option<&Path>,
-) -> Option<EditorDotnetTools> {
-    if let Some(dir) = engine_dir {
-        let mut candidates = vec![dir];
-        candidates.extend(workspace.iter().cloned());
-        if let Some(tools) =
-            resolve_editor_dotnet_tools_from_candidates(EditorDotnetToolSource::ExplicitEngineDir, &candidates)
-        {
-            return Some(tools);
-        }
-    }
-    match bundled {
-        Some(dir) => resolve_editor_dotnet_tools_from_candidates(EditorDotnetToolSource::AppBundle, &[dir]),
-        None => {
-            let mut tools = resolve_editor_dotnet_tools_from_candidates(EditorDotnetToolSource::Workspace, workspace)?;
-            if tools.engine_paths.editor_dll.is_none() {
-                tools.engine_paths.editor_dll = editor_dir.map(|dir| dir.join("Acacia.Editor.dll"));
-            }
-            Some(tools)
-        }
-    }
-}
-
-/// The whole engine's plain build of the engine the editor builds against,
-/// which `ensure_managed_tool_dll` rebuilds; none when that engine names no
-/// output root.
-fn workspace_dotnet_tool_candidates() -> Vec<PathBuf> {
-    let Ok(engine_output_root) = acacia_paths::engine_output_root(&acacia_paths::engine_source_root()) else {
-        return Vec::new();
-    };
-    let dotnet = WHOLE_ENGINE.output_root(&engine_output_root);
-    vec![
-        dotnet.join("bin/Acacia.Engine/Debug/net10.0"),
-        dotnet.join("bin/Acacia.SourceGenerator/Debug/netstandard2.0"),
-        dotnet.join("bin/Acacia.Weaver/Release/net10.0"),
-        dotnet.join("bin/Acacia.Weaver/Debug/net10.0"),
-    ]
-}
-
-pub(in crate::project) fn resolve_editor_dotnet_tools_from_candidates(
-    source: EditorDotnetToolSource,
-    candidates: &[PathBuf],
-) -> Option<EditorDotnetTools> {
-    let engine_dll = candidates
-        .iter()
-        .map(|candidate| candidate.join("Acacia.Engine.dll"))
-        .find(|path| acacia_engine_packages::is_editor_managed_engine_assembly(path))?;
-
-    let source_generator_dll = candidates.iter().find_map(|candidate| {
-        [
-            candidate.join("Acacia.SourceGenerator.dll"),
-            candidate.join("analyzers/Acacia.SourceGenerator.dll"),
-        ]
+) -> Result<scaffold::EnginePaths, EditorProjectError> {
+    let engine_dll = source
+        .dirs(whole_engine_root)
         .into_iter()
-        .find(|path| path.exists())
-    });
-
-    let weaver_dll = candidates
-        .iter()
-        .map(|candidate| candidate.join("Acacia.Weaver.dll"))
-        .find(|path| path.exists());
-
-    Some(EditorDotnetTools {
-        engine_paths: scaffold::EnginePaths {
-            editor_dll: scaffold::editor_dll_beside(&engine_dll),
-            engine_dll,
-            source_generator_dll,
-            weaver_dll,
-        },
-        source,
+        .map(|dir| dir.join("Acacia.Engine.dll"))
+        .find(|path| acacia_engine_packages::is_editor_managed_engine_assembly(path))
+        .ok_or_else(|| match source {
+            ManagedToolSource::EngineDir(dir) => EditorProjectError::EngineDirMissingEngine(dir.display().to_string()),
+            ManagedToolSource::Install(dir) => EditorProjectError::BundledEngineMissing(dir.display().to_string()),
+            ManagedToolSource::Checkout => EditorProjectError::EnginePathsUnavailable,
+        })?;
+    Ok(scaffold::EnginePaths {
+        editor_dll: scaffold::editor_dll_beside(&engine_dll)
+            .or_else(|| editor_dir.map(|dir| dir.join("Acacia.Editor.dll"))),
+        engine_dll,
+        source_generator_dll: source.find(whole_engine_root, "Acacia.SourceGenerator.dll"),
+        weaver_dll: source.find(whole_engine_root, "Acacia.Weaver.dll"),
     })
 }
 
@@ -259,10 +190,6 @@ fn ensure_managed_tool_dll(
     }
     let workspace = acacia_paths::engine_source_root();
     let project_path = workspace.join(project_rel_path);
-    if !project_path.exists() {
-        return Ok(());
-    }
-
     let output_root = WHOLE_ENGINE.output_root(&acacia_paths::engine_output_root(&workspace)?);
     let dotnet = super::dotnet_sdk()?;
     let mut command = dotnet.command_in(&workspace);
@@ -294,23 +221,21 @@ fn ensure_managed_tool_dll(
     )))
 }
 
-/// Rebuild the Acacia source generator from source so the prebuilt analyzer DLL
-/// the script build consumes is up to date. Installed app bundles skip this and
-/// consume their bundled DLLs as authoritative build inputs.
+/// Rebuild a checkout's Acacia source generator so the analyzer DLL the script
+/// build consumes is up to date. Built in `Release`, the output
+/// [`ManagedToolSource`] reads first and the one the player build makes.
 pub(in crate::project) fn ensure_source_generator_dll(cancel: &BuildCancelHandle) -> Result<(), EditorProjectError> {
     ensure_managed_tool_dll(
         cancel,
         "dotnet/Acacia/SourceGenerator/Acacia.SourceGenerator.csproj",
-        "Debug",
+        "Release",
         EditorProjectError::SourceGeneratorBuildFailed,
     )
 }
 
-/// Build the Acacia IL weaver from source so metadata extraction and `Acacia.Sdk`
-/// packing have an up-to-date weaver binary. Mirrors [`ensure_source_generator_dll`];
-/// installed app bundles consume their bundled `Acacia.Weaver.dll` instead of
-/// rebuilding. Built in `Release` to match the path
-/// [`resolve_editor_dotnet_tools_from_candidates`] probes first.
+/// Build a checkout's Acacia IL weaver so metadata extraction and `Acacia.Sdk`
+/// packing have an up-to-date weaver binary. Built in `Release`, the output
+/// [`ManagedToolSource`] reads first.
 pub(in crate::project) fn ensure_weaver_dll(cancel: &BuildCancelHandle) -> Result<(), EditorProjectError> {
     ensure_managed_tool_dll(
         cancel,
@@ -377,7 +302,7 @@ pub(super) fn run_script_metadata_extraction(
     csproj: &Path,
     output_dir: &Path,
     metadata_assembly_list: &Path,
-    tools: Option<&EditorDotnetTools>,
+    tools: &scaffold::EnginePaths,
     cancel: &BuildCancelHandle,
 ) -> Result<PathBuf, EditorProjectError> {
     if cancel.is_cancelled() {
@@ -392,7 +317,8 @@ pub(super) fn run_script_metadata_extraction(
     }
 
     let weaver_dll = tools
-        .and_then(|resolved| resolved.engine_paths.weaver_dll.as_deref())
+        .weaver_dll
+        .as_deref()
         .ok_or_else(|| EditorProjectError::WeaverUnavailable("Acacia.Weaver.dll".to_string()))?;
     let assemblies = load_metadata_assemblies(metadata_assembly_list)?;
     let dotnet = super::dotnet_sdk()?;

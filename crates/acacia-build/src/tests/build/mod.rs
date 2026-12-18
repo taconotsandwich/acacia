@@ -31,7 +31,6 @@ mod clean;
 mod command_control;
 mod dotnet_output;
 mod editor_folder_documents;
-mod engine_paths_tests;
 mod host_config_tests;
 mod import_cache_retry;
 mod import_handoff;
@@ -317,6 +316,63 @@ fn write_registry_toml(entries: &[(AssetId, &str)]) -> String {
         ));
     }
     registry
+}
+
+/// An install's engine snapshot under `prefix`: the engine-build stamp, the
+/// repository's MSBuild props and SDK pin, and `Acacia.Engine` and
+/// `Acacia.Testing` projects small enough to build in a test. The engine
+/// compiles `ServerOnlyMarker` only under `ACACIA_SERVER`.
+pub(super) fn fake_engine_snapshot(prefix: &Path) -> PathBuf {
+    let snapshot = acacia_paths::install::Bundle::prefix(prefix.to_path_buf()).engine_source_dir();
+    let checkout = acacia_paths::engine_source_root();
+    std::fs::create_dir_all(&snapshot).unwrap();
+    std::fs::write(snapshot.join(acacia_paths::install::INSTALL_IDENTITY_FILE), b"{}").unwrap();
+    for file in ["Directory.Build.props", "global.json"] {
+        std::fs::copy(checkout.join(file), snapshot.join(file)).unwrap();
+    }
+    let project = |name: &str, csproj: &str, source: &str| {
+        let dir = snapshot.join(format!("dotnet/Acacia/{name}"));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join(format!("Acacia.{name}.csproj")), csproj).unwrap();
+        std::fs::write(dir.join(format!("{name}.cs")), source).unwrap();
+    };
+    project(
+        "Engine",
+        "<Project Sdk=\"Microsoft.NET.Sdk\">\n  <PropertyGroup>\n    <TargetFramework>net10.0</TargetFramework>\n    \
+         <AcaciaNamingAnalyzers>false</AcaciaNamingAnalyzers>\n    \
+         <DefineConstants>$(DefineConstants);$(AcaciaEnginePackageDefines)</DefineConstants>\n  \
+         </PropertyGroup>\n</Project>\n",
+        "namespace Acacia;\npublic static class EngineMarker { }\n#if ACACIA_SERVER\n\
+         public static class ServerOnlyMarker { }\n#endif\n",
+    );
+    project(
+        "Testing",
+        "<Project Sdk=\"Microsoft.NET.Sdk\">\n  <PropertyGroup>\n    <TargetFramework>net10.0</TargetFramework>\n    \
+         <AcaciaNamingAnalyzers>false</AcaciaNamingAnalyzers>\n  </PropertyGroup>\n  <ItemGroup>\n    \
+         <Reference Include=\"Acacia.Engine\">\n      <HintPath>$(AcaciaTestingEngineDll)</HintPath>\n    \
+         </Reference>\n  </ItemGroup>\n</Project>\n",
+        "namespace Acacia.Testing;\npublic static class TestingMarker\n{\n    \
+         public static System.Type Engine => typeof(global::Acacia.EngineMarker);\n}\n",
+    );
+    snapshot
+}
+
+/// Every file under `dir`, relative to it, sorted.
+pub(super) fn file_inventory(dir: &Path) -> Vec<PathBuf> {
+    fn walk(root: &Path, dir: &Path, files: &mut Vec<PathBuf>) {
+        for entry in std::fs::read_dir(dir).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                walk(root, &path, files);
+            } else {
+                files.push(path.strip_prefix(root).unwrap().to_path_buf());
+            }
+        }
+    }
+    let mut files = Vec::new();
+    walk(dir, dir, &mut files);
+    files.sort();
+    files
 }
 
 include!("project_context_tests.rs");

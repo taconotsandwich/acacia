@@ -1,42 +1,3 @@
-#[test]
-fn editor_dotnet_tools_resolve_bundled_tools_without_workspace_rebuild() {
-    let temp = tempfile::tempdir().unwrap();
-    let engine_dll = temp.path().join("Acacia.Engine.dll");
-    let source_generator_dll = temp.path().join("Acacia.SourceGenerator.dll");
-    let weaver_dll = temp.path().join("Acacia.Weaver.dll");
-    let editor_dll = temp.path().join("Acacia.Editor.dll");
-    std::fs::write(
-        &engine_dll,
-        managed_engine_test_fixture::editor_managed_engine_fixture(),
-    )
-    .unwrap();
-    std::fs::write(&source_generator_dll, b"source-generator").unwrap();
-    std::fs::write(&weaver_dll, b"weaver").unwrap();
-    std::fs::write(&editor_dll, b"editor").unwrap();
-
-    let tools = resolve_editor_dotnet_tools_from_candidates(
-        EditorDotnetToolSource::AppBundle,
-        &[temp.path().to_path_buf()],
-    )
-    .expect("bundled tool directory should resolve");
-
-    assert_eq!(tools.source, EditorDotnetToolSource::AppBundle);
-    assert!(!tools.can_rebuild_workspace_projects());
-    assert_eq!(tools.engine_paths.engine_dll, engine_dll);
-    assert_eq!(
-        tools.engine_paths.source_generator_dll.as_deref(),
-        Some(source_generator_dll.as_path())
-    );
-    assert_eq!(
-        tools.engine_paths.weaver_dll.as_deref(),
-        Some(weaver_dll.as_path())
-    );
-    assert_eq!(
-        tools.engine_paths.editor_dll.as_deref(),
-        Some(editor_dll.as_path())
-    );
-}
-
 fn editor_engine_dir(path: &Path) -> PathBuf {
     std::fs::create_dir_all(path).unwrap();
     std::fs::write(
@@ -47,169 +8,150 @@ fn editor_engine_dir(path: &Path) -> PathBuf {
     path.to_path_buf()
 }
 
-#[test]
-fn a_bundled_editor_uses_only_the_assemblies_its_bundle_ships() {
-    let temp = tempfile::tempdir().unwrap();
-    let bundled = editor_engine_dir(&temp.path().join("bundle/lib/dotnet"));
-    let workspace = editor_engine_dir(&temp.path().join("workspace"));
+fn tool_file(path: &Path) -> PathBuf {
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    std::fs::write(path, b"tool").unwrap();
+    path.to_path_buf()
+}
 
-    let tools = resolve_editor_dotnet_tools_in(None, Some(bundled.clone()), &[workspace], None)
-        .expect("the bundle's own engine should resolve");
-
-    assert_eq!(tools.source, EditorDotnetToolSource::AppBundle);
-    assert_eq!(
-        tools.engine_paths.engine_dll,
-        bundled.join("Acacia.Engine.dll")
-    );
+/// A checkout's whole-engine build with an editor engine, source generator
+/// and weaver.
+fn whole_engine_build(root: &Path) -> PathBuf {
+    editor_engine_dir(&root.join("bin/Acacia.Engine/Debug/net10.0"));
+    tool_file(&root.join("bin/Acacia.SourceGenerator/Release/netstandard2.0/Acacia.SourceGenerator.dll"));
+    tool_file(&root.join("bin/Acacia.Weaver/Release/net10.0/Acacia.Weaver.dll"));
+    root.to_path_buf()
 }
 
 #[test]
-fn a_bundle_without_its_engine_never_falls_back_to_the_workspace() {
+fn an_install_uses_only_the_assemblies_it_ships() {
     let temp = tempfile::tempdir().unwrap();
-    let workspace = editor_engine_dir(&temp.path().join("workspace"));
+    let whole = whole_engine_build(&temp.path().join("target/dotnet"));
+    let bundled = editor_engine_dir(&temp.path().join("tree/lib/dotnet"));
+    let source_generator_dll = tool_file(&bundled.join("Acacia.SourceGenerator.dll"));
+    let weaver_dll = tool_file(&bundled.join("Acacia.Weaver.dll"));
+    let editor_dll = tool_file(&bundled.join("Acacia.Editor.dll"));
+
+    let source = acacia_paths::ManagedToolSource::Install(bundled.clone());
+    let tools = resolve_editor_dotnet_tools(&source, Some(&whole), None).unwrap();
+
+    assert_eq!(tools.engine_dll, bundled.join("Acacia.Engine.dll"));
+    assert_eq!(tools.source_generator_dll, Some(source_generator_dll));
+    assert_eq!(tools.weaver_dll, Some(weaver_dll));
+    assert_eq!(tools.editor_dll, Some(editor_dll));
+}
+
+#[test]
+fn an_install_without_its_engine_never_falls_back_to_the_checkout() {
+    let temp = tempfile::tempdir().unwrap();
+    let whole = whole_engine_build(&temp.path().join("target/dotnet"));
+    let bundled = temp.path().join("tree/lib/dotnet");
+    std::fs::create_dir_all(&bundled).unwrap();
+
+    let source = acacia_paths::ManagedToolSource::Install(bundled.clone());
+    let Err(error) = resolve_editor_dotnet_tools(&source, Some(&whole), None) else {
+        panic!("an install without its engine resolved");
+    };
 
     assert!(
-        resolve_editor_dotnet_tools_in(
-            None,
-            Some(temp.path().join("bundle/lib/dotnet")),
-            &[workspace],
-            None
-        )
-        .is_none()
+        matches!(&error, EditorProjectError::BundledEngineMissing(dir) if *dir == bundled.display().to_string()),
+        "{error:?}"
     );
 }
 
 #[test]
-fn a_cargo_built_editor_uses_the_workspace_output() {
+fn the_engine_dir_is_the_only_directory_read() {
     let temp = tempfile::tempdir().unwrap();
-    let workspace = editor_engine_dir(&temp.path().join("workspace"));
-
-    let tools = resolve_editor_dotnet_tools_in(None, None, &[workspace], None)
-        .expect("the workspace engine should resolve");
-
-    assert_eq!(tools.source, EditorDotnetToolSource::Workspace);
-}
-
-#[test]
-fn a_cargo_built_editor_references_the_editor_assembly_it_loads() {
-    let temp = tempfile::tempdir().unwrap();
-    let workspace = editor_engine_dir(&temp.path().join("workspace"));
-    let editor_dir = editor_engine_dir(&temp.path().join("editor"));
-    std::fs::write(editor_dir.join("Acacia.Editor.dll"), b"editor").unwrap();
-
-    let tools = resolve_editor_dotnet_tools_in(
-        None,
-        None,
-        std::slice::from_ref(&workspace),
-        Some(&editor_dir),
-    )
-    .expect("the workspace engine should resolve");
-
-    assert_eq!(
-        tools.engine_paths.engine_dll,
-        workspace.join("Acacia.Engine.dll")
-    );
-    assert_eq!(
-        tools.engine_paths.editor_dll,
-        Some(editor_dir.join("Acacia.Editor.dll"))
-    );
-}
-
-#[test]
-fn editor_dotnet_tools_workspace_source_allows_rebuild() {
-    let temp = tempfile::tempdir().unwrap();
-    let engine_dll = temp.path().join("Acacia.Engine.dll");
-    std::fs::write(
-        &engine_dll,
-        managed_engine_test_fixture::editor_managed_engine_fixture(),
-    )
-    .unwrap();
-
-    let tools = resolve_editor_dotnet_tools_from_candidates(
-        EditorDotnetToolSource::Workspace,
-        &[temp.path().to_path_buf()],
-    )
-    .expect("workspace engine DLL should resolve");
-
-    assert_eq!(tools.source, EditorDotnetToolSource::Workspace);
-    assert!(tools.can_rebuild_workspace_projects());
-    assert_eq!(tools.engine_paths.engine_dll, engine_dll);
-    assert!(tools.engine_paths.source_generator_dll.is_none());
-    assert!(tools.engine_paths.weaver_dll.is_none());
-}
-
-#[test]
-fn editor_dotnet_tools_explicit_engine_can_use_separate_generator_candidate() {
-    let temp = tempfile::tempdir().unwrap();
-    let engine_dir = temp.path().join("engine");
-    let generator_dir = temp.path().join("generator");
-    let weaver_dir = temp.path().join("weaver");
-    std::fs::create_dir_all(&engine_dir).unwrap();
-    std::fs::create_dir_all(&generator_dir).unwrap();
-    std::fs::create_dir_all(&weaver_dir).unwrap();
-
-    let engine_dll = engine_dir.join("Acacia.Engine.dll");
-    let source_generator_dll = generator_dir.join("Acacia.SourceGenerator.dll");
-    let weaver_dll = weaver_dir.join("Acacia.Weaver.dll");
-    std::fs::write(
-        &engine_dll,
-        managed_engine_test_fixture::editor_managed_engine_fixture(),
-    )
-    .unwrap();
-    std::fs::write(&source_generator_dll, b"source-generator").unwrap();
-    std::fs::write(&weaver_dll, b"weaver").unwrap();
-    // An editor assembly away from the engine was built against another one.
-    std::fs::write(generator_dir.join("Acacia.Editor.dll"), b"editor").unwrap();
-
-    let tools = resolve_editor_dotnet_tools_from_candidates(
-        EditorDotnetToolSource::ExplicitEngineDir,
-        &[engine_dir, generator_dir, weaver_dir],
-    )
-    .expect("explicit engine with separate tool dirs should resolve");
-
-    assert_eq!(tools.source, EditorDotnetToolSource::ExplicitEngineDir);
-    assert!(!tools.can_rebuild_workspace_projects());
-    assert_eq!(tools.engine_paths.engine_dll, engine_dll);
-    assert_eq!(
-        tools.engine_paths.source_generator_dll.as_deref(),
-        Some(source_generator_dll.as_path())
-    );
-    assert_eq!(
-        tools.engine_paths.weaver_dll.as_deref(),
-        Some(weaver_dll.as_path())
-    );
-    assert!(tools.engine_paths.editor_dll.is_none());
-}
-
-#[test]
-fn editor_dotnet_tools_skip_managed_engine_without_reload_bridge() {
-    let temp = tempfile::tempdir().unwrap();
-    let poisoned_dir = temp.path().join("poisoned");
+    let whole = whole_engine_build(&temp.path().join("target/dotnet"));
+    let engine_dir = editor_engine_dir(&temp.path().join("engine"));
     let editor_dir = temp.path().join("editor");
-    std::fs::create_dir_all(&poisoned_dir).unwrap();
-    std::fs::create_dir_all(&editor_dir).unwrap();
+    tool_file(&editor_dir.join("Acacia.Editor.dll"));
+
+    let source = acacia_paths::ManagedToolSource::EngineDir(engine_dir.clone());
+    let tools = resolve_editor_dotnet_tools(&source, Some(&whole), Some(&editor_dir)).unwrap();
+
+    assert_eq!(tools.engine_dll, engine_dir.join("Acacia.Engine.dll"));
+    assert_eq!(tools.source_generator_dll, None);
+    assert_eq!(tools.weaver_dll, None);
+
+    let empty = temp.path().join("empty");
+    std::fs::create_dir_all(&empty).unwrap();
+    let source = acacia_paths::ManagedToolSource::EngineDir(empty.clone());
+    let Err(error) = resolve_editor_dotnet_tools(&source, Some(&whole), None) else {
+        panic!("an engine dir without its engine resolved");
+    };
+    assert!(
+        matches!(&error, EditorProjectError::EngineDirMissingEngine(dir) if *dir == empty.display().to_string()),
+        "{error:?}"
+    );
+}
+
+#[test]
+fn a_checkout_uses_its_whole_engine_build_and_the_editor_assembly_it_loads() {
+    let temp = tempfile::tempdir().unwrap();
+    let whole = whole_engine_build(&temp.path().join("target/dotnet"));
+    let editor_dir = temp.path().join("editor");
+    let editor_dll = tool_file(&editor_dir.join("Acacia.Editor.dll"));
+
+    let checkout = acacia_paths::ManagedToolSource::Checkout;
+    let tools = resolve_editor_dotnet_tools(&checkout, Some(&whole), Some(&editor_dir)).unwrap();
+
+    assert_eq!(
+        tools.engine_dll,
+        whole.join("bin/Acacia.Engine/Debug/net10.0/Acacia.Engine.dll")
+    );
+    assert_eq!(
+        tools.source_generator_dll,
+        Some(whole.join("bin/Acacia.SourceGenerator/Release/netstandard2.0/Acacia.SourceGenerator.dll"))
+    );
+    assert_eq!(
+        tools.weaver_dll,
+        Some(whole.join("bin/Acacia.Weaver/Release/net10.0/Acacia.Weaver.dll"))
+    );
+    assert_eq!(tools.editor_dll, Some(editor_dll));
+
+    let unbuilt = temp.path().join("unbuilt");
+    assert!(matches!(
+        resolve_editor_dotnet_tools(&checkout, Some(&unbuilt), Some(&editor_dir)),
+        Err(EditorProjectError::EnginePathsUnavailable)
+    ));
+}
+
+#[test]
+fn an_engine_without_the_editor_bridge_is_never_used() {
+    let temp = tempfile::tempdir().unwrap();
+    let bundled = temp.path().join("tree/lib/dotnet");
+    std::fs::create_dir_all(&bundled).unwrap();
     std::fs::write(
-        poisoned_dir.join("Acacia.Engine.dll"),
+        bundled.join("Acacia.Engine.dll"),
         managed_engine_test_fixture::managed_pe_fixture(
             "Acacia.Engine",
             Some(("Acacia.Engine", "RuntimeBridge")),
         ),
     )
     .unwrap();
-    let editor_engine = editor_dir.join("Acacia.Engine.dll");
-    std::fs::write(
-        &editor_engine,
-        managed_engine_test_fixture::editor_managed_engine_fixture(),
-    )
-    .unwrap();
 
-    let tools = resolve_editor_dotnet_tools_from_candidates(
-        EditorDotnetToolSource::Workspace,
-        &[poisoned_dir, editor_dir],
-    )
-    .expect("the editor-flavored candidate should resolve");
+    assert!(matches!(
+        resolve_editor_dotnet_tools(&acacia_paths::ManagedToolSource::Install(bundled), None, None),
+        Err(EditorProjectError::BundledEngineMissing(_))
+    ));
+}
 
-    assert_eq!(tools.engine_paths.engine_dll, editor_engine);
+#[test]
+fn only_a_checkout_builds_the_editors_managed_tools() {
+    let temp = tempfile::tempdir().unwrap();
+    let bundled = editor_engine_dir(&temp.path().join("tree/lib/dotnet"));
+    let canceled = BuildCancelHandle::new();
+    canceled.cancel();
+
+    let tools = prepare_editor_dotnet_tools(&acacia_paths::ManagedToolSource::Install(bundled.clone()), "", &canceled)
+        .expect("an install's prebuilt tools run no dotnet build");
+    assert_eq!(tools.engine_dll, bundled.join("Acacia.Engine.dll"));
+
+    assert!(matches!(
+        prepare_editor_dotnet_tools(&acacia_paths::ManagedToolSource::Checkout, "", &canceled),
+        Err(EditorProjectError::BuildCancelled)
+    ));
 }
 
 #[test]

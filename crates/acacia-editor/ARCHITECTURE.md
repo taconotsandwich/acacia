@@ -91,8 +91,9 @@ Package: `acacia-editor`. Zone: tooling.
    and refusal, and those editor code reports (`EditorState::report_failed_load`)
    reach the host's import service through `take_failed_loads`.
 9. The editor builds managed scripts through `Acacia.Sdk` (from the
-   bundled or packed local NuGet source) after building the engine, source
-   generator and weaver into the roots `acacia-scripting-build` names for
+   bundled or packed local NuGet source) against the engine, source
+   generator and weaver of `acacia_paths::ManagedToolSource`, which only
+   a checkout builds, into the roots `acacia-scripting-build` names for
    their settings (holding each root's lock; a canceled build stops
    waiting for it). Those roots sit in the engine output root of
    `acacia_paths::engine_source_root`, the one engine source every build,

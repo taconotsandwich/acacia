@@ -15,7 +15,7 @@ use super::managed_testing::{TestAssemblies, prepare_test_assemblies};
 use super::managed_weaver::ensure_weaver_dll;
 use super::runtime_toolchain::nativeaot_toolchain_path_prepends;
 use super::web_managed::build_web_csharp_project;
-use super::{BuildContext, BuildError, resolve_engine_paths};
+use super::{BuildContext, BuildError};
 use crate::platform::{
     BuildProfile, ManagedHostMode, TargetPlatform, resolve_managed_host_mode, resolve_requested_runtime,
 };
@@ -405,23 +405,15 @@ pub(super) fn build_managed_engine_dll(
     Ok(dll)
 }
 
-fn resolve_weaver_dll(ctx: &BuildContext) -> Result<PathBuf, BuildError> {
-    if let Some(paths) = resolve_engine_paths(&ctx.engine_output_root, None)
-        && let Some(weaver) = paths.weaver_dll
-    {
-        return Ok(weaver);
-    }
-    let tools = acacia_scripting_build::WHOLE_ENGINE.output_root(&ctx.engine_output_root);
-    for config in ["Release", "Debug"] {
-        let candidate = tools
-            .join("bin/Acacia.Weaver")
-            .join(config)
-            .join("net10.0/Acacia.Weaver.dll");
-        if candidate.is_file() {
-            return Ok(candidate);
-        }
-    }
-    Err(crate::error::ManagedBuildError::WeaverRequired.into())
+/// The weaver the build's managed tool source holds: the prebuilt one of
+/// `ACACIA_ENGINE_DIR` or the install, or the checkout's whole-engine build.
+pub(super) fn resolve_weaver_dll(ctx: &BuildContext) -> Result<PathBuf, BuildError> {
+    ctx.managed_tool_source
+        .find(
+            Some(&acacia_scripting_build::WHOLE_ENGINE.output_root(&ctx.engine_output_root)),
+            "Acacia.Weaver.dll",
+        )
+        .ok_or_else(|| crate::error::ManagedBuildError::WeaverRequired.into())
 }
 
 #[cfg(test)]

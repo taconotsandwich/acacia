@@ -100,6 +100,9 @@ pub enum ManagedBuildError {
     #[error("installed bundle is missing Acacia.Engine.dll in {}", dir.display())]
     BundleMissingEngineDll { dir: PathBuf },
 
+    #[error("ACACIA_ENGINE_DIR names {}, which holds no Acacia.Engine.dll", dir.display())]
+    EngineDirMissingEngineDll { dir: PathBuf },
+
     #[error("Acacia.Engine.dll not found; install Acacia or set ACACIA_ENGINE_DIR")]
     EngineDllNotFound,
 

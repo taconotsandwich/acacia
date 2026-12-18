@@ -103,3 +103,57 @@ fn cancellation_preserves_the_previous_managed_payload_before_setup() {
         assert_eq!(std::fs::read_to_string(previous).unwrap(), "previous complete assembly");
     }
 }
+
+#[test]
+fn an_installed_build_writes_its_engine_and_test_api_builds_under_the_engine_output_root() {
+    let dir = tempfile::tempdir().unwrap();
+    let snapshot = crate::build::tests::fake_engine_snapshot(&dir.path().join("tree"));
+    let project = dir.path().join("game");
+    std::fs::create_dir_all(&project).unwrap();
+    std::fs::write(
+        project.join("acacia.toml"),
+        "[project]\nname = \"installed\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n",
+    )
+    .unwrap();
+    let mut context = BuildContext::new(
+        &project,
+        BuildProfile::Dev,
+        TargetPlatform::detect_host(),
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
+    context.engine_source_root = snapshot.clone();
+    context.engine_output_root = dir.path().join("cache/engine/snapshot");
+    let snapshot_files = crate::build::tests::file_inventory(&snapshot);
+    let settings = game_engine_settings("");
+
+    let output = DotnetOutput::acquire(&context, &settings).unwrap();
+    let engine_dll = super::super::managed::build_managed_engine_dll(&context, "Debug", &output).unwrap();
+    drop(output);
+    let testing_dll = build_test_api_assembly(&context, &engine_dll, "", "Testing").unwrap();
+
+    assert_eq!(
+        crate::build::tests::file_inventory(&snapshot),
+        snapshot_files,
+        "an installed build wrote into its engine snapshot"
+    );
+    let root = settings.output_root(&context.engine_output_root);
+    for project in ["Acacia.Engine", "Acacia.Testing"] {
+        assert!(
+            root.join("obj").join(project).join("project.assets.json").is_file(),
+            "{project} did not restore under {}",
+            root.display()
+        );
+    }
+    assert!(
+        engine_dll.starts_with(context.paths.product_dir()),
+        "{}",
+        engine_dll.display()
+    );
+    assert!(
+        testing_dll.starts_with(context.paths.product_dir()),
+        "{}",
+        testing_dll.display()
+    );
+}

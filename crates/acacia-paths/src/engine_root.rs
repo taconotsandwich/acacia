@@ -1,6 +1,7 @@
-//! Which engine source a tool builds games against, and where builds of that
-//! engine write.
+//! Which engine source a tool builds games against, where builds of that
+//! engine write, and which managed engine build and tools the tool uses.
 
+use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
 use crate::install::InstallLayout;
@@ -10,6 +11,81 @@ use crate::{AcaciaPathError, AcaciaPaths, extend_with_path_bytes, install::INSTA
 /// Hex digits of the digest that names an engine's output root in the cache.
 #[cfg(not(target_arch = "wasm32"))]
 const ENGINE_OUTPUT_KEY_LENGTH: usize = 16;
+
+/// Names a directory of prebuilt managed engine assemblies and build tools
+/// that the running tool uses instead of its own.
+const ENGINE_DIR_ENV: &str = "ACACIA_ENGINE_DIR";
+
+/// The folders of a checkout's whole-engine .NET build that hold the managed
+/// engine assembly and build tools, in probe order. The player build and
+/// the editor build the weaver and the source generator in `Release`, so
+/// each tool's `Release` output comes before the `Debug` output a developer
+/// may have built by hand.
+const CHECKOUT_TOOL_DIRS: [&str; 5] = [
+    "bin/Acacia.Engine/Debug/net10.0",
+    "bin/Acacia.SourceGenerator/Release/netstandard2.0",
+    "bin/Acacia.SourceGenerator/Debug/netstandard2.0",
+    "bin/Acacia.Weaver/Release/net10.0",
+    "bin/Acacia.Weaver/Debug/net10.0",
+];
+
+/// Where the running tool takes its managed engine assembly
+/// (`Acacia.Engine.dll`) and managed build tools (`Acacia.SourceGenerator.dll`,
+/// `Acacia.Weaver.dll`) from.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ManagedToolSource {
+    /// The directory `ACACIA_ENGINE_DIR` names, used as it is.
+    EngineDir(PathBuf),
+    /// The running install's managed directory
+    /// ([`crate::install::Bundle::dotnet_dir`]), used as it is: an install
+    /// never builds a managed tool and never reads a checkout's.
+    Install(PathBuf),
+    /// Cargo output: the whole-engine .NET build of the checkout the tool was
+    /// compiled from, which the caller builds before it reads it.
+    Checkout,
+}
+
+impl ManagedToolSource {
+    /// The source of the running tool: `ACACIA_ENGINE_DIR` when it is set and
+    /// not empty, else the install the tool runs from, else its checkout.
+    #[must_use]
+    pub fn current() -> Self {
+        Self::select(std::env::var_os(ENGINE_DIR_ENV), InstallLayout::current().as_ref())
+    }
+
+    fn select(engine_dir: Option<OsString>, layout: Option<&InstallLayout>) -> Self {
+        if let Some(dir) = engine_dir.filter(|dir| !dir.is_empty()) {
+            return Self::EngineDir(PathBuf::from(dir));
+        }
+        match layout.and_then(InstallLayout::bundle) {
+            Some(bundle) => Self::Install(bundle.dotnet_dir()),
+            None => Self::Checkout,
+        }
+    }
+
+    /// The directories that hold the assemblies and tools, in probe order: a
+    /// prebuilt source's one directory, or for a checkout the folders of its
+    /// whole-engine .NET build at `whole_engine_root`, none without that root.
+    /// Only a checkout reads `whole_engine_root`, so a prebuilt source needs
+    /// none.
+    #[must_use]
+    pub fn dirs(&self, whole_engine_root: Option<&Path>) -> Vec<PathBuf> {
+        match (self, whole_engine_root) {
+            (Self::EngineDir(dir) | Self::Install(dir), _) => vec![dir.clone()],
+            (Self::Checkout, Some(root)) => CHECKOUT_TOOL_DIRS.iter().map(|dir| root.join(dir)).collect(),
+            (Self::Checkout, None) => Vec::new(),
+        }
+    }
+
+    /// The first `file_name` in [`Self::dirs`] that is a file.
+    #[must_use]
+    pub fn find(&self, whole_engine_root: Option<&Path>, file_name: &str) -> Option<PathBuf> {
+        self.dirs(whole_engine_root)
+            .into_iter()
+            .map(|dir| dir.join(file_name))
+            .find(|path| path.is_file())
+    }
+}
 
 /// The engine source the running tool builds games against: the snapshot an
 /// install ships ([`crate::install::Bundle::engine_source_dir`]), or the
