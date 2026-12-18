@@ -86,7 +86,9 @@ import service shuts down after node packing.
    Embedded plugins join that graph so the engine links once; a plugin on
    another engine checkout fails `validate_generated_host_graph`. Host graphs
    are judged without proc-macros against `GeneratedHostPolicy`: only a dev
-   build that reloads plugin libraries admits `hot-reload`.
+   build that reloads plugin libraries admits `hot-reload`. The host crate
+   starts from the engine source's `Cargo.lock`, written as a fresh file
+   Cargo may update when the source is a read-only install.
 3. Dev and release share the `BuildFeaturesSection` mapping, checking or
    deriving `node_references` from `PackedNodeCapabilities`; the package set
    and `catalog.bin` select features and decoders. Dev adds tooling and can

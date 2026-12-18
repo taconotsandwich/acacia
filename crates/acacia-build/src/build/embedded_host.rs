@@ -543,10 +543,13 @@ pub(super) fn toml_escape(value: &str) -> String {
     value.replace('\\', "\\\\").replace('"', "\\\"")
 }
 
+/// Seeds the host crate's lockfile with the engine source's, written as a
+/// fresh file Cargo may update even when the engine source is read-only, as
+/// in an installed engine.
 pub(super) fn copy_workspace_cargo_lock(engine_root: &Path, host_dir: &Path) -> Result<(), BuildError> {
     let workspace_lock = engine_root.join("Cargo.lock");
     if workspace_lock.is_file() {
-        std::fs::copy(workspace_lock, host_dir.join("Cargo.lock"))?;
+        std::fs::write(host_dir.join("Cargo.lock"), std::fs::read(workspace_lock)?)?;
     }
     Ok(())
 }
