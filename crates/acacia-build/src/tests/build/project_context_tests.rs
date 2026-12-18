@@ -35,9 +35,12 @@ enabled = []
     assert_eq!(ctx.manifest.project.name, "test-game");
     assert_eq!(
         ctx.paths.product_dir(),
-        canonical.join("builds/x86_64-unknown-linux-gnu/dev")
+        canonical.join("builds/client/linux/dev")
     );
-    assert_eq!(ctx.paths.cache_dir(), acacia_paths::project_cache_dir(&canonical));
+    assert_eq!(
+        ctx.paths.cache_dir(),
+        acacia_paths::project_cache_dir(&canonical).join("client/linux/dev")
+    );
     assert_eq!(ctx.asset_dir, canonical.join("assets"));
     assert_eq!(
         ctx.host_kind(),
@@ -93,7 +96,7 @@ target = "aarch64-unknown-none"
         ctx.paths.product_dir(),
         dunce::canonicalize(dir.path())
             .unwrap()
-            .join("builds/bare/handheld")
+            .join("builds/client/bare-handheld/release")
     );
     assert_eq!(ctx.import_target().unwrap().platform(), "bare");
     assert_eq!(ctx.paths.linked_executable(), None);
@@ -148,7 +151,7 @@ target = "thumbv7em-none-eabihf"
     .unwrap();
     assert_eq!(ctx.rust_target(), "thumbv7em-none-eabihf");
     assert_eq!(ctx.architecture(), "thumbv7em");
-    assert!(ctx.paths.product_dir().ends_with("builds/bare/sensor"));
+    assert!(ctx.paths.product_dir().ends_with("builds/client/bare-sensor/release"));
 }
 
 #[test]
@@ -183,14 +186,16 @@ enabled = []
         BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux, RuntimeRole::Server, None).unwrap();
 
     let canonical = dunce::canonicalize(project_dir).unwrap();
-    assert_eq!(server.paths.product_dir(), client.paths.product_dir().join("server"));
+    let builds = acacia_paths::project_builds_dir(&canonical);
+    assert_eq!(client.paths.product_dir(), builds.join("client/linux/dev"));
+    assert_eq!(server.paths.product_dir(), builds.join("server/linux/dev"));
     assert_eq!(
         client.paths.cache_dir(),
-        acacia_paths::project_cache_dir(&canonical)
+        acacia_paths::project_cache_dir(&canonical).join("client/linux/dev")
     );
     assert_eq!(
         server.paths.cache_dir(),
-        acacia_paths::project_cache_dir(&canonical).join("server")
+        acacia_paths::project_cache_dir(&canonical).join("server/linux/dev")
     );
     assert_eq!(client.product_name(), "test-game");
     assert_eq!(server.product_name(), "test-gameServer");
@@ -560,5 +565,36 @@ fn server_build_rejects_a_startup_world_outside_the_project() {
                 )
         ),
         "unexpected error: {error:?}"
+    );
+}
+
+#[test]
+fn products_of_different_roles_targets_and_profiles_share_no_writable_directory() {
+    let project = tempfile::tempdir().unwrap();
+    std::fs::write(
+        project.path().join("acacia.toml"),
+        "[project]\nname = \"test-game\"\n\n[engine]\nversion = \"0.1.0\"\n\n[engine.packages]\nenabled = []\n",
+    )
+    .unwrap();
+    let root = dunce::canonicalize(project.path()).unwrap();
+    let builds = acacia_paths::project_builds_dir(&root);
+    let caches = acacia_paths::project_cache_dir(&root);
+    let context = |role, target, profile| BuildContext::new(&root, profile, target, role, None).unwrap();
+    let paths = |role, target, profile| context(role, target, profile).paths;
+
+    let web_release = paths(RuntimeRole::Client, TargetPlatform::Web, BuildProfile::Release);
+    assert_eq!(web_release.product_dir(), builds.join("client/web/release"));
+    assert_eq!(web_release.cache_dir(), caches.join("client/web/release"));
+    let ios_simulator = paths(RuntimeRole::Client, TargetPlatform::IosSimulator, BuildProfile::Dev);
+    assert_eq!(ios_simulator.product_dir(), builds.join("client/ios-sim/dev"));
+
+    let mut tests = context(RuntimeRole::Client, TargetPlatform::Linux, BuildProfile::Dev);
+    tests.use_test_host(crate::build::context::TestBuildHost::Player);
+    assert_eq!(tests.paths.product_dir(), builds.join("tests/linux/dev"));
+    assert_eq!(tests.paths.cache_dir(), caches.join("tests/linux/dev"));
+    assert_eq!(
+        web_release.wasm_bindgen_tool_dir("0.2.0"),
+        caches.join("tools/wasm-bindgen/0.2.0"),
+        "the downloaded tool is shared by every product"
     );
 }

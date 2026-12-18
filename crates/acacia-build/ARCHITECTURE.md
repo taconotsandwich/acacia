@@ -50,8 +50,13 @@ Package: none. Zone: tooling.
   reads, and what earlier steps hand to later ones (plugin outputs, script
   reference fields, zone schemas, the one `ProjectSettingsSelection` that
   `runtime.bin`, staging and input validation read). A build writes under
-  the project's `builds` directory, by target and profile (by host profile
-  for `bare`); a server build adds a `server` level.
+  the project's `builds/<role>/<target token>/<profile>`, where the role
+  is `client` or `server`, the token is the target's package token (`bare-`
+  and the host profile for `bare`) and the profile is `dev` or `release`;
+  test-host builds use `builds/tests/<target token>/<profile>`. Its
+  per-build caches mirror that segment under `caches/builds`. The caches
+  keyed by content (native, plugins, scripts, play, tools) stay at the
+  `caches/builds` root, shared by every product.
 - `BuildOptions`: what a caller may change without editing the project:
   host profile, managed mode, AOT, startup node, bundle directory, import
   worker and cache retry, size report, runtime-only plugin features.

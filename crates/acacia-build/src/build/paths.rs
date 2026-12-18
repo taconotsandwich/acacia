@@ -19,10 +19,21 @@ pub struct BuildPaths {
     target: TargetPlatform,
     profile: BuildProfile,
     product_name: String,
+    target_token: String,
     product_dir: PathBuf,
     cache_dir: PathBuf,
     bundle_override: Option<PathBuf>,
     test_host: Option<TestBuildHost>,
+}
+
+/// The product name of the project-tests player, which no [`RuntimeRole`]
+/// names.
+const TESTS_PRODUCT: &str = "tests";
+
+/// The folder of one product below the builds and the caches roots:
+/// `<product>/<target token>/<profile>`. The one place the layout is written.
+fn product_segment(product: &str, target_token: &str, profile: BuildProfile) -> PathBuf {
+    Path::new(product).join(target_token).join(profile.cargo_profile())
 }
 
 impl BuildPaths {
@@ -37,28 +48,25 @@ impl BuildPaths {
         host_profile: Option<&str>,
         product_name: String,
     ) -> Self {
-        let mut product_dir = if target == TargetPlatform::Bare {
-            acacia_paths::project_builds_dir(project_dir)
-                .join("bare")
-                .join(host_profile.expect("a resolved bare target always has a selected host profile"))
+        let target_token = if target == TargetPlatform::Bare {
+            format!(
+                "{}-{}",
+                target.package_token(),
+                host_profile.expect("a resolved bare target always has a selected host profile")
+            )
         } else {
-            acacia_paths::project_builds_dir(project_dir)
-                .join(target.as_str())
-                .join(profile.cargo_profile())
+            target.package_token().to_owned()
         };
-        let mut cache_dir = acacia_paths::project_cache_dir(project_dir);
-        if role.is_server() {
-            product_dir.push("server");
-            cache_dir.push("server");
-        }
+        let segment = product_segment(role.as_str(), &target_token, profile);
         Self {
             project_dir: project_dir.to_path_buf(),
             role,
             target,
             profile,
             product_name,
-            product_dir,
-            cache_dir,
+            target_token,
+            product_dir: acacia_paths::project_builds_dir(project_dir).join(&segment),
+            cache_dir: acacia_paths::project_cache_dir(project_dir).join(segment),
             bundle_override: None,
             test_host: None,
         }
@@ -70,17 +78,13 @@ impl BuildPaths {
     pub(super) fn for_test_host(mut self, host: TestBuildHost) -> Self {
         match host {
             TestBuildHost::Player => {
-                self.product_dir = acacia_paths::project_builds_dir(&self.project_dir)
-                    .join("tests")
-                    .join(self.target.as_str())
-                    .join(match self.profile {
-                        BuildProfile::Dev => "debug",
-                        BuildProfile::Release => "release",
-                    });
-                self.cache_dir = self.cache_dir.join("player-tests");
+                let segment = product_segment(TESTS_PRODUCT, &self.target_token, self.profile);
+                self.product_dir = acacia_paths::project_builds_dir(&self.project_dir).join(&segment);
+                self.cache_dir = acacia_paths::project_cache_dir(&self.project_dir).join(segment);
             }
             TestBuildHost::App => {
                 self.product_dir = acacia_paths::project_builds_dir(&self.project_dir).join("editor/debug");
+                self.cache_dir = acacia_paths::project_cache_dir(&self.project_dir);
             }
         }
         self.test_host = Some(host);
@@ -95,19 +99,19 @@ impl BuildPaths {
     }
 
     /// The product's own tree: everything the build stages, links and bundles.
-    pub fn product_dir(&self) -> &Path {
+    pub(crate) fn product_dir(&self) -> &Path {
         &self.product_dir
     }
 
     /// The product's own cache: the intermediates that make the next build
     /// incremental.
-    pub fn cache_dir(&self) -> &Path {
+    pub(crate) fn cache_dir(&self) -> &Path {
         &self.cache_dir
     }
 
     /// Where the finished bundle goes: the build's `--output-path`, else
     /// `bundle/` in the product tree.
-    pub fn bundle_dir(&self) -> PathBuf {
+    pub(crate) fn bundle_dir(&self) -> PathBuf {
         self.bundle_override
             .clone()
             .unwrap_or_else(|| self.product_dir.join("bundle"))
@@ -168,23 +172,19 @@ impl BuildPaths {
         }
     }
 
-    pub fn project_dir(&self) -> &Path {
+    pub(crate) fn project_dir(&self) -> &Path {
         &self.project_dir
     }
 
-    pub fn role(&self) -> RuntimeRole {
-        self.role
-    }
-
-    pub fn target(&self) -> TargetPlatform {
+    pub(crate) fn target(&self) -> TargetPlatform {
         self.target
     }
 
-    pub fn profile(&self) -> BuildProfile {
+    pub(crate) fn profile(&self) -> BuildProfile {
         self.profile
     }
 
-    pub fn product_name(&self) -> &str {
+    pub(crate) fn product_name(&self) -> &str {
         &self.product_name
     }
 
@@ -250,6 +250,9 @@ impl BuildPaths {
     }
 
     pub(crate) fn wasm_bindgen_tool_dir(&self, version: &str) -> PathBuf {
-        self.cache_dir.join("tools").join("wasm-bindgen").join(version)
+        acacia_paths::project_cache_dir(&self.project_dir)
+            .join("tools")
+            .join("wasm-bindgen")
+            .join(version)
     }
 }

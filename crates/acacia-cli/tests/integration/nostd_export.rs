@@ -99,7 +99,7 @@ fn collect_relative_files(root: &Path) -> Vec<String> {
 }
 
 fn find_nostd_desktop_linked(project: &Path, executable_name: &str) -> PathBuf {
-    let builds_dir = project.join("builds");
+    let builds_dir = project.join("builds/client");
     let mut matches = Vec::new();
     for entry in fs::read_dir(&builds_dir).unwrap_or_else(|error| panic!("read {}: {error}", builds_dir.display())) {
         let entry = entry.expect("read build target dir");
@@ -250,7 +250,7 @@ fn bare_release_stages_staticlib_host_with_reviewed_c_abi_surface() {
     let _build_logs = export_support::run_acacia_build(&project, &["--profile", "release", "--target", "bare"], &logs);
     cargo_lock.assert_unchanged();
 
-    let linked = project.join("builds/bare/handheld/linked");
+    let linked = project.join("builds/client/bare-handheld/release/linked");
     assert!(
         linked.is_dir(),
         "expected bare linked directory at {}",

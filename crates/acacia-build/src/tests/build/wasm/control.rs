@@ -25,9 +25,7 @@ fn fixture() -> (tempfile::TempDir, BuildContext, PathBuf) {
     context.process_deadline = Some(Instant::now() + Duration::from_secs(15));
     let root = context
         .paths
-        .cache_dir()
-        .join("tools/wasm-bindgen")
-        .join(locked_wasm_bindgen_version(&context.engine_source_root).unwrap());
+        .wasm_bindgen_tool_dir(&locked_wasm_bindgen_version(&context.engine_source_root).unwrap());
     std::fs::create_dir_all(root.join("bin")).unwrap();
     (directory, context, root)
 }

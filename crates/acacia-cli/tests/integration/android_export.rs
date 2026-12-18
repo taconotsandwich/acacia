@@ -131,8 +131,8 @@ fn export_and_assemble_apk(staging_name: &str) -> ExportedAndroidApk {
     );
 
     let target_root = project
-        .join("builds")
-        .join(TargetPlatform::Android.as_str())
+        .join("builds/client")
+        .join(TargetPlatform::Android.package_token())
         .join(BuildProfile::Dev.cargo_profile());
     let linked_dir = target_root.join("linked");
     let gradle_project = target_root.join("bundle").join(format!("{name}-android"));

@@ -148,11 +148,11 @@ fn prepared_server() -> &'static PreparedServer {
 }
 
 fn locate_server_executable(project: &Path) -> PathBuf {
-    let builds_dir = project.join("builds");
+    let builds_dir = project.join("builds/server");
     let binary_name = format!("persistence-stateServer{}", std::env::consts::EXE_SUFFIX);
     for entry in fs::read_dir(&builds_dir).unwrap_or_else(|error| panic!("read {}: {error}", builds_dir.display())) {
         let entry = entry.expect("builds entry");
-        let candidate = entry.path().join("dev/server/linked").join(&binary_name);
+        let candidate = entry.path().join("dev/linked").join(&binary_name);
         if candidate.is_file() {
             return candidate;
         }

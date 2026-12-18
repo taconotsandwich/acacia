@@ -79,7 +79,8 @@ Package: none. Zone: tooling.
 ## Dependencies
 
 - Always: `acacia-project` (manifest, scaffold), `acacia-pkg`, `acacia-node`
-  (parse and merge), `acacia-asset`, `acacia-fs` (`watch`),
+  (parse and merge), `acacia-asset`, `acacia-fs` (`watch`), `acacia-paths`
+  (the generated folders `run --watch` ignores),
   `acacia-process-supervisor` (tracing, captured runs, `ProcessContainment`),
   `acacia-engine-identity` (`--version`), `acacia-scripting-build` (the
   pinned .NET SDK lookup in `doctor`).

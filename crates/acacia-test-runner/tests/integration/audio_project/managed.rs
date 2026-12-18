@@ -257,7 +257,10 @@ fn qualify(host: TestHost, runtime: TestRuntime, environment: &str) {
     }
     if host == TestHost::Player {
         let target = acacia_build::TargetPlatform::detect_host();
-        let built = project.join("builds/tests").join(target.as_str()).join("release");
+        let built = project
+            .join("builds/tests")
+            .join(target.package_token())
+            .join("release");
         assert!(built.join("data/runtime.bin").is_file());
         assert!(built.join("data/catalog.bin").is_file());
     }

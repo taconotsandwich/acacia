@@ -30,6 +30,7 @@ acacia-fs = { path = "../acacia-fs", optional = true }
 acacia-file-lock = { path = "../acacia-file-lock", optional = true }
 sha2 = { workspace = true, optional = true }
 acacia-dev-support = { path = "../acacia-dev-support" }
+acacia-paths = { path = "../acacia-paths" }
 cargo_metadata.workspace = true
 clap = { workspace = true, optional = true }
 serde.workspace = true
