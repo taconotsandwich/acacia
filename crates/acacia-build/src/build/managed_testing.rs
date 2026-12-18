@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 
 use acacia_asset::RuntimeRole;
-use acacia_paths::install::InstallLayout;
+use acacia_paths::ManagedToolSource;
 use acacia_scripting_build::{EngineBuildSettings, msbuild_property_arg};
 
 use super::context::TestBuildHost;
@@ -49,31 +49,29 @@ pub fn compile_managed_project_tests(
     Ok(scripts)
 }
 
-/// Resolve or compile `Acacia.Testing.dll` (and `Acacia.Editor.dll` for App-host
-/// tests) against `engine_dll` so `Acacia.Sdk` can reference them directly.
+/// `Acacia.Testing.dll`, and `Acacia.Editor.dll` for App-host tests, for
+/// `Acacia.Sdk` to reference directly, from the build's [`ManagedToolSource`]:
+/// `ACACIA_ENGINE_DIR` and an install ship them prebuilt and nothing is
+/// built; a checkout compiles them against `engine_dll`.
 pub(super) fn prepare_test_assemblies(
     context: &BuildContext,
     engine_dll: &Path,
     package_defines: &str,
 ) -> Result<TestAssemblies, BuildError> {
     let need_editor = context.test_host == Some(TestBuildHost::App);
-    if let Some(bundle) = InstallLayout::current().as_ref().and_then(InstallLayout::bundle) {
-        let dir = bundle.dotnet_dir();
-        let testing_dll = dir.join("Acacia.Testing.dll");
-        if testing_dll.is_file() {
-            let editor_dll = if need_editor {
-                let candidate = dir.join("Acacia.Editor.dll");
-                candidate.is_file().then_some(candidate)
+    if let ManagedToolSource::EngineDir(dir) | ManagedToolSource::Install(dir) = &context.managed_tool_source {
+        let prebuilt = |name: &str| {
+            let path = dir.join(name);
+            if path.is_file() {
+                Ok(path)
             } else {
-                None
-            };
-            if !need_editor || editor_dll.is_some() {
-                return Ok(TestAssemblies {
-                    testing_dll,
-                    editor_dll,
-                });
+                Err(crate::error::ManagedBuildError::TestAssemblyNotFound { path })
             }
-        }
+        };
+        return Ok(TestAssemblies {
+            testing_dll: prebuilt("Acacia.Testing.dll")?,
+            editor_dll: need_editor.then(|| prebuilt("Acacia.Editor.dll")).transpose()?,
+        });
     }
 
     let testing_dll = build_test_api_assembly(context, engine_dll, package_defines, "Testing")?;

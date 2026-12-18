@@ -105,7 +105,7 @@ fn cancellation_preserves_the_previous_managed_payload_before_setup() {
 }
 
 #[test]
-fn an_installed_build_writes_its_engine_and_test_api_builds_under_the_engine_output_root() {
+fn the_engine_and_test_api_builds_restore_under_the_engine_output_root_and_never_in_the_engine_source() {
     let dir = tempfile::tempdir().unwrap();
     let snapshot = crate::build::tests::fake_engine_snapshot(&dir.path().join("tree"));
     let project = dir.path().join("game");
@@ -136,7 +136,7 @@ fn an_installed_build_writes_its_engine_and_test_api_builds_under_the_engine_out
     assert_eq!(
         crate::build::tests::file_inventory(&snapshot),
         snapshot_files,
-        "an installed build wrote into its engine snapshot"
+        "a build wrote into its engine source"
     );
     let root = settings.output_root(&context.engine_output_root);
     for project in ["Acacia.Engine", "Acacia.Testing"] {
@@ -156,4 +156,92 @@ fn an_installed_build_writes_its_engine_and_test_api_builds_under_the_engine_out
         "{}",
         testing_dll.display()
     );
+}
+
+#[test]
+fn the_test_assemblies_come_from_the_managed_tool_source_and_only_a_checkout_builds_them() {
+    let dir = tempfile::tempdir().unwrap();
+    let project = project();
+    let mut context = BuildContext::new(
+        project.path(),
+        BuildProfile::Dev,
+        TargetPlatform::detect_host(),
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
+    context.use_test_host(TestBuildHost::App);
+    context.engine_source_root = dir.path().join("no-engine-source");
+    context.engine_output_root = dir.path().join("cache/engine/snapshot");
+    let prebuilt = dir.path().join("lib/dotnet");
+    std::fs::create_dir_all(&prebuilt).unwrap();
+    for assembly in ["Acacia.Testing.dll", "Acacia.Editor.dll"] {
+        std::fs::write(prebuilt.join(assembly), assembly).unwrap();
+    }
+    let engine_dll = dir.path().join("Acacia.Engine.dll");
+
+    for source in [
+        ManagedToolSource::EngineDir(prebuilt.clone()),
+        ManagedToolSource::Install(prebuilt.clone()),
+    ] {
+        context.managed_tool_source = source;
+        let assemblies = prepare_test_assemblies(&context, &engine_dll, "").unwrap();
+        assert_eq!(assemblies.testing_dll, prebuilt.join("Acacia.Testing.dll"));
+        assert_eq!(assemblies.editor_dll, Some(prebuilt.join("Acacia.Editor.dll")));
+    }
+    assert!(
+        !context.engine_output_root.exists(),
+        "a source that ships its test assemblies built one"
+    );
+
+    let only_testing = dir.path().join("testing-only");
+    std::fs::create_dir_all(&only_testing).unwrap();
+    std::fs::write(only_testing.join("Acacia.Testing.dll"), b"testing").unwrap();
+    for (source, missing) in [
+        (
+            ManagedToolSource::EngineDir(dir.path().join("empty")),
+            dir.path().join("empty/Acacia.Testing.dll"),
+        ),
+        (
+            ManagedToolSource::Install(only_testing.clone()),
+            only_testing.join("Acacia.Editor.dll"),
+        ),
+    ] {
+        context.managed_tool_source = source;
+        let Err(BuildError::ManagedBuild(error)) = prepare_test_assemblies(&context, &engine_dll, "") else {
+            panic!("a source without its test assemblies prepared some");
+        };
+        assert!(
+            matches!(*error, crate::error::ManagedBuildError::TestAssemblyNotFound { ref path } if *path == missing),
+            "{error}"
+        );
+    }
+
+    context.managed_tool_source = ManagedToolSource::Checkout;
+    assert!(prepare_test_assemblies(&context, &engine_dll, "").is_err());
+    assert!(
+        context.engine_output_root.exists(),
+        "a checkout did not build its test assemblies"
+    );
+}
+
+#[test]
+fn a_player_test_build_takes_no_editor_assembly_from_a_prebuilt_source() {
+    let dir = tempfile::tempdir().unwrap();
+    let project = project();
+    let mut context = BuildContext::new(
+        project.path(),
+        BuildProfile::Dev,
+        TargetPlatform::detect_host(),
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
+    context.use_test_host(TestBuildHost::Player);
+    std::fs::write(dir.path().join("Acacia.Testing.dll"), b"testing").unwrap();
+    context.managed_tool_source = ManagedToolSource::Install(dir.path().to_path_buf());
+
+    let assemblies = prepare_test_assemblies(&context, &dir.path().join("Acacia.Engine.dll"), "").unwrap();
+    assert_eq!(assemblies.testing_dll, dir.path().join("Acacia.Testing.dll"));
+    assert_eq!(assemblies.editor_dll, None);
 }
