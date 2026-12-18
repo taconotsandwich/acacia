@@ -247,6 +247,17 @@ fn command_uses_only_the_absolute_private_sdk_identity() {
         environment.get(OsStr::new("DOTNET_MULTILEVEL_LOOKUP")),
         Some(&Some(OsString::from("0")))
     );
+    for home in ["DOTNET_CLI_HOME", "HOME"] {
+        assert_eq!(
+            environment.get(OsStr::new(home)),
+            Some(&Some(sdk.cli_home().as_os_str().to_os_string())),
+            "{home}"
+        );
+    }
+    assert_eq!(
+        environment.get(OsStr::new("DOTNET_GENERATE_ASPNET_CERTIFICATE")),
+        Some(&Some(OsString::from("false")))
+    );
     let path = environment
         .get(OsStr::new("PATH"))
         .and_then(Option::as_deref)

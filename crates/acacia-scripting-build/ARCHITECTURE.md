@@ -42,7 +42,10 @@ Package: none. Zone: tooling.
 - `DotnetSdk`: a provisioned SDK (canonical root, executable, version, host,
   private CLI home). `command_in` builds a command that sees only that SDK:
   its root first on `PATH` and in `DOTNET_ROOT`, with multilevel lookup,
-  telemetry, node reuse, shared compilation and root overrides off.
+  telemetry, node reuse, shared compilation, the ASP.NET development
+  certificate and root overrides off. The private CLI home is both its
+  `DOTNET_CLI_HOME` and its `HOME`, so the per-user state .NET and NuGet
+  keep under `HOME` stays in the cache, out of the user's home.
 - `DotnetSdkControl`: a deadline and a cancellation flag, one budget for
   every wait and step.
 - `NativeAotBuilder`: built from a project, the engine output root and the
