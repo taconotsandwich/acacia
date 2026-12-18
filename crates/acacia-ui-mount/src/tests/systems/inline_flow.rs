@@ -288,8 +288,8 @@ fn a_normal_line_height_is_the_first_fonts_ascent_descent_and_line_gap() {
     let normal = height("#normal");
     assert_eq!(
         normal,
-        ((ascent + descent + line_gap) * 20.0).round(),
-        "layout rounds the box height to whole pixels; font={font:?}"
+        (ascent + descent + line_gap) * 20.0,
+        "the box keeps the fractional height of its line; font={font:?}"
     );
     assert_ne!(normal, 24.0, "not the fixed 1.2em");
     assert_eq!(height("#explicit"), 30.0);

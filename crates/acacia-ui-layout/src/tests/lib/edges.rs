@@ -1,4 +1,4 @@
-// What a laid-out box reports about itself: the rounded border, padding and
+// What a laid-out box reports about itself: the border, padding and
 // scrollbar gutter the last layout gave it, the content box they leave, the
 // box it hangs from and the first baseline it resolved.
 

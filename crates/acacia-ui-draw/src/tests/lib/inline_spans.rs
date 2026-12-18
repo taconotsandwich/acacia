@@ -89,7 +89,13 @@ fn bound_spans_share_a_wrapping_paragraph_like_authored_spans() {
         if text.starts_with("We found") {
             let parent = state.layout_rect(parent).unwrap();
             let time = state.layout_rect(time).unwrap();
-            assert!(parent.height <= 40.0, "message and timestamp fit two lines: {parent:?}");
+            // Two lines: the first its 19.5px line height, the second 20.94px,
+            // as the 9px timestamp's half-leading reaches lower on the baseline
+            // it shares with the 13px text.
+            assert!(
+                (parent.height - (19.5 + 20.94)).abs() < 1.0e-3,
+                "message and timestamp fit two lines: {parent:?}"
+            );
             assert!(time.x > parent.x + 200.0, "timestamp follows the last word: {time:?}");
         }
     }

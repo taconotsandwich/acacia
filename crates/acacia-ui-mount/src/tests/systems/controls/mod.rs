@@ -290,3 +290,23 @@ fn indeterminate_checkbox_centers_its_dash_vertically() {
 }
 
 use crate::test_support::systems::controls::{CONTROL, mounted};
+
+/// A text rect the field's clip does not cut keeps the position and size it
+/// was given, fractions and all; a side the clip cuts ends at the clip, and a
+/// rect wholly outside it is gone.
+#[test]
+fn a_clip_keeps_every_edge_it_does_not_cut() {
+    let rect = UIRectInstance::solid([10.3, 20.7], [33.9, 17.599955], [1.0; 4]);
+    let wide = Rect::new(0.0, 0.0, 100.0, 100.0);
+    let kept = clip_rect(rect, Some(&wide)).expect("inside the clip");
+    assert_eq!((kept.position, kept.size), (rect.position, rect.size));
+
+    let narrow = Rect::new(20.0, 0.0, 100.0, 100.0);
+    let cut = clip_rect(rect, Some(&narrow)).expect("partly inside the clip");
+    assert_eq!(cut.position, [20.0, 20.7], "cut on the left only");
+    assert_eq!(cut.size[1], rect.size[1], "its height untouched");
+    assert!((cut.size[0] - (10.3 + 33.9 - 20.0)).abs() < 1.0e-4, "{cut:?}");
+
+    let beside = Rect::new(50.0, 0.0, 10.0, 100.0);
+    assert!(clip_rect(rect, Some(&beside)).is_none());
+}

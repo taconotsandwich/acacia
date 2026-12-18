@@ -126,12 +126,11 @@ fn an_editor_still_opening_shows_each_step_the_item_it_is_on_and_how_it_failed()
     }
     let gap_total = 8.0 * 2.0;
     assert_eq!(widths.iter().sum::<f32>() + gap_total, bar_width);
-    let min_share = ((bar_width - gap_total) / 9.0).floor();
-    let max_share = ((bar_width - gap_total) / 9.0).ceil();
+    let share = (bar_width - gap_total) / 9.0;
     for (index, width) in widths.iter().enumerate() {
         assert!(
-            *width == min_share || *width == max_share,
-            "segment {index}: {width} not in {{{min_share}, {max_share}}}"
+            (width - share).abs() < 1.0e-4,
+            "segment {index}: {width}, not an even ninth {share}"
         );
     }
     for (index, state) in [

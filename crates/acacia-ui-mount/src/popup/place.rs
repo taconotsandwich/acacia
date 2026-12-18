@@ -14,8 +14,9 @@
 //! rather than half-off an edge it could have avoided. A popup that is placed
 //! on its side skips the flip and is only shifted.
 //!
-//! The answer lands on whole pixels, as layout puts every other box, so a
-//! popup centred against an anchor of odd width draws its edges crisp.
+//! The answer keeps its fractions, as layout keeps every other box's: a popup
+//! centred against an anchor of odd width sits exactly on its middle, and
+//! paint puts its edges on device pixels.
 
 use acacia_ui_api::{UILengthPercentage, UILengthPercentageUnit, UIPopupAlignment, UIPopupPlacement, UIPopupSide};
 
@@ -30,9 +31,8 @@ pub struct PlacedPopup {
     /// reports the placement reads this rather than what was asked for.
     pub side: UIPopupSide,
     /// How far the box landed from where its side and alignment put it: the
-    /// shift into view and the rounding onto whole pixels. A part of the popup
-    /// that points at the anchor moves back by this much to keep pointing at
-    /// it.
+    /// shift into view. A part of the popup that points at the anchor moves
+    /// back by this much to keep pointing at it.
     pub slide: [f32; 2],
 }
 
@@ -161,11 +161,10 @@ fn place(anchor: [f32; 4], size: [f32; 2], viewport: [f32; 4], placement: UIPopu
     let mut wanted = [0.0f32; 2];
     wanted[axis] = main_position(side, anchor, size, gap);
     wanted[1 - axis] = cross_position(side, placement.alignment, anchor, size);
-    let shifted = [
+    let origin = [
         shift(wanted[0], size[0], viewport[0], viewport[0] + viewport[2]),
         shift(wanted[1], size[1], viewport[1], viewport[1] + viewport[3]),
     ];
-    let origin = shifted.map(f32::round);
     PlacedPopup {
         origin,
         side,
