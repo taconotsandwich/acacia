@@ -4,7 +4,7 @@ The Rust editor extension SDK: the traits, attribute macros and session
 an editor extension is written against, the ABI a compiled editor image
 exports, and the loader the editor host uses to run that image.
 
-Package: none. Zone: tooling.
+Package: none. Zone: runtime.
 
 ## Responsibilities
 

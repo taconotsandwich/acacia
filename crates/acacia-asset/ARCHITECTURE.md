@@ -22,9 +22,7 @@ Package: `acacia-core`. Zone: runtime.
   and `ImporterCatalog`, `ImporterSettings` and its schema, the import
   action types, `ImportTarget`, `ImportManifest`, and
   `ProjectImportStore` with its write transactions.
-- With `authoring`, gives importer plugins their API through its
-  `script` module, which the facade re-exports as
-  `acacia::editor::assets` under its `editor-assets` feature.
+- With `authoring`, `script` is the importer plugin API: `acacia::editor::assets` under `editor-assets`.
 - Holds no loading or decoding of asset payloads; `acacia-loader` and the
   importer crates do that.
 

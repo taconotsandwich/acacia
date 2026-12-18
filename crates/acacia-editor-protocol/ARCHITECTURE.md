@@ -5,7 +5,7 @@ registry every host, client, package editor and generated binding names
 routes from, the agentic tool arguments, and the shared value types of
 assets, builds, events, field paths, startup and viewport tools.
 
-Package: none. Zone: tooling.
+Package: none. Zone: runtime.
 
 ## Responsibilities
 

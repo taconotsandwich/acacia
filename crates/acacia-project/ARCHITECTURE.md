@@ -129,27 +129,19 @@ uses `play/tests` (`project-tests`) and `ProjectTestImage::Editor` uses
    does a source or identity that changes while copying. A tree without
    `.git`, such as a copy, is every file in it. Untracked files never
    ship. The play image benchmark's retained source is the same copy.
-10. A runtime project's `[native_plugins]` crates name no engine crate
-    but `acacia`, whatever their kind: an importer plugin finds its API in
-    `acacia::editor::assets` and an editor plugin in `acacia::editor`,
-    beside the plugin ABI in `acacia::plugin`. `engine_dependencies::check`
-    reads the plugin's manifest and every path crate it reaches through
-    normal and build dependencies, without running Cargo, before any
-    build; an engine crate is a name with `crates/<name>/Cargo.toml`
-    under `acacia_paths::engine_source_root`. Dev-dependencies, optional
-    dependencies only the `acacia-tests` feature turns on (when neither
-    another feature nor the project's `features` turns that on), tool
-    projects and `[editor_plugins]` are not checked. The refusal
-    (`NativePluginError::InternalEngineDependency`) names the facade
-    modules and features to use instead, every module the crate feeds
-    (one per dimension where its script module splits them), read from
-    the top-level `pub use <crate>::script as <module>`,
-    `pub use <crate>::script::<module>` and `pub use <crate> as <module>`
-    lines of the facade's `src/lib.rs`, the `pub use <crate>::script::...`
-    lines inside a module it declares, such as `editor::assets`, with the
-    `#[cfg]` of the line or of the innermost module with one, and the
-    package catalog. A crate fed into a module and its submodules is
-    named by the outermost.
+10. A runtime project's `[native_plugins]` crates name no engine crate but `acacia`, whatever their kind: an importer
+    plugin finds its API in `acacia::editor::assets` and an editor plugin in `acacia::editor`, beside the plugin ABI
+    in `acacia::plugin`. `engine_dependencies::check` reads the plugin's manifest and every path crate it reaches
+    through normal and build dependencies, without running Cargo, before any build; an engine crate is a name with
+    `crates/<name>/Cargo.toml` under `acacia_paths::engine_source_root`. Dev-dependencies, optional dependencies only
+    the `acacia-tests` feature turns on (when neither another feature nor the project's `features` turns that on),
+    tool projects and `[editor_plugins]` are not checked. The refusal (`NativePluginError::InternalEngineDependency`)
+    names the facade modules and features to use instead, every module the crate feeds (one per dimension where its
+    script module splits them), read from the top-level `pub use <crate>::script as <module>`,
+    `pub use <crate>::script::<module>` and `pub use <crate> as <module>` lines of the facade's `src/lib.rs`, the
+    `pub use <crate>::script::...` lines inside a module it declares, such as `editor::assets`, with the `#[cfg]` of
+    the line or of the innermost module with one, and the package catalog. A crate fed into a module and its
+    submodules is named by the outermost.
 
 ## Dependencies
 
