@@ -7,7 +7,7 @@ use super::context::TestBuildHost;
 use super::dotnet_command::build_failure;
 use super::dotnet_output::{DotnetOutput, game_engine_settings};
 use super::managed::step_compile_csharp;
-use super::{BuildContext, BuildError, workspace_root};
+use super::{BuildContext, BuildError};
 use crate::platform::{BuildProfile, TargetPlatform};
 
 /// Pre-built test assemblies passed to `Acacia.Sdk` via MSBuild properties when
@@ -88,8 +88,9 @@ fn build_test_api_assembly(
     package_defines: &str,
     name: &str,
 ) -> Result<PathBuf, BuildError> {
-    let workspace = workspace_root();
-    let sdk_project = workspace.join(format!("dotnet/Acacia/{name}/Acacia.{name}.csproj"));
+    let sdk_project = context
+        .engine_source_root
+        .join(format!("dotnet/Acacia/{name}/Acacia.{name}.csproj"));
     let sdk_output = context.build_dir.join(format!("{}-managed", name.to_ascii_lowercase()));
     std::fs::create_dir_all(&sdk_output)?;
     let dotnet = super::dotnet_sdk(context)?;
@@ -102,7 +103,7 @@ fn build_test_api_assembly(
     )?;
     let output = context.run_command(
         dotnet
-            .command_in(&workspace)
+            .command_in(&context.engine_source_root)
             .arg("build")
             .arg(&sdk_project)
             .args(["-c", "Debug", "--no-incremental", "--nologo", "-v", "quiet"])

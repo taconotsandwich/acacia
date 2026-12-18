@@ -24,7 +24,8 @@ fn engine_publishes_through_nativeaot() {
     if output_dir.exists() {
         std::fs::remove_dir_all(&output_dir).unwrap_or_else(|error| panic!("clear {}: {error}", output_dir.display()));
     }
-    let library = NativeAotBuilder::new(root.join(ENGINE_PROJECT), root, "")
+    let engine_output_root = acacia_paths::engine_output_root(root).expect("the checkout's output root");
+    let library = NativeAotBuilder::new(root.join(ENGINE_PROJECT), &engine_output_root, "")
         .output_dir(&output_dir)
         .configuration("Release")
         .msbuild_property("StripSymbols", "true")

@@ -107,11 +107,11 @@ pub fn pack_workspace_acacia_sdk(
             sdk_project.display()
         )));
     }
+    let output_root = WHOLE_ENGINE.output_root(&acacia_paths::engine_output_root(workspace)?);
     let feed_dir = workspace.join("target/dotnet/nuget");
     std::fs::create_dir_all(&feed_dir)
         .map_err(|source| DotnetSdkError::io("create workspace Acacia.Sdk feed", &feed_dir, source))?;
 
-    let output_root = WHOLE_ENGINE.output_root(workspace);
     let _lock = lock_engine_output_root(&output_root, control.deadline, &|| control.canceled())?;
 
     let mut command = dotnet.command_in(workspace);

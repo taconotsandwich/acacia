@@ -51,9 +51,10 @@ Package: none. Zone: tooling.
   lookup, telemetry, node reuse, shared compilation and root overrides off.
 - `DotnetSdkControl`: a deadline and a cancellation flag, one budget for
   every wait and step.
-- `NativeAotBuilder`: built from a project, the workspace and the package
-  defines, which fix the engine's root; output directory, configuration,
-  runtime identifier, `PATH` directories and MSBuild properties follow.
+- `NativeAotBuilder`: built from a project, the engine output root and the
+  package defines, which fix the engine's root; output directory,
+  configuration, runtime identifier, `PATH` directories and MSBuild
+  properties follow.
 - `EngineBuildSettings`: the defines, editor, browser and NativeAOT flags
   that change what `Acacia.Engine` compiles; `output_root` and
   `msbuild_arguments` derive from it.
@@ -109,20 +110,19 @@ and brotli directories on `LIBRARY_PATH` for the ILC link.
 8. `.config/vendor/tools.cmake` reads `dotnet-sdk.toml` line by line for
    the same host archive, so the file keeps one key and quoted value per
    line.
-9. `target/dotnet` belongs to `WHOLE_ENGINE`, the plain editor build that
-   tests read without building; every other value writes under
-   `target/dotnet/filtered/<key>`, a SHA-256 of the defines as a set and
-   the flags. Every `dotnet` call into a root, the NativeAOT publish and
-   its source generator build included, holds that root's `.lock`.
-   `Directory.Build.props` refuses an engine build without a root.
-   Running from an install, `output_root` replaces `<workspace>/target/dotnet`
-   with `engine-builds/<key>/dotnet` under `AcaciaPaths::cache_dir`, where the
-   key hashes the workspace's canonical path and the install's
-   `engine-build.json`, so the read-only install is never written and bundles
-   of one commit with different content never share outputs. An install
-   whose stamp cannot be read keeps the checkout root. Packing `Acacia.Sdk`
-   stays checkout-only: `ensure_acacia_sdk_source` answers the bundle's feed
-   in an install.
+9. `output_root` places every root inside the engine output root
+   `acacia_paths::engine_output_root` names (a checkout's `target`, a
+   snapshot's cache directory): one rule, one read of the stamp, and a
+   source with no output root is the caller's error, never another root.
+   `dotnet` inside it belongs to `WHOLE_ENGINE`, the plain editor build
+   that tests read without building; every other value writes under
+   `dotnet/filtered/<key>`, a SHA-256 of the defines as a set and the
+   flags. Every `dotnet` call into a root, the NativeAOT publish and its
+   source generator build included, holds that root's `.lock`.
+   `Directory.Build.props` refuses an engine build without a root. Packing
+   `Acacia.Sdk` stays checkout-only: `ensure_acacia_sdk_source` answers the
+   bundle's feed in an install; the `acacia-build` binary builds against
+   `acacia_paths::engine_source_root`.
 
 ## Dependencies
 

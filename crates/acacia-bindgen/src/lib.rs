@@ -21,6 +21,10 @@ pub mod timeline_validate;
 pub mod type_size;
 pub mod validate;
 
+#[cfg(test)]
+#[path = "tests/checkout.rs"]
+mod checkout;
+
 pub use api_sources::{API_SOURCE_DIRS, ApiDescriptor};
 pub use loader::{ApiModel, LoadError};
 pub use schema::{

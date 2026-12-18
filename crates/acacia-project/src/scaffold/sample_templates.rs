@@ -4,7 +4,6 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use acacia_paths::install::InstallLayout;
 use serde::Deserialize;
 
 use super::ProjectError;
@@ -263,18 +262,10 @@ fn validate_sample_directories(root: &Path, canonical_ids: &HashSet<&str>) -> Re
     Ok(())
 }
 
-/// An install reads the samples it ships; cargo output reads the workspace's.
+/// The samples of the engine source the tool builds against: an install's
+/// snapshot, or the checkout cargo output was compiled from.
 fn sample_root() -> PathBuf {
-    if let Some(bundle) = InstallLayout::current().as_ref().and_then(InstallLayout::bundle) {
-        return bundle.engine_source_dir().join("samples");
-    }
-    let manifest_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-    let workspace_root = manifest_dir
-        .parent()
-        .and_then(Path::parent)
-        .map(Path::to_path_buf)
-        .unwrap_or(manifest_dir);
-    workspace_root.join("samples")
+    acacia_paths::engine_source_root().join("samples")
 }
 
 #[cfg(test)]

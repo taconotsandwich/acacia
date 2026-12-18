@@ -27,6 +27,9 @@ pub enum BuildError {
     Process(#[from] acacia_process_supervisor::ProcessRunError),
 
     #[error(transparent)]
+    Paths(#[from] acacia_paths::AcaciaPathError),
+
+    #[error(transparent)]
     DotnetSdk(acacia_scripting_build::DotnetSdkError),
 
     #[error(transparent)]

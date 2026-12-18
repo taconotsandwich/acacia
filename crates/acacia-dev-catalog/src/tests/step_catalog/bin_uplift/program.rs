@@ -93,6 +93,9 @@ pub(super) struct Program {
     arms: Vec<Vec<BTreeSet<String>>>,
     /// The literals any arm tests: no other word chooses one.
     dispatching: BTreeSet<String>,
+    /// The strings a `match` that maps each variant of a type to one names
+    /// for each variant, by (type, variant).
+    variants: BTreeMap<(String, String), BTreeSet<String>>,
     /// The items whose bodies say each word: a path segment, a method or a
     /// macro, and for a segment a `use` renames, the name it renames.
     mentions: OnceCell<BTreeMap<String, Vec<Id>>>,
@@ -191,6 +194,12 @@ impl Program {
             })
             .collect::<Vec<_>>();
         let dispatching = arms.iter().flatten().flatten().cloned().collect();
+        let mut variants = BTreeMap::new();
+        for compiled in &crates {
+            for item in &compiled.unit.items {
+                item.names.variant_names(item.owners.first(), &mut variants);
+            }
+        }
         let links = (0..crates.len())
             .map(|krate| {
                 let mut links = BTreeSet::from([krate]);
@@ -220,12 +229,22 @@ impl Program {
             argument_cache: RefCell::default(),
             arms,
             dispatching,
+            variants,
             mentions: OnceCell::new(),
             callers: RefCell::default(),
             types,
             fields,
             typed,
         }
+    }
+
+    /// The strings the variant `path`, held by an item of type `owner`,
+    /// stands for in a `match` that maps each variant of its type to one.
+    pub(super) fn variant_names(&self, path: &[String], owner: Option<&String>) -> impl Iterator<Item = &String> {
+        super::names::variant_key(path, owner)
+            .and_then(|key| self.variants.get(&key))
+            .into_iter()
+            .flatten()
     }
 
     /// The workspace types `id` names when `words` selects its arms.

@@ -1,8 +1,8 @@
-use std::{path::Path, process::Command};
+use std::process::Command;
 
-use super::{release_profile::resolved_command_env, workspace_root};
+use super::{BuildContext, release_profile::resolved_command_env};
 
-pub(super) fn apply(project: &Path, triple: &str, command: &mut Command) {
+pub(super) fn apply(ctx: &BuildContext, command: &mut Command) {
     let mut roots = Vec::new();
     if let Some(home) = std::env::home_dir() {
         roots.push((home.clone(), "/home"));
@@ -11,8 +11,8 @@ pub(super) fn apply(project: &Path, triple: &str, command: &mut Command) {
             .unwrap_or_else(|| home.join(".cargo"));
         roots.push((cargo, "/cargo"));
     }
-    roots.push((workspace_root(), "/engine"));
-    roots.push((project.to_path_buf(), "/project"));
+    roots.push((ctx.engine_source_root.clone(), "/engine"));
+    roots.push((ctx.project_dir.clone(), "/project"));
     let flags = roots
         .into_iter()
         .map(|(root, replacement)| {
@@ -20,7 +20,7 @@ pub(super) fn apply(project: &Path, triple: &str, command: &mut Command) {
             format!("--remap-path-prefix={}={replacement}", root.display())
         })
         .collect::<Vec<_>>();
-    append(command, triple, &flags);
+    append(command, &ctx.resolved_target.triple, &flags);
 }
 
 fn append(command: &mut Command, triple: &str, flags: &[String]) {

@@ -1,6 +1,7 @@
 use std::fs;
 
 use super::*;
+use crate::checkout::workspace_root;
 use crate::loader::ApiModel;
 
 const TYPES_TOML: &str = r#"

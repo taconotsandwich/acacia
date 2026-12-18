@@ -6,6 +6,7 @@ use super::{Build, Call, CargoCommandSelection, Reader};
 impl Reader<'_> {
     /// Facts belong to the original Cargo selection, not the singleton slice
     /// used to label each output. Unknown configuration retains source union.
+    /// A build script leaves the links known but not the `cfg` gates.
     pub(super) fn compiler(
         &self,
         cargo: &CargoCommandSelection<'_>,
@@ -23,7 +24,6 @@ impl Reader<'_> {
         };
         let member = &self.analysis.workspace.members[package];
         if owner != package
-            || member.build_script
             || enabled.iter().any(|name| name.starts_with('?') || name.contains('/'))
             || !call.configs.is_empty()
             || env.iter().any(|value| {
@@ -43,11 +43,13 @@ impl Reader<'_> {
             .keys()
             .cloned()
             .collect::<BTreeSet<_>>();
-        compiler.features =
-            self.analysis
-                .workspace
-                .program
-                .features(package, enabled, &available, alone && member.feature_absence);
+        compiler.features = self.analysis.workspace.program.features(
+            package,
+            enabled,
+            &available,
+            alone && member.feature_absence,
+            !member.build_script,
+        );
         compiler
     }
 }

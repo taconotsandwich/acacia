@@ -43,11 +43,12 @@ fn main() {
             configuration,
             rid,
         } => {
-            let workspace = std::env::current_dir().unwrap_or_else(|error| {
-                eprintln!("read the working directory: {error}");
+            let engine = acacia_paths::engine_source_root();
+            let engine_output_root = acacia_paths::engine_output_root(&engine).unwrap_or_else(|error| {
+                eprintln!("{error}");
                 std::process::exit(1);
             });
-            let mut builder = NativeAotBuilder::new(project, &workspace, "")
+            let mut builder = NativeAotBuilder::new(project, &engine_output_root, "")
                 .output_dir(output)
                 .configuration(configuration);
             if let Some(rid) = rid {

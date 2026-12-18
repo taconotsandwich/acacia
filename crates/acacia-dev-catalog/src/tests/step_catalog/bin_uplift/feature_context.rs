@@ -50,6 +50,17 @@ fn own_cargo_binary_keeps_only_its_proven_feature_arms() {
 }
 
 #[test]
+fn own_cargo_binary_keeps_only_its_proven_feature_blocks() {
+    let main = "fn main() {\n    #[cfg(feature = \"gated\")]\n    {\n        fixture::consume();\n    }\n}\n";
+    let fixture = fixture(LIBRARY, main, &[("model", TEST)], None);
+    assert!(fixture.findings(&consumer_steps(false), true).is_empty());
+    assert_eq!(
+        fixture.findings(&consumer_steps(true), true),
+        ["read and remove: target/other/tool"]
+    );
+}
+
+#[test]
 fn unknown_compiler_contexts_and_repeated_execution_keep_real_reads() {
     let fixture = fixture(LIBRARY, MAIN, &[("model", TEST)], None);
     for first_unknown in [false, true] {
@@ -289,7 +300,7 @@ fn a_multiple_root_command_does_not_invent_singleton_compiler_proof() {
 
 #[test]
 fn inactive_optional_links_keep_enabled_unknown_and_alternate_paths() {
-    fn linked(always: bool) -> Fixture {
+    fn linked(always: bool, script: Option<&str>) -> Fixture {
         let library = "pub struct Task; impl Task { pub fn go(&self) {} }";
         let main = if always {
             "fn main() { always::consume(); }"
@@ -303,7 +314,7 @@ fn inactive_optional_links_keep_enabled_unknown_and_alternate_paths() {
             }
         }"#
         };
-        let mut fixture = fixture(library, main, &[("model", TEST)], None);
+        let mut fixture = fixture(library, main, &[("model", TEST)], script);
         let mut crates = std::mem::take(&mut fixture.analysis.workspace.program.crates);
         let extra = super::super::program::Crate {
             package: "optional".to_owned(),
@@ -338,7 +349,7 @@ fn inactive_optional_links_keep_enabled_unknown_and_alternate_paths() {
         );
         fixture
     }
-    let fixture = linked(false);
+    let fixture = linked(false, None);
     assert!(fixture.findings(&consumer_steps(false), true).is_empty());
     assert_eq!(
         fixture.findings(&consumer_steps(true), true),
@@ -351,7 +362,18 @@ fn inactive_optional_links_keep_enabled_unknown_and_alternate_paths() {
     );
     assert_eq!(fixture.findings(&unknown, true), ["read and remove: target/other/tool"]);
     assert_eq!(
-        linked(true).findings(&consumer_steps(false), true),
+        linked(true, None).findings(&consumer_steps(false), true),
+        ["read and remove: target/other/tool"]
+    );
+    // A build script may print a `feature` cfg, but only Cargo's features
+    // link an optional dependency.
+    let scripted = linked(
+        false,
+        Some(r#"fn main() { println!("cargo:rustc-link-search=native={}", "x\ncargo:rustc-cfg=feature=\"gated\""); }"#),
+    );
+    assert!(scripted.findings(&consumer_steps(false), true).is_empty());
+    assert_eq!(
+        scripted.findings(&consumer_steps(true), true),
         ["read and remove: target/other/tool"]
     );
 }

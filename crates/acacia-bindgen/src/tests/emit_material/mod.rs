@@ -1,5 +1,5 @@
 use super::*;
-use crate::api_sources::workspace_root;
+use crate::checkout::workspace_root;
 
 #[test]
 fn rust_parameters_emits_shading_enums_and_material_slot_structs() {

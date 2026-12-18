@@ -11,7 +11,7 @@ use acacia_project::manifest::{BuildFeaturesSection, ProjectKind, TracingLevel};
 
 use crate::platform::{BuildProfile, TargetPlatform};
 
-use super::{BuildContext, BuildError, node_capabilities::PackedNodeCapabilities, workspace_root};
+use super::{BuildContext, BuildError, node_capabilities::PackedNodeCapabilities};
 
 pub(super) const RUNTIME_BUILD_RECEIPT: &str = "runtime-build.toml";
 pub(super) const RUNTIME_BUILD_RECEIPT_VERSION: u32 = 0;
@@ -71,7 +71,7 @@ pub(super) fn write_runtime_build_receipt(
     subcommand: &str,
     cargo_features: Option<&str>,
 ) -> Result<(), BuildError> {
-    acacia_engine_identity::capture::require_unchanged(&workspace_root(), &ctx.engine_identity)?;
+    acacia_engine_identity::capture::require_unchanged(&ctx.engine_source_root, &ctx.engine_identity)?;
     let build_dir = &ctx.build_dir;
     let receipt = RuntimeBuildReceipt {
         engine_identity: ctx.engine_identity.clone(),

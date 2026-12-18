@@ -4,7 +4,7 @@ use super::{domain_table_exports, parse_package_ffi_unmodeled_exports};
 
 #[test]
 fn domain_export_table_is_read_from_the_owning_crate() {
-    let root = acacia_bindgen::api_sources::workspace_root();
+    let root = crate::checkout::workspace_root();
 
     let terrain = domain_table_exports(&root, "acacia_terrain3d_ffi").expect("read the terrain table");
     assert!(
@@ -38,7 +38,7 @@ fn domain_export_table_is_read_from_the_owning_crate() {
 
 #[test]
 fn package_ffi_unmodeled_exports_skips_modeled_symbols_and_retains_fixtures() {
-    let root = acacia_bindgen::api_sources::workspace_root();
+    let root = crate::checkout::workspace_root();
     let modeled = BTreeMap::from([("acacia_audio_play".to_owned(), 1)]);
     let mut exports = BTreeMap::new();
     parse_package_ffi_unmodeled_exports(&root, &modeled, &mut exports).expect("parse package_ffi unmodeled exports");

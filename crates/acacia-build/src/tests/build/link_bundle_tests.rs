@@ -193,7 +193,7 @@ target = "aarch64-unknown-none"
     );
     assert_eq!(
         std::fs::read(linked_dir.join("acacia_host.h")).unwrap(),
-        std::fs::read(workspace_root().join("crates/acacia-boot/include/acacia_host.h")).unwrap()
+        std::fs::read(acacia_paths::engine_source_root().join("crates/acacia-boot/include/acacia_host.h")).unwrap()
     );
     assert!(acacia_loader::ContentImage::from_bytes(
         &std::fs::read(linked_dir.join("data/content.image")).unwrap()

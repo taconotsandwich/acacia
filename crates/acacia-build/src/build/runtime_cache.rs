@@ -16,7 +16,7 @@ pub(super) fn configure_shared_host_build(
     command: &mut std::process::Command,
 ) -> Result<acacia_project::native_plugins::SharedBuildDir, super::BuildError> {
     let engine = acacia_project::native_plugins::EngineSource {
-        root: super::workspace_root(),
+        root: ctx.engine_source_root.clone(),
         identity: ctx.engine_identity.clone(),
     };
     let cancellation = ctx.process_cancellation.as_ref();

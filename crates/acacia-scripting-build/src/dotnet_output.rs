@@ -3,11 +3,12 @@
 //! The repository's `Directory.Build.props` puts a project's `bin` and `obj`
 //! under the `AcaciaDotnetOutputRoot` property. `Acacia.Engine.csproj` compiles
 //! a different assembly for each [`EngineBuildSettings`] value, so each value
-//! has a root of its own: `target/dotnet` belongs to the whole engine's plain
-//! editor build, which tests and tools read without building, and every other
-//! value is keyed under `target/dotnet/filtered`. Builds that share a root
-//! share its `obj`, so each holds that root's lock while its MSBuild runs.
-//! An installed engine is read-only, so its roots sit in the user cache.
+//! has a root of its own under the engine's output root
+//! (`acacia_paths::engine_output_root`): `dotnet` belongs to the whole
+//! engine's plain editor build, which tests and tools read without building,
+//! and every other value is keyed under `dotnet/filtered`. Builds that share
+//! a root share its `obj`, so each holds that root's lock while its MSBuild
+//! runs.
 
 use std::{
     fmt::Write as _,
@@ -17,10 +18,6 @@ use std::{
 };
 
 use acacia_file_lock::FileLock;
-use acacia_paths::{
-    AcaciaPaths,
-    install::{Bundle, INSTALL_IDENTITY_FILE, InstallLayout},
-};
 use sha2::{Digest, Sha256};
 
 /// Hex digits of the settings' digest that name a keyed root.
@@ -42,8 +39,8 @@ pub struct EngineBuildSettings<'a> {
     pub native_aot: bool,
 }
 
-/// The whole engine's plain editor build, the only value whose root is
-/// `target/dotnet`. Tools without engine flags build there too.
+/// The whole engine's plain editor build, the only value whose root is the
+/// output root's `dotnet`. Tools without engine flags build there too.
 pub const WHOLE_ENGINE: EngineBuildSettings<'static> = EngineBuildSettings {
     package_defines: "",
     editor: true,
@@ -52,27 +49,13 @@ pub const WHOLE_ENGINE: EngineBuildSettings<'static> = EngineBuildSettings {
 };
 
 impl EngineBuildSettings<'_> {
-    /// The root this value writes under. Order, repeats and blank entries of
-    /// the defines do not change it. This is the only place the rule exists.
-    ///
-    /// A checkout writes under its own `target/dotnet`. An installed engine
-    /// is read-only, so it writes under the user cache instead, in a
-    /// directory keyed by the engine source root and the install's identity
-    /// stamp: bundles of one commit that differ in content never share one.
-    pub fn output_root(&self, workspace: &Path) -> PathBuf {
-        let install = InstallLayout::current()
-            .as_ref()
-            .and_then(InstallLayout::bundle)
-            .cloned()
-            .zip(AcaciaPaths::discover().ok());
-        let cache = install.as_ref().map(|(bundle, paths)| (bundle, paths.cache_dir()));
-        self.output_root_with(workspace, cache)
-    }
-
-    fn output_root_with(&self, workspace: &Path, install_cache: Option<(&Bundle, &Path)>) -> PathBuf {
-        let dotnet = install_cache
-            .and_then(|(bundle, cache)| installed_dotnet_root(bundle, cache, workspace))
-            .unwrap_or_else(|| workspace.join("target/dotnet"));
+    /// The root this value writes under, inside `engine_output_root`, the
+    /// output root of the engine source being built
+    /// (`acacia_paths::engine_output_root`). Order, repeats and blank entries
+    /// of the defines do not change it. This is the only place the rule
+    /// exists.
+    pub fn output_root(&self, engine_output_root: &Path) -> PathBuf {
+        let dotnet = engine_output_root.join("dotnet");
         let defines = self.sorted_defines();
         if defines.is_empty() && self.editor && !self.browser && !self.native_aot {
             return dotnet;
@@ -87,7 +70,7 @@ impl EngineBuildSettings<'_> {
     }
 
     /// The MSBuild arguments that make a build compile this value into
-    /// `root`, which is [`Self::output_root`] for the same workspace.
+    /// `root`, which is [`Self::output_root`] for the same engine.
     pub fn msbuild_arguments(&self, root: &Path) -> Vec<String> {
         let mut arguments = Vec::new();
         if !self.package_defines.is_empty() {
@@ -132,23 +115,6 @@ fn digest_key(identity: &[u8]) -> String {
         let _ = write!(key, "{byte:02x}");
     }
     key
-}
-
-/// The `target/dotnet` equivalent of an install: `engine-builds/<key>/dotnet`
-/// under the user cache. The key hashes the engine source root's canonical path
-/// and the install's identity stamp. `None` when the stamp cannot be read.
-fn installed_dotnet_root(bundle: &Bundle, cache_dir: &Path, workspace: &Path) -> Option<PathBuf> {
-    let stamp = std::fs::read(bundle.resources_dir().join(INSTALL_IDENTITY_FILE)).ok()?;
-    let source = dunce::canonicalize(workspace).unwrap_or_else(|_| workspace.to_path_buf());
-    let mut identity = source.to_string_lossy().into_owned().into_bytes();
-    identity.push(0);
-    identity.extend_from_slice(&stamp);
-    Some(
-        cache_dir
-            .join("engine-builds")
-            .join(digest_key(&identity))
-            .join("dotnet"),
-    )
 }
 
 /// An MSBuild global property argument, with the characters MSBuild reads as

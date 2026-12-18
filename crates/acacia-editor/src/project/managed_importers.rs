@@ -62,7 +62,7 @@ pub fn editor_dotnet_dir(configured: Option<&Path>) -> Option<PathBuf> {
     let candidates = if let Some(bundle) = InstallLayout::current().as_ref().and_then(InstallLayout::bundle) {
         vec![bundle.dotnet_dir()]
     } else {
-        let root = Path::new(env!("CARGO_MANIFEST_DIR")).parent()?.parent()?;
+        let root = acacia_paths::engine_source_root();
         vec![
             root.join("target/dev-app.noindex/acacia.app/Contents/lib/dotnet"),
             root.join("target/dotnet/bin/Acacia.Editor/Debug/net10.0"),

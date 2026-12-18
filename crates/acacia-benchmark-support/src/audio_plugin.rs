@@ -1,5 +1,10 @@
 use std::{path::PathBuf, process::Command};
 
+/// The fixture processor and the engine C header it builds against, embedded
+/// so the fixture compiles wherever the benchmark runs.
+const FIXTURE_SOURCE: &str = include_str!("audio_plugin_fixture.c");
+const ENGINE_HEADER: &str = include_str!("../../../bindings/output/acacia.h");
+
 pub struct AudioPluginFixture {
     _directory: tempfile::TempDir,
     pub path: PathBuf,
@@ -20,7 +25,9 @@ fn compiler() -> Command {
 impl AudioPluginFixture {
     pub fn new(mode: u32) -> Self {
         let directory = tempfile::tempdir().unwrap();
-        let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+        let fixture_source = directory.path().join("audio_plugin_fixture.c");
+        std::fs::write(&fixture_source, FIXTURE_SOURCE).unwrap();
+        std::fs::write(directory.path().join("acacia.h"), ENGINE_HEADER).unwrap();
         let path = directory.path().join(if cfg!(target_os = "macos") {
             "processor.dylib"
         } else {
@@ -51,8 +58,8 @@ impl AudioPluginFixture {
             ))
             .arg(format!("-DPROBE_FILE={:?}", log.to_str().unwrap()))
             .arg("-I")
-            .arg(root.join("../../bindings/output"))
-            .arg(root.join("src/audio_plugin_fixture.c"))
+            .arg(directory.path())
+            .arg(&fixture_source)
             .arg("-o")
             .arg(&path);
         if mode == 6 {

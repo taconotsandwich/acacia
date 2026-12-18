@@ -93,7 +93,7 @@ Package: `acacia-audio`. Zone: tooling.
   `acacia-editor-build` builds the assets.
 - Must not depend on `acacia-editor-app` (`nothing_depends_on_the_editor_app`
   in `crates/acacia-dev-policy/tests/integration/dependency_contract.rs`);
-  the integration tests take it as a dev-dependency.
+  the tests and `audio-live` take it, with `acacia-paths`, as dev-dependencies.
 - No sibling audio editor crate may depend on this one, which would be a
   cycle.
 - Dependent: `acacia-editor-app`, with `editor-package-acacia-audio`.

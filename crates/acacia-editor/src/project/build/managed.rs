@@ -31,7 +31,7 @@ pub(super) fn prepare_sdk_dotnet(
     cancel: &BuildCancelHandle,
     dotnet: &acacia_scripting_build::DotnetSdk,
 ) -> Result<acacia_scripting_build::DotnetSdk, EditorProjectError> {
-    let workspace = workspace_root();
+    let workspace = acacia_paths::engine_source_root();
     let control = acacia_scripting_build::DotnetSdkControl {
         deadline: None,
         cancellation: Some(cancel.cancellation_flag()),
@@ -180,19 +180,19 @@ pub(in crate::project) fn resolve_editor_dotnet_tools_in(
     }
 }
 
+/// The whole engine's plain build of the engine the editor builds against,
+/// which `ensure_managed_tool_dll` rebuilds; none when that engine names no
+/// output root.
 fn workspace_dotnet_tool_candidates() -> Vec<PathBuf> {
-    let Some(workspace) = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .parent()
-        .and_then(Path::parent)
-        .map(Path::to_path_buf)
-    else {
+    let Ok(engine_output_root) = acacia_paths::engine_output_root(&acacia_paths::engine_source_root()) else {
         return Vec::new();
     };
+    let dotnet = WHOLE_ENGINE.output_root(&engine_output_root);
     vec![
-        workspace.join("target/dotnet/bin/Acacia.Engine/Debug/net10.0"),
-        workspace.join("target/dotnet/bin/Acacia.SourceGenerator/Debug/netstandard2.0"),
-        workspace.join("target/dotnet/bin/Acacia.Weaver/Release/net10.0"),
-        workspace.join("target/dotnet/bin/Acacia.Weaver/Debug/net10.0"),
+        dotnet.join("bin/Acacia.Engine/Debug/net10.0"),
+        dotnet.join("bin/Acacia.SourceGenerator/Debug/netstandard2.0"),
+        dotnet.join("bin/Acacia.Weaver/Release/net10.0"),
+        dotnet.join("bin/Acacia.Weaver/Debug/net10.0"),
     ]
 }
 
@@ -257,14 +257,14 @@ fn ensure_managed_tool_dll(
     if cancel.is_cancelled() {
         return Err(EditorProjectError::BuildCancelled);
     }
-    let workspace = workspace_root();
+    let workspace = acacia_paths::engine_source_root();
     let project_path = workspace.join(project_rel_path);
     if !project_path.exists() {
         return Ok(());
     }
 
+    let output_root = WHOLE_ENGINE.output_root(&acacia_paths::engine_output_root(&workspace)?);
     let dotnet = super::dotnet_sdk()?;
-    let output_root = WHOLE_ENGINE.output_root(&workspace);
     let mut command = dotnet.command_in(&workspace);
     command
         .arg("build")
@@ -327,18 +327,18 @@ pub(in crate::project) fn ensure_editor_engine_dll(
     if cancel.is_cancelled() {
         return Err(EditorProjectError::BuildCancelled);
     }
-    let workspace = workspace_root();
+    let workspace = acacia_paths::engine_source_root();
     let engine_project = workspace.join("dotnet/Acacia/Engine/Acacia.Engine.csproj");
     if !engine_project.exists() {
         return Err(EditorProjectError::EnginePathsUnavailable);
     }
 
-    let dotnet = super::dotnet_sdk()?;
     let settings = EngineBuildSettings {
         package_defines: package_defines.unwrap_or_default(),
         ..WHOLE_ENGINE
     };
-    let output_root = settings.output_root(&workspace);
+    let output_root = settings.output_root(&acacia_paths::engine_output_root(&workspace)?);
+    let dotnet = super::dotnet_sdk()?;
     let mut command = dotnet.command_in(&workspace);
     command
         .arg("build")
@@ -514,8 +514,4 @@ fn managed_assembly_name(csproj: &Path) -> String {
     } else {
         value.to_string()
     }
-}
-
-pub(in crate::project) fn workspace_root() -> PathBuf {
-    acacia_paths::engine_workspace_root()
 }

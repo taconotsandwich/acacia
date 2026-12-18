@@ -94,7 +94,10 @@ Package: `acacia-editor`. Zone: tooling.
    bundled or packed local NuGet source) after building the engine, source
    generator and weaver into the roots `acacia-scripting-build` names for
    their settings (holding each root's lock; a canceled build stops
-   waiting for it).
+   waiting for it). Those roots sit in the engine output root of
+   `acacia_paths::engine_source_root`, the one engine source every build,
+   tool lookup and managed importer fallback reads; a source with no
+   output root fails the build (`EditorProjectError::Paths`).
    The script build and managed importer loader use the assembly list path
    from `acacia-paths`. The weaver writes both kinds of metadata to
    `editor_scripts_native_dir`, which App-host project test builds share.

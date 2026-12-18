@@ -113,11 +113,7 @@ fn staged_fixture_worker() -> std::path::PathBuf {
     #[cfg(not(windows))]
     const STAGED: &str = "target/acacia-dev/import-fixture-worker/debug/acacia-import-worker";
 
-    std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .parent()
-        .and_then(std::path::Path::parent)
-        .expect("crates/acacia-editor sits two directories below the workspace root")
-        .join(STAGED)
+    acacia_paths::engine_source_root().join(STAGED)
 }
 
 pub(crate) fn register_project_source_asset(

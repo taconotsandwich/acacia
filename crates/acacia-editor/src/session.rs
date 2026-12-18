@@ -542,6 +542,7 @@ pub fn project_error_kind(err: &EditorProjectError) -> EditorCommandErrorKind {
         | EditorProjectError::InvalidAssetName(_) => EditorCommandErrorKind::Validation,
         EditorProjectError::EnginePathsUnavailable
         | EditorProjectError::BundledEngineMissing(_)
+        | EditorProjectError::Paths(_)
         | EditorProjectError::DotnetBuildFailed(_)
         | EditorProjectError::RustEditorBuildFailed(_)
         | EditorProjectError::RustScriptBuildFailed(_)

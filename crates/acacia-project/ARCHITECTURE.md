@@ -28,7 +28,7 @@ Package: none. Zone: tooling.
 | Module | Responsibility |
 |---|---|
 | `manifest` | `ProjectManifest` and its sections; `load_persistence_settings`; project name and directory validation; `src/manifest/build_config.rs` holds `[build.host]` (`HostProfileSelectError`), `[build.release]`, `[build.features]`; `src/manifest/native_build.rs` holds `[build.native.<id>]` |
-| `scaffold` | `create_project` and `create_project_with_packages`; `src/scaffold/sample_templates.rs` reads the samples catalog, which gives each sample its label, description, icon name and order (`TemplatePreset`); `dotnet_project` writes `Sdk="Acacia.Sdk"` csproj, sln and `global.json` (pinning `.NET` SDK and `Acacia.Sdk`); `rust_project` anchors plugin path dependencies |
+| `scaffold` | `create_project` and `create_project_with_packages`; `src/scaffold/sample_templates.rs` reads the samples catalog of `acacia_paths::engine_source_root`, which gives each sample its label, description, icon name and order (`TemplatePreset`); `dotnet_project` writes `Sdk="Acacia.Sdk"` csproj, sln and `global.json` (pinning `.NET` SDK and `Acacia.Sdk`); `rust_project` anchors plugin path dependencies |
 | `native_plugins` | `resolve_native_plugins`, `prebuilt_native_plugins`, `DeclaredNativePlugin`, `ResolvedNativePlugin`, `NativePluginError`; `cargo_graph` asks `cargo metadata` for a crate's workspace root and target directory and `cargo tree` whether it links `acacia-script-rs` |
 | `native_plugins::play_image` | `ProjectImageBuild`, `ProjectImageBuildOptions`, `ProjectTestImage`, `ProjectPlayImage`, `PlayImageError`, `PlayImageBuildError`; `benchmarks` (`PlayImageBenchmarkError`) with `benchmarks` |
 | `native_plugins::editor_image`, `native_plugins::editor_native` | The Rust editor plugin image (`EditorImageError`); the plugins opted in to the editor process (`EditorNativeImageError`) |
@@ -39,7 +39,7 @@ Package: none. Zone: tooling.
 | `native_plugin_features` | `NativePluginFeatures`, one plugin's Cargo feature selection for every build kind |
 | `bundle_staging` | `stage_native_libraries`, `stage_resources`, `stage_editor_play_native_payload`, `StagedDestinations` |
 | `classification` | `tag_reference_changes`, `apply_changes`, `ClassificationError`, `TagMembershipRenameError`: tag renames as checked, reversible file edits |
-| `cargo_workspace`, `toolchain` | The workspace and profiles a project owns (`ProjectWorkspaceError`); editor launch commands, ASIO and MinGW tool lookup |
+| `cargo_workspace`, `toolchain` | The workspace and profiles a project owns (`ProjectWorkspaceError`), the engine source root's for the built-in tool apps; editor launch commands, ASIO and MinGW tool lookup |
 
 ## Key types
 
@@ -64,8 +64,8 @@ Package: none. Zone: tooling.
   image instead of loading it as a library. `dylib_path` is the one rule
   for its dev-profile library, shared by `build_runtime_plugins`, Play
   and the freshness check.
-- `EngineSource`: the engine checkout a project's scripts build against
-  and its `EngineBuildIdentity`.
+- `EngineSource`: the engine source (a checkout or an installed
+  snapshot) a project's scripts build against and its `EngineBuildIdentity`.
 - `ProjectImageBuild`: one Play or inspection image build, holding the
   project's build lock and a `SharedBuildDir`. `ProjectPlayImage` is what
   it publishes and what Play loads.
@@ -96,17 +96,17 @@ uses `play/tests` (`project-tests`) and `ProjectTestImage::Editor` uses
    pointer intact. Server and inspection builds never replace it.
 2. Images are content addressed by the executable digest, and metadata
    that changes without a different executable is an error.
-3. Scripts build only against the engine the editor was compiled from:
-   `EngineSource::require_current` compares identities, and two dirty
-   trees match only when they are the same directory.
+3. Scripts build only against the engine the editor was compiled from, at
+   `acacia_paths::engine_source_root`: `EngineSource::require_current`
+   compares identities; two dirty trees match only in the same directory.
 4. Engine build units are shared between projects. `SharedBuildDir` keys
    a Cargo build directory by engine, toolchain and target, holds a shared
    lock on it while in use, and prunes the least recently used directories
    beyond three only when no build holds one.
 5. Loading an image or editor image checks that it belongs to this
-   project, its plugin set and its cache directory; a mismatch asks for a
-   rebuild instead of loading stale code. Project open never compiles a
-   Play image.
+   project, its plugin set, its cache directory and an unchanged engine
+   (`PlayImageError::EngineChanged`); a mismatch asks for a rebuild
+   instead of loading stale code. Project open never compiles a Play image.
 6. Importer and editor plugin libraries are published as immutable
    snapshots under their digest, and refused before publication when they
    link dependencies the loader cannot use.

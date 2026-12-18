@@ -229,7 +229,7 @@ fn dev_embedded_rust_script_project_does_not_stage_rust_scripts_manifest() {
     let dir = tempfile::tempdir().unwrap();
     let plugin = dir.path().join("gameplay");
     std::fs::create_dir_all(plugin.join("src")).unwrap();
-    let script_rs = workspace_root().join("crates/acacia-script-rs");
+    let script_rs = acacia_paths::engine_source_root().join("crates/acacia-script-rs");
     std::fs::write(
         plugin.join("Cargo.toml"),
         format!(

@@ -35,8 +35,15 @@ fn write_file(root: &Path, path: &str, contents: &str) {
     std::fs::write(path, contents).unwrap();
 }
 
+/// A checkout to build in: its engine output root is its `target`.
+fn checkout() -> tempfile::TempDir {
+    let temp = tempfile::tempdir().unwrap();
+    std::fs::create_dir(temp.path().join(".git")).unwrap();
+    temp
+}
+
 fn root_name(root: &Path, build: &ManagedBuild<'_>, editor: bool) -> String {
-    let output_root = build.engine_settings(editor).output_root(root);
+    let output_root = build.engine_settings(editor).output_root(&root.join("target"));
     output_root.strip_prefix(root).unwrap().to_str().unwrap().to_string()
 }
 
@@ -87,7 +94,7 @@ fn write_tools(root: &Path) {
 
 #[test]
 fn a_selection_bundle_takes_the_engine_and_editor_its_build_wrote_apart() {
-    let temp = tempfile::tempdir().unwrap();
+    let temp = checkout();
     let root = temp.path();
     let selection = "ACACIA_ENGINE_PACKAGE_ACACIA_UI";
     let selected = ManagedBuild {
@@ -129,7 +136,7 @@ fn a_selection_bundle_takes_the_engine_and_editor_its_build_wrote_apart() {
 
 #[test]
 fn an_engine_only_bundle_takes_the_player_engine_not_the_whole_engines_editor_build() {
-    let temp = tempfile::tempdir().unwrap();
+    let temp = checkout();
     let root = temp.path();
     let whole = ManagedBuild {
         config: "Debug",
@@ -176,7 +183,7 @@ mod launcher {
     }
 
     fn project_call(verb: &str, root: &Path, project: &str, settings: &EngineBuildSettings<'_>) -> String {
-        let output_root = settings.output_root(root);
+        let output_root = settings.output_root(&root.join("target"));
         format!(
             "{verb} {}/{project} -c Debug --nologo -v quiet {}",
             root.display(),
@@ -192,7 +199,7 @@ mod launcher {
     const SDK: &str = "dotnet/Acacia/Sdk/Acacia.Sdk.csproj";
 
     fn testing_build_call(root: &Path, settings: &EngineBuildSettings<'_>) -> String {
-        let output_root = settings.output_root(root);
+        let output_root = settings.output_root(&root.join("target"));
         let engine_dll = output_root.join("bin/Acacia.Engine/Debug/net10.0/Acacia.Engine.dll");
         format!(
             "build {}/{TESTING} -c Debug --nologo -v quiet {} {}",
@@ -203,7 +210,7 @@ mod launcher {
     }
 
     fn sdk_pack_call(root: &Path) -> String {
-        let output_root = WHOLE_ENGINE.output_root(root);
+        let output_root = WHOLE_ENGINE.output_root(&root.join("target"));
         format!(
             "pack {}/{SDK} -c Debug --nologo -v quiet -o {}/target/dotnet/nuget -p:Version={} {}",
             root.display(),
@@ -225,7 +232,8 @@ mod launcher {
         let log = root.join("log");
         let args = ["build".to_string()];
 
-        let error = run_dotnet_status(&fake_dotnet(&log, 3), root, &WHOLE_ENGINE, &args).unwrap_err();
+        let target = root.join("target");
+        let error = run_dotnet_status(&fake_dotnet(&log, 3), root, &target, &WHOLE_ENGINE, &args).unwrap_err();
         assert!(
             matches!(
                 error,
@@ -234,7 +242,7 @@ mod launcher {
             "{error}"
         );
 
-        run_dotnet_status(&fake_dotnet(&log, 0), root, &WHOLE_ENGINE, &args).unwrap();
+        run_dotnet_status(&fake_dotnet(&log, 0), root, &target, &WHOLE_ENGINE, &args).unwrap();
         assert!(root.join("target/dotnet/.lock").is_file());
         assert_eq!(
             calls(&log).last().unwrap(),
@@ -243,7 +251,14 @@ mod launcher {
 
         let blocked = tempfile::tempdir().unwrap();
         write_file(blocked.path(), "target/dotnet", "a file where the root belongs");
-        let error = run_dotnet_status(&fake_dotnet(&log, 0), blocked.path(), &WHOLE_ENGINE, &args).unwrap_err();
+        let error = run_dotnet_status(
+            &fake_dotnet(&log, 0),
+            blocked.path(),
+            &blocked.path().join("target"),
+            &WHOLE_ENGINE,
+            &args,
+        )
+        .unwrap_err();
         assert!(
             matches!(
                 error,
@@ -257,8 +272,14 @@ mod launcher {
             "{error}"
         );
 
-        let error =
-            run_dotnet_status(&|_| Err(BundleError::DesktopHostRequired), root, &WHOLE_ENGINE, &args).unwrap_err();
+        let error = run_dotnet_status(
+            &|_| Err(BundleError::DesktopHostRequired),
+            root,
+            &target,
+            &WHOLE_ENGINE,
+            &args,
+        )
+        .unwrap_err();
         assert!(matches!(error, BundleError::DesktopHostRequired), "{error}");
     }
 
@@ -266,14 +287,14 @@ mod launcher {
         format!(
             "{verb} {}",
             WHOLE_ENGINE
-                .msbuild_arguments(&WHOLE_ENGINE.output_root(root))
+                .msbuild_arguments(&WHOLE_ENGINE.output_root(&root.join("target")))
                 .join(" ")
         )
     }
 
     #[test]
     fn a_clean_cleans_each_project_in_the_root_its_build_wrote() {
-        let temp = tempfile::tempdir().unwrap();
+        let temp = checkout();
         let root = temp.path();
         let log = root.join("log");
         let selected = SELECTION.engine_settings(true);
@@ -291,7 +312,8 @@ mod launcher {
                 project_call("clean", root, EDITOR, &selected),
             ]
         );
-        assert_ne!(selected.output_root(root), WHOLE_ENGINE.output_root(root));
+        let target = root.join("target");
+        assert_ne!(selected.output_root(&target), WHOLE_ENGINE.output_root(&target));
 
         let error = clean_dotnet(&fake_dotnet(&log, 5), root, SELECTION, &[BundleArtifact::ManagedEngine]).unwrap_err();
         assert!(
@@ -309,7 +331,7 @@ mod launcher {
 
     #[test]
     fn a_build_builds_the_tools_whole_and_the_engine_and_editor_in_the_selections_root() {
-        let temp = tempfile::tempdir().unwrap();
+        let temp = checkout();
         let root = temp.path();
         let log = root.join("log");
 
@@ -357,5 +379,32 @@ mod launcher {
             ),
             "{error}"
         );
+    }
+
+    #[test]
+    fn a_source_with_no_output_root_fails_before_dotnet_runs() {
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path();
+        let log = root.join("log");
+        let artifacts = [BundleArtifact::ManagedEditor];
+        let bundle_dir = root.join("bundle");
+        std::fs::create_dir_all(&bundle_dir).unwrap();
+
+        for error in [
+            build_dotnet(&fake_dotnet(&log, 0), root, SELECTION, &artifacts).unwrap_err(),
+            clean_dotnet(&fake_dotnet(&log, 0), root, SELECTION, &artifacts).unwrap_err(),
+            copy_dotnet_bundle(root, &bundle_dir, SELECTION, &artifacts).unwrap_err(),
+        ] {
+            assert!(
+                matches!(
+                    error,
+                    BundleError::EngineOutputRoot(acacia_paths::AcaciaPathError::UnreadableEngineStamp { .. })
+                ),
+                "{error}"
+            );
+        }
+        assert!(calls(&log).is_empty());
+        assert!(bundle_dir.is_dir(), "a failed copy leaves the bundle as it was");
+        assert!(!root.join("target").exists());
     }
 }

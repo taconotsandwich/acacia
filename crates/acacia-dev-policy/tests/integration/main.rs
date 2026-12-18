@@ -1,6 +1,7 @@
 //! The crate's one integration test binary.
 
 mod architecture_docs;
+mod compile_time_roots;
 #[cfg(unix)]
 mod coverage;
 mod dependency_contract;
@@ -17,3 +18,4 @@ mod prove;
 mod require_produced;
 #[cfg(unix)]
 mod run_steps;
+mod zones;

@@ -1,5 +1,5 @@
 fn read_acacia_sdk_targets() -> String {
-    let path = workspace_root().join("dotnet/Acacia/Sdk/Sdk/Sdk.targets");
+    let path = acacia_paths::engine_source_root().join("dotnet/Acacia/Sdk/Sdk/Sdk.targets");
     std::fs::read_to_string(&path)
         .unwrap_or_else(|e| panic!("failed to read {}: {e}", path.display()))
 }

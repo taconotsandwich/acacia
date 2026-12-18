@@ -39,7 +39,7 @@ impl GeneratedHostPolicy {
 
 pub(super) fn validate_generated_host_graph(ctx: &BuildContext, host_manifest_path: &Path) -> Result<(), BuildError> {
     let host_manifest_path = cargo_path(host_manifest_path)?;
-    let mut command = cargo_metadata_command(&super::workspace_root(), host_manifest_path, ctx.rust_target())?;
+    let mut command = cargo_metadata_command(&ctx.engine_source_root, host_manifest_path, ctx.rust_target())?;
     let metadata = run_cargo_metadata(ctx, &mut command, HOST_GRAPH)?;
     package_id(&metadata, host_manifest_path, "acacia-runtime-host")?;
     let mut graph = host_graph_from_cargo_tree(ctx, host_manifest_path, ctx.rust_target())?;
@@ -86,7 +86,7 @@ fn host_graph_from_cargo_tree(
     manifest_path: &Utf8Path,
     target_triple: &str,
 ) -> Result<HostGraph, BuildError> {
-    let mut command = tree_command(&super::workspace_root(), manifest_path, target_triple)?;
+    let mut command = tree_command(&ctx.engine_source_root, manifest_path, target_triple)?;
     let output = ctx.run_command(&mut command, "resolve dependency graph with cargo tree")?;
     if !output.status.success() {
         return Err(crate::error::HostBuildError::CargoTreeNonZeroExit {

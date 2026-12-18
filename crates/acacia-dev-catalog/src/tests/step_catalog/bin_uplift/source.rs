@@ -321,7 +321,7 @@ fn visit_items(items: &[SynItem], at: &Place<'_>, unit: &mut Unit) -> Result<(),
                     ),
                     signature,
                 );
-                if !at.api_unknown && function.attrs.is_empty() {
+                if !at.api_unknown && documented_only(&function.attrs) {
                     declared.names.call_arity = super::names::call_syntax::arity(&function.sig);
                     declared.returns = return_path(&function.sig);
                 }
@@ -405,7 +405,8 @@ fn visit_items(items: &[SynItem], at: &Place<'_>, unit: &mut Unit) -> Result<(),
                                     names.process =
                                         Some(super::names::process_syntax::function(&function.sig, &function.block));
                                 }
-                                if !at.api_unknown && block.attrs.is_empty() && function.attrs.is_empty() {
+                                if !at.api_unknown && documented_only(&block.attrs) && documented_only(&function.attrs)
+                                {
                                     names.call_arity = super::names::call_syntax::arity(&function.sig);
                                 }
                                 names
@@ -504,6 +505,12 @@ fn visit_items(items: &[SynItem], at: &Place<'_>, unit: &mut Unit) -> Result<(),
         }
     }
     Ok(())
+}
+
+/// Whether `attributes` are doc comments alone, which change nothing a call
+/// of the item does.
+fn documented_only(attributes: &[syn::Attribute]) -> bool {
+    attributes.iter().all(|attribute| attribute.path().is_ident("doc"))
 }
 
 fn return_path(signature: &syn::Signature) -> Option<Vec<String>> {

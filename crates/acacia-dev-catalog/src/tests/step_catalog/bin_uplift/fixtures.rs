@@ -138,6 +138,158 @@ fn a_test_that_starts_a_bin_by_any_path_runs_it() {
     );
 }
 
+/// A helper that finds the running executable runs a bin only for the
+/// caller that names it: a test that reaches the helper through another
+/// caller runs nothing beside itself.
+#[test]
+fn a_bin_named_by_a_caller_runs_only_through_that_caller() {
+    let lib = r#"
+pub fn bin_dir() -> std::path::PathBuf {
+    let test = std::env::current_exe().unwrap();
+    let deps = test.parent().unwrap();
+    assert!(deps.ends_with("deps"));
+    deps.parent().unwrap().to_path_buf()
+}
+pub fn tool() -> std::path::PathBuf {
+    bin_dir().join("tool")
+}
+"#;
+    let tests = [
+        (
+            "runs",
+            "#[test]\nfn runs() { std::process::Command::new(fixture::tool()).status().unwrap(); }\n",
+        ),
+        (
+            "looks",
+            "#[test]\nfn looks() { assert!(fixture::bin_dir().is_dir()); }\n",
+        ),
+    ];
+    let fixture = fixture(lib, "fn main() {}", &tests, None);
+    let test = |id| step(id, LINUX, &["cargo", "test", "-p", "fixture", "--test", id]);
+    let steps = [
+        test("runs"),
+        test("looks"),
+        step(
+            "build",
+            LINUX,
+            &["cargo", "build", "-p", "fixture", "--features", "gated"],
+        ),
+    ];
+    assert_eq!(fixture.findings(&steps, true), ["runs and build: target/debug/tool"]);
+}
+
+/// A variant a `match` maps to a bin's name names that bin: a caller that
+/// hands the layout beside the running executable the variant for `tool`
+/// runs it, and one that hands it another variant runs nothing, however
+/// deep the lookup of the name sits.
+#[test]
+fn a_variant_a_match_maps_to_a_bin_name_runs_that_bin() {
+    let lib = r#"
+pub enum Tool {
+    Main,
+    Other,
+}
+impl Tool {
+    fn base_name(self) -> &'static str {
+        match self {
+            Tool::Main => "tool",
+            Tool::Other => "other",
+        }
+    }
+    fn file_name(self) -> String {
+        format!("{}{}", self.base_name(), std::env::consts::EXE_SUFFIX)
+    }
+}
+pub struct Layout(std::path::PathBuf);
+impl Layout {
+    pub fn current() -> Layout {
+        let test = std::env::current_exe().unwrap();
+        let deps = test.parent().unwrap();
+        assert!(deps.ends_with("deps"));
+        Layout(deps.parent().unwrap().to_path_buf())
+    }
+    pub fn tool(&self, tool: Tool) -> std::path::PathBuf {
+        self.0.join(tool.file_name())
+    }
+}
+"#;
+    let starts = |variant: &str| {
+        format!(
+            "#[test]\nfn starts() {{\n    let tool = fixture::Layout::current().tool(fixture::Tool::{variant});\n    \
+             std::process::Command::new(tool).status().unwrap();\n}}\n"
+        )
+    };
+    let (main, other) = (starts("Main"), starts("Other"));
+    // A tool's folder names no bin: what runs there is the file it joins.
+    let folder = "#[test]\nfn starts() {\n    let tool = fixture::Layout::current();\n    \
+                  let folder = tool.tool(fixture::Tool::Main).parent().unwrap().to_owned();\n    \
+                  std::process::Command::new(folder.join(\"helper\")).status().unwrap();\n}\n";
+    let fixture = fixture(
+        lib,
+        "fn main() {}",
+        &[("main", &main), ("other", &other), ("folder", folder)],
+        None,
+    );
+    let test = |id| step(id, LINUX, &["cargo", "test", "-p", "fixture", "--test", id]);
+    let steps = [
+        test("main"),
+        test("other"),
+        test("folder"),
+        step(
+            "build",
+            LINUX,
+            &["cargo", "build", "-p", "fixture", "--features", "gated"],
+        ),
+    ];
+    assert_eq!(fixture.findings(&steps, true), ["main and build: target/debug/tool"]);
+}
+
+/// A struct literal's `..Default::default()` builds that struct, so it calls
+/// that type's `default` and not that of another type the run holds.
+#[test]
+fn a_default_struct_base_calls_only_the_structs_own_default() {
+    let lib = r#"
+pub struct Loud;
+impl Default for Loud {
+    fn default() -> Self {
+        std::process::Command::new("target/debug/tool").status().unwrap();
+        Loud
+    }
+}
+pub struct Options {
+    pub verbose: bool,
+    pub loud: Option<Loud>,
+}
+impl Default for Options {
+    fn default() -> Self {
+        Options { verbose: false, loud: None }
+    }
+}
+pub fn options() -> Options {
+    Options { verbose: true, ..Default::default() }
+}
+pub fn loud() -> Loud {
+    Loud { ..Default::default() }
+}
+"#;
+    let tests = [
+        ("options", "#[test]\nfn options() { fixture::options(); }\n"),
+        ("loud", "#[test]\nfn loud() { fixture::loud(); }\n"),
+    ];
+    let fixture = fixture(lib, "fn main() {}", &tests, None);
+    let test = |id| step(id, LINUX, &["cargo", "test", "-p", "fixture", "--test", id]);
+    let steps = [
+        test("options"),
+        test("loud"),
+        step(
+            "build",
+            LINUX,
+            &["cargo", "build", "-p", "fixture", "--features", "gated"],
+        ),
+    ];
+    assert_eq!(fixture.findings(&steps, true), ["loud and build: target/debug/tool"]);
+}
+
 #[test]
 fn a_path_runs_a_bin_where_a_process_starts_or_a_variable_names_it() {
     let lib = r#"

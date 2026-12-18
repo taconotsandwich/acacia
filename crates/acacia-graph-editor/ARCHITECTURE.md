@@ -84,6 +84,8 @@ Package: `acacia-graph`. Zone: tooling.
   `acacia-binary`, `acacia-paths`. `animation3d`: `acacia-animation3d`
   (`graph-authoring`), `acacia-value`. `shell`: `acacia-editor-ui`, the
   `acacia-ui-*` crates, `acacia-window`.
+- Dev: `acacia-paths`, for the shared editor driver the integration tests
+  include, which finds the editor UI under the engine source root.
 - Dependents: `acacia-editor-app` (`host`, `shell`), `acacia-editor-cli`
   (`host`, no default features), `acacia-animation3d-editor`,
   `acacia-audio-media-editor` and `acacia-audio-workspace-editor`.

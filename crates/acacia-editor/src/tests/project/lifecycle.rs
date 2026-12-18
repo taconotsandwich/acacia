@@ -186,7 +186,7 @@ fn ensure_source_generator_dll_targets_workspace_generator_csproj() {
     // Assert that the workspace generator project resolves from the workspace
     // root so a refactor of the workspace layout cannot silently sever the rebuild.
     let generator_project =
-        workspace_root().join("dotnet/Acacia/SourceGenerator/Acacia.SourceGenerator.csproj");
+        acacia_paths::engine_source_root().join("dotnet/Acacia/SourceGenerator/Acacia.SourceGenerator.csproj");
     assert!(
         generator_project.exists(),
         "generator csproj should resolve from the workspace root: {}",

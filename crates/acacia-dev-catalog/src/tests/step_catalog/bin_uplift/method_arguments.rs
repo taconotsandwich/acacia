@@ -39,11 +39,22 @@ fn known_method_argument_mismatches_do_not_reach_unrelated_receivers() {
         "quiet.command();",
         "let _ = vec![quiet.command()];",
         "let _ = std::vec![quiet.command()];",
+        "let _ = format!(\"{:?}\", quiet.command());",
+        "println!(\"{:?}\", quiet.command());",
+        "assert_eq!(quiet.command(), ());",
     ] {
         let library = METHODS.replace("quiet.command();", body);
         let actual = method_findings(&library);
         assert!(actual.is_empty(), "{body}: {actual:?}");
     }
+    // A doc comment changes no call the caller or the method makes.
+    let documented = METHODS
+        .replace("pub fn inspect()", "/// Inspects.\npub fn inspect()")
+        .replace(
+            "    pub fn command(&self, job",
+            "    /// Runs.\n    pub fn command(&self, job",
+        );
+    assert!(method_findings(&documented).is_empty());
     // A matching method remains a real executable consumer of the same slot.
     let actual = METHODS.replace("quiet.command();", "Loud.command(1);");
     assert_eq!(method_findings(&actual), ["read and writer: target/debug/tool"]);
@@ -61,6 +72,9 @@ fn unknown_method_arity_and_expansions_keep_actual_writer_conflicts() {
         METHODS.replace("quiet.command();", "let _ = vec![opaque!(quiet.command())];"),
         METHODS.replace("quiet.command();", "let _ = vec![quiet.command()];")
             + "\nmacro_rules! vec { ($($t:tt)*) => { Loud.command(1) } }",
+        METHODS.replace("quiet.command();", "let _ = format!(\"{:?}\", quiet.command());")
+            + "\nmacro_rules! format { ($($t:tt)*) => { Loud.command(1) } }",
+        METHODS.replace("quiet.command();", "write!(out, \"{:?}\", quiet.command());"),
         METHODS.replace("quiet.command();", "let _ = vec![quiet.command(unknown())];"),
         METHODS.replace("quiet.command();", "let _ = vec![quiet.command];"),
         METHODS.replace("quiet.command();", "#[unknown] quiet.command();"),

@@ -8,7 +8,7 @@ use acacia_ui_api::{STATE_PROPERTIES, UIPropertyAccess};
 use acacia_ui_style::longhands;
 
 use super::{CSHARP_PROPERTY_IDS_PATH, emit_csharp_property_surfaces, is_event_control_subject, pascal_case};
-use crate::api_sources::workspace_root;
+use crate::checkout::workspace_root;
 use crate::emit_ui_property_accessors::CSHARP_PROPERTY_ACCESSORS_PATH;
 
 /// Set to rewrite the committed enums after a registry row changes.

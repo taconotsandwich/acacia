@@ -44,8 +44,10 @@ Package: none. Zone: tooling.
 
 - `BuildContext`: one build's state: the loaded `ProjectManifest`,
   resolved engine packages, target, profile, role, host selection, build,
-  cache and asset directories, and what earlier steps hand to later ones
-  (plugin outputs, script reference fields, zone schemas). A build
+  cache and asset directories, the engine source and output roots
+  (`acacia-paths`, resolved once beside the engine identity) every step
+  reads, and what earlier steps hand to later ones (plugin outputs,
+  script reference fields, zone schemas). A build
   writes under the project's `builds` directory, by target and profile
   (by host profile for `bare`); a server build adds a `server` level.
 - `BuildOptions`: what a caller may change without editing the project:
@@ -93,11 +95,12 @@ measure the bundle. The import service shuts down after node packing.
    unchanged since the build started (`require_unchanged`).
 6. Release builds remap home, cargo, engine and project paths
    (`release_paths`). `wasm-bindgen` runs at the version in the
-   workspace `Cargo.lock`.
+   engine source's `Cargo.lock`.
 7. The size report is read-only and best-effort: it never fails a build.
-8. A managed engine build passes the `EngineBuildSettings` root as
-   `AcaciaDotnetOutputRoot` and holds its `.lock` (`DotnetOutput`); only
-   the plain editor build of the whole engine uses `target/dotnet`.
+8. A managed engine build passes the `EngineBuildSettings` root inside
+   the context's engine output root as `AcaciaDotnetOutputRoot` and holds
+   its `.lock` (`DotnetOutput`); the whole engine's plain editor build
+   owns its `dotnet`. No output root fails the build (`BuildError::Paths`).
 9. App-host test builds compile project scripts with the editor-flavor
    settings and reference `Acacia.Editor.dll`. Their assembly list and
    weaver outputs use the editor paths from `acacia-paths`.

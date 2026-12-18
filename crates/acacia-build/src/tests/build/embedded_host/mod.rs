@@ -1,7 +1,7 @@
 use acacia_project::manifest::BuildReleaseSection;
 
 fn default_profiles() -> String {
-    acacia_project::cargo_workspace::profiles_toml(&workspace_root()).unwrap()
+    acacia_project::cargo_workspace::profiles_toml(&acacia_paths::engine_source_root()).unwrap()
 }
 
 use super::*;
@@ -155,7 +155,11 @@ fn player_test_graph_selects_only_available_services_and_declared_cases() {
     assert!(shipping["dependencies"].get("acacia-test-host").is_none());
     assert!(shipping["dependencies"].get("acacia-test").is_none());
     assert!(shipping["dependencies"]["project_plugin_0"].get("features").is_none());
-    let error = explain_host_error(&[], BuildError::IO(std::io::Error::other("managed-only build failed")));
+    let error = explain_host_error(
+        &acacia_paths::engine_source_root(),
+        &[],
+        BuildError::IO(std::io::Error::other("managed-only build failed")),
+    );
     assert!(error.to_string().contains("managed-only build failed"));
 }
 
@@ -315,13 +319,16 @@ fn windows_host_exports_only_for_managed_scripting() {
             .map(|feature| (*feature).to_string())
             .collect::<Vec<_>>();
         generate_embedded_host_crate(
-            &plugins,
+            &HostCrate {
+                engine_root: &acacia_paths::engine_source_root(),
+                plugins: &plugins,
+                features: &features,
+                profiles: &default_profiles(),
+                server: false,
+                target: TargetPlatform::Windows,
+                project_kind: acacia_project::manifest::ProjectKind::Runtime,
+            },
             directory.path(),
-            &features,
-            &default_profiles(),
-            false,
-            TargetPlatform::Windows,
-            acacia_project::manifest::ProjectKind::Runtime,
         )
         .unwrap();
         let binary = directory
@@ -372,13 +379,16 @@ fn linux_tool_host_adds_bundle_native_rpath_and_runtime_host_omits_it() {
     ] {
         let directory = tempfile::tempdir().unwrap();
         generate_embedded_host_crate(
-            &[],
+            &HostCrate {
+                engine_root: &acacia_paths::engine_source_root(),
+                plugins: &[],
+                features: &["scripting-rs".to_string()],
+                profiles: &default_profiles(),
+                server: false,
+                target: TargetPlatform::Linux,
+                project_kind: kind,
+            },
             directory.path(),
-            &["scripting-rs".to_string()],
-            &default_profiles(),
-            false,
-            TargetPlatform::Linux,
-            kind,
         )
         .unwrap();
         let binary = directory

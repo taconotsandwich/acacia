@@ -17,8 +17,7 @@ fn non_zero_exit_status(code: i32) -> ExitStatus {
 
 #[test]
 fn script_test_assembly_paths_sit_under_whole_engine_root() {
-    let workspace = Path::new("/workspace");
-    let paths = script_test_assembly_paths(workspace);
+    let paths = script_test_assembly_paths(Path::new("/workspace/target"));
     assert_eq!(
         paths.output_dir,
         Path::new("/workspace/target/dotnet/bin/ScriptTestAssembly/Release/net10.0")

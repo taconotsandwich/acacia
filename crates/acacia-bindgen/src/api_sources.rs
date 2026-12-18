@@ -121,16 +121,3 @@ fn descriptor_stem(path: &Path) -> String {
         .unwrap_or_default()
         .to_owned()
 }
-
-/// The engine workspace root as recorded at compile time.
-///
-/// In-repo tooling that already resolves the root at run time keeps doing so
-/// and passes it in; this is for the generator's own tests and contracts, which
-/// always run against the checkout they were compiled from.
-pub fn workspace_root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .parent()
-        .and_then(Path::parent)
-        .expect("acacia-bindgen must live under crates/")
-        .to_path_buf()
-}

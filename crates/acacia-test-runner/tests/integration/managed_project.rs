@@ -41,7 +41,7 @@ fn qualify_shipping_exclusion(project: &Path) {
         cancellation: None,
     };
     let dotnet = acacia_scripting_build::ensure_pinned_dotnet_sdk(&control).expect("resolve pinned dotnet SDK");
-    let workspace = acacia_paths::engine_workspace_root();
+    let workspace = acacia_paths::engine_source_root();
     let sdk_source = acacia_scripting_build::ensure_acacia_sdk_source(
         &dotnet,
         Some(workspace.as_path()),

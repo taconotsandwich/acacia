@@ -22,7 +22,7 @@ pub(in crate::project) use managed::load_metadata_assemblies;
 #[cfg(test)]
 pub(super) use managed::{
     EditorDotnetToolSource, lock_output_root, map_output_lock_error, require_script_metadata_artifacts,
-    resolve_editor_dotnet_tools_from_candidates, resolve_editor_dotnet_tools_in, workspace_root,
+    resolve_editor_dotnet_tools_from_candidates, resolve_editor_dotnet_tools_in,
 };
 use managed::{
     EditorDotnetTools, bundled_dotnet_dir, ensure_weaver_dll, prepare_sdk_dotnet, reset_metadata_assembly_list,

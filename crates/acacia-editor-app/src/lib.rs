@@ -71,7 +71,7 @@ fn install_editor(app: &mut App, startup: startup::EditorStartup) -> Result<(), 
         paths::startup_project_path_from(arguments.project, std::env::var_os("ACACIA_EDITOR_PROJECT"), || {
             paths::resolve_default_project_path_from_executable(
                 std::env::current_exe().ok().as_deref(),
-                &std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../samples/sample-3d-minimal"),
+                &acacia_paths::engine_source_root().join("samples/sample-3d-minimal"),
             )
         });
     // The viewports render on the device the window presents with, so the UI

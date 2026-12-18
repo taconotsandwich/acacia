@@ -112,8 +112,9 @@ fn pack_workspace_acacia_sdk_preserves_output_lock_error_source() {
     let dir = tempfile::tempdir().unwrap();
     let project = dir.path().join("dotnet/Acacia/Sdk/Acacia.Sdk.csproj");
     std::fs::create_dir_all(project.parent().unwrap()).unwrap();
+    std::fs::create_dir(dir.path().join(".git")).unwrap();
     std::fs::write(&project, b"<Project />").unwrap();
-    let lock_blocker = WHOLE_ENGINE.output_root(dir.path()).join(".lock");
+    let lock_blocker = WHOLE_ENGINE.output_root(&dir.path().join("target")).join(".lock");
     std::fs::create_dir_all(&lock_blocker).unwrap();
 
     let sdk = test_sdk(dir.path());
@@ -127,4 +128,24 @@ fn pack_workspace_acacia_sdk_preserves_output_lock_error_source() {
         .and_then(|source| source.downcast_ref::<crate::DotnetOutputError>())
         .expect("DotnetOutputError source");
     assert!(output_err.source().is_some(), "io::Error source");
+}
+
+#[test]
+fn packing_a_source_that_is_neither_a_checkout_nor_stamped_names_its_missing_stamp() {
+    let dir = tempfile::tempdir().unwrap();
+    let project = dir.path().join("dotnet/Acacia/Sdk/Acacia.Sdk.csproj");
+    std::fs::create_dir_all(project.parent().unwrap()).unwrap();
+    std::fs::write(&project, b"<Project />").unwrap();
+
+    let sdk = test_sdk(dir.path());
+    let error = pack_workspace_acacia_sdk(&sdk, dir.path(), "0.1.0", &Default::default()).unwrap_err();
+    assert!(
+        matches!(
+            &error,
+            DotnetSdkError::Paths(acacia_paths::AcaciaPathError::UnreadableEngineStamp { path, .. })
+                if *path == dir.path().join(acacia_paths::install::INSTALL_IDENTITY_FILE)
+        ),
+        "{error:?}"
+    );
+    assert!(!dir.path().join("target").exists());
 }

@@ -38,6 +38,12 @@ pub(super) struct Call {
 #[derive(Clone, Debug, Default)]
 pub(super) struct Names {
     pub(super) paths: BTreeSet<Vec<String>>,
+    /// The paths it uses as values, such as a unit variant, apart from those
+    /// a pattern tests.
+    pub(super) values: BTreeSet<Vec<String>>,
+    /// Each `match` that maps every variant it tests to a string literal, as
+    /// (variant path, string).
+    pub(super) variants: Vec<(Vec<String>, String)>,
     pub(super) references: BTreeMap<Vec<String>, usize>,
     pub(super) calls: Vec<Call>,
     pub(super) local_items: bool,
@@ -86,6 +92,26 @@ impl Names {
         self.binding_patterns_unknown |= other.binding_patterns_unknown;
     }
 
+    /// The string each variant names in a `match` of this body, or of one of
+    /// its arms, that maps every variant it tests to one, keyed as
+    /// [`variant_key`] keys it.
+    pub(super) fn variant_names(
+        &self,
+        owner: Option<&String>,
+        found: &mut BTreeMap<(String, String), BTreeSet<String>>,
+    ) {
+        for (path, name) in &self.variants {
+            if let Some(key) = variant_key(path, owner) {
+                found.entry(key).or_default().insert(name.clone());
+            }
+        }
+        for branch in &self.matches {
+            for (_, names) in &branch.arms {
+                names.variant_names(owner, found);
+            }
+        }
+    }
+
     /// Every literal an arm of one of its `match`es tests, in arms too.
     pub(super) fn arm_literals(&self, found: &mut BTreeSet<String>) {
         for branch in &self.matches {
@@ -105,6 +131,31 @@ pub(super) struct Collector {
     arguments: BTreeMap<String, Argument>,
     vectors: BTreeMap<String, Vector>,
     bindings: BTreeSet<String>,
+}
+
+impl Collector {
+    /// A block a `#[cfg]` gates, read as the one arm of a `match` that
+    /// tests no literal: a build whose features fail the gate never runs it.
+    fn gated_block(&mut self, block: &syn::ExprBlock) {
+        let names = Names::of(|collector| {
+            collector.names.feature_conditional = true;
+            for attribute in &block.attrs {
+                collector.visit_attribute(attribute);
+            }
+            collector.names.feature_gate =
+                attribute_gate(block.attrs.iter(), std::path::Path::new("<source reach>"), "block")
+                    .ok()
+                    .flatten();
+            collector.vectors = self.vectors.clone();
+            collector.bindings = self.bindings.clone();
+            collector.visit_block(&block.block);
+        });
+        self.names.matches.push(StringMatch {
+            first_argument: None,
+            arms: vec![(Vec::new(), names)],
+        });
+        self.vectors.clear();
+    }
 }
 
 impl Names {
@@ -153,6 +204,45 @@ fn literal_pattern(pattern: &Pat) -> Option<Vec<String>> {
     }
 }
 
+/// The type and variant a path of two segments or more names, with `Self`
+/// standing for `owner`, the type of the item that holds it.
+pub(super) fn variant_key(path: &[String], owner: Option<&String>) -> Option<(String, String)> {
+    let [.., kind, variant] = path else {
+        return None;
+    };
+    let kind = if kind == "Self" { owner?.clone() } else { kind.clone() };
+    Some((kind, variant.clone()))
+}
+
+/// The arms of a `match` that names a string for each variant it tests:
+/// every arm a variant path, or several, with no guard and a string literal
+/// for its body. Any other `match` names none.
+fn variant_names(expr: &syn::ExprMatch) -> Vec<(Vec<String>, String)> {
+    let mut found = Vec::new();
+    for arm in &expr.arms {
+        let syn::Expr::Lit(syn::ExprLit {
+            lit: Lit::Str(text), ..
+        }) = &*arm.body
+        else {
+            return Vec::new();
+        };
+        let (pattern, guard) = arm_pattern(arm);
+        let cases = match pattern {
+            Pat::Or(or) => or.cases.iter().collect::<Vec<_>>(),
+            pattern => vec![pattern],
+        };
+        for case in cases {
+            match case {
+                Pat::Path(path) if guard.is_none() && path.qself.is_none() => {
+                    found.push((segments(&path.path), text.value()));
+                }
+                _ => return Vec::new(),
+            }
+        }
+    }
+    found
+}
+
 /// A match arm's pattern and, apart from it, the guard syn parses into it.
 fn arm_pattern(arm: &syn::Arm) -> (&Pat, Option<&syn::Expr>) {
     match &arm.pat {
@@ -178,7 +268,16 @@ impl<'ast> Visit<'ast> for Collector {
 
     fn visit_pat(&mut self, pattern: &'ast Pat) {
         self.names.binding_patterns_unknown |= matches!(pattern, Pat::Macro(_) | Pat::Verbatim(_));
-        visit::visit_pat(self, pattern);
+        match pattern {
+            // A path a pattern tests is no value the body uses.
+            Pat::Path(path) => visit::visit_expr_path(self, path),
+            pattern => visit::visit_pat(self, pattern),
+        }
+    }
+
+    fn visit_expr_path(&mut self, path: &'ast syn::ExprPath) {
+        self.names.values.insert(segments(&path.path));
+        visit::visit_expr_path(self, path);
     }
 
     fn visit_block(&mut self, block: &'ast syn::Block) {
@@ -232,6 +331,13 @@ impl<'ast> Visit<'ast> for Collector {
     }
 
     fn visit_expr(&mut self, expression: &'ast syn::Expr) {
+        if let syn::Expr::Block(block) = expression
+            && !block.attrs.is_empty()
+            && block.attrs.iter().all(|attribute| attribute.path().is_ident("cfg"))
+        {
+            self.gated_block(block);
+            return;
+        }
         self.names.method_syntax_unknown |= matches!(expression, syn::Expr::Verbatim(_));
         if matches!(
             expression,
@@ -276,7 +382,12 @@ impl<'ast> Visit<'ast> for Collector {
             .or_default()
             .insert(Some(call.args.len()));
         let vector_receiver = self.vector(&call.receiver).is_some();
+        // A path only the folder of is used names no file in that folder.
+        let folder = (call.method == "parent" && call.args.is_empty()).then(|| self.names.values.clone());
         visit::visit_expr_method_call(self, call);
+        if let Some(values) = folder {
+            self.names.values = values;
+        }
         if vector_receiver
             && !matches!(
                 call.method.to_string().as_str(),
@@ -313,6 +424,34 @@ impl<'ast> Visit<'ast> for Collector {
             }
         }
         visit::visit_expr_call(self, call);
+        self.vectors.clear();
+    }
+
+    /// `..Default::default()` builds a value of the struct the literal names,
+    /// so it calls that type's `default` and no other type's.
+    fn visit_expr_struct(&mut self, expr: &'ast syn::ExprStruct) {
+        if !expr.rest.as_deref().is_some_and(default_call) {
+            visit::visit_expr_struct(self, expr);
+            return;
+        }
+        for attribute in &expr.attrs {
+            self.visit_attribute(attribute);
+        }
+        if let Some(qself) = &expr.qself {
+            self.visit_qself(qself);
+        }
+        self.visit_path(&expr.path);
+        for field in &expr.fields {
+            self.visit_field_value(field);
+        }
+        let mut path = segments(&expr.path);
+        path.push("default".to_owned());
+        *self.names.references.entry(path.clone()).or_default() += 1;
+        self.names.paths.insert(path.clone());
+        self.names.calls.push(Call {
+            path,
+            process_arguments: BTreeMap::new(),
+        });
         self.vectors.clear();
     }
 
@@ -354,6 +493,7 @@ impl<'ast> Visit<'ast> for Collector {
         for attribute in &expr.attrs {
             self.visit_attribute(attribute);
         }
+        self.names.variants.extend(variant_names(expr));
         if !expr
             .arms
             .iter()
@@ -403,6 +543,23 @@ impl<'ast> Visit<'ast> for Collector {
     }
 }
 
+/// Whether `expr` is `Default::default()`, by that path or the standard
+/// library's full one.
+fn default_call(expr: &syn::Expr) -> bool {
+    let syn::Expr::Call(call) = expr else {
+        return false;
+    };
+    let syn::Expr::Path(function) = &*call.func else {
+        return false;
+    };
+    let path = segments(&function.path);
+    call.args.is_empty()
+        && function.qself.is_none()
+        && (path == ["Default", "default"]
+            || path == ["std", "default", "Default", "default"]
+            || path == ["core", "default", "Default", "default"])
+}
+
 /// Whether a call to `path` starts a process: `Command::new`.
 fn spawns(path: &[String]) -> bool {
     path.ends_with(&["Command".to_owned(), "new".to_owned()])
@@ -448,6 +605,7 @@ fn tokens(mut cursor: Cursor<'_>, names: &mut Names) {
             names.methods.entry(taken[0].clone()).or_default().insert(arity);
         } else {
             *names.references.entry(taken.clone()).or_default() += 1;
+            names.values.insert(taken.clone());
             names.paths.insert(taken);
         }
     };

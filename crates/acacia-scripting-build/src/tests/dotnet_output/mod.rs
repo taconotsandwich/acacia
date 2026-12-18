@@ -1,16 +1,15 @@
 use super::*;
-use acacia_paths::install::{Bundle, INSTALL_IDENTITY_FILE};
 use acacia_process_supervisor::ProcessRunErrorKind;
 use std::time::Duration;
 
-const WORKSPACE: &str = "/engine";
+const OUTPUT_ROOT: &str = "/engine/target";
 const AUDIO: &str = "ACACIA_ENGINE_PACKAGE_FILTERED;ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO";
 const UI: &str = "ACACIA_ENGINE_PACKAGE_FILTERED;ACACIA_ENGINE_PACKAGE_ACACIA_UI";
 
 const WHOLE: EngineBuildSettings<'static> = WHOLE_ENGINE;
 
 fn root(settings: EngineBuildSettings<'_>) -> PathBuf {
-    settings.output_root(Path::new(WORKSPACE))
+    settings.output_root(Path::new(OUTPUT_ROOT))
 }
 
 fn with_defines(package_defines: &str) -> EngineBuildSettings<'_> {
@@ -49,7 +48,7 @@ fn flavours() -> [EngineBuildSettings<'static>; 7] {
 
 #[test]
 fn only_the_plain_editor_build_of_the_whole_engine_owns_the_unkeyed_root() {
-    let whole = Path::new(WORKSPACE).join("target/dotnet");
+    let whole = Path::new(OUTPUT_ROOT).join("dotnet");
     for defines in ["", ";", " ; "] {
         assert_eq!(root(with_defines(defines)), whole, "`{defines}`");
     }
@@ -74,7 +73,7 @@ fn only_the_plain_editor_build_of_the_whole_engine_owns_the_unkeyed_root() {
 fn a_keyed_root_is_sixteen_hex_digits() {
     let selection = root(with_defines(AUDIO));
     let key = selection
-        .strip_prefix(Path::new(WORKSPACE).join("target/dotnet/filtered"))
+        .strip_prefix(Path::new(OUTPUT_ROOT).join("dotnet/filtered"))
         .unwrap();
     let key = key.to_str().unwrap();
     assert_eq!(key.len(), 16);
@@ -235,75 +234,19 @@ fn a_root_that_cannot_be_made_names_the_root() {
     assert_eq!(root, file.join("root"));
 }
 
-struct InstalledBundle {
-    _directory: tempfile::TempDir,
-    bundle: Bundle,
-    cache: PathBuf,
-}
-
-impl InstalledBundle {
-    fn with_stamp(stamp: &str) -> Self {
-        let directory = tempfile::tempdir().unwrap();
-        let prefix = directory.path().join("install");
-        let bundle = Bundle::prefix(prefix);
-        std::fs::create_dir_all(bundle.resources_dir()).unwrap();
-        let installed = Self {
-            cache: directory.path().join("cache"),
-            _directory: directory,
-            bundle,
-        };
-        installed.write_stamp(stamp);
-        installed
+/// An installed engine's output root sits in the user cache; every root of
+/// its builds sits inside it, as a checkout's sit inside its `target`.
+#[test]
+fn every_root_sits_inside_the_engine_output_root() {
+    let cached = Path::new("/cache/engine/0123456789abcdef");
+    assert_eq!(WHOLE.output_root(cached), cached.join("dotnet"));
+    for settings in flavours().into_iter().skip(1) {
+        let keyed = settings.output_root(cached);
+        assert_eq!(keyed.parent().unwrap(), cached.join("dotnet/filtered"), "{settings:?}");
+        assert_eq!(
+            keyed.file_name(),
+            root(settings).file_name(),
+            "the key does not depend on the output root"
+        );
     }
-
-    fn write_stamp(&self, stamp: &str) {
-        std::fs::write(self.bundle.resources_dir().join(INSTALL_IDENTITY_FILE), stamp).unwrap();
-    }
-
-    fn root(&self, settings: EngineBuildSettings<'_>, workspace: &Path) -> PathBuf {
-        settings.output_root_with(workspace, Some((&self.bundle, &self.cache)))
-    }
-}
-
-#[test]
-fn an_install_writes_under_the_user_cache() {
-    let install = InstalledBundle::with_stamp("{\"commit\":\"a\"}");
-    let whole = install.root(WHOLE, Path::new(WORKSPACE));
-    assert!(
-        whole.starts_with(install.cache.join("engine-builds")),
-        "{}",
-        whole.display()
-    );
-    assert_eq!(whole.file_name().unwrap(), "dotnet");
-    assert!(!whole.starts_with(WORKSPACE));
-    let keyed = install.root(with_defines(AUDIO), Path::new(WORKSPACE));
-    assert_eq!(keyed.parent().unwrap().parent().unwrap(), whole);
-    assert_ne!(install.root(with_defines(UI), Path::new(WORKSPACE)), keyed);
-}
-
-#[test]
-fn an_installed_root_is_keyed_by_the_source_root_and_the_stamp() {
-    let install = InstalledBundle::with_stamp("one");
-    let first = install.root(WHOLE, Path::new("/engine"));
-    assert_eq!(install.root(WHOLE, Path::new("/engine")), first);
-    assert_ne!(install.root(WHOLE, Path::new("/other")), first);
-    install.write_stamp("two");
-    assert_ne!(install.root(WHOLE, Path::new("/engine")), first);
-}
-
-#[test]
-fn an_installed_root_names_the_source_root_by_its_canonical_path() {
-    let install = InstalledBundle::with_stamp("one");
-    let source = install._directory.path().join("source");
-    std::fs::create_dir_all(source.join("inner")).unwrap();
-    let through_parent = source.join("inner").join("..");
-    assert_eq!(install.root(WHOLE, &source), install.root(WHOLE, &through_parent));
-}
-
-#[test]
-fn a_checkout_keeps_its_target_root() {
-    assert_eq!(
-        WHOLE.output_root_with(Path::new(WORKSPACE), None),
-        Path::new(WORKSPACE).join("target/dotnet")
-    );
 }

@@ -1,11 +1,11 @@
 use std::{
-    collections::{BTreeMap, BTreeSet, HashMap, HashSet},
+    collections::{BTreeMap, BTreeSet},
     ffi::OsStr,
     fs,
     path::{Path, PathBuf},
 };
 
-use cargo_metadata::{CargoOpt, DependencyKind, Metadata, MetadataCommand, Node, PackageId};
+use crate::zones;
 
 const DOC: &str = "ARCHITECTURE.md";
 const CATALOG: &str = "crates/acacia-engine-packages/catalog/packages.toml";
@@ -21,38 +21,15 @@ const SECTIONS: [(&str, bool); 9] = [
     ("Testing", false),
     ("Entry points", false),
 ];
-const RUNTIME_ROOTS: [&str; 6] = [
-    "acacia",
-    "acacia-runtime",
-    "acacia-runtime-cdylib",
-    "acacia-boot",
-    "acacia-net-cdylib",
-    "acacia-http-server-cdylib",
-];
-const TOOL_ROOTS: [&str; 6] = [
-    "acacia-cli",
-    "acacia-editor-app",
-    "acacia-editor-cdylib",
-    "acacia-editor-mcp",
-    "acacia-launcher-app",
-    "acacia-play-child",
-];
 const CITED_EXTENSIONS: [&str; 9] = ["rs", "cs", "toml", "wgsl", "just", "md", "tsv", "sh", "py"];
 
 #[test]
 fn every_workspace_member_has_a_template_architecture_doc() {
-    let metadata = MetadataCommand::new()
-        .features(CargoOpt::AllFeatures)
-        .exec()
-        .expect("cargo metadata should describe the acacia workspace");
+    let metadata = zones::metadata();
     let root = metadata.workspace_root.as_std_path();
     let owners = package_owners(root);
-    let runtime = reach(&metadata, &RUNTIME_ROOTS, &[DependencyKind::Normal]);
-    let tooling = reach(
-        &metadata,
-        &[RUNTIME_ROOTS, TOOL_ROOTS].concat(),
-        &[DependencyKind::Normal, DependencyKind::Build],
-    );
+    let runtime = zones::runtime(&metadata);
+    let tooling = zones::tooling(&metadata);
     let mut problems = Vec::new();
     let mut member_dirs = BTreeSet::new();
     for package in metadata.workspace_packages() {
@@ -168,37 +145,6 @@ fn package_owners(root: &Path) -> BTreeMap<String, BTreeSet<String>> {
         }
     }
     owners
-}
-
-fn reach<'a>(metadata: &'a Metadata, roots: &[&str], kinds: &[DependencyKind]) -> HashSet<&'a PackageId> {
-    let nodes: HashMap<&PackageId, &Node> = metadata
-        .resolve
-        .as_ref()
-        .expect("cargo metadata should include a resolved dependency graph")
-        .nodes
-        .iter()
-        .map(|node| (&node.id, node))
-        .collect();
-    let mut reached: HashSet<&PackageId> = metadata
-        .workspace_packages()
-        .into_iter()
-        .filter(|package| roots.contains(&package.name.as_str()))
-        .map(|package| &package.id)
-        .collect();
-    assert_eq!(
-        reached.len(),
-        roots.len(),
-        "every zone root {roots:?} is a workspace member"
-    );
-    let mut queue: Vec<&PackageId> = reached.iter().copied().collect();
-    while let Some(id) = queue.pop() {
-        for dep in &nodes[id].deps {
-            if dep.dep_kinds.iter().any(|info| kinds.contains(&info.kind)) && reached.insert(&dep.pkg) {
-                queue.push(&dep.pkg);
-            }
-        }
-    }
-    reached
 }
 
 fn crate_docs(root: &Path) -> BTreeSet<PathBuf> {

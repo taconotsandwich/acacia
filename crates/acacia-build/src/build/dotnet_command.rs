@@ -43,7 +43,7 @@ pub(super) fn build_project(
     let dotnet_output = DotnetOutput::acquire(ctx, &WHOLE_ENGINE)?;
     let output = ctx.run_command(
         dotnet
-            .command_in(&super::workspace_root())
+            .command_in(&ctx.engine_source_root)
             .arg("build")
             .arg(csproj)
             .arg("-c")
