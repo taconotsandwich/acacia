@@ -208,34 +208,56 @@ fn import_role_flag_and_default_select_the_target_texture_policy() {
 
 #[test]
 #[cfg(all(feature = "build", feature = "run"))]
-fn build_server_flag_selects_server_mode() {
-    let cli = Cli::try_parse_from(["acacia", "build", "--server"]).unwrap();
-    match cli.command {
-        Commands::Build { server, .. } => assert!(server),
-        _ => panic!("expected build command"),
+fn build_role_selects_the_client_or_the_dedicated_server() {
+    for (args, expected) in [
+        (&["acacia", "build"][..], RuntimeRole::Client),
+        (&["acacia", "build", "--role", "client"][..], RuntimeRole::Client),
+        (&["acacia", "build", "--role", "server"][..], RuntimeRole::Server),
+    ] {
+        match Cli::try_parse_from(args).unwrap().command {
+            Commands::Build { role, .. } => assert_eq!(role, expected, "{args:?}"),
+            _ => panic!("expected build command"),
+        }
     }
 }
 
 #[test]
 #[cfg(all(feature = "build", feature = "run"))]
-fn run_keeps_client_default_and_accepts_server_mode() {
+fn run_keeps_client_default_and_accepts_the_server_role() {
     let cli = Cli::try_parse_from(["acacia", "run"]).unwrap();
     match cli.command {
-        Commands::Run { target, server, .. } => {
+        Commands::Run { target, role, .. } => {
             assert_eq!(target, None);
-            assert!(!server);
+            assert_eq!(role, RuntimeRole::Client);
         }
         _ => panic!("expected run command"),
     }
 
-    let cli = Cli::try_parse_from(["acacia", "run", "--server"]).unwrap();
+    let cli = Cli::try_parse_from(["acacia", "run", "--role", "server"]).unwrap();
     match cli.command {
-        Commands::Run { target, server, .. } => {
+        Commands::Run { target, role, .. } => {
             assert_eq!(target, None);
-            assert!(server);
+            assert_eq!(role, RuntimeRole::Server);
         }
         _ => panic!("expected run command"),
     }
+}
+
+#[test]
+#[cfg(all(feature = "build", feature = "run"))]
+fn a_product_role_is_client_or_server_and_the_server_flag_is_gone() {
+    let error = Cli::try_parse_from(["acacia", "build", "--role", "editor"])
+        .err()
+        .expect("the editor is not a product role");
+    assert!(
+        error
+            .to_string()
+            .contains("unknown role 'editor'; expected client or server"),
+        "{error}"
+    );
+    assert!(Cli::try_parse_from(["acacia", "run", "--role", "editor"]).is_err());
+    assert!(Cli::try_parse_from(["acacia", "build", "--server"]).is_err());
+    assert!(Cli::try_parse_from(["acacia", "run", "--server"]).is_err());
 }
 
 #[test]

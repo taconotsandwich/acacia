@@ -3,7 +3,7 @@ fn player_build_args_maps_options_to_cli_flags() {
     // Defaults: dev profile, host target, client role.
     assert_eq!(
         player_build_args("/proj", &PlayerBuildOptions::default()),
-        vec!["build", "--project", "/proj", "--profile", "dev"],
+        vec!["build", "--project", "/proj", "--profile", "dev", "--role", "client"],
     );
 
     // Every option set maps to its flag, in order.
@@ -28,7 +28,8 @@ fn player_build_args_maps_options_to_cli_flags() {
             "release",
             "--target",
             "linux",
-            "--server",
+            "--role",
+            "server",
             "--output-path",
             "artifacts/player",
             "--startup-node-asset",

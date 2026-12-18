@@ -18,7 +18,7 @@ internal sealed class MissingHttpServerBackend : IHttpServerBackend
         _ = worldPump;
         _ = cancellationToken;
         throw new PlatformNotSupportedException(
-            "ServerHttp requires an `acacia build --server` binary with the acacia-http-server package."
+            "ServerHttp requires an `acacia build --role server` binary with the acacia-http-server package."
         );
     }
 
@@ -36,7 +36,7 @@ internal sealed class MissingHttpServerBackend : IHttpServerBackend
     {
         _ = ready;
         throw new PlatformNotSupportedException(
-            "ServerHttp requires an `acacia build --server` binary with the acacia-http-server package."
+            "ServerHttp requires an `acacia build --role server` binary with the acacia-http-server package."
         );
     }
 

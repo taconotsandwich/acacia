@@ -140,7 +140,7 @@ if (
         --features import-worker --bin acacia-import-worker || exit 1
     env -u CARGO_BUILD_TARGET "$build_target_dir/debug/acacia" build \
         --project "$project_dir" \
-        --server \
+        --role server \
         --target linux \
         --profile release
 ); then

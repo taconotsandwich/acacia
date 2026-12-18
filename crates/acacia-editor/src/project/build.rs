@@ -89,9 +89,7 @@ pub fn player_build_args(project_dir: &str, options: &PlayerBuildOptions) -> Vec
         args.push("--target".to_string());
         args.push(target.clone());
     }
-    if options.role.is_server() {
-        args.push("--server".to_string());
-    }
+    args.extend(["--role".to_string(), options.role.as_str().to_string()]);
     if let Some(path) = &options.output_path {
         args.extend(["--output-path".into(), path.to_string_lossy().into_owned()]);
     }

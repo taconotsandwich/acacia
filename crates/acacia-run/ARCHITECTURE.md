@@ -52,7 +52,7 @@ Package: none. Zone: tooling.
 ## Flow
 
 `acacia-cli` parses `acacia run` and calls `cmd_run`, or `cmd_run_server`
-with `--server`. `cmd_run` resolves the smoke duration and inspect
+with `--role server`. `cmd_run` resolves the smoke duration and inspect
 config, rejects `--web-port` and `--no-open` off the Web target, and
 dispatches: Android, iOS Simulator and Web by name, any target that
 `supports_server_build` to the desktop runner, anything else is an error.

@@ -120,7 +120,7 @@ fn prepared_server() -> &'static PreparedServer {
             .env_remove("CARGO_BUILD_TARGET")
             .args(["build", "--project"])
             .arg(&project)
-            .args(["--profile", "dev", "--server"]);
+            .args(["--profile", "dev", "--role", "server"]);
         let mut build = ProcessGuard::spawn_command(
             command,
             Path::new(acacia_bin()),
@@ -131,10 +131,10 @@ fn prepared_server() -> &'static PreparedServer {
         );
         let status = build
             .wait_timeout(BUILD_TIMEOUT)
-            .unwrap_or_else(|| panic!("acacia build --server timed out\n{}", build.logs()));
+            .unwrap_or_else(|| panic!("acacia build --role server timed out\n{}", build.logs()));
         assert!(
             status.success(),
-            "acacia build --server failed ({status})\n{}",
+            "acacia build --role server failed ({status})\n{}",
             build.logs()
         );
         lock.assert_unchanged();
