@@ -65,6 +65,9 @@ pub fn rewrite_step(
     if step.id.starts_with("feature-coverage.") {
         return RewriteOutcome::Unchanged;
     }
+    if dotnet_packages_outside(step, profile) {
+        return RewriteOutcome::LeftOut(OUTSIDE_PROFILE_REASON.to_owned());
+    }
     match rewrite_cargo_command(&step.command, inventory, profile) {
         CommandOutcome::Unchanged => RewriteOutcome::Unchanged,
         CommandOutcome::LeftOut(reason) => RewriteOutcome::LeftOut(reason),
@@ -73,6 +76,13 @@ pub fn rewrite_step(
             RewriteOutcome::Rewritten { command, lines }
         }
     }
+}
+
+/// Whether `step` builds C# and names an engine package `profile` does not
+/// enable: the managed sources it compiles are not in that profile's build.
+fn dotnet_packages_outside(step: &CatalogStep, profile: &ResolvedEnginePackages) -> bool {
+    step.needs.iter().any(|need| need == "dotnet")
+        && step.packages.iter().any(|id| id != "every" && !profile.contains(id))
 }
 
 /// Rewrites a generated row's command for `profile`, leaving `feature-coverage`

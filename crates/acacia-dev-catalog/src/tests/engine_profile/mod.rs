@@ -600,6 +600,27 @@ fn rewrite_step_handles_full_only_default_and_narrow_targets() {
 }
 
 #[test]
+fn rewrite_step_leaves_out_dotnet_steps_whose_packages_the_profile_lacks() {
+    let inventory = workspace_inventory();
+    let core = bundled("core");
+    let full = bundled("full");
+    let both = resolve_editor_engine_packages(["acacia-networking", "acacia-ui"]).unwrap();
+    let only_ui = resolve_editor_engine_packages(["acacia-ui"]).unwrap();
+    let mut step = catalog_step("fast.dotnet-bench", None, &["dotnet", "build", "x.csproj"]);
+    step.needs = owned(&["dotnet"]);
+    step.packages = owned(&["acacia-networking", "acacia-ui"]);
+    let left_out = RewriteOutcome::LeftOut(OUTSIDE_PROFILE_REASON.to_owned());
+
+    assert_eq!(rewrite_step(&step, &inventory, &core), left_out);
+    assert_eq!(rewrite_step(&step, &inventory, &only_ui), left_out);
+    assert_eq!(rewrite_step(&step, &inventory, &both), RewriteOutcome::Unchanged);
+    assert_eq!(rewrite_step(&step, &inventory, &full), RewriteOutcome::Unchanged);
+
+    step.needs.clear();
+    assert_eq!(rewrite_step(&step, &inventory, &core), RewriteOutcome::Unchanged);
+}
+
+#[test]
 fn apply_to_steps_and_build_groups_emit_rewritten_payloads_and_left_out_reasons() {
     let inventory = workspace_inventory();
     let two_d = bundled("2d");
