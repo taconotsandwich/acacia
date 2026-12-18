@@ -125,7 +125,10 @@ savepoint, folds changes into `ImportOutcome`s and emits root
   `acacia-binary`, `acacia-api-desc`, `acacia-zone` (`authoring`), `ureq`.
 - Engine package features add format and domain import crates, and the
   package crates whose node component descriptors `authoring_registry`
-  registers;
+  registers; the 2D and 3D rendering, physics and navigation packages
+  enable the matching `acacia-audio` dimension, and `authoring_registry`
+  registers the audio source and listener descriptors of the dimensions
+  enabled;
   `import-worker` adds `acacia-dylib`, `acacia-engine-packages`,
   `acacia-script-cs`, `acacia-node/node-references`; `shader-compiler`
   adds `acacia-rendering-shader-aot`, `acacia-shader`, `acacia-shader-aot`.

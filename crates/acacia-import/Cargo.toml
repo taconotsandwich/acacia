@@ -71,6 +71,8 @@ import-worker-fixtures = [
     "acacia-graph-import?/import-worker-fixtures",
     "acacia-video-import?/import-worker-fixtures",
 ]
+dimension-2d = ["acacia-audio?/dimension-2d"]
+dimension-3d = ["acacia-audio?/dimension-3d"]
 shader-compiler = [
     "acacia-rendering",
     "dep:acacia-rendering-shader-aot",
@@ -128,11 +130,13 @@ acacia-physics2d = [
     "acacia-core",
     "acacia-physics",
     "dep:acacia-physics2d",
+    "dimension-2d",
 ]
 acacia-physics3d = [
     "acacia-core",
     "acacia-physics",
     "dep:acacia-physics3d",
+    "dimension-3d",
 ]
 acacia-cloth = [
     "acacia-rendering3d",
@@ -151,10 +155,12 @@ acacia-cameras = [
 acacia-navigation2d = [
     "acacia-navigation",
     "dep:acacia-navigation2d",
+    "dimension-2d",
 ]
 acacia-navigation3d = [
     "acacia-navigation",
     "dep:acacia-navigation3d",
+    "dimension-3d",
 ]
 acacia-behavior = [
     "acacia-core",
@@ -205,6 +211,7 @@ acacia-rendering2d = [
     "dep:acacia-rendering2d-import",
     "acacia-rendering-import/acacia-rendering2d",
     "dep:acacia-render2d",
+    "dimension-2d",
 ]
 acacia-rendering3d = [
     "acacia-rendering",
@@ -212,6 +219,7 @@ acacia-rendering3d = [
     "dep:acacia-rendering3d-import",
     "dep:acacia-render3d",
     "dep:acacia-light3d",
+    "dimension-3d",
 ]
 acacia-lighting2d = [
     "acacia-rendering2d",
@@ -304,7 +312,7 @@ acacia-tilemap3d-import = { path = "../acacia-tilemap3d-import", optional = true
 acacia-api-desc = { path = "../acacia-api-desc" }
 acacia-zone = { path = "../acacia-zone", features = ["authoring"] }
 acacia-animation2d = { path = "../acacia-animation2d", features = ["authoring"], optional = true }
-acacia-audio = { path = "../acacia-audio", features = ["dimension-2d", "dimension-3d"], optional = true }
+acacia-audio = { path = "../acacia-audio", optional = true }
 acacia-cloth = { path = "../acacia-cloth", features = ["runtime"], optional = true }
 acacia-environment = { path = "../acacia-environment", features = ["runtime"], optional = true }
 acacia-graph-view-ui = { path = "../acacia-graph-view-ui", optional = true }

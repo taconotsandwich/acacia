@@ -111,10 +111,16 @@ pub fn authoring_components() -> AuthoringComponents {
 
     #[cfg(feature = "acacia-audio")]
     register_owned(&mut registry, &mut owners, &["acacia-audio"], |registry| {
-        acacia_audio::register_audio_source_3d_descriptor(registry);
-        acacia_audio::register_audio_source_2d_descriptor(registry);
-        acacia_audio::register_audio_listener_3d_descriptor(registry);
-        acacia_audio::register_audio_listener_2d_descriptor(registry);
+        #[cfg(feature = "dimension-3d")]
+        {
+            acacia_audio::register_audio_source_3d_descriptor(registry);
+            acacia_audio::register_audio_listener_3d_descriptor(registry);
+        }
+        #[cfg(feature = "dimension-2d")]
+        {
+            acacia_audio::register_audio_source_2d_descriptor(registry);
+            acacia_audio::register_audio_listener_2d_descriptor(registry);
+        }
         acacia_audio::spatial::rooms::descriptors::register_audio_room_descriptor(registry);
         acacia_audio::spatial::rooms::descriptors::register_audio_portal_descriptor(registry);
         acacia_audio::spatial::rooms::descriptors::register_audio_surface_descriptor(registry);
