@@ -96,6 +96,8 @@ mod project_play;
 mod release_paths;
 #[path = "build/release_profile.rs"]
 mod release_profile;
+#[path = "build/role_asset_types.rs"]
+mod role_asset_types;
 #[path = "build/runtime.rs"]
 mod runtime;
 #[path = "build/runtime_cache.rs"]

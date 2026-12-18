@@ -7,11 +7,12 @@ use acacia_asset::{AssetRegistryError, ImportExecuteRequest, ImportResult};
 use acacia_binary::Value;
 use acacia_core::AssetId;
 
+use crate::TIMELINE_ASSET_TYPE;
+
 use acacia_import_core::source::AcaciaDataSource;
 use acacia_import_core::typed::write_typed_acaciadata;
 use acacia_import_core::typed_data::{FieldReference, TypedDataImporter, resolved_reference};
 
-pub(super) const TIMELINE_TYPE_NAME: &str = "TimelineAsset";
 pub(super) const TIMELINE_IMPORTER_ACTION: &str = "type:TimelineAsset:tracks";
 const RETIRED_UI_PROPERTY_TRACK: &str = "UiProperty";
 
@@ -19,7 +20,7 @@ pub(super) struct TimelineImporter;
 
 impl TypedDataImporter for TimelineImporter {
     fn type_name(&self) -> &'static str {
-        TIMELINE_TYPE_NAME
+        TIMELINE_ASSET_TYPE
     }
 
     fn action(&self) -> String {
@@ -48,7 +49,7 @@ impl TypedDataImporter for TimelineImporter {
             let asset_id = resolved_reference(request, &reference.field, reference.value)?;
             *reference.value = asset_id.to_string();
         }
-        write_typed_acaciadata(request, TIMELINE_TYPE_NAME.to_string(), document)
+        write_typed_acaciadata(request, TIMELINE_ASSET_TYPE.to_string(), document)
     }
 }
 
@@ -114,7 +115,7 @@ fn reject_retired_tracks(source_path: &str, document: &Value) -> Result<(), Asse
         .filter(|name| !name.is_empty())
         .unwrap_or(source_path);
     Err(AssetRegistryError::Import(format!(
-        "{TIMELINE_TYPE_NAME} {label}: {}",
+        "{TIMELINE_ASSET_TYPE} {label}: {}",
         diagnostics.join("; ")
     )))
 }

@@ -1,0 +1,281 @@
+// A role packs only the asset types its runtime loads: a dedicated server has
+// no input, so its catalog carries no input action maps, while the client
+// build of the same project keeps every asset.
+
+#[cfg(all(feature = "acacia-input", feature = "acacia-tilemap", feature = "acacia-physics2d"))]
+mod role_content {
+    use super::*;
+
+    const INPUT_MAP_TYPE: &str = acacia_input::INPUT_ACTION_MAP_ASSET_TYPE;
+    const TEXTURE_TYPE: &str = "acacia.image.texture";
+    const TILESET_TYPE: &str = "acacia.tilemap.tileset";
+    const ATLAS_TYPE: &str = "acacia.render2d.textureatlas";
+    const NODE_ASSET_TYPE: &str = "acacia.node.nodeasset";
+
+    const ALL_PACKAGES: &str = "[\"acacia-input\", \"acacia-rendering2d\", \"acacia-tilemap\", \"acacia-physics2d\"]";
+
+    struct FixtureAsset {
+        id: AssetId,
+        path: &'static str,
+        type_name: &'static str,
+        importer: &'static str,
+        payload: Vec<u8>,
+        dependencies: Vec<AssetId>,
+    }
+
+    impl FixtureAsset {
+        fn new(path: &'static str, type_name: &'static str, importer: &'static str) -> Self {
+            Self {
+                id: AssetId::new(),
+                path,
+                type_name,
+                importer,
+                payload: path.as_bytes().to_vec(),
+                dependencies: Vec::new(),
+            }
+        }
+
+        fn depending_on(mut self, dependency: AssetId) -> Self {
+            self.dependencies.push(dependency);
+            self
+        }
+
+        fn with_payload(mut self, payload: Vec<u8>) -> Self {
+            self.payload = payload;
+            self
+        }
+    }
+
+    fn input_map_asset() -> FixtureAsset {
+        let table: acacia_binary::Table = toml::from_str(
+            r#"
+type = "InputActionMapAsset"
+[maps.Gameplay.actions.Jump]
+type = "Button"
+[[maps.Gameplay.actions.Jump.bindings]]
+scheme = "KeyboardMouse"
+path = "Keyboard/Space"
+"#,
+        )
+        .unwrap();
+        let payload = acacia_binary::binary_value::encode(&acacia_binary::Value::Table(table)).unwrap();
+        FixtureAsset::new("controls.acaciadata", INPUT_MAP_TYPE, "acaciadata").with_payload(payload)
+    }
+
+    fn fixture_assets() -> Vec<FixtureAsset> {
+        vec![
+            input_map_asset(),
+            FixtureAsset::new("textures/hero.png", TEXTURE_TYPE, "image"),
+            FixtureAsset::new("tiles/ground.acaciadata", TILESET_TYPE, "acaciadata"),
+            FixtureAsset::new("tiles/ground.atlas", ATLAS_TYPE, "acaciadata"),
+        ]
+    }
+
+    fn build_context(root: &Path, role: RuntimeRole) -> BuildContext {
+        BuildContext::new(root, BuildProfile::Dev, TargetPlatform::Linux, role, None).unwrap()
+    }
+
+    /// Writes a project enabling `packages` with every asset in one content
+    /// group, then runs the content-group steps for `role`.
+    fn build_project(
+        root: &Path,
+        role: RuntimeRole,
+        packages: &str,
+        assets: &[FixtureAsset],
+    ) -> (BuildContext, Result<(), BuildError>) {
+        let labelled = assets
+            .iter()
+            .map(|asset| format!("\"{}\"", asset.id))
+            .collect::<Vec<_>>()
+            .join(", ");
+        std::fs::write(
+            root.join("acacia.toml"),
+            format!(
+                "[project]\nname = \"role-content\"\n[engine]\nversion = \"0.1.0\"\n\
+                 [engine.packages]\nenabled = {packages}\n[assets.labels]\nall = [{labelled}]\n\
+                 [assets.content_groups.core]\nlabels = [\"all\"]\ncompression = \"none\"\n"
+            ),
+        )
+        .unwrap();
+        std::fs::create_dir_all(root.join("assets")).unwrap();
+        write_settings_file(
+            root,
+            "settings/project/input.acaciadata",
+            "[input.schemes.KeyboardMouse]\nrequires=[\"Keyboard\",\"Mouse\"]\ndefault=true\n",
+        );
+        let target = acacia_asset::ImportTarget::standard("linux", role.into()).unwrap();
+        let mut registry = format!("schema = {FIXTURE_REGISTRY_SCHEMA}\n\n");
+        for asset in assets {
+            let subasset = (asset.type_name == NODE_ASSET_TYPE).then_some("node.acacia");
+            publish_import_output(
+                root,
+                &target,
+                PublishedOutput {
+                    primary_asset_id: asset.id,
+                    asset_id: asset.id,
+                    subasset,
+                    type_name: asset.type_name,
+                    dependencies: &asset.dependencies,
+                },
+                &format!("{}.bin", asset.id),
+                &asset.payload,
+            );
+            registry.push_str(&format!(
+                "[[assets]]\nid = \"{id}\"\npath = \"assets/{path}\"\nkey = \"project://assets/{path}\"\n\
+                 type_name = \"{type_name}\"\n[assets.importer]\nimporter_id = \"{importer}\"\n\
+                 [assets.importer.settings]\n\n",
+                id = asset.id,
+                path = asset.path,
+                type_name = asset.type_name,
+                importer = asset.importer,
+            ));
+        }
+        write_project_registry(root, &registry);
+        let ctx = build_context(root, role);
+        let result = (|| {
+            step_copy_project_settings(&ctx)?;
+            step_write_runtime_manifest(&ctx)?;
+            build_and_pack_content_groups(&ctx)?;
+            step_generate_catalog(&ctx)
+        })();
+        (ctx, result)
+    }
+
+    fn catalog_of(ctx: &BuildContext) -> BinaryCatalog {
+        let bytes = std::fs::read(ctx.paths.product_dir().join("data/catalog.bin")).unwrap();
+        BinaryCatalog::from_bytes(&bytes).unwrap()
+    }
+
+    fn cataloged_types(catalog: &BinaryCatalog, assets: &[FixtureAsset]) -> Vec<&'static str> {
+        assets
+            .iter()
+            .filter(|asset| catalog.resolve_id(asset.id).is_some())
+            .map(|asset| asset.type_name)
+            .collect()
+    }
+
+    fn content_group_error(result: Result<(), BuildError>) -> crate::error::ContentGroupBuildError {
+        match result.expect_err("the build must fail") {
+            BuildError::ContentGroups(inner) => *inner,
+            other => panic!("expected a ContentGroups error, got: {other:?}"),
+        }
+    }
+
+    #[test]
+    fn a_server_catalog_omits_the_asset_types_only_absent_packages_load() {
+        let assets = fixture_assets();
+        let client_dir = tempfile::tempdir().unwrap();
+        let (client_ctx, client_result) = build_project(client_dir.path(), RuntimeRole::Client, ALL_PACKAGES, &assets);
+        client_result.unwrap();
+        let client = cataloged_types(&catalog_of(&client_ctx), &assets);
+        assert_eq!(client, vec![INPUT_MAP_TYPE, TEXTURE_TYPE, TILESET_TYPE, ATLAS_TYPE]);
+
+        let server_dir = tempfile::tempdir().unwrap();
+        let (server_ctx, server_result) = build_project(server_dir.path(), RuntimeRole::Server, ALL_PACKAGES, &assets);
+        server_result.unwrap();
+        let server = cataloged_types(&catalog_of(&server_ctx), &assets);
+        assert_eq!(server, vec![TEXTURE_TYPE, TILESET_TYPE, ATLAS_TYPE]);
+    }
+
+    #[test]
+    fn a_non_node_asset_depending_on_an_excluded_type_fails_the_server_build() {
+        let map = input_map_asset();
+        let tileset = FixtureAsset::new("tiles/ground.acaciadata", TILESET_TYPE, "acaciadata").depending_on(map.id);
+        let assets = vec![map, tileset];
+        let dir = tempfile::tempdir().unwrap();
+        let (_, result) = build_project(dir.path(), RuntimeRole::Server, ALL_PACKAGES, &assets);
+        match content_group_error(result) {
+            crate::error::ContentGroupBuildError::RoleExcludedDependency {
+                asset,
+                asset_type,
+                dependency,
+                dependency_type,
+                role,
+            } => {
+                assert_eq!(asset, "assets/tiles/ground.acaciadata");
+                assert_eq!(asset_type, TILESET_TYPE);
+                assert_eq!(dependency, "assets/controls.acaciadata");
+                assert_eq!(dependency_type, INPUT_MAP_TYPE);
+                assert_eq!(role, "server");
+            }
+            other => panic!("expected RoleExcludedDependency, got: {other:?}"),
+        }
+    }
+
+    #[test]
+    fn a_client_with_input_disabled_and_maps_present_needs_the_package() {
+        let assets = vec![input_map_asset()];
+        let dir = tempfile::tempdir().unwrap();
+        let (_, result) = build_project(dir.path(), RuntimeRole::Client, "[\"acacia-rendering2d\"]", &assets);
+        match content_group_error(result) {
+            crate::error::ContentGroupBuildError::AssetTypeNeedsPackage {
+                path,
+                type_name,
+                packages,
+            } => {
+                assert_eq!(path, "assets/controls.acaciadata");
+                assert_eq!(type_name, INPUT_MAP_TYPE);
+                assert_eq!(packages, vec!["acacia-input".to_owned()]);
+            }
+            other => panic!("expected AssetTypeNeedsPackage, got: {other:?}"),
+        }
+    }
+
+    #[test]
+    fn a_server_node_loses_the_components_and_edges_outside_its_runtime_set() {
+        let camera = importer_output(&authored_camera_node(2.5));
+        let texture = FixtureAsset::new("textures/hero.png", TEXTURE_TYPE, "image");
+        let packages = "[\"acacia-rendering2d\", \"acacia-physics2d\"]";
+        let node = FixtureAsset::new("worlds/main.acacia", NODE_ASSET_TYPE, "node")
+            .with_payload(camera)
+            .depending_on(texture.id);
+        let assets = vec![texture, node];
+        let node_id = assets[1].id;
+
+        let client_dir = tempfile::tempdir().unwrap();
+        let (client_ctx, client_result) = build_project(client_dir.path(), RuntimeRole::Client, packages, &assets);
+        client_result.unwrap();
+        let client_catalog = catalog_of(&client_ctx);
+        assert_eq!(client_catalog.resolve_id(node_id).unwrap().dependencies.len(), 1);
+
+        let server_dir = tempfile::tempdir().unwrap();
+        let (server_ctx, server_result) = build_project(server_dir.path(), RuntimeRole::Server, packages, &assets);
+        server_result.unwrap();
+        let server_catalog = catalog_of(&server_ctx);
+        assert!(server_catalog.resolve_id(assets[0].id).is_none());
+        assert!(server_catalog.resolve_id(node_id).unwrap().dependencies.is_empty());
+
+        let group = server_ctx.paths.product_dir().join("data/groups/core.group");
+        let (_, payload) = read_group_asset(&group, node_id);
+        let packed = acacia_node::binary::read::read_binary(&payload).unwrap();
+        assert!(
+            packed.nodes.iter().all(|node| node.components.is_empty()),
+            "Camera2D belongs to a package the server does not run: {:?}",
+            packed.nodes.iter().map(|node| &node.components).collect::<Vec<_>>()
+        );
+    }
+
+    #[test]
+    fn a_server_running_only_tilemap_strips_the_camera_and_keeps_the_transform() {
+        let node = FixtureAsset::new("worlds/main.acacia", NODE_ASSET_TYPE, "node")
+            .with_payload(importer_output(&authored_camera_node(2.5)));
+        let node_id = node.id;
+        let assets = vec![node];
+        let packages = "[\"acacia-rendering2d\", \"acacia-tilemap\"]";
+
+        let dir = tempfile::tempdir().unwrap();
+        let (ctx, result) = build_project(dir.path(), RuntimeRole::Server, packages, &assets);
+        result.unwrap();
+        assert!(ctx.runtime_includes("acacia-tilemap"));
+        assert!(!ctx.runtime_includes("acacia-rendering2d"));
+
+        let group = ctx.paths.product_dir().join("data/groups/core.group");
+        let (_, payload) = read_group_asset(&group, node_id);
+        let packed = acacia_node::binary::read::read_binary(&payload).unwrap();
+        assert!(packed.nodes.iter().all(|node| node.transform_2d.is_some()));
+        assert!(
+            packed.nodes.iter().all(|node| node.components.is_empty()),
+            "Camera2D belongs to rendering2d, which the server does not run"
+        );
+    }
+}

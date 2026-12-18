@@ -142,6 +142,12 @@ net-headless-native-sdk:
 net-headless-runtime:
     cargo test --locked -p acacia-runtime --no-default-features --features server,scripting-rs,acacia-networking,dimension-2d --lib network_package_installs_an_inert_world_session
 
+# Rust server loads exactly the asset types its packages declare
+[private, group("network-integration"), group("network-fast")]
+[metadata("id=net.runtime-asset-types", "timeout=600", "host=per-host", "kind=libtest", "packages=acacia-tilemap")]
+net-runtime-asset-types:
+    cargo test --locked -p acacia-runtime --no-default-features --features server,acacia-core,internal-server-tilemap,test-support --lib tests::asset_types::
+
 # Rust server loads assets through the installed host
 [private, group("network-integration"), group("network-fast")]
 [metadata("id=net.native-host-assets", "timeout=600", "host=per-host", "kind=libtest")]

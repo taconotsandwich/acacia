@@ -348,6 +348,7 @@ include!("shader_validation_material_tests.rs");
 include!("shader_validation_stage2_tests.rs");
 
 include!("input_scheme_tests.rs");
+include!("role_content_tests.rs");
 
 #[test]
 fn build_project_report_outcome_returns_structured_failure_report() {

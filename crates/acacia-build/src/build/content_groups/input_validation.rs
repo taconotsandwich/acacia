@@ -4,7 +4,7 @@ use crate::error::{BuildError, ContentGroupBuildError};
 use acacia_app::SettingsProvider;
 use acacia_binary::{Table, Value};
 use acacia_core::AssetId;
-use acacia_input::{InputResource, InputSettings, config::InputConfig};
+use acacia_input::{INPUT_ACTION_MAP_ASSET_TYPE, InputResource, InputSettings, config::InputConfig};
 use std::collections::HashSet;
 
 pub(super) fn validate_input_assets(
@@ -33,7 +33,7 @@ pub(super) fn validate_input_assets(
         .all_entries()
         .iter()
         .filter(|entry| {
-            !excluded.contains(&entry.id()) && entry.type_name().rsplit('.').next() == Some("InputActionMapAsset")
+            !excluded.contains(&entry.id()) && entry.type_name().rsplit('.').next() == Some(INPUT_ACTION_MAP_ASSET_TYPE)
         })
         .collect::<Vec<_>>();
     assets.sort_by(|left, right| left.path().cmp(right.path()));

@@ -4,7 +4,7 @@
 use acacia_editor::state::EditorPanelSnapshot;
 use acacia_editor::{
     package::{FileFact, FileFactsProvider},
-    project::{TIMELINE_DATA_TYPE, open_project_dir_from_state, read_data_document},
+    project::{open_project_dir_from_state, read_data_document},
     state::TimelinePanelView,
 };
 
@@ -35,7 +35,7 @@ fn read_timeline_duration(session: &EditorSession) -> Option<Box<dyn FileFact>> 
     let asset = state.selected_asset()?;
     let project_dir = open_project_dir_from_state(state).ok()?;
     let (kind, document) = read_data_document(&project_dir, &asset.path)?;
-    if kind != TIMELINE_DATA_TYPE {
+    if kind != acacia_import::TIMELINE_ASSET_TYPE {
         return None;
     }
     let duration = document.get("duration").and_then(|value| {
@@ -82,7 +82,10 @@ fn timeline_session(
         std::fs::create_dir_all(written.parent().unwrap()).unwrap();
         std::fs::write(
             &written,
-            format!("type = \"{TIMELINE_DATA_TYPE}\"\nschema = \"acacia.timeline\"\nduration = 4\n"),
+            format!(
+                "type = \"{}\"\nschema = \"acacia.timeline\"\nduration = 4\n",
+                acacia_import::TIMELINE_ASSET_TYPE
+            ),
         )
         .unwrap();
         let created = session.import_asset("assets/timelines/Shot.acaciadata");

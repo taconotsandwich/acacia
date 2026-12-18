@@ -13,7 +13,7 @@ pub use catalog::{
     BEHAVIOR_TASK_MANIFEST_FILE, BehaviorTaskCatalog, BehaviorTaskChoices, BehaviorTaskClaim, BehaviorTaskField,
     BehaviorTaskFieldKind, BehaviorTaskManifestStatus, BehaviorTaskType, LeafCatalogEntry,
 };
-pub use compiler::{BehaviorGraphCompiler, authored_revision};
+pub use compiler::{BEHAVIOR_GRAPH_ASSET_TYPE, BehaviorGraphCompiler, authored_revision};
 pub use keys::{
     BEHAVIOR_GRAPH_COMPILER_VERSION, BEHAVIOR_GRAPH_DOMAIN_KEY, BEHAVIOR_GRAPH_DOMAIN_VERSION,
     BehaviorGraphDescriptorKeys, behavior_graph_domain,

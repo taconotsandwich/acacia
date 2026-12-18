@@ -1,10 +1,9 @@
 use acacia_ecs::World;
-use acacia_input::InputResource;
 use acacia_input::plugin::PreparedAssetMaps;
+use acacia_input::{INPUT_ACTION_MAP_ASSET_TYPE, InputResource};
 use acacia_scripting_core::data_store::DataAssetStore;
 
 use acacia_scripting_ffi::package_hooks::data_assets::{DataAssetPrepareError, PreparedDataAsset};
-const INPUT_ACTION_MAP_ASSET_TYPE: &str = "InputActionMapAsset";
 
 pub(crate) fn prepare(
     world: &World,

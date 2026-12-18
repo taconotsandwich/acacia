@@ -19,7 +19,7 @@ Package: `acacia-core`. Zone: runtime.
 | Module | Responsibility |
 |---|---|
 | `src/lib.rs`, `src/main.rs`, `src/boot.rs`, `src/boot/native.rs`, `src/project_boot.rs`, `src/config.rs`, `src/asset_data.rs`, `src/env_overrides.rs`, `src/project_time.rs`, `src/plugins/` | Run functions, error types, C exports, `android_main`; the binary picks server, windowed or headless by feature; `AppBoot`, `build_app`, `build_test_app`; project loading and the boot sequence; `RuntimeConfig` from the manifest; data discovery and mounting; `EnvOverrides`; fixed timestep and controlled clock; Plugin assembly: `pipeline` (2D-only or standard path), `base` (core, domain, media, render support), `render`, `packages`, `tail` (UI, graph view, window output) |
-| `src/player_composition.rs`, `src/graphics.rs`, `src/graphics_backend_override.rs`, `src/offscreen_screen.rs`, `src/world_boot.rs`, `src/scene_assets.rs`, `src/server_loop.rs` | `PlayerComposition`, `PlayerGraphics`, `PlayerOutput`; backend selection; the `ACACIA_GRAPHICS_BACKEND` override, built in every feature set; the screen a host presents offscreen frames on; Startup node, server node load policy, baked renderer merge; script asset references of scenes, data assets left out; the server's fixed-tick loop |
+| `src/player_composition.rs`, `src/graphics.rs`, `src/graphics_backend_override.rs`, `src/offscreen_screen.rs`, `src/world_boot.rs`, `src/scene_assets.rs`, `src/server_loop.rs` | `PlayerComposition`, `PlayerGraphics`, `PlayerOutput`; backend selection; the `ACACIA_GRAPHICS_BACKEND` override, built in every feature set; the screen a host presents offscreen frames on; Startup node, baked renderer merge; script asset references of scenes, data assets left out; the server's fixed-tick loop |
 | `src/managed_scripts/`, `src/coreclr_host.rs`, `src/ffi_exports.rs`, `src/package_ffi.rs`, `src/test_world.rs` (`test-fixtures`: the `acacia_test_world_*` exports; install builds a world with every enabled package through the runtime plugin assembly up to the GPU stage plus the post wiring), `src/pending_scripts/`, `src/pending_script_diagnostics.rs`, `src/rust_scripts.rs` | C# hosting, native plugin loading, play sessions and reload; the shared CoreCLR host; keeping P/Invoke exports linked; generated `-ffi` package registration; Attaching authored scripts, the per-frame attach pass, native Rust scripts |
 | `src/web.rs`, `src/web/`, `src/web_boot.rs`, `src/web_settings.rs`, `src/android.rs`, `src/application.rs`, `src/persistence.rs`, `src/inspect_remote.rs`, `src/logging.rs` | Web entry, boot data fetch, managed bridge; the browser-free web boot steps (app ownership hand-off, scripting-off metadata check, canvas id check) that the host test build also compiles; Android asset extraction; `APPLICATION_PLUGINS`; `PlayerPersistence`, whose install also sets the store C# threads with no world bound reach (`acacia_persistence_ffi::set_store`), the shutdown hook that takes it back from them and then flushes the store, its flush when the application loses focus, on the web its drain of the queued writes, and its failed-write log each `LateUpdate`; `script_persistence_seam`, which hands Rust scripts the world's `SaveSystem`, `Options` and `PersistenceRegistry` as one `PersistenceStore` (a script's handle shares that store, so one kept past exit keeps the store and its worker alive); `RemoteInspectionPlugin`, serving the providers plugins registered before it; `init_logging` |
 
@@ -72,8 +72,8 @@ the attach pass.
    shutdown's unregistering of gameplay zone schemas.
 7. `validate_native_plugin_product`: a dylib product refuses embedded
    plugin metadata and the reverse, and an embedded product needs one.
-8. A server loads nodes without `PRESENTATION_COMPONENTS`; its loop runs
-   fixed ticks with a catch-up limit, counting dropped ticks.
+8. A server loads nodes packed without its absent packages' components;
+   its loop runs fixed ticks with a catch-up limit, counting dropped ticks.
 9. Renderers are baked at build time: `apply_project_renderer_merge`
    merges them via the render constructor registry before the startup node;
    malformed payloads fail boot.
@@ -124,13 +124,13 @@ the attach pass.
 
 ## Testing
 
-- Lib tests under `src/tests/` cover Rust script UI listeners on mounted
-  canvases; `source_layout.rs` pins web boot order, `web_boot/` tests the
-  browser-free web boot steps on the host, and `build_script.rs` runs
-  `build.rs` per target to check its link directives. Nothing runs tests on
-  wasm32; `breadth.acacia-runtime` needs dotnet.
+- Lib tests under `src/tests/` cover Rust script UI listeners on mounted canvases; `asset_types.rs` pins each package closure's loaders to the
+  catalog's `asset_types`; `source_layout.rs` pins web boot order, `web_boot/`
+  tests browser-free web boot steps, `build_script.rs` runs `build.rs` per
+  target to check its link directives. None runs on wasm32;
+  `breadth.acacia-runtime` needs dotnet.
 - Named tests: `gpu.runtime-camera2d-jobs`, `net.headless-runtime`,
-  `net.native-host-assets`, `fast.runtime-pending-script-diagnostics`,
+  `net.runtime-asset-types` (the `asset_types.rs` pin as a server), `net.native-host-assets`, `fast.runtime-pending-script-diagnostics`,
   `fast.runtime-persistence-tests` (`tests/integration/persistence_interop/`),
   `fast.runtime-plugin-dylib-scripts`.
 - Builds and lints: `fast.{,editor-}runtime-plugin-embedded-host`,

@@ -31,8 +31,33 @@ pub struct AuthoringComponents {
     owners: HashMap<DescriptorId, &'static [&'static str]>,
 }
 
-const PACKAGES_2D: &[&str] = &["acacia-rendering2d", "acacia-physics2d", "acacia-navigation2d"];
-const PACKAGES_3D: &[&str] = &["acacia-rendering3d", "acacia-physics3d", "acacia-navigation3d"];
+/// Every package whose runtime turns on `dimension-2d`: a role running any of
+/// them has the 2D core components (transforms, zones).
+const PACKAGES_2D: &[&str] = &[
+    "acacia-rendering2d",
+    "acacia-physics2d",
+    "acacia-navigation2d",
+    "acacia-tilemap",
+    "acacia-terrain2d",
+    "acacia-particles2d",
+    "acacia-lighting2d",
+    "acacia-animation2d",
+];
+/// Every package whose runtime turns on `dimension-3d`.
+const PACKAGES_3D: &[&str] = &[
+    "acacia-rendering3d",
+    "acacia-physics3d",
+    "acacia-navigation3d",
+    "acacia-tilemap3d",
+    "acacia-terrain3d",
+    "acacia-particles3d",
+    "acacia-cloth",
+    "acacia-environment3d",
+    "acacia-water",
+    "acacia-import-fbx",
+    "acacia-import-gltf",
+    "acacia-import-obj",
+];
 
 /// Assemble the descriptors of every engine package this crate is compiled
 /// with, each attributed to its owning package(s).
@@ -292,6 +317,35 @@ impl AuthoringComponents {
             }
         }
         issues
+    }
+
+    /// Remove every component whose owning engine packages `keeps` all
+    /// refuses, from every node of `node_file`. Components with no owners
+    /// entry (script and native-plugin components) stay. Returns the removed
+    /// components' names, once each, in sorted order.
+    pub fn strip_components_outside(&self, node_file: &mut NodeFile, keeps: impl Fn(&str) -> bool) -> Vec<String> {
+        let mut stripped = std::collections::BTreeSet::new();
+        for node in &mut node_file.nodes {
+            node.components.retain(|key, _| {
+                let Ok(descriptor_id) = key.parse::<DescriptorId>() else {
+                    return true;
+                };
+                let Some(owners) = self.owners.get(&descriptor_id) else {
+                    return true;
+                };
+                if owners.iter().any(|owner| keeps(owner)) {
+                    return true;
+                }
+                let component = self
+                    .registry
+                    .get_by_descriptor_id(descriptor_id)
+                    .map(|descriptor| descriptor.name.to_owned())
+                    .unwrap_or_else(|| key.clone());
+                stripped.insert(component);
+                false
+            });
+        }
+        stripped.into_iter().collect()
     }
 }
 

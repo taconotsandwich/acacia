@@ -127,6 +127,11 @@ impl AssetServer {
         });
     }
 
+    /// The catalog type names of every registered loader, in no fixed order.
+    pub fn loader_type_names(&self) -> impl Iterator<Item = &str> {
+        self.dep_starters.keys().map(String::as_str)
+    }
+
     /// Add a catalog for asset resolution.
     pub fn add_catalog(&mut self, catalog: impl crate::catalog::Catalog + 'static) {
         self.catalogs.add(Box::new(catalog));

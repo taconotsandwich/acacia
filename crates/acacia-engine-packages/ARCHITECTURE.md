@@ -100,7 +100,8 @@ Package entries select input independently of settings authoring.
    (`server_runtime_features`), so a presentation package does not reach
    a dedicated server; `managed-server-headlessness` checks the resolved
    graphs. `settings_providers` names the settings keys a package's
-   plugins register; a build stages one only for a role shipping it.
+   plugins register, and `asset_types` the asset types its loaders read;
+   a build stages or packs one only for a role running a package that lists it.
 7. `catalog_hash` covers the package catalog and the managed source
    catalog, so an editor build manifest goes stale with either. The catalog,
    editor build profiles and editor build manifests each check their schema.
@@ -114,8 +115,7 @@ Package entries select input independently of settings authoring.
    `PlayChild`, the base features are `play-backend`, `gamepad`,
    `input-maps` and `node-references`.
 10. `acacia-rendering` enables `acacia-import/shader-compiler` only on
-    pipeline host contexts (`editor-app`, `editor-cli`, `import-cli`,
-    (`editor-app`, `editor-cli`, `import-cli`, `build`) and never in
+    pipeline host contexts (`editor-app`, `editor-cli`, `import-cli`, `build`) and never in
     `import_feature_entries`, keeping shader AOT compilers out of
     `acacia-import-worker`.
 11. `EditorCli`, `EditorApp` and `PlayChild` forward every package feature

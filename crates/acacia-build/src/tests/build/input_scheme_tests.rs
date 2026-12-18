@@ -162,13 +162,9 @@ path = "Keyboard/Space"
             BuildError::ContentGroups(ref inner)
                 if matches!(
                     inner.as_ref(),
-                    crate::error::ContentGroupBuildError::InputAssetConfig { path, source }
+                    crate::error::ContentGroupBuildError::AssetTypeNeedsPackage { path, packages, .. }
                         if path == "assets/controls.acaciadata"
-                            && matches!(
-                                source,
-                                acacia_input::config::InputConfigError::UndeclaredScheme(scheme)
-                                    if scheme == "KeyboardMouse"
-                            )
+                            && packages == &["acacia-input".to_owned()]
                 )
         ),
         "unexpected error: {error:?}"

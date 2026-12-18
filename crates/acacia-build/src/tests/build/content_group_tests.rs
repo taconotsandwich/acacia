@@ -20,7 +20,7 @@ name = "test"
 version = "0.1.0"
 
 [engine.packages]
-enabled = []
+enabled = ["acacia-rendering", "acacia-audio"]
 
 [assets.labels]
 ui = ["{id_a}"]
@@ -98,7 +98,7 @@ name = "test"
 version = "0.1.0"
 
 [engine.packages]
-enabled = []
+enabled = ["acacia-rendering"]
 
 [assets.labels]
 core_label = ["{id_assigned}"]
@@ -173,7 +173,7 @@ name = "test"
 version = "0.1.0"
 
 [engine.packages]
-enabled = []
+enabled = ["acacia-rendering", "acacia-audio"]
 
 [assets.labels]
 ui = ["{id_a}", "{id_b}"]

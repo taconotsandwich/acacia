@@ -1,5 +1,6 @@
 use super::*;
-use crate::acaciadata_importer::timeline::{TIMELINE_IMPORTER_ACTION, TIMELINE_TYPE_NAME};
+use crate::TIMELINE_ASSET_TYPE;
+use crate::acaciadata_importer::timeline::TIMELINE_IMPORTER_ACTION;
 use acacia_asset::{
     AssetKey, ImportActionIdentity, ImportAssetDependency, ImportPrimaryInput, ImportTarget, ImporterActionIdentity,
     ImporterImplementation, ImporterSettings, hash_file,
@@ -262,7 +263,7 @@ impl Fixture {
 
 fn output_bytes(result: &ImportResult) -> Vec<u8> {
     assert_eq!(result.outputs.len(), 1);
-    assert_eq!(result.outputs[0].type_name, TIMELINE_TYPE_NAME);
+    assert_eq!(result.outputs[0].type_name, TIMELINE_ASSET_TYPE);
     fs::read(&result.outputs[0].output_path).unwrap()
 }
 
@@ -393,7 +394,7 @@ fn timelines_without_references_bake_like_generic_typed_data() {
     let execute = fixture.execute_request(&analysis);
     let path = fixture.source_path();
     let source = AcaciaDataSource::parse(&path, PLAIN).unwrap();
-    let generic = bake_typed_acaciadata(&execute, TIMELINE_TYPE_NAME.to_string(), source).unwrap();
+    let generic = bake_typed_acaciadata(&execute, TIMELINE_ASSET_TYPE.to_string(), source).unwrap();
     let generic = output_bytes(&generic);
     let result = AcaciaDataImporter::test_default().execute(&execute, &mut ()).unwrap();
 
@@ -568,4 +569,11 @@ fn timeline_action_variant_invalidates_older_cached_timeline_imports_only() {
         other_analysis.action_variant(),
         format!("{ACACIADATA_IMPORTER_ALGORITHM}|type:CustomData")
     );
+}
+
+#[test]
+fn the_catalog_lists_the_timeline_asset_type_under_the_timeline_package() {
+    let timeline = acacia_engine_packages::package_spec("acacia-timeline").unwrap();
+
+    assert!(timeline.asset_types.contains(&TIMELINE_ASSET_TYPE));
 }

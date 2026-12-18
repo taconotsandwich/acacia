@@ -19,6 +19,15 @@ fn catalog_hash_includes_settings_providers() {
 }
 
 #[test]
+fn catalog_hash_includes_asset_types() {
+    let original = *package_spec("acacia-core").unwrap();
+    let mut changed = original;
+    changed.asset_types = &["different.type"];
+
+    assert_ne!(catalog_hash_for(&[original], ""), catalog_hash_for(&[changed], ""));
+}
+
+#[test]
 fn catalog_parses_settings_providers_from_the_catalog_source() {
     let providers = |id: &str| package_spec(id).unwrap().settings_providers;
 
@@ -48,6 +57,7 @@ fn facade_probe_spec() -> EnginePackageSpec {
         runtime_features: &[],
         server_runtime_features: &[],
         settings_providers: &[],
+        asset_types: &[],
         import_features: &[],
         editor_features: &[],
         editor_manifest_features: &[],
