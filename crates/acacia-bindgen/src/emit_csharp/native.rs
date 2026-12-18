@@ -393,11 +393,46 @@ fn write_usings(out: &mut String, all_usings: &BTreeMap<String, Option<BTreeSet<
     }
 }
 
+/// One `FfiTypes.g.cs` per namespace, at the folder the namespace names under the
+/// engine project. Each type is emitted in the namespace its descriptor declares.
 pub fn emit_csharp_ffi_types(model: &ApiModel) -> Vec<(String, String)> {
     let comp_names = csharp_name_map(model);
-    let mut all_usings: BTreeMap<String, Option<BTreeSet<&str>>> = BTreeMap::new();
+    let mut by_namespace: BTreeMap<&str, Vec<&TypeDef>> = BTreeMap::new();
     for ty in &model.types {
-        if ty.skip_csharp || ty.kind != TypeKind::Struct || is_manually_defined_csharp_type(ty.name.as_str()) {
+        if ty.skip_csharp
+            || ty.kind == TypeKind::Primitive
+            || ty.kind == TypeKind::Callback
+            || is_manually_defined_csharp_type(ty.name.as_str())
+        {
+            continue;
+        }
+        by_namespace
+            .entry(resolve_namespace(&ty.namespace))
+            .or_default()
+            .push(ty);
+    }
+
+    by_namespace
+        .into_iter()
+        .map(|(namespace, types)| {
+            let path = match namespace.strip_prefix("Acacia.Engine.") {
+                Some(folder) => format!("{}/FfiTypes.g.cs", folder.replace('.', "/")),
+                None => "FfiTypes.g.cs".to_string(),
+            };
+            (path, emit_ffi_types_file(model, &comp_names, namespace, &types))
+        })
+        .collect()
+}
+
+fn emit_ffi_types_file(
+    model: &ApiModel,
+    comp_names: &HashMap<&str, &str>,
+    namespace: &str,
+    types: &[&TypeDef],
+) -> String {
+    let mut all_usings: BTreeMap<String, Option<BTreeSet<&str>>> = BTreeMap::new();
+    for ty in types {
+        if ty.kind != TypeKind::Struct {
             continue;
         }
         let condition = csharp_type_package(ty).and_then(csharp_package_condition);
@@ -405,8 +440,8 @@ pub fn emit_csharp_ffi_types(model: &ApiModel) -> Vec<(String, String)> {
             let field_ty = crate::type_size::parse_fixed_array(field.ty.as_str())
                 .map_or(field.ty.as_str(), |(element, _)| element);
             if let Some(base) = collect_referenced_type(field_ty)
-                && is_manually_defined_csharp_type(base)
                 && let Some(ns) = type_namespace(base, model)
+                && ns != namespace
                 && ns != DEFAULT_NAMESPACE
             {
                 record_using(&mut all_usings, ns, condition);
@@ -419,21 +454,13 @@ pub fn emit_csharp_ffi_types(model: &ApiModel) -> Vec<(String, String)> {
     out.push_str("using System.Runtime.InteropServices;\n");
     write_usings(&mut out, &all_usings);
     out.push('\n');
-    out.push_str("namespace Acacia.Engine;\n\n");
+    writeln!(out, "namespace {namespace};\n").unwrap();
 
-    for ty in &model.types {
-        if ty.skip_csharp
-            || ty.kind == TypeKind::Primitive
-            || ty.kind == TypeKind::Callback
-            || is_manually_defined_csharp_type(ty.name.as_str())
-        {
-            continue;
-        }
-
+    for ty in types {
         let package = csharp_type_package(ty);
         write_package_if(&mut out, package);
         let visibility = if ty.public { "public" } else { "internal" };
-        let cs_name = ffi_type_name(ty.name.as_str(), &comp_names);
+        let cs_name = ffi_type_name(ty.name.as_str(), comp_names);
 
         match ty.kind {
             TypeKind::Primitive | TypeKind::Callback => {}
@@ -459,7 +486,7 @@ pub fn emit_csharp_ffi_types(model: &ApiModel) -> Vec<(String, String)> {
                     }
 
                     let base_type = rust_type_to_csharp(field.ty.as_str());
-                    let cs_type = ffi_type_name(base_type, &comp_names);
+                    let cs_type = ffi_type_name(base_type, comp_names);
                     writeln!(
                         out,
                         "    public {cs_type} {};",
@@ -486,7 +513,7 @@ pub fn emit_csharp_ffi_types(model: &ApiModel) -> Vec<(String, String)> {
         write_package_endif(&mut out, package);
     }
 
-    vec![("FfiTypes.g.cs".to_string(), out)]
+    out
 }
 
 #[cfg(test)]
