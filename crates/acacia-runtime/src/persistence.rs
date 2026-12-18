@@ -132,6 +132,11 @@ pub(crate) fn install_persistence_resources(app: &mut App, save_system: acacia_s
     app.world.insert_resource(registry);
     app.add_system(acacia_ecs::Phase::LateUpdate, tick_auto_save_system);
     app.add_system(acacia_ecs::Phase::LateUpdate, flush_on_focus_loss_system);
+    #[cfg(target_arch = "wasm32")]
+    {
+        app.add_system(acacia_ecs::Phase::LateUpdate, drain_persistence_system);
+        drain_on_page_hide(app.world.resource::<acacia_storage::SaveSystem>().clone());
+    }
     app.add_system(acacia_ecs::Phase::LateUpdate, report_failed_writes_system);
     app.add_shutdown_hook("persistence", flush_persistence);
     #[cfg(feature = "scripting-rs")]
@@ -193,6 +198,44 @@ fn flush_on_focus_loss_system(
         tracing::warn!("flushing saves on focus loss failed: {error}");
     }
     report_failed_writes(&save_system);
+}
+
+/// How long the end of a web frame spends on the store's queued writes;
+/// what is left runs at the next frame's end.
+#[cfg(target_arch = "wasm32")]
+const WEB_DRAIN_TIMEOUT: Duration = Duration::from_millis(4);
+
+/// The web has no worker thread: the store keeps its operations queued, so
+/// the saves of one frame merge into one write, and this runs them at the
+/// end of the frame.
+#[cfg(target_arch = "wasm32")]
+fn drain_persistence_system(save_system: Option<acacia_ecs::Res<'_, acacia_storage::SaveSystem>>) {
+    let Some(save_system) = save_system else {
+        return;
+    };
+    let _ = save_system.flush(WEB_DRAIN_TIMEOUT);
+}
+
+/// A page that is being hidden or closed may not run another frame, so the
+/// queue is drained once more then, with the focus bound.
+#[cfg(target_arch = "wasm32")]
+fn drain_on_page_hide(save_system: acacia_storage::SaveSystem) {
+    use wasm_bindgen::JsCast;
+
+    let Some(window) = web_sys::window() else {
+        return;
+    };
+    let on_page_hide = wasm_bindgen::closure::Closure::<dyn FnMut()>::new(move || {
+        if let Err(error) = save_system.flush(FOCUS_FLUSH_TIMEOUT) {
+            tracing::warn!("draining saves on page hide failed: {error}");
+        }
+    });
+    if window
+        .add_event_listener_with_callback("pagehide", on_page_hide.as_ref().unchecked_ref())
+        .is_ok()
+    {
+        on_page_hide.forget();
+    }
 }
 
 fn tick_auto_save_system(

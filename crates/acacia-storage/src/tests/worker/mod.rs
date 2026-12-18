@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use acacia_core::{PersistenceError, SaveTask};
 
-use super::MAX_FAILED_WRITES;
+use super::{MAX_FAILED_WRITES, Runner, Worker};
 use crate::{PersistenceBackend, SaveSystem};
 
 /// How long a test waits for operations that touch only memory or a
@@ -333,7 +333,7 @@ thread_local! {
 #[test]
 fn the_worker_thread_ends_once_its_worker_is_dropped() {
     let (sender, receiver) = std::sync::mpsc::channel();
-    let worker = super::Worker::new();
+    let worker = super::Worker::new(super::Runner::Idle);
     let task = worker.submit(super::Operation::Read, move || {
         EXIT_SIGNAL.with(|signal| *signal.borrow_mut() = Some(SignalOnThreadExit(sender)));
         Ok(())
@@ -373,4 +373,90 @@ fn auto_save_starts_no_write_while_the_last_one_is_still_running() {
     assert!(store.tick_auto_save(1.0).unwrap());
     store.flush(LONG).unwrap();
     assert_eq!(*produced.lock().unwrap(), 2);
+}
+
+/// An in-memory backend that counts the writes it receives.
+#[derive(Default)]
+struct CountingBackend {
+    writes: Arc<Mutex<Vec<String>>>,
+}
+
+impl PersistenceBackend for CountingBackend {
+    fn read(&self, _key: &str) -> Result<Option<Vec<u8>>, PersistenceError> {
+        Ok(None)
+    }
+
+    fn write(&self, key: &str, _data: &[u8]) -> Result<(), PersistenceError> {
+        self.writes.lock().unwrap().push(key.to_owned());
+        Ok(())
+    }
+
+    fn delete(&self, _key: &str) -> Result<(), PersistenceError> {
+        Ok(())
+    }
+
+    fn list_keys(&self, _prefix: &str) -> Result<Vec<String>, PersistenceError> {
+        Ok(Vec::new())
+    }
+}
+
+fn deferred_store() -> (SaveSystem, Arc<Mutex<Vec<String>>>) {
+    let backend = CountingBackend::default();
+    let writes = backend.writes.clone();
+    (
+        SaveSystem::with_worker(backend, 4, Worker::new(Runner::Deferred)),
+        writes,
+    )
+}
+
+#[test]
+fn deferred_operations_wait_for_a_flush_and_then_run_in_order() {
+    let (store, writes) = deferred_store();
+    let first = store.write_raw_async(0, vec![1], BTreeMap::new()).unwrap();
+    let second = store.write_raw_async(1, vec![2], BTreeMap::new()).unwrap();
+
+    assert!(writes.lock().unwrap().is_empty());
+    assert!(!first.is_done());
+
+    store.flush(LONG).unwrap();
+
+    assert_eq!(
+        *writes.lock().unwrap(),
+        vec!["saves/slot_0.bin".to_owned(), "saves/slot_1.bin".to_owned()]
+    );
+    finished(first).unwrap();
+    finished(second).unwrap();
+}
+
+#[test]
+fn the_options_saved_in_one_deferred_frame_become_one_write() {
+    let (store, writes) = deferred_store();
+    let options = store.options();
+    let first = options.save_raw(1, vec![1]).unwrap();
+    let second = options.save_raw(2, vec![2]).unwrap();
+    let third = options.save_raw(1, vec![3]).unwrap();
+
+    store.flush(LONG).unwrap();
+
+    assert_eq!(*writes.lock().unwrap(), vec!["options.bin".to_owned()]);
+    finished(first).unwrap();
+    finished(second).unwrap();
+    finished(third).unwrap();
+    assert_eq!(options.load_raw(1).unwrap(), Some(vec![3]));
+}
+
+#[test]
+fn a_deferred_flush_that_is_out_of_time_leaves_the_rest_queued() {
+    let (store, writes) = deferred_store();
+    let write = store.write_raw_async(0, vec![1], BTreeMap::new()).unwrap();
+
+    assert_eq!(
+        store.flush(Duration::ZERO),
+        Err(PersistenceError::FlushTimedOut { pending: 1 })
+    );
+    assert!(writes.lock().unwrap().is_empty());
+
+    store.flush(LONG).unwrap();
+    finished(write).unwrap();
+    assert_eq!(store.flush(Duration::ZERO), Ok(()));
 }
