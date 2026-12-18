@@ -58,7 +58,12 @@ fn platform_plugins_install_video_ui_runtime() {
     let _ui_surface = (acacia_video::VideoUIExtension, acacia_video::ui::video_ui_bind_pump);
 }
 
-#[cfg(all(feature = "acacia-video", target_os = "linux"))]
+#[cfg(all(
+    feature = "acacia-video",
+    feature = "acacia-rendering",
+    not(feature = "server"),
+    any(target_os = "linux", target_os = "windows")
+))]
 #[test]
 fn the_renderer_device_puts_vulkan_video_ahead_of_the_software_decoder() {
     use std::io::{self, Write};

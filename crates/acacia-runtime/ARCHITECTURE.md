@@ -41,8 +41,8 @@ Package: `acacia-core`. Zone: runtime.
 
 `build_app` adds `DefaultPlugins` (or `ServerPlugins`), `load_project`
 loads `RuntimeConfig`, and `add_platform_plugins_for_config` adds the
-plugins before the GPU, the device (on Linux `install_video_backends` puts
-`acacia-video-vulkan` on it ahead of rav1d, once per process), then render,
+plugins before the GPU, the device (on Linux and Windows
+`install_video_backends` puts Vulkan Video ahead of rav1d once per process), then render,
 package and tail plugins. `boot_project` runs: plugin product check,
 persistence, asset mount, settings, fixed timestep, color space, audio
 output, application services, native plugins, C# scripts, Rust scripts,
@@ -96,7 +96,7 @@ the attach pass.
 
 - The core tier (`acacia-app`, `acacia-ecs`, `acacia-ffi-abi`, `acacia-node`,
   `acacia-loader`, ...); per package feature, the crates whose plugins and
-  `-ffi` exports it adds (and `acacia-video-vulkan` on Linux);
+  `-ffi` exports it adds (and `acacia-video-vulkan` on Linux and Windows);
   `acacia-script-cs`, `acacia-script-host`, `acacia-dylib`; `acacia-window`
   and `acacia-winit` under `internal-window`.
 - Dependents: `acacia-runtime-cdylib`, `acacia-play-child`,
