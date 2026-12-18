@@ -107,23 +107,30 @@ pub(in crate::project) fn managed_packages_for_manifest(
     Ok(manifest.resolve_engine_packages()?)
 }
 
+/// The build stage the script build reports while it builds the engine its
+/// scripts compile against, which takes tens of seconds when cold.
+pub(in crate::project) const ENGINE_BUILD_STAGE: &str = "Building the engine for the project's packages.";
+
 /// The managed engine build and tools the editor compiles scripts with,
 /// from `source`. `ACACIA_ENGINE_DIR` is used as it is and nothing is built.
 /// A checkout first builds its source generator, whole engine and weaver; an
 /// install builds none of them and uses the ones it ships. Both compile
 /// against the engine at `engine_source_root` built for `package_defines`,
 /// in the output root `engine_output_root` names: a checkout's `target`, or
-/// the user cache for an install's snapshot, which is never written.
+/// the user cache for an install's snapshot, which is never written. Every
+/// source that builds reports [`ENGINE_BUILD_STAGE`] to `on_stage` first.
 pub(in crate::project) fn prepare_editor_dotnet_tools(
     source: &ManagedToolSource,
     engine_source_root: &Path,
     engine_output_root: impl FnOnce() -> Result<PathBuf, EditorProjectError>,
     package_defines: &str,
     cancel: &BuildCancelHandle,
+    mut on_stage: impl FnMut(&str),
 ) -> Result<scaffold::EnginePaths, EditorProjectError> {
     if let ManagedToolSource::EngineDir(_) = source {
         return resolve_editor_dotnet_tools(source, None, None);
     }
+    on_stage(ENGINE_BUILD_STAGE);
     let engine_output_root = engine_output_root()?;
     let (whole_engine_root, editor_dir) = if *source == ManagedToolSource::Checkout {
         ensure_source_generator_dll(cancel, engine_source_root, &engine_output_root)?;

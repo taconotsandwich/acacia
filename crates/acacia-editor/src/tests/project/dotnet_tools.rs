@@ -158,6 +158,7 @@ fn an_engine_dir_builds_nothing_and_every_other_source_builds_the_projects_engin
         no_engine_output_root,
         "",
         &canceled,
+        |stage: &str| panic!("an engine dir reported the build stage {stage}"),
     )
     .expect("an engine dir runs no dotnet build");
     assert_eq!(tools.engine_dll, engine_dir.join("Acacia.Engine.dll"));
@@ -167,12 +168,15 @@ fn an_engine_dir_builds_nothing_and_every_other_source_builds_the_projects_engin
         acacia_paths::ManagedToolSource::Checkout,
     ] {
         let cache = || Ok(temp.path().join("cache"));
-        let prepared = prepare_editor_dotnet_tools(&source, &workspace, cache, "", &canceled);
+        let mut stages = Vec::new();
+        let stage = |stage: &str| stages.push(stage.to_owned());
+        let prepared = prepare_editor_dotnet_tools(&source, &workspace, cache, "", &canceled, stage);
         assert!(
             matches!(prepared, Err(EditorProjectError::BuildCancelled)),
             "{source:?} compiled no engine for the project: {:?}",
             prepared.map(|tools| tools.engine_dll)
         );
+        assert_eq!(stages, [ENGINE_BUILD_STAGE], "{source:?} reported no engine build stage");
     }
 }
 
@@ -254,6 +258,13 @@ fn an_installed_editor_builds_its_projects_engine_in_the_cache_and_never_in_its_
     let cache = temp.path().join("cache/engine/snapshot");
     let snapshot_files = file_inventory(&snapshot);
     let defines = package_defines_of("acacia-tweening");
+    let root = acacia_scripting_build::EngineBuildSettings {
+        package_defines: &defines,
+        ..acacia_scripting_build::WHOLE_ENGINE
+    }
+    .output_root(&cache);
+    let engine_dll = root.join("bin/Acacia.Engine/Debug/net10.0/Acacia.Engine.dll");
+    let mut stages = Vec::new();
 
     let tools = prepare_editor_dotnet_tools(
         &acacia_paths::ManagedToolSource::Install(bundled.clone()),
@@ -261,16 +272,17 @@ fn an_installed_editor_builds_its_projects_engine_in_the_cache_and_never_in_its_
         || Ok(cache.clone()),
         &defines,
         &BuildCancelHandle::new(),
+        |stage: &str| stages.push((stage.to_owned(), engine_dll.exists())),
     )
     .unwrap();
 
-    let root = acacia_scripting_build::EngineBuildSettings {
-        package_defines: &defines,
-        ..acacia_scripting_build::WHOLE_ENGINE
-    }
-    .output_root(&cache);
+    assert_eq!(
+        stages,
+        [(ENGINE_BUILD_STAGE.to_owned(), false)],
+        "the engine build did not report its stage before it started"
+    );
     assert!(root.starts_with(cache.join("dotnet/filtered")), "{}", root.display());
-    assert_eq!(tools.engine_dll, root.join("bin/Acacia.Engine/Debug/net10.0/Acacia.Engine.dll"));
+    assert_eq!(tools.engine_dll, engine_dll);
     assert!(
         compiles(&tools.engine_dll, "TweeningMarker"),
         "the editor engine lacks the project's package"
@@ -304,6 +316,7 @@ fn each_package_set_gets_its_own_installed_editor_engine_and_a_repeat_reuses_it(
             || Ok(cache.clone()),
             &package_defines_of(enabled),
             &BuildCancelHandle::new(),
+            |_: &str| {},
         )
         .unwrap()
         .engine_dll
@@ -383,4 +396,33 @@ fn script_metadata_extraction_requires_the_behavior_task_manifest() {
 
     std::fs::write(temp.path().join("behavior_task_manifest.json"), b"{}").unwrap();
     require_script_metadata_artifacts(temp.path()).expect("every artifact is present");
+}
+
+#[test]
+fn the_script_build_reports_its_engine_build_as_a_stage_before_the_build_starts() {
+    let temp = tempfile::tempdir().unwrap();
+    let project_dir = temp.path().join("staged");
+    std::fs::create_dir_all(&project_dir).unwrap();
+    std::fs::write(
+        project_dir.join("acacia.toml"),
+        "[project]\nname = \"staged\"\nversion = \"0.1.0\"\n[engine]\nversion = \"0.1.0\"\n\
+         [engine.packages]\nenabled = [\"acacia-script-cs\"]\n",
+    )
+    .unwrap();
+    let cancel = BuildCancelHandle::new();
+    let mut stages = Vec::new();
+
+    // Canceling on the first stage stops the build before its first dotnet
+    // run, so the stage came before any engine build.
+    let result = run_build_scripts_blocking(&BuildScriptsParams { project_dir }, &cancel, |stage| {
+        stages.push(stage.to_owned());
+        cancel.cancel();
+    });
+
+    assert!(
+        matches!(result, Err(EditorProjectError::BuildCancelled)),
+        "the build went on past its canceled engine stage: {:?}",
+        result.map(|outcome| outcome.info_message)
+    );
+    assert_eq!(stages, [ENGINE_BUILD_STAGE]);
 }

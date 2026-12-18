@@ -74,6 +74,7 @@ impl ProviderFixture {
                     project_dir: project.path().to_owned(),
                 },
                 &BuildCancelHandle::new(),
+                |_| {},
             )
             .unwrap();
         }

@@ -16,6 +16,7 @@ pub(super) fn build(project: &Path, source: &str) {
             project_dir: project.into(),
         },
         &acacia_editor::project::BuildCancelHandle::new(),
+        |_| {},
     )
     .unwrap();
 }

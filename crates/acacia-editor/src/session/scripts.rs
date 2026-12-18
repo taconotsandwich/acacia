@@ -128,7 +128,7 @@ impl EditorSession {
         let cancel = project::BuildCancelHandle::new();
         self.scripts.set_reload_state(ScriptReloadState::Building);
         let result = project::prepare_build_scripts_params(self.workspace.state.project_path())
-            .and_then(|params| project::run_build_scripts_blocking(&params, &cancel));
+            .and_then(|params| project::run_build_scripts_blocking(&params, &cancel, |_| {}));
         self.apply_script_build_result(result)
     }
 

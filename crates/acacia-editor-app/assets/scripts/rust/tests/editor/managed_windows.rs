@@ -100,6 +100,7 @@ fn palette_editor(backend: Backend) -> ([tempfile::TempDir; 2], App, SessionThre
                     project_dir: project.path().into(),
                 },
                 &acacia_editor::project::BuildCancelHandle::new(),
+                |_| {},
             )
             .unwrap();
             None

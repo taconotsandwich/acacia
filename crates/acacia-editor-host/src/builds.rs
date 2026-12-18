@@ -79,8 +79,8 @@ struct BuildCompletions {
 /// Owns the exclusive build lease, worker channels, cancellation, and joins.
 /// Completion processing applies reloads and follow-ups after the lease settles.
 pub struct BuildService {
-    script_tx: std::sync::mpsc::Sender<BuildScriptsCompletion>,
-    script_rx: std::sync::mpsc::Receiver<BuildScriptsCompletion>,
+    script_tx: std::sync::mpsc::Sender<BuildScriptsMessage>,
+    script_rx: std::sync::mpsc::Receiver<BuildScriptsMessage>,
     native_plugin_tx: std::sync::mpsc::Sender<NativePluginBuildCompletion>,
     native_plugin_rx: std::sync::mpsc::Receiver<NativePluginBuildCompletion>,
     platform_tx: std::sync::mpsc::Sender<PlatformBuildMessage>,

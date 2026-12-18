@@ -89,20 +89,20 @@ Package: `acacia-editor`. Zone: tooling.
    The loads Play failed to decode, from each enter, step, poll, frame
    and refusal, and those editor code reports (`EditorState::report_failed_load`)
    reach the host's import service through `take_failed_loads`.
-9. The editor builds managed scripts through `Acacia.Sdk` (from the
-   bundled or packed local NuGet source) with the source generator and
-   weaver of `acacia_paths::ManagedToolSource`, which only a checkout
-   builds, against the engine built for the project's package set, or the
-   one `ACACIA_ENGINE_DIR` names, into the roots `acacia-scripting-build`
-   names for their settings (holding each root's lock; a canceled build
-   stops waiting for it). Those roots sit in the engine output root of
-   `acacia_paths::engine_source_root`, the one engine source every build,
-   tool lookup and managed importer fallback reads, so an install's
-   snapshot is never written; a source with no output root fails the
-   build (`EditorProjectError::Paths`). The script build and managed
-   importer loader use the assembly list path from `acacia-paths`. The
-   weaver writes both kinds of metadata to `editor_scripts_native_dir`,
-   which App-host project test builds share.
+9. The editor builds managed scripts through `Acacia.Sdk` (from the bundled or
+   packed local NuGet source) with the source generator and weaver of
+   `acacia_paths::ManagedToolSource`, which only a checkout builds, against the
+   engine built for the project's package set, or the one `ACACIA_ENGINE_DIR`
+   names, into the roots `acacia-scripting-build` names for their settings
+   (holding each root's lock; a canceled build stops waiting for it), and
+   reports that engine build and the script compile as build stages. Those
+   roots sit in the engine output root of `acacia_paths::engine_source_root`,
+   the one engine source every build, tool lookup and managed importer fallback
+   reads, so an install's snapshot is never written; a source with no output
+   root fails the build (`EditorProjectError::Paths`). The script build and
+   managed importer loader use the assembly list path from `acacia-paths`. The
+   weaver writes both kinds of metadata to `editor_scripts_native_dir`, which
+   App-host project test builds share.
 10. Multi-node inspection (`InspectorPanel` and `Inspect(nodes)`)
     intersects shared components and scripts by descriptor identity,
     collapses differing field values to `"-"`, and commits multi-target

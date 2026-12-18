@@ -2,7 +2,19 @@ use super::*;
 
 impl BuildService {
     pub(super) fn drain_scripts(&mut self, session: &mut EditorSession, update: &mut BuildCompletions) {
-        while let Ok(completion) = self.script_rx.try_recv() {
+        while let Ok(message) = self.script_rx.try_recv() {
+            let completion = match message {
+                BuildScriptsMessage::Stage { job_id, stage } => {
+                    if self.owns(job_id, BuildKind::Scripts)
+                        && job_status(session, job_id) == Some(EditorJobStatus::Running)
+                    {
+                        session.update_job_progress(job_id, 0, stage);
+                        changed(update, &[EditorRefreshHint::Jobs]);
+                    }
+                    continue;
+                }
+                BuildScriptsMessage::Done(completion) => completion,
+            };
             let job_id = match &completion {
                 BuildScriptsCompletion::Success { job_id, .. }
                 | BuildScriptsCompletion::Failure { job_id, .. }

@@ -1,11 +1,14 @@
 use acacia_editor::project::{self, BuildCancelHandle, BuildOutcome, BuildScriptsParams, EditorProjectError};
 
 pub(crate) trait ScriptBuilder: Send + Sync {
+    /// Build the project's scripts, reporting each long stage to `on_stage`
+    /// as it starts.
     fn run(
         &self,
         params: &BuildScriptsParams,
         cancel: &BuildCancelHandle,
         native_changed: bool,
+        on_stage: &mut dyn FnMut(&str),
     ) -> Result<BuildOutcome, EditorProjectError>;
 }
 
@@ -17,6 +20,7 @@ impl ScriptBuilder for CommandScriptBuilder {
         params: &BuildScriptsParams,
         cancel: &BuildCancelHandle,
         native_changed: bool,
+        on_stage: &mut dyn FnMut(&str),
     ) -> Result<BuildOutcome, EditorProjectError> {
         if native_changed {
             let manifest = acacia_project::manifest::ProjectManifest::load(&params.project_dir)?;
@@ -44,6 +48,6 @@ impl ScriptBuilder for CommandScriptBuilder {
                 });
             }
         }
-        project::run_build_scripts_blocking(params, cancel)
+        project::run_build_scripts_blocking(params, cancel, on_stage)
     }
 }

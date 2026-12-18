@@ -31,6 +31,7 @@ pub(super) fn build(rust: bool) -> [tempfile::TempDir; 2] {
                 project_dir: project.path().into(),
             },
             &acacia_editor::project::BuildCancelHandle::new(),
+            |_| {},
         )
         .unwrap();
     } else {

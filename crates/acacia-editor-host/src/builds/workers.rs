@@ -19,6 +19,13 @@ pub(super) enum BuildScriptsCompletion {
     },
 }
 
+/// What a script build thread sends: each stage as it starts, then how the
+/// build ended.
+pub(super) enum BuildScriptsMessage {
+    Stage { job_id: EditorJobId, stage: String },
+    Done(BuildScriptsCompletion),
+}
+
 pub(super) enum NativePluginBuildCompletion {
     Success {
         job_id: EditorJobId,
@@ -49,7 +56,7 @@ pub(super) enum PlatformBuildMessage {
 }
 
 pub(super) fn spawn_build_scripts_thread(
-    tx: std::sync::mpsc::Sender<BuildScriptsCompletion>,
+    tx: std::sync::mpsc::Sender<BuildScriptsMessage>,
     job_id: EditorJobId,
     params: BuildScriptsParams,
     cancel: BuildCancelHandle,
@@ -57,9 +64,19 @@ pub(super) fn spawn_build_scripts_thread(
     native_changed: bool,
 ) -> JoinHandle<()> {
     std::thread::spawn(move || {
+        let stage_tx = tx.clone();
         let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe({
             let cancel = cancel.clone();
-            move || builder.run(&params, &cancel, native_changed).map_err(Box::new)
+            move || {
+                builder
+                    .run(&params, &cancel, native_changed, &mut |stage| {
+                        let _ = stage_tx.send(BuildScriptsMessage::Stage {
+                            job_id,
+                            stage: stage.to_owned(),
+                        });
+                    })
+                    .map_err(Box::new)
+            }
         }));
         let completion = match result {
             Ok(Ok(outcome)) => BuildScriptsCompletion::Success {
@@ -77,7 +94,7 @@ pub(super) fn spawn_build_scripts_thread(
                 )),
             },
         };
-        let _ = tx.send(completion);
+        let _ = tx.send(BuildScriptsMessage::Done(completion));
     })
 }
 
