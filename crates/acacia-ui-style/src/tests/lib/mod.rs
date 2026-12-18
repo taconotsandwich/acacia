@@ -16,5 +16,6 @@ include!("text_layout_css.rs");
 include!("svg.rs");
 include!("tooltip.rs");
 include!("input_picker.rs");
+include!("engine_elements.rs");
 include!("language.rs");
 include!("web_layout.rs");

@@ -9,8 +9,9 @@ mod user_agent;
 pub use blockify::blockify_display;
 pub use structure::{StructuralMatches, structural_matches};
 use user_agent::{
-    UA_BASE_SELECT_STYLESHEET, UA_CONTROL_DEFAULTS_STYLESHEET, UA_FILE_SELECTOR_BUTTON_STYLESHEET,
-    UA_PICKER_PARTS_STYLESHEET, UA_PICKER_STYLESHEET, UA_STYLESHEET, UA_TOOLTIP_STYLESHEET, ua_stylesheets,
+    UA_BASE_SELECT_STYLESHEET, UA_CONTROL_DEFAULTS_STYLESHEET, UA_ENGINE_ELEMENTS_STYLESHEET,
+    UA_FILE_SELECTOR_BUTTON_STYLESHEET, UA_PICKER_PARTS_STYLESHEET, UA_PICKER_STYLESHEET, UA_STYLESHEET,
+    UA_TOOLTIP_STYLESHEET, ua_stylesheets,
 };
 
 use acacia_ui_api::UIPropertyId;
@@ -175,6 +176,17 @@ impl StyleResolver {
         // Collect UA stylesheet matches first.
         Self::collect_matches(
             &UA_STYLESHEET,
+            CascadeOrigin::UserAgent,
+            AppearanceGate::Always,
+            dom,
+            node_index,
+            None,
+            scope,
+            &mut matched,
+            &mut order,
+        );
+        Self::collect_matches(
+            &UA_ENGINE_ELEMENTS_STYLESHEET,
             CascadeOrigin::UserAgent,
             AppearanceGate::Always,
             dom,
@@ -412,7 +424,11 @@ impl StyleResolver {
     ) -> ComputedStyle {
         let mut matched: Vec<MatchedDeclaration<'_>> = Vec::new();
         let mut order = 0usize;
-        for stylesheet in [&*UA_STYLESHEET, &*UA_PICKER_PARTS_STYLESHEET] {
+        for stylesheet in [
+            &*UA_STYLESHEET,
+            &*UA_ENGINE_ELEMENTS_STYLESHEET,
+            &*UA_PICKER_PARTS_STYLESHEET,
+        ] {
             Self::collect_matches(
                 stylesheet,
                 CascadeOrigin::UserAgent,

@@ -1,0 +1,21 @@
+acacia-tabs, acacia-tab, acacia-tab-panel { display: block; }
+acacia-split-view {
+    display: flex;
+    flex-direction: row !important;
+    flex-wrap: nowrap !important;
+    align-items: stretch !important;
+    row-gap: 6px !important;
+    column-gap: 6px !important;
+    appearance: auto;
+}
+acacia-split-view[aria-orientation="vertical"] { flex-direction: column !important; }
+acacia-split-view > * { min-width: 0; }
+acacia-split-view[aria-orientation="vertical"] > * { min-width: auto; min-height: 0; }
+kbd[acacia-input-action] { display: inline-block; }
+acacia-list-view, acacia-tree-view, table[acacia-items] { position: relative; display: block; overflow-y: auto; }
+table[acacia-items] > thead { display: block; }
+table[acacia-items] tr { display: flex; flex-direction: row; }
+table[acacia-items] > thead > tr { min-height: 24px; flex-shrink: 0; }
+table[acacia-items] th, table[acacia-items] td { display: block; overflow: hidden; }
+table[acacia-items] > tbody { display: none; }
+th[acacia-sortable] { cursor: pointer; }

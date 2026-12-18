@@ -9,8 +9,8 @@ const UA_CSS: &str = r#"
 html, body, div, p, h1, h2, h3, h4, h5, h6, ul, ol, dl, dt, dd,
 section, article, nav, aside, header, footer, main, figure, figcaption,
 blockquote, pre, form, fieldset, legend, hr, address, details, summary,
-optgroup, acacia-tabs, acacia-split-view, dialog,
-acacia-tab, acacia-tab-panel, path, circle, line, rect, option, menu { display: block; }
+optgroup, dialog,
+path, circle, line, rect, option, menu { display: block; }
 [popover] { display: block; position: fixed; position-area: bottom span-right; }
 [popover="hint"] { position-area: top; position-try-fallbacks: flip-block; }
 dialog {
@@ -36,7 +36,6 @@ details > summary:first-of-type { display: list-item; list-style: disclosure-clo
 details:open > summary:first-of-type { list-style-type: disclosure-open; }
 progress, button, input, select, textarea { display: inline-block; }
 input[type="hidden" i] { display: none; }
-kbd[acacia-input-action] { display: inline-block; }
 head, style, script, link, meta, title, template { display: none; }
 [hidden]:not([hidden="false"]) { display: none; }
 
@@ -99,14 +98,7 @@ input[type="checkbox" i], input[type="radio" i] {
 input[type="radio" i] { margin: 3px 3px 0 5px; }
 input[type="range" i] { width: 129px; height: 16px; }
 progress { box-sizing: border-box; width: 10em; height: 1em; vertical-align: -0.2em; }
-input, button, select, textarea, progress, meter, acacia-split-view { appearance: auto; }
-acacia-list-view, acacia-tree-view, table[acacia-items] { position: relative; display: block; overflow-y: auto; }
-table[acacia-items] > thead { display: block; }
-table[acacia-items] tr { display: flex; flex-direction: row; }
-table[acacia-items] > thead > tr { min-height: 24px; flex-shrink: 0; }
-table[acacia-items] th, table[acacia-items] td { display: block; overflow: hidden; }
-table[acacia-items] > tbody { display: none; }
-th[acacia-sortable] { cursor: pointer; }
+input, button, select, textarea, progress, meter { appearance: auto; }
 "#;
 
 const UA_CONTROL_DEFAULTS_CSS: &str = r#"
@@ -173,6 +165,12 @@ input[type="file" i] {
 
 pub(super) static UA_STYLESHEET: LazyLock<Stylesheet> =
     LazyLock::new(|| crate::parser::parse_stylesheet(UA_CSS).expect("UA stylesheet must parse"));
+
+const ENGINE_ELEMENTS_CSS: &str = include_str!("engine_elements.css");
+
+pub(super) static UA_ENGINE_ELEMENTS_STYLESHEET: LazyLock<Stylesheet> = LazyLock::new(|| {
+    crate::parser::parse_stylesheet(ENGINE_ELEMENTS_CSS).expect("engine elements stylesheet must parse")
+});
 
 pub(super) static UA_CONTROL_DEFAULTS_STYLESHEET: LazyLock<Stylesheet> = LazyLock::new(|| {
     crate::parser::parse_stylesheet(UA_CONTROL_DEFAULTS_CSS).expect("UA control defaults stylesheet must parse")
@@ -311,9 +309,10 @@ pub(super) static UA_PICKER_PARTS_STYLESHEET: LazyLock<Stylesheet> = LazyLock::n
     crate::parser::parse_stylesheet(UA_PICKER_PARTS_CSS).expect("UA picker parts stylesheet must parse")
 });
 
-pub(super) fn ua_stylesheets() -> [&'static Stylesheet; 3] {
+pub(super) fn ua_stylesheets() -> [&'static Stylesheet; 4] {
     [
         &*UA_STYLESHEET,
+        &*UA_ENGINE_ELEMENTS_STYLESHEET,
         &*UA_CONTROL_DEFAULTS_STYLESHEET,
         &*UA_BASE_SELECT_STYLESHEET,
     ]
