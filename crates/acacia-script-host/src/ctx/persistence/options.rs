@@ -4,15 +4,13 @@
 use alloc::format;
 use alloc::string::ToString;
 use alloc::sync::Arc;
-use alloc::vec::Vec;
 
 use acacia_core::OptionsChangedHandle;
 use acacia_core::persistence::validate_persistence_name;
-use acacia_ecs::World;
 
 use acacia_tree::{LoadMode, Table, TreeObject, VERSION_KEY};
 
-use super::{PersistenceError, PersistenceSeam, RawOptionsChangedHandler, SaveTask};
+use super::{PersistenceError, RawOptionsChangedHandler, ReachedStore, SaveTask};
 
 /// An options type: what `#[options]` marks, as C#'s `[Options]` does. The
 /// options calls take only these types.
@@ -29,31 +27,33 @@ pub trait OptionsType: TreeObject {}
 /// cache at once, so the next read returns it, and hands back the
 /// [`SaveTask`] of the write that puts it on disk. Dropping the task leaves
 /// the write running; the engine logs a write that fails.
-pub struct Options<'a> {
-    seam: PersistenceSeam,
-    world: &'a World,
+///
+/// The handle holds the store, not the world: clone it and use it on any
+/// thread. Every clone reads and saves through the store's one cache.
+#[derive(Clone)]
+pub struct Options {
+    store: ReachedStore,
 }
 
-impl<'a> Options<'a> {
-    pub(super) fn new(seam: PersistenceSeam, world: &'a World) -> Self {
-        Self { seam, world }
+impl Options {
+    pub(super) fn new(store: ReachedStore) -> Self {
+        Self { store }
     }
 
     /// The stored options of `T`, read Strict, or `T::default()` when none
     /// are stored. Nothing is written.
     pub fn get<T: OptionsType>(&self) -> Result<T, PersistenceError> {
-        let mut bytes = Vec::new();
-        if self.seam.load_options(self.world, T::TYPE_ID, &mut bytes)? {
-            return Ok(acacia_tree::read(&bytes, LoadMode::Strict)?);
+        match self.store.get()?.load_options(T::TYPE_ID)? {
+            Some(bytes) => Ok(acacia_tree::read(&bytes, LoadMode::Strict)?),
+            None => Ok(T::default()),
         }
-        Ok(T::default())
     }
 
     /// Save `options` as the options of `T`. Writing runs the type's
     /// before-save hook, hence `&mut`.
     pub fn save<T: OptionsType>(&self, options: &mut T) -> Result<SaveTask<()>, PersistenceError> {
         let bytes = acacia_tree::write(options)?;
-        self.seam.save_options(self.world, T::TYPE_ID, bytes)
+        self.store.get()?.save_options(T::TYPE_ID, bytes)
     }
 
     /// Save `T::default()` as the options of `T`.
@@ -85,7 +85,8 @@ impl<'a> Options<'a> {
     }
 
     /// Subscribe to synchronous change notifications whenever `T` is saved or
-    /// reset (by Rust or C#). A handler runs at the save, before its write.
+    /// reset (by Rust or C#). A handler runs at the save, before its write,
+    /// on the thread that saves.
     pub fn on_changed<T: OptionsType + 'static>(
         &self,
         handler: impl Fn(&T) + Send + Sync + 'static,
@@ -95,7 +96,7 @@ impl<'a> Options<'a> {
                 handler(&value);
             }
         });
-        self.seam.on_options_changed(self.world, T::TYPE_ID, raw)
+        Ok(self.store.get()?.on_options_changed(T::TYPE_ID, raw))
     }
 
     /// Remove a handler previously registered via [`Self::on_changed`].
@@ -103,6 +104,6 @@ impl<'a> Options<'a> {
         &self,
         handle: OptionsChangedHandle,
     ) -> Result<bool, PersistenceError> {
-        self.seam.remove_options_changed(self.world, T::TYPE_ID, handle)
+        Ok(self.store.get()?.remove_options_changed(T::TYPE_ID, handle))
     }
 }

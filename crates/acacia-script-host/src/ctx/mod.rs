@@ -34,9 +34,9 @@
 //!   [`crate::lifecycle`]) - the mirror of the managed `Script.enabled`.
 //! - **Assets** ([`assets`]): load and read assets through [`AssetHandle`].
 //! - **Persistence** ([`persistence`]): save slots through
-//!   [`saves`](ScriptCtx::saves) and options documents through
+//!   [`save_system`](ScriptCtx::save_system) and options documents through
 //!   [`options`](ScriptCtx::options), in the store the managed `SaveSystem` and
-//!   `Options` use.
+//!   `Options` use. Both hand back handles that hold the store, not the world.
 //!
 //! The time types match the engine's authoritative
 //! [`acacia_script_time::time::TimeResource`] exactly: `delta_time` and
@@ -76,7 +76,7 @@ pub use commands::CommandSeam;
 pub use events::EventStream;
 pub use persistence::{
     AutoSaveConfig, MetadataPairs, Options, OptionsChangedHandle, OptionsType, PersistenceError,
-    PersistenceFieldSchema, PersistenceRegistry, PersistenceSeam, PersistenceSeamFunctions, PersistenceTypeSchema,
+    PersistenceFieldSchema, PersistenceRegistry, PersistenceSeam, PersistenceStore, PersistenceTypeSchema,
     RawAutoSaveConfig, RawOptionsChangedHandler, SaveDocument, SaveMetadata, SaveReadResult, SaveSlotInfo,
     SaveStorageAvailability, SaveStorageStatus, SaveSystem, SaveTask, clear_persistence_seam,
     register_persistence_seam,

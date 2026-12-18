@@ -6,14 +6,13 @@ use alloc::collections::BTreeMap;
 use alloc::vec::Vec;
 
 use acacia_core::{
-    AutoSaveConfig, PersistenceFieldSchema, PersistenceTypeSchema, RawAutoSaveConfig, SaveDocument, SaveMetadata,
-    SaveReadResult, SaveSlotInfo, SaveStorageStatus, SaveTask,
+    AutoSaveConfig, PersistenceFieldSchema, PersistenceTypeSchema, RawAutoSaveConfig, SaveMetadata, SaveReadResult,
+    SaveSlotInfo, SaveStorageStatus, SaveTask,
 };
-use acacia_ecs::World;
 
 use acacia_tree::{LoadMode, TreeObject};
 
-use super::{PersistenceError, PersistenceSeam};
+use super::{MetadataPairs, PersistenceError, ReachedStore};
 
 fn save_schema_for<T: TreeObject>() -> PersistenceTypeSchema {
     let fields = T::FIELDS
@@ -29,19 +28,24 @@ fn save_schema_for<T: TreeObject>() -> PersistenceTypeSchema {
 /// A save is the value tree its [`TreeObject`] writes, in the store the managed
 /// `SaveSystem` writes, so a slot one language writes reads in the other under
 /// the same type name.
-pub struct SaveSystem<'a> {
-    seam: PersistenceSeam,
-    world: &'a World,
+///
+/// The handle holds the store, not the world: clone it and use it on any
+/// thread. The `_async` calls run on the store's one worker in the order they
+/// started, whichever thread started them. The other calls run on the calling
+/// thread, outside that order.
+#[derive(Clone)]
+pub struct SaveSystem {
+    store: ReachedStore,
 }
 
-impl<'a> SaveSystem<'a> {
-    pub(super) fn new(seam: PersistenceSeam, world: &'a World) -> Self {
-        Self { seam, world }
+impl SaveSystem {
+    pub(super) fn new(store: ReachedStore) -> Self {
+        Self { store }
     }
 
     /// Register `T` in the world's persistence schema registry.
     pub fn register<T: TreeObject>(&self) -> Result<(), PersistenceError> {
-        self.seam.register_save_schema(self.world, save_schema_for::<T>())
+        self.store.get()?.register_save_schema(save_schema_for::<T>())
     }
 
     /// Write `data` into `slot_index` with optional `metadata`. Writing runs
@@ -53,11 +57,8 @@ impl<'a> SaveSystem<'a> {
         metadata: Option<&SaveMetadata>,
     ) -> Result<(), PersistenceError> {
         let bytes = acacia_tree::write(data)?;
-        let pairs = match metadata {
-            Some(metadata) => metadata.to_pairs()?,
-            None => BTreeMap::new(),
-        };
-        self.seam.write_save(self.world, slot_index, &bytes, &pairs)
+        let pairs = metadata_pairs(metadata)?;
+        self.store.get()?.write_save(slot_index, bytes, pairs)
     }
 
     /// Read the save in `slot_index`, returning [`SaveReadResult::missing`] when
@@ -67,10 +68,9 @@ impl<'a> SaveSystem<'a> {
     /// wrong type, or an unknown enum name fails with its path, and a missing
     /// key keeps the default.
     pub fn read<T: TreeObject>(&self, slot_index: u32) -> Result<SaveReadResult<T>, PersistenceError> {
-        let mut stored = SaveDocument::default();
-        if !self.seam.read_save(self.world, slot_index, &mut stored)? {
+        let Some(stored) = self.store.get()?.read_save(slot_index)? else {
             return Ok(SaveReadResult::missing());
-        }
+        };
         let value = acacia_tree::read(&stored.data, LoadMode::Strict)?;
         Ok(SaveReadResult::found(value, stored.schema_version))
     }
@@ -82,24 +82,22 @@ impl<'a> SaveSystem<'a> {
 
     /// Whether `slot_index` holds a save.
     pub fn exists(&self, slot_index: u32) -> Result<bool, PersistenceError> {
-        self.seam.save_exists(self.world, slot_index)
+        self.store.get()?.save_exists(slot_index)
     }
 
     /// Delete the save in `slot_index`.
     pub fn delete_slot(&self, slot_index: u32) -> Result<(), PersistenceError> {
-        self.seam.delete_slot(self.world, slot_index)
+        self.store.get()?.delete_slot(slot_index)
     }
 
     /// Every occupied slot, in slot order.
     pub fn list_slots(&self) -> Result<Vec<SaveSlotInfo>, PersistenceError> {
-        let mut slots = Vec::new();
-        self.seam.list_slots(self.world, &mut slots)?;
-        Ok(slots)
+        self.store.get()?.list_slots()
     }
 
     /// Report whether save storage is currently available.
     pub fn get_storage_status(&self) -> SaveStorageStatus {
-        self.seam.get_storage_status(self.world)
+        self.store.storage_status()
     }
 
     /// Configure or disable periodic automatic saves of `T`.
@@ -108,7 +106,7 @@ impl<'a> SaveSystem<'a> {
         config: Option<AutoSaveConfig<T>>,
     ) -> Result<(), PersistenceError> {
         let Some(config) = config else {
-            return self.seam.configure_auto_save(self.world, None);
+            return self.store.get()?.configure_auto_save(None);
         };
         self.register::<T>()?;
         let mut data_factory = config.data_factory;
@@ -126,7 +124,7 @@ impl<'a> SaveSystem<'a> {
                 Ok((bytes, pairs))
             }),
         };
-        self.seam.configure_auto_save(self.world, Some(raw))
+        self.store.get()?.configure_auto_save(Some(raw))
     }
 
     /// Asynchronously write `data` into `slot_index` with optional `metadata`.
@@ -137,11 +135,8 @@ impl<'a> SaveSystem<'a> {
         metadata: Option<&SaveMetadata>,
     ) -> Result<SaveTask<()>, PersistenceError> {
         let bytes = acacia_tree::write(data)?;
-        let pairs = match metadata {
-            Some(metadata) => metadata.to_pairs()?,
-            None => BTreeMap::new(),
-        };
-        self.seam.write_save_async(self.world, slot_index, bytes, pairs)
+        let pairs = metadata_pairs(metadata)?;
+        self.store.get()?.write_save_async(slot_index, bytes, pairs)
     }
 
     /// Asynchronously read the save in `slot_index`.
@@ -150,8 +145,9 @@ impl<'a> SaveSystem<'a> {
         slot_index: u32,
     ) -> Result<SaveTask<SaveReadResult<T>>, PersistenceError> {
         Ok(self
-            .seam
-            .read_save_async(self.world, slot_index)?
+            .store
+            .get()?
+            .read_save_async(slot_index)?
             .map(|document| match document {
                 None => Ok(SaveReadResult::missing()),
                 Some(doc) => {
@@ -173,16 +169,24 @@ impl<'a> SaveSystem<'a> {
 
     /// Asynchronously list every occupied save slot, in slot order.
     pub fn list_slots_async(&self) -> Result<SaveTask<Vec<SaveSlotInfo>>, PersistenceError> {
-        self.seam.list_slots_async(self.world)
+        self.store.get()?.list_slots_async()
     }
 
     /// Asynchronously check whether `slot_index` holds a save.
     pub fn exists_async(&self, slot_index: u32) -> Result<SaveTask<bool>, PersistenceError> {
-        self.seam.exists_async(self.world, slot_index)
+        self.store.get()?.exists_async(slot_index)
     }
 
     /// Asynchronously delete the save in `slot_index`.
     pub fn delete_slot_async(&self, slot_index: u32) -> Result<SaveTask<()>, PersistenceError> {
-        self.seam.delete_slot_async(self.world, slot_index)
+        self.store.get()?.delete_slot_async(slot_index)
+    }
+}
+
+/// The stored pairs of `metadata`, validated; none when there is none.
+fn metadata_pairs(metadata: Option<&SaveMetadata>) -> Result<MetadataPairs, PersistenceError> {
+    match metadata {
+        Some(metadata) => metadata.to_pairs(),
+        None => Ok(BTreeMap::new()),
     }
 }

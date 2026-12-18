@@ -409,3 +409,71 @@ fn script_options_on_changed_and_options_attribute_schema_registration() {
     });
     assert_eq!(*observed.lock().unwrap(), vec![0.5, 1.0]);
 }
+
+#[test]
+fn a_save_system_taken_in_a_script_saves_on_another_thread() {
+    let store = Store::new(4);
+    let saves = in_script(&store.world, script_persistence_seam(), |ctx| ctx.save_system());
+
+    let write = std::thread::spawn(move || {
+        saves
+            .write(0, &mut golden_save(), Some(&chapter_metadata()))
+            .expect("writes");
+        saves
+            .write_async(1, &mut golden_save(), None)
+            .expect("starts the write")
+    })
+    .join()
+    .expect("the thread finishes");
+    store.finish(write).expect("writes");
+
+    let document = store.save_system().read_raw(0).expect("reads").expect("a save");
+    assert_eq!(document.data, fixture("persistence/save.aval"));
+    assert_eq!(document.metadata, chapter_metadata().custom);
+    in_script(&store.world, script_persistence_seam(), |ctx| {
+        let read = ctx.save_system().read::<GoldenSave>(1).expect("reads");
+        assert_eq!(read.data.expect("a save").level, "forest");
+    });
+}
+
+#[test]
+fn options_taken_in_a_script_save_on_another_thread() {
+    let store = Store::new(4);
+    let options = in_script(&store.world, script_persistence_seam(), |ctx| ctx.options());
+
+    let write = std::thread::spawn(move || options.save(&mut golden_options()).expect("starts the write"))
+        .join()
+        .expect("the thread finishes");
+
+    in_script(&store.world, script_persistence_seam(), |ctx| {
+        assert_eq!(ctx.options().get::<GoldenOptions>(), Ok(golden_options()));
+    });
+    store.finish(write).expect("writes");
+    let stored = store.options_on_disk().load_raw(GoldenOptions::TYPE_ID).expect("reads");
+    assert_eq!(stored, Some(fixture("persistence/options.aval")));
+}
+
+#[test]
+fn a_script_read_started_after_a_write_on_another_thread_sees_it() {
+    let store = Store::new(4);
+    let saves = in_script(&store.world, script_persistence_seam(), |ctx| ctx.save_system());
+    let (started, write_started) = std::sync::mpsc::channel();
+
+    let writer = std::thread::spawn(move || {
+        let write = saves
+            .write_async(2, &mut golden_save(), None)
+            .expect("starts the write");
+        started.send(()).expect("the script waits");
+        write
+    });
+    write_started.recv().expect("the write starts");
+    let read = in_script(&store.world, script_persistence_seam(), |ctx| {
+        ctx.save_system().read_async::<GoldenSave>(2).expect("starts the read")
+    });
+
+    let read = store.finish(read).expect("reads");
+    assert_eq!(read.data.expect("the write landed first").level, "forest");
+    store
+        .finish(writer.join().expect("the thread finishes"))
+        .expect("writes");
+}
