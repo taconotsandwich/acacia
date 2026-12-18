@@ -7,14 +7,11 @@
 use acacia_app::{App, Plugin};
 use acacia_render::config::{RenderFeatureConstructorRegistry, insert_feature_in_canonical_order};
 use acacia_render::{
-    AcaciaRenderer, CameraRenderers, CameraSourceKind, FRAME_TARGET_GRAPH_OUTPUT, InterleavedCameraJobs,
-    RenderOutputPreparers,
+    AcaciaRenderer, CameraRenderers, CameraSourceKind, FRAME_TARGET_GRAPH_OUTPUT, RenderOutputPreparers,
 };
 
 use crate::atlas_upload::register_atlas_upload_system;
-use crate::camera_jobs::{
-    interleaved_camera2d_jobs, plan_interleaved_camera2d, prepare_render2d_output, render_interleaved_camera2d,
-};
+use crate::camera_jobs::{prepare_render2d_output, register_camera2d_jobs};
 use crate::frame_prep::register_frame_prep_system;
 use crate::render_feature::feature::{AcaciaSpritesFeature, AcaciaWorldSpritesFeature};
 use crate::render_feature::{RenderDrawRegistry2D, SPRITE_COLOR_TARGET};
@@ -48,6 +45,16 @@ impl Plugin for RenderPlugin2D {
     }
 }
 
+/// Renders each active `Camera2D` as its own job in a 2D composition, lowest
+/// priority first, so the active camera renders last.
+pub struct Camera2DJobsPlugin;
+
+impl Plugin for Camera2DJobsPlugin {
+    fn build(&self, app: &mut App) {
+        register_camera2d_jobs(&mut app.world);
+    }
+}
+
 /// Renders each `Camera2D` as its own job in a composition whose live pipeline
 /// belongs to `Camera3D`, ordered among the `Camera3D` jobs. That pipeline ends
 /// in the 3D post chain, which would overwrite what earlier cameras drew, so a
@@ -69,11 +76,7 @@ impl Plugin for InterleavedCamera2DPlugin {
         app.world
             .resource_mut::<CameraRenderers>()
             .insert_kind(CameraSourceKind::Camera2D, chain);
-        app.add_resource(InterleavedCameraJobs {
-            cameras: interleaved_camera2d_jobs,
-            render: render_interleaved_camera2d,
-            plan: plan_interleaved_camera2d,
-        });
+        register_camera2d_jobs(&mut app.world);
     }
 }
 

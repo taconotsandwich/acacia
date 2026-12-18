@@ -4,8 +4,8 @@
 use acacia_core::Entity;
 use acacia_ecs::{Active, World, WorldTransform2D};
 use acacia_render::{
-    AcaciaRenderPipelineFrame, CameraClearMode, CameraSourceKind, CameraViewport, CurrentRenderView, PlannedOutput,
-    RenderOutputDescriptor, drive_render_pipeline,
+    AcaciaRenderPipelineFrame, CameraClearMode, CameraRenderers, CameraSourceKind, CameraViewport, CurrentRenderView,
+    KindCameras, RenderOutputDescriptor,
 };
 
 use crate::camera_selection::{
@@ -62,32 +62,30 @@ pub(crate) fn camera2d_render_output(
         camera.camera.viewport().sanitized()
     };
     let [r, g, b, a] = camera.camera.background_color;
-    let planned = camera2d_planned_output(camera);
     let (zone_query, zone_anchor) = resolve_camera2d_zone_query(world, camera);
-    RenderOutputDescriptor {
-        camera_entity: planned.camera_entity,
-        is_main_camera: is_main,
-        viewport,
-        clear_mode,
-        color_clear: clears_color.then_some(acacia_rhi::Color {
+    RenderOutputDescriptor::new(Some(camera.entity), Some(view))
+        .with_is_main_camera(is_main)
+        .with_viewport(viewport)
+        .with_clear_mode(clear_mode)
+        .with_color_clear(clears_color.then_some(acacia_rhi::Color {
             r: r as f64,
             g: g as f64,
             b: b as f64,
             a: a as f64,
-        }),
-        clear_depth: clear_mode != CameraClearMode::DontClear,
-        draws_sky: false,
-        environment_effects: acacia_render::camera::EnvironmentEffects::NONE,
-        pre_exposure: 1.0,
-        target_texture: planned.target_texture,
-        view: Some(view),
-        renderer: planned.renderer,
-        kind: planned.kind,
-        culling_mask: camera.camera.culling_mask,
-        zone_query,
-        zone_anchor,
-        capture: false,
-    }
+        }))
+        .with_clear_depth(clear_mode != CameraClearMode::DontClear)
+        .with_environment_effects(acacia_render::camera::EnvironmentEffects::NONE)
+        .with_target_texture(camera2d_target(&camera.camera))
+        .with_renderer(camera.camera.renderer.asset())
+        .with_kind(Some(CameraSourceKind::Camera2D))
+        .with_culling_mask(camera.camera.culling_mask)
+        .with_zone_query(zone_query)
+        .with_zone_anchor(zone_anchor)
+}
+
+/// The render texture `camera` draws into, `None` for the frame target.
+fn camera2d_target(camera: &Camera2D) -> Option<u64> {
+    (camera.target_texture != 0).then_some(camera.target_texture)
 }
 
 fn resolve_camera2d_zone_query(
@@ -131,18 +129,6 @@ fn resolve_camera2d_zone_query(
             );
             (None, None)
         }
-    }
-}
-
-/// The output `camera`'s job renders, as a frame plans it.
-pub(crate) fn camera2d_planned_output(camera: &RenderCamera2D) -> PlannedOutput {
-    PlannedOutput {
-        camera_entity: Some(camera.entity),
-        target_texture: (camera.camera.target_texture != 0).then_some(camera.camera.target_texture),
-        viewport: camera.camera.viewport().sanitized(),
-        renderer: camera.camera.renderer.asset(),
-        kind: Some(CameraSourceKind::Camera2D),
-        capture: false,
     }
 }
 
@@ -200,50 +186,42 @@ pub(crate) fn prepare_render2d_output(world: &mut World) {
     }
 }
 
-/// `Render` system for 2D compositions: renders each active `Camera2D` as its
-/// own job, or the pipeline once with the default output when there is none.
-pub fn render_2d_pipeline_system(world: &mut World) {
-    acacia_zone::Zones::prepare(world);
-    drive_render_pipeline(
-        world,
-        |_| Ok(()),
-        |world, frame, ()| {
-            let jobs = camera_2d_render_jobs(world);
-            if jobs.is_empty() {
-                frame.render_output(world, RenderOutputDescriptor::default());
-                return;
-            }
-            frame.plan(world, jobs.iter().map(camera2d_planned_output));
-            let last = jobs.len() - 1;
-            for (index, job) in jobs.iter().enumerate() {
-                render_camera2d_job(world, frame, job, index == last);
-            }
-        },
+/// Render each active `Camera2D` as its own job in every frame: register
+/// the kind's cameras with [`CameraRenderers`].
+pub(crate) fn register_camera2d_jobs(world: &mut World) {
+    if world.get_resource::<CameraRenderers>().is_none() {
+        world.insert_resource(CameraRenderers::default());
+    }
+    world.resource_mut::<CameraRenderers>().register_kind_cameras(
+        CameraSourceKind::Camera2D,
+        KindCameras::new(camera2d_cameras, render_camera2d),
     );
 }
 
-/// The active `Camera2D`s and their priorities, in render order, for a
-/// composition whose render system belongs to another camera kind.
-pub(crate) fn interleaved_camera2d_jobs(world: &World) -> Vec<(Entity, i32)> {
-    camera_2d_render_jobs(world)
-        .into_iter()
-        .map(|job| (job.entity, job.camera.priority))
+/// Each `Camera2D` job's output and priority, in render order; the last is
+/// the main camera's.
+fn camera2d_cameras(world: &World) -> Vec<(i32, RenderOutputDescriptor)> {
+    let jobs = camera_2d_render_jobs(world);
+    let last = jobs.len().saturating_sub(1);
+    let ppu = world
+        .get_resource::<PixelsPerUnit>()
+        .map(|ppu| *ppu)
+        .unwrap_or_default();
+    jobs.iter()
+        .enumerate()
+        .map(|(index, job)| {
+            let size = camera_2d_target_size(world, &job.camera);
+            let (view, _) = sprite_view_data(job, &size, &ppu);
+            let output = camera2d_render_output(world, job, index == last, false, view);
+            (job.camera.priority, output)
+        })
         .collect()
 }
 
-/// The output `entity`'s job renders in another kind's frame.
-pub(crate) fn plan_interleaved_camera2d(world: &World, entity: Entity) -> Option<PlannedOutput> {
-    camera2d_job(world, entity).as_ref().map(camera2d_planned_output)
-}
-
-/// Render `entity`'s job in another kind's frame.
-pub(crate) fn render_interleaved_camera2d(
-    world: &mut World,
-    frame: &mut AcaciaRenderPipelineFrame<'_>,
-    entity: Entity,
-) {
-    if let Some(job) = camera2d_job(world, entity) {
-        render_camera2d_job(world, frame, &job, false);
+/// Render the job of the `Camera2D` `output` renders, as the camera is now.
+fn render_camera2d(world: &mut World, frame: &mut AcaciaRenderPipelineFrame<'_>, output: RenderOutputDescriptor) {
+    if let Some(job) = output.camera_entity().and_then(|entity| camera2d_job(world, entity)) {
+        render_camera2d_job(world, frame, &job, output.is_main_camera());
     }
 }
 
@@ -255,8 +233,7 @@ fn render_camera2d_job(
     job: &RenderCamera2D,
     is_main: bool,
 ) {
-    let target = (job.camera.target_texture != 0).then_some(job.camera.target_texture);
-    let first_on_target = !frame.has_drawn(target);
+    let first_on_target = !frame.has_drawn(camera2d_target(&job.camera));
     let ppu = world
         .get_resource::<PixelsPerUnit>()
         .map(|ppu| *ppu)

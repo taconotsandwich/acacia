@@ -1,8 +1,8 @@
 # acacia-render
 
 The dimension-neutral renderer: the per-frame render graph, the
-`AcaciaRenderFeature` pipelines that fill it, the frame and output driver every
-2D and 3D render system runs through, and the camera, view, material and
+`AcaciaRenderFeature` pipelines that fill it, the one render system that
+renders the cameras of every kind, and the camera, view, material and
 settings vocabulary the renderer crates share.
 
 Package: `acacia-rendering`. Zone: runtime.
@@ -13,13 +13,13 @@ Package: `acacia-rendering`. Zone: runtime.
   write, compiled, allocated from the `acacia-gpu` pools and submitted.
 - Owns `AcaciaRenderFeature`, `AcaciaRenderer`, `CameraRenderers`, authored
   `AcaciaRendererConfig` and the constructor registry packages build through.
-- Owns the frame driver (`drive_render_pipeline`): frame passes, one graph
-  per camera output, view history, screen captures and render failures.
+- Owns the frame loop (`render_pipeline_system`): frame steps and passes, each
+  kind's cameras, one graph per output, view history, captures and failures.
 - Owns shared GPU work: multisampled depth resolve, blur, colour-matrix
   and shadow filters, the device-ordered `KeyedSort`, and (`immediate`)
   gizmo draw features and the editor's selection outline.
-- No scene features: sprites, meshes, lighting, post and UI plug in
-  via `AcaciaRenderFeature`, `RenderOutputPreparers`, `InterleavedCameraJobs`.
+- No scene features: sprites, meshes, lighting, post and UI plug in via
+  `AcaciaRenderFeature`, `RenderOutputPreparers` and kind cameras (`KindCameras`).
 
 ## Layout
 
@@ -31,7 +31,7 @@ Package: `acacia-rendering`. Zone: runtime.
 | `timestamp_frame`, `gpu_profiler` | Per-pass GPU timestamps; `GpuProfiler` with `profiler-gpu` |
 | `feature`, `pipeline` | `AcaciaRenderFeature`, `PipelineSlot`, `RenderingPath`, `PipelineWarmupError`; `AcaciaRenderer`, `CameraRenderers`, renderer warm-up |
 | `config` | `AcaciaRendererConfig`, `RenderConfigError`, `FeatureSettingsError`, `RenderSettingError`, the authored feature catalog, `compile_authored_renderer`, merging, `RenderFeatureConstructorRegistry`, `apply_authored_pipeline`; `compile_project_renderers` and `ProjectRendererCompileError` with `authoring` |
-| `driver`, `frame_passes`, `frame_target`, `frame_views` | `drive_render_pipeline`, `AcaciaRenderPipelineFrame`, `RenderGraphExecuteError`, `RenderOutputDescriptor`, `PlannedOutput`; `FrameTarget`, `FrameTargetError`; `FrameRenderViews` |
+| `driver`, `frame_passes`, `frame_target`, `frame_views` | `render_pipeline_system`, `drive_render_pipeline`, `AcaciaRenderPipelineFrame`, `RenderGraphExecuteError`, `RenderOutputDescriptor` (`#[non_exhaustive]`, `new` plus `with_*`, `src/driver/output.rs`), `KindCameras` and the frame's camera plan (`src/driver/cameras.rs`); `FrameTarget`, `FrameTargetError`; `FrameRenderViews` |
 | `camera`, `camera_rect`, `camera_source`, `zones`, `screen`, `capabilities` | Camera viewports, targets and the current camera and view; `CameraSourceKind`; the output's zone query (`CurrentRenderZones`); `ScreenSize`; `MultiviewSupport` |
 | `view_history`, `jitter`, `motion`, `reactive`, `convergence` | What a view carries between frames; projection jitter; the motion and reactive textures; `RenderConvergence` |
 | `capture`, `scene_color`, `screen_capture` | `SCENE_COLOR_GRAPH_TEXTURE`, capture outputs, `ScreenCaptureRequests` |
@@ -62,11 +62,12 @@ Package: `acacia-rendering`. Zone: runtime.
    loaders. `EarlyUpdate` prepares the depth resolve, filter and
    immediate GPU state once a device exists; `PreRender` begins the
    frame target and prepares zones after `PropagateTransforms`.
-2. A render system (`render_pipeline_system`, `render_2d_pipeline_system`
-   in `acacia-render2d`, `render_3d_pipeline_system` in `acacia-material`)
-   calls `drive_render_pipeline` (skips without `FrameTarget`; records a
-   missing device, graph or renderer), runs the prepare step, then calls
-   `AcaciaRenderPipelineFrame::begin` to run every renderer's frame passes once.
+2. `render_pipeline_system` calls `drive_render_pipeline` (skips without
+   `FrameTarget`; records a missing device, graph or renderer). Its prepare
+   step prepares zones, plans the cameras each kind registers with
+   `CameraRenderers::register_kind_cameras` and runs the frame steps. `begin`
+   runs every renderer's frame passes; `render_cameras` plans the outputs,
+   runs the before-camera steps, then renders each camera through its kind.
 3. Per output, `render_output` validates the renderer against the target,
    sets extents, sample count and clears, begins the view history (with
    jitter), installs the zones, runs the `RenderOutputPreparers` of the
@@ -105,6 +106,8 @@ Package: `acacia-rendering`. Zone: runtime.
 11. `CameraSourceKind` and `RenderingPath` are `#[non_exhaustive]`. The errors
     `RenderConfigError`, `PipelineValidationError`, `FeatureSettingsError` are
     engine-internal, grow by variant; the C ABI has one error-code table, C# adds codes.
+12. Cameras render by priority, the earlier `CameraSourceKind` first at a tie;
+    only the first kind's are main; without one, the default output leads.
 
 ## Dependencies
 
@@ -123,14 +126,11 @@ Package: `acacia-rendering`. Zone: runtime.
 - `immediate`: adds `GizmosPlugin` (without `server`), the immediate
   draw features and the selection outline; `acacia-runtime`'s
   `acacia-rendering` turns it on.
-- `parallel`: enables `acacia-ecs/parallel` for concurrent pass recording
-  through `ReadyExecutor`; forwarded by `acacia-runtime`'s `parallel`.
+- `parallel`: `acacia-ecs/parallel` for concurrent pass recording through `ReadyExecutor`.
 - `authoring`: TOML and project renderer compilation; tooling only.
 - `shader-authoring`: `shader_registry`, for the `-shader-aot` crates.
-- `profiler`, `profiler-gpu`, `profiler-tracy`, `profiler-tracy-gpu`:
-  per-pass GPU timing and Tracy zones.
-- `server` to `acacia-gpu` and `acacia-gizmos`; `dimension-2d` and
-  `dimension-3d` to `acacia-zone`.
+- `profiler`, `profiler-gpu`, `profiler-tracy`, `profiler-tracy-gpu`: per-pass GPU timing, Tracy zones.
+- `server` to `acacia-gpu` and `acacia-gizmos`; `dimension-2d`, `dimension-3d` to `acacia-zone`.
 
 ## Testing
 
@@ -146,5 +146,5 @@ Package: `acacia-rendering`. Zone: runtime.
 
 ## Entry points
 
-- `RenderCorePlugin`, `render_pipeline_system`, `drive_render_pipeline`; `RenderFeatureConstructorRegistry::ensure_in`, `RenderOutputPreparers::register`.
+- `RenderCorePlugin`, `render_pipeline_system`, `drive_render_pipeline`; `RenderFeatureConstructorRegistry::ensure_in`, `RenderOutputPreparers::{register, register_frame, register_before_cameras}`, `CameraRenderers::register_kind_cameras`.
 - `script`: opt-in script surface re-exporting camera, sampler and `ScreenSize` types.

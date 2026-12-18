@@ -50,14 +50,18 @@ fn exclusive_camera_receiver_matches_the_retained_output_and_actual_scaled_exten
             world.insert_resource(ExclusiveCamera3D(entity));
         }
     }
-    let plan = prepare(&mut world).unwrap();
-    assert_eq!(plan.jobs.len(), 1);
-    assert!(plan.default_output.is_none());
-    let output = plan.jobs[0].1.as_ref().unwrap();
+    acacia_zone::Zones::prepare(&mut world);
+    let outputs: Vec<_> = camera_3d_cameras(&world)
+        .into_iter()
+        .map(|(_, output)| output)
+        .collect();
+    assert_eq!(outputs.len(), 1);
+    let output = &outputs[0];
+    prepare_receiver_views(&mut world, &outputs).unwrap();
     let receivers = world.resource::<FrameRenderViews>();
     assert_eq!(receivers.0.len(), 1);
     let receiver = receivers.0[0].clone();
-    assert_eq!(receiver.camera_entity, output.camera_entity);
+    assert_eq!(receiver.camera_entity, output.camera_entity());
     let zones = receiver.zones.as_ref().expect("receiver retains zone query");
     assert!(matches!(
         &zones.query,
@@ -66,13 +70,13 @@ fn exclusive_camera_receiver_matches_the_retained_output_and_actual_scaled_exten
     assert_eq!(zones.query.layers(), acacia_zone::ZoneLayerMask::new(3));
     assert_eq!(zones.anchor, None);
     assert_eq!(
-        output.zone_query.as_ref().map(|q| q.snapshot_revision()),
+        output.zone_query().map(|q| q.snapshot_revision()),
         Some(zones.query.snapshot_revision())
     );
     assert_eq!(receiver.clip_margin, Vec2::new(1.0 / 480.0, 1.0 / 540.0));
     assert_eq!(
         receiver.inverse_view_projection,
-        output.view.unwrap().unjittered_view_projection.inverse()
+        output.view().unwrap().unjittered_view_projection.inverse()
     );
     assert!(receiver.corners().iter().all(|point| point.is_finite()));
 }
@@ -94,14 +98,13 @@ fn retained_fallback_uses_the_uploaded_inverse_and_no_invented_zone_query() {
         receiver.corners()[0],
         inverse.project_point3(Vec3::new(-1.0, -1.0, 0.0))
     );
-    assert_eq!(receiver.environment_effects, output.environment_effects);
+    assert_eq!(receiver.environment_effects, output.environment_effects());
 }
 
 #[test]
 fn no_camera_or_retained_upload_publishes_no_fabricated_3d_receiver() {
     let mut world = target_world();
-    let plan = prepare(&mut world).unwrap();
-    assert!(plan.default_output.is_some());
-    assert!(plan.jobs.is_empty());
+    assert!(camera_3d_cameras(&world).is_empty());
+    prepare_receiver_views(&mut world, &[RenderOutputDescriptor::default()]).unwrap();
     assert!(world.resource::<FrameRenderViews>().0.is_empty());
 }

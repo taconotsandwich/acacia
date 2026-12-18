@@ -100,21 +100,49 @@ struct CaptureJob {
 
 /// One admitted attempt's candidates and faces. Cycle/request state is back in
 /// the world before frame passes; planning itself completes or publishes none.
-pub(crate) struct CapturePlan {
+struct CapturePlan {
     gpu: GpuDevice,
     shaders: Arc<acacia_shader::ShaderLibrary>,
     jobs: Vec<CaptureJob>,
 }
 
 impl CapturePlan {
-    pub fn views(&self) -> impl Iterator<Item = acacia_render::PlannedRenderView> + '_ {
+    fn views(&self) -> impl Iterator<Item = acacia_render::PlannedRenderView> + '_ {
         self.jobs
             .iter()
             .flat_map(|job| job.faces.iter().map(|face| face.receiver()))
     }
 }
 
-pub(crate) fn plan_capture(world: &mut World) -> Option<CapturePlan> {
+/// The captures planned for the frame being rendered.
+struct PlannedCapture(CapturePlan);
+
+impl Resource for PlannedCapture {}
+
+/// Plan the frame's captures, and add their faces to the frame's receiver
+/// views.
+pub(crate) fn plan_frame_capture(world: &mut World) {
+    let Some(plan) = plan_capture(world) else {
+        world.remove_resource::<PlannedCapture>();
+        return;
+    };
+    if world.get_resource::<acacia_render::FrameRenderViews>().is_none() {
+        world.insert_resource(acacia_render::FrameRenderViews(Vec::new()));
+    }
+    world
+        .resource_mut::<acacia_render::FrameRenderViews>()
+        .0
+        .extend(plan.views());
+    world.insert_resource(PlannedCapture(plan));
+}
+
+/// Render the captures planned for the frame.
+pub(crate) fn render_frame_capture(world: &mut World, frame: &mut AcaciaRenderPipelineFrame<'_>) {
+    let plan = world.remove_resource::<PlannedCapture>().map(|planned| planned.0);
+    capture(world, frame, plan);
+}
+
+fn plan_capture(world: &mut World) -> Option<CapturePlan> {
     bake::retire_readbacks();
     if world.get_resource::<ReflectionState>().is_none() {
         bake::fail_queued(world, "Reflection rendering is unavailable.");
@@ -247,7 +275,7 @@ pub(crate) fn plan_capture(world: &mut World) -> Option<CapturePlan> {
     Some(CapturePlan { gpu, shaders, jobs })
 }
 
-pub(crate) fn capture(world: &mut World, frame: &mut AcaciaRenderPipelineFrame<'_>, plan: Option<CapturePlan>) {
+fn capture(world: &mut World, frame: &mut AcaciaRenderPipelineFrame<'_>, plan: Option<CapturePlan>) {
     let Some(CapturePlan { gpu, shaders, jobs }) = plan else {
         return;
     };

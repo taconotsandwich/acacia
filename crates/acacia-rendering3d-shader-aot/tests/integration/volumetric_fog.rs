@@ -354,12 +354,11 @@ fn fog_app(
     let entity = app.world.spawn();
     app.world.add_component(entity, camera());
     app.world.add_component(entity, WorldTransform3D::identity());
-    app.add_resource(FogView(RenderOutputDescriptor {
-        camera_entity: Some(entity),
-        kind: Some(CameraSourceKind::Camera3D),
-        pre_exposure: PRE_EXPOSURE,
-        ..RenderOutputDescriptor::default()
-    }));
+    app.add_resource(FogView(
+        RenderOutputDescriptor::new(Some(entity), None)
+            .with_kind(Some(CameraSourceKind::Camera3D))
+            .with_pre_exposure(PRE_EXPOSURE),
+    ));
     app.add_exclusive_system(Phase::Render, render_fog_view);
     (app, pixels)
 }

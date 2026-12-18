@@ -2,8 +2,8 @@ use acacia_core::{AssetId, Entity};
 use acacia_ecs::{World, WorldTransform2D};
 use acacia_render::camera::AcaciaRenderer2DId;
 use acacia_render::{
-    CameraClearMode, CameraSourceKind, CameraViewport, CurrentRenderCamera, CurrentRenderView, InterleavedCameraJobs,
-    RenderOutputDescriptor, RenderViewSpace,
+    CameraClearMode, CameraRenderers, CameraSourceKind, CameraViewport, CurrentRenderCamera, CurrentRenderView,
+    KindCameras, RenderOutputDescriptor, RenderViewSpace,
 };
 use acacia_rhi::Color;
 use glam::{Mat4, Quat, Vec2, Vec3};
@@ -121,25 +121,22 @@ fn the_first_clearing_camera2d_clears_the_whole_target_and_names_its_renderer() 
 
     assert_eq!(
         camera2d_render_output(&world, &job, true, true, view),
-        RenderOutputDescriptor {
-            camera_entity: Some(entity),
-            is_main_camera: true,
-            viewport: CameraViewport::FULL,
-            clear_mode: CameraClearMode::SolidColor,
-            color_clear: Some(background()),
-            clear_depth: true,
-            draws_sky: false,
-            environment_effects: acacia_render::camera::EnvironmentEffects::NONE,
-            pre_exposure: 1.0,
-            target_texture: None,
-            view: Some(view),
-            renderer: Some(renderer),
-            kind: Some(CameraSourceKind::Camera2D),
-            culling_mask: u32::MAX,
-            zone_query: Some(expected_query),
-            zone_anchor: None,
-            capture: false,
-        }
+        RenderOutputDescriptor::new(Some(entity), Some(view))
+            .with_is_main_camera(true)
+            .with_viewport(CameraViewport::FULL)
+            .with_clear_mode(CameraClearMode::SolidColor)
+            .with_color_clear(Some(background()))
+            .with_clear_depth(true)
+            .with_draws_sky(false)
+            .with_environment_effects(acacia_render::camera::EnvironmentEffects::NONE)
+            .with_pre_exposure(1.0)
+            .with_target_texture(None)
+            .with_renderer(Some(renderer))
+            .with_kind(Some(CameraSourceKind::Camera2D))
+            .with_culling_mask(u32::MAX)
+            .with_zone_query(Some(expected_query))
+            .with_zone_anchor(None)
+            .with_capture(false)
     );
 }
 
@@ -155,12 +152,12 @@ fn later_or_non_clearing_camera2ds_render_in_their_own_viewport() {
         let entity = spawn_camera(&mut world, authored, Vec2::ZERO);
         let output = output(&mut world, &render_camera(entity, authored), false, first);
 
-        assert_eq!(output.viewport, authored.viewport().sanitized(), "{mode:?}");
-        assert_eq!(output.clear_mode, mode, "{mode:?}");
-        assert_eq!(output.color_clear, color_clear, "{mode:?}");
-        assert_eq!(output.clear_depth, clear_depth, "{mode:?}");
-        assert!(!output.is_main_camera, "{mode:?}");
-        assert_eq!(output.renderer, None, "{mode:?}");
+        assert_eq!(output.viewport(), authored.viewport().sanitized(), "{mode:?}");
+        assert_eq!(output.clear_mode(), mode, "{mode:?}");
+        assert_eq!(output.color_clear(), color_clear, "{mode:?}");
+        assert_eq!(output.clear_depth(), clear_depth, "{mode:?}");
+        assert!(!output.is_main_camera(), "{mode:?}");
+        assert_eq!(output.renderer(), None, "{mode:?}");
     }
 }
 
@@ -172,10 +169,10 @@ fn a_skybox_camera2d_clears_with_its_background() {
 
     let output = output(&mut world, &render_camera(entity, authored), true, true);
 
-    assert_eq!(output.clear_mode, CameraClearMode::SolidColor);
-    assert_eq!(output.color_clear, Some(background()));
-    assert_eq!(output.viewport, CameraViewport::FULL);
-    assert!(!output.draws_sky);
+    assert_eq!(output.clear_mode(), CameraClearMode::SolidColor);
+    assert_eq!(output.color_clear(), Some(background()));
+    assert_eq!(output.viewport(), CameraViewport::FULL);
+    assert!(!output.draws_sky());
 }
 
 #[test]
@@ -211,23 +208,45 @@ fn the_2d_layer_draws_from_the_view_of_the_output_being_rendered() {
     let camera3d = world.spawn();
     world.insert_resource(current(Some(rendered), Some(CameraSourceKind::Camera2D)));
     assert_eq!(view(&world), Some(Ok((rendered, Vec2::new(10.0, 0.0)))));
-    // No `Camera2D` renders a job of its own, so the active one draws its
-    // layer over every output.
-    world.insert_resource(current(Some(camera3d), Some(CameraSourceKind::Camera3D)));
-    assert_eq!(view(&world), Some(Ok((active, Vec2::ZERO))));
-    world.insert_resource(current(None, None));
-    assert_eq!(view(&world), Some(Ok((active, Vec2::ZERO))));
-    // Each `Camera2D` renders in its own job, so a 3D camera sees the sprites
-    // in its world and an output with no camera draws no 2D layer.
-    world.insert_resource(InterleavedCameraJobs {
-        cameras: |_| Vec::new(),
-        render: |_, _, _| {},
-        plan: |_, _| None,
-    });
+    let cameras = KindCameras::new(|_| Vec::new(), |_, _, _| {});
+    // No `Camera2D` renders a job of its own among `Camera3D` jobs, so the
+    // active one draws its layer over every other output, as it does where
+    // `Camera2D` is the only kind that renders its cameras.
+    for registered in [&[][..], &[CameraSourceKind::Camera2D], &[CameraSourceKind::Camera3D]] {
+        let mut renderers = CameraRenderers::default();
+        for &kind in registered {
+            renderers.register_kind_cameras(kind, cameras);
+        }
+        world.insert_resource(renderers);
+        world.insert_resource(current(Some(camera3d), Some(CameraSourceKind::Camera3D)));
+        assert_eq!(view(&world), Some(Ok((active, Vec2::ZERO))), "{registered:?}");
+        world.insert_resource(current(None, None));
+        assert_eq!(view(&world), Some(Ok((active, Vec2::ZERO))), "{registered:?}");
+    }
+    // Each `Camera2D` renders in its own job among the `Camera3D` jobs, so a
+    // 3D camera sees the sprites in its world and an output with no camera
+    // draws no 2D layer.
+    world
+        .resource_mut::<CameraRenderers>()
+        .register_kind_cameras(CameraSourceKind::Camera2D, cameras);
     world.insert_resource(current(Some(camera3d), Some(CameraSourceKind::Camera3D)));
     assert_eq!(view(&world), Some(Err((0b10, view_projection))));
     world.insert_resource(current(None, None));
     assert_eq!(view(&world), None);
+}
+
+#[test]
+fn camera2d_cameras_list_each_job_with_its_priority_in_render_order_the_last_main() {
+    let mut world = world();
+    let high = spawn_camera(&mut world, camera(1, CameraClearMode::SolidColor), Vec2::ZERO);
+    let low = spawn_camera(&mut world, camera(-2, CameraClearMode::SolidColor), Vec2::ZERO);
+
+    let cameras: Vec<_> = camera2d_cameras(&world)
+        .into_iter()
+        .map(|(priority, output)| (priority, output.camera_entity(), output.is_main_camera()))
+        .collect();
+
+    assert_eq!(cameras, [(-2, Some(low), false), (1, Some(high), true)]);
 }
 
 #[test]
@@ -291,8 +310,8 @@ fn a_camera2d_with_a_target_texture_renders_into_it() {
 
     let output = output(&mut world, &render_camera(entity, authored), true, true);
 
-    assert_eq!(output.target_texture, Some(7));
-    assert_eq!(output.view.map(|view| view.target_texture), Some(Some(7)));
+    assert_eq!(output.target_texture(), Some(7));
+    assert_eq!(output.view().map(|view| view.target_texture), Some(Some(7)));
 }
 
 #[test]
@@ -314,8 +333,8 @@ fn each_camera2d_output_carries_its_zone_query_and_layers() {
     let expected = acacia_zone::ZoneQuery::Query2D(
         acacia_zone::Zones::query_2d(&world, position, acacia_zone::ZoneLayerMask::new(0b1010)).unwrap(),
     );
-    assert_eq!(output.zone_query, Some(expected));
-    assert_eq!(output.zone_anchor, None);
+    assert_eq!(output.zone_query(), Some(&expected));
+    assert_eq!(output.zone_anchor(), None);
 }
 
 #[test]
@@ -343,8 +362,8 @@ fn camera2d_zone_anchor_selects_anchor_transform_and_falls_back_when_invalid() {
     let expected_anchored = acacia_zone::ZoneQuery::Query2D(
         acacia_zone::Zones::query_2d(&world, Vec2::new(25.0, -8.0), acacia_zone::ZoneLayerMask::new(0b0101)).unwrap(),
     );
-    assert_eq!(out_anchored.zone_query, Some(expected_anchored));
-    assert_eq!(out_anchored.zone_anchor, Some(anchor));
+    assert_eq!(out_anchored.zone_query(), Some(&expected_anchored));
+    assert_eq!(out_anchored.zone_anchor(), Some(anchor));
 
     // Inactive anchor falls back to camera transform and leaves zone_anchor None.
     world.set_active(anchor, false);
@@ -353,8 +372,8 @@ fn camera2d_zone_anchor_selects_anchor_transform_and_falls_back_when_invalid() {
     let expected_fallback = acacia_zone::ZoneQuery::Query2D(
         acacia_zone::Zones::query_2d(&world, Vec2::new(1.0, 2.0), acacia_zone::ZoneLayerMask::new(0b0101)).unwrap(),
     );
-    assert_eq!(out_fallback.zone_query, Some(expected_fallback));
-    assert_eq!(out_fallback.zone_anchor, None);
+    assert_eq!(out_fallback.zone_query(), Some(&expected_fallback));
+    assert_eq!(out_fallback.zone_anchor(), None);
 }
 
 #[test]

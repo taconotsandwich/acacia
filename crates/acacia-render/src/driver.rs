@@ -21,8 +21,11 @@ use crate::pipeline::{AcaciaRenderer, CameraRenderers, OncePerFrameCover};
 use crate::target_settings::RenderTargetSettings;
 use crate::view_history::{ViewKey, ViewShape, ViewTarget, begin_view_history, keep_view_history};
 
+mod cameras;
 mod output;
 mod warmup;
+pub(crate) use cameras::FrameCamera;
+pub use cameras::KindCameras;
 pub use output::RenderOutputDescriptor;
 pub use warmup::warm_output_pipeline;
 
@@ -63,11 +66,23 @@ enum RenderDriverError {
 /// outputs can share buffers.
 pub type PrepareRenderOutput = fn(&mut World);
 
+/// Prepares a frame for the outputs it will render, given in render order,
+/// before its frame passes run. An error fails the frame.
+pub type PrepareRenderFrame =
+    fn(&mut World, &[RenderOutputDescriptor]) -> Result<(), Box<dyn std::error::Error + Send + Sync>>;
+
+/// Renders what a frame's camera outputs read, such as captures, after its
+/// frame passes and before its first camera output.
+pub type RenderBeforeCameras = fn(&mut World, &mut AcaciaRenderPipelineFrame<'_>);
+
 /// The [`PrepareRenderOutput`]s run for every output, before its graph is
-/// built.
+/// built, and the frame steps every frame [`render_pipeline_system`] renders
+/// runs, in the order they were registered.
 #[derive(Default)]
 pub struct RenderOutputPreparers {
     preparers: Vec<OutputPreparer>,
+    frames: Vec<PrepareRenderFrame>,
+    before_cameras: Vec<RenderBeforeCameras>,
 }
 
 struct OutputPreparer {
@@ -81,33 +96,31 @@ impl RenderOutputPreparers {
     pub fn register(&mut self, features: &'static [&'static str], prepare: PrepareRenderOutput) {
         self.preparers.push(OutputPreparer { features, prepare });
     }
+
+    /// Prepare every frame once its cameras are planned, before its frame
+    /// passes run.
+    pub fn register_frame(&mut self, prepare: PrepareRenderFrame) {
+        self.frames.push(prepare);
+    }
+
+    /// Render in every frame, once its outputs are planned and before its
+    /// first camera output.
+    pub fn register_before_cameras(&mut self, render: RenderBeforeCameras) {
+        self.before_cameras.push(render);
+    }
 }
 
 impl Resource for RenderOutputPreparers {}
 
-/// The render jobs of a camera kind that draws in the frame of another kind's
-/// render system, which orders them among its own jobs by priority.
-#[derive(Clone, Copy)]
-pub struct InterleavedCameraJobs {
-    /// The kind's cameras and their priorities, in render order.
-    pub cameras: fn(&World) -> Vec<(Entity, i32)>,
-    /// Render one of the cameras `cameras` returned.
-    pub render: fn(&mut World, &mut AcaciaRenderPipelineFrame<'_>, Entity),
-    /// The output `render` would render for one of the cameras, if any.
-    pub plan: fn(&World, Entity) -> Option<PlannedOutput>,
-}
-
-impl Resource for InterleavedCameraJobs {}
-
-/// An output a frame will render, as its render system plans it.
+/// An output a frame will render, as the frame plans it.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub struct PlannedOutput {
-    pub camera_entity: Option<Entity>,
-    pub target_texture: Option<u64>,
-    pub viewport: CameraViewport,
-    pub renderer: Option<AssetId>,
-    pub kind: Option<CameraSourceKind>,
-    pub capture: bool,
+pub(crate) struct PlannedOutput {
+    camera_entity: Option<Entity>,
+    target_texture: Option<u64>,
+    viewport: CameraViewport,
+    renderer: Option<AssetId>,
+    kind: Option<CameraSourceKind>,
+    capture: bool,
 }
 
 impl PlannedOutput {
@@ -179,7 +192,7 @@ impl AcaciaRenderPipelineFrame<'_> {
     /// viewport covers the target, or they draw into the target itself. When
     /// none does, as in a split screen, each of them draws them into its own
     /// view. Unplanned, every output draws them.
-    pub fn plan(&mut self, world: &World, outputs: impl IntoIterator<Item = PlannedOutput>) {
+    pub(crate) fn plan(&mut self, world: &World, outputs: impl IntoIterator<Item = PlannedOutput>) {
         let (width, height) = (self.frame_target.width, self.frame_target.height);
         let candidates: Vec<(PlannedOutput, bool)> = outputs
             .into_iter()
@@ -201,6 +214,28 @@ impl AcaciaRenderPipelineFrame<'_> {
             None => candidates.into_iter().map(|(output, _)| output).collect(),
         };
         self.once_per_frame = OncePerFrame::Planned(planned);
+    }
+
+    /// Render the `cameras` [`render_pipeline_system`] planned for this frame:
+    /// plan their outputs, run every [`RenderBeforeCameras`] step, then render
+    /// each output in order through its kind.
+    pub(crate) fn render_cameras(&mut self, world: &mut World, cameras: Vec<FrameCamera>) {
+        self.plan(world, cameras.iter().map(|camera| PlannedOutput::from(&camera.output)));
+        let steps = world
+            .get_resource::<RenderOutputPreparers>()
+            .map(|preparers| preparers.before_cameras.clone())
+            .unwrap_or_default();
+        for step in steps {
+            step(world, self);
+        }
+        for camera in cameras {
+            match camera.render {
+                Some(render) => render(world, self, camera.output),
+                None => {
+                    self.render_output(world, camera.output);
+                }
+            }
+        }
     }
 
     /// Whether an output of this frame drew into `target`, a render texture or
@@ -511,14 +546,17 @@ fn render_admitted_frame<P>(
     crate::screen_capture::capture_screen(world, frame_target);
 }
 
+/// The `Render` system: renders the cameras of every kind registered through
+/// [`CameraRenderers::register_kind_cameras`] by priority, the earlier kind
+/// first at equal priority, after the frame steps of
+/// [`RenderOutputPreparers`]. The default output renders first when the first
+/// kind has no camera, or alone when no kind is registered.
 pub fn render_pipeline_system(world: &mut World) {
-    drive_render_pipeline(
-        world,
-        |_| Ok(()),
-        |world, frame, ()| {
-            frame.render_output(world, RenderOutputDescriptor::default());
-        },
-    );
+    drive_render_pipeline(world, cameras::prepare_frame, render_planned_cameras);
+}
+
+fn render_planned_cameras(world: &mut World, frame: &mut AcaciaRenderPipelineFrame<'_>, cameras: Vec<FrameCamera>) {
+    frame.render_cameras(world, cameras);
 }
 
 pub fn viewport_covers_target(

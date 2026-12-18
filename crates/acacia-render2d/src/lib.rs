@@ -77,7 +77,7 @@ pub use atlas_loader::{TextureAtlasLoader, decode_stored, register_texture_atlas
 #[cfg(feature = "render")]
 pub use atlas_upload::{SpriteAtlasTextures, SpriteAtlasUploadPlugin, upload_sprite_atlas_textures_system};
 #[cfg(feature = "render")]
-pub use camera_jobs::{camera_2d_render_jobs, prepare_camera_2d_job, render_2d_pipeline_system};
+pub use camera_jobs::{camera_2d_render_jobs, prepare_camera_2d_job};
 #[cfg(feature = "render")]
 pub use camera_selection::{
     ExclusiveCamera2D, Render2DView, RenderCamera2D, active_camera_2d, active_camera_2d_with_transform,
@@ -126,7 +126,8 @@ pub use render_feature::{
 };
 #[cfg(feature = "render")]
 pub use render_plugin::{
-    InterleavedCamera2DPlugin, RenderPlugin2D, SpriteRenderPrepPlugin, register_authored_feature_constructors,
+    Camera2DJobsPlugin, InterleavedCamera2DPlugin, RenderPlugin2D, SpriteRenderPrepPlugin,
+    register_authored_feature_constructors,
 };
 #[cfg(feature = "render")]
 pub use render_resources::{SpritePipelines, SpriteRenderResources};

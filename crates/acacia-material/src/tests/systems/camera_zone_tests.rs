@@ -25,11 +25,11 @@ fn camera_jobs_carry_their_zone_position_and_layers() {
     let jobs = camera_render_jobs(&world);
     assert_eq!(jobs.len(), 1);
     let output = jobs[0].render_output(None);
-    assert_eq!(output.camera_entity, Some(entity));
-    let query = output.zone_query.expect("camera output carries zone query");
+    assert_eq!(output.camera_entity(), Some(entity));
+    let query = output.zone_query().expect("camera output carries zone query");
     assert!(matches!(&query, ZoneQuery::Query3D(q) if q.point() == position));
     assert_eq!(query.layers(), ZoneLayerMask::new(0b1010));
-    assert_eq!(output.zone_anchor, None);
+    assert_eq!(output.zone_anchor(), None);
 }
 
 #[test]
@@ -113,9 +113,9 @@ fn camera_jobs_use_zone_anchor_and_fallback_when_anchor_is_inactive_or_missing_t
     let jobs = camera_render_jobs(&world);
     assert_eq!(jobs.len(), 1);
     let output = jobs[0].render_output(None);
-    assert_eq!(output.zone_anchor, Some(anchor));
+    assert_eq!(output.zone_anchor(), Some(anchor));
     assert!(matches!(
-        output.zone_query.as_ref(),
+        output.zone_query(),
         Some(ZoneQuery::Query3D(q)) if q.point() == glam::Vec3::new(50.0, 0.0, 0.0)
     ));
     // Anchor resolves exposure cleanly in the same query.
@@ -124,15 +124,15 @@ fn camera_jobs_use_zone_anchor_and_fallback_when_anchor_is_inactive_or_missing_t
         ..Default::default()
     }
     .exposure_multiplier_at(7.5);
-    assert!((output.pre_exposure - expected_pre_exposure).abs() < 1e-6);
+    assert!((output.pre_exposure() - expected_pre_exposure).abs() < 1e-6);
 
     // Disable anchor -> falls back to camera transform with anchor cleared.
     world.set_active(anchor, false);
     let jobs = camera_render_jobs(&world);
     let output = jobs[0].render_output(None);
-    assert_eq!(output.zone_anchor, None);
+    assert_eq!(output.zone_anchor(), None);
     assert!(matches!(
-        output.zone_query.as_ref(),
+        output.zone_query(),
         Some(ZoneQuery::Query3D(q)) if q.point() == cam_pos
     ));
 }

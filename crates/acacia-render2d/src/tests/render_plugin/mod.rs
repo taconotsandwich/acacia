@@ -193,32 +193,27 @@ fn constructs_sprites_feature_from_empty_settings() {
 }
 
 #[test]
-fn the_interleaved_plugin_lists_each_camera2d_with_its_priority_in_render_order() {
-    use crate::camera2d::Camera2D;
-    use acacia_ecs::WorldTransform2D;
-    use acacia_render::InterleavedCameraJobs;
+fn each_camera2d_jobs_plugin_registers_the_camera2d_cameras() {
+    use acacia_render::{CameraRenderers, CameraSourceKind};
 
-    let mut app = App::new();
-    app.add_plugin(InterleavedCamera2DPlugin);
-    app.world.register_component::<Camera2D>("Camera2D");
-    app.world.register_component::<WorldTransform2D>("WorldTransform2D");
-    let mut spawn = |priority| {
-        let entity = app.world.spawn();
-        app.world.add_component(
-            entity,
-            Camera2D {
-                priority,
-                ..Default::default()
-            },
+    for interleaved in [false, true] {
+        let mut app = App::new();
+        if interleaved {
+            app.add_plugin(InterleavedCamera2DPlugin);
+        } else {
+            app.add_plugin(Camera2DJobsPlugin);
+        }
+        let renderers = app.world.resource::<CameraRenderers>();
+        assert!(
+            renderers.kind_cameras(CameraSourceKind::Camera2D).is_some(),
+            "interleaved {interleaved}"
         );
-        app.world.add_component(entity, WorldTransform2D::default());
-        entity
-    };
-    let high = spawn(1);
-    let low = spawn(-2);
-
-    let jobs = *app.world.resource::<InterleavedCameraJobs>();
-    assert_eq!((jobs.cameras)(&app.world), vec![(low, -2), (high, 1)]);
+        assert_eq!(
+            renderers.kind_renderer(CameraSourceKind::Camera2D).is_some(),
+            interleaved,
+            "only a composition with Camera3D draws its Camera2D jobs through a chain of their own"
+        );
+    }
 }
 
 /// The live pipeline of a mixed build ends in the 3D post chain, which would

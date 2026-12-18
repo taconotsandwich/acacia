@@ -85,12 +85,13 @@ fn collect_draw_lists_clears_each_frame() {
 }
 
 #[test]
-fn render3d_pipeline_system_noop_without_gpu() {
+fn the_camera_3d_frame_draws_nothing_without_gpu() {
     let mut world = World::new();
     world.insert_resource(RenderGraph::new(64, 64));
     world.insert_resource(AcaciaRenderer::new());
+    register_camera_3d_frame(&mut world);
 
-    render_3d_pipeline_system(&mut world);
+    acacia_render::render_pipeline_system(&mut world);
 
     let graph = world.resource::<RenderGraph>();
     assert_eq!(graph.pass_count(), 0);
@@ -368,7 +369,7 @@ fn camera_output_viewport_uses_physical_target_size() {
 
     let output = settings.render_output(None, true, None);
     assert_eq!(
-        output.viewport.pixel_rect(1920, 1080),
+        output.viewport().pixel_rect(1920, 1080),
         CameraViewportPixels {
             x: 0,
             y: 0,

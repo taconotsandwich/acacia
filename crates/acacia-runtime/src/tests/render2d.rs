@@ -214,15 +214,17 @@ fn runtime_2d_render_pipeline_draws_every_camera2d() {
 ))]
 #[test]
 fn a_mixed_composition_renders_camera2d_jobs_among_camera3d_jobs() {
-    use acacia_render::{CameraRenderers, CameraSourceKind, InterleavedCameraJobs};
+    use acacia_render::{CameraRenderers, CameraSourceKind};
 
     let renders_camera2d_jobs = |packages: &[&str]| {
         let app = app_with_runtime_2d_plugins(&runtime_config_with_packages(packages));
-        let chain = app
-            .world
-            .get_resource::<CameraRenderers>()
+        let renderers = app.world.get_resource::<CameraRenderers>();
+        let jobs = renderers
+            .as_deref()
+            .is_some_and(|renderers| renderers.kind_cameras(CameraSourceKind::Camera2D).is_some());
+        let chain = renderers
+            .as_deref()
             .is_some_and(|renderers| renderers.kind_renderer(CameraSourceKind::Camera2D).is_some());
-        let jobs = app.world.get_resource::<InterleavedCameraJobs>().is_some();
         (jobs, chain)
     };
 

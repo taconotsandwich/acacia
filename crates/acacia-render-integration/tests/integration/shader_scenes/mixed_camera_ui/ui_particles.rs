@@ -13,7 +13,7 @@ use acacia_render::{
     AcaciaRenderer, CameraClearMode, FRAME_TARGET_GRAPH_OUTPUT, FrameTarget, FrameTargetKind, RenderGraph,
     RenderTargetSettings, ScreenSize,
 };
-use acacia_render2d::{Camera2D, PixelsPerUnit, RenderPlugin2D, SpritePlugin, render_2d_pipeline_system};
+use acacia_render2d::{Camera2D, Camera2DJobsPlugin, PixelsPerUnit, RenderPlugin2D, SpritePlugin};
 use acacia_rhi::TextureFormat;
 use acacia_shader::ShaderVariantCache;
 use acacia_shader_aot::build_shader_library;
@@ -337,7 +337,8 @@ fn vfx_view_presents_rendered_2d_particles_from_camera_render_texture() {
     app.add_plugin(ParticlePlugin2D);
     app.add_plugin(ParticleRenderPlugin2D);
     app.add_plugin(UIPlugin::with_overlay_target(FRAME_TARGET_GRAPH_OUTPUT));
-    app.add_exclusive_system(Phase::Render, render_2d_pipeline_system);
+    app.add_plugin(Camera2DJobsPlugin);
+    app.add_exclusive_system(Phase::Render, acacia_render::render_pipeline_system);
 
     // Main camera sees only layer 0 and clears to opaque dark blue.
     let main_cam = app.world.spawn();

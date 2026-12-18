@@ -24,22 +24,22 @@ fn check_cut(gpu: &GpuDevice) {
         let mut temporal = TemporalApp::new(gpu, &shaders, samples, scale);
         let texture = Some(temporal.texture_bits());
         let outputs = |x| {
-            let mut output = [
-                camera(1, LEFT, None),
-                camera(2, RIGHT, None),
-                camera(1, LEFT, texture),
-                camera(3, RIGHT, texture),
-            ];
-            for value in &mut output {
-                value.view = Some(acacia_render::CurrentRenderView::new(
-                    value.camera_entity,
+            let output = |id, viewport, texture| {
+                let view = acacia_render::CurrentRenderView::new(
+                    Some(Entity::new(id, 1)),
                     acacia_render::RenderViewSpace::World3D,
                     glam::Mat4::from_translation(glam::Vec3::new(x, 0.0, 0.0)),
                     glam::Quat::IDENTITY,
                     None,
-                ));
-            }
-            output
+                );
+                camera_seen_from(id, viewport, texture, Some(view))
+            };
+            [
+                output(1, LEFT, None),
+                output(2, RIGHT, None),
+                output(1, LEFT, texture),
+                output(3, RIGHT, texture),
+            ]
         };
         for frame in 1..=3 {
             temporal.render(&outputs(frame as f32));

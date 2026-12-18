@@ -149,10 +149,11 @@ pub(crate) fn render_probe_face(
     job.settings.target_texture = Some(target);
     let mut view = face.view;
     view.target_texture = Some(target);
-    let mut output = job.render_output(Some(view));
-    output.capture = true;
-    output.zone_query = face.zone_query.clone();
-    output.zone_anchor = None;
+    let output = job
+        .render_output(Some(view))
+        .with_capture(true)
+        .with_zone_query(face.zone_query.clone())
+        .with_zone_anchor(None);
     world.insert_resource(CaptureCamera3D {
         entity: job.entity,
         camera: job.camera.clone(),

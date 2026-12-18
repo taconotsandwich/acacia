@@ -7,6 +7,7 @@ use acacia_core::AssetId;
 use acacia_ecs::{Resource, World};
 
 use crate::camera_source::CameraSourceKind;
+use crate::driver::KindCameras;
 use crate::feature::{AcaciaRenderFeature, AcaciaRenderFeatureInfo, PipelineSlot, RenderingPath};
 use crate::graph::RenderGraph;
 
@@ -441,16 +442,18 @@ impl Default for AcaciaRenderer {
 type KindRendererInitializer = fn(&mut AcaciaRenderer);
 
 /// Every baked renderer a camera may name, other than the one the live
-/// [`AcaciaRenderer`] was composed from, and every camera kind that cannot
-/// draw through the live renderer. A camera whose renderer is not here draws
-/// with its kind's, else with the live renderer, so script edits to the
-/// default renderer reach it. ECS Resource.
+/// [`AcaciaRenderer`] was composed from, every camera kind that cannot
+/// draw through the live renderer, and the cameras of every kind a frame
+/// renders. A camera whose renderer is not here draws with its kind's, else
+/// with the live renderer, so script edits to the default renderer reach it.
+/// ECS Resource.
 #[derive(Default)]
 pub struct CameraRenderers {
     renderers: HashMap<AssetId, AcaciaRenderer>,
     kinds: HashMap<CameraSourceKind, AcaciaRenderer>,
     initializers: HashMap<CameraSourceKind, Vec<KindRendererInitializer>>,
     defaults: HashMap<CameraSourceKind, AssetId>,
+    cameras: HashMap<CameraSourceKind, KindCameras>,
 }
 
 impl Resource for CameraRenderers {}
@@ -507,6 +510,30 @@ impl CameraRenderers {
 
     pub fn kind_renderer_mut(&mut self, kind: CameraSourceKind) -> Option<&mut AcaciaRenderer> {
         self.kinds.get_mut(&kind)
+    }
+
+    /// Render `kind`'s cameras in every frame
+    /// [`crate::render_pipeline_system`] renders, in place of any registered
+    /// before.
+    pub fn register_kind_cameras(&mut self, kind: CameraSourceKind, cameras: KindCameras) {
+        self.cameras.insert(kind, cameras);
+    }
+
+    /// Stop rendering `kind`'s cameras, returning their registration.
+    pub fn remove_kind_cameras(&mut self, kind: CameraSourceKind) -> Option<KindCameras> {
+        self.cameras.remove(&kind)
+    }
+
+    /// The registration of `kind`'s cameras, if they render.
+    pub fn kind_cameras(&self, kind: CameraSourceKind) -> Option<KindCameras> {
+        self.cameras.get(&kind).copied()
+    }
+
+    /// Every registered kind's cameras, in kind order.
+    pub(crate) fn registered_kind_cameras(&self) -> Vec<KindCameras> {
+        let mut kinds: Vec<_> = self.cameras.iter().collect();
+        kinds.sort_unstable_by_key(|(kind, _)| **kind);
+        kinds.into_iter().map(|(_, cameras)| *cameras).collect()
     }
 
     /// Every baked renderer by renderer id, then every kind's.

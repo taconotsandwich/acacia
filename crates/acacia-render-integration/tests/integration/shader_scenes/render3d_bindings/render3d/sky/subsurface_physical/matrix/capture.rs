@@ -16,39 +16,35 @@ fn output(scene: &mut Scene, gpu: &GpuDevice, target: u64) {
     let transform = *scene.app.world.get_component::<WorldTransform3D>(scene.camera).unwrap();
     let exposure = acacia_render3d::camera_3d_exposure(&scene.app.world, scene.camera, &camera).pre_exposure;
     let view = current_render_view_from_camera_3d(scene.camera, &camera, &transform);
-    let descriptor = RenderOutputDescriptor {
-        camera_entity: Some(scene.camera),
-        kind: Some(CameraSourceKind::Camera3D),
-        view: Some(view),
-        pre_exposure: exposure,
-        target_texture: Some(target),
-        capture: true,
-        viewport: CameraViewport {
+    let descriptor = RenderOutputDescriptor::new(Some(scene.camera), Some(view))
+        .with_kind(Some(CameraSourceKind::Camera3D))
+        .with_pre_exposure(exposure)
+        .with_target_texture(Some(target))
+        .with_capture(true)
+        .with_viewport(CameraViewport {
             x: 0.25,
             y: 0.0,
             width: 0.75,
             height: 1.0,
-        },
-        culling_mask: camera.culling_mask,
-        ..Default::default()
-    };
+        })
+        .with_culling_mask(camera.culling_mask);
     scene.trace.clear();
     drive_render_pipeline(
         &mut scene.app.world,
         |world| {
             world.insert_resource(FrameRenderViews(vec![PlannedRenderView {
-                camera_entity: descriptor.camera_entity,
+                camera_entity: descriptor.camera_entity(),
                 inverse_view_projection: view.unjittered_view_projection.inverse(),
                 clip_margin: glam::Vec2::ZERO,
                 zones: descriptor
-                    .zone_query
-                    .clone()
+                    .zone_query()
+                    .cloned()
                     .map(|query| acacia_render::CurrentRenderZones {
                         query,
-                        anchor: descriptor.zone_anchor,
+                        anchor: descriptor.zone_anchor(),
                     }),
-                environment_effects: descriptor.environment_effects,
-                capture: descriptor.capture,
+                environment_effects: descriptor.environment_effects(),
+                capture: descriptor.capture(),
             }]));
             let environment = world
                 .get_resource::<acacia_render3d::EnvironmentPasses>()

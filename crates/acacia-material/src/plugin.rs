@@ -41,8 +41,8 @@ use crate::scene_color::{AcaciaSceneColorCopyFeature, prepare_scene_color_target
 use crate::shadow_feature::{AcaciaShadowFeature, prepare_shadow_output, prepare_shadows};
 use crate::sky_feature::AcaciaSkyFeature;
 use crate::systems::{
-    collect_draw_lists, prepare_camera_uniforms, prepare_instance_table, render_3d_pipeline_system,
-    sync_referenced_material_assets, upload_output_camera_uniforms,
+    collect_draw_lists, prepare_camera_uniforms, prepare_instance_table, sync_referenced_material_assets,
+    upload_output_camera_uniforms,
 };
 
 /// Unlit rendering plugin. Registers all shared rendering infrastructure
@@ -235,9 +235,11 @@ impl Plugin for UnlitPlugin {
         app.schedule
             .add_exclusive_system(Phase::PreRender, prepare_scene_color_target);
 
-        // Register the exclusive render pipeline system in the Render phase
+        // Render each Camera3D, with the frame steps its outputs read, in the
+        // one frame loop of the Render phase.
+        crate::systems::register_camera_3d_frame(&mut app.world);
         app.schedule
-            .add_exclusive_system(Phase::Render, render_3d_pipeline_system);
+            .add_exclusive_system(Phase::Render, acacia_render::render_pipeline_system);
         // Each output a Camera3D draws uploads the camera's uniforms once the
         // driver has resolved its view against the view's history.
         let mut preparers = app.world.remove_resource::<RenderOutputPreparers>().unwrap_or_default();

@@ -196,12 +196,9 @@ fn render_camera(world: &mut World) {
         |world, frame, ()| {
             frame.render_output(
                 world,
-                RenderOutputDescriptor {
-                    camera_entity: Some(Entity::new(1, 1)),
-                    viewport: CameraViewport::FULL,
-                    kind: Some(CameraSourceKind::Camera3D),
-                    ..RenderOutputDescriptor::default()
-                },
+                RenderOutputDescriptor::new(Some(Entity::new(1, 1)), None)
+                    .with_viewport(CameraViewport::FULL)
+                    .with_kind(Some(CameraSourceKind::Camera3D)),
             );
         },
     );

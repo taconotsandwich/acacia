@@ -106,20 +106,15 @@ fn render_outputs(world: &mut World) {
         |world, frame, ()| {
             frame.render_output(
                 world,
-                RenderOutputDescriptor {
-                    color_clear: Some(SCENE_CLEAR),
-                    ..Default::default()
-                },
+                RenderOutputDescriptor::default().with_color_clear(Some(SCENE_CLEAR)),
             );
             frame.render_output(
                 world,
-                RenderOutputDescriptor {
-                    capture: true,
-                    color_clear: Some(SCENE_CLEAR),
-                    target_texture: Some(target),
-                    viewport,
-                    ..Default::default()
-                },
+                RenderOutputDescriptor::default()
+                    .with_capture(true)
+                    .with_color_clear(Some(SCENE_CLEAR))
+                    .with_target_texture(Some(target))
+                    .with_viewport(viewport),
             );
         },
     );
