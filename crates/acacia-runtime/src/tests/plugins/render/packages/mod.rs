@@ -18,7 +18,7 @@ fn the_post_package_lets_zone_profiles_hold_the_looks_of_its_effects() {
     let mut types = registry
         .schemas()
         .into_iter()
-        .map(|schema| schema.type_name)
+        .map(|(schema, _)| schema.type_name)
         .collect::<Vec<_>>();
     types.sort_unstable();
     let mut expected = vec!["acacia.post.Bloom", "acacia.post.ColorGrading", "acacia.post.Tonemap"];
