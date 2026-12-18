@@ -255,15 +255,17 @@ fn measure_build_stages(
     let compile_ns = compile_start.elapsed().as_nanos();
 
     let stage_start = Instant::now();
-    let staged_dir = context.paths.linked_dir();
-    let staged_data = staged_dir.join("data");
-    let staged_worlds = staged_data.join("worlds");
-    fs::create_dir_all(&staged_worlds)
-        .map_err(|err| format!("create staged worlds dir {}: {err}", staged_worlds.display()))?;
     let staged_exe = context
         .paths
         .linked_executable()
         .ok_or_else(|| format!("target {target:?} has no linked executable"))?;
+    let staged_dir = staged_exe
+        .parent()
+        .ok_or_else(|| format!("linked executable {} has no directory", staged_exe.display()))?;
+    let staged_data = staged_dir.join("data");
+    let staged_worlds = staged_data.join("worlds");
+    fs::create_dir_all(&staged_worlds)
+        .map_err(|err| format!("create staged worlds dir {}: {err}", staged_worlds.display()))?;
     fs::copy(&built_exe, &staged_exe).map_err(|err| format!("copy staged executable: {err}"))?;
     #[cfg(unix)]
     {
