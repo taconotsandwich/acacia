@@ -982,7 +982,6 @@ input[type="checkbox"]:disabled {
 }
 
 .tooltip {
-    display: inline-flex;
     align-items: center;
     gap: 6px;
     padding: 4px 8px;
@@ -992,6 +991,10 @@ input[type="checkbox"]:disabled {
     font-size: var(--fs-caption);
     color: var(--text);
     white-space: nowrap;
+}
+
+.tooltip:popover-open {
+    display: inline-flex;
 }
 
 .banner {
@@ -1765,8 +1768,11 @@ input[type="checkbox"]:disabled {
     background-color: var(--bg-overlay);
     box-shadow: var(--shadow-3);
     overflow: hidden;
-    display: flex;
     flex-direction: column;
+}
+
+.popover-card:popover-open {
+    display: flex;
 }
 
 .empty-state {
