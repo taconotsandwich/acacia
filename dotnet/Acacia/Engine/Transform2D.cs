@@ -602,7 +602,7 @@ public sealed partial class Transform2D : Component2D
 
     private bool TryGetParentWorldTransform(out Vector2 position, out float rotation, out Vector2 scale)
     {
-        var parent = NativeMethods.acaciaEntity_get_parent(Entity);
+        var parent = NativeMethods.acacia_entity_get_parent(Entity);
         // A general parent has no world pose: this node is a transform root.
         if (parent.Bits == 0 || Node.IsGeneralNode(parent))
         {
