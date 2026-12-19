@@ -10,8 +10,9 @@ use super::runtime::engine_package_runs_in_role;
 use crate::build::BuildContext;
 use crate::error::BuildError;
 
-/// Write `runtime.bin` and return the renderers it bakes.
-pub(super) fn step_write_runtime_manifest(ctx: &BuildContext) -> Result<RendererManifest, BuildError> {
+/// Write `runtime.bin` and return the renderers it bakes, with a warning for
+/// each feature of theirs a WebGPU device cannot draw.
+pub(super) fn step_write_runtime_manifest(ctx: &BuildContext) -> Result<(RendererManifest, Vec<String>), BuildError> {
     let data_dir = ctx.paths.data_dir();
     std::fs::create_dir_all(&data_dir)?;
     let startup_world = ctx.manifest.build.startup_world.clone();
@@ -25,6 +26,7 @@ pub(super) fn step_write_runtime_manifest(ctx: &BuildContext) -> Result<Renderer
     if protection.protected && persistence_secret_key_env.is_none() {
         return Err(crate::error::HostBuildError::PersistenceProtectionRequiresSecretKeyEnv.into());
     }
+    let (renderers, warnings) = project_renderers(ctx)?;
 
     let manifest = RuntimeManifest {
         engine_identity: ctx.engine_identity.clone(),
@@ -43,11 +45,11 @@ pub(super) fn step_write_runtime_manifest(ctx: &BuildContext) -> Result<Renderer
         persistence_secret_key_env,
         embedded_native_plugins: ctx.embedded_native_plugins.clone(),
         native_plugins: sorted_native_plugins(&ctx.native_plugin_outputs),
-        renderers: project_renderers(ctx)?,
+        renderers,
     };
     let bytes = acacia_loader::binary_manifest::encode(&manifest)?;
     std::fs::write(data_dir.join("runtime.bin"), bytes)?;
-    Ok(manifest.renderers)
+    Ok((manifest.renderers, warnings))
 }
 
 /// The persistence protection a build bakes into `runtime.bin`, as the
@@ -96,21 +98,46 @@ fn persistence_protection(persistence: &PersistenceSection) -> Result<Persistenc
     })
 }
 
+/// The project's renderers, with a warning for each feature of theirs a
+/// WebGPU device cannot draw: the device a player on any target may draw
+/// with. A build fails only when a renderer would lose a feature its
+/// rendering path cannot draw without.
 #[cfg(feature = "acacia-rendering")]
-fn project_renderers(ctx: &BuildContext) -> Result<RendererManifest, BuildError> {
-    acacia_render::config::compile_project_renderers(
+fn project_renderers(ctx: &BuildContext) -> Result<(RendererManifest, Vec<String>), BuildError> {
+    let renderers = acacia_render::config::compile_project_renderers(
         &ctx.project_dir,
         &ctx.import_target()?,
         ctx.engine_packages.enabled(),
-    )
-    .map_err(Into::into)
+    )?;
+    let registry = linked_feature_constructors();
+    let warnings = acacia_render::config::check_renderers_on_webgpu(&renderers, &registry)?
+        .into_iter()
+        .map(|diagnostic| format!("{}: {diagnostic}", ctx.target.as_str()))
+        .collect();
+    Ok((renderers, warnings))
+}
+
+/// The constructors of the render features whose packages this build links.
+#[cfg(feature = "acacia-rendering")]
+fn linked_feature_constructors() -> acacia_render::config::RenderFeatureConstructorRegistry {
+    let packages: &[fn(&mut acacia_render::config::RenderFeatureConstructorRegistry)] = &[
+        #[cfg(feature = "acacia-post")]
+        acacia_post::register_authored_feature_constructors,
+        #[cfg(feature = "acacia-rendering3d")]
+        acacia_material::register_authored_feature_constructors,
+    ];
+    let mut registry = acacia_render::config::RenderFeatureConstructorRegistry::new();
+    for register in packages {
+        register(&mut registry);
+    }
+    registry
 }
 
 /// acacia-build links acacia-render only with the acacia-rendering package. A
 /// project it builds then draws with no camera, so it compiles no renderers.
 #[cfg(not(feature = "acacia-rendering"))]
-fn project_renderers(_ctx: &BuildContext) -> Result<RendererManifest, BuildError> {
-    Ok(RendererManifest::default())
+fn project_renderers(_ctx: &BuildContext) -> Result<(RendererManifest, Vec<String>), BuildError> {
+    Ok((RendererManifest::default(), Vec::new()))
 }
 
 /// The engine packages `runtime.bin` lists, which the player installs the

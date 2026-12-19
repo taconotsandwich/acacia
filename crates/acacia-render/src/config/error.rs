@@ -154,4 +154,12 @@ pub enum RenderConfigError {
     },
     #[error("quality level {level} does not exist; the renderers have {count} quality levels")]
     UnknownQualityLevel { level: usize, count: usize },
+    #[error(
+        "the {path:?} rendering path cannot draw without render feature \"{feature}\", \
+         which the graphics device cannot draw"
+    )]
+    RequiredFeatureUnsupported {
+        feature: &'static str,
+        path: crate::RenderingPath,
+    },
 }

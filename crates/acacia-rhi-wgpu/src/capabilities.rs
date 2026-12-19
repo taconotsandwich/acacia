@@ -183,9 +183,7 @@ pub(crate) fn requested_limits(supported: &wgpu::Limits, features: wgpu::Feature
 }
 
 pub(crate) fn rhi_features(value: wgpu::Features) -> GraphicsFeatures {
-    let mut features = GraphicsFeatures::CUBE_ARRAY_TEXTURES
-        | GraphicsFeatures::COMPARISON_SAMPLERS
-        | GraphicsFeatures::MULTI_DRAW_INDIRECT;
+    let mut features = GraphicsCapabilities::webgpu().features;
     for (native, rhi) in feature_map() {
         if value.contains(native) {
             features |= rhi;

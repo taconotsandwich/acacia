@@ -333,7 +333,7 @@ fragment_entry = "fs_main"
         ])
     );
 
-    let renderers = step_write_runtime_manifest(&ctx).unwrap();
+    let (renderers, _) = step_write_runtime_manifest(&ctx).unwrap();
     assert_eq!(
         material_pass_tag_warnings(&ctx, &renderers, &shaders),
         [

@@ -14,6 +14,8 @@ mod project_renderers;
 mod registry;
 mod rendering_path;
 pub mod settings;
+#[cfg(feature = "authoring")]
+mod target_check;
 mod validation;
 
 pub use assembly::assemble_renderers;
@@ -32,6 +34,8 @@ pub use project_renderers::{ProjectRendererCompileError, compile_project_rendere
 pub use registry::{RenderFeatureConstructorRegistry, apply_authored_pipeline};
 pub use rendering_path::{authored_rendering_path, shape_for_rendering_path};
 pub use settings::RenderSettingError;
+#[cfg(feature = "authoring")]
+pub use target_check::check_renderers_on_webgpu;
 pub(crate) use validation::renderer_config_kind;
 pub use validation::{
     is_2d_renderer_config, render_target_settings_from_config, validate_authored_pipeline_order,

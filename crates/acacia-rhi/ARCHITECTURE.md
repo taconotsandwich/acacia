@@ -46,7 +46,8 @@ Package: none. Zone: runtime.
   packets, so errors and `CommandPosition`s name one place.
 - `GraphicsCapabilities`: features, limits, per-format capabilities and
   the timestamp period an adapter reports. Every check in the crate reads
-  it, never the backend.
+  it, never the backend. `GraphicsCapabilities::webgpu` is the floor every
+  WebGPU device meets, the wgpu backend's starting features among it.
 - `Fact<T>`: an adapter fact with its quality (`Exact`, `Estimated`,
   `Inferred`, `Unavailable`), so callers know what a backend measured.
 

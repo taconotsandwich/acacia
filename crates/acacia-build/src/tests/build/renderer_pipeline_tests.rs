@@ -514,7 +514,9 @@ fn write_quality_level_project(project_dir: &std::path::Path, levels: &str) {
         project_dir,
         "settings/project/render_pipeline.acaciadata",
         &format!(
-            "type = \"AcaciaRenderPipelineAsset\"\ndefault_camera2d_renderer = \"{RENDERER_ASSET_ID}\"\ndefault_camera3d_renderer = \"{RENDERER_3D_ID}\"\n{levels}"
+            "type = \"AcaciaRenderPipelineAsset\"\n\
+             default_camera2d_renderer = \"{RENDERER_ASSET_ID}\"\n\
+             default_camera3d_renderer = \"{RENDERER_3D_ID}\"\n{levels}"
         ),
     );
 }
@@ -555,7 +557,15 @@ fn quality_levels_bake_the_renderers_they_select_of_each_drawn_kind() {
     write_quality_level_project(
         dir.path(),
         &format!(
-            "\n[[quality_levels]]\ndefault_camera2d_renderer = \"{SECOND_RENDERER_2D_ID}\"\ndefault_camera3d_renderer = \"{RENDERER_3D_ID}\"\nsample_count = 1\n\n[[quality_levels]]\nrender_scale = 0.5\n[quality_levels.renderer_substitutions]\n\"{RENDERER_ASSET_ID}\" = \"{SECOND_RENDERER_2D_ID}\"\n\"{RENDERER_3D_ID}\" = \"{RENDERER_3D_ID}\"\n"
+            "\n[[quality_levels]]\n\
+             default_camera2d_renderer = \"{SECOND_RENDERER_2D_ID}\"\n\
+             default_camera3d_renderer = \"{RENDERER_3D_ID}\"\n\
+             sample_count = 1\n\n\
+             [[quality_levels]]\n\
+             render_scale = 0.5\n\
+             [quality_levels.renderer_substitutions]\n\
+             \"{RENDERER_ASSET_ID}\" = \"{SECOND_RENDERER_2D_ID}\"\n\
+             \"{RENDERER_3D_ID}\" = \"{RENDERER_3D_ID}\"\n"
         ),
     );
 
@@ -575,7 +585,9 @@ fn a_quality_level_substitute_must_be_a_registered_renderer_of_the_same_kind() {
         write_quality_level_project(
             dir.path(),
             &format!(
-                "\n[[quality_levels]]\n[quality_levels.renderer_substitutions]\n\"{RENDERER_ASSET_ID}\" = \"{substitute}\"\n"
+                "\n[[quality_levels]]\n\
+                 [quality_levels.renderer_substitutions]\n\
+                 \"{RENDERER_ASSET_ID}\" = \"{substitute}\"\n"
             ),
         );
 
