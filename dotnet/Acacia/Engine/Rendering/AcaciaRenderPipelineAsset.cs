@@ -62,6 +62,13 @@ public class AcaciaRenderPipelineAsset : AcaciaDataAsset
     [InspectorOrder(14)]
     private int _sampleCount = 1;
 
+    [SerializeField]
+    [Group("Quality Levels")]
+    [InspectorName("Quality Levels")]
+    [InspectorOrder(20)]
+    [Tooltip("Levels a game draws at in place of these settings, lowest first; each changes only what it sets.")]
+    private AcaciaRenderQualityLevel[] _qualityLevels = [];
+
     public float RenderScale
     {
         get => _renderScale;
@@ -116,6 +123,22 @@ public class AcaciaRenderPipelineAsset : AcaciaDataAsset
         {
             EnumGuards.ThrowIfUndefined(value, nameof(value));
             _sampleCount = (int)value;
+        }
+    }
+
+    /// <summary>
+    /// The levels a game draws at in place of these settings, lowest first. Without any it always draws with
+    /// these; <see cref="AcaciaRenderPipeline.QualityLevel"/> selects one by its index.
+    /// </summary>
+    public IReadOnlyList<AcaciaRenderQualityLevel> QualityLevels
+    {
+        get => _qualityLevels;
+        set
+        {
+            ArgumentNullException.ThrowIfNull(value);
+            if (value.Any(level => level is null))
+                throw new ArgumentException("A quality level cannot be null.", nameof(value));
+            _qualityLevels = value.ToArray();
         }
     }
 
@@ -191,6 +214,30 @@ public class AcaciaRenderPipelineAsset : AcaciaDataAsset
                     "Render pipeline sample_count must be 1, 2, 4, or 8."
                 )
             );
+        }
+        for (int index = 0; index < _qualityLevels.Length; index++)
+        {
+            var level = _qualityLevels[index];
+            if (level.RenderScale is { } scale && (!float.IsFinite(scale) || scale <= 0.0f))
+            {
+                diagnostics.Add(
+                    new AcaciaRenderPipelineDiagnostic(
+                        AcaciaRenderPipelineDiagnosticSeverity.Error,
+                        "ACRP100",
+                        $"Render pipeline quality_levels[{index}].render_scale must be finite and greater than zero."
+                    )
+                );
+            }
+            if (level.SampleCount is { } count && count is not (1 or 2 or 4 or 8))
+            {
+                diagnostics.Add(
+                    new AcaciaRenderPipelineDiagnostic(
+                        AcaciaRenderPipelineDiagnosticSeverity.Error,
+                        "ACRP100",
+                        $"Render pipeline quality_levels[{index}].sample_count must be 1, 2, 4, or 8."
+                    )
+                );
+            }
         }
 
         if (string.IsNullOrWhiteSpace(_defaultCamera3dRenderer) && string.IsNullOrWhiteSpace(_defaultCamera2dRenderer))

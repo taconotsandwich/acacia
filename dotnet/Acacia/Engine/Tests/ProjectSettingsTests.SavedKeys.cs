@@ -169,7 +169,21 @@ public partial class ProjectSettingsTests
                     "depth_format",
                     "hdr_format",
                     "ldr_format",
+                    "quality_levels",
                     "render_scale",
+                    "sample_count",
+                }
+            },
+            {
+                typeof(AcaciaRenderQualityLevel),
+                new[]
+                {
+                    "default_camera2d_renderer",
+                    "default_camera3d_renderer",
+                    "hdr_format",
+                    "minimum_features",
+                    "render_scale",
+                    "renderer_substitutions",
                     "sample_count",
                 }
             },
