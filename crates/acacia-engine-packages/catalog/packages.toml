@@ -260,6 +260,7 @@ description = "3D renderer, meshes, materials, lights, Camera3D, sky, and post e
 kind = "optional"
 domain = "feature"
 server_runtime_features = []
+asset_types = ["RenderTextureAsset", "acacia.light3d.lightmapdata", "acacia.light3d.probevolumedata", "acacia.light3d.reflectionprobedata", "acacia.mesh.mesh"]
 requires = ["acacia-rendering", "acacia-post"]
 crates = ["acacia-light3d", "acacia-lightbake", "acacia-line", "acacia-material", "acacia-mesh", "acacia-render3d", "acacia-rendering3d-ffi", "acacia-rendering3d-shader-aot", "acacia-world-hydrate", "acacia-rendering3d-import", "acacia-rendering3d-editor"]
 runtime_features = ["acacia-rendering3d"]

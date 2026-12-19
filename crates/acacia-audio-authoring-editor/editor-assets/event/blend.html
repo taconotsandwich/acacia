@@ -153,11 +153,13 @@ html, body {
   stroke-linejoin: round;
   pointer-events: none;
 }
-/* The curve control places each handle's 10px box centred on its point. */
+/* The curve control places each handle's 10px box centred on its point, in a
+   plot area inset by the handle's radius from the surface's clip, so a handle
+   on any edge of the range shows whole. */
 .curve-handle {
   position: absolute;
-  left: calc(var(--x, 0) * 1px);
-  top: calc(var(--y, 0) * 1px);
+  left: calc(var(--x, 0) * 1px + 5px);
+  top: calc(var(--y, 0) * 1px + 5px);
   width: 10px;
   height: 10px;
   margin: 0;
@@ -188,8 +190,8 @@ html, body {
 /* The size the panel's curve control lays its points out on. */
 #blend-surface {
   position: relative;
-  width: 400px;
-  height: 160px;
+  width: 410px;
+  height: 170px;
   flex-shrink: 0;
   overflow: hidden;
   border-radius: var(--r-md);
@@ -197,8 +199,8 @@ html, body {
 }
 #blend-surface > svg {
   position: absolute;
-  left: 0;
-  top: 0;
+  left: 5px;
+  top: 5px;
   width: 400px;
   height: 160px;
   pointer-events: none;

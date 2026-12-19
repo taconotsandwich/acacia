@@ -48,3 +48,21 @@ fn test_world_installs_the_packages_zone_overrides() {
     assert!(acacia_test_world_uninstall(handle));
     assert_eq!(registered, Some(true));
 }
+
+#[cfg(feature = "acacia-tweening")]
+#[test]
+fn test_world_leaves_the_tween_capacity_to_the_suite() {
+    let handle = acacia_test_world_install();
+    assert_ne!(handle, 0);
+    let capacity = acacia_tween::TweenCapacity {
+        tweens: 2,
+        sequences: 2,
+        timeline_nodes: 16,
+        callbacks: 4,
+        pending_notifications: 16,
+    };
+    let initialized =
+        acacia_scripting_core::ffi::access::write_world(|world| acacia_tween::TweenPlugin::initialize(world, capacity));
+    assert!(acacia_test_world_uninstall(handle));
+    assert_eq!(initialized, Some(Ok(())));
+}
