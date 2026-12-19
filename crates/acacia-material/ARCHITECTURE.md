@@ -49,14 +49,13 @@ Package: `acacia-rendering3d`. Zone: runtime.
 
 ## Flow
 
-1. PreRender, in set order: `RetargetMaterialPipelines`,
-   `PrepareInstanceTable`, `UploadStaticInstances`, `PrepareCameraUniforms`
-   (after `FrustumCull` and `PrepareZones`), `InvalidateMeshGpuCache`,
-   `SyncMaterialAssets`, `SyncDiffusionProfiles`,
-   `PrepareAuthoredMaterials`, `CollectDrawLists`, `UploadInstanceTable`,
-   `PrepareShadows`, `PrepareLights`, `PrepareBakedIndirect` and
-   `BuildOpaqueBatches`. Exclusive systems size the scene-color pyramid and
-   prepare reflections and the sky.
+1. PreRender, in set order: `RetargetMaterialPipelines`, `PrepareInstanceTable`,
+   `UploadStaticInstances`, `PrepareCameraUniforms` (after `FrustumCull` and
+   `PrepareZones`), `InvalidateMeshGpuCache`, `SyncMaterialAssets`,
+   `SyncDiffusionProfiles`, `PrepareAuthoredMaterials`, `CollectDrawLists`,
+   `UploadInstanceTable`, `PrepareShadows`, `PrepareLights`,
+   `PrepareBakedIndirect` and `BuildOpaqueBatches`. Exclusive systems size the
+   scene-color pyramid and prepare reflections and the sky.
 2. Render: `UnlitPlugin` registers the `Camera3D` cameras with
    `CameraRenderers` (an overlay at its base's priority) and the frame steps
    their outputs read with `RenderOutputPreparers`: receiver views, probe
@@ -86,15 +85,14 @@ Package: `acacia-rendering3d`. Zone: runtime.
    `build.rs` mirrors out of `shaders/`, through one `compose` path.
 5. Without a complete GPU context `UnlitPlugin` inserts only `DrawLists`
    and the GPU systems return early, so the plugins run headless.
-6. Opaque (`GBuffer`, `DepthNormalPrepass`, `Unlit`,
-   `ForwardOpaquePbr`, `ForwardTransmissive`, `AuthoredOpaque`) and shadow
-   passes batch by `(pipeline, material, mesh)` over `MeshPool`:
-   `opaque_compact.wgsl` compacts `VisibilityBitset3D` on the main view
-   (two-phase or forward HiZ), GPU-culls extra cameras/probes, and
-   union-culls shadow views (1..=8 frusta) with table LOD
-   (`AcaciaObjectMotionFeature` reuses rigid batches). `AcaciaTransparentFeature`
-   GPU-culls per view (`transparent_cull_sort.wgsl`), sorts back to front
-   via `KeyedSort`, and compacts indirect draws.
+6. Opaque (`GBuffer`, `DepthNormalPrepass`, `Unlit`, `ForwardOpaquePbr`,
+   `ForwardTransmissive`, `AuthoredOpaque`) and shadow passes batch by
+   `(pipeline, material, mesh)` over `MeshPool`: `opaque_compact.wgsl` compacts
+   `VisibilityBitset3D` on the main view (two-phase or forward HiZ), GPU-culls
+   extra cameras/probes, and union-culls shadow views (1..=8 frusta) with table
+   LOD (`AcaciaObjectMotionFeature` reuses rigid batches).
+   `AcaciaTransparentFeature` GPU-culls per view (`transparent_cull_sort.wgsl`),
+   sorts back to front via `KeyedSort`, and compacts indirect draws.
 7. Missing lighting inputs bind placeholders that change nothing: zeroed
    shadow uniforms, zero sky irradiance, an occlusion of 1.
 8. `retarget_material_pipelines` rebuilds pipelines built for other
