@@ -210,6 +210,7 @@ internal static class EditorRoutes
     internal const string AUTHORING_LIGHTING_BAKE_SCENE = "Acacia.Editor.Authoring.Lighting.BakeScene";
     internal const string DIAGNOSTICS_JOBS_CANCEL = "Acacia.Editor.Diagnostics.Jobs.Cancel";
     internal const string BUILD_BUILD_PIPELINE_BUILD = "Acacia.Editor.Build.BuildPipeline.Build";
+    internal const string BUILD_BUILD_PIPELINE_CLEAN = "Acacia.Editor.Build.BuildPipeline.Clean";
     internal const string VIEWPORT_RENDER_FRAME = "Acacia.Editor.Viewport.RenderFrame";
     internal const string GAME_VIEW_RENDER_FRAME = "Acacia.Editor.GameView.RenderFrame";
     internal const string GAME_VIEW_PLAY = "Acacia.Editor.GameView.Play";
@@ -232,7 +233,6 @@ internal static class EditorRoutes
     internal const string BUILD_BUILD_PIPELINE_GET_ACTIVE_PROFILE = "Acacia.Editor.Build.BuildPipeline.GetActiveProfile";
     internal const string BUILD_BUILD_PIPELINE_SET_ACTIVE_PROFILE = "Acacia.Editor.Build.BuildPipeline.SetActiveProfile";
     internal const string BUILD_BUILD_PIPELINE_BUILD_AND_RUN = "Acacia.Editor.Build.BuildPipeline.BuildAndRun";
-    internal const string BUILD_BUILD_PIPELINE_CLEAN = "Acacia.Editor.Build.BuildPipeline.Clean";
     internal const string EDITOR_EVENTS_SUBSCRIBE = "Acacia.Editor.EditorEvents.Subscribe";
     internal const string EDITOR_EVENTS_UNSUBSCRIBE = "Acacia.Editor.EditorEvents.Unsubscribe";
     internal const string REFLECTION_EDITOR_REFLECTION_GET_INSPECTABLE_TYPES = "Acacia.Editor.Reflection.EditorReflection.GetInspectableTypes";
