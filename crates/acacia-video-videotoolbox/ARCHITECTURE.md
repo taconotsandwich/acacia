@@ -24,7 +24,7 @@ Package: `acacia-video`. Zone: runtime.
 | `hardware` | `VideoToolboxBackend`: `probe` and `open`; compiled in tests on every host so its refusals stay covered |
 | `decoder` | `VideoToolboxDecoder`: feeds packets to the session, reorders output by presentation time, places frames on the `FrameTimeline`, seeks through `SeekLanding` |
 | `ffi` | `Session` over a `VTDecompressionSession`: format description from the `av1C` record, hardware-only decoder specification, NV12 output, decode, finish, flush; `is_av1_hardware_decode_supported` |
-| `ffi::bindings`, `ffi::pixel` | The framework declarations; `RawFrame` and the copy of an NV12 `CVPixelBuffer`, held for CPU reads, into three planes, with colour read from the buffer's attachments |
+| `ffi::bindings`, `ffi::pixel` | The framework declarations; `RawFrame` and the retained NV12 `CVPixelBuffer` and its Metal import or planar copy, with colour read from the buffer's attachments |
 
 ## Key types
 
@@ -51,8 +51,10 @@ Package: `acacia-video`. Zone: runtime.
    more than `REORDER_DEPTH` pictures are held, then leaves earliest
    presentation time first; at the end of the stream `Session::finish`
    drains the delayed pictures.
-4. Each `CVPixelBuffer` is held for CPU reads while its NV12 planes are
-   split into `Yuv420Planes`; the frame is placed on the `FrameTimeline`.
+4. The callback retains the pixel buffer. On the decoder thread, a macOS
+   renderer can import its IOSurface as two planes. A missing renderer or
+   a refused import takes the locked `Yuv420Planes` copy path. Both use the
+   same `FrameTimeline`.
 5. `seek` moves the demuxer, flushes the session, clears the reorder
    buffer, and `SeekLanding` drops frames until the one covering the
    target.
@@ -77,8 +79,9 @@ Package: `acacia-video`. Zone: runtime.
    preceded by one inside the hardware decoder.
 5. `flush` waits for every asynchronous frame before clearing the queue,
    so no pre-seek picture arrives after a seek.
-6. The decoder copies frames into owned `Yuv420Planar` planes before
-   releasing the pixel buffer.
+6. Each imported plane holds the pixel buffer until Metal retires it, so
+   the decoder pool cannot overwrite pixels a submission still samples.
+   The frame and its consumer belong to the renderer that opened the backend.
 7. `Session` is `Send` and not shared. One decoder thread calls it, the
    callback reaches only the guarded queue, and `Drop` invalidates the
    native session before the callback state is freed.
@@ -89,7 +92,8 @@ Package: `acacia-video`. Zone: runtime.
 
 - `acacia-video` (no default features): the backend contract, demuxer,
   timeline and frame types. `objc2-core-foundation` on the supported
-  Apple targets.
+  Apple targets. `acacia-gpu` provides the renderer and `acacia-rhi` owns
+  the macOS Mach send right.
 - Not depended on by `acacia-video`, which would be a cycle; its
   registry learns of this backend only through `install_backends`.
 - `acacia-runtime` installs it on macOS when the video package is active.

@@ -222,7 +222,10 @@ impl SlotTarget {
             view: self.view.clone(),
             width: self.texture.width(),
             height: self.texture.height(),
-            format: self.texture.format(),
+            format: match self.view {
+                ExchangeView::TwoPlane { .. } => TextureFormat::Nv12,
+                ExchangeView::Whole(_) => self.texture.format(),
+            },
             generation,
             device,
         }
@@ -425,6 +428,86 @@ pub struct ExchangeFrame {
     /// The device the texture lives on. A consumer on another device cannot
     /// sample it.
     pub device: GpuDeviceId,
+}
+
+impl ExchangeFrame {
+    /// A single NV12 image can be backed by a multiplanar texture or by
+    /// two native textures sharing the same decoder-owned surface.
+    #[must_use]
+    pub fn is_nv12(&self) -> bool {
+        let ExchangeView::TwoPlane { luma, chroma } = &self.view else {
+            return false;
+        };
+        if self.format != TextureFormat::Nv12
+            || luma.texture() != &self.texture
+            || self.width != self.texture.width()
+            || self.height != self.texture.height()
+        {
+            return false;
+        }
+        let uv = chroma.texture();
+        match self.texture.format() {
+            TextureFormat::Nv12 => uv == &self.texture,
+            TextureFormat::R8Unorm => {
+                uv.format() == TextureFormat::Rg8Unorm
+                    && uv.shares_device_with(&self.texture)
+                    && uv.width() == self.texture.width().div_ceil(2)
+                    && uv.height() == self.texture.height().div_ceil(2)
+            }
+            _ => false,
+        }
+    }
+}
+
+#[cfg(target_os = "macos")]
+impl GpuDevice {
+    /// Import both planes without copying. This frame has one immutable
+    /// slot. The decoder, not a TextureProducer, owns the backing pool.
+    pub fn import_nv12_surface(
+        &self,
+        port: &acacia_rhi::MachSendRight,
+        owner: Arc<dyn Send + Sync>,
+        width: u32,
+        height: u32,
+    ) -> Result<(ExchangeFrame, TextureConsumer), GpuError> {
+        let plane = |format, width, height| {
+            let descriptor = TextureDescriptor::new(
+                Extent3d {
+                    width,
+                    height,
+                    depth_or_array_layers: 1,
+                },
+                TextureDimension::D2,
+                format,
+                acacia_rhi::backend::NV12_PLANE_USAGE,
+            );
+            let raw = self.checked(self.raw_device().import_nv12_plane(&descriptor, port, owner.clone()))?;
+            Ok::<_, GpuError>(self.shared_texture(raw, &descriptor))
+        };
+        let y = plane(TextureFormat::R8Unorm, width, height)?;
+        let uv = plane(TextureFormat::Rg8Unorm, width.div_ceil(2), height.div_ceil(2))?;
+        let target = SlotTarget {
+            view: ExchangeView::TwoPlane {
+                luma: y.create_view(&TextureViewDescriptor::default()),
+                chroma: uv.create_view(&TextureViewDescriptor::default()),
+            },
+            texture: y,
+        };
+        let frame = target.to_frame(1, self.id());
+        let consumer = TextureConsumer {
+            gpu: self.clone(),
+            shared: Arc::new(Mutex::new(Exchange {
+                slots: vec![Slot {
+                    target: Some(target),
+                    generation: 1,
+                    ..Slot::default()
+                }],
+                latest: Some(0),
+                generation: 1,
+            })),
+        };
+        Ok((frame, consumer))
+    }
 }
 
 impl TextureConsumer {

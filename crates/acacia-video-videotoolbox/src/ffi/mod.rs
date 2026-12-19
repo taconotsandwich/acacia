@@ -30,6 +30,7 @@ pub(crate) struct Session {
     raw: CFRetained<CFType>,
     format: CFRetained<CFType>,
     output: Box<OutputState>,
+    gpu: Option<acacia_gpu::GpuDevice>,
 }
 
 // SAFETY: A Session is owned and called by one decoder thread at a time. The
@@ -38,7 +39,12 @@ pub(crate) struct Session {
 unsafe impl Send for Session {}
 
 impl Session {
-    pub(crate) fn new(width: u32, height: u32, configuration: &[u8]) -> Result<Self, VideoError> {
+    pub(crate) fn new(
+        width: u32,
+        height: u32,
+        configuration: &[u8],
+        gpu: Option<acacia_gpu::GpuDevice>,
+    ) -> Result<Self, VideoError> {
         let format = format_description(width, height, configuration)?;
         let decoder_specification = hardware_decoder_specification();
         let image_attributes = image_buffer_attributes();
@@ -70,7 +76,12 @@ impl Session {
         // VideoToolbox retains what it needs from both dictionaries before the
         // create call returns. Their Create Rule references are released here;
         // the format stays owned because each sample buffer also refers to it.
-        Ok(Self { raw, format, output })
+        Ok(Self {
+            raw,
+            format,
+            output,
+            gpu,
+        })
     }
 
     pub(crate) fn decode(
@@ -182,10 +193,14 @@ impl Session {
     }
 
     fn take_outputs(&self) -> Vec<Result<RawFrame, VideoError>> {
-        self.locked_outputs().drain(..).collect()
+        let outputs = std::mem::take(&mut *self.locked_outputs());
+        outputs
+            .into_iter()
+            .map(|output| output.and_then(|image| image.into_frame(self.gpu.as_ref())))
+            .collect()
     }
 
-    fn locked_outputs(&self) -> MutexGuard<'_, VecDeque<Result<RawFrame, VideoError>>> {
+    fn locked_outputs(&self) -> MutexGuard<'_, VecDeque<Result<pixel::DecodedImage, VideoError>>> {
         self.output
             .frames
             .lock()
@@ -204,7 +219,7 @@ impl Drop for Session {
 
 #[derive(Default)]
 struct OutputState {
-    frames: Mutex<VecDeque<Result<RawFrame, VideoError>>>,
+    frames: Mutex<VecDeque<Result<pixel::DecodedImage, VideoError>>>,
 }
 
 unsafe extern "C" fn output_callback(
@@ -226,7 +241,9 @@ unsafe extern "C" fn output_callback(
             "VideoToolbox AV1 output callback returned no pixel buffer".into(),
         ))
     } else {
-        pixel::copy_pixel_buffer(image_buffer, cm_time_seconds(pts), cm_time_seconds(duration))
+        // SAFETY: VideoToolbox lends this non-null CVPixelBuffer for the callback.
+        // The retained copy crosses the callback boundary, never the borrowed pointer.
+        Ok(unsafe { pixel::DecodedImage::retain(image_buffer, cm_time_seconds(pts), cm_time_seconds(duration)) })
     };
     // SAFETY: Session supplied this pointer from its stable Box<OutputState>,
     // and VideoToolbox cannot invoke the callback after Session invalidates it.
@@ -291,15 +308,16 @@ fn image_buffer_attributes() -> CFRetained<CFDictionary<CFString, CFType>> {
     let formats =
         CFArray::from_retained_objects(&[CFNumber::new_i32(NV12_VIDEO_RANGE), CFNumber::new_i32(NV12_FULL_RANGE)]);
     let io_surface_properties = CFDictionary::<CFString, CFType>::empty();
-    // SAFETY: CoreVideo defines both keys before any code of this process runs and never writes
+    // SAFETY: CoreVideo defines these keys before any code of this process runs and never writes
     // them.
     let keys = unsafe {
         [
             b::CV_PIXEL_BUFFER_PIXEL_FORMAT_TYPE_KEY,
             b::CV_PIXEL_BUFFER_IO_SURFACE_PROPERTIES_KEY,
+            b::CV_PIXEL_BUFFER_METAL_COMPATIBILITY_KEY,
         ]
     };
-    let values: [&CFType; 2] = [&formats, &io_surface_properties];
+    let values: [&CFType; 3] = [&formats, &io_surface_properties, CFBoolean::new(true)];
     CFDictionary::from_slices(&keys, &values)
 }
 

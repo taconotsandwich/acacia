@@ -87,8 +87,20 @@ unsafe extern "C" {
     pub static CM_EXTENSION_SAMPLE_DESCRIPTION_ATOMS: &'static CFString;
 }
 
+#[cfg(target_os = "macos")]
+#[link(name = "IOSurface", kind = "framework")]
+unsafe extern "C" {
+    #[link_name = "IOSurfaceCreateMachPort"]
+    pub fn io_surface_create_mach_port(surface: *mut c_void) -> u32;
+}
+
 #[link(name = "CoreVideo", kind = "framework")]
 unsafe extern "C" {
+    #[cfg(target_os = "macos")]
+    #[link_name = "CVPixelBufferGetIOSurface"]
+    pub fn cv_pixel_buffer_get_io_surface(buffer: CVImageBufferRef) -> *mut c_void;
+    #[link_name = "kCVPixelBufferMetalCompatibilityKey"]
+    pub static CV_PIXEL_BUFFER_METAL_COMPATIBILITY_KEY: &'static CFString;
     #[link_name = "CVPixelBufferLockBaseAddress"]
     pub fn cv_pixel_buffer_lock_base_address(buffer: CVImageBufferRef, flags: u64) -> i32;
     #[link_name = "CVPixelBufferUnlockBaseAddress"]

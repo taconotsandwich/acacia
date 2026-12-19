@@ -577,3 +577,70 @@ fn mark_lent_protects_published_slot_until_mark_sampled_completes() {
     assert!(!producer.is_spare_at(0, submission(4)));
     assert!(producer.is_spare_at(0, submission(5)));
 }
+
+#[test]
+fn nv12_native_planes_require_matching_devices_dimensions_and_formats() {
+    use crate::test_helpers::backend::Fixture;
+
+    let first = Fixture::with_resources();
+    let second = Fixture::with_resources();
+    let texture = |gpu: &GpuDevice, format, width, height| {
+        gpu.create_texture(&TextureDescriptor::new(
+            Extent3d {
+                width,
+                height,
+                depth_or_array_layers: 1,
+            },
+            TextureDimension::D2,
+            format,
+            TextureUsages::TEXTURE_BINDING | TextureUsages::COPY_SRC,
+        ))
+        .unwrap()
+    };
+    let y = texture(&first.gpu, TextureFormat::R8Unorm, 5, 3);
+    let uv = texture(&first.gpu, TextureFormat::Rg8Unorm, 3, 2);
+    let frame = |luma: &Texture, chroma: &Texture| ExchangeFrame {
+        view: ExchangeView::TwoPlane {
+            luma: luma.create_view(&TextureViewDescriptor::default()),
+            chroma: chroma.create_view(&TextureViewDescriptor::default()),
+        },
+        texture: y.clone(),
+        width: 5,
+        height: 3,
+        format: TextureFormat::Nv12,
+        generation: 1,
+        device: first.gpu.id(),
+    };
+    assert!(frame(&y, &uv).is_nv12());
+    assert!(!frame(&uv, &uv).is_nv12());
+    for wrong in [
+        texture(&first.gpu, TextureFormat::R8Unorm, 3, 2),
+        texture(&first.gpu, TextureFormat::Rg8Unorm, 2, 2),
+        texture(&first.gpu, TextureFormat::Rg8Unorm, 3, 1),
+        texture(&second.gpu, TextureFormat::Rg8Unorm, 3, 2),
+    ] {
+        assert!(!frame(&y, &wrong).is_nv12());
+    }
+    let valid = frame(&y, &uv);
+    assert!(
+        !ExchangeFrame {
+            width: 4,
+            ..valid.clone()
+        }
+        .is_nv12()
+    );
+    assert!(
+        !ExchangeFrame {
+            height: 2,
+            ..valid.clone()
+        }
+        .is_nv12()
+    );
+    assert!(
+        !ExchangeFrame {
+            format: TextureFormat::R8Unorm,
+            ..valid
+        }
+        .is_nv12()
+    );
+}

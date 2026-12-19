@@ -221,7 +221,12 @@ impl MetalBuffer {
 /// Its own methods are reached only through the calls here; `argument` hands it to encoder and
 /// descriptor setters.
 #[derive(Clone)]
-pub(crate) struct MetalTexture(Retained<ProtocolObject<dyn MTLTexture>>);
+pub(crate) struct MetalTexture {
+    native: Retained<ProtocolObject<dyn MTLTexture>>,
+    // Keeping the IOSurface alone does not prevent a decoder pool from
+    // reusing its pixels before our last submission retires.
+    pixel_buffer: Option<Arc<dyn Send + Sync>>,
+}
 
 // SAFETY: Apple documents no thread rules for MTLTexture; its headers only declare `label`
 // atomic. Clones of one texture can sit on several threads, so Send already allows concurrent
@@ -238,7 +243,15 @@ impl MetalTexture {
         if let Some(label) = label {
             value.setLabel(Some(&NSString::from_str(label)));
         }
-        Self(value)
+        Self {
+            native: value,
+            pixel_buffer: None,
+        }
+    }
+
+    pub(crate) fn with_pixel_buffer(mut self, owner: Arc<dyn Send + Sync>) -> Self {
+        self.pixel_buffer = Some(owner);
+        self
     }
 
     /// The texture as an argument to an encoder command or a pass-descriptor setter, the only
@@ -246,7 +259,7 @@ impl MetalTexture {
     /// `setLabel` and `setPurgeableState`, are never called through it; nothing but convention
     /// enforces this, as objc2-metal's setters need the protocol object itself.
     pub(crate) fn argument(&self) -> &ProtocolObject<dyn MTLTexture> {
-        &self.0
+        &self.native
     }
 }
 

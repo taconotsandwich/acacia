@@ -31,7 +31,7 @@ Package: `acacia-rendering`. Zone: runtime.
 | `frame_upload_batch`, `upload_snapshot`, `frame_slots`, `streamed_buffer` | CPU writes: one transfer packet per frame, uploads skipped when bytes match, per-frame copies of rewritten buffers |
 | `surface` | `Surface` and `SurfaceFrame`; the swapchain format for a `ColorSpace`; presentation inside a submission |
 | `texture_exchange`, `shared_texture` | `TextureProducer`, `TextureConsumer`, `ExchangeView` (`Whole` / `TwoPlane` for `Nv12`) on one device; exported texture memory |
-| `readback`, `timestamp_query` | `ReadbackRegistry`, `read_texture_rgba8` and `read_exchange_nv12`; `TimestampQueryPool` |
+| `readback`, `timestamp_query` | `ReadbackRegistry`, `read_texture_rgba8` and `read_exchange_nv12` for either one multiplanar texture or two whole plane textures; `TimestampQueryPool` |
 | `texture_format`, `runtime_texture`, `render_texture`, `runtime_info` | Script-facing `TextureFormat`, `RuntimeTextureRegistry`, and `RenderTextureRegistry`; internal `GraphicsRuntimeInfo` |
 | `compute_shader`, `compute_buffer` | With `compute`: `ComputeShaderRegistry`, `ComputeBufferRegistry`; `compute_shader::dispatch` holds `ComputeDispatchQueue` and `execute_compute_dispatches` |
 | `plugin` | `GpuPlugin` and `GpuComputePlugin` |
@@ -92,7 +92,9 @@ Package: `acacia-rendering`. Zone: runtime.
    submits, and consumes its writes even when validation fails.
 7. Texture exchange: `texture_exchange_over` builds `ExchangeView::TwoPlane`
    (`Plane0`/`R8Unorm`, `Plane1`/`Rg8Unorm`) for `Nv12` and `Whole`
-   otherwise. `mark_lent` protects published frames outside `latest`; a
+   otherwise. On macOS an immutable exchange slot can pair native luma and
+   chroma textures from the same decoder surface. Both are sampled in place
+   and read back individually when CPU pixels are requested. `mark_lent` protects published frames outside `latest`; a
    slot waits for sampling submissions to finish before reuse (2–3 slots).
 8. `ReadbackRegistry::attach_texture` submits its copy before returning,
    so the texture can be presented right after; only the wait runs on an

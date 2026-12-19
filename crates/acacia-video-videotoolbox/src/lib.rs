@@ -36,14 +36,14 @@ mod hardware;
 /// [`DecodeOptions::threads`](acacia_video::DecodeOptions::threads) does not
 /// apply to this backend. VideoToolbox schedules one hardware decode engine;
 /// it does not expose a software thread pool for a caller to size.
-pub fn backend() -> Option<Arc<dyn DecodeBackend>> {
+pub fn backend(gpu: Option<&acacia_gpu::GpuDevice>) -> Option<Arc<dyn DecodeBackend>> {
     #[cfg(all(
         target_vendor = "apple",
         target_arch = "aarch64",
         not(any(target_os = "watchos", target_os = "tvos"))
     ))]
     {
-        Some(Arc::new(hardware::VideoToolboxBackend))
+        Some(Arc::new(hardware::VideoToolboxBackend(gpu.cloned())))
     }
     #[cfg(not(all(
         target_vendor = "apple",
@@ -51,6 +51,7 @@ pub fn backend() -> Option<Arc<dyn DecodeBackend>> {
         not(any(target_os = "watchos", target_os = "tvos"))
     )))]
     {
+        let _ = gpu;
         None
     }
 }

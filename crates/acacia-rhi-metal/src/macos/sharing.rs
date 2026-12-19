@@ -131,6 +131,10 @@ fn mach_port(surface: &IOSurfaceRef) -> Option<MachSendRight> {
     (port != 0).then(|| unsafe { MachSendRight::from_raw(port) })
 }
 
+fn plane_row_fits(width: u32, texel_bytes: usize, element_bytes: usize, stride: usize) -> bool {
+    element_bytes == texel_bytes && stride >= width as usize * texel_bytes
+}
+
 impl MetalDevice {
     pub(crate) fn create_shared_texture_impl(
         &self,
@@ -163,7 +167,7 @@ impl MetalDevice {
         let port = mach_port(&surface).ok_or(RhiError::Unsupported {
             operation: "handing an IOSurface to another process",
         })?;
-        let value = self.texture_on_surface(descriptor, &surface)?;
+        let value = self.texture_on_surface(descriptor, &surface, 0)?;
         let layout = ExportedLayout::of(self.native.registryID(), descriptor).encode();
         let handle = self.insert_shared_texture(descriptor, value);
         Ok((
@@ -198,11 +202,53 @@ impl MetalDevice {
                 actual,
             }));
         }
-        let value = self.texture_on_surface(descriptor, &surface)?;
+        let value = self.texture_on_surface(descriptor, &surface, 0)?;
         Ok(self.insert_shared_texture(descriptor, value))
     }
 
-    fn texture_on_surface(&self, descriptor: &TextureDescriptor, surface: &IOSurfaceRef) -> RhiResult<MetalTexture> {
+    pub(crate) fn import_nv12_plane_impl(
+        &self,
+        descriptor: &TextureDescriptor,
+        port: &MachSendRight,
+        pixel_buffer: Arc<dyn Send + Sync>,
+    ) -> RhiResult<TextureHandle> {
+        use acacia_rhi::TextureFormat;
+        validate_texture_descriptor(descriptor, &self.info.capabilities)?;
+        validate_shared_texture_descriptor(descriptor)?;
+        let mismatch = || invalid(DescriptorValidationError::SharedTextureDescriptorMismatch);
+        let (plane, bytes) = match descriptor.format {
+            TextureFormat::R8Unorm => (0, 1),
+            TextureFormat::Rg8Unorm => (1, 2),
+            _ => return Err(mismatch()),
+        };
+        let surface = IOSurfaceRef::lookup_from_mach_port(port.as_raw())
+            .ok_or(invalid(DescriptorValidationError::SharedMemoryMachPortMissingIOSurface))?;
+        if descriptor.usage != acacia_rhi::backend::NV12_PLANE_USAGE
+            || surface.plane_count() != 2
+            || !matches!(surface.pixel_format().to_be_bytes(), [b'4', b'2', b'0', b'v' | b'f'])
+            || surface.width_of_plane(plane) != descriptor.size.width as usize
+            || surface.height_of_plane(plane) != descriptor.size.height as usize
+            || !plane_row_fits(
+                descriptor.size.width,
+                bytes,
+                surface.bytes_per_element_of_plane(plane),
+                surface.bytes_per_row_of_plane(plane),
+            )
+        {
+            return Err(mismatch());
+        }
+        let value = self
+            .texture_on_surface(descriptor, &surface, plane)?
+            .with_pixel_buffer(pixel_buffer);
+        Ok(self.insert_shared_texture(descriptor, value))
+    }
+
+    fn texture_on_surface(
+        &self,
+        descriptor: &TextureDescriptor,
+        surface: &IOSurfaceRef,
+        plane: usize,
+    ) -> RhiResult<MetalTexture> {
         let native = MTLTextureDescriptor::new();
         native.setPixelFormat(metal_pixel_format(descriptor.format));
         native.setTextureType(texture_type(descriptor));
@@ -220,7 +266,7 @@ impl MetalDevice {
         // The texture retains the surface for as long as it lives.
         let value = self
             .native
-            .newTextureWithDescriptor_iosurface_plane(&native, surface, 0)
+            .newTextureWithDescriptor_iosurface_plane(&native, surface, plane)
             .ok_or(RhiError::Unsupported {
                 operation: "shared textures of this format and usage",
             })?;

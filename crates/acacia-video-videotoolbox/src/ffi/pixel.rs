@@ -1,5 +1,9 @@
 use std::ptr;
 use std::slice;
+use std::sync::Arc;
+
+use acacia_video::{FramePayload, Yuv420Planes};
+use objc2_core_foundation::{CFRetained, CFType};
 
 use acacia_video::{ColorMatrix, ColorPrimaries, ColorRange, FrameColor, TransferFunction, VideoError};
 
@@ -10,9 +14,7 @@ const NV12_FULL_RANGE: u32 = u32::from_be_bytes(*b"420f");
 const READ_ONLY_LOCK: u64 = 1;
 
 pub(crate) struct RawFrame {
-    pub(crate) y: Vec<u8>,
-    pub(crate) u: Vec<u8>,
-    pub(crate) v: Vec<u8>,
+    pub(crate) payload: FramePayload,
     pub(crate) width: u32,
     pub(crate) height: u32,
     pub(crate) color: FrameColor,
@@ -20,33 +22,97 @@ pub(crate) struct RawFrame {
     pub(crate) duration: Option<f64>,
 }
 
-pub(super) fn copy_pixel_buffer(
-    buffer: b::CVImageBufferRef,
+struct PixelBuffer(CFRetained<CFType>);
+
+// SAFETY: Only a completed decoder output can construct this wrapper. Its
+// retained reference prevents the pool from overwriting the image. Metal
+// only samples it, and the CPU fallback locks it read-only before access.
+unsafe impl Send for PixelBuffer {}
+// SAFETY: Shared owners only hold the image alive until GPU retirement.
+// No writable base address or mutable CF reference is exposed.
+unsafe impl Sync for PixelBuffer {}
+
+pub(super) struct DecodedImage {
+    pixel: Arc<PixelBuffer>,
     pts: Option<f64>,
     duration: Option<f64>,
-) -> Result<RawFrame, VideoError> {
-    let lock = PixelLock::new(buffer)?;
-    let copied = copy_locked(buffer, pts, duration);
-    let unlocked = lock.unlock();
-    match (copied, unlocked) {
-        (Ok(frame), Ok(())) => Ok(frame),
-        (Err(error), _) => Err(error),
-        (Ok(_), Err(error)) => Err(error),
+}
+
+impl DecodedImage {
+    /// # Safety
+    /// The callback must lend a live, non-null CVPixelBuffer.
+    pub(super) unsafe fn retain(buffer: b::CVImageBufferRef, pts: Option<f64>, duration: Option<f64>) -> Self {
+        // SAFETY: The callback checked for null and the buffer is a live CF object.
+        let pixel = unsafe { CFRetained::retain(ptr::NonNull::new_unchecked(buffer.cast())) };
+        Self {
+            pixel: Arc::new(PixelBuffer(pixel)),
+            pts,
+            duration,
+        }
+    }
+
+    pub(super) fn into_frame(self, gpu: Option<&acacia_gpu::GpuDevice>) -> Result<RawFrame, VideoError> {
+        let buffer = super::cf_ptr(&self.pixel.0);
+        // SAFETY: CoreVideo permits metadata reads without locking pixel storage.
+        // The retained buffer stays alive through the import or planar copy.
+        let (width, height, format, planes) = unsafe {
+            (
+                b::cv_pixel_buffer_get_width(buffer),
+                b::cv_pixel_buffer_get_height(buffer),
+                b::cv_pixel_buffer_get_pixel_format_type(buffer),
+                b::cv_pixel_buffer_get_plane_count(buffer),
+            )
+        };
+        let range = validate_header(format, planes)?;
+        let color = frame_color(buffer, range, width, height)?;
+        let width = u32::try_from(width).map_err(|_| VideoError::Decode("pixel width exceeds u32".into()))?;
+        let height = u32::try_from(height).map_err(|_| VideoError::Decode("pixel height exceeds u32".into()))?;
+        #[cfg(target_os = "macos")]
+        let imported = gpu.and_then(|gpu| self.import(gpu, width, height));
+        #[cfg(not(target_os = "macos"))]
+        let imported = {
+            let _ = gpu;
+            None
+        };
+        let payload = match imported {
+            Some(frame) => FramePayload::GpuNv12(frame),
+            None => {
+                let lock = PixelLock::new(buffer)?;
+                let planes = copy_locked(buffer, width as usize, height as usize)?;
+                lock.unlock()?;
+                FramePayload::Yuv420Planar(planes)
+            }
+        };
+        Ok(RawFrame {
+            payload,
+            width,
+            height,
+            color,
+            pts: self.pts,
+            duration: self.duration,
+        })
+    }
+
+    #[cfg(target_os = "macos")]
+    fn import(&self, gpu: &acacia_gpu::GpuDevice, width: u32, height: u32) -> Option<acacia_video::GpuNv12Frame> {
+        // SAFETY: The pixel buffer owns the borrowed surface for this entire call.
+        let surface = unsafe { b::cv_pixel_buffer_get_io_surface(super::cf_ptr(&self.pixel.0)) };
+        if surface.is_null() {
+            return None;
+        }
+        // SAFETY: The surface is live. Create transfers one send right on success.
+        let name = unsafe { b::io_surface_create_mach_port(surface) };
+        if name == 0 {
+            return None;
+        }
+        // SAFETY: Only this guard takes the user reference returned by Create.
+        let port = unsafe { acacia_rhi::MachSendRight::from_raw(name) };
+        let (frame, consumer) = gpu.import_nv12_surface(&port, self.pixel.clone(), width, height).ok()?;
+        Some(acacia_video::GpuNv12Frame { frame, consumer })
     }
 }
 
-fn copy_locked(buffer: b::CVImageBufferRef, pts: Option<f64>, duration: Option<f64>) -> Result<RawFrame, VideoError> {
-    // SAFETY: PixelLock keeps this valid borrowed CVPixelBuffer locked for CPU
-    // reads, so its immutable dimensions, format, and plane count may be read.
-    let (width, height, format, plane_count) = unsafe {
-        (
-            b::cv_pixel_buffer_get_width(buffer),
-            b::cv_pixel_buffer_get_height(buffer),
-            b::cv_pixel_buffer_get_pixel_format_type(buffer),
-            b::cv_pixel_buffer_get_plane_count(buffer),
-        )
-    };
-    let range = validate_header(format, plane_count)?;
+fn copy_locked(buffer: b::CVImageBufferRef, width: usize, height: usize) -> Result<Yuv420Planes, VideoError> {
     // SAFETY: The validated buffer is 420v with exactly two planes, so indices
     // zero and one are in range while PixelLock keeps their storage accessible.
     let layout = unsafe {
@@ -71,15 +137,12 @@ fn copy_locked(buffer: b::CVImageBufferRef, pts: Option<f64>, duration: Option<f
     copy_plane(layout.y_base, layout.y_stride, layout.width, layout.height, &mut y)?;
     copy_chroma(&layout, &mut u, &mut v)?;
 
-    Ok(RawFrame {
+    Ok(Yuv420Planes {
         y,
         u,
         v,
-        width: u32::try_from(layout.width).map_err(|_| VideoError::Decode("420v pixel width exceeds u32".into()))?,
-        height: u32::try_from(layout.height).map_err(|_| VideoError::Decode("420v pixel height exceeds u32".into()))?,
-        color: frame_color(buffer, range, layout.width, layout.height)?,
-        pts,
-        duration,
+        y_stride: width,
+        uv_stride: width.div_ceil(2),
     })
 }
 

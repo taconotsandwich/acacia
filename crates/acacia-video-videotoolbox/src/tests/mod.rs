@@ -11,7 +11,7 @@ mod seek_contract;
 #[test]
 fn constructor_matches_supported_target() {
     assert_eq!(
-        backend().is_some(),
+        backend(None).is_some(),
         cfg!(all(
             target_vendor = "apple",
             target_arch = "aarch64",
@@ -22,7 +22,7 @@ fn constructor_matches_supported_target() {
 
 #[test]
 fn probe_matches_software_media_answers_and_is_not_terminal() {
-    let backend = VideoToolboxBackend;
+    let backend = VideoToolboxBackend(None);
     assert_eq!(
         backend.probe(&DecodeRequest::new(VideoCodec::Vp9, VideoContainer::Mp4, 64, 64,)),
         Err(Unsupported::Codec(VideoCodec::Vp9))
@@ -64,10 +64,22 @@ mod apple {
 
     #[test]
     fn probe_reports_the_device_answer() {
-        let backend = backend().expect("Apple targets carry the VideoToolbox backend");
+        let backend = backend(None).expect("Apple targets carry the VideoToolbox backend");
         let result = backend.probe(&request());
         eprintln!("VideoToolbox AV1 hardware probe: {result:?}");
         assert!(matches!(result, Ok(()) | Err(Unsupported::NoDeviceSupport(_))));
+        #[cfg(target_os = "macos")]
+        if result.is_ok() {
+            let gpu = acacia_gpu::GpuDevice::new(None).expect("Metal renderer");
+            let native = super::backend(Some(&gpu)).unwrap();
+            let mut decoder = native.open(fixture_source(), DecodeOptions::default()).unwrap();
+            let first = decoder.next_frame().unwrap().expect("decoded picture");
+            let FramePayload::GpuNv12(image) = first.payload else {
+                panic!("a supported Metal decoder must publish an imported surface");
+            };
+            assert_eq!(image.frame.device, gpu.id());
+            assert_eq!(image.consumer.latest().unwrap().texture, image.frame.texture);
+        }
     }
 
     #[test]
@@ -89,11 +101,36 @@ mod apple {
                 .all(|frame| (frame.width, frame.height) == (WIDTH, HEIGHT))
         );
         assert!(decoder.next_frame().expect("stable end of stream").is_none());
+
+        #[cfg(target_os = "macos")]
+        {
+            let gpu = acacia_gpu::GpuDevice::new(None).expect("Metal renderer");
+            let backend = super::backend(Some(&gpu)).expect("hardware backend");
+            let mut native = backend.open(fixture_source(), DecodeOptions::default()).unwrap();
+            let imported = decode_all(native.as_mut());
+            drop(native);
+            assert_eq!(imported.len(), frames.len());
+            for (actual, expected) in imported.iter().zip(&frames) {
+                let FramePayload::GpuNv12(image) = &actual.payload else {
+                    panic!("Metal playback must import the decoded NV12 surface");
+                };
+                assert!(image.frame.is_nv12());
+                assert_eq!(actual.pts, expected.pts);
+                assert_eq!(actual.color, expected.color);
+                let pixels = actual
+                    .to_yuv420_planes()
+                    .expect("retained planes after decoder teardown");
+                let reference = planes(expected);
+                assert_eq!(pixels.y, reference.y);
+                assert_eq!(pixels.u, reference.u);
+                assert_eq!(pixels.v, reference.v);
+            }
+        }
     }
 
     #[test]
     fn forced_registry_selects_videotoolbox_without_software_fallback() {
-        let videotoolbox = backend().expect("Apple targets carry the VideoToolbox backend");
+        let videotoolbox = backend(None).expect("Apple targets carry the VideoToolbox backend");
         let probe = videotoolbox.probe(&request());
         let registry = BackendRegistry::new(vec![
             Arc::clone(&videotoolbox),
@@ -193,7 +230,7 @@ mod apple {
     /// `apple-hardware-av1-decoder` probe found the decoder: there a device
     /// decline is a failure, not a skip.
     fn hardware_backend() -> Arc<dyn DecodeBackend> {
-        let backend = backend().expect("Apple targets carry the VideoToolbox backend");
+        let backend = backend(None).expect("Apple targets carry the VideoToolbox backend");
         match backend.probe(&request()) {
             Ok(()) => backend,
             Err(Unsupported::NoDeviceSupport(detail)) => panic!(

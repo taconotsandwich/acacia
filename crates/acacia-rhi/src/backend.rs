@@ -9,6 +9,11 @@ use crate::{
     TextureDescriptor, TextureHandle, TextureViewDescriptor, TextureViewHandle, VideoDecodeProfile,
 };
 
+/// The only permitted operations on a decoder-owned IOSurface are sampling and readback.
+#[cfg(target_os = "macos")]
+pub const NV12_PLANE_USAGE: crate::TextureUsages =
+    crate::TextureUsages::TEXTURE_BINDING.union(crate::TextureUsages::COPY_SRC);
+
 pub type RhiFuture<'a, T> = Pin<Box<dyn Future<Output = T> + 'a>>;
 
 /// Called once with the bytes of a mapped buffer range.
@@ -183,6 +188,20 @@ pub trait RhiDevice: Send + Sync {
     ) -> RhiResult<TextureHandle> {
         Err(crate::RhiError::Unsupported {
             operation: "shared textures",
+        })
+    }
+
+    /// Import one read-only plane of a decoder-owned NV12 IOSurface. The
+    /// backend holds the pixel buffer until the last sampling submission retires.
+    #[cfg(target_os = "macos")]
+    fn import_nv12_plane(
+        &self,
+        _descriptor: &TextureDescriptor,
+        _port: &crate::MachSendRight,
+        _pixel_buffer: std::sync::Arc<dyn Send + Sync>,
+    ) -> RhiResult<TextureHandle> {
+        Err(crate::RhiError::Unsupported {
+            operation: "NV12 IOSurface import",
         })
     }
 

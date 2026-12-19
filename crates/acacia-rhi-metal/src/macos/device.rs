@@ -162,6 +162,15 @@ impl RhiDevice for MetalDevice {
         self.serialized(|| self.import_shared_texture_impl(descriptor, memory))
     }
 
+    fn import_nv12_plane(
+        &self,
+        descriptor: &TextureDescriptor,
+        port: &acacia_rhi::MachSendRight,
+        pixel_buffer: std::sync::Arc<dyn Send + Sync>,
+    ) -> RhiResult<TextureHandle> {
+        self.serialized(|| self.import_nv12_plane_impl(descriptor, port, pixel_buffer))
+    }
+
     fn create_texture_view(
         &self,
         texture: TextureHandle,
