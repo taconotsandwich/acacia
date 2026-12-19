@@ -456,5 +456,5 @@ mod interpolation;
 #[path = "native_script_rpc/wire.rs"]
 mod wire;
 
-#[path = "native_script_rpc/entity_ref.rs"]
-mod entity_ref;
+#[path = "native_script_rpc/entity.rs"]
+mod entity;

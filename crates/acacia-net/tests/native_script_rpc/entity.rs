@@ -10,7 +10,7 @@ use acacia_net::rpc::{RpcTarget, ScriptRpcError, queue_script_rpc};
 use acacia_script_host::rpc::ScriptRpcInvocationError;
 
 #[test]
-fn a_handler_receives_the_local_entity_an_entity_ref_names() {
+fn a_handler_receives_the_local_entity_for_the_network_id() {
     let (mut server, mut client, entity, replica) = ready_pair();
     client.send(replica, true, |ctx| {
         Player::send_aim(ctx, replica).unwrap();
@@ -62,7 +62,7 @@ fn an_id_the_receiver_does_not_map_arrives_as_none() {
 }
 
 #[test]
-fn a_receiver_that_cannot_reach_its_mappings_rejects_an_entity_ref() {
+fn a_receiver_without_mappings_rejects_a_present_entity() {
     let mut server = Fixture::new(SessionRole::Server);
     let entity = server.spawn();
     server.app.world.remove_resource::<NetworkEntityRegistry>();
@@ -76,5 +76,28 @@ fn a_receiver_that_cannot_reach_its_mappings_rejects_an_entity_ref() {
         );
         // A reference to no entity needs no mappings.
         assert_eq!(decode_arguments(ctx, &[0], Entity::decode), Ok(Entity::PLACEHOLDER));
+    });
+}
+
+#[test]
+fn either_replication_table_can_resolve_a_live_entity() {
+    let (mut server, mut client, entity, replica) = ready_pair();
+    let id = server
+        .app
+        .world
+        .resource::<NetworkEntityRegistry>()
+        .id_for(entity)
+        .unwrap();
+    let mut bytes = Vec::new();
+    encode_bounded_value_into(&Some(id), &mut bytes).unwrap();
+
+    server.app.world.remove_resource::<NetworkEntityMappings>();
+    server.send(entity, false, |ctx| {
+        assert_eq!(decode_arguments(ctx, &bytes, Entity::decode), Ok(entity));
+    });
+
+    client.app.world.remove_resource::<NetworkEntityRegistry>();
+    client.send(replica, false, |ctx| {
+        assert_eq!(decode_arguments(ctx, &bytes, Entity::decode), Ok(replica));
     });
 }

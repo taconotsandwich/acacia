@@ -60,3 +60,16 @@ fn non_zero_exit_variants_carry_their_typed_exit_status() {
         ScriptTestAssemblyError::MissingOutput { ref path } if path == Path::new("missing.dll")
     ));
 }
+
+#[test]
+fn metadata_rejects_a_source_without_a_checkout_or_snapshot_identity() {
+    let source = tempfile::tempdir().unwrap();
+    let paths = script_test_assembly_paths(source.path());
+    let result = super::emit_script_test_metadata(source.path(), &paths, "fixture", true);
+    assert!(matches!(
+        result,
+        Err(ScriptTestAssemblyError::Paths(
+            acacia_paths::AcaciaPathError::UnreadableEngineStamp { .. }
+        ))
+    ));
+}
