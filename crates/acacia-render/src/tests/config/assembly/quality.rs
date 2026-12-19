@@ -17,7 +17,7 @@ fn counting_registry() -> (RenderFeatureConstructorRegistry, Arc<AtomicUsize>) {
     let mut registry = RenderFeatureConstructorRegistry::new();
     for id in FEATURES {
         let constructed = Arc::clone(&constructed);
-        registry.register(id, move |_settings, _context| {
+        registry.register(RenderFeatureDescriptor::new(id, "PresenceFeatureAsset"), move |_kind| {
             constructed.fetch_add(1, Ordering::Relaxed);
             Ok(presence(id))
         });
@@ -105,6 +105,14 @@ fn a_level_replaces_only_the_defaults_and_render_target_values_it_sets() {
     let low = baked("low-3d", "AcaciaRenderer3DAsset", &["acacia::tonemap"]);
     let sprites = baked("sprites-2d", "AcaciaRenderer2DAsset", &["acacia::ssr"]);
     let mut world = world_with_live_renderer();
+    // The built-in 2D renderer hosts the 2D default through its sprites,
+    // the feature that serves Camera2D alone.
+    world.insert_resource(presence_registry(&[
+        FEATURES[0],
+        FEATURES[1],
+        FEATURES[2],
+        "acacia::sprites",
+    ]));
     let mut renderers = CameraRenderers::default();
     let mut builtin_2d = AcaciaRenderer::new();
     builtin_2d.add_feature(presence("acacia::sprites"));

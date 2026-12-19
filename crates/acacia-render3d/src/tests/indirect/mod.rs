@@ -369,3 +369,25 @@ fn set_config_resets_only_when_config_changes() {
     assert_eq!(buf.batch_count(), 0);
     assert_eq!(buf.config(), next);
 }
+
+#[test]
+fn applied_settings_size_the_indirect_arguments() {
+    let mut feature = AcaciaIndirectDrawFeature::new();
+    let schema = std::sync::Arc::new(feature.settings_schema());
+    let block = |settings: acacia_binary::Table| acacia_render::config::settings::settings_block(&schema, &settings);
+
+    feature
+        .apply_settings(&block(acacia_binary::Table::new()).unwrap())
+        .unwrap();
+    assert_eq!(feature.indirect_args_size(), 100_000 * 20);
+
+    let settings = acacia_binary::Table::from([
+        ("max_draws".to_owned(), acacia_binary::Value::Integer(8)),
+        ("compact_draws".to_owned(), acacia_binary::Value::Boolean(false)),
+    ]);
+    feature.apply_settings(&block(settings).unwrap()).unwrap();
+    assert_eq!(feature.indirect_args_size(), 8 * 20);
+
+    let none = acacia_binary::Table::from([("max_draws".to_owned(), acacia_binary::Value::Integer(0))]);
+    assert!(block(none).is_err());
+}

@@ -104,12 +104,9 @@ fn persistence_protection(persistence: &PersistenceSection) -> Result<Persistenc
 /// rendering path cannot draw without.
 #[cfg(feature = "acacia-rendering")]
 fn project_renderers(ctx: &BuildContext) -> Result<(RendererManifest, Vec<String>), BuildError> {
-    let renderers = acacia_render::config::compile_project_renderers(
-        &ctx.project_dir,
-        &ctx.import_target()?,
-        ctx.engine_packages.enabled(),
-    )?;
-    let registry = linked_feature_constructors();
+    let registry = render_features(ctx);
+    let renderers =
+        acacia_render::config::compile_project_renderers(&ctx.project_dir, &ctx.import_target()?, &registry)?;
     let warnings = acacia_render::config::check_renderers_on_webgpu(&renderers, &registry)?
         .into_iter()
         .map(|diagnostic| format!("{}: {diagnostic}", ctx.target.as_str()))
@@ -117,18 +114,27 @@ fn project_renderers(ctx: &BuildContext) -> Result<(RendererManifest, Vec<String
     Ok((renderers, warnings))
 }
 
-/// The constructors of the render features whose packages this build links.
+/// The render features the player's packages register, each with its
+/// descriptor, as their plugins register them in the player: the features a
+/// renderer the build bakes can name.
 #[cfg(feature = "acacia-rendering")]
-fn linked_feature_constructors() -> acacia_render::config::RenderFeatureConstructorRegistry {
-    let packages: &[fn(&mut acacia_render::config::RenderFeatureConstructorRegistry)] = &[
-        #[cfg(feature = "acacia-post")]
-        acacia_post::register_authored_feature_constructors,
-        #[cfg(feature = "acacia-rendering3d")]
-        acacia_material::register_authored_feature_constructors,
-    ];
+pub(super) fn render_features(ctx: &BuildContext) -> acacia_render::config::RenderFeatureConstructorRegistry {
     let mut registry = acacia_render::config::RenderFeatureConstructorRegistry::new();
-    for register in packages {
-        register(&mut registry);
+    #[cfg(feature = "acacia-post")]
+    if ctx.runtime_includes("acacia-post") {
+        acacia_post::register_authored_feature_constructors(&mut registry);
+    }
+    #[cfg(feature = "acacia-rendering3d")]
+    if ctx.runtime_includes("acacia-rendering3d") {
+        acacia_material::register_authored_feature_constructors(&mut registry);
+    }
+    #[cfg(feature = "acacia-rendering2d")]
+    if ctx.runtime_includes("acacia-rendering2d") {
+        acacia_render2d::register_authored_feature_constructors(&mut registry);
+    }
+    #[cfg(feature = "acacia-ui")]
+    if ctx.runtime_includes("acacia-ui") {
+        acacia_ui_paint::register_authored_feature_constructors(&mut registry);
     }
     registry
 }

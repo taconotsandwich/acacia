@@ -102,7 +102,7 @@ pub use scene_color::{
 #[cfg(feature = "shader-authoring")]
 pub use shader_registry::SHADER_VARIANT_SETS;
 pub use shadow_feature::{AcaciaShadowFeature, ShadowDepthPipelineRes, point_cube_resolution, spot_array_resolution};
-pub use sky_feature::{AcaciaSkyFeature, CloudQuality, SkyFeatureSettingsError, SkyboxParams, SkyboxPipelineRes};
+pub use sky_feature::{AcaciaSkyFeature, CloudQuality, SkyboxParams, SkyboxPipelineRes};
 pub use skybox_load::{SkyboxLoadState, load_skybox_cubemap};
 pub use sort_key::SortKey;
 pub use stylized::{StylizedMaterial, StylizedMaterialUniforms, StylizedPipelineRes};

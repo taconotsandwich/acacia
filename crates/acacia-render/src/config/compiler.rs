@@ -3,13 +3,23 @@ use std::collections::HashSet;
 use acacia_binary::{Table, Value};
 use serde::Deserialize;
 
-use super::catalog::{authored_feature_descriptor, normalize_feature_settings};
-use super::validation::{validate_authored_pipeline_order, validate_renderer_asset_type};
-use super::{AcaciaRenderFeatureConfig, AcaciaRendererConfig, AuthoredFeatureDomain, RenderConfigError};
+use super::settings::{settings_block, settings_table};
+use super::validation::validate_renderer_asset_type;
+use super::{AcaciaRenderFeatureConfig, AcaciaRendererConfig, RenderConfigError, RenderFeatureConstructorRegistry};
 use crate::{CameraSourceKind, RenderPassEvent, RenderingPath};
 
+/// The keys of an authored feature asset that place and enable the feature
+/// rather than set it.
+const FEATURE_ENTRY_KEYS: [&str; 4] = ["type", "enabled", "event", "order"];
+
+/// Compile the authored renderer `renderer` against the features and
+/// renderer settings `registry` holds, resolving each feature asset it lists
+/// through `resolve_feature`. Each feature's settings, and the renderer's
+/// own settings, are checked against their schemas and written with every
+/// field the asset leaves out at its default.
 pub fn compile_authored_renderer<F>(
     renderer: &Table,
+    registry: &RenderFeatureConstructorRegistry,
     mut resolve_feature: F,
 ) -> Result<AcaciaRendererConfig, RenderConfigError>
 where
@@ -29,7 +39,7 @@ where
             });
         }
     };
-    reject_unknown_renderer_fields(renderer, context)?;
+    let settings = renderer_settings(renderer, registry, context)?;
 
     let rendering_path = if context == CameraSourceKind::Camera3D {
         Some(renderer_integer(
@@ -42,16 +52,6 @@ where
     };
     if rendering_path.is_some_and(|path| RenderingPath::from_authored(path).is_none()) {
         return Err(RenderConfigError::InvalidCompilerRenderingPath);
-    }
-    let isometric_angle = if context == CameraSourceKind::Camera2D {
-        Some(renderer_number(renderer, "isometric_angle", 45.0)?)
-    } else {
-        None
-    };
-    if let Some(angle) = isometric_angle
-        && (!angle.is_finite() || !(0.0..=90.0).contains(&angle))
-    {
-        return Err(RenderConfigError::InvalidIsometricAngle { angle });
     }
 
     let feature_refs = feature_references(renderer)?;
@@ -70,35 +70,40 @@ where
                 source,
             })?;
         let authored_type = required_string(&feature, "type")?;
-        let descriptor =
-            authored_feature_descriptor(authored_type).ok_or_else(|| RenderConfigError::UnknownFeatureAssetType {
+        let descriptor = registry.descriptor_for_asset_type(authored_type).ok_or_else(|| {
+            RenderConfigError::UnknownFeatureAssetType {
                 reference: feature_ref.to_owned(),
                 authored_type: authored_type.to_owned(),
-            })?;
-        validate_feature_domain(context, descriptor.domain, feature_ref, authored_type)?;
-        if !seen_ids.insert(descriptor.feature_id) {
+            }
+        })?;
+        if !descriptor.serves(context) {
+            return Err(RenderConfigError::IncompatibleFeatureDomain {
+                reference: feature_ref.to_owned(),
+                authored_type: authored_type.to_owned(),
+                renderer: renderer_asset_type(context),
+            });
+        }
+        if !seen_ids.insert(descriptor.id()) {
             return Err(RenderConfigError::DuplicateFeatureId {
-                feature_id: descriptor.feature_id,
+                feature_id: descriptor.id(),
             });
         }
 
         let enabled = optional_bool(&feature, "enabled", true)?;
-        if enabled && !descriptor.replacement_supported {
-            return Err(RenderConfigError::UnsupportedFeature {
-                reference: feature_ref.to_owned(),
-                feature_id: descriptor.feature_id,
-            });
-        }
-        let settings = normalize_feature_settings(descriptor, &feature).map_err(|source| {
-            RenderConfigError::InvalidFeatureSettings {
-                reference: feature_ref.to_owned(),
-                source,
-            }
-        })?;
+        let authored_settings: Table = feature
+            .iter()
+            .filter(|(key, _)| !FEATURE_ENTRY_KEYS.contains(&key.as_str()))
+            .map(|(key, value)| (key.clone(), value.clone()))
+            .collect();
+        let invalid = |source| RenderConfigError::InvalidFeatureSettings {
+            reference: feature_ref.to_owned(),
+            source,
+        };
+        let block = descriptor.settings_block(&authored_settings).map_err(invalid)?;
         compiled.push(AcaciaRenderFeatureConfig {
-            id: descriptor.feature_id.to_string(),
+            id: descriptor.id().to_string(),
             enabled,
-            settings,
+            settings: settings_table(&block).map_err(invalid)?,
             event: feature_event(&feature, feature_ref)?,
             order: feature_order(&feature)?,
         });
@@ -107,12 +112,74 @@ where
     let config = AcaciaRendererConfig {
         asset_type: Some(asset_type.to_string()),
         rendering_path,
-        isometric_angle,
+        settings,
         features: compiled,
     };
     validate_renderer_asset_type(&config)?;
-    validate_authored_pipeline_order(&config)?;
     Ok(config)
+}
+
+/// The renderer settings of `renderer`, a renderer of camera kind `context`:
+/// every key but those every renderer has and the 3D rendering path, read
+/// against the kind's renderer settings schema and written with each field
+/// at its value or default. A key only another kind's schema has is the
+/// error that it belongs to that kind's renderer.
+fn renderer_settings(
+    renderer: &Table,
+    registry: &RenderFeatureConstructorRegistry,
+    context: CameraSourceKind,
+) -> Result<Table, RenderConfigError> {
+    const SHARED: &[&str] = &["type", "feature_assets"];
+    const RENDERER_3D_ONLY: &[&str] = &["rendering_path"];
+
+    let schema = registry.renderer_settings(context);
+    let mut authored = Table::new();
+    for (key, value) in renderer {
+        if SHARED.contains(&key.as_str()) {
+            continue;
+        }
+        if RENDERER_3D_ONLY.contains(&key.as_str()) {
+            if context == CameraSourceKind::Camera3D {
+                continue;
+            }
+            return Err(RenderConfigError::RendererFieldWrongType {
+                field: key.clone(),
+                renderer: renderer_asset_type(CameraSourceKind::Camera3D),
+            });
+        }
+        if schema.is_some_and(|schema| schema.field_index(key).is_some()) {
+            authored.insert(key.clone(), value.clone());
+            continue;
+        }
+        let other = [CameraSourceKind::Camera3D, CameraSourceKind::Camera2D]
+            .into_iter()
+            .filter(|kind| *kind != context)
+            .find(|kind| {
+                registry
+                    .renderer_settings(*kind)
+                    .is_some_and(|schema| schema.field_index(key).is_some())
+            });
+        return Err(match other {
+            Some(kind) => RenderConfigError::RendererFieldWrongType {
+                field: key.clone(),
+                renderer: renderer_asset_type(kind),
+            },
+            None => RenderConfigError::UnknownRendererField { field: key.clone() },
+        });
+    }
+    let Some(schema) = schema else {
+        return Ok(Table::new());
+    };
+    let invalid = |source| RenderConfigError::InvalidRendererSettings { source };
+    let block = settings_block(schema, &authored).map_err(invalid)?;
+    settings_table(&block).map_err(invalid)
+}
+
+fn renderer_asset_type(kind: CameraSourceKind) -> &'static str {
+    match kind {
+        CameraSourceKind::Camera3D => "AcaciaRenderer3DAsset",
+        CameraSourceKind::Camera2D => "AcaciaRenderer2DAsset",
+    }
 }
 
 /// The event a feature asset places its feature at, saved by name, if it
@@ -147,32 +214,6 @@ fn feature_order(feature: &Table) -> Result<Option<i32>, RenderConfigError> {
         .ok_or(RenderConfigError::ExpectedIntegerField { key: "order" })
 }
 
-fn validate_feature_domain(
-    context: CameraSourceKind,
-    domain: AuthoredFeatureDomain,
-    feature_ref: &str,
-    authored_type: &str,
-) -> Result<(), RenderConfigError> {
-    let valid = matches!(domain, AuthoredFeatureDomain::Shared)
-        || matches!(
-            (context, domain),
-            (CameraSourceKind::Camera3D, AuthoredFeatureDomain::Renderer3D)
-                | (CameraSourceKind::Camera2D, AuthoredFeatureDomain::Renderer2D)
-        );
-    if valid {
-        return Ok(());
-    }
-    let renderer = match context {
-        CameraSourceKind::Camera3D => "AcaciaRenderer3DAsset",
-        CameraSourceKind::Camera2D => "AcaciaRenderer2DAsset",
-    };
-    Err(RenderConfigError::IncompatibleFeatureDomain {
-        reference: feature_ref.to_owned(),
-        authored_type: authored_type.to_owned(),
-        renderer,
-    })
-}
-
 fn feature_references(renderer: &Table) -> Result<Vec<&str>, RenderConfigError> {
     let Some(value) = renderer.get("feature_assets") else {
         return Ok(Vec::new());
@@ -193,38 +234,6 @@ fn feature_references(renderer: &Table) -> Result<Vec<&str>, RenderConfigError> 
             Ok(reference)
         })
         .collect()
-}
-
-fn reject_unknown_renderer_fields(renderer: &Table, context: CameraSourceKind) -> Result<(), RenderConfigError> {
-    const SHARED: &[&str] = &["type", "feature_assets"];
-    const RENDERER_3D_ONLY: &[&str] = &["rendering_path"];
-    const RENDERER_2D_ONLY: &[&str] = &["isometric_angle"];
-
-    for key in renderer.keys() {
-        if SHARED.contains(&key.as_str()) {
-            continue;
-        }
-        if RENDERER_3D_ONLY.contains(&key.as_str()) {
-            if context == CameraSourceKind::Camera3D {
-                continue;
-            }
-            return Err(RenderConfigError::RendererFieldWrongType {
-                field: key.clone(),
-                renderer: "AcaciaRenderer3DAsset",
-            });
-        }
-        if RENDERER_2D_ONLY.contains(&key.as_str()) {
-            if context == CameraSourceKind::Camera2D {
-                continue;
-            }
-            return Err(RenderConfigError::RendererFieldWrongType {
-                field: key.clone(),
-                renderer: "AcaciaRenderer2DAsset",
-            });
-        }
-        return Err(RenderConfigError::UnknownRendererField { field: key.clone() });
-    }
-    Ok(())
 }
 
 fn required_string<'a>(table: &'a Table, key: &'static str) -> Result<&'a str, RenderConfigError> {

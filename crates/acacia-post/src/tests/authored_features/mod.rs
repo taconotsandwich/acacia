@@ -1,30 +1,184 @@
-use super::*;
-use acacia_render::CameraSourceKind;
-use acacia_render::config::authored_feature_catalog;
+use acacia_binary::{Table, Value};
+use acacia_render::config::{FeatureSettingError, RenderConfigError, RenderFeatureDescriptor};
+use acacia_render::{AcaciaRenderFeature, CameraSourceKind};
 
-#[test]
-fn registers_exactly_the_post_catalog_features() {
+use super::*;
+use crate::{AntiAliasingMode, BloomConfig, ColorGradingMode};
+
+fn registry() -> RenderFeatureConstructorRegistry {
     let mut registry = RenderFeatureConstructorRegistry::new();
     register_authored_feature_constructors(&mut registry);
+    registry
+}
 
-    for descriptor in authored_feature_catalog() {
-        let expected = descriptor.required_package == "acacia-post";
+#[test]
+fn registers_the_post_effects_for_both_camera_kinds_by_their_asset_types() {
+    let registry = registry();
+    let described: Vec<_> = registry
+        .descriptors()
+        .iter()
+        .map(|descriptor| (descriptor.id(), descriptor.asset_type()))
+        .collect();
+
+    assert_eq!(
+        described,
+        [
+            ("acacia::anti_aliasing", "AcaciaAntiAliasingFeatureAsset"),
+            ("acacia::bloom", "AcaciaBloomFeatureAsset"),
+            ("acacia::color_grading", "AcaciaColorGradingFeatureAsset"),
+            ("acacia::composite", "AcaciaCompositeFeatureAsset"),
+            ("acacia::tonemap", "AcaciaTonemapFeatureAsset"),
+        ]
+    );
+    for descriptor in registry.descriptors() {
+        assert!(descriptor.serves(CameraSourceKind::Camera3D), "{}", descriptor.id());
+        assert!(descriptor.serves(CameraSourceKind::Camera2D), "{}", descriptor.id());
+    }
+}
+
+#[test]
+fn each_descriptor_declares_what_its_feature_does() {
+    let registry = registry();
+    for descriptor in registry.descriptors() {
+        let feature = registry
+            .construct(descriptor.id(), &Table::new(), CameraSourceKind::Camera2D)
+            .expect("constructs from its schema's defaults");
+        assert_eq!(feature.id(), descriptor.id());
         assert_eq!(
-            registry.contains(descriptor.feature_id),
-            expected,
-            "feature {} presence must match its acacia-post ownership",
-            descriptor.feature_id
+            **descriptor.settings_schema(),
+            feature.settings_schema(),
+            "{}",
+            feature.id()
+        );
+        assert_eq!(descriptor.event(), feature.event(), "{}", feature.id());
+        assert_eq!(descriptor.order(), feature.order(), "{}", feature.id());
+        assert_eq!(
+            descriptor.rendering_paths(),
+            feature.rendering_paths(),
+            "{}",
+            feature.id()
         );
     }
 }
 
 #[test]
-fn constructs_a_feature_from_empty_settings() {
-    let mut registry = RenderFeatureConstructorRegistry::new();
-    register_authored_feature_constructors(&mut registry);
+fn the_effects_zones_blend_declare_their_overrides() {
+    let registry = registry();
+    let zone = |id| registry.descriptor(id).and_then(RenderFeatureDescriptor::zone_override);
 
-    let feature = registry
-        .construct("acacia::bloom", &Table::new(), CameraSourceKind::Camera3D)
-        .expect("bloom constructs from empty settings");
-    assert_eq!(feature.id(), "acacia::bloom");
+    assert_eq!(zone("acacia::bloom"), Some("acacia.post.Bloom"));
+    assert_eq!(zone("acacia::color_grading"), Some("acacia.post.ColorGrading"));
+    assert_eq!(zone("acacia::tonemap"), Some("acacia.post.Tonemap"));
+    assert_eq!(zone("acacia::anti_aliasing"), None);
+    assert_eq!(zone("acacia::composite"), None);
+}
+
+#[test]
+fn the_schema_defaults_are_those_a_feature_asset_saves() {
+    let registry = registry();
+    let defaults = |id| {
+        let descriptor = registry.descriptor(id).expect("registered");
+        acacia_render::config::settings::settings_table(&descriptor.settings_block(&Table::new()).unwrap()).unwrap()
+    };
+
+    let bloom = defaults("acacia::bloom");
+    assert_eq!(bloom.get("threshold"), Some(&Value::Float(1.0)));
+    assert_eq!(bloom.get("intensity"), Some(&Value::Float(f64::from(0.8_f32))));
+    assert_eq!(bloom.get("scatter"), Some(&Value::Float(f64::from(0.7_f32))));
+    assert_eq!(bloom.get("max_iterations"), Some(&Value::Integer(6)));
+    let grading = defaults("acacia::color_grading");
+    assert_eq!(grading.get("mode"), Some(&Value::Integer(1)));
+    assert_eq!(grading.get("lut"), Some(&Value::String(String::new())));
+    let anti_aliasing = defaults("acacia::anti_aliasing");
+    assert_eq!(anti_aliasing.get("mode"), Some(&Value::Integer(1)));
+    assert_eq!(anti_aliasing.get("quality"), Some(&Value::Integer(2)));
+    assert_eq!(anti_aliasing.get("sharpness"), Some(&Value::Float(f64::from(0.2_f32))));
+    assert_eq!(defaults("acacia::tonemap").get("contrast"), Some(&Value::Float(1.0)));
+    assert!(defaults("acacia::composite").is_empty());
+}
+
+#[test]
+fn applied_settings_reach_the_feature() {
+    let mut bloom = AcaciaBloomFeature::new();
+    let schema = std::sync::Arc::new(bloom.settings_schema());
+    let settings = Table::from([
+        ("threshold".to_owned(), Value::Float(0.25)),
+        ("max_iterations".to_owned(), Value::Integer(3)),
+    ]);
+    let block = acacia_render::config::settings::settings_block(&schema, &settings).unwrap();
+    bloom.apply_settings(&block).unwrap();
+    assert_eq!(
+        bloom.config(),
+        BloomConfig {
+            enabled: true,
+            threshold: 0.25,
+            intensity: 0.8,
+            scatter: 0.7,
+            max_iterations: 3,
+        }
+    );
+
+    let mut grading = AcaciaColorGradingFeature::new();
+    let schema = std::sync::Arc::new(grading.settings_schema());
+    let settings = Table::from([
+        ("mode".to_owned(), Value::Integer(0)),
+        ("contrast".to_owned(), Value::Float(1.5)),
+    ]);
+    grading
+        .apply_settings(&acacia_render::config::settings::settings_block(&schema, &settings).unwrap())
+        .unwrap();
+    assert_eq!(grading.config().mode, ColorGradingMode::Off);
+    assert_eq!(grading.config().contrast, 1.5);
+
+    let mut anti_aliasing = AcaciaAntiAliasingFeature::new();
+    let schema = std::sync::Arc::new(anti_aliasing.settings_schema());
+    let settings = Table::from([("mode".to_owned(), Value::Integer(0))]);
+    anti_aliasing
+        .apply_settings(&acacia_render::config::settings::settings_block(&schema, &settings).unwrap())
+        .unwrap();
+    assert_eq!(anti_aliasing.config().mode, AntiAliasingMode::None);
+}
+
+#[test]
+fn a_lookup_table_or_a_mode_outside_the_schema_is_refused() {
+    let registry = registry();
+    let lut = Table::from([(
+        "lut".to_owned(),
+        Value::String("6f1c3a52-7b5e-4c1d-9f0a-2b8e4d6c1a90".to_owned()),
+    )]);
+    let error = registry
+        .construct("acacia::color_grading", &lut, CameraSourceKind::Camera3D)
+        .map(|_| ())
+        .unwrap_err();
+    assert!(
+        matches!(
+            &error,
+            RenderConfigError::InvalidFeatureSettings {
+                source: FeatureSettingError::UnsupportedValue { key, .. },
+                ..
+            } if key == "lut"
+        ),
+        "{error}"
+    );
+
+    for (id, mode) in [("acacia::color_grading", 2), ("acacia::anti_aliasing", 2)] {
+        let error = registry
+            .construct(
+                id,
+                &Table::from([("mode".to_owned(), Value::Integer(mode))]),
+                CameraSourceKind::Camera3D,
+            )
+            .map(|_| ())
+            .unwrap_err();
+        assert!(
+            matches!(
+                &error,
+                RenderConfigError::InvalidFeatureSettings {
+                    source: FeatureSettingError::InvalidValue { key, .. },
+                    ..
+                } if key == "mode"
+            ),
+            "{id}: {error}"
+        );
+    }
 }

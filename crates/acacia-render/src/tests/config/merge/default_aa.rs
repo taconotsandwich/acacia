@@ -37,10 +37,7 @@ fn returns_to_default(screen_enabled: bool) {
         "AcaciaRenderer3DAsset",
         vec![("acacia::anti_aliasing", screen_enabled, Table::new())],
     );
-    merge_pipeline_config_into(&authored, &mut pipeline, |_, _, _| {
-        panic!("existing features need no construction");
-    })
-    .unwrap();
+    merge_pipeline_config_into(&authored, &mut pipeline, &builtins()).unwrap();
     assert!(!pipeline.jitters(&world), "an explicit AA choice overrides the default");
     assert_eq!(
         screen_aa_enabled(&pipeline),
@@ -48,10 +45,7 @@ fn returns_to_default(screen_enabled: bool) {
         "an explicit AA choice keeps its authored state"
     );
     let default = config("AcaciaRenderer3DAsset", Vec::new());
-    merge_pipeline_config_into(&default, &mut pipeline, |_, _, _| {
-        panic!("returning to the default needs no construction");
-    })
-    .unwrap();
+    merge_pipeline_config_into(&default, &mut pipeline, &builtins()).unwrap();
     assert!(
         pipeline.jitters(&world),
         "removing the explicit AA choice restores temporal resolve"
@@ -82,9 +76,69 @@ fn a_pipeline_without_temporal_resolve_keeps_its_screen_aa() {
     let mut pipeline = AcaciaRenderer::new();
     pipeline.add_feature(tagged("acacia::anti_aliasing", "screen AA"));
     let unnamed = config("AcaciaRenderer3DAsset", Vec::new());
-    merge_pipeline_config_into(&unnamed, &mut pipeline, |_, _, _| {
-        panic!("existing features need no construction");
-    })
-    .unwrap();
+    merge_pipeline_config_into(&unnamed, &mut pipeline, &builtins()).unwrap();
     assert!(screen_aa_enabled(&pipeline));
+}
+
+#[test]
+fn a_renderer_of_a_kind_the_default_does_not_serve_leaves_the_choice_as_it_is() {
+    let mut pipeline = pipeline_of(&["acacia::sprites"]);
+    pipeline.add_feature_enabled(Box::new(DefaultTemporal), false);
+    pipeline.add_feature(tagged("acacia::anti_aliasing", "screen AA"));
+    let unnamed = config("AcaciaRenderer2DAsset", Vec::new());
+    merge_pipeline_config_into(&unnamed, &mut pipeline, &builtins()).unwrap();
+    assert!(!pipeline.jitters(&World::new()));
+    assert!(screen_aa_enabled(&pipeline));
+}
+
+#[test]
+fn any_default_a_package_describes_yields_to_the_feature_it_names() {
+    let mut registry = RenderFeatureConstructorRegistry::new();
+    registry.register(
+        RenderFeatureDescriptor::new("game::default", "StandInFeatureAsset").with_yields_to("game::alternative"),
+        |_kind| Err("present stand-ins are not constructed".into()),
+    );
+    let enabled = |pipeline: &AcaciaRenderer| {
+        pipeline
+            .feature_info()
+            .into_iter()
+            .map(|feature| (feature.id, feature.enabled))
+            .collect::<Vec<_>>()
+    };
+    let mut pipeline = AcaciaRenderer::new();
+    for id in ["game::default", "game::alternative"] {
+        pipeline.add_feature(Box::new(TaggedFeature {
+            id,
+            tag: "baseline",
+            place: Some((RenderPassEvent::PostProcessing, 0)),
+        }));
+    }
+    let naming = |ids: &[&str]| {
+        config(
+            "AcaciaRenderer3DAsset",
+            ids.iter().map(|id| (*id, true, Table::new())).collect(),
+        )
+    };
+
+    merge_pipeline_config_into(&naming(&["game::alternative"]), &mut pipeline, &registry).unwrap();
+    assert_eq!(
+        enabled(&pipeline),
+        [("game::alternative", true), ("game::default", false)]
+    );
+    merge_pipeline_config_into(&naming(&[]), &mut pipeline, &registry).unwrap();
+    assert_eq!(
+        enabled(&pipeline),
+        [("game::alternative", false), ("game::default", true)]
+    );
+    merge_pipeline_config_into(
+        &naming(&["game::default", "game::alternative"]),
+        &mut pipeline,
+        &registry,
+    )
+    .unwrap();
+    assert_eq!(
+        enabled(&pipeline),
+        [("game::alternative", true), ("game::default", true)],
+        "a renderer naming both chooses both"
+    );
 }

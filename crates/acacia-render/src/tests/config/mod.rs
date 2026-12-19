@@ -6,7 +6,7 @@ fn pipeline_config_roundtrip() {
     let config = AcaciaRendererConfig {
         asset_type: Some("AcaciaRenderer3DAsset".into()),
         rendering_path: None,
-        isometric_angle: None,
+        settings: acacia_binary::Table::new(),
         features: vec![
             AcaciaRenderFeatureConfig {
                 id: "acacia::gbuffer".into(),
@@ -38,7 +38,7 @@ fn pipeline_config_binary_roundtrip() {
     let config = AcaciaRendererConfig {
         asset_type: Some("AcaciaRenderer2DAsset".into()),
         rendering_path: None,
-        isometric_angle: Some(30.0),
+        settings: acacia_binary::Table::from([("isometric_angle".to_owned(), acacia_binary::Value::Float(30.0))]),
         features: vec![AcaciaRenderFeatureConfig {
             id: "acacia::sprites".into(),
             enabled: true,
@@ -50,7 +50,13 @@ fn pipeline_config_binary_roundtrip() {
     let bytes = config.to_binary().unwrap();
     let parsed = AcaciaRendererConfig::from_binary(&bytes).unwrap();
     assert_eq!(parsed.asset_type.as_deref(), Some("AcaciaRenderer2DAsset"));
-    assert_eq!(parsed.isometric_angle, Some(30.0));
+    assert_eq!(
+        parsed
+            .settings
+            .get("isometric_angle")
+            .and_then(acacia_binary::Value::as_float),
+        Some(30.0)
+    );
     assert_eq!(parsed.features.len(), 1);
     assert_eq!(parsed.features[0].id, "acacia::sprites");
 }

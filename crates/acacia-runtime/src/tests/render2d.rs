@@ -6,7 +6,7 @@ fn authored_2d_runtime_config() -> RuntimeConfig {
     let pipeline = acacia_render::AcaciaRendererConfig {
         asset_type: Some("AcaciaRenderer2DAsset".to_string()),
         rendering_path: None,
-        isometric_angle: Some(30.0),
+        settings: acacia_binary::Table::from([("isometric_angle".to_owned(), acacia_binary::Value::Float(30.0))]),
         features: Vec::new(),
     };
     let id = acacia_core::AssetId::from_stable_name("runtime-2d-renderer");
@@ -63,6 +63,32 @@ fn isometric_angle_from_authored_renderer_is_applied_after_sprite_plugin() {
         "axis.y mismatch: {} vs {expected_sin}",
         proj.axis.y
     );
+}
+
+#[cfg(all(feature = "acacia-rendering2d", not(feature = "server")))]
+#[test]
+fn a_host_bakes_against_the_features_the_2d_plugins_register() {
+    let config = runtime_config_with_packages(&["acacia-rendering", "acacia-rendering2d"]);
+    let mut app = App::new();
+    app.add_plugins(MinimalPlugins);
+    app.add_resource(acacia_render::AcaciaRenderer::new());
+    plugins::packages::apply_runtime_config(&mut app, &config);
+    let ids = |registry: &acacia_render::config::RenderFeatureConstructorRegistry| {
+        registry
+            .descriptors()
+            .iter()
+            .map(|descriptor| (descriptor.id(), descriptor.asset_type()))
+            .collect::<Vec<_>>()
+    };
+    let registered = app
+        .world
+        .resource::<acacia_render::config::RenderFeatureConstructorRegistry>();
+
+    assert_eq!(
+        ids(&crate::render_feature_registry(&config.engine_packages)),
+        ids(&registered)
+    );
+    assert!(!ids(&registered).is_empty());
 }
 
 #[cfg(all(feature = "acacia-rendering2d", not(feature = "server")))]

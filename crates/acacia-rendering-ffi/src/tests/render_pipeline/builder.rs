@@ -1,5 +1,6 @@
 use acacia_ecs::World;
-use acacia_render::{PipelineSlot, RenderGraph, RenderPassEvent, RenderingPath, RenderingPaths};
+use acacia_render::config::RenderFeatureDescriptor;
+use acacia_render::{AcaciaRenderFeature, PipelineSlot, RenderGraph, RenderPassEvent, RenderingPath, RenderingPaths};
 
 use super::*;
 
@@ -139,20 +140,25 @@ fn plugin_pipeline() -> AcaciaRenderer {
     pipeline
 }
 
-fn feature(id: &str) -> Result<Box<dyn AcaciaRenderFeature>, String> {
-    let id = match id {
-        "acacia::light_clusters" => "acacia::light_clusters",
-        "acacia::gbuffer" => "acacia::gbuffer",
-        "acacia::depth_copy" => "acacia::depth_copy",
-        "acacia::decal" => "acacia::decal",
-        "acacia::ssao" => "acacia::ssao",
-        "acacia::deferred_lighting" => "acacia::deferred_lighting",
-        "acacia::opaque" => "acacia::opaque",
-        "acacia::tonemap" => "acacia::tonemap",
-        "acacia::composite" => "acacia::composite",
-        id => return Err(format!("unexpected feature ID: {id}")),
-    };
-    Ok(Box::new(TestFeature { id }))
+/// A registry of stand-ins for the built-in features the fixtures name.
+fn registry() -> RenderFeatureConstructorRegistry {
+    let mut registry = RenderFeatureConstructorRegistry::new();
+    for id in [
+        "acacia::light_clusters",
+        "acacia::gbuffer",
+        "acacia::depth_copy",
+        "acacia::decal",
+        "acacia::ssao",
+        "acacia::deferred_lighting",
+        "acacia::opaque",
+        "acacia::tonemap",
+        "acacia::composite",
+    ] {
+        registry.register(RenderFeatureDescriptor::new(id, "TestFeatureAsset"), move |_kind| {
+            Ok(Box::new(TestFeature { id }) as Box<dyn AcaciaRenderFeature>)
+        });
+    }
+    registry
 }
 
 #[test]
@@ -160,8 +166,13 @@ fn forward_renderers_report_enabled_deferred_features() {
     let source = std::str::from_utf8(FORWARD_DECAL_RENDERER).unwrap();
     let value: acacia_binary::Value = toml::from_str(source).unwrap();
     let config = AcaciaRendererConfig::from_binary(&acacia_binary::binary_value::encode(&value).unwrap()).unwrap();
-    let built = build_pipeline_from_config(&config, Some(plugin_pipeline()), |id, _, _| feature(id))
-        .unwrap_or_else(|error| panic!("{error}"));
+    let built = build_pipeline_from_config(
+        &config,
+        CameraSourceKind::Camera3D,
+        Some(plugin_pipeline()),
+        &registry(),
+    )
+    .unwrap_or_else(|error| panic!("{error}"));
 
     assert_eq!(built.dropped.len(), 3, "{:?}", built.dropped);
     for id in ["acacia::gbuffer", "acacia::decal", "acacia::deferred_lighting"] {
@@ -177,7 +188,7 @@ fn forward_renderers_report_enabled_deferred_features() {
 }
 
 #[test]
-fn skinned_mesh_deform_is_recognized_as_unsupported_authored_feature() {
+fn a_feature_no_package_registered_is_refused_when_on_and_left_out_when_off() {
     let source = r#"type = "AcaciaRenderer3DAsset"
 rendering_path = 2
 
@@ -187,11 +198,26 @@ enabled = true
 "#;
     let value: acacia_binary::Value = toml::from_str(source).unwrap();
     let config = AcaciaRendererConfig::from_binary(&acacia_binary::binary_value::encode(&value).unwrap()).unwrap();
-    let error = build_pipeline_from_config(&config, None, |id, _, _| feature(id))
+    let error = build_pipeline_from_config(&config, CameraSourceKind::Camera3D, None, &registry())
         .err()
-        .expect("enabled unsupported feature must fail");
+        .expect("an enabled unregistered feature must fail");
     assert!(
-        error.contains("acacia::skinned_mesh_deform") && error.contains("not supported"),
-        "expected unsupported-feature error for acacia::skinned_mesh_deform, got: {error}"
+        error.contains("acacia::skinned_mesh_deform") && error.contains("not registered"),
+        "expected an unregistered-feature error for acacia::skinned_mesh_deform, got: {error}"
     );
+
+    let off = AcaciaRendererConfig {
+        features: config
+            .features
+            .into_iter()
+            .map(|feature| acacia_render::AcaciaRenderFeatureConfig {
+                enabled: false,
+                ..feature
+            })
+            .collect(),
+        ..config
+    };
+    let built = build_pipeline_from_config(&off, CameraSourceKind::Camera3D, None, &registry())
+        .unwrap_or_else(|error| panic!("{error}"));
+    assert_eq!(built.pipeline.feature_count(), 0);
 }

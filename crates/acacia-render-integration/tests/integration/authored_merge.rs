@@ -445,9 +445,9 @@ enabled = true
 
 #[test]
 fn additive_2d_config_without_sprites_baseline_is_loud_error() {
-    // Boundary: the same authored 2D config against a baseline that does NOT host
-    // acacia::sprites is still a loud mismatch. Planning fails before any
-    // mutation, and the error names the missing host feature.
+    // Boundary: the same authored 2D config against a baseline that hosts no
+    // feature serving Camera2D alone is still a loud mismatch. Planning fails
+    // before any mutation, and the error names the missing 2D host.
     let registry = full_registry();
     let mut world = World::new();
     let mut pipeline = AcaciaRenderer::new();
@@ -474,8 +474,8 @@ enabled = true
     let err = apply_authored_pipeline(&mut world, &config)
         .expect_err("2D config against a baseline without sprites must be a loud error");
     assert!(
-        matches!(err, acacia_render::RenderConfigError::MissingSpritesHost),
-        "error must name the missing sprites host, got: {err}"
+        matches!(err, acacia_render::RenderConfigError::MissingCamera2DHost),
+        "error must name the missing 2D host, got: {err}"
     );
     // Baseline untouched (planning failed before mutation).
     assert_eq!(pipeline_ids(&world), before);

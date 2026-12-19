@@ -1,4 +1,6 @@
+use acacia_core::{SettingBlock, SettingSchema};
 use acacia_render::RenderPassEvent;
+use acacia_render::config::FeatureSettingError;
 use std::sync::Arc;
 
 use crate::opaque_batches::compact::{ShadowCullScope, add_shadow_compaction_pass};
@@ -24,7 +26,17 @@ pub struct AcaciaShadowFeature;
 
 impl AcaciaRenderFeature for AcaciaShadowFeature {
     fn id(&self) -> &'static str {
-        "acacia::shadow"
+        super::settings::SHADOW
+    }
+
+    /// The renderer applies the shadow settings to the world, where every
+    /// shadow pass reads them; see `apply_shadow_settings`.
+    fn settings_schema(&self) -> SettingSchema {
+        super::settings::settings_schema()
+    }
+
+    fn apply_settings(&mut self, settings: &SettingBlock) -> Result<(), FeatureSettingError> {
+        super::settings::shadow_config(settings).map(|_| ())
     }
 
     fn event(&self) -> Option<RenderPassEvent> {

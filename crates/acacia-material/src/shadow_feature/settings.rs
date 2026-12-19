@@ -1,0 +1,164 @@
+//! The shadow feature's settings, and the shadow configuration a 3D
+//! renderer applies to the world from them.
+
+use acacia_core::{SettingBlock, SettingSchema};
+use acacia_ecs::World;
+use acacia_light3d::shadow::{ShadowConfig, ShadowFilter, ShadowQuality};
+use acacia_render::config::FeatureSettingError;
+use acacia_render::config::settings::{
+    enum_field, f32_field, setting_enum, setting_f32, setting_u32, settings_block, u32_field,
+};
+use acacia_render::{AcaciaRenderer, AcaciaRendererConfig, CameraRenderers, CameraSourceKind};
+
+use acacia_gpu::GpuDevice;
+
+use crate::draw::MaterialBindGroupStore;
+
+pub(super) const SHADOW: &str = "acacia::shadow";
+
+/// The schema of the shadow feature's settings. A setting a renderer leaves
+/// unset takes the default of its `quality` rather than the schema's.
+pub(super) fn settings_schema() -> SettingSchema {
+    SettingSchema::new(
+        SHADOW.to_owned(),
+        vec![
+            u32_field("atlas_size", 2048, 1, None),
+            u32_field("cascade_count", 4, 1, Some(acacia_light3d::shadow::MAX_CASCADES as u32)),
+            f32_field("max_distance", 100.0, Some(f32::from_bits(1)), None),
+            f32_field("depth_bias", 0.005, Some(0.0), None),
+            f32_field("slope_bias", 1.5, Some(0.0), None),
+            f32_field("normal_bias", 0.02, Some(0.0), None),
+            enum_field("filter", 1, &["Hard", "Pcf", "Pcss"]),
+            f32_field("cascade_split_lambda", 0.5, Some(0.0), Some(1.0)),
+            enum_field("quality", 1, &["Low", "Medium", "High", "Ultra"]),
+        ],
+    )
+    .expect("shadow settings schema")
+}
+
+/// The shadow configuration `settings` describe: each setting they set,
+/// and the default of their quality for each they leave unset.
+pub(crate) fn shadow_config(settings: &SettingBlock) -> Result<ShadowConfig, FeatureSettingError> {
+    let quality = match setting_enum(settings, "quality")? {
+        0 => ShadowQuality::Low,
+        2 => ShadowQuality::High,
+        3 => ShadowQuality::Ultra,
+        _ => ShadowQuality::Medium,
+    };
+    let defaults = quality_defaults(quality);
+    let set = |name: &str| settings.get(name).is_ok_and(|value| value.overrides);
+    let u32_or = |name: &str, default: u32| -> Result<u32, FeatureSettingError> {
+        if set(name) {
+            setting_u32(settings, name)
+        } else {
+            Ok(default)
+        }
+    };
+    let f32_or = |name: &str, default: f32| -> Result<f32, FeatureSettingError> {
+        if set(name) {
+            setting_f32(settings, name)
+        } else {
+            Ok(default)
+        }
+    };
+    let filter = if set("filter") {
+        match setting_enum(settings, "filter")? {
+            0 => ShadowFilter::Hard,
+            2 => ShadowFilter::Pcss,
+            _ => ShadowFilter::Pcf,
+        }
+    } else {
+        defaults.filter
+    };
+    Ok(ShadowConfig {
+        quality,
+        cascade_count: u32_or("cascade_count", defaults.cascade_count)?,
+        atlas_size: u32_or("atlas_size", defaults.atlas_size)?,
+        max_distance: f32_or("max_distance", defaults.max_distance)?,
+        depth_bias: f32_or("depth_bias", defaults.depth_bias)?,
+        slope_bias: f32_or("slope_bias", defaults.slope_bias)?,
+        normal_bias: f32_or("normal_bias", defaults.normal_bias)?,
+        filter,
+        cascade_split_lambda: f32_or("cascade_split_lambda", defaults.cascade_split_lambda)?,
+    })
+}
+
+fn quality_defaults(quality: ShadowQuality) -> ShadowConfig {
+    let mut config = ShadowConfig {
+        quality,
+        ..ShadowConfig::default()
+    };
+    let (cascade_count, atlas_size, max_distance) = match quality {
+        ShadowQuality::Low => (1, 1024, 250.0),
+        ShadowQuality::Medium => (config.cascade_count, config.atlas_size, config.max_distance),
+        ShadowQuality::High => (3, 4096, 1500.0),
+        ShadowQuality::Ultra => (4, 8192, 2500.0),
+    };
+    config.cascade_count = cascade_count;
+    config.atlas_size = atlas_size;
+    config.max_distance = max_distance;
+    config
+}
+
+/// Apply the shadows of `config`, a 3D renderer, to `world`: the
+/// configuration of its enabled shadow feature becomes the world's, and the
+/// GPU resources of the material passes built from it are built again. A
+/// renderer that names no shadow feature leaves the world's shadows as they
+/// are while the 3D pipeline still draws the shadow pass; once the pipeline
+/// draws none, as when the renderer turns it off or replaces a pipeline
+/// without it, the world's shadow configuration is removed, so no light
+/// takes a shadow slot and nothing samples an atlas the frame left undrawn.
+pub(crate) fn apply_shadow_settings(world: &mut World, config: &AcaciaRendererConfig) {
+    let Some(feature) = config
+        .features
+        .iter()
+        .find(|feature| feature.id == SHADOW && feature.enabled)
+    else {
+        if !draws_shadows(world) {
+            world.remove_resource::<ShadowConfig>();
+        }
+        return;
+    };
+    let shadow = settings_block(&std::sync::Arc::new(settings_schema()), &feature.settings)
+        .and_then(|settings| shadow_config(&settings));
+    let shadow = match shadow {
+        Ok(shadow) => shadow,
+        Err(error) => {
+            tracing::error!("renderer shadow settings: {error}");
+            return;
+        }
+    };
+    world.insert_resource(shadow);
+    rebuild_pipelines(world);
+}
+
+/// Whether the pipeline `Camera3D` cameras draw with, the kind's own or
+/// else the live one, draws the shadow pass.
+fn draws_shadows(world: &World) -> bool {
+    let draws = |pipeline: &AcaciaRenderer| {
+        pipeline
+            .feature_info()
+            .iter()
+            .any(|feature| feature.id == SHADOW && feature.enabled)
+    };
+    if let Some(renderers) = world.get_resource::<CameraRenderers>()
+        && let Some(pipeline) = renderers.kind_renderer(CameraSourceKind::Camera3D)
+    {
+        return draws(pipeline);
+    }
+    world
+        .get_resource::<AcaciaRenderer>()
+        .is_some_and(|pipeline| draws(&pipeline))
+}
+
+/// Build the GPU resources of the 3D material passes again for the
+/// world's shadow configuration, the way the plugin builds them, in a world
+/// with a device. The material bind groups made against the layouts they
+/// replace are dropped.
+fn rebuild_pipelines(world: &mut World) {
+    if world.get_resource::<GpuDevice>().is_none() {
+        return;
+    }
+    crate::UnlitPlugin::init_gpu(world);
+    world.insert_resource(MaterialBindGroupStore::new());
+}

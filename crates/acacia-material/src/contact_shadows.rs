@@ -1,8 +1,11 @@
 use std::sync::{Arc, Mutex, PoisonError};
 
+use acacia_core::{SettingBlock, SettingSchema};
 use acacia_ecs::World;
 use acacia_gpu::{api, api::BindingResource};
 use acacia_render::RenderPassEvent;
+use acacia_render::config::FeatureSettingError;
+use acacia_render::config::settings::{setting_bool, setting_f32, setting_u32};
 use acacia_render::{AcaciaRenderFeature, PipelineSlot, RenderGraph, RenderResources, VirtualResourceId};
 
 use crate::camera_uniforms::CameraUniformBuffer;
@@ -66,6 +69,21 @@ impl AcaciaRenderFeature for AcaciaContactShadowFeature {
     }
     fn id(&self) -> &'static str {
         "acacia::contact_shadow"
+    }
+
+    fn settings_schema(&self) -> SettingSchema {
+        ContactShadowConfig::settings_schema(self.id())
+    }
+
+    fn apply_settings(&mut self, settings: &SettingBlock) -> Result<(), FeatureSettingError> {
+        *self = Self::with_config(ContactShadowConfig {
+            length: setting_f32(settings, "length")?,
+            max_distance: setting_f32(settings, "max_distance")?,
+            steps: setting_u32(settings, "steps")?,
+            thickness: setting_f32(settings, "thickness")?,
+            half_resolution: setting_bool(settings, "half_resolution")?,
+        });
+        Ok(())
     }
 
     fn event(&self) -> Option<RenderPassEvent> {

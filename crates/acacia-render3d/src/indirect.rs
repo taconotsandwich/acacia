@@ -8,8 +8,10 @@ use bytemuck::{Pod, Zeroable};
 
 use crate::gpu_cull::MultiBatchCull;
 
+use acacia_core::{SettingBlock, SettingSchema};
 use acacia_render::RenderPassEvent;
-use acacia_render::config::settings::{setting_bool, setting_u32_at_least};
+use acacia_render::config::FeatureSettingError;
+use acacia_render::config::settings::{bool_field, setting_bool, setting_u32, u32_field};
 use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot};
 use acacia_render::graph::RenderGraph;
 
@@ -273,19 +275,6 @@ impl Default for IndirectDrawConfig {
     }
 }
 
-/// Build an [`IndirectDrawConfig`] from a feature's authored settings.
-///
-/// The generic setting readers stay in `acacia-render`; this feature-kind
-/// specific parser lives with the type it builds.
-pub fn indirect_draw_config_from_settings(
-    settings: &acacia_binary::Table,
-) -> Result<IndirectDrawConfig, acacia_render::config::settings::RenderSettingError> {
-    Ok(IndirectDrawConfig {
-        max_draws: setting_u32_at_least(settings, "max_draws", IndirectDrawConfig::default().max_draws, 1)?,
-        compact_draws: setting_bool(settings, "compact_draws", IndirectDrawConfig::default().compact_draws)?,
-    })
-}
-
 /// ECS resource holding indirect draw arguments and batch metadata.
 pub struct IndirectDrawBuffer {
     /// Per-batch draw arguments.
@@ -464,6 +453,25 @@ impl Default for AcaciaIndirectDrawFeature {
 impl AcaciaRenderFeature for AcaciaIndirectDrawFeature {
     fn id(&self) -> &'static str {
         "acacia::indirect_draw"
+    }
+
+    fn settings_schema(&self) -> SettingSchema {
+        SettingSchema::new(
+            self.id().to_owned(),
+            vec![
+                u32_field("max_draws", 100_000, 1, None),
+                bool_field("compact_draws", true),
+            ],
+        )
+        .expect("indirect draw settings schema")
+    }
+
+    fn apply_settings(&mut self, settings: &SettingBlock) -> Result<(), FeatureSettingError> {
+        self.config = IndirectDrawConfig {
+            max_draws: setting_u32(settings, "max_draws")?,
+            compact_draws: setting_bool(settings, "compact_draws")?,
+        };
+        Ok(())
     }
 
     fn event(&self) -> Option<RenderPassEvent> {

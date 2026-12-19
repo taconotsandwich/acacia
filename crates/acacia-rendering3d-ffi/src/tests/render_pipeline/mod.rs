@@ -1,8 +1,11 @@
-use acacia_light3d::shadow::{ShadowConfig, ShadowQuality};
+use acacia_ecs::World;
 use acacia_render::config::RenderFeatureConstructorRegistry;
 use acacia_render::{AcaciaRenderFeature, AcaciaRenderer, RenderGraph, RenderPassEvent};
-
-use super::*;
+use acacia_rendering_ffi::render_pipeline::{
+    acacia_render_pipeline_apply_config, acacia_render_pipeline_get_feature_count,
+    acacia_render_pipeline_get_feature_enabled, acacia_render_pipeline_get_feature_id,
+    acacia_render_pipeline_get_feature_name, acacia_render_pipeline_set_feature_enabled,
+};
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::enter_world;

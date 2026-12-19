@@ -1,7 +1,7 @@
 #[test]
-fn apply_config_applies_shadow_and_tonemap_settings() {
+fn apply_config_applies_shadow_and_tonemap_settings_to_their_features() {
     let mut world = setup_empty();
-    enter_world(&mut world, |scope| {
+    enter_world(&mut world, |_| {
 
         let config = br#"type = "AcaciaRenderer3DAsset"
 
@@ -28,19 +28,6 @@ settings = { contrast = 1.2 }
         assert_eq!(feature_id(1), "acacia::opaque");
         assert_eq!(feature_id(2), "acacia::tonemap");
 
-        scope.with_mut(|world| {
-            let shadow_config = world.resource::<ShadowConfig>();
-            assert_eq!(shadow_config.atlas_size, 4096);
-            assert_eq!(shadow_config.cascade_count, 3);
-            assert_eq!(shadow_config.max_distance, 250.0);
-            assert_eq!(shadow_config.depth_bias, 0.01);
-            assert_eq!(shadow_config.slope_bias, 0.02);
-            assert_eq!(shadow_config.normal_bias, 0.03);
-            assert_eq!(shadow_config.filter, acacia_light3d::shadow::ShadowFilter::Pcss);
-            assert_eq!(shadow_config.cascade_split_lambda, 0.75);
-            assert_eq!(shadow_config.quality, ShadowQuality::High);
-        });
-
     })
     .expect("no world is bound");
 }
@@ -63,32 +50,6 @@ settings = { cascade_count = 9 }
         assert_eq!(status, StatusCode::InvalidArgument);
         assert_eq!(acacia_render_pipeline_get_feature_count(), 2);
         assert_eq!(feature_id(0), "acacia::opaque");
-
-    })
-    .expect("no world is bound");
-}
-
-#[test]
-fn apply_config_disabled_shadow_removes_shadow_config() {
-    let mut world = setup_empty();
-    world.insert_resource(ShadowConfig::default());
-    enter_world(&mut world, |scope| {
-
-        let config = br#"type = "AcaciaRenderer3DAsset"
-
-[[features]]
-id = "acacia::shadow"
-enabled = false
-settings = { atlas_size = 4096, cascade_count = 3 }
-"#;
-
-        let status = apply_config(config);
-
-        assert_eq!(status, StatusCode::Ok);
-        assert_eq!(acacia_render_pipeline_get_feature_count(), 1);
-        assert_eq!(feature_id(0), "acacia::shadow");
-        assert_eq!(acacia_render_pipeline_get_feature_enabled(0), 0);
-        scope.with_mut(|world| assert!(world.get_resource::<ShadowConfig>().is_none()));
 
     })
     .expect("no world is bound");
@@ -310,25 +271,4 @@ id = "acacia::tonemap"
         })
         .expect("no world is bound");
     }
-}
-
-#[test]
-fn apply_config_without_indirect_draw_removes_indirect_draw_buffer() {
-    let mut world = setup_empty();
-    enter_world(&mut world, |scope| {
-        let config = br#"type = "AcaciaRenderer3DAsset"
-
-[[features]]
-id = "acacia::opaque"
-enabled = true
-"#;
-        assert_eq!(apply_config(config), StatusCode::Ok);
-        scope.with_mut(|world| {
-            assert!(
-                world.get_resource::<IndirectDrawBuffer>().is_none(),
-                "other enabled features must not populate IndirectDrawBuffer"
-            );
-        });
-    })
-    .expect("no world is bound");
 }

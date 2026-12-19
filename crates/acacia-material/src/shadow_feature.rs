@@ -31,6 +31,7 @@ mod output;
 mod pipeline;
 mod prepare;
 mod render;
+mod settings;
 
 pub use casters::ShadowCasters;
 use casters::draw_culled_shadow_casters;
@@ -39,6 +40,9 @@ pub(crate) use output::{prepare_shadow_output, restore_cascades};
 pub use pipeline::ShadowDepthPipelineRes;
 pub(crate) use prepare::prepare_shadows;
 pub use render::AcaciaShadowFeature;
+pub(crate) use settings::apply_shadow_settings;
+#[cfg(test)]
+pub(crate) use settings::shadow_config;
 
 #[cfg(test)]
 use acacia_render::frustum_corners_world;

@@ -15,7 +15,7 @@ Package: `acacia-rendering`. Zone: tooling.
   selection, picking, tool overlays and transform gizmos.
 - Publishes frames as textures the editor UI samples (`PublishedFrames`)
   and answers explicit captures through a GPU-to-CPU readback.
-- Bakes the project's renderers (`compile_project_renderers`) and assembles them (`assemble_renderers`),
+- Bakes the project's renderers (`compile_project_renderers` against `acacia_runtime::render_feature_registry`) and assembles them (`assemble_renderers`),
   syncs project shaders onto `editor_shader_library()` via
   `ShaderVariantCache::replace_library` and runs
   `acacia_node::ScenePreparers::prepare` on library changes and hydrated

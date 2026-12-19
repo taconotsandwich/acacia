@@ -74,9 +74,9 @@ the attach pass.
    plugin metadata and the reverse, and an embedded product needs one.
 8. A server loads nodes packed without its absent packages' components;
    its loop runs fixed ticks with a catch-up limit, counting dropped ticks.
-9. Renderers are baked at build time: `PlayerComposition::apply_renderers`,
-   the one seam native and web boot call, assembles them before the startup
-   node; malformed payloads fail boot and a server assembles none.
+9. Renderers are baked at build time: `PlayerComposition::apply_renderers`, the one seam native and web boot call,
+   assembles them before the startup node; malformed payloads fail boot and a server assembles none. A host that
+   bakes them first, as the editor does, compiles against `render_feature_registry`, what the plugins register.
 10. `build.rs` (shader library path, Android C++ link group) exports
     `acacia_*` on Linux so managed `DllImport` finds it in the program, and
     keeps all sections on Windows GNU for `linkme`.
@@ -146,5 +146,5 @@ the attach pass.
 - C exports `acacia_runtime_entry` (headless), `acacia_runtime_run_native`
   (not Android), `android_main`; on the web `acacia_runtime_run_web`,
   `acacia_web_bridge_alloc`, `acacia_web_bridge_free`.
-- For editor and test hosts: `PlayerComposition`,
+- For editor and test hosts: `PlayerComposition`, `render_feature_registry`,
   `install_pending_script_attach_pass`, `shared_coreclr_host`.

@@ -2,7 +2,6 @@ pub mod camera2d;
 mod component_probe;
 pub mod overlays;
 mod registration;
-mod render_pipeline;
 pub mod sprite;
 pub mod sprite_renderer;
 

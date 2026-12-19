@@ -17,6 +17,9 @@ mod resources;
 mod uniforms;
 mod warmup;
 
+use acacia_core::{SettingBlock, SettingSchema};
+use acacia_render::config::FeatureSettingError;
+use acacia_render::config::settings::{setting_u32, u32_field};
 use std::sync::Arc;
 
 use acacia_ecs::World;
@@ -80,6 +83,30 @@ impl AcaciaRenderFeature for AcaciaVolumetricFeature {
 
     fn id(&self) -> &'static str {
         "acacia::volumetric"
+    }
+
+    fn settings_schema(&self) -> SettingSchema {
+        SettingSchema::new(
+            self.id().to_owned(),
+            vec![
+                u32_field("grid_width", 160, 1, Some(256)),
+                u32_field("grid_height", 90, 1, Some(256)),
+                u32_field("depth_slices", 64, 1, Some(256)),
+            ],
+        )
+        .expect("volumetric settings schema")
+    }
+
+    fn apply_settings(&mut self, settings: &SettingBlock) -> Result<(), FeatureSettingError> {
+        self.config = VolumetricConfig {
+            grid_size: glam::UVec3::new(
+                setting_u32(settings, "grid_width")?,
+                setting_u32(settings, "grid_height")?,
+                setting_u32(settings, "depth_slices")?,
+            ),
+            enabled: true,
+        };
+        Ok(())
     }
 
     fn event(&self) -> Option<RenderPassEvent> {

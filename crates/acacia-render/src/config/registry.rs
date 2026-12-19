@@ -3,37 +3,51 @@
 //!
 //! The concrete `AcaciaRenderFeature` implementations live in packages downstream of
 //! `acacia-render`, so this crate cannot name their constructors. Instead each
-//! render package registers, during its plugin build, a constructor for every
-//! feature it owns into the world's [`RenderFeatureConstructorRegistry`]. What an
+//! render package registers, during its plugin build, the descriptor and the
+//! constructor of every feature it owns into the world's
+//! [`RenderFeatureConstructorRegistry`]. What an
 //! authored pipeline can construct then always matches the compiled package
 //! composition, and every player type applies the baked config through the single
 //! [`apply_authored_pipeline`] path rather than a per-crate builder.
 
 use std::collections::HashMap;
+use std::sync::Arc;
 
 use acacia_binary::Table;
+use acacia_core::SettingSchema;
 use acacia_ecs::{Resource, World};
 
 use crate::pipeline::log_registered_after_assembly;
 use crate::{AcaciaRenderFeature, AcaciaRenderer, CameraSourceKind};
 
-use super::{AcaciaRendererConfig, RenderConfigError, RenderFeatureDiagnostic, merge_pipeline_config_into};
+use super::{
+    AcaciaRendererConfig, FeatureSettingError, RenderConfigError, RenderFeatureDescriptor, RenderFeatureDiagnostic,
+    merge_pipeline_config_into,
+};
 
-/// Constructs a concrete [`AcaciaRenderFeature`] from a feature's authored settings and
-/// the renderer context it is being applied in. The feature id is the registry
-/// key, so it is not an argument here.
+/// Constructs a concrete [`AcaciaRenderFeature`] for the camera kind of the
+/// renderer it is being applied in. Its settings reach it afterwards through
+/// [`AcaciaRenderFeature::apply_settings`].
 type FeatureConstructor = Box<
-    dyn Fn(&Table, CameraSourceKind) -> Result<Box<dyn AcaciaRenderFeature>, Box<dyn std::error::Error + Send + Sync>>
+    dyn Fn(CameraSourceKind) -> Result<Box<dyn AcaciaRenderFeature>, Box<dyn std::error::Error + Send + Sync>>
         + Send
         + Sync,
 >;
 
-/// World resource mapping authored feature ids to the constructors that build
-/// their concrete [`AcaciaRenderFeature`]. Render packages fill it during their plugin
-/// build; [`apply_authored_pipeline`] reads it to compose a baked pipeline.
+struct RegisteredFeature {
+    descriptor: RenderFeatureDescriptor,
+    constructor: FeatureConstructor,
+}
+
+/// World resource holding every render feature the packages registered, each
+/// with its [`RenderFeatureDescriptor`] and its constructor, and the schema
+/// of each camera kind's renderer settings. Render packages fill it during
+/// their plugin build; [`apply_authored_pipeline`] and assembly construct
+/// from it, and the renderer compiler checks authored renderers against it.
 #[derive(Default)]
 pub struct RenderFeatureConstructorRegistry {
-    constructors: HashMap<&'static str, FeatureConstructor>,
+    features: HashMap<&'static str, RegisteredFeature>,
+    renderer_settings: HashMap<CameraSourceKind, Arc<SettingSchema>>,
     assembled: bool,
 }
 
@@ -43,10 +57,7 @@ impl RenderFeatureConstructorRegistry {
     /// Create an empty registry.
     #[must_use]
     pub fn new() -> Self {
-        Self {
-            constructors: HashMap::new(),
-            assembled: false,
-        }
+        Self::default()
     }
 
     /// Insert an empty registry into `world` if one is not already present and
@@ -61,16 +72,15 @@ impl RenderFeatureConstructorRegistry {
             .expect("registry inserted above must be present")
     }
 
-    /// Register the constructor for an authored feature id, replacing any
-    /// constructor previously registered under the same id. A constructor
+    /// Register the feature `descriptor` declares with its constructor,
+    /// replacing any feature registered under the same id. A feature
     /// registered once the renderers were assembled is logged as
     /// [`RenderConfigError::RegisteredAfterAssembly`]: the renderers draw
     /// without it until they are assembled again.
     pub fn register(
         &mut self,
-        id: &'static str,
+        descriptor: RenderFeatureDescriptor,
         constructor: impl Fn(
-            &Table,
             CameraSourceKind,
         ) -> Result<Box<dyn AcaciaRenderFeature>, Box<dyn std::error::Error + Send + Sync>>
         + Send
@@ -78,9 +88,43 @@ impl RenderFeatureConstructorRegistry {
         + 'static,
     ) {
         if self.assembled {
-            log_registered_after_assembly(id.to_owned());
+            log_registered_after_assembly(descriptor.id().to_owned());
         }
-        self.constructors.insert(id, Box::new(constructor));
+        self.features.insert(
+            descriptor.id(),
+            RegisteredFeature {
+                descriptor,
+                constructor: Box::new(constructor),
+            },
+        );
+    }
+
+    /// Register the feature `construct` makes for every camera kind in
+    /// `kinds`, authored as an asset of type `asset_type`, as
+    /// [`RenderFeatureDescriptor::from_feature`] describes it, and blended by
+    /// the zone override `zone` if one is given, which it must accept
+    /// ([`RenderFeatureDescriptor::with_zone_override`]).
+    pub fn register_feature<F: AcaciaRenderFeature>(
+        &mut self,
+        construct: fn() -> F,
+        asset_type: &'static str,
+        kinds: &[CameraSourceKind],
+        zone: Option<&SettingSchema>,
+    ) -> Result<(), FeatureSettingError> {
+        let descriptor = RenderFeatureDescriptor::from_feature(&construct(), asset_type).with_kinds(kinds);
+        let descriptor = match zone {
+            Some(zone) => descriptor.with_zone_override(zone)?,
+            None => descriptor,
+        };
+        self.register(descriptor, move |_kind| Ok(Box::new(construct())));
+        Ok(())
+    }
+
+    /// Describe the renderer settings of camera kind `kind` with `schema`,
+    /// replacing the schema it had. The package that draws the kind's
+    /// cameras describes them, so a composition draws the kinds described.
+    pub fn register_renderer_settings(&mut self, kind: CameraSourceKind, schema: SettingSchema) {
+        self.renderer_settings.insert(kind, Arc::new(schema));
     }
 
     /// Record that the renderers were assembled from this registry.
@@ -88,28 +132,66 @@ impl RenderFeatureConstructorRegistry {
         self.assembled = true;
     }
 
-    /// Whether a constructor is registered for `id`.
+    /// Whether a feature is registered under `id`.
     #[must_use]
     pub fn contains(&self, id: &str) -> bool {
-        self.constructors.contains_key(id)
+        self.features.contains_key(id)
     }
 
-    /// Construct the feature for `id`, or error if no package registered one.
+    /// The descriptor of the feature registered under `id`.
+    #[must_use]
+    pub fn descriptor(&self, id: &str) -> Option<&RenderFeatureDescriptor> {
+        self.features.get(id).map(|feature| &feature.descriptor)
+    }
+
+    /// The descriptor of the feature an asset of type `asset_type` authors.
+    /// A type may carry the managed namespace in front of its name.
+    #[must_use]
+    pub fn descriptor_for_asset_type(&self, asset_type: &str) -> Option<&RenderFeatureDescriptor> {
+        let asset_type = asset_type.rsplit('.').next().unwrap_or(asset_type);
+        self.features
+            .values()
+            .map(|feature| &feature.descriptor)
+            .find(|descriptor| descriptor.asset_type() == asset_type)
+    }
+
+    /// Every registered feature's descriptor, by id.
+    pub fn descriptors(&self) -> Vec<&RenderFeatureDescriptor> {
+        let mut descriptors: Vec<_> = self.features.values().map(|feature| &feature.descriptor).collect();
+        descriptors.sort_unstable_by_key(|descriptor| descriptor.id());
+        descriptors
+    }
+
+    /// The schema of camera kind `kind`'s renderer settings, if it has one.
+    #[must_use]
+    pub fn renderer_settings(&self, kind: CameraSourceKind) -> Option<&Arc<SettingSchema>> {
+        self.renderer_settings.get(&kind)
+    }
+
+    /// Construct the feature for `id` for a renderer of camera kind `kind`
+    /// and apply `settings`, read against its schema, or error if no package
+    /// registered it or the settings are refused.
     pub fn construct(
         &self,
         id: &str,
         settings: &Table,
-        context: CameraSourceKind,
+        kind: CameraSourceKind,
     ) -> Result<Box<dyn AcaciaRenderFeature>, RenderConfigError> {
-        match self.constructors.get(id) {
-            Some(constructor) => {
-                constructor(settings, context).map_err(|source| RenderConfigError::FeatureConstructorFailed {
-                    id: id.to_owned(),
-                    source,
-                })
-            }
-            None => Err(RenderConfigError::UnknownFeatureId { id: id.to_owned() }),
-        }
+        let Some(feature) = self.features.get(id) else {
+            return Err(RenderConfigError::UnknownFeatureId { id: id.to_owned() });
+        };
+        let invalid = |source| RenderConfigError::InvalidFeatureSettings {
+            reference: id.to_owned(),
+            source,
+        };
+        let block = feature.descriptor.settings_block(settings).map_err(invalid)?;
+        let mut constructed =
+            (feature.constructor)(kind).map_err(|source| RenderConfigError::FeatureConstructorFailed {
+                id: id.to_owned(),
+                source,
+            })?;
+        constructed.apply_settings(&block).map_err(invalid)?;
+        Ok(constructed)
     }
 }
 
@@ -158,11 +240,7 @@ pub(super) fn merge_with(
     pipeline: &mut AcaciaRenderer,
 ) -> Result<Vec<RenderFeatureDiagnostic>, RenderConfigError> {
     let registry = registry.ok_or(RenderConfigError::MissingConstructorRegistry)?;
-    merge_pipeline_config_into(config, pipeline, |id, settings, context| {
-        registry
-            .construct(id, settings, context)
-            .map_err(|error| Box::new(error) as Box<dyn std::error::Error + Send + Sync>)
-    })
+    merge_pipeline_config_into(config, pipeline, registry)
 }
 
 #[cfg(test)]

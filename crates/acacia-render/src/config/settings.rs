@@ -1,174 +1,264 @@
-//! Generic feature-settings readers shared by the authored-renderer apply path.
-//!
-//! These pull typed values (with defaults and range checks) out of a feature's
-//! authored settings [`acacia_binary::Table`]. They are the common vocabulary the
-//! per-package feature constructors use to interpret their settings, kept here in
-//! `acacia-render` so every render package reads authored settings the same way.
-//! Feature-kind-specific parsers (shadow cubemaps, skybox faces, tonemap curves)
-//! stay with the packages that own those features.
+//! Feature and renderer settings: the fields a package describes them with,
+//! an authored settings table read against its [`SettingSchema`] into a
+//! [`SettingBlock`], the table a block writes back, and the typed reads a
+//! feature's `apply_settings` makes from it.
 
-/// Error reading or validating an authored feature setting.
-#[derive(Debug, Clone, PartialEq, thiserror::Error)]
-pub enum RenderSettingError {
-    #[error("setting \"{key}\" must be an unsigned integer")]
-    ExpectedUnsignedInt { key: String },
-    #[error("setting \"{key}\" is outside the u32 range")]
-    U32OutOfRange { key: String },
-    #[error("setting \"{key}\" must be a number")]
-    ExpectedNumber { key: String },
-    #[error("setting \"{key}\" must be a boolean")]
-    ExpectedBool { key: String },
-    #[error("setting \"{key}\" must be a string")]
-    ExpectedString { key: String },
-    #[error("setting \"{key}\" must be at least {min}")]
-    U32BelowMin { key: String, min: u32 },
-    #[error("setting \"{key}\" must be between {min} and {max}")]
-    U32OutOfBounds { key: String, min: u32, max: u32 },
-    #[error("setting \"{key}\" must be greater than zero")]
-    ExpectedPositive { key: String },
-    #[error("setting \"{key}\" must be non-negative")]
-    ExpectedNonNegative { key: String },
-    #[error("setting \"{key}\" must be between {min} and {max}")]
-    F32OutOfBounds { key: String, min: f32, max: f32 },
+use std::sync::Arc;
+
+use acacia_binary::{Table, Value};
+use acacia_core::{
+    AssetId, Color, SettingBlend, SettingBlock, SettingEnumValue, SettingField, SettingOverride, SettingRange,
+    SettingSchema, SettingValue, SettingValueKind,
+};
+
+/// A `Bool` setting called `name` that defaults to `default`.
+#[must_use]
+pub fn bool_field(name: &str, default: bool) -> SettingField {
+    field(name, SettingValue::Bool(default), SettingBlend::Step, None)
 }
 
-/// Read a `u32` setting, falling back to `default` when the key is absent.
-pub fn setting_u32(settings: &acacia_binary::Table, key: &str, default: u32) -> Result<u32, RenderSettingError> {
-    let Some(value) = settings.get(key) else {
-        return Ok(default);
+/// A `U32` setting called `name` that defaults to `default`, from `min` up
+/// to `max` or with no bound above.
+#[must_use]
+pub fn u32_field(name: &str, default: u32, min: u32, max: Option<u32>) -> SettingField {
+    let range = SettingRange {
+        min: Some(f64::from(min)),
+        max: max.map(f64::from),
     };
-
-    let Some(value) = value.as_integer() else {
-        return Err(RenderSettingError::ExpectedUnsignedInt { key: key.to_owned() });
-    };
-    if !(0..=i64::from(u32::MAX)).contains(&value) {
-        return Err(RenderSettingError::U32OutOfRange { key: key.to_owned() });
-    }
-    Ok(value as u32)
+    field(name, SettingValue::U32(default), SettingBlend::Step, Some(range))
 }
 
-/// Read an `f32` setting, accepting an integer or float, falling back to
-/// `default` when the key is absent.
-pub fn setting_f32(settings: &acacia_binary::Table, key: &str, default: f32) -> Result<f32, RenderSettingError> {
-    let Some(value) = settings.get(key) else {
-        return Ok(default);
-    };
-
-    if let Some(value) = value.as_float() {
-        return Ok(value as f32);
-    }
-    if let Some(value) = value.as_integer() {
-        return Ok(value as f32);
-    }
-    Err(RenderSettingError::ExpectedNumber { key: key.to_owned() })
+/// An `F32` setting called `name` that defaults to `default`, within the
+/// bounds given. It blends by `Lerp`, so a zone override may blend it.
+#[must_use]
+pub fn f32_field(name: &str, default: f32, min: Option<f32>, max: Option<f32>) -> SettingField {
+    let range = (min.is_some() || max.is_some()).then(|| SettingRange {
+        min: min.map(f64::from),
+        max: max.map(f64::from),
+    });
+    field(name, SettingValue::F32(default), SettingBlend::Lerp, range)
 }
 
-/// Read a `bool` setting, falling back to `default` when the key is absent.
-pub fn setting_bool(settings: &acacia_binary::Table, key: &str, default: bool) -> Result<bool, RenderSettingError> {
-    let Some(value) = settings.get(key) else {
-        return Ok(default);
-    };
-
-    value
-        .as_bool()
-        .ok_or_else(|| RenderSettingError::ExpectedBool { key: key.to_owned() })
+/// An `Enum` setting called `name` whose members are `members`, valued by
+/// their place from 0, that defaults to the member valued `default`.
+#[must_use]
+pub fn enum_field(name: &str, default: i32, members: &[&str]) -> SettingField {
+    let mut field = field(name, SettingValue::Enum(default), SettingBlend::Step, None);
+    field.enum_values = (0..)
+        .zip(members)
+        .map(|(value, member)| SettingEnumValue::new(*member, value))
+        .collect();
+    field
 }
 
-/// Read an optional string setting; an absent key or an empty string yields
-/// `None`.
-pub fn setting_string(settings: &acacia_binary::Table, key: &str) -> Result<Option<String>, RenderSettingError> {
-    let Some(value) = settings.get(key) else {
-        return Ok(None);
-    };
-
-    let Some(value) = value.as_str() else {
-        return Err(RenderSettingError::ExpectedString { key: key.to_owned() });
-    };
-    if value.is_empty() {
-        return Ok(None);
-    }
-    Ok(Some(value.to_string()))
+/// An `AssetReference` setting called `name` to an asset of type
+/// `asset_type`, that defaults to no asset.
+#[must_use]
+pub fn asset_field(name: &str, asset_type: &str) -> SettingField {
+    let mut field = field(
+        name,
+        SettingValue::AssetReference(AssetId::NIL),
+        SettingBlend::Step,
+        None,
+    );
+    field.asset_type = Some(asset_type.to_owned());
+    field
 }
 
-/// Read a `u32` setting and require it to be at least `min`.
-pub fn setting_u32_at_least(
-    settings: &acacia_binary::Table,
-    key: &str,
-    default: u32,
-    min: u32,
-) -> Result<u32, RenderSettingError> {
-    let value = setting_u32(settings, key, default)?;
-    if value < min {
-        return Err(RenderSettingError::U32BelowMin {
-            key: key.to_owned(),
-            min,
-        });
+fn field(name: &str, default_value: SettingValue, blend: SettingBlend, range: Option<SettingRange>) -> SettingField {
+    let label = name
+        .split('_')
+        .map(|word| {
+            let mut chars = word.chars();
+            chars
+                .next()
+                .map(|first| first.to_uppercase().chain(chars).collect::<String>())
+                .unwrap_or_default()
+        })
+        .collect::<Vec<_>>()
+        .join(" ");
+    SettingField {
+        name: name.to_owned(),
+        value_kind: default_value.kind(),
+        default_value,
+        blend,
+        label,
+        units: String::new(),
+        range,
+        enum_values: Vec::new(),
+        asset_type: None,
+        name_scope: None,
+        former_names: Vec::new(),
     }
-    Ok(value)
 }
 
-/// Read a `u32` setting and require it to fall within `min..=max`.
-pub fn setting_u32_in_range(
-    settings: &acacia_binary::Table,
-    key: &str,
-    default: u32,
-    min: u32,
-    max: u32,
-) -> Result<u32, RenderSettingError> {
-    let value = setting_u32(settings, key, default)?;
-    if value < min || value > max {
-        return Err(RenderSettingError::U32OutOfBounds {
-            key: key.to_owned(),
-            min,
-            max,
-        });
+use super::FeatureSettingError;
+
+/// `table` read against `schema`. Each key names a field of the schema,
+/// current or former, and holds a value of its kind within its rules; the
+/// block marks those fields as set, and every field the table leaves out
+/// holds its default. An `F32` field reads an integer too, and an
+/// `AssetReference` field reads an empty string as no asset.
+pub fn settings_block(schema: &Arc<SettingSchema>, table: &Table) -> Result<SettingBlock, FeatureSettingError> {
+    let mut block = SettingBlock::new(Arc::clone(schema)).map_err(|error| invalid(schema, "", error.message))?;
+    for (key, value) in table {
+        let Some(index) = schema.field_index(key) else {
+            return Err(FeatureSettingError::UnknownSetting {
+                schema: schema.type_name.clone(),
+                key: key.clone(),
+            });
+        };
+        let kind = schema.fields[index].value_kind;
+        let value =
+            read_value(kind, value).ok_or_else(|| invalid(schema, key, format!("expected a {kind:?} value")))?;
+        block
+            .set(key, SettingOverride { overrides: true, value })
+            .map_err(|error| invalid(schema, key, error.message))?;
     }
-    Ok(value)
+    Ok(block)
 }
 
-/// Read an `f32` setting and require it to be strictly greater than zero.
-pub fn setting_positive_f32(
-    settings: &acacia_binary::Table,
-    key: &str,
-    default: f32,
-) -> Result<f32, RenderSettingError> {
-    let value = setting_f32(settings, key, default)?;
-    if value <= 0.0 {
-        return Err(RenderSettingError::ExpectedPositive { key: key.to_owned() });
-    }
-    Ok(value)
+/// The table `block` reads back from through [`settings_block`]: every
+/// field of its schema under its current name, set or not.
+pub fn settings_table(block: &SettingBlock) -> Result<Table, FeatureSettingError> {
+    let schema = block.schema();
+    schema
+        .fields
+        .iter()
+        .zip(block.values())
+        .map(|(field, value)| {
+            let encoded = match &value.value {
+                SettingValue::Bool(value) => Value::Boolean(*value),
+                SettingValue::I32(value) | SettingValue::Enum(value) => Value::Integer(i64::from(*value)),
+                SettingValue::U32(value) => Value::Integer(i64::from(*value)),
+                SettingValue::F32(value) => Value::Float(f64::from(*value)),
+                SettingValue::AssetReference(id) if *id == AssetId::NIL => Value::String(String::new()),
+                SettingValue::AssetReference(id) => Value::String(id.to_string()),
+                SettingValue::NameReference(name) => Value::String(name.clone()),
+                SettingValue::Vec2(value) => encode(schema, &field.name, value)?,
+                SettingValue::Vec3(value) => encode(schema, &field.name, value)?,
+                SettingValue::Vec4(value) => encode(schema, &field.name, value)?,
+                SettingValue::Color(value) => encode(schema, &field.name, value)?,
+            };
+            Ok((field.name.clone(), encoded))
+        })
+        .collect()
 }
 
-/// Read an `f32` setting and require it to be non-negative.
-pub fn setting_non_negative_f32(
-    settings: &acacia_binary::Table,
-    key: &str,
-    default: f32,
-) -> Result<f32, RenderSettingError> {
-    let value = setting_f32(settings, key, default)?;
-    if value < 0.0 {
-        return Err(RenderSettingError::ExpectedNonNegative { key: key.to_owned() });
-    }
-    Ok(value)
+/// The `Bool` setting called `name`.
+pub fn setting_bool(block: &SettingBlock, name: &str) -> Result<bool, FeatureSettingError> {
+    read(block, name, |value| match value {
+        SettingValue::Bool(value) => Some(value),
+        _ => None,
+    })
 }
 
-/// Read an `f32` setting and require it to fall within `min..=max`.
-pub fn setting_f32_in_range(
-    settings: &acacia_binary::Table,
-    key: &str,
-    default: f32,
-    min: f32,
-    max: f32,
-) -> Result<f32, RenderSettingError> {
-    let value = setting_f32(settings, key, default)?;
-    if value < min || value > max {
-        return Err(RenderSettingError::F32OutOfBounds {
-            key: key.to_owned(),
-            min,
-            max,
-        });
+/// The `I32` setting called `name`.
+pub fn setting_i32(block: &SettingBlock, name: &str) -> Result<i32, FeatureSettingError> {
+    read(block, name, |value| match value {
+        SettingValue::I32(value) => Some(value),
+        _ => None,
+    })
+}
+
+/// The `U32` setting called `name`.
+pub fn setting_u32(block: &SettingBlock, name: &str) -> Result<u32, FeatureSettingError> {
+    read(block, name, |value| match value {
+        SettingValue::U32(value) => Some(value),
+        _ => None,
+    })
+}
+
+/// The `F32` setting called `name`.
+pub fn setting_f32(block: &SettingBlock, name: &str) -> Result<f32, FeatureSettingError> {
+    read(block, name, |value| match value {
+        SettingValue::F32(value) => Some(value),
+        _ => None,
+    })
+}
+
+/// The value of the `Enum` setting called `name`.
+pub fn setting_enum(block: &SettingBlock, name: &str) -> Result<i32, FeatureSettingError> {
+    read(block, name, |value| match value {
+        SettingValue::Enum(value) => Some(value),
+        _ => None,
+    })
+}
+
+/// The asset the `AssetReference` setting called `name` names, if any.
+pub fn setting_asset(block: &SettingBlock, name: &str) -> Result<Option<AssetId>, FeatureSettingError> {
+    read(block, name, |value| match value {
+        SettingValue::AssetReference(id) => Some((id != AssetId::NIL).then_some(id)),
+        _ => None,
+    })
+}
+
+fn read<T>(
+    block: &SettingBlock,
+    name: &str,
+    extract: impl FnOnce(SettingValue) -> Option<T>,
+) -> Result<T, FeatureSettingError> {
+    let schema = block.schema();
+    let value = block.get(name).map_err(|_| FeatureSettingError::UnknownSetting {
+        schema: schema.type_name.clone(),
+        key: name.to_owned(),
+    })?;
+    let kind = value.value.kind();
+    extract(value.value).ok_or_else(|| FeatureSettingError::InvalidValue {
+        schema: schema.type_name.clone(),
+        key: name.to_owned(),
+        reason: format!("the field holds a {kind:?} value"),
+    })
+}
+
+fn read_value(kind: SettingValueKind, value: &Value) -> Option<SettingValue> {
+    match kind {
+        SettingValueKind::Bool => value.as_bool().map(SettingValue::Bool),
+        SettingValueKind::I32 => integer(value).map(SettingValue::I32),
+        SettingValueKind::U32 => value
+            .as_integer()
+            .and_then(|value| u32::try_from(value).ok())
+            .map(SettingValue::U32),
+        SettingValueKind::F32 => value
+            .as_float()
+            .map(|value| value as f32)
+            .or_else(|| value.as_integer().map(|value| value as f32))
+            .map(SettingValue::F32),
+        SettingValueKind::Enum => integer(value).map(SettingValue::Enum),
+        SettingValueKind::AssetReference => match value.as_str()? {
+            "" => Some(SettingValue::AssetReference(AssetId::NIL)),
+            id => id.parse().ok().map(SettingValue::AssetReference),
+        },
+        SettingValueKind::NameReference => value.as_str().map(|name| SettingValue::NameReference(name.to_owned())),
+        SettingValueKind::Vec2 => decode::<glam::Vec2>(value).map(SettingValue::Vec2),
+        SettingValueKind::Vec3 => decode::<glam::Vec3>(value).map(SettingValue::Vec3),
+        SettingValueKind::Vec4 => decode::<glam::Vec4>(value).map(SettingValue::Vec4),
+        SettingValueKind::Color => decode::<Color>(value).map(SettingValue::Color),
     }
-    Ok(value)
+}
+
+fn integer(value: &Value) -> Option<i32> {
+    value.as_integer().and_then(|value| i32::try_from(value).ok())
+}
+
+fn decode<T: serde::de::DeserializeOwned>(value: &Value) -> Option<T> {
+    acacia_binary::from_value(value.clone()).ok()
+}
+
+fn encode<T: serde::Serialize>(schema: &SettingSchema, key: &str, value: &T) -> Result<Value, FeatureSettingError> {
+    acacia_binary::to_value(value).map_err(|error| FeatureSettingError::InvalidValue {
+        schema: schema.type_name.clone(),
+        key: key.to_owned(),
+        reason: error.to_string(),
+    })
+}
+
+fn invalid(schema: &SettingSchema, key: &str, reason: String) -> FeatureSettingError {
+    FeatureSettingError::InvalidValue {
+        schema: schema.type_name.clone(),
+        key: key.to_owned(),
+        reason,
+    }
 }
 
 #[cfg(test)]

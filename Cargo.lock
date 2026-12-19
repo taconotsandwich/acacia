@@ -1447,6 +1447,7 @@ dependencies = [
  "acacia-ui",
  "acacia-ui-compiler",
  "acacia-ui-core",
+ "acacia-ui-paint",
  "acacia-ui-shader-aot",
  "acacia-vfx",
  "acacia-vfx-shader-aot",
@@ -4876,6 +4877,7 @@ dependencies = [
 name = "acacia-rendering3d-ffi"
 version = "0.1.0"
 dependencies = [
+ "acacia-app",
  "acacia-binary",
  "acacia-core",
  "acacia-ecs",

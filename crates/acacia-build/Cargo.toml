@@ -88,6 +88,7 @@ acacia-rendering2d = [
     "acacia-rendering",
     "acacia-import/acacia-rendering2d",
     "dep:acacia-render2d",
+    "acacia-render2d/render",
     "dep:acacia-rendering2d-shader-aot",
 ]
 acacia-animation2d = [
@@ -162,6 +163,7 @@ acacia-ui = [
     "dep:acacia-ui",
     "dep:acacia-ui-core",
     "dep:acacia-ui-compiler",
+    "dep:acacia-ui-paint",
     "acacia-bindgen/ui",
     "dep:acacia-ui-shader-aot",
 ]
@@ -365,6 +367,8 @@ acacia-ui-core = { path = "../acacia-ui-core", optional = true }
 # Nothing in a build parses markup; the UI package's tests stage documents the
 # way a project does, as markup compiled to the bytes an import writes.
 acacia-ui-compiler = { path = "../acacia-ui-compiler", features = ["authoring"], optional = true }
+# A renderer the build bakes can name the UI package's render features.
+acacia-ui-paint = { path = "../acacia-ui-paint", optional = true }
 # The rendering package's tests compile the shaders a build validates.
 acacia-shader = { path = "../acacia-shader", default-features = false, optional = true }
 camino.workspace = true

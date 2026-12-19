@@ -217,11 +217,13 @@ fn renderer_pipeline_rejects_feature_whose_package_is_absent() {
             BuildError::ProjectRenderer(ref inner)
                 if matches!(
                     inner.as_ref(),
-                    acacia_render::config::ProjectRendererCompileError::MissingRequiredPackage {
-                        feature_id,
-                        required_package,
+                    acacia_render::config::ProjectRendererCompileError::CompileRenderer {
+                        source: acacia_render::config::RenderConfigError::UnknownFeatureAssetType {
+                            authored_type,
+                            ..
+                        },
                         ..
-                    } if feature_id == "acacia::composite" && *required_package == "acacia-post"
+                    } if authored_type == "AcaciaCompositeFeatureAsset"
                 )
         ),
         "unexpected error: {err:?}"
@@ -468,7 +470,10 @@ fn renderers_bake_every_registered_renderer_of_each_drawn_camera_kind() {
             .expect("the second 2D renderer is baked"),
     )
     .unwrap();
-    assert_eq!(second.isometric_angle, Some(30.0));
+    assert_eq!(
+        second.settings.get("isometric_angle"),
+        Some(&acacia_binary::Value::Float(30.0))
+    );
     let config_3d = acacia_render::AcaciaRendererConfig::from_binary(
         manifest.renderers.pipeline(renderer_3d).unwrap(),
     )

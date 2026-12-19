@@ -9,8 +9,8 @@ use acacia_post::{
 };
 use acacia_render::config::RenderFeatureConstructorRegistry;
 use acacia_render::{
-    AcaciaImmediateDepthFeature, AcaciaImmediateOverlayFeature, AcaciaRenderer, RenderOutputPreparers,
-    RenderTargetSettings,
+    AcaciaImmediateDepthFeature, AcaciaImmediateOverlayFeature, AcaciaRenderer, CameraRenderers, CameraSourceKind,
+    RenderOutputPreparers, RenderTargetSettings,
 };
 use acacia_render3d::{
     AcaciaSkinnedMeshDeformFeature, IndirectDrawBuffer, InstanceBuffer, MeshGpuStore, SkinnedMeshDeformerGpu,
@@ -84,10 +84,19 @@ impl Plugin for UnlitPlugin {
             app.add_resource(AcaciaRenderer::new());
         }
 
-        // Register constructors for every authored feature this render3d package
-        // owns. UnlitPlugin is the base plugin every render3d composition adds, so
-        // the registry mirrors the compiled package composition by construction.
+        // Register every authored feature this render3d package owns.
+        // UnlitPlugin is the base plugin every render3d composition adds, so
+        // the registry mirrors the compiled package composition by
+        // construction. A 3D renderer's shadow settings apply whenever the
+        // renderers are assembled with it as the Camera3D default, or it is
+        // applied in place of the live one.
         crate::register_authored_feature_constructors(RenderFeatureConstructorRegistry::ensure_in(&mut app.world));
+        if app.world.get_resource::<CameraRenderers>().is_none() {
+            app.add_resource(CameraRenderers::default());
+        }
+        app.world
+            .resource_mut::<CameraRenderers>()
+            .register_kind_settings(CameraSourceKind::Camera3D, crate::shadow_feature::apply_shadow_settings);
 
         // Ensure AssetServer exists and register the material loader
         if app.world.get_resource::<AssetServer>().is_none() {
@@ -106,7 +115,7 @@ impl Plugin for UnlitPlugin {
         // GPU pipeline resources: create CameraUniformBuffer, pipeline
         // resources, default materials, etc. when a GpuDevice is available.
         // Falls back to a default DrawLists when no GPU is present.
-        Self::try_init_gpu(&mut app.world);
+        Self::init_gpu(&mut app.world);
         install_exposure_meter(&mut app.world);
 
         // Add features to the render pipeline
@@ -282,10 +291,11 @@ impl Plugin for UnlitPlugin {
 }
 
 impl UnlitPlugin {
-    /// Create GPU pipeline resources when a GpuDevice is available.
-    /// When no GpuDevice is present (e.g. headless tests), only a default
-    /// DrawLists is inserted.
-    fn try_init_gpu(world: &mut World) {
+    /// Create GPU pipeline resources when a GpuDevice is available, for the
+    /// world's shadow configuration and target settings. When no GpuDevice
+    /// is present (e.g. headless tests), only a default DrawLists is
+    /// inserted.
+    pub(crate) fn init_gpu(world: &mut World) {
         if world.get_resource::<GpuDevice>().is_none()
             || world.get_resource::<BufferStore>().is_none()
             || world.get_resource::<TextureStore>().is_none()

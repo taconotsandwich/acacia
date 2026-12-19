@@ -62,7 +62,7 @@ fn author(app: &mut App, path: i64, features: &[&str]) {
     let config = AcaciaRendererConfig {
         asset_type: Some("AcaciaRenderer3DAsset".into()),
         rendering_path: Some(path),
-        isometric_angle: None,
+        settings: Default::default(),
         features: features
             .iter()
             .map(|id| AcaciaRenderFeatureConfig {

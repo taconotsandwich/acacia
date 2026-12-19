@@ -43,3 +43,37 @@ fn iso_projection_30_degrees_emphasises_x_more_than_y() {
         "y-proj mismatch: {proj_y} vs {expected_sin}"
     );
 }
+
+#[test]
+fn a_2d_renderer_applies_the_isometric_angle_it_sets_and_only_a_valid_one() {
+    use acacia_binary::{Table, Value};
+    let config = |settings: Table| AcaciaRendererConfig {
+        asset_type: Some("AcaciaRenderer2DAsset".to_owned()),
+        rendering_path: None,
+        settings,
+        features: Vec::new(),
+    };
+    let angle = |degrees: f64| Table::from([("isometric_angle".to_owned(), Value::Float(degrees))]);
+    let mut world = World::new();
+
+    apply_sort_settings(&mut world, &config(Table::new()));
+    assert!(world.get_resource::<IsometricProjection>().is_none());
+
+    apply_sort_settings(&mut world, &config(angle(60.0)));
+    assert_eq!(
+        world.resource::<IsometricProjection>().axis,
+        IsometricProjection::from_angle_degrees(60.0).axis
+    );
+
+    for refused in [
+        angle(91.0),
+        angle(-1.0),
+        Table::from([("mystery".to_owned(), Value::Boolean(true))]),
+    ] {
+        apply_sort_settings(&mut world, &config(refused));
+        assert_eq!(
+            world.resource::<IsometricProjection>().axis,
+            IsometricProjection::from_angle_degrees(60.0).axis
+        );
+    }
+}

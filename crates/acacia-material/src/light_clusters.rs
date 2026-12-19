@@ -5,10 +5,13 @@
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
+use acacia_core::{SettingBlock, SettingSchema};
 use acacia_ecs::World;
 use acacia_gpu::api::{BindGroupLayout, ComputePipeline, ShaderArtifactPackage};
 use acacia_gpu::{GpuBindGroupLayoutId, GpuDevice, GpuDeviceId};
 use acacia_render::RenderPassEvent;
+use acacia_render::config::FeatureSettingError;
+use acacia_render::config::settings::{setting_u32, u32_field};
 use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot, RenderingPaths};
 use acacia_render::graph::RenderGraph;
 use acacia_render3d::render_camera_3d;
@@ -140,6 +143,27 @@ impl Default for AcaciaLightClustersFeature {
 impl AcaciaRenderFeature for AcaciaLightClustersFeature {
     fn id(&self) -> &'static str {
         "acacia::light_clusters"
+    }
+
+    fn settings_schema(&self) -> SettingSchema {
+        SettingSchema::new(
+            self.id().to_owned(),
+            vec![
+                u32_field("tile_size", 16, 1, None),
+                u32_field("cluster_count_z", 24, 1, None),
+                u32_field("max_lights_per_cluster", 64, 1, None),
+            ],
+        )
+        .expect("light cluster settings schema")
+    }
+
+    fn apply_settings(&mut self, settings: &SettingBlock) -> Result<(), FeatureSettingError> {
+        *self = Self::with_config(LightClustersConfig {
+            tile_size: setting_u32(settings, "tile_size")?,
+            cluster_count_z: setting_u32(settings, "cluster_count_z")?,
+            max_lights_per_cluster: setting_u32(settings, "max_lights_per_cluster")?,
+        });
+        Ok(())
     }
 
     fn event(&self) -> Option<RenderPassEvent> {

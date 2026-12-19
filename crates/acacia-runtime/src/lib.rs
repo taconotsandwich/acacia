@@ -104,6 +104,8 @@ pub use boot::AppBootInfo;
 pub use boot::build_test_app;
 #[cfg(not(target_arch = "wasm32"))]
 pub use boot::{AppBoot, build_app};
+#[cfg(all(feature = "acacia-rendering", not(feature = "server")))]
+pub use plugins::render::render_feature_registry;
 #[cfg(not(target_arch = "wasm32"))]
 mod project_boot;
 #[cfg(feature = "project-tests")]

@@ -63,8 +63,8 @@ pub use compile::{CompiledGraph, ResourceLifetime};
 #[cfg(feature = "authoring")]
 pub use config::ProjectRendererCompileError;
 pub use config::{
-    AcaciaRenderFeatureConfig, AcaciaRendererConfig, DepthRenderTargetFormat, FeatureSettingsError,
-    HdrRenderTargetFormat, LdrRenderTargetFormat, RenderConfigError, RenderSettingError, RenderTargetConfig,
+    AcaciaRenderFeatureConfig, AcaciaRendererConfig, DepthRenderTargetFormat, FeatureSettingError,
+    HdrRenderTargetFormat, LdrRenderTargetFormat, RenderConfigError, RenderTargetConfig,
 };
 pub use context::{ComputePassContext, RenderPassContext, RenderResources};
 pub use convergence::{RenderConvergence, camera_is_converged};

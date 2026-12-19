@@ -175,7 +175,7 @@ impl Scene {
             &acacia_render::config::AcaciaRendererConfig {
                 asset_type: Some("AcaciaRenderer3DAsset".into()),
                 rendering_path: Some(path),
-                isometric_angle: None,
+                settings: Default::default(),
                 features,
             },
         )

@@ -36,7 +36,7 @@ fn still_frame_writes(gpu: &GpuDevice, extra: Extra, local_shadow: bool) -> Vec<
         let config = acacia_render::config::AcaciaRendererConfig {
             asset_type: Some("AcaciaRenderer3DAsset".into()),
             rendering_path: Some(0),
-            isometric_angle: None,
+            settings: Default::default(),
             features: Vec::new(),
         };
         acacia_render::config::apply_authored_pipeline(&mut app.world, &config).unwrap();

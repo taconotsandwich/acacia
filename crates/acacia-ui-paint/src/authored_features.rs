@@ -1,14 +1,13 @@
-//! Constructors for the authored UI overlay features `acacia-ui-paint`
-//! implements.
+//! The authored UI features `acacia-ui-paint` implements.
 //!
 //! [`register_authored_feature_constructors`] fills the world's
-//! [`RenderFeatureConstructorRegistry`] with a constructor for every catalog
-//! feature whose `required_package` is `acacia-ui`. It is hosted here (rather than
+//! [`RenderFeatureConstructorRegistry`] with the descriptor and constructor
+//! of every UI feature a renderer can author. It is hosted here (rather than
 //! in `acacia-ui`) because this crate owns the concrete overlay feature types;
 //! `acacia-ui` calls it from its shared UI plugin build so both `UIPlugin`
 //! variants register the same set.
 
-use acacia_render::config::RenderFeatureConstructorRegistry;
+use acacia_render::config::{RenderFeatureConstructorRegistry, RenderFeatureDescriptor};
 use acacia_render::{CameraSourceKind, FRAME_TARGET_GRAPH_OUTPUT};
 
 use crate::{
@@ -16,23 +15,33 @@ use crate::{
     AcaciaUIScreenCameraTargetFeature, AcaciaUIWorldSpaceFeature,
 };
 
-/// Register every `acacia-ui` catalog feature's constructor into `registry`.
+/// Register every UI feature a renderer of either camera kind can author
+/// into `registry`, each described as its 3D form.
 ///
 /// `acacia::ui_overlay` is context-sensitive: a 3D renderer composites the
 /// overlay directly, while a 2D renderer targets the graph output. Camera and
 /// world UI test against the scene depth only a 3D renderer has.
 pub fn register_authored_feature_constructors(registry: &mut RenderFeatureConstructorRegistry) {
-    registry.register("acacia::ui_overlay", |_settings, context| match context {
+    let described = |feature: &dyn acacia_render::AcaciaRenderFeature, asset_type| {
+        RenderFeatureDescriptor::from_feature(feature, asset_type)
+    };
+    let overlay = described(&AcaciaUIOverlayFeature, "AcaciaUIOverlayFeatureAsset");
+    registry.register(overlay, |context| match context {
         CameraSourceKind::Camera3D => Ok(Box::new(AcaciaUIOverlayFeature)),
         CameraSourceKind::Camera2D => Ok(Box::new(AcaciaUIOverlayTargetFeature::new(FRAME_TARGET_GRAPH_OUTPUT))),
         kind => Err(unsupported_kind("acacia::ui_overlay", kind)),
     });
-    registry.register("acacia::ui_screen_camera", |_settings, context| match context {
+    let screen_camera = described(&AcaciaUIScreenCameraFeature, "AcaciaUIScreenCameraFeatureAsset");
+    registry.register(screen_camera, |context| match context {
         CameraSourceKind::Camera3D => Ok(Box::new(AcaciaUIScreenCameraFeature)),
         CameraSourceKind::Camera2D => Ok(Box::new(AcaciaUIScreenCameraTargetFeature::new("ldr", false))),
         kind => Err(unsupported_kind("acacia::ui_screen_camera", kind)),
     });
-    registry.register("acacia::ui_world_space", |_settings, context| {
+    let world_space = described(
+        &AcaciaUIWorldSpaceFeature::new("ldr", true),
+        "AcaciaUIWorldSpaceFeatureAsset",
+    );
+    registry.register(world_space, |context| {
         Ok(Box::new(AcaciaUIWorldSpaceFeature::new(
             "ldr",
             context == CameraSourceKind::Camera3D,

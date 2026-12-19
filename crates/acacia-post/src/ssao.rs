@@ -9,6 +9,9 @@
 
 mod resources;
 
+use acacia_core::{SettingBlock, SettingSchema};
+use acacia_render::config::FeatureSettingError;
+use acacia_render::config::settings::{f32_field, setting_f32, setting_u32, u32_field};
 use std::sync::Arc;
 
 use acacia_ecs::World;
@@ -75,6 +78,28 @@ impl AcaciaRenderFeature for AcaciaSsaoFeature {
 
     fn id(&self) -> &'static str {
         "acacia::ssao"
+    }
+
+    fn settings_schema(&self) -> SettingSchema {
+        SettingSchema::new(
+            self.id().to_owned(),
+            vec![
+                f32_field("radius", 0.5, Some(0.0), None),
+                f32_field("bias", 0.025, Some(0.0), None),
+                u32_field("sample_count", 32, 0, None),
+            ],
+        )
+        .expect("SSAO settings schema")
+    }
+
+    fn apply_settings(&mut self, settings: &SettingBlock) -> Result<(), FeatureSettingError> {
+        self.config = SsaoConfig {
+            radius: setting_f32(settings, "radius")?,
+            bias: setting_f32(settings, "bias")?,
+            sample_count: setting_u32(settings, "sample_count")?,
+            ..SsaoConfig::default()
+        };
+        Ok(())
     }
 
     fn event(&self) -> Option<RenderPassEvent> {

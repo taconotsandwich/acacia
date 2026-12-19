@@ -1,5 +1,6 @@
+use acacia_core::SettingSchema;
 use acacia_ecs::Resource;
-use acacia_render::config::settings::{setting_bool, setting_f32, setting_u32};
+use acacia_render::config::settings::{bool_field, f32_field, u32_field};
 
 /// Screen-space contact-shadow ray settings, in metres except the step count.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -26,30 +27,20 @@ impl Default for ContactShadowConfig {
 }
 
 impl ContactShadowConfig {
-    pub(crate) fn from_settings(
-        settings: &acacia_binary::Table,
-    ) -> Result<Self, Box<dyn std::error::Error + Send + Sync>> {
-        let defaults = Self::default();
-        let config = Self {
-            length: setting_f32(settings, "length", defaults.length)?,
-            max_distance: setting_f32(settings, "max_distance", defaults.max_distance)?,
-            steps: setting_u32(settings, "steps", defaults.steps)?,
-            thickness: setting_f32(settings, "thickness", defaults.thickness)?,
-            half_resolution: setting_bool(settings, "half_resolution", defaults.half_resolution)?,
-        };
-        for (name, value) in [
-            ("length", config.length),
-            ("max_distance", config.max_distance),
-            ("thickness", config.thickness),
-        ] {
-            if !value.is_finite() || value < 0.0 {
-                return Err(format!("setting \"{name}\" must be finite and non-negative").into());
-            }
-        }
-        if !(1..=64).contains(&config.steps) {
-            return Err("setting \"steps\" must be between 1 and 64".into());
-        }
-        Ok(config)
+    /// The schema of the contact-shadow feature's settings, named by
+    /// `feature_id`.
+    pub(crate) fn settings_schema(feature_id: &str) -> SettingSchema {
+        SettingSchema::new(
+            feature_id.to_owned(),
+            vec![
+                f32_field("length", 0.5, Some(0.0), None),
+                f32_field("max_distance", 50.0, Some(0.0), None),
+                f32_field("thickness", 0.1, Some(0.0), None),
+                u32_field("steps", 16, 1, Some(64)),
+                bool_field("half_resolution", true),
+            ],
+        )
+        .expect("contact shadow settings schema")
     }
 
     pub(crate) fn sanitized(self) -> Self {

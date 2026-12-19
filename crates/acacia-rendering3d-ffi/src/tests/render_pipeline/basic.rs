@@ -186,14 +186,24 @@ fn apply_config_preserves_plugin_features_with_enabled_state() {
         }),
         false,
     );
-    // Full replacement drops an omitted native feature while carrying
+    // Full replacement drops an omitted registered feature while carrying
     // the plugin-only terrain passes with their enabled state.
     pipeline.add_feature(Box::new(TestFeature {
         id: "acacia::world_sprites",
         display_name: "World Sprites",
     }));
     world.insert_resource(pipeline);
-    world.insert_resource(populated_registry());
+    let mut registry = populated_registry();
+    registry.register(
+        acacia_render::config::RenderFeatureDescriptor::new("acacia::world_sprites", "AcaciaWorldSpritesFeatureAsset"),
+        |_| {
+            Ok(Box::new(TestFeature {
+                id: "acacia::world_sprites",
+                display_name: "World Sprites",
+            }))
+        },
+    );
+    world.insert_resource(registry);
     enter_world(&mut world, |_| {
         let config = br#"type = "AcaciaRenderer3DAsset"
 
@@ -369,7 +379,7 @@ enabled = true
 }
 
 #[test]
-fn apply_config_rejects_ssao_after_deferred_lighting() {
+fn apply_config_draws_ssao_before_deferred_lighting_whatever_the_list_order() {
     let mut world = setup_populated();
     enter_world(&mut world, |_| {
         let config = br#"type = "AcaciaRenderer3DAsset"
@@ -397,9 +407,10 @@ enabled = true
 
         let status = apply_config(config);
 
-        assert_eq!(status, StatusCode::InvalidArgument);
-        assert_eq!(acacia_render_pipeline_get_feature_count(), 2);
-        assert_eq!(feature_id(0), "acacia::opaque");
+        assert_eq!(status, StatusCode::Ok);
+        let ids: Vec<String> = (0..acacia_render_pipeline_get_feature_count()).map(feature_id).collect();
+        let position = |id: &str| ids.iter().position(|feature| feature == id).unwrap();
+        assert!(position("acacia::ssao") < position("acacia::deferred_lighting"), "{ids:?}");
     })
     .expect("no world is bound");
 }
@@ -468,7 +479,7 @@ enabled = true
 }
 
 #[test]
-fn apply_config_rejects_light_clusters_after_opaque() {
+fn apply_config_draws_light_clusters_before_opaque_whatever_the_list_order() {
     let mut world = setup_populated();
     enter_world(&mut world, |_| {
         let config = br#"type = "AcaciaRenderer3DAsset"
@@ -488,8 +499,10 @@ enabled = true
 
         let status = apply_config(config);
 
-        assert_eq!(status, StatusCode::InvalidArgument);
-        assert_eq!(feature_id(0), "acacia::opaque");
+        assert_eq!(status, StatusCode::Ok);
+        let ids: Vec<String> = (0..acacia_render_pipeline_get_feature_count()).map(feature_id).collect();
+        let position = |id: &str| ids.iter().position(|feature| feature == id).unwrap();
+        assert!(position("acacia::light_clusters") < position("acacia::opaque"), "{ids:?}");
     })
     .expect("no world is bound");
 }

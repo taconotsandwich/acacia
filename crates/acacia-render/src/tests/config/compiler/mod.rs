@@ -1,8 +1,108 @@
+use acacia_core::{SettingBlend, SettingField, SettingRange, SettingSchema, SettingValue, SettingValueKind};
+
 use super::*;
-use crate::config::authored_rendering_path;
+use crate::config::{FeatureSettingError, RenderFeatureDescriptor, authored_rendering_path};
 
 fn table(source: &str) -> Table {
     toml::from_str(source).unwrap()
+}
+
+fn field(name: &str, kind: SettingValueKind, default: SettingValue, range: Option<SettingRange>) -> SettingField {
+    let blend = if kind == SettingValueKind::F32 {
+        SettingBlend::Lerp
+    } else {
+        SettingBlend::Step
+    };
+    SettingField::new(
+        name.to_owned(),
+        kind,
+        default,
+        blend,
+        name.to_owned(),
+        String::new(),
+        range,
+        Vec::new(),
+        None,
+        None,
+        Vec::new(),
+    )
+    .unwrap()
+}
+
+fn range(min: Option<f64>, max: Option<f64>) -> Option<SettingRange> {
+    Some(SettingRange::new(min, max).unwrap())
+}
+
+/// The registry the packages of a full game would fill, with the features
+/// these tests author, as stand-ins that construct nothing.
+fn registry() -> RenderFeatureConstructorRegistry {
+    const BOTH: &[CameraSourceKind] = &[CameraSourceKind::Camera3D, CameraSourceKind::Camera2D];
+    const ONLY_3D: &[CameraSourceKind] = &[CameraSourceKind::Camera3D];
+    const ONLY_2D: &[CameraSourceKind] = &[CameraSourceKind::Camera2D];
+    let mut registry = RenderFeatureConstructorRegistry::new();
+    for (id, asset_type, kinds) in [
+        ("acacia::sprites", "AcaciaSpritesFeatureAsset", ONLY_2D),
+        ("acacia::gbuffer", "AcaciaGBufferFeatureAsset", ONLY_3D),
+        ("acacia::opaque", "AcaciaOpaqueFeatureAsset", ONLY_3D),
+        ("acacia::sky", "AcaciaSkyFeatureAsset", ONLY_3D),
+        ("acacia::transparent", "AcaciaTransparentFeatureAsset", ONLY_3D),
+        ("acacia::world_sprites", "AcaciaWorldSpritesFeatureAsset", ONLY_3D),
+        ("acacia::color_grading", "AcaciaColorGradingFeatureAsset", BOTH),
+        ("acacia::tonemap", "AcaciaTonemapFeatureAsset", BOTH),
+        ("acacia::ui_world_space", "AcaciaUIWorldSpaceFeatureAsset", BOTH),
+        ("acacia::ui_screen_camera", "AcaciaUIScreenCameraFeatureAsset", BOTH),
+        ("acacia::anti_aliasing", "AcaciaAntiAliasingFeatureAsset", BOTH),
+        ("acacia::composite", "AcaciaCompositeFeatureAsset", BOTH),
+        ("acacia::ui_overlay", "AcaciaUIOverlayFeatureAsset", BOTH),
+    ] {
+        registry.register(RenderFeatureDescriptor::new(id, asset_type).with_kinds(kinds), |_| {
+            Err("compiling constructs nothing".into())
+        });
+    }
+    let bloom = SettingSchema::new(
+        "acacia::bloom".to_owned(),
+        vec![
+            field(
+                "threshold",
+                SettingValueKind::F32,
+                SettingValue::F32(1.0),
+                range(Some(0.0), None),
+            ),
+            field(
+                "scatter",
+                SettingValueKind::F32,
+                SettingValue::F32(0.7),
+                range(Some(0.0), Some(1.0)),
+            ),
+            field(
+                "max_iterations",
+                SettingValueKind::U32,
+                SettingValue::U32(6),
+                range(Some(1.0), None),
+            ),
+        ],
+    )
+    .unwrap();
+    registry.register(
+        RenderFeatureDescriptor::new("acacia::bloom", "AcaciaBloomFeatureAsset").with_settings(bloom),
+        |_| Err("compiling constructs nothing".into()),
+    );
+    let sort = SettingSchema::new(
+        "renderer2d".to_owned(),
+        vec![field(
+            "isometric_angle",
+            SettingValueKind::F32,
+            SettingValue::F32(45.0),
+            range(Some(0.0), Some(90.0)),
+        )],
+    )
+    .unwrap();
+    registry.register_renderer_settings(CameraSourceKind::Camera2D, sort);
+    registry
+}
+
+fn isometric_angle(config: &AcaciaRendererConfig) -> Option<f64> {
+    config.settings.get("isometric_angle").and_then(Value::as_float)
 }
 
 #[test]
@@ -13,7 +113,7 @@ type = "AcaciaRenderer2DAsset"
 feature_assets = ["render", "overlay"]
 "#,
     );
-    let config = compile_authored_renderer(&renderer, |reference| match reference {
+    let config = compile_authored_renderer(&renderer, &registry(), |reference| match reference {
         "render" => Ok(table("type = \"AcaciaSpritesFeatureAsset\"")),
         "overlay" => Ok(table("type = \"AcaciaUIOverlayFeatureAsset\"")),
         _ => unreachable!(),
@@ -21,7 +121,7 @@ feature_assets = ["render", "overlay"]
     .unwrap();
 
     assert_eq!(config.asset_type.as_deref(), Some("AcaciaRenderer2DAsset"));
-    assert_eq!(config.isometric_angle, Some(45.0));
+    assert_eq!(isometric_angle(&config), Some(45.0));
     assert_eq!(config.features[0].id, "acacia::sprites");
     assert_eq!(config.features[1].id, "acacia::ui_overlay");
 }
@@ -34,8 +134,10 @@ type = "AcaciaRenderer2DAsset"
 feature_assets = ["feature"]
 "#,
     );
-    let error =
-        compile_authored_renderer(&renderer, |_| Ok(table("type = \"AcaciaGBufferFeatureAsset\""))).unwrap_err();
+    let error = compile_authored_renderer(&renderer, &registry(), |_| {
+        Ok(table("type = \"AcaciaGBufferFeatureAsset\""))
+    })
+    .unwrap_err();
     assert!(matches!(
         error,
         RenderConfigError::IncompatibleFeatureDomain {
@@ -44,7 +146,8 @@ feature_assets = ["feature"]
         }
     ));
 
-    let error = compile_authored_renderer(&renderer, |_| Ok(table("type = \"MysteryFeature\""))).unwrap_err();
+    let error =
+        compile_authored_renderer(&renderer, &registry(), |_| Ok(table("type = \"MysteryFeature\""))).unwrap_err();
     assert!(matches!(error, RenderConfigError::UnknownFeatureAssetType { .. }));
 }
 
@@ -56,7 +159,7 @@ type = "AcaciaRenderer2DAsset"
 rendering_path = 2
 "#,
     );
-    let error = compile_authored_renderer(&renderer, |_| unreachable!()).unwrap_err();
+    let error = compile_authored_renderer(&renderer, &registry(), |_| unreachable!()).unwrap_err();
 
     assert!(matches!(
         error,
@@ -74,10 +177,10 @@ fn compiles_2d_renderer_without_rendering_path() {
 type = "AcaciaRenderer2DAsset"
 "#,
     );
-    let config = compile_authored_renderer(&renderer, |_| unreachable!()).unwrap();
+    let config = compile_authored_renderer(&renderer, &registry(), |_| unreachable!()).unwrap();
 
     assert_eq!(config.rendering_path, None);
-    assert_eq!(config.isometric_angle, Some(45.0));
+    assert_eq!(isometric_angle(&config), Some(45.0));
 }
 
 #[test]
@@ -88,9 +191,9 @@ type = "AcaciaRenderer2DAsset"
 isometric_angle = 30.0
 "#,
     );
-    let config = compile_authored_renderer(&renderer, |_| unreachable!()).unwrap();
+    let config = compile_authored_renderer(&renderer, &registry(), |_| unreachable!()).unwrap();
 
-    assert_eq!(config.isometric_angle, Some(30.0));
+    assert_eq!(isometric_angle(&config), Some(30.0));
 }
 
 #[test]
@@ -101,10 +204,10 @@ type = "AcaciaRenderer3DAsset"
 rendering_path = 2
 "#,
     );
-    let config = compile_authored_renderer(&renderer, |_| unreachable!()).unwrap();
+    let config = compile_authored_renderer(&renderer, &registry(), |_| unreachable!()).unwrap();
 
     assert_eq!(config.rendering_path, Some(2));
-    assert_eq!(config.isometric_angle, None);
+    assert!(config.settings.is_empty());
 }
 
 #[test]
@@ -114,7 +217,7 @@ fn compiles_3d_renderer_without_rendering_path_to_deferred() {
 type = "AcaciaRenderer3DAsset"
 "#,
     );
-    let config = compile_authored_renderer(&renderer, |_| unreachable!()).unwrap();
+    let config = compile_authored_renderer(&renderer, &registry(), |_| unreachable!()).unwrap();
 
     assert_eq!(config.rendering_path, Some(2));
 }
@@ -127,7 +230,7 @@ type = "AcaciaRenderer3DAsset"
 isometric_angle = 30.0
 "#,
     );
-    let error = compile_authored_renderer(&renderer, |_| unreachable!()).unwrap_err();
+    let error = compile_authored_renderer(&renderer, &registry(), |_| unreachable!()).unwrap_err();
 
     assert!(
         matches!(
@@ -143,17 +246,24 @@ isometric_angle = 30.0
 
 #[test]
 fn rejects_invalid_2d_sort_settings_with_exact_errors() {
-    for (field, value, expected_angle) in [
-        ("isometric_angle", Value::Float(-1.0), -1.0_f32),
-        ("isometric_angle", Value::Float(f64::INFINITY), f32::INFINITY),
+    for value in [
+        Value::Float(-1.0),
+        Value::Float(90.5),
+        Value::Float(f64::INFINITY),
+        Value::String("steep".to_owned()),
     ] {
         let mut renderer = table("type = \"AcaciaRenderer2DAsset\"");
-        renderer.insert(field.to_string(), value);
+        renderer.insert("isometric_angle".to_string(), value);
 
-        let error = compile_authored_renderer(&renderer, |_| unreachable!()).unwrap_err();
+        let error = compile_authored_renderer(&renderer, &registry(), |_| unreachable!()).unwrap_err();
 
         assert!(
-            matches!(error, RenderConfigError::InvalidIsometricAngle { angle } if angle == expected_angle),
+            matches!(
+                &error,
+                RenderConfigError::InvalidRendererSettings {
+                    source: FeatureSettingError::InvalidValue { key, .. },
+                } if key == "isometric_angle"
+            ),
             "{error}"
         );
     }
@@ -163,7 +273,7 @@ fn rejects_invalid_2d_sort_settings_with_exact_errors() {
 fn rejects_unknown_renderer_field_for_both_dimensions() {
     for asset_type in ["AcaciaRenderer2DAsset", "AcaciaRenderer3DAsset"] {
         let renderer = table(&format!("type = \"{asset_type}\"\nmystery = true"));
-        let error = compile_authored_renderer(&renderer, |_| unreachable!()).unwrap_err();
+        let error = compile_authored_renderer(&renderer, &registry(), |_| unreachable!()).unwrap_err();
 
         assert!(
             matches!(error, RenderConfigError::UnknownRendererField { ref field } if field == "mystery"),
@@ -180,7 +290,7 @@ type = "AcaciaRenderer3DAsset"
 sample_count = 4
 "#,
     );
-    let error = compile_authored_renderer(&renderer, |_| unreachable!()).unwrap_err();
+    let error = compile_authored_renderer(&renderer, &registry(), |_| unreachable!()).unwrap_err();
 
     assert!(
         matches!(error, RenderConfigError::UnknownRendererField { ref field } if field == "sample_count"),
@@ -189,14 +299,17 @@ sample_count = 4
 }
 
 #[test]
-fn applies_catalog_defaults_and_rejects_invalid_settings() {
+fn applies_schema_defaults_and_rejects_invalid_settings() {
     let renderer = table(
         r#"
 type = "AcaciaRenderer3DAsset"
 feature_assets = ["bloom"]
 "#,
     );
-    let config = compile_authored_renderer(&renderer, |_| Ok(table("type = \"AcaciaBloomFeatureAsset\""))).unwrap();
+    let config = compile_authored_renderer(&renderer, &registry(), |_| {
+        Ok(table("type = \"AcaciaBloomFeatureAsset\""))
+    })
+    .unwrap();
     assert_eq!(
         config.features[0]
             .settings
@@ -205,7 +318,7 @@ feature_assets = ["bloom"]
         Some(6)
     );
 
-    let error = compile_authored_renderer(&renderer, |_| {
+    let error = compile_authored_renderer(&renderer, &registry(), |_| {
         Ok(table("type = \"AcaciaBloomFeatureAsset\"\nscatter = 2.0"))
     })
     .unwrap_err();
@@ -214,12 +327,8 @@ feature_assets = ["bloom"]
             error,
             RenderConfigError::InvalidFeatureSettings {
                 ref reference,
-                source: crate::config::FeatureSettingsError::OutOfF32Range {
-                    key: "scatter",
-                    min,
-                    max,
-                },
-            } if reference == "bloom" && min == 0.0 && max == 1.0
+                source: FeatureSettingError::InvalidValue { ref key, .. },
+            } if reference == "bloom" && key == "scatter"
         ),
         "{error}"
     );
@@ -234,7 +343,7 @@ fn try_compile_naming_each(
         .collect::<Vec<_>>()
         .join(", ");
     let renderer = table(&format!("type = \"{asset_type}\"\nfeature_assets = [{references}]"));
-    compile_authored_renderer(&renderer, |reference| {
+    compile_authored_renderer(&renderer, &registry(), |reference| {
         let index: usize = reference.trim_start_matches("feature").parse().unwrap();
         Ok(table(&format!("type = \"{}\"", feature_types[index])))
     })
@@ -315,39 +424,18 @@ fn renderer_naming_each_3d_pass_with_world_sprites_compiles_to_the_pinned_pipeli
 }
 
 #[test]
-fn world_sprites_draw_after_the_opaque_pass_and_before_the_tone_map() {
-    for (features, before, after) in [
-        (
-            [
-                "AcaciaWorldSpritesFeatureAsset",
-                "AcaciaOpaqueFeatureAsset",
-                "AcaciaTonemapFeatureAsset",
-            ],
-            "acacia::opaque",
-            "acacia::world_sprites",
-        ),
-        (
-            [
-                "AcaciaOpaqueFeatureAsset",
-                "AcaciaTonemapFeatureAsset",
-                "AcaciaWorldSpritesFeatureAsset",
-            ],
-            "acacia::world_sprites",
-            "acacia::tonemap",
-        ),
-    ] {
-        let error = try_compile_naming_each("AcaciaRenderer3DAsset", &features).unwrap_err();
-        assert!(
-            matches!(
-                error,
-                RenderConfigError::FeatureOrderViolation {
-                    before: actual_before,
-                    after: actual_after,
-                } if actual_before == before && actual_after == after
-            ),
-            "{error}"
-        );
-    }
+fn a_renderer_compiles_whatever_order_it_lists_its_features_in() {
+    // Each feature draws at its event and order, so the list places nothing.
+    let features = [
+        "AcaciaTonemapFeatureAsset",
+        "AcaciaWorldSpritesFeatureAsset",
+        "AcaciaOpaqueFeatureAsset",
+    ];
+    let config = compile_naming_each("AcaciaRenderer3DAsset", &features);
+    assert_eq!(
+        enabled_ids(&config),
+        ["acacia::tonemap", "acacia::world_sprites", "acacia::opaque"]
+    );
 }
 
 #[test]
@@ -378,7 +466,7 @@ type = "AcaciaRenderer3DAsset"
 feature_assets = ["bloom"]
 "#,
     );
-    compile_authored_renderer(&renderer, |_| {
+    compile_authored_renderer(&renderer, &registry(), |_| {
         Ok(table(&format!("type = \"AcaciaBloomFeatureAsset\"\n{fields}")))
     })
 }
@@ -449,7 +537,7 @@ fn every_rendering_path_round_trips_through_its_authored_value() {
         (2, RenderingPath::Deferred),
     ] {
         let renderer = table(&format!("type = \"AcaciaRenderer3DAsset\"\nrendering_path = {value}\n"));
-        let config = compile_authored_renderer(&renderer, |_| unreachable!()).unwrap();
+        let config = compile_authored_renderer(&renderer, &registry(), |_| unreachable!()).unwrap();
         assert_eq!(authored_rendering_path(&config).unwrap(), Some(path));
         assert_eq!(path.authored(), value);
     }
@@ -458,13 +546,13 @@ fn every_rendering_path_round_trips_through_its_authored_value() {
 #[test]
 fn an_unknown_rendering_path_value_is_a_typed_error() {
     let renderer = table("type = \"AcaciaRenderer3DAsset\"\nrendering_path = 3\n");
-    let error = compile_authored_renderer(&renderer, |_| unreachable!()).unwrap_err();
+    let error = compile_authored_renderer(&renderer, &registry(), |_| unreachable!()).unwrap_err();
     assert!(matches!(error, RenderConfigError::InvalidCompilerRenderingPath));
 
     let config = AcaciaRendererConfig {
         asset_type: Some("AcaciaRenderer3DAsset".into()),
         rendering_path: Some(3),
-        isometric_angle: None,
+        settings: Table::new(),
         features: Vec::new(),
     };
     assert!(matches!(
@@ -477,10 +565,93 @@ fn an_unknown_rendering_path_value_is_a_typed_error() {
 fn an_unknown_renderer_asset_type_is_a_typed_error() {
     for asset_type in ["AcaciaRendererXRAsset", "Acacia.Engine.Rendering.AcaciaRendererXRAsset"] {
         let renderer = table(&format!("type = \"{asset_type}\"\n"));
-        let error = compile_authored_renderer(&renderer, |_| unreachable!()).unwrap_err();
+        let error = compile_authored_renderer(&renderer, &registry(), |_| unreachable!()).unwrap_err();
         let RenderConfigError::UnsupportedRendererAssetType { asset_type } = error else {
             panic!("expected an unsupported asset type, got {error:?}");
         };
         assert_eq!(asset_type, "AcaciaRendererXRAsset");
     }
+}
+
+#[test]
+fn a_feature_registered_only_through_its_descriptor_compiles_with_its_settings() {
+    let mut registry = registry();
+    let outline = SettingSchema::new(
+        "game::outline".to_owned(),
+        vec![field(
+            "width",
+            SettingValueKind::F32,
+            SettingValue::F32(2.0),
+            range(Some(0.0), Some(8.0)),
+        )],
+    )
+    .unwrap();
+    registry.register(
+        RenderFeatureDescriptor::new("game::outline", "OutlineFeatureAsset")
+            .with_kinds(&[CameraSourceKind::Camera2D])
+            .with_settings(outline),
+        |_| Err("compiling constructs nothing".into()),
+    );
+    let renderer = table("type = \"AcaciaRenderer2DAsset\"\nfeature_assets = [\"outline\"]");
+    let compile = |asset: &'static str| compile_authored_renderer(&renderer, &registry, |_| Ok(table(asset)));
+
+    let config = compile("type = \"Game.OutlineFeatureAsset\"\nenabled = false").unwrap();
+    assert_eq!(config.features[0].id, "game::outline");
+    assert!(!config.features[0].enabled);
+    assert_eq!(
+        config.features[0].settings.get("width").and_then(Value::as_float),
+        Some(2.0)
+    );
+    let config = compile("type = \"OutlineFeatureAsset\"\nwidth = 4").unwrap();
+    assert_eq!(
+        config.features[0].settings.get("width").and_then(Value::as_float),
+        Some(4.0)
+    );
+
+    let error = compile("type = \"OutlineFeatureAsset\"\ncolor = 3").unwrap_err();
+    assert!(
+        matches!(
+            &error,
+            RenderConfigError::InvalidFeatureSettings {
+                source: FeatureSettingError::UnknownSetting { schema, key },
+                ..
+            } if schema == "game::outline" && key == "color"
+        ),
+        "{error}"
+    );
+    let error = compile_authored_renderer(
+        &table("type = \"AcaciaRenderer3DAsset\"\nfeature_assets = [\"outline\"]"),
+        &registry,
+        |_| Ok(table("type = \"OutlineFeatureAsset\"")),
+    )
+    .unwrap_err();
+    assert!(
+        matches!(
+            error,
+            RenderConfigError::IncompatibleFeatureDomain {
+                renderer: "AcaciaRenderer3DAsset",
+                ..
+            }
+        ),
+        "{error}"
+    );
+}
+
+#[test]
+fn a_renderer_without_its_kinds_settings_schema_takes_no_renderer_settings() {
+    let renderer = table("type = \"AcaciaRenderer2DAsset\"\nisometric_angle = 30.0");
+    let error =
+        compile_authored_renderer(&renderer, &RenderFeatureConstructorRegistry::new(), |_| unreachable!()).unwrap_err();
+    assert!(
+        matches!(error, RenderConfigError::UnknownRendererField { ref field } if field == "isometric_angle"),
+        "{error}"
+    );
+
+    let config = compile_authored_renderer(
+        &table("type = \"AcaciaRenderer2DAsset\""),
+        &RenderFeatureConstructorRegistry::new(),
+        |_| unreachable!(),
+    )
+    .unwrap();
+    assert!(config.settings.is_empty());
 }

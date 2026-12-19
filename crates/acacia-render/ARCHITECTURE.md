@@ -12,14 +12,14 @@ Package: `acacia-rendering`. Zone: runtime.
 - Owns `RenderGraph`: passes declared by the resources they read and
   write, compiled, allocated from the `acacia-gpu` pools and submitted.
 - Owns `AcaciaRenderFeature`, `AcaciaRenderer`, `CameraRenderers`, authored
-  `AcaciaRendererConfig` and the constructor registry packages build through.
+  `AcaciaRendererConfig` and the registry of feature descriptors and
+  constructors packages fill; it names no package's feature.
 - Owns the frame loop (`render_pipeline_system`): frame steps and passes, each
   kind's cameras, one graph per output, view history, captures and failures.
 - Owns shared GPU work: multisampled depth resolve, blur, colour-matrix
   and shadow filters, the device-ordered `KeyedSort`, and (`immediate`)
   gizmo draw features and the editor's selection outline.
-- No scene features: sprites, meshes, lighting, post and UI plug in via
-  `AcaciaRenderFeature`, `RenderOutputPreparers` and kind cameras (`KindCameras`).
+- No scene features: sprites, meshes, lighting, post and UI plug in via `AcaciaRenderFeature`, `RenderOutputPreparers` and kind cameras (`KindCameras`).
 
 ## Layout
 
@@ -30,7 +30,7 @@ Package: `acacia-rendering`. Zone: runtime.
 | `execute`, `allocator`, `persistent_buffer` | Allocation (`ResourceAllocations`), pass recording (`src/execute/record.rs`) via `acacia_ecs::schedule::ReadyExecutor`, ordered submission, kept textures |
 | `timestamp_frame`, `gpu_profiler` | Per-pass GPU timestamps; `GpuProfiler` with `profiler-gpu` |
 | `feature`, `pipeline` | `AcaciaRenderFeature`, `RenderPassEvent`, `PipelineSlot`, `RenderingPath`, `PipelineWarmupError`; `AcaciaRenderer`, `CameraRenderers`, renderer warm-up |
-| `config` | `AcaciaRendererConfig`, `RenderConfigError`, `FeatureSettingsError`, `RenderSettingError`, the authored feature catalog, `compile_authored_renderer`, merging, `RenderFeatureConstructorRegistry`, `apply_authored_pipeline`, `assemble_renderers`, `RenderFeatureDiagnostic`; `compile_project_renderers`, `ProjectRendererCompileError` and `check_renderers_on_webgpu` (what the renderers drop at `GraphicsCapabilities::webgpu`, `src/config/target_check.rs`) with `authoring` |
+| `config` | `AcaciaRendererConfig` (with its kind's `settings`), `RenderConfigError`, `FeatureSettingError`, `RenderFeatureDescriptor`, `RenderFeatureConstructorRegistry`, `settings` (schema fields, blocks and tables), `compile_authored_renderer`, merging, `apply_authored_pipeline`, `assemble_renderers`, `apply_renderer_settings`, `RenderFeatureDiagnostic`; `compile_project_renderers`, `ProjectRendererCompileError` and `check_renderers_on_webgpu` (what the renderers drop at `GraphicsCapabilities::webgpu`, `src/config/target_check.rs`) with `authoring` |
 | `driver`, `frame_passes`, `frame_target`, `frame_views` | `render_pipeline_system`, `drive_render_pipeline`, `AcaciaRenderPipelineFrame`, `RenderGraphExecuteError`, `RenderOutputDescriptor` (`#[non_exhaustive]`, `new` plus `with_*`, `src/driver/output.rs`), `KindCameras` and the frame's camera plan (`src/driver/cameras.rs`); `FrameTarget`, `FrameTargetError`; `FrameRenderViews` |
 | `camera`, `camera_rect`, `camera_source`, `zones`, `screen`, `capabilities` | Camera viewports, targets and the current camera and view; `CameraSourceKind`; the output's zone query (`CurrentRenderZones`); `ScreenSize`; `MultiviewSupport` |
 | `view_history`, `jitter`, `motion`, `reactive`, `convergence` | What a view carries between frames; projection jitter; the motion and reactive textures; `RenderConvergence` |
@@ -92,23 +92,23 @@ Package: `acacia-rendering`. Zone: runtime.
    one topological order, the same as serial recording.
 3. Sampling multisampled depth inserts a nearest-sample resolve before
    it; missing `DepthResolveGpu` fails with `DepthResolveUnavailable`.
-4. Features live downstream: packages register constructors, kind renderers and settings hooks, and players and World Views compose with `assemble_renderers`, again from the registrations on each call; a later registration logs `RegisteredAfterAssembly`. An entry's `event` and
-   `order` override its feature's; placing a feature with no event fails with `MissingFeatureEvent`. Assembly runs at the quality level `CameraRenderers::set_quality_level` set, else automatically at the last whose minimum features the device has, or at none; a level changes only the defaults, substitutions and render target values it sets, so without levels nothing changes.
-5. A failed output records its error on the `FrameTarget` and a lost
+4. Features live downstream: packages register each feature's descriptor (id, asset type, kinds, settings schema, rendering paths, event, order, zone override) with its constructor, kind renderers, renderer settings schemas and settings hooks, and players and World Views compose with `assemble_renderers`, again from the registrations on each call; a later registration logs `RegisteredAfterAssembly`. An entry's `event` and `order` override its feature's, and the list's order places nothing; placing a feature with no event fails with `MissingFeatureEvent`. A merge reads the present features' descriptors: those serving one kind alone decide the kind it constructs for and whether it hosts a 2D renderer (`MissingCamera2DHost`), and a default draws unless the renderer names the feature it yields to (`with_yields_to`). A composition draws the kinds whose renderer settings a package describes, else Camera3D. Assembly runs at the quality level `CameraRenderers::set_quality_level` set, else automatically at the last whose minimum features the device has, or at none; a level changes only the defaults, substitutions and render target values it sets, so without levels nothing changes.
+5. A setting outside its schema's keys, kinds, ranges or members is a `FeatureSettingError`; a valid block reaches the feature through `apply_settings`. A zone override holds only its feature's blendable fields (`with_zone_override`).
+6. A failed output records its error on the `FrameTarget` and a lost
    device skips the work; neither panics.
-6. Captures render at full scale and never jitter.
-7. `dependency_contract` (`runtime_facing_crates_exclude_the_editor`)
+7. Captures render at full scale and never jitter.
+8. `dependency_contract` (`runtime_facing_crates_exclude_the_editor`)
    keeps `acacia-editor`, `acacia-editor-host` and `acacia-editor-app` out.
-8. The compiled-plan cache keeps up to 8 graph shapes, evicting LRU.
-9. `PassBuilder` declaring methods return `VirtualResourceId` handles
+9. The compiled-plan cache keeps up to 8 graph shapes, evicting LRU.
+10. `PassBuilder` declaring methods return `VirtualResourceId` handles
    captured at build time; `RenderResources` offers no lookup by name.
-10. Transient resources with disjoint pass lifetimes share pooled handles
+11. Transient resources with disjoint pass lifetimes share pooled handles
     within a frame (extended past `depth_resolves`); kept textures never
     retire for reuse and imported resources never alias.
-11. `CameraSourceKind`, `RenderingPath` and `RenderPassEvent` (saved by name) are `#[non_exhaustive]`.
-    The errors `RenderConfigError`, `PipelineValidationError`, `FeatureSettingsError` are
+12. `CameraSourceKind`, `RenderingPath` and `RenderPassEvent` (saved by name) are `#[non_exhaustive]`.
+    The errors `RenderConfigError`, `PipelineValidationError`, `FeatureSettingError` are
     engine-internal, grow by variant; the C ABI has one error-code table, C# adds codes.
-12. Cameras render by priority, the earlier `CameraSourceKind` first at a tie;
+13. Cameras render by priority, the earlier `CameraSourceKind` first at a tie;
     only the first kind's are main; without one, the default output leads.
 
 ## Dependencies
@@ -146,5 +146,5 @@ Package: `acacia-rendering`. Zone: runtime.
 
 ## Entry points
 
-- `RenderCorePlugin`, `render_pipeline_system`, `drive_render_pipeline`, `config::assemble_renderers`; `RenderFeatureConstructorRegistry::ensure_in`, `RenderOutputPreparers::{register, register_frame, register_before_cameras}`, `CameraRenderers::{register_kind_cameras, register_kind_settings, set_quality_level}`.
+- `RenderCorePlugin`, `render_pipeline_system`, `drive_render_pipeline`, `config::assemble_renderers`; `RenderFeatureConstructorRegistry::{ensure_in, register_feature, register_renderer_settings}`, `RenderOutputPreparers::{register, register_frame, register_before_cameras}`, `CameraRenderers::{register_kind_cameras, register_kind_settings, set_quality_level}`.
 - `script`: opt-in script surface re-exporting camera, sampler and `ScreenSize` types.

@@ -18,13 +18,15 @@ public partial class ProjectSettingsTests
     }
 
     [Fact]
-    public void AcaciaRenderer2DAsset_PipelineConfigPayloadEmitsSortSettings()
+    public void AcaciaRenderer2DAsset_PipelineConfigPayloadEmitsSortSettingsInItsRendererSettings()
     {
         var renderer = new AcaciaRenderer2DAsset { IsometricAngle = 30.0f };
 
         var config = TestDataPayload.DecodeTable(renderer.ToPipelineConfigPayload());
 
-        Assert.Equal(30.0, Assert.IsType<double>(config["isometric_angle"]), 5);
+        Assert.False(config.ContainsKey("isometric_angle"));
+        var settings = TestDataPayload.Table(config, "settings");
+        Assert.Equal(30.0, Assert.IsType<double>(settings["isometric_angle"]), 5);
     }
 
     [Theory]

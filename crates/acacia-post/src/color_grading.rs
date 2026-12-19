@@ -4,9 +4,12 @@
 //! a new HDR target consumed by downstream tonemapping, backed by the shared
 //! [`acacia_render::filters`] color-matrix pass.
 
+use acacia_core::{SettingBlock, SettingSchema};
 use acacia_ecs::World;
 use acacia_gpu::GpuDevice;
 use acacia_render::RenderPassEvent;
+use acacia_render::config::FeatureSettingError;
+use acacia_render::config::settings::{asset_field, enum_field, f32_field, setting_asset, setting_enum, setting_f32};
 use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot, RenderingPath};
 use acacia_render::filters::{
     ColorMatrixSpec, FilterGpu, FilterGpuCell, FilterKind, FilterUniformSlot, record_color_matrix,
@@ -113,6 +116,44 @@ impl AcaciaRenderFeature for AcaciaColorGradingFeature {
 
     fn id(&self) -> &'static str {
         "acacia::color_grading"
+    }
+
+    fn settings_schema(&self) -> SettingSchema {
+        SettingSchema::new(
+            self.id().to_owned(),
+            vec![
+                enum_field("mode", 1, &["Off", "Simple"]),
+                f32_field("post_exposure", 0.0, None, None),
+                f32_field("contrast", 1.0, None, None),
+                f32_field("saturation", 1.0, None, None),
+                f32_field("temperature", 0.0, None, None),
+                f32_field("tint", 0.0, None, None),
+                asset_field("lut", "acacia.image.texture"),
+            ],
+        )
+        .expect("color grading settings schema")
+    }
+
+    /// A lookup table is refused: the grading draws without one.
+    fn apply_settings(&mut self, settings: &SettingBlock) -> Result<(), FeatureSettingError> {
+        if setting_asset(settings, "lut")?.is_some() {
+            return Err(FeatureSettingError::UnsupportedValue {
+                key: "lut".to_owned(),
+                reason: "color grading draws without a lookup table".to_owned(),
+            });
+        }
+        self.config = ColorGradingConfig {
+            mode: match setting_enum(settings, "mode")? {
+                0 => ColorGradingMode::Off,
+                _ => ColorGradingMode::Simple,
+            },
+            post_exposure: setting_f32(settings, "post_exposure")?,
+            contrast: setting_f32(settings, "contrast")?,
+            saturation: setting_f32(settings, "saturation")?,
+            temperature: setting_f32(settings, "temperature")?,
+            tint: setting_f32(settings, "tint")?,
+        };
+        Ok(())
     }
 
     fn event(&self) -> Option<RenderPassEvent> {

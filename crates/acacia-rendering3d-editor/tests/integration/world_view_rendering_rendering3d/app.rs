@@ -12,7 +12,7 @@ fn game_view_applies_authored_bloom_before_tonemap_preserving_editor_routing() {
     let config = AcaciaRendererConfig {
         asset_type: Some("AcaciaRenderer3DAsset".to_string()),
         rendering_path: None,
-        isometric_angle: None,
+        settings: Default::default(),
         features: vec![AcaciaRenderFeatureConfig {
             id: "acacia::bloom".to_string(),
             enabled: true,

@@ -5,7 +5,7 @@
 //! pipeline can opt out by bundling only `SpritePlugin`.
 
 use acacia_app::{App, Plugin};
-use acacia_render::config::RenderFeatureConstructorRegistry;
+use acacia_render::config::{RenderFeatureConstructorRegistry, RenderFeatureDescriptor};
 use acacia_render::{
     AcaciaRenderer, CameraRenderers, CameraSourceKind, FRAME_TARGET_GRAPH_OUTPUT, RenderOutputPreparers,
 };
@@ -80,19 +80,29 @@ impl Plugin for InterleavedCamera2DPlugin {
     }
 }
 
-/// Register the 2D layer and 3D world-sprites constructors owned by this package.
+/// Register the 2D layer and 3D world-sprites features owned by this
+/// package, and the settings of a 2D renderer, into `registry`.
 pub fn register_authored_feature_constructors(registry: &mut RenderFeatureConstructorRegistry) {
     // An authored 2D renderer configures the `Camera2D` layer; in a 3D chain
     // the sprites the 3D cameras see draw in their own feature.
-    registry.register("acacia::sprites", |_settings, _context| {
+    let sprites = RenderFeatureDescriptor::from_feature(
+        &AcaciaSpritesFeature::camera_2d_layer("ldr"),
+        "AcaciaSpritesFeatureAsset",
+    )
+    .with_kinds(&[CameraSourceKind::Camera2D]);
+    registry.register(sprites, |_kind| {
         Ok(Box::new(AcaciaSpritesFeature::camera_2d_layer("ldr")))
     });
-    registry.register("acacia::world_sprites", |_settings, context| {
-        if context != acacia_render::CameraSourceKind::Camera3D {
+    let world_sprites =
+        RenderFeatureDescriptor::from_feature(&AcaciaWorldSpritesFeature, "AcaciaWorldSpritesFeatureAsset")
+            .with_kinds(&[CameraSourceKind::Camera3D]);
+    registry.register(world_sprites, |kind| {
+        if kind != CameraSourceKind::Camera3D {
             return Err("world sprites require a 3D renderer".into());
         }
         Ok(Box::new(AcaciaWorldSpritesFeature))
     });
+    registry.register_renderer_settings(CameraSourceKind::Camera2D, crate::sort::renderer_settings_schema());
 }
 
 fn register_sprite_render_prep(app: &mut App) {

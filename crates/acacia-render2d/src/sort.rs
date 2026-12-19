@@ -4,9 +4,10 @@
 //! system (`parallax.rs`) turns `ParallaxLayer` into a `ParallaxOffset` that
 //! the sprite feature applies when it emits instances.
 
-use acacia_core::{Entity, Resource};
+use acacia_core::{Entity, Resource, SettingSchema};
 use acacia_ecs::{Component, World};
 use acacia_render::AcaciaRendererConfig;
+use acacia_render::config::settings::{f32_field, setting_f32, settings_block};
 use glam::Vec2;
 
 use crate::renderer::SpriteRenderer;
@@ -150,10 +151,33 @@ pub fn sprite_sort_key(
     )
 }
 
-/// Apply the sort settings carried by a compiled 2D renderer asset.
+/// The schema of a 2D renderer's settings: the angle of its isometric
+/// projection, in degrees from the x axis.
+pub(crate) fn renderer_settings_schema() -> SettingSchema {
+    SettingSchema::new(
+        "AcaciaRenderer2DAsset".to_owned(),
+        vec![f32_field("isometric_angle", 45.0, Some(0.0), Some(90.0))],
+    )
+    .expect("2D renderer settings schema")
+}
+
+/// Apply the sort settings of `config`, a 2D renderer: the isometric
+/// projection of the angle it sets. A renderer that sets none leaves the
+/// world's projection as it is.
 pub fn apply_sort_settings(world: &mut World, config: &AcaciaRendererConfig) {
-    if let Some(angle) = config.isometric_angle {
-        world.insert_resource(IsometricProjection::from_angle_degrees(angle));
+    let settings = settings_block(&std::sync::Arc::new(renderer_settings_schema()), &config.settings);
+    let angle = settings.and_then(|settings| {
+        let set = settings.get("isometric_angle").is_ok_and(|value| value.overrides);
+        Ok(if set {
+            Some(setting_f32(&settings, "isometric_angle")?)
+        } else {
+            None
+        })
+    });
+    match angle {
+        Ok(Some(angle)) => world.insert_resource(IsometricProjection::from_angle_degrees(angle)),
+        Ok(None) => {}
+        Err(error) => tracing::error!("2D renderer sort settings: {error}"),
     }
 }
 

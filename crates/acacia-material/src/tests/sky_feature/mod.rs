@@ -91,17 +91,24 @@ fn skybox_pipeline_uses_supported_sample_count() {
 #[test]
 fn authored_sky_quality_has_matching_defaults_and_rejects_invalid_settings() {
     use acacia_binary::{Table, Value};
-    assert_eq!(
-        AcaciaSkyFeature::from_settings(&Table::new()).unwrap(),
-        AcaciaSkyFeature::default()
-    );
+    let schema = std::sync::Arc::new(AcaciaSkyFeature::default().settings_schema());
+    let applied = |settings: Table| {
+        let block = acacia_render::config::settings::settings_block(&schema, &settings)?;
+        let mut sky = AcaciaSkyFeature {
+            aerial_slices: 1,
+            environment_update: SkyEnvironmentUpdate::EveryFrame,
+            clouds_quality: CloudQuality::Low,
+        };
+        sky.apply_settings(&block).map(|()| sky)
+    };
+    assert_eq!(applied(Table::new()).unwrap(), AcaciaSkyFeature::default());
     let settings = Table::from([
         ("aerial_slices".into(), Value::Integer(64)),
         ("environment_update".into(), Value::Integer(1)),
         ("clouds_quality".into(), Value::Integer(3)),
     ]);
     assert_eq!(
-        AcaciaSkyFeature::from_settings(&settings).unwrap(),
+        applied(settings).unwrap(),
         AcaciaSkyFeature {
             aerial_slices: 64,
             environment_update: SkyEnvironmentUpdate::EveryFrame,
@@ -116,7 +123,7 @@ fn authored_sky_quality_has_matching_defaults_and_rejects_invalid_settings() {
         ("clouds_quality", Value::Integer(4)),
         ("luminance", Value::Float(1.0)),
     ] {
-        assert!(AcaciaSkyFeature::from_settings(&Table::from([(key.into(), value)])).is_err());
+        assert!(applied(Table::from([(key.into(), value)])).is_err(), "{key}");
     }
 }
 

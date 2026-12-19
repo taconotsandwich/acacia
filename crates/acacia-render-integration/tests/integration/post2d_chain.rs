@@ -31,7 +31,7 @@ fn authored_2d_post_chain() -> AcaciaRendererConfig {
     AcaciaRendererConfig {
         asset_type: Some("AcaciaRenderer2DAsset".to_string()),
         rendering_path: None,
-        isometric_angle: None,
+        settings: Default::default(),
         features: [
             "acacia::sprites",
             "acacia::bloom",

@@ -4,8 +4,8 @@ use serde::Deserialize;
 use serde::Serialize;
 
 mod assembly;
-mod catalog;
 mod compiler;
+mod descriptor;
 mod diagnostic;
 mod error;
 mod merge;
@@ -18,29 +18,22 @@ pub mod settings;
 mod target_check;
 mod validation;
 
-pub use assembly::assemble_renderers;
 pub(crate) use assembly::switch_quality_level;
-pub use catalog::{
-    AuthoredFeatureDescriptor, AuthoredFeatureDomain, authored_feature_catalog, authored_feature_descriptor,
-    authored_feature_required_package,
-};
+pub use assembly::{apply_renderer_settings, assemble_renderers};
 pub use compiler::compile_authored_renderer;
 pub(crate) use compiler::{renderer_integer, renderer_number};
+pub use descriptor::RenderFeatureDescriptor;
 pub use diagnostic::RenderFeatureDiagnostic;
-pub use error::{FeatureSettingsError, RenderConfigError};
+pub use error::{FeatureSettingError, RenderConfigError};
 pub use merge::{add_configured_feature, carry_over_features, merge_pipeline_config_into};
 #[cfg(feature = "authoring")]
 pub use project_renderers::{ProjectRendererCompileError, compile_project_renderers};
 pub use registry::{RenderFeatureConstructorRegistry, apply_authored_pipeline};
 pub use rendering_path::{authored_rendering_path, shape_for_rendering_path};
-pub use settings::RenderSettingError;
 #[cfg(feature = "authoring")]
 pub use target_check::check_renderers_on_webgpu;
 pub(crate) use validation::renderer_config_kind;
-pub use validation::{
-    is_2d_renderer_config, render_target_settings_from_config, validate_authored_pipeline_order,
-    validate_renderer_asset_type,
-};
+pub use validation::{is_2d_renderer_config, render_target_settings_from_config, validate_renderer_asset_type};
 
 /// Deserialized pipeline configuration from a compiled renderer payload.
 ///
@@ -48,8 +41,9 @@ pub use validation::{
 /// ([`compile_authored_renderer`]) translates authored renderer/feature assets
 /// into it, and the managed full-replace path emits the same shape. Features are
 /// keyed by their engine `id` (the `AcaciaRenderFeature::id`, e.g. `acacia::gbuffer`),
-/// not by the authored asset type; the catalog performs that translation so the
-/// applied config speaks a single vocabulary.
+/// not by the authored asset type; the compiler translates each through the
+/// descriptor its package registered, so the applied config speaks a single
+/// vocabulary.
 #[derive(Debug, Clone, Deserialize)]
 #[cfg_attr(any(feature = "authoring", test), derive(Serialize))]
 pub struct AcaciaRendererConfig {
@@ -62,8 +56,11 @@ pub struct AcaciaRendererConfig {
     /// path value.
     #[serde(default)]
     pub rendering_path: Option<i64>,
-    #[serde(default)]
-    pub isometric_angle: Option<f32>,
+    /// The renderer settings of its camera kind, described by the schema
+    /// the kind's package registered
+    /// ([`RenderFeatureConstructorRegistry::register_renderer_settings`]).
+    #[serde(default, skip_serializing_if = "acacia_binary::Table::is_empty")]
+    pub settings: acacia_binary::Table,
     #[serde(default)]
     pub features: Vec<AcaciaRenderFeatureConfig>,
 }

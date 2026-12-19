@@ -58,8 +58,12 @@ fn compile_renderers(project: &std::path::Path) -> Result<acacia_loader::Rendere
     let packages = acacia_project::manifest::ProjectManifest::load(project)
         .and_then(|manifest| manifest.resolve_engine_packages())
         .map_err(WorldViewError::renderer)?;
-    acacia_render::config::compile_project_renderers(project, &acacia_asset::ImportTarget::editor(), packages.enabled())
-        .map_err(WorldViewError::renderer)
+    acacia_render::config::compile_project_renderers(
+        project,
+        &acacia_asset::ImportTarget::editor(),
+        &acacia_runtime::render_feature_registry(packages.enabled()),
+    )
+    .map_err(WorldViewError::renderer)
 }
 
 /// The project's baked camera renderers, which a World View assembles as a

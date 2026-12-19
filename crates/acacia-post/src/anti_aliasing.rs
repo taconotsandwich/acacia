@@ -4,10 +4,13 @@
 //! canonical `ldr` slot and produces `anti_aliased_ldr` for downstream
 //! compositing.
 
+use acacia_core::{SettingBlock, SettingSchema};
 use acacia_ecs::World;
 use acacia_gpu::api::{BindGroupLayout, RenderPipeline, ShaderModuleDescriptor};
 use acacia_gpu::{GpuDevice, GpuError, StreamedBuffer, api::ShaderArtifactPackage};
 use acacia_render::RenderPassEvent;
+use acacia_render::config::FeatureSettingError;
+use acacia_render::config::settings::{enum_field, f32_field, setting_enum, setting_f32, setting_u32, u32_field};
 use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot};
 use acacia_render::{RenderGraph, RenderTargetSettings};
 use acacia_rhi::{BufferUsages, TextureFormat};
@@ -94,6 +97,30 @@ impl AcaciaRenderFeature for AcaciaAntiAliasingFeature {
 
     fn id(&self) -> &'static str {
         "acacia::anti_aliasing"
+    }
+
+    fn settings_schema(&self) -> SettingSchema {
+        SettingSchema::new(
+            self.id().to_owned(),
+            vec![
+                enum_field("mode", 1, &["None", "Fxaa"]),
+                u32_field("quality", 2, 0, None),
+                f32_field("sharpness", 0.2, Some(0.0), None),
+            ],
+        )
+        .expect("anti-aliasing settings schema")
+    }
+
+    fn apply_settings(&mut self, settings: &SettingBlock) -> Result<(), FeatureSettingError> {
+        self.config = AntiAliasingConfig {
+            mode: match setting_enum(settings, "mode")? {
+                0 => AntiAliasingMode::None,
+                _ => AntiAliasingMode::Fxaa,
+            },
+            quality: setting_u32(settings, "quality")?,
+            sharpness: setting_f32(settings, "sharpness")?,
+        };
+        Ok(())
     }
 
     fn event(&self) -> Option<RenderPassEvent> {

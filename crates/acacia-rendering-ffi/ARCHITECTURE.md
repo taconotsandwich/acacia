@@ -22,9 +22,9 @@ Package: `acacia-rendering`. Zone: runtime.
 - Exports `acacia_render_zones_get` for the output being drawn, and
   `acacia_graphics_snapshot`, the active backend and adapter as JSON.
 - Answers loaded-asset queries for `Texture` handles.
-- Shares code with sibling `-ffi` crates: `RemovedGpuResources`,
-  `register_pipeline_prepare_hook`, and the generic particle system
-  exports the 2D and 3D particle `-ffi` crates instantiate.
+- Shares code with sibling `-ffi` crates: `RemovedGpuResources` and the
+  generic particle system exports the 2D and 3D particle `-ffi` crates
+  instantiate.
 
 ## Layout
 
@@ -33,7 +33,7 @@ Package: `acacia-rendering`. Zone: runtime.
 | `src/lib.rs` | The `domain_ffi_exports!` table; `register` |
 | `texture` | RuntimeTexture lifecycle, pixels, properties, image upload; render textures; blit |
 | `screen_capture`, `render_zones`, `graphics` | Captures, zone query handles, adapter snapshot |
-| `render_pipeline` | Feature accessors, `acacia_render_pipeline_apply_config`, the quality level (`src/render_pipeline/quality.rs`), pipeline building (`src/render_pipeline/builder.rs`), prepare hooks |
+| `render_pipeline` | Feature accessors, `acacia_render_pipeline_apply_config`, the quality level (`src/render_pipeline/quality.rs`), pipeline building (`src/render_pipeline/builder.rs`) |
 | `gpu_resources` | `GpuResourcesMask` and `RemovedGpuResources` |
 | `particle_system`, `particle_system_testkit` | Shared particle exports; their shared test suite |
 | `registration`, `loaded_asset` | `register` and the `Texture` loaded-asset query |
@@ -42,21 +42,21 @@ Package: `acacia-rendering`. Zone: runtime.
 
 - `RemovedGpuResources`: takes the selected GPU stores out of the world
   and puts them back on drop, panics included.
-- `PipelinePrepareHook` / `PipelinePrepareError`: a package's validation of a
-  pipeline replacement, returning the `PipelineApply` that completes it or a
-  typed error preserving its cause.
 - `ParticleSystemMeta` and `ParticleSystemTestSuite`: the 2D and 3D
   particle crates' messages and test vtable.
 
 ## Invariants and decisions
 
 1. A pipeline replacement constructs features only through the world's
-   `RenderFeatureConstructorRegistry`, so a script cannot build a feature
-   whose package is not in the composition. Features a plugin added to
-   the replaced pipeline outside the config vocabulary are carried over.
-   Each feature lands at the event and order its entry or itself names.
-2. Every prepare hook validates before any applies; one failure leaves
-   the pipeline as it was and returns `InvalidArgument`.
+   `RenderFeatureConstructorRegistry`, which applies each entry's settings,
+   so a script cannot build a feature whose package is not in the
+   composition: an enabled entry no package registered is refused, a
+   disabled one left out. Features a plugin added to the replaced pipeline
+   that no package registered are carried over. Each feature lands at the
+   event and order its entry or itself names.
+2. Any refused entry leaves the pipeline as it was and returns
+   `InvalidArgument`. Once the new pipeline is in, the settings hooks of
+   the config's camera kind run (`apply_renderer_settings`).
 3. Without `ScreenCaptureRequests` and `ReadbackRegistry`, capture calls
    return `InternalError` instead of creating them.
 4. The descriptors (texture, screen capture, render pipeline, render

@@ -222,10 +222,7 @@ pub(crate) fn assemble_on(
         let Some(default) = defaults.get(&kind) else {
             continue;
         };
-        let hooks = world.resource::<CameraRenderers>().kind_settings(kind);
-        for apply in hooks {
-            apply(world, &default.config);
-        }
+        apply_renderer_settings(world, kind, &default.config);
     }
     tracing::info!("assembled the camera renderers from {} baked renderers", baked.len());
     Ok(diagnostics)
@@ -321,6 +318,23 @@ pub(crate) fn switch_quality_level(world: &mut World) {
             tracing::error!("switching the quality level failed: {error}");
             world.resource_mut::<CameraRenderers>().cancel_quality_switch();
         }
+    }
+}
+
+/// Apply the renderer settings of `config`, a renderer of camera kind
+/// `kind`, with each of the kind's
+/// [settings hooks](CameraRenderers::register_kind_settings), in the order
+/// they were registered. Assembly applies each kind's default this way, and
+/// so does a renderer applied in place of the live one.
+pub fn apply_renderer_settings(world: &mut World, kind: CameraSourceKind, config: &AcaciaRendererConfig) {
+    let Some(hooks) = world
+        .get_resource::<CameraRenderers>()
+        .map(|renderers| renderers.kind_settings(kind))
+    else {
+        return;
+    };
+    for apply in hooks {
+        apply(world, config);
     }
 }
 

@@ -66,8 +66,7 @@ pub use gpu_mesh::{GpuMesh, MeshGpuStore, MeshVertexOverrideStore, invalidate_me
 pub use indirect::{
     AcaciaIndirectDrawFeature, CULL_SEGMENT_INSTANCES, CulledDraws, DrawIndexedIndirectArgs, INDIRECT_ARGS_STRIDE,
     IndirectDispatcher, IndirectDrawBatch, IndirectDrawBuffer, IndirectDrawConfig, RenderPassDispatcher,
-    dispatch_indirect_draws, indirect_draw_config_from_settings, should_use_multi_draw,
-    supports_indirect_first_instance,
+    dispatch_indirect_draws, should_use_multi_draw, supports_indirect_first_instance,
 };
 pub use instance_buffer::{
     INSTANCE_FLAG_BILLBOARD, InstanceBuffer, InstanceData, billboard_bounding_radius, billboard_extents,

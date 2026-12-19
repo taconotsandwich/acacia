@@ -22,6 +22,9 @@
 
 pub(crate) mod gpu;
 
+use acacia_core::{SettingBlock, SettingSchema};
+use acacia_render::config::FeatureSettingError;
+use acacia_render::config::settings::{enum_field, f32_field, setting_enum, setting_f32};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use acacia_ecs::World;
@@ -226,6 +229,33 @@ impl AcaciaRenderFeature for AcaciaTemporalAntiAliasingFeature {
 
     fn id(&self) -> &'static str {
         TEMPORAL_ANTI_ALIASING
+    }
+
+    fn settings_schema(&self) -> SettingSchema {
+        SettingSchema::new(
+            self.id().to_owned(),
+            vec![
+                enum_field("quality", 1, &["Low", "Medium", "High"]),
+                f32_field("sharpness", 0.0, Some(0.0), Some(1.0)),
+                f32_field("current_frame_weight", 0.1, Some(0.01), Some(1.0)),
+                f32_field("anti_flicker", 0.5, Some(0.0), Some(1.0)),
+            ],
+        )
+        .expect("temporal anti-aliasing settings schema")
+    }
+
+    fn apply_settings(&mut self, settings: &SettingBlock) -> Result<(), FeatureSettingError> {
+        let quality = u32::try_from(setting_enum(settings, "quality")?)
+            .ok()
+            .and_then(TemporalAntiAliasingQuality::from_index)
+            .unwrap_or_default();
+        self.config = TemporalAntiAliasingConfig {
+            quality,
+            sharpness: setting_f32(settings, "sharpness")?,
+            current_frame_weight: setting_f32(settings, "current_frame_weight")?,
+            anti_flicker: setting_f32(settings, "anti_flicker")?,
+        };
+        Ok(())
     }
 
     fn event(&self) -> Option<RenderPassEvent> {
