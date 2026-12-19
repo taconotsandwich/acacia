@@ -167,7 +167,7 @@ editor_cli_feature_entries = ["dep:acacia-rendering2d-editor", "acacia-rendering
 editor_app_feature_entries = ["acacia-rendering2d-editor/host", "acacia-rendering2d-editor/world-view", "acacia-ui-editor?/rendering2d"]
 facade_features = ["acacia-rendering2d"]
 facade_feature_entries = ["dep:acacia-render2d", "dimension-2d", "acacia-tween?/camera-2d"]
-build_feature_entries = ["dep:acacia-render2d"]
+build_feature_entries = ["dep:acacia-render2d", "acacia-render2d/render"]
 
 editor_crates = ["acacia-rendering2d-editor"]
 
@@ -405,7 +405,7 @@ import_feature_entries = ["dep:acacia-ui-import", "acacia-rendering-import?/ui",
 editor_manifest_feature_entries = ["dep:acacia-ui", "acacia-ui/authoring"]
 facade_features = ["acacia-ui"]
 facade_feature_entries = ["dep:acacia-ui", "acacia-render2d?/ui-integration", "acacia-tween?/ui", "acacia-vfx?/ui"]
-build_feature_entries = ["dep:acacia-ui", "dep:acacia-ui-core", "dep:acacia-ui-compiler", "acacia-bindgen/ui"]
+build_feature_entries = ["dep:acacia-ui", "dep:acacia-ui-core", "dep:acacia-ui-compiler", "dep:acacia-ui-paint", "acacia-bindgen/ui"]
 editor_app_feature_entries = ["dep:acacia-ui-editor", "acacia-ui-editor/host", "acacia-ui-editor/shell", "acacia-ui-editor/world-view"]
 editor_cli_feature_entries = ["dep:acacia-ui-editor", "acacia-ui-editor/host", "acacia-ui-editor/world-view"]
 

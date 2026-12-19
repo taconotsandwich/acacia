@@ -34,12 +34,14 @@ serde_json = { workspace = true, optional = true }
 uuid.workspace = true
 
 [dev-dependencies]
+acacia-app = { path = "../acacia-app" }
 acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
 acacia-gpu-test-support = { path = "../acacia-gpu-test-support" }
 acacia-light3d = { path = "../acacia-light3d", features = ["shader-authoring"] }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std", "authoring"] }
 acacia-material = { path = "../acacia-material", features = ["shader-authoring"] }
 acacia-post = { path = "../acacia-post", default-features = false, features = ["post3d"] }
+acacia-render3d = { path = "../acacia-render3d", default-features = false, features = ["shader-authoring"] }
 acacia-shader-aot = { path = "../acacia-shader-aot" }
 toml = { workspace = true, features = ["parse", "display"] }
 
