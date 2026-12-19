@@ -117,6 +117,10 @@ pub struct MountedNode {
     pub(crate) default_summary: Option<u32>,
     /// Owning `<details>` when this node is an internal default `<summary>`.
     pub(crate) default_summary_owner: Option<u32>,
+    /// The `<img>` an input prompt `<kbd>` holds for its binding's glyph.
+    pub(crate) prompt_image: Option<u32>,
+    /// Owning `<kbd>` when this node is a prompt's glyph `<img>`.
+    pub(crate) prompt_image_owner: Option<u32>,
     /// Whether this node is an input picker's popup or a node inside it.
     pub(crate) in_picker: bool,
     /// The segments a date-like input shows its value in.
@@ -209,6 +213,8 @@ impl MountedNode {
             tooltip_owner: None,
             default_summary: None,
             default_summary_owner: None,
+            prompt_image: None,
+            prompt_image_owner: None,
             in_picker: false,
             date_field: None,
             file_selection: None,

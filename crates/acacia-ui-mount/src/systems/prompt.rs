@@ -1,10 +1,10 @@
 //! Synchronizes `<kbd acacia-input-action>` elements with resolved binding names
-//! and device glyph assets from [`UIInputPort`].
+//! and device glyph assets from [`UIInputPort`]: the name is the prompt's text
+//! and the glyph is an `<img>` child.
 
 use acacia_ecs::World;
 use acacia_ui_api::input_port::{UIInputDeviceKind, UIInputPort, UIInputPromptInfo};
 use acacia_ui_layout::DirtyFlags;
-use acacia_ui_paint::UIImageSource;
 
 use crate::mounted::{MountedUIInstance, UIDocumentStore};
 
@@ -45,7 +45,7 @@ fn sync_canvas_prompts(state: &mut MountedUIInstance, port: &UIInputPort) {
             .then(|| port.resolve_prompt(&action, scheme.as_deref()))
             .flatten();
 
-        let (display_name, control_path, device_kind, glyph_uuid, image_source) = match resolved {
+        let (display_name, control_path, device_kind, glyph_key) = match resolved {
             Some(info) => {
                 let text = if !info.display_name.is_empty() {
                     info.display_name.clone()
@@ -55,33 +55,31 @@ fn sync_canvas_prompts(state: &mut MountedUIInstance, port: &UIInputPort) {
                 let glyph_key = info
                     .glyph_asset_id
                     .map(|bytes| uuid::Uuid::from_bytes(bytes).to_string());
-                let image = glyph_key.as_ref().map(|k| UIImageSource::Asset(k.clone()));
                 (
                     text,
                     info.control_path.as_deref().unwrap_or("").to_owned(),
                     device_kind_slug(info.device_kind),
-                    glyph_key.unwrap_or_default(),
-                    image,
+                    glyph_key,
                 )
             }
             None => (
                 fallback_name(None, &action),
                 String::new(),
                 device_kind_slug(port.active_device_kind()),
-                String::new(),
                 None,
             ),
         };
 
-        let text_value = (!display_name.is_empty()).then_some(display_name.as_str());
+        let glyph = glyph_key.as_deref().map(|key| (key, display_name.as_str()));
+        let image_shown = live.set_prompt_glyph(glyph);
+        let text_value = (!image_shown && !display_name.is_empty()).then_some(display_name.as_str());
         if live.set_runtime_text(text_value) {
             live.mark_dirty(DirtyFlags::STYLE_DIRTY);
         }
-        live.set_image_source(image_source);
         live.set_value("data-display-name", &display_name);
         live.set_value("data-control-path", &control_path);
         live.set_value("data-device-kind", device_kind);
-        live.set_value("data-glyph", &glyph_uuid);
+        live.set_value("data-glyph", glyph_key.as_deref().unwrap_or(""));
     });
 }
 

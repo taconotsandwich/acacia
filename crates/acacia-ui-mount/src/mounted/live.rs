@@ -194,6 +194,12 @@ impl<'a> LiveNode<'a, &'a mut MountedUIInstance> {
         self.access.set_runtime_text_slot(self.index, text)
     }
 
+    /// Show a glyph (asset key and alt text) in this prompt's image child, or hide the child when there is none, and
+    /// say whether the child is shown.
+    pub(crate) fn set_prompt_glyph(&mut self, glyph: Option<(&str, &str)>) -> bool {
+        self.access.sync_prompt_image(self.index, glyph)
+    }
+
     /// Open or close the runtime visibility gate on this node, reporting whether it changed.
     pub fn set_visible(&mut self, visible: bool) -> bool {
         self.access.set_visible_slot(self.index, visible)

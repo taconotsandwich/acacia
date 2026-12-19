@@ -522,7 +522,7 @@ fn is_replaced_or_control(view: MountedDom<'_>, idx: u32) -> bool {
     matches!(
         tag,
         "img" | "video" | "svg" | "canvas" | "button" | "input" | "select" | "textarea" | "progress"
-    ) || (tag == "kbd" && view.value(idx, "acacia-input-action").is_some())
+    )
 }
 
 fn should_manage(view: MountedDom<'_>, child: u32) -> bool {

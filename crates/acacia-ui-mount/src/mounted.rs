@@ -29,6 +29,7 @@ mod node;
 pub mod parts;
 pub(crate) mod picker;
 pub mod project;
+mod prompt_image;
 mod recycle;
 pub(crate) mod resolve_urls;
 mod select;
