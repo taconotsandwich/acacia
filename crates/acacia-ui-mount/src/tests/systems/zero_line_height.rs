@@ -97,7 +97,9 @@ fn table_cell_with_a_zero_font_size_holds_inline_blocks_apart_by_a_space_of_no_w
         td { padding: 0; font-size: 0; }
         .wrap { display: inline-block; width: 100px; height: 10px; }
     </style></head><body>
-        <div id="c" class="container"><table id="t" class="table"><tr><td id="td"><span id="a" class="wrap"></span> <span id="b" class="wrap"></span></td></tr></table></div>
+        <div id="c" class="container"><table id="t" class="table"><tr><td id="td">
+            <span id="a" class="wrap"></span> <span id="b" class="wrap"></span>
+        </td></tr></table></div>
     </body></html>"#,
     );
     rects!(world, entity, rect);

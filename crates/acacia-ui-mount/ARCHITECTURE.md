@@ -28,23 +28,18 @@ Package: `acacia-ui`. Zone: runtime.
 
 ## Key types
 
-- `UIActionSink`: capture, target and bubble; code dispatch freezes the
-  path and queues raised events on the store's shared dispatch queue. An
-  event that reaches its target notes it on its `MountedUIInstance`;
-  `ui_audio_cue_system` resolves the notes against the settled styles, since
-  the event can be the one that changes them (`:hover`).
-- Listener slots: `MountedUIInstance::add_event_listener` puts a slot on its
-  element that owns the `UIListenerCallback` and answers to a fresh
-  `UIListenerId` (process-wide, never reused). Dropping the slot (removal,
-  a `once` delivery, its node leaving the tree, document replacement,
-  unmount, a store insert over the canvas, `retain`, the store dropping)
-  releases the callback. `UIDocumentStore::remove_listeners_of` drops every
+- `UIActionSink`: capture, target and bubble; code dispatch freezes the path and queues raised events on the store's
+  shared dispatch queue. An event that reaches its target notes it on its `MountedUIInstance`; `ui_audio_cue_system`
+  resolves the notes against the settled styles, since the event can be the one that changes them (`:hover`).
+- Listener slots: `MountedUIInstance::add_event_listener` puts a slot on its element that owns the
+  `UIListenerCallback` and answers to a fresh `UIListenerId` (process-wide, never reused). Dropping the slot
+  (removal, a `once` delivery, its node leaving the tree, document replacement, unmount, a store insert over the
+  canvas, `retain`, the store dropping) releases the callback. `UIDocumentStore::remove_listeners_of` drops every
   slot one owner holds.
-- `MountedUIInstance`: computed styles, `PartStyles` (no taffy nodes), dirty
-  flags, layout, control, text and binding state, inline custom-property
-  copies, hover chain, commit baselines, last click, selection anchors,
-  cancelable events' `HeldDefault`s and where the latest published focus
-  change left focus, so a pending focus restoration publishes once.
+- `MountedUIInstance`: computed styles, `PartStyles` (no taffy nodes), dirty flags, layout, control, text and
+  binding state, inline custom-property copies, hover chain, commit baselines, last click, selection anchors,
+  cancelable events' `HeldDefault`s and where the latest published focus change left focus, so a pending focus
+  restoration publishes once.
 
 ## Flow
 
@@ -123,18 +118,14 @@ Package: `acacia-ui`. Zone: runtime.
 
 ## Dependencies
 
-- `acacia-ui-api` (`ecs`), `acacia-ui-core`, `acacia-ui-style`,
-  `acacia-ui-layout`, `acacia-ui-text`, `acacia-ui-controls`,
-  `acacia-ui-paint`, `acacia-app`, `acacia-ecs`, `acacia-events`,
-  `acacia-window`, `acacia-node`, `acacia-loader`, `acacia-binary`,
-  `acacia-gpu`, `acacia-rhi`, `acacia-api-desc`, `acacia-core`,
-  `acacia-curve`, `acacia-value`; `taffy`, `glam`, `postcard`, `serde`,
-  `tracing`, `uuid`, `unicode-bidi`.
-- `dependency_contract` (`runtime_facing_crates_exclude_the_editor`) keeps
-  out `acacia-editor`, `acacia-editor-host` and `acacia-editor-app`.
-- Dependents: `acacia-ui`, `acacia-ui-draw`, `acacia-ui-input`,
-  `acacia-ui-script`, `acacia-ui-ffi`, `acacia-ui-editor`, `acacia-runtime`,
-  `acacia-tween`, `acacia-vfx`, `acacia-video`, `acacia-graph-view-ui`.
+- `acacia-ui-api` (`ecs`), `acacia-ui-core`, `acacia-ui-style`, `acacia-ui-layout`, `acacia-ui-text`,
+  `acacia-ui-controls`, `acacia-ui-paint`, `acacia-app`, `acacia-ecs`, `acacia-events`, `acacia-window`,
+  `acacia-node`, `acacia-loader`, `acacia-binary`, `acacia-gpu`, `acacia-rhi`, `acacia-api-desc`, `acacia-core`,
+  `acacia-curve`, `acacia-value`; `taffy`, `glam`, `postcard`, `serde`, `tracing`, `uuid`, `unicode-bidi`.
+- `dependency_contract` (`runtime_facing_crates_exclude_the_editor`) keeps out `acacia-editor`, `acacia-editor-host`
+  and `acacia-editor-app`.
+- Dependents: `acacia-ui`, `acacia-ui-draw`, `acacia-ui-input`, `acacia-ui-script`, `acacia-ui-ffi`,
+  `acacia-ui-editor`, `acacia-runtime`, `acacia-tween`, `acacia-vfx`, `acacia-video`, `acacia-graph-view-ui`.
 
 ## Features
 

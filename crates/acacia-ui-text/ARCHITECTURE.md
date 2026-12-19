@@ -8,9 +8,8 @@ Package: `acacia-ui`. Zone: runtime.
 
 ## Responsibilities
 
-- Owns `FontSystem` (a `cosmic-text` font database plus `@font-face`
-  registration, family fallback and slant selection) and the `Font`
-  asset with its `FontLoader`.
+- Owns `FontSystem` (a `cosmic-text` font database plus `@font-face` registration, family fallback and slant
+  selection) and the `Font` asset with its `FontLoader`.
 - Owns text preparation (`white-space` collapsing, `text-transform`
   cased in each fragment's content language) with a byte mapping back
   to the authored source, and shaping through
@@ -42,21 +41,18 @@ Package: `acacia-ui`. Zone: runtime.
 
 ## Key types
 
-- `PreparedText`: the shaped string and the authored string it came
-  from, joined by `PreparedRun`s. Everything that reports a position to
-  authoring (caret, selection, inline fragment bounds, missing-glyph
-  diagnostics) maps through it.
-- `ShapedText`: lines of glyphs in logical pixels, each with its fonts'
-  ascent and descent. A `ShapedGlyph` carries its source bytes, bidi
-  level, layout position and, once placed, its fill and stroke quads.
-- `GlyphKey`: the identity of one atlas bitmap: glyph, face, physical
-  raster size, weight, rasterizer flags, stroke width and SDF mode.
-- `TextFieldState`: one field's selection, composition and history. It
-  never holds the value; `apply` takes the current value and reports the
-  next one, so a mounted DOM node, an inspector row and a test share it.
-- `FontMetricsSource`: a snapshot of a `FontSystem`'s faces, from
-  `FontSystem::metrics_source`, that measures `ch`, `ex` and the vertical
-  metrics line layout reads without borrowing the system. Clones share the snapshot and its measurements.
+- `PreparedText`: the shaped string and the authored string it came from, joined by `PreparedRun`s. Everything that
+  reports a position to authoring (caret, selection, inline fragment bounds, missing-glyph diagnostics) maps through
+  it.
+- `ShapedText`: lines of glyphs in logical pixels, each with its fonts' ascent and descent. A `ShapedGlyph` carries
+  its source bytes, bidi level, layout position and, once placed, its fill and stroke quads.
+- `GlyphKey`: the identity of one atlas bitmap: glyph, face, physical raster size, weight, rasterizer flags, stroke
+  width and SDF mode.
+- `TextFieldState`: one field's selection, composition and history. It never holds the value; `apply` takes the
+  current value and reports the next one, so a mounted DOM node, an inspector row and a test share it.
+- `FontMetricsSource`: a snapshot of a `FontSystem`'s faces, from `FontSystem::metrics_source`, that measures `ch`,
+  `ex` and the vertical metrics line layout reads without borrowing the system. Clones share the snapshot and its
+  measurements.
 
 ## Flow
 
@@ -119,15 +115,12 @@ Package: `acacia-ui`. Zone: runtime.
 
 ## Dependencies
 
-- `acacia-ui-style` (font, white-space, break and direction values,
-  `RangeClass`), `acacia-core`, `acacia-ecs` (`Resource`),
-  `acacia-loader` (`FontLoader`); external `cosmic-text`, `swash`,
-  `unicode-segmentation`, `unicode-linebreak`, `hashbrown`.
-- Dependents: `acacia-ui`, which adds `FontSystem` and `GlyphAtlas` as
-  resources and registers `FontLoader`; `acacia-ui-paint`,
-  `acacia-ui-mount`, `acacia-ui-draw`, `acacia-ui-input` and
-  `acacia-ui-import` (validates fonts with `Font::from_bytes`);
-  tests of `acacia-ui-shader-aot`.
+- `acacia-ui-style` (font, white-space, break and direction values, `RangeClass`), `acacia-core`, `acacia-ecs`
+  (`Resource`), `acacia-loader` (`FontLoader`); external `cosmic-text`, `swash`, `unicode-segmentation`,
+  `unicode-linebreak`, `hashbrown`.
+- Dependents: `acacia-ui`, which adds `FontSystem` and `GlyphAtlas` as resources and registers `FontLoader`;
+  `acacia-ui-paint`, `acacia-ui-mount`, `acacia-ui-draw`, `acacia-ui-input` and `acacia-ui-import` (validates fonts
+  with `Font::from_bytes`); tests of `acacia-ui-shader-aot`.
 
 ## Features
 
