@@ -86,6 +86,64 @@ fn saved(text: &str, key: &str) -> f32 {
 }
 
 #[test]
+fn handles_on_the_edges_of_the_range_show_whole_and_press_at_their_centre() {
+    let _turn = managed_session_turn();
+    let mut editor = Documents::package_window(AUDIO_WINDOW, |_| {});
+    editor.write_outside(EVENT_PATH, LAYERED);
+    editor.open_asset(EVENT_PATH);
+    editor.open_panel(NAME);
+    editor.settle("the curve shows the crossfade", |editor| !line(editor).is_empty());
+    let canvas = editor.canvas(POINT).unwrap();
+    let mut rows = std::collections::BTreeSet::new();
+    for id in ["blend-point-0", "blend-point-1", "blend-point-2", "blend-point-3"] {
+        if !editor.has(id) {
+            continue;
+        }
+        let center = editor.revealed_center(id);
+        let store = editor.app.world.resource::<UIDocumentStore>();
+        let document = store.get(canvas).unwrap();
+        let element = document.element_handle(id).unwrap();
+        let rect = acacia_ui_mount::presentation_element_rect(&editor.app.world, document, element).unwrap();
+        let surface = {
+            let surface = document.element_handle("blend-surface").unwrap();
+            acacia_ui_mount::presentation_element_rect(&editor.app.world, document, surface).unwrap()
+        };
+        if rect.width.get() <= 0.0 {
+            continue;
+        }
+        let eps = 0.01;
+        assert!(
+            rect.x >= surface.x - eps && rect.y >= surface.y - eps,
+            "{id} starts inside the clip: {rect:?} in {surface:?}"
+        );
+        assert!(
+            rect.x + rect.width.get() <= surface.x + surface.width.get() + eps
+                && rect.y + rect.height.get() <= surface.y + surface.height.get() + eps,
+            "{id} ends inside the clip"
+        );
+        let hit = acacia_ui_mount::presentation_hit_test_window(
+            &editor.app.world,
+            &store,
+            crate::support::PRIMARY_WINDOW_ID,
+            center,
+        )
+        .unwrap();
+        assert_eq!(hit.element.value, element, "{id} takes a press at its centre");
+        rows.insert(((rect.y - surface.y) as i32, id));
+    }
+    let tops: Vec<i32> = rows.iter().map(|(top, _)| *top).collect();
+    assert!(
+        tops.contains(&0),
+        "a handle at the top of the range sits on the clip's inner edge: {tops:?}"
+    );
+    assert!(
+        tops.contains(&160),
+        "a handle at the bottom of the range sits on the clip's inner edge: {tops:?}"
+    );
+    editor.stop();
+}
+
+#[test]
 fn one_drag_on_the_curve_is_one_undo_entry_and_escape_takes_it_back() {
     let _turn = managed_session_turn();
     let mut editor = Documents::package_window(AUDIO_WINDOW, |_| {});
