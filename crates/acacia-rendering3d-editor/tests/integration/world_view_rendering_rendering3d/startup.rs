@@ -61,6 +61,7 @@ fn write_graded_renderer(root: &Path, path: i64, post_exposure: f32) {
     .unwrap();
     let mut writer = acacia_asset::ProjectImportStore::begin_write(root).unwrap();
     *writer.registry_mut() = registry;
+    writer.manifest_mut(&acacia_asset::ImportTarget::editor());
     writer.commit().unwrap();
     let write = |relative: &str, contents: String| {
         let path = root.join(relative);

@@ -7,6 +7,7 @@ use acacia_core::AssetId;
 use acacia_ecs::{Resource, World};
 
 use crate::camera_source::CameraSourceKind;
+use crate::config::{AcaciaRendererConfig, RenderConfigError};
 use crate::driver::KindCameras;
 use crate::feature::{AcaciaRenderFeature, AcaciaRenderFeatureInfo, PipelineSlot, RenderPassEvent, RenderingPath};
 use crate::graph::RenderGraph;
@@ -264,23 +265,14 @@ impl AcaciaRenderer {
 
     /// Validate against the actual color target imported by the frame driver.
     pub fn validate_for_output(&self, output: &str) -> Result<(), Vec<PipelineValidationError>> {
-        let mut seen_ids: Vec<&'static str> = Vec::new();
         let mut available = vec![
             PipelineSlot::Buffer("light_buffer".into()),
             PipelineSlot::Color(output.into()),
         ];
-        let mut errors = Vec::new();
+        let mut errors = self.id_errors();
 
         for (entry, drawn) in self.features.iter().zip(self.drawn()) {
             let feature_id = entry.feature.id();
-            if feature_id.is_empty() {
-                errors.push(PipelineValidationError::EmptyFeatureId);
-            } else if seen_ids.contains(&feature_id) {
-                errors.push(PipelineValidationError::DuplicateFeatureId { feature_id });
-            } else {
-                seen_ids.push(feature_id);
-            }
-
             if !drawn || !entry.feature.is_active() {
                 continue;
             }
@@ -442,6 +434,38 @@ impl AcaciaRenderer {
     pub fn feature_count(&self) -> usize {
         self.features.len()
     }
+
+    /// An error for each feature with an empty id or the id of a feature
+    /// before it.
+    pub(crate) fn id_errors(&self) -> Vec<PipelineValidationError> {
+        let mut seen_ids: Vec<&'static str> = Vec::new();
+        let mut errors = Vec::new();
+        for entry in &self.features {
+            let feature_id = entry.feature.id();
+            if feature_id.is_empty() {
+                errors.push(PipelineValidationError::EmptyFeatureId);
+            } else if seen_ids.contains(&feature_id) {
+                errors.push(PipelineValidationError::DuplicateFeatureId { feature_id });
+            } else {
+                seen_ids.push(feature_id);
+            }
+        }
+        errors
+    }
+
+    /// Remove every feature not [supported](AcaciaRenderFeature::supported_on)
+    /// on a device with `capabilities`, and return their ids.
+    pub(crate) fn drop_unsupported(&mut self, capabilities: &acacia_rhi::GraphicsCapabilities) -> Vec<&'static str> {
+        let mut dropped = Vec::new();
+        self.features.retain(|entry| {
+            let supported = entry.feature.supported_on(capabilities);
+            if !supported {
+                dropped.push(entry.id());
+            }
+            supported
+        });
+        dropped
+    }
 }
 
 impl Default for AcaciaRenderer {
@@ -452,22 +476,40 @@ impl Default for AcaciaRenderer {
 
 type KindRendererInitializer = fn(&mut AcaciaRenderer);
 
-/// Every baked renderer a camera may name, other than the one the live
-/// [`AcaciaRenderer`] was composed from, every camera kind that cannot
-/// draw through the live renderer, and the cameras of every kind a frame
-/// renders. A camera whose renderer is not here draws with its kind's, else
-/// with the live renderer, so script edits to the default renderer reach it.
-/// ECS Resource.
+type KindRendererSettings = fn(&mut World, &AcaciaRendererConfig);
+
+/// The renderers [`assemble_renderers`](crate::config::assemble_renderers)
+/// composes from: the live renderer and each kind's renderer as the plugins
+/// registered them.
+#[derive(Clone)]
+pub(crate) struct AssemblyBaseline {
+    pub(crate) live: Option<AcaciaRenderer>,
+    pub(crate) kinds: HashMap<CameraSourceKind, AcaciaRenderer>,
+}
+
+/// Every baked renderer a camera may name, other than the ones merged into
+/// the live [`AcaciaRenderer`] or a kind's renderer, every camera kind that
+/// cannot draw through the live renderer, and the cameras of every kind a
+/// frame renders. A camera whose renderer is not here draws with its kind's,
+/// else with the live renderer, so script edits to the default renderer reach
+/// it. ECS Resource.
 #[derive(Default)]
 pub struct CameraRenderers {
     renderers: HashMap<AssetId, AcaciaRenderer>,
     kinds: HashMap<CameraSourceKind, AcaciaRenderer>,
     initializers: HashMap<CameraSourceKind, Vec<KindRendererInitializer>>,
+    settings: HashMap<CameraSourceKind, Vec<KindRendererSettings>>,
     defaults: HashMap<CameraSourceKind, AssetId>,
     cameras: HashMap<CameraSourceKind, KindCameras>,
+    baseline: Option<AssemblyBaseline>,
 }
 
 impl Resource for CameraRenderers {}
+
+/// Log that `id` was registered after the renderers were assembled.
+pub(crate) fn log_registered_after_assembly(id: String) {
+    tracing::error!("{}", RenderConfigError::RegisteredAfterAssembly { id });
+}
 
 impl CameraRenderers {
     pub fn set_default(&mut self, kind: CameraSourceKind, renderer: AssetId) {
@@ -495,14 +537,20 @@ impl CameraRenderers {
 
     pub fn register_kind_initializer(&mut self, kind: CameraSourceKind, initialize: fn(&mut AcaciaRenderer)) {
         let initializers = self.initializers.entry(kind).or_default();
-        if !initializers
+        let registered = !initializers
             .iter()
-            .any(|&registered| std::ptr::fn_addr_eq(registered, initialize))
-        {
+            .any(|&registered| std::ptr::fn_addr_eq(registered, initialize));
+        if registered {
             initializers.push(initialize);
         }
         if let Some(pipeline) = self.kinds.get_mut(&kind) {
             initialize(pipeline);
+        }
+        if registered && let Some(baseline) = &mut self.baseline {
+            log_registered_after_assembly(format!("{kind:?}"));
+            if let Some(pipeline) = baseline.kinds.get_mut(&kind) {
+                initialize(pipeline);
+            }
         }
     }
 
@@ -512,7 +560,59 @@ impl CameraRenderers {
                 initialize(&mut pipeline);
             }
         }
+        if let Some(baseline) = &mut self.baseline {
+            log_registered_after_assembly(format!("{kind:?}"));
+            baseline.kinds.insert(kind, pipeline.clone());
+        }
         self.kinds.insert(kind, pipeline);
+    }
+
+    /// Apply the renderer-level settings of `kind`'s default renderer with
+    /// `apply` each time the renderers are assembled, once that renderer
+    /// is composed.
+    pub fn register_kind_settings(&mut self, kind: CameraSourceKind, apply: fn(&mut World, &AcaciaRendererConfig)) {
+        let settings = self.settings.entry(kind).or_default();
+        if settings
+            .iter()
+            .any(|&registered| std::ptr::fn_addr_eq(registered, apply))
+        {
+            return;
+        }
+        settings.push(apply);
+        if self.baseline.is_some() {
+            log_registered_after_assembly(format!("{kind:?}"));
+        }
+    }
+
+    /// The settings hooks of `kind`, in the order they were registered.
+    pub(crate) fn kind_settings(&self, kind: CameraSourceKind) -> Vec<KindRendererSettings> {
+        self.settings.get(&kind).cloned().unwrap_or_default()
+    }
+
+    /// What assembly composes from, once the renderers were assembled.
+    pub(crate) fn baseline(&self) -> Option<&AssemblyBaseline> {
+        self.baseline.as_ref()
+    }
+
+    /// The renderer of each kind that has one of its own.
+    pub(crate) fn kind_renderers(&self) -> &HashMap<CameraSourceKind, AcaciaRenderer> {
+        &self.kinds
+    }
+
+    /// Hold what an assembly composed: `kinds`, the baked `renderers` and
+    /// the `defaults` replace those held before, and `baseline` is what the
+    /// next assembly composes from.
+    pub(crate) fn assembled(
+        &mut self,
+        baseline: AssemblyBaseline,
+        kinds: HashMap<CameraSourceKind, AcaciaRenderer>,
+        renderers: HashMap<AssetId, AcaciaRenderer>,
+        defaults: HashMap<CameraSourceKind, AssetId>,
+    ) {
+        self.baseline = Some(baseline);
+        self.kinds = kinds;
+        self.renderers = renderers;
+        self.defaults = defaults;
     }
 
     pub fn kind_renderer(&self, kind: CameraSourceKind) -> Option<&AcaciaRenderer> {

@@ -3,8 +3,10 @@ use serde::Deserialize;
 #[cfg(any(feature = "authoring", test))]
 use serde::Serialize;
 
+mod assembly;
 mod catalog;
 mod compiler;
+mod diagnostic;
 mod error;
 mod merge;
 #[cfg(feature = "authoring")]
@@ -14,17 +16,19 @@ mod rendering_path;
 pub mod settings;
 mod validation;
 
+pub use assembly::assemble_renderers;
 pub use catalog::{
     AuthoredFeatureDescriptor, AuthoredFeatureDomain, authored_feature_catalog, authored_feature_descriptor,
     authored_feature_required_package,
 };
 pub use compiler::compile_authored_renderer;
 pub(crate) use compiler::{renderer_integer, renderer_number};
+pub use diagnostic::RenderFeatureDiagnostic;
 pub use error::{FeatureSettingsError, RenderConfigError};
 pub use merge::{add_configured_feature, carry_over_features, merge_pipeline_config_into};
 #[cfg(feature = "authoring")]
 pub use project_renderers::{ProjectRendererCompileError, compile_project_renderers};
-pub use registry::{RenderFeatureConstructorRegistry, apply_authored_pipeline, compose_camera_renderer};
+pub use registry::{RenderFeatureConstructorRegistry, apply_authored_pipeline};
 pub use rendering_path::{authored_rendering_path, shape_for_rendering_path};
 pub use settings::RenderSettingError;
 pub use validation::{

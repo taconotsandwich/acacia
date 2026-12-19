@@ -2,9 +2,11 @@ use super::*;
 
 use acacia_render::ViewHistoryStore;
 
-pub fn aa_config(mode: Option<i64>) -> acacia_render::config::AcaciaRendererConfig {
+/// A manifest whose Camera3D default renderer authors screen anti-aliasing
+/// in `mode`, or leaves the anti-aliasing to the pipeline.
+pub fn aa_config(mode: Option<i64>) -> acacia_loader::RendererManifest {
     use acacia_binary::{Table, Value};
-    acacia_render::config::AcaciaRendererConfig {
+    let config = acacia_render::config::AcaciaRendererConfig {
         asset_type: Some("AcaciaRenderer3DAsset".into()),
         rendering_path: None,
         isometric_angle: None,
@@ -22,6 +24,15 @@ pub fn aa_config(mode: Option<i64>) -> acacia_render::config::AcaciaRendererConf
                 }
             })
             .collect(),
+    };
+    let id = acacia_core::AssetId::from_stable_name("capture-convergence-renderer");
+    acacia_loader::RendererManifest {
+        renderers: vec![acacia_loader::BakedRenderer {
+            id,
+            pipeline: config.to_binary().expect("a renderer config encodes"),
+        }],
+        default_camera3d: Some(id),
+        default_camera2d: None,
     }
 }
 

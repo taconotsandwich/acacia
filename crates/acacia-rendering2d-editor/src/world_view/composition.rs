@@ -8,9 +8,6 @@ use acacia_app::App;
 use acacia_ecs::{Resource, World};
 use acacia_editor_host::world_view::extensions::{WorldViewExtension, WorldViewExtensionProvider};
 use acacia_project::manifest::ProjectManifest;
-use acacia_render::config::{
-    AcaciaRendererConfig, RenderFeatureConstructorRegistry, is_2d_renderer_config, merge_pipeline_config_into,
-};
 use acacia_render::{AcaciaImmediateOverlayFeature, AcaciaRenderer, CameraRenderers, CameraSourceKind, KindCameras};
 use acacia_render2d::{AcaciaSpritesFeature, SPRITES_FEATURE_ID};
 
@@ -74,30 +71,6 @@ pub(super) fn select_project_composition(world: &mut World, enabled: bool) -> bo
         renderers.remove_kind_cameras(CameraSourceKind::Camera2D);
         false
     }
-}
-
-/// The pipeline a 2D-only project's 2D cameras draw with under `config`, when
-/// they draw directly.
-pub(super) fn prepare_scene_renderer(
-    world: &World,
-    config: &AcaciaRendererConfig,
-) -> Result<Option<AcaciaRenderer>, acacia_editor_host::world_view::WorldViewError> {
-    if !is_2d_renderer_config(config) || world.get_resource::<DirectCameraJobs>().is_none() {
-        return Ok(None);
-    }
-    let mut pipeline = world
-        .resource::<CameraRenderers>()
-        .kind_renderer(CameraSourceKind::Camera2D)
-        .unwrap()
-        .clone();
-    let registry = world.resource::<RenderFeatureConstructorRegistry>();
-    merge_pipeline_config_into(config, &mut pipeline, |id, settings, context| {
-        registry
-            .construct(id, settings, context)
-            .map_err(|error| Box::new(error) as Box<dyn std::error::Error + Send + Sync>)
-    })
-    .map_err(|error| acacia_editor_host::world_view::WorldViewError::AcaciaRendererConfig(Box::new(error)))?;
-    Ok(Some(pipeline))
 }
 
 /// Draw the `Camera2D` layer where the player of the project at

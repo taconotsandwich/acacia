@@ -109,6 +109,14 @@ fn register_sprite_render_prep(app: &mut App) {
     app.world
         .resource_mut::<RenderOutputPreparers>()
         .register(&["acacia::sprites", "acacia::world_sprites"], prepare_render2d_output);
+    // A 2D renderer's sort settings apply whenever the renderers are
+    // assembled with it as the Camera2D default.
+    if app.world.get_resource::<CameraRenderers>().is_none() {
+        app.add_resource(CameraRenderers::default());
+    }
+    app.world
+        .resource_mut::<CameraRenderers>()
+        .register_kind_settings(CameraSourceKind::Camera2D, crate::sort::apply_sort_settings);
 }
 
 #[cfg(feature = "lighting-2d")]

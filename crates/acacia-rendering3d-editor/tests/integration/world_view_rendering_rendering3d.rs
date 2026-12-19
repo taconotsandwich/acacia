@@ -14,7 +14,6 @@ mod world_loading_canonical_fragment_tests;
 
 mod agentic_offscreen;
 mod app;
-mod authored_renderer;
 
 mod model_thumbnails;
 mod readback_presentation;

@@ -34,6 +34,10 @@ mod tests;
 #[path = "tests/world_retention.rs"]
 mod world_retention_tests;
 
+#[cfg(all(test, feature = "host"))]
+#[path = "tests/renderer_assembly.rs"]
+mod renderer_assembly_tests;
+
 #[cfg(all(feature = "host", feature = "test-support"))]
 pub mod play_tick_workload;
 #[cfg(all(feature = "host", feature = "test-support"))]

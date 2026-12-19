@@ -43,7 +43,9 @@ fn app_with_runtime_2d_plugins(config: &RuntimeConfig) -> App {
 fn isometric_angle_from_authored_renderer_is_applied_after_sprite_plugin() {
     let config = authored_2d_runtime_config();
     let mut app = app_with_runtime_2d_plugins(&config);
-    apply_project_renderer_merge(&mut app.world, &config).expect("authored 2D renderer merge succeeds");
+    crate::player_composition::PlayerComposition { config }
+        .apply_renderers(&mut app)
+        .expect("the authored 2D renderer assembles");
 
     let proj = app
         .world

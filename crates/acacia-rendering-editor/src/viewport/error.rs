@@ -85,7 +85,6 @@ impl std::error::Error for RuntimeSnapshotError {
 /// Failure operating the editor World View renderer.
 #[derive(Debug)]
 pub enum ViewportError {
-    RendererStage(Box<acacia_editor_host::world_view::WorldViewError>),
     ApplyAuthoredPipeline(Box<acacia_render::config::RenderConfigError>),
     MissingFrameTarget,
     RenderFailed(acacia_render::frame_target::FrameTargetError),
@@ -139,7 +138,6 @@ pub enum ViewportError {
 impl fmt::Display for ViewportError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::RendererStage(source) => write!(f, "{source}"),
             Self::ApplyAuthoredPipeline(source) => write!(f, "{source}"),
             Self::MissingFrameTarget => write!(f, "viewport frame target is missing"),
             Self::RenderFailed(source) => write!(f, "{source}"),
@@ -224,7 +222,7 @@ impl std::error::Error for ViewportError {
             | Self::SyncProjectImports(source)
             | Self::ReadImportOutput(source)
             | Self::PrepareWorld(source) => Some(source.as_ref()),
-            Self::RendererStage(source) | Self::Canonicalize(source) => Some(source.as_ref()),
+            Self::Canonicalize(source) => Some(source.as_ref()),
             Self::WorldLoad(source) => Some(source.as_ref()),
             Self::ComponentPayload { source, .. } | Self::ComponentFields { source, .. } => Some(source.as_ref()),
             _ => None,

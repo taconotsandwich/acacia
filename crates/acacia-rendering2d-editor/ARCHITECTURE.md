@@ -25,7 +25,7 @@ Package: `acacia-rendering2d`. Zone: tooling.
 |---|---|
 | `src/lib.rs` | `register`, which adds each enabled provider |
 | `world_transform`, `camera_status`, `tween_preview` | The transform, status line and tween providers |
-| `src/world_view/stages.rs` | App stages, pipeline features and the renderer stage |
+| `src/world_view/stages.rs` | App stages and pipeline features |
 | `src/world_view/composition.rs` | Where the 2D layer draws, as the project's player draws it |
 | `src/world_view/view.rs` | The editor's 2D camera; the `GizmoIconComponent` marking `Camera2D` |
 | `src/world_view/picking.rs`, `src/world_view/geometry.rs` | Sprite and canvas picking; quad hit tests |
@@ -52,9 +52,9 @@ Package: `acacia-rendering2d`. Zone: tooling.
 3. The editor's 2D camera starts from the `Camera2D` a player would
    draw through, ignoring its own, and falls back to zoom 1 without
    one.
-4. Applying an authored renderer applies its sort settings
-   (`apply_sort_settings`); when a 2D-only project's cameras draw
-   directly, they also draw with the pipeline merged from it.
+4. Assembly applies an authored 2D renderer's sort settings through the
+   Camera2D settings hook sprite prep registers; when a 2D-only project's
+   cameras draw directly, assembly merges that renderer into their kind's.
 
 ## Dependencies
 

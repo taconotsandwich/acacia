@@ -17,8 +17,6 @@ use crate::pending_scripts::{
 };
 #[cfg(feature = "acacia-persistence")]
 use crate::persistence::persistence_protection_from_config;
-#[cfg(all(not(target_arch = "wasm32"), feature = "acacia-rendering"))]
-use crate::world_boot::apply_project_renderer_merge;
 
 #[cfg(feature = "scripting")]
 const TEST_LAYOUT_FINGERPRINT: u64 = 0x889b_f4eb_3dbf_c7f3;
@@ -118,7 +116,7 @@ mod render2d;
     not(feature = "server")
 ))]
 mod render_order;
-#[cfg(feature = "acacia-rendering")]
+#[cfg(all(feature = "acacia-rendering", not(feature = "server")))]
 mod render_pipeline;
 mod runtime_config_cases;
 #[cfg(feature = "scripting")]

@@ -1,8 +1,8 @@
-#[cfg(not(target_arch = "wasm32"))]
 use acacia_app::App;
 
+use crate::RuntimeConfig;
 #[cfg(not(target_arch = "wasm32"))]
-use crate::{RuntimeConfig, StartupError};
+use crate::StartupError;
 
 /// Where a player's frames go: to the window it opens, or only to the frame
 /// targets its host renders into and reads back, presented on a screen the
@@ -45,14 +45,14 @@ pub enum PlayerCompositionError {
 
 /// The player's plugin assembly for a project that is not packed: the plugins
 /// a packed player of the same project adds, in the same order, and the camera
-/// renderers its build would bake.
-#[cfg(not(target_arch = "wasm32"))]
+/// renderers its build would bake. Every player assembles its camera
+/// renderers through [`PlayerComposition::apply_renderers`].
 pub struct PlayerComposition {
-    config: RuntimeConfig,
+    pub(crate) config: RuntimeConfig,
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 impl PlayerComposition {
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn new(engine_packages: Vec<String>, renderers: acacia_loader::RendererManifest, output: PlayerOutput) -> Self {
         Self {
             config: RuntimeConfig {
@@ -66,6 +66,7 @@ impl PlayerComposition {
 
     /// Add the player's plugins to `app`, which already carries the default
     /// plugins, drawing with `graphics`.
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn add_plugins(&self, app: &mut App, graphics: PlayerGraphics) -> Result<(), PlayerCompositionError> {
         crate::plugins::add_platform_plugins_for_config(app, &self.config, graphics);
         match app.world.get_resource::<StartupError>() {
@@ -74,19 +75,27 @@ impl PlayerComposition {
         }
     }
 
-    /// Merge the project's camera renderers onto the pipelines the plugins
-    /// built, as a packed player does once its settings are in and before its
-    /// startup world loads.
-    #[cfg(feature = "acacia-rendering")]
+    /// Assemble the camera renderers from what the plugins registered and
+    /// the project's baked renderers, as a packed player does once its
+    /// settings are in and before its startup world loads. Each feature a
+    /// renderer draws without is logged once. A player without a renderer,
+    /// and a server, assembles none.
     pub fn apply_renderers(&self, app: &mut App) -> Result<(), PlayerCompositionError> {
-        crate::world_boot::apply_project_renderer_merge(&mut app.world, &self.config)
-    }
-
-    /// Merge the project's camera renderers onto the pipelines the plugins
-    /// built, as a packed player does once its settings are in and before its
-    /// startup world loads.
-    #[cfg(not(feature = "acacia-rendering"))]
-    pub fn apply_renderers(&self, _app: &mut App) -> Result<(), PlayerCompositionError> {
+        #[cfg(all(feature = "acacia-rendering", not(feature = "server")))]
+        {
+            use acacia_render::RenderConfigError;
+            let diagnostics = acacia_render::config::assemble_renderers(&mut app.world, &self.config.renderers)
+                .map_err(|error| match error {
+                    RenderConfigError::Binary(_) | RenderConfigError::Value(_) => {
+                        PlayerCompositionError::MalformedBakedRenderer(error)
+                    }
+                    error => PlayerCompositionError::ApplyRenderer(error),
+                })?;
+            for diagnostic in diagnostics {
+                tracing::error!("project renderer: {diagnostic}");
+            }
+        }
+        let _ = app;
         Ok(())
     }
 }

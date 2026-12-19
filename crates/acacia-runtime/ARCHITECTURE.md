@@ -18,8 +18,8 @@ Package: `acacia-core`. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `src/lib.rs`, `src/main.rs`, `src/boot.rs`, `src/boot/native.rs`, `src/project_boot.rs`, `src/config.rs`, `src/asset_data.rs`, `src/env_overrides.rs`, `src/project_time.rs`, `src/plugins/` | Run functions, error types, C exports, `android_main`; the binary picks server, windowed or headless by feature; `AppBoot`, `build_app`, `build_test_app`; project loading and the boot sequence; `RuntimeConfig` from the manifest; data discovery and mounting; `EnvOverrides`; fixed timestep and controlled clock; Plugin assembly: `pipeline` (2D-only or standard path), `base` (core, domain, media, render support), `render`, `packages`, `tail` (UI, graph view, window output) |
-| `src/player_composition.rs`, `src/graphics.rs`, `src/graphics_backend_override.rs`, `src/offscreen_screen.rs`, `src/world_boot.rs`, `src/scene_assets.rs`, `src/server_loop.rs` | `PlayerComposition`, `PlayerGraphics`, `PlayerOutput`; backend selection; the `ACACIA_GRAPHICS_BACKEND` override, built in every feature set; the screen a host presents offscreen frames on; Startup node, baked renderer merge; script asset references of scenes, data assets left out; the server's fixed-tick loop |
+| `src/lib.rs`, `src/main.rs`, `src/boot.rs`, `src/boot/native.rs`, `src/project_boot.rs`, `src/config.rs`, `src/asset_data.rs`, `src/env_overrides.rs`, `src/project_time.rs`, `src/plugins/` | Run functions, error types, C exports, `android_main`; the binary picks server, windowed or headless by feature; `AppBoot`, `build_app`, `build_test_app`; project loading and the boot sequence; `RuntimeConfig` from the manifest; data discovery and mounting; `EnvOverrides`; fixed timestep and controlled clock; Plugin assembly: `pipeline` (2D-only or standard path), `base` (core, domain, media, render support), `render` (the core pipeline and its immediate overlay), `packages`, `tail` (UI, graph view, window output) |
+| `src/player_composition.rs`, `src/graphics.rs`, `src/graphics_backend_override.rs`, `src/offscreen_screen.rs`, `src/world_boot.rs`, `src/scene_assets.rs`, `src/server_loop.rs` | `PlayerComposition`, `PlayerGraphics`, `PlayerOutput`; backend selection; the `ACACIA_GRAPHICS_BACKEND` override, built in every feature set; the screen a host presents offscreen frames on; Startup node; script asset references of scenes, data assets left out; the server's fixed-tick loop |
 | `src/managed_scripts/`, `src/coreclr_host.rs`, `src/ffi_exports.rs`, `src/package_ffi.rs`, `src/test_world.rs` (`test-fixtures`: the `acacia_test_world_*` exports; install builds a world with every enabled package through the runtime plugin assembly up to the GPU stage plus the post wiring), `src/pending_scripts/`, `src/pending_script_diagnostics.rs`, `src/rust_scripts.rs` | C# hosting, native plugin loading, play sessions and reload; the shared CoreCLR host; keeping P/Invoke exports linked; generated `-ffi` package registration; Attaching authored scripts, the per-frame attach pass, native Rust scripts |
 | `src/web.rs`, `src/web/`, `src/web_boot.rs`, `src/web_settings.rs`, `src/android.rs`, `src/application.rs`, `src/persistence.rs`, `src/inspect_remote.rs`, `src/logging.rs` | Web entry, boot data fetch, managed bridge; the browser-free web boot steps (app ownership hand-off, scripting-off metadata check, canvas id check) that the host test build also compiles; Android asset extraction; `APPLICATION_PLUGINS`; `PlayerPersistence`, whose install also sets the store C# threads with no world bound reach (`acacia_persistence_ffi::set_store`), the shutdown hook that takes it back from them and then flushes the store, its flush when the application loses focus, on the web its drain of the queued writes, and its failed-write log each `LateUpdate`; `script_persistence_seam`, which hands Rust scripts the world's `SaveSystem`, `Options` and `PersistenceRegistry` as one `PersistenceStore` (a script's handle shares that store, so one kept past exit keeps the store and its worker alive); `RemoteInspectionPlugin`, serving the providers plugins registered before it; `init_logging` |
 
@@ -33,7 +33,7 @@ Package: `acacia-core`. Zone: runtime.
   `NativeRunError`, `ServerRunError`, `NativeScriptHostError`,
   `ManagedPlayError`, ...).
 - `PlayerComposition`: the plugins a packed player of the same project
-  adds, in the same order, plus its renderer merge, for an unpacked one.
+  adds, in the same order, plus its renderer assembly, for an unpacked one.
   `PlayerGraphics` is `Open` from settings or a host-opened `Device`;
   `PlayerOutput` is `Window` or `Offscreen`.
 
@@ -46,7 +46,7 @@ plugins before the GPU, the device (on Linux `install_video_backends` puts
 package and tail plugins. `boot_project` runs: plugin product check,
 persistence, asset mount, settings, fixed timestep, color space, audio
 output, application services, native plugins, C# scripts, Rust scripts,
-data pre-cache, renderer merge, startup node, `prepare`, script routing and
+data pre-cache, renderer assembly, startup node, `prepare`, script routing and
 the attach pass.
 
 ## Invariants and decisions
@@ -74,9 +74,9 @@ the attach pass.
    plugin metadata and the reverse, and an embedded product needs one.
 8. A server loads nodes packed without its absent packages' components;
    its loop runs fixed ticks with a catch-up limit, counting dropped ticks.
-9. Renderers are baked at build time: `apply_project_renderer_merge`
-   merges them via the render constructor registry before the startup node;
-   malformed payloads fail boot.
+9. Renderers are baked at build time: `PlayerComposition::apply_renderers`,
+   the one seam native and web boot call, assembles them before the startup
+   node; malformed payloads fail boot and a server assembles none.
 10. `build.rs` (shader library path, Android C++ link group) exports
     `acacia_*` on Linux so managed `DllImport` finds it in the program, and
     keeps all sections on Windows GNU for `linkme`.

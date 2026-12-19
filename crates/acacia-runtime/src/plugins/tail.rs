@@ -9,14 +9,6 @@ mod audio_cues;
 pub(crate) fn add_platform_tail_plugins(app: &mut App, config: &RuntimeConfig) {
     let _ = (&mut *app, config);
 
-    #[cfg(all(feature = "acacia-rendering", not(feature = "server")))]
-    if config.has_package("acacia-rendering")
-        && !config.has_package("acacia-rendering3d")
-        && let Some(pipeline) = app.world.get_resource_mut::<acacia_render::AcaciaRenderer>()
-        && !pipeline.has_feature("acacia::immediate_overlay")
-    {
-        pipeline.add_feature(Box::new(acacia_render::AcaciaImmediateOverlayFeature));
-    }
     #[cfg(all(feature = "acacia-ui", not(feature = "server")))]
     if config.has_package("acacia-ui") {
         let target = if config.has_package("acacia-rendering3d") {
@@ -43,38 +35,12 @@ pub(crate) fn add_platform_tail_plugins(app: &mut App, config: &RuntimeConfig) {
     }
 }
 
-/// Tail plugins for the 2D-only render path: the UI overlays the 2D
-/// pipeline's graph-output target, then windowing closes out the plugin set.
-/// Shared by the native and web 2D-only boot paths.
+/// Tail plugins for the 2D-only render path, shared by the native and web
+/// 2D-only boot paths: the same as the standard path's, the UI overlaying the
+/// 2D renderer's graph-output target.
 #[cfg(all(feature = "acacia-rendering2d", not(feature = "server")))]
 pub(crate) fn add_2d_tail_plugins(app: &mut App, config: &RuntimeConfig) {
-    let _ = (&mut *app, config);
-
-    #[cfg(feature = "acacia-rendering")]
-    if config.has_package("acacia-rendering")
-        && let Some(pipeline) = app.world.get_resource_mut::<acacia_render::AcaciaRenderer>()
-        && !pipeline.has_feature("acacia::immediate_overlay")
-    {
-        pipeline.add_feature(Box::new(acacia_render::AcaciaImmediateOverlayFeature));
-    }
-    #[cfg(feature = "acacia-ui")]
-    if config.has_package("acacia-ui") {
-        app.add_plugin(acacia_ui::UIPlugin::with_overlay_target(
-            acacia_render::FRAME_TARGET_GRAPH_OUTPUT,
-        ));
-        #[cfg(feature = "acacia-audio")]
-        if config.has_package("acacia-audio") {
-            audio_cues::install(app);
-        }
-    }
-    #[cfg(feature = "acacia-graph")]
-    if config.has_package("acacia-graph") {
-        app.add_plugin(acacia_graph_view_ui::GraphViewUIPlugin);
-    }
-    #[cfg(feature = "internal-window")]
-    if config.has_window_output() {
-        add_window_output(app, config);
-    }
+    add_platform_tail_plugins(app, config);
 }
 
 /// The player's window, or for a player its host runs offscreen, the screen

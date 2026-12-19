@@ -15,7 +15,7 @@ Package: `acacia-rendering`. Zone: tooling.
   selection, picking, tool overlays and transform gizmos.
 - Publishes frames as textures the editor UI samples (`PublishedFrames`)
   and answers explicit captures through a GPU-to-CPU readback.
-- Compiles the project's authored renderer (`compile_authored_renderer`),
+- Bakes the project's renderers (`compile_project_renderers`) and assembles them (`assemble_renderers`),
   syncs project shaders onto `editor_shader_library()` via
   `ShaderVariantCache::replace_library` and runs
   `acacia_node::ScenePreparers::prepare` on library changes and hydrated
@@ -29,7 +29,7 @@ Package: `acacia-rendering`. Zone: tooling.
 | `src/lib.rs` | `register`; feature gates |
 | `viewport` | `ViewportRenderer`, `ViewportError`, `RuntimeSnapshotError` and its parts: camera and navigation, world loading and hydration (keeping each output a hydrator, the asset server, a node instance or a tool mesh cannot decode for `WorldView::take_failed_loads`), drawing and guides, gizmos and the one an extension places, picking, selection, readback, presentation, surfaces, profiler |
 | `src/viewport/world_view.rs` | The `WorldView` implementation |
-| `viewport_world` | The World View app (`build_editor_viewport_app_with_gpu`), its stages, `EditorViewportPipeline`, `compile_project_renderer` (`AuthoredRendererCompileError`) |
+| `viewport_world` | The World View app (`build_editor_viewport_app_with_gpu`), its stages, `EditorViewportPipeline` |
 | `world_view_factory`, `startup` | `WORLD_VIEW_FACTORY`; `Renderers` |
 | `present`, `src/present/slots.rs`, `project_shaders` | The Play presenter, the GPU slot ring and project shader library sync and scene preparation |
 | `offscreen_render`, `graphics`, `gpu`, `frame_slots` | Settled offscreen captures, the project's graphics config, offscreen devices, slot texture layout |

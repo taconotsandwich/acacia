@@ -1,6 +1,6 @@
 use super::*;
 
-#[cfg(feature = "acacia-rendering")]
+#[cfg(all(feature = "acacia-rendering", not(feature = "server")))]
 #[test]
 fn apply_renderers_rejects_malformed_baked_renderer() {
     let renderer_id = acacia_core::AssetId::from_stable_name("player-composition-malformed-renderer");
@@ -32,9 +32,9 @@ fn apply_renderers_rejects_malformed_baked_renderer() {
     );
 }
 
-#[cfg(not(feature = "acacia-rendering"))]
+#[cfg(any(not(feature = "acacia-rendering"), feature = "server"))]
 #[test]
-fn apply_renderers_without_rendering_feature_is_a_noop() {
+fn a_player_without_a_renderer_and_a_server_assemble_no_renderers() {
     let renderer_id = acacia_core::AssetId::from_stable_name("player-composition-ignored-renderer");
     let composition = PlayerComposition::new(
         Vec::new(),

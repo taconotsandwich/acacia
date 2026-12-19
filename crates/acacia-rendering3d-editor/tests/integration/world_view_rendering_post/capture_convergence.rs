@@ -80,6 +80,24 @@ fn a_reused_renderer_restores_default_temporal_aa_after_none_or_fxaa() {
     let Some(gpu) = acacia_rendering_editor::viewport_world::shared_test_gpu() else {
         return;
     };
+    let features = |renderer: &ViewportRenderer| {
+        renderer
+            .app
+            .world
+            .resource::<AcaciaRenderer>()
+            .feature_info()
+            .into_iter()
+            .map(|feature| (feature.id, feature.enabled))
+            .collect::<Vec<_>>()
+    };
+    let mut fresh = ViewportRenderer::new_with_gpu(16, 16, gpu.clone());
+    fresh.apply_authored_renderer(&aa_config(None)).unwrap();
+    fresh
+        .capture_frame(
+            ViewportSurfaceKind::EditorWorld,
+            acacia_editor_test_support::world_view::TEST_CAPTURE_TIMEOUT,
+        )
+        .unwrap();
     let mut renderer = ViewportRenderer::new_with_gpu(16, 16, gpu);
     for mode in [0, 1] {
         renderer.apply_authored_renderer(&aa_config(Some(mode))).unwrap();
@@ -101,15 +119,10 @@ fn a_reused_renderer_restores_default_temporal_aa_after_none_or_fxaa() {
             stable_frames(&renderer) >= 7,
             "returning to default restarts temporal accumulation"
         );
-        assert!(
-            renderer
-                .app
-                .world
-                .resource::<AcaciaRenderer>()
-                .feature_info()
-                .iter()
-                .find(|feature| feature.id == "acacia::anti_aliasing")
-                .is_some_and(|feature| !feature.enabled)
+        assert_eq!(
+            features(&renderer),
+            features(&fresh),
+            "returning to default draws with the features of a renderer that never left it"
         );
     }
 }

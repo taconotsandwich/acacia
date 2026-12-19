@@ -172,7 +172,7 @@ use acacia_core::NodePose3D;
 use acacia_gizmos::{GizmoSnapSpec, TransformGizmoPart};
 #[cfg(any(test, feature = "test-support"))]
 use acacia_gpu_test_support::{GpuProbeFailure, GpuProbeFailureClass, gpu_action_or_skip};
-use acacia_render::config::{AcaciaRendererConfig, apply_authored_pipeline};
+use acacia_render::config::{RenderFeatureDiagnostic, assemble_renderers};
 use acacia_render::frame_target::FrameTarget;
 pub use camera::EditorCamera;
 use camera::RenderSurface;
@@ -359,47 +359,20 @@ impl ViewportRenderer {
 }
 
 impl ViewportRenderer {
-    /// Merge a compiled authored renderer into this viewport's live render
-    /// pipeline through the shared constructor-registry apply path, giving the
-    /// scene view and the Game View the same authored-renderer treatment built
-    /// players apply at boot. Additive: the editor-only routing the app
-    /// installs is preserved. Returns the merge's message for each feature the
-    /// renderer turns on that its rendering path draws without.
+    /// Assemble this viewport's camera renderers from what its app
+    /// registered and `manifest`, through the assembly a player runs at
+    /// boot, so the scene view and the Game View draw with the renderers a
+    /// built player draws with. Returns each feature a renderer draws
+    /// without.
     pub fn apply_authored_renderer(
         &mut self,
-        config: &AcaciaRendererConfig,
-    ) -> Result<Vec<String>, ViewportError> {
-        let dropped = apply_renderer_configuration(&mut self.app.world, config)?;
+        manifest: &acacia_loader::RendererManifest,
+    ) -> Result<Vec<RenderFeatureDiagnostic>, ViewportError> {
+        let diagnostics = assemble_renderers(&mut self.app.world, manifest)
+            .map_err(|source| ViewportError::ApplyAuthoredPipeline(Box::new(source)))?;
         self.invalidate_convergence();
-        Ok(dropped)
+        Ok(diagnostics)
     }
-}
-
-/// Apply `config` through the shared authored-pipeline path, letting each
-/// linked package prepare its renderer before and finish it after.
-pub(crate) fn apply_renderer_configuration(
-    world: &mut acacia_ecs::World,
-    config: &AcaciaRendererConfig,
-) -> Result<Vec<String>, ViewportError> {
-    let mut stages: Vec<_> = acacia_editor_protocol::editor_registry()
-        .entries::<acacia_editor_host::world_view::stages::WorldViewRendererStage>()
-        .iter()
-        .collect();
-    stages.sort_by_key(|stage| stage.package);
-    let prepared = stages
-        .into_iter()
-        .map(|stage| {
-            (stage.prepare)(world, config)
-                .map(|pipeline| (stage, pipeline))
-                .map_err(|error| ViewportError::RendererStage(Box::new(error)))
-        })
-        .collect::<Result<Vec<_>, ViewportError>>()?;
-    let dropped = apply_authored_pipeline(world, config)
-        .map_err(|source| ViewportError::ApplyAuthoredPipeline(Box::new(source)))?;
-    for (stage, pipeline) in prepared {
-        (stage.finish)(world, config, pipeline);
-    }
-    Ok(dropped)
 }
     };
 }
