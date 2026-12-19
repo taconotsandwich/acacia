@@ -350,8 +350,8 @@ impl UIDynamicImageSources {
             (UIDynamicSourceFormat::Nv12, UIDynamicFramePayload::Nv12(nv12)) => {
                 let texture = &nv12.frame.texture;
                 admit_nv12_metadata(
-                    texture.format(),
-                    matches!(nv12.frame.view, acacia_gpu::ExchangeView::TwoPlane { .. }),
+                    nv12.frame.format,
+                    nv12.frame.is_nv12(),
                     [texture.width(), texture.height()],
                     [frame.width, frame.height],
                     &nv12.yuv_conversion_matrix,

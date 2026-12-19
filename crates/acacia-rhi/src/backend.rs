@@ -186,6 +186,20 @@ pub trait RhiDevice: Send + Sync {
         })
     }
 
+    /// Import one read-only plane of a decoder-owned NV12 IOSurface. The
+    /// backend holds the pixel buffer until the last sampling submission retires.
+    #[cfg(target_os = "macos")]
+    fn import_nv12_plane(
+        &self,
+        _descriptor: &TextureDescriptor,
+        _port: &crate::MachSendRight,
+        _pixel_buffer: std::sync::Arc<dyn Send + Sync>,
+    ) -> RhiResult<TextureHandle> {
+        Err(crate::RhiError::Unsupported {
+            operation: "NV12 IOSurface import",
+        })
+    }
+
     fn create_surface(&self, descriptor: SurfaceDescriptor) -> RhiResult<SurfaceHandle>;
     fn surface_capabilities(&self, surface: SurfaceHandle) -> RhiResult<SurfaceCapabilities>;
     fn configure_surface(&self, surface: SurfaceHandle, configuration: &SurfaceConfiguration) -> RhiResult<()>;

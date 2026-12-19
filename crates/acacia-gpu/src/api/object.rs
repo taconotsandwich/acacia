@@ -190,6 +190,10 @@ pub struct Texture {
 }
 
 impl Texture {
+    pub(crate) fn shares_device_with(&self, other: &Self) -> bool {
+        Arc::ptr_eq(&self.inner.owner, &other.inner.owner)
+    }
+
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn new(
         raw: acacia_rhi::TextureHandle,
@@ -355,6 +359,10 @@ impl TextureView {
 
     pub(crate) fn raw(&self) -> acacia_rhi::TextureViewHandle {
         self.inner.raw
+    }
+
+    pub(crate) fn texture(&self) -> &Texture {
+        &self.texture
     }
 
     pub(crate) fn texture_raw(&self) -> acacia_rhi::TextureHandle {

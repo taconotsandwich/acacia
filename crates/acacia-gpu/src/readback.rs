@@ -145,6 +145,17 @@ pub fn read_exchange_nv12(
             "cannot read back an NV12 frame belonging to another GPU device".to_owned(),
         ));
     }
+    if !frame.is_nv12() {
+        return Err(GpuError::Command("invalid NV12 exchange frame".to_owned()));
+    }
+    let (chroma, y_aspect, uv_aspect) = match &frame.view {
+        crate::ExchangeView::TwoPlane { chroma, .. }
+            if frame.texture.format() == acacia_rhi::TextureFormat::R8Unorm =>
+        {
+            (chroma.texture(), TextureAspect::All, TextureAspect::All)
+        }
+        _ => (&frame.texture, TextureAspect::Plane0, TextureAspect::Plane1),
+    };
     let Some(layout) = nv12_readback_layout(frame.width, frame.height) else {
         return Err(GpuError::Command(format!(
             "invalid NV12 readback dimensions {}x{}",
@@ -164,7 +175,7 @@ pub fn read_exchange_nv12(
             texture: &frame.texture,
             mip_level: 0,
             origin: Origin3d::default(),
-            aspect: TextureAspect::Plane0,
+            aspect: y_aspect,
         },
         TexelCopyBufferInfo {
             buffer: &staging,
@@ -182,10 +193,10 @@ pub fn read_exchange_nv12(
     );
     encoder.copy_texture_to_buffer(
         TexelCopyTextureInfo {
-            texture: &frame.texture,
+            texture: chroma,
             mip_level: 0,
             origin: Origin3d::default(),
-            aspect: TextureAspect::Plane1,
+            aspect: uv_aspect,
         },
         TexelCopyBufferInfo {
             buffer: &staging,

@@ -30,7 +30,7 @@ impl GpuDevice {
         Ok(self.shared_texture(raw, descriptor))
     }
 
-    fn shared_texture(&self, raw: TextureHandle, descriptor: &TextureDescriptor) -> Texture {
+    pub(crate) fn shared_texture(&self, raw: TextureHandle, descriptor: &TextureDescriptor) -> Texture {
         Texture::new(
             raw,
             self.raw_device().clone(),
