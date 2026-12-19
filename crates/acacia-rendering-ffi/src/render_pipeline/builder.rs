@@ -1,6 +1,6 @@
 use acacia_render::config::{
     RenderFeatureConstructorRegistry, add_configured_feature, authored_rendering_path, carry_over_features,
-    shape_for_rendering_path, validate_authored_pipeline_order, validate_renderer_asset_type,
+    shape_for_rendering_path, validate_renderer_asset_type,
 };
 use acacia_render::{AcaciaRenderer, AcaciaRendererConfig, CameraSourceKind};
 
@@ -36,7 +36,6 @@ pub(super) fn build_pipeline_from_config(
 ) -> Result<BuiltPipeline, String> {
     let mut pipeline = AcaciaRenderer::new();
     validate_renderer_asset_type(config).map_err(|error| error.to_string())?;
-    validate_authored_pipeline_order(config).map_err(|error| error.to_string())?;
     let path = authored_rendering_path(config).map_err(|error| error.to_string())?;
     for feature_config in &config.features {
         if !registry.contains(&feature_config.id) {

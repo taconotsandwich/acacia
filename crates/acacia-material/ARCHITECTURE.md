@@ -33,7 +33,7 @@ Package: `acacia-rendering3d`. Zone: runtime.
 | `sky_feature`, `skybox_load`, `reflections`, `baked_indirect` | Sky pass, cubemap sky, baked and realtime reflection probes, lightmaps and probe volumes |
 | `decal_feature`, `contact_shadows`, `subsurface`, `diffusion_profile`, `scene_color`, `object_motion` | Screen-space and per-surface effects; the scene-color pyramid the transmissive pass samples; motion vectors |
 | `camera_uniforms`, `binding_layouts`, `vertex_media`, `gpu_init`, `retarget`, `warmup` | Camera uniforms, shared layouts, `init_gpu_pipeline_resources`, pipelines that follow the target settings, `warm_scene`, `SceneWarmupError` |
-| `shader_registry`, `shader_package`, `authored_features`, `zone_overrides` | WGSL variant sets; baked package lookup; the descriptor and constructor of each authored 3D feature, with `post3d` and indirect draws, each zone override checked as its feature's blendable subset; the contact-shadow zone override |
+| `shader_registry`, `shader_package`, `authored_features`, `zone_overrides` | WGSL variant sets; baked package lookup; the descriptor and constructor of each authored 3D feature, with `post3d` and indirect draws, each zone override checked as its feature's blendable subset, the temporal resolve the default the screen-space anti-aliasing replaces; the 3D renderer's settings, which are none, marking a composition that draws Camera3D; the contact-shadow zone override |
 | `src/script.rs` | Explicit opt-in script API re-exports |
 
 ## Key types

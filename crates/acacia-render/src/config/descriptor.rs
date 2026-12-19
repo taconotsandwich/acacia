@@ -24,6 +24,7 @@ pub struct RenderFeatureDescriptor {
     event: Option<RenderPassEvent>,
     order: i32,
     zone_override: Option<String>,
+    yields_to: Option<&'static str>,
 }
 
 impl RenderFeatureDescriptor {
@@ -44,6 +45,7 @@ impl RenderFeatureDescriptor {
             event: None,
             order: 0,
             zone_override: None,
+            yields_to: None,
         }
     }
 
@@ -94,6 +96,15 @@ impl RenderFeatureDescriptor {
     #[must_use]
     pub fn with_order(mut self, order: i32) -> Self {
         self.order = order;
+        self
+    }
+
+    /// The default the feature `alternative` replaces: a renderer that
+    /// names `alternative` and not this feature turns this one off, and a
+    /// renderer that names neither turns this one on and `alternative` off.
+    #[must_use]
+    pub fn with_yields_to(mut self, alternative: &'static str) -> Self {
+        self.yields_to = Some(alternative);
         self
     }
 
@@ -174,6 +185,13 @@ impl RenderFeatureDescriptor {
     #[must_use]
     pub fn zone_override(&self) -> Option<&str> {
         self.zone_override.as_deref()
+    }
+
+    /// The feature that replaces this default when a renderer names it, if
+    /// any ([`with_yields_to`](Self::with_yields_to)).
+    #[must_use]
+    pub fn yields_to(&self) -> Option<&'static str> {
+        self.yields_to
     }
 
     /// `table` read against this feature's settings schema.

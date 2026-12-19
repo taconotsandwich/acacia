@@ -105,12 +105,8 @@ fn persistence_protection(persistence: &PersistenceSection) -> Result<Persistenc
 #[cfg(feature = "acacia-rendering")]
 fn project_renderers(ctx: &BuildContext) -> Result<(RendererManifest, Vec<String>), BuildError> {
     let registry = render_features(ctx);
-    let renderers = acacia_render::config::compile_project_renderers(
-        &ctx.project_dir,
-        &ctx.import_target()?,
-        ctx.engine_packages.enabled(),
-        &registry,
-    )?;
+    let renderers =
+        acacia_render::config::compile_project_renderers(&ctx.project_dir, &ctx.import_target()?, &registry)?;
     let warnings = acacia_render::config::check_renderers_on_webgpu(&renderers, &registry)?
         .into_iter()
         .map(|diagnostic| format!("{}: {diagnostic}", ctx.target.as_str()))
@@ -122,7 +118,7 @@ fn project_renderers(ctx: &BuildContext) -> Result<(RendererManifest, Vec<String
 /// descriptor, as their plugins register them in the player: the features a
 /// renderer the build bakes can name.
 #[cfg(feature = "acacia-rendering")]
-fn render_features(ctx: &BuildContext) -> acacia_render::config::RenderFeatureConstructorRegistry {
+pub(super) fn render_features(ctx: &BuildContext) -> acacia_render::config::RenderFeatureConstructorRegistry {
     let mut registry = acacia_render::config::RenderFeatureConstructorRegistry::new();
     #[cfg(feature = "acacia-post")]
     if ctx.runtime_includes("acacia-post") {

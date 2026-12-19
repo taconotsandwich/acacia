@@ -1,6 +1,7 @@
 use super::*;
 use crate::RenderPassEvent;
-use acacia_binary::Value;
+use crate::config::RenderFeatureDescriptor;
+use acacia_binary::{Table, Value};
 use acacia_ecs::World;
 
 /// Stub feature whose `name()` reports a caller-set tag, so tests can tell a
@@ -70,6 +71,66 @@ fn frame_overlay(tag: &'static str) -> Box<TaggedFeature> {
     })
 }
 
+/// The built-ins these tests stand in for.
+const BUILTINS: [&str; 15] = [
+    "acacia::shadow",
+    "acacia::gbuffer",
+    "acacia::ssr",
+    "acacia::opaque",
+    "acacia::sky",
+    "acacia::transparent",
+    "acacia::sprites",
+    "acacia::temporal_anti_aliasing",
+    "acacia::bloom",
+    "acacia::tonemap",
+    "acacia::ui_world_space",
+    "acacia::ui_screen_camera",
+    "acacia::ui_overlay",
+    "acacia::anti_aliasing",
+    "acacia::composite",
+];
+
+/// The camera kinds the built-in `id` serves: the 2D layer serves Camera2D
+/// alone, the 3D scene passes Camera3D alone, and the rest both.
+fn builtin_kinds(id: &str) -> &'static [CameraSourceKind] {
+    match id {
+        "acacia::sprites" => &[CameraSourceKind::Camera2D],
+        "acacia::shadow"
+        | "acacia::gbuffer"
+        | "acacia::ssr"
+        | "acacia::opaque"
+        | "acacia::sky"
+        | "acacia::transparent"
+        | "acacia::temporal_anti_aliasing" => &[CameraSourceKind::Camera3D],
+        _ => &[CameraSourceKind::Camera3D, CameraSourceKind::Camera2D],
+    }
+}
+
+type Construct = fn(
+    &'static str,
+    CameraSourceKind,
+) -> Result<Box<dyn AcaciaRenderFeature>, Box<dyn std::error::Error + Send + Sync>>;
+
+/// A registry of a stand-in for each of `ids`, serving the kinds its
+/// built-in serves, that `construct` builds; the temporal resolve is the
+/// default the screen-space anti-aliasing replaces.
+fn registry_with(ids: &[&'static str], construct: Construct) -> RenderFeatureConstructorRegistry {
+    let mut registry = RenderFeatureConstructorRegistry::new();
+    for &id in ids {
+        let mut descriptor = RenderFeatureDescriptor::new(id, "StandInFeatureAsset").with_kinds(builtin_kinds(id));
+        if id == "acacia::temporal_anti_aliasing" {
+            descriptor = descriptor.with_yields_to("acacia::anti_aliasing");
+        }
+        registry.register(descriptor, move |kind| construct(id, kind));
+    }
+    registry
+}
+
+/// The [`BUILTINS`], each constructed as a rebuilt stand-in.
+fn builtins() -> RenderFeatureConstructorRegistry {
+    registry_with(&BUILTINS, |id, _kind| Ok(tagged(id, "rebuilt")))
+}
+
 fn config(asset_type: &str, features: Vec<(&str, bool, Table)>) -> AcaciaRendererConfig {
     AcaciaRendererConfig {
         asset_type: Some(asset_type.to_string()),
@@ -113,10 +174,7 @@ fn keep_leaves_a_present_feature_where_it_draws_without_constructing() {
         vec![("acacia::ui_overlay", true, Table::new())],
     );
 
-    merge_pipeline_config_into(&config, &mut pipeline, |_id, _settings, _context| {
-        panic!("Keep must not construct a feature");
-    })
-    .expect("settings-less keep merges");
+    merge_pipeline_config_into(&config, &mut pipeline, &builtins()).expect("settings-less keep merges");
 
     let info = pipeline.feature_info();
     let ids: Vec<&str> = info.iter().map(|f| f.id).collect();
@@ -136,13 +194,20 @@ fn non_empty_settings_reconstruct_present_feature() {
     let mut pipeline = pipeline_of(&["acacia::tonemap"]);
 
     let mut settings = Table::new();
-    settings.insert("contrast".to_string(), Value::Integer(1));
+    settings.insert("contrast".to_string(), Value::Float(1.0));
     let config = config("AcaciaRenderer3DAsset", vec![("acacia::tonemap", true, settings)]);
+    let mut registry = builtins();
+    let schema = acacia_core::SettingSchema::new(
+        "acacia::tonemap".to_owned(),
+        vec![crate::config::settings::f32_field("contrast", 1.0, None, None)],
+    )
+    .unwrap();
+    registry.register(
+        RenderFeatureDescriptor::new("acacia::tonemap", "StandInFeatureAsset").with_settings(schema),
+        |_kind| Ok(tagged("acacia::tonemap", "rebuilt")),
+    );
 
-    merge_pipeline_config_into(&config, &mut pipeline, |_id, _settings, _context| {
-        Ok(tagged("acacia::tonemap", "rebuilt"))
-    })
-    .expect("non-empty settings merge");
+    merge_pipeline_config_into(&config, &mut pipeline, &registry).expect("non-empty settings merge");
 
     let info = pipeline.feature_info();
     let tonemap = info
@@ -170,10 +235,11 @@ fn empty_settings_keep_merges_without_a_registered_constructor() {
         ],
     );
 
-    merge_pipeline_config_into(&config, &mut pipeline, |id, _settings, _context| {
+    let refusing = registry_with(&BUILTINS, |id, _kind| {
         Err(format!("no constructor registered for \"{id}\"").into())
-    })
-    .expect("empty-settings keep merges without a constructor");
+    });
+    merge_pipeline_config_into(&config, &mut pipeline, &refusing)
+        .expect("empty-settings keep merges without a constructor");
 
     let ids: Vec<&str> = pipeline.feature_info().iter().map(|f| f.id).collect();
     assert_eq!(ids, vec!["acacia::sprites", "acacia::ui_overlay"]);
@@ -198,10 +264,8 @@ fn renderer_3d_insert_places_anti_aliasing_after_the_ui_passes() {
         vec![("acacia::anti_aliasing", true, Table::new())],
     );
 
-    merge_pipeline_config_into(&config, &mut pipeline, |_id, _settings, _context| {
-        Ok(tagged("acacia::anti_aliasing", "rebuilt"))
-    })
-    .expect("absent anti_aliasing merges into a 3D baseline");
+    merge_pipeline_config_into(&config, &mut pipeline, &builtins())
+        .expect("absent anti_aliasing merges into a 3D baseline");
 
     let ids: Vec<&str> = pipeline.feature_info().iter().map(|f| f.id).collect();
     assert_eq!(
@@ -230,10 +294,7 @@ fn two_d_insert_places_anti_aliasing_before_composite() {
         vec![("acacia::anti_aliasing", true, Table::new())],
     );
 
-    merge_pipeline_config_into(&config, &mut pipeline, |_id, _settings, _context| {
-        Ok(tagged("acacia::anti_aliasing", "rebuilt"))
-    })
-    .expect("absent anti_aliasing merges");
+    merge_pipeline_config_into(&config, &mut pipeline, &builtins()).expect("absent anti_aliasing merges");
 
     let ids: Vec<&str> = pipeline.feature_info().iter().map(|f| f.id).collect();
     assert_eq!(
@@ -265,27 +326,21 @@ fn two_d_baseline_merges_the_full_authored_post_chain() {
         ],
     );
 
-    merge_pipeline_config_into(&config, &mut pipeline, |id, _settings, _context| {
-        let id: &'static str = match id {
-            "acacia::bloom" => "acacia::bloom",
-            "acacia::anti_aliasing" => "acacia::anti_aliasing",
-            other => return Err(format!("unexpected construction of \"{other}\"").into()),
-        };
-        Ok(tagged(id, "rebuilt"))
-    })
-    .expect("full authored 2D post chain merges");
+    merge_pipeline_config_into(&config, &mut pipeline, &builtins()).expect("full authored 2D post chain merges");
 
-    let ids: Vec<&str> = pipeline.feature_info().iter().map(|f| f.id).collect();
+    let built: Vec<(&str, String)> = pipeline.feature_info().into_iter().map(|f| (f.id, f.name)).collect();
     assert_eq!(
-        ids,
-        vec![
-            "acacia::sprites",
-            "acacia::bloom",
-            "acacia::tonemap",
-            "acacia::anti_aliasing",
-            "acacia::composite",
-            "acacia::ui_overlay"
+        built,
+        [
+            ("acacia::sprites", "baseline"),
+            ("acacia::bloom", "rebuilt"),
+            ("acacia::tonemap", "baseline"),
+            ("acacia::anti_aliasing", "rebuilt"),
+            ("acacia::composite", "baseline"),
+            ("acacia::ui_overlay", "baseline")
         ]
+        .map(|(id, name)| (id, name.to_owned())),
+        "only the absent features are constructed"
     );
 }
 

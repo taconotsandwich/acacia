@@ -110,15 +110,24 @@ fn only_transparent_and_ui_tags_default_depth_writes_off() {
     assert!(MaterialPassTag::new("outline").default_depth_write());
 }
 
-fn packages(ids: &[&str]) -> Vec<String> {
-    ids.iter().map(|id| (*id).to_owned()).collect()
+/// A registry whose render packages describe the renderer settings of
+/// `kinds`, the camera kinds the game so draws.
+fn describing(kinds: &[crate::CameraSourceKind]) -> crate::config::RenderFeatureConstructorRegistry {
+    let mut registry = crate::config::RenderFeatureConstructorRegistry::new();
+    for kind in kinds {
+        let schema = acacia_core::SettingSchema::new(format!("{kind:?}RendererAsset"), Vec::new()).unwrap();
+        registry.register_renderer_settings(*kind, schema);
+    }
+    registry
 }
+
+const BOTH: &[crate::CameraSourceKind] = &[crate::CameraSourceKind::Camera3D, crate::CameraSourceKind::Camera2D];
 
 #[test]
 fn every_renderer_accepts_the_built_in_tags_without_a_diagnostic() {
     let renderers = acacia_loader::RendererManifest::default();
-    let engine = packages(&["acacia-rendering2d", "acacia-rendering3d"]);
-    assert!(material_pass_tag_diagnostics(&renderers, &engine, &MaterialPassTag::BUILT_IN).is_empty());
+    let features = describing(BOTH);
+    assert!(material_pass_tag_diagnostics(&renderers, &features, &MaterialPassTag::BUILT_IN).is_empty());
 }
 
 #[test]
@@ -146,11 +155,11 @@ fn every_renderer_skips_a_custom_tag_and_the_build_reports_it_undrawn() {
         defaults: vec![baked],
         quality_levels: Vec::new(),
     };
-    let engine = packages(&["acacia-rendering2d", "acacia-rendering3d"]);
+    let features = describing(BOTH);
     let outline = MaterialPassTag::new("outline");
     let tags = [MaterialPassTag::OPAQUE, outline.clone()];
 
-    let diagnostics = material_pass_tag_diagnostics(&renderers, &engine, &tags);
+    let diagnostics = material_pass_tag_diagnostics(&renderers, &features, &tags);
 
     assert_eq!(
         diagnostics,
@@ -188,7 +197,11 @@ fn every_renderer_skips_a_custom_tag_and_the_build_reports_it_undrawn() {
 fn only_the_defaults_of_drawn_camera_kinds_skip_a_custom_tag() {
     let renderers = acacia_loader::RendererManifest::default();
     let outline = MaterialPassTag::new("outline");
-    let only_2d = material_pass_tag_diagnostics(&renderers, &packages(&["acacia-rendering2d"]), [&outline]);
+    let only_2d = material_pass_tag_diagnostics(
+        &renderers,
+        &describing(&[crate::CameraSourceKind::Camera2D]),
+        [&outline],
+    );
     assert_eq!(
         only_2d,
         [
@@ -199,7 +212,7 @@ fn only_the_defaults_of_drawn_camera_kinds_skip_a_custom_tag() {
             MaterialPassTagDiagnostic::Undrawn { tag: outline.clone() },
         ]
     );
-    let only_3d = material_pass_tag_diagnostics(&renderers, &packages(&["acacia-rendering"]), [&outline]);
+    let only_3d = material_pass_tag_diagnostics(&renderers, &describing(&[]), [&outline]);
     assert_eq!(
         only_3d,
         [

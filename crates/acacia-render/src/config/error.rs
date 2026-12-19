@@ -40,8 +40,6 @@ pub enum RenderConfigError {
         "unsupported renderer asset type \"{asset_type}\"; expected AcaciaRenderer3DAsset or AcaciaRenderer2DAsset"
     )]
     UnsupportedRendererAssetType { asset_type: String },
-    #[error("{before} must be enabled before {after}")]
-    FeatureOrderViolation { before: &'static str, after: &'static str },
     #[error("render_target.render_scale must be greater than zero")]
     InvalidRenderScale,
     #[error("render_target.sample_count must be 1, 2, 4, or 8, got {sample_count}")]
@@ -99,9 +97,9 @@ pub enum RenderConfigError {
     ExpectedNumberField { key: &'static str },
     #[error(
         "authored AcaciaRenderer2DAsset does not match the plugin-assembled baseline; \
-         the live pipeline does not host acacia::sprites"
+         the live pipeline hosts no feature that serves Camera2D alone"
     )]
-    MissingSpritesHost,
+    MissingCamera2DHost,
     #[error("authored renderer references {source}; it cannot be merged into the pipeline")]
     FeatureBuildFailed {
         #[source]

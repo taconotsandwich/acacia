@@ -106,16 +106,8 @@ fn apply_config_carries_plugin_features_to_where_the_merge_places_them() {
         acacia_render::AcaciaRendererConfig::from_binary(&acacia_binary::binary_value::encode(&value).unwrap())
             .unwrap();
     let mut merged = baseline.clone();
-    acacia_render::config::merge_pipeline_config_into(
-        &config,
-        &mut merged,
-        |id, settings, context| {
-            registry
-                .construct(id, settings, context)
-                .map_err(|error| Box::new(error) as Box<dyn std::error::Error + Send + Sync>)
-        },
-    )
-    .unwrap_or_else(|error| panic!("{error}"));
+    acacia_render::config::merge_pipeline_config_into(&config, &mut merged, &registry)
+        .unwrap_or_else(|error| panic!("{error}"));
 
     let mut world = World::new();
     world.insert_resource(baseline);

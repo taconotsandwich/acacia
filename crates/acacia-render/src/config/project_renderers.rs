@@ -51,10 +51,10 @@ pub enum ProjectRendererCompileError {
     },
 }
 
-/// Bake the camera renderers of the project at `project_dir` for a game that
-/// enables `engine_packages`, whose render packages registered their
-/// features into `features`. Every registered renderer of a camera kind the
-/// game draws is baked, together with the kind's default from the
+/// Bake the camera renderers of the project at `project_dir` for a game
+/// whose render packages registered their features and renderer settings
+/// into `features`. Every registered renderer of a camera kind the game
+/// draws is baked, together with the kind's default from the
 /// `render_pipeline` project settings. Each renderer and its feature assets
 /// resolve through the project asset registry and go through the authoring
 /// compiler, which accepts the features `features` holds. A kind with no
@@ -65,7 +65,6 @@ pub enum ProjectRendererCompileError {
 pub fn compile_project_renderers(
     project_dir: &Path,
     target: &ImportTarget,
-    engine_packages: &[String],
     features: &RenderFeatureConstructorRegistry,
 ) -> Result<RendererManifest, ProjectRendererCompileError> {
     let settings_path = project_dir.join("settings/project/render_pipeline.acaciadata");
@@ -82,7 +81,7 @@ pub fn compile_project_renderers(
     let mut drawn = Vec::new();
     let mut ids = Vec::new();
     for source in [CameraSourceKind::Camera3D, CameraSourceKind::Camera2D] {
-        if !source.is_drawn(engine_packages) {
+        if !source.is_drawn(features) {
             continue;
         }
         let asset_type = match source {
@@ -106,7 +105,7 @@ pub fn compile_project_renderers(
         manifest.defaults.push(default);
     }
     for level in &settings.quality_levels {
-        let level = bake_quality_level(level, engine_packages, &drawn, store.registry())?;
+        let level = bake_quality_level(level, features, &drawn, store.registry())?;
         ids.extend(&level.defaults);
         ids.extend(level.substitutions.iter().map(|(_, substitute)| *substitute));
         manifest.quality_levels.push(level);
@@ -130,18 +129,19 @@ pub fn compile_project_renderers(
     Ok(manifest)
 }
 
-/// The renderers quality `level` selects in a game that enables
-/// `engine_packages` and draws the `drawn` renderers, each with its kind.
+/// The renderers quality `level` selects in a game whose render packages
+/// registered into `features` and that draws the `drawn` renderers, each
+/// with its kind.
 /// A substitution of a renderer the game does not draw is left out.
 fn bake_quality_level(
     level: &AcaciaRenderQualityLevel,
-    engine_packages: &[String],
+    features: &RenderFeatureConstructorRegistry,
     drawn: &[(AssetId, CameraSourceKind)],
     registry: &AssetRegistry,
 ) -> Result<BakedQualityLevel, ProjectRendererCompileError> {
     let mut baked = BakedQualityLevel::default();
     for source in [CameraSourceKind::Camera3D, CameraSourceKind::Camera2D] {
-        if !source.is_drawn(engine_packages) {
+        if !source.is_drawn(features) {
             continue;
         }
         if let Some(default) = level.default_renderer_for_source(source) {

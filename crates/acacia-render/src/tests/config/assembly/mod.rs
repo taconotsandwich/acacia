@@ -53,13 +53,16 @@ fn presence(id: &'static str) -> Box<dyn AcaciaRenderFeature> {
     })
 }
 
-/// A registry that builds a [`presence`] feature for each of `ids`.
+/// A registry that builds a [`presence`] feature for each of `ids`, the
+/// 2D layer `acacia::sprites` serving Camera2D alone.
 fn presence_registry(ids: &[&'static str]) -> RenderFeatureConstructorRegistry {
     let mut registry = RenderFeatureConstructorRegistry::new();
     for &id in ids {
-        registry.register(RenderFeatureDescriptor::new(id, "PresenceFeatureAsset"), move |_kind| {
-            Ok(presence(id))
-        });
+        let mut descriptor = RenderFeatureDescriptor::new(id, "PresenceFeatureAsset");
+        if id == "acacia::sprites" {
+            descriptor = descriptor.with_kinds(&[CameraSourceKind::Camera2D]);
+        }
+        registry.register(descriptor, move |_kind| Ok(presence(id)));
     }
     registry
 }
@@ -371,7 +374,7 @@ fn a_kind_applies_its_default_through_its_settings_hooks() {
     let mut live = AcaciaRenderer::new();
     live.add_feature(presence("acacia::sprites"));
     world.insert_resource(live);
-    world.insert_resource(presence_registry(&[]));
+    world.insert_resource(presence_registry(&["acacia::sprites"]));
     let mut renderers = CameraRenderers::default();
     renderers.register_kind_settings(CameraSourceKind::Camera2D, record);
     renderers.register_kind_settings(CameraSourceKind::Camera2D, record);

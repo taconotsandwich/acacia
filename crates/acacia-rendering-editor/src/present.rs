@@ -188,7 +188,6 @@ impl PlayPresenter for GpuPresenter {
         acacia_render::config::compile_project_renderers(
             project_root,
             &acacia_asset::ImportTarget::editor(),
-            packages,
             &acacia_runtime::render_feature_registry(packages),
         )
         .map_err(|error| PlayError::backend(format!("failed to compile the project's camera renderers: {error}")))

@@ -11,12 +11,14 @@
 //! features zones blend declare their zone override, which must be the
 //! blendable part of the feature's settings.
 
+use acacia_core::SettingSchema;
 use acacia_post::{
-    AcaciaDepthCopyFeature, AcaciaDepthOfFieldFeature, AcaciaMotionBlurFeature, AcaciaSsaoFeature,
-    AcaciaTemporalAntiAliasingFeature, AcaciaVolumetricFeature, DepthOfFieldOverride, MotionBlurOverride,
+    AcaciaAntiAliasingFeature, AcaciaDepthCopyFeature, AcaciaDepthOfFieldFeature, AcaciaMotionBlurFeature,
+    AcaciaSsaoFeature, AcaciaTemporalAntiAliasingFeature, AcaciaVolumetricFeature, DepthOfFieldOverride,
+    MotionBlurOverride,
 };
-use acacia_render::CameraSourceKind;
-use acacia_render::config::RenderFeatureConstructorRegistry;
+use acacia_render::config::{RenderFeatureConstructorRegistry, RenderFeatureDescriptor};
+use acacia_render::{AcaciaRenderFeature, CameraSourceKind};
 use acacia_render3d::AcaciaIndirectDrawFeature;
 use acacia_zone::ZoneOverride;
 
@@ -27,10 +29,16 @@ use crate::{
 };
 
 /// Register the descriptor and constructor of every feature a 3D renderer
-/// can author that this package composition draws into `registry`.
+/// can author that this package composition draws into `registry`, and the
+/// settings of a 3D renderer, which are none: describing them marks the
+/// composition as drawing `Camera3D` cameras.
 pub fn register_authored_feature_constructors(registry: &mut RenderFeatureConstructorRegistry) {
     const ONLY_3D: &[CameraSourceKind] = &[CameraSourceKind::Camera3D];
     let blended = "a 3D zone override blends only its feature's blendable settings";
+    registry.register_renderer_settings(
+        CameraSourceKind::Camera3D,
+        SettingSchema::new("AcaciaRenderer3DAsset".to_owned(), Vec::new()).expect("3D renderer settings schema"),
+    );
     registry
         .register_feature(|| AcaciaShadowFeature, "AcaciaShadowFeatureAsset", ONLY_3D, None)
         .expect(blended);
@@ -105,14 +113,15 @@ pub fn register_authored_feature_constructors(registry: &mut RenderFeatureConstr
             Some(&MotionBlurOverride::schema()),
         )
         .expect(blended);
-    registry
-        .register_feature(
-            AcaciaTemporalAntiAliasingFeature::new,
-            "AcaciaTemporalAntiAliasingFeatureAsset",
-            ONLY_3D,
-            None,
-        )
-        .expect(blended);
+    // The temporal resolve is a 3D renderer's anti-aliasing until it names
+    // the screen-space one in its place.
+    let temporal = RenderFeatureDescriptor::from_feature(
+        &AcaciaTemporalAntiAliasingFeature::new(),
+        "AcaciaTemporalAntiAliasingFeatureAsset",
+    )
+    .with_kinds(ONLY_3D)
+    .with_yields_to(AcaciaAntiAliasingFeature::new().id());
+    registry.register(temporal, |_kind| Ok(Box::new(AcaciaTemporalAntiAliasingFeature::new())));
     registry
         .register_feature(
             AcaciaVolumetricFeature::new,

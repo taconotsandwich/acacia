@@ -121,7 +121,8 @@ impl RenderFeatureConstructorRegistry {
     }
 
     /// Describe the renderer settings of camera kind `kind` with `schema`,
-    /// replacing the schema it had.
+    /// replacing the schema it had. The package that draws the kind's
+    /// cameras describes them, so a composition draws the kinds described.
     pub fn register_renderer_settings(&mut self, kind: CameraSourceKind, schema: SettingSchema) {
         self.renderer_settings.insert(kind, Arc::new(schema));
     }
@@ -239,11 +240,7 @@ pub(super) fn merge_with(
     pipeline: &mut AcaciaRenderer,
 ) -> Result<Vec<RenderFeatureDiagnostic>, RenderConfigError> {
     let registry = registry.ok_or(RenderConfigError::MissingConstructorRegistry)?;
-    merge_pipeline_config_into(config, pipeline, |id, settings, context| {
-        registry
-            .construct(id, settings, context)
-            .map_err(|error| Box::new(error) as Box<dyn std::error::Error + Send + Sync>)
-    })
+    merge_pipeline_config_into(config, pipeline, registry)
 }
 
 #[cfg(test)]

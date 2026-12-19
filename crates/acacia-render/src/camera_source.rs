@@ -8,17 +8,14 @@ pub enum CameraSourceKind {
 }
 
 impl CameraSourceKind {
-    /// Whether a game that enables `engine_packages` draws cameras of this
-    /// kind: Camera2D when it enables the 2D render package, Camera3D unless it
-    /// enables that package without the 3D one. This mirrors the runtime's
-    /// `RuntimeConfig::is_2d_only`, so a build bakes renderers for the
+    /// Whether a game whose render packages registered into `features`
+    /// draws cameras of this kind: a kind whose renderer settings a package
+    /// describes, or Camera3D, the kind of the pipeline core assembles, when
+    /// no package describes Camera2D's. A build so bakes renderers for the
     /// pipelines the player assembles.
     #[cfg(any(feature = "authoring", test))]
-    pub(crate) fn is_drawn(self, engine_packages: &[String]) -> bool {
-        let has = |id: &str| engine_packages.iter().any(|package| package == id);
-        match self {
-            Self::Camera2D => has("acacia-rendering2d"),
-            Self::Camera3D => has("acacia-rendering3d") || !has("acacia-rendering2d"),
-        }
+    pub(crate) fn is_drawn(self, features: &crate::config::RenderFeatureConstructorRegistry) -> bool {
+        let described = |kind| features.renderer_settings(kind).is_some();
+        described(self) || (self == Self::Camera3D && !described(Self::Camera2D))
     }
 }

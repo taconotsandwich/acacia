@@ -61,7 +61,6 @@ fn compile_renderers(project: &std::path::Path) -> Result<acacia_loader::Rendere
     acacia_render::config::compile_project_renderers(
         project,
         &acacia_asset::ImportTarget::editor(),
-        packages.enabled(),
         &acacia_runtime::render_feature_registry(packages.enabled()),
     )
     .map_err(WorldViewError::renderer)

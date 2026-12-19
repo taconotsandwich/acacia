@@ -238,11 +238,11 @@ pub(super) fn material_pass_tag_warnings(
     renderers: &RendererManifest,
     shaders: &ShaderBuildOutput,
 ) -> Vec<String> {
+    let features = super::runtime_manifest::render_features(ctx);
     let mut warnings = Vec::new();
     for (tag, paths) in &shaders.material_pass_tags {
         let materials = paths.iter().map(String::as_str).collect::<Vec<_>>().join(", ");
-        let diagnostics =
-            acacia_render::material::material_pass_tag_diagnostics(renderers, ctx.engine_packages.enabled(), [tag]);
+        let diagnostics = acacia_render::material::material_pass_tag_diagnostics(renderers, &features, [tag]);
         warnings.extend(
             diagnostics
                 .into_iter()

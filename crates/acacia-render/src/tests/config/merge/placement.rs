@@ -71,10 +71,8 @@ fn an_authored_feature_lands_between_the_neighbours_its_event_and_order_name() {
     ] {
         let mut pipeline = pipeline_of(&baseline);
         let authored = renderer_3d(vec![placed_entry("plugin::fog", Some(event), Some(order))]);
-        merge_pipeline_config_into(&authored, &mut pipeline, |_id, _settings, _context| {
-            Ok(unplaced("plugin::fog"))
-        })
-        .expect("a placed entry merges");
+        let registry = registry_with(&["plugin::fog"], |id, _kind| Ok(unplaced(id)));
+        merge_pipeline_config_into(&authored, &mut pipeline, &registry).expect("a placed entry merges");
         assert_eq!(ids_of(&pipeline), expected, "{event:?} {order}");
     }
 }
@@ -87,10 +85,8 @@ fn authored_features_at_the_same_order_break_by_id() {
             .iter()
             .map(|id| placed_entry(id, Some(RenderPassEvent::AfterOpaques), Some(0)))
             .collect();
-        merge_pipeline_config_into(&renderer_3d(entries), &mut pipeline, |id, _settings, _context| {
-            Ok(unplaced(if id == "plugin::a" { "plugin::a" } else { "plugin::b" }))
-        })
-        .expect("placed entries merge");
+        let registry = registry_with(&["plugin::a", "plugin::b"], |id, _kind| Ok(unplaced(id)));
+        merge_pipeline_config_into(&renderer_3d(entries), &mut pipeline, &registry).expect("placed entries merge");
         assert_eq!(
             ids_of(&pipeline),
             ["acacia::opaque", "plugin::a", "plugin::b", "acacia::tonemap"],
@@ -104,10 +100,7 @@ fn an_authored_order_alone_moves_a_feature_within_its_own_event() {
     let mut pipeline = pipeline_of(&["acacia::temporal_anti_aliasing", "acacia::bloom", "acacia::tonemap"]);
     let authored = renderer_3d(vec![placed_entry("acacia::tonemap", None, Some(100))]);
 
-    merge_pipeline_config_into(&authored, &mut pipeline, |_id, _settings, _context| {
-        panic!("Keep must not construct a feature");
-    })
-    .expect("an order merges");
+    merge_pipeline_config_into(&authored, &mut pipeline, &builtins()).expect("an order merges");
 
     assert_eq!(
         ids_of(&pipeline),
@@ -130,10 +123,7 @@ fn keep_moves_a_present_feature_only_when_its_entry_names_a_place() {
     let baseline = ["acacia::shadow", "acacia::opaque", "acacia::sky", "acacia::tonemap"];
     let mut pipeline = pipeline_of(&baseline);
     let unmoved = renderer_3d(vec![placed_entry("acacia::sky", None, None)]);
-    merge_pipeline_config_into(&unmoved, &mut pipeline, |_id, _settings, _context| {
-        panic!("Keep must not construct a feature");
-    })
-    .expect("a settings-less keep merges");
+    merge_pipeline_config_into(&unmoved, &mut pipeline, &builtins()).expect("a settings-less keep merges");
     assert_eq!(ids_of(&pipeline), baseline);
 
     let moved = renderer_3d(vec![placed_entry(
@@ -141,10 +131,7 @@ fn keep_moves_a_present_feature_only_when_its_entry_names_a_place() {
         Some(RenderPassEvent::PrePasses),
         None,
     )]);
-    merge_pipeline_config_into(&moved, &mut pipeline, |_id, _settings, _context| {
-        panic!("Keep must not construct a feature");
-    })
-    .expect("a placed keep merges");
+    merge_pipeline_config_into(&moved, &mut pipeline, &builtins()).expect("a placed keep merges");
     assert_eq!(
         ids_of(&pipeline),
         ["acacia::shadow", "acacia::sky", "acacia::opaque", "acacia::tonemap"]
@@ -160,14 +147,15 @@ fn a_feature_with_no_event_to_place_it_at_is_a_typed_error() {
         placed_entry("plugin::fog", None, Some(100)),
     ]);
 
-    let error = merge_pipeline_config_into(&authored, &mut pipeline, |id, _settings, _context| {
+    let registry = registry_with(&["acacia::bloom", "plugin::fog"], |id, _kind| {
         Ok(if id == "acacia::bloom" {
-            tagged("acacia::bloom", "rebuilt")
+            tagged(id, "rebuilt")
         } else {
-            unplaced("plugin::fog")
+            unplaced(id)
         })
-    })
-    .expect_err("an order with no event places nothing");
+    });
+    let error = merge_pipeline_config_into(&authored, &mut pipeline, &registry)
+        .expect_err("an order with no event places nothing");
 
     assert!(
         matches!(&error, RenderConfigError::MissingFeatureEvent { id } if id == "plugin::fog"),
@@ -186,10 +174,8 @@ fn keeping_a_present_feature_with_no_event_at_a_new_order_is_a_typed_error() {
     pipeline.add_feature(unplaced("plugin::fog"));
     let authored = renderer_3d(vec![placed_entry("plugin::fog", None, Some(100))]);
 
-    let error = merge_pipeline_config_into(&authored, &mut pipeline, |_id, _settings, _context| {
-        panic!("Keep must not construct a feature");
-    })
-    .expect_err("an order with no event places nothing");
+    let error = merge_pipeline_config_into(&authored, &mut pipeline, &builtins())
+        .expect_err("an order with no event places nothing");
 
     assert!(
         matches!(&error, RenderConfigError::MissingFeatureEvent { id } if id == "plugin::fog"),
@@ -237,41 +223,120 @@ fn a_configured_feature_with_no_event_is_refused() {
     assert_eq!(ids_of(&pipeline), ["acacia::opaque"]);
 }
 
+/// The kind the bloom stand-in a merge into `pipeline` constructs was
+/// constructed for, with `registry` describing the rest.
+fn constructed_kind(mut pipeline: AcaciaRenderer, mut registry: RenderFeatureConstructorRegistry) -> String {
+    registry.register(
+        RenderFeatureDescriptor::new("acacia::bloom", "StandInFeatureAsset"),
+        |kind| {
+            Ok(tagged(
+                "acacia::bloom",
+                match kind {
+                    CameraSourceKind::Camera2D => "Camera2D",
+                    _ => "Camera3D",
+                },
+            ))
+        },
+    );
+    let authored = config("AcaciaRenderer3DAsset", vec![("acacia::bloom", true, Table::new())]);
+    merge_pipeline_config_into(&authored, &mut pipeline, &registry).expect("absent bloom merges");
+    pipeline
+        .feature_info()
+        .into_iter()
+        .find(|feature| feature.id == "acacia::bloom")
+        .unwrap()
+        .name
+}
+
 #[test]
 fn the_construction_context_follows_the_live_pipeline_shape() {
-    use CameraSourceKind::{Camera2D, Camera3D};
     for (baseline, expected) in [
-        (&["acacia::sprites"][..], Camera2D),
-        (&["acacia::sprites", "acacia::tonemap"][..], Camera2D),
-        // No sprites, so nothing makes this a 2D player shape.
-        (&["acacia::tonemap", "acacia::composite"][..], Camera3D),
+        (&["acacia::sprites"][..], "Camera2D"),
+        (&["acacia::sprites", "acacia::tonemap"][..], "Camera2D"),
+        // Nothing serves Camera2D alone, so nothing makes this a 2D player shape.
+        (&["acacia::tonemap", "acacia::composite"][..], "Camera3D"),
         // The editor's combined viewport hosts sprites beside a 3D chain.
-        (&["acacia::opaque", "acacia::sprites"][..], Camera3D),
-        (&["acacia::gbuffer", "acacia::sprites"][..], Camera3D),
+        (&["acacia::opaque", "acacia::sprites"][..], "Camera3D"),
+        (&["acacia::gbuffer", "acacia::sprites"][..], "Camera3D"),
     ] {
-        let mut pipeline = pipeline_of(baseline);
-        let authored = config("AcaciaRenderer3DAsset", vec![("acacia::bloom", true, Table::new())]);
-        let mut constructed_for = None;
-        merge_pipeline_config_into(&authored, &mut pipeline, |_id, _settings, context| {
-            constructed_for = Some(context);
-            Ok(tagged("acacia::bloom", "rebuilt"))
-        })
-        .expect("absent bloom merges");
-        assert_eq!(constructed_for, Some(expected), "baseline {baseline:?}");
+        assert_eq!(
+            constructed_kind(pipeline_of(baseline), builtins()),
+            expected,
+            "baseline {baseline:?}"
+        );
     }
 }
 
 #[test]
-fn a_2d_renderer_is_refused_by_a_pipeline_without_sprites() {
+fn the_kinds_its_features_serve_alone_shape_a_pipeline_whatever_their_ids() {
+    let described = |kinds: &[CameraSourceKind]| {
+        let mut registry = RenderFeatureConstructorRegistry::new();
+        for (id, kinds) in [
+            ("game::layer", kinds),
+            ("game::scene", &[CameraSourceKind::Camera3D][..]),
+        ] {
+            registry.register(
+                RenderFeatureDescriptor::new(id, "StandInFeatureAsset").with_kinds(kinds),
+                |_kind| Err("stand-ins present in the pipeline are not constructed".into()),
+            );
+        }
+        registry
+    };
+    let only_2d = &[CameraSourceKind::Camera2D][..];
+    let both = &[CameraSourceKind::Camera3D, CameraSourceKind::Camera2D][..];
+    let undescribed = RenderFeatureConstructorRegistry::new();
+    for (baseline, registry, expected) in [
+        (&["game::layer"][..], described(only_2d), "Camera2D"),
+        (&["game::layer"][..], described(both), "Camera3D"),
+        (&["game::layer", "game::scene"][..], described(only_2d), "Camera3D"),
+        (&["game::layer"][..], undescribed, "Camera3D"),
+    ] {
+        assert_eq!(
+            constructed_kind(pipeline_of(baseline), registry),
+            expected,
+            "baseline {baseline:?}"
+        );
+    }
+}
+
+#[test]
+fn a_2d_renderer_is_refused_by_a_pipeline_without_a_2d_layer() {
     let baseline = ["acacia::tonemap", "acacia::composite"];
     let mut pipeline = pipeline_of(&baseline);
     let authored = config("AcaciaRenderer2DAsset", vec![("acacia::bloom", true, Table::new())]);
 
-    let error = merge_pipeline_config_into(&authored, &mut pipeline, |_id, _settings, _context| {
-        panic!("a refused renderer must not construct a feature");
-    })
-    .expect_err("a pipeline without sprites cannot host a 2D renderer");
+    let error = merge_pipeline_config_into(&authored, &mut pipeline, &builtins())
+        .expect_err("a pipeline serving no kind alone cannot host a 2D renderer");
 
-    assert!(matches!(error, RenderConfigError::MissingSpritesHost), "{error}");
+    assert!(matches!(error, RenderConfigError::MissingCamera2DHost), "{error}");
     assert_eq!(ids_of(&pipeline), baseline);
+}
+
+#[test]
+fn a_renderer_draws_its_features_in_the_same_order_whatever_order_it_lists_them_in() {
+    let listed = [
+        "acacia::shadow",
+        "acacia::opaque",
+        "acacia::sky",
+        "acacia::transparent",
+        "acacia::bloom",
+        "acacia::tonemap",
+        "acacia::ui_overlay",
+        "acacia::anti_aliasing",
+        "acacia::composite",
+    ];
+    let merged = |ids: &[&str]| {
+        let authored = config(
+            "AcaciaRenderer3DAsset",
+            ids.iter().map(|id| (*id, true, Table::new())).collect(),
+        );
+        let mut pipeline = AcaciaRenderer::new();
+        merge_pipeline_config_into(&authored, &mut pipeline, &builtins()).expect("the listed features merge");
+        ids_of(&pipeline)
+    };
+    let mut reversed = listed;
+    reversed.reverse();
+
+    assert_eq!(merged(&listed), listed);
+    assert_eq!(merged(&reversed), listed);
 }

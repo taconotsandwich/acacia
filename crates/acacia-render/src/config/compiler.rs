@@ -4,7 +4,7 @@ use acacia_binary::{Table, Value};
 use serde::Deserialize;
 
 use super::settings::{settings_block, settings_table};
-use super::validation::{validate_authored_pipeline_order, validate_renderer_asset_type};
+use super::validation::validate_renderer_asset_type;
 use super::{AcaciaRenderFeatureConfig, AcaciaRendererConfig, RenderConfigError, RenderFeatureConstructorRegistry};
 use crate::{CameraSourceKind, RenderPassEvent, RenderingPath};
 
@@ -116,7 +116,6 @@ where
         features: compiled,
     };
     validate_renderer_asset_type(&config)?;
-    validate_authored_pipeline_order(&config)?;
     Ok(config)
 }
 

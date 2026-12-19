@@ -424,39 +424,18 @@ fn renderer_naming_each_3d_pass_with_world_sprites_compiles_to_the_pinned_pipeli
 }
 
 #[test]
-fn world_sprites_draw_after_the_opaque_pass_and_before_the_tone_map() {
-    for (features, before, after) in [
-        (
-            [
-                "AcaciaWorldSpritesFeatureAsset",
-                "AcaciaOpaqueFeatureAsset",
-                "AcaciaTonemapFeatureAsset",
-            ],
-            "acacia::opaque",
-            "acacia::world_sprites",
-        ),
-        (
-            [
-                "AcaciaOpaqueFeatureAsset",
-                "AcaciaTonemapFeatureAsset",
-                "AcaciaWorldSpritesFeatureAsset",
-            ],
-            "acacia::world_sprites",
-            "acacia::tonemap",
-        ),
-    ] {
-        let error = try_compile_naming_each("AcaciaRenderer3DAsset", &features).unwrap_err();
-        assert!(
-            matches!(
-                error,
-                RenderConfigError::FeatureOrderViolation {
-                    before: actual_before,
-                    after: actual_after,
-                } if actual_before == before && actual_after == after
-            ),
-            "{error}"
-        );
-    }
+fn a_renderer_compiles_whatever_order_it_lists_its_features_in() {
+    // Each feature draws at its event and order, so the list places nothing.
+    let features = [
+        "AcaciaTonemapFeatureAsset",
+        "AcaciaWorldSpritesFeatureAsset",
+        "AcaciaOpaqueFeatureAsset",
+    ];
+    let config = compile_naming_each("AcaciaRenderer3DAsset", &features);
+    assert_eq!(
+        enabled_ids(&config),
+        ["acacia::tonemap", "acacia::world_sprites", "acacia::opaque"]
+    );
 }
 
 #[test]

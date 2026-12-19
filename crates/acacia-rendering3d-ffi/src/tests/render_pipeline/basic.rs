@@ -379,7 +379,7 @@ enabled = true
 }
 
 #[test]
-fn apply_config_rejects_ssao_after_deferred_lighting() {
+fn apply_config_draws_ssao_before_deferred_lighting_whatever_the_list_order() {
     let mut world = setup_populated();
     enter_world(&mut world, |_| {
         let config = br#"type = "AcaciaRenderer3DAsset"
@@ -407,9 +407,10 @@ enabled = true
 
         let status = apply_config(config);
 
-        assert_eq!(status, StatusCode::InvalidArgument);
-        assert_eq!(acacia_render_pipeline_get_feature_count(), 2);
-        assert_eq!(feature_id(0), "acacia::opaque");
+        assert_eq!(status, StatusCode::Ok);
+        let ids: Vec<String> = (0..acacia_render_pipeline_get_feature_count()).map(feature_id).collect();
+        let position = |id: &str| ids.iter().position(|feature| feature == id).unwrap();
+        assert!(position("acacia::ssao") < position("acacia::deferred_lighting"), "{ids:?}");
     })
     .expect("no world is bound");
 }
@@ -478,7 +479,7 @@ enabled = true
 }
 
 #[test]
-fn apply_config_rejects_light_clusters_after_opaque() {
+fn apply_config_draws_light_clusters_before_opaque_whatever_the_list_order() {
     let mut world = setup_populated();
     enter_world(&mut world, |_| {
         let config = br#"type = "AcaciaRenderer3DAsset"
@@ -498,8 +499,10 @@ enabled = true
 
         let status = apply_config(config);
 
-        assert_eq!(status, StatusCode::InvalidArgument);
-        assert_eq!(feature_id(0), "acacia::opaque");
+        assert_eq!(status, StatusCode::Ok);
+        let ids: Vec<String> = (0..acacia_render_pipeline_get_feature_count()).map(feature_id).collect();
+        let position = |id: &str| ids.iter().position(|feature| feature == id).unwrap();
+        assert!(position("acacia::light_clusters") < position("acacia::opaque"), "{ids:?}");
     })
     .expect("no world is bound");
 }

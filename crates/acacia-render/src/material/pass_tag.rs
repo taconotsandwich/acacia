@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 #[cfg(any(feature = "authoring", test))]
 use crate::camera_source::CameraSourceKind;
 #[cfg(any(feature = "authoring", test))]
-use crate::config::{AcaciaRendererConfig, renderer_config_kind};
+use crate::config::{AcaciaRendererConfig, RenderFeatureConstructorRegistry, renderer_config_kind};
 
 /// The name of the role a material pass plays, which renderers draw passes
 /// by. Tags are open: a package or project names its own beside the
@@ -115,8 +115,8 @@ impl fmt::Display for MaterialPassTagDiagnostic {
 }
 
 /// The build diagnostics for the pass `tags` a project's material shaders
-/// author, given the `renderers` it bakes for a game that enables
-/// `engine_packages`. Every built-in renderer accepts
+/// author, given the `renderers` it bakes for a game whose render packages
+/// registered into `features`. Every built-in renderer accepts
 /// [`MaterialPassTag::BUILT_IN`] and skips every other tag. Each other tag
 /// gets one diagnostic per renderer that skips it, the baked ones and the
 /// default of each drawn camera kind none of the baked defaults is of, then
@@ -124,7 +124,7 @@ impl fmt::Display for MaterialPassTagDiagnostic {
 #[cfg(any(feature = "authoring", test))]
 pub fn material_pass_tag_diagnostics<'a>(
     renderers: &RendererManifest,
-    engine_packages: &[String],
+    features: &RenderFeatureConstructorRegistry,
     tags: impl IntoIterator<Item = &'a MaterialPassTag>,
 ) -> Vec<MaterialPassTagDiagnostic> {
     let defaulted: Vec<CameraSourceKind> = renderers
@@ -136,7 +136,7 @@ pub fn material_pass_tag_diagnostics<'a>(
         .collect();
     let built_in_defaults: Vec<CameraSourceKind> = [CameraSourceKind::Camera3D, CameraSourceKind::Camera2D]
         .into_iter()
-        .filter(|camera| !defaulted.contains(camera) && camera.is_drawn(engine_packages))
+        .filter(|camera| !defaulted.contains(camera) && camera.is_drawn(features))
         .collect();
     let mut diagnostics = Vec::new();
     for tag in tags.into_iter().filter(|tag| !tag.is_built_in()) {

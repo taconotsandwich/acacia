@@ -195,6 +195,23 @@ fn a_3d_renderer_applies_its_enabled_shadow_settings_to_the_world() {
 }
 
 #[test]
+fn the_temporal_resolve_is_the_default_the_screen_space_anti_aliasing_replaces() {
+    let registry = registry();
+    let temporal = registry.descriptor("acacia::temporal_anti_aliasing").unwrap();
+    assert_eq!(temporal.yields_to(), Some("acacia::anti_aliasing"));
+    assert_eq!(temporal.kinds(), [CameraSourceKind::Camera3D]);
+}
+
+#[test]
+fn describes_the_settings_of_a_3d_renderer_as_none() {
+    let registry = registry();
+    let settings = registry.renderer_settings(CameraSourceKind::Camera3D).unwrap();
+    assert_eq!(settings.type_name, "AcaciaRenderer3DAsset");
+    assert!(settings.fields.is_empty());
+    assert!(registry.renderer_settings(CameraSourceKind::Camera2D).is_none());
+}
+
+#[test]
 fn constructs_a_feature_from_empty_settings() {
     let mut registry = RenderFeatureConstructorRegistry::new();
     register_authored_feature_constructors(&mut registry);
