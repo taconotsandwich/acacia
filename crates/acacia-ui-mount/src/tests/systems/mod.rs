@@ -20,6 +20,7 @@ mod pooled_copies;
 mod selector_direction;
 pub(super) mod table;
 mod work_counters;
+mod zero_line_height;
 include!("layout_and_cache.rs");
 include!("frame_scope_and_scratch.rs");
 include!("pointer.rs");

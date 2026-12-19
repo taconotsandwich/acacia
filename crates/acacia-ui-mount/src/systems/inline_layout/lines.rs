@@ -181,8 +181,8 @@ impl LineResolver<'_> {
             for glyph in self.glyphs.iter().filter(|g| g.line == line_index) {
                 match glyph.delta_y {
                     Some(delta) => {
-                        max_ascent = max_ascent.max((glyph.span_ascent - delta).max(0.0));
-                        max_descent = max_descent.max((glyph.span_descent + delta).max(0.0));
+                        max_ascent = max_ascent.max(glyph.span_ascent - delta);
+                        max_descent = max_descent.max(glyph.span_descent + delta);
                     }
                     None => {
                         max_line_rel_height = max_line_rel_height.max(glyph.span_ascent + glyph.span_descent);

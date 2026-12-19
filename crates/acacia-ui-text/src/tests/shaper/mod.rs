@@ -416,3 +416,44 @@ fn fallback_family_chain_keeps_the_trailing_run_after_a_switch() {
         "`A` shapes in Noto Serif and `0` falls back to JetBrains Mono"
     );
 }
+
+#[cfg(feature = "embedded-font")]
+#[test]
+fn a_zero_line_height_shapes_lines_of_zero_height() {
+    let mut fs = FontSystem::new();
+    let mut shaper = TextShaper::new(&mut fs, 16.0, 0.0);
+
+    let shaped = shaper.shape(&mut fs, &verbatim("one two"), TextAttributes::default(), 500.0);
+
+    assert_eq!(shaped.lines.len(), 1);
+    assert_eq!(shaped.lines[0].line_height, 0.0);
+    assert_eq!(shaped.height, 0.0);
+    assert!(shaped.width > 0.0, "the glyphs keep their advances");
+}
+
+#[cfg(feature = "embedded-font")]
+#[test]
+fn a_zero_font_size_and_line_height_shape_to_nothing_wide_or_tall() {
+    let mut fs = FontSystem::new();
+    let mut shaper = TextShaper::new(&mut fs, 0.0, 0.0);
+
+    let shaped = shaper.shape(&mut fs, &verbatim("one two"), TextAttributes::default(), 500.0);
+
+    assert_eq!(shaped.height, 0.0);
+    assert_eq!(shaped.width, 0.0);
+}
+
+#[cfg(feature = "embedded-font")]
+#[test]
+fn metrics_set_to_zero_shape_lines_of_zero_height() {
+    let mut fs = FontSystem::new();
+    let mut shaper = TextShaper::new(&mut fs, 16.0, 20.0);
+    shaper.set_metrics(&mut fs, 0.0, 0.0);
+
+    let shaped = shaper.shape(&mut fs, &verbatim("one two"), TextAttributes::default(), 500.0);
+
+    assert_eq!(shaped.height, 0.0);
+    shaper.set_metrics(&mut fs, 16.0, 20.0);
+    let restored = shaper.shape(&mut fs, &verbatim("one two"), TextAttributes::default(), 500.0);
+    assert_eq!(restored.height, 20.0);
+}

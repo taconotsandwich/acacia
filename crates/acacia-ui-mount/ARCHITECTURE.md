@@ -28,23 +28,18 @@ Package: `acacia-ui`. Zone: runtime.
 
 ## Key types
 
-- `UIActionSink`: capture, target and bubble; code dispatch freezes the
-  path and queues raised events on the store's shared dispatch queue. An
-  event that reaches its target notes it on its `MountedUIInstance`;
-  `ui_audio_cue_system` resolves the notes against the settled styles, since
-  the event can be the one that changes them (`:hover`).
-- Listener slots: `MountedUIInstance::add_event_listener` puts a slot on its
-  element that owns the `UIListenerCallback` and answers to a fresh
-  `UIListenerId` (process-wide, never reused). Dropping the slot (removal,
-  a `once` delivery, its node leaving the tree, document replacement,
-  unmount, a store insert over the canvas, `retain`, the store dropping)
-  releases the callback. `UIDocumentStore::remove_listeners_of` drops every
+- `UIActionSink`: capture, target and bubble; code dispatch freezes the path and queues raised events on the store's
+  shared dispatch queue. An event that reaches its target notes it on its `MountedUIInstance`; `ui_audio_cue_system`
+  resolves the notes against the settled styles, since the event can be the one that changes them (`:hover`).
+- Listener slots: `MountedUIInstance::add_event_listener` puts a slot on its element that owns the
+  `UIListenerCallback` and answers to a fresh `UIListenerId` (process-wide, never reused). Dropping the slot
+  (removal, a `once` delivery, its node leaving the tree, document replacement, unmount, a store insert over the
+  canvas, `retain`, the store dropping) releases the callback. `UIDocumentStore::remove_listeners_of` drops every
   slot one owner holds.
-- `MountedUIInstance`: computed styles, `PartStyles` (no taffy nodes), dirty
-  flags, layout, control, text and binding state, inline custom-property
-  copies, hover chain, commit baselines, last click, selection anchors,
-  cancelable events' `HeldDefault`s and where the latest published focus
-  change left focus, so a pending focus restoration publishes once.
+- `MountedUIInstance`: computed styles, `PartStyles` (no taffy nodes), dirty flags, layout, control, text and
+  binding state, inline custom-property copies, hover chain, commit baselines, last click, selection anchors,
+  cancelable events' `HeldDefault`s and where the latest published focus change left focus, so a pending focus
+  restoration publishes once.
 
 ## Flow
 
@@ -115,21 +110,22 @@ Package: `acacia-ui`. Zone: runtime.
     first, holding a clone of the callback and no store borrow. A listener
     may remove itself, its node or the document; one added to the node
     being dispatched waits for the next event.
+19. A line height smaller than the content area leaves the leading
+    negative, so an inline box's descent may be negative and its box lie
+    wholly above the baseline; a line box is the span between its boxes'
+    tops and bottoms, so a `line-height` of zero lays out as a line box of
+    zero height, whatever the font size.
 
 ## Dependencies
 
-- `acacia-ui-api` (`ecs`), `acacia-ui-core`, `acacia-ui-style`,
-  `acacia-ui-layout`, `acacia-ui-text`, `acacia-ui-controls`,
-  `acacia-ui-paint`, `acacia-app`, `acacia-ecs`, `acacia-events`,
-  `acacia-window`, `acacia-node`, `acacia-loader`, `acacia-binary`,
-  `acacia-gpu`, `acacia-rhi`, `acacia-api-desc`, `acacia-core`,
-  `acacia-curve`, `acacia-value`; `taffy`, `glam`, `postcard`, `serde`,
-  `tracing`, `uuid`, `unicode-bidi`.
-- `dependency_contract` (`runtime_facing_crates_exclude_the_editor`) keeps
-  out `acacia-editor`, `acacia-editor-host` and `acacia-editor-app`.
-- Dependents: `acacia-ui`, `acacia-ui-draw`, `acacia-ui-input`,
-  `acacia-ui-script`, `acacia-ui-ffi`, `acacia-ui-editor`, `acacia-runtime`,
-  `acacia-tween`, `acacia-vfx`, `acacia-video`, `acacia-graph-view-ui`.
+- `acacia-ui-api` (`ecs`), `acacia-ui-core`, `acacia-ui-style`, `acacia-ui-layout`, `acacia-ui-text`,
+  `acacia-ui-controls`, `acacia-ui-paint`, `acacia-app`, `acacia-ecs`, `acacia-events`, `acacia-window`,
+  `acacia-node`, `acacia-loader`, `acacia-binary`, `acacia-gpu`, `acacia-rhi`, `acacia-api-desc`, `acacia-core`,
+  `acacia-curve`, `acacia-value`; `taffy`, `glam`, `postcard`, `serde`, `tracing`, `uuid`, `unicode-bidi`.
+- `dependency_contract` (`runtime_facing_crates_exclude_the_editor`) keeps out `acacia-editor`, `acacia-editor-host`
+  and `acacia-editor-app`.
+- Dependents: `acacia-ui`, `acacia-ui-draw`, `acacia-ui-input`, `acacia-ui-script`, `acacia-ui-ffi`,
+  `acacia-ui-editor`, `acacia-runtime`, `acacia-tween`, `acacia-vfx`, `acacia-video`, `acacia-graph-view-ui`.
 
 ## Features
 
