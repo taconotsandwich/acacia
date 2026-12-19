@@ -137,6 +137,8 @@ public partial class SourceGeneratorTests
             using Acacia.Engine.Navigation3D;
             using Acacia.Engine.Particles2D;
             using Acacia.Engine.Particles3D;
+            using Acacia.Engine.Physics2D;
+            using Acacia.Engine.Physics3D;
             using Acacia.Engine.Rendering3D;
 
             namespace MyGame
