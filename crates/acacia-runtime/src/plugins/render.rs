@@ -8,8 +8,9 @@ use super::tail::add_platform_tail_plugins;
 mod packages;
 
 /// Everything the standard composition adds once the device is up: the render
-/// plugins, the project's packages, then the tail, which comes last as on the
-/// 2D-only path so the UI finds every camera renderer the packages install.
+/// plugins, the project's packages, then the tail. The UI in the tail reads
+/// the live renderer's depth and composite passes as it adds its own, so the
+/// 3D and post plugins come before it.
 pub(crate) fn add_platform_plugins_after_gpu(app: &mut App, config: &RuntimeConfig) {
     packages::add_platform_render_plugins_after_gpu(app, config);
     super::packages::apply_runtime_config(app, config);
@@ -30,9 +31,15 @@ pub(crate) fn add_post_plugins(app: &mut App, config: &RuntimeConfig) {
 /// renderer. A 2D composition renders each active `Camera2D` as its own job.
 #[cfg(all(feature = "acacia-rendering", not(feature = "server")))]
 pub(crate) fn add_core_render_pipeline(app: &mut App, config: &RuntimeConfig) {
-    let _ = config;
     if app.world.get_resource::<acacia_render::AcaciaRenderer>().is_none() {
         app.add_resource(acacia_render::AcaciaRenderer::new());
+    }
+    // The immediate overlay draws after the composite; a 3D composition's
+    // material plugins add it to theirs.
+    if config.has_package("acacia-rendering") && !config.has_package("acacia-rendering3d") {
+        app.world
+            .resource_mut::<acacia_render::AcaciaRenderer>()
+            .add_feature(Box::new(acacia_render::AcaciaImmediateOverlayFeature));
     }
     #[cfg(feature = "acacia-rendering2d")]
     if config.has_package("acacia-rendering2d") {
