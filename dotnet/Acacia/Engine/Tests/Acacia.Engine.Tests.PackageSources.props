@@ -661,6 +661,7 @@
     <Compile Include="TreeSerializerTests.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_TIMELINE;'))))">
+    <Compile Include="ProjectSettingsTests.QualityLevels.DataAssets.cs" />
     <Compile Include="ProjectSettingsTests.RendererFeatures.Validation.cs" />
     <Compile Include="ProjectSettingsTests.RendererFeatures.cs" />
   </ItemGroup>

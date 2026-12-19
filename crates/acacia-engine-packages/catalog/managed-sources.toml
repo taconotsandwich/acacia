@@ -3540,6 +3540,7 @@ files = [
 [[projects.groups]]
 requirements = [["acacia-rendering2d"], ["acacia-rendering3d"], ["acacia-timeline"]]
 files = [
+  "ProjectSettingsTests.QualityLevels.DataAssets.cs",
   "ProjectSettingsTests.RendererFeatures.Validation.cs",
   "ProjectSettingsTests.RendererFeatures.cs",
 ]
