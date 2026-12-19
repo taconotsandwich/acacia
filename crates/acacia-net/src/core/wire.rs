@@ -85,7 +85,7 @@ pub trait RpcWire: NetWire {
 #[diagnostic::on_unimplemented(
     message = "a Vec of `{Self}` cannot be sent in an RPC",
     label = "not a C# list element",
-    note = "a Vec holds a NetWire type other than a Vec; C# cannot send a list directly inside a list, so wrap the inner Vec in a struct that derives NetWire",
+    note = "wrap the inner Vec in a struct that derives NetWire to send nested lists to C#",
     note = "a Box is never sent: send the value inline; a struct cycle goes through a Vec"
 )]
 pub trait VecElement: RpcWire {}
@@ -95,8 +95,8 @@ pub trait VecElement: RpcWire {}
 #[diagnostic::on_unimplemented(
     message = "an Option of `{Self}` cannot be sent in an RPC",
     label = "not a C# Nullable element",
-    note = "an Option holds a NetWire type other than an Option, a Vec or a String; C# has no Nullable of a Nullable or of a list",
-    note = "a C# string carries no null on the wire, so an Option<String> has no C# layout; send a String, empty for none",
+    note = "C# Nullable cannot hold another Nullable, a list or a string",
+    note = "send a String, empty for none, to match a C# string",
     note = "a Box is never sent: send the value inline; a struct cycle goes through a Vec"
 )]
 pub trait OptionElement: RpcWire {}
@@ -274,16 +274,16 @@ impl<T: NetWire, const N: usize> NetWire for [T; N] {
 
 macro_rules! tuple {
     ($($ty:ident:$index:tt),+) => {
-        impl<$($ty:NetWire),+> NetWire for ($($ty,)+) {
-            fn encode(&self,w:&mut NetWriter<'_>)->Result<(),NetCodecError>{
+        impl<$($ty: NetWire),+> NetWire for ($($ty,)+) {
+            fn encode(&self, w: &mut NetWriter<'_>) -> Result<(), NetCodecError> {
                 $(self.$index.encode(w)?;)+
                 Ok(())
             }
-            fn decode(r:&mut NetReader<'_>)->Result<Self,NetCodecError>{
+            fn decode(r: &mut NetReader<'_>) -> Result<Self, NetCodecError> {
                 Ok(($($ty::decode(r)?,)+))
             }
         }
     }
 }
-tuple!(A:0,B:1);
-tuple!(A:0,B:1,C:2);
+tuple!(A:0, B:1);
+tuple!(A:0, B:1, C:2);

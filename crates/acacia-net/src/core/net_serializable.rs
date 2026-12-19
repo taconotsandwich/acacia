@@ -20,7 +20,7 @@ pub use acacia_net_derive::NetSerializable;
 #[diagnostic::on_unimplemented(
     message = "`{Self}` does not implement NetSerializable",
     label = "no hand-written codec",
-    note = "a type that derives NetSerializable writes `impl NetSerializable for {Self}` with its own `write` and `read`"
+    note = "implement `write` and `read` in `impl NetSerializable for {Self}`"
 )]
 pub trait NetSerializable: Default + 'static {
     /// Writes the value.

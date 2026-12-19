@@ -22,20 +22,17 @@ use quote::quote;
 use syn::{Attribute, Data, DeriveInput, Expr, ExprLit, Fields, Ident, Lit, LitStr};
 
 pub fn expand(input: DeriveInput) -> syn::Result<TokenStream> {
+    let mode = wire_mode(&input.attrs)?;
+    if mode == WireMode::Payload {
+        return message(&input);
+    }
     if !input.generics.params.is_empty() || input.generics.where_clause.is_some() {
         return Err(syn::Error::new_spanned(
             &input.generics,
             "NetWire types cannot be generic",
         ));
     }
-    if input
-        .attrs
-        .iter()
-        .any(|attr| attr.path().is_ident("net_wire") && attr.parse_args::<Ident>().is_ok_and(|name| name == "payload"))
-    {
-        return message(&input);
-    }
-    let flags = is_flags(&input.attrs)?;
+    let flags = mode == WireMode::Flags;
     if flags && !matches!(input.data, Data::Enum(_)) {
         return Err(syn::Error::new_spanned(
             &input.ident,
@@ -128,7 +125,12 @@ fn expand_struct(ident: &Ident, fields: &[(Ident, String, &syn::Type)]) -> syn::
         .iter()
         .map(|(name, _, _)| syn::Member::Named(name.clone()))
         .collect::<Vec<_>>();
-    let implementation = struct_codec(ident, &members, quote!(with_struct), quote!(&__SHAPE));
+    let implementation = struct_codec(
+        quote!(impl #wire::NetWire for #ident),
+        &members,
+        quote!(with_struct),
+        quote!(&__SHAPE),
+    );
     Ok(quote! {
         const _: () = {
             static __SHAPE: #wire::WireStruct = #wire::WireStruct::new(
@@ -150,35 +152,41 @@ fn expand_struct(ident: &Ident, fields: &[(Ident, String, &syn::Type)]) -> syn::
     })
 }
 
-fn struct_codec(ident: &Ident, members: &[syn::Member], guard: TokenStream, scope: TokenStream) -> TokenStream {
+fn struct_codec(header: TokenStream, members: &[syn::Member], guard: TokenStream, scope: TokenStream) -> TokenStream {
     let codec = quote!(#NET::core::net_serializable);
     let wire = quote!(#NET::core::wire);
     quote! {
-            impl #wire::NetWire for #ident {
-                fn encode(&self, w: &mut #codec::NetWriter<'_>) -> ::core::result::Result<(), #codec::NetCodecError> {
-                    w.#guard(#scope, |w| {
-                        #(#wire::NetWire::encode(&self.#members, w)?;)*
-                        ::core::result::Result::Ok(())
-                    })
-                }
-                fn decode(r: &mut #codec::NetReader<'_>) -> ::core::result::Result<Self, #codec::NetCodecError> {
-                    r.#guard(#scope, |r| {
-                        ::core::result::Result::Ok(Self { #(#members: #wire::NetWire::decode(r)?,)* })
-                    })
-                }
+        #header {
+            fn encode(&self, w: &mut #codec::NetWriter<'_>) -> ::core::result::Result<(), #codec::NetCodecError> {
+                w.#guard(#scope, |w| {
+                    #(#wire::NetWire::encode(&self.#members, w)?;)*
+                    ::core::result::Result::Ok(())
+                })
             }
-
+            fn decode(r: &mut #codec::NetReader<'_>) -> ::core::result::Result<Self, #codec::NetCodecError> {
+                r.#guard(#scope, |r| {
+                    ::core::result::Result::Ok(Self { #(#members: #wire::NetWire::decode(r)?,)* })
+                })
+            }
+        }
     }
 }
 
 /// A message has an identity of its own and needs no RPC signature.
 pub fn message(input: &DeriveInput) -> syn::Result<TokenStream> {
     let ident = &input.ident;
+    let wire = quote!(#NET::core::wire);
+    let mut generics = input.generics.clone();
+    for param in generics.type_params_mut() {
+        param.bounds.push(syn::parse_quote!(#wire::NetWire));
+    }
+    let (params, args, constraints) = generics.split_for_impl();
+    let header = quote!(impl #params #wire::NetWire for #ident #args #constraints);
     match &input.data {
         Data::Struct(data) => {
             let members = data.fields.members().collect::<Vec<_>>();
             Ok(struct_codec(
-                ident,
+                header,
                 &members,
                 quote!(with_depth),
                 quote!(::core::any::type_name::<Self>()),
@@ -186,7 +194,6 @@ pub fn message(input: &DeriveInput) -> syn::Result<TokenStream> {
         }
         Data::Enum(data) => {
             let codec = quote!(#NET::core::net_serializable);
-            let wire = quote!(#NET::core::wire);
             let mut encode = Vec::new();
             let mut decode = Vec::new();
             for (index, variant) in data.variants.iter().enumerate() {
@@ -195,28 +202,31 @@ pub fn message(input: &DeriveInput) -> syn::Result<TokenStream> {
                 let fields = variant.fields.members().collect::<Vec<_>>();
                 let locals: Vec<_> = (0..fields.len()).map(|n| quote::format_ident!("__field{n}")).collect();
                 encode.push(quote! {
-                    Self::#name {#(#fields: #locals,)*}=>{
+                    Self::#name { #(#fields: #locals,)* } => {
                         w.write_u32(#tag);
-                        #(#wire::NetWire::encode(#locals,w)?;)*
+                        #(#wire::NetWire::encode(#locals, w)?;)*
                     }
                 });
                 decode.push(quote! {
-                    #tag=>Self::#name {#(#fields: #wire::NetWire::decode(r)?,)*},
+                    #tag => Self::#name { #(#fields: #wire::NetWire::decode(r)?,)* },
                 });
             }
             Ok(quote! {
-                impl #wire::NetWire for #ident{
-                    fn encode(&self,w:&mut #codec::NetWriter<'_>)->::core::result::Result<(),#codec::NetCodecError>{
-                        w.with_depth(::core::any::type_name::<Self>(),|w|{
-                            match self {#(#encode)*}
-                            Ok(())
+                #header {
+                    fn encode(&self, w: &mut #codec::NetWriter<'_>)
+                        -> ::core::result::Result<(), #codec::NetCodecError> {
+                        w.with_depth(::core::any::type_name::<Self>(), |w| {
+                            match self { #(#encode)* }
+                            ::core::result::Result::Ok(())
                         })
                     }
-                    fn decode(r:&mut #codec::NetReader<'_>)->::core::result::Result<Self,#codec::NetCodecError>{
-                        r.with_depth(::core::any::type_name::<Self>(),|r|{
-                            Ok(match r.read_u32()?{
+                    fn decode(r: &mut #codec::NetReader<'_>) -> ::core::result::Result<Self, #codec::NetCodecError> {
+                        r.with_depth(::core::any::type_name::<Self>(), |r| {
+                            ::core::result::Result::Ok(match r.read_u32()? {
                                 #(#decode)*
-                                _=>return Err(#codec::NetCodecError::new("unknown message variant")),
+                                _ => return ::core::result::Result::Err(
+                                    #codec::NetCodecError::new("unknown message variant"),
+                                ),
                             })
                         })
                     }
@@ -277,11 +287,11 @@ fn expand_enum(ident: &Ident, members: &[(Ident, String, u32)], flags: bool) -> 
         impl #NET::core::wire::OptionElement for #ident {}
 
         impl #NET::core::wire::NetWire for #ident {
-            fn encode(&self,w:&mut #codec::NetWriter<'_>)->::core::result::Result<(),#codec::NetCodecError>{
+            fn encode(&self, w: &mut #codec::NetWriter<'_>) -> ::core::result::Result<(), #codec::NetCodecError> {
                 w.write_u32(match self { #(Self::#variants => #values,)* });
                 ::core::result::Result::Ok(())
             }
-            fn decode(r:&mut #codec::NetReader<'_>)->::core::result::Result<Self,#codec::NetCodecError>{
+            fn decode(r: &mut #codec::NetReader<'_>) -> ::core::result::Result<Self, #codec::NetCodecError> {
                 match r.read_u32()? {
                     #(#values => ::core::result::Result::Ok(Self::#variants),)*
                     __raw => ::core::result::Result::Err(
@@ -308,23 +318,31 @@ fn name_self(tokens: TokenStream, ident: &Ident) -> TokenStream {
         .collect()
 }
 
-/// Whether `#[net_wire(flags)]` marks the type a C# `[Flags]` enum.
-fn is_flags(attributes: &[Attribute]) -> syn::Result<bool> {
-    let mut flags = false;
-    for attribute in attributes
-        .iter()
-        .filter(|attribute| attribute.path().is_ident("net_wire"))
-    {
+#[derive(PartialEq, Eq)]
+enum WireMode {
+    Rpc,
+    Flags,
+    Payload,
+}
+
+fn wire_mode(attributes: &[Attribute]) -> syn::Result<WireMode> {
+    let mut mode = WireMode::Rpc;
+    for attribute in attributes.iter().filter(|a| a.path().is_ident("net_wire")) {
         attribute.parse_nested_meta(|meta| {
-            if meta.path.is_ident("flags") {
-                flags = true;
-                Ok(())
-            } else {
-                Err(meta.error("expected `flags`"))
+            if mode != WireMode::Rpc {
+                return Err(meta.error("choose a single wire layout"));
             }
+            mode = if meta.path.is_ident("flags") {
+                WireMode::Flags
+            } else if meta.path.is_ident("payload") {
+                WireMode::Payload
+            } else {
+                return Err(meta.error("expected `flags` or `payload`"));
+            };
+            Ok(())
         })?;
     }
-    Ok(flags)
+    Ok(mode)
 }
 
 /// The name `#[net_wire(name = "...")]` gives a field or variant.

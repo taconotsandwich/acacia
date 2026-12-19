@@ -261,3 +261,43 @@ fn write_errors_fail_the_encode() {
     };
     assert!(encode_into(&packed, &mut Vec::new()).is_err());
 }
+
+#[test]
+fn declared_lengths_are_checked_before_decoding_elements() {
+    use crate::core::codec::MAX_FRAME_PAYLOAD_BYTES;
+    let count = |len| written(|w| w.write_seq_len(len));
+    let limit = MAX_FRAME_PAYLOAD_BYTES;
+    let too_long = decode::<Vec<u8>>(&count(limit + 1)).unwrap_err();
+    assert_eq!(too_long.to_string(), "sequence length exceeds frame limit");
+    let short = decode::<Vec<u8>>(&count(limit)).unwrap_err();
+    assert_eq!(short.to_string(), postcard::Error::DeserializeUnexpectedEnd.to_string());
+    let too_large = decode::<u8>(&vec![0; limit + 1]).unwrap_err();
+    assert_eq!(too_large.to_string(), "payload exceeds frame limit");
+    let trailing = decode::<u8>(&vec![0; limit]).unwrap_err();
+    assert_eq!(trailing.to_string(), "trailing bytes in network payload");
+}
+
+#[test]
+fn fixed_arrays_and_nested_lists_keep_postcard_field_order() {
+    let values = [vec![Some(256_u16), None], vec![], vec![Some(11)]];
+    let bytes = postcard::to_allocvec(&values).unwrap();
+    assert_eq!(crate::core::wire::encode(&values).unwrap(), bytes);
+    assert_eq!(decode::<[Vec<Option<u16>>; 3]>(&bytes).unwrap(), values);
+    assert!(decode::<[Vec<Option<u16>>; 4]>(&bytes).is_err());
+}
+
+#[test]
+fn siblings_do_not_consume_the_next_values_depth_budget() {
+    #[derive(Debug, PartialEq, crate::NetMessage)]
+    struct Tree(Vec<Tree>);
+    let chain = |depth| (1..depth).fold(Tree(vec![]), |child, _| Tree(vec![child]));
+    let depth = crate::core::wire::MAX_RECURSION_DEPTH;
+    let siblings = Tree(vec![chain(depth - 1), chain(depth - 1)]);
+    let bytes = crate::core::wire::encode(&siblings).unwrap();
+    assert_eq!(decode::<Tree>(&bytes).unwrap(), siblings);
+    let err = crate::core::wire::encode(&chain(depth + 1)).unwrap_err();
+    let mut nested = vec![1; depth];
+    nested.push(0);
+    assert_eq!(decode::<Tree>(&nested).unwrap_err(), err);
+    assert!(err.to_string().contains("nests deeper"));
+}

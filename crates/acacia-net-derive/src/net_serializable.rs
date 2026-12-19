@@ -51,10 +51,10 @@ pub fn expand(input: DeriveInput) -> syn::Result<TokenStream> {
         impl #wire::OptionElement for #ident {}
 
         impl #wire::NetWire for #ident {
-            fn encode(&self,w:&mut #codec::NetWriter<'_>)->::core::result::Result<(),#codec::NetCodecError>{
-                #codec::NetSerializable::write(self,w)
+            fn encode(&self, w: &mut #codec::NetWriter<'_>) -> ::core::result::Result<(), #codec::NetCodecError> {
+                #codec::NetSerializable::write(self, w)
             }
-            fn decode(r:&mut #codec::NetReader<'_>)->::core::result::Result<Self,#codec::NetCodecError>{
+            fn decode(r: &mut #codec::NetReader<'_>) -> ::core::result::Result<Self, #codec::NetCodecError> {
                 r.read_custom()
             }
         }

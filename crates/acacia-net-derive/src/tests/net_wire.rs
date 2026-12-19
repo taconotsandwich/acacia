@@ -13,6 +13,7 @@ fn types_without_a_c_sharp_layout_are_rejected() {
         ("enum Wide { Max = 4294967295, Past }", "integer literals"),
         ("struct Named { #[net_wire(rename = \"X\")] x: u32 }", "expected `name"),
         ("#[net_wire(flags)] struct Bits { value: u32 }", "only a fieldless enum"),
+        ("#[net_wire(payload, flags)] enum Mixed { A }", "choose a single"),
         ("#[net_wire(flag)] enum Bits { On = 1 }", "expected `flags`"),
     ] {
         let input = syn::parse_str::<DeriveInput>(source).unwrap();
@@ -77,4 +78,66 @@ fn a_flags_enum_names_its_members_and_mask_as_c_sharp_does() {
     assert!(expanded.contains("const MASK : u32 = 131u32"), "{expanded}");
     assert!(expanded.contains("NetFlags for Access"), "{expanded}");
     assert!(!expanded.contains("NetWire for Access"), "{expanded}");
+}
+
+#[test]
+fn typed_messages_require_a_concrete_identity_and_a_payload() {
+    for input in [
+        syn::parse_quote!(
+            struct Input<T>(T);
+        ),
+        syn::parse_quote!(
+            struct Input
+            where
+                u8: Copy;
+        ),
+    ] {
+        let error = crate::expand_message(&input, "net_message", None).unwrap_err();
+        assert!(error.to_string().contains("provide their own NetMessage type id"));
+    }
+    let union = syn::parse_quote!(union Value { value: i32 });
+    assert!(
+        crate::expand_message(&union, "net_message", None)
+            .unwrap_err()
+            .to_string()
+            .contains("unions")
+    );
+}
+
+#[test]
+fn typed_enum_variants_write_the_postcard_tag_before_their_fields() {
+    let input = syn::parse_quote! {
+        #[server_rpc(compress, namespace = "Game")]
+        enum Command { Stop, Move(i32, i32), Target { entity: Entity } }
+    };
+    let tokens = crate::expand_message(&input, "server_rpc", Some(quote!(ServerRpcMarker))).unwrap();
+    let body = tokens.to_string().replace(":: acacia_net :: core :: wire :: ", "");
+    for fragment in [
+        "impl ServerRpcMarker for Command",
+        "from_type_name (\"Game.Command\")",
+        "COMPRESS : bool = true",
+        "write_u32 (0u32)",
+        "write_u32 (1u32) ; NetWire :: encode (__field0 , w) ? ; NetWire :: encode (__field1 , w)",
+        "2u32 => Self :: Target { entity : NetWire :: decode (r) ?",
+    ] {
+        assert!(body.contains(fragment), "{fragment}: {body}");
+    }
+}
+
+#[test]
+fn payload_structs_carry_the_generic_codec_bound_without_a_signature() {
+    let input = syn::parse_quote! {
+        #[net_wire(payload)]
+        struct Envelope<T> { seq: u32, payload: T }
+    };
+    let tokens = expand(input)
+        .unwrap()
+        .to_string()
+        .replace(":: acacia_net :: core :: wire :: ", "");
+    assert!(
+        tokens.contains("impl < T : NetWire > NetWire for Envelope < T >"),
+        "{tokens}"
+    );
+    assert!(tokens.contains("NetWire :: encode (& self . payload , w)"), "{tokens}");
+    assert!(!tokens.contains("RpcWire"));
 }

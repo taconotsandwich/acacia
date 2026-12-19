@@ -44,6 +44,7 @@ Package: `acacia-networking`. Zone: runtime.
 2. `NetWire` names fields in PascalCase, the C# names, unless
    `#[net_wire(name = "...")]` says otherwise. `NetWire` and
    `NetSerializable` emit NetWire methods that share one reader or writer.
+   `#[net_wire(payload)]` omits the RPC shape for message fields and generic envelopes.
 3. `network_methods` refuses a predicted RPC without `require_owner`, two
    directions on one method, an unknown client target, and a
    `send_<method>` the impl already defines.

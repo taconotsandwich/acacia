@@ -29,7 +29,8 @@ use crate::prediction::seq::InputSeq;
 /// The bridge is opt-in; games can still ship a standalone
 /// `ServerSnapshot<S>` stream via the existing `PredictionPlugin::
 /// register_net` path.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, crate::core::wire::NetWire)]
+#[net_wire(payload)]
 pub struct ServerSnapshot<S> {
     pub last_processed_input: InputSeq,
     pub state: S,
@@ -41,24 +42,6 @@ impl<S> ServerSnapshot<S> {
             last_processed_input,
             state,
         }
-    }
-}
-
-impl<S: crate::core::wire::NetWire> crate::core::wire::NetWire for ServerSnapshot<S> {
-    fn encode(
-        &self,
-        w: &mut crate::core::net_serializable::NetWriter<'_>,
-    ) -> Result<(), crate::core::net_serializable::NetCodecError> {
-        self.last_processed_input.encode(w)?;
-        self.state.encode(w)
-    }
-    fn decode(
-        r: &mut crate::core::net_serializable::NetReader<'_>,
-    ) -> Result<Self, crate::core::net_serializable::NetCodecError> {
-        Ok(Self {
-            last_processed_input: InputSeq::decode(r)?,
-            state: S::decode(r)?,
-        })
     }
 }
 
