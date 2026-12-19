@@ -4,11 +4,11 @@
 use acacia_core::{SettingBlock, SettingSchema};
 use acacia_ecs::World;
 use acacia_light3d::shadow::{ShadowConfig, ShadowFilter, ShadowQuality};
-use acacia_render::AcaciaRendererConfig;
 use acacia_render::config::FeatureSettingError;
 use acacia_render::config::settings::{
     enum_field, f32_field, setting_enum, setting_f32, setting_u32, settings_block, u32_field,
 };
+use acacia_render::{AcaciaRenderer, AcaciaRendererConfig, CameraRenderers, CameraSourceKind};
 
 use acacia_gpu::GpuDevice;
 
@@ -103,14 +103,20 @@ fn quality_defaults(quality: ShadowQuality) -> ShadowConfig {
 /// Apply the shadows of `config`, a 3D renderer, to `world`: the
 /// configuration of its enabled shadow feature becomes the world's, and the
 /// GPU resources of the material passes built from it are built again. A
-/// renderer without an enabled shadow feature leaves the world's shadows as
-/// they are.
+/// renderer that names no shadow feature leaves the world's shadows as they
+/// are while the 3D pipeline still draws the shadow pass; once the pipeline
+/// draws none, as when the renderer turns it off or replaces a pipeline
+/// without it, the world's shadow configuration is removed, so no light
+/// takes a shadow slot and nothing samples an atlas the frame left undrawn.
 pub(crate) fn apply_shadow_settings(world: &mut World, config: &AcaciaRendererConfig) {
     let Some(feature) = config
         .features
         .iter()
         .find(|feature| feature.id == SHADOW && feature.enabled)
     else {
+        if !draws_shadows(world) {
+            world.remove_resource::<ShadowConfig>();
+        }
         return;
     };
     let shadow = settings_block(&std::sync::Arc::new(settings_schema()), &feature.settings)
@@ -124,6 +130,25 @@ pub(crate) fn apply_shadow_settings(world: &mut World, config: &AcaciaRendererCo
     };
     world.insert_resource(shadow);
     rebuild_pipelines(world);
+}
+
+/// Whether the pipeline `Camera3D` cameras draw with, the kind's own or
+/// else the live one, draws the shadow pass.
+fn draws_shadows(world: &World) -> bool {
+    let draws = |pipeline: &AcaciaRenderer| {
+        pipeline
+            .feature_info()
+            .iter()
+            .any(|feature| feature.id == SHADOW && feature.enabled)
+    };
+    if let Some(renderers) = world.get_resource::<CameraRenderers>()
+        && let Some(pipeline) = renderers.kind_renderer(CameraSourceKind::Camera3D)
+    {
+        return draws(pipeline);
+    }
+    world
+        .get_resource::<AcaciaRenderer>()
+        .is_some_and(|pipeline| draws(&pipeline))
 }
 
 /// Build the GPU resources of the 3D material passes again for the

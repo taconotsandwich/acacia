@@ -2,7 +2,9 @@ use super::*;
 use acacia_binary::{Table, Value};
 use acacia_light3d::shadow::{ShadowConfig, ShadowFilter, ShadowQuality};
 use acacia_render::config::RenderFeatureDescriptor;
-use acacia_render::{AcaciaRenderFeature, AcaciaRenderFeatureConfig, AcaciaRendererConfig, CameraRenderers};
+use acacia_render::{
+    AcaciaRenderFeature, AcaciaRenderFeatureConfig, AcaciaRenderer, AcaciaRendererConfig, CameraRenderers,
+};
 
 fn registry() -> RenderFeatureConstructorRegistry {
     let mut registry = RenderFeatureConstructorRegistry::new();
@@ -191,6 +193,52 @@ fn a_3d_renderer_applies_its_enabled_shadow_settings_to_the_world() {
         world.resource::<ShadowConfig>().cascade_count,
         1,
         "a renderer without shadows leaves the world's"
+    );
+}
+
+#[test]
+fn a_3d_pipeline_that_draws_no_shadow_pass_leaves_the_world_no_shadow_configuration() {
+    let mut app = acacia_app::App::new();
+    app.add_plugin(crate::UnlitPlugin);
+    let world = &mut app.world;
+    let enabled = renderer_with_shadow(true, shadow_settings(&[("cascade_count", Value::Integer(1))]));
+    let disabled = renderer_with_shadow(false, Table::new());
+    let without = AcaciaRendererConfig {
+        features: Vec::new(),
+        ..enabled.clone()
+    };
+    let apply = |world: &mut acacia_ecs::World, config: &AcaciaRendererConfig| {
+        acacia_render::config::apply_renderer_settings(world, CameraSourceKind::Camera3D, config);
+        world.get_resource::<ShadowConfig>().is_some()
+    };
+
+    assert!(apply(world, &enabled));
+    world
+        .resource_mut::<AcaciaRenderer>()
+        .set_feature_enabled("acacia::shadow", false);
+    assert!(
+        !apply(world, &disabled),
+        "a renderer that turns the shadow pass off draws no shadows"
+    );
+
+    assert!(apply(world, &enabled));
+    world.resource_mut::<AcaciaRenderer>().remove_feature("acacia::shadow");
+    assert!(
+        !apply(world, &without),
+        "a pipeline replaced without the shadow pass draws no shadows"
+    );
+
+    world.insert_resource(AcaciaRenderer::new());
+    world
+        .resource_mut::<AcaciaRenderer>()
+        .add_feature(Box::new(crate::AcaciaShadowFeature));
+    assert!(apply(world, &enabled));
+    world
+        .resource_mut::<CameraRenderers>()
+        .insert_kind(CameraSourceKind::Camera3D, AcaciaRenderer::new());
+    assert!(
+        !apply(world, &without),
+        "Camera3D draws with its own pipeline, which has no shadow pass"
     );
 }
 
