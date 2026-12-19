@@ -660,3 +660,15 @@ fast-test-framework-clocks:
 [env("DOTNET_CLI_USE_MSBUILD_SERVER", "0")]
 fast-dotnet-testing-tests:
     dotnet test dotnet/Acacia/Testing/Tests/Acacia.Testing.Tests.csproj --nologo -p:AcaciaEditor=true -p:VSTestNoBuild=false -p:VSTestTestCaseFilter= --logger 'console;verbosity=detailed'
+
+# water pass placement in the render pipeline, without a device
+[private, group("fast")]
+[metadata("id=fast.water-draw", "timeout=300", "host=dev-only-host", "kind=libtest", "packages=acacia-water")]
+fast-water-draw:
+    cargo test --locked -p acacia-water --features runtime-render --lib gpu::draw::tests::
+
+# render feature order of the runtime's players, without a device
+[private, group("fast")]
+[metadata("id=fast.runtime-render-order", "timeout=450", "host=dev-only-host", "kind=libtest", "packages=acacia-rendering2d,acacia-rendering3d,acacia-post,acacia-ui,acacia-particles2d,acacia-particles3d,acacia-terrain3d,acacia-lighting2d,acacia-water,acacia-environment3d")]
+fast-runtime-render-order:
+    cargo test --locked -p acacia-runtime --lib --no-default-features --features test-support,acacia-rendering2d,acacia-rendering3d,acacia-post,acacia-ui,acacia-particles2d,acacia-particles3d,acacia-terrain3d,acacia-lighting2d,acacia-water,acacia-environment3d tests::render_order::
