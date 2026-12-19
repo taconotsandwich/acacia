@@ -161,6 +161,22 @@ fn warn_missing_faces_once() {
     }
 }
 
+/// The metrics a `cosmic-text` buffer is built with: the shaper's own, but
+/// for a line height of zero, which the buffer refuses. The buffer's line
+/// height is never read, since each line's height comes from the shaper's
+/// metrics or its own span, so a zero line height lays out as a line box of
+/// zero height.
+fn buffer_metrics(metrics: Metrics) -> Metrics {
+    Metrics::new(
+        metrics.font_size,
+        if metrics.line_height == 0.0 {
+            1.0
+        } else {
+            metrics.line_height
+        },
+    )
+}
+
 pub struct TextShaper {
     buffer: Option<Buffer>,
     metrics: Metrics,
@@ -169,8 +185,8 @@ pub struct TextShaper {
 impl TextShaper {
     pub fn new(font_system: &mut FontSystem, font_size: f32, line_height: f32) -> Self {
         let metrics = Metrics::new(font_size, line_height);
-        let buffer =
-            faces_available_without_warning(font_system).then(|| Buffer::new(font_system.inner_mut(), metrics));
+        let buffer = faces_available_without_warning(font_system)
+            .then(|| Buffer::new(font_system.inner_mut(), buffer_metrics(metrics)));
         Self { buffer, metrics }
     }
 
@@ -239,7 +255,7 @@ impl TextShaper {
 
         let buffer = self
             .buffer
-            .get_or_insert_with(|| Buffer::new(font_system.inner_mut(), self.metrics));
+            .get_or_insert_with(|| Buffer::new(font_system.inner_mut(), buffer_metrics(self.metrics)));
         // The ellipsis goes through the same buffer as the text it may cut, so
         // it is shaped first: once the text is in, the buffer is the only copy
         // of the lines the elision reads.
@@ -260,6 +276,7 @@ impl TextShaper {
         }
         let mut shaped = collect_shape(
             buffer,
+            self.metrics.line_height,
             font_system,
             &SourceSpans::single(text),
             elision.as_ref(),
@@ -439,7 +456,7 @@ impl TextShaper {
         let default = Attrs::new();
         let buffer = self
             .buffer
-            .get_or_insert_with(|| Buffer::new(font_system.inner_mut(), self.metrics));
+            .get_or_insert_with(|| Buffer::new(font_system.inner_mut(), buffer_metrics(self.metrics)));
         let elision = ellipsis::prepare(buffer, font_system, options.overflow, &span_attrs);
         buffer.set_size(shaping_width(max_width), None);
         buffer.set_wrap(wrap_mode(buf_breaks));
@@ -447,6 +464,7 @@ impl TextShaper {
         let sources = SourceSpans::concatenated(texts.iter().copied());
         collect_shape(
             buffer,
+            self.metrics.line_height,
             font_system,
             &sources,
             elision.as_ref(),
@@ -463,12 +481,8 @@ impl TextShaper {
     }
 
     pub fn set_metrics(&mut self, _font_system: &mut FontSystem, font_size: f32, line_height: f32) {
-        let metrics = Metrics::new(font_size, line_height);
-        self.metrics = metrics;
-        let Some(buffer) = self.buffer.as_mut() else {
-            return;
-        };
-        buffer.set_metrics(metrics);
+        self.metrics = Metrics::new(font_size, line_height);
+        self.buffer = None;
     }
 }
 
@@ -659,6 +673,7 @@ fn combined_breaks(spans: &[RichSpan<'_>], fallback: BreakPolicy) -> LineBreaks 
 #[allow(clippy::too_many_arguments)]
 fn collect_shape(
     buffer: &mut Buffer,
+    default_line_height: f32,
     font_system: &mut FontSystem,
     sources: &SourceSpans<'_>,
     elision: Option<&Elision>,
@@ -677,7 +692,7 @@ fn collect_shape(
         let paragraph_lines = paragraph.lines.len();
         for (line_idx, run) in paragraph.lines.into_iter().enumerate() {
             let is_last_in_paragraph = line_idx + 1 == paragraph_lines;
-            let line_height = run.line_height_opt.unwrap_or(buffer.metrics().line_height);
+            let line_height = run.line_height_opt.unwrap_or(default_line_height);
             let line_top = total_height;
             let glyph_height = run.max_ascent + run.max_descent;
             let centering_offset = (line_height - glyph_height) / 2.0;

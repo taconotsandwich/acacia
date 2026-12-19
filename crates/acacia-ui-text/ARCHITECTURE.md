@@ -112,6 +112,10 @@ Package: `acacia-ui`. Zone: runtime.
     cascade's half em. Ascent, descent and line gap are the typographic
     ones when the face asks for them (`USE_TYPO_METRICS`), else `hhea`'s. A `FontMetricsSource` keeps its snapshot until the
     face count changes, so readers restyle only when fonts are added.
+11. A line height of zero shapes lines of zero height. `TextShaper` keeps
+    its own metrics and gives each line its span's line height or that
+    default; the `cosmic-text` buffer refuses a zero line height and reads
+    none of its own, so it is built with a placeholder in that case.
 
 ## Dependencies
 
