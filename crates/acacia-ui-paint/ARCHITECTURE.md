@@ -32,7 +32,7 @@ Package: `acacia-ui`. Zone: runtime.
 | `src/clip.rs`, `src/clip/` | `ClipTree`, `ClipShape`, clip mask uniforms |
 | `src/layer.rs`, `src/layer/` | the layer graph, effects, layer plans and surface sizes |
 | `src/gradient.rs`, `src/gradient/` | `NormalizedGradient` and gradient lines |
-| `src/dynamic_source.rs`, `src/dynamic_source/` | dynamic image sources, admission and frame pumps |
+| `src/dynamic_source.rs`, `src/dynamic_source/` | dynamic image sources, admission (NV12 as one multiplanar texture or as R8/RG8 plane views the exchange validated) and frame pumps |
 | `src/upload.rs`, `src/upload/` | `ui_gpu_upload_system`, image fit, gradients, text, resolvers |
 | `src/gpu_buffers.rs`, `src/gpu_buffers/` | `UIGpuBuffers`: frame slots, image entries, planar and path data |
 | `src/pipeline.rs`, `src/pipeline/` | `UIPipelines`, layouts, blend and stencil flavours |
@@ -91,8 +91,6 @@ Package: `acacia-ui`. Zone: runtime.
    CPU checks first. Single-plane texture sources refuse two-plane views
    with `UnsupportedFormat`, while `UIDynamicSourceFormat::Nv12` shares
    `SampledTexture` (`mark_lent` + `mark_sampled`) via `NV12_YUV` variants.
-   Admission accepts both a multiplanar texture and separate R8/RG8 views
-   after the exchange validates their formats and dimensions.
 6. `UIGradient` in `acacia-ui-api` stays the only gradient description;
    paint stores only `NormalizedGradient`, with positions resolved.
 7. A change of target formats rebuilds `UIPipelines`, and every bind

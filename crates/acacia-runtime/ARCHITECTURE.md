@@ -42,14 +42,12 @@ Package: `acacia-core`. Zone: runtime.
 `build_app` adds `DefaultPlugins` (or `ServerPlugins`), `load_project`
 loads `RuntimeConfig`, and `add_platform_plugins_for_config` adds the
 plugins before the GPU, the device, then render, package and tail plugins.
-`boot_project` runs: plugin product check,
-persistence, asset mount, settings, fixed timestep, color space, audio
-output, application services, native plugins, C# scripts, Rust scripts,
-data pre-cache, renderer assembly, startup node, `prepare`, script routing and
-the attach pass. `install_video_backends` offers Vulkan Video on Linux and Windows or
-VideoToolbox on macOS ahead of rav1d once per process. Only Vulkan Video
-requires a graphics device. VideoToolbox uses one when available to import
-its output directly for presentation.
+`boot_project` runs: plugin product check, persistence, asset mount,
+settings, fixed timestep, color space, audio output, application services,
+native plugins, C# scripts, Rust scripts, data pre-cache, renderer assembly,
+startup node, `prepare`, script routing and the attach pass. Once per process
+`install_video_backends` puts Vulkan Video (Linux, Windows; needs the device)
+or VideoToolbox (macOS; imports onto the device if any) ahead of rav1d.
 
 ## Invariants and decisions
 
@@ -98,10 +96,9 @@ its output directly for presentation.
 
 - The core tier (`acacia-app`, `acacia-ecs`, `acacia-ffi-abi`, `acacia-node`,
   `acacia-loader`, ...); per package feature, the crates whose plugins and
-  `-ffi` exports it adds, `acacia-video-vulkan` on Linux and Windows, and
-  `acacia-video-videotoolbox` on macOS;
-  `acacia-script-cs`, `acacia-script-host`, `acacia-dylib`; `acacia-window`
-  and `acacia-winit` under `internal-window`.
+  `-ffi` exports it adds; `acacia-script-cs`, `acacia-script-host`,
+  `acacia-dylib`; `acacia-window` and `acacia-winit` under `internal-window`;
+  `acacia-video-vulkan` and `acacia-video-videotoolbox` under `acacia-video`.
 - Dependents: `acacia-runtime-cdylib`, `acacia-play-child`,
   `acacia-test-host`, `acacia-editor-runtime`, `acacia-editor-host`,
   `acacia-editor-app`, `acacia-launcher-app`.

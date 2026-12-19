@@ -87,11 +87,9 @@ Package entries select input independently of settings authoring.
 4. `crate-ownership-closure`: a non-optional first-party edge is legal
    only when a package owning the target is within the source crate's
    reach (its owners and their `requires` closures; the required packages
-   for a crate no package owns). Optional edges forwarded by package
-   features are the sanctioned way to reach further.
-   The runtime's UI package forwards `ui` to its optional Rust script host.
-   The video package enables the runtime's target-specific decoder
-   dependencies alongside its software decoder.
+   for a crate no package owns). Only optional edges package features
+   forward reach further: the UI package's `ui` to the runtime's Rust
+   script host, and the video package's per-target hardware decoders.
 5. `edge-feature-purity`: no crate a game build of `acacia-runtime` or
    `acacia` links may turn on `authoring`, a `-authoring` feature or a
    feature named `editor...` on a first-party edge, or on itself through
