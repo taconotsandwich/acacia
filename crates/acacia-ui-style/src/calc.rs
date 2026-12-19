@@ -10,12 +10,17 @@
 //! (`px`, `%`, number, angle, time), while length expressions that need a
 //! percentage basis are interned as [`CalcId`] handles and evaluated against
 //! layout percentage bases.
+//!
+//! The inset properties also read `anchor()` (CSS Anchor Positioning 1
+//! § 3.2) as a length, alone or as a term of a math function. It stays in the
+//! interned tree until layout measures the anchor it names; anywhere else it
+//! is no value at all.
 
 mod length_calc;
 
 use cssparser::{ParseError, Parser, Token};
 
-pub use length_calc::{CalcId, LengthCalc};
+pub use length_calc::{AnchorSide, CalcId, LengthCalc};
 
 /// Evaluated result of a CSS math function for a `<length-percentage>` consumer.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -65,6 +70,8 @@ pub enum MathError {
     DivideByZero,
     /// A result that is not a finite number.
     NotFinite,
+    /// An `anchor()`, whose length only layout can measure.
+    Anchored,
 }
 
 /// The type of a math expression (CSS Values 4 § 10.9): the power each
@@ -191,6 +198,16 @@ pub enum Expression {
         /// The upper bound.
         maximum: Box<Expression>,
     },
+    /// `anchor()`, a length measured from an anchor's box once layout has
+    /// placed it.
+    Anchor {
+        /// The anchor name it asks for, or `None` for the default anchor.
+        name: Option<String>,
+        /// The edge of the anchor it measures.
+        side: AnchorSide,
+        /// The `<length-percentage>` it is where it measures nothing.
+        fallback: Option<Box<Expression>>,
+    },
 }
 
 impl Expression {
@@ -235,6 +252,7 @@ impl Expression {
                 let bounded = additive(value.typed()?, maximum.typed()?, f32::min)?;
                 additive(minimum.typed()?, bounded, f32::max)?
             }
+            Self::Anchor { .. } => return Err(MathError::Anchored),
         };
         typed.finite()
     }
@@ -259,8 +277,30 @@ pub(crate) fn parse<'i>(input: &mut Parser<'i>) -> Result<Value, ()> {
 /// that need a percentage basis as [`LengthResult::Mixed`] while folding the
 /// rest.
 pub(crate) fn parse_length<'i>(input: &mut Parser<'i>) -> Result<LengthResult, ()> {
+    length_of(input, Anchors::Refused)
+}
+
+/// Parse a `<length-percentage>` of an inset property: a math function as
+/// [`parse_length`] reads one, or an `anchor()`, which may also be a term of
+/// one. An expression that reads an anchor waits for layout as a
+/// [`LengthResult::Mixed`].
+pub(crate) fn parse_anchored_length<'i>(input: &mut Parser<'i>) -> Result<LengthResult, ()> {
+    length_of(input, Anchors::Allowed)
+}
+
+/// Whether `anchor()` may stand for a length where a math expression is
+/// read: in the inset properties' values alone (CSS Anchor Positioning 1
+/// § 3.2).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Anchors {
+    Refused,
+    Allowed,
+}
+
+fn length_of<'i>(input: &mut Parser<'i>, anchors: Anchors) -> Result<LengthResult, ()> {
     input.try_parse(|input| {
-        let term = length_term(&parse_expression(input)?).map_err(|_| ())?;
+        let expression = input.try_parse(|input| function(input, anchors)).map_err(|_| ())?;
+        let term = length_term(&expression).map_err(|_| ())?;
         if term.ty != CalcType::LENGTH {
             return Err(());
         }
@@ -286,7 +326,7 @@ struct LengthTerm {
 
 impl LengthTerm {
     fn new(calc: LengthCalc, ty: CalcType) -> Result<Self, MathError> {
-        if calc.reads_percentage() {
+        if calc.waits_for_layout() {
             return Ok(Self { calc, ty });
         }
         let scalar = calc.magnitude(0.0);
@@ -372,6 +412,24 @@ fn length_term(expr: &Expression) -> Result<LengthTerm, MathError> {
                 ty,
             )
         }
+        Expression::Anchor { name, side, fallback } => {
+            let fallback = match fallback {
+                Some(fallback) => {
+                    let term = length_term(fallback)?;
+                    term.ty.matching(CalcType::LENGTH)?;
+                    Some(Box::new(term.calc))
+                }
+                None => None,
+            };
+            LengthTerm::new(
+                LengthCalc::Anchor {
+                    name: name.clone(),
+                    side: *side,
+                    fallback,
+                },
+                CalcType::LENGTH,
+            )
+        }
     }
 }
 
@@ -410,7 +468,7 @@ fn length_product(left: LengthTerm, right: LengthTerm) -> Result<LengthTerm, Mat
 /// that is zero where it is written has no quotient.
 fn length_quotient(left: LengthTerm, right: LengthTerm) -> Result<LengthTerm, MathError> {
     let ty = left.ty.product(right.ty, -1)?;
-    if !right.calc.reads_percentage() && right.calc.magnitude(0.0) == 0.0 {
+    if !right.calc.waits_for_layout() && right.calc.magnitude(0.0) == 0.0 {
         return Err(MathError::DivideByZero);
     }
     if let Some(divisor) = right.number() {
@@ -435,40 +493,102 @@ fn finite_percent(pct: f32) -> Result<LengthTerm, MathError> {
 /// The expression tree of the math function written here, unevaluated. The
 /// parser is left where it was unless a tree is returned.
 pub(crate) fn parse_expression<'i>(input: &mut Parser<'i>) -> Result<Expression, ()> {
-    input.try_parse(function).map_err(|_: ParseError<()>| ())
+    input
+        .try_parse(|input| function(input, Anchors::Refused))
+        .map_err(|_: ParseError<()>| ())
 }
 
-/// `calc()`, `min()`, `max()`, or `clamp()`, whichever is written here.
-fn function<'i>(input: &mut Parser<'i>) -> Result<Expression, ParseError<()>> {
+/// `calc()`, `min()`, `max()`, or `clamp()`, whichever is written here, or
+/// `anchor()` where `anchors` allows one.
+fn function<'i>(input: &mut Parser<'i>, anchors: Anchors) -> Result<Expression, ParseError<()>> {
     let name = input.expect_function()?.clone();
     if name.eq_ignore_ascii_case("calc") {
-        return input.parse_nested_block(sum);
+        return input.parse_nested_block(|input| sum(input, anchors));
     }
     if name.eq_ignore_ascii_case("min") {
-        return folded(arguments(input)?, Expression::Minimum).ok_or_else(|| ParseError::custom(()));
+        return folded(arguments(input, anchors)?, Expression::Minimum).ok_or_else(|| ParseError::custom(()));
     }
     if name.eq_ignore_ascii_case("max") {
-        return folded(arguments(input)?, Expression::Maximum).ok_or_else(|| ParseError::custom(()));
+        return folded(arguments(input, anchors)?, Expression::Maximum).ok_or_else(|| ParseError::custom(()));
     }
     if name.eq_ignore_ascii_case("clamp") {
         let [minimum, value, maximum] =
-            <[Expression; 3]>::try_from(arguments(input)?).map_err(|_| ParseError::<()>::custom(()))?;
+            <[Expression; 3]>::try_from(arguments(input, anchors)?).map_err(|_| ParseError::<()>::custom(()))?;
         return Ok(Expression::Clamped {
             minimum: Box::new(minimum),
             value: Box::new(value),
             maximum: Box::new(maximum),
         });
     }
+    if anchors == Anchors::Allowed && name.eq_ignore_ascii_case("anchor") {
+        return input.parse_nested_block(anchor_arguments);
+    }
     Err(ParseError::custom(()))
 }
 
-/// The comma-separated arguments of a math function, each a whole sum.
-fn arguments<'i>(input: &mut Parser<'i>) -> Result<Vec<Expression>, ParseError<()>> {
-    input.parse_nested_block(comma_separated_sums)
+/// The arguments of `anchor()`: `<anchor-name>? && <anchor-side>`, then an
+/// optional fallback `<length-percentage>`, which may itself read an anchor.
+fn anchor_arguments<'i>(input: &mut Parser<'i>) -> Result<Expression, ParseError<()>> {
+    let mut name = None;
+    let mut side = None;
+    while name.is_none() || side.is_none() {
+        if name.is_none()
+            && let Ok(dashed) = input.try_parse(crate::parser::advanced::parse_dashed_ident)
+        {
+            name = Some(dashed);
+        } else if side.is_none()
+            && let Ok(edge) = input.try_parse(anchor_side)
+        {
+            side = Some(edge);
+        } else {
+            break;
+        }
+    }
+    let side = side.ok_or_else(|| ParseError::custom(()))?;
+    let fallback = if input.try_parse(|input| input.expect_comma()).is_ok() {
+        Some(Box::new(anchor_fallback(input)?))
+    } else {
+        None
+    };
+    Ok(Expression::Anchor { name, side, fallback })
 }
 
-fn comma_separated_sums<'i>(input: &mut Parser<'i>) -> Result<Vec<Expression>, ParseError<()>> {
-    input.parse_comma_separated(sum)
+/// `<anchor-side>`: a keyword, or a `<percentage>`, which a math function
+/// may write.
+fn anchor_side<'i>(input: &mut Parser<'i>) -> Result<AnchorSide, ParseError<()>> {
+    let math = input.try_parse(|input| match parse(input)? {
+        Value::Percent(pct) => Ok(pct),
+        _ => Err(()),
+    });
+    if let Ok(pct) = math {
+        return Ok(AnchorSide::Percent(pct));
+    }
+    match input.next()? {
+        Token::Ident(keyword) => AnchorSide::named(keyword).ok_or_else(|| ParseError::custom(())),
+        Token::Percentage { unit_value, .. } => Ok(AnchorSide::Percent(unit_value * 100.0)),
+        _ => Err(ParseError::custom(())),
+    }
+}
+
+/// The fallback of `anchor()`: one `<length-percentage>`, where a unitless
+/// zero is a length as it is outside a math function.
+fn anchor_fallback<'i>(input: &mut Parser<'i>) -> Result<Expression, ParseError<()>> {
+    if let Ok(nested) = input.try_parse(|input| function(input, Anchors::Allowed)) {
+        return Ok(nested);
+    }
+    match input.next()?.clone() {
+        Token::Number { value: 0.0, .. } => Ok(Expression::Leaf(Value::Px(0.0))),
+        Token::Percentage { unit_value, .. } => Ok(Expression::Leaf(Value::Percent(unit_value * 100.0))),
+        Token::Dimension { value, ref unit, .. } => crate::dimension::in_absolute_length_unit(value, unit)
+            .map(|px| Expression::Leaf(Value::Px(px)))
+            .ok_or_else(|| ParseError::custom(())),
+        _ => Err(ParseError::custom(())),
+    }
+}
+
+/// The comma-separated arguments of a math function, each a whole sum.
+fn arguments<'i>(input: &mut Parser<'i>, anchors: Anchors) -> Result<Vec<Expression>, ParseError<()>> {
+    input.parse_nested_block(|input| input.parse_comma_separated(|input| sum(input, anchors)))
 }
 
 /// Fold arguments into left-nested binary nodes. `None` when there are none:
@@ -480,10 +600,10 @@ fn folded(arguments: Vec<Expression>, node: fn(Box<Expression>, Box<Expression>)
 }
 
 /// `<calc-sum>`: products joined by `+` and `-`, left to right.
-fn sum<'i>(input: &mut Parser<'i>) -> Result<Expression, ParseError<()>> {
-    let mut left = product(input)?;
+fn sum<'i>(input: &mut Parser<'i>, anchors: Anchors) -> Result<Expression, ParseError<()>> {
+    let mut left = product(input, anchors)?;
     while let Ok(operator) = input.try_parse(additive_operator) {
-        let right = product(input)?;
+        let right = product(input, anchors)?;
         let (left_side, right_side) = (Box::new(left), Box::new(right));
         left = match operator {
             '+' => Expression::Sum(left_side, right_side),
@@ -531,10 +651,10 @@ fn additive_operator<'i>(input: &mut Parser<'i>) -> Result<char, ParseError<()>>
 
 /// `<calc-product>`: values joined by `*` and `/`, which bind tighter than `+`
 /// and `-` and need no whitespace around them.
-fn product<'i>(input: &mut Parser<'i>) -> Result<Expression, ParseError<()>> {
-    let mut left = value(input)?;
+fn product<'i>(input: &mut Parser<'i>, anchors: Anchors) -> Result<Expression, ParseError<()>> {
+    let mut left = value(input, anchors)?;
     while let Ok(operator) = input.try_parse(multiplicative_operator) {
-        let right = value(input)?;
+        let right = value(input, anchors)?;
         let (left_side, right_side) = (Box::new(left), Box::new(right));
         left = match operator {
             '*' => Expression::Product(left_side, right_side),
@@ -556,8 +676,8 @@ fn multiplicative_operator<'i>(input: &mut Parser<'i>) -> Result<char, ParseErro
 /// A unitless zero is a number here and nothing else. Outside a math function
 /// `0` is also a length, but inside one that shortcut would make `calc(0 + 1px)`
 /// mean two different things depending on which side the zero fell.
-fn value<'i>(input: &mut Parser<'i>) -> Result<Expression, ParseError<()>> {
-    if let Ok(nested) = input.try_parse(function) {
+fn value<'i>(input: &mut Parser<'i>, anchors: Anchors) -> Result<Expression, ParseError<()>> {
+    if let Ok(nested) = input.try_parse(|input| function(input, anchors)) {
         return Ok(nested);
     }
     let token = input.next()?.clone();
@@ -567,7 +687,7 @@ fn value<'i>(input: &mut Parser<'i>) -> Result<Expression, ParseError<()>> {
         Token::Dimension { value, ref unit, .. } => dimension_leaf(value, unit)
             .map(Expression::Leaf)
             .ok_or_else(|| ParseError::custom(())),
-        Token::ParenthesisBlock => input.parse_nested_block(sum),
+        Token::ParenthesisBlock => input.parse_nested_block(|input| sum(input, anchors)),
         _ => Err(ParseError::unexpected_token()),
     }
 }

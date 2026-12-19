@@ -338,3 +338,192 @@ fn dimensions_that_do_not_combine_have_no_value_whichever_they_are() {
     assert_eq!(value("calc(90deg * 90deg)"), Err(MathError::Dimension));
     assert_eq!(value("calc(1px / 1s)"), Err(MathError::Dimension));
 }
+
+/// The `<length-percentage>` an inset property's `css` writes, where an
+/// `anchor()` may stand for a length.
+fn inset_length(css: &str) -> Result<LengthResult, ()> {
+    let mut parser = Parser::new(css);
+    let result = parse_anchored_length(&mut parser)?;
+    parser.is_exhausted().then_some(result).ok_or(())
+}
+
+/// The interned tree `css` is an inset length that reads an anchor.
+fn anchored(css: &str) -> CalcId {
+    match inset_length(css) {
+        Ok(LengthResult::Mixed(calc)) => calc,
+        other => panic!("{css} must wait for its anchor, got {other:?}"),
+    }
+}
+
+#[test]
+fn an_anchor_function_is_a_length_only_where_an_inset_reads_one() {
+    assert!(
+        inset_length("anchor(--a right)").is_ok(),
+        "an inset reads anchor() on its own"
+    );
+    assert!(inset_length("calc(anchor(--a center) - 6px)").is_ok());
+    assert_eq!(
+        length("anchor(--a right)"),
+        Err(()),
+        "any other length refuses anchor()"
+    );
+    assert_eq!(length("calc(anchor(--a right) + 1px)"), Err(()));
+    assert!(!parses("anchor(--a right)"), "anchor() is no math function of its own");
+    assert_eq!(
+        inset_length("calc(100% - 20px)"),
+        length("calc(100% - 20px)"),
+        "math with no anchor in it reads the same in an inset"
+    );
+}
+
+#[test]
+fn an_anchor_function_writes_itself_back_as_written() {
+    for css in [
+        "anchor(--a right)",
+        "anchor(right)",
+        "anchor(--a inside)",
+        "anchor(--a outside)",
+        "anchor(--a self-start)",
+        "anchor(--a self-end)",
+        "anchor(--a start)",
+        "anchor(--a end)",
+        "anchor(--a center)",
+        "anchor(--a 25%)",
+        "anchor(--a top, 10px)",
+        "anchor(--a top, 0)",
+        "anchor(--a top, 50%)",
+        "anchor(--a top, calc(10% + 4px))",
+        "anchor(--a top, anchor(--b bottom, 2px))",
+        "calc(anchor(--a center) - 6px)",
+        "min(anchor(--a left), 100px)",
+        "clamp(0px, anchor(--a right), 100%)",
+    ] {
+        let calc = anchored(css);
+        let expected = css.replace(", 0)", ", 0px)");
+        assert_eq!(calc.format_css(), expected);
+        assert_eq!(anchored(&expected), calc, "{css} reads back as the same expression");
+    }
+}
+
+#[test]
+fn an_anchor_name_and_side_may_come_in_either_order() {
+    assert_eq!(anchored("anchor(right --a)"), anchored("anchor(--a right)"));
+    assert_eq!(
+        anchored("anchor(--a calc(20% + 5%))"),
+        anchored("anchor(--a 25%)"),
+        "a math function may write the percentage side"
+    );
+    assert_eq!(
+        anchored("ANCHOR(--a RIGHT)"),
+        anchored("anchor(--a right)"),
+        "the function and its keywords are ASCII case insensitive"
+    );
+}
+
+#[test]
+fn an_anchor_function_needs_a_side_and_at_most_one_name() {
+    for css in [
+        "anchor()",
+        "anchor(--a)",
+        "anchor(a right)",
+        "anchor(--a middle)",
+        "anchor(--a --b right)",
+        "anchor(--a right left)",
+        "anchor(--a right,)",
+        "anchor(--a right, 10deg)",
+        "anchor(--a right, 1)",
+        "anchor(--a right, 1px 2px)",
+        "anchor(--a right, 10px + 2px)",
+        "calc(anchor(--a right) * 2px)",
+        "calc(anchor(--a right) + 5)",
+    ] {
+        assert_eq!(inset_length(css), Err(()), "{css} is no inset length");
+    }
+}
+
+#[test]
+fn an_anchor_function_is_what_layout_measures_its_anchor_at() {
+    let calc = anchored("calc(anchor(--opener center) - 6px)");
+    let mut asked = Vec::new();
+    let length = calc.evaluate_anchored(200.0, &mut |name, side| {
+        asked.push((name.map(str::to_owned), side));
+        Some(100.0)
+    });
+    assert_eq!(length, Some(94.0));
+    assert_eq!(asked, vec![(Some(String::from("--opener")), AnchorSide::Center)]);
+
+    let mut sides = Vec::new();
+    anchored("anchor(25%)").evaluate_anchored(200.0, &mut |name, side| {
+        sides.push((name.is_none(), side));
+        None
+    });
+    assert_eq!(
+        sides,
+        vec![(true, AnchorSide::Percent(25.0))],
+        "no name asks for the default anchor"
+    );
+}
+
+#[test]
+fn an_anchor_that_measures_nothing_is_its_fallback() {
+    let nothing = &mut |_: Option<&str>, _: AnchorSide| None;
+    assert_eq!(
+        anchored("anchor(--a top, 10px)").evaluate_anchored(200.0, nothing),
+        Some(10.0)
+    );
+    assert_eq!(
+        anchored("anchor(--a top, calc(10% + 4px))").evaluate_anchored(200.0, nothing),
+        Some(24.0),
+        "a percentage in the fallback reads the inset's own basis"
+    );
+    assert_eq!(
+        anchored("anchor(--a top, anchor(--b bottom, 2px))")
+            .evaluate_anchored(200.0, &mut |name, _| (name == Some("--b")).then_some(7.0)),
+        Some(7.0),
+        "a fallback may measure another anchor"
+    );
+    assert_eq!(
+        anchored("calc(anchor(--a top, 10px) + 1px)").evaluate_anchored(200.0, &mut |_, _| Some(30.0)),
+        Some(31.0),
+        "an anchor that measures something is not its fallback"
+    );
+}
+
+#[test]
+fn an_anchor_that_measures_nothing_without_a_fallback_invalidates_the_declaration() {
+    let nothing = &mut |_: Option<&str>, _: AnchorSide| None;
+    assert_eq!(anchored("anchor(--a top)").evaluate_anchored(200.0, nothing), None);
+    assert_eq!(
+        anchored("calc(anchor(--a top) + 10px)").evaluate_anchored(200.0, nothing),
+        None,
+        "the whole expression goes with it"
+    );
+    assert_eq!(
+        anchored("max(anchor(--a top), anchor(--b top, 5px))")
+            .evaluate_anchored(200.0, &mut |name, _| (name == Some("--b")).then_some(9.0)),
+        None
+    );
+    assert_eq!(
+        anchored("anchor(--a top)").evaluate(200.0),
+        0.0,
+        "read with no anchor at all, it is no length"
+    );
+}
+
+#[test]
+fn math_with_no_anchor_measures_as_it_evaluates() {
+    let Ok(LengthResult::Mixed(calc)) = length("calc(100% - 20px)") else {
+        panic!("calc(100% - 20px) waits for its basis");
+    };
+    assert_eq!(
+        calc.evaluate_anchored(200.0, &mut |_, _| panic!("no anchor() to measure")),
+        Some(calc.evaluate(200.0))
+    );
+}
+
+#[test]
+fn an_anchor_has_no_value_before_layout() {
+    let mut parser = Parser::new("calc(anchor(--a right) + 1px)");
+    let tree = function(&mut parser, Anchors::Allowed).expect("an inset reads this expression");
+    assert_eq!(tree.evaluate(), Err(MathError::Anchored));
+}

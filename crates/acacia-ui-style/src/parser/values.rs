@@ -25,6 +25,20 @@ pub(crate) fn parse_length_percentage_auto<'i>(input: &mut Parser<'i>) -> Result
     }
 }
 
+/// `top`, `right`, `bottom` and `left`: `auto | <length-percentage>`, where an
+/// `anchor()` may stand for a length (CSS Anchor Positioning 1 § 3.2). No
+/// other property reads one.
+pub(crate) fn parse_inset<'i>(input: &mut Parser<'i>) -> Result<LengthPercentageAuto, ()> {
+    if let Ok(math) = input.try_parse(calc::parse_anchored_length) {
+        return Ok(match math {
+            calc::LengthResult::Px(value) => LengthPercentageAuto::Px(value),
+            calc::LengthResult::Percent(value) => LengthPercentageAuto::Percent(value),
+            calc::LengthResult::Mixed(id) => LengthPercentageAuto::Calc(id),
+        });
+    }
+    parse_length_percentage_auto(input)
+}
+
 fn parse_intrinsic_size<'i>(input: &mut Parser<'i>) -> Result<LengthPercentageAuto, ()> {
     if let Ok(kind) = input.try_parse(|i| -> Result<LengthPercentageAuto, ()> {
         let ident = i.expect_ident().map_err(|_| ())?;
