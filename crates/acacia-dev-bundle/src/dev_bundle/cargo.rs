@@ -1,12 +1,14 @@
 use std::{
     env,
+    ffi::OsString,
     path::{Path, PathBuf},
+    process::Command,
 };
 
 use acacia_engine_identity::{EngineBuildIdentity, capture};
 use acacia_engine_packages::BundleArtifact;
 
-use super::{BundleError, process::run_prepared_status};
+use super::{BundleError, plan::BundleBuildPlan, process::run_prepared_status};
 
 pub(super) fn bundle_cargo_args(release: bool, artifacts: &[BundleArtifact], cli_features: &[String]) -> Vec<String> {
     let mut args = vec!["build".to_string()];
@@ -46,35 +48,57 @@ pub(super) fn play_child_cargo_args(release: bool, play_child_features: &[String
     args
 }
 
+/// Builds the binaries `plan` stages from the engine at `root`, writing to
+/// [`cargo_target_dir`].
 pub(super) fn build_bundle_bins(
     root: &Path,
+    output: &Path,
     release: bool,
-    cli_features: &[String],
-    play_child_features: &[String],
-    import_features: &[String],
-    artifacts: &[BundleArtifact],
+    plan: &BundleBuildPlan,
     identity: &EngineBuildIdentity,
 ) -> Result<(), BundleError> {
-    let args = bundle_cargo_args(release, artifacts, cli_features);
-    run_engine_cargo(root, &args, identity)?;
+    let artifacts = &plan.artifacts;
+    let args = bundle_cargo_args(release, artifacts, &plan.cli_features);
+    run_engine_cargo(root, output, &args, identity)?;
     if artifacts.contains(&BundleArtifact::EditorApp) {
         // The child's native-play feature must not be unified into the editor
         // runtime linked by the shell.
-        let child_args = play_child_cargo_args(release, play_child_features);
-        run_engine_cargo(root, &child_args, identity)?;
+        let child_args = play_child_cargo_args(release, &plan.play_child_features);
+        run_engine_cargo(root, output, &child_args, identity)?;
     }
     if requires_import_worker(artifacts) {
-        let worker_args = import_worker_cargo_args(release, import_features);
-        run_engine_cargo(root, &worker_args, identity)?;
+        let worker_args = import_worker_cargo_args(release, &plan.import_features);
+        run_engine_cargo(root, output, &worker_args, identity)?;
     }
     Ok(())
 }
 
-fn run_engine_cargo(root: &Path, args: &[String], identity: &EngineBuildIdentity) -> Result<(), BundleError> {
-    let mut command = std::process::Command::new("cargo");
-    command.current_dir(root);
+fn run_engine_cargo(
+    root: &Path,
+    output: &Path,
+    args: &[String],
+    identity: &EngineBuildIdentity,
+) -> Result<(), BundleError> {
+    let mut command = engine_cargo(root, output);
     capture::configure(&mut command, identity)?;
     run_prepared_status("cargo", command, args)
+}
+
+/// Removes `package`'s outputs from the target directory the bundle builds
+/// into.
+pub(super) fn run_engine_cargo_clean(root: &Path, output: &Path, package: &str) -> Result<(), BundleError> {
+    let args = ["clean".to_string(), "-p".to_string(), package.to_string()];
+    run_prepared_status("cargo", engine_cargo(root, output), &args)
+}
+
+/// Cargo in the engine workspace at `root`, writing to [`cargo_target_dir`]:
+/// the bundle stages its tools from there.
+fn engine_cargo(root: &Path, output: &Path) -> Command {
+    let mut command = Command::new("cargo");
+    command
+        .current_dir(root)
+        .env("CARGO_TARGET_DIR", cargo_target_dir(root, output));
+    command
 }
 
 pub(super) fn import_worker_cargo_args(release: bool, import_features: &[String]) -> Vec<String> {
@@ -100,11 +124,18 @@ fn requires_import_worker(artifacts: &[BundleArtifact]) -> bool {
     artifacts.contains(&BundleArtifact::Cli) || artifacts.contains(&BundleArtifact::EditorApp)
 }
 
-pub(super) fn cargo_target_dir(root: &Path) -> PathBuf {
-    match env::var_os("CARGO_TARGET_DIR").map(PathBuf::from) {
+/// Where the bundle's cargo builds write: `CARGO_TARGET_DIR`, taken from
+/// `root` when relative, else the engine output root `output` itself, which
+/// is a checkout's `target`.
+pub(super) fn cargo_target_dir(root: &Path, output: &Path) -> PathBuf {
+    target_dir_from(root, output, env::var_os("CARGO_TARGET_DIR"))
+}
+
+fn target_dir_from(root: &Path, output: &Path, configured: Option<OsString>) -> PathBuf {
+    match configured.map(PathBuf::from) {
         Some(path) if path.is_absolute() => path,
         Some(path) => root.join(path),
-        None => root.join("target"),
+        None => output.to_path_buf(),
     }
 }
 

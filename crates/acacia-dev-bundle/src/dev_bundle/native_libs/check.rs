@@ -132,7 +132,11 @@ pub(super) fn native_lib_problems(bundle: &Bundle) -> Result<Vec<String>, Native
     let root = libs_dir.parent().unwrap_or(&libs_dir).to_path_buf();
     let root = root.as_path();
     let mut problems = Vec::new();
-    for (path, tool) in judged_files(bundle)? {
+    let judged = judged_files(bundle)?;
+    // A prefix keeps its managed assemblies in `lib/dotnet`, beside the
+    // native libraries: only a library file asks for the license folder.
+    let carries_libraries = judged.iter().any(|(_, tool)| tool.is_none());
+    for (path, tool) in judged {
         let Some(loads) = read_loads(&path)? else {
             continue;
         };
@@ -185,7 +189,7 @@ pub(super) fn native_lib_problems(bundle: &Bundle) -> Result<Vec<String>, Native
             }
         }
     }
-    if libs_dir.is_dir() && fs::read_dir(&libs_dir).is_ok_and(|mut entries| entries.next().is_some()) {
+    if carries_libraries {
         problems.extend(license_problems(&bundle.resources_dir().join("licenses/native")));
     }
     Ok(problems)

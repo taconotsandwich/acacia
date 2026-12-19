@@ -88,20 +88,21 @@ fn nonblank(value: Option<&str>) -> Option<&str> {
     value.filter(|value| !value.trim().is_empty())
 }
 
-fn package_root(root: &Path) -> PathBuf {
-    root.join("target/dev-package")
+/// Where packaging writes, under the engine output root `output`.
+fn package_root(output: &Path) -> PathBuf {
+    output.join("dev-package")
 }
 
 /// The folder the DMG is made from, holding the signed app; `.noindex`
 /// keeps Spotlight from offering that copy as an app to launch.
-pub(super) fn dmg_source_dir(root: &Path) -> PathBuf {
-    package_root(root).join("macos.noindex")
+pub(super) fn dmg_source_dir(output: &Path) -> PathBuf {
+    package_root(output).join("macos.noindex")
 }
 
 /// Package a staged macOS `.app` into a signed, DMG-wrapped, distributable
 /// artifact.
 ///
-/// Staging materializes the `.app`'s binaries as symlinks into `target/` for
+/// Staging materializes the `.app`'s binaries as symlinks into cargo output for
 /// speed, but signing and DMG packaging require real files: a symlinked
 /// executable cannot carry its own signature and hdiutil would archive the
 /// link, not the binary. So the packaging step deep-copies the staged tree into
@@ -109,7 +110,7 @@ pub(super) fn dmg_source_dir(root: &Path) -> PathBuf {
 /// symlinks), then deep-signs it inside-out and wraps it in the DMG. Returns the
 /// DMG path.
 pub(super) fn package_macos_app(
-    root: &Path,
+    output: &Path,
     app_dir: &Path,
     options: &MacosPackageOptions,
 ) -> Result<PathBuf, BundleError> {
@@ -127,18 +128,18 @@ pub(super) fn package_macos_app(
 
     // Deep-copy the staged tree into a DMG staging root, resolving the staging
     // symlinks into real files.
-    let dmg_root = dmg_source_dir(root);
+    let dmg_root = dmg_source_dir(output);
     remove_dir_if_exists(&dmg_root)?;
     let signed_app = dmg_root.join(app_name);
     copy_dir_contents(app_dir, &signed_app)?;
-    finish_native_libs(root, &Bundle::macos(signed_app.join("Contents")))?;
+    finish_native_libs(output, &Bundle::macos(signed_app.join("Contents")))?;
 
-    sign_macos_app(root, &signed_app, options)?;
+    sign_macos_app(output, &signed_app, options)?;
 
     // A drag-to-install `/Applications` affordance, the standard DMG layout.
     symlink_applications(&dmg_root.join("Applications"))?;
 
-    let dmg = package_root(root).join(format!("acacia-{BUNDLE_SHORT_VERSION}-macos.dmg"));
+    let dmg = package_root(output).join(format!("acacia-{BUNDLE_SHORT_VERSION}-macos.dmg"));
     if dmg.exists() {
         std::fs::remove_file(&dmg).map_err(|source| BundleError::IO {
             action: "remove",
@@ -147,7 +148,7 @@ pub(super) fn package_macos_app(
         })?;
     }
     run_status(
-        root,
+        output,
         "hdiutil",
         &[
             "create".to_string(),
@@ -163,9 +164,9 @@ pub(super) fn package_macos_app(
     )?;
     // Sign the DMG itself so Gatekeeper trusts the container, not just its
     // payload. A DMG is not code, so it takes neither runtime nor entitlements.
-    codesign(root, options, None, &dmg)?;
+    codesign(output, options, None, &dmg)?;
     run_status(
-        root,
+        output,
         "codesign",
         &[
             "--verify".to_string(),
@@ -173,9 +174,9 @@ pub(super) fn package_macos_app(
             dmg.display().to_string(),
         ],
     )?;
-    run_status(root, "hdiutil", &["verify".to_string(), dmg.display().to_string()])?;
+    run_status(output, "hdiutil", &["verify".to_string(), dmg.display().to_string()])?;
 
-    notarize(root, options, &dmg)?;
+    notarize(output, options, &dmg)?;
 
     println!("signed app: {}", signed_app.display());
     Ok(dmg)
@@ -185,11 +186,11 @@ pub(super) fn package_macos_app(
 /// be signed with, before anything is built: a missing, ambiguous or locked
 /// identity, or an unreachable timestamp server, fails in seconds instead of
 /// after the build.
-pub(crate) fn check_signing_identity(root: &Path, options: &MacosPackageOptions) -> Result<(), BundleError> {
+pub(crate) fn check_signing_identity(output: &Path, options: &MacosPackageOptions) -> Result<(), BundleError> {
     require_tool_in_path("codesign")?;
-    let probe = package_root(root).join("signing-check");
+    let probe = package_root(output).join("signing-check");
     write_text_file(&probe, "acacia signing check\n")?;
-    let signed = codesign(root, options, None, &probe);
+    let signed = codesign(output, options, None, &probe);
     std::fs::remove_file(&probe).map_err(|source| BundleError::IO {
         action: "remove",
         path: probe,
@@ -201,11 +202,11 @@ pub(crate) fn check_signing_identity(root: &Path, options: &MacosPackageOptions)
     })
 }
 
-pub(crate) fn sign_macos_app(root: &Path, app: &Path, options: &MacosPackageOptions) -> Result<(), BundleError> {
+pub(crate) fn sign_macos_app(output: &Path, app: &Path, options: &MacosPackageOptions) -> Result<(), BundleError> {
     require_tool_in_path("codesign")?;
     // Sign inside-out: every Mach-O first, then the nested editor helper, then
     // the outer bundle, so each container seals already-valid nested code.
-    let entitlements = package_root(root).join("engine.entitlements");
+    let entitlements = package_root(output).join("engine.entitlements");
     write_text_file(
         &entitlements,
         &acacia_scripting_build::macos::coreclr_hardened_runtime_entitlements_xml(),
@@ -215,7 +216,7 @@ pub(crate) fn sign_macos_app(root: &Path, app: &Path, options: &MacosPackageOpti
     // Deepest paths first keeps any nested code signed before its container.
     machos.sort_by_key(|path| std::cmp::Reverse(path.components().count()));
     for macho in &machos {
-        codesign(root, options, Some(&entitlements), macho)?;
+        codesign(output, options, Some(&entitlements), macho)?;
     }
     let editor_helper_app = macos_editor_helper_app_path(app);
     if !editor_helper_app.is_dir() {
@@ -224,10 +225,10 @@ pub(crate) fn sign_macos_app(root: &Path, app: &Path, options: &MacosPackageOpti
             path: editor_helper_app,
         });
     }
-    codesign(root, options, Some(&entitlements), &editor_helper_app)?;
-    codesign(root, options, Some(&entitlements), app)?;
+    codesign(output, options, Some(&entitlements), &editor_helper_app)?;
+    codesign(output, options, Some(&entitlements), app)?;
     run_status(
-        root,
+        output,
         "codesign",
         &[
             "--verify".to_string(),
@@ -247,7 +248,11 @@ pub(crate) fn sign_macos_app(root: &Path, app: &Path, options: &MacosPackageOpti
 /// under a single top-level versioned directory (`acacia-<version>/`) first,
 /// which resolves the symlinks into real files with their executable bits, and
 /// the archive is built from that real-file copy. Returns the tarball path.
-pub(super) fn package_tarball(root: &Path, bundle_dir: &Path, target: TargetPlatform) -> Result<PathBuf, BundleError> {
+pub(super) fn package_tarball(
+    output: &Path,
+    bundle_dir: &Path,
+    target: TargetPlatform,
+) -> Result<PathBuf, BundleError> {
     require_tool_in_path("tar")?;
     if !bundle_dir.is_dir() {
         return Err(BundleError::MissingStagedBundle {
@@ -256,12 +261,12 @@ pub(super) fn package_tarball(root: &Path, bundle_dir: &Path, target: TargetPlat
         });
     }
     let top_level = format!("acacia-{BUNDLE_SHORT_VERSION}");
-    let staging = package_root(root).join("tar");
+    let staging = package_root(output).join("tar");
     remove_dir_if_exists(&staging)?;
     copy_dir_contents(bundle_dir, &staging.join(&top_level))?;
-    finish_native_libs(root, &Bundle::prefix(staging.join(&top_level)))?;
+    finish_native_libs(output, &Bundle::prefix(staging.join(&top_level)))?;
 
-    let tarball = package_root(root).join(format!("acacia-{BUNDLE_SHORT_VERSION}-{}.tar.gz", target.id()));
+    let tarball = package_root(output).join(format!("acacia-{BUNDLE_SHORT_VERSION}-{}.tar.gz", target.id()));
     if tarball.exists() {
         std::fs::remove_file(&tarball).map_err(|source| BundleError::IO {
             action: "remove",
@@ -270,7 +275,7 @@ pub(super) fn package_tarball(root: &Path, bundle_dir: &Path, target: TargetPlat
         })?;
     }
     run_status(
-        root,
+        output,
         "tar",
         &[
             "-czf".to_string(),
@@ -284,7 +289,7 @@ pub(super) fn package_tarball(root: &Path, bundle_dir: &Path, target: TargetPlat
 }
 
 fn codesign(
-    root: &Path,
+    output: &Path,
     options: &MacosPackageOptions,
     entitlements: Option<&Path>,
     target: &Path,
@@ -310,17 +315,17 @@ fn codesign(
         args.push("--timestamp".to_string());
     }
     args.push(target.display().to_string());
-    run_status(root, "codesign", &args)
+    run_status(output, "codesign", &args)
 }
 
-fn notarize(root: &Path, options: &MacosPackageOptions, dmg: &Path) -> Result<(), BundleError> {
+fn notarize(output: &Path, options: &MacosPackageOptions, dmg: &Path) -> Result<(), BundleError> {
     let Some(profile) = options.notarize_profile else {
         println!("notarization: skipped (pass --notarize-profile or set ACACIA_NOTARIZE_PROFILE to enable)");
         return Ok(());
     };
     require_tool_in_path("xcrun")?;
     run_status(
-        root,
+        output,
         "xcrun",
         &[
             "notarytool".to_string(),
@@ -332,12 +337,12 @@ fn notarize(root: &Path, options: &MacosPackageOptions, dmg: &Path) -> Result<()
         ],
     )?;
     run_status(
-        root,
+        output,
         "xcrun",
         &["stapler".to_string(), "staple".to_string(), dmg.display().to_string()],
     )?;
     run_status(
-        root,
+        output,
         "xcrun",
         &["stapler".to_string(), "validate".to_string(), dmg.display().to_string()],
     )?;

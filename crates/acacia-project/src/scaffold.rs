@@ -343,10 +343,24 @@ fn copy_sample_dir(source_dir: &Path, dest_dir: &Path) -> Result<(), ProjectErro
         if source.is_dir() {
             copy_sample_dir(&source, &dest)?;
         } else {
-            std::fs::copy(&source, &dest)?;
-            let permissions = std::fs::metadata(&source)?.permissions();
-            std::fs::set_permissions(&dest, permissions)?;
+            copy_sample_file(&source, &dest)?;
         }
+    }
+    Ok(())
+}
+
+/// Copies a sample file into a new project as a fresh file the user may edit,
+/// even when the sample is read-only, as in an engine installed into a
+/// read-only prefix. On Unix the copy keeps the sample's executable bits.
+fn copy_sample_file(source: &Path, dest: &Path) -> Result<(), ProjectError> {
+    std::fs::write(dest, std::fs::read(source)?)?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let executable = std::fs::metadata(source)?.permissions().mode() & 0o111;
+        let mut permissions = std::fs::metadata(dest)?.permissions();
+        permissions.set_mode(permissions.mode() | executable);
+        std::fs::set_permissions(dest, permissions)?;
     }
     Ok(())
 }

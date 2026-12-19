@@ -42,13 +42,15 @@ Package: none. Zone: tooling.
 - `DotnetSdk`: a provisioned SDK (canonical root, executable, version, host,
   private CLI home). `command_in` builds a command that sees only that SDK:
   its root first on `PATH` and in `DOTNET_ROOT`, with multilevel lookup,
-  telemetry, node reuse, shared compilation and root overrides off.
+  telemetry, node reuse, shared compilation, the ASP.NET development
+  certificate and root overrides off. The private CLI home is both its
+  `DOTNET_CLI_HOME` and its `HOME`, so the per-user state .NET and NuGet
+  keep under `HOME` stays in the cache, out of the user's home.
 - `DotnetSdkControl`: a deadline and a cancellation flag, one budget for
   every wait and step.
 - `NativeAotBuilder`: built from a project, the engine output root and the
-  package defines, which fix the engine's root; output directory,
-  configuration, runtime identifier, `PATH` directories and MSBuild
-  properties follow.
+  package defines, which fix the engine's root; output directory, configuration,
+  runtime identifier, `PATH` directories and MSBuild properties follow.
 - `EngineBuildSettings`: the defines, editor, browser and NativeAOT flags
   that change what `Acacia.Engine` compiles; `output_root` and
   `msbuild_arguments` derive from it.
@@ -59,17 +61,16 @@ Package: none. Zone: tooling.
 
 `ensure_pinned_dotnet_sdk` detects the host and checks the embedded
 `dotnet-sdk.toml`: the active schema, an SDK version equal to `global.json`
-(which must disable roll-forward and prerelease SDKs), exactly the six
-supported hosts, each with its official download URL and a lowercase
-SHA-512. The install directory is named by a SHA-256 of the manifest bytes
-and the host, under toolchains/dotnet in `AcaciaPaths::cache_dir`. Holding the
-install lock, it reuses a root whose marker, executable, SDK anchor and
-single hostfxr check out; otherwise it downloads, extracts into a
-temporary directory, checks, writes the marker there and renames it into
-place. Every answer runs `dotnet --version` and requires the exact pin.
-`find_pinned_dotnet_sdk` applies the same install check (`installed_root`)
-to the same directory and stops there: an absent or partial install is
-`None`, and nothing is created, locked or run.
+(which must disable roll-forward and prerelease SDKs), exactly the six supported
+hosts, each with its official download URL and a lowercase SHA-512. The install
+directory is named by a SHA-256 of the manifest bytes and the host, under
+toolchains/dotnet in `AcaciaPaths::cache_dir`. Holding the install lock, it
+reuses a root whose marker, executable, SDK anchor and single hostfxr check out;
+otherwise it downloads, extracts into a temporary directory, checks, writes the
+marker there and renames it into place. Every answer runs `dotnet --version` and
+requires the exact pin. `find_pinned_dotnet_sdk` applies the same install check
+(`installed_root`) to the same directory and stops there: an absent or partial
+install is `None`, and nothing is created, locked or run.
 
 `NativeAotBuilder::build` provisions the SDK, builds the source generator
 (found beside or above the project) and runs `dotnet publish` with
@@ -103,17 +104,16 @@ brotli directories on `LIBRARY_PATH` for the ILC link.
 7. `.config/vendor/tools.cmake` reads `dotnet-sdk.toml` line by line for the
    same host archive, so the file keeps one key and quoted value per line.
 8. `output_root` places every root inside the engine output root
-   `acacia_paths::engine_output_root` names (a checkout's `target`, a
-   snapshot's cache directory): one rule, one read of the stamp, and a
-   source with no output root is the caller's error, never another root.
-   `dotnet` inside it belongs to `WHOLE_ENGINE`, the plain editor build
-   that tests read without building; every other value writes under
-   `dotnet/filtered/<key>`, a SHA-256 of the defines as a set and the
-   flags. Every `dotnet` call into a root, the NativeAOT publish and its
-   source generator build included, holds that root's `.lock`.
-   `Directory.Build.props` refuses an engine build without a root. Packing
-   `Acacia.Sdk` stays checkout-only: `ensure_acacia_sdk_source` answers the
-   bundle's feed in an install; the `acacia-build` binary builds against
+   `acacia_paths::engine_output_root` names (a checkout's `target`, a snapshot's
+   cache directory): one rule, one read of the stamp, and a source with no
+   output root is the caller's error, never another root. `dotnet` inside it
+   belongs to `WHOLE_ENGINE`, the plain editor build that tests read without
+   building; every other value writes under `dotnet/filtered/<key>`, a SHA-256
+   of the defines as a set and the flags. Every `dotnet` call into a root, the
+   NativeAOT publish and its source generator build included, holds that root's
+   `.lock`. `Directory.Build.props` refuses an engine build without a root.
+   Packing `Acacia.Sdk` stays checkout-only: `ensure_acacia_sdk_source` answers
+   the bundle's feed in an install; the `acacia-build` binary builds against
    `acacia_paths::engine_source_root`.
 
 ## Dependencies
@@ -143,8 +143,7 @@ brotli directories on `LIBRARY_PATH` for the ILC link.
 
 - `ensure_pinned_dotnet_sdk`: `acacia-build`, `acacia-editor-host`,
   `acacia-dev-bundle`; `find_pinned_dotnet_sdk`: `acacia-cli` (`doctor`).
-- `NativeAotBuilder`: the player build in `acacia-build`;
-  `EngineBuildSettings` and the lock: `acacia-build`, `acacia-dev-bundle`,
-  `acacia-editor`.
+- `NativeAotBuilder`: the player build in `acacia-build`; `EngineBuildSettings`
+  and the lock: `acacia-build`, `acacia-dev-bundle`, `acacia-editor`.
 - The `acacia-build` binary: subcommand native-aot with project, output,
   configuration and rid options.

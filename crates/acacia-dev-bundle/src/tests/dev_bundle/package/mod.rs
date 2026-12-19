@@ -78,7 +78,7 @@ fn stage_signable_app(root: &Path) -> PathBuf {
     std::fs::write(root.join("samples/readme.txt"), b"template\n").unwrap();
     let manifest_path = root.join("editor-package-build.json");
     std::fs::write(&manifest_path, b"{}").unwrap();
-    let app_dir = super::super::macos_app_dir(root);
+    let app_dir = super::super::macos_app_dir(&root.join("target"));
     stage_macos_acacia_bundle(
         &app_dir,
         AcaciaBundleStage {
@@ -130,7 +130,7 @@ fn ad_hoc_packaging_deep_signs_real_files_and_builds_a_verifiable_dmg() {
         signing_identity: "-",
         notarize_profile: None,
     };
-    let dmg = package_macos_app(root, &app_dir, &options).unwrap();
+    let dmg = package_macos_app(&root.join("target"), &app_dir, &options).unwrap();
 
     // The shippable, signed `.app` holds real files, not symlinks.
     let signed_app = root.join("target/dev-package/macos.noindex/acacia.app");
@@ -216,7 +216,7 @@ fn an_installed_copy_of_the_staged_app_seals_and_verifies_ad_hoc() {
     crate::install_copy::copy_path_following_file_links(&app_dir, &payload).unwrap();
     std::fs::write(payload.join("Contents/Resources/.acacia-dev-bundle-owner"), b"token\n").unwrap();
 
-    DevSigner::new(root, "-".to_string())
+    DevSigner::new(&root.join("target"), "-".to_string())
         .unwrap()
         .seal_app(&payload)
         .unwrap();
@@ -259,20 +259,20 @@ fn an_installed_copy_of_the_staged_app_seals_and_verifies_ad_hoc() {
 #[test]
 fn the_signing_check_refuses_an_identity_codesign_cannot_use() {
     let temp = tempfile::tempdir().unwrap();
-    let root = temp.path();
-    let probe = package_root(root).join("signing-check");
+    let output = temp.path();
+    let probe = package_root(output).join("signing-check");
     let ad_hoc = MacosPackageOptions {
         signing_identity: "-",
         notarize_profile: None,
     };
-    check_signing_identity(root, &ad_hoc).unwrap();
+    check_signing_identity(output, &ad_hoc).unwrap();
     assert!(!probe.exists());
 
     let missing = MacosPackageOptions {
         signing_identity: "Acacia Signing Check Missing Identity",
         notarize_profile: None,
     };
-    let error = check_signing_identity(root, &missing).unwrap_err();
+    let error = check_signing_identity(output, &missing).unwrap_err();
     assert!(
         matches!(
             error,
@@ -331,7 +331,7 @@ fn tarball_has_versioned_dir_real_exec_files_and_no_symlinks() {
             .is_symlink()
     );
 
-    let tarball = package_tarball(root, &bundle_dir, TargetPlatform::Fedora).unwrap();
+    let tarball = package_tarball(&root.join("target"), &bundle_dir, TargetPlatform::Fedora).unwrap();
     assert_eq!(tarball, root.join("target/dev-package/acacia-0.1.0-fedora.tar.gz"));
     assert!(tarball.is_file());
 

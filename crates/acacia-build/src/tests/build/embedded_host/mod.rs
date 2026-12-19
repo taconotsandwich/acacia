@@ -557,3 +557,27 @@ fn an_installed_build_hosts_the_runtime_and_lockfile_of_its_engine_snapshot() {
     );
     assert_eq!(std::fs::read(host_dir.join("Cargo.lock")).unwrap(), snapshot_lock);
 }
+
+#[cfg(unix)]
+#[test]
+fn the_host_lockfile_from_a_read_only_engine_source_is_writable() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let dir = tempfile::tempdir().unwrap();
+    let engine = dir.path().join("engine");
+    let host_dir = dir.path().join("host");
+    std::fs::create_dir_all(&engine).unwrap();
+    std::fs::create_dir_all(&host_dir).unwrap();
+    std::fs::write(engine.join("Cargo.lock"), b"version = 4\n").unwrap();
+    std::fs::set_permissions(engine.join("Cargo.lock"), std::fs::Permissions::from_mode(0o444)).unwrap();
+
+    copy_workspace_cargo_lock(&engine, &host_dir).unwrap();
+
+    let lock = host_dir.join("Cargo.lock");
+    assert_eq!(std::fs::read(&lock).unwrap(), b"version = 4\n");
+    assert_ne!(
+        std::fs::metadata(&lock).unwrap().permissions().mode() & 0o200,
+        0,
+        "Cargo must be able to update the host lockfile"
+    );
+}

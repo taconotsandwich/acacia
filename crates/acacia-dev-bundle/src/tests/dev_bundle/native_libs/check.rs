@@ -219,3 +219,12 @@ fn empty_native_libs_directory_requires_no_license_archives() {
 
     assert_eq!(problems(&bundle), Vec::<String>::new());
 }
+
+#[test]
+fn managed_assemblies_beside_the_native_libraries_need_no_license_folder() {
+    let temp = tempfile::tempdir().unwrap();
+    let bundle = Bundle::prefix(temp.path().join("tree"));
+    write(&bundle.dotnet_dir().join("Acacia.Engine.dll"), b"managed");
+
+    assert_eq!(problems(&bundle), Vec::<String>::new());
+}

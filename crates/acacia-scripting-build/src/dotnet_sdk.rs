@@ -182,12 +182,18 @@ impl DotnetSdk {
         })
     }
 
+    /// The private CLI home is also the child's `HOME`: .NET keeps the X509
+    /// stores, their revocation list cache and NuGet's migration marker
+    /// under `HOME`, which `DOTNET_CLI_HOME` does not move. The SDK's first
+    /// run makes no ASP.NET development certificate.
     fn configure_child<'a>(&self, command: &'a mut Command) -> &'a mut Command {
         command
             .env("DOTNET_ROOT", &self.root)
             .env("DOTNET_HOST_PATH", &self.executable)
             .env("DOTNET_MULTILEVEL_LOOKUP", "0")
             .env("DOTNET_CLI_HOME", &self.cli_home)
+            .env("HOME", &self.cli_home)
+            .env("DOTNET_GENERATE_ASPNET_CERTIFICATE", "false")
             .env("DOTNET_CLI_TELEMETRY_OPTOUT", "1")
             .env("DOTNET_CLI_USE_MSBUILD_SERVER", "0")
             .env("MSBUILDDISABLENODEREUSE", "1")

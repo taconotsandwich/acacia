@@ -69,6 +69,7 @@ pub(crate) fn install(
         return Err(InstallError::NotInstalled.into());
     }
     let root = acacia_dev_support::workspace_root()?;
+    let output_root = acacia_paths::engine_output_root(&root)?;
     let (signing, warning) = platform
         .is_macos()
         .then(|| MacosPackageOptions::for_install(options.signing_identity.as_deref(), &overrides))
@@ -78,13 +79,13 @@ pub(crate) fn install(
         eprintln!("warning: {warning}");
     }
     if let Some(signing) = &signing {
-        package::check_signing_identity(&root, signing)?;
+        package::check_signing_identity(&output_root, signing)?;
     }
     let output = build_bundle(release_build_args(), overrides.clone())?;
     let command = transaction::install(&output.bundle_path, &layout, |staged| {
         crate::dev_bundle::finish_native_libs(&root, &layout.bundle_at(staged))?;
         if let Some(signing) = &signing {
-            package::sign_macos_app(&root, staged, signing)?;
+            package::sign_macos_app(&output_root, staged, signing)?;
         }
         Ok(())
     })?;

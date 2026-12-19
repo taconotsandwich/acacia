@@ -129,32 +129,32 @@ pub(super) fn dev_identifier(tool: Tool) -> &'static str {
 
 /// Signs dev code with one identity and the dev entitlements.
 pub(super) struct DevSigner<'a> {
-    root: &'a Path,
+    output: &'a Path,
     identity: String,
     entitlements: PathBuf,
 }
 
 impl<'a> DevSigner<'a> {
-    pub(super) fn new(root: &'a Path, identity: String) -> Result<Self, BundleError> {
-        let entitlements = super::app_stage_dir(root).join("dev.entitlements");
+    pub(super) fn new(output: &'a Path, identity: String) -> Result<Self, BundleError> {
+        let entitlements = super::app_stage_dir(output).join("dev.entitlements");
         write_text_file(&entitlements, DEV_ENTITLEMENTS)?;
         Ok(Self {
-            root,
+            output,
             identity,
             entitlements,
         })
     }
 
     /// The signer for the resolved dev identity, or `None` when none resolves.
-    fn resolve(root: &'a Path) -> Result<Option<Self>, BundleError> {
+    fn resolve(output: &'a Path) -> Result<Option<Self>, BundleError> {
         dev_signing_identity()
-            .map(|identity| Self::new(root, identity))
+            .map(|identity| Self::new(output, identity))
             .transpose()
     }
 
     fn sign(&self, path: &Path, identifier: &str) -> Result<(), BundleError> {
         run_status(
-            self.root,
+            self.output,
             "codesign",
             &[
                 "--force".to_string(),
@@ -177,7 +177,7 @@ impl<'a> DevSigner<'a> {
             self.sign(&code, &identifier)?;
         }
         run_status(
-            self.root,
+            self.output,
             "codesign",
             &[
                 "--verify".to_string(),
@@ -198,8 +198,8 @@ impl<'a> DevSigner<'a> {
 /// bundle directory itself cannot be signed while its `Contents/MacOS` entries
 /// are symlinks, and is deliberately left alone. A dev install seals its
 /// real-file copy instead ([`seal_dev_app`]).
-pub(super) fn sign_dev_binaries(root: &Path, binaries: &[(&Path, &str)]) -> Result<(), BundleError> {
-    let Some(signer) = DevSigner::resolve(root)? else {
+pub(super) fn sign_dev_binaries(output: &Path, binaries: &[(&Path, &str)]) -> Result<(), BundleError> {
+    let Some(signer) = DevSigner::resolve(output)? else {
         return Ok(());
     };
     let identifiers: Vec<&str> = binaries.iter().map(|(_, identifier)| *identifier).collect();
@@ -252,8 +252,8 @@ pub(super) fn dev_app_signing_plan(app: &Path) -> Vec<(PathBuf, String)> {
 /// Seal an installed copy of the dev `.app` with the dev identity, so its
 /// bundle signatures cover the real files the copy holds rather than the
 /// staged symlinks. A no-op when no identity resolves.
-pub(crate) fn seal_dev_app(root: &Path, app: &Path) -> Result<(), BundleError> {
-    let Some(signer) = DevSigner::resolve(root)? else {
+pub(crate) fn seal_dev_app(output: &Path, app: &Path) -> Result<(), BundleError> {
+    let Some(signer) = DevSigner::resolve(output)? else {
         return Ok(());
     };
     println!(

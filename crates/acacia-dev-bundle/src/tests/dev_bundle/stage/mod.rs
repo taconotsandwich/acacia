@@ -30,7 +30,7 @@ fn macos_bundle_stages_nested_editor_helper_app_with_distinct_identity() {
     let identity = engine_checkout(root);
     let manifest_path = root.join("editor-package-build.json");
     std::fs::write(&manifest_path, b"{}").unwrap();
-    let app_dir = super::super::macos_app_dir(root);
+    let app_dir = super::super::macos_app_dir(&root.join("target"));
 
     stage_macos_acacia_bundle(
         &app_dir,
@@ -270,7 +270,7 @@ fn headless_profile_bundle_stages_the_cli_and_no_editor_artifacts() {
     assert!(!staged_bin.join("editor-package-build.json").exists());
     assert!(!bundle_dir.join("resources/editor-package-build.json").exists());
     assert!(
-        !super::super::macos_app_dir(root).exists(),
+        !super::super::macos_app_dir(&root.join("target")).exists(),
         "the headless bundle must not produce a macOS .app"
     );
 }
