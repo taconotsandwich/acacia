@@ -771,21 +771,64 @@ pub(super) fn input_prompts() {
             },
         ],
     );
+    let mut metrics = acacia_ui_paint::UIImageMetrics::default();
+    metrics.replace_resolved(&std::collections::HashMap::from([
+        (
+            UIImageSource::Asset(xbox_glyph.to_string()),
+            acacia_ui_paint::ResolvedUIImage {
+                uv_min: [0.0, 0.0],
+                uv_max: [1.0, 1.0],
+                size_px: [24.0, 24.0],
+            },
+        ),
+        (
+            UIImageSource::Asset(ps_glyph.to_string()),
+            acacia_ui_paint::ResolvedUIImage {
+                uv_min: [0.0, 0.0],
+                uv_max: [1.0, 1.0],
+                size_px: [32.0, 20.0],
+            },
+        ),
+    ]));
+    world.insert_resource(metrics);
     acacia_ui_mount::systems::prompt::ui_input_prompt_sync_system(&mut world);
+    ui_style_resolution_system(&mut world);
+    ui_layout_system(&mut world);
     let state = canvas(&world, entity);
     let active = node_index(&world, entity, "#active");
     let ps = node_index(&world, entity, "#ps");
     let plain = node_index(&world, entity, "#plain");
-    assert_eq!(state.direct_text_content(active).as_deref(), Some("A"));
-    assert_eq!(state.direct_text_content(ps).as_deref(), Some("Cross"));
+    let image_of = |kbd: u32| {
+        let children: Vec<u32> = state.view().element_children(kbd).collect();
+        assert_eq!(children.len(), 1, "a prompt holds one image");
+        assert_eq!(state.view().node(children[0]).tag, "img");
+        children[0]
+    };
+    let (active_image, ps_image) = (image_of(active), image_of(ps));
+    assert_eq!(state.direct_text_content(active), None);
+    assert_eq!(state.direct_text_content(ps), None);
     assert_eq!(
-        state.view().image_source(ps),
-        Some(&UIImageSource::Asset(ps_glyph.to_string()))
+        state.view().value(active_image, "src"),
+        Some(xbox_glyph.to_string().as_str())
     );
+    assert_eq!(state.view().value(active_image, "alt"), Some("A"));
+    assert_eq!(state.view().value(ps_image, "src"), Some(ps_glyph.to_string().as_str()));
+    assert_eq!(state.view().value(ps_image, "alt"), Some("Cross"));
+    assert_eq!(state.view().image_source(ps), None);
     assert_eq!(state.style(active).display, acacia_ui_style::Display::InlineBlock);
     assert_eq!(state.style(plain).display, acacia_ui_style::Display::Inline);
-    assert_eq!(state.view().image_source(plain), None);
+    assert_eq!(state.direct_text_content(plain).as_deref(), Some("Enter"));
+    assert_eq!(state.view().element_children(plain).count(), 0);
     assert_eq!(state.view().value(plain, "data-device-kind"), None);
+
+    let size = |node: u32| {
+        let rect = state.layout_rect(node).unwrap();
+        [rect.width, rect.height]
+    };
+    assert_eq!(size(active), [24.0, 24.0]);
+    assert_eq!(size(active_image), [24.0, 24.0]);
+    assert_eq!(size(ps), [32.0, 20.0]);
+    assert_eq!(size(ps_image), [32.0, 20.0]);
 }
 
 pub(super) fn widgets() {

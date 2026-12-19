@@ -83,10 +83,8 @@ fn screen_stack_push_replace_pop_restores_focus_and_visibility() {
 }
 
 #[test]
-fn input_prompt_sync_updates_runtime_text_and_glyph_asset_across_devices() {
+fn input_prompt_sync_keeps_one_glyph_image_child_across_devices() {
     use acacia_ui_api::input_port::{UIInputDeviceKind, UIInputPort, UIInputPromptInfo};
-    use acacia_ui_paint::UIImageSource;
-
     let doc = crate::test_support::document(
         r#"<!DOCTYPE html><html><body>
             <kbd id="active" acacia-input-action="UI/Submit"></kbd>
@@ -133,23 +131,28 @@ fn input_prompt_sync_updates_runtime_text_and_glyph_asset_across_devices() {
 
     crate::systems::prompt::ui_input_prompt_sync_system(&mut world);
 
-    let (active_node, ps_node) = {
+    let (active_node, ps_node, active_image, ps_image) = {
         let store = world.resource::<UIDocumentStore>();
         let state = store.get(canvas_entity).unwrap();
         let active_node = element(state, "#active");
         let ps_node = element(state, "#ps");
-        assert_eq!(state.direct_text_content(active_node).as_deref(), Some("A"));
+        let active_image = only_image_child(state, active_node);
+        assert_eq!(state.direct_text_content(active_node), None);
         assert_eq!(state.view().value(active_node, "data-device-kind"), Some("gamepad"));
-        assert_eq!(
-            state.view().image_source(active_node),
-            Some(&UIImageSource::Asset(xbox_glyph.to_string()))
-        );
-        assert_eq!(state.direct_text_content(ps_node).as_deref(), Some("Cross"));
-        assert_eq!(
-            state.view().image_source(ps_node),
-            Some(&UIImageSource::Asset(ps_glyph.to_string()))
-        );
-        (active_node, ps_node)
+        assert_eq!(state.view().value(active_node, "data-glyph"), Some(xbox_glyph.to_string().as_str()));
+        assert_eq!(state.view().value(active_image, "src"), Some(xbox_glyph.to_string().as_str()));
+        assert_eq!(state.view().value(active_image, "alt"), Some("A"));
+        assert!(state.is_visible_at(active_image));
+        assert_eq!(state.view().image_source(active_node), None);
+        let ps_image = only_image_child(state, ps_node);
+        assert_eq!(state.direct_text_content(ps_node), None);
+        assert_eq!(state.view().value(ps_image, "src"), Some(ps_glyph.to_string().as_str()));
+        assert_eq!(state.view().value(ps_image, "alt"), Some("Cross"));
+        let plain_node = element(state, "#plain");
+        assert_eq!(state.direct_text_content(plain_node).as_deref(), Some("Enter"));
+        assert_eq!(state.view().element_children(plain_node).count(), 0);
+        assert_eq!(state.view().value(plain_node, "data-device-kind"), None);
+        (active_node, ps_node, active_image, ps_image)
     };
 
     // Switch active device to KeyboardMouse -> #active updates live to Enter, while #ps keeps Cross.
@@ -182,10 +185,46 @@ fn input_prompt_sync_updates_runtime_text_and_glyph_asset_across_devices() {
 
     crate::systems::prompt::ui_input_prompt_sync_system(&mut world);
 
+    {
     let store = world.resource::<UIDocumentStore>();
     let state = store.get(canvas_entity).unwrap();
     assert_eq!(state.direct_text_content(active_node).as_deref(), Some("Enter"));
     assert_eq!(state.view().value(active_node, "data-device-kind"), Some("keyboard"));
-    assert_eq!(state.view().image_source(active_node), None);
-    assert_eq!(state.direct_text_content(ps_node).as_deref(), Some("Cross"));
+    assert_eq!(state.view().value(active_node, "data-glyph"), Some(""));
+    assert_eq!(state.view().element_children(active_node).count(), 1);
+    assert!(!state.is_visible_at(active_image), "no glyph hides the image");
+    assert_eq!(state.view().value(active_image, "src"), None);
+    assert_eq!(state.direct_text_content(ps_node), None);
+    assert_eq!(only_image_child(state, ps_node), ps_image);
+    assert_eq!(state.view().value(ps_image, "src"), Some(ps_glyph.to_string().as_str()));
+    }
+
+    // A glyph again shows the same child, now for the new binding.
+    let next_glyph = uuid::Uuid::new_v4();
+    world.resource_mut::<UIInputPort>().set_prompts(
+        Some("Xbox".to_owned()),
+        UIInputDeviceKind::Gamepad,
+        vec![UIInputPromptInfo {
+            action: "UI/Submit".to_owned(),
+            display_name: "B".to_owned(),
+            glyph_asset_id: Some(*next_glyph.as_bytes()),
+            device_kind: UIInputDeviceKind::Gamepad,
+            ..UIInputPromptInfo::default()
+        }],
+    );
+    crate::systems::prompt::ui_input_prompt_sync_system(&mut world);
+    let store = world.resource::<UIDocumentStore>();
+    let state = store.get(canvas_entity).unwrap();
+    assert_eq!(only_image_child(state, active_node), active_image);
+    assert!(state.is_visible_at(active_image));
+    assert_eq!(state.view().value(active_image, "src"), Some(next_glyph.to_string().as_str()));
+    assert_eq!(state.view().value(active_image, "alt"), Some("B"));
+    assert_eq!(state.direct_text_content(active_node), None);
+}
+
+fn only_image_child(state: &crate::MountedUIInstance, kbd: u32) -> u32 {
+    let children: Vec<u32> = state.view().element_children(kbd).collect();
+    assert_eq!(children.len(), 1, "a prompt holds one child");
+    assert_eq!(state.view().node(children[0]).tag, "img");
+    children[0]
 }

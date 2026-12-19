@@ -160,6 +160,14 @@ fn part_two_gallery_widget_css_classes_drive_and_revert_opacity() {
 
 #[test]
 fn part_two_gallery_screen_flow_and_input_prompt() {
+    fn prompt_image_alt(state: &acacia_ui_mount::MountedUIInstance, kbd: u32) -> Option<String> {
+        let view = state.view();
+        let mut children = view.element_children(kbd);
+        let image = children.next().filter(|&child| view.node(child).tag == "img")?;
+        assert!(children.next().is_none(), "a prompt holds one child");
+        view.value(image, "alt").map(str::to_owned)
+    }
+
     use acacia_input::{
         ControlPathInterner, InputDeviceId, InputProvider, RawInputEvent,
         mapping::ControlScheme,
@@ -247,7 +255,8 @@ fn part_two_gallery_screen_flow_and_input_prompt() {
         let prompt = base_st.dom().query_selector("#prompt-submit").unwrap();
         let ps = base_st.dom().query_selector("#prompt-ps").unwrap();
         assert_eq!(base_st.direct_text_content(prompt).as_deref(), Some("Enter"));
-        assert_eq!(base_st.direct_text_content(ps).as_deref(), Some("Cross"));
+        assert_eq!(base_st.direct_text_content(ps), None);
+        assert_eq!(prompt_image_alt(base_st, ps).as_deref(), Some("Cross"));
     }
 
     // Seed focus on #play, switch active scheme to PlayStation, push modal screen.
@@ -272,7 +281,8 @@ fn part_two_gallery_screen_flow_and_input_prompt() {
         let store = app.world.resource::<UIDocumentStore>();
         let base_st = store.get(base).unwrap();
         let prompt = base_st.dom().query_selector("#prompt-submit").unwrap();
-        assert_eq!(base_st.direct_text_content(prompt).as_deref(), Some("Cross"));
+        assert_eq!(base_st.direct_text_content(prompt), None);
+        assert_eq!(prompt_image_alt(base_st, prompt).as_deref(), Some("Cross"));
         assert_eq!(base_st.focused_node, None);
         let modal_st = store.get(modal).unwrap();
         let resume = modal_st.dom().query_selector("#resume").unwrap();

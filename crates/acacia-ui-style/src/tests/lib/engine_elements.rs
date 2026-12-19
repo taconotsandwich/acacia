@@ -45,3 +45,26 @@ fn an_author_rule_overrides_the_engine_element_sheet() {
     assert_eq!(resolve("acacia-tab-panel").display, crate::Display::Flex);
     assert_eq!(resolve("acacia-list-view").overflow_y, crate::Overflow::Hidden);
 }
+
+#[test]
+fn a_prompt_kbd_stacks_its_image_and_a_plain_kbd_keeps_html_boxes() {
+    let mut builder = TestDom::multi();
+    let root = builder.add_node("div", None, &[], None);
+    let prompt = builder.add_node("kbd", None, &[], Some(root));
+    builder.nodes[prompt as usize]
+        .attributes
+        .push(("acacia-input-action".to_owned(), "UI/Submit".to_owned()));
+    let prompt_image = builder.add_node("img", None, &[], Some(prompt));
+    let plain = builder.add_node("kbd", None, &[], Some(root));
+    let plain_image = builder.add_node("img", None, &[], Some(plain));
+    let dom = builder.build();
+
+    let root_style = resolve_style(&dom, root, None, &[]);
+    let resolve_in = |node, parent: &ComputedStyle| resolve_style(&dom, node, Some(parent), &[]);
+    let prompt_style = resolve_in(prompt, &root_style);
+    let plain_style = resolve_in(plain, &root_style);
+    assert_eq!(prompt_style.display, crate::Display::InlineBlock);
+    assert_eq!(resolve_in(prompt_image, &prompt_style).display, crate::Display::Block);
+    assert_eq!(plain_style.display, crate::Display::Inline);
+    assert_eq!(resolve_in(plain_image, &plain_style).display, crate::Display::Inline);
+}

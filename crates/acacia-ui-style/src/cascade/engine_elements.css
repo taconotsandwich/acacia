@@ -12,6 +12,7 @@ acacia-split-view[aria-orientation="vertical"] { flex-direction: column !importa
 acacia-split-view > * { min-width: 0; }
 acacia-split-view[aria-orientation="vertical"] > * { min-width: auto; min-height: 0; }
 kbd[acacia-input-action] { display: inline-block; }
+kbd[acacia-input-action] > img { display: block; }
 acacia-list-view, acacia-tree-view, table[acacia-items] { position: relative; display: block; overflow-y: auto; }
 table[acacia-items] > thead { display: block; }
 table[acacia-items] tr { display: flex; flex-direction: row; }
