@@ -9,11 +9,8 @@ namespace Acacia.Engine;
 /// </summary>
 public sealed partial class Transform3D : Component3D
 {
-    internal readonly Entity _entity;
-
     internal Transform3D(Entity entity)
     {
-        _entity = entity;
         Entity = entity;
         Transform3D = this;
     }
@@ -25,9 +22,6 @@ public sealed partial class Transform3D : Component3D
             ?? throw new InvalidOperationException("Cannot create a Transform3D wrapper for a null entity.")
         );
     }
-
-    /// <summary>Whether this transform's node is still alive.</summary>
-    public new bool IsAlive => EntityGuards.IsAlive(_entity);
 
     /// <summary>Get or set this node's world-space position.</summary>
     public System.Numerics.Vector3 WorldPosition
@@ -76,15 +70,15 @@ public sealed partial class Transform3D : Component3D
     ) GetWorldTransform()
     {
         EnsureAlive();
-        if (TransformFrameCache.TryReadWorld3D(_entity, out var cached))
+        if (TransformFrameCache.TryReadWorld3D(Entity, out var cached))
             return FromFfiTransform(cached);
 
         unsafe
         {
             FfiTransform3D t;
-            var status = NativeMethods.acacia_transform3d_get_world(_entity, (IntPtr)(&t));
+            var status = NativeMethods.acacia_transform3d_get_world(Entity, (IntPtr)(&t));
             ThrowIfFailed(status, "Failed to read world transform");
-            TransformFrameCache.StoreWorld3D(_entity, t);
+            TransformFrameCache.StoreWorld3D(Entity, t);
             return FromFfiTransform(t);
         }
     }
@@ -97,15 +91,15 @@ public sealed partial class Transform3D : Component3D
     ) GetLocalTransform()
     {
         EnsureAlive();
-        if (TransformFrameCache.TryReadLocal3D(_entity, out var cached))
+        if (TransformFrameCache.TryReadLocal3D(Entity, out var cached))
             return FromFfiTransform(cached);
 
         unsafe
         {
             FfiTransform3D t;
-            var status = NativeMethods.acacia_transform3d_get(_entity, (IntPtr)(&t));
+            var status = NativeMethods.acacia_transform3d_get(Entity, (IntPtr)(&t));
             ThrowIfFailed(status, "Failed to read local transform");
-            TransformFrameCache.StoreLocal3D(_entity, t);
+            TransformFrameCache.StoreLocal3D(Entity, t);
             return FromFfiTransform(t);
         }
     }
@@ -121,10 +115,10 @@ public sealed partial class Transform3D : Component3D
         unsafe
         {
             var t = ToFfiTransform(position, rotation, scale);
-            if (TransformFrameCache.TryQueueLocal3D(_entity, t))
+            if (TransformFrameCache.TryQueueLocal3D(Entity, t))
                 return;
 
-            var status = NativeMethods.acacia_transform3d_set(_entity, (IntPtr)(&t));
+            var status = NativeMethods.acacia_transform3d_set(Entity, (IntPtr)(&t));
             ThrowIfFailed(status, "Failed to write local transform");
         }
     }
@@ -145,9 +139,9 @@ public sealed partial class Transform3D : Component3D
         unsafe
         {
             var transform = ToFfiTransform(position, rotation, scale);
-            var status = NativeMethods.acacia_transform3d_teleport(_entity, (IntPtr)(&transform));
+            var status = NativeMethods.acacia_transform3d_teleport(Entity, (IntPtr)(&transform));
             ThrowIfFailed(status, "Failed to teleport local transform");
-            TransformFrameCache.RecordTeleport3D(_entity, transform);
+            TransformFrameCache.RecordTeleport3D(Entity, transform);
         }
     }
 
@@ -370,7 +364,7 @@ public sealed partial class Transform3D : Component3D
                 var transform = transforms[i];
                 if (transform is null)
                     throw new ArgumentException("Transform batch contains a null transform.", nameof(transforms));
-                entities[i] = transform._entity;
+                entities[i] = transform.Entity;
                 ffiTransforms[i] = ToFfiTransform(poses[i].Position, poses[i].Rotation, poses[i].Scale);
             }
 
@@ -419,7 +413,7 @@ public sealed partial class Transform3D : Component3D
                 var transform = transforms[i];
                 if (transform is null)
                     throw new ArgumentException("Transform batch contains a null transform.", nameof(transforms));
-                entities[i] = transform._entity;
+                entities[i] = transform.Entity;
             }
 
             unsafe
@@ -636,7 +630,7 @@ public sealed partial class Transform3D : Component3D
         out System.Numerics.Vector3 scale
     )
     {
-        var parent = NativeMethods.acacia_entity_get_parent(_entity);
+        var parent = NativeMethods.acaciaEntity_get_parent(Entity);
         // A general parent has no world pose: this node is a transform root.
         if (parent.Bits == 0 || Node.IsGeneralNode(parent))
         {
@@ -663,7 +657,7 @@ public sealed partial class Transform3D : Component3D
         }
     }
 
-    private void EnsureAlive() => EntityGuards.EnsureAlive(_entity);
+    private void EnsureAlive() => EntityGuards.EnsureAlive(Entity);
 
     private static void ThrowIfFailed(StatusCode status, string message)
     {
@@ -692,7 +686,7 @@ public sealed partial class Transform3D : Component3D
             var transform = transforms[i];
             if (transform is null)
                 throw new ArgumentException("Transform batch contains a null transform.", nameof(transforms));
-            entities[i] = transform._entity;
+            entities[i] = transform.Entity;
         }
     }
 

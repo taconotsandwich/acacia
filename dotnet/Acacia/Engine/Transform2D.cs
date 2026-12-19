@@ -10,11 +10,8 @@ namespace Acacia.Engine;
 /// </summary>
 public sealed partial class Transform2D : Component2D
 {
-    internal readonly Entity _entity;
-
     internal Transform2D(Entity entity)
     {
-        _entity = entity;
         Entity = entity;
         Transform2D = this;
     }
@@ -26,9 +23,6 @@ public sealed partial class Transform2D : Component2D
             ?? throw new InvalidOperationException("Cannot create a Transform2D wrapper for a null entity.")
         );
     }
-
-    /// <summary>Whether this transform's node is still alive.</summary>
-    public new bool IsAlive => EntityGuards.IsAlive(_entity);
 
     /// <summary>Get or set this node's local-space 2D position.</summary>
     public Vector2 LocalPosition
@@ -140,15 +134,15 @@ public sealed partial class Transform2D : Component2D
     public (Vector2 Position, float Rotation, Vector2 Scale) GetLocalTransform()
     {
         EnsureAlive();
-        if (TransformFrameCache.TryReadLocal2D(_entity, out var cached))
+        if (TransformFrameCache.TryReadLocal2D(Entity, out var cached))
             return FromFfiTransform(cached);
 
         unsafe
         {
             FfiTransform2D t;
-            var status = NativeMethods.acacia_transform2d_get(_entity, (IntPtr)(&t));
+            var status = NativeMethods.acacia_transform2d_get(Entity, (IntPtr)(&t));
             ThrowIfFailed(status, "Failed to read local transform");
-            TransformFrameCache.StoreLocal2D(_entity, t);
+            TransformFrameCache.StoreLocal2D(Entity, t);
             return FromFfiTransform(t);
         }
     }
@@ -160,10 +154,10 @@ public sealed partial class Transform2D : Component2D
         unsafe
         {
             var t = ToFfiTransform(position, rotation, scale);
-            if (TransformFrameCache.TryQueueLocal2D(_entity, t))
+            if (TransformFrameCache.TryQueueLocal2D(Entity, t))
                 return;
 
-            var status = NativeMethods.acacia_transform2d_set(_entity, (IntPtr)(&t));
+            var status = NativeMethods.acacia_transform2d_set(Entity, (IntPtr)(&t));
             ThrowIfFailed(status, "Failed to write local transform");
         }
     }
@@ -458,7 +452,7 @@ public sealed partial class Transform2D : Component2D
                 var transform = transforms[i];
                 if (transform is null)
                     throw new ArgumentException("Transform batch contains a null transform.", nameof(transforms));
-                entities[i] = transform._entity;
+                entities[i] = transform.Entity;
                 ffiTransforms[i] = ToFfiTransform(poses[i].Position, poses[i].Rotation, poses[i].Scale);
             }
 
@@ -559,7 +553,7 @@ public sealed partial class Transform2D : Component2D
                 var transform = transforms[i];
                 if (transform is null)
                     throw new ArgumentException("Transform batch contains a null transform.", nameof(transforms));
-                entities[i] = transform._entity;
+                entities[i] = transform.Entity;
             }
 
             unsafe
@@ -593,22 +587,22 @@ public sealed partial class Transform2D : Component2D
     public (Vector2 Position, float Rotation, Vector2 Scale) GetWorldTransform()
     {
         EnsureAlive();
-        if (TransformFrameCache.TryReadWorld2D(_entity, out var cached))
+        if (TransformFrameCache.TryReadWorld2D(Entity, out var cached))
             return FromFfiTransform(cached);
 
         unsafe
         {
             FfiTransform2D t;
-            var status = NativeMethods.acacia_transform2d_get_world(_entity, (IntPtr)(&t));
+            var status = NativeMethods.acacia_transform2d_get_world(Entity, (IntPtr)(&t));
             ThrowIfFailed(status, "Failed to read world transform");
-            TransformFrameCache.StoreWorld2D(_entity, t);
+            TransformFrameCache.StoreWorld2D(Entity, t);
             return FromFfiTransform(t);
         }
     }
 
     private bool TryGetParentWorldTransform(out Vector2 position, out float rotation, out Vector2 scale)
     {
-        var parent = NativeMethods.acacia_entity_get_parent(_entity);
+        var parent = NativeMethods.acaciaEntity_get_parent(Entity);
         // A general parent has no world pose: this node is a transform root.
         if (parent.Bits == 0 || Node.IsGeneralNode(parent))
         {
@@ -635,7 +629,7 @@ public sealed partial class Transform2D : Component2D
         }
     }
 
-    private void EnsureAlive() => EntityGuards.EnsureAlive(_entity);
+    private void EnsureAlive() => EntityGuards.EnsureAlive(Entity);
 
     private static void ThrowIfFailed(StatusCode status, string message)
     {
@@ -664,7 +658,7 @@ public sealed partial class Transform2D : Component2D
             var transform = transforms[i];
             if (transform is null)
                 throw new ArgumentException("Transform batch contains a null transform.", nameof(transforms));
-            entities[i] = transform._entity;
+            entities[i] = transform.Entity;
         }
     }
 

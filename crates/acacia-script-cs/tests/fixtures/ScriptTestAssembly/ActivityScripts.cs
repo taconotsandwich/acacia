@@ -14,7 +14,7 @@ internal static class ActivityLog
     private static bool? _request;
 
     internal static void Add(string tag, Entity node) =>
-        Events.Add($"{tag}@{(uint)node.Inner.Bits}");
+        Events.Add($"{tag}@{(uint)node.Bits}");
 
     internal static string Take()
     {

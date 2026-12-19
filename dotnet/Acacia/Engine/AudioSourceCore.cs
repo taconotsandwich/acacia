@@ -3,11 +3,9 @@ using Acacia.Engine.Audio;
 
 namespace Acacia.Engine;
 
-internal sealed class AudioSourceCore(Entity entityRef, AudioSourceVtable vtable)
+internal sealed class AudioSourceCore(Entity entity, AudioSourceVtable vtable)
 {
-    private Entity Entity => entityRef;
-
-    internal bool HasSound => AudioGuards.ReadBoolByte(vtable.HasSound(Entity), nameof(HasSound));
+    internal bool HasSound => AudioGuards.ReadBoolByte(vtable.HasSound(entity), nameof(HasSound));
 
     internal AudioBusId Bus
     {
@@ -35,7 +33,7 @@ internal sealed class AudioSourceCore(Entity entityRef, AudioSourceVtable vtable
             uint voiceId;
             AudioInterop.Check(
                 vtable.Play(
-                    Entity,
+                    entity,
                     0,
                     (nint)(&ffiOptions),
                     scope.SpatializerName,
@@ -64,20 +62,20 @@ internal sealed class AudioSourceCore(Entity entityRef, AudioSourceVtable vtable
         if (sound.Handle == 0)
             throw new InvalidOperationException("Audio asset has no loaded handle.");
 
-        AudioInterop.Check(vtable.SetSound(Entity, sound.Handle), $"{vtable.Label} sound assignment failed");
+        AudioInterop.Check(vtable.SetSound(entity, sound.Handle), $"{vtable.Label} sound assignment failed");
     }
 
-    internal void ClearSound() => AudioInterop.Check(vtable.ClearSound(Entity), $"{vtable.Label} sound clear failed");
+    internal void ClearSound() => AudioInterop.Check(vtable.ClearSound(entity), $"{vtable.Label} sound clear failed");
 
     internal void StopAll(float fadeSeconds) =>
         AudioInterop.Check(
-            vtable.StopAll(Entity, AudioVoice.SecondsToMilliseconds(fadeSeconds)),
+            vtable.StopAll(entity, AudioVoice.SecondsToMilliseconds(fadeSeconds)),
             $"{vtable.Label} stop failed"
         );
 
-    internal void PauseAll() => AudioInterop.Check(vtable.PauseAll(Entity), $"{vtable.Label} pause failed");
+    internal void PauseAll() => AudioInterop.Check(vtable.PauseAll(entity), $"{vtable.Label} pause failed");
 
-    internal void ResumeAll() => AudioInterop.Check(vtable.ResumeAll(Entity), $"{vtable.Label} resume failed");
+    internal void ResumeAll() => AudioInterop.Check(vtable.ResumeAll(entity), $"{vtable.Label} resume failed");
 
     internal bool IsPlaying => ReadData().IsPlaying != 0;
 
@@ -173,10 +171,10 @@ internal sealed class AudioSourceCore(Entity entityRef, AudioSourceVtable vtable
                 MinDistance = data.MinDistance,
                 MaxDistance = data.MaxDistance,
                 Mode = (AudioAttenuationMode)data.FalloffModel,
-                Curve = data.FalloffModel == 4 ? AudioAttenuation.ReadCurve(entityRef, vtable.Is3D) : null,
+                Curve = data.FalloffModel == 4 ? AudioAttenuation.ReadCurve(entity, vtable.Is3D) : null,
             };
         }
-        set => value.WriteSource(entityRef, vtable.Is3D);
+        set => value.WriteSource(entity, vtable.Is3D);
     }
 
     internal AudioCone? GetCone(Vector3 forward)
@@ -232,7 +230,7 @@ internal sealed class AudioSourceCore(Entity entityRef, AudioSourceVtable vtable
     private unsafe FfiAudioSource ReadData()
     {
         FfiAudioSource data;
-        AudioInterop.Check(vtable.Get(Entity, (nint)(&data)), $"{vtable.Label} read failed");
+        AudioInterop.Check(vtable.Get(entity, (nint)(&data)), $"{vtable.Label} read failed");
         AudioGuards.RequireSourceData(data, vtable.TypeName);
         return data;
     }
@@ -241,6 +239,6 @@ internal sealed class AudioSourceCore(Entity entityRef, AudioSourceVtable vtable
     {
         AudioGuards.RequireSourceData(data, vtable.TypeName);
         FfiAudioSource mutable = data;
-        AudioInterop.Check(vtable.Set(Entity, (nint)(&mutable)), $"{vtable.Label} write failed");
+        AudioInterop.Check(vtable.Set(entity, (nint)(&mutable)), $"{vtable.Label} write failed");
     }
 }

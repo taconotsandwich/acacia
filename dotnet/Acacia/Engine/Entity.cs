@@ -1,9 +1,11 @@
+using System.Runtime.InteropServices;
+
 namespace Acacia.Engine;
 
 /// <summary>
 /// A lightweight reference to an entity in the ECS world.
 /// </summary>
-[System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+[StructLayout(LayoutKind.Sequential)]
 public readonly struct Entity : IEquatable<Entity>
 {
     internal readonly ulong Bits;
