@@ -13,6 +13,8 @@ use crate::{AcaciaRenderFeature, AcaciaRenderFeatureConfig, RenderPassEvent, Ren
 mod logs;
 #[path = "order.rs"]
 mod order;
+#[path = "quality.rs"]
+mod quality;
 
 /// A feature that only has to be present, drawn among the post effects. One
 /// the device cannot draw says so, and one that draws on one path only says

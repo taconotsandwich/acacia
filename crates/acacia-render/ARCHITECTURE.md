@@ -37,7 +37,7 @@ Package: `acacia-rendering`. Zone: runtime.
 | `capture`, `scene_color`, `screen_capture` | `SCENE_COLOR_GRAPH_TEXTURE`, capture outputs, `ScreenCaptureRequests` |
 | `depth_resolve`, `filters`, `keyed_sort`, `immediate` | `DepthResolveGpu`; `FilterGpu`, `FilterGpuError` and pass helpers; `KeyedSort`, deterministic 1–4-word bitonic sort (`KeyedSortLayout`, `KeyedSortPass`); `AcaciaImmediateDepthFeature`, `AcaciaImmediateOverlayFeature`; `AcaciaSelectionOutlineFeature`, which draws the `SelectionOutline` resource's shapes into a mask depth-tested against the scene, then rings the mask over the frame target (`src/immediate/outline.rs`, `shaders/render/selection_outline.wgsl`) |
 | `material`, `render_texture_asset`, `texture_upload` | Material shader and instance records, `MaterialPropertyValueError`, and loaders; `MaterialPassTag`, the open name renderers draw passes by (an untagged pass is opaque), and with `authoring` `material_pass_tag_diagnostics`, the tags a renderer skips (each built-in renderer accepts the built-in tags); `RenderTextureAsset`; mip-chain uploads |
-| `settings`, `target_settings`, `sort_layers`, `sort_key`, `environment_effects` | `AcaciaRenderPipelineAsset`, `RenderTargetSettings`, `SortLayers`; the `u128` sprite sort key; `EnvironmentEffects` |
+| `settings`, `target_settings`, `sort_layers`, `sort_key`, `environment_effects` | `AcaciaRenderPipelineAsset` with its `AcaciaRenderQualityLevel`s (`src/settings/quality_level.rs`), `RenderTargetSettings`, `SortLayers`; the `u128` sprite sort key; `EnvironmentEffects` |
 | `shader_registry` | `VARIANT_SETS` and `SHARED_VARIANT_SETS`, with `shader-authoring` |
 | `src/script.rs` | Explicit opt-in script API re-exports |
 
@@ -49,7 +49,7 @@ Package: `acacia-rendering`. Zone: runtime.
   `produces` slots, jitter, `reads_motion`, per-frame and on-demand flags.
 - `AcaciaRenderer`: one renderer's features, each placed once, when added, by its
   `RenderPassEvent`, then order, then id; one with no event draws where it was added.
-  `CameraRenderers` holds baked and camera-kind renderers; outputs pick renderer, else kind, else live.
+  `CameraRenderers` holds baked and camera-kind renderers and the quality level; outputs pick renderer, else kind, else live.
 - `AcaciaRenderPipelineFrame`: one frame of a render system; `render_output`
   draws one camera output.
 - `FrameTarget`: the texture a frame draws into (`FrameTargetKind`) and
@@ -60,7 +60,8 @@ Package: `acacia-rendering`. Zone: runtime.
 ## Flow
 
 1. `RenderCorePlugin` registers the settings, resources and asset
-   loaders. `EarlyUpdate` prepares the depth resolve, filter and
+   loaders. `EarlyUpdate` assembles the renderers again at a quality level
+   set since the last frame and prepares the depth resolve, filter and
    immediate GPU state once a device exists; `PreRender` begins the
    frame target and prepares zones after `PropagateTransforms`.
 2. `render_pipeline_system` calls `drive_render_pipeline` (skips without
@@ -92,7 +93,7 @@ Package: `acacia-rendering`. Zone: runtime.
 3. Sampling multisampled depth inserts a nearest-sample resolve before
    it; missing `DepthResolveGpu` fails with `DepthResolveUnavailable`.
 4. Features live downstream: packages register constructors, kind renderers and settings hooks, and players and World Views compose with `assemble_renderers`, again from the registrations on each call; a later registration logs `RegisteredAfterAssembly`. An entry's `event` and
-   `order` override its feature's; placing a feature with no event fails with `MissingFeatureEvent`.
+   `order` override its feature's; placing a feature with no event fails with `MissingFeatureEvent`. Assembly runs at the quality level `CameraRenderers::set_quality_level` set, else the last whose minimum features the device has; a level changes only the defaults, substitutions and render target values it sets, so without levels nothing changes.
 5. A failed output records its error on the `FrameTarget` and a lost
    device skips the work; neither panics.
 6. Captures render at full scale and never jitter.
@@ -145,5 +146,5 @@ Package: `acacia-rendering`. Zone: runtime.
 
 ## Entry points
 
-- `RenderCorePlugin`, `render_pipeline_system`, `drive_render_pipeline`, `config::assemble_renderers`; `RenderFeatureConstructorRegistry::ensure_in`, `RenderOutputPreparers::{register, register_frame, register_before_cameras}`, `CameraRenderers::{register_kind_cameras, register_kind_settings}`.
+- `RenderCorePlugin`, `render_pipeline_system`, `drive_render_pipeline`, `config::assemble_renderers`; `RenderFeatureConstructorRegistry::ensure_in`, `RenderOutputPreparers::{register, register_frame, register_before_cameras}`, `CameraRenderers::{register_kind_cameras, register_kind_settings, set_quality_level}`.
 - `script`: opt-in script surface re-exporting camera, sampler and `ScreenSize` types.

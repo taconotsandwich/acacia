@@ -505,3 +505,82 @@ fn a_2d_only_build_bakes_no_3d_renderer() {
         [RENDERER_ASSET_ID.parse::<AssetId>().unwrap()]
     );
 }
+
+/// Author the two-family project with `levels`, the TOML of its quality
+/// levels, after its defaults.
+fn write_quality_level_project(project_dir: &std::path::Path, levels: &str) {
+    write_two_family_renderer_project(project_dir, "\"acacia-rendering2d\"");
+    write_settings_file(
+        project_dir,
+        "settings/project/render_pipeline.acaciadata",
+        &format!(
+            "type = \"AcaciaRenderPipelineAsset\"\ndefault_camera2d_renderer = \"{RENDERER_ASSET_ID}\"\ndefault_camera3d_renderer = \"{RENDERER_3D_ID}\"\n{levels}"
+        ),
+    );
+}
+
+fn quality_level_build(project_dir: &std::path::Path) -> Result<(), String> {
+    let ctx = BuildContext::new(
+        project_dir,
+        BuildProfile::Dev,
+        TargetPlatform::Linux,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
+    step_write_runtime_manifest(&ctx).map_err(|error| error.to_string())?;
+    let manifest = decode_runtime_manifest(&ctx);
+    let level_ids = |level: &acacia_loader::BakedQualityLevel| (level.defaults.clone(), level.substitutions.clone());
+    let levels: Vec<_> = manifest.renderers.quality_levels.iter().map(level_ids).collect();
+    let renderer_2d: AssetId = RENDERER_ASSET_ID.parse().unwrap();
+    let second_2d: AssetId = SECOND_RENDERER_2D_ID.parse().unwrap();
+    assert_eq!(
+        levels,
+        [
+            (vec![second_2d], Vec::new()),
+            (Vec::new(), vec![(renderer_2d, second_2d)]),
+        ],
+        "a 2D build bakes what each level selects of the 2D renderers, and nothing of the 3D ones"
+    );
+    assert_eq!(
+        baked_renderer_ids(&manifest),
+        sorted_ids(&[RENDERER_ASSET_ID, SECOND_RENDERER_2D_ID])
+    );
+    Ok(())
+}
+
+#[test]
+fn quality_levels_bake_the_renderers_they_select_of_each_drawn_kind() {
+    let dir = tempfile::tempdir().unwrap();
+    write_quality_level_project(
+        dir.path(),
+        &format!(
+            "\n[[quality_levels]]\ndefault_camera2d_renderer = \"{SECOND_RENDERER_2D_ID}\"\ndefault_camera3d_renderer = \"{RENDERER_3D_ID}\"\nsample_count = 1\n\n[[quality_levels]]\nrender_scale = 0.5\n[quality_levels.renderer_substitutions]\n\"{RENDERER_ASSET_ID}\" = \"{SECOND_RENDERER_2D_ID}\"\n\"{RENDERER_3D_ID}\" = \"{RENDERER_3D_ID}\"\n"
+        ),
+    );
+
+    quality_level_build(dir.path()).unwrap();
+}
+
+#[test]
+fn a_quality_level_substitute_must_be_a_registered_renderer_of_the_same_kind() {
+    for (substitute, expected) in [
+        (RENDERER_3D_ID, "another camera kind"),
+        (
+            "9d0c5a7e-2b41-4f8e-a6d3-c17b0e5f9a24",
+            "is not registered in the project import registry",
+        ),
+    ] {
+        let dir = tempfile::tempdir().unwrap();
+        write_quality_level_project(
+            dir.path(),
+            &format!(
+                "\n[[quality_levels]]\n[quality_levels.renderer_substitutions]\n\"{RENDERER_ASSET_ID}\" = \"{substitute}\"\n"
+            ),
+        );
+
+        let error = quality_level_build(dir.path()).expect_err("the substitute is rejected");
+
+        assert!(error.contains(expected), "{substitute}: {error}");
+    }
+}

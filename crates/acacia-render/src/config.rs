@@ -17,6 +17,7 @@ pub mod settings;
 mod validation;
 
 pub use assembly::assemble_renderers;
+pub(crate) use assembly::switch_quality_level;
 pub use catalog::{
     AuthoredFeatureDescriptor, AuthoredFeatureDomain, authored_feature_catalog, authored_feature_descriptor,
     authored_feature_required_package,

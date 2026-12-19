@@ -107,7 +107,7 @@ pub use pipeline::{
 pub use plugin::RenderCorePlugin;
 pub use resource::{ResourceSizing, VirtualResourceDesc, VirtualResourceId};
 pub use screen::ScreenSize;
-pub use settings::AcaciaRenderPipelineAsset;
+pub use settings::{AcaciaRenderPipelineAsset, AcaciaRenderQualityLevel};
 pub use sort_layers::{SortLayerSettings, SortLayers, UnknownSortLayer};
 pub use target_settings::RenderTargetSettings;
 pub use timestamp_frame::TimestampFrame;
