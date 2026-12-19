@@ -20,14 +20,13 @@ use acacia_net::prediction::{
     ServerSnapshot,
 };
 use acacia_net::{ChannelKind, NetInbox, NetMessage, NetPlugin, NetSession};
-use serde::{Deserialize, Serialize};
 
-#[derive(NetMessage, Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(NetMessage, Debug, Clone, PartialEq)]
 struct PlayerInput {
     dx: i32,
 }
 
-#[derive(NetMessage, Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(NetMessage, Debug, Clone, PartialEq)]
 struct PlayerState {
     x: i32,
 }

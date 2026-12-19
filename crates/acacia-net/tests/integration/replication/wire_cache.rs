@@ -12,7 +12,7 @@ use super::*;
 
 #[test]
 fn replication_wire_rejects_oversize_vec_header() {
-    use acacia_net::core::codec::decode_bounded;
+    use acacia_net::core::codec::{decode_payload, encode, try_decode_frame};
     use acacia_net::replication::{DeltaEntry, ReplicationMessage};
 
     // Build a real, well-formed ReplicationMessage so the surrounding bytes
@@ -29,7 +29,9 @@ fn replication_wire_rejects_oversize_vec_header() {
             payload: vec![],
         }],
     };
-    let mut bytes = acacia_net::core::codec::encode_bounded_value(&msg).expect("serialize");
+    let mut encoded = encode(acacia_net::ChannelKind::ReliableOrdered, &msg).unwrap();
+    let frame = try_decode_frame(&mut encoded).unwrap().unwrap();
+    let mut bytes = frame.payload.to_vec();
 
     // Layout for these one-byte postcard varints:
     //   bytes[0]    = tick (42)
@@ -63,8 +65,8 @@ fn replication_wire_rejects_oversize_vec_header() {
         "tampered buffer should still be tiny; got {}",
         bytes.len()
     );
-    let err =
-        decode_bounded::<ReplicationMessage>(&bytes).expect_err("crafted oversize Vec header must fail to deserialize");
+    let err = decode_payload::<ReplicationMessage>(&frame.header, &bytes)
+        .expect_err("crafted oversize Vec header must fail to deserialize");
     // The error should surface as a Codec error. We do not pin the postcard
     // error string; the contract is that decoding fails instead of allocating
     // space for 1e6 entries.

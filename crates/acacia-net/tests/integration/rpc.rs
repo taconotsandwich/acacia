@@ -26,7 +26,6 @@ use acacia_net::{
     ServerRpc, broadcast_rpc,
 };
 use glam::Vec3;
-use serde::{Deserialize, Serialize};
 
 #[cfg(feature = "authority")]
 use acacia_net::NetworkOwner;
@@ -35,7 +34,7 @@ use acacia_net::NetworkOwner;
 // Canonical RPC types (RequestFire / PlayMuzzleFlash).
 // ---------------------------------------------------------------------------
 
-#[derive(ServerRpc, Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(ServerRpc, Debug, Clone, PartialEq)]
 struct RequestFire {
     dir: Vec3,
     /// The entity the client claims to be acting on behalf of. Carried
@@ -44,7 +43,7 @@ struct RequestFire {
     target_entity_bits: u64,
 }
 
-#[derive(ClientRpc, Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(ClientRpc, Debug, Clone, PartialEq)]
 struct PlayMuzzleFlash {
     pos: Vec3,
 }

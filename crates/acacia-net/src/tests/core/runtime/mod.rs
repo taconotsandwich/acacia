@@ -1,20 +1,20 @@
 use super::*;
 use crate::core::error::DisconnectReason;
-use serde::{Deserialize, Deserializer, Serialize};
+use crate::core::net_serializable::{NetCodecError, NetReader, NetWriter};
+use crate::core::wire::NetWire;
 use std::sync::atomic::AtomicUsize;
 
 static DECODE_CALLS: AtomicUsize = AtomicUsize::new(0);
 
-#[derive(Serialize)]
 struct DecodeProbe(u8);
 
-impl<'de> Deserialize<'de> for DecodeProbe {
-    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
-    where
-        D: Deserializer<'de>,
-    {
+impl NetWire for DecodeProbe {
+    fn encode(&self, w: &mut NetWriter<'_>) -> Result<(), NetCodecError> {
+        self.0.encode(w)
+    }
+    fn decode(r: &mut NetReader<'_>) -> Result<Self, NetCodecError> {
         DECODE_CALLS.fetch_add(1, Ordering::Relaxed);
-        u8::deserialize(deserializer).map(Self)
+        u8::decode(r).map(Self)
     }
 }
 
@@ -303,7 +303,7 @@ fn typed_decode_is_skipped_when_global_wire_budget_is_full() {
         .store(TYPED_INBOX_GLOBAL_BYTE_CAPACITY, Ordering::Relaxed);
 
     DECODE_CALLS.store(0, Ordering::Relaxed);
-    let payload = crate::core::codec::encode_bounded_value(&DecodeProbe(9)).unwrap();
+    let payload = crate::core::wire::encode(&DecodeProbe(9)).unwrap();
     let header = FrameHeader {
         flags: 0,
         channel: ChannelKind::ReliableOrdered,

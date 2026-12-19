@@ -246,7 +246,7 @@ pub fn encode_bounded_value_into<T: Serialize>(value: &T, output: &mut Vec<u8>) 
 /// Returns `NetError::FrameTooLarge` when the post-encode payload would
 /// exceed [`MAX_APPLICATION_PAYLOAD_BYTES`].
 pub fn encode<T: NetMessage>(channel: ChannelKind, msg: &T) -> Result<Bytes, NetError> {
-    let payload = postcard::to_allocvec(msg).map_err(|error| NetError::Codec(error.to_string()))?;
+    let payload = super::wire::encode(msg).map_err(|error| NetError::Codec(error.to_string()))?;
 
     // The send-side cap is explicit and checked *before* compression on
     // purpose: a highly compressible oversize message must not sneak under
@@ -385,7 +385,7 @@ pub fn decode_payload<T: NetMessage>(header: &FrameHeader, payload: &[u8]) -> Re
         std::borrow::Cow::Borrowed(payload)
     };
 
-    decode_bounded::<T>(&raw)
+    super::wire::decode(&raw).map_err(|error| NetError::Codec(error.to_string()))
 }
 
 #[cfg(test)]

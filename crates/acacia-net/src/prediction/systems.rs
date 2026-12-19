@@ -259,21 +259,33 @@ pub fn net_reconcile_system<S>(
 /// server can echo `last_processed_input` back. `InputEnvelope<I>`
 /// implements `NetMessage` via the same generic trick `ServerSnapshot`
 /// uses (`MessageTypeId` derived from outer-path + `<I>` suffix).
-#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+#[derive(Debug, Clone)]
 pub struct InputEnvelope<I> {
     pub seq: InputSeq,
     pub input: I,
 }
 
+impl<I: crate::core::wire::NetWire> crate::core::wire::NetWire for InputEnvelope<I> {
+    fn encode(
+        &self,
+        w: &mut crate::core::net_serializable::NetWriter<'_>,
+    ) -> Result<(), crate::core::net_serializable::NetCodecError> {
+        self.seq.encode(w)?;
+        self.input.encode(w)
+    }
+    fn decode(
+        r: &mut crate::core::net_serializable::NetReader<'_>,
+    ) -> Result<Self, crate::core::net_serializable::NetCodecError> {
+        Ok(Self {
+            seq: InputSeq::decode(r)?,
+            input: I::decode(r)?,
+        })
+    }
+}
+
 impl<I> crate::core::message::NetMessage for InputEnvelope<I>
 where
-    I: crate::core::message::NetMessage
-        + Clone
-        + Send
-        + Sync
-        + 'static
-        + serde::Serialize
-        + for<'de> serde::Deserialize<'de>,
+    I: crate::core::message::NetMessage + Clone,
 {
     fn type_id() -> crate::core::message::MessageTypeId {
         let module = "acacia_net::prediction::systems";

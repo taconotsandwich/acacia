@@ -274,3 +274,64 @@ fn the_signature_hashes_as_the_csharp_generator_does() {
         concat!("acacia.rpc:option<netserializable<", module_path!(), "::Target>>")
     );
 }
+
+#[derive(Debug, PartialEq, acacia_net::NetMessage)]
+enum Command {
+    Stop,
+    Move(i32, u32),
+    Set { values: Vec<Option<Target>> },
+}
+
+#[test]
+fn typed_messages_map_nested_entities_in_one_pass() {
+    let source = Entity::new(9, 2);
+    let replica = Entity::new(12, 7);
+    let command = |entity| Command::Set {
+        values: vec![None, Some(Target(Entity::PLACEHOLDER)), Some(Target(entity))],
+    };
+    let mut sent = Vec::new();
+    let mut bytes = Vec::new();
+    write_payload(
+        &mut bytes,
+        &mut |entity| {
+            sent.push(entity);
+            Ok(NonZeroU64::new(300))
+        },
+        |writer| command(source).encode(writer),
+    )
+    .unwrap();
+    assert_eq!(sent, [source]);
+    assert_eq!(bytes, [2, 3, 0, 1, 0, 1, 1, 0xac, 2]);
+    let mut received = Vec::new();
+    let decoded = read_payload(
+        &bytes,
+        Some(&mut |id| {
+            received.push(id.get());
+            Ok(Some(replica))
+        }),
+        Command::decode,
+    )
+    .unwrap();
+    assert_eq!(decoded, command(replica));
+    assert_eq!(received, [300]);
+    assert_eq!(decode::<Command>(&bytes), Err(NetCodecError::MissingEntityMap));
+    assert_eq!(decode::<Command>(&[0]).unwrap(), Command::Stop);
+    assert_eq!(decode::<Command>(&[1, 3, 5]).unwrap(), Command::Move(-2, 5));
+    assert!(decode::<Command>(&[3]).is_err());
+    assert!(decode::<Command>(&[0, 1]).is_err());
+}
+
+#[test]
+fn typed_message_framing_preserves_the_handwritten_fixture() {
+    use acacia_net::core::codec::{decode_payload, encode, try_decode_frame};
+    #[derive(Debug, PartialEq, acacia_net::NetMessage)]
+    struct Envelope(u8, Packed, u8);
+    let value = Envelope(BEFORE, sample(), AFTER);
+    let mut bytes = encode(acacia_net::ChannelKind::ReliableOrdered, &value).unwrap();
+    let frame = try_decode_frame(&mut bytes).unwrap().unwrap();
+    assert_eq!(frame.payload.as_ref(), fixture());
+    assert_eq!(
+        decode_payload::<Envelope>(&frame.header, &frame.payload).unwrap(),
+        value
+    );
+}

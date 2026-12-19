@@ -123,7 +123,7 @@ impl NetworkValidator for ReplicatedVelocity {
 }
 
 /// Predicted state derived from the entity's `Position`.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, acacia_net::core::wire::NetWire)]
 struct PlayerState {
     x: i32,
 }
@@ -137,7 +137,7 @@ impl acacia_net::NetMessage for PlayerState {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, acacia_net::core::wire::NetWire)]
 struct PlayerInput {
     dx: i32,
 }

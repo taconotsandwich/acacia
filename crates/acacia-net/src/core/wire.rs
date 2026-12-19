@@ -27,6 +27,12 @@ pub trait NetWire: Sized {
     fn decode(reader: &mut NetReader<'_>) -> Result<Self, NetCodecError>;
 }
 
+pub fn encode<T: NetWire>(value: &T) -> Result<Vec<u8>, NetCodecError> {
+    let mut output = Vec::new();
+    encode_into(value, &mut output)?;
+    Ok(output)
+}
+
 pub fn encode_into<T: NetWire>(value: &T, out: &mut Vec<u8>) -> Result<(), NetCodecError> {
     value.encode(&mut NetWriter::new(out))
 }
@@ -66,7 +72,7 @@ pub fn read_payload<'a, T>(
 /// signature as the C# generator names the matching C# type.
 #[diagnostic::on_unimplemented(
     message = "`{Self}` has no C# layout to send in an RPC",
-    label = "does not implement NetWire",
+    label = "does not implement RpcWire",
     note = "derive NetWire for a struct with named fields or a fieldless enum",
     note = "a Box is never sent: send the value inline; a struct cycle goes through a Vec"
 )]
@@ -126,6 +132,9 @@ macro_rules! postcard_values {
         }
     )*};
 }
+
+#[cfg(any(feature = "replication", feature = "prediction"))]
+pub(crate) use postcard_values;
 
 macro_rules! engine_types {
     ($($(#[$doc:meta])* $name:ident($inner:ty) = $signature:literal;)*) => {$(

@@ -1,14 +1,16 @@
 use std::collections::HashMap;
-use std::fmt;
 use std::hash::Hash;
 use std::num::NonZeroU64;
 
 use acacia_script_fields::ReferenceSchemaDigest;
-use serde::de::{Error as DeError, SeqAccess, Visitor};
-use serde::{Deserialize, Deserializer, Serialize};
+use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
+use crate::core::net_serializable::{NetCodecError, NetReader, NetWriter};
+use crate::core::wire::NetWire;
 use crate::{MessageTypeId, NetMessage};
+
+crate::core::wire::postcard_values!(SchemaGeneration, ScriptSchemaDigest, ReferenceSchemaDigest);
 
 pub const MAX_SCRIPT_SCHEMA_ROWS: usize = 16_384;
 pub const MAX_SCHEMA_HANDSHAKE_PEERS: usize = 1_024;
@@ -51,7 +53,7 @@ impl SchemaGeneration {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, NetWire)]
 pub struct ScriptSchemaRow {
     pub script_type_id: u64,
     pub layout_id: u64,
@@ -95,49 +97,22 @@ impl ScriptSchemaRows {
     }
 }
 
-impl<'de> Deserialize<'de> for ScriptSchemaRows {
-    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
-    where
-        D: Deserializer<'de>,
-    {
-        deserializer.deserialize_seq(ScriptSchemaRowsVisitor)
+impl NetWire for ScriptSchemaRows {
+    fn encode(&self, w: &mut NetWriter<'_>) -> Result<(), NetCodecError> {
+        self.0.encode(w)
     }
-}
-
-struct ScriptSchemaRowsVisitor;
-
-impl<'de> Visitor<'de> for ScriptSchemaRowsVisitor {
-    type Value = ScriptSchemaRows;
-
-    fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            formatter,
-            "at most {MAX_SCRIPT_SCHEMA_ROWS} strictly sorted script schema rows"
-        )
-    }
-
-    fn visit_seq<A>(self, mut sequence: A) -> Result<Self::Value, A::Error>
-    where
-        A: SeqAccess<'de>,
-    {
-        if sequence.size_hint().is_some_and(|size| size > MAX_SCRIPT_SCHEMA_ROWS) {
-            return Err(A::Error::custom(format_args!(
+    fn decode(r: &mut NetReader<'_>) -> Result<Self, NetCodecError> {
+        let count = r.read_seq_len()?;
+        if count > MAX_SCRIPT_SCHEMA_ROWS {
+            return Err(NetCodecError::new(format!(
                 "script schema row count exceeds {MAX_SCRIPT_SCHEMA_ROWS}"
             )));
         }
-
-        let capacity = sequence.size_hint().unwrap_or(0).min(MAX_SCRIPT_SCHEMA_ROWS);
-        let mut rows = Vec::with_capacity(capacity);
-        while let Some(row) = sequence.next_element()? {
-            if rows.len() == MAX_SCRIPT_SCHEMA_ROWS {
-                return Err(A::Error::custom(format_args!(
-                    "script schema row count exceeds {MAX_SCRIPT_SCHEMA_ROWS}"
-                )));
-            }
-            rows.push(row);
+        let mut rows = Vec::new();
+        for _ in 0..count {
+            rows.push(ScriptSchemaRow::decode(r)?);
         }
-
-        ScriptSchemaRows::try_from_rows(rows).map_err(A::Error::custom)
+        Self::try_from_rows(rows).map_err(NetCodecError::new)
     }
 }
 
@@ -186,7 +161,7 @@ impl ScriptReplicationSchema {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ScriptSchemaOffer {
     generation: SchemaGeneration,
     digest: ScriptSchemaDigest,
@@ -223,36 +198,33 @@ impl ScriptSchemaOffer {
     }
 }
 
-impl<'de> Deserialize<'de> for ScriptSchemaOffer {
-    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
-    where
-        D: Deserializer<'de>,
-    {
-        #[derive(Deserialize)]
-        struct WireOffer {
-            generation: SchemaGeneration,
-            digest: ScriptSchemaDigest,
-            reference_schema_digest: ReferenceSchemaDigest,
-            rpc_schema_digest: u128,
-            rows: ScriptSchemaRows,
-        }
+impl NetWire for ScriptSchemaOffer {
+    fn encode(&self, w: &mut NetWriter<'_>) -> Result<(), NetCodecError> {
+        self.generation.encode(w)?;
+        self.digest.encode(w)?;
+        self.reference_schema_digest.encode(w)?;
+        self.rpc_schema_digest.encode(w)?;
+        self.rows.encode(w)
+    }
 
-        let wire = WireOffer::deserialize(deserializer)?;
-        let computed = digest_schema(
-            wire.reference_schema_digest,
-            wire.rpc_schema_digest,
-            wire.rows.as_slice(),
-        );
-        if wire.digest != computed {
-            return Err(D::Error::custom("script schema offer digest mismatch"));
+    fn decode(r: &mut NetReader<'_>) -> Result<Self, NetCodecError> {
+        let offer = Self {
+            generation: SchemaGeneration::decode(r)?,
+            digest: ScriptSchemaDigest::decode(r)?,
+            reference_schema_digest: ReferenceSchemaDigest::decode(r)?,
+            rpc_schema_digest: u128::decode(r)?,
+            rows: ScriptSchemaRows::decode(r)?,
+        };
+        if offer.digest
+            != digest_schema(
+                offer.reference_schema_digest,
+                offer.rpc_schema_digest,
+                offer.rows.as_slice(),
+            )
+        {
+            return Err(NetCodecError::new("script schema offer digest mismatch"));
         }
-        Ok(Self {
-            generation: wire.generation,
-            digest: wire.digest,
-            reference_schema_digest: wire.reference_schema_digest,
-            rpc_schema_digest: wire.rpc_schema_digest,
-            rows: wire.rows,
-        })
+        Ok(offer)
     }
 }
 
@@ -268,7 +240,7 @@ impl NetMessage for ScriptSchemaOffer {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, NetMessage)]
 pub struct ScriptSchemaAccept {
     generation: SchemaGeneration,
     digest: ScriptSchemaDigest,
@@ -285,18 +257,6 @@ impl ScriptSchemaAccept {
 
     pub const fn digest(self) -> ScriptSchemaDigest {
         self.digest
-    }
-}
-
-impl NetMessage for ScriptSchemaAccept {
-    const COMPRESS: bool = false;
-
-    fn type_id() -> MessageTypeId {
-        MessageTypeId::from_path("acacia_net::replication::schema", "ScriptSchemaAccept")
-    }
-
-    fn type_name() -> &'static str {
-        "ScriptSchemaAccept"
     }
 }
 

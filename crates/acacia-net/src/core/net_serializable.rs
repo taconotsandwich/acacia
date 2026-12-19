@@ -71,10 +71,19 @@ macro_rules! nesting {
             if !shape.reaches_itself() {
                 return body(self);
             }
+            self.with_depth(shape.path(), body)
+        }
+
+        #[doc(hidden)]
+        pub fn with_depth<T>(
+            &mut self,
+            path: &str,
+            body: impl FnOnce(&mut Self) -> Result<T, NetCodecError>,
+        ) -> Result<T, NetCodecError> {
             if self.depth >= MAX_RECURSION_DEPTH {
                 return Err(NetCodecError::new(format!(
                     "'{}' nests deeper than {MAX_RECURSION_DEPTH} levels",
-                    shape.path()
+                    path
                 )));
             }
             self.depth += 1;

@@ -18,7 +18,6 @@ use std::sync::{Arc, Mutex};
 
 use acacia_app::App;
 use acacia_ecs::Phase;
-use serde::{Deserialize, Serialize};
 
 use super::*;
 use crate::core::message::{MessageTypeId, NetInbox, NetIncoming, NetMessage};
@@ -30,7 +29,7 @@ type SnapshotInboxHandle = Arc<Mutex<VecDeque<NetIncoming<ServerSnapshot<PlayerS
 
 // ---- Test fixture --------------------------------------------------
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, acacia_net::core::wire::NetWire)]
 struct PlayerInput {
     dx: i32,
 }
@@ -44,7 +43,7 @@ impl NetMessage for PlayerInput {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, acacia_net::core::wire::NetWire)]
 struct PlayerState {
     x: i32,
 }

@@ -15,14 +15,13 @@ use acacia_net::{
     AuthHandler, AuthResult, ChannelKind, ClientData, NetEvent, NetInbox, NetMessage, NetPlugin, NetworkCredentials,
     NetworkServerIdentity, QuicClientTrust, QuicLocalDevelopmentIdentity, RejectReason, TransportConfig,
 };
-use serde::{Deserialize, Serialize};
 
-#[derive(NetMessage, Serialize, Deserialize, Debug, Clone)]
+#[derive(NetMessage, Debug, Clone)]
 struct Ping {
     seq: u32,
 }
 
-#[derive(NetMessage, Serialize, Deserialize, Debug, Clone)]
+#[derive(NetMessage, Debug, Clone)]
 struct Pong {
     seq: u32,
 }

@@ -58,10 +58,9 @@ use std::sync::{Arc, Mutex};
 use acacia_app::{App, Plugin};
 use acacia_core::{Entity, Resource};
 use acacia_ecs::{Phase, World};
-use serde::{Deserialize, Serialize};
 
 use crate::core::channel::ChannelKind;
-use crate::core::message::{MessageTypeId, NetInbox, NetIncoming, NetMessage};
+use crate::core::message::{NetInbox, NetIncoming, NetMessage};
 use crate::core::net::ConnectionId;
 use crate::core::plugin::NetPlugin;
 use crate::prediction::predicted::Predicted;
@@ -83,18 +82,9 @@ use crate::replication::applied::ReplicationApplied;
 /// stashes the latest into [`LatestProcessedInput`] and the bridge
 /// pairs it with the latest `ReplicationApplied` to synthesize a
 /// `ServerSnapshot<S>` for the prediction reconciler.
-#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, crate::NetMessage)]
 pub struct PredictionInputAck {
     pub last_processed_input: InputSeq,
-}
-
-impl NetMessage for PredictionInputAck {
-    fn type_id() -> MessageTypeId {
-        MessageTypeId::from_path("acacia_net::prediction::bridge", "PredictionInputAck")
-    }
-    fn type_name() -> &'static str {
-        "PredictionInputAck"
-    }
 }
 
 // ---------------------------------------------------------------------------

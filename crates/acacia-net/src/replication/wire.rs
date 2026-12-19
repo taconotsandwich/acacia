@@ -37,6 +37,8 @@ use serde::{Deserialize, Serialize};
 use crate::NetMessage;
 use crate::replication::entity::NetworkEntityId;
 
+crate::core::wire::postcard_values!(NetworkEntityId);
+
 pub const MAX_REPLICATION_ENTRIES_PER_MESSAGE: usize = 65_536;
 pub const MAX_COMPONENT_REMOVALS_PER_MESSAGE: usize = 65_536;
 pub const MAX_STRUCTURAL_ENTITIES_PER_MESSAGE: usize = 65_536;
@@ -74,7 +76,8 @@ impl ReplicatedTypeId {
 }
 
 /// One per-entity per-component update.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, crate::core::wire::NetWire)]
+#[net_wire(payload)]
 pub struct DeltaEntry {
     pub entity: NetworkEntityId,
     /// Wire id of the replicated component type.
@@ -97,7 +100,8 @@ impl DeltaEntry {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, crate::core::wire::NetWire)]
+#[net_wire(payload)]
 pub struct ComponentRemoval {
     pub entity: NetworkEntityId,
     pub type_id: u64,
@@ -118,7 +122,7 @@ impl ComponentRemoval {
 /// reads `ReplicationApplied` (the fan-out of this type's applied
 /// stream) and synthesizes `ServerSnapshot<S>` from it. Option (b) of
 /// the W4.5 integration prompt; see the bridge module for rationale.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, NetMessage)]
 pub struct ReplicationMessage {
     /// Server tick this batch corresponds to.
     pub tick: u32,
@@ -168,36 +172,12 @@ impl ReplicationMessage {
     }
 }
 
-impl NetMessage for ReplicationMessage {
-    const COMPRESS: bool = false;
-
-    fn type_id() -> crate::MessageTypeId {
-        crate::MessageTypeId::from_path("acacia_net::replication::wire", "ReplicationMessage")
-    }
-
-    fn type_name() -> &'static str {
-        "ReplicationMessage"
-    }
-}
-
 /// Client -> server: acknowledges that all server ticks up to and including
 /// `tick` have been applied locally. Server uses this to advance the
 /// per-connection baseline and drop the now-redundant snapshot.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, NetMessage)]
 pub struct ReplicationAck {
     pub tick: u32,
-}
-
-impl NetMessage for ReplicationAck {
-    const COMPRESS: bool = false;
-
-    fn type_id() -> crate::MessageTypeId {
-        crate::MessageTypeId::from_path("acacia_net::replication::wire", "ReplicationAck")
-    }
-
-    fn type_name() -> &'static str {
-        "ReplicationAck"
-    }
 }
 
 #[cfg(test)]

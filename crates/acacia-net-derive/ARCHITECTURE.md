@@ -29,7 +29,7 @@ Package: `acacia-networking`. Zone: runtime.
 
 - `NetMessage`: `MessageTypeId::from_path` over `module_path!()` and the
   name, or `from_type_name` over `Namespace.Type` with
-  `#[net_message(namespace = "...")]` to share a C# type's id.
+  `#[net_message(namespace = "...")]` to share a C# type's id. Fields use the same NetWire codec as RPCs.
 - `Replicated`: 1 to 64 named fields; `wire_id`, full encode and decode,
   `encode_delta` and `apply_delta` over a little-endian changed-field
   bitmask and postcard values, through `take_bounded_value` and its peers

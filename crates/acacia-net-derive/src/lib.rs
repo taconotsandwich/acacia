@@ -75,7 +75,7 @@ pub fn network_methods(args: TokenStream, input: TokenStream) -> TokenStream {
 
 /// Derive `NetMessage` for a user-defined struct or enum.
 ///
-/// The type must also derive `serde::Serialize` and `serde::Deserialize`.
+/// Fields encode through `NetWire` in declaration order.
 ///
 /// Optional attributes:
 /// - `#[net_message(compress)]` opts into per-message LZ4 (compress feature).
@@ -96,7 +96,9 @@ pub fn derive_net_message(input: TokenStream) -> TokenStream {
     let compress = attributes.compress;
     let type_id = attributes.message_type_id(&type_name);
 
+    let payload = net_wire::message(&input).unwrap_or_else(|error| error.to_compile_error());
     let expanded = quote! {
+        #payload
         impl #NET::core::message::NetMessage for #ident {
             const COMPRESS: bool = #compress;
 
@@ -387,7 +389,7 @@ pub fn derive_replicated(input: TokenStream) -> TokenStream {
 /// the API can refuse non-RPC types at compile time; the wire format is the
 /// plain `NetMessage` layout.
 ///
-/// The user must still derive `serde::Serialize + serde::Deserialize`.
+/// Fields encode through `NetWire` in declaration order.
 ///
 /// Optional attributes (forwarded to `NetMessage`):
 /// - `#[server_rpc(compress)]` opts into per-message LZ4 (compress feature).
@@ -443,7 +445,9 @@ fn derive_rpc(input: TokenStream, kind: RpcKind) -> TokenStream {
         RpcKind::Client => quote! { #NET::rpc::ClientRpcMarker },
     };
 
+    let payload = net_wire::message(&input).unwrap_or_else(|error| error.to_compile_error());
     let expanded = quote! {
+        #payload
         impl #NET::core::message::NetMessage for #ident {
             const COMPRESS: bool = #compress;
 

@@ -11,8 +11,6 @@
 //! `ServerSnapshot<S>` is a generic `NetMessage`. Each concrete `S` produces
 //! a distinct wire type, so different snapshot shapes do not collide.
 
-use serde::{Deserialize, Serialize};
-
 use crate::core::message::{MessageTypeId, NetMessage};
 use crate::prediction::seq::InputSeq;
 
@@ -31,7 +29,7 @@ use crate::prediction::seq::InputSeq;
 /// The bridge is opt-in; games can still ship a standalone
 /// `ServerSnapshot<S>` stream via the existing `PredictionPlugin::
 /// register_net` path.
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ServerSnapshot<S> {
     pub last_processed_input: InputSeq,
     pub state: S,
@@ -46,10 +44,24 @@ impl<S> ServerSnapshot<S> {
     }
 }
 
-// Auto-implement `NetMessage` for `ServerSnapshot<S>` for any `S` that is
-// serialisable. We can't use `#[derive(NetMessage)]` here because the derive
-// runs at the user's site; the generic impl below is the equivalent.
-//
+impl<S: crate::core::wire::NetWire> crate::core::wire::NetWire for ServerSnapshot<S> {
+    fn encode(
+        &self,
+        w: &mut crate::core::net_serializable::NetWriter<'_>,
+    ) -> Result<(), crate::core::net_serializable::NetCodecError> {
+        self.last_processed_input.encode(w)?;
+        self.state.encode(w)
+    }
+    fn decode(
+        r: &mut crate::core::net_serializable::NetReader<'_>,
+    ) -> Result<Self, crate::core::net_serializable::NetCodecError> {
+        Ok(Self {
+            last_processed_input: InputSeq::decode(r)?,
+            state: S::decode(r)?,
+        })
+    }
+}
+
 // `MessageTypeId` is derived from the canonical path
 // `"acacia_net::prediction::snapshot::ServerSnapshot<{S::type_name()}>"`.
 // `S` is required to implement `NetMessage` so a stable type name exists.
@@ -60,7 +72,6 @@ impl<S> ServerSnapshot<S> {
 impl<S> NetMessage for ServerSnapshot<S>
 where
     S: NetMessage + Clone + Send + Sync + 'static,
-    S: Serialize + for<'de> Deserialize<'de>,
 {
     fn type_id() -> MessageTypeId {
         // We compose: outer path + leaf-name "ServerSnapshot" + inner type name.
