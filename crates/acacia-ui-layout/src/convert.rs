@@ -606,6 +606,7 @@ pub fn computed_to_taffy_with_scrollbar(
         padding: calc_padding,
         border: calc_border,
         inset: calc_inset,
+        anchored: taffy::Rect::default(),
         column_gap: calc_column_gap,
         row_gap: calc_row_gap,
         grid_template_columns: components_have_calc(&style.grid_template_columns)

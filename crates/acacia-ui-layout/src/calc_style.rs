@@ -65,6 +65,10 @@ pub(crate) struct NodeCalc {
     pub(crate) padding: taffy::Rect<Option<(CalcId, f32)>>,
     pub(crate) border: taffy::Rect<Option<CalcId>>,
     pub(crate) inset: taffy::Rect<Option<CalcId>>,
+    /// What the caller last measured each deferred inset that reads an
+    /// `anchor()` to (`LayoutTree::set_anchored_insets`), kept for the side's
+    /// `CalcId` and read while the box is out of flow.
+    pub(crate) anchored: taffy::Rect<Option<taffy::LengthPercentageAuto>>,
     pub(crate) column_gap: Option<CalcId>,
     pub(crate) row_gap: Option<CalcId>,
     pub(crate) grid_template_columns: Option<Vec<TrackComponent>>,
@@ -124,10 +128,58 @@ impl NodeCalc {
         resolve_lp_zero(self.border.top, parent_size.width, &mut style.border.top);
         resolve_lp_zero(self.border.bottom, parent_size.width, &mut style.border.bottom);
 
-        resolve_lpa_auto(self.inset.left, parent_size.width, &mut style.inset.left);
-        resolve_lpa_auto(self.inset.right, parent_size.width, &mut style.inset.right);
-        resolve_lpa_auto(self.inset.top, parent_size.height, &mut style.inset.top);
-        resolve_lpa_auto(self.inset.bottom, parent_size.height, &mut style.inset.bottom);
+        let anchored = if style.position.is_out_of_flow() {
+            self.anchored
+        } else {
+            taffy::Rect::default()
+        };
+        resolve_inset(self.inset.left, anchored.left, parent_size.width, &mut style.inset.left);
+        resolve_inset(
+            self.inset.right,
+            anchored.right,
+            parent_size.width,
+            &mut style.inset.right,
+        );
+        resolve_inset(self.inset.top, anchored.top, parent_size.height, &mut style.inset.top);
+        resolve_inset(
+            self.inset.bottom,
+            anchored.bottom,
+            parent_size.height,
+            &mut style.inset.bottom,
+        );
+    }
+
+    /// Keep what `previous` measured for each inset side whose deferred
+    /// `CalcId` is unchanged: a restyle that leaves an `anchor()` as it was
+    /// leaves its anchor where layout last found it.
+    pub(crate) fn keep_anchored(&mut self, previous: &Self) {
+        let keep = |side: Option<CalcId>, before: Option<CalcId>, measured: Option<taffy::LengthPercentageAuto>| {
+            if side.is_some() && side == before {
+                measured
+            } else {
+                None
+            }
+        };
+        self.anchored = taffy::Rect {
+            left: keep(self.inset.left, previous.inset.left, previous.anchored.left),
+            right: keep(self.inset.right, previous.inset.right, previous.anchored.right),
+            top: keep(self.inset.top, previous.inset.top, previous.anchored.top),
+            bottom: keep(self.inset.bottom, previous.inset.bottom, previous.anchored.bottom),
+        };
+    }
+
+    /// Take `measured` for each side whose inset is deferred, and report
+    /// whether any side changed.
+    pub(crate) fn set_anchored(&mut self, measured: taffy::Rect<Option<taffy::LengthPercentageAuto>>) -> bool {
+        let anchored = taffy::Rect {
+            left: self.inset.left.and(measured.left),
+            right: self.inset.right.and(measured.right),
+            top: self.inset.top.and(measured.top),
+            bottom: self.inset.bottom.and(measured.bottom),
+        };
+        let changed = anchored != self.anchored;
+        self.anchored = anchored;
+        changed
     }
 
     /// Resolve container-inner-size properties (`gap` and grid track `fit-content()`).
@@ -245,6 +297,29 @@ fn resolve_dim(calc: Option<CalcId>, basis: Option<f32>, dst: &mut taffy::Dimens
     if let Some(id) = calc {
         *dst = basis.map_or_else(taffy::Dimension::auto, |b| taffy::Dimension::length(id.evaluate(b)));
     }
+}
+
+/// A deferred inset: what the caller measured its `anchor()` to, or else the
+/// expression against `basis` with no anchor to measure, where an `anchor()`
+/// is its fallback and one without a fallback leaves the inset `auto`, as a
+/// declaration invalid at computed-value time does (CSS Anchor Positioning 1
+/// § 3.2.1).
+fn resolve_inset(
+    calc: Option<CalcId>,
+    anchored: Option<taffy::LengthPercentageAuto>,
+    basis: Option<f32>,
+    dst: &mut taffy::LengthPercentageAuto,
+) {
+    let Some(id) = calc else {
+        return;
+    };
+    *dst = match (anchored, basis) {
+        (Some(measured), _) => measured,
+        (None, Some(b)) => id
+            .evaluate_anchored(b, &mut |_, _| None)
+            .map_or_else(taffy::LengthPercentageAuto::auto, taffy::LengthPercentageAuto::length),
+        (None, None) => taffy::LengthPercentageAuto::auto(),
+    };
 }
 
 fn resolve_lpa_auto(calc: Option<CalcId>, basis: Option<f32>, dst: &mut taffy::LengthPercentageAuto) {

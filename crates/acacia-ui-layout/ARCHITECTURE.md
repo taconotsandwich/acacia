@@ -35,7 +35,7 @@ Package: `acacia-ui`. Zone: runtime.
 | `src/tree/table.rs`, `src/tree/table/` | table layout: `grid` (captions, columns, row groups in display order, rows, cell slots), `sizing` (cell width bounds, automatic and fixed column widths), row heights, collapsed borders and placement |
 | `table` | `TableBox`, `TableRole`, `TableFormat`, `TableCellSpec`, `CellAlign`, `TableSpans`, `table_box`, and the `TableGeometry` (with `CollapsedBorders` and `CollapsedSegment`) a laid-out table reports |
 | `convert` | `computed_to_taffy`, `computed_to_taffy_for_element`, `computed_to_taffy_with_scrollbar`, `scrollbar_bar_thickness`, `establishes_fixed_containing_block` |
-| `calc_style` | `LayoutStyle`: a `taffy::Style` with the mixed `calc()` lengths it defers (`NodeCalc`) |
+| `calc_style` | `LayoutStyle`: a `taffy::Style` with the mixed `calc()` lengths it defers (`NodeCalc`), and the lengths the caller measured an inset's `anchor()` to |
 | `order` | `VisualOrder` and `orders_children` |
 | `dirty` | `DirtyFlags` and its mapping from `UIDamage` |
 
@@ -75,9 +75,8 @@ Package: `acacia-ui`. Zone: runtime.
    its container lengths against its inner size; leaves call `measure`,
    which can report a content baseline; an inline context calls
    `layout_inline` at a definite, fit-content, min- or max-content width.
-3. A walk from the root places every box it reaches where layout put
-   it; hoisted children are placed against their containing block, not
-   their static parent.
+3. A walk from the root places every box it reaches where layout put it;
+   hoisted children are placed against their containing block, not their static parent.
 4. Boxes whose geometry changed accumulate until
    `take_layout_changes`; a box that resized bumps its `size_revision`,
    a box whose first baseline changed bumps its `baseline_revision`.
@@ -101,16 +100,14 @@ Package: `acacia-ui`. Zone: runtime.
    or `backdrop-filter` makes a box the containing block of its fixed
    descendants. A top-layer box (`set_top_layer`) is passed over every
    such ancestor and is contained by the root.
-7. Table layout writes each part's box relative to its own layout parent:
-   a row group to the table, a row to its group, a cell to its row, a
-   column to its column group. Boxes that are no table part stand in
-   anonymous rows and cells, a table's first header group leads and its
-   first footer group trails, and `rowspan` 0 reaches the end of its
-   group. A cell's `vertical-align` grows its top padding, and the
-   collapsing border model gives each cell half of each resolved border;
-   both overwrite only the node's style, which `set_style` and
-   `set_table_box` put back, and clear the cell's cache only when the
-   value changes, so a stable table stays cached.
+7. Table layout writes each part's box relative to its own layout parent: a row group to
+   the table, a row to its group, a cell to its row, a column to its column group. Boxes
+   that are no table part stand in anonymous rows and cells, a table's first header
+   group leads and its first footer group trails, and `rowspan` 0 reaches the end of its
+   group. A cell's `vertical-align` grows its top padding, and the collapsing border
+   model gives each cell half of each resolved border; both overwrite only the node's
+   style, which `set_style` and `set_table_box` put back, and clear the cell's cache
+   only when the value changes, so a stable table stays cached.
 8. A collapsed (`visibility: collapse`) row or column is sized with the
    others and then takes no space; a cell that starts in one is hidden.
 9. Block flow collapses margins by CSS 2.1 §8.3.1; the root, padding,
@@ -123,6 +120,8 @@ Package: `acacia-ui`. Zone: runtime.
     only measured, as taffy does for a flex item's baseline: the line
     aligns to its last line box. An inline context in a block formatting
     context with floats skips the cache: the floats shorten its lines.
+12. An out-of-flow box's deferred inset is what the caller measured its `anchor()`
+    to (`set_anchored_insets`) while its `CalcId` stays; else its fallback, or `auto`.
 
 ## Dependencies
 
@@ -138,7 +137,8 @@ Package: `acacia-ui`. Zone: runtime.
 - Unit tests in `src/tests/`: `src/tests/lib/` covers flex, grid, block
   flow, box sizing, tracks, overflow, gutters, containing blocks,
   fractional boxes, `calc()`, box edges (`edges.rs`), tables (`tables.rs`),
-  margin collapsing (`margins.rs`) and inline contexts (`inline.rs`);
+  margin collapsing (`margins.rs`), inline contexts (`inline.rs`) and
+  measured `anchor()` insets (`anchored.rs`);
   `src/tests/order/` covers `VisualOrder`; `src/tests/convert.rs` the
   style conversion.
 - `benches/ui_layout.rs` (target `ui-layout`) counts a cold layout of

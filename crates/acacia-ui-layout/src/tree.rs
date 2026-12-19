@@ -277,8 +277,11 @@ impl LayoutTree {
     }
 
     pub fn set_style(&mut self, node: taffy::NodeId, style: impl Into<LayoutStyle>) {
-        let (style, calc) = style.into().into_parts();
+        let (style, mut calc) = style.into().into_parts();
         let entry = self.node_mut(node);
+        if let (Some(next), Some(previous)) = (calc.as_deref_mut(), entry.calc.as_deref()) {
+            next.keep_anchored(previous);
+        }
         if entry.style != style || entry.calc != calc {
             if let Some(slot) = entry.table.as_deref_mut() {
                 slot.restyle(&style);
@@ -287,6 +290,27 @@ impl LayoutTree {
             entry.calc = calc;
             self.mark_taffy_dirty(node);
         }
+    }
+
+    /// Sets what each of `node`'s insets that reads an `anchor()` measured to,
+    /// in pixels or `auto` where the declaration is invalid at computed-value
+    /// time; `None` leaves a side to its own expression. Only a side whose
+    /// inset is a deferred expression takes a measure, and only while the box
+    /// is out of flow; a restyle that changes the side's expression drops it.
+    /// Reports whether any side changed, which clears the caches above.
+    pub fn set_anchored_insets(
+        &mut self,
+        node: taffy::NodeId,
+        measured: taffy::Rect<Option<taffy::LengthPercentageAuto>>,
+    ) -> bool {
+        let Some(calc) = self.node_mut(node).calc.as_deref_mut() else {
+            return false;
+        };
+        let changed = calc.set_anchored(measured);
+        if changed {
+            self.mark_taffy_dirty(node);
+        }
+        changed
     }
 
     /// Marks the part `node` plays in a table, or `None` for no part

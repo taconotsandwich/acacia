@@ -17,6 +17,7 @@ include!("edges.rs");
 include!("tables.rs");
 include!("margins.rs");
 include!("inline.rs");
+include!("anchored.rs");
 
 #[test]
 fn basic_flex_column_layout() {
