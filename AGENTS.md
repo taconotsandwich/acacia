@@ -85,6 +85,7 @@ to the user. List each under Decisions in your report.
 - Adding or changing any doc other than an `ARCHITECTURE.md`, with
   `docs/`, `AGENTS.md`, `CONTRIBUTING.md` and the skills among them.
 - An entry in `.config/mutants-uncounted.tsv`.
+- Adding, removing or changing an entry in any `.gitignore`.
 - Accepting a license for a toolchain or dependency download.
 
 ## Boundaries
