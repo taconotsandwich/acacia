@@ -637,7 +637,6 @@ td { padding: 4px 8px; color: var(--text); }
 }
 #audio-doc-panels:hover { background-color: var(--bg-raised-hover); }
 #audio-doc-panels > menu {
-    display: flex;
     flex-direction: column;
     width: 160px;
     max-height: 320px;
@@ -649,6 +648,7 @@ td { padding: 4px 8px; color: var(--text); }
     color: var(--text);
     box-shadow: var(--shadow-3);
 }
+#audio-doc-panels > menu:popover-open { display: flex; }
 .audio-doc-panel {
     height: 22px;
     flex-shrink: 0;
