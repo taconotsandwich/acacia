@@ -3,6 +3,7 @@
 
 use crate::systems::hit_test::canvas_pointer_position;
 
+mod anchor_insets;
 mod bind_style;
 mod document_change;
 pub(super) mod draw_list;

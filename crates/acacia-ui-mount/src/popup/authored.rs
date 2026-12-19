@@ -231,25 +231,36 @@ pub fn has_modal_backdrop(view: MountedDom<'_>, node: u32) -> bool {
 }
 
 fn find_by_anchor_name(state: &MountedUIInstance, popup: u32, name: &str) -> Option<u32> {
+    named_anchors(state, popup, name, &|_| true).first().copied()
+}
+
+/// Every live element that declares the anchor name `name` and that `accept`
+/// takes, in node order, as `node` looks them up: only those in `node`'s own
+/// projected collection item when any of them is, so each copy of an item
+/// template anchors inside its own copy.
+pub(crate) fn named_anchors(
+    state: &MountedUIInstance,
+    node: u32,
+    name: &str,
+    accept: &dyn Fn(u32) -> bool,
+) -> Vec<u32> {
     let view = state.view();
-    let item = state.projected_item(popup);
-    if let Some((view_index, item_index)) = item
-        && let Some(found) = view.live_nodes().find_map(|cand| {
-            (state.projected_item(cand.index()) == Some((view_index, item_index))
-                && cand.style().anchor_name.0.iter().any(|declared| declared == name))
-            .then_some(cand.index())
-        })
-    {
-        return Some(found);
-    }
-    view.live_nodes().find_map(|cand| {
-        cand.style()
-            .anchor_name
-            .0
+    let declared: Vec<u32> = view
+        .live_nodes()
+        .filter(|cand| cand.style().anchor_name.0.iter().any(|declared| declared == name) && accept(cand.index()))
+        .map(|cand| cand.index())
+        .collect();
+    if let Some(item) = state.projected_item(node) {
+        let same_item: Vec<u32> = declared
             .iter()
-            .any(|declared| declared == name)
-            .then_some(cand.index())
-    })
+            .copied()
+            .filter(|&cand| state.projected_item(cand) == Some(item))
+            .collect();
+        if !same_item.is_empty() {
+            return same_item;
+        }
+    }
+    declared
 }
 
 /// Whether `node` may flip to the opposite side when `side` lacks room in the viewport.
