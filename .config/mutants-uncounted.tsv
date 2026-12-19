@@ -40,7 +40,7 @@ acacia-events	crates/acacia-events/src/queue.rs:303:24: replace < with == in Eng
 acacia-events	crates/acacia-events/src/queue.rs:521:50: replace < with <= in EngineEventQueue::read_batch_into	equivalent	a tie re-stores the same value
 acacia-ffi-abi	crates/acacia-ffi-abi/src/handle.rs:287:33: replace | with ^ in pack	equivalent	shifted generation and zero-extended index share no bit
 acacia-gpu	crates/acacia-gpu/src/readback.rs:68:36: replace | with ^ in TextureCopy::submit	equivalent	disjoint usage bits
-acacia-gpu	crates/acacia-gpu/src/runtime_texture.rs:431:49: replace | with ^ in f16_from_bytes	equivalent	the sign, exponent and mantissa fields of a normal f16 land on disjoint bits
+acacia-gpu	crates/acacia-gpu/src/runtime_texture.rs:367:49: replace | with ^ in f16_from_bytes	equivalent	the sign, exponent and mantissa fields of a normal f16 land on disjoint bits
 acacia-gpu	crates/acacia-gpu/src/texture_store.rs:63:81: replace | with ^ in TextureStore::insert_texture	equivalent	TEXTURE_BINDING, STORAGE_BINDING and RENDER_ATTACHMENT are disjoint single-bit flags
 acacia-gpu-test-support	crates/acacia-gpu-test-support/src/lib.rs:177:5: replace report_gpu_facts with ()	gpu	prints the GPU evidence line to stderr; reaching it needs a real GpuDevice
 acacia-import-core	crates/acacia-import-core/src/typed_data.rs:52:9: replace TypedDataImporter::references -> Result<Vec<FieldReference>, AssetRegistryError> with Ok(vec![])	equivalent	the default body already returns Ok(Vec::new())
