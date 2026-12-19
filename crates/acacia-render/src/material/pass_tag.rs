@@ -1,0 +1,155 @@
+use std::borrow::Cow;
+use std::fmt;
+
+#[cfg(any(feature = "authoring", test))]
+use acacia_core::AssetId;
+#[cfg(any(feature = "authoring", test))]
+use acacia_loader::RendererManifest;
+use serde::{Deserialize, Serialize};
+
+#[cfg(any(feature = "authoring", test))]
+use crate::camera_source::CameraSourceKind;
+
+/// The name of the role a material pass plays, which renderers draw passes
+/// by. Tags are open: a package or project names its own beside the
+/// built-in ones, and a renderer skips every pass whose tag it does not draw.
+/// A pass with no tag carries the default, [`MaterialPassTag::OPAQUE`]: the
+/// default forward pass.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct MaterialPassTag(Cow<'static, str>);
+
+impl MaterialPassTag {
+    /// Opaque surfaces in the forward pass, with depth writes.
+    pub const OPAQUE: Self = Self(Cow::Borrowed("opaque"));
+    /// Blended surfaces, drawn after the opaque ones without depth writes.
+    pub const TRANSPARENT: Self = Self(Cow::Borrowed("transparent"));
+    /// Shadow-map casters.
+    pub const SHADOW: Self = Self(Cow::Borrowed("shadow"));
+    /// Depth-only passes.
+    pub const DEPTH_ONLY: Self = Self(Cow::Borrowed("depth_only"));
+    /// UI quads, drawn by UI paint without depth writes.
+    pub const UI: Self = Self(Cow::Borrowed("ui"));
+    /// The built-in tags. Every built-in renderer accepts all of them
+    /// without a diagnostic, so content tagged with them moves between
+    /// renderers unchanged.
+    pub const BUILT_IN: [Self; 5] = [
+        Self::OPAQUE,
+        Self::TRANSPARENT,
+        Self::SHADOW,
+        Self::DEPTH_ONLY,
+        Self::UI,
+    ];
+
+    /// A tag by name. The material shader compiler accepts only names that
+    /// are identifiers.
+    pub fn new(name: impl Into<Cow<'static, str>>) -> Self {
+        Self(name.into())
+    }
+
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+
+    /// Whether the tag is one of [`MaterialPassTag::BUILT_IN`].
+    pub fn is_built_in(&self) -> bool {
+        Self::BUILT_IN.contains(self)
+    }
+
+    /// Whether a pass with this tag writes depth unless it says otherwise:
+    /// every tag but [`MaterialPassTag::TRANSPARENT`] and [`MaterialPassTag::UI`].
+    pub fn default_depth_write(&self) -> bool {
+        *self != Self::TRANSPARENT && *self != Self::UI
+    }
+}
+
+impl Default for MaterialPassTag {
+    fn default() -> Self {
+        Self::OPAQUE
+    }
+}
+
+impl fmt::Display for MaterialPassTag {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+/// A build diagnostic about material passes whose tag a renderer of the
+/// project does not draw.
+#[cfg(any(feature = "authoring", test))]
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum MaterialPassTagDiagnostic {
+    /// The baked renderer asset `renderer` skips the passes tagged `tag`.
+    Skipped { renderer: AssetId, tag: MaterialPassTag },
+    /// The plugin-assembled default renderer of `camera` cameras, which a
+    /// project with no default renderer of that kind draws with, skips the
+    /// passes tagged `tag`.
+    SkippedByDefault {
+        camera: CameraSourceKind,
+        tag: MaterialPassTag,
+    },
+    /// No renderer of the project draws the passes tagged `tag`.
+    Undrawn { tag: MaterialPassTag },
+}
+
+#[cfg(any(feature = "authoring", test))]
+impl fmt::Display for MaterialPassTagDiagnostic {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Skipped { renderer, tag } => write!(
+                f,
+                "renderer {renderer} skips the material passes tagged '{tag}': it draws only the built-in tags"
+            ),
+            Self::SkippedByDefault { camera, tag } => write!(
+                f,
+                "the default {camera:?} renderer skips the material passes tagged '{tag}': \
+                 it draws only the built-in tags"
+            ),
+            Self::Undrawn { tag } => write!(f, "no renderer in the project draws the material passes tagged '{tag}'"),
+        }
+    }
+}
+
+/// The build diagnostics for the pass `tags` a project's material shaders
+/// author, given the `renderers` it bakes for a game that enables
+/// `engine_packages`. Every built-in renderer accepts
+/// [`MaterialPassTag::BUILT_IN`] and skips every other tag. Each other tag
+/// gets one diagnostic per renderer that skips it, the baked ones and the
+/// default of each drawn camera kind with none baked, then one that no
+/// renderer draws it.
+#[cfg(any(feature = "authoring", test))]
+pub fn material_pass_tag_diagnostics<'a>(
+    renderers: &RendererManifest,
+    engine_packages: &[String],
+    tags: impl IntoIterator<Item = &'a MaterialPassTag>,
+) -> Vec<MaterialPassTagDiagnostic> {
+    let defaults = [
+        (CameraSourceKind::Camera3D, renderers.default_camera3d),
+        (CameraSourceKind::Camera2D, renderers.default_camera2d),
+    ];
+    let mut diagnostics = Vec::new();
+    for tag in tags.into_iter().filter(|tag| !tag.is_built_in()) {
+        diagnostics.extend(
+            renderers
+                .renderers
+                .iter()
+                .map(|renderer| MaterialPassTagDiagnostic::Skipped {
+                    renderer: renderer.id,
+                    tag: tag.clone(),
+                }),
+        );
+        diagnostics.extend(
+            defaults
+                .iter()
+                .filter(|(camera, default)| default.is_none() && camera.is_drawn(engine_packages))
+                .map(|(camera, _)| MaterialPassTagDiagnostic::SkippedByDefault {
+                    camera: *camera,
+                    tag: tag.clone(),
+                }),
+        );
+        diagnostics.push(MaterialPassTagDiagnostic::Undrawn { tag: tag.clone() });
+    }
+    diagnostics
+}

@@ -14,7 +14,7 @@ use acacia_gpu::{GpuDevice, GpuDeviceId, GpuError, StreamedBuffers};
 use acacia_loader::AssetServer;
 use acacia_render::context::RenderPassContext;
 use acacia_render::material::{
-    MaterialBlendMode, MaterialPass, MaterialPassPhase, MaterialPropertyKind, MaterialShader, TextureSampler,
+    MaterialBlendMode, MaterialPass, MaterialPassTag, MaterialPropertyKind, MaterialShader, TextureSampler,
 };
 use acacia_rhi::{
     BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BlendComponent, BlendFactor, BlendOperation,
@@ -523,11 +523,11 @@ impl UIMaterialGpuState {
         let ui_passes: Vec<MaterialPass> = shader
             .passes
             .iter()
-            .filter(|pass| pass.phase == MaterialPassPhase::UI)
+            .filter(|pass| pass.tag == MaterialPassTag::UI)
             .cloned()
             .collect();
         if ui_passes.is_empty() {
-            return Err("material shader has no MaterialPassPhase::UI pass".to_string());
+            return Err("material shader has no pass tagged 'ui'".to_string());
         }
         let shader_asset = assets
             .load::<Shader>(shader.shader.id())

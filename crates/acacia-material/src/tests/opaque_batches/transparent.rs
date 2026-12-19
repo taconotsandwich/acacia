@@ -550,7 +550,7 @@ fn build_plan_filters_skips_packs_gi_overrides_and_routes_pipeline_specs() {
         material_bind_group: GpuBindGroupId::PLACEHOLDER,
         slot: 0,
         pipelines: Arc::from([]),
-        phase: acacia_render::material::MaterialPassPhase::Transparent,
+        tag: acacia_render::material::MaterialPassTag::TRANSPARENT,
         sort_key: SortKey::encode(0, 0, 0, 1),
         crossfade: false,
     });
@@ -565,7 +565,7 @@ fn build_plan_filters_skips_packs_gi_overrides_and_routes_pipeline_specs() {
         material_bind_group: GpuBindGroupId::PLACEHOLDER,
         slot: 0,
         pipelines: Arc::from([GpuRenderPipelineId::from_bits(1 << 32).unwrap()]),
-        phase: acacia_render::material::MaterialPassPhase::Transparent,
+        tag: acacia_render::material::MaterialPassTag::TRANSPARENT,
         sort_key: SortKey::encode(0, 0, 0, 1),
         crossfade: false,
     });
@@ -753,7 +753,7 @@ fn build_plan_and_draw_steps_cover_multi_mesh_interleaved_and_grouped_layer_orde
         material_bind_group: GpuBindGroupId::from_bits(2 << 32).unwrap(),
         slot: 1,
         pipelines: Arc::from([GpuRenderPipelineId::from_bits(1 << 32).unwrap()]),
-        phase: acacia_render::material::MaterialPassPhase::Transparent,
+        tag: acacia_render::material::MaterialPassTag::TRANSPARENT,
         sort_key: SortKey::encode(0, 0, 0, 2),
         crossfade: false,
     });

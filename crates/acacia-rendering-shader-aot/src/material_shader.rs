@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fmt;
 
 use acacia_render::material::{
-    MATERIAL_SHADER_SCHEMA, MaterialPassPhase, MaterialProperty, MaterialPropertyKind, MaterialSampler, MaterialShader,
+    MATERIAL_SHADER_SCHEMA, MaterialPassTag, MaterialProperty, MaterialPropertyKind, MaterialSampler, MaterialShader,
     MaterialShaderDescriptor, MaterialTextureBinding,
 };
 use acacia_rhi::{ShaderStage, ShaderStages};
@@ -53,7 +53,7 @@ pub enum MaterialShaderCompileError {
         expected: ShaderStage,
     },
     PassRequiresFragmentEntry {
-        phase: MaterialPassPhase,
+        tag: MaterialPassTag,
         name: String,
     },
     UIPassDepthWriteUnsupported {
@@ -63,7 +63,7 @@ pub enum MaterialShaderCompileError {
         name: String,
     },
     PassCannotBlend {
-        phase: MaterialPassPhase,
+        tag: MaterialPassTag,
         name: String,
     },
     BindingOutsideMaterialGroup {
@@ -183,8 +183,8 @@ impl fmt::Display for MaterialShaderCompileError {
             Self::WrongEntryPointStage { name, actual, expected } => {
                 write!(f, "entry point '{name}' has stage {actual:?}, expected {expected:?}")
             }
-            Self::PassRequiresFragmentEntry { phase, name } => {
-                write!(f, "{phase:?} material pass '{name}' requires a fragment entry point")
+            Self::PassRequiresFragmentEntry { tag, name } => {
+                write!(f, "{tag} material pass '{name}' requires a fragment entry point")
             }
             Self::UIPassDepthWriteUnsupported { name } => {
                 write!(f, "ui material pass '{name}' cannot enable depth writes")
@@ -192,8 +192,8 @@ impl fmt::Display for MaterialShaderCompileError {
             Self::TransparentPassNeedsBlend { name } => {
                 write!(f, "transparent material pass '{name}' must select a blend mode")
             }
-            Self::PassCannotBlend { phase, name } => {
-                write!(f, "{phase:?} material pass '{name}' cannot enable color blending")
+            Self::PassCannotBlend { tag, name } => {
+                write!(f, "{tag} material pass '{name}' cannot enable color blending")
             }
             Self::BindingOutsideMaterialGroup { group, binding } => write!(
                 f,

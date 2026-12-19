@@ -167,9 +167,9 @@ use runtime_stage::step_link;
 use scripting_package::validate_scripting_package_for_build;
 #[cfg(test)]
 use scripting_package::{ScriptingValidation, validate_scripting_package};
-use shader_validation::step_build_shader_library;
 #[cfg(all(test, feature = "acacia-rendering"))]
 use shader_validation::step_validate_engine_shaders;
+use shader_validation::{material_pass_tag_warnings, step_build_shader_library};
 pub use size_report::SizeReportOptions;
 use size_report::step_size_report;
 #[cfg(test)]
@@ -292,7 +292,7 @@ pub fn build_project_report_outcome(
             output_path: paths.bundle_dir().display().to_string(),
             executable_path: paths.bundle_executable().map(|path| path.display().to_string()),
             duration,
-            warnings: Vec::new(),
+            warnings: execution.warnings,
             errors: Vec::new(),
             stages: execution.stages,
             bundle_size: execution.bundle_size,
@@ -303,7 +303,7 @@ pub fn build_project_report_outcome(
             output_path: String::new(),
             executable_path: None,
             duration,
-            warnings: Vec::new(),
+            warnings: execution.warnings,
             errors: vec![error.to_string()],
             stages: execution.stages,
             bundle_size: None,
@@ -333,6 +333,7 @@ struct BuildExecution {
     paths: Result<BuildPaths, BuildError>,
     stages: Vec<acacia_editor_protocol::build::BuildStageTiming>,
     bundle_size: Option<acacia_editor_protocol::build::BundleSizeSummary>,
+    warnings: Vec<String>,
 }
 
 fn build_project_outcome(
@@ -353,6 +354,7 @@ fn build_project_outcome(
         paths: Err(err),
         stages: Vec::new(),
         bundle_size: None,
+        warnings: Vec::new(),
     };
     if role.is_server() && !target.supports_server_build() {
         return empty_err(
@@ -382,6 +384,7 @@ fn build_context_outcome(mut ctx: BuildContext, options: BuildOptions) -> BuildE
         paths: Err(err),
         stages: Vec::new(),
         bundle_size: None,
+        warnings: Vec::new(),
     };
     ctx.import_worker = options.import_worker.clone();
     ctx.codesign_identity = options.overrides.codesign_identity.clone();
@@ -467,6 +470,7 @@ fn build_context_outcome(mut ctx: BuildContext, options: BuildOptions) -> BuildE
 
     let mut progress = BuildProgress::stderr(options.size_report.is_some());
     let mut bundle_size = None;
+    let mut warnings = Vec::new();
     let paths = (|| -> Result<BuildPaths, BuildError> {
         progress.run(BuildStage::ResolvePackages, || step_resolve_packages(&mut ctx))?;
         let import_service = progress.run(BuildStage::ImportAssets, || {
@@ -487,7 +491,11 @@ fn build_context_outcome(mut ctx: BuildContext, options: BuildOptions) -> BuildE
             let managed = run_native_steps_then_compile_scripts(&mut progress, &ctx)?;
             let shaders = progress.run(BuildStage::CompileShaders, || step_build_shader_library(&ctx))?;
             progress.run(BuildStage::BuildNativePlugins, || step_build_native_plugins(&mut ctx))?;
-            progress.run(BuildStage::WriteRuntimeManifest, || step_write_runtime_manifest(&ctx))?;
+            let renderers = progress.run(BuildStage::WriteRuntimeManifest, || step_write_runtime_manifest(&ctx))?;
+            warnings = material_pass_tag_warnings(&ctx, &renderers, &shaders);
+            for warning in &warnings {
+                eprintln!("warning: {warning}");
+            }
             progress.run(BuildStage::StageProjectSettings, || step_copy_project_settings(&ctx))?;
             // Derive runtime capabilities from the nodes that will ship.
             let node_capabilities = progress.run(BuildStage::PackNodes, || {
@@ -529,6 +537,7 @@ fn build_context_outcome(mut ctx: BuildContext, options: BuildOptions) -> BuildE
         paths,
         stages: progress.into_stages(),
         bundle_size,
+        warnings,
     }
 }
 

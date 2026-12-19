@@ -24,7 +24,7 @@ Package: `acacia-rendering`. Zone: tooling.
 | Module | Responsibility |
 |---|---|
 | `src/lib.rs` | `SHADER_GROUPS`, `register`, `compile_material_shader_descriptor`, `compile_material_instance_descriptor`, `MaterialShaderCompileError`, `MaterialInstanceCompileError`, re-exports from `project` |
-| `material_shader` | Header and schema checks, passes and entry points (`src/material_shader/passes.rs`), reserved bindings per `MaterialShaderDomain`, properties, samplers, binding visibility and coverage, digests |
+| `material_shader` | Header and schema checks, passes, their tags and entry points (`src/material_shader/passes.rs`), reserved bindings per `MaterialShaderDomain`, properties, samplers, binding visibility and coverage, digests |
 | `material_instance` | Property overrides written into uniform words and texture bindings, and the value digest |
 | `project` | Public request, output and state types, `project_material_compiler_stamp`, `compile_project_materials` |
 | `src/project/cache.rs` | Framed per-unit disk cache under `<cache_dir>` (`shaders/v0`, `material-shaders/v0`, `material-instances/v0`), SHA-256 verification and atomic replacement |
@@ -37,7 +37,12 @@ Package: `acacia-rendering`. Zone: tooling.
   required by the `acacia-rendering` package.
 - `MaterialShaderDomain`: whether a material shader's passes draw a 3D
   scene or UI (never both), which fixes its material group and reserved
-  bindings.
+  bindings. Passes tagged `ui` draw UI; every other tag draws the 3D scene.
+- Pass tags: a tag is an identifier and an untagged pass is opaque. The
+  built-in tags keep their contracts (opaque, transparent and UI passes
+  need a fragment entry; transparent ones blend; opaque, shadow and
+  depth-only ones do not). Any other tag compiles as authored and keeps its
+  name on the baked pass.
 - `ProjectMaterialCompileRequest` and `ProjectMaterialCompileOutput`:
   inputs, cache directory, backend list, `allow_compute`,
   `include_editor_only`, `isolate_failures`, `PreviousProjectMaterialState`

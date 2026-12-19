@@ -5,7 +5,7 @@ use acacia_value::{Value, ValueShape};
 use glam::{Vec2, Vec3, Vec4};
 use serde::{Deserialize, Serialize};
 
-use super::TextureSampler;
+use super::{MaterialPassTag, TextureSampler};
 
 pub const MATERIAL_SHADER_SCHEMA: u32 = 0;
 const PROJECT_MATERIAL_BINDING_DOMAIN: &[u8] = b"Acacia.ProjectMaterial\0";
@@ -284,8 +284,10 @@ pub struct MaterialSamplerDescriptor {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct MaterialPassDescriptor {
     pub name: String,
-    #[serde(default)]
-    pub phase: MaterialPassPhase,
+    /// The pass's tag, authored under the `phase` key. A pass with no tag
+    /// is the default forward pass.
+    #[serde(rename = "phase", default)]
+    pub tag: MaterialPassTag,
     pub vertex_entry: String,
     #[serde(default)]
     pub fragment_entry: Option<String>,
@@ -299,24 +301,6 @@ pub struct MaterialPassDescriptor {
     pub depth_write: Option<bool>,
     #[serde(default)]
     pub blend: MaterialBlendMode,
-}
-
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum MaterialPassPhase {
-    #[default]
-    Opaque,
-    Transparent,
-    Shadow,
-    DepthOnly,
-    #[serde(rename = "ui")]
-    UI,
-}
-
-impl MaterialPassPhase {
-    pub fn default_depth_write(self) -> bool {
-        !matches!(self, Self::Transparent | Self::UI)
-    }
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -426,7 +410,7 @@ pub struct MaterialSampler {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct MaterialPass {
     pub name: String,
-    pub phase: MaterialPassPhase,
+    pub tag: MaterialPassTag,
     pub vertex_entry: String,
     pub fragment_entry: Option<String>,
     pub cull: MaterialCullMode,

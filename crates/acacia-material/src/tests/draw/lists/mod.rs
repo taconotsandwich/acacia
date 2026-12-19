@@ -116,7 +116,7 @@ fn gi_rows_follow_the_selected_mesh_into_the_table() {
     );
 }
 
-fn authored_command(entity_index: u32, phase: MaterialPassPhase) -> AuthoredDrawCommand {
+fn authored_command(entity_index: u32, tag: MaterialPassTag) -> AuthoredDrawCommand {
     AuthoredDrawCommand {
         entity_index,
         material_id: MaterialId(AssetId::NIL),
@@ -128,7 +128,7 @@ fn authored_command(entity_index: u32, phase: MaterialPassPhase) -> AuthoredDraw
         material_bind_group: GpuBindGroupId::PLACEHOLDER,
         slot: entity_index * 2,
         pipelines: Arc::from([GpuRenderPipelineId::PLACEHOLDER]),
-        phase,
+        tag,
         sort_key: SortKey::encode(0, entity_index as u16, 0, entity_index),
         crossfade: false,
     }
@@ -157,9 +157,9 @@ fn crossfading_draws_read_their_own_rows_with_complementary_factors() {
         .push(lod_command(4, 9, 0.0, Some(InstanceRange { first: 9, count: 2 })));
     lists.lit.push(lod_command(3, 5, 0.25, None));
     lists.lit.push(lod_command(3, 6, -0.25, None));
-    lists.push_authored(authored_command(5, MaterialPassPhase::Opaque));
-    lists.push_authored(authored_command(6, MaterialPassPhase::Transparent));
-    lists.push_authored(authored_command(7, MaterialPassPhase::Transparent));
+    lists.push_authored(authored_command(5, MaterialPassTag::OPAQUE));
+    lists.push_authored(authored_command(6, MaterialPassTag::TRANSPARENT));
+    lists.push_authored(authored_command(7, MaterialPassTag::TRANSPARENT));
 
     assert_eq!(lists.gbuffer[0].instance_range(), 0..1);
     assert_eq!(lists.unlit[0].instance_range(), 1..2);
@@ -171,9 +171,9 @@ fn crossfading_draws_read_their_own_rows_with_complementary_factors() {
 #[test]
 fn authored_draws_route_to_opaque_and_transparent_in_collection_order() {
     let mut lists = DrawLists::new();
-    lists.push_authored(authored_command(8, MaterialPassPhase::Opaque));
-    lists.push_authored(authored_command(5, MaterialPassPhase::Transparent));
-    lists.push_authored(authored_command(2, MaterialPassPhase::Transparent));
+    lists.push_authored(authored_command(8, MaterialPassTag::OPAQUE));
+    lists.push_authored(authored_command(5, MaterialPassTag::TRANSPARENT));
+    lists.push_authored(authored_command(2, MaterialPassTag::TRANSPARENT));
 
     assert_eq!(lists.authored_opaque[0].entity_index, 8);
     assert_eq!(
@@ -189,6 +189,22 @@ fn authored_draws_route_to_opaque_and_transparent_in_collection_order() {
     assert_eq!(lists.authored_transparent[1].instance_range(), 4..5);
 
     lists.clear();
+    assert!(lists.authored_opaque.is_empty());
+    assert!(lists.authored_transparent.is_empty());
+}
+
+#[test]
+fn authored_draws_of_other_tags_are_skipped() {
+    let mut lists = DrawLists::new();
+    for tag in [
+        MaterialPassTag::SHADOW,
+        MaterialPassTag::DEPTH_ONLY,
+        MaterialPassTag::UI,
+        MaterialPassTag::new("outline"),
+    ] {
+        lists.push_authored(authored_command(3, tag));
+    }
+
     assert!(lists.authored_opaque.is_empty());
     assert!(lists.authored_transparent.is_empty());
 }

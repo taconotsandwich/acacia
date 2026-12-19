@@ -10,7 +10,8 @@ use super::runtime::engine_package_runs_in_role;
 use crate::build::BuildContext;
 use crate::error::BuildError;
 
-pub(super) fn step_write_runtime_manifest(ctx: &BuildContext) -> Result<(), BuildError> {
+/// Write `runtime.bin` and return the renderers it bakes.
+pub(super) fn step_write_runtime_manifest(ctx: &BuildContext) -> Result<RendererManifest, BuildError> {
     let data_dir = ctx.paths.data_dir();
     std::fs::create_dir_all(&data_dir)?;
     let startup_world = ctx.manifest.build.startup_world.clone();
@@ -46,7 +47,7 @@ pub(super) fn step_write_runtime_manifest(ctx: &BuildContext) -> Result<(), Buil
     };
     let bytes = acacia_loader::binary_manifest::encode(&manifest)?;
     std::fs::write(data_dir.join("runtime.bin"), bytes)?;
-    Ok(())
+    Ok(manifest.renderers)
 }
 
 /// The persistence protection a build bakes into `runtime.bin`, as the

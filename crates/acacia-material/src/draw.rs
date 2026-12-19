@@ -16,7 +16,7 @@ use glam::{Mat4, Vec3};
 
 use crate::material::{AlphaMode, Material, MaterialGpuSignature, MaterialPassMask, MaterialStore};
 use crate::sort_key::SortKey;
-use acacia_render::material::MaterialPassPhase;
+use acacia_render::material::MaterialPassTag;
 
 mod lists;
 mod material_bind_groups;
@@ -76,7 +76,7 @@ pub struct AuthoredDrawCommand {
     /// The entity's record in the [`InstanceTable`](acacia_render3d::InstanceTable).
     pub slot: u32,
     pub pipelines: Arc<[GpuRenderPipelineId]>,
-    pub phase: MaterialPassPhase,
+    pub tag: MaterialPassTag,
     pub sort_key: SortKey,
     pub crossfade: bool,
 }

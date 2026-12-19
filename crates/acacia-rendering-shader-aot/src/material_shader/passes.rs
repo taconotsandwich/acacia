@@ -1,6 +1,6 @@
 use std::collections::{HashMap, HashSet};
 
-use acacia_render::material::{MaterialBlendMode, MaterialPass, MaterialPassDescriptor, MaterialPassPhase};
+use acacia_render::material::{MaterialBlendMode, MaterialPass, MaterialPassDescriptor, MaterialPassTag};
 use acacia_rhi::ShaderStage;
 use acacia_shader_aot::PreparedVariant;
 
@@ -28,8 +28,8 @@ pub(super) fn compile_passes(
     if descriptors.is_empty() {
         return Err(MaterialShaderCompileError::NoPasses);
     }
-    let has_ui = descriptors.iter().any(|pass| pass.phase == MaterialPassPhase::UI);
-    let has_3d = descriptors.iter().any(|pass| pass.phase != MaterialPassPhase::UI);
+    let has_ui = descriptors.iter().any(|pass| pass.tag == MaterialPassTag::UI);
+    let has_3d = descriptors.iter().any(|pass| pass.tag != MaterialPassTag::UI);
     if has_ui && has_3d {
         return Err(MaterialShaderCompileError::MixedUIAnd3DPasses);
     }
@@ -48,6 +48,7 @@ pub(super) fn compile_passes(
     let mut compiled = Vec::with_capacity(descriptors.len());
     for pass in descriptors {
         super::validate_name("material pass", &pass.name)?;
+        super::validate_name("material pass tag", pass.tag.as_str())?;
         if !names.insert(pass.name.as_str()) {
             return Err(MaterialShaderCompileError::DuplicatePass {
                 name: pass.name.clone(),
@@ -56,16 +57,19 @@ pub(super) fn compile_passes(
         require_entry(&entries, &pass.vertex_entry, ShaderStage::Vertex)?;
         if let Some(fragment) = &pass.fragment_entry {
             require_entry(&entries, fragment, ShaderStage::Fragment)?;
-        } else if matches!(
-            pass.phase,
-            MaterialPassPhase::Opaque | MaterialPassPhase::Transparent | MaterialPassPhase::UI
-        ) {
+        } else if [
+            MaterialPassTag::OPAQUE,
+            MaterialPassTag::TRANSPARENT,
+            MaterialPassTag::UI,
+        ]
+        .contains(&pass.tag)
+        {
             return Err(MaterialShaderCompileError::PassRequiresFragmentEntry {
-                phase: pass.phase,
+                tag: pass.tag.clone(),
                 name: pass.name.clone(),
             });
         }
-        if pass.phase == MaterialPassPhase::UI && pass.depth_write == Some(true) {
+        if pass.tag == MaterialPassTag::UI && pass.depth_write == Some(true) {
             return Err(MaterialShaderCompileError::UIPassDepthWriteUnsupported {
                 name: pass.name.clone(),
             });
@@ -73,13 +77,13 @@ pub(super) fn compile_passes(
         validate_pass_blend(pass)?;
         compiled.push(MaterialPass {
             name: pass.name.clone(),
-            phase: pass.phase,
+            tag: pass.tag.clone(),
             vertex_entry: pass.vertex_entry.clone(),
             fragment_entry: pass.fragment_entry.clone(),
             cull: pass.cull,
             front_face: pass.front_face,
             depth_compare: pass.depth_compare,
-            depth_write: pass.depth_write.unwrap_or_else(|| pass.phase.default_depth_write()),
+            depth_write: pass.depth_write.unwrap_or_else(|| pass.tag.default_depth_write()),
             blend: pass.blend,
         });
     }
@@ -102,25 +106,24 @@ fn require_entry(
     }
 }
 
+/// Transparent passes must blend, and opaque, shadow and depth-only passes
+/// must not. UI passes and every other tag may do either.
 fn validate_pass_blend(pass: &MaterialPassDescriptor) -> Result<(), MaterialShaderCompileError> {
-    match pass.phase {
-        MaterialPassPhase::Transparent if pass.blend == MaterialBlendMode::Opaque => {
-            Err(MaterialShaderCompileError::TransparentPassNeedsBlend {
-                name: pass.name.clone(),
-            })
-        }
-        MaterialPassPhase::Opaque | MaterialPassPhase::Shadow | MaterialPassPhase::DepthOnly
-            if pass.blend != MaterialBlendMode::Opaque =>
-        {
-            Err(MaterialShaderCompileError::PassCannotBlend {
-                phase: pass.phase,
-                name: pass.name.clone(),
-            })
-        }
-        MaterialPassPhase::Transparent
-        | MaterialPassPhase::UI
-        | MaterialPassPhase::Opaque
-        | MaterialPassPhase::Shadow
-        | MaterialPassPhase::DepthOnly => Ok(()),
+    if pass.tag == MaterialPassTag::TRANSPARENT && pass.blend == MaterialBlendMode::Opaque {
+        return Err(MaterialShaderCompileError::TransparentPassNeedsBlend {
+            name: pass.name.clone(),
+        });
     }
+    let never_blends = [
+        MaterialPassTag::OPAQUE,
+        MaterialPassTag::SHADOW,
+        MaterialPassTag::DEPTH_ONLY,
+    ];
+    if never_blends.contains(&pass.tag) && pass.blend != MaterialBlendMode::Opaque {
+        return Err(MaterialShaderCompileError::PassCannotBlend {
+            tag: pass.tag.clone(),
+            name: pass.name.clone(),
+        });
+    }
+    Ok(())
 }

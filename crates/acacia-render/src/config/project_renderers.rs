@@ -87,7 +87,7 @@ pub fn compile_project_renderers(
     let mut manifest = RendererManifest::default();
     let mut ids = Vec::new();
     for source in [CameraSourceKind::Camera3D, CameraSourceKind::Camera2D] {
-        if !draws(engine_packages, source) {
+        if !source.is_drawn(engine_packages) {
             continue;
         }
         let asset_type = match source {
@@ -177,18 +177,6 @@ fn validate_renderer_packages(
         }
     }
     Ok(())
-}
-
-/// Whether a game draws cameras of kind `source`: Camera2D when it enables the
-/// 2D render package, Camera3D unless it enables that package without the 3D
-/// one. This mirrors the runtime's `RuntimeConfig::is_2d_only`, so the
-/// renderers baked match the pipelines the player assembles.
-fn draws(engine_packages: &[String], source: CameraSourceKind) -> bool {
-    let has = |id: &str| engine_packages.iter().any(|package| package == id);
-    match source {
-        CameraSourceKind::Camera2D => has("acacia-rendering2d"),
-        CameraSourceKind::Camera3D => has("acacia-rendering3d") || !has("acacia-rendering2d"),
-    }
 }
 
 /// A registry type name without the managed namespace authored data may carry.

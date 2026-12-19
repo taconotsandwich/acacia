@@ -10,12 +10,18 @@
 //!   content-driven variants.
 
 use std::collections::HashSet;
+#[cfg(feature = "acacia-rendering")]
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 
 #[cfg(feature = "acacia-rendering")]
 use acacia_asset::ProjectImportStore;
 use acacia_asset::{CompiledOutput, CompiledOutputState, ImportTarget};
 use acacia_core::AssetId;
+#[cfg(feature = "acacia-rendering")]
+use acacia_loader::RendererManifest;
+#[cfg(feature = "acacia-rendering")]
+use acacia_render::material::{MaterialPassTag, MaterialShader};
 
 use super::BuildContext;
 use super::content_group_assets::{ImportOutputIndex, editor_only_asset_ids};
@@ -65,6 +71,10 @@ pub(super) struct ShaderBuildOutput {
     pub(super) library_path: Option<PathBuf>,
     /// The packed particle effects, for the emitter check after packing.
     pub(super) particle_effects: ParticleEffects,
+    /// The pass tags of the baked material shaders, each with the paths of
+    /// the material shaders that author it.
+    #[cfg(feature = "acacia-rendering")]
+    pub(super) material_pass_tags: BTreeMap<MaterialPassTag, BTreeSet<String>>,
 }
 
 pub(super) fn step_build_shader_library(ctx: &BuildContext) -> Result<ShaderBuildOutput, BuildError> {
@@ -100,6 +110,8 @@ pub(super) fn step_build_shader_library(ctx: &BuildContext) -> Result<ShaderBuil
     Ok(ShaderBuildOutput {
         library_path: None,
         particle_effects,
+        #[cfg(feature = "acacia-rendering")]
+        material_pass_tags: BTreeMap::new(),
     })
 }
 
@@ -128,15 +140,15 @@ fn bake_shader_library(
         return Err(missing_stage2_compilation_error(target));
     }
 
-    let project_library = if inputs.is_empty() {
-        acacia_shader::ShaderLibrary::new()
+    let (project_library, material_pass_tags) = if inputs.is_empty() {
+        (acacia_shader::ShaderLibrary::new(), BTreeMap::new())
     } else {
         let library = load_stage2_project_library(output_index.store(), target, excluded, allow_compute)?;
         eprintln!(
             "  project shaders: reused Stage 2 shader library ({} variants)",
             library.len()
         );
-        library
+        (library, material_pass_tags(output_index.store(), target, excluded)?)
     };
 
     let should_cancel = || {
@@ -174,7 +186,81 @@ fn bake_shader_library(
     Ok(ShaderBuildOutput {
         library_path: Some(path),
         particle_effects,
+        material_pass_tags,
     })
+}
+
+/// The pass tags of the ready compiled material shaders the build ships, each
+/// with the paths of the material shaders that author it.
+#[cfg(feature = "acacia-rendering")]
+fn material_pass_tags(
+    store: &ProjectImportStore,
+    target: &ImportTarget,
+    excluded: &HashSet<AssetId>,
+) -> Result<BTreeMap<MaterialPassTag, BTreeSet<String>>, BuildError> {
+    let manifest = store
+        .manifest(target)
+        .ok_or_else(|| ContentGroupBuildError::MissingImportTarget {
+            target: target.cache_key().to_owned(),
+        })?;
+    let mut tags = BTreeMap::<MaterialPassTag, BTreeSet<String>>::new();
+    for compiled in manifest.compiled_outputs() {
+        if excluded.contains(&compiled.asset_id)
+            || compiled.type_name != MATERIAL_SHADER_TYPE_NAME
+            || !matches!(compiled.state, CompiledOutputState::Ready { .. })
+        {
+            continue;
+        }
+        let asset_id = compiled.asset_id;
+        let bytes = store
+            .read_output(target, asset_id)
+            .map_err(import_store_error)?
+            .ok_or(ShaderBuildError::MissingCompiledShaderOutput { asset_id })?;
+        let value = acacia_binary::binary_value::decode(&bytes)?;
+        let shader = acacia_binary::from_value::<MaterialShader>(value)
+            .map_err(|source| ShaderBuildError::DecodeCompiledMaterialShader { asset_id, source })?;
+        let path = store
+            .registry()
+            .lookup(asset_id)
+            .map_or("<unknown>", |entry| entry.key().path_without_scheme());
+        for pass in shader.passes {
+            tags.entry(pass.tag).or_default().insert(path.to_owned());
+        }
+    }
+    Ok(tags)
+}
+
+/// The warnings for the material pass tags a renderer of the build skips or
+/// no renderer draws, each naming the material shaders that author the tag.
+#[cfg(feature = "acacia-rendering")]
+pub(super) fn material_pass_tag_warnings(
+    ctx: &BuildContext,
+    renderers: &RendererManifest,
+    shaders: &ShaderBuildOutput,
+) -> Vec<String> {
+    let mut warnings = Vec::new();
+    for (tag, paths) in &shaders.material_pass_tags {
+        let materials = paths.iter().map(String::as_str).collect::<Vec<_>>().join(", ");
+        let diagnostics =
+            acacia_render::material::material_pass_tag_diagnostics(renderers, ctx.engine_packages.enabled(), [tag]);
+        warnings.extend(
+            diagnostics
+                .into_iter()
+                .map(|diagnostic| format!("{diagnostic} (in {materials})")),
+        );
+    }
+    warnings
+}
+
+/// acacia-build links acacia-render only with the acacia-rendering package, so
+/// a build without it bakes no material shader to warn about.
+#[cfg(not(feature = "acacia-rendering"))]
+pub(super) fn material_pass_tag_warnings(
+    _ctx: &BuildContext,
+    _renderers: &acacia_loader::RendererManifest,
+    _shaders: &ShaderBuildOutput,
+) -> Vec<String> {
+    Vec::new()
 }
 
 #[cfg(feature = "acacia-rendering")]
