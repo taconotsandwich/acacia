@@ -500,7 +500,7 @@ pub fn two_phase_hiz_compaction_culls_occluded_and_recovers_disoccluded(gpu: &Gp
     };
     let right_f0 = read_px(&app, px_right);
     assert!(
-        right_f0[2] > 150 && right_f0[2] > right_f0[0] * 2,
+        right_f0[2] > 150 && u16::from(right_f0[2]) > u16::from(right_f0[0]) * 2,
         "frame 0 right blocker must cover disoccluded target, got {right_f0:?}"
     );
 
@@ -589,11 +589,11 @@ pub fn two_phase_hiz_compaction_culls_occluded_and_recovers_disoccluded(gpu: &Gp
     let right_f1 = read_px(&app, px_right);
     let left_f1 = read_px(&app, px_left);
     assert!(
-        right_f1[0] > 180 && right_f1[0] > right_f1[2] * 3,
+        right_f1[0] > 180 && u16::from(right_f1[0]) > u16::from(right_f1[2]) * 3,
         "frame 1 phase 2 must draw disoccluded red object on the same frame, got {right_f1:?}"
     );
     assert!(
-        left_f1[2] > 150 && left_f1[2] > left_f1[0] * 2,
+        left_f1[2] > 150 && u16::from(left_f1[2]) > u16::from(left_f1[0]) * 2,
         "frame 1 phase 2 must preserve phase-1 left blocker via LoadOp::Load, got {left_f1:?}"
     );
 
