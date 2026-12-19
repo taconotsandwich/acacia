@@ -50,7 +50,7 @@ pub(crate) fn selected_clouds(world: &World) -> Option<(Entity, VolumetricClouds
 pub(crate) fn clouds_for_query(world: &World, query: CloudQuery) -> Option<VolumetricClouds> {
     let (_, clouds) = selected_clouds(world)?;
     let clouds = match query {
-        CloudQuery::View(zones) => crate::cloud_zone::for_query(world, &clouds, zones.as_ref()),
+        CloudQuery::View(zones) => crate::cloud_zone::for_query(&clouds, zones.as_ref()),
         CloudQuery::EnvironmentOrigin => crate::cloud_zone::at_point(world, &clouds, glam::Vec3::ZERO, u32::MAX),
     };
     (clouds.coverage > 0.0 && clouds.extinction > 0.0).then_some(clouds)
@@ -83,7 +83,7 @@ pub(super) fn prepare_field(
     result?;
     let noise = textures.ok_or_else(|| GpuError::Command("cloud noise was not initialized".into()))?;
     let atmosphere = crate::atmosphere_luts::scene_atmosphere(world).and_then(|base| match query {
-        CloudQuery::View(zones) => crate::atmosphere_zone::for_query(world, &base, zones.as_ref()),
+        CloudQuery::View(zones) => crate::atmosphere_zone::for_query(&base, zones.as_ref()),
         CloudQuery::EnvironmentOrigin => crate::atmosphere_zone::at_point(world, &base, glam::Vec3::ZERO, u32::MAX),
     });
     let params = GpuClouds::for_scene(world, &clouds, atmosphere.as_ref(), pre_exposure);

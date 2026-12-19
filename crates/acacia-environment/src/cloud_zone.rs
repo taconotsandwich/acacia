@@ -38,30 +38,15 @@ impl Default for CloudCoverageOverride {
 }
 
 #[cfg(feature = "runtime-render")]
-fn binding(world: &acacia_ecs::World) -> Option<acacia_zone::ZoneType<CloudCoverageOverride>> {
-    world
-        .get_resource::<crate::zone_overrides::EnvironmentZoneBindings>()
-        .map(|bindings| bindings.cloud_coverage.clone())
-        .or_else(|| {
-            world
-                .get_resource::<acacia_zone::ZoneOverrideRegistry>()
-                .and_then(|registry| registry.register().ok())
-        })
-}
-
-#[cfg(feature = "runtime-render")]
 pub(crate) fn at_point(
     world: &acacia_ecs::World,
     base: &VolumetricClouds,
     point: glam::Vec3,
     layers: u32,
 ) -> VolumetricClouds {
-    let Some(binding) = binding(world) else {
-        return base.clone();
-    };
     let base_override = CloudCoverageOverride::from_base(base);
     match acacia_zone::Zones::query_3d(world, point, acacia_zone::ZoneLayerMask::new(layers))
-        .and_then(|query| query.resolve(&binding, base_override, None))
+        .and_then(|query| acacia_zone::ZoneQuery::Query3D(query).resolve_override(base_override))
     {
         Ok(resolved) => resolved.apply(base),
         Err(error) => {
@@ -73,15 +58,14 @@ pub(crate) fn at_point(
 
 #[cfg(feature = "runtime-render")]
 pub(crate) fn for_query(
-    world: &acacia_ecs::World,
     base: &VolumetricClouds,
     zones: Option<&acacia_render::CurrentRenderZones>,
 ) -> VolumetricClouds {
-    let (Some(zones), Some(binding)) = (zones, binding(world)) else {
+    let Some(zones) = zones else {
         return base.clone();
     };
     let base_override = CloudCoverageOverride::from_base(base);
-    match zones.evaluate(&binding, base_override, None) {
+    match zones.query.resolve_override(base_override) {
         Ok(resolved) => resolved.apply(base),
         Err(error) => {
             tracing::warn!("cloud zone evaluation failed: {error}");

@@ -123,25 +123,10 @@ impl AtmosphereOverride {
 }
 
 #[cfg(feature = "runtime-render")]
-fn binding(world: &acacia_ecs::World) -> Option<acacia_zone::ZoneType<AtmosphereOverride>> {
-    world
-        .get_resource::<crate::zone_overrides::EnvironmentZoneBindings>()
-        .map(|bindings| bindings.atmosphere.clone())
-        .or_else(|| {
-            world
-                .get_resource::<acacia_zone::ZoneOverrideRegistry>()
-                .and_then(|registry| registry.register().ok())
-        })
-}
-
-#[cfg(feature = "runtime-render")]
 pub(crate) fn at_point(world: &acacia_ecs::World, base: &Atmosphere, point: Vec3, layers: u32) -> Option<Atmosphere> {
-    let Some(binding) = binding(world) else {
-        return Some(base.clone());
-    };
     let base_override = AtmosphereOverride::from_base(base);
     match acacia_zone::Zones::query_3d(world, point, acacia_zone::ZoneLayerMask::new(layers))
-        .and_then(|query| query.resolve(&binding, base_override, None))
+        .and_then(|query| acacia_zone::ZoneQuery::Query3D(query).resolve_override(base_override))
     {
         Ok(resolved) => resolved.apply(base),
         Err(error) => {
@@ -152,16 +137,12 @@ pub(crate) fn at_point(world: &acacia_ecs::World, base: &Atmosphere, point: Vec3
 }
 
 #[cfg(feature = "runtime-render")]
-pub(crate) fn for_query(
-    world: &acacia_ecs::World,
-    base: &Atmosphere,
-    zones: Option<&acacia_render::CurrentRenderZones>,
-) -> Option<Atmosphere> {
-    let (Some(zones), Some(binding)) = (zones, binding(world)) else {
+pub(crate) fn for_query(base: &Atmosphere, zones: Option<&acacia_render::CurrentRenderZones>) -> Option<Atmosphere> {
+    let Some(zones) = zones else {
         return Some(base.clone());
     };
     let base_override = AtmosphereOverride::from_base(base);
-    match zones.evaluate(&binding, base_override, None) {
+    match zones.query.resolve_override(base_override) {
         Ok(resolved) => resolved.apply(base),
         Err(error) => {
             tracing::warn!("atmosphere zone evaluation failed: {error}");
@@ -173,7 +154,7 @@ pub(crate) fn for_query(
 #[cfg(feature = "runtime-render")]
 pub(crate) fn for_view(world: &acacia_ecs::World, base: &Atmosphere) -> Option<Atmosphere> {
     let zones = acacia_render::CurrentRenderZones::current(world);
-    for_query(world, base, zones.as_deref())
+    for_query(base, zones.as_deref())
 }
 
 #[cfg(all(test, feature = "runtime-render"))]
