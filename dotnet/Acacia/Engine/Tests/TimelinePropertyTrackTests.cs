@@ -13,7 +13,7 @@ namespace Acacia.Engine.Tests;
 public sealed class TimelinePropertyTrackTests : IDisposable
 {
     private const float Tolerance = 1e-5f;
-    private readonly EntityRef _lampEntity = new(new Entity { Bits = 0x0000_0001_0000_0301 });
+    private readonly Entity _lampEntity = new Entity(0x0000_0001_0000_0301);
 
     public TimelinePropertyTrackTests()
     {

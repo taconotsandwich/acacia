@@ -16,8 +16,8 @@ public static partial class TestHelper
         {
             EnsureGeneratedRuntime();
             MarkScriptThread();
-            var child = Node.FromEntity(new Entity { Bits = childBits });
-            var parent = Node.FromEntity(new Entity { Bits = parentBits });
+            var child = Node.FromEntity(new Entity(childBits));
+            var parent = Node.FromEntity(new Entity(parentBits));
             child.Reparent(parent, ReparentMode.KeepWorldPose);
             return 0;
         }

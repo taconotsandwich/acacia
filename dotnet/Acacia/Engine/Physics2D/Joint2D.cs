@@ -5,20 +5,20 @@ namespace Acacia.Engine.Physics2D;
 /// <summary>Base class for all 2D physics joints connecting two bodies. Mirrors <c>Joint3D</c>.</summary>
 public abstract partial class Joint2D : Component2D
 {
-    internal Joint2D(EntityRef entity)
+    internal Joint2D(Entity entity)
     {
         Entity = entity;
-        Transform2D = Transform2D.For(entity.Inner);
+        Transform2D = Transform2D.For(entity);
     }
 
     /// <summary>The entity connected to this joint.</summary>
-    public EntityRef ConnectedBody
+    public Entity ConnectedBody
     {
-        get => new(new Entity { Bits = ReadJoint().ConnectedEntity });
+        get => new(ReadJoint().ConnectedEntity);
         set
         {
             FfiJoint2D data = ReadJoint();
-            data.ConnectedEntity = value.Inner.Bits;
+            data.ConnectedEntity = value.Bits;
             WriteJoint(data);
         }
     }
@@ -103,7 +103,7 @@ public abstract partial class Joint2D : Component2D
 
     private protected void UpdateJoint(PhysicsGuards.NativeStructUpdate<FfiJoint2D> update) =>
         PhysicsGuards.UpdateNativeStruct(
-            Entity.Inner,
+            Entity,
             NativeMethods.acacia_joint2d_get,
             NativeMethods.acacia_joint2d_set,
             "Failed to read Joint2D",
@@ -113,14 +113,14 @@ public abstract partial class Joint2D : Component2D
 
     private protected FfiJoint2D ReadJoint() =>
         PhysicsGuards.ReadNativeStruct<FfiJoint2D>(
-            Entity.Inner,
+            Entity,
             NativeMethods.acacia_joint2d_get,
             "Failed to read Joint2D"
         );
 
     private protected void WriteJoint(FfiJoint2D data) =>
         PhysicsGuards.WriteNativeStruct(
-            Entity.Inner,
+            Entity,
             in data,
             NativeMethods.acacia_joint2d_set,
             "Failed to write Joint2D"

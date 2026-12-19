@@ -102,13 +102,13 @@ fn binder_class_uses_typed_curve_clip_for_value_tracks() {
     assert!(binders.contains("TimelineCurveClip<Vector3>"));
     assert!(binders.contains("ComponentRegistry.TryGet<global::Acacia.Engine.Transform3D>"));
     assert!(binders.contains("transform.LocalPosition = value"));
-    assert!(!binders.contains("new Node(entity.Inner).Transform3D"));
+    assert!(!binders.contains("new Node(entity).Transform3D"));
 }
 
 #[test]
 fn transform_binder_reads_the_property_it_writes() {
     let binders = files_by_name(&emit(&sample_api()), "TrackBinders.g.cs");
-    assert!(binders.contains("public bool TryRead(EntityRef entity, out Vector3 value)"));
+    assert!(binders.contains("public bool TryRead(Entity entity, out Vector3 value)"));
     assert!(binders.contains("value = transform.LocalPosition;"));
     // A dead entity or a missing component reads as absent instead of throwing.
     assert!(binders.contains("value = default;\n        return false;"));
@@ -153,7 +153,7 @@ fn transform2d_binders_drive_the_2d_component_through_its_own_value_types() {
     assert!(binders.contains("TimelineCurveClip<Vector2>"));
     assert!(binders.contains("ComponentRegistry.TryGet<global::Acacia.Engine.Transform2D>"));
     assert!(binders.contains("transform.LocalPosition = value"));
-    assert!(binders.contains("public bool TryRead(EntityRef entity, out Vector2 value)"));
+    assert!(binders.contains("public bool TryRead(Entity entity, out Vector2 value)"));
 
     assert!(binders.contains(&format!(
         "public sealed class Transform2DRotationBinder : {SERVICES}.ITrackBinder<float>, \
@@ -162,14 +162,14 @@ fn transform2d_binders_drive_the_2d_component_through_its_own_value_types() {
     assert!(binders.contains("public string PropertyPath => \"Transform2D.LocalRotation\";"));
     assert!(binders.contains("TimelineCurveClip<float>"));
     assert!(binders.contains("transform.LocalRotation = value"));
-    assert!(binders.contains("public bool TryRead(EntityRef entity, out float value)"));
+    assert!(binders.contains("public bool TryRead(Entity entity, out float value)"));
 }
 
 #[test]
 fn activation_binder_uses_node_enabled_with_respect_to_active_when_in_clip() {
     let binders = activation_binders();
     assert!(binders.contains("TimelineActivationClip"));
-    assert!(binders.contains("new Node(entity.Inner).Enabled"));
+    assert!(binders.contains("new Node(entity).Enabled"));
     assert!(binders.contains("_setEnabled(entity, activationClip.ActiveWhenInClip);"));
 }
 
@@ -178,7 +178,7 @@ fn activation_binder_restores_the_state_its_first_clip_captured() {
     let binders = activation_binders();
     assert!(
         binders.contains(
-            "internal ActivationBinder(Func<EntityRef, bool> getEnabled, Action<EntityRef, bool> setEnabled)"
+            "internal ActivationBinder(Func<Entity, bool> getEnabled, Action<Entity, bool> setEnabled)"
         )
     );
     assert!(binders.contains("capture = (_getEnabled(entity), new List<TimelineActivationClip>());"));

@@ -153,8 +153,8 @@ public static partial class Audio
                 }
                 case AudioPlacement.KindAttached3D:
                 {
-                    EntityGuards.EnsureAlive(placement.Entity.Inner);
-                    EnsureAudioSource3D(placement.Entity.Inner);
+                    EntityGuards.EnsureAlive(placement.Entity);
+                    EnsureAudioSource3D(placement.Entity);
                     var source = new AudioSource3D(placement.Entity);
                     source.SetSound(sound);
                     PlaySpawned(source, sound, options, destroyOwnedNode: false);
@@ -196,8 +196,8 @@ public static partial class Audio
                 }
                 case AudioPlacement.KindAttached2D:
                 {
-                    EntityGuards.EnsureAlive(placement.Entity.Inner);
-                    EnsureAudioSource2D(placement.Entity.Inner);
+                    EntityGuards.EnsureAlive(placement.Entity);
+                    EnsureAudioSource2D(placement.Entity);
                     var source = new AudioSource2D(placement.Entity);
                     source.SetSound(sound);
                     PlaySpawned(source, sound, options, destroyOwnedNode: false);
@@ -296,7 +296,7 @@ public static partial class Audio
             throw new InvalidOperationException("Audio runtime node creation failed.");
 
         EnsureAudioSource3D(entity);
-        var source = new AudioSource3D(new EntityRef(entity));
+        var source = new AudioSource3D(entity);
         source.SetSound(sound);
         return source;
     }
@@ -311,7 +311,7 @@ public static partial class Audio
             throw new InvalidOperationException("Audio runtime node creation failed.");
 
         EnsureAudioSource2D(entity);
-        var source = new AudioSource2D(new EntityRef(entity));
+        var source = new AudioSource2D(entity);
         source.SetSound(sound);
         return source;
     }

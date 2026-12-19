@@ -48,7 +48,7 @@ public static class UIPresentationProxyProbe
 
     private static void Write(ulong unpresentedBits, ulong presentedBits)
     {
-        var ui = new UICanvas(new EntityRef(new Entity { Bits = presentedBits })).Presentation;
+        var ui = new UICanvas(new Entity(presentedBits)).Presentation;
         _presented = ui;
         Require(ui.TryGetDocumentInstance(out _), "document instance from forwarded facts");
         Require(ui.TryFindElement("note", out _note), "element lookup from forwarded facts");
@@ -57,7 +57,7 @@ public static class UIPresentationProxyProbe
         Require(ui.TrySetText(_note, "proxied note"), "recorded text write");
         Require(ui.TrySetBinding(Caption, new UIValue.Text("proxied title")), "recorded binding write");
         RequireThrows<InvalidOperationException>(() => ui.TryGetText(_note, out _), "a live read without the world");
-        var unpresented = new UICanvas(new EntityRef(new Entity { Bits = unpresentedBits })).Presentation;
+        var unpresented = new UICanvas(new Entity(unpresentedBits)).Presentation;
         RequireThrows<InvalidEntityException>(() => unpresented.TryGetDocumentInstance(out _), "a canvas nobody presented");
     }
 

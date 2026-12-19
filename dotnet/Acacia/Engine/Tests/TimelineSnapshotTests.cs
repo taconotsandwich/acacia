@@ -33,9 +33,9 @@ public class TimelineSnapshotTests
             PropertyPath = propertyPath;
         }
 
-        public void Evaluate(EntityRef _, TimelineClip __, float ___, float ____) { }
+        public void Evaluate(Entity _, TimelineClip __, float ___, float ____) { }
 
-        public void Apply(EntityRef _, Vector3 value) => Applies.Add(value);
+        public void Apply(Entity _, Vector3 value) => Applies.Add(value);
     }
 
     private sealed class CaptureLifecycleBinder : ITrackBinder
@@ -43,11 +43,11 @@ public class TimelineSnapshotTests
         public readonly List<(int Frame, string Kind, float StartTime)> Calls = new();
         public int CurrentFrame;
 
-        public void Evaluate(EntityRef _, TimelineClip __, float ___, float ____) { }
+        public void Evaluate(Entity _, TimelineClip __, float ___, float ____) { }
 
-        public void OnClipEnter(EntityRef _, TimelineClip clip) => Calls.Add((CurrentFrame, "Enter", clip.StartTime));
+        public void OnClipEnter(Entity _, TimelineClip clip) => Calls.Add((CurrentFrame, "Enter", clip.StartTime));
 
-        public void OnClipExit(EntityRef _, TimelineClip clip) => Calls.Add((CurrentFrame, "Exit", clip.StartTime));
+        public void OnClipExit(Entity _, TimelineClip clip) => Calls.Add((CurrentFrame, "Exit", clip.StartTime));
     }
 
     // ---------------------------------------------------------------------

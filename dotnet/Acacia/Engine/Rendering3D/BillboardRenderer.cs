@@ -6,7 +6,7 @@ namespace Acacia.Engine.Rendering3D;
 /// <summary>Renders a single camera-facing quad from the owning node transform.</summary>
 public sealed partial class BillboardRenderer : Renderer3D
 {
-    internal BillboardRenderer(EntityRef entity)
+    internal BillboardRenderer(Entity entity)
         : base(entity) { }
 
     /// <summary>
@@ -83,13 +83,13 @@ public sealed partial class BillboardRenderer : Renderer3D
     private unsafe FfiBillboardRenderer ReadData()
     {
         FfiBillboardRenderer data;
-        ThrowIfFailed(NativeMethods.acacia_billboard_renderer_get(Entity.Inner, (nint)(&data)));
+        ThrowIfFailed(NativeMethods.acacia_billboard_renderer_get(Entity, (nint)(&data)));
         return data;
     }
 
     private unsafe void WriteData(FfiBillboardRenderer data)
     {
-        ThrowIfFailed(NativeMethods.acacia_billboard_renderer_set(Entity.Inner, (nint)(&data)));
+        ThrowIfFailed(NativeMethods.acacia_billboard_renderer_set(Entity, (nint)(&data)));
     }
 
     private static void ThrowIfFailed(StatusCode status)

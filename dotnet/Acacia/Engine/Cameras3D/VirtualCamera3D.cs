@@ -63,9 +63,9 @@ public sealed partial class VirtualCamera3D : AcaciaScript3D, IOnEnable, IOnDisa
     {
         get
         {
-            if (Entity.Inner.Bits == 0)
+            if (Entity.Bits == 0)
                 throw new InvalidEntityException(0, "VirtualCamera3D is not attached to an entity.");
-            return Entity.Inner.Bits;
+            return Entity.Bits;
         }
     }
 
@@ -93,7 +93,7 @@ public sealed partial class VirtualCamera3D : AcaciaScript3D, IOnEnable, IOnDisa
         if (FarClip <= NearClip)
             throw new ArgumentOutOfRangeException(nameof(FarClip), FarClip, "FarClip must be greater than NearClip.");
         RuntimeReferenceGuards.RequireFinite(Dutch, nameof(Dutch));
-        EntityGuards.EnsureAlive(Entity.Inner);
+        EntityGuards.EnsureAlive(Entity);
 
         if (Transform3D is null)
             throw new InvalidOperationException(

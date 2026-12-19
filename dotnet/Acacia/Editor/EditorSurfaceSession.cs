@@ -23,7 +23,7 @@ internal sealed class EditorSurfaceSession(EditorGui gui)
                 Canvas = canvas;
                 Cursor = null;
                 Gui.Present(
-                    new UIPresentation(new Acacia.Engine.EntityRef(new Acacia.Engine.Entity { Bits = canvas }))
+                    new UIPresentation(new Acacia.Engine.Entity(canvas))
                 );
             }
 

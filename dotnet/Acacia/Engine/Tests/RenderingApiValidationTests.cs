@@ -509,5 +509,5 @@ public class RenderingApiValidationTests
         Assert.Throws<ArgumentOutOfRangeException>(() => renderer.SetSkinInfluences(new[] { invalidInfluence }));
     }
 
-    private static EntityRef TestEntity(ulong bits) => new(new Entity { Bits = bits });
+    private static Entity TestEntity(ulong bits) => new Entity(bits);
 }

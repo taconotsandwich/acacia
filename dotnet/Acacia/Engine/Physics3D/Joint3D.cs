@@ -5,20 +5,20 @@ namespace Acacia.Engine.Physics3D;
 /// <summary>Base class for all physics joints connecting two bodies.</summary>
 public abstract partial class Joint3D : Component3D
 {
-    internal Joint3D(EntityRef entity)
+    internal Joint3D(Entity entity)
     {
         Entity = entity;
-        Transform3D = Transform3D.For(entity.Inner);
+        Transform3D = Transform3D.For(entity);
     }
 
     /// <summary>The entity connected to this joint.</summary>
-    public EntityRef ConnectedBody
+    public Entity ConnectedBody
     {
-        get => new(new Entity { Bits = ReadJoint().ConnectedEntity });
+        get => new(ReadJoint().ConnectedEntity);
         set
         {
             FfiJoint data = ReadJoint();
-            data.ConnectedEntity = value.Inner.Bits;
+            data.ConnectedEntity = value.Bits;
             WriteJoint(data);
         }
     }
@@ -105,7 +105,7 @@ public abstract partial class Joint3D : Component3D
 
     private protected void UpdateJoint(PhysicsGuards.NativeStructUpdate<FfiJoint> update) =>
         PhysicsGuards.UpdateNativeStruct(
-            Entity.Inner,
+            Entity,
             NativeMethods.acacia_joint3d_get,
             NativeMethods.acacia_joint3d_set,
             "Failed to read Joint3D",
@@ -115,14 +115,14 @@ public abstract partial class Joint3D : Component3D
 
     private protected FfiJoint ReadJoint() =>
         PhysicsGuards.ReadNativeStruct<FfiJoint>(
-            Entity.Inner,
+            Entity,
             NativeMethods.acacia_joint3d_get,
             "Failed to read Joint3D"
         );
 
     private protected void WriteJoint(FfiJoint data) =>
         PhysicsGuards.WriteNativeStruct(
-            Entity.Inner,
+            Entity,
             in data,
             NativeMethods.acacia_joint3d_set,
             "Failed to write Joint3D"

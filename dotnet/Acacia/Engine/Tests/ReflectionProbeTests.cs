@@ -39,7 +39,7 @@ public class ReflectionProbeTests
     [Fact]
     public void ProbeRejectsInvalidAuthoredValuesBeforeNativeCalls()
     {
-        var probe = new ReflectionProbe(new EntityRef(new Entity { Bits = 1 }));
+        var probe = new ReflectionProbe(new Entity(1));
         Assert.Throws<ArgumentOutOfRangeException>(() => probe.Mode = (ReflectionProbeMode)255);
         Assert.Throws<ArgumentOutOfRangeException>(() => probe.Update = (ReflectionProbeUpdate)255);
         Assert.Throws<ArgumentOutOfRangeException>(() => probe.Influence = (ReflectionProbeInfluence)255);

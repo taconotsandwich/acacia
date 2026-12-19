@@ -13,11 +13,11 @@ public sealed partial class NavMeshSurface3D : Component3D
     private uint[] _agentTypeIds = Array.Empty<uint>();
     private int _areaOverride = -1;
 
-    internal NavMeshSurface3D(EntityRef entity)
+    internal NavMeshSurface3D(Entity entity)
     {
         Entity = entity;
-        if (entity.Inner.Bits != 0)
-            Transform3D = Transform3D.For(entity.Inner);
+        if (entity.Bits != 0)
+            Transform3D = Transform3D.For(entity);
     }
 
     /// <summary>

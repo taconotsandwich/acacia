@@ -186,20 +186,20 @@ internal sealed class TweenPreparedClip : IDisposable
             else if (target.Transform is { } transform)
             {
                 Byte(0);
-                UInt64(target.Entity.Inner.Bits);
+                UInt64(target.Entity.Bits);
                 Byte((byte)transform);
             }
             else if (target.Field is { } field)
             {
                 Byte(1);
-                UInt64(target.Entity.Inner.Bits);
+                UInt64(target.Entity.Bits);
                 UInt32(field.ComponentType);
                 UInt32(field.ByteOffset);
             }
             else if (target.FieldPath is { } path)
             {
                 Byte(2);
-                UInt64(target.Entity.Inner.Bits);
+                UInt64(target.Entity.Bits);
                 UInt32(target.Component);
                 Text(path);
             }

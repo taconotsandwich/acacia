@@ -6,7 +6,7 @@ namespace Acacia.Engine.Rendering3D;
 /// <summary>Renders a skinned mesh with skeletal animation support.</summary>
 public sealed partial class SkinnedMeshRenderer : Renderer3D
 {
-    internal SkinnedMeshRenderer(EntityRef entity)
+    internal SkinnedMeshRenderer(Entity entity)
         : base(entity) { }
 
     /// <summary>
@@ -100,7 +100,7 @@ public sealed partial class SkinnedMeshRenderer : Renderer3D
             {
                 uint count;
                 ThrowIfFailed(
-                    NativeMethods.acacia_skinned_mesh_renderer_get_skin_matrix_count(Entity.Inner, (nint)(&count))
+                    NativeMethods.acacia_skinned_mesh_renderer_get_skin_matrix_count(Entity, (nint)(&count))
                 );
                 return count;
             }
@@ -116,7 +116,7 @@ public sealed partial class SkinnedMeshRenderer : Renderer3D
             {
                 uint count;
                 ThrowIfFailed(
-                    NativeMethods.acacia_skinned_mesh_renderer_get_skin_influence_count(Entity.Inner, (nint)(&count))
+                    NativeMethods.acacia_skinned_mesh_renderer_get_skin_influence_count(Entity, (nint)(&count))
                 );
                 return count;
             }
@@ -132,7 +132,7 @@ public sealed partial class SkinnedMeshRenderer : Renderer3D
             {
                 uint count;
                 ThrowIfFailed(
-                    NativeMethods.acacia_skinned_mesh_renderer_get_blend_shape_count(Entity.Inner, (nint)(&count))
+                    NativeMethods.acacia_skinned_mesh_renderer_get_blend_shape_count(Entity, (nint)(&count))
                 );
                 return count;
             }
@@ -152,7 +152,7 @@ public sealed partial class SkinnedMeshRenderer : Renderer3D
             {
                 byte state;
                 ThrowIfFailed(
-                    NativeMethods.acacia_skinned_mesh_renderer_get_blend_shape_state(Entity.Inner, (nint)(&state))
+                    NativeMethods.acacia_skinned_mesh_renderer_get_blend_shape_state(Entity, (nint)(&state))
                 );
                 return (AssetState)state;
             }
@@ -167,7 +167,7 @@ public sealed partial class SkinnedMeshRenderer : Renderer3D
     {
         RequireBlendShapeIndex(index);
         int required = NativeMethods.acacia_skinned_mesh_renderer_get_blend_shape_name(
-            Entity.Inner,
+            Entity,
             checked((uint)index),
             nint.Zero,
             0
@@ -189,7 +189,7 @@ public sealed partial class SkinnedMeshRenderer : Renderer3D
             fixed (byte* ptr = bytes)
             {
                 int written = NativeMethods.acacia_skinned_mesh_renderer_get_blend_shape_name(
-                    Entity.Inner,
+                    Entity,
                     checked((uint)index),
                     (nint)ptr,
                     bytes.Length
@@ -224,7 +224,7 @@ public sealed partial class SkinnedMeshRenderer : Renderer3D
             {
                 ThrowIfFailed(
                     NativeMethods.acacia_skinned_mesh_renderer_find_blend_shape(
-                        Entity.Inner,
+                        Entity,
                         (nint)ptr,
                         bytes.Length,
                         (nint)(&index)
@@ -249,7 +249,7 @@ public sealed partial class SkinnedMeshRenderer : Renderer3D
             {
                 ThrowIfFailed(
                     NativeMethods.acacia_skinned_mesh_renderer_set_blend_shape_weight(
-                        Entity.Inner,
+                        Entity,
                         (nint)ptr,
                         bytes.Length,
                         weight
@@ -270,7 +270,7 @@ public sealed partial class SkinnedMeshRenderer : Renderer3D
             {
                 ThrowIfFailed(
                     NativeMethods.acacia_skinned_mesh_renderer_get_blend_shape_weight(
-                        Entity.Inner,
+                        Entity,
                         (nint)ptr,
                         bytes.Length,
                         (nint)(&weight)
@@ -288,7 +288,7 @@ public sealed partial class SkinnedMeshRenderer : Renderer3D
         RuntimeReferenceGuards.RequireUnitInterval(weight, nameof(weight));
         ThrowIfFailed(
             NativeMethods.acacia_skinned_mesh_renderer_set_blend_shape_weight_index(
-                Entity.Inner,
+                Entity,
                 checked((uint)index),
                 weight
             )
@@ -304,7 +304,7 @@ public sealed partial class SkinnedMeshRenderer : Renderer3D
             float weight;
             ThrowIfFailed(
                 NativeMethods.acacia_skinned_mesh_renderer_get_blend_shape_weight_index(
-                    Entity.Inner,
+                    Entity,
                     checked((uint)index),
                     (nint)(&weight)
                 )
@@ -316,7 +316,7 @@ public sealed partial class SkinnedMeshRenderer : Renderer3D
     /// <summary>Clears all explicitly authored blend shape weights on this renderer.</summary>
     public void ClearBlendShapeWeights()
     {
-        ThrowIfFailed(NativeMethods.acacia_skinned_mesh_renderer_clear_blend_shape_weights(Entity.Inner));
+        ThrowIfFailed(NativeMethods.acacia_skinned_mesh_renderer_clear_blend_shape_weights(Entity));
     }
 
     /// <summary>Upload bone matrices and matching per-vertex influences.</summary>
@@ -340,14 +340,14 @@ public sealed partial class SkinnedMeshRenderer : Renderer3D
         {
             if (matrixData.Length == 0)
             {
-                ThrowIfFailed(NativeMethods.acacia_skinned_mesh_renderer_set_skin_matrices(Entity.Inner, nint.Zero, 0));
+                ThrowIfFailed(NativeMethods.acacia_skinned_mesh_renderer_set_skin_matrices(Entity, nint.Zero, 0));
                 return;
             }
 
             fixed (float* ptr = matrixData)
                 ThrowIfFailed(
                     NativeMethods.acacia_skinned_mesh_renderer_set_skin_matrices(
-                        Entity.Inner,
+                        Entity,
                         (nint)ptr,
                         checked((uint)skinMatrices.Length)
                     )
@@ -370,7 +370,7 @@ public sealed partial class SkinnedMeshRenderer : Renderer3D
             if (ffiInfluences.Length == 0)
             {
                 ThrowIfFailed(
-                    NativeMethods.acacia_skinned_mesh_renderer_set_skin_influences(Entity.Inner, nint.Zero, 0)
+                    NativeMethods.acacia_skinned_mesh_renderer_set_skin_influences(Entity, nint.Zero, 0)
                 );
                 return;
             }
@@ -378,7 +378,7 @@ public sealed partial class SkinnedMeshRenderer : Renderer3D
             fixed (FfiSkinInfluence* ptr = ffiInfluences)
                 ThrowIfFailed(
                     NativeMethods.acacia_skinned_mesh_renderer_set_skin_influences(
-                        Entity.Inner,
+                        Entity,
                         (nint)ptr,
                         checked((uint)influences.Length)
                     )
@@ -389,13 +389,13 @@ public sealed partial class SkinnedMeshRenderer : Renderer3D
     private unsafe FfiMeshRenderer ReadRendererData()
     {
         FfiMeshRenderer data;
-        ThrowIfFailed(NativeMethods.acacia_mesh_renderer_get(Entity.Inner, (nint)(&data)));
+        ThrowIfFailed(NativeMethods.acacia_mesh_renderer_get(Entity, (nint)(&data)));
         return data;
     }
 
     private unsafe void WriteRendererData(FfiMeshRenderer data)
     {
-        ThrowIfFailed(NativeMethods.acacia_mesh_renderer_set(Entity.Inner, (nint)(&data)));
+        ThrowIfFailed(NativeMethods.acacia_mesh_renderer_set(Entity, (nint)(&data)));
     }
 
     private static void WriteMatrixFields(Matrix4x4 matrix, Span<float> destination)

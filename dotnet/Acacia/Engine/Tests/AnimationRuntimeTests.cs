@@ -15,7 +15,7 @@ public class AnimationRuntimeTests
         Assert.Throws<ArgumentOutOfRangeException>(() => AnimationRuntime.StreamingBudget = new(-1, 1));
         Assert.Throws<ArgumentOutOfRangeException>(() => AnimationRuntime.SetEvaluationCadence(new byte[] { 1, 0 }));
         Assert.Throws<ArgumentOutOfRangeException>(() => AnimationRuntime.SetEvaluationCadence(new byte[257]));
-        var animator = new Animator3D(new EntityRef(new Entity { Bits = 1 }));
+        var animator = new Animator3D(new Entity(1));
         Assert.Throws<ArgumentOutOfRangeException>(() => animator.SetDiagnosticsEnabled(true, -1));
         Assert.Throws<ArgumentOutOfRangeException>(() => animator.SetDiagnosticsEnabled(true, 257));
     }
@@ -56,7 +56,7 @@ public class AnimationRuntimeTests
     [Fact]
     public void ClockPropertiesRejectInvalidNamesBeforeNativeDispatch()
     {
-        var entity = new EntityRef(new Entity { Bits = 1 });
+        var entity = new Entity(1);
         var animator2d = new Animator2D(entity);
         var animator3d = new Animator3D(entity);
 

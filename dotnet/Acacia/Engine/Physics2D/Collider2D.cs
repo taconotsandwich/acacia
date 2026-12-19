@@ -11,10 +11,10 @@ namespace Acacia.Engine.Physics2D;
 /// </summary>
 public abstract partial class Collider2D : Component2D
 {
-    internal Collider2D(EntityRef entity)
+    internal Collider2D(Entity entity)
     {
         Entity = entity;
-        Transform2D = Transform2D.For(entity.Inner);
+        Transform2D = Transform2D.For(entity);
     }
 
     /// <summary>The shape type of this collider (Circle, Box, Capsule, Polygon, Edge).</summary>
@@ -26,7 +26,7 @@ public abstract partial class Collider2D : Component2D
             {
                 byte t;
                 PhysicsGuards.ThrowIfFailed(
-                    NativeMethods.acacia_collider2d_get_type(Entity.Inner, (nint)(&t)),
+                    NativeMethods.acacia_collider2d_get_type(Entity, (nint)(&t)),
                     "Failed to read Collider2D.ShapeType"
                 );
                 var shape = (ColliderShapeType2D)t;
@@ -114,7 +114,7 @@ public abstract partial class Collider2D : Component2D
     {
         FfiColliderProps2D data;
         PhysicsGuards.ThrowIfFailed(
-            NativeMethods.acacia_collider_props2d_get(Entity.Inner, (nint)(&data)),
+            NativeMethods.acacia_collider_props2d_get(Entity, (nint)(&data)),
             "Failed to read Collider2D properties"
         );
         return data;
@@ -123,7 +123,7 @@ public abstract partial class Collider2D : Component2D
     private unsafe void WriteProps(FfiColliderProps2D data)
     {
         PhysicsGuards.ThrowIfFailed(
-            NativeMethods.acacia_collider_props2d_set(Entity.Inner, (nint)(&data)),
+            NativeMethods.acacia_collider_props2d_set(Entity, (nint)(&data)),
             "Failed to write Collider2D properties"
         );
     }

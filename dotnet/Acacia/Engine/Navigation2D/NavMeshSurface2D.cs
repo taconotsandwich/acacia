@@ -11,11 +11,11 @@ public sealed partial class NavMeshSurface2D : Component2D
     private int _areaOverride = -1;
     private Vector2[] _outline = Array.Empty<Vector2>();
 
-    internal NavMeshSurface2D(EntityRef entity)
+    internal NavMeshSurface2D(Entity entity)
     {
         Entity = entity;
-        if (entity.Inner.Bits != 0)
-            Transform2D = Transform2D.For(entity.Inner);
+        if (entity.Bits != 0)
+            Transform2D = Transform2D.For(entity);
     }
 
     public uint[] AgentTypeIds

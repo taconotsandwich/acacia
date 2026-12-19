@@ -9,11 +9,11 @@ public sealed partial class NavMeshObstacle2D : Component2D
     private ObstacleShape2D _shape = ObstacleShape2D.Default;
     private float _carveMoveThreshold = 0.1f;
 
-    internal NavMeshObstacle2D(EntityRef entity)
+    internal NavMeshObstacle2D(Entity entity)
     {
         Entity = entity;
-        if (entity.Inner.Bits != 0)
-            Transform2D = Transform2D.For(entity.Inner);
+        if (entity.Bits != 0)
+            Transform2D = Transform2D.For(entity);
     }
 
     public ObstacleShape2D Shape

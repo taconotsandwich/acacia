@@ -3,7 +3,7 @@
 // testdata/serialization/net/engine_references.bin and value_types.bin pin
 // both sides):
 //
-// - EntityRef: Option<NetworkEntityId>. None (0x00) for no entity or a dead
+// - Entity: Option<NetworkEntityId>. None (0x00) for no entity or a dead
 //   one; Some (0x01) then the varint network id of a replicated entity.
 // - Guid: uuid::Uuid, 16 big-endian bytes behind their varint length (0x10).
 // - AssetId, which AssetRef<T> wraps: acacia_core::AssetId, a Guid on the
@@ -27,7 +27,7 @@ namespace Acacia.Engine.Networking
         private const int UuidBytes = 16;
 
         /// <summary>Writes an entity as the network id of its replicated identity.</summary>
-        public void WriteEntityRef(EntityRef value) => WriteNetworkEntityId(Network.NetworkIdOf(value));
+        public void WriteEntity(Entity value) => WriteNetworkEntityId(Network.NetworkIdOf(value));
 
         /// <summary>Writes a network id as <c>Option&lt;NetworkEntityId&gt;</c>: 0 is None.</summary>
         internal void WriteNetworkEntityId(ulong networkId)

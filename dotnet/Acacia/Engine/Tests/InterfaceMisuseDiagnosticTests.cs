@@ -35,8 +35,8 @@ public class InterfaceMisuseDiagnosticTests
 using Acacia.Engine;
 namespace Acacia.Engine
 {
-    public readonly struct EntityRef {}
-    public abstract class Component { public EntityRef Entity { get; set; } }
+    public readonly struct Entity {}
+    public abstract class Component { public Entity Entity { get; set; } }
     public abstract class AcaciaScript : Component {}
     public readonly record struct AssetId(System.Guid Value);
     public abstract class Asset { public AssetId Id { get; init; } }

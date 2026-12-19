@@ -15,11 +15,11 @@ namespace Acacia.Engine.Tests;
 /// </remarks>
 public sealed class TimelineClipRestoreTests : IDisposable
 {
-    private static readonly EntityRef Target = new(new Entity { Bits = 0x0000_0001_0000_0801 });
+    private static readonly Entity Target = new Entity(0x0000_0001_0000_0801);
     private static readonly TimelineBindingId TargetId = new("Target");
     private static readonly TimelineBindingId PrefabId = new("Prefab");
 
-    private readonly Dictionary<EntityRef, bool> _enabled = new();
+    private readonly Dictionary<Entity, bool> _enabled = new();
     private readonly Dictionary<string, float> _parameters = new(StringComparer.Ordinal);
     private readonly List<Node> _spawned = new();
     private readonly List<string> _prefabLog = new();
@@ -179,7 +179,7 @@ public sealed class TimelineClipRestoreTests : IDisposable
 
     private Node Spawn()
     {
-        var node = new Node(new Entity { Bits = 0x0000_0001_0000_0810UL + (ulong)_spawned.Count });
+        var node = new Node(new Entity(0x0000_0001_0000_0810UL + (ulong)_spawned.Count));
         _spawned.Add(node);
         _prefabLog.Add($"spawn {_spawned.Count}");
         return node;

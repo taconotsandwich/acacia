@@ -89,7 +89,7 @@ public abstract partial class AcaciaScript : Component, IEnableableComponent
                         + "backed fields."
                 );
             }
-            return ScriptOwnerKey.ForScript(Entity.Inner.Bits, ScriptTypeId, ScriptLayoutId, _attachmentIdentity);
+            return ScriptOwnerKey.ForScript(Entity.Bits, ScriptTypeId, ScriptLayoutId, _attachmentIdentity);
         }
     }
 
@@ -105,8 +105,8 @@ public abstract partial class AcaciaScript : Component, IEnableableComponent
         if (attachmentIdentity == 0)
             throw new ArgumentOutOfRangeException(nameof(attachmentIdentity));
 
-        bool changed = Entity.Inner.Bits != entity.Bits || _attachmentIdentity != attachmentIdentity;
-        Entity = new EntityRef(entity);
+        bool changed = Entity.Bits != entity.Bits || _attachmentIdentity != attachmentIdentity;
+        Entity = entity;
         BindDimensionalTransform(entity);
         if (changed)
         {
@@ -179,7 +179,7 @@ public abstract partial class AcaciaScript : Component, IEnableableComponent
         {
             byte enabled;
             var status = NativeMethods.acacia_script_get_enabled(
-                Entity.Inner,
+                Entity,
                 new ScriptTypeId { Id = ScriptTypeId },
                 _attachmentIdentity,
                 (nint)(&enabled)
@@ -199,7 +199,7 @@ public abstract partial class AcaciaScript : Component, IEnableableComponent
         }
         RequirePacketFieldThread();
         var status = NativeMethods.acacia_script_set_enabled(
-            Entity.Inner,
+            Entity,
             new ScriptTypeId { Id = ScriptTypeId },
             _attachmentIdentity,
             (byte)(value ? 1 : 0)
@@ -217,7 +217,7 @@ public abstract partial class AcaciaScript : Component, IEnableableComponent
     private void RequirePacketFieldThread()
     {
         if (!ScriptThread.IsCurrent)
-            throw EngineAccessException.OffThread(GetType(), Entity.Inner.Bits, CachedScriptTypeId);
+            throw EngineAccessException.OffThread(GetType(), Entity.Bits, CachedScriptTypeId);
     }
 
     protected T ReadFixedField<T>(uint fieldId, int offset, int width)
@@ -437,7 +437,7 @@ public abstract partial class AcaciaScript : Component, IEnableableComponent
         // Thread check first, cheap and never compiled out — a woven accessor that
         // runs off the engine's script thread fails loudly before any FFI.
         if (!ScriptThread.IsCurrent)
-            throw EngineAccessException.OffThread(GetType(), Entity.Inner.Bits, CachedScriptTypeId);
+            throw EngineAccessException.OffThread(GetType(), Entity.Bits, CachedScriptTypeId);
 
         ulong version = FetchDynamicFieldVersion(fieldId);
         if (cache.HasValue && cache.Version == version)
@@ -459,7 +459,7 @@ public abstract partial class AcaciaScript : Component, IEnableableComponent
     protected void WriteStringField(ref ScriptStringFieldCache cache, uint fieldId, string name, string? value)
     {
         if (!ScriptThread.IsCurrent)
-            throw EngineAccessException.OffThread(GetType(), Entity.Inner.Bits, CachedScriptTypeId);
+            throw EngineAccessException.OffThread(GetType(), Entity.Bits, CachedScriptTypeId);
 
         StoreStringField(fieldId, value);
         cache.Value = value;
@@ -476,7 +476,7 @@ public abstract partial class AcaciaScript : Component, IEnableableComponent
     private ulong FetchDynamicFieldVersion(uint fieldId)
     {
         if (!ScriptThread.IsCurrent)
-            throw EngineAccessException.OffThread(GetType(), Entity.Inner.Bits, CachedScriptTypeId);
+            throw EngineAccessException.OffThread(GetType(), Entity.Bits, CachedScriptTypeId);
         return OwnerCache.DynamicField(fieldId).ManagedVersion;
     }
 }

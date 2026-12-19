@@ -79,7 +79,7 @@ public sealed class TweenGroupRepeatTests
         });
     }
 
-    private static EntityRef Entity() => new(NativeMethods.acacia_node_create_with_dimension(2));
+    private static Entity Entity() => NativeMethods.acacia_node_create_with_dimension(2);
 
     private static void WithWorld(Action action)
     {

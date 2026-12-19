@@ -551,7 +551,7 @@ public sealed partial class AggregateRootWriteBatch
         ulong requiredTableOwnerId;
         if (_scriptOwner is not null)
         {
-            entityBits = _scriptOwner.Entity.Inner.Bits;
+            entityBits = _scriptOwner.Entity.Bits;
             requiredTableOwnerId = 0;
         }
         else

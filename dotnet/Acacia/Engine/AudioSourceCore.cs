@@ -3,9 +3,9 @@ using Acacia.Engine.Audio;
 
 namespace Acacia.Engine;
 
-internal sealed class AudioSourceCore(EntityRef entityRef, AudioSourceVtable vtable)
+internal sealed class AudioSourceCore(Entity entityRef, AudioSourceVtable vtable)
 {
-    private Entity Entity => entityRef.Inner;
+    private Entity Entity => entityRef;
 
     internal bool HasSound => AudioGuards.ReadBoolByte(vtable.HasSound(Entity), nameof(HasSound));
 

@@ -101,11 +101,11 @@ public sealed class NavMeshBuilder2D : IDisposable
         }
     }
 
-    public void AddSources(EntityRef root)
+    public void AddSources(Entity root)
     {
         ThrowIfDisposed();
         NavigationGuards.ThrowIfFailed(
-            NativeMethods.acacia_nav2d_builder_add_sources(_handle, root.Inner),
+            NativeMethods.acacia_nav2d_builder_add_sources(_handle, root),
             $"NavMeshBuilder2D.{nameof(AddSources)} failed"
         );
     }

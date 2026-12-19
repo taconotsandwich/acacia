@@ -162,14 +162,14 @@ public sealed partial class CameraBrain3D : AcaciaScript3D, ILateUpdate
         CameraState3D output = Resolve(candidates, dt);
 
         // Drive the explicit target camera when set, otherwise the engine main camera.
-        EntityRef cameraEntity = TargetCamera?.Entity ?? Camera3D.Main;
+        Entity cameraEntity = TargetCamera?.Entity ?? Camera3D.Main;
         if (!cameraEntity.IsAlive)
             return;
 
         WriteToCamera(cameraEntity, output);
     }
 
-    private static void WriteToCamera(EntityRef cameraEntity, in CameraState3D state)
+    private static void WriteToCamera(Entity cameraEntity, in CameraState3D state)
     {
         if (cameraEntity.Node?.TryGet<Camera3D>(out var camera) == true && camera is not null)
         {

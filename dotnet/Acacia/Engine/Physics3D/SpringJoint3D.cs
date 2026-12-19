@@ -3,7 +3,7 @@ namespace Acacia.Engine.Physics3D;
 /// <summary>A spring joint that applies a spring force to maintain a rest distance.</summary>
 public sealed class SpringJoint3D : Joint3D
 {
-    internal SpringJoint3D(EntityRef entity)
+    internal SpringJoint3D(Entity entity)
         : base(entity) { }
 
     /// <summary>The spring stiffness coefficient.</summary>

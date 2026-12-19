@@ -4,21 +4,21 @@ namespace Acacia.Engine.Environments;
 /// <summary>A homogeneous fog medium. Scattering and absorption are per metre at unit density.</summary>
 public sealed partial class VolumetricFog : Component3D
 {
-    internal VolumetricFog(EntityRef entity)
+    internal VolumetricFog(Entity entity)
     {
         Entity = entity;
-        Transform3D = Transform3D.For(entity.Inner);
+        Transform3D = Transform3D.For(entity);
     }
 
     private unsafe FfiVolumetricFog ReadData()
     {
         FfiVolumetricFog data;
-        ThrowIfFailed(NativeMethods.acacia_environment_fog_get(Entity.Inner, (nint)(&data)));
+        ThrowIfFailed(NativeMethods.acacia_environment_fog_get(Entity, (nint)(&data)));
         return data;
     }
 
     private unsafe void WriteData(FfiVolumetricFog data) =>
-        ThrowIfFailed(NativeMethods.acacia_environment_fog_set(Entity.Inner, (nint)(&data)));
+        ThrowIfFailed(NativeMethods.acacia_environment_fog_set(Entity, (nint)(&data)));
 
     public float Density
     {

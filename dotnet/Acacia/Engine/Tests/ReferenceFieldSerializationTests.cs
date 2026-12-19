@@ -32,10 +32,10 @@ public class ReferenceFieldSerializationTests
 using Acacia.Engine;
 namespace Acacia.Engine
 {
-    public readonly struct EntityRef {}
+    public readonly struct Entity {}
     public abstract class Component
     {
-        public EntityRef Entity { get; set; }
+        public Entity Entity { get; set; }
         public bool IsAlive => true;
         public Node Node => default!;
         public bool TryGet<T>(out T? c) where T : Component { c = null; return false; }

@@ -7,7 +7,7 @@ namespace Acacia.Engine.Physics2D;
 /// </summary>
 public sealed class RevoluteJoint2D : Joint2D
 {
-    internal RevoluteJoint2D(EntityRef entity)
+    internal RevoluteJoint2D(Entity entity)
         : base(entity) { }
 
     /// <summary>The minimum angle limit in radians. Setting also enables limits.</summary>

@@ -175,7 +175,7 @@ public sealed partial class TweenNativeTimelineTests
         {
             var parent = Entity();
             var child = Entity();
-            Assert.Equal(StatusCode.Ok, NativeMethods.acacia_entity_set_parent(child.Inner, parent.Inner));
+            Assert.Equal(StatusCode.Ok, NativeMethods.acacia_entity_set_parent(child, parent));
             var world = TweenClip
                 .To(TweenTargets.WorldPosition3D(child), Vector3.UnitX * 10, 1, Manual with { Delay = 0.5 })
                 .Play();
@@ -226,12 +226,12 @@ public sealed partial class TweenNativeTimelineTests
         });
     }
 
-    private static TweenClip Move(EntityRef entity, float x) =>
+    private static TweenClip Move(Entity entity, float x) =>
         TweenClip.To(TweenTargets.LocalPosition3D(entity), Vector3.UnitX * x, 1);
 
-    private static EntityRef Entity() => new(NativeMethods.acacia_node_create_with_dimension(2));
+    private static Entity Entity() => NativeMethods.acacia_node_create_with_dimension(2);
 
-    private static float X(EntityRef entity) => new Transform3D(entity).LocalPosition.X;
+    private static float X(Entity entity) => new Transform3D(entity).LocalPosition.X;
 
     private static void WithWorld(Action test)
     {
@@ -292,7 +292,7 @@ public sealed partial class TweenNativeTimelineTests
             var parent = Entity();
             var child = Entity();
             new Transform3D(parent).LocalRotation = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, MathF.PI / 2);
-            Assert.Equal(StatusCode.Ok, NativeMethods.acacia_entity_set_parent(child.Inner, parent.Inner));
+            Assert.Equal(StatusCode.Ok, NativeMethods.acacia_entity_set_parent(child, parent));
             var source = TweenTargets.WorldPosition3D(child);
             var x = TweenClip.To(TweenTargets.Axis(source, TweenAxis.X), 10f, 1, Manual).Play();
             var y = TweenClip.To(TweenTargets.Axis(source, TweenAxis.Y), 20f, 1, Manual).Play();

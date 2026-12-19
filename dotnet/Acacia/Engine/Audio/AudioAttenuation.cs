@@ -12,19 +12,19 @@ public readonly record struct AudioAttenuation
     public AudioAttenuationMode Mode { get; init; }
     public IReadOnlyList<AudioAttenuationPoint>? Curve { get; init; }
 
-    internal static unsafe AudioAttenuationPoint[] ReadCurve(EntityRef entity, bool spatial3D)
+    internal static unsafe AudioAttenuationPoint[] ReadCurve(Entity entity, bool spatial3D)
     {
         int count = spatial3D
-            ? NativeMethods.acacia_audio_source3d_get_attenuation_curve(entity.Inner, IntPtr.Zero, 0)
-            : NativeMethods.acacia_audio_source2d_get_attenuation_curve(entity.Inner, IntPtr.Zero, 0);
+            ? NativeMethods.acacia_audio_source3d_get_attenuation_curve(entity, IntPtr.Zero, 0)
+            : NativeMethods.acacia_audio_source2d_get_attenuation_curve(entity, IntPtr.Zero, 0);
         if (count < 0)
             throw new InvalidOperationException(NativeErrors.Describe("Audio attenuation read failed"));
         FfiAudioAttenuationPoint[] points = new FfiAudioAttenuationPoint[count];
         fixed (FfiAudioAttenuationPoint* buffer = points)
         {
             int copied = spatial3D
-                ? NativeMethods.acacia_audio_source3d_get_attenuation_curve(entity.Inner, (IntPtr)buffer, count)
-                : NativeMethods.acacia_audio_source2d_get_attenuation_curve(entity.Inner, (IntPtr)buffer, count);
+                ? NativeMethods.acacia_audio_source3d_get_attenuation_curve(entity, (IntPtr)buffer, count)
+                : NativeMethods.acacia_audio_source2d_get_attenuation_curve(entity, (IntPtr)buffer, count);
             if (copied < 0)
                 throw new InvalidOperationException(NativeErrors.Describe("Audio attenuation read failed"));
             if (copied != count)
@@ -33,7 +33,7 @@ public readonly record struct AudioAttenuation
         return points.Select(point => new AudioAttenuationPoint(point.Distance, point.Gain)).ToArray();
     }
 
-    internal unsafe void WriteSource(EntityRef entity, bool spatial3D)
+    internal unsafe void WriteSource(Entity entity, bool spatial3D)
     {
         AudioGuards.RequireAttenuation(this, nameof(AudioAttenuation));
         var snapshot = this with { Curve = Curve?.ToArray() };
@@ -46,7 +46,7 @@ public readonly record struct AudioAttenuation
         {
             StatusCode status = spatial3D
                 ? NativeMethods.acacia_audio_source3d_set_attenuation(
-                    entity.Inner,
+                    entity,
                     MinDistance,
                     MaxDistance,
                     (byte)Mode,
@@ -54,7 +54,7 @@ public readonly record struct AudioAttenuation
                     (uint)points.Length
                 )
                 : NativeMethods.acacia_audio_source2d_set_attenuation(
-                    entity.Inner,
+                    entity,
                     MinDistance,
                     MaxDistance,
                     (byte)Mode,

@@ -3,7 +3,7 @@
 namespace Acacia.Engine.Zones;
 
 public sealed record ZoneContribution<T>(
-    EntityRef Source,
+    Entity Source,
     AssetRef<ZoneProfileAsset> Profile,
     int Priority,
     bool IsGlobal,

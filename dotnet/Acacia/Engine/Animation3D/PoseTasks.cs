@@ -15,9 +15,9 @@ internal static class PoseTasks
     )
     {
         animator = null!;
-        if (!AnimationTasks.TryResolveTarget(context, target, task, out EntityRef entity))
+        if (!AnimationTasks.TryResolveTarget(context, target, task, out Entity entity))
             return false;
-        if (ComponentRegistry.TryGet<Animator3D>(entity.Inner, out Animator3D? found))
+        if (ComponentRegistry.TryGet<Animator3D>(entity, out Animator3D? found))
         {
             animator = found!;
             return true;

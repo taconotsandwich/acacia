@@ -16,7 +16,7 @@ namespace Acacia.Engine.Tests;
 /// </summary>
 public class Tilemap3DApiTests
 {
-    private static TilemapComponent Detached() => new(new EntityRef(new Entity { Bits = 1 }));
+    private static TilemapComponent Detached() => new(new Entity(1));
 
     private static Type[] ParameterTypes(string name) =>
         typeof(TilemapComponent)

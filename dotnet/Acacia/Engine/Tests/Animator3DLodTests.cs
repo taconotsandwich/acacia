@@ -5,7 +5,7 @@ namespace Acacia.Engine.Tests;
 
 public class Animator3DLodTests
 {
-    private static EntityRef TestEntity => new(new Entity { Bits = 0x0000000100000001UL });
+    private static Entity TestEntity => new Entity(0x0000000100000001UL);
 
     [Fact]
     public void LodMode_MatchesTheNativeEncoding()

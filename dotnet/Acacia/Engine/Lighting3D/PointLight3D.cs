@@ -7,22 +7,22 @@ namespace Acacia.Engine.Lighting3D;
 /// <summary>A point light that emits light in all directions from a single point.</summary>
 public sealed partial class PointLight3D : Component3D
 {
-    internal PointLight3D(EntityRef entity)
+    internal PointLight3D(Entity entity)
     {
         Entity = entity;
-        Transform3D = Transform3D.For(entity.Inner);
+        Transform3D = Transform3D.For(entity);
     }
 
     private unsafe FfiLight ReadData()
     {
         FfiLight data;
-        ThrowIfFailed(NativeMethods.acacia_light3d_get(Entity.Inner, (nint)(&data)));
+        ThrowIfFailed(NativeMethods.acacia_light3d_get(Entity, (nint)(&data)));
         return data;
     }
 
     private unsafe void WriteData(FfiLight data)
     {
-        ThrowIfFailed(NativeMethods.acacia_light3d_set(Entity.Inner, (nint)(&data)));
+        ThrowIfFailed(NativeMethods.acacia_light3d_set(Entity, (nint)(&data)));
     }
 
     public Color Color

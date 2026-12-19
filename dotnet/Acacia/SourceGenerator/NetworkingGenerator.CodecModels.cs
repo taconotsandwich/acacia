@@ -75,7 +75,7 @@ namespace Acacia.SourceGenerator
             // Engine and framework value types with one runtime wire form each
             // (Engine/Networking/AcaciaNetPostcard.EngineTypes.cs). Every kind but
             // AssetRef is written and read by the runtime method named for it.
-            EntityRef,
+            Entity,
             AssetRef,
             Color,
             Guid,

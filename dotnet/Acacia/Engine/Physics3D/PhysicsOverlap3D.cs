@@ -3,12 +3,12 @@ namespace Acacia.Engine.Physics3D;
 /// <summary>Result for 3D overlap queries.</summary>
 public readonly struct PhysicsOverlap3D
 {
-    public EntityRef Entity { get; }
+    public Entity Entity { get; }
     public Node? Node { get; }
     public Collider3D? Collider3D { get; }
     public Rigidbody3D? Rigidbody3D { get; }
 
-    internal PhysicsOverlap3D(EntityRef entity)
+    internal PhysicsOverlap3D(Entity entity)
     {
         Entity = entity;
         Node = entity.Node;

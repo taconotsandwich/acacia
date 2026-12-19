@@ -7,7 +7,7 @@ namespace Acacia.Engine.Tests;
 
 public class AnimationGraphApiTests
 {
-    private static EntityRef TestEntity => new(new Entity { Bits = 0x0000000100000001UL });
+    private static Entity TestEntity => new Entity(0x0000000100000001UL);
 
     [Fact]
     public void AnimationGraph_BuildsTypedLocomotionDescriptor()

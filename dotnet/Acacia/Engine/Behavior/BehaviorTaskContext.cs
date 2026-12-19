@@ -5,7 +5,7 @@ namespace Acacia.Engine.Behavior;
 /// <summary>What a typed task can see while one of its hooks runs.</summary>
 public readonly struct BehaviorTaskContext
 {
-    internal BehaviorTaskContext(EntityRef owner, ulong execution, float deltaTime, Blackboard blackboard)
+    internal BehaviorTaskContext(Entity owner, ulong execution, float deltaTime, Blackboard blackboard)
     {
         Owner = owner;
         Execution = execution;
@@ -14,7 +14,7 @@ public readonly struct BehaviorTaskContext
     }
 
     /// <summary>Gets the entity that owns the behavior graph.</summary>
-    public EntityRef Owner { get; }
+    public Entity Owner { get; }
 
     /// <summary>Gets the identifier of this activation. Feedback posted for it reaches this activation only.</summary>
     public ulong Execution { get; }

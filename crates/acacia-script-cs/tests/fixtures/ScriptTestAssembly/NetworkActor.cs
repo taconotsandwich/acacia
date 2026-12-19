@@ -24,13 +24,13 @@ public partial class NetworkActor : AcaciaScript, IAwake, IUpdate
 
     internal RpcPhase LastInputPhase;
 
-    internal EntityRef LastTarget;
+    internal Entity LastTarget;
 
     [ServerRpc]
-    private void Target(EntityRef target) => LastTarget = target;
+    private void Target(Entity target) => LastTarget = target;
 
     [ClientRpc]
-    private void ShowTarget(EntityRef target) => LastTarget = target;
+    private void ShowTarget(Entity target) => LastTarget = target;
 
     public float UpdatePosition { get; private set; }
 
@@ -164,7 +164,7 @@ public static class NetworkActorProbe
         {
             ScriptThread.MarkCurrent();
             var actor = (NetworkActor)MarshalHelper.GetBehaviour(handle)!;
-            actor.SendShowTarget(new EntityRef(new Entity { Bits = entityBits }));
+            actor.SendShowTarget(new Entity(entityBits));
             return 0;
         }
         catch (InvalidOperationException error) when (error.Message.Contains("has no network identity", StringComparison.Ordinal))
@@ -185,7 +185,7 @@ public static class NetworkActorProbe
         {
             ScriptThread.MarkCurrent();
             var actor = (NetworkActor)MarshalHelper.GetBehaviour(handle)!;
-            var expected = new EntityRef(new Entity { Bits = entityBits });
+            var expected = new Entity(entityBits);
             if (actor.LastTarget == expected && actor.LastTarget.IsAlive) return 0;
             Console.Error.WriteLine($"Target mismatch: received={actor.LastTarget} expected={expected}");
             return 1;

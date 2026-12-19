@@ -59,7 +59,7 @@ public class NavMeshBuilder2DTests
         try
         {
             using var builder = new NavMeshBuilder2D();
-            var root = new EntityRef(NativeMethods.acacia_entity_create());
+            var root = NativeMethods.acacia_entity_create();
             builder.AddSources(root);
             builder.AddOutline(Room);
             builder.AddObstacleCircle(new(3f, 3f), 1f);

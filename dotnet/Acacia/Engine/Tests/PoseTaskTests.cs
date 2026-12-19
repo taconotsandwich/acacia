@@ -23,7 +23,7 @@ public class PoseTaskTests
             ["acacia_animator3d_parameter_kind", .. AnimationNativeWorld.Exports]
         );
 
-    private static PoseRig Rig(AnimationNativeWorld world, EntityRef entity)
+    private static PoseRig Rig(AnimationNativeWorld world, Entity entity)
     {
         var rig = new PoseRig(world, entity);
         world.Step(AnimationTaskBrain.FrameSeconds);
@@ -39,7 +39,7 @@ public class PoseTaskTests
         if (!NativeIsAvailable)
             return;
         using var world = new AnimationNativeWorld();
-        EntityRef entity = world.Spawn();
+        Entity entity = world.Spawn();
         PoseRig rig = Rig(world, entity);
         Assert.True(rig.Shows("calm"));
         var brain = new AnimationTaskBrain(world, entity, PlayState(rig.Shot, Key));
@@ -60,7 +60,7 @@ public class PoseTaskTests
         if (!NativeIsAvailable)
             return;
         using var world = new AnimationNativeWorld();
-        EntityRef entity = world.Spawn();
+        Entity entity = world.Spawn();
         Rig(world, entity);
         var brain = new AnimationTaskBrain(
             world,
@@ -81,7 +81,7 @@ public class PoseTaskTests
         if (!NativeIsAvailable)
             return;
         using var world = new AnimationNativeWorld();
-        EntityRef entity = world.Spawn();
+        Entity entity = world.Spawn();
         PoseRig rig = Rig(world, entity);
         var brain = new AnimationTaskBrain(
             world,
@@ -101,7 +101,7 @@ public class PoseTaskTests
         if (!NativeIsAvailable)
             return;
         using var world = new AnimationNativeWorld();
-        EntityRef entity = world.Spawn();
+        Entity entity = world.Spawn();
         PoseRig rig = Rig(world, entity);
         var brain = new AnimationTaskBrain(
             world,
@@ -122,7 +122,7 @@ public class PoseTaskTests
         if (!NativeIsAvailable)
             return;
         using var world = new AnimationNativeWorld();
-        EntityRef entity = world.Spawn();
+        Entity entity = world.Spawn();
         PoseRig rig = Rig(world, entity);
         var brain = new AnimationTaskBrain(world, entity, PlayState(rig.Shot, Key));
         brain.Frame();
@@ -141,7 +141,7 @@ public class PoseTaskTests
         if (!NativeIsAvailable)
             return;
         using var world = new AnimationNativeWorld();
-        EntityRef entity = world.Spawn();
+        Entity entity = world.Spawn();
         PoseRig rig = Rig(world, entity);
         var brain = new AnimationTaskBrain(
             world,
@@ -166,7 +166,7 @@ public class PoseTaskTests
         if (!NativeIsAvailable)
             return;
         using var world = new AnimationNativeWorld();
-        EntityRef entity = world.Spawn();
+        Entity entity = world.Spawn();
         PoseRig rig = Rig(world, entity);
         var brain = new AnimationTaskBrain(
             world,
@@ -197,7 +197,7 @@ public class PoseTaskTests
         if (!NativeIsAvailable)
             return;
         using var world = new AnimationNativeWorld();
-        EntityRef entity = world.Spawn();
+        Entity entity = world.Spawn();
         PoseRig rig = Rig(world, entity);
         AssetRef<SpriteAnimationClipAsset> clip = world.SpriteClip(8, AnimationTaskBrain.FrameSeconds);
         new Animator2D(entity).Play(clip);
@@ -230,7 +230,7 @@ public class PoseTaskTests
         if (!NativeIsAvailable)
             return;
         using var world = new AnimationNativeWorld();
-        EntityRef entity = world.Spawn();
+        Entity entity = world.Spawn();
         PoseRig rig = Rig(world, entity);
         var brain = new AnimationTaskBrain(world, entity, Sequence(PlayState(rig.Shot, Key, Started), Wait(Key)));
 
@@ -252,7 +252,7 @@ public class PoseTaskTests
         if (!NativeIsAvailable)
             return;
         using var world = new AnimationNativeWorld();
-        EntityRef entity = world.Spawn();
+        Entity entity = world.Spawn();
         PoseRig rig = Rig(world, entity);
         var brain = new AnimationTaskBrain(world, entity, PlayMontage(Montage(world, rig), Key));
 
@@ -271,7 +271,7 @@ public class PoseTaskTests
         if (!NativeIsAvailable)
             return;
         using var world = new AnimationNativeWorld();
-        EntityRef entity = world.Spawn();
+        Entity entity = world.Spawn();
         PoseRig rig = Rig(world, entity);
         var brain = new AnimationTaskBrain(
             world,
@@ -295,7 +295,7 @@ public class PoseTaskTests
         if (!NativeIsAvailable)
             return;
         using var world = new AnimationNativeWorld();
-        EntityRef entity = world.Spawn();
+        Entity entity = world.Spawn();
         Rig(world, entity);
         var brain = new AnimationTaskBrain(world, entity, PlayMontage(world.Unloadable<MontageAsset>(), Key));
 
@@ -310,7 +310,7 @@ public class PoseTaskTests
         if (!NativeIsAvailable)
             return;
         using var world = new AnimationNativeWorld();
-        EntityRef entity = world.Spawn();
+        Entity entity = world.Spawn();
         PoseRig rig = Rig(world, entity);
 
         Assert.Equal(LayerStatus.Success, new AnimationTaskBrain(world, entity, ObserveTag("calm")).Frame());
@@ -329,7 +329,7 @@ public class PoseTaskTests
         if (!NativeIsAvailable)
             return;
         using var world = new AnimationNativeWorld();
-        EntityRef entity = world.Spawn();
+        Entity entity = world.Spawn();
         PoseRig rig = Rig(world, entity);
         AssetRef<MontageAsset> montage = Montage(world, rig);
 
@@ -354,8 +354,8 @@ public class PoseTaskTests
         if (!NativeIsAvailable)
             return;
         using var world = new AnimationNativeWorld();
-        EntityRef entity = world.Spawn();
-        EntityRef plain = world.Spawn();
+        Entity entity = world.Spawn();
+        Entity plain = world.Spawn();
         PoseRig rig = Rig(world, entity);
 
         foreach (
@@ -380,7 +380,7 @@ public class PoseTaskTests
         if (!NativeIsAvailable)
             return;
         using var world = new AnimationNativeWorld();
-        EntityRef entity = world.Spawn();
+        Entity entity = world.Spawn();
         PoseRig rig = Rig(world, entity);
         var brain = new AnimationTaskBrain(
             world,
@@ -405,7 +405,7 @@ public class PoseTaskTests
         if (!NativeIsAvailable)
             return;
         using var world = new AnimationNativeWorld();
-        EntityRef entity = world.Spawn();
+        Entity entity = world.Spawn();
         PoseRig rig = Rig(world, entity);
 
         AnimationPlayback shot = rig.Animator.PlayState(rig.Shot);

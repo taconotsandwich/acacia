@@ -323,7 +323,7 @@ fn ffi_types_are_package_guarded() {
             kind = "primitive"
 
             [[types]]
-            name = "Entity"
+            name = "ComponentTypeId"
             kind = "struct"
             fields = [{ name = "bits", type = "u64" }]
 
@@ -400,8 +400,8 @@ fn ffi_types_are_package_guarded() {
         assert!(content.contains(&format!("#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO\n[StructLayout(LayoutKind.Sequential)]\n{declaration}")));
     }
 
-    assert!(content.contains("internal struct Entity"));
-    assert!(!content.contains("ACACIA_ENGINE_PACKAGE_ACACIA_CORE\ninternal struct Entity"));
+    assert!(content.contains("internal struct ComponentTypeId"));
+    assert!(!content.contains("ACACIA_ENGINE_PACKAGE_ACACIA_CORE\ninternal struct ComponentTypeId"));
     assert!(content.contains(
             "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING\npublic enum CameraClearMode : byte"
         ));

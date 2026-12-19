@@ -18,14 +18,14 @@ namespace Acacia.Engine.Tests;
 public class TimelinePlayerIsolationTests
 {
     private static readonly TimelineBindingId PrefabBindingId = new("Prefab");
-    private static readonly EntityRef EntityA = new(new Entity { Bits = 0x0000_0001_0000_0901 });
-    private static readonly EntityRef EntityB = new(new Entity { Bits = 0x0000_0001_0000_0902 });
+    private static readonly Entity EntityA = new Entity(0x0000_0001_0000_0901);
+    private static readonly Entity EntityB = new Entity(0x0000_0001_0000_0902);
 
     private sealed class ValidatingBinder : ITrackBinder
     {
         public string? Rejection { get; set; }
 
-        public void Evaluate(EntityRef entity, TimelineClip clip, float localTime, float normalizedTime) { }
+        public void Evaluate(Entity entity, TimelineClip clip, float localTime, float normalizedTime) { }
 
         public string? ValidateClip(TimelineClip clip) => Rejection;
     }
@@ -64,7 +64,7 @@ public class TimelinePlayerIsolationTests
             new ControlTrackBinder(
                 _ => true,
                 (_, _) => { },
-                _ => new Node(new Entity { Bits = nextSpawn++ }),
+                _ => new Node(new Entity(nextSpawn++)),
                 destroyed.Add
             )
         );
@@ -112,7 +112,7 @@ public class TimelinePlayerIsolationTests
     {
         TimelineRegistry.Reset();
         var id = BuiltinTrackTypeId.AnimationOverride.AsHandle();
-        var speeds = new Dictionary<EntityRef, float> { [EntityA] = 1f, [EntityB] = 2f };
+        var speeds = new Dictionary<Entity, float> { [EntityA] = 1f, [EntityB] = 2f };
         TimelineRegistry.Register(id, () =>
             new AnimationOverrideBinder((entity, _) => speeds[entity], (entity, _, value) => speeds[entity] = value)
         );

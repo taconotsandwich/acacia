@@ -21,15 +21,15 @@ public sealed class VolumetricFogTests
         };
         Assert.Equal(
             StatusCode.InvalidArgument,
-            NativeMethods.acacia_environment_fog_set(new Entity { Bits = 1 }, (nint)(&data))
+            NativeMethods.acacia_environment_fog_set(new Entity(1), (nint)(&data))
         );
-        Assert.Equal(StatusCode.InvalidArgument, NativeMethods.acacia_environment_fog_get(new Entity { Bits = 1 }, 0));
+        Assert.Equal(StatusCode.InvalidArgument, NativeMethods.acacia_environment_fog_get(new Entity(1), 0));
     }
 
     [Fact]
     public void FogRejectsInvalidValuesBeforeReadingNativeState()
     {
-        var fog = new VolumetricFog(new EntityRef(new Entity { Bits = 1 }));
+        var fog = new VolumetricFog(new Entity(1));
         Assert.Throws<ArgumentOutOfRangeException>(() => fog.Density = -0.1f);
         Assert.Throws<ArgumentOutOfRangeException>(() => fog.Scattering = float.NaN);
         Assert.Throws<ArgumentOutOfRangeException>(() => fog.Absorption = float.PositiveInfinity);

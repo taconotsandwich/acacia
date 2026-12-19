@@ -5,20 +5,20 @@ namespace Acacia.Engine.Audio;
 /// <summary>Named spatial audio room sharing its boundary with a co-located zone.</summary>
 public sealed partial class AudioRoom : Component
 {
-    internal AudioRoom(EntityRef entity) => Entity = entity;
+    internal AudioRoom(Entity entity) => Entity = entity;
 
     /// <summary>Room identifier referenced by <see cref="AudioPortal"/> connections.</summary>
     public string Name
     {
         get =>
             AudioInterop.ReadEntityString(
-                Entity.Inner,
+                Entity,
                 NativeMethods.acacia_audio_room_get_name,
                 "Audio room name read failed"
             );
         set =>
             AudioInterop.WriteEntityString(
-                Entity.Inner,
+                Entity,
                 value,
                 NativeMethods.acacia_audio_room_set_name,
                 "Audio room name write failed"
@@ -30,13 +30,13 @@ public sealed partial class AudioRoom : Component
     {
         get =>
             AudioInterop.ReadOptionalEntityString(
-                Entity.Inner,
+                Entity,
                 NativeMethods.acacia_audio_room_get_room_tone,
                 "Audio room tone read failed"
             );
         set =>
             AudioInterop.WriteOptionalEntityString(
-                Entity.Inner,
+                Entity,
                 value,
                 NativeMethods.acacia_audio_room_set_room_tone,
                 "Audio room tone write failed"
@@ -48,7 +48,7 @@ public sealed partial class AudioRoom : Component
     {
         get =>
             AudioInterop.ReadEntityFloat(
-                Entity.Inner,
+                Entity,
                 NativeMethods.acacia_audio_room_get_room_tone_volume,
                 "Audio room tone volume read failed"
             );
@@ -56,7 +56,7 @@ public sealed partial class AudioRoom : Component
         {
             AudioGuards.RequireNonNegative(value, nameof(value));
             AudioInterop.WriteEntityFloat(
-                Entity.Inner,
+                Entity,
                 value,
                 NativeMethods.acacia_audio_room_set_room_tone_volume,
                 "Audio room tone volume write failed"
@@ -69,13 +69,13 @@ public sealed partial class AudioRoom : Component
     {
         get =>
             AudioInterop.ReadOptionalEntityString(
-                Entity.Inner,
+                Entity,
                 NativeMethods.acacia_audio_room_get_wall_material,
                 "Audio room wall material read failed"
             );
         set =>
             AudioInterop.WriteOptionalEntityString(
-                Entity.Inner,
+                Entity,
                 value,
                 NativeMethods.acacia_audio_room_set_wall_material,
                 "Audio room wall material write failed"
@@ -84,5 +84,5 @@ public sealed partial class AudioRoom : Component
 
     /// <summary>Validate this room's fields against the audio schema constraints.</summary>
     public void Validate() =>
-        AudioInterop.Check(NativeMethods.acacia_audio_room_validate(Entity.Inner), "Audio room validation failed");
+        AudioInterop.Check(NativeMethods.acacia_audio_room_validate(Entity), "Audio room validation failed");
 }

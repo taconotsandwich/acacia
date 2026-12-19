@@ -286,7 +286,7 @@ public static partial class PlayModeRuntime
                     // Bind entity. A dimensional script on a node lacking the
                     // matching transform throws here; contain it per script so a
                     // single offender cannot abort the whole attach batch.
-                    var entity = new Entity { Bits = entityBits };
+                    var entity = new Entity(entityBits);
                     if (!TryBindScriptForAttach(behaviour, entity, scriptName))
                         continue;
 
@@ -368,7 +368,7 @@ public static partial class PlayModeRuntime
     {
         try
         {
-            behaviour.Entity = new EntityRef(entity);
+            behaviour.Entity = entity;
             behaviour.BindDimensionalTransform(entity);
             return true;
         }

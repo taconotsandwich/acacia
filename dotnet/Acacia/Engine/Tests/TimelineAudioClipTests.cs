@@ -14,7 +14,7 @@ namespace Acacia.Engine.Tests;
 [Collection("ContinuationScheduler")]
 public sealed class TimelineAudioClipTests : IDisposable
 {
-    private static readonly EntityRef Target = new(new Entity { Bits = 1 });
+    private static readonly Entity Target = new Entity(1);
     private readonly RecordingOutput _output = new();
 
     public TimelineAudioClipTests()
@@ -77,7 +77,7 @@ public sealed class TimelineAudioClipTests : IDisposable
     {
         var track = AudioTrack("music");
         track.AddClip(Sound("cue", 0f, 1f));
-        var player = Playing(new[] { track }, 4f, entity: new EntityRef());
+        var player = Playing(new[] { track }, 4f, entity: new Entity());
 
         Assert.Throws<InvalidOperationException>(() => player.Tick(0.1f));
     }
@@ -91,7 +91,7 @@ public sealed class TimelineAudioClipTests : IDisposable
 
         Assert.Throws<ArgumentException>(() => player.Tick(0.1f));
         Assert.Throws<ArgumentException>(() =>
-            new AudioTrackBinder().Evaluate(new EntityRef(), Clip("not-audio", 0f, 1f), 0f, 0f)
+            new AudioTrackBinder().Evaluate(new Entity(), Clip("not-audio", 0f, 1f), 0f, 0f)
         );
     }
 
@@ -506,13 +506,13 @@ public sealed class TimelineAudioClipTests : IDisposable
         IEnumerable<TimelineTrack> tracks,
         float duration,
         WrapMode wrap = WrapMode.Once,
-        EntityRef? entity = null
+        Entity? entity = null
     ) => Playing(Asset(duration, tracks), wrap, entity);
 
     private static TimelinePlayer Playing(
         TimelineDefinition asset,
         WrapMode wrap = WrapMode.Once,
-        EntityRef? entity = null
+        Entity? entity = null
     )
     {
         var player = TimelineTestPlayers.Create(wrap);
@@ -525,9 +525,9 @@ public sealed class TimelineAudioClipTests : IDisposable
     {
         public List<RecordedVoice> Voices { get; } = new();
 
-        public void Validate(EntityRef target) { }
+        public void Validate(Entity target) { }
 
-        public ITimelineAudioVoice Start(EntityRef target, AudioClipAsset sound, in AudioPlayOptions options)
+        public ITimelineAudioVoice Start(Entity target, AudioClipAsset sound, in AudioPlayOptions options)
         {
             var voice = new RecordedVoice(target, options.StartTime, options.PlaybackRate);
             Voices.Add(voice);
@@ -535,9 +535,9 @@ public sealed class TimelineAudioClipTests : IDisposable
         }
     }
 
-    private sealed class RecordedVoice(EntityRef target, float? startTime, float? rate) : ITimelineAudioVoice
+    private sealed class RecordedVoice(Entity target, float? startTime, float? rate) : ITimelineAudioVoice
     {
-        public EntityRef Target { get; } = target;
+        public Entity Target { get; } = target;
         public float? StartTime { get; } = startTime;
         public float? Rate { get; } = rate;
         public int Pauses { get; private set; }

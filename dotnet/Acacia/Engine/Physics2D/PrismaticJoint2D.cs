@@ -9,7 +9,7 @@ namespace Acacia.Engine.Physics2D;
 /// </summary>
 public sealed class PrismaticJoint2D : Joint2D
 {
-    internal PrismaticJoint2D(EntityRef entity)
+    internal PrismaticJoint2D(Entity entity)
         : base(entity) { }
 
     /// <summary>The translation axis in local space.</summary>

@@ -163,7 +163,7 @@ public sealed class TweenHandleContractTests
         WithWorld(
             () =>
             {
-                var entity = new EntityRef(NativeMethods.acacia_node_create_with_dimension(2));
+                var entity = NativeMethods.acacia_node_create_with_dimension(2);
                 var clip = TweenClip.To(TweenTargets.LocalPosition3D(entity), Vector3.One, 1).With(Manual);
                 for (int i = 0; i < 64; i++)
                     clip.Play().Kill();

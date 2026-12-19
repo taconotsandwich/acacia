@@ -30,7 +30,7 @@ internal sealed class MethodCallBinder : ITrackBinder, ITimelineCheckpointBinder
         TimelineTrackCheckpoint.Stateless;
 
     /// <inheritdoc/>
-    public void Evaluate(EntityRef entity, TimelineClip clip, float localTime, float normalizedTime)
+    public void Evaluate(Entity entity, TimelineClip clip, float localTime, float normalizedTime)
     {
         // Method-call tracks dispatch only at clip enter; per-frame Evaluate is intentionally a
         // no-op so the player's fired-set bookkeeping is the single source of truth for
@@ -38,7 +38,7 @@ internal sealed class MethodCallBinder : ITrackBinder, ITimelineCheckpointBinder
     }
 
     /// <inheritdoc/>
-    public void OnClipEnter(EntityRef entity, TimelineClip clip)
+    public void OnClipEnter(Entity entity, TimelineClip clip)
     {
         if (clip is not TimelineMethodCallClip methodCall)
             throw new ArgumentException("MethodCallBinder requires a TimelineMethodCallClip.", nameof(clip));
@@ -61,25 +61,25 @@ internal sealed class MethodCallBinder : ITrackBinder, ITimelineCheckpointBinder
             throw NotResolvable(methodCall);
     }
 
-    private static void InvokeManaged(EntityRef entity, ScriptMethodTable table, TimelineMethodCallClip methodCall)
+    private static void InvokeManaged(Entity entity, ScriptMethodTable table, TimelineMethodCallClip methodCall)
     {
         if (!table.HasMethod(methodCall.MethodName))
             throw NotResolvable(methodCall);
-        if (entity.Inner.Bits == 0)
+        if (entity.Bits == 0)
             throw EmptyTarget();
 
-        AcaciaScript script = table.Find(new Node(entity.Inner)) ?? throw MissingScript(table.FullName);
+        AcaciaScript script = table.Find(new Node(entity)) ?? throw MissingScript(table.FullName);
         table.Invoke(script, methodCall.MethodName);
     }
 
-    private static void InvokeNative(EntityRef entity, NativeMethodTarget native, TimelineMethodCallClip methodCall)
+    private static void InvokeNative(Entity entity, NativeMethodTarget native, TimelineMethodCallClip methodCall)
     {
         if (!native.HasMethod)
             throw NotResolvable(methodCall);
-        if (entity.Inner.Bits == 0)
+        if (entity.Bits == 0)
             throw EmptyTarget();
 
-        StatusCode status = NativeScriptMethods.Invoke(entity.Inner, native.ScriptType, methodCall.MethodName);
+        StatusCode status = NativeScriptMethods.Invoke(entity, native.ScriptType, methodCall.MethodName);
         switch (status)
         {
             case StatusCode.Ok:

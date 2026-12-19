@@ -15,12 +15,9 @@ public sealed partial class Transform2D : Component2D
     internal Transform2D(Entity entity)
     {
         _entity = entity;
-        Entity = new EntityRef(entity);
+        Entity = entity;
         Transform2D = this;
     }
-
-    internal Transform2D(EntityRef entity)
-        : this(entity.Inner) { }
 
     internal static Transform2D For(Entity entity)
     {

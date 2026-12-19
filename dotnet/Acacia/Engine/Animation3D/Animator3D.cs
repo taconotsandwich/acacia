@@ -9,15 +9,15 @@ namespace Acacia.Engine.Animation3D;
 /// </summary>
 public sealed partial class Animator3D : Component3D
 {
-    internal Animator3D(EntityRef entity)
+    internal Animator3D(Entity entity)
     {
         Entity = entity;
-        Transform3D = Transform3D.For(entity.Inner);
+        Transform3D = Transform3D.For(entity);
     }
 
     /// <summary>Return the entity's native Animator3D wrapper, throwing if absent.</summary>
-    public static Animator3D Of(EntityRef entity) =>
-        ComponentRegistry.TryGet<Animator3D>(entity.Inner, out var animator)
+    public static Animator3D Of(Entity entity) =>
+        ComponentRegistry.TryGet<Animator3D>(entity, out var animator)
             ? animator!
             : throw new InvalidOperationException("Entity does not have an Animator3D component.");
 
@@ -94,7 +94,7 @@ public sealed partial class Animator3D : Component3D
             fixed (byte* ptr = bytes)
             {
                 ThrowIfFailed(
-                    NativeMethods.acacia_animator3d_set_float(Entity.Inner, (nint)ptr, bytes.Length, value),
+                    NativeMethods.acacia_animator3d_set_float(Entity, (nint)ptr, bytes.Length, value),
                     "Animation float parameter write failed"
                 );
             }
@@ -110,7 +110,7 @@ public sealed partial class Animator3D : Component3D
             {
                 ThrowIfFailed(
                     NativeMethods.acacia_animator3d_set_bool(
-                        Entity.Inner,
+                        Entity,
                         (nint)ptr,
                         bytes.Length,
                         value ? (byte)1 : (byte)0
@@ -129,7 +129,7 @@ public sealed partial class Animator3D : Component3D
             fixed (byte* ptr = bytes)
             {
                 ThrowIfFailed(
-                    NativeMethods.acacia_animator3d_set_int(Entity.Inner, (nint)ptr, bytes.Length, value),
+                    NativeMethods.acacia_animator3d_set_int(Entity, (nint)ptr, bytes.Length, value),
                     "Animation int parameter write failed"
                 );
             }
@@ -144,7 +144,7 @@ public sealed partial class Animator3D : Component3D
             fixed (byte* ptr = bytes)
             {
                 ThrowIfFailed(
-                    NativeMethods.acacia_animator3d_set_trigger(Entity.Inner, (nint)ptr, bytes.Length),
+                    NativeMethods.acacia_animator3d_set_trigger(Entity, (nint)ptr, bytes.Length),
                     "Animation trigger parameter write failed"
                 );
             }
@@ -165,7 +165,7 @@ public sealed partial class Animator3D : Component3D
             fixed (byte* ptr = bytes)
             {
                 ThrowIfFailed(
-                    NativeMethods.acacia_animator3d_set_vec3(Entity.Inner, (nint)ptr, bytes.Length, (nint)(&v)),
+                    NativeMethods.acacia_animator3d_set_vec3(Entity, (nint)ptr, bytes.Length, (nint)(&v)),
                     "Animation vector parameter write failed"
                 );
             }
@@ -185,7 +185,7 @@ public sealed partial class Animator3D : Component3D
             fixed (byte* ptr = bytes)
             {
                 ThrowIfFailed(
-                    NativeMethods.acacia_animator3d_get_float(Entity.Inner, (nint)ptr, bytes.Length, (nint)(&result)),
+                    NativeMethods.acacia_animator3d_get_float(Entity, (nint)ptr, bytes.Length, (nint)(&result)),
                     "Animation float parameter read failed"
                 );
             }
@@ -203,7 +203,7 @@ public sealed partial class Animator3D : Component3D
             fixed (byte* ptr = bytes)
             {
                 ThrowIfFailed(
-                    NativeMethods.acacia_animator3d_get_bool(Entity.Inner, (nint)ptr, bytes.Length, (nint)(&result)),
+                    NativeMethods.acacia_animator3d_get_bool(Entity, (nint)ptr, bytes.Length, (nint)(&result)),
                     "Animation bool parameter read failed"
                 );
             }
@@ -220,7 +220,7 @@ public sealed partial class Animator3D : Component3D
             fixed (byte* ptr = bytes)
             {
                 ThrowIfFailed(
-                    NativeMethods.acacia_animator3d_get_int(Entity.Inner, (nint)ptr, bytes.Length, (nint)(&result)),
+                    NativeMethods.acacia_animator3d_get_int(Entity, (nint)ptr, bytes.Length, (nint)(&result)),
                     "Animation int parameter read failed"
                 );
             }
@@ -237,7 +237,7 @@ public sealed partial class Animator3D : Component3D
             fixed (byte* ptr = bytes)
             {
                 ThrowIfFailed(
-                    NativeMethods.acacia_animator3d_get_vec3(Entity.Inner, (nint)ptr, bytes.Length, (nint)(&result)),
+                    NativeMethods.acacia_animator3d_get_vec3(Entity, (nint)ptr, bytes.Length, (nint)(&result)),
                     "Animation vector parameter read failed"
                 );
             }
@@ -259,7 +259,7 @@ public sealed partial class Animator3D : Component3D
             {
                 float result;
                 ThrowIfFailed(
-                    NativeMethods.acacia_animator3d_get_speed(Entity.Inner, (nint)(&result)),
+                    NativeMethods.acacia_animator3d_get_speed(Entity, (nint)(&result)),
                     "Animation speed read failed"
                 );
                 AnimationGraph.RequireFinite(result, nameof(Speed));
@@ -270,7 +270,7 @@ public sealed partial class Animator3D : Component3D
         {
             AnimationGraph.RequireFinite(value, nameof(value));
             ThrowIfFailed(
-                NativeMethods.acacia_animator3d_set_speed(Entity.Inner, value),
+                NativeMethods.acacia_animator3d_set_speed(Entity, value),
                 "Animation speed write failed"
             );
         }
@@ -284,7 +284,7 @@ public sealed partial class Animator3D : Component3D
             {
                 byte result;
                 ThrowIfFailed(
-                    NativeMethods.acacia_animator3d_get_root_motion_mode(Entity.Inner, (nint)(&result)),
+                    NativeMethods.acacia_animator3d_get_root_motion_mode(Entity, (nint)(&result)),
                     "Root motion mode read failed"
                 );
                 var mode = (RootMotionMode)result;
@@ -296,7 +296,7 @@ public sealed partial class Animator3D : Component3D
         {
             EnumGuards.ThrowIfUndefined(value, nameof(value));
             ThrowIfFailed(
-                NativeMethods.acacia_animator3d_set_root_motion_mode(Entity.Inner, (byte)value),
+                NativeMethods.acacia_animator3d_set_root_motion_mode(Entity, (byte)value),
                 "Root motion mode write failed"
             );
         }
@@ -315,7 +315,7 @@ public sealed partial class Animator3D : Component3D
             {
                 FfiRootMotionDelta delta;
                 ThrowIfFailed(
-                    NativeMethods.acacia_animator3d_get_root_motion_delta(Entity.Inner, (nint)(&delta)),
+                    NativeMethods.acacia_animator3d_get_root_motion_delta(Entity, (nint)(&delta)),
                     "Root motion delta read failed"
                 );
                 var value = new Vector3(delta.TranslationX, delta.TranslationY, delta.TranslationZ);
@@ -334,7 +334,7 @@ public sealed partial class Animator3D : Component3D
             {
                 FfiRootMotionDelta delta;
                 ThrowIfFailed(
-                    NativeMethods.acacia_animator3d_get_root_motion_delta(Entity.Inner, (nint)(&delta)),
+                    NativeMethods.acacia_animator3d_get_root_motion_delta(Entity, (nint)(&delta)),
                     "Root motion delta read failed"
                 );
                 var value = new Quaternion(delta.RotationX, delta.RotationY, delta.RotationZ, delta.RotationW);
@@ -360,7 +360,7 @@ public sealed partial class Animator3D : Component3D
             {
                 ThrowIfFailed(
                     NativeMethods.acacia_animator3d_is_tag_active(
-                        Entity.Inner,
+                        Entity,
                         (nint)ptr,
                         bytes.Length,
                         (nint)(&result)
@@ -385,7 +385,7 @@ public sealed partial class Animator3D : Component3D
             {
                 uint result;
                 ThrowIfFailed(
-                    NativeMethods.acacia_skeleton_bone_count(Entity.Inner, (nint)(&result)),
+                    NativeMethods.acacia_skeleton_bone_count(Entity, (nint)(&result)),
                     "Skeleton bone count read failed"
                 );
                 if (result > int.MaxValue)
@@ -407,7 +407,7 @@ public sealed partial class Animator3D : Component3D
             {
                 ThrowIfFailed(
                     NativeMethods.acacia_skeleton_get_bone_index(
-                        Entity.Inner,
+                        Entity,
                         (nint)ptr,
                         bytes.Length,
                         (nint)(&result)

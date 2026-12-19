@@ -12,10 +12,10 @@ namespace Acacia.Engine.Environments;
 /// </summary>
 public sealed partial class Atmosphere : Component3D
 {
-    internal Atmosphere(EntityRef entity)
+    internal Atmosphere(Entity entity)
     {
         Entity = entity;
-        Transform3D = Transform3D.For(entity.Inner);
+        Transform3D = Transform3D.For(entity);
     }
 
     public unsafe AtmosphereMedium Medium
@@ -34,13 +34,13 @@ public sealed partial class Atmosphere : Component3D
     private unsafe FfiAtmosphere ReadData()
     {
         FfiAtmosphere data;
-        ThrowIfFailed(NativeMethods.acacia_environment_atmosphere_get(Entity.Inner, (nint)(&data)));
+        ThrowIfFailed(NativeMethods.acacia_environment_atmosphere_get(Entity, (nint)(&data)));
         return data;
     }
 
     private unsafe void WriteData(FfiAtmosphere data)
     {
-        ThrowIfFailed(NativeMethods.acacia_environment_atmosphere_set(Entity.Inner, (nint)(&data)));
+        ThrowIfFailed(NativeMethods.acacia_environment_atmosphere_set(Entity, (nint)(&data)));
     }
 
     /// <summary>World Y of the planet's surface, in metres.</summary>

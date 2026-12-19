@@ -194,28 +194,28 @@ public class NavMeshStressTests
     [Fact]
     public void NavMeshAgent3D_Speed_Setter_Round_Trips()
     {
-        var agent = new NavMeshAgent3D(new EntityRef()) { Speed = 7.25f };
+        var agent = new NavMeshAgent3D(new Entity()) { Speed = 7.25f };
         Assert.Equal(7.25f, agent.Speed);
     }
 
     [Fact]
     public void NavMeshAgent3D_AvoidancePriority_Setter_Round_Trips()
     {
-        var agent = new NavMeshAgent3D(new EntityRef()) { AvoidancePriority = 5 };
+        var agent = new NavMeshAgent3D(new Entity()) { AvoidancePriority = 5 };
         Assert.Equal(5, agent.AvoidancePriority);
     }
 
     [Fact]
     public void NavMeshAgent3D_AgentTypeId_Setter_Round_Trips()
     {
-        var agent = new NavMeshAgent3D(new EntityRef()) { AgentTypeId = 42u };
+        var agent = new NavMeshAgent3D(new Entity()) { AgentTypeId = 42u };
         Assert.Equal(42u, agent.AgentTypeId);
     }
 
     [Fact]
     public void NavMeshAgent3D_Invalid_Config_Throws()
     {
-        var agent = new NavMeshAgent3D(new EntityRef());
+        var agent = new NavMeshAgent3D(new Entity());
         Assert.Throws<ArgumentOutOfRangeException>(() => agent.Speed = -1f);
         Assert.Throws<ArgumentOutOfRangeException>(() => agent.AngularSpeed = float.NaN);
         Assert.Throws<ArgumentOutOfRangeException>(() => agent.Acceleration = float.PositiveInfinity);

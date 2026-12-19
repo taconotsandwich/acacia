@@ -101,7 +101,7 @@ public class AgentBrainSwapTests
 
         // The leaf captured this instance / entity, proving it is instance-bound.
         Assert.Equal(System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(brain), brain.LeafInstanceHash);
-        Assert.Equal(brain.Entity.Inner.Bits, brain.LeafEntityBits);
+        Assert.Equal(brain.Entity.Bits, brain.LeafEntityBits);
         Assert.Equal(nameof(WorkerBrain), brain.LeafType);
 
         // Ask the leaf to request a swap on its next run.

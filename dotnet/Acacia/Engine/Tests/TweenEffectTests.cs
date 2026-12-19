@@ -11,7 +11,7 @@ public sealed class TweenEffectTests
     {
         WithWorld(() =>
         {
-            var entity = new EntityRef(NativeMethods.acacia_node_create_with_dimension(2));
+            var entity = NativeMethods.acacia_node_create_with_dimension(2);
             var target = TweenTargets.LocalPosition3D(entity);
             var effect = TweenEffects.Punch(target, Vector3.UnitX * 2, 1, new(1, 0));
             var handle = TweenClip
@@ -35,7 +35,7 @@ public sealed class TweenEffectTests
         {
             Vector3 Run(uint seed, params double[] steps)
             {
-                var entity = new EntityRef(NativeMethods.acacia_node_create_with_dimension(2));
+                var entity = NativeMethods.acacia_node_create_with_dimension(2);
                 var clip = TweenEffects.Shake(
                     TweenTargets.LocalPosition3D(entity),
                     new Vector3(3),

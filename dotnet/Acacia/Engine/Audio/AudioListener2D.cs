@@ -18,12 +18,12 @@ public sealed partial class AudioListener2D : Component2D
 
     private AudioListenerCore? _core;
 
-    private AudioListenerCore Core => _core ??= new(Entity.Inner, Vtable);
+    private AudioListenerCore Core => _core ??= new(Entity, Vtable);
 
-    internal AudioListener2D(EntityRef entity)
+    internal AudioListener2D(Entity entity)
     {
         Entity = entity;
-        Transform2D = Transform2D.For(entity.Inner);
+        Transform2D = Transform2D.For(entity);
     }
 
     /// <summary>Listener slot this component drives, from zero to <see cref="Audio.MaxListeners"/> minus one.</summary>

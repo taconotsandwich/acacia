@@ -221,7 +221,7 @@ public static partial class ScriptReferenceRuntime
         ulong expectedScriptTypeId
     )
     {
-        if (source.Entity.Inner.Bits != expectedEntityBits || source.ScriptTypeId != expectedScriptTypeId)
+        if (source.Entity.Bits != expectedEntityBits || source.ScriptTypeId != expectedScriptTypeId)
         {
             throw new InvalidOperationException("Script attachment changed during an exact native reference mutation.");
         }

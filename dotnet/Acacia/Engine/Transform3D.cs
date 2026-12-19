@@ -14,12 +14,9 @@ public sealed partial class Transform3D : Component3D
     internal Transform3D(Entity entity)
     {
         _entity = entity;
-        Entity = new EntityRef(entity);
+        Entity = entity;
         Transform3D = this;
     }
-
-    internal Transform3D(EntityRef entity)
-        : this(entity.Inner) { }
 
     internal static Transform3D For(Entity entity)
     {

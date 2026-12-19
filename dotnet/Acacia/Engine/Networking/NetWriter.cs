@@ -57,7 +57,7 @@ public ref struct NetWriter
     /// <summary>Writes the tag of an option: a present value follows it.</summary>
     public void WriteOptionTag(bool isSome) => _writer.WriteOptionTag(isSome);
 
-    public void WriteEntityRef(EntityRef value) => _writer.WriteEntityRef(value);
+    public void WriteEntity(Entity value) => _writer.WriteEntity(value);
 
     public void WriteAssetId(AssetId value) => _writer.WriteAssetId(value);
 

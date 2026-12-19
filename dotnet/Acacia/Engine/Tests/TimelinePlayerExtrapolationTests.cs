@@ -33,9 +33,9 @@ public class TimelinePlayerExtrapolationTests
         public T LastApplied;
         public int ApplyCount;
 
-        public void Evaluate(EntityRef entity, TimelineClip clip, float localTime, float normalizedTime) { }
+        public void Evaluate(Entity entity, TimelineClip clip, float localTime, float normalizedTime) { }
 
-        public void Apply(EntityRef entity, T value)
+        public void Apply(Entity entity, T value)
         {
             LastApplied = value;
             ApplyCount++;
@@ -49,7 +49,7 @@ public class TimelinePlayerExtrapolationTests
         public float LocalTime = float.NaN;
         public float NormalizedTime = float.NaN;
 
-        public void Evaluate(EntityRef entity, TimelineClip clip, float localTime, float normalizedTime)
+        public void Evaluate(Entity entity, TimelineClip clip, float localTime, float normalizedTime)
         {
             Clip = clip;
             LocalTime = localTime;

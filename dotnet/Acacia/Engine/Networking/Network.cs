@@ -221,14 +221,14 @@ public static partial class Network
     }
 
     /// <summary>
-    /// The network id a sent <see cref="EntityRef"/> carries: 0 for no entity or a
+    /// The network id a sent <see cref="Entity"/> carries: 0 for no entity or a
     /// dead one. A live entity must be replicated, or the peer could not resolve it.
     /// </summary>
-    internal static ulong NetworkIdOf(EntityRef entity)
+    internal static ulong NetworkIdOf(Entity entity)
     {
         if (!entity.IsAlive)
             return 0;
-        ulong networkId = IdentityOf(entity.Inner).NetworkId;
+        ulong networkId = IdentityOf(entity).NetworkId;
         if (networkId == 0)
             throw new InvalidOperationException(
                 $"{entity} has no network identity; only replicated entities can be sent."
@@ -239,14 +239,14 @@ public static partial class Network
     /// <summary>
     /// The local entity with a received network id, or the default reference when this peer has none.
     /// </summary>
-    internal static unsafe EntityRef EntityOf(ulong networkId)
+    internal static unsafe Entity EntityOf(ulong networkId)
     {
         Entity entity = default;
         NetStatus.ThrowIfError(
             NativeMethods.acacia_net_entity_find(networkId, (IntPtr)(&entity)),
             "acacia_net_entity_find"
         );
-        return new EntityRef(entity);
+        return entity;
     }
 
     private static unsafe NetworkIdentity IdentityOf(Entity entity)
@@ -298,7 +298,7 @@ public static partial class Network
         FfiNetworkInputAck value = default;
         NetStatus.ThrowIfError(
             NativeMethods.acacia_net_input_ack(
-                script.Entity.Inner,
+                script.Entity,
                 script.ScriptTypeId,
                 script.AttachmentIdentity,
                 (IntPtr)(&value)
@@ -324,7 +324,7 @@ public static partial class Network
         ArgumentNullException.ThrowIfNull(script);
         if (payload.Length > 65536)
             throw new ArgumentOutOfRangeException(nameof(payload));
-        if (script.Entity.Inner.Bits == 0 || script.AttachmentIdentity == 0)
+        if (script.Entity.Bits == 0 || script.AttachmentIdentity == 0)
             throw new InvalidOperationException("RPC requires a live script attachment.");
         if (
             target is < RpcTarget.All or > RpcTarget.Observers
@@ -333,7 +333,7 @@ public static partial class Network
             throw new ArgumentException("RPC recipient is only valid for a single-peer target.");
         FfiScriptRpcRequest request = new()
         {
-            Entity = script.Entity.Inner.Bits,
+            Entity = script.Entity.Bits,
             ScriptType = script.ScriptTypeId,
             Attachment = script.AttachmentIdentity,
             Method = method,

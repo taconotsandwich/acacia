@@ -26,7 +26,7 @@ public class AnimationPropertyGeneratorTryReadTests
         );
         string source = Assert.Single(result.GeneratedSources).SourceText.ToString();
         Assert.Contains(
-            $"public bool TryRead(global::Acacia.Engine.EntityRef entity, out {valueType} value) {{",
+            $"public bool TryRead(global::Acacia.Engine.Entity entity, out {valueType} value) {{",
             source
         );
         Assert.Contains("entity.Node?.Get<global::Game.Lamp>() is { } target", source);
@@ -58,7 +58,7 @@ public class AnimationPropertyGeneratorTryReadTests
         ITrackBinder<float> binder = new PropertyTestBinder();
 
         Assert.False(binder.TryRead(default, out _));
-        Assert.False(binder.TryRead(new EntityRef(new Entity { Bits = 0x0000_0001_0000_0903 }), out _));
+        Assert.False(binder.TryRead(new Entity(0x0000_0001_0000_0903), out _));
     }
 
     private static GeneratorRunResult Generate(string member, string target, out Compilation compiled) =>

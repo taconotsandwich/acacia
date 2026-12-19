@@ -10,10 +10,10 @@ namespace Acacia.Engine.Physics2D;
 /// </summary>
 public sealed partial class CharacterController2D : Component2D
 {
-    internal CharacterController2D(EntityRef entity)
+    internal CharacterController2D(Entity entity)
     {
         Entity = entity;
-        Transform2D = Transform2D.For(entity.Inner);
+        Transform2D = Transform2D.For(entity);
     }
 
     /// <summary>Queue a 2D character movement. The actual motion is resolved by the
@@ -22,7 +22,7 @@ public sealed partial class CharacterController2D : Component2D
     {
         motion = PhysicsGuards.RequireFinite(motion, nameof(motion));
         PhysicsGuards.ThrowIfFailed(
-            NativeMethods.acacia_character_controller2d_move_by(Entity.Inner, motion.X, motion.Y),
+            NativeMethods.acacia_character_controller2d_move_by(Entity, motion.X, motion.Y),
             "Failed to move CharacterController2D"
         );
     }
@@ -31,7 +31,7 @@ public sealed partial class CharacterController2D : Component2D
     [HideInInspector]
     public bool IsGrounded =>
         PhysicsGuards.ReadNativeBool(
-            Entity.Inner,
+            Entity,
             NativeMethods.acacia_character_controller2d_get_is_grounded,
             "Failed to read CharacterController2D.IsGrounded",
             nameof(IsGrounded)
@@ -41,7 +41,7 @@ public sealed partial class CharacterController2D : Component2D
     [HideInInspector]
     public Vector2 GroundNormal =>
         PhysicsGuards.ReadNativeVector2(
-            Entity.Inner,
+            Entity,
             NativeMethods.acacia_character_controller2d_get_ground_normal,
             "Failed to read CharacterController2D.GroundNormal",
             nameof(GroundNormal)
@@ -51,7 +51,7 @@ public sealed partial class CharacterController2D : Component2D
     [HideInInspector]
     public Vector2 Velocity =>
         PhysicsGuards.ReadNativeVector2(
-            Entity.Inner,
+            Entity,
             NativeMethods.acacia_character_controller2d_get_velocity,
             "Failed to read CharacterController2D.Velocity",
             nameof(Velocity)
@@ -65,7 +65,7 @@ public sealed partial class CharacterController2D : Component2D
         {
             value = PhysicsGuards.RequirePositive(value, nameof(value));
             PhysicsGuards.ThrowIfFailed(
-                NativeMethods.acacia_character_controller2d_set_skin_width(Entity.Inner, value),
+                NativeMethods.acacia_character_controller2d_set_skin_width(Entity, value),
                 "Failed to set CharacterController2D.SkinWidth"
             );
         }
@@ -79,7 +79,7 @@ public sealed partial class CharacterController2D : Component2D
         {
             value = PhysicsGuards.RequireNonNegative(value, nameof(value));
             PhysicsGuards.ThrowIfFailed(
-                NativeMethods.acacia_character_controller2d_set_slope_limit(Entity.Inner, value),
+                NativeMethods.acacia_character_controller2d_set_slope_limit(Entity, value),
                 "Failed to set CharacterController2D.SlopeLimit"
             );
         }
@@ -93,7 +93,7 @@ public sealed partial class CharacterController2D : Component2D
         {
             value = PhysicsGuards.RequireNonNegative(value, nameof(value));
             PhysicsGuards.ThrowIfFailed(
-                NativeMethods.acacia_character_controller2d_set_step_height(Entity.Inner, value),
+                NativeMethods.acacia_character_controller2d_set_step_height(Entity, value),
                 "Failed to set CharacterController2D.StepHeight"
             );
         }

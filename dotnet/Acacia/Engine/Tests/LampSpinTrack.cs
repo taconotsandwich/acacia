@@ -7,6 +7,6 @@ namespace Acacia.Engine.Tests;
 [AnimationProperty(typeof(PropertyTrackLamp), nameof(PropertyTrackLamp.Spin))]
 public sealed partial class LampSpinTrack
 {
-    void ITrackBinder<Quaternion>.Apply(EntityRef entity, Quaternion value) =>
+    void ITrackBinder<Quaternion>.Apply(Entity entity, Quaternion value) =>
         Apply(PropertyTrackLamps.Placed[entity], value);
 }

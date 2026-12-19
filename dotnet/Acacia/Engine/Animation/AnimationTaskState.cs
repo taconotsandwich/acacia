@@ -4,7 +4,7 @@ namespace Acacia.Engine.Animation;
 
 internal sealed class AnimationTaskState
 {
-    internal Dictionary<AnimatorTarget, EntityRef> Targets { get; } = new();
+    internal Dictionary<AnimatorTarget, Entity> Targets { get; } = new();
 
     internal Dictionary<PlaybackKey, KeyedPlayback> Playbacks { get; } = new();
 

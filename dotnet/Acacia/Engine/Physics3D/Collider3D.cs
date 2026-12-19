@@ -4,10 +4,10 @@ namespace Acacia.Engine.Physics3D;
 
 public abstract partial class Collider3D : Component3D
 {
-    internal Collider3D(EntityRef entity)
+    internal Collider3D(Entity entity)
     {
         Entity = entity;
-        Transform3D = Transform3D.For(entity.Inner);
+        Transform3D = Transform3D.For(entity);
     }
 
     /// <summary>The shape type of this collider (Box, Sphere, Capsule, etc.).</summary>
@@ -19,7 +19,7 @@ public abstract partial class Collider3D : Component3D
             {
                 byte t;
                 PhysicsGuards.ThrowIfFailed(
-                    NativeMethods.acacia_collider3d_get_type(Entity.Inner, (nint)(&t)),
+                    NativeMethods.acacia_collider3d_get_type(Entity, (nint)(&t)),
                     "Failed to read Collider3D.ShapeType"
                 );
                 var shape = (ColliderShapeType3D)t;
@@ -161,7 +161,7 @@ public abstract partial class Collider3D : Component3D
     {
         ColliderProps data;
         PhysicsGuards.ThrowIfFailed(
-            NativeMethods.acacia_collider_props3d_get(Entity.Inner, (nint)(&data)),
+            NativeMethods.acacia_collider_props3d_get(Entity, (nint)(&data)),
             "Failed to read Collider3D properties"
         );
         return data;
@@ -170,7 +170,7 @@ public abstract partial class Collider3D : Component3D
     private unsafe void WriteProps(ColliderProps data)
     {
         PhysicsGuards.ThrowIfFailed(
-            NativeMethods.acacia_collider_props3d_set(Entity.Inner, (nint)(&data)),
+            NativeMethods.acacia_collider_props3d_set(Entity, (nint)(&data)),
             "Failed to write Collider3D properties"
         );
     }

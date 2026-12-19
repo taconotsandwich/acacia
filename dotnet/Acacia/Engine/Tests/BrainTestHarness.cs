@@ -49,8 +49,8 @@ internal static class BrainTestHarness
         where T : AgentBrain, new()
     {
         var bits = unchecked(_nextEntity++);
-        var entity = new Entity { Bits = bits };
-        return new T { Entity = new EntityRef(entity) };
+        var entity = new Entity(bits);
+        return new T { Entity = entity };
     }
 
     internal static AssetRef<BehaviorGraphAsset> CacheAsset(BehaviorGraphAsset asset)

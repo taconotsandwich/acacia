@@ -40,7 +40,7 @@ public class AnimationBoneLookupTests
     [InlineData(" ")]
     public void InvalidNamesAreRejectedBeforeNativeLookup(string? name)
     {
-        var animator = new Animator3D(new EntityRef(new Entity { Bits = 0x0000000100000001UL }));
+        var animator = new Animator3D(new Entity(0x0000000100000001UL));
         Assert.Throws<ArgumentException>(() => animator.TryGetBoneIndex(name!, out _));
     }
 

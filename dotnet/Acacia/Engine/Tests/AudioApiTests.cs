@@ -245,7 +245,7 @@ public class AudioApiTests
     [Fact]
     public void AudioSourcesAndListeners_RejectInvalidValuesBeforeNativeCall()
     {
-        var entity = new EntityRef(new Entity { Bits = 1 });
+        var entity = new Entity(1);
         var source3D = new AudioSource3D(entity);
         var source2D = new AudioSource2D(entity);
         var listener3D = new AudioListener3D(entity);
@@ -322,7 +322,7 @@ public class AudioApiTests
                 }
             )
         );
-        var entity = new EntityRef(new Entity { Bits = 1 });
+        var entity = new Entity(1);
         var source3D = new AudioSource3D(entity);
         Assert.Throws<ArgumentException>(() =>
             source3D.Play(new AudioPlayOptions { Placement = AudioPlacement.At3D(Vector3.Zero) })
@@ -602,7 +602,7 @@ public class AudioApiTests
         );
         Assert.Throws<InvalidOperationException>(() => default(AudioVoice).SetCone(null));
         Assert.Throws<InvalidOperationException>(() => default(AudioVoice).SetOcclusion(default));
-        var entity = new EntityRef(new Entity { Bits = 1 });
+        var entity = new Entity(1);
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             new AudioSource3D(entity).Cone = cone with { OuterGain = float.NaN }
         );

@@ -8,7 +8,7 @@ public class EntityFrameCacheTests
     public void EntityFrameCache_CachesAliveValuesForActiveFrame()
     {
         EntityFrameCache.Discard();
-        var entity = new Entity { Bits = 0x0000000100000500UL };
+        var entity = new Entity(0x0000000100000500UL);
 
         Assert.False(EntityFrameCache.TryReadAlive(entity, out _));
 
@@ -33,7 +33,7 @@ public class EntityFrameCacheTests
     public void EntityFrameCache_NestedFramesClearOnlyAfterOuterEnd()
     {
         EntityFrameCache.Discard();
-        var entity = new Entity { Bits = 0x0000000100000600UL };
+        var entity = new Entity(0x0000000100000600UL);
 
         EntityFrameCache.Begin();
         EntityFrameCache.Begin();

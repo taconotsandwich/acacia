@@ -24,10 +24,10 @@ public sealed partial class AudioSource3D : Component3D
 
     private AudioSourceCore Core => _core ??= new(Entity, Vtable);
 
-    internal AudioSource3D(EntityRef entity)
+    internal AudioSource3D(Entity entity)
     {
         Entity = entity;
-        Transform3D = Transform3D.For(entity.Inner);
+        Transform3D = Transform3D.For(entity);
     }
 
     /// <summary>Whether this component has a default sound assigned.</summary>

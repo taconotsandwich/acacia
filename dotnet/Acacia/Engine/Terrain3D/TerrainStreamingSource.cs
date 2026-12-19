@@ -15,16 +15,16 @@ namespace Acacia.Engine.Terrain3D;
 /// </summary>
 public sealed partial class TerrainStreamingSource : Component3D
 {
-    internal TerrainStreamingSource(EntityRef entity)
+    internal TerrainStreamingSource(Entity entity)
     {
         Entity = entity;
-        if (entity.Inner.Bits != 0)
-            Transform3D = Transform3D.For(entity.Inner);
+        if (entity.Bits != 0)
+            Transform3D = Transform3D.For(entity);
     }
 
     /// <summary>Return the entity's native TerrainStreamingSource wrapper, throwing if absent.</summary>
-    public static TerrainStreamingSource Of(EntityRef entity) =>
-        ComponentRegistry.TryGet<TerrainStreamingSource>(entity.Inner, out var source)
+    public static TerrainStreamingSource Of(Entity entity) =>
+        ComponentRegistry.TryGet<TerrainStreamingSource>(entity, out var source)
             ? source!
             : throw new InvalidOperationException("Entity does not have a TerrainStreamingSource component.");
 }

@@ -485,7 +485,7 @@ public class ReloadTests
     private static T Bind<T>(T script, ulong entityBits)
         where T : AcaciaScript
     {
-        script.Entity = new EntityRef(new Entity { Bits = entityBits });
+        script.Entity = new Entity(entityBits);
         return script;
     }
 

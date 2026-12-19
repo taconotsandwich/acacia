@@ -11,7 +11,7 @@ namespace Acacia.Engine.Tests;
 /// </summary>
 public class Zone3DTests
 {
-    private static EntityRef TestEntity(ulong bits) => new(new Entity { Bits = bits });
+    private static Entity TestEntity(ulong bits) => new Entity(bits);
 
     [Theory]
     [InlineData(float.NaN)]

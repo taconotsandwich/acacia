@@ -6,5 +6,5 @@ namespace Acacia.Engine.Tests;
 [AnimationProperty(typeof(PropertyTrackLamp), nameof(PropertyTrackLamp.Level))]
 public sealed partial class LampLevelTrack
 {
-    void ITrackBinder<int>.Apply(EntityRef entity, int value) => Apply(PropertyTrackLamps.Placed[entity], value);
+    void ITrackBinder<int>.Apply(Entity entity, int value) => Apply(PropertyTrackLamps.Placed[entity], value);
 }

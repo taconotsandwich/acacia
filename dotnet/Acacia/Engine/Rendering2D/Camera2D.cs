@@ -14,31 +14,31 @@ namespace Acacia.Engine.Rendering2D;
 /// </summary>
 public sealed partial class Camera2D : Component2D
 {
-    internal Camera2D(EntityRef entity)
+    internal Camera2D(Entity entity)
     {
         Entity = entity;
-        Transform2D = Transform2D.For(entity.Inner);
+        Transform2D = Transform2D.For(entity);
     }
 
     private unsafe FfiCamera2D ReadNativeCamera()
     {
-        EntityGuards.EnsureAlive(Entity.Inner);
+        EntityGuards.EnsureAlive(Entity);
         FfiCamera2D data;
-        ThrowIfFailed(NativeMethods.acacia_camera2d_get(Entity.Inner, (nint)(&data)), "failed to read Camera2D");
+        ThrowIfFailed(NativeMethods.acacia_camera2d_get(Entity, (nint)(&data)), "failed to read Camera2D");
         return data;
     }
 
     private unsafe void WriteNativeCamera(FfiCamera2D data)
     {
-        EntityGuards.EnsureAlive(Entity.Inner);
-        ThrowIfFailed(NativeMethods.acacia_camera2d_set(Entity.Inner, (nint)(&data)), "failed to write Camera2D");
+        EntityGuards.EnsureAlive(Entity);
+        ThrowIfFailed(NativeMethods.acacia_camera2d_set(Entity, (nint)(&data)), "failed to write Camera2D");
     }
 
     /// <summary>Return the entity's native Camera2D wrapper, throwing if absent.</summary>
-    public static Camera2D Of(EntityRef entity)
+    public static Camera2D Of(Entity entity)
     {
-        EntityGuards.EnsureAlive(entity.Inner);
-        return ComponentRegistry.TryGet<Camera2D>(entity.Inner, out var camera)
+        EntityGuards.EnsureAlive(entity);
+        return ComponentRegistry.TryGet<Camera2D>(entity, out var camera)
             ? camera!
             : throw new InvalidOperationException("Entity does not have a Camera2D component.");
     }
@@ -194,24 +194,24 @@ public sealed partial class Camera2D : Component2D
     /// <summary>
     /// Optional entity whose world transform samples zones for this camera instead of the camera's own transform.
     /// </summary>
-    public EntityRef? ZoneAnchor
+    public Entity? ZoneAnchor
     {
         get
         {
             unsafe
             {
                 FfiCamera2D data = ReadNativeCamera();
-                return data.ZoneAnchor.Bits == 0 ? null : new EntityRef(data.ZoneAnchor);
+                return data.ZoneAnchor.Bits == 0 ? null : data.ZoneAnchor;
             }
         }
         set
         {
-            if (value is { } anchor && anchor.Inner.Bits == 0)
+            if (value is { } anchor && anchor.Bits == 0)
                 throw new InvalidEntityException(0);
             unsafe
             {
                 FfiCamera2D data = ReadNativeCamera();
-                data.ZoneAnchor = value?.Inner ?? default;
+                data.ZoneAnchor = value ?? default;
                 WriteNativeCamera(data);
             }
         }
@@ -292,13 +292,13 @@ public sealed partial class Camera2D : Component2D
     public Vector2 WorldToScreenPoint(Vector2 worldPoint)
     {
         RuntimeReferenceGuards.RequireFinite(worldPoint, nameof(worldPoint));
-        EntityGuards.EnsureAlive(Entity.Inner);
+        EntityGuards.EnsureAlive(Entity);
         unsafe
         {
             var nativeWorldPoint = new Vec2 { X = worldPoint.X, Y = worldPoint.Y };
             Vec2 result;
             var status = NativeMethods.acacia_camera2d_world_to_screen(
-                Entity.Inner,
+                Entity,
                 (nint)(&nativeWorldPoint),
                 (nint)(&result)
             );
@@ -311,13 +311,13 @@ public sealed partial class Camera2D : Component2D
     public Vector2 ScreenToWorldPoint(Vector2 screenPoint)
     {
         RuntimeReferenceGuards.RequireFinite(screenPoint, nameof(screenPoint));
-        EntityGuards.EnsureAlive(Entity.Inner);
+        EntityGuards.EnsureAlive(Entity);
         unsafe
         {
             var nativeScreenPoint = new Vec2 { X = screenPoint.X, Y = screenPoint.Y };
             Vec2 result;
             var status = NativeMethods.acacia_camera2d_screen_to_world(
-                Entity.Inner,
+                Entity,
                 (nint)(&nativeScreenPoint),
                 (nint)(&result)
             );
@@ -336,13 +336,13 @@ public sealed partial class Camera2D : Component2D
         RuntimeReferenceGuards.RequireFinite(worldSize, nameof(worldSize));
         if (worldSize.X <= 0f || worldSize.Y <= 0f)
             throw new ArgumentOutOfRangeException(nameof(worldSize), "World size must be greater than zero.");
-        EntityGuards.EnsureAlive(Entity.Inner);
+        EntityGuards.EnsureAlive(Entity);
         unsafe
         {
             var size = new Vec2 { X = worldSize.X, Y = worldSize.Y };
             float zoom;
             ThrowIfFailed(
-                NativeMethods.acacia_camera2d_fit_zoom(Entity.Inner, (nint)(&size), (nint)(&zoom)),
+                NativeMethods.acacia_camera2d_fit_zoom(Entity, (nint)(&size), (nint)(&zoom)),
                 "failed to fit Camera2D viewport"
             );
             Zoom = zoom;

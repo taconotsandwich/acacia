@@ -19,7 +19,7 @@ public sealed partial class UICanvas : Component
 {
     private UIPresentation? _presentation;
 
-    internal UICanvas(EntityRef entity)
+    internal UICanvas(Entity entity)
     {
         Entity = entity;
     }
@@ -32,7 +32,7 @@ public sealed partial class UICanvas : Component
     /// Returns a <see cref="UICanvas"/> wrapper for the newly added component.
     /// </summary>
     public static UICanvas Add(
-        EntityRef entity,
+        Entity entity,
         Guid documentId,
         RenderMode mode,
         CanvasScaleMode scaleMode,
@@ -55,10 +55,10 @@ public sealed partial class UICanvas : Component
         RequireScreenSpaceCameraTarget(mode, targetCamera);
         RequireWorldSpacePlacement(mode, worldPlacement);
         if (targetCamera.HasValue)
-            EntityGuards.EnsureAlive(targetCamera.Value.Inner.Inner);
+            EntityGuards.EnsureAlive(targetCamera.Value.Inner);
         if (worldPlacement.HasValue)
-            EntityGuards.EnsureAlive(worldPlacement.Value.Inner.Inner);
-        EntityGuards.EnsureAlive(entity.Inner);
+            EntityGuards.EnsureAlive(worldPlacement.Value.Inner);
+        EntityGuards.EnsureAlive(entity);
         unsafe
         {
             FfiUICanvas data = default;
@@ -68,8 +68,8 @@ public sealed partial class UICanvas : Component
             data.TargetWindow = (targetWindow ?? WindowId.Primary).Value;
             data.SortLayer = sortLayer;
             data.SortOrder = sortOrder;
-            data.TargetCamera = targetCamera.HasValue ? targetCamera.Value.Inner.Inner.Bits : 0;
-            data.WorldPlacement = worldPlacement.HasValue ? worldPlacement.Value.Inner.Inner.Bits : 0;
+            data.TargetCamera = targetCamera.HasValue ? targetCamera.Value.Inner.Bits : 0;
+            data.WorldPlacement = worldPlacement.HasValue ? worldPlacement.Value.Inner.Bits : 0;
             data.ReferenceResolutionX = referenceResolution.X;
             data.ReferenceResolutionY = referenceResolution.Y;
             data.ScreenMatchMode = (byte)screenMatchMode;
@@ -79,16 +79,16 @@ public sealed partial class UICanvas : Component
             data.WorldSizeY = 1.0f;
             data.DepthTest = 1;
             data.FaceCamera = 0;
-            ThrowIfFailed(NativeMethods.acacia_ui_canvas_add(entity.Inner, (nint)(&data)), "Failed to add UICanvas");
+            ThrowIfFailed(NativeMethods.acacia_ui_canvas_add(entity, (nint)(&data)), "Failed to add UICanvas");
         }
         return new UICanvas(entity);
     }
 
     /// <summary>Remove the UICanvas component from an entity.</summary>
-    public static void Remove(EntityRef entity)
+    public static void Remove(Entity entity)
     {
-        EntityGuards.EnsureAlive(entity.Inner);
-        ThrowIfFailed(NativeMethods.acacia_ui_canvas_remove(entity.Inner), "Failed to remove UICanvas");
+        EntityGuards.EnsureAlive(entity);
+        ThrowIfFailed(NativeMethods.acacia_ui_canvas_remove(entity), "Failed to remove UICanvas");
     }
 
     /// <summary>Get or set the UI document asset UUID used by this canvas.</summary>
@@ -199,16 +199,16 @@ public sealed partial class UICanvas : Component
             var data = ReadData();
             if (data.TargetCamera == 0)
                 return null;
-            var entity = new Entity { Bits = data.TargetCamera };
+            var entity = new Entity(data.TargetCamera);
             EntityGuards.EnsureAlive(entity);
-            return CameraRef.FromEntityUnchecked(new EntityRef(entity));
+            return CameraRef.FromEntityUnchecked(entity);
         }
         set
         {
             if (value.HasValue)
-                EntityGuards.EnsureAlive(value.Value.Inner.Inner);
+                EntityGuards.EnsureAlive(value.Value.Inner);
             var data = ReadData();
-            data.TargetCamera = value.HasValue ? value.Value.Inner.Inner.Bits : 0;
+            data.TargetCamera = value.HasValue ? value.Value.Inner.Bits : 0;
             WriteData(data);
         }
     }
@@ -229,16 +229,16 @@ public sealed partial class UICanvas : Component
             var data = ReadData();
             if (data.WorldPlacement == 0)
                 return null;
-            var entity = new Entity { Bits = data.WorldPlacement };
+            var entity = new Entity(data.WorldPlacement);
             EntityGuards.EnsureAlive(entity);
-            return UIWorldPlacement.FromEntityUnchecked(new EntityRef(entity));
+            return UIWorldPlacement.FromEntityUnchecked(entity);
         }
         set
         {
             if (value.HasValue)
-                EntityGuards.EnsureAlive(value.Value.Inner.Inner);
+                EntityGuards.EnsureAlive(value.Value.Inner);
             var data = ReadData();
-            data.WorldPlacement = value.HasValue ? value.Value.Inner.Inner.Bits : 0;
+            data.WorldPlacement = value.HasValue ? value.Value.Inner.Bits : 0;
             WriteData(data);
         }
     }
@@ -358,20 +358,20 @@ public sealed partial class UICanvas : Component
     {
         get
         {
-            EntityGuards.EnsureAlive(Entity.Inner);
+            EntityGuards.EnsureAlive(Entity);
             string name = ClockNameCodec.ReadClockName(
-                (ptr, cap, len) => NativeMethods.acacia_ui_canvas_get_clock(Entity.Inner, ptr, cap, len),
+                (ptr, cap, len) => NativeMethods.acacia_ui_canvas_get_clock(Entity, ptr, cap, len),
                 status => ThrowIfFailed(status, "Failed to read UICanvas clock")
             );
             return name.Length == 0 ? null : name;
         }
         set
         {
-            EntityGuards.EnsureAlive(Entity.Inner);
+            EntityGuards.EnsureAlive(Entity);
             ClockNameCodec.WriteClockName(
                 value ?? string.Empty,
                 allowEmpty: true,
-                (ptr, len) => NativeMethods.acacia_ui_canvas_set_clock(Entity.Inner, ptr, len),
+                (ptr, len) => NativeMethods.acacia_ui_canvas_set_clock(Entity, ptr, len),
                 status => ThrowIfFailed(status, "Failed to write UICanvas clock")
             );
         }
@@ -385,9 +385,9 @@ public sealed partial class UICanvas : Component
     {
         get
         {
-            EntityGuards.EnsureAlive(Entity.Inner);
+            EntityGuards.EnsureAlive(Entity);
             return ClockNameCodec.ReadClockName(
-                (ptr, cap, len) => NativeMethods.acacia_ui_canvas_get_effective_clock(Entity.Inner, ptr, cap, len),
+                (ptr, cap, len) => NativeMethods.acacia_ui_canvas_get_effective_clock(Entity, ptr, cap, len),
                 status => ThrowIfFailed(status, "Failed to read UICanvas effective clock")
             );
         }
@@ -395,18 +395,18 @@ public sealed partial class UICanvas : Component
 
     private unsafe FfiUICanvas ReadData()
     {
-        EntityGuards.EnsureAlive(Entity.Inner);
+        EntityGuards.EnsureAlive(Entity);
         FfiUICanvas data;
-        ThrowIfFailed(NativeMethods.acacia_ui_canvas_get(Entity.Inner, (nint)(&data)), "Failed to read UICanvas");
+        ThrowIfFailed(NativeMethods.acacia_ui_canvas_get(Entity, (nint)(&data)), "Failed to read UICanvas");
         ValidateData(data);
         return data;
     }
 
     private unsafe void WriteData(FfiUICanvas data)
     {
-        EntityGuards.EnsureAlive(Entity.Inner);
+        EntityGuards.EnsureAlive(Entity);
         ValidateData(data);
-        ThrowIfFailed(NativeMethods.acacia_ui_canvas_set(Entity.Inner, (nint)(&data)), "Failed to write UICanvas");
+        ThrowIfFailed(NativeMethods.acacia_ui_canvas_set(Entity, (nint)(&data)), "Failed to write UICanvas");
     }
 
     private static void ValidateData(FfiUICanvas data)
@@ -534,7 +534,7 @@ public sealed partial class UICanvas : Component
         ulong handle = texture.Handle;
         EnsureImageElement(element);
         ThrowIfRefused(
-            NativeMethods.acacia_ui_element_render_texture_set(Entity.Inner, element.Slot, element.Generation, handle),
+            NativeMethods.acacia_ui_element_render_texture_set(Entity, element.Slot, element.Generation, handle),
             nameof(texture)
         );
     }
@@ -565,7 +565,7 @@ public sealed partial class UICanvas : Component
         ulong handle = texture.Handle;
         EnsureImageElement(element);
         ThrowIfRefused(
-            NativeMethods.acacia_ui_element_texture_set(Entity.Inner, element.Slot, element.Generation, handle),
+            NativeMethods.acacia_ui_element_texture_set(Entity, element.Slot, element.Generation, handle),
             nameof(texture)
         );
     }
@@ -582,7 +582,7 @@ public sealed partial class UICanvas : Component
     {
         EnsureImageElement(element);
         ThrowIfRefused(
-            NativeMethods.acacia_ui_element_render_texture_set(Entity.Inner, element.Slot, element.Generation, 0),
+            NativeMethods.acacia_ui_element_render_texture_set(Entity, element.Slot, element.Generation, 0),
             nameof(element)
         );
     }
@@ -591,7 +591,7 @@ public sealed partial class UICanvas : Component
     {
         if (element.IsNone)
             throw new ArgumentException("An image must be shown in an element.", nameof(element));
-        EntityGuards.EnsureAlive(Entity.Inner);
+        EntityGuards.EnsureAlive(Entity);
     }
 
     private static void ThrowIfRefused(StatusCode status, string parameter)
@@ -631,20 +631,20 @@ public sealed partial class UICanvas : Component
     {
         get
         {
-            EntityGuards.EnsureAlive(Entity.Inner);
+            EntityGuards.EnsureAlive(Entity);
             FfiUICanvasMount data;
             unsafe
             {
                 ThrowIfFailed(
-                    NativeMethods.acacia_ui_canvas_mount_get(Entity.Inner, (nint)(&data)),
+                    NativeMethods.acacia_ui_canvas_mount_get(Entity, (nint)(&data)),
                     "Failed to read UICanvas mount"
                 );
             }
             if (data.Host == 0)
                 return null;
-            var host = new Entity { Bits = data.Host };
+            var host = new Entity(data.Host);
             EntityGuards.EnsureAlive(host);
-            return new UICanvasMount(new EntityRef(host), new UIElementId(data.ElementSlot, data.ElementGeneration));
+            return new UICanvasMount(host, new UIElementId(data.ElementSlot, data.ElementGeneration));
         }
         set
         {
@@ -653,16 +653,16 @@ public sealed partial class UICanvas : Component
             {
                 if (mount.Element.IsNone)
                     throw new ArgumentException("A UICanvas mount must name an element.", nameof(value));
-                EntityGuards.EnsureAlive(mount.Host.Inner);
-                data.Host = mount.Host.Inner.Bits;
+                EntityGuards.EnsureAlive(mount.Host);
+                data.Host = mount.Host.Bits;
                 data.ElementSlot = mount.Element.Slot;
                 data.ElementGeneration = mount.Element.Generation;
             }
-            EntityGuards.EnsureAlive(Entity.Inner);
+            EntityGuards.EnsureAlive(Entity);
             StatusCode status;
             unsafe
             {
-                status = NativeMethods.acacia_ui_canvas_mount_set(Entity.Inner, (nint)(&data));
+                status = NativeMethods.acacia_ui_canvas_mount_set(Entity, (nint)(&data));
             }
             if (status == StatusCode.InvalidArgument)
                 throw new ArgumentException(

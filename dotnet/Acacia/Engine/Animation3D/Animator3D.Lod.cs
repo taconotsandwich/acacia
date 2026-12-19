@@ -15,7 +15,7 @@ public sealed partial class Animator3D
             {
                 byte result;
                 ThrowIfFailed(
-                    NativeMethods.acacia_animator3d_get_lod_mode(Entity.Inner, (nint)(&result)),
+                    NativeMethods.acacia_animator3d_get_lod_mode(Entity, (nint)(&result)),
                     "Animation LOD mode read failed"
                 );
                 var mode = (AnimationLodMode)result;
@@ -27,7 +27,7 @@ public sealed partial class Animator3D
         {
             EnumGuards.ThrowIfUndefined(value, nameof(value));
             ThrowIfFailed(
-                NativeMethods.acacia_animator3d_set_lod_mode(Entity.Inner, (byte)value),
+                NativeMethods.acacia_animator3d_set_lod_mode(Entity, (byte)value),
                 "Animation LOD mode write failed"
             );
         }
@@ -45,7 +45,7 @@ public sealed partial class Animator3D
             {
                 byte result;
                 ThrowIfFailed(
-                    NativeMethods.acacia_animator3d_get_lod_level(Entity.Inner, (nint)(&result)),
+                    NativeMethods.acacia_animator3d_get_lod_level(Entity, (nint)(&result)),
                     "Animation LOD level read failed"
                 );
                 return result;
@@ -53,7 +53,7 @@ public sealed partial class Animator3D
         }
         set =>
             ThrowIfFailed(
-                NativeMethods.acacia_animator3d_set_lod_level(Entity.Inner, value),
+                NativeMethods.acacia_animator3d_set_lod_level(Entity, value),
                 "Animation LOD level write failed"
             );
     }

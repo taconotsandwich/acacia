@@ -47,7 +47,7 @@ public partial class TreeSerializerTests
             range = new RangeInt(-7, 8),
             v2i = new Vector2Int(int.MinValue, int.MaxValue),
             v3i = new Vector3Int(7, 8, -9),
-            entity = DataValueReader.ToEntityRef(-5L),
+            entity = DataValueReader.ToEntity(-5L),
             texture = AssetRef<TextureAsset>.Parse(AssetId),
             maybe = -9,
             present = null,

@@ -41,7 +41,7 @@ public partial class SerializationGoldenTests
             color32 = new Color32(9, 8, 7, 6),
             rect = new Rect(-1f, -2f, 5f, 6f),
             v2i = new Vector2Int(int.MinValue, int.MaxValue),
-            entity = DataValueReader.ToEntityRef(-5L),
+            entity = DataValueReader.ToEntity(-5L),
             texture = AssetRef<TextureAsset>.Parse(TreeTextureId),
             maybe = null,
             present = 12,

@@ -2,7 +2,7 @@ namespace Acacia.Engine.Physics3D;
 
 public sealed partial class BoxCollider3D : Collider3D
 {
-    internal BoxCollider3D(EntityRef entity)
+    internal BoxCollider3D(Entity entity)
         : base(entity) { }
 
     public System.Numerics.Vector3 HalfExtents
@@ -31,7 +31,7 @@ public sealed partial class BoxCollider3D : Collider3D
     {
         FfiBoxCollider data;
         PhysicsGuards.ThrowIfFailed(
-            NativeMethods.acacia_box_collider3d_get(Entity.Inner, (nint)(&data)),
+            NativeMethods.acacia_box_collider3d_get(Entity, (nint)(&data)),
             "Failed to read BoxCollider3D"
         );
         return data;
@@ -40,7 +40,7 @@ public sealed partial class BoxCollider3D : Collider3D
     private unsafe void WriteBox(FfiBoxCollider data)
     {
         PhysicsGuards.ThrowIfFailed(
-            NativeMethods.acacia_box_collider3d_set(Entity.Inner, (nint)(&data)),
+            NativeMethods.acacia_box_collider3d_set(Entity, (nint)(&data)),
             "Failed to write BoxCollider3D"
         );
     }

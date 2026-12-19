@@ -33,7 +33,7 @@ public sealed partial class Animator3D
             native[i] = new FfiRagdollBoneBinding
             {
                 BoneIndex = (uint)binding.BoneIndex,
-                Body = binding.Body.Entity.Inner,
+                Body = binding.Body.Entity,
                 OffsetPosition = new Vec3
                 {
                     X = binding.BodyOffsetPosition.X,
@@ -55,7 +55,7 @@ public sealed partial class Animator3D
             fixed (FfiRagdollBoneBinding* pointer = native)
                 ThrowIfFailed(
                     NativeMethods.acacia_animator3d_configure_ragdoll(
-                        Entity.Inner,
+                        Entity,
                         (uint)recoveryRootBone,
                         (nint)pointer,
                         native.Length
@@ -80,7 +80,7 @@ public sealed partial class Animator3D
             float weight;
             ThrowIfFailed(
                 NativeMethods.acacia_animator3d_ragdoll_state(
-                    Entity.Inner,
+                    Entity,
                     (nint)(&phase),
                     (nint)(&weight),
                     (nint)(&ownsRootMotion)
@@ -101,7 +101,7 @@ public sealed partial class Animator3D
             throw new ArgumentOutOfRangeException(nameof(blendSeconds));
         ThrowIfFailed(
             NativeMethods.acacia_animator3d_ragdoll_transition(
-                Entity.Inner,
+                Entity,
                 simulate ? (byte)1 : (byte)0,
                 blendSeconds
             ),

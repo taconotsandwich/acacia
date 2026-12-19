@@ -21,7 +21,7 @@ public static partial class Tween
         OnlyWaits = 2;
 
     private static TweenHandle StartTransform<T>(
-        EntityRef entity,
+        Entity entity,
         TweenTransformProperty property,
         T to,
         double duration,
@@ -38,7 +38,7 @@ public static partial class Tween
     }
 
     private static TweenHandle StartField<T>(
-        EntityRef entity,
+        Entity entity,
         TweenBinding<T> binding,
         T to,
         double duration,
@@ -95,12 +95,12 @@ public static partial class Tween
         return request;
     }
 
-    private static FfiTweenStart Writing<T>(EntityRef entity, T to, double duration, TweenSettings settings)
+    private static FfiTweenStart Writing<T>(Entity entity, T to, double duration, TweenSettings settings)
         where T : unmanaged
     {
         var request = Timing(duration, settings);
         var packed = TweenTypedValue<T>.Pack(to);
-        request.EntityBits = entity.Inner.Bits;
+        request.EntityBits = entity.Bits;
         request.ToX = packed.X;
         request.ToY = packed.Y;
         request.ToZ = packed.Z;
@@ -116,7 +116,7 @@ public static partial class Tween
         return new(new TweenId(played.Session, played.Index, played.Generation));
     }
 
-    public static TweenHandle Position(EntityRef entity, Vector3 to, double duration, TweenSettings? settings = null)
+    public static TweenHandle Position(Entity entity, Vector3 to, double duration, TweenSettings? settings = null)
     {
         TweenGuards.RequireVector3(to, nameof(to));
         RequireCreation(entity, duration);
@@ -130,7 +130,7 @@ public static partial class Tween
         );
     }
 
-    public static TweenHandle Rotation(EntityRef entity, Quaternion to, double duration, TweenSettings? settings = null)
+    public static TweenHandle Rotation(Entity entity, Quaternion to, double duration, TweenSettings? settings = null)
     {
         TweenGuards.RequireQuaternion(to, nameof(to));
         RequireCreation(entity, duration);
@@ -144,7 +144,7 @@ public static partial class Tween
         );
     }
 
-    public static TweenHandle Scale(EntityRef entity, Vector3 to, double duration, TweenSettings? settings = null)
+    public static TweenHandle Scale(Entity entity, Vector3 to, double duration, TweenSettings? settings = null)
     {
         TweenGuards.RequireVector3(to, nameof(to));
         RequireCreation(entity, duration);
@@ -158,7 +158,7 @@ public static partial class Tween
         );
     }
 
-    public static TweenHandle UniformScale(EntityRef entity, float to, double duration, TweenSettings? settings = null)
+    public static TweenHandle UniformScale(Entity entity, float to, double duration, TweenSettings? settings = null)
     {
         TweenGuards.RequireFloat(to, nameof(to));
         RequireCreation(entity, duration);
@@ -166,7 +166,7 @@ public static partial class Tween
     }
 
     public static TweenHandle Float(
-        EntityRef entity,
+        Entity entity,
         TweenBinding<float> binding,
         float to,
         double duration,
@@ -174,7 +174,7 @@ public static partial class Tween
     ) => StartField(entity, binding, to, duration, settings);
 
     public static TweenHandle Color(
-        EntityRef entity,
+        Entity entity,
         TweenBinding<Mathematics.Color> binding,
         Mathematics.Color to,
         double duration,
@@ -182,7 +182,7 @@ public static partial class Tween
     ) => StartField(entity, binding, to, duration, settings);
 
     public static TweenHandle Color(
-        EntityRef entity,
+        Entity entity,
         TweenBinding<Vector4> binding,
         Vector4 to,
         double duration,
@@ -193,10 +193,10 @@ public static partial class Tween
         return StartField(entity, binding, to, duration, settings);
     }
 
-    public static void KillAll(EntityRef entity)
+    public static void KillAll(Entity entity)
     {
         TweenTargets.RequireEntityIdentity(entity);
-        TweenLease.Check(NativeMethods.acacia_tween_kill_all(entity.Inner));
+        TweenLease.Check(NativeMethods.acacia_tween_kill_all(entity));
     }
 
     public static unsafe uint ActiveCount
@@ -210,9 +210,9 @@ public static partial class Tween
     }
 
     private static TweenHandle StartOrClip<T>(
-        EntityRef entity,
+        Entity entity,
         TweenTransformProperty property,
-        Func<EntityRef, TweenTarget<T>> target,
+        Func<Entity, TweenTarget<T>> target,
         T to,
         double duration,
         TweenSettings? settings
@@ -225,7 +225,7 @@ public static partial class Tween
             : TweenClip.To(target(entity), to, duration, settings).Play();
     }
 
-    private static void RequireCreation(EntityRef entity, double duration)
+    private static void RequireCreation(Entity entity, double duration)
     {
         TweenSettings.RequireTime(duration, nameof(duration));
         TweenGuards.RequireEntity(entity, nameof(entity));

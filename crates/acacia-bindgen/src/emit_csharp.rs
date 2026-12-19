@@ -170,14 +170,13 @@ pub fn emit_csharp_managed_component_kinds(model: &ApiModel) -> Vec<(String, Str
 
     out.push_str("    private static Component? CreateNativeComponent(Entity entity, ManagedComponentKind kind)\n");
     out.push_str("    {\n");
-    out.push_str("        var entityRef = new EntityRef(entity);\n");
     out.push_str("        return kind switch\n");
     out.push_str("        {\n");
     for component in &components {
         write_managed_component_package_if(&mut out, managed_component_package(component));
         writeln!(
             out,
-            "            ManagedComponentKind.{} => new {}(entityRef),",
+            "            ManagedComponentKind.{} => new {}(entity),",
             component.name, component.csharp_type
         )
         .unwrap();
@@ -337,7 +336,7 @@ fn enum_repr_to_csharp(repr: &str) -> &'static str {
 }
 
 pub(crate) fn is_manually_defined_csharp_type(name: &str) -> bool {
-    matches!(name, "RootMotionMode" | "RootMotionDelta" | "Color" | "BVec2" | "BVec3")
+    matches!(name, "Entity" | "RootMotionMode" | "RootMotionDelta" | "Color" | "BVec2" | "BVec3")
 }
 
 const CSHARP_KEYWORDS: &[&str] = &[

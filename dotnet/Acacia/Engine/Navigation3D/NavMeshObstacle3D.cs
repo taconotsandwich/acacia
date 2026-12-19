@@ -12,11 +12,11 @@ public sealed partial class NavMeshObstacle3D : Component3D
     private ObstacleShape3D _shape = ObstacleShape3D.Default;
     private float _carveMoveThreshold = 0.1f;
 
-    internal NavMeshObstacle3D(EntityRef entity)
+    internal NavMeshObstacle3D(Entity entity)
     {
         Entity = entity;
-        if (entity.Inner.Bits != 0)
-            Transform3D = Transform3D.For(entity.Inner);
+        if (entity.Bits != 0)
+            Transform3D = Transform3D.For(entity);
     }
 
     /// <summary>The obstacle shape used for carving and RVO avoidance.</summary>

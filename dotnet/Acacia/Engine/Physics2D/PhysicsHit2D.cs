@@ -8,13 +8,13 @@ namespace Acacia.Engine.Physics2D;
 /// </summary>
 public readonly struct PhysicsHit2D
 {
-    public EntityRef Entity { get; }
+    public Entity Entity { get; }
     public Node? Node { get; }
     public Vector2 Point { get; }
     public Vector2 Normal { get; }
     public float Distance { get; }
 
-    internal PhysicsHit2D(Vector2 point, Vector2 normal, float distance, EntityRef entity)
+    internal PhysicsHit2D(Vector2 point, Vector2 normal, float distance, Entity entity)
     {
         Entity = entity;
         Node = entity.Node;

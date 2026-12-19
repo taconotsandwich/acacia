@@ -39,7 +39,7 @@ public class FfiBoundaryBenchmarks
         ulong sampleSeed = sample.WorkloadSeed("sample-core");
         _disabledResult = (sampleSeed & 1UL) != 0;
         _profileCategory = sample.WorkloadTag("sample-core");
-        _entity = new Entity { Bits = 0x0000000100001000UL + (sampleSeed & 0x0fffUL) };
+        _entity = new Entity(0x0000000100001000UL + (sampleSeed & 0x0fffUL));
         _transform.Position.X = 1f + (sampleSeed & 0xffUL) / 256f;
         FfiCallProfiler.SetEnabled(false);
         FfiCallProfiler.Reset();

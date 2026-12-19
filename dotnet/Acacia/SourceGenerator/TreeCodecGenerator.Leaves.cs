@@ -68,8 +68,8 @@ namespace Acacia.SourceGenerator
                     return Reader(code, "To" + named.Name, Plain);
                 if (IsMathematicsType(named))
                     return Reader(code, "To" + named.Name, Plain);
-                if (GeneratorTypes.IsExactEngineType(named, "EntityRef"))
-                    return Reader(code, "ToEntityRef", Plain);
+                if (GeneratorTypes.IsExactEngineType(named, "Entity"))
+                    return Reader(code, "ToEntity", Plain);
                 if (
                     GeneratorTypes.IsExactEngineType(named.OriginalDefinition, "AssetRef")
                     && named.TypeArguments.Length == 1

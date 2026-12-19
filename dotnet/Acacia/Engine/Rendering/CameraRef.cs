@@ -17,15 +17,15 @@ namespace Acacia.Engine.Rendering;
 /// </summary>
 public readonly struct CameraRef : IEquatable<CameraRef>
 {
-    internal readonly EntityRef Inner;
+    internal readonly Entity Inner;
 
-    private CameraRef(EntityRef entity)
+    private CameraRef(Entity entity)
     {
-        EntityGuards.EnsureAlive(entity.Inner);
+        EntityGuards.EnsureAlive(entity);
         Inner = entity;
     }
 
-    public EntityRef Entity => Inner;
+    public Entity Entity => Inner;
 
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
     public static CameraRef From(Camera2D camera)
@@ -43,7 +43,7 @@ public readonly struct CameraRef : IEquatable<CameraRef>
     }
 #endif
 
-    internal static CameraRef FromEntityUnchecked(EntityRef entity) => new(entity);
+    internal static CameraRef FromEntityUnchecked(Entity entity) => new(entity);
 
     public bool Equals(CameraRef other) => Inner == other.Inner;
 

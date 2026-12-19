@@ -13,8 +13,8 @@ namespace Acacia.Engine.Tests;
 public sealed class TimelinePlayerAuthoringTests : IDisposable
 {
     private readonly List<string> _errors = new();
-    private readonly Node _cube = new(new Entity { Bits = 0x0000_0001_0000_0101 });
-    private readonly Node _rig = new(new Entity { Bits = 0x0000_0001_0000_0102 });
+    private readonly Node _cube = new(new Entity(0x0000_0001_0000_0101));
+    private readonly Node _rig = new(new Entity(0x0000_0001_0000_0102));
     private readonly TimelinePlayer _director = TimelineTestPlayers.Create();
     private readonly AssetRef<NodeAsset> _prop = AssetRef<NodeAsset>.From(AssetId.New());
 
@@ -46,7 +46,7 @@ public sealed class TimelinePlayerAuthoringTests : IDisposable
         Assert.Same(CachedTimeline(timelineId), player.Timeline);
 
         TimelineBindingSet bindings = player.Bindings!;
-        Assert.True(bindings.TryGetEntity(new("Cube"), out EntityRef cube));
+        Assert.True(bindings.TryGetEntity(new("Cube"), out Entity cube));
         Assert.Equal(_cube.Entity, cube);
         Assert.True(bindings.TryGetCameraRig(new("Rig"), out TimelineCameraRigRef rig));
         Assert.Equal(_rig.Entity, rig.Entity);

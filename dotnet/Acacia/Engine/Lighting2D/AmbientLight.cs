@@ -15,22 +15,22 @@ namespace Acacia.Engine.Lighting2D;
 /// </summary>
 public sealed partial class AmbientLight : Component2D
 {
-    internal AmbientLight(EntityRef entity)
+    internal AmbientLight(Entity entity)
     {
         Entity = entity;
-        Transform2D = Transform2D.For(entity.Inner);
+        Transform2D = Transform2D.For(entity);
     }
 
     private unsafe FfiLight2D ReadData()
     {
         FfiLight2D data;
-        ThrowIfFailed(NativeMethods.acacia_light2d_get(Entity.Inner, (nint)(&data)));
+        ThrowIfFailed(NativeMethods.acacia_light2d_get(Entity, (nint)(&data)));
         return data;
     }
 
     private unsafe void WriteData(FfiLight2D data)
     {
-        ThrowIfFailed(NativeMethods.acacia_light2d_set(Entity.Inner, (nint)(&data)));
+        ThrowIfFailed(NativeMethods.acacia_light2d_set(Entity, (nint)(&data)));
     }
 
     /// <summary>Light color red channel (linear RGB, 0-1).</summary>

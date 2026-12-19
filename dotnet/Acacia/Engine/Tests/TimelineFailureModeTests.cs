@@ -19,9 +19,9 @@ public class TimelineFailureModeTests
     {
         public List<float> Applies { get; } = new();
 
-        public void Evaluate(EntityRef _, TimelineClip __, float ___, float ____) { }
+        public void Evaluate(Entity _, TimelineClip __, float ___, float ____) { }
 
-        public void Apply(EntityRef _, float value) => Applies.Add(value);
+        public void Apply(Entity _, float value) => Applies.Add(value);
     }
 
     // ---------------------------------------------------------------------

@@ -12,7 +12,7 @@ public sealed partial class Animator3D
             {
                 byte result;
                 ThrowIfFailed(
-                    NativeMethods.acacia_animator3d_get_update_mode(Entity.Inner, (nint)(&result)),
+                    NativeMethods.acacia_animator3d_get_update_mode(Entity, (nint)(&result)),
                     "Animation update mode read failed"
                 );
                 var mode = (AnimationUpdateMode)result;
@@ -24,7 +24,7 @@ public sealed partial class Animator3D
         {
             EnumGuards.ThrowIfUndefined(value, nameof(value));
             ThrowIfFailed(
-                NativeMethods.acacia_animator3d_set_update_mode(Entity.Inner, (byte)value),
+                NativeMethods.acacia_animator3d_set_update_mode(Entity, (byte)value),
                 "Animation update mode write failed"
             );
         }
@@ -35,14 +35,14 @@ public sealed partial class Animator3D
     {
         get =>
             ClockNameCodec.ReadClockName(
-                (ptr, cap, len) => NativeMethods.acacia_animator3d_get_clock(Entity.Inner, ptr, cap, len),
+                (ptr, cap, len) => NativeMethods.acacia_animator3d_get_clock(Entity, ptr, cap, len),
                 status => ThrowIfFailed(status, "Animation clock read failed")
             );
         set =>
             ClockNameCodec.WriteClockName(
                 value,
                 allowEmpty: false,
-                (ptr, len) => NativeMethods.acacia_animator3d_set_clock(Entity.Inner, ptr, len),
+                (ptr, len) => NativeMethods.acacia_animator3d_set_clock(Entity, ptr, len),
                 status => ThrowIfFailed(status, "Animation clock write failed")
             );
     }

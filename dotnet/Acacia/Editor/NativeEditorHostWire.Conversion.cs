@@ -220,7 +220,7 @@ internal static partial class NativeEditorHostWire
             return WorldDocumentValue(value);
         }
 
-        if (nonNullableExpectedType == typeof(EntityRef))
+        if (nonNullableExpectedType == typeof(Entity))
         {
             return entities?.ReferenceForHostId(value.AsString()) ?? default;
         }
@@ -429,7 +429,7 @@ internal static partial class NativeEditorHostWire
             return value.AsList().Select(NodeValue).ToArray();
         }
 
-        if (expectedType == typeof(IReadOnlyList<EntityRef>))
+        if (expectedType == typeof(IReadOnlyList<Entity>))
         {
             return value.AsList().Select(item => EntityValue(item, entities)).ToArray();
         }

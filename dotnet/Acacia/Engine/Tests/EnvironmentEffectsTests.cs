@@ -8,7 +8,7 @@ public class EnvironmentEffectsTests
     [Fact]
     public void CameraEffectsRejectUnknownBitsBeforeNativeAccess()
     {
-        var camera = new Camera3D(new EntityRef(new Entity { Bits = 1 }));
+        var camera = new Camera3D(new Entity(1));
         Assert.Throws<ArgumentOutOfRangeException>(() => camera.EnvironmentEffects = (EnvironmentEffects)16);
         Assert.Throws<ArgumentOutOfRangeException>(() => camera.EnvironmentEffects = (EnvironmentEffects)255);
     }

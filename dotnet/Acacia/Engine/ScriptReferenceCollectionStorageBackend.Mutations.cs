@@ -187,7 +187,7 @@ internal sealed partial class ScriptReferenceCollectionStorageBackend
     private (ulong EntityBits, ulong RequiredTableOwnerId) GetGraphIdentity()
     {
         if (_scriptOwner is not null)
-            return (_scriptOwner.Entity.Inner.Bits, 0);
+            return (_scriptOwner.Entity.Bits, 0);
 
         ReferenceAttachment attachment = _referenceOwner!.AcaciaReferenceAttachment;
         if (!attachment.IsAttached)

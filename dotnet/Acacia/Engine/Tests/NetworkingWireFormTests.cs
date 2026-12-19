@@ -23,7 +23,7 @@ public partial class NetworkingWireFormTests
     {
         var writer = new PostcardWriter(96);
         writer.WriteNetworkEntityId(42);
-        writer.WriteEntityRef(default);
+        writer.WriteEntity(default);
         writer.WriteSeqLen(2);
         writer.WriteNetworkEntityId(300);
         writer.WriteNetworkEntityId(0);
@@ -39,7 +39,7 @@ public partial class NetworkingWireFormTests
 
         var reader = new PostcardReader(fixture);
         Assert.Equal(42UL, reader.ReadNetworkEntityId());
-        Assert.Equal(default, reader.ReadEntityRef());
+        Assert.Equal(default, reader.ReadEntity());
         Assert.Equal(2, reader.ReadSeqLen());
         Assert.Equal(300UL, reader.ReadNetworkEntityId());
         Assert.Equal(0UL, reader.ReadNetworkEntityId());
@@ -139,7 +139,7 @@ public partial class NetworkingWireFormTests
         public int[] Numbers;
         public ushort? Present;
         public ushort? Absent;
-        public EntityRef Target;
+        public Entity Target;
         public AssetId Icon;
         public Color Tint;
 
@@ -166,7 +166,7 @@ public partial class NetworkingWireFormTests
                 writer.WriteI32(number);
             WriteOption(ref writer, Present);
             WriteOption(ref writer, Absent);
-            writer.WriteEntityRef(Target);
+            writer.WriteEntity(Target);
             writer.WriteAssetId(Icon);
             writer.WriteColor(Tint);
         }
@@ -195,7 +195,7 @@ public partial class NetworkingWireFormTests
                 Numbers[index] = reader.ReadI32();
             Present = ReadOption(ref reader);
             Absent = ReadOption(ref reader);
-            Target = reader.ReadEntityRef();
+            Target = reader.ReadEntity();
             Icon = reader.ReadAssetId();
             Tint = reader.ReadColor();
         }

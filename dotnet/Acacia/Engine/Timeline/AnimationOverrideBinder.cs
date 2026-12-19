@@ -23,14 +23,14 @@ namespace Acacia.Engine.Timeline;
 /// </remarks>
 internal sealed partial class AnimationOverrideBinder : ITrackBinder<float>, ITimelineCheckpointBinder
 {
-    private readonly Func<EntityRef, string, float> _read;
-    private readonly Action<EntityRef, string, float> _write;
+    private readonly Func<Entity, string, float> _read;
+    private readonly Action<Entity, string, float> _write;
 
     public AnimationOverrideBinder()
         : this(ReadParameter, WriteParameter) { }
 
     // Engine tests have no live world, so they replace the two Animator3D parameter calls.
-    internal AnimationOverrideBinder(Func<EntityRef, string, float> read, Action<EntityRef, string, float> write)
+    internal AnimationOverrideBinder(Func<Entity, string, float> read, Action<Entity, string, float> write)
     {
         _read = read;
         _write = write;
@@ -40,7 +40,7 @@ internal sealed partial class AnimationOverrideBinder : ITrackBinder<float>, ITi
     internal Dictionary<TimelineClipId, float> Snapshots { get; } = new();
 
     /// <inheritdoc/>
-    public void Evaluate(EntityRef entity, TimelineClip clip, float localTime, float normalizedTime)
+    public void Evaluate(Entity entity, TimelineClip clip, float localTime, float normalizedTime)
     {
         if (clip is not TimelineAnimationOverrideClip overrideClip)
             throw new ArgumentException(
@@ -54,22 +54,22 @@ internal sealed partial class AnimationOverrideBinder : ITrackBinder<float>, ITi
     }
 
     /// <inheritdoc/>
-    public void Apply(EntityRef entity, float value)
+    public void Apply(Entity entity, float value)
     {
         throw new InvalidOperationException(
             "Animation override tracks require Evaluate with a TimelineAnimationOverrideClip parameter name."
         );
     }
 
-    private void Apply(EntityRef entity, float value, string parameterName)
+    private void Apply(Entity entity, float value, string parameterName)
     {
-        if (entity.Inner.Bits == 0)
+        if (entity.Bits == 0)
             throw new InvalidOperationException("Timeline animation override target is empty.");
         _write(entity, parameterName, value);
     }
 
     /// <inheritdoc/>
-    public void OnClipEnter(EntityRef entity, TimelineClip clip)
+    public void OnClipEnter(Entity entity, TimelineClip clip)
     {
         if (clip is not TimelineAnimationOverrideClip overrideClip)
             throw new ArgumentException(
@@ -79,13 +79,13 @@ internal sealed partial class AnimationOverrideBinder : ITrackBinder<float>, ITi
 
         // A failed enter must not leave an earlier value behind for a later exit to restore.
         Snapshots.Remove(overrideClip.Id);
-        if (entity.Inner.Bits == 0)
+        if (entity.Bits == 0)
             throw new InvalidOperationException("Timeline animation override target is empty.");
         Snapshots[overrideClip.Id] = _read(entity, overrideClip.ParameterName);
     }
 
     /// <inheritdoc/>
-    public void OnClipExit(EntityRef entity, TimelineClip clip)
+    public void OnClipExit(Entity entity, TimelineClip clip)
     {
         if (clip is not TimelineAnimationOverrideClip overrideClip)
             throw new ArgumentException(
@@ -99,14 +99,14 @@ internal sealed partial class AnimationOverrideBinder : ITrackBinder<float>, ITi
         Apply(entity, snapshotValue, overrideClip.ParameterName);
     }
 
-    private static float ReadParameter(EntityRef entity, string parameterName) =>
+    private static float ReadParameter(Entity entity, string parameterName) =>
         RequireAnimator(entity).GetFloatByName(parameterName);
 
-    private static void WriteParameter(EntityRef entity, string parameterName, float value) =>
+    private static void WriteParameter(Entity entity, string parameterName, float value) =>
         RequireAnimator(entity).SetFloatByName(parameterName, value);
 
-    private static Animator3D RequireAnimator(EntityRef entity) =>
-        new Node(entity.Inner).Get<Animator3D>()
+    private static Animator3D RequireAnimator(Entity entity) =>
+        new Node(entity).Get<Animator3D>()
         ?? throw new InvalidOperationException(
             "Timeline animation override target does not have an Animator3D component."
         );
@@ -127,7 +127,7 @@ internal sealed partial class AnimationOverrideBinder : ITrackBinder<float>, ITi
 
     private sealed class Checkpoint(
         AnimationOverrideBinder binder,
-        EntityRef entity,
+        Entity entity,
         Dictionary<TimelineClipId, float> snapshots,
         Dictionary<string, float> values
     ) : ITimelineTrackCheckpoint

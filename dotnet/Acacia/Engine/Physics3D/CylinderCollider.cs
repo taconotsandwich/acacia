@@ -2,7 +2,7 @@ namespace Acacia.Engine.Physics3D;
 
 public sealed partial class CylinderCollider : Collider3D
 {
-    internal CylinderCollider(EntityRef entity)
+    internal CylinderCollider(Entity entity)
         : base(entity) { }
 
     public float HalfHeight
@@ -33,7 +33,7 @@ public sealed partial class CylinderCollider : Collider3D
     {
         FfiCylinderCollider data;
         PhysicsGuards.ThrowIfFailed(
-            NativeMethods.acacia_cylinder_collider_get(Entity.Inner, (nint)(&data)),
+            NativeMethods.acacia_cylinder_collider_get(Entity, (nint)(&data)),
             "Failed to read CylinderCollider"
         );
         return data;
@@ -42,7 +42,7 @@ public sealed partial class CylinderCollider : Collider3D
     private unsafe void WriteCylinder(FfiCylinderCollider data)
     {
         PhysicsGuards.ThrowIfFailed(
-            NativeMethods.acacia_cylinder_collider_set(Entity.Inner, (nint)(&data)),
+            NativeMethods.acacia_cylinder_collider_set(Entity, (nint)(&data)),
             "Failed to write CylinderCollider"
         );
     }

@@ -26,7 +26,7 @@ public sealed class TweenAllocationTests(ITestOutputHelper output)
         Assert.NotEqual(0ul, world);
         try
         {
-            var entity = new EntityRef(NativeMethods.acacia_node_create_with_dimension(2));
+            var entity = NativeMethods.acacia_node_create_with_dimension(2);
             foreach (int children in new[] { 1, 16, 128 })
             foreach (bool markers in new[] { false, true })
             foreach (bool cold in new[] { false, true })
@@ -172,7 +172,7 @@ public sealed class TweenAllocationTests(ITestOutputHelper output)
         Assert.NotEqual(0ul, world);
         try
         {
-            var entity = new EntityRef(NativeMethods.acacia_node_create_with_dimension(2));
+            var entity = NativeMethods.acacia_node_create_with_dimension(2);
             var clip = TweenClip.Sequence();
             for (int i = 0; i < 64; i++)
                 clip = clip.Append(TweenClip.To(TweenTarget<Vector3>.Named("position"), Vector3.One * i, 1))
@@ -229,7 +229,7 @@ public sealed class TweenAllocationTests(ITestOutputHelper output)
         Assert.NotEqual(0ul, world);
         try
         {
-            var entity = new EntityRef(NativeMethods.acacia_node_create_with_dimension(2));
+            var entity = NativeMethods.acacia_node_create_with_dimension(2);
             var settings = new TweenSettings { Ease = Ease.OutQuad };
             for (int i = 0; i < 16; i++)
                 Retire(Tween.Position(entity, Vector3.One, 1, settings));
@@ -279,12 +279,12 @@ public sealed class TweenAllocationTests(ITestOutputHelper output)
         {
             uint id = NativeTestFixtures.acacia_test_world_register_component((uint)sizeof(Fader), 4);
             Ecs.RegisterComponentTypeId<Fader>((UIntPtr)id);
-            var entity = new EntityRef(NativeMethods.acacia_node_create_with_dimension(2));
+            var entity = NativeMethods.acacia_node_create_with_dimension(2);
             Fader fader = default;
             Assert.Equal(
                 StatusCode.Ok,
                 NativeMethods.acacia_entity_add_component(
-                    entity.Inner,
+                    entity,
                     new ComponentTypeId { Id = (UIntPtr)id },
                     (IntPtr)(&fader),
                     (UIntPtr)sizeof(Fader)
@@ -395,7 +395,7 @@ public sealed class TweenAllocationTests(ITestOutputHelper output)
         Assert.NotEqual(0ul, world);
         try
         {
-            var entity = new EntityRef(NativeMethods.acacia_node_create_with_dimension(2));
+            var entity = NativeMethods.acacia_node_create_with_dimension(2);
             var handle = TweenClip
                 .To(TweenTargets.LocalPosition3D(entity), Vector3.One, 10000)
                 .Append(TweenClip.Delay(1))

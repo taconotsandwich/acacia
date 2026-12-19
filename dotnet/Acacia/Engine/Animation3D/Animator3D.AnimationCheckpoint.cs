@@ -7,7 +7,7 @@ public sealed partial class Animator3D
     public unsafe AnimationCheckpoint CaptureCheckpoint()
     {
         ulong handle;
-        AnimationRuntime.Check(NativeMethods.acacia_animator3d_capture_checkpoint(Entity.Inner, (nint)(&handle)));
+        AnimationRuntime.Check(NativeMethods.acacia_animator3d_capture_checkpoint(Entity, (nint)(&handle)));
         return new AnimationCheckpoint(handle);
     }
 }

@@ -285,7 +285,7 @@ public sealed partial class ScriptImplicitWriteBatchTests
             static () => new FixedBlobReferenceScript()
         );
         var script = new FixedBlobReferenceScript();
-        script.BindAttachment(new Entity { Bits = owner.EntityBits }, owner.TableOwnerId, enabled: true);
+        script.BindAttachment(new Entity(owner.EntityBits), owner.TableOwnerId, enabled: true);
         ScriptThread.MarkCurrent();
 
         // The fake FETCH resolves the slot as null, so a blob that holds RID 0x10

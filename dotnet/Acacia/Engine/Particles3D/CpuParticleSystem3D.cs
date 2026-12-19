@@ -13,13 +13,13 @@ namespace Acacia.Engine.Particles3D;
 /// </remarks>
 public sealed class CpuParticleSystem3D : ParticleSystem3D
 {
-    internal CpuParticleSystem3D(EntityRef entity)
+    internal CpuParticleSystem3D(Entity entity)
         : base(entity, ParticleSystemNative.Cpu, nameof(CpuParticleSystem3D)) { }
 
     /// <summary>The CPU particle system on <paramref name="entity"/>.</summary>
     /// <exception cref="InvalidOperationException">The entity has no <see cref="CpuParticleSystem3D"/>.</exception>
-    public static new CpuParticleSystem3D Of(EntityRef entity) =>
-        ComponentRegistry.TryGet<CpuParticleSystem3D>(entity.Inner, out var system)
+    public static new CpuParticleSystem3D Of(Entity entity) =>
+        ComponentRegistry.TryGet<CpuParticleSystem3D>(entity, out var system)
             ? system!
             : throw new InvalidOperationException("Entity does not have a CpuParticleSystem3D component.");
 

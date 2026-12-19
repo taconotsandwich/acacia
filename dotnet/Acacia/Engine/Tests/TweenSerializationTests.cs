@@ -39,7 +39,7 @@ public sealed class TweenSerializationTests
             var roundtrip = TweenClip.Deserialize(clip.Serialize());
             Assert.Equal(3.5, roundtrip.Join(TweenClip.Delay(2)).Duration);
             Assert.Equal(2.5, roundtrip.Duration);
-            var entity = new EntityRef(NativeMethods.acacia_node_create_with_dimension(2));
+            var entity = NativeMethods.acacia_node_create_with_dimension(2);
             int arrived = 0;
             var bindings = new TweenBindings()
                 .BindTarget("position", TweenTargets.LocalPosition3D(entity))
@@ -70,7 +70,7 @@ public sealed class TweenSerializationTests
             using var document = JsonDocument.Parse(bytes);
             Assert.Contains("position", document.RootElement.ToString());
             Assert.DoesNotContain("entity", document.RootElement.ToString());
-            var entity = new EntityRef(NativeMethods.acacia_node_create_with_dimension(2));
+            var entity = NativeMethods.acacia_node_create_with_dimension(2);
             Assert.Throws<TweenException>(() =>
                 TweenClip.To(TweenTargets.LocalPosition3D(entity), Vector3.One, 1).Serialize()
             );

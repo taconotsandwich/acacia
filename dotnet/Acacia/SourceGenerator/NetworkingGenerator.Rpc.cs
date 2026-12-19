@@ -24,6 +24,8 @@ namespace Acacia.SourceGenerator
         {
             switch (type.Kind)
             {
+                case NetFieldKind.Entity:
+                    return "entityref";
                 case NetFieldKind.Array:
                 case NetFieldKind.List:
                     return "seq<" + RpcWireType(type.Element!, enclosing) + ">";

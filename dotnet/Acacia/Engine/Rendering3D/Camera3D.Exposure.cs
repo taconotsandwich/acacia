@@ -256,7 +256,7 @@ public sealed partial class Camera3D
             {
                 float ev100;
                 ThrowIfFailed(
-                    NativeMethods.acacia_camera3d_get_exposure_ev100(Entity.Inner, (nint)(&ev100)),
+                    NativeMethods.acacia_camera3d_get_exposure_ev100(Entity, (nint)(&ev100)),
                     "failed to read the Camera3D exposure"
                 );
                 return ev100;

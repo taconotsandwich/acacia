@@ -9,16 +9,16 @@ namespace Acacia.Engine.Timeline;
 /// </remarks>
 internal sealed partial class ControlTrackBinder : ITimelineContextTrackBinder, ITimelineCheckpointBinder
 {
-    private readonly Dictionary<EntityRef, (bool Enabled, int Clips)> _enableCaptures = new();
-    private readonly Func<EntityRef, bool> _getEnabled;
-    private readonly Action<EntityRef, bool> _setEnabled;
+    private readonly Dictionary<Entity, (bool Enabled, int Clips)> _enableCaptures = new();
+    private readonly Func<Entity, bool> _getEnabled;
+    private readonly Action<Entity, bool> _setEnabled;
     private readonly Func<AssetRef<NodeAsset>, Node> _spawn;
     private readonly Action<Node> _destroy;
 
     public ControlTrackBinder()
         : this(
-            entity => new Node(entity.Inner).Enabled,
-            (entity, enabled) => new Node(entity.Inner).Enabled = enabled,
+            entity => new Node(entity).Enabled,
+            (entity, enabled) => new Node(entity).Enabled = enabled,
             prefab => World.Spawn(prefab),
             node => node.Destroy()
         ) { }
@@ -26,8 +26,8 @@ internal sealed partial class ControlTrackBinder : ITimelineContextTrackBinder, 
     // Engine tests have no live world, so they replace the Node.Enabled, World.Spawn and
     // Node.Destroy calls.
     internal ControlTrackBinder(
-        Func<EntityRef, bool> getEnabled,
-        Action<EntityRef, bool> setEnabled,
+        Func<Entity, bool> getEnabled,
+        Action<Entity, bool> setEnabled,
         Func<AssetRef<NodeAsset>, Node> spawn,
         Action<Node> destroy
     )
@@ -44,7 +44,7 @@ internal sealed partial class ControlTrackBinder : ITimelineContextTrackBinder, 
     /// </summary>
     internal Dictionary<TimelineClipId, Node> SpawnedPrefabs { get; } = new();
 
-    public void Evaluate(EntityRef entity, TimelineClip clip, float localTime, float normalizedTime) { }
+    public void Evaluate(Entity entity, TimelineClip clip, float localTime, float normalizedTime) { }
 
     public void Evaluate(TimelineEvaluationContext context, TimelineClip clip, float localTime, float normalizedTime)
     {
@@ -100,7 +100,7 @@ internal sealed partial class ControlTrackBinder : ITimelineContextTrackBinder, 
     {
         if (!bindings.TryGetEntity(bindingId, out var entity))
             throw new InvalidOperationException($"Timeline control binding '{bindingId}' is not assigned.");
-        if (entity.Inner.Bits == 0)
+        if (entity.Bits == 0)
             throw new InvalidOperationException($"Timeline control binding '{bindingId}' is empty.");
         _enableCaptures[entity] = _enableCaptures.TryGetValue(entity, out var capture)
             ? (capture.Enabled, capture.Clips + 1)
@@ -146,7 +146,7 @@ internal sealed partial class ControlTrackBinder : ITimelineContextTrackBinder, 
 
     public ITimelineTrackCheckpoint CaptureCheckpoint(TimelineEvaluationContext context)
     {
-        var values = new Dictionary<EntityRef, bool>();
+        var values = new Dictionary<Entity, bool>();
         foreach (var clip in context.Track.Clips)
         {
             if (clip is not TimelineControlClip control || control.Mode == TimelineControlMode.SpawnPrefab)
@@ -164,8 +164,8 @@ internal sealed partial class ControlTrackBinder : ITimelineContextTrackBinder, 
 
     private sealed class Checkpoint(
         ControlTrackBinder binder,
-        Dictionary<EntityRef, (bool Enabled, int Clips)> captures,
-        Dictionary<EntityRef, bool> values
+        Dictionary<Entity, (bool Enabled, int Clips)> captures,
+        Dictionary<Entity, bool> values
     ) : ITimelineTrackCheckpoint
     {
         public void Validate(TimelineEvaluationContext context)

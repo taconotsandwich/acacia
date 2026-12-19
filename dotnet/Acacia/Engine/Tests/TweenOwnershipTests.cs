@@ -8,10 +8,10 @@ public sealed class TweenOwnershipTests
 {
     private static readonly TweenSettings Manual = new() { Clock = TweenClock.Manual };
 
-    private static TweenClip Move(EntityRef entity, float to, double duration = 1) =>
+    private static TweenClip Move(Entity entity, float to, double duration = 1) =>
         TweenClip.To(TweenTargets.LocalPosition3D(entity), Vector3.UnitX * to, duration, Manual);
 
-    private static float X(EntityRef entity) => new Transform3D(entity).LocalPosition.X;
+    private static float X(Entity entity) => new Transform3D(entity).LocalPosition.X;
 
     [Theory]
     [InlineData(false)]
@@ -203,8 +203,8 @@ public sealed class TweenOwnershipTests
     {
         WithWorld(parent =>
         {
-            var child = new EntityRef(NativeMethods.acacia_node_create_with_dimension(2));
-            Assert.Equal(StatusCode.Ok, NativeMethods.acacia_entity_set_parent(child.Inner, parent.Inner));
+            var child = NativeMethods.acacia_node_create_with_dimension(2);
+            Assert.Equal(StatusCode.Ok, NativeMethods.acacia_entity_set_parent(child, parent));
             var handle = TweenClip
                 .To(TweenTargets.WorldPosition3D(child), Vector3.UnitX * 10, 1)
                 .Append(Move(parent, 100, 0))
@@ -218,7 +218,7 @@ public sealed class TweenOwnershipTests
         });
     }
 
-    private static void WithWorld(Action<EntityRef> action)
+    private static void WithWorld(Action<Entity> action)
     {
         if (
             !NativeFfiFixture.IsAvailable(
@@ -232,7 +232,7 @@ public sealed class TweenOwnershipTests
         Assert.NotEqual(0ul, world);
         try
         {
-            action(new EntityRef(NativeMethods.acacia_node_create_with_dimension(2)));
+            action(NativeMethods.acacia_node_create_with_dimension(2));
         }
         finally
         {

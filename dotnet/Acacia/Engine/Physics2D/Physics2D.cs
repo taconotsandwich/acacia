@@ -610,7 +610,7 @@ public static class Physics2D
 
         var overlaps = new PhysicsOverlap2D[entities.Length];
         for (int i = 0; i < entities.Length; i++)
-            overlaps[i] = new PhysicsOverlap2D(new EntityRef(entities[i]));
+            overlaps[i] = new PhysicsOverlap2D(entities[i]);
         return overlaps;
     }
 
@@ -618,7 +618,7 @@ public static class Physics2D
     {
         int written = Math.Min(entities.Length, results.Length);
         for (int i = 0; i < written; i++)
-            results[i] = new PhysicsOverlap2D(new EntityRef(entities[i]));
+            results[i] = new PhysicsOverlap2D(entities[i]);
         return written;
     }
 
@@ -650,7 +650,7 @@ public static class Physics2D
             new Vector2(hit.Point.X, hit.Point.Y),
             new Vector2(hit.Normal.X, hit.Normal.Y),
             hit.Distance,
-            new EntityRef(new Entity { Bits = hit.Entity })
+            new Entity(hit.Entity)
         );
 
     private static float NormalizeMaxDistance(float maxDistance) =>

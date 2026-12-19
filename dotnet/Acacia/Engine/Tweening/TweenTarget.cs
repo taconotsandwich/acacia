@@ -18,7 +18,7 @@ public readonly struct TweenTarget<T>
         return new(new(default, Name: name));
     }
 
-    public static TweenTarget<T> Field(EntityRef entity, TweenBinding field)
+    public static TweenTarget<T> Field(Entity entity, TweenBinding field)
     {
         TweenTargets.RequireEntityIdentity(entity);
         field.Validate(nameof(field));

@@ -11,7 +11,7 @@ internal sealed class PoseRig
     internal const string StateTag = "shooting";
     internal const float ClipSeconds = 2 * AnimationTaskBrain.FrameSeconds;
 
-    internal PoseRig(AnimationNativeWorld world, EntityRef entity)
+    internal PoseRig(AnimationNativeWorld world, Entity entity)
     {
         AnimationGraph graph = AnimationGraph.Create("task-rig");
         Speed = graph.Float("speed", 1f);

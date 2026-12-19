@@ -23,7 +23,7 @@ public sealed class TweenNativeLifecycleTests
         WithWorld(() =>
         {
             TweenPlugin.Initialize(4);
-            var entity = new EntityRef(NativeMethods.acacia_node_create_with_dimension(2));
+            var entity = NativeMethods.acacia_node_create_with_dimension(2);
             int invoked = 0;
             var handle = Tween.Position(entity, Vector3.One, 1).OnComplete(() => invoked++);
             TweenPlugin.Initialize(4);
@@ -43,7 +43,7 @@ public sealed class TweenNativeLifecycleTests
         WithWorld(() =>
         {
             TweenPlugin.Initialize(8);
-            var entity = new EntityRef(NativeMethods.acacia_node_create_with_dimension(2));
+            var entity = NativeMethods.acacia_node_create_with_dimension(2);
             var position = TweenClip
                 .FromTo(TweenTargets.LocalPosition3D(entity), new Vector3(2, 3, 4), Vector3.One, 1)
                 .Play();
@@ -80,7 +80,7 @@ public sealed class TweenNativeLifecycleTests
         WithWorld(() =>
         {
             TweenPlugin.Initialize(8);
-            var entity = new EntityRef(NativeMethods.acacia_node_create_with_dimension(2));
+            var entity = NativeMethods.acacia_node_create_with_dimension(2);
             int invoked = 0;
             Tween.Position(entity, Vector3.One, 1).OnComplete(() => invoked++).Complete();
             var active = Tween.Position(entity, Vector3.One, 1).OnComplete(() => invoked++);
@@ -107,7 +107,7 @@ public sealed class TweenNativeLifecycleTests
         WithWorld(() =>
         {
             TweenPlugin.Initialize(4);
-            var entity = new EntityRef(NativeMethods.acacia_node_create_with_dimension(2));
+            var entity = NativeMethods.acacia_node_create_with_dimension(2);
             int invoked = 0;
             for (int i = 0; i < 32; i++)
             {
@@ -128,7 +128,7 @@ public sealed class TweenNativeLifecycleTests
         WithWorld(() =>
         {
             TweenPlugin.Initialize(4); // One callback reservation.
-            var entity = new EntityRef(NativeMethods.acacia_node_create_with_dimension(2));
+            var entity = NativeMethods.acacia_node_create_with_dimension(2);
             int oldInvocations = 0,
                 newInvocations = 0;
             var handle = Tween.Position(entity, Vector3.One, 1).OnComplete(() => oldInvocations++);
@@ -151,7 +151,7 @@ public sealed class TweenNativeLifecycleTests
         WithWorld(() =>
         {
             TweenPlugin.Initialize(256);
-            var entity = new EntityRef(NativeMethods.acacia_node_create_with_dimension(2));
+            var entity = NativeMethods.acacia_node_create_with_dimension(2);
             int invoked = 0;
             for (int i = 0; i < 64; i++)
             {

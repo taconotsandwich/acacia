@@ -5,7 +5,7 @@ namespace Acacia.Engine.Physics3D;
 /// <summary>Result for 3D raycasts and shape casts.</summary>
 public readonly struct PhysicsHit3D
 {
-    public EntityRef Entity { get; }
+    public Entity Entity { get; }
     public Node? Node { get; }
     public Collider3D? Collider3D { get; }
     public Rigidbody3D? Rigidbody3D { get; }
@@ -13,7 +13,7 @@ public readonly struct PhysicsHit3D
     public Vector3 Normal { get; }
     public float Distance { get; }
 
-    internal PhysicsHit3D(Vector3 point, Vector3 normal, float distance, EntityRef entity)
+    internal PhysicsHit3D(Vector3 point, Vector3 normal, float distance, Entity entity)
     {
         Entity = entity;
         Node = entity.Node;

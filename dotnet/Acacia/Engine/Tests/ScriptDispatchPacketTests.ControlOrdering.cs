@@ -131,9 +131,9 @@ public sealed partial class ScriptDispatchPacketTests
     public unsafe void EntityDestroyedControlPurgesNativeComponentCache()
     {
         NativeComponentCache.ClearForTests();
-        var entity = new Entity { Bits = 0x0000000100000001UL };
+        var entity = new Entity(0x0000000100000001UL);
         var cached = NativeComponentCache.GetOrCreate(entity, ManagedComponentKind.Rigidbody3D, () =>
-            new Rigidbody3D(new EntityRef(entity))
+            new Rigidbody3D(entity)
         );
         byte[] packet = BuildEntityDestroyedControl(entity.Bits);
 
@@ -141,7 +141,7 @@ public sealed partial class ScriptDispatchPacketTests
         Assert.Equal((0, 0), NativeComponentCache.CountsForTests());
 
         var recreated = NativeComponentCache.GetOrCreate(entity, ManagedComponentKind.Rigidbody3D, () =>
-            new Rigidbody3D(new EntityRef(entity))
+            new Rigidbody3D(entity)
         );
         Assert.NotSame(cached, recreated);
     }

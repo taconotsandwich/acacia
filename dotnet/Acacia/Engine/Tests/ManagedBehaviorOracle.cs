@@ -37,7 +37,7 @@ internal sealed partial class ManagedBehaviorOracle
     }
 
     /// <summary>Gets the entity typed tasks see as their owner.</summary>
-    public EntityRef Owner { get; init; }
+    public Entity Owner { get; init; }
 
     /// <summary>Gets the blackboard typed tasks share across activations.</summary>
     public Blackboard Blackboard { get; } = new();

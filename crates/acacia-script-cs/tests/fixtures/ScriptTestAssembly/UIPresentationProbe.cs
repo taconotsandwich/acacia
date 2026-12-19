@@ -52,8 +52,8 @@ public static class UIPresentationProbe
 
     private static void MountAndWrite(ulong primaryBits, ulong secondaryBits)
     {
-        _primary = new UICanvas(new EntityRef(new Entity { Bits = primaryBits })).Presentation;
-        _secondary = new UICanvas(new EntityRef(new Entity { Bits = secondaryBits })).Presentation;
+        _primary = new UICanvas(new Entity(primaryBits)).Presentation;
+        _secondary = new UICanvas(new Entity(secondaryBits)).Presentation;
         Require(_primary.TryGetDocumentInstance(out var first), "primary mount");
         Require(_secondary.TryGetDocumentInstance(out var second) && first != second, "distinct document instances");
         Require(_primary.TryFindElement("note", out _primaryNote), "primary note lookup");

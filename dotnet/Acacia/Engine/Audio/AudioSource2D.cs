@@ -24,10 +24,10 @@ public sealed partial class AudioSource2D : Component2D
 
     private AudioSourceCore Core => _core ??= new(Entity, Vtable);
 
-    internal AudioSource2D(EntityRef entity)
+    internal AudioSource2D(Entity entity)
     {
         Entity = entity;
-        Transform2D = Transform2D.For(entity.Inner);
+        Transform2D = Transform2D.For(entity);
     }
 
     /// <summary>Whether this component has a default sound assigned.</summary>

@@ -577,7 +577,7 @@ public class PhysicsApiTests
         try
         {
             Assert.Equal(StatusCode.Ok, NativeMethods.acacia_physics2d_test_world_register_components());
-            var edge = new EdgeCollider(new EntityRef(NativeMethods.acacia_entity_create()));
+            var edge = new EdgeCollider(NativeMethods.acacia_entity_create());
             Vector2[] points = { new(-4f, 3f), new(0f, 0f), new(4f, 0f) };
 
             edge.SetPoints(points);
@@ -724,5 +724,5 @@ public class PhysicsApiTests
         Assert.NotNull(method);
     }
 
-    private static EntityRef TestEntity(ulong bits) => new(new Entity { Bits = bits });
+    private static Entity TestEntity(ulong bits) => new Entity(bits);
 }

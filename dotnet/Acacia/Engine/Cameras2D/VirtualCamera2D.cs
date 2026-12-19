@@ -32,9 +32,9 @@ public sealed partial class VirtualCamera2D : AcaciaScript2D, IOnEnable, IOnDisa
     {
         get
         {
-            if (Entity.Inner.Bits == 0)
+            if (Entity.Bits == 0)
                 throw new InvalidEntityException(0, "VirtualCamera2D is not attached to an entity.");
-            return Entity.Inner.Bits;
+            return Entity.Bits;
         }
     }
 
@@ -55,7 +55,7 @@ public sealed partial class VirtualCamera2D : AcaciaScript2D, IOnEnable, IOnDisa
         CinemachineGuards.RequireCameraChannel(OutputChannel, nameof(OutputChannel));
         RuntimeReferenceGuards.RequirePositive(Zoom, nameof(Zoom));
         RuntimeReferenceGuards.RequireFiniteUnitColor(BackgroundColor, nameof(BackgroundColor));
-        EntityGuards.EnsureAlive(Entity.Inner);
+        EntityGuards.EnsureAlive(Entity);
 
         if (Transform2D is null)
             throw new InvalidOperationException(

@@ -31,7 +31,7 @@ internal static class DetachedScripts
         var script = new T();
         ulong ownerEntityBits =
             entityBits != 0 ? entityBits : checked((ulong)Interlocked.Increment(ref _nextEntityIndex));
-        script.Entity = new EntityRef(new Entity { Bits = ownerEntityBits });
+        script.Entity = new Entity(ownerEntityBits);
         AttachmentIdentity.SetValue(script, checked((ulong)Interlocked.Increment(ref _nextAttachmentIdentity)));
         var fields = FixedFieldsOf(type);
         ScriptOwnerKey owner = script.PacketOwnerKey;

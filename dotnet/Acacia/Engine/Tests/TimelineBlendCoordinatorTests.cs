@@ -25,9 +25,9 @@ public class TimelineBlendCoordinatorTests
         public Vector3 LastApplied;
         public int ApplyCount;
 
-        public void Evaluate(EntityRef entity, TimelineClip clip, float localTime, float normalizedTime) { }
+        public void Evaluate(Entity entity, TimelineClip clip, float localTime, float normalizedTime) { }
 
-        public void Apply(EntityRef entity, Vector3 value)
+        public void Apply(Entity entity, Vector3 value)
         {
             LastApplied = value;
             ApplyCount++;
@@ -39,9 +39,9 @@ public class TimelineBlendCoordinatorTests
         public float LastApplied;
         public int ApplyCount;
 
-        public void Evaluate(EntityRef entity, TimelineClip clip, float localTime, float normalizedTime) { }
+        public void Evaluate(Entity entity, TimelineClip clip, float localTime, float normalizedTime) { }
 
-        public void Apply(EntityRef entity, float value)
+        public void Apply(Entity entity, float value)
         {
             LastApplied = value;
             ApplyCount++;
@@ -53,9 +53,9 @@ public class TimelineBlendCoordinatorTests
         public Quaternion LastApplied = Quaternion.Identity;
         public int ApplyCount;
 
-        public void Evaluate(EntityRef entity, TimelineClip clip, float localTime, float normalizedTime) { }
+        public void Evaluate(Entity entity, TimelineClip clip, float localTime, float normalizedTime) { }
 
-        public void Apply(EntityRef entity, Quaternion value)
+        public void Apply(Entity entity, Quaternion value)
         {
             LastApplied = value;
             ApplyCount++;

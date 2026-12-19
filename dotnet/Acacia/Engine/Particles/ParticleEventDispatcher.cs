@@ -31,7 +31,7 @@ internal static class ParticleEventDispatcher
         }
     }
 
-    internal static Node? NodeOf(ulong bits) => bits == 0 ? null : Node.TryFromEntity(new Entity { Bits = bits });
+    internal static Node? NodeOf(ulong bits) => bits == 0 ? null : Node.TryFromEntity(new Entity(bits));
 
     internal static Vector3 ToVector3(float x, float y, float z) => new(x, y, z);
 

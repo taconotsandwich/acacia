@@ -12,7 +12,7 @@ public sealed class TimelineBlendFlushTests : IDisposable
 {
     private const string IntensityPath = "Lamp.Intensity";
 
-    private readonly Dictionary<EntityRef, float> _intensity = new();
+    private readonly Dictionary<Entity, float> _intensity = new();
 
     public TimelineBlendFlushTests() => TimelineBlendCoordinator.ResetForTests();
 
@@ -67,9 +67,9 @@ public sealed class TimelineBlendFlushTests : IDisposable
     {
         public bool Throws = true;
 
-        public void Evaluate(EntityRef entity, TimelineClip clip, float localTime, float normalizedTime) { }
+        public void Evaluate(Entity entity, TimelineClip clip, float localTime, float normalizedTime) { }
 
-        public void Apply(EntityRef entity, float value)
+        public void Apply(Entity entity, float value)
         {
             if (Throws)
                 throw failure;

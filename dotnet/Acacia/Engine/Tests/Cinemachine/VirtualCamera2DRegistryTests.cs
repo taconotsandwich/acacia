@@ -11,9 +11,9 @@ public class VirtualCamera2DRegistryTests
     {
         // Priority is a woven blob-backed field, so a detached VCam needs the
         // test blob harness before it can be assigned.
-        var entity = new Entity { Bits = entityBits };
+        var entity = new Entity(entityBits);
         var vcam = DetachedScripts.Create<VirtualCamera2D>(entityBits);
-        vcam.Entity = new EntityRef(entity);
+        vcam.Entity = entity;
         vcam.Transform2D = Transform2D.For(entity);
         vcam.Priority = priority;
         return vcam;

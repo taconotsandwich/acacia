@@ -52,7 +52,7 @@ public sealed class TweenErrorTests
                 .OnTerminated(_ => Error(TweenError.SessionResetInProgress, () => TweenClip.Delay(1).Play()));
             Assert.Empty(TweenPlugin.Reset().Failures);
             Assert.False(callback.IsActive);
-            var entity = new EntityRef(NativeMethods.acacia_node_create_with_dimension(2));
+            var entity = NativeMethods.acacia_node_create_with_dimension(2);
             var clip = TweenClip.To(TweenTargets.LocalPosition3D(entity), Vector3.One, 1);
             var active = clip.Play();
             Error(TweenError.ConflictingTarget, () => TweenPreview.Begin(clip));

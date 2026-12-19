@@ -7,15 +7,15 @@ namespace Acacia.Engine.UI;
 /// </summary>
 public readonly struct UIWorldPlacement : IEquatable<UIWorldPlacement>
 {
-    internal readonly EntityRef Inner;
+    internal readonly Entity Inner;
 
-    private UIWorldPlacement(EntityRef entity)
+    private UIWorldPlacement(Entity entity)
     {
-        EntityGuards.EnsureAlive(entity.Inner);
+        EntityGuards.EnsureAlive(entity);
         Inner = entity;
     }
 
-    public EntityRef Entity => Inner;
+    public Entity Entity => Inner;
 
     public static UIWorldPlacement From(Node2D node)
     {
@@ -29,7 +29,7 @@ public readonly struct UIWorldPlacement : IEquatable<UIWorldPlacement>
         return new UIWorldPlacement(node.Entity);
     }
 
-    internal static UIWorldPlacement FromEntityUnchecked(EntityRef entity) => new(entity);
+    internal static UIWorldPlacement FromEntityUnchecked(Entity entity) => new(entity);
 
     public bool Equals(UIWorldPlacement other) => Inner == other.Inner;
 

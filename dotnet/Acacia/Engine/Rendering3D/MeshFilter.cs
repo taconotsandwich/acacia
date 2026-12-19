@@ -5,10 +5,10 @@ namespace Acacia.Engine.Rendering3D;
 /// <summary>References the mesh rendered by a <see cref="MeshRenderer"/>.</summary>
 public sealed partial class MeshFilter : Component3D
 {
-    internal MeshFilter(EntityRef entity)
+    internal MeshFilter(Entity entity)
     {
         Entity = entity;
-        Transform3D = Transform3D.For(entity.Inner);
+        Transform3D = Transform3D.For(entity);
     }
 
     /// <summary>The mesh asset used for rendering.</summary>
@@ -24,13 +24,13 @@ public sealed partial class MeshFilter : Component3D
     }
 
     /// <summary>Add or replace the mesh filter component on an entity.</summary>
-    internal static MeshFilter Add(EntityRef entity, AssetRef<MeshAsset> mesh)
+    internal static MeshFilter Add(Entity entity, AssetRef<MeshAsset> mesh)
     {
         var data = new FfiMeshFilter { Mesh = FfiAssetRef.FromGuid(mesh.Id.Value) };
 
         unsafe
         {
-            ThrowIfFailed(NativeMethods.acacia_mesh_filter_set(entity.Inner, (nint)(&data)));
+            ThrowIfFailed(NativeMethods.acacia_mesh_filter_set(entity, (nint)(&data)));
         }
         return new MeshFilter(entity);
     }
@@ -38,13 +38,13 @@ public sealed partial class MeshFilter : Component3D
     private unsafe FfiMeshFilter ReadData()
     {
         FfiMeshFilter data;
-        ThrowIfFailed(NativeMethods.acacia_mesh_filter_get(Entity.Inner, (nint)(&data)));
+        ThrowIfFailed(NativeMethods.acacia_mesh_filter_get(Entity, (nint)(&data)));
         return data;
     }
 
     private unsafe void WriteData(FfiMeshFilter data)
     {
-        ThrowIfFailed(NativeMethods.acacia_mesh_filter_set(Entity.Inner, (nint)(&data)));
+        ThrowIfFailed(NativeMethods.acacia_mesh_filter_set(Entity, (nint)(&data)));
     }
 
     private static void ThrowIfFailed(StatusCode status)

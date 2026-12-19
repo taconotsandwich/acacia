@@ -3,7 +3,7 @@
 // testdata/serialization/net/engine_references.bin and value_types.bin pin
 // both sides):
 //
-// - EntityRef: Option<NetworkEntityId>. None (0x00) for no entity or a dead
+// - Entity: Option<NetworkEntityId>. None (0x00) for no entity or a dead
 //   one; Some (0x01) then the varint network id of a replicated entity.
 // - Guid: uuid::Uuid, 16 big-endian bytes behind their varint length (0x10).
 // - AssetId, which AssetRef<T> wraps: acacia_core::AssetId, a Guid on the
@@ -30,7 +30,7 @@ namespace Acacia.Engine.Networking
         /// Reads an entity by network id: the local entity with that id, or the
         /// default reference for None or an id this peer does not know.
         /// </summary>
-        public EntityRef ReadEntityRef()
+        public Entity ReadEntity()
         {
             ulong networkId = ReadNetworkEntityId();
             return networkId == 0 ? default : Network.EntityOf(networkId);

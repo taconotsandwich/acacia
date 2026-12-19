@@ -66,15 +66,15 @@ public static class UIScreenStack
         }
         if (canvasBits == 0 || screenId == 0)
             return null;
-        var entity = new Entity { Bits = canvasBits };
+        var entity = new Entity(canvasBits);
         EntityGuards.EnsureAlive(entity);
-        return new UIScreenEntry(screenId, new EntityRef(entity));
+        return new UIScreenEntry(screenId, entity);
     }
 
     private static ulong PushOrReplace(UIScreenDescriptor descriptor, bool replace)
     {
         ArgumentNullException.ThrowIfNull(descriptor);
-        EntityGuards.EnsureAlive(descriptor.Canvas.Inner);
+        EntityGuards.EnsureAlive(descriptor.Canvas);
 
         byte[]? mapBytes = string.IsNullOrEmpty(descriptor.ContextMap)
             ? null
@@ -92,7 +92,7 @@ public static class UIScreenStack
                 byte manageVisibility = descriptor.ManageVisibility ? (byte)1 : (byte)0;
                 StatusCode status = replace
                     ? NativeMethods.acacia_ui_screen_replace(
-                        descriptor.Canvas.Inner,
+                        descriptor.Canvas,
                         modal,
                         cancelPops,
                         manageVisibility,
@@ -104,7 +104,7 @@ public static class UIScreenStack
                         (nint)(&screenId)
                     )
                     : NativeMethods.acacia_ui_screen_push(
-                        descriptor.Canvas.Inner,
+                        descriptor.Canvas,
                         modal,
                         cancelPops,
                         manageVisibility,

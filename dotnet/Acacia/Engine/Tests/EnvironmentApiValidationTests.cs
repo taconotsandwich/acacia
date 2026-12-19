@@ -62,5 +62,5 @@ public class EnvironmentApiValidationTests
         Assert.Throws<ArgumentOutOfRangeException>(() => sky.Rotation = float.NegativeInfinity);
     }
 
-    private static EntityRef TestEntity(ulong bits) => new(new Entity { Bits = bits });
+    private static Entity TestEntity(ulong bits) => new Entity(bits);
 }

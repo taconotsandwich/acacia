@@ -10,7 +10,7 @@ namespace Acacia.Engine.Rendering;
 /// </summary>
 internal sealed class CurrentRenderZones : IDisposable
 {
-    private CurrentRenderZones(ZoneQuery query, EntityRef? anchor)
+    private CurrentRenderZones(ZoneQuery query, Entity? anchor)
     {
         Query = query;
         Anchor = anchor;
@@ -18,7 +18,7 @@ internal sealed class CurrentRenderZones : IDisposable
 
     public ZoneQuery Query { get; }
 
-    public EntityRef? Anchor { get; }
+    public Entity? Anchor { get; }
 
     public static unsafe CurrentRenderZones? Current
     {
@@ -51,7 +51,7 @@ internal sealed class CurrentRenderZones : IDisposable
                 2 => new ZoneQuery(ZoneQuery3D.FromNativeHandle(queryHandle)),
                 _ => throw new InvalidOperationException($"Unknown native zone dimension {dimension}."),
             };
-            EntityRef? anchorRef = hasAnchor != 0 && anchor.Bits != 0 ? new EntityRef(anchor) : null;
+            Entity? anchorRef = hasAnchor != 0 && anchor.Bits != 0 ? anchor : null;
             return new CurrentRenderZones(query, anchorRef);
         }
     }

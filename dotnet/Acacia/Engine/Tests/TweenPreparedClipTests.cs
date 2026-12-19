@@ -12,12 +12,12 @@ public sealed class TweenPreparedClipTests
             .Append(TweenClip.Callback("done"))
             .With(new() { Clock = TweenClock.Manual });
 
-    private static TweenBindings Bind(EntityRef entity, Action callback) =>
+    private static TweenBindings Bind(Entity entity, Action callback) =>
         new TweenBindings().BindTarget("position", TweenTargets.LocalPosition3D(entity)).BindCallback("done", callback);
 
-    private static EntityRef Entity(float x = 0)
+    private static Entity Entity(float x = 0)
     {
-        var entity = new EntityRef(NativeMethods.acacia_node_create_with_dimension(2));
+        var entity = NativeMethods.acacia_node_create_with_dimension(2);
         new Transform3D(entity).LocalPosition = Vector3.UnitX * x;
         return entity;
     }

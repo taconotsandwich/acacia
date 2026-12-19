@@ -5,7 +5,7 @@ namespace Acacia.Engine.Physics3D;
 /// <summary>A revolute (hinge) joint that allows rotation around a single axis.</summary>
 public sealed class RevoluteJoint3D : Joint3D
 {
-    internal RevoluteJoint3D(EntityRef entity)
+    internal RevoluteJoint3D(Entity entity)
         : base(entity) { }
 
     /// <summary>The axis of rotation in local space.</summary>

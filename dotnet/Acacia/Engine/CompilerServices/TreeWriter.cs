@@ -258,7 +258,7 @@ public sealed class TreeWriter
     public static object Of<TAsset>(AssetRef<TAsset> value)
         where TAsset : Asset => value.IsEmpty ? string.Empty : value.Id.Value.ToString("D");
 
-    public static object Of(EntityRef value) => unchecked((long)value.Inner.Bits);
+    public static object Of(Entity value) => unchecked((long)value.Bits);
 
     public static object Of(Vector2 value) => Floats(value.X, value.Y);
 

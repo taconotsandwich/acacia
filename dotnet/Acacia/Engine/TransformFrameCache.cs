@@ -313,7 +313,7 @@ internal static class TransformFrameCache
             int i = 0;
             foreach (var (bits, transform) in dirtyLocal2D)
             {
-                transforms[i] = Transform2D.For(new Entity { Bits = bits });
+                transforms[i] = Transform2D.For(new Entity(bits));
                 values[i] = (
                     new Vector2(transform.Position.X, transform.Position.Y),
                     transform.Rotation,
@@ -332,7 +332,7 @@ internal static class TransformFrameCache
             int i = 0;
             foreach (var (bits, transform) in dirtyLocal3D)
             {
-                transforms[i] = Transform3D.For(new Entity { Bits = bits });
+                transforms[i] = Transform3D.For(new Entity(bits));
                 values[i] = new NodePose3D(
                     new Vector3(transform.Position.X, transform.Position.Y, transform.Position.Z),
                     new Quaternion(

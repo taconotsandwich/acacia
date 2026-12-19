@@ -173,7 +173,7 @@ public sealed class TweenCapacityTests
     {
         WithWorld(Capacity with { PendingNotifications = 5 }, () =>
         {
-            var entity = new EntityRef(NativeMethods.acacia_node_create_with_dimension(2));
+            var entity = NativeMethods.acacia_node_create_with_dimension(2);
             var transform = new Transform3D(entity);
             var handle = TweenClip
                 .To(TweenTargets.LocalPosition3D(entity), System.Numerics.Vector3.UnitX * 10, 1, Manual)

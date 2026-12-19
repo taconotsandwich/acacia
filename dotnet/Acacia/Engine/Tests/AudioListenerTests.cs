@@ -80,7 +80,7 @@ public sealed class AudioListenerTests
         Assert.Equal(60, Marshal.SizeOf<FfiAudioSource>());
         Assert.Equal(57, Marshal.OffsetOf<FfiAudioSource>(nameof(FfiAudioSource.ListenerMask)).ToInt32());
         Assert.Equal(58, Marshal.OffsetOf<FfiAudioSource>(nameof(FfiAudioSource.ListenerBlend)).ToInt32());
-        var entity = new EntityRef(new Entity { Bits = 1 });
+        var entity = new Entity(1);
         var a = new AudioSource3D(entity);
         var b = new AudioSource2D(entity);
         var invalid = new AudioListenerSelection(1, (AudioListenerBlend)255);
@@ -95,7 +95,7 @@ public sealed class AudioListenerTests
     [Fact]
     public void SceneListenerIndicesAndWeightsValidateAndRequireNativeComponents()
     {
-        var entity = new EntityRef(new Entity { Bits = 1 });
+        var entity = new Entity(1);
         var a = new AudioListener3D(entity);
         var b = new AudioListener2D(entity);
         foreach (int index in new[] { -1, 8, 256 })
@@ -221,7 +221,7 @@ public sealed class AudioListenerTests
     [Fact]
     public void ListenerZoneLayersAndRoomPortalComponentsValidateBeforeNativeAccess()
     {
-        var entity = new EntityRef(new Entity { Bits = 1 });
+        var entity = new Entity(1);
         var listener3D = new AudioListener3D(entity);
         var listener2D = new AudioListener2D(entity);
         Assert.Throws<InvalidOperationException>(() => listener3D.ZoneLayers);

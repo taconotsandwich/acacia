@@ -14,21 +14,21 @@ public sealed partial class ProbeVolume : Component3D
     /// <summary>The most probes along one axis of a probe volume.</summary>
     public const uint MaxProbesPerAxis = 64;
 
-    internal ProbeVolume(EntityRef entity)
+    internal ProbeVolume(Entity entity)
     {
         Entity = entity;
-        Transform3D = Transform3D.For(entity.Inner);
+        Transform3D = Transform3D.For(entity);
     }
 
     private unsafe FfiProbeVolume ReadData()
     {
         FfiProbeVolume data;
-        ThrowIfFailed(NativeMethods.acacia_probe_volume_get(Entity.Inner, (nint)(&data)));
+        ThrowIfFailed(NativeMethods.acacia_probe_volume_get(Entity, (nint)(&data)));
         return data;
     }
 
     private unsafe void WriteData(FfiProbeVolume data) =>
-        ThrowIfFailed(NativeMethods.acacia_probe_volume_set(Entity.Inner, (nint)(&data)));
+        ThrowIfFailed(NativeMethods.acacia_probe_volume_set(Entity, (nint)(&data)));
 
     public ProbeVolumeMode Mode
     {

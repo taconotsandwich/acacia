@@ -11,15 +11,15 @@ namespace Acacia.Engine.Physics2D;
 /// </summary>
 public sealed partial class Rigidbody2D : Component2D
 {
-    internal Rigidbody2D(EntityRef entity)
+    internal Rigidbody2D(Entity entity)
     {
         Entity = entity;
-        Transform2D = Transform2D.For(entity.Inner);
+        Transform2D = Transform2D.For(entity);
     }
 
     /// <summary>Return the entity's native Rigidbody2D wrapper, throwing if absent.</summary>
-    public static Rigidbody2D Of(EntityRef entity) =>
-        ComponentRegistry.TryGet<Rigidbody2D>(entity.Inner, out var rigidbody)
+    public static Rigidbody2D Of(Entity entity) =>
+        ComponentRegistry.TryGet<Rigidbody2D>(entity, out var rigidbody)
             ? rigidbody!
             : throw new InvalidOperationException("Entity does not have a Rigidbody2D component.");
 
@@ -32,7 +32,7 @@ public sealed partial class Rigidbody2D : Component2D
             unsafe
             {
                 FfiRigidbody2D data;
-                NativeMethods.acacia_rigidbody2d_get(Entity.Inner, (nint)(&data));
+                NativeMethods.acacia_rigidbody2d_get(Entity, (nint)(&data));
                 return data.GravityScale;
             }
         }
@@ -42,9 +42,9 @@ public sealed partial class Rigidbody2D : Component2D
             unsafe
             {
                 FfiRigidbody2D data;
-                NativeMethods.acacia_rigidbody2d_get(Entity.Inner, (nint)(&data));
+                NativeMethods.acacia_rigidbody2d_get(Entity, (nint)(&data));
                 data.GravityScale = value;
-                NativeMethods.acacia_rigidbody2d_set(Entity.Inner, (nint)(&data));
+                NativeMethods.acacia_rigidbody2d_set(Entity, (nint)(&data));
             }
         }
     }
@@ -58,7 +58,7 @@ public sealed partial class Rigidbody2D : Component2D
             unsafe
             {
                 FfiRigidbody2D data;
-                NativeMethods.acacia_rigidbody2d_get(Entity.Inner, (nint)(&data));
+                NativeMethods.acacia_rigidbody2d_get(Entity, (nint)(&data));
                 return data.LinearDamping;
             }
         }
@@ -68,9 +68,9 @@ public sealed partial class Rigidbody2D : Component2D
             unsafe
             {
                 FfiRigidbody2D data;
-                NativeMethods.acacia_rigidbody2d_get(Entity.Inner, (nint)(&data));
+                NativeMethods.acacia_rigidbody2d_get(Entity, (nint)(&data));
                 data.LinearDamping = value;
-                NativeMethods.acacia_rigidbody2d_set(Entity.Inner, (nint)(&data));
+                NativeMethods.acacia_rigidbody2d_set(Entity, (nint)(&data));
             }
         }
     }
@@ -84,7 +84,7 @@ public sealed partial class Rigidbody2D : Component2D
             unsafe
             {
                 FfiRigidbody2D data;
-                NativeMethods.acacia_rigidbody2d_get(Entity.Inner, (nint)(&data));
+                NativeMethods.acacia_rigidbody2d_get(Entity, (nint)(&data));
                 return data.AngularDamping;
             }
         }
@@ -94,9 +94,9 @@ public sealed partial class Rigidbody2D : Component2D
             unsafe
             {
                 FfiRigidbody2D data;
-                NativeMethods.acacia_rigidbody2d_get(Entity.Inner, (nint)(&data));
+                NativeMethods.acacia_rigidbody2d_get(Entity, (nint)(&data));
                 data.AngularDamping = value;
-                NativeMethods.acacia_rigidbody2d_set(Entity.Inner, (nint)(&data));
+                NativeMethods.acacia_rigidbody2d_set(Entity, (nint)(&data));
             }
         }
     }
@@ -109,7 +109,7 @@ public sealed partial class Rigidbody2D : Component2D
             unsafe
             {
                 FfiRigidbody2D data;
-                NativeMethods.acacia_rigidbody2d_get(Entity.Inner, (nint)(&data));
+                NativeMethods.acacia_rigidbody2d_get(Entity, (nint)(&data));
                 return data.HasMassOverride != 0 ? data.MassOverride : null;
             }
         }
@@ -121,7 +121,7 @@ public sealed partial class Rigidbody2D : Component2D
             unsafe
             {
                 FfiRigidbody2D data;
-                NativeMethods.acacia_rigidbody2d_get(Entity.Inner, (nint)(&data));
+                NativeMethods.acacia_rigidbody2d_get(Entity, (nint)(&data));
                 if (checkedMassOverride is { } mass)
                 {
                     data.HasMassOverride = 1;
@@ -132,7 +132,7 @@ public sealed partial class Rigidbody2D : Component2D
                     data.HasMassOverride = 0;
                     data.MassOverride = 0f;
                 }
-                NativeMethods.acacia_rigidbody2d_set(Entity.Inner, (nint)(&data));
+                NativeMethods.acacia_rigidbody2d_set(Entity, (nint)(&data));
             }
         }
     }
@@ -145,7 +145,7 @@ public sealed partial class Rigidbody2D : Component2D
             unsafe
             {
                 FfiRigidbody2D data;
-                NativeMethods.acacia_rigidbody2d_get(Entity.Inner, (nint)(&data));
+                NativeMethods.acacia_rigidbody2d_get(Entity, (nint)(&data));
                 return data.FreezeRotation != 0;
             }
         }
@@ -154,9 +154,9 @@ public sealed partial class Rigidbody2D : Component2D
             unsafe
             {
                 FfiRigidbody2D data;
-                NativeMethods.acacia_rigidbody2d_get(Entity.Inner, (nint)(&data));
+                NativeMethods.acacia_rigidbody2d_get(Entity, (nint)(&data));
                 data.FreezeRotation = value ? (byte)1 : (byte)0;
-                NativeMethods.acacia_rigidbody2d_set(Entity.Inner, (nint)(&data));
+                NativeMethods.acacia_rigidbody2d_set(Entity, (nint)(&data));
             }
         }
     }
@@ -169,7 +169,7 @@ public sealed partial class Rigidbody2D : Component2D
             unsafe
             {
                 FfiRigidbody2D data;
-                NativeMethods.acacia_rigidbody2d_get(Entity.Inner, (nint)(&data));
+                NativeMethods.acacia_rigidbody2d_get(Entity, (nint)(&data));
                 return data.FreezePosition;
             }
         }
@@ -178,9 +178,9 @@ public sealed partial class Rigidbody2D : Component2D
             unsafe
             {
                 FfiRigidbody2D data;
-                NativeMethods.acacia_rigidbody2d_get(Entity.Inner, (nint)(&data));
+                NativeMethods.acacia_rigidbody2d_get(Entity, (nint)(&data));
                 data.FreezePosition = value;
-                NativeMethods.acacia_rigidbody2d_set(Entity.Inner, (nint)(&data));
+                NativeMethods.acacia_rigidbody2d_set(Entity, (nint)(&data));
             }
         }
     }
@@ -193,7 +193,7 @@ public sealed partial class Rigidbody2D : Component2D
             unsafe
             {
                 FfiRigidbody2D data;
-                NativeMethods.acacia_rigidbody2d_get(Entity.Inner, (nint)(&data));
+                NativeMethods.acacia_rigidbody2d_get(Entity, (nint)(&data));
                 return data.BodyType;
             }
         }
@@ -203,9 +203,9 @@ public sealed partial class Rigidbody2D : Component2D
             unsafe
             {
                 FfiRigidbody2D data;
-                NativeMethods.acacia_rigidbody2d_get(Entity.Inner, (nint)(&data));
+                NativeMethods.acacia_rigidbody2d_get(Entity, (nint)(&data));
                 data.BodyType = value;
-                NativeMethods.acacia_rigidbody2d_set(Entity.Inner, (nint)(&data));
+                NativeMethods.acacia_rigidbody2d_set(Entity, (nint)(&data));
             }
         }
     }
@@ -221,7 +221,7 @@ public sealed partial class Rigidbody2D : Component2D
             unsafe
             {
                 FfiRigidbody2D data;
-                NativeMethods.acacia_rigidbody2d_get(Entity.Inner, (nint)(&data));
+                NativeMethods.acacia_rigidbody2d_get(Entity, (nint)(&data));
                 return data.CcdEnabled != 0;
             }
         }
@@ -230,9 +230,9 @@ public sealed partial class Rigidbody2D : Component2D
             unsafe
             {
                 FfiRigidbody2D data;
-                NativeMethods.acacia_rigidbody2d_get(Entity.Inner, (nint)(&data));
+                NativeMethods.acacia_rigidbody2d_get(Entity, (nint)(&data));
                 data.CcdEnabled = value ? (byte)1 : (byte)0;
-                NativeMethods.acacia_rigidbody2d_set(Entity.Inner, (nint)(&data));
+                NativeMethods.acacia_rigidbody2d_set(Entity, (nint)(&data));
             }
         }
     }
@@ -248,7 +248,7 @@ public sealed partial class Rigidbody2D : Component2D
             unsafe
             {
                 FfiRigidbody2D data;
-                NativeMethods.acacia_rigidbody2d_get(Entity.Inner, (nint)(&data));
+                NativeMethods.acacia_rigidbody2d_get(Entity, (nint)(&data));
                 return data.WorldId;
             }
         }
@@ -257,9 +257,9 @@ public sealed partial class Rigidbody2D : Component2D
             unsafe
             {
                 FfiRigidbody2D data;
-                NativeMethods.acacia_rigidbody2d_get(Entity.Inner, (nint)(&data));
+                NativeMethods.acacia_rigidbody2d_get(Entity, (nint)(&data));
                 data.WorldId = value;
-                NativeMethods.acacia_rigidbody2d_set(Entity.Inner, (nint)(&data));
+                NativeMethods.acacia_rigidbody2d_set(Entity, (nint)(&data));
             }
         }
     }
@@ -272,7 +272,7 @@ public sealed partial class Rigidbody2D : Component2D
             unsafe
             {
                 FfiRigidbody2D data;
-                NativeMethods.acacia_rigidbody2d_get(Entity.Inner, (nint)(&data));
+                NativeMethods.acacia_rigidbody2d_get(Entity, (nint)(&data));
                 return (Interpolation)data.Interpolation;
             }
         }
@@ -282,9 +282,9 @@ public sealed partial class Rigidbody2D : Component2D
             unsafe
             {
                 FfiRigidbody2D data;
-                NativeMethods.acacia_rigidbody2d_get(Entity.Inner, (nint)(&data));
+                NativeMethods.acacia_rigidbody2d_get(Entity, (nint)(&data));
                 data.Interpolation = (byte)value;
-                NativeMethods.acacia_rigidbody2d_set(Entity.Inner, (nint)(&data));
+                NativeMethods.acacia_rigidbody2d_set(Entity, (nint)(&data));
             }
         }
     }
@@ -298,7 +298,7 @@ public sealed partial class Rigidbody2D : Component2D
             unsafe
             {
                 Vec2 v;
-                NativeMethods.acacia_rigidbody2d_get_linear_velocity(Entity.Inner, (nint)(&v));
+                NativeMethods.acacia_rigidbody2d_get_linear_velocity(Entity, (nint)(&v));
                 return new Vector2(v.X, v.Y);
             }
         }
@@ -308,7 +308,7 @@ public sealed partial class Rigidbody2D : Component2D
             unsafe
             {
                 var v = new Vec2 { X = value.X, Y = value.Y };
-                NativeMethods.acacia_rigidbody2d_set_linear_velocity(Entity.Inner, (nint)(&v));
+                NativeMethods.acacia_rigidbody2d_set_linear_velocity(Entity, (nint)(&v));
             }
         }
     }
@@ -322,13 +322,13 @@ public sealed partial class Rigidbody2D : Component2D
             unsafe
             {
                 float v;
-                NativeMethods.acacia_rigidbody2d_get_angular_velocity(Entity.Inner, (nint)(&v));
+                NativeMethods.acacia_rigidbody2d_get_angular_velocity(Entity, (nint)(&v));
                 return v;
             }
         }
         set =>
             NativeMethods.acacia_rigidbody2d_set_angular_velocity(
-                Entity.Inner,
+                Entity,
                 PhysicsGuards.RequireFinite(value, nameof(value))
             );
     }
@@ -340,7 +340,7 @@ public sealed partial class Rigidbody2D : Component2D
         unsafe
         {
             var f = new Vec2 { X = force.X, Y = force.Y };
-            NativeMethods.acacia_rigidbody2d_add_force(Entity.Inner, (nint)(&f));
+            NativeMethods.acacia_rigidbody2d_add_force(Entity, (nint)(&f));
         }
     }
 
@@ -351,18 +351,18 @@ public sealed partial class Rigidbody2D : Component2D
         unsafe
         {
             var i = new Vec2 { X = impulse.X, Y = impulse.Y };
-            NativeMethods.acacia_rigidbody2d_add_impulse(Entity.Inner, (nint)(&i));
+            NativeMethods.acacia_rigidbody2d_add_impulse(Entity, (nint)(&i));
         }
     }
 
     /// <summary>Queue a continuous torque (scalar) for the next physics step.</summary>
     public void AddTorque(float torque) =>
-        NativeMethods.acacia_rigidbody2d_add_torque(Entity.Inner, PhysicsGuards.RequireFinite(torque, nameof(torque)));
+        NativeMethods.acacia_rigidbody2d_add_torque(Entity, PhysicsGuards.RequireFinite(torque, nameof(torque)));
 
     /// <summary>Queue an instant torque impulse (scalar) for the next physics step.</summary>
     public void AddTorqueImpulse(float impulse) =>
         NativeMethods.acacia_rigidbody2d_add_torque_impulse(
-            Entity.Inner,
+            Entity,
             PhysicsGuards.RequireFinite(impulse, nameof(impulse))
         );
 
@@ -375,7 +375,7 @@ public sealed partial class Rigidbody2D : Component2D
         {
             var f = new Vec2 { X = force.X, Y = force.Y };
             var p = new Vec2 { X = position.X, Y = position.Y };
-            NativeMethods.acacia_rigidbody2d_add_force_at_point(Entity.Inner, (nint)(&f), (nint)(&p));
+            NativeMethods.acacia_rigidbody2d_add_force_at_point(Entity, (nint)(&f), (nint)(&p));
         }
     }
 
@@ -388,10 +388,10 @@ public sealed partial class Rigidbody2D : Component2D
         {
             var i = new Vec2 { X = impulse.X, Y = impulse.Y };
             var p = new Vec2 { X = position.X, Y = position.Y };
-            NativeMethods.acacia_rigidbody2d_add_impulse_at_point(Entity.Inner, (nint)(&i), (nint)(&p));
+            NativeMethods.acacia_rigidbody2d_add_impulse_at_point(Entity, (nint)(&i), (nint)(&p));
         }
     }
 
     /// <summary>Wake up a sleeping body so it participates in physics again.</summary>
-    public void WakeUp() => NativeMethods.acacia_rigidbody2d_wake_up(Entity.Inner);
+    public void WakeUp() => NativeMethods.acacia_rigidbody2d_wake_up(Entity);
 }

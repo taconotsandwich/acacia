@@ -31,7 +31,7 @@ public sealed partial class WorkerBrain : AgentBrain
     {
         WorkTicks++;
         LeafInstanceHash = System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(this);
-        LeafEntityBits = Entity.Inner.Bits;
+        LeafEntityBits = Entity.Bits;
         LeafType = GetType().Name;
 
         if (RequestSwap)

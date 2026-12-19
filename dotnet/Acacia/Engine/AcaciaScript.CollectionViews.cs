@@ -167,7 +167,7 @@ public abstract partial class AcaciaScript
     protected void WriteWholeListAssetRefs<T>(uint fieldId, string name, System.Collections.Generic.List<T>? value)
     {
         if (!ScriptThread.IsCurrent)
-            throw EngineAccessException.OffThread(GetType(), Entity.Inner.Bits, CachedScriptTypeId);
+            throw EngineAccessException.OffThread(GetType(), Entity.Bits, CachedScriptTypeId);
 
         StoreDynamicFieldPayload(fieldId, EncodeGuidListPayload(value, AssetRefToGuid<T>));
     }
@@ -177,7 +177,7 @@ public abstract partial class AcaciaScript
         where T : Node
     {
         if (!ScriptThread.IsCurrent)
-            throw EngineAccessException.OffThread(GetType(), Entity.Inner.Bits, CachedScriptTypeId);
+            throw EngineAccessException.OffThread(GetType(), Entity.Bits, CachedScriptTypeId);
 
         StoreDynamicFieldPayload(fieldId, EncodeGuidListPayload(value, ExtractNodeElement));
     }
@@ -187,7 +187,7 @@ public abstract partial class AcaciaScript
         where T : Component
     {
         if (!ScriptThread.IsCurrent)
-            throw EngineAccessException.OffThread(GetType(), Entity.Inner.Bits, CachedScriptTypeId);
+            throw EngineAccessException.OffThread(GetType(), Entity.Bits, CachedScriptTypeId);
 
         StoreDynamicFieldPayload(fieldId, EncodeGuidListPayload(value, ExtractComponentElement));
     }
@@ -220,7 +220,7 @@ public abstract partial class AcaciaScript
     )
     {
         if (!ScriptThread.IsCurrent)
-            throw EngineAccessException.OffThread(GetType(), Entity.Inner.Bits, CachedScriptTypeId);
+            throw EngineAccessException.OffThread(GetType(), Entity.Bits, CachedScriptTypeId);
 
         StoreDynamicFieldPayload(fieldId, EncodeValuePayloadUnconstrained(value?.ToArray()));
     }
@@ -229,7 +229,7 @@ public abstract partial class AcaciaScript
     protected void WriteWholeListStrings(uint fieldId, string name, System.Collections.Generic.List<string>? value)
     {
         if (!ScriptThread.IsCurrent)
-            throw EngineAccessException.OffThread(GetType(), Entity.Inner.Bits, CachedScriptTypeId);
+            throw EngineAccessException.OffThread(GetType(), Entity.Bits, CachedScriptTypeId);
 
         StoreDynamicFieldPayload(fieldId, EncodeStringArrayPayload(value?.ToArray()));
     }
@@ -242,7 +242,7 @@ public abstract partial class AcaciaScript
     )
     {
         if (!ScriptThread.IsCurrent)
-            throw EngineAccessException.OffThread(GetType(), Entity.Inner.Bits, CachedScriptTypeId);
+            throw EngineAccessException.OffThread(GetType(), Entity.Bits, CachedScriptTypeId);
         StoreDynamicFieldPayload(fieldId, EncodeAggregateSequence(value, encode));
     }
 

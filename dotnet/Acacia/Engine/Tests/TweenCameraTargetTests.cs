@@ -36,7 +36,7 @@ public sealed class TweenCameraTargetTests
             if (kind == 0)
                 Assert.Equal(MathF.BitDecrement(MathF.PI), new Camera3D(entity).Fov);
             else if (kind == 2)
-                Assert.True(float.IsFinite(NativeTestFixtures.acacia_test_tween_camera_zoom(entity.Inner.Bits)));
+                Assert.True(float.IsFinite(NativeTestFixtures.acacia_test_tween_camera_zoom(entity.Bits)));
             TweenPlugin.Advance(0.5);
             Assert.False(handle.IsActive);
             Assert.Equal(1, completions);
@@ -45,7 +45,7 @@ public sealed class TweenCameraTargetTests
             else if (kind == 1)
                 Assert.Equal(end, new Camera3D(entity).OrthographicSize, 5);
             else
-                Assert.Equal(30f, NativeTestFixtures.acacia_test_tween_camera_zoom(entity.Inner.Bits), 3);
+                Assert.Equal(30f, NativeTestFixtures.acacia_test_tween_camera_zoom(entity.Bits), 3);
             Assert.Equal(0, TweenCallbackRegistry.LiveCount);
         });
     }
@@ -110,15 +110,15 @@ public sealed class TweenCameraTargetTests
             using (var preview = TweenPreview.Begin(clip))
             {
                 preview.Seek(0.5);
-                Assert.Equal(2f / 3f, NativeTestFixtures.acacia_test_tween_camera_zoom(entity.Inner.Bits), 5);
+                Assert.Equal(2f / 3f, NativeTestFixtures.acacia_test_tween_camera_zoom(entity.Bits), 5);
                 Assert.Equal((byte)1, NativeTestFixtures.acacia_test_tween_camera_resize(800, 1200));
             }
-            Assert.Equal(1f, NativeTestFixtures.acacia_test_tween_camera_zoom(entity.Inner.Bits));
+            Assert.Equal(1f, NativeTestFixtures.acacia_test_tween_camera_zoom(entity.Bits));
             var handle = clip.With(Manual with { Delay = 1 }).Play();
             handle.Seek(1.5);
             Assert.Equal((byte)1, NativeTestFixtures.acacia_test_tween_camera_resize(800, 600));
             handle.Seek(0);
-            Assert.Equal(1f, NativeTestFixtures.acacia_test_tween_camera_zoom(entity.Inner.Bits));
+            Assert.Equal(1f, NativeTestFixtures.acacia_test_tween_camera_zoom(entity.Bits));
         });
     }
 
@@ -199,7 +199,7 @@ public sealed class TweenCameraTargetTests
                 Assert.Equal(TweenOutcome.TargetDestroyed, result.Outcome);
                 calls++;
             });
-            Assert.Equal(StatusCode.Ok, NativeMethods.acacia_entity_destroy(entity.Inner));
+            Assert.Equal(StatusCode.Ok, NativeMethods.acacia_entity_destroy(entity));
             TweenPlugin.Advance(0.1);
             Assert.False(handle.IsActive);
             Assert.Equal(1, calls);
@@ -234,7 +234,7 @@ public sealed class TweenCameraTargetTests
         });
     }
 
-    private static void WithCamera(byte kind, Action<EntityRef> action)
+    private static void WithCamera(byte kind, Action<Entity> action)
     {
         if (
             !NativeFfiFixture.IsAvailable(
@@ -250,7 +250,7 @@ public sealed class TweenCameraTargetTests
         {
             ulong entity = NativeTestFixtures.acacia_test_tween_camera_create(kind);
             Assert.NotEqual(0ul, entity);
-            action(new EntityRef(new Entity { Bits = entity }));
+            action(new Entity(entity));
         }
         finally
         {

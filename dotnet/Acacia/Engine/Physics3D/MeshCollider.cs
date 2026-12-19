@@ -4,7 +4,7 @@ namespace Acacia.Engine.Physics3D;
 
 public sealed partial class MeshCollider : Collider3D
 {
-    internal MeshCollider(EntityRef entity)
+    internal MeshCollider(Entity entity)
         : base(entity) { }
 
     /// <summary>
@@ -47,7 +47,7 @@ public sealed partial class MeshCollider : Collider3D
         {
             PhysicsGuards.ThrowIfFailed(
                 NativeMethods.acacia_mesh_collider_set(
-                    Entity.Inner,
+                    Entity,
                     (IntPtr)vPtr,
                     vertices.Length,
                     (IntPtr)iPtr,

@@ -3,7 +3,7 @@ namespace Acacia.Engine.Physics2D;
 /// <summary>A 2D spring joint applying a spring force between two anchors at a rest distance.</summary>
 public sealed class SpringJoint2D : Joint2D
 {
-    internal SpringJoint2D(EntityRef entity)
+    internal SpringJoint2D(Entity entity)
         : base(entity) { }
 
     /// <summary>The spring stiffness coefficient.</summary>

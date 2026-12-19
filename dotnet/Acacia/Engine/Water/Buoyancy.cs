@@ -18,22 +18,22 @@ public sealed partial class Buoyancy : Component3D
     /// <summary>The most columns the box is cut into along each side.</summary>
     public const uint MaxResolution = 8;
 
-    internal Buoyancy(EntityRef entity)
+    internal Buoyancy(Entity entity)
     {
         Entity = entity;
-        Transform3D = Transform3D.For(entity.Inner);
+        Transform3D = Transform3D.For(entity);
     }
 
     private unsafe FfiBuoyancy ReadData()
     {
         FfiBuoyancy data;
-        ThrowIfFailed(NativeMethods.acacia_water_buoyancy_get(Entity.Inner, (nint)(&data)));
+        ThrowIfFailed(NativeMethods.acacia_water_buoyancy_get(Entity, (nint)(&data)));
         return data;
     }
 
     private unsafe void WriteData(FfiBuoyancy data)
     {
-        ThrowIfFailed(NativeMethods.acacia_water_buoyancy_set(Entity.Inner, (nint)(&data)));
+        ThrowIfFailed(NativeMethods.acacia_water_buoyancy_set(Entity, (nint)(&data)));
     }
 
     /// <summary>Centre of the box that displaces water, in metres in the body's frame.</summary>

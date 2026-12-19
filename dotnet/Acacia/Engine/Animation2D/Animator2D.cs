@@ -15,15 +15,15 @@ namespace Acacia.Engine.Animation2D;
 /// </remarks>
 public sealed partial class Animator2D : Component2D
 {
-    internal Animator2D(EntityRef entity)
+    internal Animator2D(Entity entity)
     {
         Entity = entity;
-        Transform2D = Transform2D.For(entity.Inner);
+        Transform2D = Transform2D.For(entity);
     }
 
     /// <summary>Return the entity's native Animator2D wrapper, throwing if absent.</summary>
-    public static Animator2D Of(EntityRef entity) =>
-        ComponentRegistry.TryGet<Animator2D>(entity.Inner, out var animator)
+    public static Animator2D Of(Entity entity) =>
+        ComponentRegistry.TryGet<Animator2D>(entity, out var animator)
             ? animator!
             : throw new InvalidOperationException("Entity does not have an Animator2D component.");
 
@@ -43,15 +43,15 @@ public sealed partial class Animator2D : Component2D
             throw new ArgumentException("Animation clip reference must not be empty.", nameof(clip));
         byte* idBytes = stackalloc byte[16];
         UuidConvert.ToBigEndian(clip.Id.Value, new Span<byte>(idBytes, 16));
-        StatusCode status = NativeMethods.acacia_animator2d_play(Entity.Inner, (IntPtr)idBytes);
+        StatusCode status = NativeMethods.acacia_animator2d_play(Entity, (IntPtr)idBytes);
         ThrowIfFailed(status);
     }
 
     /// <summary>Pause playback. The playhead position is preserved.</summary>
-    public void Pause() => ThrowIfFailed(NativeMethods.acacia_animator2d_pause(Entity.Inner));
+    public void Pause() => ThrowIfFailed(NativeMethods.acacia_animator2d_pause(Entity));
 
     /// <summary>Resume playback from the current playhead position.</summary>
-    public void Resume() => ThrowIfFailed(NativeMethods.acacia_animator2d_resume(Entity.Inner));
+    public void Resume() => ThrowIfFailed(NativeMethods.acacia_animator2d_resume(Entity));
 
     /// <summary>
     /// Playback speed multiplier. <c>1.0</c> = forward normal, values below
@@ -63,7 +63,7 @@ public sealed partial class Animator2D : Component2D
         {
             if (!float.IsFinite(value))
                 throw new ArgumentOutOfRangeException(nameof(value), value, "Speed must be finite.");
-            ThrowIfFailed(NativeMethods.acacia_animator2d_set_speed(Entity.Inner, value));
+            ThrowIfFailed(NativeMethods.acacia_animator2d_set_speed(Entity, value));
         }
     }
 
@@ -72,14 +72,14 @@ public sealed partial class Animator2D : Component2D
     {
         get =>
             ClockNameCodec.ReadClockName(
-                (ptr, cap, len) => NativeMethods.acacia_animator2d_get_clock(Entity.Inner, ptr, cap, len),
+                (ptr, cap, len) => NativeMethods.acacia_animator2d_get_clock(Entity, ptr, cap, len),
                 ThrowIfFailed
             );
         set =>
             ClockNameCodec.WriteClockName(
                 value,
                 allowEmpty: false,
-                (ptr, len) => NativeMethods.acacia_animator2d_set_clock(Entity.Inner, ptr, len),
+                (ptr, len) => NativeMethods.acacia_animator2d_set_clock(Entity, ptr, len),
                 ThrowIfFailed
             );
     }
@@ -92,7 +92,7 @@ public sealed partial class Animator2D : Component2D
         get
         {
             byte finished = 0;
-            StatusCode status = NativeMethods.acacia_animator2d_just_finished(Entity.Inner, (IntPtr)(&finished));
+            StatusCode status = NativeMethods.acacia_animator2d_just_finished(Entity, (IntPtr)(&finished));
             ThrowIfFailed(status);
             return ReadBoolByte(finished, nameof(JustFinished));
         }
@@ -107,7 +107,7 @@ public sealed partial class Animator2D : Component2D
         get
         {
             int frame = -1;
-            StatusCode status = NativeMethods.acacia_animator2d_current_frame(Entity.Inner, (IntPtr)(&frame));
+            StatusCode status = NativeMethods.acacia_animator2d_current_frame(Entity, (IntPtr)(&frame));
             ThrowIfFailed(status);
             if (frame < -1)
                 throw new InvalidOperationException($"Animator2D current frame returned invalid index {frame}.");
@@ -160,7 +160,7 @@ public sealed partial class Animator2D : Component2D
         FfiPlaybackHandle result;
         ThrowIfFailed(
             NativeMethods.acacia_animator2d_play_owned(
-                Entity.Inner,
+                Entity,
                 (IntPtr)idBytes,
                 speed,
                 owner.Value,
@@ -185,7 +185,7 @@ public sealed partial class Animator2D : Component2D
         unsafe
         {
             FfiPlaybackStatus result;
-            ThrowIfFailed(NativeMethods.acacia_animator2d_query_playback(Entity.Inner, Ffi(handle), (nint)(&result)));
+            ThrowIfFailed(NativeMethods.acacia_animator2d_query_playback(Entity, Ffi(handle), (nint)(&result)));
             var playbackResult = (PlaybackResult)result.Result;
             var contribution = (PlaybackContribution)result.Contribution;
             EnumGuards.ThrowIfUndefined(playbackResult, nameof(PlaybackStatus.Result));
@@ -202,7 +202,7 @@ public sealed partial class Animator2D : Component2D
     public void StopPlayback(PlaybackHandle handle)
     {
         RequireHandle(handle, nameof(handle));
-        ThrowIfFailed(NativeMethods.acacia_animator2d_stop_playback(Entity.Inner, Ffi(handle)));
+        ThrowIfFailed(NativeMethods.acacia_animator2d_stop_playback(Entity, Ffi(handle)));
     }
 
     /// <summary>
@@ -212,7 +212,7 @@ public sealed partial class Animator2D : Component2D
     public void ReleasePlayback(PlaybackHandle handle)
     {
         RequireHandle(handle, nameof(handle));
-        ThrowIfFailed(NativeMethods.acacia_animator2d_release_playback(Entity.Inner, Ffi(handle)));
+        ThrowIfFailed(NativeMethods.acacia_animator2d_release_playback(Entity, Ffi(handle)));
     }
 
     /// <summary>An owner has exited: stop what it still plays and reclaim its results.</summary>
@@ -220,7 +220,7 @@ public sealed partial class Animator2D : Component2D
     {
         if (owner == PlaybackOwner.None)
             throw new ArgumentException("Playback owner is empty.", nameof(owner));
-        ThrowIfFailed(NativeMethods.acacia_animator2d_release_playback_owner(Entity.Inner, owner.Value));
+        ThrowIfFailed(NativeMethods.acacia_animator2d_release_playback_owner(Entity, owner.Value));
     }
 
     private static FfiPlaybackHandle Ffi(PlaybackHandle handle) => new() { Id = handle._id };

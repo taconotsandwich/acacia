@@ -397,7 +397,7 @@ public static partial class ScriptBridge
 
         try
         {
-            behaviour.BindAttachment(new Entity { Bits = entityBits }, attachmentIdentity, enabled != 0, fixedBlob);
+            behaviour.BindAttachment(new Entity(entityBits), attachmentIdentity, enabled != 0, fixedBlob);
         }
         catch (ScriptDispatchFatalException)
         {
@@ -561,7 +561,7 @@ public static partial class ScriptBridge
             }
             finally
             {
-                NativeComponentCache.RemoveEntity(new Entity { Bits = entityBits });
+                NativeComponentCache.RemoveEntity(new Entity(entityBits));
             }
         }
     }
@@ -585,11 +585,11 @@ public static partial class ScriptBridge
         if (entityBits == 0)
             return;
 
-        var entity = new Entity { Bits = entityBits };
-        ulong boundEntityBits = behaviour.Entity.Inner.Bits;
+        var entity = new Entity(entityBits);
+        ulong boundEntityBits = behaviour.Entity.Bits;
         if (boundEntityBits == 0)
         {
-            behaviour.Entity = new EntityRef(entity);
+            behaviour.Entity = entity;
             return;
         }
         if (boundEntityBits != entityBits)
