@@ -102,7 +102,6 @@ Package entries select input independently of settings authoring.
    graphs. `settings_providers` names the settings keys a package's
    plugins register, and `asset_types` the asset types its loaders read;
    a build stages or packs one only for a role running a package that lists it.
-   Core owns zone profiles and the video package owns video clips.
 7. `catalog_hash` covers the package catalog and the managed source
    catalog, so an editor build manifest goes stale with either. The catalog,
    editor build profiles and editor build manifests each check their schema.
