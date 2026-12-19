@@ -462,3 +462,23 @@ fn a_user_type_named_like_an_engine_type_names_its_own_layout() {
     .unwrap();
     assert_eq!(bytes, [1]);
 }
+
+#[test]
+fn nullable_targets_distinguish_absent_empty_and_mapped_entities() {
+    let source = acacia_core::Entity::new(7, 2);
+    let replica = acacia_core::Entity::new(8, 3);
+    let targets = |entity| vec![None, Some(EntityRef(None)), Some(EntityRef(Some(entity)))];
+    let mut bytes = vec![42];
+    encode_with_entities(&targets(source), &mut bytes, |entity| {
+        assert_eq!(entity, source);
+        Ok(NetworkEntityId::new(300))
+    })
+    .unwrap();
+    assert_eq!(bytes, [42, 3, 0, 1, 0, 1, 1, 0xac, 2]);
+    let decoded = decode_with_entities::<Vec<Option<EntityRef>>>(&bytes[1..], |id| {
+        assert_eq!(id.value(), 300);
+        Ok(Some(replica))
+    })
+    .unwrap();
+    assert_eq!(decoded, targets(replica));
+}
