@@ -2,7 +2,6 @@ pub fn register() {
     struct Package;
     crate::commands::register();
     crate::loaded_assets::register();
-    acacia_rendering_ffi::render_pipeline::register_pipeline_prepare_hook::<Package>(crate::render_pipeline::prepare);
     acacia_scripting_core::requested_assets::register::<Package>(&[
         <acacia_mesh::Mesh as acacia_core::Asset>::TYPE_NAME,
         <acacia_light3d::LightmapData as acacia_core::Asset>::TYPE_NAME,

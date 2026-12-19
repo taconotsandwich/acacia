@@ -1,8 +1,11 @@
 //! Fullscreen tone mapping feature.
 
+use acacia_core::{SettingBlock, SettingSchema};
 use acacia_ecs::World;
 use acacia_gpu::StreamedBuffer;
 use acacia_render::RenderPassEvent;
+use acacia_render::config::FeatureSettingError;
+use acacia_render::config::settings::{f32_field, setting_f32};
 use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot};
 use acacia_render::{RenderGraph, RenderTargetSettings, ResourceSizing};
 use acacia_rhi::BufferUsages;
@@ -72,6 +75,18 @@ impl AcaciaRenderFeature for AcaciaTonemapFeature {
 
     fn id(&self) -> &'static str {
         "acacia::tonemap"
+    }
+
+    fn settings_schema(&self) -> SettingSchema {
+        SettingSchema::new(self.id().to_owned(), vec![f32_field("contrast", 1.0, Some(0.0), None)])
+            .expect("tone map settings schema")
+    }
+
+    fn apply_settings(&mut self, settings: &SettingBlock) -> Result<(), FeatureSettingError> {
+        self.config = TonemapConfig {
+            contrast: setting_f32(settings, "contrast")?,
+        };
+        Ok(())
     }
 
     fn event(&self) -> Option<RenderPassEvent> {

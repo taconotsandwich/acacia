@@ -9,7 +9,7 @@ pub fn aa_config(mode: Option<i64>) -> acacia_loader::RendererManifest {
     let config = acacia_render::config::AcaciaRendererConfig {
         asset_type: Some("AcaciaRenderer3DAsset".into()),
         rendering_path: None,
-        isometric_angle: None,
+        settings: Default::default(),
         features: mode
             .into_iter()
             .map(|mode| {

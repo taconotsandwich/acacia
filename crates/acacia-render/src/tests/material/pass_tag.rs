@@ -132,7 +132,7 @@ fn every_renderer_skips_a_custom_tag_and_the_build_reports_it_undrawn() {
                 pipeline: crate::AcaciaRendererConfig {
                     asset_type: Some("AcaciaRenderer3DAsset".to_string()),
                     rendering_path: None,
-                    isometric_angle: None,
+                    settings: acacia_binary::Table::new(),
                     features: Vec::new(),
                 }
                 .to_binary()

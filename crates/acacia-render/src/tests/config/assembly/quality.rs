@@ -17,7 +17,7 @@ fn counting_registry() -> (RenderFeatureConstructorRegistry, Arc<AtomicUsize>) {
     let mut registry = RenderFeatureConstructorRegistry::new();
     for id in FEATURES {
         let constructed = Arc::clone(&constructed);
-        registry.register(id, move |_settings, _context| {
+        registry.register(RenderFeatureDescriptor::new(id, "PresenceFeatureAsset"), move |_kind| {
             constructed.fetch_add(1, Ordering::Relaxed);
             Ok(presence(id))
         });

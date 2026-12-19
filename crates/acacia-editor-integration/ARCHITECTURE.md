@@ -22,7 +22,7 @@ Package: none. Zone: dev.
 | `tests/integration/behavior_authored.rs` | Authored C# behavior scripts and CoreCLR host fixtures |
 | `tests/integration/core_vertical.rs` | Runtime and authoring vertical slice across audio, input, 3D physics, and 3D rendering |
 | `tests/integration/editor_physics3d` | Live 3D physics authoring, clock stepping, and enter hooks |
-| `tests/integration/editor_rendering_dimensions` | 2D/3D camera asset fields, rows, renderers, and live targets |
+| `tests/integration/editor_rendering_dimensions` | 2D/3D camera asset fields, rows, renderers, and live targets; new renderer and feature assets compile to the defaults their packages register |
 | `tests/integration/editor_section_enable.rs` | Authoring component section enable/disable round-trips |
 | `tests/integration/editor_tweening.rs` | Tween runtime setup in Play |
 | `tests/integration/editor_ux_snapshots` | Editor host UX contract `insta` snapshots and `.snap` fixtures |

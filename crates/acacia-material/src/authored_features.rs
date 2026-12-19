@@ -1,147 +1,137 @@
-//! Constructors for the authored render features `acacia-material` (together with
-//! `acacia-post`'s `post3d` passes and the `acacia-render3d` crate) implements.
+//! The authored render features of 3D renderers: the ones `acacia-material`
+//! implements, `acacia-post`'s `post3d` passes and `acacia-render3d`'s
+//! indirect draws.
 //!
 //! [`register_authored_feature_constructors`] fills the world's
-//! [`RenderFeatureConstructorRegistry`] with a constructor for every catalog
-//! feature whose `required_package` is `acacia-rendering3d`. It is called from
-//! `UnlitPlugin` build -- the base plugin every render3d composition adds -- so an
-//! authored pipeline can construct exactly the 3D features this package
-//! composition compiles in. The dimension-neutral post effects register
-//! themselves from `acacia-post`.
+//! [`RenderFeatureConstructorRegistry`] with the descriptor and constructor
+//! of each. It is called from `UnlitPlugin` build -- the base plugin every
+//! render3d composition adds -- so an authored renderer can construct exactly
+//! the 3D features this package composition compiles in. The post effects
+//! of either camera kind register themselves from `acacia-post`. The
+//! features zones blend declare their zone override, which must be the
+//! blendable part of the feature's settings.
 
 use acacia_post::{
     AcaciaDepthCopyFeature, AcaciaDepthOfFieldFeature, AcaciaMotionBlurFeature, AcaciaSsaoFeature,
-    AcaciaTemporalAntiAliasingFeature, DepthOfFieldConfig, MotionBlurConfig, SsaoConfig, TemporalAntiAliasingConfig,
-    TemporalAntiAliasingQuality,
+    AcaciaTemporalAntiAliasingFeature, AcaciaVolumetricFeature, DepthOfFieldOverride, MotionBlurOverride,
 };
+use acacia_render::CameraSourceKind;
 use acacia_render::config::RenderFeatureConstructorRegistry;
-use acacia_render::config::settings::{setting_f32, setting_f32_in_range, setting_u32, setting_u32_at_least};
-use acacia_render3d::{AcaciaIndirectDrawFeature, indirect_draw_config_from_settings};
+use acacia_render3d::AcaciaIndirectDrawFeature;
+use acacia_zone::ZoneOverride;
 
 use crate::{
-    AcaciaDecalFeature, AcaciaDeferredLightingFeature, AcaciaGBufferFeature, AcaciaLightClustersFeature,
-    AcaciaOpaqueFeature, AcaciaShadowFeature, AcaciaSkyFeature, AcaciaTransparentFeature, LightClustersConfig,
+    AcaciaContactShadowFeature, AcaciaDecalFeature, AcaciaDeferredLightingFeature, AcaciaGBufferFeature,
+    AcaciaLightClustersFeature, AcaciaOpaqueFeature, AcaciaShadowFeature, AcaciaSkyFeature, AcaciaSubsurfaceFeature,
+    AcaciaTransparentFeature, ContactShadowOverride,
 };
 
-/// Register every `acacia-rendering3d` catalog feature's constructor into `registry`.
+/// Register the descriptor and constructor of every feature a 3D renderer
+/// can author that this package composition draws into `registry`.
 pub fn register_authored_feature_constructors(registry: &mut RenderFeatureConstructorRegistry) {
-    registry.register("acacia::shadow", |_settings, _context| {
-        Ok(Box::new(AcaciaShadowFeature))
-    });
-    registry.register("acacia::light_clusters", |settings, _context| {
-        let config = LightClustersConfig {
-            tile_size: setting_u32_at_least(settings, "tile_size", 16, 1)?,
-            cluster_count_z: setting_u32_at_least(settings, "cluster_count_z", 24, 1)?,
-            max_lights_per_cluster: setting_u32_at_least(settings, "max_lights_per_cluster", 64, 1)?,
-        };
-        Ok(Box::new(AcaciaLightClustersFeature::with_config(config)))
-    });
-    registry.register("acacia::opaque", |_settings, _context| {
-        Ok(Box::new(AcaciaOpaqueFeature))
-    });
-    registry.register("acacia::transparent", |_settings, _context| {
-        Ok(Box::new(AcaciaTransparentFeature))
-    });
-    registry.register("acacia::gbuffer", |_settings, _context| {
-        Ok(Box::new(AcaciaGBufferFeature))
-    });
-    registry.register("acacia::depth_copy", |_settings, _context| {
-        Ok(Box::new(AcaciaDepthCopyFeature))
-    });
-    registry.register("acacia::decal", |_settings, _context| {
-        Ok(Box::new(AcaciaDecalFeature::new()))
-    });
-    registry.register("acacia::ssao", |settings, _context| {
-        let config = SsaoConfig {
-            radius: setting_f32(settings, "radius", SsaoConfig::default().radius)?,
-            bias: setting_f32(settings, "bias", SsaoConfig::default().bias)?,
-            sample_count: setting_u32(settings, "sample_count", SsaoConfig::default().sample_count)?,
-            enabled: true,
-            history_weight: setting_f32(settings, "history_weight", SsaoConfig::default().history_weight)?,
-        };
-        Ok(Box::new(AcaciaSsaoFeature::with_config(config)))
-    });
-    registry.register("acacia::contact_shadow", |settings, _context| {
-        Ok(Box::new(crate::AcaciaContactShadowFeature::with_config(
-            crate::ContactShadowConfig::from_settings(settings)?,
-        )))
-    });
-    registry.register("acacia::deferred_lighting", |_settings, _context| {
-        Ok(Box::new(AcaciaDeferredLightingFeature))
-    });
-    registry.register("acacia::subsurface", |_settings, _context| {
-        Ok(Box::new(crate::AcaciaSubsurfaceFeature::new()))
-    });
-    registry.register("acacia::depth_of_field", |settings, _context| {
-        Ok(Box::new(AcaciaDepthOfFieldFeature::with_config(DepthOfFieldConfig {
-            max_blur_radius: setting_f32_in_range(
-                settings,
-                "max_blur_radius",
-                DepthOfFieldConfig::default().max_blur_radius,
-                0.0,
-                0.1,
-            )?,
-        })))
-    });
-    registry.register("acacia::motion_blur", |settings, _context| {
-        let defaults = MotionBlurConfig::default();
-        let sample_count = setting_u32(settings, "sample_count", defaults.sample_count)?;
-        if !(4..=64).contains(&sample_count) {
-            return Err("setting \"sample_count\" must be between 4 and 64".into());
-        }
-        let config = MotionBlurConfig {
-            amount: setting_f32_in_range(settings, "amount", defaults.amount, 0.0, 1.0)?,
-            max_blur_radius: setting_f32_in_range(settings, "max_blur_radius", defaults.max_blur_radius, 0.0, 0.1)?,
-            sample_count,
-        };
-        Ok(Box::new(AcaciaMotionBlurFeature::with_config(config)))
-    });
-    registry.register("acacia::temporal_anti_aliasing", |settings, _context| {
-        let defaults = TemporalAntiAliasingConfig::default();
-        let quality = setting_u32(settings, "quality", defaults.quality.index())?;
-        let quality = TemporalAntiAliasingQuality::from_index(quality)
-            .ok_or_else(|| format!("setting \"quality\" must be 0 (Low), 1 (Medium) or 2 (High); got {quality}"))?;
-        let config = TemporalAntiAliasingConfig {
-            quality,
-            sharpness: setting_f32_in_range(settings, "sharpness", defaults.sharpness, 0.0, 1.0)?,
-            current_frame_weight: setting_f32_in_range(
-                settings,
-                "current_frame_weight",
-                defaults.current_frame_weight,
-                0.01,
-                1.0,
-            )?,
-            anti_flicker: setting_f32_in_range(settings, "anti_flicker", defaults.anti_flicker, 0.0, 1.0)?,
-        };
-        Ok(Box::new(AcaciaTemporalAntiAliasingFeature::with_config(config)))
-    });
-    registry.register("acacia::volumetric", |settings, _context| {
-        for key in settings.keys() {
-            if !["grid_width", "grid_height", "depth_slices"].contains(&key.as_str()) {
-                return Err(format!("unknown volumetric quality setting {key}").into());
-            }
-        }
-        use acacia_render::config::settings::setting_u32_in_range;
-        let grid_size = glam::UVec3::new(
-            setting_u32_in_range(settings, "grid_width", 160, 1, 256)?,
-            setting_u32_in_range(settings, "grid_height", 90, 1, 256)?,
-            setting_u32_in_range(settings, "depth_slices", 64, 1, 256)?,
-        );
-        Ok(Box::new(acacia_post::AcaciaVolumetricFeature::with_config(
-            acacia_post::VolumetricConfig {
-                grid_size,
-                enabled: true,
-            },
-        )))
-    });
-    registry.register("acacia::sky", |settings, _context| {
-        Ok(Box::new(AcaciaSkyFeature::from_settings(settings)?))
-    });
-    registry.register("acacia::indirect_draw", |settings, _context| {
-        Ok(Box::new(AcaciaIndirectDrawFeature::with_config(
-            indirect_draw_config_from_settings(settings)?,
-        )))
-    });
+    const ONLY_3D: &[CameraSourceKind] = &[CameraSourceKind::Camera3D];
+    let blended = "a 3D zone override blends only its feature's blendable settings";
+    registry
+        .register_feature(|| AcaciaShadowFeature, "AcaciaShadowFeatureAsset", ONLY_3D, None)
+        .expect(blended);
+    registry
+        .register_feature(
+            AcaciaLightClustersFeature::new,
+            "AcaciaLightClustersFeatureAsset",
+            ONLY_3D,
+            None,
+        )
+        .expect(blended);
+    registry
+        .register_feature(|| AcaciaOpaqueFeature, "AcaciaOpaqueFeatureAsset", ONLY_3D, None)
+        .expect(blended);
+    registry
+        .register_feature(
+            || AcaciaTransparentFeature,
+            "AcaciaTransparentFeatureAsset",
+            ONLY_3D,
+            None,
+        )
+        .expect(blended);
+    registry
+        .register_feature(|| AcaciaGBufferFeature, "AcaciaGBufferFeatureAsset", ONLY_3D, None)
+        .expect(blended);
+    registry
+        .register_feature(|| AcaciaDepthCopyFeature, "AcaciaDepthCopyFeatureAsset", ONLY_3D, None)
+        .expect(blended);
+    registry
+        .register_feature(AcaciaDecalFeature::new, "AcaciaDecalFeatureAsset", ONLY_3D, None)
+        .expect(blended);
+    registry
+        .register_feature(AcaciaSsaoFeature::new, "AcaciaSsaoFeatureAsset", ONLY_3D, None)
+        .expect(blended);
+    registry
+        .register_feature(
+            AcaciaContactShadowFeature::new,
+            "AcaciaContactShadowFeatureAsset",
+            ONLY_3D,
+            Some(&ContactShadowOverride::schema()),
+        )
+        .expect(blended);
+    registry
+        .register_feature(
+            || AcaciaDeferredLightingFeature,
+            "AcaciaDeferredLightingFeatureAsset",
+            ONLY_3D,
+            None,
+        )
+        .expect(blended);
+    registry
+        .register_feature(
+            AcaciaSubsurfaceFeature::new,
+            "AcaciaSubsurfaceFeatureAsset",
+            ONLY_3D,
+            None,
+        )
+        .expect(blended);
+    registry
+        .register_feature(
+            AcaciaDepthOfFieldFeature::new,
+            "AcaciaDepthOfFieldFeatureAsset",
+            ONLY_3D,
+            Some(&DepthOfFieldOverride::schema()),
+        )
+        .expect(blended);
+    registry
+        .register_feature(
+            AcaciaMotionBlurFeature::new,
+            "AcaciaMotionBlurFeatureAsset",
+            ONLY_3D,
+            Some(&MotionBlurOverride::schema()),
+        )
+        .expect(blended);
+    registry
+        .register_feature(
+            AcaciaTemporalAntiAliasingFeature::new,
+            "AcaciaTemporalAntiAliasingFeatureAsset",
+            ONLY_3D,
+            None,
+        )
+        .expect(blended);
+    registry
+        .register_feature(
+            AcaciaVolumetricFeature::new,
+            "AcaciaVolumetricFeatureAsset",
+            ONLY_3D,
+            None,
+        )
+        .expect(blended);
+    registry
+        .register_feature(AcaciaSkyFeature::default, "AcaciaSkyFeatureAsset", ONLY_3D, None)
+        .expect(blended);
+    registry
+        .register_feature(
+            AcaciaIndirectDrawFeature::new,
+            "AcaciaIndirectDrawFeatureAsset",
+            ONLY_3D,
+            None,
+        )
+        .expect(blended);
 }
 
 #[cfg(test)]

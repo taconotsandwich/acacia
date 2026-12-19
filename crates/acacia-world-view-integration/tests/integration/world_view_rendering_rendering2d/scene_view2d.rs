@@ -32,7 +32,7 @@ fn a_no_post_scene_view_keeps_authored_renderer_flags_in_either_setup_order() {
     let config = AcaciaRendererConfig {
         asset_type: Some("AcaciaRenderer2DAsset".into()),
         rendering_path: None,
-        isometric_angle: Some(30.0),
+        settings: acacia_binary::Table::from([("isometric_angle".to_owned(), acacia_binary::Value::Float(30.0))]),
         features: vec![AcaciaRenderFeatureConfig {
             id: "acacia::sprites".into(),
             enabled: false,

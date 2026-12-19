@@ -9,7 +9,9 @@ pub mod mesh;
 pub mod mesh_renderer;
 pub mod overlays;
 mod registration;
-mod render_pipeline;
+#[cfg(test)]
+#[path = "tests/render_pipeline/mod.rs"]
+mod render_pipeline_tests;
 #[cfg(feature = "test-fixtures")]
 mod tween_test_fixtures;
 #[cfg(feature = "test-fixtures")]

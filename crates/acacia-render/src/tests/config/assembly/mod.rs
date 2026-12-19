@@ -6,6 +6,7 @@ use acacia_core::AssetReferenceResolution;
 use acacia_loader::BakedRenderer;
 
 use super::*;
+use crate::config::RenderFeatureDescriptor;
 use crate::graph::RenderGraph;
 use crate::{AcaciaRenderFeature, AcaciaRenderFeatureConfig, RenderPassEvent, RenderingPath, RenderingPaths};
 
@@ -56,7 +57,9 @@ fn presence(id: &'static str) -> Box<dyn AcaciaRenderFeature> {
 fn presence_registry(ids: &[&'static str]) -> RenderFeatureConstructorRegistry {
     let mut registry = RenderFeatureConstructorRegistry::new();
     for &id in ids {
-        registry.register(id, move |_settings, _context| Ok(presence(id)));
+        registry.register(RenderFeatureDescriptor::new(id, "PresenceFeatureAsset"), move |_kind| {
+            Ok(presence(id))
+        });
     }
     registry
 }
@@ -65,7 +68,7 @@ fn renderer_config(asset_type: &str, features: &[&str]) -> AcaciaRendererConfig 
     AcaciaRendererConfig {
         asset_type: Some(asset_type.to_string()),
         rendering_path: None,
-        isometric_angle: None,
+        settings: Table::new(),
         features: features
             .iter()
             .map(|id| AcaciaRenderFeatureConfig {
@@ -351,16 +354,17 @@ fn two_defaults_of_one_kind_are_an_error_that_changes_nothing() {
 
 #[test]
 fn a_kind_applies_its_default_through_its_settings_hooks() {
-    struct Applied(Vec<Option<f32>>);
+    struct Applied(Vec<Option<f64>>);
     impl acacia_ecs::Resource for Applied {}
     fn record(world: &mut World, config: &AcaciaRendererConfig) {
         if world.get_resource::<Applied>().is_none() {
             world.insert_resource(Applied(Vec::new()));
         }
-        world.resource_mut::<Applied>().0.push(config.isometric_angle);
+        let angle = config.settings.get("isometric_angle").and_then(Value::as_float);
+        world.resource_mut::<Applied>().0.push(angle);
     }
     let mut config = renderer_config("AcaciaRenderer2DAsset", &[]);
-    config.isometric_angle = Some(30.0);
+    config.settings = Table::from([("isometric_angle".to_owned(), Value::Float(30.0))]);
     let iso = bake("iso-2d", &config);
     let main = baked("main-3d", "AcaciaRenderer3DAsset", &[]);
     let mut world = World::new();
@@ -387,7 +391,7 @@ fn pipeline_config(features: Vec<AcaciaRenderFeatureConfig>) -> AcaciaRendererCo
     AcaciaRendererConfig {
         asset_type: None,
         rendering_path: None,
-        isometric_angle: None,
+        settings: Table::new(),
         features,
     }
 }
@@ -436,7 +440,23 @@ fn probe_registry(log: &BuildLog) -> RenderFeatureConstructorRegistry {
     for id in ["acacia::bloom", "acacia::tonemap"] {
         let log = Arc::clone(log);
         let serials = Arc::clone(&serials);
-        registry.register(id, move |_settings, _context| {
+        let intensity = acacia_core::SettingField::new(
+            "intensity".to_owned(),
+            acacia_core::SettingValueKind::F32,
+            acacia_core::SettingValue::F32(1.0),
+            acacia_core::SettingBlend::Lerp,
+            "Intensity".to_owned(),
+            String::new(),
+            None,
+            Vec::new(),
+            None,
+            None,
+            Vec::new(),
+        )
+        .unwrap();
+        let schema = acacia_core::SettingSchema::new(id.to_owned(), vec![intensity]).unwrap();
+        let descriptor = RenderFeatureDescriptor::new(id, "ProbeFeatureAsset").with_settings(schema);
+        registry.register(descriptor, move |_kind| {
             Ok(Box::new(ProbeFeature {
                 id,
                 serial: serials.fetch_add(1, Ordering::Relaxed) + 1,

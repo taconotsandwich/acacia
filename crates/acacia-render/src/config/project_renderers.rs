@@ -6,7 +6,7 @@ use acacia_binary::Table;
 use acacia_core::AssetId;
 use acacia_loader::{BakedQualityLevel, BakedRenderer, RendererManifest};
 
-use super::{AcaciaRendererConfig, RenderConfigError, authored_feature_required_package, compile_authored_renderer};
+use super::{RenderConfigError, RenderFeatureConstructorRegistry, compile_authored_renderer};
 use crate::camera_source::CameraSourceKind;
 use crate::settings::{AcaciaRenderPipelineAsset, AcaciaRenderQualityLevel};
 use crate::{AcaciaRenderer2DId, AcaciaRenderer3DId};
@@ -43,17 +43,6 @@ pub enum ProjectRendererCompileError {
         #[source]
         source: RenderConfigError,
     },
-    #[error(
-        "project renderer '{renderer}' authors feature '{feature_id}', whose implementation \
-         ships in the '{required_package}' engine package, but this build does not enable it. \
-         Either add the '{required_package}' package to the build, or remove '{feature_id}' \
-         from the authored renderer."
-    )]
-    MissingRequiredPackage {
-        renderer: AssetId,
-        feature_id: String,
-        required_package: &'static str,
-    },
     #[error("failed to encode compiled project renderer '{id}': {source}")]
     EncodeRenderer {
         id: AssetId,
@@ -63,18 +52,21 @@ pub enum ProjectRendererCompileError {
 }
 
 /// Bake the camera renderers of the project at `project_dir` for a game that
-/// enables `engine_packages`. Every registered renderer of a camera kind the
+/// enables `engine_packages`, whose render packages registered their
+/// features into `features`. Every registered renderer of a camera kind the
 /// game draws is baked, together with the kind's default from the
 /// `render_pipeline` project settings. Each renderer and its feature assets
 /// resolve through the project asset registry and go through the authoring
-/// compiler. A kind with no default bakes none, and the runtime keeps its
-/// plugin-assembled default pipeline for it. Each quality level bakes its
-/// defaults of the kinds the game draws and its substitutions of their
-/// renderers; a substitute must be a registered renderer of the same kind.
+/// compiler, which accepts the features `features` holds. A kind with no
+/// default bakes none, and the runtime keeps its plugin-assembled default
+/// pipeline for it. Each quality level bakes its defaults of the kinds the
+/// game draws and its substitutions of their renderers; a substitute must be
+/// a registered renderer of the same kind.
 pub fn compile_project_renderers(
     project_dir: &Path,
     target: &ImportTarget,
     engine_packages: &[String],
+    features: &RenderFeatureConstructorRegistry,
 ) -> Result<RendererManifest, ProjectRendererCompileError> {
     let settings_path = project_dir.join("settings/project/render_pipeline.acaciadata");
     let settings = if settings_path.is_file() {
@@ -132,7 +124,7 @@ pub fn compile_project_renderers(
         });
     }
     for id in ids {
-        let pipeline = compile_project_renderer(project_dir, store.registry(), engine_packages, id)?;
+        let pipeline = compile_project_renderer(project_dir, store.registry(), features, id)?;
         manifest.renderers.push(BakedRenderer { id, pipeline });
     }
     Ok(manifest)
@@ -183,48 +175,19 @@ fn bake_quality_level(
 fn compile_project_renderer(
     project_dir: &Path,
     registry: &AssetRegistry,
-    engine_packages: &[String],
+    features: &RenderFeatureConstructorRegistry,
     id: AssetId,
 ) -> Result<Vec<u8>, ProjectRendererCompileError> {
     let renderer_table = registered_asset_table(registry, project_dir, id)?;
-    let config = compile_authored_renderer(&renderer_table, |feature_ref| {
+    let config = compile_authored_renderer(&renderer_table, features, |feature_ref| {
         parse_asset_reference(feature_ref)
             .and_then(|feature| registered_asset_table(registry, project_dir, feature))
             .map_err(|error| Box::new(error) as Box<dyn std::error::Error + Send + Sync>)
     })
     .map_err(|source| ProjectRendererCompileError::CompileRenderer { id, source })?;
-    validate_renderer_packages(engine_packages, &config, id)?;
     config
         .to_binary()
         .map_err(|source| ProjectRendererCompileError::EncodeRenderer { id, source })
-}
-
-/// Reject a compiled renderer the game cannot honor at runtime, before its
-/// payload is baked into the manifest.
-///
-/// Every authored feature's concrete `AcaciaRenderFeature` is implemented by exactly
-/// one engine package (the render catalog records which). If the game has not
-/// enabled that package, the runtime's boot-time feature builder has no way to
-/// construct the feature -- the authored renderer would fail at player startup
-/// rather than at build. So catch it here with an actionable message.
-fn validate_renderer_packages(
-    engine_packages: &[String],
-    config: &AcaciaRendererConfig,
-    renderer: AssetId,
-) -> Result<(), ProjectRendererCompileError> {
-    for feature in &config.features {
-        let Some(required_package) = authored_feature_required_package(&feature.id) else {
-            continue;
-        };
-        if !engine_packages.iter().any(|package| package == required_package) {
-            return Err(ProjectRendererCompileError::MissingRequiredPackage {
-                renderer,
-                feature_id: feature.id.clone(),
-                required_package,
-            });
-        }
-    }
-    Ok(())
 }
 
 /// A registry type name without the managed namespace authored data may carry.

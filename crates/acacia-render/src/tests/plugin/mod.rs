@@ -63,7 +63,7 @@ fn the_render_core_switches_the_quality_level_at_the_start_of_the_next_frame() {
     let renderer = crate::AcaciaRendererConfig {
         asset_type: Some("AcaciaRenderer3DAsset".to_string()),
         rendering_path: None,
-        isometric_angle: None,
+        settings: acacia_binary::Table::new(),
         features: Vec::new(),
     };
     let manifest = acacia_loader::RendererManifest {

@@ -65,7 +65,10 @@ fn a_registration_after_assembly_is_logged_with_its_id() {
     let mut world = World::new();
     world.insert_resource(AcaciaRenderer::new());
     let before = logged(|| {
-        RenderFeatureConstructorRegistry::ensure_in(&mut world).register("acacia::early", |_, _| Ok(presence("early")));
+        RenderFeatureConstructorRegistry::ensure_in(&mut world).register(
+            RenderFeatureDescriptor::new("acacia::early", "EarlyFeatureAsset"),
+            |_| Ok(presence("early")),
+        );
     });
     assert!(
         before.is_empty(),
@@ -74,7 +77,10 @@ fn a_registration_after_assembly_is_logged_with_its_id() {
 
     let errors = logged(|| {
         assemble_renderers(&mut world, &RendererManifest::default()).unwrap();
-        RenderFeatureConstructorRegistry::ensure_in(&mut world).register("acacia::late", |_, _| Ok(presence("late")));
+        RenderFeatureConstructorRegistry::ensure_in(&mut world)
+            .register(RenderFeatureDescriptor::new("acacia::late", "LateFeatureAsset"), |_| {
+                Ok(presence("late"))
+            });
         let renderers = world.resource_mut::<CameraRenderers>();
         renderers.register_kind_initializer(CameraSourceKind::Camera3D, insert_late);
         renderers.insert_kind(CameraSourceKind::Camera2D, AcaciaRenderer::new());

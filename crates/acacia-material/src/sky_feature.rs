@@ -1,10 +1,13 @@
 use std::sync::Arc;
 
+use acacia_core::{SettingBlock, SettingSchema};
 use acacia_ecs::{Resource, World};
 use acacia_gpu::GpuDevice;
 use acacia_render::RenderPassEvent;
 use acacia_render::RenderTargetSettings;
 use acacia_render::camera::CurrentRenderCameraOutput;
+use acacia_render::config::FeatureSettingError;
+use acacia_render::config::settings::{enum_field, setting_enum, setting_u32, u32_field};
 use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot};
 use acacia_render::graph::RenderGraph;
 use acacia_render3d::skybox::Skybox;
@@ -33,62 +36,40 @@ impl Default for AcaciaSkyFeature {
     }
 }
 
-/// Error parsing authored settings for [`AcaciaSkyFeature`].
-#[derive(Debug, Clone, PartialEq)]
-pub enum SkyFeatureSettingsError {
-    UnknownSetting(String),
-    Setting(acacia_render::RenderSettingError),
-    InvalidEnvironmentUpdate(&'static str),
-    InvalidCloudQuality(&'static str),
-}
-
-impl std::fmt::Display for SkyFeatureSettingsError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::UnknownSetting(key) => write!(f, "unknown sky setting '{key}'"),
-            Self::Setting(error) => error.fmt(f),
-            Self::InvalidEnvironmentUpdate(message) | Self::InvalidCloudQuality(message) => f.write_str(message),
-        }
-    }
-}
-
-impl std::error::Error for SkyFeatureSettingsError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::Setting(error) => Some(error),
-            _ => None,
-        }
-    }
-}
-
-impl From<acacia_render::RenderSettingError> for SkyFeatureSettingsError {
-    fn from(error: acacia_render::RenderSettingError) -> Self {
-        Self::Setting(error)
-    }
-}
-
-impl AcaciaSkyFeature {
-    pub fn from_settings(settings: &acacia_binary::Table) -> Result<Self, SkyFeatureSettingsError> {
-        use acacia_render::config::settings::{setting_u32, setting_u32_in_range};
-
-        for key in settings.keys() {
-            if !["aerial_slices", "environment_update", "clouds_quality"].contains(&key.as_str()) {
-                return Err(SkyFeatureSettingsError::UnknownSetting(key.clone()));
-            }
-        }
-        Ok(Self {
-            aerial_slices: setting_u32_in_range(settings, "aerial_slices", 32, 1, 128)?,
-            environment_update: SkyEnvironmentUpdate::try_from(setting_u32(settings, "environment_update", 0)?)
-                .map_err(SkyFeatureSettingsError::InvalidEnvironmentUpdate)?,
-            clouds_quality: CloudQuality::try_from(setting_u32(settings, "clouds_quality", 0)?)
-                .map_err(SkyFeatureSettingsError::InvalidCloudQuality)?,
-        })
-    }
-}
-
 impl AcaciaRenderFeature for AcaciaSkyFeature {
     fn id(&self) -> &'static str {
         "acacia::sky"
+    }
+
+    fn settings_schema(&self) -> SettingSchema {
+        SettingSchema::new(
+            self.id().to_owned(),
+            vec![
+                u32_field("aerial_slices", 32, 1, Some(128)),
+                enum_field("environment_update", 0, &["OnChange", "EveryFrame"]),
+                enum_field("clouds_quality", 0, &["Reference", "Low", "Medium", "High"]),
+            ],
+        )
+        .expect("sky settings schema")
+    }
+
+    fn apply_settings(&mut self, settings: &SettingBlock) -> Result<(), FeatureSettingError> {
+        let member = |name: &str| -> Result<u32, FeatureSettingError> {
+            Ok(u32::try_from(setting_enum(settings, name)?).unwrap_or_default())
+        };
+        fn unsupported(key: &'static str) -> impl Fn(&'static str) -> FeatureSettingError {
+            move |reason| FeatureSettingError::UnsupportedValue {
+                key: key.to_owned(),
+                reason: reason.to_owned(),
+            }
+        }
+        *self = Self {
+            aerial_slices: setting_u32(settings, "aerial_slices")?,
+            environment_update: SkyEnvironmentUpdate::try_from(member("environment_update")?)
+                .map_err(unsupported("environment_update"))?,
+            clouds_quality: CloudQuality::try_from(member("clouds_quality")?).map_err(unsupported("clouds_quality"))?,
+        };
+        Ok(())
     }
 
     fn event(&self) -> Option<RenderPassEvent> {

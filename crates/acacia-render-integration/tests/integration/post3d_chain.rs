@@ -137,7 +137,7 @@ fn authored_3d_ui_chain() -> AcaciaRendererConfig {
     AcaciaRendererConfig {
         asset_type: Some("AcaciaRenderer3DAsset".to_string()),
         rendering_path: None,
-        isometric_angle: None,
+        settings: Default::default(),
         features: [
             "acacia::ui_world_space",
             "acacia::ui_screen_camera",

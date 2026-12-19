@@ -8,6 +8,9 @@
 //! 3. `bloom_combine` adds the blurred bloom into a full-resolution
 //!    `bloomed_hdr` target.
 
+use acacia_core::{SettingBlock, SettingSchema};
+use acacia_render::config::FeatureSettingError;
+use acacia_render::config::settings::{f32_field, setting_f32, setting_u32, u32_field};
 use std::sync::Arc;
 
 use acacia_ecs::World;
@@ -129,6 +132,30 @@ impl AcaciaRenderFeature for AcaciaBloomFeature {
 
     fn id(&self) -> &'static str {
         "acacia::bloom"
+    }
+
+    fn settings_schema(&self) -> SettingSchema {
+        SettingSchema::new(
+            self.id().to_owned(),
+            vec![
+                f32_field("threshold", 1.0, Some(0.0), None),
+                f32_field("intensity", 0.8, Some(0.0), None),
+                f32_field("scatter", 0.7, Some(0.0), Some(1.0)),
+                u32_field("max_iterations", 6, 1, None),
+            ],
+        )
+        .expect("bloom settings schema")
+    }
+
+    fn apply_settings(&mut self, settings: &SettingBlock) -> Result<(), FeatureSettingError> {
+        self.config = BloomConfig {
+            enabled: true,
+            threshold: setting_f32(settings, "threshold")?,
+            intensity: setting_f32(settings, "intensity")?,
+            scatter: setting_f32(settings, "scatter")?,
+            max_iterations: setting_u32(settings, "max_iterations")?,
+        };
+        Ok(())
     }
 
     fn event(&self) -> Option<RenderPassEvent> {

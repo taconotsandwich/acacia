@@ -40,8 +40,12 @@ public sealed class AcaciaRenderer2DAsset : AcaciaRendererAsset
 
     protected override void AddRendererSpecificConfig(Dictionary<string, object> config)
     {
-        config["isometric_angle"] = _isometricAngle;
+        config["settings"] = RendererSettings(_isometricAngle);
     }
+
+    /// <summary>The 2D camera kind's renderer settings, as the native renderer config holds them.</summary>
+    private static Dictionary<string, object> RendererSettings(float isometricAngle) =>
+        new(StringComparer.Ordinal) { ["isometric_angle"] = isometricAngle };
 
     internal static byte[] CreateDefaultConfigPayload(bool includeUI = true)
     {
@@ -49,7 +53,7 @@ public sealed class AcaciaRenderer2DAsset : AcaciaRendererAsset
         var config = new Dictionary<string, object>(StringComparer.Ordinal)
         {
             ["type"] = nameof(AcaciaRenderer2DAsset),
-            ["isometric_angle"] = renderer.IsometricAngle,
+            ["settings"] = RendererSettings(renderer.IsometricAngle),
         };
         var features = new List<object>();
         AddDefaultFeature(features, AcaciaRenderFeatureIdValues.Sprites);

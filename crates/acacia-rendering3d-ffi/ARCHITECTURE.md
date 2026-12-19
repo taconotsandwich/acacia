@@ -8,7 +8,8 @@ Package: `acacia-rendering3d`. Zone: runtime.
 ## Responsibilities
 
 - Exports camera, light, probe, material, mesh, renderer, decal, line and
-  trail access, and the 3D prepare hook of the render pipeline.
+  trail access. A replaced 3D renderer's shadows apply through the
+  Camera3D settings hook `acacia-material` registers, not here.
 
 ## Layout
 
@@ -16,7 +17,7 @@ Package: `acacia-rendering3d`. Zone: runtime.
 |---|---|
 | `camera`, `light`, `material`, `mesh`, `mesh_renderer`, `line_renderer`, `trail_renderer` | The exports of one component family each |
 | `commands`, `overlays` | `Render3dCommand`, applied after script dispatch; pending values a script reads back |
-| `component_probe`, `loaded_assets`, `render_pipeline` | Component existence by kind; loaded mesh and material info; the prepare hook for `acacia::shadow` and `acacia::indirect_draw` |
+| `component_probe`, `loaded_assets` | Component existence by kind; loaded mesh and material info |
 | `ffi_types` | Includes `src/ffi_types_rendering3d.rs`, written by `acacia-bindgen` |
 
 ## Key types
@@ -32,10 +33,7 @@ Package: `acacia-rendering3d`. Zone: runtime.
    renderer writes as a `Render3dCommand` (`push_domain_command`), probe,
    line and trail writes through `push_world_command`. Camera, reflection
    probe and line point getters read the overlay first.
-3. The prepare hook parses every setting before it returns, so a bad one
-   rejects the pipeline whole; the rebuild calls
-   `init_gpu_pipeline_resources` and skips a world without GPU resources.
-4. Script-built meshes are validated here as well as in C#: in-range
+3. Script-built meshes are validated here as well as in C#: in-range
    triangles, and each optional channel one value per position or none.
 
 ## Dependencies
@@ -48,8 +46,10 @@ Package: `acacia-rendering3d`. Zone: runtime.
 
 ## Testing
 
-- `src/tests/` mirrors the modules, with `src/tests/gpu.rs` exercising
-  material pipeline rebuilds on a live GPU; `tests/integration/` covers
+- `src/tests/` mirrors the modules; `src/tests/render_pipeline/` replaces
+  the renderer through the shared export against the material and post
+  descriptors, and `src/tests/gpu.rs` checks that a replaced renderer's
+  shadows rebuild the material pipelines on a live GPU; `tests/integration/` covers
   line and trail renderers, and
   `domain_table_registers_every_no_mangle_export`.
 - Steps: `breadth.acacia-rendering3d-ffi`, `fast.bindgen-consistency`,

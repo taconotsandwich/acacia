@@ -185,8 +185,13 @@ pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
 
 impl PlayPresenter for GpuPresenter {
     fn renderers(&self, project_root: &Path, packages: &[String]) -> Result<RendererManifest, PlayError> {
-        acacia_render::config::compile_project_renderers(project_root, &acacia_asset::ImportTarget::editor(), packages)
-            .map_err(|error| PlayError::backend(format!("failed to compile the project's camera renderers: {error}")))
+        acacia_render::config::compile_project_renderers(
+            project_root,
+            &acacia_asset::ImportTarget::editor(),
+            packages,
+            &acacia_runtime::render_feature_registry(packages),
+        )
+        .map_err(|error| PlayError::backend(format!("failed to compile the project's camera renderers: {error}")))
     }
 
     fn device(&self, project_root: &Path, adapter: PlayAdapter) -> Result<PlayerGraphics, PlayError> {

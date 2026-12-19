@@ -24,7 +24,11 @@ public sealed class AcaciaRenderPipelineDefaultTests
         var renderer2D = new AcaciaRenderer2DAsset();
         Assert.Equal(nameof(AcaciaRenderer2DAsset), default2D["type"]);
         Assert.False(default2D.ContainsKey("rendering_path"));
-        Assert.Equal((double)renderer2D.IsometricAngle, Assert.IsType<double>(default2D["isometric_angle"]), 5);
+        Assert.Equal(
+            (double)renderer2D.IsometricAngle,
+            Assert.IsType<double>(TestDataPayload.Table(default2D, "settings")["isometric_angle"]),
+            5
+        );
         _ = TestDataPayload.Feature(default2D, AcaciaRenderFeatureIdValues.Sprites);
         _ = TestDataPayload.Feature(default2D, AcaciaRenderFeatureIdValues.Composite);
         _ = TestDataPayload.Feature(default2D, AcaciaRenderFeatureIdValues.UIOverlay);

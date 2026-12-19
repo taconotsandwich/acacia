@@ -13,8 +13,8 @@ Package: `acacia-ui`. Zone: runtime.
 - Owns the GPU side: pipelines, per-frame buffers, image textures, the
   text atlas binding and the material cache, all filled by
   `ui_gpu_upload_system`.
-- Implements the UI render features and registers their constructors
-  for the authored `acacia::ui_overlay`, `acacia::ui_screen_camera` and
+- Implements the UI render features and registers their descriptors
+  and constructors for the authored `acacia::ui_overlay`, `acacia::ui_screen_camera` and
   `acacia::ui_world_space` features.
 - Answers the renderer questions the mounting crates ask (camera
   viewports, view projection, world canvas placement) with its own

@@ -4,34 +4,26 @@ fn format_validation_errors(errors: &[PipelineValidationError]) -> String {
     errors.iter().map(ToString::to_string).collect::<Vec<_>>().join("; ")
 }
 
-/// Errors produced while validating or normalizing an authored render feature's
-/// settings table.
+/// A feature's or a renderer's settings that its schema, or the feature,
+/// refuses.
 #[derive(Debug, Clone, PartialEq, thiserror::Error)]
-pub enum FeatureSettingsError {
-    #[error("{authored_type} has unknown setting \"{key}\"")]
-    UnknownSetting { authored_type: &'static str, key: String },
-    #[error("setting \"lut\" uses unsupported LUT color grading")]
-    UnsupportedLutColorGrading,
-    #[error("setting \"{key}\" must be an unsigned integer")]
-    ExpectedUnsignedInteger { key: &'static str },
-    #[error("setting \"{key}\" is outside the u32 range")]
-    OutsideU32Range { key: &'static str },
-    #[error("setting \"{key}\" must be a number")]
-    ExpectedNumber { key: &'static str },
-    #[error("setting \"{key}\" must be finite")]
-    NonFiniteNumber { key: &'static str },
-    #[error("setting \"{key}\" must be between {min} and {max}")]
-    OutOfU32Range { key: &'static str, min: u32, max: u32 },
-    #[error("setting \"{key}\" has unsupported value {value}")]
-    UnsupportedEnumValue { key: &'static str, value: u32 },
-    #[error("setting \"{key}\" must be non-negative")]
-    NegativeNumber { key: &'static str },
-    #[error("setting \"{key}\" must be greater than zero")]
-    NonPositiveNumber { key: &'static str },
-    #[error("setting \"{key}\" must be between {min} and {max}")]
-    OutOfF32Range { key: &'static str, min: f32, max: f32 },
-    #[error("setting \"{key}\" must be a boolean")]
-    ExpectedBool { key: &'static str },
+pub enum FeatureSettingError {
+    /// The settings name a field the schema does not have.
+    #[error("{schema} has no setting \"{key}\"")]
+    UnknownSetting { schema: String, key: String },
+    /// A value the field's kind, range or enum domain refuses.
+    #[error("setting \"{key}\" of {schema} is invalid: {reason}")]
+    InvalidValue {
+        schema: String,
+        key: String,
+        reason: String,
+    },
+    /// A value the schema allows that the feature cannot use.
+    #[error("setting \"{key}\" is not supported: {reason}")]
+    UnsupportedValue { key: String, reason: String },
+    /// A zone override field that is not one the feature's schema blends.
+    #[error("zone override {zone} blends \"{key}\", which {schema} does not blend")]
+    UnblendableOverride { zone: String, schema: String, key: String },
 }
 
 /// Errors produced while decoding, encoding, compiling, validating, or merging
@@ -58,8 +50,11 @@ pub enum RenderConfigError {
     InvalidRenderingPath { value: i64 },
     #[error("renderer rendering_path must be 0, 1, or 2")]
     InvalidCompilerRenderingPath,
-    #[error("renderer isometric_angle must be finite and within [0, 90] degrees; got {angle}")]
-    InvalidIsometricAngle { angle: f32 },
+    #[error("renderer settings are invalid: {source}")]
+    InvalidRendererSettings {
+        #[source]
+        source: FeatureSettingError,
+    },
     #[error("renderer feature asset \"{reference}\" is listed more than once")]
     DuplicateFeatureAsset { reference: String },
     #[error("renderer feature asset \"{reference}\" failed to resolve: {source}")]
@@ -78,16 +73,11 @@ pub enum RenderConfigError {
     },
     #[error("renderer feature ID \"{feature_id}\" is listed more than once")]
     DuplicateFeatureId { feature_id: &'static str },
-    #[error("renderer feature asset \"{reference}\" uses unsupported feature \"{feature_id}\"")]
-    UnsupportedFeature {
-        reference: String,
-        feature_id: &'static str,
-    },
     #[error("renderer feature asset \"{reference}\" is invalid: {source}")]
     InvalidFeatureSettings {
         reference: String,
         #[source]
-        source: FeatureSettingsError,
+        source: FeatureSettingError,
     },
     #[error("renderer feature_assets must be an array")]
     InvalidFeatureAssetsField,

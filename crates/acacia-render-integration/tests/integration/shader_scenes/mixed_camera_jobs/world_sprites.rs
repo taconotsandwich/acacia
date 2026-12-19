@@ -32,13 +32,17 @@ fn author(app: &mut App, world_sprites: bool) {
                 .collect(),
         ),
     );
-    let config = compile_authored_renderer(&renderer, |reference| {
-        let mut feature = Table::new();
-        feature.insert("type".into(), Value::String(reference.into()));
-        let enabled = reference != "AcaciaWorldSpritesFeatureAsset" || world_sprites;
-        feature.insert("enabled".into(), Value::Boolean(enabled));
-        Ok(feature)
-    })
+    let config = compile_authored_renderer(
+        &renderer,
+        &app.world.resource::<RenderFeatureConstructorRegistry>(),
+        |reference| {
+            let mut feature = Table::new();
+            feature.insert("type".into(), Value::String(reference.into()));
+            let enabled = reference != "AcaciaWorldSpritesFeatureAsset" || world_sprites;
+            feature.insert("enabled".into(), Value::Boolean(enabled));
+            Ok(feature)
+        },
+    )
     .expect("the renderer compiles");
     apply_authored_pipeline(&mut app.world, &config).expect("the authored renderer applies");
 }

@@ -1,18 +1,29 @@
 use super::*;
-use acacia_render::config::authored_feature_catalog;
 
 #[test]
-fn registers_exactly_the_ui_catalog_features() {
+fn registers_the_ui_features_for_both_camera_kinds_by_their_asset_types() {
     let mut registry = RenderFeatureConstructorRegistry::new();
     register_authored_feature_constructors(&mut registry);
 
-    for descriptor in authored_feature_catalog() {
-        let expected = descriptor.required_package == "acacia-ui";
-        assert_eq!(
-            registry.contains(descriptor.feature_id),
-            expected,
-            "feature {} presence must match its acacia-ui ownership",
-            descriptor.feature_id
-        );
+    let described: Vec<_> = registry
+        .descriptors()
+        .iter()
+        .map(|descriptor| (descriptor.id(), descriptor.asset_type(), descriptor.kinds().len()))
+        .collect();
+    assert_eq!(
+        described,
+        [
+            ("acacia::ui_overlay", "AcaciaUIOverlayFeatureAsset", 2),
+            ("acacia::ui_screen_camera", "AcaciaUIScreenCameraFeatureAsset", 2),
+            ("acacia::ui_world_space", "AcaciaUIWorldSpaceFeatureAsset", 2),
+        ]
+    );
+    for kind in [CameraSourceKind::Camera3D, CameraSourceKind::Camera2D] {
+        for descriptor in registry.descriptors() {
+            let feature = registry
+                .construct(descriptor.id(), &Default::default(), kind)
+                .expect("each UI feature constructs for either kind");
+            assert_eq!(feature.id(), descriptor.id());
+        }
     }
 }

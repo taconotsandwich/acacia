@@ -27,6 +27,34 @@ pub(crate) fn add_post_plugins(app: &mut App, config: &RuntimeConfig) {
     packages::add_post_plugins(app, config);
 }
 
+/// The render features the player's plugins register for `engine_packages`,
+/// each with its descriptor: the features a baked renderer can name. A host
+/// that bakes a project's renderers before it builds the player's app, as
+/// the editor does for Play, compiles them against these.
+#[cfg(all(feature = "acacia-rendering", not(feature = "server")))]
+pub fn render_feature_registry(engine_packages: &[String]) -> acacia_render::config::RenderFeatureConstructorRegistry {
+    let mut registry = acacia_render::config::RenderFeatureConstructorRegistry::new();
+    let has = |id: &str| engine_packages.iter().any(|package| package == id);
+    let _ = (&mut registry, &has);
+    #[cfg(feature = "acacia-post")]
+    if has("acacia-post") {
+        acacia_post::register_authored_feature_constructors(&mut registry);
+    }
+    #[cfg(feature = "acacia-rendering3d")]
+    if has("acacia-rendering3d") {
+        acacia_material::register_authored_feature_constructors(&mut registry);
+    }
+    #[cfg(feature = "acacia-rendering2d")]
+    if has("acacia-rendering2d") {
+        acacia_render2d::register_authored_feature_constructors(&mut registry);
+    }
+    #[cfg(feature = "acacia-ui")]
+    if has("acacia-ui") {
+        acacia_ui_paint::register_authored_feature_constructors(&mut registry);
+    }
+    registry
+}
+
 /// Drive the core render pipeline for UI and 2D compositions without a 3D
 /// renderer. A 2D composition renders each active `Camera2D` as its own job.
 #[cfg(all(feature = "acacia-rendering", not(feature = "server")))]

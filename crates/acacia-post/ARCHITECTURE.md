@@ -8,9 +8,10 @@ Package: `acacia-post`. Zone: runtime.
 
 ## Responsibilities
 
-- Owns the post `AcaciaRenderFeature`s, their configs and GPU passes, and the
-  constructors that build the dimension-neutral ones from authored
-  pipelines (`register_authored_feature_constructors`).
+- Owns the post `AcaciaRenderFeature`s, their configs, settings schemas
+  (`settings_schema`, `apply_settings`) and GPU passes, and the descriptors
+  and constructors of the dimension-neutral ones authored pipelines name
+  (`register_authored_feature_constructors`).
 - Behind `post3d`: depth copy, the Hi-Z pyramid, GTAO (`AcaciaSsaoFeature`),
   screen-space reflections, froxel volumetric fog and its depth-aware
   apply, depth of field, motion blur, temporal anti-aliasing and the
@@ -28,7 +29,7 @@ Package: `acacia-post`. Zone: runtime.
 | `bloom`, `color_grading`, `tonemap`, `anti_aliasing`, `composite` | The shared effects: bloom chain, colour matrix, ACES tone map, FXAA-style filter, swapchain blit |
 | `fullscreen` | `FullscreenPipelineRes` (tone map and composite pipelines per target format), `install_fullscreen_pipelines` (which also registers the zone overrides), shared fullscreen pass builders |
 | `zone` | The crate-private `ZoneOverrides`, and `BloomOverride`, `ColorGradingOverride`, `TonemapOverride`; `DepthOfFieldOverride`, `MotionBlurOverride` with `post3d` |
-| `authored_features` | Constructors for `acacia::bloom`, `acacia::color_grading`, `acacia::tonemap`, `acacia::anti_aliasing`, `acacia::composite` |
+| `authored_features` | Descriptors and constructors for `acacia::bloom`, `acacia::color_grading`, `acacia::tonemap`, `acacia::anti_aliasing`, `acacia::composite`, each zone override checked as its effect's blendable subset |
 | `pipeline_cache` | `PostPipelineCell`, a build-once pipeline slot keyed by `PostPipelineKey` |
 | `uniforms`, `shader_package` | Uniform structs encoded with `encase`; baked package lookup |
 | `depth_copy`, `hiz` | `AcaciaDepthCopyFeature`, `AcaciaHiZBuildFeature` (conservative max-depth pyramid via `cs_down_max` with `COPY_SRC` for occlusion culling) |
@@ -132,7 +133,8 @@ Package: `acacia-post`. Zone: runtime.
 ## Entry points
 
 - `register_authored_feature_constructors` and `install_fullscreen_pipelines`,
-  wired by `acacia-runtime` when the `acacia-post` package is on; the World
+  wired by `acacia-runtime` when the `acacia-post` package is on (`acacia-build`
+  calls the first to bake renderers); the World
   View of `acacia-rendering3d-editor` calls both, and `acacia-editor-manifest`
   calls the second for the zone overrides.
 - The `post3d` features, `prepare_ssr_output`, `install_exposure_meter`,

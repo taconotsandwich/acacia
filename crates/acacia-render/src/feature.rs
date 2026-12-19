@@ -1,5 +1,7 @@
+use acacia_core::{SettingBlock, SettingSchema};
 use acacia_ecs::World;
 
+use crate::config::FeatureSettingError;
 use crate::graph::RenderGraph;
 
 /// Error warming render pipelines before drawing a frame.
@@ -262,6 +264,25 @@ pub trait AcaciaRenderFeature: Send + Sync + 'static {
     /// once.
     fn supported_on(&self, _capabilities: &acacia_rhi::GraphicsCapabilities) -> bool {
         true
+    }
+
+    /// The settings this feature reads: the schema a renderer's settings
+    /// for it are checked against, named by the feature id. Its fields that
+    /// blend by `Lerp` are the ones a zone override may blend.
+    fn settings_schema(&self) -> SettingSchema {
+        SettingSchema {
+            type_name: self.id().to_owned(),
+            fields: Vec::new(),
+        }
+    }
+
+    /// Take `settings`, already checked against
+    /// [`settings_schema`](Self::settings_schema). A renderer applies them
+    /// once it constructs the feature, at assembly and each time a renderer
+    /// is applied again; a value the schema allows that the feature cannot
+    /// use is an error, and the feature keeps the settings it had.
+    fn apply_settings(&mut self, _settings: &SettingBlock) -> Result<(), FeatureSettingError> {
+        Ok(())
     }
 }
 

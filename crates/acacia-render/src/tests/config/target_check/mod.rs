@@ -5,6 +5,7 @@ use acacia_loader::BakedRenderer;
 use acacia_rhi::{Fact, GraphicsFeatures, GraphicsLimits};
 
 use super::*;
+use crate::config::RenderFeatureDescriptor;
 use crate::graph::RenderGraph;
 use crate::{AcaciaRenderFeature, AcaciaRenderFeatureConfig, RenderingPaths};
 
@@ -35,7 +36,7 @@ impl AcaciaRenderFeature for Needs {
 fn registry(features: &[(&'static str, GraphicsFeatures, RenderingPaths)]) -> RenderFeatureConstructorRegistry {
     let mut registry = RenderFeatureConstructorRegistry::new();
     for &(id, needs, required_by) in features {
-        registry.register(id, move |_settings, _context| {
+        registry.register(RenderFeatureDescriptor::new(id, "NeedsFeatureAsset"), move |_kind| {
             Ok(Box::new(Needs { id, needs, required_by }))
         });
     }
@@ -46,7 +47,7 @@ fn renderer(name: &str, asset_type: &str, rendering_path: Option<i64>, features:
     let config = AcaciaRendererConfig {
         asset_type: Some(asset_type.to_string()),
         rendering_path,
-        isometric_angle: None,
+        settings: Table::new(),
         features: features
             .iter()
             .map(|id| AcaciaRenderFeatureConfig {

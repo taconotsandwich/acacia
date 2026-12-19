@@ -90,7 +90,9 @@ fn apply_config_carries_plugin_features_to_where_the_merge_places_them() {
     let registry = populated_registry();
     let registry = {
         let mut registry = registry;
-        registry.register(WORLD_SPRITES, |_, _| {
+        let descriptor =
+            acacia_render::config::RenderFeatureDescriptor::new(WORLD_SPRITES, "AcaciaWorldSpritesFeatureAsset");
+        registry.register(descriptor, |_| {
             Ok(Box::new(TestFeature {
                 id: WORLD_SPRITES,
                 display_name: WORLD_SPRITES,

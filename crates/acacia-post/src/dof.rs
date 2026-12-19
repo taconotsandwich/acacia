@@ -18,6 +18,9 @@
 
 pub(crate) mod gpu;
 
+use acacia_core::{SettingBlock, SettingSchema};
+use acacia_render::config::FeatureSettingError;
+use acacia_render::config::settings::{f32_field, setting_f32};
 use std::f32::consts::{FRAC_PI_2, TAU};
 use std::sync::Arc;
 
@@ -180,6 +183,21 @@ impl AcaciaRenderFeature for AcaciaDepthOfFieldFeature {
 
     fn id(&self) -> &'static str {
         "acacia::depth_of_field"
+    }
+
+    fn settings_schema(&self) -> SettingSchema {
+        SettingSchema::new(
+            self.id().to_owned(),
+            vec![f32_field("max_blur_radius", 0.015, Some(0.0), Some(0.1))],
+        )
+        .expect("depth of field settings schema")
+    }
+
+    fn apply_settings(&mut self, settings: &SettingBlock) -> Result<(), FeatureSettingError> {
+        self.config = DepthOfFieldConfig {
+            max_blur_radius: setting_f32(settings, "max_blur_radius")?,
+        };
+        Ok(())
     }
 
     fn event(&self) -> Option<RenderPassEvent> {

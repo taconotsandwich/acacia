@@ -320,7 +320,7 @@ fn lit_below_middle_with(
     let config = acacia_render::config::AcaciaRendererConfig {
         asset_type: Some("AcaciaRenderer3DAsset".into()),
         rendering_path: Some(path),
-        isometric_angle: None,
+        settings: Default::default(),
         features: if path == 1 {
             vec![acacia_render::config::AcaciaRenderFeatureConfig {
                 id: "acacia::light_clusters".into(),

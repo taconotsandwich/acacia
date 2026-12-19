@@ -146,7 +146,7 @@ fn default_2d(ui: bool) -> String {
     } else {
         &["sprites", "composite"][..]
     };
-    naming("AcaciaRenderer2DAsset", "isometric_angle = 45.0", ids)
+    naming("AcaciaRenderer2DAsset", "settings = { isometric_angle = 45.0 }", ids)
 }
 
 #[test]

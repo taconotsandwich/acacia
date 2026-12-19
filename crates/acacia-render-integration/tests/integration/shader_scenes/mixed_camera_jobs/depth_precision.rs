@@ -24,7 +24,7 @@ fn point_lit_box(gpu: &GpuDevice, path: i64, samples: u32, camera_y: f32, (x, ro
         &acacia_render::config::AcaciaRendererConfig {
             asset_type: Some("AcaciaRenderer3DAsset".into()),
             rendering_path: Some(path),
-            isometric_angle: None,
+            settings: Default::default(),
             features: Vec::new(),
         },
     )

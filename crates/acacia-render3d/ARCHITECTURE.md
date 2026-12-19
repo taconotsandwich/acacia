@@ -36,7 +36,7 @@ Package: `acacia-rendering3d`. Zone: runtime.
 | `lod` | `LodIndex`, `LodCrossfade`, `LodConfig`, `lod_bridge_system`, `lod_select_system`, `lod_screen_size` |
 | `instance_table`, `instance_buffer`, `static_instances` | `InstanceTable` (`sync_instance_table`, `upload_instance_table`); `InstanceData` and `InstanceBuffer` (GPU-driven staging); `StaticInstanceBatches` |
 | `gpu_mesh`, `mesh_pool` | `GpuMesh`, `MeshGpuStore`, `MeshVertexOverrideStore`; `MeshPool` persistent vertex/index pool |
-| `gpu_cull`, `indirect` | `AcaciaGpuCullFeature` (`MultiBatchCull`, `TwoPhaseCull`); `AcaciaIndirectDrawFeature`, `CulledDraws`, `dispatch_indirect_draws` |
+| `gpu_cull`, `indirect` | `AcaciaGpuCullFeature` (`MultiBatchCull`, `TwoPhaseCull`); `AcaciaIndirectDrawFeature` (sized by its `max_draws` and `compact_draws` settings), `CulledDraws`, `dispatch_indirect_draws` |
 | `skinned_mesh` | `SkinnedMeshRenderer`, `AcaciaSkinnedMeshDeformFeature`, `SkinnedMeshGpuStore`, `SkinnedMeshPipelineError`; `morph` (`MorphTargetSet`), `inputs`, `shared`, `static_morph`, `position_stream`, `topology`, `pipeline` |
 | `environment_passes`, `global_illumination`, `volumetric_medium` | `EnvironmentPasses` and `EnvironmentPrepareError` the environment hands the sky feature; `GlobalIllumination`; `VolumetricMedium` |
 | `shader_registry` | `VARIANT_SETS`: `gpu_cull`, `skinned_deform` and `skinned_surface_frame` (with `shader-authoring`) |

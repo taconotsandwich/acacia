@@ -2,7 +2,7 @@
 
 use acacia_app::App;
 use acacia_editor_host::world_view::WorldViewConfiguration;
-use acacia_render::config::RenderFeatureConstructorRegistry;
+use acacia_render::config::{RenderFeatureConstructorRegistry, RenderFeatureDescriptor};
 use acacia_render::{AcaciaImmediateOverlayFeature, AcaciaRenderer, CameraRenderers, CameraSourceKind};
 
 use crate::world_view_factory::CompiledRenderers;
@@ -16,8 +16,10 @@ fn plugin_app() -> App {
     let mut live = AcaciaRenderer::new();
     live.add_feature(Box::new(AcaciaImmediateOverlayFeature));
     app.world.insert_resource(live);
-    RenderFeatureConstructorRegistry::ensure_in(&mut app.world)
-        .register(OVERLAY, |_, _| Ok(Box::new(AcaciaImmediateOverlayFeature)));
+    RenderFeatureConstructorRegistry::ensure_in(&mut app.world).register(
+        RenderFeatureDescriptor::from_feature(&AcaciaImmediateOverlayFeature, "AcaciaImmediateOverlayFeatureAsset"),
+        |_| Ok(Box::new(AcaciaImmediateOverlayFeature)),
+    );
     app
 }
 
@@ -33,7 +35,7 @@ fn renderer(name: &str, overlay: bool) -> acacia_loader::BakedRenderer {
     let config = acacia_render::config::AcaciaRendererConfig {
         asset_type: Some("AcaciaRenderer3DAsset".into()),
         rendering_path: None,
-        isometric_angle: None,
+        settings: Default::default(),
         features: vec![acacia_render::AcaciaRenderFeatureConfig {
             id: OVERLAY.to_owned(),
             enabled: overlay,

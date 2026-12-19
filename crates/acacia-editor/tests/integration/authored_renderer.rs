@@ -14,7 +14,8 @@ fn editor_default_3d_renderer_document_compiles() {
             .unwrap();
     let source = std::fs::read_to_string(project_dir.join(relative_path)).unwrap();
     let renderer: Table = toml::from_str(&source).unwrap();
-    let config = compile_authored_renderer(&renderer, |reference| {
+    let features = acacia_render::config::RenderFeatureConstructorRegistry::new();
+    let config = compile_authored_renderer(&renderer, &features, |reference| {
         Err(format!("default renderer unexpectedly references feature {reference}").into())
     })
     .expect("editor-authored default renderer compiles");

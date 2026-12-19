@@ -74,7 +74,7 @@ fn config(asset_type: &str, features: Vec<(&str, bool, Table)>) -> AcaciaRendere
     AcaciaRendererConfig {
         asset_type: Some(asset_type.to_string()),
         rendering_path: None,
-        isometric_angle: None,
+        settings: Table::new(),
         features: features
             .into_iter()
             .map(|(id, enabled, settings)| crate::AcaciaRenderFeatureConfig {

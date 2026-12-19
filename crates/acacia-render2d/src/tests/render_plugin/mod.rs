@@ -188,20 +188,37 @@ fn constructs_world_sprites_feature_from_empty_settings() {
 }
 
 #[test]
-fn registers_exactly_the_rendering2d_catalog_features() {
-    use acacia_render::config::authored_feature_catalog;
+fn registers_the_sprite_features_and_the_2d_renderer_settings() {
+    use acacia_render::CameraSourceKind;
 
     let mut registry = RenderFeatureConstructorRegistry::new();
     register_authored_feature_constructors(&mut registry);
-    for descriptor in authored_feature_catalog() {
-        let expected = descriptor.required_package == "acacia-rendering2d";
-        assert_eq!(
-            registry.contains(descriptor.feature_id),
-            expected,
-            "feature {} presence must match its acacia-rendering2d ownership",
-            descriptor.feature_id
-        );
-    }
+    let described: Vec<_> = registry
+        .descriptors()
+        .iter()
+        .map(|descriptor| (descriptor.id(), descriptor.asset_type(), descriptor.kinds().to_vec()))
+        .collect();
+    assert_eq!(
+        described,
+        [
+            (
+                "acacia::sprites",
+                "AcaciaSpritesFeatureAsset",
+                vec![CameraSourceKind::Camera2D]
+            ),
+            (
+                "acacia::world_sprites",
+                "AcaciaWorldSpritesFeatureAsset",
+                vec![CameraSourceKind::Camera3D]
+            ),
+        ]
+    );
+    let renderer = registry
+        .renderer_settings(CameraSourceKind::Camera2D)
+        .expect("a 2D renderer has settings");
+    assert_eq!(renderer.fields.len(), 1);
+    assert_eq!(renderer.fields[0].name, "isometric_angle");
+    assert!(registry.renderer_settings(CameraSourceKind::Camera3D).is_none());
 }
 
 #[test]
@@ -320,7 +337,10 @@ fn assembling_a_2d_default_applies_its_sort_settings_through_the_camera2d_settin
     app.add_plugin(RenderPlugin2D);
     let mut renderer = Table::new();
     renderer.insert("type".to_owned(), Value::String("AcaciaRenderer2DAsset".to_owned()));
-    renderer.insert("isometric_angle".to_owned(), Value::Float(30.0));
+    renderer.insert(
+        "settings".to_owned(),
+        Value::Table(Table::from([("isometric_angle".to_owned(), Value::Float(30.0))])),
+    );
     let id = acacia_core::AssetId::from_stable_name("isometric-2d");
     let manifest = acacia_loader::RendererManifest {
         renderers: vec![acacia_loader::BakedRenderer {

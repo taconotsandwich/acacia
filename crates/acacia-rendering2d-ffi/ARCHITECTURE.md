@@ -14,9 +14,9 @@ Package: `acacia-rendering2d`. Zone: runtime.
   its sprite, colour, fill, flips, visibility and sorting order.
 - Exports atlas queries (sprite count, names, ids, image) and a loaded
   sprite's atlas id and pixels per unit.
-- Registers the deferred camera write, the component probe, and a
-  pipeline prepare hook that applies a replaced renderer's 2D sort
-  settings (`apply_sort_settings`).
+- Registers the deferred camera write and the component probe. A
+  replaced 2D renderer's sort settings apply through the Camera2D
+  settings hook `acacia-render2d` registers, not here.
 - Owns the descriptors `api/camera2d.toml` and
   `api/sprite_renderer.toml`; the atlas and sprite exports are described
   in the core catalog, `crates/acacia-bindgen/api`.
@@ -30,7 +30,7 @@ Package: `acacia-rendering2d`. Zone: runtime.
 | `sprite_renderer` | Renderer exports: lifecycle, sprite, colour, properties and shared state reads |
 | `sprite`, `types` | Atlas and sprite asset exports; `FfiCamera2D` |
 | `overlays` | Pending camera and renderer values for read-your-writes |
-| `component_probe`, `render_pipeline`, `registration` | Probe; prepare hook; `register` |
+| `component_probe`, `registration` | Probe; `register` |
 
 ## Key types
 

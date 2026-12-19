@@ -31,9 +31,13 @@ pub(crate) fn start_player(
         .expect("resolve engine packages")
         .enabled()
         .to_vec();
-    let renderers =
-        acacia_render::config::compile_project_renderers(project, &acacia_asset::ImportTarget::editor(), &packages)
-            .expect("compile project renderers");
+    let renderers = acacia_render::config::compile_project_renderers(
+        project,
+        &acacia_asset::ImportTarget::editor(),
+        &packages,
+        &acacia_runtime::render_feature_registry(&packages),
+    )
+    .expect("compile project renderers");
     std::fs::create_dir_all(data).expect("create data");
     std::fs::write(
         data.join("runtime.bin"),

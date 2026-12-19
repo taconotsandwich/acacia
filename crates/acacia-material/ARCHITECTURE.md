@@ -29,11 +29,11 @@ Package: `acacia-rendering3d`. Zone: runtime.
 | `systems` | PreRender systems (material sync, camera uniforms, draw collection, static instance draws); the `Camera3D` kind cameras and their frame steps (`src/systems/frame_plan.rs`), and probe-face capture |
 | `features`, `pbr_features` | `AcaciaOpaqueFeature` (unlit, lit, stylized, authored opaque), `AcaciaTransparentFeature` (GPU cull, `KeyedSort` back-to-front sort, compaction); `AcaciaGBufferFeature`, phase-1 depth copy, phase-2 G-buffer, `AcaciaDeferredLightingFeature`, depth-normal, forward opaque, forward HiZ, transmissive PBR |
 | `opaque_batches`, `bindless` | `OpaqueBatches`, `AcaciaOpaqueCompactionFeature`, transparent cull/sort planning, per-view HiZ history and two-phase HiZ culling, indirect multi-draw helpers, and the bindless texture array |
-| `light_buffer`, `light_clusters`, `lighting_group`, `shadow_feature` | `LightBuffer3D` and `GpuLight3D`, clustered light lists, bind group 1 of every lit pass, shadow maps and casters |
-| `sky_feature`, `skybox_load`, `reflections`, `baked_indirect` | Sky pass (`SkyFeatureSettingsError`), cubemap sky, baked and realtime reflection probes, lightmaps and probe volumes |
+| `light_buffer`, `light_clusters`, `lighting_group`, `shadow_feature` | `LightBuffer3D` and `GpuLight3D`, clustered light lists, bind group 1 of every lit pass, shadow maps and casters; the shadow settings schema and the Camera3D settings hook that makes an enabled shadow entry's configuration the world's and builds the material pipelines again (`src/shadow_feature/settings.rs`) |
+| `sky_feature`, `skybox_load`, `reflections`, `baked_indirect` | Sky pass, cubemap sky, baked and realtime reflection probes, lightmaps and probe volumes |
 | `decal_feature`, `contact_shadows`, `subsurface`, `diffusion_profile`, `scene_color`, `object_motion` | Screen-space and per-surface effects; the scene-color pyramid the transmissive pass samples; motion vectors |
 | `camera_uniforms`, `binding_layouts`, `vertex_media`, `gpu_init`, `retarget`, `warmup` | Camera uniforms, shared layouts, `init_gpu_pipeline_resources`, pipelines that follow the target settings, `warm_scene`, `SceneWarmupError` |
-| `shader_registry`, `shader_package`, `authored_features`, `zone_overrides` | WGSL variant sets; baked package lookup; authored feature constructors; the contact-shadow zone override |
+| `shader_registry`, `shader_package`, `authored_features`, `zone_overrides` | WGSL variant sets; baked package lookup; the descriptor and constructor of each authored 3D feature, with `post3d` and indirect draws, each zone override checked as its feature's blendable subset; the contact-shadow zone override |
 | `src/script.rs` | Explicit opt-in script API re-exports |
 
 ## Key types
@@ -145,5 +145,5 @@ Package: `acacia-rendering3d`. Zone: runtime.
 ## Entry points
 
 - `UnlitPlugin`, `LitPlugin`, `PbrPlugin` (`acacia-runtime`); opt-in `AdvancedRenderingPlugin`.
-- `warm_scene`, `init_gpu_pipeline_resources` (`acacia-rendering3d-ffi`), `SHADER_VARIANT_SETS` (`-shader-aot`).
+- `warm_scene`, `init_gpu_pipeline_resources` and `SHADER_VARIANT_SETS` (`-shader-aot`); `register_authored_feature_constructors` (`acacia-build`, `acacia-runtime`).
 - `script`: opt-in script surface re-exporting `Material`, built-in material kinds, PBR lobes and shading enums.

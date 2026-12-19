@@ -1,12 +1,11 @@
 use acacia_ffi_abi::slice;
-use acacia_render::config::RenderFeatureConstructorRegistry;
-use acacia_render::{AcaciaRenderer, AcaciaRendererConfig};
+use acacia_render::config::{RenderFeatureConstructorRegistry, apply_renderer_settings, is_2d_renderer_config};
+use acacia_render::{AcaciaRenderer, AcaciaRendererConfig, CameraSourceKind};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::{StatusCode, report};
 
 use super::builder::build_pipeline_from_config;
-use super::hooks::prepare_pipeline_applies;
 
 /// Replace the native render pipeline from a baked binary `AcaciaRendererConfig`.
 ///
@@ -30,9 +29,14 @@ pub unsafe extern "C" fn acacia_render_pipeline_apply_config(config_ptr: *const 
             }
         };
 
+        let kind = if is_2d_renderer_config(&config) {
+            CameraSourceKind::Camera2D
+        } else {
+            CameraSourceKind::Camera3D
+        };
         let status = with_world_mut(|world| {
             // Scope the registry borrow so the pipeline is fully built (it owns the
-            // constructed features) before apply_built_pipeline takes &mut World.
+            // constructed features) before it goes into the world.
             let built = {
                 let Some(registry) = world.get_resource::<RenderFeatureConstructorRegistry>() else {
                     set_last_error(
@@ -42,11 +46,7 @@ pub unsafe extern "C" fn acacia_render_pipeline_apply_config(config_ptr: *const 
                     return StatusCode::InvalidArgument;
                 };
                 let previous = world.get_resource::<AcaciaRenderer>().map(|pipeline| pipeline.clone());
-                match build_pipeline_from_config(&config, previous, |id, settings, context| {
-                    registry
-                        .construct(id, settings, context)
-                        .map_err(|error| error.to_string())
-                }) {
+                match build_pipeline_from_config(&config, kind, previous, &registry) {
                     Ok(built) => built,
                     Err(err) => {
                         set_last_error(&err);
@@ -54,20 +54,11 @@ pub unsafe extern "C" fn acacia_render_pipeline_apply_config(config_ptr: *const 
                     }
                 }
             };
-            let prepared = match prepare_pipeline_applies(&config) {
-                Ok(prepared) => prepared,
-                Err(err) => {
-                    set_last_error(&err.to_string());
-                    return StatusCode::InvalidArgument;
-                }
-            };
             for message in &built.dropped {
                 tracing::error!("render pipeline config: {message}");
             }
-            for apply in prepared {
-                apply(world);
-            }
             world.insert_resource(built.pipeline);
+            apply_renderer_settings(world, kind, &config);
             StatusCode::Ok
         });
 
@@ -80,3 +71,7 @@ pub unsafe extern "C" fn acacia_render_pipeline_apply_config(config_ptr: *const 
         }
     })
 }
+
+#[cfg(test)]
+#[path = "../tests/render_pipeline/apply.rs"]
+mod tests;
