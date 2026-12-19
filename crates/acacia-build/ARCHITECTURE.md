@@ -41,21 +41,20 @@ Package: none. Zone: tooling.
 
 - `BuildContext`: one build's state: the loaded `ProjectManifest`, resolved
   engine packages, target, profile, role, host selection, the `BuildPaths` of
-  the product and the asset directories, the engine source and output roots
-  and managed tool source (`acacia-paths`) every step reads, and what earlier
-  steps hand to later ones (plugin outputs, script reference fields, zone
-  schemas, the one `ProjectSettingsSelection` that `runtime.bin`, staging and
-  input validation read). A build writes under the project's
-  `builds/<role>/<target token>/<profile>`: the role is `client` or `server`,
-  the token is the target's package token (`bare-` and the host profile for
-  `bare`), the profile is `dev` or `release`. Test-host builds use
-  `builds/tests/<target token>/<profile>`. Per-build caches mirror that
-  segment under `caches/builds`; the content-keyed caches (native, plugins,
-  scripts, play, tools) stay at the `caches/builds` root, shared by every
-  product.
+  the product and the asset directories, the engine source and output roots and
+  managed tool source (`acacia-paths`) every step reads, and what earlier steps
+  hand to later ones (plugin outputs, script reference fields, zone schemas, the
+  one `ProjectSettingsSelection` that `runtime.bin`, staging and input
+  validation read). A build writes under the project's `builds/<role>/<target
+  token>/<profile>`: the role is `client` or `server`, the token is the target's
+  package token (`bare-` and the host profile for `bare`), the profile is `dev`
+  or `release`. Test-host builds use `builds/tests/<target token>/<profile>`.
+  Per-build caches mirror that segment under `caches/builds`; the content-keyed
+  caches (native, plugins, scripts, play, tools) stay at the `caches/builds`
+  root, shared by every product.
 - `BuildOptions`: what a caller may change without editing the project: host
-  profile, managed mode, AOT, startup node, bundle directory, import worker
-  and cache retry, size report, runtime-only plugin features.
+  profile, managed mode, AOT, startup node, bundle directory, import worker and
+  cache retry, size report, runtime-only plugin features.
 - `BuildPaths`: the paths of one build. Bundlers take it with the
   `ProjectManifest`; a test-host build (`player_testing`, `managed_testing`)
   swaps it through `BuildContext::use_test_host`.
@@ -67,37 +66,37 @@ Package: none. Zone: tooling.
 `build_project_outcome` rejects server builds for targets without server
 support, opens the import store, and creates the `BuildContext`.
 `build_context_outcome` then validates host, window, release and managed-mode
-settings, the platform package and the scripting package, and runs
-`BuildStage` in order, timing each: resolve packages, import assets, merge
-package assets, validate project data (audio buses and input maps, read from
-the one settings selection), run native build steps, compile scripts, compile
-shaders, build native plugins, write `runtime.bin`, stage project settings, pack nodes (and check emitters), pack content groups, write
-`catalog.bin`, compile the runtime, stage the player (`step_link`), bundle
-(with native build step outputs), and optionally measure the bundle. The
-import service shuts down after node packing.
+settings, the platform package and the scripting package, and runs `BuildStage`
+in order, timing each: resolve packages, import assets, merge package assets,
+validate project data (audio buses and input maps, read from the one settings
+selection), run native build steps, compile scripts, compile shaders, build
+native plugins, write `runtime.bin`, stage project settings, pack nodes (and
+check emitters), pack content groups, write `catalog.bin`, compile the runtime,
+stage the player (`step_link`), bundle (with native build step outputs), and
+optionally measure the bundle. The import service shuts down after node packing.
 
 ## Invariants and decisions
 
 1. A build tool refuses a project that enables a package it was not compiled
    with: `build.rs` records its packages with `emit_compiled_packages`, and
    `BuildContext` checks them with `first_uncompiled_package` before any work.
-2. Every std runtime compiles through one generated `acacia-runtime-host`
-   crate (`embedded_host`) on `acacia-runtime` without default features.
-   Embedded plugins join that graph so the engine links once; a plugin on
-   another engine checkout fails `validate_generated_host_graph`. Host graphs
-   are judged without proc-macros against `GeneratedHostPolicy`: only a dev
-   build that reloads plugin libraries admits `hot-reload`. The host crate
-   starts from the engine source's `Cargo.lock`, written as a fresh file
-   Cargo may update when the source is a read-only install.
+2. Every std runtime compiles through one generated `acacia-runtime-host` crate
+   (`embedded_host`) on `acacia-runtime` without default features. Embedded
+   plugins join that graph so the engine links once; a plugin on another engine
+   checkout fails `validate_generated_host_graph`. Host graphs are judged
+   without proc-macros against `GeneratedHostPolicy`: only a dev build that
+   reloads plugin libraries admits `hot-reload`. The host crate starts from the
+   engine source's `Cargo.lock`, written as a fresh file Cargo may update when
+   the source is a read-only install.
 3. Dev and release share the `BuildFeaturesSection` mapping, checking or
-   deriving `node_references` from `PackedNodeCapabilities`; the package set
-   and `catalog.bin` select features and decoders. Dev adds tooling and can
-   reload plugins; release applies the log ceiling.
+   deriving `node_references` from `PackedNodeCapabilities`; the package set and
+   `catalog.bin` select features and decoders. Dev adds tooling and can reload
+   plugins; release applies the log ceiling.
 4. Packed nodes store descriptor-id component keys. World packing rewrites
-   authored names through `acacia_import::authoring_components`; imported
-   nodes arrive in that form from the node importer and are not rewritten
-   again. `node_validation` gates both on enabled packages and decodes every
-   component through the runtime's registry and codecs.
+   authored names through `acacia_import::authoring_components`; imported nodes
+   arrive in that form from the node importer and are not rewritten again.
+   `node_validation` gates both on enabled packages and decodes every component
+   through the runtime's registry and codecs.
 5. The runtime build receipt is written only if the engine identity is
    unchanged since the build started (`require_unchanged`).
 6. Release builds remap home, cargo, engine and project paths
@@ -106,9 +105,9 @@ import service shuts down after node packing.
 7. A managed engine build passes the `EngineBuildSettings` root in the
    engine output root as `AcaciaDotnetOutputRoot` and holds its `.lock`
    (`DotnetOutput`); no output root fails it (`BuildError::Paths`).
-8. App-host test builds compile project scripts with the editor-flavor
-   settings and reference `Acacia.Editor.dll`. Their assembly list and weaver
-   outputs use the editor paths from `acacia-paths`.
+8. App-host test builds compile project scripts with the editor-flavor settings
+   and reference `Acacia.Editor.dll`. Their assembly list and weaver outputs use
+   the editor paths from `acacia-paths`.
 9. A key in a package's `settings_providers` stages only if it ships.
 
 ## Dependencies
@@ -117,33 +116,32 @@ import service shuts down after node packing.
   `acacia-engine-packages` (also a build-dependency), `acacia-fs`,
   `acacia-file-lock`, `acacia-process-supervisor`, `acacia-engine-identity`.
 - Content: `acacia-import`, `acacia-asset`, `acacia-loader`, `acacia-node`,
-  `acacia-binary`, `acacia-zone`; package crates behind their package
-  features, for descriptor schemas and validation; `-shader-aot` crates.
+  `acacia-binary`, `acacia-zone`; package crates behind their package features,
+  for descriptor schemas and validation; `-shader-aot` crates.
 - Scripting: `acacia-scripting-build`, `acacia-script-manifest`,
   `acacia-script-fields`, `acacia-script-host`, `acacia-bindgen`;
   `acacia-editor-protocol` for `BuildReport` and stage timings.
-- Dependents: `acacia-cli`, `acacia-run`, `acacia-test-runner`, `acacia-dev-bundle`, `acacia-dev-fixtures`.
+- Dependents: `acacia-cli`, `acacia-run`, `acacia-test-runner`,
+  `acacia-dev-bundle`, `acacia-dev-fixtures`.
 
 ## Features
 
-- One feature per engine package, all on by default and generated by
-  `just packages sync --write`. Each forwards to `acacia-import` and turns on
-  the crates the package needs: `acacia-rendering` adds the shader library and
-  `package_shaders`, the particle features the emitter check, `acacia-input`
-  the input asset check.
-
+- One feature per engine package, all on by default and generated by `just
+  packages sync --write`. Each forwards to `acacia-import` and turns on the
+  crates the package needs: `acacia-rendering` adds the shader library and
+  `package_shaders`, the particle features the emitter check, `acacia-input` the
+  input asset check.
 ## Testing
 
 - `src/tests/` mirrors the modules; `src/tests/build` builds fixture projects
-  end to end (NativeAOT, no-std, embedded Rust, Web) through the import
-  worker staged beside the test (`fixture_import_worker_path`).
+  end to end (NativeAOT, no-std, embedded Rust, Web) through the import worker
+  staged beside the test (`fixture_import_worker_path`).
 - Steps: `breadth.acacia-build` (needs node and the sibling import worker);
   `breadth.acacia-build.nativeaot`, which runs
   `desktop_nativeaot_payload_is_a_single_native_library_without_runtimeconfig`
   by exact name; `fast.build-tests` after `import.build-libtest-worker`;
   `release.build-target-profile-contracts` (`platform::tests::`);
   `release.desktop-bundle-contracts` (`bundle::tests::test_bundle_`).
-
 ## Entry points
 
 - `cmd_build`, `cmd_build_with_options`, `build_project`, `prepare_sdk`,

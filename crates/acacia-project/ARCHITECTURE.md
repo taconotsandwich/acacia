@@ -88,7 +88,7 @@ copies the executable into its digest directory, checks
    compares identities; two dirty trees match only in the same directory.
 4. Engine build units are shared between projects: `SharedBuildDir` keys a
    Cargo build directory by engine, toolchain and target, holds a shared
-   lock on it while in use, and prunes the least recently used directories
+   lock while in use, and prunes the least recently used directories
    beyond three only when no build holds one. Plugin library builds use it
    in a folder per project: Cargo names workspace members by path.
 5. Publishing an image prunes `images/` to the newest two, never removing
@@ -101,25 +101,23 @@ copies the executable into its digest directory, checks
 7. Importer and editor plugin libraries are published as immutable
    snapshots under their digest, refused before publication when they link
    dependencies the loader cannot use.
-8. `apply_changes` checks every file still holds the expected bytes before
-   writing, writes atomically and rolls back written files on an error; the
-   same changes applied in reverse undo it.
+8. `apply_changes` checks every file holds the expected bytes first, writes atomically and rolls back on error; reversed changes undo it.
 9. Bundle and Play staging share the platform filters and destination
-   reservations, so a collision fails in both; reservations are
-   case-insensitive on Windows and Apple platforms.
+   reservations, so a collision fails in both; they are case-insensitive
+   on Windows and Apple platforms.
 10. An engine source copy (`engine_snapshot::retain`) holds exactly the
     files Git tracks, with their working-tree content, and `vendor/`
     without its download caches. A missing tracked file, a checkout without
     `vendor/`, or a source or identity that changes while copying fails it.
     A tree without `.git` is every file in it; untracked files never ship.
-11. A runtime project's plugin crates of every kind name no engine crate
-    but `acacia`: importer plugins use `acacia::editor::assets`, editor
-    plugins `acacia::editor`, both beside `acacia::plugin`.
-    `engine_dependencies::check` reads the manifests of
-    every path crate reached through normal and build dependencies, without
-    Cargo, before any build; dev-dependencies, `acacia-tests`-only ones,
-    tool projects and `[editor_plugins]` are not checked. The refusal names
-    the facade modules and features to use, read from the facade's source.
+11. A runtime project's plugin crates of every kind name no engine crate but
+    `acacia`: importer plugins use `acacia::editor::assets`, editor plugins
+    `acacia::editor`, both beside `acacia::plugin`. `engine_dependencies::check`
+    reads the manifests of every path crate reached through normal and build
+    dependencies, without Cargo, before any build; dev-dependencies,
+    `acacia-tests`-only ones, tool projects and `[editor_plugins]` are not
+    checked. The refusal names the facade modules and features to use, read from
+    the facade's source.
 
 ## Dependencies
 
