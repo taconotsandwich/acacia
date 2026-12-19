@@ -3605,6 +3605,7 @@ acacia-navigation3d	Acacia.Engine	variant_field	ObstacleShape3D::Cylinder	radius
 acacia-net	Acacia.Engine	attribute		client_rpc	derive_helper	script
 acacia-net	Acacia.Engine	attribute		net_message	derive_helper	script
 acacia-net	Acacia.Engine	attribute		net_serializable	derive_helper	script
+acacia-net	Acacia.Engine	attribute		net_wire	derive_helper	script
 acacia-net	Acacia.Engine	attribute		network_methods	proc_macro_attribute	script
 acacia-net	Acacia.Engine	attribute		replicated	derive_helper	script
 acacia-net	Acacia.Engine	attribute		server_rpc	derive_helper	script
@@ -3696,7 +3697,7 @@ acacia-net	Acacia.Engine	method	NetReader	read_asset_id	self|fallible	script
 acacia-net	Acacia.Engine	method	NetReader	read_bool	self|fallible	script
 acacia-net	Acacia.Engine	method	NetReader	read_bytes	self|fallible	script
 acacia-net	Acacia.Engine	method	NetReader	read_color	self|fallible	script
-acacia-net	Acacia.Engine	method	NetReader	read_entity_ref	self|fallible	script
+acacia-net	Acacia.Engine	method	NetReader	read_entity	self|fallible	script
 acacia-net	Acacia.Engine	method	NetReader	read_f32	self|fallible	script
 acacia-net	Acacia.Engine	method	NetReader	read_f64	self|fallible	script
 acacia-net	Acacia.Engine	method	NetReader	read_i16	self|fallible	script
@@ -3745,11 +3746,13 @@ acacia-net	Acacia.Engine	method	NetSession	stats	self	script
 acacia-net	Acacia.Engine	method	NetSession	status	self	script
 acacia-net	Acacia.Engine	method	NetSession	stop	self|fallible	script
 acacia-net	Acacia.Engine	method	NetSession	stop_and_wait	self|fallible	script
+acacia-net	Acacia.Engine	method	NetWire	decode	trait|fallible	script
+acacia-net	Acacia.Engine	method	NetWire	encode	trait|fallible	script
 acacia-net	Acacia.Engine	method	NetWriter	write_asset_id	self	script
 acacia-net	Acacia.Engine	method	NetWriter	write_bool	self	script
 acacia-net	Acacia.Engine	method	NetWriter	write_bytes	self	script
 acacia-net	Acacia.Engine	method	NetWriter	write_color	self	script
-acacia-net	Acacia.Engine	method	NetWriter	write_entity_ref	self|fallible	script
+acacia-net	Acacia.Engine	method	NetWriter	write_entity	self|fallible	script
 acacia-net	Acacia.Engine	method	NetWriter	write_f32	self	script
 acacia-net	Acacia.Engine	method	NetWriter	write_f64	self	script
 acacia-net	Acacia.Engine	method	NetWriter	write_i16	self	script
@@ -3803,7 +3806,6 @@ acacia-net	Acacia.Engine	method	WebSocketServerConfig	local_development	assoc|fa
 acacia-net	Acacia.Engine	method	WebSocketServerConfig	tls	assoc|fallible	script
 acacia-net	Acacia.Engine	method	WebSocketServerConfig	with_allowed_origins	self|fallible	script
 acacia-net	Acacia.Engine	struct	ConnectionId			script
-acacia-net	Acacia.Engine	struct	EntityRef			script
 acacia-net	Acacia.Engine	struct	IssuedJoinTicket			script
 acacia-net	Acacia.Engine	struct	JoinTicketAuthenticator			script
 acacia-net	Acacia.Engine	struct	JoinTicketIdentity		pub_fields=nonce,subject,issued_at,expires_at,claims	script
@@ -3828,6 +3830,7 @@ acacia-net	Acacia.Engine	struct	ServerListeners			script
 acacia-net	Acacia.Engine	struct	WebSocketServerConfig			script
 acacia-net	Acacia.Engine	trait	NetMessage			script
 acacia-net	Acacia.Engine	trait	NetSerializable			script
+acacia-net	Acacia.Engine	trait	NetWire			script
 acacia-net	Acacia.Engine	trait	NetworkInterest			script
 acacia-net	Acacia.Engine	trait	NetworkScriptExt			script
 acacia-net	Acacia.Engine	type_alias	Access		alias_of=acacia-net::InterestTracker>	script

@@ -1,10 +1,9 @@
 use std::cell::Cell;
 
 use acacia_core::Entity;
-use serde::{Deserialize, Serialize};
 
 use super::*;
-use crate::core::codec::{decode_bounded, encode_bounded_value, take_bounded_value};
+use crate::core::wire::{NetWire, decode, encode_into};
 
 const ICON: Uuid = Uuid::from_u128(0x5f0c_1e2d_3b4a_4c5d_8e6f_7081_92a3_b4c5);
 
@@ -18,9 +17,7 @@ fn read<T>(
     bytes: &[u8],
     read: impl FnOnce(&mut NetReader<'_>) -> Result<T, NetCodecError>,
 ) -> Result<T, NetCodecError> {
-    let mut bytes = bytes.iter().copied();
-    let mut pull = || bytes.next().ok_or_else(|| NetCodecError::new("short"));
-    read(&mut NetReader::new(&mut pull))
+    read(&mut NetReader::new(bytes))
 }
 
 fn error<T: fmt::Debug>(result: Result<T, NetCodecError>) -> String {
@@ -49,7 +46,7 @@ fn primitives_write_the_postcard_encoding() {
         w.write_option_tag(true);
         w.write_u16(9);
         w.write_option_tag(false);
-        w.write_entity_ref(EntityRef(None)).unwrap();
+        w.write_entity(Entity::PLACEHOLDER).unwrap();
         w.write_asset_id(AssetId::from_uuid(ICON));
         w.write_color(Color([1.0, 0.5, 0.25, 1.0]));
     });
@@ -80,7 +77,7 @@ fn primitives_read_what_they_write() {
         w.write_bytes(&[0xFF]);
         w.write_asset_id(AssetId::from_uuid(ICON));
         w.write_color(Color([0.0, 0.25, 0.75, 1.0]));
-        w.write_entity_ref(EntityRef(None)).unwrap();
+        w.write_entity(Entity::PLACEHOLDER).unwrap();
     });
     let decoded = read(&bytes, |r| {
         Ok((
@@ -100,7 +97,7 @@ fn primitives_read_what_they_write() {
                 r.read_string()?,
                 r.read_bytes()?,
             ),
-            (r.read_asset_id()?, r.read_color()?, r.read_entity_ref()?),
+            (r.read_asset_id()?, r.read_color()?, r.read_entity()?),
         ))
     })
     .unwrap();
@@ -116,7 +113,11 @@ fn primitives_read_what_they_write() {
                 String::new(),
                 vec![0xFF]
             ),
-            (AssetId::from_uuid(ICON), Color([0.0, 0.25, 0.75, 1.0]), EntityRef(None)),
+            (
+                AssetId::from_uuid(ICON),
+                Color([0.0, 0.25, 0.75, 1.0]),
+                Entity::PLACEHOLDER
+            ),
         )
     );
 }
@@ -146,23 +147,26 @@ fn reads_reject_what_csharp_rejects() {
     uuid.extend([0; 15]);
     assert_eq!(error(read(&uuid, |r| r.read_asset_id())), "a UUID is 16 bytes, not 15");
     assert_eq!(
-        error(read(&[1, 0], |r| r.read_entity_ref())),
+        error(read(&[1, 0], |r| r.read_entity())),
         "network id 0 names no entity"
     );
-    assert_eq!(error(read(&[5, 1], |r| r.read_bytes())), "short");
+    assert_eq!(
+        error(read(&[5, 1], |r| r.read_bytes())),
+        postcard::Error::DeserializeUnexpectedEnd.to_string()
+    );
 }
 
 #[test]
-fn entity_refs_need_an_rpc_pass() {
-    let entity = EntityRef(Some(Entity::new(4, 1)));
+fn nonempty_entities_require_a_map() {
+    let entity = Entity::new(4, 1);
     let mut out = Vec::new();
-    let sent = NetWriter::new(&mut out).write_entity_ref(entity);
-    assert_eq!(sent.unwrap_err().to_string(), OUTSIDE_PASS);
-    let received = error(read(&[1, 0x2A], |r| r.read_entity_ref()));
-    assert_eq!(received, OUTSIDE_PASS);
+    let sent = NetWriter::new(&mut out).write_entity(entity);
+    assert_eq!(sent.unwrap_err().to_string(), NO_MAP);
+    let received = error(read(&[1, 0x2A], |r| r.read_entity()));
+    assert_eq!(received, NO_MAP);
 }
 
-const OUTSIDE_PASS: &str = "an EntityRef is encoded and decoded only as an RPC argument";
+const NO_MAP: &str = "no entity map for this payload";
 
 thread_local! {
     /// What [`Packed::read`] saw as the bytes left, before and after reading.
@@ -170,7 +174,7 @@ thread_local! {
 }
 
 /// A codec whose bytes differ from its fields' serde form.
-#[derive(Debug, Default, PartialEq)]
+#[derive(Debug, Default, PartialEq, NetSerializable)]
 struct Packed {
     level: u8,
     name: String,
@@ -195,20 +199,8 @@ impl NetSerializable for Packed {
     }
 }
 
-impl Serialize for Packed {
-    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        serialize(self, serializer)
-    }
-}
-
-impl<'de> Deserialize<'de> for Packed {
-    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        deserialize(deserializer)
-    }
-}
-
 /// A codec that drops every read error on the floor.
-#[derive(Debug, Default)]
+#[derive(Debug, Default, NetSerializable)]
 struct Careless;
 
 impl NetSerializable for Careless {
@@ -222,49 +214,43 @@ impl NetSerializable for Careless {
     }
 }
 
-impl<'de> Deserialize<'de> for Careless {
-    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        deserialize(deserializer)
-    }
-}
-
 #[test]
 fn values_travel_inline_with_no_length_prefix() {
     let packed = Packed {
         level: 3,
         name: "ab".into(),
     };
-    let bytes = encode_bounded_value(&(7u8, &packed, 9u8)).unwrap();
+    let mut bytes = vec![7];
+    encode_into(&packed, &mut bytes).unwrap();
+    bytes.push(9);
     assert_eq!(bytes, [7, 0x80, 0x06, 2, b'a', b'b', 9]);
-    let decoded: (u8, Packed, u8) = decode_bounded(&bytes).unwrap();
+    let decoded: (u8, Packed, u8) = decode(&bytes).unwrap();
     assert_eq!(decoded, (7, packed, 9));
     assert_eq!(SEEN.get(), (6, 1));
 }
 
 #[test]
-fn remaining_follows_the_tracked_cursor_and_is_zero_outside_it() {
-    let mut cursor: &[u8] = &[0x80, 0x06, 1, b'x', 0x80, 0x02, 0, 0xEE];
-    let first: Packed = take_bounded_value(&mut cursor).unwrap();
+fn nested_readers_have_independent_cursors() {
+    let mut r = NetReader::new(&[0x80, 0x06, 1, b'x', 0x80, 0x02, 0, 0xEE]);
+    let first = Packed::decode(&mut r).unwrap();
     assert_eq!((first.level, SEEN.get()), (3, (8, 4)));
-    let second: Packed = take_bounded_value(&mut cursor).unwrap();
+    let separate = decode::<Packed>(&[0x80, 0x06, 0]).unwrap();
+    assert_eq!((separate.level, SEEN.get()), (3, (3, 0)));
+    let second = Packed::decode(&mut r).unwrap();
     assert_eq!((second.level, SEEN.get()), (1, (4, 1)));
-    assert_eq!(cursor, [0xEE]);
-    assert_eq!(crate::core::codec::decode_remaining(), 0);
-
-    let untracked: Packed = postcard::from_bytes(&[0x80, 0x06, 0]).unwrap();
-    assert_eq!((untracked.level, SEEN.get()), (3, (0, 0)));
+    assert_eq!(r.read_u8().unwrap(), 0xEE);
+    assert_eq!(r.remaining(), 0);
 }
 
 #[test]
 fn the_input_error_wins_over_what_the_codec_returns() {
-    let short = decode_bounded::<Packed>(&[0x80, 0x06, 4, b'a']).unwrap_err();
+    let short = decode::<Packed>(&[0x80, 0x06, 4, b'a']).unwrap_err();
     assert!(short.to_string().contains("Hit the end of buffer"), "{short}");
-    let swallowed = decode_bounded::<Careless>(&[0x80]).unwrap_err();
+    let swallowed = decode::<Careless>(&[0x80]).unwrap_err();
     assert!(swallowed.to_string().contains("Hit the end of buffer"), "{swallowed}");
-    // Postcard keeps no text for a codec's own error.
-    let invalid = decode_bounded::<Packed>(&[0x80, 0x06, 1, 0xFF]).unwrap_err();
-    let custom = postcard::Error::SerdeDeCustom.to_string();
-    assert!(invalid.to_string().contains(&custom), "{invalid}");
+    let invalid = decode::<Packed>(&[0x80, 0x06, 1, 0xFF]).unwrap_err();
+    let custom = "string is not UTF-8";
+    assert!(invalid.to_string().contains(custom), "{invalid}");
 }
 
 #[test]
@@ -273,5 +259,5 @@ fn write_errors_fail_the_encode() {
         level: u8::MAX,
         name: String::new(),
     };
-    assert!(encode_bounded_value(&packed).is_err());
+    assert!(encode_into(&packed, &mut Vec::new()).is_err());
 }

@@ -336,7 +336,10 @@ fn enum_repr_to_csharp(repr: &str) -> &'static str {
 }
 
 pub(crate) fn is_manually_defined_csharp_type(name: &str) -> bool {
-    matches!(name, "Entity" | "RootMotionMode" | "RootMotionDelta" | "Color" | "BVec2" | "BVec3")
+    matches!(
+        name,
+        "Entity" | "RootMotionMode" | "RootMotionDelta" | "Color" | "BVec2" | "BVec3"
+    )
 }
 
 const CSHARP_KEYWORDS: &[&str] = &[

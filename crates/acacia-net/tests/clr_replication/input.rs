@@ -6,7 +6,6 @@ use acacia_app::App;
 use acacia_ecs::WorldAccess;
 use acacia_net::core::transport::loopback::LoopbackFabric;
 use acacia_net::replication::{EcsIrReplicationPlugin, EcsIrReplicationStatus, NetworkEntityRegistry};
-use acacia_net::rpc::wire::EntityRef;
 use acacia_net::{NetPlugin, NetSession, TransportConfig};
 use acacia_script_host::registry::NativeScriptRegistry;
 use acacia_script_host::rpc::ScriptRpcMethods;
@@ -36,12 +35,12 @@ impl ActorMirror {
     }
 
     #[server_rpc(name = "Target")]
-    fn target(&mut self, _ctx: &mut ScriptCtx<'_>, target: EntityRef) {
+    fn target(&mut self, _ctx: &mut ScriptCtx<'_>, target: Entity) {
         entity_ref::receive(target);
     }
 
     #[client_rpc(name = "ShowTarget")]
-    fn show_target(&mut self, _ctx: &mut ScriptCtx<'_>, target: EntityRef) {
+    fn show_target(&mut self, _ctx: &mut ScriptCtx<'_>, target: Entity) {
         entity_ref::receive(target);
     }
 

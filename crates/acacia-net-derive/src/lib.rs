@@ -4,7 +4,7 @@
 //! - `#[derive(NetMessage)]` - produces a stable `MessageTypeId` from a hash
 //!   of `module_path!() ++ "::" ++ type_name`, or of the C# name
 //!   `namespace ++ "." ++ type_name` when a wire namespace is given.
-//! - `#[derive(NetWire)]` - writes the serde impls and RPC signature of a
+//! - `#[derive(NetWire)]` - writes the wire codec and RPC signature of a
 //!   struct or fieldless enum that RPCs exchange with C# peers.
 //! - `#[derive(Replicated)]` - generates serialization, deserialization, and a
 //!   per-field diff function for component types intended for network
@@ -30,8 +30,7 @@ mod network_methods;
 mod paths;
 
 /// Derive `NetWire` for a struct with named fields or a fieldless enum, so
-/// RPCs can exchange it with C# peers. The derive writes the serde impls;
-/// do not also derive `Serialize` or `Deserialize`.
+/// RPCs can exchange it with C# peers. Serialization for non-network uses is independent.
 ///
 /// `#[net_wire(name = "...")]` on a field or variant gives the C# name when
 /// it is not the Rust name (in PascalCase, for a field).
@@ -45,8 +44,7 @@ pub fn derive_net_wire(input: TokenStream) -> TokenStream {
 
 /// Derive the wire impls of a struct that writes and reads itself through a
 /// hand-written `NetSerializable` impl, as a C# `INetSerializable` struct
-/// does. The derive writes the serde impls; do not also derive `Serialize`
-/// or `Deserialize`.
+/// does. The derive delegates directly to the hand-written methods.
 ///
 /// `#[net_serializable(name = "...")]` gives the C# type's full name, which
 /// the RPC signature names; the Rust path names it otherwise.

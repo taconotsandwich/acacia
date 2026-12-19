@@ -1,6 +1,6 @@
 //! `#[derive(NetSerializable)]`: the wire impls of a struct that writes and
 //! reads itself through a hand-written `NetSerializable` impl, as a C#
-//! `INetSerializable` struct does. The serde impls hand the value to that
+//! `INetSerializable` struct does. The NetWire methods hand the value to that
 //! impl, so it travels inline with no length prefix, and the RPC signature
 //! names it `netserializable<Name>`: the C# type's full name from
 //! `#[net_serializable(name = "...")]`, or the Rust path.
@@ -37,11 +37,10 @@ pub fn expand(input: DeriveInput) -> syn::Result<TokenStream> {
             ">"
         )),
     };
-    let wire = quote!(#NET::rpc::wire);
-    let codec = quote!(#NET::rpc::net_serializable);
-    let serde = quote!(#wire::__serde);
+    let wire = quote!(#NET::core::wire);
+    let codec = quote!(#NET::core::net_serializable);
     Ok(quote! {
-        impl #wire::NetWire for #ident {
+        impl #wire::RpcWire for #ident {
             fn shape() -> #wire::WireShape {
                 #wire::WireShape::Text(#signature)
             }
@@ -51,15 +50,12 @@ pub fn expand(input: DeriveInput) -> syn::Result<TokenStream> {
 
         impl #wire::OptionElement for #ident {}
 
-        impl #serde::Serialize for #ident {
-            fn serialize<__S: #serde::Serializer>(&self, serializer: __S) -> ::core::result::Result<__S::Ok, __S::Error> {
-                #codec::serialize(self, serializer)
+        impl #wire::NetWire for #ident {
+            fn encode(&self,w:&mut #codec::NetWriter<'_>)->::core::result::Result<(),#codec::NetCodecError>{
+                #codec::NetSerializable::write(self,w)
             }
-        }
-
-        impl<'de> #serde::Deserialize<'de> for #ident {
-            fn deserialize<__D: #serde::Deserializer<'de>>(deserializer: __D) -> ::core::result::Result<Self, __D::Error> {
-                #codec::deserialize(deserializer)
+            fn decode(r:&mut #codec::NetReader<'_>)->::core::result::Result<Self,#codec::NetCodecError>{
+                r.read_custom()
             }
         }
     })

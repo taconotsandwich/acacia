@@ -1,5 +1,5 @@
 //! `#[derive(NetWire)]`: a struct or fieldless enum an RPC can exchange with
-//! a C# peer. The derive writes the type's serde impls, so the bytes match
+//! a C# peer. The derive writes the type's NetWire impl, so the bytes match
 //! the C# codec, and its RPC signature, so both peers name the same layout.
 //!
 //! A struct encodes as its fields in declaration order and names itself
@@ -18,7 +18,7 @@
 
 use crate::paths::NET;
 use proc_macro2::{Group, TokenStream, TokenTree};
-use quote::{format_ident, quote};
+use quote::quote;
 use syn::{Attribute, Data, DeriveInput, Expr, ExprLit, Fields, Ident, Lit, LitStr};
 
 pub fn expand(input: DeriveInput) -> syn::Result<TokenStream> {
@@ -106,7 +106,7 @@ pub fn expand(input: DeriveInput) -> syn::Result<TokenStream> {
 }
 
 fn expand_struct(ident: &Ident, fields: &[(Ident, String, &syn::Type)]) -> syn::Result<TokenStream> {
-    let wire = quote!(#NET::rpc::wire);
+    let wire = quote!(#NET::core::wire);
     // The static that holds the shape cannot name `Self`, so field types
     // name the struct instead.
     let types = fields
@@ -116,20 +116,9 @@ fn expand_struct(ident: &Ident, fields: &[(Ident, String, &syn::Type)]) -> syn::
     let shapes = fields
         .iter()
         .zip(&types)
-        .map(|((_, name, _), ty)| quote!((#name, <#ty as #wire::NetWire>::shape)));
-    let serde = quote!(#wire::__serde);
-    let guard = |error: TokenStream| {
-        quote! {
-            let __guard = #wire::RecursionGuard::enter_struct(&__SHAPE).map_err(<#error>::custom)?;
-        }
-    };
-    let serialize_guard = guard(quote!(__S::Error as #serde::ser::Error));
-    let deserialize_guard = guard(quote!(__D::Error as #serde::de::Error));
-    let count = fields.len();
+        .map(|((_, name, _), ty)| quote!((#name, <#ty as #wire::RpcWire>::shape)));
     let names: Vec<_> = fields.iter().map(|(name, _, _)| name).collect();
-    let locals: Vec<_> = (0..count).map(|index| format_ident!("__field_{index}")).collect();
-    let indices = 0..count;
-    let expecting = format!("struct {ident}");
+    let codec = quote!(#NET::core::net_serializable);
     Ok(quote! {
         const _: () = {
             static __SHAPE: #wire::WireStruct = #wire::WireStruct::new(
@@ -137,45 +126,26 @@ fn expand_struct(ident: &Ident, fields: &[(Ident, String, &syn::Type)]) -> syn::
                 &[#(#shapes),*],
             );
 
-            impl #wire::NetWire for #ident {
+            impl #wire::RpcWire for #ident {
                 fn shape() -> #wire::WireShape {
                     #wire::WireShape::Struct(&__SHAPE)
                 }
             }
 
             impl #wire::VecElement for #ident {}
-
             impl #wire::OptionElement for #ident {}
 
-            impl #serde::Serialize for #ident {
-                fn serialize<__S: #serde::Serializer>(&self, serializer: __S) -> ::core::result::Result<__S::Ok, __S::Error> {
-                    use #serde::ser::SerializeTuple as _;
-                    #serialize_guard
-                    let mut __tuple = serializer.serialize_tuple(#count)?;
-                    #(__tuple.serialize_element(&self.#names)?;)*
-                    __tuple.end()
+            impl #wire::NetWire for #ident {
+                fn encode(&self, w: &mut #codec::NetWriter<'_>) -> ::core::result::Result<(), #codec::NetCodecError> {
+                    w.with_struct(&__SHAPE, |w| {
+                        #(#wire::NetWire::encode(&self.#names, w)?;)*
+                        ::core::result::Result::Ok(())
+                    })
                 }
-            }
-
-            impl<'de> #serde::Deserialize<'de> for #ident {
-                fn deserialize<__D: #serde::Deserializer<'de>>(deserializer: __D) -> ::core::result::Result<Self, __D::Error> {
-                    struct __Visitor;
-                    impl<'de> #serde::de::Visitor<'de> for __Visitor {
-                        type Value = #ident;
-                        fn expecting(&self, formatter: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
-                            formatter.write_str(#expecting)
-                        }
-                        fn visit_seq<__A: #serde::de::SeqAccess<'de>>(self, mut __seq: __A) -> ::core::result::Result<#ident, __A::Error> {
-                            #(
-                                let #locals = __seq.next_element()?.ok_or_else(|| {
-                                    <__A::Error as #serde::de::Error>::invalid_length(#indices, &self)
-                                })?;
-                            )*
-                            ::core::result::Result::Ok(#ident { #(#names: #locals),* })
-                        }
-                    }
-                    #deserialize_guard
-                    deserializer.deserialize_tuple(#count, __Visitor)
+                fn decode(r: &mut #codec::NetReader<'_>) -> ::core::result::Result<Self, #codec::NetCodecError> {
+                    r.with_struct(&__SHAPE, |r| {
+                        ::core::result::Result::Ok(Self { #(#names: #wire::NetWire::decode(r)?,)* })
+                    })
                 }
             }
         };
@@ -200,7 +170,7 @@ fn expand_enum(ident: &Ident, members: &[(Ident, String, u32)], flags: bool) -> 
         let mask = values.iter().fold(0, |mask, value| mask | **value);
         let name = ident.to_string();
         return quote! {
-            impl #NET::rpc::wire::NetFlags for #ident {
+            impl #NET::core::wire::NetFlags for #ident {
                 const SIGNATURE: &'static str = #signature;
                 const MASK: u32 = #mask;
                 const NAME: &'static str = #name;
@@ -211,38 +181,36 @@ fn expand_enum(ident: &Ident, members: &[(Ident, String, u32)], flags: bool) -> 
             }
 
             impl ::core::ops::BitOr for #ident {
-                type Output = #NET::rpc::wire::Flags<#ident>;
+                type Output = #NET::core::wire::Flags<#ident>;
                 fn bitor(self, other: Self) -> Self::Output {
-                    #NET::rpc::wire::Flags::from(self) | other
+                    #NET::core::wire::Flags::from(self) | other
                 }
             }
         };
     }
-    let serde = quote!(#NET::rpc::wire::__serde);
+    let codec = quote!(#NET::core::net_serializable);
     let undefined = format!("received undefined value {{}} for enum '{ident}'");
     quote! {
-        impl #NET::rpc::wire::NetWire for #ident {
-            fn shape() -> #NET::rpc::wire::WireShape {
-                #NET::rpc::wire::WireShape::Text(#signature)
+        impl #NET::core::wire::RpcWire for #ident {
+            fn shape() -> #NET::core::wire::WireShape {
+                #NET::core::wire::WireShape::Text(#signature)
             }
         }
 
-        impl #NET::rpc::wire::VecElement for #ident {}
+        impl #NET::core::wire::VecElement for #ident {}
 
-        impl #NET::rpc::wire::OptionElement for #ident {}
+        impl #NET::core::wire::OptionElement for #ident {}
 
-        impl #serde::Serialize for #ident {
-            fn serialize<__S: #serde::Serializer>(&self, serializer: __S) -> ::core::result::Result<__S::Ok, __S::Error> {
-                serializer.serialize_u32(match self { #(Self::#variants => #values,)* })
+        impl #NET::core::wire::NetWire for #ident {
+            fn encode(&self,w:&mut #codec::NetWriter<'_>)->::core::result::Result<(),#codec::NetCodecError>{
+                w.write_u32(match self { #(Self::#variants => #values,)* });
+                ::core::result::Result::Ok(())
             }
-        }
-
-        impl<'de> #serde::Deserialize<'de> for #ident {
-            fn deserialize<__D: #serde::Deserializer<'de>>(deserializer: __D) -> ::core::result::Result<Self, __D::Error> {
-                match <u32 as #serde::Deserialize>::deserialize(deserializer)? {
+            fn decode(r:&mut #codec::NetReader<'_>)->::core::result::Result<Self,#codec::NetCodecError>{
+                match r.read_u32()? {
                     #(#values => ::core::result::Result::Ok(Self::#variants),)*
                     __raw => ::core::result::Result::Err(
-                        <__D::Error as #serde::de::Error>::custom(format_args!(#undefined, __raw)),
+                        #codec::NetCodecError::new(format_args!(#undefined, __raw)),
                     ),
                 }
             }
@@ -250,7 +218,6 @@ fn expand_enum(ident: &Ident, members: &[(Ident, String, u32)], flags: bool) -> 
     }
 }
 
-/// `tokens` with each `Self` replaced by `ident`.
 fn name_self(tokens: TokenStream, ident: &Ident) -> TokenStream {
     tokens
         .into_iter()

@@ -1,4 +1,4 @@
-//! The layout a [`NetWire`](super::NetWire) type names, and the RPC
+//! The layout a [`RpcWire`](super::RpcWire) type names, and the RPC
 //! signature text C# writes for it.
 //!
 //! A struct's shape lives in one static per struct and names each field's
@@ -167,5 +167,5 @@ impl Walk {
 }
 
 #[cfg(test)]
-#[path = "../../tests/rpc/wire/shape.rs"]
+#[path = "../../tests/core/wire/shape.rs"]
 mod tests;

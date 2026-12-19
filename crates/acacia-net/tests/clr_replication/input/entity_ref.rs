@@ -1,4 +1,4 @@
-//! An `EntityRef` RPC argument travels as the network id of a replicated
+//! An `Entity` RPC argument travels as the network id of a replicated
 //! entity, and the receiver resolves that id to its own entity: the server
 //! through its registry, a client through its inbound mappings. A Rust
 //! handler receives the resolved entity, as a C# handler does.
@@ -11,15 +11,15 @@ use std::sync::Mutex;
 const TARGET: u64 = method_id("Acacia.Test.Actor::Target");
 const SHOW_TARGET: u64 = method_id("Acacia.Test.Actor::ShowTarget");
 
-static RECEIVED: Mutex<Option<EntityRef>> = Mutex::new(None);
+static RECEIVED: Mutex<Option<Entity>> = Mutex::new(None);
 
 /// What the Rust mirror's `Target` and `ShowTarget` handlers do with the
 /// reference.
-pub(super) fn receive(target: EntityRef) {
+pub(super) fn receive(target: Entity) {
     *RECEIVED.lock().unwrap() = Some(target);
 }
 
-/// The arguments of a call whose only parameter is an `EntityRef` naming the
+/// The arguments of a call whose only parameter is an `Entity` naming the
 /// entity with network id `id`.
 fn arguments(id: NetworkEntityId) -> Vec<u8> {
     let mut bytes = Vec::new();
@@ -53,7 +53,7 @@ pub(super) fn managed_server(
     server.world.despawn(plain);
     pump(server, client, registry);
     assert_eq!(network_entity(&client.world, id), Some(replica));
-    assert_eq!(RECEIVED.lock().unwrap().take(), Some(EntityRef(Some(replica))));
+    assert_eq!(RECEIVED.lock().unwrap().take(), Some(replica));
 }
 
 /// A Rust server names the replicated entity; the C# client receives the

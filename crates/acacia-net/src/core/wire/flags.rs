@@ -7,10 +7,8 @@ use std::hash::{Hash, Hasher};
 use std::marker::PhantomData;
 use std::ops::{BitOr, BitOrAssign};
 
-use serde::de::Error as _;
-use serde::{Deserialize, Deserializer, Serialize, Serializer};
-
-use super::{NetWire, OptionElement, VecElement, WireShape};
+use super::{NetWire, OptionElement, RpcWire, VecElement, WireShape};
+use crate::core::net_serializable::{NetCodecError, NetReader, NetWriter};
 
 /// A fieldless enum that `#[derive(NetWire)]` with `#[net_wire(flags)]`
 /// names as a C# `[Flags]` enum. An RPC sends a combination of its members
@@ -129,17 +127,15 @@ impl<T: NetFlags> fmt::Debug for Flags<T> {
     }
 }
 
-impl<T: NetFlags> Serialize for Flags<T> {
-    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        serializer.serialize_u32(self.0)
+impl<T: NetFlags> NetWire for Flags<T> {
+    fn encode(&self, w: &mut NetWriter<'_>) -> Result<(), NetCodecError> {
+        w.write_u32(self.0);
+        Ok(())
     }
-}
-
-impl<'de, T: NetFlags> Deserialize<'de> for Flags<T> {
-    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        let raw = u32::deserialize(deserializer)?;
+    fn decode(r: &mut NetReader<'_>) -> Result<Self, NetCodecError> {
+        let raw = r.read_u32()?;
         Self::from_bits(raw).ok_or_else(|| {
-            D::Error::custom(format_args!(
+            NetCodecError::new(format_args!(
                 "received undefined value {raw} for flags enum '{}'",
                 T::NAME
             ))
@@ -147,7 +143,7 @@ impl<'de, T: NetFlags> Deserialize<'de> for Flags<T> {
     }
 }
 
-impl<T: NetFlags> NetWire for Flags<T> {
+impl<T: NetFlags> RpcWire for Flags<T> {
     fn shape() -> WireShape {
         WireShape::Text(T::SIGNATURE)
     }

@@ -177,9 +177,7 @@ fn activation_binder_uses_node_enabled_with_respect_to_active_when_in_clip() {
 fn activation_binder_restores_the_state_its_first_clip_captured() {
     let binders = activation_binders();
     assert!(
-        binders.contains(
-            "internal ActivationBinder(Func<Entity, bool> getEnabled, Action<Entity, bool> setEnabled)"
-        )
+        binders.contains("internal ActivationBinder(Func<Entity, bool> getEnabled, Action<Entity, bool> setEnabled)")
     );
     assert!(binders.contains("capture = (_getEnabled(entity), new List<TimelineActivationClip>());"));
     assert!(binders.contains("_setEnabled(entity, capture.Enabled);"));

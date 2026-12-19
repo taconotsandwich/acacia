@@ -4,27 +4,14 @@
 //! built from its fields. [`NetWriter`] and [`NetReader`] expose the postcard
 //! primitives C# `NetWriter` and `NetReader` expose, byte for byte.
 //!
-//! The value goes inline in the postcard stream around it, with no length
-//! prefix, as in C#: [`serialize`] writes it into a scratch buffer and hands
-//! the bytes on as a tuple of raw `u8`s, and [`deserialize`] reads it from a
-//! tuple with no end, pulling bytes one at a time as the value asks for them.
-//! `#[derive(NetSerializable)]` writes a struct's serde impls over the two,
-//! and its [`NetWire`](super::wire::NetWire) impl, which names it
-//! `netserializable<Name>` in RPC signatures as C# does. As in C#, a script
-//! field cannot be `#[replicated]` with such a type: replication copies the
-//! field's storage and never calls its codec.
+//! Each payload owns a single cursor, recursion budget and entity resolver.
+//! A hand-written value shares them with every surrounding field.
 
+use super::wire::{Color, MAX_RECURSION_DEPTH, WireStruct};
+use acacia_core::{AssetId, Entity};
 use std::fmt;
-use std::marker::PhantomData;
-
-use acacia_core::AssetId;
-use serde::de::{self, SeqAccess, Visitor};
-use serde::ser::{self, SerializeTuple as _};
-use serde::{Deserializer, Serializer};
+use std::num::NonZeroU64;
 use uuid::Uuid;
-
-use super::wire::{Color, EntityRef};
-use crate::replication::NetworkEntityId;
 
 /// Re-exported so `#[derive(NetSerializable)]` works without naming it.
 pub use acacia_net_derive::NetSerializable;
@@ -45,31 +32,79 @@ pub trait NetSerializable: Default + 'static {
 
 /// Why a hand-written codec could not write or read a value.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct NetCodecError(String);
+pub enum NetCodecError {
+    InvalidValue(String),
+    MissingEntityMap,
+    EntityNotNetworked,
+}
 
 impl NetCodecError {
     /// An error that says `message`.
     pub fn new(message: impl fmt::Display) -> Self {
-        Self(message.to_string())
+        Self::InvalidValue(message.to_string())
     }
 }
 
 impl fmt::Display for NetCodecError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str(&self.0)
+        match self {
+            Self::InvalidValue(reason) => formatter.write_str(reason),
+            Self::MissingEntityMap => formatter.write_str("no entity map for this payload"),
+            Self::EntityNotNetworked => formatter.write_str("the entity has no network identity"),
+        }
     }
 }
 
 impl std::error::Error for NetCodecError {}
 
+type SendEntity<'a> = dyn FnMut(Entity) -> Result<Option<NonZeroU64>, NetCodecError> + 'a;
+pub(super) type ReceiveEntity<'a> = dyn FnMut(NonZeroU64) -> Result<Option<Entity>, NetCodecError> + 'a;
+
+macro_rules! nesting {
+    () => {
+        #[doc(hidden)]
+        pub fn with_struct<T>(
+            &mut self,
+            shape: &'static WireStruct,
+            body: impl FnOnce(&mut Self) -> Result<T, NetCodecError>,
+        ) -> Result<T, NetCodecError> {
+            if !shape.reaches_itself() {
+                return body(self);
+            }
+            if self.depth >= MAX_RECURSION_DEPTH {
+                return Err(NetCodecError::new(format!(
+                    "'{}' nests deeper than {MAX_RECURSION_DEPTH} levels",
+                    shape.path()
+                )));
+            }
+            self.depth += 1;
+            let result = body(self);
+            self.depth -= 1;
+            result
+        }
+    };
+}
+
 /// Writes the postcard primitives of a hand-written codec.
 pub struct NetWriter<'a> {
     out: &'a mut Vec<u8>,
+    depth: usize,
+    pub(super) send: Option<&'a mut SendEntity<'a>>,
 }
 
 impl<'a> NetWriter<'a> {
     pub(crate) fn new(out: &'a mut Vec<u8>) -> Self {
-        Self { out }
+        Self {
+            out,
+            depth: 0,
+            send: None,
+        }
+    }
+
+    nesting!();
+
+    pub(crate) fn write_leaf<T: serde::Serialize>(&mut self, value: &T) -> Result<(), NetCodecError> {
+        super::codec::encode_bounded_value_into(value, self.out).map_err(NetCodecError::new)
     }
 
     fn varint(&mut self, mut value: u64) {
@@ -145,13 +180,15 @@ impl<'a> NetWriter<'a> {
         self.write_bool(is_some);
     }
 
-    /// Writes an entity as the network id of its replicated identity, which
-    /// only an RPC argument's encode pass knows.
-    pub fn write_entity_ref(&mut self, value: EntityRef) -> Result<(), NetCodecError> {
-        let id = value.send().map_err(NetCodecError::new)?;
+    pub fn write_entity(&mut self, value: Entity) -> Result<(), NetCodecError> {
+        let id = if value == Entity::PLACEHOLDER {
+            None
+        } else {
+            self.send.as_mut().ok_or(NetCodecError::MissingEntityMap)?(value)?
+        };
         self.write_option_tag(id.is_some());
         if let Some(id) = id {
-            self.write_u64(id.value());
+            self.write_u64(id.get());
         }
         Ok(())
     }
@@ -169,32 +206,56 @@ impl<'a> NetWriter<'a> {
     }
 }
 
-/// Where a reader's bytes come from, one at a time.
-type Pull<'a> = dyn FnMut() -> Result<u8, NetCodecError> + 'a;
-
-/// Reads the postcard primitives of a hand-written codec.
+/// Reads from a bounded payload. A custom reader cannot suppress a truncated input.
 pub struct NetReader<'a> {
-    pull: &'a mut Pull<'a>,
+    bytes: &'a [u8],
+    depth: usize,
+    truncated: bool,
+    pub(super) receive: Option<&'a mut ReceiveEntity<'a>>,
 }
 
 impl<'a> NetReader<'a> {
-    pub(crate) fn new(pull: &'a mut Pull<'a>) -> Self {
-        Self { pull }
+    pub(crate) fn new(bytes: &'a [u8]) -> Self {
+        Self {
+            bytes,
+            depth: 0,
+            truncated: false,
+            receive: None,
+        }
     }
 
-    /// The bytes left to read, which bound how many elements a sequence can
-    /// hold. The engine's decode helpers track them; any other decoder
-    /// leaves them 0.
+    nesting!();
+
     pub fn remaining(&self) -> usize {
-        crate::core::codec::decode_remaining()
+        self.bytes.len()
+    }
+
+    pub(crate) fn read_leaf<T: serde::de::DeserializeOwned>(&mut self) -> Result<T, NetCodecError> {
+        super::codec::take_bounded_value(&mut self.bytes).map_err(NetCodecError::new)
+    }
+
+    fn take(&mut self, count: usize) -> Result<&'a [u8], NetCodecError> {
+        let Some((bytes, rest)) = self.bytes.split_at_checked(count) else {
+            self.truncated = true;
+            return Err(NetCodecError::new(postcard::Error::DeserializeUnexpectedEnd));
+        };
+        self.bytes = rest;
+        Ok(bytes)
+    }
+
+    #[doc(hidden)]
+    pub fn read_custom<T: NetSerializable>(&mut self) -> Result<T, NetCodecError> {
+        let mut value = T::default();
+        let result = value.read(self);
+        if self.truncated {
+            return Err(NetCodecError::new(postcard::Error::DeserializeUnexpectedEnd));
+        }
+        result?;
+        Ok(value)
     }
 
     fn array<const N: usize>(&mut self) -> Result<[u8; N], NetCodecError> {
-        let mut bytes = [0; N];
-        for byte in &mut bytes {
-            *byte = (self.pull)()?;
-        }
-        Ok(bytes)
+        Ok(self.take(N)?.try_into().expect("exact byte count"))
     }
 
     /// A varint of at most `max_bytes` bytes, whose last byte holds no more
@@ -203,7 +264,7 @@ impl<'a> NetReader<'a> {
         let too_long = || NetCodecError::new(format!("{name} varint exceeds the {max_bytes}-byte limit"));
         let mut value = 0;
         for index in 0..max_bytes {
-            let byte = (self.pull)()?;
+            let byte = self.read_u8()?;
             if index + 1 == max_bytes && byte & 0x80 != 0 {
                 return Err(too_long());
             }
@@ -232,7 +293,7 @@ impl<'a> NetReader<'a> {
     }
 
     pub fn read_u8(&mut self) -> Result<u8, NetCodecError> {
-        (self.pull)()
+        Ok(self.take(1)?[0])
     }
 
     pub fn read_i8(&mut self) -> Result<i8, NetCodecError> {
@@ -283,11 +344,7 @@ impl<'a> NetReader<'a> {
     /// are stored, so a hostile length cannot drive the allocation.
     pub fn read_bytes(&mut self) -> Result<Vec<u8>, NetCodecError> {
         let length = self.read_seq_len()?;
-        let mut bytes = Vec::with_capacity(length.min(self.remaining()));
-        for _ in 0..length {
-            bytes.push((self.pull)()?);
-        }
-        Ok(bytes)
+        Ok(self.take(length)?.to_vec())
     }
 
     /// Reads the varint length of a sequence; check it against
@@ -301,17 +358,13 @@ impl<'a> NetReader<'a> {
         self.tag("invalid Option tag")
     }
 
-    /// Reads an entity by network id: the entity the RPC argument's decode
-    /// pass maps it to, or none.
-    pub fn read_entity_ref(&mut self) -> Result<EntityRef, NetCodecError> {
-        let id = match self.read_option_tag()? {
-            false => None,
-            true => Some(
-                NetworkEntityId::new(self.read_u64()?)
-                    .ok_or_else(|| NetCodecError::new("network id 0 names no entity"))?,
-            ),
-        };
-        EntityRef::receive(id).map_err(NetCodecError::new)
+    pub fn read_entity(&mut self) -> Result<Entity, NetCodecError> {
+        if !self.read_option_tag()? {
+            return Ok(Entity::PLACEHOLDER);
+        }
+        let id = NonZeroU64::new(self.read_u64()?).ok_or_else(|| NetCodecError::new("network id 0 names no entity"))?;
+        let entity = self.receive.as_mut().ok_or(NetCodecError::MissingEntityMap)?(id)?;
+        Ok(entity.unwrap_or(Entity::PLACEHOLDER))
     }
 
     /// Reads an asset id from its 16 big-endian UUID bytes behind their length.
@@ -334,61 +387,9 @@ impl<'a> NetReader<'a> {
     }
 }
 
-/// Serializes `value` with its own codec, as the bytes it writes, inline.
-#[doc(hidden)]
-pub fn serialize<T: NetSerializable, S: Serializer>(value: &T, serializer: S) -> Result<S::Ok, S::Error> {
-    let mut bytes = Vec::new();
-    value
-        .write(&mut NetWriter::new(&mut bytes))
-        .map_err(<S::Error as ser::Error>::custom)?;
-    let mut tuple = serializer.serialize_tuple(bytes.len())?;
-    for byte in &bytes {
-        tuple.serialize_element(byte)?;
-    }
-    tuple.end()
-}
-
-/// Deserializes a value with its own codec, from the bytes that follow.
-#[doc(hidden)]
-pub fn deserialize<'de, T: NetSerializable, D: Deserializer<'de>>(deserializer: D) -> Result<T, D::Error> {
-    deserializer.deserialize_tuple(usize::MAX, Inline(PhantomData))
-}
-
-/// Reads a value from a tuple of bytes with no end.
-struct Inline<T>(PhantomData<T>);
-
-impl<'de, T: NetSerializable> Visitor<'de> for Inline<T> {
-    type Value = T;
-
-    fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str("the bytes of a NetSerializable value")
-    }
-
-    fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> Result<T, A::Error> {
-        let mut failed = None;
-        let mut pull = || match seq.next_element::<u8>() {
-            Ok(Some(byte)) => Ok(byte),
-            Ok(None) => Err(NetCodecError::new("the input ended inside the value")),
-            Err(error) => {
-                let message = NetCodecError::new(&error);
-                failed = Some(error);
-                Err(message)
-            }
-        };
-        let mut value = T::default();
-        let read = value.read(&mut NetReader::new(&mut pull));
-        // The input's own error comes first, even if the codec swallowed it.
-        match (failed, read) {
-            (Some(error), _) => Err(error),
-            (None, Err(error)) => Err(<A::Error as de::Error>::custom(error)),
-            (None, Ok(())) => Ok(value),
-        }
-    }
-}
-
 #[cfg(doctest)]
-#[path = "../tests/rpc/net_serializable/derive.rs"]
+#[path = "../tests/core/net_serializable/derive.rs"]
 mod derive;
 #[cfg(test)]
-#[path = "../tests/rpc/net_serializable/mod.rs"]
+#[path = "../tests/core/net_serializable/mod.rs"]
 mod tests;

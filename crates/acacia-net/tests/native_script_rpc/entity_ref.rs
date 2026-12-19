@@ -1,8 +1,9 @@
-//! An `EntityRef` argument names a local entity, as a C# `EntityRef` does:
+//! An `Entity` argument names a local entity, as a C# `Entity` does:
 //! the sender sends the network id its mappings give the entity, and the
 //! handler receives the entity the receiver's mappings give that id.
 use super::*;
 use acacia_net::core::codec::encode_bounded_value_into;
+use acacia_net::core::wire::NetWire;
 use acacia_net::replication::{NetworkEntityId, NetworkEntityRegistry};
 use acacia_net::rpc::generated::decode_arguments;
 use acacia_net::rpc::{RpcTarget, ScriptRpcError, queue_script_rpc};
@@ -12,22 +13,22 @@ use acacia_script_host::rpc::ScriptRpcInvocationError;
 fn a_handler_receives_the_local_entity_an_entity_ref_names() {
     let (mut server, mut client, entity, replica) = ready_pair();
     client.send(replica, true, |ctx| {
-        Player::send_aim(ctx, EntityRef(Some(replica))).unwrap();
+        Player::send_aim(ctx, replica).unwrap();
     });
     pump(&mut server, &mut client);
-    assert_eq!(server.read(entity).aimed, Some(EntityRef(Some(entity))));
+    assert_eq!(server.read(entity).aimed, Some(entity));
 
     let dead = server.app.world.spawn();
     server.app.world.despawn(dead);
     server.send(entity, true, |ctx| {
-        let targets = vec![EntityRef(Some(entity)), EntityRef(Some(dead)), EntityRef(None)];
+        let targets = vec![entity, dead, Entity::PLACEHOLDER];
         Player::send_mark(ctx, targets).unwrap();
     });
     pump(&mut server, &mut client);
     // A dead entity goes out as none, as C# sends it.
     assert_eq!(
         client.read(replica).marked,
-        [EntityRef(Some(replica)), EntityRef(None), EntityRef(None)]
+        [replica, Entity::PLACEHOLDER, Entity::PLACEHOLDER]
     );
 }
 
@@ -37,7 +38,7 @@ fn a_live_entity_without_a_network_identity_cannot_be_named() {
     let plain = server.app.world.spawn();
     server.send(entity, false, |ctx| {
         assert_eq!(
-            Player::send_mark(ctx, vec![EntityRef(Some(plain))]),
+            Player::send_mark(ctx, vec![plain]),
             Err(ScriptRpcError::EntityNotNetworked)
         );
     });
@@ -57,7 +58,7 @@ fn an_id_the_receiver_does_not_map_arrives_as_none() {
     )
     .unwrap();
     pump(&mut server, &mut client);
-    assert_eq!(client.read(replica).marked, [EntityRef(None)]);
+    assert_eq!(client.read(replica).marked, [Entity::PLACEHOLDER]);
 }
 
 #[test]
@@ -70,10 +71,10 @@ fn a_receiver_that_cannot_reach_its_mappings_rejects_an_entity_ref() {
     encode_bounded_value_into(&(NetworkEntityId::new(1),), &mut named).unwrap();
     server.send(entity, false, |ctx| {
         assert_eq!(
-            decode_arguments::<(EntityRef,)>(ctx, &named),
+            decode_arguments(ctx, &named, Entity::decode),
             Err(ScriptRpcInvocationError::InvalidArguments)
         );
         // A reference to no entity needs no mappings.
-        assert_eq!(decode_arguments::<(EntityRef,)>(ctx, &[0]), Ok((EntityRef(None),)));
+        assert_eq!(decode_arguments(ctx, &[0], Entity::decode), Ok(Entity::PLACEHOLDER));
     });
 }

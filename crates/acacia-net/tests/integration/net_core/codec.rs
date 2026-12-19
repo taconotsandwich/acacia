@@ -146,7 +146,7 @@ fn encode_full_cache_resource_installed_by_replication_plugin_server() {
 }
 
 // ---------------------------------------------------------------------------
-// Engine reference types on the wire. The C# `EntityRef`, `AssetRef<T>` and
+// Engine reference types on the wire. The C# `Entity`, `AssetRef<T>` and
 // `Color` mirror `Option<NetworkEntityId>`, `AssetId` (which `AssetRef<T>`
 // wraps transparently) and four RGBA `f32`s. This suite authors the shared
 // fixture; `NetworkingWireFormTests` in the engine tests reads it, so both

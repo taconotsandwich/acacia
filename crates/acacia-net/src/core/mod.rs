@@ -15,9 +15,11 @@ pub mod join_ticket;
 pub mod limits;
 pub mod message;
 pub mod net;
+pub mod net_serializable;
 pub mod plugin;
 pub mod runtime;
 pub mod sender;
 #[cfg(feature = "tap")]
 pub mod tap;
 pub mod transport;
+pub mod wire;

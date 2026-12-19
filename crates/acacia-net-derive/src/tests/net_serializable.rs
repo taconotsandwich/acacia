@@ -43,14 +43,14 @@ fn the_signature_names_the_csharp_type() {
 }
 
 #[test]
-fn serde_hands_the_value_to_its_own_codec() {
+fn net_wire_hands_the_value_to_its_own_codec() {
     let packed = syn::parse_quote!(
         struct Packed;
     );
     let expanded = expand(packed).unwrap().to_string();
     for call in [
-        ":: acacia_net :: rpc :: net_serializable :: serialize (self , serializer)",
-        ":: acacia_net :: rpc :: net_serializable :: deserialize (deserializer)",
+        ":: acacia_net :: core :: net_serializable :: NetSerializable :: write (self , w)",
+        "r . read_custom ()",
     ] {
         assert!(expanded.contains(call), "{call}: {expanded}");
     }

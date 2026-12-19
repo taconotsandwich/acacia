@@ -16,8 +16,7 @@ Package: `acacia-networking`. Zone: runtime.
   path that scripts use (`EcsIrReplicationPlugin`).
 - Exposes the `acacia_net_*` C exports in `ffi` (feature `script-bridge`);
   `acacia-net-cdylib` ships them as a shared library.
-- Leaves anti-cheat to the game: the default validators catch only
-  obvious violations.
+- Leaves anti-cheat to games. Default validators catch obvious violations.
 
 ## Layout
 
@@ -36,6 +35,7 @@ Package: `acacia-networking`. Zone: runtime.
 | `src/replication/bridge.rs`, `native_transport` | `ReplicationBridgeSession` (bounded batch leases) and the native carrier of its batches |
 | `interpolation` | `SnapshotBuffer`, `RenderClock`, `InterpolationPlugin` (`net_interp`), `InterpolationIngestError` |
 | `prediction` | `PredictionPlugin`, `ServerPredictionPlugin`, `PredictionReplicationBridge` |
+| `core::wire`, `core::net_serializable` | NetWire payloads, RPC shapes, per-payload entity mappings and recursion depth |
 | `rpc` | `RpcPlugin`, `RpcTarget`, `send_rpc`, owner checks, script RPCs |
 | `ffi` | The C ABI: session, messaging, ECS-IR bridge, interest, authority, clock, a standalone host |
 | `inspection`, `plugins` | The `acacia.net` inspection provider, which `NetPlugin` registers; `AllPlugins` |
@@ -48,7 +48,7 @@ Package: `acacia-networking`. Zone: runtime.
   `SessionGeneration` (private counter, read via `value`).
 - `NetPlugin`: the builder. `transport`, `auth`, `same_thread`, and
   `send`, `recv` or `bidir` per message type.
-- `NetMessage`, `MessageTypeId`: a message and its id (private field),
+- `NetMessage`, `MessageTypeId`: a NetWire payload and its id (private field),
   xxh64 of the module path and name (`from_path`) or of a C# type name
   (`from_type_name`), with `from_raw_unchecked` for wire and FFI ids and
   `value` to read the hash.

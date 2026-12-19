@@ -33,13 +33,13 @@ fn signatures_use_the_c_sharp_names_and_values() {
     let expanded = expand(tree)
         .unwrap()
         .to_string()
-        .replace(":: acacia_net :: rpc :: wire :: ", "");
+        .replace(":: acacia_net :: core :: wire :: ", "");
     // One impl, whose static names each field's shape by its function,
     // with `Self` named as the struct, since the static cannot name it.
     assert_eq!(expanded.matches("impl NetWire for Node").count(), 1);
     for field in [
-        "(\"Value\" , < i32 as NetWire > :: shape)",
-        "(\"Kids\" , < Vec < Node > as NetWire > :: shape)",
+        "(\"Value\" , < i32 as RpcWire > :: shape)",
+        "(\"Kids\" , < Vec < Node > as RpcWire > :: shape)",
     ] {
         assert!(expanded.contains(field), "{field}: {expanded}");
     }
@@ -47,10 +47,7 @@ fn signatures_use_the_c_sharp_names_and_values() {
         expanded.contains("static __SHAPE : WireStruct = WireStruct :: new"),
         "{expanded}"
     );
-    assert!(
-        expanded.contains("RecursionGuard :: enter_struct (& __SHAPE)"),
-        "{expanded}"
-    );
+    assert!(expanded.matches("with_struct (& __SHAPE").count() == 2, "{expanded}");
     let mode = syn::parse_quote! {
         enum Mode { Fast = 4, Slow = 1, #[net_wire(name = "Idle")] Resting, Off = 9 }
     };

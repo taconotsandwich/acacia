@@ -2,8 +2,8 @@
 //! `Vec` or an `Option` as C# lets it:
 //!
 //! ```rust
-//! use acacia_net::rpc::net_serializable::{NetCodecError, NetReader, NetSerializable, NetWriter};
-//! use acacia_net::rpc::wire::{NetWire, rpc_signature_text};
+//! use acacia_net::core::net_serializable::{NetCodecError, NetReader, NetSerializable, NetWriter};
+//! use acacia_net::core::wire::{NetWire, RpcWire, rpc_signature_text};
 //!
 //! #[derive(Default, NetSerializable)]
 //! #[net_serializable(name = "Game.Packed")]
@@ -39,7 +39,7 @@
 //! The derive needs the hand-written impl it hands values to:
 //!
 //! ```compile_fail,E0277
-//! #[derive(Default, acacia_net::rpc::net_serializable::NetSerializable)]
+//! #[derive(Default, acacia_net::core::net_serializable::NetSerializable)]
 //! struct Packed {
 //!     level: u8,
 //! }
@@ -49,7 +49,7 @@
 //! since replication copies the field's storage and never calls its codec:
 //!
 //! ```compile_fail,E0277
-//! use acacia_net::rpc::net_serializable::{NetCodecError, NetReader, NetSerializable, NetWriter};
+//! use acacia_net::core::net_serializable::{NetCodecError, NetReader, NetSerializable, NetWriter};
 //!
 //! #[derive(Clone, Default, NetSerializable)]
 //! #[net_serializable(name = "Game.Packed")]
