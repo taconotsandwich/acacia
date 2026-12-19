@@ -130,6 +130,30 @@ fn zones_blend_the_look_of_the_views_in_them_by_weight() {
     assert_eq!(tonemap.view_config(&world).contrast, 1.0);
 }
 
+#[derive(Debug, Clone, Copy, Default, PartialEq, acacia_derive::ZoneOverride)]
+#[zone_override(type_name = "acacia.post.test.Other", resolve_mode = Ordered)]
+struct OtherPackageOverride {
+    #[zone_field(blend = Lerp, range = acacia_core::SettingRange { min: Some(0.0), max: Some(1.0) })]
+    value: SettingOverride<f32>,
+}
+
+#[test]
+fn zones_still_reach_the_views_after_another_package_registers() {
+    let mut world = zoned_world();
+    let look = dim_grey_look(&world);
+    spawn_zone(&mut world, look, 1.0);
+    let batch = world
+        .resource::<ZoneOverrideRegistry>()
+        .begin_registration("other-package")
+        .unwrap();
+    batch.register::<OtherPackageOverride>().unwrap();
+    batch.commit().unwrap();
+    let tonemap = AcaciaTonemapFeature::new();
+
+    view_at(&mut world, ZonePoint::Point3D(Vec3::ZERO), 1);
+    assert_eq!(tonemap.view_config(&world).contrast, 2.0);
+}
+
 #[test]
 fn a_global_2d_zone_tunes_the_views_of_2d_cameras_only() {
     let mut world = zoned_world();

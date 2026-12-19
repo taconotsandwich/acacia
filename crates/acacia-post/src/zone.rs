@@ -15,115 +15,50 @@ mod camera;
 pub use camera::{DepthOfFieldOverride, MotionBlurOverride};
 
 use acacia_core::SettingOverride;
-use acacia_ecs::{Resource, World};
+use acacia_ecs::World;
 use acacia_render::CurrentRenderZones;
-use acacia_zone::{ZoneOverride, ZoneOverrideRegistry, ZoneType, Zones};
+use acacia_zone::{ZoneOverride, ZoneOverrideRegistry, Zones};
 
 use crate::bloom::BloomConfig;
 use crate::color_grading::{ColorGradingConfig, ColorGradingMode};
 use crate::tonemap::TonemapConfig;
 
-#[derive(Clone)]
-pub(crate) struct PostZoneBindings {
-    bloom: ZoneType<BloomOverride>,
-    color_grading: ZoneType<ColorGradingOverride>,
-    tonemap: ZoneType<TonemapOverride>,
-    #[cfg(feature = "post3d")]
-    depth_of_field: ZoneType<DepthOfFieldOverride>,
-    #[cfg(feature = "post3d")]
-    motion_blur: ZoneType<MotionBlurOverride>,
-}
-
-impl Resource for PostZoneBindings {}
-
-pub(crate) trait PostZoneType: ZoneOverride + Clone {
-    fn cached_binding(bindings: &PostZoneBindings) -> &ZoneType<Self>;
-}
-
-impl PostZoneType for BloomOverride {
-    fn cached_binding(bindings: &PostZoneBindings) -> &ZoneType<Self> {
-        &bindings.bloom
-    }
-}
-
-impl PostZoneType for ColorGradingOverride {
-    fn cached_binding(bindings: &PostZoneBindings) -> &ZoneType<Self> {
-        &bindings.color_grading
-    }
-}
-
-impl PostZoneType for TonemapOverride {
-    fn cached_binding(bindings: &PostZoneBindings) -> &ZoneType<Self> {
-        &bindings.tonemap
-    }
-}
-
-#[cfg(feature = "post3d")]
-impl PostZoneType for DepthOfFieldOverride {
-    fn cached_binding(bindings: &PostZoneBindings) -> &ZoneType<Self> {
-        &bindings.depth_of_field
-    }
-}
-
-#[cfg(feature = "post3d")]
-impl PostZoneType for MotionBlurOverride {
-    fn cached_binding(bindings: &PostZoneBindings) -> &ZoneType<Self> {
-        &bindings.motion_blur
-    }
-}
-
 /// Registers the zone overrides of the post effects in `world`, so zone
-/// profiles can hold them. Runs when the post package installs.
+/// profiles can hold them. Runs when the post package installs, once per
+/// world.
 pub(crate) struct ZoneOverrides;
 impl ZoneOverrides {
     pub(crate) fn register(world: &mut World) {
         Zones::install(world);
-        let bindings = {
-            let registry = world.resource::<ZoneOverrideRegistry>();
-            let batch = registry.begin_registration("acacia-post").expect("post schema owner");
-            let bloom = batch.register::<BloomOverride>().expect("bloom schema");
-            let color_grading = batch.register::<ColorGradingOverride>().expect("grading schema");
-            let tonemap = batch.register::<TonemapOverride>().expect("tonemap schema");
-            #[cfg(feature = "post3d")]
-            let depth_of_field = batch.register::<DepthOfFieldOverride>().expect("depth of field schema");
-            #[cfg(feature = "post3d")]
-            let motion_blur = batch.register::<MotionBlurOverride>().expect("motion blur schema");
-            batch.commit().expect("post schema registration");
-            PostZoneBindings {
-                bloom,
-                color_grading,
-                tonemap,
-                #[cfg(feature = "post3d")]
-                depth_of_field,
-                #[cfg(feature = "post3d")]
-                motion_blur,
-            }
-        };
-        world.insert_resource(bindings);
+        let registry = world.resource::<ZoneOverrideRegistry>();
+        if registry.bind(&BloomOverride::schema().type_name).is_ok() {
+            return;
+        }
+        let batch = registry.begin_registration("acacia-post").expect("post schema owner");
+        batch.register::<BloomOverride>().expect("bloom schema");
+        batch.register::<ColorGradingOverride>().expect("grading schema");
+        batch.register::<TonemapOverride>().expect("tonemap schema");
+        #[cfg(feature = "post3d")]
+        {
+            batch.register::<DepthOfFieldOverride>().expect("depth of field schema");
+            batch.register::<MotionBlurOverride>().expect("motion blur schema");
+        }
+        batch.commit().expect("post schema registration");
     }
 }
 
 /// `base` with the zones of the view being built blended in. Outside a view,
-/// or in a view with no zone query, it stays `base`.
-pub(crate) fn in_view<T: PostZoneType>(world: &World, base: T) -> T {
+/// or in a view with no zone query, it stays `base`. The override type binds
+/// at the registry's current epoch, so a registration another package commits
+/// later does not leave the zones unresolved.
+pub(crate) fn in_view<T: ZoneOverride>(world: &World, base: T) -> T {
     let Some(zones) = CurrentRenderZones::current(world) else {
         return base;
     };
-    let binding = world
-        .get_resource::<PostZoneBindings>()
-        .map(|bindings| T::cached_binding(&bindings).clone())
-        .or_else(|| {
-            world
-                .get_resource::<ZoneOverrideRegistry>()
-                .and_then(|registry| registry.register().ok())
-        });
-    match binding {
-        Some(binding) => zones.evaluate(&binding, base.clone(), None).unwrap_or_else(|error| {
-            tracing::warn!("post zone evaluation failed: {error}");
-            base
-        }),
-        None => base,
-    }
+    zones.query.resolve_override(base.clone()).unwrap_or_else(|error| {
+        tracing::warn!("post zone evaluation failed: {error}");
+        base
+    })
 }
 
 /// The bloom a zone sets, stored as `acacia.post.Bloom` in a zone profile.

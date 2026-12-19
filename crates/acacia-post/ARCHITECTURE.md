@@ -79,6 +79,9 @@ Package: `acacia-post`. Zone: runtime.
    and can tune or switch off an effect, but never add one the camera's
    renderer leaves out. `enabled` flips at a blend factor of 0.5, and
    costs such as bloom iterations stay the renderer's.
+   Each evaluation binds the override type at the registry's current
+   epoch, so a registration another package commits later never leaves
+   the zones unresolved.
 8. Uniform uploads are cleared before encoding, and their Rust structs
    are checked against the WGSL structs through naga.
 9. `shader-authoring` is a tooling feature no game-linked edge turns on

@@ -70,6 +70,28 @@ fn view_query(world: &World) -> CloudQuery {
     CloudQuery::View(world.get_resource::<CurrentRenderZones>().map(|zones| zones.clone()))
 }
 
+#[derive(Debug, Clone, Copy, Default, PartialEq, acacia_derive::ZoneOverride)]
+#[zone_override(type_name = "acacia.environment.test.Other", resolve_mode = Ordered)]
+struct OtherPackageOverride {
+    #[zone_field(blend = Lerp, range = acacia_core::SettingRange { min: Some(0.0), max: Some(1.0) })]
+    value: SettingOverride<f32>,
+}
+
+#[test]
+fn zones_still_resolve_after_another_package_registers() {
+    let (mut world, _) = world(0.2);
+    zone(&mut world, coverage(1.0), Zone3D::default(), Vec3::ZERO);
+    let batch = world
+        .resource::<acacia_zone::ZoneOverrideRegistry>()
+        .begin_registration("other-package")
+        .unwrap();
+    batch.register::<OtherPackageOverride>().unwrap();
+    batch.commit().unwrap();
+    query(&mut world, Vec3::ZERO, 1);
+    let selected = field::clouds_for_query(&world, view_query(&world));
+    assert_eq!(selected.unwrap().coverage, 1.0);
+}
+
 #[test]
 fn a_positive_zone_resolves_before_the_zero_coverage_gate() {
     let (mut world, _) = world(0.0);
@@ -179,7 +201,7 @@ fn invalid_resolved_coverage_preserves_every_authored_medium_field() {
         assert_eq!(coverage(invalid).apply(&base), base);
         query(&mut world, Vec3::ZERO, 1);
         let zones = world.get_resource::<CurrentRenderZones>().map(|zones| zones.clone());
-        assert_eq!(crate::cloud_zone::for_query(&world, &base, zones.as_ref()), base);
+        assert_eq!(crate::cloud_zone::for_query(&base, zones.as_ref()), base);
         assert_eq!(crate::cloud_zone::at_point(&world, &base, Vec3::ZERO, 1), base);
     }
 }
