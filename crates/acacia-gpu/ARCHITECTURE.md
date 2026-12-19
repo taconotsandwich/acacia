@@ -31,7 +31,7 @@ Package: `acacia-rendering`. Zone: runtime.
 | `frame_upload_batch`, `upload_snapshot`, `frame_slots`, `streamed_buffer` | CPU writes: one transfer packet per frame, uploads skipped when bytes match, per-frame copies of rewritten buffers |
 | `surface` | `Surface` and `SurfaceFrame`; the swapchain format for a `ColorSpace`; presentation inside a submission |
 | `texture_exchange`, `shared_texture` | `TextureProducer`, `TextureConsumer`, `ExchangeView` (`Whole` / `TwoPlane` for `Nv12`) on one device; exported texture memory |
-| `readback`, `timestamp_query` | `ReadbackRegistry`, `read_texture_rgba8` and `read_exchange_nv12`; `TimestampQueryPool` |
+| `readback`, `timestamp_query` | `ReadbackRegistry`, `read_texture_rgba8` and `read_exchange_nv12` for either one multiplanar texture or two whole plane textures; `TimestampQueryPool` |
 | `texture_format`, `runtime_texture`, `render_texture`, `runtime_info` | Script-facing `TextureFormat`, `RuntimeTextureRegistry`, and `RenderTextureRegistry`; internal `GraphicsRuntimeInfo` |
 | `compute_shader`, `compute_buffer` | With `compute`: `ComputeShaderRegistry`, `ComputeBufferRegistry`; `compute_shader::dispatch` holds `ComputeDispatchQueue` and `execute_compute_dispatches` |
 | `plugin` | `GpuPlugin` and `GpuComputePlugin` |

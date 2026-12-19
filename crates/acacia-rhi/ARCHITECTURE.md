@@ -21,7 +21,7 @@ Package: none. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `backend` | `RhiBackendFactory` (enumerate adapters, open a device), `RhiDevice` (create, destroy, submit, poll, map, surfaces, shared textures and decoder-owned NV12 planes on macOS), `AdapterRequest`, `SubmissionId`, `PollMode`, `BufferReadback` |
+| `backend` | `RhiBackendFactory` (enumerate adapters, open a device), `RhiDevice` (create, destroy, submit, poll, map, surfaces, shared textures and decoder-owned NV12 planes on macOS with the read-only `NV12_PLANE_USAGE` contract), `AdapterRequest`, `SubmissionId`, `PollMode`, `BufferReadback` |
 | `adapter`, `requirements` | `AdapterInfo`, `GraphicsCapabilities`, `GraphicsFeatures`, `GraphicsLimits`, `Fact`, `BackendId`, `AdapterSelection`; `GraphicsRequirements` and its checks in `src/requirements/policy.rs` |
 | `handle`, `table` | `Handle<T>`, its typed aliases and `ObjectHandle`; `Table<T>`, the object storage every backend keeps its native objects in |
 | `resource`, `binding`, `pipeline`, `surface` | Buffer, texture, view, sampler, bind group, pipeline and surface descriptors; `TextureFormat` and its facts in `src/resource/format/facts.rs` |

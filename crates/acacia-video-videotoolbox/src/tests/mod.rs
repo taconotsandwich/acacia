@@ -68,6 +68,18 @@ mod apple {
         let result = backend.probe(&request());
         eprintln!("VideoToolbox AV1 hardware probe: {result:?}");
         assert!(matches!(result, Ok(()) | Err(Unsupported::NoDeviceSupport(_))));
+        #[cfg(target_os = "macos")]
+        if result.is_ok() {
+            let gpu = acacia_gpu::GpuDevice::new(None).expect("Metal renderer");
+            let native = super::backend(Some(&gpu)).unwrap();
+            let mut decoder = native.open(fixture_source(), DecodeOptions::default()).unwrap();
+            let first = decoder.next_frame().unwrap().expect("decoded picture");
+            let FramePayload::GpuNv12(image) = first.payload else {
+                panic!("a supported Metal decoder must publish an imported surface");
+            };
+            assert_eq!(image.frame.device, gpu.id());
+            assert_eq!(image.consumer.latest().unwrap().texture, image.frame.texture);
+        }
     }
 
     #[test]

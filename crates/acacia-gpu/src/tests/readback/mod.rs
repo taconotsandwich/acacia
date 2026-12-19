@@ -211,3 +211,43 @@ fn read_exchange_nv12_copies_both_planes_and_marks_slot_sampled() {
         "read_exchange_nv12 reports sampling submission so slot 0 becomes spare once completed"
     );
 }
+
+#[test]
+fn separate_nv12_textures_copy_the_whole_aspect_of_each_plane() {
+    use crate::test_helpers::backend::Fixture;
+    use crate::{ExchangeView, TextureExchangeDescriptor, texture_exchange};
+    use acacia_rhi::{TextureFormat, TextureUsages, TextureViewDescriptor};
+
+    let fixture = Fixture::with_resources();
+    let plane = |format, width, height| {
+        let (mut producer, consumer) = texture_exchange(
+            &fixture.gpu,
+            TextureExchangeDescriptor {
+                label: "readback plane",
+                format,
+                usage: TextureUsages::COPY_SRC,
+                slots: 2,
+            },
+        );
+        let slot = producer.acquire(width, height).unwrap().unwrap();
+        (producer.publish(slot), consumer)
+    };
+    let (mut frame, consumer) = plane(TextureFormat::R8Unorm, 5, 3);
+    let (chroma, _) = plane(TextureFormat::Rg8Unorm, 3, 2);
+    frame.format = TextureFormat::Nv12;
+    frame.view = ExchangeView::TwoPlane {
+        luma: frame.texture.create_view(&TextureViewDescriptor::default()),
+        chroma: chroma.texture.create_view(&TextureViewDescriptor::default()),
+    };
+    let layout = nv12_readback_layout(5, 3).unwrap();
+    fixture.raw.state().map_bytes = vec![7; layout.total_bytes as usize];
+    let (y, uv) = read_exchange_nv12(&consumer, &frame).unwrap();
+    assert_eq!((y, uv), (vec![7; 15], vec![7; 12]));
+    let state = fixture.raw.state();
+    let copies: Vec<_> = state
+        .texture_copies
+        .iter()
+        .map(|c| (c.aspect, c.width, c.height))
+        .collect();
+    assert_eq!(copies, [(TextureAspect::All, 5, 3), (TextureAspect::All, 3, 2)]);
+}

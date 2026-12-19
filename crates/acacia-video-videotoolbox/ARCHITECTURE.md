@@ -81,6 +81,7 @@ Package: `acacia-video`. Zone: runtime.
    so no pre-seek picture arrives after a seek.
 6. Each imported plane holds the pixel buffer until Metal retires it, so
    the decoder pool cannot overwrite pixels a submission still samples.
+   The frame and its consumer belong to the renderer that opened the backend.
 7. `Session` is `Send` and not shared. One decoder thread calls it, the
    callback reaches only the guarded queue, and `Drop` invalidates the
    native session before the callback state is freed.

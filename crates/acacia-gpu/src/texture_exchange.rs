@@ -479,7 +479,7 @@ impl GpuDevice {
                 },
                 TextureDimension::D2,
                 format,
-                TextureUsages::TEXTURE_BINDING | TextureUsages::COPY_SRC,
+                acacia_rhi::backend::NV12_PLANE_USAGE,
             );
             let raw = self.checked(self.raw_device().import_nv12_plane(&descriptor, port, owner.clone()))?;
             Ok::<_, GpuError>(self.shared_texture(raw, &descriptor))

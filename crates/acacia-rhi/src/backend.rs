@@ -9,6 +9,11 @@ use crate::{
     TextureDescriptor, TextureHandle, TextureViewDescriptor, TextureViewHandle, VideoDecodeProfile,
 };
 
+/// The only permitted operations on a decoder-owned IOSurface are sampling and readback.
+#[cfg(target_os = "macos")]
+pub const NV12_PLANE_USAGE: crate::TextureUsages =
+    crate::TextureUsages::TEXTURE_BINDING.union(crate::TextureUsages::COPY_SRC);
+
 pub type RhiFuture<'a, T> = Pin<Box<dyn Future<Output = T> + 'a>>;
 
 /// Called once with the bytes of a mapped buffer range.

@@ -214,6 +214,56 @@ fn a_texture_frame_is_admitted_only_as_srgb_color_at_its_declared_size() {
 }
 
 #[test]
+fn nv12_admission_uses_the_plane_views_when_the_device_has_no_multiplanar_format() {
+    use crate::{
+        UIDynamicFrame, UIDynamicFramePayload, UIDynamicImageSources, UIDynamicNv12Frame, UIDynamicSourceFormat,
+    };
+    use acacia_gpu::{ExchangeView, TextureExchangeDescriptor, texture_exchange};
+    use acacia_rhi::{TextureFormat, TextureUsages, TextureViewDescriptor};
+
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    let plane = |format, width, height| {
+        let (mut producer, consumer) = texture_exchange(
+            &gpu,
+            TextureExchangeDescriptor {
+                label: "video plane",
+                format,
+                usage: TextureUsages::COPY_SRC,
+                slots: 2,
+            },
+        );
+        let slot = producer.acquire(width, height).unwrap().unwrap();
+        (producer.publish(slot), consumer)
+    };
+    let (mut frame, consumer) = plane(TextureFormat::R8Unorm, 4, 2);
+    let (uv, _) = plane(TextureFormat::Rg8Unorm, 2, 1);
+    frame.format = TextureFormat::Nv12;
+    frame.view = ExchangeView::TwoPlane {
+        luma: frame.texture.create_view(&TextureViewDescriptor::default()),
+        chroma: uv.texture.create_view(&TextureViewDescriptor::default()),
+    };
+    let id = UIDynamicSourceId::new(acacia_window::WindowId(1), acacia_ui_api::UIElementId::new(2, 1));
+    let mut sources = UIDynamicImageSources::new();
+    sources.register(id, UIDynamicSourceFormat::Nv12);
+    let offered = UIDynamicFrame {
+        width: 4,
+        height: 2,
+        revision: 1,
+        payload: UIDynamicFramePayload::Nv12(UIDynamicNv12Frame {
+            frame: &frame,
+            consumer: &consumer,
+            yuv_conversion_matrix: [1.0; 16],
+            gamut_conversion_matrix: [1.0; 9],
+            src_transfer_function: [1.0; 4],
+            sample_transform: [1.0, 0.0, 0.0, 1.0, 0.0, 0.0],
+        }),
+    };
+    assert_eq!(sources.admit(id, &offered).unwrap(), UIDynamicSourceFormat::Nv12);
+}
+
+#[test]
 fn nv12_admission_accepts_two_plane_frames_and_texture_refuses_them() {
     use crate::{
         UIDynamicFrame, UIDynamicFramePayload, UIDynamicImageSources, UIDynamicNv12Frame, UIDynamicSourceError,

@@ -131,6 +131,10 @@ fn mach_port(surface: &IOSurfaceRef) -> Option<MachSendRight> {
     (port != 0).then(|| unsafe { MachSendRight::from_raw(port) })
 }
 
+fn plane_row_fits(width: u32, texel_bytes: usize, element_bytes: usize, stride: usize) -> bool {
+    element_bytes == texel_bytes && stride >= width as usize * texel_bytes
+}
+
 impl MetalDevice {
     pub(crate) fn create_shared_texture_impl(
         &self,
@@ -208,7 +212,7 @@ impl MetalDevice {
         port: &MachSendRight,
         pixel_buffer: Arc<dyn Send + Sync>,
     ) -> RhiResult<TextureHandle> {
-        use acacia_rhi::{TextureFormat, TextureUsages};
+        use acacia_rhi::TextureFormat;
         validate_texture_descriptor(descriptor, &self.info.capabilities)?;
         validate_shared_texture_descriptor(descriptor)?;
         let mismatch = || invalid(DescriptorValidationError::SharedTextureDescriptorMismatch);
@@ -219,13 +223,17 @@ impl MetalDevice {
         };
         let surface = IOSurfaceRef::lookup_from_mach_port(port.as_raw())
             .ok_or(invalid(DescriptorValidationError::SharedMemoryMachPortMissingIOSurface))?;
-        if descriptor.usage != (TextureUsages::TEXTURE_BINDING | TextureUsages::COPY_SRC)
+        if descriptor.usage != acacia_rhi::backend::NV12_PLANE_USAGE
             || surface.plane_count() != 2
             || !matches!(surface.pixel_format().to_be_bytes(), [b'4', b'2', b'0', b'v' | b'f'])
             || surface.width_of_plane(plane) != descriptor.size.width as usize
             || surface.height_of_plane(plane) != descriptor.size.height as usize
-            || surface.bytes_per_element_of_plane(plane) != bytes
-            || surface.bytes_per_row_of_plane(plane) < descriptor.size.width as usize * bytes
+            || !plane_row_fits(
+                descriptor.size.width,
+                bytes,
+                surface.bytes_per_element_of_plane(plane),
+                surface.bytes_per_row_of_plane(plane),
+            )
         {
             return Err(mismatch());
         }

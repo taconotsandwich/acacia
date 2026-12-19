@@ -33,7 +33,7 @@ Package: none. Zone: runtime.
 | `macos::transfer`, `transfer_layout`, `transfer_formats` | Blit encoding, staging uploads and buffer-texture copy layouts |
 | `macos::timestamps` | Counter sample buffers, clock calibration, sampling and the ordering event that keeps counter writes after earlier passes |
 | `macos::surface` | AppKit surfaces, layer configuration and frame acquisition |
-| `macos::sharing` | IOSurfaces shared by Mach send right and read-only NV12 plane views that hold the decoder buffer through retirement |
+| `macos::sharing` | IOSurfaces shared by Mach send right and read-only NV12 plane views that hold the decoder buffer through retirement, tested with tight and padded IOSurface rows |
 
 ## Key types
 
