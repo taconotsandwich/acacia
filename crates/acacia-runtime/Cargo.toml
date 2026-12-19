@@ -753,8 +753,8 @@ acacia-window-ffi = { path = "../acacia-window-ffi", default-features = false, o
 [target.'cfg(target_os = "android")'.dependencies]
 android-activity = { version = "=0.6.1", default-features = false, features = ["native-activity"] }
 
-# The Vulkan Video AV1 decoder behind the `acacia-video` package feature.
-[target.'cfg(target_os = "linux")'.dependencies]
+# The Vulkan Video AV1 decoder shares the native renderer's device.
+[target.'cfg(any(target_os = "linux", target_os = "windows"))'.dependencies]
 acacia-video-vulkan = { path = "../acacia-video-vulkan", optional = true }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]

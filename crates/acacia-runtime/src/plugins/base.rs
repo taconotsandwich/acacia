@@ -13,7 +13,7 @@ mod media;
     feature = "acacia-video",
     feature = "acacia-rendering",
     not(feature = "server"),
-    target_os = "linux"
+    any(target_os = "linux", target_os = "windows")
 ))]
 pub(crate) use media::install_video_backends_once;
 pub(crate) use media::{install_video_backends, start_audio_output};

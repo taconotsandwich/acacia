@@ -60,7 +60,7 @@ pub(super) fn add_media_plugins(_app: &mut App, _config: &RuntimeConfig) {}
     feature = "acacia-video",
     feature = "acacia-rendering",
     not(feature = "server"),
-    target_os = "linux"
+    any(target_os = "linux", target_os = "windows")
 ))]
 pub(crate) fn install_video_backends(app: &App, config: &RuntimeConfig) {
     static INSTALL: std::sync::Once = std::sync::Once::new();
@@ -77,7 +77,7 @@ pub(crate) fn install_video_backends(app: &App, config: &RuntimeConfig) {
     feature = "acacia-video",
     feature = "acacia-rendering",
     not(feature = "server"),
-    target_os = "linux"
+    any(target_os = "linux", target_os = "windows")
 ))]
 pub(crate) fn install_video_backends_once(
     once: &std::sync::Once,
@@ -101,7 +101,7 @@ pub(crate) fn install_video_backends_once(
     feature = "acacia-video",
     feature = "acacia-rendering",
     not(feature = "server"),
-    target_os = "linux"
+    any(target_os = "linux", target_os = "windows")
 )))]
 pub(crate) fn install_video_backends(_app: &App, _config: &RuntimeConfig) {}
 
