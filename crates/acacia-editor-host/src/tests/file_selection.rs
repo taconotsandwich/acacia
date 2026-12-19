@@ -45,7 +45,7 @@ fn saving_the_captured_world_updates_its_document_path() {
 fn moving_a_selected_asset_relocates_it_and_updates_its_path() {
     crate::initialize_editor_registry();
     let temp = tempfile::tempdir().unwrap();
-    let root = temp.path().join("project");
+    let root = temp.path().canonicalize().unwrap().join("project");
     std::fs::create_dir_all(root.join("assets")).unwrap();
     std::fs::write(
         root.join("acacia.toml"),

@@ -104,6 +104,7 @@ The Play input extension forwards a text-bearing key as one IPC request.
   service loop and its input, the play loop, backends and inspection.
 - `tests/integration/`: native snapshots, stderr warning delivery with
   intact stdout IPC through the staged child (`ACACIA_PLAY_CHILD_PATH`),
+  mixed C# and Rust playback with a native export through `acacia::plugin`,
   behavior and UI inspection, and persistence save protection through the
   staged child. Each of those tests builds only with its package's `editor-package-<id>` feature, since
   its project enables that package and the staged child is built with the

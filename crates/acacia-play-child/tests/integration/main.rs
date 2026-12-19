@@ -221,16 +221,6 @@ fn managed_and_native_scripts_run_in_one_session() {
     // The crate holding a Rust script also exports a C function for the C# script.
     // What the function returns depends on the plugin's `load` having run.
     let first_crate = root.join("script_first");
-    let cargo = std::fs::read_to_string(first_crate.join("Cargo.toml")).unwrap();
-    let engine = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
-    std::fs::write(
-        first_crate.join("Cargo.toml"),
-        format!(
-            "{cargo}acacia-dylib = {{ path = {:?} }}\n",
-            engine.join("acacia-dylib").to_str().unwrap()
-        ),
-    )
-    .unwrap();
     std::fs::write(
         first_crate.join("src/lib.rs"),
         format!(
@@ -238,7 +228,7 @@ fn managed_and_native_scripts_run_in_one_session() {
             script_source(2),
             r#"
 static LOADED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-fn on_load(_host: &acacia_dylib::PluginHost) -> Result<(), String> {
+fn on_load(_host: &acacia::plugin::PluginHost) -> Result<(), String> {
     LOADED.store(true, std::sync::atomic::Ordering::Relaxed);
     Ok(())
 }
@@ -246,7 +236,7 @@ fn on_load(_host: &acacia_dylib::PluginHost) -> Result<(), String> {
 pub extern "C" fn script_first_delta() -> f32 {
     if LOADED.load(std::sync::atomic::Ordering::Relaxed) { 0.5 } else { 0.0 }
 }
-acacia_dylib::export_plugin! {
+acacia::plugin::export_plugin! {
     name: "script_first",
     version: "0.0.0",
     exports: [script_first_delta],
