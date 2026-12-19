@@ -19,9 +19,13 @@ fn the_seventeenth_output_releases_the_earliest_presentation_time() {
 
 fn raw_frame(pts: f64) -> RawFrame {
     RawFrame {
-        y: Vec::new(),
-        u: Vec::new(),
-        v: Vec::new(),
+        payload: acacia_video::FramePayload::Yuv420Planar(acacia_video::Yuv420Planes {
+            y: Vec::new(),
+            u: Vec::new(),
+            v: Vec::new(),
+            y_stride: 0,
+            uv_stride: 0,
+        }),
         width: 0,
         height: 0,
         color: FrameColor::default(),

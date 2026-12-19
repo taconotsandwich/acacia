@@ -10,7 +10,7 @@ use acacia_video::{
     VideoError, VideoSource,
 };
 
-pub(crate) struct VideoToolboxBackend;
+pub(crate) struct VideoToolboxBackend(pub(crate) Option<acacia_gpu::GpuDevice>);
 
 impl DecodeBackend for VideoToolboxBackend {
     fn id(&self) -> BackendId {
@@ -56,7 +56,8 @@ impl DecodeBackend for VideoToolboxBackend {
                     "AV1 hardware decoding through VideoToolbox is not supported on this device".into(),
                 ));
             }
-            crate::decoder::VideoToolboxDecoder::open(source).map(|decoder| Box::new(decoder) as Box<dyn VideoDecoder>)
+            crate::decoder::VideoToolboxDecoder::open(source, self.0.clone())
+                .map(|decoder| Box::new(decoder) as Box<dyn VideoDecoder>)
         }
         #[cfg(not(all(
             target_vendor = "apple",
@@ -64,7 +65,7 @@ impl DecodeBackend for VideoToolboxBackend {
             not(any(target_os = "watchos", target_os = "tvos"))
         )))]
         {
-            let _ = source;
+            let _ = (source, &self.0);
             Err(VideoError::Unsupported(
                 "VideoToolbox is available only on Apple platforms".into(),
             ))

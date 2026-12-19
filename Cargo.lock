@@ -6741,6 +6741,8 @@ dependencies = [
 name = "acacia-video-videotoolbox"
 version = "0.1.0"
 dependencies = [
+ "acacia-gpu",
+ "acacia-rhi",
  "acacia-video",
  "acacia-video-fixtures",
  "objc2-core-foundation",

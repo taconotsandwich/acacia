@@ -3,8 +3,8 @@ use std::sync::Arc;
 
 use acacia_video::decode::{Av1Feeding as Feeding, OpenedAv1Track};
 use acacia_video::{
-    DecodeInterrupt, Demuxer, DisplayGeometry, FramePayload, FrameTimeline, InterruptFlag, SeekLanding,
-    VideoAudioMetadata, VideoCodec, VideoContainer, VideoDecoder, VideoError, VideoFrame, VideoSource, Yuv420Planes,
+    DecodeInterrupt, Demuxer, DisplayGeometry, FrameTimeline, InterruptFlag, SeekLanding, VideoAudioMetadata,
+    VideoCodec, VideoContainer, VideoDecoder, VideoError, VideoFrame, VideoSource,
 };
 
 use crate::ffi::{RawFrame, Session};
@@ -38,7 +38,7 @@ pub(crate) struct VideoToolboxDecoder {
 }
 
 impl VideoToolboxDecoder {
-    pub(crate) fn open(source: Arc<dyn VideoSource>) -> Result<Self, VideoError> {
+    pub(crate) fn open(source: Arc<dyn VideoSource>, gpu: Option<acacia_gpu::GpuDevice>) -> Result<Self, VideoError> {
         let mut configuration = None;
         let opened = OpenedAv1Track::open_with(source, "VideoToolbox backend", |track| {
             if track.width == 0 || track.height == 0 {
@@ -60,7 +60,7 @@ impl VideoToolboxDecoder {
             Ok(())
         })?;
         let configuration = configuration.expect("validated AV1 configuration");
-        let session = Session::new(opened.track.width, opened.track.height, &configuration)?;
+        let session = Session::new(opened.track.width, opened.track.height, &configuration, gpu)?;
 
         Ok(Self {
             demuxer: opened.demuxer,
@@ -148,18 +148,7 @@ impl VideoToolboxDecoder {
 
     fn place(&mut self, raw: RawFrame) -> VideoFrame {
         let placed = self.timeline.place(raw.pts, raw.duration);
-        // FramePayload has no IOSurface-backed variant yet. The zero-copy import
-        // into an MTLTexture belongs to the "one colour path, four producers"
-        // item that adds that payload; until then, this tight planar copy is the
-        // honest boundary between VideoToolbox-owned NV12 and an owned frame.
-        let planes = Yuv420Planes {
-            y: raw.y,
-            u: raw.u,
-            v: raw.v,
-            y_stride: raw.width as usize,
-            uv_stride: raw.width.div_ceil(2) as usize,
-        };
-        let mut frame = VideoFrame::new(FramePayload::Yuv420Planar(planes), raw.width, raw.height);
+        let mut frame = VideoFrame::new(raw.payload, raw.width, raw.height);
         frame.color = raw.color;
         frame.geometry = self.geometry;
         frame.pts = placed.pts;

@@ -48,7 +48,8 @@ output, application services, native plugins, C# scripts, Rust scripts,
 data pre-cache, renderer assembly, startup node, `prepare`, script routing and
 the attach pass. `install_video_backends` offers Vulkan Video on Linux and Windows or
 VideoToolbox on macOS ahead of rav1d once per process. Only Vulkan Video
-requires a graphics device.
+requires a graphics device. VideoToolbox uses one when available to import
+its output directly for presentation.
 
 ## Invariants and decisions
 

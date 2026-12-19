@@ -35,7 +35,7 @@ fn run() -> Option<BackendRun> {
 /// in the shipping registry would be evidence about a different registry than
 /// the one that ships.
 fn run_forcing(forced: BackendId) -> Option<BackendRun> {
-    let hardware = backend()?;
+    let hardware = backend(None)?;
     let registry = BackendRegistry::new(vec![hardware, Arc::new(Av1Backend) as Arc<dyn DecodeBackend>])
         .expect("VideoToolbox ahead of the terminal software backend is a valid registry");
     let suite = ConformanceSuite::new(&registry, BACKEND_TOLERANCES);

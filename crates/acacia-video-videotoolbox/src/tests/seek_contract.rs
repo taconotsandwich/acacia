@@ -466,7 +466,7 @@ fn for_each_contract_case(mut assertion: impl FnMut(ContractCase)) {
 
 fn backend_inventory() -> Vec<(BackendId, Option<Arc<dyn DecodeBackend>>)> {
     vec![
-        (BackendId::VideoToolbox, backend()),
+        (BackendId::VideoToolbox, backend(None)),
         (
             BackendId::Av1Software,
             Some(Arc::new(Av1Backend) as Arc<dyn DecodeBackend>),

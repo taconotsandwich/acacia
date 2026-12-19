@@ -72,8 +72,8 @@ pub(crate) fn install_video_backends(app: &App, config: &RuntimeConfig) {
         };
         #[cfg(target_os = "macos")]
         let backend = {
-            let _ = app;
-            acacia_video_videotoolbox::backend()?
+            let device = app.world.get_resource::<acacia_gpu::GpuDevice>();
+            acacia_video_videotoolbox::backend(device.as_deref())?
         };
         Some(vec![backend])
     });

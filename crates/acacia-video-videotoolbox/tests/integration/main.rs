@@ -20,7 +20,7 @@ const FIXTURE: &str = "hardware_decode_256.webm";
 #[test]
 #[ignore = "requires the apple-hardware-av1-decoder capability"]
 fn a_host_that_installs_this_backend_decodes_through_the_hardware_rather_than_through_rav1d() {
-    let backend = acacia_video_videotoolbox::backend().expect(
+    let backend = acacia_video_videotoolbox::backend(None).expect(
         "requires the apple-hardware-av1-decoder capability: this target builds no VideoToolbox \
          backend to install",
     );
