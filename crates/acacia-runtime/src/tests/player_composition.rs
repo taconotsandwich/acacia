@@ -11,8 +11,8 @@ fn apply_renderers_rejects_malformed_baked_renderer() {
                 id: renderer_id,
                 pipeline: vec![0xFF, 0x00, 0x13, 0x37],
             }],
-            default_camera3d: Some(renderer_id),
-            default_camera2d: None,
+            defaults: vec![renderer_id],
+            quality_levels: Vec::new(),
         },
         PlayerOutput::Window,
     );
@@ -43,8 +43,8 @@ fn a_player_without_a_renderer_and_a_server_assemble_no_renderers() {
                 id: renderer_id,
                 pipeline: vec![0xFF, 0x00, 0x13, 0x37],
             }],
-            default_camera3d: Some(renderer_id),
-            default_camera2d: None,
+            defaults: vec![renderer_id],
+            quality_levels: Vec::new(),
         },
         PlayerOutput::Window,
     );

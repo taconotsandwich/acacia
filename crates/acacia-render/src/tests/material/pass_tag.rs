@@ -129,15 +129,22 @@ fn every_renderer_skips_a_custom_tag_and_the_build_reports_it_undrawn() {
         renderers: vec![
             acacia_loader::BakedRenderer {
                 id: baked,
-                pipeline: Vec::new(),
+                pipeline: crate::AcaciaRendererConfig {
+                    asset_type: Some("AcaciaRenderer3DAsset".to_string()),
+                    rendering_path: None,
+                    isometric_angle: None,
+                    features: Vec::new(),
+                }
+                .to_binary()
+                .unwrap(),
             },
             acacia_loader::BakedRenderer {
                 id: other,
                 pipeline: Vec::new(),
             },
         ],
-        default_camera3d: Some(baked),
-        default_camera2d: None,
+        defaults: vec![baked],
+        quality_levels: Vec::new(),
     };
     let engine = packages(&["acacia-rendering2d", "acacia-rendering3d"]);
     let outline = MaterialPassTag::new("outline");

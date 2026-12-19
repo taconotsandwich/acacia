@@ -17,9 +17,14 @@ use crate::config::{
     DepthRenderTargetFormat, HdrRenderTargetFormat, LdrRenderTargetFormat, RenderTargetConfig,
     render_target_settings_from_config, renderer_integer, renderer_number,
 };
+use crate::pipeline::CameraRenderers;
 use crate::target_settings::RenderTargetSettings;
 
+mod quality_level;
+pub use quality_level::AcaciaRenderQualityLevel;
+
 const EXPOSURE_MODE_KEY: &str = "default_camera3d_exposure_mode";
+const QUALITY_LEVELS_KEY: &str = "quality_levels";
 
 /// Project-level graphics settings for default renderers and the global render target.
 #[derive(Debug, Clone, Default, PartialEq, Deserialize)]
@@ -33,6 +38,10 @@ pub struct AcaciaRenderPipelineAsset {
     pub default_camera3d_exposure_mode: ExposureMode,
     #[serde(default)]
     pub render_target: RenderTargetConfig,
+    /// The levels a game draws at in place of these settings, lowest first.
+    /// Without any it always draws with these.
+    #[serde(default)]
+    pub quality_levels: Vec<AcaciaRenderQualityLevel>,
 }
 
 fn invalid_value(field: &str, message: impl Into<String>) -> SettingsError {
@@ -42,7 +51,7 @@ fn invalid_value(field: &str, message: impl Into<String>) -> SettingsError {
     }
 }
 
-fn compile_render_target(table: &Table) -> Result<RenderTargetConfig, SettingsError> {
+fn render_scale(table: &Table) -> Result<f32, SettingsError> {
     let render_scale = renderer_number(table, "render_scale", 1.0)
         .map_err(|error| invalid_value("render_scale", error.to_string()))?;
     if !render_scale.is_finite() || render_scale <= 0.0 {
@@ -51,6 +60,10 @@ fn compile_render_target(table: &Table) -> Result<RenderTargetConfig, SettingsEr
             "render pipeline render_scale must be finite and greater than zero",
         ));
     }
+    Ok(render_scale)
+}
+
+fn sample_count(table: &Table) -> Result<u32, SettingsError> {
     let sample_count = u32::try_from(
         renderer_integer(table, "sample_count", 1).map_err(|error| invalid_value("sample_count", error.to_string()))?,
     )
@@ -61,13 +74,38 @@ fn compile_render_target(table: &Table) -> Result<RenderTargetConfig, SettingsEr
             format!("render pipeline sample_count must be 1, 2, 4, or 8, got {sample_count}"),
         ));
     }
+    Ok(sample_count)
+}
+
+fn compile_render_target(table: &Table) -> Result<RenderTargetConfig, SettingsError> {
     Ok(RenderTargetConfig {
-        render_scale: Some(render_scale),
+        render_scale: Some(render_scale(table)?),
         hdr_format: Some(enum_from_table(table, "hdr_format", &HdrRenderTargetFormat::ALL)?),
         ldr_format: Some(enum_from_table(table, "ldr_format", &LdrRenderTargetFormat::ALL)?),
         depth_format: Some(enum_from_table(table, "depth_format", &DepthRenderTargetFormat::ALL)?),
-        sample_count: Some(sample_count),
+        sample_count: Some(sample_count(table)?),
     })
+}
+
+/// The quality levels saved as an array of tables, one per level.
+fn quality_levels(table: &Table) -> Result<Vec<AcaciaRenderQualityLevel>, SettingsError> {
+    let Some(value) = table.get(QUALITY_LEVELS_KEY) else {
+        return Ok(Vec::new());
+    };
+    let levels = value
+        .as_array()
+        .ok_or_else(|| invalid_value(QUALITY_LEVELS_KEY, "expected an array of quality level tables"))?;
+    levels
+        .iter()
+        .enumerate()
+        .map(|(index, level)| {
+            let field = format!("{QUALITY_LEVELS_KEY}[{index}]");
+            let level = level
+                .as_table()
+                .ok_or_else(|| invalid_value(&field, "expected a quality level table"))?;
+            AcaciaRenderQualityLevel::from_table(level, &field)
+        })
+        .collect()
 }
 
 fn enum_from_table<T: Copy>(table: &Table, key: &'static str, variants: &[T]) -> Result<T, SettingsError> {
@@ -141,6 +179,15 @@ impl AcaciaRenderPipelineAsset {
             CameraSourceKind::Camera2D => &self.default_camera2d_renderer,
         }
     }
+
+    /// The render target at quality `level`, or at these settings' own when
+    /// `level` is `None` or names no level.
+    pub(crate) fn render_target_at(&self, level: Option<usize>) -> RenderTargetConfig {
+        match level.and_then(|level| self.quality_levels.get(level)) {
+            Some(level) => level.render_target_over(&self.render_target),
+            None => self.render_target.clone(),
+        }
+    }
 }
 
 impl Resource for AcaciaRenderPipelineAsset {}
@@ -166,11 +213,20 @@ impl SettingsProvider for AcaciaRenderPipelineAsset {
             default_camera2d_renderer: Self::string_field(table, "default_camera2d_renderer")?,
             default_camera3d_exposure_mode: exposure_mode(table)?,
             render_target: compile_render_target(table)?,
+            quality_levels: quality_levels(table)?,
         })
     }
 
-    fn prepare_apply(self, _world: &World) -> Result<PreparedSettingsApply, SettingsError> {
-        let target_settings = resolved_render_target(&self.render_target)?;
+    /// The render target settings are those of the quality level the camera
+    /// renderers were last assembled at.
+    fn prepare_apply(self, world: &World) -> Result<PreparedSettingsApply, SettingsError> {
+        for level in 0..self.quality_levels.len() {
+            resolved_render_target(&self.render_target_at(Some(level)))?;
+        }
+        let level = world
+            .get_resource::<CameraRenderers>()
+            .and_then(|renderers| renderers.assembled_quality_level());
+        let target_settings = resolved_render_target(&self.render_target_at(level))?;
         Ok(Box::new(move |world| {
             world.insert_resource(self);
             world.insert_resource(target_settings);
@@ -221,6 +277,17 @@ impl AuthoringSettingsProvider for AcaciaRenderPipelineAsset {
             "sample_count".to_string(),
             Value::Integer(i64::from(self.render_target.sample_count.unwrap_or(1))),
         );
+        if !self.quality_levels.is_empty() {
+            for level in 0..self.quality_levels.len() {
+                resolved_render_target(&self.render_target_at(Some(level)))?;
+            }
+            let levels = self
+                .quality_levels
+                .iter()
+                .map(|level| Value::Table(level.to_table()))
+                .collect();
+            table.insert(QUALITY_LEVELS_KEY.to_string(), Value::Array(levels));
+        }
         Ok(table)
     }
 
@@ -324,6 +391,32 @@ impl AuthoringSettingsProvider for AcaciaRenderPipelineAsset {
                             variants: None,
                         },
                     ],
+                },
+                SettingsSection {
+                    title: "Quality Levels".to_string(),
+                    fields: vec![SettingsFieldDef {
+                        key: QUALITY_LEVELS_KEY.to_string(),
+                        label: "Quality Levels".to_string(),
+                        field_type: SettingsFieldType::List {
+                            element: Box::new(SettingsFieldDef {
+                                key: "element".to_string(),
+                                label: "Quality Level".to_string(),
+                                field_type: SettingsFieldType::Record {
+                                    fields: AcaciaRenderQualityLevel::schema_fields(),
+                                },
+                                tooltip: None,
+                                range: None,
+                                variants: None,
+                            }),
+                        },
+                        tooltip: Some(
+                            "Levels a game draws at in place of these settings, lowest first; each changes only \
+                             what it sets."
+                                .to_string(),
+                        ),
+                        range: None,
+                        variants: None,
+                    }],
                 },
             ],
         }

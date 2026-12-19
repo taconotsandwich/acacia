@@ -89,8 +89,8 @@ fn runtime_config_load_maps_binary_manifest_fields() {
             id: renderer,
             pipeline: vec![1, 2, 3],
         }],
-        default_camera3d: None,
-        default_camera2d: Some(renderer),
+        defaults: vec![renderer],
+        quality_levels: Vec::new(),
     };
     std::fs::write(
         data_dir.path().join("runtime.bin"),

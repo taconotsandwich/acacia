@@ -145,4 +145,21 @@ pub enum RenderConfigError {
          without it until they are assembled again"
     )]
     RegisteredAfterAssembly { id: String },
+    #[error("the baked renderers name more than one default {kind:?} renderer")]
+    DuplicateDefaultRenderer { kind: crate::CameraSourceKind },
+    #[error("a quality level substitutes renderer {renderer} with {substitute}, a renderer of another camera kind")]
+    SubstituteOfAnotherKind {
+        renderer: acacia_core::AssetId,
+        substitute: acacia_core::AssetId,
+    },
+    #[error("quality level {level} does not exist; the renderers have {count} quality levels")]
+    UnknownQualityLevel { level: usize, count: usize },
+    #[error(
+        "the {path:?} rendering path cannot draw without render feature \"{feature}\", \
+         which the graphics device cannot draw"
+    )]
+    RequiredFeatureUnsupported {
+        feature: &'static str,
+        path: crate::RenderingPath,
+    },
 }

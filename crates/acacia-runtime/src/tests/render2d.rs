@@ -16,8 +16,8 @@ fn authored_2d_runtime_config() -> RuntimeConfig {
                 id,
                 pipeline: pipeline.to_binary().expect("2D renderer payload encodes"),
             }],
-            default_camera3d: None,
-            default_camera2d: Some(id),
+            defaults: vec![id],
+            quality_levels: Vec::new(),
         },
         ..runtime_2d_config()
     }
@@ -262,6 +262,8 @@ fn ffi_export_retention_routes_through_bindgen_and_package_ffi() {
             "acacia_test_world_register_component",
             "acacia_test_world_uninstall",
         ],
+        #[cfg(all(feature = "test-fixtures", feature = "acacia-rendering"))]
+        &["acacia_test_world_assemble_renderers"],
         #[cfg(feature = "acacia-audio")]
         &["acacia_audio_play"],
         #[cfg(feature = "acacia-rendering2d")]

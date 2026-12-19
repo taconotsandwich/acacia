@@ -1,6 +1,9 @@
 use std::collections::BTreeSet;
 
-use super::{AddressSpace, BackendId, DeviceClass, Fact, FactQuality, GRAPHICS_FEATURE_NAMES, GraphicsFeatures};
+use super::{
+    AddressSpace, BackendId, DeviceClass, Fact, FactQuality, GRAPHICS_FEATURE_NAMES, GraphicsCapabilities,
+    GraphicsFeatures, GraphicsLimits,
+};
 
 #[test]
 fn graphics_feature_names_cover_every_declared_bit_exactly_once() {
@@ -37,4 +40,19 @@ fn unavailable_facts_do_not_fabricate_values() {
     let fact = Fact::<AddressSpace>::unavailable();
     assert_eq!(fact.value(), None);
     assert_eq!(fact.quality(), FactQuality::Unavailable);
+}
+
+#[test]
+fn the_webgpu_floor_has_the_default_limits_and_only_the_features_every_backend_reports() {
+    let floor = GraphicsCapabilities::webgpu();
+
+    assert_eq!(
+        floor.features,
+        GraphicsFeatures::CUBE_ARRAY_TEXTURES
+            | GraphicsFeatures::COMPARISON_SAMPLERS
+            | GraphicsFeatures::MULTI_DRAW_INDIRECT
+    );
+    assert_eq!(floor.limits, GraphicsLimits::default());
+    assert!(floor.formats.is_empty());
+    assert_eq!(floor.timestamp_period_picoseconds.quality(), FactQuality::Unavailable);
 }

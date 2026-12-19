@@ -9,6 +9,8 @@ use serde::{Deserialize, Serialize};
 
 #[cfg(any(feature = "authoring", test))]
 use crate::camera_source::CameraSourceKind;
+#[cfg(any(feature = "authoring", test))]
+use crate::config::{AcaciaRendererConfig, renderer_config_kind};
 
 /// The name of the role a material pass plays, which renderers draw passes
 /// by. Tags are open: a package or project names its own beside the
@@ -117,18 +119,25 @@ impl fmt::Display for MaterialPassTagDiagnostic {
 /// `engine_packages`. Every built-in renderer accepts
 /// [`MaterialPassTag::BUILT_IN`] and skips every other tag. Each other tag
 /// gets one diagnostic per renderer that skips it, the baked ones and the
-/// default of each drawn camera kind with none baked, then one that no
-/// renderer draws it.
+/// default of each drawn camera kind none of the baked defaults is of, then
+/// one that no renderer draws it.
 #[cfg(any(feature = "authoring", test))]
 pub fn material_pass_tag_diagnostics<'a>(
     renderers: &RendererManifest,
     engine_packages: &[String],
     tags: impl IntoIterator<Item = &'a MaterialPassTag>,
 ) -> Vec<MaterialPassTagDiagnostic> {
-    let defaults = [
-        (CameraSourceKind::Camera3D, renderers.default_camera3d),
-        (CameraSourceKind::Camera2D, renderers.default_camera2d),
-    ];
+    let defaulted: Vec<CameraSourceKind> = renderers
+        .renderers
+        .iter()
+        .filter(|renderer| renderers.defaults.contains(&renderer.id))
+        .filter_map(|renderer| AcaciaRendererConfig::from_binary(&renderer.pipeline).ok())
+        .map(|config| renderer_config_kind(&config))
+        .collect();
+    let built_in_defaults: Vec<CameraSourceKind> = [CameraSourceKind::Camera3D, CameraSourceKind::Camera2D]
+        .into_iter()
+        .filter(|camera| !defaulted.contains(camera) && camera.is_drawn(engine_packages))
+        .collect();
     let mut diagnostics = Vec::new();
     for tag in tags.into_iter().filter(|tag| !tag.is_built_in()) {
         diagnostics.extend(
@@ -141,10 +150,9 @@ pub fn material_pass_tag_diagnostics<'a>(
                 }),
         );
         diagnostics.extend(
-            defaults
+            built_in_defaults
                 .iter()
-                .filter(|(camera, default)| default.is_none() && camera.is_drawn(engine_packages))
-                .map(|(camera, _)| MaterialPassTagDiagnostic::SkippedByDefault {
+                .map(|camera| MaterialPassTagDiagnostic::SkippedByDefault {
                     camera: *camera,
                     tag: tag.clone(),
                 }),

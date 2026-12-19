@@ -1761,6 +1761,7 @@
     <Compile Include="Rendering/AcaciaRenderPipelineAsset.cs" />
     <Compile Include="Rendering/AcaciaRenderPipelineDiagnostic.cs" />
     <Compile Include="Rendering/AcaciaRenderPipelineFeatureInfo.cs" />
+    <Compile Include="Rendering/AcaciaRenderQualityLevel.cs" />
     <Compile Include="Post/AntiAliasingMode.cs" />
     <Compile Include="Rendering/CameraSourceKind.cs" />
     <Compile Include="Post/ColorGradingMode.cs" />

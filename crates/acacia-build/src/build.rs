@@ -491,8 +491,10 @@ fn build_context_outcome(mut ctx: BuildContext, options: BuildOptions) -> BuildE
             let managed = run_native_steps_then_compile_scripts(&mut progress, &ctx)?;
             let shaders = progress.run(BuildStage::CompileShaders, || step_build_shader_library(&ctx))?;
             progress.run(BuildStage::BuildNativePlugins, || step_build_native_plugins(&mut ctx))?;
-            let renderers = progress.run(BuildStage::WriteRuntimeManifest, || step_write_runtime_manifest(&ctx))?;
-            warnings = material_pass_tag_warnings(&ctx, &renderers, &shaders);
+            let (renderers, renderer_warnings) =
+                progress.run(BuildStage::WriteRuntimeManifest, || step_write_runtime_manifest(&ctx))?;
+            warnings = renderer_warnings;
+            warnings.extend(material_pass_tag_warnings(&ctx, &renderers, &shaders));
             for warning in &warnings {
                 eprintln!("warning: {warning}");
             }

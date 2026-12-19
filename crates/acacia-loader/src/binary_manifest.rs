@@ -24,7 +24,10 @@ use alloc::vec::Vec;
 // ---------------------------------------------------------------------------
 
 const MAGIC: [u8; 4] = *b"ARUN";
-const RUNTIME_MANIFEST_VERSION: u32 = 0;
+const RUNTIME_MANIFEST_VERSION: u32 = 1;
+/// The version whose renderer section held one optional default per camera
+/// kind, Camera3D then Camera2D, and no quality levels.
+const PER_KIND_DEFAULTS_VERSION: u32 = 0;
 
 // ---------------------------------------------------------------------------
 // Binary enum tags
@@ -110,11 +113,25 @@ pub struct RendererManifest {
     /// Sorted by id. The authoring encoder writes them in the given order, so
     /// its caller owns deterministic sorting.
     pub renderers: Vec<BakedRenderer>,
-    /// The renderer a Camera3D that names none draws with. `None` keeps the
-    /// plugin-assembled default pipeline.
-    pub default_camera3d: Option<AssetId>,
-    /// The renderer a Camera2D that names none draws with.
-    pub default_camera2d: Option<AssetId>,
+    /// The renderer each camera kind draws with when its camera names none,
+    /// at most one per kind. Each is a baked renderer, whose payload names
+    /// its kind. A kind with none keeps its plugin-assembled pipeline.
+    pub defaults: Vec<AssetId>,
+    /// The renderers each quality level selects over these, in the order of
+    /// the project's quality levels.
+    pub quality_levels: Vec<BakedQualityLevel>,
+}
+
+/// What one quality level changes of the renderers a [`RendererManifest`]
+/// selects. Everything it leaves out comes from the manifest.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct BakedQualityLevel {
+    /// The default renderers of the level, each in place of the manifest's
+    /// default of its kind.
+    pub defaults: Vec<AssetId>,
+    /// `(renderer, substitute)` pairs: a camera that names `renderer` draws
+    /// with `substitute` at this level.
+    pub substitutions: Vec<(AssetId, AssetId)>,
 }
 
 /// One renderer asset, compiled to a binary `acacia_render::AcaciaRendererConfig`
@@ -180,34 +197,53 @@ pub fn encode(manifest: &RuntimeManifest) -> Result<Vec<u8>, BinaryError> {
 }
 
 /// Write the renderer count, each renderer's id and length-prefixed pipeline
-/// payload, then the optional Camera3D and Camera2D defaults.
+/// payload, the defaults, then each quality level's defaults and
+/// substitutions.
 #[cfg(any(feature = "authoring", test))]
 fn encode_renderers(buf: &mut Vec<u8>, renderers: &RendererManifest) -> Result<(), BinaryError> {
     write_u16(buf, checked_u16_len(renderers.renderers.len(), "renderer count")?);
     for renderer in &renderers.renderers {
-        buf.extend_from_slice(renderer.id.value().as_bytes());
+        write_asset_id(buf, renderer.id);
         write_u32(buf, checked_u32_len(renderer.pipeline.len(), "renderer pipeline")?);
         buf.extend_from_slice(&renderer.pipeline);
     }
-    write_opt_asset_id(buf, renderers.default_camera3d);
-    write_opt_asset_id(buf, renderers.default_camera2d);
+    write_asset_ids(buf, &renderers.defaults, "default renderer count")?;
+    write_u16(
+        buf,
+        checked_u16_len(renderers.quality_levels.len(), "quality level count")?,
+    );
+    for level in &renderers.quality_levels {
+        write_asset_ids(buf, &level.defaults, "quality level default count")?;
+        write_u16(
+            buf,
+            checked_u16_len(level.substitutions.len(), "quality level substitution count")?,
+        );
+        for (renderer, substitute) in &level.substitutions {
+            write_asset_id(buf, *renderer);
+            write_asset_id(buf, *substitute);
+        }
+    }
     Ok(())
 }
 
 #[cfg(any(feature = "authoring", test))]
-fn write_opt_asset_id(buf: &mut Vec<u8>, id: Option<AssetId>) {
-    match id {
-        Some(id) => {
-            buf.push(1);
-            buf.extend_from_slice(id.value().as_bytes());
-        }
-        None => buf.push(0),
-    }
+fn write_asset_id(buf: &mut Vec<u8>, id: AssetId) {
+    buf.extend_from_slice(id.value().as_bytes());
 }
 
-/// Read the renderers written by [`encode_renderers`]. A default must name a
-/// baked renderer.
-fn decode_renderers(bytes: &[u8], pos: &mut usize) -> Result<RendererManifest, AssetError> {
+#[cfg(any(feature = "authoring", test))]
+fn write_asset_ids(buf: &mut Vec<u8>, ids: &[AssetId], what: &'static str) -> Result<(), BinaryError> {
+    write_u16(buf, checked_u16_len(ids.len(), what)?);
+    for id in ids {
+        write_asset_id(buf, *id);
+    }
+    Ok(())
+}
+
+/// Read the renderers a manifest of `version` wrote: [`encode_renderers`]'
+/// layout, or one optional default per camera kind before it. Every renderer
+/// a default or a quality level names must be baked.
+fn decode_renderers(bytes: &[u8], pos: &mut usize, version: u32) -> Result<RendererManifest, AssetError> {
     let count = read_u16(bytes, pos)? as usize;
     let mut renderers = Vec::with_capacity(count);
     for _ in 0..count {
@@ -221,22 +257,64 @@ fn decode_renderers(bytes: &[u8], pos: &mut usize) -> Result<RendererManifest, A
             pipeline: pipeline.to_vec(),
         });
     }
-    let manifest = RendererManifest {
-        renderers,
-        default_camera3d: read_opt_asset_id(bytes, pos)?,
-        default_camera2d: read_opt_asset_id(bytes, pos)?,
+    let manifest = if version == PER_KIND_DEFAULTS_VERSION {
+        let camera3d = read_opt_asset_id(bytes, pos)?;
+        let camera2d = read_opt_asset_id(bytes, pos)?;
+        RendererManifest {
+            renderers,
+            defaults: camera3d.into_iter().chain(camera2d).collect(),
+            quality_levels: Vec::new(),
+        }
+    } else {
+        let defaults = read_asset_ids(bytes, pos)?;
+        let level_count = read_u16(bytes, pos)? as usize;
+        let mut quality_levels = Vec::with_capacity(level_count);
+        for _ in 0..level_count {
+            let defaults = read_asset_ids(bytes, pos)?;
+            let substitution_count = read_u16(bytes, pos)? as usize;
+            let mut substitutions = Vec::with_capacity(substitution_count);
+            for _ in 0..substitution_count {
+                substitutions.push((read_asset_id(bytes, pos)?, read_asset_id(bytes, pos)?));
+            }
+            quality_levels.push(BakedQualityLevel {
+                defaults,
+                substitutions,
+            });
+        }
+        RendererManifest {
+            renderers,
+            defaults,
+            quality_levels,
+        }
     };
-    for (kind, default) in [
-        ("Camera3D", manifest.default_camera3d),
-        ("Camera2D", manifest.default_camera2d),
-    ] {
-        if let Some(id) = default.filter(|id| manifest.pipeline(*id).is_none()) {
+    let named = manifest
+        .defaults
+        .iter()
+        .chain(manifest.quality_levels.iter().flat_map(|level| {
+            level.defaults.iter().chain(
+                level
+                    .substitutions
+                    .iter()
+                    .flat_map(|(renderer, substitute)| [renderer, substitute]),
+            )
+        }));
+    for id in named {
+        if manifest.pipeline(*id).is_none() {
             return Err(AssetError::Deserialize(format!(
-                "binary manifest: default {kind} renderer {id} is not baked"
+                "binary manifest: renderer {id} is named but not baked"
             )));
         }
     }
     Ok(manifest)
+}
+
+fn read_asset_ids(bytes: &[u8], pos: &mut usize) -> Result<Vec<AssetId>, AssetError> {
+    let count = read_u16(bytes, pos)? as usize;
+    let mut ids = Vec::with_capacity(count);
+    for _ in 0..count {
+        ids.push(read_asset_id(bytes, pos)?);
+    }
+    Ok(ids)
 }
 
 fn read_opt_asset_id(bytes: &[u8], pos: &mut usize) -> Result<Option<AssetId>, AssetError> {
@@ -292,7 +370,7 @@ pub fn from_bytes(bytes: &[u8]) -> Result<RuntimeManifest, AssetError> {
     }
 
     let version = read_u32(bytes, &mut pos)?;
-    if version != RUNTIME_MANIFEST_VERSION {
+    if version != RUNTIME_MANIFEST_VERSION && version != PER_KIND_DEFAULTS_VERSION {
         return Err(AssetError::UnsupportedManifestVersion {
             found: version,
             expected: RUNTIME_MANIFEST_VERSION,
@@ -332,7 +410,7 @@ pub fn from_bytes(bytes: &[u8]) -> Result<RuntimeManifest, AssetError> {
     };
     let engine_identity = EngineBuildIdentity::new(engine_version, engine_commit, engine_dirty)
         .map_err(|error| AssetError::Deserialize(format!("binary manifest: {error}")))?;
-    let renderers = decode_renderers(bytes, &mut pos)?;
+    let renderers = decode_renderers(bytes, &mut pos, version)?;
 
     if pos != bytes.len() {
         return Err(AssetError::Deserialize(format!(

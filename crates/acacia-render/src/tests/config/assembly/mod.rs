@@ -13,6 +13,8 @@ use crate::{AcaciaRenderFeature, AcaciaRenderFeatureConfig, RenderPassEvent, Ren
 mod logs;
 #[path = "order.rs"]
 mod order;
+#[path = "quality.rs"]
+mod quality;
 
 /// A feature that only has to be present, drawn among the post effects. One
 /// the device cannot draw says so, and one that draws on one path only says
@@ -95,8 +97,12 @@ fn manifest(
 ) -> RendererManifest {
     RendererManifest {
         renderers: renderers.iter().map(|renderer| (*renderer).clone()).collect(),
-        default_camera3d: default_camera3d.map(|renderer| renderer.id),
-        default_camera2d: default_camera2d.map(|renderer| renderer.id),
+        defaults: default_camera3d
+            .into_iter()
+            .chain(default_camera2d)
+            .map(|renderer| renderer.id)
+            .collect(),
+        quality_levels: Vec::new(),
     }
 }
 
@@ -135,8 +141,8 @@ fn a_malformed_baked_renderer_is_an_error() {
             id,
             pipeline: vec![0xFF, 0x00, 0x13, 0x37],
         }],
-        default_camera3d: Some(id),
-        default_camera2d: None,
+        defaults: vec![id],
+        quality_levels: Vec::new(),
     };
     let mut world = World::new();
 
@@ -314,6 +320,33 @@ fn a_feature_the_device_cannot_draw_is_dropped_once_with_a_typed_diagnostic() {
     let (diagnostics, live, _) = assembled(None);
     assert!(diagnostics.is_empty(), "with no device known every feature stays");
     assert_eq!(live.len(), 2);
+}
+
+#[test]
+fn two_defaults_of_one_kind_are_an_error_that_changes_nothing() {
+    let first = baked("first-3d", "AcaciaRenderer3DAsset", &["acacia::bloom"]);
+    let second = baked("second-3d", "AcaciaRenderer3DAsset", &["acacia::tonemap"]);
+    let mut world = World::new();
+    world.insert_resource(AcaciaRenderer::new());
+    world.insert_resource(presence_registry(&["acacia::bloom", "acacia::tonemap"]));
+    let manifest = RendererManifest {
+        defaults: vec![first.id, second.id],
+        ..manifest(&[&first, &second], None, None)
+    };
+
+    let error = assemble_renderers(&mut world, &manifest).expect_err("one kind has one default");
+
+    assert!(
+        matches!(
+            error,
+            RenderConfigError::DuplicateDefaultRenderer {
+                kind: CameraSourceKind::Camera3D
+            }
+        ),
+        "the error must name the kind, got {error}"
+    );
+    assert!(world.get_resource::<CameraRenderers>().is_none());
+    assert!(!world.resource::<AcaciaRenderer>().has_feature("acacia::bloom"));
 }
 
 #[test]

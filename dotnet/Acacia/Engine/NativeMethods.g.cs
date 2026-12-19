@@ -36160,6 +36160,54 @@ internal static partial class NativeMethods
     }
 
 #endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
+    /// <summary>Get the index of the quality level the cameras draw at, or -1 when they draw with the render pipeline asset's own settings or are not assembled.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_render_pipeline_get_quality_level")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial int acacia_render_pipeline_get_quality_level_native();
+
+    internal static int acacia_render_pipeline_get_quality_level()
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_render_pipeline_get_quality_level_native();
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_render_pipeline_get_quality_level_native();
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_render_pipeline_get_quality_level", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
+    /// <summary>Draw at the quality level at this index, or with the render pipeline asset's own settings for -1, from the start of the next frame.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_render_pipeline_set_quality_level")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_render_pipeline_set_quality_level_native(int level);
+
+    internal static StatusCode acacia_render_pipeline_set_quality_level(int level)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_render_pipeline_set_quality_level_native(level);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_render_pipeline_set_quality_level_native(level);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_render_pipeline_set_quality_level", __ffiStart);
+        }
+    }
+
+#endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
     /// <summary>Acquire the active render output's frozen zone query handle and optional selected anchor.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_render_zones_get")]

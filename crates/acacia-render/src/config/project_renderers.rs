@@ -4,11 +4,11 @@ use acacia_app::{SettingsError, SettingsProvider};
 use acacia_asset::{AssetRegistry, AssetRegistryError, ImportTarget, ProjectImportStore};
 use acacia_binary::Table;
 use acacia_core::AssetId;
-use acacia_loader::{BakedRenderer, RendererManifest};
+use acacia_loader::{BakedQualityLevel, BakedRenderer, RendererManifest};
 
 use super::{AcaciaRendererConfig, RenderConfigError, authored_feature_required_package, compile_authored_renderer};
 use crate::camera_source::CameraSourceKind;
-use crate::settings::AcaciaRenderPipelineAsset;
+use crate::settings::{AcaciaRenderPipelineAsset, AcaciaRenderQualityLevel};
 use crate::{AcaciaRenderer2DId, AcaciaRenderer3DId};
 
 /// Errors produced while compiling a project's authored camera renderers into a
@@ -68,7 +68,9 @@ pub enum ProjectRendererCompileError {
 /// `render_pipeline` project settings. Each renderer and its feature assets
 /// resolve through the project asset registry and go through the authoring
 /// compiler. A kind with no default bakes none, and the runtime keeps its
-/// plugin-assembled default pipeline for it.
+/// plugin-assembled default pipeline for it. Each quality level bakes its
+/// defaults of the kinds the game draws and its substitutions of their
+/// renderers; a substitute must be a registered renderer of the same kind.
 pub fn compile_project_renderers(
     project_dir: &Path,
     target: &ImportTarget,
@@ -85,6 +87,7 @@ pub fn compile_project_renderers(
     let store = ProjectImportStore::open(project_dir).map_err(ProjectRendererCompileError::ImportStore)?;
 
     let mut manifest = RendererManifest::default();
+    let mut drawn = Vec::new();
     let mut ids = Vec::new();
     for source in [CameraSourceKind::Camera3D, CameraSourceKind::Camera2D] {
         if !source.is_drawn(engine_packages) {
@@ -94,13 +97,13 @@ pub fn compile_project_renderers(
             CameraSourceKind::Camera3D => AcaciaRenderer3DId::ASSET_TYPE,
             CameraSourceKind::Camera2D => AcaciaRenderer2DId::ASSET_TYPE,
         };
-        ids.extend(
+        drawn.extend(
             store
                 .registry()
                 .all_entries()
                 .iter()
                 .filter(|entry| short_type_name(entry.type_name()) == asset_type)
-                .map(|entry| entry.id()),
+                .map(|entry| (entry.id(), source)),
         );
         let default = settings.default_renderer_for_source(source).trim();
         if default.is_empty() {
@@ -108,11 +111,15 @@ pub fn compile_project_renderers(
         }
         let default = parse_asset_reference(default)?;
         ids.push(default);
-        match source {
-            CameraSourceKind::Camera3D => manifest.default_camera3d = Some(default),
-            CameraSourceKind::Camera2D => manifest.default_camera2d = Some(default),
-        }
+        manifest.defaults.push(default);
     }
+    for level in &settings.quality_levels {
+        let level = bake_quality_level(level, engine_packages, &drawn, store.registry())?;
+        ids.extend(&level.defaults);
+        ids.extend(level.substitutions.iter().map(|(_, substitute)| *substitute));
+        manifest.quality_levels.push(level);
+    }
+    ids.extend(drawn.iter().map(|(id, _)| *id));
     ids.sort_by_key(|id| id.value());
     ids.dedup();
     if ids.is_empty() {
@@ -129,6 +136,47 @@ pub fn compile_project_renderers(
         manifest.renderers.push(BakedRenderer { id, pipeline });
     }
     Ok(manifest)
+}
+
+/// The renderers quality `level` selects in a game that enables
+/// `engine_packages` and draws the `drawn` renderers, each with its kind.
+/// A substitution of a renderer the game does not draw is left out.
+fn bake_quality_level(
+    level: &AcaciaRenderQualityLevel,
+    engine_packages: &[String],
+    drawn: &[(AssetId, CameraSourceKind)],
+    registry: &AssetRegistry,
+) -> Result<BakedQualityLevel, ProjectRendererCompileError> {
+    let mut baked = BakedQualityLevel::default();
+    for source in [CameraSourceKind::Camera3D, CameraSourceKind::Camera2D] {
+        if !source.is_drawn(engine_packages) {
+            continue;
+        }
+        if let Some(default) = level.default_renderer_for_source(source) {
+            baked.defaults.push(parse_asset_reference(default.trim())?);
+        }
+    }
+    let kind = |id: AssetId| drawn.iter().find(|(drawn, _)| *drawn == id).map(|(_, kind)| *kind);
+    for (renderer, substitute) in level.renderer_substitutions() {
+        let renderer = parse_asset_reference(renderer.trim())?;
+        let substitute = parse_asset_reference(substitute.trim())?;
+        for id in [renderer, substitute] {
+            if registry.lookup(id).is_none() {
+                return Err(ProjectRendererCompileError::UnregisteredAsset { id });
+            }
+        }
+        let Some(renderer_kind) = kind(renderer) else {
+            continue;
+        };
+        if kind(substitute) != Some(renderer_kind) {
+            return Err(ProjectRendererCompileError::CompileRenderer {
+                id: renderer,
+                source: RenderConfigError::SubstituteOfAnotherKind { renderer, substitute },
+            });
+        }
+        baked.substitutions.push((renderer, substitute));
+    }
+    Ok(baked)
 }
 
 /// Compile renderer `id` and its feature assets to a binary pipeline payload.

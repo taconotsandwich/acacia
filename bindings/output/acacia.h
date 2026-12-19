@@ -4557,6 +4557,8 @@ int32_t acacia_render_pipeline_get_feature_name(int32_t index, uint8_t* out_buf,
 uint8_t acacia_render_pipeline_get_feature_enabled(int32_t index);
 acacia_status_code acacia_render_pipeline_set_feature_enabled(const uint8_t* id_ptr, int32_t id_len, uint8_t enabled);
 acacia_status_code acacia_render_pipeline_apply_config(const uint8_t* config_ptr, int32_t config_len);
+int32_t acacia_render_pipeline_get_quality_level(void);
+acacia_status_code acacia_render_pipeline_set_quality_level(int32_t level);
 acacia_status_code acacia_render_zones_get(uint8_t* out_has_zones, uint8_t* out_dimension, uint8_t* out_has_anchor, acacia_entity* out_anchor, uint64_t* out_query);
 acacia_status_code acacia_rigidbody3d_get(acacia_entity entity, acacia_rigidbody3_d* out);
 acacia_status_code acacia_rigidbody3d_set(acacia_entity entity, const acacia_rigidbody3_d* data);

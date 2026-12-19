@@ -50,3 +50,17 @@ params = [
     { name = "config_len", type = "i32" },
 ]
 doc = "Replace the native render pipeline from a baked binary AcaciaRendererConfig."
+
+[[functions]]
+name = "acacia_render_pipeline_get_quality_level"
+returns = "i32"
+params = []
+doc = "Get the index of the quality level the cameras draw at, or -1 when they draw with the render pipeline asset's own settings or are not assembled."
+
+[[functions]]
+name = "acacia_render_pipeline_set_quality_level"
+returns = "StatusCode"
+params = [
+    { name = "level", type = "i32" },
+]
+doc = "Draw at the quality level at this index, or with the render pipeline asset's own settings for -1, from the start of the next frame."

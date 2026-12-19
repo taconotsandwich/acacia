@@ -5,6 +5,7 @@ pub use warmup::{CurrentPipelineWarmTarget, PipelineWarmPass};
 
 use acacia_core::AssetId;
 use acacia_ecs::{Resource, World};
+use acacia_loader::RendererManifest;
 
 use crate::camera_source::CameraSourceKind;
 use crate::config::{AcaciaRendererConfig, RenderConfigError};
@@ -502,9 +503,31 @@ pub struct CameraRenderers {
     defaults: HashMap<CameraSourceKind, AssetId>,
     cameras: HashMap<CameraSourceKind, KindCameras>,
     baseline: Option<AssemblyBaseline>,
+    quality: QualitySelection,
 }
 
 impl Resource for CameraRenderers {}
+
+/// The quality level the renderers were assembled at, and the one set for
+/// them.
+#[derive(Default)]
+struct QualitySelection {
+    /// What the renderers were last assembled from, which a switch of level
+    /// assembles again.
+    manifest: Option<RendererManifest>,
+    /// The level the renderers draw at; `None` with the render pipeline
+    /// settings' own.
+    assembled: Option<usize>,
+    /// The level set for the renderers; `None` while automatic selection
+    /// picks it.
+    chosen: Option<usize>,
+    /// The level that was set when the renderers last took one, which a
+    /// different `chosen` switches from.
+    applied: Option<usize>,
+    /// The renderer a camera that names each key draws with at the
+    /// assembled level.
+    substitutions: HashMap<AssetId, AssetId>,
+}
 
 /// Log that `id` was registered after the renderers were assembled.
 pub(crate) fn log_registered_after_assembly(id: String) {
@@ -521,6 +544,7 @@ impl CameraRenderers {
         renderer: Option<AssetId>,
         kind: Option<CameraSourceKind>,
     ) -> acacia_core::AssetReferenceResolution {
+        let renderer = renderer.map(|renderer| self.quality.substitutions.get(&renderer).copied().unwrap_or(renderer));
         let default = kind.and_then(|kind| self.defaults.get(&kind).copied());
         acacia_core::resolve_asset_reference(renderer, default, |id| {
             self.renderers.contains_key(&id) || Some(id) == default
@@ -613,6 +637,80 @@ impl CameraRenderers {
         self.kinds = kinds;
         self.renderers = renderers;
         self.defaults = defaults;
+    }
+
+    /// Hold the quality `level` an assembly of `manifest` composed at, and
+    /// the renderer `substitutions` of that level. A level set that the
+    /// manifest does not have gives way to automatic selection.
+    pub(crate) fn assembled_at(
+        &mut self,
+        manifest: RendererManifest,
+        level: Option<usize>,
+        substitutions: HashMap<AssetId, AssetId>,
+    ) {
+        let chosen = self.quality.chosen.filter(|chosen| Some(*chosen) == level);
+        self.quality = QualitySelection {
+            manifest: Some(manifest),
+            assembled: level,
+            chosen,
+            applied: chosen,
+            substitutions,
+        };
+    }
+
+    /// The quality level set for the renderers, which they draw at from the
+    /// start of the frame after it was set, or `None` while automatic
+    /// selection picks the highest level the device's capabilities meet.
+    /// With no level met, automatic selection draws with the render pipeline
+    /// settings' own renderers and render target.
+    pub fn quality_level(&self) -> Option<usize> {
+        self.quality.chosen
+    }
+
+    /// Draw at quality `level`, an index into the project's quality levels,
+    /// or at the one automatic selection picks for `None`, from the start of
+    /// the next frame. A choice whose level the renderers already draw at
+    /// assembles nothing.
+    pub fn set_quality_level(&mut self, level: Option<usize>) -> Result<(), RenderConfigError> {
+        let count = self
+            .quality
+            .manifest
+            .as_ref()
+            .map_or(0, |manifest| manifest.quality_levels.len());
+        if let Some(level) = level
+            && level >= count
+        {
+            return Err(RenderConfigError::UnknownQualityLevel { level, count });
+        }
+        self.quality.chosen = level;
+        Ok(())
+    }
+
+    /// The quality level the renderers were last assembled at, `None` for
+    /// the render pipeline settings' own.
+    pub(crate) fn assembled_quality_level(&self) -> Option<usize> {
+        self.quality.assembled
+    }
+
+    /// What to assemble the renderers from again, when the level set has
+    /// changed since they last took one.
+    pub(crate) fn pending_quality_switch(&self) -> Option<&RendererManifest> {
+        if self.quality.chosen == self.quality.applied {
+            return None;
+        }
+        self.quality.manifest.as_ref()
+    }
+
+    /// Take the level set as the renderers' own without assembling them
+    /// again, when they already draw at the level it selects.
+    pub(crate) fn settle_quality_switch(&mut self) {
+        self.quality.applied = self.quality.chosen;
+    }
+
+    /// Keep the renderers at the level they were assembled at, and set back
+    /// the level they took it from.
+    pub(crate) fn cancel_quality_switch(&mut self) {
+        self.quality.chosen = self.quality.applied;
     }
 
     pub fn kind_renderer(&self, kind: CameraSourceKind) -> Option<&AcaciaRenderer> {

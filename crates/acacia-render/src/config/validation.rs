@@ -1,4 +1,4 @@
-use crate::RenderTargetSettings;
+use crate::{CameraSourceKind, RenderTargetSettings};
 
 use super::{
     AcaciaRendererConfig, DepthRenderTargetFormat, HdrRenderTargetFormat, LdrRenderTargetFormat, RenderConfigError,
@@ -29,6 +29,15 @@ pub fn validate_renderer_asset_type(config: &AcaciaRendererConfig) -> Result<(),
 #[must_use]
 pub fn is_2d_renderer_config(config: &AcaciaRendererConfig) -> bool {
     config.asset_type.as_deref().map(short_asset_type) == Some(RENDERER_2D_ASSET_TYPE)
+}
+
+/// The camera kind whose cameras draw with a renderer of `config`.
+pub(crate) fn renderer_config_kind(config: &AcaciaRendererConfig) -> CameraSourceKind {
+    if is_2d_renderer_config(config) {
+        CameraSourceKind::Camera2D
+    } else {
+        CameraSourceKind::Camera3D
+    }
 }
 
 pub fn validate_authored_pipeline_order(config: &AcaciaRendererConfig) -> Result<(), RenderConfigError> {

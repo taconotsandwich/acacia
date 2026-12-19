@@ -14,9 +14,11 @@ Package: `acacia-rendering`. Zone: runtime.
   `acacia_graphics_blit` between them.
 - Exports screen captures (`acacia_screen_capture_request`, poll, size,
   data, release) over `acacia-render`'s `ScreenCaptureRequests`.
-- Exports the live pipeline's feature list and switches, and
+- Exports the live pipeline's feature list and switches,
   `acacia_render_pipeline_apply_config`, which replaces the pipeline from
-  a baked binary `AcaciaRendererConfig`.
+  a baked binary `AcaciaRendererConfig`, and the quality level set for
+  the `CameraRenderers` (`acacia_render_pipeline_get_quality_level`,
+  `_set_quality_level`, with -1 for automatic selection).
 - Exports `acacia_render_zones_get` for the output being drawn, and
   `acacia_graphics_snapshot`, the active backend and adapter as JSON.
 - Answers loaded-asset queries for `Texture` handles.
@@ -31,7 +33,7 @@ Package: `acacia-rendering`. Zone: runtime.
 | `src/lib.rs` | The `domain_ffi_exports!` table; `register` |
 | `texture` | RuntimeTexture lifecycle, pixels, properties, image upload; render textures; blit |
 | `screen_capture`, `render_zones`, `graphics` | Captures, zone query handles, adapter snapshot |
-| `render_pipeline` | Feature accessors, `acacia_render_pipeline_apply_config`, pipeline building (`src/render_pipeline/builder.rs`), prepare hooks |
+| `render_pipeline` | Feature accessors, `acacia_render_pipeline_apply_config`, the quality level (`src/render_pipeline/quality.rs`), pipeline building (`src/render_pipeline/builder.rs`), prepare hooks |
 | `gpu_resources` | `GpuResourcesMask` and `RemovedGpuResources` |
 | `particle_system`, `particle_system_testkit` | Shared particle exports; their shared test suite |
 | `registration`, `loaded_asset` | `register` and the `Texture` loaded-asset query |

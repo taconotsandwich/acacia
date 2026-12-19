@@ -54,6 +54,14 @@ internal static partial class NativeTestFixtures
     internal static partial uint acacia_test_world_register_component(uint size, uint alignment);
 
     /// <summary>
+    /// Assemble the camera renderers of the world <see cref="acacia_test_world_install"/> pinned, from a manifest
+    /// of <paramref name="quality_levels"/> quality levels that change nothing.
+    /// </summary>
+    [LibraryImport("acacia_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial StatusCode acacia_test_world_assemble_renderers(uint quality_levels);
+
+    /// <summary>
     /// Clear the script world pointer pinned by
     /// <see cref="acacia_test_world_install"/> and free the underlying world.
     /// Returns zero, and frees nothing, for any handle other than the world

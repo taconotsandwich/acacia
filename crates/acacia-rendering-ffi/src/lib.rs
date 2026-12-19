@@ -15,7 +15,8 @@ pub use registration::register;
 use render_pipeline::{
     acacia_render_pipeline_apply_config, acacia_render_pipeline_get_feature_count,
     acacia_render_pipeline_get_feature_enabled, acacia_render_pipeline_get_feature_id,
-    acacia_render_pipeline_get_feature_name, acacia_render_pipeline_set_feature_enabled,
+    acacia_render_pipeline_get_feature_name, acacia_render_pipeline_get_quality_level,
+    acacia_render_pipeline_set_feature_enabled, acacia_render_pipeline_set_quality_level,
 };
 use render_zones::acacia_render_zones_get;
 use screen_capture::{
@@ -63,6 +64,8 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_render_pipeline_get_feature_enabled,
         acacia_render_pipeline_set_feature_enabled,
         acacia_render_pipeline_apply_config,
+        acacia_render_pipeline_get_quality_level,
+        acacia_render_pipeline_set_quality_level,
         acacia_render_zones_get,
     ],
 }

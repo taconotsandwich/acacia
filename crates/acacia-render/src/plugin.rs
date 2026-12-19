@@ -43,6 +43,8 @@ impl Plugin for RenderCorePlugin {
         }
         app.schedule.add_frame_end_system(end_render_frame);
         app.schedule
+            .add_exclusive_system(Phase::EarlyUpdate, crate::config::switch_quality_level);
+        app.schedule
             .add_exclusive_system(Phase::PreRender, crate::frame_target::begin_frame_target);
         acacia_zone::Zones::install(&mut app.world);
         app.add_exclusive_system_to_set(Phase::PreRender, "PrepareZones", acacia_zone::Zones::prepare);

@@ -1892,6 +1892,7 @@ files = [
   "Rendering/AcaciaRenderPipelineAsset.cs",
   "Rendering/AcaciaRenderPipelineDiagnostic.cs",
   "Rendering/AcaciaRenderPipelineFeatureInfo.cs",
+  "Rendering/AcaciaRenderQualityLevel.cs",
   "Post/AntiAliasingMode.cs",
   "Rendering/CameraSourceKind.cs",
   "Post/ColorGradingMode.cs",
@@ -3554,6 +3555,7 @@ requirements = [["acacia-rendering2d"], ["acacia-rendering3d"]]
 files = [
   "AcaciaRenderPipelineDefaultTests.cs",
   "CameraOutputApiTests.cs",
+  "ProjectSettingsTests.QualityLevels.cs",
   "ZoneQueryRuntimeTests.cs",
 ]
 

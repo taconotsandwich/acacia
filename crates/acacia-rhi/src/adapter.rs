@@ -354,6 +354,24 @@ pub struct GraphicsCapabilities {
     pub timestamp_period_picoseconds: Fact<u64>,
 }
 
+impl GraphicsCapabilities {
+    /// What every WebGPU device has: WebGPU's default limits, and the
+    /// features the wgpu backend reports on any adapter, which every other
+    /// backend reports too. No per-format capabilities and no timestamp
+    /// period are known.
+    #[must_use]
+    pub fn webgpu() -> Self {
+        Self {
+            features: GraphicsFeatures::CUBE_ARRAY_TEXTURES
+                | GraphicsFeatures::COMPARISON_SAMPLERS
+                | GraphicsFeatures::MULTI_DRAW_INDIRECT,
+            limits: GraphicsLimits::default(),
+            formats: Vec::new(),
+            timestamp_period_picoseconds: Fact::unavailable(),
+        }
+    }
+}
+
 /// Names one physical device the same way in every process, unlike the
 /// backend adapter index: the Vulkan device UUID, the Metal registry ID or the
 /// PCI bus address.

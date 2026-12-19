@@ -37,7 +37,7 @@ Package: `acacia-core`. Zone: runtime.
 | `eviction`, `memory` | Priority tiers, the unreferenced pool and the budget; footprints and the allocation ledger in `src/memory/ledger.rs` |
 | `group_handle`, `plugin`, `error` | `GroupHandle`; `AssetLoaderPlugin` and its systems; `AssetError` |
 | `hot_reload` (`hot-reload`), `development` (`development`) | `HotReloadRequest`, `hot_reload_system`; `DevelopmentCatalog`, `DevelopmentProvider`, exact-target import snapshot mounts over `published_outputs` (`mount_project_imports`, rejecting absent manifests while accepting published empty ones) and the published objects of loads that did not decode (`decode_failures`) in `src/development/project_import.rs` |
-| `binary_manifest`, `content_image` | `RuntimeManifest`, `GraphicsManifest`, `RendererManifest`; `ContentImage`, `ContentImageBuilder` |
+| `binary_manifest`, `content_image` | `RuntimeManifest`, `GraphicsManifest`, `RendererManifest` (baked renderers, defaults, `BakedQualityLevel`s); `ContentImage`, `ContentImageBuilder` |
 | `inspection`, `registry` | The `acacia.loader` inspection provider, which `AssetLoaderPlugin` registers under `std`; private maps and queues |
 | `src/script.rs` | Explicit opt-in script API re-exports |
 
@@ -81,6 +81,8 @@ runs `enforce_memory_budget` every 30 frames.
    error, as are the packed catalog, the runtime manifest or the content
    image with a bad magic, an unknown version or trailing bytes. Without
    `lz4` or `zstd`, a group with that compression fails to decompress.
+   The runtime manifest reader also reads version 0, whose one optional
+   default per camera kind becomes the defaults list, with no levels.
 3. Providers are asked in order and the first that holds the entry
    wins. `HttpProvider` claims every entry, so it belongs last.
    `ComposableCatalog` resolves an id to the last catalog added.
