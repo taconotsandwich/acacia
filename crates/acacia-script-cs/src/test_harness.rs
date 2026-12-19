@@ -237,6 +237,22 @@ pub fn retain_core_ffi_exports() {
         acacia_scripting_ffi::ffi::script::acacia_script_fixed_fields_publish
             as unsafe extern "C" fn(*const u64, u32) -> StatusCode,
     );
+    use crate::ffi::zone_schema;
+    std::hint::black_box(zone_schema::acacia_zone_install as extern "C" fn() -> StatusCode);
+    std::hint::black_box(
+        zone_schema::acacia_zone_registry_begin_registration
+            as unsafe extern "C" fn(*const u8, u32, Out<'_, u64>) -> StatusCode,
+    );
+    std::hint::black_box(
+        zone_schema::acacia_zone_registry_register
+            as unsafe extern "C" fn(u64, *const u8, u32, Out<'_, u64>) -> StatusCode,
+    );
+    std::hint::black_box(zone_schema::acacia_zone_registry_commit_registration as extern "C" fn(u64) -> StatusCode);
+    std::hint::black_box(zone_schema::acacia_zone_registry_abort_registration as extern "C" fn(u64) -> StatusCode);
+    std::hint::black_box(
+        zone_schema::acacia_zone_registry_unregister as unsafe extern "C" fn(*const u8, u32) -> StatusCode,
+    );
+    std::hint::black_box(zone_schema::acacia_zone_type_release as extern "C" fn(u64) -> StatusCode);
     std::hint::black_box(crate::ffi::script::acacia_script_registration_begin as extern "C" fn() -> StatusCode);
     std::hint::black_box(crate::ffi::script::acacia_script_registration_commit as extern "C" fn() -> StatusCode);
     std::hint::black_box(
