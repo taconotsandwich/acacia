@@ -115,6 +115,11 @@ Package: `acacia-ui`. Zone: runtime.
     first, holding a clone of the callback and no store borrow. A listener
     may remove itself, its node or the document; one added to the node
     being dispatched waits for the next event.
+19. A line height smaller than the content area leaves the leading
+    negative, so an inline box's descent may be negative and its box lie
+    wholly above the baseline; a line box is the span between its boxes'
+    tops and bottoms, so a `line-height` of zero lays out as a line box of
+    zero height, whatever the font size.
 
 ## Dependencies
 

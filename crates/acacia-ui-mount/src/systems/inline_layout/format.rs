@@ -594,7 +594,6 @@ impl Formatter<'_> {
             shaped_line.line_height,
             self.state.view().device_ratio(),
         );
-        let line_span_descent = line_span_descent.max(0.0);
         let source_line = shaped_line.source_line;
         let line_rtl = shaped_line.rtl;
         // What each item's glyphs share: where its inline boxes put its
