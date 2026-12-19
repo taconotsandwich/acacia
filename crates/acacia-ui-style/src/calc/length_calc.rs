@@ -1,4 +1,5 @@
-//! Interned mixed length-percentage `calc()` expressions.
+//! Interned mixed length-percentage `calc()` expressions, and the
+//! `anchor()` references an inset property may hold in them.
 
 use std::collections::HashMap;
 use std::num::NonZeroU32;
@@ -14,8 +15,87 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct CalcId(NonZeroU32);
 
+/// The edge of its anchor's border box an `anchor()` measures (CSS Anchor
+/// Positioning 1 § 3.2.1), along the axis of the inset property it is in.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub enum AnchorSide {
+    /// The edge on the same side as the inset property.
+    Inside,
+    /// The edge on the side opposite the inset property.
+    Outside,
+    /// The top edge, read in `top` and `bottom` only.
+    Top,
+    /// The right edge, read in `left` and `right` only.
+    Right,
+    /// The bottom edge, read in `top` and `bottom` only.
+    Bottom,
+    /// The left edge, read in `left` and `right` only.
+    Left,
+    /// The start edge in the containing block's writing direction.
+    Start,
+    /// The end edge in the containing block's writing direction.
+    End,
+    /// The start edge in the positioned box's own writing direction.
+    SelfStart,
+    /// The end edge in the positioned box's own writing direction.
+    SelfEnd,
+    /// Halfway from the start edge to the end edge.
+    Center,
+    /// That percentage of the way from the start edge to the end edge, in
+    /// the containing block's writing direction.
+    Percent(f32),
+}
+
+/// Every side written as a keyword, with its keyword.
+const KEYWORD_SIDES: [(AnchorSide, &str); 11] = [
+    (AnchorSide::Inside, "inside"),
+    (AnchorSide::Outside, "outside"),
+    (AnchorSide::Top, "top"),
+    (AnchorSide::Right, "right"),
+    (AnchorSide::Bottom, "bottom"),
+    (AnchorSide::Left, "left"),
+    (AnchorSide::Start, "start"),
+    (AnchorSide::End, "end"),
+    (AnchorSide::SelfStart, "self-start"),
+    (AnchorSide::SelfEnd, "self-end"),
+    (AnchorSide::Center, "center"),
+];
+
+impl AnchorSide {
+    /// The side `keyword` names, ASCII case insensitively.
+    pub(crate) fn named(keyword: &str) -> Option<Self> {
+        KEYWORD_SIDES
+            .iter()
+            .find(|(_, word)| word.eq_ignore_ascii_case(keyword))
+            .map(|(side, _)| *side)
+    }
+
+    /// Where this side sits in [`KEYWORD_SIDES`], or `None` for a percentage.
+    fn keyword_position(self) -> Option<usize> {
+        KEYWORD_SIDES.iter().position(|(side, _)| *side == self)
+    }
+
+    fn format(self) -> String {
+        match (self, self.keyword_position()) {
+            (Self::Percent(pct), _) => format!("{}%", fmt_num(pct)),
+            (_, Some(position)) => KEYWORD_SIDES[position].1.to_string(),
+            (_, None) => String::new(),
+        }
+    }
+
+    /// The interner key of this side: a percentage's bits, or a keyword's
+    /// position past every one of them.
+    fn key(self) -> u64 {
+        match self {
+            Self::Percent(pct) => u64::from(norm_bits(pct)),
+            side => (1 << 32) + side.keyword_position().map_or(0, |position| position as u64),
+        }
+    }
+}
+
 /// Unevaluated length-percentage arithmetic tree retained when pixels and
-/// percentages cannot fold until layout supplies a percentage basis.
+/// percentages cannot fold until layout supplies a percentage basis, or until
+/// layout places the anchor an `anchor()` in it measures.
 ///
 /// Each node computes a magnitude: a length in pixels, a percentage as the
 /// pixels it takes of the basis, an angle in degrees, a time in seconds, and
@@ -48,6 +128,18 @@ pub enum LengthCalc {
     Product(Box<LengthCalc>, Box<LengthCalc>),
     /// A quotient whose divisor is more than a plain number.
     Quotient(Box<LengthCalc>, Box<LengthCalc>),
+    /// `anchor()`: the inset that puts the positioned box's edge on `side`
+    /// of its anchor, or `fallback` where it has no anchor to measure.
+    Anchor {
+        /// The anchor name it asks for, or `None` for the box's default
+        /// anchor.
+        name: Option<String>,
+        /// The edge of the anchor it measures.
+        side: AnchorSide,
+        /// What it is where it measures nothing; without one the whole
+        /// declaration is invalid at computed-value time.
+        fallback: Option<Box<LengthCalc>>,
+    },
 }
 
 impl LengthCalc {
@@ -58,41 +150,53 @@ impl LengthCalc {
         if raw.is_finite() { raw } else { 0.0 }
     }
 
-    /// The magnitude this node computes against `basis`, finite or not.
+    /// The magnitude this node computes against `basis`, finite or not. An
+    /// `anchor()` measures nothing here, so it is its fallback.
     pub(crate) fn magnitude(&self, basis: f32) -> f32 {
-        match self {
-            Self::Px(value) | Self::Number(value) | Self::Deg(value) | Self::Seconds(value) => *value,
-            Self::Percent(pct) => basis * pct / 100.0,
-            Self::Sum(a, b) => a.magnitude(basis) + b.magnitude(basis),
-            Self::Difference(a, b) => a.magnitude(basis) - b.magnitude(basis),
-            Self::Scale(a, factor) => a.magnitude(basis) * *factor,
-            Self::Divide(a, divisor) => a.magnitude(basis) / *divisor,
-            Self::Product(a, b) => a.magnitude(basis) * b.magnitude(basis),
-            Self::Quotient(a, b) => a.magnitude(basis) / b.magnitude(basis),
-            Self::Min(a, b) => a.magnitude(basis).min(b.magnitude(basis)),
-            Self::Max(a, b) => a.magnitude(basis).max(b.magnitude(basis)),
-            Self::Clamp { min, val, max } => {
-                let lo = min.magnitude(basis);
-                let hi = max.magnitude(basis);
-                val.magnitude(basis).min(hi).max(lo)
-            }
-        }
+        self.measure(basis, &mut |_, _| None).unwrap_or(f32::NAN)
     }
 
-    /// Whether a percentage is anywhere in this tree, so its magnitude waits
-    /// for a basis.
-    pub(crate) fn reads_percentage(&self) -> bool {
+    /// The magnitude this node computes against `basis` with each `anchor()`
+    /// in it measured by `anchor`, or `None` when one measures nothing and
+    /// has no fallback.
+    fn measure(&self, basis: f32, anchor: &mut dyn FnMut(Option<&str>, AnchorSide) -> Option<f32>) -> Option<f32> {
+        Some(match self {
+            Self::Px(value) | Self::Number(value) | Self::Deg(value) | Self::Seconds(value) => *value,
+            Self::Percent(pct) => basis * pct / 100.0,
+            Self::Sum(a, b) => a.measure(basis, anchor)? + b.measure(basis, anchor)?,
+            Self::Difference(a, b) => a.measure(basis, anchor)? - b.measure(basis, anchor)?,
+            Self::Scale(a, factor) => a.measure(basis, anchor)? * *factor,
+            Self::Divide(a, divisor) => a.measure(basis, anchor)? / *divisor,
+            Self::Product(a, b) => a.measure(basis, anchor)? * b.measure(basis, anchor)?,
+            Self::Quotient(a, b) => a.measure(basis, anchor)? / b.measure(basis, anchor)?,
+            Self::Min(a, b) => a.measure(basis, anchor)?.min(b.measure(basis, anchor)?),
+            Self::Max(a, b) => a.measure(basis, anchor)?.max(b.measure(basis, anchor)?),
+            Self::Clamp { min, val, max } => {
+                let lo = min.measure(basis, anchor)?;
+                let hi = max.measure(basis, anchor)?;
+                val.measure(basis, anchor)?.min(hi).max(lo)
+            }
+            Self::Anchor { name, side, fallback } => match anchor(name.as_deref(), *side) {
+                Some(length) => length,
+                None => fallback.as_deref()?.measure(basis, anchor)?,
+            },
+        })
+    }
+
+    /// Whether a percentage or an `anchor()` is anywhere in this tree, so its
+    /// magnitude waits for layout.
+    pub(crate) fn waits_for_layout(&self) -> bool {
         match self {
-            Self::Percent(_) => true,
+            Self::Percent(_) | Self::Anchor { .. } => true,
             Self::Px(_) | Self::Number(_) | Self::Deg(_) | Self::Seconds(_) => false,
-            Self::Scale(a, _) | Self::Divide(a, _) => a.reads_percentage(),
+            Self::Scale(a, _) | Self::Divide(a, _) => a.waits_for_layout(),
             Self::Sum(a, b)
             | Self::Difference(a, b)
             | Self::Product(a, b)
             | Self::Quotient(a, b)
             | Self::Min(a, b)
-            | Self::Max(a, b) => a.reads_percentage() || b.reads_percentage(),
-            Self::Clamp { min, val, max } => min.reads_percentage() || val.reads_percentage() || max.reads_percentage(),
+            | Self::Max(a, b) => a.waits_for_layout() || b.waits_for_layout(),
+            Self::Clamp { min, val, max } => min.waits_for_layout() || val.waits_for_layout() || max.waits_for_layout(),
         }
     }
 
@@ -116,6 +220,11 @@ impl LengthCalc {
             Self::Seconds(v) => CalcKey::Seconds(norm_bits(*v)),
             Self::Product(a, b) => CalcKey::Product(Box::new(a.key()), Box::new(b.key())),
             Self::Quotient(a, b) => CalcKey::Quotient(Box::new(a.key()), Box::new(b.key())),
+            Self::Anchor { name, side, fallback } => CalcKey::Anchor {
+                name: name.clone(),
+                side: side.key(),
+                fallback: fallback.as_ref().map(|fallback| Box::new(fallback.key())),
+            },
         }
     }
 
@@ -129,6 +238,7 @@ impl LengthCalc {
                 val.format_inner(false),
                 max.format_inner(false)
             ),
+            Self::Anchor { .. } => self.format_inner(false),
             _ => format!("calc({})", self.format_inner(false)),
         }
     }
@@ -173,6 +283,25 @@ impl LengthCalc {
                 val.format_inner(false),
                 max.format_inner(false)
             ),
+            Self::Anchor { name, side, fallback } => {
+                let mut css = String::from("anchor(");
+                if let Some(name) = name {
+                    css.push_str(name);
+                    css.push(' ');
+                }
+                css.push_str(&side.format());
+                if let Some(fallback) = fallback {
+                    css.push_str(", ");
+                    // A fallback is one `<length-percentage>`: arithmetic
+                    // there is written as a math function of its own.
+                    match **fallback {
+                        Self::Px(_) | Self::Percent(_) => css.push_str(&fallback.format_inner(false)),
+                        _ => css.push_str(&fallback.format_top_level()),
+                    }
+                }
+                css.push(')');
+                css
+            }
         }
     }
 }
@@ -212,6 +341,11 @@ enum CalcKey {
     Seconds(u32),
     Product(Box<CalcKey>, Box<CalcKey>),
     Quotient(Box<CalcKey>, Box<CalcKey>),
+    Anchor {
+        name: Option<String>,
+        side: u64,
+        fallback: Option<Box<CalcKey>>,
+    },
 }
 
 #[derive(Default)]
@@ -248,6 +382,29 @@ impl CalcId {
         let guard = INTERNER.read().expect("calc interner lock poisoned");
         let index = (self.0.get() - 1) as usize;
         guard.items.get(index).map_or(0.0, |expr| expr.evaluate(basis))
+    }
+
+    /// Evaluate this inset expression against `basis` (pixels), with each
+    /// `anchor()` in it measured by `anchor`: given the anchor name it asks
+    /// for (`None` for the default anchor) and the side it measures, the
+    /// inset in pixels, or `None` when it has no anchor to measure.
+    ///
+    /// `None` is a declaration invalid at computed-value time: an `anchor()`
+    /// measured nothing and had no fallback (CSS Anchor Positioning 1
+    /// § 3.2.1). A result that is not a finite number is zero, as in
+    /// [`Self::evaluate`].
+    pub fn evaluate_anchored(
+        self,
+        basis: f32,
+        anchor: &mut dyn FnMut(Option<&str>, AnchorSide) -> Option<f32>,
+    ) -> Option<f32> {
+        let expr = {
+            let guard = INTERNER.read().expect("calc interner lock poisoned");
+            let index = (self.0.get() - 1) as usize;
+            guard.items.get(index)?.clone()
+        };
+        let raw = expr.measure(basis, anchor)?;
+        Some(if raw.is_finite() { raw } else { 0.0 })
     }
 
     /// Snapshot the underlying AST expression.

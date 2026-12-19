@@ -11,6 +11,7 @@ use crate::mounted::{MountedUIInstance, UIDocumentStore};
 use super::style::{UIMediaPreferences, media_for_canvas};
 use super::{mark_canvas_layout_dirty, ui_frame_context};
 
+mod anchors;
 mod collections;
 pub mod geometry;
 pub(crate) mod replaced;
@@ -113,9 +114,11 @@ pub fn ui_layout_system(world: &mut World) {
             // A `@container` rule reads a box this layout produces, so the two
             // settle against each other: lay the document out, let the boxes that
             // came out say which rules flipped, restyle what they reach, and lay
-            // it out again until a pass changes no answer.
+            // it out again until a pass changes no answer. An `anchor()` inset
+            // reads a box the same way, once the rules have settled.
             let media = media_for_canvas(state, &frame_context, preferences);
             let mut history = Vec::new();
+            let mut anchor_history = Vec::new();
             loop {
                 super::inline_layout::prepare_inline_layout(state);
                 visual_order::refresh_visual_order(state);
@@ -133,7 +136,10 @@ pub fn ui_layout_system(world: &mut World) {
                     super::style::resolve_styles_with_motion(state, media, batch.as_deref_mut());
                     continue;
                 }
-                if !containers::settle_with_motion(state, media, &mut history, batch.as_deref_mut()) {
+                if containers::settle_with_motion(state, media, &mut history, batch.as_deref_mut()) {
+                    continue;
+                }
+                if !anchors::settle(state, &mut anchor_history) {
                     break;
                 }
             }

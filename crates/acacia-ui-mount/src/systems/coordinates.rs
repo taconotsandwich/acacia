@@ -508,7 +508,8 @@ fn resolve_sticky_inset(inset: LengthPercentageAuto, basis: f32) -> Option<f32> 
     match inset {
         LengthPercentageAuto::Px(v) => Some(v),
         LengthPercentageAuto::Percent(p) => Some(basis * p / 100.0),
-        LengthPercentageAuto::Calc(id) => Some(id.evaluate(basis)),
+        // A sticky box measures no `anchor()`: one is its fallback, or `auto`.
+        LengthPercentageAuto::Calc(id) => id.evaluate_anchored(basis, &mut |_, _| None),
         _ => None,
     }
 }

@@ -65,10 +65,9 @@ Package: `acacia-ui`. Zone: runtime.
    under `!important`) with bound custom properties flowing through the
    element's inline declarations. The UA sheet hides a non-`:open` `dialog`,
    a non-`:popover-open` `[popover]`, a closed owned box; author `display` shows.
-4. The cascade picks a winner before reading any value: a losing
-   declaration is never read, and one that refuses to read leaves its
-   longhand inherited or initial, with a `StyleDiagnostic` from
-   `resolve_with_diagnostics`.
+4. The cascade picks a winner before reading any value: a losing declaration
+   is never read, and one that refuses to read leaves its longhand inherited
+   or initial, with a `StyleDiagnostic` from `resolve_with_diagnostics`.
 5. A pseudo-element inherits only from its element and is reached only
    by authored rules (`::-acacia-tooltip`, `::-acacia-picker` and
    `::file-selector-button` over UA defaults); a slot no rule names has
@@ -103,8 +102,9 @@ Package: `acacia-ui`. Zone: runtime.
     (the parent's in `font-size`, `lh` in `line-height`). `StyleContext::fonts`
     gives `ch`/`ex` (else half an em) and `normal` (else 1.2em).
 13. Math functions are typed per CSS Values 4 § 10.9. A
-    `<length-percentage>` tree that needs its basis stays an interned
-    `LengthCalc`; the rest folds where it is parsed.
+    `<length-percentage>` tree that needs its basis or an anchor stays an
+    interned `LengthCalc`; the rest folds where it is parsed. Insets alone read
+    `anchor()`; `CalcId::evaluate_anchored` is `None` where one has neither.
 14. `img`, `video`, `svg` and `canvas` are inline by default and, as
     atomic inline boxes, stop `text-decoration` propagation.
 15. `cascade::blockify` blockifies (CSS Display 3 § 2.7) the root,

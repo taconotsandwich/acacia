@@ -856,7 +856,7 @@ pub(crate) fn parse_nonnegative_px_value<'i>(input: &mut Parser<'i>) -> Result<f
     if px < 0.0 { Err(()) } else { Ok(px) }
 }
 
-fn parse_dashed_ident<'i>(input: &mut Parser<'i>) -> Result<String, ()> {
+pub(crate) fn parse_dashed_ident<'i>(input: &mut Parser<'i>) -> Result<String, ()> {
     let ident = input.expect_ident().map_err(|_| ())?;
     if ident.starts_with("--") && ident.len() > 2 {
         Ok(ident.as_ref().to_owned())

@@ -10,7 +10,11 @@ pub(super) fn resolve_dimension(value: LengthPercentageAuto, basis: f32) -> Opti
     match value {
         LengthPercentageAuto::Px(value) => Some(value),
         LengthPercentageAuto::Percent(value) => basis.is_finite().then_some(basis * value / 100.0),
-        LengthPercentageAuto::Calc(id) => basis.is_finite().then(|| id.evaluate(basis)),
+        // No `anchor()` is measured here: one is its fallback, or `auto`.
+        LengthPercentageAuto::Calc(id) => basis
+            .is_finite()
+            .then(|| id.evaluate_anchored(basis, &mut |_, _| None))
+            .flatten(),
         LengthPercentageAuto::Auto
         | LengthPercentageAuto::None
         | LengthPercentageAuto::MinContent

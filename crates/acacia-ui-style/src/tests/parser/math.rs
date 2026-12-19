@@ -129,3 +129,76 @@ fn keywords_still_stand_beside_math_functions() {
         CssProperty::ColumnGap(LengthPercentage::Px(4.0))
     );
 }
+
+/// `anchor()` is a length in `top`, `right`, `bottom`, `left` and the
+/// shorthands that set them, and nowhere else: any other property refuses
+/// the declaration where it is parsed (CSS Anchor Positioning 1 § 3.2).
+#[test]
+fn an_anchor_function_stands_for_a_length_in_the_inset_properties_alone() {
+    let CssProperty::Left(LengthPercentageAuto::Calc(left)) = single_property(".x { left: anchor(--a right); }") else {
+        panic!("left reads anchor()");
+    };
+    assert_eq!(left.format_css(), "anchor(--a right)");
+    let CssProperty::Top(LengthPercentageAuto::Calc(top)) =
+        single_property(".x { top: calc(anchor(--a bottom) + 4px); }")
+    else {
+        panic!("top reads anchor() inside calc()");
+    };
+    assert_eq!(top.format_css(), "calc(anchor(--a bottom) + 4px)");
+    for (css, longhands) in [
+        (".x { right: anchor(--a left, 0); }", 1),
+        (".x { bottom: min(anchor(--a top), 10%); }", 1),
+        (".x { inset: anchor(--a bottom) auto auto anchor(--a right); }", 4),
+        (".x { inset-block: anchor(--a top) anchor(--a bottom); }", 2),
+        (".x { inset-block-start: anchor(--a top); }", 1),
+        (".x { inset-block-end: anchor(--a bottom); }", 1),
+        (".x { inset-inline: anchor(--a start) anchor(--a end); }", 2),
+        (".x { inset-inline-start: calc(anchor(--a center) - 6px); }", 1),
+        (".x { inset-inline-end: anchor(--a self-end); }", 1),
+    ] {
+        let set = properties(css);
+        assert_eq!(set.len(), longhands, "{css}");
+        assert!(
+            set.iter().any(|property| matches!(
+                property,
+                CssProperty::Top(LengthPercentageAuto::Calc(_))
+                    | CssProperty::Right(LengthPercentageAuto::Calc(_))
+                    | CssProperty::Bottom(LengthPercentageAuto::Calc(_))
+                    | CssProperty::Left(LengthPercentageAuto::Calc(_))
+            )),
+            "{css} keeps its anchor() for layout"
+        );
+    }
+    for (name, value) in [
+        ("width", "anchor(--a right)"),
+        ("margin-left", "anchor(--a right)"),
+        ("margin", "anchor(--a right)"),
+        ("padding-top", "calc(anchor(--a top) + 1px)"),
+        ("translate", "anchor(--a right)"),
+        ("flex-basis", "anchor(--a right, 10px)"),
+        ("left", "anchor(--a right) 1px"),
+    ] {
+        assert!(
+            parse_decl_list(name, value).is_err(),
+            "`{name}: {value}` is refused where it is parsed"
+        );
+    }
+}
+
+/// An `anchor()` whose fallback measures in the element's font is read once
+/// the font is known, as any length is, and keeps its anchor.
+#[test]
+fn an_anchor_function_with_a_relative_fallback_is_read_in_the_cascade() {
+    let declarations = parse_decl_list("left", "anchor(--a right, 2em)").expect("left reads anchor()");
+    let mut style = crate::computed::ComputedStyle::default();
+    for declaration in declarations {
+        declaration
+            .value
+            .apply_to_style(&CustomProperties::none(), &units::Context::default(), &mut style)
+            .expect("the fallback resolves");
+    }
+    let LengthPercentageAuto::Calc(left) = style.inset.left else {
+        panic!("left keeps its anchor(): {:?}", style.inset.left);
+    };
+    assert_eq!(left.format_css(), "anchor(--a right, 32px)");
+}

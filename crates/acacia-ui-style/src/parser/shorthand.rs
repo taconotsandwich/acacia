@@ -414,10 +414,14 @@ pub(crate) fn sides_from_four<T>((t, r, b, l): (T, T, T, T)) -> Sides<T> {
     }
 }
 
-pub(crate) fn parse_shorthand_lpa<'i>(input: &mut Parser<'i>) -> Result<Vec<LengthPercentageAuto>, ()> {
+/// One to four values `item` reads, for a shorthand that sets four sides.
+pub(crate) fn parse_shorthand_lpa<'i>(
+    input: &mut Parser<'i>,
+    item: impl Fn(&mut Parser<'i>) -> Result<LengthPercentageAuto, ()>,
+) -> Result<Vec<LengthPercentageAuto>, ()> {
     let mut values = Vec::with_capacity(4);
     for _ in 0..4 {
-        match input.try_parse(parse_length_percentage_auto) {
+        match input.try_parse(&item) {
             Ok(v) => values.push(v),
             Err(()) => break,
         }
