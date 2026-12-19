@@ -18,7 +18,7 @@ name = "test"
 version = "0.1.0"
 
 [engine.packages]
-enabled = ["acacia-rendering"]
+enabled = ["acacia-rendering", "acacia-video"]
 
 [assets.labels]
 level = ["{texture}", "{video}"]

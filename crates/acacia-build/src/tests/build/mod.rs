@@ -390,6 +390,7 @@ include!("zone_profile_pack_tests.rs");
 include!("content_compression_tests.rs");
 #[cfg(unix)]
 include!("web_compression_tests.rs");
+#[cfg(feature = "acacia-video")]
 include!("content_group_stored_tests.rs");
 include!("content_group_node_tests.rs");
 include!("native_plugin_tests.rs");
