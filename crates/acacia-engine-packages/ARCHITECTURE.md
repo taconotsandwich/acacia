@@ -90,6 +90,8 @@ Package entries select input independently of settings authoring.
    for a crate no package owns). Optional edges forwarded by package
    features are the sanctioned way to reach further.
    The runtime's UI package forwards `ui` to its optional Rust script host.
+   The video package enables the runtime's target-specific decoder
+   dependencies alongside its software decoder.
 5. `edge-feature-purity`: no crate a game build of `acacia-runtime` or
    `acacia` links may turn on `authoring`, a `-authoring` feature or a
    feature named `editor...` on a first-party edge, or on itself through

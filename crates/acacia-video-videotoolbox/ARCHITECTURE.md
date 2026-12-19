@@ -3,7 +3,7 @@
 AV1 hardware decoding through Apple's VideoToolbox: a `DecodeBackend` a
 host can install ahead of the software AV1 backend of `acacia-video`.
 
-Package: `acacia-video`. Zone: dev.
+Package: `acacia-video`. Zone: runtime.
 
 ## Responsibilities
 
@@ -77,8 +77,8 @@ Package: `acacia-video`. Zone: dev.
    preceded by one inside the hardware decoder.
 5. `flush` waits for every asynchronous frame before clearing the queue,
    so no pre-seek picture arrives after a seek.
-6. Frames are copied into owned planes: `FramePayload` has only
-   `Yuv420Planar`, no variant that borrows a platform surface.
+6. The decoder copies frames into owned `Yuv420Planar` planes before
+   releasing the pixel buffer.
 7. `Session` is `Send` and not shared. One decoder thread calls it, the
    callback reaches only the guarded queue, and `Drop` invalidates the
    native session before the callback state is freed.
@@ -92,8 +92,7 @@ Package: `acacia-video`. Zone: dev.
   Apple targets.
 - Not depended on by `acacia-video`, which would be a cycle; its
   registry learns of this backend only through `install_backends`.
-- No workspace crate depends on it, so no product installs it; only its
-  own tests do.
+- `acacia-runtime` installs it on macOS when the video package is active.
 
 ## Testing
 

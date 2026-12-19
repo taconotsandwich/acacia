@@ -60,6 +60,22 @@ fn platform_plugins_install_video_ui_runtime() {
 
 #[cfg(all(
     feature = "acacia-video",
+    not(feature = "server"),
+    target_os = "macos",
+    target_arch = "aarch64"
+))]
+#[test]
+fn macos_offers_videotoolbox_before_software_without_a_graphics_device() {
+    use acacia_video::BackendId;
+
+    let config = runtime_config_with_packages(&["acacia-video"]);
+    plugins::base::install_video_backends(&App::new(), &config);
+    let registry = acacia_video::default_registry().expect("the platform registry is valid");
+    assert_eq!(registry.ids(), [BackendId::VideoToolbox, BackendId::Av1Software]);
+}
+
+#[cfg(all(
+    feature = "acacia-video",
     feature = "acacia-rendering",
     not(feature = "server"),
     any(target_os = "linux", target_os = "windows")

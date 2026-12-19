@@ -46,10 +46,10 @@ pub(super) fn add_media_plugins(app: &mut App, config: &RuntimeConfig) {
 )))]
 pub(super) fn add_media_plugins(_app: &mut App, _config: &RuntimeConfig) {}
 
-/// Offers Vulkan Video on the renderer's device to video playback, ahead of
-/// the software decoder the registry always puts last, once that device exists.
+/// Offers the platform decoder ahead of the software decoder. Vulkan
+/// requires the renderer's device. VideoToolbox opens its own session.
 ///
-/// The installed list is process-wide, so the first app with a device installs
+/// The installed list is process-wide, so the first eligible app installs
 /// it and every later app in the process plays through the same list. The
 /// once-guard keeps those later apps from installing again; an install that
 /// still fails, because another host installed first or a clip opened before
@@ -60,16 +60,22 @@ pub(super) fn add_media_plugins(_app: &mut App, _config: &RuntimeConfig) {}
     feature = "acacia-video",
     feature = "acacia-rendering",
     not(feature = "server"),
-    any(target_os = "linux", target_os = "windows")
+    any(target_os = "linux", target_os = "windows", target_os = "macos")
 ))]
 pub(crate) fn install_video_backends(app: &App, config: &RuntimeConfig) {
     static INSTALL: std::sync::Once = std::sync::Once::new();
     install_video_backends_once(&INSTALL, config, || {
-        app.world.get_resource::<acacia_gpu::GpuDevice>().map(|device| {
-            let vulkan: std::sync::Arc<dyn acacia_video::DecodeBackend> =
-                std::sync::Arc::new(acacia_video_vulkan::VulkanBackend::new(&device));
-            vec![vulkan]
-        })
+        #[cfg(any(target_os = "linux", target_os = "windows"))]
+        let backend = {
+            let device = app.world.get_resource::<acacia_gpu::GpuDevice>()?;
+            std::sync::Arc::new(acacia_video_vulkan::VulkanBackend::new(&device))
+        };
+        #[cfg(target_os = "macos")]
+        let backend = {
+            let _ = app;
+            acacia_video_videotoolbox::backend()?
+        };
+        Some(vec![backend])
     });
 }
 
@@ -77,7 +83,7 @@ pub(crate) fn install_video_backends(app: &App, config: &RuntimeConfig) {
     feature = "acacia-video",
     feature = "acacia-rendering",
     not(feature = "server"),
-    any(target_os = "linux", target_os = "windows")
+    any(target_os = "linux", target_os = "windows", target_os = "macos")
 ))]
 pub(crate) fn install_video_backends_once(
     once: &std::sync::Once,
@@ -101,7 +107,7 @@ pub(crate) fn install_video_backends_once(
     feature = "acacia-video",
     feature = "acacia-rendering",
     not(feature = "server"),
-    any(target_os = "linux", target_os = "windows")
+    any(target_os = "linux", target_os = "windows", target_os = "macos")
 )))]
 pub(crate) fn install_video_backends(_app: &App, _config: &RuntimeConfig) {}
 
