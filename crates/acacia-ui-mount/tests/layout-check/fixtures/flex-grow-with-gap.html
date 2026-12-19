@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<title>flex grow with gap</title>
+<style>
+body { margin: 0; }
+
+</style>
+<div style="display:flex;width:300px;gap:10px">
+<div class=t style="flex:1 1 0;height:10px" data-offset-x="0" data-expected-width="96.667"></div>
+<div class=t style="flex:2 1 0;height:10px" data-offset-x="106.667" data-expected-width="193.333"></div>
+</div>
+<script>checkLayout('.t')</script>

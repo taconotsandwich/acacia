@@ -14,6 +14,7 @@ mod inline_generated;
 mod inline_shaping;
 mod inline_spans;
 pub(super) mod keyed;
+mod layout_check;
 mod pooled_copies;
 mod selector_direction;
 pub(super) mod table;

@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<title>table column widths</title>
+<style>
+body { margin: 0; }
+table { border-spacing: 0; }
+</style>
+<table class=t data-expected-width="150" data-expected-height="20"><tr>
+<td class=t style="width:50px;height:20px;padding:0" data-offset-x="0" data-expected-width="50"></td>
+<td class=t style="width:100px;height:20px;padding:0" data-offset-x="50" data-expected-width="100"></td>
+</tr></table>
+<script>checkLayout('.t')</script>

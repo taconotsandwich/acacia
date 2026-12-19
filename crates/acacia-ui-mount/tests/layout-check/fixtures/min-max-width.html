@@ -1,0 +1,9 @@
+<!DOCTYPE html>
+<title>min max width</title>
+<style>
+body { margin: 0; }
+
+</style>
+<div class=t style="width:500px;max-width:200px;height:10px" data-expected-width="200"></div>
+<div class=t style="width:50px;min-width:120px;height:10px" data-expected-width="120"></div>
+<script>checkLayout('.t')</script>

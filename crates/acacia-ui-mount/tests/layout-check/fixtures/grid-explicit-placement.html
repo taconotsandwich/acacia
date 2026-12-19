@@ -1,0 +1,10 @@
+<!DOCTYPE html>
+<title>grid explicit placement</title>
+<style>
+body { margin: 0; }
+
+</style>
+<div style="display:grid;width:300px;grid-template-columns:100px 100px 100px;grid-template-rows:20px 30px">
+<div class=t style="grid-column:2 / span 2;grid-row:2" data-offset-x="100" data-offset-y="20" data-expected-width="200" data-expected-height="30"></div>
+</div>
+<script>checkLayout('.t')</script>

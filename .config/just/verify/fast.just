@@ -481,6 +481,12 @@ fast-dotnet-weaver-tests: fast-dotnet-tool-restore
 fast-bindgen-consistency:
     cargo run -p acacia-bindgen --features ui --locked -- --check
 
+# UI layout check against the Web Platform Tests and fixtures
+[private, group("fast")]
+[metadata("id=fast.ui-layout-check", "timeout=1200", "host=any-dev-only-host", "kind=libtest", "packages=acacia-ui")]
+fast-ui-layout-check:
+    cargo test -p acacia-ui-mount --lib layout_check --locked
+
 # C# analyzer tests
 [private, group("fast")]
 [metadata("id=fast.dotnet-analyzer-tests", "timeout=300", "host=any-dev-only-host", "resource=dotnet-output", "kind=dotnet", "needs=dotnet")]

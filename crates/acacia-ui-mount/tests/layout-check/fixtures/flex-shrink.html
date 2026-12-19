@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<title>flex shrink</title>
+<style>
+body { margin: 0; }
+
+</style>
+<div style="display:flex;width:300px">
+<div class=t style="flex:0 1 auto;width:200px;height:10px" data-offset-x="0" data-expected-width="150"></div>
+<div class=t style="flex:0 1 auto;width:200px;height:10px" data-offset-x="150" data-expected-width="150"></div>
+</div>
+<script>checkLayout('.t')</script>

@@ -87,11 +87,30 @@ pub fn input_canvas_with_mode(
     scale_factor: f64,
     mode: crate::canvas::RenderMode,
 ) -> (World, acacia_core::Entity) {
+    mount_document(
+        &crate::test_support::document(html),
+        width,
+        height,
+        scale_factor,
+        mode,
+        FontSystem::new(),
+    )
+}
+
+/// The world [`input_canvas_with_mode`] makes for an already compiled
+/// document, laying text out with `fonts`.
+pub fn mount_document(
+    doc: &crate::CompiledUIDocument,
+    width: u32,
+    height: u32,
+    scale_factor: f64,
+    mode: crate::canvas::RenderMode,
+    fonts: FontSystem,
+) -> (World, acacia_core::Entity) {
     let logical_width = width as f32 / scale_factor as f32;
     let logical_height = height as f32 / scale_factor as f32;
-    let doc = crate::test_support::document(html);
     let state = build_canvas_state_from_doc(
-        &doc,
+        doc,
         None,
         UICanvasBuildConfig {
             mode,
@@ -125,7 +144,7 @@ pub fn input_canvas_with_mode(
     world.insert_resource(UIDocumentStore::new());
     world.insert_resource(acacia_events::EngineEventQueue::new());
     world.insert_resource(acacia_window::WindowInputFrames::default());
-    world.insert_resource(FontSystem::new());
+    world.insert_resource(fonts);
     world.insert_resource(GlyphAtlas::new());
     world.insert_resource(UIDrawList::new());
     world.insert_resource(UIOverlayDrawList::new());

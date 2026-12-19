@@ -1,0 +1,9 @@
+<!DOCTYPE html>
+<title>block margin collapse</title>
+<style>
+body { margin: 0; }
+div { margin: 0; }
+</style>
+<div class=t style="height:50px;margin-bottom:10px" data-offset-y="0" data-expected-height="50"></div>
+<div class=t style="height:30px;margin-top:20px" data-offset-y="70" data-expected-height="30"></div>
+<script>checkLayout('.t')</script>

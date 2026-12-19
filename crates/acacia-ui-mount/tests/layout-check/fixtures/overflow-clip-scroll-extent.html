@@ -1,0 +1,10 @@
+<!DOCTYPE html>
+<title>overflow clip scroll extent</title>
+<style>
+body { margin: 0; }
+
+</style>
+<div class=t style="width:100px;height:100px;overflow:hidden" data-expected-client-width="100" data-expected-scroll-width="300" data-expected-scroll-height="100">
+<div style="width:300px;height:50px"></div>
+</div>
+<script>checkLayout('.t')</script>
