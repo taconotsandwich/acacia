@@ -84,6 +84,42 @@ public partial class ProjectSettingsTests
     }
 
     [Fact]
+    public void AcaciaRenderPipeline_QualityLevelSetToNullReturnsToAutomaticSelection()
+    {
+        if (
+            !NativeFfiFixture.IsAvailable(
+                "rendering.quality-level",
+                "acacia_test_world_install",
+                "acacia_test_world_uninstall",
+                "acacia_test_world_assemble_renderers",
+                "acacia_render_pipeline_get_quality_level",
+                "acacia_render_pipeline_set_quality_level"
+            )
+        )
+            return;
+
+        ulong world = NativeTestFixtures.acacia_test_world_install();
+        Assert.NotEqual(0ul, world);
+        try
+        {
+            Assert.Equal(StatusCode.Ok, NativeTestFixtures.acacia_test_world_assemble_renderers(2));
+            Assert.Null(AcaciaRenderPipeline.QualityLevel);
+
+            AcaciaRenderPipeline.QualityLevel = 1;
+            Assert.Equal(1, AcaciaRenderPipeline.QualityLevel);
+            AcaciaRenderPipeline.QualityLevel = null;
+            Assert.Null(AcaciaRenderPipeline.QualityLevel);
+
+            Assert.Throws<InvalidOperationException>(() => AcaciaRenderPipeline.QualityLevel = 2);
+            Assert.Null(AcaciaRenderPipeline.QualityLevel);
+        }
+        finally
+        {
+            Assert.Equal((byte)1, NativeTestFixtures.acacia_test_world_uninstall(world));
+        }
+    }
+
+    [Fact]
     public void AcaciaRenderPipelineAsset_ReadsTheSavedQualityLevels()
     {
         DataBridge.ClearCache();

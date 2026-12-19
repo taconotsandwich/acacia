@@ -3,8 +3,8 @@ use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world, write_world_status};
 
-/// Draw at the quality level at index `level`, or with the render pipeline
-/// asset's own settings for -1, from the start of the next frame.
+/// Draw at the quality level at index `level`, or at the one automatic
+/// selection picks for -1, from the start of the next frame.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_render_pipeline_set_quality_level(level: i32) -> StatusCode {
@@ -14,7 +14,7 @@ pub extern "C" fn acacia_render_pipeline_set_quality_level(level: i32) -> Status
             level => match usize::try_from(level) {
                 Ok(level) => Some(level),
                 Err(_) => {
-                    set_last_error("level must be a quality level index or -1");
+                    set_last_error("level must be a quality level index, or -1 to select it automatically");
                     return StatusCode::InvalidArgument;
                 }
             },
@@ -33,8 +33,8 @@ pub extern "C" fn acacia_render_pipeline_set_quality_level(level: i32) -> Status
     })
 }
 
-/// The index of the quality level the cameras draw at, or -1 when they draw
-/// with the render pipeline asset's own settings or are not assembled.
+/// The index of the quality level set for the cameras, or -1 while
+/// automatic selection picks it or the cameras are not assembled.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_render_pipeline_get_quality_level() -> i32 {

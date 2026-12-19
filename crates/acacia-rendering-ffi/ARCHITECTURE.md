@@ -16,9 +16,9 @@ Package: `acacia-rendering`. Zone: runtime.
   data, release) over `acacia-render`'s `ScreenCaptureRequests`.
 - Exports the live pipeline's feature list and switches,
   `acacia_render_pipeline_apply_config`, which replaces the pipeline from
-  a baked binary `AcaciaRendererConfig`, and the quality level the
-  `CameraRenderers` draw at (`acacia_render_pipeline_get_quality_level`,
-  `_set_quality_level`, with -1 for the asset's own settings).
+  a baked binary `AcaciaRendererConfig`, and the quality level set for
+  the `CameraRenderers` (`acacia_render_pipeline_get_quality_level`,
+  `_set_quality_level`, with -1 for automatic selection).
 - Exports `acacia_render_zones_get` for the output being drawn, and
   `acacia_graphics_snapshot`, the active backend and adapter as JSON.
 - Answers loaded-asset queries for `Texture` handles.

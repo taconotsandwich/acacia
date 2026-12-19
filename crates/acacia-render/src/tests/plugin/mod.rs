@@ -72,15 +72,12 @@ fn the_render_core_switches_the_quality_level_at_the_start_of_the_next_frame() {
             pipeline: renderer.to_binary().unwrap(),
         }],
         defaults: vec![id],
-        quality_levels: vec![acacia_loader::BakedQualityLevel::default()],
+        quality_levels: vec![acacia_loader::BakedQualityLevel::default(); 2],
     };
     let mut app = App::new();
     app.add_plugin(RenderCorePlugin);
     app.add_resource(crate::AcaciaRenderer::new());
     app.add_resource(crate::config::RenderFeatureConstructorRegistry::new());
-    let mut renderers = crate::CameraRenderers::default();
-    renderers.set_quality_level(None).unwrap();
-    app.add_resource(renderers);
     crate::config::assemble_renderers(&mut app.world, &manifest).unwrap();
     app.world
         .resource_mut::<crate::CameraRenderers>()

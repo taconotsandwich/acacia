@@ -16,9 +16,10 @@ internal static class AcaciaRenderPipeline
     public static int FeatureCount => NativeMethods.acacia_render_pipeline_get_feature_count();
 
     /// <summary>
-    /// The index of the <see cref="AcaciaRenderPipelineAsset.QualityLevels"/> entry the cameras draw at, or null
-    /// when they draw with the asset's own settings. Setting it draws at that level from the start of the next
-    /// frame; setting null draws with the asset's own settings.
+    /// The index of the <see cref="AcaciaRenderPipelineAsset.QualityLevels"/> entry set for the cameras, or null
+    /// while automatic selection picks the highest level the device's capabilities meet, and the asset's own
+    /// settings when it meets none. Setting it draws at that level from the start of the next frame; setting
+    /// null returns to automatic selection.
     /// </summary>
     public static int? QualityLevel
     {
@@ -36,7 +37,7 @@ internal static class AcaciaRenderPipeline
             {
                 throw new InvalidOperationException(
                     NativeErrors.Describe(
-                        $"Failed to set the render quality level to {value?.ToString() ?? "none"}",
+                        $"Failed to set the render quality level to {value?.ToString() ?? "automatic"}",
                         status
                     )
                 );

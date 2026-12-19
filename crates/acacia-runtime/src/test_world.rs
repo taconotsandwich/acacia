@@ -76,6 +76,39 @@ pub extern "C" fn acacia_test_world_register_component(size: u32, alignment: u32
     })
 }
 
+/// Assemble the camera renderers of the world installed on this thread, as a
+/// player assembles a project's, from a manifest of `quality_levels` quality
+/// levels that change nothing. Returns `NotReady` without an installed
+/// world, and `InternalError` with the last error set when assembly fails.
+#[cfg(feature = "acacia-rendering")]
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_test_world_assemble_renderers(quality_levels: u32) -> acacia_scripting_core::StatusCode {
+    use acacia_scripting_core::StatusCode;
+    acacia_ffi_abi::guard(|| {
+        let manifest = acacia_loader::RendererManifest {
+            quality_levels: (0..quality_levels)
+                .map(|_| acacia_loader::BakedQualityLevel::default())
+                .collect(),
+            ..acacia_loader::RendererManifest::default()
+        };
+        let assembled = acacia_scripting_core::ffi::access::write_world(|world| {
+            acacia_render::config::assemble_renderers(world, &manifest)
+        });
+        match assembled {
+            Some(Ok(_)) => StatusCode::Ok,
+            Some(Err(error)) => {
+                set_last_error(&error.to_string());
+                StatusCode::InternalError
+            }
+            None => {
+                set_last_error("no test world is installed on this thread");
+                StatusCode::NotReady
+            }
+        }
+    })
+}
+
 /// Tear down a world previously installed via [`acacia_test_world_install`] on
 /// this thread. Clears the thread-local world pointer and frees the world.
 /// Returns `false`, and frees nothing, for any other value: zero, a handle that

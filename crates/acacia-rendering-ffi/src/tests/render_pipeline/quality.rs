@@ -7,22 +7,19 @@ use acacia_scripting_core::ffi::world_ptr::enter_world;
 use super::*;
 
 /// A world whose renderers were assembled from a manifest with two quality
-/// levels, at the settings' own.
+/// levels, selecting the level automatically.
 fn assembled_world() -> World {
     let manifest = RendererManifest {
         quality_levels: vec![BakedQualityLevel::default(), BakedQualityLevel::default()],
         ..RendererManifest::default()
     };
     let mut world = World::new();
-    let mut renderers = CameraRenderers::default();
-    renderers.set_quality_level(None).unwrap();
-    world.insert_resource(renderers);
     assemble_renderers(&mut world, &manifest).unwrap();
     world
 }
 
 #[test]
-fn the_quality_level_reads_back_what_was_set_and_minus_one_for_none() {
+fn the_quality_level_reads_back_what_was_set_and_minus_one_for_automatic() {
     let mut world = assembled_world();
 
     enter_world(&mut world, |_| {

@@ -79,7 +79,7 @@ fn a_project_without_levels_assembles_as_before_and_keeps_its_render_target() {
         let diagnostics = assemble_on(&mut world, &manifest, Some(&capabilities())).unwrap();
         let renderers = world.resource::<CameraRenderers>();
         let composed = ids(renderers.renderer(other.id).unwrap());
-        let level = renderers.quality_level();
+        let level = renderers.assembled_quality_level();
         drop(renderers);
         (
             diagnostics,
@@ -121,7 +121,7 @@ fn a_level_replaces_only_the_defaults_and_render_target_values_it_sets() {
     assemble_renderers(&mut world, &manifest).unwrap();
 
     let renderers = world.resource::<CameraRenderers>();
-    assert_eq!(renderers.quality_level(), Some(0));
+    assert_eq!(renderers.assembled_quality_level(), Some(0));
     assert_eq!(
         renderers.resolve(None, Some(CameraSourceKind::Camera3D)),
         AssetReferenceResolution::ProjectDefault(low.id)
@@ -149,7 +149,7 @@ fn a_level_replaces_only_the_defaults_and_render_target_values_it_sets() {
 }
 
 #[test]
-fn automatic_selection_takes_the_last_level_the_device_meets() {
+fn automatic_selection_takes_the_last_level_the_device_meets_else_the_settings_own() {
     let base = baked("base-3d", "AcaciaRenderer3DAsset", &[]);
     let levels = [
         baked("any-device-3d", "AcaciaRenderer3DAsset", &[]),
@@ -176,7 +176,7 @@ fn automatic_selection_takes_the_last_level_the_device_meets() {
             ..capabilities()
         });
         assemble_on(&mut world, &manifest, device.as_ref()).unwrap();
-        let level = world.resource::<CameraRenderers>().quality_level();
+        let level = world.resource::<CameraRenderers>().assembled_quality_level();
         (level, default_3d(&world))
     };
     let at = |level: usize| (Some(level), AssetReferenceResolution::ProjectDefault(levels[level].id));
@@ -208,25 +208,61 @@ fn automatic_selection_takes_the_last_level_the_device_meets() {
         at(2),
         "a level without settings needs no feature"
     );
+    let demanding = pipeline_settings(
+        levels
+            .iter()
+            .map(|_| AcaciaRenderQualityLevel::new().with_minimum_features(GraphicsFeatures::MULTIVIEW))
+            .collect(),
+    );
+    assert_eq!(
+        selected(Some(&demanding), Some(GraphicsFeatures::CUBE_ARRAY_TEXTURES)),
+        (None, AssetReferenceResolution::ProjectDefault(base.id)),
+        "with no level met, the settings' own renderers draw"
+    );
 }
 
 #[test]
-fn a_level_set_before_assembly_takes_the_place_of_automatic_selection() {
+fn unsetting_a_level_returns_to_the_automatic_choice_at_the_next_frame() {
     let base = baked("base-3d", "AcaciaRenderer3DAsset", &["acacia::bloom"]);
     let low = baked("low-3d", "AcaciaRenderer3DAsset", &["acacia::tonemap"]);
+    let high = baked("high-3d", "AcaciaRenderer3DAsset", &["acacia::ssr"]);
     let manifest = RendererManifest {
-        quality_levels: vec![level(&[&low], &[])],
-        ..manifest(&[&base, &low], Some(&base), None)
+        quality_levels: vec![level(&[&low], &[]), level(&[&high], &[])],
+        ..manifest(&[&base, &low, &high], Some(&base), None)
     };
     let mut world = world_with_live_renderer();
-    let mut renderers = CameraRenderers::default();
-    renderers.set_quality_level(None).unwrap();
-    world.insert_resource(renderers);
-
+    let levels = |world: &World| {
+        let renderers = world.resource::<CameraRenderers>();
+        (renderers.quality_level(), renderers.assembled_quality_level())
+    };
     assemble_renderers(&mut world, &manifest).unwrap();
+    assert_eq!(
+        levels(&world),
+        (None, Some(1)),
+        "automatic selection takes the highest level"
+    );
 
-    assert_eq!(world.resource::<CameraRenderers>().quality_level(), None);
-    assert_eq!(default_3d(&world), AssetReferenceResolution::ProjectDefault(base.id));
+    world
+        .resource_mut::<CameraRenderers>()
+        .set_quality_level(Some(0))
+        .unwrap();
+    switch_quality_level(&mut world);
+    assert_eq!(levels(&world), (Some(0), Some(0)));
+    assemble_renderers(&mut world, &manifest).unwrap();
+    assert_eq!(
+        levels(&world),
+        (Some(0), Some(0)),
+        "the level set holds when the renderers assemble again"
+    );
+    assert_eq!(default_3d(&world), AssetReferenceResolution::ProjectDefault(low.id));
+
+    world.resource_mut::<CameraRenderers>().set_quality_level(None).unwrap();
+    assert_eq!(levels(&world), (None, Some(0)), "the switch waits for the next frame");
+    switch_quality_level(&mut world);
+
+    assert_eq!(levels(&world), (None, Some(1)));
+    assert_eq!(default_3d(&world), AssetReferenceResolution::ProjectDefault(high.id));
+    assert!(world.resource::<CameraRenderers>().pending_quality_switch().is_none());
 }
 
 #[test]
@@ -234,7 +270,7 @@ fn switching_assembles_again_at_the_start_of_the_next_frame_once() {
     let high = baked("high-3d", "AcaciaRenderer3DAsset", &["acacia::bloom"]);
     let low = baked("low-3d", "AcaciaRenderer3DAsset", &["acacia::tonemap"]);
     let manifest = RendererManifest {
-        quality_levels: vec![level(&[&low], &[])],
+        quality_levels: vec![level(&[&low], &[]), level(&[], &[])],
         ..manifest(&[&high, &low], Some(&high), None)
     };
     let mut world = World::new();
@@ -243,19 +279,14 @@ fn switching_assembles_again_at_the_start_of_the_next_frame_once() {
     world.insert_resource(registry);
     world.insert_resource(pipeline_settings(vec![
         AcaciaRenderQualityLevel::new().with_sample_count(1),
+        AcaciaRenderQualityLevel::new(),
     ]));
-    world.insert_resource(RenderTargetSettings {
-        sample_count: 4,
-        ..RenderTargetSettings::default()
-    });
-    let mut renderers = CameraRenderers::default();
-    renderers.set_quality_level(None).unwrap();
-    world.insert_resource(renderers);
     assemble_renderers(&mut world, &manifest).unwrap();
     let live = |world: &World| ids(&world.resource::<AcaciaRenderer>());
     let assemblies = |constructed: &AtomicUsize| constructed.load(Ordering::Relaxed);
     let after_boot = assemblies(&constructed);
     assert_eq!(live(&world), [("acacia::bloom", true)]);
+    assert_eq!(world.resource::<RenderTargetSettings>().sample_count, 4);
 
     world
         .resource_mut::<CameraRenderers>()
@@ -288,12 +319,32 @@ fn switching_assembles_again_at_the_start_of_the_next_frame_once() {
 
     world.resource_mut::<CameraRenderers>().set_quality_level(None).unwrap();
     switch_quality_level(&mut world);
+    let after_automatic = assemblies(&constructed);
+    assert!(
+        after_automatic > after_switch,
+        "returning to automatic selection assembles again"
+    );
     assert_eq!(live(&world), [("acacia::bloom", true)]);
     assert_eq!(
         world.resource::<RenderTargetSettings>().sample_count,
         4,
-        "leaving a level restores the settings' own render target"
+        "a level that sets nothing draws with the settings' own render target"
     );
+
+    world
+        .resource_mut::<CameraRenderers>()
+        .set_quality_level(Some(1))
+        .unwrap();
+    switch_quality_level(&mut world);
+    assert_eq!(world.resource::<CameraRenderers>().quality_level(), Some(1));
+    world.resource_mut::<CameraRenderers>().set_quality_level(None).unwrap();
+    switch_quality_level(&mut world);
+    assert_eq!(
+        assemblies(&constructed),
+        after_automatic,
+        "setting or leaving the level automatic selection drew at assembles nothing"
+    );
+    assert!(world.resource::<CameraRenderers>().pending_quality_switch().is_none());
 }
 
 #[test]
@@ -318,7 +369,11 @@ fn a_level_the_renderers_do_not_have_cannot_be_set() {
         matches!(error, RenderConfigError::UnknownQualityLevel { level: 1, count: 1 }),
         "{error}"
     );
-    assert_eq!(renderers.quality_level(), Some(0));
+    assert_eq!(
+        renderers.quality_level(),
+        None,
+        "a refused level leaves selection automatic"
+    );
     assert!(renderers.pending_quality_switch().is_none());
 }
 
@@ -327,13 +382,10 @@ fn a_failed_switch_keeps_the_renderers_at_their_level() {
     let high = baked("high-3d", "AcaciaRenderer3DAsset", &["acacia::bloom"]);
     let low = baked("low-3d", "AcaciaRenderer3DAsset", &["acacia::tonemap"]);
     let manifest = RendererManifest {
-        quality_levels: vec![level(&[&low], &[])],
+        quality_levels: vec![level(&[&low], &[]), level(&[], &[])],
         ..manifest(&[&high, &low], Some(&high), None)
     };
     let mut world = world_with_live_renderer();
-    let mut renderers = CameraRenderers::default();
-    renderers.set_quality_level(None).unwrap();
-    world.insert_resource(renderers);
     assemble_renderers(&mut world, &manifest).unwrap();
     world
         .resource_mut::<CameraRenderers>()
@@ -344,7 +396,12 @@ fn a_failed_switch_keeps_the_renderers_at_their_level() {
     switch_quality_level(&mut world);
 
     let renderers = world.resource::<CameraRenderers>();
-    assert_eq!(renderers.quality_level(), None);
+    assert_eq!(
+        renderers.quality_level(),
+        None,
+        "a failed switch sets selection back to automatic"
+    );
+    assert_eq!(renderers.assembled_quality_level(), Some(1));
     assert!(
         renderers.pending_quality_switch().is_none(),
         "a failed switch is not retried"

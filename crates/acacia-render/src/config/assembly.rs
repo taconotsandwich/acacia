@@ -47,9 +47,10 @@ struct Baked {
 /// cannot draw, and its slots are validated again.
 ///
 /// The renderers are assembled at a quality level of the manifest: the one
-/// set with [`CameraRenderers::set_quality_level`], else the last whose
-/// minimum features the device has, where an unknown device has them all.
-/// A level's defaults replace those of their kinds, and a camera that names
+/// set with [`CameraRenderers::set_quality_level`], else, selecting
+/// automatically, the last whose minimum features the device has, where an
+/// unknown device has them all. With no such level they draw with the
+/// render pipeline settings' own. A level's defaults replace those of their kinds, and a camera that names
 /// a renderer the level substitutes draws with the substitute, as does a
 /// default it substitutes. At a level, or on leaving one, the render target
 /// settings become the [`AcaciaRenderPipelineAsset`]'s at that level. A
@@ -64,10 +65,15 @@ pub fn assemble_renderers(
     world: &mut World,
     manifest: &RendererManifest,
 ) -> Result<Vec<RenderFeatureDiagnostic>, RenderConfigError> {
-    let capabilities = world
-        .get_resource::<acacia_gpu::GpuDevice>()
-        .map(|gpu| gpu.capabilities().clone());
+    let capabilities = device_capabilities(world);
     assemble_on(world, manifest, capabilities.as_ref())
+}
+
+/// What the graphics device of `world` can do, when it has one.
+fn device_capabilities(world: &World) -> Option<GraphicsCapabilities> {
+    world
+        .get_resource::<acacia_gpu::GpuDevice>()
+        .map(|gpu| gpu.capabilities().clone())
 }
 
 /// [`assemble_renderers`] on a device with `capabilities`, or with none
@@ -245,8 +251,8 @@ fn defaults_by_kind<'a>(
 
 /// The quality level to assemble `manifest` at: the one set on the
 /// [`CameraRenderers`] while the manifest has it, else the last whose
-/// minimum features a device with `capabilities` has. An unknown device has
-/// every feature, and a manifest without levels assembles at none.
+/// minimum features a device with `capabilities` has, or none when no level
+/// qualifies. An unknown device has every feature.
 fn quality_level(
     world: &World,
     manifest: &RendererManifest,
@@ -255,9 +261,9 @@ fn quality_level(
     let count = manifest.quality_levels.len();
     let chosen = world
         .get_resource::<CameraRenderers>()
-        .and_then(|renderers| renderers.chosen_quality_level());
-    if let Some(level) = chosen.filter(|level| level.is_none_or(|level| level < count)) {
-        return level;
+        .and_then(|renderers| renderers.quality_level());
+    if let Some(level) = chosen.filter(|level| *level < count) {
+        return Some(level);
     }
     let asset = world.get_resource::<AcaciaRenderPipelineAsset>();
     (0..count).rev().find(|&index| {
@@ -287,9 +293,10 @@ fn level_render_target(
 }
 
 /// Assemble the renderers again from what they were last assembled from
-/// when a quality level other than theirs was set, so a switch takes effect
-/// at the start of the frame after it was set. A switch that fails is
-/// logged and dropped, and the renderers stay at their level.
+/// when the quality level set changed, so a switch takes effect at the
+/// start of the frame after it was set. A choice that selects the level the
+/// renderers draw at assembles nothing. A switch that fails is logged and
+/// dropped, and the renderers stay at their level.
 pub(crate) fn switch_quality_level(world: &mut World) {
     let Some(manifest) = world
         .get_resource::<CameraRenderers>()
@@ -297,7 +304,14 @@ pub(crate) fn switch_quality_level(world: &mut World) {
     else {
         return;
     };
-    match assemble_renderers(world, &manifest) {
+    let capabilities = device_capabilities(world);
+    let level = quality_level(world, &manifest, capabilities.as_ref());
+    let renderers = world.resource_mut::<CameraRenderers>();
+    if level == renderers.assembled_quality_level() {
+        renderers.settle_quality_switch();
+        return;
+    }
+    match assemble_on(world, &manifest, capabilities.as_ref()) {
         Ok(diagnostics) => {
             for diagnostic in diagnostics {
                 tracing::warn!("quality level switch: {diagnostic}");

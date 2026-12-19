@@ -93,7 +93,7 @@ Package: `acacia-rendering`. Zone: runtime.
 3. Sampling multisampled depth inserts a nearest-sample resolve before
    it; missing `DepthResolveGpu` fails with `DepthResolveUnavailable`.
 4. Features live downstream: packages register constructors, kind renderers and settings hooks, and players and World Views compose with `assemble_renderers`, again from the registrations on each call; a later registration logs `RegisteredAfterAssembly`. An entry's `event` and
-   `order` override its feature's; placing a feature with no event fails with `MissingFeatureEvent`. Assembly runs at the quality level `CameraRenderers::set_quality_level` set, else the last whose minimum features the device has; a level changes only the defaults, substitutions and render target values it sets, so without levels nothing changes.
+   `order` override its feature's; placing a feature with no event fails with `MissingFeatureEvent`. Assembly runs at the quality level `CameraRenderers::set_quality_level` set, else automatically at the last whose minimum features the device has, or at none; a level changes only the defaults, substitutions and render target values it sets, so without levels nothing changes.
 5. A failed output records its error on the `FrameTarget` and a lost
    device skips the work; neither panics.
 6. Captures render at full scale and never jitter.

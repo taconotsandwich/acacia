@@ -262,6 +262,8 @@ fn ffi_export_retention_routes_through_bindgen_and_package_ffi() {
             "acacia_test_world_register_component",
             "acacia_test_world_uninstall",
         ],
+        #[cfg(all(feature = "test-fixtures", feature = "acacia-rendering"))]
+        &["acacia_test_world_assemble_renderers"],
         #[cfg(feature = "acacia-audio")]
         &["acacia_audio_play"],
         #[cfg(feature = "acacia-rendering2d")]
