@@ -181,7 +181,7 @@ fn renderer_pipeline_bakes_for_2d_build_with_ui_and_scripting() {
 
     let manifest = decode_runtime_manifest(&ctx);
     assert!(
-        manifest.renderers.default_camera2d.is_some(),
+        manifest.renderers.defaults == [RENDERER_ASSET_ID.parse::<AssetId>().unwrap()],
         "a 2D build authoring only sprites + ui_overlay should bake a renderer payload"
     );
 }
@@ -267,7 +267,7 @@ fn renderer_pipeline_bakes_shared_post_effects_without_the_3d_package() {
 
     let manifest = decode_runtime_manifest(&ctx);
     assert!(
-        manifest.renderers.default_camera2d.is_some(),
+        manifest.renderers.defaults == [RENDERER_ASSET_ID.parse::<AssetId>().unwrap()],
         "a 2D build with acacia-post should bake the shared post effects"
     );
 }
@@ -296,7 +296,7 @@ fn renderer_pipeline_bakes_without_scripting_package() {
 
     let manifest = decode_runtime_manifest(&ctx);
     assert!(
-        manifest.renderers.default_camera2d.is_some(),
+        manifest.renderers.defaults == [RENDERER_ASSET_ID.parse::<AssetId>().unwrap()],
         "a Rust-script-player shape (render packages, no acacia-script-cs) should bake a renderer payload"
     );
 }
@@ -457,10 +457,9 @@ fn renderers_bake_every_registered_renderer_of_each_drawn_camera_kind() {
         sorted_ids(&[RENDERER_ASSET_ID, SECOND_RENDERER_2D_ID, RENDERER_3D_ID])
     );
     let renderer_3d: AssetId = RENDERER_3D_ID.parse().unwrap();
-    assert_eq!(manifest.renderers.default_camera3d, Some(renderer_3d));
     assert_eq!(
-        manifest.renderers.default_camera2d,
-        Some(RENDERER_ASSET_ID.parse().unwrap())
+        manifest.renderers.defaults,
+        [renderer_3d, RENDERER_ASSET_ID.parse().unwrap()]
     );
     let second = acacia_render::AcaciaRendererConfig::from_binary(
         manifest
@@ -501,5 +500,8 @@ fn a_2d_only_build_bakes_no_3d_renderer() {
         baked_renderer_ids(&manifest),
         sorted_ids(&[RENDERER_ASSET_ID, SECOND_RENDERER_2D_ID])
     );
-    assert_eq!(manifest.renderers.default_camera3d, None);
+    assert_eq!(
+        manifest.renderers.defaults,
+        [RENDERER_ASSET_ID.parse::<AssetId>().unwrap()]
+    );
 }

@@ -31,6 +31,7 @@ pub use project_renderers::{ProjectRendererCompileError, compile_project_rendere
 pub use registry::{RenderFeatureConstructorRegistry, apply_authored_pipeline};
 pub use rendering_path::{authored_rendering_path, shape_for_rendering_path};
 pub use settings::RenderSettingError;
+pub(crate) use validation::renderer_config_kind;
 pub use validation::{
     is_2d_renderer_config, render_target_settings_from_config, validate_authored_pipeline_order,
     validate_renderer_asset_type,

@@ -46,7 +46,7 @@ pub mod server;
 pub use binary_catalog::BinaryCatalog;
 #[cfg(all(feature = "std", any(feature = "authoring", test)))]
 pub use binary_catalog::generate_catalog;
-pub use binary_manifest::{BakedRenderer, GraphicsManifest, RendererManifest, RuntimeManifest};
+pub use binary_manifest::{BakedQualityLevel, BakedRenderer, GraphicsManifest, RendererManifest, RuntimeManifest};
 #[cfg(all(feature = "std", any(feature = "authoring", test)))]
 pub use catalog::TomlCatalog;
 #[cfg(feature = "std")]

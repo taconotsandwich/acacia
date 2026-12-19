@@ -108,10 +108,7 @@ pub fn compile_project_renderers(
         }
         let default = parse_asset_reference(default)?;
         ids.push(default);
-        match source {
-            CameraSourceKind::Camera3D => manifest.default_camera3d = Some(default),
-            CameraSourceKind::Camera2D => manifest.default_camera2d = Some(default),
-        }
+        manifest.defaults.push(default);
     }
     ids.sort_by_key(|id| id.value());
     ids.dedup();

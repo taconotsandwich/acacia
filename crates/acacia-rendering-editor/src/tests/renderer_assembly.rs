@@ -71,8 +71,8 @@ fn the_world_view_and_the_player_assemble_the_same_renderers_from_one_manifest()
     let other = renderer("parity-other", true);
     let manifest = acacia_loader::RendererManifest {
         renderers: vec![default.clone(), other],
-        default_camera3d: Some(default.id),
-        default_camera2d: None,
+        defaults: vec![default.id],
+        quality_levels: Vec::new(),
     };
 
     CompiledRenderers(manifest.clone())

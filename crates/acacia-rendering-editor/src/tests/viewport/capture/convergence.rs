@@ -31,8 +31,8 @@ pub fn aa_config(mode: Option<i64>) -> acacia_loader::RendererManifest {
             id,
             pipeline: config.to_binary().expect("a renderer config encodes"),
         }],
-        default_camera3d: Some(id),
-        default_camera2d: None,
+        defaults: vec![id],
+        quality_levels: Vec::new(),
     }
 }
 

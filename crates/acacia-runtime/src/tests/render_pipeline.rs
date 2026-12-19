@@ -13,8 +13,8 @@ fn a_baked_renderer_without_the_constructor_registry_fails_the_player_seam() {
         config: RuntimeConfig {
             renderers: acacia_loader::RendererManifest {
                 renderers: vec![acacia_loader::BakedRenderer { id, pipeline: payload }],
-                default_camera3d: Some(id),
-                default_camera2d: None,
+                defaults: vec![id],
+                quality_levels: Vec::new(),
             },
             ..RuntimeConfig::default()
         },

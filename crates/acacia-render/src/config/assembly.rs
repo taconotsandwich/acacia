@@ -14,7 +14,7 @@ use crate::{AcaciaRenderer, CameraRenderers, CameraSourceKind};
 use super::registry::merge_with;
 use super::{
     AcaciaRendererConfig, RenderConfigError, RenderFeatureConstructorRegistry, RenderFeatureDiagnostic,
-    is_2d_renderer_config,
+    renderer_config_kind,
 };
 
 /// Every camera kind, in the order assembly composes them.
@@ -36,7 +36,9 @@ struct Baked {
 /// with the live [`AcaciaRenderer`]. The live renderer belongs to the first
 /// of those kinds, Camera3D then Camera2D, that the manifest has a renderer
 /// of, and the renderers of any other kind drawing with it are left out.
-/// For each kind, every baked renderer of it but its default composes onto
+/// A kind's default is the one of the manifest's defaults whose payload is
+/// of that kind. For each kind, every baked renderer of it but its default
+/// composes onto
 /// a copy of the kind's renderer as the plugins built it, for the cameras
 /// that name it, and its default merges into that renderer in place. Each
 /// kind's [settings hooks](CameraRenderers::register_kind_settings) then
@@ -70,14 +72,9 @@ pub(crate) fn assemble_on(
         .iter()
         .map(|renderer| {
             let config = AcaciaRendererConfig::from_binary(&renderer.pipeline)?;
-            let kind = if is_2d_renderer_config(&config) {
-                CameraSourceKind::Camera2D
-            } else {
-                CameraSourceKind::Camera3D
-            };
             Ok(Baked {
                 id: renderer.id,
-                kind,
+                kind: renderer_config_kind(&config),
                 config,
             })
         })
@@ -97,19 +94,15 @@ pub(crate) fn assemble_on(
             },
         }
     };
-    let defaults: HashMap<CameraSourceKind, &Baked> = KINDS
-        .into_iter()
-        .filter_map(|kind| {
-            let default = match kind {
-                CameraSourceKind::Camera2D => manifest.default_camera2d,
-                _ => manifest.default_camera3d,
-            }?;
-            baked
-                .iter()
-                .find(|renderer| renderer.id == default)
-                .map(|renderer| (kind, renderer))
-        })
-        .collect();
+    let mut defaults: HashMap<CameraSourceKind, &Baked> = HashMap::new();
+    for default in &manifest.defaults {
+        let Some(renderer) = baked.iter().find(|renderer| renderer.id == *default) else {
+            continue;
+        };
+        if defaults.insert(renderer.kind, renderer).is_some() {
+            return Err(RenderConfigError::DuplicateDefaultRenderer { kind: renderer.kind });
+        }
+    }
     let live_kind = KINDS.into_iter().find(|kind| {
         !baseline.kinds.contains_key(kind)
             && (defaults.contains_key(kind) || baked.iter().any(|renderer| renderer.kind == *kind))

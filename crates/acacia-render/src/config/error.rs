@@ -145,4 +145,6 @@ pub enum RenderConfigError {
          without it until they are assembled again"
     )]
     RegisteredAfterAssembly { id: String },
+    #[error("the baked renderers name more than one default {kind:?} renderer")]
+    DuplicateDefaultRenderer { kind: crate::CameraSourceKind },
 }

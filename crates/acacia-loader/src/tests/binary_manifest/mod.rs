@@ -38,8 +38,14 @@ fn full_manifest() -> RuntimeManifest {
                     pipeline: vec![9],
                 },
             ],
-            default_camera3d: Some(renderer(1)),
-            default_camera2d: Some(renderer(2)),
+            defaults: vec![renderer(1), renderer(2)],
+            quality_levels: vec![
+                BakedQualityLevel::default(),
+                BakedQualityLevel {
+                    defaults: vec![renderer(2)],
+                    substitutions: vec![(renderer(1), renderer(2))],
+                },
+            ],
         },
     }
 }
@@ -107,11 +113,11 @@ fn engine_identity_round_trips_clean_and_dirty_builds() {
 
 #[test]
 fn rejects_invalid_engine_identity_and_unstamped_manifest_format() {
-    // The empty renderer section closes the manifest: a renderer count and
-    // two absent defaults, after the engine dirty byte.
+    // The empty renderer section closes the manifest: the renderer, default
+    // and quality level counts, after the engine dirty byte.
     let original = encode(&minimal_manifest()).unwrap();
     let mut invalid_commit = original.clone();
-    let last_commit_byte = invalid_commit.len() - 6;
+    let last_commit_byte = invalid_commit.len() - 8;
     invalid_commit[last_commit_byte] = b'!';
     assert!(
         from_bytes(&invalid_commit)
@@ -120,7 +126,7 @@ fn rejects_invalid_engine_identity_and_unstamped_manifest_format() {
             .contains("engine commit")
     );
     let mut invalid_dirty = original.clone();
-    let dirty_byte = invalid_dirty.len() - 5;
+    let dirty_byte = invalid_dirty.len() - 7;
     invalid_dirty[dirty_byte] = 2;
     assert!(
         from_bytes(&invalid_dirty)
@@ -175,16 +181,109 @@ fn baked_renderers_are_found_by_id() {
         Some(&[1u8, 2, 3, 4, 250, 0, 128][..])
     );
     assert_eq!(decoded.renderers.pipeline(renderer(3)), None);
-    assert_eq!(decoded.renderers.default_camera3d, Some(renderer(1)));
-    assert_eq!(decoded.renderers.default_camera2d, Some(renderer(2)));
+    assert_eq!(decoded.renderers.defaults, [renderer(1), renderer(2)]);
 }
 
 #[test]
 fn default_renderer_that_is_not_baked_returns_error() {
     let mut manifest = minimal_manifest();
-    manifest.renderers.default_camera2d = Some(renderer(7));
+    manifest.renderers.defaults = vec![renderer(7)];
     let err = from_bytes(&encode(&manifest).unwrap()).expect_err("an unbaked default should fail");
-    assert!(err.to_string().contains("default Camera2D renderer"), "{err}");
+    assert!(err.to_string().contains("renderer 07070707"), "{err}");
+    assert!(err.to_string().contains("is named but not baked"), "{err}");
+}
+
+#[test]
+fn a_quality_level_naming_a_renderer_that_is_not_baked_returns_error() {
+    for level in [
+        BakedQualityLevel {
+            defaults: vec![renderer(7)],
+            substitutions: Vec::new(),
+        },
+        BakedQualityLevel {
+            defaults: Vec::new(),
+            substitutions: vec![(renderer(1), renderer(7))],
+        },
+        BakedQualityLevel {
+            defaults: Vec::new(),
+            substitutions: vec![(renderer(7), renderer(1))],
+        },
+    ] {
+        let mut manifest = full_manifest();
+        manifest.renderers.quality_levels = vec![level];
+        let err = from_bytes(&encode(&manifest).unwrap()).expect_err("an unbaked level renderer should fail");
+        assert!(err.to_string().contains("is named but not baked"), "{err}");
+    }
+}
+
+/// The renderer section a version 0 manifest closes with: each renderer, then
+/// one optional default per camera kind, Camera3D then Camera2D.
+fn per_kind_defaults_section(
+    renderers: &[BakedRenderer],
+    camera3d: Option<AssetId>,
+    camera2d: Option<AssetId>,
+) -> Vec<u8> {
+    let mut section = Vec::new();
+    write_u16(&mut section, renderers.len() as u16);
+    for renderer in renderers {
+        section.extend_from_slice(renderer.id.value().as_bytes());
+        write_u32(&mut section, renderer.pipeline.len() as u32);
+        section.extend_from_slice(&renderer.pipeline);
+    }
+    for default in [camera3d, camera2d] {
+        match default {
+            Some(id) => {
+                section.push(1);
+                section.extend_from_slice(id.value().as_bytes());
+            }
+            None => section.push(0),
+        }
+    }
+    section
+}
+
+/// `manifest` as a version 0 manifest wrote it, with `section` closing it.
+fn per_kind_defaults_manifest(manifest: &RuntimeManifest, section: &[u8]) -> Vec<u8> {
+    let mut stripped = manifest.clone();
+    stripped.renderers = RendererManifest::default();
+    let mut bytes = encode(&stripped).unwrap();
+    // The empty renderer section is three empty counts.
+    bytes.truncate(bytes.len() - 6);
+    bytes[4..8].copy_from_slice(&PER_KIND_DEFAULTS_VERSION.to_le_bytes());
+    bytes.extend_from_slice(section);
+    bytes
+}
+
+#[test]
+fn a_manifest_with_one_default_per_camera_kind_loads_into_the_defaults_list() {
+    let manifest = full_manifest();
+    let renderers = &manifest.renderers.renderers;
+    for (camera3d, camera2d, defaults) in [
+        (Some(renderer(1)), Some(renderer(2)), vec![renderer(1), renderer(2)]),
+        (None, Some(renderer(2)), vec![renderer(2)]),
+        (Some(renderer(1)), None, vec![renderer(1)]),
+        (None, None, Vec::new()),
+    ] {
+        let bytes = per_kind_defaults_manifest(&manifest, &per_kind_defaults_section(renderers, camera3d, camera2d));
+
+        let decoded = from_bytes(&bytes).expect("a version 0 manifest loads");
+
+        assert_eq!(decoded.renderers.renderers, *renderers);
+        assert_eq!(decoded.renderers.defaults, defaults);
+        assert!(decoded.renderers.quality_levels.is_empty());
+        assert_eq!(decoded.project_name, manifest.project_name);
+        assert_eq!(decoded.native_plugins, manifest.native_plugins);
+    }
+}
+
+#[test]
+fn a_version_0_default_that_is_not_baked_returns_error() {
+    let manifest = full_manifest();
+    let section = per_kind_defaults_section(&manifest.renderers.renderers, None, Some(renderer(7)));
+
+    let err = from_bytes(&per_kind_defaults_manifest(&manifest, &section)).expect_err("an unbaked default should fail");
+
+    assert!(err.to_string().contains("is named but not baked"), "{err}");
 }
 
 #[test]
@@ -195,9 +294,9 @@ fn truncated_renderer_pipeline_payload_returns_error() {
         pipeline: vec![9, 9, 9, 9],
     });
     let mut bytes = encode(&manifest).unwrap();
-    // Drop the two absent defaults and two payload bytes, so the declared
-    // length overruns the buffer.
-    bytes.truncate(bytes.len() - 4);
+    // Drop the default and quality level counts and two payload bytes, so the
+    // declared length overruns the buffer.
+    bytes.truncate(bytes.len() - 6);
     let err = from_bytes(&bytes).expect_err("truncated payload should fail");
     assert!(err.to_string().contains("renderer pipeline payload length"));
 }

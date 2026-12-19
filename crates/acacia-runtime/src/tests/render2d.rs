@@ -16,8 +16,8 @@ fn authored_2d_runtime_config() -> RuntimeConfig {
                 id,
                 pipeline: pipeline.to_binary().expect("2D renderer payload encodes"),
             }],
-            default_camera3d: None,
-            default_camera2d: Some(id),
+            defaults: vec![id],
+            quality_levels: Vec::new(),
         },
         ..runtime_2d_config()
     }

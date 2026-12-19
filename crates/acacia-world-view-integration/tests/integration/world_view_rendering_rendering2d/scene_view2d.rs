@@ -47,8 +47,8 @@ fn a_no_post_scene_view_keeps_authored_renderer_flags_in_either_setup_order() {
             id,
             pipeline: config.to_binary().unwrap(),
         }],
-        default_camera3d: None,
-        default_camera2d: Some(id),
+        defaults: vec![id],
+        quality_levels: Vec::new(),
     };
     for config_first in [false, true] {
         let mut renderer = ViewportRenderer::new_without_gpu(64, 64);

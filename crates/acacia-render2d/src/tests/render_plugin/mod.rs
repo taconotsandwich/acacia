@@ -327,8 +327,8 @@ fn assembling_a_2d_default_applies_its_sort_settings_through_the_camera2d_settin
             id,
             pipeline: acacia_binary::binary_value::encode(&Value::Table(renderer)).unwrap(),
         }],
-        default_camera3d: None,
-        default_camera2d: Some(id),
+        defaults: vec![id],
+        quality_levels: Vec::new(),
     };
 
     acacia_render::config::assemble_renderers(&mut app.world, &manifest).unwrap();
