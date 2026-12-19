@@ -41,14 +41,23 @@ fn a_no_post_scene_view_keeps_authored_renderer_flags_in_either_setup_order() {
             order: None,
         }],
     };
+    let id = acacia_core::AssetId::from_stable_name("no-post-2d-renderer");
+    let manifest = acacia_loader::RendererManifest {
+        renderers: vec![acacia_loader::BakedRenderer {
+            id,
+            pipeline: config.to_binary().unwrap(),
+        }],
+        default_camera3d: None,
+        default_camera2d: Some(id),
+    };
     for config_first in [false, true] {
         let mut renderer = ViewportRenderer::new_without_gpu(64, 64);
         if config_first {
-            renderer.apply_authored_renderer(&config).unwrap();
+            renderer.apply_authored_renderer(&manifest).unwrap();
         }
         renderer.set_project_root(project.path().to_path_buf());
         if !config_first {
-            renderer.apply_authored_renderer(&config).unwrap();
+            renderer.apply_authored_renderer(&manifest).unwrap();
         }
         let renderers = renderer.app.world.resource::<acacia_render::CameraRenderers>();
         let pipeline = renderers

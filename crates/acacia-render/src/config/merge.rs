@@ -6,7 +6,7 @@ use crate::{AcaciaRenderFeature, AcaciaRenderer, CameraSourceKind};
 
 use super::rendering_path::{authored_rendering_path, shape_for_rendering_path};
 use super::validation::{is_2d_renderer_config, validate_renderer_asset_type};
-use super::{AcaciaRenderFeatureConfig, AcaciaRendererConfig, RenderConfigError};
+use super::{AcaciaRenderFeatureConfig, AcaciaRendererConfig, RenderConfigError, RenderFeatureDiagnostic};
 
 /// Add `feature` to `pipeline` as `config` authors it: enabled as it says, at
 /// the event and order it names, each defaulting to the feature's own.
@@ -210,7 +210,7 @@ fn apply_authored_merge(ops: Vec<MergeOp>, pipeline: &mut AcaciaRenderer) {
 /// names, or for none when it is a 2D renderer or names none (see
 /// [`AcaciaRenderer::shape_for`]), whatever path it was shaped for before:
 /// each feature the renderer turns on that the path draws without comes back
-/// as one message, and the pipeline draws without it.
+/// as one diagnostic, and the pipeline draws without it.
 ///
 /// `build_feature` constructs the concrete [`AcaciaRenderFeature`] for an authored
 /// feature id. It is injected because the concrete features live in crates that
@@ -221,7 +221,7 @@ pub fn merge_pipeline_config_into<F>(
     config: &AcaciaRendererConfig,
     pipeline: &mut AcaciaRenderer,
     build_feature: F,
-) -> Result<Vec<String>, RenderConfigError>
+) -> Result<Vec<RenderFeatureDiagnostic>, RenderConfigError>
 where
     F: FnMut(
         &str,

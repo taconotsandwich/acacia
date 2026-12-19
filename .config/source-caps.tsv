@@ -562,7 +562,6 @@ crates/acacia-rendering-editor/src/tests/game_view_child.rs	-	1
 crates/acacia-rendering-ffi/src/tests/catalog.rs	-	1
 crates/acacia-rendering3d-editor/src/lighting.rs	-	1
 crates/acacia-rendering3d-editor/tests/integration/world_view_rendering_rendering3d/asset_hydration.rs	-	1
-crates/acacia-rendering3d-editor/tests/integration/world_view_rendering_rendering3d/authored_renderer.rs	-	1
 crates/acacia-rendering3d-editor/tests/integration/world_view_rendering_rendering3d/startup.rs	-	2
 crates/acacia-rendering3d-ffi/src/tests/catalog.rs	-	2
 crates/acacia-rendering3d-ffi/src/tests/render_pipeline/configuration.rs	-	1

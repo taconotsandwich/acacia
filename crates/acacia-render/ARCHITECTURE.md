@@ -30,7 +30,7 @@ Package: `acacia-rendering`. Zone: runtime.
 | `execute`, `allocator`, `persistent_buffer` | Allocation (`ResourceAllocations`), pass recording (`src/execute/record.rs`) via `acacia_ecs::schedule::ReadyExecutor`, ordered submission, kept textures |
 | `timestamp_frame`, `gpu_profiler` | Per-pass GPU timestamps; `GpuProfiler` with `profiler-gpu` |
 | `feature`, `pipeline` | `AcaciaRenderFeature`, `RenderPassEvent`, `PipelineSlot`, `RenderingPath`, `PipelineWarmupError`; `AcaciaRenderer`, `CameraRenderers`, renderer warm-up |
-| `config` | `AcaciaRendererConfig`, `RenderConfigError`, `FeatureSettingsError`, `RenderSettingError`, the authored feature catalog, `compile_authored_renderer`, merging, `RenderFeatureConstructorRegistry`, `apply_authored_pipeline`; `compile_project_renderers` and `ProjectRendererCompileError` with `authoring` |
+| `config` | `AcaciaRendererConfig`, `RenderConfigError`, `FeatureSettingsError`, `RenderSettingError`, the authored feature catalog, `compile_authored_renderer`, merging, `RenderFeatureConstructorRegistry`, `apply_authored_pipeline`, `assemble_renderers`, `RenderFeatureDiagnostic`; `compile_project_renderers` and `ProjectRendererCompileError` with `authoring` |
 | `driver`, `frame_passes`, `frame_target`, `frame_views` | `render_pipeline_system`, `drive_render_pipeline`, `AcaciaRenderPipelineFrame`, `RenderGraphExecuteError`, `RenderOutputDescriptor` (`#[non_exhaustive]`, `new` plus `with_*`, `src/driver/output.rs`), `KindCameras` and the frame's camera plan (`src/driver/cameras.rs`); `FrameTarget`, `FrameTargetError`; `FrameRenderViews` |
 | `camera`, `camera_rect`, `camera_source`, `zones`, `screen`, `capabilities` | Camera viewports, targets and the current camera and view; `CameraSourceKind`; the output's zone query (`CurrentRenderZones`); `ScreenSize`; `MultiviewSupport` |
 | `view_history`, `jitter`, `motion`, `reactive`, `convergence` | What a view carries between frames; projection jitter; the motion and reactive textures; `RenderConvergence` |
@@ -91,8 +91,7 @@ Package: `acacia-rendering`. Zone: runtime.
    one topological order, the same as serial recording.
 3. Sampling multisampled depth inserts a nearest-sample resolve before
    it; missing `DepthResolveGpu` fails with `DepthResolveUnavailable`.
-4. Features live downstream: packages register constructors and players
-   apply baked renderers with `apply_authored_pipeline`. An entry's `event` and
+4. Features live downstream: packages register constructors, kind renderers and settings hooks, and players and World Views compose with `assemble_renderers`, again from the registrations on each call; a later registration logs `RegisteredAfterAssembly`. An entry's `event` and
    `order` override its feature's; placing a feature with no event fails with `MissingFeatureEvent`.
 5. A failed output records its error on the `FrameTarget` and a lost
    device skips the work; neither panics.
@@ -146,5 +145,5 @@ Package: `acacia-rendering`. Zone: runtime.
 
 ## Entry points
 
-- `RenderCorePlugin`, `render_pipeline_system`, `drive_render_pipeline`; `RenderFeatureConstructorRegistry::ensure_in`, `RenderOutputPreparers::{register, register_frame, register_before_cameras}`, `CameraRenderers::register_kind_cameras`.
+- `RenderCorePlugin`, `render_pipeline_system`, `drive_render_pipeline`, `config::assemble_renderers`; `RenderFeatureConstructorRegistry::ensure_in`, `RenderOutputPreparers::{register, register_frame, register_before_cameras}`, `CameraRenderers::{register_kind_cameras, register_kind_settings}`.
 - `script`: opt-in script surface re-exporting camera, sampler and `ScreenSize` types.

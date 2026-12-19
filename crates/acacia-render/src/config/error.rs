@@ -140,4 +140,9 @@ pub enum RenderConfigError {
          during their plugin build before an authored pipeline can be applied"
     )]
     MissingConstructorRegistry,
+    #[error(
+        "\"{id}\" was registered after the renderers were assembled; the renderers draw \
+         without it until they are assembled again"
+    )]
+    RegisteredAfterAssembly { id: String },
 }

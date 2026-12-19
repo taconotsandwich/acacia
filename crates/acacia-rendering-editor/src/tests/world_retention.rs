@@ -67,7 +67,7 @@ fn replacing_an_authored_world_with_an_empty_world_drops_its_nodes() {
 }
 
 #[test]
-fn compile_project_renderer_selects_3d_pipeline_when_2d_package_is_absent() {
+fn the_world_view_compiles_the_3d_default_renderer_when_2d_package_is_absent() {
     let temp = tempfile::tempdir().unwrap();
     let project = temp.path();
     std::fs::write(
@@ -82,13 +82,13 @@ fn compile_project_renderer_selects_3d_pipeline_when_2d_package_is_absent() {
         "type = \"AcaciaRenderPipelineAsset\"\ndefault_camera3d_renderer = \"not-an-asset-id\"\n",
     )
     .unwrap();
-    let error = crate::viewport_world::compile_project_renderer(project).unwrap_err();
+    let error = (crate::world_view_factory::WORLD_VIEW_FACTORY.compile_renderer)(project)
+        .err()
+        .expect("a renderer reference that is no asset id fails the compile");
     assert!(
-        matches!(
-            error,
-            crate::viewport_world::AuthoredRendererCompileError::InvalidAssetId { ref reference }
-                if reference == "not-an-asset-id"
-        ),
+        error
+            .to_string()
+            .contains("renderer asset reference 'not-an-asset-id' is not a valid asset id"),
         "{error}"
     );
 }

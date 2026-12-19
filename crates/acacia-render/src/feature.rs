@@ -256,6 +256,13 @@ pub trait AcaciaRenderFeature: Send + Sync + 'static {
     fn drawn_on_demand(&self) -> bool {
         false
     }
+
+    /// Whether this feature can draw on a device with `capabilities`.
+    /// Assembling the renderers drops a feature that cannot, and reports it
+    /// once.
+    fn supported_on(&self, _capabilities: &acacia_rhi::GraphicsCapabilities) -> bool {
+        true
+    }
 }
 
 /// Read-only metadata about a feature, for editor UI.

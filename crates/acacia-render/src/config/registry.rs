@@ -12,12 +12,12 @@
 use std::collections::HashMap;
 
 use acacia_binary::Table;
-use acacia_core::AssetId;
 use acacia_ecs::{Resource, World};
 
-use crate::{AcaciaRenderFeature, AcaciaRenderer, CameraRenderers, CameraSourceKind};
+use crate::pipeline::log_registered_after_assembly;
+use crate::{AcaciaRenderFeature, AcaciaRenderer, CameraSourceKind};
 
-use super::{AcaciaRendererConfig, RenderConfigError, merge_pipeline_config_into};
+use super::{AcaciaRendererConfig, RenderConfigError, RenderFeatureDiagnostic, merge_pipeline_config_into};
 
 /// Constructs a concrete [`AcaciaRenderFeature`] from a feature's authored settings and
 /// the renderer context it is being applied in. The feature id is the registry
@@ -34,6 +34,7 @@ type FeatureConstructor = Box<
 #[derive(Default)]
 pub struct RenderFeatureConstructorRegistry {
     constructors: HashMap<&'static str, FeatureConstructor>,
+    assembled: bool,
 }
 
 impl Resource for RenderFeatureConstructorRegistry {}
@@ -44,6 +45,7 @@ impl RenderFeatureConstructorRegistry {
     pub fn new() -> Self {
         Self {
             constructors: HashMap::new(),
+            assembled: false,
         }
     }
 
@@ -60,7 +62,10 @@ impl RenderFeatureConstructorRegistry {
     }
 
     /// Register the constructor for an authored feature id, replacing any
-    /// constructor previously registered under the same id.
+    /// constructor previously registered under the same id. A constructor
+    /// registered once the renderers were assembled is logged as
+    /// [`RenderConfigError::RegisteredAfterAssembly`]: the renderers draw
+    /// without it until they are assembled again.
     pub fn register(
         &mut self,
         id: &'static str,
@@ -72,7 +77,15 @@ impl RenderFeatureConstructorRegistry {
         + Sync
         + 'static,
     ) {
+        if self.assembled {
+            log_registered_after_assembly(id.to_owned());
+        }
         self.constructors.insert(id, Box::new(constructor));
+    }
+
+    /// Record that the renderers were assembled from this registry.
+    pub(super) fn mark_assembled(&mut self) {
+        self.assembled = true;
     }
 
     /// Whether a constructor is registered for `id`.
@@ -110,10 +123,13 @@ impl RenderFeatureConstructorRegistry {
 /// it was. Errors if the world has no [`AcaciaRenderer`] or no registry resource.
 /// Returns what [`merge_pipeline_config_into`] reports of the features the
 /// renderer's rendering path draws without, for the caller to show once.
+/// The renderers a project's cameras draw with are assembled by
+/// [`assemble_renderers`](super::assemble_renderers), which merges through
+/// the same registry.
 pub fn apply_authored_pipeline(
     world: &mut World,
     config: &AcaciaRendererConfig,
-) -> Result<Vec<String>, RenderConfigError> {
+) -> Result<Vec<RenderFeatureDiagnostic>, RenderConfigError> {
     let Some(mut pipeline) = world.remove_resource::<AcaciaRenderer>() else {
         return Err(RenderConfigError::MissingPipeline);
     };
@@ -122,53 +138,31 @@ pub fn apply_authored_pipeline(
     outcome
 }
 
-/// Compose `config` onto a copy of the world's live [`AcaciaRenderer`] and keep
-/// it in [`CameraRenderers`] as the pipeline of `renderer`, for the cameras that
-/// name it. Called before the default renderer merges into the live pipeline,
-/// so every camera renderer composes onto the plugin baseline.
-///
-/// The copy shares each plugin feature it keeps with the live pipeline, and
-/// builds afresh every feature `config` configures, so two renderers never
-/// share the caches such a feature owns. The live pipeline is left as it was.
-/// Returns what [`apply_authored_pipeline`] does.
-pub fn compose_camera_renderer(
-    world: &mut World,
-    renderer: AssetId,
-    kind: CameraSourceKind,
-    config: &AcaciaRendererConfig,
-) -> Result<Vec<String>, RenderConfigError> {
-    let Some(mut pipeline) = world
-        .get_resource::<CameraRenderers>()
-        .and_then(|renderers| renderers.kind_renderer(kind).cloned())
-        .or_else(|| {
-            world
-                .get_resource::<AcaciaRenderer>()
-                .map(|live| AcaciaRenderer::clone(&live))
-        })
-    else {
-        return Err(RenderConfigError::MissingPipeline);
-    };
-    let dropped = merge_through_registry(world, config, &mut pipeline)?;
-    if world.get_resource::<CameraRenderers>().is_none() {
-        world.insert_resource(CameraRenderers::default());
-    }
-    world.resource_mut::<CameraRenderers>().insert(renderer, pipeline);
-    Ok(dropped)
-}
-
 fn merge_through_registry(
     world: &World,
     config: &AcaciaRendererConfig,
     pipeline: &mut AcaciaRenderer,
-) -> Result<Vec<String>, RenderConfigError> {
-    match world.get_resource::<RenderFeatureConstructorRegistry>() {
-        Some(registry) => merge_pipeline_config_into(config, pipeline, |id, settings, context| {
-            registry
-                .construct(id, settings, context)
-                .map_err(|error| Box::new(error) as Box<dyn std::error::Error + Send + Sync>)
-        }),
-        None => Err(RenderConfigError::MissingConstructorRegistry),
-    }
+) -> Result<Vec<RenderFeatureDiagnostic>, RenderConfigError> {
+    merge_with(
+        world.get_resource::<RenderFeatureConstructorRegistry>().as_deref(),
+        config,
+        pipeline,
+    )
+}
+
+/// Merge `config` into `pipeline`, constructing its features through
+/// `registry`, or the error that there is none.
+pub(super) fn merge_with(
+    registry: Option<&RenderFeatureConstructorRegistry>,
+    config: &AcaciaRendererConfig,
+    pipeline: &mut AcaciaRenderer,
+) -> Result<Vec<RenderFeatureDiagnostic>, RenderConfigError> {
+    let registry = registry.ok_or(RenderConfigError::MissingConstructorRegistry)?;
+    merge_pipeline_config_into(config, pipeline, |id, settings, context| {
+        registry
+            .construct(id, settings, context)
+            .map_err(|error| Box::new(error) as Box<dyn std::error::Error + Send + Sync>)
+    })
 }
 
 #[cfg(test)]

@@ -1,7 +1,7 @@
 //! An authored 3D renderer drawing with the rendering path it names.
 
 use acacia_render::AcaciaRenderer;
-use acacia_render::config::apply_authored_pipeline;
+use acacia_render::config::{RenderFeatureDiagnostic, apply_authored_pipeline};
 
 use super::support::{config_from_toml, pipeline_ids, world_with_baseline};
 
@@ -64,9 +64,15 @@ enabled = true
 
     // The baseline's deferred features turn off without a word: the renderer
     // did not ask for them.
-    assert_eq!(dropped.len(), 1, "{dropped:?}");
     assert!(
-        dropped[0].contains("\"acacia::decal\"") && dropped[0].contains("Forward"),
+        matches!(
+            dropped[..],
+            [RenderFeatureDiagnostic::NotOnRenderingPath {
+                feature: "acacia::decal",
+                path: acacia_render::RenderingPath::Forward,
+                ..
+            }]
+        ),
         "{dropped:?}"
     );
     let enabled = enabled_ids(&world);
@@ -111,9 +117,8 @@ rendering_path = {path}
         ));
         let dropped = apply_authored_pipeline(&mut world, &config).expect("apply succeeds");
 
-        assert_eq!(dropped.len(), 1, "path {path}: {dropped:?}");
         assert!(
-            dropped[0].contains("\"acacia::light_clusters\"") && dropped[0].contains("shades every light"),
+            matches!(dropped[..], [RenderFeatureDiagnostic::NoLightClusters { .. }]),
             "path {path}: {dropped:?}"
         );
     }

@@ -146,5 +146,5 @@ Package: `acacia-rendering2d`. Zone: runtime.
 
 - `SpritePlugin`, `RenderPlugin2D`, `Camera2DJobsPlugin` and
   `InterleavedCamera2DPlugin`, added by `acacia-runtime` for the
-  `acacia-rendering2d` package; `register_authored_feature_constructors`.
+  `acacia-rendering2d` package; `register_authored_feature_constructors`. Sprite prep registers `apply_sort_settings` as the Camera2D settings hook assembly runs.
 - `script`: opt-in script surface re-exporting `Camera2D`, `Sprite`, `SpriteRenderer`, `FLAG_VISIBLE`, `PixelsPerUnit` and `TextureAtlas`.

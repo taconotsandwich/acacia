@@ -311,3 +311,28 @@ fn a_lit_camera2d_chain_lights_its_sprites_into_the_frame() {
     let passes = acacia_render::debug::compiled_pass_names(&graph, &compiled);
     assert_eq!(passes, ["shadow2d", "sprites", "light2d"]);
 }
+
+#[test]
+fn assembling_a_2d_default_applies_its_sort_settings_through_the_camera2d_settings_hook() {
+    use acacia_binary::{Table, Value};
+    let mut app = App::new();
+    app.add_resource(AcaciaRenderer::new());
+    app.add_plugin(RenderPlugin2D);
+    let mut renderer = Table::new();
+    renderer.insert("type".to_owned(), Value::String("AcaciaRenderer2DAsset".to_owned()));
+    renderer.insert("isometric_angle".to_owned(), Value::Float(30.0));
+    let id = acacia_core::AssetId::from_stable_name("isometric-2d");
+    let manifest = acacia_loader::RendererManifest {
+        renderers: vec![acacia_loader::BakedRenderer {
+            id,
+            pipeline: acacia_binary::binary_value::encode(&Value::Table(renderer)).unwrap(),
+        }],
+        default_camera3d: None,
+        default_camera2d: Some(id),
+    };
+
+    acacia_render::config::assemble_renderers(&mut app.world, &manifest).unwrap();
+
+    let axis = app.world.resource::<crate::IsometricProjection>().axis;
+    assert_eq!(axis, crate::IsometricProjection::from_angle_degrees(30.0).axis);
+}

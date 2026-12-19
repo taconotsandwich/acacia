@@ -9,8 +9,6 @@ use crate::managed_scripts::load_managed_scripts;
 use crate::managed_scripts::load_native_plugins;
 #[cfg(feature = "acacia-persistence")]
 use crate::persistence::configure_persistence;
-#[cfg(feature = "acacia-rendering")]
-use crate::world_boot::apply_project_renderer_merge;
 use crate::{
     RuntimeConfig,
     asset_data::{discover_data_dir, mount_asset_data},
@@ -77,8 +75,10 @@ pub(crate) fn boot_project(
     before_script_attach: Option<AppBootHook<'_>>,
     #[cfg(feature = "project-tests")] options: Option<&TestAppOptions>,
 ) {
+    let player = crate::player_composition::PlayerComposition { config };
+    let config = &player.config;
     acacia_engine_identity::report_runtime(&config.engine_identity);
-    if let Err(error) = validate_native_plugin_product(&config) {
+    if let Err(error) = validate_native_plugin_product(config) {
         StartupError::record(app, error);
         return;
     }
@@ -93,7 +93,7 @@ pub(crate) fn boot_project(
     #[cfg(feature = "acacia-persistence")]
     if let Err(err) = configure_persistence(
         app,
-        &config,
+        config,
         #[cfg(feature = "project-tests")]
         options.map(|options| options.user_root.as_path()),
     ) {
@@ -122,11 +122,11 @@ pub(crate) fn boot_project(
         StartupError::record(app, err.to_string());
         return;
     }
-    if let Err(err) = validate_color_space(app, &config) {
+    if let Err(err) = validate_color_space(app, config) {
         StartupError::record(app, err);
         return;
     }
-    crate::plugins::base::start_audio_output(app, &config);
+    crate::plugins::base::start_audio_output(app, config);
     let info = AppBootInfo {
         data_dir: data_dir.to_owned(),
         startup_world: config.startup_world.clone(),
@@ -187,24 +187,14 @@ pub(crate) fn boot_project(
         StartupError::record(app, error.to_string());
         return;
     }
-    // Additive startup merge: layer the project's authored camera renderer --
-    // compiled to a binary payload at build time and carried in the runtime
-    // config -- onto the plugin-assembled pipeline through the render crate's
-    // constructor registry, before the startup node and first frame. A clean
-    // no-op when the build baked no renderer for the active camera source; a
-    // loud failure on a malformed payload, an unknown feature, or a build whose
-    // packages registered no constructors.
-    //
-    // Only invoked when this binary has a renderer at all. Headless/server
-    // builds compile the render feature out of the host entirely, so there is no
-    // pipeline to merge onto; skipping is the clean no-op the merge already
-    // promises for renderer-less runs.
-    #[cfg(feature = "acacia-rendering")]
-    if let Err(error) = apply_project_renderer_merge(&mut app.world, &config) {
+    // The camera renderers assemble before the startup node and the first
+    // frame, from what the plugins registered and the renderers the build
+    // baked.
+    if let Err(error) = player.apply_renderers(app) {
         StartupError::record(app, error.to_string());
         return;
     }
-    if let Err(err) = load_startup_node(app, data_dir, &config) {
+    if let Err(err) = load_startup_node(app, data_dir, config) {
         StartupError::record(app, format!("failed to load startup world: {err}"));
         return;
     }

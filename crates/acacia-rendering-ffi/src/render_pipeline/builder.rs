@@ -105,7 +105,10 @@ pub(super) fn build_pipeline_from_config(
     if let Some(previous) = previous {
         carry_over_features(&mut pipeline, previous, |id| !is_native_feature(id));
     }
-    let dropped = shape_for_rendering_path(config, path, &mut pipeline);
+    let dropped = shape_for_rendering_path(config, path, &mut pipeline)
+        .iter()
+        .map(ToString::to_string)
+        .collect();
     if let Err(errors) = pipeline.validate() {
         let message = errors
             .into_iter()

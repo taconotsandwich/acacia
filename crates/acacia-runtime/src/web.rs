@@ -15,12 +15,8 @@ use crate::persistence::configure_persistence;
 #[cfg(feature = "scripting")]
 use crate::retain_managed_pinvoke_exports;
 use crate::{
-    RuntimeConfig, RuntimeError,
-    asset_data::mount_asset_data_web,
-    logging::init_logging,
-    plugins,
-    project_time::configure_fixed_timestep,
-    world_boot::{apply_project_renderer_merge, load_startup_node_bytes},
+    RuntimeConfig, RuntimeError, asset_data::mount_asset_data_web, logging::init_logging, plugins,
+    project_time::configure_fixed_timestep, world_boot::load_startup_node_bytes,
 };
 #[cfg(feature = "scripting")]
 use crate::{absorb_unroutable_scripts, install_pending_script_attach_pass, route_pending_scripts};
@@ -96,6 +92,8 @@ async fn build_web_app(
     canvas: &web_sys::HtmlCanvasElement,
     #[cfg(feature = "project-tests")] test_boot: Option<testing::WebTestBoot<'_>>,
 ) -> Result<(App, acacia_gpu::surface::Surface), RuntimeError> {
+    let player = crate::player_composition::PlayerComposition { config };
+    let config = &player.config;
     #[cfg(feature = "scripting")]
     retain_managed_pinvoke_exports();
     #[cfg(not(feature = "scripting"))]
@@ -117,8 +115,8 @@ async fn build_web_app(
         // of what `is_2d_only()` reports, mirroring the native gate in
         // `plugins::pipeline::add_platform_plugins_for_config`.
         let web_2d_only = cfg!(feature = "acacia-rendering2d") && config.is_2d_only();
-        plugins::base::add_platform_plugins_before_gpu(app, &config);
-        crate::graphics::install(app, &config).map_err(RuntimeError::Web)?;
+        plugins::base::add_platform_plugins_before_gpu(app, config);
+        crate::graphics::install(app, config).map_err(RuntimeError::Web)?;
         crate::graphics::log_active_backend(&gpu);
         acacia_gpu::GpuPlugin::insert_device(app, gpu);
         #[cfg(feature = "acacia-compute")]
@@ -128,19 +126,19 @@ async fn build_web_app(
         if web_2d_only {
             #[cfg(feature = "acacia-rendering2d")]
             {
-                plugins::render::add_post_plugins(app, &config);
-                plugins::packages::apply_runtime_config(app, &config);
-                plugins::tail::add_2d_tail_plugins(app, &config);
+                plugins::render::add_post_plugins(app, config);
+                plugins::packages::apply_runtime_config(app, config);
+                plugins::tail::add_2d_tail_plugins(app, config);
             }
         } else {
-            plugins::render::add_platform_plugins_after_gpu(app, &config);
+            plugins::render::add_platform_plugins_after_gpu(app, config);
         }
         acacia_engine_identity::report_runtime(&config.engine_identity);
-        apply_project_name(app, &config);
+        apply_project_name(app, config);
         #[cfg(feature = "acacia-persistence")]
         configure_persistence(
             app,
-            &config,
+            config,
             #[cfg(feature = "project-tests")]
             test_boot.as_ref().map(|boot| boot.options.user_root.as_path()),
         )
@@ -154,7 +152,7 @@ async fn build_web_app(
             )));
         }
         configure_fixed_timestep(app, &config.engine_packages).map_err(|error| RuntimeError::Web(error.to_string()))?;
-        plugins::base::start_audio_output(app, &config);
+        plugins::base::start_audio_output(app, config);
 
         #[cfg(feature = "scripting")]
         {
@@ -167,13 +165,11 @@ async fn build_web_app(
                     .map_err(|error| RuntimeError::Web(error.to_string()))?;
             }
         }
-        // Merge the project's build-compiled camera renderer onto the
-        // plugin-assembled pipeline before loading the startup node, the same
-        // additive merge the native players run. Previously the web boot decoded
-        // the baked payload and dropped it; the wasm player now honors it. The
-        // web module only compiles with `acacia-rendering`, so the merge fn is
-        // always present here.
-        apply_project_renderer_merge(&mut app.world, &config).map_err(|error| RuntimeError::Web(error.to_string()))?;
+        // The camera renderers assemble before the startup node, as on the
+        // native players.
+        player
+            .apply_renderers(app)
+            .map_err(|error| RuntimeError::Web(error.to_string()))?;
         if let Some((path, bytes)) = startup_node {
             load_startup_node_bytes(app, &path, &bytes)?;
             tracing::info!("loaded startup node {path}");

@@ -68,7 +68,7 @@ pub(crate) struct RuntimeConfig {
     pub(crate) native_plugins: std::collections::HashMap<String, String>,
     /// The project's camera renderers, compiled at build time to binary
     /// `acacia_render::AcaciaRendererConfig` payloads, with a default per camera
-    /// kind. Applied once at boot by `apply_project_renderer_merge`; only
+    /// kind. Assembled at boot by `PlayerComposition::apply_renderers`; only
     /// render-capable builds read it.
     #[cfg_attr(any(not(feature = "acacia-rendering"), feature = "server"), allow(dead_code))]
     pub(crate) renderers: acacia_loader::RendererManifest,
@@ -139,9 +139,8 @@ impl RuntimeConfig {
     /// bind up to 6 descriptor sets and exceed the `maxBoundDescriptorSets`
     /// minimum of 4 that mobile Vulkan (and the Android emulator's SwiftShader)
     /// enforce, and render through the 2D pipeline instead.
-    // Used by the 2D-only plugin gate (`acacia-rendering2d`, non-server) and, with
-    // the C# host present, by the startup renderer merge. A scripting-stripped
-    // build with no 2D pipeline (headless/render3d-only) references neither.
+    // Used by the 2D-only plugin gate (`acacia-rendering2d`, non-server); a
+    // server or a build with no 2D pipeline references none.
     #[cfg_attr(any(feature = "server", not(feature = "acacia-rendering2d")), allow(dead_code))]
     pub(crate) fn is_2d_only(&self) -> bool {
         self.has_package("acacia-rendering2d") && !self.has_package("acacia-rendering3d")

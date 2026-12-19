@@ -45,21 +45,31 @@ pub const WORLD_VIEW_FACTORY: WorldViewFactory = WorldViewFactory {
     offscreen,
     app: || crate::viewport_world::app::build_editor_viewport_app_with_gpu(None),
     compile_renderer: |project| {
-        crate::viewport_world::authored_renderer::compile_project_renderer(project)
-            .map(|config| {
-                config.map(|config| {
-                    Box::new(CompiledRenderer(config))
-                        as Box<dyn acacia_editor_host::world_view::WorldViewConfiguration>
-                })
-            })
-            .map_err(WorldViewError::renderer)
+        compile_renderers(project).map(|manifest| {
+            Some(Box::new(CompiledRenderers(manifest))
+                as Box<dyn acacia_editor_host::world_view::WorldViewConfiguration>)
+        })
     },
 };
 
-struct CompiledRenderer(acacia_render::config::AcaciaRendererConfig);
+/// The camera renderers of the project at `project`, baked as a player of it
+/// bakes them, for the editor's import target.
+fn compile_renderers(project: &std::path::Path) -> Result<acacia_loader::RendererManifest, WorldViewError> {
+    let packages = acacia_project::manifest::ProjectManifest::load(project)
+        .and_then(|manifest| manifest.resolve_engine_packages())
+        .map_err(WorldViewError::renderer)?;
+    acacia_render::config::compile_project_renderers(project, &acacia_asset::ImportTarget::editor(), packages.enabled())
+        .map_err(WorldViewError::renderer)
+}
 
-impl acacia_editor_host::world_view::WorldViewConfiguration for CompiledRenderer {
+/// The project's baked camera renderers, which a World View assembles as a
+/// player does.
+pub(crate) struct CompiledRenderers(pub(crate) acacia_loader::RendererManifest);
+
+impl acacia_editor_host::world_view::WorldViewConfiguration for CompiledRenderers {
     fn apply(&self, world: &mut acacia_ecs::World) -> Result<Vec<String>, WorldViewError> {
-        crate::viewport::apply_renderer_configuration(world, &self.0).map_err(WorldViewError::renderer)
+        acacia_render::config::assemble_renderers(world, &self.0)
+            .map(|diagnostics| diagnostics.iter().map(ToString::to_string).collect())
+            .map_err(WorldViewError::renderer)
     }
 }
