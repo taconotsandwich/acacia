@@ -68,7 +68,7 @@ gpu-material-light-upload:
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
 gpu-material-camera-renderer:
-    cargo test -p acacia-material --lib systems::camera_renderer_tests::render3d_pipeline_builds_each_camera_with_its_renderer --locked -- --exact
+    cargo test -p acacia-material --lib --locked -- --exact systems::camera_renderer_tests::render3d_pipeline_builds_each_camera_with_its_renderer systems::camera_renderer_tests::the_camera_3d_frame_steps_run_before_the_outputs_that_read_them
 
 # material LOD mesh GPU resolution contract
 [private, group("gpu")]
