@@ -1,9 +1,9 @@
-//! The keys the markup cannot name. `/` is written beside the control it
-//! presses and the New Project dialog dismisses through the managed `<dialog>`
-//! popup path; what is left is New Project on the platform's accelerator,
-//! Command on macOS and Control elsewhere, Escape in the filter, which clears
-//! it, and the list keys for when focus is on nothing: the arrows step the
-//! selection and Enter opens it.
+//! The keys the markup cannot name. The New Project dialog dismisses through
+//! the managed `<dialog>` popup path; what is left is `/` to focus the project
+//! filter, New Project on the platform's accelerator (Command on macOS and
+//! Control elsewhere), Escape in the filter, which clears it, and the list keys
+//! for when focus is on nothing: the arrows step the selection and Enter opens
+//! it.
 //!
 //! Focus walks the project rows by itself, so the row focus lands on becomes
 //! the selection, the way a list box selects what it focuses, and Enter on
@@ -106,6 +106,9 @@ impl Keys {
             let plain = press.modifiers == WindowKeyModifiers::default();
             let list = plain && state.tab == Tab::Projects;
             match press.control_path.strip_prefix("Keyboard/") {
+                Some("Slash") if list && focused != self.filter => {
+                    self.find = true;
+                }
                 Some("KeyN") if press.modifiers == accelerator => {
                     commands::run(state, "new-project", None);
                 }

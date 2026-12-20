@@ -11,9 +11,8 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use acacia_image::{ImageFormat, Texture};
+use acacia_input_core::cursor::{CursorIcon, CursorRequest, WindowCursorImage};
 use acacia_loader::AssetServer;
-use acacia_ui_api::input::UICursorIcon;
-use acacia_ui_api::input_port::UICursorRequest;
 use acacia_ui_style::Cursor;
 use acacia_window::WindowId;
 
@@ -26,17 +25,17 @@ const MAX_CURSOR_SIZE: u32 = 256;
 /// refreshes preserve the settled hover cursor without re-hit-testing.
 #[derive(Default)]
 pub(super) struct UIReportedCursors {
-    windows: HashMap<WindowId, (bool, Option<UICursorRequest>)>,
+    windows: HashMap<WindowId, (bool, Option<CursorRequest>)>,
 }
 
 impl acacia_ecs::Resource for UIReportedCursors {}
 
 impl UIReportedCursors {
-    pub(super) fn set(&mut self, window: WindowId, owns_pointer: bool, cursor: Option<UICursorRequest>) {
+    pub(super) fn set(&mut self, window: WindowId, owns_pointer: bool, cursor: Option<CursorRequest>) {
         self.windows.insert(window, (owns_pointer, cursor));
     }
 
-    pub(super) fn get(&self, window: WindowId) -> (bool, Option<UICursorRequest>) {
+    pub(super) fn get(&self, window: WindowId) -> (bool, Option<CursorRequest>) {
         self.windows.get(&window).cloned().unwrap_or((false, None))
     }
 
@@ -100,17 +99,17 @@ pub(super) fn window_cursor_request(
     world: &World,
     state: &MountedUIInstance,
     node: u32,
-) -> (bool, Option<UICursorRequest>) {
+) -> (bool, Option<CursorRequest>) {
     let cursor = &state.style(node).cursor;
     match cursor {
         Cursor::Auto => {
             if controls::split::is_split(state.view(), node) && !is_within_disabled_control(state.view(), node) {
                 let icon = if controls::split::axis(state.view(), node) == 0 {
-                    UICursorIcon::ColResize
+                    CursorIcon::ColResize
                 } else {
-                    UICursorIcon::RowResize
+                    CursorIcon::RowResize
                 };
-                (true, Some(UICursorRequest::Icon(icon)))
+                (true, Some(CursorRequest::Icon(icon)))
             } else {
                 (false, None)
             }
@@ -119,24 +118,20 @@ pub(super) fn window_cursor_request(
             let fallback = fallback_icon(state, node, &image.fallback);
             let hotspot = image.hotspot.map_or([0, 0], |[x, y]| [x as u16, y as u16]);
             if let Some((rgba, width, height)) = load_cursor_image(world, &image.url)
-                && hotspot[0] < width
-                && hotspot[1] < height
+                && let Some(cursor_image) = WindowCursorImage::new(rgba, width, height, hotspot)
             {
                 (
                     true,
-                    Some(UICursorRequest::Image {
-                        rgba,
-                        width,
-                        height,
-                        hotspot,
+                    Some(CursorRequest::Image {
+                        image: cursor_image,
                         fallback,
                     }),
                 )
             } else {
-                (true, Some(UICursorRequest::Icon(fallback)))
+                (true, Some(CursorRequest::Icon(fallback)))
             }
         }
-        other => (true, Some(UICursorRequest::Icon(fallback_icon(state, node, other)))),
+        other => (true, Some(CursorRequest::Icon(fallback_icon(state, node, other)))),
     }
 }
 
@@ -150,35 +145,35 @@ fn load_cursor_image(world: &World, key: &str) -> Option<(Arc<[u8]>, u16, u16)> 
     cache.converted(key, texture)
 }
 
-fn fallback_icon(state: &MountedUIInstance, node: u32, cursor: &Cursor) -> UICursorIcon {
+fn fallback_icon(state: &MountedUIInstance, node: u32, cursor: &Cursor) -> CursorIcon {
     match cursor {
         Cursor::Auto
             if controls::split::is_split(state.view(), node) && !is_within_disabled_control(state.view(), node) =>
         {
             if controls::split::axis(state.view(), node) == 0 {
-                UICursorIcon::ColResize
+                CursorIcon::ColResize
             } else {
-                UICursorIcon::RowResize
+                CursorIcon::RowResize
             }
         }
-        Cursor::Auto | Cursor::Default => UICursorIcon::Default,
-        Cursor::Pointer => UICursorIcon::Pointer,
-        Cursor::Text => UICursorIcon::Text,
-        Cursor::Crosshair => UICursorIcon::Crosshair,
-        Cursor::Move => UICursorIcon::Move,
-        Cursor::Grab => UICursorIcon::Grab,
-        Cursor::Grabbing => UICursorIcon::Grabbing,
-        Cursor::NotAllowed => UICursorIcon::NotAllowed,
-        Cursor::Wait => UICursorIcon::Wait,
-        Cursor::Progress => UICursorIcon::Progress,
-        Cursor::Help => UICursorIcon::Help,
-        Cursor::EwResize => UICursorIcon::EwResize,
-        Cursor::NsResize => UICursorIcon::NsResize,
-        Cursor::NeswResize => UICursorIcon::NeswResize,
-        Cursor::NwseResize => UICursorIcon::NwseResize,
-        Cursor::ColResize => UICursorIcon::ColResize,
-        Cursor::RowResize => UICursorIcon::RowResize,
-        Cursor::CursorNone => UICursorIcon::Hidden,
+        Cursor::Auto | Cursor::Default => CursorIcon::Default,
+        Cursor::Pointer => CursorIcon::Pointer,
+        Cursor::Text => CursorIcon::Text,
+        Cursor::Crosshair => CursorIcon::Crosshair,
+        Cursor::Move => CursorIcon::Move,
+        Cursor::Grab => CursorIcon::Grab,
+        Cursor::Grabbing => CursorIcon::Grabbing,
+        Cursor::NotAllowed => CursorIcon::NotAllowed,
+        Cursor::Wait => CursorIcon::Wait,
+        Cursor::Progress => CursorIcon::Progress,
+        Cursor::Help => CursorIcon::Help,
+        Cursor::EwResize => CursorIcon::EwResize,
+        Cursor::NsResize => CursorIcon::NsResize,
+        Cursor::NeswResize => CursorIcon::NeswResize,
+        Cursor::NwseResize => CursorIcon::NwseResize,
+        Cursor::ColResize => CursorIcon::ColResize,
+        Cursor::RowResize => CursorIcon::RowResize,
+        Cursor::CursorNone => CursorIcon::Hidden,
         Cursor::Image(image) => fallback_icon(state, node, &image.fallback),
     }
 }

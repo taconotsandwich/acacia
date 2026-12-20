@@ -34,7 +34,7 @@ pub(super) struct InputStep<'a> {
     pub pointers: &'a UIInputPointerStep,
     pub keyboard: &'a UIInputKeyStep,
     pub takes_keys: bool,
-    pub active_device_kind: acacia_ui_api::input_port::UIInputDeviceKind,
+    pub active_device_kind: acacia_input::ui_bridge::InputDeviceKind,
 }
 
 /// Routes ordered pointer and key steps from [`UIInputWindowFrame`] across
@@ -81,7 +81,7 @@ pub(super) fn route_window(
         let mut routed = {
             let context = ui_frame_context(world);
             let time = world.get_resource::<acacia_app::Time>();
-            let mut port = world.resources().borrow_mut::<UIInputPort>()?;
+            let mut gestures = super::frame_builder::GestureHost::borrow(world)?;
             super::dispatch::route_step(
                 world,
                 &context,
@@ -94,7 +94,7 @@ pub(super) fn route_window(
                     takes_keys,
                     active_device_kind: frame.active_device_kind,
                 },
-                &mut port,
+                &mut gestures,
             )?
         };
         finish_step(world, canvases, &routed, keyboard.modifiers);

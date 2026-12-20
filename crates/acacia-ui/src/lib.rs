@@ -7,7 +7,6 @@ mod scene_assets;
 pub use node_descriptors::{register_text_renderer_descriptor, register_ui_canvas_descriptor};
 
 pub use acacia_ui_api::UI_ABI_MAX_MESSAGE_BYTES;
-pub use acacia_ui_api::input_port::{UIInputDeviceKind, UIInputPromptInfo, UITextInputPurpose};
 pub use acacia_ui_api::{
     AbiType, UIActionBatch, UIActionCommand, UIActionCursor, UIActionCursorOverrun, UIActionEvent, UIActionId,
     UIActionModifiers, UIActionMount, UIActionPayload, UIActionPayloadData, UIActionReadError, UIActionReadErrorData,
@@ -62,9 +61,6 @@ pub use acacia_ui_mount::presentation::{
     try_presentation_collection_focus, try_presentation_focus, try_presentation_open_modal,
     try_presentation_open_popup, try_presentation_replace_selection, try_presentation_scroll_into_view,
 };
-pub use acacia_ui_mount::screen_flow::{
-    UIKeyboardInsets, UISavedScreenFocus, UIScreenDescriptor, UIScreenEntry, UIScreenStack,
-};
 pub use acacia_ui_mount::semantics::{
     UISemanticActions, UISemanticNode, UISemanticRole, UISemanticState, UISemanticTree, UISemanticValue,
 };
@@ -85,7 +81,7 @@ pub use {
 #[path = "tests/lib/mod.rs"]
 mod tests;
 
-pub use acacia_ui_mount::TextRenderer;
+pub use acacia_ui_mount::{TextRenderer, UITextEditCommand, UITextEditQueue};
 pub use acacia_ui_script::execute_presentation_message;
 
 #[cfg(test)]

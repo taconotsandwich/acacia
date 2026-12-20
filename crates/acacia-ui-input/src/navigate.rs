@@ -44,6 +44,22 @@ pub(super) struct Navigation {
     pub(super) to: Option<u32>,
 }
 
+pub(super) fn canvas_covered(
+    store: &UIDocumentStore,
+    osk: Option<&super::osk::UIOnScreenKeyboard>,
+    canvas: Entity,
+) -> bool {
+    if focus::settle::covered(store, canvas) {
+        return true;
+    }
+    let Some(osk) = osk else {
+        return false;
+    };
+    store
+        .get(canvas)
+        .is_some_and(|state| osk.is_canvas_covered(state.target_window, canvas))
+}
+
 /// The move `step` makes of the focus of the window holding `canvases`, if
 /// it makes one.
 ///
@@ -52,12 +68,12 @@ pub(super) struct Navigation {
 /// focus is on.
 pub(super) fn plan(
     store: &UIDocumentStore,
-    screens: Option<&acacia_ui_mount::screen_flow::UIScreenStack>,
+    osk: Option<&super::osk::UIOnScreenKeyboard>,
     canvases: &[Entity],
     step: Option<UIFocusDirection>,
 ) -> Option<Navigation> {
     let step = step?;
-    let canvas = answering_canvas_with_screens(store, screens, canvases)?;
+    let canvas = answering_canvas(store, osk, canvases)?;
     if !is_sequential(step) {
         return Some(Navigation { canvas, step, to: None });
     }
@@ -72,16 +88,16 @@ pub(super) fn plan(
 /// The one canvas on a window that answers for its focus navigation: the one
 /// holding focus, and where none does, the one nearest the front -- which is
 /// what lets a first Tab reach a window nobody has touched yet. A canvas a
-/// host's modal scope covers answers for nothing.
-pub(super) fn answering_canvas_with_screens(
+/// host's modal scope or active modal OSK covers answers for nothing.
+pub(super) fn answering_canvas(
     store: &UIDocumentStore,
-    screens: Option<&acacia_ui_mount::screen_flow::UIScreenStack>,
+    osk: Option<&super::osk::UIOnScreenKeyboard>,
     canvases: &[Entity],
 ) -> Option<Entity> {
     let mut open = canvases
         .iter()
         .copied()
-        .filter(|&entity| !focus::settle::covered_with_screens(store, screens, entity));
+        .filter(|&entity| !canvas_covered(store, osk, entity));
     open.clone()
         .find(|&entity| {
             store

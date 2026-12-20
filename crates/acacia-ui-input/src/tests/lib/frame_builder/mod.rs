@@ -8,6 +8,8 @@ use acacia_input::types::{ActionType, InputControlBindingKind, InputValueKind};
 use acacia_input::{ActionId, InputDeviceId, InputResource, InputValue, QueuedInputEvent};
 use acacia_window::{WindowCommand, WindowCommands, WindowEvent, WindowEventKind, WindowInputFrames};
 
+mod steps;
+
 struct SharedMockProvider {
     devices: Vec<InputDeviceDescription>,
     queue: Arc<Mutex<Vec<QueuedInputEvent>>>,
@@ -211,7 +213,7 @@ button { width: 120px; height: 24px; }
         acacia_ui_mount::try_presentation_focus(state, None, entity, el).unwrap();
     }
 
-    // Clear window pointer frames so ZERO pointer activity exists!
+    // Clear window pointer frames so ZERO pointer activity exists.
     world.remove_resource::<WindowInputFrames>();
     let queue = Arc::new(Mutex::new(vec![QueuedInputEvent {
         device_id: InputDeviceId(2),
@@ -225,16 +227,13 @@ button { width: 120px; height: 24px; }
     }));
     input.enable_ui_actions();
     world.insert_resource(input);
-    world.insert_resource(UIInputPort::default());
     // Flush initial UI focus claim onto InputResource context stack before Frame 1.
     publish_ui_context_claims(&mut world);
-    acacia_input::sync_world_ui_context_and_cursor(&mut world);
 
     // Frame 1: Gamepad/DpadDown navigates focus from #first to #second
     world.resource_mut::<acacia_events::EngineEventQueue>().begin_frame();
-    acacia_input::sync_world_ui_input_port(&mut world);
+    poll_input_for_test(&mut world);
     ui_input_system(&mut world);
-    acacia_input::sync_world_ui_context_and_cursor(&mut world);
     assert_eq!(focused(&world, entity), Some(second));
 
     // Frame 2: release Dpad, press Gamepad/South -> invokes #second ("launch")
@@ -252,9 +251,8 @@ button { width: 120px; height: 24px; }
         });
     }
     world.resource_mut::<acacia_events::EngineEventQueue>().begin_frame();
-    acacia_input::sync_world_ui_input_port(&mut world);
+    poll_input_for_test(&mut world);
     ui_input_system(&mut world);
-    acacia_input::sync_world_ui_context_and_cursor(&mut world);
     assert!(
         world
             .resource::<acacia_events::EngineEventQueue>()
@@ -292,9 +290,8 @@ button { width: 120px; height: 24px; }
         });
     }
     world.resource_mut::<acacia_events::EngineEventQueue>().begin_frame();
-    acacia_input::sync_world_ui_input_port(&mut world);
+    poll_input_for_test(&mut world);
     ui_input_system(&mut world);
-    acacia_input::sync_world_ui_context_and_cursor(&mut world);
     assert!(!canvas(&world, entity).popups.is_open(popup));
 }
 
@@ -330,7 +327,7 @@ html, body { margin: 0; padding: 0; width: 200px; height: 200px; position: relat
         icons
     };
 
-    // 1. Hover plain `cursor: auto` UI -> Script's Crosshair must NOT be overwritten!
+    // 1. Hover plain `cursor: auto` UI -> Script's Crosshair must NOT be overwritten.
     drive_window_pointer(&mut world, [20.0, 20.0], &[]);
     route_frame(&mut world);
     assert_eq!(settle(&mut world), vec![CursorIcon::Crosshair]);
@@ -426,7 +423,7 @@ html, body { margin: 0; padding: 0; width: 200px; height: 100px; position: relat
         input.primary().intent_log.was_pressed_this_frame(dash_id, input.frame)
     };
 
-    // 1. No field focused: pressing KeyF triggers gameplay Dash!
+    // 1. No field focused: pressing KeyF triggers gameplay Dash.
     queue.lock().unwrap().push(QueuedInputEvent {
         device_id: InputDeviceId(0),
         control_path: "Keyboard/KeyF".into(),
@@ -447,7 +444,7 @@ html, body { margin: 0; padding: 0; width: 200px; height: 100px; position: relat
     drive_window_pointer(&mut world, [20.0, 65.0], &[]);
     route_frame(&mut world);
 
-    // 2. While #field has focus: KeyF + committed "f" go ONLY to field, NOT gameplay Dash!
+    // 2. While #field has focus: KeyF + committed "f" go ONLY to field, NOT gameplay Dash.
     queue.lock().unwrap().push(QueuedInputEvent {
         device_id: InputDeviceId(0),
         control_path: "Keyboard/KeyF".into(),
@@ -465,7 +462,7 @@ html, body { margin: 0; padding: 0; width: 200px; height: 100px; position: relat
     let field = node_index(&world, entity, "#field");
     assert_eq!(canvas(&world, entity).direct_text_content(field).as_deref(), Some("f"));
 
-    // Click away from #field -> releases UITextInput claim; Dash works again!
+    // Click away from #field -> releases UITextInput claim; Dash works again.
     queue.lock().unwrap().push(QueuedInputEvent {
         device_id: InputDeviceId(0),
         control_path: "Keyboard/KeyF".into(),

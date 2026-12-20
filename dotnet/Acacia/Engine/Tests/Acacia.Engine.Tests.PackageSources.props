@@ -513,6 +513,7 @@
     <Compile Include="InputDispatcherPlayExitTests.cs" />
     <Compile Include="InputFixedStepListenerScript.cs" />
     <Compile Include="InputFixedStepTests.cs" />
+    <Compile Include="InputGestureTests.cs" />
     <Compile Include="InputHandlerOwnershipTests.cs" />
     <Compile Include="InputOwnershipAwakeScript.cs" />
     <Compile Include="InputOwnershipEarlyScript.cs" />
@@ -854,7 +855,6 @@
     <Compile Include="UICanvasImageTests.cs" />
     <Compile Include="UICanvasMountTests.cs" />
     <Compile Include="UIPresentationApiValidationTests.cs" />
-    <Compile Include="UIScreenStackTests.cs" />
     <Compile Include="UICanonicalMessageTests.cs" />
     <Compile Include="UIEventIdTests.cs" />
     <Compile Include="UIPropertyReadTests.cs" />

@@ -5,7 +5,10 @@
 use acacia_audio::{AudioEvent, BuiltinParameter, ParameterKind};
 use acacia_audio_effects::CurveShape;
 use acacia_editor_rs::ui::presentation::UIActionEvent;
-use acacia_editor_rs::ui::{UIActionPayloadData, UIEventId, UIEventPhase, UIPointerButton};
+use acacia_editor_rs::ui::{
+    UIActionPayloadData, UICommandId, UICommandTarget, UIEventId, UIEventPhase, UIMessageRootKind, UIMessageWriter,
+    UIPointerButton, UIPresentationCommand, UIPresentationCommandData, UIPresentationCommands, UIValueData,
+};
 use acacia_editor_rs::{
     CurveAxis, CurveDomain, CurveEdit, CurveEditor, CurveEditorError, CurvePoint, CurvePresentError, CurveSurface,
     UIPresentation,
@@ -97,6 +100,7 @@ pub(crate) enum CurveOutcome {
 pub(crate) struct PanelCurve<D: PanelCurveDomain> {
     editor: Option<CurveEditor<D>>,
     panning: bool,
+    focus_surface: bool,
 }
 
 impl<D: PanelCurveDomain> Default for PanelCurve<D> {
@@ -104,6 +108,7 @@ impl<D: PanelCurveDomain> Default for PanelCurve<D> {
         Self {
             editor: None,
             panning: false,
+            focus_surface: false,
         }
     }
 }
@@ -152,6 +157,21 @@ impl<D: PanelCurveDomain> PanelCurve<D> {
         let id = format!("{}-surface", D::ID);
         let surface = ui.find_element(&id)?.ok_or(CurvePresentError::MissingElement { id })?;
         ui.set_visible(surface, self.editor.is_some())?;
+        if std::mem::take(&mut self.focus_surface) && self.editor.is_some() {
+            let mut writer = UIMessageWriter::new(UIMessageRootKind::PresentationCommands);
+            let command = UIPresentationCommand::new(UIPresentationCommandData::TryFocus(UICommandTarget {
+                command: UICommandId::new(1),
+                element: surface,
+            }));
+            let commands = writer.push_list(&[command]).expect("single focus command fits");
+            let bytes = writer
+                .finish(&UIPresentationCommands {
+                    producing_frame: 0,
+                    commands,
+                })
+                .expect("single focus command encodes");
+            let _ = ui.execute(&bytes);
+        }
         if let Some(editor) = &mut self.editor {
             ui.set_binding(&format!("{}-handle", D::ID), f64::from(HANDLE_SIZE))?;
             ui.set_binding(&format!("{}-plot-w", D::ID), f64::from(D::SIZE[0]))?;
@@ -179,15 +199,32 @@ impl<D: PanelCurveDomain> PanelCurve<D> {
                 editor.zoom(if part == "zoom-in" { ZOOM_STEP } else { 1.0 / ZOOM_STEP })?;
                 CurveOutcome::Redraw
             }
-            "surface" => pan(editor, &mut self.panning, action),
+            "surface" => {
+                if let Some(key) = key_down(action) {
+                    match key {
+                        "Escape" if editor.cancel() => CurveOutcome::Redraw,
+                        "Delete" => editor
+                            .delete_selected()
+                            .map_or(CurveOutcome::Unrelated, CurveOutcome::Edit),
+                        _ => CurveOutcome::Unrelated,
+                    }
+                } else {
+                    pan(editor, &mut self.panning, action)
+                }
+            }
             _ => {
-                if let Some(index) = pooled(part, "point-") {
+                let started = what == (UIEventId::Press, UIEventPhase::Start);
+                let out = if let Some(index) = pooled(part, "point-") {
                     gesture(editor, action, |editor, at| editor.press_point(index, at))
                 } else if let Some(index) = pooled(part, "insert-") {
                     gesture(editor, action, |editor, at| editor.press_insert(index, at))
                 } else {
                     CurveOutcome::Unrelated
+                };
+                if started && matches!(out, CurveOutcome::Redraw) {
+                    self.focus_surface = true;
                 }
+                out
             }
         };
         Ok(outcome)
@@ -196,6 +233,19 @@ impl<D: PanelCurveDomain> PanelCurve<D> {
 
 fn pooled(part: &str, pool: &str) -> Option<usize> {
     part.strip_prefix(pool)?.parse().ok()
+}
+
+fn key_down<'a>(action: &'a UIActionEvent<'a>) -> Option<&'a str> {
+    if action.event.what() != (UIEventId::Key, UIEventPhase::Start) {
+        return None;
+    }
+    let Ok(UIActionPayloadData::Value(value)) = action.event.payload.data() else {
+        return None;
+    };
+    let Ok(UIValueData::Text(text)) = value.data() else {
+        return None;
+    };
+    action.message.string(text).ok()
 }
 
 fn gesture<D: PanelCurveDomain>(

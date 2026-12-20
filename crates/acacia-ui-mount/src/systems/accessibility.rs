@@ -262,11 +262,10 @@ pub fn ui_accessibility_publish_system(world: &mut World) {
     let Some(mut store) = resources.borrow_mut::<UIDocumentStore>() else {
         return;
     };
-    let screens = resources.borrow::<crate::screen_flow::UIScreenStack>();
     let covered: HashSet<_> = store
         .iter()
         .map(|(&entity, _)| entity)
-        .filter(|&entity| crate::systems::focus::settle::covered_with_screens(&store, screens.as_deref(), entity))
+        .filter(|&entity| crate::systems::focus::settle::covered(&store, entity))
         .collect();
     let (canvases, ids) = store.accessibility_parts_mut();
     ids.retire_stale(canvases);

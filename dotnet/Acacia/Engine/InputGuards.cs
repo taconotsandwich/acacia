@@ -53,6 +53,9 @@ internal static class InputGuards
 
     internal static void RequireActionPhase(ActionPhase value, string name) => EnumGuards.ThrowIfUndefined(value, name);
 
+    internal static void RequireGesturePhase(GesturePhase value, string name) =>
+        EnumGuards.ThrowIfUndefined(value, name);
+
     internal static void RequireBoolByte(byte value, string name)
     {
         if (value > 1)

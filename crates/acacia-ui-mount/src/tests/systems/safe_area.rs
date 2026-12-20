@@ -195,7 +195,6 @@ fn keyboard_inset_restyle_only_touches_windows_whose_inset_changed() {
         ..WindowState::default()
     });
     world.insert_resource(windows);
-    world.insert_resource(crate::screen_flow::UIKeyboardInsets::default());
     world.insert_resource(UIFrameContext::default());
     world.insert_resource(UIDocumentStore::new());
 
@@ -232,9 +231,10 @@ fn keyboard_inset_restyle_only_touches_windows_whose_inset_changed() {
         poison(store.get_mut(on_second).unwrap(), &[kb, fixed]);
     }
     world
-        .resource_mut::<crate::screen_flow::UIKeyboardInsets>()
-        .0
-        .insert(second, 220.0);
+        .resource_mut::<acacia_window::Windows>()
+        .get_mut(second)
+        .unwrap()
+        .keyboard_inset_bottom = 220.0;
     ui_frame_context_system(&mut world);
     ui_style_resolution_system(&mut world);
 

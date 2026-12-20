@@ -7,7 +7,6 @@ public enum UIActionPayloadKind : uint
     Mount = 1,
     Pointer = 2,
     Scroll = 3,
-    Pinch = 4,
     Focus = 5,
     Value = 6,
     Command = 7,

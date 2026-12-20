@@ -28,7 +28,6 @@ pub mod motion;
 pub(crate) mod motion_events;
 pub mod mount;
 pub mod popup;
-pub mod prompt;
 pub mod scroll;
 pub mod selection_actions;
 pub mod semantics;

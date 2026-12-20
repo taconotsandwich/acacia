@@ -2673,6 +2673,7 @@ acacia-http-server	Acacia.Engine	variant	HttpServerState	Running	unit	script
 acacia-http-server	Acacia.Engine	variant	HttpServerState	Stopped	unit	script
 acacia-http-server	Acacia.Engine	variant	HttpServerState	Stopping	unit	script
 acacia-input	Acacia.Engine	const	Key	ALL		script
+acacia-input	Acacia.Engine	enum	GesturePhase			script
 acacia-input	Acacia.Engine	enum	InputBlocking			script
 acacia-input	Acacia.Engine	enum	InputCompositePart			script
 acacia-input	Acacia.Engine	enum	InputConflictPolicy			script
@@ -2702,6 +2703,16 @@ acacia-input	Acacia.Engine	field	InputResource	time		script
 acacia-input	Acacia.Engine	field	InputSettings	log_capacity		script
 acacia-input	Acacia.Engine	field	InputUnpairedDeviceUse	control		script
 acacia-input	Acacia.Engine	field	InputUnpairedDeviceUse	device		script
+acacia-input	Acacia.Engine	field	PanGesture	delta		script
+acacia-input	Acacia.Engine	field	PanGesture	phase		script
+acacia-input	Acacia.Engine	field	PanGesture	pointer		script
+acacia-input	Acacia.Engine	field	PanGesture	position		script
+acacia-input	Acacia.Engine	field	PinchGesture	center		script
+acacia-input	Acacia.Engine	field	PinchGesture	first_pointer		script
+acacia-input	Acacia.Engine	field	PinchGesture	phase		script
+acacia-input	Acacia.Engine	field	PinchGesture	rotation_radians		script
+acacia-input	Acacia.Engine	field	PinchGesture	scale		script
+acacia-input	Acacia.Engine	field	PinchGesture	second_pointer		script
 acacia-input	Acacia.Engine	method	InputAction	id	self	script
 acacia-input	Acacia.Engine	method	InputAction	path	self	script
 acacia-input	Acacia.Engine	method	InputAction	value	self	script
@@ -2719,7 +2730,6 @@ acacia-input	Acacia.Engine	method	InputResource	add_provider	self	script
 acacia-input	Acacia.Engine	method	InputResource	add_user	self|fallible	script
 acacia-input	Acacia.Engine	method	InputResource	apply_prepared_asset_maps	self	script
 acacia-input	Acacia.Engine	method	InputResource	apply_rebind_candidate	self|fallible	script
-acacia-input	Acacia.Engine	method	InputResource	apply_ui_reports	self	script
 acacia-input	Acacia.Engine	method	InputResource	binding_count	self|fallible	script
 acacia-input	Acacia.Engine	method	InputResource	binding_default_path	self|fallible	script
 acacia-input	Acacia.Engine	method	InputResource	binding_device	self|fallible	script
@@ -2754,6 +2764,8 @@ acacia-input	Acacia.Engine	method	InputResource	primary	self	script
 acacia-input	Acacia.Engine	method	InputResource	primary_mut	self	script
 acacia-input	Acacia.Engine	method	InputResource	primary_user	self	script
 acacia-input	Acacia.Engine	method	InputResource	publish_pending_engine_events	self	script
+acacia-input	Acacia.Engine	method	InputResource	read_pan_gestures	self	script
+acacia-input	Acacia.Engine	method	InputResource	read_pinch_gestures	self	script
 acacia-input	Acacia.Engine	method	InputResource	rebind_candidate	self|fallible	script
 acacia-input	Acacia.Engine	method	InputResource	rebind_slot	self|fallible	script
 acacia-input	Acacia.Engine	method	InputResource	rebind_status	self|fallible	script
@@ -2773,7 +2785,6 @@ acacia-input	Acacia.Engine	method	InputResource	set_script_cursor_request	self	s
 acacia-input	Acacia.Engine	method	InputResource	set_text_input_claimed	self	script
 acacia-input	Acacia.Engine	method	InputResource	start_rebind	self|fallible	script
 acacia-input	Acacia.Engine	method	InputResource	stop_rumble	self|fallible	script
-acacia-input	Acacia.Engine	method	InputResource	sync_ui_port	self	script
 acacia-input	Acacia.Engine	method	InputResource	text_input_claimed	self	script
 acacia-input	Acacia.Engine	method	InputResource	try_find_binding_conflict	self|fallible	script
 acacia-input	Acacia.Engine	method	InputResource	unpair	self|fallible	script
@@ -2796,6 +2807,12 @@ acacia-input	Acacia.Engine	struct	InputRebindOptions		pub_fields=cancel_with,tim
 acacia-input	Acacia.Engine	struct	InputResource			script
 acacia-input	Acacia.Engine	struct	InputSettings			script
 acacia-input	Acacia.Engine	struct	InputUnpairedDeviceUse		pub_fields=device,control	script
+acacia-input	Acacia.Engine	struct	PanGesture		pub_fields=phase,pointer,position,delta	script
+acacia-input	Acacia.Engine	struct	PinchGesture		pub_fields=phase,first_pointer,second_pointer,center,scale,rotation_radians	script
+acacia-input	Acacia.Engine	variant	GesturePhase	Canceled	unit	script
+acacia-input	Acacia.Engine	variant	GesturePhase	Ended	unit	script
+acacia-input	Acacia.Engine	variant	GesturePhase	Started	unit	script
+acacia-input	Acacia.Engine	variant	GesturePhase	Updated	unit	script
 acacia-input	Acacia.Engine	variant	InputBlocking	All	unit	script
 acacia-input	Acacia.Engine	variant	InputBlocking	BoundControls	unit	script
 acacia-input	Acacia.Engine	variant	InputBlocking	None	unit	script
@@ -5595,7 +5612,6 @@ acacia-ui-api	Acacia.Engine	variant	UIActionPayloadKind	Drag	unit	script
 acacia-ui-api	Acacia.Engine	variant	UIActionPayloadKind	Focus	unit	script
 acacia-ui-api	Acacia.Engine	variant	UIActionPayloadKind	Mount	unit	script
 acacia-ui-api	Acacia.Engine	variant	UIActionPayloadKind	None	unit	script
-acacia-ui-api	Acacia.Engine	variant	UIActionPayloadKind	Pinch	unit	script
 acacia-ui-api	Acacia.Engine	variant	UIActionPayloadKind	Pointer	unit	script
 acacia-ui-api	Acacia.Engine	variant	UIActionPayloadKind	Popup	unit	script
 acacia-ui-api	Acacia.Engine	variant	UIActionPayloadKind	Scroll	unit	script
@@ -5633,8 +5649,6 @@ acacia-ui-api	Acacia.Engine	variant	UIEventId	Key	unit	script
 acacia-ui-api	Acacia.Engine	variant	UIEventId	Layout	unit	script
 acacia-ui-api	Acacia.Engine	variant	UIEventId	Load	unit	script
 acacia-ui-api	Acacia.Engine	variant	UIEventId	Mount	unit	script
-acacia-ui-api	Acacia.Engine	variant	UIEventId	Pan	unit	script
-acacia-ui-api	Acacia.Engine	variant	UIEventId	Pinch	unit	script
 acacia-ui-api	Acacia.Engine	variant	UIEventId	Popup	unit	script
 acacia-ui-api	Acacia.Engine	variant	UIEventId	Press	unit	script
 acacia-ui-api	Acacia.Engine	variant	UIEventId	Reset	unit	script
@@ -5756,28 +5770,10 @@ acacia-ui-mount	Acacia.Engine	field	UICanvas	world_placement		script
 acacia-ui-mount	Acacia.Engine	field	UICanvas	world_size		script
 acacia-ui-mount	Acacia.Engine	field	UICanvasMount	element		script
 acacia-ui-mount	Acacia.Engine	field	UICanvasMount	host		script
-acacia-ui-mount	Acacia.Engine	field	UIScreenDescriptor	cancel_pops		script
-acacia-ui-mount	Acacia.Engine	field	UIScreenDescriptor	canvas		script
-acacia-ui-mount	Acacia.Engine	field	UIScreenDescriptor	context_map		script
-acacia-ui-mount	Acacia.Engine	field	UIScreenDescriptor	manage_visibility		script
-acacia-ui-mount	Acacia.Engine	field	UIScreenDescriptor	modal		script
-acacia-ui-mount	Acacia.Engine	field	UIScreenDescriptor	name		script
-acacia-ui-mount	Acacia.Engine	field	UIScreenDescriptor	priority		script
-acacia-ui-mount	Acacia.Engine	field	UIScreenEntry	canvas		script
-acacia-ui-mount	Acacia.Engine	field	UIScreenEntry	id		script
 acacia-ui-mount	Acacia.Engine	method	UICanvas	effective_clock	self	script
-acacia-ui-mount	Acacia.Engine	method	UIScreenDescriptor	new	assoc	script
-acacia-ui-mount	Acacia.Engine	method	UIScreenStack	depth	self	script
-acacia-ui-mount	Acacia.Engine	method	UIScreenStack	pop_screen	assoc|fallible	script
-acacia-ui-mount	Acacia.Engine	method	UIScreenStack	push_screen	assoc	script
-acacia-ui-mount	Acacia.Engine	method	UIScreenStack	replace_screen	assoc	script
-acacia-ui-mount	Acacia.Engine	method	UIScreenStack	top	self|fallible	script
 acacia-ui-mount	Acacia.Engine	struct	TextRenderer		pub_fields=text,font,font_size,color,sort_layer,sort_order,visible,pixels_per_unit,max_width	script
 acacia-ui-mount	Acacia.Engine	struct	UICanvas		pub_fields=document_id,mode,scale_mode,target_window,sort_layer,sort_order,target_camera,world_placement,reference_resolution,screen_match_mode,match_width_or_height,pixels_per_unit,world_size,depth_test,face_camera,clock	script
 acacia-ui-mount	Acacia.Engine	struct	UICanvasMount		pub_fields=host,element	script
-acacia-ui-mount	Acacia.Engine	struct	UIScreenDescriptor		pub_fields=canvas,modal,cancel_pops,context_map,priority,name,manage_visibility	script
-acacia-ui-mount	Acacia.Engine	struct	UIScreenEntry		pub_fields=id,window,canvas,modal,cancel_pops,context_map,priority,name,manage_visibility,restore_on_pop,needs_initial_focus	script
-acacia-ui-mount	Acacia.Engine	struct	UIScreenStack			script
 acacia-ui-mount	Acacia.Engine	variant	CanvasScaleMode	ConstantPhysicalSize	unit	script
 acacia-ui-mount	Acacia.Engine	variant	CanvasScaleMode	ConstantPixelSize	unit	script
 acacia-ui-mount	Acacia.Engine	variant	CanvasScaleMode	ScaleWithScreenSize	unit	script

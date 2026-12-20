@@ -10,9 +10,9 @@ use crate::value::UIValue;
 
 use crate::action::{
     UI_EVENT_NAMES, UI_EVENT_TABLE, UIActionBatch, UIActionCommand, UIActionCursorOverrun, UIActionDrag, UIActionEvent,
-    UIActionMount, UIActionPayload, UIActionPayloadData, UIActionPayloadKind, UIActionPinch, UIActionPopup,
-    UIActionReadError, UIActionReadErrorData, UIActionScroll, UIActionWheel, UIDispatchPhase, UIEventId, UIEventKey,
-    UIEventPhase, UIEventSet,
+    UIActionMount, UIActionPayload, UIActionPayloadData, UIActionPayloadKind, UIActionPopup, UIActionReadError,
+    UIActionReadErrorData, UIActionScroll, UIActionWheel, UIDispatchPhase, UIEventId, UIEventKey, UIEventPhase,
+    UIEventSet,
 };
 
 fn facts(delta_x: f32, delta_y: f32) -> UIPointerFacts {
@@ -149,34 +149,6 @@ fn a_row_of_the_table_is_all_an_event_needs_to_be_published() {
 }
 
 #[test]
-fn a_still_pan_must_report_no_movement() {
-    let moving = UIActionPayload::new(UIActionPayloadData::Pointer(facts(3.0, 0.0)));
-    let action = event(UIEventId::Pan.at(UIEventPhase::Start), moving).expect("the payload kind matches");
-    let bytes = encoded(&action);
-    assert!(matches!(
-        UIActionEvent::abi_read(&bytes),
-        Err(AbiDecodeError::OutOfRange { .. })
-    ));
-
-    let still = UIActionPayload::new(UIActionPayloadData::Pointer(facts(0.0, 0.0)));
-    let action = event(UIEventId::Pan.at(UIEventPhase::End), still).expect("the payload kind matches");
-    assert!(UIActionEvent::abi_read(&encoded(&action)).is_ok());
-    let moving = UIActionPayload::new(UIActionPayloadData::Pointer(facts(3.0, 0.0)));
-    let action = event(UIEventId::Pan.at(UIEventPhase::Update), moving).expect("the payload kind matches");
-    assert!(UIActionEvent::abi_read(&encoded(&action)).is_ok());
-}
-
-#[test]
-fn a_pinch_rejects_a_non_positive_scale() {
-    let mut pinch = UIActionPinch::identity(1.0, 2.0);
-    pinch.scale = 0.0;
-    assert!(matches!(
-        UIActionPinch::abi_read(&encoded(&pinch)),
-        Err(AbiDecodeError::OutOfRange { field: "scale", .. })
-    ));
-}
-
-#[test]
 fn every_payload_variant_round_trips() {
     let payloads = [
         UIActionPayloadData::None,
@@ -186,7 +158,6 @@ fn every_payload_variant_round_trips() {
             delta_x: -1.0,
             delta_y: 2.0,
         }),
-        UIActionPayloadData::Pinch(UIActionPinch::identity(4.0, 5.0)),
         UIActionPayloadData::Focus(UIOptionElementId::some(UIElementId::new(2, 1))),
         UIActionPayloadData::Value(UIValue::integer(3)),
         UIActionPayloadData::Command(UIActionCommand {

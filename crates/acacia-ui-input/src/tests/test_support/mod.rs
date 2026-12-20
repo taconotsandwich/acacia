@@ -59,13 +59,57 @@ pub mod popup_authored;
 
 pub mod panels;
 
+/// Polls [`acacia_input::InputResource`] for one bare-world test frame,
+/// updating providers, gameplay gestures, and clock time.
+pub fn poll_input_for_test(world: &mut World) {
+    use acacia_input::cursor::CursorState;
+    use acacia_input::provider::PendingInputProviders;
+    use acacia_input::{InputProvider, InputResource};
+    use acacia_input_core::window_feed::WindowFramesFeed;
+
+    let mut input = world.remove_resource::<InputResource>().unwrap_or_default();
+    if world.get_resource::<CursorState>().is_none() {
+        world.insert_resource(CursorState::new());
+    }
+    let mut added_provider = false;
+    if let Some(pending) = world.get_resource_mut::<PendingInputProviders>() {
+        for provider in pending.0.drain(..) {
+            input.add_provider(provider);
+            added_provider = true;
+        }
+    }
+    input.enable_ui_actions();
+    let delta = world
+        .get_resource::<acacia_app::Time>()
+        .map_or(1.0 / 60.0, |time| f64::from(time.delta_secs()));
+    let has_manual_raw_keyboard = !added_provider
+        && input.providers.devices().is_empty()
+        && (!input.raw_state.keyboard.text_events_this_frame().is_empty() || !input.raw_state.keyboard.held.is_empty());
+    if has_manual_raw_keyboard {
+        input.time += delta;
+        input.frame_delta = delta;
+        input.frame += 1;
+    } else {
+        let _ = input.poll_tick(delta);
+    }
+    if let Some(feed) = world.get_resource::<WindowFramesFeed>() {
+        input.set_double_click_thresholds(feed.double_click.interval_secs, feed.double_click.slop_logical);
+        for win in &feed.windows {
+            input.register_cursor_window(win.window);
+            if let Ok(mut rec) = input.gestures.lock() {
+                rec.recognize_gameplay(win.window, win.scale_factor, &win.pointers);
+            }
+        }
+    }
+    world.insert_resource(input);
+}
+
 /// Runs the full bare-world UI input cycle across `acacia-window`,
-/// `acacia-input`'s `UIInputPort`, and `acacia-ui-input`.
+/// `acacia-input`, and `acacia-ui-input`.
 pub fn step_ui_input(world: &mut World) {
     acacia_window::sync_window_input_feed(world);
-    acacia_input::sync_world_ui_input_port(world);
+    poll_input_for_test(world);
     ui_input_system(world);
-    acacia_input::sync_world_ui_context_and_cursor(world);
     acacia_window::sync_input_cursor_commands(world);
 }
 

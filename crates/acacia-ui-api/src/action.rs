@@ -13,7 +13,7 @@ pub use event::{
 };
 pub use payload::{
     UIActionCommand, UIActionDrag, UIActionMount, UIActionPayload, UIActionPayloadData, UIActionPayloadKind,
-    UIActionPinch, UIActionPopup, UIActionScroll, UIActionWheel,
+    UIActionPopup, UIActionScroll, UIActionWheel,
 };
 
 use crate::abi::{AbiDecodeError, AbiPayload8, AbiType, UIReserved32};
@@ -73,16 +73,6 @@ crate::abi_record! {
                 union_name: "UIActionPayload",
                 kind: this.event.to_u32(),
                 payload: <UIActionPayload as AbiType>::ABI_NAME,
-            });
-        }
-        if this.event == UIEventId::Pan
-            && this.phase != UIEventPhase::Update
-            && let UIActionPayloadData::Pointer(facts) = this.payload.data()?
-            && (facts.delta_x != 0.0 || facts.delta_y != 0.0)
-        {
-            return Err(AbiDecodeError::OutOfRange {
-                record: "UIActionEvent",
-                field: "payload",
             });
         }
     }

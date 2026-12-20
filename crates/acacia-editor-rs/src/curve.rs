@@ -127,8 +127,8 @@ pub trait CurveDomain: 'static {
 /// - `<id>-insert-<n>`, the same with `<id>-insert-<n>-x` and `-y`, for `n`
 ///   below `capacity - 1`, standing on the middle of each span: pressing one
 ///   inserts a point there and drags it;
-/// - `<id>-cancel`, with `command` and `aria-keyshortcuts="Escape"`, and
-///   `<id>-delete`, with `command` and `aria-keyshortcuts="Delete"`;
+/// - `<id>-surface` with `tabindex="0"` for Escape (cancel) and Delete keys,
+///   plus optional `<id>-cancel` and `<id>-delete` command elements;
 /// - `<id>-zoom-in` and `<id>-zoom-out`, with `command`;
 /// - optionally a text with `acacia-bind-text="<id>-readout"`.
 #[derive(Clone, Debug)]

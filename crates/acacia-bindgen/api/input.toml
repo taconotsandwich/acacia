@@ -31,6 +31,47 @@ public = true
 variants = ["Left", "Right"]
 
 [[types]]
+name = "GesturePhase"
+namespace = "Acacia.Engine.Input"
+kind = "enum"
+repr = "u8"
+generate_ffi = true
+rust_module = "input"
+public = true
+variants = ["Started", "Updated", "Ended", "Canceled"]
+
+[[types]]
+name = "PanGesture"
+csharp_name = "FfiPanGesture"
+kind = "struct"
+generate_ffi = true
+rust_module = "input"
+fields = [
+    { name = "pointer", type = "u64" },
+    { name = "position_x", type = "f32" },
+    { name = "position_y", type = "f32" },
+    { name = "delta_x", type = "f32" },
+    { name = "delta_y", type = "f32" },
+    { name = "phase", type = "GesturePhase" },
+]
+
+[[types]]
+name = "PinchGesture"
+csharp_name = "FfiPinchGesture"
+kind = "struct"
+generate_ffi = true
+rust_module = "input"
+fields = [
+    { name = "first_pointer", type = "u64" },
+    { name = "second_pointer", type = "u64" },
+    { name = "center_x", type = "f32" },
+    { name = "center_y", type = "f32" },
+    { name = "scale", type = "f32" },
+    { name = "rotation_radians", type = "f32" },
+    { name = "phase", type = "GesturePhase" },
+]
+
+[[types]]
 name = "ActionEvent"
 kind = "struct"
 generate_ffi = true
@@ -464,3 +505,25 @@ name = "acacia_input_mouse_visible"
 returns = "bool"
 params = []
 doc = "Check whether the mouse cursor is visible."
+
+# --- Gestures ---
+
+[[functions]]
+name = "acacia_input_read_pan_gestures"
+returns = "i32"
+params = [
+    { name = "window_id", type = "u64" },
+    { name = "out", type = "*mut PanGesture" },
+    { name = "capacity", type = "i32" },
+]
+doc = "Copy pan gestures recognized on window_id (0 = primary window) this frame. Returns the available count, or -1 on invalid arguments."
+
+[[functions]]
+name = "acacia_input_read_pinch_gestures"
+returns = "i32"
+params = [
+    { name = "window_id", type = "u64" },
+    { name = "out", type = "*mut PinchGesture" },
+    { name = "capacity", type = "i32" },
+]
+doc = "Copy pinch gestures recognized on window_id (0 = primary window) this frame. Returns the available count, or -1 on invalid arguments."

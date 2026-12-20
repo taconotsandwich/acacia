@@ -15,10 +15,9 @@ Package: none. Zone: runtime.
 - Publishes the ABI manifest (`abi/manifest.txt`) generated from the
   declarations themselves.
 - Holds the authoring inventory types and `merge_authoring_fragments`.
-- Defines the ports other systems fill without linking the UI: input
-  (`UIInputPort`), gestures and CSS-only motion (`UIMotionPort`,
-  `UIPropertyPort`, `UIPropertyBackend` for CSS transitions and
-  `@keyframes`), plus the schedule set names they run in.
+- Defines the CSS-only motion port other systems fill without linking the
+  UI (`UIMotionPort`, `UIPropertyPort`, `UIPropertyBackend` for CSS
+  transitions and `@keyframes`), plus its schedule set names.
 - Owns no renderer, platform backend or document model.
 
 ## Layout
@@ -38,7 +37,7 @@ Package: none. Zone: runtime.
 | `src/navigation.rs` | focus, scrolling, selection and popup vocabulary |
 | `src/authoring.rs`, `src/authoring/` | fragments, entries, manifest merge and digest |
 | `src/listener.rs` | listener options, owners and the callback a listener slot owns |
-| `src/input_port.rs`, `src/motion.rs` | input (at most one key event per step), text-edit and motion ports, schedule set names |
+| `src/motion.rs` | motion port, property backend traits, schedule set names |
 | `src/script.rs` | Explicit opt-in script API re-exports |
 
 ## Key types
@@ -86,7 +85,6 @@ Package: none. Zone: runtime.
    version conflicts, missing coverage owners and duplicate surfaces.
 6. Geometry results are logical window units; no record carries a
    physical pixel or a device scale factor.
-7. The input port distinguishes key-produced text from independent commits.
 
 ## Dependencies
 
@@ -98,24 +96,23 @@ Package: none. Zone: runtime.
   `dependency_contract`).
 - Dependents: every UI crate but `acacia-ui-layout`, `acacia-ui-text`,
   `acacia-ui-controls` and `acacia-ui-import` (`acacia-ui-shader-aot`
-  only in tests); also `acacia-input`,
-  `acacia-runtime`, `acacia-tween`, `acacia-bindgen`, `acacia-editor-host`,
-  `acacia-editor-app`, `acacia-editor-rs`, `acacia-test-host`,
-  `acacia-vfx`, `acacia-video` and several editor crates.
+  only in tests); also `acacia-runtime`, `acacia-tween`, `acacia-bindgen`,
+  `acacia-editor-host`, `acacia-editor-app`, `acacia-editor-rs`,
+  `acacia-test-host`, `acacia-vfx`, `acacia-video` and several editor crates.
 
 ## Features
 
 - `ecs`: makes the port holders ECS resources and adds the
   world-facing port traits (`UIPropertyBackend`, `UIMotionHost`).
-  Turned on by `acacia-ui-mount`, `acacia-input`, `acacia-runtime` and
-  the `ui` feature of `acacia-tween`.
+  Turned on by `acacia-ui-mount`, `acacia-runtime` and the `ui` feature
+  of `acacia-tween`.
 
 ## Testing
 
 - `src/tests/<module>/`: codec round trips and refusals per record
   family, message and command-batch limits, the event table, authoring
-  merge, input port prompts and pointer steps, motion values, property
-  access, and `src/tests/manifest/` for the committed manifest.
+  merge, motion values, property access, and `src/tests/manifest/` for
+  the committed manifest.
 - Steps: `breadth.acacia-ui-api`, `quality.dependency-contract`, and
   `fast.bindgen-consistency` for the generated bindings.
 

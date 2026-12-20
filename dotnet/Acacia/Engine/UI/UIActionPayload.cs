@@ -53,13 +53,6 @@ public abstract record UIActionPayload
         public override UIActionPayloadKind Kind => UIActionPayloadKind.Wheel;
     }
 
-    /// <summary>A pinch gesture, relative to where the gesture started.</summary>
-    public sealed record Pinch(Vector2 Center, float Scale, float RotationRadians) : UIActionPayload
-    {
-        /// <inheritdoc />
-        public override UIActionPayloadKind Kind => UIActionPayloadKind.Pinch;
-    }
-
     /// <summary>Focus or blur, naming the other side of the move when there is one.</summary>
     public sealed record Focus(UIElementId? Related) : UIActionPayload
     {

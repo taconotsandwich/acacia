@@ -65,7 +65,7 @@ include!("masks.rs");
 
 #[cfg(feature = "dimension-3d")]
 #[test]
-fn world_space_ray_pointer_hits_and_clicks_through_input_port() {
+fn world_space_ray_pointer_hits_and_clicks_through_window_feed() {
     use acacia_ecs::WorldTransform3D;
     use acacia_ui_api::UIPointerType;
     use acacia_window::{PointerId, WindowInputFrames};

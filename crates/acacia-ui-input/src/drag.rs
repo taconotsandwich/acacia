@@ -22,6 +22,7 @@ use acacia_ui_api::{
     UIActionDrag, UIActionPayloadData, UIOptionElementId, UIPointerButton, UIPointerFacts, UIPointerId, UIValue,
 };
 
+use super::frame_builder::GestureHost;
 use super::publish::pointer_facts;
 use super::routing::RoutedFrame;
 use super::*;
@@ -61,12 +62,12 @@ pub(super) fn recognize(
     state: &mut MountedUIInstance,
     mut stream: Option<&mut UIActionSink<'_>>,
     frame: &RoutedFrame<'_>,
-    port: &mut UIInputPort,
+    gestures: &mut GestureHost<'_>,
 ) -> Option<UIPointerId> {
     if state.drag == DragState::Resting {
         press(state, frame);
     }
-    let started = start(state, stream.as_deref_mut(), frame, port);
+    let started = start(state, stream.as_deref_mut(), frame, gestures);
     let DragState::Dragging { source, target, facts } = state.drag else {
         return None;
     };
@@ -161,7 +162,7 @@ fn start(
     state: &mut MountedUIInstance,
     stream: Option<&mut UIActionSink<'_>>,
     frame: &RoutedFrame<'_>,
-    port: &mut UIInputPort,
+    gestures: &mut GestureHost<'_>,
 ) -> bool {
     let DragState::Pressed {
         pointer,
@@ -188,7 +189,7 @@ fn start(
     };
     // The pointer carries something now, so the gesture reading of the same
     // travel gives it up: it will not also tap or pan.
-    port.release_to_drag(canvas_key(frame.canvas), facts.pointer);
+    gestures.with_recognizer(|rec| rec.release_to_drag(canvas_key(frame.canvas), facts.pointer.value()));
     publish(
         stream,
         frame,

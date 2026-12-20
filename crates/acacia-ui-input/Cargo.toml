@@ -7,14 +7,15 @@ publish = false
 
 [features]
 default = []
-test-support = ["acacia-ui-mount/test-support", "dep:acacia-input", "acacia-input/action-maps"]
+test-support = ["acacia-ui-mount/test-support", "acacia-input/action-maps"]
 
 [dependencies]
 acacia-app = { path = "../acacia-app" }
 acacia-events = { path = "../acacia-events", default-features = false, features = ["std", "ecs"] }
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std"] }
-acacia-input = { path = "../acacia-input", default-features = false, optional = true }
+acacia-input = { path = "../acacia-input", default-features = false }
+acacia-input-core = { path = "../acacia-input-core" }
 acacia-image = { path = "../acacia-image", default-features = false }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
 acacia-ui-api = { path = "../acacia-ui-api" }
@@ -26,6 +27,7 @@ acacia-ui-paint = { path = "../acacia-ui-paint" }
 acacia-ui-style = { path = "../acacia-ui-style" }
 acacia-ui-text = { path = "../acacia-ui-text" }
 acacia-window = { path = "../acacia-window" }
+uuid.workspace = true
 
 [dev-dependencies]
 acacia-loader = { path = "../acacia-loader", features = ["development"] }

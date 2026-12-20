@@ -3,7 +3,7 @@
 // had focused lets go, its chords answer nothing, and a press on it focuses
 // nothing. Once the scope goes away, focus comes back to where it was.
 
-use super::input::{CONTROLS_DOC, ON_FIELD, input_world_of, mount_controls, press, sent, settle};
+use super::input::{ON_FIELD, input_world_of, mount_controls, press, sent, settle};
 use super::*;
 
 /// [`HOST_DOC`] whose menu holds an element that takes focus.
@@ -23,22 +23,12 @@ fn dialog_host() -> String {
     )
 }
 
-/// A host of [`menu_host`] with a canvas of [`CONTROLS_DOC`] mounted at its
-/// `#panel`.
+/// A host of [`menu_host`] with a controls canvas mounted at its `#panel`.
 fn menu_world() -> (World, acacia_core::Entity, acacia_core::Entity) {
     let (mut world, host) = input_world_of(&menu_host());
     let panel = element(&world, host, "panel");
     let child = mount_controls(&mut world, host, panel);
     (world, host, child)
-}
-
-/// Mount a canvas of `markup` at `element` of `host`.
-fn mount_doc(world: &mut World, host: acacia_core::Entity, element: UIElementId, markup: &str) -> acacia_core::Entity {
-    let child = world.spawn();
-    world.add_component(child, overlay(loaded(markup), OTHER_WINDOW));
-    world.add_component(child, UICanvasMount { host, element });
-    settle(world);
-    child
 }
 
 /// Open the host's `#menu` as a modal popup, and settle what it does to focus.
@@ -105,25 +95,34 @@ fn focus_a_host_modal_took_from_a_mounted_field_comes_back_when_it_closes() {
 }
 
 #[test]
-fn a_host_modal_keeps_the_chords_of_a_canvas_mounted_outside_it_from_answering() {
+fn a_host_modal_keeps_the_keys_of_a_canvas_mounted_outside_it_from_answering() {
     let (mut world, host) = input_world_of(HOST_DOC);
     let panel = element(&world, host, "panel");
-    let markup = CONTROLS_DOC.replace(
-        r#"<div id="target"></div>"#,
-        r#"<div id="target" command="--child-command" aria-keyshortcuts="Control+S"></div>"#,
-    );
-    let child = mount_doc(&mut world, host, panel, &markup);
-    let target = node_index(&world, child, "#target");
-    hold_keys(&mut world, &["ControlLeft", "KeyS"]);
+    let child = mount_controls(&mut world, host, panel);
+    let field = node_index(&world, child, "#field");
+    let field_elem = canvas(&world, child).identify(field);
+    acacia_ui_mount::try_presentation_focus(
+        world.resource_mut::<UIDocumentStore>().get_mut(child).unwrap(),
+        None,
+        child,
+        field_elem,
+    )
+    .unwrap();
+    hold_keys(&mut world, &["KeyS"]);
     assert_eq!(
-        sent(&world, (UIEventId::Command, UIEventPhase::End)),
-        vec![(child, target)]
+        sent(&world, (UIEventId::Key, UIEventPhase::Start)),
+        vec![(child, field)]
     );
     hold_keys(&mut world, &[]);
 
     open_host_modal(&mut world, host);
-    hold_keys(&mut world, &["ControlLeft", "KeyS"]);
-    assert_eq!(sent(&world, (UIEventId::Command, UIEventPhase::End)), vec![]);
+    hold_keys(&mut world, &["KeyS"]);
+    assert!(
+        !sent(&world, (UIEventId::Key, UIEventPhase::Start))
+            .iter()
+            .any(|&(c, _)| c == child),
+        "a canvas mounted outside a host modal receives no keys"
+    );
 }
 
 #[test]

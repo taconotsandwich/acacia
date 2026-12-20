@@ -16,7 +16,7 @@ Package: `acacia-input`. Zone: runtime.
 | Module | Responsibility |
 |---|---|
 | `action_lookup`, `action_state`, `action_history`, `fixed` | Action ids, values, phases and history; fixed-step readers |
-| `control_reads`, `device_reads`, `device_inventory`, `raw_keyboard`, `raw_mouse`, `touch`, `platform_users`, `system` | Raw controls, device lists, the frame number and delta |
+| `control_reads`, `device_reads`, `device_inventory`, `raw_keyboard`, `raw_mouse`, `touch`, `gestures`, `platform_users`, `system` | Raw controls, device lists, pan/pinch gesture reads, the frame number and delta |
 | `users`, `schemes`, `contexts`, `names` | Users and pairing, control schemes, the context stack; interned names and layout queries |
 | `bindings`, `binding_overrides`, `rebinding`, `binding_display`, `haptics` | Binding inspection, overrides, interactive rebinding, glyphs, rumble |
 | `providers`, `provider_*` | Managed providers: `ManagedDevice` streams, layouts, actions and the binding panel |

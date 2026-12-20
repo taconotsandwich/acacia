@@ -21,27 +21,12 @@ pub struct InputContextDescriptor {
 /// and script text/cursor claims.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SystemContextRole {
-    UIPointer {
-        window: u64,
-    },
-    UIFocus {
-        window: u64,
-    },
-    UITextInput {
-        window: u64,
-    },
-    UIModal {
-        window: u64,
-    },
-    /// Pushed screen flow entry from UI, scoped by `(window, screen_id)`.
-    UIScreen {
-        window: u64,
-        screen_id: u64,
-    },
+    UIPointer { window: u64 },
+    UIFocus { window: u64 },
+    UITextInput { window: u64 },
+    UIModal { window: u64 },
     ScriptTextInput,
-    ScriptCursor {
-        window: u64,
-    },
+    ScriptCursor { window: u64 },
 }
 
 /// Arbitration and cursor policy carried by an [`InputContext`].
@@ -84,6 +69,18 @@ impl InputContext {
     #[doc(hidden)]
     pub fn is_text_input(&self) -> bool {
         self.policy.text_input
+    }
+
+    /// Whether this context claims all keyboard keys.
+    #[doc(hidden)]
+    pub fn claims_all_keys(&self) -> bool {
+        self.policy.claims_all_keys
+    }
+
+    /// Key names explicitly claimed by this context.
+    #[doc(hidden)]
+    pub fn claimed_keys(&self) -> &[String] {
+        &self.policy.claimed_keys
     }
 
     /// Whether this context blocks keyboard controls from lower contexts.

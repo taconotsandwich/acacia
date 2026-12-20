@@ -1,12 +1,11 @@
 //! What a step's keys do on the canvas the window's keys are going to.
 
 use acacia_ui_api::{
-    UIActionModifiers, UIActionPayloadData, UIPointerButton, UIPointerButtons, UIPointerFacts, UIPointerId,
-    UIPointerType, UIUnitScalar,
+    UIActionPayloadData, UIPointerButton, UIPointerButtons, UIPointerFacts, UIPointerId, UIPointerType, UIUnitScalar,
 };
 
 use super::super::publish::{
-    activate_without_pointer, clicks_when_activated, invoke, keyboard_target, push_number_changed, push_number_input,
+    activate_without_pointer, clicks_when_activated, keyboard_target, push_number_changed, push_number_input,
 };
 use super::super::routing::RoutedFrame;
 use super::super::scrolling::Scrolling;
@@ -21,9 +20,6 @@ pub(super) struct Keys<'k> {
     pub(super) key_recipient: Option<acacia_core::Entity>,
     /// The focus step, and the one canvas that answers for it.
     pub(super) navigating: Option<navigate::Navigation>,
-    /// The chord's command: the canvas that answers for it, the element it
-    /// invokes and the modifiers the command carries.
-    pub(super) commanding: Option<(acacia_core::Entity, u32, UIActionModifiers)>,
     pub(super) time: Option<&'k acacia_app::Time>,
     pub(super) allow_gamepad_osk: bool,
     pub(super) active_osk_canvas: Option<acacia_core::Entity>,
@@ -42,7 +38,7 @@ pub(super) struct Typed {
     /// Invoked `acacia-osk-key` inside an active modal OSK canvas.
     pub(super) osk_key: Option<String>,
     /// Request to open the modal OSK fallback for a focused text field.
-    pub(super) open_osk: Option<(u32, acacia_ui_api::input_port::UITextInputPurpose)>,
+    pub(super) open_osk: Option<(u32, acacia_window::TextInputPurpose)>,
 }
 
 pub(super) struct PlatformKeyHost<'a> {
@@ -167,7 +163,7 @@ pub(super) fn route(
     typed
 }
 
-/// Run the step's command or activate its focused element.
+/// Activate the focused element when the step asks for it.
 fn command(
     state: &mut MountedUIInstance,
     stream: Option<&mut UIActionSink<'_>>,
@@ -176,12 +172,7 @@ fn command(
     select_host: Option<&mut super::super::select::SelectMenuHost<'_>>,
 ) -> Option<u32> {
     let (entity, window) = (routed.canvas, routed.window);
-    if let Some((_, target, command_modifiers)) = keys.commanding.filter(|&(canvas, _, _)| canvas == entity) {
-        invoke(state, stream, entity, window, command_modifiers, target, select_host);
-        return Some(target);
-    } else if keys.commanding.is_none()
-        && let Some((target, key_modifiers)) = keyboard_target(state, keys.keyboard)
-    {
+    if let Some((target, key_modifiers)) = keyboard_target(state, keys.keyboard) {
         let click = clicks_when_activated(state.view(), target);
         activate_without_pointer(state, stream, entity, window, key_modifiers, target, click, select_host);
         return Some(target);

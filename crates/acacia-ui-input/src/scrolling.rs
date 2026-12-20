@@ -29,7 +29,7 @@ use acacia_ui_mount::mounted::{MountedUIInstance, UIDocumentStore};
 use super::scroll;
 use super::scroll::wheel::Reach;
 use super::{ControlKind, control_kind};
-use super::{UIInputPointerFrame, UIInputPointerStep, UIPanned};
+use super::{SurfacePanned, UIInputPointerFrame, UIInputPointerStep};
 use acacia_ui_mount::systems::push_scroll;
 use acacia_ui_mount::systems::window_hit::{UICanvasTarget, UIModalReach, canvas_target_at};
 
@@ -38,7 +38,7 @@ use acacia_ui_mount::systems::window_hit::{UICanvasTarget, UIModalReach, canvas_
 /// its boxes took on its own turn.
 pub(super) type Carried = HashMap<acacia_core::Entity, Vec<(u32, [f32; 2])>>;
 
-pub(super) type Panned = UIPanned;
+pub(super) type Panned = SurfacePanned;
 
 /// Where the primary pointer's wheel reports go: what they landed on, and
 /// then the element each host holds the canvas at, outwards. `bar` is the

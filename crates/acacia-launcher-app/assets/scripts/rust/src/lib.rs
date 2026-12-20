@@ -1,10 +1,10 @@
 #![forbid(unsafe_code)]
 
 use acacia_script_rs::script::{ScriptCtx, Update, script};
-use acacia_ui_api::input_port::UIInputPort;
 use acacia_ui_api::{
     UICommandId, UICommandResultValueData, UIDocumentInstanceId, UIElementId, UIEventId, UIEventPhase,
 };
+use acacia_ui_mount::UITextEditQueue;
 use acacia_ui_script::{UIActionEvent, UICollectionRows, UIPresentationCommands, UIPresentationSnapshot};
 use acacia_window::{
     PRIMARY_WINDOW_ID, TextInputClaims, TextInputOwner, WindowCommands, WindowInputFrames, WindowMenus, Windows,
@@ -74,7 +74,7 @@ impl CreateDialog {
     resource_write(
         LauncherState,
         UIPresentationCommands,
-        UIInputPort,
+        UITextEditQueue,
         WindowInputFrames,
         WindowCommands,
         WindowMenus
@@ -123,7 +123,7 @@ impl Update for LauncherShell {
         let mut open_settings = false;
         for action in menu_actions {
             if let Some(command) = app_menu::text_edit_command(&action) {
-                pending_edits.push((PRIMARY_WINDOW_ID.0, command));
+                pending_edits.push((PRIMARY_WINDOW_ID, command));
             } else if action == "settings" {
                 open_settings = true;
             } else if action == "quit" {
@@ -131,8 +131,10 @@ impl Update for LauncherShell {
             }
         }
         let text_edited = !pending_edits.is_empty();
-        if text_edited && let Some(mut port) = cx.resource_mut::<UIInputPort>() {
-            port.pending_text_edits.extend(pending_edits);
+        if text_edited && let Some(mut queue) = cx.resource_mut::<UITextEditQueue>() {
+            for (window, command) in pending_edits {
+                queue.push(window, command);
+            }
         }
         if quit_requested && let Some(mut window_commands) = cx.resource_mut::<WindowCommands>() {
             window_commands.close();

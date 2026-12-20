@@ -10,8 +10,9 @@
 //! the value is `input` then `change` at the input, as browsers fire them
 //! for these inputs.
 
-use acacia_ui_api::input_port::{UIInputKeyStep, UIInputStepOp, UIInputTextEvent};
 use acacia_ui_api::{UIActionModifiers, UIEventKey, UIFocusDirection, UIPopupReason, UIPropertyId};
+
+use super::{UIInputKeyStep, UIInputStepOp, UIInputTextEvent};
 
 use acacia_ui_mount::action_events::UIActionSink;
 use acacia_ui_mount::mounted::MountedUIInstance;

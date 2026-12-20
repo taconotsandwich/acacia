@@ -97,8 +97,8 @@ pub(crate) fn window_color_schemes_into(world: &World, schemes: &mut HashMap<Win
     }
 }
 
-/// Compute the bottom virtual keyboard inset (in layout pixels) per window, combining
-/// platform `WindowState.keyboard_inset_bottom` and any active UI OSK inset.
+/// Compute the bottom virtual keyboard inset (in layout pixels) per window from
+/// `WindowState.keyboard_inset_bottom`.
 pub fn window_keyboard_insets_into(world: &World, insets: &mut HashMap<WindowId, f32>) {
     insets.clear();
     let logical_from_ws = |ws: &WindowState| -> f32 {
@@ -114,12 +114,6 @@ pub fn window_keyboard_insets_into(world: &World, insets: &mut HashMap<WindowId,
     }
     if let Some(ws) = world.get_resource::<WindowState>() {
         insets.insert(PRIMARY_WINDOW_ID, logical_from_ws(&ws));
-    }
-    if let Some(overrides) = world.get_resource::<crate::screen_flow::UIKeyboardInsets>() {
-        for (&id, &height) in &overrides.0 {
-            let entry = insets.entry(id).or_insert(0.0);
-            *entry = (*entry).max(height.max(0.0));
-        }
     }
 }
 

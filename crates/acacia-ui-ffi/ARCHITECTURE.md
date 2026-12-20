@@ -8,14 +8,14 @@ Package: `acacia-ui`. Zone: runtime.
 ## Responsibilities
 
 - Exports `UICanvas` with its mount and clock, `TextRenderer`, element
-  images, `UIScreenStack` and the presentation batch. Holds no UI logic:
-  each export checks its arguments and calls in.
+  images and the presentation batch. Holds no UI logic: each export
+  checks its arguments and calls in.
 
 ## Layout
 
 | Module | Responsibility |
 |---|---|
-| `canvas`, `mount`, `text_renderer`, `render_texture`, `screen_flow` | The component, element-image and screen-stack exports |
+| `canvas`, `mount`, `text_renderer`, `render_texture` | The component and element-image exports |
 | `direct`, `presentation` | `acacia_ui_presentation_execute` and its release; `acacia_ui_presentation_canvas_alive` |
 | `managed_listener` | `ManagedListener`: the GC handle of a C# `UIListener`, owned by its listener slot; the release list and the frame system that sends it as `ReleaseGCHandles` |
 | `helpers`, `ffi_types` | `FfiUICanvas`, `FfiUICanvasMount`, enum codes, validation; `src/ffi_types_ui.rs`, written by `acacia-bindgen` from `crates/acacia-bindgen/api/ui.toml` |

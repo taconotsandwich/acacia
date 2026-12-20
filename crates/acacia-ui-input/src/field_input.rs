@@ -366,13 +366,13 @@ fn clear(
 pub(super) fn menu_edit(
     state: &mut MountedUIInstance,
     focused: u32,
-    command: acacia_ui_api::input_port::UIInputTextEditCommand,
+    command: acacia_ui_mount::UITextEditCommand,
     stream: Option<&mut UIActionSink<'_>>,
     target: (acacia_core::Entity, WindowId),
     frames: Option<&mut acacia_window::WindowInputFrames>,
     commands: Option<&mut acacia_window::WindowCommands>,
 ) {
-    use acacia_ui_api::input_port::UIInputTextEditCommand as Command;
+    use acacia_ui_mount::UITextEditCommand as Command;
     let (canvas, window) = target;
     let modifiers = acacia_ui_api::UIActionModifiers::EMPTY;
     let changed = match command {

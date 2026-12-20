@@ -29,6 +29,7 @@ uuid.workspace = true
 
 [dev-dependencies]
 acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
+acacia-input-core = { path = "../acacia-input-core" }
 toml = { workspace = true, features = ["parse", "display"] }
 
 [lints]

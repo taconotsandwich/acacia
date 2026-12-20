@@ -57,7 +57,7 @@ fn unclaimed_keys_keep_the_existing_navigation_and_activation() {
 }
 
 #[test]
-fn key_claims_leave_authored_shortcuts_unchanged() {
+fn aria_keyshortcuts_label_does_not_fire_with_key_claims() {
     let html = PAGE.replace(
         "id=\"right\"",
         "id=\"right\" aria-keyshortcuts=\"Control+S\" command=\"--save\"",
@@ -71,24 +71,27 @@ fn key_claims_leave_authored_shortcuts_unchanged() {
         acacia_ui_mount::try_presentation_focus(state, None, canvas, element).unwrap();
     }
     hold_keys(&mut world, &["ControlLeft", "KeyS"]);
-    assert_eq!(
-        addressed(&world, (UIEventId::Command, UIEventPhase::End)),
-        vec![(canvas, node_index(&world, canvas, "#right"))]
-    );
+    assert!(addressed(&world, (UIEventId::Command, UIEventPhase::End)).is_empty());
     assert_eq!(focused(&world, canvas), Some(target));
 }
 
 /// What the primary window reports its UI claims of the keys: every key, and
 /// the keys named one by one.
 fn reported_claims(world: &mut World) -> (bool, Vec<String>) {
+    if world.get_resource::<acacia_input::InputResource>().is_none() {
+        world.insert_resource(acacia_input::InputResource::new());
+    }
     publish_ui_context_claims(world);
-    let port = world.resource::<UIInputPort>();
-    let report = port
-        .reports
+    let input = world.resource::<acacia_input::InputResource>();
+    let name = format!("ui.focus.{}", PRIMARY_WINDOW_ID.0);
+    input
+        .primary()
+        .context_stack
         .iter()
-        .find(|report| report.window == PRIMARY_WINDOW_ID.0)
-        .expect("the primary window is reported");
-    (report.claims_all_keys, report.claimed_keys.clone())
+        .find(|ctx| ctx.descriptor.name == name)
+        .map_or((false, Vec::new()), |ctx| {
+            (ctx.claims_all_keys(), ctx.claimed_keys().to_vec())
+        })
 }
 
 #[test]

@@ -131,7 +131,7 @@ fn acacia_on_compiles_to_the_set_of_events_an_element_hears() {
 fn acacia_on_stop_compiles_to_the_set_of_events_that_end_here() {
     let compiled = compile(&document(
         "",
-        r#"<div acacia-on="change" acacia-on-stop="scroll pan"></div>"#,
+        r#"<div acacia-on="change" acacia-on-stop="scroll click"></div>"#,
     ))
     .expect("every name is an event");
 
@@ -139,11 +139,7 @@ fn acacia_on_stop_compiles_to_the_set_of_events_that_end_here() {
     assert_eq!(element.on_events, UIEventSet::of(UIEventId::Change, UIEventPhase::End));
     assert_eq!(
         element.stop_events,
-        UIEventSet::of(UIEventId::Scroll, UIEventPhase::Update)
-            | UIEventSet::of(UIEventId::Pan, UIEventPhase::Start)
-            | UIEventSet::of(UIEventId::Pan, UIEventPhase::Update)
-            | UIEventSet::of(UIEventId::Pan, UIEventPhase::End)
-            | UIEventSet::of(UIEventId::Pan, UIEventPhase::Cancel)
+        UIEventSet::of(UIEventId::Scroll, UIEventPhase::Update) | UIEventSet::of(UIEventId::Click, UIEventPhase::End)
     );
 }
 

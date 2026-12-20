@@ -25,3 +25,11 @@ public enum GamepadStick : byte
     Right = 1,
 }
 
+public enum GesturePhase : byte
+{
+    Started = 0,
+    Updated = 1,
+    Ended = 2,
+    Canceled = 3,
+}
+

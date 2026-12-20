@@ -477,22 +477,13 @@ fn a_canceled_key_keeps_an_independent_commit_without_preedit() {
 }
 
 #[test]
-fn canceled_tab_escape_and_shortcut_skip_their_defaults() {
-    let html = PAGE
-        .replace(r#"id="show""#, r#"id="show" aria-keyshortcuts="F2""#)
-        .replace(r#"id="dialog" popover="manual""#, r#"id="dialog" popover="auto""#);
+fn canceled_tab_and_escape_skip_their_defaults() {
+    let html = PAGE.replace(r#"id="dialog" popover="manual""#, r#"id="dialog" popover="auto""#);
     let (mut world, canvas) = navigation_world(&html);
     let name = super::forms::focus(&mut world, canvas, "#name");
     cancel_next(&mut world, canvas, name, KEYDOWN, false);
     tap_key(&mut world, &[], "Tab");
     assert_eq!(self::canvas(&world, canvas).focused_node, Some(name));
-
-    cancel_next(&mut world, canvas, name, KEYDOWN, false);
-    tap_key(&mut world, &[], "F2");
-    let pop = node_index(&world, canvas, "#pop");
-    assert!(!is_open(&mut world, canvas, pop));
-    tap_key(&mut world, &[], "F2");
-    assert!(is_open(&mut world, canvas, pop));
 
     let dialog = open(&mut world, canvas, "#dialog");
     let done = super::forms::focus(&mut world, canvas, "#done");

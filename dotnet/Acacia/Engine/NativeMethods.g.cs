@@ -24655,6 +24655,50 @@ internal static partial class NativeMethods
         }
     }
 
+    /// <summary>Copy pan gestures recognized on window_id (0 = primary window) this frame. Returns the available count, or -1 on invalid arguments.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_read_pan_gestures")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial int acacia_input_read_pan_gestures_native(ulong window_id, IntPtr @out, int capacity);
+
+    internal static int acacia_input_read_pan_gestures(ulong window_id, IntPtr @out, int capacity)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_input_read_pan_gestures_native(window_id, @out, capacity);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_input_read_pan_gestures_native(window_id, @out, capacity);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_read_pan_gestures", __ffiStart);
+        }
+    }
+
+    /// <summary>Copy pinch gestures recognized on window_id (0 = primary window) this frame. Returns the available count, or -1 on invalid arguments.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_read_pinch_gestures")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial int acacia_input_read_pinch_gestures_native(ulong window_id, IntPtr @out, int capacity);
+
+    internal static int acacia_input_read_pinch_gestures(ulong window_id, IntPtr @out, int capacity)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_input_read_pinch_gestures_native(window_id, @out, capacity);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_input_read_pinch_gestures_native(window_id, @out, capacity);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_read_pinch_gestures", __ffiStart);
+        }
+    }
+
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_binding_count")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial int acacia_input_binding_count_native(int user_index, ulong action_id, IntPtr scheme_ptr, int scheme_len);
@@ -44562,126 +44606,6 @@ internal static partial class NativeMethods
         finally
         {
             FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_ui_text_renderer_text_set", __ffiStart);
-        }
-    }
-
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
-    /// <summary>Push a UICanvas onto its window screen stack, saving underlying focus and seating initial focus.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_screen_push")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_ui_screen_push_native(Entity canvas_entity, byte modal, byte cancel_pops, byte manage_visibility, int priority, IntPtr context_map, int context_map_len, IntPtr name, int name_len, IntPtr out_screen_id);
-
-    internal static StatusCode acacia_ui_screen_push(Entity canvas_entity, byte modal, byte cancel_pops, byte manage_visibility, int priority, IntPtr context_map, int context_map_len, IntPtr name, int name_len, IntPtr out_screen_id)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_ui_screen_push_native(canvas_entity, modal, cancel_pops, manage_visibility, priority, context_map, context_map_len, name, name_len, out_screen_id);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_ui_screen_push_native(canvas_entity, modal, cancel_pops, manage_visibility, priority, context_map, context_map_len, name, name_len, out_screen_id);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_screen_push", __ffiStart);
-        }
-    }
-
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
-    /// <summary>Replace the top screen on a UICanvas window screen stack (or push when empty).</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_screen_replace")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_ui_screen_replace_native(Entity canvas_entity, byte modal, byte cancel_pops, byte manage_visibility, int priority, IntPtr context_map, int context_map_len, IntPtr name, int name_len, IntPtr out_screen_id);
-
-    internal static StatusCode acacia_ui_screen_replace(Entity canvas_entity, byte modal, byte cancel_pops, byte manage_visibility, int priority, IntPtr context_map, int context_map_len, IntPtr name, int name_len, IntPtr out_screen_id)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_ui_screen_replace_native(canvas_entity, modal, cancel_pops, manage_visibility, priority, context_map, context_map_len, name, name_len, out_screen_id);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_ui_screen_replace_native(canvas_entity, modal, cancel_pops, manage_visibility, priority, context_map, context_map_len, name, name_len, out_screen_id);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_screen_replace", __ffiStart);
-        }
-    }
-
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
-    /// <summary>Pop the top screen from a window's UI screen stack and restore underlying focus.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_screen_pop")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_ui_screen_pop_native(ulong window_id, IntPtr out_popped);
-
-    internal static StatusCode acacia_ui_screen_pop(ulong window_id, IntPtr out_popped)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_ui_screen_pop_native(window_id, out_popped);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_ui_screen_pop_native(window_id, out_popped);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_screen_pop", __ffiStart);
-        }
-    }
-
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
-    /// <summary>Read the number of screens currently on a window's UI screen stack.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_screen_depth")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_ui_screen_depth_native(ulong window_id, IntPtr out_depth);
-
-    internal static StatusCode acacia_ui_screen_depth(ulong window_id, IntPtr out_depth)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_ui_screen_depth_native(window_id, out_depth);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_ui_screen_depth_native(window_id, out_depth);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_screen_depth", __ffiStart);
-        }
-    }
-
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
-    /// <summary>Read the top screen's canvas entity and screen id on a window, or zeros when empty.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_screen_top")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_ui_screen_top_native(ulong window_id, IntPtr out_canvas_entity, IntPtr out_screen_id);
-
-    internal static StatusCode acacia_ui_screen_top(ulong window_id, IntPtr out_canvas_entity, IntPtr out_screen_id)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_ui_screen_top_native(window_id, out_canvas_entity, out_screen_id);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_ui_screen_top_native(window_id, out_canvas_entity, out_screen_id);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_screen_top", __ffiStart);
         }
     }
 

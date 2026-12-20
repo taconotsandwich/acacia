@@ -77,8 +77,8 @@ fn keyboard_text_and_composition_are_owned_by_the_reporting_window() {
 }
 
 #[test]
-fn keyboard_modifiers_and_shortcuts_do_not_cross_windows() {
-    let doc = r#"<!DOCTYPE html><html><head><style>html, body { margin: 0; display: flex; } button { width: 50px; height: 40px; }</style></head><body><button id="a"></button><button id="b" aria-keyshortcuts="Control+S" command="--save"></button><button id="c"></button></body></html>"#;
+fn keyboard_modifiers_do_not_cross_windows() {
+    let doc = r#"<!DOCTYPE html><html><head><style>html, body { margin: 0; display: flex; } button { width: 50px; height: 40px; }</style></head><body><button id="a"></button><button id="b"></button><button id="c"></button></body></html>"#;
     let (mut world, primary, secondary) = two_window_input_world(doc, doc);
     click_on(&mut world, PRIMARY_WINDOW_ID, ON_FIELD);
     click_on(&mut world, SECOND_WINDOW, ON_FIELD);
@@ -118,15 +118,27 @@ fn keyboard_modifiers_and_shortcuts_do_not_cross_windows() {
     window_keys(&mut world, PRIMARY_WINDOW_ID, &["KeyS"]);
     window_keys(&mut world, SECOND_WINDOW, &["ControlLeft", "KeyS"]);
     step_ui_input(&mut world);
-    assert_eq!(
-        world
-            .resource::<acacia_events::EngineEventQueue>()
-            .current_frame_ui_actions()
-            .iter()
-            .filter(|record| record.event.what() == (UIEventId::Command, UIEventPhase::End))
-            .map(|record| record.canvas)
-            .collect::<Vec<_>>(),
-        [secondary]
+    let actions = world.resource::<acacia_events::EngineEventQueue>();
+    let frame_actions = actions.current_frame_ui_actions();
+    let primary_key = frame_actions
+        .iter()
+        .find(|record| record.canvas == primary && record.event.what() == (UIEventId::Key, UIEventPhase::Start))
+        .unwrap();
+    let secondary_key = frame_actions
+        .iter()
+        .find(|record| record.canvas == secondary && record.event.what() == (UIEventId::Key, UIEventPhase::Start))
+        .unwrap();
+    assert!(
+        !primary_key
+            .event
+            .modifiers
+            .contains(acacia_ui_api::UIActionModifiers::CONTROL)
+    );
+    assert!(
+        secondary_key
+            .event
+            .modifiers
+            .contains(acacia_ui_api::UIActionModifiers::CONTROL)
     );
 }
 

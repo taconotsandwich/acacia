@@ -161,16 +161,12 @@ public class UIActionBatchDecoderTests
     }
 
     [Fact]
-    public void PanStartsThatReportMovementOfTheirOwnAreRejected()
+    public void RemovedPanAndPinchEventIdsAreRejected()
     {
-        byte[] pan = ActionRecord(1, 1, UIEventId.Pan, UIEventPhase.Start, UIActionPayloadKind.Pointer, data =>
-        {
-            WriteF32(data, 28, 1.0f);
-            WriteF32(data, 36, 1.0f);
-        });
+        byte[] removed = ActionRecord(1, 1, (UIEventId)5, UIEventPhase.Start, UIActionPayloadKind.Pointer, _ => { });
 
         Assert.Throws<InvalidDataException>(() =>
-            UIActionBatch.Decode(Message(0, 2, new[] { pan }, Array.Empty<byte>()))
+            UIActionBatch.Decode(Message(0, 2, new[] { removed }, Array.Empty<byte>()))
         );
     }
 

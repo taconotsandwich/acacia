@@ -204,9 +204,8 @@ fn input_publishes_actions_before_gameplay_update() {
 fn ui_plugin_before_input_plugin_coordinates_input_and_actions_identically() {
     let (mut app, canvas) = action_probe_app_with_order(false);
     assert_action_probe_sequence(&mut app, canvas);
-    let port = app.world.resource::<acacia_ui_api::input_port::UIInputPort>();
-    assert!(port.ui_installed);
-    assert!(port.backend_installed);
+    let input = app.world.resource::<acacia_input::InputResource>();
+    assert!(input.action_maps.maps.contains_key("UI"));
 }
 
 #[test]

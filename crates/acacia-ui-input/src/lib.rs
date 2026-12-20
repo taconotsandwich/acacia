@@ -3,11 +3,7 @@
 use std::collections::HashMap;
 
 use acacia_ecs::World;
-use acacia_ui_api::input_port::{
-    UICursorRequest, UIGestureContactInput, UIGestureEnv, UIGestureEvent, UIInputClipboardIntent, UIInputHistoryStep,
-    UIInputKeyStep, UIInputPointerFrame, UIInputPointerStep, UIInputPort, UIInputStepOp, UIInputTextEditKeys,
-    UIInputTextEvent, UIInputWheelPhase, UIInputWindowFrame, UIPanned, UIWindowReport,
-};
+use acacia_input::gesture::SurfacePanned;
 use acacia_ui_api::{
     UIActionModifiers, UIActionPayloadData, UIEventId, UIEventKey, UIEventPhase, UIFocusDirection, UIPointerId,
     UIPointerType, UIPropertyId,
@@ -47,19 +43,21 @@ mod dispatch;
 mod drag;
 mod field_input;
 mod file;
+mod frame_builder;
 mod hit_test;
+mod input_types;
 mod navigate;
 pub mod osk;
 mod panels;
 mod picker;
 mod platform;
 mod popup;
+pub mod prompt;
 mod publish;
 mod reduce;
 mod routing;
 mod scrolling;
 mod select;
-mod shortcut;
 mod split;
 mod system;
 mod text_edit;
@@ -70,9 +68,15 @@ pub use capture::UIPointerCapture;
 use clipboard::apply_clipboard_frame;
 pub use default_action::ui_event_dispatch_system;
 use hit_test::{node_accepts_input, release_click_target, release_lands};
+use input_types::{
+    UIInputClipboardIntent, UIInputComposition, UIInputHistoryStep, UIInputKeyStep, UIInputKeyTransition,
+    UIInputPointerFrame, UIInputPointerStep, UIInputStepOp, UIInputTextEditKeys, UIInputTextEvent, UIInputWheel,
+    UIInputWheelPhase, UIInputWindowFrame,
+};
 pub use osk::UIOnScreenKeyboard;
 pub use platform::ui_accessibility_action_system;
-pub use system::{publish_ui_context_claims, ui_input_system};
+pub use prompt::ui_input_prompt_sync_system;
+pub use system::{ensure_ui_actions_enabled, publish_ui_context_claims, ui_input_system};
 
 pub(crate) fn canvas_key(entity: acacia_core::Entity) -> u64 {
     (u64::from(entity.generation()) << 32) | u64::from(entity.index())

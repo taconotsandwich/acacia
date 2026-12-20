@@ -128,9 +128,7 @@ input { position: absolute; left: 8px; top: 8px; width: 32px; height: 32px; }
         crate::play::apply_pending_input(play).unwrap();
         acacia_ui_mount::systems::ui_frame_context_system(play.world_mut());
         acacia_window::sync_window_input_feed(play.world_mut());
-        acacia_input::sync_world_ui_input_port(play.world_mut());
         acacia_ui_input::ui_input_system(play.world_mut());
-        acacia_input::sync_world_ui_context_and_cursor(play.world_mut());
         acacia_window::sync_input_cursor_commands(play.world_mut());
         let canvas = play.world().lookup_by_id(node).unwrap();
         let store = play.world().resource::<UIDocumentStore>();

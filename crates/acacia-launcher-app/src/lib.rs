@@ -121,7 +121,7 @@ fn expose_launcher_resources(app: &mut App) -> Result<(), acacia_runtime::Native
     NativeScriptHost::expose_resource::<WindowMenus>(app)?;
     NativeScriptHost::expose_resource::<Windows>(app)?;
     NativeScriptHost::expose_resource::<TextInputClaims>(app)?;
-    NativeScriptHost::expose_ui_input_port(app)?;
+    NativeScriptHost::expose_resource::<acacia_ui_mount::UITextEditQueue>(app)?;
     NativeScriptHost::expose_resource::<LauncherState>(app)
 }
 

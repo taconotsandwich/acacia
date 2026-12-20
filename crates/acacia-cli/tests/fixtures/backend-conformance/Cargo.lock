@@ -678,6 +678,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-input"
+version = "0.1.0"
+dependencies = [
+ "acacia-app",
+ "acacia-binary",
+ "acacia-core",
+ "acacia-ecs",
+ "acacia-events",
+ "acacia-input-core",
+ "glam 0.34.2",
+ "serde",
+ "smallvec",
+ "thiserror 2.0.21",
+ "tracing",
+]
+
+[[package]]
 name = "acacia-input-core"
 version = "0.1.0"
 dependencies = [
@@ -1099,6 +1116,8 @@ dependencies = [
  "acacia-core",
  "acacia-ecs",
  "acacia-events",
+ "acacia-input",
+ "acacia-input-core",
  "acacia-inspection",
  "acacia-loader",
  "acacia-node",
@@ -1196,6 +1215,8 @@ dependencies = [
  "acacia-ecs",
  "acacia-events",
  "acacia-image",
+ "acacia-input",
+ "acacia-input-core",
  "acacia-loader",
  "acacia-ui-api",
  "acacia-ui-compiler",
@@ -1207,6 +1228,7 @@ dependencies = [
  "acacia-ui-style",
  "acacia-ui-text",
  "acacia-window",
+ "uuid",
 ]
 
 [[package]]

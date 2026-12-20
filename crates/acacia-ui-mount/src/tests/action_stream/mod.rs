@@ -247,24 +247,6 @@ fn a_payload_that_breaks_a_field_constraint_is_refused() {
         ),
         "a non-finite coordinate is not a decodable pointer position"
     );
-    assert!(
-        !stream.push_ui_action(
-            canvas_entity(),
-            crate::UIActionSource {
-                node: 1,
-                element: UIElementId::NONE,
-                ..Default::default()
-            },
-            0,
-            UIEventId::Pan.at(UIEventPhase::Start),
-            UIActionModifiers::EMPTY,
-            UIActionPayload::new(UIActionPayloadData::Pointer(UIPointerFacts {
-                delta_x: 4.0,
-                ..facts(1.0, 1.0)
-            })),
-        ),
-        "a still pan may not carry movement"
-    );
     assert_eq!(stream.ui_actions().len(), 0);
     assert!(
         stream.read_ui_actions(UIActionCursor::new(0), None).is_ok(),

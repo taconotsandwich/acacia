@@ -170,6 +170,8 @@ internal static partial class UIWire
             (uint)UIEventId.Reset,
             "action event"
         );
+        if (!Enum.IsDefined(@event))
+            throw Malformed($"unknown action event {(uint)@event}");
         UIEventPhase phase = (UIEventPhase)ReadEnum(
             record,
             UIAbi.UIActionEvent.phase,
@@ -196,13 +198,6 @@ internal static partial class UIWire
             @event,
             phase
         );
-        if (
-            @event == UIEventId.Pan
-            && phase != UIEventPhase.Update
-            && payload is UIActionPayload.Pointer pan
-            && pan.Facts.Delta != Vector2.Zero
-        )
-            throw Malformed($"a pan {phase} action reports movement of its own");
         UIElementId? view = ReadOptionalElementId(
             record.Slice(UIAbi.UIActionEvent.collection_view, UIAbi.UIOptionElementId.Size)
         );
@@ -245,7 +240,6 @@ internal static partial class UIWire
             UIActionPayloadKind.Mount => UIAbi.UIActionMount.Size,
             UIActionPayloadKind.Pointer => PointerFactsBytes,
             UIActionPayloadKind.Scroll => UIAbi.UIActionScroll.Size,
-            UIActionPayloadKind.Pinch => UIAbi.UIActionPinch.Size,
             UIActionPayloadKind.Focus => UIAbi.UIOptionElementId.Size,
             UIActionPayloadKind.Value => ValueBytes,
             UIActionPayloadKind.Command => UIAbi.UIActionCommand.Size,
@@ -269,6 +263,8 @@ internal static partial class UIWire
             (uint)UIActionPayloadKind.Wheel,
             "action payload kind"
         );
+        if (!Enum.IsDefined(payloadKind))
+            throw Malformed($"unknown action payload kind {(uint)payloadKind}");
         if (!UIAbi.TryEventPayload((uint)@event, (uint)phase, out uint expected))
             throw Malformed($"no {@event} {phase} action is published");
         if ((uint)payloadKind != expected)
@@ -283,7 +279,6 @@ internal static partial class UIWire
             UIActionPayloadKind.Scroll => new UIActionPayload.Scroll(
                 new Vector2(ReadF32(data, 0, "scroll delta"), ReadF32(data, 4, "scroll delta"))
             ),
-            UIActionPayloadKind.Pinch => ReadPinch(data),
             UIActionPayloadKind.Focus => new UIActionPayload.Focus(ReadOptionalElementId(data.Slice(0, 24))),
             UIActionPayloadKind.Value => new UIActionPayload.Value(
                 ReadValue(message, envelope, data.Slice(0, ValueBytes))
@@ -314,18 +309,6 @@ internal static partial class UIWire
                 (uint)UIWheelDeltaMode.Page,
                 "wheel delta mode"
             )
-        );
-    }
-
-    private static UIActionPayload ReadPinch(ReadOnlySpan<byte> data)
-    {
-        float scale = ReadF32(data, 8, "pinch scale");
-        if (scale <= 0.0f)
-            throw Malformed("pinch scale is not positive");
-        return new UIActionPayload.Pinch(
-            new Vector2(ReadF32(data, 0, "pinch center"), ReadF32(data, 4, "pinch center")),
-            scale,
-            ReadF32(data, 12, "pinch rotation")
         );
     }
 

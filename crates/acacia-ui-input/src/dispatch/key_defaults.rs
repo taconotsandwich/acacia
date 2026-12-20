@@ -1,6 +1,5 @@
 use std::borrow::Cow;
 
-use acacia_ui_api::input_port::UIInputKeyTransition;
 use acacia_ui_mount::systems::push_node_event;
 
 use super::*;
@@ -26,7 +25,7 @@ pub(crate) fn key_defaults<'a>(
             text_events: keyboard
                 .text_events
                 .iter()
-                .filter(|event| !matches!(event, acacia_ui_api::input_port::UIInputTextEvent::KeyText(_)))
+                .filter(|event| !matches!(event, UIInputTextEvent::KeyText(_)))
                 .cloned()
                 .collect(),
             composition: keyboard.composition.clone(),
@@ -56,8 +55,8 @@ fn publish_key(
     event: &UIInputKeyTransition,
 ) -> Option<u64> {
     let store = world.get_resource::<UIDocumentStore>()?;
-    let screens = world.get_resource::<UIScreenStack>();
-    let canvas = navigate::answering_canvas_with_screens(&store, screens.as_deref(), canvases)?;
+    let osk = world.get_resource::<super::super::osk::UIOnScreenKeyboard>();
+    let canvas = navigate::answering_canvas(&store, osk.as_deref(), canvases)?;
     let state = store.get(canvas)?;
     let target = state
         .focused_node

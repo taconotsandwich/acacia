@@ -96,10 +96,6 @@ fn nothing_ends(world: &World, case: &str) {
                 | (UIEventId::DragOver, UIEventPhase::End)
                 | (UIEventId::Drag, UIEventPhase::End)
                 | (UIEventId::Drag, UIEventPhase::Cancel)
-                | (UIEventId::Pan, UIEventPhase::End)
-                | (UIEventId::Pan, UIEventPhase::Cancel)
-                | (UIEventId::Pinch, UIEventPhase::End)
-                | (UIEventId::Pinch, UIEventPhase::Cancel)
         )),
         "{case}: losing focus ends nothing the pointer holds, got {kinds:?}"
     );
@@ -173,54 +169,6 @@ fn a_drag_held_through_focus_loss_drops_on_its_release() {
     drag_frame(&mut world, [130.0, 30.0], false);
     assert_eq!(drag_action(&world, (UIEventId::DragOver, UIEventPhase::End)).0, target);
     assert_eq!(drag_action(&world, (UIEventId::Drag, UIEventPhase::End)).0, source);
-}
-
-#[test]
-fn a_pan_or_pinch_held_through_focus_loss_ends_when_its_contacts_lift() {
-    for pinch in [false, true] {
-        let (mut world, _) = gesture_canvas("", "");
-        let initial = if pinch {
-            vec![(1, [40.0, 40.0], true), (2, [120.0, 120.0], true)]
-        } else {
-            vec![(1, [120.0, 20.0], true)]
-        };
-        let moved = if pinch {
-            vec![(1, [20.0, 20.0], true), (2, [140.0, 140.0], true)]
-        } else {
-            vec![(1, [120.0, 60.0], true)]
-        };
-        drive_contacts(&mut world, &initial);
-        route_frame(&mut world);
-        drive_contacts(&mut world, &moved);
-        route_frame(&mut world);
-        let (start, end) = if pinch {
-            (
-                (UIEventId::Pinch, UIEventPhase::Start),
-                (UIEventId::Pinch, UIEventPhase::End),
-            )
-        } else {
-            (
-                (UIEventId::Pan, UIEventPhase::Start),
-                (UIEventId::Pan, UIEventPhase::End),
-            )
-        };
-        assert!(frame_kinds(&world).contains(&start));
-
-        lose_focus(&mut world, false);
-        nothing_ends(&world, &format!("{start:?}"));
-
-        let lifted: Vec<_> = moved
-            .iter()
-            .map(|&(slot, position, _)| (slot, position, false))
-            .collect();
-        drive_contacts(&mut world, &lifted);
-        route_frame(&mut world);
-        assert!(
-            frame_kinds(&world).contains(&end),
-            "lifting the contacts ends the gesture, got {:?}",
-            frame_kinds(&world)
-        );
-    }
 }
 
 #[test]

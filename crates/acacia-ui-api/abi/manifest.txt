@@ -8,8 +8,8 @@
 # file changes whenever the bytes on the wire change.
 
 schema_version 0
-types 168
-events 54
+types 167
+events 46
 
 primitive u8 size=1 align=1 lifetime=inline
 
@@ -615,12 +615,6 @@ record UIActionScroll size=8 align=4 lifetime=inline
   field delta_x: f32 offset=0 size=4 align=4 constraint=finite lifetime=inline
   field delta_y: f32 offset=4 size=4 align=4 constraint=finite lifetime=inline
 
-record UIActionPinch size=16 align=4 lifetime=inline
-  field center_x: f32 offset=0 size=4 align=4 constraint=finite lifetime=inline
-  field center_y: f32 offset=4 size=4 align=4 constraint=finite lifetime=inline
-  field scale: f32 offset=8 size=4 align=4 constraint=finite lifetime=inline
-  field rotation_radians: f32 offset=12 size=4 align=4 constraint=finite lifetime=inline
-
 record UIActionCommand size=48 align=8 lifetime=arena
   field action: UIActionId offset=0 size=4 align=4 lifetime=inline
   field argument: UIOptionValue offset=8 size=40 align=8 lifetime=arena
@@ -647,7 +641,6 @@ enum UIActionPayloadKind size=4 align=4 repr=u32 lifetime=inline
   variant Mount = 1
   variant Pointer = 2
   variant Scroll = 3
-  variant Pinch = 4
   variant Focus = 5
   variant Value = 6
   variant Command = 7
@@ -660,7 +653,6 @@ union UIActionPayload size=128 align=8 discriminant=UIActionPayloadKind payload_
   variant Mount = 1 payload=UIActionMount
   variant Pointer = 2 payload=UIPointerFacts
   variant Scroll = 3 payload=UIActionScroll
-  variant Pinch = 4 payload=UIActionPinch
   variant Focus = 5 payload=UIOptionElementId
   variant Value = 6 payload=UIValue
   variant Command = 7 payload=UIActionCommand
@@ -674,8 +666,6 @@ enum UIEventId size=4 align=4 repr=u32 lifetime=inline
   variant Press = 2
   variant Click = 3
   variant Scroll = 4
-  variant Pan = 5
-  variant Pinch = 6
   variant Focus = 7
   variant Change = 8
   variant Command = 9
@@ -1091,14 +1081,6 @@ event Press Cancel payload=Pointer
 event Click End payload=Pointer
 event Scroll Update payload=Scroll
 event Scroll End payload=None
-event Pan Start payload=Pointer
-event Pan Update payload=Pointer
-event Pan End payload=Pointer
-event Pan Cancel payload=Pointer
-event Pinch Start payload=Pinch
-event Pinch Update payload=Pinch
-event Pinch End payload=Pinch
-event Pinch Cancel payload=Pinch
 event Focus Start payload=Focus
 event Focus End payload=Focus
 event Change End payload=Value

@@ -29,7 +29,7 @@ pub mod plugin;
 #[cfg(feature = "action-maps")]
 pub mod processor;
 pub mod text_edit_keys;
-pub mod ui_port_sync;
+pub mod ui_bridge;
 // `test-support` implies `action-maps`; the bare-`test` arm has to say so
 // too, or `--no-default-features` would compile this against a missing layer.
 #[cfg(any(all(test, feature = "action-maps"), feature = "test-support"))]
@@ -51,7 +51,7 @@ pub mod snapshot;
 #[cfg(feature = "action-maps")]
 pub mod ui_actions;
 
-pub use acacia_input_core::{control_path, cursor, hash, layout, pointer, provider, raw, types};
+pub use acacia_input_core::{control_path, cursor, hash, layout, pointer, provider, raw, types, window_feed};
 
 pub use acacia_input_core::Key;
 #[cfg(feature = "action-maps")]
@@ -62,6 +62,7 @@ pub use control_path::{ActionId, ControlId, ControlPathInterner, InputDeviceId, 
 #[cfg(feature = "action-maps")]
 pub use controls::{InputAction, InputActionMap, InputActionValue, InputMapFrame};
 pub use cursor::{CursorMode, CursorState};
+pub use gesture::{GesturePhase, PanGesture, PinchGesture};
 #[cfg(feature = "action-maps")]
 pub use intent_log::{InputIntent, IntentLog};
 #[cfg(feature = "action-maps")]
@@ -73,7 +74,7 @@ pub use mapping::ActionMapSet;
 pub use plugin::ActionPhaseEvent;
 #[cfg(feature = "action-maps")]
 pub use plugin::{ActionEvent, ControlSchemeChanged, FixedInput, InputActionEvent, InputUnpairedDeviceUse};
-pub use plugin::{InputPlugin, InputPollError, InputResource, InputValueLocation};
+pub use plugin::{INPUT_POLL_SET, InputPlugin, InputPollError, InputResource, InputValueLocation};
 pub use provider::{
     InputProvider, InputProviderRegistry, InputResolution, ProviderActionEvent, QueuedInputEvent, RawInputEvent,
 };
@@ -84,7 +85,6 @@ pub use types::{
     CustomValueFieldSchema, CustomValueSchema, GamepadModel, GamepadStick, InputControlBindingKind, InputValue,
     InputValueKind, custom_value_schema_hash, custom_value_type_id,
 };
-pub use ui_port_sync::{sync_world_ui_context_and_cursor, sync_world_ui_input_port, ui_context_and_cursor_sync_system};
 
 pub mod script;
 

@@ -5,7 +5,7 @@
 //! new therefore adds a row to the event table and leaves this union alone; a
 //! shape is appended here only when no existing one can carry the facts.
 
-use crate::abi::{AbiDecodeError, AbiPayload8, UIReserved32};
+use crate::abi::{AbiPayload8, UIReserved32};
 use crate::ids::{UIActionId, UIElementId};
 use crate::input::{UIPointerFacts, UIWheelDeltaMode};
 use crate::navigation::UIPopupReason;
@@ -27,40 +27,6 @@ crate::abi_record! {
         pub delta_x: f32,
         /// Vertical movement in logical window units.
         pub delta_y: f32,
-    }
-}
-
-crate::abi_record! {
-    /// Pinch state carried by the pinch events.
-    pub struct UIActionPinch {
-        /// Gesture center, horizontal, in logical window units.
-        pub center_x: f32,
-        /// Gesture center, vertical, in logical window units.
-        pub center_y: f32,
-        /// Scale relative to the gesture start; always positive.
-        pub scale: f32,
-        /// Rotation relative to the gesture start, in radians.
-        pub rotation_radians: f32,
-    }
-    validate(this) {
-        if this.scale <= 0.0 {
-            return Err(AbiDecodeError::OutOfRange {
-                record: "UIActionPinch",
-                field: "scale",
-            });
-        }
-    }
-}
-
-impl UIActionPinch {
-    /// The neutral pinch state at `center`.
-    pub const fn identity(center_x: f32, center_y: f32) -> Self {
-        Self {
-            center_x,
-            center_y,
-            scale: 1.0,
-            rotation_radians: 0.0,
-        }
     }
 }
 
@@ -127,12 +93,10 @@ crate::abi_union! {
             None = 0,
             /// Mount and unmount state.
             Mount = 1 (mount: UIActionMount),
-            /// Pointer facts. A pan's start, end, and cancel carry zero delta.
+            /// Pointer facts.
             Pointer = 2 (facts: UIPointerFacts),
             /// Wheel or trackpad movement.
             Scroll = 3 (scroll: UIActionScroll),
-            /// Pinch state.
-            Pinch = 4 (pinch: UIActionPinch),
             /// The element focus moved to or from.
             Focus = 5 (related: UIOptionElementId),
             /// The new value of the property the envelope's subject names.

@@ -42,8 +42,6 @@ internal static class EngineEventId
     internal const ushort UIPress = 0x0502;
     internal const ushort UIClick = 0x0503;
     internal const ushort UIScroll = 0x0504;
-    internal const ushort UIPan = 0x0505;
-    internal const ushort UIPinch = 0x0506;
     internal const ushort UIFocus = 0x0507;
     internal const ushort UIChange = 0x0508;
     internal const ushort UICommand = 0x0509;

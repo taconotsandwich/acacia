@@ -6,10 +6,15 @@
 //! the host elements it is mounted at as it reaches the parents of a hovered
 //! item, as does a wheel none of the canvas's own boxes takes.
 
-use acacia_ui_api::UIPointerButton;
-use acacia_ui_api::input_port::{UIInputDeviceKind, UITextInputPurpose};
-use acacia_ui_mount::screen_flow::UIScreenStack;
-use acacia_ui_mount::systems::window_hit::{UICanvasTarget, UIWindowPointing, canvas_target_at};
+use acacia_input::gesture::{
+    GesturePermissions, SurfaceContact, SurfaceEnv, SurfaceGestureEvent, SurfacePanned, SurfacePointerSample,
+};
+use acacia_input::ui_bridge::InputDeviceKind;
+use acacia_ui_api::{UIPointerButton, UIPointerButtons, UIPointerFacts, UIUnitScalar};
+use acacia_ui_mount::systems::window_hit::{UICanvasTarget, UIPointerSample, UIWindowPointing, canvas_target_at};
+use acacia_window::TextInputPurpose;
+
+use super::frame_builder::{GestureHost, pointer_kind_to_feed, pointer_type_from_feed};
 
 use super::publish::invoke_pointer;
 use super::reduce;
@@ -17,7 +22,7 @@ use super::routing::RoutedFrame;
 use super::scrolling::Scrolling;
 use super::system::WindowAnswer;
 use super::*;
-use super::{drag, focus, navigate, popup, shortcut, window};
+use super::{drag, focus, navigate, popup, window};
 
 mod key_defaults;
 mod keys;
@@ -33,7 +38,7 @@ pub(super) fn route_step(
     canvases: &[acacia_core::Entity],
     time: Option<&acacia_app::Time>,
     step: super::routing::InputStep<'_>,
-    port: &mut UIInputPort,
+    gestures: &mut GestureHost<'_>,
 ) -> Option<WindowAnswer> {
     let super::routing::InputStep {
         pointers,
@@ -51,9 +56,10 @@ pub(super) fn route_step(
                 .as_deref()
                 .and_then(|captures| captures.canvas_holding(window, pointer))
         };
+        let hit_samples: Vec<UIPointerSample> = pointers.all.iter().map(UIInputPointerFrame::hit_sample).collect();
         world
             .get_resource::<UIDocumentStore>()
-            .map(|store| UIWindowPointing::read(world, frame_context, &store, canvases, &pointers.all, held))
+            .map(|store| UIWindowPointing::read(world, frame_context, &store, canvases, &hit_samples, held))
             .unwrap_or_default()
     };
 
@@ -71,7 +77,7 @@ pub(super) fn route_step(
         cursor_request: None,
         focus_took: None,
         hover_stale: false,
-        text_input_purpose: UITextInputPurpose::default(),
+        text_input_purpose: TextInputPurpose::default(),
         cancel_unconsumed: false,
         osk_keys: Vec::new(),
         osk_open: None,
@@ -91,13 +97,11 @@ pub(super) fn route_step(
         let mut window_menus = resources.borrow_mut::<acacia_window::WindowMenus>();
         let mut store = resources.borrow_mut::<UIDocumentStore>()?;
         let mut captures = resources.borrow_mut::<UIPointerCapture>()?;
-        let screens = resources.borrow::<UIScreenStack>();
         let osk = resources.borrow::<super::osk::UIOnScreenKeyboard>();
-        let screens_ref = screens.as_deref();
-        let active_osk_canvas = osk.as_deref().and_then(|res| res.active_canvas(window));
-        let allow_gamepad_osk = (active_device_kind == UIInputDeviceKind::Gamepad
-            || port.active_device_kind() == UIInputDeviceKind::Gamepad)
-            && !super::osk::is_native_touch_osk_active(world, window, port);
+        let osk_ref = osk.as_deref();
+        let active_osk_canvas = osk_ref.and_then(|res| res.active_canvas(window));
+        let allow_gamepad_osk =
+            active_device_kind == InputDeviceKind::Gamepad && !super::osk::is_native_touch_osk_active(world, window);
 
         let popups = popup::stack(&store, canvases);
         let escape_for_composition = takes_keys
@@ -112,20 +116,12 @@ pub(super) fn route_step(
                 })
             });
         let escape_for_popup = takes_keys && keyboard.cancel && !escape_for_composition && popups.dismisses_on_escape();
-        let key_recipient = navigate::answering_canvas_with_screens(&store, screens_ref, canvases);
-        let navigating = navigate::plan(&store, screens_ref, canvases, keyboard.navigation);
-        let commanding = shortcut::answering_canvas(
-            &store,
-            screens_ref,
-            canvases,
-            keyboard,
-            escape_for_composition || escape_for_popup,
-        );
+        let key_recipient = navigate::answering_canvas(&store, osk_ref, canvases);
+        let navigating = navigate::plan(&store, osk_ref, canvases, keyboard.navigation);
         let keys = keys::Keys {
             keyboard,
             key_recipient,
             navigating,
-            commanding,
             time,
             allow_gamepad_osk,
             active_osk_canvas,
@@ -143,7 +139,7 @@ pub(super) fn route_step(
         let mut stopped = vec![false; pointers.all.len()];
 
         for &entity in canvases {
-            let covered = focus::settle::covered_with_screens(&store, screens_ref, entity);
+            let covered = navigate::canvas_covered(&store, osk_ref, entity);
             let Some(state) = store.get_mut(entity) else {
                 continue;
             };
@@ -262,7 +258,7 @@ pub(super) fn route_step(
             pointer::hold(state, stream.as_mut(), &routed, &primary, extend);
 
             let runtime_viewport = screen_camera_viewport_for_state(state, &frame_context.camera_viewports);
-            let dragged = drag::recognize(state, stream.as_mut(), &routed, port);
+            let dragged = drag::recognize(state, stream.as_mut(), &routed, gestures);
             let menu = captures.menu_on(window, pointer.pointer, entity);
             let clicked_node = {
                 let mut select_host = window_menus.as_deref_mut().map(|menus| select::SelectMenuHost {
@@ -308,7 +304,7 @@ pub(super) fn route_step(
                     state,
                     stream.as_mut(),
                     &routed,
-                    port,
+                    gestures,
                     Contacts {
                         dragged,
                         primary: pointer.pointer,
@@ -419,7 +415,7 @@ pub(super) fn route_step(
         if popup_closed_by_escape {
             answer.any_focused_input = false;
             answer.candidate_area = None;
-            answer.text_input_purpose = UITextInputPurpose::default();
+            answer.text_input_purpose = TextInputPurpose::default();
             for &entity in canvases {
                 let Some(state) = store.get(entity) else {
                     continue;
@@ -458,7 +454,7 @@ struct StateGestureEnv<'a> {
     state: &'a MountedUIInstance,
 }
 
-impl UIGestureEnv for StateGestureEnv<'_> {
+impl SurfaceEnv for StateGestureEnv<'_> {
     fn accepts_input(&self, node: u32) -> bool {
         node_accepts_input(self.state, node)
     }
@@ -518,11 +514,11 @@ fn recognize_canvas_gestures(
     state: &mut MountedUIInstance,
     mut stream: Option<&mut UIActionSink<'_>>,
     frame: &RoutedFrame<'_>,
-    port: &mut UIInputPort,
+    gestures: &mut GestureHost<'_>,
     mut contacts_held: Contacts<'_>,
     tapped_nodes: &mut Vec<u32>,
     mut select_host: Option<&mut select::SelectMenuHost<'_>>,
-) -> UIPanned {
+) -> SurfacePanned {
     let dragged = contacts_held.dragged;
     let mut contacts = Vec::new();
     for pointer in frame.pointers {
@@ -540,77 +536,69 @@ fn recognize_canvas_gestures(
             .position(pointer.pointer)
             .and_then(|point| super::tree::disclosure(state, node, point))
             .is_some();
-        contacts.push(UIGestureContactInput {
-            pointer: pointer.pointer,
-            pointer_type: pointer.pointer_type,
+        contacts.push(SurfaceContact {
+            pointer: pointer.pointer.value(),
+            kind: pointer_kind_to_feed(pointer.pointer_type),
             node,
             position: pointer.position,
-            buttons: pointer.buttons,
-            pressure: pointer.pressure,
             click_count: pointer.click_count.max(1),
             down: true,
-            held: pointer.any_held,
             disclosure,
             spent_by_drag: dragged == Some(pointer.pointer),
-            can_pan_x: permissions.pan_x(),
-            can_pan_y: permissions.pan_y(),
-            can_pinch: permissions.pinch(),
+            permissions: GesturePermissions {
+                pan_x: permissions.pan_x(),
+                pan_y: permissions.pan_y(),
+                pinch: permissions.pinch(),
+            },
         });
     }
 
+    let samples: Vec<SurfacePointerSample> = frame
+        .pointers
+        .iter()
+        .map(|p| SurfacePointerSample {
+            pointer: p.pointer.value(),
+            position: (!p.away).then_some(p.position),
+            delta: p.delta,
+            any_held: p.any_held,
+            canceled: p.cancel.is_some(),
+            click_count: p.click_count,
+        })
+        .collect();
+
     let output = {
         let env = StateGestureEnv { state };
-        port.recognize_gestures(canvas_key(frame.canvas), frame.pointers, &contacts, &env)
+        gestures.with_recognizer(|rec| rec.recognize_surface(canvas_key(frame.canvas), &samples, &contacts, &env))
     };
 
     for event in output.events {
         match event {
-            UIGestureEvent::Pinch {
-                phase,
-                node,
-                pointers,
-                pinch,
-            } => {
-                if phase == UIEventPhase::Start {
-                    contacts_held.take_over(state, stream.as_deref_mut(), frame, &pointers);
-                }
-                push_ui_event(
-                    state,
-                    stream.as_deref_mut(),
-                    frame.canvas,
-                    UIActionSource::new(state, node),
-                    frame.window,
-                    UIEventId::Pinch.at(phase),
-                    frame.modifiers,
-                    UIActionPayloadData::Pinch(pinch),
-                );
+            SurfaceGestureEvent::PinchStarted { pointers } => {
+                let ids = [UIPointerId::new(pointers[0]), UIPointerId::new(pointers[1])];
+                contacts_held.take_over(state, stream.as_deref_mut(), frame, &ids);
             }
-            UIGestureEvent::Pan { phase, node, facts } => {
-                if phase == UIEventPhase::Start {
-                    contacts_held.take_over(state, stream.as_deref_mut(), frame, &[facts.pointer]);
-                }
-                push_ui_event(
-                    state,
-                    stream.as_deref_mut(),
-                    frame.canvas,
-                    UIActionSource::new(state, node),
-                    frame.window,
-                    UIEventId::Pan.at(phase),
-                    frame.modifiers,
-                    UIActionPayloadData::Pointer(facts),
-                );
+            SurfaceGestureEvent::PanStarted { pointer } => {
+                contacts_held.take_over(state, stream.as_deref_mut(), frame, &[UIPointerId::new(pointer)]);
             }
-            UIGestureEvent::Tap {
-                node,
-                disclosure,
-                facts,
-            } => {
+            SurfaceGestureEvent::Tap(tap) => {
+                let facts = UIPointerFacts {
+                    pointer: UIPointerId::new(tap.pointer),
+                    pointer_type: pointer_type_from_feed(tap.kind),
+                    button: UIPointerButton::Primary,
+                    buttons: UIPointerButtons::EMPTY,
+                    window_x: tap.position[0],
+                    window_y: tap.position[1],
+                    delta_x: 0.0,
+                    delta_y: 0.0,
+                    pressure: UIUnitScalar::ZERO,
+                    click_count: tap.click_count.max(1),
+                };
                 let key = UIEventId::Click.at(UIEventPhase::End);
                 push_ui_event(
                     state,
                     stream.as_deref_mut(),
                     frame.canvas,
-                    UIActionSource::new(state, node),
+                    UIActionSource::new(state, tap.node),
                     frame.window,
                     key,
                     frame.modifiers,
@@ -618,24 +606,24 @@ fn recognize_canvas_gestures(
                 );
                 let activation = acacia_ui_mount::mounted::interaction::PointerActivation {
                     position: frame.position(facts.pointer),
-                    pressed_disclosure: disclosure,
+                    pressed_disclosure: tap.disclosure,
                 };
                 if let Some(event) = stream.as_deref().and_then(UIActionSink::pending_default) {
-                    super::default_action::hold_activation(state, event, frame.modifiers, node, Some(activation));
+                    super::default_action::hold_activation(state, event, frame.modifiers, tap.node, Some(activation));
                 } else if invoke_pointer(
                     state,
                     stream.as_deref_mut(),
                     frame.canvas,
                     frame.window,
                     frame.modifiers,
-                    node,
+                    tap.node,
                     activation,
                     select_host.as_deref_mut(),
                     false,
                 ) {
-                    tapped_nodes.push(node);
+                    tapped_nodes.push(tap.node);
                 }
-                pointer::double_click(state, stream.as_deref_mut(), frame, node, facts);
+                pointer::double_click(state, stream.as_deref_mut(), frame, tap.node, facts);
             }
         }
     }

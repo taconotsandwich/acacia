@@ -8,15 +8,20 @@ use super::*;
 use crate::test_support::key_order::one_frame;
 
 #[test]
-fn a_held_shortcut_asks_for_its_command_once_per_repeat() {
-    let (mut world, canvas) = navigation_world(COMMAND_PAGE);
-    let save = node_index(&world, canvas, "#save");
+fn a_held_key_emits_key_down_once_per_repeat_without_firing_aria_keyshortcuts() {
+    let (mut world, _canvas) = navigation_world(COMMAND_PAGE);
 
     one_frame(
         &mut world,
         AWAY_FROM_EVERYTHING,
         &[presses("ControlLeft", 1), presses("KeyS", 3)],
     );
-    let save_command = (canvas, save, acacia_ui_api::UIActionId::from_name("--save"));
-    assert_eq!(commands(&world), vec![save_command; 3]);
+    assert_eq!(commands(&world), Vec::new());
+    let key_downs = world
+        .resource::<acacia_events::EngineEventQueue>()
+        .current_frame_ui_actions()
+        .iter()
+        .filter(|record| record.event.what() == (UIEventId::Key, UIEventPhase::Start))
+        .count();
+    assert_eq!(key_downs, 3, "three KeyS repeats");
 }
