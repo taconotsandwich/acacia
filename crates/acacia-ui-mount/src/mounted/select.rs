@@ -10,10 +10,11 @@ use std::collections::HashMap;
 use std::ops::Range;
 use std::sync::{Arc, Mutex, PoisonError};
 
+use acacia_text::Direction;
+use acacia_text::direction::first_strong_direction;
 use acacia_ui_api::UIStateId;
 use acacia_ui_style::selector::participates_in_auto_directionality;
-use acacia_ui_style::{CanonicalSelector, Declaration, Direction, DomAccess, PseudoState};
-use acacia_ui_text::direction::first_strong_direction;
+use acacia_ui_style::{CanonicalSelector, Declaration, DomAccess, PseudoState};
 
 use super::{MountedDom, MountedUIInstance};
 

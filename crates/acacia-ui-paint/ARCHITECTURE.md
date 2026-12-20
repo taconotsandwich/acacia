@@ -67,8 +67,8 @@ Package: `acacia-ui`. Zone: runtime.
 2. `ui_gpu_upload_system` ensures pipelines for every target format,
    works out the layer plans, resolves images and writes instances,
    view matrices and composite uniforms into the frame slot.
-3. The UI render features add passes to the render graph; world UI is
-   prepared by the 2D renderer through `prepare_world_ui_passes`.
+3. The UI render features add passes; `prepare_world_ui_passes` feeds the 2D pass,
+   and `AcaciaUIWorldSpaceFeature` interleaves `WorldTextDrawList` otherwise.
 
 ## Invariants and decisions
 
@@ -107,7 +107,7 @@ Package: `acacia-ui`. Zone: runtime.
 
 - `acacia-render`, `acacia-gpu`, `acacia-rhi`, `acacia-shader`: render
   graph, device and shader library.
-- `acacia-ui-api` (style and element records), `acacia-ui-text` (glyph
+- `acacia-ui-api` (style and element records), `acacia-text` (glyph
   atlas), `acacia-image`, `acacia-loader`, `acacia-window`,
   `acacia-ecs`, `acacia-core`, `acacia-value`, `bytemuck`, `glam`.
 - `build.rs` mirrors the minified `shaders/` into `OUT_DIR`.

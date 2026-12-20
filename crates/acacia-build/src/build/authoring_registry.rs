@@ -14,12 +14,16 @@ pub(super) fn register_authoring_ecs_components(app: &mut acacia_app::App) {
     acacia_node::register_node_runtime_components(&mut app.world);
 
     #[cfg(feature = "acacia-rendering")]
-    if app
-        .world
-        .get_resource::<acacia_render::CameraViewportProviders>()
-        .is_none()
     {
-        app.add_resource(acacia_render::CameraViewportProviders::new());
+        if app
+            .world
+            .get_resource::<acacia_render::CameraViewportProviders>()
+            .is_none()
+        {
+            app.add_resource(acacia_render::CameraViewportProviders::new());
+        }
+        app.world
+            .register_component::<acacia_render::TextRenderer>("TextRenderer");
     }
 
     #[cfg(feature = "acacia-rendering3d")]
@@ -89,7 +93,6 @@ pub(super) fn register_authoring_ecs_components(app: &mut acacia_app::App) {
     #[cfg(feature = "acacia-ui")]
     {
         app.world.register_component::<acacia_ui::UICanvas>("UICanvas");
-        app.world.register_component::<acacia_ui::TextRenderer>("TextRenderer");
     }
 
     #[cfg(feature = "acacia-audio")]

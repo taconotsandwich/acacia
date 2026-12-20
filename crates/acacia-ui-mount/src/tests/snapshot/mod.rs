@@ -99,7 +99,7 @@ fn keyed_recycling_restores_full_typed_keys_and_compiled_template_identity() {
 
 #[test]
 fn asset_remount_restores_presentation_focus_popup_and_composition() {
-    use acacia_ui_text::{TextComposition, TextFieldOp, TextFieldPolicy};
+    use acacia_text::{TextComposition, TextFieldOp, TextFieldPolicy};
     let mut source = mount(MARKUP);
     let field_handle = source.element_handle("field").unwrap();
     let field = source.resolve(field_handle).unwrap();
@@ -130,7 +130,7 @@ fn asset_remount_restores_presentation_focus_popup_and_composition() {
         TextFieldPolicy::default(),
         TextFieldOp::Place {
             offset: 2,
-            affinity: acacia_ui_text::TextAffinity::Downstream,
+            affinity: acacia_text::TextAffinity::Downstream,
             extend: false,
         },
     );

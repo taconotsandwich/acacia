@@ -19,7 +19,7 @@ use acacia_loader::AssetServer;
 
 use {acacia_ui_paint::BatchKind, acacia_ui_paint::UIDrawList, acacia_ui_paint::UITextInstance};
 
-use acacia_ui_text::{FontSystem, GlyphAtlas};
+use acacia_text::{FontSystem, GlyphAtlas};
 
 use acacia_window::PRIMARY_WINDOW_ID;
 

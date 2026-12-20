@@ -8,8 +8,8 @@ publish = false
 [features]
 default = []
 authoring = ["acacia-render/authoring"]
-dimension-2d = ["acacia-ecs/dimension-2d"]
-dimension-3d = ["acacia-ecs/dimension-3d"]
+dimension-2d = ["acacia-ecs/dimension-2d", "acacia-render/dimension-2d"]
+dimension-3d = ["acacia-ecs/dimension-3d", "acacia-render/dimension-3d"]
 server = []
 shader-authoring = ["acacia-shader/authoring"]
 
@@ -25,7 +25,7 @@ acacia-loader = { path = "../acacia-loader", default-features = false, features 
 acacia-render = { path = "../acacia-render" }
 acacia-shader = { path = "../acacia-shader" }
 acacia-ui-api = { path = "../acacia-ui-api" }
-acacia-ui-text = { path = "../acacia-ui-text" }
+acacia-text = { path = "../acacia-text" }
 acacia-value = { path = "../acacia-value" }
 acacia-window = { path = "../acacia-window" }
 bytemuck = { workspace = true }

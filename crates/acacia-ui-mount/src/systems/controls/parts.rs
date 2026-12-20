@@ -7,11 +7,12 @@
 //! pointer mapping and part hover/active states.
 
 use acacia_core::{Color, Rect};
+use acacia_text::Direction;
 use acacia_ui_controls::ProgressDisplay;
 use acacia_ui_paint::UIRectInstance;
 use acacia_ui_style::{
-    Appearance, BackgroundImage, BorderStyle, ComputedStyle, Corners, Direction, Display, GeneratedContent,
-    LengthPercentage, LengthPercentageAuto, OutlineStyle, PseudoElement, Visibility,
+    Appearance, BackgroundImage, BorderStyle, ComputedStyle, Corners, Display, GeneratedContent, LengthPercentage,
+    LengthPercentageAuto, OutlineStyle, PseudoElement, Visibility,
 };
 
 use crate::geometry_cache::NodeGeometry;

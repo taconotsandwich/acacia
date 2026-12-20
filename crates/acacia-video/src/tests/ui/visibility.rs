@@ -49,7 +49,7 @@ fn lay_out(canvas: acacia_ui_mount::MountedUIInstance) -> acacia_ui_mount::Mount
         height: 540,
         ..WindowState::default()
     });
-    world.insert_resource(acacia_ui_text::FontSystem::new());
+    world.insert_resource(acacia_text::FontSystem::new());
     world.insert_resource(UIDocumentStore::new());
     let entity = world.spawn();
     world.resource_mut::<UIDocumentStore>().insert(entity, canvas);

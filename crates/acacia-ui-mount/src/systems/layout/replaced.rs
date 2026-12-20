@@ -2,13 +2,13 @@ use acacia_core::Entity;
 use acacia_gpu::{RenderTextureRegistry, RuntimeTextureRegistry};
 use acacia_loader::AssetServer;
 use acacia_rhi::Handle;
+use acacia_text::{FontSystem, PreparedText, TextAttributes, TextShaper};
 use acacia_ui_core::UIVectorImage;
 use acacia_ui_layout::{DirtyFlags, computed_to_taffy_for_element, establishes_fixed_containing_block};
 use acacia_ui_paint::{UIImageMetrics, UIImageSource};
 use acacia_ui_style::{
     BoxSizing, ComputedStyle, Display, GeneratedContent, LengthPercentage, LengthPercentageAuto, PseudoElement,
 };
-use acacia_ui_text::{FontSystem, PreparedText, TextAttributes, TextShaper};
 
 use crate::element_image::{UIElementImage, UIElementImages};
 use crate::mounted::{MountedDom, MountedUIInstance};

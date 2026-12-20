@@ -1,8 +1,7 @@
 //! Inline-box edge metrics, fragmentation breaks, and vertical-align baselines.
 
-use acacia_ui_style::{
-    BoxDecorationBreak, ComputedStyle, Direction, Display, Overflow, Position, PseudoElement, VerticalAlign,
-};
+use acacia_text::Direction;
+use acacia_ui_style::{BoxDecorationBreak, ComputedStyle, Display, Overflow, Position, PseudoElement, VerticalAlign};
 
 use crate::mounted::MountedUIInstance;
 use crate::systems::geometry::stacking::BoxKey;
@@ -247,7 +246,7 @@ impl FontBox {
 /// times its computed size. Its ascent and descent are on whole device
 /// pixels, as the `normal` line height built from them is.
 pub(super) fn font_box(state: &MountedUIInstance, style: &ComputedStyle, scale: f32) -> FontBox {
-    use acacia_ui_style::units::FontMetrics;
+    use acacia_text::FontMetrics;
 
     let metrics = state
         .font_metrics

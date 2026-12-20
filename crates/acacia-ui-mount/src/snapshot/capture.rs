@@ -86,7 +86,7 @@ pub fn capture(state: &MountedUIInstance) -> Result<Snapshot, UISnapshotError> {
                 address: address::require(state, *node)?,
                 anchor: selection.anchor(),
                 caret: selection.caret(),
-                upstream: selection.affinity() == acacia_ui_text::TextAffinity::Upstream,
+                upstream: selection.affinity() == acacia_text::TextAffinity::Upstream,
                 composition: field
                     .composition()
                     .map(|composition| (composition.preedit.clone(), composition.selection)),

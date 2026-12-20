@@ -11,7 +11,7 @@
 //! with the edges of the boxes it opens and closes.
 
 use acacia_core::Rect;
-use acacia_ui_text::{FontSystem, PreparedText};
+use acacia_text::{FontSystem, PreparedText};
 
 use crate::systems::geometry::stacking::BoxKey;
 

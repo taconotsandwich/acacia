@@ -215,7 +215,7 @@ fn new_fonts_restyle_the_ch_and_ex_lengths_and_nothing_else() {
         .state_mut()
         .computed_style
         .height = acacia_ui_style::LengthPercentageAuto::Px(42.0);
-    let fonts = acacia_ui_text::FontSystem::new().metrics_source();
+    let fonts = acacia_text::FontSystem::new().metrics_source();
     crate::systems::style::restyle_font_metric_readers(&mut state, &fonts);
     resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
 

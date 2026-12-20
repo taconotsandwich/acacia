@@ -4,6 +4,10 @@ use std::fmt;
 
 use acacia_core::Color;
 use acacia_curve::{Ease, StepPosition};
+use acacia_text::{
+    Direction, FontStyle, OverflowWrap, TextDecorationLine, TextDecorationStyle, TextDecorationThickness,
+    TextTransform, UnicodeBidi, WhiteSpace, WordBreak,
+};
 use acacia_ui_api::{UIBlendMode, UIFillRule, UIImageSampler, UIObjectFit};
 
 use crate::property::registry::descriptor;
@@ -11,14 +15,13 @@ use crate::property::registry::descriptor;
 use super::declaration::CssProperty;
 use super::{
     AlignContent, AlignItems, AnchorName, Appearance, AutoColor, BoxDecorationBreak, BoxSizing, ColorOrCurrent,
-    ContainIntrinsicBlockSize, ContainerType, CornerRadius, Cursor, Direction, Display, FillMode, FlexDirection,
-    FlexWrap, FontStyle, GeneratedContent, GeneratedContentPart, GridAutoFlow, GridEdge, GridTemplateAreas, Isolation,
-    IterationCount, JustifyContent, LengthPercentage, LengthPercentageAuto, LineHeight, ListStylePosition, MaskMode,
-    NavTarget, OutlineStyle, Overflow, OverflowAnchor, OverflowWrap, Overscroll, PlayState, PlaybackDirection,
-    PointerEvents, Position, PositionAnchor, ScrollBehavior, ScrollbarColors, ScrollbarGutter, ScrollbarWidth,
-    SvgPaint, TextAlignSpec, TextDecorationLine, TextDecorationSkipInk, TextDecorationStyle, TextDecorationThickness,
-    TextFit, TextFitMethod, TextOverflow, TextRendering, TextShadow, TextSpacing, TextTransform, TouchAction,
-    UnicodeBidi, UserSelect, Visibility, WhiteSpace, WordBreak, ZIndex,
+    ContainIntrinsicBlockSize, ContainerType, CornerRadius, Cursor, Display, FillMode, FlexDirection, FlexWrap,
+    GeneratedContent, GeneratedContentPart, GridAutoFlow, GridEdge, GridTemplateAreas, Isolation, IterationCount,
+    JustifyContent, LengthPercentage, LengthPercentageAuto, LineHeight, ListStylePosition, MaskMode, NavTarget,
+    OutlineStyle, Overflow, OverflowAnchor, Overscroll, PlayState, PlaybackDirection, PointerEvents, Position,
+    PositionAnchor, ScrollBehavior, ScrollbarColors, ScrollbarGutter, ScrollbarWidth, SvgPaint, TextAlignSpec,
+    TextDecorationSkipInk, TextFit, TextFitMethod, TextOverflow, TextRendering, TextShadow, TextSpacing, TouchAction,
+    UserSelect, Visibility, ZIndex,
 };
 use crate::MaterialSource;
 

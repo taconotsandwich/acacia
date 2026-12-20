@@ -32,7 +32,7 @@ fn shaped_runs(
     world: &World,
     entity: acacia_core::Entity,
     selector: &str,
-) -> Vec<acacia_ui_text::DecorationRun> {
+) -> Vec<acacia_text::DecorationRun> {
     let element = node_index(world, entity, selector);
     let store = world.resource::<UIDocumentStore>();
     let state = store

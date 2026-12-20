@@ -111,8 +111,8 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
     world.insert_resource(providers);
     world.insert_resource(UIFrameContext::default());
     world.insert_resource(UIDocumentStore::new());
-    world.insert_resource(acacia_ui_text::FontSystem::new());
-    world.insert_resource(acacia_ui_text::GlyphAtlas::new());
+    world.insert_resource(acacia_text::FontSystem::new());
+    world.insert_resource(acacia_text::GlyphAtlas::new());
     world.insert_resource(UIDrawList::new());
     world.insert_resource(UIOverlayDrawList::new());
     world.insert_resource(UIScreenCameraDrawList::new());

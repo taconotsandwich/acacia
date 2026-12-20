@@ -6,9 +6,10 @@
 //! selection mapped onto those runs.
 
 use acacia_core::Rect;
+use acacia_text::Direction;
+use acacia_text::{ShapedLine, TextAffinity, TextFieldState, TextSelection, clamp_grapheme_boundary};
 use acacia_ui_api::UIElementId;
-use acacia_ui_style::{Direction, Transform};
-use acacia_ui_text::{ShapedLine, TextAffinity, TextFieldState, TextSelection, clamp_grapheme_boundary};
+use acacia_ui_style::Transform;
 use acacia_window::{
     WindowAccessibilityActions, WindowAccessibilityNode, WindowAccessibilityNodeId, WindowAccessibilityRole,
     WindowAccessibilityTextDirection, WindowAccessibilityTextPosition, WindowAccessibilityTextRun,
@@ -54,7 +55,7 @@ pub(super) fn build_field_text_runs(
     let is_password = field_variant::is_password(view, control);
     let raw_value = state.direct_text_content(control).unwrap_or_default();
     let published_text = if is_password {
-        acacia_ui_text::mask_text(&raw_value)
+        acacia_text::mask_text(&raw_value)
     } else {
         raw_value.clone()
     };
@@ -257,12 +258,12 @@ pub(super) fn build_field_text_runs(
         .map_or_else(TextSelection::default, TextFieldState::selection)
         .clamped(&raw_value);
     let anchor_byte = if is_password {
-        acacia_ui_text::masked_offset(&raw_value, raw_selection.anchor())
+        acacia_text::masked_offset(&raw_value, raw_selection.anchor())
     } else {
         raw_selection.anchor()
     };
     let focus_byte = if is_password {
-        acacia_ui_text::masked_offset(&raw_value, raw_selection.caret())
+        acacia_text::masked_offset(&raw_value, raw_selection.caret())
     } else {
         raw_selection.caret()
     };

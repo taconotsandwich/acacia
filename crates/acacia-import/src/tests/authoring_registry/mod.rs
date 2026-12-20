@@ -56,7 +56,7 @@ fn authoring_registry_resolves_authorable_component_names() {
         "Tilemap3D",
         #[cfg(feature = "acacia-ui")]
         "UICanvas",
-        #[cfg(feature = "acacia-ui")]
+        #[cfg(feature = "acacia-rendering")]
         "TextRenderer",
         #[cfg(feature = "acacia-audio")]
         "AudioSource2D",

@@ -16,9 +16,9 @@
 
 use std::collections::HashMap;
 
+use acacia_text::ShapedText;
 use acacia_ui_layout::{DirtyFlags, computed_to_taffy, establishes_fixed_containing_block};
 use acacia_ui_style::{ComputedStyle, PseudoElement, damage_between};
-use acacia_ui_text::ShapedText;
 
 use super::MountedUIInstance;
 use crate::canvas_state::TextMeasureKey;

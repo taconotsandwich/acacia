@@ -33,10 +33,10 @@ fn select_text(world: &mut World, canvas: acacia_core::Entity, field: u32, ancho
     for (offset, extend) in [(anchor, false), (caret, true)] {
         state.live_node_mut(field).unwrap().text_field_mut().apply(
             &value,
-            acacia_ui_text::TextFieldPolicy::default(),
-            acacia_ui_text::TextFieldOp::Place {
+            acacia_text::TextFieldPolicy::default(),
+            acacia_text::TextFieldOp::Place {
                 offset,
-                affinity: acacia_ui_text::TextAffinity::Downstream,
+                affinity: acacia_text::TextAffinity::Downstream,
                 extend,
             },
         );
@@ -44,7 +44,7 @@ fn select_text(world: &mut World, canvas: acacia_core::Entity, field: u32, ancho
 }
 
 /// What the field focused on `canvas` has selected, and where its caret is.
-fn focused_selection(world: &World, canvas: acacia_core::Entity) -> acacia_ui_text::TextSelection {
+fn focused_selection(world: &World, canvas: acacia_core::Entity) -> acacia_text::TextSelection {
     world
         .resource::<UIDocumentStore>()
         .get(canvas)
@@ -149,7 +149,7 @@ fn a_field_focus_is_handed_back_to_keeps_its_selection_and_caret() {
     );
     assert_eq!(
         focused_selection(&world, canvas),
-        acacia_ui_text::TextSelection::new(1, 4, acacia_ui_text::TextAffinity::Downstream),
+        acacia_text::TextSelection::new(1, 4, acacia_text::TextAffinity::Downstream),
         "a field focus is handed back to should find its selection and caret where it left \
          them, as Slint's text input keeps them through a popup"
     );
@@ -173,7 +173,7 @@ fn a_field_focused_anew_starts_with_nothing_selected() {
     );
     assert_eq!(
         focused_selection(&world, canvas),
-        acacia_ui_text::TextSelection::default(),
+        acacia_text::TextSelection::default(),
         "a dialog opened again focuses its field anew, and a field focused anew starts with \
          nothing selected"
     );

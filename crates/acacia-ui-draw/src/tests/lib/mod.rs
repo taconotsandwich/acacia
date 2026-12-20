@@ -20,7 +20,6 @@ mod inline_spans;
 pub(crate) mod retained_collections;
 pub(crate) mod vector_image;
 pub(crate) mod vector_path;
-mod world_text;
 mod writable_text;
 include!("frame_scope_and_scratch.rs");
 include!("style.rs");
@@ -77,9 +76,9 @@ use {
     acacia_ui_paint::UIOverlayDrawList, acacia_ui_paint::UIScreenCameraDrawList, acacia_ui_paint::UIWorldSpaceDrawList,
 };
 
-use {acacia_ui_style::MediaEnvironment, acacia_ui_style::TextAlign};
+use {acacia_text::TextAlign, acacia_ui_style::MediaEnvironment};
 
-use acacia_ui_text::{FontSystem, GlyphAtlas};
+use acacia_text::{FontSystem, GlyphAtlas};
 
 use acacia_window::{PRIMARY_WINDOW_ID, WindowState};
 

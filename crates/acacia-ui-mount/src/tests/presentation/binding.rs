@@ -379,7 +379,7 @@ fn a_bound_write_to_the_focused_field_is_its_committed_value() {
     crate::systems::controls::field_edit::edit(
         &mut state,
         who,
-        acacia_ui_text::TextFieldOp::Commit("!"),
+        acacia_text::TextFieldOp::Commit("!"),
     );
     focus_on(&mut state, &mut queue, away);
     assert_eq!(changes(&queue), 1);

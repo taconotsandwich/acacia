@@ -1,14 +1,13 @@
 use crate::canvas_state::TextMeasureKey;
 use crate::mounted::generated::{GeneratedBox, GeneratedBoxes};
 use crate::mounted::{MountedDom, MountedUIInstance, line_height_in};
-use acacia_ui_layout::DirtyFlags;
-use acacia_ui_style::{
-    ComputedStyle, Direction, Display, FontStyle, LengthPercentage, Overflow, RangeClass, TextFit, TextOverflow,
-};
-use acacia_ui_text::{
+use acacia_text::{
     BreakPolicy, ClassedRange, FontMetricsSource, FontSystem, InlineFragment, InlinePreparation, LineOverflow,
     ShapedText, TextAttributes, TextShaper, fitted_size, prepare_inline_fragments,
 };
+use acacia_text::{Direction, FontStyle, RangeClass};
+use acacia_ui_layout::DirtyFlags;
+use acacia_ui_style::{ComputedStyle, Display, LengthPercentage, Overflow, TextFit, TextOverflow};
 use std::collections::{HashMap, hash_map::Entry};
 
 /// Round a candidate width to the nearest pixel for measure-cache keying.
@@ -489,9 +488,9 @@ pub(super) fn reshape_control_display_text(state: &mut MountedUIInstance, font_s
         let box_width = state.layout_tree.content_box(taffy_id).0;
         let mut field_style = state.style(control).clone();
         field_style.white_space = if crate::systems::controls::field_variant::is_multiline(state.view(), control) {
-            acacia_ui_style::WhiteSpace::PreWrap
+            acacia_text::WhiteSpace::PreWrap
         } else {
-            acacia_ui_style::WhiteSpace::Pre
+            acacia_text::WhiteSpace::Pre
         };
         let style = &field_style;
         // A control is the block container of the text it derives, so it states

@@ -48,6 +48,7 @@ pub mod target_settings;
 pub mod texture_upload;
 pub mod timestamp_frame;
 pub mod view_history;
+pub mod world_text;
 
 pub use allocator::{PhysicalResource, ResourceAllocations};
 pub use builder::PassBuilder;
@@ -122,6 +123,11 @@ pub use target_settings::RenderTargetSettings;
 pub use timestamp_frame::TimestampFrame;
 pub use view_history::{
     CurrentViewHistory, ViewHistoryStore, ViewKey, ViewShape, ViewState, ViewTarget, end_view_history_frame,
+};
+pub use world_text::{
+    AcaciaWorldTextFeature, FontAssets, TextRenderer, WORLD_TEXT_FEATURE_ID, WorldTextDrawEntry, WorldTextDrawList,
+    WorldTextGpu, collect_visible_world_text_entries, draw_world_text_entry, font_asset_sync_system,
+    register_text_renderer_descriptor, world_text_gpu_upload_system, world_text_prepare_system,
 };
 
 pub mod script;

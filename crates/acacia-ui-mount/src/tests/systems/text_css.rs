@@ -117,14 +117,14 @@ fn font_face_rule_loads_font_from_asset_server_and_resolves_alias() {
     ))
     .unwrap();
     let mut server = AssetServer::new();
-    server.register_loader(acacia_ui_text::FontLoader);
+    server.register_loader(acacia_text::FontLoader);
     let face_id = acacia_core::AssetId::new();
     let mut catalog = acacia_loader::DevelopmentCatalog::new();
-    catalog.register(face_id, "acacia.uitext.font", "fonts/face.ttf", Some("fonts/face.ttf"));
+    catalog.register(face_id, "acacia.text.font", "fonts/face.ttf", Some("fonts/face.ttf"));
     server.add_catalog(catalog);
-    let font_path = concat!(env!("CARGO_MANIFEST_DIR"), "/../acacia-ui-text/fonts/JetBrainsMono-Regular.ttf");
+    let font_path = concat!(env!("CARGO_MANIFEST_DIR"), "/../acacia-text/fonts/JetBrainsMono-Regular.ttf");
     let bytes = std::fs::read(font_path).expect("test font must exist");
-    let handle = server.load_from_bytes::<acacia_ui_text::Font>(face_id, &bytes);
+    let handle = server.load_from_bytes::<acacia_text::Font>(face_id, &bytes);
     assert_eq!(handle.state(), acacia_core::AssetState::Loaded);
 
     let mut font_assets = UIFontAssets::new();
@@ -133,8 +133,8 @@ fn font_face_rule_loads_font_from_asset_server_and_resolves_alias() {
     world.insert_resource(server);
     world.insert_resource(UIDocumentStore::new());
     world.insert_resource(font_assets);
-    world.insert_resource(acacia_ui_text::FontSystem::new());
-    world.insert_resource(acacia_ui_text::GlyphAtlas::new());
+    world.insert_resource(acacia_text::FontSystem::new());
+    world.insert_resource(acacia_text::GlyphAtlas::new());
 
     let mut state = build_test_state(&empty_doc(Vec::new()), None);
     state.stylesheets[0] = sheet;
@@ -142,6 +142,6 @@ fn font_face_rule_loads_font_from_asset_server_and_resolves_alias() {
     world.resource_mut::<UIDocumentStore>().insert(entity, state);
 
     crate::systems::text::ui_font_asset_sync_system(&mut world);
-    let fs = world.resource::<acacia_ui_text::FontSystem>();
+    let fs = world.resource::<acacia_text::FontSystem>();
     assert!(fs.resolve_family_name("MountedFace").is_some());
 }

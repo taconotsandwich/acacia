@@ -263,7 +263,7 @@ pub(super) fn restyle_root_font_readers(
 ///
 /// Which fonts are available says nothing about where an element sits, so
 /// this is a pass over the document rather than a walk down it.
-pub(crate) fn restyle_font_metric_readers(state: &mut MountedUIInstance, fonts: &acacia_ui_text::FontMetricsSource) {
+pub(crate) fn restyle_font_metric_readers(state: &mut MountedUIInstance, fonts: &acacia_text::FontMetricsSource) {
     if state.font_metrics.same_fonts(fonts) {
         return;
     }

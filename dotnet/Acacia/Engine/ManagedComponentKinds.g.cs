@@ -325,8 +325,8 @@ internal static partial class ComponentRegistry
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D
         RegisterNativeKind<global::Acacia.Engine.Navigation2D.NavMeshObstacle2D>(ManagedComponentKind.NavMeshObstacle2D);
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
-        RegisterNativeKind<global::Acacia.Engine.UI.TextRenderer>(ManagedComponentKind.TextRenderer);
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
+        RegisterNativeKind<global::Acacia.Engine.Rendering.TextRenderer>(ManagedComponentKind.TextRenderer);
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D
         RegisterNativeKind<global::Acacia.Engine.Particles3D.GpuParticleSystem3D>(ManagedComponentKind.GpuParticleSystem3D);
@@ -628,8 +628,8 @@ internal static partial class ComponentRegistry
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D
             ManagedComponentKind.NavMeshObstacle2D => new global::Acacia.Engine.Navigation2D.NavMeshObstacle2D(entity),
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
-            ManagedComponentKind.TextRenderer => new global::Acacia.Engine.UI.TextRenderer(entity),
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
+            ManagedComponentKind.TextRenderer => new global::Acacia.Engine.Rendering.TextRenderer(entity),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D
             ManagedComponentKind.GpuParticleSystem3D => new global::Acacia.Engine.Particles3D.GpuParticleSystem3D(entity),

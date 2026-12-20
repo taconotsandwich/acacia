@@ -9,8 +9,8 @@
 //! selection is.
 
 use acacia_core::Entity;
+use acacia_text::{TextAffinity, TextFieldOp, TextFieldState, TextSelection};
 use acacia_ui_api::{UIActionModifiers, UICommandError, UIElementId};
-use acacia_ui_text::{TextAffinity, TextFieldOp, TextFieldState, TextSelection};
 
 use super::element_of;
 use crate::action_events::UIActionSink;

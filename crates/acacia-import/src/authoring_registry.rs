@@ -81,6 +81,11 @@ pub fn authoring_components() -> AuthoringComponents {
         owners.insert(descriptor.descriptor.id, packages);
     }
 
+    #[cfg(feature = "acacia-rendering")]
+    register_owned(&mut registry, &mut owners, &["acacia-rendering"], |registry| {
+        acacia_render::register_text_renderer_descriptor(registry);
+    });
+
     #[cfg(feature = "acacia-rendering3d")]
     register_owned(&mut registry, &mut owners, &["acacia-rendering3d"], |registry| {
         acacia_render3d::camera_serde::register_camera_descriptor(registry);
@@ -126,7 +131,6 @@ pub fn authoring_components() -> AuthoringComponents {
     #[cfg(feature = "acacia-ui")]
     register_owned(&mut registry, &mut owners, &["acacia-ui"], |registry| {
         acacia_ui::register_ui_canvas_descriptor(registry);
-        acacia_ui::register_text_renderer_descriptor(registry);
     });
 
     #[cfg(feature = "acacia-audio")]

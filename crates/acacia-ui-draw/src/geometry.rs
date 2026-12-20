@@ -1,4 +1,5 @@
-use acacia_ui_style::{FilterOp, RangeClass, TextShadow};
+use acacia_text::RangeClass;
+use acacia_ui_style::{FilterOp, TextShadow};
 
 use super::decoration::Rules;
 use super::glyphs::{Ink, LineOrigin, push_line_glyphs, push_line_shadow, range_class};
@@ -360,7 +361,7 @@ pub(super) fn append_shaped_text(
     color: Color,
     selected: Option<&SelectedRun>,
 ) {
-    let text_offset_x = |line: &acacia_ui_text::ShapedLine| match positioning {
+    let text_offset_x = |line: &acacia_text::ShapedLine| match positioning {
         TextPositioning::Flow => line_text_offset_x(style.text_align, layout.width, shaped_line_width(line)),
         TextPositioning::Positioned => 0.0,
     };
@@ -458,7 +459,7 @@ pub(super) fn append_shaped_text(
 }
 
 fn all_foreground_glyphs_opaque(
-    lines: &[acacia_ui_text::ShapedLine],
+    lines: &[acacia_text::ShapedLine],
     style: &ComputedStyle,
     opacity: f32,
     color: Color,
@@ -497,7 +498,7 @@ fn append_decorations(
     geo: &mut NodeGeometry,
     style: &ComputedStyle,
     layout: &acacia_core::Rect,
-    line: &acacia_ui_text::ShapedLine,
+    line: &acacia_text::ShapedLine,
     ranges: &[RangeClass],
     text_offset_x: f32,
     opacity: f32,
@@ -521,7 +522,7 @@ fn append_decorations(
     }
 }
 
-pub(super) fn shaped_line_width(line: &acacia_ui_text::ShapedLine) -> f32 {
+pub(super) fn shaped_line_width(line: &acacia_text::ShapedLine) -> f32 {
     line.glyphs
         .iter()
         .map(|glyph| glyph.layout_x + glyph.advance_width)

@@ -1,7 +1,7 @@
 /// The advance width a shaped line occupies, which `ShapedText::width` does not
 /// report for inline-managed text (inline layout overwrites it with the node's
 /// box width).
-pub fn line_width(line: &acacia_ui_text::ShapedLine) -> f32 {
+pub fn line_width(line: &acacia_text::ShapedLine) -> f32 {
     line.glyphs
         .iter()
         .map(|glyph| glyph.layout_x + glyph.advance_width)

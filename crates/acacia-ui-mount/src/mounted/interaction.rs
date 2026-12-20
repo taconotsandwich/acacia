@@ -5,8 +5,8 @@
 //! the tree that holds it is the mounted instance. The state lives here, beside
 //! the instance that stores it; what it means stays with input.
 
+use acacia_text::TextSelection;
 use acacia_ui_api::{UIActionModifiers, UIElementId, UIPointerFacts, UIPointerId};
-use acacia_ui_text::TextSelection;
 
 /// What one canvas's drag is doing.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]

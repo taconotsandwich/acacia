@@ -4,18 +4,18 @@ use acacia_asset::{AssetKey, ImportRole, ImportTarget};
 
 use crate::support;
 
-// The copy importer takes TrueType and OpenType sources only with
-// `acacia-ui`, and then imports them as fonts once they parse as a face.
+// The copy importer takes TrueType and OpenType sources with
+// `acacia-rendering`, and imports them as fonts once they parse as a face.
 #[test]
 fn copy_importer_imports_font_and_cursor_binary_assets() {
     const BYTES: &str = "acacia.loader.bytes";
-    const FONT: &str = "acacia.uitext.font";
+    const FONT: &str = "acacia.text.font";
     let project = tempfile::tempdir().expect("create project directory");
     let asset_dir = project.path().join("assets");
     fs::create_dir(&asset_dir).expect("create asset directory");
 
-    let regular = include_bytes!("../../../acacia-ui-text/src/tests/fixtures/font-face/NotoSerif-Regular.ttf");
-    let bold_italic = include_bytes!("../../../acacia-ui-text/src/tests/fixtures/font-face/NotoSerif-BoldItalic.ttf");
+    let regular = include_bytes!("../../../acacia-text/src/tests/fixtures/font-face/NotoSerif-Regular.ttf");
+    let bold_italic = include_bytes!("../../../acacia-text/src/tests/fixtures/font-face/NotoSerif-BoldItalic.ttf");
     let files = [
         ("empty.cur", b"cursor-bytes".as_slice(), BYTES),
         ("font.eot", b"eot-bytes".as_slice(), BYTES),
@@ -30,7 +30,7 @@ fn copy_importer_imports_font_and_cursor_binary_assets() {
     }
 
     let target = ImportTarget::standard("linux", ImportRole::Client).expect("valid target");
-    let service = support::import_service(project.path(), target, &["acacia-ui"]);
+    let service = support::import_service(project.path(), target, &["acacia-rendering"]);
     let imported = service.import_all().expect("import font/cursor assets");
     assert_eq!(imported.len(), files.len());
 

@@ -52,7 +52,7 @@ acacia-script-rs = { path = "../acacia-script-rs", default-features = false, fea
 acacia-events = { path = "../acacia-events", default-features = false, features = ["std", "ecs"] }
 acacia-ui-input = { path = "../acacia-ui-input" }
 acacia-ui-script = { path = "../acacia-ui-script" }
-acacia-ui-text = { path = "../acacia-ui-text" }
+acacia-text = { path = "../acacia-text" }
 pollster.workspace = true
 acacia-ui-compiler = { path = "../acacia-ui-compiler", features = ["authoring"] }
 acacia-script-fields = { path = "../acacia-script-fields", default-features = false, features = ["std"] }

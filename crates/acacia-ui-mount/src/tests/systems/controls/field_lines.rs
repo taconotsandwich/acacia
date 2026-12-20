@@ -3,7 +3,7 @@
 //! sits. The caret and a press both read the line from there.
 
 use acacia_ecs::World;
-use acacia_ui_text::ShapedLine;
+use acacia_text::ShapedLine;
 
 use crate::mounted::UIDocumentStore;
 use crate::systems::controls::field_scroll::field_scroll;
@@ -272,7 +272,7 @@ fn selection_only_field_edit_marks_paint_dirty_without_rewriting_text() {
         .expect("field is live")
         .clear_dirty(acacia_ui_layout::DirtyFlags::all());
 
-    let change = crate::systems::controls::field_edit::apply_op(state, field, acacia_ui_text::TextFieldOp::SelectAll);
+    let change = crate::systems::controls::field_edit::apply_op(state, field, acacia_text::TextFieldOp::SelectAll);
     assert!(change.value.is_none());
     assert!(change.selection_moved);
     assert!(

@@ -33,7 +33,7 @@ fn ui_app(gpu: &GpuDevice, camera2d_jobs: bool) -> (App, FrameTarget, Entity) {
     );
     look_at_z0_from_z111(&mut app, camera3d);
     acacia_ui_paint::insert_ui_features(&mut app.world, "ldr");
-    app.add_resource(acacia_ui_text::GlyphAtlas::new());
+    app.add_resource(acacia_text::GlyphAtlas::new());
     app.add_resource(UIGpuBuffers::new());
     if app
         .world

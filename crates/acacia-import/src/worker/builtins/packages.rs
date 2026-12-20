@@ -150,11 +150,15 @@ pub(super) fn register_copy_importer_extensions(
     extensions: &mut CopyImporterExtensions,
     package_enabled: impl Fn(&str) -> bool,
 ) {
+    #[cfg(feature = "acacia-rendering")]
+    if package_enabled(PACKAGE_RENDER) {
+        acacia_rendering_import::register_copy_importer_extensions(extensions);
+    }
     #[cfg(feature = "acacia-ui")]
     if package_enabled(PACKAGE_UI) {
         acacia_ui_import::register_copy_importer_extensions(extensions);
     }
-    #[cfg(not(feature = "acacia-ui"))]
+    #[cfg(not(any(feature = "acacia-rendering", feature = "acacia-ui")))]
     {
         let _ = extensions;
         let _ = &package_enabled;

@@ -3,7 +3,7 @@
 
 /// The atlas key of every glyph of `node`, which names the bitmap the glyph is
 /// rasterized into and so says which face it was set in.
-pub fn raster_keys(state: &MountedUIInstance, node: u32) -> Vec<acacia_ui_text::GlyphKey> {
+pub fn raster_keys(state: &MountedUIInstance, node: u32) -> Vec<acacia_text::GlyphKey> {
     state
         .shaped_text
         .get(&node)
@@ -16,7 +16,7 @@ pub fn raster_keys(state: &MountedUIInstance, node: u32) -> Vec<acacia_ui_text::
 }
 
 /// The atlas keys of one `div` carrying `Handgloves` under `css`.
-pub fn keys_under(css: &str) -> Vec<acacia_ui_text::GlyphKey> {
+pub fn keys_under(css: &str) -> Vec<acacia_text::GlyphKey> {
     let html = format!(
         concat!(
             "<style>",
@@ -39,7 +39,7 @@ pub fn keys_under(css: &str) -> Vec<acacia_ui_text::GlyphKey> {
 
 /// Whether two runs draw the same glyphs of the same face at the same size out
 /// of different bitmaps, which is what a slant the family cannot draw does.
-pub fn same_glyphs_apart(a: &[acacia_ui_text::GlyphKey], b: &[acacia_ui_text::GlyphKey]) -> bool {
+pub fn same_glyphs_apart(a: &[acacia_text::GlyphKey], b: &[acacia_text::GlyphKey]) -> bool {
     a.len() == b.len()
         && !a.is_empty()
         && a.iter().zip(b).all(|(a, b)| {

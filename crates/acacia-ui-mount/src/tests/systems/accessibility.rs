@@ -341,7 +341,7 @@ fn text_input_and_textarea_publish_text_runs_character_positions_and_selection()
     let secret_run = stated(&update, secret.children[0]);
     assert_eq!(
         secret_run.value,
-        acacia_window::WindowAccessibilityValue::Text(acacia_ui_text::mask_text("pw"))
+        acacia_window::WindowAccessibilityValue::Text(acacia_text::mask_text("pw"))
     );
     assert_eq!(secret_run.text_run.as_ref().unwrap().character_lengths, vec![3, 3]);
 }

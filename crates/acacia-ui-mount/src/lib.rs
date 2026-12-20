@@ -17,10 +17,8 @@ pub mod semantics;
 pub mod snapshot;
 pub mod systems;
 pub mod text_edit_queue;
-pub mod text_renderer;
 pub use acacia_core::ClockId;
 pub use text_edit_queue::{UITextEditCommand, UITextEditQueue};
-pub use text_renderer::TextRenderer;
 
 pub use acacia_ui_api::UI_ABI_MAX_MESSAGE_BYTES;
 pub use acacia_ui_api::{

@@ -3,6 +3,7 @@
 
 use std::collections::HashMap;
 
+use acacia_text::{ShapedText, TextFieldState};
 use acacia_ui_mount::canvas_state::{InlineLayoutState, TextMeasureKey};
 use acacia_ui_mount::geometry_cache::{GeometryCache, NodeGeometry};
 use acacia_ui_mount::mounted::MountedDom;
@@ -16,7 +17,6 @@ use acacia_ui_mount::systems::geometry::stacking::{
 };
 use acacia_ui_paint::{UIColorMatrix, UIEffect};
 use acacia_ui_style::{BackgroundImage, ComputedStyle, Display, Visibility};
-use acacia_ui_text::{ShapedText, TextFieldState};
 
 use super::builder::DrawListBuilder;
 use super::cache::{

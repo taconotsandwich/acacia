@@ -1,4 +1,4 @@
-use crate::units::FontUnitMetrics;
+use acacia_text::{FontMetrics, FontUnitMetrics};
 
 // -----------------------------------------------------------------------
 // Font-relative units reaching computed values through the cascade
@@ -18,7 +18,7 @@ fn root_and_child(css: &str) -> (ComputedStyle, ComputedStyle) {
 }
 
 /// [`root_and_child`], with `ch` and `ex` measured in `fonts`.
-fn root_and_child_in(css: &str, fonts: &dyn crate::units::FontMetrics) -> (ComputedStyle, ComputedStyle) {
+fn root_and_child_in(css: &str, fonts: &dyn FontMetrics) -> (ComputedStyle, ComputedStyle) {
     let mut builder = TestDom::multi();
     let root = builder.add_node("div", None, &["root"], None);
     let child = builder.add_node("span", None, &["child"], Some(root));
@@ -39,10 +39,10 @@ fn root_and_child_in(css: &str, fonts: &dyn crate::units::FontMetrics) -> (Compu
 /// `0.625em` wide and an x-height of `0.375em`.
 struct WideFonts;
 
-impl crate::units::FontMetrics for WideFonts {
-    fn unit_metrics(&self, family: &str, _weight: u16, _style: FontStyle) -> crate::units::FontUnitMetrics {
+impl FontMetrics for WideFonts {
+    fn unit_metrics(&self, family: &str, _weight: u16, _style: FontStyle) -> FontUnitMetrics {
         if family == "Wide" {
-            crate::units::FontUnitMetrics {
+            FontUnitMetrics {
                 zero_advance: Some(0.625),
                 x_height: Some(0.375),
                 ..FontUnitMetrics::default()
@@ -57,10 +57,10 @@ impl crate::units::FontMetrics for WideFonts {
 /// ascent of `0.75em`, a descent of `0.25em` and a line gap of `0.375em`.
 struct SpacedFonts;
 
-impl crate::units::FontMetrics for SpacedFonts {
-    fn unit_metrics(&self, family: &str, _weight: u16, _style: FontStyle) -> crate::units::FontUnitMetrics {
+impl FontMetrics for SpacedFonts {
+    fn unit_metrics(&self, family: &str, _weight: u16, _style: FontStyle) -> FontUnitMetrics {
         if family == "Spaced" {
-            crate::units::FontUnitMetrics {
+            FontUnitMetrics {
                 ascent: Some(0.75),
                 descent: Some(0.25),
                 line_gap: Some(0.375),

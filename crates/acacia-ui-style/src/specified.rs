@@ -17,14 +17,15 @@ use std::borrow::Cow;
 use std::fmt;
 use std::sync::LazyLock;
 
+use acacia_text::Direction;
 use acacia_ui_api::UIPropertyId;
 use serde::{Deserialize, Serialize};
 
 use crate::custom::{self, CustomProperties, SubstitutionError};
 use crate::env::{self, EnvError};
 use crate::parser::{CssLocation, PropertyError, parse_property_value};
+use crate::property::CssProperty;
 use crate::property::registry;
-use crate::property::{CssProperty, Direction};
 use crate::units;
 
 static INLINE_FLIP_PAIRS: LazyLock<[(UIPropertyId, UIPropertyId); 6]> = LazyLock::new(|| {

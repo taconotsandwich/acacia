@@ -10,8 +10,8 @@
 use super::geometry::SelectedRun;
 use super::*;
 
-use acacia_ui_style::RangeClass;
-use acacia_ui_text::{GlyphQuad, ShapedGlyph, ShapedLine};
+use acacia_text::RangeClass;
+use acacia_text::{GlyphQuad, ShapedGlyph, ShapedLine};
 
 /// Where a line's glyphs are drawn from: the pen origin its glyph positions
 /// are relative to, and the baseline the instances are snapped by.

@@ -112,8 +112,8 @@ img {{ object-fit: fill; image-rendering: pixelated; }}
     });
     world.insert_resource(UIFrameContext::default());
     world.insert_resource(UIDocumentStore::new());
-    world.insert_resource(acacia_ui_text::FontSystem::new());
-    world.insert_resource(acacia_ui_text::GlyphAtlas::new());
+    world.insert_resource(acacia_text::FontSystem::new());
+    world.insert_resource(acacia_text::GlyphAtlas::new());
     world.insert_resource(UIDrawList::new());
     world.insert_resource(UIOverlayDrawList::new());
     world.insert_resource(UIScreenCameraDrawList::new());

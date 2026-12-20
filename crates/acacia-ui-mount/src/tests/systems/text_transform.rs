@@ -55,10 +55,10 @@ fn the_measure_key_records_the_case() {
         );
     }
     assert_eq!(keys[0].text, keys[1].text);
-    assert_eq!(keys[0].text_transform, acacia_ui_style::TextTransform::None);
+    assert_eq!(keys[0].text_transform, acacia_text::TextTransform::None);
     assert_eq!(
         keys[1].text_transform,
-        acacia_ui_style::TextTransform::Uppercase
+        acacia_text::TextTransform::Uppercase
     );
     assert_ne!(keys[0], keys[1]);
 }

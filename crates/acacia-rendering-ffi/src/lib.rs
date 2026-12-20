@@ -8,6 +8,7 @@ mod registration;
 pub mod render_pipeline;
 pub mod render_zones;
 pub mod screen_capture;
+pub mod text_renderer;
 pub mod texture;
 
 use graphics::acacia_graphics_snapshot;
@@ -25,6 +26,10 @@ use render_zones::acacia_render_zones_get;
 use screen_capture::{
     acacia_screen_capture_get_data, acacia_screen_capture_poll, acacia_screen_capture_release,
     acacia_screen_capture_request, acacia_screen_capture_size,
+};
+pub use text_renderer::{
+    FfiTextRenderer, acacia_text_renderer_add, acacia_text_renderer_get, acacia_text_renderer_remove,
+    acacia_text_renderer_set, acacia_text_renderer_text_read, acacia_text_renderer_text_set,
 };
 use texture::{
     acacia_graphics_blit, acacia_render_texture_create, acacia_render_texture_destroy,
@@ -79,6 +84,12 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_render_pipeline_frame_render_camera,
         acacia_render_pipeline_frame_execute_passes,
         acacia_render_zones_get,
+        acacia_text_renderer_add,
+        acacia_text_renderer_get,
+        acacia_text_renderer_remove,
+        acacia_text_renderer_set,
+        acacia_text_renderer_text_read,
+        acacia_text_renderer_text_set,
     ],
 }
 

@@ -2,20 +2,20 @@ use acacia_node::NODE_FILE_FORMAT as NODE_FORMAT;
 
 use acacia_api_desc::{
     self as desc, ComponentCategory, ComponentClassification, ComponentDescriptor, ComponentDimension, DescriptorKey,
-    DescriptorRef, FieldType,
+    FieldType,
 };
 use acacia_app::App;
-use acacia_binary::{Table, Value};
+use acacia_binary::Value;
 use acacia_core::AssetId;
 use acacia_loader::Handle;
 use acacia_node::node_component::equivalence::descriptor_report;
 use acacia_node::{EditorIcons, NodeComponent, NodeComponentRegistry, NodePlugin, load_node, save_world_node};
 use acacia_ui_core::CompiledUIDocument;
-use acacia_ui_mount::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, TextRenderer, UICanvas};
+use acacia_ui_mount::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas};
 use acacia_window::{PRIMARY_WINDOW_ID, WindowId, Windows};
 use std::path::Path;
 
-use crate::{UIPlugin, register_text_renderer_descriptor, register_ui_canvas_descriptor};
+use crate::{UIPlugin, register_ui_canvas_descriptor};
 
 fn expected_ui_canvas_descriptor() -> ComponentDescriptor {
     let key = DescriptorKey::new("acacia.ui.Canvas").unwrap();
@@ -63,32 +63,6 @@ fn expected_ui_canvas_descriptor() -> ComponentDescriptor {
         desc::field_descriptor!("DepthTest", "Depth Test", FieldType::Bool),
         desc::field_descriptor!("FaceCamera", "Face Camera", FieldType::Bool),
         desc::field_descriptor!("Clock", "Clock", FieldType::String),
-    ];
-    descriptor
-}
-
-fn expected_text_renderer_descriptor() -> ComponentDescriptor {
-    let key = DescriptorKey::new("acacia.ui.TextRenderer").unwrap();
-    let font_key = DescriptorKey::new("acacia.uitext.font").unwrap();
-    let mut descriptor = ComponentDescriptor::new(key, "TextRenderer", ComponentDimension::Any)
-        .with_authoring("World Text", ComponentCategory::UI, ComponentClassification::default())
-        .with_icon(EditorIcons::DOCUMENT_TEXT);
-    descriptor.fields = vec![
-        desc::field_descriptor!("Text", "Text", FieldType::String),
-        desc::field_descriptor!(
-            "Font",
-            "Font",
-            FieldType::AssetRef {
-                asset_type: Some(DescriptorRef::new(font_key)),
-            },
-        ),
-        desc::field_descriptor!("FontSize", "Font Size", FieldType::F32),
-        desc::field_descriptor!("Color", "Color", FieldType::Color),
-        desc::field_descriptor!("SortLayer", "Sort Layer", FieldType::U32),
-        desc::field_descriptor!("SortOrder", "Sort Order", FieldType::I32),
-        desc::field_descriptor!("Visible", "Visible", FieldType::Bool),
-        desc::field_descriptor!("PixelsPerUnit", "Pixels Per Unit", FieldType::F32),
-        desc::field_descriptor!("MaxWidth", "Max Width", FieldType::F32),
     ];
     descriptor
 }
@@ -162,7 +136,6 @@ fn no_hand_written_ui_component_serializers_remain() {
 fn ui_node_component_descriptors_match_expected_contracts() {
     let mut registry = NodeComponentRegistry::new();
     register_ui_canvas_descriptor(&mut registry);
-    register_text_renderer_descriptor(&mut registry);
 
     let canvas_reg = registry.get_by_name("UICanvas").unwrap();
     let expected_canvas = expected_ui_canvas_descriptor();
@@ -196,22 +169,6 @@ fn ui_node_component_descriptors_match_expected_contracts() {
     assert_eq!(default_canvas.world_size, [1.0, 1.0]);
     assert!(default_canvas.depth_test);
     assert!(!default_canvas.face_camera);
-
-    let text_reg = registry.get_by_name("TextRenderer").unwrap();
-    let expected_text = expected_text_renderer_descriptor();
-    assert!(text_reg.component_descriptor.validate().is_ok());
-    assert_eq!(
-        descriptor_report(&text_reg.component_descriptor),
-        descriptor_report(&expected_text)
-    );
-    assert_eq!(
-        text_reg.component_descriptor.icon.as_deref(),
-        Some(EditorIcons::DOCUMENT_TEXT)
-    );
-    assert!(text_reg.serialize_fn.is_some());
-    assert!(text_reg.default_fn.is_some());
-    let default_text = TextRenderer::decode_component(&text_reg.default_fn.as_ref().unwrap()().unwrap()).unwrap();
-    assert_eq!(default_text, TextRenderer::default());
 }
 
 #[test]
@@ -277,83 +234,6 @@ fn ui_canvas_validation_rejects_invalid_values_without_mutating_existing() {
 }
 
 #[test]
-fn text_renderer_validation_rejects_invalid_values_without_mutating_existing() {
-    let mut registry = NodeComponentRegistry::new();
-    register_text_renderer_descriptor(&mut registry);
-    let descriptor = registry.get_by_name("TextRenderer").unwrap();
-
-    let mut world = acacia_ecs::World::new();
-    world.register_component::<TextRenderer>("TextRenderer");
-    let entity = world.spawn();
-    let initial = TextRenderer {
-        text: "Preserved".to_string(),
-        font: AssetId::new(),
-        font_size: 32.0,
-        color: acacia_core::Color::new(0.25, 0.5, 0.75, 1.0),
-        sort_layer: 1,
-        sort_order: 5,
-        visible: true,
-        pixels_per_unit: 80.0,
-        max_width: 4.0,
-    };
-    world.add_component(entity, initial.clone());
-
-    let base_table = match initial.encode_component() {
-        Value::Table(table) => table,
-        other => panic!("expected table, got {other:?}"),
-    };
-    let mut invalid_cases = Vec::new();
-    let mut mutate = |key: &str, value: Value| {
-        let mut table = base_table.clone();
-        table.insert(key.to_string(), value);
-        invalid_cases.push(Value::Table(table));
-    };
-    mutate("Font", Value::String("not-a-uuid".to_string()));
-    mutate("FontSize", Value::Float(0.0));
-    mutate("FontSize", Value::Float(f64::NAN));
-    mutate("PixelsPerUnit", Value::Float(-1.0));
-    mutate("MaxWidth", Value::Float(-0.25));
-    mutate("MaxWidth", Value::Float(f64::INFINITY));
-    mutate(
-        "Color",
-        Value::Array(vec![Value::Float(1.0), Value::Float(1.0), Value::Float(1.0)]),
-    );
-    mutate(
-        "Color",
-        Value::Array(vec![
-            Value::Float(1.5),
-            Value::Float(0.0),
-            Value::Float(0.0),
-            Value::Float(1.0),
-        ]),
-    );
-    mutate(
-        "Color",
-        Value::Array(vec![
-            Value::Float(-0.1),
-            Value::Float(0.0),
-            Value::Float(0.0),
-            Value::Float(1.0),
-        ]),
-    );
-
-    for invalid in invalid_cases {
-        assert!(
-            (descriptor.deserialize_fn)(&mut world, entity, &invalid).is_err(),
-            "expected TextRenderer rejection for {invalid:?}"
-        );
-        assert_eq!(*world.get_component::<TextRenderer>(entity).unwrap(), initial);
-    }
-
-    let empty = Value::Table(Table::new());
-    (descriptor.deserialize_fn)(&mut world, entity, &empty).unwrap();
-    assert_eq!(
-        *world.get_component::<TextRenderer>(entity).unwrap(),
-        TextRenderer::default()
-    );
-}
-
-#[test]
 fn saved_acacia_scenes_with_ui_components_load_cleanly() {
     let mut app = App::new();
     app.add_plugin(NodePlugin);
@@ -382,7 +262,6 @@ fn saved_acacia_scenes_with_ui_components_load_cleanly() {
     }
 
     let doc_id = uuid::Uuid::new_v4();
-    let font_id = uuid::Uuid::new_v4();
     let scene_toml = format!(
         r#"[node_file]
 id = "{}"
@@ -400,24 +279,7 @@ RenderMode = "ScreenSpaceOverlay"
 ScaleMode = "ScaleWithScreenSize"
 ReferenceResolution = [1920, 1080]
 MatchWidthOrHeight = 1.0
-
-[[node]]
-id = "{}"
-name = "WorldTitle"
-dimension = "general"
-
-[node.components.TextRenderer]
-Text = "Acacia UI"
-Font = "{font_id}"
-FontSize = 36
-Color = [0.5, 0.75, 1.0, 0.9]
-SortLayer = 2
-SortOrder = -2
-Visible = false
-PixelsPerUnit = 50
-MaxWidth = 12.5
 "#,
-        uuid::Uuid::new_v4(),
         uuid::Uuid::new_v4(),
         uuid::Uuid::new_v4(),
     );
@@ -432,21 +294,6 @@ MaxWidth = 12.5
         assert!(canvas.depth_test);
     }
 
-    let text = app
-        .world
-        .get_component::<TextRenderer>(loaded.all_entities[1])
-        .unwrap()
-        .clone();
-    assert_eq!(text.text, "Acacia UI");
-    assert_eq!(text.font.value(), font_id);
-    assert_eq!(text.font_size, 36.0);
-    assert_eq!(text.color, acacia_core::Color::new(0.5, 0.75, 1.0, 0.9));
-    assert_eq!(text.sort_layer, 2);
-    assert_eq!(text.sort_order, -2);
-    assert!(!text.visible);
-    assert_eq!(text.pixels_per_unit, 50.0);
-    assert_eq!(text.max_width, 12.5);
-
     let saved = {
         app.world.insert_resource(registry);
         save_world_node(&app.world, uuid::Uuid::new_v4(), "resaved", &loaded.all_entities).unwrap()
@@ -458,10 +305,13 @@ MaxWidth = 12.5
     roundtrip_app.add_plugin(UIPlugin);
     let reloaded = load_node(&mut roundtrip_app.world, &registry, &resaved_toml).unwrap();
     assert_eq!(
-        *roundtrip_app
+        roundtrip_app
             .world
-            .get_component::<TextRenderer>(reloaded.all_entities[1])
-            .unwrap(),
-        text
+            .get_component::<UICanvas>(reloaded.all_entities[0])
+            .unwrap()
+            .document_id
+            .id()
+            .value(),
+        doc_id
     );
 }

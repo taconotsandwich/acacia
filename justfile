@@ -117,7 +117,7 @@ inspect *args:
     set -eu
     for a; do [ "$a" != --profile ] || exec {{ quote(justfile_directory() / ".config/just/profile") }} inspect "$0" "$@"; done
     case "${1-}" in
-    glyph-digest) shift; exec cargo run --quiet -p acacia-ui-text --example glyph_digest --locked -- "$@" ;;
+    glyph-digest) shift; exec cargo run --quiet -p acacia-text --example glyph_digest --locked -- "$@" ;;
     *) exec cargo run --quiet -p acacia-dev-inspect --features editor-package-acacia-rendering2d,editor-package-acacia-rendering3d --locked -- "$@" ;;
     esac
 

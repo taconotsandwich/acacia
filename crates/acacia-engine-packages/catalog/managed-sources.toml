@@ -1802,6 +1802,9 @@ files = [
 [[projects.groups]]
 requirements = [["acacia-rendering"]]
 files = [
+  "Rendering/FontAsset.cs",
+  "Rendering/TextRenderer.cs",
+  "Enablement/TextRenderer.g.cs",
   "Gizmos/GizmoAsset2D.cs",
   "Gizmos/GizmoRenderer2D.cs",
   "Gizmos/GizmoAsset3D.cs",
@@ -2227,9 +2230,6 @@ files = ["Tweening/TweenTargets.Camera.cs"]
 [[projects.groups]]
 requirements = [["acacia-ui"]]
 files = [
-  "UI/FontAsset.cs",
-  "UI/TextRenderer.cs",
-  "Enablement/TextRenderer.g.cs",
   "UI/UIActionBatch.cs",
   "UI/UIWire.cs",
   "UI/UIActionCursor.cs",
@@ -3542,6 +3542,7 @@ files = [
   "SerializationGoldenTests.Tree.cs",
   "SourceGeneratorTests.TreeCodecs.cs",
   "SourceGeneratorTests.TreeScriptRoots.cs",
+  "TextRendererApiTests.cs",
   "TextureFromImageTests.cs",
   "TreeLeafSet.cs",
   "TreeSerializerTests.cs",
@@ -3784,7 +3785,6 @@ files = [
 requirements = [["acacia-ui"]]
 files = [
   "AssetCatalogTypeIdentityTests.cs",
-  "TextRendererApiTests.cs",
   "TypeHierarchyTestBehaviour.cs",
   "TypeHierarchyTests.cs",
   "UIActionBatchDecoderTests.cs",

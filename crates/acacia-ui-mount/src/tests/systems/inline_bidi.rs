@@ -7,7 +7,7 @@
 //! left, at the font's one advance.
 
 use acacia_ecs::World;
-use acacia_ui_text::ShapedGlyph;
+use acacia_text::ShapedGlyph;
 
 use super::*;
 

@@ -3,7 +3,7 @@
 using System.Runtime.InteropServices;
 using Acacia.Engine.Input;
 using Acacia.Engine.Lighting3D;
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
 using Acacia.Engine.Mathematics;
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
@@ -2348,6 +2348,21 @@ internal struct FfiShapePoint
 }
 
 #endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
+[StructLayout(LayoutKind.Sequential)]
+internal unsafe struct FfiTextRenderer
+{
+    public fixed byte FontId[16];
+    public float FontSize;
+    public Color Color;
+    public byte SortLayer;
+    public short SortOrder;
+    public byte Visible;
+    public float PixelsPerUnit;
+    public float MaxWidth;
+}
+
+#endif
 [StructLayout(LayoutKind.Sequential)]
 internal struct FfiClockState
 {
@@ -2672,21 +2687,6 @@ internal struct FfiUICanvasMount
     public ulong Host;
     public ulong ElementSlot;
     public uint ElementGeneration;
-}
-
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
-[StructLayout(LayoutKind.Sequential)]
-internal unsafe struct FfiTextRenderer
-{
-    public fixed byte FontId[16];
-    public float FontSize;
-    public Color Color;
-    public byte SortLayer;
-    public short SortOrder;
-    public byte Visible;
-    public float PixelsPerUnit;
-    public float MaxWidth;
 }
 
 #endif

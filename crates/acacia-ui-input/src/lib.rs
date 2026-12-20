@@ -16,8 +16,8 @@ use acacia_window::WindowId;
 use acacia_ui_mount::action_events::UIActionSink;
 use acacia_ui_mount::mounted::{MountedDom, MountedUIInstance, UIDocumentStore};
 
+use acacia_text::{HistoryStep, TextEditKeys, TextFieldOp, TextFieldState};
 use acacia_ui_controls::StepOp;
-use acacia_ui_text::{HistoryStep, TextEditKeys, TextFieldOp, TextFieldState};
 
 use acacia_ui_mount::systems::controls::{
     self, ControlKind, control_kind, field_edit, is_within_disabled_control, nearest_interactive_control,

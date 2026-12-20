@@ -176,6 +176,7 @@ impl Plugin for UnlitPlugin {
         pipeline.add_feature(Box::new(AcaciaImmediateDepthFeature));
         pipeline.add_feature(Box::new(AcaciaTemporalAntiAliasingFeature::new()));
         pipeline.add_feature(Box::new(AcaciaTonemapFeature::new()));
+        pipeline.add_feature(Box::new(acacia_render::AcaciaWorldTextFeature::new("ldr", true)));
         pipeline.add_feature(Box::new(AcaciaCompositeFeature));
         pipeline.add_feature(Box::new(AcaciaImmediateOverlayFeature));
         pipeline.add_feature(Box::new(acacia_post::ssr::history::AcaciaSsrSceneHistoryFeature));

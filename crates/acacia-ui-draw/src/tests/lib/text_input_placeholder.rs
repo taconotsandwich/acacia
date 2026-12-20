@@ -27,7 +27,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 fn a_late_font_load_reshapes_the_placeholder_instead_of_losing_it() {
     const FONT_BYTES: &[u8] = include_bytes!(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../acacia-ui-text/fonts/JetBrainsMono-Regular.ttf"
+        "/../acacia-text/fonts/JetBrainsMono-Regular.ttf"
     ));
 
     let (mut world, entity) = input_canvas(PLACEHOLDER_DOC, 300, 100);
@@ -40,8 +40,8 @@ fn a_late_font_load_reshapes_the_placeholder_instead_of_losing_it() {
     // faces that were registered when the shape was produced.
     let font_id = acacia_core::AssetId::new();
     let mut server = AssetServer::new();
-    server.register_loader(acacia_ui_text::FontLoader);
-    let handle = server.load_from_bytes::<acacia_ui_text::Font>(font_id, FONT_BYTES);
+    server.register_loader(acacia_text::FontLoader);
+    let handle = server.load_from_bytes::<acacia_text::Font>(font_id, FONT_BYTES);
     let mut fonts = UIFontAssets::new();
     fonts.catalog_scanned = true;
     fonts.handles.insert(font_id, handle);
@@ -106,7 +106,7 @@ fn a_late_font_load_reshapes_the_placeholder_instead_of_losing_it() {
 fn settled_unsuccessful_fonts_invalidate_the_pending_placeholder_shape() {
     use acacia_core::AssetState;
     use acacia_loader::{AssetError, Handle };
-    use acacia_ui_text::Font;
+    use acacia_text::Font;
     for terminal in [
         AssetState::Loaded,
         AssetState::Failed,
@@ -132,7 +132,7 @@ fn settled_unsuccessful_fonts_invalidate_the_pending_placeholder_shape() {
                 bytes: Vec::new(),
                 family: String::new(),
                 weight: 400,
-                style: acacia_ui_style::FontStyle::Normal,
+                style: acacia_text::FontStyle::Normal,
                 stretch: Default::default(),
             }),
             AssetState::Failed => handle.set_failed(std::sync::Arc::new(AssetError::Deserialize(

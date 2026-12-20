@@ -24,11 +24,11 @@ fn an_inline_context_takes_the_direction_of_the_block_it_flows_in() {
 #[test]
 fn the_measure_key_tells_two_directions_apart() {
     let ltr = acacia_ui_style::ComputedStyle {
-        direction: acacia_ui_style::Direction::Ltr,
+        direction: acacia_text::Direction::Ltr,
         ..acacia_ui_style::ComputedStyle::default()
     };
     let rtl = acacia_ui_style::ComputedStyle {
-        direction: acacia_ui_style::Direction::Rtl,
+        direction: acacia_text::Direction::Rtl,
         ..ltr.clone()
     };
 
@@ -40,7 +40,7 @@ fn the_measure_key_tells_two_directions_apart() {
             style,
             style.font_size,
             text_direction(style),
-            acacia_ui_text::LineOverflow::Clip,
+            acacia_text::LineOverflow::Clip,
         )
     };
     assert_ne!(
@@ -86,10 +86,10 @@ fn an_inline_run_keys_on_the_direction_its_paragraph_was_shaped_in() {
 
     assert_eq!(
         directions("direction: ltr;"),
-        acacia_ui_style::Direction::Ltr
+        acacia_text::Direction::Ltr
     );
     assert_eq!(
         directions("direction: rtl;"),
-        acacia_ui_style::Direction::Rtl
+        acacia_text::Direction::Rtl
     );
 }

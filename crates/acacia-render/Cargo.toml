@@ -7,8 +7,8 @@ publish = false
 
 [features]
 default = []
-dimension-2d = ["acacia-zone/dimension-2d"]
-dimension-3d = ["acacia-zone/dimension-3d"]
+dimension-2d = ["acacia-ecs/dimension-2d", "acacia-zone/dimension-2d"]
+dimension-3d = ["acacia-ecs/dimension-3d", "acacia-zone/dimension-3d"]
 authoring = [
     "acacia-api-desc/authoring",
     "acacia-app/authoring",
@@ -50,6 +50,7 @@ acacia-loader = { path = "../acacia-loader", default-features = false, features 
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std"] }
 acacia-profiler = { path = "../acacia-profiler", optional = true }
 acacia-shader = { path = "../acacia-shader" }
+acacia-text = { path = "../acacia-text" }
 acacia-zone = { path = "../acacia-zone", default-features = false }
 glam.workspace = true
 bytemuck.workspace = true
@@ -71,6 +72,7 @@ acacia-app = { path = "../acacia-app", features = ["authoring"] }
 acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
 acacia-gpu = { path = "../acacia-gpu", features = ["editor-backend"] }
 acacia-gpu-test-support = { path = "../acacia-gpu-test-support" }
+acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std", "development"] }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "authoring"] }
 acacia-shader = { path = "../acacia-shader", features = ["authoring"] }
 insta.workspace = true

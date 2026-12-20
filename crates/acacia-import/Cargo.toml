@@ -202,6 +202,8 @@ acacia-post = ["acacia-rendering"]
 acacia-rendering = [
     "acacia-core",
     "dep:acacia-rendering-import",
+    "dep:acacia-render",
+    "acacia-render/authoring",
     "acacia-graph-import?/rendering",
 ]
 acacia-rendering2d = [
@@ -320,6 +322,7 @@ acacia-particles2d = { path = "../acacia-particles2d", default-features = false,
 acacia-particles3d = { path = "../acacia-particles3d", default-features = false, optional = true }
 acacia-physics2d = { path = "../acacia-physics2d", optional = true }
 acacia-physics3d = { path = "../acacia-physics3d", optional = true }
+acacia-render = { path = "../acacia-render", optional = true }
 acacia-render2d = { path = "../acacia-render2d", default-features = false, features = ["render"], optional = true }
 acacia-render3d = { path = "../acacia-render3d", features = ["authoring"], optional = true }
 acacia-tilemap = { path = "../acacia-tilemap", default-features = false, optional = true }

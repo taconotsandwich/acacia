@@ -4,6 +4,9 @@ use std::collections::HashMap;
 
 use acacia_core::Color;
 use acacia_ecs::World;
+use acacia_text::ShapedText;
+use acacia_text::{TextAlign, TextDecorationStyle};
+use acacia_text::{TextFieldState, TextSelection};
 use acacia_ui_api::UIImageSampler;
 use acacia_ui_layout::{DirtyFlags, LayoutTree};
 use acacia_ui_paint::{
@@ -15,10 +18,8 @@ use acacia_ui_paint::{
 use acacia_ui_style::{
     BackgroundBox, BackgroundImage, BackgroundPositionAxis, BackgroundRepeat, BackgroundSize, BackgroundSizeValue,
     BorderImage, BorderImageSliceValue, BorderImageWidthValue, ComputedStyle, Display, FilterOp, LengthPercentage,
-    MaskClip, MaskMode, OutlineStyle, PseudoElement, TextAlign, TextDecorationStyle, Visibility,
+    MaskClip, MaskMode, OutlineStyle, PseudoElement, Visibility,
 };
-use acacia_ui_text::ShapedText;
-use acacia_ui_text::{TextFieldState, TextSelection};
 
 use acacia_ui_mount::canvas_state::{TextMeasureKey, UIDebugHighlight};
 use acacia_ui_mount::geometry_cache::{
@@ -74,7 +75,6 @@ use geometry::{
     replay_geometry_with_style, replay_outline_with_opacity,
 };
 use nine_slice::build_nine_slice;
-mod world_text;
 use outline::push_outline;
 use selection::push_selection_highlight;
 pub use system::ui_paint_system;

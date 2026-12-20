@@ -2,6 +2,7 @@ use acacia_app::app::App;
 use acacia_app::plugin::Plugin;
 use acacia_ecs::Phase;
 use acacia_loader::AssetServer;
+use acacia_text::{FontLoader, FontSystem, GlyphAtlas};
 
 use crate::camera::CameraViewportProviders;
 use crate::depth_resolve::prepare_depth_resolve_gpu;
@@ -77,11 +78,57 @@ impl Plugin for RenderCorePlugin {
             app.add_resource(crate::ScriptFeaturePassBuffers::default());
         }
         install_screen_capture(&mut app.world);
+        app.world
+            .register_component::<crate::world_text::TextRenderer>("TextRenderer");
+        if let Some(registry) = app.world.get_resource_mut::<acacia_node::NodeComponentRegistry>() {
+            crate::world_text::register_text_renderer_descriptor(registry);
+        }
+        acacia_node::plugin::SceneAssetReferences::register(
+            &mut app.world,
+            crate::world_text::collect_world_text_scene_assets,
+        );
+        if app.world.get_resource::<FontSystem>().is_none() {
+            app.add_resource(FontSystem::new());
+        }
+        if app.world.get_resource::<GlyphAtlas>().is_none() {
+            app.add_resource(GlyphAtlas::new());
+        }
+        if app.world.get_resource::<crate::world_text::FontAssets>().is_none() {
+            app.add_resource(crate::world_text::FontAssets::default());
+        }
+        if app
+            .world
+            .get_resource::<crate::world_text::WorldTextDrawList>()
+            .is_none()
+        {
+            app.add_resource(crate::world_text::WorldTextDrawList::default());
+        }
+        app.schedule
+            .add_exclusive_system(Phase::LateUpdate, crate::world_text::font_asset_sync_system);
+        app.add_exclusive_system_to_set(
+            Phase::PreRender,
+            "PrepareWorldText",
+            crate::world_text::world_text_prepare_system,
+        );
+        app.schedule
+            .configure_set_order(Phase::PreRender, "PropagateTransforms", "PrepareWorldText");
+        if app.world.get_resource::<crate::RenderOutputPreparers>().is_none() {
+            app.add_resource(crate::RenderOutputPreparers::default());
+        }
+        app.world.resource_mut::<crate::RenderOutputPreparers>().register(
+            &[
+                crate::world_text::WORLD_TEXT_FEATURE_ID,
+                "acacia::sprites",
+                "acacia::ui_world_space",
+            ],
+            crate::world_text::world_text_gpu_upload_system,
+        );
         if app.world.get_resource::<AssetServer>().is_none() {
             app.add_resource(AssetServer::new());
         }
         {
             let server = app.world.resource_mut::<AssetServer>();
+            server.register_loader(FontLoader);
             server.register_loader(MaterialShaderLoader);
             server.register_loader(MaterialInstanceLoader);
         }

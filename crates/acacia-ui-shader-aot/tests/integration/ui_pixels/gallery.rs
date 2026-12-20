@@ -1,11 +1,11 @@
 use super::{CanvasMode, SIZE, assert_pixel, configured_world, render_configured, render_prepared};
 use acacia_ecs::World;
+use acacia_text::GlyphAtlas;
 use acacia_ui_mount::{
     UIDocumentStore,
     canvas::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode},
 };
 use acacia_ui_paint::*;
-use acacia_ui_text::GlyphAtlas;
 use acacia_window::{PRIMARY_WINDOW_ID, WindowState};
 use {
     acacia_ui_draw::ui_paint_system, acacia_ui_mount::systems::UIFrameContext,
@@ -119,7 +119,7 @@ html, body {{ margin: 0; padding: 0; width: 100%; height: 100%; }}
     });
     world.insert_resource(UIFrameContext::default());
     world.insert_resource(UIDocumentStore::new());
-    world.insert_resource(acacia_ui_text::FontSystem::new());
+    world.insert_resource(acacia_text::FontSystem::new());
     world.insert_resource(GlyphAtlas::new());
     world.insert_resource(UIDrawList::new());
     world.insert_resource(UIOverlayDrawList::new());

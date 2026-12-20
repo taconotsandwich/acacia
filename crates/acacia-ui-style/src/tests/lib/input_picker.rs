@@ -129,7 +129,7 @@ fn a_date_like_input_keeps_room_for_its_icon_and_a_time_picks_in_grids() {
         let dom = TestDom::single("input").with_attribute("type", input_type);
         let style = StyleResolver::resolve(&dom, 0, None, &[], StyleContext::on(MediaEnvironment::default()));
         assert_eq!(style.padding.right, LengthPercentage::Px(22.0), "{input_type}");
-        assert_eq!(style.white_space, crate::WhiteSpace::Pre, "{input_type}");
+        assert_eq!(style.white_space, acacia_text::WhiteSpace::Pre, "{input_type}");
     }
     let text = TestDom::single("input").with_attribute("type", "text");
     let style = StyleResolver::resolve(&text, 0, None, &[], StyleContext::on(MediaEnvironment::default()));
@@ -200,5 +200,5 @@ fn a_file_input_button_layers_author_rules_over_its_user_agent_box() {
     );
     assert_eq!(input_style.border_width.top, LengthPercentage::Px(0.0));
     assert_eq!(input_style.background_color.a, 0.0);
-    assert_eq!(input_style.white_space, crate::WhiteSpace::Pre);
+    assert_eq!(input_style.white_space, acacia_text::WhiteSpace::Pre);
 }

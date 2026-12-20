@@ -769,7 +769,6 @@ crates/acacia-ui/src/tests/lib/frame/select.rs	-	3
 crates/acacia-ui/src/tests/lib/frame/split.rs	-	3
 crates/acacia-ui/src/tests/lib/frame/text_input_binding.rs	-	1
 crates/acacia-ui/src/tests/lib/parsing_and_canvas.rs	-	2
-crates/acacia-ui/src/tests/text_renderer_descriptor/mod.rs	-	1
 crates/acacia-ui/tests/integration/scripting_ffi/direct.rs	-	1
 crates/acacia-ui/tests/integration/scripting_ffi/mod.rs	-	1
 crates/acacia-validation/src/projection/error.rs	-	2

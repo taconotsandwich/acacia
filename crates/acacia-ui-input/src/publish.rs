@@ -284,7 +284,7 @@ fn invoke_text_input(
         );
     }
     if modality == focus::UIFocusModality::Keyboard && state.focused_node == Some(target) {
-        controls::field_edit::apply_op(state, target, acacia_ui_text::TextFieldOp::SelectAll);
+        controls::field_edit::apply_op(state, target, acacia_text::TextFieldOp::SelectAll);
     }
 }
 

@@ -28,26 +28,6 @@ fn importer() -> CopyImporter {
 }
 
 #[test]
-fn copied_fonts_are_validated_typed_and_keep_their_source_id() {
-    let importer = importer();
-    let asset = temp();
-    let asset_dir = asset.path();
-    let cache = temp();
-    let cache_dir = cache.path();
-    let bytes = include_bytes!("../../../../acacia-ui-text/fonts/JetBrainsMono-Regular.ttf");
-    for name in ["font.ttf", "FONT.OTF"] {
-        let source = asset_dir.join(name);
-        fs::write(&source, bytes).unwrap();
-        let ctx = make_ctx(cache_dir, &source);
-        let result = importer.execute(&ctx, &mut ()).unwrap();
-        assert_eq!(result.outputs[0].type_name, "acacia.uitext.font");
-        assert_eq!(result.outputs[0].asset_id, ctx.asset_id());
-        fs::write(&source, b"invalid font").unwrap();
-        assert!(importer.execute(&ctx, &mut ()).is_err());
-    }
-}
-
-#[test]
 fn stylesheet_sources_are_discovered_and_load_as_runtime_stylesheets() {
     let importer = importer();
     assert!(importer.metadata().extensions.iter().any(|ext| ext == "css"));

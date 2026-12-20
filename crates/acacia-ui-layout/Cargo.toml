@@ -11,6 +11,7 @@ server = []
 
 [dependencies]
 acacia-core = { path = "../acacia-core" }
+acacia-text = { path = "../acacia-text", default-features = false }
 acacia-ui-style = { path = "../acacia-ui-style" }
 taffy = { workspace = true }
 bitflags = { workspace = true }

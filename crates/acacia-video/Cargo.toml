@@ -78,7 +78,7 @@ acacia-window = { path = "../acacia-window" }
 acacia-ui-compiler = { path = "../acacia-ui-compiler", features = ["authoring"] }
 acacia-ui-authoring = { path = "../acacia-ui-authoring" }
 # The font system tests lay a canvas out with, as the engine's UI plugin does.
-acacia-ui-text = { path = "../acacia-ui-text" }
+acacia-text = { path = "../acacia-text" }
 acacia-audio = { path = "../acacia-audio", features = ["test-support"] }
 acacia-loader = { path = "../acacia-loader", features = ["authoring"] }
 acacia-render = { path = "../acacia-render", features = ["shader-authoring"] }

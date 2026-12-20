@@ -51,7 +51,8 @@ fn hidden_cell(style: &ComputedStyle) -> ComputedStyle {
 /// box, and no text but white space its `white-space` collapses away (CSS
 /// 2.1 §17.6.1.1).
 fn is_empty_cell(view: MountedDom<'_>, idx: u32) -> bool {
-    use acacia_ui_style::{Position, WhiteSpace};
+    use acacia_text::WhiteSpace;
+    use acacia_ui_style::Position;
 
     let collapses = matches!(view.style(idx).white_space, WhiteSpace::Normal | WhiteSpace::Nowrap);
     let blank = |text: Option<&str>| {

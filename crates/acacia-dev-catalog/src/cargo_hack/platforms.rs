@@ -291,7 +291,7 @@ pub(crate) fn supports_windows(package: &str) -> Result<bool, CargoHackMatrixErr
         | "acacia-ui-layout"
         | "acacia-ui-paint"
         | "acacia-ui-style"
-        | "acacia-ui-text"
+        | "acacia-text"
         | "acacia-curve"
         | "acacia-value"
         | "acacia-vfx"

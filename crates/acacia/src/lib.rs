@@ -227,8 +227,9 @@ pub mod rendering {
         AcaciaRenderCamera, AcaciaRenderFeatureScript, AcaciaRenderPasses, AcaciaRenderPipeline,
         AcaciaRenderPipelineFrame, AcaciaRenderTarget, BlitPass, BlurPass, CameraClearMode, CameraSourceKind,
         CameraViewport, ClearTargetPass, DrawMaterialPass, MaterialPassTag, RenderPassEvent, ScreenSize,
-        SortLayerSettings,
+        SortLayerSettings, TextRenderer,
     };
+    pub use acacia_text::script::Font;
 }
 #[cfg(feature = "acacia-rendering2d")]
 pub use acacia_render2d::script as rendering2d;

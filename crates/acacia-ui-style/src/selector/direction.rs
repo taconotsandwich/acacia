@@ -2,8 +2,9 @@
 //! `:dir()` matches, and what the user-agent sheet sets `direction` from, so
 //! the selector and the box layout reads agree on one answer.
 
+use acacia_text::Direction;
+
 use super::DomAccess;
-use crate::property::Direction;
 
 /// The attribute that states an element's direction.
 const DIR_ATTRIBUTE: &str = "dir";

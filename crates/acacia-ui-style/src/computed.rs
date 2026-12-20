@@ -4,6 +4,10 @@ use crate::MaterialSource;
 
 use acacia_core::Color;
 use acacia_curve::Ease;
+use acacia_text::{
+    Direction, FontStyle, OverflowWrap, TextAlign, TextDecorationLine, TextDecorationStyle, TextDecorationThickness,
+    TextTransform, UnicodeBidi, WhiteSpace, WordBreak,
+};
 use acacia_ui_api::{UIBlendMode, UIFillRule, UIImageSampler, UIObjectFit};
 
 use crate::custom::{CustomDependencies, CustomProperties};
@@ -12,16 +16,15 @@ use crate::property::{
     AlignContent, AlignItems, AnchorName, Appearance, AutoColor, BackgroundBox, BackgroundImage, BackgroundPosition,
     BackgroundRepeat, BackgroundSize, BorderCollapse, BorderImage, BorderStyle, BoxDecorationBreak, BoxShadow,
     BoxSizing, CaptionSide, Clear, ClipPath, ColorOrCurrent, ContainIntrinsicBlockSize, ContainerType, Corners, Cursor,
-    Direction, Display, EmptyCells, FillMode, FilterList, FlexDirection, FlexWrap, Float, FontStyle, GeneratedContent,
-    GridAutoFlow, GridLine, GridPlacementSpec, GridTemplateAreas, InterestDelay, Isolation, IterationCount,
-    JustifyContent, LengthPercentage, LengthPercentageAuto, LineHeight, ListStylePosition, ListStyleType, MaskClip,
-    MaskMode, NavTarget, OutlineStyle, Overflow, OverflowAnchor, OverflowAxes, OverflowWrap, Overscroll, PlayState,
-    PlaybackDirection, PointerEvents, Position, PositionAnchor, PositionArea, PositionTryFallbacks, ScrollBehavior,
-    ScrollSnapAlign, ScrollSnapStop, ScrollSnapType, ScrollbarColors, ScrollbarGutter, ScrollbarWidth, Sides,
-    StrokeLinecap, StrokeLinejoin, SvgPaint, TableLayout, TextAlign, TextAlignSpec, TextDecorationLine,
-    TextDecorationSkipInk, TextDecorationStyle, TextDecorationThickness, TextFit, TextOverflow, TextRendering,
-    TextShadow, TextSpacing, TextTransform, TouchAction, TrackBreadth, TrackComponent, TrackSize, UnicodeBidi,
-    UserSelect, VerticalAlign, Visibility, WhiteSpace, WordBreak, ZIndex,
+    Display, EmptyCells, FillMode, FilterList, FlexDirection, FlexWrap, Float, GeneratedContent, GridAutoFlow,
+    GridLine, GridPlacementSpec, GridTemplateAreas, InterestDelay, Isolation, IterationCount, JustifyContent,
+    LengthPercentage, LengthPercentageAuto, LineHeight, ListStylePosition, ListStyleType, MaskClip, MaskMode,
+    NavTarget, OutlineStyle, Overflow, OverflowAnchor, OverflowAxes, Overscroll, PlayState, PlaybackDirection,
+    PointerEvents, Position, PositionAnchor, PositionArea, PositionTryFallbacks, ScrollBehavior, ScrollSnapAlign,
+    ScrollSnapStop, ScrollSnapType, ScrollbarColors, ScrollbarGutter, ScrollbarWidth, Sides, StrokeLinecap,
+    StrokeLinejoin, SvgPaint, TableLayout, TextAlignSpec, TextDecorationSkipInk, TextFit, TextOverflow, TextRendering,
+    TextShadow, TextSpacing, TouchAction, TrackBreadth, TrackComponent, TrackSize, UserSelect, VerticalAlign,
+    Visibility, ZIndex,
 };
 use crate::transform::{BackfaceVisibility, Perspective, Scale, TransformList, TransformOrigin, Translate};
 use crate::transition::TransitionTarget;

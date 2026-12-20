@@ -159,15 +159,15 @@ fn each_player_draws_its_features_in_order() {
             "skinned_mesh_deform shadow reflection_probes light_clusters opaque_compaction gbuffer phase1_depth_copy
              hiz_build gbuffer_phase2 depth_normal_prepass(off) deferred_lighting opaque forward_opaque_pbr
              forward_hiz_build object_motion sky scene_color_copy forward_transmissive transparent ssr_scene_history
-             exposure immediate_depth temporal_anti_aliasing tonemap composite immediate_overlay",
+             exposure immediate_depth temporal_anti_aliasing tonemap world_text composite immediate_overlay",
         ),
         (
             &["acacia-rendering3d", "acacia-post", "acacia-ui"][..],
             "skinned_mesh_deform shadow reflection_probes light_clusters opaque_compaction gbuffer phase1_depth_copy
              hiz_build gbuffer_phase2 depth_normal_prepass(off) deferred_lighting opaque forward_opaque_pbr
              forward_hiz_build object_motion sky scene_color_copy forward_transmissive transparent ssr_scene_history
-             exposure immediate_depth temporal_anti_aliasing tonemap ui_world_space ui_screen_camera ui_overlay
-             composite immediate_overlay",
+             exposure immediate_depth temporal_anti_aliasing tonemap ui_world_space world_text ui_screen_camera
+             ui_overlay composite immediate_overlay",
         ),
         (
             &[
@@ -183,14 +183,15 @@ fn each_player_draws_its_features_in_order() {
              phase1_depth_copy hiz_build gbuffer_phase2 depth_normal_prepass(off) terrain_gbuffer deferred_lighting
              opaque forward_opaque_pbr forward_hiz_build terrain_forward object_motion sky scene_color_copy
              forward_transmissive transparent ssr_scene_history exposure immediate_depth temporal_anti_aliasing tonemap
-             ui_world_space ui_screen_camera ui_overlay composite immediate_overlay terrain_debug_lod vfx_billboard",
+             ui_world_space world_text ui_screen_camera ui_overlay composite immediate_overlay terrain_debug_lod
+             vfx_billboard",
         ),
         (
             &mixed[..],
             "skinned_mesh_deform shadow reflection_probes light_clusters opaque_compaction gbuffer phase1_depth_copy
              hiz_build gbuffer_phase2 depth_normal_prepass(off) deferred_lighting opaque forward_opaque_pbr
              forward_hiz_build object_motion sky scene_color_copy forward_transmissive transparent world_sprites
-             ssr_scene_history exposure immediate_depth temporal_anti_aliasing tonemap sprites ui_world_space
+             ssr_scene_history exposure immediate_depth temporal_anti_aliasing tonemap sprites ui_world_space world_text
              ui_screen_camera ui_overlay composite immediate_overlay vfx_billboard",
         ),
         (
@@ -199,17 +200,17 @@ fn each_player_draws_its_features_in_order() {
              hiz_build gbuffer_phase2 depth_normal_prepass(off) deferred_lighting opaque forward_opaque_pbr
              forward_hiz_build object_motion sky scene_color_copy forward_transmissive transparent world_sprites
              ssr_scene_history exposure immediate_depth temporal_anti_aliasing tonemap sprites light2d ui_world_space
-             ui_screen_camera ui_overlay composite immediate_overlay",
+             world_text ui_screen_camera ui_overlay composite immediate_overlay",
         ),
         (
             &["acacia-rendering2d", "acacia-post"][..],
-            "sprites tonemap composite immediate_overlay",
+            "sprites tonemap world_text composite immediate_overlay",
         ),
         (
             &["acacia-rendering2d", "acacia-ui", "acacia-particles2d"][..],
-            "sprites immediate_overlay ui_world_space ui_screen_camera ui_overlay",
+            "sprites immediate_overlay ui_world_space world_text ui_screen_camera ui_overlay",
         ),
-        (&["acacia-rendering2d"][..], "sprites immediate_overlay"),
+        (&["acacia-rendering2d"][..], "sprites immediate_overlay world_text"),
         (
             &[
                 "acacia-rendering2d",
@@ -218,19 +219,19 @@ fn each_player_draws_its_features_in_order() {
                 "acacia-ui",
                 "acacia-particles2d",
             ][..],
-            "sprites light2d immediate_overlay ui_world_space ui_screen_camera ui_overlay",
+            "sprites light2d immediate_overlay ui_world_space world_text ui_screen_camera ui_overlay",
         ),
         (
             &["acacia-rendering2d", "acacia-lighting2d", "acacia-ui"][..],
-            "sprites light2d immediate_overlay ui_world_space ui_screen_camera ui_overlay",
+            "sprites light2d immediate_overlay ui_world_space world_text ui_screen_camera ui_overlay",
         ),
         (
             &["acacia-ui"][..],
-            "immediate_overlay ui_world_space ui_screen_camera ui_overlay",
+            "immediate_overlay ui_world_space world_text ui_screen_camera ui_overlay",
         ),
         (
             &["acacia-ui", "acacia-post"][..],
-            "immediate_overlay ui_world_space ui_screen_camera ui_overlay",
+            "immediate_overlay ui_world_space world_text ui_screen_camera ui_overlay",
         ),
     ] {
         assert_eq!(live(&composed(packages)), listed(list), "{packages:?}");
@@ -267,7 +268,7 @@ fn a_2d_player_draws_the_frame_ui_after_the_immediate_overlay() {
     let player = composed(&["acacia-rendering2d", "acacia-post", "acacia-ui", "acacia-particles2d"]);
     assert_eq!(
         live(&player),
-        listed("sprites tonemap ui_world_space ui_screen_camera composite immediate_overlay ui_overlay")
+        listed("sprites tonemap ui_world_space world_text ui_screen_camera composite immediate_overlay ui_overlay")
     );
 }
 
@@ -278,7 +279,7 @@ fn the_default_3d_renderers_keep_the_order_of_the_player() {
         "skinned_mesh_deform shadow reflection_probes light_clusters opaque_compaction gbuffer(off)
          phase1_depth_copy(off) hiz_build(off) gbuffer_phase2(off) depth_normal_prepass(off) deferred_lighting(off)
          opaque forward_opaque_pbr forward_hiz_build object_motion sky scene_color_copy forward_transmissive
-         transparent ssr_scene_history exposure immediate_depth temporal_anti_aliasing tonemap ui_world_space
+         transparent ssr_scene_history exposure immediate_depth temporal_anti_aliasing tonemap ui_world_space world_text
          ui_screen_camera ui_overlay composite immediate_overlay",
     );
     assert_eq!(applied(&with_ui, &default_3d(0, true)), forward);
@@ -289,8 +290,8 @@ fn the_default_3d_renderers_keep_the_order_of_the_player() {
             "skinned_mesh_deform shadow reflection_probes light_clusters opaque_compaction gbuffer phase1_depth_copy
              hiz_build gbuffer_phase2 depth_normal_prepass(off) deferred_lighting opaque forward_opaque_pbr
              forward_hiz_build(off) object_motion sky scene_color_copy forward_transmissive transparent
-             ssr_scene_history exposure immediate_depth temporal_anti_aliasing tonemap ui_world_space ui_screen_camera
-             ui_overlay composite immediate_overlay"
+             ssr_scene_history exposure immediate_depth temporal_anti_aliasing tonemap ui_world_space world_text
+             ui_screen_camera ui_overlay composite immediate_overlay"
         )
     );
 
@@ -299,7 +300,7 @@ fn the_default_3d_renderers_keep_the_order_of_the_player() {
         "skinned_mesh_deform shadow reflection_probes light_clusters opaque_compaction gbuffer(off)
          phase1_depth_copy(off) hiz_build(off) gbuffer_phase2(off) depth_normal_prepass(off) deferred_lighting(off)
          opaque forward_opaque_pbr forward_hiz_build object_motion sky scene_color_copy forward_transmissive
-         transparent ssr_scene_history exposure immediate_depth temporal_anti_aliasing tonemap composite
+         transparent ssr_scene_history exposure immediate_depth temporal_anti_aliasing tonemap world_text composite
          immediate_overlay",
     );
     assert_eq!(applied(&without_ui, &default_3d(0, false)), forward);
@@ -310,7 +311,8 @@ fn the_default_3d_renderers_keep_the_order_of_the_player() {
             "skinned_mesh_deform shadow reflection_probes light_clusters opaque_compaction gbuffer phase1_depth_copy
              hiz_build gbuffer_phase2 depth_normal_prepass(off) deferred_lighting opaque forward_opaque_pbr
              forward_hiz_build(off) object_motion sky scene_color_copy forward_transmissive transparent
-             ssr_scene_history exposure immediate_depth temporal_anti_aliasing tonemap composite immediate_overlay"
+             ssr_scene_history exposure immediate_depth temporal_anti_aliasing tonemap world_text composite
+             immediate_overlay"
         )
     );
 }
@@ -319,11 +321,11 @@ fn the_default_3d_renderers_keep_the_order_of_the_player() {
 fn the_default_2d_renderers_draw_the_frame_ui_after_the_immediate_overlay() {
     assert_eq!(
         applied(&["acacia-rendering2d", "acacia-post", "acacia-ui"], &default_2d(true)),
-        listed("sprites tonemap ui_world_space ui_screen_camera composite immediate_overlay ui_overlay")
+        listed("sprites tonemap ui_world_space world_text ui_screen_camera composite immediate_overlay ui_overlay")
     );
     assert_eq!(
         applied(&["acacia-rendering2d", "acacia-post"], &default_2d(false)),
-        listed("sprites tonemap composite immediate_overlay")
+        listed("sprites tonemap world_text composite immediate_overlay")
     );
 }
 
@@ -337,7 +339,7 @@ fn the_default_renderers_keep_the_order_of_a_mixed_player() {
             "skinned_mesh_deform shadow reflection_probes light_clusters opaque_compaction gbuffer phase1_depth_copy
              hiz_build gbuffer_phase2 depth_normal_prepass(off) deferred_lighting opaque forward_opaque_pbr
              forward_hiz_build object_motion sky scene_color_copy forward_transmissive transparent world_sprites
-             ssr_scene_history exposure immediate_depth temporal_anti_aliasing tonemap sprites ui_world_space
+             ssr_scene_history exposure immediate_depth temporal_anti_aliasing tonemap sprites ui_world_space world_text
              ui_screen_camera ui_overlay composite immediate_overlay",
         ),
         (
@@ -346,7 +348,7 @@ fn the_default_renderers_keep_the_order_of_a_mixed_player() {
             "skinned_mesh_deform shadow reflection_probes light_clusters opaque_compaction gbuffer phase1_depth_copy
              hiz_build gbuffer_phase2 depth_normal_prepass(off) deferred_lighting opaque forward_opaque_pbr
              forward_hiz_build(off) object_motion sky scene_color_copy forward_transmissive transparent world_sprites
-             ssr_scene_history exposure immediate_depth temporal_anti_aliasing tonemap sprites ui_world_space
+             ssr_scene_history exposure immediate_depth temporal_anti_aliasing tonemap sprites ui_world_space world_text
              ui_screen_camera ui_overlay composite immediate_overlay",
         ),
         (
@@ -356,7 +358,7 @@ fn the_default_renderers_keep_the_order_of_a_mixed_player() {
              hiz_build gbuffer_phase2 depth_normal_prepass(off) deferred_lighting opaque forward_opaque_pbr
              forward_hiz_build object_motion sky scene_color_copy forward_transmissive transparent world_sprites
              ssr_scene_history exposure immediate_depth temporal_anti_aliasing tonemap sprites light2d ui_world_space
-             ui_screen_camera ui_overlay composite immediate_overlay",
+             world_text ui_screen_camera ui_overlay composite immediate_overlay",
         ),
         (
             &lit[..],
@@ -365,7 +367,7 @@ fn the_default_renderers_keep_the_order_of_a_mixed_player() {
              phase1_depth_copy(off) hiz_build(off) gbuffer_phase2(off) depth_normal_prepass(off) deferred_lighting(off)
              opaque forward_opaque_pbr forward_hiz_build object_motion sky scene_color_copy forward_transmissive
              transparent world_sprites ssr_scene_history exposure immediate_depth temporal_anti_aliasing tonemap
-             sprites light2d ui_world_space ui_screen_camera ui_overlay composite immediate_overlay",
+             sprites light2d ui_world_space world_text ui_screen_camera ui_overlay composite immediate_overlay",
         ),
     ] {
         assert_eq!(applied(packages, &renderer), listed(list), "{packages:?} {renderer}");
@@ -414,8 +416,8 @@ fn a_renderer_naming_every_feature_draws_each_at_its_event() {
              contact_shadow deferred_lighting subsurface opaque forward_opaque_pbr forward_hiz_build(off)
              terrain_forward(off) object_motion volumetric sky scene_color_copy forward_transmissive transparent
              depth_of_field world_sprites ssr_scene_history exposure immediate_depth temporal_anti_aliasing motion_blur
-             bloom color_grading tonemap sprites ui_world_space ui_screen_camera ui_overlay anti_aliasing composite
-             immediate_overlay terrain_debug_lod vfx_billboard"
+             bloom color_grading tonemap sprites ui_world_space world_text ui_screen_camera ui_overlay anti_aliasing
+             composite immediate_overlay terrain_debug_lod vfx_billboard"
         )
     );
 
@@ -437,8 +439,8 @@ fn a_renderer_naming_every_feature_draws_each_at_its_event() {
              phase1_depth_copy hiz_build gbuffer_phase2 depth_normal_prepass(off) terrain_gbuffer deferred_lighting
              opaque forward_opaque_pbr forward_hiz_build terrain_forward object_motion sky scene_color_copy
              forward_transmissive transparent world_sprites ssr_scene_history exposure immediate_depth
-             temporal_anti_aliasing bloom color_grading tonemap sprites ui_world_space ui_screen_camera ui_overlay
-             anti_aliasing composite immediate_overlay terrain_debug_lod vfx_billboard"
+             temporal_anti_aliasing bloom color_grading tonemap sprites ui_world_space world_text ui_screen_camera
+             ui_overlay anti_aliasing composite immediate_overlay terrain_debug_lod vfx_billboard"
         )
     );
     assert_eq!(
@@ -447,7 +449,7 @@ fn a_renderer_naming_every_feature_draws_each_at_its_event() {
             &naming("AcaciaRenderer2DAsset", "", &every_2d)
         ),
         listed(
-            "sprites bloom color_grading tonemap ui_world_space ui_screen_camera anti_aliasing composite
+            "sprites bloom color_grading tonemap ui_world_space world_text ui_screen_camera anti_aliasing composite
              immediate_overlay ui_overlay"
         )
     );

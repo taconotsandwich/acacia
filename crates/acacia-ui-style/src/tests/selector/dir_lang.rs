@@ -6,8 +6,8 @@ use super::language::{content_language, matches_language_range, stated_language}
 use super::{DomAccess, SelectorMatch, match_selector_text, parse_selector_list};
 use crate::cascade::{StyleContext, StyleResolver};
 use crate::media::MediaEnvironment;
-use crate::property::Direction;
 use crate::pseudo::PseudoState;
+use acacia_text::Direction;
 
 /// Elements with attributes, each stating outright the direction its text
 /// would give it.

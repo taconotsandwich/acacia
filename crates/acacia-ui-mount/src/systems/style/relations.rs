@@ -1,8 +1,9 @@
 use std::cell::RefCell;
 use std::collections::{BTreeSet, HashMap, HashSet};
 
+use acacia_text::Direction;
 use acacia_ui_api::UIStateId;
-use acacia_ui_style::{Declaration, Direction, DomAccess, PseudoState};
+use acacia_ui_style::{Declaration, DomAccess, PseudoState};
 
 use crate::mounted::MountedDom;
 

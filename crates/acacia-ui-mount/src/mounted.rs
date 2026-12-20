@@ -48,12 +48,12 @@ use std::sync::Arc;
 use acacia_core::{AssetId, ClockId, Entity, Rect};
 use acacia_ecs::Resource;
 use acacia_loader::Handle;
+use acacia_text::ShapedText;
+use acacia_text::{TextComposition, TextFieldState, TextSelection};
 use acacia_ui_api::{UIElementId, UIPropertyId};
 use acacia_ui_layout::{DirtyFlags, LayoutTree, VisualOrder};
 use acacia_ui_paint::PaintList;
 use acacia_ui_style::{ComputedStyle, Stylesheet};
-use acacia_ui_text::ShapedText;
-use acacia_ui_text::{TextComposition, TextFieldState, TextSelection};
 
 use crate::canvas_state::{InlineLayoutState, TextMeasureKey};
 use crate::css_loader::CascadingStyleSheets;
@@ -99,12 +99,12 @@ pub(crate) fn line_span(ascent: f32, descent: f32, line_height: f32, device_rati
 /// the ascent, descent and line gap of the first available font of `fonts`,
 /// each on whole device pixels.
 pub(crate) fn line_height_in(
-    fonts: &acacia_ui_text::FontMetricsSource,
+    fonts: &acacia_text::FontMetricsSource,
     style: &ComputedStyle,
     font_size: f32,
     device_ratio: f32,
 ) -> f32 {
-    use acacia_ui_style::units::FontMetrics;
+    use acacia_text::FontMetrics;
 
     let metrics = fonts.unit_metrics(&style.font_family, style.font_weight, style.font_style);
     style
@@ -114,12 +114,8 @@ pub(crate) fn line_height_in(
 
 /// The width in pixels of one `ch` of text `font_size` tall styled `style`: the
 /// advance of `0` in the first available font, half an em when it has none.
-pub(crate) fn character_width_in(
-    fonts: &acacia_ui_text::FontMetricsSource,
-    style: &ComputedStyle,
-    font_size: f32,
-) -> f32 {
-    use acacia_ui_style::units::FontMetrics;
+pub(crate) fn character_width_in(fonts: &acacia_text::FontMetricsSource, style: &ComputedStyle, font_size: f32) -> f32 {
+    use acacia_text::FontMetrics;
 
     let metrics = fonts.unit_metrics(&style.font_family, style.font_weight, style.font_style);
     metrics.zero_advance.unwrap_or(0.5) * font_size
@@ -148,7 +144,7 @@ pub struct MountedDom<'a> {
     /// Resolved styles and states for pseudo-element parts without layout nodes.
     pub parts: &'a parts::PartStyles,
     /// The fonts line heights and font-relative lengths are measured in.
-    fonts: &'a acacia_ui_text::FontMetricsSource,
+    fonts: &'a acacia_text::FontMetricsSource,
     /// Device pixels per layout pixel, which line boxes round their fonts'
     /// vertical metrics to.
     device_ratio: f32,
@@ -357,7 +353,7 @@ pub struct MountedUIInstance {
     pub last_style_environment: Option<acacia_ui_style::MediaEnvironment>,
     /// The fonts `ch` and `ex` were last measured in. A different snapshot
     /// restyles the elements that measured in it.
-    pub(crate) font_metrics: acacia_ui_text::FontMetricsSource,
+    pub(crate) font_metrics: acacia_text::FontMetricsSource,
     pub render_mode: crate::canvas::RenderMode,
     pub scale_mode: crate::canvas::CanvasScaleMode,
     /// Logical pixels per CSS pixel (1/96 inch) on the window the canvas is
@@ -565,7 +561,7 @@ impl MountedUIInstance {
             needs_full_rebuild: true,
             last_layout_size: None,
             last_style_environment: None,
-            font_metrics: acacia_ui_text::FontMetricsSource::default(),
+            font_metrics: acacia_text::FontMetricsSource::default(),
             render_mode: crate::canvas::RenderMode::ScreenSpaceOverlay,
             scale_mode: crate::canvas::CanvasScaleMode::ConstantPixelSize,
             physical_size_scale: 1.0,

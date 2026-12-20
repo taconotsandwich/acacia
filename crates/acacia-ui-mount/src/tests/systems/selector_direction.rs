@@ -3,8 +3,9 @@
 //! language, both kept current as attributes and text change.
 
 use acacia_ecs::World;
+use acacia_text::Direction;
 use acacia_ui_api::{UICollectionFieldId, UICollectionId};
-use acacia_ui_style::{Direction, MediaEnvironment};
+use acacia_ui_style::MediaEnvironment;
 
 use crate::mounted::{MountedUIInstance, UICollectionRecord, UIDocumentStore, UISelectionKey};
 use crate::systems::layout::ui_layout_system;
@@ -155,7 +156,7 @@ fn dir_auto_takes_the_direction_of_its_text() {
     }
     assert_eq!(
         state.style(node(&state, "#hebrew")).unicode_bidi,
-        acacia_ui_style::UnicodeBidi::Plaintext,
+        acacia_text::UnicodeBidi::Plaintext,
         "each paragraph of dir=auto text still finds its own direction"
     );
 }

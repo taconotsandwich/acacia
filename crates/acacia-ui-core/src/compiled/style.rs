@@ -62,7 +62,7 @@ pub struct CompiledFontFace {
     /// CSS font weight (`100..=1000`), defaulting to `400`.
     pub weight: u16,
     /// CSS font style (`normal`, `italic`, `oblique`), defaulting to `Normal`.
-    pub style: acacia_ui_style::FontStyle,
+    pub style: acacia_text::FontStyle,
 }
 
 /// One `<link rel="stylesheet">`, at its place in the cascade.

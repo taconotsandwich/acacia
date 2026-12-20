@@ -3,7 +3,6 @@ use acacia_render::RenderPassEvent;
 use acacia_render::camera_pass_rect;
 use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot};
 use acacia_render::graph::RenderGraph;
-#[cfg(feature = "ui-integration")]
 use acacia_render::sort_key::MAX_ATLAS_INDEX;
 use acacia_render::target_settings::RenderTargetSettings;
 use glam::Vec2;
@@ -228,7 +227,12 @@ pub(crate) fn build_cull_params(
     }
 }
 
-fn collect_non_sprite_draws(world: &World, contributes: bool, world_ui_keys: &[u128]) -> Vec<NonSpriteDraw> {
+fn collect_non_sprite_draws(
+    world: &World,
+    contributes: bool,
+    world_ui_keys: &[u128],
+    world_text_keys: &[u128],
+) -> Vec<NonSpriteDraw> {
     let mut ordered = Vec::new();
     let mut contributed = Vec::new();
     if contributes && let Some(registry) = world.get_resource::<RenderDrawRegistry2D>() {
@@ -253,6 +257,12 @@ fn collect_non_sprite_draws(world: &World, contributes: bool, world_ui_keys: &[u
     }
     #[cfg(not(feature = "ui-integration"))]
     let _ = world_ui_keys;
+    for (text_index, &sort_key) in world_text_keys.iter().enumerate() {
+        ordered.push(NonSpriteDraw {
+            sort_key,
+            kind: NonSpriteDrawKind::WorldText(text_index),
+        });
+    }
     // Stable sort preserves contributor registration order.
     ordered.sort_by_key(|draw| draw.sort_key);
     ordered
@@ -394,6 +404,19 @@ impl AcaciaSpritesFeature {
         #[cfg(not(feature = "ui-integration"))]
         let world_ui_keys: Vec<u128> = Vec::new();
 
+        let world_text = if matches!(view, Some(Render2DView::Camera2D(_))) && !lit && settings.sample_count == 1 {
+            graph.mark_world_text_interleaved();
+            acacia_render::collect_visible_world_text_entries(world)
+        } else {
+            Vec::new()
+        };
+        let world_text_keys: Vec<u128> = world_text
+            .iter()
+            .map(|entry| {
+                acacia_render::sort_key::encode(entry.sort_layer, true, entry.sort_order, 0.0, MAX_ATLAS_INDEX, 0x7FFF)
+            })
+            .collect();
+
         let culling_mask = crate::frame_prep::view_culling_mask(view.as_ref());
         let has_gpu_sprites = view.is_some()
             && world
@@ -408,6 +431,7 @@ impl AcaciaSpritesFeature {
 
         if has_gpu_sprites && let Some(active_view) = view {
             let ui_keys_for_cull = world_ui_keys.clone();
+            let text_keys_for_cull = world_text_keys.clone();
             let lit_any = lit || forward_lit;
             graph.add_compute_pass(cull_pass_name, move |builder| {
                 builder.write_buffer(cull_ready_name, acacia_rhi::BufferUsages::STORAGE, 4);
@@ -425,7 +449,8 @@ impl AcaciaSpritesFeature {
                         return;
                     };
                     let contributes = matches!(active_view, Render2DView::Camera2D(_));
-                    let non_sprite_draws = collect_non_sprite_draws(world, contributes, &ui_keys_for_cull);
+                    let non_sprite_draws =
+                        collect_non_sprite_draws(world, contributes, &ui_keys_for_cull, &text_keys_for_cull);
                     let keys: Vec<u128> = non_sprite_draws.iter().map(|d| d.sort_key).collect();
                     let schedule = build_slice_schedule(&keys);
 
@@ -583,7 +608,12 @@ impl AcaciaSpritesFeature {
                 };
                 let non_sprite_draws = match &gpu_view {
                     Some(v) => v.non_sprite_draws.clone(),
-                    None => collect_non_sprite_draws(world, matches!(view, Render2DView::Camera2D(_)), &world_ui_keys),
+                    None => collect_non_sprite_draws(
+                        world,
+                        matches!(view, Render2DView::Camera2D(_)),
+                        &world_ui_keys,
+                        &world_text_keys,
+                    ),
                 };
 
                 if !has_gpu_sprites && non_sprite_draws.is_empty() && fill.is_none() {
@@ -675,6 +705,20 @@ impl AcaciaSpritesFeature {
                                 viewport,
                                 false,
                             );
+                            pass.set_viewport(
+                                viewport.x as f32,
+                                viewport.y as f32,
+                                viewport.width as f32,
+                                viewport.height as f32,
+                                0.0,
+                                1.0,
+                            );
+                            pass.set_scissor_rect(viewport.x, viewport.y, viewport.width, viewport.height);
+                        }
+                    }
+                    NonSpriteDrawKind::WorldText(text_index) => {
+                        if let Some(entry) = world_text.get(text_index) {
+                            acacia_render::draw_world_text_entry(pass, world, entry, format, viewport, false);
                             pass.set_viewport(
                                 viewport.x as f32,
                                 viewport.y as f32,

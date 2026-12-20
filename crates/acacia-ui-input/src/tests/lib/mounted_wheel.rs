@@ -85,8 +85,8 @@ fn mounted_world() -> (World, acacia_core::Entity, acacia_core::Entity) {
     world.insert_resource(acacia_events::EngineEventQueue::new());
     world.insert_resource(UIFrameContext::default());
     world.insert_resource(UIDocumentStore::new());
-    world.insert_resource(acacia_ui_text::FontSystem::new());
-    world.insert_resource(acacia_ui_text::GlyphAtlas::new());
+    world.insert_resource(acacia_text::FontSystem::new());
+    world.insert_resource(acacia_text::GlyphAtlas::new());
     world.insert_resource(acacia_ui_paint::UIDrawList::new());
     world.insert_resource(acacia_ui_paint::UIOverlayDrawList::new());
     world.insert_resource(acacia_ui_paint::UIScreenCameraDrawList::new());

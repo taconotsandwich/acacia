@@ -257,7 +257,7 @@ fn flex_baseline_and_inline_vertical_align_position_items_accurately() {
 /// device pixel per layout pixel and a 26.5px one at two.
 #[test]
 fn a_normal_line_height_is_the_first_fonts_ascent_descent_and_line_gap() {
-    use acacia_ui_style::units::FontMetrics;
+    use acacia_text::FontMetrics;
 
     let html = r#"
         <style>
@@ -316,7 +316,7 @@ fn a_normal_line_height_is_the_first_fonts_ascent_descent_and_line_gap() {
 
 #[test]
 fn css21_10_8_1_inline_boxes_align_against_the_box_they_are_in_by_its_font() {
-    use acacia_ui_style::units::FontMetrics;
+    use acacia_text::FontMetrics;
 
     let html = r#"
         <style>

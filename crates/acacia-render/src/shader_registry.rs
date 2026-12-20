@@ -135,6 +135,17 @@ pub const KEYED_SORT_VARIANTS: ShaderVariantSet = ShaderVariantSet {
     define_sets: &[&[]],
 };
 
+pub const WORLD_TEXT_VARIANTS: ShaderVariantSet = ShaderVariantSet {
+    name: crate::world_text::WORLD_TEXT_SHADER,
+    root_path: "shaders/render/world_text.wgsl",
+    root_source: include_str!(concat!(env!("OUT_DIR"), "/shaders/render/world_text.wgsl")),
+    includes: &[(
+        "shaders/common/color.wgsl",
+        include_str!(concat!(env!("OUT_DIR"), "/shaders/common/color.wgsl")),
+    )],
+    define_sets: &[&[], &["TARGET_NEEDS_SRGB_ENCODE"]],
+};
+
 /// Shader surface installed by the shared render package in both 2D and 3D
 /// players. Every render graph resolves the multisampled depth its passes
 /// sample, supplies SDF gizmo rendering and the selection outline in both 2D
@@ -151,6 +162,7 @@ pub const SHARED_VARIANT_SETS: &[ShaderVariantSet] = &[
     SEPARABLE_BLUR_VARIANTS,
     COLOR_MATRIX_VARIANTS,
     SHADOW_VARIANTS,
+    WORLD_TEXT_VARIANTS,
 ];
 
 /// Every shader variant set acacia-render can feed to the GPU.
@@ -165,4 +177,5 @@ pub const VARIANT_SETS: &[ShaderVariantSet] = &[
     SEPARABLE_BLUR_VARIANTS,
     COLOR_MATRIX_VARIANTS,
     SHADOW_VARIANTS,
+    WORLD_TEXT_VARIANTS,
 ];

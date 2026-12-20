@@ -217,7 +217,7 @@ pub(super) fn prepare_inline_layout(state: &mut MountedUIInstance) {
 /// is sized through the [`InlineContext`] instead.
 pub(super) struct CanvasInline<'a> {
     pub(super) state: &'a mut MountedUIInstance,
-    pub(super) font_system: Option<&'a mut acacia_ui_text::FontSystem>,
+    pub(super) font_system: Option<&'a mut acacia_text::FontSystem>,
 }
 
 impl InlineLayoutDelegate for CanvasInline<'_> {

@@ -16,9 +16,10 @@
 //! nothing leaves the box where it was, as the spec's remembered scroll offset
 //! does.
 
+use acacia_text::Direction;
 use acacia_ui_layout::{AnchoredSizes, LayoutTree};
 use acacia_ui_style::calc::{AnchorSide, AnchorSize};
-use acacia_ui_style::{Direction, Display, LengthPercentageAuto, Position, Transform};
+use acacia_ui_style::{Display, LengthPercentageAuto, Position, Transform};
 
 use crate::mounted::{MountedDom, MountedUIInstance};
 use crate::popup::UIPopupAnchor;

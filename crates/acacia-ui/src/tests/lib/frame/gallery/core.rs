@@ -84,9 +84,9 @@ pub(super) fn document_structure() {
         let hid = node_index(&world, entity, "#hid");
         assert_eq!(state.style(hid).display, acacia_ui_style::Display::None);
         let rtl = node_index(&world, entity, "#rtl");
-        assert_eq!(state.style(rtl).direction, acacia_ui_style::Direction::Rtl);
+        assert_eq!(state.style(rtl).direction, acacia_text::Direction::Rtl);
         let auto = node_index(&world, entity, "#auto");
-        assert_eq!(state.style(auto).unicode_bidi, acacia_ui_style::UnicodeBidi::Plaintext);
+        assert_eq!(state.style(auto).unicode_bidi, acacia_text::UnicodeBidi::Plaintext);
     }
     let (mut mat_world, mat_entity) = input_canvas(
         r#"<!DOCTYPE html><html><body><div id="fx"

@@ -18,6 +18,7 @@ acacia-image = { path = "../acacia-image" }
 acacia-import-core = { path = "../acacia-import-core", default-features = false }
 acacia-import-support = { path = "../acacia-import-support", default-features = false, features = ["texture"] }
 acacia-shader = { path = "../acacia-shader", default-features = false }
+acacia-text = { path = "../acacia-text", default-features = false }
 acacia-ui-authoring = { path = "../acacia-ui-authoring", default-features = false, optional = true }
 acacia-vfx = { path = "../acacia-vfx", default-features = false, optional = true }
 image = { workspace = true, features = ["webp", "tiff"] }

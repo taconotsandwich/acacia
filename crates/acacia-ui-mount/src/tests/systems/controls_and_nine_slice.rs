@@ -32,8 +32,8 @@ fn native_control_state_resets_on_document_reload() {
     state.focused_node = Some(t);
     state.live_node_mut(t).unwrap().text_field_mut().apply(
         "abc",
-        acacia_ui_text::TextFieldPolicy::default(),
-        acacia_ui_text::TextFieldOp::SelectAll,
+        acacia_text::TextFieldPolicy::default(),
+        acacia_text::TextFieldOp::SelectAll,
     );
 
     // Reloading from a document whose content differs remounts the canvas, and

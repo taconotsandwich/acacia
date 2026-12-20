@@ -14,6 +14,7 @@ use acacia_core::{AssetId, Entity};
 use acacia_ecs::{Resource, World};
 use acacia_events::EngineEventQueue;
 use acacia_loader::Handle;
+use acacia_text::{TextEditKeys, TextFieldOp};
 use acacia_ui_api::{UIActionModifiers, UIElementId, UIFocusDirection};
 use acacia_ui_core::CompiledUIDocument;
 use acacia_ui_layout::DirtyFlags;
@@ -29,7 +30,6 @@ use acacia_ui_mount::systems::focus::{
     UIFocusModality, flush_field_commit, is_focusable, may_take, order::focus_step, push_focus_change, seat_focus,
 };
 use acacia_ui_mount::systems::{push_text_changed, push_ui_event};
-use acacia_ui_text::{TextEditKeys, TextFieldOp};
 use acacia_window::{TextInputPurpose, WindowId, WindowState, Windows};
 
 /// Bottom inset (in layout pixels) reserved when the modal fallback OSK is active.

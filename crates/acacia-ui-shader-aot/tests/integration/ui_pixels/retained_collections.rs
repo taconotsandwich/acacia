@@ -2,10 +2,10 @@ use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_gpu::GpuDevice;
 use acacia_rhi::TextureFormat;
+use acacia_text::{FontSystem, GlyphAtlas};
 use acacia_ui_mount::canvas_state::UIFontAssets;
 use acacia_ui_mount::test_support::{Work, take};
 use acacia_ui_paint::{UIDrawList, UIOverlayDrawList, UIScreenCameraDrawList, UIWorldSpaceDrawList};
-use acacia_ui_text::{FontSystem, GlyphAtlas};
 use acacia_window::{PRIMARY_WINDOW_ID, WindowState};
 use {
     acacia_ui_api::{UICollectionFieldId, UICollectionId},
@@ -159,13 +159,13 @@ impl Fixture {
     fn load_font(&mut self) {
         let before = self.world.resource::<FontSystem>().face_count();
         let mut server = acacia_loader::AssetServer::new();
-        server.register_loader(acacia_ui_text::FontLoader);
+        server.register_loader(acacia_text::FontLoader);
         let id = acacia_core::AssetId::new();
-        let handle = server.load_from_bytes::<acacia_ui_text::Font>(
+        let handle = server.load_from_bytes::<acacia_text::Font>(
             id,
             include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/../acacia-ui-text/src/tests/fixtures/font-face/NotoSerif-Regular.ttf"
+                "/../acacia-text/src/tests/fixtures/font-face/NotoSerif-Regular.ttf"
             )),
         );
         let mut pending = UIFontAssets::new();

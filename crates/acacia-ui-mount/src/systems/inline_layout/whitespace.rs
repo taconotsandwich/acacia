@@ -3,7 +3,8 @@
 //! one rule decides whether whitespace-only text lays out, from the
 //! `white-space` it resolves to and the box it sits in.
 
-use acacia_ui_style::{Display, WhiteSpace};
+use acacia_text::WhiteSpace;
+use acacia_ui_style::Display;
 
 use crate::mounted::MountedDom;
 

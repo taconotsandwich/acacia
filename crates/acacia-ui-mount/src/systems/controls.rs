@@ -53,11 +53,12 @@ pub mod split;
 
 use acacia_core::Color;
 use acacia_core::Rect;
+use acacia_text::TextAlign;
+use acacia_text::{ShapedLine, ShapedText, TextAffinity, TextHit};
+use acacia_text::{TextFieldPolicy, TextFieldState, TextInputFilter, TextSelection};
 use acacia_ui_layout::DirtyFlags;
 use acacia_ui_paint::UIRectInstance;
-use acacia_ui_style::{Appearance, ComputedStyle, PseudoElement, TextAlign};
-use acacia_ui_text::{ShapedLine, ShapedText, TextAffinity, TextHit};
-use acacia_ui_text::{TextFieldPolicy, TextFieldState, TextInputFilter, TextSelection};
+use acacia_ui_style::{Appearance, ComputedStyle, PseudoElement};
 
 use crate::geometry_cache::NodeGeometry;
 use crate::mounted::{MountedDom, MountedUIInstance};

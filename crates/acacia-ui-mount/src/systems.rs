@@ -97,11 +97,11 @@ use crate::mounted::UIDocumentStore;
 #[cfg(test)]
 use acacia_loader::AssetServer;
 #[cfg(test)]
+use acacia_text::{GlyphAtlas, ShapedText};
+#[cfg(test)]
 use acacia_ui_layout::{DirtyFlags, computed_to_taffy};
 #[cfg(test)]
 use acacia_ui_style::{Display, MediaEnvironment};
-#[cfg(test)]
-use acacia_ui_text::{GlyphAtlas, ShapedText};
 #[cfg(test)]
 use acacia_window::{PRIMARY_WINDOW_ID, WindowState};
 pub use accessibility::ui_accessibility_publish_system;

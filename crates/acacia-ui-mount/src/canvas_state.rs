@@ -5,11 +5,9 @@ use acacia_core::AssetId;
 use acacia_core::Rect;
 use acacia_ecs::Resource;
 use acacia_loader::Handle;
-use acacia_ui_style::{
-    ComputedStyle, Direction, FontStyle, PseudoElement, TextAlign, TextFitMethod, TextTransform, UnicodeBidi,
-    WhiteSpace,
-};
-use acacia_ui_text::{BreakPolicy, Font};
+use acacia_text::{BreakPolicy, Font};
+use acacia_text::{Direction, FontStyle, TextAlign, TextTransform, UnicodeBidi, WhiteSpace};
+use acacia_ui_style::{ComputedStyle, PseudoElement, TextFitMethod};
 
 use acacia_ui_core::CompiledUIDocument;
 
@@ -138,6 +136,7 @@ pub struct UIFontAssets {
     pub registered: HashMap<AssetId, bool>,
     pub font_faces: HashMap<FontFaceLoadKey, FontFaceLoad>,
     pub catalog_scanned: bool,
+    pub last_font_revision: u64,
 }
 
 impl Resource for UIFontAssets {}
@@ -149,6 +148,7 @@ impl UIFontAssets {
             registered: HashMap::new(),
             font_faces: HashMap::new(),
             catalog_scanned: false,
+            last_font_revision: 0,
         }
     }
 }

@@ -181,7 +181,7 @@ fn changed_attributes_restyle_subjects_siblings_descendants_and_ua_rules() {
     assert!(state.live_node_mut(outside).unwrap().set_value("hidden", ""));
     resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
     assert_eq!([subject, child, after].map(|node| state.style(node).opacity), [0.5, 0.75, 0.25]);
-    assert_eq!(state.style(child).direction, acacia_ui_style::Direction::Rtl);
+    assert_eq!(state.style(child).direction, acacia_text::Direction::Rtl);
     assert_eq!(state.style(child).language.as_deref(), Some("ar"));
     assert_eq!(state.style(outside).display, acacia_ui_style::Display::None);
 

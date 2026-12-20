@@ -1,12 +1,12 @@
 use acacia_app::{App, Plugin};
 use acacia_ecs::Phase;
 use acacia_loader::AssetServer;
+use acacia_text::{FontSystem, GlyphAtlas};
 use acacia_ui_paint::{
     UIDrawList, UIDynamicFramePumps, UIDynamicImageSources, UIGpuBuffers, UIImageResolvers, UIOverlayDrawList,
     UIScreenCameraDrawList, UIWorldSpaceDrawList, insert_ui_features, install_authored_feature_constructors,
     register_ui_image_loader, ui_gpu_upload_system,
 };
-use acacia_ui_text::{FontSystem, GlyphAtlas};
 use acacia_window::WindowAccessibility;
 
 use acacia_events::EngineEventQueue;
@@ -111,8 +111,12 @@ fn build_ui_plugin(app: &mut App, overlay_target: &'static str) {
     app.add_resource(UIFontAssets::new());
     app.add_resource(UIDrawList::new());
     app.add_resource(UIOverlayDrawList::new());
-    app.add_resource(FontSystem::new());
-    app.add_resource(GlyphAtlas::new());
+    if app.world.get_resource::<FontSystem>().is_none() {
+        app.add_resource(FontSystem::new());
+    }
+    if app.world.get_resource::<GlyphAtlas>().is_none() {
+        app.add_resource(GlyphAtlas::new());
+    }
     app.add_resource(UIGpuBuffers::default());
     app.add_resource(acacia_ui_paint::UIMaterialGpuCache::default());
     app.add_resource(UIScreenCameraDrawList::new());
@@ -191,14 +195,12 @@ fn build_ui_plugin(app: &mut App, overlay_target: &'static str) {
         server.register_loader(CompiledUIDocumentLoader);
         server.register_loader(CssLoader);
         server.register_loader(acacia_ui_core::UIVectorImageLoader);
-        server.register_loader(acacia_ui_text::FontLoader);
+        server.register_loader(acacia_text::FontLoader);
         server.register_loader(acacia_render::material::MaterialShaderLoader);
         server.register_loader(acacia_render::material::MaterialInstanceLoader);
     }
 
     acacia_ui_mount::canvas::register_canvas_components(&mut app.world);
-    app.world
-        .register_component::<acacia_ui_mount::TextRenderer>("TextRenderer");
 
     // Input routes in EarlyUpdate: the action stream opens a new frame once, at
     // the start of the input frame, and the semantic actions this frame's input
@@ -312,7 +314,9 @@ fn build_ui_plugin(app: &mut App, overlay_target: &'static str) {
     // content again in the same frame, and before any camera draws, so the
     // copy holds the texture's previous frame.
     app.add_exclusive_system(Phase::PreRender, ui_element_image_system);
-    app.add_exclusive_system(Phase::PreRender, ui_paint_system);
+    app.add_exclusive_system_to_set(Phase::PreRender, "UIPaint", ui_paint_system);
+    app.schedule
+        .configure_set_order(Phase::PreRender, "PrepareWorldText", "UIPaint");
     // The camera projection and viewport are settled per output, after
     // PreRender. Upload against that output's physical grid before its graph
     // is built; the driver submits it before preparing the next output.
@@ -337,7 +341,6 @@ fn build_ui_plugin(app: &mut App, overlay_target: &'static str) {
 
     if let Some(registry) = app.world.get_resource_mut::<acacia_node::NodeComponentRegistry>() {
         crate::register_ui_canvas_descriptor(registry);
-        crate::register_text_renderer_descriptor(registry);
     }
 
     // Register the three UI overlay constructors this package owns. Hosted in

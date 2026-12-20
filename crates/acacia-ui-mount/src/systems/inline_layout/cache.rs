@@ -8,7 +8,7 @@
 
 use std::collections::HashMap;
 
-use acacia_ui_text::FontSystem;
+use acacia_text::FontSystem;
 
 use crate::mounted::MountedUIInstance;
 
@@ -59,8 +59,8 @@ struct OwnerKey {
     inset: [acacia_ui_style::LengthPercentageAuto; 4],
     /// Which side the box starts on, and the level it opens for its
     /// content.
-    direction: acacia_ui_style::Direction,
-    unicode_bidi: acacia_ui_style::UnicodeBidi,
+    direction: acacia_text::Direction,
+    unicode_bidi: acacia_text::UnicodeBidi,
 }
 
 #[derive(Clone, PartialEq)]
@@ -82,10 +82,10 @@ struct Key {
     container_height: u32,
     reads: Vec<crate::canvas_state::TextMeasureKey>,
     owners: Vec<OwnerKey>,
-    alignment: acacia_ui_style::TextAlign,
+    alignment: acacia_text::TextAlign,
     /// Every box on the lines, with its size, margins, vertical-align, and baseline.
     boxes: Vec<BoxKey>,
-    direction: acacia_ui_style::Direction,
+    direction: acacia_text::Direction,
     text_indent_bits: [u32; 2],
 }
 

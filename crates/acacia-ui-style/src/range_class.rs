@@ -10,24 +10,11 @@
 
 use std::fmt;
 
-use acacia_core::Color;
+use acacia_text::RangeClass;
 
 use crate::parser::Stylesheet;
-use crate::property::{ColorOrCurrent, CssProperty, TextDecorationLine, TextDecorationStyle, TextDecorationThickness};
+use crate::property::{ColorOrCurrent, CssProperty};
 use crate::specified::Declaration;
-
-/// What a range class says about the run it is put on. Each field is what a
-/// rule declared, or `None` when no rule declared it and the run keeps what
-/// the rest of the text has.
-#[derive(Debug, Clone, Copy, Default, PartialEq)]
-pub struct RangeClass {
-    pub color: Option<Color>,
-    pub font_weight: Option<u16>,
-    pub text_decoration_line: Option<TextDecorationLine>,
-    pub text_decoration_color: Option<ColorOrCurrent>,
-    pub text_decoration_style: Option<TextDecorationStyle>,
-    pub text_decoration_thickness: Option<TextDecorationThickness>,
-}
 
 /// Why a class cannot be put on a range.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -61,59 +48,66 @@ impl fmt::Display for RangeClassError {
     }
 }
 
-impl RangeClass {
-    /// What `class` says in `stylesheets`, every rule that selects it on its
-    /// own applied in the order the sheets give them, a later declaration
-    /// winning over an earlier one as the cascade has it for selectors of
-    /// equal weight.
-    pub fn resolve(stylesheets: &[Stylesheet], class: &str) -> Result<Self, RangeClassError> {
-        let mut resolved = Self::default();
-        let mut found = false;
-        let rules = stylesheets.iter().flat_map(|sheet| sheet.rules.iter());
-        for rule in rules.filter(|rule| rule.condition.is_none() && rule.containers.is_empty()) {
-            if !rule
-                .selectors
-                .iter()
-                .any(|selector| selector.bare_class() == Some(class))
-            {
-                continue;
-            }
-            found = true;
-            for declaration in &rule.declarations {
-                resolved.apply(class, declaration)?;
-            }
+/// What `class` says in `stylesheets`, every rule that selects it on its
+/// own applied in the order the sheets give them, a later declaration
+/// winning over an earlier one as the cascade has it for selectors of
+/// equal weight.
+pub fn resolve_range_class(stylesheets: &[Stylesheet], class: &str) -> Result<RangeClass, RangeClassError> {
+    let mut resolved = RangeClass::default();
+    let mut found = false;
+    let rules = stylesheets.iter().flat_map(|sheet| sheet.rules.iter());
+    for rule in rules.filter(|rule| rule.condition.is_none() && rule.containers.is_empty()) {
+        if !rule
+            .selectors
+            .iter()
+            .any(|selector| selector.bare_class() == Some(class))
+        {
+            continue;
         }
-        if found {
-            Ok(resolved)
-        } else {
-            Err(RangeClassError::Unknown(class.to_owned()))
+        found = true;
+        for declaration in &rule.declarations {
+            apply_range_declaration(&mut resolved, class, declaration)?;
         }
     }
+    if found {
+        Ok(resolved)
+    } else {
+        Err(RangeClassError::Unknown(class.to_owned()))
+    }
+}
 
-    fn apply(&mut self, class: &str, declaration: &Declaration) -> Result<(), RangeClassError> {
-        let property = || declaration.value.written_as().to_owned();
-        match declaration.parsed() {
-            Some(CssProperty::Color(color)) => self.color = Some(*color),
-            Some(CssProperty::FontWeight(weight)) => self.font_weight = Some(*weight),
-            Some(CssProperty::TextDecorationLine(line)) => self.text_decoration_line = Some(*line),
-            Some(CssProperty::TextDecorationColor(color)) => self.text_decoration_color = Some(*color),
-            Some(CssProperty::TextDecorationStyle(style)) => self.text_decoration_style = Some(*style),
-            Some(CssProperty::TextDecorationThickness(thickness)) => self.text_decoration_thickness = Some(*thickness),
-            None if carried(declaration) => {
-                return Err(RangeClassError::Deferred {
-                    class: class.to_owned(),
-                    property: property(),
-                });
-            }
-            _ => {
-                return Err(RangeClassError::UnsupportedProperty {
-                    class: class.to_owned(),
-                    property: property(),
-                });
-            }
+fn apply_range_declaration(
+    resolved: &mut RangeClass,
+    class: &str,
+    declaration: &Declaration,
+) -> Result<(), RangeClassError> {
+    let property = || declaration.value.written_as().to_owned();
+    match declaration.parsed() {
+        Some(CssProperty::Color(color)) => resolved.color = Some(*color),
+        Some(CssProperty::FontWeight(weight)) => resolved.font_weight = Some(*weight),
+        Some(CssProperty::TextDecorationLine(line)) => resolved.text_decoration_line = Some(*line),
+        Some(CssProperty::TextDecorationColor(color)) => {
+            resolved.text_decoration_color = match *color {
+                ColorOrCurrent::Color(value) => Some(value),
+                ColorOrCurrent::CurrentColor => None,
+            };
         }
-        Ok(())
+        Some(CssProperty::TextDecorationStyle(style)) => resolved.text_decoration_style = Some(*style),
+        Some(CssProperty::TextDecorationThickness(thickness)) => resolved.text_decoration_thickness = Some(*thickness),
+        None if carried(declaration) => {
+            return Err(RangeClassError::Deferred {
+                class: class.to_owned(),
+                property: property(),
+            });
+        }
+        _ => {
+            return Err(RangeClassError::UnsupportedProperty {
+                class: class.to_owned(),
+                property: property(),
+            });
+        }
     }
+    Ok(())
 }
 
 /// Whether `declaration` sets one of the longhands a run carries.

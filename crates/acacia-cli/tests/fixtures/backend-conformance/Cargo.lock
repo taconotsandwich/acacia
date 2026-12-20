@@ -18,6 +18,7 @@ dependencies = [
  "acacia-loader",
  "acacia-net",
  "acacia-node",
+ "acacia-render",
  "acacia-script-rs",
  "acacia-tween",
  "acacia-ui",
@@ -843,6 +844,7 @@ dependencies = [
  "acacia-node",
  "acacia-rhi",
  "acacia-shader",
+ "acacia-text",
  "acacia-value",
  "acacia-wgsl-minify",
  "acacia-zone",
@@ -1075,6 +1077,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-text"
+version = "0.1.0"
+dependencies = [
+ "acacia-core",
+ "acacia-ecs",
+ "acacia-loader",
+ "cosmic-text",
+ "hashbrown 0.17.1",
+ "serde",
+ "swash",
+ "thiserror 2.0.21",
+ "tracing",
+ "unicode-bidi",
+ "unicode-linebreak",
+ "unicode-segmentation",
+]
+
+[[package]]
 name = "acacia-tree"
 version = "0.1.0"
 dependencies = [
@@ -1122,6 +1142,7 @@ dependencies = [
  "acacia-loader",
  "acacia-node",
  "acacia-render",
+ "acacia-text",
  "acacia-ui-api",
  "acacia-ui-core",
  "acacia-ui-draw",
@@ -1130,7 +1151,6 @@ dependencies = [
  "acacia-ui-paint",
  "acacia-ui-script",
  "acacia-ui-style",
- "acacia-ui-text",
  "acacia-window",
  "cssparser",
  "uuid",
@@ -1178,6 +1198,7 @@ dependencies = [
  "acacia-binary",
  "acacia-core",
  "acacia-loader",
+ "acacia-text",
  "acacia-ui-api",
  "acacia-ui-style",
  "serde",
@@ -1192,13 +1213,13 @@ dependencies = [
  "acacia-core",
  "acacia-ecs",
  "acacia-loader",
+ "acacia-text",
  "acacia-ui-api",
  "acacia-ui-core",
  "acacia-ui-layout",
  "acacia-ui-mount",
  "acacia-ui-paint",
  "acacia-ui-style",
- "acacia-ui-text",
  "acacia-window",
  "lyon_tessellation",
  "svgtypes",
@@ -1218,6 +1239,7 @@ dependencies = [
  "acacia-input",
  "acacia-input-core",
  "acacia-loader",
+ "acacia-text",
  "acacia-ui-api",
  "acacia-ui-compiler",
  "acacia-ui-controls",
@@ -1226,7 +1248,6 @@ dependencies = [
  "acacia-ui-mount",
  "acacia-ui-paint",
  "acacia-ui-style",
- "acacia-ui-text",
  "acacia-window",
  "uuid",
 ]
@@ -1236,6 +1257,7 @@ name = "acacia-ui-layout"
 version = "0.1.0"
 dependencies = [
  "acacia-core",
+ "acacia-text",
  "acacia-ui-style",
  "bitflags",
  "taffy",
@@ -1258,13 +1280,13 @@ dependencies = [
  "acacia-node",
  "acacia-render",
  "acacia-rhi",
+ "acacia-text",
  "acacia-ui-api",
  "acacia-ui-controls",
  "acacia-ui-core",
  "acacia-ui-layout",
  "acacia-ui-paint",
  "acacia-ui-style",
- "acacia-ui-text",
  "acacia-value",
  "acacia-window",
  "glam 0.34.2",
@@ -1288,8 +1310,8 @@ dependencies = [
  "acacia-render",
  "acacia-rhi",
  "acacia-shader",
+ "acacia-text",
  "acacia-ui-api",
- "acacia-ui-text",
  "acacia-value",
  "acacia-wgsl-minify",
  "acacia-window",
@@ -1322,6 +1344,7 @@ dependencies = [
  "acacia-api-desc",
  "acacia-core",
  "acacia-curve",
+ "acacia-text",
  "acacia-ui-api",
  "acacia-value",
  "bitflags",
@@ -1332,24 +1355,6 @@ dependencies = [
  "selectors",
  "serde",
  "thiserror 2.0.21",
-]
-
-[[package]]
-name = "acacia-ui-text"
-version = "0.1.0"
-dependencies = [
- "acacia-core",
- "acacia-ecs",
- "acacia-loader",
- "acacia-ui-style",
- "cosmic-text",
- "hashbrown 0.17.1",
- "swash",
- "thiserror 2.0.21",
- "tracing",
- "unicode-bidi",
- "unicode-linebreak",
- "unicode-segmentation",
 ]
 
 [[package]]

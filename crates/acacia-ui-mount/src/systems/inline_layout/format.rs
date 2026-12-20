@@ -1,9 +1,10 @@
 use acacia_core::Rect;
-use acacia_ui_style::{Direction, PseudoElement, TextAlign, TextOverflow, VerticalAlign};
-use acacia_ui_text::{
+use acacia_text::{
     BreakPolicy, FontSystem, InlinePreparation, LineBreaks, LineOverflow, PreparedText, RichShapingOptions, RichSpan,
     ShapedLine, ShapedText, ShapingSpan, TextShaper, fitted_size,
 };
+use acacia_text::{Direction, TextAlign};
+use acacia_ui_style::{PseudoElement, TextOverflow, VerticalAlign};
 use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 

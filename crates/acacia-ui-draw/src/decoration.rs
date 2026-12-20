@@ -1,6 +1,6 @@
 use super::*;
-use acacia_ui_style::{RangeClass, TextDecorationLine, TextDecorationThickness};
-use acacia_ui_text::DecorationRun;
+use acacia_text::DecorationRun;
+use acacia_text::{RangeClass, TextDecorationLine, TextDecorationThickness};
 
 /// One set of rules: which lines are drawn over a run, in which style, how
 /// thick and in what colour.
@@ -23,7 +23,7 @@ impl Rules {
             lines,
             style: class.text_decoration_style.unwrap_or_default(),
             thickness: class.text_decoration_thickness.unwrap_or_default(),
-            color: srgb_rgba(class.text_decoration_color.unwrap_or_default().resolve(ink), opacity),
+            color: srgb_rgba(class.text_decoration_color.unwrap_or(ink), opacity),
         })
     }
 

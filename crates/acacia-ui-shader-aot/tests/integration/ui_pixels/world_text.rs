@@ -1,10 +1,12 @@
 use super::{CanvasMode, SIZE, render_configured};
 use acacia_app::Plugin;
 use acacia_ecs::{World, WorldTransform2D};
-use acacia_render::{CameraViewport, CameraViewportProviders, ScreenSize};
+use acacia_render::{
+    CameraViewport, CameraViewportProviders, RenderCorePlugin, ScreenSize, TextRenderer, WorldTextDrawList,
+    font_asset_sync_system, world_text_prepare_system,
+};
 use acacia_rhi::TextureFormat;
 use acacia_ui_paint::UIDrawList;
-use {acacia_ui::UIPlugin, acacia_ui_mount::TextRenderer};
 
 fn text_pixels(gpu: &acacia_gpu::GpuDevice, text: &str, visible: bool, viewport: bool) -> Vec<u8> {
     render_configured(
@@ -19,7 +21,7 @@ fn text_pixels(gpu: &acacia_gpu::GpuDevice, text: &str, visible: bool, viewport:
         |world| {
             let mut app = acacia_app::App::new();
             app.world = std::mem::replace(world, World::new());
-            UIPlugin.build(&mut app);
+            RenderCorePlugin.build(&mut app);
             let entity = app.world.spawn();
             app.world.add_component(entity, WorldTransform2D::identity());
             app.world.add_component(
@@ -53,8 +55,8 @@ fn text_pixels(gpu: &acacia_gpu::GpuDevice, text: &str, visible: bool, viewport:
                     height: SIZE * 2,
                 });
             }
-            acacia_ui_mount::systems::text::ui_font_asset_sync_system(&mut app.world);
-            acacia_ui_draw::ui_paint_system(&mut app.world);
+            font_asset_sync_system(&mut app.world);
+            world_text_prepare_system(&mut app.world);
             *world = app.world;
         },
     )
@@ -114,7 +116,7 @@ fn scaled_world_text_renderer_renders_crisp_sdf_glyphs() {
         |world| {
             let mut app = acacia_app::App::new();
             app.world = std::mem::replace(world, World::new());
-            UIPlugin.build(&mut app);
+            RenderCorePlugin.build(&mut app);
             let entity = app.world.spawn();
             app.world.add_component(entity, WorldTransform2D::identity());
             app.world.add_component(
@@ -128,9 +130,15 @@ fn scaled_world_text_renderer_renders_crisp_sdf_glyphs() {
                     ..Default::default()
                 },
             );
-            acacia_ui_mount::systems::text::ui_font_asset_sync_system(&mut app.world);
-            acacia_ui_draw::ui_paint_system(&mut app.world);
-            sdf_count = app.world.resource::<UIDrawList>().text_sdf_ranges.len();
+            font_asset_sync_system(&mut app.world);
+            world_text_prepare_system(&mut app.world);
+            sdf_count = app
+                .world
+                .resource::<WorldTextDrawList>()
+                .instances
+                .iter()
+                .filter(|inst| inst.sdf_params[0] > 0.0)
+                .count();
             *world = app.world;
         },
     );

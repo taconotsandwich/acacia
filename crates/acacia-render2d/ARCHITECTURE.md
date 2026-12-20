@@ -76,7 +76,7 @@ Package: `acacia-rendering2d`. Zone: runtime.
 3. `AcaciaSpritesFeature::build` schedules `sprite_cull` (`sprite_world_cull`
    for 3D views) to cull, sort, pack and slice visible sprites on the
    GPU, then draws the `K + 1` indirect slices interleaved with
-   contributed draws and world UI in one pass (falling back to CPU table
+   contributed draws, world text and world UI in one pass (falling back to CPU table
    batches when bindless arrays or `INDIRECT_FIRST_INSTANCE` are absent).
 
 ## Invariants and decisions

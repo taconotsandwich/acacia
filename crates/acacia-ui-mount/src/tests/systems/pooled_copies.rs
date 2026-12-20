@@ -338,15 +338,15 @@ fn parked_slots_are_isolated_from_resize_popups_tooltips_fonts_and_stylesheet_re
     // Viewport + container resize, popup reconcile, font sync, and stylesheet-only reload.
     let mut server = AssetServer::new();
     server.register_loader(crate::css_loader::CssLoader);
-    server.register_loader(acacia_ui_text::FontLoader);
+    server.register_loader(acacia_text::FontLoader);
     let css_id = acacia_core::AssetId::new();
     let css_handle = server.load_from_bytes::<CascadingStyleSheets>(css_id, b".row { opacity: 0.9; }");
     let font_id = acacia_core::AssetId::new();
-    let font_handle = server.load_from_bytes::<acacia_ui_text::Font>(
+    let font_handle = server.load_from_bytes::<acacia_text::Font>(
         font_id,
         include_bytes!(concat!(
             env!("CARGO_MANIFEST_DIR"),
-            "/../acacia-ui-text/fonts/JetBrainsMono-Regular.ttf"
+            "/../acacia-text/fonts/JetBrainsMono-Regular.ttf"
         )),
     );
     let mut fonts = UIFontAssets::new();

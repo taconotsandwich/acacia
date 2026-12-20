@@ -1,8 +1,8 @@
 # acacia-rendering-import
 
 The importers of the rendering package: source images become ATEX
-textures (and, with 2D rendering, sprite subassets), and WGSL files
-become shader assets.
+textures (and, with 2D rendering, sprite subassets), WGSL files
+become shader assets, and `ttf`/`otf` fonts register copy-importer extensions.
 
 Package: `acacia-rendering`. Zone: tooling.
 
@@ -22,6 +22,7 @@ Package: `acacia-rendering`. Zone: tooling.
 
 | Module | Responsibility |
 |---|---|
+| `src/lib.rs` | `register`, `register_with_terrain`, `register_copy_importer_extensions` (`ttf`, `otf` validated with `Font::from_bytes` as `acacia.text.font`), and `register_ui_authoring` |
 | `image_importer` | `ImageImporter`, `TerrainImageImporter`, `IMAGE_IMPORTER_ALGORITHM`; bakes the ATEX texture and, for sprites, the slices |
 | `image_import_settings` | `ImageImportSettings` and `ImageAssetKind`; schema, decode and the range checks the schema cannot express |
 | `shader_importer` | `ShaderImporter`: writes the WGSL text as a `Shader` payload |
@@ -65,7 +66,7 @@ the target, bakes it with `bake_atex_texture` and writes the primary
 
 - `acacia-asset` and `acacia-binary` (with `authoring`),
   `acacia-import-core`, `acacia-import-support` (`texture`),
-  `acacia-image`, `acacia-shader`, `acacia-core`; `image` decodes.
+  `acacia-image`, `acacia-shader`, `acacia-text` (`Font`), `acacia-core`; `image` decodes.
 - Dependents: `acacia-import` (the import worker) and
   `acacia-terrain3d-import`.
 
@@ -90,6 +91,6 @@ the target, bakes it with `bake_atex_texture` and writes the primary
 
 ## Entry points
 
-- `register` and `register_with_terrain`, called by `acacia-import`
+- `register`, `register_with_terrain` and `register_copy_importer_extensions`, called by `acacia-import`
   when the rendering package is enabled; `register_ui_authoring` when
   UI and a particles package are.

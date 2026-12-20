@@ -1,5 +1,5 @@
 mod managed_listener;
-use acacia_ffi_abi::{ArgError, In, Out, copy_exact, query_out_slice, required, slice, utf8};
+use acacia_ffi_abi::{ArgError, In, Out, required, slice};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{
     read_component_or_report, read_world as with_world, write_world as with_world_mut,
@@ -40,13 +40,6 @@ pub use render_texture::{acacia_ui_element_render_texture_set, acacia_ui_element
 mod direct;
 pub use direct::{acacia_ui_presentation_execute, acacia_ui_presentation_result_release};
 
-#[path = "ui/text_renderer.rs"]
-mod text_renderer;
-pub use text_renderer::{
-    FfiTextRenderer, acacia_ui_text_renderer_add, acacia_ui_text_renderer_get, acacia_ui_text_renderer_remove,
-    acacia_ui_text_renderer_set, acacia_ui_text_renderer_text_read, acacia_ui_text_renderer_text_set,
-};
-
 pub fn register() {
     struct UICanvas;
     acacia_scripting_ffi::package_hooks::register_schedule_hooks::<UICanvas>(
@@ -72,19 +65,7 @@ pub fn register() {
             _ => None,
         },
     );
-    struct TextRenderer;
-    acacia_scripting_ffi::ffi::component_probe::register_component_probe::<TextRenderer>(|world, entity, kind| {
-        match kind {
-            65 => acacia_scripting_ffi::component_exists!(
-                65,
-                acacia_ui_mount::TextRenderer,
-                text_renderer::text_renderer_exists(world, entity),
-            ),
-            _ => None,
-        }
-    });
     acacia_scripting_core::requested_assets::register::<UICanvas>(&[
-        "acacia.uitext.font",
         "acacia.uicore.cascadingstylesheets",
         "acacia.uicore.compileduidocument",
     ]);
@@ -108,12 +89,6 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_ui_element_texture_set,
         acacia_ui_presentation_execute,
         acacia_ui_presentation_result_release,
-        acacia_ui_text_renderer_add,
-        acacia_ui_text_renderer_get,
-        acacia_ui_text_renderer_remove,
-        acacia_ui_text_renderer_set,
-        acacia_ui_text_renderer_text_read,
-        acacia_ui_text_renderer_text_set,
     ],
 }
 

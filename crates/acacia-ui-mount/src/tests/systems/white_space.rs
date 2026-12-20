@@ -113,8 +113,8 @@ fn the_measure_key_records_the_mode() {
     // Same authored text, different modes: the key has to tell the two shapes
     // apart or the measure cache serves one for the other.
     assert_eq!(keys[0].text, keys[1].text);
-    assert_eq!(keys[0].white_space, acacia_ui_style::WhiteSpace::Normal);
-    assert_eq!(keys[1].white_space, acacia_ui_style::WhiteSpace::Pre);
+    assert_eq!(keys[0].white_space, acacia_text::WhiteSpace::Normal);
+    assert_eq!(keys[1].white_space, acacia_text::WhiteSpace::Pre);
     assert_ne!(keys[0], keys[1]);
 }
 

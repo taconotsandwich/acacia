@@ -8,7 +8,7 @@ use acacia_ui_paint::{
     UIScreenCameraDrawList, UIWorldSpaceDrawList,
 };
 use acacia_ui_style::{MediaEnvironment, StyleContext, StyleResolver, parse_stylesheet};
-use acacia_ui_text::{FontSystem, GlyphAtlas};
+use acacia_text::{FontSystem, GlyphAtlas};
 use acacia_window::{PRIMARY_WINDOW_ID, WindowState};
 
 use acacia_ui_mount::canvas::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas};

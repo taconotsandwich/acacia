@@ -1,4 +1,4 @@
-use crate::property::FontStyle;
+use acacia_text::FontStyle;
 
 /// One `@font-face` rule defining a custom font family and face source.
 #[derive(Debug, Clone, PartialEq, Eq)]

@@ -8,7 +8,7 @@ use acacia_loader::{AssetServer, Handle};
 use acacia_node::node_component::expect_table;
 use acacia_node::{NodeComponent, NodeComponentDescriptor, NodeComponentRegistry, NodeDimension, NodeError};
 use acacia_ui_core::CompiledUIDocument;
-use acacia_ui_mount::{RenderMode, TextRenderer, UICanvas};
+use acacia_ui_mount::{RenderMode, UICanvas};
 use acacia_window::WindowId;
 
 fn ui_canvas_deserialize_error(message: impl Into<String>) -> NodeError {
@@ -162,19 +162,6 @@ fn with_ui_canvas_codecs(mut registration: NodeComponentDescriptor) -> NodeCompo
     registration
 }
 
-fn with_text_renderer_codecs(mut registration: NodeComponentDescriptor) -> NodeComponentDescriptor {
-    registration.deserialize_fn = Arc::new(|world, entity, value| {
-        let renderer = TextRenderer::decode_component(value)?;
-        renderer.validate().map_err(|message| NodeError::ComponentDeserialize {
-            component: "TextRenderer".to_string(),
-            message: message.to_string(),
-        })?;
-        world.add_component(entity, renderer);
-        Ok(())
-    });
-    registration
-}
-
 /// Registers the derived `"acacia.ui.Canvas"` descriptor with world-aware entity,
 /// window, and asset-loading codecs.
 pub fn register_ui_canvas_descriptor(registry: &mut NodeComponentRegistry) {
@@ -184,15 +171,6 @@ pub fn register_ui_canvas_descriptor(registry: &mut NodeComponentRegistry) {
     registry.register_custom(with_ui_canvas_codecs(UICanvas::node_component_registration()));
 }
 
-/// Registers the derived `"acacia.ui.TextRenderer"` descriptor with range
-/// validation enforced prior to component insertion.
-pub fn register_text_renderer_descriptor(registry: &mut NodeComponentRegistry) {
-    if registry.get_by_name("TextRenderer").is_some() {
-        return;
-    }
-    registry.register_custom(with_text_renderer_codecs(TextRenderer::node_component_registration()));
-}
-
 #[cfg(test)]
-#[path = "tests/text_renderer_descriptor/mod.rs"]
+#[path = "tests/node_descriptors.rs"]
 mod tests;

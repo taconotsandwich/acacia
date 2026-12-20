@@ -3,6 +3,5 @@
 pub use crate::CanvasScaleMode;
 pub use crate::CanvasScreenMatchMode;
 pub use crate::RenderMode;
-pub use crate::TextRenderer;
 pub use crate::UICanvas;
 pub use crate::UICanvasMount;

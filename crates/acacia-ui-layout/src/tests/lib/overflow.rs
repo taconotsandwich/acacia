@@ -201,9 +201,9 @@ fn a_both_edges_gutter_mirrors_onto_the_inline_start_padding() {
     let widened = taffy::LengthPercentage::length(5.0 + DEFAULT_SCROLLBAR_WIDTH);
     let authored = taffy::LengthPercentage::length(5.0);
 
-    let ltr = padding(acacia_ui_style::Direction::Ltr);
+    let ltr = padding(acacia_text::Direction::Ltr);
     assert_eq!((ltr.left, ltr.right), (widened, authored));
-    let rtl = padding(acacia_ui_style::Direction::Rtl);
+    let rtl = padding(acacia_text::Direction::Rtl);
     assert_eq!((rtl.left, rtl.right), (authored, widened));
 }
 
@@ -249,10 +249,10 @@ fn a_both_edges_gutter_adds_to_a_calc_inline_start_padding() {
     };
 
     // 10% of the 400px containing block plus 4px is 44px; the gutter adds 12px.
-    let ltr = content_box(acacia_ui_style::Direction::Ltr, "padding-left: calc(10% + 4px);");
+    let ltr = content_box(acacia_text::Direction::Ltr, "padding-left: calc(10% + 4px);");
     assert_eq!(ltr.x, 56.0);
     assert_eq!(ltr.width, 200.0 - 56.0 - DEFAULT_SCROLLBAR_WIDTH);
-    let rtl = content_box(acacia_ui_style::Direction::Rtl, "padding-right: calc(10% + 4px);");
+    let rtl = content_box(acacia_text::Direction::Rtl, "padding-right: calc(10% + 4px);");
     assert_eq!(rtl.width, 200.0 - 56.0 - DEFAULT_SCROLLBAR_WIDTH);
 }
 

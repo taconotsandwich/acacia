@@ -135,7 +135,7 @@ fn configured_world(
         width: SIZE,
         height: SIZE,
     });
-    world.insert_resource(acacia_ui_text::GlyphAtlas::new());
+    world.insert_resource(acacia_text::GlyphAtlas::new());
     world.insert_resource(UIGpuBuffers::new());
     let feature = modes::prepare(
         &mut world,
@@ -161,6 +161,7 @@ fn configured_world(
     );
     world.insert_resource(list);
     configure(&mut world);
+    acacia_render::world_text_gpu_upload_system(&mut world);
     acacia_ui_paint::ui_gpu_upload_system(&mut world);
     assert!(world.get_resource::<acacia_ui_paint::UIPipelines>().is_some());
     if !world.resource::<UIDrawList>().batches.is_empty() {

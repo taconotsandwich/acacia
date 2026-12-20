@@ -143,6 +143,7 @@ acacia-terrain	crates/acacia-terrain/src/upload/textures.rs:19:5: replace upload
 acacia-terrain	crates/acacia-terrain/src/upload/textures.rs:46:37: replace * with + in upload_tile_normal_map	gpu	bytes_per_row goes only to gpu.write_texture
 acacia-terrain	crates/acacia-terrain/src/upload/textures.rs:46:37: replace * with / in upload_tile_normal_map	gpu	bytes_per_row goes only to gpu.write_texture
 acacia-terrain	crates/acacia-terrain/src/upload_system.rs:149:5: replace schedule_upload with ()	gpu	returns early at !storage.is_allocated(); allocating storage needs TerrainGpuTextures from a GpuDevice
+acacia-text	crates/acacia-text/src/line_break.rs:124:19: replace > with >= in allow_cluster_breaks	equivalent	no output can differ
 acacia-tilemap	crates/acacia-tilemap/src/render_resources.rs:258:23: replace match guard is_pipeline_not_ready(&error) with true in prepare_tilemap_render_resources_system	gpu	past the early returns only a GpuDevice reaches a pipeline error, and the mutant only stops logging it
 acacia-ui-api	crates/acacia-ui-api/src/abi.rs:202:26: replace > with >= in abi_max	equivalent	equal values give the same max
 acacia-ui-compiler	crates/acacia-ui-compiler/src/source/sink.rs:160:9: replace <impl TreeSink for SourceSink>::create_pi -> usize with 0	equivalent	html5ever parses an HTML processing instruction as a bogus comment and never calls create_pi, which TreeSink requires
@@ -155,7 +156,6 @@ acacia-ui-paint	crates/acacia-ui-paint/src/gpu_buffers/frame.rs:148:16: delete !
 acacia-ui-paint	crates/acacia-ui-paint/src/gpu_buffers/path.rs:44:51: replace || with && in UIPathGpuBuffer::upload	gpu	needs a GPU device
 acacia-ui-paint	crates/acacia-ui-paint/src/material/gpu.rs:600:41: replace == with != in UIMaterialGpuState::resolve_textures	gpu	needs a GPU device
 acacia-ui-style	crates/acacia-ui-style/src/parser/color.rs:662:29: replace < with <= in hsl_to_rgb	equivalent	only h == 60 takes the other branch, where x equals c exactly, so both return (c, c, 0)
-acacia-ui-text	crates/acacia-ui-text/src/line_break.rs:124:19: replace > with >= in allow_cluster_breaks	equivalent	no output can differ
 acacia-vfx	crates/acacia-vfx/src/render/draw_ring.rs:54:9: replace DrawUniformRing::write -> Result<(), GpuError> with Ok(())	gpu	DrawUniformRing::new and write take &GpuDevice and &BindGroupLayout
 acacia-vfx	crates/acacia-vfx/src/render/feature.rs:251:5: replace prepare_vfx_output with ()	gpu	private fn registered only in RenderOutputPreparers; drive_render_pipeline returns early without a GpuDevice
 acacia-vfx	crates/acacia-vfx/src/render/gpu_draw.rs:334:5: replace draw_gpu_pool with ()	gpu	executes inside a render pass taking &mut RenderPass, VfxRenderResources, and GpuParticleState

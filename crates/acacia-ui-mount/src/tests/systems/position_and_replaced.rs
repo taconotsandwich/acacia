@@ -393,8 +393,8 @@ fn video_poster_reports_intrinsic_size_and_updates_layout() {
     world.insert_resource(UIFrameContext::default());
     world.insert_resource(UIDocumentStore::new());
     world.insert_resource(acacia_events::EngineEventQueue::new());
-    world.insert_resource(acacia_ui_text::FontSystem::new());
-    world.insert_resource(acacia_ui_text::GlyphAtlas::new());
+    world.insert_resource(acacia_text::FontSystem::new());
+    world.insert_resource(acacia_text::GlyphAtlas::new());
     let mut metrics = UIImageMetrics::default();
     metrics.replace_resolved(&std::collections::HashMap::from([(
         UIImageSource::Asset("poster.png".into()),
