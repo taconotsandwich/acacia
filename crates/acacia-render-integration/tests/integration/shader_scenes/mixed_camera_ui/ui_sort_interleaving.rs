@@ -8,7 +8,7 @@ use acacia_gpu::{GpuDevice, TextureStore};
 use acacia_loader::{AssetServer, Handle};
 use acacia_render::{
     AcaciaRenderer, CameraClearMode, FRAME_TARGET_GRAPH_OUTPUT, FrameTarget, FrameTargetKind, RenderGraph,
-    RenderTargetSettings, ScreenSize, SortLayers, feature::AcaciaRenderFeature,
+    RenderTargetSettings, ScreenSize, SortLayers, TextRenderer, feature::AcaciaRenderFeature,
 };
 use acacia_render2d::{AcaciaSpritesFeature, Camera2D, PixelsPerUnit, Sprite, SpriteRenderer};
 use acacia_rhi::TextureFormat;
@@ -17,7 +17,6 @@ use acacia_shader_aot::build_shader_library;
 use acacia_shader_test_support::{SIZE, loaded, shader_backend, texture};
 use acacia_tilemap::{TileCell2D, TileData2D, TileDef2D, Tilemap2D, TilemapPlugin2D, Tileset2D};
 use acacia_ui::UIPlugin;
-use acacia_ui_mount::TextRenderer;
 use acacia_ui_mount::canvas::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas};
 use acacia_window::{PRIMARY_WINDOW_ID, WindowState};
 use glam::Vec2;
@@ -138,6 +137,7 @@ fn tilemap_sprite_world_canvas_and_text_renderer_interleave_by_project_sort_laye
         ..Default::default()
     });
 
+    app.add_plugin(acacia_render::RenderCorePlugin);
     add_render2d_plugins(&mut app);
     app.add_plugin(TilemapPlugin2D);
     app.add_plugin(UIPlugin);
@@ -234,6 +234,7 @@ fn tilemap_sprite_world_canvas_and_text_renderer_interleave_by_project_sort_laye
     let render_and_read = |app: &mut App| -> Vec<u8> {
         app.run_frame(FrameExecution::UpdateOnly);
         app.run_frame(FrameExecution::RenderOnly);
+        acacia_render::world_text_gpu_upload_system(&mut app.world);
         acacia_ui_paint::ui_gpu_upload_system(&mut app.world);
         let mut graph = RenderGraph::new(SIZE, SIZE);
         graph.import_texture(FRAME_TARGET_GRAPH_OUTPUT, output);

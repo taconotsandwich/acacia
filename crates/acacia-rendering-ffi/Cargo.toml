@@ -39,11 +39,13 @@ glam.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 tracing.workspace = true
+uuid.workspace = true
 
 [dev-dependencies]
 acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std", "authoring"] }
 acacia-shader = { path = "../acacia-shader", default-features = false }
+acacia-text = { path = "../acacia-text", default-features = false }
 toml = { workspace = true, features = ["parse", "display"] }
 
 [lints]

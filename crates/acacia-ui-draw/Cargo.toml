@@ -31,6 +31,7 @@ acacia-events = { path = "../acacia-events", default-features = false, features 
 acacia-ui-mount = { path = "../acacia-ui-mount", features = ["test-support"] }
 acacia-ui-core = { path = "../acacia-ui-core", features = ["authoring"] }
 acacia-loader = { path = "../acacia-loader", features = ["development"] }
+acacia-render = { path = "../acacia-render" }
 acacia-image = { path = "../acacia-image", default-features = false }
 
 [lints]

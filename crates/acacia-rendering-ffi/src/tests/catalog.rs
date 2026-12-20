@@ -13,6 +13,7 @@ fn every_request_id_is_the_id_its_rust_type_declares() {
     crate::register();
     assert_requestable::<acacia_image::Texture>();
     assert_requestable::<acacia_shader::Shader>();
+    assert_requestable::<acacia_text::Font>();
 }
 
 fn assert_requestable<T: Asset>() {

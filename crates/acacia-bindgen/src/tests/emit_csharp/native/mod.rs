@@ -124,7 +124,7 @@ fn manually_defined_mathematics_color_is_not_redeclared_and_imports_its_namespac
 
     assert!(!content.contains("struct Color"));
     assert!(content.contains(
-        "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI\n\
+        "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING\n\
          using Acacia.Engine.Mathematics;\n\
          #endif\n"
     ));

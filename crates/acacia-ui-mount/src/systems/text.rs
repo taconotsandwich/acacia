@@ -1,6 +1,6 @@
 use acacia_core::Asset;
 use acacia_core::AssetState;
-use acacia_ecs::{IncludeInactive, World};
+use acacia_ecs::World;
 use acacia_loader::{AssetServer, CatalogEntry};
 use acacia_text::{Font, FontSystem, GlyphAtlas, ShapedText, populate_glyph_atlas, refresh_glyph_uvs};
 use acacia_ui_layout::DirtyFlags;
@@ -49,15 +49,6 @@ pub fn ui_font_asset_sync_system(world: &mut World) {
             }
         }
 
-        world.query_each::<&crate::text_renderer::TextRenderer, IncludeInactive, ()>(|(_, renderer)| {
-            if renderer.font != acacia_core::AssetId::NIL {
-                font_assets
-                    .handles
-                    .entry(renderer.font)
-                    .or_insert_with(|| server.load::<Font>(renderer.font));
-            }
-        });
-
         let mut loaded = Vec::new();
         let mut pending = false;
         for (id, handle) in font_assets.handles.iter() {
@@ -102,16 +93,25 @@ pub fn ui_font_asset_sync_system(world: &mut World) {
         (loaded, faces, pending)
     };
 
-    let Some(font_system) = world.get_resource_mut::<FontSystem>() else {
-        return;
-    };
+    let (mut changed, current_revision) = {
+        let Some(font_system) = world.get_resource_mut::<FontSystem>() else {
+            return;
+        };
 
-    let mut changed = font_system.set_pending_fonts(pending_fonts);
-    for bytes in loaded_fonts {
-        changed |= font_system.register_font_data(bytes);
-    }
-    for (family, weight, style, bytes) in loaded_faces {
-        changed |= font_system.register_font_face(&family, weight, style, bytes);
+        let mut changed = font_system.set_pending_fonts(pending_fonts);
+        for bytes in loaded_fonts {
+            changed |= font_system.register_font_data(bytes);
+        }
+        for (family, weight, style, bytes) in loaded_faces {
+            changed |= font_system.register_font_face(&family, weight, style, bytes);
+        }
+        (changed, font_system.revision())
+    };
+    if let Some(font_assets) = world.get_resource_mut::<UIFontAssets>()
+        && font_assets.last_font_revision != current_revision
+    {
+        font_assets.last_font_revision = current_revision;
+        changed = true;
     }
     if !changed {
         return;

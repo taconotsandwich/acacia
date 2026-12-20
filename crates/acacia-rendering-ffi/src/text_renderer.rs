@@ -1,45 +1,48 @@
-use super::*;
 use acacia_core::{AssetId, Color, Entity};
+use acacia_ffi_abi::{ArgError, In, Out, copy_exact, query_out_slice, required, utf8};
+use acacia_scripting_core::error_buffer::set_last_error;
+use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
 use acacia_scripting_core::script_commands::{
     is_deferred, overlay_get_value, overlay_record_value, push_world_command,
 };
+use acacia_scripting_core::{FfiEntity, StatusCode, report};
 
-const OVERLAY: &str = "acacia.ui.TextRenderer";
+const OVERLAY: &str = "acacia.render.TextRenderer";
 
-fn read_state(entity: Entity) -> Result<Option<acacia_ui_mount::TextRenderer>, StatusCode> {
+fn read_state(entity: Entity) -> Result<Option<acacia_render::TextRenderer>, StatusCode> {
     with_world(|world| {
         if !world.is_alive(entity) {
             return Err(StatusCode::EntityDead);
         }
         if is_deferred()
-            && let Some(pending) = overlay_get_value::<Option<acacia_ui_mount::TextRenderer>>(entity, OVERLAY)
+            && let Some(pending) = overlay_get_value::<Option<acacia_render::TextRenderer>>(entity, OVERLAY)
         {
             return Ok(pending);
         }
         Ok(world
-            .get_component::<acacia_ui_mount::TextRenderer>(entity)
-            .map(|renderer| renderer.clone()))
+            .get_component::<acacia_render::TextRenderer>(entity)
+            .map(|component| component.clone()))
     })
     .unwrap_or(Err(StatusCode::InternalError))
 }
 
 pub(crate) fn text_renderer_exists(world: &acacia_ecs::World, entity: Entity) -> bool {
     if is_deferred()
-        && let Some(pending) = overlay_get_value::<Option<acacia_ui_mount::TextRenderer>>(entity, OVERLAY)
+        && let Some(pending) = overlay_get_value::<Option<acacia_render::TextRenderer>>(entity, OVERLAY)
     {
         return pending.is_some();
     }
-    world.get_component::<acacia_ui_mount::TextRenderer>(entity).is_some()
+    world.get_component::<acacia_render::TextRenderer>(entity).is_some()
 }
 
-fn read_renderer(entity: Entity) -> Result<acacia_ui_mount::TextRenderer, StatusCode> {
+fn read_renderer(entity: Entity) -> Result<acacia_render::TextRenderer, StatusCode> {
     read_state(entity)?.ok_or_else(|| {
         set_last_error("entity has no TextRenderer");
         StatusCode::ComponentNotFound
     })
 }
 
-fn write_renderer(entity: Entity, renderer: Option<acacia_ui_mount::TextRenderer>) -> StatusCode {
+fn write_renderer(entity: Entity, renderer: Option<acacia_render::TextRenderer>) -> StatusCode {
     if is_deferred() {
         overlay_record_value(entity, OVERLAY, renderer.clone());
     }
@@ -50,7 +53,7 @@ fn write_renderer(entity: Entity, renderer: Option<acacia_ui_mount::TextRenderer
         if let Some(renderer) = renderer {
             world.add_component(entity, renderer);
         } else {
-            world.remove_component::<acacia_ui_mount::TextRenderer>(entity);
+            world.remove_component::<acacia_render::TextRenderer>(entity);
         }
     };
     if is_deferred() {
@@ -77,12 +80,12 @@ pub struct FfiTextRenderer {
 }
 
 impl FfiTextRenderer {
-    fn renderer(self, text: String) -> Result<acacia_ui_mount::TextRenderer, StatusCode> {
+    fn renderer(self, text: String) -> Result<acacia_render::TextRenderer, StatusCode> {
         if self.visible > 1 {
             set_last_error("Visible must be zero or one");
             return Err(StatusCode::InvalidArgument);
         }
-        let renderer = acacia_ui_mount::TextRenderer {
+        let renderer = acacia_render::TextRenderer {
             text,
             font: AssetId::from_uuid(uuid::Uuid::from_bytes(self.font_id)),
             font_size: self.font_size,
@@ -103,7 +106,7 @@ impl FfiTextRenderer {
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_ui_text_renderer_get(entity: FfiEntity, out_data: Out<'_, FfiTextRenderer>) -> StatusCode {
+pub extern "C" fn acacia_text_renderer_get(entity: FfiEntity, out_data: Out<'_, FfiTextRenderer>) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         if out_data.is_null() {
             return report("out_data", ArgError::Null { len: None });
@@ -128,7 +131,7 @@ pub extern "C" fn acacia_ui_text_renderer_get(entity: FfiEntity, out_data: Out<'
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_ui_text_renderer_set(entity: FfiEntity, data: In<'_, FfiTextRenderer>) -> StatusCode {
+pub extern "C" fn acacia_text_renderer_set(entity: FfiEntity, data: In<'_, FfiTextRenderer>) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         let data = match required(data) {
             Ok(data) => *data,
@@ -144,7 +147,7 @@ pub extern "C" fn acacia_ui_text_renderer_set(entity: FfiEntity, data: In<'_, Ff
         };
         write_renderer(
             entity,
-            Some(acacia_ui_mount::TextRenderer {
+            Some(acacia_render::TextRenderer {
                 text: original.text,
                 ..replacement
             }),
@@ -164,7 +167,7 @@ fn text_too_long() -> StatusCode {
 /// `text` points to `text_len` readable bytes.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_ui_text_renderer_add(
+pub unsafe extern "C" fn acacia_text_renderer_add(
     entity: FfiEntity,
     data: In<'_, FfiTextRenderer>,
     text: *const u8,
@@ -198,7 +201,7 @@ pub unsafe extern "C" fn acacia_ui_text_renderer_add(
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_ui_text_renderer_remove(entity: FfiEntity) -> StatusCode {
+pub extern "C" fn acacia_text_renderer_remove(entity: FfiEntity) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         let entity = Entity::from(entity);
         match read_renderer(entity) {
@@ -212,7 +215,7 @@ pub extern "C" fn acacia_ui_text_renderer_remove(entity: FfiEntity) -> StatusCod
 /// `out_text` is null or points to `out_capacity` writable bytes.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_ui_text_renderer_text_read(
+pub unsafe extern "C" fn acacia_text_renderer_text_read(
     entity: FfiEntity,
     out_text: *mut u8,
     out_capacity: i32,
@@ -238,7 +241,7 @@ pub unsafe extern "C" fn acacia_ui_text_renderer_text_read(
 /// `text` points to `text_len` readable bytes.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_ui_text_renderer_text_set(
+pub unsafe extern "C" fn acacia_text_renderer_text_set(
     entity: FfiEntity,
     text: *const u8,
     text_len: i32,
@@ -261,3 +264,7 @@ pub unsafe extern "C" fn acacia_ui_text_renderer_text_set(
         write_renderer(entity, Some(renderer))
     })
 }
+
+#[cfg(test)]
+#[path = "tests/text_renderer.rs"]
+mod tests;

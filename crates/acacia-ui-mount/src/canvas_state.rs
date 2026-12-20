@@ -136,6 +136,7 @@ pub struct UIFontAssets {
     pub registered: HashMap<AssetId, bool>,
     pub font_faces: HashMap<FontFaceLoadKey, FontFaceLoad>,
     pub catalog_scanned: bool,
+    pub last_font_revision: u64,
 }
 
 impl Resource for UIFontAssets {}
@@ -147,6 +148,7 @@ impl UIFontAssets {
             registered: HashMap::new(),
             font_faces: HashMap::new(),
             catalog_scanned: false,
+            last_font_revision: 0,
         }
     }
 }

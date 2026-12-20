@@ -1677,6 +1677,9 @@
     <Compile Include="Post/MotionBlurOverride.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING;'))))">
+    <Compile Include="Rendering/FontAsset.cs" />
+    <Compile Include="Rendering/TextRenderer.cs" />
+    <Compile Include="Enablement/TextRenderer.g.cs" />
     <Compile Include="Gizmos/GizmoAsset2D.cs" />
     <Compile Include="Gizmos/GizmoRenderer2D.cs" />
     <Compile Include="Gizmos/GizmoAsset3D.cs" />
@@ -2069,9 +2072,6 @@
     <Compile Include="Tweening/TweenTargets.Camera.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_UI;'))))">
-    <Compile Include="UI/FontAsset.cs" />
-    <Compile Include="UI/TextRenderer.cs" />
-    <Compile Include="Enablement/TextRenderer.g.cs" />
     <Compile Include="UI/UIActionBatch.cs" />
     <Compile Include="UI/UIWire.cs" />
     <Compile Include="UI/UIActionCursor.cs" />

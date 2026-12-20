@@ -2,15 +2,13 @@ use super::{CanvasMode, SIZE, render_configured};
 use acacia_app::Plugin;
 use acacia_ecs::{World, WorldTransform2D};
 use acacia_gpu::GpuDevice;
+use acacia_render::{RenderCorePlugin, TextRenderer, font_asset_sync_system, world_text_prepare_system};
 use acacia_rhi::TextureFormat;
 use acacia_text::GlyphAtlas;
 use acacia_ui_mount::canvas::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode};
 use acacia_ui_paint::UIDrawList;
 use acacia_window::{PRIMARY_WINDOW_ID, WindowState};
-use {
-    acacia_ui::UIPlugin,
-    acacia_ui_mount::{TextRenderer, UIDocumentStore},
-};
+use {acacia_ui::UIPlugin, acacia_ui_mount::UIDocumentStore};
 use {
     acacia_ui_draw::ui_paint_system, acacia_ui_mount::systems::canvas_sync::UICanvasBuildConfig,
     acacia_ui_mount::systems::canvas_sync::build_canvas_state_from_doc,
@@ -31,6 +29,7 @@ fn draw(gpu: &GpuDevice, growth_frames: usize) -> Vec<u8> {
         |world| {
             let mut app = acacia_app::App::new();
             app.world = std::mem::replace(world, World::new());
+            RenderCorePlugin.build(&mut app);
             UIPlugin.build(&mut app);
             app.world.insert_resource(WindowState {
                 width: SIZE,
@@ -90,10 +89,12 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
                     ..Default::default()
                 },
             );
+            font_asset_sync_system(&mut app.world);
             ui_frame_context_system(&mut app.world);
             ui_style_resolution_system(&mut app.world);
             ui_layout_system(&mut app.world);
             ui_text_shaping_system(&mut app.world);
+            world_text_prepare_system(&mut app.world);
             ui_paint_system(&mut app.world);
             assert_eq!(
                 app.world
@@ -123,6 +124,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
                 );
                 for _ in 0..growth_frames {
                     ui_text_shaping_system(&mut app.world);
+                    world_text_prepare_system(&mut app.world);
                     ui_paint_system(&mut app.world);
                 }
                 assert!(

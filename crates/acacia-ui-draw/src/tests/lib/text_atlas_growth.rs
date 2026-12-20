@@ -74,7 +74,7 @@ fn world_text_atlas_growth_refreshes_cached_dom_and_generated_glyphs_before_pain
         )
     };
     let initial_width = world.resource::<GlyphAtlas>().width();
-    world.register_component::<acacia_ui_mount::text_renderer::TextRenderer>("TextRenderer");
+    world.register_component::<acacia_render::TextRenderer>("TextRenderer");
     // World text rasterizes at a canonical 64px SDF scale regardless of
     // font_size, so overflowing the 1024x1024 atlas needs ~400 distinct glyphs.
     let world_overflow: String = ('!'..='~')
@@ -85,13 +85,14 @@ fn world_text_atlas_growth_refreshes_cached_dom_and_generated_glyphs_before_pain
         let label = world.spawn();
         world.add_component(
             label,
-            acacia_ui_mount::text_renderer::TextRenderer {
+            acacia_render::TextRenderer {
                 text,
                 font_size,
                 ..Default::default()
             },
         );
     }
+    acacia_render::world_text_prepare_system(&mut world);
     ui_paint_system(&mut world);
     assert!(
         world.resource::<GlyphAtlas>().width() > initial_width,

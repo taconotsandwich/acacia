@@ -1,18 +1,17 @@
-use acacia_node::NODE_FILE_FORMAT as NODE_FORMAT;
-
 use acacia_app::App;
-use acacia_core::AssetState;
-use acacia_core::{Asset, AssetId};
+use acacia_core::{Asset, AssetId, AssetState};
 use acacia_loader::{AssetLoaderPlugin, AssetServer, DevelopmentCatalog, MemoryProvider};
-use acacia_node::{NodeComponentRegistry, NodePlugin};
+use acacia_node::{NODE_FILE_FORMAT as NODE_FORMAT, NodeComponentRegistry, NodePlugin};
 use acacia_text::Font;
+
+use crate::RenderCorePlugin;
 
 #[test]
 fn a_standalone_text_scene_settles_its_font_registry_before_activation() {
     let mut app = App::new();
     app.add_plugin(NodePlugin);
     app.add_plugin(AssetLoaderPlugin);
-    app.add_plugin(crate::UIPlugin);
+    app.add_plugin(RenderCorePlugin);
     let font = AssetId::new();
     let unrelated = AssetId::new();
     let mut catalog = DevelopmentCatalog::new();

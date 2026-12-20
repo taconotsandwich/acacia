@@ -411,6 +411,7 @@ pub(crate) fn inferred_ffi_package(name: &str) -> Option<&'static str> {
         "acacia_render",
         "acacia_runtime_texture",
         "acacia_shader",
+        "acacia_text_renderer",
         "acacia_texture",
     ]
     .iter()

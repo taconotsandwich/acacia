@@ -1,11 +1,11 @@
 using Acacia.Engine.Mathematics;
 using Acacia.Engine.Serialization;
 
-namespace Acacia.Engine.UI;
+namespace Acacia.Engine.Rendering;
 
 /// <summary>Standalone text centered on a node's world plane, without an HTML document.</summary>
 /// <remarks>
-/// Requires the UI package and a node with a 2D or 3D transform. Uses the shared font,
+/// Requires the Rendering package and a node with a 2D or 3D transform. Uses the shared font,
 /// shaping, and glyph pipeline. SortLayer and SortOrder order world text alongside
 /// 2D renderers and world-space UI canvases.
 /// </remarks>
@@ -50,7 +50,7 @@ public sealed partial class TextRenderer : Component
         byte[] bytes = TextBytes(text);
         fixed (byte* pointer = bytes)
             ThrowIfFailed(
-                NativeMethods.acacia_ui_text_renderer_add(entity, (IntPtr)(&data), (IntPtr)pointer, bytes.Length)
+                NativeMethods.acacia_text_renderer_add(entity, (IntPtr)(&data), (IntPtr)pointer, bytes.Length)
             );
         return (TextRenderer)
             NativeComponentCache.GetOrCreate(entity, ManagedComponentKind.TextRenderer, () =>
@@ -62,7 +62,7 @@ public sealed partial class TextRenderer : Component
     public static void Remove(Entity entity)
     {
         EntityGuards.EnsureAlive(entity);
-        ThrowIfFailed(NativeMethods.acacia_ui_text_renderer_remove(entity));
+        ThrowIfFailed(NativeMethods.acacia_text_renderer_remove(entity));
         NativeComponentCache.Remove(entity, ManagedComponentKind.TextRenderer);
     }
 
@@ -71,7 +71,7 @@ public sealed partial class TextRenderer : Component
     {
         get
         {
-            int length = NativeMethods.acacia_ui_text_renderer_text_read(Entity, IntPtr.Zero, 0);
+            int length = NativeMethods.acacia_text_renderer_text_read(Entity, IntPtr.Zero, 0);
             if (length < 0)
                 throw new InvalidOperationException("TextRenderer text could not be read.");
             if (length == 0)
@@ -79,7 +79,7 @@ public sealed partial class TextRenderer : Component
             byte[] bytes = new byte[length];
             fixed (byte* pointer = bytes)
             {
-                int actual = NativeMethods.acacia_ui_text_renderer_text_read(Entity, (IntPtr)pointer, bytes.Length);
+                int actual = NativeMethods.acacia_text_renderer_text_read(Entity, (IntPtr)pointer, bytes.Length);
                 if (actual != length)
                     throw new InvalidOperationException("TextRenderer text changed while being read.");
             }
@@ -89,7 +89,7 @@ public sealed partial class TextRenderer : Component
         {
             byte[] bytes = TextBytes(value);
             fixed (byte* pointer = bytes)
-                ThrowIfFailed(NativeMethods.acacia_ui_text_renderer_text_set(Entity, (IntPtr)pointer, bytes.Length));
+                ThrowIfFailed(NativeMethods.acacia_text_renderer_text_set(Entity, (IntPtr)pointer, bytes.Length));
         }
     }
 
@@ -201,12 +201,12 @@ public sealed partial class TextRenderer : Component
     private unsafe FfiTextRenderer ReadData()
     {
         FfiTextRenderer data;
-        ThrowIfFailed(NativeMethods.acacia_ui_text_renderer_get(Entity, (IntPtr)(&data)));
+        ThrowIfFailed(NativeMethods.acacia_text_renderer_get(Entity, (IntPtr)(&data)));
         return data;
     }
 
     private unsafe void WriteData(FfiTextRenderer data) =>
-        ThrowIfFailed(NativeMethods.acacia_ui_text_renderer_set(Entity, (IntPtr)(&data)));
+        ThrowIfFailed(NativeMethods.acacia_text_renderer_set(Entity, (IntPtr)(&data)));
 
     private static byte[] TextBytes(string text)
     {

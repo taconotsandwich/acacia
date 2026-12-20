@@ -15,7 +15,6 @@ pub fn ui_paint_system(world: &mut World) {
         world.insert_resource(acacia_ui_paint::UIImageCoverage::default());
     }
     let frame_context = ui_frame_context(world);
-    let prepared_world_text = super::world_text::prepare_world_text(world);
     let resources = world.resources();
     let mut overlay_list = resources.borrow_mut::<UIOverlayDrawList>();
     let mut camera_list = resources.borrow_mut::<UIScreenCameraDrawList>();
@@ -143,10 +142,6 @@ pub fn ui_paint_system(world: &mut World) {
         state.for_each_live_node_mut(|mut live| {
             live.clear_dirty(DirtyFlags::PAINT_DIRTY);
         });
-    }
-
-    if let Some(list) = world_list.as_deref_mut() {
-        super::world_text::append_world_text(prepared_world_text, &mut overlay_builder, list, &mut next_view_index);
     }
 
     let draw_list = overlay_builder.finish();

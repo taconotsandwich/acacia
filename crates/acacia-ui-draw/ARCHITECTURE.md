@@ -17,8 +17,8 @@ Package: `acacia-ui`. Zone: runtime.
   native controls.
 - Decides stacking order, clip nesting and which subtrees are isolated
   into layers for opacity, filters, masks, blends and backdrop reads.
-- Draws script `<canvas>` content, canvases mounted at an element of
-  another canvas, and world-space text.
+- Draws script `<canvas>` content and canvases mounted at an element of
+  another canvas.
 - Holds no GPU state and no layout: geometry helpers and the geometry
   cache come from `acacia-ui-mount`.
 
@@ -38,7 +38,6 @@ Package: `acacia-ui`. Zone: runtime.
 | `src/path.rs`, `src/vector.rs` | SVG shape/path tessellation (`viewBox`, caps/joins) and vector `<img>` drawings |
 | `src/draw.rs` | script `<canvas>` draw lists (snapping `line-height: normal` to the canvas `device_ratio`) |
 | `src/mount.rs` | canvases mounted at an element of their host |
-| `src/world_text.rs` | world-space text entries |
 | `src/tests/test_support/` | `test_support` helpers behind `test-support` |
 
 ## Key types

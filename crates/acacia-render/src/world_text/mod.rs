@@ -1,0 +1,21 @@
+//! World-space text rendering (`TextRenderer`, font asset sync, shaping,
+//! GPU glyph atlas upload, and `AcaciaWorldTextFeature`).
+
+mod component;
+mod descriptor;
+mod feature;
+mod fonts;
+mod gpu;
+mod prepare;
+mod scene_assets;
+
+pub use component::TextRenderer;
+pub use descriptor::register_text_renderer_descriptor;
+pub use feature::{AcaciaWorldTextFeature, WORLD_TEXT_FEATURE_ID, collect_visible_world_text_entries};
+pub use fonts::{FontAssets, font_asset_sync_system};
+pub use gpu::{WORLD_TEXT_SHADER, WorldTextGpu, draw_world_text_entry, world_text_gpu_upload_system};
+pub use prepare::{
+    WorldTextDrawEntry, WorldTextDrawList, WorldTextGpuInstance, projected_text_is_stable, world_text_matrix,
+    world_text_prepare_system,
+};
+pub use scene_assets::collect_world_text_scene_assets;

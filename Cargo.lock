@@ -63,6 +63,7 @@ dependencies = [
  "acacia-script-rs",
  "acacia-storage",
  "acacia-terrain",
+ "acacia-text",
  "acacia-tilemap",
  "acacia-tween",
  "acacia-ui",
@@ -3065,6 +3066,7 @@ dependencies = [
  "acacia-physics3d",
  "acacia-process-supervisor",
  "acacia-project",
+ "acacia-render",
  "acacia-render2d",
  "acacia-render3d",
  "acacia-rendering-import",
@@ -4654,6 +4656,7 @@ dependencies = [
  "acacia-scripting-core",
  "acacia-scripting-ffi",
  "acacia-shader",
+ "acacia-text",
  "acacia-value",
  "acacia-vfx",
  "acacia-zone",
@@ -4662,6 +4665,7 @@ dependencies = [
  "serde_json",
  "toml",
  "tracing",
+ "uuid",
 ]
 
 [[package]]
@@ -6217,6 +6221,7 @@ dependencies = [
  "acacia-events",
  "acacia-image",
  "acacia-loader",
+ "acacia-render",
  "acacia-text",
  "acacia-ui-api",
  "acacia-ui-core",

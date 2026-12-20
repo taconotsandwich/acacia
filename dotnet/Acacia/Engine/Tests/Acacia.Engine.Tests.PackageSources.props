@@ -657,6 +657,7 @@
     <Compile Include="SerializationGoldenTests.Tree.cs" />
     <Compile Include="SourceGeneratorTests.TreeCodecs.cs" />
     <Compile Include="SourceGeneratorTests.TreeScriptRoots.cs" />
+    <Compile Include="TextRendererApiTests.cs" />
     <Compile Include="TextureFromImageTests.cs" />
     <Compile Include="TreeLeafSet.cs" />
     <Compile Include="TreeSerializerTests.cs" />
@@ -848,7 +849,6 @@
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_UI;'))))">
     <Compile Include="AssetCatalogTypeIdentityTests.cs" />
-    <Compile Include="TextRendererApiTests.cs" />
     <Compile Include="TypeHierarchyTestBehaviour.cs" />
     <Compile Include="TypeHierarchyTests.cs" />
     <Compile Include="UIActionBatchDecoderTests.cs" />

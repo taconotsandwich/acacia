@@ -9,24 +9,15 @@ use acacia_ui_core::{CascadingStyleSheets, CompiledUIDocument};
 /// Dependency metadata only: loading and activation belong to the node barrier.
 pub(crate) fn collect(
     world: &World,
-    scene: &NodeFile,
-    registry: &acacia_node::NodeComponentRegistry,
+    _scene: &NodeFile,
+    _registry: &acacia_node::NodeComponentRegistry,
     ids: &[AssetId],
 ) -> Vec<String> {
     let Some(server) = world.get_resource::<AssetServer>() else {
         return Vec::new();
     };
     let mut references = Vec::new();
-    let mut uses_fonts = scene.nodes.iter().any(|node| {
-        node.components.iter().any(|(key, value)| {
-            acacia_node::file::try_decode_component_payload(key, value)
-                .ok()
-                .and_then(|payload| registry.get_by_descriptor_id(payload.descriptor_id))
-                .is_some_and(|descriptor| {
-                    descriptor.type_id == acacia_core::ComponentTypeId::of::<acacia_ui_mount::TextRenderer>()
-                })
-        })
-    });
+    let mut uses_fonts = false;
     for &id in ids {
         if let Some(document) = server
             .get_handle::<CompiledUIDocument>(id)

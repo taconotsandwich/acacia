@@ -72,6 +72,7 @@ acacia-render = { path = "../acacia-render", optional = true }
 acacia-render2d = { path = "../acacia-render2d", optional = true }
 acacia-render3d = { path = "../acacia-render3d", optional = true }
 acacia-storage = { path = "../acacia-storage", optional = true }
+acacia-text = { path = "../acacia-text", optional = true }
 acacia-terrain-runtime = { package = "acacia-terrain", path = "../acacia-terrain", default-features = false, optional = true }
 acacia-tilemap = { path = "../acacia-tilemap", default-features = false, optional = true }
 acacia-tween = { path = "../acacia-tween", optional = true }
@@ -140,6 +141,7 @@ dimension-2d = [
     "acacia-audio?/dimension-2d",
     "acacia-gizmos?/dimension-2d",
     "acacia-net?/dimension-2d",
+    "acacia-render?/dimension-2d",
     "acacia-tween?/dimension-2d",
     "acacia-ui?/dimension-2d",
 ]
@@ -152,6 +154,7 @@ dimension-3d = [
     "acacia-audio?/dimension-3d",
     "acacia-gizmos?/dimension-3d",
     "acacia-net?/dimension-3d",
+    "acacia-render?/dimension-3d",
     "acacia-tween?/dimension-3d",
     "acacia-ui?/dimension-3d",
 ]
@@ -290,6 +293,7 @@ acacia-rendering = [
     "dep:acacia-gpu",
     "dep:acacia-gizmos",
     "dep:acacia-render",
+    "dep:acacia-text",
 ]
 acacia-rendering2d = [
     "acacia-rendering",

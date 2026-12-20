@@ -408,7 +408,7 @@ csharp_type = "global::Acacia.Engine.Navigation2D.NavMeshObstacle2D"
 id = 65
 name = "TextRenderer"
 enableable = true
-csharp_type = "global::Acacia.Engine.UI.TextRenderer"
+csharp_type = "global::Acacia.Engine.Rendering.TextRenderer"
 
 [[managed_components]]
 id = 66

@@ -35,7 +35,7 @@ Package: `acacia-rendering`. Zone: runtime.
 | `camera`, `camera_rect`, `camera_source`, `zones`, `screen`, `capabilities` | Camera viewports, targets and the current camera and view; `CameraSourceKind`; the output's zone query (`CurrentRenderZones`); `ScreenSize`; `MultiviewSupport` |
 | `view_history`, `jitter`, `motion`, `reactive`, `convergence` | What a view carries between frames; projection jitter; the motion and reactive textures; `RenderConvergence` |
 | `capture`, `scene_color`, `screen_capture` | `SCENE_COLOR_GRAPH_TEXTURE`, capture outputs, `ScreenCaptureRequests` |
-| `depth_resolve`, `filters`, `keyed_sort`, `immediate` | `DepthResolveGpu`; `FilterGpu`, `FilterGpuError` and pass helpers; `KeyedSort`, deterministic 1–4-word bitonic sort (`KeyedSortLayout`, `KeyedSortPass`); `AcaciaImmediateDepthFeature`, `AcaciaImmediateOverlayFeature`; `AcaciaSelectionOutlineFeature`, which draws the `SelectionOutline` resource's shapes into a mask depth-tested against the scene, then rings the mask over the frame target (`src/immediate/outline.rs`, `shaders/render/selection_outline.wgsl`) |
+| `depth_resolve`, `filters`, `keyed_sort`, `immediate`, `world_text` | `DepthResolveGpu`; `FilterGpu`, `FilterGpuError` and pass helpers; `KeyedSort`, deterministic 1–4-word bitonic sort (`KeyedSortLayout`, `KeyedSortPass`); `AcaciaImmediateDepthFeature`, `AcaciaImmediateOverlayFeature`, `AcaciaSelectionOutlineFeature` (`src/immediate/outline.rs`, `shaders/render/selection_outline.wgsl`); `TextRenderer` (`acacia.render.TextRenderer`), `FontAssets`, `WorldTextDrawList`, `WorldTextGpu`, `AcaciaWorldTextFeature` (`shaders/render/world_text.wgsl`) |
 | `material`, `render_texture_asset`, `texture_upload` | Material shader and instance records, `MaterialPropertyValueError`, and loaders; `MaterialPassTag`, the open name renderers draw passes by (an untagged pass is opaque), and with `authoring` `material_pass_tag_diagnostics`, the tags a renderer skips (each built-in renderer accepts the built-in tags); `RenderTextureAsset`; mip-chain and RGBA8 texture uploads (`create_rgba8_texture`, `write_rgba8_texture`) |
 | `settings`, `target_settings`, `sort_layers`, `sort_key`, `environment_effects` | `AcaciaRenderPipelineAsset` with its `AcaciaRenderQualityLevel`s (`src/settings/quality_level.rs`), `RenderTargetSettings`, `SortLayers`; the `u128` sprite sort key; `EnvironmentEffects` |
 | `shader_registry` | `VARIANT_SETS` and `SHARED_VARIANT_SETS`, with `shader-authoring` |
@@ -61,11 +61,11 @@ Package: `acacia-rendering`. Zone: runtime.
 ## Flow
 
 1. `RenderCorePlugin` registers the settings, resources (`FontSystem`,
-   `GlyphAtlas`) and asset loaders (`FontLoader` among them). `EarlyUpdate`
-   assembles the renderers again at a quality level set since the last frame
-   and prepares the depth resolve, filter and immediate GPU state once a
-   device exists; `PreRender` begins the frame target and prepares zones
-   after `PropagateTransforms`.
+   `GlyphAtlas`, `FontAssets`, `WorldTextDrawList`), `TextRenderer` descriptor,
+   scene font collector, and asset loaders (`FontLoader` among them). `EarlyUpdate`
+   assembles renderers and prepares depth resolve, filter and immediate GPU state;
+   `LateUpdate` syncs font assets; `PreRender` begins the frame target, prepares zones,
+   and shapes `TextRenderer` into `WorldTextDrawList` after `PropagateTransforms`.
 2. `render_pipeline_system` calls `drive_render_pipeline` (skips without `FrameTarget`; records missing device, graph, renderer or unassembled `CameraRenderers`). Prepare plans zones, `CameraRenderers::register_kind_cameras` cameras and frame steps. `begin` runs frame passes; when `RenderPipelineHost` is installed its `AcaciaRenderPipeline::render` drives `AcaciaRenderPipelineFrame` (falling back to `render_cameras` with a `RenderPipelineDiagnostics` record under `FallbackToDefault`), else `render_cameras` plans outputs, runs before-camera steps and renders each camera through its kind.
 3. Per output, `render_output` validates the renderer against the target,
    sets extents, sample count and clears, begins the view history (with
@@ -127,7 +127,7 @@ Package: `acacia-rendering`. Zone: runtime.
 - `authoring`: TOML and project renderer compilation; tooling only.
 - `shader-authoring`: `shader_registry`, for the `-shader-aot` crates.
 - `profiler`, `profiler-gpu`, `profiler-tracy`, `profiler-tracy-gpu`: per-pass GPU timing, Tracy zones.
-- `server` to `acacia-gpu` and `acacia-gizmos`; `dimension-2d`, `dimension-3d` to `acacia-zone`.
+- `server` to `acacia-gpu` and `acacia-gizmos`; `dimension-2d`, `dimension-3d` to `acacia-ecs` and `acacia-zone`.
 
 ## Testing
 
@@ -144,4 +144,4 @@ Package: `acacia-rendering`. Zone: runtime.
 ## Entry points
 
 - `RenderCorePlugin`, `render_pipeline_system`, `drive_render_pipeline`, `install_render_pipeline`, `install_render_pipeline_host`, `clear_render_pipeline_host`, `config::{assemble_default_renderers, assemble_renderers, apply_authored_config}`; `RenderFeatureConstructorRegistry::{ensure_in, register_feature, register_renderer_settings}`, `RenderOutputPreparers::{register, register_frame, register_before_cameras}`, `CameraRenderers::{renderer_mut, is_assembled, register_baseline_hook, record_kind_post_assembly, register_kind_cameras, register_kind_settings, set_quality_level}`; `script_feature::{install_script_feature_host, register_script_feature, submit_script_feature_passes}`.
-- `script`: opt-in script surface re-exporting camera, sampler, `ScreenSize`, `RenderPassEvent`, `MaterialPassTag`, `AcaciaRenderPipeline`, `AcaciaRenderPipelineFrame`, `AcaciaRenderTarget`, `AcaciaRenderCamera`, `AcaciaRenderPasses`, pass descriptors and `AcaciaRenderFeatureScript`.
+- `script`: opt-in script surface re-exporting camera, sampler, `ScreenSize`, `SortLayerSettings`, `TextRenderer`, `RenderPassEvent`, `MaterialPassTag`, `AcaciaRenderPipeline`, `AcaciaRenderPipelineFrame`, `AcaciaRenderTarget`, `AcaciaRenderCamera`, `AcaciaRenderPasses`, pass descriptors and `AcaciaRenderFeatureScript`.

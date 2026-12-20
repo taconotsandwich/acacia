@@ -77,6 +77,11 @@ pub fn build_builtin_manifest() -> Result<DescriptorManifest, acacia_node::NodeE
     // RenderLayers / transforms). The render, physics, and audio plugins only add
     // their descriptors when the registry already exists.
     app.add_plugin(NodePlugin);
+    #[cfg(all(
+        feature = "editor-package-acacia-rendering",
+        not(feature = "editor-package-acacia-rendering3d")
+    ))]
+    app.add_plugin(acacia_render::RenderCorePlugin);
     #[cfg(feature = "editor-package-acacia-post")]
     acacia_post::install_fullscreen_pipelines(&mut app.world);
     #[cfg(feature = "editor-package-acacia-rendering3d")]
@@ -297,7 +302,8 @@ pub fn component_package_id(component_name: &str) -> &'static str {
         "CpuParticleSystem2D" | "GpuParticleSystem2D" => "acacia-particles2d",
         "WaterSurface" | "Buoyancy" => "acacia-water",
 
-        "UICanvas" | "TextRenderer" => "acacia-ui",
+        "TextRenderer" => "acacia-rendering",
+        "UICanvas" => "acacia-ui",
         // `RenderLayers`, `Tags`, `Disabled`, `Zone2D`, and `Zone3D` are the
         // authoring components owned by the always-enabled core package
         // (`NodePlugin` / `acacia-zone`). Naming them explicitly keeps them out

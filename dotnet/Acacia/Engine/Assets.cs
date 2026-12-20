@@ -42,9 +42,6 @@ public static partial class Assets
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
         RegisterCatalogType<UI.CascadingStyleSheetsAsset>("acacia.uicore.cascadingstylesheets");
         RegisterCatalogType<UI.CompiledUIDocumentAsset>("acacia.uicore.compileduidocument");
-        RegisterAssetServerAsset<UI.FontAsset>("acacia.text.font", static (id, handle) =>
-            new UI.FontAsset(id, handle)
-        );
 #endif
         RegisterAssetServerAsset<TextAsset>("acacia.loader.text", static (id, handle) => new TextAsset(id, handle));
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COMPUTE
@@ -56,6 +53,7 @@ public static partial class Assets
         RegisterAssetServerAsset<TextureAsset>("acacia.image.texture", static (id, handle) =>
             new TextureAsset(id, handle)
         );
+        RegisterAssetServerAsset<FontAsset>("acacia.text.font", static (id, handle) => new FontAsset(id, handle));
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
         RegisterAssetServerAsset<Lighting3D.LightmapDataAsset>("acacia.light3d.lightmapdata", static (id, handle) =>

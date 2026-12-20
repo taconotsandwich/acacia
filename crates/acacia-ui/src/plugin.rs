@@ -201,8 +201,6 @@ fn build_ui_plugin(app: &mut App, overlay_target: &'static str) {
     }
 
     acacia_ui_mount::canvas::register_canvas_components(&mut app.world);
-    app.world
-        .register_component::<acacia_ui_mount::TextRenderer>("TextRenderer");
 
     // Input routes in EarlyUpdate: the action stream opens a new frame once, at
     // the start of the input frame, and the semantic actions this frame's input
@@ -316,7 +314,9 @@ fn build_ui_plugin(app: &mut App, overlay_target: &'static str) {
     // content again in the same frame, and before any camera draws, so the
     // copy holds the texture's previous frame.
     app.add_exclusive_system(Phase::PreRender, ui_element_image_system);
-    app.add_exclusive_system(Phase::PreRender, ui_paint_system);
+    app.add_exclusive_system_to_set(Phase::PreRender, "UIPaint", ui_paint_system);
+    app.schedule
+        .configure_set_order(Phase::PreRender, "PrepareWorldText", "UIPaint");
     // The camera projection and viewport are settled per output, after
     // PreRender. Upload against that output's physical grid before its graph
     // is built; the driver submits it before preparing the next output.
@@ -341,7 +341,6 @@ fn build_ui_plugin(app: &mut App, overlay_target: &'static str) {
 
     if let Some(registry) = app.world.get_resource_mut::<acacia_node::NodeComponentRegistry>() {
         crate::register_ui_canvas_descriptor(registry);
-        crate::register_text_renderer_descriptor(registry);
     }
 
     // Register the three UI overlay constructors this package owns. Hosted in

@@ -4355,6 +4355,15 @@ acacia-render	Acacia.Engine	field	CameraViewport	y		script
 acacia-render	Acacia.Engine	field	ScreenSize	height		script
 acacia-render	Acacia.Engine	field	ScreenSize	width		script
 acacia-render	Acacia.Engine	field	SortLayerSettings	layers		script
+acacia-render	Acacia.Engine	field	TextRenderer	color		script
+acacia-render	Acacia.Engine	field	TextRenderer	font		script
+acacia-render	Acacia.Engine	field	TextRenderer	font_size		script
+acacia-render	Acacia.Engine	field	TextRenderer	max_width		script
+acacia-render	Acacia.Engine	field	TextRenderer	pixels_per_unit		script
+acacia-render	Acacia.Engine	field	TextRenderer	sort_layer		script
+acacia-render	Acacia.Engine	field	TextRenderer	sort_order		script
+acacia-render	Acacia.Engine	field	TextRenderer	text		script
+acacia-render	Acacia.Engine	field	TextRenderer	visible		script
 acacia-render	Acacia.Engine	field	TextureSampler	mag		script
 acacia-render	Acacia.Engine	field	TextureSampler	min		script
 acacia-render	Acacia.Engine	field	TextureSampler	mip		script
@@ -4460,6 +4469,7 @@ acacia-render	Acacia.Engine	struct	EnvironmentEffects			script
 acacia-render	Acacia.Engine	struct	MaterialPassTag			script
 acacia-render	Acacia.Engine	struct	ScreenSize		pub_fields=width,height	script
 acacia-render	Acacia.Engine	struct	SortLayerSettings		pub_fields=layers	script
+acacia-render	Acacia.Engine	struct	TextRenderer		pub_fields=text,font,font_size,color,sort_layer,sort_order,visible,pixels_per_unit,max_width	script
 acacia-render	Acacia.Engine	struct	TextureSampler		pub_fields=wrap_u,wrap_v,mag,min,mip	script
 acacia-render	Acacia.Engine	trait	AcaciaRenderFeatureScript			script
 acacia-render	Acacia.Engine	trait	AcaciaRenderPipeline			script
@@ -5069,6 +5079,14 @@ acacia-test	Acacia.Testing	variant	TestHost	Player	unit	script
 acacia-test	Acacia.Testing	variant	TestPresentation	Headless	unit	script
 acacia-test	Acacia.Testing	variant	TestPresentation	Offscreen	unit	script
 acacia-test	Acacia.Testing	variant	TestPresentation	Windowed	unit	script
+acacia-text	Acacia.Engine	field	Font	bytes		script
+acacia-text	Acacia.Engine	field	Font	family		script
+acacia-text	Acacia.Engine	field	Font	stretch		script
+acacia-text	Acacia.Engine	field	Font	style		script
+acacia-text	Acacia.Engine	field	Font	weight		script
+acacia-text	Acacia.Engine	method	Font	from_bytes	assoc|fallible	script
+acacia-text	Acacia.Engine	method	Font	text_attributes	self	script
+acacia-text	Acacia.Engine	struct	Font		pub_fields=bytes,family,weight,style,stretch	script
 acacia-tilemap	Acacia.Engine	const	CellAxis	ALL		script
 acacia-tilemap	Acacia.Engine	const	CellOrientation	COUNT		script
 acacia-tilemap	Acacia.Engine	const	CellOrientation	IDENTITY		script
@@ -5743,15 +5761,6 @@ acacia-ui-core	Acacia.Engine	struct	CompiledUIDocument			script
 acacia-ui-mount	Acacia.Engine	enum	CanvasScaleMode			script
 acacia-ui-mount	Acacia.Engine	enum	CanvasScreenMatchMode			script
 acacia-ui-mount	Acacia.Engine	enum	RenderMode			script
-acacia-ui-mount	Acacia.Engine	field	TextRenderer	color		script
-acacia-ui-mount	Acacia.Engine	field	TextRenderer	font		script
-acacia-ui-mount	Acacia.Engine	field	TextRenderer	font_size		script
-acacia-ui-mount	Acacia.Engine	field	TextRenderer	max_width		script
-acacia-ui-mount	Acacia.Engine	field	TextRenderer	pixels_per_unit		script
-acacia-ui-mount	Acacia.Engine	field	TextRenderer	sort_layer		script
-acacia-ui-mount	Acacia.Engine	field	TextRenderer	sort_order		script
-acacia-ui-mount	Acacia.Engine	field	TextRenderer	text		script
-acacia-ui-mount	Acacia.Engine	field	TextRenderer	visible		script
 acacia-ui-mount	Acacia.Engine	field	UICanvas	clock		script
 acacia-ui-mount	Acacia.Engine	field	UICanvas	depth_test		script
 acacia-ui-mount	Acacia.Engine	field	UICanvas	document_id		script
@@ -5771,7 +5780,6 @@ acacia-ui-mount	Acacia.Engine	field	UICanvas	world_size		script
 acacia-ui-mount	Acacia.Engine	field	UICanvasMount	element		script
 acacia-ui-mount	Acacia.Engine	field	UICanvasMount	host		script
 acacia-ui-mount	Acacia.Engine	method	UICanvas	effective_clock	self	script
-acacia-ui-mount	Acacia.Engine	struct	TextRenderer		pub_fields=text,font,font_size,color,sort_layer,sort_order,visible,pixels_per_unit,max_width	script
 acacia-ui-mount	Acacia.Engine	struct	UICanvas		pub_fields=document_id,mode,scale_mode,target_window,sort_layer,sort_order,target_camera,world_placement,reference_resolution,screen_match_mode,match_width_or_height,pixels_per_unit,world_size,depth_test,face_camera,clock	script
 acacia-ui-mount	Acacia.Engine	struct	UICanvasMount		pub_fields=host,element	script
 acacia-ui-mount	Acacia.Engine	variant	CanvasScaleMode	ConstantPhysicalSize	unit	script

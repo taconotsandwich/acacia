@@ -7,7 +7,7 @@ Package: `acacia-ui`. Zone: runtime.
 
 ## Responsibilities
 
-- Exports `UICanvas` with its mount and clock, `TextRenderer`, element
+- Exports `UICanvas` with its mount and clock, element
   images and the presentation batch. Holds no UI logic: each export
   checks its arguments and calls in.
 
@@ -15,7 +15,7 @@ Package: `acacia-ui`. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `canvas`, `mount`, `text_renderer`, `render_texture` | The component and element-image exports |
+| `canvas`, `mount`, `render_texture` | The component and element-image exports |
 | `direct`, `presentation` | `acacia_ui_presentation_execute` and its release; `acacia_ui_presentation_canvas_alive` |
 | `managed_listener` | `ManagedListener`: the GC handle of a C# `UIListener`, owned by its listener slot; the release list and the frame system that sends it as `ReleaseGCHandles` |
 | `helpers`, `ffi_types` | `FfiUICanvas`, `FfiUICanvasMount`, enum codes, validation; `src/ffi_types_ui.rs`, written by `acacia-bindgen` from `crates/acacia-bindgen/api/ui.toml` |
@@ -34,9 +34,7 @@ Package: `acacia-ui`. Zone: runtime.
    by a `HandleTable` until `acacia_ui_presentation_result_release`
    reclaims them; releasing a stale or already-freed buffer returns
    `StatusCode::InvalidHandle`.
-3. Only `TextRenderer` writes defer during script dispatch
-   (`push_world_command`); its getters read the pending overlay first.
-4. A managed listener's slot owns the GC handle C# allocated for its
+3. A managed listener's slot owns the GC handle C# allocated for its
    delegate. `acacia_ui_presentation_execute` turns the handle an
    `AddEventListener` names into a `ManagedListener` only when the
    listener is installed; C# frees a handle the batch refused. A call
@@ -67,7 +65,7 @@ Package: `acacia-ui`. Zone: runtime.
 
 - The C exports, kept linked by `acacia-runtime` through
   `bindings/output/ffi_retain.rs` under its `acacia-ui` feature.
-- `register` installs the `UICanvas` and `TextRenderer` component probes,
+- `register` installs the `UICanvas` component probe,
   the managed listener release system and its administrative reset;
   `acacia-runtime` calls it from
   `crates/acacia-runtime/src/package_ffi.rs`, and turns on

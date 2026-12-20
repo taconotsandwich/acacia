@@ -50,3 +50,8 @@ pub use style::{
     TextDecorationThickness, TextTransform, UnicodeBidi, WhiteSpace, WordBreak,
 };
 pub use text_ranges::ClassedRange;
+
+/// Script-facing API re-exports.
+pub mod script {
+    pub use crate::Font;
+}

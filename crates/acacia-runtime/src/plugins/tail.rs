@@ -5,6 +5,19 @@ use crate::RuntimeConfig;
 pub(crate) fn add_platform_tail_plugins(app: &mut App, config: &RuntimeConfig) {
     let _ = (&mut *app, config);
 
+    #[cfg(all(feature = "acacia-rendering", not(feature = "server")))]
+    if config.has_package("acacia-rendering")
+        && !config.has_package("acacia-rendering3d")
+        && let Some(pipeline) = app.world.get_resource_mut::<acacia_render::AcaciaRenderer>()
+    {
+        let text_target = if pipeline.has_feature("acacia::composite") {
+            "ldr"
+        } else {
+            acacia_render::FRAME_TARGET_GRAPH_OUTPUT
+        };
+        pipeline.add_feature(Box::new(acacia_render::AcaciaWorldTextFeature::new(text_target, false)));
+    }
+
     #[cfg(all(feature = "acacia-ui", not(feature = "server")))]
     if config.has_package("acacia-ui") {
         let target = if config.has_package("acacia-rendering3d") {

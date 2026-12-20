@@ -116,9 +116,9 @@ mod color_rgba_serde {
 #[derive(Component, Clone, Debug, PartialEq, Serialize, Deserialize, acacia_node::NodeComponent)]
 #[serde(rename_all = "PascalCase", deny_unknown_fields, default)]
 #[node_component(
-    key = "acacia.ui.TextRenderer",
+    key = "acacia.render.TextRenderer",
     display = "World Text",
-    category = UI,
+    category = Rendering,
     dimension = Any,
     icon = acacia_node::EditorIcons::DOCUMENT_TEXT
 )]
@@ -185,5 +185,5 @@ impl TextRenderer {
 }
 
 #[cfg(test)]
-#[path = "tests/text_renderer/mod.rs"]
+#[path = "../tests/world_text/component.rs"]
 mod tests;

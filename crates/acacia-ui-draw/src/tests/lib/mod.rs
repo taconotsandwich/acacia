@@ -20,7 +20,6 @@ mod inline_spans;
 pub(crate) mod retained_collections;
 pub(crate) mod vector_image;
 pub(crate) mod vector_path;
-mod world_text;
 mod writable_text;
 include!("frame_scope_and_scratch.rs");
 include!("style.rs");

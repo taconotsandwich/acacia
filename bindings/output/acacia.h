@@ -229,6 +229,7 @@ typedef struct acacia_rigidbody2_d acacia_rigidbody2_d;
 typedef struct acacia_terrain_physics acacia_terrain_physics;
 typedef struct acacia_terrain_settings acacia_terrain_settings;
 typedef struct acacia_ffi_shape_point acacia_ffi_shape_point;
+typedef struct acacia_ffi_text_renderer acacia_ffi_text_renderer;
 typedef struct acacia_clock_state acacia_clock_state;
 typedef struct acacia_tween_start_ffi acacia_tween_start_ffi;
 typedef struct acacia_tween_id_ffi acacia_tween_id_ffi;
@@ -253,7 +254,6 @@ typedef struct acacia_color acacia_color;
 typedef struct acacia_node_spawn_options acacia_node_spawn_options;
 typedef struct acacia_ffi_ui_canvas acacia_ffi_ui_canvas;
 typedef struct acacia_ffi_ui_canvas_mount acacia_ffi_ui_canvas_mount;
-typedef struct acacia_ffi_text_renderer acacia_ffi_text_renderer;
 typedef struct acacia_video_snapshot acacia_video_snapshot;
 typedef struct acacia_ffi_water_surface acacia_ffi_water_surface;
 typedef struct acacia_ffi_water_sample acacia_ffi_water_sample;
@@ -2693,6 +2693,17 @@ struct acacia_color {
     float a;
 };
 
+struct acacia_ffi_text_renderer {
+    uint8_t font_id[16];
+    float font_size;
+    acacia_color color;
+    uint8_t sort_layer;
+    int16_t sort_order;
+    uint8_t visible;
+    float pixels_per_unit;
+    float max_width;
+};
+
 typedef uint8_t acacia_body_type;
 #define ACACIA_BODY_TYPE_DYNAMIC 0
 #define ACACIA_BODY_TYPE_KINEMATIC 1
@@ -2786,17 +2797,6 @@ struct acacia_ffi_ui_canvas_mount {
     uint64_t host;
     uint64_t element_slot;
     uint32_t element_generation;
-};
-
-struct acacia_ffi_text_renderer {
-    uint8_t font_id[16];
-    float font_size;
-    acacia_color color;
-    uint8_t sort_layer;
-    int16_t sort_order;
-    uint8_t visible;
-    float pixels_per_unit;
-    float max_width;
 };
 
 typedef uint8_t acacia_video_error_category;
@@ -4744,6 +4744,12 @@ acacia_status_code acacia_shape_outline_split(const acacia_ffi_shape_point* star
 uint8_t acacia_shape_outline_is_clockwise(const float* xy, int32_t count);
 acacia_status_code acacia_terrain2d_test_world_attach(acacia_entity entity);
 acacia_status_code acacia_physics2d_test_world_register_components(void);
+acacia_status_code acacia_text_renderer_get(acacia_entity entity, acacia_ffi_text_renderer* out_data);
+acacia_status_code acacia_text_renderer_set(acacia_entity entity, const acacia_ffi_text_renderer* data);
+acacia_status_code acacia_text_renderer_add(acacia_entity entity, const acacia_ffi_text_renderer* data, const uint8_t* text, int32_t text_len);
+acacia_status_code acacia_text_renderer_remove(acacia_entity entity);
+int32_t acacia_text_renderer_text_read(acacia_entity entity, uint8_t* out_text, int32_t out_capacity);
+acacia_status_code acacia_text_renderer_text_set(acacia_entity entity, const uint8_t* text, int32_t text_len);
 acacia_status_code acacia_runtime_texture_create(uint32_t width, uint32_t height, uint8_t format, uint64_t* out_handle);
 acacia_status_code acacia_runtime_texture_create_from_image(const uint8_t* data, int32_t len, uint8_t srgb, uint64_t* out_handle);
 acacia_status_code acacia_runtime_texture_destroy(uint64_t handle);
@@ -4938,12 +4944,6 @@ acacia_status_code acacia_ui_element_texture_set(acacia_entity canvas_entity, ui
 uint8_t acacia_ui_presentation_canvas_alive(acacia_entity canvas_entity);
 acacia_status_code acacia_ui_presentation_execute(const uint8_t* input, int32_t input_len, uint8_t** out_message, int32_t* out_len);
 acacia_status_code acacia_ui_presentation_result_release(uint8_t* message, int32_t len);
-acacia_status_code acacia_ui_text_renderer_get(acacia_entity entity, acacia_ffi_text_renderer* out_data);
-acacia_status_code acacia_ui_text_renderer_set(acacia_entity entity, const acacia_ffi_text_renderer* data);
-acacia_status_code acacia_ui_text_renderer_add(acacia_entity entity, const acacia_ffi_text_renderer* data, const uint8_t* text, int32_t text_len);
-acacia_status_code acacia_ui_text_renderer_remove(acacia_entity entity);
-int32_t acacia_ui_text_renderer_text_read(acacia_entity entity, uint8_t* out_text, int32_t out_capacity);
-acacia_status_code acacia_ui_text_renderer_text_set(acacia_entity entity, const uint8_t* text, int32_t text_len);
 uint64_t acacia_video_surface_token(uint64_t entity, const uint8_t* id, int32_t id_len);
 acacia_status_code acacia_video_read_snapshot(uint32_t abi_version, uint64_t surface, acacia_video_snapshot* out_snapshot);
 int32_t acacia_video_snapshot_message(uint8_t* buf, int32_t buf_len);

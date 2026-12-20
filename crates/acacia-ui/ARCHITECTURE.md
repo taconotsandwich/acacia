@@ -13,7 +13,7 @@ Package: `acacia-ui`. Zone: runtime.
 - Re-exports the public UI surface of `acacia-ui-api`, `acacia-ui-core`,
   `acacia-ui-mount`, `acacia-ui-style`, `acacia-ui-input` and
   `acacia-ui-script` under one name.
-- Decodes and validates `UICanvas` and `TextRenderer` node components,
+- Decodes and validates `UICanvas` node components,
   and encodes them under `authoring`.
 - Provides the `"acacia.ui"` inspection provider for live Play
   inspection.
@@ -27,7 +27,7 @@ Package: `acacia-ui`. Zone: runtime.
 |---|---|
 | `src/lib.rs` | the re-exported UI surface |
 | `src/plugin.rs` | `UIPlugin`, `UIPluginWithOverlayTarget`, resources, loaders, schedule |
-| `src/node_descriptors.rs` | `register_ui_canvas_descriptor`, `register_text_renderer_descriptor` |
+| `src/node_descriptors.rs` | `register_ui_canvas_descriptor` |
 | `src/inspection.rs` | `UIInspectionProvider`, `ui_inspection_provider` |
 | `src/scene_assets.rs` | asset references a scene's UI components carry |
 | `examples/platform_conformance.rs`, `examples/platform_conformance/` | platform scenarios at two scales |
@@ -103,8 +103,8 @@ Package: `acacia-ui`. Zone: runtime.
   canvases resolve 2D or 3D placement transforms. Turned on by the
   dimension features of `acacia-runtime` and by the 2D and 3D physics,
   navigation and rendering features of `acacia`.
-- `authoring`: encodes `UICanvas` and `TextRenderer` components and
-  turns on `authoring` in `acacia-ui-mount` and `acacia-ui-paint`.
+- `authoring`: encodes `UICanvas` components and turns on `authoring` in
+  `acacia-ui-mount` and `acacia-ui-paint`.
   Turned on by `acacia-build`, `acacia-runtime`'s `editor-host` and
   `acacia-editor-manifest`'s `editor-package-acacia-ui`.
 - `test-support`: turns on `test-support` in `acacia-ui-style` and
@@ -116,8 +116,7 @@ Package: `acacia-ui`. Zone: runtime.
 - The authoring gallery mounts capture and capture-stop attributes and
   checks that their event masks reach the document.
 - `src/tests/plugin/`: commands, render-only worlds.
-- `src/tests/text_renderer_descriptor/`: the `UICanvas` and
-  `TextRenderer` codecs, the canvas field checks and scene readiness.
+- `src/tests/node_descriptors.rs`: the `UICanvas` codec and canvas field checks.
 - `src/tests/scene_assets.rs`: the asset keys a document's attributes
   and declarations and a stylesheet's font faces name;
   `src/tests/inspection.rs`: canvas snapshots.

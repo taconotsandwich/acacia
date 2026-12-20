@@ -75,7 +75,6 @@ use geometry::{
     replay_geometry_with_style, replay_outline_with_opacity,
 };
 use nine_slice::build_nine_slice;
-mod world_text;
 use outline::push_outline;
 use selection::push_selection_highlight;
 pub use system::ui_paint_system;

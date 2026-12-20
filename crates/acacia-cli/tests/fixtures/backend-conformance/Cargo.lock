@@ -18,6 +18,7 @@ dependencies = [
  "acacia-loader",
  "acacia-net",
  "acacia-node",
+ "acacia-render",
  "acacia-script-rs",
  "acacia-tween",
  "acacia-ui",

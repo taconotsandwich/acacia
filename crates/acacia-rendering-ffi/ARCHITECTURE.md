@@ -25,6 +25,9 @@ Package: `acacia-rendering`. Zone: runtime.
   for automatic selection).
 - Exports `acacia_render_zones_get` for the output being drawn, and
   `acacia_graphics_snapshot`, the active backend and adapter as JSON.
+- Exports `acacia_text_renderer_*` (`FfiTextRenderer`, deferred overlay
+  writes, component probe 65) over `acacia-render`'s `TextRenderer`, and
+  registers `"acacia.text.font"` as a requested asset.
 - Answers loaded-asset queries for `Texture` handles.
 - Shares code with sibling `-ffi` crates: `RemovedGpuResources` and the
   generic particle system exports the 2D and 3D particle `-ffi` crates
@@ -36,6 +39,7 @@ Package: `acacia-rendering`. Zone: runtime.
 |---|---|
 | `src/lib.rs` | The `domain_ffi_exports!` table; `register` |
 | `texture` | RuntimeTexture lifecycle, pixels, properties, image upload; render textures; blit |
+| `text_renderer` | `FfiTextRenderer` and `acacia_text_renderer_*` component exports with deferred script overlay |
 | `screen_capture`, `render_zones`, `graphics` | Captures, zone query handles, adapter snapshot |
 | `render_pipeline` | `acacia_renderer_*` feature and schema accessors, `acacia_render_pipeline_apply_config`, quality level (`src/render_pipeline/quality.rs`), script pass submission (`src/render_pipeline/script_feature.rs`), active-frame scope and C ABI (`src/render_pipeline/frame.rs`) |
 | `gpu_resources` | `GpuResourcesMask` and `RemovedGpuResources` |
@@ -85,9 +89,10 @@ Package: `acacia-rendering`. Zone: runtime.
 ## Testing
 
 - `src/tests/`: texture image upload, pixel access, blit helpers,
+  `TextRenderer` lifecycle and deferred overlay,
   captures, zones, the snapshot, pipeline building and features,
   `RemovedGpuResources`, particle system helpers, loaded-asset queries,
-  and that `Texture` and `Shader` requests resolve to their declared ids.
+  and that `Texture`, `Shader` and `Font` requests resolve to their declared ids.
 - `tests/integration/readback.rs`: GPU screen capture readback, image
   texture upload/oversize rejection, and active-frame camera, pass-buffer
   and unwind-recovery coverage through the FFI surface.

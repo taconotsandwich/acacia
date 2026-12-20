@@ -3277,6 +3277,18 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_terrain3d_write_heights();
         fn acacia_text_asset_text();
         #[cfg(feature = "acacia-rendering")]
+        fn acacia_text_renderer_add();
+        #[cfg(feature = "acacia-rendering")]
+        fn acacia_text_renderer_get();
+        #[cfg(feature = "acacia-rendering")]
+        fn acacia_text_renderer_remove();
+        #[cfg(feature = "acacia-rendering")]
+        fn acacia_text_renderer_set();
+        #[cfg(feature = "acacia-rendering")]
+        fn acacia_text_renderer_text_read();
+        #[cfg(feature = "acacia-rendering")]
+        fn acacia_text_renderer_text_set();
+        #[cfg(feature = "acacia-rendering")]
         fn acacia_texture_asset_format();
         #[cfg(feature = "acacia-rendering")]
         fn acacia_texture_asset_height();
@@ -3630,18 +3642,6 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_ui_presentation_execute();
         #[cfg(feature = "acacia-ui")]
         fn acacia_ui_presentation_result_release();
-        #[cfg(feature = "acacia-ui")]
-        fn acacia_ui_text_renderer_add();
-        #[cfg(feature = "acacia-ui")]
-        fn acacia_ui_text_renderer_get();
-        #[cfg(feature = "acacia-ui")]
-        fn acacia_ui_text_renderer_remove();
-        #[cfg(feature = "acacia-ui")]
-        fn acacia_ui_text_renderer_set();
-        #[cfg(feature = "acacia-ui")]
-        fn acacia_ui_text_renderer_text_read();
-        #[cfg(feature = "acacia-ui")]
-        fn acacia_ui_text_renderer_text_set();
         #[cfg(feature = "acacia-video")]
         fn acacia_video_clear_source();
         #[cfg(feature = "acacia-video")]
@@ -7139,6 +7139,18 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_terrain3d_write_heights as *const () as usize);
     black_box(acacia_text_asset_text as *const () as usize);
     #[cfg(feature = "acacia-rendering")]
+    black_box(acacia_text_renderer_add as *const () as usize);
+    #[cfg(feature = "acacia-rendering")]
+    black_box(acacia_text_renderer_get as *const () as usize);
+    #[cfg(feature = "acacia-rendering")]
+    black_box(acacia_text_renderer_remove as *const () as usize);
+    #[cfg(feature = "acacia-rendering")]
+    black_box(acacia_text_renderer_set as *const () as usize);
+    #[cfg(feature = "acacia-rendering")]
+    black_box(acacia_text_renderer_text_read as *const () as usize);
+    #[cfg(feature = "acacia-rendering")]
+    black_box(acacia_text_renderer_text_set as *const () as usize);
+    #[cfg(feature = "acacia-rendering")]
     black_box(acacia_texture_asset_format as *const () as usize);
     #[cfg(feature = "acacia-rendering")]
     black_box(acacia_texture_asset_height as *const () as usize);
@@ -7492,18 +7504,6 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_ui_presentation_execute as *const () as usize);
     #[cfg(feature = "acacia-ui")]
     black_box(acacia_ui_presentation_result_release as *const () as usize);
-    #[cfg(feature = "acacia-ui")]
-    black_box(acacia_ui_text_renderer_add as *const () as usize);
-    #[cfg(feature = "acacia-ui")]
-    black_box(acacia_ui_text_renderer_get as *const () as usize);
-    #[cfg(feature = "acacia-ui")]
-    black_box(acacia_ui_text_renderer_remove as *const () as usize);
-    #[cfg(feature = "acacia-ui")]
-    black_box(acacia_ui_text_renderer_set as *const () as usize);
-    #[cfg(feature = "acacia-ui")]
-    black_box(acacia_ui_text_renderer_text_read as *const () as usize);
-    #[cfg(feature = "acacia-ui")]
-    black_box(acacia_ui_text_renderer_text_set as *const () as usize);
     #[cfg(feature = "acacia-video")]
     black_box(acacia_video_clear_source as *const () as usize);
     #[cfg(feature = "acacia-video")]

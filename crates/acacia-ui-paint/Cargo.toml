@@ -8,8 +8,8 @@ publish = false
 [features]
 default = []
 authoring = ["acacia-render/authoring"]
-dimension-2d = ["acacia-ecs/dimension-2d"]
-dimension-3d = ["acacia-ecs/dimension-3d"]
+dimension-2d = ["acacia-ecs/dimension-2d", "acacia-render/dimension-2d"]
+dimension-3d = ["acacia-ecs/dimension-3d", "acacia-render/dimension-3d"]
 server = []
 shader-authoring = ["acacia-shader/authoring"]
 

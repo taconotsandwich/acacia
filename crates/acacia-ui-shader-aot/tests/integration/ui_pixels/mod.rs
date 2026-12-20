@@ -161,6 +161,7 @@ fn configured_world(
     );
     world.insert_resource(list);
     configure(&mut world);
+    acacia_render::world_text_gpu_upload_system(&mut world);
     acacia_ui_paint::ui_gpu_upload_system(&mut world);
     assert!(world.get_resource::<acacia_ui_paint::UIPipelines>().is_some());
     if !world.resource::<UIDrawList>().batches.is_empty() {
