@@ -138,12 +138,26 @@ fn a_real_slanted_face_answers_before_the_slant_is_synthesized() {
 /// An upright request has no near neighbour to fall back to, so the order it
 /// takes a family's slanted faces in is stated rather than left to whichever
 /// face the database enumerates first.
+#[cfg(feature = "embedded-font")]
 #[test]
 fn an_upright_request_takes_an_oblique_face_before_an_italic_one() {
+    let mut db = cosmic_text::fontdb::Database::new();
+    db.load_font_data(face_marked_as(FontStyle::Italic));
+    db.load_font_data(face_marked_as(FontStyle::Oblique));
+    let mut fs = FontSystem {
+        inner: cosmic_text::FontSystem::new_with_locale_and_db(String::from("en-US"), db),
+        pending_fonts: false,
+        custom_db: cosmic_text::fontdb::Database::new(),
+        custom_faces: HashMap::new(),
+        reported_missing_glyphs: HashSet::new(),
+        reported_missing_styles: HashSet::new(),
+        metrics_source: std::sync::Mutex::new(None),
+    };
     assert_eq!(
-        font_style_substitutes(FontStyle::Normal),
-        [FontStyle::Oblique, FontStyle::Italic]
+        fs.select_style(Some("JetBrains Mono"), FontStyle::Normal),
+        FontStyle::Oblique
     );
+    assert_eq!(fs.reported_missing_style_count(), 1);
 }
 
 #[cfg(feature = "embedded-font")]
