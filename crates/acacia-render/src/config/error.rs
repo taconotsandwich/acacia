@@ -150,4 +150,11 @@ pub enum RenderConfigError {
         feature: &'static str,
         path: crate::RenderingPath,
     },
+    #[error("no renderer found for camera kind {kind:?} and renderer {renderer:?}")]
+    RendererNotFound {
+        kind: crate::CameraSourceKind,
+        renderer: Option<acacia_core::AssetId>,
+    },
+    #[error("render feature \"{id}\" is not present in the addressed renderer")]
+    FeatureNotFound { id: String },
 }

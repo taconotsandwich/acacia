@@ -342,6 +342,7 @@ fn fog_app(
     pipeline.add_feature(Box::new(AcaciaVolumetricFeature::with_config(config)));
     pipeline.add_feature(Box::new(ProbeFeature));
     app.add_resource(pipeline);
+    acacia_render::config::assemble_renderers(&mut app.world, &acacia_loader::RendererManifest::default()).unwrap();
     let target = FrameTargetDescriptor::new(
         FrameTargetKind::GameView,
         "volumetric_fog_frame_target",

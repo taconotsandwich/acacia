@@ -79,7 +79,9 @@ fn rendering_errors_fail_the_frame_request_and_a_later_frame_can_recover() {
     ] {
         let mut pipeline = acacia_render::AcaciaRenderer::new();
         pipeline.add_feature(Box::new(FrameOutcomeFeature { invalid, orphan }));
+        app.world.remove_resource::<acacia_render::CameraRenderers>();
         app.add_resource(pipeline);
+        acacia_render::config::assemble_renderers(&mut app.world, &acacia_loader::RendererManifest::default()).unwrap();
         let result = settle(&mut app);
         if invalid || orphan {
             let error = result.expect_err("render failure must reach the frame request instead of serving old pixels");
@@ -110,20 +112,23 @@ fn a_successful_output_does_not_hide_another_outputs_render_error() {
     };
     let mut app = frame_outcome_app(&gpu);
     let invalid = acacia_core::AssetId::new();
-    let mut renderers = acacia_render::CameraRenderers::default();
-    let mut bad = acacia_render::AcaciaRenderer::new();
-    bad.add_feature(Box::new(FrameOutcomeFeature {
-        invalid: true,
-        orphan: false,
-    }));
-    renderers.insert(invalid, bad);
-    app.add_resource(renderers);
     let mut valid = acacia_render::AcaciaRenderer::new();
     valid.add_feature(Box::new(FrameOutcomeFeature {
         invalid: false,
         orphan: false,
     }));
     app.add_resource(valid);
+    acacia_render::config::assemble_renderers(&mut app.world, &acacia_loader::RendererManifest::default()).unwrap();
+    app.world
+        .resource_mut::<acacia_render::CameraRenderers>()
+        .insert(invalid, {
+            let mut bad = acacia_render::AcaciaRenderer::new();
+            bad.add_feature(Box::new(FrameOutcomeFeature {
+                invalid: true,
+                orphan: false,
+            }));
+            bad
+        });
     app.add_exclusive_system(acacia_ecs::Phase::Render, |world: &mut World| {
         let order = *world.resource::<FrameOutcomeOrder>();
         acacia_render::drive_render_pipeline(
@@ -181,7 +186,9 @@ fn a_failed_frame_is_not_published_or_saved_and_the_next_frame_can_recover() {
     for (index, invalid, orphan) in [(0, false, false), (1, true, false), (2, false, true), (3, false, false)] {
         let mut pipeline = acacia_render::AcaciaRenderer::new();
         pipeline.add_feature(Box::new(FrameOutcomeFeature { invalid, orphan }));
+        app.world.remove_resource::<acacia_render::CameraRenderers>();
         app.add_resource(pipeline);
+        acacia_render::config::assemble_renderers(&mut app.world, &acacia_loader::RendererManifest::default()).unwrap();
         app.update();
         let previous = ring.newest_sequence();
         let result = present::present_frame(&mut app.world);
@@ -207,6 +214,7 @@ fn an_empty_pipeline_renders_a_cleared_frame_before_capture() {
     };
     let mut app = frame_outcome_app(&gpu);
     app.add_resource(acacia_render::AcaciaRenderer::new());
+    acacia_render::config::assemble_renderers(&mut app.world, &acacia_loader::RendererManifest::default()).unwrap();
     app.add_exclusive_system(acacia_ecs::Phase::Render, acacia_render::render_pipeline_system);
     let target = app.world.resource::<FrameTarget>().clone();
     {

@@ -214,6 +214,9 @@ fn app(gpu: &GpuDevice, shaders: &Arc<ShaderLibrary>, samples: u32, scale: f32, 
     pipeline.add_feature(Box::new(CheckPost));
     pipeline.add_feature(Box::new(acacia_post::AcaciaCompositeFeature));
     app.add_resource(pipeline);
+    acacia_render::config::RenderFeatureConstructorRegistry::ensure_in(&mut app.world);
+    let empty = acacia_binary::binary_value::encode(&acacia_binary::Value::Table(acacia_binary::Table::new())).unwrap();
+    acacia_render::config::apply_authored_config(&mut app.world, &empty).unwrap();
     let frame = FrameTargetDescriptor::new(
         FrameTargetKind::GameView,
         "output_sizing_frame",

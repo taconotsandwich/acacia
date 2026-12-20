@@ -142,6 +142,7 @@ fn a_2d_layer_drawn_into_hdr_keeps_its_colours_at_the_outputs_exposure() {
     spawn_tile(&mut app, &gpu, [GREY, GREY, GREY, 255]);
     let (mut app, output) = window_app(&gpu, app, TextureFormat::Rgba8UnormSrgb);
     app.add_exclusive_system(Phase::Render, render_at_exposure);
+    acacia_render::config::assemble_renderers(&mut app.world, &acacia_loader::RendererManifest::default()).unwrap();
     // The tile covers the whole view.
     spawn_camera(
         &mut app,
@@ -200,6 +201,7 @@ fn composite_keeps_the_ldr_colour_in_every_frame_output_format() {
         acacia_post::install_fullscreen_pipelines(&mut app.world);
         let (mut app, output) = window_app(&gpu, app, format);
         app.add_exclusive_system(Phase::Render, acacia_render::render_pipeline_system);
+        acacia_render::config::assemble_renderers(&mut app.world, &acacia_loader::RendererManifest::default()).unwrap();
         let pixels = render(&mut app, &gpu, output);
         let got = &pixels[((32 * SIZE + 32) * 4) as usize..][..4];
         assert!(

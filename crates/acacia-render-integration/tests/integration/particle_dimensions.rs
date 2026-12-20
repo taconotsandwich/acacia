@@ -235,6 +235,7 @@ fn both_components_on_one_node_draw_in_the_existing_dimension_and_sorting_order(
         .create(&gpu, app.world.resource_mut::<acacia_gpu::TextureStore>());
     app.add_resource(target.clone());
     app.add_exclusive_system(Phase::Render, acacia_render::render_pipeline_system);
+    acacia_render::config::assemble_renderers(&mut app.world, &acacia_loader::RendererManifest::default()).unwrap();
     let mut red = effect();
     red.initial.color = acacia_vfx::ParticleColor::constant(Vec4::new(1.0, 0.0, 0.0, 1.0));
     red.initial.size = ParticleValue::constant(4.0);

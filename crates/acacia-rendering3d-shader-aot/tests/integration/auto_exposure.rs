@@ -225,6 +225,7 @@ impl MeterApp {
         pipeline.add_feature(Box::new(SceneFeature));
         pipeline.add_feature(Box::new(AcaciaExposureMeterFeature));
         app.add_resource(pipeline);
+        acacia_render::config::assemble_renderers(&mut app.world, &acacia_loader::RendererManifest::default()).unwrap();
         app.add_resource(FrameOutputs::default());
         app.add_exclusive_system(Phase::Render, render_frame_outputs);
         app.schedule.add_frame_end_system(read_back_view_luminance);

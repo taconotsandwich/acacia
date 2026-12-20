@@ -135,3 +135,32 @@ fn failed_prepare_records_failure_without_begin_render_or_stale_receivers() {
     assert!(world.get_resource::<RenderGraph>().is_some());
     assert!(world.get_resource::<crate::FrameRenderViews>().is_none());
 }
+
+#[test]
+fn unassembled_renderers_are_refused_with_a_typed_error() {
+    let mut world = prepared_world();
+    let target = frame_target();
+    world.insert_resource(target.clone());
+    let gpu = match acacia_gpu_test_support::linked_gpu() {
+        Some(gpu) => gpu,
+        None => return,
+    };
+    world.insert_resource(gpu);
+
+    let prepares = Cell::new(0);
+    let renders = Cell::new(0);
+    drive_render_pipeline(
+        &mut world,
+        |_| {
+            prepares.set(prepares.get() + 1);
+            Ok(())
+        },
+        |_, _, ()| renders.set(renders.get() + 1),
+    );
+    assert_eq!((prepares.get(), renders.get()), (0, 0));
+    let error = target.render_result().unwrap_err();
+    assert!(matches!(
+        std::error::Error::source(&error).and_then(|source| source.downcast_ref::<RenderDriverError>()),
+        Some(RenderDriverError::RenderersNotAssembled)
+    ));
+}

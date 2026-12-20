@@ -13,13 +13,14 @@ mod merge;
 mod project_renderers;
 mod registry;
 mod rendering_path;
+mod runtime;
 pub mod settings;
 #[cfg(feature = "authoring")]
 mod target_check;
 mod validation;
 
 pub(crate) use assembly::switch_quality_level;
-pub use assembly::{apply_renderer_settings, assemble_renderers};
+pub use assembly::{apply_authored_config, apply_renderer_settings, assemble_renderers};
 pub use compiler::compile_authored_renderer;
 pub(crate) use compiler::{renderer_integer, renderer_number};
 pub use descriptor::RenderFeatureDescriptor;
@@ -30,6 +31,10 @@ pub use merge::{add_configured_feature, carry_over_features, merge_pipeline_conf
 pub use project_renderers::{ProjectRendererCompileError, compile_project_renderers};
 pub use registry::{RenderFeatureConstructorRegistry, apply_authored_pipeline};
 pub use rendering_path::{authored_rendering_path, shape_for_rendering_path};
+pub use runtime::{
+    insert_renderer_feature, move_renderer_feature, remove_renderer_feature, renderer_feature_count,
+    renderer_feature_info, renderer_setting_schema, set_renderer_feature_enabled, set_renderer_feature_setting,
+};
 #[cfg(feature = "authoring")]
 pub use target_check::check_renderers_on_webgpu;
 pub(crate) use validation::renderer_config_kind;

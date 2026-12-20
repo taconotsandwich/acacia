@@ -75,6 +75,7 @@ pub(crate) struct FeatureEntry {
     enabled: bool,
     pub(crate) event: Option<RenderPassEvent>,
     pub(crate) order: i32,
+    pub(crate) settings: acacia_binary::Table,
 }
 
 impl FeatureEntry {
@@ -85,11 +86,16 @@ impl FeatureEntry {
             order: feature.order(),
             feature,
             enabled,
+            settings: acacia_binary::Table::new(),
         }
     }
 
     pub(crate) fn id(&self) -> &'static str {
         self.feature.id()
+    }
+
+    pub(crate) fn enabled(&self) -> bool {
+        self.enabled
     }
 
     /// Where the entry draws among the entries with an event: by event, then
@@ -170,6 +176,24 @@ impl AcaciaRenderer {
     pub(crate) fn take(&mut self, id: &str) -> Option<FeatureEntry> {
         let index = self.feature_index(id)?;
         Some(self.features.remove(index))
+    }
+
+    /// Borrow the entry for feature `id`, if present.
+    pub(crate) fn entry(&self, id: &str) -> Option<&FeatureEntry> {
+        self.features.iter().find(|entry| entry.id() == id)
+    }
+
+    /// Replace the entry at `entry.id()` in place, preserving its slot in the
+    /// feature list. Returns the previous entry if found.
+    pub(crate) fn replace_entry(&mut self, entry: FeatureEntry) -> Option<FeatureEntry> {
+        let index = self.feature_index(entry.id())?;
+        Some(std::mem::replace(&mut self.features[index], entry))
+    }
+
+    /// Restore an entry at `index`, clamped to the current length.
+    pub(crate) fn insert_at(&mut self, index: usize, entry: FeatureEntry) {
+        let index = index.min(self.features.len());
+        self.features.insert(index, entry);
     }
 
     /// Remove a feature by its stable ID. Returns true if found and removed.
@@ -488,6 +512,53 @@ pub(crate) struct AssemblyBaseline {
     pub(crate) kinds: HashMap<CameraSourceKind, AcaciaRenderer>,
 }
 
+/// A runtime override layered above renderer assembly and replayed on each
+/// subsequent [`assemble_renderers`](crate::config::assemble_renderers) call.
+#[derive(Clone)]
+pub(crate) struct RendererOverrideEntry {
+    pub(crate) kind: CameraSourceKind,
+    pub(crate) renderer: Option<AssetId>,
+    pub(crate) op: RendererOverride,
+}
+
+/// One runtime edit applied to a renderer after assembly.
+#[derive(Clone)]
+pub(crate) enum RendererOverride {
+    SetFeatureEnabled {
+        id: String,
+        enabled: bool,
+    },
+    SetFeatureSetting {
+        id: String,
+        key: String,
+        value: acacia_binary::Value,
+    },
+    InsertFeature {
+        id: String,
+        enabled: bool,
+        event: Option<RenderPassEvent>,
+        order: Option<i32>,
+        settings: acacia_binary::Table,
+    },
+    RemoveFeature {
+        id: String,
+    },
+    MoveFeature {
+        id: String,
+        event: Option<RenderPassEvent>,
+        order: i32,
+    },
+}
+
+pub(crate) type PostAssemblyFn = Arc<dyn Fn(&mut AcaciaRenderer) + Send + Sync>;
+
+/// A keyed post-assembly edit applied to a camera kind's default renderer.
+pub(crate) struct PostAssemblyEdit {
+    pub(crate) kind: CameraSourceKind,
+    pub(crate) key: &'static str,
+    pub(crate) apply: PostAssemblyFn,
+}
+
 /// Every baked renderer a camera may name, other than the ones merged into
 /// the live [`AcaciaRenderer`] or a kind's renderer, every camera kind that
 /// cannot draw through the live renderer, and the cameras of every kind a
@@ -503,6 +574,9 @@ pub struct CameraRenderers {
     defaults: HashMap<CameraSourceKind, AssetId>,
     cameras: HashMap<CameraSourceKind, KindCameras>,
     baseline: Option<AssemblyBaseline>,
+    live_kind: Option<CameraSourceKind>,
+    overrides: Vec<RendererOverrideEntry>,
+    post_assembly: Vec<PostAssemblyEdit>,
     quality: QualitySelection,
 }
 
@@ -557,6 +631,73 @@ impl CameraRenderers {
 
     pub fn renderer(&self, renderer: AssetId) -> Option<&AcaciaRenderer> {
         self.renderers.get(&renderer)
+    }
+
+    pub fn renderer_mut(&mut self, renderer: AssetId) -> Option<&mut AcaciaRenderer> {
+        self.renderers.get_mut(&renderer)
+    }
+
+    /// Whether [`assemble_renderers`](crate::config::assemble_renderers) has
+    /// assembled these renderers.
+    pub fn is_assembled(&self) -> bool {
+        self.baseline.is_some()
+    }
+
+    /// Record a post-assembly edit for `kind`'s default renderer under `key`,
+    /// replacing any previous edit with the same `(kind, key)`. Subsequent
+    /// calls to [`assemble_renderers`](crate::config::assemble_renderers)
+    /// replay it after assembly and before runtime feature overrides.
+    pub fn record_kind_post_assembly(
+        &mut self,
+        kind: CameraSourceKind,
+        key: &'static str,
+        apply: impl Fn(&mut AcaciaRenderer) + Send + Sync + 'static,
+    ) {
+        let edit = PostAssemblyEdit {
+            kind,
+            key,
+            apply: Arc::new(apply),
+        };
+        if let Some(existing) = self
+            .post_assembly
+            .iter_mut()
+            .find(|existing| existing.kind == kind && existing.key == key)
+        {
+            *existing = edit;
+        } else {
+            self.post_assembly.push(edit);
+        }
+    }
+
+    pub(crate) fn post_assembly_edits(&self) -> Vec<(CameraSourceKind, PostAssemblyFn)> {
+        self.post_assembly
+            .iter()
+            .map(|edit| (edit.kind, Arc::clone(&edit.apply)))
+            .collect()
+    }
+
+    pub(crate) fn record_override(&mut self, entry: RendererOverrideEntry) {
+        self.overrides.push(entry);
+    }
+
+    pub(crate) fn overrides(&self) -> Vec<RendererOverrideEntry> {
+        self.overrides.clone()
+    }
+
+    pub(crate) fn default_renderer(&self, kind: CameraSourceKind) -> Option<AssetId> {
+        self.defaults.get(&kind).copied()
+    }
+
+    pub(crate) fn substitute(&self, renderer: AssetId) -> AssetId {
+        self.quality.substitutions.get(&renderer).copied().unwrap_or(renderer)
+    }
+
+    pub(crate) fn live_kind(&self) -> Option<CameraSourceKind> {
+        self.live_kind
+    }
+
+    pub(crate) fn set_live_kind(&mut self, kind: Option<CameraSourceKind>) {
+        self.live_kind = kind;
     }
 
     pub fn register_kind_initializer(&mut self, kind: CameraSourceKind, initialize: fn(&mut AcaciaRenderer)) {

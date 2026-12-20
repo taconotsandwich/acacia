@@ -41,6 +41,7 @@ fn camera_app_from(gpu: &GpuDevice, app: App, format: TextureFormat) -> (App, Gp
     let (mut app, output) = window_app(gpu, app, format);
     app.add_plugin(Camera2DJobsPlugin);
     app.add_exclusive_system(Phase::Render, acacia_render::render_pipeline_system);
+    acacia_render::config::assemble_renderers(&mut app.world, &acacia_loader::RendererManifest::default()).unwrap();
     (app, output)
 }
 

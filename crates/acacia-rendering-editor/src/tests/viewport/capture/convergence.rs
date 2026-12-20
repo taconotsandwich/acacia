@@ -266,6 +266,11 @@ mod tests {
             renderer.app.add_plugin(acacia_render::RenderCorePlugin);
             renderer.app.add_resource(acacia_render::RenderGraph::new(16, 16));
             renderer.app.add_resource(acacia_render::AcaciaRenderer::new());
+            acacia_render::config::assemble_renderers(
+                &mut renderer.app.world,
+                &acacia_loader::RendererManifest::default(),
+            )
+            .unwrap();
             renderer
                 .app
                 .add_exclusive_system(acacia_ecs::Phase::Render, acacia_render::render_pipeline_system);

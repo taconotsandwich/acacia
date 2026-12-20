@@ -191,6 +191,9 @@ fn app(gpu: &GpuDevice, shaders: &Arc<ShaderLibrary>, samples: u32, scale: f32) 
     let mut pipeline = AcaciaRenderer::new();
     pipeline.add_feature(Box::new(VolumeFeature));
     app.add_resource(pipeline);
+    acacia_render::config::RenderFeatureConstructorRegistry::ensure_in(&mut app.world);
+    let empty = acacia_binary::binary_value::encode(&acacia_binary::Value::Table(acacia_binary::Table::new())).unwrap();
+    acacia_render::config::apply_authored_config(&mut app.world, &empty).unwrap();
     let frame = FrameTargetDescriptor::new(
         FrameTargetKind::GameView,
         "graph_volumes_frame",

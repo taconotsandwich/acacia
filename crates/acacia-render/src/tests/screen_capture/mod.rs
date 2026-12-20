@@ -141,6 +141,7 @@ fn render_world(gpu: GpuDevice, descriptor: &FrameTargetDescriptor) -> World {
     world.insert_resource(TexturePool::new());
     world.insert_resource(RenderGraph::new(WIDTH, HEIGHT));
     world.insert_resource(AcaciaRenderer::new());
+    crate::config::assemble_renderers(&mut world, &acacia_loader::RendererManifest::default()).unwrap();
     world.insert_resource(gpu);
     world
 }

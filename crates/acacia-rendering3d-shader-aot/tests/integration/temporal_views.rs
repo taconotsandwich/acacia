@@ -278,6 +278,7 @@ impl TemporalApp {
         let mut pipeline = AcaciaRenderer::new();
         pipeline.add_feature(Box::new(CounterFeature));
         app.add_resource(pipeline);
+        acacia_render::config::assemble_renderers(&mut app.world, &acacia_loader::RendererManifest::default()).unwrap();
         app.add_resource(FrameOutputs::default());
         app.add_exclusive_system(Phase::Render, render_frame_outputs);
         let render_texture = app

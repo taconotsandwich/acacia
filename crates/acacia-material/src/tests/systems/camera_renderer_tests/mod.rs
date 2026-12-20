@@ -129,9 +129,10 @@ fn render3d_pipeline_builds_each_camera_with_its_renderer() {
     world.insert_resource(frame_target);
     world.insert_resource(RenderGraph::new(4, 4));
     world.insert_resource(labelled_pipeline("project default", &log));
-    let mut renderers = CameraRenderers::default();
-    renderers.insert(named_renderer, labelled_pipeline("named", &log));
-    world.insert_resource(renderers);
+    acacia_render::config::assemble_renderers(&mut world, &acacia_loader::RendererManifest::default()).unwrap();
+    world
+        .resource_mut::<CameraRenderers>()
+        .insert(named_renderer, labelled_pipeline("named", &log));
     register_camera_3d_frame(&mut world);
     spawn_camera(&mut world, make_camera(0));
     spawn_camera(
@@ -249,6 +250,7 @@ fn the_camera_3d_frame_steps_run_before_the_outputs_that_read_them() {
         bake: Mutex::new(bake),
     }));
     world.insert_resource(pipeline);
+    acacia_render::config::assemble_renderers(&mut world, &acacia_loader::RendererManifest::default()).unwrap();
     register_camera_3d_frame(&mut world);
 
     acacia_render::render_pipeline_system(&mut world);
