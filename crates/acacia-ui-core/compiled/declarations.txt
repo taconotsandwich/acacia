@@ -119,27 +119,38 @@ schema_version 3
 22 justify-content 1607 start
 22 justify-content 1608 end
 22 justify-content 1609 stretch
+22 justify-content 160a left
+22 justify-content 160b right
 23 align-items 1703 stretch
+23 align-items 1705 auto
 23 align-items 1700 flex-start
 23 align-items 1701 flex-end
 23 align-items 1702 center
 23 align-items 1704 baseline
+23 align-items 170c first baseline
+23 align-items 170d last baseline
 23 align-items 1705 normal
 23 align-items 1706 start
 23 align-items 1707 end
 23 align-items 1708 self-start
 23 align-items 1709 self-end
+23 align-items 170a left
+23 align-items 170b right
 24 align-self 1800 auto
 24 align-self 180100 flex-start
 24 align-self 180101 flex-end
 24 align-self 180102 center
 24 align-self 180103 stretch
 24 align-self 180104 baseline
+24 align-self 18010c first baseline
+24 align-self 18010d last baseline
 24 align-self 180105 normal
 24 align-self 180106 start
 24 align-self 180107 end
 24 align-self 180108 self-start
 24 align-self 180109 self-end
+24 align-self 18010a left
+24 align-self 18010b right
 25 flex-grow 1900000000 0
 26 flex-shrink 1a0000803f 1
 27 flex-basis 1b02 auto
@@ -147,6 +158,7 @@ schema_version 3
 27 flex-basis 1b04 min-content
 27 flex-basis 1b05 max-content
 27 flex-basis 1b06 fit-content
+27 flex-basis 1b08 stretch
 29 align-content 1d07 normal
 29 align-content 1d00 flex-start
 29 align-content 1d01 flex-end
@@ -166,21 +178,29 @@ schema_version 3
 33 justify-items 2102 center
 33 justify-items 2103 stretch
 33 justify-items 2104 baseline
+33 justify-items 210c first baseline
+33 justify-items 210d last baseline
 33 justify-items 2106 start
 33 justify-items 2107 end
 33 justify-items 2108 self-start
 33 justify-items 2109 self-end
+33 justify-items 210a left
+33 justify-items 210b right
 34 justify-self 2200 auto
 34 justify-self 220100 flex-start
 34 justify-self 220101 flex-end
 34 justify-self 220102 center
 34 justify-self 220103 stretch
 34 justify-self 220104 baseline
+34 justify-self 22010c first baseline
+34 justify-self 22010d last baseline
 34 justify-self 220105 normal
 34 justify-self 220106 start
 34 justify-self 220107 end
 34 justify-self 220108 self-start
 34 justify-self 220109 self-end
+34 justify-self 22010a left
+34 justify-self 22010b right
 40 grid-template-columns 2800 none
 41 grid-template-rows 2900 none
 44 grid-auto-columns 2c010505 auto
@@ -195,26 +215,32 @@ schema_version 3
 60 width 3c04 min-content
 60 width 3c05 max-content
 60 width 3c06 fit-content
+60 width 3c08 stretch
 61 height 3d02 auto
 61 height 3d04 min-content
 61 height 3d05 max-content
 61 height 3d06 fit-content
+61 height 3d08 stretch
 62 min-width 3e02 auto
 62 min-width 3e04 min-content
 62 min-width 3e05 max-content
 62 min-width 3e06 fit-content
+62 min-width 3e08 stretch
 63 min-height 3f02 auto
 63 min-height 3f04 min-content
 63 min-height 3f05 max-content
 63 min-height 3f06 fit-content
+63 min-height 3f08 stretch
 64 max-width 4003 none
 64 max-width 4004 min-content
 64 max-width 4005 max-content
 64 max-width 4006 fit-content
+64 max-width 4008 stretch
 65 max-height 4103 none
 65 max-height 4104 min-content
 65 max-height 4105 max-content
 65 max-height 4106 fit-content
+65 max-height 4108 stretch
 66 box-sizing 4200 content-box
 66 box-sizing 4201 border-box
 67 aspect-ratio 4300 auto

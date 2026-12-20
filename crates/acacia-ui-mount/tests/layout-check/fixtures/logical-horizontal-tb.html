@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<title>horizontal-tb logical box properties</title>
+<style>
+body { margin: 0; }
+.box {
+    box-sizing: border-box;
+    inline-size: 200px;
+    block-size: 80px;
+    min-inline-size: 100px;
+    max-block-size: 120px;
+    margin-inline: 10px 20px;
+    margin-block: 5px 15px;
+    padding-inline: 12px 8px;
+    padding-block: 4px 6px;
+    border-inline: 2px solid black;
+    border-block: 3px solid black;
+}
+.rtl-wrap {
+    direction: rtl;
+    width: 200px;
+    height: 40px;
+}
+.rtl-child {
+    width: 50px;
+    height: 20px;
+    margin-inline-start: 30px;
+}
+</style>
+<div class=box data-offset-x="10" data-offset-y="5" data-expected-width="200" data-expected-height="80"></div>
+<div class=rtl-wrap>
+    <div class=rtl-child data-offset-x="120" data-expected-width="50" data-expected-height="20"></div>
+</div>
+<script>checkLayout('.box, .rtl-child')</script>
