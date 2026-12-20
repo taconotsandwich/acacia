@@ -6,7 +6,7 @@ use super::window_fixture::{Backend, WindowEditor, WindowPlugin, open_plugin_win
 use super::*;
 use acacia_editor::state::AssetLifecycleState;
 use acacia_ui_api::UIBindingId;
-use acacia_ui_mount::{UIBindingValue, presentation_binding, presentation_visible};
+use acacia_ui_mount::{UIBindingValue, presentation_binding, presentation_hidden};
 
 const PLUGIN: WindowPlugin<'static> = WindowPlugin {
     window: "fixture.curve",
@@ -101,8 +101,9 @@ impl Curve {
     }
 
     fn shown(&self, id: &str) -> bool {
-        self.editor
-            .read(|document| presentation_visible(document, self.editor.element(id)))
+        !self
+            .editor
+            .read(|document| presentation_hidden(document, self.editor.element(id)))
             .unwrap()
     }
 

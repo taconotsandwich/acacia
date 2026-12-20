@@ -523,7 +523,7 @@ impl<'a> MountedDom<'a> {
     pub fn is_displayed(self, idx: u32) -> bool {
         let mut current = Some(idx);
         while let Some(node) = current {
-            if self.style(node).display == Display::None || !self.is_visible(node) {
+            if self.style(node).display == Display::None {
                 return false;
             }
             current = self.parent(node);
@@ -535,8 +535,8 @@ impl<'a> MountedDom<'a> {
     }
 
     /// Whether `idx` is visible to the player: every box between `idx` and the
-    /// root is displayed (open runtime gate, non-`none` `display`, and not in a
-    /// collapsed split pane) and `idx`'s own resolved `visibility` is `visible`.
+    /// root is displayed (non-`none` `display`, and not in a collapsed split
+    /// pane) and `idx`'s own resolved `visibility` is `visible`.
     pub fn is_shown(self, idx: u32) -> bool {
         self.is_displayed(idx)
             && crate::systems::controls::split::shown(self, idx)

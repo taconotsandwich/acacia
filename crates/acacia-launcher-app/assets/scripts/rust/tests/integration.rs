@@ -219,7 +219,7 @@ impl Fixture {
         let store = self.app.world.resource::<UIDocumentStore>();
         let document = store.get(self.canvas).unwrap();
         let rect = acacia_ui_mount::presentation_element_rect(&self.app.world, document, element).unwrap();
-        assert!(document.is_visible_at(document.resolve(element).unwrap()));
+        assert!(!document.is_hidden_at(document.resolve(element).unwrap()));
         assert!(rect.width.get() > 0.0 && rect.height.get() > 0.0, "{rect:?}");
         [rect.x + rect.width.get() / 2.0, rect.y + rect.height.get() / 2.0]
     }

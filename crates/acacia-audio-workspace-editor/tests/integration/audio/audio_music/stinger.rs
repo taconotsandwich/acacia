@@ -4,7 +4,7 @@
 
 use crate::audio_documents::{AUDIO_WINDOW, Documents, EVENT_PATH};
 use crate::managed_session_turn;
-use acacia_ui_mount::{UIDocumentStore, presentation_visible};
+use acacia_ui_mount::{UIDocumentStore, presentation_hidden};
 
 const SAVE: &str = "audio-doc-save";
 const UNDO: &str = "audio-doc-undo";
@@ -92,7 +92,7 @@ fn visible(editor: &Documents, id: &str) -> bool {
     let canvas = editor.canvas(id).unwrap();
     let store = editor.app.world.resource::<UIDocumentStore>();
     let document = store.get(canvas).unwrap();
-    presentation_visible(document, document.element_handle(id).unwrap()).unwrap_or(false)
+    !presentation_hidden(document, document.element_handle(id).unwrap()).unwrap_or(true)
 }
 
 #[test]

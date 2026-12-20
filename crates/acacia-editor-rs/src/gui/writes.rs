@@ -187,11 +187,11 @@ impl UIPresentation {
         )
     }
 
-    pub fn set_visible(&self, element: UIElementId, visible: bool) -> Result<bool, UIPresentationError> {
+    pub fn set_hidden(&self, element: UIElementId, hidden: bool) -> Result<bool, UIPresentationError> {
         self.write_control_property(
             element,
-            UIPropertyId::VISIBLE,
-            UIPropertyValueData::Boolean(UIBool::new(visible)),
+            UIPropertyId::HIDDEN,
+            UIPropertyValueData::Boolean(UIBool::new(hidden)),
         )
     }
 

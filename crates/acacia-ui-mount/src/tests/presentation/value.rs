@@ -138,18 +138,19 @@ fn enabled_starts_from_what_the_author_wrote() {
     );
 }
 
-/// The visible facet answers the runtime gate, so a write and the read after it
-/// agree. What the gate costs the frame is proved where styles resolve.
+/// The hidden facet drives the HTML `hidden` attribute, so a write and the
+/// read after it agree. What hiding costs the frame is proved where styles
+/// resolve.
 #[test]
-fn visible_answers_the_runtime_gate() {
+fn hidden_drives_the_html_hidden_attribute() {
     let mut state = controls_state();
     let plain = handle(&state, "plain");
     let plain_node = node(&state, "plain");
 
-    assert_eq!(presentation_visible(&state, plain), Ok(true));
-    assert_eq!(set_presentation_visible(&mut state, plain, false), Ok(true));
-    assert_eq!(presentation_visible(&state, plain), Ok(false));
-    assert!(!state.is_visible_at(plain_node));
+    assert_eq!(presentation_hidden(&state, plain), Ok(false));
+    assert_eq!(set_presentation_hidden(&mut state, plain, true), Ok(true));
+    assert_eq!(presentation_hidden(&state, plain), Ok(true));
+    assert!(state.is_hidden_at(plain_node));
     assert!(
         state
             .view()
@@ -160,10 +161,10 @@ fn visible_answers_the_runtime_gate() {
             .contains(acacia_ui_layout::DirtyFlags::STYLE_DIRTY)
     );
     assert_eq!(
-        set_presentation_visible(&mut state, plain, false),
+        set_presentation_hidden(&mut state, plain, true),
         Ok(false),
         "writing what it already holds changes nothing"
     );
-    assert_eq!(set_presentation_visible(&mut state, plain, true), Ok(true));
-    assert_eq!(presentation_visible(&state, plain), Ok(true));
+    assert_eq!(set_presentation_hidden(&mut state, plain, false), Ok(true));
+    assert_eq!(presentation_hidden(&state, plain), Ok(false));
 }

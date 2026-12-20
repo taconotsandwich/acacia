@@ -141,7 +141,7 @@ fn a_section_header_draws_its_components_icon_or_the_default() {
 
 fn visible(app: &App, entity: acacia_core::Entity, element: UIElementId) -> bool {
     let store = app.world.resource::<UIDocumentStore>();
-    acacia_ui_mount::presentation_visible(store.get(entity).unwrap(), element).unwrap()
+    !acacia_ui_mount::presentation_hidden(store.get(entity).unwrap(), element).unwrap()
 }
 
 #[test]

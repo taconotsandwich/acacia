@@ -133,7 +133,7 @@ fn panel_for(app: &App, entity: acacia_core::Entity, overlay: &str) -> (bool, UI
         .collection_item_handle(view, &key, "viewport-overlay-content")
         .unwrap();
     (
-        acacia_ui_mount::presentation_visible(shell, item).unwrap(),
+        !acacia_ui_mount::presentation_hidden(shell, item).unwrap(),
         acacia_ui_mount::presentation_element_rect(&app.world, shell, content).unwrap(),
     )
 }

@@ -291,9 +291,9 @@ fn leading_bang_and_disabled_hidden_bindings_record_inversion_only_on_booleans()
     ))
     .unwrap();
     let inverted: Vec<bool> = compiled.bindings().iter().map(|b| b.inverted).collect();
-    assert_eq!(inverted, [false, true, false, true, true]);
+    assert_eq!(inverted, [false, true, true, false, true]);
     let item_inverted: Vec<bool> = compiled.item_bindings().iter().map(|b| b.inverted).collect();
-    assert_eq!(item_inverted, [true, false]);
+    assert_eq!(item_inverted, [true, true]);
 
     // Leading `!` on non-Boolean, double `!`, bare `!`, or `! x` are rejected.
     for bad in [

@@ -61,7 +61,7 @@ pub use text::{CompiledTextSlot, writable_text_slot};
 /// `compiled/declarations.txt` tracks both the schema version and every stored
 /// declaration shape, and the importer's cache key follows its digest so stale
 /// imports rebuild.
-pub const COMPILED_UI_DOCUMENT_SCHEMA_VERSION: u32 = 5;
+pub const COMPILED_UI_DOCUMENT_SCHEMA_VERSION: u32 = 6;
 
 /// The tables a compiled document is made of.
 ///

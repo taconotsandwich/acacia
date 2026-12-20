@@ -155,7 +155,7 @@ impl<D: PanelCurveDomain> PanelCurve<D> {
     pub(crate) fn present(&mut self, ui: &UIPresentation) -> Result<(), CurvePresentError> {
         let id = format!("{}-surface", D::ID);
         let surface = ui.find_element(&id)?.ok_or(CurvePresentError::MissingElement { id })?;
-        ui.set_visible(surface, self.editor.is_some())?;
+        ui.set_hidden(surface, self.editor.is_none())?;
         if std::mem::take(&mut self.focus_surface) && self.editor.is_some() {
             let mut writer = UIMessageWriter::new(UIMessageRootKind::PresentationCommands);
             let command = UIPresentationCommand::new(UIPresentationCommandData::TryFocus(UICommandTarget {

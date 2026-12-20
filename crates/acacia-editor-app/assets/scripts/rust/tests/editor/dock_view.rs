@@ -33,7 +33,7 @@ fn rect(app: &App, entity: acacia_core::Entity, element: UIElementId) -> [f32; 4
 fn visible(app: &App, entity: acacia_core::Entity, element: UIElementId) -> bool {
     let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
-    document.is_visible_at(document.resolve(element).unwrap())
+    !document.is_hidden_at(document.resolve(element).unwrap())
 }
 
 fn near(a: f32, b: f32) -> bool {

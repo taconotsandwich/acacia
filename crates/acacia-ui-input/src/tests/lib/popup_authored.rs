@@ -19,21 +19,21 @@ use crate::test_support::popup_authored::*;
     }
 
     #[test]
-    fn popup_reconciliation_preserves_explicit_visibility() {
+    fn popup_reconciliation_preserves_explicit_hidden() {
         let (mut world, canvas) = page();
         let dialog = node_index(&world, canvas, "#dialog");
         {
             let store = world.resource_mut::<UIDocumentStore>();
             let state = store.get_mut(canvas).unwrap();
             let mut node = state.live_node_mut(dialog).unwrap();
-            node.set_visible(false);
+            node.set_hidden(true);
             node.set_value("open", "true");
         }
         settle(&mut world);
         let store = world.resource::<UIDocumentStore>();
         let state = store.get(canvas).unwrap();
         assert!(state.popups.is_open(dialog));
-        assert!(!state.is_visible_at(dialog));
+        assert!(state.is_hidden_at(dialog));
         assert_eq!(
             state.view().style(dialog).display,
             acacia_ui_style::Display::None

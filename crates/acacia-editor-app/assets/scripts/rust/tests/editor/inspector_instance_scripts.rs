@@ -111,7 +111,7 @@ fn inspector_member_script_fields_show_modified_marks_and_revert() {
     assert!(header.is_modified);
     let mark = fields::element(&app, entity, header, "field-modified");
     assert!(
-        acacia_ui_mount::presentation_visible(app.world.resource::<UIDocumentStore>().get(entity).unwrap(), mark)
+        !acacia_ui_mount::presentation_hidden(app.world.resource::<UIDocumentStore>().get(entity).unwrap(), mark)
             .unwrap()
     );
     scroll_to(&mut app, &thread, entity, "speed");

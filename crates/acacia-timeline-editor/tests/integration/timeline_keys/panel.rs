@@ -121,7 +121,7 @@ impl Panel {
 
     pub(super) fn visible(&self, id: &str) -> bool {
         let store = self.app.world.resource::<UIDocumentStore>();
-        acacia_ui_mount::presentation_visible(store.get(self.entity).unwrap(), self.element(id)).unwrap()
+        !acacia_ui_mount::presentation_hidden(store.get(self.entity).unwrap(), self.element(id)).unwrap()
     }
 
     pub(super) fn rect(&self, element: UIElementId) -> acacia_ui_api::UIElementRect {

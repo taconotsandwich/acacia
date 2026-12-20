@@ -77,13 +77,13 @@ fn element_state_is_written_and_read_by_typed_commands() {
         commands.set_checked(switch, true);
         commands.set_number(volume, 7.0);
         commands.set_text(field, "draft");
-        commands.set_visible(caption, false);
+        commands.set_hidden(caption, true);
         (
             commands.get_text(caption),
             commands.get_checked(switch),
             commands.get_number(volume),
             commands.get_text(field),
-            commands.get_visible(caption),
+            commands.get_hidden(caption),
         )
     });
     frame(&mut world);
@@ -105,7 +105,7 @@ fn element_state_is_written_and_read_by_typed_commands() {
     );
     assert_eq!(
         served_property(&world, hidden),
-        UIPropertyValueData::Boolean(false.into())
+        UIPropertyValueData::Boolean(true.into())
     );
 }
 

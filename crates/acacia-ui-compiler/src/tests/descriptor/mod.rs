@@ -460,7 +460,7 @@ fn an_element_answers_what_a_binding_can_drive_on_it() {
         [
             UIPropertyId::TEXT,
             UIPropertyId::ENABLED,
-            UIPropertyId::VISIBLE,
+            UIPropertyId::HIDDEN,
             UIPropertyId::CLASS,
             UIPropertyId::KEY_CLAIMS,
         ],

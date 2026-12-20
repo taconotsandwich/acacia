@@ -211,7 +211,7 @@ fn a_ranged_arrays_elements_slide_their_values() {
     let range = part(&app, "field-range");
     {
         let store = app.world.resource::<UIDocumentStore>();
-        let shown = acacia_ui_mount::presentation_visible(store.get(entity).unwrap(), range).unwrap();
+        let shown = !acacia_ui_mount::presentation_hidden(store.get(entity).unwrap(), range).unwrap();
         assert!(shown, "the element row shows a slider");
     }
     let slider = rect(&app, entity, range);

@@ -82,13 +82,12 @@ impl MountedUIInstance {
 
     /// Show `text` in `hint`, or hide it when there is none.
     fn write_tooltip_text(&mut self, hint: u32, text: Option<String>) {
-        let shown = text.is_some();
-        let node = &mut self.nodes[hint as usize];
-        if node.text == text && node.visible == shown {
+        let hidden = text.is_none();
+        if self.nodes[hint as usize].text == text && self.is_hidden_at(hint) == hidden {
             return;
         }
-        node.text = text;
-        node.visible = shown;
+        self.nodes[hint as usize].text = text;
+        self.set_hidden_slot(hint, hidden);
         self.inline_layout.invalidate_inputs(hint);
         self.mark_dirty_slot(
             hint,

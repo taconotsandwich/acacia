@@ -623,12 +623,17 @@ impl MountedUIInstance {
             presentation_revision: 0,
             selectors: select::SelectorCache::default(),
         };
-        // An unwritten visibility slot must never expose its element, even
-        // on the first frame of a new or replacement mount.
-        for binding in &instance.bound_elements {
-            if binding.target == acacia_ui_core::CompiledBindingTarget::Property(UIPropertyId::VISIBLE) {
-                instance.nodes[binding.element as usize].visible = false;
-            }
+        // An unwritten hidden binding starts hidden, so an element guarded by
+        // `acacia-bind-hidden` never flashes visible on the first frame of a
+        // new or replacement mount.
+        let hidden_bound: Vec<u32> = instance
+            .bound_elements
+            .iter()
+            .filter(|binding| binding.target == acacia_ui_core::CompiledBindingTarget::Property(UIPropertyId::HIDDEN))
+            .map(|binding| binding.element)
+            .collect();
+        for element in hidden_bound {
+            instance.set_hidden_slot(element, true);
         }
         let authored_count = instance.node_count() as u32;
         for idx in 0..authored_count {

@@ -5435,6 +5435,7 @@ acacia-ui-api	Acacia.Engine	const	UIPropertyId	ENABLED		script
 acacia-ui-api	Acacia.Engine	const	UIPropertyId	EXPANDED		script
 acacia-ui-api	Acacia.Engine	const	UIPropertyId	FILES		script
 acacia-ui-api	Acacia.Engine	const	UIPropertyId	FOCUS_WITHIN		script
+acacia-ui-api	Acacia.Engine	const	UIPropertyId	HIDDEN		script
 acacia-ui-api	Acacia.Engine	const	UIPropertyId	IMAGE		script
 acacia-ui-api	Acacia.Engine	const	UIPropertyId	INPUT_MODE		script
 acacia-ui-api	Acacia.Engine	const	UIPropertyId	KEY_CLAIMS		script
@@ -5452,7 +5453,6 @@ acacia-ui-api	Acacia.Engine	const	UIPropertyId	TEXT_RANGES		script
 acacia-ui-api	Acacia.Engine	const	UIPropertyId	TEXT_SELECTION		script
 acacia-ui-api	Acacia.Engine	const	UIPropertyId	VALUE		script
 acacia-ui-api	Acacia.Engine	const	UIPropertyId	VALUE_AS_NUMBER		script
-acacia-ui-api	Acacia.Engine	const	UIPropertyId	VISIBLE		script
 acacia-ui-api	Acacia.Engine	const	UIScrollAlignment	ALL		script
 acacia-ui-api	Acacia.Engine	const	UIStateId	NONE		script
 acacia-ui-api	Acacia.Engine	const	UIValueKind	ALL		script

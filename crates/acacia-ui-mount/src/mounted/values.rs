@@ -207,29 +207,23 @@ impl MountedUIInstance {
         true
     }
 
-    /// Whether the runtime shows the node at `idx`.
-    pub fn is_visible_at(&self, idx: u32) -> bool {
-        self.view().is_visible(idx)
+    /// Whether the node at `idx` carries the HTML `hidden` attribute.
+    pub fn is_hidden_at(&self, idx: u32) -> bool {
+        self.view().is_hidden(idx)
     }
 
-    /// Open or close the runtime visibility gate on the node at `idx`,
+    /// Set or remove the HTML `hidden` attribute on the node at `idx`,
     /// reporting whether it changed.
-    ///
-    /// The gate is applied where styles resolve, so what closing it costs is
-    /// what `display: none` costs, computed from the longhand's own damage like
-    /// any other style change.
-    pub(super) fn set_visible_slot(&mut self, idx: u32, visible: bool) -> bool {
-        if self.nodes[idx as usize].visible == visible {
+    pub(super) fn set_hidden_slot(&mut self, idx: u32, hidden: bool) -> bool {
+        let own_hidden = matches!(self.view().own_attribute(idx, "hidden"), Some(value) if value != "false");
+        if own_hidden == hidden {
             return false;
         }
-        self.nodes[idx as usize].visible = visible;
-        self.mark_dirty_slot(idx, DirtyFlags::STYLE_DIRTY);
-        if let Some(select) = crate::systems::controls::select::option_owner(self.view(), idx)
-            .or_else(|| crate::systems::controls::select::optgroup_owner(self.view(), idx))
-        {
-            crate::systems::controls::select::reconcile_active(self, select);
+        if hidden {
+            self.set_value_slot(idx, "hidden", "")
+        } else {
+            self.clear_value_slot(idx, "hidden")
         }
-        true
     }
 
     /// Write one value onto a mounted element, reporting whether it changed.
@@ -242,7 +236,7 @@ impl MountedUIInstance {
     pub(super) fn set_value_slot(&mut self, idx: u32, name: &str, value: &str) -> bool {
         let sanitized = crate::systems::controls::picker::sanitize_write(self.view(), idx, name, value);
         let value = sanitized.as_deref().unwrap_or(value);
-        if self.view().value(idx, name) == Some(value) {
+        if self.view().own_attribute(idx, name) == Some(value) {
             return false;
         }
         let select_owner = crate::systems::controls::select::option_owner(self.view(), idx)
@@ -375,6 +369,8 @@ impl MountedUIInstance {
     fn notify_select_option_attribute(&mut self, idx: u32, select: u32, name: &str, had_enabled: bool) {
         if name == "label" {
             crate::systems::controls::select::sync_display(self, select);
+        } else if name == "hidden" {
+            crate::systems::controls::select::reconcile_active(self, select);
         } else if matches!(name, "value" | "disabled") {
             if self.dom.nodes[idx as usize].tag == "optgroup" && name == "disabled" {
                 let children: Vec<u32> = self.dom.nodes[idx as usize].children.clone();

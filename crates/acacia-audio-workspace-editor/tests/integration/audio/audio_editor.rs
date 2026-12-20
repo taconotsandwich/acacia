@@ -115,7 +115,7 @@ fn the_audio_window_mounts_in_the_dock_of_a_project_that_enables_the_package() {
                 "dock-extension",
             )
             .unwrap();
-        assert!(shell.is_visible_at(shell.resolve(panel).unwrap()));
+        assert!(!shell.is_hidden_at(shell.resolve(panel).unwrap()));
         let bounds = acacia_ui_mount::presentation_element_rect(&app.world, shell, panel).unwrap();
         assert!(bounds.width.get() > 0.0 && bounds.height.get() > 0.0);
         assert!(

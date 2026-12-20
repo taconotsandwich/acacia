@@ -44,7 +44,6 @@ pub fn capture(state: &MountedUIInstance) -> Result<Snapshot, UISnapshotError> {
                         text: node.text.clone(),
                         classes: node.classes.clone(),
                         custom_states,
-                        visible: node.visible,
                         selection: node.selection.clone(),
                         active: node.select.active.clone(),
                         prefix: node.select.prefix.clone(),

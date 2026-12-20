@@ -80,13 +80,13 @@ fn focus_observes_visibility_writes_without_bypassing_authored_display() {
     let edit = element(&world, canvas, "edit");
     let hidden = element(&world, canvas, "hidden");
     queue(&mut world, |commands| {
-        commands.set_visible(edit, false);
-        commands.set_visible(hidden, false);
+        commands.set_hidden(edit, true);
+        commands.set_hidden(hidden, true);
     });
     frame(&mut world);
     let (focus, refused_focus) = queue(&mut world, |commands| {
-        commands.set_visible(edit, true);
-        commands.set_visible(hidden, true);
+        commands.set_hidden(edit, false);
+        commands.set_hidden(hidden, false);
         (commands.focus(edit), commands.focus(hidden))
     });
     frame(&mut world);

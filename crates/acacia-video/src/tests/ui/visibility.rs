@@ -261,7 +261,7 @@ fn hide_video(world: &mut World, entity: acacia_core::Entity, hidden: bool) {
     let store = world.resource_mut::<UIDocumentStore>();
     let canvas = store.get_mut(entity).expect("canvas");
     let index = video_index(canvas);
-    canvas.live_node_mut(index).expect("live video").set_visible(!hidden);
+    canvas.live_node_mut(index).expect("live video").set_hidden(hidden);
     acacia_ui_mount::systems::style::resolve_styles_for_canvas(
         canvas,
         acacia_ui_mount::MediaEnvironment::default(),

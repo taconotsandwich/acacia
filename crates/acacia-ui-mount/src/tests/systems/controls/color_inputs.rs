@@ -223,7 +223,7 @@ fn the_picker_is_one_internal_popup_styled_as_its_inputs_picker_box() {
         acacia_ui_style::LengthPercentageAuto::Px(150.0),
         "the user-agent sheet styles what the popup holds, and the author's `div` rule does not"
     );
-    assert!(!view.is_visible(section[5]), "no alpha strip without `alpha`");
+    assert!(view.is_hidden(section[5]), "no alpha strip without `alpha`");
     assert_eq!(view.text(section[7]), Some("#ff0000"));
 
     let modifiers = UIActionModifiers::default();
@@ -233,7 +233,7 @@ fn the_picker_is_one_internal_popup_styled_as_its_inputs_picker_box() {
     );
     assert_eq!(picker::open_owner(state), Some(alpha));
     assert_eq!(state.input_picker.as_ref().unwrap().host(), host);
-    assert!(state.view().is_visible(section[5]), "`alpha` shows the alpha strip");
+    assert!(!state.view().is_hidden(section[5]), "`alpha` shows the alpha strip");
     assert!(picker::close(state, None, canvas, UIPopupReason::Invoke, modifiers));
     assert_eq!(picker::open_owner(state), None);
 }

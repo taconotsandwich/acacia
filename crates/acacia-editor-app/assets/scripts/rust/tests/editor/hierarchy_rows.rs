@@ -131,7 +131,7 @@ fn assert_fill(app: &App, entity: acacia_core::Entity, element: UIElementId, col
 
 fn visible(app: &App, entity: acacia_core::Entity, element: UIElementId) -> bool {
     let store = app.world.resource::<UIDocumentStore>();
-    acacia_ui_mount::presentation_visible(store.get(entity).unwrap(), element).unwrap()
+    !acacia_ui_mount::presentation_hidden(store.get(entity).unwrap(), element).unwrap()
 }
 
 fn text(app: &App, entity: acacia_core::Entity, element: UIElementId) -> String {

@@ -155,7 +155,6 @@ impl MountedUIInstance {
             fresh.tooltip_node = previous.tooltip_node;
             fresh.default_summary = previous.default_summary;
             fresh.dirty = DirtyFlags::all();
-            fresh.visible = true;
             fresh.styled = false;
             self.text_fields.remove(&node);
             self.wheel_boxes.remove(&node);
@@ -173,7 +172,7 @@ impl MountedUIInstance {
                 let fresh_hint = &mut self.nodes[hint as usize];
                 fresh_hint.taffy_node = prev_hint.taffy_node;
                 fresh_hint.tooltip_owner = Some(node);
-                fresh_hint.visible = false;
+                fresh_hint.values.push(("hidden".to_owned(), String::new()));
                 fresh_hint.styled = false;
                 fresh_hint.dirty = DirtyFlags::all();
                 self.geometry_cache.remove(hint);
@@ -190,7 +189,6 @@ impl MountedUIInstance {
                 fresh_summary.taffy_node = prev_summary.taffy_node;
                 fresh_summary.default_summary_owner = Some(node);
                 fresh_summary.text = Some(super::default_summary::DEFAULT_SUMMARY_TEXT.to_owned());
-                fresh_summary.visible = true;
                 fresh_summary.styled = false;
                 fresh_summary.dirty = DirtyFlags::all();
                 self.geometry_cache.remove(summary);
@@ -358,7 +356,6 @@ impl MountedUIInstance {
         let previous = std::mem::replace(&mut self.nodes[node as usize], MountedNode::new());
         let parked = &mut self.nodes[node as usize];
         parked.taffy_node = previous.taffy_node;
-        parked.visible = false;
         parked.styled = false;
         parked.dirty = DirtyFlags::empty();
         parked.computed_style.display = Display::None;

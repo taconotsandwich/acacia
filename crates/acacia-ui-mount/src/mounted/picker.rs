@@ -115,7 +115,7 @@ impl MountedUIInstance {
 
     /// Show or hide a picker node.
     pub(crate) fn set_picker_shown(&mut self, node: u32, shown: bool) {
-        self.set_visible_slot(node, shown);
+        self.set_hidden_slot(node, !shown);
     }
 
     /// Restyle the popup and everything in it, which is what pointing it at

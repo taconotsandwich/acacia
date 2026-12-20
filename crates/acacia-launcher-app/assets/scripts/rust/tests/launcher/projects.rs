@@ -49,7 +49,7 @@ fn classes(fixture: &Fixture, element: acacia_ui_api::UIElementId) -> Vec<String
 fn visible(fixture: &Fixture, element: acacia_ui_api::UIElementId) -> bool {
     let store = fixture.app.world.resource::<UIDocumentStore>();
     let document = store.get(fixture.canvas).unwrap();
-    document.is_visible_at(document.resolve(element).unwrap())
+    !document.is_hidden_at(document.resolve(element).unwrap())
 }
 
 #[test]

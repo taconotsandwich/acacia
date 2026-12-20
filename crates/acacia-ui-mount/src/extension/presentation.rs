@@ -126,7 +126,7 @@ fn element_is_drawn(instance: &crate::mounted::MountedUIInstance, node: u32) -> 
         .map(|value| value.canvas_border_box());
     let mut current = Some(node);
     while let Some(index) = current {
-        if view.style(index).display == Display::None || !instance.is_visible_at(index) {
+        if view.style(index).display == Display::None {
             return false;
         }
         if let (Some(rect), Some(at)) = (visible.as_mut(), coordinates(index).filter(|_| laid_out)) {

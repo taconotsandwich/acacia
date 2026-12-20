@@ -18,7 +18,7 @@ public sealed partial class UIPresentation
     private const uint ControlChecked = 1004;
     private const uint ControlSelectedKey = 1005;
     private const uint ControlEnabled = 1006;
-    private const uint ControlVisible = 1007;
+    private const uint ControlHidden = 1007;
     private const uint ControlExpanded = 1008;
     private const uint ControlReadonly = 1009;
     private const uint ControlInputMode = 1010;
@@ -139,17 +139,17 @@ public sealed partial class UIPresentation
     public bool TrySetEnabled(UIElementId element, bool value) =>
         TrySetControl(element, ControlEnabled, UIPropertyValue.Boolean(value));
 
-    /// <summary>Read the <c>visible</c> of <paramref name="element"/>.</summary>
-    public bool TryGetVisible(UIElementId element, out bool value)
+    /// <summary>Read the <c>hidden</c> of <paramref name="element"/>.</summary>
+    public bool TryGetHidden(UIElementId element, out bool value)
     {
         value = default;
-        return TryGetControl(element, ControlVisible, out UIPropertyValue? read)
+        return TryGetControl(element, ControlHidden, out UIPropertyValue? read)
             && read is { } held && held.TryGetBoolean(out value);
     }
 
-    /// <summary>Write the <c>visible</c> of <paramref name="element"/>.</summary>
-    public bool TrySetVisible(UIElementId element, bool value) =>
-        TrySetControl(element, ControlVisible, UIPropertyValue.Boolean(value));
+    /// <summary>Write the <c>hidden</c> of <paramref name="element"/>.</summary>
+    public bool TrySetHidden(UIElementId element, bool value) =>
+        TrySetControl(element, ControlHidden, UIPropertyValue.Boolean(value));
 
     /// <summary>Write the <c>expanded</c> of <paramref name="element"/>.</summary>
     public bool TrySetExpanded(UIElementId element, bool value) =>

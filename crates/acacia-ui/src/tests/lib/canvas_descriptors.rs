@@ -524,8 +524,8 @@ fn display_none_skips_painting() {
     let child = dom.add_node(0, "div");
     let mut state = mount(dom);
 
-    // Gate the child invisible, which resolves to display: none.
-    assert!(state.live_node_mut(child).unwrap().set_visible(false));
+    // Mark the child hidden, which resolves to display: none via UA [hidden].
+    assert!(state.live_node_mut(child).unwrap().set_hidden(true));
     acacia_ui_mount::systems::style::resolve_styles_for_canvas(
         &mut state,
         acacia_ui_style::MediaEnvironment::default(),

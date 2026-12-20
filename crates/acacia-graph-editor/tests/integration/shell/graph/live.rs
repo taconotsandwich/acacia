@@ -53,7 +53,7 @@ fn element_visible(app: &App, entity: acacia_core::Entity, id: &str) -> bool {
     let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     let handle = document.element_handle(id).unwrap();
-    acacia_ui_mount::presentation_visible(document, handle).unwrap()
+    !acacia_ui_mount::presentation_hidden(document, handle).unwrap()
 }
 
 fn element_text(app: &App, entity: acacia_core::Entity, id: &str) -> String {

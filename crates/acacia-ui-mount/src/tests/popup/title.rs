@@ -45,7 +45,7 @@ fn a_title_owns_one_hint_popover_styled_as_its_tooltip_pseudo_element() {
     assert_eq!(state.tooltip_node(save), Some(hint), "one hint per element");
 
     assert!(state.live_node_mut(save).unwrap().set_value("title", ""));
-    assert!(!state.view().is_visible(hint), "an emptied title hides the hint");
+    assert!(state.view().is_hidden(hint), "an emptied title hides the hint");
 
     assert!(state.live_node_mut(blank).unwrap().set_value("title", "Now it speaks"));
     let late = state.tooltip_node(blank).expect("a title written later owns a hint");

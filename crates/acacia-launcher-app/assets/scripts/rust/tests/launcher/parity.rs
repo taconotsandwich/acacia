@@ -209,7 +209,7 @@ fn launcher_surfaces_use_borderless_obsidian_tokens_without_legacy_grays() {
     assert_eq!(mounted.style(toolbar).border_radius.top_left.resolve(0.0), 8.0);
     assert_eq!(mounted.style(project_list).border_radius.top_left.resolve(0.0), 8.0);
     assert_eq!(mounted.style(details).border_radius.top_left.resolve(0.0), 8.0);
-    assert!(mounted.is_visible_at(filter_kbd));
+    assert!(!mounted.is_hidden_at(filter_kbd));
     near_rgb(mounted.resolve(selected).unwrap(), [0x2b, 0x33, 0x44], "selected card");
     assert_eq!(
         mounted.style(mounted.resolve(unselected).unwrap()).background_color.a,

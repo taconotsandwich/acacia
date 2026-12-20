@@ -77,7 +77,7 @@ fn writes() {
         assert!(ui.set_number(ELEMENT, 0.5)?);
         assert!(ui.set_checked(ELEMENT, true)?);
         assert!(ui.set_enabled(ELEMENT, false)?);
-        assert!(ui.set_visible(ELEMENT, false)?);
+        assert!(ui.set_hidden(ELEMENT, true)?);
         Ok(())
     })();
     OUTCOME.with(|held| *held.borrow_mut() = Some(outcome));
@@ -310,7 +310,7 @@ fn writes_put_the_canonical_commands_on_the_wire() {
     for (index, expected) in [
         (8, (UIPropertyId::CHECKED, true)),
         (9, (UIPropertyId::ENABLED, false)),
-        (10, (UIPropertyId::VISIBLE, false)),
+        (10, (UIPropertyId::HIDDEN, true)),
     ] {
         let (property, value) = typed(index);
         let UIPropertyValueData::Boolean(flag) = value else {

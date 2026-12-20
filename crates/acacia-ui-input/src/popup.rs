@@ -441,7 +441,7 @@ fn tooltip_for(state: &MountedUIInstance, hovered: u32) -> Option<(u32, u32)> {
         if let Some(tooltip) =
             authored::invoker_target(state, invoker, authored::INTEREST_FOR).or_else(|| state.tooltip_node(invoker))
             && authored::tag(view, tooltip) == Some(UIPopupTag::Tooltip)
-            && view.is_visible(tooltip)
+            && !view.is_hidden(tooltip)
             && view.style(tooltip).visibility == Visibility::Visible
             && says_something(view, tooltip)
         {
@@ -460,7 +460,7 @@ fn focused_interest(state: &MountedUIInstance) -> Option<(u32, u32)> {
     let view = state.view();
     let tooltip = authored::invoker_target(state, invoker, authored::INTEREST_FOR)?;
     (authored::tag(view, tooltip) == Some(UIPopupTag::Tooltip)
-        && view.is_visible(tooltip)
+        && !view.is_hidden(tooltip)
         && view.style(tooltip).visibility == Visibility::Visible
         && says_something(view, tooltip))
     .then_some((invoker, tooltip))

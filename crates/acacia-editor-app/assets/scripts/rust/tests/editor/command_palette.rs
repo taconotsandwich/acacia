@@ -132,11 +132,11 @@ fn command_palette_filters_ranks_and_activates_panels_nodes_and_commands() {
         let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
         assert!(
-            acacia_ui_mount::presentation_visible(document, document.element_handle("command-palette-empty").unwrap())
+            !acacia_ui_mount::presentation_hidden(document, document.element_handle("command-palette-empty").unwrap())
                 .unwrap()
         );
         assert!(
-            !acacia_ui_mount::presentation_visible(
+            acacia_ui_mount::presentation_hidden(
                 document,
                 document.element_handle("command-palette-results").unwrap(),
             )

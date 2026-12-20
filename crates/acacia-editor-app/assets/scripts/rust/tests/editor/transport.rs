@@ -20,7 +20,7 @@ fn state(app: &App, entity: acacia_core::Entity, id: &str) -> (bool, bool, bool)
         .iter()
         .any(|class| class == "active");
     (
-        acacia_ui_mount::presentation_visible(document, handle).unwrap(),
+        !acacia_ui_mount::presentation_hidden(document, handle).unwrap(),
         acacia_ui_mount::presentation_enabled(document, handle).unwrap(),
         active,
     )
@@ -101,7 +101,7 @@ fn transport_pill_floats_over_both_views_and_drives_play_mode() {
         assert!(pill.y >= top_bar.y && pill.y + pill.height.get() <= top_bar.y + top_bar.height.get());
         assert!(document.element_handle("game-transport-play").is_some());
         let halo = document.element_handle("viewport-play-halo").unwrap();
-        assert!(!acacia_ui_mount::presentation_visible(document, halo).unwrap());
+        assert!(acacia_ui_mount::presentation_hidden(document, halo).unwrap());
         let mode = document.element_handle("status-mode").unwrap();
         assert_eq!(acacia_ui_mount::presentation_text(document, mode).unwrap(), "EDIT");
     }
@@ -126,7 +126,7 @@ fn transport_pill_floats_over_both_views_and_drives_play_mode() {
         let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
         let halo = document.element_handle("viewport-play-halo").unwrap();
-        assert!(acacia_ui_mount::presentation_visible(document, halo).unwrap());
+        assert!(!acacia_ui_mount::presentation_hidden(document, halo).unwrap());
         let mode = document.element_handle("status-mode").unwrap();
         assert_eq!(acacia_ui_mount::presentation_text(document, mode).unwrap(), "PLAY");
     }
@@ -155,7 +155,7 @@ fn transport_pill_floats_over_both_views_and_drives_play_mode() {
         let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
         let halo = document.element_handle("viewport-play-halo").unwrap();
-        assert!(!acacia_ui_mount::presentation_visible(document, halo).unwrap());
+        assert!(acacia_ui_mount::presentation_hidden(document, halo).unwrap());
         let mode = document.element_handle("status-mode").unwrap();
         assert_eq!(acacia_ui_mount::presentation_text(document, mode).unwrap(), "EDIT");
     }

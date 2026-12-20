@@ -11,7 +11,7 @@ use super::*;
 fn visible(fixture: &Fixture, id: &str) -> bool {
     let store = fixture.app.world.resource::<UIDocumentStore>();
     let document = store.get(fixture.canvas).unwrap();
-    document.is_visible_at(document.resolve(fixture.element(id)).unwrap())
+    !document.is_hidden_at(document.resolve(fixture.element(id)).unwrap())
 }
 
 /// Whether the label `id` is shown, and the text it shows.

@@ -6,6 +6,7 @@ const NESTED_DIALOGS: &str = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; flex-direction: column; }
 #page { width: 200px; height: 30px; }
 #outer { width: 200px; height: 60px; display: flex; flex-direction: column; }
+#outer[hidden], #inner[hidden] { display: none; }
 #confirm { width: 200px; height: 30px; }
 #inner { width: 200px; height: 30px; }
 #really { width: 200px; height: 30px; }
@@ -17,6 +18,7 @@ const FIELD_DIALOG_PAGE: &str = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; flex-direction: column; }
 #name { width: 200px; height: 30px; }
 #dialog { width: 200px; height: 40px; display: flex; flex-direction: column; }
+#dialog[hidden] { display: none; }
 #rename { width: 200px; height: 20px; }
 #ok { width: 200px; height: 20px; }
 </style></head><body><input id="name" value="hello"><div id="dialog" acacia-focus-scope="modal"><input id="rename" value="world" autofocus><div id="ok" tabindex="0"></div></div></body></html>"#;
@@ -248,7 +250,7 @@ fn stacked_with_focus_behind(
             .expect("the canvas should still be mounted")
             .live_node_mut(dialog)
             .expect("dialog should be live")
-            .set_visible(dialog_on_top && canvas == on_top);
+            .set_hidden(!(dialog_on_top && canvas == on_top));
     }
     settle_documents(&mut world);
     let under_page = node_index(&world, underneath, "#page");

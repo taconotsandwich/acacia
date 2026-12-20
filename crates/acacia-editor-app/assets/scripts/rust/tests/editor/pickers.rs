@@ -363,7 +363,7 @@ fn combo_picker_fits_its_choices_without_a_search_field() {
     let filter = named(&app, entity, "picker-filter");
     let shown = {
         let store = app.world.resource::<UIDocumentStore>();
-        acacia_ui_mount::presentation_visible(store.get(entity).unwrap(), filter).unwrap()
+        !acacia_ui_mount::presentation_hidden(store.get(entity).unwrap(), filter).unwrap()
     };
     assert!(!shown);
     app.shutdown().unwrap();

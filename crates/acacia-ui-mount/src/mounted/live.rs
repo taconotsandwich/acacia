@@ -200,9 +200,9 @@ impl<'a> LiveNode<'a, &'a mut MountedUIInstance> {
         self.access.sync_prompt_image(self.index, glyph)
     }
 
-    /// Open or close the runtime visibility gate on this node, reporting whether it changed.
-    pub fn set_visible(&mut self, visible: bool) -> bool {
-        self.access.set_visible_slot(self.index, visible)
+    /// Set or remove the HTML `hidden` attribute on this node, reporting whether it changed.
+    pub fn set_hidden(&mut self, hidden: bool) -> bool {
+        self.access.set_hidden_slot(self.index, hidden)
     }
 
     /// Write one runtime attribute value onto this element, reporting whether it changed.
@@ -299,7 +299,6 @@ impl<'a> LiveNode<'a, &'a mut MountedUIInstance> {
             if stale_scaffold {
                 entry.taffy_node = None;
             }
-            entry.visible = true;
             entry.styled = false;
             entry.dirty = DirtyFlags::all();
         }
@@ -321,7 +320,7 @@ impl<'a> LiveNode<'a, &'a mut MountedUIInstance> {
                 entry.taffy_node = None;
             }
             entry.tooltip_owner = Some(owner);
-            entry.visible = false;
+            entry.values.push(("hidden".to_owned(), String::new()));
             entry.styled = false;
             entry.dirty = DirtyFlags::all();
             self.access.nodes[owner as usize].tooltip_node = Some(hint);
@@ -347,7 +346,6 @@ impl<'a> LiveNode<'a, &'a mut MountedUIInstance> {
             }
             entry.default_summary_owner = Some(owner);
             entry.text = Some(super::default_summary::DEFAULT_SUMMARY_TEXT.to_owned());
-            entry.visible = true;
             entry.styled = false;
             entry.dirty = DirtyFlags::all();
             self.access.nodes[owner as usize].default_summary = Some(summary);

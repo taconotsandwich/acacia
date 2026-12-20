@@ -1,44 +1,54 @@
 
 
-/// The runtime visibility gate is resolved with the styles rather than beside
-/// them: closing it is `display: none` for every pass that reads display, and
-/// opening it hands the element back to what the author wrote -- including a
-/// `display: none` the gate never had anything to do with.
+/// The HTML `hidden` attribute resolves through the user-agent stylesheet's
+/// `[hidden]` rule, so setting it hides elements without an overriding author
+/// `display` rule and clearing it restores their display without overriding
+/// an author `display: none`.
 #[test]
-fn the_runtime_visibility_gate_is_display_none_and_never_defeats_the_author() {
+fn the_hidden_attribute_resolves_through_cascade_and_never_defeats_author_display() {
     use acacia_ui_style::Display;
 
     let mut state = resolved(
         r#"<!DOCTYPE html><html><head><style>
 #hidden { display: none; }
-</style></head><body><div id="panel"></div><div id="hidden"></div></body></html>"#,
+#flexed { display: flex; }
+</style></head><body><div id="panel"></div><div id="hidden"></div><div id="flexed"></div></body></html>"#,
     );
     let panel = state.dom().query_selector("#panel").expect("panel");
     let hidden = state.dom().query_selector("#hidden").expect("hidden");
+    let flexed = state.dom().query_selector("#flexed").expect("flexed");
     assert_eq!(state.style(panel).display, Display::Block);
 
-    assert!(state.live_node_mut(panel).unwrap().set_visible(false));
+    assert!(state.live_node_mut(panel).unwrap().set_hidden(true));
     resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
     assert_eq!(state.style(panel).display, Display::None);
 
-    assert!(state.live_node_mut(panel).unwrap().set_visible(true));
+    assert!(state.live_node_mut(panel).unwrap().set_hidden(false));
     resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
     assert_eq!(
         state.style(panel).display,
         Display::Block,
-        "opening the gate removes the gate and nothing else"
+        "clearing hidden restores the element's resolved display"
     );
 
     assert!(
-        state.is_visible_at(hidden),
-        "an element the author hid was never gated"
+        !state.is_hidden_at(hidden),
+        "an element hidden by CSS does not carry the hidden attribute"
     );
-    assert!(!state.live_node_mut(hidden).unwrap().set_visible(true));
+    assert!(!state.live_node_mut(hidden).unwrap().set_hidden(false));
     resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
     assert_eq!(
         state.style(hidden).display,
         Display::None,
-        "an open gate is not a claim that the element is shown"
+        "clearing hidden does not defeat an author display: none"
+    );
+
+    assert!(state.live_node_mut(flexed).unwrap().set_hidden(true));
+    resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
+    assert_eq!(
+        state.style(flexed).display,
+        Display::Flex,
+        "author display beats UA [hidden] per standard CSS cascade"
     );
 }
 

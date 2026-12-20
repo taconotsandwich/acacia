@@ -193,8 +193,8 @@ fn engine_tool_uses_a_shipped_icon_without_a_project_thumbnail() {
     };
     let icon = item("declared-tool-builtin-icon");
     let image = item("declared-tool-icon");
-    assert!(document.is_visible_at(document.resolve(icon).unwrap()));
-    assert!(!document.is_visible_at(document.resolve(image).unwrap()));
+    assert!(!document.is_hidden_at(document.resolve(icon).unwrap()));
+    assert!(document.is_hidden_at(document.resolve(image).unwrap()));
     let button = item("declared-tool");
     drop(store);
     component_icons::assert_icon(&app, entity, icon, "shape-edit", 16.0);

@@ -60,7 +60,7 @@ Package: `acacia-ui`. Zone: runtime.
 4. Popups project node indices without copying or reparenting subgraphs.
    Unanchored `<dialog>` keeps CSS top-layer positioning; modal `<dialog>`
    adds a viewport `::backdrop`. A closed authored popup is hidden by the
-   UA sheet's rules; the runtime's own hint and picker boxes by the style pass.
+   UA sheet's rules; the runtime's own hint and picker boxes by the `hidden` attribute.
 5. Focus is one element per window; a `modal` scope traps focus inside it,
    and `UIFocusModality` is kept apart from which element holds focus.
 6. `src/systems/scroll.rs` owns all scroll offsets, clamped to content
@@ -122,7 +122,7 @@ Package: `acacia-ui`. Zone: runtime.
 - `acacia-ui-api` (`ecs`), `acacia-ui-core`, `acacia-ui-style`, `acacia-ui-layout`, `acacia-text`,
   `acacia-ui-controls`, `acacia-ui-paint`, `acacia-app`, `acacia-ecs`, `acacia-events`, `acacia-window`,
   `acacia-node`, `acacia-loader`, `acacia-binary`, `acacia-gpu`, `acacia-render`, `acacia-rhi`, `acacia-api-desc`, `acacia-core`,
-  `acacia-curve`, `acacia-value`; `taffy`, `glam`, `postcard`, `serde`, `tracing`, `uuid`, `unicode-bidi`.
+  `acacia-curve`, `acacia-value`; `taffy`, `glam`, `postcard`, `serde`, `time`, `tracing`, `uuid`, `unicode-bidi`.
 - `dependency_contract` (`runtime_facing_crates_exclude_the_editor`) keeps out `acacia-editor`, `acacia-editor-host`
   and `acacia-editor-app`.
 - Dependents: `acacia-ui`, `acacia-ui-draw`, `acacia-ui-input`, `acacia-ui-script`, `acacia-ui-ffi`,

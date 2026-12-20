@@ -87,7 +87,7 @@ fn dock_projection_hides_unselected_panels_without_destroying_documents() {
     let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     let panel = document.element_handle("world-panel").unwrap();
-    assert!(!document.is_visible_at(document.resolve(panel).unwrap()));
+    assert!(document.is_hidden_at(document.resolve(panel).unwrap()));
     let bounds = app.world.resource::<EditorDock>().bounds.get(&0).copied().unwrap();
     assert!(bounds[2] > 0.0 && bounds[3] > 0.0);
     drop(store);
@@ -153,7 +153,7 @@ fn extension_panels_show_lifecycle_errors_inside_their_selected_dock_bounds() {
             acacia_ui_mount::presentation_text(document, message).as_deref(),
             Ok(error)
         );
-        assert!(document.is_visible_at(document.resolve(message).unwrap()));
+        assert!(!document.is_hidden_at(document.resolve(message).unwrap()));
         (panel, message)
     };
     app.world.resource_mut::<EditorAuthoring>().declarations.windows[0].error = None;
@@ -161,7 +161,7 @@ fn extension_panels_show_lifecycle_errors_inside_their_selected_dock_bounds() {
     let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     assert!(document.resolve(panel).is_ok());
-    assert!(!document.is_visible_at(document.resolve(message).unwrap()));
+    assert!(document.is_hidden_at(document.resolve(message).unwrap()));
     drop(store);
     app.shutdown().unwrap();
     thread.stop().unwrap();

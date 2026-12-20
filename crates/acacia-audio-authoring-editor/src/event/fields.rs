@@ -244,6 +244,6 @@ pub(crate) fn show_part(host: &PanelHost<'_>, id: &str, visible: bool) -> Result
         .presentation
         .find_element(id)?
         .ok_or_else(|| PanelError::MissingElement { id: id.into() })?;
-    host.presentation.set_visible(element, visible)?;
+    host.presentation.set_hidden(element, !visible)?;
     Ok(())
 }

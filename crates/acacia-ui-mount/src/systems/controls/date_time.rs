@@ -27,9 +27,8 @@ pub const DAY_MS: i64 = 86_400_000;
 const WEEK_MS: f64 = 604_800_000.0;
 /// The latest year a date-like value may name.
 pub const MAX_YEAR: i64 = 275_760;
-/// The days from 1970-01-01 to 0000-03-01, where the civil calendar
-/// conversions count their eras from.
-const EPOCH_SHIFT: i64 = 719_468;
+/// Julian day number of the Unix epoch (1970-01-01).
+const UNIX_EPOCH_JULIAN_DAY: i64 = 2_440_588;
 
 /// Which date-like type an input is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -119,8 +118,9 @@ impl DateKind {
         let whole = number.floor() as i64;
         match self {
             Self::Date => {
-                let (year, month, day) = civil_from_days(whole.div_euclid(DAY_MS));
-                year_in_range(year).then(|| format!("{year:04}-{month:02}-{day:02}"))
+                let date = date_from_days(whole.div_euclid(DAY_MS))?;
+                let year = i64::from(date.year());
+                year_in_range(year).then(|| format!("{year:04}-{:02}-{:02}", u8::from(date.month()), date.day()))
             }
             Self::Month => {
                 let year = 1970 + whole.div_euclid(12);
@@ -128,14 +128,16 @@ impl DateKind {
                 year_in_range(year).then(|| format!("{year:04}-{month:02}"))
             }
             Self::Week => {
-                let (year, week) = iso_week(whole.div_euclid(DAY_MS));
-                year_in_range(year).then(|| format!("{year:04}-W{week:02}"))
+                let date = date_from_days(whole.div_euclid(DAY_MS))?;
+                let (year, week, _) = date.to_iso_week_date();
+                year_in_range(i64::from(year)).then(|| format!("{year:04}-W{week:02}"))
             }
             Self::Time => Some(format_time(whole.rem_euclid(DAY_MS))),
             Self::DateTimeLocal => {
-                let (year, month, day) = civil_from_days(whole.div_euclid(DAY_MS));
+                let date = date_from_days(whole.div_euclid(DAY_MS))?;
+                let year = i64::from(date.year());
                 let time = format_time(whole.rem_euclid(DAY_MS));
-                year_in_range(year).then(|| format!("{year:04}-{month:02}-{day:02}T{time}"))
+                year_in_range(year).then(|| format!("{year:04}-{:02}-{:02}T{time}", u8::from(date.month()), date.day()))
             }
         }
     }
@@ -271,78 +273,77 @@ pub(crate) fn sanitize_write(view: MountedDom<'_>, input: u32, name: &str, value
     DateKind::of(view, input).map(|kind| kind.sanitize(value))
 }
 
+fn date_from_days(days: i64) -> Option<time::Date> {
+    let julian = i32::try_from(days.checked_add(UNIX_EPOCH_JULIAN_DAY)?).ok()?;
+    time::Date::from_julian_day(julian).ok()
+}
+
+fn days_from_date(date: time::Date) -> i64 {
+    i64::from(date.to_julian_day()) - UNIX_EPOCH_JULIAN_DAY
+}
+
+fn time_month(month: u32) -> Option<time::Month> {
+    u8::try_from(month)
+        .ok()
+        .and_then(|month| time::Month::try_from(month).ok())
+}
+
 /// The days since 1970-01-01 of `year`-`month`-`day` in the proleptic
 /// Gregorian calendar.
 pub fn days_from_civil(year: i64, month: u32, day: u32) -> i64 {
-    let year = if month <= 2 { year - 1 } else { year };
-    let era = year.div_euclid(400);
-    let year_of_era = year - era * 400;
-    let month = i64::from(month);
-    let shifted = if month > 2 { month - 3 } else { month + 9 };
-    let day_of_year = (153 * shifted + 2) / 5 + i64::from(day) - 1;
-    let day_of_era = year_of_era * 365 + year_of_era / 4 - year_of_era / 100 + day_of_year;
-    era * 146_097 + day_of_era - EPOCH_SHIFT
+    let year = i32::try_from(year).expect("calendar year within i32 range");
+    let month = time_month(month).expect("valid calendar month");
+    let day = u8::try_from(day).expect("calendar day within u8 range");
+    let date = time::Date::from_calendar_date(year, month, day).expect("valid calendar date");
+    days_from_date(date)
 }
 
 /// The year, month and day `days` after 1970-01-01.
 pub fn civil_from_days(days: i64) -> (i64, u32, u32) {
-    let shifted = days + EPOCH_SHIFT;
-    let era = shifted.div_euclid(146_097);
-    let day_of_era = shifted - era * 146_097;
-    let year_of_era = (day_of_era - day_of_era / 1460 + day_of_era / 36_524 - day_of_era / 146_096) / 365;
-    let day_of_year = day_of_era - (365 * year_of_era + year_of_era / 4 - year_of_era / 100);
-    let month_index = (5 * day_of_year + 2) / 153;
-    let day = (day_of_year - (153 * month_index + 2) / 5 + 1) as u32;
-    let month = if month_index < 10 {
-        month_index + 3
-    } else {
-        month_index - 9
-    } as u32;
-    let year = year_of_era + era * 400 + i64::from(month <= 2);
-    (year, month, day)
-}
-
-/// Whether `year` is a leap year.
-pub fn is_leap_year(year: i64) -> bool {
-    year % 4 == 0 && (year % 100 != 0 || year % 400 == 0)
+    let date = date_from_days(days).expect("days within calendar range");
+    (
+        i64::from(date.year()),
+        u32::from(u8::from(date.month())),
+        u32::from(date.day()),
+    )
 }
 
 /// The days in `month` of `year`.
 pub fn days_in_month(year: i64, month: u32) -> u32 {
-    match month {
-        2 if is_leap_year(year) => 29,
-        2 => 28,
-        4 | 6 | 9 | 11 => 30,
-        _ => 31,
-    }
+    let year = i32::try_from(year).expect("calendar year within i32 range");
+    let month = time_month(month).expect("valid calendar month");
+    u32::from(month.length(year))
 }
 
 /// The day of the week of the day `days` after 1970-01-01, from Monday as 0
 /// to Sunday as 6. That day was a Thursday.
 pub fn weekday(days: i64) -> u32 {
-    (days + 3).rem_euclid(7) as u32
+    let date = date_from_days(days).expect("days within calendar range");
+    u32::from(date.weekday().number_days_from_monday())
 }
 
 /// The ISO week-numbering year and week of the day `days` after 1970-01-01:
 /// a week belongs to the year its Thursday is in.
 pub fn iso_week(days: i64) -> (i64, u32) {
-    let thursday = days - i64::from(weekday(days)) + 3;
-    let (year, _, _) = civil_from_days(thursday);
-    let week = (thursday - days_from_civil(year, 1, 1)) / 7 + 1;
-    (year, week as u32)
+    let date = date_from_days(days).expect("days within calendar range");
+    let (year, week, _) = date.to_iso_week_date();
+    (i64::from(year), u32::from(week))
 }
 
 /// The day, counted from 1970-01-01, of the Monday of `week` in the ISO
 /// week-numbering `year`: week 1 is the week holding January 4.
 pub fn week_monday(year: i64, week: u32) -> i64 {
-    let january_4 = days_from_civil(year, 1, 4);
-    january_4 - i64::from(weekday(january_4)) + (i64::from(week) - 1) * 7
+    let year = i32::try_from(year).expect("ISO week year within i32 range");
+    let week = u8::try_from(week).expect("ISO week within u8 range");
+    let date = time::Date::from_iso_week_date(year, week, time::Weekday::Monday).expect("valid ISO week");
+    days_from_date(date)
 }
 
 /// The weeks in the ISO week-numbering `year`: 53 when it begins on a
 /// Thursday, or on a Wednesday in a leap year, and 52 otherwise.
 pub fn weeks_in_year(year: i64) -> u32 {
-    iso_week(days_from_civil(year, 12, 28)).1
+    let year = i32::try_from(year).expect("ISO week year within i32 range");
+    u32::from(time::util::weeks_in_year(year))
 }
 
 /// The shortest valid time string for `ms` milliseconds after midnight:
@@ -425,9 +426,9 @@ impl<'a> Cursor<'a> {
     fn date(&mut self) -> Option<i64> {
         let (year, month) = self.year_month()?;
         let day = self.byte(b'-').then(|| self.fixed(2))??;
-        (1..=days_in_month(year, month))
-            .contains(&day)
-            .then(|| days_from_civil(year, month, day))
+        let month = time_month(month)?;
+        let date = time::Date::from_calendar_date(i32::try_from(year).ok()?, month, u8::try_from(day).ok()?).ok()?;
+        Some(days_from_date(date))
     }
 
     fn year_week(&mut self) -> Option<(i64, u32)> {

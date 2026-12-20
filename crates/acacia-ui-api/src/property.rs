@@ -101,8 +101,8 @@ state_properties! {
     SELECTED_KEY = 1005, "selected-key", [CollectionKey], READ | WRITE | CLEAR | BIND;
     /// Whether the element takes input.
     ENABLED = 1006, "enabled", [Boolean], READ | WRITE | BIND;
-    /// Whether the element is shown.
-    VISIBLE = 1007, "visible", [Boolean], READ | WRITE | BIND;
+    /// Whether the element carries the HTML `hidden` attribute.
+    HIDDEN = 1007, "hidden", [Boolean], READ | WRITE | BIND;
     /// Whether a disclosure or split pane is expanded.
     EXPANDED = 1008, "expanded", [Boolean], WRITE | BIND;
     /// Whether a text field refuses edits while keeping focus and selection.

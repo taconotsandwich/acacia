@@ -81,7 +81,7 @@ impl<D: CurveDomain> CurveEditor<D> {
             // A fresh document shows every pooled handle until told otherwise.
             let presented = self.presented.as_mut().unwrap();
             for element in presented.points.iter().chain(&presented.inserts) {
-                ui.set_visible(*element, false)?;
+                ui.set_hidden(*element, true)?;
             }
         }
         let points = self.point_handles();
@@ -105,11 +105,11 @@ impl<D: CurveDomain> CurveEditor<D> {
             }
             match wanted {
                 None => {
-                    ui.set_visible(element, false)?;
+                    ui.set_hidden(element, true)?;
                 }
                 Some(([x, y], chosen)) => {
                     if sent.is_none() {
-                        ui.set_visible(element, true)?;
+                        ui.set_hidden(element, false)?;
                     }
                     if sent.is_none_or(|(at, _)| at != [x, y]) {
                         ui.set_binding(&format!("{id}-{part}-{index}-x"), f64::from(x - half))?;

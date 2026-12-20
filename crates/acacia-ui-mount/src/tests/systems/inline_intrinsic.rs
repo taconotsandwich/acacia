@@ -3,7 +3,7 @@ fn inline_text_under_hidden_page_is_not_shaped_and_returns_when_shown() {
     let html = r#"
         <style>
             #page { display: none; }
-            #page.shown { display: block; }
+            #page.shown:not([hidden]) { display: block; }
             #text { display: block; width: 180px; }
         </style>
         <section id="page"><p id="text">A hidden practice page</p></section>
@@ -29,7 +29,7 @@ fn inline_text_under_hidden_page_is_not_shaped_and_returns_when_shown() {
             .resource_mut::<UIDocumentStore>()
             .get_mut(entity)
             .unwrap();
-        state.live_node_mut(page).unwrap().set_visible(false);
+        state.live_node_mut(page).unwrap().set_hidden(true);
     }
     ui_style_resolution_system(&mut world);
     ui_layout_system(&mut world);

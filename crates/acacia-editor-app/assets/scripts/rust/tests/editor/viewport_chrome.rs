@@ -63,7 +63,7 @@ fn state(app: &App, entity: acacia_core::Entity, id: &str) -> (bool, bool, bool)
         .iter()
         .any(|class| class == "active");
     (
-        acacia_ui_mount::presentation_visible(document, handle).unwrap(),
+        !acacia_ui_mount::presentation_hidden(document, handle).unwrap(),
         acacia_ui_mount::presentation_enabled(document, handle).unwrap(),
         active,
     )

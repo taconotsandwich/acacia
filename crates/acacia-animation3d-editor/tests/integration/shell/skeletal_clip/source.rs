@@ -10,7 +10,7 @@ impl SkeletalClipFixture {
     fn visible(&self, id: &str) -> bool {
         let store = self.app.world.resource::<UIDocumentStore>();
         let document = store.get(self.entity).unwrap();
-        acacia_ui_mount::presentation_visible(document, document.element_handle(id).unwrap()).unwrap()
+        !acacia_ui_mount::presentation_hidden(document, document.element_handle(id).unwrap()).unwrap()
     }
 
     fn selected_asset(&self) -> String {

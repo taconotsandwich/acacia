@@ -341,7 +341,7 @@ fn input_debugger_panel_mounts_with_its_stopped_state() {
     let panel = source(&app, canvas, "input-debugger-panel");
     let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(canvas).unwrap();
-    assert!(acacia_ui_mount::presentation_visible(document, panel.element).unwrap());
+    assert!(!acacia_ui_mount::presentation_hidden(document, panel.element).unwrap());
     drop(store);
     assert!(rows(&app, canvas, "input-debugger").is_empty());
     assert!(rows(&app, canvas, "input-trace").is_empty());

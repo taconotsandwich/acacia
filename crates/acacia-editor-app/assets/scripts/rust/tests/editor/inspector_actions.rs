@@ -259,7 +259,7 @@ fn inspector_offers_the_enable_check_only_on_enableable_components() {
         let check = fields::element(&app, entity, &row, "field-section-enabled");
         let store = app.world.resource::<UIDocumentStore>();
         assert_eq!(
-            acacia_ui_mount::presentation_visible(store.get(entity).unwrap(), check).unwrap(),
+            !acacia_ui_mount::presentation_hidden(store.get(entity).unwrap(), check).unwrap(),
             offered,
             "{component}"
         );
@@ -430,7 +430,7 @@ fn a_modified_section_header_keeps_its_mark_clear_of_the_enable_toggle() {
         let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
         let element = |id| fields::element(app, entity, &header, id);
-        let visible = |element| acacia_ui_mount::presentation_visible(document, element).unwrap();
+        let visible = |element| !acacia_ui_mount::presentation_hidden(document, element).unwrap();
         let bounds = |element| {
             let rect = acacia_ui_mount::presentation_element_rect(&app.world, document, element).unwrap();
             (rect.x, rect.x + rect.width.get())

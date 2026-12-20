@@ -406,7 +406,7 @@ impl DockView {
         for (panel, authored) in super::PANEL_ELEMENTS {
             let leaf = frame.leaves.iter().find(|leaf| leaf.selected_panel == panel);
             if let Some(element) = elements.get(authored) {
-                commands.set_visible(element, leaf.is_some());
+                commands.set_hidden(element, leaf.is_none());
             }
             if let Some(leaf) = leaf {
                 crate::presentation::rect(
@@ -423,13 +423,13 @@ impl DockView {
             }
         }
         if let Some(element) = elements.get("dock-drop") {
-            commands.set_visible(element, frame.drop_rect.is_some());
+            commands.set_hidden(element, frame.drop_rect.is_none());
         }
         if let Some(rect) = frame.drop_rect {
             crate::presentation::rect(commands, document, "dock-drop", snap_rect(rect));
         }
         if let Some(element) = elements.get("dock-avatar") {
-            commands.set_visible(element, frame.avatar.is_some());
+            commands.set_hidden(element, frame.avatar.is_none());
         }
         if let Some(avatar) = &frame.avatar {
             // The pointer sits just inside the avatar's top-left corner.

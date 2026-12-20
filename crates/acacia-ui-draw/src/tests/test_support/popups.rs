@@ -65,6 +65,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
   display: flex; flex-direction: column;
   overflow: hidden;
 }
+#column[hidden] { display: none; }
 #menu { width: 60px; height: 30px; background-color: #000080; }
 #after { width: 10px; height: 10px; background-color: #008000; }
 #anchor { position: absolute; left: 80px; top: 90px; width: 40px; height: 20px; background-color: #800000; }

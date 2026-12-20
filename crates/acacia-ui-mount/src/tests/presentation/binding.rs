@@ -133,7 +133,7 @@ fn every_typed_target_drives_the_facet_it_was_compiled_for() {
         presentation_number(&state, handle(&state, "volume")),
         Ok(7.0)
     );
-    assert!(!state.is_visible_at(node(&state, "panel")));
+    assert!(state.is_hidden_at(node(&state, "panel")));
     assert_eq!(state.selection_at(node(&state, "menu")).index, Some(2));
     let source = picture.to_string();
     assert_eq!(

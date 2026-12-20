@@ -189,7 +189,7 @@ fn graph_projects_authored_controls_paths_and_minimap_without_editing_source() {
             "graph-property-slider",
         );
         for element in [source_node, slider, wire, minimap] {
-            assert!(acacia_ui_mount::presentation_visible(document, element).unwrap());
+            assert!(!acacia_ui_mount::presentation_hidden(document, element).unwrap());
         }
         let canvas = acacia_ui_mount::presentation_element_rect(
             &app.world,

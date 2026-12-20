@@ -37,7 +37,7 @@ fn secondary(app: &mut App, point: [f32; 2]) {
 
 fn visible(app: &App, entity: acacia_core::Entity, element: UIElementId) -> bool {
     let store = app.world.resource::<UIDocumentStore>();
-    acacia_ui_mount::presentation_visible(store.get(entity).unwrap(), element).unwrap()
+    !acacia_ui_mount::presentation_hidden(store.get(entity).unwrap(), element).unwrap()
 }
 
 fn named(app: &App, entity: acacia_core::Entity, id: &str) -> UIElementId {

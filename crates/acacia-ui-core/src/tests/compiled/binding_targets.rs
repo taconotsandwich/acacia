@@ -198,7 +198,7 @@ fn binding_inverts_matches_only_negated_boolean_attributes() {
     use crate::compiled::binding_inverts;
 
     assert!(binding_inverts("acacia-bind-disabled"));
-    assert!(binding_inverts("acacia-bind-hidden"));
+    assert!(!binding_inverts("acacia-bind-hidden"));
     assert!(!binding_inverts("acacia-bind-value"));
     assert!(!binding_inverts("acacia-bind-text"));
     assert!(!binding_inverts(""));

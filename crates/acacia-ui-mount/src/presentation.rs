@@ -50,8 +50,8 @@ pub use text_selection::{
 };
 pub use tree::{presentation_tree_expanded, set_presentation_tree_expanded};
 pub use value::{
-    presentation_checked, presentation_enabled, presentation_number, presentation_visible, set_presentation_checked,
-    set_presentation_enabled, set_presentation_number, set_presentation_visible,
+    presentation_checked, presentation_enabled, presentation_hidden, presentation_number, set_presentation_checked,
+    set_presentation_enabled, set_presentation_hidden, set_presentation_number,
 };
 pub use value_number::{presentation_value_as_number, set_presentation_value_as_number};
 

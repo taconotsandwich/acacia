@@ -52,7 +52,7 @@ pub struct UIInspectionQuery {
     pub style_mode: UIStyleInspectionMode,
     /// Optional case-insensitive substring filter over CSS property names.
     pub style_property_filter: Option<String>,
-    /// Whether elements hidden by `display: none` or `visible == false` are returned.
+    /// Whether elements hidden by `display: none` are returned.
     pub include_hidden: bool,
 }
 
@@ -341,7 +341,7 @@ fn collect_element(
     }
 
     let style = view.style(idx);
-    let display_none = !view.is_visible(idx) || style.display == Display::None;
+    let display_none = style.display == Display::None;
     if display_none && !query.include_hidden {
         return false;
     }

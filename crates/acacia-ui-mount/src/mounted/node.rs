@@ -83,12 +83,6 @@ pub struct MountedNode {
     pub(crate) svg_path: Option<String>,
     /// The vector image this `<img>`'s `src` names, while it names one.
     pub vector_image: Option<Box<VectorImageSource>>,
-    /// Whether the runtime shows this node. The presentation surface's own
-    /// gate: closing it forces `display: none` when styles resolve, so layout,
-    /// paint, hit-testing and semantics all honour it without a second model of
-    /// what is showing. Opening it removes the gate and nothing else -- a node
-    /// the author hid stays hidden.
-    pub visible: bool,
     /// Whether this node has resolved a style at least once (initial mount must not trigger CSS transitions).
     pub(crate) styled: bool,
     /// What this node has selected, for an element that selects.
@@ -201,7 +195,6 @@ impl MountedNode {
             draw_list: None,
             svg_path: None,
             vector_image: None,
-            visible: true,
             styled: false,
             selection: MountedSelection::default(),
             select: crate::systems::controls::select::SelectInteraction::default(),

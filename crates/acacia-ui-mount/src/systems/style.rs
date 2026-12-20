@@ -516,17 +516,10 @@ fn resolve_dirty_styles(
                 computed
             };
 
-            // A closed runtime gate is not a style anyone wrote: it is the
-            // instance's own answer to whether the element is showing, and it wins
-            // over what the cascade resolved. Saying it as `display: none` is what
-            // makes one gate enough -- layout, paint, hit-testing and semantics
-            // already read `display`, so none of them learns about the gate -- and
-            // it is what the damage below costs the frame. A closed authored popup
-            // is not such a gate: the user-agent sheet hides it by selector, so an
-            // author rule that sets its `display` shows it. The runtime's own hint
-            // and input-picker boxes are no different: the sheet hides them
-            // through their owner's `:open`.
-            if !crate::systems::controls::panels::details_shown(view, idx) || !live.state().visible {
+            // Children of a closed `<details>` outside its `<summary>` are not
+            // laid out or painted. Every other hidden state (popups, dialogs,
+            // `[hidden]`) resolves through CSS cascade.
+            if !crate::systems::controls::panels::details_shown(view, idx) {
                 computed.display = Display::None;
             }
 

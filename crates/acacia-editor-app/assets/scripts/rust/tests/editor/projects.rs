@@ -61,7 +61,7 @@ fn the_error_row_shows_only_with_an_error() {
     let error = |app: &App| {
         let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
-        acacia_ui_mount::presentation_visible(document, document.element_handle("new-project-error").unwrap()).unwrap()
+        !acacia_ui_mount::presentation_hidden(document, document.element_handle("new-project-error").unwrap()).unwrap()
     };
     let height = |app: &App| {
         asset_browser::rect(app, entity, "new-project-dialog", None)

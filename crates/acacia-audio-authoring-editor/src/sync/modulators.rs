@@ -210,7 +210,7 @@ impl ModulatorPanel {
                 .presentation
                 .find_element(&field)?
                 .ok_or(PanelError::MissingElement { id: field })?;
-            host.presentation.set_visible(element, taken.contains(&id))?;
+            host.presentation.set_hidden(element, !taken.contains(&id))?;
         }
         host.set_text(LIMITS, &self.form.limits())
     }

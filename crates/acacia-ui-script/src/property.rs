@@ -24,12 +24,12 @@ use acacia_ui_mount::mounted::UIDocumentStore;
 use acacia_ui_mount::presentation::binding::{drive, writable};
 use acacia_ui_mount::presentation::{
     UIBindingValue, element_of, presentation_checked, presentation_element_rect, presentation_enabled,
-    presentation_focus_within, presentation_number, presentation_selected_index, presentation_selected_key,
-    presentation_selected_keys, presentation_text, presentation_text_selection, presentation_value_as_number,
-    presentation_visible, set_presentation_checked, set_presentation_enabled, set_presentation_number,
-    set_presentation_selected_index, set_presentation_selected_key, set_presentation_selected_keys,
-    set_presentation_text, set_presentation_text_ranges, set_presentation_text_selection,
-    set_presentation_value_as_number, set_presentation_visible, try_presentation_set_scroll_offset,
+    presentation_focus_within, presentation_hidden, presentation_number, presentation_selected_index,
+    presentation_selected_key, presentation_selected_keys, presentation_text, presentation_text_selection,
+    presentation_value_as_number, set_presentation_checked, set_presentation_enabled, set_presentation_hidden,
+    set_presentation_number, set_presentation_selected_index, set_presentation_selected_key,
+    set_presentation_selected_keys, set_presentation_text, set_presentation_text_ranges,
+    set_presentation_text_selection, set_presentation_value_as_number, try_presentation_set_scroll_offset,
 };
 use acacia_ui_mount::systems::controls::{ControlKind, control_kind, file, picker};
 
@@ -102,7 +102,7 @@ fn state_value(
             },
             UIPropertyId::CHECKED => Data::Boolean(UIBool::new(presentation_checked(state, element)?)),
             UIPropertyId::ENABLED => Data::Boolean(UIBool::new(presentation_enabled(state, element)?)),
-            UIPropertyId::VISIBLE => Data::Boolean(UIBool::new(presentation_visible(state, element)?)),
+            UIPropertyId::HIDDEN => Data::Boolean(UIBool::new(presentation_hidden(state, element)?)),
             UIPropertyId::SELECTED_INDEX => match presentation_selected_index(state, element)? {
                 Some(index) => Data::Integer(index),
                 None => return Ok(None),
@@ -235,8 +235,8 @@ fn set_state(
         (UIPropertyId::ENABLED, UIBindingValue::Value(Value::Bool(enabled))) => {
             set_presentation_enabled(state, element, *enabled)
         }
-        (UIPropertyId::VISIBLE, UIBindingValue::Value(Value::Bool(visible))) => {
-            set_presentation_visible(state, element, *visible)
+        (UIPropertyId::HIDDEN, UIBindingValue::Value(Value::Bool(hidden))) => {
+            set_presentation_hidden(state, element, *hidden)
         }
         (UIPropertyId::SELECTED_INDEX, UIBindingValue::Value(Value::Int(index))) => {
             set_presentation_selected_index(state, element, Some(*index))

@@ -44,7 +44,7 @@ input { width: 20px; height: 20px; }
         let store = world.resource_mut::<UIDocumentStore>();
         let state = store.get_mut(entity).expect("the canvas is mounted");
         let first = state.element_handle("first").expect("authored id");
-        assert_eq!(crate::set_presentation_visible(state, first, false), Ok(true));
+        assert_eq!(crate::set_presentation_hidden(state, first, true), Ok(true));
     }
     ui_style_resolution_system(&mut world);
     ui_layout_system(&mut world);

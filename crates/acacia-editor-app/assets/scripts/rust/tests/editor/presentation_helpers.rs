@@ -7,7 +7,7 @@ use super::*;
 use acacia_ui_api::{UIBindingId, UICollectionFieldId, UICollectionId};
 use acacia_ui_mount::{
     UIBindingValue, UISelectionKey, presentation_binding, presentation_checked, presentation_collection,
-    presentation_enabled, presentation_number, presentation_state, presentation_text, presentation_visible,
+    presentation_enabled, presentation_hidden, presentation_number, presentation_state, presentation_text,
 };
 
 const PLUGIN: WindowPlugin<'static> = WindowPlugin {
@@ -116,7 +116,7 @@ fn presentation_helpers(backend: Backend) {
     assert_eq!(editor.read(|document| presentation_number(document, gain)), Ok(0.25));
     assert_eq!(editor.read(|document| presentation_checked(document, mute)), Ok(true));
     assert_eq!(editor.read(|document| presentation_enabled(document, mute)), Ok(false));
-    assert_eq!(editor.read(|document| presentation_visible(document, gain)), Ok(true));
+    assert_eq!(editor.read(|document| presentation_hidden(document, gain)), Ok(false));
 
     editor.click("probe-restore");
     let restored = editor.rect("probe-note");
@@ -129,7 +129,7 @@ fn presentation_helpers(backend: Backend) {
         editor.read(|document| presentation_state(document, note, "armed")),
         Ok(false)
     );
-    assert_eq!(editor.read(|document| presentation_visible(document, gain)), Ok(false));
+    assert_eq!(editor.read(|document| presentation_hidden(document, gain)), Ok(true));
     assert_eq!(rows(&editor), [], "Clear empties the collection");
 
     editor.click("probe-refused");

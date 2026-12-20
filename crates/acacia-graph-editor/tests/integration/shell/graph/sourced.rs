@@ -168,7 +168,7 @@ fn asset_at(thread: &SessionThread, path: &str) -> String {
 fn shown(app: &App, entity: acacia_core::Entity, row: &str, id: &str) -> bool {
     let element = item(app, entity, "graph-items", &format!("property:{SOURCE}:{row}"), id);
     let store = app.world.resource::<UIDocumentStore>();
-    acacia_ui_mount::presentation_visible(store.get(entity).unwrap(), element).unwrap()
+    !acacia_ui_mount::presentation_hidden(store.get(entity).unwrap(), element).unwrap()
 }
 
 fn offered(app: &App, entity: acacia_core::Entity, value: &str) -> bool {

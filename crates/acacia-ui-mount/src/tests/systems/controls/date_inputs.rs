@@ -264,7 +264,7 @@ fn the_calendar_shows_the_month_of_the_value_and_what_the_input_allows() {
         .section(picker::PickerSection::Calendar)
         .to_vec();
     let view = state.view();
-    assert!(view.is_visible(nodes[0]));
+    assert!(!view.is_hidden(nodes[0]));
     assert_eq!(view.text(nodes[3]), Some("May 2024"));
     assert_eq!(view.text(nodes[7]), Some("Mo"));
     // May 2024 begins on a Wednesday, so its first row starts on Monday
@@ -368,7 +368,7 @@ fn the_month_week_and_time_pickers_pick_their_parts() {
         .to_vec();
     let view = state.view();
     assert!(view.value(calendar_nodes[5], "data-weeks").is_some());
-    assert!(!view.is_visible(months[0]), "a week does not pick with the month grid");
+    assert!(view.is_hidden(months[0]), "a week does not pick with the month grid");
     // December 2020 begins on a Tuesday, so its last row runs from Monday
     // January 4 to Sunday January 10.
     let january_7 = calendar_nodes[14 + 5 * 8 + 4];
@@ -395,7 +395,7 @@ fn the_month_week_and_time_pickers_pick_their_parts() {
         .to_vec();
     let view = state.view();
     let (hours, minutes, seconds) = (1, 26, 87);
-    assert!(!view.is_visible(clock[seconds]), "no seconds at a step of 15 minutes");
+    assert!(view.is_hidden(clock[seconds]), "no seconds at a step of 15 minutes");
     assert_eq!(view.value(clock[hours + 1 + 9], "aria-selected"), Some("true"));
     assert_eq!(view.value(clock[minutes + 1 + 30], "aria-selected"), Some("true"));
     assert_eq!(
@@ -422,8 +422,8 @@ fn the_month_week_and_time_pickers_pick_their_parts() {
     assert!(picker::open(state, None, canvas, local, modifiers));
     let picker_state = state.input_picker.as_ref().unwrap();
     let view = state.view();
-    assert!(view.is_visible(picker_state.section(picker::PickerSection::Calendar)[0]));
-    assert!(view.is_visible(picker_state.section(picker::PickerSection::Clock)[0]));
+    assert!(!view.is_hidden(picker_state.section(picker::PickerSection::Calendar)[0]));
+    assert!(!view.is_hidden(picker_state.section(picker::PickerSection::Clock)[0]));
     let day = picker_state.section(picker::PickerSection::Calendar)[14 + 8 + 1];
     assert_eq!(
         calendar::click(state, day),

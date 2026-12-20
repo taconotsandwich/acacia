@@ -110,7 +110,11 @@ pub fn key(view: MountedDom<'_>, option: u32) -> UISelectionKey {
 
 pub fn eligible(view: MountedDom<'_>, select: u32) -> Vec<u32> {
     let visible = |node: u32| {
-        view.is_visible(node)
+        let hidden_pending = view.is_hidden(node)
+            && view
+                .live_node(node)
+                .is_some_and(|live| live.state().dirty.contains(DirtyFlags::STYLE_DIRTY));
+        !hidden_pending
             && view.style(node).display != acacia_ui_style::Display::None
             && view.style(node).visibility == acacia_ui_style::Visibility::Visible
     };

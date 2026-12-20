@@ -16,13 +16,10 @@ impl<'a> MountedDom<'a> {
         }
     }
 
-    /// One value of a mounted element: what was written at runtime, or the
-    /// authored attribute it started from.
-    ///
-    /// Control state (`checked`, `value`, `min`, `max`, `disabled`) is read
-    /// through here, so a mounted control answers with what it holds now while
-    /// the document keeps saying what it was authored with.
-    pub fn value(self, idx: u32, name: &str) -> Option<&'a str> {
+    /// One explicit attribute of a mounted element: what was written at
+    /// runtime, or the authored attribute it started from, without synthetic
+    /// panel hiding.
+    pub(crate) fn own_attribute(self, idx: u32, name: &str) -> Option<&'a str> {
         if let Some(value) = self.nodes[idx as usize]
             .values
             .iter()
@@ -37,14 +34,24 @@ impl<'a> MountedDom<'a> {
         if name.eq_ignore_ascii_case("style") {
             return self.style_attribute(idx);
         }
-        let authored = self.dom.nodes[idx as usize].attribute(name);
-        if authored.is_none()
+        self.dom.nodes[idx as usize].attribute(name)
+    }
+
+    /// One value of a mounted element: what was written at runtime, or the
+    /// authored attribute it started from.
+    ///
+    /// Control state (`checked`, `value`, `min`, `max`, `disabled`) is read
+    /// through here, so a mounted control answers with what it holds now while
+    /// the document keeps saying what it was authored with.
+    pub fn value(self, idx: u32, name: &str) -> Option<&'a str> {
+        let own = self.own_attribute(idx, name);
+        if own.is_none()
             && name.eq_ignore_ascii_case("hidden")
             && crate::systems::controls::panels::is_unselected_panel(self, idx)
         {
             return Some("");
         }
-        authored
+        own
     }
 
     fn style_attribute(self, idx: u32) -> Option<&'a str> {
@@ -250,10 +257,9 @@ impl<'a> MountedDom<'a> {
         &self.nodes[idx as usize].selection
     }
 
-    /// Whether the runtime shows the node at `idx`. This is the runtime gate
-    /// alone: a node the author hid is not shown whatever this answers.
-    pub fn is_visible(self, idx: u32) -> bool {
-        self.nodes[idx as usize].visible
+    /// Whether the node at `idx` carries the HTML `hidden` attribute.
+    pub fn is_hidden(self, idx: u32) -> bool {
+        matches!(self.value(idx, "hidden"), Some(value) if value != "false")
     }
 
     /// Custom material of element `idx`: its computed `-acacia-material`.

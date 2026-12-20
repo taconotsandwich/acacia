@@ -208,7 +208,7 @@ fn a_popup_inside_a_subtree_the_document_took_away_is_not_shown() {
         .expect("the canvas is mounted")
         .live_node_mut(column)
         .unwrap()
-        .set_visible(false);
+        .set_hidden(true);
     popup_frame(&mut world);
 
     assert!(

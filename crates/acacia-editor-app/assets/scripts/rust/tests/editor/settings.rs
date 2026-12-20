@@ -369,7 +369,7 @@ fn page_area(app: &App, entity: acacia_core::Entity) -> (bool, acacia_ui_api::UI
     let area = shell.element_handle("settings-page").unwrap();
     let content = shell.element_handle("settings-page-content").unwrap();
     (
-        acacia_ui_mount::presentation_visible(shell, area).unwrap(),
+        !acacia_ui_mount::presentation_hidden(shell, area).unwrap(),
         acacia_ui_mount::presentation_element_rect(&app.world, shell, content).unwrap(),
     )
 }

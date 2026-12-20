@@ -323,6 +323,7 @@ uuid = { version = "=1.29.0", features = ["v4", "v5", "serde", "js"] }
 # the same graph - and a plugin dylib, built as its own workspace without
 # wgpu, then disagreed with the host it loaded into.
 smallvec = { version = "=1.16.4", features = ["union"] }
+time = { version = "=0.3.55", default-features = false, features = ["large-dates"] }
 thiserror = "=2.0.21"
 encase = "=0.13.0"
 glam = { version = "=0.34.2", features = ["serde"] }

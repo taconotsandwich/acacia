@@ -302,7 +302,7 @@ pub fn writable(state: &MountedUIInstance, element: u32, target: CompiledBinding
         UIPropertyId::EXPANDED => matches!(live.node().tag.as_str(), "details" | "acacia-split-view"),
         UIPropertyId::IMAGE => live.node().tag == "img",
         UIPropertyId::PATH_DATA | UIPropertyId::STROKE_WIDTH => live.node().tag == "path",
-        UIPropertyId::VISIBLE | UIPropertyId::ENABLED | UIPropertyId::KEY_CLAIMS | UIPropertyId::CLASS => {
+        UIPropertyId::HIDDEN | UIPropertyId::ENABLED | UIPropertyId::KEY_CLAIMS | UIPropertyId::CLASS => {
             live.node().is_element()
         }
         UIPropertyId::SELECTED_INDEX | UIPropertyId::SELECTED_KEY | UIPropertyId::SELECTED_KEYS => {
@@ -425,9 +425,9 @@ pub fn drive(
             super::value_number::set_value_as_number_at(state, element, Some(*number))
         }
         (UIPropertyId::CHECKED, UIBindingValue::Value(Value::Bool(checked))) => set_checked(state, element, *checked),
-        (UIPropertyId::VISIBLE, UIBindingValue::Value(Value::Bool(visible))) => state
+        (UIPropertyId::HIDDEN, UIBindingValue::Value(Value::Bool(hidden))) => state
             .live_node_mut(element)
-            .is_some_and(|mut live| live.set_visible(*visible)),
+            .is_some_and(|mut live| live.set_hidden(*hidden)),
         (UIPropertyId::ENABLED, UIBindingValue::Value(Value::Bool(enabled))) => {
             set_enabled_at(state, element, *enabled)
         }

@@ -128,8 +128,9 @@ fn semantic_click_refuses_disabled_hidden_and_stale_elements() {
         let document = store.get_mut(canvas).unwrap();
         let target = document.element_handle("choice").unwrap();
         acacia_ui_mount::set_presentation_enabled(document, target, true).unwrap();
-        acacia_ui_mount::set_presentation_visible(document, target, false).unwrap();
+        acacia_ui_mount::set_presentation_hidden(document, target, true).unwrap();
     }
+    acacia_ui_mount::systems::style::ui_style_resolution_system(&mut world);
     assert!(
         resolve(
             &world,
@@ -239,17 +240,19 @@ button { width: 40px; height: 20px; }
         .is_err()
     );
 
-    // Hide the ancestor via runtime presentation gate: the child's own gate
-    // stays `true` (`presentation_visible`), while `ExpectVisible` reports `false`.
+    // Hide the ancestor via the HTML `hidden` attribute: the child's own
+    // `hidden` stays `false` (`presentation_hidden`), while `ExpectVisible`
+    // reports `false` once styles resolve.
     let canvas = world.lookup_by_id(aliases["Hud"].value()).unwrap();
     {
         let store = world.resource_mut::<UIDocumentStore>();
         let document = store.get_mut(canvas).unwrap();
         let parent = document.element_handle("gate-parent").unwrap();
         let child = document.element_handle("gate-child").unwrap();
-        acacia_ui_mount::set_presentation_visible(document, parent, false).unwrap();
-        assert_eq!(acacia_ui_mount::presentation_visible(document, child), Ok(true));
+        acacia_ui_mount::set_presentation_hidden(document, parent, true).unwrap();
+        assert_eq!(acacia_ui_mount::presentation_hidden(document, child), Ok(false));
     }
+    acacia_ui_mount::systems::style::ui_style_resolution_system(&mut world);
     expect_vis(&world, "gate-child", false).unwrap();
     assert!(expect_vis(&world, "gate-child", true).is_err());
     assert!(

@@ -103,7 +103,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
             .dom()
             .query_selector(r#"[part="alpha"]"#)
             .expect("the alpha strip");
-        assert!(view.is_visible(strip), "`alpha` shows the alpha strip");
+        assert!(!view.is_hidden(strip), "`alpha` shows the alpha strip");
     }
 
     hold_keys(&mut world, &["ArrowLeft"]);
@@ -124,7 +124,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
         let state = canvas(&world, entity);
         assert_eq!(picker::open_owner(&state), Some(plain));
         let strip = state.dom().query_selector(r#"[part="alpha"]"#).unwrap();
-        assert!(!state.view().is_visible(strip), "no alpha strip without `alpha`");
+        assert!(state.view().is_hidden(strip), "no alpha strip without `alpha`");
     }
 }
 

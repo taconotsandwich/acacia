@@ -244,9 +244,9 @@ impl UIPresentationCommands {
         self.set_control(element, UIPropertyId::ENABLED, flag(enabled))
     }
 
-    /// Read whether an element is visible.
-    pub fn get_visible(&mut self, element: UIElementId) -> UICommandId {
-        self.get_control(element, UIPropertyId::VISIBLE)
+    /// Read whether an element carries the HTML `hidden` attribute.
+    pub fn get_hidden(&mut self, element: UIElementId) -> UICommandId {
+        self.get_control(element, UIPropertyId::HIDDEN)
     }
 
     /// Read whether an element or one of its descendants holds UI focus.
@@ -254,9 +254,9 @@ impl UIPresentationCommands {
         self.get_control(element, UIPropertyId::FOCUS_WITHIN)
     }
 
-    /// Write whether an element is visible.
-    pub fn set_visible(&mut self, element: UIElementId, visible: bool) -> UICommandId {
-        self.set_control(element, UIPropertyId::VISIBLE, flag(visible))
+    /// Set or remove the HTML `hidden` attribute on an element.
+    pub fn set_hidden(&mut self, element: UIElementId, hidden: bool) -> UICommandId {
+        self.set_control(element, UIPropertyId::HIDDEN, flag(hidden))
     }
 
     /// Read an element's selected index.

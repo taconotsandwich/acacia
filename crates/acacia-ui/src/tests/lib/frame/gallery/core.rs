@@ -609,13 +609,13 @@ pub(super) fn bindings() {
     assert!(state.is_checked(node("toggle")));
     assert_eq!(state.value_at(node("input"), "readonly"), Some("true"));
     assert!(state.is_disabled(node("toggle")));
-    assert!(!state.is_visible_at(node("panel")));
+    assert!(state.is_hidden_at(node("panel")));
     assert!(state.classes_at(node("panel")).iter().any(|name| name == "ready"));
     assert_eq!(state.value_at(node("image"), "src"), Some(image.to_string().as_str()));
     assert_eq!(state.selection_at(node("single")).keys, [UISelectionKey::Integer(42)]);
     assert_eq!(state.selection_at(node("multiple")).keys, [UISelectionKey::Integer(5)]);
-    // Verify both directions of `!` and `disabled`/`hidden` inversion, while
-    // direct presentation setters stay uninverted (`ENABLED` / `VISIBLE`).
+    // Verify both directions of `!` and `disabled` inversion, while `hidden`
+    // and direct presentation setters stay uninverted (`ENABLED` / `HIDDEN`).
     let mut inv = resolved(
         r#"<!DOCTYPE html><html><body>
 <button id="busy-btn" acacia-bind-disabled="busy"></button>
@@ -631,14 +631,14 @@ pub(super) fn bindings() {
     let box_node = inv.dom().query_selector("#hid-box").unwrap();
     let chk = inv.dom().query_selector("#chk").unwrap();
     assert!(inv.is_disabled(btn));
-    assert!(!inv.is_visible_at(box_node));
+    assert!(inv.is_hidden_at(box_node));
     assert!(!inv.is_checked(chk));
     for (slot, val) in [("busy", false), ("hid", false), ("off", false)] {
         acacia_ui_mount::set_presentation_binding(&mut inv, UIBindingId::from_name(slot), UIBindingValue::boolean(val))
             .unwrap();
     }
     assert!(!inv.is_disabled(btn));
-    assert!(inv.is_visible_at(box_node));
+    assert!(!inv.is_hidden_at(box_node));
     assert!(inv.is_checked(chk));
     select_options::select_presentation_and_binding_writes_resolve_both_facets_and_refuse_unknown_keys();
     read_only_binding_preserves_copy_and_applies_to_pending_paste();

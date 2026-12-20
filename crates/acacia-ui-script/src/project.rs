@@ -21,8 +21,8 @@ use super::value::{collection_key, wire_value};
 use acacia_ui_mount::mounted::{MountedUIInstance, UIDocumentStore};
 use acacia_ui_mount::presentation::{
     FocusPath, focus_paths, presentation_binding, presentation_checked, presentation_element_rect,
-    presentation_enabled, presentation_number, presentation_selected_index, presentation_selected_keys,
-    presentation_text, presentation_visible,
+    presentation_enabled, presentation_hidden, presentation_number, presentation_selected_index,
+    presentation_selected_keys, presentation_text,
 };
 use acacia_ui_mount::systems::{canvas_window_frame, scroll};
 
@@ -138,7 +138,7 @@ fn project_element(
         element,
         mounted_generation: state.generation(),
         enabled: UIBool::new(presentation_enabled(state, element).unwrap_or(false)),
-        visible: UIBool::new(presentation_visible(state, element).unwrap_or(false)),
+        visible: UIBool::new(!presentation_hidden(state, element).unwrap_or(true)),
         focus_within: UIBool::new(focus.iter().any(|path| path.contains(element))),
         value: element_value(state, element, out),
         selected_index: UIOptionI64::from(presentation_selected_index(state, element).unwrap_or_default()),

@@ -143,27 +143,20 @@ pub(crate) fn set_enabled_at(state: &mut MountedUIInstance, node: u32, enabled: 
     true
 }
 
-/// Whether the runtime gate on an element is open.
-///
-/// This answers the gate, not what the element resolves to: an element the
-/// author hid with `display: none` or `visibility: hidden` reports the gate it
-/// was given, so a write and the read after it agree.
-pub fn presentation_visible(state: &MountedUIInstance, element: UIElementId) -> Result<bool, UICommandError> {
+/// Whether an element carries the HTML `hidden` attribute.
+pub fn presentation_hidden(state: &MountedUIInstance, element: UIElementId) -> Result<bool, UICommandError> {
     let node = element_node(state, element, UICommandError::WrongValueKind)?;
-    Ok(state.is_visible_at(node))
+    Ok(state.is_hidden_at(node))
 }
 
-/// Show or hide an element at runtime, reporting whether it changed.
-///
-/// Hiding takes the element and everything under it out of layout, paint,
-/// hit-testing and the semantic tree. Showing removes the runtime gate and
-/// nothing else: an element the author hid stays hidden.
-pub fn set_presentation_visible(
+/// Set or remove the HTML `hidden` attribute on an element, reporting whether
+/// it changed.
+pub fn set_presentation_hidden(
     state: &mut MountedUIInstance,
     element: UIElementId,
-    visible: bool,
+    hidden: bool,
 ) -> Result<bool, UICommandError> {
     let node = element_node(state, element, UICommandError::PropertyNotWritable)?;
     let mut live = state.live_node_mut(node).ok_or(crate::UIHandleRefusal::Stale)?;
-    Ok(live.set_visible(visible))
+    Ok(live.set_hidden(hidden))
 }

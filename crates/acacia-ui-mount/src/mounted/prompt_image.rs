@@ -24,11 +24,11 @@ impl MountedUIInstance {
                 let image = existing.unwrap_or_else(|| self.create_prompt_image(kbd));
                 self.set_value_slot(image, "src", src);
                 self.set_value_slot(image, "alt", alt);
-                self.set_visible_slot(image, true);
+                self.set_hidden_slot(image, false);
                 true
             }
             (None, Some(image)) => {
-                self.set_visible_slot(image, false);
+                self.set_hidden_slot(image, true);
                 self.clear_value_slot(image, "src");
                 self.clear_value_slot(image, "alt");
                 false
