@@ -26,7 +26,7 @@ Package: `acacia-core`, `acacia-input`, `acacia-window`. Zone: runtime.
 | `layout` | `LayoutFile`, `LayoutTable`, `Layout`, `ResolvedControl`, `LayoutError` |
 | `types` | `InputValue`, `InputValueKind`, `ActionPhase`, `ActionType`, custom value schemas, `GamepadModel`, `InputControlBindingKind` |
 | `cursor`, `pointer` | `CursorState`, `CursorIcon`, `WindowCursorImage`; `PointerCapabilities` and `PointerOperation` |
-| `window_feed` | `WindowFramesFeed` and its per-window `WindowFeedFrame` records |
+| `window_feed` | `WindowFramesFeed`, its per-window `WindowFeedFrame` records, and `WINDOW_INPUT_FEED_SET` |
 | `key_labels`, `hash` | `KeyLabels` over a US fallback; the fixed-seed `HashMap` and `HashSet` |
 
 ## Key types
@@ -53,8 +53,9 @@ Package: `acacia-core`, `acacia-input`, `acacia-window`. Zone: runtime.
 - `WindowFramesFeed`: a window-neutral snapshot of each window's pointer,
   wheel, key and text events (a pointer edge says whether the platform
   cancelled the press), with the platform's double-click limits
-  (`FeedDoubleClick`). `acacia-window` writes it and `acacia-input` reads
-  it. The key records share one sequence and text preserves key origin.
+  (`FeedDoubleClick`). `acacia-window` writes it in `WINDOW_INPUT_FEED_SET`
+  and `acacia-input` and `acacia-ui-input` read it. The key records share
+  one sequence and text preserves key origin.
 - `CursorState`: the cursor each window should show. `acacia-input`
   writes the requests and the window backend drains and applies them.
 
@@ -87,8 +88,9 @@ Package: `acacia-core`, `acacia-input`, `acacia-window`. Zone: runtime.
   under `layout-files`.
 - Must not depend on `acacia-input`, `acacia-window` or `acacia-winit`,
   which depend on it.
-- Dependents: `acacia-input`, `acacia-window`, `acacia-winit`;
-  `acacia-script-host` and `acacia-editor-rs` for `Key`.
+- Dependents: `acacia-input`, `acacia-window`, `acacia-winit`,
+  `acacia-ui-input`, `acacia-ui`; `acacia-script-host` and
+  `acacia-editor-rs` for `Key`.
 
 ## Features
 
@@ -106,5 +108,5 @@ Package: `acacia-core`, `acacia-input`, `acacia-window`. Zone: runtime.
 ## Entry points
 
 - None; the crate is a library of types. `acacia-input` re-exports its
-  `control_path`, `cursor`, `hash`, `layout`, `pointer`, `provider`, `raw`
-  and `types` modules and `Key`.
+  `control_path`, `cursor`, `hash`, `layout`, `pointer`, `provider`, `raw`,
+  `types` and `window_feed` modules and `Key`.

@@ -1,5 +1,5 @@
-use acacia_ui_api::input_port::{UIInputComposition, UIInputTextEvent};
 use acacia_ui_text::TextComposition;
+use acacia_window::TextInputPurpose;
 
 use super::*;
 use acacia_ui_mount::systems::controls::field_edit::{apply_op, clear_text_composition};
@@ -14,56 +14,36 @@ use acacia_ui_mount::systems::controls::field_edit::{apply_op, clear_text_compos
 /// answer at once, in the frame focus moved in, so whatever runs after input in
 /// that frame -- a script deciding whether a key belongs to a field -- reads
 /// the focus the press just gave.
-/// Infer semantic [`UITextInputPurpose`] from HTML `<input>`/`<textarea>` `type` or `inputmode`.
-pub fn element_text_input_purpose(
-    view: acacia_ui_mount::mounted::MountedDom<'_>,
-    control: u32,
-) -> acacia_ui_api::input_port::UITextInputPurpose {
-    use acacia_ui_api::input_port::UITextInputPurpose;
+/// Infer semantic [`TextInputPurpose`] from HTML `<input>`/`<textarea>` `type` or `inputmode`.
+pub fn element_text_input_purpose(view: acacia_ui_mount::mounted::MountedDom<'_>, control: u32) -> TextInputPurpose {
     if view
         .value(control, "type")
         .is_some_and(|v| v.trim().eq_ignore_ascii_case("password"))
     {
-        return UITextInputPurpose::Password;
+        return TextInputPurpose::Password;
     }
     if let Some(mode) = view.value(control, "inputmode").map(|s| s.trim().to_ascii_lowercase()) {
         return match mode.as_str() {
-            "numeric" => UITextInputPurpose::Number,
-            "decimal" => UITextInputPurpose::Decimal,
-            "tel" => UITextInputPurpose::Phone,
-            "email" => UITextInputPurpose::Email,
-            "url" => UITextInputPurpose::Url,
-            "search" => UITextInputPurpose::Search,
-            _ => UITextInputPurpose::Text,
+            "numeric" => TextInputPurpose::Number,
+            "decimal" => TextInputPurpose::Decimal,
+            "tel" => TextInputPurpose::Phone,
+            "email" => TextInputPurpose::Email,
+            "url" => TextInputPurpose::Url,
+            "search" => TextInputPurpose::Search,
+            _ => TextInputPurpose::Text,
         };
     }
     if let Some(kind) = view.value(control, "type").map(|s| s.trim().to_ascii_lowercase()) {
         return match kind.as_str() {
-            "number" => UITextInputPurpose::Number,
-            "email" => UITextInputPurpose::Email,
-            "url" => UITextInputPurpose::Url,
-            "search" => UITextInputPurpose::Search,
-            "tel" => UITextInputPurpose::Phone,
-            _ => UITextInputPurpose::Text,
+            "number" => TextInputPurpose::Number,
+            "email" => TextInputPurpose::Email,
+            "url" => TextInputPurpose::Url,
+            "search" => TextInputPurpose::Search,
+            "tel" => TextInputPurpose::Phone,
+            _ => TextInputPurpose::Text,
         };
     }
-    UITextInputPurpose::Text
-}
-
-pub(super) fn to_window_purpose(
-    purpose: acacia_ui_api::input_port::UITextInputPurpose,
-) -> acacia_window::TextInputPurpose {
-    use acacia_ui_api::input_port::UITextInputPurpose as P;
-    match purpose {
-        P::Text => acacia_window::TextInputPurpose::Text,
-        P::Number => acacia_window::TextInputPurpose::Number,
-        P::Decimal => acacia_window::TextInputPurpose::Decimal,
-        P::Email => acacia_window::TextInputPurpose::Email,
-        P::Url => acacia_window::TextInputPurpose::Url,
-        P::Password => acacia_window::TextInputPurpose::Password,
-        P::Search => acacia_window::TextInputPurpose::Search,
-        P::Phone => acacia_window::TextInputPurpose::Phone,
-    }
+    TextInputPurpose::Text
 }
 
 pub(super) fn sync_window_text_input(
@@ -71,11 +51,11 @@ pub(super) fn sync_window_text_input(
     window: acacia_window::WindowId,
     any_focused_input: bool,
     candidate_area: Option<acacia_core::Rect>,
-    purpose: acacia_ui_api::input_port::UITextInputPurpose,
+    purpose: TextInputPurpose,
 ) {
     let claim = any_focused_input.then_some(acacia_window::TextInputClaim {
         candidate_area,
-        purpose: to_window_purpose(purpose),
+        purpose,
     });
     acacia_window::claim_text_input(world, window, acacia_window::TextInputOwner::UI, claim);
 }

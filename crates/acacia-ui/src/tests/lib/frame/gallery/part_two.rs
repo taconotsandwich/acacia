@@ -3,9 +3,6 @@ use acacia_app::App;
 use acacia_core::AssetId;
 use acacia_input::{InputPlugin, InputResource};
 use acacia_loader::Handle;
-use acacia_ui_api::input_port::{
-    UIInputDeviceKind, UIInputKeyStep, UIInputPointerStep, UIInputPort, UIInputWindowFrame, UITextInputPurpose,
-};
 use acacia_ui_core::CompiledUIDocument;
 use acacia_ui_mount::{
     CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas, UIDocumentAssets, UIDocumentStore,
@@ -30,9 +27,6 @@ fn gallery_app() -> App {
     });
     app.add_plugin(InputPlugin);
     app.add_plugin(UIPlugin);
-    if !app.world.resources().contains::<UIInputPort>() {
-        app.add_resource(UIInputPort::default());
-    }
     app
 }
 
@@ -271,7 +265,48 @@ fn part_two_gallery_input_prompt() {
 
 #[test]
 fn part_two_gallery_on_screen_keyboard_and_keyboard_inset_env() {
+    use std::sync::{Arc, Mutex};
+
+    use acacia_input::provider::{ControlInfo, InputDeviceDescription, InputProvider};
+    use acacia_input::types::InputControlBindingKind;
+    use acacia_input::{InputDeviceId, InputValue, QueuedInputEvent};
+
+    struct PadProvider {
+        devices: Vec<InputDeviceDescription>,
+        queue: Arc<Mutex<Vec<QueuedInputEvent>>>,
+    }
+
+    impl InputProvider for PadProvider {
+        fn poll(
+            &mut self,
+            events: &mut Vec<acacia_input::RawInputEvent>,
+            _text_events: &mut Vec<acacia_input::raw::TextInputEvent>,
+            controls: &mut acacia_input::ControlPathInterner,
+        ) {
+            let mut guard = self.queue.lock().unwrap();
+            events.extend(guard.drain(..).map(|ev| ev.intern(controls)));
+        }
+        fn devices(&self) -> &[InputDeviceDescription] {
+            &self.devices
+        }
+        fn set_haptics(&mut self, _: InputDeviceId, _: f32, _: f32, _: f32) {}
+        fn stop_haptics(&mut self, _: InputDeviceId) {}
+    }
+
     let mut app = gallery_app();
+    let queue = Arc::new(Mutex::new(Vec::<QueuedInputEvent>::new()));
+    app.world
+        .resource_mut::<InputResource>()
+        .set_provider(Box::new(PadProvider {
+            devices: vec![InputDeviceDescription {
+                id: InputDeviceId(2),
+                layout: "Gamepad".into(),
+                name: "Gamepad".to_owned(),
+                platform_user: None,
+                controls: vec![ControlInfo::new("South", InputControlBindingKind::Button)],
+            }],
+            queue: Arc::clone(&queue),
+        }));
     let entity = spawn_gallery_canvas(
         &mut app,
         r#"<!DOCTYPE html><html><head><style>
@@ -300,31 +335,18 @@ fn part_two_gallery_on_screen_keyboard_and_keyboard_inset_env() {
         email_elem,
     )
     .unwrap();
+    app.update();
 
     // Focus claim reports Email purpose & gamepad UI/Submit opens modal OSK with env(keyboard-inset-bottom).
-    app.world.resource_mut::<UIInputPort>().frames = vec![UIInputWindowFrame {
-        window: PRIMARY_WINDOW_ID.0,
-        scale_factor: 1.0,
-        focus_lost: false,
-        held_modifiers: acacia_ui_api::UIActionModifiers::EMPTY,
-        start: UIInputPointerStep::new(Vec::new()),
-        pointer_steps: vec![UIInputPointerStep::new(Vec::new())],
-        key_steps: vec![UIInputKeyStep {
-            submit: true,
-            submit_activate: true,
-            ..Default::default()
-        }],
-        active_device_kind: UIInputDeviceKind::Gamepad,
-        active_scheme: Some("Xbox".to_owned()),
-    }];
-    acacia_ui_input::ui_input_system(&mut app.world);
+    queue.lock().unwrap().push(QueuedInputEvent {
+        device_id: InputDeviceId(2),
+        control_path: "Gamepad/South".into(),
+        value: InputValue::Bool(true),
+    });
+    app.update();
     assert_eq!(
         app.world.resource::<WindowState>().text_input_purpose,
         TextInputPurpose::Email
-    );
-    assert_eq!(
-        app.world.resource::<UIInputPort>().reports[0].text_input_purpose,
-        UITextInputPurpose::Email
     );
     assert!(
         app.world
@@ -333,6 +355,11 @@ fn part_two_gallery_on_screen_keyboard_and_keyboard_inset_env() {
     );
 
     // Next frame update computes #hud padding-bottom from env(keyboard-inset-bottom).
+    queue.lock().unwrap().push(QueuedInputEvent {
+        device_id: InputDeviceId(2),
+        control_path: "Gamepad/South".into(),
+        value: InputValue::Bool(false),
+    });
     app.update();
     assert_eq!(
         app.world

@@ -10,11 +10,11 @@ use crate::devices::PhysicalDevices;
 use crate::users::UserRegistry;
 use acacia_app::{App, Plugin};
 use acacia_ecs::system::param::EventWriter;
-use acacia_ecs::{Event, Phase, Resource, ScheduleNodeKey};
-use acacia_ui_api::input_port::{
-    INPUT_EARLY_UI_CONTEXT_SYNC_SET, INPUT_LATE_UI_CONTEXT_SYNC_SET, INPUT_POLL_SET, UI_EARLY_CURSOR_SYNC_SET,
-    UI_EARLY_INPUT_SET, UI_LATE_CONTEXT_CLAIMS_SET, UI_LATE_CURSOR_SYNC_SET, UI_WINDOW_INPUT_FEED_SET, UIInputPort,
-};
+use acacia_ecs::{Event, Phase, Resource};
+use acacia_input_core::window_feed::WINDOW_INPUT_FEED_SET;
+
+/// EarlyUpdate schedule set where `acacia-input` polls and reduces input state.
+pub const INPUT_POLL_SET: &str = "input_poll";
 
 #[cfg(feature = "action-maps")]
 use crate::config::InputConfig;
@@ -193,11 +193,11 @@ pub struct InputResource {
     text_input_claimed: bool,
     pub gestures: std::sync::Arc<std::sync::Mutex<crate::gesture::GestureRecognizer>>,
     pub(crate) multi_tap: crate::multi_tap::PointerMultiTapTracker,
-    pub(crate) ui_port_installed: bool,
+    pub(crate) ui_actions_enabled: bool,
     #[cfg(feature = "action-maps")]
-    pub(crate) prev_ui_nav_direction: Option<acacia_ui_api::navigation::UIFocusDirection>,
+    pub(crate) prev_ui_nav_direction: Option<crate::ui_bridge::UINavigateDirection>,
     #[cfg(not(feature = "action-maps"))]
-    pub(crate) fallback_cursor_contexts: Vec<crate::ui_port_sync::FallbackCursorEntry>,
+    pub(crate) fallback_cursor_contexts: Vec<crate::ui_bridge::FallbackCursorEntry>,
     pub(crate) known_cursor_windows: HashSet<u64>,
     pub(crate) custom_cursor_images: bool,
     scratch: InputScratch,
@@ -277,7 +277,7 @@ impl InputResource {
             text_input_claimed: false,
             gestures: std::sync::Arc::new(std::sync::Mutex::new(crate::gesture::GestureRecognizer::new())),
             multi_tap: crate::multi_tap::PointerMultiTapTracker::default(),
-            ui_port_installed: false,
+            ui_actions_enabled: false,
             #[cfg(feature = "action-maps")]
             prev_ui_nav_direction: None,
             #[cfg(not(feature = "action-maps"))]
@@ -344,7 +344,7 @@ impl InputResource {
         self.users
             .update_config(prepared.log_capacity, prepared.accessibility_config);
         self.simulate_touch = prepared.simulate_touch;
-        if self.ui_port_installed {
+        if self.ui_actions_enabled {
             crate::ui_actions::ensure_ui_action_map(&mut self.action_maps);
         }
         self.refresh_user_schemes();
@@ -444,7 +444,6 @@ pub fn input_poll(
     mut cursor: Option<acacia_ecs::system::param::ResMut<crate::cursor::CursorState>>,
     pointer_caps: Option<acacia_ecs::system::param::Res<crate::pointer::PointerCapabilities>>,
     feed: Option<acacia_ecs::system::param::Res<acacia_input_core::window_feed::WindowFramesFeed>>,
-    mut ui_port: Option<acacia_ecs::system::param::ResMut<acacia_ui_api::input_port::UIInputPort>>,
     mut engine_events: Option<acacia_ecs::system::param::ResMut<acacia_events::EngineEventQueue>>,
     (mut connected, mut disconnected): (EventWriter<DeviceConnectedEvent>, EventWriter<DeviceDisconnectedEvent>),
     #[cfg(feature = "action-maps")] (mut unpaired_uses, mut rebind_finished, mut action_events, mut scheme_changes): (
@@ -459,11 +458,7 @@ pub fn input_poll(
             input.add_provider(provider);
         }
     }
-    let ui_active = input.ui_port_installed
-        || ui_port
-            .as_deref()
-            .is_some_and(|port| port.ui_installed || !port.reports.is_empty());
-    if ui_active {
+    if input.ui_actions_enabled {
         input.enable_ui_actions();
     }
     let delta = time.as_deref().map_or(0.0, |time| f64::from(time.delta_secs()));
@@ -474,9 +469,10 @@ pub fn input_poll(
     if let Some(caps) = pointer_caps {
         input.custom_cursor_images = caps.custom_images;
     }
-    if let Some(port) = ui_port.as_deref_mut().filter(|_| ui_active) {
-        input.sync_ui_port(feed.as_deref(), port);
-    } else if let Some(feed) = feed.as_deref() {
+    if let Some(feed) = feed.as_deref() {
+        input
+            .multi_tap
+            .set_thresholds(feed.double_click.interval_secs, feed.double_click.slop_logical);
         for win in &feed.windows {
             input.known_cursor_windows.insert(win.window);
             if let Ok(mut rec) = input.gestures.lock() {
@@ -581,9 +577,6 @@ impl Plugin for InputPlugin {
         {
             app.add_resource(acacia_input_core::window_feed::WindowFramesFeed::default());
         }
-        if app.world.get_resource::<UIInputPort>().is_none() {
-            app.add_resource(UIInputPort::default());
-        }
         app.add_event::<DeviceConnectedEvent>();
         app.add_event::<DeviceDisconnectedEvent>();
         #[cfg(feature = "action-maps")]
@@ -593,47 +586,12 @@ impl Plugin for InputPlugin {
             app.add_event::<InputUnpairedDeviceUse>();
             app.add_event::<crate::InputRebindFinished>();
         }
-        const INPUT_EARLY_SYNC_KEY: ScheduleNodeKey = ScheduleNodeKey::new(u64::from_be_bytes(*b"ACINPUT\0"), 0);
-        const INPUT_LATE_SYNC_KEY: ScheduleNodeKey = ScheduleNodeKey::new(u64::from_be_bytes(*b"ACINPUT\0"), 1);
-
         app.schedule
             .add_system_to_set(Phase::EarlyUpdate, INPUT_POLL_SET, input_poll);
-        app.schedule.upsert_exclusive_system(
-            Phase::EarlyUpdate,
-            INPUT_EARLY_SYNC_KEY,
-            INPUT_EARLY_UI_CONTEXT_SYNC_SET,
-            crate::sync_world_ui_context_and_cursor,
-        );
         app.schedule
-            .configure_set_order(Phase::EarlyUpdate, UI_WINDOW_INPUT_FEED_SET, INPUT_POLL_SET);
+            .configure_set_order(Phase::EarlyUpdate, WINDOW_INPUT_FEED_SET, INPUT_POLL_SET);
         app.schedule
             .configure_set_order(Phase::EarlyUpdate, INPUT_POLL_SET, "script_network_pump");
-        app.schedule
-            .configure_set_order(Phase::EarlyUpdate, INPUT_POLL_SET, UI_EARLY_INPUT_SET);
-        app.schedule
-            .configure_set_order(Phase::EarlyUpdate, UI_EARLY_INPUT_SET, INPUT_EARLY_UI_CONTEXT_SYNC_SET);
-        app.schedule.configure_set_order(
-            Phase::EarlyUpdate,
-            INPUT_EARLY_UI_CONTEXT_SYNC_SET,
-            UI_EARLY_CURSOR_SYNC_SET,
-        );
-
-        app.schedule.upsert_exclusive_system(
-            Phase::LateUpdate,
-            INPUT_LATE_SYNC_KEY,
-            INPUT_LATE_UI_CONTEXT_SYNC_SET,
-            crate::sync_world_ui_context_and_cursor,
-        );
-        app.schedule.configure_set_order(
-            Phase::LateUpdate,
-            UI_LATE_CONTEXT_CLAIMS_SET,
-            INPUT_LATE_UI_CONTEXT_SYNC_SET,
-        );
-        app.schedule.configure_set_order(
-            Phase::LateUpdate,
-            INPUT_LATE_UI_CONTEXT_SYNC_SET,
-            UI_LATE_CURSOR_SYNC_SET,
-        );
         app.add_resource(InputPluginInstalled);
     }
 }

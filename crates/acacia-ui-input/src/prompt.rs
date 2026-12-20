@@ -1,28 +1,28 @@
 //! Synchronizes `<kbd acacia-input-action>` elements with resolved binding names
-//! and device glyph assets from [`UIInputPort`]: the name is the prompt's text
+//! and device glyph assets from [`InputResource`]: the name is the prompt's text
 //! and the glyph is an `<img>` child.
 
 use acacia_ecs::World;
-use acacia_ui_api::input_port::{UIInputDeviceKind, UIInputPort, UIInputPromptInfo};
+use acacia_input::InputResource;
+use acacia_input::ui_bridge::{ActionPromptInfo, InputDeviceKind};
 use acacia_ui_layout::DirtyFlags;
+use acacia_ui_mount::mounted::{MountedUIInstance, UIDocumentStore};
 
-use crate::mounted::{MountedUIInstance, UIDocumentStore};
-
-/// Update all mounted `<kbd acacia-input-action>` nodes from the active [`UIInputPort`] snapshot.
+/// Update all mounted `<kbd acacia-input-action>` nodes directly from [`InputResource`].
 pub fn ui_input_prompt_sync_system(world: &mut World) {
     let resources = world.resources();
-    let Some(port) = resources.borrow::<UIInputPort>() else {
+    let Some(input) = resources.borrow::<InputResource>() else {
         return;
     };
     let Some(mut store) = resources.borrow_mut::<UIDocumentStore>() else {
         return;
     };
     for (_entity, state) in store.iter_mut() {
-        sync_canvas_prompts(state, &port);
+        sync_canvas_prompts(state, &input);
     }
 }
 
-fn sync_canvas_prompts(state: &mut MountedUIInstance, port: &UIInputPort) {
+fn sync_canvas_prompts(state: &mut MountedUIInstance, input: &InputResource) {
     state.for_each_live_node_mut(|mut live| {
         let node_idx = live.index();
         let (action, scheme) = {
@@ -41,14 +41,14 @@ fn sync_canvas_prompts(state: &mut MountedUIInstance, port: &UIInputPort) {
                 .map(str::to_owned);
             (action, scheme)
         };
-        let resolved: Option<&UIInputPromptInfo> = (!action.is_empty())
-            .then(|| port.resolve_prompt(&action, scheme.as_deref()))
+        let resolved: Option<ActionPromptInfo> = (!action.is_empty())
+            .then(|| input.resolve_action_prompt(&action, scheme.as_deref()))
             .flatten();
 
         let (display_name, control_path, device_kind, glyph_key) = match resolved {
             Some(info) => {
                 let text = if !info.display_name.is_empty() {
-                    info.display_name.clone()
+                    info.display_name
                 } else {
                     fallback_name(info.control_path.as_deref(), &action)
                 };
@@ -57,7 +57,7 @@ fn sync_canvas_prompts(state: &mut MountedUIInstance, port: &UIInputPort) {
                     .map(|bytes| uuid::Uuid::from_bytes(bytes).to_string());
                 (
                     text,
-                    info.control_path.as_deref().unwrap_or("").to_owned(),
+                    info.control_path.unwrap_or_default(),
                     device_kind_slug(info.device_kind),
                     glyph_key,
                 )
@@ -65,7 +65,7 @@ fn sync_canvas_prompts(state: &mut MountedUIInstance, port: &UIInputPort) {
             None => (
                 fallback_name(None, &action),
                 String::new(),
-                device_kind_slug(port.active_device_kind()),
+                device_kind_slug(input.active_device_kind()),
                 None,
             ),
         };
@@ -83,12 +83,12 @@ fn sync_canvas_prompts(state: &mut MountedUIInstance, port: &UIInputPort) {
     });
 }
 
-fn device_kind_slug(kind: UIInputDeviceKind) -> &'static str {
+fn device_kind_slug(kind: InputDeviceKind) -> &'static str {
     match kind {
-        UIInputDeviceKind::KeyboardMouse => "keyboard",
-        UIInputDeviceKind::Gamepad => "gamepad",
-        UIInputDeviceKind::Touch => "touch",
-        UIInputDeviceKind::Other => "other",
+        InputDeviceKind::KeyboardMouse => "keyboard",
+        InputDeviceKind::Gamepad => "gamepad",
+        InputDeviceKind::Touch => "touch",
+        InputDeviceKind::Other => "other",
     }
 }
 

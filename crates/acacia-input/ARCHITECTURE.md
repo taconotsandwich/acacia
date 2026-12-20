@@ -1,8 +1,8 @@
 # acacia-input
 
 The engine's input pipeline: it polls providers into raw device state,
-resolves each user's action maps into actions, and feeds UI input,
-gestures and cursors, all from one `input_poll` system.
+resolves each user's action maps into actions, and provides the gesture,
+cursor and UI arbitration services `acacia-ui-input` reads alongside `input_poll`.
 
 Package: `acacia-input`. Zone: runtime.
 
@@ -14,9 +14,10 @@ Package: `acacia-input`. Zone: runtime.
   control schemes into per-user actions; records them in an intent log.
 - Runs rebinding, binding overrides, device pairing, haptics, fixed-step
   frames and frame snapshots.
-- Bridges window frames to the UI input port and resolves window cursors.
-  The bridge preserves text origin and gives each key its own ordered step.
-  Play input accepts unidentified key transitions reported by the window.
+- Provides surface gesture recognition, UI action arbitration and prompt
+  resolution, and window cursor resolution over `WindowFramesFeed` and
+  `CursorState`. Play input accepts unidentified key transitions reported
+  by the window.
 - Ships the gilrs gamepad provider and the built-in device layouts.
 
 ## Layout
@@ -30,7 +31,7 @@ Package: `acacia-input`. Zone: runtime.
 | `context`, `accessibility`, `users`, `intent_log`, `snapshot` | `ContextStack`; accessibility modes; per-user state; the `IntentLog`; `FrameInput` capture and inject |
 | `rebind`, `fixed`, `controls` | Interactive rebinding and overrides; fixed-step frame history; the handle types `#[controls]` emits |
 | `injection` | `InputQueue`, the handle to a queued provider that play sessions and tests fill from `PendingInput`; injected-control validators |
-| `gesture`, `multi_tap`, `ui_port_sync`, `ui_actions`, `text_edit_keys` | Tap, pan and pinch recognition, which a cancelled contact ends without a tap; click counts within the platform's double-click limits; the `UIInputPort` bridge (wheel units, cancelled presses, the context-menu key); the default "UI" map; keys a text claim keeps |
+| `gesture`, `multi_tap`, `ui_bridge`, `ui_actions`, `text_edit_keys` | Tap, pan and pinch recognition (a cancelled contact ends without a tap) and per-window gameplay pan/pinch queues; click counts within the platform's double-click limits; UI context claims, cursor resolution, keyboard arbitration, intent polling and prompt lookup; the default "UI" map; keys a text claim keeps |
 | `provider_gilrs`, `provider_conformance` | `GilrsProvider`; descriptor checks any provider can run |
 | `src/script.rs` | Explicit opt-in script API re-exports |
 
@@ -40,7 +41,7 @@ Package: `acacia-input`. Zone: runtime.
   with `InputResource::new` or `with_config`; `add_provider` and
   `set_provider` install providers, `add_layouts` adds device layouts.
 - `InputPlugin`: inserts the resources, registers `InputSettings` and the
-  events, and schedules `input_poll` and the UI context sync.
+  events, and schedules `input_poll`.
 - `ActionMapSet`: the merged action maps and `ControlScheme`s; each
   `ActionMap` holds `ActionDef`s and their `Binding`s.
 - `UserState`: one user's paired devices, active scheme, context stack,
@@ -65,9 +66,9 @@ providers out of `PendingInputProviders`, then `poll_tick`:
    its device, folds devices into `raw_state` and samples user bindings.
 5. Completes each user's frame: interactions, phases, the intent log.
 
-Then it syncs the `UIInputPort` (or runs gameplay gestures without UI),
-publishes engine events, resolves window cursors into `CursorState`, and
-sends action, scheme, unpaired-use and rebind events.
+Then it runs gameplay gestures (when UI has not claimed pointer gestures),
+publishes engine events, resolves window cursors into `CursorState` when
+UI is absent, and sends action, scheme, unpaired-use and rebind events.
 
 ## Invariants and decisions
 
@@ -97,11 +98,10 @@ sends action, scheme, unpaired-use and rebind events.
 
 - `acacia-input-core` for the shared vocabulary; `glam` for gesture
   vectors; `acacia-app`, `acacia-ecs`, `acacia-events` for plugins,
-  resources and engine events; `acacia-ui-api` for `UIInputPort` and the
-  input sets; `acacia-binary` for settings values; `acacia-input-macros`
-  and `toml` under `action-maps`; `gilrs` under `gilrs`.
-- Must not depend on `acacia-window`, `acacia-ui`, `acacia-input-ffi` or
-  `acacia-input-editor`, which depend on it.
+  resources and engine events; `acacia-binary` for settings values;
+  `acacia-input-macros` and `toml` under `action-maps`; `gilrs` under `gilrs`.
+- Must not depend on `acacia-window`, `acacia-ui-api`, `acacia-ui`,
+  `acacia-input-ffi` or `acacia-input-editor`, which depend on it.
 - Dependents: `acacia-runtime`, `acacia`, `acacia-window`
   (`input-injection`), `acacia-ui`, `acacia-ui-input`, `acacia-input-ffi`,
   `acacia-input-editor`, `acacia-editor`, `acacia-build`.
@@ -132,7 +132,6 @@ sends action, scheme, unpaired-use and rebind events.
 
 ## Entry points
 
-- `InputPlugin`, which `acacia-runtime` installs, and `input_poll`.
-- `sync_world_ui_input_port`, `sync_world_ui_context_and_cursor`.
+- `InputPlugin`, which `acacia-runtime` installs, `INPUT_POLL_SET`, and `input_poll`.
 - `InputQueue::install` for injection; the `controls` attribute macro; `INPUT_ACTION_MAP_ASSET_TYPE`, the type name of an input map asset, which the catalog lists.
 - `script`: opt-in script surface re-exporting input action, map, context, rebind, gesture (`GesturePhase`, `PanGesture`, `PinchGesture`) and settings types, `InputResource`, `ControlId` and `Key` (from `acacia-input-core`).

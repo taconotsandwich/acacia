@@ -1,6 +1,5 @@
 use std::borrow::Cow;
 
-use acacia_ui_api::input_port::UIInputKeyTransition;
 use acacia_ui_mount::systems::push_node_event;
 
 use super::*;
@@ -26,7 +25,7 @@ pub(crate) fn key_defaults<'a>(
             text_events: keyboard
                 .text_events
                 .iter()
-                .filter(|event| !matches!(event, acacia_ui_api::input_port::UIInputTextEvent::KeyText(_)))
+                .filter(|event| !matches!(event, UIInputTextEvent::KeyText(_)))
                 .cloned()
                 .collect(),
             composition: keyboard.composition.clone(),

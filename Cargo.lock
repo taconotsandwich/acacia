@@ -3180,7 +3180,6 @@ dependencies = [
  "acacia-events",
  "acacia-input-core",
  "acacia-input-macros",
- "acacia-ui-api",
  "gilrs",
  "glam 0.34.2",
  "insta",
@@ -3321,6 +3320,7 @@ dependencies = [
  "acacia-launcher",
  "acacia-launcher-ui",
  "acacia-runtime",
+ "acacia-ui-mount",
  "acacia-window",
  "rfd",
  "tempfile",
@@ -6087,6 +6087,7 @@ dependencies = [
  "acacia-gpu",
  "acacia-image",
  "acacia-input",
+ "acacia-input-core",
  "acacia-inspection",
  "acacia-loader",
  "acacia-node",
@@ -6308,6 +6309,7 @@ dependencies = [
  "acacia-events",
  "acacia-image",
  "acacia-input",
+ "acacia-input-core",
  "acacia-loader",
  "acacia-ui-api",
  "acacia-ui-compiler",
@@ -6319,6 +6321,7 @@ dependencies = [
  "acacia-ui-style",
  "acacia-ui-text",
  "acacia-window",
+ "uuid",
 ]
 
 [[package]]

@@ -196,7 +196,7 @@ impl<'a> LiveNode<'a, &'a mut MountedUIInstance> {
 
     /// Show a glyph (asset key and alt text) in this prompt's image child, or hide the child when there is none, and
     /// say whether the child is shown.
-    pub(crate) fn set_prompt_glyph(&mut self, glyph: Option<(&str, &str)>) -> bool {
+    pub fn set_prompt_glyph(&mut self, glyph: Option<(&str, &str)>) -> bool {
         self.access.sync_prompt_image(self.index, glyph)
     }
 

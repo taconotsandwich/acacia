@@ -39,7 +39,7 @@ Package: `acacia-editor`. Zone: tooling.
   `current_editor_package_manifest` and `template_presets`, builds
   `LauncherState` with the boot's `EngineBuildIdentity`, opens the dark
   dark window maximized with its title and minimum size, and exposes
-  `LauncherState`, `UIInputPort` and the window resources
+  `LauncherState`, `UITextEditQueue` and the window resources
   (`WindowInputFrames`, `WindowCommands`, `WindowMenus`, `Windows`,
   `TextInputClaims`) to native scripts.
 
@@ -60,8 +60,8 @@ Package: `acacia-editor`. Zone: tooling.
 
 ## Dependencies
 
-- `acacia-launcher`, `acacia-launcher-ui`, `acacia-runtime` (features
-  `application`, `scripting-rs`, `acacia-ui`, `wgpu-alternative`),
+- `acacia-launcher`, `acacia-launcher-ui`, `acacia-ui-mount`, `acacia-runtime`
+  (features `application`, `scripting-rs`, `acacia-ui`, `wgpu-alternative`),
   `acacia-app`, `acacia-ecs`, `acacia-window` with
   `editor-native-dialogs`, `rfd`, `tracing`.
 

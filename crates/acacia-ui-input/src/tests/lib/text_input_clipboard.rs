@@ -41,13 +41,14 @@ fn copying_hands_the_selected_text_to_the_window() {
 
 #[test]
 fn pending_text_edits_drive_clipboard_selection_and_history_on_focused_field() {
-    use acacia_ui_api::input_port::{UIInputPort, UIInputTextEditCommand};
+    use acacia_ui_mount::{UITextEditCommand, UITextEditQueue};
     use acacia_window::{
         PRIMARY_WINDOW_ID, WindowClipboardOutcome, WindowClipboardResult, WindowCommand, WindowCommands, WindowEvent,
         WindowEventKind, WindowInputFrames,
     };
 
     let (mut world, entity) = input_canvas(FIELD_AND_BOX_DOC, 300, 100);
+    world.insert_resource(UITextEditQueue::default());
     let input = node_index(&world, entity, "#f");
     pointer_frame(&mut world, IN_FIELD, &["LeftButton"]);
     pointer_frame(&mut world, IN_FIELD, &[]);
@@ -57,52 +58,42 @@ fn pending_text_edits_drive_clipboard_selection_and_history_on_focused_field() {
     key_frame(&mut world, IN_FIELD, &[]);
     assert_eq!(field_text(&world, entity, input), "hello there");
 
-    {
-        let port = world.resource_mut::<UIInputPort>();
-        port.pending_text_edits
-            .push((PRIMARY_WINDOW_ID.0, UIInputTextEditCommand::Undo));
-    }
+    world
+        .resource_mut::<UITextEditQueue>()
+        .push(PRIMARY_WINDOW_ID, UITextEditCommand::Undo);
     ui_input_system(&mut world);
     // Typing that carries on from where the last character left the caret is
     // one run, so one step back takes back both chunks.
     assert_eq!(field_text(&world, entity, input), "");
 
-    {
-        let port = world.resource_mut::<UIInputPort>();
-        port.pending_text_edits
-            .push((PRIMARY_WINDOW_ID.0, UIInputTextEditCommand::Redo));
-    }
+    world
+        .resource_mut::<UITextEditQueue>()
+        .push(PRIMARY_WINDOW_ID, UITextEditCommand::Redo);
     ui_input_system(&mut world);
     assert_eq!(field_text(&world, entity, input), "hello there");
 
     world.resource_mut::<WindowCommands>().queue.clear();
     {
-        let port = world.resource_mut::<UIInputPort>();
-        port.pending_text_edits
-            .push((PRIMARY_WINDOW_ID.0, UIInputTextEditCommand::SelectAll));
-        port.pending_text_edits
-            .push((PRIMARY_WINDOW_ID.0, UIInputTextEditCommand::Copy));
+        let queue = world.resource_mut::<UITextEditQueue>();
+        queue.push(PRIMARY_WINDOW_ID, UITextEditCommand::SelectAll);
+        queue.push(PRIMARY_WINDOW_ID, UITextEditCommand::Copy);
     }
     ui_input_system(&mut world);
     assert_eq!(canvas(&world, entity).selection().range(), 0..11);
     assert_eq!(clipboard_writes(&world), vec!["hello there".to_owned()]);
 
     world.resource_mut::<WindowCommands>().queue.clear();
-    {
-        let port = world.resource_mut::<UIInputPort>();
-        port.pending_text_edits
-            .push((PRIMARY_WINDOW_ID.0, UIInputTextEditCommand::Cut));
-    }
+    world
+        .resource_mut::<UITextEditQueue>()
+        .push(PRIMARY_WINDOW_ID, UITextEditCommand::Cut);
     ui_input_system(&mut world);
     assert_eq!(clipboard_writes(&world), vec!["hello there".to_owned()]);
     assert_eq!(field_text(&world, entity, input), "");
 
     world.resource_mut::<WindowCommands>().queue.clear();
-    {
-        let port = world.resource_mut::<UIInputPort>();
-        port.pending_text_edits
-            .push((PRIMARY_WINDOW_ID.0, UIInputTextEditCommand::Paste));
-    }
+    world
+        .resource_mut::<UITextEditQueue>()
+        .push(PRIMARY_WINDOW_ID, UITextEditCommand::Paste);
     ui_input_system(&mut world);
     let request = world
         .resource::<WindowCommands>()

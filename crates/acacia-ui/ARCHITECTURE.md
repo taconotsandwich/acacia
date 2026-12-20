@@ -64,8 +64,9 @@ Package: `acacia-ui`. Zone: runtime.
 2. The presentation commands, snapshot and action cursor exist whether
    or not a script host is assembled, so a direct Rust caller and a
    script reach one surface.
-3. The plugin owns a `UIInputPort` when no input plugin made one, so a
-   headless or render-only world runs every UI system.
+3. The plugin installs `UITextEditQueue` and runs every UI input, prompt
+   and cursor system whether or not `InputPlugin` is present, so a headless
+   or render-only world runs every UI system.
 4. Script commands written in `Update` apply in the same frame, before
    style resolves; the snapshot publishes after layout settles.
 5. Dynamic image sources and frame pumps are CPU-side registries: a
@@ -80,9 +81,10 @@ Package: `acacia-ui`. Zone: runtime.
 
 - `acacia-ui-mount`, `acacia-ui-input`, `acacia-ui-script`,
   `acacia-ui-draw`, `acacia-ui-paint`, `acacia-ui-text`,
-  `acacia-ui-style`, `acacia-ui-core`, `acacia-ui-api`; `acacia-app`,
-  `acacia-ecs`, `acacia-events`, `acacia-node`, `acacia-loader`,
-  `acacia-render`, `acacia-window`, `acacia-inspection`,
+  `acacia-ui-style`, `acacia-ui-core`, `acacia-ui-api`,
+  `acacia-input` (`default-features = false`), `acacia-input-core`;
+  `acacia-app`, `acacia-ecs`, `acacia-events`, `acacia-node`,
+  `acacia-loader`, `acacia-render`, `acacia-window`, `acacia-inspection`,
   `acacia-binary`, `acacia-api-desc`, `acacia-core`; `cssparser`,
   `uuid`.
 - Must not depend on `acacia-editor`, `acacia-editor-host` or

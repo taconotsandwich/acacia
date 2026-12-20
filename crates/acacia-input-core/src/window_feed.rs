@@ -2,6 +2,9 @@
 
 use acacia_ecs::Resource;
 
+/// EarlyUpdate schedule set where window backends feed raw input frames.
+pub const WINDOW_INPUT_FEED_SET: &str = "ui_window_input_feed";
+
 /// Logical pixels scrolled per line-based wheel report, matching `acacia-window`.
 pub const WHEEL_LINE_PIXELS: f32 = 60.0;
 

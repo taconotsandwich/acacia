@@ -726,7 +726,6 @@ crates/acacia-ui-input/src/tests/lib/pointer_identity.rs	-	1
 crates/acacia-ui-input/src/tests/lib/popup_tooltip/arrow.rs	-	1
 crates/acacia-ui-input/src/tests/lib/press_focus.rs	-	1
 crates/acacia-ui-input/src/tests/lib/scrollbars.rs	-	2
-crates/acacia-ui-input/src/tests/lib/shortcuts.rs	-	6
 crates/acacia-ui-input/src/tests/lib/window_keyboard.rs	-	1
 crates/acacia-ui-input/src/tests/test_support/drag.rs	-	1
 crates/acacia-ui-input/src/tests/test_support/event_delivery.rs	-	1

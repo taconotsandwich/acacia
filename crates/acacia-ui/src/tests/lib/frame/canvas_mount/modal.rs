@@ -3,7 +3,7 @@
 // had focused lets go, its chords answer nothing, and a press on it focuses
 // nothing. Once the scope goes away, focus comes back to where it was.
 
-use super::input::{CONTROLS_DOC, ON_FIELD, input_world_of, mount_controls, press, sent, settle};
+use super::input::{ON_FIELD, input_world_of, mount_controls, press, sent, settle};
 use super::*;
 
 /// [`HOST_DOC`] whose menu holds an element that takes focus.
@@ -23,22 +23,12 @@ fn dialog_host() -> String {
     )
 }
 
-/// A host of [`menu_host`] with a canvas of [`CONTROLS_DOC`] mounted at its
-/// `#panel`.
+/// A host of [`menu_host`] with a controls canvas mounted at its `#panel`.
 fn menu_world() -> (World, acacia_core::Entity, acacia_core::Entity) {
     let (mut world, host) = input_world_of(&menu_host());
     let panel = element(&world, host, "panel");
     let child = mount_controls(&mut world, host, panel);
     (world, host, child)
-}
-
-/// Mount a canvas of `markup` at `element` of `host`.
-fn mount_doc(world: &mut World, host: acacia_core::Entity, element: UIElementId, markup: &str) -> acacia_core::Entity {
-    let child = world.spawn();
-    world.add_component(child, overlay(loaded(markup), OTHER_WINDOW));
-    world.add_component(child, UICanvasMount { host, element });
-    settle(world);
-    child
 }
 
 /// Open the host's `#menu` as a modal popup, and settle what it does to focus.

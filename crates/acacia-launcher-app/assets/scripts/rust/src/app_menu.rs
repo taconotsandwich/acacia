@@ -1,4 +1,4 @@
-use acacia_ui_api::input_port::UIInputTextEditCommand;
+use acacia_ui_mount::UITextEditCommand;
 use acacia_window::{WindowMenu, WindowMenuEntry, WindowMenuItem, WindowShortcut, WindowSystemMenuItem};
 
 fn item(id: &str, label: &str, enabled: bool, shortcut: Option<(&str, bool)>, allow_in_text: bool) -> WindowMenuEntry {
@@ -57,14 +57,14 @@ pub(crate) fn build(text_focused: bool) -> Vec<WindowMenu> {
 }
 
 /// Map a native Edit menu command id onto the UI text-edit command.
-pub(crate) fn text_edit_command(id: &str) -> Option<UIInputTextEditCommand> {
+pub(crate) fn text_edit_command(id: &str) -> Option<UITextEditCommand> {
     match id {
-        "undo" => Some(UIInputTextEditCommand::Undo),
-        "redo" => Some(UIInputTextEditCommand::Redo),
-        "cut" => Some(UIInputTextEditCommand::Cut),
-        "copy" => Some(UIInputTextEditCommand::Copy),
-        "paste" => Some(UIInputTextEditCommand::Paste),
-        "select-all" => Some(UIInputTextEditCommand::SelectAll),
+        "undo" => Some(UITextEditCommand::Undo),
+        "redo" => Some(UITextEditCommand::Redo),
+        "cut" => Some(UITextEditCommand::Cut),
+        "copy" => Some(UITextEditCommand::Copy),
+        "paste" => Some(UITextEditCommand::Paste),
+        "select-all" => Some(UITextEditCommand::SelectAll),
         _ => None,
     }
 }

@@ -8,13 +8,10 @@ Package: `acacia-ui`. Zone: runtime.
 
 ## Responsibilities
 
-- Reads `UIInputWindowFrame`s from `UIInputPort` and routes their ordered pointer and key steps across a window's canvases, mounted canvases included.
+- Reads `WindowFramesFeed` directly (with `InputResource` for gestures, action arbitration, click streaks and prompts) and routes each window's ordered pointer and key steps across its canvases, mounted canvases included.
 - Binds each pressed pointer to the element it pressed, and decides what a press, release, drag, wheel or pan means there.
-- Drives native controls, text fields (keys, selection, IME claims,
-  clipboard), selects, trees, tables, tabs and split views. A select with
-  `appearance: auto` and no `multiple` opens the OS picker through
-  `WindowMenus` where menus are native, its authored picker elsewhere.
-- Publishes semantic actions and reports focus, text input, modal state and cursor requests back onto the port as `UIWindowReport`s.
+- Drives native controls, text fields (keys, selection, IME claims, clipboard), selects, trees, tables, tabs and split views. A select with `appearance: auto` and no `multiple` opens the OS picker through `WindowMenus` where menus are native, its authored picker elsewhere.
+- Publishes semantic actions, pushes UI focus, text-input and modal context claims onto `InputResource`, and resolves window cursors into `CursorState`.
 - Holds what a cancelable event goes on to do while a listener may cancel it, and runs it once none did.
 - Carries out platform accessibility requests through the same reducers a pointer and keyboard use.
 - Opens the in-engine on-screen keyboard for controller text entry.
@@ -23,7 +20,9 @@ Package: `acacia-ui`. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `src/system.rs` | `ui_input_system`, `publish_ui_context_claims` |
+| `src/system.rs` | `ensure_ui_actions_enabled`, `ui_input_system`, `publish_ui_context_claims`, `ui_cursor_sync_system` |
+| `src/frame_builder.rs`, `src/input_types.rs` | converts `WindowFramesFeed` into ordered pointer/key steps via `InputResource` (or a local fallback when absent) |
+| `src/prompt.rs` | `ui_input_prompt_sync_system`: resolves `<kbd acacia-input-action>` labels and glyphs from `InputResource` |
 | `src/routing.rs`, `src/dispatch.rs`, `src/hit_test.rs` | one window's ordered steps across its canvases, at the positions and targets `acacia-ui-mount`'s `systems::window_hit` reads; click targets |
 | `src/capture.rs` | `UIPointerCapture`: the element each pressed pointer belongs to, and whether its press asked for a context menu and stayed within the drag slop |
 | `src/reduce.rs`, `src/publish.rs` | the shared state changes (`::slider-thumb` hover/active part states) and published actions; button/`command`/`commandfor` activation resolves through the nearest activatable ancestor (a custom command's id hashes it with its `--`) while `click` targets the clicked child and bubbles, a label's then fires at its control; keys activate with a synthetic `click` (a link on Enter, a button on Enter down or Space up); a submit button reports `submit` at its form, a reset button reports `reset` at it and then resets it, and Enter in a single-line field submits implicitly |
@@ -44,24 +43,14 @@ Package: `acacia-ui`. Zone: runtime.
 
 ## Flow
 
-1. `ui_accessibility_action_system` applies what a platform client
-   asked while the previous frame was shown.
-2. `ui_input_system` releases stale captures, settles focus, applies
-   native select answers, takes the port's frames and queued
-   `pending_text_edits`, routes each window in the order `acacia-ui-mount`
-   gives, applies pending text-edit commands to the focused field, writes
-   the window reports back, then serves file inputs' file dialogs.
-3. Input drains listeners after native select and file answers and between
-   routing steps. In `LateUpdate`, event dispatch runs after popup state
-   and again after cursor work. Context claims refresh after layout.
+1. `ui_accessibility_action_system` applies what a platform client asked while the previous frame was shown.
+2. `ui_input_system` releases stale captures, settles focus, applies native select answers, reads `WindowFramesFeed` and `UITextEditQueue`, routes each window in the order `acacia-ui-mount` gives, applies queued text-edit commands to the focused field, updates context claims and window cursors, then serves file inputs' file dialogs.
+3. Input drains listeners after native select and file answers and between routing steps. In `LateUpdate`, event dispatch runs after popup state and again after cursor work. Context claims, prompts and cursors refresh after layout.
 
 ## Invariants and decisions
 
-1. Input arrives only through `UIInputPort`; the crate reads no device
-   and links `acacia-input` only under `test-support`.
-2. The UI never writes window cursor commands. It claims cursor
-   ownership in its report, and `cursor: auto` over anything but a
-   splitter leaves the cursor to lower-priority contexts.
+1. Input arrives directly from `WindowFramesFeed` and `InputResource` (with a local fallback tracker when `InputResource` is absent). The crate links `acacia-input` with `default-features = false` so `acacia-runtime` controls `gamepad` and `action-maps`.
+2. The UI claims cursor ownership through `InputResource::resolve_window_cursors` into `CursorState`; `cursor: auto` over anything but a splitter leaves the cursor to lower-priority contexts.
 3. Capture is per pointer, not per canvas: a pressed pointer reports to the
    element it pressed until it lifts or ends in `pointercancel`. A press
    stops at the first canvas where it reaches something, a scrollbar or a
@@ -117,15 +106,9 @@ Package: `acacia-ui`. Zone: runtime.
 
 ## Dependencies
 
-- `acacia-ui-mount` (mounted state, focus, scroll, hit test), `acacia-ui-api` (the input port), `acacia-ui-core`,
-  `acacia-ui-style`, `acacia-ui-layout`, `acacia-ui-text`, `acacia-ui-controls`, `acacia-ui-paint`; `acacia-app`,
-  `acacia-ecs`, `acacia-events`, `acacia-window`, `acacia-image`, `acacia-loader`, `acacia-core`; `acacia-ui-compiler` at build time.
-- Must not depend on `acacia-editor`, `acacia-editor-host` or
-  `acacia-editor-app` (`runtime_facing_crates_exclude_the_editor` in
-  `dependency_contract`).
-- Dependents: `acacia-ui`; `acacia-tween` (`test-fixtures`)
-  optionally; `acacia-input-editor` and
-  `acacia-test-host` in tests.
+- `acacia-ui-mount` (mounted state, focus, scroll, hit test, `UITextEditQueue`), `acacia-ui-api`, `acacia-ui-core`, `acacia-ui-style`, `acacia-ui-layout`, `acacia-ui-text`, `acacia-ui-controls`, `acacia-ui-paint`, `acacia-input` (`default-features = false`), `acacia-input-core`, `acacia-app`, `acacia-ecs`, `acacia-events`, `acacia-window`, `acacia-image`, `acacia-loader`, `acacia-core`, `uuid`; `acacia-ui-compiler` at build time.
+- Must not depend on `acacia-editor`, `acacia-editor-host` or `acacia-editor-app` (`runtime_facing_crates_exclude_the_editor` in `dependency_contract`).
+- Dependents: `acacia-ui`; `acacia-tween` (`test-fixtures`) optionally; `acacia-input-editor` and `acacia-test-host` in tests.
 
 ## Features
 
@@ -134,9 +117,9 @@ Package: `acacia-ui`. Zone: runtime.
 
 ## Testing
 
-- `src/tests/lib/`: one file per interaction (pointer capture, hover,
-  focus scopes, key order and repeat, text input, IME, clipboard,
-  scrolling, popups, drag, shortcuts, on-screen keyboard, canceled defaults and more);
+- `src/tests/lib/`: one file per interaction (frame builder, pointer capture,
+  hover, focus scopes, key order and repeat, text input, IME, clipboard,
+  scrolling, popups, drag, on-screen keyboard, canceled defaults and more);
   `mounted_wheel.rs` mounts a canvas at a host element without paint;
   `select_keys.rs` and `split_drag.rs` drive a select and a splitter.
 - Routing is tested here, not only through `acacia-ui`, so the crate's
@@ -144,5 +127,4 @@ Package: `acacia-ui`. Zone: runtime.
 
 ## Entry points
 
-- `ui_input_system` and `ui_accessibility_action_system` in the `EarlyUpdate` UI input set, and
-  `ui_event_dispatch_system` and `publish_ui_context_claims` in `LateUpdate`, scheduled by `crates/acacia-ui/src/plugin.rs`.
+- `ensure_ui_actions_enabled`, `ui_input_system`, `ui_cursor_sync_system` and `ui_accessibility_action_system` in `EarlyUpdate`, and `ui_input_prompt_sync_system`, `ui_event_dispatch_system` and `publish_ui_context_claims` in `LateUpdate`, scheduled by `crates/acacia-ui/src/plugin.rs`.

@@ -10,12 +10,20 @@ use acacia_ui_text::{FontSystem, GlyphAtlas};
 use acacia_window::WindowAccessibility;
 
 use acacia_events::EngineEventQueue;
-use acacia_ui_api::input_port::{
-    INPUT_EARLY_UI_CONTEXT_SYNC_SET, INPUT_LATE_UI_CONTEXT_SYNC_SET, INPUT_POLL_SET, UI_EARLY_CURSOR_SYNC_SET,
-    UI_EARLY_INPUT_SET, UI_LATE_CONTEXT_CLAIMS_SET, UI_LATE_CURSOR_SYNC_SET, UI_POST_CURSOR_SET,
-    UI_WINDOW_INPUT_FEED_SET, UIInputPort,
-};
+use acacia_input::INPUT_POLL_SET;
+use acacia_input_core::window_feed::WINDOW_INPUT_FEED_SET;
 use acacia_ui_api::motion::{TWEEN_LATE_ADVANCE_SET, UI_POST_STYLE_SET, UI_PRE_STYLE_SET, UI_STYLE_SET};
+
+/// EarlyUpdate schedule set where UI consumes input frames and emits actions/claims.
+pub const UI_EARLY_INPUT_SET: &str = "ui_early_input";
+/// EarlyUpdate schedule set where the window backend applies resolved cursor commands.
+pub const UI_EARLY_CURSOR_SYNC_SET: &str = "ui_early_cursor_sync";
+/// LateUpdate schedule set where UI publishes updated context claims after layout.
+pub const UI_LATE_CONTEXT_CLAIMS_SET: &str = "ui_late_context_claims";
+/// LateUpdate schedule set where the window backend applies post-layout cursor commands.
+pub const UI_LATE_CURSOR_SYNC_SET: &str = "ui_late_cursor_sync";
+/// LateUpdate schedule set running UI semantics, snapshots, and motion after cursor sync.
+pub const UI_POST_CURSOR_SET: &str = "ui_post_cursor";
 use acacia_ui_core::CompiledUIDocumentLoader;
 use acacia_ui_core::css_loader::CssLoader;
 use acacia_ui_mount::canvas_state::{UIDocumentAssets, UIFontAssets};
@@ -28,13 +36,13 @@ use acacia_ui_script::{
 };
 use {
     acacia_ui_draw::ui_paint_system, acacia_ui_input::UIOnScreenKeyboard, acacia_ui_input::UIPointerCapture,
-    acacia_ui_input::publish_ui_context_claims, acacia_ui_input::ui_accessibility_action_system,
-    acacia_ui_input::ui_event_dispatch_system, acacia_ui_input::ui_input_system,
+    acacia_ui_input::ensure_ui_actions_enabled, acacia_ui_input::publish_ui_context_claims,
+    acacia_ui_input::ui_accessibility_action_system, acacia_ui_input::ui_event_dispatch_system,
+    acacia_ui_input::ui_input_prompt_sync_system, acacia_ui_input::ui_input_system, acacia_ui_mount::UITextEditQueue,
     acacia_ui_mount::systems::UIFrameContext, acacia_ui_mount::systems::accessibility::ui_accessibility_publish_system,
     acacia_ui_mount::systems::canvas_sync::ui_canvas_sync_system, acacia_ui_mount::systems::layout::ui_layout_system,
     acacia_ui_mount::systems::motion::ui_motion_frame_system,
     acacia_ui_mount::systems::popup::ui_popup_placement_system, acacia_ui_mount::systems::popup::ui_popup_state_system,
-    acacia_ui_mount::systems::prompt::ui_input_prompt_sync_system,
     acacia_ui_mount::systems::semantics::ui_semantics_system, acacia_ui_mount::systems::style::ui_css_load_system,
     acacia_ui_mount::systems::style::ui_css_restyle_system,
     acacia_ui_mount::systems::style::ui_style_resolution_system,
@@ -113,16 +121,8 @@ fn build_ui_plugin(app: &mut App, overlay_target: &'static str) {
         app.add_resource(acacia_render::SortLayers::defaults());
     }
     app.add_resource(UIFrameContext::default());
-    // Routing reads the pointers a window reports and exchanges input claims
-    // and cursor requests with `acacia-input` through `UIInputPort` when
-    // `InputPlugin` is installed; a headless or render-only world still owns
-    // those ports so systems never panic when `InputPlugin` is absent.
-    if let Some(port) = app.world.get_resource_mut::<UIInputPort>() {
-        port.ui_installed = true;
-    } else {
-        let mut port = UIInputPort::default();
-        port.ui_installed = true;
-        app.add_resource(port);
+    if app.world.get_resource::<UITextEditQueue>().is_none() {
+        app.add_resource(UITextEditQueue::default());
     }
     if app.world.get_resource::<acacia_window::WindowInputFrames>().is_none() {
         app.add_resource(acacia_window::WindowInputFrames::default());
@@ -205,15 +205,16 @@ fn build_ui_plugin(app: &mut App, overlay_target: &'static str) {
     // the next frame's `Update`.
     app.add_exclusive_system_to_set(
         Phase::EarlyUpdate,
-        UI_WINDOW_INPUT_FEED_SET,
+        WINDOW_INPUT_FEED_SET,
         acacia_window::sync_window_input_feed,
     );
+    app.add_exclusive_system_to_set(Phase::EarlyUpdate, WINDOW_INPUT_FEED_SET, ensure_ui_actions_enabled);
     app.schedule
-        .configure_set_order(Phase::EarlyUpdate, UI_WINDOW_INPUT_FEED_SET, INPUT_POLL_SET);
+        .configure_set_order(Phase::EarlyUpdate, WINDOW_INPUT_FEED_SET, INPUT_POLL_SET);
     app.schedule
         .configure_set_order(Phase::EarlyUpdate, INPUT_POLL_SET, UI_EARLY_INPUT_SET);
     app.schedule
-        .configure_set_order(Phase::EarlyUpdate, UI_WINDOW_INPUT_FEED_SET, UI_EARLY_INPUT_SET);
+        .configure_set_order(Phase::EarlyUpdate, WINDOW_INPUT_FEED_SET, UI_EARLY_INPUT_SET);
     app.add_exclusive_system_to_set(
         Phase::EarlyUpdate,
         UI_EARLY_INPUT_SET,
@@ -232,13 +233,6 @@ fn build_ui_plugin(app: &mut App, overlay_target: &'static str) {
         Phase::EarlyUpdate,
         UI_EARLY_CURSOR_SYNC_SET,
         acacia_window::sync_input_cursor_commands,
-    );
-    app.schedule
-        .configure_set_order(Phase::EarlyUpdate, UI_EARLY_INPUT_SET, INPUT_EARLY_UI_CONTEXT_SYNC_SET);
-    app.schedule.configure_set_order(
-        Phase::EarlyUpdate,
-        INPUT_EARLY_UI_CONTEXT_SYNC_SET,
-        UI_EARLY_CURSOR_SYNC_SET,
     );
     app.schedule
         .configure_set_order(Phase::EarlyUpdate, UI_EARLY_INPUT_SET, UI_EARLY_CURSOR_SYNC_SET);
@@ -299,16 +293,6 @@ fn build_ui_plugin(app: &mut App, overlay_target: &'static str) {
         .configure_set_order(Phase::LateUpdate, UI_STYLE_SET, UI_POST_STYLE_SET);
     app.schedule
         .configure_set_order(Phase::LateUpdate, UI_POST_STYLE_SET, UI_LATE_CONTEXT_CLAIMS_SET);
-    app.schedule.configure_set_order(
-        Phase::LateUpdate,
-        UI_LATE_CONTEXT_CLAIMS_SET,
-        INPUT_LATE_UI_CONTEXT_SYNC_SET,
-    );
-    app.schedule.configure_set_order(
-        Phase::LateUpdate,
-        INPUT_LATE_UI_CONTEXT_SYNC_SET,
-        UI_LATE_CURSOR_SYNC_SET,
-    );
     app.schedule
         .configure_set_order(Phase::LateUpdate, UI_LATE_CONTEXT_CLAIMS_SET, UI_LATE_CURSOR_SYNC_SET);
     app.schedule

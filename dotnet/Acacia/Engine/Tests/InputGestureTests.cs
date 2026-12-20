@@ -16,23 +16,23 @@ public sealed class InputGestureTests : IDisposable
         Span<PanGesture> pans = stackalloc PanGesture[4];
         Span<PinchGesture> pinches = stackalloc PinchGesture[4];
 
-        Assert.Equal(0, Input.ReadPanGestures(Span<PanGesture>.Empty));
-        Assert.Equal(0, Input.ReadPanGestures(pans));
-        Assert.Equal(0, Input.ReadPanGestures(pans, windowId: 7));
-        Assert.Equal(0, Input.ReadPinchGestures(Span<PinchGesture>.Empty));
-        Assert.Equal(0, Input.ReadPinchGestures(pinches));
-        Assert.Equal(0, Input.ReadPinchGestures(pinches, windowId: 7));
+        Assert.Equal(0, Input.Input.ReadPanGestures(Span<PanGesture>.Empty));
+        Assert.Equal(0, Input.Input.ReadPanGestures(pans));
+        Assert.Equal(0, Input.Input.ReadPanGestures(pans, windowId: 7));
+        Assert.Equal(0, Input.Input.ReadPinchGestures(Span<PinchGesture>.Empty));
+        Assert.Equal(0, Input.Input.ReadPinchGestures(pinches));
+        Assert.Equal(0, Input.Input.ReadPinchGestures(pinches, windowId: 7));
 
         for (int i = 0; i < 10; i++)
         {
-            _ = Input.ReadPanGestures(pans);
-            _ = Input.ReadPinchGestures(pinches);
+            _ = Input.Input.ReadPanGestures(pans);
+            _ = Input.Input.ReadPinchGestures(pinches);
         }
         long before = GC.GetAllocatedBytesForCurrentThread();
         for (int i = 0; i < 100; i++)
         {
-            _ = Input.ReadPanGestures(pans);
-            _ = Input.ReadPinchGestures(pinches);
+            _ = Input.Input.ReadPanGestures(pans);
+            _ = Input.Input.ReadPinchGestures(pinches);
         }
         Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
     }

@@ -704,8 +704,50 @@ fn bind_style_drives_layout_geometry() {
 }
 
 pub(super) fn input_prompts() {
-    use acacia_ui_api::input_port::{UIInputDeviceKind, UIInputPort, UIInputPromptInfo};
+    use acacia_core::AssetId;
+    use acacia_input::{
+        ControlPathInterner, InputDeviceId, InputProvider, InputResource, RawInputEvent,
+        mapping::{Binding, BindingSource, ControlScheme},
+        provider::{InputDeviceDescription, MockProvider},
+        raw::TextInputEvent,
+    };
     use acacia_ui_paint::UIImageSource;
+
+    struct DualPadProvider {
+        inner: MockProvider,
+        xbox_glyph: AssetId,
+        ps_glyph: AssetId,
+    }
+
+    impl InputProvider for DualPadProvider {
+        fn poll(
+            &mut self,
+            events: &mut Vec<RawInputEvent>,
+            text_events: &mut Vec<TextInputEvent>,
+            controls: &mut ControlPathInterner,
+        ) {
+            self.inner.poll(events, text_events, controls);
+        }
+        fn devices(&self) -> &[InputDeviceDescription] {
+            self.inner.devices()
+        }
+        fn display_name(&self, _device_id: InputDeviceId, control: &str) -> Option<std::borrow::Cow<'_, str>> {
+            match control {
+                "Gamepad/South" => Some(std::borrow::Cow::Borrowed("A")),
+                "Gamepad/East" => Some(std::borrow::Cow::Borrowed("Cross")),
+                _ => None,
+            }
+        }
+        fn glyph(&self, _device_id: InputDeviceId, control: &str) -> Option<AssetId> {
+            match control {
+                "Gamepad/South" => Some(self.xbox_glyph),
+                "Gamepad/East" => Some(self.ps_glyph),
+                _ => None,
+            }
+        }
+        fn set_haptics(&mut self, _: InputDeviceId, _: f32, _: f32, _: f32) {}
+        fn stop_haptics(&mut self, _: InputDeviceId) {}
+    }
 
     let (mut world, entity) = input_canvas(
         r#"<!DOCTYPE html><html><body>
@@ -716,35 +758,62 @@ pub(super) fn input_prompts() {
         300,
         120,
     );
-    let xbox_glyph = uuid::Uuid::new_v4();
-    let ps_glyph = uuid::Uuid::new_v4();
-    world.insert_resource(UIInputPort::default());
-    world.resource_mut::<UIInputPort>().set_prompts(
-        Some("Xbox".to_owned()),
-        UIInputDeviceKind::Gamepad,
+    let xbox_glyph = AssetId::new();
+    let ps_glyph = AssetId::new();
+    let mut input = InputResource::new();
+    input.enable_ui_actions();
+    input.action_maps.schemes = vec![
+        ControlScheme {
+            name: "Xbox".to_owned(),
+            requires: vec!["Gamepad".to_owned()],
+            default: true,
+        },
+        ControlScheme {
+            name: "PlayStation".to_owned(),
+            requires: vec!["Gamepad".to_owned()],
+            default: false,
+        },
+    ];
+    let submit_id = input.action_maps.action_id("UI/Submit").unwrap();
+    input.action_maps.maps.get_mut("UI").unwrap().bindings.insert(
+        submit_id,
         vec![
-            UIInputPromptInfo {
-                action: "UI/Submit".to_owned(),
-                scheme: None,
-                active_scheme: Some("Xbox".to_owned()),
-                device_id: Some(1),
-                display_name: "A".to_owned(),
-                control_path: Some("Gamepad/South".to_owned()),
-                glyph_asset_id: Some(*xbox_glyph.as_bytes()),
-                device_kind: UIInputDeviceKind::Gamepad,
+            Binding {
+                id: Some("xbox".to_owned()),
+                source: BindingSource::Simple {
+                    path: "Gamepad/South".to_owned(),
+                },
+                scheme: "Xbox".to_owned(),
+                processors: Vec::new(),
+                interaction: None,
             },
-            UIInputPromptInfo {
-                action: "UI/Submit".to_owned(),
-                scheme: Some("PlayStation".to_owned()),
-                active_scheme: Some("PlayStation".to_owned()),
-                device_id: Some(2),
-                display_name: "Cross".to_owned(),
-                control_path: Some("Gamepad/South".to_owned()),
-                glyph_asset_id: Some(*ps_glyph.as_bytes()),
-                device_kind: UIInputDeviceKind::Gamepad,
+            Binding {
+                id: Some("ps".to_owned()),
+                source: BindingSource::Simple {
+                    path: "Gamepad/East".to_owned(),
+                },
+                scheme: "PlayStation".to_owned(),
+                processors: Vec::new(),
+                interaction: None,
             },
         ],
     );
+    input.set_provider(Box::new(DualPadProvider {
+        inner: MockProvider::with_devices(vec![InputDeviceDescription {
+            id: InputDeviceId(1),
+            layout: "Gamepad".into(),
+            name: "Gamepad".to_owned(),
+            platform_user: None,
+            controls: Vec::new(),
+        }]),
+        xbox_glyph,
+        ps_glyph,
+    }));
+    let user = input.primary_user();
+    input.set_scheme(user, "Xbox").unwrap();
+    input.poll_tick(0.016).unwrap();
+    world.insert_resource(input);
+
     let mut metrics = acacia_ui_paint::UIImageMetrics::default();
     metrics.replace_resolved(&std::collections::HashMap::from([
         (
@@ -765,7 +834,7 @@ pub(super) fn input_prompts() {
         ),
     ]));
     world.insert_resource(metrics);
-    acacia_ui_mount::systems::prompt::ui_input_prompt_sync_system(&mut world);
+    acacia_ui_input::ui_input_prompt_sync_system(&mut world);
     ui_style_resolution_system(&mut world);
     ui_layout_system(&mut world);
     let state = canvas(&world, entity);

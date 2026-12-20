@@ -4,7 +4,7 @@ use acacia_ui_mount::UIBindingValue;
 
 pub fn key_claims_are_reported_without_stopping_ui_navigation() {
     let (mut world, canvas) = navigation_world(PAGE);
-    world.insert_resource(UIInputPort::default());
+    world.insert_resource(acacia_input::InputResource::new());
     let target = node_index(&world, canvas, "#target");
     let element = self::canvas(&world, canvas).identify(target);
     let store = world.resource_mut::<UIDocumentStore>();
@@ -16,20 +16,26 @@ pub fn key_claims_are_reported_without_stopping_ui_navigation() {
 }
 
 fn report(world: &mut World) -> (bool, Vec<String>) {
+    if world.get_resource::<acacia_input::InputResource>().is_none() {
+        world.insert_resource(acacia_input::InputResource::new());
+    }
     crate::publish_ui_context_claims(world);
-    let port = world.resource::<UIInputPort>();
-    let report = port
-        .reports
+    let input = world.resource::<acacia_input::InputResource>();
+    let name = format!("ui.focus.{}", PRIMARY_WINDOW_ID.0);
+    input
+        .primary()
+        .context_stack
         .iter()
-        .find(|report| report.window == PRIMARY_WINDOW_ID.0)
-        .unwrap();
-    (report.claims_all_keys, report.claimed_keys.clone())
+        .find(|ctx| ctx.descriptor.name == name)
+        .map_or((false, Vec::new()), |ctx| {
+            (ctx.claims_all_keys(), ctx.claimed_keys().to_vec())
+        })
 }
 
 pub fn bound_key_claims_update_the_gameplay_report() {
     let html = PAGE.replace("acacia-key-claims=\"*\"", "acacia-bind-key-claims=\"claim\"");
     let (mut world, canvas) = navigation_world(&html);
-    world.insert_resource(UIInputPort::default());
+    world.insert_resource(acacia_input::InputResource::new());
     let target = node_index(&world, canvas, "#target");
     for keys in ["*", "", "ArrowLeft", ""] {
         {

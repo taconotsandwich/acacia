@@ -168,9 +168,11 @@ where
 {
     let (id, capacity) = (surface.id.as_str(), surface.capacity);
     let commit = Rc::new(commit);
+    let surface_id = format!("{id}-surface");
     let finish = move |window: &mut T,
                        gui: &EditorGui<T>,
-                       edit: Option<CurveEdit<D::Interpolation>>|
+                       edit: Option<CurveEdit<D::Interpolation>>,
+                       focus_surface: bool|
           -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         let written = edit.map_or(Ok(()), |edit| {
             commit(window, gui, &edit).inspect_err(|_| {
@@ -178,39 +180,39 @@ where
             })
         });
         if let Some(presentation) = gui.presentation()? {
+            if focus_surface && let Some(surface_element) = presentation.find_element(&surface_id)? {
+                let _ = presentation.try_focus(surface_element);
+            }
             editor(window).present(&presentation)?;
         }
         written
     };
     for index in 0..capacity {
         let finish = finish.clone();
-        gui.on_action(
-            &format!("{id}-point-{index}"),
-            move |window, gui, action| match gesture(editor(window), action, |editor, at| editor.press_point(index, at))
-            {
+        gui.on_action(&format!("{id}-point-{index}"), move |window, gui, action| {
+            let started = action.event.what() == (UIEventId::Press, UIEventPhase::Start);
+            match gesture(editor(window), action, |editor, at| editor.press_point(index, at)) {
                 Gesture::Unrelated => Ok(()),
-                Gesture::Preview => finish(window, gui, None),
-                Gesture::Finished(edit) => finish(window, gui, edit),
-            },
-        )?;
+                Gesture::Preview => finish(window, gui, None, started),
+                Gesture::Finished(edit) => finish(window, gui, edit, false),
+            }
+        })?;
     }
     for index in 0..capacity.saturating_sub(1) {
         let finish = finish.clone();
-        gui.on_action(
-            &format!("{id}-insert-{index}"),
-            move |window, gui, action| match gesture(editor(window), action, |editor, at| {
-                editor.press_insert(index, at)
-            }) {
+        gui.on_action(&format!("{id}-insert-{index}"), move |window, gui, action| {
+            let started = action.event.what() == (UIEventId::Press, UIEventPhase::Start);
+            match gesture(editor(window), action, |editor, at| editor.press_insert(index, at)) {
                 Gesture::Unrelated => Ok(()),
-                Gesture::Preview => finish(window, gui, None),
-                Gesture::Finished(edit) => finish(window, gui, edit),
-            },
-        )?;
+                Gesture::Preview => finish(window, gui, None, started),
+                Gesture::Finished(edit) => finish(window, gui, edit, false),
+            }
+        })?;
     }
     let cancel = finish.clone();
     gui.on_action(&format!("{id}-cancel"), move |window, gui, action| {
         if action.event.what() == (UIEventId::Command, UIEventPhase::End) && editor(window).cancel() {
-            cancel(window, gui, None)?;
+            cancel(window, gui, None, false)?;
         }
         Ok(())
     })?;
@@ -219,7 +221,7 @@ where
         if action.event.what() == (UIEventId::Command, UIEventPhase::End)
             && let Some(edit) = editor(window).delete_selected()
         {
-            delete(window, gui, Some(edit))?;
+            delete(window, gui, Some(edit), false)?;
         }
         Ok(())
     })?;
@@ -228,7 +230,7 @@ where
         gui.on_action(&format!("{id}-zoom-{name}"), move |window, gui, action| {
             if action.event.what() == (UIEventId::Click, UIEventPhase::End) {
                 editor(window).zoom(factor)?;
-                finish(window, gui, None)?;
+                finish(window, gui, None, false)?;
             }
             Ok(())
         })?;
@@ -237,11 +239,11 @@ where
         if let Some(key) = key_down(&action) {
             match key {
                 "Escape" if editor(window).cancel() => {
-                    finish(window, gui, None)?;
+                    finish(window, gui, None, false)?;
                 }
                 "Delete" => {
                     if let Some(edit) = editor(window).delete_selected() {
-                        finish(window, gui, Some(edit))?;
+                        finish(window, gui, Some(edit), false)?;
                     }
                 }
                 _ => {}
@@ -249,7 +251,7 @@ where
             return Ok(());
         }
         if pan(editor(window), action) {
-            finish(window, gui, None)?;
+            finish(window, gui, None, false)?;
         }
         Ok(())
     })

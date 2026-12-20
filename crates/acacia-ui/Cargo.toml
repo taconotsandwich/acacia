@@ -39,6 +39,8 @@ acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std"] }
 acacia-app = { path = "../acacia-app" }
 acacia-events = { path = "../acacia-events", default-features = false, features = ["std", "ecs"] }
+acacia-input = { path = "../acacia-input", default-features = false }
+acacia-input-core = { path = "../acacia-input-core" }
 acacia-inspection = { path = "../acacia-inspection" }
 acacia-render = { path = "../acacia-render" }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }

@@ -1,11 +1,10 @@
 //! Default `"UI"` action map (`UI/Navigate`, `UI/Submit`, `UI/Cancel`) and UI
 //! action binding inspection helpers.
 
-use acacia_ui_api::navigation::UIFocusDirection;
-
 use crate::ActionId;
 use crate::mapping::{ActionDef, ActionMap, ActionMapSet, Binding, BindingSource, CompositeBinding};
 use crate::types::{ActionType, InputValueKind};
+use crate::ui_bridge::UINavigateDirection;
 
 pub const UI_MAP_NAME: &str = "UI";
 pub const UI_NAVIGATE_KEY: &str = "UI/Navigate";
@@ -222,7 +221,7 @@ pub(crate) fn match_ui_navigate_path(
     active_scheme: &str,
     control_path: &str,
     shift: bool,
-) -> Option<UIFocusDirection> {
+) -> Option<UINavigateDirection> {
     let map = maps.maps.get(UI_MAP_NAME)?;
     let bindings = map.bindings.get(&action)?;
     for binding in bindings
@@ -232,29 +231,29 @@ pub(crate) fn match_ui_navigate_path(
         match &binding.source {
             BindingSource::Composite(CompositeBinding::Directions { up, down, left, right }) => {
                 if up.eq_ignore_ascii_case(control_path) {
-                    return Some(UIFocusDirection::Up);
+                    return Some(UINavigateDirection::Up);
                 }
                 if down.eq_ignore_ascii_case(control_path) {
-                    return Some(UIFocusDirection::Down);
+                    return Some(UINavigateDirection::Down);
                 }
                 if left.eq_ignore_ascii_case(control_path) {
-                    return Some(UIFocusDirection::Left);
+                    return Some(UINavigateDirection::Left);
                 }
                 if right.eq_ignore_ascii_case(control_path) {
-                    return Some(UIFocusDirection::Right);
+                    return Some(UINavigateDirection::Right);
                 }
             }
             BindingSource::Simple { path } if path.eq_ignore_ascii_case(control_path) => {
                 return Some(if shift {
-                    UIFocusDirection::Previous
+                    UINavigateDirection::Previous
                 } else {
-                    UIFocusDirection::Next
+                    UINavigateDirection::Next
                 });
             }
             BindingSource::Composite(CompositeBinding::OneModifier { binding, .. })
                 if shift && binding.eq_ignore_ascii_case(control_path) =>
             {
-                return Some(UIFocusDirection::Previous);
+                return Some(UINavigateDirection::Previous);
             }
             _ => {}
         }

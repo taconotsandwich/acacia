@@ -71,6 +71,18 @@ impl InputContext {
         self.policy.text_input
     }
 
+    /// Whether this context claims all keyboard keys.
+    #[doc(hidden)]
+    pub fn claims_all_keys(&self) -> bool {
+        self.policy.claims_all_keys
+    }
+
+    /// Key names explicitly claimed by this context.
+    #[doc(hidden)]
+    pub fn claimed_keys(&self) -> &[String] {
+        &self.policy.claimed_keys
+    }
+
     /// Whether this context blocks keyboard controls from lower contexts.
     #[cfg(test)]
     pub(crate) fn blocks_keyboard(&self) -> bool {

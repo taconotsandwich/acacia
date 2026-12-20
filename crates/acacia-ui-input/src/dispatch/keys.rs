@@ -38,7 +38,7 @@ pub(super) struct Typed {
     /// Invoked `acacia-osk-key` inside an active modal OSK canvas.
     pub(super) osk_key: Option<String>,
     /// Request to open the modal OSK fallback for a focused text field.
-    pub(super) open_osk: Option<(u32, acacia_ui_api::input_port::UITextInputPurpose)>,
+    pub(super) open_osk: Option<(u32, acacia_window::TextInputPurpose)>,
 }
 
 pub(super) struct PlatformKeyHost<'a> {

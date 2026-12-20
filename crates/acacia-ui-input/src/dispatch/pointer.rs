@@ -3,7 +3,6 @@
 //! clicks, the cancel that ends a press without one, the gesture that asks
 //! for a context menu, and the wheel it turns.
 
-use acacia_ui_api::input_port::UIInputWheel;
 use acacia_ui_api::{
     UIActionModifiers, UIActionPayloadData, UIActionWheel, UIPointerButton, UIPointerButtons, UIPointerFacts,
     UIPointerType, UIReserved32,

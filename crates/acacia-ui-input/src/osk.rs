@@ -2,7 +2,7 @@
 //!
 //! When a non-keyboard controller activates an editable text control and no
 //! platform native touch OSK is active, this spawns a modal overlay canvas with
-//! layout/character sets tailored to [`UITextInputPurpose`], writes the bottom
+//! layout/character sets tailored to [`TextInputPurpose`], writes the bottom
 //! inset onto [`WindowState::keyboard_inset_bottom`] so CSS
 //! `env(keyboard-inset-bottom)` responds, supports `UI/Navigate`, `UI/Submit`,
 //! and `UI/Cancel`, and commits edited text back into the claimed input field
@@ -14,7 +14,6 @@ use acacia_core::{AssetId, Entity};
 use acacia_ecs::{Resource, World};
 use acacia_events::EngineEventQueue;
 use acacia_loader::Handle;
-use acacia_ui_api::input_port::{UIInputPort, UITextInputPurpose};
 use acacia_ui_api::{UIActionModifiers, UIElementId, UIFocusDirection};
 use acacia_ui_core::CompiledUIDocument;
 use acacia_ui_layout::DirtyFlags;
@@ -31,7 +30,7 @@ use acacia_ui_mount::systems::focus::{
 };
 use acacia_ui_mount::systems::{push_text_changed, push_ui_event};
 use acacia_ui_text::{TextEditKeys, TextFieldOp};
-use acacia_window::{WindowId, WindowState, Windows};
+use acacia_window::{TextInputPurpose, WindowId, WindowState, Windows};
 
 /// Bottom inset (in layout pixels) reserved when the modal fallback OSK is active.
 pub const OSK_KEYBOARD_INSET_HEIGHT: f32 = 220.0;
@@ -63,7 +62,7 @@ struct ActiveOskSession {
     saved_focus: Option<SavedFocus>,
     previous_windows_inset: Option<f32>,
     previous_primary_inset: Option<f32>,
-    purpose: UITextInputPurpose,
+    purpose: TextInputPurpose,
     draft: String,
     shift: bool,
     symbols: bool,
@@ -91,7 +90,7 @@ impl UIOnScreenKeyboard {
         self.sessions.get(&window).is_some_and(|s| s.canvas != canvas)
     }
 
-    pub fn active_purpose(&self, window: WindowId) -> Option<UITextInputPurpose> {
+    pub fn active_purpose(&self, window: WindowId) -> Option<TextInputPurpose> {
         self.sessions.get(&window).map(|s| s.purpose)
     }
 
@@ -101,10 +100,7 @@ impl UIOnScreenKeyboard {
 }
 
 /// Whether the platform backend reported a native touch on-screen keyboard active on `window`.
-pub fn is_native_touch_osk_active(world: &World, window: WindowId, port: &UIInputPort) -> bool {
-    if port.native_touch_osk_active() {
-        return true;
-    }
+pub fn is_native_touch_osk_active(world: &World, window: WindowId) -> bool {
     if world
         .get_resource::<Windows>()
         .is_some_and(|w| w.get(window).is_some_and(|ws| ws.native_touch_osk_active))
@@ -123,7 +119,7 @@ pub fn open_for_field(
     target_canvas: Entity,
     target_element: UIElementId,
     target_node: u32,
-    purpose: UITextInputPurpose,
+    purpose: TextInputPurpose,
 ) {
     if world
         .get_resource::<UIOnScreenKeyboard>()
@@ -570,7 +566,7 @@ fn commit_draft_to_target(world: &mut World, window: WindowId, session: &ActiveO
 fn sync_draft_preview(world: &mut World, window: WindowId) {
     let Some((canvas, preview_text)) = world.get_resource::<UIOnScreenKeyboard>().and_then(|osk| {
         osk.sessions.get(&window).map(|session| {
-            let shown = if session.purpose == UITextInputPurpose::Password {
+            let shown = if session.purpose == TextInputPurpose::Password {
                 "*".repeat(session.draft.chars().count())
             } else if session.draft.is_empty() {
                 " ".to_owned()
@@ -654,13 +650,13 @@ fn apply_key_mode_labels(world: &mut World, window: WindowId, shift: bool, symbo
     }
 }
 
-fn template_bytes_for_purpose(purpose: UITextInputPurpose) -> &'static [u8] {
+fn template_bytes_for_purpose(purpose: TextInputPurpose) -> &'static [u8] {
     match purpose {
-        UITextInputPurpose::Number => OSK_NUMBER_BYTES,
-        UITextInputPurpose::Decimal => OSK_DECIMAL_BYTES,
-        UITextInputPurpose::Phone => OSK_PHONE_BYTES,
-        UITextInputPurpose::Email => OSK_EMAIL_BYTES,
-        UITextInputPurpose::Url => OSK_URL_BYTES,
-        UITextInputPurpose::Text | UITextInputPurpose::Password | UITextInputPurpose::Search => OSK_TEXT_BYTES,
+        TextInputPurpose::Number => OSK_NUMBER_BYTES,
+        TextInputPurpose::Decimal => OSK_DECIMAL_BYTES,
+        TextInputPurpose::Phone => OSK_PHONE_BYTES,
+        TextInputPurpose::Email => OSK_EMAIL_BYTES,
+        TextInputPurpose::Url => OSK_URL_BYTES,
+        TextInputPurpose::Text | TextInputPurpose::Password | TextInputPurpose::Search => OSK_TEXT_BYTES,
     }
 }

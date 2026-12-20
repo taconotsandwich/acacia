@@ -7,7 +7,6 @@ mod scene_assets;
 pub use node_descriptors::{register_text_renderer_descriptor, register_ui_canvas_descriptor};
 
 pub use acacia_ui_api::UI_ABI_MAX_MESSAGE_BYTES;
-pub use acacia_ui_api::input_port::{UIInputDeviceKind, UIInputPromptInfo, UITextInputPurpose};
 pub use acacia_ui_api::{
     AbiType, UIActionBatch, UIActionCommand, UIActionCursor, UIActionCursorOverrun, UIActionEvent, UIActionId,
     UIActionModifiers, UIActionMount, UIActionPayload, UIActionPayloadData, UIActionReadError, UIActionReadErrorData,
@@ -82,7 +81,7 @@ pub use {
 #[path = "tests/lib/mod.rs"]
 mod tests;
 
-pub use acacia_ui_mount::TextRenderer;
+pub use acacia_ui_mount::{TextRenderer, UITextEditCommand, UITextEditQueue};
 pub use acacia_ui_script::execute_presentation_message;
 
 #[cfg(test)]

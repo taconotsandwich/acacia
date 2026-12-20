@@ -6,9 +6,9 @@
 use super::{UIPresentation, UIPresentationError};
 use acacia_ui_api::{
     UIBool, UICollectionId, UICommandBindingUpdates, UICommandBindingValue, UICommandCollectionChanges,
-    UICommandCollectionRecords, UICommandId, UICommandResultValueData, UICommandStateName, UICommandTargetClass,
-    UICommandTargetStateFlag, UICommandTargetValue, UIElementId, UIMessageWriter, UIPresentationCommandData,
-    UIPropertyId, UIPropertyValue, UIPropertyValueData, UIStateId,
+    UICommandCollectionRecords, UICommandId, UICommandResultValueData, UICommandStateName, UICommandTarget,
+    UICommandTargetClass, UICommandTargetStateFlag, UICommandTargetValue, UIElementId, UIMessageWriter,
+    UIPresentationCommandData, UIPropertyId, UIPropertyValue, UIPropertyValueData, UIStateId,
     presentation::{UIBindingWrite, UICollectionChange, UICollectionRecord, UIValue, push_str},
 };
 
@@ -193,5 +193,14 @@ impl UIPresentation {
             UIPropertyId::VISIBLE,
             UIPropertyValueData::Boolean(UIBool::new(visible)),
         )
+    }
+
+    pub(crate) fn try_focus(&self, element: UIElementId) -> Result<bool, UIPresentationError> {
+        self.write(|_| {
+            Ok(UIPresentationCommandData::TryFocus(UICommandTarget {
+                command: UICommandId::new(1),
+                element,
+            }))
+        })
     }
 }

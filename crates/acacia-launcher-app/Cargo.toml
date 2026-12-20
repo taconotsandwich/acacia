@@ -10,6 +10,7 @@ acacia-launcher-ui = { path = "assets/scripts/rust" }
 acacia-runtime = { path = "../acacia-runtime", default-features = false, features = ["application", "scripting-rs", "acacia-ui", "wgpu-alternative"] }
 acacia-app = { path = "../acacia-app" }
 acacia-ecs = { path = "../acacia-ecs" }
+acacia-ui-mount = { path = "../acacia-ui-mount" }
 acacia-window = { path = "../acacia-window", features = ["editor-native-dialogs"] }
 acacia-launcher = { path = "../acacia-launcher" }
 rfd = "=0.17.2"

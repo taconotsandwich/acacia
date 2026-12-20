@@ -1,14 +1,13 @@
 use acacia_input_core::InputProvider;
-use acacia_ui_api::input_port::{UIInputDeviceKind, UIInputPromptInfo};
-use std::collections::BTreeSet;
 
+use super::{ActionPromptInfo, InputDeviceKind};
 use crate::mapping::Binding;
 use crate::{ActionId, InputCompositePart, InputDeviceId, InputResource};
 
-pub(super) fn detect_active_device_kind(input: &InputResource, active_scheme: Option<&str>) -> UIInputDeviceKind {
+pub(super) fn detect_active_device_kind(input: &InputResource, active_scheme: Option<&str>) -> InputDeviceKind {
     if let Some(scheme) = active_scheme {
         let kind = device_kind_for_scheme(input, scheme);
-        if kind != UIInputDeviceKind::Other {
+        if kind != InputDeviceKind::Other {
             return kind;
         }
     }
@@ -23,79 +22,28 @@ pub(super) fn detect_active_device_kind(input: &InputResource, active_scheme: Op
             return kind;
         }
     }
-    UIInputDeviceKind::KeyboardMouse
+    InputDeviceKind::KeyboardMouse
 }
 
-pub(super) fn collect_prompt_snapshot(
+pub(super) fn resolve_action_prompt(
     input: &InputResource,
-) -> (Option<String>, UIInputDeviceKind, Vec<UIInputPromptInfo>) {
-    let active_scheme = input.primary().active_scheme.clone();
-    let active_device_kind = detect_active_device_kind(input, active_scheme.as_deref());
+    action: &str,
+    scheme: Option<&str>,
+) -> Option<ActionPromptInfo> {
+    let requested = scheme.map(str::trim).filter(|s| !s.is_empty());
+    let (map_name, action_name) = action.split_once('/')?;
+    let map = input.action_maps.maps.get(map_name)?;
+    let def = map.actions.get(action_name)?;
+    let bindings = map.bindings.get(&def.action_id).map(Vec::as_slice).unwrap_or(&[]);
+    let active_scheme = input.primary().active_scheme.as_deref();
+    let active_device_kind = detect_active_device_kind(input, active_scheme);
 
-    let mut schemes = BTreeSet::<String>::new();
-    for scheme in &input.action_maps.schemes {
-        if !scheme.name.is_empty() {
-            schemes.insert(scheme.name.clone());
-        }
-    }
-    for map in input.action_maps.maps.values() {
-        for list in map.bindings.values() {
-            for binding in list {
-                if !binding.scheme.is_empty() {
-                    schemes.insert(binding.scheme.clone());
-                }
-            }
-        }
-    }
-
-    let mut prompts = Vec::new();
-    for map in input.action_maps.maps.values() {
-        for def in map.actions.values() {
-            let full_action = format!("{}/{}", map.name, def.name);
-            let bindings = map.bindings.get(&def.action_id).map(Vec::as_slice).unwrap_or(&[]);
-            if let Some(info) = resolve_prompt_entry(
-                input,
-                &full_action,
-                def.action_id,
-                bindings,
-                active_scheme.as_deref(),
-                None,
-                active_device_kind,
-            ) {
-                prompts.push(info);
-            }
-            for scheme in &schemes {
-                if let Some(info) = resolve_prompt_entry(
-                    input,
-                    &full_action,
-                    def.action_id,
-                    bindings,
-                    active_scheme.as_deref(),
-                    Some(scheme.as_str()),
-                    active_device_kind,
-                ) {
-                    prompts.push(info);
-                }
-            }
-        }
-    }
-    (active_scheme, active_device_kind, prompts)
-}
-
-fn resolve_prompt_entry(
-    input: &InputResource,
-    full_action: &str,
-    action_id: ActionId,
-    bindings: &[Binding],
-    active_scheme: Option<&str>,
-    requested_scheme: Option<&str>,
-    active_device_kind: UIInputDeviceKind,
-) -> Option<UIInputPromptInfo> {
-    let target_scheme = requested_scheme.or(active_scheme);
+    let canonical_requested = requested.map(|req| canonical_scheme_name(input, bindings, req));
+    let target_scheme = canonical_requested.or(active_scheme);
     let selected_scheme = pick_binding_scheme(bindings, target_scheme)?;
 
     let (control_path, device) =
-        resolve_slot_control(input, action_id, selected_scheme, target_scheme, active_device_kind);
+        resolve_slot_control(input, def.action_id, selected_scheme, target_scheme, active_device_kind);
     let device_kind = device
         .and_then(|id| device_kind_for_device(input, id))
         .or_else(|| {
@@ -120,9 +68,9 @@ fn resolve_prompt_entry(
         _ => (String::new(), None),
     };
 
-    Some(UIInputPromptInfo {
-        action: full_action.to_owned(),
-        scheme: requested_scheme.map(str::to_owned),
+    Some(ActionPromptInfo {
+        action: action.to_owned(),
+        scheme: canonical_requested.map(str::to_owned),
         active_scheme: active_scheme.map(str::to_owned),
         device_id: device.map(|d| d.0),
         device_kind,
@@ -130,6 +78,30 @@ fn resolve_prompt_entry(
         display_name,
         glyph_asset_id,
     })
+}
+
+fn canonical_scheme_name<'a>(input: &'a InputResource, bindings: &'a [Binding], requested: &'a str) -> &'a str {
+    if let Some(found) = input.action_maps.schemes.iter().find(|s| s.name == requested) {
+        return found.name.as_str();
+    }
+    if let Some(found) = bindings.iter().find(|b| b.scheme == requested) {
+        return found.scheme.as_str();
+    }
+    if let Some(found) = input
+        .action_maps
+        .schemes
+        .iter()
+        .find(|s| s.name.eq_ignore_ascii_case(requested))
+    {
+        return found.name.as_str();
+    }
+    if let Some(found) = bindings
+        .iter()
+        .find(|b| !b.scheme.is_empty() && b.scheme.eq_ignore_ascii_case(requested))
+    {
+        return found.scheme.as_str();
+    }
+    requested
 }
 
 fn pick_binding_scheme<'a>(bindings: &'a [Binding], target_scheme: Option<&str>) -> Option<&'a str> {
@@ -155,7 +127,7 @@ fn slot_matches_target(
     input: &InputResource,
     control_path: &str,
     target_scheme: Option<&str>,
-    active_device_kind: UIInputDeviceKind,
+    active_device_kind: InputDeviceKind,
 ) -> bool {
     let Some((layout, _)) = control_path.split_once('/') else {
         return false;
@@ -177,7 +149,7 @@ fn resolve_slot_control(
     action_id: ActionId,
     binding_scheme: &str,
     target_scheme: Option<&str>,
-    active_device_kind: UIInputDeviceKind,
+    active_device_kind: InputDeviceKind,
 ) -> (Option<String>, Option<InputDeviceId>) {
     let user = input.users.primary();
     let mut first: Option<(Option<String>, Option<InputDeviceId>)> = None;
@@ -224,7 +196,7 @@ fn find_device_for_layout(input: &InputResource, layout: &str) -> Option<InputDe
         .map(|info| info.id)
 }
 
-fn device_kind_for_device(input: &InputResource, dev: InputDeviceId) -> Option<UIInputDeviceKind> {
+fn device_kind_for_device(input: &InputResource, dev: InputDeviceId) -> Option<InputDeviceKind> {
     if let Some(info) = input.providers.devices().iter().find(|d| d.id == dev)
         && let Some(kind) = device_kind_for_layout(input, &info.layout)
     {
@@ -240,19 +212,19 @@ fn device_kind_for_device(input: &InputResource, dev: InputDeviceId) -> Option<U
     None
 }
 
-fn device_kind_for_layout(input: &InputResource, layout: &str) -> Option<UIInputDeviceKind> {
+fn device_kind_for_layout(input: &InputResource, layout: &str) -> Option<InputDeviceKind> {
     if input.layouts().is(layout, "Gamepad") {
-        Some(UIInputDeviceKind::Gamepad)
+        Some(InputDeviceKind::Gamepad)
     } else if input.layouts().is(layout, "Touch") {
-        Some(UIInputDeviceKind::Touch)
+        Some(InputDeviceKind::Touch)
     } else if input.layouts().is(layout, "Keyboard") || input.layouts().is(layout, "Mouse") {
-        Some(UIInputDeviceKind::KeyboardMouse)
+        Some(InputDeviceKind::KeyboardMouse)
     } else {
         None
     }
 }
 
-fn device_kind_for_scheme(input: &InputResource, scheme_name: &str) -> UIInputDeviceKind {
+fn device_kind_for_scheme(input: &InputResource, scheme_name: &str) -> InputDeviceKind {
     if let Some(scheme) = input.action_maps.schemes.iter().find(|s| s.name == scheme_name) {
         for req in &scheme.requires {
             if let Some(kind) = device_kind_for_layout(input, req) {
@@ -262,13 +234,13 @@ fn device_kind_for_scheme(input: &InputResource, scheme_name: &str) -> UIInputDe
     }
     let lower = scheme_name.to_ascii_lowercase();
     if lower.contains("gamepad") || lower.contains("controller") {
-        UIInputDeviceKind::Gamepad
+        InputDeviceKind::Gamepad
     } else if lower.contains("touch") {
-        UIInputDeviceKind::Touch
+        InputDeviceKind::Touch
     } else if lower.contains("keyboard") || lower.contains("mouse") {
-        UIInputDeviceKind::KeyboardMouse
+        InputDeviceKind::KeyboardMouse
     } else {
-        UIInputDeviceKind::Other
+        InputDeviceKind::Other
     }
 }
 

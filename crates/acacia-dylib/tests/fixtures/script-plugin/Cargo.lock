@@ -173,7 +173,6 @@ dependencies = [
  "acacia-ecs",
  "acacia-events",
  "acacia-input-core",
- "acacia-ui-api",
  "glam",
  "serde",
  "smallvec",
@@ -377,22 +376,6 @@ dependencies = [
  "serde",
  "uuid",
  "xxhash-rust",
-]
-
-[[package]]
-name = "acacia-ui-api"
-version = "0.1.0"
-dependencies = [
- "acacia-api-desc",
- "acacia-core",
- "acacia-curve",
- "acacia-ecs",
- "acacia-events",
- "acacia-value",
- "glam",
- "serde",
- "thiserror",
- "uuid",
 ]
 
 [[package]]
