@@ -32,13 +32,9 @@ host = [
     "acacia-animation3d/authoring",
 ]
 graph = [
-    "dep:acacia-editor-build",
-    "dep:acacia-editor-rs",
-    "acacia-editor-rs/graph",
     "dep:acacia-graph-editor",
     "dep:acacia-graph",
-    "dep:acacia-script-rs",
-    "dep:acacia-value",
+    "acacia-editor-rs?/graph",
     "acacia-animation3d/graph-authoring",
 ]
 # What the package adds to the World View: its plugin and the imported clips,
@@ -52,13 +48,17 @@ animation2d = [
 shell = [
     "host",
     "acacia-graph-editor?/inspector",
+    "dep:acacia-editor-build",
     "dep:acacia-editor-host",
+    "dep:acacia-editor-rs",
     "dep:acacia-editor-theme",
     "dep:acacia-editor-ui",
+    "dep:acacia-script-rs",
     "dep:acacia-ui-script",
     "dep:acacia-ui-mount",
     "dep:acacia-ui-api",
     "dep:acacia-ui-controls",
+    "dep:acacia-value",
     "dep:acacia-window",
 ]
 
