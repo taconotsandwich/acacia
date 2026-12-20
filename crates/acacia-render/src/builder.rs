@@ -364,6 +364,13 @@ impl<'g> PassBuilder<'g> {
         Ok(res_id)
     }
 
+    /// Set an explicit clear color for a color attachment written by this pass.
+    pub(crate) fn set_color_clear(&mut self, res_id: VirtualResourceId, clear: Color) {
+        self.graph.passes[self.pass_id.0 as usize]
+            .color_clears
+            .push((res_id, clear));
+    }
+
     fn write_to_resource(&mut self, res_id: VirtualResourceId) {
         // If there's a previous writer, add implicit read for ordering
         if self.graph.resources[res_id.0 as usize].writer.is_some() {

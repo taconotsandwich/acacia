@@ -38,6 +38,7 @@ pub mod reactive;
 pub mod render_texture_asset;
 pub mod resource;
 pub mod screen;
+pub mod script_feature;
 pub mod settings;
 #[cfg(feature = "shader-authoring")]
 pub mod shader_registry;
@@ -107,6 +108,11 @@ pub use pipeline::{
 pub use plugin::RenderCorePlugin;
 pub use resource::{ResourceSizing, VirtualResourceDesc, VirtualResourceId};
 pub use screen::ScreenSize;
+pub use script_feature::{
+    AcaciaRenderCamera, AcaciaRenderFeatureScript, AcaciaRenderPasses, AcaciaRenderTarget, BlitPass, BlurPass,
+    ClearTargetPass, DrawMaterialPass, ScriptFeatureCallback, ScriptFeatureHost, ScriptFeaturePassBuffers,
+    ScriptFeatureSubmissionError, ScriptMaterialPassDrawer, ScriptPassBuffer, ScriptPassError,
+};
 pub use settings::{AcaciaRenderPipelineAsset, AcaciaRenderQualityLevel};
 pub use sort_layers::{SortLayerSettings, SortLayers, UnknownSortLayer};
 pub use target_settings::RenderTargetSettings;

@@ -1893,6 +1893,15 @@ files = [
   "Rendering/AcaciaRenderPipelineDiagnostic.cs",
   "Rendering/AcaciaRenderFeatureInfo.cs",
   "Rendering/AcaciaRenderQualityLevel.cs",
+  "Rendering/AcaciaRenderCamera.cs",
+  "Rendering/AcaciaRenderPasses.cs",
+  "Rendering/AcaciaRenderTarget.cs",
+  "Rendering/BlitPass.cs",
+  "Rendering/BlurPass.cs",
+  "Rendering/ClearTargetPass.cs",
+  "Rendering/DrawMaterialPass.cs",
+  "Rendering/MaterialPassTag.cs",
+  "Rendering/RenderPassEvent.cs",
   "Post/AntiAliasingMode.cs",
   "Rendering/CameraSourceKind.cs",
   "Post/ColorGradingMode.cs",
@@ -3556,7 +3565,9 @@ requirements = [["acacia-rendering2d"], ["acacia-rendering3d"]]
 files = [
   "AcaciaRenderPipelineDefaultTests.cs",
   "CameraOutputApiTests.cs",
+  "CustomOutlineFeatureAsset.cs",
   "ProjectSettingsTests.QualityLevels.cs",
+  "ScriptRenderFeatureTests.cs",
   "ZoneQueryRuntimeTests.cs",
 ]
 

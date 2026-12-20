@@ -13,7 +13,7 @@ use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
 use acacia_scripting_core::{StatusCode, report};
 
-fn parse_kind(kind: u32) -> Result<CameraSourceKind, StatusCode> {
+pub(super) fn parse_kind(kind: u32) -> Result<CameraSourceKind, StatusCode> {
     match kind {
         0 => Ok(CameraSourceKind::Camera3D),
         1 => Ok(CameraSourceKind::Camera2D),
@@ -27,7 +27,7 @@ fn parse_kind(kind: u32) -> Result<CameraSourceKind, StatusCode> {
 /// # Safety
 ///
 /// `ptr` is null (meaning the kind's default renderer) or points to 16 readable bytes.
-unsafe fn parse_renderer_id(ptr: *const u8) -> Result<Option<AssetId>, StatusCode> {
+pub(super) unsafe fn parse_renderer_id(ptr: *const u8) -> Result<Option<AssetId>, StatusCode> {
     if ptr.is_null() {
         return Ok(None);
     }
@@ -65,7 +65,7 @@ fn parse_enabled(enabled: u8) -> Result<bool, StatusCode> {
     }
 }
 
-fn config_error_status(err: RenderConfigError) -> StatusCode {
+pub(super) fn config_error_status(err: RenderConfigError) -> StatusCode {
     set_last_error(&err.to_string());
     match err {
         RenderConfigError::MissingPipeline | RenderConfigError::MissingConstructorRegistry => StatusCode::NotReady,

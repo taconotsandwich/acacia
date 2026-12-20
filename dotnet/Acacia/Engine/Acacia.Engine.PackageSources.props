@@ -1762,6 +1762,15 @@
     <Compile Include="Rendering/AcaciaRenderPipelineDiagnostic.cs" />
     <Compile Include="Rendering/AcaciaRenderFeatureInfo.cs" />
     <Compile Include="Rendering/AcaciaRenderQualityLevel.cs" />
+    <Compile Include="Rendering/AcaciaRenderCamera.cs" />
+    <Compile Include="Rendering/AcaciaRenderPasses.cs" />
+    <Compile Include="Rendering/AcaciaRenderTarget.cs" />
+    <Compile Include="Rendering/BlitPass.cs" />
+    <Compile Include="Rendering/BlurPass.cs" />
+    <Compile Include="Rendering/ClearTargetPass.cs" />
+    <Compile Include="Rendering/DrawMaterialPass.cs" />
+    <Compile Include="Rendering/MaterialPassTag.cs" />
+    <Compile Include="Rendering/RenderPassEvent.cs" />
     <Compile Include="Post/AntiAliasingMode.cs" />
     <Compile Include="Rendering/CameraSourceKind.cs" />
     <Compile Include="Post/ColorGradingMode.cs" />

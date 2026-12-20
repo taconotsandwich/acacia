@@ -150,14 +150,29 @@ public partial class ProjectSettingsTests
     public static TheoryData<Type, string[]> RenderingSavedKeys =>
         new()
         {
-            { typeof(AcaciaAntiAliasingFeatureAsset), new[] { "enabled", "mode", "quality", "sharpness" } },
+            {
+                typeof(AcaciaAntiAliasingFeatureAsset),
+                new[] { "enabled", "event", "mode", "order", "quality", "sharpness" }
+            },
             {
                 typeof(AcaciaBloomFeatureAsset),
-                new[] { "enabled", "intensity", "max_iterations", "scatter", "threshold" }
+                new[] { "enabled", "event", "intensity", "max_iterations", "order", "scatter", "threshold" }
             },
             {
                 typeof(AcaciaColorGradingFeatureAsset),
-                new[] { "contrast", "enabled", "lut", "mode", "post_exposure", "saturation", "temperature", "tint" }
+                new[]
+                {
+                    "contrast",
+                    "enabled",
+                    "event",
+                    "lut",
+                    "mode",
+                    "order",
+                    "post_exposure",
+                    "saturation",
+                    "temperature",
+                    "tint",
+                }
             },
             {
                 typeof(AcaciaRenderPipelineAsset),
@@ -187,21 +202,30 @@ public partial class ProjectSettingsTests
                     "sample_count",
                 }
             },
-            { typeof(AcaciaTonemapFeatureAsset), new[] { "contrast", "enabled" } },
+            { typeof(AcaciaTonemapFeatureAsset), new[] { "contrast", "enabled", "event", "order" } },
             { typeof(AcaciaRenderer2DAsset), new[] { "feature_assets", "isometric_angle" } },
             {
                 typeof(AcaciaContactShadowFeatureAsset),
-                new[] { "enabled", "half_resolution", "length", "max_distance", "steps", "thickness" }
+                new[] { "enabled", "event", "half_resolution", "length", "max_distance", "order", "steps", "thickness" }
             },
-            { typeof(AcaciaDepthOfFieldFeatureAsset), new[] { "enabled", "max_blur_radius" } },
-            { typeof(AcaciaGpuCullFeatureAsset), new[] { "enabled", "max_instances", "occlusion_culling" } },
-            { typeof(AcaciaHiZBuildFeatureAsset), new[] { "enabled", "max_mip_levels" } },
-            { typeof(AcaciaIndirectDrawFeatureAsset), new[] { "compact_draws", "enabled", "max_draws" } },
+            { typeof(AcaciaDepthOfFieldFeatureAsset), new[] { "enabled", "event", "max_blur_radius", "order" } },
+            {
+                typeof(AcaciaGpuCullFeatureAsset),
+                new[] { "enabled", "event", "max_instances", "occlusion_culling", "order" }
+            },
+            { typeof(AcaciaHiZBuildFeatureAsset), new[] { "enabled", "event", "max_mip_levels", "order" } },
+            {
+                typeof(AcaciaIndirectDrawFeatureAsset),
+                new[] { "compact_draws", "enabled", "event", "max_draws", "order" }
+            },
             {
                 typeof(AcaciaLightClustersFeatureAsset),
-                new[] { "cluster_count_z", "enabled", "max_lights_per_cluster", "tile_size" }
+                new[] { "cluster_count_z", "enabled", "event", "max_lights_per_cluster", "order", "tile_size" }
             },
-            { typeof(AcaciaMotionBlurFeatureAsset), new[] { "amount", "enabled", "max_blur_radius", "sample_count" } },
+            {
+                typeof(AcaciaMotionBlurFeatureAsset),
+                new[] { "amount", "enabled", "event", "max_blur_radius", "order", "sample_count" }
+            },
             { typeof(AcaciaRenderer3DAsset), new[] { "feature_assets", "rendering_path" } },
             {
                 typeof(AcaciaShadowFeatureAsset),
@@ -212,25 +236,36 @@ public partial class ProjectSettingsTests
                     "cascade_split_lambda",
                     "depth_bias",
                     "enabled",
+                    "event",
                     "filter",
                     "max_distance",
                     "normal_bias",
+                    "order",
                     "quality",
                     "slope_bias",
                 }
             },
-            { typeof(AcaciaSkinnedMeshDeformFeatureAsset), new[] { "enabled", "gpu_skinning", "max_bones_per_mesh" } },
+            {
+                typeof(AcaciaSkinnedMeshDeformFeatureAsset),
+                new[] { "enabled", "event", "gpu_skinning", "max_bones_per_mesh", "order" }
+            },
             {
                 typeof(AcaciaSkyFeatureAsset),
-                new[] { "aerial_slices", "clouds_quality", "enabled", "environment_update" }
+                new[] { "aerial_slices", "clouds_quality", "enabled", "environment_update", "event", "order" }
             },
-            { typeof(AcaciaSsaoFeatureAsset), new[] { "bias", "enabled", "radius", "sample_count" } },
-            { typeof(AcaciaSsrFeatureAsset), new[] { "enabled", "max_distance", "max_steps", "thickness" } },
+            { typeof(AcaciaSsaoFeatureAsset), new[] { "bias", "enabled", "event", "order", "radius", "sample_count" } },
+            {
+                typeof(AcaciaSsrFeatureAsset),
+                new[] { "enabled", "event", "max_distance", "max_steps", "order", "thickness" }
+            },
             {
                 typeof(AcaciaTemporalAntiAliasingFeatureAsset),
-                new[] { "anti_flicker", "current_frame_weight", "enabled", "quality", "sharpness" }
+                new[] { "anti_flicker", "current_frame_weight", "enabled", "event", "order", "quality", "sharpness" }
             },
-            { typeof(AcaciaVolumetricFeatureAsset), new[] { "depth_slices", "enabled", "grid_height", "grid_width" } },
+            {
+                typeof(AcaciaVolumetricFeatureAsset),
+                new[] { "depth_slices", "enabled", "event", "grid_height", "grid_width", "order" }
+            },
         };
 
     [Theory]

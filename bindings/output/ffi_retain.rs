@@ -2871,6 +2871,8 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_render_pipeline_get_quality_level();
         #[cfg(any(feature = "acacia-rendering2d", feature = "acacia-rendering3d"))]
         fn acacia_render_pipeline_set_quality_level();
+        #[cfg(any(feature = "acacia-rendering2d", feature = "acacia-rendering3d"))]
+        fn acacia_render_pipeline_submit_script_feature_passes();
         #[cfg(feature = "acacia-rendering")]
         fn acacia_render_texture_create();
         #[cfg(feature = "acacia-rendering")]
@@ -6731,6 +6733,8 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_render_pipeline_get_quality_level as *const () as usize);
     #[cfg(any(feature = "acacia-rendering2d", feature = "acacia-rendering3d"))]
     black_box(acacia_render_pipeline_set_quality_level as *const () as usize);
+    #[cfg(any(feature = "acacia-rendering2d", feature = "acacia-rendering3d"))]
+    black_box(acacia_render_pipeline_submit_script_feature_passes as *const () as usize);
     #[cfg(feature = "acacia-rendering")]
     black_box(acacia_render_texture_create as *const () as usize);
     #[cfg(feature = "acacia-rendering")]

@@ -538,20 +538,23 @@ public partial class ProjectSettingsTests
     }
 
     [Fact]
-    public void AcaciaRendererFeatureAsset_IgnoresUnknownOrderKeyOnLoad()
+    public void AcaciaRenderFeatureAsset_LoadsEventAndOrderFields()
     {
         DataBridge.ClearCache();
         var id = AssetId.New();
 
         LoadDataAsset(
             id.ToString(),
-            "type = \"AcaciaSsaoFeatureAsset\"\nenabled = false\norder = 4\nradius = 1.25\nsample_count = 16"
+            "type = \"AcaciaSsaoFeatureAsset\"\nenabled = false\nevent = \"AfterGBuffer\"\norder = 4\nradius = 1.25\n"
+                + "sample_count = 16"
         );
 
         using var handle = Assets.Load(AssetRef<AcaciaSsaoFeatureAsset>.From(id));
 
         Assert.True(handle.IsLoaded);
         Assert.False(handle.Asset.Enabled);
+        Assert.Equal(RenderPassEvent.AfterGBuffer, handle.Asset.Event);
+        Assert.Equal(4, handle.Asset.Order);
         Assert.Equal(1.25f, handle.Asset.Radius, 5);
         Assert.Equal(16, handle.Asset.SampleCount);
     }

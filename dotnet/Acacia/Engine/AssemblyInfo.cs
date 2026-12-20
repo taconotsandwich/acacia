@@ -75,3 +75,7 @@ using Acacia;
     "acacia_tween::TweenBindings::new",
     "C# builds the same empty bindings with its parameterless constructor."
 )]
+[assembly: NoCSharpTwin(
+    "acacia_render::AcaciaRenderFeatureScript",
+    "C# script features subclass AcaciaRenderFeatureAsset and override AddPasses."
+)]

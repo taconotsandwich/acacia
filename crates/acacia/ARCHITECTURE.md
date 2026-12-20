@@ -47,14 +47,14 @@ Package: none. Zone: runtime.
   `acacia-environment`, `http` `acacia-http-server`, `particles` `acacia-vfx` (on either particle feature).
   `tilemap2d` and `tilemap3d`, `terrain2d` and `terrain3d` are the per-dimension submodules of the `acacia-tilemap`
   and `acacia-terrain` script modules, each on with its own package.
-- Modules that list items by name, each in the module of its C# twin's namespace: `animation` (`acacia-core`'s
-  `Playback*`; either animation package), `compute` (`ComputeBufferType`), `physics` (`BodyType`, `CombineMode`,
-  `PhysicsEventPhase`, `CollisionFilter`, `CollisionSettings`; either physics package), `post` (its 3D overrides with
-  `acacia-rendering3d`), `rendering` (camera and sort settings, textures, `ColorSpace`, `RenderLayerSettings`,
-  `TextureWrapMode`), `rendering3d` (`acacia-render3d`, `acacia-material`, `acacia-mesh`, `acacia-line`, the 3D
-  settings of `acacia-render` and `acacia-post`, `FilterMode`, `SkinInfluence`), `persistence` (`acacia-storage`, the
-  save types, and `Options`, `OptionsType` and `SaveSystem` with `script`) and `window` (`acacia-window`,
-  `WindowMode`, `CursorLockMode`). `app`, `core`, `ecs` and `script` stay whole and keep what they share with these.
+- Modules listing items by name per C# namespace: `animation` (`acacia-core`'s `Playback*`; either animation package),
+  `compute` (`ComputeBufferType`), `physics` (`BodyType`, `CombineMode`, `PhysicsEventPhase`, `CollisionFilter`,
+  `CollisionSettings`; either physics package), `post` (its 3D overrides with `acacia-rendering3d`), `rendering`
+  (camera, sort, texture, `ColorSpace`, `RenderLayerSettings`, `TextureWrapMode`, `RenderPassEvent`, `MaterialPassTag`,
+  script feature passes), `rendering3d` (`acacia-render3d`, `acacia-material`, `acacia-mesh`, `acacia-line`, the 3D
+  settings of `acacia-render` and `acacia-post`, `FilterMode`, `SkinInfluence`), `persistence` (`acacia-storage`, save
+  types, `Options`, `OptionsType`, `SaveSystem` with `script`) and `window` (`acacia-window`, `WindowMode`,
+  `CursorLockMode`). `app`, `core`, `ecs` and `script` stay whole and keep what they share with these.
 - `ui` is the `acacia-ui` crate whole, under the UI API freeze, until the UI
   review gives it a script module; the twin check leaves it out.
 - `editor`, on with `editor-assets` or `editor`: the `Acacia.Editor` API, one submodule per C# namespace with twins.

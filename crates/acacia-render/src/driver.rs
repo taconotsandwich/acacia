@@ -374,6 +374,16 @@ impl AcaciaRenderPipelineFrame<'_> {
             OncePerFrame::Every => true,
             OncePerFrame::Planned(planned) => planned.iter().any(|planned| planned.is(&output)),
         };
+        let script_camera = crate::script_feature::AcaciaRenderCamera::new(render_width, render_height)
+            .with_entity(output.camera_entity)
+            .with_kind(output.kind)
+            .with_is_main(output.is_main_camera)
+            .with_viewport(output.viewport)
+            .with_culling_mask(output.culling_mask)
+            .with_is_capture(output.capture)
+            .with_clear_mode(output.clear_mode)
+            .with_renderer(output.renderer);
+        world.insert_resource(crate::script_feature::CurrentScriptRenderCamera(script_camera));
         let graph = &mut *self.graph;
         let world_ref: &World = world;
         let pipeline = with_output_pipeline(world_ref, output.renderer, output.kind, Clone::clone);

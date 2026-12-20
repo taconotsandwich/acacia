@@ -4564,6 +4564,7 @@ acacia_status_code acacia_renderer_get_setting_info(uint32_t kind, const uint8_t
 acacia_status_code acacia_render_pipeline_apply_config(const uint8_t* config_ptr, int32_t config_len);
 int32_t acacia_render_pipeline_get_quality_level(void);
 acacia_status_code acacia_render_pipeline_set_quality_level(int32_t level);
+acacia_status_code acacia_render_pipeline_submit_script_feature_passes(uint32_t kind, const uint8_t* renderer_id_ptr, const uint8_t* feature_id_ptr, int32_t feature_id_len, const uint8_t* event_ptr, int32_t event_len, int32_t order, uint64_t camera_entity, const uint8_t* passes_ptr, int32_t passes_len);
 acacia_status_code acacia_render_zones_get(uint8_t* out_has_zones, uint8_t* out_dimension, uint8_t* out_has_anchor, acacia_entity* out_anchor, uint64_t* out_query);
 acacia_status_code acacia_rigidbody3d_get(acacia_entity entity, acacia_rigidbody3_d* out);
 acacia_status_code acacia_rigidbody3d_set(acacia_entity entity, const acacia_rigidbody3_d* data);

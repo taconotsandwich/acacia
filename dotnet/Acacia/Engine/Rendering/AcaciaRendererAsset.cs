@@ -121,7 +121,16 @@ public abstract partial class AcaciaRendererAsset : AcaciaDataAsset
             }
 
             var feature = handle.Asset;
-            result.Add(new AcaciaRenderFeatureDescriptor(feature.FeatureId, feature.Enabled, feature.GetSettings()));
+            result.Add(
+                new AcaciaRenderFeatureDescriptor(
+                    feature.FeatureId,
+                    feature.Enabled,
+                    feature.GetSettings(),
+                    feature.Event,
+                    feature.Order,
+                    feature.IsScriptFeature
+                )
+            );
         }
 
         return result;
@@ -250,7 +259,20 @@ public abstract partial class AcaciaRendererAsset : AcaciaDataAsset
                 continue;
             }
 
-            if (!IsKnownFeatureId(featureId))
+            if (item.Feature.IsScriptFeature)
+            {
+                if (item.Feature.Enabled && !item.Feature.Event.HasValue)
+                {
+                    diagnostics.Add(
+                        new AcaciaRenderPipelineDiagnostic(
+                            AcaciaRenderPipelineDiagnosticSeverity.Error,
+                            "ACRP114",
+                            $"Script render feature asset '{item.AssetId}' must specify an Event."
+                        )
+                    );
+                }
+            }
+            else if (!IsKnownFeatureId(featureId))
             {
                 diagnostics.Add(
                     new AcaciaRenderPipelineDiagnostic(
@@ -869,6 +891,9 @@ public abstract partial class AcaciaRendererAsset : AcaciaDataAsset
         var features = new List<object>();
         foreach (var feature in GetFeatureDescriptors())
         {
+            if (feature.IsScriptFeature)
+                continue;
+
             if (!IsNativeBackedFeatureId(feature.Id))
             {
                 if (feature.Enabled)
@@ -880,14 +905,17 @@ public abstract partial class AcaciaRendererAsset : AcaciaDataAsset
             foreach (AcaciaRenderFeatureSetting setting in feature.Settings)
                 settings.Add(setting.Key, setting.Value);
 
-            features.Add(
-                new Dictionary<string, object>(StringComparer.Ordinal)
-                {
-                    ["id"] = feature.Id.Value,
-                    ["enabled"] = feature.Enabled,
-                    ["settings"] = settings,
-                }
-            );
+            var entry = new Dictionary<string, object>(StringComparer.Ordinal)
+            {
+                ["id"] = feature.Id.Value,
+                ["enabled"] = feature.Enabled,
+                ["settings"] = settings,
+            };
+            if (feature.Event is { } renderPassEvent)
+                entry["event"] = renderPassEvent.ToString();
+            if (feature.Order is { } order)
+                entry["order"] = order;
+            features.Add(entry);
         }
         config["features"] = features;
         return BinaryValueWriter.EncodeTable(config);

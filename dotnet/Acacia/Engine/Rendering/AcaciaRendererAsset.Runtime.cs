@@ -299,6 +299,60 @@ public abstract partial class AcaciaRendererAsset
         );
     }
 
+    internal void SubmitScriptFeaturePasses(AcaciaRenderFeatureAsset feature, AcaciaRenderCamera camera)
+    {
+        ArgumentNullException.ThrowIfNull(feature);
+        ArgumentNullException.ThrowIfNull(camera);
+        if (feature.Event is not { } renderPassEvent)
+            throw new InvalidOperationException(
+                $"Script render feature '{feature.FeatureId}' must specify an Event before submitting passes."
+            );
+
+        var passes = new AcaciaRenderPasses();
+        feature.RecordPasses(passes, camera);
+        byte[] payload = passes.ToBytes();
+        byte[] idBytes = RuntimeReferenceGuards.GetUtf8Bytes(feature.FeatureId.Value, nameof(feature));
+        byte[] eventBytes = RuntimeReferenceGuards.GetUtf8Bytes(renderPassEvent.ToString(), nameof(feature));
+        ulong cameraEntity = camera.Entity is { } entity ? entity.Bits : 0UL;
+        int order = feature.Order ?? 0;
+
+        WithRendererAddress(
+            (kind, rendererPtr) =>
+            {
+                unsafe
+                {
+                    fixed (byte* idPtr = idBytes)
+                    fixed (byte* eventPtr = eventBytes)
+                    fixed (byte* passesPtr = payload)
+                    {
+                        var status = NativeMethods.acacia_render_pipeline_submit_script_feature_passes(
+                            kind,
+                            rendererPtr,
+                            (IntPtr)idPtr,
+                            idBytes.Length,
+                            (IntPtr)eventPtr,
+                            eventBytes.Length,
+                            order,
+                            cameraEntity,
+                            (IntPtr)passesPtr,
+                            payload.Length
+                        );
+                        if (status != StatusCode.Ok)
+                        {
+                            throw new InvalidOperationException(
+                                NativeErrors.Describe(
+                                    $"Failed to submit script passes for feature '{feature.FeatureId}'",
+                                    status
+                                )
+                            );
+                        }
+                    }
+                }
+                return 0;
+            }
+        );
+    }
+
     internal static void ApplyRenderer(AcaciaRendererAsset renderer)
     {
         ArgumentNullException.ThrowIfNull(renderer);

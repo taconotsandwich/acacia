@@ -147,3 +147,20 @@ params = [
     { name = "level", type = "i32" },
 ]
 doc = "Draw at the quality level at this index, or with the render pipeline asset's own settings for -1, from the start of the next frame."
+
+[[functions]]
+name = "acacia_render_pipeline_submit_script_feature_passes"
+returns = "StatusCode"
+params = [
+    { name = "kind", type = "u32" },
+    { name = "renderer_id_ptr", type = "*const u8" },
+    { name = "feature_id_ptr", type = "*const u8" },
+    { name = "feature_id_len", type = "i32" },
+    { name = "event_ptr", type = "*const u8" },
+    { name = "event_len", type = "i32" },
+    { name = "order", type = "i32" },
+    { name = "camera_entity", type = "u64" },
+    { name = "passes_ptr", type = "*const u8" },
+    { name = "passes_len", type = "i32" },
+]
+doc = "Validate and submit a versioned per-camera declared pass buffer for a script render feature on the addressed renderer."

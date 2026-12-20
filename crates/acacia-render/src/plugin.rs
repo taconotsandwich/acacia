@@ -73,6 +73,9 @@ impl Plugin for RenderCorePlugin {
         if app.world.get_resource::<RenderTargetSettings>().is_none() {
             app.add_resource(RenderTargetSettings::default());
         }
+        if app.world.get_resource::<crate::ScriptFeaturePassBuffers>().is_none() {
+            app.add_resource(crate::ScriptFeaturePassBuffers::default());
+        }
         install_screen_capture(&mut app.world);
         if app.world.get_resource::<AssetServer>().is_none() {
             app.add_resource(AssetServer::new());
