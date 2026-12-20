@@ -350,6 +350,7 @@ pub fn two_phase_hiz_compaction_culls_occluded_and_recovers_disoccluded(gpu: &Gp
             slot: Arc::clone(&probe_slot),
         }));
     }
+    acacia_render::config::assemble_default_renderers(&mut app.world).unwrap();
 
     let target = FrameTargetDescriptor::game_view(TWO_PHASE_SIZE, TWO_PHASE_SIZE)
         .with_debug_readback()

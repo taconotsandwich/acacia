@@ -44,6 +44,7 @@ fn spawn_draw_app(
     let (mut app, target, _) = bare_vfx_app(gpu);
     app.add_plugin(acacia_particles3d::ParticlePlugin3D);
     app.add_plugin(acacia_particles3d::ParticleRenderPlugin3D);
+    acacia_render::config::assemble_default_renderers(&mut app.world).unwrap();
     let mut effect = effect.clone();
     if with_mesh {
         let mesh = load_cube_mesh(&mut app);
@@ -124,6 +125,7 @@ fn a_gpu_emitter_draws_its_billboards_into_the_frame() {
     let (mut app, target, _) = bare_vfx_app(&gpu);
     app.add_plugin(acacia_particles3d::ParticlePlugin3D);
     app.add_plugin(acacia_particles3d::ParticleRenderPlugin3D);
+    acacia_render::config::assemble_default_renderers(&mut app.world).unwrap();
 
     let mut effect = ParticleEffect::default();
     effect.lifecycle.max_particles = 8;

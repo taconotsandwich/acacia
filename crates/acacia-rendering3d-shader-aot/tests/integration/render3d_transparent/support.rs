@@ -66,6 +66,7 @@ impl TestScene {
         app.add_plugin(UnlitPlugin);
         app.add_plugin(LitPlugin);
         app.add_plugin(PbrPlugin);
+        acacia_render::config::assemble_default_renderers(&mut app.world).unwrap();
         app.add_resource(ScreenSize {
             width: SIZE,
             height: SIZE,

@@ -229,6 +229,7 @@ fn lit_app(gpu: &GpuDevice, casts_shadows: bool) -> App {
     app.add_plugin(acacia_material::LitPlugin);
     app.add_plugin(acacia_material::PbrPlugin);
     app.add_plugin(acacia_line::LinePlugin);
+    acacia_render::config::assemble_default_renderers(&mut app.world).unwrap();
     app.add_resource(ScreenSize {
         width: SIZE,
         height: SIZE,

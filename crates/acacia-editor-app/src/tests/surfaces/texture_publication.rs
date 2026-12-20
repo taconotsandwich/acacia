@@ -29,6 +29,9 @@ fn replace_preview(generation: u64) {
     if !renderer.gpu_ready() {
         return;
     }
+    renderer
+        .apply_authored_renderer(&acacia_loader::RendererManifest::default())
+        .unwrap();
     let document = Handle::new(acacia_core::AssetId::NIL);
     assert!(document.set_loading());
     assert!(document.set_loaded(driver::load_document(
