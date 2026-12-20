@@ -8,8 +8,7 @@ Package: `acacia-ui`. Zone: runtime.
 
 ## Responsibilities
 
-- Owns `FontSystem` (a `cosmic-text` font database plus `@font-face` registration, family fallback and slant
-  selection) and the `Font` asset with its `FontLoader`.
+- Owns `FontSystem` (a `cosmic-text` font database with `fontdb::Database::query` matching, a secondary alias database for `@font-face`, family fallback and slant selection) and the `Font` asset with its `FontLoader`.
 - Owns text preparation (`white-space` collapsing, `text-transform`
   cased in each fragment's content language) with a byte mapping back
   to the authored source, and shaping through
@@ -31,8 +30,8 @@ Package: `acacia-ui`. Zone: runtime.
 | `font_metrics` | `FontMetricsSource`, the `ch`, `ex`, ascent, descent and line gap of a `FontSystem` snapshot |
 | `preparation`, `prepared_text`, `transform` | `prepare_inline_fragments` over `InlineFragment`s; `PreparedText` and its `PreparedRun` source mapping; `text-transform` casing |
 | `shaper`, `shaper_flow`, `source_spans` | `TextShaper` (`shape`, `shape_rich`, `shape_rich_styled`), `TextAttributes`, `ShapingSpan`, `RichSpan` and the bidi level it resolved to over a paragraph wider than the text shaped (`bidi_level`): once any span of a call has one, every span is written at exactly its level, the base mark opening each paragraph and one override per level raised and one pop per level dropped only where the level changes, so spans at one level still shape as one run, their own `direction` and `unicode-bidi` unread and a level below the base's laid out at the base; family runs and indent; buffer offsets back to each prepared text |
-| `line_break`, `direction`, `ellipsis`, `fit` | `BreakPolicy` and `LineBreaks`; bidi wrapping and marks, `first_strong_direction` (bidi P2 and P3), the `unicode-bidi` controls (`bidi_controls`) and spans written at given levels; `LineOverflow`; `fitted_size` |
-| `decoration`, `text_ranges`, `synthesis` | `DecorationRun` placed from font metrics; `ClassedRange`; synthetic bold strength |
+| `line_break`, `direction`, `ellipsis`, `fit` | `BreakPolicy` and `LineBreaks`; bidi wrapping and marks, `first_strong_direction` (`unicode-bidi`), the `unicode-bidi` controls (`bidi_controls`) and spans written at given levels; `LineOverflow` (uses `cosmic-text` `Ellipsize::End` for single-line single-span unemboldened text and `Elision` otherwise); `fitted_size` |
+| `decoration`, `text_ranges`, `synthesis` | `DecorationRun` placed from `cosmic-text` `DecorationSpan` metrics during shaping and font metrics for re-sliced lines; `ClassedRange`; synthetic bold strength |
 | `shaped_text` | `ShapedText`, `ShapedLine`, `ShapedGlyph`, `GlyphQuad`, and the raster keys a glyph paints under |
 | `atlas`, `shelf_packer` | `GlyphAtlas`, `GlyphKey`, `AtlasRegion`, `GlyphFallback`; SDF glyphs (`src/atlas/sdf.rs`) and outline emboldening (`src/atlas/embolden.rs`) |
 | `edit` | `TextHit`, `CaretRect`, `TextAffinity`; `hit_test`, `caret_rect`, `selection_rects` on `ShapedText` |
@@ -116,8 +115,8 @@ Package: `acacia-ui`. Zone: runtime.
 ## Dependencies
 
 - `acacia-ui-style` (font, white-space, break and direction values, `RangeClass`), `acacia-core`, `acacia-ecs`
-  (`Resource`), `acacia-loader` (`FontLoader`); external `cosmic-text`, `swash`, `unicode-segmentation`,
-  `unicode-linebreak`, `hashbrown`.
+  (`Resource`), `acacia-loader` (`FontLoader`); external `cosmic-text`, `swash`, `unicode-bidi`,
+  `unicode-segmentation`, `unicode-linebreak`, `hashbrown`.
 - Dependents: `acacia-ui`, which adds `FontSystem` and `GlyphAtlas` as resources and registers `FontLoader`;
   `acacia-ui-paint`, `acacia-ui-mount`, `acacia-ui-draw`, `acacia-ui-input` and `acacia-ui-import` (validates fonts
   with `Font::from_bytes`); tests of `acacia-ui-shader-aot`.

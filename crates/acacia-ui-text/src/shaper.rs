@@ -1,7 +1,10 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use acacia_ui_style::{Direction, FontStyle, OverflowWrap, TextAlign, UnicodeBidi, WhiteSpace, WordBreak};
-use cosmic_text::{Attrs, Buffer, Family, Metrics, Shaping, Weight, Wrap};
+use cosmic_text::{
+    Attrs, Buffer, Ellipsize, EllipsizeHeightLimit, Family, Metrics, Shaping, TextDecoration, UnderlineStyle, Weight,
+    Wrap,
+};
 
 use crate::decoration;
 use crate::direction::{self, is_direction_mark};
@@ -161,6 +164,18 @@ fn warn_missing_faces_once() {
     }
 }
 
+/// Decoration set on shaped attributes so `cosmic-text` populates
+/// `LayoutLine::decorations` with font-metric underline, strikeout and ascent
+/// values without enabling any painting inside `cosmic-text`.
+const METRIC_DECORATION: TextDecoration = TextDecoration {
+    underline: UnderlineStyle::Single,
+    underline_color_opt: None,
+    strikethrough: true,
+    strikethrough_color_opt: None,
+    overline: true,
+    overline_color_opt: None,
+};
+
 /// The metrics a `cosmic-text` buffer is built with: the shaper's own, but
 /// for a line height of zero, which the buffer refuses. The buffer's line
 /// height is never read, since each line's height comes from the shaper's
@@ -216,6 +231,7 @@ impl TextShaper {
             attrs = attrs.weight(Weight(w));
         }
         attrs = attrs.style(font_style_attribute(style));
+        attrs.text_decoration = METRIC_DECORATION;
         let joined = keep_all_text(text, attributes.breaks);
         let text = joined.as_ref().unwrap_or(text);
         let bidi = (attributes.unicode_bidi != UnicodeBidi::Plaintext)
@@ -256,12 +272,29 @@ impl TextShaper {
         let buffer = self
             .buffer
             .get_or_insert_with(|| Buffer::new(font_system.inner_mut(), buffer_metrics(self.metrics)));
-        // The ellipsis goes through the same buffer as the text it may cut, so
-        // it is shaped first: once the text is in, the buffer is the only copy
-        // of the lines the elision reads.
-        let elision = ellipsis::prepare(buffer, font_system, attributes.overflow, std::slice::from_ref(&attrs));
-        buffer.set_size(shaping_width(max_width), None);
-        buffer.set_wrap(wrap_mode(attributes.breaks.breaks));
+        let wrap = wrap_mode(attributes.breaks.breaks);
+        let native_ellipsis = match attributes.overflow {
+            LineOverflow::Ellipsis { width }
+                if wrap == Wrap::None && attributes.ranges.is_empty() && spans.len() == 1 && weight < 600 =>
+            {
+                Some((width.max(0.0), Ellipsize::End(EllipsizeHeightLimit::Lines(1))))
+            }
+            _ => None,
+        };
+        let (elision, ellipsize) = if let Some((width, ellipsize)) = native_ellipsis {
+            buffer.set_size(Some(width), None);
+            buffer.set_ellipsize(ellipsize);
+            (None, ellipsize)
+        } else {
+            // The ellipsis goes through the same buffer as the text it may cut, so
+            // it is shaped first: once the text is in, the buffer is the only copy
+            // of the lines the elision reads.
+            let elision = ellipsis::prepare(buffer, font_system, attributes.overflow, std::slice::from_ref(&attrs));
+            buffer.set_size(shaping_width(max_width), None);
+            buffer.set_ellipsize(Ellipsize::None);
+            (elision, Ellipsize::None)
+        };
+        buffer.set_wrap(wrap);
         // A text that needs one attribute set keeps the plain path it had before
         // spacing existed. That is not only cheaper: Cosmic Text's rich path
         // reads line endings differently, and the plain path is the one whose
@@ -280,6 +313,7 @@ impl TextShaper {
             font_system,
             &SourceSpans::single(text),
             elision.as_ref(),
+            ellipsize,
             max_width,
             attributes.text_indent,
             attributes.text_align,
@@ -433,6 +467,7 @@ impl TextShaper {
                 .style(font_style_attribute(*style))
                 .metadata(rich.span.metadata)
                 .metrics(Metrics::new(rich.span.font_size, rich.span.line_height));
+            attrs.text_decoration = METRIC_DECORATION;
             if let Some(first) = chain.first() {
                 attrs = attrs.family(Family::Name(first.family.as_str()));
             }
@@ -460,6 +495,7 @@ impl TextShaper {
         let elision = ellipsis::prepare(buffer, font_system, options.overflow, &span_attrs);
         buffer.set_size(shaping_width(max_width), None);
         buffer.set_wrap(wrap_mode(buf_breaks));
+        buffer.set_ellipsize(Ellipsize::None);
         buffer.set_rich_text(rich_spans, &default, Shaping::Advanced, None);
         let sources = SourceSpans::concatenated(texts.iter().copied());
         collect_shape(
@@ -468,6 +504,7 @@ impl TextShaper {
             font_system,
             &sources,
             elision.as_ref(),
+            Ellipsize::None,
             max_width,
             options.text_indent,
             options.text_align,
@@ -677,6 +714,7 @@ fn collect_shape(
     font_system: &mut FontSystem,
     sources: &SourceSpans<'_>,
     elision: Option<&Elision>,
+    ellipsize: Ellipsize,
     max_width: f32,
     text_indent: f32,
     text_align: TextAlign,
@@ -687,7 +725,7 @@ fn collect_shape(
     let mut total_width: f32 = 0.0;
     let mut total_height: f32 = 0.0;
 
-    let paragraphs = crate::synthesis::layout_buffer(buffer, font_system, text_indent);
+    let paragraphs = crate::synthesis::layout_buffer(buffer, font_system, text_indent, ellipsize);
     for (source_line, (paragraph, source)) in paragraphs.into_iter().zip(&buffer.lines).enumerate() {
         let paragraph_lines = paragraph.lines.len();
         for (line_idx, run) in paragraph.lines.into_iter().enumerate() {
@@ -698,20 +736,35 @@ fn collect_shape(
             let centering_offset = (line_height - glyph_height) / 2.0;
             let line_y = line_top + centering_offset + run.max_ascent;
             let line_start = line_starts.get(source_line).copied().unwrap_or(0);
+            let source_len = source.text().len();
+            let mut raw_span_metrics = vec![None; run.glyphs.len()];
+            for span in &run.decorations {
+                let metrics = decoration::FaceMetrics::from_span(span);
+                let end = span.glyph_range.end.min(raw_span_metrics.len());
+                for slot in &mut raw_span_metrics[span.glyph_range.start.min(end)..end] {
+                    *slot = Some(metrics);
+                }
+            }
             let mut glyphs = Vec::new();
+            let mut span_metrics = Vec::new();
             let mut is_sep = Vec::new();
 
-            for glyph in run.glyphs.iter() {
+            for (raw_idx, glyph) in run.glyphs.iter().enumerate() {
                 let cluster = source.text().get(glyph.start..glyph.end).unwrap_or_default();
+                let is_native_ellipsis = ellipsize != Ellipsize::None && glyph.start == glyph.end && source_len > 0;
                 // A joiner is this crate's own line-break tailoring and a direction
                 // mark its own reading of `direction`, not authored text. They shape
                 // to zero-width glyphs, and letting those glyphs out would give
                 // selection, caret movement and the atlas clusters the author never
                 // wrote.
-                if is_inserted(cluster) {
+                if !is_native_ellipsis && is_inserted(cluster) {
                     continue;
                 }
-                let resolved = sources.resolve(line_start + glyph.start..line_start + glyph.end);
+                let resolved = if is_native_ellipsis {
+                    sources.resolve(line_start + glyph.start..line_start + source_len)
+                } else {
+                    sources.resolve(line_start + glyph.start..line_start + glyph.end)
+                };
                 if glyph.glyph_id == 0 {
                     font_system.report_missing_glyph(glyph.font_id, resolved.text().unwrap_or(cluster));
                 }
@@ -743,6 +796,7 @@ fn collect_shape(
                     stroke: GlyphQuad::default(),
                 };
                 glyphs.push(shaped);
+                span_metrics.push(raw_span_metrics[raw_idx]);
                 is_sep.push(sep);
             }
 
@@ -778,7 +832,17 @@ fn collect_shape(
             }
             // The rules follow the glyphs that survived the cut, so they are placed
             // after it rather than over text an ellipsis replaced.
-            line.decorations = decoration::line_runs_with_offsets(&line.glyphs, line_y, font_system, &underline_offset);
+            line.decorations = if elided.is_some() {
+                decoration::line_runs_with_offsets(&line.glyphs, line_y, font_system, &underline_offset)
+            } else {
+                decoration::line_runs_from_span_metrics(
+                    &line.glyphs,
+                    &span_metrics,
+                    line_y,
+                    font_system,
+                    &underline_offset,
+                )
+            };
             total_width = total_width.max(line_width);
             lines.push(line);
         }

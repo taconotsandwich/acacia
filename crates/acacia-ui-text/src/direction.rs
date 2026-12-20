@@ -1,5 +1,5 @@
 use acacia_ui_style::{Direction, UnicodeBidi};
-use swash::text::{BidiClass, Codepoint};
+use unicode_bidi::{Direction as BidiDirection, get_base_direction_full};
 
 use crate::prepared_text::{PreparedText, PreparedTextBuilder};
 
@@ -23,17 +23,11 @@ const POP_DIRECTIONAL_FORMATTING: char = '\u{202c}';
 /// This is how an element with `dir="auto"` finds its direction in its text
 /// (HTML "auto directionality").
 pub fn first_strong_direction(text: &str) -> Option<Direction> {
-    let mut isolates = 0usize;
-    for character in text.chars() {
-        match character.bidi_class() {
-            BidiClass::LRI | BidiClass::RLI | BidiClass::FSI => isolates += 1,
-            BidiClass::PDI => isolates = isolates.saturating_sub(1),
-            BidiClass::L if isolates == 0 => return Some(Direction::Ltr),
-            BidiClass::R | BidiClass::AL if isolates == 0 => return Some(Direction::Rtl),
-            _ => {}
-        }
+    match get_base_direction_full(text) {
+        BidiDirection::Ltr => Some(Direction::Ltr),
+        BidiDirection::Rtl => Some(Direction::Rtl),
+        BidiDirection::Mixed => None,
     }
-    None
 }
 
 /// Whether `character` is one of the synthetic bidirectional marks or controls

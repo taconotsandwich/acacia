@@ -23,6 +23,7 @@ swash.workspace        = true
 thiserror.workspace    = true
 tracing.workspace      = true
 hashbrown.workspace    = true
+unicode-bidi.workspace = true
 unicode-segmentation.workspace = true
 unicode-linebreak.workspace = true
 

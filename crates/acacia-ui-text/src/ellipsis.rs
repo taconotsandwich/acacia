@@ -205,7 +205,7 @@ fn shape_ellipsis(buffer: &mut Buffer, font_system: &mut FontSystem, attrs: &Att
     buffer.set_size(None, None);
     buffer.set_wrap(Wrap::None);
     buffer.set_text(ELLIPSIS, attrs, Shaping::Advanced, None);
-    let paragraphs = crate::synthesis::layout_buffer(buffer, font_system, 0.0);
+    let paragraphs = crate::synthesis::layout_buffer(buffer, font_system, 0.0, cosmic_text::Ellipsize::None);
     let glyph = paragraphs.first()?.lines.first()?.glyphs.first()?;
     Some(ShapedGlyph {
         glyph_id: glyph.glyph_id,

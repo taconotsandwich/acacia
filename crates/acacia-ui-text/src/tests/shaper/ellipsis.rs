@@ -183,13 +183,13 @@ fn a_right_to_left_line_is_cut_at_its_left_edge() {
 
     let line = &elided.lines[0];
     assert!(line.rtl, "the text should shape as a right-to-left line");
-    let first = line.glyphs.first().expect("the line keeps glyphs");
+    let end_glyph = line.glyphs.last().expect("the line keeps glyphs");
     assert_eq!(
-        first.glyph_id, ellipsis,
+        end_glyph.glyph_id, ellipsis,
         "the ellipsis should sit at the visual end, which is the left edge"
     );
     assert!(
-        line.glyphs.iter().skip(1).all(|glyph| glyph.layout_x >= first.layout_x),
+        line.glyphs.iter().all(|glyph| glyph.layout_x >= end_glyph.layout_x),
         "the ellipsis should be the leftmost glyph on the line"
     );
     let (start, end) = line_extent(line);
