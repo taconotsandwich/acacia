@@ -49,6 +49,12 @@ impl MaterialPassTag {
         Self(name.into())
     }
 
+    /// The tag's authored name.
+    pub fn name(&self) -> &str {
+        &self.0
+    }
+
+    #[doc(hidden)]
     pub fn as_str(&self) -> &str {
         &self.0
     }

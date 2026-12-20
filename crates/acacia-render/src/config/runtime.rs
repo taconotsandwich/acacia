@@ -288,6 +288,7 @@ pub(super) fn replay_after_assembly(world: &mut World) {
             tracing::warn!("replaying renderer override failed: {error}");
         }
     }
+    crate::script_feature::replay_script_features(world);
 }
 
 fn apply_override(world: &mut World, entry: &RendererOverrideEntry) -> Result<(), RenderConfigError> {

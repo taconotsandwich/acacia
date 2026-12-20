@@ -4306,6 +4306,10 @@ acacia-post	Acacia.Engine	variant	ColorGradingMode	Simple	unit	script
 acacia-post	Acacia.Engine	variant	TemporalAntiAliasingQuality	High	unit	script
 acacia-post	Acacia.Engine	variant	TemporalAntiAliasingQuality	Low	unit	script
 acacia-post	Acacia.Engine	variant	TemporalAntiAliasingQuality	Medium	unit	script
+acacia-render	Acacia.Engine	const	AcaciaRenderTarget	CAMERA_COLOR		script
+acacia-render	Acacia.Engine	const	AcaciaRenderTarget	CAMERA_DEPTH		script
+acacia-render	Acacia.Engine	const	AcaciaRenderTarget	CAMERA_LDR		script
+acacia-render	Acacia.Engine	const	AcaciaRenderTarget	FRAME_OUTPUT		script
 acacia-render	Acacia.Engine	const	CameraViewport	FULL		script
 acacia-render	Acacia.Engine	const	EnvironmentEffects	ALL		script
 acacia-render	Acacia.Engine	const	EnvironmentEffects	CLOUDS		script
@@ -4314,10 +4318,18 @@ acacia-render	Acacia.Engine	const	EnvironmentEffects	NONE		script
 acacia-render	Acacia.Engine	const	EnvironmentEffects	SKY		script
 acacia-render	Acacia.Engine	const	EnvironmentEffects	WATER		script
 acacia-render	Acacia.Engine	const	ExposureMode	ALL		script
+acacia-render	Acacia.Engine	const	MaterialPassTag	BUILT_IN		script
+acacia-render	Acacia.Engine	const	MaterialPassTag	DEPTH_ONLY		script
+acacia-render	Acacia.Engine	const	MaterialPassTag	OPAQUE		script
+acacia-render	Acacia.Engine	const	MaterialPassTag	SHADOW		script
+acacia-render	Acacia.Engine	const	MaterialPassTag	TRANSPARENT		script
+acacia-render	Acacia.Engine	const	MaterialPassTag	UI		script
+acacia-render	Acacia.Engine	const	RenderPassEvent	ALL		script
 acacia-render	Acacia.Engine	enum	CameraClearMode			script
 acacia-render	Acacia.Engine	enum	CameraRenderType			script
 acacia-render	Acacia.Engine	enum	CameraSourceKind			script
 acacia-render	Acacia.Engine	enum	ExposureMode			script
+acacia-render	Acacia.Engine	enum	RenderPassEvent			script
 acacia-render	Acacia.Engine	enum	RenderingPath			script
 acacia-render	Acacia.Engine	field	CameraViewport	height		script
 acacia-render	Acacia.Engine	field	CameraViewport	width		script
@@ -4331,17 +4343,102 @@ acacia-render	Acacia.Engine	field	TextureSampler	min		script
 acacia-render	Acacia.Engine	field	TextureSampler	mip		script
 acacia-render	Acacia.Engine	field	TextureSampler	wrap_u		script
 acacia-render	Acacia.Engine	field	TextureSampler	wrap_v		script
+acacia-render	Acacia.Engine	method	AcaciaRenderCamera	clear_mode	self	script
+acacia-render	Acacia.Engine	method	AcaciaRenderCamera	culling_mask	self	script
+acacia-render	Acacia.Engine	method	AcaciaRenderCamera	entity	self|fallible	script
+acacia-render	Acacia.Engine	method	AcaciaRenderCamera	is_capture	self	script
+acacia-render	Acacia.Engine	method	AcaciaRenderCamera	is_main	self	script
+acacia-render	Acacia.Engine	method	AcaciaRenderCamera	kind	self|fallible	script
+acacia-render	Acacia.Engine	method	AcaciaRenderCamera	new	assoc	script
+acacia-render	Acacia.Engine	method	AcaciaRenderCamera	pixel_height	self	script
+acacia-render	Acacia.Engine	method	AcaciaRenderCamera	pixel_width	self	script
+acacia-render	Acacia.Engine	method	AcaciaRenderCamera	renderer	self|fallible	script
+acacia-render	Acacia.Engine	method	AcaciaRenderCamera	viewport	self	script
+acacia-render	Acacia.Engine	method	AcaciaRenderCamera	with_clear_mode	self	script
+acacia-render	Acacia.Engine	method	AcaciaRenderCamera	with_culling_mask	self	script
+acacia-render	Acacia.Engine	method	AcaciaRenderCamera	with_entity	self	script
+acacia-render	Acacia.Engine	method	AcaciaRenderCamera	with_is_capture	self	script
+acacia-render	Acacia.Engine	method	AcaciaRenderCamera	with_is_main	self	script
+acacia-render	Acacia.Engine	method	AcaciaRenderCamera	with_kind	self	script
+acacia-render	Acacia.Engine	method	AcaciaRenderCamera	with_renderer	self	script
+acacia-render	Acacia.Engine	method	AcaciaRenderCamera	with_viewport	self	script
+acacia-render	Acacia.Engine	method	AcaciaRenderFeatureScript	add_passes	trait	script
+acacia-render	Acacia.Engine	method	AcaciaRenderFeatureScript	event	trait	script
+acacia-render	Acacia.Engine	method	AcaciaRenderFeatureScript	id	trait	script
+acacia-render	Acacia.Engine	method	AcaciaRenderFeatureScript	name	trait	script
+acacia-render	Acacia.Engine	method	AcaciaRenderFeatureScript	order	trait	script
+acacia-render	Acacia.Engine	method	AcaciaRenderPasses	blit	self	script
+acacia-render	Acacia.Engine	method	AcaciaRenderPasses	blur	self	script
+acacia-render	Acacia.Engine	method	AcaciaRenderPasses	clear	self	script
+acacia-render	Acacia.Engine	method	AcaciaRenderPasses	clear_target	self	script
+acacia-render	Acacia.Engine	method	AcaciaRenderPasses	draw_material_pass	self	script
+acacia-render	Acacia.Engine	method	AcaciaRenderPasses	is_empty	self	script
+acacia-render	Acacia.Engine	method	AcaciaRenderPasses	len	self	script
+acacia-render	Acacia.Engine	method	AcaciaRenderPasses	new	assoc	script
+acacia-render	Acacia.Engine	method	AcaciaRenderTarget	is_built_in	self	script
+acacia-render	Acacia.Engine	method	AcaciaRenderTarget	name	self	script
+acacia-render	Acacia.Engine	method	AcaciaRenderTarget	named	assoc	script
+acacia-render	Acacia.Engine	method	BlitPass	destination	self	script
+acacia-render	Acacia.Engine	method	BlitPass	name	self	script
+acacia-render	Acacia.Engine	method	BlitPass	new	assoc	script
+acacia-render	Acacia.Engine	method	BlitPass	publish_scene_color	self	script
+acacia-render	Acacia.Engine	method	BlitPass	source	self	script
+acacia-render	Acacia.Engine	method	BlitPass	tint	self	script
+acacia-render	Acacia.Engine	method	BlitPass	with_name	self	script
+acacia-render	Acacia.Engine	method	BlitPass	with_publish_scene_color	self	script
+acacia-render	Acacia.Engine	method	BlitPass	with_tint	self	script
+acacia-render	Acacia.Engine	method	BlurPass	destination	self	script
+acacia-render	Acacia.Engine	method	BlurPass	name	self	script
+acacia-render	Acacia.Engine	method	BlurPass	new	assoc	script
+acacia-render	Acacia.Engine	method	BlurPass	publish_scene_color	self	script
+acacia-render	Acacia.Engine	method	BlurPass	sigma	self	script
+acacia-render	Acacia.Engine	method	BlurPass	source	self	script
+acacia-render	Acacia.Engine	method	BlurPass	with_name	self	script
+acacia-render	Acacia.Engine	method	BlurPass	with_publish_scene_color	self	script
+acacia-render	Acacia.Engine	method	BlurPass	with_sigma	self	script
 acacia-render	Acacia.Engine	method	CameraViewport	sanitized	self	script
+acacia-render	Acacia.Engine	method	ClearTargetPass	clear_depth	self	script
+acacia-render	Acacia.Engine	method	ClearTargetPass	color	self	script
+acacia-render	Acacia.Engine	method	ClearTargetPass	name	self	script
+acacia-render	Acacia.Engine	method	ClearTargetPass	new	assoc	script
+acacia-render	Acacia.Engine	method	ClearTargetPass	target	self	script
+acacia-render	Acacia.Engine	method	ClearTargetPass	with_clear_depth	self	script
+acacia-render	Acacia.Engine	method	ClearTargetPass	with_color	self	script
+acacia-render	Acacia.Engine	method	ClearTargetPass	with_name	self	script
+acacia-render	Acacia.Engine	method	DrawMaterialPass	culling_mask	self|fallible	script
+acacia-render	Acacia.Engine	method	DrawMaterialPass	depth	self|fallible	script
+acacia-render	Acacia.Engine	method	DrawMaterialPass	destination	self	script
+acacia-render	Acacia.Engine	method	DrawMaterialPass	name	self	script
+acacia-render	Acacia.Engine	method	DrawMaterialPass	new	assoc	script
+acacia-render	Acacia.Engine	method	DrawMaterialPass	tag	self	script
+acacia-render	Acacia.Engine	method	DrawMaterialPass	with_culling_mask	self	script
+acacia-render	Acacia.Engine	method	DrawMaterialPass	with_depth	self	script
+acacia-render	Acacia.Engine	method	DrawMaterialPass	with_name	self	script
 acacia-render	Acacia.Engine	method	EnvironmentEffects	bits	self	script
 acacia-render	Acacia.Engine	method	EnvironmentEffects	contains	self	script
 acacia-render	Acacia.Engine	method	EnvironmentEffects	from_bits	assoc|fallible	script
 acacia-render	Acacia.Engine	method	ExposureMode	from_name	assoc|fallible	script
 acacia-render	Acacia.Engine	method	ExposureMode	name	self	script
+acacia-render	Acacia.Engine	method	MaterialPassTag	default_depth_write	self	script
+acacia-render	Acacia.Engine	method	MaterialPassTag	is_built_in	self	script
+acacia-render	Acacia.Engine	method	MaterialPassTag	name	self	script
+acacia-render	Acacia.Engine	method	MaterialPassTag	new	assoc	script
+acacia-render	Acacia.Engine	method	RenderPassEvent	from_name	assoc|fallible	script
+acacia-render	Acacia.Engine	method	RenderPassEvent	name	self	script
+acacia-render	Acacia.Engine	struct	AcaciaRenderCamera			script
+acacia-render	Acacia.Engine	struct	AcaciaRenderPasses			script
+acacia-render	Acacia.Engine	struct	AcaciaRenderTarget			script
+acacia-render	Acacia.Engine	struct	BlitPass			script
+acacia-render	Acacia.Engine	struct	BlurPass			script
 acacia-render	Acacia.Engine	struct	CameraViewport		pub_fields=x,y,width,height	script
+acacia-render	Acacia.Engine	struct	ClearTargetPass			script
+acacia-render	Acacia.Engine	struct	DrawMaterialPass			script
 acacia-render	Acacia.Engine	struct	EnvironmentEffects			script
+acacia-render	Acacia.Engine	struct	MaterialPassTag			script
 acacia-render	Acacia.Engine	struct	ScreenSize		pub_fields=width,height	script
 acacia-render	Acacia.Engine	struct	SortLayerSettings		pub_fields=layers	script
 acacia-render	Acacia.Engine	struct	TextureSampler		pub_fields=wrap_u,wrap_v,mag,min,mip	script
+acacia-render	Acacia.Engine	trait	AcaciaRenderFeatureScript			script
 acacia-render	Acacia.Engine	variant	CameraClearMode	DepthOnly	unit	script
 acacia-render	Acacia.Engine	variant	CameraClearMode	DontClear	unit	script
 acacia-render	Acacia.Engine	variant	CameraClearMode	Sky	unit	script
@@ -4353,6 +4450,24 @@ acacia-render	Acacia.Engine	variant	CameraSourceKind	Camera3D	unit	script
 acacia-render	Acacia.Engine	variant	ExposureMode	Automatic	unit	script
 acacia-render	Acacia.Engine	variant	ExposureMode	Fixed	unit	script
 acacia-render	Acacia.Engine	variant	ExposureMode	Physical	unit	script
+acacia-render	Acacia.Engine	variant	RenderPassEvent	AfterComposite	unit	script
+acacia-render	Acacia.Engine	variant	RenderPassEvent	AfterGBuffer	unit	script
+acacia-render	Acacia.Engine	variant	RenderPassEvent	AfterOpaques	unit	script
+acacia-render	Acacia.Engine	variant	RenderPassEvent	AfterPostProcessing	unit	script
+acacia-render	Acacia.Engine	variant	RenderPassEvent	AfterRendering	unit	script
+acacia-render	Acacia.Engine	variant	RenderPassEvent	AfterTransparents	unit	script
+acacia-render	Acacia.Engine	variant	RenderPassEvent	AfterUI	unit	script
+acacia-render	Acacia.Engine	variant	RenderPassEvent	BeforeRendering	unit	script
+acacia-render	Acacia.Engine	variant	RenderPassEvent	Composite	unit	script
+acacia-render	Acacia.Engine	variant	RenderPassEvent	DeferredLights	unit	script
+acacia-render	Acacia.Engine	variant	RenderPassEvent	GBuffer	unit	script
+acacia-render	Acacia.Engine	variant	RenderPassEvent	Opaques	unit	script
+acacia-render	Acacia.Engine	variant	RenderPassEvent	PostProcessing	unit	script
+acacia-render	Acacia.Engine	variant	RenderPassEvent	PrePasses	unit	script
+acacia-render	Acacia.Engine	variant	RenderPassEvent	Shadows	unit	script
+acacia-render	Acacia.Engine	variant	RenderPassEvent	Skybox	unit	script
+acacia-render	Acacia.Engine	variant	RenderPassEvent	Transparents	unit	script
+acacia-render	Acacia.Engine	variant	RenderPassEvent	UI	unit	script
 acacia-render	Acacia.Engine	variant	RenderingPath	Deferred	unit	script
 acacia-render	Acacia.Engine	variant	RenderingPath	Forward	unit	script
 acacia-render	Acacia.Engine	variant	RenderingPath	ForwardPlus	unit	script

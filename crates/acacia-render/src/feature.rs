@@ -100,8 +100,7 @@ impl RenderingPaths {
 /// feature id. The built-in features of an event take orders 0, 100, 200 and
 /// on; a feature that draws before them takes a negative order. Saved by
 /// name, so a new event can go between two others without changing a file.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Deserialize)]
-#[cfg_attr(any(feature = "authoring", test), derive(serde::Serialize))]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize, serde::Deserialize)]
 #[non_exhaustive]
 pub enum RenderPassEvent {
     /// Work every view reads before it draws: deformed meshes, culling.
@@ -141,6 +140,65 @@ pub enum RenderPassEvent {
     AfterComposite,
     /// The last passes of the frame, the screen-space overlay among them.
     AfterRendering,
+}
+
+impl RenderPassEvent {
+    /// Every built-in injection point, in frame draw order.
+    pub const ALL: [Self; 18] = [
+        Self::BeforeRendering,
+        Self::Shadows,
+        Self::PrePasses,
+        Self::GBuffer,
+        Self::AfterGBuffer,
+        Self::DeferredLights,
+        Self::Opaques,
+        Self::AfterOpaques,
+        Self::Skybox,
+        Self::Transparents,
+        Self::AfterTransparents,
+        Self::PostProcessing,
+        Self::AfterPostProcessing,
+        Self::UI,
+        Self::AfterUI,
+        Self::Composite,
+        Self::AfterComposite,
+        Self::AfterRendering,
+    ];
+
+    /// The canonical name this event is saved and exchanged under.
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::BeforeRendering => "BeforeRendering",
+            Self::Shadows => "Shadows",
+            Self::PrePasses => "PrePasses",
+            Self::GBuffer => "GBuffer",
+            Self::AfterGBuffer => "AfterGBuffer",
+            Self::DeferredLights => "DeferredLights",
+            Self::Opaques => "Opaques",
+            Self::AfterOpaques => "AfterOpaques",
+            Self::Skybox => "Skybox",
+            Self::Transparents => "Transparents",
+            Self::AfterTransparents => "AfterTransparents",
+            Self::PostProcessing => "PostProcessing",
+            Self::AfterPostProcessing => "AfterPostProcessing",
+            Self::UI => "UI",
+            Self::AfterUI => "AfterUI",
+            Self::Composite => "Composite",
+            Self::AfterComposite => "AfterComposite",
+            Self::AfterRendering => "AfterRendering",
+        }
+    }
+
+    /// Resolve a `RenderPassEvent` by its saved name.
+    pub fn from_name(name: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|event| event.name() == name)
+    }
+}
+
+impl std::fmt::Display for RenderPassEvent {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.name())
+    }
 }
 
 /// A self-contained unit of rendering work that adds passes to the render graph.

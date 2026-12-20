@@ -80,7 +80,10 @@ pub(crate) struct FeatureEntry {
 
 impl FeatureEntry {
     pub(crate) fn new(feature: Box<dyn AcaciaRenderFeature>, enabled: bool) -> Self {
-        let feature: Arc<dyn AcaciaRenderFeature> = feature.into();
+        Self::from_arc(feature.into(), enabled)
+    }
+
+    pub(crate) fn from_arc(feature: Arc<dyn AcaciaRenderFeature>, enabled: bool) -> Self {
         Self {
             event: feature.event(),
             order: feature.order(),
