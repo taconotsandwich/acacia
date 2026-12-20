@@ -141,10 +141,8 @@ fn unassembled_renderers_are_refused_with_a_typed_error() {
     let mut world = prepared_world();
     let target = frame_target();
     world.insert_resource(target.clone());
-    let gpu = match acacia_gpu_test_support::linked_gpu() {
-        Some(gpu) => gpu,
-        None => return,
-    };
+    let crate::timestamp_test_support::Fixture { gpu, raw: _raw } =
+        crate::timestamp_test_support::Fixture::with_resources();
     world.insert_resource(gpu);
 
     let prepares = Cell::new(0);
